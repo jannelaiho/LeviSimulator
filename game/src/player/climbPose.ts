@@ -1,5 +1,6 @@
 import type { Pose } from "../npc/rig";
 import type { PlayerState } from "../sim";
+import { freeHandBusy } from "../npc/equipment";
 import { RAISE_OUT } from "../npc/skeleton";
 import { CA, type ClimbAct } from "../sim/climb";
 import { CK, feetOn, type ClimbShape } from "../sim/climbShape";
@@ -43,6 +44,7 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
   t.rootX = t.rootZ = 0;
   t.rootYaw = 0;
   t.skis = t.skis === 1 ? 2 : t.skis; // skis never on the feet up a wall: slung over the shoulder
+  freeHandBusy(t);
   t.cup = false;
   switch (k) {
     case CA.vault: {

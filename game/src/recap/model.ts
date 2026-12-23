@@ -48,7 +48,7 @@ export function closer(r: Recap): string {
   if (r.drinks >= 4) return "Tomorrow will have opinions.";
   if (r.crashes >= 3) return "The fell won this one.";
   if (r.crashes === 0 && r.skiedM >= 3000) return "Not a scratch.";
-  if (r.money <= -50) return "Lapland is not cheap.";
+  if (r.money <= -50) return "The wallet had a hard day.";
   if (r.money >= 50) return "A good day for the wallet.";
   if (r.home) return "The sauna was warm.";
   return "";

@@ -71,7 +71,7 @@ const POW: Partial<Record<KnockKind, string[]>> = {
 const KID_CRY = ["Waaaah! My snowmaaan!", "*sobs* He had a NAME!", "ÄITIII! They broke Lumiukko!", "Why would you DO that?!"];
 const OWNER_SHOUT = ["Hey! HEY! That took us all morning!", "Perkele! The kids built that!", "Are you serious?! Vandal!", "I've got your face on my phone!"];
 const WITNESS = ["Hey!", "Oi! Leave that alone!", "Vandal!", "Seriously?", "I'm calling someone."];
-const OUCH = ["OW. That {k} is bolted to Finland.", "You kick the {k}. The {k} wins.", "The {k} doesn't move. Your foot will remember this."];
+const OUCH = ["OW. That {k} is bolted to the bedrock.", "You kick the {k}. The {k} wins.", "The {k} doesn't move. Your foot will remember this."];
 const HEAD_LINE = ["The head rolls off. The body stands there, judging you.", "One headless snowman. Cold."];
 
 const NEAR: Knockable[] = [];
@@ -135,7 +135,7 @@ export class FootKnock {
       const t = setInterval(() => hook() && clearInterval(t), 500);
     }
     const prevToss = o.avatar.toss;
-    o.avatar.toss = (t, mode) => this.snowmen.pose(t, mode) ?? prevToss?.(t, mode) ?? null;
+    o.avatar.toss = (t, mode) => this.snowmen.pose(t, mode, o.avatar.look) ?? prevToss?.(t, mode) ?? null;
     const sb = o.snowball;
     if (sb) {
       const prev = sb.balls.onHit;

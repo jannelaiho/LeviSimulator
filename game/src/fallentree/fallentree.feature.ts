@@ -18,7 +18,7 @@ import { cutAt, GRIP_UP, SAW_EMOTE, SAW_FAR_EMOTE, SAW_STAND, sawPose, sawSlide 
 import type { Pose } from "../npc/rig";
 import type { Avatar } from "../player/avatar";
 import { emoteToBits, remoteEmoteFor } from "../player/emotes";
-import { standFree } from "../player/workSpot";
+import { standFree, takenByFriend } from "../player/workSpot";
 import { worldShift } from "../net/worldClock";
 
 declare module "../sim/deeds" {
@@ -38,7 +38,6 @@ const MINE_KEY = "levi.fallentree.mine";
 /** An online tree, and one in the offline day during a lost connection. */
 const KEEP = 2;
 const LEFT_M = 0.4;
-const TAKEN_M = 0.9;
 const SAWYER_M = 4;
 const REST_S = 6;
 const RETAKE_S = 2;
@@ -179,9 +178,7 @@ export class FallenTree {
     for (const far of [near, -near]) {
       const x = sp.x - sp.tz * SAW_X - sp.tx * SAW_STAND * far;
       const z = sp.z + sp.tx * SAW_X - sp.tz * SAW_STAND * far;
-      let taken = !this.o.free(s, x, z);
-      for (const r of this.o.players.values()) taken ||= !!r.cur && Math.hypot(r.cur.x - x, r.cur.z - z) < TAKEN_M;
-      if (taken) continue;
+      if (takenByFriend(this.o.players.values(), x, z) || !this.o.free(s, x, z)) continue;
       this.stand.x = x;
       this.stand.z = z;
       this.stand.far = far;

@@ -60,11 +60,7 @@ export const STYLE_COPY: Record<VenueStyle, StyleCopy> = {
   },
   pub: {
     sub: "at the bar",
-    line: [
-      "The publican raises one eyebrow. That's Finnish for \"What'll it be?\"",
-      '"The stout is dark as January. The IPA is bitter as February."',
-      '"House rule: nobody beats Kalevi at darts."',
-    ],
+    line: ["The publican raises one eyebrow.", '"The stout is dark as January. The IPA is bitter as February."', '"House rule: nobody beats Kalevi at darts."'],
     board: "OLUTLISTA · BEER LIST",
   },
   karaoke: {
@@ -120,7 +116,7 @@ export const STYLE_COPY: Record<VenueStyle, StyleCopy> = {
   },
   cafe: {
     sub: "café counter",
-    line: ['"Coffee? Pulla? Both is the correct answer."', '"Fresh from the oven. Like you, if you\'d slept."', '"Finns drink four cups. Pace yourself."'],
+    line: ['"Coffee? Pulla? Both is the correct answer."', '"Fresh from the oven. Like you, if you\'d slept."'],
     board: "KAHVILA · CAFÉ",
   },
   kiosk: {
@@ -134,15 +130,11 @@ export const STYLE_COPY: Record<VenueStyle, StyleCopy> = {
   },
   hotel: {
     sub: "lobby bar",
-    line: [
-      "The bartender folds a napkin into a reindeer.",
-      '"Our cloudberry liqueur is aged three weeks."',
-      '"Kahvi avec? Very civilised. Very Finnish grandparent."',
-    ],
+    line: ["The bartender folds a napkin into a reindeer.", '"Our cloudberry liqueur is aged three weeks."', '"Kahvi avec? Very civilised."'],
     board: "LOBBY BAR",
   },
   shop: { sub: "checkout", line: ['"Bag? Points card? Salmiakki?"'], board: "TARJOUS" },
-  sauna: { sub: "beer cooler (honesty box)", line: ['A sign: "SAUNAOLUT. Pay in the box. Finland trusts you."'], board: "SAUNA" },
+  sauna: { sub: "beer cooler (honesty box)", line: ['A sign: "SAUNAOLUT. Pay in the box. Veikko counts it."'], board: "SAUNA" },
   rental: { sub: "rental counter", line: ['"Boot size?" The teenager doesn\'t look up.'], board: "RENTAL" },
   cabin: { sub: "party table", line: ['Teemu: "Help yourself!"'], board: "BILEET" },
 };

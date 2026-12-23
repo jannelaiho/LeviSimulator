@@ -13,7 +13,7 @@ measuring frames at each. Use it instead of writing another ad-hoc look script.
 - **Run it through the gate**, always: `sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. On software WebGL (cloud containers) it takes every browser slot, so look runs there wait for each other instead of timing out; with a GPU it takes one.
 - **One browser per script.** Several places are several `--at` stops of one run, not several runs.
 - **A frozen build**, never a hot-reloading dev server and never another checkout's `dist`:
-  `npx vite build --outDir <dir>`, and your own `npx wrangler dev --port <free port> --ip 127.0.0.1 --persist-to <fresh dir> --var FEED_DEBUG:1`
+  `npx vite build --bypass-lock --outDir <dir>`, and your own `npx wrangler dev --port <free port> --ip 127.0.0.1 --persist-to <fresh dir> --var FEED_DEBUG:1`
   in the worktree whose `dist` you built (the e2e skill). Stop it by its process id afterwards.
   To look at the game by hand rather than scripted, `../start-local-env.sh` (at the repo root, run from `game/`) boots the worker and client together.
 - It closes its browser itself. Check that none of yours is left.
@@ -72,6 +72,19 @@ creator: look.mjs does it. Needs a built `dist` served on a free port. For a qui
 **The sky** (clouds, moon, stars, northern lights, snowfall): `--at "-905,-1939@yaw=-1.0,pitch=-0.02,dist=8"` is open. At `frontslope` and
 the ski rental the slope pushes the camera up, so the picture is mostly ground. Snowfall in motion is several pictures of one run:
 `--seed 1 --settle 0 --weather heavysnow --do frames:6 --shot a --do frames:6 --shot b`.
+
+**Out of your own eyes** (on foot, on skis, in a lift): `look.mjs` sets `L.rig.autoFollow = false`, which the game reads as "something else has the
+camera", so the view never comes on until a step sets it back. Then one scroll in at the closest zoom, after a rest, turns it on:
+
+```sh
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --size 640x360 --seed 1 --at square@dist=2.5 \
+  --do "L.rig.autoFollow = true" --do frames:30 \
+  --do 'document.querySelector("canvas").dispatchEvent(new WheelEvent("wheel", { deltaY: -100 }))' --do frames:30 \
+  --do "L.rig.ownEyes" --shot eyes
+```
+
+The last value under `do` must be `true`: rooms, falls, tricks and fights are always seen from outside (`eyesFit` in `game/src/player/ownEyes.ts`).
+For skis, put `--do "L.setup.ski()" --do wait:2000` first. The driver's view in a vehicle is the V key, not this.
 
 ## A change to looks: `look-pairs.mjs`, always
 
@@ -179,7 +192,7 @@ preview silently opens the game at those addresses instead.
 
 ## How people move: use `movement.mjs` first
 
-For walking, running, stopping, turning and slopes, `movement.mjs` runs the game's own simulation steps and draws the
+For walking, running, stopping, turning, slopes and stairs, `movement.mjs` runs the game's own simulation steps and draws the
 player's body on made-up snow, without starting the game: about a second a strip of eight pictures. Nothing has to be built first.
 
 ```sh
@@ -191,7 +204,7 @@ sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --before origin/main
 - It saves one strip a case, with the time and speed over each picture, and `sheet-<style>.jpg` with them all. There is a mark across the snow
   every half metre: a foot that stands must stay beside its mark.
 - Cases (`CASES` in `game/src/debug/movement.ts`; add one there): `walk`, `front`, `run`, `start`, `stop`, `runstop`, `turn`, `runturn`,
-  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stand`.
+  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stairsup`, `stairsdown`, `stand`.
 - After `@`, any of: `keys` (held keys by step, 60 steps a second: `0:W+Shift,90:` runs and lets go after 1.5 s; W, A, S, D, Shift), `ground`
   (`flat`, `up`, `down`, `across`, `stairsup`, `stairsdown`, `bumps`), `deg` (slope, 20), `from`, `every` and `frames` (first step, steps between
   pictures, how many), `angle` (camera: 0 behind, 90 from the right, 180 in front), `dist`, `road=1`, `skis=1` (carried), `drunk` (0 to 100), `gfx`.

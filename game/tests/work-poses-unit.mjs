@@ -3,7 +3,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose, benchPose } from "../places/levi/content/tours/pose.ts"; export { LISTEN_BITS } from "./src/cutscene/listen.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
+    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export * from "./src/fishnet/pose.ts"; export { KNOCK_EMOTE, KNOCK_STANDS, knockPose, SWING_S } from "./src/snowcannon/pose.ts"; export { SHOVEL_EMOTE, shovelPose } from "./src/player/shovelPose.ts"; export { rollPose } from "./src/snowman/pose.ts"; export { FARM, newArmFrame, newBodyFrame, placeArm, placeBody } from "./src/npc/skeleton.ts"; export { takenByFriend } from "./src/player/workSpot.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose, benchPose } from "../places/levi/content/tours/pose.ts"; export { LISTEN_BITS } from "./src/cutscene/listen.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -30,6 +30,8 @@ const shared = {
   "pushing a car": M.PUSH_EMOTE,
   "drilling a hole": M.DRILL_EMOTE,
   "aiming at mölkky pins": M.MOLKKY_EMOTE,
+  "pulling a net": M.NET_EMOTE,
+  "shovelling a roof": M.SHOVEL_EMOTE,
 };
 for (const [what, id] of Object.entries(shared)) {
   const flags = M.emoteToBits(id) | 5;
@@ -48,7 +50,7 @@ for (const [load, id] of Object.entries(M.LOAD_EMOTE)) {
     `carrying ${load} round-trips on the second page only`,
   );
 }
-ok(new Set([...Object.values(shared), ...Object.values(M.LOAD_EMOTE)]).size === 8, "every kind of work has its own id");
+ok(new Set([...Object.values(shared), ...Object.values(M.LOAD_EMOTE)]).size === 10, "every kind of work has its own id");
 ok(M.loadOfEmote(0) === null && M.loadOfEmote(M.PUSH_EMOTE) === null, "other emotes carry nothing");
 
 ok(Math.abs(M.sawSlide(0) + M.sawSlide(M.STROKE)) < 1e-9 && M.sawSlide(0) > 0.2, "the saw stands at its ends exactly when a press counts");
@@ -135,6 +137,62 @@ for (const side of [false, true]) {
   );
 }
 ok(M.heave(-1) === 0 && M.heave(M.HEAVE_S) === 0 && M.heave(M.HEAVE_S * 0.35) > 0.99, "a shove swells and ends");
+
+{
+  const flags = M.emoteToBits(M.KNOCK_EMOTE);
+  const p = M.newPose();
+  M.remoteEmote(77, flags, p, 3, false, 0);
+  M.remoteEmote(77, flags, p, 3, false, M.SWING_S * 0.35);
+  ok(M.emoteFromBits(flags) === M.KNOCK_EMOTE && M.toolInHand(77) === M.TOOL.mallet && p.shR > 2.5, "a friend lifts a mallet at the snow cannon");
+  M.holdTool(p, M.TOOL.mallet);
+  const back = p.heldTilt;
+  M.knockPose(p, 0, M.SWING_S);
+  M.holdTool(p, M.TOOL.mallet);
+  ok(back > 0.4 && p.heldTilt < -1.2, "the mallet goes back over the shoulder and lands head first");
+  M.remoteEmote(78, M.emoteToBits(M.NET_EMOTE), p, 3, false, 0);
+  ok(M.toolInHand(78) === M.TOOL.fishnet, "a friend has the net in the hands");
+}
+{
+  const up = M.newPose();
+  const down = M.newPose();
+  const quarter = Math.PI / 2 / M.PULL_RATE;
+  M.netPose(up, quarter, M.PULL_RATE, 1, 1);
+  M.netPose(down, 3 * quarter, M.PULL_RATE, 1, 1);
+  ok(finite(up) && Math.abs(up.elbowL - down.elbowR) < 0.05 && Math.abs(up.elbowL - up.elbowR) > 0.5, "the hands take turns on the net");
+}
+{
+  const hand = (p, left) => {
+    const body = M.newBodyFrame();
+    const arm = M.newArmFrame();
+    body.root.identity();
+    M.placeBody(body, p, 0);
+    M.placeArm(arm, body.torso, p, left, 1);
+    return [arm.fore.elements, [0, 4, 8].map((_, i) => arm.fore.elements[12 + i] - (M.FARM + 0.02) * arm.fore.elements[4 + i])];
+  };
+  let worst = 0;
+  let ahead = Infinity;
+  for (let at = 0; at < 1; at += 0.05) {
+    const p = M.newPose();
+    M.idlePose(p, 0, 0, 0);
+    M.shovelPose(p, at, 1, 1);
+    const [e, right] = hand(p, false);
+    const [, left] = hand(p, true);
+    const shaft = [0, 1, 2].map((i) => -Math.cos(p.poleR) * e[4 + i] - Math.sin(p.poleR) * e[8 + i]);
+    const to = left.map((v, i) => v - right[i]);
+    const along = to.reduce((sum, v, i) => sum + v * shaft[i], 0);
+    worst = Math.max(worst, Math.hypot(...to.map((v, i) => v - along * shaft[i])));
+    if (at < 0.2) ahead = Math.min(ahead, -(right[2] + 1.15 * shaft[2]));
+  }
+  ok(worst < 0.05, `both hands stay on the shovel (${worst.toFixed(3)} m)`);
+  ok(ahead > 0.4, `the blade goes in ahead of the feet (${ahead.toFixed(2)} m)`);
+  const walk = M.newPose();
+  walk.hipL = 0.5;
+  walk.hipR = -0.4;
+  M.rollPose(walk, 0, 0.4, 0.4, 0.95, 1, 1);
+  ok(walk.hipL - walk.hipR > 0.8 && finite(walk), "the legs keep walking behind a snowball");
+}
+const friends = [{ cur: null }, { cur: { x: 5, z: 5 } }];
+ok(M.takenByFriend(friends, 5.4, 5) && !M.takenByFriend(friends, 7, 5), "a work spot is taken only where a friend stands");
 
 console.log(bad ? `${bad} FAILED` : "ALL OK");
 process.exit(bad ? 1 : 0);

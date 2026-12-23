@@ -30,7 +30,7 @@ export default defineFeature("cabinsPhone", {
       if (!r.ok) {
         if (r.why === "money") {
           const price = kind === "rent" ? RENT_PRICE : BUY_PRICE;
-          ctx.toast(`That's €${price}. You have €${Math.floor(s.stats.money)}. Lapland is not cheap.`, "bad");
+          ctx.toast(`That's €${price}. You have €${Math.floor(s.stats.money)}.`, "bad");
         }
         return false;
       }

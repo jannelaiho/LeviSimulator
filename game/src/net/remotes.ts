@@ -1,7 +1,7 @@
 import { derbyFromWire } from "../bus/wire";
 import { ServerWall } from "../daily/clock";
 import { CLOCKS_AGREE_MS } from "./client";
-import { NUM_KEYS, REST_KEYS, ROOT_KEYS } from "../player/poseKeys";
+import { NUM_KEYS, REST_KEYS, ROOT_KEYS, STEP_KEYS } from "../player/poseKeys";
 import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
@@ -12,8 +12,9 @@ import {
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
   buttPose,
-  boardOnShoulder,
+  boardUnderArm,
   bootsOnly,
+  freeHandBusy,
   boardPose,
   crashPose,
   drunkOverlay,
@@ -22,6 +23,7 @@ import {
   gaitAir,
   gaitReset,
   gaitTrack,
+  type Gait,
   jumpPose,
   idlePose,
   locoPose,
@@ -51,7 +53,8 @@ import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId }
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "../player/ridePose";
 import { CAR_LIFT, leanWith, seatAt, type Seated, seatUpOf } from "../player/vehicleSeat";
 import type { VehicleKind } from "../sim/driveTypes";
-import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth";
+import type { FlightAt } from "../npc/body/steps";
+import { SinkSmoother, skiSinkAt, snowSinkAt, wadeAt } from "../fx/snowDepth";
 import { benchPose, cabinRidePose } from "../player/sit";
 import { remoteFightPose } from "../combat/remotePose";
 import { feetDrop } from "../world/drawnRoofs";
@@ -356,7 +359,8 @@ export interface RemoteHandGate extends GateIn {
 }
 export const remoteHands: {
   pose: ((id: number, p: Pose, g: RemoteHandGate) => number | null) | null;
-} = { pose: null };
+  reachingForWeapon: ((id: number) => boolean) | null;
+} = { pose: null, reachingForWeapon: null };
 const HAND_GATE: RemoteHandGate = {
   mode: "",
   speed: 0,
@@ -437,6 +441,9 @@ export class RemotePlayer {
   private tuck = 0;
   private skid = 0;
   private gt = newGait(Math.random() * 6);
+  get walkGait(): Gait {
+    return this.gt;
+  }
   private gY = NaN;
   private gVy = 0;
   private prevMode = "";
@@ -781,7 +788,7 @@ export class RemotePlayer {
   private poseWalk(fr: UpdFrame): void {
     const { s, flags, time, dt, y, grounded, drunk, hasSkis } = fr;
     const tp = this.target;
-    const soft = Math.max(0, (snowSoftness(s.x, s.z) - 0.45) / 0.5);
+    const soft = wadeAt(s.x, s.z);
     gaitTrack(this.gt, s.x, s.z, s.yaw, dt, soft, Number.isFinite(s.speed) ? s.speed + 1 : 12, y);
     locoPose(tp, this.gt, time, drunk > 0.4 ? 3 : 5, this.seed);
     if (dt > 0 && Number.isFinite(this.gY)) this.gVy += ((y - this.gY) / dt - this.gVy) * (1 - Math.exp(-14 * dt));
@@ -789,7 +796,7 @@ export class RemotePlayer {
     jumpPose(tp, this.gt);
     this.gY = y;
     if (hasSkis) {
-      if (flags & F.board) boardOnShoulder(tp);
+      if (flags & F.board) boardUnderArm(tp);
       else skisOnShoulder(tp);
     }
     drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);
@@ -906,6 +913,7 @@ export class RemotePlayer {
       tp.elbowR = 1.15;
       tp.armOutR = 0.25;
       if (isGun(wb.id)) {
+        freeHandBusy(tp);
         if (this.shotAimed && this.aimSeen && !wb.aiming) this.aimUntil = 0;
         this.aimSeen = wb.aiming;
         const shooting = performance.now() / 1000 < this.aimUntil;
@@ -936,6 +944,7 @@ export class RemotePlayer {
     const tp = this.target;
     fr.armsUsed = false;
     fr.onSled = false;
+    tp.shovel = false;
     if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
     if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) {
       fr.rate = 14;
@@ -1045,6 +1054,7 @@ export class RemotePlayer {
     tph.heldTilt = 0;
     const throwing = this.held.at >= 0 && this.held.at < THROW_TOTAL;
     const climbing = mode === "walk" && climbFromWire(s.vcol) != null;
+    let handling = false;
     if (remoteHands.pose) {
       const g = HAND_GATE;
       g.mode = mode;
@@ -1058,13 +1068,16 @@ export class RemotePlayer {
       g.armed = fr.armed;
       g.cup = (flags & F.cup) !== 0;
       const hr = remoteHands.pose(this.id, tp, g);
+      handling = hr != null;
       if (hr != null) fr.rate = Math.max(fr.rate, hr);
+      if (remoteHands.reachingForWeapon?.(this.id)) this.held.id = null;
     }
     const tool = mode === "walk" && !fr.fallen && !fr.armsUsed ? toolInHand(this.id) : 0;
     if (tool) holdTool(tp, tool);
     const handsFree = !fr.fallen && !fr.fightOn && !fr.armsUsed && !fr.armed && !throwing && !climbing && fr.mounted == null;
     const load = mode === "walk" && handsFree && !(flags & F.seated) ? loadOfEmote(emoteFromBits(flags)) : null;
     if (load) holdLoad(tp, loadPose(tp, load, this.look.bulk));
+    if (handling || fr.fightOn || fr.armsUsed || throwing || climbing || fr.mounted != null || emoteFromBits(flags) !== 0) freeHandBusy(tp);
     const equipmentActive = this.equipmentT < 1;
     fr.equipmentActive = equipmentActive;
     if (equipmentActive && !fr.fallen && !butt && hasSkis && (mode === "walk" || mode === "ski")) {
@@ -1079,10 +1092,12 @@ export class RemotePlayer {
     const cur = this.pose;
     const a = fr.snap ? 1 : 1 - Math.exp(-fr.rate * fr.dt);
     for (const key of NUM_KEYS) cur[key] += (tp[key] - cur[key]) * a;
+    for (const key of STEP_KEYS) cur[key] = tp[key];
     if (fr.fallen) for (const key of ROOT_KEYS) cur[key] = tp[key];
     swapFooting(cur, tp);
     this.pose.skis = tp.skis;
     this.pose.poles = tp.poles;
+    this.pose.shovel = tp.shovel;
     this.pose.board = tp.board;
     this.pose.boardCarry = tp.boardCarry;
     this.pose.cup = tp.cup;
@@ -1335,6 +1350,10 @@ export class RemotePlayers {
     this.root.add(this.batch.group);
     this.batch.groundAt = (x, z) => this.world.heightAt(x, z);
     scene.add(this.root);
+  }
+
+  set flightAt(at: FlightAt | null) {
+    this.batch.flightAt = at;
   }
 
   add(id: number, nick: string, look: WireLook): RemotePlayer {

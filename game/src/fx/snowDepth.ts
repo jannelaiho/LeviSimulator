@@ -30,7 +30,10 @@ const dataOf = (t: THREE.Texture | null): { data: Uint8Array; width: number } | 
   return img && img.data instanceof Uint8Array && img.width ? { data: img.data, width: img.width } : null;
 };
 
-export function initSnowDepth(ground: Ground): void {
+let builtAt: ((x: number, z: number) => boolean) | null = null;
+
+export function initSnowDepth(ground: Ground, built: ((x: number, z: number) => boolean) | null = null): void {
+  builtAt = built;
   const s = dataOf(ground.uniforms.uSurf.value),
     l = dataOf(ground.uniforms.uLake.value),
     y = dataOf(ground.uniforms.uYard.value);
@@ -98,8 +101,11 @@ export function snowSoftness(x: number, z: number): number {
   s = mix(s, 0.4, yard);
   s = mix(s, 0.24, lake);
   s = mix(s, 0.1, road);
-  return s;
+  return s > 0.1 && builtAt?.(x, z) ? 0.1 : s;
 }
+
+/** How much the snow makes somebody lift their feet: 0 on trodden snow, 1 in the deepest. */
+export const wadeAt = (x: number, z: number): number => Math.max(0, (snowSoftness(x, z) - 0.45) / 0.5);
 
 export function snowSinkAt(x: number, z: number): number {
   if (!M) return 0;

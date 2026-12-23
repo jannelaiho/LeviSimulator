@@ -43,6 +43,7 @@ export const CIGS_PER_PACK = 10;
 const SIP_T = 1.3;
 const DRAG_T = 1.6;
 export const REACH = 2.2;
+const PUT_M = 0.58;
 export const REACH_UP = 2;
 const ON_TOP = 0.05;
 
@@ -223,7 +224,6 @@ function fling(s: SimState, line: string): void {
 }
 
 const LIGHT_FAIL = [
-  "Click. Click. The wind laughs at you in Finnish.",
   "Click… click… the lighter produces one sad spark.",
   "Click. Your mittens are not designed for this.",
   "Click. You almost set your scarf on fire.",
@@ -264,16 +264,12 @@ function smoke(s: SimState, w: SimWorld): void {
     const cough = 0.1 + st.hangover * 0.002 + (p.mode === "ski" ? 0.15 : 0) + (p.mode === "lift" ? 0.1 : 0);
     if (rand(s) < cough) {
       c.coughSeq++;
-      toast(s, pick(s, ["*cough* *COUGH*", "You cough so hard a reindeer looks up.", "*cough* A passing Finn nods, then keeps walking."]), "bad");
+      toast(s, pick(s, ["*cough* *COUGH*", "You cough so hard a reindeer looks up."]), "bad");
     }
     if (c.smoke.drags <= 0) butt(s);
     return;
   }
-  if (c.cigs <= 0)
-    return toast(
-      s,
-      c.hand ? "No smokes left. The shop sells them, at Lapland prices." : "Your hands are empty. Bars sell drinks to go, the shop sells smokes.",
-    );
+  if (c.cigs <= 0) return toast(s, c.hand ? "No smokes left. The shop sells them." : "Your hands are empty. Bars sell drinks to go, the shop sells smokes.");
   const inside = p.mode === "inside";
   const chance = lightChance(s);
   c.lightSeq++;
@@ -344,7 +340,7 @@ function drop(s: SimState, put = false): void {
       toast(s, h.sips ? `You leave your ${drinkName(h.item)} on a table.` : "You leave the empty glass on a table.");
       return;
     }
-    addGround(s, { kind: "drink", x: p.x + fx * 0.8, y: p.y, z: p.z + fz * 0.8, yaw: p.yaw, item: h.item, sips: h.sips, total: h.total });
+    c.put = addGround(s, { kind: "drink", x: p.x + fx * PUT_M, y: p.y, z: p.z + fz * PUT_M, yaw: p.yaw, item: h.item, sips: h.sips, total: h.total }).id;
     toast(s, h.sips ? `You plant your ${drinkName(h.item)} in the snow.` : "You put the empty glass on a snowbank.");
     return;
   }

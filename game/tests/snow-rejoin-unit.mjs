@@ -606,6 +606,24 @@ const downToTwo = (p, x) => {
   const refused = d.men.list.length;
   d.men.start(at(60));
   ok(refused === 0 && d.men.list.length === 1, "and no snowman");
+
+  const s = at(60);
+  const c = d.men.list[0];
+  const seen = [0, 0, 0];
+  const hidden = [0, 0, 0];
+  let face = false;
+  while (c.stage < 3) {
+    const { stage } = c;
+    if (!d.men.rolling) d.men.start(s);
+    d.men.tick(s, 0.05);
+    if (!d.men.rolling || c.stage !== stage) continue;
+    d.men.draw(c, s);
+    const { balls, head } = d.men.views.get(c.key);
+    const shown = balls[stage].visible && balls[stage].parent.visible;
+    (shown ? seen : hidden)[stage]++;
+    face ||= head.visible && head.children.some((o) => o.name && o.visible);
+  }
+  ok(Math.min(...seen) > 10 && Math.max(...hidden) === 0 && !face, `each ball can be seen while it is rolled, without a face yet (${seen} | ${hidden})`);
 }
 
 if (fails) {

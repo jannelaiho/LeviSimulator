@@ -6,7 +6,9 @@ const out = await build({
       `export { newPose } from "./src/npc/rig.ts";`,
       `export { HIP_H, HIP_X, LEG, SHIN, THIGH } from "./src/npc/skeleton.ts";`,
       `export { moved } from "./src/npc/body/motion.ts";`,
-      `export { gaitTrack, idlePose, locoPose, newGait, walkPose } from "./src/npc/anim.ts";`,
+      `export { FOOTFALL, footfall, gaitTrack, idlePose, locoPose, newGait, stepsAt, walkPose } from "./src/npc/anim.ts";`,
+      `export { initSnowDepth, snowSinkAt, wadeAt } from "./src/fx/snowDepth.ts";`,
+      `export { ankleOver, HEEL, SOLE, TOE } from "./src/npc/body/steps.ts";`,
     ].join("\n"),
     resolveDir: process.cwd(),
     loader: "ts",
@@ -62,6 +64,125 @@ function walkOn(slopeAhead, slopeRight, speed, spotY = 0) {
     });
   }
   return { worst, planted };
+}
+
+/** Walks along a flight of stairs as the game does, the body on the slope through the middle of every step. */
+function climb(up, dt = DT, scale = 1) {
+  const flight = { x: 0, z: 0, ux: 0, uz: -1, half: 2, run: 24, foot: 0, rise: up ? 18 : -18, steps: 100 };
+  const deep = flight.run / flight.steps;
+  const look = { ...LOOK(), scale };
+  const states = new WeakMap();
+  const g = M.newGait();
+  const off = [];
+  const slid = [];
+  let last = null;
+  let hips = null;
+  let jolt = 0;
+  for (let i = 0; i < 6 / dt; i++) {
+    const z = -2 - 2.4 * i * dt;
+    const y = -z * (flight.rise / flight.run);
+    const time = 10 + i * dt;
+    M.gaitTrack(g, 0, z / scale, 0, dt, 0, 12, y / scale);
+    const pose = M.locoPose(M.newPose(), g, time, 5, 0.3);
+    const spot = { groundAt: () => 0, x: 0, y, z, yaw: 0, scale, flightAt: () => flight };
+    const p = M.moved(states, pose, look, time, spot).pose;
+    if (time < 11) continue;
+    const height = y - p.crouch * scale;
+    if (hips !== null) jolt = Math.max(jolt, Math.abs(height - hips) / dt);
+    hips = height;
+    const feet = ankles(p).map((a, n) => {
+      const tilt = n ? p.footR : p.footL;
+      return { at: -z + a.ahead * scale, sole: y + (a.up - (M.HIP_H - M.LEG) + M.SOLE - M.ankleOver(tilt)) * scale, tilt };
+    });
+    feet.forEach((f, n) => {
+      const was = last?.[n];
+      const stood = was && Math.abs(f.tilt) < 0.02 && Math.abs(was.tilt) < 0.02 && Math.abs(f.at - was.at) < 0.01 * (dt / DT);
+      if (!stood) return;
+      const step = Math.round((f.at + 0.062) / deep);
+      off.push(Math.abs(f.sole - (step * flight.rise) / flight.steps));
+      slid.push(Math.abs(f.at - was.at));
+    });
+    last = feet;
+  }
+  return { stood: off.length, off: Math.max(...off), slid: Math.max(...slid), jolt };
+}
+for (const [name, ...how] of [
+  ["up stairs", true],
+  ["down stairs", false],
+  ["up stairs at 120 frames a second", true, 1 / 120],
+  ["up stairs, a child", true, DT, 0.7],
+]) {
+  const { stood, off, slid, jolt } = climb(...how);
+  check(
+    stood > 40 && off < 0.03 && slid < 0.01,
+    `${name}: feet that stand are on a step (worst ${(off * 100).toFixed(1)} cm of ${stood}, sliding ${(slid * 100).toFixed(1)} cm a frame)`,
+  );
+  check(jolt < 5.5, `${name}: the hips do not jolt (at most ${jolt.toFixed(1)} m/s up or down)`);
+}
+
+for (const [name, speed, yaw, scale, soft] of [
+  ["a walk", 1.4, 0, 1, 0],
+  ["a brisk walk", 2.4, 2, 1, 0],
+  ["a run", 6, -1, 1, 0],
+  ["a child's walk", 1.4, 0.5, 0.7, 0],
+  ["a walk in deep snow", 2, 3, 1, 1],
+]) {
+  const g = M.newGait();
+  const fx = -Math.sin(yaw);
+  const fz = -Math.cos(yaw);
+  let steps = Number.NaN;
+  let print = null;
+  let worst = 0;
+  let stood = 0;
+  let early = 0;
+  for (let i = 0; i < 300; i++) {
+    const x = (fx * speed * i * DT) / scale;
+    const z = (fz * speed * i * DT) / scale;
+    M.gaitTrack(g, x, z, yaw, DT, soft, 12, 0);
+    const now = M.stepsAt(g.phase);
+    if (now !== steps && i > 60) {
+      print = { ...M.footfall(g) };
+      early = Math.max(early, g.phase / Math.PI - now);
+    }
+    steps = now;
+    if (!print) continue;
+    const p = M.locoPose(M.newPose(), g, 10 + i * DT, 5, 0.3);
+    if (Math.abs(print.right ? p.footR : p.footL) > 0.02) continue;
+    const foot = ankles(p)[print.right ? 1 : 0];
+    if (foot.up > ankles(p)[print.right ? 0 : 1].up + 0.001) continue;
+    stood++;
+    const ahead = foot.ahead + (M.TOE - M.HEEL) / 2;
+    const over = foot.right + (print.right ? 1 : -1) * 0.04 * M.LEG;
+    worst = Math.max(worst, Math.hypot(x + fx * ahead - fz * over - print.x, z + fz * ahead + fx * over - print.z));
+  }
+  check(
+    stood > 20 && worst < 0.06 && early < 0.35,
+    `${name}: every print is under the foot that made it (worst ${(worst * 100).toFixed(1)} cm of ${stood}, at most ${early.toFixed(2)} of a step late)`,
+  );
+}
+
+{
+  const image = (v, stride) => ({ value: { image: { data: new Uint8Array(4 * stride).map((_, i) => v[i % stride]), width: 2 } } });
+  const wild = { uniforms: { uSurf: image([128, 128, 0, 0], 4), uLake: image([0], 1), uYard: image([0], 1) }, hf: { half: 100 } };
+  M.initSnowDepth(wild, (x) => x > 10);
+  check(M.snowSinkAt(0, 0) > 0.1 && M.wadeAt(0, 0) > 0.9, "people sink into deep snow and lift their feet out of it");
+  check(M.snowSinkAt(20, 0) === 0 && M.wadeAt(20, 0) === 0, "nobody sinks into something built over it");
+}
+
+{
+  const flight = { x: 0, z: 0, ux: 0, uz: -1, half: 2, run: 2.4, foot: 100, rise: 1.8, steps: 10 };
+  const states = new WeakMap();
+  const look = LOOK();
+  const at = (i, x, y, z, on) =>
+    M.moved(states, M.walkPose(M.newPose(), i * 0.09, 2.4), look, 10 + i * DT, { groundAt: () => 0, x, y, z, yaw: 0, flightAt: () => (on ? flight : null) })
+      .pose;
+  for (let i = 0; i < 30; i++) at(i, 0, 100.9, -1.2, true);
+  let wildest = 0;
+  for (let i = 30; i < 60; i++) {
+    const p = at(i, 0, 0, 80, false);
+    wildest = Math.max(wildest, Math.abs(p.hipL), Math.abs(p.hipR));
+  }
+  check(wildest < 1, `somebody moved from a flight to far below keeps their feet down (hips at most ${wildest.toFixed(2)} rad)`);
 }
 
 const TWENTY = Math.tan((20 * Math.PI) / 180);

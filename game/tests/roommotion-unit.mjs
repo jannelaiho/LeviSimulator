@@ -26,8 +26,8 @@ const ok = (cond, msg) => {
 const FPS = 60;
 const STEP_M = 0.08;
 const TURN = 0.5;
-/** Codes and sums, not angles. */
-const NOT_ANGLES = new Set(["expr", "held", "heldTilt", "rest", "restArms", "cig", "cigPuff"]);
+/** Codes, sums and how far a foot is in its step, not angles. */
+const NOT_ANGLES = new Set(["expr", "held", "heldTilt", "rest", "restArms", "cig", "cigPuff", "swingL", "swingR", "plantL", "plantR"]);
 const ANGLES = M.NUMERIC_POSE_KEYS.filter((k) => !NOT_ANGLES.has(k));
 const atWork = M.newPose();
 const who = (n) => `${n.spot.role} at ${n.spot.x.toFixed(1)}, ${n.spot.z.toFixed(1)}`;

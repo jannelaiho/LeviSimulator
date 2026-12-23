@@ -3,8 +3,11 @@ import { venueHasTag } from "../place/venues";
 import * as THREE from "three";
 import { artValue } from "../art/hooks";
 import type { RoadKind, VenueData, World } from "../types";
+import { wadeAt } from "../fx/snowDepth";
 import { IDLE_WARM_HANDS, crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim";
+import { shovelPose } from "../player/shovelPose";
 import { isApres, isNightlife, lodFor, spawnHidden, streetLife, tierDt, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common";
+import { skisOnShoulder } from "./equipment";
 import type { Brawl } from "./fight";
 import { bareLook, makeLook, type Outfit } from "./look";
 import { speak, takePart } from "./converse";
@@ -1881,7 +1884,7 @@ export class Pedestrians {
     const gsc = p.look?.scale ?? 1;
     const g = (p.gait ??= newGait(p.phase));
     // (shoves / separation make a few quick steps, never a sprint: speed capped)
-    if (c.dt > 0) gaitTrack(g, p.x / gsc, p.z / gsc, p.yaw, c.dt, 0, 2.2, p.y / gsc);
+    if (c.dt > 0) gaitTrack(g, p.x / gsc, p.z / gsc, p.yaw, c.dt, wadeAt(p.x, p.z), 2.2, p.y / gsc);
     if (lod >= 2) idlePose(pose, c.time, 5, p.seed);
     else {
       locoPose(pose, g, c.time, p.guide ? 0 : dr > 0 ? 1 : 5, p.seed);
@@ -1908,10 +1911,7 @@ export class Pedestrians {
       pose.elbowR = 0.15;
       pose.armOutR = 0.1;
     } else if (p.carry) {
-      pose.skis = 2;
-      pose.shR = 0.35;
-      pose.elbowR = 2.2;
-      pose.armOutR = 0.25;
+      skisOnShoulder(pose);
     } else if (p.sled) {
       pose.sled = true;
       pose.shR = 0.25;
@@ -1979,20 +1979,7 @@ export class Pedestrians {
       }
       case "shovel": {
         idlePose(pose, c.time, 0, s.seed);
-        const ph = (c.time * 0.7 + s.seed) % 1;
-        const scoop = ph < 0.55 ? ph / 0.55 : 1 - (ph - 0.55) / 0.45;
-        pose.shovel = true;
-        pose.torsoPitch = 0.65 - scoop * 0.5;
-        pose.torsoYaw = scoop * 0.7;
-        pose.crouch = 0.12 - scoop * 0.08;
-        pose.kneeL = pose.kneeR = 0.45 - scoop * 0.3;
-        pose.hipL = pose.hipR = 0.35 - scoop * 0.2;
-        pose.shR = 0.7 + scoop * 0.5;
-        pose.elbowR = 0.5;
-        pose.poleR = -1.2 + scoop * 0.4;
-        pose.shL = 0.95 + scoop * 0.4;
-        pose.elbowL = 0.9;
-        pose.armOutL = -0.3;
+        shovelPose(pose, (c.time * 0.7 + s.seed) % 1, s.look.scale, s.look.bulk);
         break;
       }
       case "bouncer":
@@ -2012,10 +1999,7 @@ export class Pedestrians {
         idlePose(pose, c.time, calm ? 5 : s.variant, s.seed);
         if (s.drunk > 0) drunkOverlay(pose, s.drunk * 0.8, c.time, s.seed);
         if (s.skis) {
-          pose.skis = 2;
-          pose.shR = 0.35;
-          pose.elbowR = 2.2;
-          pose.armOutR = 0.25;
+          skisOnShoulder(pose);
           pose.cup = false;
         }
         if (lod < 2) this.company(s, pose, c.time);

@@ -4,6 +4,7 @@ import { artMaterial } from "../art/hooks";
 import { runIdle } from "../idle";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
+import { footfall, stepsAt, type Gait } from "../npc/anim";
 import type { SimState } from "../sim";
 import type { RemotePlayer } from "../net/remotes";
 import { F, mountFromWire } from "../net/protocol";
@@ -386,6 +387,10 @@ const MAX_CAP = 8000;
 
 const nearCam = (cam: THREE.Vector3, x: number, z: number, r2: number) => (x - cam.x) ** 2 + (z - cam.z) ** 2 < r2;
 const STRIP_MAX = 1.5;
+/** A deck this far above the land is what people stand on, not the snow under it. */
+const BUILT_M = 0.15;
+/** The foot in a posthole tile is this far ahead of its middle: a drag mark trails behind. */
+const HOLE_AHEAD = 0.13;
 
 interface Em {
   x: number;
@@ -393,6 +398,10 @@ interface Em {
   sx: number;
   sz: number;
   acc: number;
+  /** Steps taken so far, as `stepsAt` counts them; NaN before the first look. */
+  steps: number;
+  /** The foot that came down last. It leaves its print as the next one lands: `soft` is negative where it leaves none. */
+  stood: { x: number; z: number; fx: number; fz: number; right: boolean; soft: number };
   side: number;
   along: number;
   dx: number;
@@ -409,6 +418,8 @@ export interface TrackDeps {
   world: World & { ground: TrackGround };
   npcs: NpcSystem;
   remotes: () => Iterable<RemotePlayer>;
+  gait: () => Gait;
+  size: () => number;
 }
 
 export class Tracks {
@@ -434,7 +445,11 @@ export class Tracks {
   constructor(private d: TrackDeps) {
     this.world = d.world;
     const g = d.world.ground;
-    initSnowDepth(g);
+    const { world } = d;
+    initSnowDepth(
+      g,
+      (x, z) => (world.roadDeckAt?.(x, z) ?? 0) > BUILT_M || (world.liftDeckAt?.(x, z) ?? Number.NEGATIVE_INFINITY) - g.hf.heightAt(x, z) > BUILT_M,
+    );
     const pos: number[] = [];
     const idx: number[] = [];
     const NX = 2,
@@ -601,58 +616,97 @@ export class Tracks {
   private em(key: unknown, x: number, z: number): Em {
     let e = this.ems.get(key);
     if (!e || Math.abs(e.x - x) + Math.abs(e.z - z) > 6) {
-      e = e ?? { x, z, sx: x, sz: z, acc: 0, side: 1, along: 0, dx: 0, dz: -1, seen: 0, sprayT: 0, skiBrake: false };
+      e = e ?? {
+        x,
+        z,
+        sx: x,
+        sz: z,
+        acc: 0,
+        steps: Number.NaN,
+        stood: { x: 0, z: 0, fx: 0, fz: 0, right: false, soft: -1 },
+        side: 1,
+        along: 0,
+        dx: 0,
+        dz: -1,
+        seen: 0,
+        sprayT: 0,
+        skiBrake: false,
+      };
       e.x = e.sx = x;
       e.z = e.sz = z;
       e.acc = 0;
+      e.steps = Number.NaN;
+      e.stood.soft = -1;
       this.ems.set(key, e);
     }
     e.seen = this.frame;
     return e;
   }
 
-  private walk(key: unknown, x: number, z: number, speed: number, life: number, npc: boolean): void {
+  /** `gait` is what the body is drawn with, in units of `unit` metres: its feet decide where the prints are. Nobody has one out of sight, where the distance walked has to do. */
+  private walk(key: unknown, x: number, z: number, speed: number, life: number, npc: boolean, gait?: Gait, size = 1, unit = size): void {
     const e = this.em(key, x, z);
+    const drawn = gait?.ok && Math.abs(gait.x * unit - x) + Math.abs(gait.z * unit - z) < 0.5 ? gait : undefined;
+    const steps = drawn ? stepsAt(drawn.phase) : Number.NaN;
+    const stepped = steps !== e.steps && !Number.isNaN(steps) && !Number.isNaN(e.steps);
+    e.steps = steps;
     const ddx = x - e.x,
       ddz = z - e.z;
     const d = Math.hypot(ddx, ddz);
+    if (d < 0.02 && !stepped) return;
+    const bank = this.world.snowBankAt?.(x, z) ?? 0;
+    const soft = bank > 0.08 ? Math.max(snowSoftness(x, z), Math.min(1, 0.75 + bank * 0.3)) : snowSoftness(x, z);
+    const bare = npc && soft < 0.2;
+    if (stepped && drawn) {
+      const { stood } = e;
+      if (stood.soft >= 0) this.print(stood.x, stood.z, stood.fx, stood.fz, stood.right, stood.soft, life, size);
+      const f = footfall(drawn);
+      stood.x = drawn.x * unit + (f.x - drawn.x) * size;
+      stood.z = drawn.z * unit + (f.z - drawn.z) * size;
+      stood.fx = f.fx;
+      stood.fz = f.fz;
+      stood.right = f.right;
+      stood.soft = bare ? -1 : soft;
+    }
     if (d < 0.02) return;
     e.dx += (ddx / d - e.dx) * 0.5;
     e.dz += (ddz / d - e.dz) * 0.5;
-    const dl = Math.hypot(e.dx, e.dz) || 1;
-    const fx = e.dx / dl,
-      fz = e.dz / dl;
     e.x = x;
     e.z = z;
     e.acc += d;
     const stride = Math.min(1.15, Math.max(0.62, 0.45 + speed * 0.17));
-    const bank = this.world.snowBankAt?.(x, z) ?? 0;
-    const soft = bank > 0.08 ? Math.max(snowSoftness(x, z), Math.min(1, 0.75 + bank * 0.3)) : snowSoftness(x, z);
-    if (npc && soft < 0.2) {
+    if (bare) {
       e.acc = Math.min(e.acc, stride);
       e.sx = x;
       e.sz = z;
       return;
     }
-    if (e.acc >= stride) {
+    if (drawn) e.acc = 0;
+    else if (e.acc >= stride) {
       e.acc = Math.min(e.acc - stride, stride);
       e.side = -e.side;
-      const rx = -fz * e.side * 0.12,
-        rz = fx * e.side * 0.12;
-      const deep = soft > 0.62;
-      if (deep) {
-        const k = (soft - 0.62) / 0.38;
-        this.push(x + rx - fx * 0.12, z + rz - fz * 0.12, fx, fz, 0.24, 0.62, T.Posthole, e.side < 0, 0.12 + 0.14 * k, 0.85 + 0.15 * k, life, 0, 0);
-      } else {
-        const st = soft < 0.2 ? 0.45 : 0.75;
-        this.push(x + rx, z + rz, fx, fz, 0.14, 0.32, T.Boot, e.side < 0, soft < 0.2 ? 0.02 : 0.045, st, soft < 0.2 ? life * 0.5 : life, 0, 0);
-      }
+      const dl = Math.hypot(e.dx, e.dz) || 1;
+      const fx = e.dx / dl,
+        fz = e.dz / dl;
+      this.print(x - fz * e.side * 0.12, z + fx * e.side * 0.12, fx, fz, e.side > 0, soft, life, size);
     }
     if (soft > 0.7 && bank <= 0.05) this.strip(e, x, z, 1.1, 0.55, T.Trench, 0.1 * soft, (0.75 * (soft - 0.6)) / 0.4, life, 1.4, 0, 0);
     else {
       e.sx = x;
       e.sz = z;
     }
+  }
+
+  /** One foot, the middle of its sole at x, z. */
+  private print(x: number, z: number, fx: number, fz: number, right: boolean, soft: number, life: number, size: number): void {
+    if (soft > 0.62) {
+      const k = (soft - 0.62) / 0.38;
+      const back = HOLE_AHEAD * size;
+      this.push(x - fx * back, z - fz * back, fx, fz, 0.24 * size, 0.62 * size, T.Posthole, !right, 0.12 + 0.14 * k, 0.85 + 0.15 * k, life, 0, 0);
+      return;
+    }
+    const hard = soft < 0.2;
+    this.push(x, z, fx, fz, 0.28 * size, 0.32 * size, T.Boot, !right, hard ? 0.02 : 0.1, hard ? 0.45 : 0.95, hard ? life * 0.5 : life, 0, 0);
   }
 
   private strip(
@@ -830,7 +884,7 @@ export class Tracks {
         if (Math.hypot(p.vx, p.vz) > 0.8) this.smear("me", p.x, p.z, 1.0, 0.9, life);
         else this.ems.delete("me");
       } else if (p.mode === "walk" && onGround && rideNow.me) this.ems.delete("me");
-      else if (p.mode === "walk" && onGround) this.walk("me", p.x, p.z, p.speed, life, false);
+      else if (p.mode === "walk" && onGround) this.walk("me", p.x, p.z, p.speed, life, false, this.d.gait(), this.d.size(), 1);
       else if (p.mode === "ski" && p.butt && onGround) this.smear("me", p.x, p.z, 0.6, 0.9, life);
       else if (p.mode === "ski" && onGround) {
         const sp = Math.hypot(p.vx, p.vz);
@@ -861,7 +915,7 @@ export class Tracks {
         if (s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);
         else this.ems.delete(key);
       } else if (s.mode === "walk" && s.veh === 0 && grounded && mountFromWire(s.vcol)) this.ems.delete(key);
-      else if (s.mode === "walk" && s.veh === 0 && grounded) this.walk(key, s.x, s.z, s.speed, life, false);
+      else if (s.mode === "walk" && s.veh === 0 && grounded) this.walk(key, s.x, s.z, s.speed, life, false, r.walkGait, r.look.scale, 1);
       else if (s.mode === "ski" && grounded && s.flags & F.seated) this.smear(key, s.x, s.z, 0.6, 0.9, life);
       else if (s.mode === "ski" && grounded) this.ski(key, s.x, s.z, s.speed, s.steer, life, 0, !!(s.flags & F.plough) && !(s.flags & F.board));
       else if (s.mode === "crashed" && s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);
@@ -872,7 +926,7 @@ export class Tracks {
         if (b.r > 0.7 || b.role === "driver" || "fallT" in b || !nearCam(cam, b.x, b.z, NR2)) continue;
         if (b.kind && b.kind !== "person" && b.kind !== "kid" && b.kind !== "patrol" && b.kind !== "bouncer") continue;
         if (Math.abs(b.y - this.world.heightAt(b.x, b.z)) > 0.4) continue;
-        this.walk(b, b.x, b.z, 1.4, life * 0.6, true);
+        this.walk(b, b.x, b.z, 1.4, life * 0.6, true, b.gait, b.look?.scale, b.gaitUnit);
       }
       const CR2 = 120 * 120;
       for (const c of npcCars(this.d.npcs)) {

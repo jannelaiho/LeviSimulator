@@ -333,11 +333,12 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --s
 ```
 
 One line per stop: `after` (the first address) and `before` (`--against`), each with `ms` of script per frame, `calls` and `triangles`; `changePct`, with
-the `range` it would fall in 19 times out of 20; `perRoundPct`; and a `verdict`. A stop takes about four minutes in the cloud. Read it like this:
+the `range` another run would most likely give; `perRoundPct`; and a `verdict`. A stop takes about four minutes in the cloud. Read it like this:
 
 - **Under 2% is no difference.** A build against itself came out 0.4 to 1.3% apart in four runs. `--turns 270` (default 90) narrows the range; under 60 there is no verdict.
 - It is measured in two rounds in fresh pages, because the page opened first runs 1 to 2% faster; `perRoundPct` shows both.
-- `calls` and `triangles` are exact, so look there first. Drawing is left out: on a real graphics card use `render-bench.mjs`.
+- `calls` and `triangles` barely move between equal builds, so look there first. Not at all is too much to ask: sound stays on, and its loading can shift a few random numbers. Drawing is left out: on a real graphics card use `render-bench.mjs`.
+- Only what runs inside a frame counts: work moved behind an `await` or into a worker's answer drops out of `ms` without being saved.
 - Turn the camera to what changed (`--at x,z@yaw=…`): a crowd behind the player costs little.
 - `--do`, `--time`, `--weather`, `--style` and `--low` count for both sides. The builds need not be unminified.
 - Two ways inside one build: let the code read a name on `window` (not committed) and give `--switch __newWay` instead of `--against`.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { crowdScript } from "./e2e/helpers/crowd.mjs";
-import { combineRounds, turnOrder } from "./e2e/helpers/inTurns.mjs";
+import { combineRounds, measureInTurns, turnOrder } from "./e2e/helpers/inTurns.mjs";
 
 const wobble = (n) => 1 + 0.2 * Math.sin(n * 12.9898);
 const turn = (ms) => ({ ms, calls: 6000, triangles: 1e6 });
@@ -32,6 +32,40 @@ assert.match(combineRounds([round(1.12, { pairs: 10 }), round(1.12, { pairs: 10 
 
 const warming = combineRounds([round(1, { pairs: 20, drift: 0.1 }), round(1, { pairs: 20, drift: 0.1 })]);
 assert.ok(Math.abs(warming.changePct) < 1.5, `a machine that gets slower all the time blames neither side (${warming.changePct})`);
+
+/** Every pair the same, but for `noise` percent up and down by turns. */
+const plain = (factor, { pairs = 90, noise = 0 } = {}) =>
+  Array.from({ length: pairs }, (_, n) => ({ after: turn(100 * factor * (1 + (n % 2 ? noise : -noise) / 100)), before: turn(100) }));
+const NONE = "no difference this can tell";
+const verdict = (...rounds) => combineRounds(rounds).verdict;
+assert.equal(verdict(plain(1.01), plain(1.01)), NONE, "one percent is too little, however steady");
+assert.equal(verdict(plain(1.025), plain(1.025)), "after is slower", "a steady 2.5 percent is seen");
+assert.equal(verdict(plain(1.03, { noise: 40 }), plain(1.03, { noise: 40 })), NONE, "three percent drowns in wild turns");
+assert.equal(verdict(plain(0.96), plain(1.09)), NONE, "rounds that contradict each other tell nothing");
+assert.match(verdict(plain(1.12, { pairs: 59 }), plain(1.12, { pairs: 60 })), /^too few turns/);
+assert.equal(verdict(plain(1.12, { pairs: 60 }), plain(1.12, { pairs: 60 })), "after is slower");
+
+const turnsOf = [];
+const fakePage = (ms) => ({
+  context: () => ({ newCDPSession: async () => ({ send: async () => {}, detach: async () => {} }) }),
+  evaluate: async (_fn, arg) => {
+    if (!arg?.frames) return;
+    turnsOf.push(arg);
+    return turn(ms(arg, turnsOf.length));
+  },
+});
+const two = await measureInTurns({ after: fakePage((_, n) => (n > 120 ? 7 : 1000)), before: fakePage(() => 5) }, { pairs: 4 });
+assert.deepEqual(
+  two.map(({ after, before }) => [after.ms, before.ms]),
+  Array.from({ length: 4 }, () => [7, 5]),
+  "each page's time lands on its own side, and the turns of the warm-up are left out",
+);
+const only = fakePage(({ name, on }) => (name === "__new" && on ? 7 : 5));
+const switched = await measureInTurns({ after: only, before: only }, { pairs: 4, name: "__new" });
+assert.ok(
+  switched.every(({ after, before }) => after.ms === 7 && before.ms === 5),
+  "the switch is on in the turns of `after`",
+);
 
 const lead = combineRounds([round(1, { first: 0.96 }), round(1, { first: 1 / 0.96 })]);
 assert.ok(Math.abs(lead.changePct) < 1, `the lead of the page opened first cancels out over two rounds (${lead.changePct})`);

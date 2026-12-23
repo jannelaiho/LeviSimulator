@@ -720,7 +720,14 @@ async function compareSides(address) {
     for (const [i, stop] of stops.entries()) {
       const target = { x: 0, z: 0 };
       watch.at(`going to ${stop.where} on both sides`);
-      for (const side of order) await settleAt(opened[side].page, stop, target);
+      try {
+        for (const side of order) await settleAt(opened[side].page, stop, target);
+      } catch (e) {
+        if (!(e instanceof NoEntry)) throw e;
+        failed = true;
+        lines[i].error = e.message;
+        continue;
+      }
       Object.assign(lines[i], { x: +target.x.toFixed(1), z: +target.z.toFixed(1) });
       watch.at(`measuring ${stop.where} by turns`);
       const { page: only } = opened.both ?? {};
@@ -730,7 +737,7 @@ async function compareSides(address) {
     // the page errors are read at the end, from what was heard while it was open
     for (const { ctx } of Object.values(opened)) await ctx.close();
   }
-  for (const { rounds, ...line } of lines) console.log(JSON.stringify({ ...line, ...combineRounds(rounds) }));
+  for (const { rounds, ...line } of lines) console.log(JSON.stringify(line.error ? line : { ...line, ...combineRounds(rounds) }));
 }
 
 const watch = watchRun((error) => {
@@ -940,6 +947,7 @@ try {
       await page.evaluate(() => window.__seed?.pause());
     }
     console.log(JSON.stringify(line));
+    if (CROWD !== null) await crowdStillMoving(page);
   }
   if (!pictures.some((p) => p.shot || p.do.length) && !Number(opt.perf) && !Number(opt.profile) && !opt.roots && !opt.draws && !COMPARES)
     console.error("no picture was saved: add --shot NAME");

@@ -34,14 +34,20 @@ function verdictOf(rounds, changePct, [low, high]) {
 
 /**
  * The answer of all rounds, each a list of pairs of turns { after: { ms, calls, triangles }, before: … }. `changePct` is
- * how much more script time `after` takes; `range` is where it would fall 19 times out of 20 with other pairs of turns.
+ * how much more script time `after` takes; `range` is where it would fall with other pairs of turns (19 times out of 20),
+ * widened by how far the rounds lie apart: freshly opened pages differ too.
  */
 export function combineRounds(rounds) {
   const roll = dice();
   const pick = (pairs) => pairs.map(() => pairs[roll(pairs.length)]);
   const again = Array.from({ length: RESAMPLES }, () => mean(rounds.map((pairs) => change(pick(pairs))))).sort((a, b) => a - b);
-  const range = [again[Math.floor(RESAMPLES * 0.025)], again[Math.ceil(RESAMPLES * 0.975) - 1]];
-  const changePct = mean(rounds.map(change));
+  const perRound = rounds.map(change);
+  const changePct = mean(perRound);
+  const apart = (Math.max(...perRound) - Math.min(...perRound)) / 2;
+  const range = [
+    changePct - Math.hypot(changePct - again[Math.floor(RESAMPLES * 0.025)], apart),
+    changePct + Math.hypot(again[Math.ceil(RESAMPLES * 0.975) - 1] - changePct, apart),
+  ];
   const all = rounds.flat();
   const perFrame = (side, what) => total(all, side, what) / all.length / TURN_FRAMES;
   const cost = (side) => ({
@@ -56,7 +62,7 @@ export function combineRounds(rounds) {
     before: cost("before"),
     changePct: pct(changePct),
     range: range.map(pct),
-    perRoundPct: rounds.map((pairs) => pct(change(pairs))),
+    perRoundPct: perRound.map(pct),
     verdict: verdictOf(rounds, changePct, range),
   };
 }

@@ -2,7 +2,7 @@ import { untilSeeded } from "./seededTrip.mjs";
 
 // Runs in the page. The room lives inside it, on the held clock, so that every run hears the same message in the same frame.
 function openCrowdRoom({ welcome, batches, everyMs }) {
-  window.__crowd = { left: batches.length };
+  window.__crowd = { ranOut: false };
   window.WebSocket = class {
     static CONNECTING = 0;
     static OPEN = 1;
@@ -28,8 +28,8 @@ function openCrowdRoom({ welcome, batches, everyMs }) {
       let next = 0;
       this.timer = setInterval(() => {
         const list = batches[next++];
-        window.__crowd.left = batches.length - next;
-        if (list) this.hear(["S", Date.now(), list]);
+        if (!list) window.__crowd.ranOut = true;
+        else this.hear(["S", Date.now(), list]);
       }, everyMs);
     }
     close() {
@@ -50,5 +50,5 @@ export async function joinCrowd(page, script) {
 
 /** Fails when the crowd has been standing still: its script was too short for the frames that ran. */
 export async function crowdStillMoving(page) {
-  if ((await page.evaluate(() => window.__crowd.left)) < 0) throw new Error("the crowd stopped walking before the end: its script was too short");
+  if (await page.evaluate(() => window.__crowd.ranOut)) throw new Error("the crowd stopped walking before the end: its script was too short");
 }

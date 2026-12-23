@@ -568,7 +568,7 @@ try {
   const thumb = new touch.ActionKeys([]);
   thumb.press("E", state);
   thumb.release("E", state);
-  ok(touch.promptFor("E", state).includes("car"), "on touch stealing a vehicle does not wait: it asks for a held button");
+  ok(touch.available("E", state)[0]?.label === "car", "on touch stealing a vehicle does not wait: it asks for a held button");
 } finally {
   e();
   q();

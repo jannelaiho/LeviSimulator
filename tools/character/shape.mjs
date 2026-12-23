@@ -151,7 +151,7 @@ const headWeights = (p) => {
 };
 const bootWeights = (p) => {
   const w = {};
-  const k = ss(ankle[1] + 0.03, ankle[1] + 0.1, p[1]);
+  const k = ss(ankle[1] + 0.005, ankle[1] + 0.06, p[1]);
   put(w, p[0] < 0 ? B.ftL : B.ftR, 1 - k);
   put(w, p[0] < 0 ? B.shL : B.shR, k);
   return w;
@@ -262,7 +262,7 @@ const calf = add(knee, add(mul(legDir, S.shin * 0.35), [0, 0, 0.012]));
 const trouserHem = add(ankle, mul(legDir, -0.035));
 const thighCloth = cone(add(hip, [0, -0.03, 0]), kneeCap, 0.092, 0.064);
 const shinUpper = cone(kneeCap, calf, 0.064, 0.064);
-const shinLower = cone(calf, trouserHem, 0.064, 0.074);
+const shinLower = cone(calf, trouserHem, 0.064, 0.082);
 const seat = ell([0, S.hipY, 0.012], [0.168, 0.12, 0.13]);
 const trousers = (x, y, z) => {
   const ax = Math.abs(x);
@@ -327,8 +327,8 @@ piece(towelCloth, [-0.24, S.hipY - 0.36, -0.18], [0.24, S.hipY + 0.14, 0.19], 0.
 // ---- boots -------------------------------------------------------------------------------------------------------
 
 const K = 1.2;
-const shaft = cone([0, 0.07 * K, 0.012], [0, ankle[1] + 0.07, 0.008], 0.05 * K, 0.05 * K);
-const bootHeel = ell([0, 0.045 * K, 0.03], [0.046 * K, 0.052 * K, 0.052 * K]);
+const shaft = cone([0, 0.07 * K, 0.008], [0.006, ankle[1] + 0.05, 0.004], 0.049 * K, 0.034 * K);
+const bootHeel = ell([0, 0.04 * K, 0.026], [0.046 * K, 0.046 * K, 0.05 * K]);
 const toe = ell([0.004, 0.034 * K, -0.07 * K], [0.052 * K, 0.056 * K, 0.092 * K]);
 const tongue = cone([0, 0.075 * K, -0.02], [0, 0.05 * K, -0.08 * K], 0.036 * K, 0.03 * K);
 const outsole = loft(
@@ -540,7 +540,9 @@ const gogglesOuter = ell([0, GOGGLE_Y, 0.016], [HELMET_R[0] - 0.004, 0.2, HELMET
 const gogglesInner = ell([0, GOGGLE_Y, 0.016], [HELMET_R[0] - 0.026, 0.2, HELMET_R[2] - 0.026]);
 const goggles = (x, y, z) => {
   const half = 0.036 - 0.12 * Math.max(0, Math.abs(x) - 0.055);
-  return smax(smax(smax(gogglesOuter(x, y, z), -gogglesInner(x, y, z), 0.004), Math.abs(y - GOGGLE_Y) - half, 0.012), z + 0.022, 0.01);
+  const noseRoom = Math.hypot(x / 0.021, (y - GOGGLE_Y + 0.036) / 0.029) * 0.021 - 0.021;
+  const band = smax(Math.abs(y - GOGGLE_Y) - half, -noseRoom, 0.006);
+  return smax(smax(smax(gogglesOuter(x, y, z), -gogglesInner(x, y, z), 0.004), band, 0.012), z + 0.022, 0.01);
 };
 headPiece(goggles, [-0.14, GOGGLE_Y - 0.06, -0.15], [0.14, GOGGLE_Y + 0.06, 0], 0.0056, 260, MAT.lens, WEAR.goggles);
 const STRAP_Y = GOGGLE_Y + 0.006;
@@ -633,14 +635,27 @@ function trunkDepth(y, dir) {
 }
 const SCARF = [0.118, 0.114, 0.034];
 const SCARF_Y = t(0.545);
-const scarfTail = rbox([0.035, SCARF_Y - 0.1, -trunkDepth(SCARF_Y - 0.1, -1) - 0.012], [0.0445, 0.085, 0.0125], 0.011, 0.1);
+const chest = Array.from({ length: 61 }, (_, i) => trunkDepth(t(0.2 + i * 0.005), -1));
+const chestAt = (y) => {
+  const at = clamp((y - t(0.2)) / 0.005, 0, 59.99);
+  return mix(chest[Math.floor(at)], chest[Math.floor(at) + 1], at % 1);
+};
+/** An end of the scarf hanging down the chest: where its middle is, how wide, how low it reaches and how far it stands off. */
+const scarfEnd = (middle, slant, half, low, off) => (x, y, z) => {
+  const down = SCARF_Y - y;
+  const dx = Math.abs(x - middle - slant * down) - half * (0.86 + 0.9 * down);
+  const dy = Math.abs(y - (t(low) + SCARF_Y) / 2) - (SCARF_Y - t(low)) / 2;
+  const dz = Math.abs(z + chestAt(y) + off + 0.004 * Math.cos((x - middle) * 90)) - 0.009;
+  return smax(smax(dx, dz, 0.012), dy, 0.006);
+};
+const scarfEnds = [scarfEnd(0.03, 0.05, 0.034, 0.25, 0.026), scarfEnd(0.004, -0.2, 0.031, 0.315, 0.01)];
 const scarf = (x, y, z) => {
   const around = Math.atan2(x, -z);
   const q = Math.hypot(x / SCARF[0], z / SCARF[1]);
   const ring = Math.hypot((q - 1) * SCARF[1], (y - SCARF_Y + 0.012 * Math.cos(around)) * 0.85) - SCARF[2] - Math.sin(around * 7 + y * 60) * 0.0022;
-  return smin(ring, scarfTail(x - 0.012 * Math.sin(y * 40), y, z), 0.018);
+  return smin(ring, Math.min(scarfEnds[0](x, y, z), scarfEnds[1](x, y, z)), 0.014);
 };
-piece(scarf, [-0.24, SCARF_Y - 0.22, -0.31], [0.24, SCARF_Y + 0.08, 0.24], 0.0078, 620, MAT.scarf, WEAR.scarf, neckBlend(0.15));
+piece(scarf, [-0.24, t(0.235), -0.31], [0.24, SCARF_Y + 0.08, 0.24], 0.0072, 900, MAT.scarf, WEAR.scarf, neckBlend(0.15), { err: 0.02 });
 const RUFF_Y = t(0.57);
 const ruff = (x, y, z) => {
   const q = Math.hypot(x / (SCARF[0] + 0.006), (z - 0.022) / (SCARF[1] + 0.014));
@@ -654,11 +669,38 @@ const packPocket = rbox([0, t(0.12), back + 0.13], [0.085, 0.075, 0.026], 0.02);
 const packLid = ell([0, t(0.375), back + 0.055], [0.118, 0.032, 0.076]);
 const pack = (x, y, z) => Math.min(smin(packBody(x, y, z), packPocket(x, y, z), 0.008), packLid(x, y, z)) - noise(x * 20, y * 20, z * 20) * 0.002;
 piece(pack, [-0.16, t(-0.03), back - 0.04], [0.16, t(0.44), back + 0.18], 0.0085, 420, MAT.pack, SHOW.pack, torsoWeights);
-const packStraps = (x, y, z) => {
-  const cloth = smin(trunk(x, y, z), slope(Math.abs(x), y, z), 0.05) - 0.004;
-  return smax(Math.abs(Math.abs(x) - 0.088) - 0.016, smax(Math.abs(cloth) - 0.0085, smax(t(0.1) - y, y - t(0.5), 0.01), 0.004), 0.004);
+// Over the shoulder, down the chest and back under the arm to the foot of the pack.
+const STRAP = [
+  [0.096, t(0.36), back],
+  [0.112, t(0.47), 0.03],
+  [0.106, t(0.43), -0.07],
+  [0.1, t(0.3), -0.13],
+  [0.118, t(0.17), -0.12],
+  [0.17, t(0.1), -0.02],
+  [0.15, t(0.07), 0.09],
+  [0.1, t(0.05), back + 0.02],
+];
+const strapCloth = (x, y, z) => {
+  const upper = smin(smin(trunk(x, y, z), slope(x, y, z), 0.05), upperSleeve(x, y, z), 0.055);
+  return smin(upper, smin(hoodTop(x, y, z), hoodTail(x, y, z), 0.06), 0.022) - 0.008;
 };
-piece(packStraps, [-0.16, t(0.06), -0.27], [0.16, t(0.56), 0.24], 0.0062, 420, MAT.dark, SHOW.pack, torsoWeights, { small: true });
+const ontoCloth = (p) => {
+  let q = p;
+  for (let i = 0; i < 12; i++) {
+    const d = strapCloth(...q);
+    const out = [0, 1, 2].map((k) => strapCloth(...q.map((v, j) => v + (j === k ? 0.002 : 0))) - d);
+    q = sub(q, mul(out, d / Math.hypot(...out)));
+  }
+  return q;
+};
+const strapPoints = STRAP.slice(1).flatMap((p, i) => [0, 0.25, 0.5, 0.75].map((k) => ontoCloth(add(STRAP[i], mul(sub(p, STRAP[i]), k)))));
+const strapPath = strapPoints.slice(1).map((p, i) => cone(strapPoints[i], p, 0, 0));
+const packStraps = (x, y, z) => {
+  const ax = Math.abs(x);
+  const wide = mix(0.011, 0.018, ss(t(0.1), t(0.24), y));
+  return smax(strapPath.reduce((d, f) => Math.min(d, f(ax, y, z)), 1) - wide, Math.abs(strapCloth(ax, y, z)) - 0.0085, 0.004);
+};
+piece(packStraps, [-0.2, t(0), -0.27], [0.2, t(0.56), 0.24], 0.0058, 760, MAT.dark, SHOW.pack, torsoWeights, { small: true, err: 0.015 });
 
 export { pieces };
 export const joints = {

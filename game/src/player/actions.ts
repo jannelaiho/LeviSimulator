@@ -548,6 +548,7 @@ export class ActionKeys {
   latchHolds = false;
   private only = false;
   private latched = false;
+  private downE = false;
 
   constructor(private commands: Command[]) {}
 
@@ -577,14 +578,17 @@ export class ActionKeys {
 
   press(key: ActionKey, s: SimState, now = performance.now() / 1000): boolean {
     if (key === "E" && inPause(s)) lastTouchE = seconds();
+    const down = key === "E" || this.downE;
     const only = this.only;
     const t0 = only ? -Infinity : now;
     // a hold that ended by itself (a stage finished, the item changed) no longer needs this press to end it
     if (this.latched && this.held?.key === key && this.held.a.latches?.(s)) {
       this.cancel(s);
+      this.downE = down;
       return true;
     }
     this.cancel(s);
+    this.downE = down;
     let list = available(key, s);
     if (key === "E") {
       const picked = pick("E", s, now);
@@ -615,7 +619,10 @@ export class ActionKeys {
   }
 
   release(key: ActionKey, s: SimState): boolean {
-    if (key === "E" && inPause(s)) lastTouchE = seconds();
+    if (key === "E") {
+      this.downE = false;
+      if (inPause(s)) lastTouchE = seconds();
+    }
     if (this.pending && this.pending.key === key) {
       const { a, only } = this.pending;
       this.pending = null;
@@ -642,7 +649,7 @@ export class ActionKeys {
       this.cancel(s);
       return;
     }
-    if (this.held?.key === "E") lastTouchE = seconds();
+    if (this.downE || this.held?.key === "E") lastTouchE = seconds();
     pick("E", s, now);
     const p = this.pending;
     if (p && heldAt - p.t0 >= HOLD_S) {
@@ -660,6 +667,7 @@ export class ActionKeys {
   }
 
   cancel(s?: SimState): void {
+    this.downE = false;
     this.pending = null;
     this.latched = false;
     if (this.held && s) this.held.a.release?.(s, this.commands);

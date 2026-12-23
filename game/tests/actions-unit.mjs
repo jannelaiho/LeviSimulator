@@ -462,6 +462,20 @@ try {
       wait(1.6);
       ok(tap() === "crime", "one step later it is back");
 
+      there = true;
+      log.length = 0;
+      keys.press("E", state);
+      for (let i = 0; i < 20; i++) {
+        state.player.x += 0.2;
+        wait(0.1);
+        keys.tick(state);
+      }
+      ok(log.join() === "parcels" && !promptFor("E", state).includes("crime"), "a thumb resting on the button after the action is not offered the crime");
+      keys.release("E", state);
+      wait(0.1);
+      ok(tap() !== "crime", "nor is the tap after it lifts");
+      wait(1.6);
+
       let working = true;
       offer("work", 740, { label: () => (working ? "work" : null), holdLabel: () => (working ? "work" : null), hold: () => void log.push("hold") });
       keys.press("E", state);

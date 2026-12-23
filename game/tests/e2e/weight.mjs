@@ -29,12 +29,15 @@ const FILE = "game/tests/weight-limits.json";
 const SETTLE_FRAMES = 120;
 const FRAMES = 60;
 const TURNS = 4;
+const LEAST_SPEED = 5;
 const SAMPLE_BYTES = 4096;
 const LONGEST_MS = 240_000;
+// each look and each graphics level once: a browser for every pair of them would take twice as long
 const DEVICES = {
   computer: {
     page: { viewport: { width: 1280, height: 720 } },
     level: "high",
+    style: "painted",
     scenes: [
       { name: "square", at: "square" },
       { name: "slope", at: "frontslope" },
@@ -43,10 +46,12 @@ const DEVICES = {
   phone: {
     page: devices["iPhone 13 landscape"],
     level: "low",
+    style: "kunta",
     scenes: [
       { name: "slope", at: "frontslope" },
       { name: "square at night", at: "square", time: "22:00" },
       { name: "bar", room: "v39" },
+      { name: "driving", road: "Leviraitti", turns: 1 },
     ],
   },
 };
@@ -135,22 +140,54 @@ async function standAt(page, where) {
   await page.evaluate(() => window.__levi.rig.snap());
 }
 
-async function visit(page, { at, room, time }) {
+/** Puts the player in the nearest parked car, sets it at the start of the road and holds the throttle down from then on. */
+async function driveAlong(page, name) {
+  const car = await page.evaluate(() => {
+    const { state, drive, commands } = window.__levi;
+    const far = (t) => Math.hypot(t.x - state.player.x, t.z - state.player.z);
+    const car = drive
+      .takeables()
+      .filter((t) => t.kind === "car")
+      .reduce((a, b) => (far(a) <= far(b) ? a : b));
+    commands.push({ type: "teleport", x: car.x + 2, z: car.z });
+    commands.push({ type: "drive", cmd: { a: "enterProp", propId: car.id, kind: car.kind, x: car.x, z: car.z, yaw: car.yaw + Math.PI, color: car.color } });
+    return car.id;
+  });
+  if (!(await untilSeeded(page, () => window.__levi.state.player.mode === "drive", null, 8000))) throw new Error(`could not get into the car ${car}`);
+  await page.evaluate((name) => {
+    const { state, world } = window.__levi;
+    const road = world.features.roads.filter((r) => r.name === name && r.kind !== "path").reduce((a, b) => (a.points.length >= b.points.length ? a : b));
+    const [[x, z], [nx, nz]] = road.points;
+    Object.assign(
+      state.drive.vehicles.find((v) => v.id === state.drive.current),
+      { x, z, yaw: Math.atan2(-(nx - x), -(nz - z)) },
+    );
+  }, name);
+  await page.keyboard.down("KeyW");
+}
+
+async function visit(page, { at, room, road, time, turns = TURNS }) {
   if (time) await setClock(page, time);
-  if (at) {
-    if (!(await leaveVenue(page, untilSeeded))) throw new Error("could not leave the room");
-    await standAt(page, at);
-  } else {
+  if (room) {
     const entered = await enterVenue(page, room);
     if (entered !== true) throw new Error(`${room}: ${entered}`);
+  } else {
+    if (!(await leaveVenue(page, untilSeeded))) throw new Error("could not leave the room");
+    await (road ? driveAlong(page, road) : standAt(page, at));
   }
   await doorFadeOver(page, untilSeeded);
   // round once first, so that nothing is built or sent for the first time while it is counted
-  await page.evaluate(lookRound, { frames: SETTLE_FRAMES, turns: TURNS });
+  await page.evaluate(lookRound, { frames: SETTLE_FRAMES, turns });
+  if (!road) return;
+  const speed = await page.evaluate(() => {
+    const { vehicles, current } = window.__levi.state.drive;
+    return vehicles.find((v) => v.id === current)?.speed ?? 0;
+  });
+  if (!(Math.abs(speed) > LEAST_SPEED)) throw new Error(`${road}: the car goes only ${speed.toFixed(1)} m/s`);
 }
 
 async function countOn(device, url, dist) {
-  const { page: screen, level, scenes } = DEVICES[device];
+  const { page: screen, level, style, scenes } = DEVICES[device];
   const browser = await chromium.launch({ args: [...GPU_ARGS, "--js-flags=--expose-gc"], channel: "chromium" });
   const late = setTimeout(() => void browser.close(), LONGEST_MS);
   try {
@@ -166,7 +203,7 @@ async function countOn(device, url, dist) {
     await suppressDraws(page);
     await seedPage(page, 1);
     const query = "&noairport";
-    await page.goto(`${url}/?debug${query}${neutralQuery(query)}&style=painted`);
+    await page.goto(`${url}/?debug${query}${neutralQuery(query)}&style=${style}`);
     await waitTitle(page);
     if (!(await enterSeeded(page, { phone: device === "phone" }))) throw new Error("the game never began");
     await page.evaluate(() => {
@@ -189,7 +226,7 @@ async function countOn(device, url, dist) {
         includeObjectsCollectedByMajorGC: true,
         includeObjectsCollectedByMinorGC: true,
       });
-      const { draws, triangles } = await page.evaluate(lookRound, { frames: FRAMES, turns: TURNS });
+      const { draws, triangles } = await page.evaluate(lookRound, { frames: FRAMES, turns: scene.turns ?? TURNS });
       const { total, by } = allocated((await cdp.send("HeapProfiler.stopSampling")).profile.head);
       const name = `${device}, ${scene.name}`;
       counts[`${name}: draws`] = Math.round(draws / FRAMES);

@@ -422,10 +422,13 @@ export class Snowmen {
       const a = d[3] / 1000;
       this.knock(c, Math.sin(a), Math.cos(a), (d[4] % 1000) / 10, Math.floor(d[4] / 1000) === 2 ? 2 : 0, false);
     } else if (d[0] === 4 && d.length >= 2) {
-      const c = this.list.find((m) => m.key === `${id}:${d[1]}`);
+      const key = `${id}:${d[1]}`;
+      this.unseen.delete(key);
+      const c = this.list.find((m) => m.key === key);
       if (c) this.drop(c, false);
     } else if (d[0] === 6 && d.length >= 4 && id === SNOW_ROOM_ID) {
       const key = d[1] === this.o.net?.selfId ? `me:${d[2]}` : `${d[1]}:${d[2]}`;
+      if (this.unseen.delete(key) && d[3] > 0) this.unseen.add(`${SNOW_ROOM_ID}:${d[3]}`);
       const c = this.list.find((m) => m.key === key);
       if (!c) return;
       if (d[3] <= 0) return this.drop(c, false);

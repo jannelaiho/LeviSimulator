@@ -343,10 +343,14 @@ export class BuiltForts {
       const f = this.list.find((e) => e.key === this.keyOf(d[1], d[2]));
       if (f) this.knockBits(f, d[3], 0, 0, false);
     } else if (d[0] === 9 && d.length >= 2) {
-      const f = this.list.find((e) => e.key === `${id}:${d[1]}`);
+      const key = `${id}:${d[1]}`;
+      this.unseen.delete(key);
+      const f = this.list.find((e) => e.key === key);
       if (f) this.drop(f, false);
     } else if (d[0] === 10 && d.length >= 4 && id === FORT_ROOM_ID) {
-      const f = this.list.find((e) => e.key === this.keyOf(d[1], d[2]));
+      const key = this.keyOf(d[1], d[2]);
+      if (this.unseen.delete(key) && d[3] > 0) this.unseen.add(`${FORT_ROOM_ID}:${d[3]}`);
+      const f = this.list.find((e) => e.key === key);
       if (!f) return true;
       if (d[3] <= 0) this.drop(f, false);
       else {

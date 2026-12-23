@@ -541,6 +541,54 @@ const downToTwo = (p, x) => {
 }
 
 {
+  doorAt = NaN;
+  const all = fresh(6);
+  for (let i = 0; i < 6; i++) {
+    fort(all[i], 100 + i, -55 + i * 10);
+    fort(all[i], 200 + i, 5 + i * 10);
+    run(6);
+  }
+  const [first, , , , d, e] = all;
+  doorAt = -55;
+  drop(first);
+  expire(1);
+  drop(e);
+  flatten(d, -5);
+  run(8);
+  join(first, 1);
+  run(1);
+  join(e, 6, { resumed: true });
+  run(8);
+  const own = () =>
+    e.forts
+      .debug()
+      .map((f) => f.key)
+      .filter((k) => k.startsWith("me:"))
+      .join();
+  ok(own() === "me:205", `a hidden fort that changes hands counts once, so what was flattened stays gone (${own()})`);
+}
+
+{
+  doorAt = NaN;
+  const [, e] = fresh(2);
+  for (let i = 0; i < 30; i++) room.keep.list.push({ owner: 1, sid: 500 + i, x: 9000 + i * 100, z: 0, p: 3 + 50 * 64, size: 100, born: now, wear: 0, at: now });
+  man(e, 40, -30);
+  run(3);
+  doorAt = 88;
+  for (let again = 0; again < 2; again++) {
+    drop(e);
+    join(e, 2, { resumed: true });
+    run(6);
+  }
+  ok(!keys(e).includes("1:500=") && keys(e).includes("me:40=3"), "hidden snowmen take up their places too");
+  room.keep.list.splice(1);
+  drop(e);
+  join(e, 2, { resumed: true });
+  run(6);
+  ok(e.men.unseen.size === 1, "and are counted afresh after each drop");
+}
+
+{
   const [d] = fresh(1);
   doorAt = 20;
   const at = (x, weapon = null) => ({
@@ -549,6 +597,7 @@ const downToTwo = (p, x) => {
     stats: { intox: 0 },
     carry: { hand: null },
     messages: [],
+    events: [],
   });
   Object.assign(d.forts.o.world, { isOnRoad: () => false, pisteAt: () => null, normalAt: (_x, _z, n) => Object.assign(n, { x: 0, y: 1, z: 0 }) });
   const ball = { id: "snowball" };

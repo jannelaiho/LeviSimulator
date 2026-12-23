@@ -228,6 +228,11 @@ test("a film belongs to one picture, and needs its frames and may name its pictu
     { do: [], shot: "after" },
   ]);
   assert.throws(() => readPictures([["film", "15"]]), /--shot/);
+  const numbered = [
+    ["film", "15"],
+    ["shot", "ride-2"],
+  ];
+  assert.throws(() => readPictures(numbered), /cannot be called ride-2/);
   assert.deepEqual(
     [readFilm("15"), readFilm("30x20")],
     [

@@ -13,6 +13,7 @@ import { escapeHtml } from "../ui/hud";
 import { popCard, type PopCard } from "../ui/popCard";
 import { Plumes } from "../world/plumes";
 import { setThinSolids } from "../world/thinSolids";
+import { addRoomDoor } from "../world/wayFree";
 import { BOOK_CSS, logs, newsText, renderBook } from "./book";
 import { HutClient } from "./client";
 import { BOOK_AT, BOX_AT, hutLayout, STOVE_AT } from "./layout";
@@ -622,6 +623,7 @@ export default defineFeature("hut", {
     ctx.onDispose(() => style.remove());
     const hut = new Hut(ctx);
     ctx.get("interiors").addRoom({ ...HUT_DOOR, layout: () => hut.layout() });
+    addRoomDoor(...HUT_DOOR.door);
     hut.install();
     ctx.onPromptNote(() => hut.prompt());
     ctx.onTick("afterStep", (t) => hut.tick(t.state, t.dt));

@@ -788,14 +788,14 @@
 }
 .pf-sheet .fb-stars {
   display: flex;
-  gap: 4px;
-  padding: 4px 2px;
+  padding: 2px 0;
 }
 .pf-sheet .fb-stars button {
   all: unset;
   cursor: pointer;
   box-sizing: border-box;
-  min-width: 34px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 6px 4px;
   text-align: center;
   font-size: 22px;

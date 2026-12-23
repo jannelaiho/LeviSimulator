@@ -1,4 +1,6 @@
-// never move, yet each frame they forced all ~8,500 objects through a matrix multiply: a quarter of the main thread on
+// three.js marks an object's world matrix stale on every updateMatrix(), moved or not, and a stale matrix recomputes every descendant.
+// The scene and the world's groups never move, yet that cost a quarter of the main thread, so groups go stale only when they move.
+// A matrix written by hand (matrixAutoUpdate off) under an unmoving group needs matrixWorldNeedsUpdate = true.
 import { Group, type Matrix4, Object3D, Scene } from "three";
 
 const before: number[] = new Array(16).fill(0);
@@ -27,7 +29,7 @@ function applyMatrix4AndMark<T extends Object3D>(this: T, m: Matrix4): void {
   this.matrixWorldNeedsUpdate = true;
 }
 
-// stale flag without touching the children. Stock three.js never noticed, because every updateMatrix re-marked the
+// updateWorldMatrix (localToWorld, getWorldPosition) clears the object's stale flag without touching its children, which would stay where they were.
 const worldBefore: number[] = new Array(16).fill(0);
 const updateWorldMatrix = Object3D.prototype.updateWorldMatrix;
 

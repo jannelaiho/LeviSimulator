@@ -214,7 +214,7 @@ export class FrameLoop {
     keys.tick(state, performance.now() / 1000, this.frameStart);
     if (n > 0) brawl.afterStep();
     if (n > 0) host.get("events").tick(state, n * TICK, commands);
-    // seated on a bench or a planter rim, passers-by do not shove the sitter out of the seat's own solid; a
+    // seated on a bench or a planter rim, passers-by do not shove the sitter out of the seat's own solid
     if (n > 0 && !host.get("ride").riding && !host.get("join").busy && !climbBusy(state)) {
       const shoved = npcs.pushPlayer(p, n * TICK, this.pushCollide, !p.bench);
       if (shoved && p.bench) p.bench = null;

@@ -1,4 +1,3 @@
-// Snow-laden Lapland forest: narrow spruces, crown-snow-loaded "tykky" spruces on the upper fell, pines and
 import * as THREE from "three";
 import { artMaterial, artModel } from "../art/hooks";
 import { season } from "../season";

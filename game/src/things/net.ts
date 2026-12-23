@@ -106,7 +106,7 @@ export class FiresNet {
     }
     if ((this.sendT -= dt) <= 0 && this.queue.length) {
       const m = this.queue[0];
-      const ok = m[0] < 0 ? this.net.sendQuest("join", FIRES_QID, [0]) : this.net.sendQuest("mark", FIRES_QID, m);
+      const ok = m[0] < 0 ? this.net.sendCatchUp("join", FIRES_QID, [0]) : this.net.sendCatchUp("mark", FIRES_QID, m);
       if (ok) {
         this.queue.shift();
         this.sendT = SEND_GAP_S;

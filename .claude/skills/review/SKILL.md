@@ -14,6 +14,8 @@ wrong with it, not to confirm that it is fine. If you wrote any of it, stop and 
   pull request's summary. Then compare: anything the summary claims that the diff does not do is a finding.
 - **Do not fix anything.** No commits, no pushes to the branch. You report; the author fixes.
 - **Do not merge.** Your verdict is an input to whoever merges.
+- **Leave the checkout as you found it.** It is often the author's own. Never run `git fetch` with `--depth` or `--filter` in it: that
+  makes the repository shallow or partial, and later fetches fail. Get pictures as under "Opening the pictures".
 - Review the exact commit at the head of the pull request and name it in your verdict. On a follow-up, review
   the delta from the previous reviewed commit rather than rereading unchanged files, and recheck every
   unresolved blocking finding. A base-only rebase with the same patch does not make previously reviewed code
@@ -35,7 +37,8 @@ If the agent types above cannot be launched (a thread running as a subagent cann
 subagent that follows the checklist below is enough. Batch the fixes for a review's findings into one commit, made
 before `test:pr` runs on the final head.
 
-Give each the PR number, head SHA and the checklist below (the CLAUDE.md rules are the review criteria). Then merge
+Give each the PR number, head SHA, the checklist below (the CLAUDE.md rules are the review criteria) and the rule to
+leave the checkout as it is, with the command under "Opening the pictures". Then merge
 their findings into the single review described under "The verdict": dedupe, drop anything that is style or
 unverifiable, keep only meaningful findings, and write the `Verdict:` and `Independent agent review:` lines
 yourself, naming the agents used. The gate reads only that posted review.
@@ -78,7 +81,17 @@ prints the delta command. Pass `--previous-reviewed-sha <sha>` when a specific r
    used `npm run test:fix -- <previous-reviewed-sha>` for only the fix delta. Missing evidence is not a finding before the review is clean; stale evidence on a PR marked ready is. Also check that new tests press the real input (keys, touch, prompt) and do not call feature code directly.
 5. **The summary.** Is "Not verified" honest and complete given what you now know? Are screenshots present
    for visible changes? A change to looks needs both sheets of `look-pairs.mjs`, or a reason why not; missing ones are a blocking finding.
-   Open the sheets and look at every row: a changed place that the summary does not explain is a finding. Do the release-note lines match what the change does?
+   Open the sheets ("Opening the pictures" below) and look at every row: a changed place that the summary does not explain is a finding. Do the release-note lines match what the change does?
+
+### Opening the pictures
+
+The pictures lie on the `pr-assets` branch. Download each into a folder of your own, without `git`, then open the file:
+
+```sh
+dir=$(mktemp -d)
+# path: what stands between "blob/pr-assets/" and "?raw=true" in the picture's link
+gh api -H 'Accept: application/vnd.github.raw' 'repos/{owner}/{repo}/contents/<path>?ref=pr-assets' > "$dir/sheet-painted.jpg"
+```
 
 ## The verdict
 

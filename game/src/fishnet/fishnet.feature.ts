@@ -94,12 +94,13 @@ function atNet(st: FishnetFeature, s: SimState): boolean {
   return p.mode === "walk" && p.grounded && !s.ice?.swim && Math.hypot(p.x - st.place.near.x, p.z - st.place.near.z) < REACH_M;
 }
 
-/** Steps the player to the edge of the hole, facing it: to the side away from the net, or across when a friend works there. */
+/** Steps the player to the nearer edge of the hole, facing it, or across when a friend works there. */
 function standAtHole(st: FishnetFeature, s: SimState): void {
   const { near, yaw } = st.place;
   const { world } = st.ctx;
   const p = s.player;
-  for (const side of [-1, 1]) {
+  const nearer = (p.x - near.x) * Math.sin(yaw) + (p.z - near.z) * Math.cos(yaw) > 0 ? 1 : -1;
+  for (const side of [nearer, -nearer]) {
     const x = near.x + Math.sin(yaw) * NET_STAND * side;
     const z = near.z + Math.cos(yaw) * NET_STAND * side;
     if (takenByFriend(st.ctx.get("net").remotes.map.values(), x, z) || !standFree((at, r) => world.collide(at, r), s, x, p.y, z)) continue;

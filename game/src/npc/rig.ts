@@ -5,6 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { box as roundBox } from "../world/mesh";
 import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth";
 import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
+import { CHEST_LOAD, LOADS, type LoadLook } from "./loads";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import { FEAT, type Look } from "./rigTypes";
@@ -1657,7 +1658,7 @@ const VESSEL_FIST = 0.5;
 function fist(p: Pose & HandPose, left: boolean): number {
   const own = left ? p.fistL : p.fistR;
   if (p.poles || p.shovel || (!left && p.flag)) return Math.max(own, POLE_FIST);
-  if ((!left && (p.cup || p.phone)) || (p.held && !!p.heldL === left)) return Math.max(own, VESSEL_FIST);
+  if ((!left && (p.cup || p.phone)) || (p.held && !!p.heldL === left && !LOADS[p.held])) return Math.max(own, VESSEL_FIST);
   return own;
 }
 const BODY_GRIP = FARM + 0.03;
@@ -1706,8 +1707,9 @@ const HELD: (HeldLook | undefined)[] = [
 ];
 /** Kept far from the wire's vessel codes above, which grow at the end of the list. */
 export const HELD_TORCH = 100;
-export const HELD_MIC = 101;
-export const HELD_STICKS = 102;
+/** The codes from 101 on belong to the loads of npc/loads.ts. */
+export const HELD_MIC = 121;
+export const HELD_STICKS = 122;
 const MIC_BLACK = new THREE.Color(0x1c1c20);
 const MIC_GREY = new THREE.Color(0x6a6d73);
 const STICK_WOOD = new THREE.Color(0xd9b27a);
@@ -2121,7 +2123,7 @@ export class CharacterBatch {
       this.put(PART.Cup, Xm, WHITE);
     }
     const hp = pose as HandPose;
-    if (hp.held && (!!hp.heldL === L || hp.held === HELD_STICKS))
+    if (hp.held && (!!hp.heldL === L || hp.held === HELD_STICKS || LOADS[hp.held]?.both))
       this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0), hand);
   }
 
@@ -2203,10 +2205,21 @@ export class CharacterBatch {
     this.put(PART.Small, Xm, STICK_WOOD);
   }
 
+  private load(l: LoadLook, pitch: number, hand: number): void {
+    if (l.chest) loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
+    else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
+    for (const { size, at, turn, col } of l.pieces) {
+      loc(Xm, Ym, at[0], at[1], at[2], 0, turn, 0, "XYZ");
+      Xm.scale(_s.set(size[0], size[1], size[2]));
+      this.put(PART.Small, Xm, col);
+    }
+  }
+
   private held(code: number, pitch: number, hand: number): void {
     if (code === HELD_TORCH) return this.torch(pitch, hand);
     if (code === HELD_MIC) return this.mic(pitch, hand);
     if (code === HELD_STICKS) return this.stick(hand);
+    if (LOADS[code]) return this.load(LOADS[code], pitch, hand);
     const h = HELD[code];
     if (!h) return;
     loc(Xm, Em, 0, -hand - 0.03, -0.04, pitch, 0, 0, "XYZ");

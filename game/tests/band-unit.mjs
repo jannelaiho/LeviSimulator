@@ -9,6 +9,7 @@ export * from "./src/interiors/band.ts";
 export { makeLayout } from "./src/interiors/layout.ts";
 export { InteriorLife } from "./src/interiors/life.ts";
 export { NUMERIC_POSE_KEYS, HELD_MIC, HELD_STICKS } from "./src/npc/rig.ts";
+export { LOADS } from "./src/npc/loads.ts";
 export * as K from "./src/npc/skeleton.ts";
 export * as THREE from "three";`,
 });
@@ -21,6 +22,8 @@ const ok = (cond, msg) => {
   bad++;
   console.log("FAIL", msg);
 };
+
+ok(![M.HELD_MIC, M.HELD_STICKS].some((code) => M.LOADS[code]), "no load has the code of a microphone or the sticks");
 
 const body = K.newBodyFrame();
 const arm = K.newArmFrame();

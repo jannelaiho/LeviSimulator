@@ -8,6 +8,7 @@ import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
 import { STREET_GLSL, buildStreetWear, streetUniforms, updateStreets, type StreetStats } from "./streets";
 import { RoadDeck } from "./roadDeck";
+import { BEND_M, bendShare, END_MARKS_M, END_SNOW_M, endShare, ROAD_GONE, startsInItself } from "./roadEnd";
 import { RoadOverlap, TUCK } from "./roadOverlap";
 import { xcNet } from "../sim/xcTrack";
 import { pathAtTrackEnds } from "./pathAtTrackEnds";
@@ -94,7 +95,7 @@ export class RoadSurface {
       const ends = k > 2 ? trackEnds.get(r.id.slice(1)) : undefined;
       const points = ends ? pathAtTrackEnds(r.points, ends) : r.points;
       if (points.length < 2) return;
-      const km = this.ribbon(points, k, hw, i) / 1000;
+      const km = this.ribbon(points, k, hw, i, true, k <= 2 ? [this.endsOpen(i, points, hw), this.endsOpen(i, [...points].reverse(), hw)] : undefined) / 1000;
       if (k <= 2) this.counts.roadKm += km;
       else this.counts.pathKm += km;
     });
@@ -200,7 +201,7 @@ float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.
 float nz(vec2 p) { return texture2D(uDetail, p).r; }${STREET_GLSL.common}
 ${VILLAGE_LIGHT_GLSL}`,
           )
-          .replace("#include <map_fragment>", ROAD_F + STREET_GLSL.frag)
+          .replace("#include <map_fragment>", ROAD_F + STREET_GLSL.frag + ROAD_END_F)
           .replace(
             "#include <normal_fragment_maps>",
             `#include <normal_fragment_maps>
@@ -275,6 +276,9 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     return b;
   }
 
+  /** How little is left of the marks of the road being drawn, at a distance along it. */
+  private wornAt: ((v: number) => number) | null = null;
+
   private vert(b: Buf, x: number, z: number, lift: number, u: number, v: number, kind: number, hw: number, dx: number, dz: number, cap = false): number {
     let over = -1,
       open = 0;
@@ -284,6 +288,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       open = Math.min(0.8, Math.max(0, p.any)) / 2;
       lift -= SINK * Math.min(1, Math.max(0, over / TUCK));
     }
+    if (this.wornAt) open = Math.max(open, this.wornAt(v));
     b.over.push(over);
     this.hf.normalAt(x, z, _n);
     b.pos.push(x, this.hf.heightAt(x, z) + lift, z);
@@ -328,7 +333,19 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     return i;
   }
 
-  private fan(b: Buf, x: number, z: number, tx: number, tz: number, hw: number, v0: number, kind: number, lift: number, full: boolean): void {
+  private fan(
+    b: Buf,
+    x: number,
+    z: number,
+    tx: number,
+    tz: number,
+    hw: number,
+    v0: number,
+    kind: number,
+    lift: number,
+    full: boolean,
+    along: 1 | -1 = 1,
+  ): void {
     const nx = -tz,
       nz = tx;
     const c = this.vert(b, x, z, lift, 0, v0, kind, hw, tx, tz, !full);
@@ -340,7 +357,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       const a = a0 + ((a1 - a0) * i) / segs;
       const ca = Math.cos(a),
         sa = Math.sin(a);
-      const r = this.vert(b, x + hw * (tx * ca + nx * sa), z + hw * (tz * ca + nz * sa), lift, sa, v0 + hw * ca, kind, hw, tx, tz, !full);
+      const r = this.vert(b, x + hw * (tx * ca + nx * sa), z + hw * (tz * ca + nz * sa), lift, sa * along, v0 + hw * ca * along, kind, hw, tx, tz, !full);
       if (prev >= 0) this.tri(b, c, r, prev);
       prev = r;
     }
@@ -356,7 +373,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     }
   }
 
-  private ribbon(pts: Pt[], kind: number, hw: number, seed: number, caps = true): number {
+  private ribbon(pts: Pt[], kind: number, hw: number, seed: number, caps = true, dead: readonly [boolean, boolean] = [false, false]): number {
     const hf = this.hf;
     const xs: number[] = [],
       zs: number[] = [],
@@ -430,6 +447,11 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     for (let i = 0; i < n && !curved; i++) for (const [lo, mid, hi] of probes) if (Math.abs(H(i, mid) - (H(i, lo) + H(i, hi)) / 2) > 0.05) curved = true;
     const joins = this.self >= 0,
       broad = joins && hw > 3;
+    const bends = wide ? vs.filter((_, i) => sharp[i]) : [];
+    const toEnd = (v: number) => Math.min(dead[0] ? v : Number.POSITIVE_INFINITY, dead[1] ? total - v : Number.POSITIVE_INFINITY);
+    const toBend = (v: number) => bends.reduce((d, at) => Math.min(d, Math.abs(at - v)), Number.POSITIVE_INFINITY);
+    if (dead[0] || dead[1] || bends.length) this.wornAt = (v) => Math.max(endShare(toEnd(v), hw), bendShare(toBend(v)));
+    const zone = (i: number) => (toEnd(vs[i]) < END_SNOW_M ? 2 : toEnd(vs[i]) < END_MARKS_M ? 1 : toBend(vs[i]) < BEND_M ? 3 : 0);
     const across = wide ? (curved || broad ? [-1, -0.5, 0, 0.5, 1] : [-1, 0, 1]) : curved ? [-1, 0, 1] : [-1, 1];
     const fields: number[][] = [];
     if (joins)
@@ -452,6 +474,10 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       for (let j = k + 2; j < n && vs[j] - vs[k] < 30; j++) {
         let ok = true;
         for (let m = k + 1; m < j && ok; m++) {
+          if (zone(m) !== zone(m + 1)) {
+            ok = false;
+            break;
+          }
           if (corner[m] && Math.abs(tx[m] * tx[k] + tz[m] * tz[k]) < 0.9995) {
             ok = false;
             break;
@@ -502,15 +528,17 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     }
     if (caps && !closed) {
       const l0 = lift0 - 0.017;
-      const s0 = b.r.length;
-      this.fan(b, xs[0], zs[0], -tx[0], -tz[0], hw, 0, kind, l0, false);
-      for (let j = s0; j < b.r.length; j += 4) {
-        b.r[j + 1] = -b.r[j + 1];
-        b.r[j] = -b.r[j];
-      }
+      this.fan(b, xs[0], zs[0], -tx[0], -tz[0], hw, 0, kind, l0, false, -1);
       this.fan(b, xs[n - 1], zs[n - 1], tx[n - 1], tz[n - 1], hw, total, kind, l0, false);
     }
+    this.wornAt = null;
     return total;
+  }
+
+  private endsOpen(road: number, points: readonly Pt[], hw: number): boolean {
+    const [x, z] = points[0];
+    if (startsInItself(points, hw)) return false;
+    return Math.max(Math.abs(x), Math.abs(z)) < this.hf.half - END_MARKS_M && this.overlap.probe(road, x, z).any < 0;
   }
 
   private pad(bay: ParkingBay): void {
@@ -633,3 +661,9 @@ if (kind <= 2) {
 }
 diffuseColor = vec4(col, alpha);
 `;
+
+const ROAD_END_F = `
+{
+  ${ROAD_GONE}
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.68, 0.7, 0.75) * (0.95 + 0.1 * nf), smoothstep(0.0, 0.6, roadGone + (n3 - 0.5) * 0.5 * step(0.001, roadGone)));
+}`;

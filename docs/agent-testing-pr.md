@@ -18,8 +18,10 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   merge `main` in, have the conflict reviewed, then run. `tools/open-pr.sh` and `tools/review-pr.sh handoff` warn of the same earlier:
   settle it before the review. A draft without a record that has had no commit or review for 30 minutes only warns,
   and so does one that must itself wait for another reviewed one (unless it has a record, or changes nothing under `game/` but unit tests): pass it. `--ignore-order` is for a first one that is stuck. It also stops when
-  your branch conflicts with `main` itself: merge `main` in and have the conflict reviewed. A conflict in documents alone (Markdown
-  that is not an agent rule) only warns, since resolving it keeps the review and the record.
+  your branch conflicts with `main` itself: merge `main` in and have the conflict reviewed. A conflict in documents (Markdown
+  that is not an agent rule) or in the import lines at the top of a script alone only warns, since resolving it keeps the review and the
+  record: `tools/open-pr.sh --confirm --merge-main` joins import lines by itself (`tools/merge-imports.mjs`), and the merge then needs a passed T0 check on that head.
+  Before your first clean review the two tools also name conflicting pull requests that have none yet: the first to get one goes first.
 - **Optional: run E2E on the owner's Mac.** With the owner's go-ahead, a cloud thread can start a Remote Control
   session on their Mac (folder `LeviSimulator`) and run `npm run test:pr` or `tools/run-e2e.sh` there: the browsers
   use the real GPU, 2 workers fit, and the out-of-memory crashes of the software-WebGL cloud container do not
@@ -56,7 +58,7 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   check a listed failure. Run `main` only for an unlisted failure your change cannot have caused; if `main` fails
   too, file the issue and add the entry as its own commit in the pull request that found it (the `e2e` skill).
 - **If `main` moves after T1 passed,** rebase, verify the patch is unchanged and keep the result. Do not rerun
-  E2E solely because the base moved. A conflict resolution that changes code invalidates T1; one that touches only Markdown (agent rules excepted) keeps it, and one in the shared e2e test lists (`covers.json`, `known-failures.txt`) that is exactly the union of both sides keeps the review but not the test:pr record.
+  E2E solely because the base moved. A conflict resolution that changes code invalidates T1; one that touches only Markdown (agent rules excepted) keeps it, and one in the shared e2e test lists (`covers.json`, `known-failures.txt`) that is exactly the union of both sides keeps the review but not the test:pr record. Import lines joined by `tools/open-pr.sh --merge-main` keep both; joined by hand they do so only when the result is the same.
 
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
 a reason unrelated to your change, say so with the output; do not retry it until it passes, and do not delete or

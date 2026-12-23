@@ -16,6 +16,8 @@ declare module "../features/context" {
   }
 }
 
+const FIGHT_COOLS_S = 3;
+
 function giveVessel(kind: unknown, item: unknown): Vessel {
   if (kind === "drink") return VESSEL.glass;
   if (kind === "cig") return VESSEL.cig;
@@ -25,10 +27,11 @@ function giveVessel(kind: unknown, item: unknown): Vessel {
 }
 
 export default defineFeature("hands", {
-  after: ["net", "quests", "interiors"],
+  after: ["net", "quests", "interiors", "brawl"],
   mount(ctx) {
     const net = ctx.get("net");
     const interiors = ctx.get("interiors");
+    const brawl = ctx.get("brawl");
     const av = ctx.avatar;
     const local = new LocalHands({
       getState: ctx.state,
@@ -41,6 +44,7 @@ export default defineFeature("hands", {
       fight: (o) => {
         o.swing = !!av.fight?.swing;
         o.down = (av.fight?.downT ?? 0) > 0;
+        o.hot = ctx.npcs.angryCount > 0 || performance.now() / 1000 - brawl.fightAt < FIGHT_COOLS_S;
         return o;
       },
       roomAnim: () => interiors.playerAnim,

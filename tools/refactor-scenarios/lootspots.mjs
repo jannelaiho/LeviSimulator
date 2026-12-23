@@ -70,6 +70,6 @@ export default (M, seed, THREE) => {
       return 1;
     },
   };
-  const spots = M.lootSpots(world);
+  const spots = M.lootSpots(world, []);
   return [JSON.stringify(spots), JSON.stringify(M.audit)];
 };

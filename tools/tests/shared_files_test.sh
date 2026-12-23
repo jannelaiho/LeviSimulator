@@ -11,7 +11,7 @@ git init -q -b main "$tmp/repo"
 cd "$tmp/repo"
 git config user.name Tester
 git config user.email test@example.invalid
-echo 'list.ts merge=union' >.gitattributes
+echo '/list.ts merge=union' >.gitattributes
 for f in one.ts two.ts list.ts notes.md 'sp ace.ts' a.ts b.ts c.ts d.ts; do echo base >"$f"; done
 git add -A && git commit -q -m base
 base=$(git rev-parse HEAD)

@@ -29,6 +29,7 @@ no rerun. --force runs anyway; --no-record neither skips nor posts. A --fix run 
 newest record is for REVIEWED_SHA's patch, since it tests only the delta on top of that run; it never skips.
 Before browser tests it stops when another pull request that conflicts with this one was reviewed clean first
 (tools/merge-order.sh): that one merges first, and this run would be thrown away. It stops as well when this branch conflicts with main. --ignore-order runs anyway.
+It stops before any test when the description of the pull request links no issue, since the merge would be refused.
 --log FILE sends the full output to FILE and prints only the stages and the closing summary.
 EOF
 }
@@ -176,6 +177,15 @@ if [ "$selection" = FULL ] && [ -z "$full_selection" ]; then
 fi
 recorded_selection=${selection:-none}
 [ "$selection" != FULL ] || recorded_selection=$full_selection
+
+if [ "$record" = true ]; then
+  rc=0
+  unlinked=$(sh "$root/tools/test-record.sh" linked 2>&1 >/dev/null) || rc=$?
+  if [ "$rc" = 3 ]; then
+    say "test:pr: no test was run: ${unlinked#test-record: }" >&2
+    exit 2
+  fi
+fi
 
 if [ "$record" = true ] && [ "$fix" = false ] && [ "$force" = false ]; then
   err=$(mktemp)

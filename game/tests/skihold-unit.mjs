@@ -8,6 +8,8 @@ const out = await build({
       `export { driveOf } from "./src/sim/vehicle.ts";`,
       `export { skisAway, stashOf } from "./src/sim/skiStash.ts";`,
       `export { holdSkis, skisHoldLabel } from "./src/player/skiHold.ts";`,
+      `export { registerBuiltinActions } from "./src/player/builtinActions.ts";`,
+      `export { ActionKeys } from "./src/player/actions.ts";`,
       `export { propsRegistry } from "./src/world/props.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -20,7 +22,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { newState, TICK, step, driveOf, skisAway, stashOf, holdSkis, skisHoldLabel, propsRegistry } = await import(
+const { newState, TICK, step, driveOf, skisAway, stashOf, holdSkis, skisHoldLabel, registerBuiltinActions, ActionKeys, propsRegistry } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -112,6 +114,29 @@ road = true;
 s = fresh();
 driveOf(s).skis = { itemId: 1, label: "borrowed skis", kind: "normal" };
 ok(skisHoldLabel(s) === null, "on a street borrowed skis stay on the shoulder");
+
+const quiet = new Proxy({}, { get: () => () => null });
+registerBuiltinActions({ world, npcs: quiet, drive: quiet, events: quiet, interiors: quiet, openBooth: () => {} });
+const pressC = (s, seconds, during = () => {}) => {
+  const commands = [];
+  const keys = new ActionKeys(commands);
+  keys.press("C", s, 100);
+  during();
+  keys.tick(s, 100 + seconds);
+  keys.release("C", s);
+  run(s, commands);
+};
+road = true;
+s = fresh();
+pressC(s, 0.1);
+ok(s.player.mode === "ski" && !skisAway(s), "a tap of C on a street puts the skis on");
+pressC(s, 0.1);
+ok(s.player.mode === "walk" && !skisAway(s), "and the next tap takes them off, to the shoulder");
+pressC(s, 1);
+ok(s.player.mode === "walk" && skisAway(s), "a long C on a street puts them away");
+pressC(s, 0.1);
+pressC(s, 1, () => (s.player.speed = 2));
+ok(s.player.mode === "walk" && skisAway(s), "a hold begun while still counts, also when the skis start to glide under it");
 
 propsRegistry.current = { takeables: () => [{ kind: "skis", rack: 0, x: 0, z: 0, yaw: 0 }] };
 s = fresh();

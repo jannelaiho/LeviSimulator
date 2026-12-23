@@ -12,12 +12,11 @@ export function skisHoldLabel(s: SimState): string | null {
 }
 
 export function holdSkis(s: SimState, commands: Command[]): void {
-  if (!goesInPack(s)) {
-    const stash = stashCommand(s);
-    if (stash) commands.push(stash);
-    return;
-  }
-  const on = !packed(s);
-  if (s.player.mode === "ski") commands.push({ type: "toggleSkis" });
-  commands.push({ type: "skiHire", a: "away", on });
+  const inPack = goesInPack(s);
+  const stash = inPack ? null : stashCommand(s);
+  if (stash) return void commands.push(stash);
+  const skiing = s.player.mode === "ski" && !s.player.butt;
+  if (!inPack && !skiing) return;
+  if (skiing) commands.push({ type: "toggleSkis" });
+  if (canPutAway(s)) commands.push({ type: "skiHire", a: "away", on: !packed(s) });
 }

@@ -47,11 +47,6 @@ export class RadioFeed {
       this.player.song === this.sungSong && this.singer.active ? this.singer.note(t, midi, dur, vel, kind) : false;
   }
 
-  onAir(p: number): { item: Item; pos: number; song: Song | null } {
-    const { cur } = itemAt(p);
-    return { item: cur, pos: p - cur.start, song: cur.kind === "song" ? songOf(cur.song!) : bedFor(cur) };
-  }
-
   setOffset(off: number): void {
     if (!Number.isNaN(this.offset) && Math.abs(off - this.offset) < 0.025) return;
     const first = Number.isNaN(this.offset);

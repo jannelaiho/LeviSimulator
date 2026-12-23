@@ -861,9 +861,6 @@ export class CrimeGlue implements StrikeHooks {
     }
   }
 
-  lowPrompt(s: SimState): string {
-    return this.canScoop(s) ? "<b>E</b>: Scoop up a snowball" : "";
-  }
   lowInteract(s: SimState): boolean {
     if (!this.canScoop(s)) return false;
     this.cmd({ a: "take", w: "snowball", text: "Q: throw it." });

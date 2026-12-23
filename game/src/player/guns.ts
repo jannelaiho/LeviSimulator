@@ -7,7 +7,7 @@ import type { Body, NpcSystem } from "../npc";
 import { audio } from "../audio";
 import type { Command, SimInput, SimState, ToastKind } from "../sim";
 import type { CrimeCommand } from "../sim/crime";
-import { loadedRounds, ownedGuns } from "../sim/guns";
+import { loadedRounds } from "../sim/guns";
 import type { MenuEntry } from "../sim/items";
 import { VEHICLE_SPECS } from "../sim/vehicle";
 import type { World } from "../types";
@@ -1333,11 +1333,6 @@ export class GunGlue {
           ? `${WEAPONS[id].name} · ${inMag} | ${ammo - inMag}${this.reload ? " · reloading" : ""}`
           : `${WEAPONS[id].name} · ${ammo} ${GUNS[id].ammoName}${this.cd > 0 ? " · …" : ""}`;
     }
-  }
-
-  wheelInfo(s: SimState): { owned: GunId[]; drawn: GunId | null } {
-    const c = s.crime?.weapon?.id;
-    return { owned: ownedGuns(s), drawn: isGun(c) ? c : null };
   }
 
   debug(): Record<string, unknown> {

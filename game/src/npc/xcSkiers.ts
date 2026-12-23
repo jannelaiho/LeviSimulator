@@ -427,43 +427,4 @@ export class XcSkiers {
       .filter((s) => s.on)
       .map((s) => ({ id: s.id, kind: s.type, x: s.x, z: s.z, v: s.v, tech: s.tech, fight: s.fight?.mode ?? null, hurt: s.hurt }));
   }
-  testPassPoint(wide = false): { trail: number; s: number; dir: number; x: number; z: number; yaw: number } | null {
-    const before = { x: 0, z: 0, tx: 0, tz: 0 };
-    const after = { x: 0, z: 0, tx: 0, tz: 0 };
-    for (let trail = 0; trail < this.net.trails.length; trail++) {
-      const t = this.net.trails[trail];
-      if (t.wide !== wide || t.len < 80) continue;
-      for (let s = 20; s <= t.len - 20; s += 20) {
-        this.net.pointAt(trail, s - 8, before);
-        this.net.pointAt(trail, s + 8, after);
-        if (before.tx * after.tx + before.tz * after.tz < 0.9995) continue;
-        return {
-          trail,
-          s,
-          dir: 1,
-          x: before.x + (after.x - before.x) * 0.5 - after.tz * t.uc,
-          z: before.z + (after.z - before.z) * 0.5 + after.tx * t.uc,
-          yaw: Math.atan2(-after.tx, -after.tz),
-        };
-      }
-    }
-    return null;
-  }
-  spawnBehind(trail: number, s: number, dir: number, back: number): number {
-    const sk = this.list.find((q) => !q.on) ?? this.list[0];
-    sk.on = true;
-    sk.fight = null;
-    sk.hurt = false;
-    sk.type = "local";
-    sk.trail = trail;
-    sk.dir = dir;
-    sk.s = s - dir * back;
-    sk.cruise = 6.8;
-    sk.v = 6.5;
-    sk.skate = false;
-    sk.uWant = sk.u = this.laneU(sk);
-    sk.sayT = 0;
-    this.place(sk);
-    return sk.id;
-  }
 }

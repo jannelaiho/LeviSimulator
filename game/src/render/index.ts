@@ -7,7 +7,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { FOG_A, SUN_DISC } from "./atmosphere";
 import { capFog, distanceCull, restoreCull } from "./budget";
 import { beginLowGrade, endLowGrade, GRADE_GLSL } from "./lowGrade";
-import { quality, TIERS, type TierSpec } from "./quality";
+import { quality, type TierSpec } from "./quality";
 import { nightNow, weather } from "./weather";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, STYLE_SUN, stylePrefs } from "./style";
@@ -104,7 +104,6 @@ export class Graphics {
   private renderPass: RenderPass | null = null;
   bloom: SlimBloomPass | null = null;
   style: StylePass | null = null;
-  readonly styleDebug = { prefs: stylePrefs, tiers: TIERS };
   private grade: GradeKey = [0, [...NIGHT_KEY[1]], [...NIGHT_KEY[2]], 1.1, [...NIGHT_KEY[4]]];
   final: ShaderPass | null = null;
   private light: THREE.DirectionalLight | null = null;
@@ -359,11 +358,10 @@ export class Graphics {
     g[3] = a[3] + (b[3] - a[3]) * t;
   }
 
-  update(dt: number, focus: THREE.Vector3, probeQuality = true): void {
+  update(dt: number, focus: THREE.Vector3): void {
     this.time += dt;
     this.artFrame.dt += dt;
     this.artFrame.focus.copy(focus);
-    if (probeQuality) quality.probe(dt * 1000, true);
     const s = this.spec;
     const L = this.findLight();
     if (!L || s.shadow <= 0) return;

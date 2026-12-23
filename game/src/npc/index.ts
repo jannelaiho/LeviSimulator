@@ -459,9 +459,21 @@ export class NpcSystem {
   }
 
   hittables(out: Body[] = []): Body[] {
+    // cut only at the end, as in Vehicles.activeTrafficCars
+    let n = 0;
+    if (this.enabled) for (const b of this.ctx.bodies) if (b.r <= 1.2 && b.role !== "driver") out[n++] = b;
+    out.length = n;
+    if (!this.enabled) return out;
+    this.skiers.moving(out);
+    this.xcPlayers?.moving(out);
+    return out;
+  }
+
+  /** The `hittables` that may be within `reach` metres on both axes, and every moving skier. */
+  hittablesNear(x: number, z: number, reach: number, out: Body[]): Body[] {
     out.length = 0;
     if (!this.enabled) return out;
-    for (const b of this.ctx.bodies) if (b.r <= 1.2 && b.role !== "driver") out.push(b);
+    for (const b of this.bodiesNear(x, z, reach, this.close)) if (b.r <= 1.2 && b.role !== "driver") out.push(b);
     this.skiers.moving(out);
     this.xcPlayers?.moving(out);
     return out;

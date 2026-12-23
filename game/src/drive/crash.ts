@@ -533,9 +533,10 @@ export class CrashFx {
     }
   }
 
+  private readonly cars: NpcCar[] = [];
   private traffic(s: SimState, v: VehicleState): void {
     const A = bodyOf(v, TA);
-    for (const c of npcCars(this.d.npcs)) {
+    for (const c of npcCars(this.d.npcs, this.cars)) {
       const cdx = c.x - v.x,
         cdz = c.z - v.z;
       if (Math.abs(cdx) > 18 || Math.abs(cdz) > 18) continue;

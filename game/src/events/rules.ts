@@ -335,9 +335,21 @@ export class Rules {
     return p;
   }
 
-  around(now: number): Happening[] {
+  private near: { from: number; until: number; yesterday: readonly Happening[]; today: readonly Happening[]; n: number; list: readonly Happening[] } | null =
+    null;
+
+  /** Today's happenings and yesterday's that ended less than an hour ago. The list is kept until one of those drops out of it. */
+  around(now: number): readonly Happening[] {
     const d = dayOfTime(now);
-    return [...this.plan(d - 1).filter((h) => h.end > now - 60), ...this.plan(d)];
+    const yesterday = this.plan(d - 1),
+      today = this.plan(d);
+    const kept = this.near;
+    if (kept && now >= kept.from && now < kept.until && kept.yesterday === yesterday && kept.today === today && kept.n === yesterday.length + today.length)
+      return kept.list;
+    const late = yesterday.filter((h) => h.end > now - 60);
+    const until = late.reduce((t, h) => Math.min(t, h.end + 60), Infinity);
+    this.near = { from: now, until, yesterday, today, n: yesterday.length + today.length, list: [...late, ...today] };
+    return this.near.list;
   }
 
   active(now: number, kind?: HappeningKind): Happening | null {

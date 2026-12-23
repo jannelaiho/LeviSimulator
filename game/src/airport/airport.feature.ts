@@ -142,6 +142,7 @@ function rows(st: AirportSt): MenuEntry[] {
 
 function installVeil(st: AirportSt): void {
   st.veil = document.createElement("div");
+  st.veil.className = "screen-fade";
   st.veil.style.cssText = `position:fixed;inset:0;z-index:41;background:#000;opacity:0;pointer-events:none;transition:opacity ${FADE_MS}ms ease;display:flex;align-items:center;justify-content:center;padding:0 12%;color:#e8eef6;font:500 clamp(15px,2.4vw,22px)/1.45 system-ui,sans-serif;text-align:center`;
   st.ctx.app.append(st.veil);
   st.ctx.onDispose(() => st.veil.remove());

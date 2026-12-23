@@ -78,7 +78,7 @@ export class DriveHud {
     this.police = mk("panel drv-police");
     this.police.textContent = "POLIISI — PULL OVER";
     this.fade = document.createElement("div");
-    this.fade.className = "drv-fade";
+    this.fade.className = "drv-fade screen-fade";
     document.body.append(this.fade);
     this.ring = mk("drv-ring");
     this.ring.innerHTML = `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#232a33e6" stroke="#ffffff2e" stroke-width="6"/><circle class="arc" cx="32" cy="32" r="26" fill="none" stroke="#a6d0ec" stroke-width="6" stroke-linecap="butt" transform="rotate(-90 32 32)" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg><span></span>`;

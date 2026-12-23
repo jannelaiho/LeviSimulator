@@ -3,6 +3,16 @@ import { subtitles, type Sub } from "../ui/subtitles";
 
 const HINT_S = 4;
 
+// all that a film or a dream leaves of the page; whatever else is added beside the scene is hidden without being listed
+const SCENE = "canvas:not(.drv-screen),.cs,.hold-skip,.subs,.screen-fade,.loading,.tc-rot,.ctx-lost";
+
+/** The descendants are named too: one that asks to be visible would otherwise show through a hidden parent. */
+export function sceneOnly(when: string, kept = ""): string {
+  const rest = kept ? `${SCENE},${kept}` : SCENE;
+  const beside = [`${when} body>:not(#app,${rest})`, `${when} #app>:not(${rest})`];
+  return `${beside.flatMap((s) => [s, `${s} *`]).join(",")}{visibility:hidden!important}`;
+}
+
 const CSS = `
 .cs{position:absolute;inset:0;pointer-events:none;z-index:4}
 .cs i{position:absolute;left:0;right:0;height:10vh;background:#000;transition:transform .45s ease}
@@ -11,10 +21,10 @@ const CSS = `
 .cs.on .cs-t,.cs.on .cs-b{transform:none}
 .cs small{position:absolute;right:calc(16px + env(safe-area-inset-right,0px));top:0;height:10vh;display:flex;align-items:center;font:500 15px/1 var(--f-body,system-ui);color:#fff;opacity:0;transition:opacity .4s;letter-spacing:.02em}
 .cs.on.hint small{opacity:.9}
-html.cutscene .ui,html.cutscene .tc,html.cutscene .snd-btn,html.cutscene .chat-bubble,html.cutscene .sub-cue,html.cutscene .nt-ban{visibility:hidden}
+${sceneOnly("html.cutscene")}
 `;
 
-/** The black bars, the lines and the way out of a film that takes the camera; the HUD and everyone else's talk wait until it ends. */
+/** The black bars, the lines and the way out of a film that takes the camera; cards, the HUD and everyone else's talk wait until it ends. */
 export class FilmFrame {
   private el: HTMLDivElement | null = null;
   private sub: Sub | null = null;

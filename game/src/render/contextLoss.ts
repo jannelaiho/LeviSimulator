@@ -12,6 +12,7 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => boolean 
   const show = (html: string) => {
     if (!note) {
       note = document.createElement("div");
+      note.className = "ctx-lost";
       note.style.cssText =
         "position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(8,11,16,.86);color:var(--paper,#ffffff);font:600 15px/1.4 var(--f-body,sans-serif);text-align:center;padding:24px";
       document.body.append(note);

@@ -12,10 +12,13 @@ import type { BarCtx, BarGame } from "./bargamesTypes";
 import type { BarUi } from "./barGamesCore";
 import { GAME_ARM } from "./barWire";
 import type { DuelEnd } from "./armDuel";
+import { ease } from "../comfort/timing";
 
 const NAMES = ["Iso-Antti", "Raimo", "Teuvo", "Seppo", "Vesa", "Kalevi", "Jouko", "Arska"];
 /** seconds between pulses */
 const BEAT = 0.5;
+const WIN = 0.1;
+const EASY_WIN = 0.25;
 /** max seconds a bout lasts (then whoever is ahead wins) */
 const MAX_T = 45;
 
@@ -49,6 +52,7 @@ export class ArmWrestle implements BarGame {
   private t = 0;
   private wait = 0;
   private beat0 = 0;
+  private ease = 1;
   private lastPress = -9;
   private surgeT = 0;
   private surgeCd = 3;
@@ -234,17 +238,21 @@ export class ArmWrestle implements BarGame {
   }
   mouse(): void {}
 
+  private get beat(): number {
+    return BEAT * this.ease;
+  }
+
   /** seconds to the nearest beat */
   private beatErr(now: number): number {
-    const ph = (((now - this.beat0) % BEAT) + BEAT) % BEAT;
-    return Math.min(ph, BEAT - ph);
+    const ph = (((now - this.beat0) % this.beat) + this.beat) % this.beat;
+    return Math.min(ph, this.beat - ph);
   }
 
   private press(): void {
     if (this.phase !== "pull") return;
     const now = performance.now() / 1000;
     const drunk = this.intox / 100;
-    const win = 0.1 * (1 - drunk * 0.55);
+    const win = (this.ease > 1 ? EASY_WIN : WIN) * (1 - drunk * 0.55);
     const err = this.debugPerfect ? 0 : this.beatErr(now);
     const str = (1 - drunk * 0.45) * (this.energy < 20 ? 0.8 : 1);
     let push: number;
@@ -258,7 +266,8 @@ export class ArmWrestle implements BarGame {
       push = 0.025;
       this.flashGood = -1;
     }
-    if (now - this.lastPress < BEAT * 0.45) push *= 0.1;
+    if (now - this.lastPress < this.beat * 0.45) push *= 0.1;
+    push *= this.ease;
     this.lastPress = now;
     if (this.friend) this.ctx.duel.push(push * str, now);
     else {
@@ -332,6 +341,7 @@ export class ArmWrestle implements BarGame {
   private go(now: number): void {
     this.phase = "pull";
     this.beat0 = now;
+    this.ease = ease();
     this.flash = "GO!";
     this.flashT = 0.8;
   }
@@ -418,7 +428,7 @@ export class ArmWrestle implements BarGame {
     ui.labs.children[0].textContent = "your knuckles";
     ui.labs.children[1].textContent = this.friend ? "their knuckles" : "his knuckles";
     const now = performance.now() / 1000;
-    const ph = ((((now - this.beat0) % BEAT) + BEAT) % BEAT) / BEAT;
+    const ph = ((((now - this.beat0) % this.beat) + this.beat) % this.beat) / this.beat;
     const live = this.phase === "pull";
     const sc = live ? 0.35 + 0.65 * (1 - ph) : 0.6;
     ui.pulse.style.transform = `scale(${sc.toFixed(3)})`;

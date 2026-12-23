@@ -499,7 +499,7 @@
   .ui [style*="color:#5a8cff"] {
     color: var(--k-blue) !important;
   }
-  .ui [style*="color:#ffe9a8"] {
+  :is(.ui, .bg-hud) [style*="color:#ffe9a8"] {
     color: var(--k-line) !important;
   }
   .sub-line b,
@@ -680,7 +680,7 @@
     outline: 1.5px solid var(--k-line);
     outline-offset: -4px;
   }
-  .tc.arc:is([data-m="foot"], [data-m="ski"], [data-m="seated"], [data-m="lift"]) .b.tc-e .tx {
+  .tc.arc:is([data-m="foot"], [data-m="ski"], [data-m="seated"], [data-m="lift"]) :is(.b.tc-e .tx, .b.tc-h .cap) {
     border-right: 0;
     border-radius: var(--r);
     background: var(--k-paper);

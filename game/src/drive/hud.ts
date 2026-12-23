@@ -2,6 +2,7 @@ import { keyText, withKeyLayout } from "../ui/keyLayout";
 import type { SimState } from "../sim";
 import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
 import { carTraits } from "../sim/snowCar";
+import { heatStars } from "../sim/driveTypes";
 
 const CSS = `
 .drv-panel{position:absolute;left:16px;bottom:16px;min-width:190px;padding:10px 14px 12px;text-align:left;display:none}
@@ -314,7 +315,7 @@ export class DriveHud {
       }
     }
 
-    const stars = d.heat < 8 ? 0 : Math.ceil(d.heat / 20);
+    const stars = heatStars(d.heat);
     const ban = licenceBanned(s);
     if (stars > 0 || ban || d.chaser) {
       this.heat.style.display = "block";

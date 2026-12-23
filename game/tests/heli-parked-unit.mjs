@@ -1,6 +1,7 @@
 import { build } from "./helpers/build.mjs";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { questNet } from "./helpers/questNet.mjs";
+import { fakeContext } from "./helpers/featureCtx.mjs";
 
 installBrowserStubs();
 
@@ -61,25 +62,25 @@ function open(state) {
     sendQuest: (op, _qid, d) => !!sent.push([op, ...d]),
   };
   const g = { state };
-  m.feature.mount({
-    get: (id) => ({ heli, net })[id],
-    simWorld: { heightAt: () => 100, collide: () => false, pisteAt: () => null, features: { venues: [], roads: [], lifts: [], pistes: [] } },
-    world: { root: new m.Group(), meta: { size: 5000 } },
-    camera,
-    rig: { dist: 6, snap: noop, follow: noop },
-    avatar: { root: { visible: true } },
-    controls: { down: () => false },
-    state: () => g.state,
-    toast: noop,
-    onTick: (at, fn) => (ticks[at] ??= []).push(fn),
-    onFrame: (at, fn) => (frames[at] ??= []).push(fn),
-    onPromptOverride: noop,
-    onPromptNote: noop,
-    onDispose: (f) => offs.push(f),
-    debug: (_n, h) => {
-      debug = h;
-    },
-  });
+  m.feature.mount(
+    fakeContext({
+      get: (id) => ({ heli, net })[id],
+      simWorld: { heightAt: () => 100, collide: () => false, pisteAt: () => null, features: { venues: [], roads: [], lifts: [], pistes: [] } },
+      world: { root: new m.Group(), meta: { size: 5000 } },
+      camera,
+      rig: { dist: 6, snap: noop, follow: noop },
+      avatar: { root: { visible: true } },
+      controls: { down: () => false },
+      state: () => g.state,
+      toast: noop,
+      onTick: (at, fn) => (ticks[at] ??= []).push(fn),
+      onFrame: (at, fn) => (frames[at] ??= []).push(fn),
+      onDispose: (f) => offs.push(f),
+      debug: (_n, h) => {
+        debug = h;
+      },
+    }),
+  );
   const run = (s, each) => {
     for (let t = 0; t < s; t += DT) {
       for (const f of ticks.afterStep) f({ state: g.state, dt: DT });

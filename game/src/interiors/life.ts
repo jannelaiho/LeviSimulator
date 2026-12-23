@@ -9,6 +9,7 @@ import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
 import { lateHour } from "./arrival";
 import { soupQueue } from "../peasoup/rules";
+import { eveBustle } from "../season/christmasEve";
 import { quality } from "../render/quality";
 import type { Collider, InteriorKind, InteriorLayout, Rect, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "../../../places/levi/content/interiors/band";
@@ -52,6 +53,8 @@ export function occupancy(kind: InteriorKind, hour: number): number {
       return 1;
   }
 }
+
+export const bustle = (kind: InteriorKind, hour: number): number => occupancy(kind, hour) * (wx.season.christmasEve ? eveBustle(hour * 60) : 1);
 
 const C = (h: string) => new THREE.Color(h);
 const STAFF_SHIRT = [C("#111111"), C("#f2f2f2"), C("#2a2a2a"), C("#7a1f2a")];

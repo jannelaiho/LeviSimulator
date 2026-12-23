@@ -1,5 +1,6 @@
 import { boardGeometry } from "../world/signFace";
 import { keepTrying } from "./keepTrying";
+import { addRoomDoor } from "../world/wayFree";
 import * as THREE from "three";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "../net/nameCrowd";
 import type { World } from "../types";
@@ -117,6 +118,7 @@ export interface IndoorFigure {
 // net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
 const PLUNGE_SPLASH_S = 0.8;
 const STEAM_S = 5;
+const NO_GIG = `No gig tonight: ${BAND_NAME} are at their mothers' until Christmas Day.`;
 const NF = { seated: 16, dance: 256, sing: 512, sleep: 1024, plunge: 2048, cup: 4096 };
 let BOUNCER_LOOK: Look | null = null;
 
@@ -480,6 +482,7 @@ export class InteriorSystem {
       const m = meetDoor(this.o.world, site);
       if (!m) continue;
       this.extra.push({ id: site.id, name: site.name, kind: "hotel", door: m.door, yaw: m.yaw });
+      addRoomDoor(m.door[0], m.door[1]);
       this.o.outdoor.add(meetMarker(this.o.world, m, site));
     }
   }
@@ -505,6 +508,7 @@ export class InteriorSystem {
     const { door, yaw } = doorOnWall(best.points, [sp.x, sp.z], (p, r) => this.o.world.collide(p, r));
     const [dx, dz] = door;
     this.extra.push({ id: "mokki", name: "your friend's mökki (cabin party!)", kind: "cabin", door: [dx, dz], yaw });
+    addRoomDoor(dx, dz);
     const g = new THREE.Group();
     const y = this.o.world.heightAt(dx, dz);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), new THREE.MeshLambertMaterial({ color: "#2a2a2a" }));
@@ -594,6 +598,7 @@ export class InteriorSystem {
         this.buildFn = m.buildInterior;
       },
       (err) => {
+        console.warn("the code of the rooms did not load", err);
         this.buildLoad = null;
         throw err;
       },
@@ -1022,7 +1027,8 @@ export class InteriorSystem {
         this.music.sfx("bell");
         return say("bell");
       case "band": {
-        if (!gigOn(hourOfDay(s))) return H.toast("The stage is empty. A roadie tapes down a setlist: live music 21:00–01:00.", "info");
+        if (!gigOn(hourOfDay(s)))
+          return H.toast(season().christmasEve ? NO_GIG : "The stage is empty. A roadie tapes down a setlist: live music 21:00–01:00.", "info");
         H.push({ type: "act", action: "request" });
         if (s.stats.money < SONG_TIP) return;
         return H.toast(`Up next: "${bandNow().next.name}". Excellent choice. (They had no choice.)`, "info");
@@ -1168,7 +1174,10 @@ export class InteriorSystem {
     this.life.bandPlaying = gig && b.playing;
     if (!gig) {
       if (this.bandMode !== "off") {
-        if (this.bandMode) this.music.stop();
+        if (this.bandMode) {
+          this.music.stop();
+          if (season().christmasEve) this.bandSay('"It is Christmas Eve! Hyvää joulua, Levi! We are going home to our mothers!"');
+        }
         this.bandMode = "off";
         audio.venueMusicGain = 1;
       }

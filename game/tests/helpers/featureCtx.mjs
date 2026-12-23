@@ -18,6 +18,9 @@ export const anything = (own = {}) =>
     set: (_t, k, v) => ((own[k] = v), true),
   });
 
+/** A context made of `own` alone, where any other `on…` hook does nothing: a new hook in the game needs no test edits. */
+export const fakeContext = (own) => new Proxy(own, { get: (t, k) => (k in t || !/^on[A-Z]/.test(String(k)) ? t[k] : () => {}) });
+
 /** Bundles modules (paths from `game/`), with a stand-in browser. Returns their exports and the storage. */
 export async function loadFeature(contents) {
   const storage = memStorage();

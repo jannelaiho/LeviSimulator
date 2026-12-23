@@ -13,6 +13,9 @@ const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"} ${m}`);
   if (!c) bad++;
 };
+// a network is kept as 16 bits of a salted hash: a random salt lets two of this test's addresses share a count now and then
+let salts = 0;
+crypto.randomUUID = () => `doors-${salts++}`;
 const time = clock(Date.UTC(2026, 11, 28, 9));
 const HOUR = 3_600_000;
 const key = (n) => `k${String(n).padStart(31, "0")}`;

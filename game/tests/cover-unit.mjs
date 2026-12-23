@@ -16,7 +16,7 @@ const ok = (condition, message) => {
 };
 const settled = () => new Promise((r) => setTimeout(r, 0));
 
-const make = (warm, playing = () => true) => {
+const make = (warm, playing = () => true, held = () => false) => {
   const log = [];
   const covered = [];
   const cover = new Cover({
@@ -31,6 +31,7 @@ const make = (warm, playing = () => true) => {
       return warm();
     },
     playing,
+    held,
   });
   return { cover, covered, log, said: () => log.splice(0).join() };
 };
@@ -135,6 +136,24 @@ const make = (warm, playing = () => true) => {
   cover.drop();
   cover.drop();
   ok(!cover.active && said() === "hide", "the arrival film takes the loading screen down");
+}
+
+{
+  let waits = true;
+  const { cover, said } = make(
+    async () => {},
+    () => false,
+    () => waits,
+  );
+  let t = performance.now();
+  cover.arrive(() => {});
+  for (let i = 0; i < 4; i++) cover.frame((t += 10_000));
+  ok(cover.active, "a trip that still waits for its own things keeps the cover");
+  waits = false;
+  cover.frame((t += 10_000));
+  ok(cover.active, "the usual wait counts from there");
+  cover.frame((t += 10_000));
+  ok(!cover.active && said() === "", "and ends as before");
 }
 
 process.exit(failed ? 1 : 0);

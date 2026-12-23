@@ -165,6 +165,8 @@ ok(arrest("walk", false).caught === 1, "and on foot as before");
   ok(f.stopCop?.mode === "stop" && f.stopCop.z > 31, "who does not climb into a van that is gone");
 }
 
+const DRAWN = /^(sync|update.|placeAvatar)/;
+
 {
   const setUp = (level, bust = null) => {
     const f = force();
@@ -176,20 +178,25 @@ ok(arrest("walk", false).caught === 1, "and on foot as before");
     Object.assign(M.wantedOf(s), { phase: "chase", level, bust });
     const npcs = { police: f, traffic: { activeTrafficCars: (out) => ((out.length = 0), out) }, say: () => {} };
     const drive = Object.assign(Object.create(M.DriveSystem.prototype), {
-      d: { npcs, world: { ...world, venueNear: () => null } },
+      d: { npcs, world: { ...world, venueNear: () => null }, camera: { fov: 60, zoom: 1 } },
+      remoteCars: { sweep() {} },
+      hud: { setVisibility() {}, update() {} },
+      roost: { update() {} },
       nearCars: [],
       netTaken: new Set(),
       time: 1,
       lastTargetT: 0,
     });
+    for (const name of Object.getOwnPropertyNames(M.DriveSystem.prototype)) if (DRAWN.test(name)) drive[name] = () => {};
+    const frame = () => drive.update(s, s.player, 0, 1, true, null);
     const press = (queued = []) => {
       const commands = [...queued];
       drive.eRun(s, commands);
-      drive.finishTaking(s.drive);
+      frame();
       const early = vansOf(f);
       const run = commands.splice(0);
       for (const { type, cmd } of run) type === "brawl" ? M.applyBrawlCommand(s, cmd, world) : M.applyDriveCommand(s, cmd, world);
-      drive.finishTaking(s.drive);
+      frame();
       return { run, early };
     };
     return { f, s, drive, press };

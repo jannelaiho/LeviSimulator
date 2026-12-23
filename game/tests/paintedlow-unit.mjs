@@ -67,7 +67,7 @@ let slope = 0;
 artOnWorld()({
   renderer,
   heightAt: (_x, z) => -z * slope,
-  groundGlow: { map: { value: glowMap }, strength: { value: 0.9 }, half: 4000 },
+  groundGlow: { map: { value: glowMap }, flood: { value: 0.9 }, half: 4000 },
   shapesNear: () => 0,
   eachTree() {},
   people: () => [],

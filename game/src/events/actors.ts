@@ -2,7 +2,7 @@ import { crashPose, drunkOverlay, idlePose, seatedPose, skiPose, stridePhase, wa
 import { lodFor, unseen, type Body, type Ctx } from "../npc/common";
 import type { Brawl } from "../npc/fight";
 import { makeLook, type Outfit } from "../npc/look";
-import { newPose, type Look, type Pose } from "../npc/rig";
+import { HELD_TORCH, newPose, torchTip, type HandPose, type Look, type Pose } from "../npc/rig";
 import { Rng } from "../npc/rng";
 import type { Role } from "../npc/talk";
 import { OUT as WALL, wallsOf } from "../npc/walls"; // actors never stand / walk inside a building
@@ -28,6 +28,8 @@ export interface Actor extends Body {
   lx?: number;
   lz?: number;
   gsp?: number;
+  /** where the torch burns, from the feet */
+  flame?: { x: number; y: number; z: number };
 }
 
 function walkAway(c: Ctx, a: Actor): void {
@@ -67,7 +69,8 @@ function actPose(pose: Pose, a: Actor, t: number, gsp: number): void {
       pose.shR = 2.7;
       pose.elbowR = 0.2;
       pose.armOutR = 0.15;
-      pose.poleR = 0;
+      pose.poles = false;
+      (pose as HandPose).held = HELD_TORCH;
       break;
     case "sit":
       seatedPose(pose, t, a.seed, false);
@@ -294,6 +297,12 @@ export class Actors {
       actPose(pose, a, t, gsp);
       if ((a.drunk ?? 0) > 0) drunkOverlay(pose, a.drunk!, t, a.seed);
       c.batch.add(a.x, a.y, a.z, a.yaw, pose, a.look, lod);
+      if (lod < 2 && a.act === "torch") {
+        a.flame ??= { x: 0, y: 0, z: 0 };
+        a.flame.x = torchTip.x - a.x;
+        a.flame.y = torchTip.y - a.y;
+        a.flame.z = torchTip.z - a.z;
+      }
       if (lod < 2) this.onDrawn?.(k, a, pose);
     }
   };

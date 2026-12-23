@@ -24,6 +24,19 @@ export function panBy(v: MapView, dx: number, dy: number): void {
   v.cz -= dy * v.mpp;
 }
 
+/** Takes `v` part of the way to `to` and says whether there is way left. One share for the scale and the centre keeps the point zoomed at in its place. */
+export function glide(v: MapView, to: MapView, dt: number, settleS: number): boolean {
+  const k = 1 - Math.exp(-dt / settleS);
+  v.mpp += (to.mpp - v.mpp) * k;
+  v.cx += (to.cx - v.cx) * k;
+  v.cz += (to.cz - v.cz) * k;
+  if (Math.abs(to.mpp / v.mpp - 1) > 0.002 || Math.hypot(to.cx - v.cx, to.cz - v.cz) > v.mpp / 2) return true;
+  v.mpp = to.mpp;
+  v.cx = to.cx;
+  v.cz = to.cz;
+  return false;
+}
+
 const OVERSHOOT = 0.15;
 
 export function clampView(v: MapView, half: number): void {

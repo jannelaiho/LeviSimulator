@@ -21,6 +21,7 @@ const {
   worldX,
   worldZ,
   zoomAt,
+  glide,
   panBy,
   clampView,
   fitMpp,
@@ -75,6 +76,23 @@ ok(near(worldX(v, screenX(v, 37.5)), 37.5) && near(worldZ(v, screenY(v, 812)), 8
   const p = { ...v };
   panBy(p, 10, -20);
   ok(p.cx === 80 && p.cz === -10, "a drag moves the map with the finger (the centre the other way)");
+}
+
+{
+  const now = { ...v };
+  const aim = { ...v };
+  const wx = worldX(now, 50),
+    wz = worldZ(now, 260);
+  zoomAt(aim, 1 / 1.6, 50, 260, 0.1, 10);
+  let steps = 0,
+    off = 0;
+  do {
+    off = Math.max(off, Math.hypot(screenX(now, wx) - 50, screenY(now, wz) - 260));
+    steps++;
+  } while (glide(now, aim, 1 / 60, 0.055) && steps < 1000);
+  ok(off < 1e-6, `the point zoomed at never leaves the cursor on the way (${off} px)`);
+  ok(steps > 6 && steps < 30, `a zoom step takes a moment, not long (${steps} frames of 60 a second)`);
+  ok(now.mpp === aim.mpp && now.cx === aim.cx && now.cz === aim.cz, "and ends exactly where it aimed");
 }
 
 {

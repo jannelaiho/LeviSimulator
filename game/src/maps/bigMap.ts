@@ -14,6 +14,7 @@ import {
   distanceText,
   edgeArrow,
   fitMpp,
+  glide,
   newsSpot,
   panBy,
   screenX,
@@ -42,12 +43,19 @@ import { mapTiles, type MapTiles } from "./tiles";
 import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venueDoors } from "./players";
 import type { MapTarget } from "./miniMap";
 import { type Hotspot, hotspotNear } from "../sim/hopSpots";
+import { calmMotion } from "../comfort/motion";
 import { insetOf, setShown } from "../ui/shown";
 
 const OPEN_MPP = 0.9;
 const MIN_MPP = 0.18;
 const MAP_DPR_MAX = 1.5;
-const DYN_HZ = 15;
+const DYN_HZ = TOUCH ? 15 : 30;
+/** How soon a step settles, and how long a flick runs on, as the time constant of the glide. */
+const STEP_S = 0.055;
+const FLICK_S = 0.2;
+const FLICK_MIN = 0.25;
+const FLICK_WAIT_MS = 60;
+const NOTCH = 50;
 const BASE_HZ = 30;
 const TILE_BUDGET = 6;
 const ICON_MPP = 2.6;
@@ -218,6 +226,10 @@ export class BigMap {
   private dynBoxes = new LabelBoxes(480);
   private view: MapView = { cx: 0, cz: 0, mpp: OPEN_MPP, w: 600, h: 400 };
   private maxMpp = 8;
+  private aim: MapView = { cx: 0, cz: 0, mpp: OPEN_MPP, w: 600, h: 400 };
+  private gliding = false;
+  private glideAt = 0;
+  private settleS = STEP_S;
   private dirty = true;
   private dynAt = 0;
   private baseAt = 0;
@@ -245,6 +257,9 @@ export class BigMap {
   private ptrY = [0, 0];
   private moved = 0;
   private pinchD = 0;
+  private dragAt = 0;
+  private flickX = 0;
+  private flickY = 0;
   private fontName: string;
   private fontEvent: string;
   private fontNick: string;
@@ -300,8 +315,8 @@ export class BigMap {
       ctl.append(b);
       return b;
     };
-    btn("+", "Zoom in (+)", () => this.zoomBy(1 / ZOOM_STEP)).dataset.a = "in";
-    btn("−", "Zoom out (−)", () => this.zoomBy(ZOOM_STEP)).dataset.a = "out";
+    btn("+", "Zoom in (+)", () => this.step(1 / ZOOM_STEP)).dataset.a = "in";
+    btn("−", "Zoom out (−)", () => this.step(ZOOM_STEP)).dataset.a = "out";
     btn(CENTRE_SVG, "Centre on me (C)", () => this.centre()).dataset.a = "me";
     if (PHONE) btn("Today", "Today, taxi and ping", () => this.overlay.classList.toggle("side"), "wide").dataset.a = "side";
 
@@ -459,6 +474,7 @@ export class BigMap {
     this.view.cx = px;
     this.view.cz = pz;
     this.view.mpp = Math.min(this.maxMpp, this.view.mpp);
+    this.gliding = false;
     this.frameNews();
     clampView(this.view, this.tiles.data.half);
     this.pick(null);
@@ -533,16 +549,31 @@ export class BigMap {
     this.frame();
   }
 
-  zoomBy(f: number, sx = this.view.w / 2, sy = this.view.h / 2): void {
-    zoomAt(this.view, f, sx, sy, MIN_MPP, this.maxMpp);
-    clampView(this.view, this.tiles.data.half);
-    this.dirty = true;
-    this.preview();
+  zoomBy(f: number, sx = this.view.w / 2, sy = this.view.h / 2, settleS = 0): void {
+    this.move((v) => zoomAt(v, f, sx, sy, MIN_MPP, this.maxMpp), settleS);
   }
 
-  pan(dx: number, dy: number): void {
-    panBy(this.view, dx, dy);
-    clampView(this.view, this.tiles.data.half);
+  pan(dx: number, dy: number, settleS = 0): void {
+    this.move((v) => panBy(v, dx, dy), settleS);
+  }
+
+  private step(f: number): void {
+    this.zoomBy(f, this.view.w / 2, this.view.h / 2, STEP_S);
+  }
+
+  /** A finger moves the map itself; what jumps (a button, a key) moves its aim, and the map glides there in about three times `settleS`. */
+  private move(change: (v: MapView) => void, settleS: number): void {
+    const soft = settleS > 0 && !calmMotion();
+    if (soft && !this.gliding) {
+      Object.assign(this.aim, this.view);
+      this.glideAt = performance.now();
+    }
+    const v = soft ? this.aim : this.view;
+    change(v);
+    clampView(v, this.tiles.data.half);
+    this.gliding = soft;
+    this.settleS = settleS;
+    if (soft) return;
     this.dirty = true;
     this.preview();
   }
@@ -564,7 +595,6 @@ export class BigMap {
     this.litList = this.lit ? this.placesOfKind(kind) : [];
     for (const [k, b] of this.legendRows) b.classList.toggle("on", k === this.lit);
     if (this.lit) {
-      const v = this.view;
       let best: { x: number; z: number } | null = null;
       let bd = Infinity;
       for (const p of this.litList) {
@@ -575,21 +605,22 @@ export class BigMap {
         }
       }
       if (best) {
-        v.cx = best.x;
-        v.cz = best.z;
-        v.mpp = Math.min(v.mpp, 1.2);
-        clampView(v, this.tiles.data.half);
+        const { x, z } = best;
+        this.move((v) => {
+          v.cx = x;
+          v.cz = z;
+          v.mpp = Math.min(v.mpp, 1.2);
+        }, STEP_S);
       }
     }
     this.dirty = true;
   }
 
   centre(): void {
-    this.view.cx = this.px;
-    this.view.cz = this.pz;
-    clampView(this.view, this.tiles.data.half);
-    this.dirty = true;
-    this.preview();
+    this.move((v) => {
+      v.cx = this.px;
+      v.cz = this.pz;
+    }, STEP_S);
   }
 
   debugState(): {
@@ -633,7 +664,7 @@ export class BigMap {
       hop: p?.hop?.id ?? null,
       teleport: tp,
       hopText: this.cardHop.textContent ?? "",
-      settled: !this.dirty,
+      settled: !this.dirty && !this.gliding,
     };
   }
 
@@ -659,6 +690,7 @@ export class BigMap {
     const h = Math.max(160, Math.round(r.height));
     const v = this.view;
     if (w === v.w && h === v.h && this.base.width === Math.round(w * this.pr)) return;
+    this.gliding = false;
     v.w = w;
     v.h = h;
     for (const cv of [this.base, this.dyn]) {
@@ -673,6 +705,13 @@ export class BigMap {
 
   private frame(): void {
     if (!this.isOpen) return;
+    if (this.gliding) {
+      const t = performance.now();
+      this.gliding = glide(this.view, this.aim, Math.min(0.05, (t - this.glideAt) / 1000), this.settleS);
+      this.glideAt = t;
+      this.dirty = true;
+      this.preview();
+    }
     if (this.dirty) {
       const now = performance.now();
       if (Number.isFinite(this.drawnMpp) && now - this.baseAt < 1000 / BASE_HZ) return;
@@ -1095,6 +1134,8 @@ export class BigMap {
       cv.setPointerCapture(e.pointerId);
       this.ptrId[i] = e.pointerId;
       local(e, i);
+      this.gliding = false;
+      this.flickX = this.flickY = 0;
       if (i === 0) this.moved = 0;
       else {
         this.moved = 99; // a second finger: a pinch, never a tap
@@ -1117,16 +1158,23 @@ export class BigMap {
         if (this.pinchD > 0 && d > 0) this.zoomBy(this.pinchD / d, mx, my);
         this.pinchD = d;
         this.pan(dx / 2, dy / 2);
+        this.flickX = this.flickY = 0;
         return;
       }
       this.moved += Math.abs(dx) + Math.abs(dy);
       if (this.moved > 6) this.pan(dx, dy);
+      const ms = Math.max(1, e.timeStamp - this.dragAt);
+      this.dragAt = e.timeStamp;
+      this.flickX += (dx / ms - this.flickX) * 0.4;
+      this.flickY += (dy / ms - this.flickY) * 0.4;
     });
     const up = (e: PointerEvent) => {
       const i = this.ptrId[0] === e.pointerId ? 0 : this.ptrId[1] === e.pointerId ? 1 : -1;
       if (i < 0) return;
       if (e.type === "pointerup" && this.moved <= 6 && i === 0 && this.ptrId[1] < 0) this.tap(this.ptrX[0], this.ptrY[0]);
       this.drop(i);
+      if (e.type !== "pointerup" || this.moved <= 6 || this.ptrId[0] >= 0 || e.timeStamp - this.dragAt > FLICK_WAIT_MS) return;
+      if (Math.hypot(this.flickX, this.flickY) > FLICK_MIN) this.pan(this.flickX * FLICK_S * 1000, this.flickY * FLICK_S * 1000, FLICK_S);
     };
     cv.addEventListener("pointerup", up);
     cv.addEventListener("pointercancel", up);
@@ -1137,7 +1185,9 @@ export class BigMap {
         if (!this.isOpen || !e.deltaY) return;
         const r = this.stage.getBoundingClientRect();
         const f = Math.exp(Math.max(-0.5, Math.min(0.5, e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025))));
-        this.zoomBy(f, e.clientX - r.left, e.clientY - r.top);
+        // a wheel turns in notches, a trackpad follows the fingers by itself
+        const notch = e.deltaMode === 1 || Math.abs(e.deltaY) >= NOTCH;
+        this.zoomBy(f, e.clientX - r.left, e.clientY - r.top, notch ? STEP_S : 0);
       },
       { passive: false },
     );
@@ -1150,13 +1200,13 @@ export class BigMap {
       if (!this.isOpen || e.ctrlKey || e.metaKey || e.altKey) return;
       const tg = e.target as HTMLElement | null;
       if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
-      if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") this.zoomBy(1 / ZOOM_STEP);
-      else if (e.key === "-" || e.code === "NumpadSubtract") this.zoomBy(ZOOM_STEP);
+      if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") this.step(1 / ZOOM_STEP);
+      else if (e.key === "-" || e.code === "NumpadSubtract") this.step(ZOOM_STEP);
       else if (e.code === "KeyC") this.centre();
-      else if (e.code === "ArrowLeft" || e.code === "KeyA") this.pan(KEY_PAN, 0);
-      else if (e.code === "ArrowRight" || e.code === "KeyD") this.pan(-KEY_PAN, 0);
-      else if (e.code === "ArrowUp" || e.code === "KeyW") this.pan(0, KEY_PAN);
-      else if (e.code === "ArrowDown" || e.code === "KeyS") this.pan(0, -KEY_PAN);
+      else if (e.code === "ArrowLeft" || e.code === "KeyA") this.pan(KEY_PAN, 0, STEP_S);
+      else if (e.code === "ArrowRight" || e.code === "KeyD") this.pan(-KEY_PAN, 0, STEP_S);
+      else if (e.code === "ArrowUp" || e.code === "KeyW") this.pan(0, KEY_PAN, STEP_S);
+      else if (e.code === "ArrowDown" || e.code === "KeyS") this.pan(0, -KEY_PAN, STEP_S);
       else return;
       e.preventDefault();
     });

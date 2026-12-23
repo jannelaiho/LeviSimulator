@@ -675,6 +675,18 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
     storage.setItem(KEY, JSON.stringify(block));
     late.daily.flush(true);
     check(late.daily.data.cur.day === day && stored().cur.day === day, "a device clock that is behind opens no earlier day before the server has answered");
+
+    client.status = "idle";
+    const remotes = { ...NO_SERVER, serverDate: () => NOW - DAY, serverNow: () => NOW };
+    const slow = open(true, undefined, undefined, remotes, client);
+    client.status = "connecting";
+    finish(slow, 0);
+    slow.step(0.3);
+    check(!slow.daily.log.length, "nor does a page opened by such a clock count or pay for the earlier day while it connects");
+    client.status = "online";
+    remotes.clockKnown = () => true;
+    slow.step(0.3);
+    check(slow.daily.data.cur.day === day && !slow.daily.data.cur.done[0], "and it is in today once the server has answered");
   }
 
   {

@@ -267,7 +267,8 @@ export class Daily {
     const step = this.t;
     this.t = 0;
     const day = dayOf(this.now());
-    if (day !== this.data.cur?.day && this.askingServer()) return this.tick(dt);
+    // with a later day begun, the device's clock may be the one that is behind
+    if ((day !== this.data.cur?.day || this.data.later.length) && this.askingServer()) return this.tick(dt);
     // another tab may have begun this day already, or have left it by a clock ahead of this one
     const open = this.data.cur?.day ?? -1;
     if (day > open || (day < open && this.data.earlier.some((p) => p.cur!.day <= day))) this.join();

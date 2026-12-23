@@ -218,7 +218,13 @@ export class LightPool {
     const last = this.slots[this.slots.length - 1];
     if (!last.source) return;
     let far = last;
-    for (const slot of this.slots) if (slot.source && slot.light.position.distanceToSquared(p) > far.light.position.distanceToSquared(p)) far = slot;
+    for (const slot of this.slots) {
+      if (!slot.source) {
+        far = slot;
+        break;
+      }
+      if (slot.light.position.distanceToSquared(p) > far.light.position.distanceToSquared(p)) far = slot;
+    }
     const { source, share, leaving } = last;
     last.source = far.source;
     last.share = far.share;

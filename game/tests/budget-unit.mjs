@@ -118,4 +118,21 @@ ok(
   "a part out of reach that takes over from a whole forest thins out instead of vanishing",
 );
 
+const cell = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), mat, 30);
+for (let i = 0; i < 30; i++) cell.setMatrixAt(i, new THREE.Matrix4().makeTranslation(1000, 0, 1420));
+cell.name = "trees-lo";
+cell.visible = false;
+cell.userData.whole = part;
+world.add(cell);
+grove.visible = true;
+part.visible = false;
+M.distanceCull(scene, camera, (now += 2100));
+M.restoreCull();
+drawn();
+grove.visible = false;
+cell.visible = true;
+M.distanceCull(scene, camera, (now += 1000 / 60));
+ok(cell.visible && cell.count >= 29, `and so does a part of a part that was not drawn itself (${cell.count} of 30)`);
+M.restoreCull();
+
 process.exit(bad ? 1 : 0);

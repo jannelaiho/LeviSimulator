@@ -46,8 +46,8 @@ let frame = 0;
 let lastT = 0;
 
 function thinOut(m: THREE.InstancedMesh, g: Grove, near: boolean, step: number): boolean {
-  const whole = g.whole && groves.get(g.whole);
-  const before = g.frame === frame - 1 ? g : whole?.frame === frame - 1 ? whole : null;
+  let before: Grove | undefined = g;
+  while (before && before.frame !== frame - 1) before = before.whole && groves.get(before.whole);
   g.frame = frame;
   g.share = before ? Math.min(1, Math.max(0, before.share + (near ? step : -step))) : near ? 1 : 0;
   m.count = Math.ceil(g.full * g.share);

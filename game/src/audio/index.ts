@@ -1141,6 +1141,7 @@ export class GameAudio {
   }
 
   private stepPhase: number | undefined;
+  private walkedTo = 0;
   private footstepSounds(dt: number, s: SimState, inside: boolean): void {
     if (this.still) return;
     const p = s.player;
@@ -1158,7 +1159,8 @@ export class GameAudio {
         if (moved < 5) this.stepDist += moved;
         step = Math.floor(this.stepDist / 0.7);
       }
-      if (step !== this.lastStep && spd > 0.3 && spd < 15) {
+      const carried = !s.interior && Math.abs(p.walkPhase - this.walkedTo) < 0.3;
+      if (step !== this.lastStep && !carried && spd > 0.3 && spd < 15) {
         const wade = inside ? 0 : (p.wade ?? 0);
         const variant = wade > 0.15 ? 4 : inside ? 2 : p.onRoad || wx.squeak ? 0 : p.pisteId ? 3 : 1;
         this.play("step", null, {
@@ -1168,6 +1170,7 @@ export class GameAudio {
           speed: spd,
         });
       }
+      if (step !== this.lastStep) this.walkedTo = p.walkPhase;
       this.lastStep = step;
       const running = spd > 4.2 && !rideNow.me;
       this.runT = running ? Math.min(PANT_FULL, this.runT + dt) : Math.max(0, this.runT - dt * 2);

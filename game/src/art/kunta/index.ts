@@ -8,7 +8,7 @@ import { groundMaterials } from "./ground";
 import { INKS } from "./inks";
 import { drawBeacon, drawBeaconIcon, drawBubble, drawFleece, drawFoam, drawGlass, drawGuidingLight, drawLampPool, drawSpark } from "./machines";
 import { townPlan } from "./map";
-import { venueBoard, villageExtras } from "./paperwork";
+import { signPaint, villageExtras } from "./paperwork";
 import { minding } from "./queue";
 import { patchChunks } from "./patch";
 import { calmFloor, cutMist, inkPanorama, inkWater, municipalLayout, paintRoomMaterials, printSign } from "./rooms";
@@ -96,6 +96,6 @@ export default {
     villageSpruce: () => squareSpruce(5),
     bendBuilding: flattenBuilding,
     villageExtras,
-    venueBoard,
+    signPaint,
   },
 } satisfies ArtStyle;

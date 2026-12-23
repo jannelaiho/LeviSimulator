@@ -2,6 +2,7 @@ import { audio, type AudioSettings } from "../audio";
 import { TOUCH } from "./device";
 import { usingKeys } from "./panelKeys";
 import { addSettingToggle, SETTING_GROUPS, type SettingGroup, settingGroup } from "./settingToggle";
+import { setShown } from "./shown";
 export { addSettingToggle };
 
 const GEAR_BOTTOM = 164;
@@ -19,8 +20,8 @@ html:has(.overlay.show:not(.title):not(.loading)) .snd-btn{display:none}
 .snd-btn:hover,.snd-btn:focus-visible{background:var(--sign);color:var(--ink);opacity:1}
 .snd-btn svg{width:20px;height:20px}
 .snd-panel{position:fixed;left:16px;top:max(16px,calc(100vh - 646px));z-index:60;box-sizing:border-box;width:340px;max-height:min(440px,calc(100vh - 222px));padding:12px 14px 4px;border-radius:var(--r);background:var(--plate-solid);box-shadow:var(--mis);
-  color:var(--paper);font:400 var(--t-body)/1.3 var(--f-body);display:none}
-.snd-panel.show{display:flex;flex-direction:column}
+  color:var(--paper);font:400 var(--t-body)/1.3 var(--f-body);display:none;flex-direction:column}
+.snd-panel.show{display:flex}
 .snd-panel header{display:flex;align-items:baseline;gap:10px}
 .snd-panel h4{margin:0;font:600 var(--t-title)/1 var(--f-display)}
 html:not(.touch):has(.snd-panel.show) .hud-tl{visibility:hidden}
@@ -53,7 +54,7 @@ const SETTINGS_ICON = `<svg data-icon="settings" viewBox="0 0 24 24" fill="none"
 export function closeAudioSettings(): boolean {
   const panel = document.querySelector<HTMLElement>(".snd-panel");
   if (!panel?.classList.contains("show")) return false;
-  panel.classList.remove("show");
+  setShown(panel, false);
   const btn = document.querySelector<HTMLButtonElement>(".snd-btn");
   btn?.setAttribute("aria-expanded", "false");
   const active = document.activeElement;
@@ -210,7 +211,7 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
   btn.addEventListener("click", () => {
     audio.start();
     const opening = !panel.classList.contains("show");
-    if (opening) panel.classList.add("show");
+    if (opening) setShown(panel, true);
     else closeAudioSettings();
     btn.setAttribute("aria-expanded", String(opening));
     audio.play("click", null, { bus: "ui" });

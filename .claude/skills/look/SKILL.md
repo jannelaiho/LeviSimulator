@@ -93,6 +93,9 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # a
 - It exits 1 when a pair is missing. A commit from before 23 December 2026 lacks `L.setup.row` and `L.setup.chaser`, so `people` and `night` fail on it.
 - A new thing that no stop shows gets its own pair with `look.mjs --seed 1` as well. When a fault in looks slips through, move or add a stop
   (`STOPS`), and keep the whole run near four minutes.
+- A new effect, or a thing made only when it is first needed, can stop the game for a moment while its shader is built. Serve the build and run
+  `node tests/e2e/render-bench.mjs <url> /tmp/bench ski --shaders --at ski --style kunta --seconds 45` (then `--style painted`): it exits 1 and
+  names what asked for a shader during the run. A hidden stand-in in the scene, or a style's own `warm`, gets it built ahead.
 - The pictures are 640x360. More of low graphics, and phones: `look.mjs --low` or `--phone`. Menus: below.
 
 ## Menus: use `look-menus.mjs` first

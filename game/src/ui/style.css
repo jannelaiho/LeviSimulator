@@ -590,6 +590,10 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   background: #0e1218;
   color: var(--paper);
 }
+.loading.gone {
+  display: flex;
+  pointer-events: none;
+}
 .loading .plane {
   width: min(360px, 84vw);
   height: 3px;
@@ -824,12 +828,10 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   font: 400 var(--t-body) / 1.35 var(--f-body);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.6s;
 }
 .pop-card.show {
   opacity: 1;
   pointer-events: auto;
-  transition: opacity 0.2s;
 }
 .pop-card h2 {
   margin: 0;

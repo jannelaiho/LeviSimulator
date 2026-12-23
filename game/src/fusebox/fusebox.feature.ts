@@ -114,7 +114,7 @@ function createState(ctx: AppContext) {
     events: ctx.get("events"),
     group,
     lamp,
-    target: { x: 0, z: 0, label: "Power cut: fuse box", icon: "🔌" },
+    target: { x: 0, z: 0, label: "Power cut: fuse box", icon: "🔌", end: 0 },
     state: {
       wrong: 0,
     },
@@ -271,6 +271,7 @@ function installFrame(st: FuseSt): void {
       if (st.crackle.tick(f.dt)) sound(st, "zap", 0.35, 1.2);
       st.lamp.color.setHex(Math.floor(st.flip * 2) % 2 ? 0xff3b30 : 0x5a1410);
       st.target.x = st.boxX;
+      st.target.end = st.live.end;
       st.target.z = st.boxZ;
       st.events.setErrand("fusebox", st.target, true);
     },

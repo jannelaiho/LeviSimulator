@@ -17,7 +17,7 @@ import { Aurora, Sprites, Storm } from "./fx";
 import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/levi/content/events/barWalk";
 import { doneEncounters } from "./done";
 import { Errands, type ErrandMark } from "./errands";
-import { eventMarkers } from "./markers";
+import { NewsMarks, eventMarkers } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps } from "./props";
 import {
@@ -223,7 +223,7 @@ export class EventSystem {
   jobTarget: { x: number; z: number; label: string; icon: string } | null = null;
   carTarget: { x: number; z: number; label: string; icon: string } | null = null;
   private readonly errands = new Errands();
-  private readonly newsLabels = new Map<string, { end: number; text: string }>();
+  private readonly news = new NewsMarks();
   /** `uninvited`: the player has not taken part, so the mark waits while surprises are held. */
   setErrand(owner: string, target: ErrandMark | null, uninvited = false): void {
     this.errands.set(owner, target, uninvited);
@@ -564,7 +564,7 @@ export class EventSystem {
   }
 
   private pinTarget(
-    t: { x: number; z: number; icon: string; label: string },
+    t: { x: number; z: number; icon: string; label: string; end?: number },
     key: string,
     kind: "quest" | "ping",
     front: boolean,
@@ -572,19 +572,13 @@ export class EventSystem {
     news = false,
   ): void {
     const gy = this.o.world.heightAt(t.x, t.z);
-    eventMarkers.push({ x: t.x, z: t.z, icon: t.icon, label: t.label, active: true, kind, news });
+    eventMarkers.push(
+      news ? this.news.at(`${key}:${t.label}`, kind, t.icon, t.label, t.x, t.z, t.end) : { x: t.x, z: t.z, icon: t.icon, label: t.label, active: true, kind },
+    );
     this.beacons.add(t.x, gy, t.z, t.icon, kind, this.camPos, true);
     const arrow: ArrowTarget = { key, x: t.x, y: gy, z: t.z, label, kind };
     if (front) this.targets.unshift(arrow);
     else this.targets.push(arrow);
-  }
-
-  private newsLabel(h: Happening, title: string): string {
-    const last = this.newsLabels.get(h.id);
-    if (last?.end === h.end) return last.text;
-    const text = `${title} · until ${mmToClock(h.end)}`;
-    this.newsLabels.set(h.id, { end: h.end, text });
-    return text;
   }
 
   private scanHappenings(list: Happening[], s: SimState, camera: THREE.Camera, now: number, indoors: boolean): void {
@@ -612,6 +606,10 @@ export class EventSystem {
               const t = this.lastState?.time ?? h.end;
               return t >= h.start && t < h.end - LATE_ALERT_MIN && !doneEncounters.has(h.id);
             },
+            over: () => {
+              const t = this.lastState?.time ?? h.end;
+              return t < h.start || t >= h.end || doneEncounters.has(h.id);
+            },
             ...(alert.at ? { x: h.x, z: h.z } : {}),
           },
         });
@@ -621,15 +619,14 @@ export class EventSystem {
       const news = live && alertOn && !held && !doneEncounters.has(h.id);
       if (news) this.addEncounter(h.id, alert.title, h.icon, alert.at ? pos[0] : NaN, alert.at ? pos[1] : h.z, h.end - now);
       const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
-      if (news && alert.at && !isDestination(h.kind))
-        eventMarkers.push({ x: pos[0], z: pos[1], icon: h.icon, label: this.newsLabel(h, alert.title), active: true, kind: "event", news });
+      if (news && alert.at && !isDestination(h.kind)) eventMarkers.push(this.news.at(h.id, "event", h.icon, alert.title, pos[0], pos[1], h.end));
       const star = h.kind === "celeb" && live ? this.starAt(h, o2) : STAR_FAR;
       const drawnStar = star === STAR_COMING || star === STAR_HERE;
       const px = drawnStar ? o2[0] : pos[0],
         pz = drawnStar ? o2[1] : pos[1];
       if ((live || soon) && !held && isDestination(h.kind) && star !== STAR_AWAY && !(kindDef(h.kind)?.hideBeaconWhenDone && doneEncounters.has(h.id))) {
-        const label = news ? this.newsLabel(h, alert.title) : `${live ? "" : mmToClock(h.start) + " "}${h.title}`;
-        eventMarkers.push({ x: px, z: pz, icon: h.icon, label, active: live, kind: "event", news });
+        if (news) eventMarkers.push(this.news.at(h.id, "event", h.icon, alert.title, px, pz, h.end));
+        else eventMarkers.push({ x: px, z: pz, icon: h.icon, label: `${live ? "" : mmToClock(h.start) + " "}${h.title}`, active: live, kind: "event" });
         const gy = w.heightAt(px, pz);
         this.beacons.add(px, gy, pz, h.icon, "event", cam, live);
         this.targets.push({ key: h.id, x: px, y: gy, z: pz, label: `${h.icon} ${h.title}${live ? "" : " " + mmToClock(h.start)}`, kind: "event" });

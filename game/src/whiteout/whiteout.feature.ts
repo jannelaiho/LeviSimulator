@@ -77,7 +77,7 @@ function createState(ctx: Ctx) {
     call: new Repeat(4, 7),
     child: false,
     at: new THREE.Vector3(),
-    target: { x: 0, z: 0, label: "", icon: "" },
+    target: { x: 0, z: 0, label: "", icon: "", end: undefined as number | undefined },
   };
 }
 
@@ -90,6 +90,7 @@ function aim(st: WhiteoutState, x: number, z: number, label: string, icon: strin
   st.target.z = z;
   st.target.label = label;
   st.target.icon = icon;
+  st.target.end = st.stage === "search" ? live(st)?.end : undefined;
   st.events.setErrand("whiteout", st.target, st.stage === "search");
 }
 
@@ -241,7 +242,7 @@ function searchStep(st: WhiteoutState, s: GameState, dt: number, y: number, onF:
     st.est = 4;
     const e = estimate([fam.x, fam.z], [s.player.x, s.player.z], hash01(Math.floor(s.time), 17, 0x7774));
     const found = pd < FOUND_M;
-    aim(st, e[0], e[1], found ? "Family" : "Shouts in the snow", found ? "🧑‍🤝‍🧑" : "📣");
+    aim(st, e[0], e[1], found ? "Family" : "Whiteout: shouts in the snow", found ? "🧑‍🤝‍🧑" : "📣");
   }
   if (st.call.tick(dt)) hail(st);
   st.shout -= dt;

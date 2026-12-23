@@ -88,6 +88,8 @@ export interface NotifierOptions {
   covered: () => boolean;
 }
 
+const isOver = (a?: NotifAlert): boolean => !!a && (a.over ? a.over() : !a.still());
+
 let inst: Notifier | null = null;
 
 export function notify(n: NotifIn): boolean {
@@ -276,8 +278,8 @@ export class Notifier {
   }
 
   private dropOver(): void {
-    for (let i = this.items.length - 1; i >= 0; i--) if (this.items[i].alert?.still() === false) this.items.splice(i, 1);
-    for (const [k, q] of this.queue) if (q.alert?.still() === false) this.queue.delete(k);
+    for (let i = this.items.length - 1; i >= 0; i--) if (isOver(this.items[i].alert)) this.items.splice(i, 1);
+    for (const [k, q] of this.queue) if (isOver(q.alert)) this.queue.delete(k);
   }
 
   /** Keeps an alert that was on its way for after the race; it is on the phone's list already. */

@@ -56,11 +56,16 @@ for (const [from, to] of known) {
 }
 const written = ["src", "../places"]
   .flatMap((dir) => readdirSync(dir, { recursive: true }).map((f) => `${dir}/${f}`))
-  .filter((f) => /\.(ts|json)$/.test(f) && !f.endsWith("ui/touchTexts.ts"))
+  .filter((f) => /\.(ts|json)$/.test(f) && !/ui\/(touchTexts|touchWords|promptHtml)\.ts$/.test(f))
   .map((f) => readFileSync(f, "utf8"))
   .join("\n");
 const keyTagsOff = written.replace(/<(b|kbd)>((?:Hold |Press )?(?:[A-Z]|Space|Shift|Esc|Enter|Tab|WASD))<\/\1>/g, "$2");
-const builtAtRunTime = ["<b>1</b> choose", "Press Enter to chat"];
+const builtAtRunTime = [
+  ['</b>` : ""} choose', "<b>1</b> choose"],
+  ['? "Enter" : "T"} to chat', "Press Enter to chat"],
+]
+  .filter(([template]) => written.includes(template))
+  .map(([, shown]) => shown);
 for (const [re] of PHRASES)
   ok(
     [written, keyTagsOff, ...builtAtRunTime].some((t) => t.search(re) >= 0),

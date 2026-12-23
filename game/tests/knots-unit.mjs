@@ -287,14 +287,14 @@ inRoom = home;
 fresh = true;
 room.focus = null;
 const homeFront = [];
-for (let x = 1.75; x <= 2.35; x += 0.1) for (const z of [-4.05, -3.8, -3.5]) for (const yaw of [0, 1.6, -1.6, 3.1]) homeFront.push([x, z, yaw]);
+for (let x = 0.6; x <= 2.3; x += 0.1) for (const z of [-4.65, -4.4, -4.1]) for (const yaw of [0, 1.6, -1.6, 3.1]) homeFront.push([x, z, yaw]);
 ok(
   homeFront.every((at) => offered(...at) === "knots"),
   "in the cabin sauna E admires the knots in front of them, facing any way",
 );
 const homeStove = home.points.find((p) => p.kind === "kiuas");
 room.focus = null;
-ok(offered(homeStove.x, homeStove.z) === "kiuas" && offered(2.8, -4) === "kiuas", "and the stove side keeps E for the stove");
+ok(offered(homeStove.x, homeStove.z) === "kiuas" && offered(2.9, -4.7) === "kiuas", "and the stove side keeps E for the stove");
 fresh = false;
 room.focus = null;
 ok(offered(homePoint.x, homePoint.z) === "seat", "one press later E sits down in front of them");

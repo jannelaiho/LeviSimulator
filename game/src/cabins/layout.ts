@@ -8,12 +8,14 @@ const PI = Math.PI;
 const W = 8,
   D = 6,
   H = 2.6;
-const SX0 = 1.5,
+const SX0 = 0,
   SX1 = W / 2,
-  SZ0 = -D / 2 - 2.4,
+  SZ0 = -D / 2 - 3.7,
   SZ1 = -D / 2;
+const SAUNA_H = 2.6;
 const SAUNA_DOOR_X = 2.3;
-const BENCH_STEP = 0.75;
+const BENCH_W = 2.9;
+const BENCH_STEP = 0.95;
 
 export const CATALOGUE_AT = { x: 0.5, z: -1.1, r: 1.1 } as const;
 
@@ -50,22 +52,24 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
   l.point("window", 1.3, D / 2 - 0.8, 1.0, "Look out of the window");
   l.light(0, H - 0.4, 0, "#ffd29a", 3.5, 10);
 
-  l.room("Sauna", SX0, SZ0, SX1, SZ1, 2.3, "#6a4a30", "#c08850", "#a87040", LOG_ROOM);
+  l.room("Sauna", SX0, SZ0, SX1, SZ1, SAUNA_H, "#6a4a30", "#c08850", "#a87040", LOG_ROOM);
   l.door(SAUNA_DOOR_X, SZ1, "x", 0.8, "#b07a40");
   l.openings[l.openings.length - 1].swing = 1;
-  l.prop("lauteet", (SX0 + SX1) / 2, SZ0 + 0.55, { w: SX1 - SX0, d: 1.1 });
-  l.solid((SX0 + SX1) / 2, SZ0 + 0.55, SX1 - SX0, 1.1);
+  const benchX = SX0 + BENCH_W / 2;
+  l.prop("lauteet", benchX, SZ0 + 1.0, { w: BENCH_W, d: 2.0 });
+  l.solid(benchX, SZ0 + 0.85, BENCH_W, 1.7);
   for (const [i, off] of [0, -BENCH_STEP, BENCH_STEP].entries()) {
-    const seat = l.seat((SX0 + SX1) / 2 + off, SZ0 + 0.37, PI, 0.95, "bench");
-    Object.assign(l.seats[seat], { feet: 0.46, lauteet: i });
+    const seat = l.seat(benchX + off, SZ0 + 0.8, PI, 0.95, "bench");
+    Object.assign(l.seats[seat], { feet: 0.46, lauteet: i, pull: 0.7 });
   }
-  const kx = SX1 - 0.5,
-    kz = SZ1 - 0.5;
-  l.prop("kiuas", kx, kz, {});
-  l.solid(kx, kz, 0.8, 0.8);
-  l.prop("bucket", kx - 0.7, kz + 0.1, {});
-  l.point("kiuas", kx - 0.9, kz - 0.5, 1.1, "Heat the sauna and throw löyly");
-  l.light(kx - 0.2, 0.7, kz - 0.2, "#ff7a2a", 3, 5, "flicker");
+  for (const [i, off] of [-BENCH_STEP / 2, BENCH_STEP / 2].entries()) l.seats[l.seat(benchX + off, SZ0 + 1.7, PI, 0.45, "bench")].lauteet = i + 1;
+  const kx = SX1 - 0.52,
+    kz = SZ0 + 0.7;
+  l.prop("kiuas", kx, kz, { yaw: PI });
+  l.solid(kx, kz - 0.1, 0.9, 1.0);
+  l.prop("bucket", kx - 0.1, kz + 0.75, {});
+  l.point("kiuas", kx - 0.23, kz + 0.9, 1.6, "Heat the sauna and throw löyly");
+  l.light(kx - 0.1, 1.5, kz + 0.7, "#ff7a2a", 4, 6, "flicker");
 
   if (has("rug")) l.prop("rug", 0.5, 0.3, { w: 2.6, d: 1.8, c: "#3a6a9a", c2: "#e8dcc4", y: 0.005 });
   if (has("plant")) {
@@ -96,10 +100,10 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
     l.solid(SHELF_AT.x, D / 2 - 0.13, 1.55, 0.26);
   }
 
-  const knotsX = SX0 + 0.49;
-  l.prop("benchKnots", knotsX, SZ0 + 0.62, { y: 0.46 });
-  l.point("knots", knotsX, SZ0 + 1.42, 0.65, ADMIRE);
-  l.points[l.points.length - 1].along = { x0: SX0, x1: SX0 + 0.9, r: 0.8, once: true };
+  const knotsX = benchX + 0.12;
+  l.prop("benchKnots", knotsX, SZ0 + 1.45, { y: 0.46 });
+  l.point("knots", knotsX, SZ0 + 2.05, 0.65, ADMIRE);
+  l.points[l.points.length - 1].along = { x0: SX0 + 0.6, x1: SX0 + 2.5, r: 0.8, once: true };
 
   return l.build("hotel", id, name, `${guest ? "Your friend's" : "Your"} cabin. Quiet, warm, and it smells of pine and old sauna.`, seed, {
     hemi: { sky: "#ffd6a8", ground: "#3a2416", i: 0.85 },

@@ -59,6 +59,8 @@ export interface Seat {
   feet?: number;
   /** Which way of sitting in the heat this place on a sauna bench has. */
   lauteet?: number;
+  /** Below 1, E prefers this place to nearer ones: an upper bench stands behind the lower one. */
+  pull?: number;
   /** Metres from the seat to a low table in front of it, when the feet of tall people would reach into it. */
   legroom?: number;
 }

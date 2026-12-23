@@ -57,6 +57,8 @@ export class Bum {
     registerAction({
       id: "bum",
       priority: PRIORITY.talk + 5,
+      // the same person is there to talk to, and the prompt already showing would keep E
+      beats: ["talk"],
       focus: "mobile",
       label: (s) => {
         const c = s.carry;

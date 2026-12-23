@@ -11,7 +11,7 @@ import { eventMarkers } from "../events/markers";
 import { doorFront } from "../events/places";
 import { livePos, STAR_AWAY } from "../events/rules";
 import { audio } from "../audio";
-import { PRIORITY, registerAction } from "../player/actions";
+import { PEOPLE, PRIORITY, registerAction } from "../player/actions";
 import { Coop, type CoopNet } from "./coop";
 import {
   GIVERS,
@@ -424,6 +424,7 @@ export class QuestSystem {
     registerAction({
       id: "quest",
       priority: PRIORITY.quest,
+      beats: [...PEOPLE, "crime:busk"],
       label: (s) => this.label(s),
       at: (s) => {
         const g = this.coop.passTarget(s) ? null : this.nearGiver(s);

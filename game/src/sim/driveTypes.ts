@@ -29,6 +29,8 @@ export interface VehicleState {
   drift: number;
   stolen: boolean;
   own?: boolean;
+  /** stands in the village from the start and is never put back */
+  fixture?: boolean;
   /** another player left it here: the key and the last report in src/drive/leftCars.ts */
   leftBy?: { key: string; said: string; instead?: VehicleState };
   dent?: number[];

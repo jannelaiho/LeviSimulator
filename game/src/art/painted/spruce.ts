@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { rng } from "../../world/util";
 import { paintBirchCard, paintedBirch, paintedPine, paintPineCard } from "./pines";
+import { closeBough } from "./closeBough";
 import { edit } from "./tag";
 import { treeStrokes } from "./treeStrokes";
 
@@ -19,6 +20,8 @@ interface Growth {
   simple?: boolean;
   /** A bough is two triangles and its snow one. */
   far?: boolean;
+  /** Every bough of the near level again, twig by twig. */
+  close?: boolean;
   seed: number;
   low?: number;
   even?: boolean;
@@ -45,13 +48,14 @@ const HEIGHT = 5;
 /** An old northern spruce: boughs hang like tired arms, each carrying what snow the wind has left it. Unit height. */
 function paintedSpruce(g: Growth): THREE.BufferGeometry {
   const r = rng(g.seed);
+  const twigs = rng(g.seed + 100);
   const { tri, done } = treeStrokes();
   const low = g.low ?? 0.07;
   for (let s = 0; s < 5; s++) {
     const a0 = (s / 5) * Math.PI * 2,
       a1 = ((s + 1) / 5) * Math.PI * 2;
     tri([Math.cos(a1) * 0.018, 0, Math.sin(a1) * 0.018], [Math.cos(a0) * 0.018, 0, Math.sin(a0) * 0.018], [0, 0.95, 0], BARK, BARK, DEEP, 0.1);
-    const w = g.reach * (g.simple ? 0.34 : 0.4);
+    const w = g.reach * (g.close ? 0.2 : g.simple ? 0.34 : 0.4);
     const wide = low + 0.16;
     const p0 = [Math.cos(a0) * w, wide, Math.sin(a0) * w],
       p1 = [Math.cos(a1) * w, wide, Math.sin(a1) * w];
@@ -88,6 +92,12 @@ function paintedSpruce(g: Growth): THREE.BufferGeometry {
         .lerp(r() < 0.5 ? DEEP : TIP, r() * 0.6)
         .clone();
       const tip = c.clone().lerp(TIP, 0.55);
+      if (g.close) {
+        const laden = r() <= g.snow;
+        closeBough(tri, at, L, half, laden ? Math.min(0.02, L * 0.1) * (0.7 + r() * 0.6) : 0, laden ? 0.25 + r() * 0.25 : 0, c, twigs);
+        if (laden) r();
+        continue;
+      }
       if (g.far) {
         tri(root, t1, l, DEEP, tip, c, 0.4);
         tri(root, q, t1, DEEP, c, tip, 0.4);
@@ -131,6 +141,8 @@ function paintedSpruce(g: Growth): THREE.BufferGeometry {
 export const forestTree = (type: number, lod: number): THREE.BufferGeometry =>
   type < 2 ? paintedSpruce(FOREST[type][lod]) : type === 2 ? paintedPine(lod) : paintedBirch(lod);
 
+export const closeSpruce = (type: 0 | 1): THREE.BufferGeometry => paintedSpruce({ ...FOREST[type][0], close: true });
+
 export const villageSpruce = (seed: number): THREE.BufferGeometry =>
   paintedSpruce(seed === SQUARE_TREE ? SQUARE_SPRUCE : { ...YARD_SPRUCE, seed: YARD_SPRUCE.seed + seed }).scale(HEIGHT, HEIGHT, HEIGHT);
 
@@ -146,6 +158,14 @@ export function treeColors(vertexShader: string): string {
   if (from < 0 || to < 0) throw new Error("painted: the tree shader changed");
   return vertexShader.slice(0, from) + TREE_COLOR + vertexShader.slice(to + last.length);
 }
+
+/** The light that needles let through is green; on bare wood it turned a brown stem green in the shade. */
+export const brownBark = (fragmentShader: string): string =>
+  edit(
+    fragmentShader,
+    "totalEmissiveRadiance += uFillColor;",
+    "totalEmissiveRadiance += mix(uFillColor, vec3(uFillColor.g * 0.66, uFillColor.g * 0.68, uFillColor.b), smoothstep(1.02, 1.2, vColor.r / max(vColor.g, 1e-4)));",
+  );
 
 /** The game leaves a card's alpha unset, and where that reads as 0 the alpha test throws the whole far forest away. */
 export const cardAlpha = (vertexShader: string): string =>

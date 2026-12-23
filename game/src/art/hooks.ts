@@ -208,6 +208,8 @@ interface ArtModels {
   signPaint(): SignPaint;
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
   tree(type: number, lod: number): THREE.BufferGeometry | null;
+  /** A finer model of the same tree, for the few within reach of the player. Null leaves the near one. */
+  closeTree(type: number): THREE.BufferGeometry | null;
   treeCards(): THREE.Texture;
   /** What stands up through open snow around the player, about half a metre tall. Set `wind` in the material as x, z and seconds. */
   groundPlant(): { geometry: THREE.BufferGeometry; material: THREE.Material; wind: { value: THREE.Vector3 } };

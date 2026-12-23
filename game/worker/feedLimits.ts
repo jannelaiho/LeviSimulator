@@ -44,3 +44,5 @@ export const feedDebug = (env: { FEED_DEBUG?: unknown }): boolean => localTest(e
 export const netLimits = (env: { FEED_DEBUG?: unknown }): NetLimits => (feedDebug(env) ? LOCAL_TEST : LIVE);
 
 export const LOCAL_TEST_RESUME_GRACE_MS = 6000;
+/** A local test Worker holds a dropped player's place only briefly, unless a play-test asked for the real time. */
+export const shortHold = (env: unknown): boolean => localTest(env) && (env as { REAL_RESUME_HOLD?: unknown }).REAL_RESUME_HOLD !== "1";

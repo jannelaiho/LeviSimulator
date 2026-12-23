@@ -209,6 +209,7 @@ export function initSitting(o: SitOpts): void {
   });
   registerAction({
     id: "sit:stand",
+    standing: true,
     priority: PRIORITY.seat,
     focus: "static",
     label: (s) =>

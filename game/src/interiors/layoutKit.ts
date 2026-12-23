@@ -82,8 +82,8 @@ export class L {
     this.seats.push({ x, z, yaw, y, type });
     return this.seats.length - 1;
   }
-  point(kind: PointKind, x: number, z: number, r: number, label: string, to?: Point["to"]): void {
-    this.points.push({ kind, x, z, r, label, to });
+  point(kind: PointKind, x: number, z: number, r: number, label: string, to?: Point["to"], leaves?: boolean): void {
+    this.points.push({ kind, x, z, r, label, to, leaves });
   }
   spot(x: number, z: number, yaw: number, act: SpotAct, p: number, role: string, o: Partial<Spot> = {}): void {
     this.spots.push({ x, z, yaw, act, p, role, ...o });

@@ -260,6 +260,8 @@ function registerActions(k: Ride): void {
     ctx.onDispose(
       registerAction({
         id: `heliRide:${key}`,
+        standing: true,
+        kind: () => "leave",
         key,
         priority: PRIORITY.interior + 100,
         blocks: true,

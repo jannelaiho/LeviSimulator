@@ -302,7 +302,7 @@ const techno: Builder = (inp, r, seed) => {
   l.prop("velvetRope", (stX0 + W / 2) / 2, gz1 + 2.25, { w: W / 2 - stX0 });
   l.spot(stX0 - 0.6, gz1 + 2.6, PI * 0.8, "stand", 0, "bouncer", { outfit: "black" });
   l.point("bottle", (stX0 + W / 2) / 2, gz1 + 2.9, 1.0, "Order VIP bottle service (€120)");
-  l.point("lift", (stX0 + W / 2) / 2, gz1 - 0.5, 0.8, "Leave the VIP gallery (past the rope)", { x: (stX0 + W / 2) / 2 - 0.4, z: gz1 + 3.2, yaw: PI });
+  l.point("lift", (stX0 + W / 2) / 2, gz1 - 0.5, 0.8, "Leave the VIP gallery (past the rope)", { x: (stX0 + W / 2) / 2 - 0.4, z: gz1 + 3.2, yaw: PI }, true);
   for (const [i, z] of [-D / 2 + 1.5, -D / 2 + 4.4].entries()) {
     const x = W / 2 - 1.3;
     l.prop("vipBooth", x, z, { y: gh, yaw: FACE.east, c: i ? "#1a1a1a" : "#2a0a14" });

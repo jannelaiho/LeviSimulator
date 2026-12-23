@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { newState } from "./src/sim/state.ts"; export { liftExitLabel, exitLift, stepLiftDrop, LIFT_HOP_H, LIFT_POWDER_H, LIFT_HUGE_H } from "./src/sim/liftExit.ts";`,
+    contents: `export { newState } from "./src/sim/state.ts"; export { liftExitLabel, onChair, exitLift, stepLiftDrop, LIFT_HOP_H, LIFT_POWDER_H, LIFT_HUGE_H } from "./src/sim/liftExit.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -13,7 +13,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { newState, liftExitLabel, exitLift, stepLiftDrop, LIFT_HOP_H, LIFT_POWDER_H, LIFT_HUGE_H } = M;
+const { newState, liftExitLabel, onChair, exitLift, stepLiftDrop, LIFT_HOP_H, LIFT_POWDER_H, LIFT_HUGE_H } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -63,6 +63,7 @@ ok(liftExitLabel(newState(0, 0, 7), world("chair_lift")) === null, "not on a lif
 ok(liftExitLabel(...riding("chair_lift", { liftId: "nope" })) === null, "a lift the world does not know: no label");
 ok(liftExitLabel(...riding("chair_lift")) === "Jump off", "chair lift: jump off");
 ok(liftExitLabel(...riding("t-bar")) === "Let go", "T-bar: let go");
+ok(onChair(...riding("chair_lift")) && ["t-bar", "magic_carpet", "gondola"].every((t) => !onChair(...riding(t))), "only leaving a chair is a jump");
 ok(liftExitLabel(...riding("magic_carpet")) === "Step off", "magic carpet: step off");
 ok(liftExitLabel(...riding("gondola", { y: 20 })) === "Open the door", "gondola mid-line and high: the door is locked");
 ok(liftExitLabel(...riding("gondola", { liftS: 5, y: 20 })) === "Step out", "gondola near the bottom station: step out");

@@ -844,6 +844,7 @@ export class RemotePlayer {
       slope.onSnow(riseAhead(world.heightAt, s.x, s.z, s.yaw), riseAcross(world.heightAt, s.x, s.z, s.yaw));
       return;
     }
+    if (flight.x === s.x && flight.y === y && flight.z === s.z) return;
     flight.x = s.x;
     flight.y = y;
     flight.z = s.z;

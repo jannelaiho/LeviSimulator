@@ -98,6 +98,7 @@ check(near(M.secondsToSnow(heightAt, ticks[off]), (down - off) * TICK, 0.08), "t
 check(M.secondsToSnow(() => 0, { x: 0, y: -1, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0 }) === 0, "somebody below the snow has landed");
 
 ticks.slice(0, off + 20).forEach(draw);
+check(avatar.pose.footPitch > 0.05, "the drawn skis point up with it");
 const stopped = avatar.slope.ahead;
 avatar.paused = true;
 for (let i = 0; i < 120; i++) draw(ticks[off + 19], i);
@@ -124,7 +125,7 @@ check(
 const SEND_MS = 100;
 const LAG_MS = 60;
 /** The same run as a friend sees it. */
-function seen(gear) {
+function seen(gear, ticks) {
   const friend = new M.RemotePlayer(2, "x", { jacket: 1, pants: 1, hat: 1, skin: 1, gear: 1, scale: 1 });
   const batch = new M.CharacterBatch(2, "test");
   let feet = NaN;
@@ -139,7 +140,7 @@ function seen(gear) {
     if (now - sent >= SEND_MS) {
       sent = now;
       const flags = M.F.hasSkis | gear | (f.grounded ? M.F.grounded : 0);
-      mail.push({ now, wire: [0, Math.round(f.y * 100), Math.round(f.z * 100), 0, M.MODES.indexOf("ski"), SPEED * 100, 0, flags, 0, 0, 0, ""] });
+      mail.push({ now, wire: [0, Math.round(f.y * 100), Math.round(f.z * 100), 0, M.MODES.indexOf(f.mode ?? "ski"), SPEED * 100, 0, flags, 0, 0, 0, ""] });
     }
     while (mail.length && mail[0].now + LAG_MS <= now) {
       const m = mail.shift();
@@ -155,7 +156,7 @@ for (const [name, gear] of [
   ["skis", 0],
   ["a board", M.F.board],
 ]) {
-  const drawn = seen(gear);
+  const drawn = seen(gear, ticks);
   const apart = drawn.map((q) => {
     const i = ticks.findIndex((f) => -f.z >= q.d);
     return i > 0 && q.d < 45 ? Math.abs(own[i] - q.ahead) : 0;
@@ -164,5 +165,11 @@ for (const [name, gear] of [
   const feet = drawn.filter((q) => q.d > LIP - 3 && q.d < LIP + 8).map((q) => q.feet - ticks.find((f) => -f.z >= q.d).y);
   check(Math.max(...feet) - Math.min(...feet) < 0.7, `and does not drop behind the ramp first (${(Math.max(...feet) - Math.min(...feet)).toFixed(2)} m)`);
 }
+
+const halt = off + 20;
+const waits = seen(0, [...ticks.slice(0, halt), ...Array(180).fill(ticks[halt])]);
+check(waits.at(-1).ahead > 0 && waits.at(-1).ahead === waits.at(-60).ahead, "a friend whose game is paused in mid-air keeps their angle");
+const offSkis = seen(0, ticks.slice(0, halt).concat(ticks.slice(halt, halt + 60).map((f) => ({ ...f, mode: "lift" }))));
+check(offSkis.at(-1).ahead === 0, "a friend on a lift does not keep the angle of their last run");
 
 if (failed) process.exitCode = 1;

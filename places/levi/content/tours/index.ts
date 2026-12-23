@@ -1513,6 +1513,7 @@ export class ToursGlue {
         speed = pdist > 1.7 ? 1.25 : 0;
       } else {
         if (d.t <= 0) {
+          d.lying = false;
           d.t = 4 + Math.random() * 9;
           const ang = Math.random() * 6.28,
             r = Math.sqrt(Math.random()) * R;

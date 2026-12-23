@@ -152,13 +152,17 @@ const run = (seconds, who, tour = null, each = () => {}) => {
 farm.herd.push(...[0, 1, 2, 3, 4].map((k) => resident(k * 3 - 6, 0)));
 let mostLying = 0,
   crept = 0,
-  buried = 0;
+  buried = 0,
+  rises = 0;
 run(300, away, null, (q) => {
+  if (q.wasDown && q.rest === 0) rises++;
+  q.wasDown = q.rest > 0;
   mostLying = Math.max(mostLying, farm.herd.filter((o) => o.rest === 1).length);
   if (q.rest > 0.16) crept = Math.max(crept, q.v);
   if (q.rest > 0.1) buried = Math.max(buried, q.graze);
 });
 assert.ok(mostLying >= 1, "some of the farm's reindeer lie down when they are left alone");
+assert.ok(rises > 0, "and get up again by themselves");
 assert.ok(mostLying <= 3, "but never all of them at once");
 assert.ok(crept < 0.05, `none of them moves while it lies (${crept.toFixed(2)} m/s)`);
 assert.ok(buried < 0.25, `or lies down with its head in the snow (${buried.toFixed(2)})`);

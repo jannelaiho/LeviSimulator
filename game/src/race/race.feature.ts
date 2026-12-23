@@ -359,6 +359,7 @@ function registerActions(k: Ctl): (() => void)[] {
       key: "E",
       priority: PRIORITY.seat + 5,
       label: (s) => (s.player.mode === "drive" && pick(k, s) !== null && !leaving(k) ? (TOUCH ? (k.ctx.drive.eLabel(s) ?? "") : "") : null),
+      kind: (s) => k.ctx.drive.eKind(s),
       holdLabel: (s) => (s.player.mode === "drive" && !leaving(k) ? pick(k, s) : null),
       run: () => false,
       hold: (s) => void doAct(k, s),

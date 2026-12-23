@@ -205,6 +205,10 @@ export class ReindeerRide {
     remoteMount.pose = (id, s, on, tp, look, y, time, dt) => this.remotePose(id, s, on, tp, look, y, time, dt);
   }
 
+  private fastOff(): boolean {
+    return !!this.ride && (Math.abs(this.ride.v) > 3 || this.ride.buckT > 0);
+  }
+
   get riding(): boolean {
     return !!this.ride;
   }
@@ -363,9 +367,9 @@ export class ReindeerRide {
     registerAction({
       id: "ride:off",
       standing: true,
+      kind: () => (this.fastOff() ? "bail" : null),
       priority: PRIORITY.seat + 5,
-      label: (s) =>
-        this.ride && s.player.mode === "walk" ? (Math.abs(this.ride.v) > 3 || this.ride.buckT > 0 ? "Jump off the reindeer" : "Get off the reindeer") : null,
+      label: (s) => (this.ride && s.player.mode === "walk" ? (this.fastOff() ? "Jump off the reindeer" : "Get off the reindeer") : null),
       run: (s) => {
         if (!this.ride) return false;
         this.dismount(s);

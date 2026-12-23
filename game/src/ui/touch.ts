@@ -14,7 +14,8 @@ import { TouchWords } from "./touchWords";
 import { ICON, type IconName, handsIcon, iconFor, setPicture } from "./touchIcons";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
-import { TouchModes, DANGER, driveActionOf, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
+import { needsConfirm } from "../player/actionKind";
+import { TouchModes, driveActionOf, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
 import { audio } from "../audio";
 import { runTimedHold } from "./holdLoop";
 import type { TouchCtx } from "./touchTypes";
@@ -380,7 +381,8 @@ export class TouchControls {
     touchFullscreenEntry(this.top, () => this.setMenu(false));
     if (o.toTitle) this.menuEntry(MENU.title, o.toTitle);
     this.bailEntry = this.menuEntry("Bail out", () => {
-      if (driveActionOf(this.c.e) === "bail" || driveActionOf(this.c.e) === "exit") tapKey("KeyE");
+      const leaving = driveActionOf(this.c.e, this.c.eKind);
+      if (leaving === "bail" || leaving === "exit") tapKey("KeyE");
     });
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
@@ -503,7 +505,7 @@ export class TouchControls {
     // a minigame pad hides the E / Q / JUMP buttons, so the prompt line no longer repeats them and must show
     if (game) document.documentElement.classList.remove("tc-dup");
     if (!covered && !game) {
-      this.setE(c.e);
+      this.setE(c.e, needsConfirm(c.eKind));
       if (performance.now() > this.eReadAt && !this.eDanger) this.eBtn.classList.toggle("read", true);
       this.setHands(c);
       if (performance.now() > this.hReadAt) this.hBtn.classList.toggle("read", true);
@@ -652,11 +654,11 @@ export class TouchControls {
       root.toggle("task-open", open);
       this.wordsT = 0;
     }
-    const bail = mode === "drive" && driveActionOf(c.e) === "bail";
+    const bail = mode === "drive" && driveActionOf(c.e, c.eKind) === "bail";
     show(this.bailEntry, bail);
     show(this.radioEntry, !!c.radio);
     if (!this.menuOpen) return;
-    const name = JUMP_OUT.test(c.e) ? "Jump out" : "Bail out";
+    const name = c.passenger ? "Jump out" : "Bail out";
     if (bail && name !== this.bailName) this.bailEntry.textContent = this.bailName = name;
   }
 
@@ -745,15 +747,17 @@ export class TouchControls {
 
   private eReadAt = 0;
   private eSig: string | null = null;
+  private eRisky = false;
   private eLower = "";
   private cSig = "";
   private cLabel = "";
   private lastOff = "";
   private cLower = "";
   private cHold = "";
-  private setE(html: string): void {
-    if (html === this.eSig) return;
+  private setE(html: string, risky: boolean): void {
+    if (html === this.eSig && risky === this.eRisky) return;
     this.eSig = html;
+    this.eRisky = risky;
     const { label, hold } = parsePrompt(html);
     this.eLower = label.toLowerCase();
     this.eHold = hold;
@@ -761,7 +765,7 @@ export class TouchControls {
     if (!label && !hold) return;
     this.eBtn.querySelector(".ic")!.innerHTML = ICON[iconFor(label || hold)];
     this.eBtn.querySelector(".t")!.textContent = label || hold.charAt(0).toUpperCase() + hold.slice(1);
-    this.eDanger = !!label && DANGER.test(label);
+    this.eDanger = !!label && risky;
     this.eTap = this.eDanger && !!hold && !!this.o.holdOnly && this.c.mode !== "drive";
     if (!this.eDanger) this.cancelConfirm();
     this.eBtn.classList.toggle("danger", this.eDanger);
@@ -1218,7 +1222,6 @@ function shortQ(label: string): string {
   return label.length <= 9 ? label : label.split(" ")[0];
 }
 
-const JUMP_OUT = /jump out/i;
 export function slotIcon(label: string): IconName {
   const l = label.toLowerCase();
   if (/snowball/.test(l)) return "ball";

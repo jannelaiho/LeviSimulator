@@ -4,6 +4,7 @@ import { PHONE } from "./device";
 import { tagText } from "./tagText";
 import { voiceApi } from "../voice/flag";
 import { isMoving } from "./hudQuiet";
+import type { ActionKind } from "../player/actionKind";
 import { type BtnIcon, setPicture } from "./touchIcons";
 import { spreadTags, type TagSpot } from "./tagSpots";
 import { escapeHtml as esc } from "./escapeHtml";
@@ -34,6 +35,7 @@ export interface TouchTag {
   y?: number;
   z: number;
   top: boolean;
+  risky?: boolean;
 }
 
 export interface ModeHooks {
@@ -67,12 +69,12 @@ export function modeOf(c: TouchCtx): TMode {
   return "foot";
 }
 
-export const DANGER = /^(jump off|bail out|give up|abandon|quit|steal\b|.*\banyway$|leave the vip)/i;
-const LEAVE = /^<b>E<\/b>: (?:get|bail|jump) out\b(?!.*<b>Hold E<\/b>)/i;
-const BAIL = /^<b>E<\/b>: (bail|jump) out\b/i;
 /** "bail": leaving at speed. It has no button of its own, so a thumb cannot hit it by mistake; the Menu list offers it. */
-export const driveActionOf = (prompt: string): "exit" | "bail" | "context" | "none" =>
-  LEAVE.test(prompt) ? (BAIL.test(prompt) ? "bail" : "exit") : prompt ? "context" : "none";
+export const driveActionOf = (prompt: string, kind: ActionKind | null | undefined): "exit" | "bail" | "context" | "none" => {
+  if (!prompt) return "none";
+  if (prompt.includes("<b>Hold E</b>")) return "context";
+  return kind === "leave" ? "exit" : kind === "bail" ? "bail" : "context";
+};
 export const CONFIRM_MS = 600;
 
 const S = String.raw;
@@ -429,7 +431,7 @@ export class TouchModes {
     const fighting = (m === "foot" || m === "ski") && !!c.fighting;
     this.el.classList.toggle("tc-combat", fighting);
     this.el.classList.toggle("tc-passenger", m === "drive" && !!c.passenger);
-    const driveAction = m === "drive" ? driveActionOf(c.e) : "none";
+    const driveAction = m === "drive" ? driveActionOf(c.e, c.eKind) : "none";
     if (this.el.dataset.driveAction !== driveAction) this.el.dataset.driveAction = driveAction;
     const g = c.mg ?? (c.game === "karaoke" ? "karaoke" : "");
     if (this.el.dataset.g !== g) this.el.dataset.g = g;
@@ -613,7 +615,7 @@ export class TouchModes {
           id = -1;
           if (!p || Math.hypot(p.clientX - x0, p.clientY - y0) > 20) return;
           const cur = this.tagList.find((q) => q.id === t.id && q.key === t.key) ?? t;
-          if (DANGER.test(cur.label)) return; // never fire those from a tag (the capsule asks for a hold)
+          if (cur.risky) return; // never fire those from a tag (the capsule asks for a hold)
           if (this.h.pickTag?.(cur)) this.h.tap("KeyE");
         },
         { passive: false },

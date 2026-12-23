@@ -264,6 +264,7 @@ function registerActions(k: Ride): void {
       registerAction({
         id: `heliRide:${key}`,
         standing: true,
+        kind: () => "leave",
         key,
         priority: PRIORITY.interior + 100,
         blocks: true,

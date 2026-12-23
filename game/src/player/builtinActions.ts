@@ -41,6 +41,7 @@ function registerEntryActions(d: BuiltinDeps): void {
   registerAction({
     id: "interior",
     standing: (s) => interiors.standing(s),
+    kind: (s) => interiors.eKind(s),
     priority: PRIORITY.interior,
     where: "indoors",
     raw: true,
@@ -57,6 +58,7 @@ function registerEntryActions(d: BuiltinDeps): void {
     standing: true,
     priority: PRIORITY.seat,
     label: (s) => (s.player.mode === "drive" ? drive.eLabel(s) : null),
+    kind: (s) => drive.eKind(s),
     run: (s, c) => drive.eRun(s, c),
   });
 

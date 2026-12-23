@@ -548,11 +548,17 @@ export class ToursGlue {
     });
   }
 
+  private canGiveUp(): boolean {
+    const a = this.active;
+    return a?.kind === "husky" && a.run.phase === "run" && a.run.v < 0.8;
+  }
+
   private registerHuskyActions(): void {
     const gs = () => this.o.getState();
     registerAction({
       id: "tours:husky",
       standing: true,
+      kind: () => (this.canGiveUp() ? "danger" : null),
       priority: PRIORITY.seat,
       // both hands are on the handlebar: on the runners E does nothing else (no snowballs, no doors)
       blocks: true,
@@ -563,7 +569,7 @@ export class ToursGlue {
         if (r.phase === "ready") return "Hike! (pull the snow hook)";
         if (r.phase === "off")
           return this.near(s, r.x + Math.sin(r.yaw) * 0.6, r.z + Math.cos(r.yaw) * 0.6, 3.2) && r.v < 3.2 ? "Step back onto the runners" : null;
-        if (r.phase === "run" && r.v < 0.8) return "Give up the lap";
+        if (this.canGiveUp()) return "Give up the lap";
         return "";
       },
       run: () => {
@@ -572,7 +578,7 @@ export class ToursGlue {
         const r = a.run;
         if (r.phase === "ready") this.goEdge = true;
         else if (r.phase === "off") remount(r);
-        else if (r.phase === "run" && r.v < 0.8) this.endHusky(gs(), false, "You hand the team back. Kaisa says nothing. The dogs say plenty.");
+        else if (this.canGiveUp()) this.endHusky(gs(), false, "You hand the team back. Kaisa says nothing. The dogs say plenty.");
       },
     });
     // Q is idle on the runners; without the side guide it carries the keys for the first seconds (touch gets one toast)

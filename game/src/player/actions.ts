@@ -1,11 +1,9 @@
 import type { Command, SimState } from "../sim";
 import { ladderClimbing } from "../sim/climb";
 import { TOUCH } from "../ui/device";
+import { type ActionKind, needsConfirm } from "./actionKind";
 
 export type ActionKey = "E" | "Q" | "C";
-
-/** What pressing the key amounts to. Rules ask this and never read the label. */
-export type ActionKind = "theft" | "taxi";
 
 export interface ContextAction {
   id: string;
@@ -438,12 +436,14 @@ function pick(key: ActionKey, s: SimState, now = performance.now() / 1000): Avai
 export const focusEId = (): string | null => (lastPick && !lastPick.hidden ? lastPick.e.a.id : null);
 export const focusEAction = (): ContextAction | null => (lastPick && !lastPick.hidden ? lastPick.e.a : null);
 
+export const focusEKind = (s: SimState): ActionKind | null => focusEAction()?.kind?.(s) ?? null;
+
 export function focusE(): { id: string; label: string; stale: boolean } | null {
   return lastPick && !lastPick.hidden ? { id: lastPick.e.a.id, label: lastPick.e.label, stale: lastPick.stale } : null;
 }
 
-export function touchTagsE(s: SimState, n = 3): { id: string; label: string; x: number; y?: number; z: number; top: boolean }[] {
-  const out: { id: string; label: string; x: number; y?: number; z: number; top: boolean }[] = [];
+export function touchTagsE(s: SimState, n = 3): { id: string; label: string; x: number; y?: number; z: number; top: boolean; risky: boolean }[] {
+  const out: ReturnType<typeof touchTagsE> = [];
   const top = lastPick && !lastPick.hidden ? lastPick.e.a : null;
   for (const e of ranked(availableThisFrame("E", s), s)) {
     if (!e.label || !e.a.at || e.a.raw) continue;
@@ -453,7 +453,7 @@ export function touchTagsE(s: SimState, n = 3): { id: string; label: string; x: 
     } catch {
       p = null;
     }
-    if (p) out.push({ id: e.a.id, label: e.label, x: p.x, y: p.y, z: p.z, top: e.a === top });
+    if (p) out.push({ id: e.a.id, label: e.label, x: p.x, y: p.y, z: p.z, top: e.a === top, risky: needsConfirm(e.a.kind?.(s)) });
     if (out.length >= n) break;
   }
   return out;

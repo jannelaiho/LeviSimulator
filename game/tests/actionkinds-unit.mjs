@@ -11,6 +11,7 @@ const out = await buildArt({
     export { HOTEL_ROOM_X, makeLayout } from "./src/interiors/layout.ts";
     export { isStanding } from "./src/player/actions.ts";
     export { raceActions } from "./src/events/raceActions.ts";
+    export { needsConfirm } from "./src/player/actionKind.ts";
     export { newState } from "./src/sim/state.ts";`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
@@ -34,14 +35,28 @@ for (const [target, kind, what] of [
   [prop("kicksled", "kicksled"), null, "a borrowed kick sled"],
   [prop("car", "mound"), null, "a snowed-in car"],
   [{ t: "own", v: { kind: "car", name: "Lada", damage: 0 } }, null, "your own car"],
+  [{ t: "own", v: { kind: "car", name: "Lada", damage: 0, snow: 1 } }, "danger", "your own car under snow"],
   [null, null, "nothing"],
 ]) {
   const drive = at(target);
-  ok(drive.eKind(s) === kind, `${what} is ${kind ?? "neither theft nor a taxi"}`);
+  ok(drive.eKind(s) === kind, `${what} is ${kind ?? "nothing special"}`);
 }
-s.player.mode = "drive";
-ok(at({ t: "exit" }).eKind(s) === null, "getting out is no theft");
-s.player.mode = "walk";
+
+const wheel = (v, ride) => {
+  s.player.mode = "drive";
+  s.drive = { v: 1, current: v ? 0 : -1, vehicles: v ? [{ id: 0, kind: "car", stuckT: 0, speed: 0, ...v }] : [], ride };
+  const kind = at({ t: "exit" }).eKind(s);
+  s.player.mode = "walk";
+  s.drive = undefined;
+  return kind;
+};
+ok(wheel({}) === "leave" && wheel({ speed: 12 }) === "bail" && wheel({ speed: -5 }) === "bail", "a driver leaves a slow car and bails out of a fast one");
+ok(wheel({ stuckT: 3 }) === "danger" && wheel({ flip: { rest: true } }) === null, "abandoning a stuck car needs care, crawling out of a rolled one does not");
+ok(wheel(null, { speed: 1 }) === "leave" && wheel(null, { speed: 9 }) === "bail", "a passenger does the same");
+ok(
+  ["theft", "bail", "danger"].every(M.needsConfirm) && ["taxi", "leave", null].every((k) => !M.needsConfirm(k)),
+  "what cannot be undone asks for a held button on touch",
+);
 
 const giveUp = M.raceActions({ giveUpLabel: () => "anything", giveUp: () => {}, sledding: () => true });
 ok(M.isStanding(giveUp[0], s) && !M.isStanding(giveUp[1], s) && !M.isStanding(null, s), "giving up a race stands on the prompt line, whatever its words");
@@ -50,8 +65,13 @@ const bus = (ride, door = -1) => as(M.BusLine, { ride, coaches: [{ door }] }).ca
 ok(bus({ ci: 0, want: false }) && bus({ ci: 0, want: true }, 2), "getting off the bus stands");
 ok(!bus({ ci: 0, want: true }) && !bus({ ci: -1, want: false }) && !bus(null), "staying on, or asking the driver to stop, does not");
 
-const room = (seat, target) => as(M.InteriorSystem, { busy: false, target: () => target }).standing({ interior: { id: "v1", seat } });
+const inside = (target) => as(M.InteriorSystem, { busy: false, target: () => target });
+const room = (seat, target) => inside(target).standing({ interior: { id: "v1", seat } });
 ok(room(-1, { kind: "point", p: { leaves: true } }), "the way out of the VIP gallery stands");
+ok(
+  inside({ kind: "point", p: { leaves: true } }).eKind({}) === "danger" && inside({ kind: "point", p: {} }).eKind({}) === null,
+  "and needs a held button on touch",
+);
 ok(!room(-1, { kind: "point", p: {} }) && !room(-1, null) && !room(2, { kind: "stand" }), "other things in a room do not");
 ok(room(2, null), "the reminder that a seated player can walk off stands");
 

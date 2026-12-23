@@ -3,6 +3,7 @@ import { keepTrying } from "./keepTrying";
 import { addRoomDoor } from "../world/wayFree";
 import * as THREE from "three";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "../net/nameCrowd";
+import type { ActionKind } from "../player/actionKind";
 import type { World } from "../types";
 import type { Command, InteriorWorld, SimState, ToastKind } from "../sim/types";
 import type { MenuEntry } from "../sim/items";
@@ -331,6 +332,7 @@ export class InteriorSystem {
       seatTaken: (i) => this.life.seatsTaken.has(i),
       basePrompt: (s) => this.bar.prompt(s) ?? this.prompt(s),
       baseStanding: (s) => this.bar.prompt(s) === null && this.standing(s),
+      baseKind: (s) => (this.bar.prompt(s) === null ? this.eKind(s) : null),
       busy: () => this.bar.busy,
     });
     this.scene.add(this.fight.group);
@@ -857,8 +859,12 @@ export class InteriorSystem {
 
   standing(s: SimState): boolean {
     if (this.busy || !s.interior) return false;
-    const t = this.target(s);
-    return t ? t.kind === "point" && !!t.p.leaves : s.interior.seat >= 0;
+    return this.target(s) ? this.eKind(s) !== null : s.interior.seat >= 0;
+  }
+
+  eKind(s: SimState): ActionKind | null {
+    const t = this.busy ? null : this.target(s);
+    return t?.kind === "point" && t.p.leaves ? "danger" : null;
   }
 
   private pointLabel(p: Point, s: SimState): string {
@@ -867,11 +873,11 @@ export class InteriorSystem {
     return p.label;
   }
 
-  touchTargets(s: SimState, n = 3): { key: string; label: string; x: number; y: number; z: number; top: boolean }[] {
+  touchTargets(s: SimState, n = 3): { key: string; label: string; x: number; y: number; z: number; top: boolean; risky?: boolean }[] {
     const it = s.interior;
     const e = it ? this.entry(it.id) : null;
     if (!it || !e || this.busy) return [];
-    const out: { key: string; label: string; x: number; y: number; z: number; top: boolean; d: number }[] = [];
+    const out: { key: string; label: string; x: number; y: number; z: number; top: boolean; risky?: boolean; d: number }[] = [];
     const fk = this.focus && this.focus.room === it.id ? this.focus.key : "";
     const y = this.lastLocal.y;
     e.lay.points.forEach((p, i) => {
@@ -884,6 +890,7 @@ export class InteriorSystem {
         y,
         z: p.z,
         top: fk === `p${i}`,
+        risky: p.leaves,
         d,
       });
     });

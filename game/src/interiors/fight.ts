@@ -12,6 +12,7 @@ import type { Command, SimState } from "../sim/types";
 import type { BrawlState } from "../sim/brawl";
 import { downGetUp } from "../sim/fall";
 import type { Collider, InteriorLayout, Spot } from "./layout";
+import type { ActionKind } from "../player/actionKind";
 import { PRIORITY, registerAction } from "../player/actions";
 import { remoteFightPose } from "../combat/remotePose";
 import { localFightPose } from "../combat/localPose";
@@ -83,6 +84,7 @@ export interface BarFightHooks {
   seatTaken(i: number): boolean;
   basePrompt?(s: SimState): string;
   baseStanding?(s: SimState): boolean;
+  baseKind?(s: SimState): ActionKind | null;
   busy?(): boolean;
 }
 
@@ -167,6 +169,7 @@ export class BarFight implements IndoorBrawl {
     };
     registerAction({
       id: "barfight:chair",
+      kind: (s) => (this.fighting ? null : (this.o.baseKind?.(s) ?? null)),
       standing: (s) => !this.fighting && !!this.o.baseStanding?.(s),
       priority: PRIORITY.interior + 20,
       where: "indoors",

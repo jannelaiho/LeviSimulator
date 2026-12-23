@@ -4,7 +4,7 @@ import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Look } from "../npc/rig";
-import type { ActionKind } from "../player/actions";
+import type { ActionKind } from "../player/actionKind";
 import type { CameraRig } from "../player/cameraRig";
 import { hourOfDay, type Command, type SimState } from "../sim";
 import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes";
@@ -92,6 +92,9 @@ const SLED_RIDER_SHOUTS = [
   "You don't even have a helmet!",
   "Fine. I'll ski. Like an animal.",
 ];
+const STEP_OUT = 4;
+const RIDE_STEP_OUT = 4.2;
+const STUCK_S = 2;
 const SLED_THROWN_SHOUTS = [
   "*face-first into the powder* …PERKELE!",
   "Mmmf! (There's snow in my everything!)",
@@ -360,12 +363,13 @@ export class DriveSystem {
     const d = driveOf(s);
     const p = s.player;
     if (p.mode === "drive") {
-      if (d.ride && d.current < 0) return Math.abs(d.ride.speed) < 4.2 ? "Get out" : `Jump out (at ${Math.round(Math.abs(d.ride.speed) * 3.6)} km/h!)`;
+      if (d.ride && d.current < 0)
+        return Math.abs(d.ride.speed) < RIDE_STEP_OUT ? "Get out" : `Jump out (at ${Math.round(Math.abs(d.ride.speed) * 3.6)} km/h!)`;
       const v = d.current >= 0 ? currentVehicle(s) : null;
       if (!v) return null;
       if (v.flip?.rest) return "Crawl out";
-      if (v.stuckT > 2) return "Abandon the vehicle";
-      return Math.abs(v.speed) < 4 ? "Get out" : `Bail out (${Math.round(Math.abs(v.speed) * 3.6)} km/h!)`;
+      if (v.stuckT > STUCK_S) return "Abandon the vehicle";
+      return Math.abs(v.speed) < STEP_OUT ? "Get out" : `Bail out (${Math.round(Math.abs(v.speed) * 3.6)} km/h!)`;
     }
     const t = this.findTarget(s);
     if (!t) return null;
@@ -445,9 +449,18 @@ export class DriveSystem {
   }
 
   eKind(s: SimState): ActionKind | null {
-    if (s.blackout || s.player.mode === "drive") return null;
+    if (s.blackout) return null;
+    if (s.player.mode === "drive") {
+      const { ride, current } = driveOf(s);
+      if (ride && current < 0) return Math.abs(ride.speed) < RIDE_STEP_OUT ? "leave" : "bail";
+      const v = current >= 0 ? currentVehicle(s) : null;
+      if (!v || v.flip?.rest) return null;
+      if (v.stuckT > STUCK_S) return "danger";
+      return Math.abs(v.speed) < STEP_OUT ? "leave" : "bail";
+    }
     const t = this.findTarget(s);
     if (t?.t === "taxi") return "taxi";
+    if (t?.t === "own") return !t.v.buried && !t.v.flip && t.v.kind !== "kicksled" && dirtOn(t.v) > 0.15 ? "danger" : null;
     if (t?.t === "prop") return t.p.kind === "mound" || t.kind === "kicksled" ? null : "theft";
     return t?.t === "steal" || (t?.t === "npc" && t.kind) ? "theft" : null;
   }

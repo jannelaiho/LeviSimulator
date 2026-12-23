@@ -2,11 +2,13 @@
 # usage: tools/pr-assets.sh --confirm <branch> <file>...
 # Puts screenshots on the pr-assets branch under pr/<branch>/ (a <branch> that already starts with pr/ is not
 # nested twice) and pushes that branch (never the code branch).
+# The stored name carries a hash of the content (shot.png -> shot-1a2b3c4d5e.png): a branch name is used again after a
+# merge, and the pictures of the merged pull request must stay as they were.
 # Prints a ready Markdown image link for each file at the end, also for one that was already there.
 set -e
 usage() {
   echo "usage: $0 --confirm <branch> <file>..." >&2
-  echo "files go under pr/<branch>/; a <branch> that already starts with pr/ is not nested twice" >&2
+  echo "files go under pr/<branch>/ with a hash of the content in the name; a <branch> that already starts with pr/ is not nested twice" >&2
 }
 if [ "${1-}" = "-h" ] || [ "${1-}" = "--help" ]; then
   usage
@@ -50,13 +52,22 @@ latest() {
   assets fetch -q --no-tags --depth 1 --filter=blob:none origin refs/heads/pr-assets
   tip=$(assets rev-parse FETCH_HEAD)
 }
+stored() {
+  hash=$(assets hash-object -w --no-filters --stdin <"$1")
+  name=$(basename "$1")
+  short=$(printf %.10s "$hash")
+  case $name in
+    *.*) name=${name%.*}-$short.${name##*.} ;;
+    *) name=$name-$short ;;
+  esac
+}
 latest
 attempt=1
 while :; do
   assets read-tree "$tip"
   for f in "$@"; do
-    blob=$(assets hash-object -w --no-filters --stdin <"$f")
-    assets update-index --add --cacheinfo 100644 "$blob" "pr/$branch/$(basename "$f")"
+    stored "$f"
+    assets update-index --add --cacheinfo 100644 "$hash" "pr/$branch/$name"
   done
   tree=$(assets write-tree --missing-ok)
   head=$tip
@@ -78,6 +89,7 @@ done
 assets log -1 --format='%h %ae %s' "$head"
 repo=$(git -C "$root" config remote.origin.url | sed -E 's#\.git/*$##; s#.*[/:]([^/:]+/[^/]+)$#\1#')
 for f in "$@"; do
-  name=$(basename "$f")
-  printf '![%s](https://github.com/%s/blob/pr-assets/pr/%s/%s?raw=true)\n' "${name%.*}" "$repo" "$branch" "$(printf %s "$name" | sed 's/%/%25/g; s/ /%20/g; s/(/%28/g; s/)/%29/g; s/#/%23/g; s/?/%3F/g')"
+  stored "$f"
+  shown=$(basename "$f")
+  printf '![%s](https://github.com/%s/blob/pr-assets/pr/%s/%s?raw=true)\n' "${shown%.*}" "$repo" "$branch" "$(printf %s "$name" | sed 's/%/%25/g; s/ /%20/g; s/(/%28/g; s/)/%29/g; s/#/%23/g; s/?/%3F/g')"
 done

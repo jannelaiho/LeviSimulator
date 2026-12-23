@@ -2,8 +2,8 @@ import { F, MODES, type WireState } from "./protocol";
 
 const RIDE = MODES.indexOf("ride");
 const SELF = 0;
-/** by this long after a lost connection, two who still share a seat do not agree on who was first */
-const AGREED_MS = 5000;
+/** after a lost connection two may not agree on who was first: they give up a seat they still share one step apart, never both at once */
+const STEP_MS = 3000;
 
 /** `since`: the server time of the first position in this seat */
 interface SeatRun {
@@ -52,9 +52,10 @@ export class SeatRuns {
     if (!theirs.byTime) return id < selfId;
     const mine = this.runs.get(SELF);
     const first = mine?.code === code && (mine.since < theirs.since || (mine.since === theirs.since && selfId < id));
-    // we may have missed that we were first; whoever knows it leaves meanwhile
-    if (!first) return now > this.backAt + AGREED_MS;
-    // a restarted server forgot our seat, and they saw it empty; the lower id waits longer, so that two who were both away do not both leave
-    return theirs.since < this.heardAgainAt && now > this.heardAgainAt + AGREED_MS * (id < selfId ? 1 : 2);
+    const turn = id < selfId ? 0 : 1;
+    // we may have missed that we were first; whoever knows better leaves meanwhile
+    if (!first) return now > this.backAt + STEP_MS * (1 + turn);
+    // a restarted server forgot our seat, and they saw it empty
+    return theirs.since <= this.heardAgainAt && now > this.heardAgainAt + STEP_MS * (3 + turn);
   }
 }

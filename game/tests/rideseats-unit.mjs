@@ -284,10 +284,10 @@ for (const [stays, late] of [
     g.of(stays).stalled = true;
     g.run(20);
     g.comeBack(stays);
-    g.run(70);
+    g.run(130);
     sitDown(g, late);
     g.of(late).paused = true;
-    g.run(200);
+    g.run(2 * KEEPALIVE_TURNS);
     ok(!!g.of(stays).ride, `${stays}, once away, is not put off by ${late} who sits down long after with the map open`);
     g.of(late).paused = false;
     g.run(2);
@@ -304,7 +304,7 @@ for (const [stays, late] of [
     g.of(late).stalled = false;
     g.run(turns);
     g.comeBack(stays);
-    g.run(130);
+    g.run(170);
     ok(!!g.of(stays).ride && !g.of(late).ride, `${stays} back ${turns} turns after ${late} sat down on top: still the first one's seat (${g.seats()})`);
   }
   for (const turns of [1, 2, 3, 4, 8]) {
@@ -318,6 +318,59 @@ for (const [stays, late] of [
     g.comeBack(stays);
     g.run(130);
     ok(g.all.filter((f) => f.ride).length === 1, `${stays} cut off ${turns} turns after both sat down: one of them has the seat (${g.seats()})`);
+  }
+  for (const restarted of [false, true])
+    for (const [when, before] of [
+      ["at once", 1],
+      ["long after", 20],
+    ]) {
+      let kept = 0;
+      let robbed = 0;
+      const tries = [0, 1, 2, 3, 5, 8, 12];
+      for (const apart of tries)
+        for (const order of [
+          [stays, late],
+          [late, stays],
+        ]) {
+          const g = friends("snowmobile", [2, 3]);
+          g.of(late).stalled = before > 1;
+          g.board(stays);
+          g.run(before);
+          sitDown(g, late);
+          if (before > 1) {
+            g.comeBack(late);
+            g.run(10);
+          } else g.run(2);
+          for (const f of g.all) f.stalled = true;
+          g.run(5);
+          if (restarted) for (const f of g.all) g.room.set(f.id, null);
+          g.comeBack(order[0]);
+          g.run(apart);
+          g.comeBack(order[1]);
+          g.run(170);
+          if (g.all.filter((f) => f.ride).length === 1) kept++;
+          if (before > 1 && !g.of(stays).ride) robbed++;
+        }
+      ok(
+        kept === tries.length * 2 && !robbed,
+        `${late} sits down on ${stays} ${when} and both are cut off${restarted ? " by a restart" : ""}: ${kept} of ${tries.length * 2} times one has the seat, ${robbed} times the wrong one`,
+      );
+    }
+  {
+    const g = friends("snowmobile", [stays]);
+    g.board(stays);
+    g.run(20);
+    g.of(stays).stalled = true;
+    g.room.set(stays, null);
+    g.join(late);
+    g.run(5);
+    g.board(late);
+    g.comeBack(stays, true);
+    g.run(170);
+    ok(
+      g.all.filter((f) => f.ride).length === 1,
+      `${late} sits down as ${stays} is heard again after a restart: one of them has the seat (${g.of(stays).ride ? stays : late})`,
+    );
   }
   {
     const g = friends("snowmobile", [stays]);
@@ -333,7 +386,7 @@ for (const [stays, late] of [
     g.run(10);
     g.comeBack(stays, true);
     g.comeBack(late, true);
-    g.run(130);
+    g.run(170);
     ok(!!g.of(stays).ride !== !!g.of(late).ride, `two restarts in a row, ${stays} there first: one of them has the seat in the end`);
   }
 }
@@ -351,7 +404,7 @@ for (const [stays, late] of [
   g.board(late);
   g.run(10);
   g.comeBack(stays, true);
-  g.run(130);
+  g.run(170);
   ok(!!g.of(stays).ride !== !!g.of(late).ride, `a restarted server that lost ${stays}'s seat: ${late} took it, and one of them has it in the end`);
 }
 {
@@ -393,7 +446,7 @@ for (const [stays, late] of [
     for (const f of g.all) f.stalled = false;
     g.run(6);
     const first = g.firstSeated();
-    g.run(130);
+    g.run(170);
     const on = g.all.filter((f) => f.ride);
     if (on.length > 1) shared++;
     if (first && !on.length) emptied++;

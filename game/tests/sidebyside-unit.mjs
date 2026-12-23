@@ -44,7 +44,8 @@ const player = (id, { old = false, online = true } = {}) => {
   const p = { id, old, s: g.newState(0, 0), commands: [], film: false, bus: { riding: null }, tours: { riding: false }, online };
   const list = [];
   p.net = { selfId: id, holdSend: false, client: { isOnline: online }, remotes: { list } };
-  const handles = { net: p.net, tours: p.tours, join: { bus: p.bus }, airport: { away: () => p.film } };
+  p.helis = { nearestLanded: () => (p.heli ? 9 : -1), pose: (n) => (n === 9 ? p.heli : null) };
+  const handles = { heliFly: { remotes: p.helis }, net: p.net, tours: p.tours, join: { bus: p.bus }, airport: { away: () => p.film } };
   g.sideBySide.mount({
     simWorld,
     commands: p.commands,
@@ -206,6 +207,51 @@ for (const [name, at] of places) {
   }
   run(3);
   ok(gap(ps) >= g.TOUCHING_M, `three who get off one bus stand apart (${gap(ps).toFixed(2)} m)`);
+}
+for (const [name, out] of [
+  ["car", 1.6],
+  ["snowmobile", 1.25],
+  ["taxi", 1.8],
+]) {
+  for (const wait of [0, 2]) {
+    const [driver, ...ps] = fresh({}, {}, {});
+    const car = { x: pad[0], z: pad[1] };
+    const drives = (p) => Object.assign(p.s.player, { ...car, y: world.heightAt(car.x, car.z), mode: "drive", grounded: true, yaw: 0 });
+    for (const p of [driver, ...ps]) drives(p);
+    run(5);
+    for (const p of ps) {
+      p.tick((s) => Object.assign(s.player, { x: car.x + out, z: car.z, mode: "walk" }));
+      send(p);
+      run(wait);
+    }
+    run(3);
+    ok(gap(ps) >= g.TOUCHING_M, `two who get out on one side of a ${name}, ${wait} s apart, stand apart (${gap(ps).toFixed(2)} m)`);
+    ok(
+      ps.every((p) => Math.hypot(p.s.player.x - car.x, p.s.player.z - car.z) >= out - 0.01),
+      "and nobody inside it",
+    );
+  }
+}
+{
+  const ps = fresh({}, {}, {});
+  const heli = { x: pad[0], z: pad[1] };
+  for (const p of ps) {
+    Object.assign(p.s.player, { x: heli.x, z: heli.z, y: world.heightAt(heli.x, heli.z) + 0.6, mode: "walk", grounded: false });
+    Object.assign(p, { heli });
+    p.s.heliRide = 1;
+  }
+  run(5);
+  ok(gap(ps) === 0, "nobody is moved out of a helicopter's seat");
+  for (const p of ps) {
+    delete p.s.heliRide;
+    Object.assign(p.s.player, { x: heli.x + 3.4, y: world.heightAt(heli.x + 3.4, heli.z), grounded: true });
+  }
+  run(3);
+  ok(gap(ps) >= g.TOUCHING_M, `three put down beside a friend's helicopter stand apart (${gap(ps).toFixed(2)} m)`);
+  ok(
+    ps.every((p) => Math.hypot(p.s.player.x - heli.x, p.s.player.z - heli.z) >= 2.3),
+    "and clear of it",
+  );
 }
 {
   const ps = fresh({}, {});

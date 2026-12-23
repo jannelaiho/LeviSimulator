@@ -1,4 +1,9 @@
+import type { SimState } from "../sim";
 import { PAX_SEATS } from "./wire";
+
+/** marks a save taken mid-ride, so loading it puts the player on the ground instead of in the sky */
+export type HeliPassenger = SimState & { heliRide?: 1 };
+export const isHeliPassenger = (s: SimState): boolean => !!(s as HeliPassenger).heliRide;
 
 /** metres: the seats above the skids (the pilot's too; an avatar standing there is hidden inside the cabin) */
 export const SEAT_LIFT = 0.6;

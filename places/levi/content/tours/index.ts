@@ -778,7 +778,7 @@ export class ToursGlue {
     this.playedState = s;
     const a = this.active;
     this.cleanT -= dt;
-    this.queue.update(dt, this.o.net.remotes.map.values());
+    this.queue.update(dt, this.o.net.remotes.list);
     if (!a) {
       if (toursOf(s).riding) this.handBackTicket(s);
       if (this.cleanT <= 0) (this.cleanT = 2), this.cleanup(s);

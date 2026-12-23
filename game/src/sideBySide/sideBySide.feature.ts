@@ -1,6 +1,7 @@
 import { joinKindOf, JK } from "../bus/wire";
 import { type AppContext, defineFeature } from "../features/context";
 import type { SimState, Vec3 } from "../sim";
+import { isHeliPassenger } from "../heli/seats";
 import { landingFree } from "../sim/hopSpots";
 import { driveOf } from "../sim/vehicle";
 import { GAP_M, type Ground, type Place, placeBeside, TIGHT_GAP_M, TOUCHING_M } from "./rules";
@@ -15,11 +16,12 @@ const STANDING_MPS = 0.3;
 const SAME_FLOOR_M = 1.5;
 const BODY_M = 0.35;
 const CAR_M = 2.3;
+const HELI_NEAR_M = 8;
 
 const AT: Vec3 = { x: 0, y: 0, z: 0 };
 
 export default defineFeature("sideBySide", {
-  after: ["net", "airport", "tours", "join", "liftTop"],
+  after: ["net", "airport", "tours", "join", "liftTop", "heliRide"],
   mount(ctx) {
     const net = ctx.get("net");
     const tours = ctx.get("tours");
@@ -31,6 +33,7 @@ export default defineFeature("sideBySide", {
     let arrived = false;
     let settling = 0;
     let touching = 0;
+    let full = false;
     const stand = { x: 0, z: 0 };
 
     ctx.onTick("preStep", (t) => {
@@ -63,7 +66,7 @@ export default defineFeature("sideBySide", {
 
     ctx.onTick("afterStep", (t) => {
       const s = t.state;
-      const riding = tours.riding || !!bus.riding;
+      const riding = tours.riding || !!bus.riding || isHeliPassenger(s);
       if (carried && !riding) arrived = true;
       carried = riding;
       if (s.blackout && !s.blackout.applied) return;
@@ -73,6 +76,7 @@ export default defineFeature("sideBySide", {
         arrived = false;
         settling = SETTLE_S;
         touching = 0;
+        full = false;
       } else if (settling <= 0) return;
       else if (Math.hypot(here.x - stand.x, here.z - stand.z) > WALKED_M) settling = 0;
       stand.x = here.x;
@@ -84,16 +88,18 @@ export default defineFeature("sideBySide", {
       const lower = touched(ctx, s, here);
       if (lower < 0) {
         touching = 0;
+        full = false;
         return;
       }
       touching += t.dt;
-      if (!now && lower === 0 && touching < PATIENCE_S) return;
+      if (!now && (lower === 0 || full) && touching < PATIENCE_S) return;
       touching = 0;
       const others = around(ctx, s, here);
       const from = { x: here.x, y: here.y, z: here.z };
       if (!s.interior) ctx.simWorld.collide(from, BODY_M);
-      const beside = (gap: number, onRoad: boolean) => placeBeside(from, here.yaw, gap, others, now ? 0 : lower - 1, groundOf(ctx, s, onRoad));
+      const beside = (gap: number, onRoad: boolean) => placeBeside(from, here.yaw, gap, others, now ? 0 : lower - 1, groundOf(ctx, s, from, onRoad));
       const to = s.interior ? beside(TIGHT_GAP_M, false) : (beside(GAP_M, false) ?? beside(TIGHT_GAP_M, false) ?? beside(TIGHT_GAP_M, true));
+      full = !to;
       if (!to) return;
       here.x = stand.x = to.x;
       here.z = stand.z = to.z;
@@ -142,7 +148,7 @@ function around(ctx: AppContext, s: SimState, here: Vec3): Place[] {
   return out;
 }
 
-function groundOf(ctx: AppContext, s: SimState, roadToo: boolean): Ground {
+function groundOf(ctx: AppContext, s: SimState, from: Place, roadToo: boolean): Ground {
   const w = ctx.simWorld;
   const room = s.interior ? w.interior?.(s.interior.id) : null;
   if (room)
@@ -163,8 +169,13 @@ function groundOf(ctx: AppContext, s: SimState, roadToo: boolean): Ground {
     const c = newest(r);
     if (c?.mode === "drive") cars.push(c);
   }
+  const helis = ctx.maybe("heliFly")?.remotes;
+  const heli = helis?.pose(helis.nearestLanded(from.x, from.z, HELI_NEAR_M));
+  if (heli) cars.push({ x: heli.x, z: heli.z });
+  // whoever has just got out stands within the circle already, and may only move away from the vehicle
+  const inCar = (c: Place, x: number, z: number) => Math.hypot(c.x - x, c.z - z) < Math.min(CAR_M, Math.hypot(c.x - from.x, c.z - from.z));
   return {
     heightAt: (x, z) => w.heightAt(x, z),
-    free: (x, z) => landingFree(w, x, z) && (onRoad || !w.isOnRoad(x, z)) && !cars.some((c) => Math.hypot(c.x - x, c.z - z) < CAR_M),
+    free: (x, z) => landingFree(w, x, z) && (onRoad || !w.isOnRoad(x, z)) && !cars.some((c) => inCar(c, x, z)),
   };
 }

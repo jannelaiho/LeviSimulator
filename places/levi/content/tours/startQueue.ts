@@ -18,12 +18,13 @@ export class StartQueue {
 
   constructor(private readonly starts: Record<"husky" | "reindeer" | "aurora", Start>) {}
 
-  update(dt: number, riders: Iterable<Rider>): void {
+  update(dt: number, riders: readonly Rider[]): void {
     const { held } = this;
     let husky = false;
     let reindeer = false;
     let aurora = false;
-    for (const { cur } of riders) {
+    for (let i = 0; i < riders.length; i++) {
+      const { cur } = riders[i];
       if (!cur || cur.mode !== "walk" || cur.interior) continue;
       const emote = emoteFromBits(cur.flags);
       if (emote === TOUR_MUSH_EMOTE) husky ||= this.at("husky", cur);

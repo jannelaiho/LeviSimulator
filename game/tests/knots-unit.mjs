@@ -253,10 +253,10 @@ ok(
     ([x, z, r]) =>
       Math.abs(((homeKnots.x + x - (homeBench.x - homeBench.w / 2) - 0.11 + 0.06) % 0.12) - 0.06) + r <= 0.0501 &&
       homeKnots.x + x - r > homeBench.x - homeBench.w / 2 &&
-      homeKnots.z + z - r > homeBench.z - homeBench.d / 2 + 0.05 &&
-      homeKnots.z + z + r < homeBench.z,
+      homeKnots.z + z - r > homeBench.z &&
+      homeKnots.z + z + r < homeBench.z + homeBench.d / 2 - 0.1,
   ),
-  "in the cabin every spot lies on a slat of the upper bench",
+  "in the cabin every spot lies on a slat of the lower bench too",
 );
 Object.assign(life, { seatsTaken: new Set(), nearest: () => null });
 inRoom = home;

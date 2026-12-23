@@ -22,6 +22,7 @@ import { strideRad } from "./deerGait";
 import { airborne } from "./beast/birdPose";
 import { FOREST_BEASTS } from "./beast/forest";
 import { newBeastPose, resetBeastPose } from "./beast/pose";
+import { bendInto, followBend, type Bend } from "./beast/bend";
 import * as M from "./forestModels";
 import { animalMove, navBusy, navFace, NAV, type NavMem } from "./animalNav";
 import { place } from "../place/index.ts";
@@ -153,7 +154,7 @@ export interface SharedAnimal {
 export const animalPosture = (a: SharedAnimal): number =>
   a.kind === "owl" && (a.state === "fly" || a.state === "glide") ? 1 : a.kind === "fox" && a.state === "buried" ? 3 : 0;
 
-export interface Animal extends NavMem {
+export interface Animal extends NavMem, Bend {
   active: boolean;
   kind: AnimalKind;
   x: number;
@@ -256,7 +257,7 @@ interface Person {
   lookUp: number;
 }
 
-interface Deer extends NavMem {
+interface Deer extends NavMem, Bend {
   active: boolean;
   x: number;
   y: number;
@@ -3090,6 +3091,7 @@ export class ForestLife {
     _M.compose(_P, _Q.setFromEuler(_E), _V.setScalar(a.scale));
     if (BIRD.has(a.kind)) easeWings(a, c.dt);
     f.pose(resetBeastPose(BEAST_POSE), a, c.time);
+    if (f.stride) bendInto(BEAST_POSE, followBend(a, c.dt));
     this.beasts.get(a.kind)!.add(_M, BEAST_POSE, f.coat(a), f.wears?.(a) ?? 0, BeastBatch.level(Math.hypot(a.x - c.cam.x, a.y - c.cam.y, a.z - c.cam.z)));
   }
 
@@ -3117,7 +3119,7 @@ export class ForestLife {
       DEER_MOOD.time = c.time;
       DEER_MOOD.seed = dr.scale * 40 + dr.tint;
       const level = BeastBatch.level(Math.hypot(dr.x - c.cam.x, dr.y - c.cam.y, dr.z - c.cam.z));
-      this.deerBatch.add(_M, deerPose(DEER_POSE, DEER_MOOD), reindeerCoat(dr.tint), antlersOf(dr.tint, dr.scale), level);
+      this.deerBatch.add(_M, bendInto(deerPose(DEER_POSE, DEER_MOOD), followBend(dr, c.dt)), reindeerCoat(dr.tint), antlersOf(dr.tint, dr.scale), level);
     }
   }
 

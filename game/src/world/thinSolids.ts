@@ -1,3 +1,4 @@
+import { isLeftOut } from "./propsTypes";
 import { propsRegistry } from "./propsRegistry";
 import { CK, type ClimbShape } from "../sim/climbShape";
 import { dist2 } from "../sim/dist";
@@ -28,6 +29,7 @@ function build(): void {
   items.length = 0;
   for (let i = 0; i + 2 < thinPoles.length; i += 3) add(thinPoles[i], thinPoles[i + 1], thinPoles[i + 2], -1);
   for (const k of propsRegistry.current?.knockables() ?? []) {
+    if (isLeftOut(k)) continue;
     if (k.kind === "lamp") add(k.x, k.z, 0.1, k.id);
     else if (k.kind === "sign") add(k.x, k.z, 0.06, k.id);
     else if (k.kind === "heater") add(k.x, k.z, 0.07, k.id);

@@ -7,6 +7,8 @@ import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
 import { type GlowUniforms, applyGlow } from "./lights";
 import { C, Chunked, Proto } from "./mesh";
+import { type SnowFoot, snowFootMeshes } from "./wallFoot";
+import { LOW_END, TOUCH } from "../ui/device";
 import { pointInPolygon, rng } from "./util";
 
 const CHUNK = 300;
@@ -36,6 +38,7 @@ export class WallDrifts {
     f: WorldFeatures,
     q: WorldQueries,
     doors: DoorInfo[],
+    feet: SnowFoot[],
     occHit: (x: number, z: number, r: number) => boolean,
     glowU: GlowUniforms,
     snowy: boolean,
@@ -119,9 +122,13 @@ export class WallDrifts {
         flush();
       }
     }
+    const bank = new Map([...set.map].map(([k, bld]) => [k, bld.indices]));
+    if (snowy) this.feet(set, hf, q, feet);
     for (const [k, bld] of set.map) {
       if (bld.empty) continue;
-      const mesh = new THREE.Mesh(bld.geometry(), this.material);
+      const geometry = bld.geometry();
+      geometry.userData.bankIndices = bank.get(k) ?? 0;
+      const mesh = new THREE.Mesh(geometry, this.material);
       mesh.name = "wall-drifts";
       mesh.matrixAutoUpdate = false;
       mesh.receiveShadow = true;
@@ -129,6 +136,23 @@ export class WallDrifts {
       this.chunks.push({ mesh, cx, cz });
       this.group.add(mesh);
     }
+  }
+
+  private feet(set: Chunked, hf: Heightfield, q: WorldQueries, feet: SnowFoot[]): void {
+    const ground = { heightAt: (x: number, z: number) => hf.heightAt(x, z), trodden: (x: number, z: number) => q.onCarriageway(x, z) };
+    const here = new THREE.Matrix4();
+    for (const foot of feet)
+      for (const { positions, index } of snowFootMeshes(foot, ground, TOUCH || LOW_END)) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(index);
+        geo.computeVertexNormals();
+        const normal = geo.getAttribute("normal");
+        // lit as the ground beside it, or it reads as a painted stripe
+        for (let i = 0; i < normal.count; i++) normal.setY(i, normal.getY(i) + 2);
+        geo.normalizeNormals();
+        set.at(positions[0]!, positions[2]!).add(new Proto([{ geo, color: SNOW }]), here);
+      }
   }
 
   private strip(set: Chunked, hf: Heightfield, run: { x: number; z: number; h: number; d: number }[], nx: number, nz: number): void {

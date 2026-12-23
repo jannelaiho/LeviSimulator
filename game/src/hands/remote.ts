@@ -1,14 +1,15 @@
 import type { Pose } from "../npc/rig";
 import type { RemoteHandGate } from "../net/remotes";
 import { handPose, type HandFrame } from "./pose";
-import { ActQueue, actPace, armsHand, canPlay, carriedAt, laidDown, newAct, reachingForWeapon, type Act } from "./timing";
+import { ActQueue, actPace, armsHand, canPlay, carriedAt, laidDown, laysDown, newAct, reachingForWeapon, type Act } from "./timing";
 import { VESSEL, type HandMsg, type Vessel } from "./proto";
 
 interface Entry {
   q: ActQueue;
   last: number;
-  laidAt: number;
+  /** What the hand held on the way down, until the state says it is empty. */
   laid: string | null;
+  laidAt: number;
 }
 
 const STALE_S = 2;
@@ -21,7 +22,7 @@ export class RemoteHands {
 
   private entry(id: number): Entry {
     let e = this.map.get(id);
-    if (!e) this.map.set(id, (e = { q: new ActQueue(), last: 0, laidAt: 0, laid: null }));
+    if (!e) this.map.set(id, (e = { q: new ActQueue(), last: 0, laid: null, laidAt: 0 }));
     if (!e.q.cur) e.last = performance.now() / 1000;
     return e;
   }
@@ -29,6 +30,7 @@ export class RemoteHands {
   announced(id: number, m: HandMsg): void {
     const e = this.entry(id);
     e.laid = null;
+    e.laidAt = 0;
     e.q.push(newAct(m.act, m.vessel, m.face, m.pocket));
   }
 
@@ -67,13 +69,12 @@ export class RemoteHands {
       e.laid = null;
       return false;
     }
-    if (reachingForWeapon(e.q.cur)) return true;
+    const a = e.q.cur;
+    if (reachingForWeapon(a)) return true;
     const now = performance.now() / 1000;
-    if (laidDown(e.q.cur) && !e.laid) {
-      e.laid = weapon;
-      e.laidAt = now;
-    }
-    return e.laid === weapon && now - e.laidAt <= LAID_S;
+    if (laidDown(a)) e.laidAt ||= now;
+    else if (laysDown(a)) e.laid ??= weapon;
+    return e.laidAt > 0 && e.laid === weapon && now - e.laidAt <= LAID_S;
   }
 
   carried(id: number): number {

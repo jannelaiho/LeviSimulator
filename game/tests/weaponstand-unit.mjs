@@ -2,7 +2,11 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: [`export { placeBetween, restAt, weaponModel } from "./src/player/weaponView.ts";`, `export * as THREE from "three";`].join("\n"),
+    contents: [
+      `export { WeaponView, placeBetween, restAt, weaponModel } from "./src/player/weaponView.ts";`,
+      `export { newPose } from "./src/npc/rig.ts";`,
+      `export * as THREE from "three";`,
+    ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -13,7 +17,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { placeBetween, restAt, weaponModel, THREE } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { WeaponView, newPose, placeBetween, restAt, weaponModel, THREE } = await import(
+  "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
+);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -84,6 +90,18 @@ for (const id of ["shovel", "pole", "ski", "chair", "chicken"]) {
   const back = half.m.grip.clone().applyMatrix4(shape(half));
   const before = half.m.grip.clone().add(new THREE.Vector3(stood.x, stood.y, stood.z));
   ok(back.distanceTo(before.lerp(HAND, 0.5)) < 1e-6, "a chair's back moves evenly from where it stood to the hand");
+}
+
+{
+  const avatar = { root: new THREE.Group(), pose: newPose(), look: { scale: 1, bulk: 1 } };
+  const view = new WeaponView(new THREE.Scene(), world, avatar);
+  const at = (id, carried) => {
+    view.updateHeld(id, true, 0, carried);
+    return view.heldItem.holder.matrix.clone();
+  };
+  view.stood = { w: "chair", x: 0, y: 0, z: -0.8, yaw: 0 };
+  ok(apart(at("axe", 0.2), at("axe", 1)) < 1e-9, "another weapon taken meanwhile is simply in the grip");
+  ok(apart(at("chair", 0.2), at("chair", 1)) > 0.1, "the chair is on its way");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

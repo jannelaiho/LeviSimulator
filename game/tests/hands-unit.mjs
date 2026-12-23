@@ -567,7 +567,13 @@ ok(
     q.cur.t = 5;
     remote.pose(1, M.newPose(), gate);
     ok(!q.cur && remote.hidesWeapon(1, "chair") && !remote.hidesWeapon(1, "axe"), `${act}: also after the move, but not a new weapon`);
+    remote.announced(1, { act, vessel: VESSEL.none, face: 0, pocket: false });
+    remote.pose(1, M.newPose(), gate);
+    remote.hidesWeapon(1, "chair");
+    remote.map.get(1).q.cur.t = grip + 0.01;
+    const gone = remote.hidesWeapon(1, "chair");
     remote.hidesWeapon(1, null);
+    ok(gone && !remote.hidesWeapon(1, "pistol"), `${act}: a gun drawn while the arm is still down shows at once`);
     ok(!remote.hidesWeapon(1, "chair"), `${act}: picked up again it shows at once`);
     Object.assign(remote.map.get(1), { laid: "chair", laidAt: performance.now() / 1000 - 2 });
     ok(!remote.hidesWeapon(1, "chair"), `${act}: and only for a moment`);

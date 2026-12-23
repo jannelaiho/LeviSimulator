@@ -65,7 +65,7 @@ export class TerrainShade {
       this.lastMs = performance.now() - this.sent;
       if (e.data.id === this.job) this.fresh = e.data.out;
     };
-    this.worker.postMessage({ heights: heights.slice(), n, size });
+    this.worker.postMessage({ heights: heights.slice(), n, size, res: RES });
   }
 
   update(lightDir: THREE.Vector3, sun: number): void {
@@ -84,7 +84,7 @@ export class TerrainShade {
     this.busy = true;
     this.sent = performance.now();
     const w = this.want;
-    this.worker.postMessage({ job: { id: ++this.job, res: RES, dx: w.x, dy: w.y, dz: w.z, pen } });
+    this.worker.postMessage({ job: { id: ++this.job, dx: w.x, dy: w.y, dz: w.z, pen } });
   }
 
   sample(x: number, z: number): number {

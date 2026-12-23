@@ -406,6 +406,7 @@ export class TouchControls {
     this.fBtn = this.button(this.act, "tc-f round sm", "", "KeyF", "hold");
     this.cBtn = this.button(this.act, "tc-c sm", "", "KeyC", "hold");
     this.stowBtn = this.button(this.act, "tc-s round sm", "", STOW, "tap");
+    show(this.stowBtn, false);
     this.gBtn = this.button(this.act, "tc-g round sm", "", "KeyG", "hold");
     setPicture(this.fBtn, "punch", "Punch");
     setPicture(this.gBtn, "aim", "Aim");

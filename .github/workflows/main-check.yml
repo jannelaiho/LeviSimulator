@@ -15,20 +15,18 @@ on:
       try:
         description: Which try this is, when the one before gave no verdict
         default: "1"
-      plant:
-        default: ""
 
 permissions:
   contents: read
 
 # A run is never cancelled, or steady merging would keep one from ever finishing. Of the runs that wait only the newest is kept.
 concurrency:
-  group: check-main-trial-${{ inputs.plant }}
+  group: check-main
   cancel-in-progress: false
 
 jobs:
   part:
-    if: github.ref == 'refs/heads/claude/project-thread-maso0i'
+    if: github.ref == 'refs/heads/main'
     name: check part (${{ matrix.part }})
     strategy:
       fail-fast: false
@@ -56,16 +54,9 @@ jobs:
       # tools/main-check.sh gives no verdict when the downloads fail: the run is red, and the job "again" starts a new one.
       - name: Install, then one part of the checks
         id: check
-        run: |
-          case "$PLANT $TRY $PART" in
-            'once 1 1/3'|'last '*' 1/3'|'nodispatch '*' 1/3') exit 1 ;;
-            'test '*' 1/3'|'reportbroke '*' 1/3') printf 'part_1_3<<E\nfail\nFAIL planted\nE\n' >>"$GITHUB_OUTPUT"; exit 1 ;;
-          esac
-          echo "part_$(echo "$PART" | tr / _)=pass" >>"$GITHUB_OUTPUT"
+        run: bash tools/main-check.sh "$PART"
         env:
           PART: ${{ matrix.part }}
-          PLANT: ${{ inputs.plant }}
-          TRY: ${{ inputs.try || '1' }}
 
   # The verdict of all parts, or none.
   join:
@@ -95,7 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: '[ "$RESULT" = pass ] && [ "${{ inputs.plant }}" != checkbroke ]'
+      - run: '[ "$RESULT" = pass ]'
         env:
           RESULT: ${{ needs.join.outputs.result }}
 
@@ -112,12 +103,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.plant == 'reportbroke' && 'no-such-branch' || '' }}
           sparse-checkout: tools
           persist-credentials: false
       - name: File or close the issue about main
         run: >-
-          echo TRIAL main-check-report.sh "$RESULT" --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
+          sh tools/main-check-report.sh "$RESULT" --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
           --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --lines "$LINES_FOUND" --confirm
         env:
           GH_TOKEN: ${{ github.token }}
@@ -143,12 +133,12 @@ jobs:
           sparse-checkout: tools
           persist-credentials: false
       - id: start
-        run: case '${{ inputs.plant }}' in start*) exit 1 ;; esac
+        run: sh tools/auto-release.sh start "$GITHUB_SHA" --confirm
         env:
           GH_TOKEN: ${{ github.token }}
       - id: told
         if: failure()
-        run: '[ "${{ inputs.plant }}" != startbroke ]'
+        run: sh tools/auto-release.sh report fail --confirm
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -175,7 +165,7 @@ jobs:
             *) echo 'This was the last try.'; exit 1 ;;
           esac
           for pause in 15 30 60 0; do
-            gh workflow run main-check.yml --repo "$GITHUB_REPOSITORY" --ref "$([ '${{ inputs.plant }}' = nodispatch ] && echo no-such-ref || echo claude/project-thread-maso0i)" -f plant='${{ inputs.plant }}' -f try="$((TRY + 1))" && exit 0
+            gh workflow run main-check.yml --repo "$GITHUB_REPOSITORY" --ref main -f try="$((TRY + 1))" && exit 0
             sleep "$pause"
           done
           exit 1
@@ -214,14 +204,13 @@ jobs:
           file_issue() {
             known=$(open_issue) || return 1
             [ -z "$known" ] || { echo "Issue #$known is open already."; return 0; }
-            known=$(gh api "repos/$GITHUB_REPOSITORY/issues" -f title='Trial of a workflow, please ignore' -f type=Bug -f body="$body" --jq .number) ||
+            known=$(gh api "repos/$GITHUB_REPOSITORY/issues" -f title='main was not released' -f type=Bug -f body="$body" --jq .number) ||
               return 1
             echo "Filed issue #$known."
-            printf '{"issue_field_values":[{"field_id":50993446,"value":"Low"}]}' |
+            printf '{"issue_field_values":[{"field_id":50993446,"value":"Urgent"}]}' |
               gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$known/issue-field-values" --input - >/dev/null ||
               echo '::warning::The issue has no priority.'
           }
-          [ '${{ inputs.plant }}' = last ] || { echo TRIAL would file; exit 0; }
           for pause in 15 60 300 600 0; do
             file_issue && exit 0
             sleep "$pause"

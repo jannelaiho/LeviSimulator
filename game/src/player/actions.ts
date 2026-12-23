@@ -129,7 +129,7 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
   return out;
 }
 const NEVER_BEFORE_GIVING = new Set(["voice-mute", "pee", "pee:urgent"]);
-const THEFT = /^(Steal|Hijack)\b/;
+export const THEFT = /^(Steal|Hijack)\b/;
 const TAXI_NEAR = 4;
 const isTheft = ({ a, label }: Avail): boolean => a.id === "vehicle" && THEFT.test(label);
 function beatsGiving(e: Avail, faced: boolean): boolean {

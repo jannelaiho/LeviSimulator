@@ -7,7 +7,7 @@ import type { DriveSystem } from "../drive";
 import type { EventSystem } from "../events";
 import type { InteriorSystem } from "../interiors";
 import { escapeHtml } from "../ui/hud";
-import { PEOPLE, registerAction, PRIORITY, aimAt, currentViewYaw } from "./actions";
+import { PEOPLE, registerAction, PRIORITY, THEFT, aimAt, currentViewYaw } from "./actions";
 import { ARRIVING_SPEED, interactionSpots, liftEntrySpot, SpotReach, type InteractionSpot } from "../world/spots";
 import { driveOf, visibilityLoss } from "../sim/vehicle";
 import { livePos } from "../events/rules";
@@ -79,6 +79,7 @@ function registerEntryActions(d: BuiltinDeps): void {
     run: (s, c) => drive.eRun(s, c),
     holdLabel: (s) => drive.brushLabel(s),
     at: (s) => drive.targetAt(s),
+    waitsFor: { ids: ["nuutti.meet"], when: (s) => THEFT.test(drive.eLabel(s) ?? "") },
     hold: (s, c) => drive.startBrush(s, c),
     latches: (s) => (driveOf(s).brushing ?? -1) >= 0 || drive.brushLabel(s) !== null,
   });

@@ -7,6 +7,8 @@ const out = await build({
   stdin: {
     contents: `
       export { Forest } from "./src/world/trees.ts";
+      export { SeenInstances } from "./src/render/seenInstances.ts";
+      export { DrawnViews } from "./src/render/drawnViews.ts";
       export { ParkingGroup } from "./src/render/parking.ts";
       export * as THREE from "three";
     `,
@@ -19,7 +21,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { Forest, ParkingGroup, THREE } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { Forest, ParkingGroup, SeenInstances, DrawnViews, THREE } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 
 let failed = 0;
 const ok = (c, m) => {
@@ -140,6 +144,52 @@ ok(turn < every / 12, `a turn of the head goes through ${turn} groups of ${every
     merged += byTree.merged();
   }
   ok(match && near > 0 && merged > 0, "picked tree by tree, the near cells are the ones that would be drawn whole, and are not drawn twice");
+}
+{
+  const tree = new THREE.ConeGeometry(0.4, 1, 5).translate(0, 0.5, 0);
+  const material = new THREE.MeshLambertMaterial();
+  const row = (z, xs) => {
+    const m = new THREE.InstancedMesh(tree, material, xs.length);
+    xs.forEach((x, i) => {
+      m.setMatrixAt(i, new THREE.Matrix4().makeScale(8, 8, 8).setPosition(x, 0, z));
+      m.setColorAt(i, new THREE.Color(1, 1, 1));
+    });
+    m.computeBoundingSphere();
+    m.userData.type = 0;
+    return m;
+  };
+  const set = (shade) => [new SeenInstances(tree, material, 9, "set", { colored: true, shade })];
+  const picked = { picture: [set(false), set(false)], shade: [set(true), set(true), set(true)] };
+  const wood = Object.assign(Object.create(Forest.prototype), {
+    picked,
+    close: null,
+    nearCells: [[{ hi: [row(-30, [0, 200])] }], [{ hi: [row(-120, [3, -300])] }]],
+    mergedChunks: [{ mid: [row(-400, [5, 40]), row(300, [6])] }],
+    seenFrom: new THREE.Matrix4(),
+    shadeFrom: new THREE.Matrix4(),
+    lodMeshes: [],
+    geos: [],
+    liteGeos: [],
+    styled: true,
+  });
+  const eye = new THREE.PerspectiveCamera(60, 1, 0.1, 2000);
+  eye.position.set(0, 2, 0);
+  const sun = new THREE.DirectionalLight();
+  sun.castShadow = true;
+  sun.position.set(0, 60, -445);
+  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 70, bottom: -70, near: 1, far: 900 });
+  sun.shadow.camera.updateProjectionMatrix();
+  const views = new DrawnViews().take(eye, sun);
+  const at = (sets) => sets.map(([s]) => Array.from({ length: s.mesh.count }, (_, i) => s.mesh.instanceMatrix.array[i * 16 + 12]));
+  wood.pick(views);
+  ok(JSON.stringify(at(picked.picture)) === "[[0],[3]]", "the picture gets the near trees in view, each level its own");
+  ok(JSON.stringify(at(picked.shade)) === "[[0],[3],[5,6]]", "the shadow map gets those towards the sun, merged far ones too");
+  wood.nearCells[0].push({ hi: [row(-20, [1])] });
+  wood.pick(views);
+  const held = JSON.stringify(at(picked.picture));
+  wood.applyHd();
+  wood.pick(views);
+  ok(held === "[[0],[3]]" && JSON.stringify(at(picked.picture)) === "[[0,1],[3]]", "a still view keeps its trees until the models change");
 }
 if (failed) process.exit(1);
 console.log("ALL OK");

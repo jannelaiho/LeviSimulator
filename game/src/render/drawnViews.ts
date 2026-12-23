@@ -3,6 +3,7 @@ import * as THREE from "three";
 /** What the next picture and its shadow map can show. Take it when the camera and the sun stand where they will be drawn from. */
 export class DrawnViews {
   readonly picture = new THREE.Frustum();
+  readonly eye = new THREE.Vector3();
   readonly pictureMatrix = new THREE.Matrix4();
   /** What the shadow map holds or is about to. Null without shadows. */
   shade: THREE.Frustum | null = null;
@@ -10,6 +11,7 @@ export class DrawnViews {
 
   take(camera: THREE.Camera, sun: THREE.DirectionalLight): this {
     camera.updateMatrixWorld();
+    this.eye.setFromMatrixPosition(camera.matrixWorld);
     this.pictureMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.picture.setFromProjectionMatrix(this.pictureMatrix);
     const { shadow } = sun;

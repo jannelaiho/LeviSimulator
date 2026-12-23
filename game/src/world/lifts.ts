@@ -819,6 +819,12 @@ export class Lifts {
       this.group.add(seen.mesh);
     }
     this.update(0);
+    for (const { from, seen } of this.drawn) {
+      from.computeBoundingSphere();
+      const { center } = from.boundingSphere as THREE.Sphere;
+      seen.middle.copy(center);
+      if (this.shell && from === this.carriers.get("bubble")) this.shell.seen.middle.copy(center);
+    }
   }
 
   private stationMat: THREE.MeshLambertMaterial;

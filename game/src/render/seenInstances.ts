@@ -69,10 +69,17 @@ export class SeenInstances {
         mesh.count = 0;
       };
     }
+    // three sorts by its middle, and would measure it once from the first ones picked
+    mesh.boundingSphere = new THREE.Sphere();
     this.mesh = mesh;
     this.matrices = new Upload(mesh.instanceMatrix);
     if (colored) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3);
     this.colors = mesh.instanceColor ? new Upload(mesh.instanceColor) : null;
+  }
+
+  /** Where the mesh counts as standing when the picture is put in order. */
+  get middle(): THREE.Vector3 {
+    return (this.mesh.boundingSphere as THREE.Sphere).center;
   }
 
   clear(): void {

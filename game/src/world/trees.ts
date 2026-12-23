@@ -1109,7 +1109,10 @@ export class Forest {
     if (!views.pictureMatrix.equals(this.seenFrom)) {
       this.seenFrom.copy(views.pictureMatrix);
       this.close?.draw(views.picture);
-      if (this.picked) this.pickInto(this.picked.picture, views.picture);
+      if (this.picked) {
+        this.pickInto(this.picked.picture, views.picture);
+        for (const set of this.picked.picture) for (const seen of set) seen.middle.copy(views.eye);
+      }
     }
     if (!this.picked || !views.shade || views.shadeMatrix.equals(this.shadeFrom)) return;
     this.shadeFrom.copy(views.shadeMatrix);

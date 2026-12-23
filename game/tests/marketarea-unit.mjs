@@ -237,6 +237,13 @@ ok(viaSolid === 0, `nor through anything else (${viaSolid})`);
   ok(asked === 0 && spots(10).join() === ten.join(), "their places are worked out once");
   frame(WATCHERS);
   ok(spots(10).join() === ten.join() && !show.some((w) => inSolid(w.watching.place)), "those who join later leave the others where they stand");
+  const crowds = nights.map((c) => c.map(({ seed }) => ({ seed })));
+  const settle = (crowd, k) => M.settleWatchers(crowd, k, WATCHERS, ...places.square, RING.rIn, RING.rOut, market, solid);
+  for (const crowd of crowds) for (const k of [10, 10, WATCHERS]) settle(crowd, k);
+  ok(
+    crowds.every((c) => c.slice(10).every((w) => c.slice(0, 10).every((o) => far(at(w.watching.place), at(o.watching.place)) > 0.75))),
+    "nor stand inside them",
+  );
   frame(10);
   asked = 0;
   frame(WATCHERS);

@@ -43,7 +43,8 @@ function moveRound(p: Stand, cx: number, cz: number, far: number, fits: (x: numb
 }
 
 export function standClear(places: readonly Stand[], cx: number, cz: number, solid: Solid, fixed: ReadonlySet<Stand> = new Set()): void {
-  const moving = new Set(places.filter((p) => !fixed.has(p) && solid(p.x, p.z, ROOM_M)));
+  const inFixed = (p: Stand): boolean => places.some((o) => fixed.has(o) && isNear(o, p.x, p.z));
+  const moving = new Set(places.filter((p) => !fixed.has(p) && (solid(p.x, p.z, ROOM_M) || inFixed(p))));
   for (const p of moving) {
     moveRound(p, cx, cz, Infinity, (x, z) => !solid(x, z, ROOM_M) && !places.some((o) => !moving.has(o) && isNear(o, x, z)));
     moving.delete(p);

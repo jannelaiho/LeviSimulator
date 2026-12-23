@@ -7,6 +7,10 @@ export { PoliceForce } from "./src/npc/police.ts";
 export { PoliceGlue } from "./src/player/police.ts";
 export { newState } from "./src/sim/state.ts";
 export { applyCrimeCommand } from "./src/sim/crime.ts";
+export { POLICE_BLIPS } from "./src/npc/police.ts";
+export { DriveSystem } from "./src/drive/index.ts";
+export { applyDriveCommand } from "./src/sim/vehicle.ts";
+export { wantedStars } from "./src/sim/wanted.ts";
 export { kindToTake } from "./src/drive/npcBridge.ts";
 export { NpcShare } from "./src/npcshare/share.ts";
 export { wantedOf } from "./src/sim/wanted.ts";
@@ -101,7 +105,7 @@ ok(arrest("walk", false).caught === 1, "and on foot as before");
   ok(kind(car) === null, "not while one of them climbs back in");
   van.officers[1].mode = "chase";
 
-  f.setOrders({ active: true, phase: "chase", stars: 3, seeing: true });
+  f.setOrders({ active: true, phase: "chase", stars: 2, seeing: true });
   f.vehicles.police = car;
   f.steal(car);
   const shared = [];
@@ -118,6 +122,7 @@ ok(arrest("walk", false).caught === 1, "and on foot as before");
   f.vehicles.drawExtra = () => {};
   f.update(c);
   ok(spawned.length === 1 && f.vans.length === 1, "another van is sent for");
+  ok(M.POLICE_BLIPS.length === 2 && M.POLICE_BLIPS.every((b) => !b.car), "the small map keeps its officers and drops the van");
 
   let caught = null;
   f.onCaught = (...at) => (caught = at);
@@ -135,19 +140,115 @@ ok(arrest("walk", false).caught === 1, "and on foot as before");
 }
 
 {
-  const copy = () => ({ x: 0, y: 0, z: 0, yaw: 0, sx: 0, sz: 0, syaw: 0, sv: 0, st: 0, age: 0, fresh: false, stolen: false });
-  const left = (kind, x, age) => {
-    const key = 7 * 256 + 3;
-    const vans = new Map([[key, { ...copy(), age }]]);
-    const remotes = { serverNow: () => 0, map: new Map([[7, { car: kind && { kind, x, z: 0 } }]]) };
-    const sight = { cam: { x: 0, z: 0 }, frustum: { intersectsSphere: () => true } };
-    const share = Object.assign(Object.create(M.NpcShare.prototype), { vans, sight, stats: {}, d: { net: { remotes }, world, npcs: { drawVan: () => {} } } });
-    share.drawVans(0.05, false);
-    return vans.size;
+  const f = force();
+  f.steer = (o) => [o.tx, o.tz];
+  const c = { dt: 0.05, px: 0, py: 0, pz: 0, pyaw: 0, pmode: "walk", bodies: [], obstacles: [], say: () => {}, cam: { x: 0, y: 0, z: 0 } };
+  c.frustum = { intersectsSphere: () => true };
+  const withCop = () => {
+    f.vans = [];
+    f.spawnVan(c, 0, 30, 0);
+    const van = f.vans[0];
+    for (const o of van.officers) Object.assign(o, { mode: "chase", x: o.side * 3, z: 20 });
+    f.stopCop = { ...van.officers[0], van, mode: "board", x: 1, z: 30, strolling: false };
+    return van;
   };
-  ok(left("police", 2, 1) === 0, "the copy of a van goes when its owner drives it away");
-  ok(left("police", 2, 0) === 1 && left("police", 30, 1) === 1, "but not a second van that is still reported, or one further off");
-  ok(left("car", 2, 1) === 1 && left(null, 0, 1) === 1, "nor beside another car, or none");
+  const van = withCop();
+  ok(!f.isEmpty(van.v), "a van is not empty while the officer of a traffic stop climbs in");
+  for (let t = 0; t < 2 && f.stopCop; t += c.dt) f.updateStop(c);
+  ok(f.stopCop === null && !f.isEmpty(van.v), "nor when that officer sits in it");
+  const other = withCop();
+  Object.assign(f.stopCop, { mode: "stop", x: 0, z: 26 });
+  ok(f.isEmpty(other.v), "it is while that officer is still outside");
+  f.steal(other.v);
+  for (let t = 0; t < 4; t += c.dt) f.updateStop(c);
+  ok(f.stopCop?.mode === "stop" && f.stopCop.z > 31, "who does not climb into a van that is gone");
+}
+
+{
+  const setUp = (level, bust = null) => {
+    const f = force();
+    const c = { dt: 0.05, px: 0, py: 0, pz: 0, pyaw: 0, pmode: "walk", bodies: [], obstacles: [], say: () => {}, cam: { x: 0, y: 0, z: 0 } };
+    f.spawnVan(c, 3, 0, 0);
+    for (const o of f.vans[0].officers) o.mode = bust ? "bust" : "chase";
+    const s = M.newState(0, 0, 3);
+    Object.assign(s.player, { mode: "walk", x: 0, z: 0 });
+    Object.assign(M.wantedOf(s), { phase: "chase", level, bust });
+    const npcs = { police: f, traffic: { activeTrafficCars: (out) => ((out.length = 0), out) }, say: () => {} };
+    const drive = Object.assign(Object.create(M.DriveSystem.prototype), {
+      d: { npcs, world: { ...world, venueNear: () => null } },
+      nearCars: [],
+      netTaken: new Set(),
+      time: 1,
+      lastTargetT: 0,
+    });
+    const press = () => {
+      const commands = [];
+      drive.eRun(s, commands);
+      for (const { cmd } of commands) M.applyDriveCommand(s, cmd, world);
+      return commands;
+    };
+    return { f, s, drive, press };
+  };
+  const vansOf = (f) => {
+    let n = 0;
+    f.shared(
+      () => n++,
+      () => {},
+    );
+    return n;
+  };
+  for (const level of [2, 3]) {
+    const { f, s, drive, press } = setUp(level);
+    ok(drive.eLabel(s) === "Steal the poliisi van", "E offers the empty van");
+    press();
+    const mine = s.drive.vehicles.find((v) => v.id === s.drive.current);
+    ok(s.player.mode === "drive" && mine?.kind === "police" && vansOf(f) === 0, "and puts the player in the only one there is");
+    ok(M.wantedStars(s) === 3 && s.events.filter((e) => /POLIISI VAN/.test(e.text)).length === 1, `three stars and one message, from ${level}`);
+  }
+  const bust = { stage: "talk", t: 1, tx: null, tz: null, fine: 100, why: "", gun: false };
+  const { f, s, drive, press } = setUp(3, bust);
+  ok(drive.eLabel(s) === null && press().length === 0 && vansOf(f) === 1, "a player under arrest is not offered it");
+  M.applyDriveCommand(s, { a: "enterNpc", kind: "police", x: 3, z: 0, yaw: 0, color: "#ffffff" }, world);
+  ok(s.player.mode === "walk", "and cannot get in");
+}
+
+{
+  const KEY = 7 * 256 + 3;
+  const friend = () => {
+    const owner = { car: null };
+    let drawn = 0;
+    const share = Object.assign(Object.create(M.NpcShare.prototype), {
+      vans: new Map(),
+      sight: { cam: { x: 200, y: 0, z: 0 }, frustum: { intersectsSphere: () => true } },
+      stats: {},
+      d: { net: { remotes: { serverNow: () => 0, map: new Map([[7, owner]]) } }, world, npcs: { drawVan: () => drawn++ } },
+    });
+    return {
+      pose: () => share.vanPose(KEY, [3, 0, 0, 0, 0, 0, 0, 1], 0),
+      near: () => (share.sight.cam.x = 10),
+      step(kind, x, seconds) {
+        owner.car = kind && { kind, x, z: 0 };
+        for (let t = 0; t < seconds; t += 0.05) {
+          drawn = 0;
+          share.drawVans(0.05, false);
+        }
+        return drawn;
+      },
+    };
+  };
+  const seen = () => {
+    const f = friend();
+    f.pose();
+    f.near();
+    return f;
+  };
+  const gone = seen();
+  ok(gone.step("police", 2, 0.2) === 1, "a friend sees the parked van until its news stops");
+  ok(gone.step("police", 60, 1) === 0, "and not after its owner has driven off in it, however fast");
+  gone.pose();
+  ok(gone.step("police", 60, 0.2) === 1, "a second van beside it comes back with its next news");
+  ok(seen().step("police", 30, 1) === 1, "a van further off stays");
+  ok(seen().step("car", 2, 1) === 1 && seen().step(null, 0, 1) === 1, "nor does another car, or none, take it away");
 }
 
 for (const midStop of [false, true]) {

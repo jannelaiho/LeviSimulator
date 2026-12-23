@@ -30,14 +30,12 @@ export function npcCars(n: NpcSystem, out?: NpcCar[]): NpcCar[] {
   return n.traffic.activeTrafficCars(out);
 }
 
-/** Traffic the player may stand beside, with every police van its officers have left. */
 export function npcCarsToTake(n: NpcSystem, out: NpcCar[]): NpcCar[] {
   npcCars(n, out);
   n.police.addEmptyVans(out);
   return out;
 }
 
-/** What the player would drive off in, or null when the driver does not give it up. */
 export function kindToTake(n: NpcSystem, c: NpcCar): VehicleKind | null {
   return c.type === POLICE_VAN && !n.police.isEmpty(c) ? null : npcKind(c.type, c.style);
 }

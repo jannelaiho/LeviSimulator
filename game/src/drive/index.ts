@@ -29,6 +29,7 @@ import { RemoteCars, viewZoom } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
 import { calmMotion, swayOn } from "../comfort/motion";
 import { horn, siren, stealSound } from "./audio";
+import { wantedOf } from "../sim/wanted";
 import { drivingFov } from "./fov";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
@@ -264,7 +265,7 @@ export class DriveSystem {
     const p = s.player;
     const d = driveOf(s);
     if (p.mode === "drive") return d.current >= 0 ? { t: "exit" } : null;
-    if (p.mode !== "walk" && p.mode !== "ski") return null;
+    if ((p.mode !== "walk" && p.mode !== "ski") || wantedOf(s).bust) return null;
     const t = d.taxi;
     if (t && t.phase === "waiting" && dist2(t.x - p.x, t.z - p.z) < 8) return { t: "taxi", fee: t.fee };
     let bestRack: Takeable | null = null;

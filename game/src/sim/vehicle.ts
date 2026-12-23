@@ -236,6 +236,7 @@ export function newestLast(d: DriveState, v: VehicleState): void {
 }
 
 function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "enterNpc" | "enterOwn" }>, w: SimWorld): void {
+  if (wantedOf(s).bust) return;
   const d = driveOf(s);
   const p = s.player;
   const sledKind = c.a === "enterOwn" ? d.vehicles.find((q) => q.id === c.id)?.kind : c.kind;

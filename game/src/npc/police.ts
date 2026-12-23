@@ -47,6 +47,7 @@ interface Van {
   stuckT: number;
   lastD: number;
   officers: Officer[];
+  manned?: boolean;
   sirenT: number;
   path: number[];
   wp: number;
@@ -314,7 +315,6 @@ export class PoliceForce {
     for (const v of this.vans) if (v.state !== "stolen") n++;
     return n;
   }
-  /** Parked with nobody aboard, so the player can drive off in it. */
   isEmpty(car: object): boolean {
     for (const van of this.vans) if (van.v === car) return this.deserted(van);
     return false;
@@ -323,6 +323,8 @@ export class PoliceForce {
     for (const van of this.vans) if (this.deserted(van) && !out.includes(van.v)) out.push(van.v);
   }
   private deserted(van: Van): boolean {
+    const cop = this.stopCop?.van === van ? this.stopCop.mode : null;
+    if (van.manned || cop === "exit" || cop === "board") return false;
     return van.state === "parked" && van.officers.every((o) => o.mode !== "ride" && o.mode !== "board" && !(o.mode === "exit" && (o.delay ?? 0) > 0));
   }
   steal(car: object): void {
@@ -1481,6 +1483,7 @@ export class PoliceForce {
       this.stopSaid = 0;
     }
     if (cop.mode === "ride") {
+      cop.van.manned = true;
       this.stopCop = null;
       return;
     }
@@ -1489,7 +1492,10 @@ export class PoliceForce {
       return;
     }
     if (this.doorStep(c, cop)) {
-      if ((cop.mode as OfficerMode) === "ride") this.stopCop = null;
+      if ((cop.mode as OfficerMode) === "ride") {
+        cop.van.manned = true;
+        this.stopCop = null;
+      }
       return;
     }
     cop.mode = "stop";

@@ -123,7 +123,7 @@ const VIEW_S = 5;
 const GONE_S = 30;
 /** seconds a van copy may stay in view without news; seconds I ignore an owner's walker after taking it */
 const VAN_VIEW_S = 300;
-/** a van copy without news for this many seconds goes once its owner drives a police van from within so many metres of it */
+/** a van copy without news for this many seconds is not drawn once its owner drives a police van from within so many metres of it */
 const VAN_STOLEN_S = 0.5;
 const VAN_STOLEN_R = 8;
 const TAKEN_S = 3;
@@ -1187,7 +1187,7 @@ export class NpcShare {
       v.age += dt;
       const car = this.d.net.remotes.map.get(Math.floor(key / 256))?.car;
       if (car?.kind === "police" && Math.hypot(car.x - v.x, car.z - v.z) < VAN_STOLEN_R) v.stolen = true;
-      if (v.age > VAN_VIEW_S || (v.stolen && v.age > VAN_STOLEN_S) || (v.age > STALE_S && unseen(this.sight, v.x, v.y, v.z))) {
+      if (v.age > VAN_VIEW_S || (v.age > STALE_S && unseen(this.sight, v.x, v.y, v.z))) {
         this.vans.delete(key);
         continue;
       }
@@ -1206,7 +1206,7 @@ export class NpcShare {
         by = w.heightAt(v.x - fx, v.z - fz);
       v.y = (fy + by) / 2;
       n++;
-      if (!hidden && dt > 0) this.d.npcs.drawVan(v.x, v.y, v.z, v.yaw, Math.atan2(fy - by, 5), VAN_WHITE);
+      if (!hidden && dt > 0 && !(v.stolen && v.age > VAN_STOLEN_S)) this.d.npcs.drawVan(v.x, v.y, v.z, v.yaw, Math.atan2(fy - by, 5), VAN_WHITE);
     }
     this.stats.vans = n;
   }

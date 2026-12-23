@@ -677,22 +677,6 @@ export class BigMap {
     };
   }
 
-  tapAt(sx: number, sy: number): string | null {
-    this.tap(sx, sy);
-    return this.picked?.name ?? null;
-  }
-
-  placeOnScreen(name: string): { x: number; y: number } | null {
-    for (let i = 0; i < this.hits; i++) if (this.hitName[i] === name) return { x: this.hitX[i], y: this.hitY[i] };
-    return null;
-  }
-
-  placesOnScreen(): { name: string; x: number; y: number; wx: number; wz: number }[] {
-    const out: { name: string; x: number; y: number; wx: number; wz: number }[] = [];
-    for (let i = 0; i < this.hits; i++) out.push({ name: this.hitName[i], x: this.hitX[i], y: this.hitY[i], wx: this.hitWX[i], wz: this.hitWZ[i] });
-    return out;
-  }
-
   private resize(): void {
     const r = this.stage.getBoundingClientRect();
     const w = Math.max(200, Math.round(r.width));

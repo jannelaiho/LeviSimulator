@@ -11,6 +11,7 @@ const G = 9.81;
 const SOUND = 343;
 const BURST_LIGHT = 25000;
 const ROCKET_LEAN = 0.7;
+const FLASH_GONE = 0.001;
 
 export type BurstKind = "peony" | "chrys" | "willow" | "ring" | "palm" | "crossette" | "strobe" | "small";
 const COLS: [number, number, number][] = [
@@ -262,7 +263,7 @@ export class FireworksShow {
 
   private stepShell(s: Shell, dt: number, cam: THREE.Vector3, quiet = false): boolean {
     const k = s.l.rocket ? 0.006 : 0.004;
-    const v = Math.hypot(s.vx, s.vy, s.vz);
+    const v = Math.sqrt(s.vx * s.vx + s.vy * s.vy + s.vz * s.vz);
     s.vx -= k * v * s.vx * dt;
     s.vy -= (G + k * v * s.vy) * dt;
     s.vz -= k * v * s.vz * dt;
@@ -397,12 +398,22 @@ export class FireworksShow {
     }
   }
 
-  update(dt: number, cam: THREE.Camera, viewportH: number): void {
+  private get resting(): boolean {
+    if (this.live || this.shells.length || this.flash.r + this.flash.g + this.flash.b > 0) return false;
+    for (const e of this.lightE) if (e > 0) return false;
+    return true;
+  }
+
+  /** `seen` is false indoors, where the show goes on but is not drawn. */
+  update(dt: number, cam: THREE.Camera, viewportH: number, seen = true): void {
     this.lightT += dt;
+    if (this.resting) {
+      this.pts.visible = this.lines.visible = false;
+      return;
+    }
     dt = Math.min(dt, 0.05);
     const cp = cam.position;
     for (let i = this.shells.length - 1; i >= 0; i--) this.stepShell(this.shells[i], dt, cp);
-    const n0 = this.live;
     for (let i = 0; i < this.live; i++) {
       const a = (this.age[i] += dt);
       if (a >= this.life[i]) {
@@ -412,12 +423,13 @@ export class FireworksShow {
       }
       const k = this.drag[i];
       if (k > 0) {
-        const v = Math.hypot(this.vx[i], this.vy[i], this.vz[i]);
-        const f = 1 / (1 + k * v * dt);
-        this.vx[i] *= f;
-        this.vy[i] *= f;
-        this.vz[i] *= f;
-        this.vy[i] -= G * dt;
+        const vx = this.vx[i],
+          vy = this.vy[i],
+          vz = this.vz[i];
+        const f = 1 / (1 + k * Math.sqrt(vx * vx + vy * vy + vz * vz) * dt);
+        this.vx[i] = vx * f;
+        this.vy[i] = vy * f - G * dt;
+        this.vz[i] = vz * f;
       }
       this.px[i] += this.vx[i] * dt;
       this.py[i] += this.vy[i] * dt;
@@ -438,16 +450,16 @@ export class FireworksShow {
           0.45,
         );
     }
-    void n0;
-    this.write(cam, viewportH);
+    if (seen) this.write(viewportH);
     for (let k = 0; k < this.lights.length; k++) {
       this.lightE[k] *= Math.exp(-dt / 0.55);
       const L = this.lights[k];
       L.intensity = this.lightE[k] * BURST_LIGHT;
       L.color.copy(this.lightC[k]);
-      if (this.lightE[k] < 0.01) L.intensity = 0;
+      if (this.lightE[k] < 0.01) L.intensity = this.lightE[k] = 0;
     }
     this.flash.multiplyScalar(Math.exp(-dt / 0.45));
+    if (this.flash.r + this.flash.g + this.flash.b < FLASH_GONE) this.flash.setRGB(0, 0, 0);
   }
 
   private split(i: number): void {
@@ -478,7 +490,7 @@ export class FireworksShow {
     this.bright[i] = this.bright[j];
   }
 
-  private write(cam: THREE.Camera, viewportH: number): void {
+  private write(viewportH: number): void {
     this.mat.uniforms.uScale.value = viewportH * 0.9;
     const n = this.live;
     const lines = this.lPos.length > 6 && (this.lines.material as THREE.Material).visible;

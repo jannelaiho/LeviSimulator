@@ -665,20 +665,4 @@ export class Snowmen {
   debug(): { key: string; x: number; z: number; stage: number; down: number; size: number; decor: number }[] {
     return this.list.map((m) => ({ key: m.key, x: m.x, z: m.z, stage: m.stage, down: m.down, size: m.size, decor: m.decor }));
   }
-  debugBuild(s: SimState): Snowman | null {
-    if (!this.canBuild(s)) return null;
-    this.start(s);
-    const c = this.cur;
-    if (!c) return null;
-    while (c.stage < 3) {
-      c.prog = 1;
-      c.stage++;
-      c.prog = 0;
-      this.announce(c);
-    }
-    this.rolling = false;
-    this.finish(s, c);
-    this.announce(c);
-    return c;
-  }
 }

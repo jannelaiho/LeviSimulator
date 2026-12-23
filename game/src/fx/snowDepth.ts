@@ -1,10 +1,10 @@
 // Indoors is the caller's business (interiors are separate scenes): don't call these for state.interior.
 import type * as THREE from "three";
 import { smoothstep } from "../math.ts";
+import type { TiledMask } from "../world/tiledMask.ts";
 
 interface Masks {
-  surf: Uint8Array;
-  sRes: number;
+  surf: TiledMask;
   lake: Uint8Array;
   lRes: number;
   yard: Uint8Array;
@@ -15,11 +15,11 @@ let M: Masks | null = null;
 
 type Ground = {
   uniforms: {
-    uSurf: { value: THREE.Texture | null };
     uLake: { value: THREE.Texture | null };
     uYard: { value: THREE.Texture | null };
     uDetailR?: { value: number };
   };
+  pistesAndRoads: TiledMask;
   hf: { half: number };
   detailTex?: THREE.Texture;
 };
@@ -34,11 +34,11 @@ let builtAt: ((x: number, z: number) => boolean) | null = null;
 
 export function initSnowDepth(ground: Ground, built: ((x: number, z: number) => boolean) | null = null): void {
   builtAt = built;
-  const s = dataOf(ground.uniforms.uSurf.value),
-    l = dataOf(ground.uniforms.uLake.value),
+  keptX.fill(Number.NaN);
+  const l = dataOf(ground.uniforms.uLake.value),
     y = dataOf(ground.uniforms.uYard.value);
-  if (!s || !l || !y) return;
-  M = { surf: s.data, sRes: s.width, lake: l.data, lRes: l.width, yard: y.data, yRes: y.width, half: ground.hf.half };
+  if (!l || !y) return;
+  M = { surf: ground.pistesAndRoads, lake: l.data, lRes: l.width, yard: y.data, yRes: y.width, half: ground.hf.half };
   const d = dataOf(ground.detailTex ?? null);
   D = d && ground.uniforms.uDetailR ? { data: d.data, res: d.width, detailR: ground.uniforms.uDetailR } : null;
 }
@@ -80,17 +80,32 @@ function vnoise(x: number, z: number): number {
 let groomedAt: ((x: number, z: number) => number) | null = null;
 export function setGroomedHook(fn: ((x: number, z: number) => number) | null): void {
   groomedAt = fn;
+  keptX.fill(Number.NaN);
 }
 
 const lakeShare = (m: NonNullable<typeof M>, x: number, z: number): number => smoothstep(0.3, 0.7, bil(m.lake, m.lRes, 1, 0, x, z, m.half, false));
 
+// Two people in one slot only cost a second sum: the answer is always the one for exactly this place.
+const SLOTS = 1024;
+const keptX = new Float64Array(SLOTS).fill(Number.NaN);
+const keptZ = new Float64Array(SLOTS);
+const keptSoft = new Float64Array(SLOTS);
+
 export function snowSoftness(x: number, z: number): number {
-  const m = M;
-  if (!m) return 0.5;
-  const r = bil(m.surf, m.sRes, 4, 0, x, z, m.half, true) * 2 - 1;
-  const g = bil(m.surf, m.sRes, 4, 1, x, z, m.half, true) * 2 - 1;
-  const road = smoothstep(0, 0.14, bil(m.surf, m.sRes, 4, 2, x, z, m.half, true));
-  const path = smoothstep(0, 0.3, bil(m.surf, m.sRes, 4, 3, x, z, m.half, true));
+  if (!M) return 0.5;
+  const i = (Math.imul(x * 256, 73856093) ^ Math.imul(z * 256, 19349663)) >>> 22;
+  if (keptX[i] === x && keptZ[i] === z) return keptSoft[i];
+  keptX[i] = x;
+  keptZ[i] = z;
+  keptSoft[i] = softnessOf(M, x, z);
+  return keptSoft[i];
+}
+
+function softnessOf(m: Masks, x: number, z: number): number {
+  const r = m.surf.smooth(x, z, m.half, 0) * 2 - 1;
+  const g = m.surf.smooth(x, z, m.half, 1) * 2 - 1;
+  const road = smoothstep(0, 0.14, m.surf.smooth(x, z, m.half, 2));
+  const path = smoothstep(0, 0.3, m.surf.smooth(x, z, m.half, 3));
   const pcov = smoothstep(0.45, 0.6, Math.hypot(r, g));
   const lake = lakeShare(m, x, z);
   const yard = smoothstep(0.08, 0.45, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
@@ -133,7 +148,7 @@ export function snowReliefAt(x: number, z: number): number {
   const m = M;
   if (!m || !D || D.detailR.value <= 0) return 0;
   let micro = (detailR(x / 6, z / 6) - 0.5) * 0.12 + (detailR(x / 1.7, z / 1.7) - 0.5) * 0.04;
-  micro *= 1 - smoothstep(0, 0.05, Math.max(bil(m.surf, m.sRes, 4, 2, x, z, m.half, true), bil(m.surf, m.sRes, 4, 3, x, z, m.half, true)));
+  micro *= 1 - smoothstep(0, 0.05, Math.max(m.surf.smooth(x, z, m.half, 2), m.surf.smooth(x, z, m.half, 3)));
   micro *= 1 - smoothstep(0.05, 0.4, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
   micro *= 1 - lakeShare(m, x, z);
   if (groomedAt) micro *= 1 - groomedAt(x, z);

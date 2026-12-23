@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { seesInstance, shapeSphere } from "../render/seenInstances";
 
 const REACH = 24;
 const MOST = 24;
@@ -18,6 +19,7 @@ export class CloseTrees {
   private readonly index = new Int32Array(MOST + 1);
   private readonly type = new Int32Array(MOST + 1);
   private found = 0;
+  private taken = 0;
   private on = true;
 
   constructor(models: readonly (THREE.BufferGeometry | null)[], material: THREE.Material, group: THREE.Group) {
@@ -76,13 +78,17 @@ export class CloseTrees {
   }
 
   clear(x: number, z: number): void {
-    this.found = 0;
+    this.found = this.taken = 0;
     this.hole.value.set(x, z, -1);
     for (const m of this.meshes) if (m) m.count = 0;
   }
 
   get reach(): number {
     return REACH;
+  }
+
+  has(type: number): boolean {
+    return this.meshes[type] !== null;
   }
 
   add(mesh: THREE.InstancedMesh, type: number): void {
@@ -112,9 +118,18 @@ export class CloseTrees {
     let edge = this.found > MOST ? this.dist[MOST] : REACH;
     while (n > 0 && edge - this.dist[n - 1] < GAP) edge = this.dist[--n];
     this.hole.value.z = n ? (this.dist[n - 1] + edge) / 2 : 0;
-    for (let k = 0; k < n; k++) {
+    this.taken = n;
+    this.draw(null);
+  }
+
+  /** Draws those of the taken trees that `view` can show, or all of them. */
+  draw(view: THREE.Frustum | null): void {
+    if (!this.taken) return;
+    for (const mesh of this.meshes) if (mesh) mesh.count = 0;
+    for (let k = 0; k < this.taken; k++) {
       const mesh = this.meshes[this.type[k]] as THREE.InstancedMesh;
       const source = this.from[k] as THREE.InstancedMesh;
+      if (view && !seesInstance(view, source.instanceMatrix.array, this.index[k] * 16, shapeSphere(mesh.geometry))) continue;
       copy(source.instanceMatrix, this.index[k], mesh.instanceMatrix, mesh.count, 16);
       copy(source.instanceColor as THREE.InstancedBufferAttribute, this.index[k], mesh.instanceColor as THREE.InstancedBufferAttribute, mesh.count, 3);
       mesh.count++;

@@ -48,9 +48,10 @@ yourself, naming the agents used. The gate reads only that posted review.
 The "T0" check (`.github/workflows/t0.yml`: format, lint, type-checks, unit tests, build on a free GitHub runner)
 runs on every pull request. Start the review only once it is green for the head you review, so no review tokens go
 to a head that does not build: `gh api 'repos/{owner}/{repo}/commits/<head>/check-runs?check_name=T0' --jq '.check_runs[].conclusion'`
-must print `success`. While it is `null` or missing, wait for it (it takes about 5 minutes); if it is `failure`, the
+must print `success`. While it is `null` or missing, wait for it (it takes 2 to 6 minutes); if it is `failure`, the
 author fixes the head first. Documentation-only and agent-rules pull requests, which need no review, are exempt.
-If no check appears at all (the pull request conflicts with its base, or its stack predates T0 running on stacked
+While jobs named "T0 part (…)" run, T0 is running: GitHub
+lists `T0` itself only after them. If neither appears (the pull request conflicts with its base, or its stack predates T0 running on stacked
 pull requests), run `sh tools/check.sh` on its head in your own worktree instead.
 
 ## Steps

@@ -25,7 +25,8 @@ import { NO_OFFERS, type Net, type RideOffer } from "../net";
 import { remoteCarModel, remoteDoors, type CarPose } from "../net/remotes";
 import { PROP_KIND } from "./propKinds";
 import { followRide, SEAT_WAIT_S, SeatPatience } from "../net/resume";
-import { RemoteCars, viewZoom } from "./remoteCars";
+import { drawnWhole, RemoteCars, viewZoom } from "./remoteCars";
+import { quality } from "../render/quality";
 import { propsRegistry, type Takeable } from "../world/props";
 import { calmMotion, swayOn } from "../comfort/motion";
 import { horn, siren, stealSound } from "./audio";
@@ -54,6 +55,7 @@ import { drawTaxiDriver } from "../npc/taxiDriver";
 import { copySeated, newSeated, type Seated, seatFigure, seatUpOf } from "../player/vehicleSeat";
 import { carAt, doorsOf } from "./carSeat";
 import { freeRideSeat, keepSeat } from "./rideSeats";
+import { untouched } from "./untouched";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
 import { TOUCH } from "../ui/device";
@@ -184,6 +186,8 @@ export class DriveSystem {
   private roost: Roost;
   private hidden = new Set<number>();
   private hiddenNext = new Set<number>();
+  /** Loose cars far away that nobody has moved: the village's own, plainer mesh shows them. */
+  private readonly asParked = new Set<number>();
   private liveIds = new Set<number>();
   readonly netTaken = new Set<number>();
   private hood = false;
@@ -256,7 +260,8 @@ export class DriveSystem {
     this.cmds = commands;
     net.setLocalCar(() => this.ownPose);
     net.afterRemotes = () => this.seatRider();
-    remoteCarModel.fn = (id, kind, color, x, z, yaw, speed, flags, dt, dist) => this.remoteCars.draw(id, kind, color, x, z, yaw, speed, flags, dt, dist);
+    remoteCarModel.fn = (id, kind, color, x, z, yaw, speed, flags, dt, dist, frustum) =>
+      this.remoteCars.draw(id, kind, color, x, z, yaw, speed, flags, dt, dist, frustum);
     remoteCarModel.drop = (id) => this.remoteCars.drop(id);
     remoteCarModel.leave = (id) => this.remoteCars.leave(id);
     remoteDoors.swing = (c, door, open) => this.swingDoor(c, door, open);
@@ -745,10 +750,23 @@ export class DriveSystem {
       want.clear();
       for (const id of d.taken) want.add(id);
       for (const id of this.netTaken) want.add(id);
-      for (const id of want) if (!this.hidden.has(id)) props.setTakeableHidden(id, true);
+      this.findUntouched(d, props.takeables());
+      for (const id of want) props.setTakeableHidden(id, true, this.asParked.has(id));
       for (const id of this.hidden) if (!want.has(id)) props.setTakeableHidden(id, false);
       this.hiddenNext = this.hidden;
       this.hidden = want;
+    }
+  }
+
+  private findUntouched(d: DriveState, homes: readonly Takeable[]): void {
+    const { asParked, remoteCars } = this;
+    const { x, z } = this.d.camera.position;
+    const tier = quality.tier === "low" ? "medium" : quality.tier;
+    for (const id of asParked) if (!d.taken.includes(id)) asParked.delete(id);
+    for (const v of d.vehicles) {
+      const far = v.propId >= 0 && drawnWhole(Math.hypot(v.x - x, v.z - z), asParked.has(v.propId), tier, remoteCars.zoom);
+      if (far && untouched(v, d, homes[v.propId]) && !this.netTaken.has(v.propId) && !this.models.get(v.id)?.doors?.moving) asParked.add(v.propId);
+      else asParked.delete(v.propId);
     }
   }
 
@@ -874,6 +892,11 @@ export class DriveSystem {
         m = makeVehicleModel(v.kind, v.color, v.propId);
         this.models.set(v.id, m);
         this.group.add(m.root);
+      }
+      m.root.visible = !this.asParked.has(v.propId);
+      if (!m.root.visible) {
+        m.root.position.set(v.x, v.y, v.z);
+        continue;
       }
       const isCur = v === cur;
       if (isCur !== (this.rockedBy === v.id)) {

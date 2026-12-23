@@ -1,6 +1,9 @@
-import { hiDetail, quality } from "../render/quality";
+import { freeAfterUpload } from "../render/freeAfterUpload";
+import { hiDetail, quality, smallMaps } from "../render/quality";
 import { LOW_END } from "../ui/device";
 import { FLOOD_TINT_GLSL } from "./floodTint";
+import { halved } from "./halved";
+import { paintBands } from "./paintBands";
 import { VILLAGE_LIGHT_GLSL, type VillageLightMap, type VillageLightUniforms } from "./villageLight";
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
@@ -94,9 +97,17 @@ ${spill ? VILLAGE_LIGHT_GLSL : ""}`,
   mat.customProgramCacheKey = () => `glow-${half}-${opts.groundAttr ? 1 : 0}-${spill ? 1 : 0}`;
 }
 
+interface Pool {
+  x: number;
+  z: number;
+  r: number;
+  strength: number;
+  flood: boolean;
+  widened: boolean;
+}
+
 export class GlowMap {
-  private ctx: CanvasRenderingContext2D;
-  private canvas: HTMLCanvasElement;
+  private readonly pools: Pool[] = [];
   private s: number;
   constructor(
     private half: number,
@@ -110,43 +121,50 @@ export class GlowMap {
       null,
     ),
   ) {
-    this.canvas = document.createElement("canvas");
-    this.canvas.width = this.canvas.height = res;
-    this.ctx = this.canvas.getContext("2d", { willReadFrequently: true })!;
-    this.ctx.fillStyle = "#000";
-    this.ctx.fillRect(0, 0, res, res);
     this.s = res / (half * 2);
   }
   add(x: number, z: number, radius: number, strength: number, { flood = false, ownPower = flood }: { flood?: boolean; ownPower?: boolean } = {}): void {
     if (ownPower) this.ownPower?.add(x, z, radius, strength, { flood });
-    const px = (x + this.half) * this.s,
-      pz = (z + this.half) * this.s;
-    const r = Math.max(1.5, radius * this.s);
-    // a pool widened to fit a coarse map would pile up with its neighbours into more light than they give
-    this.ctx.globalCompositeOperation = !this.ownPower && r > radius * this.s ? "lighten" : "lighter";
-    const g = this.ctx.createRadialGradient(px, pz, 0, px, pz, r);
-    const v = Math.round(255 * strength);
-    const w = Math.round(v * 0.45);
-    const rgb = (n: number) => (flood ? `rgb(0,${n},0)` : `rgb(${n},0,0)`);
-    g.addColorStop(0, rgb(v));
-    g.addColorStop(0.4, rgb(w));
-    g.addColorStop(1, rgb(0));
-    this.ctx.fillStyle = g;
-    this.ctx.fillRect(px - r, pz - r, r * 2, r * 2);
+    const wanted = radius * this.s;
+    const r = Math.max(1.5, wanted);
+    this.pools.push({ x: (x + this.half) * this.s, z: (z + this.half) * this.s, r, strength, flood, widened: r > wanted });
+  }
+  private paint(g: CanvasRenderingContext2D, top: number, bottom: number): void {
+    for (const { x, z, r, strength, flood, widened } of this.pools) {
+      if (z + r < top || z - r > bottom) continue;
+      // a pool widened to fit a coarse map would pile up with its neighbours into more light than they give
+      g.globalCompositeOperation = !this.ownPower && widened ? "lighten" : "lighter";
+      const fade = g.createRadialGradient(x, z, 0, x, z, r);
+      const v = Math.round(255 * strength);
+      const w = Math.round(v * 0.45);
+      const rgb = (n: number) => (flood ? `rgb(0,${n},0)` : `rgb(${n},0,0)`);
+      fade.addColorStop(0, rgb(v));
+      fade.addColorStop(0.4, rgb(w));
+      fade.addColorStop(1, rgb(0));
+      g.fillStyle = fade;
+      g.fillRect(x - r, z - r, r * 2, r * 2);
+    }
   }
   build(): THREE.DataTexture {
-    const img = this.ctx.getImageData(0, 0, this.res, this.res).data;
-    const rg = new Uint8Array(this.res * this.res * 2);
-    for (let i = 0; i < this.res * this.res; i++) {
-      rg[i * 2] = img[i * 4];
-      rg[i * 2 + 1] = img[i * 4 + 1];
-    }
-    const t = new THREE.DataTexture(rg, this.res, this.res, THREE.RGFormat, THREE.UnsignedByteType);
+    const small = !!this.ownPower && smallMaps();
+    const size = small ? this.res / 2 : this.res;
+    const px = new Uint16Array(size * size);
+    paintBands(
+      this.res,
+      (g, top, bottom) => this.paint(g, top, bottom),
+      (d, first) => {
+        const from = small ? halved(d, this.res) : d;
+        const at = small ? first / 4 : first;
+        for (let i = 0; i < from.length; i++) px[at + i] = from[i];
+      },
+    );
+    this.pools.length = 0;
+    const t = new THREE.DataTexture(new Uint8Array(px.buffer), size, size, THREE.RGFormat, THREE.UnsignedByteType);
     t.magFilter = THREE.LinearFilter;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.generateMipmaps = true;
     t.needsUpdate = true;
-    this.canvas.width = this.canvas.height = 1;
+    freeAfterUpload(t);
     return t;
   }
 }

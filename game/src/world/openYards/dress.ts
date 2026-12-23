@@ -204,9 +204,6 @@ export function setOpenYardForest(img: GrayImage, half: number): void {
     return Math.min(1, px[v * w + u] / p97);
   };
 }
-export function setOpenYardForestFn(fn: (x: number, z: number) => number): void {
-  forestAt = fn;
-}
 
 export function dressOpenYards(k: YardKit): OpenYardStats {
   const t0 = performance.now();
@@ -1338,8 +1335,8 @@ class Dresser {
   }
 
   private inCentre(x: number, z: number): boolean {
-    if (Math.hypot(x - VX, z - VZ) < CENTRE_R) return true;
-    for (const [vx, vz] of this.centreVenues) if (Math.hypot(x - vx, z - vz) < VENUE_YARD_R) return true;
+    if ((x - VX) ** 2 + (z - VZ) ** 2 < CENTRE_R ** 2) return true;
+    for (const [vx, vz] of this.centreVenues) if ((x - vx) ** 2 + (z - vz) ** 2 < VENUE_YARD_R ** 2) return true;
     return false;
   }
   private fillCentre(grids: Grid[]): void {

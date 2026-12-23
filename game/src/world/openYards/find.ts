@@ -103,22 +103,35 @@ function clusters(bs: BuildingData[]): { x0: number; z0: number; x1: number; z1:
       }
       return { x0: x0 - REGION_R - 4, z0: z0 - REGION_R - 4, x1: x1 + REGION_R + 4, z1: z1 + REGION_R + 4 };
     });
-  let merged = true;
-  while (merged) {
-    merged = false;
-    for (let i = 0; i < boxes.length && !merged; i++)
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i],
-          b = boxes[j];
-        if (a.x0 > b.x1 || b.x0 > a.x1 || a.z0 > b.z1 || b.z0 > a.z1) continue;
-        a.x0 = Math.min(a.x0, b.x0);
-        a.z0 = Math.min(a.z0, b.z0);
-        a.x1 = Math.max(a.x1, b.x1);
-        a.z1 = Math.max(a.z1, b.z1);
-        boxes.splice(j, 1);
-        merged = true;
-        break;
-      }
+  const touching = (i: number, from: number, to: number): number => {
+    const a = boxes[i];
+    for (let j = from; j < to; j++) {
+      const b = boxes[j];
+      if (a.x0 <= b.x1 && b.x0 <= a.x1 && a.z0 <= b.z1 && b.z0 <= a.z1) return j;
+    }
+    return -1;
+  };
+  const merge = (i: number, j: number): void => {
+    const a = boxes[i],
+      b = boxes[j];
+    a.x0 = Math.min(a.x0, b.x0);
+    a.z0 = Math.min(a.z0, b.z0);
+    a.x1 = Math.max(a.x1, b.x1);
+    a.z1 = Math.max(a.z1, b.z1);
+    boxes.splice(j, 1);
+  };
+  for (let i = 0; i < boxes.length; ) {
+    const later = touching(i, i + 1, boxes.length);
+    if (later < 0) {
+      i++;
+      continue;
+    }
+    merge(i, later);
+    // only the box that grew can touch an earlier one now
+    for (let earlier = touching(i, 0, i); earlier >= 0; earlier = touching(i, 0, i)) {
+      merge(earlier, i);
+      i = earlier;
+    }
   }
   return boxes;
 }

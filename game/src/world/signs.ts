@@ -1,4 +1,5 @@
 // Procedural texture atlas for prop signs: trail map, piste signs, street names, flags, banners.
+import { freeAfterUpload } from "../render/freeAfterUpload";
 import * as THREE from "three";
 import { rng } from "./util";
 
@@ -401,5 +402,6 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
+  freeAfterUpload(t);
   return { texture: t, rect };
 }

@@ -10,7 +10,7 @@
 // Run it on main twice first when in doubt: the two recordings of one build must match.
 import fs from "node:fs";
 import { chromium, webkit } from "playwright";
-import { GPU_ARGS, neutralQuery, waitTitle } from "./lib.mjs";
+import { GPU_ARGS, neutralQuery } from "./lib.mjs";
 
 const a = process.argv.slice(2);
 const opt = (k, d) => (a.includes(`--${k}`) ? a[a.indexOf(`--${k}`) + 1] : d);
@@ -26,10 +26,27 @@ if (pos.length !== (engines ? 1 : 2)) {
 }
 const tier = opt("tier", "low");
 
-// Differs between two loads of the same build: lifts and their cabins move with the clock, window people and tree impostors face the camera, the kota fire flickers.
-const ANIMATED = [/^Mesh:lift-carrier/, /^Mesh:chair-bubbles/, /^Mesh:venue-window-people/, /^Mesh:trees-impostor/, /^Mesh:xc-kota-fire/, /^Points:snowfall/];
+// Differs between two loads of the same build: only the near trees and lift carriers in view are picked, lifts and their cabins move with the clock, window people and tree impostors face the camera, the kota fire flickers.
+const ANIMATED = [
+  /^Mesh:lift-(carrier|drawn)/,
+  /^Mesh:trees-(seen|shade)/,
+  /^Mesh:chair-bubbles/,
+  /^Mesh:venue-window-people/,
+  /^Mesh:trees-impostor/,
+  /^Mesh:xc-kota-fire/,
+  /^Points:snowfall/,
+];
 const extraRe = opt("ignore", "") ? new RegExp(opt("ignore", "")) : null;
 const isAnimated = (p) => extraRe?.test(p) || ANIMATED.some((r) => r.test(p.split("/").pop().replace(/#\d+$/, "")));
+
+// A drawn frame picks trees and details by distance, so two loads of one build would differ.
+function stopBeforeFirstFrame() {
+  const info = console.info;
+  console.info = (...args) => {
+    if (args[0] === "[world] loaded") window.requestAnimationFrame = () => 0;
+    info(...args);
+  };
+}
 
 // metres
 const TOLERANCE = 0.05;
@@ -39,10 +56,11 @@ async function record(base, tag, engine = chromium) {
   try {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     await ctx.addInitScript((t) => localStorage.setItem("levisim.gfx", t), tier);
+    await ctx.addInitScript(stopBeforeFirstFrame);
     const page = await ctx.newPage();
     page.setDefaultTimeout(180000);
     await page.goto(`${base.replace(/\/$/, "")}/?debug${neutralQuery("")}`);
-    await waitTitle(page);
+    await page.waitForFunction(() => window.__levi?.world);
     const result = await page.evaluate((loose) => {
       const world = window.__levi.world;
       world.buildDeferred();
@@ -153,6 +171,7 @@ async function record(base, tag, engine = chromium) {
       };
       tex("ground.heightTex", world.ground.heightTex);
       tex("ground.detailTex", world.ground.detailTex);
+      for (const [name, u] of Object.entries(world.ground.uniforms)) if (u.value?.isTexture) tex(`ground.${name}`, u.value);
       world.root.traverse((o) => {
         for (const m of [o.material].flat()) if (m?.map && (o.name === "terrain" || /terrain|ground/i.test(o.name))) tex(`${o.name}.map`, m.map);
       });

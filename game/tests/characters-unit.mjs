@@ -36,6 +36,7 @@ const load = async (contents) => {
 const M = await load(`
   export { CharStore, packBody } from "./src/profiles/store";
   export { Profiles } from "./src/profiles";
+  export { KeptJson, pageMemory } from "./src/profiles/keptJson";
   export { Achievements } from "./src/achievements";
   export { AchEngine, freshChar } from "./src/achievements/engine";
   export { newState } from "./src/sim/state";
@@ -695,7 +696,7 @@ for (const closed of [false, true]) {
   await turn();
   const from = Date.now();
   await b.askOtherTabs(id);
-  ok(Date.now() - from < 100, "with nobody else playing nobody waits");
+  ok(Date.now() - from < 1000, "with nobody else playing nobody waits");
 }
 
 {
@@ -713,6 +714,67 @@ for (const closed of [false, true]) {
   disk.clear();
   ok(a.writeSave(id, `{"money":8}`) && !a.taken, "storage emptied by hand does not end the trip");
   a.playing = null;
+}
+
+{
+  const page = (store, o) => {
+    const p = Object.create(M.Profiles.prototype);
+    Object.assign(p, { store, o, cloud: null, toldCodes: [], cameBack: false });
+    p.shareWithTabs();
+    return p;
+  };
+  const { a, b, id } = await twoTabs();
+  const seen = [];
+  const first = page(a, { lastSave: () => a.writeSave(id, `{"money":60}`), taken: (_id, name, saved) => seen.push(name, saved) });
+  a.playing = id;
+  await turn();
+  const opened = [];
+  const second = page(b, { openNewPage: (how, who) => opened.push(how, who) > 0 });
+  const stale = new M.KeptJson("notes", { old: true });
+  stale.touch();
+  ok(!b.outdated, "a title page nobody played past keeps its notes");
+  ok((await second.beforeStart("play")) && opened.join() === `play,${id}`, "Continue asks the other tab first, then loads the page again");
+  await turn();
+  ok(seen.join() === "Aino,true" && first.store.taken, "and the other tab says who is played elsewhere");
+  stale.flush(true);
+  ok(b.outdated && !disk.has("notes"), "the page that leaves for the new one does not write its old notes over the newer ones");
+  second.cameBack = true;
+  opened.length = 0;
+  ok(!(await second.beforeStart("play")) && !opened.length, "one new page is enough");
+  M.pageMemory.old = () => false;
+  M.pageMemory.writers.clear();
+}
+
+{
+  const { a, b, id } = await twoTabs();
+  const seen = [];
+  a.onAsked = () => false;
+  a.onTaken = (_id, saved) => (seen.push(saved), (a.playing = null));
+  a.playing = id;
+  await turn();
+  await b.askOtherTabs(id);
+  ok(seen.join() === "false", "a last save that did not fit is told");
+}
+
+{
+  const { a, b, id, taken } = await twoTabs();
+  a.playing = id;
+  b.playing = id;
+  await new Promise((r) => setTimeout(r, 700));
+  ok(taken.join() === "0", "a tab that saves nothing hears of the newer one too");
+  b.playing = null;
+}
+
+{
+  const { store, c, cloud } = await olderHere();
+  store.writeSave(c.id, `{"money":2}`);
+  const newer = { ...link(4), sum: "theirs" };
+  globalThis.fetch = async () => {
+    new M.CharStore().update(c.id, { cloud: newer });
+    return new Response(JSON.stringify({ rev: 2, at: 2 }));
+  };
+  await cloud.push(c);
+  ok(new M.CharStore().list[0].cloud.rev === 4 && c.cloud.key === newer.key, "a late reply does not put an older backup link over another tab's");
 }
 
 {

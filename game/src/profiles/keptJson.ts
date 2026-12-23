@@ -6,10 +6,19 @@ export function readKept(key: string): unknown {
   }
 }
 
-/** What the page remembers beside the saves: written once more before another tab takes over, and never after. */
+/** What the page remembers beside the saves: written when a trip ends, and never once another tab has played on. */
 export const pageMemory = {
   old: (): boolean => false,
   writers: new Set<() => void>(),
+  write(): void {
+    for (const write of pageMemory.writers) {
+      try {
+        write();
+      } catch (e) {
+        console.warn("[profiles] a store could not be written", e);
+      }
+    }
+  },
 };
 
 export class KeptJson<D> {

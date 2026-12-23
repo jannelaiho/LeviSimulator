@@ -48,9 +48,9 @@ export interface ProfilesOptions {
   start: (fresh: boolean) => void;
   unsaved?: () => void;
   /** Another tab is about to play this character: the last chance to save. */
-  lastSave?: () => void;
+  lastSave?: () => boolean;
   /** Another tab plays this character now; nothing of this page is saved any more. */
-  taken?: (id: string, name: string) => void;
+  taken?: (id: string, name: string, saved: boolean) => void;
   needsNewPage?: (how: StartHow) => boolean;
   /** Leaves for a page that starts this trip by itself; false when it cannot. */
   openNewPage?: (how: StartHow, id: string) => boolean;
@@ -100,17 +100,23 @@ export class Profiles {
     this.creator = new Creator(document.body, this.preview);
     this.codes = new CodeDialog(document.body);
     this.cloud = new CloudSync({ store: this.store, extra: (id) => this.extra(id), adopt: (id, x) => this.adopt(id, x), noted: () => this.noted() });
-    pageMemory.old = () => this.store.taken;
-    this.store.onAsked = () => {
-      o.lastSave?.();
-      for (const write of pageMemory.writers) write();
-    };
-    this.store.onTaken = (id) => o.taken?.(id, this.store.list.find((c) => c.id === id)?.name ?? "This character");
+    this.shareWithTabs();
     this.online = o.titleSlot.querySelector<HTMLElement>(".net-title");
     this.wireTitleKeys();
     this.render();
     o.net.onOwnNick = (name) => this.ownNick(name);
     if (location.search.includes("debug")) Object.assign(window, { __leviProfiles: this });
+  }
+
+  private shareWithTabs(): void {
+    const { o, store } = this;
+    pageMemory.old = () => store.outdated;
+    store.onAsked = () => {
+      const saved = o.lastSave?.() ?? true;
+      pageMemory.write();
+      return saved;
+    };
+    store.onTaken = (id, saved) => o.taken?.(id, store.list.find((c) => c.id === id)?.name ?? "This character", saved);
   }
 
   carry(name: string, c: Carry): void {
@@ -319,6 +325,7 @@ export class Profiles {
   }
 
   toTitle(): void {
+    if (this.playing) pageMemory.write();
     this.playing = null;
     this.cameBack = false;
     this.named = "";

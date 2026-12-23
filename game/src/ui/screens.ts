@@ -39,10 +39,12 @@ export class LoadingScreen {
     this.o.querySelector(".err")!.textContent = msg;
     this.ways("Try again", on);
   }
-  playedElsewhere(name: string, on: { again(): void; title(): void }): void {
+  playedElsewhere(name: string, saved: boolean, on: { again(): void; title(): void }): void {
     this.o.classList.add("failed");
     this.o.querySelector(".msg")!.textContent = `${name} is being played in another tab.`;
-    this.o.querySelector(".status")!.textContent = "The trip goes on there.";
+    this.o.querySelector(".status")!.textContent = saved
+      ? "The trip goes on there."
+      : "The trip goes on there, without the last moments here: this browser had no room to save them.";
     this.o.querySelector(".plane")!.remove();
     this.ways("Play here instead", on);
   }

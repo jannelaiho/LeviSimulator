@@ -102,8 +102,9 @@ export class CharStore {
   private over = false;
   /** Each character's save as this page last read or wrote it. */
   private known = new Map<string, string | null>();
-  onAsked: (() => void) | null = null;
-  onTaken: ((id: string) => void) | null = null;
+  /** Returns whether the last save was kept. */
+  onAsked: (() => boolean) | null = null;
+  onTaken: ((id: string, saved: boolean) => void) | null = null;
   migrated = false;
 
   constructor() {
@@ -128,19 +129,30 @@ export class CharStore {
   }
   private handOver(): void {
     if (this.taken) return;
-    this.onAsked?.();
-    this.giveUp();
+    let saved = false;
+    try {
+      saved = this.onAsked?.() ?? true;
+    } finally {
+      this.giveUp(saved);
+    }
   }
-  private giveUp(): void {
+  private giveUp(saved = true): void {
     const id = this.here;
     if (this.over || !id) return;
     this.over = true;
     this.seat?.leave();
     // a save in the middle of a step may be what noticed it
-    queueMicrotask(() => this.onTaken?.(id));
+    queueMicrotask(() => this.onTaken?.(id, saved));
   }
   askOtherTabs(id: string): Promise<void> {
     return askTabsToLeave(id);
+  }
+  /** Whether what this page remembers beside the saves is older than what another tab wrote. */
+  get outdated(): boolean {
+    if (this.taken) return true;
+    if (this.here) return false;
+    this.refresh();
+    return this.idx.list.some((c) => this.playedElsewhere(c.id));
   }
   playedElsewhere(id: string): boolean {
     return this.readSave(id) !== (this.known.get(id) ?? null);

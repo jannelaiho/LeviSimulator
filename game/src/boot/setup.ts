@@ -68,10 +68,10 @@ const leaveTrip = (g: Game): void => {
 };
 
 /** The other tab has the newer trip by now, so both ways on load the page again. */
-const playedElsewhere = (g: Game, id: string, name: string): void => {
+const playedElsewhere = (g: Game, id: string, name: string, saved: boolean): void => {
   leaveTrip(g);
   g.net.client.stop();
-  new LoadingScreen("").playedElsewhere(name, {
+  new LoadingScreen("").playedElsewhere(name, saved, {
     again: async () => {
       new LoadingScreen();
       await g.profiles.store.askOtherTabs(id);
@@ -242,7 +242,7 @@ export function bootSystems(g: Game): void {
         kind: "bad",
       }),
     lastSave: () => saveGame(g),
-    taken: (id, name) => playedElsewhere(g, id, name),
+    taken: (id, name, saved) => playedElsewhere(g, id, name, saved),
     needsNewPage: (how) => needsNewPage(g.run, g.profiles.activeSave(), how),
     openNewPage,
     controls,

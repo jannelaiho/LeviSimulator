@@ -377,7 +377,6 @@ const CORNER_ANGLE = 0.45;
 const CORNER_V = 10;
 const SLOWEST_CORNER_V = 4.5;
 const CORNER_BRAKE = 2.2;
-/** Its wheels are still turned this far, in radians, while it is going round. */
 const ROUND_ANGLE = 0.12;
 const DRIVER_SEEN_M = 60;
 const BLUE_ON = new THREE.Color(0.3, 0.5, 4),

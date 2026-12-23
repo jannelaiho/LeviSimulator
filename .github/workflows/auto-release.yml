@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Its own job, so that a run with nothing to release never takes the place of a waiting draft release update.
+  # Its own job, so that a run with nothing to release does not wait for the draft release updates.
   pick:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -45,10 +45,10 @@ jobs:
     if: needs.pick.outputs.sha != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The draft release workflow edits the same draft.
+    # The draft release workflow edits the same draft. Both files say `queue: max`: without it a newer entry cancels the waiting one.
     concurrency:
       group: update-draft-release
-      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       actions: write
@@ -65,7 +65,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.pick.outputs.sha }}
-      # Main may have moved on since the released commit, and this run may have replaced a waiting draft update.
+      # Main may have moved on since the released commit.
       - name: Start the next draft release
         continue-on-error: true
         if: ${{ !cancelled() }}
@@ -92,8 +92,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # The runs belong to the workflow token, so GitHub mails nobody when one fails. A publish that a newer draft update replaced
-  # counts as cancelled and says nothing: the next check of main releases that commit too. A pick or deploy past its limit is a failure.
+  # The runs belong to the workflow token, so GitHub mails nobody when one fails. A job past its time limit counts as cancelled.
   report:
     needs: [pick, publish, deploy]
     if: ${{ always() && github.ref == 'refs/heads/main' }}
@@ -108,9 +107,8 @@ jobs:
         with:
           sparse-checkout: tools
           persist-credentials: false
-      - if: needs.publish.result != 'cancelled' || contains(needs.*.result, 'failure') || needs.deploy.result == 'cancelled'
-        run: sh tools/auto-release.sh report "$RESULT" --confirm
+      - run: sh tools/auto-release.sh report "$RESULT" --confirm
         env:
           GH_TOKEN: ${{ github.token }}
-          RESULT: ${{ (contains(needs.*.result, 'failure') || needs.pick.result == 'cancelled' || needs.deploy.result == 'cancelled') && 'fail' || 'pass' }}
+          RESULT: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && 'fail' || 'pass' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

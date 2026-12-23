@@ -13,6 +13,9 @@ export function changesLook(file, line) {
   return DRAWN.test(file) || PAINTS.test(line);
 }
 
+/** Whether `file` shapes the inside of rooms or the people at work there. */
+export const touchesRooms = (file) => /^(game\/src|places)\/(.*\/)?interiors\/|^game\/src\/art\/\w+\/rooms?\.ts$/.test(file);
+
 /** The first file of a unified diff without context whose changed lines can change looks. */
 export function fileThatChangesLooks(diff) {
   let file = "";

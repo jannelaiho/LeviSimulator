@@ -96,11 +96,13 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --only night --style painted      # som
 node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # any two commits, such as another pull request
 ```
 
-- The stops: `people` (seven outfits from close by), `street` (a car, a sign, houses), `yard` (a village yard
+- The stops: `people` (seven outfits from close by, someone with skis on the shoulder, someone with a snowboard and a backpack), `street` (a car, a sign, houses), `yard` (a village yard
   from above), `chairs` (a chairlift with hoods),
   `track` (snow, forest, the start of a ski track), `night` (the same people, lamp light, an owner who chases a thief),
   `sky` (the square under northern lights), `room` (a bar with guests), `low` (the street again, on low graphics) and `animals`
   (moose, reindeer, sled dog and fox, from the model gallery, not the game). Each stands for a fault that went live unseen.
+- A change to a file in an `interiors` folder or to a style's rooms adds four rooms from close by: `concert`, `club`, `kitchen` and
+  `counter` (from `rooms.html`, not the game; about 40 seconds more). `--only club` asks for one at any time.
 - Every row but `low` is on **high** graphics, what a computer with a graphics card gets; each heading says which. Low is switched on
   in the running game, as in Settings, so what the game leaves out only when it starts on low (Painted's lights under the eaves)
   still shows there.
@@ -271,7 +273,7 @@ check never has to play its way there. Each returns `true` or a short reason. Ot
 | `L.setup.hold("beer", 5)` | A drink in the hand, with that many sips |
 | `L.setup.gun("rifle", true)` | Owns a loaded gun and draws it (`false` holsters); rifle, shotgun, flaregun, pistol |
 | `L.setup.coop("group_photo", 2)` | Joined co-op group with two fake players standing near (needs the online room; it relays the fake roster, so use a local worker only) |
-| `L.setup.row(5, 0.7)` | Seven villagers in a row that far ahead and that far apart, in fixed outfits and jacket colours, facing the player |
+| `L.setup.row(5, 0.7)` | Seven villagers in a row that far ahead and that far apart, in fixed outfits and jacket colours, facing the player. A third argument `true` adds one with skis on the shoulder and one with a snowboard beside them |
 | `L.setup.chaser(4, 1)` | The owner of stolen skis, arms up, about to run after the player |
 | `L.setup.remote(4, 0, "Testi")` | A fake second player `dist` m ahead and `side` m across; `clearRemotes()` removes them |
 | `L.setup.bear(30)`, `L.setup.moose(30)` | A bear or moose that far away (forest only; a reason string if nothing fits) |

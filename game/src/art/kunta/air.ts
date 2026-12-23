@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { flatSparks, flatStreak } from "../burst";
+import { flatSparks } from "../burst";
 import type { ArtSkyFrame, ArtStyle } from "../hooks";
 import type { FlamePaint } from "../../world/flame";
 import { eventStrength } from "../northernLights";
@@ -232,18 +232,15 @@ export const inTheAir = {
     ),
   /** Printed dots, each in the nearest of the strip's own inks, with no pen line round them. */
   rocketSparks(m) {
-    flatSparks(m, `behind( ${ROCKET_SEEN} );\nfloat fleck = 0.5 * spark();\ngl_FragColor = vec4( sparkInk( vC ) * fleck, fleck );`, {
-      grow: 1.3,
-      least: 0.011,
+    flatSparks(m, `behind( ${ROCKET_SEEN} );\nfloat fleck = 0.5 * spark( 1.0 );\ngl_FragColor = vec4( sparkInk( vC ) * fleck, fleck );`, {
+      grow: 0.8,
+      least: 0.006,
       pars: SPARK_INK,
     });
     redraw(m, m.fragmentShader);
     asFleck(m);
   },
-  rocketStreaks(m) {
-    patched(m, "kunta-rocket-streaks", `behind( ${ROCKET_SEEN} );\n${flatStreak("gl_FragColor = vec4( sparkInk( hue ) * 0.5, 0.5 );")}`, SPARK_INK);
-    asFleck(m);
-  },
+  rocketStreaks: (m) => void (m.visible = false),
   /** A lamp is a small butter-coloured disc. */
   lampHalos(m) {
     const today = m.onBeforeCompile;

@@ -67,7 +67,7 @@ export async function enterSeeded(page, { phone = false } = {}) {
   await space("keyup");
   if (!begun) return false;
   await page.evaluate(() => window.__seed.pause());
-  // two jobs the game starts 3 to 4 s after loading keep the browser's clock: a GPU gets here before them
+  // jobs the game starts 1.5 to 4 s after loading go on in real time once begun: a GPU gets here before them
   if (!SOFTWARE) await page.waitForTimeout(5000);
   await page.evaluate((ms) => {
     // each try to reach the server ends in real time and draws a random number

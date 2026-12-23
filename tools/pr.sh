@@ -333,6 +333,7 @@ unit_state='did not run'
 e2e_state='did not run'
 retried=
 untested=
+overweight=
 
 summary() {
   say ''
@@ -342,6 +343,7 @@ summary() {
   say "E2E ($recorded_selection): $e2e_state"
   [ -z "$retried" ] || say "passed on retry: $retried"
   [ -z "$untested" ] || say "NOT TESTED (skipped): $untested"
+  [ -z "$overweight" ] || say "OVER A WEIGHT LIMIT (not held against this change; see docs/agent-testing.md): $overweight"
   say "record: $record_note"
   [ -z "$log" ] || say "full log: $log"
   say "$1"
@@ -405,7 +407,12 @@ if ! (cd "$root/game" && node tests/e2e/art-shaders.mjs --since "$base"); then
 fi
 
 say 'test:pr: weight of the game (draw calls, triangles, new objects, memory, download)'
-if ! (cd "$root/game" && node tests/e2e/weight.mjs --since "$base"); then
+weight_rc=0
+not_mine=$(mktemp)
+(cd "$root/game" && node tests/e2e/weight.mjs --since "$base" --not-mine "$not_mine") || weight_rc=$?
+overweight=$(paste -s -d'|' "$not_mine" | sed 's/|/ | /g')
+rm -f "$not_mine"
+if [ "$weight_rc" != 0 ]; then
   summary 'test:pr: weight of the game FAILED (see above)'
   exit 1
 fi

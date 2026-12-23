@@ -1,8 +1,10 @@
 import { defineFeature } from "../features/context";
-import { worldNow } from "../weather/runtime";
+import { worldMinutes } from "../net/worldClock";
 import { TIME_SCALE } from "../sim/state";
 
 const NEAR = 640;
+
+const debugOffsetMs = (): number => (window as { __leviClock?: { debugOffsetMs?: number } }).__leviClock?.debugOffsetMs ?? 0;
 
 export default defineFeature("trafficShare", {
   after: ["net"],
@@ -19,7 +21,7 @@ export default defineFeature("trafficShare", {
     // A trip's hour and weather come from world time at its start; t0 is clock seconds, not game time.
     traffic.gameAt = (t0) => {
       const s = ctx.state();
-      return s.clockShared ? worldNow(s, (t0 - handle.offset) * 1000) : s.time - (handle.clock() - t0) * TIME_SCALE;
+      return s.clockShared ? worldMinutes((t0 - handle.offset) * 1000 + debugOffsetMs()) : s.time - (handle.clock() - t0) * TIME_SCALE;
     };
     let first = true,
       wasShared = false,
@@ -27,7 +29,7 @@ export default defineFeature("trafficShare", {
       wasDbg = 0,
       wasOffset = 0;
     ctx.onFrame("afterRemotes", () => {
-      const dbg = (window as { __leviClock?: { debugOffsetMs?: number } }).__leviClock?.debugOffsetMs ?? 0;
+      const dbg = debugOffsetMs();
       const shared = !!ctx.state().clockShared,
         server = net.client.isOnline && net.remotes.clockKnown();
       if (shared !== wasShared || server !== wasServer || dbg !== wasDbg || handle.offset !== wasOffset) {

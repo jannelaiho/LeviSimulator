@@ -1,11 +1,12 @@
 // Fails when a change makes the game clearly heavier: draw calls, triangles, new objects a frame, textures and shapes held, and the
 // download, in fixed scenes against tests/weight-limits.json. Counts only, never times: a busy machine moves new objects and the drive a little, which `noise` in helpers/weights.mjs allows for.
-//   node tests/e2e/weight.mjs [--since <git ref>] [--main <git ref>]
+//   node tests/e2e/weight.mjs [--since <git ref>] [--main <git ref>] [--not-mine <file>]
 // With --since it runs only when a file that can change a count differs from that commit; test:pr runs it so.
-// Over a limit, it counts main too (--main, else where the branch left it): what main already had is told, not failed.
+// Over a limit, it counts main too (--main, else where the branch left it): what main already had is told, not failed,
+// and --not-mine writes it to a file, one count to a line, for the summary of test:pr.
 import "./helpers/softwareOnly.mjs";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { SourceMap } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,7 +14,7 @@ import { parseArgs } from "node:util";
 import { chromium, devices } from "playwright";
 import { preview } from "vite";
 import { filesOf, pack } from "../helpers/packed.mjs";
-import { canWeigh, explain, heavier, limitFor, loose, over, table, unwatched } from "../helpers/weights.mjs";
+import { canWeigh, explain, heavier, limitFor, loose, measured, over, table, unwatched, whyBroken } from "../helpers/weights.mjs";
 import { countGpu } from "./helpers/gpuHeld.mjs";
 import { leftMainAt } from "./helpers/leftMain.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
@@ -22,7 +23,7 @@ import { leaveOutDraws } from "./helpers/shaderWatch.mjs";
 import { doorFadeOver, enterVenue, leaveVenue } from "./helpers/venueStop.mjs";
 import { GPU_ARGS, neutralQuery, setClock, suppressDraws, waitTitle } from "./lib.mjs";
 
-const { values: opt } = parseArgs({ options: { since: { type: "string" }, main: { type: "string" } } });
+const { values: opt } = parseArgs({ options: { since: { type: "string" }, main: { type: "string" }, "not-mine": { type: "string" } } });
 const GAME = path.resolve(import.meta.dirname, "../..");
 const REPO = path.dirname(GAME);
 const FILE = "game/tests/weight-limits.json";
@@ -267,8 +268,8 @@ async function countOn(device, url, dist) {
     if (none.length) throw new Error(`nothing was counted for ${none.join(", ")}`);
     return { counts, lines };
   } catch (e) {
-    if (tooLong) throw new Error(`${device}: not done after ${LONGEST_MS / 1000} s`, { cause: e });
-    throw errors.length ? new Error(`the game threw errors, so it cannot be weighed: ${[...new Set(errors)].slice(0, 5).join("; ")}`, { cause: e }) : e;
+    const why = whyBroken({ errors, late: tooLong && `${device}: not done after ${LONGEST_MS / 1000} s` });
+    throw why ? new Error(why, { cause: e }) : e;
   } finally {
     clearTimeout(late);
     await browser.close();
@@ -355,6 +356,8 @@ try {
       console.log(`weight: main could not be counted, so every count over its limit is held against this change: ${e.message}`);
     }
   }
+  const notMine = high.filter((name) => !mine.includes(name));
+  if (opt["not-mine"]) writeFileSync(opt["not-mine"], notMine.map((name) => `${measured(name, { limits, counts, main })}\n`).join(""));
   for (const name of high) {
     const own = mine.includes(name);
     console.log(`weight: ${own ? "FAILED" : "main is over this limit already, not this change"}: ${explain(name, { limits, counts, main, text, file: FILE })}`);

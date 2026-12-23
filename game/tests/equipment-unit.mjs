@@ -94,14 +94,14 @@ skisOnShoulder(p);
 ok(!p.board && !p.boardCarry && p.skis === 2 && !p.poles, "switching to skis clears the snowboard and pole carry states");
 
 p = pose();
-equipmentPose(p, false, true, 0.1);
+equipmentPose(p, false, true, 0.1, 0, 0, false);
 ok(p.skis === 2 && !p.board, "putting skis on starts with the pair on the shoulder");
-equipmentPose(p, false, true, 0.8);
+equipmentPose(p, false, true, 0.8, 0, 0, false);
 ok(p.skis === 1 && p.poles, "putting skis on ends with the pair and poles on the feet");
 p = pose();
-equipmentPose(p, true, false, 0.1);
+equipmentPose(p, true, false, 0.1, 0, 0, false);
 ok(p.board && !p.boardCarry, "taking a snowboard off starts with it on the feet");
-equipmentPose(p, true, false, 0.8);
+equipmentPose(p, true, false, 0.8, 0, 0, false);
 ok(p.boardCarry && !p.board && p.skis === 0 && !p.poles, "taking a snowboard off ends with it under the arm");
 
 ok(near(equipmentBoardYaw(true, 0), 0) && near(equipmentBoardYaw(true, 1), BOARD_STANCE_YAW), "snowboard equip turns from travel to riding stance");

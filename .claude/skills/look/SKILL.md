@@ -168,11 +168,13 @@ sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@
 - The fell restaurant (`v22`) has its view out of the windows upstairs; `hour` picks day or night. The view is painted once, at the
   first tier asked for.
 - `--gfx high,low`, `--style <id>` (repeat for several), `--flags a,b`, `--size 800x450`, `--empty` (no people).
+- **As a phone builds it:** `--phone`. `--gfx low` alone draws a computer's room on low graphics; a phone also builds it with fewer sides and
+  leaves parts out. It draws on low unless `--gfx` says otherwise, works with `--before` and `--style`, and adds `-phone` to the file names.
 - **Before and after in one command:** `--before <commit>` (such as `origin/main`) also draws the same rooms from that
   commit, in a temporary checkout that is removed afterwards, and saves `sheet-<style>.png` with before on the left and
   after on the right. The working tree's dependencies are used for both.
 - The same command (same rooms, same order) gives the same picture, byte for byte on software WebGL, so a difference in a before and after pair is the change.
-- By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=kunta` (`people=0` for an empty room).
+- By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=kunta` (`people=0` for an empty room, `lowgfx=1` for a phone's).
 - It leaves out the player, the HUD, steam, the sauna's ice-hole water, a club's house lights at closing time and anything a feature adds to a room at run time. Check the final result once with `look.mjs --venue`.
 
 ## What a room costs: `room-cost.mjs`

@@ -45,11 +45,31 @@ export function boardUnderArm(p: Pose): void {
   p.poles = false;
   p.board = false;
   p.boardCarry = true;
+  p.boardLeft = false;
   p.shR = -0.04;
   p.elbowR = 0.16;
   p.armOutR = 0.2;
   p.twistR = 0;
   p.fistR = CARRY_FIST;
+}
+
+/** For a pose that needs the right arm and leaves the left one free. */
+export function boardUnderLeftArm(p: Pose): void {
+  if (!p.boardCarry) return;
+  p.boardLeft = true;
+  p.shL = -0.04;
+  p.elbowL = 0.16;
+  p.armOutL = 0.2;
+  p.twistL = 0;
+  p.fistL = CARRY_FIST;
+}
+
+/** Keeps a carried board under an arm that is not busy, and out of sight while both are. */
+export function holdBoard(p: Pose, rightBusy: boolean, leftBusy: boolean): void {
+  if (!p.boardCarry) return;
+  if (!rightBusy && !p.boardLeft) boardUnderArm(p);
+  else if (leftBusy) p.boardCarry = false;
+  else boardUnderLeftArm(p);
 }
 
 export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: number): void {

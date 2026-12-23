@@ -10,6 +10,7 @@ export {
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
   boardUnderArm,
+  holdBoard,
   bootsOnly,
   equipmentBoardYaw,
   equipmentPose,

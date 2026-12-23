@@ -9,6 +9,7 @@ export function polePose(p: Pose, ahead: number): void {
   p.twistL = p.twistR = 0;
   p.torsoPitch = Math.max(p.torsoPitch, 0.02) + 0.05;
   freeHandBusy(p);
+  p.boardCarry = false;
 }
 
 export function piecePose(p: Pose): void {
@@ -18,4 +19,5 @@ export function piecePose(p: Pose): void {
   p.twistL = p.twistR = 0.1;
   p.torsoPitch = -0.04;
   freeHandBusy(p);
+  p.boardCarry = false;
 }

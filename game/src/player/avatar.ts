@@ -1,7 +1,7 @@
 import { holdLoad, holdTool, loadPose } from "./loadPose";
 import type { Load } from "../npc/loads";
 import { localFightPose } from "../combat/localPose";
-import { gunPose, throwPose, type GunId } from "../combat/weapons";
+import { gunNeedsBothArms, gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
@@ -19,6 +19,7 @@ import {
   equipmentBoardYaw,
   equipmentPose,
   freeHandBusy,
+  holdBoard,
   gaitAir,
   gaitReset,
   gaitTrack,
@@ -230,6 +231,7 @@ export class Avatar {
       if (fought != null) {
         rate = fought;
         this.armsUsed = true;
+        t.boardCarry = false;
       }
     }
     if (fallen && this.fall) {
@@ -255,17 +257,21 @@ export class Avatar {
     const ht = t as HandPose;
     ht.held = 0;
     ht.heldTilt = 0;
+    let handAt = 0;
     if (!fallen) {
       const hr = this.hands?.(t, mode, p.yaw, em != null || !!p.clm || !!p.pee || (p.climb ?? 0) > 0.05 || h.busk > 0 || h.throwAt >= 0);
       if (hr != null) {
         rate = Math.max(rate, hr);
         freeHandBusy(t);
+        handAt = ht.heldL ? -1 : 1;
       }
     }
     if (em != null || h.busk > 0 || h.smoke || h.tool || p.pee || this.armsUsed) freeHandBusy(t);
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
     if (em == null && !this.armsUsed && !p.pee) holdLoad(t, this.loadCode);
     if (h.tool && !ht.held && !this.armsUsed && !p.pee) holdTool(t, h.tool);
+    if ((em != null && !t.boardLeft) || h.busk > 0 || p.pee) t.boardCarry = false;
+    holdBoard(t, h.cup || h.weapon || h.throwAt >= 0 || handAt > 0, h.smoke || this.loadCode !== 0 || handAt < 0);
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
       equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);
@@ -286,6 +292,8 @@ export class Avatar {
     this.pose.poles = t.poles;
     this.pose.board = t.board;
     this.pose.boardCarry = t.boardCarry;
+    this.pose.boardLeft = t.boardLeft;
+    this.pose.aloft = t.aloft;
     this.pose.sled = t.sled;
     this.pose.cup = t.cup;
     this.pose.shovel = t.shovel;
@@ -518,6 +526,7 @@ export class Avatar {
     }
     if (h.gun && h.weapon && !h.cup && (mode === "walk" || mode === "ski")) {
       gunPose(t, h.gun, h.aim, h.aimPitch + h.pitchAdj);
+      if (gunNeedsBothArms(h.gun, h.aim)) t.boardCarry = false;
       t.pelvisYaw += h.legYaw;
       t.torsoYaw += h.twist - h.legYaw;
     }

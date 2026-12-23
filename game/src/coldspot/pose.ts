@@ -1,3 +1,4 @@
+import { boardUnderLeftArm } from "../npc/equipment";
 import type { Pose } from "../npc/rig";
 
 export const COLD_EMOTE = 22;
@@ -8,5 +9,6 @@ export function thermometerPose(p: Pose): number {
   p.elbowR = 1.15;
   p.armOutR = 0.05;
   p.headPitch = 0.16;
+  boardUnderLeftArm(p);
   return RATE;
 }

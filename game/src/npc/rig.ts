@@ -153,6 +153,9 @@ export interface Pose {
   poles: boolean;
   board: boolean;
   boardCarry: boolean;
+  boardLeft: boolean;
+  /** Something else carries the body, so the feet leave the slope of the ground alone. */
+  aloft: boolean;
   sled: boolean;
   cup: boolean;
   badge: boolean;
@@ -282,6 +285,8 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
   poles: false,
   board: false,
   boardCarry: false,
+  boardLeft: false,
+  aloft: false,
   sled: false,
   cup: false,
   badge: false,
@@ -1701,7 +1706,10 @@ const SKI_HAND = new THREE.Vector3(0.2, 0.47, -0.22);
 const SKI_BASE = -0.13;
 const SKI_REST = -0.4;
 /** A carried snowboard lies along the hip on its edge, with the bindings outwards. */
-const BOARD_ON_EDGE = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0.1, -0.995), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -0.995, -0.1));
+const boardOnEdge = (side: number): THREE.Matrix4 =>
+  new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0.1, -0.995), new THREE.Vector3(side, 0, 0), new THREE.Vector3(0, -0.995 * side, -0.1 * side));
+const BOARD_ON_RIGHT = boardOnEdge(1);
+const BOARD_ON_LEFT = boardOnEdge(-1);
 const R0 = new THREE.Matrix4();
 const CM = new THREE.Matrix4();
 const BODY = newBodyFrame();
@@ -2058,7 +2066,7 @@ export class CharacterBatch {
       if (pose.stand > 0) this.ground(pose);
       this.put(PART.Board, pose.stand > 0 ? Dm : R, look.gear);
     } else if (pose.boardCarry) {
-      this.carriedBoard(look);
+      this.carriedBoard(look, pose.boardLeft);
     }
   }
 
@@ -2290,7 +2298,7 @@ export class CharacterBatch {
       if (pose.stand > 0) blendTo(Xm, Dm, pose.stand);
       this.put(PART.Board, Xm, look.gear);
     } else if (pose.boardCarry) {
-      this.carriedBoard(look);
+      this.carriedBoard(look, pose.boardLeft);
     }
     if (pose.sled) {
       loc(Xm, R0, 0, 0, 1.75, 0, 0, 0, "XYZ");
@@ -2323,9 +2331,10 @@ export class CharacterBatch {
     this.put(PART.Ski, Xm, look.gear);
   }
 
-  private carriedBoard(look: Look): void {
-    loc(Xm, Tm, 0.205 * look.bulk, 0.075, -0.02, 0, 0, 0.06, "XYZ");
-    Xm.multiply(BOARD_ON_EDGE);
+  private carriedBoard(look: Look, left: boolean): void {
+    const side = left ? -1 : 1;
+    loc(Xm, Tm, side * 0.205 * look.bulk, 0.075, -0.02, 0, 0, side * 0.06, "XYZ");
+    Xm.multiply(left ? BOARD_ON_LEFT : BOARD_ON_RIGHT);
     this.put(PART.Board, Xm, look.gear);
   }
 

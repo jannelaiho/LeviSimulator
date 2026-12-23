@@ -1,4 +1,4 @@
-import { CARRY_FIST } from "../npc/equipment";
+import { boardUnderLeftArm, CARRY_FIST } from "../npc/equipment";
 import type { Pose } from "../npc/rig";
 import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT, POSE_FIRST, poseOf, withPose } from "../net/protocol";
 import { CUT_TOP, GRIP_UP, SAW_EMOTE, SAW_FAR_EMOTE, sawPose, sawSlide } from "../fallentree/pose";
@@ -211,6 +211,7 @@ function wavePose(p: Pose, at: number): number {
   p.headPitch = -0.08;
   p.torsoRoll = -0.06;
   p.expr = at < 0.9 ? 1 : 2;
+  boardUnderLeftArm(p);
   return 16;
 }
 
@@ -229,6 +230,7 @@ function pointPose(p: Pose, at: number, aimPitch: number): number {
   p.elbowL = 1.7;
   p.twistL = 1.3;
   p.expr = 1;
+  boardUnderLeftArm(p);
   return 14;
 }
 
@@ -295,6 +297,7 @@ function facepalmPose(p: Pose, at: number): number {
   p.armOutL = 0.06;
   p.elbowL = 0.1;
   p.crouch = 0.03;
+  boardUnderLeftArm(p);
   return 12;
 }
 
@@ -334,6 +337,7 @@ function toastPose(p: Pose, at: number, cup: boolean): number {
   p.armOutL = 0.6;
   p.elbowL = 1.7;
   p.twistL = 1.3;
+  boardUnderLeftArm(p);
   return 14;
 }
 

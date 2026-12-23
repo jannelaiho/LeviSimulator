@@ -4,7 +4,7 @@ import { offSnow, overSnow } from "./ride";
 import { castOf, type Cast } from "./cast";
 import type { Look } from "../rigTypes";
 import { spring, type Spring } from "./spring";
-import { clamp } from "../../math.ts";
+import { clamp, smooth } from "../../math.ts";
 import { feelGround, newFooting, standOnSlope, type Footing, type GroundAt } from "./footing";
 import type { FlightAt } from "./steps";
 
@@ -33,6 +33,8 @@ interface State extends Motion {
   jolt: Spring;
   swing: number;
   rest: number;
+  /** 1 on the ground, 0 for somebody who is carried. */
+  grounded: number;
   footing: Footing;
 }
 
@@ -69,6 +71,7 @@ function stateOf(states: Motions, look: Look, src: Pose, time: number): State {
       jolt: { x: 0, v: 0 },
       swing: 0,
       rest: resting(src),
+      grounded: src.aloft ? 0 : 1,
       footing: newFooting(),
     };
     states.set(look, s);
@@ -98,12 +101,15 @@ export function moved(states: Motions, src: Pose, look: Look, time: number, spot
   drawn.set(src, s);
   s.rest += clamp(resting(src) - s.rest, -dt * 7, dt * 4);
 
+  s.grounded += clamp((src.aloft ? 0 : 1) - s.grounded, -dt * 8, dt * 8);
+
   s.raiseL = raised(p.shL);
   s.raiseR = raised(p.shR);
 
   const seed = look.seed ?? 0.37;
   const riding = p.stand > 0.5 && (p.board || p.skis === 1);
-  const upright = Math.abs(p.rootPitch) < 0.6 && Math.abs(p.rootRoll) < 0.9 && !p.xc && (riding ? !p.board : p.hipL + p.hipR < 1.8 && !p.board);
+  const level = Math.abs(p.rootPitch) < 0.6 && Math.abs(p.rootRoll) < 0.9 && !p.xc && !p.board;
+  const upright = level && (riding || p.hipL + p.hipR < 1.8);
   const skiing = upright && p.skis === 1;
   if (riding) overSnow(s, p, dt);
   else offSnow(s);
@@ -121,7 +127,11 @@ export function moved(states: Motions, src: Pose, look: Look, time: number, spot
   if (spot) feelGround(s.footing, spot.groundAt, spot.x, spot.y, spot.z, spot.yaw, dt, spot.flightAt, spot.scale);
   spring(s.trail, s.weight.x * 0.16 - s.roll.x * 0.5, 9, 0.22, dt);
   spring(s.jolt, s.nod.x, 12, 0.25, dt);
-  if (!upright) return s;
+  const onFeet = level && !riding && p.skis !== 1 ? s.grounded * (1 - smooth(clamp((p.hipL + p.hipR - 1.6) / 0.6, 0, 1))) : 0;
+  if (!upright) {
+    if (spot) stepOnSlope(s, p, walking, onFeet);
+    return s;
+  }
   s.sway = clamp(s.trail.x, -0.5, 0.5);
   s.bounce = clamp(s.jolt.x - s.nod.x, -0.5, 0.5);
 
@@ -137,18 +147,31 @@ export function moved(states: Motions, src: Pose, look: Look, time: number, spot
   if (c.stance && s.rest > 0) setArms(p, STANCES[c.stance], s.rest);
   if (walking > 0) walk(s, p, walking, 1 - armsBusy);
   if (standing > 0) stand(s, p, standing, time, seed);
-  if (src.skis === 2 || src.boardCarry) {
+  if (src.boardCarry && src.boardLeft) {
+    p.shL = src.shL;
+    p.elbowL = src.elbowL;
+    p.armOutL = src.armOutL;
+    p.twistL = src.twistL;
+  } else if (src.skis === 2 || src.boardCarry) {
     p.shR = src.shR;
     p.elbowR = src.elbowR;
     p.armOutR = src.armOutR;
     p.twistR = src.twistR;
   }
   if (skiing) ski(s, p, time, seed);
-  else if (spot) {
-    standOnSlope(p, s.footing, walking);
-    s.footRoll = Math.atan(s.footing.right) - p.rootRoll;
-  }
+  else if (spot) stepOnSlope(s, p, walking, onFeet);
   return s;
+}
+
+const SLOPE_KEYS = ["crouch", "hipL", "hipR", "kneeL", "kneeR", "footPitch", "torsoPitch", "headPitch"] as const;
+const flat = new Float64Array(SLOPE_KEYS.length);
+
+function stepOnSlope(s: State, p: Pose, walking: number, k: number): void {
+  if (k <= 0) return;
+  for (let i = 0; i < flat.length; i++) flat[i] = p[SLOPE_KEYS[i]];
+  standOnSlope(p, s.footing, walking);
+  for (let i = 0; i < flat.length; i++) p[SLOPE_KEYS[i]] = flat[i] + (p[SLOPE_KEYS[i]] - flat[i]) * k;
+  s.footRoll = (Math.atan(s.footing.right) - p.rootRoll) * k;
 }
 
 /** 1 for a pose with both thighs out in front, as on a chair, down to 0 for one that stands, walks or skis. */

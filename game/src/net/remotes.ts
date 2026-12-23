@@ -13,6 +13,7 @@ import {
   BOARD_STANCE_YAW,
   buttPose,
   boardUnderArm,
+  holdBoard,
   bootsOnly,
   freeHandBusy,
   boardPose,
@@ -50,7 +51,7 @@ import { SkiSlope, type Flight } from "../npc/skiSlope";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
-import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
+import { THROW_TOTAL, gunNeedsBothArms, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "../player/ridePose";
 import { CAR_LIFT, leanWith, seatAt, type Seated, seatUpOf } from "../player/vehicleSeat";
 import type { VehicleKind } from "../sim/driveTypes";
@@ -948,6 +949,7 @@ export class RemotePlayer {
         const shooting = performance.now() / 1000 < this.aimUntil;
         const aiming = shooting || wb.aiming;
         gunPose(tp, wb.id, aiming ? 1 : 0, shooting ? this.aimPitch : 0);
+        if (gunNeedsBothArms(wb.id, aiming ? 1 : 0)) tp.boardCarry = false;
         if (aiming) {
           const bodyYaw = s.yaw + (flags & F.board && mode === "ski" && !butt ? BOARD_STANCE_YAW : 0);
           tp.torsoYaw += lerpAngle(bodyYaw, wb.aiming ? s.yaw : this.aimYaw, 1) - bodyYaw;
@@ -1106,6 +1108,9 @@ export class RemotePlayer {
     const handsFree = !fr.fallen && !fr.fightOn && !fr.armsUsed && !fr.armed && !throwing && !climbing && fr.mounted == null;
     const load = mode === "walk" && handsFree && !(flags & F.seated) ? loadOfEmote(emoteFromBits(flags)) : null;
     if (load) holdLoad(tp, loadPose(tp, load, this.look.bulk));
+    const emoting = mode === "walk" && isEmoting(flags) && !loadOfEmote(emoteFromBits(flags));
+    if (fr.fightOn || climbing || (emoting && !tp.boardLeft)) tp.boardCarry = false;
+    holdBoard(tp, fr.armed || throwing || (flags & F.cup) !== 0 || (handling && !tph.heldL), !!load || (handling && !!tph.heldL));
     if (handling || fr.fightOn || fr.armsUsed || throwing || climbing || fr.mounted != null || isEmoting(flags)) freeHandBusy(tp);
     const equipmentActive = this.equipmentT < 1;
     fr.equipmentActive = equipmentActive;
@@ -1129,6 +1134,8 @@ export class RemotePlayer {
     this.pose.shovel = tp.shovel;
     this.pose.board = tp.board;
     this.pose.boardCarry = tp.boardCarry;
+    this.pose.boardLeft = tp.boardLeft;
+    this.pose.aloft = tp.aloft;
     this.pose.cup = tp.cup;
     this.pose.expr = tp.expr;
     this.pose.xc = tp.xc;

@@ -105,8 +105,8 @@ for (const mode of ["walk", "ski"]) {
   let now = performance.now();
   performance.now = () => now;
   r = remotes.add(2, "x", look);
-  const arm = (bits) => {
-    for (let i = 0; i < 30; i++) {
+  const arm = (bits, steps = 30) => {
+    for (let i = 0; i < steps; i++) {
       now += 100;
       remotes.ingest(now, [[2, 0, 0, 0, -1000, 0, M.MODES.indexOf(mode), 0, 0, F_GROUNDED | bits, 0, 0, 0, 0, ""]], 1);
       remotes.update(0.1, 1, cam, 12, false);
@@ -125,9 +125,31 @@ for (const mode of ["walk", "ski"]) {
     const high = shoulder();
     arm(M.weaponToBits(id, false));
     ok(high > low + 0.4 && Math.abs(shoulder() - low) < 0.05, `${mode}: a friend's ${id} goes up while they aim, and down after`);
-    r.aimUntil = now / 1000 + 1.6;
-    arm(M.weaponToBits(id, false));
-    ok(Math.abs(shoulder() - low) < 0.05, `${mode}: after a shot from an older game the ${id} comes down by itself`);
+    const settled = (bits, steps = 30) => (arm(bits, steps), [r.drawnPose.shR, r.drawnPose.torsoYaw, r.drawnPose.headPitch]);
+    const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 0.05);
+    const held = M.weaponToBits(id, false);
+    const aimed = M.weaponToBits(id, false, true);
+    const clean = settled(aimed);
+    arm(held);
+    const shoot = () => ((r.aimUntil = now / 1000 + 1.6), (r.aimYaw = 0.8), (r.aimPitch = 0.5));
+    shoot();
+    const shot = settled(held, 10);
+    ok(shot[0] > low + 0.4 && shot[1] - clean[1] > 0.6, `${mode}: a shot from an older game brings the ${id} up, turned the way it went`);
+    arm(held);
+    ok(Math.abs(shoulder() - low) < 0.05, `${mode}: and the ${id} comes down by itself`);
+    ok(same(settled(aimed), clean), `${mode}: the next aim is level and straight ahead, not where the last shot went`);
+    shoot();
+    const firing = settled(aimed, 10);
+    ok(
+      Math.abs(firing[1] - clean[1]) < 0.05 && Math.abs(firing[2] - clean[2]) > 0.1,
+      `${mode}: a shot while aiming tilts the ${id}, which still points where the friend faces`,
+    );
+    ok(Math.abs(settled(held, 5)[0] - low) < 0.1, `${mode}: letting go right after a shot brings the ${id} down at once`);
+    if (mode === "ski" && id === "rifle") {
+      const turn = settled(aimed | M.F.board)[1] - clean[1];
+      ok(Math.abs(turn) > 1.3 && Math.abs(turn) < 1.8, "a snowboarder turns from the board to aim ahead");
+      arm(held);
+    }
   }
   performance.now = real;
 }

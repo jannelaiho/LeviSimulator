@@ -499,6 +499,7 @@ export class RemotePlayer {
   aimUntil = 0;
   aimPitch = 0;
   aimYaw = 0;
+  private aimSeen = false;
   private throwT0 = -1;
   private throwSeen = false;
   get drawnPose(): Pose {
@@ -904,13 +905,14 @@ export class RemotePlayer {
       tp.elbowR = 1.15;
       tp.armOutR = 0.25;
       if (isGun(wb.id)) {
+        if (this.aimSeen && !wb.aiming) this.aimUntil = 0;
+        this.aimSeen = wb.aiming;
         const shooting = performance.now() / 1000 < this.aimUntil;
         const aiming = shooting || wb.aiming;
-        if (!aiming) this.aimPitch = 0;
-        gunPose(tp, wb.id, aiming ? 1 : 0, this.aimPitch);
+        gunPose(tp, wb.id, aiming ? 1 : 0, shooting ? this.aimPitch : 0);
         if (aiming) {
           const bodyYaw = s.yaw + (flags & F.board && mode === "ski" && !butt ? BOARD_STANCE_YAW : 0);
-          tp.torsoYaw += lerpAngle(bodyYaw, shooting ? this.aimYaw : s.yaw, 1) - bodyYaw;
+          tp.torsoYaw += lerpAngle(bodyYaw, wb.aiming ? s.yaw : this.aimYaw, 1) - bodyYaw;
         }
       }
     }

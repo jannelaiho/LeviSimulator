@@ -9,6 +9,13 @@ import { VILLAGE_SQUARE } from "../../../game/src/sim/hopSpots";
 import { makeUfo } from "../../../game/src/ufo/model";
 import { canFrame, PHOTO_RANGE, ufoAt, ufoDrift, type Sighting } from "../../../game/src/ufo/rules";
 import { inSight } from "../../../game/src/ufo/sight";
+import { deed } from "../../../game/src/sim/deeds";
+
+declare module "../../../game/src/sim/deeds" {
+  interface Deeds {
+    ufo: true;
+  }
+}
 
 declare module "../../../game/src/features/context" {
   interface Handles {
@@ -211,6 +218,7 @@ export default defineFeature("ufo", {
         run: () => {
           if (!ufo.canPhoto()) return false;
           ufo.markPhotographed();
+          deed(ctx.state(), "ufo");
           ctx.push({ type: "crime", cmd: { a: "gain", amount: REWARD, text: PHOTO_LINE, kind: "good" } });
           phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
         },

@@ -166,6 +166,7 @@ check never has to play its way there. Each returns `true` or a short reason. Ot
 |---|---|
 | `L.setup.app("feed")` | A phone app by id: home, feed, quests, friends, selfie, taxi, ski, scores, tours, achv, guide, cabins, extra |
 | `L.setup.postSheet()` | The Frostagram post sheet over the game with a test photo (needs the online room) |
+| `L.setup.post("caption")` | Posts that photo to the feed (local worker only) |
 | `L.setup.gun("rifle", true)` | Owns a loaded gun and draws it (`false` holsters); rifle, shotgun, flaregun, pistol |
 | `L.setup.coop("group_photo", 2)` | Joined co-op group with two fake players standing near (needs the online room; it relays the fake roster, so use a local worker only) |
 | `L.setup.remote(4, 0, "Testi")` | A fake second player `dist` m ahead and `side` m across; `clearRemotes()` removes them |

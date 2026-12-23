@@ -86,16 +86,6 @@ for (const d of ACHIEVEMENTS) {
 }
 export const METRICS = new Set(BY_METRIC.keys());
 
-export const TOAST_KEYS: [string, string][] = [
-  ["You got hit by the ski bus", "t:bus"],
-  ["You're now corduroy", "t:groomer"],
-  [" ran you over!", "t:pvp_car"],
-  ["Ping sent", "t:ping"],
-  ["Party's better together", "t:together"],
-  ["Photographic evidence", "t:yeti"],
-  ["UFO on camera", "t:ufo"],
-];
-
 export class AchEngine {
   private dirty = new Set<string>();
   unsaved = false;
@@ -409,10 +399,6 @@ export class AchEngine {
     } else if (e.k === "best") this.max("fg_best", Number(e.n));
     else if (e.k === "likeIn") this.add("fg_likes_in", 1);
     else if (e.k === "liked" && Number.isInteger(e.id)) this.put("fg_liked", String(e.id));
-  }
-
-  toast(text: string): void {
-    for (const [k, m] of TOAST_KEYS) if (text.includes(k)) this.flag(m);
   }
 
   evaluate(quiet = false): Grant[] {

@@ -45,7 +45,7 @@ const rig = (shoo) => {
   const herd = new Reindeer(world, 7);
   const c = { dt: DT, px: 1e6, pz: 1e6, bodies: [], obstacles: [] };
   const npcs = {
-    traffic: { props: [], solids: [], herd: [], kindFootprint: () => [1.28, 6.5, 6.1] },
+    traffic: { props: [], solids: [], herd: [], fixed: [], carFoot: () => null, kindFootprint: () => [1.28, 6.5, 6.1] },
     bodies: c.bodies,
     bubbles: { say: (t) => said.push(t) },
     rideDeer: shoo ? herd : { anyNear: () => false, makeWay: () => false },

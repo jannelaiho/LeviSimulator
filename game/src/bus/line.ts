@@ -3,9 +3,11 @@ import type { SimInput, SimState } from "../sim";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { PropVehicle } from "../npc/vehicles";
+import type { Body } from "../npc/common";
 import type { Net } from "../net";
 import { PEOPLE, registerAction, PRIORITY } from "../player/actions";
 import { seatsNear } from "../world/seats";
+import { DetourPlanner, noDetour, PERSON, RAMP_MIN, rampFor, STAND_OFF_M, STANDS, type Detour, type Foot, type Zone } from "./detour";
 import { AXLE_F, AXLE_R, buildLine, DOOR_Z, DWELL, pathAt, timetable, type BusLineRoute, type StopSpot } from "./route";
 import { isVirtualStop, stopKerb } from "../world/busStopKerb";
 import { aboardBus, joinKindOf, JK, JOIN_TAG, JOIN_TAG_MASK } from "./wire";
@@ -53,6 +55,16 @@ interface Coach {
   onTime: boolean;
   blockedT: number;
   skipped: number;
+  /** The coach it waits for, when nothing else is nearer. */
+  waitsFor: Coach | null;
+  detour: Detour;
+  zone: Zone;
+  /** Metres to what stands in its way, Infinity for none. */
+  standing: number;
+  planT: number;
+  backT: number;
+  /** How far along the line it backs up to, NaN when it does not. */
+  backTo: number;
   x: number;
   y: number;
   z: number;
@@ -103,6 +115,28 @@ const DEER_LOOK_M = 96;
 const DEER_STEP_M = 8;
 const DEER_SIDE_M = 2;
 
+const LOOK_M = 60;
+const PEOPLE_LOOK_M = 50;
+const ROOM_M = STAND_OFF_M - 2.2;
+const PLAN_S = 0.5;
+const CAR_STANDS_S = 15;
+const ONCOMING_M = 50;
+const BACK_AFTER_S = 3;
+const BACK_V = 1.2;
+const PERSON_FOOT: Foot = [0.3, 0.3, 0.3];
+const CAR_FOOT: Foot = [1, 1.2, 1.2];
+const LYING_FOOT: Foot = [0.8, 0.8, 0.8];
+
+interface RoadBody extends Body {
+  v?: number;
+  stopT?: number;
+  wreck?: { vx: number; vz: number } | null;
+  dead?: boolean;
+  crash?: { phase: string } | null;
+}
+const lies = (b: RoadBody) => !!b.dead || b.crash?.phase === "stun";
+const standsCar = (b: RoadBody) => (b.wreck ? Math.hypot(b.wreck.vx, b.wreck.vz) < 0.3 : (b.stopT ?? 0) > CAR_STANDS_S);
+
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const oncoming = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 2.2;
 
@@ -120,6 +154,8 @@ function aheadCheck(x: number, z: number, r: number): void {
 export class BusLine {
   route: BusLineRoute | null = null;
   private built = false;
+  private planner: DetourPlanner | null = null;
+  private readonly trial = noDetour();
   readonly coaches: Coach[] = [];
   ride: Ride | null = null;
   private pendingBoard: { ci: number } | null = null;
@@ -144,7 +180,29 @@ export class BusLine {
         box: this.box,
       };
       o.npcs.traffic.props.push(prop);
-      this.coaches.push({ prop, s: 0, v: 0, init: false, hold: 0, hit: 0, door: -1, onTime: true, blockedT: 0, skipped: -1, x: 0, y: 0, z: 0, yaw: 0 });
+      this.coaches.push({
+        prop,
+        s: 0,
+        v: 0,
+        init: false,
+        hold: 0,
+        hit: 0,
+        door: -1,
+        onTime: true,
+        blockedT: 0,
+        skipped: -1,
+        waitsFor: null,
+        detour: noDetour(),
+        zone: { x: 0, z: 0, yaw: 0, box: [0, 0, 0] },
+        standing: Infinity,
+        planT: 0,
+        backT: 0,
+        backTo: NaN,
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+      });
     }
     this.actions();
     remoteSeat.at = (id, s) => this.seatRemote(id, s);
@@ -218,6 +276,8 @@ export class BusLine {
     }
     try {
       this.route = buildLine(roads, stops);
+      const w = this.o.world;
+      if (this.route) this.planner = new DetourPlanner(this.route, this.box, (x, z) => w.isOnRoad(x, z) && !w.isOnPath?.(x, z));
     } catch (e) {
       console.warn("[join] bus line", e);
       this.route = null;
@@ -256,23 +316,13 @@ export class BusLine {
   }
 
   private pose(c: Coach): void {
-    const L = this.route!,
-      w = this.o.world;
-    const sw = ((c.s % L.total) + L.total) % L.total;
-    pathAt(L.pts, L.cum, sw + AXLE_F, o4);
-    const fx = o4[0],
-      fz = o4[1];
-    pathAt(L.pts, L.cum, sw - AXLE_R, o4);
-    const rx = o4[0],
-      rz = o4[1];
-    let dx = fx - rx,
-      dz = fz - rz;
-    const l = Math.hypot(dx, dz) || 1;
-    dx /= l;
-    dz /= l;
-    const k = AXLE_R / (AXLE_F + AXLE_R);
-    c.x = rx + (fx - rx) * k;
-    c.z = rz + (fz - rz) * k;
+    const w = this.o.world,
+      p = this.planner!.pose(c.s, c.detour);
+    const dx = p.fx,
+      dz = p.fz,
+      k = AXLE_R / (AXLE_F + AXLE_R);
+    c.x = p.x;
+    c.z = p.z;
     c.yaw = yawOf(dx, dz);
     const hf = w.heightAt(c.x + dx * AXLE_F, c.z + dz * AXLE_F),
       hr = w.heightAt(c.x - dx * AXLE_R, c.z - dz * AXLE_R);
@@ -303,10 +353,10 @@ export class BusLine {
     const total = this.route!.total;
     if (mod(q.s - c.s, total) < COACH_LOOK_M) return true;
     if (mod(c.s - q.s, total) < COACH_LOOK_M || oncoming(q.yaw, c.yaw)) return false;
-    return q.blockedT < 1 || this.coaches.indexOf(c) > this.coaches.indexOf(q);
+    return q.blockedT < 1 || q.waitsFor !== c || this.coaches.indexOf(c) > this.coaches.indexOf(q);
   }
 
-  private freeAhead(c: Coach, s: SimState): number {
+  private freeAhead(c: Coach, s: SimState, el = 0): number {
     ahead.fx = -Math.sin(c.yaw);
     ahead.fz = -Math.cos(c.yaw);
     ahead.hw = this.box[0];
@@ -322,19 +372,133 @@ export class BusLine {
       if (aboardBus(q)) continue;
       aheadCheck(q.x, q.z, q.mode === "drive" ? 1.2 : 0.45);
     }
-    for (const b of this.o.npcs.bodies) {
-      if (Math.abs(b.x - c.x) > 50 || Math.abs(b.z - c.z) > 50) continue;
+    for (const b of this.o.npcs.bodies as readonly RoadBody[]) {
+      if (Math.abs(b.x - c.x) > PEOPLE_LOOK_M || Math.abs(b.z - c.z) > PEOPLE_LOOK_M || lies(b) || this.o.npcs.traffic.carFoot(b)) continue;
       if (b.r > 1.2 || b.role === "driver") {
-        const bv = (b as { v?: number }).v ?? 0;
-        if (bv > 0.3 && oncoming(b.yaw, c.yaw)) continue;
+        if ((b.v ?? 0) > 0.3 && oncoming(b.yaw, c.yaw)) continue;
         aheadCheck(b.x, b.z, 2.4);
       } else aheadCheck(b.x, b.z, 0.3);
     }
-    for (const q of this.o.npcs.traffic.solids) aheadCheck(q.x, q.z, 1.2);
     const herd = this.o.npcs.traffic.herd;
     for (let i = 0; i < herd.length; i += 2) aheadCheck(herd[i], herd[i + 1], 0.3);
-    for (const q of this.coaches) if (q !== c && q.prop.active && this.givesWay(c, q)) aheadCheck(q.x, q.z, 6.2);
+    ahead.free = Math.min(ahead.free, this.laneFree(c, s, el));
+    c.waitsFor = null;
+    for (const q of this.coaches) {
+      if (q === c || !q.prop.active || !this.givesWay(c, q)) continue;
+      const before = ahead.free;
+      aheadCheck(q.x, q.z, 6.2);
+      if (ahead.free < before) c.waitsFor = q;
+    }
     return ahead.free;
+  }
+
+  private note(x: number, z: number, yaw: number, foot: Foot, flags: number): void {
+    if (Math.abs(x - ahead.x) > LOOK_M + 20 || Math.abs(z - ahead.z) > LOOK_M + 20) return;
+    this.planner!.add(x, z, yaw, foot, flags, (x - ahead.x) * ahead.fx + (z - ahead.z) * ahead.fz - ahead.nose < -1.2);
+  }
+
+  /** Tells the planner of everything the coach could touch. Vehicles go first: its list can fill up. */
+  private lookAround(c: Coach, s: SimState): void {
+    const T = this.o.npcs.traffic,
+      p = s.player,
+      bodies = this.o.npcs.bodies as readonly RoadBody[],
+      swerving = c.detour.off !== 0;
+    this.planner!.clear();
+    for (const b of bodies) {
+      const foot = T.carFoot(b);
+      if (foot) {
+        if (!swerving && (b.v ?? 0) > 0.3 && oncoming(b.yaw, c.yaw)) continue;
+        this.note(b.x, b.z, b.yaw, foot, standsCar(b) ? STANDS : 0);
+      } else if (lies(b)) this.note(b.x, b.z, b.yaw, LYING_FOOT, STANDS);
+    }
+    for (const q of T.solids) {
+      if (Math.abs(q.x - ahead.x) > LOOK_M + 20 || Math.abs(q.z - ahead.z) > LOOK_M + 20) continue;
+      const mine = p.mode === "drive" && Math.hypot(q.x - p.x, q.z - p.z) < 2;
+      this.note(q.x, q.z, q.yaw, T.kindFootprint(q.kind, q.color), !mine && Math.abs(q.speed ?? 0) < 0.1 ? STANDS : 0);
+    }
+    for (const q of this.coaches) {
+      if (q === c || !q.prop.active) continue;
+      if (q.detour.off && oncoming(q.zone.yaw, c.yaw)) this.note(q.zone.x, q.zone.z, q.zone.yaw, q.zone.box, 0);
+      this.note(q.x, q.z, q.yaw, this.box, PERSON);
+    }
+    if (!s.interior && !this.ride && p.mode !== "inside" && p.mode !== "lift" && !p.perch) this.note(p.x, p.z, 0, PERSON_FOOT, PERSON);
+    for (let i = 0, rl = this.o.net?.remotes.list; rl && i < rl.length; i++) {
+      const q = rl[i].cur;
+      if (q && !q.interior && !aboardBus(q)) this.note(q.x, q.z, q.yaw, q.mode === "drive" ? CAR_FOOT : PERSON_FOOT, PERSON);
+    }
+    for (let i = 0; i < T.fixed.length; i += 2) this.note(T.fixed[i], T.fixed[i + 1], 0, LYING_FOOT, PERSON);
+    for (let i = 0; i < T.herd.length; i += 2) this.note(T.herd[i], T.herd[i + 1], 0, PERSON_FOOT, PERSON);
+    for (const b of bodies) if (!lies(b) && !T.carFoot(b)) this.note(b.x, b.z, b.yaw, PERSON_FOOT, PERSON);
+  }
+
+  private meets(c: Coach, x: number, z: number, yaw: number, v: number, reach: number): boolean {
+    return Math.abs(v) >= 0.3 && this.planner!.meets(c.s + ahead.nose, x, z, yaw, reach);
+  }
+
+  private oncomingWithin(c: Coach, s: SimState, reach: number): boolean {
+    const T = this.o.npcs.traffic,
+      p = s.player;
+    for (const b of this.o.npcs.bodies as readonly RoadBody[]) if (T.carFoot(b) && this.meets(c, b.x, b.z, b.yaw, b.v ?? 0, reach)) return true;
+    for (const q of this.coaches) if (q !== c && q.prop.active && this.meets(c, q.x, q.z, q.yaw, 1, reach)) return true;
+    if (p.mode === "drive" && this.meets(c, p.x, p.z, p.yaw, p.speed, reach)) return true;
+    for (let i = 0, rl = this.o.net?.remotes.list; rl && i < rl.length; i++) {
+      const q = rl[i].cur;
+      if (q?.mode === "drive" && !q.interior && this.meets(c, q.x, q.z, q.yaw, q.speed, reach)) return true;
+    }
+    return false;
+  }
+
+  /** Metres of clear road for the coach's own shape. Starts a detour when something stands in the lane and there is a way round. */
+  private laneFree(c: Coach, s: SimState, el: number): number {
+    const D = this.planner!;
+    this.lookAround(c, s);
+    if (c.detour.off && c.s - AXLE_R > c.detour.back + c.detour.rampOut) this.endDetour(c);
+    const free = D.free(c.s, c.detour, LOOK_M);
+    c.standing = D.metStanding ? free : Infinity;
+    c.planT -= el;
+    if (!D.metStanding) return free;
+    if (c.detour.off || free > rampFor(c.v) + c.v * 1.5 + ROOM_M) return free;
+    if (free >= RAMP_MIN && c.planT <= 0) {
+      c.planT = PLAN_S;
+      if (!this.oncomingWithin(c, s, free + ONCOMING_M) && D.plan(c.s, free, c.v, c.detour)) {
+        D.zone(c.detour, c.zone);
+        c.prop.passing = c.zone;
+        c.backTo = NaN;
+        c.standing = Infinity;
+        return D.free(c.s, c.detour, LOOK_M);
+      }
+    }
+    return Math.max(0, free - ROOM_M);
+  }
+
+  private endDetour(c: Coach): void {
+    c.detour.off = 0;
+    c.prop.passing = null;
+  }
+
+  /** Something stands too close to steer round: back up to where there is room. True while the coach does. */
+  private backsUp(c: Coach, el: number): boolean {
+    const D = this.planner!;
+    if (Number.isNaN(c.backTo)) {
+      if (c.blockedT < BACK_AFTER_S || c.v > 0.05) return false;
+      c.backT -= el;
+      if (c.backT > 0) return false;
+      c.backT = PLAN_S;
+      const swerving = c.detour.off !== 0;
+      if (c.standing > STAND_OFF_M - 0.5) return false;
+      const to = swerving ? c.detour.from - AXLE_F - 0.5 : c.s + c.standing - STAND_OFF_M;
+      if (to >= c.s || (!swerving && !D.plan(to, STAND_OFF_M, 0, this.trial))) return false;
+      c.backTo = to;
+    }
+    if (c.standing === Infinity || c.s <= c.backTo) {
+      if (c.s <= c.backTo && c.detour.off) this.endDetour(c);
+      c.backTo = NaN;
+      c.v = 0;
+      return false;
+    }
+    c.v = D.freeBehind(c.s, c.detour) ? -BACK_V : 0;
+    c.s = Math.max(c.backTo, c.s + c.v * el);
+    return true;
   }
 
   update(dt: number, s: SimState): void {
@@ -378,7 +542,7 @@ export class BusLine {
           if (this.ride?.ci === i) this.o.toast("The driver stands on the brakes. Your face meets the seat in front. Ow.", "bad");
         }
         this.shooDeer(c);
-        const free = this.freeAhead(c, s);
+        const free = this.freeAhead(c, s, el);
         const diff = target - c.s;
         if (c.hit > 0) {
           c.hit -= el;
@@ -393,7 +557,8 @@ export class BusLine {
             c.hold -= el;
             c.v = 0;
             if (c.hold <= 0) c.s += 0.4;
-          } else {
+          } else if (this.backsUp(c, el)) c.blockedT += el;
+          else {
             const ns = this.nextStop(c.s);
             const toStop = ns.at - c.s;
             const k = Math.floor((((c.s % L.total) + L.total) % L.total) / 2);
@@ -482,6 +647,8 @@ export class BusLine {
 
   private skip(c: Coach, target: number, to: number, v: number): void {
     const from = c.s;
+    if (Math.abs(to - from) > 1 || target < from - 1) this.endDetour(c);
+    c.backTo = NaN;
     c.skipped = -1;
     c.hit = 0;
     c.hold = 0;

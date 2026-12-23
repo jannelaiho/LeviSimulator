@@ -734,7 +734,6 @@ export class DriveSystem {
     this.tumbling = rollsOver(v?.flip, this.tumbling);
     this.atWheel = this.hood && !!v && !this.tumbling && !cameraAway;
     if (!this.atWheel) this.eyeSet = false;
-    nearPlane(this.d.camera, this.atWheel ? NEAR_AT_WHEEL : NEAR);
   }
 
   private furnish(m: VehicleModel, v: Vehicle, dark: number): void {
@@ -1315,8 +1314,6 @@ export class DriveSystem {
   }
 }
 
-const NEAR = 0.3;
-const NEAR_AT_WHEEL = 0.1;
 const NECK_TURN = 2;
 const LEVEL_PITCH = 0.18;
 /** radians: on a sled the bar is lower than a dashboard, and the eyes rest a little lower to keep it in the picture */
@@ -1325,12 +1322,6 @@ const EYE_PITCH = 1.3;
 const EYE_RATE = 8;
 const EYE_RATE_CALM = 1;
 const LEAN = new THREE.Euler();
-
-function nearPlane(cam: THREE.PerspectiveCamera, near: number): void {
-  if (cam.near === near) return;
-  cam.near = near;
-  cam.updateProjectionMatrix();
-}
 
 function rideName(kind: VehicleKind): string {
   return kind === "kicksled"

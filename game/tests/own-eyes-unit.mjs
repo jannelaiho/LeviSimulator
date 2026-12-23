@@ -1,0 +1,107 @@
+import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
+installStorageStub();
+installBrowserStubs();
+const { bundleWorld } = await import("./helpers/world.mjs");
+const g = await bundleWorld(`
+export * as THREE from "three";
+export { setPrefs } from "./src/ui/prefs.ts";
+export { CameraRig, CLOSEST } from "./src/player/cameraRig.ts";
+export { eyesFit, OwnEyes } from "./src/player/ownEyes.ts";
+export { pinchNotch } from "./src/ui/pinch.ts";
+`);
+const { THREE } = g;
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const DT = 1 / 60;
+const camera = new THREE.PerspectiveCamera();
+const rig = new g.CameraRig(camera);
+const eyes = new g.OwnEyes(camera, rig);
+const wait = () => {
+  for (let i = 0; i < 20; i++) eyes.zoom({ wheel: 0 }, DT, true);
+};
+const scroll = (wheel, can = true) => {
+  const mouse = { wheel };
+  eyes.zoom(mouse, DT, can);
+  return mouse.wheel;
+};
+
+ok(!eyes.chosen, "the view behind the player is the default");
+rig.dist = 6;
+wait();
+scroll(-1);
+ok(!eyes.chosen, "a scroll in from farther out only zooms");
+rig.dist = g.CLOSEST;
+scroll(-1);
+ok(!eyes.chosen, "one long scroll in stops behind the player");
+wait();
+scroll(-1, false);
+ok(!eyes.chosen, "a scroll in a vehicle or a room switches nothing here");
+wait();
+scroll(-1);
+ok(eyes.chosen, "one more scroll in at the closest zoom looks out of the player's own eyes");
+ok(scroll(-1) === 0 && eyes.chosen, "scrolling on changes nothing");
+ok(scroll(1) === 0 && !eyes.chosen, "a scroll out goes back behind the player, at the closest zoom");
+
+const state = (player = {}, more = {}) => ({ interior: null, player: { mode: "walk", yaw: 0, speed: 0, ...player }, ...more });
+const free = { aim: 0, focus: null, autoFollow: true };
+for (const mode of ["walk", "ski", "lift"]) ok(g.eyesFit(state({ mode }), free, false), `fits: ${mode}`);
+for (const mode of ["crashed", "drive", "inside"]) ok(!g.eyesFit(state({ mode }), free, false), `seen from outside: ${mode}`);
+ok(!g.eyesFit(state({}, { interior: { id: "bar" } }), free, false), "seen from outside: a room");
+ok(!g.eyesFit(state(), { ...free, aim: 0.5 }, false), "seen from outside: aiming");
+ok(!g.eyesFit(state(), { ...free, focus: new THREE.Vector3() }, false), "seen from outside: talking to somebody");
+ok(!g.eyesFit(state(), { ...free, autoFollow: false }, false), "seen from outside: a selfie or another act with its own camera");
+ok(!g.eyesFit(state(), free, true), "seen from outside: a ride or a game");
+ok(!g.eyesFit(state({ mode: "ski", trick: { flip: 1, spin: 0 } }), free, false), "seen from outside: a flip");
+ok(!g.eyesFit(state({}, { brawl: { heat: 1, downT: 0 } }), free, false), "seen from outside: a fight");
+
+eyes.chosen = true;
+eyes.step(true);
+{
+  const s = state();
+  rig.yaw = 2.5;
+  for (let i = 0; i < 200; i++) eyes.turnBody(s, DT);
+  ok(s.player.yaw > 1.3 && s.player.yaw < 1.6, "the body turns after a look over the shoulder");
+  const walking = state({ speed: 2 });
+  eyes.turnBody(walking, DT);
+  ok(walking.player.yaw === 0, "walking, the legs decide where the body points");
+}
+
+function bob(calm) {
+  g.setPrefs({ calm: calm ? "on" : "off" });
+  const root = new THREE.Group();
+  let up = 1.6;
+  const avatar = { root, eyesAt: (out) => out.set(0, up, 0).add(root.position) };
+  eyes.step(false);
+  eyes.step(true);
+  let lo = 9;
+  let hi = 0;
+  for (let i = 0; i < 240; i++) {
+    up = 1.6 + 0.04 * Math.sin(i * DT * 12);
+    root.position.x += 0.02;
+    eyes.look(avatar, null, DT);
+    if (i < 60) continue;
+    lo = Math.min(lo, camera.position.y);
+    hi = Math.max(hi, camera.position.y);
+  }
+  ok(Math.abs(camera.position.x - root.position.x) < 1e-6, `the eyes keep up with the body${calm ? ", calmer motion" : ""}`);
+  return hi - lo;
+}
+const lively = bob(false);
+const calm = bob(true);
+ok(
+  lively < 0.04 && calm < 0.012 && calm < lively / 2,
+  `calmer motion takes the head's bob away (${(lively * 100).toFixed(1)} cm to ${(calm * 100).toFixed(1)} cm)`,
+);
+
+ok(
+  g.pinchNotch(100, 130) === -1 && g.pinchNotch(100, 80) === 1 && g.pinchNotch(100, 104) === 0,
+  "fingers apart zoom in, together out, and a small slip does nothing",
+);
+
+if (bad) process.exit(1);
+console.log("ALL OK");

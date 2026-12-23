@@ -518,6 +518,7 @@ const plain = m.makeLook(new m.Rng(31), "ski");
   const npcs = new m.NpcSystem(new m.Scene(), world, { append: noop, appendChild: noop });
   Object.assign(globalThis, { innerWidth: 1280, innerHeight: 720 });
   npcs.bubbles.update = noop;
+  npcs.bubbles.say = noop;
   const talker = { x: 900, z: 900, y: 0, r: 0.3, role: "tourist", kind: "ped" };
   npcs.extras.push((c) => {
     c.bodies.length = 0;

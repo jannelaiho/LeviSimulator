@@ -1,4 +1,4 @@
-import { crashPose, drunkOverlay, idlePose, seatedPose, skiPose, stridePhase, walkPose } from "../npc/anim";
+import { IDLE_CHAT, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, stridePhase, walkPose } from "../npc/anim";
 import { lodFor, unseen, type Body, type Ctx } from "../npc/common";
 import type { Brawl } from "../npc/fight";
 import { makeLook, type Outfit } from "../npc/look";
@@ -186,7 +186,7 @@ function actPose(pose: Pose, a: Actor, t: number, gsp: number): void {
       pose.headPitch = -0.1;
       break;
     default:
-      idlePose(pose, t, a.variant, a.seed);
+      idlePose(pose, t, a.variant || IDLE_CHAT, a.seed);
   }
 }
 

@@ -1,3 +1,4 @@
+import { Readable } from "../ui/countTo";
 import { keyText, withKeyLayout } from "../ui/keyLayout";
 import type { SimState } from "../sim";
 import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
@@ -46,7 +47,7 @@ export class DriveHud {
   private ringArc!: SVGCircleElement;
   private ringLabel!: HTMLSpanElement;
   private vig!: HTMLDivElement;
-  private screen!: HTMLCanvasElement;
+  screen!: HTMLCanvasElement;
   private sctx!: CanvasRenderingContext2D;
   private snowTex: HTMLCanvasElement | null = null;
   private frostTex: HTMLCanvasElement | null = null;
@@ -113,7 +114,7 @@ export class DriveHud {
     this.vig.style.opacity = o;
     this.vig.style.visibility = o === "0" ? "hidden" : "visible";
   }
-  setVisibility(active: boolean, hood: boolean, screen: number, frost: number, time: number, turbo = 0): void {
+  setVisibility(active: boolean, hood: boolean, screen: number, frost: number, time: number, turbo = 0, onGlass = false): void {
     this.wiperPhase += Math.max(0, Math.min(0.1, time - this.lastT)) * (3.2 + 7 * turbo);
     this.lastT = time;
     if (!active || (screen < 0.03 && frost < 0.03)) {
@@ -127,7 +128,7 @@ export class DriveHud {
       return;
     }
     this.setVig("0");
-    this.screen.style.display = "block";
+    this.screen.style.display = onGlass ? "none" : "block";
     const g = this.sctx;
     const W = 640,
       H = 360;
@@ -234,6 +235,7 @@ export class DriveHud {
     this.panel.classList.toggle("whole", whole);
   }
 
+  private kmh = new Readable();
   private nameFor = -1;
   private nameUntil = 0;
   update(s: SimState): void {
@@ -251,7 +253,7 @@ export class DriveHud {
     }
     let key = "";
     if (v) {
-      const kmh = Math.round(Math.abs(v.speed) * 3.6);
+      const kmh = this.kmh.value(Math.round(Math.abs(v.speed) * 3.6), performance.now());
       const gear = v.speed < -0.3 ? "R" : kmh === 0 ? "N" : "D";
       const tags: string[] = [];
       if (v.damage >= 100) tags.push("WRECKED");
@@ -269,7 +271,7 @@ export class DriveHud {
       }
       this.panel.style.display = "block";
     } else if (s.player.mode === "drive" && d.ride) {
-      const kmh = Math.round(Math.abs(d.ride.speed) * 3.6);
+      const kmh = this.kmh.value(Math.round(Math.abs(d.ride.speed) * 3.6), performance.now());
       key = `ride|${kmh}|${d.ride.nick}|${d.ride.kind}`;
       if (key !== this.last) {
         this.speed.innerHTML = `${kmh}<small>km/h</small>`;

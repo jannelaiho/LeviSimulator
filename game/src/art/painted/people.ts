@@ -30,7 +30,9 @@ void face(inout vec3 col, inout float ro) {
   bool rough = h.y > -0.004 && h.y < edge && h.z < 0.004 && length(vec2(h.x * 0.62, h.y - 0.047)) > 0.0095;
   if (rough && vFace.w > 0.28) col = mix(col, mix(col * 0.62, vec3(0.15, 0.145, 0.15), 0.35), clamp(vFace.w, 0.0, 1.0) * mix(0.7, 0.5, fair));
   if (h.z > -0.03) {
-    col = mix(col, under, smoothstep(0.86, 0.66, vAo) * step(0.082, hx) * step(0.06, h.y) * step(h.y, 0.14));
+    vec2 q = (vec2(h.z, h.y) - vec2(0.012, 0.101)) / vec2(0.011, 0.019);
+    float ear = hx > 0.076 ? STROKE(abs(length(q) - 1.0) * 0.012, 0.0009) * step(-0.75, q.x + q.y * 0.4) : 0.0;
+    col = mix(col, pen, ear * 0.75 * fine);
     return;
   }
 
@@ -272,7 +274,7 @@ export function drawnPeopleVertex(vertex: string, fragment?: string): string {
       "vec3 objectNormal = mat3(skin) * posedNormal;",
       `vec3 drawnN = posedNormal;
 int mat_ = int(aMeta.x + 0.5);
-if (mat_ == 4) drawnN = normalize(mix(normal, normalize(position - vec3(0.0, NECK_Y + 0.1 * HEAD, 0.02)), 0.5));
+if (mat_ == 4) drawnN = normalize(mix(normal, normalize(position - vec3(0.0, NECK_Y + 0.1 * HEAD, 0.02)), mix(0.5, 0.95, smoothstep(0.080, 0.086, abs(position.x) / HEAD))));
 if (mat_ == 5 || mat_ == 6 || mat_ == 10 && int(aMeta.y + 0.5) != 12) drawnN = normalize(mix(normal, normalize(position - vec3(0.0, NECK_Y + 0.13 * HEAD, 0.015)), mat_ == 5 ? 0.4 : 0.8));
 ${DRAWN_CLOTH_NORMAL}vec3 objectNormal = mat3(skin) * drawnN;`,
     );

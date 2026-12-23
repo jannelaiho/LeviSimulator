@@ -1,6 +1,6 @@
 """Frozen lakes for features.json (OSM natural=water ways; never calls any API).
 
-Run standalone to patch game/public/world/features.json in place (terrain.jpg etc. stay untouched):
+Run standalone to patch game/public/world/features.json in place (terrain.webp etc. stay untouched):
     tools/.venv/bin/python tools/build_lakes.py
 build_world.py also calls lakes_from_osm() so a full rebuild keeps the lakes.
 

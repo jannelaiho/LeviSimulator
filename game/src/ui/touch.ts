@@ -540,6 +540,7 @@ export class TouchControls {
         this.cSig = cp;
         this.cLabel = label;
         this.cHold = hold;
+        this.cRack = rackCaption(hold);
       }
       const cKind = c.cKind ?? null;
       if (cKind === "skisOff") this.lastOff = this.cLabel;
@@ -551,7 +552,7 @@ export class TouchControls {
       // worn skis keep the button, and its last words, while they are too fast to take off
       const picture = cKind === "getUp" ? "getUp" : cKind === "skisOn" ? "skisOn" : "skisOff";
       if (skis) setPicture(this.cBtn, picture, skis);
-      this.setRackCaption(rackCaption(this.cHold, skisShown), !c.camera && !this.menuOpen);
+      this.setRackCaption(skisShown ? this.cRack : "", !c.camera && !this.menuOpen);
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
       const dup = !!pr && this.hider.update((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys, c.e);
@@ -789,6 +790,7 @@ export class TouchControls {
   private cLabel = "";
   private lastOff = "";
   private cHold = "";
+  private cRack = "";
   private setE(html: string, risky: boolean): void {
     if (html === this.eSig && risky === this.eRisky) return;
     this.eSig = html;

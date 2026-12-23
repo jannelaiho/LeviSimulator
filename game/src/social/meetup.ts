@@ -10,7 +10,8 @@ import type { InteriorSystem } from "../interiors";
 export const BEAM_FEE = 60;
 const NOT_NOW_S = 600;
 const TAXI_MIN = 120;
-const BEAM_MIN = 200;
+const BEAM_MIN = 40;
+const FAR_M = 200;
 const NEAR = "close enough to walk";
 const ROAD_NOTE = 25;
 const ROAD_MAX = 1500;
@@ -46,6 +47,8 @@ export interface MeetupOptions {
 
 const now = () => performance.now() / 1000;
 const km = (d: number) => (d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`);
+
+export const tooFarToWalk = (m: number): boolean => m >= FAR_M;
 
 export class Meetup {
   private notNowT = loadNotNow();

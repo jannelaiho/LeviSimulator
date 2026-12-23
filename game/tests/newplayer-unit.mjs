@@ -8,7 +8,7 @@ const out = await build({
       `export { newState } from "./src/sim/state.ts";`,
       `export { applyCommand } from "./src/sim/commands.ts";`,
       `export { ForestGlue } from "./src/player/forestGlue.ts";`,
-      `export { Meetup } from "./src/social/meetup.ts";`,
+      `export { Meetup, tooFarToWalk } from "./src/social/meetup.ts";`,
       `export { pisteNumberAndName, pisteTitle } from "./src/world/pisteLabel.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -99,10 +99,11 @@ const ok = (c, m) => {
     friend.cur.x = x;
     return meetup.plan(meetup.playerDest(7), s);
   };
-  const near = at(150);
-  ok(!near.beam && !near.taxi && near.beamWhy === "close enough to walk", "150 m away no beam is offered");
+  const near = at(30);
+  ok(!near.beam && !near.taxi && near.beamWhy === "close enough to walk", "30 m away neither ride is offered");
   ok(!/walk/.test(meetup.offerNote(near)), "and the line does not explain the obvious");
-  ok(!!at(250).beam, "from 200 m it is");
+  ok(!!at(150).beam, "a friend's ping from 150 m still offers the beam");
+  ok(!M.tooFarToWalk(150) && M.tooFarToWalk(250), "joining someone asks about a ride only from 200 m");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

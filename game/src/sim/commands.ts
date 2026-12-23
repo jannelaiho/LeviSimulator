@@ -50,7 +50,6 @@ export function buttSlope(w: Pick<SimWorld, "heightAt" | "pisteAt" | "isOnRoad">
   return Math.hypot(gx, gz) > 0.1;
 }
 
-/** A place says its line once a game day, and again when the line itself has changed. */
 function greet(s: SimState, id: string, line: string): void {
   const today = day(s);
   if (s.greeted?.day !== today) s.greeted = { day: today, lines: {} };

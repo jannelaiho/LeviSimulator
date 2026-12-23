@@ -69,6 +69,6 @@ frames(quick, "put down", 41050, 60000, false);
 ok(!quick.read(), "nor does time out of sight");
 frames(quick, "put skis away", 60050, 60200);
 ok(!quick.settled(60200) && quick.settled(60600), "a double tap does not do what the button turned into");
-ok(rackCaption("stash skis in the rack", true) === "Hold: stash skis in the rack", "beside a rack the skis button says what holding it does");
-ok(rackCaption("stash skis in the rack", false) === "" && rackCaption("put skis away", true) === "", "not without the button, nor away from a rack");
+ok(rackCaption("stash skis in the rack") === "Hold: stash skis in the rack", "beside a rack the skis button says what holding it does");
+ok(rackCaption("put skis away") === "", "not away from a rack");
 process.exit(failed ? 1 : 0);

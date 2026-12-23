@@ -9,6 +9,7 @@ export { Feed } from "./feed";
 export { Scores } from "./scores";
 export { Saves } from "./saves";
 import { statsRoute, statsEvent, statsFeedback, type StatsEnv } from "./stats";
+import { moderateRoute, type ModEnv } from "./moderate";
 import { camLink } from "./camLink";
 import { liveWeather } from "./liveWeather";
 import { Buckets, localTest, netOfReq } from "./limits";
@@ -91,6 +92,7 @@ export default {
       const r = await statsRoute(req, env as StatsEnv, url.pathname);
       if (r) return r;
     }
+    if (url.pathname === "/api/moderate" || url.pathname.startsWith("/api/moderate/")) return moderateRoute(req, env as ModEnv, url);
     const cam = await camLink(req, env.ASSETS);
     if (cam) return cam;
     if (url.pathname === "/api/weather" && req.method === "GET") return liveWeather(ctx);

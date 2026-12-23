@@ -87,13 +87,29 @@ const at = (x) => ["s", x, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, ""];
   );
 
   [a, b] = fill(2);
-  a.go(0);
-  pass(3000);
-  for (let i = 1; i <= 30; i++) a.go(i);
-  const atOnce = placesOf(b.heard, 1).length;
+  for (let i = 0; i < 5; i++) a.go(i), b.go(i), pass(100);
+  pass(600);
+  b.go(5);
+  a.go(5);
+  b.go(6);
+  for (let i = 6; i <= 30; i++) pass(1), a.go(i);
+  pass(30);
+  ok(placesOf(b.heard, 1).join() === "0,1,2,3,4,30", `after a stall only the newest place is passed on, not the old ones held up (${placesOf(b.heard, 1)})`);
   pass(100);
-  ok(atOnce === 2 && placesOf(b.heard, 1).length === 3, `a held-up burst of 30 is passed on as its first and last place (${placesOf(b.heard, 1)})`);
-  ok(placesOf(b.heard, 1).at(-1) === 30, "so the others end at the newest place");
+  a.go(31);
+  ok(timers.size === 0 && placesOf(b.heard, 1).at(-1) === 31, "and the next one goes at once again");
+
+  const five = fill(5);
+  let waits = 0;
+  for (let i = 0; i < 20; i++) for (const p of five) p.go(i), (waits += timers.size), pass(20);
+  ok(waits === 0 && placesOf(five[0].heard, 5).length === 20, "five friends who all move need no timer");
+
+  const party = fill(12);
+  for (const p of party) p.go(0), pass(20);
+  pass(2000);
+  waits = 0;
+  for (let i = 1; i < 20; i++) for (const p of party.slice(0, 2)) p.go(i), (waits += timers.size), pass(50);
+  ok(waits === 0 && placesOf(party[11].heard, 2).at(-1) === 19, "nor do two who move among ten who stand");
 
   [a, b] = fill(2);
   a.go(1);

@@ -186,6 +186,8 @@ interface Conn {
   strikeT: number;
   dirty: boolean;
   passedT?: number;
+  stateGap?: number;
+  gatherTill?: number;
   voice?: VoiceConn;
   born: number;
 }
@@ -198,6 +200,8 @@ const AT_ONCE_MAX = 25;
 const MOVER_MS = 1000;
 /** positions that arrive closer together were held up on the way: only the last of them is passed on */
 const HELD_UP_MS = 50;
+/** a longer silence from somebody who was sending steadily is a stall, whose first position is out of date */
+const STALL_MS = 200;
 const STRIKES_FORGIVEN_PER_S = 1;
 const CAM_MIN_MS = 250;
 const VIEWERS_MS = 1000;
@@ -444,12 +448,16 @@ export class Room extends DurableObject<Env> {
     const s0 = c.a.s;
     if (s0 && Math.hypot(s[0] - s0[0], s[2] - s0[2]) >= MOVE_MIN_CM) (c.moveX = s[0] - s0[0]), (c.moveZ = s[2] - s0[2]);
     c.a.s = s;
+    const gap = now - c.a.rx;
     c.a.rx = now;
     if (!s[11]) c.a.out = [s[0], s[2]];
     if (!(s[7] & EMOTE_EXT_BIT) && (s[7] & EMOTE_MASK) >>> EMOTE_SHIFT === PEE_EMOTE_WIRE) c.peeOn = true;
     else if (c.peeOn) (c.peeOn = false), (c.peeT = now);
     c.dirty = true;
-    if (now - (c.passedT ?? 0) >= HELD_UP_MS && this.movers(now) * this.conns.size <= AT_ONCE_MAX) this.flush();
+    const atOnce = this.movers(now) * this.conns.size <= AT_ONCE_MAX;
+    if (atOnce && gap > STALL_MS && (c.stateGap ?? gap) <= STALL_MS) c.gatherTill = now + HELD_UP_MS;
+    c.stateGap = gap;
+    if (atOnce && now - (c.passedT ?? 0) >= HELD_UP_MS && now >= (c.gatherTill ?? 0)) this.flush();
     else this.scheduleFlush();
     return;
   }
@@ -1236,9 +1244,8 @@ export class Room extends DurableObject<Env> {
     return n;
   }
 
-  private scheduleFlush(): void {
+  private scheduleFlush(wait = Math.max(0, this.lastFlush + BATCH_MS - Date.now())): void {
     if (this.flushTimer) return;
-    const wait = Math.max(0, this.lastFlush + BATCH_MS - Date.now());
     this.flushTimer = setTimeout(() => this.flush(), wait);
   }
 
@@ -1248,8 +1255,13 @@ export class Room extends DurableObject<Env> {
     const now = Date.now();
     this.lastFlush = now;
     const list: unknown[] = [];
+    let gathering = 0;
     for (const [ws, c] of this.conns) {
       if (!c.dirty || !c.a.s) continue;
+      if ((c.gatherTill ?? 0) > now) {
+        gathering = Math.max(gathering, c.gatherTill! - now);
+        continue;
+      }
       c.dirty = false;
       c.passedT = now;
       list.push([c.a.id, Math.max(0, now - c.a.rx), ...c.a.s]);
@@ -1258,6 +1270,7 @@ export class Room extends DurableObject<Env> {
       } catch {}
     }
     if (list.length) this.broadcast(["S", now, list]);
+    if (gathering) this.scheduleFlush(gathering);
   }
 
   private saveParked(): void {

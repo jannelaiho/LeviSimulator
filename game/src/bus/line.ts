@@ -141,6 +141,8 @@ const oncoming = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), 
 
 const ahead = { fx: 0, fz: 0, hw: 0, nose: 0, x: 0, z: 0, v: 0, free: 0 };
 
+const inSight = (x: number, z: number): boolean => Math.abs(x - ahead.x) <= LOOK_M + 20 && Math.abs(z - ahead.z) <= LOOK_M + 20;
+
 function aheadCheck(x: number, z: number, r: number): void {
   const dx = x - ahead.x,
     dz = z - ahead.z;
@@ -369,7 +371,7 @@ export class BusLine {
       if (aboardBus(q)) continue;
       aheadCheck(q.x, q.z, q.mode === "drive" ? 1.2 : 0.45);
     }
-    for (const b of this.o.npcs.bodies as readonly RoadBody[]) {
+    for (const b of this.near) {
       if (Math.abs(b.x - c.x) > PEOPLE_LOOK_M || Math.abs(b.z - c.z) > PEOPLE_LOOK_M || lies(b) || this.o.npcs.traffic.carFoot(b)) continue;
       if (b.r > 1.2 || b.role === "driver") {
         if ((b.v ?? 0) > 0.3 && oncoming(b.yaw, c.yaw)) continue;
@@ -378,6 +380,13 @@ export class BusLine {
     }
     const herd = this.o.npcs.traffic.herd;
     for (let i = 0; i < herd.length; i += 2) aheadCheck(herd[i], herd[i + 1], 0.3);
+  }
+
+  private readonly near: RoadBody[] = [];
+  private findNear(): void {
+    const { near } = this;
+    near.length = 0;
+    for (const b of this.o.npcs.bodies as readonly RoadBody[]) if (inSight(b.x, b.z)) near.push(b);
   }
 
   private freeAhead(c: Coach, s: SimState, el = 0): number {
@@ -389,6 +398,7 @@ export class BusLine {
     ahead.z = c.z;
     ahead.v = c.v;
     ahead.free = 60;
+    this.findNear();
     if (!c.detour.off) this.peopleAhead(c, s);
     ahead.free = Math.min(ahead.free, this.laneFree(c, s, el));
     c.waitsFor = null;
@@ -402,7 +412,7 @@ export class BusLine {
   }
 
   private note(x: number, z: number, yaw: number, foot: Foot, flags: number, v = 0): void {
-    if (Math.abs(x - ahead.x) > LOOK_M + 20 || Math.abs(z - ahead.z) > LOOK_M + 20) return;
+    if (!inSight(x, z)) return;
     this.planner!.add(x, z, yaw, foot, flags, (x - ahead.x) * ahead.fx + (z - ahead.z) * ahead.fz - ahead.nose < -1.2, v / Math.max(1, ahead.v));
   }
 
@@ -410,10 +420,10 @@ export class BusLine {
   private lookAround(c: Coach, s: SimState): void {
     const T = this.o.npcs.traffic,
       p = s.player,
-      bodies = this.o.npcs.bodies as readonly RoadBody[],
+      { near } = this,
       swerving = c.detour.off !== 0;
     this.planner!.clear();
-    for (const b of bodies) {
+    for (const b of near) {
       const foot = T.carFoot(b);
       if (foot) {
         if (!swerving && (b.v ?? 0) > 0.3 && oncoming(b.yaw, c.yaw)) continue;
@@ -421,7 +431,7 @@ export class BusLine {
       } else if (lies(b)) this.note(b.x, b.z, b.yaw, LYING_FOOT, STANDS);
     }
     for (const q of T.solids) {
-      if (Math.abs(q.x - ahead.x) > LOOK_M + 20 || Math.abs(q.z - ahead.z) > LOOK_M + 20) continue;
+      if (!inSight(q.x, q.z)) continue;
       const mine = p.mode === "drive" && Math.hypot(q.x - p.x, q.z - p.z) < 2;
       this.note(q.x, q.z, q.yaw, T.kindFootprint(q.kind, q.color), !mine && Math.abs(q.speed ?? 0) < 0.1 ? STANDS : 0, q.speed);
     }
@@ -437,7 +447,7 @@ export class BusLine {
     }
     for (let i = 0; i < T.fixed.length; i += 2) this.note(T.fixed[i], T.fixed[i + 1], 0, LYING_FOOT, PERSON);
     for (let i = 0; i < T.herd.length; i += 2) this.note(T.herd[i], T.herd[i + 1], 0, PERSON_FOOT, PERSON);
-    for (const b of bodies) {
+    for (const b of near) {
       if (lies(b) || T.carFoot(b)) continue;
       bodyFoot.fill(Math.max(0.3, b.r > 1.2 ? b.r : 0));
       this.note(b.x, b.z, b.yaw, bodyFoot, PERSON);

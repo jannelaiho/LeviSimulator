@@ -691,6 +691,60 @@ const drive = (p, v) => {
   g.propsRegistry.current = null;
 }
 
+{
+  const village = { ...flat, features: { spawns: [{ id: "village", x: 0, z: 0 }], lakes: [] } };
+  let now = 0;
+  const [A, B] = [1, 2].map(player);
+  const both = [A, B];
+  for (const p of both) {
+    p.cars = new g.LeftCars(
+      (op, data) => {
+        const q = g.validQuest(op, g.LEFTCAR_QID, data);
+        for (const o of both) if (o !== p) o.cars?.receive(p.id, o.id, q.op, q.data, now, o.d.current);
+        return true;
+      },
+      () => 0,
+    );
+    p.cars.welcome(false);
+  }
+  const run = (n = 40) => {
+    for (let i = 0; i < n; i++) {
+      now += 400;
+      for (const p of both) {
+        g.standLeftCars(p.s, p.cars, flat, now);
+        p.cars.tick(p.d.vehicles, p.d.current, p.id, now);
+      }
+    }
+  };
+  A.d.seeded = B.d.seeded = false;
+  for (const p of both) g.tickDrive(p.s, idle, village, DT);
+  const pickup = (p) => p.d.vehicles.filter((v) => v.kind === "pickup" && v.x > 90);
+  ok(A.d.vehicles[0]?.fixture && A.d.vehicles[0].kind === "pickup", "the pickup in the village is marked as the village's own");
+  const move = (p, v, x) => {
+    drive(p, v);
+    run();
+    v.x = p.s.player.x = x;
+    g.applyDriveCommand(p.s, { a: "exit" }, flat);
+    for (const o of both) o.s.player.x = x;
+    run();
+  };
+  move(A, A.d.vehicles[0], 100);
+  move(B, pickup(B)[0], 130);
+  move(A, pickup(A)[0], 160);
+  ok(pickup(A).length === 1 && pickup(A)[0].fixture, "it is still the village's own after a friend had it");
+  for (let i = 1; i <= 9; i++) {
+    const x = -i * 500;
+    const v = g.makeVehicle(A.s, "car", x, 0, 0, "#b02a2a", flat);
+    drive(A, v);
+    run(3);
+    g.applyDriveCommand(A.s, { a: "exit" }, flat);
+    g.tickDrive(A.s, idle, village, DT);
+    run();
+  }
+  ok(A.d.vehicles.length < 12 && pickup(A).length === 1, "and stays when I take nine cars far away");
+  ok(pickup(B).length === 1, "also for the friend");
+}
+
 for (const speed of [0.2, 0.3, 0.38, 0.6, 2]) {
   const p = player(1);
   const v = g.makeVehicle(p.s, "car", 0, 0, 0, "#112233", flat);

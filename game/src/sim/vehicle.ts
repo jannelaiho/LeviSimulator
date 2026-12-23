@@ -189,6 +189,15 @@ function freeSpot(w: SimWorld, x: number, z: number, r: number, minD = 0, maxD =
   return null;
 }
 
+const VILLAGE_VEHICLES: readonly { spawn: () => string; kind: VehicleKind; color: string; minD: number }[] = [
+  { spawn: () => "village", kind: "pickup", color: "#9e2020", minD: 14 },
+  { spawn: () => featureAnchor("lift.gondola2000"), kind: "pickup", color: "#ececec", minD: 20 },
+  { spawn: () => featureAnchor("lift.southChair"), kind: "snowcat", color: "#d22020", minD: 30 },
+];
+
+/** Friends do not tell which of their vehicles the village owns, but no other pickup or groomer has these colours unless it was taken from its driver. */
+export const isVillageVehicle = (kind: VehicleKind, color: string): boolean => VILLAGE_VEHICLES.some((q) => q.kind === kind && q.color === color.toLowerCase());
+
 function seed(s: SimState, w: SimWorld): void {
   const d = driveOf(s);
   d.seeded = true;
@@ -203,9 +212,7 @@ function seed(s: SimState, w: SimWorld): void {
     v.snow = v.screen = kind === "snowcat" ? 0.3 : 0.75;
     v.frost = 1;
   };
-  put("village", "pickup", "#9e2020", 14);
-  put(featureAnchor("lift.gondola2000"), "pickup", "#ececec", 20);
-  put(featureAnchor("lift.southChair"), "snowcat", "#d22020", 30);
+  for (const q of VILLAGE_VEHICLES) put(q.spawn(), q.kind, q.color, q.minD);
 }
 
 export function newestLast(d: DriveState, v: VehicleState): void {

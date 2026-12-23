@@ -9,6 +9,7 @@ import type { Ctx } from "../npc/common";
 import { PRIORITY, registerAction } from "../player/actions";
 import { worldMinutes } from "../net/worldMinutes";
 import { onFoot } from "../player/onFoot";
+import { SledSolids, type Stand } from "../ownsled/solid";
 import { season } from "../season";
 import { eveCandles } from "../season/christmasEve";
 import { rocketCount } from "../season/rockets";
@@ -17,7 +18,6 @@ import type { SimState } from "../sim/types";
 import { wx } from "../weather/state";
 import { dressJoulupukki, freeKicksled, freeMeshes, type Kicksled, kicksledWithSack, parcelMesh, SEAT_AHEAD_M, SEAT_Y } from "./joulupukki";
 import { Lanterns } from "./lanterns";
-import { SledSolid } from "./sledSolid";
 import {
   deliveredCount,
   gotAway,
@@ -60,6 +60,10 @@ const LANTERN_VILLAGE_M = 420;
 const DRUNK = 0.7;
 const SLED_GONE_M = 80;
 const _free = new THREE.Vector3();
+const SLED_SHAPE = { owner: "lastparcels:sled", halfW: 0.4, halfL: 1.1 };
+/** The sled reaches further behind Joulupukki than in front of where he sits. */
+const SLED_MID_M = 0.2;
+const NO_SLED: readonly Stand[] = [];
 
 export class LastParcels {
   round: Round | null = null;
@@ -68,7 +72,9 @@ export class LastParcels {
   lanterns: Lanterns | null = null;
   private readonly actors = new Actors();
   private sled: Kicksled | null = null;
-  private readonly solid = new SledSolid();
+  private readonly solids = new SledSolids(SLED_SHAPE);
+  private readonly stand: Stand = { id: 0, x: 0, y: 0, z: 0, yaw: 0, solid: false };
+  private readonly stands = [this.stand];
   private parcel: THREE.Group | null = null;
   private readonly events;
   private readonly target = { x: 0, z: 0, label: "", icon: "🎁" };
@@ -86,7 +92,6 @@ export class LastParcels {
   constructor(private readonly ctx: AppContext) {
     this.events = ctx.get("events");
     ctx.npcs.extras.push(this.actors.draw as (c: Ctx) => void);
-    ctx.world.addSolids(this.solid);
   }
 
   private get carrying(): boolean {
@@ -183,7 +188,7 @@ export class LastParcels {
     const sled = this.sled;
     if (sled && !h && Math.hypot(s.player.x - sled.group.position.x, s.player.z - sled.group.position.z) > SLED_GONE_M) {
       sled.group.visible = false;
-      this.solid.remove();
+      this.solids.update(NO_SLED, s, false);
     }
     if (h && sled && !s.interior) {
       const W = this.ctx.world;
@@ -193,7 +198,12 @@ export class LastParcels {
       sled.group.visible = true;
       sled.group.position.set(h.x, y, h.z);
       sled.group.rotation.y = yaw;
-      this.solid.place(h.x, y, h.z, yaw, s.player.x, s.player.z);
+      const q = this.stand;
+      q.x = h.x + Math.sin(yaw) * SLED_MID_M;
+      q.y = y;
+      q.z = h.z + Math.cos(yaw) * SLED_MID_M;
+      q.yaw = yaw;
+      this.solids.update(this.stands, s, false);
       sled.sack.visible = !this.waiting && !this.carrying && !this.finished;
       const a = this.actors.get("joulupukki", "local", "local", dressJoulupukki);
       this.actors.set(a, h.x - Math.sin(yaw) * SEAT_AHEAD_M, y + SEAT_Y, h.z - Math.cos(yaw) * SEAT_AHEAD_M, yaw, "sit");
@@ -337,7 +347,7 @@ export class LastParcels {
 
   dispose(): void {
     this.events.setErrand(OWNER, null);
-    this.solid.remove();
+    this.solids.dispose();
     if (this.sled) {
       this.ctx.scene.remove(this.sled.group);
       freeKicksled(this.sled);

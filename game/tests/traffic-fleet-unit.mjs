@@ -80,5 +80,34 @@ full.tick(T0 + 1000, { level: () => 1, speed: () => 1 }, none);
 const near = full.slots.filter((s) => s.on && Math.hypot(s.x + 1450, s.z + 2200) < 500).length;
 check(near >= 12 && near <= 36, `cars within 500 m of the village centre: ${near}`);
 
+{
+  const straight = new m.RoadNet(
+    [
+      {
+        kind: "main",
+        width: 8,
+        points: [
+          [0, 0],
+          [1000, 0],
+        ],
+      },
+    ],
+    ["main"],
+  );
+  const end = straight.nearest(20, 10, 40);
+  check(end?.t === 20, `the end of a 1 km straight is found from 10 m away (${end?.t})`);
+  check(straight.nearest(20, 60, 40) === null, "a road past the radius is not");
+  const net = new m.RoadNet(roads, ["main", "street"]);
+  let missed = 0,
+    points = 0;
+  for (const r of net.roads)
+    for (let i = 0; i < r.n - 1; i++) {
+      const [x, z] = [r.pts[i * 2] * 0.98 + r.pts[i * 2 + 2] * 0.02, r.pts[i * 2 + 1] * 0.98 + r.pts[i * 2 + 3] * 0.02];
+      points++;
+      if (!net.nearest(x, z, 5)) missed++;
+    }
+  check(missed === 0, `every road is found from its own start (${missed} of ${points} missed)`);
+}
+
 if (fails) process.exit(1);
 console.log(`traffic-fleet: all passed (${a.slots.length} slots, ${on} running, ${near} near the village)`);

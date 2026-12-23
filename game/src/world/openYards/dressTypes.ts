@@ -17,6 +17,8 @@ export interface YardKit {
   avoid: number[];
   glow: GlowMap;
   chimneys: number[];
+  lamps: readonly number[];
+  afterDressing(settle: () => void): void;
   parkingBays: { x: number; z: number; dx: number; dz: number; nx: number; nz: number }[];
   square: [number, number];
   put(p: Proto, x: number, z: number, yaw: number, o?: { paint?: THREE.Color; s?: number; dy?: number; layer?: "near" | "far" | "bank" | "glow" }): void;

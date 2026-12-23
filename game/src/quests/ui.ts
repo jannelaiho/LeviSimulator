@@ -1,4 +1,4 @@
-import { StepMark } from "./stepMark";
+import { STEP_MS, StepMark } from "./stepMark";
 import { stripEmoji } from "../ui/theme";
 import { escapeHtml } from "../ui/hud";
 import { onTouch } from "../ui/touchTexts";
@@ -14,7 +14,7 @@ const CSS = `
 .qt-w{color:var(--muted);margin-top:2px;font-size:11.5px}
 .qt-x{color:var(--muted)!important;cursor:pointer;margin-left:auto}
 .qt-x:hover{color:var(--bad)!important}
-html:not(.calm) .qt.new .qt-s{animation:qt-new 1.4s}
+html:not(.calm) .qt.new .qt-s{animation:qt-new ${STEP_MS}ms var(--since,0ms)}
 @keyframes qt-new{0%{clip-path:inset(0 100% 0 0);color:var(--sign);animation-timing-function:linear}30%{clip-path:inset(0);color:var(--sign)}75%{clip-path:inset(0);color:var(--sign)}}
 `;
 

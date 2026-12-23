@@ -1,5 +1,5 @@
 import { calmMotion } from "../comfort/motion";
-import { CountTo, Readable } from "./countTo";
+import { CountTo } from "./countTo";
 import { keyText, withKeyLayout } from "./keyLayout";
 import { clockString, type SimState, type Toast } from "../sim";
 import { interestBar } from "./policeInterest";
@@ -99,7 +99,6 @@ export class Hud {
   }
 
   private purse = new CountTo();
-  private kmh = new Readable();
   private lastMoney = NaN;
   private moneyUntil = 0;
   private runTop = 0;
@@ -142,7 +141,7 @@ export class Hud {
     else if (p.mode !== "crashed") this.runTop = 0;
     if (p.mode === "ski" || p.mode === "lift" || p.mode === "crashed") {
       const top = this.runTop >= 25 && p.mode !== "lift" && this.runTop - p.speed * 3.6 >= 3 ? ` · top ${Math.round(this.runTop)}` : "";
-      setHTML(this.speed, `${this.kmh.value(Math.round(p.speed * 3.6), nowM)}<small> km/h${top}</small>`);
+      setHTML(this.speed, `${Math.round(p.speed * 3.6)}<small> km/h${top}</small>`);
     } else setHTML(this.speed, "");
     if (p.mode === "ski" || p.mode === "crashed") {
       if (piste) {

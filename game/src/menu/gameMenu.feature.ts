@@ -142,7 +142,7 @@ export default defineFeature("gameMenu", {
         if (!leftWindow && !asked && !escArrived && ctx.active()) press("Escape");
       }, 150);
     });
-    ctx.debug("gameMenu", { show, close, entries: () => entries.map((e) => e.label) });
+    ctx.debug("gameMenu", { show, close, freeMouse: () => ctx.controls.unlock(), entries: () => entries.map((e) => e.label) });
     ctx.onDispose(() => (close(), root.remove(), style.remove()));
     return {
       open: show,

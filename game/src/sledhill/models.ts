@@ -31,6 +31,7 @@ import {
   BANK_S,
 } from "./site";
 import { artMaterial } from "../art/hooks";
+import { fuse } from "../render/fuse";
 
 const lam = (color: THREE.ColorRepresentation, extra: THREE.MeshLambertMaterialParameters = {}) =>
   artMaterial("things", new THREE.MeshLambertMaterial({ color, ...extra }));
@@ -285,7 +286,7 @@ export class HillView {
       const board = new THREE.Mesh(boardGeometry(3.9, 0.55, 0.12), artMaterial("signs", new THREE.MeshLambertMaterial({ map: sign.tex })));
       board.position.y = 2.05;
       g.add(p1, p2, board);
-      this.group.add(g);
+      this.group.add(fuse(g));
     }
 
     {
@@ -309,17 +310,19 @@ export class HillView {
       const door = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.8), fixed("#4a2c16"));
       door.position.set(0.85, 0.9, HUT.d / 2 + 0.015);
       g.add(wall, roofL, roofR, snowL, snowR, win, plate, door);
-      this.group.add(g);
+      this.group.add(fuse(g));
       const r = at(RACK.s, RACK.u);
       const rack = new THREE.Group();
       rack.position.copy(r);
       rack.rotation.y = YAW_DOWN + Math.PI / 2;
+      const frame = new THREE.Group();
       const wood = fixed("#8a5a30");
       for (const y of [0.35, 1.0]) {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 0.08).translate(0, y, -0.25), wood);
-        rack.add(rail);
+        frame.add(rail);
       }
-      for (const x of [-1.6, 1.6]) rack.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.2, 0.1).translate(x, 0.6, -0.25), wood));
+      for (const x of [-1.6, 1.6]) frame.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.2, 0.1).translate(x, 0.6, -0.25), wood));
+      rack.add(fuse(frame));
       const tg = tobogganGeo();
       for (let i = 0; i < 5; i++) {
         const s = new THREE.Mesh(tg, lam(TOBOGGAN_COLORS[i % TOBOGGAN_COLORS.length]));
@@ -472,7 +475,7 @@ export class HillView {
         g.add(b);
       }
       g.add(haloPoints([0, 0.8, 0], "#ffb070", 3));
-      this.group.add(g);
+      this.group.add(fuse(g));
     }
 
     {
@@ -503,7 +506,7 @@ export class HillView {
       const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.9, 0.1).translate(-1.15, 1.45, -0.04), wood);
       const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.9, 0.1).translate(1.15, 1.45, -0.04), wood);
       g.add(board, p1, p2);
-      this.group.add(g);
+      this.group.add(fuse(g));
     }
 
     {
@@ -530,7 +533,9 @@ export class HillView {
       dpost.position.copy(dp);
       const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.4), fixed("#e5e7eb"));
       camBox.position.copy(a).add(new THREE.Vector3(0, 2.7, 0));
-      this.group.add(p1, p2, banner, disp, dpost, camBox);
+      const posts = new THREE.Group();
+      posts.add(p1, p2, dpost, camBox);
+      this.group.add(banner, disp);
       for (let d = 10; d <= 50; d += 10) {
         const c = at(TRAP_S + d, RUNOUT_U1 + 1.2);
         const t = textTexture([`${d} m`], 192, 96, "#ffffff", "#1d4ed8", "bold 64px sans-serif", "#1d4ed8");
@@ -539,8 +544,10 @@ export class HillView {
         bd.rotation.y = YAW_DOWN - Math.PI / 2 + 0.6;
         const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 4).translate(0, 0.55, 0), pm);
         st.position.copy(c);
-        this.group.add(bd, st);
+        posts.add(st);
+        this.group.add(bd);
       }
+      this.group.add(fuse(posts));
     }
 
     {

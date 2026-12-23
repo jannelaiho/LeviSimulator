@@ -104,7 +104,7 @@ back a version: the `release` skill. Checks run locally on the pull request head
 (https://main-levi-simulator.rotsi.workers.dev, its own data) with `.github/workflows/preview.yml`, which builds but runs no tests.
 Any branch can be tried the same way: run the `Deploy branch preview` workflow with the branch name (Actions tab, or
 `gh workflow run preview-branch.yml -f branch=<name>`). It deploys to `https://b-<branch-slug>-<hash>-levi-simulator.rotsi.workers.dev` (the run summary shows it; `tools/preview-name.sh <branch>` prints the name)
-with its own data; run it again with `-f action=delete` to remove it. Its last job, `start`, opens the preview in a browser (about 2 minutes) and fails when the game does not start there; its log also shows how the page's largest script is served. A cloud session cannot open the address itself, so read that job. A preview is removed when its pull request is merged; otherwise run the delete action. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.
+with its own data; run it again with `-f action=delete` to remove it. Its last job, `start`, opens the preview in a browser (about 2 minutes) and fails when the game does not start there; its log also shows how the page's largest script is served. A cloud session cannot open the address itself, so read that job. It also fails when the preview is deployed again or deleted while it runs ("does not serve this build"). A preview is removed when its pull request is merged; otherwise run the delete action. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.
 
 ## Opening, reviewing and merging (the full steps)
 

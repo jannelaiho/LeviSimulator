@@ -161,7 +161,7 @@ jobs:
   start:
     needs: [name, build, deploy]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     # No environment and no secrets: this job runs the branch's own code.
     steps:
       - uses: actions/checkout@v7
@@ -183,11 +183,12 @@ jobs:
         working-directory: game
         run: |
           for try in 1 2 3; do
-            timeout 120 npx playwright install chromium-headless-shell && exit 0
+            timeout -k 10 120 node node_modules/playwright/cli.js install chromium-headless-shell && exit 0
             sleep $((15 * try))
           done
           echo "::error::the browser could not be downloaded; the preview is deployed but was not started"; exit 1
       - name: Start the game on the preview
+        id: play
         working-directory: game
         env:
           URL: https://${{ needs.name.outputs.preview }}-levi-simulator.rotsi.workers.dev
@@ -198,10 +199,18 @@ jobs:
             echo "::error::the preview is deployed but was not started: the branch is older than this check, merge main into it"; exit 1
           fi
           tar -xzf "$RUNNER_TEMP/built.tgz" ./dist
+          echo "tried=yes" >> "$GITHUB_OUTPUT"
           rc=0
-          node tests/e2e/start-check.mjs --at "$URL" 2>&1 | tee "$RUNNER_TEMP/start.log" || rc=$?
+          # Two tries at their longest take 14 minutes; a browser that hangs while closing would take the job's limit and its summary.
+          # No pipe to tee: a browser left behind would hold it open.
+          timeout -k 10 960 node tests/e2e/start-check.mjs --at "$URL" > "$RUNNER_TEMP/start.log" 2>&1 || rc=$?
+          case "$rc" in 124 | 137) echo "start-check: FAILED: not done after 16 minutes" >> "$RUNNER_TEMP/start.log" ;; esac
+          cat "$RUNNER_TEMP/start.log"
           { echo "The game on the preview:"; echo '```'; grep '^start-check:' "$RUNNER_TEMP/start.log" || echo "the start check said nothing"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
+      - name: Say that the game was not started
+        if: failure() && steps.play.outputs.tried != 'yes'
+        run: echo "The preview is deployed, but the game was not started there; the log of the start job says why." >> "$GITHUB_STEP_SUMMARY"
 
   delete:
     needs: name

@@ -12,6 +12,7 @@ import { blownFuse, FUSEBOX_QID, FUSES, LINES, LOCKOUT_SECS, payFor, REACH } fro
 import { FixShare } from "./share";
 import { Witness } from "../net/witness";
 import { onFoot } from "../player/onFoot";
+import { worldShift } from "../net/worldClock";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -66,7 +67,8 @@ export default defineFeature("fusebox", {
         st.state.wrong = 0;
         st.lockUntil = 0;
         st.forced = {
-          id: `debug:blackout:${Math.round(now)}`,
+          id: `debug:blackout:${Math.round(now + worldShift())}`,
+          wofs: worldShift(),
           kind: "blackout",
           icon: "🔌",
           title: "",

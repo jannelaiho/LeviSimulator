@@ -64,6 +64,7 @@ export interface GuideCtx {
   dayRun: () => GuideRun | null;
   coldPost: () => Pos | null;
   coldNight: () => boolean;
+  downhillM: () => number;
   online: boolean;
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
@@ -161,6 +162,9 @@ const tour = (id: TourId, icon: string, pitch: string): GuideEntry =>
 
 const exceptChristmasEve = (when: string): string => (season().christmasEve ? "Not on Christmas Eve" : when);
 
+/** metres on skis that make a first run rather than a try of the bindings by the hut */
+const FIRST_RUN_M = 300;
+
 export const ENTRIES: GuideEntry[] = [
   {
     id: "ski",
@@ -173,7 +177,7 @@ export const ENTRIES: GuideEntry[] = [
     price: "Skis €30 per trip · lift pass €40 per day",
     how: `${SKIS_KEY} skis on/off · E at a lift · W pole · A/D carve · S plough · Space jump`,
     at: rental,
-    done: (c) => c.ach("km_down") || c.ach("lifts"),
+    done: (c) => c.downhillM() >= FIRST_RUN_M || c.ach("lifts"),
     app: { id: "ski", label: "SkiBuddy delivery" },
   },
   {

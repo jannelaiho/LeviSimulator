@@ -3,8 +3,8 @@ import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
 import { TOUCH } from "../ui/device";
 import { onTouch } from "../ui/touchTexts";
-import { current as currentAction, focusE, focusEAction, isIdleOption, PRIORITY, promptFor } from "../player/actions";
-import { isAmbientE, isStandingE } from "../player/promptFade";
+import { current as currentAction, focusE, focusEAction, focusEStanding, isIdleOption, PRIORITY, promptFor } from "../player/actions";
+import { isAmbientE } from "../player/promptFade";
 import type { Game } from "./game";
 
 const FIGHT_HINT_S = 4,
@@ -56,13 +56,13 @@ export class PromptLine {
     const cPrompt = !handsOff ? promptFor("C", state) : "";
     const qPrompt = cPrompt ? (qOnly ? `${qOnly} · ${cPrompt}` : cPrompt) : qOnly;
     const parts = [ePrompt, qPrompt, info?.text ?? ""];
-    const riding = /^Riding with/.test(parts[2]);
+    const riding = !!info?.standing;
     if (p.mode === "lift" && TOUCH) parts.push("Hold <b>Space</b> to fast-forward ▶▶");
     if (TOUCH) return (riding ? parts.slice(0, 2) : parts).filter(Boolean).join(" · ");
     this.all = parts.filter(Boolean).join(" · ");
     const eId = focusE()?.id ?? "E";
     const ambientE = isAmbientE(eId) || isIdleOption(focusEAction());
-    const standingE = isStandingE(eId, ePrompt) || ambientE;
+    const standingE = focusEStanding() || ambientE;
     const covered = hints?.showActions(standingE, ePrompt, qPrompt);
     if (covered?.e) parts[0] = "";
     if (note !== null) return withNote(note, ambientE ? "" : parts[0]);

@@ -2096,7 +2096,7 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
           s,
           pick(s, [
             `Arrived at ${t.dest.name}. The driver says "Kiitos." That was the whole conversation.`,
-            `${t.dest.name}. Safe, warm and sober-ish. Hyvä sinä!`,
+            `Here we are: ${t.dest.name}. Safe, warm and sober-ish. Hyvä sinä!`,
           ]),
           "good",
         );

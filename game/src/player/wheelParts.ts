@@ -70,7 +70,6 @@ const EMOTE_ICON = [
   EXTRA_ICON.scales,
 ];
 const EMOTE_NAMES = new Map(EMOTES.map((d, i) => [d.name, i]));
-export const HELD_LABEL = /^(Headlamp off|Lower the binoculars|Zip up|Stop the conga|Leave the conga)$/;
 
 export function pocketIcon(label: string): string {
   const l = label.toLowerCase();

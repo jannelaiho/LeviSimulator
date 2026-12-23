@@ -13,7 +13,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export * from "./src/render/budget.ts"; export * as THREE from "three";`,
+    contents: `export * from "./src/render/budget.ts"; export { ParkingGroup } from "./src/render/parking.ts"; export * as THREE from "three";`,
     resolveDir: ROOT,
     loader: "ts",
   },
@@ -129,7 +129,7 @@ grove.visible = true;
 part.visible = false;
 M.distanceCull(scene, camera, (now += 2100));
 M.restoreCull();
-drawn();
+for (let i = 0; i < 90; i++) drawn();
 grove.visible = false;
 cell.visible = true;
 M.distanceCull(scene, camera, (now += 1000 / 60));
@@ -172,5 +172,81 @@ ok(
   `parts of a half-filled forest show the trees that stood there and no others (${stood}, then ${shown.join(" and ")})`,
 );
 M.restoreCull();
+
+const forest = new M.ParkingGroup();
+world.add(forest);
+const plant = (n, z, like) => {
+  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), mat, n);
+  if (like) im.instanceMatrix = like.instanceMatrix;
+  else for (let i = 0; i < n; i++) im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(5000, 0, z(i)));
+  im.name = "trees-mid";
+  forest.add(im);
+  forest.show(im, false);
+  return im;
+};
+const wood = plant(60, (i) => (i < 30 ? 1000 : 1150));
+const cells = [0, 30].map((start) => {
+  const im = plant(30, () => (start ? 1150 : 1000));
+  im.userData.whole = wood;
+  im.userData.start = start;
+  return im;
+});
+const fine = cells.map((im) => {
+  const twin = plant(30, null, im);
+  Object.assign(twin.userData, { whole: wood, start: im.userData.start });
+  return twin;
+});
+const all = [wood, ...cells, ...fine];
+const swap = (...on) => {
+  for (const im of all) forest.show(im, on.includes(im));
+};
+const look = (ms = 1000 / 60) => {
+  M.distanceCull(scene, camera, (now += ms));
+  const n = all.map((im) => (forest.children.includes(im) && im.visible ? im.count : 0));
+  M.restoreCull();
+  return [n[0], n[1] + n[3], n[2] + n[4]];
+};
+const total = (n) => n[0] + n[1] + n[2];
+const settle = () => {
+  let n;
+  for (let i = 0; i < 90; i++) n = look();
+  return n;
+};
+camera.position.set(5000, 5, 1000);
+swap(...cells);
+look(2100);
+ok(settle().join() === "0,30,0", "the near part of a forest stands and the far part does not");
+swap(wood);
+let seen = 30,
+  leap = 0,
+  kept = true,
+  first = null;
+for (let i = 0; i < 90; i++) {
+  const n = look();
+  first ??= n;
+  leap = Math.max(leap, Math.abs(total(n) - seen));
+  kept &&= n[0] === 60 || n[1] === 30;
+  seen = total(n);
+}
+ok(first[0] === 0 && first[1] === 30 && first[2] <= 1, `the whole forest starts from what its parts showed (${first})`);
+ok(leap <= 1 && kept && look()[0] === 60, `and takes over once the missing trees stand (${leap} at most in a frame)`);
+ok(
+  all.every((im) => forest.children.includes(im) === (im === wood)),
+  "parts drawn in its place are put away again",
+);
+
+swap(...cells);
+settle();
+camera.position.z = 1030;
+look();
+camera.position.z = 1060;
+let half;
+for (let i = 0; i < 35; i++) half = look();
+swap(cells[0], fine[1]);
+const swapped = look();
+ok(
+  half[2] > 5 && half[2] < 28 && Math.abs(swapped[2] - half[2]) <= 1,
+  `a half-filled part keeps its trees when its detail changes (${half[2]}, then ${swapped[2]})`,
+);
 
 process.exit(bad ? 1 : 0);

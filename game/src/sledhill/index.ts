@@ -112,6 +112,7 @@ const SKIER_MAD = [
   "Ski patrol!! SKI PATROL!",
   "Nearly took my legs out!",
 ];
+const BAIL_SPEED = 3;
 const BAIL = ["You bail out. The sled carries on without you.", "You roll off. Your sled goes on to have a better day than you.", "Abandon ship!"];
 const SPILL_LINE: Record<string, string[]> = {
   slide: ["Too much lean. Over you go, sled on top.", "The sled went sideways. So did you."],
@@ -390,8 +391,10 @@ export class SledHill {
     });
     registerAction({
       id: "sled:off",
+      standing: true,
+      kind: (s) => (s.player.speed > BAIL_SPEED ? "bail" : null),
       priority: PRIORITY.seat + 4,
-      label: (s) => (this.ride && s.player.mode === "ski" ? (s.player.speed > 3 ? "Bail out" : "Get up") : null),
+      label: (s) => (this.ride && s.player.mode === "ski" ? (s.player.speed > BAIL_SPEED ? "Bail out" : "Get up") : null),
       run: (s) => {
         if (!this.ride) return false;
         this.getOff(s);

@@ -332,6 +332,7 @@ function registerActions(k: Ctl): (() => void)[] {
         id,
         key: "E",
         priority,
+        standing: leaves,
         label: (s) => {
           if (s.player.mode === "drive") return null;
           const l = pick(k, s);
@@ -360,6 +361,7 @@ function registerActions(k: Ctl): (() => void)[] {
       key: "E",
       priority: PRIORITY.seat + 5,
       label: (s) => (s.player.mode === "drive" && pick(k, s) !== null && !leaving(k) ? (TOUCH ? (k.ctx.drive.eLabel(s) ?? "") : "") : null),
+      kind: (s) => k.ctx.drive.eKind(s),
       holdLabel: (s) => {
         if (s.player.mode !== "drive") return null;
         const l = pick(k, s);

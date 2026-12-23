@@ -3,7 +3,7 @@ import { artMaterial } from "../art/hooks";
 import { makeVehicleModel } from "../drive/models";
 import { lampGlow } from "../drive/vehicleLook";
 import { Beacons } from "../events/beacons";
-import { Aurora, Fireworks, Sprites, Storm } from "../events/fx";
+import { Aurora, Sprites, Storm } from "../events/fx";
 import { EventProps } from "../events/props";
 import { Breath } from "../fx/breath";
 import { SkiSpray } from "../fx/skiSpray";
@@ -65,7 +65,6 @@ function addEffects(scene: THREE.Scene, world: World): void {
     new Beacons().group,
     new Sprites(1, true, "flames").points,
     new Sprites(1, false, "puffs").points,
-    new Fireworks().points,
     new FireworksShow(heightAt, false).group,
     new Aurora().mesh,
     new Storm(scene).veil,

@@ -145,6 +145,7 @@ export class RoadSurface {
           uDetailR: tu.uDetailR,
           uGlowMap: tu.uGlowMap,
           uGlowStrength: tu.uGlowStrength,
+          uFloodStrength: tu.uFloodStrength,
           uHiDetail: tu.uHiDetail,
           ...streetUniforms,
           ...tu.villageLight,
@@ -183,7 +184,7 @@ gl_Position = projectionMatrix * mvPosition;`,
             "#include <common>",
             `#include <common>
 uniform sampler2D uDetail, uGlowMap;
-uniform float uGlowStrength, uHalf;
+uniform float uGlowStrength, uFloodStrength, uHalf;
 uniform float uHiDetail;
 varying vec4 vR;
 varying vec3 vRW;

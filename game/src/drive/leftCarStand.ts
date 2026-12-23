@@ -1,7 +1,7 @@
 import type { SimState } from "../sim";
 import type { SimWorld } from "../sim/types";
 import type { VehicleState } from "../sim/driveTypes";
-import { makeVehicle, VEHICLE_SPECS, vehicleName } from "../sim/vehicle";
+import { makeVehicle, newestLast, VEHICLE_SPECS, vehicleName } from "../sim/vehicle";
 import { driveOf, isMoving } from "../sim/vehicleBase";
 import { encodeLeft, type LeftCar, type LeftCars } from "./leftCars";
 
@@ -30,6 +30,7 @@ export function standLeftCars(s: SimState, cars: LeftCars, w: SimWorld, now: num
   const d = driveOf(s);
   const p = s.player;
   const standing = new Set<string>();
+  let claimed: VehicleState[] | null = null;
   let drop = false;
   for (const id of cars.lost) {
     if (id === d.current) continue;
@@ -44,6 +45,7 @@ export function standLeftCars(s: SimState, cars: LeftCars, w: SimWorld, now: num
       cars.take(by, v.id, now);
       v.leftBy = undefined;
       v.entered = true;
+      (claimed ??= []).push(v);
     } else if (!c || c.kind !== v.kind || c.color !== v.color || Math.hypot(c.x - p.x, c.z - p.z) > HIDE_M) {
       drop = true;
     } else {
@@ -51,6 +53,7 @@ export function standLeftCars(s: SimState, cars: LeftCars, w: SimWorld, now: num
       standing.add(by.key);
     }
   }
+  if (claimed) for (const v of claimed) newestLast(d, v);
   if (drop) d.vehicles = d.vehicles.flatMap((v) => (!v.leftBy || standing.has(v.leftBy.key) ? v : (v.leftBy.instead ?? [])));
   for (const [key, c] of cars.others) {
     if (standing.has(key) || Math.hypot(c.x - p.x, c.z - p.z) > SHOW_M) continue;
@@ -60,6 +63,7 @@ export function standLeftCars(s: SimState, cars: LeftCars, w: SimWorld, now: num
       (o) => o !== v && o.kind === c.kind && o.propId < 0 && !o.entered && !o.leftBy && Math.hypot(o.x - c.x, o.z - c.z) < VEHICLE_SPECS[c.kind].len,
     );
     if (same) d.vehicles = d.vehicles.filter((o) => o !== same);
+    v.fixture = same?.fixture;
     v.leftBy = { key, said: c.said, instead: same };
     place(v, c, w);
   }

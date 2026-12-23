@@ -20,6 +20,7 @@ import { remoteMount } from "../net/remotes";
 import { registerAction, PRIORITY, aimAt } from "./actions";
 import { farmTint } from "../npc/beast/coats";
 import { advanceGait, astridePose, DeerFigure, jumpHeight, jumpTime, newGait, saddleH, type DeerGait } from "./reindeerRidePose";
+import { slidOff, THROWN } from "./rideLines";
 import { TOUCH } from "../ui/device";
 import { audio } from "../audio";
 
@@ -45,11 +46,6 @@ const BOLT = [
 ];
 const RODEO = ["It lets you on. Something about the ears says this is a trap.", "You're on! The reindeer goes very still. Too still."];
 const HANG_ON = ["You hang on. Barely. Yee-haw.", "It bucks, you cling to its neck like a koala. Still on!", "Rodeo survived. Your spine files a complaint."];
-const THROWN = [
-  "The reindeer bucks and you leave it, upwards.",
-  "Launched. The reindeer watches you land and looks smug.",
-  "You and the reindeer part ways, mid-air.",
-];
 const SLAM = ["The reindeer stops dead. You don't.", "It saw the obstacle. It assumed you had too."];
 const NOPE = ["*nope*", "*snort*", "*stares at the slope*"];
 const PAT = ["*content snort*", "*ear flick*", "*chews*"];
@@ -534,13 +530,7 @@ export class ReindeerRide {
       this.throwOff(s, fx * r.v * 0.75 + lx * 2, fz * r.v * 0.75 + lz * 2, 1.6, 2, "jump");
       return;
     }
-    this.stepOff(
-      s,
-      r.dist > 40
-        ? `You slide off after ${Math.round(r.dist)} m. Your thighs will remember this ride.`
-        : "You slide off. The reindeer goes back to being a reindeer.",
-      "off",
-    );
+    this.stepOff(s, r.dist > 40 ? slidOff(Math.round(r.dist)) : "You slide off. The reindeer goes back to being a reindeer.", "off");
   }
 
   private stepOff(s: SimState, text: string, why: string): void {

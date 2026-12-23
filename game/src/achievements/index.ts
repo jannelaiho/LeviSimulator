@@ -73,11 +73,6 @@ export class Achievements {
       }
       return push(...cs);
     };
-    const toast = o.hud.toast.bind(o.hud);
-    o.hud.toast = (t: Toast) => {
-      if (this.live && t && typeof t.text === "string") this.engine()?.toast(t.text);
-      toast(t);
-    };
     o.net.listenQuest(QID, (id, nick, op, data) => {
       if (op !== "mark" || id === o.net.selfId) return;
       const d = ACH_BY_ID.get(String(data[0]));

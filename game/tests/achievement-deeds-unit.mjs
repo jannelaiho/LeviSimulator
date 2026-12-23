@@ -30,12 +30,12 @@ const play = (e, s) => {
   return e.evaluate().map((g) => `${g.def.id}:${g.tier}`);
 };
 
-const counted = fs
-  .readdirSync(src, { recursive: true })
-  .filter((f) => f.endsWith(".ts"))
-  .flatMap((f) => [...fs.readFileSync(new URL(f, src), "utf8").matchAll(/\bdeed\([^\n]*?, "(\w+)"\)/g)].map((m) => m[1]));
+const counted = [src, new URL("../../places/levi/", import.meta.url)]
+  .flatMap((dir) => fs.readdirSync(dir, { recursive: true }).map((f) => new URL(f, dir)))
+  .filter((f) => f.pathname.endsWith(".ts"))
+  .flatMap((f) => [...fs.readFileSync(f, "utf8").matchAll(/\bdeed\([^\n]*?, "(\w+)"\)/g)].map((m) => m[1]));
 const listed = ACHIEVEMENTS.filter((d) => d.m.startsWith("deed:"));
-ok(counted.length >= 13, "the deed calls are found in the sources");
+ok(counted.length >= 20, "the deed calls are found in the sources");
 for (const k of counted)
   ok(
     listed.some((d) => d.m === `deed:${k}`),

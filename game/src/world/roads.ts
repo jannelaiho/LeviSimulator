@@ -1,3 +1,4 @@
+import { drawInCells } from "../render/cells";
 import { VILLAGE_LIGHT_GLSL } from "./villageLight";
 import { WIDE_STREETS } from "../place/venues";
 import * as THREE from "three";
@@ -236,6 +237,8 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
         g.computeBoundingSphere();
         g.boundingSphere!.radius += 1;
         const mesh = new THREE.Mesh(g, mat);
+        // paths write no depth: where two cross, the last one drawn lies on top
+        if (mat.depthWrite) drawInCells(mesh);
         mesh.matrixAutoUpdate = false;
         mesh.renderOrder = order;
         mesh.name = range === PATH_RANGE ? "paths" : "roads";

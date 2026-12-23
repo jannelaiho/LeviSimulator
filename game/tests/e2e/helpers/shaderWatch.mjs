@@ -2,6 +2,10 @@
 export function leaveOutDraws() {
   for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"])
     WebGL2RenderingContext.prototype[k] = () => {};
+  const { getExtension } = WebGL2RenderingContext.prototype;
+  WebGL2RenderingContext.prototype.getExtension = function (name) {
+    return name === "WEBGL_multi_draw" ? null : getExtension.call(this, name);
+  };
 }
 
 /**

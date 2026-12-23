@@ -86,9 +86,11 @@ export class SnowBankField {
     const H = this.H as Float32Array;
     const idx = g.getIndex();
     const I = idx ? idx.array : null;
-    const end = Math.min(I ? I.length : pos.count, g.userData.bankIndices ?? Infinity);
-    const tri = (a: number, b: number, c: number) =>
-      this.raster(P[a * st], P[a * st + 2], H[a], P[b * st], P[b * st + 2], H[b], P[c * st], P[c * st + 2], H[c]);
+    const end = I ? I.length : pos.count;
+    const bankVertices: number = g.userData.bankVertices ?? Infinity;
+    const tri = (a: number, b: number, c: number) => {
+      if (a < bankVertices) this.raster(P[a * st], P[a * st + 2], H[a], P[b * st], P[b * st + 2], H[b], P[c * st], P[c * st + 2], H[c]);
+    };
     for (let n = 0; this.at + 2 < end; this.at += 3) {
       if (I) tri(I[this.at], I[this.at + 1], I[this.at + 2]);
       else tri(this.at, this.at + 1, this.at + 2);

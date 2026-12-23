@@ -21,7 +21,8 @@ const ok = (condition, message) => {
 };
 
 let wheelOpen = false;
-document.documentElement = { classList: { contains: (c) => c === "choice-open" && wheelOpen } };
+let dreaming = false;
+document.documentElement = { classList: { contains: (c) => (c === "choice-open" && wheelOpen) || (c === "dreaming" && dreaming) } };
 
 const shown = [];
 const hud = Object.assign(Object.create(Hud.prototype), { held: null, queue: [], cur: null, show: (t) => shown.push(t.text) });
@@ -51,13 +52,21 @@ document.querySelector = find;
 hud.pump();
 ok(shown.at(-1) === "First drink", "and comes when the card has gone");
 
+dreaming = true;
+hud.toast({ text: "Snowfall", kind: "info" });
+hud.pump();
+ok(shown.at(-1) === "First drink", "a message waits while a film or the dream has the screen");
+dreaming = false;
+hud.pump();
+ok(shown.at(-1) === "Snowfall", "and comes when it ends");
+
 hud.holdForSong(true);
 hud.toast({ text: "During the song", kind: "info" });
 hud.toast({ text: "You flee", kind: "bad" });
 hud.holdToasts(true);
 hud.holdToasts(false);
 hud.pump();
-ok(shown.at(-1) === "First drink", "a message waits while the song's notes fall, also after a loading screen");
+ok(shown.at(-1) === "Snowfall", "a message waits while the song's notes fall, also after a loading screen");
 hud.holdForSong(false);
 ok(shown.at(-1) === "During the song" && hud.queue[0].text === "You flee", "messages come one at a time after the song, so a bad one wipes out none");
 hud.pump();

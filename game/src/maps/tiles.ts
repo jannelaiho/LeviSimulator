@@ -26,8 +26,6 @@ export class MapTiles {
   private clock = 0;
   private cap = capFor();
   drawn = 0;
-  private visibleBand = -1;
-  private visibleComplete = false;
 
   constructor(private world: World) {
     this.data = buildMapData(world.features, world.meta.size);
@@ -101,9 +99,7 @@ export class MapTiles {
   drawView(c: CanvasRenderingContext2D, cx: number, cz: number, devMpp: number, W: number, H: number, budget: number): boolean {
     const band = this.bandFor(devMpp, W, H);
     if (this.prepareBand(cx, cz, devMpp, W, H, band, budget)) {
-      this.visibleComplete = this.drawBand(c, cx, cz, devMpp, W, H, band);
-      this.visibleBand = band;
-      return this.visibleComplete;
+      return this.drawBand(c, cx, cz, devMpp, W, H, band);
     }
 
     let fallback = -1;
@@ -118,8 +114,7 @@ export class MapTiles {
       // The finest available fallback is painted in one pass so a cold view never publishes a patchwork.
       this.prepareBand(cx, cz, devMpp, W, H, fallback, Number.POSITIVE_INFINITY);
     }
-    this.visibleComplete = this.drawBand(c, cx, cz, devMpp, W, H, fallback);
-    this.visibleBand = fallback;
+    this.drawBand(c, cx, cz, devMpp, W, H, fallback);
     return false;
   }
 
@@ -207,20 +202,6 @@ export class MapTiles {
   }
 
   epoch = 0;
-
-  get held(): number {
-    let n = 0;
-    for (const t of this.tiles) if (t) n++;
-    return n;
-  }
-
-  get visibleBandIndex(): number {
-    return this.visibleBand;
-  }
-
-  get visibleBandComplete(): boolean {
-    return this.visibleComplete;
-  }
 
   bandFor(devMpp: number, W: number, H: number): number {
     const first = pickBand(BANDS, devMpp);

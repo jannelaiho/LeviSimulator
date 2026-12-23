@@ -45,7 +45,7 @@ import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { BUSK_EMOTE, emoteToBits } from "./emotes";
-import { actionPass, BUSK_NEAR, PRIORITY, registerAction } from "./actions";
+import { actionPass, BUSK_NEAR, type ContextAction, PRIORITY, registerAction } from "./actions";
 import { GunGlue } from "./guns";
 import { isLootWeapon } from "../loot/defs";
 import { dist2 } from "../sim/dist";
@@ -268,11 +268,11 @@ export class CrimeGlue implements StrikeHooks {
 
   private registerActions(): void {
     const plain = (h: string) => h.replace(/^<b>E<\/b>: /, "");
-    const band = (id: string, priority: number, kinds: Target["k"][], minor = false) =>
+    const band = (id: string, priority: number, kinds: Target["k"][], more: Pick<ContextAction, "minor" | "afterPause"> = {}) =>
       registerAction({
         id,
         priority,
-        minor,
+        ...more,
         label: (s) => {
           const t = this.bandTarget(s);
           return t && kinds.includes(t.k) ? plain(this.prompt(s)) : null;
@@ -289,9 +289,9 @@ export class CrimeGlue implements StrikeHooks {
         },
       });
     band("crime:rob", PRIORITY.pickUp - 10, ["robNpc", "robPlayer"]);
-    band("crime:pick", PRIORITY.pickUp - 20, ["pick", "ground", "sign", "can"], true);
+    band("crime:pick", PRIORITY.pickUp - 20, ["pick", "ground", "sign", "can"], { minor: true });
     band("crime:fence", PRIORITY.quest - 10, ["fence"]);
-    band("crime:pickpocket", PRIORITY.talk + 20, ["pickpocket"]);
+    band("crime:pickpocket", PRIORITY.talk + 20, ["pickpocket"], { afterPause: true });
     band("crime:busk", PRIORITY.talk + 10, ["busk"]);
     registerAction({
       id: "crime:buskStop",
@@ -569,9 +569,9 @@ export class CrimeGlue implements StrikeHooks {
     let best: Body | null = null,
       bd = 2.2;
     for (const b of npcs.bodies) {
+      if (b.fight?.mode !== "down") continue;
       if (!b.role || b.role === "driver" || b.role === "reindeer" || b.kind === "deer" || b.kind === "bear" || b.kind === "moose" || this.robbed.has(b))
         continue;
-      if (!b.fight || b.fight.mode !== "down") continue;
       const d = dist2(b.x - p.x, b.z - p.z);
       if (d < bd) {
         bd = d;
@@ -628,6 +628,10 @@ export class CrimeGlue implements StrikeHooks {
     let pb: Body | null = null,
       pd = p.mode === "walk" && dist2(p.vx, p.vz) < 2.2 ? 1.8 : 0;
     for (const b of npcs.bodies) {
+      const dx = b.x - p.x,
+        dz = b.z - p.z;
+      const d = dist2(dx, dz);
+      if (d > pd || d < 0.2) continue;
       if (Math.abs(b.y - p.y) > 1.2 || !npcs.drawnNear(b.x, b.z, 0.8)) continue;
       if (
         !b.role ||
@@ -644,10 +648,6 @@ export class CrimeGlue implements StrikeHooks {
       )
         continue;
       if (this.robbed.has(b) || b === this.fence) continue;
-      const dx = b.x - p.x,
-        dz = b.z - p.z;
-      const d = dist2(dx, dz);
-      if (d > pd || d < 0.2) continue;
       const bfx = -Math.sin(b.yaw),
         bfz = -Math.cos(b.yaw);
       if ((bfx * dx + bfz * dz) / d < BEHIND || (fx * dx + fz * dz) / d < 0.3) continue;

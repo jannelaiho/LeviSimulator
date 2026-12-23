@@ -20,7 +20,7 @@ registerKind({
         "👛",
         "Lost wallet on the street",
         "on the village main road",
-        "somebody dropped it, press E to pick it up",
+        "pick it up (E)",
         P.bus.path.at(P.bus.stop + (rnd("wallet", 3) - 0.5) * 2 * HERD_REACH) as Pt,
         w0,
         w0 + 2,

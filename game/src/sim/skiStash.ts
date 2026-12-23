@@ -63,14 +63,10 @@ const whereTo = (s: SimState): string => (skisAway(s) ? "put away" : "back on yo
 export function applySkiStashCommand(s: SimState, c: SkiStashCommand): void {
   const p = s.player;
   if (c.a === "away") {
-    if (c.on && !canPutAway(s)) return toast(s, s.drive?.skis ? "Those aren't yours to tuck away. You carry the evidence." : "No skis to put away.", "info");
+    if (c.on && !canPutAway(s)) return toast(s, s.drive?.skis ? "Those aren't yours to tuck away." : "No skis to put away.", "info");
     (s as WithStash).skisAway = c.on;
     const [gear, it] = s.stats.board ? ["Snowboard", "it"] : ["Skis", "them"];
-    return toast(
-      s,
-      c.on ? `${gear} put away. Hands free, shoulders happy. ${SKIS_KEY} still puts ${it} straight on.` : `${gear} back on your shoulder.`,
-      "info",
-    );
+    return toast(s, c.on ? `${gear} put away. ${SKIS_KEY} still puts ${it} straight on.` : `${gear} back on your shoulder.`, "info");
   }
   if (c.a === "stash") {
     if (!canStash(s)) return;
@@ -83,9 +79,7 @@ export function applySkiStashCommand(s: SimState, c: SkiStashCommand): void {
     const rec = takeOff(s, c.x, c.z, c.yaw, c.rack);
     setStash(s, rec);
     const what = stashName(rec);
-    const msg = c.rack
-      ? `You slot ${what} into the rack. Light as a feather now. (E at the rack: take them)`
-      : `You plant ${what} upright in the snow, poles crossed, like a proper local. (E: take them)`;
+    const msg = c.rack ? `You slot ${what} into the rack.` : `You plant ${what} in the snow like a proper local.`;
     toast(s, old ? `${msg} The pair you left earlier? The rental shop collected it.` : msg, "info");
     return;
   }
@@ -102,21 +96,17 @@ export function applySkiStashCommand(s: SimState, c: SkiStashCommand): void {
       const now = takeOff(s, rec.x, rec.z, rec.yaw, rec.rack);
       putOn(s, rec);
       setStash(s, now);
-      return toast(s, `You swap pairs: ${stashName(rec)} ${whereTo(s)}, the other pair stays ${rec.rack ? "in the rack" : "planted in the snow"}.`, "info");
+      return toast(s, `You swap pairs: ${stashName(rec)} ${whereTo(s)}.`, "info");
     }
     putOn(s, rec);
     setStash(s, null);
     return toast(s, `${rec.rack ? "Out of the rack" : "Pulled out of the snow"}: ${stashName(rec)} ${whereTo(s)}. ${SKIS_KEY} to put them on.`, "good");
   }
-  if (rec.stolen) return toast(s, `"Those aren't ours." The clerk won't fetch ${rec.stolen.label} for you. Go get them yourself.`, "bad");
+  if (rec.stolen) return toast(s, `"Those aren't ours." Go and get ${rec.stolen.label} yourself.`, "bad");
   if (s.stats.hasSkis) return toast(s, "You already carry a pair. Get the other one yourself.", "info");
   if (s.stats.money < STASH_FETCH_FEE) return toast(s, `Fetching them is €${STASH_FETCH_FEE}. Your wallet says walk.`, "bad");
   s.stats.money -= STASH_FETCH_FEE;
   putOn(s, rec);
   setStash(s, null);
-  toast(
-    s,
-    `"Left them somewhere? Happens every day." A teenager on a snowmobile brings ${stashName(rec)} back. €${STASH_FETCH_FEE}. ${SKIS_KEY} to put them on.`,
-    "good",
-  );
+  toast(s, `A teenager on a snowmobile brings ${stashName(rec)} back. €${STASH_FETCH_FEE}. ${SKIS_KEY} to put them on.`, "good");
 }

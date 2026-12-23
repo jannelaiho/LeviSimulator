@@ -73,10 +73,9 @@ function placeActions(ctx: AppContext, places: Place[], changed: () => void): vo
       profiles.save(s);
       changed();
       ctx.toast(line, "good");
-    } else if (r.why === "money")
-      ctx.toast(`That's €${price}. You have €${Math.floor(s.stats.money)}. The delivery boards and the ski school pay by the job.`, "bad");
-    else if (r.why === "blocked") ctx.toast("Something is parked on the place already. Move it first.", "bad");
-    else if (r.why === "towed") ctx.toast("Hinaus-Pertti is already on the way to it. You can hear the truck.", "bad");
+    } else if (r.why === "money") ctx.toast(`That's €${price}. You have €${Math.floor(s.stats.money)}.`, "bad");
+    else if (r.why === "blocked") ctx.toast("Something is parked on the place. Move it first.", "bad");
+    else if (r.why === "towed") ctx.toast("Hinaus-Pertti is already on the way to it.", "bad");
     return r.ok;
   };
 
@@ -95,7 +94,7 @@ function placeActions(ctx: AppContext, places: Place[], changed: () => void): vo
     const s = ctx.state();
     const at = placeAt(s);
     if (!at) return true;
-    const line = `The ${SLED_NAME} is yours. Reindeer hide on the seat, birch in the crate, an ice auger just in case. It waits here for you.`;
+    const line = `The ${SLED_NAME} is yours. It waits here for you.`;
     if (settle(s, buySled(s, at.cabin, Number(e.id.slice(PREFIX.length)), at.spot, ctx.simWorld), SLED_PRICE, line)) ctx.ui.choice.close();
     return true;
   };
@@ -118,13 +117,13 @@ function placeActions(ctx: AppContext, places: Place[], changed: () => void): vo
         if (!p) return false;
         if (sledOf(s)) {
           const price = fetchPrice(s);
-          settle(s, fetchSled(s, p.cabin, p.spot, ctx.simWorld), price, "The neighbour rides it over, parks it on the poles and walks home without a word.");
+          settle(s, fetchSled(s, p.cabin, p.spot, ctx.simWorld), price, "The neighbour rides it over and walks home without a word.");
           return;
         }
         ctx.ui.openCounter(
           SLED_NAME,
           "a snowmobile of your own",
-          'A note on the sign: "Wide track, warm seat. Pick a colour, it is here before your coffee is cold."',
+          '"Pick a colour, it is here before your coffee is cold."',
           rows,
           () => !!placeAt(ctx.state()),
         );
@@ -146,8 +145,7 @@ function placeActions(ctx: AppContext, places: Place[], changed: () => void): vo
         },
         near: (s) => (onFoot(s) ? ctx.drive.targetAt(s) : null),
         busy: (s) => ctx.drive.brushLabel(s) !== null,
-        settle: (s, r) =>
-          void settle(s, r, RESCUE_PRICE, "The neighbour comes over with a welder and a flask. An hour's work, done in a minute. It runs again."),
+        settle: (s, r) => void settle(s, r, RESCUE_PRICE, "The neighbour comes over with a welder and a flask. It runs again."),
       },
       () => ctx.state(),
     );

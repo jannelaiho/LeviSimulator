@@ -96,7 +96,7 @@ ok(M.nightOf(1440 * 5 + 23 * 60) !== M.nightOf(1440 * 6 + 20 * 60), "the next ev
     "and the post then names the hour after the blizzard",
   );
   let told = 0;
-  for (let i = 0; i < 400; i++) for (const h of [1, 9, 17, 23]) told += M.outlook(evening(D + i, h), "spring").includes("Wind or cloud") ? 0 : 1;
+  for (let i = 0; i < 400; i++) for (const h of [1, 9, 17, 23]) told += M.outlook(evening(D + i, h), "spring").includes("on a still, clear night") ? 0 : 1;
   ok(told === 1600, "there is always a night to wait for");
 }
 {

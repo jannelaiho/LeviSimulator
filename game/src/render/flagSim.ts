@@ -31,6 +31,10 @@ const mats = new Map<PoleFlagKind, SimMat>();
 export function setFlagSimMaterial(kind: PoleFlagKind, mat: THREE.MeshLambertMaterial, src: THREE.MeshLambertMaterial | null = null): void {
   mat.side = THREE.DoubleSide;
   mats.set(kind, { mat, src });
+  const standIn = new THREE.Mesh(new THREE.PlaneGeometry(), mat);
+  standIn.name = "flag-sim-shader";
+  standIn.visible = false;
+  flagSimGroup.add(standIn);
 }
 export function pennantTexture(): THREE.Texture {
   const c = document.createElement("canvas");

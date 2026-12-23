@@ -321,14 +321,11 @@ function carStuck(
         pick(
           s,
           awd
-            ? [
-                "Even four-wheel drive has limits. Rock it: W, S, W, S… or back out along your tracks.",
-                "All four wheels spinning, snow to the doors. Rock it free (W, S, W, S) or reverse out.",
-              ]
+            ? ["Even four-wheel drive has limits. Rock it free: W, S, W, S…", "Snow to the doors. Rock it free: W, S, W, S…"]
             : [
-                "Wheels spinning. You're dug in. Rock it free: W, S, W, S… or reverse out along your tracks.",
-                "The car is beached on a metre of powder. Even the reindeer are laughing.",
-                "Vroom vroom… nothing. Two-wheel drive doesn't do deep snow. Snowmobiles do.",
+                "You're dug in. Rock it free: W, S, W, S…",
+                "Beached on a metre of powder. Rock it free: W, S, W, S…",
+                "Two-wheel drive doesn't do deep snow. Snowmobiles do.",
               ],
         ),
         "bad",

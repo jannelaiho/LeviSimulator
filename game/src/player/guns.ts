@@ -276,6 +276,15 @@ export class GunGlue {
     return { mag, size: GUNS[id].mag, spare: total - mag, gun: id };
   }
 
+  /** at the shoulder, as my own body shows it: not while a wall in front pushes the gun down */
+  get raised(): boolean {
+    return this.shoulder > 0.5;
+  }
+
+  private get shoulder(): number {
+    return this.aim * (1 - 0.75 * this.lowK);
+  }
+
   setScope(mag: 0 | 4 | 8): void {
     this.scopeMag = mag;
   }
@@ -410,7 +419,7 @@ export class GunGlue {
       audio.play("gunAction", null, { gain: 0.6, variant: 2 });
       if (performance.now() - this.emptyT > 8000) {
         this.emptyT = performance.now();
-        this.o.toast(`Click. Out of ${def.ammoName}. Erä-Pöllö (back counter of the Ski Rental) sells more.`, "info");
+        this.o.toast(`Click. Out of ${def.ammoName}. Erä-Pöllö, at the back of the Ski Rental, sells more.`, "info");
       }
       return false;
     }
@@ -968,44 +977,31 @@ export class GunGlue {
         {
           heat: "escalate",
           reason: "Shooting at a poliisi officer",
-          text: "★★★ You shot a poliisi officer. Every patrol in Lapland is on its way. This will not end with a pulla.",
+          text: "★★★ You shot a poliisi officer. Every patrol in Lapland is on its way.",
         },
         "escalate",
       );
-    if (people)
-      return fire(
-        { heat: "escalate", reason: "Shooting people", text: "★★★ You shot someone. In Lapland. The poliisi are coming, and they are not coming for a chat." },
-        "escalate",
-      );
+    if (people) return fire({ heat: "escalate", reason: "Shooting people", text: "★★★ You shot someone. The poliisi are not coming for a chat." }, "escalate");
     if (id === "flaregun") {
       if (heard) return fire({ heat: 40, reason: "firing a signal flare in the village" }, "heat");
-      return fire(
-        { text: this.wildMsg ? undefined : "A red star climbs over the fell. Somewhere, mountain rescue sighs and puts the kettle on." },
-        this.wild(),
-      );
+      return fire({ text: this.wildMsg ? undefined : "Somewhere, mountain rescue sighs and puts the kettle on." }, this.wild());
     }
     if (heard)
-      return fire({ heat: "escalate", reason: "Firing a gun in the village", text: "★★★ BANG. The whole village heard that. So did the poliisi." }, "escalate");
+      return fire({ heat: "escalate", reason: "Firing a gun in the village", text: "★★★ The whole village heard that. So did the poliisi." }, "escalate");
     if (danger)
       return fire(
         {
           heat: "escalate",
           reason: "Endangering people with a gun",
-          text: "★★★ That shot went a few metres past a person. Reckless endangerment: the poliisi are on their way.",
+          text: "★★★ That shot just missed a person. The poliisi are on their way.",
         },
         "escalate",
       );
     if (deer)
-      return fire(
-        { heat: 30, reason: "shooting someone's reindeer", text: "Every reindeer in Lapland belongs to someone. That someone will hear about this." },
-        "heat",
-      );
+      return fire({ heat: 30, reason: "shooting someone's reindeer", text: "Every reindeer belongs to someone. That someone will hear about this." }, "heat");
     void bear;
     if (this.hunt?.quiet(hits)) return fire({}, "hunt");
-    return fire(
-      { text: this.wildMsg ? undefined : "The shot rolls off the fell and comes back twice. Somewhere, a dog barks. Nobody else cares." },
-      this.wild(),
-    );
+    return fire({ text: this.wildMsg ? undefined : "Somewhere, a dog barks. Nobody else cares." }, this.wild());
   }
 
   private endangers(x: number, z: number, dir: THREE.Vector3, reach: number, spread: number): string {
@@ -1125,7 +1121,7 @@ export class GunGlue {
             hitOnly: true,
             heat: "escalate",
             reason: "Shooting people with a flare pistol",
-            text: "★★★ You hit someone with a signal flare. Mountain rescue is not coming. The poliisi are.",
+            text: "★★★ You hit someone with a signal flare. The poliisi are coming.",
           });
         }
       }
@@ -1154,11 +1150,7 @@ export class GunGlue {
     if (!isGun(gun) || !this.net) return;
     const r = this.net.remotes.map.get(id);
     const def = GUNS[gun];
-    if (r) {
-      r.aimUntil = performance.now() / 1000 + 1.6;
-      r.aimPitch = pitch;
-      r.aimYaw = yaw;
-    }
+    r?.shotHeard(yaw, pitch);
     const s = this.o.getState();
     const y0 = r?.visible ? r.held.y : this.o.world.heightAt(ax, az);
     const m = (r && this.o.view.otherMuzzle(id, new THREE.Vector3())) ?? new THREE.Vector3(ax - Math.sin(yaw) * 0.8, y0 + 1.4, az - Math.cos(yaw) * 0.8);
@@ -1267,7 +1259,7 @@ export class GunGlue {
     const av = this.o.avatar.hold;
     av.gun = id;
     this.lowK += ((id && this.probe.lowered ? 1 : 0) - this.lowK) * (1 - Math.exp(-dt / 0.15));
-    av.aim = this.aim * (1 - 0.75 * this.lowK);
+    av.aim = this.shoulder;
     av.aimPitch = this.camera ? Math.asin(Math.max(-1, Math.min(1, this.camera.getWorldDirection(V).y))) + 0.1 : 0;
     this.posePass(s, id, dt, paused);
     if (this.scopeK > 0.5) {

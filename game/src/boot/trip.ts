@@ -118,7 +118,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
     state.player.z = meetAt.z - Math.cos(meetAt.yaw) * 1.0;
     state.player.y = world.heightAt(state.player.x, state.player.z);
     state.player.yaw = meetAt.yaw + Math.PI;
-    hud.toast({ text: "Kokoustila Poro is right in front of you. Go in: the stand-up is at the screen.", kind: "good" });
+    hud.toast({ text: "Kokoustila Poro is in front of you. The stand-up is at the screen.", kind: "good" });
   }
   run.hotelStart = atHotel && !!loaded && !MEET_START && !hotelStartBlock(state);
   if (run.hotelStart) {
@@ -137,8 +137,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   if (atAirport) hud.toast({ text: "Flight landed. Kittilä airport, 15 km from Levi.", kind: "info" });
   else if (!loaded) {
     hud.toast({ text: welcomeLine(season()), kind: "info" });
-  } else if (run.hotelStart) hud.toast({ text: "Trip resumed at your hotel's door. Your liver remembers everything.", kind: "info" });
-  else hud.toast({ text: "Trip resumed. Your liver remembers everything.", kind: "info" });
+  } else hud.toast({ text: "Trip resumed. Your liver remembers everything.", kind: "info" });
   const gh = atAirport ? null : run.guideFirst?.();
   if (gh) hud.toast({ text: gh, kind: "info", after: true });
 };

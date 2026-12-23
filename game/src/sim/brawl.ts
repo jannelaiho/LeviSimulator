@@ -115,7 +115,7 @@ function startSwing(s: SimState, c: Extract<BrawlCommand, { a: "swing" }>, w: Si
   b.guard = 0;
   b.dodge = null;
   if (tired && b.msgCd <= 0) {
-    toast(s, "Your punches have the energy of a wet mitten. Eat something.", "bad");
+    toast(s, "You punch like a wet mitten. Eat something.", "bad");
     b.msgCd = 8;
   }
   return;
@@ -174,7 +174,7 @@ function strikeLanded(s: SimState, c: Extract<BrawlCommand, { a: "landed" }>): v
   if (c.venueId) {
     const was = bannedAt(s, c.venueId);
     b.bans[c.venueId] = s.time + BAN_MINUTES;
-    if (!was) toast(s, `The staff at ${c.venueName ?? "the bar"} saw that. You're not getting served there for a while.`, "bad");
+    if (!was) toast(s, `The staff at ${c.venueName ?? "the bar"} saw that. No service there for a while.`, "bad");
   }
   return;
 }
@@ -259,7 +259,7 @@ function takeHit(s: SimState, c: Extract<BrawlCommand, { a: "getHit" }>, w: SimW
     p.yaw = b.downBack ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
     if (s.interior) s.interior.yaw = p.yaw;
     if (c.by === "bouncer") st.warmth = clamp(st.warmth - 12, 0, 100);
-    const text = out ? "Lights out. When they come back on, everyone is looking at you." : c.text || pick(s, p.mode === "inside" ? KNOCKED_IN : KNOCKED);
+    const text = out ? "When the lights come back on, everyone is looking at you." : c.text || pick(s, p.mode === "inside" ? KNOCKED_IN : KNOCKED);
     toast(s, `${text} Dignity ${Math.round(b.dignity)}.`, "bad");
   }
   return;
@@ -294,8 +294,8 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
     case "getHit":
       return takeHit(s, c, w);
     case "police":
-      if (c.coming) toast(s, "NII-NAU NII-NAU! A poliisi van is coming. Run, or get indoors.", "bad");
-      else if (b.policeComing) toast(s, "The poliisi lose interest. Somewhere a sauna is calling them.", "good");
+      if (c.coming) toast(s, "A poliisi van is coming. Run, or get indoors.", "bad");
+      else if (b.policeComing) toast(s, "The poliisi lose interest.", "good");
       b.policeComing = c.coming;
       break;
     case "arrested":
@@ -357,11 +357,11 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
           toast(
             s,
             dk
-              ? "Dropkick! Into thin air. You land flat on your back."
+              ? "Dropkick! Into thin air."
               : sw.move && isKick(sw.move)
-                ? "The kick finds nothing. Your other leg disagrees with the plan and down you go."
+                ? "The kick finds nothing."
                 : p.mode === "inside"
-                  ? "Haymaker! It misses everything. You sit down on the sticky floor."
+                  ? "Haymaker! It misses everything."
                   : pick(s, SPIN_FALL),
             "drunk",
           );
@@ -546,7 +546,7 @@ function throwOut(s: SimState, w: SimWorld, b: BrawlState, iw: InteriorWorld): v
   toast(s, `Thrown out of ${v?.name ?? "the bar"}${why}. ${pick(s, THROWN)}`, "bad");
 }
 
-const THROWN = ["Face first into the snowbank.", "The snow breaks your fall. Mostly.", "Not welcome back tonight."];
+const THROWN = ["Face first into the snowbank.", "The snow breaks your fall.", "Not welcome back tonight."];
 
 function arrest(s: SimState, w: SimWorld, vx?: number, vz?: number): void {
   const b = brawlState(s);
@@ -665,16 +665,9 @@ function stepBust(s: SimState, w: SimWorld, dt: number): boolean {
 const KNOCKED = [
   "You get flattened into the snow.",
   "Your face meets Lapland. Lapland wins.",
-  "Down you go. The snow is very soft and very cold.",
-  "The sky spins for a moment. Above you: actual stars, and a lot of cold air.",
+  "The snow is very soft and very cold.",
+  "The sky spins for a moment.",
 ];
 
-const KNOCKED_IN = [
-  "You end up on the sticky floor, looking at the underside of a table.",
-  "Down you go. The floor smells of beer and regret.",
-  "Lights out for a second. Somebody's still cheering.",
-];
-const SPIN_FALL = [
-  "You swing so hard you spin around and fall over. Nobody even touched you.",
-  "Haymaker! It misses everything, including the planet. You sit down in the snow.",
-];
+const KNOCKED_IN = ["You are looking at the underside of a table.", "The floor smells of beer and regret.", "Down you go. Somebody's still cheering."];
+const SPIN_FALL = ["You fall over. Nobody even touched you.", "Haymaker! It misses everything, including the planet."];

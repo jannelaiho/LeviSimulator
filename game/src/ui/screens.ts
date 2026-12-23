@@ -35,7 +35,7 @@ export class LoadingScreen {
   error(msg: string, on: { again(): void; title?(): void }): void {
     this.o.classList.add("failed");
     this.o.querySelector(".msg")!.textContent = "Flight diverted to Rovaniemi. (Failed to load.)";
-    this.o.querySelector(".status")!.textContent = "The trip could not be prepared.";
+    this.o.querySelector(".status")!.textContent = "";
     this.o.querySelector(".err")!.textContent = msg;
     this.ways("Try again", on);
   }

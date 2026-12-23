@@ -164,7 +164,7 @@ export class ArmWrestle implements BarGame {
     this.ui.pick("💪 Arm wrestling", `${nm} is ${desc}.${you}${spent}<br>`, opts, (v) => {
       if (v === null || this.tableGone(s)) return;
       if (v === CHALLENGE)
-        this.ui.pick("💪 Arm wrestling", `${nm} gives up his chair and will be the referee.<br>`, this.stakes(s), (bet) => {
+        this.ui.pick("💪 Arm wrestling", `${nm} will be the referee.<br>`, this.stakes(s), (bet) => {
           if (bet !== null && !this.tableGone(s)) this.challengeFriend(s, bet);
         });
       else this.start(s, v, nm, sz);
@@ -417,7 +417,7 @@ export class ArmWrestle implements BarGame {
   private waitHud(): void {
     const stake = this.bet ? ` · €${this.bet}` : "";
     const joining = this.ctx.duel.joining;
-    this.ui.show(`💪 Arm wrestling${stake}`, joining ? "Elbows on the pads…" : "The other chair is free. Waiting for someone brave.", "<b>Esc</b> get up");
+    this.ui.show(`💪 Arm wrestling${stake}`, joining ? "Elbows on the pads…" : "Waiting for someone brave.", "<b>Esc</b> get up");
   }
 
   private hud(): void {
@@ -445,7 +445,7 @@ export class ArmWrestle implements BarGame {
     else
       msg =
         this.pos > 0.5 ? `${this.friend ? "They're" : "He's"} going down… keep the rhythm!` : this.pos < -0.5 ? "Hold on! On the beat!" : "Push on the beat.";
-    ui.show(title, msg, this.phase === "end" ? "" : "<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse · mashing barely helps · <b>Esc</b> give up");
+    ui.show(title, msg, this.phase === "end" ? "" : "<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse · <b>Esc</b> give up");
   }
 
   private playerPose(p: Pose, d: { x: number; y: number; z: number; yaw: number }): void {

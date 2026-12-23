@@ -21,9 +21,9 @@ export function npcKind(type: number, style?: number): VehicleKind | null {
   return type === 0 ? "car" : type === 1 ? "taxi" : type === 3 ? "snowmobile" : type === 5 ? "snowcat" : type === POLICE_VAN ? "police" : null;
 }
 export const NPC_REFUSALS: Record<number, string> = {
-  2: "The bus driver locks the doors and gives you a long, silent Finnish stare.",
-  4: "The snowplough driver is 140 kg of pure 'no'. He does not get out.",
-  [POLICE_VAN]: "Steal the POLIISI van with the poliisi in it? Even you are not that drunk. Yet.",
+  2: "The bus driver locks the doors.",
+  4: "The snowplough driver is 140 kg of pure 'no'.",
+  [POLICE_VAN]: "With the poliisi in it? Even you are not that drunk.",
 };
 
 export function npcCars(n: NpcSystem, out?: NpcCar[]): NpcCar[] {

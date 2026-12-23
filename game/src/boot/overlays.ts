@@ -80,9 +80,7 @@ export const openVenueCounter = (g: Game, venueId: string): void => {
       g,
       v.kind,
       venueMenu(v.kind, hourOfDay(g.run.state)).map((e) =>
-        g.run.state.clockShared && e.kind === "action" && e.id === "sleep"
-          ? { ...e, label: "Power nap (online: the world never sleeps)", short: "Power nap" }
-          : e,
+        g.run.state.clockShared && e.kind === "action" && e.id === "sleep" ? { ...e, label: "Power nap" } : e,
       ),
     );
   openCounter(g, v.name, v.kind.charAt(0).toUpperCase() + v.kind.slice(1), undefined, rows, {

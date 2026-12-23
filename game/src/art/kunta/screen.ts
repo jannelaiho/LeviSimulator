@@ -277,6 +277,10 @@ export class StripScreen implements ArtScreen {
     this.draw.uniforms.uFar.value = low ? Math.min(1, Math.max(0.4, h / 900)) : 1;
   }
 
+  warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<unknown> {
+    return this.air.warm(renderer, scene, camera);
+  }
+
   render(renderer: THREE.WebGLRenderer, { dt, scene, camera: view, night, outdoor, lightSteps }: ArtFrame): void {
     const camera = view as THREE.PerspectiveCamera;
     const cloth = this.cloth;

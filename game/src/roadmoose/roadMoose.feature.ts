@@ -35,8 +35,8 @@ const ME = -1;
 
 export const mooseFee = (h: Happening): number => 40 + Math.floor(hash01(seedT(h), 93, 0x6d6f) * 4) * 10;
 export const helperFee = (h: Happening): number => Math.round(mooseFee(h) / 10) * 5;
-export const MOOSE_LINE = (eur: number) => `🫎 The moose loses interest and ambles off the road. The queue honks politely. A driver tips you €${eur}.`;
-export const HELPER_LINE = (nick: string, eur: number) => `🫎 ${nick} bores the moose off the road. A driver saw you helping and tips you €${eur}.`;
+export const MOOSE_LINE = (eur: number) => `🫎 The moose ambles off the road. A driver tips you €${eur}.`;
+export const HELPER_LINE = (nick: string, eur: number) => `🫎 ${nick} bores the moose off the road. A driver tips you €${eur}.`;
 
 const WAITING = new Set(["stand", "alert", "browse"]);
 

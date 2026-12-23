@@ -16,7 +16,7 @@ const check = (ok, name) => {
   if (!ok) bad++;
 };
 check(m.metresRidden(m.slidOff(137)) === 137, "the length of a ride is read back from its message");
-check(m.metresRidden("You slide off. The reindeer goes back to being a reindeer.") === null, "a short ride has no length");
+check(m.metresRidden("The reindeer goes back to being a reindeer.") === null, "a short ride has no length");
 check(
   m.THROWN.every((line) => m.metresRidden(line) === null),
   "being thrown off is not sliding off",

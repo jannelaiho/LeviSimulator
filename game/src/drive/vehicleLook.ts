@@ -97,7 +97,6 @@ export interface VShape {
   screen: { y: number; z: number; rx: number; w: number; len: number } | null;
   plates: { x: number; y: number; z: number; face: number }[];
   labels: { text: string; bg: string; fg: string; w: number; h: number; x: number; y: number; z: number; ry: number }[];
-  eye: [number, number, number];
   cam: [number, number];
   engine: [number, number, number];
   wheelR: number;
@@ -1944,7 +1943,6 @@ function carVShape(kind: ShapeKind, v: number): VShape {
       { x: 0, y: s.plateR[0], z: s.plateR[1] + 0.012, face: 1 },
     ],
     labels: [],
-    eye: [-0.4, s.screen[0][1] + 0.38, s.screen[0][0] + 0.55],
     cam: van ? [8.5, 3.2] : kind === "pickup" ? [8, 3] : [7, 2.6],
     engine: [0, s.hood[2] + 0.1, fz + 0.6],
     wheelR: s.r,
@@ -1993,7 +1991,6 @@ function snowmobileVShape(): VShape {
     screen: null,
     plates: [{ x: 0, y: 0.42, z: 1.475, face: 1 }],
     labels: [],
-    eye: [0, 1.55, 0.4],
     cam: [5, 2.1],
     engine: [0, 0.8, -0.8],
     wheelR: 0,
@@ -2014,7 +2011,6 @@ function snowcatVShape(): VShape {
     screen: { y: 2.54, z: -2.03, rx: -Math.atan2(1.12, 0.17), w: 1.9, len: 1.05 },
     plates: [],
     labels: [{ text: "PISTEBULLIE", bg: "#d22020", fg: "#ffffff", w: 1.5, h: 0.3, x: 0, y: 2.25, z: 2.55, ry: 0 }],
-    eye: [-0.45, 2.75, -1.2],
     cam: [12, 5],
     engine: [0.7, 3.0, 1.0],
     wheelR: 0,
@@ -2035,7 +2031,6 @@ function busVShape(): VShape {
     screen: null,
     plates: [],
     labels: [],
-    eye: [0, 2, -5],
     cam: [12, 4],
     engine: [0, 1, 5],
     wheelR: 0.5,
@@ -2061,7 +2056,6 @@ function plowVShape(): VShape {
     screen: null,
     plates: [],
     labels: [],
-    eye: [0, 2.5, -3],
     cam: [10, 4],
     engine: [0, 2, -3],
     wheelR: 0.55,

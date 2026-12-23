@@ -11,7 +11,7 @@ import { FEAT, type Look } from "./rigTypes";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { BodyMeshes, BONE, bodyData } from "./body/mesh";
 import { moved, seated, unmoved, type Motion } from "./body/motion";
-import { FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
+import { EYES, FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
 export { FEAT } from "./rigTypes";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
@@ -1731,6 +1731,9 @@ export class CharacterBatch {
   readonly cam = new THREE.Vector3();
   liteR2 = Infinity;
   reserve = 0;
+  /** Seen from the person's own eyes: the head is left out, but not out of the shadow. */
+  headless = false;
+  readonly eye = new THREE.Vector3();
   private appended = false;
   private body: BodyMeshes | null = null;
 
@@ -1992,6 +1995,7 @@ export class CharacterBatch {
     placeBody(BODY, pose, look.stoop ?? 0, m);
     this.blob(x, ground, z, yaw, pose, look.scale);
     if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
+    if (this.headless) this.eye.copy(EYES).applyMatrix4(Hm);
     body.set(BONE.pelvis, Pm, look.bulk);
     body.set(BONE.torso, Tm, look.bulk);
     body.set(BONE.head, Hm);
@@ -2010,6 +2014,7 @@ export class CharacterBatch {
       pose.underRoof,
       fist(pose, true),
       fist(pose, false),
+      this.headless,
     );
     if (pose.badge) {
       loc(Xm, Tm, 0, 0, -0.012, 0, 0, 0, "XYZ");

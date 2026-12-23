@@ -113,6 +113,20 @@ export class Avatar {
     if (features) for (const l of features.lifts) this.liftTypes.set(l.id, l.type);
   }
 
+  /** Draws the player without a head, for a camera at the player's own eyes. */
+  set headless(on: boolean) {
+    this.batch.headless = on;
+  }
+
+  get headless(): boolean {
+    return this.batch.headless;
+  }
+
+  eyesAt(out: THREE.Vector3): THREE.Vector3 {
+    out.copy(this.batch.eye);
+    return this.root.localToWorld(out);
+  }
+
   get gearColor(): THREE.Color {
     return this.look.gear;
   }
@@ -325,8 +339,8 @@ export class Avatar {
         t.crouch = 0.5;
       } else carRidePose(t, time, 0.9, this.rideSeat, this.look.scale, this.rideKind, this.look.bulk);
       rate = 10;
-    } else if (mode === "drive" && this.rideRole === 0 && (this.rideKind === "car" || this.rideKind === "taxi" || this.rideKind === "pickup")) {
-      carRidePose(t, time, 0.9, 0, this.look.scale, this.rideKind, this.look.bulk);
+    } else if (mode === "drive" && this.rideRole === 0 && this.rideKind && this.rideKind !== "snowmobile" && this.rideKind !== "kicksled") {
+      carRidePose(t, time, 0.9, 0, this.look.scale, this.rideKind, this.look.bulk, this.rideSteer);
       rate = 10;
     } else if (mode === "drive" && this.rideKind === "kicksled") {
       kickSledPose(t, this.rideSpeed || p.speed, time, this.look.scale, this.look.bulk);

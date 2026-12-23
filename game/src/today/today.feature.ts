@@ -111,7 +111,7 @@ export default defineFeature("today", {
         .join("");
       const e = m.evening;
       const tonight = e
-        ? `<div class="rw"><span class="n">Tonight: ${esc(e.title)}<br><small>${esc(e.line)}${e.n ? ` · ${e.v}/${e.n}` : ""}</small></span></div>`
+        ? `<div class="rw"><span class="n">Tonight: ${escapeHtml(e.title)}<br><small>${escapeHtml(e.line)}${e.n ? ` · ${e.v}/${e.n}` : ""}</small></span></div>`
         : "";
       return `<div class="ph-sec">Today's goals${m.streak ? ` · ${m.streak}` : ""}</div>${rows}${tonight}`;
     };

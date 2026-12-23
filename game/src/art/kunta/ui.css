@@ -878,8 +878,22 @@
   .vc-call,
   .vc-pip {
     background: var(--k-paper);
-    box-shadow: var(--frame);
+    box-shadow: none;
     color: var(--k-line);
+  }
+  .vc-call {
+    border-radius: 2px;
+    box-shadow: var(--pen-in);
+  }
+  .vc-pip {
+    border-color: var(--k-line);
+  }
+  .hutbook ol {
+    --ink: var(--k-line);
+    background: var(--k-paper);
+    box-shadow:
+      inset 0 1.5px 0 var(--k-line),
+      inset 0 -1.5px 0 var(--k-line);
   }
   .vc-call.vid .vc-info .note {
     color: var(--k-line);

@@ -64,7 +64,7 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
       if (!d || !m.pilkki || !(c.kg > 0)) return;
       const kg = Math.round(clamp(c.kg, d.min, d.max) * 100) / 100;
       putInCooler(s, { sp: c.sp, kg });
-      reportScore("fish.big", kg, `${d.fi} (${d.en.replace(/ \(.*/, "")})`);
+      reportScore("fish.big", kg, `${d.fi} (${d.en.replace(/ \(.*/, "")})`, c.relaxed);
       m.caught++;
       const prev = m.best[c.sp] ?? 0;
       let fun = 2 + kg * 1.5 + (c.sp === "kultaahven" ? 25 : 0);

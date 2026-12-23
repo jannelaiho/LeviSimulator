@@ -90,14 +90,10 @@ export default defineFeature("arrival", {
     const stepNow = (a: ArrivalState): Step | null => STEPS.find((x) => !a.done.includes(x.id)) ?? null;
 
     const noPointer = () => !TOUCH && !!document.pointerLockElement;
-    const checkinShown = (step: Step): boolean => {
-      const stay = (ctx.state() as WithStay).stay;
-      return checkInPending(stay) && (step.id !== "gear" || stay?.step === "desk");
-    };
     /** a computer player has no free pointer for "Show on map", so the step marks its own place, once */
     function markForKeys(a: ArrivalState): void {
       const c = isOn(a) && !just && noPointer() ? stepNow(a) : null;
-      if (!c?.spot || autoMarked === c.id || checkinShown(c) || guide.hasMark() || ctx.maybe("phone")?.isOpen) return;
+      if (!c?.spot || autoMarked === c.id || checkInPending((ctx.state() as WithStay).stay) || guide.hasMark() || ctx.maybe("phone")?.isOpen) return;
       const p = spotOf(c.spot);
       if (!p) return;
       autoMarked = c.id;

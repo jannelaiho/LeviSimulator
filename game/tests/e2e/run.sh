@@ -15,10 +15,12 @@
 #   E2E_LOWGFX=1                      every test in low graphics, also the visual ones (CI: no GPU)
 #   E2E_RENDER=software, E2E_SLOW=<n> software WebGL / all time limits times n: see lib.mjs and the README
 # Ends with "SUITE OK: tests: <n> passed, 0 failed, <n> skipped" (exit 0) or "SUITE FAILED: tests: ..." (exit 1), with
+# "; skipped parts: <name>(<n>)" when a test ran but left some of its checks out (lib.skipPart),
 # "; flaky: <names>" after the counts when a test failed in the pool and then passed or skipped alone (exit 0 unless something else failed)
 # and "; known: <name>(#<issue>)" when a test failed only in checks listed in known-failures.txt (exit 0 likewise).
 HERE=$(cd "$(dirname "$0")" && pwd)
 V='^(\[[0-9.]+s\] )?' # log lines carry an elapsed-time prefix
+skipped_parts() { grep -E "${V}SKIPPED PART " "$1" 2>/dev/null | sed -E "s/${V}SKIPPED PART //" | cut -c1-200; }
 # is_known <name> <log> <rc>: the test ended on its own (its verdict, or the watchdog; a test whose verdict is a SKIP
 # after FAIL lines exits 0) and failed only in checks that
 # known-failures.txt lists for it; prints the issues. A kill or crash after a listed check is not known.
@@ -49,7 +51,7 @@ if [ "$1" = "--one" ]; then # worker: --one name gfx script [2 = the second run,
   tries=$try
   echo "$n rc=$rc $(( $(date +%s) - start ))s tries=$tries" >> "$E2E_OUT/times.txt"
   # (fix3) progress in the console as each test ends (CI: the job log shows how far the suite got even if the job dies)
-  echo "[$(date +%H:%M:%S)] done: $n rc=$rc $(( $(date +%s) - start ))s tries=$tries $(grep -c -E "${V}PASS " "$log") passed, $(grep -c -E "${V}FAIL " "$log") failed$(grep -m1 -E "${V}SKIP " "$log" | sed -E "s/${V}/, /" | cut -c1-160)"
+  echo "[$(date +%H:%M:%S)] done: $n rc=$rc $(( $(date +%s) - start ))s tries=$tries $(grep -c -E "${V}PASS " "$log") passed, $(grep -c -E "${V}FAIL " "$log") failed$(grep -m1 -E "${V}SKIP " "$log" | sed -E "s/${V}/, /" | cut -c1-160)$([ "$(skipped_parts "$log" | wc -l)" -eq 0 ] || echo ", skipped parts: $(skipped_parts "$log" | wc -l | tr -d ' ')")"
   grep -E "${V}FAIL " "$log" | head -n 5 | cut -c1-240 | sed "s/^/    $n: /"
   exit 0
 fi
@@ -110,7 +112,7 @@ cat "$E2E_OUT/times.txt"
 #      summary. One that exited 0 with "SKIP <reason>" is skipped: counted apart, never as a pass. Anything else,
 #      such as exit 0 with no verdict at all, is a failure. Only lines that START with FAIL count: the 429 "Failed to
 #      load resource" that the feed test provokes on purpose shows up inside its PASS lines, never as a FAIL line.
-bad=""; crashed=""; mute=""; skipped=""; flaky=""; known=""; npass=0; nfail=0; nskip=0; nknown=0
+bad=""; crashed=""; mute=""; skipped=""; parts=""; flaky=""; known=""; npass=0; nfail=0; nskip=0; nknown=0
 SUM=$E2E_OUT/summary.md
 { echo "| Test | Result | Time | Runs |"; echo "| --- | --- | --- | --- |"; } > "$SUM"
 while read -r n rest; do
@@ -141,6 +143,11 @@ while read -r n rest; do
     known*) nknown=$((nknown + 1)) ;;
     *) nfail=$((nfail + 1)) ;;
   esac
+  np=$(skipped_parts "$log" | wc -l | tr -d ' ')
+  if [ "$np" -gt 0 ]; then
+    parts="$parts $n($np)"
+    res="$res, $np skipped part(s)"
+  fi
   echo "| $n | $res | ${secs:-?} | ${tries:-?} |" >> "$SUM"
 done < "$ALL"
 logs=$(while read -r n rest; do [ -n "$n" ] && printf '%s.log ' "$n"; done < "$ALL")
@@ -148,12 +155,17 @@ counts="checks: $(cd "$E2E_OUT" && cat $logs 2>/dev/null | grep -c -E "${V}PASS 
 echo "$counts"
 # a skip is not a pass: each one is listed with its reason
 for n in $skipped; do echo "skipped: $n: $(grep -m1 -E "${V}SKIP " "$E2E_OUT/$n.log" | sed -E "s/${V}SKIP //" | cut -c1-300)"; done
+for p in $parts; do n=${p%%\(*}; skipped_parts "$E2E_OUT/$n.log" | sed "s/^/skipped part: $n: /"; done
+if [ -n "$parts" ]; then
+  { echo; echo "Skipped parts of tests that ran (their checks did not run):"; for p in $parts; do n=${p%%\(*}; skipped_parts "$E2E_OUT/$n.log" | sed "s/^/- $n: /"; done; } >> "$SUM"
+fi
 tests="tests: $npass passed, $nfail failed, $nskip skipped"
 [ "$nknown" -gt 0 ] && tests="$tests, $nknown known failures on main"
 [ -n "$flaky" ] && echo "flaky (failed in the pool, passed alone):$flaky"
 fl=""
 [ -n "$flaky" ] && fl="; flaky:$flaky"
 [ -n "$known" ] && fl="$fl; known:$known"
+[ -n "$parts" ] && fl="$fl; skipped parts:$parts"
 if [ -n "$known" ]; then
   # listed, so not a failure of this run; but a later check of the test may not have run, and the FAIL lines show which
   kf=$(for k in $known; do n=${k%%\(*}; grep -H -E "${V}FAIL " "$E2E_OUT/$n.log" | sed "s|^$E2E_OUT/||" | cut -c1-320; done)

@@ -15,7 +15,8 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   branch without an open pull request gets no record, so commit and open the draft first.
 - Of two pull requests that conflict with each other, the one whose first clean review is older merges first. `test:pr` stops
   before its browser tests when another one goes first (`tools/merge-order.sh`, about 2 seconds) and names it: wait for its merge,
-  merge `main` in, have the conflict reviewed, then run. `--ignore-order` is for a first one that is stuck. It also stops when
+  merge `main` in, have the conflict reviewed, then run. `tools/open-pr.sh` and `tools/review-pr.sh handoff` warn of the same earlier:
+  settle it before the review. A draft without a record that has had no commit or review for 30 minutes only warns. `--ignore-order` is for a first one that is stuck. It also stops when
   your branch conflicts with `main` itself: merge `main` in and have the conflict reviewed. A conflict in documents alone (Markdown
   that is not an agent rule) only warns, since resolving it keeps the review and the record.
 - **Optional: run E2E on the owner's Mac.** With the owner's go-ahead, a cloud thread can start a Remote Control

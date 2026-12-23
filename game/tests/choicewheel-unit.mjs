@@ -20,7 +20,7 @@ const out = await build({
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { shortLabel, layoutChoices, refusal, choiceKey, stepSlot, LABEL_MAX, FLAT_MAX, RING_MAX, slotKey } = M;
-const { joinAt, backAt, nextAt, takeTurn } = M;
+const { fitFont, joinAt, backAt, nextAt, takeTurn } = M;
 const { counterChoices, leavesCounter, COUNTER_GROUPS, COUNTER_REST, ITEMS, venueMenu, styleMenu } = M;
 
 let bad = 0;
@@ -40,6 +40,11 @@ const long = shortLabel("Antidisestablishmentarianism of the reindeer herding co
 ok(long.length <= LABEL_MAX && long.endsWith("…"), `nothing to cut at: cut at a word with … ("${long}")`);
 for (const l of ["Pohjantähti Lights (10)", "Kossu-vissy (shot + mineral water)", "Bottle service: Kuohari magnum with sparklers (VIP)"])
   ok(shortLabel(l).length <= LABEL_MAX, `"${l}" → "${shortLabel(l)}" fits`);
+
+ok(fitFont(15, 90, 110) === 0, "a word that fits keeps its size");
+ok(fitFont(15, 113, 98) === 13, "a word too wide for its slot gets smaller instead of breaking");
+ok(fitFont(15, 400, 72) === 10.5, "but never too small to read");
+ok(fitFont(15, 100, 0) === 0, "a wheel that is not laid out yet is left alone");
 
 const G = [
   { id: "beer", label: "Beer & cider" },

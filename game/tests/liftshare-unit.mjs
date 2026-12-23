@@ -74,7 +74,7 @@ const player = (id, { online = true, old = false, time = 100 } = {}) => {
     scene: new M.Scene(),
     simWorld,
     world: { stallLift: (l, on) => (on ? stalled.add(l) : stalled.delete(l)), heightAt: () => 0 },
-    npcs: { bubbles: { say: noop } },
+    npcs: { bubbles: { say: noop }, extras: [], riders: { takeSeat: () => null } },
     get: () => p.net,
     state: () => state,
     onFrame: (_phase, fn) => hooks.onFrame.push(fn),

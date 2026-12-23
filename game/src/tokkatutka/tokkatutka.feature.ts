@@ -22,7 +22,7 @@ export default defineFeature("tokkatutka", {
     const net = ctx.get("net");
     const rules = ctx.get("events").rules;
     const board = new Board();
-    const share = new TokkaShare(board, (op, data) => net.sendQuest(op, TOKKA_QID, data));
+    const share = new TokkaShare(board, (op, data) => net.sendCatchUp(op, TOKKA_QID, data));
     const deer = ctx.npcs.rideDeer;
     const traffic = ctx.npcs.traffic;
     const spot = { x: 0, z: 0 };

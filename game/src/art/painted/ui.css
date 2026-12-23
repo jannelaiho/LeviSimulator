@@ -267,6 +267,16 @@
     background: var(--shadow-light);
     box-shadow: var(--line);
   }
+  .pf-card.add {
+    background: none;
+    box-shadow: none;
+  }
+  .map2-legend .sw {
+    box-shadow: 0 0 0 2px var(--snow);
+  }
+  .map2-legend .sw.track {
+    background-color: var(--snow) !important;
+  }
   .pf-card.on {
     box-shadow:
       0 0 0 1.5px var(--ink),

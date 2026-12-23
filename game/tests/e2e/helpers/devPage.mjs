@@ -34,7 +34,7 @@ export function checkOut(ref, bring = []) {
   }
 }
 
-/** Opens a debug page of the tree at `root`, runs `use(page)` and returns its answer with the errors the page logged. */
+/** Opens a debug page of the tree at `root`, runs `use(page, errors)` and returns its answer with the errors the page logged; `use` may take out those it deals with. */
 export async function withDevPage({ browser, root = GAME, cacheDir, url, viewport }, use) {
   const errors = [];
   // the commit before may not know a flag that this tree adds
@@ -55,7 +55,7 @@ export async function withDevPage({ browser, root = GAME, cacheDir, url, viewpor
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/${url}`);
     const ready = page.waitForSelector("body[data-ready]", { state: "attached", timeout: 60000 });
     await Promise.race([ready, broke.then((e) => Promise.reject(e))]).catch((e) => Promise.reject(new Error(errors[0] ?? e.message)));
-    return { answer: await use(page), errors };
+    return { answer: await use(page, errors), errors };
   } finally {
     await page.close();
     await server.close();

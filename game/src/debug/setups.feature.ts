@@ -1,9 +1,10 @@
 import { defineFeature } from "../features/context";
 import type { AppContext } from "../features/context";
 import * as THREE from "three";
-import { IDLE_CHAT, idlePose } from "../npc/anim";
+import { IDLE_CALM, IDLE_CHAT, idlePose } from "../npc/anim";
 import { makeLook, type Outfit } from "../npc/look";
-import { FEAT, newPose } from "../npc/rig";
+import { boardUnderArm, skisOnShoulder } from "../npc/equipment";
+import { FEAT, newPose, type Pose } from "../npc/rig";
 import { Rng } from "../npc/rng";
 import { GUN_IDS, type GunId } from "../combat/weapons";
 import { crimeOf } from "../sim/crime";
@@ -40,6 +41,14 @@ const ROW: readonly [Outfit, string, number][] = [
   ["ski", "#c23a2c", FEAT.TWO_TONE],
   ["kid", "#d9a92e", 0],
 ];
+
+/** Beside the row, turned so that what they carry shows from the side. */
+const CARRIERS: readonly [Outfit, string, number, (p: Pose) => void][] = [
+  ["ski", "#4c8a4a", 0, skisOnShoulder],
+  ["ski", "#c9773a", FEAT.BACKPACK, boardUnderArm],
+];
+const CARRIER_GAP = 1.15;
+const CARRIER_TURN = 1.2;
 
 function ahead(ctx: AppContext, dist: number, side = 0): { x: number; z: number; yaw: number } {
   const p = ctx.state().player;
@@ -124,22 +133,27 @@ export default defineFeature("setups", {
         net.remotes.add(id, nick, net.id.look);
         return id;
       },
-      row(dist = 4, gap = 0.95): Result {
+      row(dist = 4, gap = 0.95, carriers = false): Result {
         const mid = ahead(ctx, dist);
         const rng = new Rng(7);
-        const people = ROW.map(([outfit, jacket, feat], i) => {
+        const end = ((ROW.length - 1) / 2) * gap;
+        const stand = (outfit: Outfit, jacket: string, feat: number, side: number, carry?: (p: Pose) => void) => {
           const look = makeLook(rng, outfit);
-          const p = ahead(ctx, dist, (i - (ROW.length - 1) / 2) * gap);
+          const p = ahead(ctx, dist, side);
           const y = ctx.simWorld.heightAt(p.x, p.z);
-          return { ...p, y, pose: newPose(), look: { ...look, jacket: new THREE.Color(jacket), feat: (look.feat ?? 0) | feat } };
-        });
+          const yaw = mid.yaw + Math.PI + (carry ? CARRIER_TURN : 0);
+          return { ...p, y, yaw, carry, pose: newPose(), look: { ...look, jacket: new THREE.Color(jacket), feat: (look.feat ?? 0) | feat } };
+        };
+        const people = ROW.map(([outfit, jacket, feat], i) => stand(outfit, jacket, feat, i * gap - end));
+        if (carriers) people.push(...CARRIERS.map(([outfit, jacket, feat, carry], i) => stand(outfit, jacket, feat, end + (i + 1) * CARRIER_GAP, carry)));
         const { extras } = ctx.npcs;
         if (drawRow) extras.splice(extras.indexOf(drawRow), 1);
         drawRow = (c) => {
           for (let i = 0; i < people.length; i++) {
             const p = people[i];
-            idlePose(p.pose, 2 + i, IDLE_CHAT, i);
-            c.batch.add(p.x, p.y, p.z, mid.yaw + Math.PI, p.pose, p.look, 0);
+            idlePose(p.pose, 2 + i, p.carry ? IDLE_CALM : IDLE_CHAT, i);
+            p.carry?.(p.pose);
+            c.batch.add(p.x, p.y, p.z, p.yaw, p.pose, p.look, 0);
           }
         };
         extras.push(drawRow);

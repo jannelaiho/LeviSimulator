@@ -62,8 +62,8 @@ only GitHub's REST API; `gh pr` commands need GraphQL, which cloud sessions do n
   sh tools/pr-assets.sh --confirm <branch> shot1.png shot2.png
   ```
 
-  It commits `docs: add screenshots for <branch>` under `pr/<branch>/` and pushes `pr-assets`. Link each as
-  `https://github.com/<owner>/<repo>/blob/pr-assets/pr/<branch>/<file>?raw=true`.
+  It commits `docs: add screenshots for <branch>` under `pr/<branch>/` and pushes `pr-assets`. Use the image
+  links it prints: a changed picture gets a new link, and the old one stays as it was.
 - It carries the release-note lines, the checks that were run and **What you did not verify**.
 
 ## 3. Rebase only if needed

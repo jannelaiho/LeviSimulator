@@ -11,6 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { chromium, devices } from "playwright";
+import { liftGameLimits, NO_DISPLAY_LIMIT } from "./helpers/frameLimits.mjs";
 import * as play from "./helpers/play.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { lateShaders, leaveOutDraws, watchShaders } from "./helpers/shaderWatch.mjs";
@@ -63,7 +64,7 @@ if (usageError) {
 fs.mkdirSync(out, { recursive: true });
 
 // uncapped frames, so a frame's time is the work it took rather than the display's refresh
-const args = [...GPU_ARGS, "--enable-precise-memory-info", "--js-flags=--expose-gc", "--disable-gpu-vsync", "--disable-frame-rate-limit"];
+const args = [...GPU_ARGS, "--enable-precise-memory-info", "--js-flags=--expose-gc", ...NO_DISPLAY_LIMIT];
 // --headed: some GPUs need a visible window to draw at full speed
 const browser = await chromium.launch({ args, channel: "chromium", headless: !has("headed") });
 const res = { label, tier, phone, ...(undrawn ? { undrawn } : {}), ...(seed === null ? {} : { seed }) };
@@ -225,14 +226,9 @@ try {
     ...(phone ? devices["iPhone 13 landscape"] : { viewport: { width: 1280, height: 720 } }),
     deviceScaleFactor: dpr,
   });
-  // every frame limit off (the setting, the fast-screen cap, quiet mode, the unfocused window's): a skipped frame is not work
-  await ctx.addInitScript((t) => {
-    localStorage.setItem("levisim.gfx", t);
-    localStorage.setItem("levisim.fps", "0");
-    localStorage.setItem("levisim.cap40", "0");
-    localStorage.setItem("levisim.quiet", "0");
-    document.hasFocus = () => true;
-  }, tier);
+  await ctx.addInitScript((t) => localStorage.setItem("levisim.gfx", t), tier);
+  // a skipped frame is not work
+  await ctx.addInitScript(liftGameLimits);
   const page = watchErrors(await ctx.newPage());
   page.on("console", (m) => consoleLines.push(`${m.type()}: ${m.text().slice(0, 300)}`));
   page.on("pageerror", (e) => consoleLines.push(`pageerror: ${String(e).slice(0, 300)}`));

@@ -57,10 +57,10 @@ function stations({ pts, doorEdge, doorS }: SnowFoot, coarse: boolean): Station[
   });
   const runs: Station[][] = [[]];
   edges.forEach((e, i) => {
-    const put = (s: number, deep: number) => runs[runs.length - 1]!.push({ x: e.ax + e.ux * s, z: e.az + e.uz * s, nx: e.nx, nz: e.nz, deep });
+    const put = (s: number) => runs[runs.length - 1]!.push({ x: e.ax + e.ux * s, z: e.az + e.uz * s, nx: e.nx, nz: e.nz, deep: 1 });
     const along = (from: number, to: number, include: boolean) => {
       const n = Math.max(1, Math.ceil((to - from) / step));
-      for (let k = include ? 0 : 1; k <= n; k++) put(from + ((to - from) * k) / n, 1);
+      for (let k = include ? 0 : 1; k <= n; k++) put(from + ((to - from) * k) / n);
     };
     const a = doorS - DOOR_CLEAR_M,
       b = doorS + DOOR_CLEAR_M;
@@ -69,11 +69,11 @@ function stations({ pts, doorEdge, doorS }: SnowFoot, coarse: boolean): Station[
         easeB = Math.min(DOOR_EASE_M, Math.max(0, e.len - b));
       if (a > 0) {
         along(0, a - easeA, true);
-        for (const t of [0.35, 0.7, 1]) put(a - easeA + easeA * t, 1 - smooth(t));
+        for (const t of [0.35, 0.7, 1]) put(a - easeA + easeA * t);
       }
       runs.push([]);
       if (b < e.len) {
-        for (const t of [0, 0.3, 0.65]) put(b + easeB * t, smooth(t));
+        for (const t of [0, 0.3, 0.65]) put(b + easeB * t);
         along(b + easeB, e.len, true);
       }
     } else along(0, e.len, true);
@@ -92,8 +92,21 @@ function stations({ pts, doorEdge, doorS }: SnowFoot, coarse: boolean): Station[
   const first = runs[0]!,
     last = runs[runs.length - 1]!;
   if (runs.length === 1) first.push({ ...first[0]! });
-  else if (first.length) runs.splice(0, runs.length, ...runs.slice(1, -1), [...last, ...first]);
-  return runs.filter((r) => r.length > 1);
+  else runs.splice(0, runs.length, [...last, ...first]);
+  const pieces = runs.filter((r) => r.length > 1);
+  if (doorEdge >= 0) pieces.forEach(easeEnds);
+  return pieces;
+}
+
+function easeEnds(run: Station[]): void {
+  for (const way of [run, run.slice().reverse()]) {
+    let gone = 0;
+    way.forEach((p, i) => {
+      const before = way[i - 1];
+      if (before) gone += Math.hypot(p.x - before.x, p.z - before.z);
+      p.deep = Math.min(p.deep, smooth(Math.min(1, gone / DOOR_EASE_M)));
+    });
+  }
 }
 
 export interface FootMesh {
@@ -101,7 +114,6 @@ export interface FootMesh {
   index: number[];
 }
 
-/** The snow shovelled and blown against the foot of a house, in one piece from door to door and round every outward corner. */
 export function snowFootMeshes(foot: SnowFoot, ground: Ground, coarse: boolean): FootMesh[] {
   const profile = coarse ? PROFILE_COARSE : PROFILE;
   return stations(foot, coarse).map((run) => {

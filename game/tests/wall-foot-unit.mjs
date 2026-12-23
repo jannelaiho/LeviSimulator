@@ -49,6 +49,10 @@ for (const coarse of [false, true]) {
     assert.ok((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > -1e-9, "every face looks up");
   }
 
+  for (const doorS of [0.9, 11.1])
+    for (const { positions: p } of snowFootMeshes({ pts, doorEdge: 0, doorS }, flat, coarse))
+      for (const start of [0, p.length - row * 3]) assert.ok(p[start + 1] < 0.001, "the snow also ends in nothing beside a door at the end of its wall");
+
   const whole = snowFootMeshes({ pts, doorEdge: -1, doorS: -1 }, flat, coarse);
   assert.equal(whole.length, 1);
   assert.deepEqual(whole[0].positions.slice(0, 3), whole[0].positions.slice(-row * 3).slice(0, 3), "without a door the snow closes round the house");

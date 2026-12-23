@@ -42,6 +42,7 @@ import { mapTiles, type MapTiles } from "./tiles";
 import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venueDoors } from "./players";
 import type { MapTarget } from "./miniMap";
 import { type Hotspot, hotspotNear } from "../sim/hopSpots";
+import { insetOf, setShown } from "../ui/shown";
 
 const OPEN_MPP = 0.9;
 const MIN_MPP = 0.18;
@@ -79,8 +80,8 @@ html.touch .map2 .map2-ctl button,html.touch .map2-keybtn{min-width:48px;height:
 .map2-keybtn{font-size:14px;}
 .map2-scale{background:var(--plate);color:var(--paper);border-radius:var(--r-sm);font:600 var(--t-small)/1 var(--f-display);padding:4px 8px;display:flex;flex-direction:column;gap:3px}
 .map2-scale i{display:block;height:4px;border:2px solid var(--paper);border-top:0}
-.map2-legend{display:none;background:var(--plate-solid);color:var(--paper);padding:8px 10px;border-radius:var(--r);font:600 var(--t-small)/1.2 var(--f-display);max-width:330px}
-.map2-legend.show{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px}
+.map2-legend{display:none;grid-template-columns:1fr 1fr;gap:5px 14px;background:var(--plate-solid);color:var(--paper);padding:8px 10px;border-radius:var(--r);font:600 var(--t-small)/1.2 var(--f-display);max-width:330px}
+.map2-legend.show{display:grid}
 .map2-legend span,.map2-legend button{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .map2-legend button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;white-space:nowrap;border-radius:4px;margin:-3px -4px;padding:3px 4px;min-height:32px;cursor:pointer}
 .map2-legend button.on{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7)}
@@ -446,7 +447,8 @@ export class BigMap {
   open(px: number, pz: number, yaw: number): void {
     if (this.lit) this.lightKind(this.lit);
     this.isOpen = true;
-    this.overlay.classList.add("show");
+    this.openFrom();
+    setShown(this.overlay, true);
     this.overlay.classList.remove("side");
     this.stage.style.background = PAL.snow;
     this.resize();
@@ -465,6 +467,13 @@ export class BigMap {
     this.dirty = true;
     this.frame();
     this.onOpen();
+  }
+
+  /** The big map opens out of the small one. */
+  private openFrom(): void {
+    const r = document.querySelector(".minimap.mm2")?.getBoundingClientRect();
+    if (r?.width) this.overlay.style.setProperty("--map-from", insetOf(r, innerWidth, innerHeight));
+    else this.overlay.style.removeProperty("--map-from");
   }
 
   private measureLegend(): void {
@@ -511,7 +520,7 @@ export class BigMap {
 
   close(): void {
     this.isOpen = false;
-    this.overlay.classList.remove("show");
+    setShown(this.overlay, false);
     this.drop(-1);
     this.tiles.trim();
     this.eventW.clear();

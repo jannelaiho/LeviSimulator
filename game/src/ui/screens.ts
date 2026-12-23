@@ -65,7 +65,8 @@ export class LoadingScreen {
     again.focus();
   }
   hide(): void {
-    this.o.remove();
+    this.o.classList.replace("show", "gone");
+    this.o.animate({ opacity: [1, 0] }, { duration: 350, fill: "forwards" }).onfinish = () => this.o.remove();
   }
 }
 

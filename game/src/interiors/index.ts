@@ -32,10 +32,10 @@ import { bareLook } from "../npc/look";
 import { Bubbles } from "../npc/talk";
 import { audio } from "../audio";
 import type { BuiltInterior } from "./build";
-import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point, type Spot } from "./layout";
+import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point, type Seat, type Spot } from "./layout";
 import { pointReach } from "./counterFaces";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
-import { InteriorLife, dancePose, fullBodyRange, sitForward, sitPose } from "./life";
+import { InteriorLife, dancePose, fullBodyRange, sitForward, sitOn } from "./life";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { carryPose, weaponFromBits } from "../combat/weapons";
@@ -1424,8 +1424,7 @@ export class InteriorSystem {
       fp.yaw,
       p.speed,
       p.walkPhase,
-      seat ? seat.y : null,
-      seat ? seat.type : null,
+      seat,
       s.stats.intox,
       clock,
       beat,
@@ -1669,20 +1668,18 @@ export class InteriorSystem {
         p.shL = 1.6 + Math.sin(time * 2) * 0.6;
         p.armOutL = 1.0;
       } else if (c.flags & NF.seated) {
-        let sy = 0.46,
-          best = 1.2;
-        let on = "";
+        let best = 1.2;
+        let on: Seat | null = null;
         for (const st of lay.seats) {
           const d = Math.hypot(st.x - c.x, st.z - c.z);
           if (d < best) {
             best = d;
-            sy = st.y;
-            on = st.type;
+            on = st;
           }
         }
-        sitPose(p, time, r.id, sy, (c.flags & NF.cup) !== 0);
-        y = c.y - sy;
-        forward = sitForward(on);
+        sitOn(p, time, r.id, on, (c.flags & NF.cup) !== 0, r.look);
+        y = c.y - (on?.y ?? 0.46) + (on?.feet ?? 0);
+        forward = sitForward(on?.type);
       } else if (c.speed > 0.25) {
         rp.phase = (rp.phase + stridePhase(dt * c.speed, c.speed)) % (Math.PI * 200);
         walkPose(p, rp.phase, c.speed);

@@ -136,6 +136,7 @@ export class L {
     seed: number,
     extra: Pick<InteriorLayout, "hemi" | "background" | "spawn" | "music">,
   ): InteriorLayout {
+    for (const s of this.seats) s.feet ??= this.platforms.find((p) => s.x > p.x0 && s.x < p.x1 && s.z > p.z0 && s.z < p.z1)?.h;
     return {
       id,
       kind,

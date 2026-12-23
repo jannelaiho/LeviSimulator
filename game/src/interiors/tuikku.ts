@@ -130,11 +130,12 @@ function windowBars(c: TuikkuLayoutCtx): void {
     ebx = W / 2 - 0.42;
   l.prop("tkWindowBar", ebx, (ez0 + ez1) / 2, { w: ez1 - ez0, yaw: H_PI });
   l.solid(ebx + 0.05, (ez0 + ez1) / 2, 0.55, ez1 - ez0);
-  for (let z = ez0 + 0.5; z < ez1 - 0.2; z += 0.8) {
+  for (let i = 0; i < 6; i++) {
+    const z = ez0 + 1.2 + i * 0.66;
     l.prop("stool", ebx - 0.62, z, { c: "#3a2416" });
     l.seatNpc(ebx - 0.62, z, FACE.east, STOOL_Y, "stool", 0.15 + r.next() * 0.7, "skier", "sit", "ski");
   }
-  for (const z of [-5.4, -2.4]) l.table(-W / 2 + 1.5, z, 2, { round: false, top: "#6b4428", chair: "#4a2e1a", pBase: 0.1 });
+  for (const z of [-5.6, -2.4]) l.table(-W / 2 + 1.5, z, 2, { round: false, top: "#6b4428", chair: "#4a2e1a", pBase: 0.1 });
 }
 
 function fireplaceCorner(c: TuikkuLayoutCtx): void {

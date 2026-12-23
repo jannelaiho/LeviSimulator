@@ -54,13 +54,16 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
   l.openings[l.openings.length - 1].swing = 1;
   l.prop("lauteet", (SX0 + SX1) / 2, SZ0 + 0.55, { w: SX1 - SX0, d: 1.1 });
   l.solid((SX0 + SX1) / 2, SZ0 + 0.55, SX1 - SX0, 1.1);
-  for (const off of [0, -BENCH_STEP, BENCH_STEP]) l.seat((SX0 + SX1) / 2 + off, SZ0 + 0.45, PI, 0.95, "bench");
+  for (const [i, off] of [0, -BENCH_STEP, BENCH_STEP].entries()) {
+    const seat = l.seat((SX0 + SX1) / 2 + off, SZ0 + 0.37, PI, 0.95, "bench");
+    Object.assign(l.seats[seat], { feet: 0.46, lauteet: i });
+  }
   const kx = SX1 - 0.5,
     kz = SZ1 - 0.5;
   l.prop("kiuas", kx, kz, {});
   l.solid(kx, kz, 0.8, 0.8);
   l.prop("bucket", kx - 0.7, kz + 0.1, {});
-  l.point("kiuas", kx - 0.9, kz - 0.5, 1.0, "Heat the sauna and throw löyly");
+  l.point("kiuas", kx - 0.9, kz - 0.5, 1.1, "Heat the sauna and throw löyly");
   l.light(kx - 0.2, 0.7, kz - 0.2, "#ff7a2a", 3, 5, "flicker");
 
   if (has("rug")) l.prop("rug", 0.5, 0.3, { w: 2.6, d: 1.8, c: "#3a6a9a", c2: "#e8dcc4", y: 0.005 });

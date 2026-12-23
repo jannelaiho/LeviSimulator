@@ -6,11 +6,13 @@ const g = await bundleWorld(`
 export { applyDriveCommand, driveOf, makeVehicle, stepDrive } from "./src/sim/vehicle.ts";
 export { VEHICLE_SPECS } from "./src/sim/vehicleBase.ts";
 export { newState } from "./src/sim/state.ts";
+export { STEERING_WHEEL } from "./src/drive/steeringWheel.ts";
+export { carSeat, seatLift } from "./src/net/remotes.ts";
 export { carRidePose, kickSledPose, KICKSLED_ANCHOR } from "./src/player/ridePose.ts";
 export { newPose } from "./src/npc/rig.ts";
 export { cabinRidePose, HIP_ON_SEAT } from "./src/player/sit.ts";
 export { CABIN_BENCH, CABIN_FLOOR } from "./src/world/liftShapes.ts";
-export { HIP_H, SHIN, THIGH } from "./src/npc/skeleton.ts";
+export { FARM, HIP_H, newArmFrame, newBodyFrame, placeArm, placeFigure, SHIN, THIGH } from "./src/npc/skeleton.ts";
 export { CAR_HEADROOM, SEAT_DEPTH } from "./src/npc/body/shader.ts";
 export { vehicleShape, N_CAR_VARIANTS, UNDER_TRAY } from "./src/drive/vehicleLook.ts";
 export { makeVehicleModel } from "./src/drive/models.ts";
@@ -99,6 +101,34 @@ for (const scale of [0.9, 1, 1.1]) {
   ok(gap >= -0.001, `size ${scale}: nobody sits lower than the tray under the car (${gap.toFixed(3)} m to spare in the lowest)`);
   ok(p.underRoof === 1 && ceiling >= 0.03, `size ${scale}: hats flatten under the roof of every car (${ceiling.toFixed(3)} m below its top in the lowest)`);
   ok(low > 0.12, `size ${scale}: the driver's ankles stay above the floor of every car (lowest ${low.toFixed(2)} m over the road)`);
+}
+for (const [scale, bulk] of [
+  [0.88, 0.9],
+  [1, 1],
+  [1.1, 1.2],
+]) {
+  const { x, up, ahead, r, tilt } = g.STEERING_WHEEL;
+  let off = 0;
+  for (const [kind, shape] of ["car", "taxi", "pickup"].map((k) => [k, g.vehicleShape(k, 0)])) {
+    const pose = g.carRidePose(g.newPose(), 0, 0, 0, scale, kind, bulk);
+    const at = g.carSeat({ x: 0, z: 0, yaw: 0, speed: 0, kind, seatZ: shape.seatZ }, 0, { x: 0, y: 0, z: 0 });
+    const body = g.newBodyFrame();
+    const arm = g.newArmFrame();
+    const y = shape.seatY - 0.97 + at.y + g.seatLift(kind);
+    const motion = g.placeFigure(body, at.x, y, at.z, 0, pose, { scale, bulk, stoop: 0 });
+    for (const left of [true, false]) {
+      g.placeArm(arm, body.torso, motion.pose, left, bulk, motion);
+      const e = arm.fore.elements;
+      const reach = g.FARM + 0.025;
+      const dx = e[12] - e[4] * reach - x;
+      const dy = e[13] - e[5] * reach - shape.seatY - up;
+      const dz = e[14] - e[6] * reach - shape.seatZ[0] + ahead;
+      const onDisc = dy * Math.cos(tilt) - dz * Math.sin(tilt);
+      const offDisc = dy * Math.sin(tilt) + dz * Math.cos(tilt);
+      off = Math.max(off, Math.hypot(Math.hypot(dx, onDisc) - r, offDisc));
+    }
+  }
+  ok(off < 0.05, `size ${scale}: the driver's hands are on the steering wheel (${(off * 100).toFixed(1)} cm off its rim)`);
 }
 for (const scale of [0.9, 1, 1.1]) {
   const p = g.newPose();

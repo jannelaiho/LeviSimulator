@@ -27,10 +27,7 @@ const VOUCH_WAIT_S = 0.5;
 const SHORE_M = 12;
 /** game minutes into the frenzy up to which I count as having seen it begin */
 const SAW_START_MIN = 2;
-const CAPTIONS = [
-  "Giant pike. First on the ice. Do not ask for the weight, it will only get bigger.",
-  "I was there when the pike came up. Ask anyone. Ask the pike.",
-];
+const CAPTIONS = ["Giant pike. Do not ask for the weight, it will only get bigger.", "I was there when the pike came up. Ask the pike."];
 
 const CROWD = ["scrape", "laugh", "splash", "scrape", "kippis"] as const;
 
@@ -128,7 +125,7 @@ export default defineFeature("pikefrenzy", {
         // reeled in after the frenzy ended: nobody can win it now, it is just a very big fish
         if (!w) return;
         if (!pf.claims.land(w.day, self(), nowSec())) {
-          ctx.toast("Somebody beat you to the giant pike. It is still a very big fish.", "info");
+          ctx.toast("Somebody beat you to the giant pike.", "info");
           return;
         }
         atCamp("splash", 1);
@@ -238,7 +235,7 @@ export default defineFeature("pikefrenzy", {
         }
         landed = 0;
         ctx.push({ type: "pike", kg: landedKg, room: claimKey || undefined });
-        ctx.toast("You landed the giant pike first! The whole lake saw it.", "good");
+        ctx.toast("You landed the giant pike first!", "good");
         phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
       }
       const on = !!w && live() && !!ice?.camp;
@@ -257,7 +254,7 @@ export default defineFeature("pikefrenzy", {
           notify({
             app: "maps",
             key: "pikefrenzy",
-            text: "Rumour says a giant pike is in the lake. First to land it wins.",
+            text: "First to land the giant pike wins.",
             alert: { title: "Giant pike on the ice", x: camp.x, z: camp.z, still: () => !!events.pikeTarget },
           });
         }

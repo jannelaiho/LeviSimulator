@@ -76,11 +76,7 @@ function pickUpFlare(s: SimState): void {
   const g = (c.guns ??= {});
   const had = g.flaregun !== undefined;
   g.flaregun = (g.flaregun ?? 0) + 1;
-  toast(
-    s,
-    had ? "A spare flare, still sealed. +1 flare." : "An orange flare pistol with one flare, left in a rescue box. Hold I to draw it. One shot: make it count.",
-    "good",
-  );
+  toast(s, had ? "+1 flare." : "A flare pistol with one flare. Hold I to draw it.", "good");
   return;
 }
 
@@ -108,7 +104,7 @@ function returnWallet(s: SimState, cmd: Extract<LootCommand, { a: "return" }>, w
     {
       a: "gain",
       amount: reward,
-      text: `${o.name} the ${o.label} nearly cries. "Kiitos! Kiitos!" They press €${reward} finder's fee into your hand. The village hears about it. (The poliisi are less interested in you.)`,
+      text: `${o.name} nearly cries. €${reward} finder's fee. The poliisi are less interested in you.`,
       kind: "good",
     },
     w,
@@ -131,11 +127,7 @@ function usePocketItem(s: SimState, cmd: Extract<LootCommand, { a: "use" }>, w: 
       if (s.coat) s.coat.chill = Math.max(0, s.coat.chill - 30);
       st.intox = clamp(st.intox - 8, 0, 100);
       noteHand(s, "drink", "thermos");
-      toast(
-        s,
-        `A cup of thermos coffee, black as polar night. Warm all the way down, and the world wobbles a little less.${it.n > 1 ? " One cup left." : " The thermos is empty."}`,
-        "good",
-      );
+      toast(s, `Coffee, black as polar night. The world wobbles a little less.${it.n > 1 ? " One cup left." : " The thermos is empty."}`, "good");
       spend();
       return;
     case "sausage":
@@ -144,7 +136,7 @@ function usePocketItem(s: SimState, cmd: Extract<LootCommand, { a: "use" }>, w: 
       if (s.coat) s.coat.chill = Math.max(0, s.coat.chill - 10);
       st.fun += 1;
       noteHand(s, "eat", "sausage");
-      toast(s, `Makkara! Charred outside, mysterious inside. ${pick(s, FOOD_LINES)}`, "good");
+      toast(s, `Charred outside, mysterious inside. ${pick(s, FOOD_LINES)}`, "good");
       spend();
       return;
     case "pulla":
@@ -152,18 +144,14 @@ function usePocketItem(s: SimState, cmd: Extract<LootCommand, { a: "use" }>, w: 
       st.intox = clamp(st.intox - 3, 0, 100);
       st.fun += 1;
       noteHand(s, "eat", "pulla");
-      toast(s, `Cardamom pulla. ${pick(s, FOOD_LINES)}`, "good");
+      toast(s, pick(s, FOOD_LINES), "good");
       spend();
       return;
     case "warmers": {
       if (s.coat) s.coat.chill = Math.max(0, s.coat.chill - 45);
       const cold = wx.kind === "cold";
       wx.battery = Math.min(100, wx.battery + (cold ? 30 : 10));
-      toast(
-        s,
-        `You crack a hand warmer: one in your mitten, one taped to your phone.${cold ? " In this cold snap the battery perks right up." : ""}${it.n > 1 ? " One left." : ""}`,
-        "good",
-      );
+      toast(s, `A hand warmer in your mitten, one taped to your phone.${it.n > 1 ? " One left." : ""}`, "good");
       spend();
       return;
     }
@@ -178,7 +166,7 @@ function usePocketItem(s: SimState, cmd: Extract<LootCommand, { a: "use" }>, w: 
           crime: true,
           heat: 6,
           reason: "keeping a lost wallet",
-          text: `You pocket the €${amt} and drop the wallet in a bin. Somewhere, ${WALLET_OWNERS[it.owner ?? 0].name} is retracing their steps.`,
+          text: `€${amt}. Somewhere, ${WALLET_OWNERS[it.owner ?? 0].name} is retracing their steps.`,
         },
         w,
       );
@@ -188,14 +176,14 @@ function usePocketItem(s: SimState, cmd: Extract<LootCommand, { a: "use" }>, w: 
       spend();
       if (!st.hasLiftPass) {
         grantLiftPass(s);
-        toast(s, "You clip the lost day pass to your jacket. The lifts beep green. The photo is a bearded man called Teuvo. Act natural.", "good");
+        toast(s, "The lifts beep green. The photo is a bearded man called Teuvo.", "good");
       } else
         applyCrimeCommand(
           s,
           {
             a: "gain",
             amount: 5,
-            text: "You already have a pass. The ticket office gives you €5 for handing it in. Honesty: rewarded, modestly.",
+            text: "You already have a pass. The ticket office gives you €5 for this one.",
             kind: "good",
           },
           w,

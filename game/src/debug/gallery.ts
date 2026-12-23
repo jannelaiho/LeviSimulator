@@ -25,6 +25,8 @@ import { newAct } from "../hands/timing";
 import { VESSEL } from "../hands/proto";
 import { movePose } from "../combat/poses";
 import { MOVES, type MoveId } from "../combat/moves";
+import { gunPose, isGun, type WeaponId } from "../combat/weapons";
+import { WeaponView } from "../player/weaponView";
 import { benchPose } from "../player/sit";
 import { sitOn } from "../interiors/life";
 const q = new URLSearchParams(location.search);
@@ -80,6 +82,7 @@ if (set === "beasts") {
   const rng = new Rng(Number(q.get("seed")) || 7);
   const walk = Number(q.get("walk")) || 0;
   const looks = outfits.slice(0, n).map((o) => makeLook(rng, o));
+  const weapons = new WeaponView(scene, null as never, null as never);
   if (q.has("lite")) batch.liteR2 = -1;
   batch.begin();
   looks.forEach((l0, i) => {
@@ -134,18 +137,20 @@ if (set === "beasts") {
       const fig = { saddle, pitch: 0, buckP: 0 };
       astridePose(pose, { sc: l.scale, bulk: l.bulk, ds: 1, x: 0, y: 0, z: 0, yaw: 0, fig: fig as never, gait: newGait(), time: 1, seed: i });
     }
+    const weapon = verb === "weapon" ? (arg as WeaponId) : null;
+    if (weapon) {
+      idlePose(pose, 2, 5, i);
+      if (isGun(weapon)) gunPose(pose, weapon, Number(pick("aim", i)) || 0, Number(pick("pitch", i)) || 0);
+      else Object.assign(pose, { fistR: 0.85, shR: 0.45, elbowR: 1.15, armOutR: 0.25 });
+    }
     if (q.get("player")) looks[i] = l = playerLook();
     const role = pick("role", i);
     if (role) l = castLook(l, "street", role as RoleName);
-    batch.add(
-      (i - (n - 1) / 2) * (Number(q.get("gap")) || 0.9),
-      0,
-      0,
-      Number(pick("yaw", i) ?? 0.5),
-      pose,
-      dressed(l, pick("wear", i)),
-      Number(pick("lod", i)) || 0,
-    );
+    const x = (i - (n - 1) / 2) * (Number(q.get("gap")) || 0.9);
+    const yaw = Number(pick("yaw", i) ?? 0.5);
+    const worn = dressed(l, pick("wear", i));
+    batch.add(x, 0, 0, yaw, pose, worn, Number(pick("lod", i)) || 0);
+    weapons.updateOther(i, weapon, x, 0, 0, yaw, pose, worn);
   });
   batch.end();
   scene.add(batch.group);

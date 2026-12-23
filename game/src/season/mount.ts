@@ -552,7 +552,7 @@ export class SeasonWx {
   private buyRockets(s: SimState): void {
     const p = this.rocketPrice();
     if (s.stats.money < p) {
-      s.events.push({ text: `Rasse: "€${p}. You have €${Math.floor(s.stats.money)}. Sparklers are free if you just look at them."`, kind: "bad" });
+      s.events.push({ text: `Rasse: "€${p}. You have €${Math.floor(s.stats.money)}."`, kind: "bad" });
       return;
     }
     s.stats.money -= p;
@@ -561,8 +561,8 @@ export class SeasonWx {
     cueHand({ kind: "take", item: "rocket", at: this.standSpots[0] ?? null, pocket: true });
     s.events.push({
       text: inWin
-        ? `Rasse hands over three rockets. "Point the pointy end up. E to light, away from things. Not at the hotel."`
-        : `Rasse looks both ways. "Off-season stock, €${p}. If the poliisi asks, these are very loud candles." (E to light)`,
+        ? `Rasse: "Point the pointy end up. E to light. Not at the hotel."`
+        : `Rasse: "Off-season stock, €${p}. If the poliisi asks, these are very loud candles." (E to light)`,
       kind: "good",
     });
     audio.play("cash", null, { bus: "ui" });
@@ -605,14 +605,14 @@ export class SeasonWx {
     const nyeHours = rocketsAllowed(season(), hh(wx.now));
     let line: string;
     if (nearHouse) {
-      line = 'Poliisi (megaphone): "Not next to the wooden buildings! Everything here is made of pine and optimism."';
+      line = 'Poliisi (megaphone): "Not next to the wooden buildings!"';
       if (!nyeHours && s.stats.money >= 40) {
         s.stats.money -= 40;
         line += " Fine: €40.";
       }
-    } else if (onPiste) line = 'Poliisi (from the snowmobile): "Not on the piste, there are people skiing under that. Off the slope, please."';
-    else if (crowd && nyeHours) line = 'Poliisi gives a thumbs-up from the van: "Nice. Goggles next time. And hold it further from your face."';
-    else if (nyeHours) line = "The rocket whistles up into the polar night. Somewhere a dog files a complaint.";
+    } else if (onPiste) line = 'Poliisi (from the snowmobile): "Not on the piste! Off the slope."';
+    else if (crowd && nyeHours) line = 'Poliisi gives a thumbs-up from the van: "Nice. Goggles next time."';
+    else if (nyeHours) line = "Somewhere a dog files a complaint.";
     else {
       line = "Poliisi: \"It's not New Year. Rockets are for 18:00–02:00 on New Year's Eve. That's a €40 'fee'.\"";
       if (s.stats.money >= 40) s.stats.money -= 40;
@@ -629,14 +629,14 @@ export class SeasonWx {
     if (!e) return;
     s.seasonGifts = [...(s.seasonGifts ?? []).slice(-20), e.key];
     if (s.stats.intox > 45) {
-      s.events.push({ text: 'The tonttu checks a list, then your breath, then hands you a lump of coal. "Joulupukki sees the bar tab."', kind: "bad" });
+      s.events.push({ text: 'A lump of coal. "Joulupukki sees the bar tab."', kind: "bad" });
       cueHand({ kind: "take", item: "coal", at: e, pocket: true });
       this.o.achieve?.(s, "coal");
       return;
     }
     const gifts = [
-      ["Woollen socks, knitted by somebody's mummo. Itchy. Perfect.", 6, 0],
-      ["A joulutorttu, still warm. The jam is lava. Worth it.", 8, 0],
+      ["Woollen socks. Itchy. Perfect.", 6, 0],
+      ["A joulutorttu, still warm. The jam is lava.", 8, 0],
       ['A €10 note in a tiny envelope: "for glögi".', 5, 10],
       ["A reflector shaped like a reindeer. Finnish law approves.", 6, 0],
       ["A pipari heart with your name on it. Spelt wrong.", 7, 0],
@@ -732,11 +732,10 @@ export class SeasonWx {
       const ev = wx.ev ? `${wx.ev.kind}:${wx.ev.start}` : "";
       let line = "";
       if (wx.kind === "blizzard" && !this.toldKey.has("in:" + ev))
-        (line = "The bar is packed: the whole fell came in out of the blizzard. Ski boots steaming on every radiator."), this.toldKey.add("in:" + ev);
-      else if (wx.kind === "cold" && !this.toldKey.has("in:" + ev))
-        (line = "−30 outside: everyone is ordering glögi and hot chocolate. Your glasses fog up so hard you order from memory."), this.toldKey.add("in:" + ev);
+        (line = "The bar is packed: the whole fell came in out of the blizzard."), this.toldKey.add("in:" + ev);
+      else if (wx.kind === "cold" && !this.toldKey.has("in:" + ev)) (line = "Your glasses fog up so hard you order from memory."), this.toldKey.add("in:" + ev);
       else if (sea.id === "vappu" && !this.toldKey.has("in:vappu"))
-        (line = "Vappu! White student caps on every head, sima and munkki on every table, streamers in the ceiling fan."), this.toldKey.add("in:vappu");
+        (line = "Vappu! White student caps on every head, sima and munkki on every table."), this.toldKey.add("in:vappu");
       if (line) s.events.push({ text: line, kind: "info" });
     }
     this.wasIndoors = indoors;
@@ -746,7 +745,7 @@ export class SeasonWx {
       const key = "sun:" + Math.floor(now / 1440);
       if (this.sunT > 150 && !this.toldKey.has(key)) {
         this.toldKey.add(key);
-        s.events.push({ text: "☀️ Your face is now two-tone: a perfect goggle tan. In Lapland. In winter. Your mother will not believe it.", kind: "info" });
+        s.events.push({ text: "☀️ A perfect goggle tan. In Lapland. In winter.", kind: "info" });
         s.stats.fun += 4;
       }
     } else if (indoors) this.sunT = 0;
@@ -844,7 +843,7 @@ export class SeasonWx {
       if (indoors && midnight && !this.toldKey.has(key)) {
         this.toldKey.add(key);
         s.events.push({
-          text: "🍾 The whole bar counts down: KYMMENEN… YHDEKSÄN… … HYVÄÄ UUTTA VUOTTA! Strangers hug you. Outside, the sky starts thumping.",
+          text: "🍾 The whole bar counts down: KYMMENEN… YHDEKSÄN… … HYVÄÄ UUTTA VUOTTA! Strangers hug you.",
           kind: "good",
         });
         s.stats.fun += 15;
@@ -852,10 +851,7 @@ export class SeasonWx {
         this.toldKey.add(key);
         const d = Math.hypot(s.player.x - P.square[0], s.player.z - P.square[1]);
         s.events.push({
-          text:
-            d < 300
-              ? "🎆 HYVÄÄ UUTTA VUOTTA! The square cheers, the front slope erupts, somebody's mitten is on fire again."
-              : "🎆 Midnight! Over the village the sky lights up — the bangs arrive a few seconds later.",
+          text: d < 300 ? "🎆 HYVÄÄ UUTTA VUOTTA! Somebody's mitten is on fire again." : "🎆 Midnight! The bangs arrive a few seconds later.",
           kind: "good",
         });
         s.stats.fun += 15;
@@ -1003,7 +999,7 @@ export class SeasonWx {
     const paid = t.booked.paid;
     s.stats.money += paid;
     t.booked = null;
-    s.events.push({ text: `📲 Tour office: "Blizzard. Today's tours are cancelled, your €${paid} is refunded in full. The dogs say sorry."`, kind: "info" });
+    s.events.push({ text: `📲 Tour office: "Blizzard. Today's tour is cancelled, your €${paid} is refunded. The dogs say sorry."`, kind: "info" });
   }
 
   private updateBoards(dt: number, camera: THREE.Camera): void {

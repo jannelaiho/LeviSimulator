@@ -3,6 +3,7 @@ import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/Buff
 import { bevelBox } from "../world/mesh";
 import { artMaterial, artValue } from "../art/hooks";
 import { smoothstep } from "../math.ts";
+import { STEERING_WHEEL } from "./steeringWheel";
 
 export type Role =
   | "paint"
@@ -603,10 +604,11 @@ function hollowCabin(b: B, s: CarSpec, kind: ShapeKind): void {
   const zr = (C ? s.rearWin![1][0] : zEnd) - 0.08;
   b.add("black", new THREE.BoxGeometry(s.cabinW - 0.1, 0.02, zr - A[0]).translate(0, belt + 0.01, (A[0] + zr) / 2));
   b.add("black", bx(s.cabinW - 0.14, 0.13, 0.42, 0, belt + 0.06, A[0] + 0.32));
-  b.add("trim", new THREE.TorusGeometry(0.16, 0.018, 5, 14).rotateX(-0.45).translate(-0.38, belt + 0.22, A[0] + 0.58));
   const seatZ = A[0] + 0.95;
   const rearZ = Math.min(seatZ + 0.85, zr - 0.12);
   const sy = belt + Math.min(0, Bp[1] - 0.1 - (belt + 0.69));
+  const wheel = new THREE.TorusGeometry(STEERING_WHEEL.r, 0.018, 5, 14).rotateX(-STEERING_WHEEL.tilt);
+  b.add("trim", wheel.translate(STEERING_WHEEL.x, sy + STEERING_WHEEL.up, seatZ - STEERING_WHEEL.ahead));
   for (const sx of [-0.4, 0.4]) {
     b.add(
       "seat",

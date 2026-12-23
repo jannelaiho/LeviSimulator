@@ -277,10 +277,10 @@ export const CLASS_NAMES: readonly (readonly string[])[] = [
 ];
 
 export const LINES = {
-  take: (pay: number) => `Three beginners wait at the top of the slope. Lead them down slowly, they ski in your tracks. €${pay}, and a tip if nobody falls.`,
-  noSkis: "A ski instructor without skis. Rent a pair first.",
-  start: '"Pizza, not french fries!" Keep it under 18 km/h and look behind you.',
-  startFull: '"Pizza, not french fries!" They have just had pea soup, so they ski slowly. Do not lose them.',
+  take: (pay: number) => `Lead three beginners down slowly from the top of the slope. €${pay}, and a tip if nobody falls.`,
+  noSkis: "Rent skis first.",
+  start: '"Pizza, not french fries!" Keep it under 18 km/h.',
+  startFull: "They have just had pea soup, so they ski slowly. Do not lose them.",
   full: [
     (other: string) => `"${other}, was that you?"`,
     (other: string) => `"It was ${other}!"`,
@@ -289,13 +289,13 @@ export const LINES = {
   ],
   scared: ['"Too fast!"', '"Wait for me!"', '"I can\'t find the brake!"'],
   fell: ['"I made a snow angel. With my face."', '"My ski went home without me."', '"I am a pizza now."'],
-  copied: "The class does exactly what you do. All of it.",
+  copied: "The class does exactly what you do.",
   up: ['"Again!"', '"Did you see that?"', '"Don\'t tell my mum."'],
   cold: "The class got cold and went in for juice. No lesson, no pay.",
-  lost: "You lost the class. Another instructor collects them and says nothing, which is worse.",
+  lost: "You lost the class. No lesson, no pay.",
   paid: (paid: number, tip: number, falls: number) =>
     falls === 0
-      ? `Nobody fell. The parents cannot believe it. €${paid} and a €${tip} tip.`
+      ? `Nobody fell. €${paid} and a €${tip} tip.`
       : `All three down, ${falls === 1 ? "one fall" : `${falls} falls`}. €${paid}${tip ? ` and a €${tip} tip` : ", and one parent wants a word"}.`,
-  late: (paid: number) => `The parents have been waiting at the bottom for a while. €${paid} and no tip.`,
+  late: (paid: number) => `Late. €${paid} and no tip.`,
 } as const;

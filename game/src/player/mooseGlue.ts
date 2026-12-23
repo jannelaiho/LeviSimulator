@@ -9,20 +9,20 @@ import { deerThrowRider } from "../sim/impacts";
 import { audio } from "../audio";
 import { EMOTE_REACH, hornReach, isLoud } from "./friendNoise";
 
-const FIRST_SIGHT = "A moose. Two metres of knees and indifference. It has seen you. It does not care.";
+const FIRST_SIGHT = "A moose. Two metres of knees and indifference.";
 const LINES: Partial<Record<MooseEvent, [string, ToastKind]>> = {
-  sight: ["Hirvi. A moose, browsing the birches like it pays rent here.", "info"],
-  road: ["Moose on the road. That's what the yellow triangles were about. Slow down.", "bad"],
+  sight: ["Hirvi (a moose), browsing like it pays rent here.", "info"],
+  road: ["Moose on the road. Slow down.", "bad"],
   agitated: ['Ears back, hackles up. In moose, that means "one more step".', "bad"],
-  charge: ["The moose charges. Running away is, for once, the right answer.", "bad"],
-  bluff: ["A bluff charge. It stops two metres short. Your heart doesn't.", "info"],
-  outran: ["The moose gives up and snorts. Moose don't do long chases. Bears do. Remember that.", "good"],
-  calmLeave: ["The moose loses interest and wanders off into the willows.", "good"],
+  charge: ["The moose charges. Run.", "bad"],
+  bluff: ["A bluff charge. The moose stops. Your heart doesn't.", "info"],
+  outran: ["The moose gives up. Moose don't do long chases. Bears do.", "good"],
+  calmLeave: ["The moose loses interest and wanders off.", "good"],
   scared: ["The moose doesn't like the noise and lopes off, knees everywhere.", "good"],
-  hurt: ["The moose has had enough of you and leaves at a trot.", "good"],
-  carHit: ["You hit a moose. 450 kg came over the bonnet. It gets up, wobbles, and leaves. Your car doesn't.", "bad"],
+  hurt: ["The moose has had enough of you.", "good"],
+  carHit: ["You hit a moose. It gets up and leaves. Your car doesn't.", "bad"],
 };
-const CALF_SIGHT = "A moose cow and her calf. Give them room: mum has opinions about you.";
+const CALF_SIGHT = "A moose cow and her calf. Give them room.";
 
 export class MooseGlue {
   private lastEmote = 0;

@@ -12,7 +12,7 @@ registerKind({
   inToday: false,
   alert: {
     title: "Fake Santa on the square",
-    text: "Santas everywhere on the square, and one of them is a fraud: look for the slipped beard and white trainers",
+    text: "Find the fake Santa: slipped beard, white trainers",
     at: true,
   },
   plan: ({ day, P, add, rnd }) => {
@@ -23,7 +23,7 @@ registerKind({
         "🎅",
         "Too many Santas",
         "around the village square",
-        "one is a fraud: slipped beard, white trainers. Walk up to each and accuse the fake (E)",
+        "one is a fraud: slipped beard, white trainers. Accuse the fake (E)",
         P.square,
         m0,
         m0 + 2,

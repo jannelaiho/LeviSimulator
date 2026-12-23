@@ -17,14 +17,14 @@ export const isTuikku = (venueId: string): boolean => venueHasTag(venueId, "tuik
 
 const it = (id: ItemId, label: string): MenuEntry => ({ kind: "item", id, label, price: ITEMS[id].price });
 const COUNTER_LINES = [
-  "Tray, cutlery, a doughnut still warm from the fryer. The queue moves at exactly ski-boot speed.",
-  '"Soup\'s on, burgers in five, munkki fresh out." Behind you, the whole of western Lapland in the window.',
-  'The cashier nods at the window: "Pallas is out today. You picked a good day."',
+  "The queue moves at exactly ski-boot speed.",
+  '"Soup\'s on, burgers in five, munkki fresh out."',
+  'The cashier nods at the window: "Pallas is out today."',
 ];
 const BAR_LINES = [
-  'The bartender over the après-ski bass: "Glögi, hot chocolate or the coffee with the green stuff in it?"',
+  '"Glögi, hot chocolate or the coffee with the green stuff in it?"',
   '"Après-ski starts when the sun goes behind the fell. In December that\'s 13:00. Ish."',
-  "Someone in ski boots is standing on a bench conducting the DJ. The bartender doesn't even look up.",
+  "Someone in ski boots is on a bench, conducting the DJ.",
 ];
 export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number, hour?: number): { sub: string; items: MenuEntry[]; line: string } {
   if (kind === "counter") {
@@ -33,10 +33,10 @@ export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number,
       sub: "self-service line",
       items: [
         ...(soup ? [soupEntry()] : []),
-        it("munkki", "Fresh munkki (sugar doughnut), still warm"),
+        it("munkki", "Fresh munkki (sugar doughnut)"),
         it("coffee", "Coffee & a cinnamon bun"),
         it("kaakao", "Hot chocolate with whipped cream"),
-        { ...it("lohikeitto", "Soup lunch: today salmon soup & rye bread"), short: "Salmon soup" },
+        { ...it("lohikeitto", "Salmon soup & rye bread"), short: "Salmon soup" },
         it("burger", "Fell-top burger & fries"),
         it("poropizza", "Pizza (reindeer & chanterelle)"),
         it("makkaraperunat", "Loaded fries with sausage"),
@@ -54,13 +54,13 @@ export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number,
       it("lonkero", "Long drink (lonkero)"),
       it("cider", "Cider"),
       it("teraglogi", "Hot spiked glögi"),
-      it("minttu", "Après-ski coffee kicker (Mynttu shot)"),
+      it("minttu", "Coffee kicker (Mynttu shot)"),
       it("kossu", "Shot of Finnish vodka"),
       it("jager", "Jägerhirvi shot"),
       it("kuohari", "Sparkling wine"),
       it("kaakao", "Hot chocolate"),
       it("water", ITEMS.water.name),
-      { kind: "action", id: "kippis", label: "Round for the whole terrace! (€40)", short: "Round for the terrace", price: 40 },
+      { kind: "action", id: "kippis", label: "Round for the whole terrace", short: "Round for the terrace", price: 40 },
     ],
     line: BAR_LINES[pick(BAR_LINES.length)],
   };
@@ -304,19 +304,12 @@ function fellBuffet(c: TuikkuLayoutCtx): void {
 
 function tuikkuFinish(c: TuikkuLayoutCtx): InteriorLayout {
   const { l, inp, seed, D, doorX } = c;
-  return l.build(
-    "restaurant",
-    inp.id,
-    inp.name,
-    "Warm air, steamed-up goggles and a wall of glass: the fells of western Lapland to the horizon, Pallas far off on the right. Someone at the window is on their third munkki.",
-    seed,
-    {
-      hemi: { sky: "#ffdcb0", ground: "#3a2818", i: 0.85 },
-      background: "#0b1224",
-      spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
-      music: "schlager",
-    },
-  );
+  return l.build("restaurant", inp.id, inp.name, "Fells to the horizon, Pallas far off on the right. Someone is on their third munkki.", seed, {
+    hemi: { sky: "#ffdcb0", ground: "#3a2818", i: 0.85 },
+    background: "#0b1224",
+    spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
+    music: "schlager",
+  });
 }
 
 type PropFn = (c: Ctx, p: Prop) => void;
@@ -394,8 +387,8 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
     b.push(p.x, 0, p.z, p.yaw);
     const n = Math.max(1, Math.round(w / 1.2));
     for (let k = 0; k <= n; k++) b.box(-w / 2 + (k * w) / n, y, 0, 0.09, h, 0.16, DARK);
-    b.box(0, y - 0.06, 0.05, w + 0.1, 0.06, 0.38, OAK);
-    b.box(0, y + h - 0.02, 0, w + 0.1, 0.14, 0.2, DARK);
+    b.box(0, y - 0.06, 0.05, w + 0.11, 0.06, 0.38, OAK);
+    b.box(0, y + h - 0.025, 0, w + 0.1, 0.14, 0.2, DARK);
     b.box(0, y + h * 0.82, -0.01, w, 0.04, 0.05, DARK);
     for (let k = 0; k < n; k++) {
       const x = -w / 2 + ((k + 0.5) * w) / n;
@@ -520,7 +513,7 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
     const w = p.w ?? 1.4,
       d = p.d ?? 2.2;
     b.box(p.x, -0.02, p.z, w + 0.2, 0.03, d + 0.2, DARK);
-    for (let k = 0; k < 6; k++) b.box(p.x, -0.01, p.z - d / 2 + 0.2 + (k * (d - 0.4)) / 6, w - 0.1, 0.02, 0.3, shade("#6d4a2e", 1 - k * 0.13));
+    for (let k = 0; k < 6; k++) b.box(p.x, -0.005, p.z - d / 2 + 0.2 + (k * (d - 0.4)) / 6, w - 0.1, 0.02, 0.3, shade("#6d4a2e", 1 - k * 0.13));
     for (const s of [-1, 1]) {
       b.box(p.x + s * (w / 2 + 0.05), 0, p.z, 0.05, 1.0, d, OAK);
       b.box(p.x + s * (w / 2 + 0.05), 0.95, p.z, 0.08, 0.06, d + 0.05, DARK);

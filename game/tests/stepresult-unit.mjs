@@ -7,12 +7,13 @@ import { shiftedClock } from "./e2e/helpers/shiftedClock.mjs";
 import { dateTogether } from "./e2e/lib.mjs";
 import { formatResult, pageFaults, stepLimit, stepRunner } from "./e2e/helpers/stepResult.mjs";
 
-const picture = Buffer.alloc(214 * 1024, 7);
-assert.equal(formatResult(picture), '"[picture, 214 kB]"');
-assert.deepEqual(JSON.parse(formatResult({ shots: [picture, new Uint8Array(2048)], n: 3 })), {
-  shots: ["[picture, 214 kB]", "[picture, 2 kB]"],
-  n: 3,
-});
+const PNG = [0x89, 0x50, 0x4e, 0x47];
+const JPG = [0xff, 0xd8, 0xff];
+const bytes = (start, length) => Buffer.concat([Buffer.from(start), Buffer.alloc(length - start.length, 7)]);
+const pictures = mkdtempSync(path.join(tmpdir(), "levi-pictures-"));
+const inPictures = (file) => path.join(pictures, file);
+const png = bytes(PNG, 214 * 1024);
+const jpg = new Uint8Array(bytes(JPG, 3 * 1024));
 assert.equal(formatResult(undefined), '"done"');
 assert.deepEqual(JSON.parse(formatResult({ a: [1, 2] })), { a: [1, 2] });
 
@@ -20,7 +21,7 @@ assert.deepEqual(JSON.parse(formatResult({ a: [1, 2] })), { a: [1, 2] });
 const players = readFileSync(new URL("./e2e/helpers/players.mjs", import.meta.url), "utf8");
 for (const [, from] of players.matchAll(/ from "(\.[^"]+)";/g)) assert.ok(existsSync(new URL(from, new URL("./e2e/copy/", import.meta.url))), from);
 const reports = [];
-const runStep = stepRunner((name, text) => reports.push([name, text]));
+const runStep = stepRunner((name, text) => reports.push([name, text]), pictures);
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 await runStep("good", async () => 7);
 assert.deepEqual(reports.pop(), ["good", "7"]);
@@ -28,6 +29,16 @@ await runStep("bad", async () => {
   throw new Error("in the step");
 });
 assert.match(reports.pop()[1], /^ERROR Error: in the step/);
+await runStep("look", async () => png);
+assert.deepEqual(reports.pop(), ["look", `"[picture, 214 kB: ${inPictures("look-1.png")}]"`]);
+assert.deepEqual(readFileSync(inPictures("look-1.png")), png);
+await runStep("sides", async () => ({ shots: [png, jpg], heights: new Uint8Array(2048), n: 3 }));
+assert.deepEqual(JSON.parse(reports.pop()[1]), {
+  shots: [`[picture, 214 kB: ${inPictures("sides-1.png")}]`, `[picture, 3 kB: ${inPictures("sides-2.jpg")}]`],
+  heights: "[bytes, 2 kB]",
+  n: 3,
+});
+assert.deepEqual(new Uint8Array(readFileSync(inPictures("sides-2.jpg"))), jpg);
 const acts = [];
 await runStep("forgotten", async () => {
   void Promise.reject(new Error("nobody waits"));

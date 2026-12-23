@@ -9,6 +9,7 @@ export { newState } from "./src/sim/state.ts";
 export { applyCrimeCommand } from "./src/sim/crime.ts";
 export { POLICE_BLIPS } from "./src/npc/police.ts";
 export { DriveSystem } from "./src/drive/index.ts";
+export { applyBrawlCommand } from "./src/sim/brawl.ts";
 export { applyDriveCommand } from "./src/sim/vehicle.ts";
 export { wantedStars } from "./src/sim/wanted.ts";
 export { kindToTake } from "./src/drive/npcBridge.ts";
@@ -181,11 +182,15 @@ ok(arrest("walk", false).caught === 1, "and on foot as before");
       time: 1,
       lastTargetT: 0,
     });
-    const press = () => {
-      const commands = [];
+    const press = (queued = []) => {
+      const commands = [...queued];
       drive.eRun(s, commands);
-      for (const { cmd } of commands) M.applyDriveCommand(s, cmd, world);
-      return commands;
+      drive.finishTaking(s.drive);
+      const early = vansOf(f);
+      const run = commands.splice(0);
+      for (const { type, cmd } of run) type === "brawl" ? M.applyBrawlCommand(s, cmd, world) : M.applyDriveCommand(s, cmd, world);
+      drive.finishTaking(s.drive);
+      return { run, early };
     };
     return { f, s, drive, press };
   };
@@ -200,16 +205,34 @@ ok(arrest("walk", false).caught === 1, "and on foot as before");
   for (const level of [2, 3]) {
     const { f, s, drive, press } = setUp(level);
     ok(drive.eLabel(s) === "Steal the poliisi van", "E offers the empty van");
-    press();
+    ok(press().early === 1, "which stays until the press is carried out");
     const mine = s.drive.vehicles.find((v) => v.id === s.drive.current);
     ok(s.player.mode === "drive" && mine?.kind === "police" && vansOf(f) === 0, "and puts the player in the only one there is");
     ok(M.wantedStars(s) === 3 && s.events.filter((e) => /POLIISI VAN/.test(e.text)).length === 1, `three stars and one message, from ${level}`);
   }
   const bust = { stage: "talk", t: 1, tx: null, tz: null, fine: 100, why: "", gun: false };
   const { f, s, drive, press } = setUp(3, bust);
-  ok(drive.eLabel(s) === null && press().length === 0 && vansOf(f) === 1, "a player under arrest is not offered it");
+  ok(drive.eLabel(s) === null && press().run.length === 0 && vansOf(f) === 1, "a player under arrest is not offered it");
   M.applyDriveCommand(s, { a: "enterNpc", kind: "police", x: 3, z: 0, yaw: 0, color: "#ffffff" }, world);
   ok(s.player.mode === "walk", "and cannot get in");
+
+  const late = setUp(3);
+  const { run } = late.press([{ type: "brawl", cmd: { a: "arrested" } }]);
+  ok(run.some(({ cmd }) => cmd.a === "enterNpc") && M.wantedOf(late.s).bust, "E in the frame an arrest is queued");
+  ok(late.s.player.mode === "walk" && vansOf(late.f) === 1, "leaves the van where it stands");
+
+  const road = setUp(2);
+  const car = { type: 0, active: true, x: 2, y: 0, z: 0, yaw: 0, v: 0, r: 1.5 };
+  road.f.vans = [];
+  road.drive.d.npcs.traffic.activeTrafficCars = (out) => ((out.length = 0), out.push(car), out);
+  const evicted = [];
+  road.drive.evictDriver = (c) => evicted.push(c);
+  road.press([{ type: "brawl", cmd: { a: "arrested" } }]);
+  ok(M.wantedOf(road.s).bust && car.active && evicted.length === 0, "a car on the road stays too, with its driver");
+  M.wantedOf(road.s).bust = null;
+  road.drive.lastTargetT = 0;
+  road.press();
+  ok(road.s.player.mode === "drive" && !car.active && evicted[0] === car, "and is taken once the player is free");
 }
 
 {

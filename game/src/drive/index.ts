@@ -147,6 +147,13 @@ interface Fleer {
   dz: number;
   t: number;
 }
+interface Taking {
+  c: NpcCar;
+  kind: VehicleKind;
+  firstId: number;
+  commands: readonly Command[];
+  queued: Command;
+}
 interface Puff {
   s: THREE.Sprite;
   t: number;
@@ -174,6 +181,7 @@ export class DriveSystem {
   private chaserKey = -1;
   private chaserShoutT = 0;
   private fleers: Fleer[] = [];
+  private taking: Taking | null = null;
   private puffs: Puff[] = [];
   private roost: Roost;
   private puffI = 0;
@@ -592,14 +600,7 @@ export class DriveSystem {
         }
         const color = t.kind === "taxi" ? "#" + (t.c.color?.getHexString() ?? "111214") : "#" + (t.c.color?.getHexString() ?? "c9ccd1");
         push({ a: "enterNpc", kind: t.kind, x: t.c.x, z: t.c.z, yaw: t.c.yaw, color });
-        if (t.kind === "police") {
-          this.d.npcs.police.steal(t.c);
-          return true;
-        }
-        removeNpcCar(t.c);
-        if (t.kind === "snowmobile") {
-          if (t.c.look) this.evictRider(t.c);
-        } else this.evictDriver(t.c, t.kind === "taxi" ? TAXI_DRIVER_SHOUTS : DRIVER_SHOUTS);
+        this.taking = { c: t.c, kind: t.kind, firstId: d.nextId, commands, queued: commands[commands.length - 1] };
         return true;
       }
       case "steal":
@@ -621,6 +622,20 @@ export class DriveSystem {
       default:
         return false;
     }
+  }
+
+  private finishTaking(d: DriveState): void {
+    const t = this.taking;
+    if (!t || t.commands.includes(t.queued)) return;
+    this.taking = null;
+    let entered = false;
+    for (const v of d.vehicles) if (v.id >= t.firstId && v.kind === t.kind && v.entered) entered = true;
+    if (!entered) return;
+    if (t.kind === "police") return this.d.npcs.police.steal(t.c);
+    removeNpcCar(t.c);
+    if (t.kind === "snowmobile") {
+      if (t.c.look) this.evictRider(t.c);
+    } else this.evictDriver(t.c, t.kind === "taxi" ? TAXI_DRIVER_SHOUTS : DRIVER_SHOUTS);
   }
 
   private evictDriver(c: NpcCar, lines: string[]): void {
@@ -687,6 +702,7 @@ export class DriveSystem {
   update(s: SimState, pos: THREE.Vector3, dt: number, time: number, paused: boolean, avatar: THREE.Object3D): void {
     this.time = time;
     const d = driveOf(s);
+    this.finishTaking(d);
     const p = s.player;
     const h = ((hourOfDay(s) % 24) + 24) % 24;
     const dark = nightNow(h);

@@ -18,8 +18,8 @@ const DOWN: Arm = { sh: 1.12, el: 0.12, out: 0.02, tw: 0 };
 /** Keeps what the hand holds level with the ground. */
 const DOWN_ARMED: Arm = { sh: 1, el: 0.5, out: 0.02, tw: 0 };
 /** At what stands on the ground beside a wall: the shaft of a shovel, the back of a chair. */
-const ACROSS: Arm = { sh: 1.02, el: 0.12, out: 0.04, tw: 0 };
-const ACROSS_LEAN = 0.34;
+const ACROSS: Arm = { sh: 1.12, el: 0.06, out: 0.04, tw: 0 };
+const ACROSS_LEAN = 0.46;
 const BEND_CROUCH = 0.44;
 const BEND_LEAN = 1.08;
 const STRIDE = 0.2;

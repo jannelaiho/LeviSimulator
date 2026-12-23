@@ -506,6 +506,54 @@ export async function walkToPoint(page, kinds, { stop = 0.5 } = {}) {
   return point;
 }
 
+// Runs in the page. `interiors.focus` is what the room's E acts on; the prompt line says whether E still belongs to the room.
+function pointOffered({ x, z, kind }) {
+  const L = window.__levi;
+  const t = L.interiors.focus?.room === L.state.interior?.id ? L.interiors.focus.t : null;
+  if (t?.kind !== "point" || t.p.kind !== kind || t.p.x !== x || t.p.z !== z) return false;
+  const label = L.interiors.meetHook?.label(t.p, L.state) ?? L.interiors.dareHook?.label(t.p) ?? L.interiors.pointLabel(t.p, L.state);
+  return window.__leviPromptAll().includes(new Option(label).innerHTML);
+}
+
+/**
+ * Walks to the point of this kind in the current room ("kiuas", "toilet", "knots"; `PointKind` in interiors/layoutTypes.ts),
+ * turns to it and waits until E offers it. Of several, the nearest to `near` (in room metres), else to the player.
+ * Returns { kind, x, z }; throws, saying where the player stands and what E offers, when something else has E.
+ */
+export async function point(page, kind, { near = null } = {}) {
+  await ready(page);
+  const found = await page.evaluate(
+    ({ kind, near }) => {
+      const L = window.__levi;
+      const room = L.state.interior;
+      if (!room) return null;
+      const from = near ?? room;
+      return L.interiors
+        .layout(room.id)
+        .points.filter((p) => p.kind === kind)
+        .map(({ kind, x, z }) => ({ kind, x, z }))
+        .sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z));
+    },
+    { kind, near },
+  );
+  if (!found?.length) await walkToPoint(page, kind);
+  const [goal] = found;
+  // close first: somebody or a seat beside the player can take E at the edge of the point's reach
+  let short = "";
+  for (const stop of [0.5, 0.2]) {
+    // a point can sit in furniture: from as near as one gets, E may still reach it
+    await walk(page, goal, { stop, run: false, max: 40 }).catch((e) => {
+      short = ` (${e.message})`;
+    });
+    if (await until(page, pointOffered, goal, 1000)) return goal;
+    // indoors the player turns only by walking, so a short step towards it
+    await face(page, goal);
+    await page.keyboard.press("KeyW", { delay: 80 });
+    if (await until(page, pointOffered, goal, 1000)) return goal;
+  }
+  throw new Error(`point: no E for ${kind} at ${at(await place(page))}; the prompt says "${await page.evaluate(() => window.__leviPromptAll())}"${short}`);
+}
+
 /** Walks to the counter and opens its wheel with E. Returns [{ id, label, sub, off }]. */
 export async function counter(page) {
   await walkToPoint(page, ["bar", "counter"]);

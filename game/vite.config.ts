@@ -32,11 +32,15 @@ export default defineConfig({
     ),
   },
   build: {
+    // The scripts name each other through a list in the page, so a release renames only the ones that changed.
+    chunkImportMap: true,
     // three.js core is a single ~600 kB module that cannot be split further.
     chunkSizeWarningLimit: 650,
     rolldownOptions: {
       output: {
         strictExecutionOrder: true,
+        // Short names shift when one is added, which would change every script that imports from it.
+        minifyInternalExports: false,
         codeSplitting: {
           maxSize: 600 * 1024,
           groups: [

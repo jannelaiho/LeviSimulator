@@ -23,7 +23,7 @@ if (!existsSync(path.join(game, "dist/index.html"))) {
 }
 
 // tools/auto-release.sh tells by this text which release the live page is
-const first = readFileSync(path.join(game, "dist/index.html"), "utf8").match(/\/assets\/[^"]+\.js/g) ?? [];
+const first = readFileSync(path.join(game, "dist/index.html"), "utf8").match(/(?<= (?:src|href)=")\/assets\/[^"]+\.js/g) ?? [];
 if (!first.some((file) => /Unreleased build|Version v\d/.test(readFileSync(path.join(game, "dist", file), "utf8")))) {
   console.log("start-check: FAILED: no script that the page loads at once names the release (audioSettings.ts)");
   process.exit(1);

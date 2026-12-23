@@ -38,7 +38,7 @@
  *   ["f", nextRoom]                          room full, try nextRoom (socket then closes); sent before or after the hello
  *   ["j", id, nick, look]                    player joined
  *   ["l", id]                                player left
- *   ["S", serverMs, [[id, ageMs, ...WireState], ...]]   state batch (~10 Hz, only changed players)
+ *   ["S", serverMs, [[id, ageMs, ...WireState], ...]]   state batch (only changed players; ~10 Hz, in a small room one for each state as it arrives)
  *   ["c", id, nick, text, ts]                chat line (also echoed to the sender)
  *   ["n", id, nick]                          player renamed
  *   ["O", id, look]                          a player changed outfit (not echoed; old clients ignore it)

@@ -6,6 +6,7 @@
 #                                     time is about the total divided by the workers)
 #   E2E_OUT=<dir>                     logs (<name>.log), times.txt, summary.md and shots/ go here (default: ./out next to this file)
 #   ONLY="ghost|shop" sh run.sh ...    run a subset; a split test's parts are <test>-<part>: ONLY=<test> runs every part
+#   ONLY=... sh run.sh --needs relay  only prints the chosen tests whose script has the line "// needs: relay"
 #   E2E_RETRY=0                       no second run (default 1: a test that failed in the pool runs once more, alone,
 #                                     after the pool; passing then = "flaky", listed apart and not a failure)
 #   E2E_KNOWN=<file>                  the known failures on main (default known-failures.txt next to this file): a test
@@ -56,6 +57,16 @@ if [ "$1" = "--one" ]; then # worker: --one name gfx script [2 = the second run,
   exit 0
 fi
 
+# the pattern is wrapped in anchors below, so an anchor the caller adds ('^legend$') is dropped rather than matching nothing
+ONLY=$(printf '%s' "${ONLY:-.*}" | sed -e 's/^\^//' -e 's/\$$//' -e 's/|\^/|/g' -e 's/\$|/|/g' -e 's/(\^/(/g' -e 's/\$)/)/g')
+chosen() { grep -E "^(${ONLY})(-[a-z0-9]+)* "; }
+if [ "$1" = "--needs" ]; then
+  node "$HERE/jobs.mjs" list | chosen | while read -r n g f; do
+    ! grep -qx "// needs: $2" "$HERE/tests/$f" || echo "$n"
+  done
+  exit 0
+fi
+
 E2E_BASE=${1:-${E2E_BASE:-http://127.0.0.1:8787}}
 E2E_OUT=${E2E_OUT:-$HERE/out}
 KNOWN=${E2E_KNOWN:-$HERE/known-failures.txt}
@@ -69,8 +80,6 @@ JOBS=$E2E_OUT/jobs.txt; ALL=$E2E_OUT/jobs-all.txt
 # test scripts declare them in a `// e2e: <name> <low|full>` header line; the order is the measured times of earlier
 # runs, longest first, so the pool ends evenly (jobs.mjs).
 # (split tests: <test>-<part>; ONLY="<test>" selects all its parts, ONLY="<test>-<part>" one of them)
-# the pattern is wrapped in anchors below, so an anchor the caller adds ('^legend$') is dropped rather than matching nothing
-ONLY=$(printf '%s' "${ONLY:-.*}" | sed -e 's/^\^//' -e 's/\$$//' -e 's/|\^/|/g' -e 's/\$|/|/g' -e 's/(\^/(/g' -e 's/\$)/)/g')
 if [ -n "${E2E_ONEOFF:-}" ]; then # tools/run-e2e.sh --script: a copy beside tests/ so its '../lib.mjs' import resolves
   ONEOFF_DIR=$(mktemp -d "$HERE/.oneoff.XXXXXX")
   trap 'rm -rf "$ONEOFF_DIR"' EXIT
@@ -81,7 +90,7 @@ if [ -n "${E2E_ONEOFF:-}" ]; then # tools/run-e2e.sh --script: a copy beside tes
 else
 LIST=$(node "$HERE/jobs.mjs" list 2>/dev/null) || { echo "SUITE FAILED: $(node "$HERE/jobs.mjs" list 2>&1 >/dev/null | head -n 3)" >&2; exit 1; }
 fi
-printf '%s\n' "$LIST" | grep -E "^(${ONLY})(-[a-z0-9]+)* " > "$JOBS"
+printf '%s\n' "$LIST" | chosen > "$JOBS"
 [ -s "$JOBS" ] || { echo "SUITE FAILED: no tests match ONLY=${ONLY}" >&2; exit 1; }
 cp "$JOBS" "$ALL"
 if ! curl -s -o /dev/null --max-time 10 "$E2E_BASE/"; then echo "SUITE FAILED: no server at $E2E_BASE"; exit 1; fi
@@ -112,7 +121,7 @@ cat "$E2E_OUT/times.txt"
 #      summary. One that exited 0 with "SKIP <reason>" is skipped: counted apart, never as a pass. Anything else,
 #      such as exit 0 with no verdict at all, is a failure. Only lines that START with FAIL count: the 429 "Failed to
 #      load resource" that the feed test provokes on purpose shows up inside its PASS lines, never as a FAIL line.
-bad=""; crashed=""; mute=""; skipped=""; parts=""; flaky=""; known=""; npass=0; nfail=0; nskip=0; nknown=0
+bad=""; crashed=""; mute=""; parts=""; flaky=""; known=""; npass=0; nfail=0; nskip=0; nknown=0
 SUM=$E2E_OUT/summary.md
 { echo "| Test | Result | Time | Runs |"; echo "| --- | --- | --- | --- |"; } > "$SUM"
 while read -r n rest; do
@@ -133,7 +142,7 @@ while read -r n rest; do
   elif grep -q -E "${V}(FAIL|SOME FAILED)" "$log" 2>/dev/null; then bad="$bad $n"; res="FAILED"
   elif [ "$rc" != "0" ]; then crashed="$crashed $n(rc=${rc:-none})"; res="CRASHED (exit ${rc:-none})"
   elif [ "$tries" = "2" ] && grep -q -E "${V}SKIP " "$log" 2>/dev/null; then flaky="$flaky $n"; res="flaky (failed in the pool, skipped alone: $(grep -m1 -E "${V}SKIP " "$log" | sed -E "s/${V}SKIP //" | cut -c1-160))"
-  elif grep -q -E "${V}SKIP " "$log" 2>/dev/null; then skipped="$skipped $n"; res="skipped: $(grep -m1 -E "${V}SKIP " "$log" | sed -E "s/${V}SKIP //" | cut -c1-200)"
+  elif grep -q -E "${V}SKIP " "$log" 2>/dev/null; then res="skipped: $(grep -m1 -E "${V}SKIP " "$log" | sed -E "s/${V}SKIP //" | cut -c1-200)"
   elif ! grep -q -E "${V}ALL OK" "$log" 2>/dev/null || ! grep -q -E "${V}PASS " "$log" 2>/dev/null; then mute="$mute $n"; res="NO VERDICT"
   elif [ "$tries" = "2" ]; then flaky="$flaky $n"; res="flaky (failed in the pool, passed alone)"
   else res="ok"; fi
@@ -154,7 +163,11 @@ logs=$(while read -r n rest; do [ -n "$n" ] && printf '%s.log ' "$n"; done < "$A
 counts="checks: $(cd "$E2E_OUT" && cat $logs 2>/dev/null | grep -c -E "${V}PASS ") passed, $(cd "$E2E_OUT" && cat $logs 2>/dev/null | grep -c -E "${V}FAIL ") failed"
 echo "$counts"
 # a skip is not a pass: each one is listed with its reason
-for n in $skipped; do echo "skipped: $n: $(grep -m1 -E "${V}SKIP " "$E2E_OUT/$n.log" | sed -E "s/${V}SKIP //" | cut -c1-300)"; done
+# also when it failed in the pool and only then skipped, alone
+for n in $(cut -d' ' -f1 "$ALL"); do
+  grep -q -E "${V}SKIP " "$E2E_OUT/$n.log" 2>/dev/null || continue
+  echo "skipped: $n: $(grep -m1 -E "${V}SKIP " "$E2E_OUT/$n.log" | sed -E "s/${V}SKIP //" | cut -c1-300)"
+done
 for p in $parts; do n=${p%%\(*}; skipped_parts "$E2E_OUT/$n.log" | sed "s/^/skipped part: $n: /"; done
 if [ -n "$parts" ]; then
   { echo; echo "Skipped parts of tests that ran (their checks did not run):"; for p in $parts; do n=${p%%\(*}; skipped_parts "$E2E_OUT/$n.log" | sed "s/^/- $n: /"; done; } >> "$SUM"

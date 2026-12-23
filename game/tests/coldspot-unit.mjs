@@ -106,13 +106,16 @@ ok(M.nightOf(1440 * 5 + 23 * 60) !== M.nightOf(1440 * 6 + 20 * 60), "the next ev
     const now = Date.now();
     M.setLive({ tempC: -8, windMs: 7, windFromDeg: 200, snowCm: 0.5, cloud: 100, code: 73, at: now });
     for (let i = 0; i < 80; i++) M.weatherFrame(s, 1, now, false, (kind) => storm && kind === "storm");
-    return { still: M.wx.still, cloud: M.weather.cloud, wind: M.wx.windMs };
+    return { still: M.wx.still, cloud: M.weather.cloud, wind: M.wx.windMs, snow: M.weather.snow };
   };
   let d = 600;
   while (M.eventOfDay(d, "kaamos") || M.eventOfDay(d - 1, "kaamos") || M.eventOfDay(d + 1, "kaamos")) d += 3;
   ok(frame(d, 23).still > 0.9 && frame(d, 27).cloud < 0.05, "a still night clears an overcast, windy real sky");
   ok(frame(d + 1, 23).still === 0 && frame(d, 14).still < M.STILL_ENOUGH, "the next night and the day keep it");
   ok(frame(d, 23, true).still < M.STILL_ENOUGH, "a storm in the village still comes");
+  const [storm, after] = [frame(d + 1, 14, true).snow, frame(d + 1, 14).snow];
+  ok(storm > 0.85 && storm <= 1, `it snows hard in one (${storm.toFixed(2)})`);
+  ok(after >= 0 && after < 0.6, `and no longer once it is over (${after.toFixed(2)})`);
 }
 
 {

@@ -6,7 +6,7 @@ import { faceCounters } from "./counterFaces";
 import { arena } from "./arena";
 import { giveElbowRoom } from "./elbowRoom";
 import { dressVenue } from "./venueLook";
-import { ADMIRE } from "./knots";
+import { ADMIRE, BENCH_BUILDER } from "./knots";
 import { venueStyle } from "../sim/venueStyle";
 import { isLunchPlace } from "../peasoup/rules";
 import { clubConcept } from "../sim/clubs";
@@ -904,13 +904,22 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.prop("sign", -0.4, sz1 + 0.06, { y: 2.3, yaw: PI, s: "SAUNA  ♨ 90 °C", c: "#ffe3b0", c2: "#5a2a10", w: 1.3, h: 0.3 });
   l.prop("lauteet", (sx0 + sx1) / 2, sz0 + 1.0, { w: sx1 - sx0, d: 2.0 });
   l.solid((sx0 + sx1) / 2, sz0 + 0.85, sx1 - sx0, 1.7);
-  for (let i = 0; i < 3; i++) {
+  const onBench = (seat: number, p: number, role: string) => {
+    const { x, z, yaw } = l.seats[seat];
+    l.spot(x, z, yaw, "sauna", p, role, { seat, outfit: "towel" });
+  };
+  const places = [0, 1, 2].map((i) => {
     const x = sx0 + 0.8 + i * 1.3;
-    const upper = l.seatNpc(x, sz0 + 0.8, PI, 0.95, "bench", 0.2 + i * 0.25, "sauna-goer", "sauna", "towel");
-    const lower = l.seatNpc(x + 0.5, sz0 + 1.7, PI, 0.45, "bench", 0.5 + i * 0.15, "sauna-goer", "sauna", "towel");
+    const upper = l.seat(x, sz0 + 0.8, PI, 0.95, "bench");
+    const lower = l.seat(x + 0.5, sz0 + 1.7, PI, 0.45, "bench");
     Object.assign(l.seats[upper], { feet: 0.46, lauteet: i });
     l.seats[lower].lauteet = (i + 1) % 3;
-  }
+    return { upper, lower };
+  });
+  onBench(places[0].upper, 0.35, "sauna-goer");
+  onBench(places[0].lower, 0.5, "sauna-goer");
+  onBench(places[2].lower, 0.15, BENCH_BUILDER);
+  onBench(places[1].upper, 0.45, "sauna-goer");
   const kx = sx0 + 0.6,
     kz = sz1 - 0.7;
   l.prop("kiuas", kx, kz, {});
@@ -944,6 +953,7 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.light(hx + 1.3, 1.6, hz - 0.6, "#ffb860", 4, 12, "flicker");
   l.prop("benchKnots", -0.25, sz0 + 1.45, { y: 0.46 });
   l.point("knots", -0.25, sz0 + 1.95, 0.65, ADMIRE);
+  l.points[l.points.length - 1].along = { x0: sx0, x1: sx1, r: 1.1 };
   return l.build(
     "sauna",
     inp.id,

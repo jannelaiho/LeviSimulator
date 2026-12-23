@@ -1,3 +1,4 @@
+import { BENCH_BUILDER } from "./knots";
 import { wx } from "../weather/state";
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, NUMERIC_POSE_KEYS, type BlendPose, type Look, type Pose } from "../npc/rig";
@@ -124,6 +125,25 @@ function clubLook(r: Rng, outfit: "haalari" | "black" | "glam" | "retro", base: 
     look.bulk = 0.98;
   }
   return look;
+}
+
+function builderLook(): Look {
+  const base = makeLook(new Rng(1952), "local", "pensioner");
+  return bareLook({
+    ...base,
+    skin: C("#f4dccc"),
+    hair: C("#d6d4d0"),
+    feat: FEAT.HAIR | FEAT.BEARD | FEAT.MUSTACHE,
+    mouth: FEAT.FLAT,
+    scale: 0.98,
+    stoop: 0.15,
+  });
+}
+
+function guestLook(lay: InteriorLayout, spot: Spot, i: number, r: Rng): Look {
+  const look = lookFor(r, spot.outfit);
+  if (spot.role === BENCH_BUILDER) return builderLook();
+  return lay.kind === "sauna" && spot.outfit !== "staff" ? bareLook(look) : coatOff(lay, spot, i, look);
 }
 
 function coatOff(lay: InteriorLayout, spot: Spot, i: number, look: Look): Look {
@@ -450,6 +470,11 @@ const ROLE_LINES: Record<string, string[]> = {
   receptionist: ['"Checkout is at 11. Your dignity checked out yesterday."'],
   "hotel guest": ['"The sauna on our floor is broken. I\'m suing Finland."', '"Have you seen the northern lights? I\'ve seen a postcard."'],
   "sauna-goer": ['"More löyly. MORE."', '"In Finland we discuss nothing in the sauna. It is perfect."', '"Are you going in the avanto? Coward."'],
+  [BENCH_BUILDER]: [
+    '"Thirty winters, and the benches are like new."',
+    '"Alder stays cool. Pine burns you. Everybody learns it once."',
+    '"People keep asking about knots. I don\'t follow."',
+  ],
   "steaming Finn": ['"Water is +1 °C. Practically a jacuzzi."', '"Ahhhh. Now I can feel my soul again."'],
   "rental clerk": ['"Boot size? Doesn\'t matter, we only have 38 and 47."'],
   cashier: ['"Bag? Five cents. Salmiakki? That\'s on the house. Nobody else buys it."'],
@@ -671,7 +696,7 @@ export class InteriorLife {
     const r = new Rng(lay.seed ^ 0x9e3779b9);
     this.npcs = lay.spots.map((spot, i) => ({
       spot,
-      look: lay.kind === "sauna" && spot.outfit !== "staff" ? bareLook(lookFor(r, spot.outfit)) : coatOff(lay, spot, i, lookFor(r, spot.outfit)),
+      look: guestLook(lay, spot, i, r),
       seed: i * 1.37 + r.next() * 10,
       pose: newPose(),
       style: spot.dance ?? r.int(3),

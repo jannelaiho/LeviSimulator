@@ -65,11 +65,11 @@ fi
 
 pulls=$(gh_list "repos/$repo/pulls?state=open&base=main&per_page=100") || exit $?
 mine=$(printf '%s\n' "$pulls" | jq -r --arg b "$branch" --arg n "$mine" --arg r "$repo" \
-  '[.[][] | select((if $n == "" then .head.ref == $b else (.number | tostring) == $n end) and .head.repo.full_name == $r)][0].number // ""')
+  "$SAME_REPO_JQ"'[.[][] | select((if $n == "" then .head.ref == $b else (.number | tostring) == $n end) and from_repo($r))][0].number // ""')
 [ -n "$mine" ] || [ "$who" = "$branch" ] || { printf 'merge-order: %s is not an open one on main from a branch of %s, so it waits for nobody\n' "$who" "$repo"; exit 0; }
 [ -n "$mine" ] || { printf 'merge-order: %s has no open pull request on main in %s, so it waits for nobody\n' "$branch" "$repo"; exit 0; }
 others=$(printf '%s\n' "$pulls" | jq -r --argjson mine "$mine" --arg r "$repo" --argjson idle "${MERGE_ORDER_IDLE_SECONDS:-7200}" \
-  '.[][] | select(.head.repo.full_name == $r and .number != $mine and (now - (.updated_at | fromdateiso8601)) < $idle) | .number')
+  "$SAME_REPO_JQ"'.[][] | select(from_repo($r) and .number != $mine and (now - (.updated_at | fromdateiso8601)) < $idle) | .number')
 
 others=$(pulls_with_head "$repo" $others) || exit $?
 

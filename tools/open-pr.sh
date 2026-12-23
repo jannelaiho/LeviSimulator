@@ -313,9 +313,9 @@ fi
 # The remote the branch is pushed to: the one that holds head_owner's copy of the repository (a fork's own
 # remote when contributing from a fork), else the one that holds the target repository, whatever it is named.
 remote=
-for want in "$head_owner/${repo#*/}" "$repo"; do
+for want in $(printf '%s\n' "$head_owner/${repo#*/}" "$repo" | tr A-Z a-z); do
   for r in $(git -C "$root" remote); do
-    case $(git -C "$root" remote get-url --push "$r") in
+    case $(git -C "$root" remote get-url --push "$r" | tr A-Z a-z) in
       *"$want"|*"$want".git) remote=$r; break ;;
     esac
   done

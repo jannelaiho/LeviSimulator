@@ -113,7 +113,7 @@ fi
 branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
 head_sha=$(printf '%s\n' "$pr_json" | jq -r .head.sha)
 head_repo=$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')
-[ "$head_repo" = "$repo" ] || refuse "only branches of $repo can be merged here"
+same_repo "$head_repo" "$repo" || refuse "only branches of $repo can be merged here"
 # Wait before anything else is read, so that a review posted or a title changed meanwhile counts.
 t0_status=0
 t0_gate "$repo" "$pr" "$head_sha" || t0_status=$?

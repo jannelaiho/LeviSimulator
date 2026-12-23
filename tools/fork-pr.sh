@@ -38,6 +38,7 @@ fail() {
   printf 'fork-pr: %s\n' "$*" >&2
   exit 2
 }
+. "$(dirname -- "$0")/gh-list.sh"
 
 cmd=${1:-}
 case "$cmd" in
@@ -118,7 +119,7 @@ case "$cmd" in
       printf '  WARNING: GitHub lists %s changed files but returned a different number; read the whole diff\n' "$expected"
     printf 'pull request %s of %s by %s\n  from: %s at %s\n' "$pr" "$repo" \
       "$(printf '%s\n' "$pr_json" | jq -r .user.login)" "$head_repo" "$head_sha"
-    [ "$head_repo" != "$repo" ] || printf '  note: this branch is in %s itself; the normal flow applies, not this tool\n' "$repo"
+    ! same_repo "$head_repo" "$repo" || printf '  note: this branch is in %s itself; the normal flow applies, not this tool\n' "$repo"
     printf '  files (%s):\n' "$(printf '%s\n' "$files" | wc -l | tr -d ' ')"
     printf '%s\n' "$files" | sed 's/^/    /'
     risky=$(printf '%s\n' "$files" | grep -E '^"(\.github/|\.claude/|\.husky/|\.githooks/|tools/|CLAUDE\.md|AGENTS\.md|\.npmrc|\.gitattributes|Makefile|game/(tests/|package(-lock)?\.json|\.npmrc|[^/"]*\.config\.[^/"]*")|.*\.(sh|mjs|cjs)")' || true)

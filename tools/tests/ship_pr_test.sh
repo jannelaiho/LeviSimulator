@@ -200,6 +200,9 @@ pushed_head=$(commit pushed)
 MOVES="git -C $hub update-ref refs/pull/7/head $pushed_head" ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $first_main $pushed_head" ]
 git -C "$hub" update-ref refs/pull/7/head "$branch_head"
+HEAD_REPO=Up/Project ship 0 'MERGED pull request 7' --confirm
+: >"$CALLS"
+: >"$CHECKS"
 HEAD_REPO=stranger/project ship 2 'only branches of up/project can be merged here' --confirm
 [ ! -s "$CALLS" ]
 [ ! -s "$CHECKS" ]

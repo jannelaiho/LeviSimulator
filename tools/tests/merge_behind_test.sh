@@ -52,7 +52,7 @@ case "$*" in
   'api repos/upstream/project/pulls/42')
     head=$($origin rev-parse --verify -q feature || echo "$TEST_REVIEWED")
     jq -n --arg sha "$head" \
-      '{state:"open",title:"fix: add the feature",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"},body:""}' ;;
+      '{state:"open",title:"fix: add the feature",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:(env.HEAD_REPO // "upstream/project")}},user:{login:"author"},body:""}' ;;
   'api -X PUT repos/upstream/project/pulls/42/merge -f merge_method=squash -f sha='*' -f commit_title=fix: add the feature (#42) -f commit_message=')
     echo put >>"$TEST_PUTS"
     first=false
@@ -124,6 +124,11 @@ status=$(run_merge)
   echo 'FAIL the merged branch was not deleted' >&2
   exit 1
 }
+
+setup feature_file
+status=$(HEAD_REPO=Upstream/Project run_merge)
+[[ $status == 0 ]] && ! git --git-dir="$tmp/origin.git" rev-parse --verify -q refs/heads/feature >/dev/null || {
+  cat "$tmp/output" >&2; echo 'FAIL a branch was taken for a fork because of the letter case of the repository name' >&2; exit 1; }
 
 setup feature_file
 rm -f "$TEST_MERGED.retargeted"

@@ -442,7 +442,7 @@ if [ "$imports_joined" = true ]; then
     *) refuse "import lines were joined after the review, which keeps it only with a passed T0 check on $head_sha, and its state is \"${t0_reply%% *}\"; add the label again when it has passed, or post a delta review on the new head (tools/review-pr.sh handoff $pr --repo $repo)" ;;
   esac
 fi
-[ "$head_repo" = "$repo" ] && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"
+same_repo "$head_repo" "$repo" && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"
 remote_sha=$(github_retry 'read the remote branch' git -C "$worktree" ls-remote origin "$remote_ref") || exit 2
 remote_sha=${remote_sha%%[[:space:]]*}
 [ "$remote_sha" = "$head_sha" ] || refuse "remote PR branch does not match the reviewed head"
@@ -615,7 +615,7 @@ for issue in $(printf '%s\n' "$pr_json" | jq -r '.body // ""' |
     printf 'merge-pr: could not unassign %s from issue #%s\n' "$pr_author" "$issue" >&2
 done
 
-if [ "$head_repo" = "$repo" ]; then
+if same_repo "$head_repo" "$repo"; then
   # Deleting a branch closes the pull requests based on it, so those move to main first.
   stacked=$(github_retry 'list the pull requests based on the branch' gh api --paginate "repos/$repo/pulls?state=open&base=$branch&per_page=100" --jq '.[].number') || keep_branch=true
   for child in $stacked; do
@@ -645,7 +645,7 @@ fi
 # A fork's head.ref is the contributor's own choice of name (often main), so it never names a local branch to delete;
 # the worktree of a fork pull request is on a branch called fork-pr-N, made for it.
 local_branch=$branch
-if [ "$head_repo" != "$repo" ]; then
+if ! same_repo "$head_repo" "$repo"; then
   local_branch=$(git -C "$worktree" symbolic-ref --short -q HEAD || true)
   case "$local_branch" in "fork-pr-$pr") ;; *) local_branch= ;; esac
 fi

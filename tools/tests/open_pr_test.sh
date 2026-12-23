@@ -79,6 +79,15 @@ down; DOWN=2 DOWN_AT=issues/7 run 0 --title 'feat: a change' --body-file "$tmp/b
   { cat "$POSTED" >&2; echo 'FAIL the issue line is not right below the attribution' >&2; exit 1; }
 [[ $(git rev-parse origin/feature 2>/dev/null || git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]]
 
+# The remote is found whatever the letter case of its address, not guessed as the first one.
+mkdir -p "$tmp/case/O" && ln -s "$tmp/o/r.git" "$tmp/case/O/R.git"
+g init -q --bare "$tmp/decoy.git" && g remote add a-decoy "$tmp/decoy.git" && g remote set-url origin "$tmp/case/O/R.git"
+g --git-dir="$REMOTE" update-ref -d refs/heads/feature
+run 0 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) && -z $(git ls-remote "$tmp/decoy.git") ]] ||
+  { cat "$tmp/out" >&2; echo 'FAIL pushed to another remote because of the letter case' >&2; exit 1; }
+g remote remove a-decoy && g remote set-url origin "$REMOTE"
+
 # Another open pull request that closes the same issue is named, and this one still opens. A slice on either side, or another issue, is not.
 twin() {
   local expected=$1 other=$2

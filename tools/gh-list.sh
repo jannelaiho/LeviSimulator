@@ -83,6 +83,13 @@ pulls_with_head() {
   done
 }
 
+# same_repo A B: whether both name the same OWNER/REPO. GitHub ignores letter case, and some cloud sessions are given the name in lower case.
+# from_repo is the same for a pull request in jq.
+same_repo() {
+  [ "$(printf %s "$1" | tr A-Z a-z)" = "$(printf %s "$2" | tr A-Z a-z)" ]
+}
+SAME_REPO_JQ='def from_repo($r): (.head.repo.full_name // "" | ascii_downcase) == ($r | ascii_downcase);'
+
 # doc_path PATH: a Markdown file that is not an agent rule. Changing one, or resolving a conflict in it, keeps the review and the test:pr record.
 doc_path() {
   case "$1" in

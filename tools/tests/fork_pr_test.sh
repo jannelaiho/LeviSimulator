@@ -9,7 +9,7 @@ cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
 case "$*" in
   'api repos/up/stream/pulls/7')
-    jq -n --arg sha "$HEAD_SHA" '{changed_files:4,user:{login:"stranger"},head:{sha:$sha,repo:{full_name:"stranger/stream"}}}' ;;
+    jq -n --arg sha "$HEAD_SHA" '{changed_files:4,user:{login:"stranger"},head:{sha:$sha,repo:{full_name:(env.HEAD_REPO // "stranger/stream")}}}' ;;
   'api --paginate repos/up/stream/pulls/7/files?per_page=100 --jq .[].filename | @json')
     printf '%s\n' '"game/src/a.ts"' '"tools/run-e2e.sh"' '".github/workflows/x.yml"' '"evil\ninjected"' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
@@ -25,6 +25,9 @@ grep -Fq '"evil\ninjected"' <<<"$out"  # JSON-quoted, one line
 grep -Fq '    ".github/workflows/x.yml"' <<<"$(sed -n '/look hard/,$p' <<<"$out")"
 grep -Fq '    "tools/run-e2e.sh"' <<<"$(sed -n '/look hard/,$p' <<<"$out")"
 if sed -n '/look hard/,$p' <<<"$out" | grep -Fq 'game/src/a.ts'; then echo 'FAIL an ordinary source file was flagged' >&2; exit 1; fi
+
+! grep -Fq 'the normal flow applies' <<<"$out" || { echo 'FAIL a fork was taken for a branch of the repository' >&2; exit 1; }
+HEAD_REPO=Up/Stream sh "$root/tools/fork-pr.sh" inspect 7 --repo up/stream | grep -F 'the normal flow applies' >/dev/null
 
 # The approval names a head; a moved head, a missing approval or a non-empty target is refused before anything is fetched.
 if sh "$root/tools/fork-pr.sh" export 7 --repo up/stream --approved-head 2222222222222222222222222222222222222222 --dir "$tmp/x" 2>"$tmp/err"; then

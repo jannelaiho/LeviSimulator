@@ -84,7 +84,7 @@ Loaded only for code work. Read it before touching the game or the worker;
   lazily through `g.` inside callbacks.
 - **Lamps and shaders.** The number of visible lights in the scene is part of every shader: adding, hiding or removing one
   rebuilds them all in the middle of a frame, which froze teleports for seconds. An outdoor lamp goes through
-  `world.addLight` (the nearest eight shine), never a `PointLight` of its own; `lightpool-unit` checks it.
+  `world.addLight` (the nearest eight shine), never a `PointLight` of its own; `outdoorlamps-unit` checks it.
 - **Jumping far.** Move the player far away with `ctx.ui.jump(message, go)` (`game/src/boot/cover.ts`): it shows the loading screen,
   runs `go`, builds the shaders and lets the player see the new place once it draws smoothly.
 - **Shared files.** `game/src/main.ts`, `net/index.ts`, `ui/screens.ts` and `sim/types.ts` are touched by most

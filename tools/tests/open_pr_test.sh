@@ -324,6 +324,41 @@ early
 (cd "$tmp/other" && printf 'z\n' >third.txt && g add third.txt && g commit -qm 'chore: third' && g push -q -f origin HEAD:main)
 run 0 --merge-main
 [[ -f third.txt ]] && ! grep -Eq 'goes first|also changes|shaders|how the game looks' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL taking main in repeats the warnings' >&2; exit 1; }
+
+# What is done for the change as it is now is not asked again: a later commit of tests keeps it, a missing sheet or newer drawn code does not.
+finished() {
+  node --input-type=module -e '
+    const { looksMark, noteShadersPassed, shadersMark, sheetName, STYLES } = await import(process.argv[1]);
+    const [repo, base] = process.argv.slice(2);
+    noteShadersPassed(repo, shadersMark(repo, base, "HEAD"));
+    for (const style of STYLES) console.log(`![s](https://github.com/o/r/blob/pr-assets/pr/x/${sheetName(style, looksMark(repo, base, "HEAD")).replace(".jpg", "-0123456789.jpg")}?raw=true)`);
+  ' "$root/game/tests/helpers/doneFor.mjs" "$PWD" "$(git merge-base origin/main HEAD)"
+}
+described() { jq -nc --rawfile body "$tmp/body.md" '{number: 5, html_url: "https://github.com/o/r/pull/5", head: {sha: "HEADSHA"}, body: $body}'; }
+asks() {
+  local text
+  for text in "can change an art style's shaders" 'changes how the game looks'; do
+    grep -Fq "$text" "$tmp/out" || { cat "$tmp/out" >&2; echo "FAIL $1: not asked: $text" >&2; exit 1; }
+  done
+}
+silent() { ! grep -Eq 'shaders|how the game looks|pictures' "$tmp/out" || { cat "$tmp/out" >&2; echo "FAIL $1: asked again" >&2; exit 1; }; }
+finished >"$tmp/sheets"
+{ echo 'Text.'; cat "$tmp/sheets"; } >"$tmp/body.md"
+printf 'more\n' >>file.txt && g commit -qam 'fix: more text'
+run 0 --no-rebase --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
+silent 'the new description has both sheets'
+printf 'more\n' >>file.txt && g commit -qam 'fix: more text'
+EXISTING=$(described) run 0 --no-rebase
+silent 'the open description has both sheets'
+printf 'y;\n' >>game/src/art/sky.ts && g commit -qam 'fix: sky'
+EXISTING=$(described) run 0 --no-rebase
+asks 'the sky changed after the pictures'
+grep -Fq 'the sheets in the description are not of the change as it is now' "$tmp/out"
+finished | head -n 1 >"$tmp/body.md"
+printf 'more\n' >>file.txt && g commit -qam 'fix: more text'
+EXISTING=$(described) run 0 --no-rebase
+grep -Fq 'changes how the game looks: before the review' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL one sheet passed for both' >&2; exit 1; }
+! grep -Fq 'shaders' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL a passed shader check is asked for again' >&2; exit 1; }
 printf 'more\n' >>file.txt && g commit -qam 'fix: still more'
 down; DOWN=99 DOWN_AT='pulls?state=open&base=main' run 0 --no-rebase
 grep -Fq 'could not tell which open pull requests change the same files' "$tmp/out"

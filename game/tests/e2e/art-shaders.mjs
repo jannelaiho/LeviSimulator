@@ -1,11 +1,14 @@
 // Compiles the world's shaders, a person, vehicles and an animal in every art style and fails on a shader error.
 //   node tests/e2e/art-shaders.mjs [--since <git ref>] [--style painted]
 // With --since it runs only when a file that can change a style's shaders differs from that commit; test:pr runs it so.
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { changedArtShader } from "../helpers/artShaders.mjs";
+import { noteShadersPassed, shadersMark } from "../helpers/doneFor.mjs";
+import { leftMainAt } from "./helpers/leftMain.mjs";
 import { GPU_ARGS } from "./lib.mjs";
 
 const { values: opt } = parseArgs({ options: { since: { type: "string" }, style: { type: "string" } } });
@@ -20,6 +23,18 @@ if (opt.since) {
   }
   console.log(`art-shaders: runs because of ${why}`);
 }
+
+/** What the change says about shaders now, so that tools/open-pr.sh does not ask for a check that passed. */
+function markNow() {
+  try {
+    const since = opt.since ? execFileSync("git", ["-C", repo, "merge-base", opt.since, "HEAD"], { encoding: "utf8" }).trim() : leftMainAt(repo, "HEAD", null);
+    return shadersMark(repo, since);
+  } catch (e) {
+    console.log(`art-shaders: tools/open-pr.sh will not know of this run: ${e.message}`);
+    return "";
+  }
+}
+const mark = opt.style ? "" : markNow();
 
 /** Three prints a screenful per shader error; the reasons and the marked lines say it, and variants of a shader repeat them. */
 function brief(message) {
@@ -86,5 +101,13 @@ try {
   failed = counts.some((n) => n > 0);
 } finally {
   await server.close();
+}
+if (!failed && mark) {
+  try {
+    if (markNow() === mark) noteShadersPassed(repo, mark);
+    else console.log("art-shaders: files changed during the run, so tools/open-pr.sh will ask for another one");
+  } catch (e) {
+    console.log(`art-shaders: tools/open-pr.sh will not know of this run: ${e.message}`);
+  }
 }
 process.exit(failed ? 1 : 0);

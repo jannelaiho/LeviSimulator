@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 
 const DRAWN = /^game\/src\/(art|render)\//;
-const UNDRAWN = /^game\/src\/(audio|debug|net|phone|sim|ui)\//;
+export const UNDRAWN = /^game\/src\/(audio|debug|net|phone|sim|ui)\//;
 const PAINTS =
   /\bart[A-Z]\w*\(|THREE\.\w*(Material|Geometry|Light|Color)\b|["'`]#(?:[0-9a-f]{3}|[0-9a-f]{6})\b|\b0x[0-9a-f]{6}\b|\bvec[234] |\bgl_[A-Z]|ShaderChunk|\b(emissive\w*|opacity|roughness|metalness|castShadow|vertexColors|flatShading|intensity)\b\s*[:=]|\.color\.\w+\(/i;
 const NO_CODE = /^\s*(import\b|\/\/|\*|\/\*|$)/;
@@ -28,27 +28,9 @@ export function fileThatChangesLooks(diff) {
   }
 }
 
-if (import.meta.main) {
-  const [repo, since] = process.argv.slice(2);
-  const git = (...args) => execFileSync("git", ["-C", repo, "-c", "core.quotePath=false", ...args], { encoding: "utf8", maxBuffer: 1 << 28 });
-  const base = git("merge-base", since, "HEAD").trim();
-  console.log(
-    fileThatChangesLooks(
-      git(
-        "diff",
-        "-U0",
-        "--no-renames",
-        "--no-ext-diff",
-        "--no-color",
-        "--src-prefix=a/",
-        "--dst-prefix=b/",
-        base,
-        "HEAD",
-        "--",
-        "game/src",
-        "places",
-        "game/package-lock.json",
-      ),
-    ) ?? "",
-  );
+/** The first file changed between `base` and HEAD that can change looks. */
+export function changedLooks(repo, base) {
+  const flags = "-U0 --no-renames --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/".split(" ");
+  const args = ["-C", repo, "-c", "core.quotePath=false", "diff", ...flags, base, "HEAD", "--", "game/src", "places", "game/package-lock.json"];
+  return fileThatChangesLooks(execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 }));
 }

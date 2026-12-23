@@ -39,6 +39,10 @@ const FOLLOW_UP = 2.8;
 const REJOIN = 8;
 
 const STEP_FAR = 0.2;
+/** real seconds: out of sight, a walker this old goes home and one who suits the hour takes the place */
+const OUTING_S = 240;
+const SHARED_DOOR_M = 9;
+const CHAT_GAP_M = 3.6;
 
 export interface Ped extends Body, WallMem {
   renderedLookBare?: boolean;
@@ -80,6 +84,13 @@ export interface Ped extends Body, WallMem {
   cgHZ?: number;
   cgR?: number;
   soc?: { x: number; z: number; spd: number; face?: boolean } | null;
+  /** real seconds left to reach wayX, wayZ before they think of something else */
+  wayT: number;
+  wayX: number;
+  wayZ: number;
+  carLat: number;
+  heldT: number;
+  heldN: number;
 }
 
 type StandKind = "chat" | "bouncer" | "bartender" | "queue" | "shovel" | "angel" | "hug";
@@ -99,18 +110,26 @@ interface Stander extends Body {
 
 const tmp = [0, 0, 0, 0];
 const POS = new THREE.Vector3();
+const WALL_PROBE = new THREE.Vector3();
 const C = (h: string) => new THREE.Color(h);
 const BLACK = C("#121316"),
   WHITE_C = C("#f2f2f2"),
   HIVIS = C("#ff7a00"),
   FLAGS = [C("#ffd400"), C("#e01e1e"), C("#1e6fe0"), C("#20c060")];
 
+export interface PassingCars {
+  /** How far out along (nx, nz) from (x, z) the side of a car reaches that is about to pass (px, pz) on the way (dx, dz); 0 when none comes as close as `side`. */
+  reachPast(side: number, x: number, z: number, nx: number, nz: number, px: number, pz: number, dx: number, dz: number): number;
+}
+
 export class Pedestrians {
   readonly net: RoadNet;
   private peds: Ped[] = [];
   suppress: ((x: number, z: number) => boolean) | null = null;
+  cars: PassingCars | null = null;
   private segW: Float32Array;
   private venueCur: (Cursor | null)[];
+  private sharesDoor: boolean[];
   private near: number[] = [];
   private nearW: number[] = [];
   private nearSum = 0;
@@ -139,7 +158,7 @@ export class Pedestrians {
     this.walls = wallsOf(world);
     this.rng = new Rng(seed);
     const f = world.features;
-    this.net = new RoadNet(f.roads, WALK_KINDS);
+    this.net = new RoadNet(f.roads, WALK_KINDS, (ax, az, bx, bz) => this.wallAcross(ax, az, bx, bz));
     this.sit = new Sitters(world, this.walls, this.net, new Rng(seed + 17), () => this.brawl);
     this.sit.spawn = (x, z, yaw, v) => this.spawnSitter(x, z, yaw, v);
     const n = this.net.segR.length;
@@ -152,11 +171,38 @@ export class Pedestrians {
       this.segW[s] = this.net.segL[s] * KIND_W[kind] * (0.15 + 3 * Math.exp(-d / 70) + 1.2 * Math.exp(-centre / 300));
     }
     this.venueCur = f.venues.map((v) => this.net.nearest(v.door[0], v.door[1], 40));
+    this.sharesDoor = f.venues.map((v, i) => f.venues.slice(0, i).some((o) => dist2(o.door[0] - v.door[0], o.door[1] - v.door[1]) < SHARED_DOOR_M));
     for (let i = 0; i < MAX_PEDS; i++) {
       const p = this.blank();
       p.stepAcc = ((i * 0.381966) % 1) * STEP_FAR;
       this.peds.push(p);
     }
+  }
+
+  private wallAcross(ax: number, az: number, bx: number, bz: number): boolean {
+    const l = dist2(bx - ax, bz - az);
+    let inside = 0;
+    for (let d = 0; d <= l; d += 0.5) {
+      WALL_PROBE.set(ax + ((bx - ax) * d) / l, 0, az + ((bz - az) * d) / l);
+      inside = this.world.collide(WALL_PROBE, 0.3) ? inside + 1 : 0;
+      if (inside >= 3) return true;
+    }
+    return false;
+  }
+
+  private headFor(p: Ped, mode: 1 | 2, x: number, z: number): void {
+    p.mode = mode;
+    p.tx = x;
+    p.tz = z;
+  }
+
+  private wayClear(p: Ped, x: number, z: number): boolean {
+    const l = dist2(x - p.x, z - p.z);
+    for (let d = 0.8; d < l - 1.5; d += 0.8) {
+      POS.set(p.x + ((x - p.x) * d) / l, 0, p.z + ((z - p.z) * d) / l);
+      if (this.world.collide(POS, 0.3)) return false;
+    }
+    return true;
   }
 
   setLamps(xz: number[]): void {
@@ -203,6 +249,12 @@ export class Pedestrians {
       lifeT: 0,
       stepAcc: 0,
       pauseT: 0,
+      wayT: 0,
+      wayX: 0,
+      wayZ: 0,
+      carLat: 0,
+      heldT: 0,
+      heldN: 0,
       friends: null,
       fight: null,
     };
@@ -260,12 +312,13 @@ export class Pedestrians {
     let outfit: Outfit = "street";
     let role: Role = "tourist";
     const drunkP = night ? 0.35 : hour >= 17 ? 0.12 : 0.02;
-    if (!forceAdult && day && roll < 0.12) {
+    const kidP = day && !forceAdult ? 0.12 : 0;
+    if (roll < kidP) {
       p.kind = "kid";
       outfit = "kid";
       role = "kid";
       p.sled = r.chance(0.7);
-    } else if (roll < 0.12 + drunkP) {
+    } else if (roll < kidP + drunkP) {
       role = "drunk";
       p.drunk = r.range(0.5, 1);
     } else if (day && roll < 0.42 + drunkP) {
@@ -325,7 +378,6 @@ export class Pedestrians {
     const v = this.world.features.venues[vi];
     const cur = this.venueCur[vi];
     if (!cur) return false;
-    p.mode = 2;
     p.x = v.door[0];
     p.z = v.door[1];
     p.cur = { ...cur, dir: this.rng.chance(0.5) ? 1 : -1 };
@@ -335,8 +387,7 @@ export class Pedestrians {
       if (p.cur.i >= this.net.roads[p.cur.r].n) p.cur = { ...cur };
     }
     this.net.sample(p.cur, tmp);
-    p.tx = tmp[0];
-    p.tz = tmp[1];
+    this.headFor(p, 2, tmp[0], tmp[1]);
     p.lastVenue = vi;
     void c;
     return true;
@@ -355,6 +406,10 @@ export class Pedestrians {
     p.mode = 0;
     p.lifeT = 0;
     p.pauseT = 0;
+    p.wayX = NaN;
+    p.carLat = 0;
+    p.heldT = 0;
+    p.heldN = 0;
     p.fight = null;
     p.friends = null;
     if (p.st || p.stUp) this.sit.forget(p);
@@ -486,8 +541,8 @@ export class Pedestrians {
       } else {
         f.role = "tourist";
         f.look = makeLook(this.rng, this.rng.chance(0.4) ? "ski" : "street");
-        f.trailD = 1.6 + this.rng.range(0, 4.5);
-        f.offLat = this.rng.range(-1.1, 1.1);
+        f.trailD = 1.6 + (k >> 1) * 1.05 + this.rng.range(-0.1, 0.1);
+        f.offLat = (k % 2 ? 0.6 : -0.6) + this.rng.range(-0.15, 0.15);
       }
       f.phase = this.rng.next() * 6;
       group.push(f);
@@ -533,7 +588,14 @@ export class Pedestrians {
       const ceded = !special && p.leader === null && !p.fight && !p.st && !!this.suppress?.(p.x, p.z);
       if (
         dKeep > DESPAWN_R ||
-        ((ceded || (!special && active > target + 8 && dPl > 120 && p.leader === null && !p.fight && !p.st)) && unseen(c, p.x, p.y, p.z))
+        ((ceded ||
+          (!special &&
+            !p.leader &&
+            !p.fight &&
+            !p.st &&
+            !p.soc &&
+            ((active > target + 8 && dPl > 120) || (p.lifeT > OUTING_S && dPl > 60 && p.talkT <= 0) || (p.heldN > 1 && dPl > 15)))) &&
+          unseen(c, p.x, p.y, p.z))
       ) {
         this.deactivate(p);
         active = this.activeCount;
@@ -614,11 +676,14 @@ export class Pedestrians {
       if (!this.roadMove(c, p, spd, fwdX, fwdZ, dPl, special, dt, hour)) return;
     } else if (!this.targetMove(p, spd, dt)) return;
     const { x: mx, z: mz } = this.mvec;
+    const x0 = p.x,
+      z0 = p.z;
     if (p.mode === 1 && Math.abs(p.tx - p.x) + Math.abs(p.tz - p.z) < 1.2) {
       p.x += mx;
       p.z += mz;
     } else slideSolidMove(this.world, this.walls, p, mx, mz, 0.3, p.y, p, dt);
     p.y = this.world.heightAt(p.x, p.z);
+    if (p.mode === 0 && !special) this.tryOtherSide(p, spd, dist2(p.x - x0, p.z - z0), dt);
     const m = dist2(mx, mz);
     p.moving = dt > 0 ? m / dt : 0;
     if (m > 0.002) p.yaw += angDiff(p.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 8);
@@ -634,6 +699,24 @@ export class Pedestrians {
         p.trail[j * 2] = p.x;
         p.trail[j * 2 + 1] = p.z;
       }
+    }
+  }
+
+  /** Held up by a wall at this edge of the road: walk on along the other one, or, when that is no better, from a clear spot nearby. */
+  private tryOtherSide(p: Ped, spd: number, moved: number, dt: number): void {
+    p.heldT = spd > 0.3 && moved < 0.2 * spd * dt ? p.heldT + dt : 0;
+    if (p.heldT < 3) return;
+    p.heldT = 0;
+    p.edge = -p.edge;
+    if (++p.heldN < 2) return;
+    const from = this.rng.next() * Math.PI * 2;
+    for (let k = 0; k < 8; k++) {
+      const a = from + (k * Math.PI) / 4;
+      const x = p.x + Math.cos(a) * 9,
+        z = p.z + Math.sin(a) * 9;
+      if (!this.wayClear(p, x, z)) continue;
+      this.headFor(p, 2, x, z);
+      return;
     }
   }
 
@@ -663,7 +746,14 @@ export class Pedestrians {
     }
     this.net.sample(p.cur, tmp);
     const road = this.net.roads[p.cur.r];
-    const lat = special ? 0.3 * p.edge : Math.max(0, road.width / 2 - p.inset) * p.edge + p.dodge * -p.edge;
+    const side = Math.max(0, road.width / 2 - p.inset);
+    let past = 0;
+    if (!special && this.cars && dPl < 120) {
+      const reach = this.cars.reachPast(side, tmp[0], tmp[1], -tmp[3] * p.edge, tmp[2] * p.edge, p.x, p.z, tmp[2], tmp[3]);
+      if (reach > side) past = Math.min(reach, road.width / 2 + 1.3) - side;
+    }
+    p.carLat = past > p.carLat ? past : Math.max(past, p.carLat - dt * 0.8);
+    const lat = special ? 0.3 * p.edge : (side + p.carLat) * p.edge + p.dodge * -p.edge;
     let wob = 0;
     const dr = p.drunk ?? 0;
     if (dr > 0 && !p.conga) wob = Math.sin(c.time * 0.9 + p.seed) * 0.9 * dr + Math.sin(c.time * 2.3 + p.seed) * 0.25 * dr;
@@ -684,11 +774,7 @@ export class Pedestrians {
         const v = venues[vi];
         if (vi === p.lastVenue) continue;
         if (Math.abs(v.door[0] - p.x) > 14 || Math.abs(v.door[1] - p.z) > 14) continue;
-        if (this.rng.chance(this.enterChance(v, p, hour))) {
-          p.mode = 1;
-          p.tx = v.door[0];
-          p.tz = v.door[1];
-        }
+        if (this.rng.chance(this.enterChance(v, p, hour)) && this.wayClear(p, v.door[0], v.door[1])) this.headFor(p, 1, v.door[0], v.door[1]);
         p.lastVenue = vi;
         break;
       }
@@ -700,18 +786,39 @@ export class Pedestrians {
     const dx = p.tx - p.x,
       dz = p.tz - p.z;
     const d = dist2(dx, dz);
+    if (p.tx !== p.wayX || p.tz !== p.wayZ) {
+      p.wayX = p.tx;
+      p.wayZ = p.tz;
+      p.wayT = (1.5 * d) / p.speed + 4;
+    }
+    p.wayT -= (dt * spd) / p.speed;
     if (d < 0.5) {
       if (p.mode === 1) {
+        this.sendInAfter(p);
         this.deactivate(p);
         return false;
       }
       p.mode = 0;
+    } else if (p.wayT <= 0) {
+      const cur = this.net.nearest(p.x, p.z, 40);
+      if (cur) p.cur = cur;
+      p.mode = 0;
+      p.wayX = NaN;
     } else {
       const st = Math.min(d, spd * dt);
       this.mvec.x = (dx / d) * st;
       this.mvec.z = (dz / d) * st;
     }
     return true;
+  }
+
+  private sendInAfter(L: Ped): void {
+    for (const q of this.peds) {
+      if (!q.active || q.leader !== L || q.fight || q.st) continue;
+      q.leader = null;
+      q.friends = null;
+      this.headFor(q, 1, L.tx, L.tz);
+    }
   }
 
   private stepFollower(c: Ctx, p: Ped, L: Ped, dt: number): void {
@@ -742,8 +849,11 @@ export class Pedestrians {
         fz = -Math.cos(L.yaw);
       const rx = Math.cos(L.yaw),
         rz = -Math.sin(L.yaw);
-      tx = L.x + rx * p.offLat - fx * p.offBack;
-      tz = L.z + rz * p.offLat - fz * p.offBack;
+      const file = Math.min(1, L.carLat * 2);
+      const lat = p.offLat * (1 - file),
+        back = file > 0 ? p.offBack + (0.9 * Math.max(1, L.friends?.indexOf(p) ?? 1) - p.offBack) * file : p.offBack;
+      tx = L.x + rx * lat - fx * back;
+      tz = L.z + rz * lat - fz * back;
     }
     const k = 1 - Math.exp(-(p.conga ? 8 : 4) * dt);
     let mx = (tx - p.x) * k,
@@ -864,7 +974,7 @@ export class Pedestrians {
     for (let vi = 0; vi < venues.length; vi++) {
       const v = venues[vi];
       const d = dist2(v.door[0] - c.px, v.door[1] - c.pz);
-      if (d > 270) continue;
+      if (d > 270 || this.sharesDoor[vi]) continue;
       const n = Math.round(this.groupCount(v, hour, vi) * (0.5 + 0.5 * c.budget));
       for (let g = 0; g < n; g++) want.add(`chat:${vi}:${g}:${h}`);
       const club = v.kind === "club",
@@ -973,6 +1083,65 @@ export class Pedestrians {
     return s;
   }
 
+  private atDoor(v: VenueData, out: number, side: number, rad: number): THREE.Vector3 {
+    let ox = v.door[0] - v.x,
+      oz = v.door[1] - v.z;
+    const ol = dist2(ox, oz) || 1;
+    ox /= ol;
+    oz /= ol;
+    POS.set(v.door[0] + ox * out - oz * side, 0, v.door[1] + oz * out + ox * side);
+    for (let k = 0; k < 3; k++) this.world.collide(POS, rad);
+    return POS;
+  }
+
+  private onCarRoad(x: number, z: number): boolean {
+    for (const s of this.net.segmentsNear(x, z, 80)) {
+      const road = this.net.roads[this.net.segR[s]];
+      if (road.kind !== "main" && road.kind !== "street") continue;
+      const i = this.net.segI[s] * 2;
+      const ax = road.pts[i],
+        az = road.pts[i + 1];
+      const dx = road.pts[i + 2] - ax,
+        dz = road.pts[i + 3] - az;
+      const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+      if (dist2(x - ax - dx * t, z - az - dz * t) < road.width / 2 + 1) return true;
+    }
+    return false;
+  }
+
+  /** x, z pairs of the chatting groups 0 to g, the same on every screen; NaN where the yard has no room for one more. */
+  private chatSpots(vi: number, g: number, h: number): number[] {
+    const v = this.world.features.venues[vi];
+    const bar = v.kind === "bar",
+      club = v.kind === "club";
+    const taken: number[] = [],
+      out: number[] = [];
+    let p: THREE.Vector3;
+    if (bar) taken.push((p = this.atDoor(v, 4, 3.5, 1.2)).x, p.z);
+    if (bar || club) taken.push((p = this.atDoor(v, 1.3, -1.4, 0.4)).x, p.z);
+    if (club) for (let side = 2.2; side < 15; side += 2.5) taken.push((p = this.atDoor(v, 2, side, 0.3)).x, p.z);
+    for (let i = 0; i <= g; i++) {
+      const r = new Rng(Math.floor(hash01(vi, i * 31 + 5, h) * 1e9));
+      const way = i % 2 ? 1 : -1;
+      const back = r.range(2.8, 4) + (i > 2 ? 2.5 : 0);
+      let x = NaN,
+        z = NaN;
+      for (let k = 0; k < 10; k++) {
+        const side = i === 0 && k === 0 ? r.range(-1.5, 1.5) : (k % 2 ? -way : way) * (3 + i * 2.2 + (k >> 1) * 1.8);
+        p = this.atDoor(v, back + (k > 5 ? 3 : 0), side, 1.6);
+        let free = true;
+        for (let q = 0; q < taken.length; q += 2) if (dist2(taken[q] - p.x, taken[q + 1] - p.z) < CHAT_GAP_M) free = false;
+        if (!free || this.onCarRoad(p.x, p.z)) continue;
+        x = p.x;
+        z = p.z;
+        taken.push(x, z);
+        break;
+      }
+      out.push(x, z);
+    }
+    return out;
+  }
+
   private makeGroup(key: string, hour: number): Stander[] {
     const [kind, vis, gs, hs] = key.split(":");
     const vi = Number(vis),
@@ -999,11 +1168,7 @@ export class Pedestrians {
     const tx = -oz,
       tz = ox;
     const outYaw = Math.atan2(-ox, -oz);
-    const place = (out: number, side: number, rad = 0.6) => {
-      POS.set(v.door[0] + ox * out + tx * side, 0, v.door[1] + oz * out + tz * side);
-      for (let k = 0; k < 3; k++) this.world.collide(POS, rad);
-      return POS;
-    };
+    const place = (out: number, side: number, rad = 0.6) => this.atDoor(v, out, side, rad);
     const night = isNightlife(hour),
       apres = isApres(hour);
     switch (kind) {
@@ -1056,7 +1221,9 @@ export class Pedestrians {
         return out;
       }
       case "shovel": {
-        const p = place(4.5, r.range(-5, 5), 0.8);
+        const chats = this.chatSpots(vi, 1, h);
+        let p = place(4.5, r.range(-5, 5), 0.8);
+        for (let k = 0; k < 6 && !chats.every((x, i) => i % 2 || !(dist2(x - p.x, chats[i + 1] - p.z) < 2.6)); k++) p = place(5.5 + k, r.range(-6, 6), 0.8);
         const look = makeLook(r, "local");
         look.jacket = HIVIS;
         look.gear = C("#2a5aa8");
@@ -1073,10 +1240,10 @@ export class Pedestrians {
         return out;
       }
     }
-    const side = g === 0 ? r.range(-1.5, 1.5) : (g % 2 ? 1 : -1) * (3 + g * 2.2 + r.range(0, 1.5));
-    const centre = place(r.range(2.5, 4) + (g > 2 ? 2.5 : 0), side, 1.6);
-    const cx = centre.x,
-      cz = centre.z;
+    const spots = this.chatSpots(vi, g, h);
+    const cx = spots[g * 2],
+      cz = spots[g * 2 + 1];
+    if (Number.isNaN(cx)) return out;
     const party = (v.kind === "bar" || v.kind === "club") && (night || apres);
     const n = v.kind === "rental" ? 2 + r.int(3) : 2 + r.int(party ? 6 : 3);
     const base = r.next() * 6.28;
@@ -1403,9 +1570,7 @@ export class Pedestrians {
       p.mode = 0;
       p.edge = this.rng.chance(0.5) ? 1 : -1;
     } else {
-      p.mode = 1;
-      p.tx = door ? door.x : p.x + this.rng.range(-40, 40);
-      p.tz = door ? door.z : p.z + this.rng.range(-40, 40);
+      this.headFor(p, 1, door ? door.x : p.x + this.rng.range(-40, 40), door ? door.z : p.z + this.rng.range(-40, 40));
     }
   }
   socialVanish(p: Ped): void {

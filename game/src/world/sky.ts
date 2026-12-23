@@ -74,6 +74,8 @@ const FELL_SHADE_M = 400;
 const FELL_LIT_M = 530;
 const SHADE_DROPS_M = 700;
 const LIT_DROPS_M = 330;
+const SEEN = 0.003; // a step of a screen colour is about 0.008 of it
+const _light = new Array<number>(18).fill(0);
 const SUN_TOP_DEG = 0.833;
 const SUN_LIFT = artValue("sunLift", 0.5);
 const _sunDir = new THREE.Vector3();
@@ -346,6 +348,8 @@ export class Sky {
     };
   }
 
+  private readonly held = new Float64Array(20);
+
   setTimeOfDay(hours: number): void {
     const h = ((hours % 24) + 24) % 24;
     // Twilight is the sun between 13 and 3 degrees below the horizon, whatever the season's day length.
@@ -527,6 +531,35 @@ export class Sky {
       a.blizzard = bz;
       this.artOnSky(a);
     }
+    this.steady();
+  }
+
+  /** Light that drifts by a hair every frame would have to be sent to every shader again, so it stays put until the change could be seen. */
+  private steady(): void {
+    const { held, hemi, dir, fog } = this;
+    fog.color.toArray(_light, 0);
+    hemi.color.toArray(_light, 3);
+    hemi.groundColor.toArray(_light, 6);
+    dir.color.toArray(_light, 9);
+    _light[12] = hemi.intensity;
+    _light[13] = dir.intensity;
+    for (let i = 0; i < 4; i++) _light[14 + i] = FOG_A[i];
+    _light[18] = fog.near;
+    _light[19] = fog.far;
+    for (let i = 0; i < _light.length; i++) {
+      if (Math.abs(_light[i] - held[i]) <= SEEN * Math.abs(held[i])) continue;
+      for (let k = 0; k < _light.length; k++) held[k] = _light[k];
+      return;
+    }
+    fog.color.fromArray(held, 0);
+    hemi.color.fromArray(held, 3);
+    hemi.groundColor.fromArray(held, 6);
+    dir.color.fromArray(held, 9);
+    hemi.intensity = held[12];
+    dir.intensity = held[13];
+    for (let i = 0; i < 4; i++) FOG_A[i] = held[14 + i];
+    fog.near = held[18];
+    fog.far = held[19];
   }
 
   /** The shortest days: the sun rolls along the southern fells, a little higher each day, and the village stays in the shade of its own until the sun clears it. `low` is how much of the light is this sun's. */

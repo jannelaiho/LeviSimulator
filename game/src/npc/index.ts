@@ -175,6 +175,7 @@ export class NpcSystem {
           follow: speaker ? () => v.set(speaker.x, speaker.y + speaker.h + 0.3, speaker.z) : undefined,
         }),
     };
+    this.peds.cars = this.vehicles;
     this.peds.onAmbient = (x, y, z, role) => {
       if (role === "reindeer") return;
       this.bubbles.say(ambientLine(this.rng), v.set(x, y + 0.2, z), { small: true, seconds: 2.2, ambient: true, who: roleName(role) });

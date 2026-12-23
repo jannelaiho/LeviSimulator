@@ -5,7 +5,7 @@ import http from "node:http";
 import path from "node:path";
 import zlib from "node:zlib";
 import { chromium } from "playwright";
-import { enterGame, GPU_ARGS, neutralQuery, suppressDraws, waitTitle } from "./lib.mjs";
+import { enterGame, GPU_ARGS, hudLive, neutralQuery, suppressDraws, waitTitle } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const dist = args[0] && !args[0].startsWith("--") ? path.resolve(args[0]) : "";
@@ -73,7 +73,7 @@ try {
   await ctx.addInitScript(
     ([tier, style]) => {
       localStorage.setItem("levisim.gfx", tier);
-      localStorage.setItem("levisim.artstyle", style);
+      localStorage.setItem("levisim.gfx.style", style);
       localStorage.setItem("levi.airport.played", "1");
       performance.setResourceTimingBufferSize(5000);
       // read in the page: a question from outside waits behind the drawing, and sees the title seconds late on software WebGL
@@ -94,10 +94,16 @@ try {
   await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 50, downloadThroughput: mbit * 125000, uploadThroughput: mbit * 30000 });
   await page.goto(`http://127.0.0.1:${server.address().port}/?debug&noairport${neutralQuery("")}`);
   await waitTitle(page);
+  await page.evaluate(`{
+    const hudLive = ${hudLive};
+    const look = () => (hudLive() ? (window.__gameAt = performance.now()) : requestAnimationFrame(look));
+    requestAnimationFrame(look);
+  }`);
   await enterGame(page);
+  await page.waitForFunction(() => window.__gameAt);
   const { titleAt, gameAt, files } = await page.evaluate(() => ({
     titleAt: window.__titleAt,
-    gameAt: performance.now(),
+    gameAt: window.__gameAt,
     files: [...performance.getEntriesByType("navigation"), ...performance.getEntriesByType("resource")]
       .filter((e) => e.transferSize > 0)
       .map((e) => ({ name: new URL(e.name).pathname, bytes: e.transferSize, end: e.responseEnd })),

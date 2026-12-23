@@ -1,8 +1,9 @@
-// Work that three.js does for every draw call and that no change to the game's own code touches.
-const PER_DRAW = /^(bindVertexArray|getBindingState|needsUpdate|renderObject|setMaterial|WebGLRenderer\.renderBufferDirect)$/;
+// Work that three.js does once for every draw call.
+const PER_DRAW = /^(bindVertexArray|getBindingState|needsUpdate|setMaterial|WebGLRenderer\.renderBufferDirect)$/;
 const ENOUGH_CALLS = 100;
 
-export const isPerDraw = (functionName) => PER_DRAW.test(functionName);
+// The shadows have a `renderObject` too, which calls itself and walks objects that nobody draws.
+export const isPerDraw = (functionName, caller) => PER_DRAW.test(functionName) || (functionName === "renderObject" && caller === "renderObjects");
 
 /**
  * Script time measured against the machine's own speed in the same run, which raw milliseconds are not: they move by a

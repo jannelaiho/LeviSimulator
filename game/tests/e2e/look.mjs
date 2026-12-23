@@ -34,6 +34,7 @@ import { WEATHER } from "./look-weather.mjs";
 function selfTimes(profile, frames, top, calls) {
   const per = (profile.endTime - profile.startTime) / 1000 / profile.samples.length;
   const frameOf = new Map(profile.nodes.map((n) => [n.id, n.callFrame]));
+  const callerOf = new Map(profile.nodes.flatMap((n) => (n.children ?? []).map((c) => [c, n.callFrame.functionName])));
   const self = new Map();
   let busy = 0;
   let perDraw = 0;
@@ -43,7 +44,7 @@ function selfTimes(profile, frames, top, calls) {
     const key = `${f.functionName || "(anonymous)"} ${f.url.split("/").pop()}:${f.lineNumber + 1}`;
     self.set(key, (self.get(key) ?? 0) + per);
     busy += per;
-    if (isPerDraw(f.functionName)) perDraw += per;
+    if (isPerDraw(f.functionName, callerOf.get(id))) perDraw += per;
   }
   const r = (v) => +(v / frames).toFixed(3);
   return {
@@ -259,6 +260,7 @@ const frames = (page, n) =>
     n,
   );
 
+const SEEDED_PROFILE_FPS = 30;
 const untilTrue = SEED === null ? until : untilSeeded;
 
 // Runs the real render path with the GL draw calls turned into no-ops, so the CPU time is the game's JS plus three's
@@ -288,11 +290,8 @@ async function profileFrames(page, ctx, stop, target) {
     },
     { ski: opt.ski },
   );
-  const resume = () => page.evaluate(() => void window.__seed?.run(Number.POSITIVE_INFINITY));
-  await resume();
-  if (opt.ski && !(await until(page, () => window.__levi.state.player.mode === "ski", null, 10000))) throw new Error("the skis never went on");
+  if (opt.ski && !(await untilTrue(page, () => window.__levi.state.player.mode === "ski", null, 10000))) throw new Error("the skis never went on");
   await frames(page, Number(opt.settle ?? 30));
-  await resume();
   if (opt.ski) await page.keyboard.down("KeyW");
   await cdp.send("Profiler.enable");
   await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
@@ -330,10 +329,14 @@ async function profileFrames(page, ctx, stop, target) {
       { from, reset: opt.ski },
     );
   const seen = [];
-  while (Date.now() - t0 < seconds * 1000) {
+  let over = false;
+  // a seeded profile covers the same frames in every run, however fast the build
+  const seeded = SEED === null ? null : page.evaluate((n) => window.__seed.run(n), Math.ceil(seconds * SEEDED_PROFILE_FPS)).then(() => (over = true));
+  while (seeded ? !over : Date.now() - t0 < seconds * 1000) {
     await page.waitForTimeout(500);
     seen.push(await sample());
   }
+  await seeded;
   const { profile } = await cdp.send("Profiler.stop");
   const heapProfile = opt.heap ? (await cdp.send("HeapProfiler.stopSampling")).profile : null;
   const last = seen[seen.length - 1];

@@ -299,7 +299,7 @@ export class Hud {
     const waiting = this.held ?? [];
     this.held = on ? waiting : null;
     if (on) return;
-    for (const t of waiting) if (!this.repeats(t)) this.queue.push(t);
+    for (const t of waiting) if (!isBeat(t) && !this.repeats(t)) this.queue.splice(joinAt(this.queue, t), 0, t);
     this.pump();
   }
 

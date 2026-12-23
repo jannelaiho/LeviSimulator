@@ -53,6 +53,14 @@ hud.holdForSong(false);
 ok(shown.at(-1) === "During the song" && hud.queue[0].text === "You flee", "messages come one at a time after the song, so a bad one wipes out none");
 hud.pump();
 
+hud.holdToasts(true);
+hud.toast({ text: "Guide's hint", kind: "info", after: true });
+hud.toast({ text: "1…", kind: "info", life: 1100 });
+hud.toast({ text: "News", kind: "info" });
+hud.holdToasts(false);
+hud.pump();
+ok(shown.slice(-2).join() === "News,Guide's hint", "a hint still gives way to news behind a loading screen, and an old count is dropped");
+
 const message = (t) => ({ e: { remove() {} }, t, at: 0, outT: 0 });
 hud.hideCur = () => {};
 hud.show = (t) => {

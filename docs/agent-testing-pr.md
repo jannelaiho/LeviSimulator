@@ -17,7 +17,7 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   before its browser tests when another one goes first (`tools/merge-order.sh`, about 2 seconds) and names it: wait for its merge,
   merge `main` in, have the conflict reviewed, then run. `tools/open-pr.sh` and `tools/review-pr.sh handoff` warn of the same earlier:
   settle it before the review. A draft without a record that has had no commit or review for 30 minutes only warns,
-  and so does one that must itself wait for another reviewed one (unless it has a record, or changes nothing under `game/`): pass it. `--ignore-order` is for a first one that is stuck. It also stops when
+  and so does one that must itself wait for another reviewed one (unless it has a record, or changes nothing under `game/` but unit tests): pass it. `--ignore-order` is for a first one that is stuck. It also stops when
   your branch conflicts with `main` itself: merge `main` in and have the conflict reviewed. A conflict in documents alone (Markdown
   that is not an agent rule) only warns, since resolving it keeps the review and the record.
 - **Optional: run E2E on the owner's Mac.** With the owner's go-ahead, a cloud thread can start a Remote Control

@@ -67,7 +67,7 @@ reviews() {
 }
 order() {
   local expected=$1 message=$2 status=0
-  "$root/tools/merge-order.sh" --repo up/project ${PR:+--pr "$PR"} >"$tmp/output" 2>&1 || status=$?
+  (cd "${DIR:-.}" && "$root/tools/merge-order.sh" --repo up/project ${PR:+--pr "$PR"}) >"$tmp/output" 2>&1 || status=$?
   if [[ $status -ne $expected ]] || { [ -n "$message" ] && ! grep -Fq -- "$message" "$tmp/output"; } || { [ -z "$message" ] && [ -s "$tmp/output" ]; } || [ -n "$(git for-each-ref refs/merge-order)" ]; then
     cat "$tmp/output" >&2
     printf 'FAIL merge-order: expected %s with "%s", got %s\n' "$expected" "$message" "$status" >&2
@@ -247,6 +247,7 @@ order 3 'pull/3 goes first'
 grep -Fq "$passes_2" "$tmp/output"
 rm "$REVIEWS/3"
 order 0 "$passes_2"
+DIR=game order 0 "$passes_2"
 grep -Fxq '  game/chain.ts' "$tmp/output"
 ! grep -Fq 'goes first' "$tmp/output" || exit 1
 reviews 9 09:30 'no blocking findings'
@@ -268,6 +269,15 @@ DRAFT=1 MERGE_ORDER_DRAFT_SECONDS=0 order 3 'pull/2 goes first'
 record OWNER >"$REVIEWS/comments-1"
 DRAFT=1 MERGE_ORDER_DRAFT_SECONDS=0 order 0 "$passes_2"
 rm "$REVIEWS/comments-1"
+fresh_1=$(git --git-dir="$hub" rev-parse refs/pull/1/head)
+aged=$(GIT_COMMITTER_DATE='2026-12-22T07:00:00Z' git commit-tree -p "$base" -m aged "$fresh_1^{tree}")
+git -c push.negotiate=false push -q -f "$hub" "$aged:refs/pull/1/head"
+first_review=$(cat "$REVIEWS/1")
+DAY=$today reviews 1 "$(at 60)" 'no blocking findings'
+jq -s '[map(.[0][0])]' <(echo "$first_review") "$REVIEWS/1" >"$tmp/both" && mv "$tmp/both" "$REVIEWS/1"
+DRAFT=1 order 0 "$passes_2"
+reviews 1 08:00 'no blocking findings'
+DRAFT=1 order 3 'pull/2 goes first'
 git checkout -q --detach "$base"
 sed -i.bak 's/line2\./MAIN/' game/chain.ts && rm game/chain.ts.bak
 git commit -q -am main
@@ -302,15 +312,22 @@ rm "$REVIEWS/comments-2"
 # So does one that changes nothing under game/, since no browser tests hold it; what main gained since does not count.
 git checkout -q --detach "$base"
 seq -f 'line%g.' 20 >tool.sh
+mkdir game/tests
+echo test >game/tests/old-unit.mjs
 git add -A && git commit -q -m tool
 tool_base=$(git rev-parse HEAD)
 chain_base=$base
 base=$tool_base
 git push -q "$hub" "$base:refs/heads/main"
 pull 1 's/line2\./ONE/' tool.sh
-pull 2 's/line2\./TWO/; s/line8\./TWO/' tool.sh
+git checkout -q --detach "$base"
+sed -i.bak 's/line2\./TWO/; s/line8\./TWO/' tool.sh && rm tool.sh.bak
+echo test >game/tests/tool-unit.mjs
+git add -A && git commit -q -m 'pull 2'
+git -c push.negotiate=false push -q -f "$hub" HEAD:refs/pull/2/head
 git checkout -q --detach "$base"
 echo more >game/more.ts
+echo more >game/tests/more-unit.mjs
 git add -A && git commit -q -m more
 git push -q "$hub" HEAD:refs/heads/main
 git checkout -q -B mine "$base"
@@ -335,6 +352,25 @@ order 3 'pull/2 goes first'
 pull 1 's/line2\./ONE/' game/chain.ts
 pull 2 's/line2\./TWO/; s/line8\./TWO/' game/chain.ts
 git checkout -q mine
+
+# An agent rule is no document, wherever the script is started.
+git checkout -q --detach "$base"
+edit THEIRS docs/agent-notes.md
+git -c push.negotiate=false push -q -f "$hub" HEAD:refs/pull/3/head
+git checkout -q -B mine "$base"
+edit MINE docs/agent-notes.md
+reviews 3 10:00 'no blocking findings'
+DIR=game order 3 'pull/3 goes first'
+rm "$REVIEWS/3"
+pull 3 's/line8\./THREE/; s/line14\./THREE/' game/chain.ts
+
+# One reviewed later than the first cannot hold it up, so its neighbours are not asked about.
+chain 's/line2\./MINE/'
+reviews 9 08:30 'no blocking findings'
+DOWN_AT=pulls/3/reviews order 3 'pull/1 goes first'
+! grep -Fq 'could not tell' "$tmp/output" || exit 1
+rm "$REVIEWS/9"
+chain 's/line8\./MINE/'
 
 # When it cannot be told whether the first one waits, it goes first.
 for call in pulls/1/reviews issues/2/comments; do

@@ -15,7 +15,7 @@ latest review is clean, it merges with main without a conflict itself and someth
 (MERGE_ORDER_IDLE_SECONDS), so an abandoned one holds nobody up. A draft without a test:pr record gives only a warning once its
 last commit and its latest review are both older than 30 minutes (MERGE_ORDER_DRAFT_SECONDS): it waits for something else.
 One that must itself wait for another reviewed pull request by these same rules gives only a warning too, unless it has a
-test:pr record or changes nothing under game/, so that no browser tests hold it: it can merge at any moment then. When that cannot be
+test:pr record or changes nothing under game/ but unit tests, so that no browser tests hold it: it can merge at any moment then. When that cannot be
 told, it still goes first.
 A conflict in documents alone (Markdown that is not an agent rule) only gives a warning: resolving it keeps the review and the
 test:pr record. One that conflicts with main loses its place until it has merged main in. A branch without a pull request of its own in the
@@ -71,6 +71,8 @@ others=$(printf '%s\n' "$pulls" | jq -r --argjson mine "$mine" --arg r "$repo" -
 
 others=$(pulls_with_head "$repo" $others) || exit $?
 
+# git reads and prints paths relative to the current directory, and npm run test:pr calls this from game/.
+cd "$(git rev-parse --show-toplevel)"
 refs=refs/merge-order/$$
 trap 'status=$?; git for-each-ref --format="delete %(refname)" "$refs" | git update-ref --stdin || :; exit "$status"' EXIT
 trap '' PIPE
@@ -134,7 +136,7 @@ only_documents() {
 # unstoppable PR: it can merge at any moment, whoever goes first: tested already, or without browser tests to stop. 2: could not tell.
 unstoppable() {
   game_status=0
-  git diff --quiet "$refs/main...$refs/$1" -- game || game_status=$?
+  git diff --quiet "$refs/main...$refs/$1" -- game ':(exclude)game/tests/*-unit.mjs' || game_status=$?
   case "$game_status" in
     0) return 0 ;;
     1) has_record "$1" ;;

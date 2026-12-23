@@ -1,5 +1,6 @@
 import { sceneTaken } from "../cutscene/holdSkip";
 import { installOpaqueSort } from "../render/opaqueSort";
+import { installSight } from "../render/sight";
 import * as THREE from "three";
 import { findTagged } from "../place/venues";
 import { loadBeasts } from "../npc/beast/data";
@@ -90,6 +91,7 @@ export async function bootCore(g: Game): Promise<void> {
   const renderer = new THREE.WebGLRenderer({ antialias });
   renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1 : 1.5));
   installOpaqueSort(renderer);
+  installSight();
   renderer.debug.checkShaderErrors = import.meta.env.DEV || location.search.includes("shadercheck");
   renderer.setSize(innerWidth, innerHeight);
   renderer.domElement.className = "gl";

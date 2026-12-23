@@ -1,8 +1,4 @@
-import type { FeedExec, FeedRow } from "./feedDb";
-
-/** What the owner said about a photo or comment, in the column `own`. "" is nothing: the reports decide. */
-export const OWN_HIDE = "hide";
-export const OWN_KEEP = "keep";
+import { type FeedExec, type FeedRow, OWN_HIDE, OWN_KEEP } from "./feedDb";
 
 export const hiddenAfter = (own: unknown, hidden: boolean, reports: number, limit: number): boolean =>
   own === OWN_HIDE || (own !== OWN_KEEP && (hidden || reports >= limit));
@@ -40,7 +36,7 @@ const item = (r: FeedRow): ModItem => ({
   nick: String(r.nick),
   text: String(r.text),
   reports: Number(r.reports),
-  hidden: Number(r.hidden) === 1,
+  hidden: Number(r.hidden) === 1 || r.own === OWN_HIDE,
   own: String(r.own),
 });
 

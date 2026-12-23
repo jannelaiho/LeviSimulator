@@ -377,12 +377,14 @@ function modShow() {
 function modForget() { modRun++; sessionStorage.removeItem(MOD); $("shots").textContent = ""; $("modmore").classList.add("hidden"); modShow(); }
 function make(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
 function modRow(it, path, fade) {
-  var row = make("div", "row"), words = make("span"), btn = make("button");
+  var row = make("div", "row"), words = make("span"), said = make("div"), state = make("div", "sub"), btn = make("button");
+  said.textContent = it.nick + (it.text ? ": " + it.text : "");
+  words.append(said, state);
   btn.type = "button";
   var draw = function () {
-    words.textContent = it.nick + (it.text ? ": " + it.text : "") + (it.reports ? " · " + it.reports + (it.reports === 1 ? " report" : " reports") : "") + (it.hidden ? " · hidden" : it.own === "keep" ? " · kept by you" : "");
+    state.textContent = [it.reports ? it.reports + (it.reports === 1 ? " report" : " reports") : "", it.hidden ? "hidden" : it.own === "keep" ? "kept by you" : ""].filter(Boolean).join(" · ");
     btn.textContent = it.hidden ? "Show again" : "Hide";
-    fade.concat(words).forEach(function (e) { e.classList.toggle("off", it.hidden); });
+    fade.concat(said).forEach(function (e) { e.classList.toggle("off", it.hidden); });
   };
   btn.addEventListener("click", function () {
     var hide = !it.hidden;
@@ -420,7 +422,7 @@ function modLoad(more) {
     });
     if (!$("shots").children.length) $("shots").append(make("p", "sub", modReported ? "Nothing reported or hidden." : "No photos yet."));
     $("modmore").classList.toggle("hidden", !j.more);
-  }).catch(modFail);
+  }).catch(function (e) { modFail(e); if (more && run === modRun) $("modmore").classList.remove("hidden"); });
 }
 $("modlogin").addEventListener("submit", function (e) { e.preventDefault(); var v = $("modkey").value.trim(); $("modkey").value = ""; if (v) { sessionStorage.setItem(MOD, v); modShow(); modLoad(false); } });
 $("modnew").addEventListener("click", function () { modReported = false; modLoad(false); });

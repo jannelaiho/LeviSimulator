@@ -59,6 +59,15 @@ ok(await listed(first), "and hides nothing");
   for (let i = 0; i < 14; i++) codes.push((await own("GET", "", { key: `guess${i}`, ip: "192.0.2.66" })).status);
   ok(codes.filter((c) => c === 401).length === 10 && (await own("GET", "", { ip: "192.0.2.66" })).status === 429, "guessing stops after ten tries");
 }
+{
+  const all = await Promise.all(Array.from({ length: 40 }, (_, i) => own("GET", "", { key: i === 30 ? KEY : `guess${i}`, ip: "192.0.2.67" })));
+  ok(all.filter((r) => r.status === 401).length === 10 && all[30].status === 429, "also when the guesses are sent all at once");
+  const pictures = await Promise.all(Array.from({ length: 40 }, () => own("GET", `/${first}.jpg`, { ip: "192.0.2.68" })));
+  ok(
+    pictures.every((r) => r.status === 200),
+    "the owner's page may ask for many pictures at once",
+  );
+}
 for (const path of ["/moderate", "/modPage", `/modSet/${first}`, `/${first}/hide`, "/../moderate"])
   ok((await play("POST", path, 91, { hide: true })).status >= 400, `a player's request to the feed can't reach it (${path})`);
 ok(await listed(first), "the photo is still there");
@@ -93,6 +102,8 @@ ok((await texts()) === "kind words", "a report on a hidden comment does not brin
 await own("POST", `/${first}/comments/${kind}`, { body: { hide: false } });
 for (let k = 20; k < 24; k++) await report(`/${first}/comments/${kind}`, k);
 ok((await texts()) === "kind words", "reports do not hide a comment the owner kept");
+at.sql.exec("UPDATE comments SET hidden = 0 WHERE id = ?", rude);
+ok((await texts()) === "kind words" && (await page()).posts.at(-1).comments[0].hidden, "nor does an older version that counted reports alone");
 ok(
   (await own("POST", `/${second}/comments/${rude}`, { body: { hide: false } })).status === 404 && (await texts()) === "kind words",
   "a comment is only found under its own photo",

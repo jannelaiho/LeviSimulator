@@ -1,5 +1,9 @@
 import { type FeedComment, type FeedPost, FEED_COMMENT_PAGE, tagsFromColumn } from "../src/net/feedProto";
 
+/** What the owner said about a photo or comment, in the column `own`. "" is nothing: the reports decide. */
+export const OWN_HIDE = "hide";
+export const OWN_KEEP = "keep";
+
 export type FeedRow = Record<string, unknown>;
 export type FeedExec = (sql: string, ...args: unknown[]) => FeedRow[];
 
@@ -45,10 +49,10 @@ const REPORTERS = `COUNT(DISTINCT CASE net WHEN '' THEN who ELSE net END) AS n`;
 export const POST_REPORTS_SQL = `SELECT ${REPORTERS} FROM flags WHERE post = ? AND kind = 1`;
 export const COMMENT_REPORTS_SQL = `SELECT ${REPORTERS} FROM cflags WHERE comment = ? AND net <> '${UNCOUNTED}'`;
 
-export const COMMENT_COUNT_SQL = `SELECT COUNT(*) AS n FROM comments WHERE post = ? AND hidden = 0`;
+export const COMMENT_COUNT_SQL = `SELECT COUNT(*) AS n FROM comments WHERE post = ? AND hidden = 0 AND own <> '${OWN_HIDE}'`;
 
 export const COMMENTS_SQL = `SELECT c.id, c.ts, c.nick, c.col, c.text, c.who = ? AS mine FROM comments c
-         WHERE c.post = ? AND c.hidden = 0 AND NOT EXISTS(SELECT 1 FROM cflags f WHERE f.comment = c.id AND f.who = ?)
+         WHERE c.post = ? AND c.hidden = 0 AND c.own <> '${OWN_HIDE}' AND NOT EXISTS(SELECT 1 FROM cflags f WHERE f.comment = c.id AND f.who = ?)
          ORDER BY c.id DESC LIMIT ${FEED_COMMENT_PAGE}`;
 
 export function commentFromRow(r: FeedRow): FeedComment {
@@ -56,7 +60,7 @@ export function commentFromRow(r: FeedRow): FeedComment {
 }
 
 export const LIST_SQL = `SELECT p.id, p.ts, p.nick, p.col, p.cap, p.filter, p.place, p.gtime, p.likes, p.tags, p.who = ? AS mine,
-           (SELECT COUNT(*) FROM comments c WHERE c.post = p.id AND c.hidden = 0) AS comments,
+           (SELECT COUNT(*) FROM comments c WHERE c.post = p.id AND c.hidden = 0 AND c.own <> '${OWN_HIDE}') AS comments,
            EXISTS(SELECT 1 FROM likes l WHERE l.post = p.id AND l.who = ?) AS liked
          FROM posts p
          WHERE p.hidden = 0 AND (? = 0 OR p.id < ?) AND NOT EXISTS(SELECT 1 FROM flags f WHERE f.post = p.id AND f.who = ?)

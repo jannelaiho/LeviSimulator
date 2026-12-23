@@ -20,9 +20,11 @@ async function keyOk(given: string, want: string): Promise<boolean> {
 /** Null when the request carries the key, else the refusal. Only wrong keys use up tries. */
 export async function ownerLock(req: Request, key: string, tries: Buckets): Promise<Response | null> {
   const net = netOfReq(req);
-  if (!tries.take(net, KEY_TRIES, KEY_REFILL_MS, Date.now(), 0)) return new Response("Too many tries", { status: 429, headers: OWNER_HEADERS });
   const m = /^Bearer\s+(.+)$/.exec(req.headers.get("authorization") ?? "");
-  if (m && (await keyOk(m[1].trim(), key))) return null;
+  const right = !!m && (await keyOk(m[1].trim(), key));
+  // asked after the wait, so guesses sent all at once are counted too
+  if (!tries.take(net, KEY_TRIES, KEY_REFILL_MS, Date.now(), 0)) return new Response("Too many tries", { status: 429, headers: OWNER_HEADERS });
+  if (right) return null;
   tries.take(net, KEY_TRIES, KEY_REFILL_MS, Date.now());
   return new Response("Unauthorized", { status: 401, headers: { ...OWNER_HEADERS, "www-authenticate": "Bearer" } });
 }

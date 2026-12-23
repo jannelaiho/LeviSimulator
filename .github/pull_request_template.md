@@ -27,7 +27,7 @@
 
 ## Not verified
 
-<!-- One bullet per item a person should try by hand: devices not tried, inputs, multiplayer cases, paths checked by type-check only. They become the release playtest checklist (tools/playtest-list.sh). Write "Nothing" only if that is true. A known fault or left-out part is not "not verified": file an issue and link it (under Known issues if a player would notice). -->
+<!-- One bullet per item a person should try by hand: devices not tried, inputs, multiplayer cases, paths checked by type-check only. They become the release playtest checklist (tools/playtest-list.sh). Write "Nothing" only if that is true. A known fault is not "not verified": fix it here if this change causes it; an older or large one, or a left-out part, gets an issue, linked here (under Known issues if a player would notice). -->
 
 ## Workflow notes
 

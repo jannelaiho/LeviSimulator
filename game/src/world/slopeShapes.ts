@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import type { Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
-import { at as pointAlong, distToPolyline, nearestDir } from "./polyline";
+import { at as pointAlong, boxOf, distToPolyline, inBox, nearestDir } from "./polyline";
 import type { SlopeJumps } from "./slopeJumps";
 import { polylineLength } from "./util";
 import { featureAnchor } from "../place/anchors.ts";
@@ -422,21 +422,5 @@ function outward(xs: Float64Array, zs: Float64Array, i: number, o: number): [num
     tl = Math.hypot(tx, tz) || 1;
   return [(-tz / tl) * o, (tx / tl) * o];
 }
-
-function boxOf(pts: Pt[], pad: number): [number, number, number, number] {
-  let x0 = Infinity,
-    x1 = -Infinity,
-    z0 = Infinity,
-    z1 = -Infinity;
-  for (const [x, z] of pts) {
-    x0 = Math.min(x0, x);
-    x1 = Math.max(x1, x);
-    z0 = Math.min(z0, z);
-    z1 = Math.max(z1, z);
-  }
-  return [x0 - pad, x1 + pad, z0 - pad, z1 + pad];
-}
-
-const inBox = (b: readonly number[], x: number, z: number) => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3];
 
 const key = (cx: number, cz: number) => (cx + 1000) * 4096 + (cz + 1000);

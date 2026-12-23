@@ -17,6 +17,8 @@ export class Heightfield {
   readonly half: number;
   readonly cell: number;
   readonly h: Float32Array;
+  private readonly levels: Float32Array;
+  private readonly cellsAt = new Uint32Array(65536);
 
   constructor(meta: WorldMeta, raw: ArrayBuffer) {
     this.n = meta.heightGrid;
@@ -26,8 +28,17 @@ export class Heightfield {
     const v = new DataView(raw);
     const k = (meta.heightMax - meta.heightMin) / 65535;
     const count = this.n * this.n;
+    this.levels = Float32Array.from({ length: 65536 }, (_, code) => fellY(meta.heightMin + code * k));
     this.h = new Float32Array(count);
-    for (let i = 0; i < count; i++) this.h[i] = fellY(meta.heightMin + v.getUint16(i * 2, true) * k);
+    for (let i = 0; i < count; i++) {
+      const code = v.getUint16(i * 2, true);
+      this.h[i] = this.levels[code];
+      this.cellsAt[code]++;
+    }
+  }
+
+  heightsOfMoreThan(cells: number): Set<number> {
+    return new Set(this.levels.filter((_, code) => this.cellsAt[code] > cells));
   }
 
   heightAt(x: number, z: number): number {

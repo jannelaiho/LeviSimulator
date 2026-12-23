@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 import { chromium } from "playwright";
+import { touchesRooms } from "../helpers/changesLooks.mjs";
 import { comparePictures, inWords } from "./helpers/comparePictures.mjs";
 import { withDevPage } from "./helpers/devPage.mjs";
 import { leftMainAt } from "./helpers/leftMain.mjs";
@@ -29,27 +30,44 @@ const AURORA = `(()=>{for(let d=0;d<30;d++)for(const h of L.events.rules.plan(d)
 // outfits and the like come from one row of random numbers: how many were drawn before must not decide them
 const RESEED = ["--do", "window.__seed.reseed()"];
 const LOW = `(()=>{const s=document.querySelector(".gfx-q select");s.value="low";s.dispatchEvent(new Event("change"))})()`;
-const ROW = [...go(-1351.2, -1651.2, 0.8), ...setup("row(5, 0.7)")];
+const row = (carriers) => [...go(-1351.2, -1651.2, 0.8), ...setup(`row(5, 0.7, ${carriers})`)];
 const STREET = ["--time", "12:00", ...go(-1345, -1645), ...setup("traffic(-1352, -1657, 2.4)"), "--cam", "-1349.5,205.2,-1651.5,-1358,205.8,-1660"];
 
 /** Each stop stands for something that changed unseen before. They are taken in this order, and each works without the others. All are on high graphics but `low`, which stays last because nothing switches back. */
 export const STOPS = {
-  people: ["--time", "12:00", ...ROW, "--cam", "-1352.6,204.7,-1652.6,-1355,204.2,-1655"],
+  people: ["--time", "12:00", ...row(true), "--cam", "-1351.6,204.8,-1652.2,-1354.1,204.2,-1655.3"],
   street: STREET,
   yard: ["--time", "12:00", ...go(-1468, -1838, 2.8), "--cam", "-1468,226,-1838,-1482,200,-1795"],
   chairs: ["--time", "12:00", ...go(-100, 1280), "--cam", "-70,303,1262,-110,286,1290", "--crop", "240,190,240,135"],
   track: ["--time", "12:00", ...go(-2538, 158), "--cam", "-2540,201.5,156,-2547,197.4,153"],
-  night: ["--time", "21:00", ...ROW, ...setup("traffic(null)"), ...RESEED, ...setup("chaser(4.9, 2.8)"), "--cam", "-1352.1,204.8,-1652.1,-1355,204.2,-1655"],
+  night: [
+    "--time",
+    "21:00",
+    ...row(false),
+    ...setup("traffic(null)"),
+    ...RESEED,
+    ...setup("chaser(4.9, 2.8)"),
+    "--cam",
+    "-1352.1,204.8,-1652.1,-1355,204.2,-1655",
+  ],
   sky: ["--time", "21:00", ...go(-1336, -1648), "--do", AURORA, "--do", "frames:120", "--cam", "-1336,206,-1648,-1336,205,-1680"],
   room: ["--time", "21:00", ...setup('interior("v12", "bar")'), "--cam", "2,1.9,4,-1,1.2,-3"],
   low: ["--do", LOW, "--do", 'L.commands.push({type:"leave"})', "--do", "frames:60", ...STREET],
 };
 
-/** The row after the stops comes from the model gallery, since no animal of the game stands still at a known place. */
+/** Rooms seen from close by, drawn by rooms.html without the game: taken only for a change to rooms, or when asked for with --only. */
+export const ROOMS = {
+  concert: "room=v40&hour=23&from=0,2.2,0&to=0,3,-8&t=3&bar=1.6",
+  club: "room=v3&hour=23.5&from=-1,2.4,1.5&to=1.5,1.6,-7&t=3&bar=1",
+  kitchen: "room=v1&hour=19&from=-4.2,2,-5.2&to=-2.3,1.1,-7&t=5&bar=2.5",
+  counter: "room=v0&hour=21.5&from=-3.4,1.9,-1.9&to=-3.7,1.2,-4.5&t=14.5&bar=7.25",
+};
+
+/** This row comes from the model gallery, since no animal of the game stands still at a known place. */
 const ANIMALS = "animals";
 const [WIDTH, HEIGHT] = SIZE.split("x").map(Number);
 const GALLERY = `set=beasts&kind=moose,reindeer,reindeer,husky,fox&act=stand,stand,walk,trot,stand&at=0.3&coat=0,0,1,1,0&yaw=1&gap=1.8&dist=10.6&eye=1.8&look=1.1&w=${WIDTH}&h=${HEIGHT}`;
-const ROWS = [...Object.keys(STOPS), ANIMALS];
+const ROWS = [...Object.keys(STOPS), ANIMALS, ...Object.keys(ROOMS)];
 
 const GAME = path.resolve(import.meta.dirname, "../..");
 const git = (...args) => execFileSync("git", ["-C", GAME, ...args], { encoding: "utf8" }).trim();
@@ -59,8 +77,6 @@ const { values: opt, positionals } = parseArgs({
   options: { before: { type: "string" }, after: { type: "string" }, style: { type: "string", multiple: true }, only: { type: "string", multiple: true } },
 });
 const styles = opt.style ?? STYLES;
-const rows = ROWS.filter((s) => !opt.only || opt.only.includes(s));
-const stops = rows.filter((s) => s !== ANIMALS);
 const unknown = [...styles.filter((s) => !STYLES.includes(s)), ...(opt.only ?? []).filter((s) => !ROWS.includes(s))];
 const usage = `usage: node tests/e2e/look-pairs.mjs <out dir> [--before <commit>] [--after <commit>] [--style ${STYLES.join("|")}]... [--only ${ROWS.join("|")}]...`;
 if (positionals.length !== 1 || unknown.length) {
@@ -100,6 +116,14 @@ try {
   console.error(`look-pairs: FAILED: ${e.message}`);
   process.exit(2);
 }
+const changed = [
+  ...git("diff", "--name-only", "--no-renames", commit, ...(newer ? [newer] : [])).split("\n"),
+  ...(newer ? [] : git("ls-files", "--others", "--exclude-standard", "--full-name", ":/").split("\n")),
+];
+const roomFile = changed.find(touchesRooms);
+const rows = ROWS.filter((s) => (opt.only ? opt.only.includes(s) : roomFile || !(s in ROOMS)));
+const stops = rows.filter((s) => s in STOPS);
+const pageRows = rows.filter((s) => !(s in STOPS));
 const out = path.resolve(process.env.INIT_CWD ?? process.cwd(), positionals[0]);
 const temp = mkdtempSync(path.join(tmpdir(), "look-pairs-"));
 const children = new Set();
@@ -187,28 +211,42 @@ async function shoot(base, style, dir) {
   return { failed, since, clocks };
 }
 
-/** The gallery is on the dev server only, so each side gets its own. Returns why, by style, for a picture that failed. */
-async function shootAnimals(root, side, chosen) {
+const drawRoom = (query) => {
+  window.__rooms.draw(query);
+  return window.__rooms.png();
+};
+
+/** The gallery and the rooms are on the dev server only, so each side gets its own. Returns why, by style and row, for a picture that failed. */
+async function shootPages(root, side, chosen) {
   const browser = await chromium.launch({ args: GPU_ARGS, handleSIGINT: false });
   const failed = {};
-  for (const style of chosen) {
-    const file = path.join(folder(side), style, `${ANIMALS}.png`);
-    mkdirSync(path.dirname(file), { recursive: true });
-    rmSync(file, { force: true });
-    const page = {
-      browser,
-      root,
-      cacheDir: path.join(temp, `${side}-vite`),
-      url: `gallery.html?${GALLERY}&style=${style}`,
-      viewport: { width: WIDTH, height: HEIGHT },
-    };
+  const take = async (style, url, taken, use) => {
+    const file = (row) => path.join(folder(side), style, `${row}.png`);
+    mkdirSync(path.join(folder(side), style), { recursive: true });
+    for (const row of taken) rmSync(file(row), { force: true });
+    const page = { browser, root, cacheDir: path.join(temp, `${side}-vite`), url: `${url}&style=${style}`, viewport: { width: WIDTH, height: HEIGHT } };
     try {
-      const { answer, errors } = await withDevPage(page, (p) => p.screenshot());
+      const { answer, errors } = await withDevPage(page, use);
       if (errors.length) throw new Error(errors[0]);
-      writeFileSync(file, answer);
+      for (const row of taken) if (answer[row]) writeFileSync(file(row), answer[row]);
     } catch (e) {
-      failed[style] = e.message;
+      for (const row of taken) (failed[style] ??= {})[row] = e.message;
     }
+  };
+  const rooms = pageRows.filter((s) => s in ROOMS);
+  for (const style of chosen) {
+    if (pageRows.includes(ANIMALS)) await take(style, `gallery.html?${GALLERY}`, [ANIMALS], async (p) => ({ [ANIMALS]: await p.screenshot() }));
+    if (rooms.length)
+      await take(style, "rooms.html?", rooms, async (p, errors) => {
+        const shots = {};
+        for (const row of rooms) {
+          const png = await p.evaluate(drawRoom, `${ROOMS[row]}&gfx=high`).catch((e) => void errors.push(e.message));
+          const [why] = errors.splice(0);
+          if (why) (failed[style] ??= {})[row] = why;
+          else shots[row] = Buffer.from(png.split(",")[1], "base64");
+        }
+        return shots;
+      });
   }
   await browser.close();
   return failed;
@@ -268,6 +306,7 @@ async function serveCommit(sha, name) {
 }
 
 console.log(`look-pairs: before is ${git("log", "-1", "--format=%h %s", commit)}`);
+if (roomFile && !opt.only) console.log(`look-pairs: ${roomFile} changed, so ${Object.keys(ROOMS).join(", ")} are pictured too`);
 let failed = false;
 let unpaired = 0;
 for (const style of styles) rmSync(path.join(out, `sheet-${style}.jpg`), { force: true });
@@ -315,17 +354,19 @@ try {
       for (const [stop, why] of Object.entries(faults[style][side].failed)) report(side, style, stop, why);
     }
   };
-  if (rows.includes(ANIMALS))
-    for (const [side, { base, chosen }] of Object.entries(sides)) if (chosen.length) sides[side].animals = await shootAnimals(base.root, side, chosen);
+  if (pageRows.length)
+    for (const [side, { base, chosen }] of Object.entries(sides)) if (chosen.length) sides[side].pages = await shootPages(base.root, side, chosen);
   await Promise.all(Array.from({ length: BROWSERS }, worker));
-  for (const [side, { chosen, animals }] of Object.entries(sides))
-    for (const style of animals ? chosen : []) {
+  for (const [side, { chosen, pages }] of Object.entries(sides))
+    for (const style of pages ? chosen : []) {
       const { failed: broken, clocks } = faults[style][side];
-      // the gallery has no clock: each picture is the same moment
-      clocks[ANIMALS] = 0;
-      if (animals[style]) {
-        broken[ANIMALS] = animals[style];
-        report(side, style, ANIMALS, animals[style]);
+      for (const row of pageRows) {
+        // these pages have no clock: each picture is the same moment
+        clocks[row] = 0;
+        const why = pages[style]?.[row];
+        if (!why) continue;
+        broken[row] = why;
+        report(side, style, row, why);
       }
     }
   const browser = await chromium.launch({ handleSIGINT: false });

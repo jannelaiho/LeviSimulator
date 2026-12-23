@@ -15,7 +15,7 @@ import { HUT_PROPS } from "../hut/props";
 import { KEEPSAKES } from "./keepsakes";
 import { fireplace } from "./fireplace";
 import { drawHide, hideAt } from "./hides";
-import { stockShelf } from "./goods";
+import { goodsShelf } from "./goods";
 import { BOARD_MODELS, BOOT_SHELLS, leanBoard, leanSkis, SKI_MODELS, skiBoot } from "./rentalGear";
 import { standingCase } from "../airport/suitcase";
 import { BENCH_KNOTS } from "./knots";
@@ -783,16 +783,18 @@ const PROPS: Record<string, PropFn> = {
     const b = c.b;
     const w = p.w ?? 5,
       d = p.d ?? 2.2;
-    b.box(p.x, 0, p.z, w, 0.5, d, "#141418");
-    b.box(p.x, 0.5, p.z + d / 2 - 0.35, 2.6, 0.95, 0.6, "#1c1c22");
-    b.box(p.x, 1.45, p.z + d / 2 - 0.35, 2.7, 0.05, 0.7, "#2a2a30");
-    b.box(p.x, 0.9, p.z + d / 2 - 0.03, 2.5, 0.08, 0.02, "#2fd6ff", "glow");
+    b.push(p.x, 0, p.z, p.yaw);
+    b.box(0, 0, 0, w, 0.5, d, "#141418");
+    b.box(0, 0.5, d / 2 - 0.35, 2.6, 0.95, 0.6, "#1c1c22");
+    b.box(0, 1.45, d / 2 - 0.35, 2.7, 0.05, 0.7, "#2a2a30");
+    b.box(0, 0.9, d / 2 - 0.03, 2.5, 0.08, 0.02, "#2fd6ff", "glow");
     for (const s of [-1, 1]) {
-      b.cyl(p.x + s * 0.75, 1.5, p.z + d / 2 - 0.4, 0.17, 0.03, "#111", 14);
-      b.cyl(p.x + s * 0.75, 1.53, p.z + d / 2 - 0.4, 0.05, 0.01, "#ff2fae", 8, "glow");
+      b.cyl(s * 0.75, 1.5, d / 2 - 0.4, 0.17, 0.03, "#111", 14);
+      b.cyl(s * 0.75, 1.53, d / 2 - 0.4, 0.05, 0.01, "#ff2fae", 8, "glow");
     }
-    b.box(p.x, 1.5, p.z + d / 2 - 0.35, 0.4, 0.04, 0.35, "#333");
-    b.box(p.x + 1.15, 1.5, p.z + d / 2 - 0.3, 0.3, 0.2, 0.25, "#b0b0b8");
+    b.box(0, 1.5, d / 2 - 0.35, 0.4, 0.04, 0.35, "#333");
+    b.box(1.15, 1.5, d / 2 - 0.3, 0.3, 0.2, 0.25, "#b0b0b8");
+    b.pop();
   },
   ledWall(c, p) {
     const lw = new LedWall();
@@ -1382,15 +1384,7 @@ const PROPS: Record<string, PropFn> = {
     b.pop();
   },
   shelf(c, p) {
-    const b = c.b;
-    const d = p.d ?? 6;
-    const rr = new Rand(p.n ?? 1);
-    b.box(p.x, 0, p.z, 0.5, 1.9, d, "#d8dcdf");
-    for (const s of [-1, 1])
-      for (let y = 0.15; y < 1.9; y += 0.42) {
-        b.box(p.x + s * 0.4, y, p.z, 0.32, 0.03, d, "#c0c4c8");
-        stockShelf(b, rr, p.s ?? "", p.x + s * 0.54, p.x + s * 0.563, s, y + 0.03, p.z - d / 2 + 0.05, p.z + d / 2 - 0.05);
-      }
+    goodsShelf(c.b, p.x, p.z, p.d ?? 6, p.s ?? "", p.n ?? 1);
   },
   fridges(c, p) {
     const b = c.b;
@@ -1402,10 +1396,16 @@ const PROPS: Record<string, PropFn> = {
     b.box(0, 0, -0.15, w - 0.12, 0.12, 0.5, "#d0d4d4");
     b.box(0, 2.02, -0.15, w - 0.12, 0.08, 0.5, "#d0d4d4");
     b.box(0, 1.98, -0.4, w - 0.1, 0.1, 0.02, "#ffffff", "glow");
+    for (let y = 0.3; y < 1.9; y += 0.35) b.box(0, y - 0.012, -0.18, w - 0.12, 0.012, 0.34, "#8c969c");
     for (let x = -w / 2 + 0.6; x < w / 2 - 0.3; x += 1.0) {
       b.box(x, 0.15, -0.38, 0.92, 1.8, 0.02, "#d8f0ff", "glass");
       for (let y = 0.3; y < 1.9; y += 0.35)
-        for (let k = -0.35; k <= 0.35; k += 0.1) b.cyl(x + k, y, -0.2, 0.033, 0.12, c.r.pick(["#ffd23a", "#2a6fdb", "#e84a4a", "#f4f4f4", "#3ac46a"]), 6);
+        b.showing(
+          (_, ny, nz) => ny > -0.6 && nz < 0.6,
+          () => {
+            for (let k = -0.35; k <= 0.35; k += 0.1) b.cyl(x + k, y, -0.2, 0.033, 0.12, c.r.pick(["#ffd23a", "#2a6fdb", "#e84a4a", "#f4f4f4", "#3ac46a"]), 5);
+          },
+        );
       b.box(x, 0.12, -0.39, 0.92, 0.03, 0.02, "#a0f0ff", "glow");
     }
     b.pop();

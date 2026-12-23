@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ease } from "../comfort/timing";
 import type { Command, SimInput, SimState } from "../sim";
 import { hourOfDay, TICK } from "../sim";
 import { CONGA_NPC_MAX } from "../sim/conga";
@@ -357,10 +358,10 @@ export class CongaGlue {
     if (idx === this.pressedIdx) return true;
     this.pressedIdx = idx;
     const err = Math.abs(beat - (idx * 2 + 1)) / CONGA_BPS;
-    if (err <= KICK_WIN) {
+    if (err <= KICK_WIN * ease()) {
       this.combo = idx === this.lastKickIdx + 1 ? this.combo + 1 : 1;
       this.lastKickIdx = idx;
-      const great = err <= KICK_GREAT;
+      const great = err <= KICK_GREAT * ease();
       this.o.commands.push({ type: "conga", a: "kick", combo: this.combo, great });
       const p = this.pos(s);
       audio.play("congaHey", { x: p.x, y: p.y + 1.6, z: p.z }, { gain: 0.35 } as never);

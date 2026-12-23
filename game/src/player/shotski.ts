@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ease } from "../comfort/timing";
 import type { Command, SimState, SimWorld } from "../sim";
 import type { MenuEntry } from "../sim/items";
 import { ITEMS } from "../sim/items";
@@ -17,6 +18,7 @@ import {
   SKI_SPACING,
   SKI_TIP_END,
   glassPrice,
+  fairOff,
   lineIndex,
   outcomeOf,
   packRes,
@@ -460,7 +462,7 @@ export class ShotSkiGlue {
   onKey(code: string): boolean {
     const r = this.o.getState().shotski?.run;
     if (!r || code !== "Space") return false;
-    if (r.phase === "count") this.o.commands.push({ type: "shotski", cmd: { a: "press" } });
+    if (r.phase === "count") this.o.commands.push({ type: "shotski", cmd: { a: "press", ease: ease() } });
     return true;
   }
 
@@ -593,7 +595,8 @@ export class ShotSkiGlue {
     this.sent.phase = run.phase;
     if (!this.sent.mark && run.res[run.me] !== 0) {
       this.sent.mark = true;
-      this.send("mark", [host, run.id, run.me, run.off === null ? 9999 : Math.max(-9998, Math.min(9998, Math.round(run.off * 1000)))]);
+      const off = fairOff(run);
+      this.send("mark", [host, run.id, run.me, off === null ? 9999 : Math.max(-9998, Math.min(9998, Math.round(off * 1000)))]);
     }
   }
 

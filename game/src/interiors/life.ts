@@ -206,23 +206,6 @@ function saunaPose(p: Pose, t: number, seed: number, stoop: number, way: number)
   p.armOutR = 0.3;
 }
 
-const ELBOW_ON_KNEE_M = 0.9;
-
-/** What the hands of somebody sitting without a drink do: on the thighs, together in the lap, folded, or elbows on the knees. */
-function sitWay(p: Pose, t: number, stoop: number, seed: number, room: number): void {
-  const way = Math.floor(Math.abs(seed) * 13.7) % 5;
-  if (way === 1) {
-    handOnThigh(p, stoop, true, 0.2);
-    handOnThigh(p, stoop, false, 0.24);
-    p.twistL = p.twistR = 0.75;
-    p.armOutL = p.armOutR = 0.02;
-  } else if (way === 2) {
-    p.torsoPitch -= 0.05;
-    setArms(p, CROSSED, 1);
-  } else if (way === 3 && room > ELBOW_ON_KNEE_M) saunaPose(p, t, seed, stoop, BENT);
-  else handOnThigh(p, stoop, false, 0.26);
-}
-
 /** Sits somebody on a seat of a room; draw them `seat.feet` over the floor and `sitForward` in front of it. */
 export function sitOn(p: Pose, t: number, seed: number, seat: Seat | null | undefined, drink: boolean, look: Look): Pose {
   const h = (seat?.y ?? 0.46) - (seat?.feet ?? 0);
@@ -240,6 +223,23 @@ export function sitOn(p: Pose, t: number, seed: number, seat: Seat | null | unde
     if (!drink) sitWay(p, t, stoop, seed, h <= SEAT_H_MAX ? room : 0);
   }
   return p;
+}
+
+const ELBOW_ON_KNEE_M = 0.9;
+
+/** What the hands of somebody sitting without a drink do: on the thighs, together in the lap, folded, or elbows on the knees. */
+function sitWay(p: Pose, t: number, stoop: number, seed: number, room: number): void {
+  const way = Math.floor(Math.abs(seed) * 13.7) % 5;
+  if (way === 1) {
+    handOnThigh(p, stoop, true, 0.2);
+    handOnThigh(p, stoop, false, 0.24);
+    p.twistL = p.twistR = 0.75;
+    p.armOutL = p.armOutR = 0.02;
+  } else if (way === 2) {
+    p.torsoPitch -= 0.05;
+    setArms(p, CROSSED, 1);
+  } else if (way === 3 && room > ELBOW_ON_KNEE_M) saunaPose(p, t, seed, stoop, BENT);
+  else handOnThigh(p, stoop, false, 0.26);
 }
 
 /** Metres in front of the middle of the seat: a chair has a back, and a padded jacket needs room before it. */

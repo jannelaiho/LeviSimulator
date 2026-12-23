@@ -61,6 +61,7 @@ export function fortSnowMat(): THREE.MeshLambertMaterial {
 }
 
 const SINK_S = 3;
+const FORTS_SEEN_M = 260;
 
 export class Forts {
   readonly blocks: Block[] = [];
@@ -71,6 +72,8 @@ export class Forts {
   private flags: THREE.Group[] = [];
   private solidsKey = "";
   private sinkT = -1;
+  private settled = false;
+  private shown = false;
   readonly stats = { hits: 0, broke: 0 };
 
   constructor(
@@ -132,6 +135,7 @@ export class Forts {
 
   build(site: FortSite): void {
     this.site = site;
+    this.settled = false;
     this.sinkT = -1;
     this.extras.position.y = 0;
     this.blocks.length = 0;
@@ -182,6 +186,7 @@ export class Forts {
   }
 
   clear(): void {
+    this.settled = false;
     this.site = null;
     this.sinkT = -1;
     this.extras.position.y = 0;
@@ -263,6 +268,7 @@ export class Forts {
 
   private breakBlock(b: Block, fx: number, fz: number, k: number): void {
     this.stats.broke++;
+    this.settled = false;
     b.fall = 0;
     b.hp = 0;
     b.vx = fx * 1.2 * k + (Math.random() - 0.5) * 0.6;
@@ -291,7 +297,10 @@ export class Forts {
       }
     }
     const s = this.site;
-    const near = !!s && Math.hypot(camX - s.x, camZ - s.z) < 260;
+    const near = !!s && Math.hypot(camX - s.x, camZ - s.z) < FORTS_SEEN_M;
+    if (this.settled && this.sinkT < 0 && near === this.shown) return;
+    this.shown = near;
+    this.settled = true;
     this.batch.begin();
     this.chunks.begin();
     if (s && near) {
@@ -310,6 +319,7 @@ export class Forts {
           if (b.ry < g + 0.12) b.ry = g + 0.12;
         }
         const sc = Math.max(0.55, 1 - b.fall * 0.02);
+        if (sc > 0.55 || b.ry > g + 0.13) this.settled = false;
         for (let k = 0; k < 3; k++) {
           const a = b.spin + k * 2.1;
           this.chunks.add(

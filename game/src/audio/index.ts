@@ -1,3 +1,4 @@
+import { runIdle } from "../idle";
 import { wx } from "../weather/state";
 import { venueHasTag } from "../place/venues";
 import type * as THREE from "three";
@@ -303,7 +304,9 @@ export class GameAudio {
   }
 
   async attach(ctx: BaseAudioContext): Promise<void> {
-    this.e = new Engine(ctx, this.settings);
+    const engine = new Engine(ctx, this.settings);
+    this.e = engine;
+    runIdle(() => engine.prepareEcho());
     this.bank = new Bank(ctx);
     this.build();
     this.ready = true;

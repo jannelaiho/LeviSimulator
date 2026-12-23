@@ -66,7 +66,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--seed <n>` | Same characters, positions, clock and draw counts on every run with the same options: use it for every before and after pair (see below) |
 
 **What one feature costs:** `tools/profile-frame.sh --at square --venue v39 --profile 10 --heap --draws --live --gfx high --size 640x360 --seed 1`
-(just over a minute; `--ski` on its own run). In `profile.costs`, `features` lists each feature's hooks (`ctx.onFrame`, `ctx.onTick`), dearest first,
+(just over a minute). A ski run is measured on its own, with `tools/profile-frame.sh --ski`: with no `--at` it skis down piste 5.3 at about 9 m/s with `--seed 1`. In `profile.costs`, `features` lists each feature's hooks (`ctx.onFrame`, `ctx.onTick`), dearest first,
 and `topOthers` what the frame loop calls outside them, such as the villagers; with `drawing` they add up to `all`. A feature that
 the frame loop calls directly (`events`), and work in a timer or a callback of another system, is in `topOthers`, not under its name. Milliseconds move by a fifth between runs: compare
 shares, or take the middle of three.
@@ -113,7 +113,7 @@ For skis, put `--do "L.setup.ski()" --do wait:2000` first. The driver's view in 
 
 Before the review of any change to how the world, its people or its things are drawn, take the fixed set of pictures.
 It builds this tree and the commit it left `main` at (it prints which), takes the same ten seeded pictures of both in Painted and Comic
-strip, and saves `sheet-painted-of-<mark>.jpg` and `sheet-kunta-of-<mark>.jpg` (no mark with `--only` or after a fault; it tells `tools/open-pr.sh` which change they show, so keep the names): before, after, and the changed pixels in magenta (amber: changed a little).
+strip, and saves `sheet-painted-of-<mark>.jpg` and `sheet-kunta-of-<mark>.jpg` (no mark with `--only` or after a fault; it tells `tools/open-pr.sh` which change they show, so keep the names and the link texts `tools/pr-assets.sh` prints): before, after, and the changed pixels in magenta (amber: changed a little).
 
 ```sh
 node tests/e2e/look-pairs.mjs /tmp/pairs                                  # from game/, about 4 minutes in the cloud; a rerun takes only the new side

@@ -7,6 +7,8 @@ export interface NetRoad {
   pts: Float32Array;
   n: number;
   node: Int32Array;
+  /** Metres from point i to i + 1. */
+  len: Float64Array;
 }
 
 export interface Cursor {
@@ -52,6 +54,7 @@ export class RoadNet {
       const n = rd.points.length;
       const pts = new Float32Array(n * 2);
       const node = new Int32Array(n).fill(-1);
+      const lens = new Float64Array(n - 1);
       const ri = this.roads.length;
       rd.points.forEach(([x, z], i) => {
         pts[i * 2] = x;
@@ -68,13 +71,14 @@ export class RoadNet {
           this.links[id].push(ri, i);
         }
       });
-      this.roads.push({ kind: rd.kind, width: rd.width, pts, n, node });
+      this.roads.push({ kind: rd.kind, width: rd.width, pts, n, node, len: lens });
       for (let i = 0; i < n - 1; i++) {
         const ax = pts[i * 2],
           az = pts[i * 2 + 1],
           bx = pts[i * 2 + 2],
           bz = pts[i * 2 + 3];
         const len = Math.hypot(bx - ax, bz - az);
+        lens[i] = len;
         if (len < 0.5) continue;
         const s = this.segR.length;
         this.segR.push(ri);
@@ -131,10 +135,7 @@ export class RoadNet {
   }
 
   segLen(c: Cursor): number {
-    const p = this.roads[c.r].pts;
-    const a = c.i * 2,
-      b = (c.i + c.dir) * 2;
-    return Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1]);
+    return this.roads[c.r].len[c.dir === 1 ? c.i : c.i - 1];
   }
 
   sample(c: Cursor, out: Float64Array | number[]): void {
@@ -143,7 +144,7 @@ export class RoadNet {
       b = (c.i + c.dir) * 2;
     const dx = p[b] - p[a],
       dz = p[b + 1] - p[a + 1];
-    const l = Math.hypot(dx, dz) || 1;
+    const l = this.segLen(c) || 1;
     const f = Math.min(1, c.t / l);
     out[0] = p[a] + dx * f;
     out[1] = p[a + 1] + dz * f;

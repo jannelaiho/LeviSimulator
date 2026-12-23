@@ -85,6 +85,11 @@ cp "$tmp/shots/mine.png" "$tmp/shots/plain"
 (cd "$tmp/mine" && sh "$root/tools/pr-assets.sh" --confirm feat/plain "$tmp/shots/plain") >"$tmp/out" 2>&1 || fail "a name without an ending was refused"
 [[ $(remote show "pr-assets:pr/feat/plain/plain-$hash") == mine ]] || fail "a name without an ending was stored wrong"
 
+cp "$tmp/shots/mine.png" "$tmp/shots/sheet-painted-of-0123456789ab.jpg"
+(cd "$tmp/mine" && sh "$root/tools/pr-assets.sh" --confirm feat/sheet "$tmp/shots/sheet-painted-of-0123456789ab.jpg") >"$tmp/out" 2>&1 || fail "a sheet was refused"
+[[ $(remote show "pr-assets:pr/feat/sheet/sheet-painted-$hash.jpg") == mine ]] || fail "a sheet was stored under its mark"
+grep -Eq "^!\[sheet-painted-of-0123456789ab\]\(.*/sheet-painted-$hash\.jpg\?raw=true\)$" "$tmp/out" || fail "a sheet's link does not say which change it shows"
+
 echo 4 >"$tmp/races"
 if upload feat/beaten; then fail "a push that never succeeds reported success"; fi
 grep -q 'giving up' "$tmp/out" || fail "no message after giving up"

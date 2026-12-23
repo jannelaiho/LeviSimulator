@@ -63,6 +63,7 @@ interface Site {
   depths: number[];
   fell: number[];
   look: number;
+  toShape: boolean;
   load: LoadView;
   fallen: FallenView;
   goes: number;
@@ -137,6 +138,7 @@ class RoofWork {
       depths: none(),
       fell: none(),
       look: Number.NaN,
+      toShape: false,
       load: new LoadView(scene, world.roofMaterial, roof, info),
       fallen: new FallenView(scene, this.snowMat, roof, world),
       goes: GOES_EVERY_S[0],
@@ -193,8 +195,17 @@ class RoofWork {
       site.depths[p] = snowDepth(age, this.day);
       site.fell[p] = this.snowy && !gone && fellToday(rec, p, this.day) ? (rec?.fell[p] ?? 0) / 100 : 0;
     }
-    site.load.shape(site.ages, site.depths, this.day);
-    site.fallen.shape(site.fell, doorFree);
+    site.toShape = true;
+  }
+
+  private shapeOne(): void {
+    for (const site of this.sites) {
+      if (!site.toShape) continue;
+      site.toShape = false;
+      site.load.shape(site.ages, site.depths, this.day);
+      site.fallen.shape(site.fell, this.record(site)?.door === this.day);
+      return;
+    }
   }
 
   private onRoof(s: SimState): Site | null {
@@ -524,6 +535,7 @@ class RoofWork {
       if (knock && roof.door && Math.hypot(roof.door.x - x, roof.door.z - z) < KNOCK_NEAR_M && this.buried(site))
         this.ctx.npcs.say("*knock knock*", roof.door.x, this.ctx.world.heightAt(roof.door.x, roof.door.z) + 1.8, roof.door.z);
     }
+    this.shapeOne();
   }
 
   get shovelling(): boolean {

@@ -64,6 +64,11 @@ const lake = {
 const c = R.layout(lake, { x: 200, z: 200 });
 ok(!!c && c.gates.length === R.GATES, "a course fits a big lake");
 ok(c && c.gates.every(([x, z]) => R.safeAt(lake, x, z)), "every gate is on safe ice");
+const search = R.layoutSteps(lake, { x: 200, z: 200 });
+let looks = 0;
+let look = search.next();
+for (; !look.done; look = search.next()) looks++;
+ok(looks > 1 && JSON.stringify(look.value) === JSON.stringify(c), `a search in ${looks} steps finds the same course`);
 ok(R.layout({ ...lake, base: 15 }, { x: 200, z: 200 }) === null, "thin ice gets no course");
 ok(
   R.layout(

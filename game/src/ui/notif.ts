@@ -227,7 +227,11 @@ export class Notifier {
   private hide(): void {
     this.shown = null;
     this.ban.classList.remove("show");
-    setTimeout(() => !this.shown && this.ban.remove(), 300);
+    setTimeout(() => {
+      if (this.shown) return;
+      this.ban.remove();
+      this.o.hudRoot.style.removeProperty("--ban-b");
+    }, 300);
   }
 
   fillHome(scr: HTMLElement): void {
@@ -324,6 +328,7 @@ export class Notifier {
     // on touch it sits over the touch controls' top row (the menu button): any tap on it must open it
     const tl = this.o.hudRoot.querySelector(".hud-tl");
     (touch || alert ? document.body : (tl ?? this.o.hudRoot)).append(this.ban);
+    if (touch) this.o.hudRoot.style.setProperty("--ban-b", `${this.ban.offsetTop + this.ban.offsetHeight}px`);
     requestAnimationFrame(() => this.ban.classList.add("show"));
     this.shown = { it, until: now + (alert ? ALERT_MS : BANNER_MS) };
     this.log.push(alert ? `${alert.title}: ${it.text}` : it.text);

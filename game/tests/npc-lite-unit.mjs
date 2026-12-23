@@ -6,8 +6,9 @@ const out = await build({
     contents: [
       `export { BONES, installBody } from "./src/npc/body/mesh.ts";`,
       `import "./src/render/flagSim.ts";`,
-      `export { CharacterBatch, HELD_TORCH, PART, newPose, resetPose, torchTip } from "./src/npc/rig.ts";`,
+      `export { CharacterBatch, HELD_TORCH, NUMERIC_POSE_KEYS, PART, newPose, resetPose, torchTip } from "./src/npc/rig.ts";`,
       `export { copyPose } from "./src/npc/copyPose.ts";`,
+      `export { mixPose } from "./src/npc/mixPose.ts";`,
       `export { makeLook } from "./src/npc/look.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
     ].join("\n"),
@@ -23,7 +24,7 @@ const out = await build({
 Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} }, location: { search: "", hash: "", href: "http://x/" } });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 installBody(M);
-const { BONES, CharacterBatch, copyPose, resetPose, HELD_TORCH, PART, newPose, torchTip, makeLook, Rng } = M;
+const { BONES, CharacterBatch, copyPose, mixPose, NUMERIC_POSE_KEYS, resetPose, HELD_TORCH, PART, newPose, torchTip, makeLook, Rng } = M;
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -96,6 +97,19 @@ Object.keys(every).forEach((k, i) => {
 const copied = copyPose(newPose(), every);
 const missed = Object.keys(every).filter((k) => copied[k] !== every[k]);
 ok(missed.length === 0, `a copied pose has every field of the pose${missed.length ? `, but not ${missed}` : ""}`);
+const start = newPose();
+Object.keys(start).forEach((k, i) => {
+  if (typeof start[k] === "number") start[k] = 100 - 3 * i;
+});
+const mixed = mixPose(copyPose(newPose(), start), every, 0.3);
+const unmixed = NUMERIC_POSE_KEYS.filter((k) => mixed[k] !== start[k] + (every[k] - start[k]) * 0.3);
+ok(unmixed.length === 0, `two poses are mixed in every number${unmixed.length ? `, but not ${unmixed}` : ""}`);
+const bare = newPose();
+delete bare.held;
+ok(
+  mixPose(bare, every, 0.5).held === undefined && mixPose(newPose(), { ...every, held: undefined }, 0.5).held === 0,
+  "a field that one of them lacks stays as it was",
+);
 const reset = resetPose(copied);
 const fresh = newPose();
 ok(

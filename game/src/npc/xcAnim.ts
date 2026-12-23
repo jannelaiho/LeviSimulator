@@ -1,6 +1,6 @@
 import { newPose, resetPose, type Pose } from "./rig";
 import { FARM as ARM_LOWER, HIP_H, HIP_X, LEG, SHIN, SHOULDER_Y, THIGH, TORSO_Y, UARM } from "./skeleton";
-import { mixPose } from "./anim";
+import { mixPose } from "./mixPose";
 import { smooth01, clamp } from "../math.ts";
 
 const TH = THIGH,

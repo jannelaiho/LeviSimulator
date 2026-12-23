@@ -2,10 +2,11 @@ import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 installStorageStub();
 installBrowserStubs();
 const { bundleWorld } = await import("./helpers/world.mjs");
+const { FriendScreen, friendClock } = await import("./helpers/friend.mjs");
 const { toSurface } = await import("./helpers/surface.mjs");
 const g = await bundleWorld(`
 export { RemotePlayers, remoteCarModel } from "./src/net/remotes.ts";
-export { MODES, VEHICLES, rideCode, yawToWire } from "./src/net/protocol.ts";
+export { rideCode } from "./src/net/protocol.ts";
 export { newPose } from "./src/npc/rig.ts";
 export { FARM, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot } from "./src/npc/skeleton.ts";
 export { carRidePose, kickSledPose, sledRidePose } from "./src/player/ridePose.ts";
@@ -124,15 +125,13 @@ cam.position.set(AT.x, AT.y + 2, AT.z + 10);
 cam.updateMatrixWorld(true);
 const DRIVER = 2;
 const PASSENGER = 3;
-const wire = (id, mode, veh, vcol) => {
-  const yaw = g.yawToWire(YAW);
-  return [id, 0, AT.x * 100, AT.y * 100, AT.z * 100, yaw, g.MODES.indexOf(mode), 0, 0, 0, 0, veh, vcol, ""];
-};
-const drawn = new Map();
+const screen = new FriendScreen(remotes, cam, friendClock());
+const there = { x: AT.x, y: AT.y, z: AT.z, yaw: YAW };
+const drawn = [];
 const seatedFlat = {};
 const add = remotes.batch.add.bind(remotes.batch);
 remotes.batch.add = (x, y, z, yaw, pose, renderedLook, ...rest) => {
-  drawn.set(drawn.size, { x, y, z, yaw, pose, look: renderedLook });
+  drawn.push({ x, y, z, yaw, pose, look: renderedLook });
   add(x, y, z, yaw, pose, renderedLook, ...rest);
 };
 for (const kind of ["snowmobile", "kicksled", ...CARS])
@@ -140,14 +139,14 @@ for (const kind of ["snowmobile", "kicksled", ...CARS])
     const sled = sledOf(tilt);
     g.remoteCarModel.fn = () => ({ y: AT.y, pitch: tilt[0], roll: tilt[1], ...seatsOf(kind) });
     for (const id of [DRIVER, PASSENGER]) remotes.add(id, "x", look);
-    const t = performance.now();
-    const states = [wire(DRIVER, "drive", g.VEHICLES.indexOf(kind) + 1, 0), wire(PASSENGER, "ride", 0, g.rideCode(DRIVER, 1))];
-    for (const dt of [1200, 900, 600]) remotes.ingest(t - dt, states, 1);
-    for (let i = 0; i < 40; i++) {
-      drawn.clear();
-      remotes.update(0.05, 1, cam, 12, false);
-    }
-    const [driver, passenger] = drawn.values();
+    const friends = [
+      { id: DRIVER, mode: "drive", vehicle: kind, ...there },
+      { id: PASSENGER, mode: "ride", vcol: g.rideCode(DRIVER, 1), ...there },
+    ];
+    let lastFrame = [];
+    drawn.length = 0;
+    screen.keep(friends, 2, 0.05, () => (lastFrame = drawn.splice(0)));
+    const [driver, passenger] = lastFrame;
     const settle = (who) => {
       g.placeRoot(body.root, who.x, who.y, who.z, who.yaw, who.pose, who.look.scale);
       g.placeBody(body, who.pose, 0);

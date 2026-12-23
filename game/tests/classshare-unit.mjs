@@ -1,5 +1,6 @@
 import { build } from "./helpers/build.mjs";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
+import { friendState } from "./helpers/friend.mjs";
 
 const out = await build({
   stdin: {
@@ -851,7 +852,7 @@ for (const kind of ["walker", "hunter"]) {
     const at = 1e6 + t;
     if (t % 100 === 0 && (t <= 1500 || t >= 2100)) {
       if (t < 1000 || t >= 2100) x += 0.2;
-      r.push(m.sampleFrom(at, [Math.round(x * 100), 20000, 0, 0, 0, 200, 0, m.F.grounded, 0, 0, 0, ""]), at);
+      r.push(m.sampleFrom(at, friendState({ mode: "walk", x, y: 200, speed: 2, flags: m.F.grounded })), at);
     }
     r.update(r.renderTime(at, 0.02), 0.02, t / 1000, slope, share.sight.cam.copy(camera.position), share.batch, false, share.sight.frustum);
     if (t === 2080) seen.push(r.cur.x);

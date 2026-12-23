@@ -33,6 +33,8 @@ finish() {
 }
 step=setup
 trap finish EXIT
+# without this, dash skips the EXIT trap when a signal ends it
+trap 'exit 143' HUP INT TERM
 
 root=$(git rev-parse --show-toplevel)
 step=tools/check-place-ids.mjs

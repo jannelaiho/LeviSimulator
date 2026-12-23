@@ -1,18 +1,11 @@
-// because a full map is tens of millions of height samples; the light moves slowly, so it is redone rarely.
-import { shadeMap, type ShadeJob } from "./terrainShadeMath";
+import { HillShade, type ShadeJob } from "./terrainShadeMath";
 
-let heights: Float32Array | null = null;
-let n = 0;
-let size = 0;
+let hills: HillShade | null = null;
 
-self.onmessage = (e: MessageEvent<{ heights?: Float32Array; n?: number; size?: number; job?: ShadeJob }>) => {
+self.onmessage = (e: MessageEvent<{ heights?: Float32Array; n?: number; size?: number; res?: number; job?: ShadeJob }>) => {
   const d = e.data;
-  if (d.heights) {
-    heights = d.heights;
-    n = d.n!;
-    size = d.size!;
-  }
-  if (!d.job || !heights) return;
-  const out = shadeMap(heights, n, size, d.job);
+  if (d.heights) hills = new HillShade(d.heights, d.n!, d.size!, d.res!);
+  if (!d.job || !hills) return;
+  const out = hills.map(d.job);
   postMessage({ id: d.job.id, out }, { transfer: [out.buffer] });
 };

@@ -8,6 +8,7 @@ const out = await build({
       `export { moved } from "./src/npc/body/motion.ts";`,
       `export { FOOTFALL, footfall, gaitTrack, idlePose, locoPose, newGait, stepsAt, walkPose } from "./src/npc/anim.ts";`,
       `export { initSnowDepth, snowSinkAt, wadeAt } from "./src/fx/snowDepth.ts";`,
+      `export { TiledMask } from "./src/world/tiledMask.ts";`,
       `export { astridePose, newGait as newDeerGait } from "./src/player/reindeerRidePose.ts";`,
       `export { benchPose, mushPose } from "../places/levi/content/tours/pose.ts";`,
       `export { riderPose } from "./src/sledhill/pose.ts";`,
@@ -168,7 +169,14 @@ for (const [name, speed, yaw, scale, soft] of [
 
 {
   const image = (v, stride) => ({ value: { image: { data: new Uint8Array(4 * stride).map((_, i) => v[i % stride]), width: 2 } } });
-  const wild = { uniforms: { uSurf: image([128, 128, 0, 0], 4), uLake: image([0], 1), uYard: image([0], 1) }, hf: { half: 100 } };
+  const wild = {
+    uniforms: { uLake: image([0], 1), uYard: image([0], 1) },
+    pistesAndRoads: new M.TiledMask(
+      new Uint8Array(16 * 16 * 4).map((_, i) => [128, 128, 0, 0][i % 4]),
+      16,
+    ),
+    hf: { half: 100 },
+  };
   M.initSnowDepth(wild, (x) => x > 10);
   check(M.snowSinkAt(0, 0) > 0.1 && M.wadeAt(0, 0) > 0.9, "people sink into deep snow and lift their feet out of it");
   check(M.snowSinkAt(20, 0) === 0 && M.wadeAt(20, 0) === 0, "nobody sinks into something built over it");

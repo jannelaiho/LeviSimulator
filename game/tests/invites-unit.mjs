@@ -64,6 +64,7 @@ said.length = 0;
 ok(!ask("darts", 2) && sent.length === 1 && said.join() === "Invite again in 23 s.", `the same friend is not invited again at once (${said.join()})`);
 ok(ask("darts", 0) && sent.length === 2, "everyone is");
 ok(heard(2) === "Anna is on the way: race.", "who had just been invited to a race said yes to the race");
+ok(heard(2) === "", "which is told once, also when the server sends the answer again");
 ok(heard(3) === "Pekka is on the way: darts.", "and the other one to darts");
 clock += INVITE_PAIR_MS - INVITE_MIN_MS;
 ok(!ask("sauna", 2), "nor right at the half minute, which the server may count a little later");

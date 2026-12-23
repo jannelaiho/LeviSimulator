@@ -1,3 +1,4 @@
+import { freeAfterUpload } from "../render/freeAfterUpload";
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import type { VenueData } from "../types";
@@ -121,9 +122,12 @@ export function venueSignMesh(items: PlacedSign[], paint: SignPaint): VenueSignM
   atlas.height = height;
   const g = atlas.getContext("2d")!;
   boards.forEach((b, i) => g.drawImage(b, slot[i].x, slot[i].y));
+  const sizes = boards.map(({ width: w, height: h }) => ({ width: w, height: h }));
+  for (const b of boards) b.width = b.height = 1;
   const map = new THREE.CanvasTexture(atlas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
+  freeAfterUpload(map);
 
   const face = (lit: boolean): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> => {
     const pos: number[] = [],
@@ -131,7 +135,7 @@ export function venueSignMesh(items: PlacedSign[], paint: SignPaint): VenueSignM
       idx: number[] = [];
     items.forEach((it, i) => {
       if (LIT.has(it.spec.make) !== lit) return;
-      const b = boards[i],
+      const b = sizes[i],
         s = slot[i];
       const u0 = s.x / width,
         u1 = (s.x + b.width) / width,

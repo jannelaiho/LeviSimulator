@@ -31,7 +31,7 @@ import {
 import { COURT_REACH } from "../../../../game/src/player/reach";
 import { escapeHtml } from "../../../../game/src/ui/hud";
 import { FRIEND_SEAT0, type HeardGame, type SeatScore, seatFor } from "../../../../game/src/minigames/molkkyWire";
-import { setHtml, setPlain } from "../../../../game/src/ui/writeOnce";
+import { setHTML, setText } from "../../../../game/src/ui/setHtml";
 import { onTouch } from "../../../../game/src/ui/touchTexts";
 
 export interface MolkkyShareOut {
@@ -364,9 +364,9 @@ export class Molkky implements Minigame {
     for (const b of [5, 10, 20]) if (money >= b) this.pickOpts.push({ label: `€${b} each, winner takes all`, v: b });
     this.phase = "pick";
     this.show();
-    setHtml(this.ui.extra, this.pickOpts.map((o, i) => `<div><b>${i + 1}</b> ${o.label}</div>`).join(""));
-    setPlain(this.ui.msg, `Pentti: "${pickR(TAUNT)}"`);
-    setHtml(this.ui.help, onTouch(`<b>1</b>–<b>${this.pickOpts.length}</b> choose · <b>Esc</b> never mind`));
+    setHTML(this.ui.extra, this.pickOpts.map((o, i) => `<div><b>${i + 1}</b> ${o.label}</div>`).join(""));
+    setText(this.ui.msg, `Pentti: "${pickR(TAUNT)}"`);
+    setHTML(this.ui.help, onTouch(`<b>1</b>–<b>${this.pickOpts.length}</b> choose · <b>Esc</b> never mind`));
     this.ui.g.clearRect(0, 0, 320, 96);
     this.picture.length = 0;
     this.ui.cv.style.display = "none";
@@ -916,10 +916,10 @@ export class Molkky implements Minigame {
           `<tr class="${p.out ? "out" : i === this.turn && this.phase !== "end" ? "turn" : ""}"><td>${escapeHtml(p.name)}</td><td>${p.score}</td><td>${"✕".repeat(p.misses)}</td></tr>`,
       )
       .join("");
-    setHtml(this.ui.extra, `<table><tr><td></td><td>score</td><td>misses</td></tr>${rows}</table>`);
+    setHTML(this.ui.extra, `<table><tr><td></td><td>score</td><td>misses</td></tr>${rows}</table>`);
     const yours = this.phase === "aim" && (this.guest || !this.msg);
-    setPlain(this.ui.msg, yours ? `${this.msg ? `${this.msg} ` : ""}Your throw.` : this.msg);
-    setHtml(this.ui.help, (this.bet ? `Pot €${this.pot()} · ` : "") + HELP);
+    setText(this.ui.msg, yours ? `${this.msg ? `${this.msg} ` : ""}Your throw.` : this.msg);
+    setHTML(this.ui.help, (this.bet ? `Pot €${this.pot()} · ` : "") + HELP);
     if (this.pictureChanged()) this.drawPicture();
   }
 

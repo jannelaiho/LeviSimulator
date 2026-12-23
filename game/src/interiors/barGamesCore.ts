@@ -1,4 +1,4 @@
-import { setHtml } from "../ui/writeOnce";
+import { setHTML } from "../ui/setHtml";
 import { keyText } from "../ui/keyLayout";
 import { lookDelta } from "../ui/prefs";
 import type * as THREE from "three";
@@ -93,7 +93,7 @@ export class BarUi {
   }
 
   show(title: string, msg: string, help = ""): void {
-    setHtml(this.hud, `<div class="t">${stripEmoji(title)}</div><div class="m">${msg}</div>${help ? `<div class="h">${keyText(onTouch(help))}</div>` : ""}`);
+    setHTML(this.hud, `<div class="t">${stripEmoji(title)}</div><div class="m">${msg}</div>${help ? `<div class="h">${keyText(onTouch(help))}</div>` : ""}`);
     this.hud.classList.add("show");
     this.closeAt = 0;
   }

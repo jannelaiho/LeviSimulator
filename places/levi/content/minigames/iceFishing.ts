@@ -27,7 +27,7 @@ import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach,
 import { setThinSolids } from "../../../../game/src/world/thinSolids";
 import { prefs } from "../../../../game/src/ui/prefs";
 import { EASIER, ease } from "../../../../game/src/comfort/timing";
-import { setHtml, setPlain } from "../../../../game/src/ui/writeOnce";
+import { setHTML, setText } from "../../../../game/src/ui/setHtml";
 import { onTouch } from "../../../../game/src/ui/touchTexts";
 import { newFight, stepFight } from "./lineFight";
 
@@ -643,7 +643,7 @@ export class IceFishing implements Minigame {
 
   private begin(_s: SimState): void {
     this.ui.el.classList.add("show");
-    setHtml(
+    setHTML(
       this.ui.help,
       onTouch(
         "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · " +
@@ -1188,7 +1188,7 @@ export class IceFishing implements Minigame {
       g.fillText("nibble…", rx + 50, 170);
     }
     const m = this.c.getState().minigames;
-    setPlain(
+    setText(
       this.ui.msg,
       this.flashT > 0
         ? this.flash

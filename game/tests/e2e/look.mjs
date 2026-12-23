@@ -726,7 +726,7 @@ try {
                 if ("__e2eDraw" in window) window.__e2eDraw = 0;
                 res({
                   frames: dt.length,
-                  limit: window.__levi.frameCap?.limit(!document.hasFocus()) ?? null,
+                  limit: window.__levi.frameCap?.lastLimit ?? null,
                   medianMs: r(q(dt, 0.5)),
                   p90Ms: r(q(dt, 0.9)),
                   worstMs: r(Math.max(...dt)),
@@ -742,6 +742,10 @@ try {
           { ms: Number(opt.perf) * 1000, seededFrames: SOFTWARE ? 12 : Math.ceil(Number(opt.perf) * 60) },
         ),
       );
+      if (opt.uncapped && line.limit > 0)
+        console.error(
+          `look: the game still held itself to ${line.limit} fps, as it does under an open menu, map or phone: these are not the frames' own times`,
+        );
       line.limit = frameLimit(opt.uncapped, line.limit);
     }
     if (opt.roots) {

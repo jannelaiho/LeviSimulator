@@ -8,6 +8,7 @@ export function readTree(text, near) {
   const [, dist = TREE_DIST] = /^(?:dist=([\d.]+))?$/.exec(extra) ?? [null, Number.NaN];
   if (!TREE_KINDS.includes(kind) || !(Number(dist) >= 1 && Number(dist) <= 60))
     throw new Error(`--tree is ${TREE_KINDS.join("|")}[@dist=metres], 1 to 60 metres, not "${text}"`);
+  if (["yaw", "dist", "pitch", "front"].some((k) => k in near)) throw new Error("--tree takes the place of the --at before it: leave out that one's camera");
   return { label: `${kind}_${near.label}`, where: near.where, venue: false, tree: { kind, dist: Number(dist) } };
 }
 

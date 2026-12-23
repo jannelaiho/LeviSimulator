@@ -94,6 +94,7 @@ test("--tree takes a kind and a distance, near the stop before it", () => {
   assert.equal(readTree("birch@dist=2.5", near).tree.dist, 2.5);
   for (const bad of ["oak", "pine@dist=0", "pine@dist=x", "pine@yaw=1", "pine@dist=4,yaw=1", "pine@dist=500"])
     assert.throws(() => readTree(bad, near), /--tree is/);
+  assert.throws(() => readTree("pine", { ...near, yaw: 2 }), /takes the place/);
 });
 
 test("the measured frames say what held them back", () => {

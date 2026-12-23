@@ -46,15 +46,17 @@ const freed = after(worldOf(cabin, ring), spot.x, spot.z);
 ok(freed.x === x && freed.z === z && freed.yaw === cabin.spawn.yaw, "shut in by new shelves on every side, the player starts at the door");
 
 const seated = after(worldOf(cabin, ring), spot.x, spot.z, 0);
-ok(seated.x === spot.x && seated.seat === 0, "somebody sitting stays seated");
+ok(seated.z === spot.z && seated.yaw === 1 && seated.seat === 0, "somebody sitting stays seated");
 
 const outside = newState(5, 6, 7);
 leaveNewFurniture(outside, null);
 ok(!outside.interior && outside.player.x === 5, "a trip saved outdoors is left alone");
 
-const { venues } = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url), "utf8"));
+const area = (pts) => Math.abs(pts.reduce((sum, [x, z], i) => sum + x * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * z, 0)) / 2;
+const { venues, buildings } = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url), "utf8"));
 const moved = venues.filter((v) => {
-  const lay = makeLayout({ id: v.id, kind: v.kind, name: v.name, area: 0 });
+  const b = buildings.find((q) => q.venueId === v.id);
+  const lay = makeLayout({ id: v.id, kind: v.kind, name: v.name, area: b ? area(b.points) : 0, own: /your hotel/i.test(v.name) });
   const at = after(worldOf(lay), lay.spawn.x, lay.spawn.z);
   return at.yaw !== 1;
 });

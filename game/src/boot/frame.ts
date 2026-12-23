@@ -103,7 +103,7 @@ export class FrameLoop {
       runFrameTasks(now);
       if (!frameCap.due(now, frameCap.limit(jumpBlocked(g) || !document.hasFocus()))) return;
       workStart = performance.now();
-      this.judgePace();
+      this.judgePace(now);
       g.cover.frame(workStart);
       if (run.timeScale > 1 && !run.introPlaying) {
         const d = now + run.virtMs - run.last;
@@ -171,20 +171,24 @@ export class FrameLoop {
 
   private hiddenDt = 0;
   private frameEnd = 0;
+  private shownAt = 0;
   private frameMs = 0;
   private workMs = 0;
   private paceActive = false;
 
   /** Judges the frame before this one: a new size empties the canvas, so it has to change before a picture is drawn, not after. */
-  private judgePace(): void {
+  private judgePace(now: number): void {
     const { run, cover } = this.g;
     if (!run.playing) adaptiveQuiet.reset();
     if (!run.playing || cover.blind) quality.raiseUnseen();
+    const active = this.paceActive;
     const ms = this.frameMs;
+    this.paceActive = false;
     this.frameMs = 0;
+    quality.watchPace(now - this.shownAt, active, frameCap.limit(false));
+    this.shownAt = now;
     if (ms === 0) return;
-    quality.watchPace(ms, this.paceActive, frameCap.limit(false));
-    if (!this.paceActive || ms > 250) return adaptiveQuiet.pause();
+    if (!active || ms > 250) return adaptiveQuiet.pause();
     adaptiveQuiet.sample(ms, this.workMs);
   }
 

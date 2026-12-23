@@ -1,7 +1,7 @@
 import { dropNote, readNote, writeNote } from "../deviceNote";
 import { LOW_END, TOUCH } from "../ui/device";
 import { addSettingToggle, settingGroup } from "../ui/settingToggle";
-import { adaptiveQuiet, quietDpr } from "./adaptiveQuiet";
+import { adaptiveQuiet, EARLY_FPS, quietDpr } from "./adaptiveQuiet";
 import { PaceWatch } from "./paceWatch";
 import { stylePrefs } from "./style";
 import { forgetSmoothTrouble } from "./smoothEdges";
@@ -149,7 +149,7 @@ class Quality {
     if (LOW_END || this.setting !== "auto") return;
     if (!active) return this.pace.rest();
     if (!this.pace.sample(elapsedMs, limit)) return;
-    if (!this.judged) this.judgeFirst(limit);
+    if (!this.judged && (limit === 0 || limit >= EARLY_FPS)) this.judgeFirst(limit);
     if (this.pace.slowWindows >= SLOW_WINDOWS_TO_LOWER) this.lower();
     else if (!this.earned && this.pace.steadyMs >= RAISE_AFTER_MS * 2 ** Math.max(0, fails() - 1)) this.earnRaise();
   }
@@ -176,7 +176,8 @@ class Quality {
   private lower(): void {
     const at = ORDER.indexOf(this.tier);
     if (at === 0) return;
-    if (at > ORDER.indexOf(topTier())) writeNote(AUTO_TOP_KEY, this.tier);
+    this.judged = true;
+    if (at > hadRank()) writeNote(AUTO_TOP_KEY, this.tier);
     writeNote(AUTO_FAILS_KEY, String(fails() + 1));
     writeNote(AUTO_KEY, ORDER[at - 1]);
     this.earned = null;
@@ -187,7 +188,7 @@ class Quality {
   private earnRaise(): void {
     const next = ORDER.indexOf(this.tier) + 1;
     this.pace.steadyMs = 0;
-    if (next > ORDER.indexOf(topTier())) return;
+    if (next >= ORDER.length || (next > hadRank() && next > ORDER.indexOf(deviceGuess()))) return;
     this.earned = ORDER[next];
     writeNote(AUTO_KEY, this.earned);
   }
@@ -197,11 +198,9 @@ function fails(): number {
   return Math.max(0, Math.floor(Number(readNote(AUTO_FAILS_KEY)) || 0));
 }
 
-/** The best level this device has had by itself. */
-function topTier(): Tier {
-  const had = readNote(AUTO_TOP_KEY);
-  const guess = deviceGuess();
-  return isTier(had) && ORDER.indexOf(had) > ORDER.indexOf(guess) ? had : guess;
+/** The best level this device has been lowered from, -1 for none. */
+function hadRank(): number {
+  return ORDER.indexOf(readNote(AUTO_TOP_KEY) as Tier);
 }
 
 let guessed: Tier | null = null;

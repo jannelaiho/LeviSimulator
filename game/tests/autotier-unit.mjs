@@ -82,6 +82,8 @@ for (const [name, card, device, hz, first, settled] of [
   ["a Mac with a fast screen", MAC, {}, 120, "high", "high"],
   ["a gaming computer", NVIDIA, {}, 60, "high", "high"],
   ["a laptop with Intel graphics that keeps up", INTEL, {}, 60, "medium", "high"],
+  ["the same laptop at 75 Hz", INTEL, {}, 75, "medium", "high"],
+  ["the same laptop at 90 Hz", INTEL, {}, 90, "medium", "high"],
   ["the same laptop with a fast screen", INTEL, {}, 120, "medium", "medium"],
   ["a computer with little memory", INTEL, { memory: 4 }, 60, "low", "low"],
   ["a computer with no graphics card", "Google SwiftShader", {}, 60, "low", "low"],
@@ -134,13 +136,29 @@ v = await visit();
 v.play(MINUTE, () => 1200);
 ok(v.quality.tier !== "high", "a picture a second is slow, not a loading pause");
 
+for (const hz of [60, 75, 90, 120, 144]) {
+  newPlayer(MAC);
+  v = await visit(hz);
+  v.play(MINUTE, slowOnHigh);
+  v.play(6 * MINUTE, fine);
+  ok(v.changes.join() === "medium", `at ${hz} Hz a level earned back waits while the player can see it`);
+  v.quality.raiseUnseen();
+  ok(v.changes.join() === "medium,high", `at ${hz} Hz it comes when nobody sees it`);
+}
+
+newPlayer(INTEL);
+v = await visit();
+v.play(MINUTE, fine, { limit: 30 });
+ok(note("levisim.gfx.auto") === null, "a 30 fps limit says nothing about a better level");
+v.play(MINUTE, fine);
+ok(v.quality.tier === "high", "so the laptop is judged once the limit is gone");
+
 newPlayer(MAC);
-v = await visit(120);
-v.play(MINUTE, slowOnHigh);
+localStorage.setItem("levisim.gfx.auto", "medium");
+v = await visit();
 v.play(6 * MINUTE, fine);
-ok(v.changes.join() === "medium", "a level earned back waits while the player can see it");
 v.quality.raiseUnseen();
-ok(v.changes.join() === "medium,high", "and comes when nobody sees it, on a fast screen too");
+ok(v.quality.tier === "high", "a strong computer that the version before lowered for good comes back");
 
 newPlayer(MAC);
 v = await visit();

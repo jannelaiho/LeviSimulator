@@ -240,7 +240,7 @@ export class Avatar {
     }
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
     if (em == null && !this.armsUsed && !p.pee) holdLoad(t, this.loadCode);
-    if (h.tool && !this.armsUsed) holdTool(t, h.tool);
+    if (h.tool && !ht.held && !this.armsUsed && !p.pee) holdTool(t, h.tool);
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
       equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);

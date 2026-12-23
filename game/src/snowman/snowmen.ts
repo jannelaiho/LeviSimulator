@@ -615,11 +615,12 @@ export class Snowmen {
       if (growing) b.rotation.x = this.roll.spin;
     }
     const full = c.stage >= 3;
-    v.head.visible = full && c.down === 0;
+    v.head.visible = (full && c.down === 0) || (rolling && c.stage === 2);
     const hy = ys[2],
       hr = R[2] * sz,
       hx = c.lean * 0.16;
     for (const o of v.head.children) {
+      if (o.name) o.visible = full;
       if (o.name.startsWith("eye")) {
         const ex = o.name === "eye-1" ? -1 : 1;
         o.position.set(hx + ex * 0.08 * sz, hy + 0.06 * sz, hr * 0.92);
@@ -630,7 +631,7 @@ export class Snowmen {
         o.position.set(hx, hy, hr + 0.1 * sz);
         o.scale.set(sz * (c.decor & 1 ? 1 : 0.6), sz * (c.decor & 1 ? 1 : 0.6), sz);
       } else if (o.name === "cig") {
-        o.visible = !!(c.decor & 2);
+        o.visible = full && !!(c.decor & 2);
         o.position.set(hx + 0.07 * sz, hy - 0.1 * sz, hr * 0.95 + 0.04);
         o.scale.set(0.012, 0.09, 0.012);
         o.rotation.set(Math.PI / 2 - 0.2, 0, 0.3);

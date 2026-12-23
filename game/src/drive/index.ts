@@ -43,7 +43,7 @@ import { applySink } from "./sink";
 import { Roost } from "../fx/roost";
 import { carTraits } from "../sim/snowCar";
 import { lakeAt } from "../sim/iceField";
-import { KICKSLED_ANCHOR, SLED_ANCHOR } from "../player/ridePose";
+import { isSled, seatOnSled } from "../player/sledSeat";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
 import { TOUCH } from "../ui/device";
@@ -894,6 +894,8 @@ export class DriveSystem {
             y: om.root.position.y + (seatY !== undefined ? seatY - 0.97 : VEHICLE_SPECS[cur.kind].enclosed ? -0.15 : 0),
             z: om.root.position.z,
             yaw: cur.yaw + this.turnLag,
+            pitch: om.root.rotation.x,
+            roll: om.root.rotation.z,
             speed: cur.speed,
             kind: cur.kind,
             seatZ: om.shape?.seatZ,
@@ -904,11 +906,8 @@ export class DriveSystem {
     if (p.mode === "drive" && d.ride && d.current < 0) {
       avatar.visible = true;
       avatar.rotation.y = d.ride.yaw - p.yaw;
-      if (d.ride.kind === "snowmobile") avatar.position.y += SLED_ANCHOR[1][0];
-      else {
-        this.rider = { av: avatar, r: d.ride, pyaw: p.yaw };
-        this.seatRider();
-      }
+      this.rider = { av: avatar, r: d.ride, pyaw: p.yaw };
+      this.seatRider();
     } else if (p.mode === "drive") {
       if (cur && this.ownPose && seatY !== undefined && !this.hood && !cur.flip) {
         const o = this.ownPose;
@@ -917,16 +916,7 @@ export class DriveSystem {
         avatar.position.set(RIDER.x, o.y + RIDER.y + 0.25, RIDER.z);
         avatar.rotation.y = cur.yaw - p.yaw;
       } else if (!cur || VEHICLE_SPECS[cur.kind].enclosed || this.hood) avatar.visible = false;
-      else {
-        const m = this.models.get(cur.id);
-        if (m) {
-          if (cur.kind === "snowmobile") V3.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]);
-          else V3.set(0, KICKSLED_ANCHOR[0], cur.kind === "kicksled" ? KICKSLED_ANCHOR[1] : 0.45);
-          m.root.localToWorld(V3);
-          avatar.position.copy(V3);
-          avatar.rotation.y = cur.yaw - p.yaw;
-        }
-      }
+      else if (this.ownPose) seatOnSled(avatar, this.ownPose, 0, p.yaw + this.turnLag);
     }
   }
 
@@ -968,8 +958,9 @@ export class DriveSystem {
     const q = this.rider;
     if (!q) return;
     const c = this.net?.rideCar(q.r.driver) ?? q.r;
+    if (isSled(c.kind)) return seatOnSled(q.av, c, q.r.seat, q.pyaw + this.turnLag);
     carSeat(c, q.r.seat, RIDER);
-    q.av.position.set(RIDER.x, c.y + RIDER.y + (q.r.kind === "kicksled" ? 0.35 : 0.25), RIDER.z);
+    q.av.position.set(RIDER.x, c.y + RIDER.y + 0.25, RIDER.z);
     q.av.rotation.y = c.yaw - q.pyaw;
   }
 

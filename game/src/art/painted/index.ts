@@ -15,7 +15,8 @@ import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
 import { lights, lightsFromEvent, moveLights, PAINTED_SKY_MAIN, paintSky } from "./sky";
 import { paintedSnow, PAINTED_SNOW_NORMAL_F, paintedGround } from "./snow";
 import { paintedScenery, sceneryDay } from "./scenery";
-import { cardAlpha, farCard, forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
+import { closeTree } from "./closeTrees";
+import { brownBark, cardAlpha, farCard, forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
 import { edit, repaint, TAG_TREE, tagged } from "./tag";
 import css from "./ui.css?inline";
 import { drawBubble, drawGlass, drawThing, paintLampPool, paintSpark, parkedPart, vehiclePart } from "./vehicles";
@@ -99,7 +100,7 @@ export default {
     trees(m) {
       repaint(m, (sh) => {
         sh.vertexShader = treeColors(sh.vertexShader);
-        sh.fragmentShader = tagged(sh.fragmentShader, TAG_TREE);
+        sh.fragmentShader = tagged(brownBark(sh.fragmentShader), TAG_TREE);
       });
     },
     treeCards(m) {
@@ -176,7 +177,7 @@ export default {
     roofSnow,
     stormFogTint: () => 0,
   },
-  models: { tree: forestTree, villageSpruce, groundPlant: dryGrass },
+  models: { tree: forestTree, closeTree, villageSpruce, groundPlant: dryGrass },
   lowScreen: () => new LowBrush(),
   onWorld(w) {
     world = w;

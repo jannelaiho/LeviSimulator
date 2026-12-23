@@ -58,6 +58,15 @@ const player = () => {
   assert.match(p.last(), /just changed your name/, "and the player reads why not the second");
 }
 
+{
+  const p = player();
+  p.net.command("/nick Aino");
+  p.net.command("/nick Eero");
+  p.get("n", 1, "Aino");
+  p.get("e", "rate", COOLDOWN[2]);
+  assert.deepEqual([p.kept, p.net.id.nick], [["Aino"], "Aino"], "a server from before the nick code: the accepted name is kept");
+}
+
 for (const status of ["offline", "connecting"]) {
   const p = player();
   p.net.command("/nick Aino");

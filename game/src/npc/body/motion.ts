@@ -1,10 +1,9 @@
 import type { HandPose, Pose, RestPose, SmokePose } from "../rig";
-import { armsAt } from "../arms";
+import { type Arm, type Arms, armsAt, CROSSED, setArms } from "../arms";
 import { castOf, type Cast } from "./cast";
 import type { Look } from "../rigTypes";
 import { clamp } from "../../math.ts";
 import { feelGround, newFooting, standOnSlope, type Footing, type GroundAt } from "./footing";
-import { type Arm, type Arms, CROSSED, setArms } from "../arms";
 
 export interface Motion {
   pose: Pose;

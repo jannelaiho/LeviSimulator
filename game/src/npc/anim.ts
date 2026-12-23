@@ -1,9 +1,8 @@
 import { newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose, type RestPose } from "./rig";
-import { armsAt } from "./arms";
+import { armsAt, CROSSED, setArms } from "./arms";
+import { chat } from "./converse";
 import { HIP_H, LEG, legIK } from "./legs";
 import { smooth, clamp01 } from "../math.ts";
-import { CROSSED, setArms } from "./arms";
-import { chat } from "./converse";
 export { BOARD_SKID_EDGE, BOARD_SKID_YAW, BOARD_STANCE_YAW, boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
 
 export function stepHz(speed: number): number {

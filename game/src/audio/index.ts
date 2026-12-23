@@ -145,6 +145,8 @@ export interface RadioHook {
   onKey(code: string, s: SimState): boolean;
 }
 
+const PANT_FULL = 6;
+
 export class GameAudio {
   setScenarioTimers(v: { wallBase?: number; loylyT?: number; forestT?: number; dogT?: number }): void {
     if (v.wallBase !== undefined) this.wallBase = v.wallBase;
@@ -1162,9 +1164,9 @@ export class GameAudio {
         });
       }
       this.lastStep = step;
-      if (spd > 4.2 && !rideNow.me) this.runT += dt;
-      else this.runT = Math.max(0, this.runT - dt * 2);
-      if (this.runT > 2.5) {
+      const running = spd > 4.2 && !rideNow.me;
+      this.runT = running ? Math.min(PANT_FULL, this.runT + dt) : Math.max(0, this.runT - dt * 2);
+      if (running && this.runT > 2.5) {
         this.breathT -= dt;
         if (this.breathT <= 0) {
           this.breathT = 0.5;

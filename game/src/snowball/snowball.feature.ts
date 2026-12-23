@@ -9,10 +9,11 @@ declare module "../features/context" {
 
 // "skiHire" and "loot" are listed for registration order: the snowball's context actions come after theirs.
 export default defineFeature("snowball", {
-  after: ["crime", "throws", "net", "events", "worldClock", "skiHire", "loot", "conga"],
+  after: ["profiles", "crime", "throws", "net", "events", "worldClock", "skiHire", "loot", "conga"],
   mount(ctx) {
     const events = ctx.get("events");
     const worldClock = ctx.get("worldClock");
+    const profiles = ctx.get("profiles");
     const snowball = new SnowballGlue({
       scene: ctx.scene,
       world: ctx.world,
@@ -30,6 +31,7 @@ export default defineFeature("snowball", {
       active: (t, kind) => events.rules.active(t, kind as never),
       toast: (text, kind = "info") => ctx.toast(text, kind),
       clockOffset: () => worldClock.debugOffsetMs,
+      characterId: () => (profiles.playing ?? profiles.store.active)?.id ?? "",
     });
     const field = snowball.field;
     if (field) {

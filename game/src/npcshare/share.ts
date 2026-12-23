@@ -124,6 +124,9 @@ const VIEW_S = 5;
 const GONE_S = 30;
 /** seconds a van copy may stay in view without news; seconds I ignore an owner's walker after taking it */
 const VAN_VIEW_S = 300;
+/** a van copy without news for this many seconds is not drawn once its owner drives a police van from within so many metres of it */
+const VAN_STOLEN_S = 0.5;
+const VAN_STOLEN_R = 8;
 const TAKEN_S = 3;
 const FRESH_S = 2;
 const HAND_S = 0.8;
@@ -248,6 +251,7 @@ interface VanCopy {
   st: number;
   age: number;
   fresh: boolean;
+  stolen: boolean;
 }
 
 /** the ski class I teach (src/jobs), and the class that waits on my screen for a teacher */
@@ -1164,7 +1168,7 @@ export class NpcShare {
     if (!v) {
       // like any vehicle, it turns up out of sight or far off
       if (!unseen(this.sight, x, e[3] / 100, z) && Math.hypot(x - this.sight.cam.x, z - this.sight.cam.z) < POP_R) return;
-      v = { x, y: e[3] / 100, z, yaw, sx: x, sz: z, syaw: yaw, sv: 0, st: ms, age: 0, fresh: true };
+      v = { x, y: e[3] / 100, z, yaw, sx: x, sz: z, syaw: yaw, sv: 0, st: ms, age: 0, fresh: true, stolen: false };
       this.vans.set(key, v);
     }
     v.sx = x;
@@ -1173,6 +1177,7 @@ export class NpcShare {
     v.sv = e[6] / 100;
     v.st = ms;
     v.age = 0;
+    v.stolen = false;
   }
 
   private drawVans(dt: number, hidden: boolean): void {
@@ -1181,6 +1186,8 @@ export class NpcShare {
     let n = 0;
     for (const [key, v] of this.vans) {
       v.age += dt;
+      const car = this.d.net.remotes.map.get(Math.floor(key / 256))?.car;
+      if (car?.kind === "police" && Math.hypot(car.x - v.x, car.z - v.z) < VAN_STOLEN_R) v.stolen = true;
       if (v.age > VAN_VIEW_S || (v.age > STALE_S && unseen(this.sight, v.x, v.y, v.z))) {
         this.vans.delete(key);
         continue;
@@ -1200,7 +1207,7 @@ export class NpcShare {
         by = w.heightAt(v.x - fx, v.z - fz);
       v.y = (fy + by) / 2;
       n++;
-      if (!hidden && dt > 0) this.d.npcs.drawVan(v.x, v.y, v.z, v.yaw, Math.atan2(fy - by, 5), VAN_WHITE);
+      if (!hidden && dt > 0 && !(v.stolen && v.age > VAN_STOLEN_S)) this.d.npcs.drawVan(v.x, v.y, v.z, v.yaw, Math.atan2(fy - by, 5), VAN_WHITE);
     }
     this.stats.vans = n;
   }

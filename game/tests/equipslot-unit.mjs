@@ -29,8 +29,8 @@ ok(slotIcon(E("empty")) === "hand" && slotVerb(E("empty"), "use:fists", "") === 
 ok(slotVerb(E("empty"), null, null) === "", "empty hands where Q does nothing (the lift): no verb");
 ok(slotVerb(E("empty"), "skis", "Skis on") === "Skis on", "empty hands next to skis: the slot says what Q really does");
 ok(slotIcon(E("drink", "beer")) === "drink" && slotVerb(E("drink", "beer"), "use:item", "Sip your beer (3/4)") === "Sip", "a drink: Sip");
-ok(slotVerb(E("drink", "beer"), "use:item", "Put the empty glass down") === "Put down", "an empty glass: Put down");
-ok(slotVerb(E("drink", "beer"), "use:item", "Drag (4 left)") === "Drag", "a drink and a smoke, drag turn: Drag");
+ok(slotVerb(E("drink", "beer"), "use:item", "Put the empty glass down", "put") === "Put down", "an empty glass: Put down");
+ok(slotVerb(E("drink", "beer"), "use:item", "Drag (4 left)", "drag") === "Drag", "a drink and a smoke, drag turn: Drag");
 ok(name(E("drink", "beer")) === "drink:beer", "a drink is named");
 ok(slotIcon(E("snowball", "snowball")) === "ball" && slotVerb(E("snowball", "snowball"), "use:item", "Throw the snowball") === "Throw", "a snowball: Throw");
 ok(slotIcon(E("weapon", "chair")) === "weapon" && slotVerb(E("weapon", "chair"), "use:item", "Swing the chair") === "Swing", "a weapon: Swing");

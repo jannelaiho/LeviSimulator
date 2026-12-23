@@ -83,6 +83,7 @@ function registerEntryActions(d: BuiltinDeps): void {
     kind: (s) => drive.eKind(s),
     run: (s, c) => drive.eRun(s, c),
     holdLabel: (s) => drive.brushLabel(s),
+    longHold: (s) => drive.longBrush(s),
     at: (s) => drive.targetAt(s),
     waitsFor: { ids: ["nuutti.meet"], when: (s) => drive.eKind(s) === "theft" },
     hold: (s, c) => drive.startBrush(s, c),
@@ -252,6 +253,11 @@ function registerRideKeyActions(d: BuiltinDeps): void {
       if (p.mode !== "walk") return null;
       if (!s.stats.hasSkis) return buttSlope(world, p.x, p.z) ? "Butt-slide" : "";
       return p.onRoad === false || p.onPath ? (board ? "Snowboard on" : s.stats.xcSkis ? "XC skis on" : "Skis on") : "";
+    },
+    kind: (s) => {
+      const p = s.player;
+      if (p.mode === "ski") return p.butt ? "getUp" : p.speed < 0.5 ? "skisOff" : null;
+      return p.mode === "walk" && s.stats.hasSkis && (p.onRoad === false || p.onPath) ? "skisOn" : null;
     },
     run: (s, c) => void c.push({ type: "toggleSkis" }),
     holdLabel: (s) => {

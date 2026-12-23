@@ -47,8 +47,9 @@ function installDebugHandles(g: Game, prompt: PromptLine): void {
   g.host.finish(levi);
 }
 
+const g = {} as Game;
+
 async function main(): Promise<void> {
-  const g = {} as Game;
   await bootCore(g);
   bootSystems(g);
   bootUi(g);
@@ -78,6 +79,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((e) => {
-  window.firstLoadFailed?.("This browser could not start the game's 3D graphics. Close other tabs or restart the browser, then try again.");
+  if (g.loading) g.loading.error(e instanceof Error ? e.message : String(e), { again: () => location.reload() });
+  else window.firstLoadFailed?.("This browser could not start the game's 3D graphics. Close other tabs or restart the browser, then try again.");
   throw e;
 });

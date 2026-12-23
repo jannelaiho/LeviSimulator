@@ -360,7 +360,7 @@ export class EventSystem {
         this.karaoke.showBoard(rows);
       }
     }
-    for (let i = s.events.length - 1; i >= before; i--) if (s.events[i].text.startsWith("📣")) s.events.splice(i, 1);
+    for (let i = s.events.length - 1; i >= before; i--) if (s.events[i].announce) s.events.splice(i, 1);
     this.togetherBonus(s);
   }
 

@@ -8,6 +8,9 @@ export interface TouchCtx {
   wheel: boolean;
   game: null | "game" | "karaoke";
   e: string;
+  eHoldLong?: boolean;
+  qKind?: ActionKind | null;
+  cKind?: ActionKind | null;
   eKind?: ActionKind | null;
   q: string;
   c?: string;

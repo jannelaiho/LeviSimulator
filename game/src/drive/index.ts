@@ -29,13 +29,14 @@ import { RemoteCars, viewZoom } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
 import { calmMotion, swayOn } from "../comfort/motion";
 import { horn, siren, stealSound } from "./audio";
+import { wantedOf } from "../sim/wanted";
 import { drivingFov } from "./fov";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
 import { type Runner, Runners } from "./runner";
 import { vehicleLighting } from "./vehicleLook";
 import { groundShade } from "./groundShade";
-import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
+import { kindToTake, npcBodies, npcCars, npcCarsToTake, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
 import { applySink } from "./sink";
 import { Roost } from "../fx/roost";
@@ -191,6 +192,7 @@ export class DriveSystem {
   private camPos = new THREE.Vector3();
   private camInit = false;
   private sirenT = 0;
+  private readonly nearCars: NpcCar[] = [];
   private bubbleT = 0;
   private dodgeT = 0;
   private time = 0;
@@ -263,7 +265,7 @@ export class DriveSystem {
     const p = s.player;
     const d = driveOf(s);
     if (p.mode === "drive") return d.current >= 0 ? { t: "exit" } : null;
-    if (p.mode !== "walk" && p.mode !== "ski") return null;
+    if ((p.mode !== "walk" && p.mode !== "ski") || wantedOf(s).bust) return null;
     const t = d.taxi;
     if (t && t.phase === "waiting" && dist2(t.x - p.x, t.z - p.z) < 8) return { t: "taxi", fee: t.fee };
     let bestRack: Takeable | null = null;
@@ -298,12 +300,12 @@ export class DriveSystem {
         bestVeh = { t: "own", v };
       }
     }
-    for (const c of npcCars(this.d.npcs)) {
+    for (const c of npcCarsToTake(this.d.npcs, this.nearCars)) {
       if (Math.abs(c.v) > 2.2) continue;
       const dist = dist2(c.x - p.x, c.z - p.z) - c.r;
       if (dist < bv + 0.6) {
         bv = dist;
-        bestVeh = { t: "npc", c, kind: npcKind(c.type, c.style) };
+        bestVeh = { t: "npc", c, kind: kindToTake(this.d.npcs, c) };
       }
     }
     let bestRide: Target | null = null;
@@ -392,6 +394,7 @@ export class DriveSystem {
       }
       case "npc":
         if (!t.kind) return null;
+        if (t.kind === "police") return "Steal the poliisi van";
         return `Hijack the ${t.kind === "taxi" ? "taxi" : t.kind === "snowmobile" ? "snowmobile" : t.kind === "snowcat" ? "piste groomer" : "car"} (rude!)`;
       case "steal": {
         const m = skiLabel(t.p.id, t.p.kind === "board");
@@ -460,6 +463,7 @@ export class DriveSystem {
     }
     const t = this.findTarget(s);
     if (t?.t === "taxi") return "taxi";
+    if (t?.t === "skisOff") return "skisOff";
     if (t?.t === "own") return !t.v.buried && !t.v.flip && t.v.kind !== "kicksled" && dirtOn(t.v) > 0.15 ? "danger" : null;
     if (t?.t === "prop") return t.p.kind === "mound" || t.kind === "kicksled" ? null : "theft";
     return t?.t === "steal" || (t?.t === "npc" && t.kind) ? "theft" : null;
@@ -480,6 +484,11 @@ export class DriveSystem {
       return propSnow(t.p.id, t.p.kind) > 0.15 && t.kind !== "kicksled" ? "Brush off the snow" : null;
     }
     return null;
+  }
+
+  longBrush(s: SimState): boolean {
+    const t = this.findTarget(s);
+    return !(t?.t === "own" && t.v.flip?.rest) && this.brushLabel(s) !== null;
   }
 
   usesB(s: SimState): boolean {
@@ -583,6 +592,10 @@ export class DriveSystem {
         }
         const color = t.kind === "taxi" ? "#" + (t.c.color?.getHexString() ?? "111214") : "#" + (t.c.color?.getHexString() ?? "c9ccd1");
         push({ a: "enterNpc", kind: t.kind, x: t.c.x, z: t.c.z, yaw: t.c.yaw, color });
+        if (t.kind === "police") {
+          this.d.npcs.police.steal(t.c);
+          return true;
+        }
         removeNpcCar(t.c);
         if (t.kind === "snowmobile") {
           if (t.c.look) this.evictRider(t.c);

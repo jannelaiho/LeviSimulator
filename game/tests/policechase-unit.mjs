@@ -7,6 +7,12 @@ export { PoliceForce } from "./src/npc/police.ts";
 export { PoliceGlue } from "./src/player/police.ts";
 export { newState } from "./src/sim/state.ts";
 export { applyCrimeCommand } from "./src/sim/crime.ts";
+export { POLICE_BLIPS } from "./src/npc/police.ts";
+export { DriveSystem } from "./src/drive/index.ts";
+export { applyDriveCommand } from "./src/sim/vehicle.ts";
+export { wantedStars } from "./src/sim/wanted.ts";
+export { kindToTake } from "./src/drive/npcBridge.ts";
+export { NpcShare } from "./src/npcshare/share.ts";
 export { wantedOf } from "./src/sim/wanted.ts";
 `);
 
@@ -74,6 +80,176 @@ const gap = arrest("drive", true, 1.7, (p) => Math.abs(p.x) > 1.2);
 ok(gap.caught === 1 && Math.hypot(gap.x, gap.z) > 1.7, `outside the car when both doors are blocked (${JSON.stringify(gap)})`);
 ok(arrest("drive", false).caught === 0, "not while you are driving");
 ok(arrest("walk", false).caught === 1, "and on foot as before");
+
+{
+  const f = force();
+  f.nav.clear = () => true;
+  f.steer = (o) => [o.tx, o.tz];
+  const said = [];
+  const c = { dt: 0.05, px: 0, py: 0, pz: 0, pyaw: 0, pmode: "walk", bodies: [], obstacles: [], say: (t) => said.push(t), cam: { x: 0, z: 0 } };
+  c.frustum = { intersectsSphere: () => true };
+  const kind = (v) => M.kindToTake({ police: f }, v);
+  const empties = () => {
+    const list = [];
+    f.addEmptyVans(list);
+    return list;
+  };
+  f.spawnVan(c, 0, 30, 0);
+  const van = f.vans[0];
+  const car = van.v;
+  f.lastC = c;
+  ok(kind(car) === null && empties().length === 0, "a police van with an officer aboard is not given up");
+  for (const o of van.officers) Object.assign(o, { mode: "chase", x: o.side * 3, z: 20 });
+  ok(kind(car) === "police" && empties()[0] === car, "one its officers have left can be taken");
+  van.officers[1].mode = "board";
+  ok(kind(car) === null, "not while one of them climbs back in");
+  van.officers[1].mode = "chase";
+
+  f.setOrders({ active: true, phase: "chase", stars: 2, seeing: true });
+  f.vehicles.police = car;
+  f.steal(car);
+  const shared = [];
+  f.shared(
+    (v) => shared.push(v),
+    () => {},
+  );
+  ok(said.length === 1 && shared.length === 0 && f.vehicles.police === null && f.debug().vans.length === 0, "a stolen van is gone from the officers' side");
+  ok(!f.pushOut({ x: 0, z: 30 }), "and nobody bumps into it there");
+  ok(f.officerCount === 2 && kind(car) === null, "its officers stay, and it cannot be taken twice");
+  const spawned = [];
+  f.spawnVan = (_, x, z, yaw) => spawned.push([x, z, yaw]) > 0;
+  f.canSee = () => false;
+  f.vehicles.drawExtra = () => {};
+  f.update(c);
+  ok(spawned.length === 1 && f.vans.length === 1, "another van is sent for");
+  ok(M.POLICE_BLIPS.length === 2 && M.POLICE_BLIPS.every((b) => !b.car), "the small map keeps its officers and drops the van");
+
+  let caught = null;
+  f.onCaught = (...at) => (caught = at);
+  Object.assign(van.officers[0], { mode: "chase", x: 0, z: 1, grabT: 1.59 });
+  f.updateOfficer(c, van.officers[0], true);
+  ok(caught?.length === 0, "an arrest is not walked to a van that is not there");
+
+  f.setOrders({ active: false, phase: "none", stars: 0, seeing: false });
+  for (const o of van.officers) Object.assign(o, { mode: "chase", x: o.side * 3, z: 20, spd: 0, windT: 0 });
+  for (let t = 0; t < 10; t += c.dt) f.update(c);
+  ok(f.officerCount === 2 && van.officers.every((o) => o.z > 30), "when it is over they walk off while somebody looks");
+  c.frustum.intersectsSphere = () => false;
+  f.update(c);
+  ok(f.officerCount === 0 && f.vans.length === 0, "and are gone once nobody does");
+}
+
+{
+  const f = force();
+  f.steer = (o) => [o.tx, o.tz];
+  const c = { dt: 0.05, px: 0, py: 0, pz: 0, pyaw: 0, pmode: "walk", bodies: [], obstacles: [], say: () => {}, cam: { x: 0, y: 0, z: 0 } };
+  c.frustum = { intersectsSphere: () => true };
+  const withCop = () => {
+    f.vans = [];
+    f.spawnVan(c, 0, 30, 0);
+    const van = f.vans[0];
+    for (const o of van.officers) Object.assign(o, { mode: "chase", x: o.side * 3, z: 20 });
+    f.stopCop = { ...van.officers[0], van, mode: "board", x: 1, z: 30, strolling: false };
+    return van;
+  };
+  const van = withCop();
+  ok(!f.isEmpty(van.v), "a van is not empty while the officer of a traffic stop climbs in");
+  for (let t = 0; t < 2 && f.stopCop; t += c.dt) f.updateStop(c);
+  ok(f.stopCop === null && !f.isEmpty(van.v), "nor when that officer sits in it");
+  const other = withCop();
+  Object.assign(f.stopCop, { mode: "stop", x: 0, z: 26 });
+  ok(f.isEmpty(other.v), "it is while that officer is still outside");
+  f.steal(other.v);
+  for (let t = 0; t < 4; t += c.dt) f.updateStop(c);
+  ok(f.stopCop?.mode === "stop" && f.stopCop.z > 31, "who does not climb into a van that is gone");
+}
+
+{
+  const setUp = (level, bust = null) => {
+    const f = force();
+    const c = { dt: 0.05, px: 0, py: 0, pz: 0, pyaw: 0, pmode: "walk", bodies: [], obstacles: [], say: () => {}, cam: { x: 0, y: 0, z: 0 } };
+    f.spawnVan(c, 3, 0, 0);
+    for (const o of f.vans[0].officers) o.mode = bust ? "bust" : "chase";
+    const s = M.newState(0, 0, 3);
+    Object.assign(s.player, { mode: "walk", x: 0, z: 0 });
+    Object.assign(M.wantedOf(s), { phase: "chase", level, bust });
+    const npcs = { police: f, traffic: { activeTrafficCars: (out) => ((out.length = 0), out) }, say: () => {} };
+    const drive = Object.assign(Object.create(M.DriveSystem.prototype), {
+      d: { npcs, world: { ...world, venueNear: () => null } },
+      nearCars: [],
+      netTaken: new Set(),
+      time: 1,
+      lastTargetT: 0,
+    });
+    const press = () => {
+      const commands = [];
+      drive.eRun(s, commands);
+      for (const { cmd } of commands) M.applyDriveCommand(s, cmd, world);
+      return commands;
+    };
+    return { f, s, drive, press };
+  };
+  const vansOf = (f) => {
+    let n = 0;
+    f.shared(
+      () => n++,
+      () => {},
+    );
+    return n;
+  };
+  for (const level of [2, 3]) {
+    const { f, s, drive, press } = setUp(level);
+    ok(drive.eLabel(s) === "Steal the poliisi van", "E offers the empty van");
+    press();
+    const mine = s.drive.vehicles.find((v) => v.id === s.drive.current);
+    ok(s.player.mode === "drive" && mine?.kind === "police" && vansOf(f) === 0, "and puts the player in the only one there is");
+    ok(M.wantedStars(s) === 3 && s.events.filter((e) => /POLIISI VAN/.test(e.text)).length === 1, `three stars and one message, from ${level}`);
+  }
+  const bust = { stage: "talk", t: 1, tx: null, tz: null, fine: 100, why: "", gun: false };
+  const { f, s, drive, press } = setUp(3, bust);
+  ok(drive.eLabel(s) === null && press().length === 0 && vansOf(f) === 1, "a player under arrest is not offered it");
+  M.applyDriveCommand(s, { a: "enterNpc", kind: "police", x: 3, z: 0, yaw: 0, color: "#ffffff" }, world);
+  ok(s.player.mode === "walk", "and cannot get in");
+}
+
+{
+  const KEY = 7 * 256 + 3;
+  const friend = () => {
+    const owner = { car: null };
+    let drawn = 0;
+    const share = Object.assign(Object.create(M.NpcShare.prototype), {
+      vans: new Map(),
+      sight: { cam: { x: 200, y: 0, z: 0 }, frustum: { intersectsSphere: () => true } },
+      stats: {},
+      d: { net: { remotes: { serverNow: () => 0, map: new Map([[7, owner]]) } }, world, npcs: { drawVan: () => drawn++ } },
+    });
+    return {
+      pose: () => share.vanPose(KEY, [3, 0, 0, 0, 0, 0, 0, 1], 0),
+      near: () => (share.sight.cam.x = 10),
+      step(kind, x, seconds) {
+        owner.car = kind && { kind, x, z: 0 };
+        for (let t = 0; t < seconds; t += 0.05) {
+          drawn = 0;
+          share.drawVans(0.05, false);
+        }
+        return drawn;
+      },
+    };
+  };
+  const seen = () => {
+    const f = friend();
+    f.pose();
+    f.near();
+    return f;
+  };
+  const gone = seen();
+  ok(gone.step("police", 2, 0.2) === 1, "a friend sees the parked van until its news stops");
+  ok(gone.step("police", 60, 1) === 0, "and not after its owner has driven off in it, however fast");
+  gone.pose();
+  ok(gone.step("police", 60, 0.2) === 1, "a second van beside it comes back with its next news");
+  ok(seen().step("police", 30, 1) === 1, "a van further off stays");
+  ok(seen().step("car", 2, 1) === 1 && seen().step(null, 0, 1) === 1, "nor does another car, or none, take it away");
+}
 
 for (const midStop of [false, true]) {
   const f = force();

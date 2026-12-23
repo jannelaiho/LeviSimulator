@@ -285,6 +285,7 @@ export class FrameLoop {
     {
       const rv = p.mode === "drive" ? state.drive?.vehicles.find((q) => q.id === state.drive!.current) : undefined;
       avatar.rideRole = rv ? 0 : 1;
+      avatar.rideSeat = state.drive?.ride?.seat ?? 0;
       avatar.rideSteer = rv?.steer ?? 0;
       avatar.rideSpeed = rv?.speed ?? state.drive?.ride?.speed ?? 0;
     }

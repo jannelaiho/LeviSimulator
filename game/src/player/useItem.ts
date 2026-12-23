@@ -73,6 +73,13 @@ export function useItemActions(p: UsePorts): UseItem {
           return null;
       }
     },
+    kind: (s) => {
+      const k = hands(s);
+      if (k?.kind === "smoke") return "drag";
+      if (k?.kind !== "drink") return null;
+      const u = drinkUse(s);
+      return u === "glass" ? "put" : u === "drag" ? "drag" : null;
+    },
     holdLabel: (s) => {
       const k = hands(s);
       if (!k) return null;

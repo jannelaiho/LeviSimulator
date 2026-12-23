@@ -1,4 +1,5 @@
-import { hiDetail } from "../render/quality";
+import { hiDetail, quality } from "../render/quality";
+import { LOW_END } from "../ui/device";
 import { FLOOD_TINT_GLSL } from "./floodTint";
 import { VILLAGE_LIGHT_GLSL, type VillageLightMap, type VillageLightUniforms } from "./villageLight";
 import * as THREE from "three";
@@ -20,8 +21,9 @@ export interface LightSource {
   highNightScale?: number;
 }
 
-/** A coarse map holds these wide pools. Shaders that read a blurred level of it pick the level by the size of the map. */
-const OWN_POWER_RES = 1024;
+/** A coarser map holds what stays lit in a power cut. Shaders that read a blurred level of it pick the level by the size of the map. */
+const OWN_POWER_RES = 2048;
+const OWN_POWER_RES_LOW = 1024;
 
 export interface GlowUniforms {
   villageLight?: VillageLightUniforms;
@@ -101,14 +103,18 @@ export class GlowMap {
     private res = 4096,
     readonly village?: VillageLightMap,
     /** what still shines in a power cut */
-    readonly ownPower: GlowMap | null = new GlowMap(half, Math.min(res, OWN_POWER_RES), undefined, null),
+    readonly ownPower: GlowMap | null = new GlowMap(
+      half,
+      Math.min(res, quality.tier === "low" || LOW_END ? OWN_POWER_RES_LOW : OWN_POWER_RES),
+      undefined,
+      null,
+    ),
   ) {
     this.canvas = document.createElement("canvas");
     this.canvas.width = this.canvas.height = res;
     this.ctx = this.canvas.getContext("2d", { willReadFrequently: true })!;
     this.ctx.fillStyle = "#000";
     this.ctx.fillRect(0, 0, res, res);
-    this.ctx.globalCompositeOperation = "lighter";
     this.s = res / (half * 2);
   }
   add(x: number, z: number, radius: number, strength: number, { flood = false, ownPower = flood }: { flood?: boolean; ownPower?: boolean } = {}): void {
@@ -116,6 +122,8 @@ export class GlowMap {
     const px = (x + this.half) * this.s,
       pz = (z + this.half) * this.s;
     const r = Math.max(1.5, radius * this.s);
+    // a pool widened to fit a coarse map would pile up with its neighbours into more light than they give
+    this.ctx.globalCompositeOperation = !this.ownPower && r > radius * this.s ? "lighten" : "lighter";
     const g = this.ctx.createRadialGradient(px, pz, 0, px, pz, r);
     const v = Math.round(255 * strength);
     const w = Math.round(v * 0.45);

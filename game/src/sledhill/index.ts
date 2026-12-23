@@ -402,6 +402,7 @@ export class SledHill {
     registerAction({
       id: "sled:drop",
       key: "Q",
+      kind: () => "put",
       priority: PRIORITY.skis + 15,
       label: (s) => (this.carry && s.player.mode === "walk" ? `Put the ${NAMES[this.carry.sled.kind]} down` : null),
       run: (s) => {

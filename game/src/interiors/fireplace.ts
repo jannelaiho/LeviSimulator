@@ -8,8 +8,8 @@ const PLAIN: Finish = { surface: "none" };
 const STONES = ["#8a8580", "#6f6a66", "#9c968f", "#7c7670"];
 /** Along the fire, in towards the chimney, half its width, height, and its place in its own flicker (below 0: no wind indoors). */
 const FLAMES = [
-  [-0.12, 0.05, 0.17, 0.42, -0.9],
-  [0.13, 0.04, 0.19, 0.55, -0.35],
+  [-0.12, -0.04, 0.17, 0.42, -0.9],
+  [0.13, -0.05, 0.19, 0.55, -0.35],
 ] as const;
 
 function burn(c: Ctx, p: Prop): void {
@@ -17,6 +17,7 @@ function burn(c: Ctx, p: Prop): void {
     const flame = flameMesh(r, h, seed);
     const [x, z] = wpos(p, along, deep);
     flame.position.set(x, 0.1, z);
+    flame.renderOrder = 1; // before the glass of the room, which is 2
     c.root.add(flame);
     c.geos.push(flame.geometry);
   }

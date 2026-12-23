@@ -125,6 +125,11 @@ export function flameMesh(r: number, h: number, seed = 0): THREE.Mesh {
   return m;
 }
 
+/** For still pictures: the same time always draws the same flames. */
+export function setFlameTime(t: number): void {
+  clock.value = t % WRAP_S;
+}
+
 export function tickFlames(dt: number): void {
   clock.value = (clock.value + dt * (calmMotion() ? CALM_SPEED : 1)) % WRAP_S;
   const k = 1 - Math.exp(-dt / WIND_TAU);

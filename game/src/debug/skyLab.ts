@@ -5,7 +5,7 @@ import { place } from "../place";
 import { Graphics } from "../render";
 import { configureRenderer } from "../render/configure";
 import { quality, type Tier } from "../render/quality";
-import { nightNow, weather } from "../render/weather";
+import { nightNow, snowVisibility, weather } from "../render/weather";
 import { parseDebugDate, seasonAt } from "../season/calendar";
 import { Heavens } from "../world/heavens";
 import { Plumes } from "../world/plumes";
@@ -31,6 +31,10 @@ const DEFAULTS = {
 type Numbers = typeof DEFAULTS;
 
 const SETTLE_S = 30;
+// the happening stops writing its strength once it has faded out, so it has to fade in steps, as in the game
+const STEP_S = 0.25;
+// the sky places the fells and the low sun by the height of the eye above the sea
+const VILLAGE_M = 205;
 const SNOW_COLOUR = "#f4f6f8";
 
 const style = new URLSearchParams(location.search).get("style") ?? FIRST_STYLE;
@@ -48,8 +52,11 @@ const happening = new Aurora();
 scene.add(happening.mesh);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 9000);
 
+const village = new THREE.Group();
+village.position.y = VILLAGE_M;
+scene.add(village);
 const material = (color: string) => new THREE.MeshLambertMaterial({ color });
-scene.add(new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), material(SNOW_COLOUR)));
+village.add(new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), material(SNOW_COLOUR)));
 for (const [x, z, w, h, d, color] of [
   [-9, -14, 8, 4, 6, "#6b3f2a"],
   [8, -22, 9, 7, 7, "#8a5a36"],
@@ -60,10 +67,10 @@ for (const [x, z, w, h, d, color] of [
   wall.position.set(x, h / 2, z);
   const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 0.6, d + 0.8), material(SNOW_COLOUR));
   roof.position.set(x, h + 0.3, z);
-  scene.add(wall, roof);
+  village.add(wall, roof);
 }
 const plumes = new Plumes([-9, 5, -14, 8, 8.4, -22, -20, 9, -60], []);
-scene.add(plumes.group);
+village.add(plumes.group);
 
 const heavens = new Heavens();
 let clock = 0;
@@ -86,13 +93,15 @@ function read(query: string): { shot: Numbers; date: string; aim: string | null;
   return { shot, date, aim, tier };
 }
 
-function advance(dt: number): void {
-  clock += dt;
-  holdStill(clock);
-  sky.update(dt, camera);
-  happening.update(dt, happeningNow, camera.position);
-  plumes.update(dt, renderer.domElement.height);
-  gfx.update(dt, camera.position, false);
+function advance(seconds: number): void {
+  for (let left = seconds; left > 0; left -= STEP_S) {
+    const dt = Math.min(STEP_S, left);
+    clock += dt;
+    holdStill(clock);
+    sky.update(dt, camera);
+    happening.update(dt, happeningNow, camera.position);
+    plumes.update(dt, renderer.domElement.height);
+  }
 }
 
 function draw(query: string) {
@@ -105,6 +114,7 @@ function draw(query: string) {
     snow: shot.snow,
     cloud: shot.cloud,
     activity: shot.activity,
+    visibility: snowVisibility(shot.snow),
     windX: shot.wind,
     windZ: shot.wind / 2,
     daylight: Math.min(1, season.daylight * 1.6) * (1 - shot.cloud * 0.55),
@@ -119,7 +129,8 @@ function draw(query: string) {
   plumes.setLight(sky, 1 - sky.twilight, 1 - sky.twilight);
   camera.fov = shot.fov;
   camera.updateProjectionMatrix();
-  camera.position.set(0, 1.9, 2);
+  camera.position.set(0, VILLAGE_M + 1.9, 2);
+  sky.group.position.copy(camera.position);
   camera.rotation.set(shot.pitch, shot.yaw, 0, "YXZ");
   const key = JSON.stringify({ ...shot, t: 0, date, aim, tier });
   if (aim) {
@@ -130,9 +141,13 @@ function draw(query: string) {
     camera.rotation.set(Math.asin(to.y) + shot.pitch, Math.atan2(-to.x, -to.z) + shot.yaw, 0, "YXZ");
   }
   camera.updateMatrixWorld();
-  if (key !== settled) advance(SETTLE_S);
+  const seconds = shot.t + (key === settled ? 0 : SETTLE_S);
   settled = key;
-  advance(shot.t);
+  advance(seconds);
+  // again: the style reads how strong the happening is now
+  sky.setTimeOfDay(shot.h);
+  // once, after the light has its final place, or the shadows are not drawn again
+  if (seconds > 0) gfx.update(seconds, camera.position, false);
   gfx.render(scene, camera, true);
 }
 

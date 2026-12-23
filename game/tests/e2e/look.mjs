@@ -660,7 +660,7 @@ try {
   if (Number(opt.profile) > 0) await page.addInitScript(`(${watchHooks})(window)`);
   // without a limit software WebGL would draw the title screen without a pause, and the page would hear no click
   if (SEED !== null || opt.uncapped || (!opt.perf && !opt.roots)) await suppressDraws(page);
-  if (SEED !== null) await seedPage(page, SEED);
+  if (SEED !== null) await seedPage(page, SEED, { silent: !(opt.perf || opt.profile) });
   // the real sky over Levi would pull the held weather's daylight and wind away
   if (pictures.some((p) => p.weather)) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
   await page.goto(url);

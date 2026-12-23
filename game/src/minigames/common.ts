@@ -23,7 +23,10 @@ export interface Minigame {
   key(code: string, down: boolean): void;
   mouse(button: number, down: boolean): void;
   look?(dx: number, dy: number): void;
-  pose(t: Pose, time: number): number | null;
+  pose(t: Pose, time: number, look: { scale: number; bulk: number }): number | null;
+  /** what friends see, as an emote id, and the TOOL in the player's own hand */
+  readonly emote: number;
+  readonly tool: number;
   update(dt: number, s: SimState, camPos: THREE.Vector3): void;
   figures(b: CharacterBatch, time: number, camPos: THREE.Vector3): void;
   readonly spot: { x: number; z: number } | null;

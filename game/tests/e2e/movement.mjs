@@ -1,6 +1,6 @@
 // Film strips of how the player's body moves, by the game's own steps and avatar on made-up ground, without starting the game; see the look skill.
 //   node tests/e2e/movement.mjs <out dir> [--case walk --case "up@deg=30&every=3"]... [--style kunta]... [--flags a,b]
-//                               [--before <commit>]: the same strips from that commit too, above them in sheet-<style>.png
+//                               [--before <commit>]: the same strips from that commit too, above them in sheet-<style>.jpg
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";

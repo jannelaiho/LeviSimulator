@@ -105,6 +105,12 @@ function numberOf(ask: Ask, key: keyof Ask, least = -Infinity, most = Infinity):
   return n;
 }
 
+function wholeOf(ask: Ask, key: keyof Ask, least: number, most: number): number {
+  const n = numberOf(ask, key, least, most);
+  if (!Number.isInteger(n)) throw new Error(`${key}=${ask[key]} should be a whole number`);
+  return n;
+}
+
 function readKeys(text: string): Map<number, string[]> {
   const script = new Map<number, string[]>();
   for (const part of text.split(",").filter(Boolean)) {
@@ -189,9 +195,9 @@ function film(query: string) {
   if (!Object.hasOwn(GROUNDS, ask.ground)) throw new Error(`no ground "${ask.ground}": ${Object.keys(GROUNDS).join(", ")}`);
   const tier = ask.gfx;
   if (tier !== "low" && tier !== "medium" && tier !== "high") throw new Error(`gfx=${tier} should be low, medium or high`);
-  const from = numberOf(ask, "from", 0, 3600);
-  const every = numberOf(ask, "every", 1, 600);
-  const frames = numberOf(ask, "frames", 1, 24);
+  const from = wholeOf(ask, "from", 0, 3600);
+  const every = wholeOf(ask, "every", 1, 600);
+  const frames = wholeOf(ask, "frames", 1, 24);
   const angle = (numberOf(ask, "angle") * Math.PI) / 180;
   const dist = numberOf(ask, "dist", 1, 100);
   const script = readKeys(ask.keys);
@@ -254,6 +260,8 @@ function film(query: string) {
       sky.update(TICK, camera);
       scene.updateMatrixWorld(true);
       gfx.update(1, avatar.root.position, false);
+      // the game skips the shadow on some frames, but every picture here needs its own
+      sky.dir.shadow.autoUpdate = true;
       renderer.info.reset();
       gfx.render(scene, camera, true);
       const left = speeds.length * CELL.w;

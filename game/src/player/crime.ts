@@ -1204,6 +1204,8 @@ export class CrimeGlue implements StrikeHooks {
   }
 
   update(dt: number, paused: boolean): void {
+    // guns.update clears the scope that binoculars and the phone's camera set later in the frame
+    const zoomed = this.o.rig.scope > 0;
     const s = this.o.getState();
     const p = s.player;
     const c = s.crime;
@@ -1296,11 +1298,11 @@ export class CrimeGlue implements StrikeHooks {
     this.syncT -= dt;
     if (this.syncT <= 0) {
       this.syncT = 0.25;
-      this.syncWorld(s);
+      this.syncWorld(s, zoomed);
     }
   }
 
-  private syncWorld(s: SimState): void {
+  private syncWorld(s: SimState, zoomed: boolean): void {
     const p = s.player;
     const w = this.o.world;
     const near = (x: number, z: number, r = VIEW_R) => Math.abs(x - p.x) < r && Math.abs(z - p.z) < r;
@@ -1347,7 +1349,7 @@ export class CrimeGlue implements StrikeHooks {
           this.group.add(o);
         }
     }
-    const litterR = this.o.rig.scope > 0 ? VIEW_R : LITTER_VIEW_R;
+    const litterR = zoomed ? VIEW_R : LITTER_VIEW_R;
     for (const sp of this.spots.litter) {
       let o = this.litterObjs.get(sp.key);
       const show = near(sp.x, sp.z, litterR) && (!spawnTaken(s, sp.key) || this.lifting.has(sp.key));

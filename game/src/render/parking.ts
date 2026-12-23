@@ -9,14 +9,14 @@ export class ParkingGroup extends THREE.Group {
       o.visible = true;
       if (!ud.parked) return;
       ud.parked = false;
-      swapRemove(this.parked, o);
+      swapRemoveAt(this.parked, this.parked.lastIndexOf(o));
       this.children.push(o);
       o.matrixWorldNeedsUpdate = true;
       return;
     }
     o.visible = false;
     if (ud.parked || o.parent !== this) return;
-    if (!swapRemove(this.children, o)) return;
+    if (!swapRemoveAt(this.children, this.children.indexOf(o))) return;
     ud.parked = true;
     this.parked.push(o);
   }
@@ -25,7 +25,7 @@ export class ParkingGroup extends THREE.Group {
     for (const o of objects)
       if (o.userData.parked && o.parent === this) {
         o.userData.parked = false;
-        swapRemove(this.parked, o);
+        swapRemoveAt(this.parked, this.parked.lastIndexOf(o));
         this.children.push(o);
       }
     return super.remove(...objects);
@@ -68,10 +68,9 @@ export function setShown(o: THREE.Object3D, on: boolean): void {
   else o.visible = on;
 }
 
-function swapRemove(list: THREE.Object3D[], o: THREE.Object3D): boolean {
-  const i = list.lastIndexOf(o);
+function swapRemoveAt(list: THREE.Object3D[], i: number): boolean {
   if (i < 0) return false;
   const last = list.pop() as THREE.Object3D;
-  if (last !== o) list[i] = last;
+  if (i < list.length) list[i] = last;
   return true;
 }

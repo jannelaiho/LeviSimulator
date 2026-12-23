@@ -1,5 +1,10 @@
 import { defineFeature } from "../features/context";
 import type { AppContext } from "../features/context";
+import * as THREE from "three";
+import { idlePose } from "../npc/anim";
+import { makeLook, type Outfit } from "../npc/look";
+import { FEAT, newPose } from "../npc/rig";
+import { Rng } from "../npc/rng";
 import { GUN_IDS, type GunId } from "../combat/weapons";
 import { crimeOf } from "../sim/crime";
 import { carryOf } from "../sim/carryState";
@@ -25,6 +30,17 @@ function testPhoto(): string {
   return c.toDataURL("image/jpeg", 0.8);
 }
 
+/** One of each thing that a style draws its own way: the jacket colours, a two-coloured jacket, hat, helmet and fur, a child. */
+const ROW: readonly [Outfit, string, number][] = [
+  ["street", "#5e636b", 0],
+  ["local", "#b8ae98", FEAT.FUR_TRIM],
+  ["ski", "#2e8cc0", FEAT.TWO_TONE],
+  ["street", "#24509e", 0],
+  ["local", "#1f3550", 0],
+  ["ski", "#c23a2c", FEAT.TWO_TONE],
+  ["kid", "#d9a92e", 0],
+];
+
 function ahead(ctx: AppContext, dist: number, side = 0): { x: number; z: number; yaw: number } {
   const p = ctx.state().player;
   const fx = -Math.sin(p.yaw);
@@ -41,6 +57,7 @@ export default defineFeature("setups", {
     const quests = ctx.get("quests");
     const interiors = ctx.get("interiors");
     const fakes = new Map<number, { x: number; z: number; yaw: number }>();
+    let drawRow: AppContext["npcs"]["extras"][number] | null = null;
     const fakeId = (n: number) => 9000 + n;
 
     // a lone sample is enough for a remote to stand where it was put, but it is re-sent so it never goes stale
@@ -106,6 +123,35 @@ export default defineFeature("setups", {
         fakes.set(id, { x: p.x, z: p.z, yaw: p.yaw + Math.PI });
         net.remotes.add(id, nick, net.id.look);
         return id;
+      },
+      row(dist = 4, gap = 0.95): Result {
+        const mid = ahead(ctx, dist);
+        const rng = new Rng(7);
+        const people = ROW.map(([outfit, jacket, feat], i) => {
+          const look = makeLook(rng, outfit);
+          const p = ahead(ctx, dist, (i - (ROW.length - 1) / 2) * gap);
+          const y = ctx.simWorld.heightAt(p.x, p.z);
+          return { ...p, y, pose: newPose(), look: { ...look, jacket: new THREE.Color(jacket), feat: (look.feat ?? 0) | feat } };
+        });
+        const { extras } = ctx.npcs;
+        if (drawRow) extras.splice(extras.indexOf(drawRow), 1);
+        drawRow = (c) => {
+          people.forEach((p, i) => {
+            idlePose(p.pose, 2 + i, 0, i);
+            c.batch.add(p.x, p.y, p.z, mid.yaw + Math.PI, p.pose, p.look, 0);
+          });
+        };
+        extras.push(drawRow);
+        return true;
+      },
+      chaser(dist = 4, side = 1): Result {
+        const s = ctx.state();
+        if (!s.drive) return "nothing was driven yet";
+        const { x, z } = ahead(ctx, dist, side);
+        s.stats.hasSkis = true;
+        s.drive.skis = { itemId: 9001, kind: "race", label: "skis" };
+        s.drive.chaser = { x, z, t: 0, itemId: 9001, shout: "HEI!" };
+        return true;
       },
       clearRemotes(): void {
         for (const id of fakes.keys()) net.remotes.remove(id);

@@ -9,6 +9,7 @@ import { driveOf } from "../sim/vehicle";
 import { notify } from "../ui/notif";
 import { wx } from "../weather/runtime";
 import type { SimState } from "../sim";
+import type { Pose } from "../npc/rig";
 import {
   cablesReach,
   carClaimed,
@@ -30,6 +31,9 @@ import {
   type StallCar,
 } from "./rules";
 import { pick } from "../math.ts";
+import { emoteToBits } from "../player/emotes";
+import type { Avatar } from "../player/avatar";
+import { PUSH_EMOTE, pushPose, pushSpot } from "./pose";
 
 declare module "../features/context" {
   interface Handles {
@@ -52,6 +56,8 @@ const BLOWN = '"Okay, okay, stop! We\'ll call a tow truck. Thanks anyway."';
 const PUSH_LABEL = Array.from({ length: PUSHES }, (_, i) => `Push the car (${i}/${PUSHES})`);
 const GAUGE = Array.from({ length: CELLS }, (_, i) => `Black clamp on bare engine metal ${gaugeText(i)}`);
 const CRANK_S = 2.2;
+const LEAN_S = 2.5;
+const LEFT_M = 0.4;
 const GIVEN_UP = '"We called a tow truck. Thanks anyway!"';
 
 export class FrozenCar {
@@ -64,6 +70,9 @@ export class FrozenCar {
   private clamps = 0;
   private sparks = 0;
   private clock = 0;
+  private leanUntil = -1;
+  private heavedAt = -1;
+  private readonly stand = { x: 0, z: 0 };
   private crankFree = 0;
   private readonly crank = new Repeat(7, 13);
   private readonly done = new Set<number>();
@@ -77,6 +86,8 @@ export class FrozenCar {
       target: (t: { x: number; z: number; label: string; icon: string } | null) => void;
       pay: (eur: number, text: string) => void;
       height: (x: number, z: number) => number;
+      blocked: (at: THREE.Vector3) => boolean;
+      move: (x: number, z: number, yaw: number) => void;
     },
   ) {
     const tgt = { x: 0, z: 0, label: "Stalled car", icon: "🚗" };
@@ -122,6 +133,7 @@ export class FrozenCar {
     if (now - this.lastPush < 250) return true;
     this.lastPush = now;
     if (!jump) {
+      this.lean(s, c);
       this.sound("grunt", c, 0.7);
       if (++this.pushes < PUSHES) {
         if (this.clock > this.crankFree) {
@@ -143,6 +155,33 @@ export class FrozenCar {
     this.o.say(pick(jump ? JUMP : PUSH), this.at(c, 2.2));
     this.release(c);
     return true;
+  }
+
+  private lean(s: SimState, c: StallCar): void {
+    const p = s.player;
+    this.heavedAt = this.clock;
+    if (this.leaning(s)) {
+      this.leanUntil = this.clock + LEAN_S;
+      return;
+    }
+    for (const side of [false, true]) {
+      const at = pushSpot(c, p.x, p.z, side);
+      if (this.o.blocked(this.v.set(at.x, this.o.height(at.x, at.z), at.z))) continue;
+      this.stand.x = at.x;
+      this.stand.z = at.z;
+      this.leanUntil = this.clock + LEAN_S;
+      this.o.move(at.x, at.z, at.yaw);
+      return;
+    }
+  }
+
+  leaning(s: SimState): boolean {
+    const p = s.player;
+    return this.clock < this.leanUntil && !s.interior && p.mode === "walk" && Math.hypot(p.x - this.stand.x, p.z - this.stand.z) < LEFT_M;
+  }
+
+  pose(t: Pose, s: SimState, time: number, look: Avatar["look"]): number | null {
+    return this.leaning(s) ? pushPose(t, time, this.clock - this.heavedAt, look.scale, look.bulk) : null;
   }
 
   private clampLast(s: SimState, c: StallCar): boolean {
@@ -247,7 +286,7 @@ function between([a, b]: [number, number]): number {
 }
 
 export default defineFeature("frozencar", {
-  after: ["events", "encounters"],
+  after: ["events", "encounters", "net", "wheels"],
   mount(ctx) {
     const events = ctx.get("events");
     const npcs = ctx.npcs;
@@ -257,7 +296,15 @@ export default defineFeature("frozencar", {
       target: (t) => (events.carTarget = t),
       pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),
       height: (x, z) => ctx.world.heightAt(x, z),
+      blocked: (at) => ctx.world.collide(at, 0.3),
+      move: (x, z, yaw) => ctx.push({ type: "teleport", x, z, yaw }),
     });
+    const { avatar } = ctx;
+    const prevEmote = avatar.emote;
+    avatar.emote = (t, mode, time) => fc.pose(t, ctx.state(), time, avatar.look) ?? prevEmote?.(t, mode, time) ?? null;
+    const net = ctx.get("net");
+    const prevBits = net.emoteBits;
+    net.emoteBits = () => (fc.leaning(ctx.state()) ? emoteToBits(PUSH_EMOTE) : (prevBits?.() ?? 0));
     ctx.onFrame("player", (f) => fc.update(f.dt, f.state, f.paused || !f.playing));
     ctx.debug("frozencar", fc);
     ctx.onDispose(fc.dispose);

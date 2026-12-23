@@ -3,6 +3,7 @@ export interface StallCar {
   kind: string;
   x: number;
   z: number;
+  yaw?: number;
 }
 
 export const STALL_TEMP = -22;

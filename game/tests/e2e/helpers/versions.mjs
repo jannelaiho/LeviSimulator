@@ -46,7 +46,7 @@ function commitOf(version) {
     return git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`);
   } catch {
     try {
-      git("fetch", "--quiet", "--no-tags", "origin", `refs/tags/${version}:refs/tags/${version}`);
+      git("-c", "gc.auto=0", "fetch", "--quiet", "--no-tags", "origin", `refs/tags/${version}:refs/tags/${version}`);
       return git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`);
     } catch {
       throw new Error(`--versions: no release, branch or commit named "${version}"`);

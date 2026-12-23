@@ -41,7 +41,6 @@ export interface SeasonDeps {
   extras: ((c: unknown) => void)[];
   achieve?: (s: SimState, key: string) => void;
   replan?: () => void;
-  /** the weekend fireworks are on */
   villageShow?: (now: number) => boolean;
   wheels: Wheels;
   hands: LocalHands;

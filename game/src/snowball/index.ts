@@ -124,7 +124,6 @@ export class SnowballGlue {
   readonly stats = { scoops: 0, bigScoops: 0, thrown: 0, sent: 0, recvThrows: 0, recvHits: 0, myHitsOnPlayers: 0, hitBy: 0, headHits: 0, out: 0, rewards: 0 };
   readonly lastHits: { by: number; head: boolean; t: number; npc: number }[] = [];
 
-  /** where the scheduled fights are fought */
   get field(): { x: number; z: number } | undefined {
     return this.fight.spots[0];
   }

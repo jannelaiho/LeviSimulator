@@ -206,7 +206,7 @@ export function dayPlan(day: number, P: Places): Happening[] {
       "fireworks",
       "🎆",
       day === 1 ? "Welcome fireworks" : "Fireworks over Sirkka",
-      "above the village square",
+      "above the slope",
       "best seen from the square",
       P.square,
       rockets,

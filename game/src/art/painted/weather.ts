@@ -57,7 +57,7 @@ export function weatherOverGround(camera: THREE.Camera, world: ArtWorld): void {
   }
   uRise.value = rise;
   flood.uFloodMap.value = world.groundGlow.map.value;
-  flood.uFlood.value.set(world.groundGlow.half, world.groundGlow.strength.value);
+  flood.uFlood.value.set(world.groundGlow.half, world.groundGlow.flood.value);
 }
 
 const FLOOD_V = `

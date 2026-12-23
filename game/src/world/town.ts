@@ -5,7 +5,7 @@ import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeature
 import { KeepClear } from "./keepClear";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
-import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
+import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, DEAD_LIGHT, haloPoints } from "./lights";
 import { hotelBuilding, picked } from "../roofstairs/plan";
 import { buildingClimb } from "../sim/climbShape";
 import { drawRoofLower } from "./drawnRoofs";
@@ -1662,7 +1662,7 @@ export class Town {
   setNight(n: number, streetLamps: number, on: number): void {
     this.lampHeadMat.color.copy(LAMP_OFF).lerp(LAMP_ON, streetLamps);
     this.lampHaloMat.opacity = streetLamps;
-    this.lampMat.color.setScalar(DEAD_LAMP + (1 - DEAD_LAMP) * on);
+    this.lampMat.color.setScalar(DEAD_LIGHT + (1 - DEAD_LIGHT) * on);
     if (this.signGlow) this.signGlow.visible = on > 0.5;
     this.wallMat.emissiveIntensity = this.logMat.emissiveIntensity = (0.8 + 1.0 * n) * on;
     this.wallMat.color.setScalar(1.15 + 0.75 * n);
@@ -1680,7 +1680,6 @@ export class Town {
 }
 
 const EAVE_PIECE_M = 3;
-const DEAD_LAMP = 0.12;
 
 function bendEave(e: number[], w: ArtBend): number[][] {
   const n = Math.max(1, Math.ceil(Math.hypot(e[3]! - e[0]!, e[5]! - e[2]!) / EAVE_PIECE_M));

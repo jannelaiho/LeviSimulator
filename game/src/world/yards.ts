@@ -5,7 +5,7 @@ import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { Town } from "./town";
 import type { DoorInfo } from "./townTypes";
-import { type GlowMap, type GlowUniforms, applyGlow } from "./lights";
+import { type GlowMap, type GlowUniforms, applyGlow, DEAD_LIGHT } from "./lights";
 import { C, Chunked, deferredMeshes, PAINT, Proto, deform, place, rod, sphere, type Part } from "./mesh";
 import { rng, signedArea } from "./util";
 import { addThinPole } from "./thinSolids";
@@ -679,6 +679,8 @@ interface Item {
   align?: boolean;
   light?: [number, number];
   glowMatch?: boolean;
+  /** the glow is electric and goes out in a power cut */
+  wired?: boolean;
   glowOnly?: number;
   cloth?: { proto: Proto; y: number };
 }
@@ -792,6 +794,7 @@ function freeItems(it: (o: Item) => Item) {
       r: 1.0,
       protos: [1, 2, 3, 4].map((s) => bushProto(s)),
       glow: bushLights,
+      wired: true,
       glowMatch: true,
       light: [2.5, 0.18],
     }),
@@ -801,6 +804,7 @@ function freeItems(it: (o: Item) => Item) {
       r: 1.1,
       protos: [spruceProto()],
       glow: [spruceLightsProto(false), spruceLightsProto(true)],
+      wired: true,
       solid: 0.35,
       light: [3, 0.22],
     }),
@@ -1043,6 +1047,8 @@ export class Yards {
   private near: Chunked;
   private far: Chunked;
   private glowB: Chunked;
+  private wiredB: Chunked;
+  private readonly wiredMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   private clothB: Chunked;
   private clothMat: THREE.MeshLambertMaterial;
   private m = new THREE.Matrix4();
@@ -1064,6 +1070,7 @@ export class Yards {
     this.near = new Chunked(CHUNK, hf.half, false, false, true);
     this.far = new Chunked(CHUNK, hf.half, false, false, true);
     this.glowB = new Chunked(CHUNK, hf.half, false, false, true);
+    this.wiredB = new Chunked(CHUNK, hf.half, false, false, true);
     this.clothB = new Chunked(CHUNK, hf.half, false, true);
     for (const d of town.doors) {
       const k = this.cell(d.x, d.z);
@@ -1094,6 +1101,7 @@ export class Yards {
     add(this.near, this.mat, "yards-near", NEAR_RANGE);
     add(this.far, this.mat, "yards-far", FAR_RANGE);
     add(this.glowB, glowMat, "yards-lights", GLOW_RANGE);
+    add(this.wiredB, this.wiredMat, "yards-lights", GLOW_RANGE);
     this.clothMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(this.clothMat, glowU, hf.half, { scale: 1.1 });
     applyFlagCloth(this.clothMat, "world", { L: PENNANT_L });
@@ -1323,7 +1331,7 @@ export class Yards {
     b.add(p, place(x, gy, z, yaw, 1, 1, 1, this.m), null, paint);
     placedYard(item.name, x, gy, z, yaw, item.protos.indexOf(p));
     if (item.glow && gi >= 0) {
-      this.glowB.at(x, z).add(item.glow[gi], this.m);
+      (item.wired ? this.wiredB : this.glowB).at(x, z).add(item.glow[gi], this.m);
       if (item.light) this.glow.add(x, z, item.light[0], item.light[1]);
     }
     if (item.cloth)
@@ -1336,7 +1344,8 @@ export class Yards {
     this.counts[name] = (this.counts[name] ?? 0) + n;
   }
 
-  setNight(n: number): void {
+  setNight(n: number, on: number): void {
+    this.wiredMat.color.setScalar(DEAD_LIGHT + (1 - DEAD_LIGHT) * on);
     this.mat.color.setScalar(1 + 0.25 * n);
     this.clothMat.color.setScalar(1 + 0.25 * n);
   }

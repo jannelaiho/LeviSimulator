@@ -4,7 +4,7 @@ import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 
 const POOL = 8;
 const BEAM_FROM = 12;
-const BEAM_FULL = 45;
+const BEAM_FULL = 70;
 const COLORS = { event: new THREE.Color("#ffc23a"), ping: new THREE.Color("#3fd8ff"), hotspot: new THREE.Color("#ff5ad8"), quest: new THREE.Color("#7dff6a") };
 export type BeaconKind = keyof typeof COLORS;
 

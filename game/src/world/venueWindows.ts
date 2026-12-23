@@ -5,7 +5,7 @@ import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { idlePose, stridePhase, walkPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
-import { dancePose, SILENT_BPM } from "../interiors/dance";
+import { dancePose, danceSway, SILENT_BPM } from "../interiors/dance";
 import { bustle, sitPose } from "../interiors/life";
 import { gigOn } from "../../../places/levi/content/interiors/band";
 import type { InteriorLayout } from "../interiors/layout";
@@ -525,7 +525,9 @@ void main() {
           sn = Math.sin(sl.face);
         const fx = w.nx * c + w.ux * sn,
           fz = w.nz * c + w.uz * sn;
-        b.add(x, w.base, z, Math.atan2(-fx, -fz), p, sl.look, lod);
+        const yaw = Math.atan2(-fx, -fz);
+        const aside = dance ? danceSway() : 0;
+        b.add(x + Math.cos(yaw) * aside, w.base, z - Math.sin(yaw) * aside, yaw, p, sl.look, lod);
       }
     }
 
@@ -564,7 +566,9 @@ void main() {
           fz = ix * w.uz + iz * w.nz;
         const x = w.ax + w.ux * s - w.nx * dep,
           z = w.az + w.uz * s - w.nz * dep;
-        b.add(x, w.base, z, Math.atan2(-fx, -fz), p, r.look, 0);
+        const yaw = Math.atan2(-fx, -fz);
+        const aside = c.flags & NF.dance ? danceSway() : 0;
+        b.add(x + Math.cos(yaw) * aside, w.base, z - Math.sin(yaw) * aside, yaw, p, r.look, 0);
         nr++;
       }
     }

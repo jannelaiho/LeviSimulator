@@ -10,27 +10,32 @@ const FULL_TIME_BPM = 140;
 const STEPS_A_PHRASE = 8;
 const BEATS_A_BAR = 4;
 
+const HANDS_S = 0.35;
+/** The longest frame time the game hands out: a frame of this length may in truth have been longer. */
+const LONGEST_DT = 0.1;
+
 /**
  * Counts dance steps along with the song: one a beat, one every other beat when the song is fast. The count never jumps:
- * after a new song, a loop or a pause it slides back onto the beat.
+ * after a new song, a loop or a pause it slides back onto the beat. The audio clock behind `bar` moves in steps of its
+ * own, so the pace comes from the song's `bpm` and `bar` only corrects it.
  */
 export class DanceClock {
   steps = 0;
+  /** handsUp of the song, without its leaps at a change of songs */
+  up = 0;
   private bar = 0;
-  private bpm = SILENT_BPM;
   private half = false;
 
-  tick(bar: number, dt: number): number {
+  tick(bar: number, dt: number, bpm: number, hands: number): number {
     if (!(dt > 0)) return this.steps;
-    const beats = (bar - this.bar) * BEATS_A_BAR;
+    this.up += Math.max(-dt / HANDS_S, Math.min(dt / HANDS_S, hands - this.up));
+    const heard = (bar - this.bar) * BEATS_A_BAR;
     this.bar = bar;
-    const bpm = (beats * 60) / dt;
-    const sameSong = bpm > 30 && bpm < 400;
-    if (sameSong) this.bpm += (bpm - this.bpm) * Math.min(1, dt * 2);
-    if (this.bpm > HALF_TIME_BPM) this.half = true;
-    else if (this.bpm < FULL_TIME_BPM) this.half = false;
+    if (bpm > HALF_TIME_BPM) this.half = true;
+    else if (bpm < FULL_TIME_BPM) this.half = false;
     const pace = this.half ? 0.5 : 1;
-    const moved = ((sameSong ? beats : (this.bpm / 60) * dt) || 0) * pace;
+    const beats = (bpm / 60) * dt;
+    const moved = (dt >= LONGEST_DT && heard > beats && heard < beats * 6 ? heard : beats) * pace;
     const off = bar * BEATS_A_BAR * pace - (this.steps + moved);
     const late = off - 2 * Math.round(off / 2);
     this.steps += Math.max(0, moved + late * Math.min(1, dt * 1.5));
@@ -105,13 +110,12 @@ function twoStep(s: number, wide: number): void {
   const u = s - Math.floor(s / 4) * 4;
   const right = 1 - stepTo(u, 3) + stepTo(u, 4);
   const left = stepTo(u, 1) - stepTo(u, 2);
-  const at = (k: number): number => (k * 2 - 1) * wide;
   stand(
     feet,
     wide * Math.sin((u + 0.5) * (Math.PI / 2)),
-    at(left) - 0.03,
+    (left * 2 - 1) * wide - 0.03,
     0.05 * (inAir(u, 1) + inAir(u, 2)),
-    at(right) + 0.03,
+    (right * 2 - 1) * wide + 0.03,
     0.05 * (inAir(u, 3) + inAir(u, 4)),
   );
 }
@@ -207,7 +211,6 @@ function addArms(move: number, s: number, seed: number, lefty: boolean, share: n
   for (let i = 0; i < 10; i++) arms[i] += one[i] * share;
 }
 
-/** What the arms do through one phrase; most of the time not much. */
 function armMove(style: number, seed: number, phrase: number, up: boolean): number {
   const c = chance(seed, phrase);
   if (style === 6) return ROBOT;

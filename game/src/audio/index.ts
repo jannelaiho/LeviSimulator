@@ -1531,6 +1531,11 @@ export class GameAudio {
     const p = this.mainPlayer();
     return p ? p.barPos() : 0;
   }
+  /** Beats a minute, four to a bar; 0 when nothing plays. */
+  musicBpm(): number {
+    const s = this.mainPlayer()?.song;
+    return s ? 240 / s.barLen : 0;
+  }
   get nowPlaying(): {
     key: string;
     inside: boolean;

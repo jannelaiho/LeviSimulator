@@ -35,7 +35,7 @@ for (const [bpm, pace] of [
     bar = 0;
   for (let f = 0; f < 20 * FPS; f++) {
     bar = 7.3 + ((f / FPS) * bpm) / 240;
-    const steps = clock.tick(bar, 1 / FPS);
+    const steps = clock.tick(bar, 1 / FPS, bpm, 0);
     most = Math.max(most, steps - last);
     ok(steps >= last, `${bpm} bpm: the count never goes back`);
     last = steps;
@@ -52,7 +52,7 @@ for (const [bpm, pace] of [
     let bar = from;
     for (let f = 0; f < seconds * FPS; f++) {
       bar = from + ((f / FPS) * bpm) / 240;
-      const steps = clock.tick(bar, 1 / FPS);
+      const steps = clock.tick(bar, 1 / FPS, bpm, 0);
       most = Math.max(most, Math.abs(steps - last));
       last = steps;
     }
@@ -62,8 +62,26 @@ for (const [bpm, pace] of [
   const bar = go(0.37, 104, 10);
   ok(most < 0.12, `a new song makes nobody jump (${most.toFixed(3)} steps in a frame)`);
   ok(offBeat(last, bar * 4) < 0.03, "and everybody finds its beat");
-  clock.tick(bar, 0);
-  ok(Number.isFinite(clock.tick(bar, 1 / FPS)), "a frame without time does no harm");
+  clock.tick(bar, 0, 104, 0);
+  ok(Number.isFinite(clock.tick(bar, 1 / FPS, 104, 0)), "a frame without time does no harm");
+}
+
+for (const [fps, audioMs, bpm, pace] of [
+  [60, 20, 126, 1],
+  [60, 23, 100, 1],
+  [120, 10, 126, 1],
+  [144, 10, 126, 1],
+  [60, 46, 190, 0.5],
+  [7, 10, 126, 1],
+]) {
+  const clock = new M.DanceClock();
+  let worst = 0;
+  for (let f = 0; f < 20 * fps; f++) {
+    const heard = Math.floor((f / fps) * (1000 / audioMs)) * (audioMs / 1000);
+    const steps = clock.tick((heard * bpm) / 240, Math.min(0.1, 1 / fps), bpm, 0);
+    if (f > 6 * fps) worst = Math.max(worst, offBeat(steps, ((f / fps) * bpm * pace) / 60));
+  }
+  ok(worst < 0.12, `${bpm} bpm at ${fps} frames a second with sound in ${audioMs} ms pieces stays on the beat (${worst.toFixed(2)} off)`);
 }
 
 /** Where an ankle is: metres to the right of the spot, ahead of it, and over its height when standing. */
@@ -120,6 +138,19 @@ ok(raised / arms > 0.02 && raised / arms < 0.2, `most arms are low (${((100 * ra
     M.dancePose(pose, 100.2, who * 1.37, who % 3, 1);
     if (Math.max(pose.shL, pose.shR) > 1.6) high++;
   }
+  const clock = new M.DanceClock();
+  for (let f = 0; f < 60; f++) clock.tick(12.5, 1 / FPS, 126, M.handsUp(12.5));
+  ok(clock.up === 1, "arms are up");
+  let most = 0;
+  const was = M.newPose();
+  M.dancePose(was, 100.2, 5, 0, clock.up);
+  for (let f = 0; f < 40; f++) {
+    clock.tick(0, 1 / FPS, 104, M.handsUp(0));
+    M.dancePose(pose, 100.2, 5, 0, clock.up);
+    most = Math.max(most, Math.abs(pose.shL - was.shL), Math.abs(pose.shR - was.shR));
+    Object.assign(was, pose);
+  }
+  ok(clock.up === 0 && most < 0.5, `a new song lets raised arms down gently (${most.toFixed(2)} rad in a frame)`);
   ok(high > 35, `hands go up together when the song builds up (${high} of 60)`);
   ok(M.handsUp(4) === 0 && M.handsUp(13) === 1 && M.handsUp(-1.5) === 1 && M.handsUp(16) === 0, "in the last four bars of sixteen");
 }

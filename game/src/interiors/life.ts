@@ -496,6 +496,8 @@ const WALK_V = 1.3,
 /** A code, a switch or a sum that belongs to its own pose: these do not blend. */
 const UNBLENDED = new Set<string>(["held", "heldTilt", "expr", "cig", "cigPuff", "rest", "restArms"]);
 const BLENDED = NUMERIC_POSE_KEYS.filter((k) => !UNBLENDED.has(k));
+/** How much of the way to its new pose a player's body goes in a frame. */
+export const POSE_EASE = 0.35;
 type Mood = "dance" | "clap" | "wait";
 type Moving = "still" | "waving" | "walking";
 const movingNow = (w: CrowdWalk | undefined, t: number): Moving => (!w ? "still" : w.out && t - w.t0 < WAVE_T ? "waving" : "walking");
@@ -564,6 +566,7 @@ export class InteriorLife {
   pFight: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look) => boolean) | null = null;
   private gd = { x: 0, y: 0, z: 0, yaw: 0 };
   private pPose = newPose();
+  private pAside = 0;
   readonly pDrawn = { x: 0, y: 0, z: 0, yaw: 0 };
   readonly pHead = new THREE.Vector3();
   get playerPose(): Pose {
@@ -1158,7 +1161,7 @@ export class InteriorLife {
       const v = targetPose[k];
       const current = curPose[k];
       // held = which thing is in the hand (a code, not a quantity): never blended
-      if (typeof v === "number" && typeof current === "number" && k !== "held") curPose[k] = snap ? v : current + (v - current) * 0.35;
+      if (typeof v === "number" && typeof current === "number" && k !== "held") curPose[k] = snap ? v : current + (v - current) * POSE_EASE;
     }
     curPose.held = targetPose.held;
     cur.poles = tgt.poles;
@@ -1196,12 +1199,12 @@ export class InteriorLife {
     let ry = y,
       rx = x,
       rz = z,
-      ryaw = yaw;
+      ryaw = yaw,
+      aside = 0;
     const drunk = intox / 100;
     if (anim === "dance") {
       dancePose(p, steps, 0.7, OWN_DANCES[Math.floor(at / 3) % 3]);
-      rx += Math.cos(yaw) * danceSway() * this.pLook.scale;
-      rz -= Math.sin(yaw) * danceSway() * this.pLook.scale;
+      aside = danceSway() * this.pLook.scale;
     } else if (anim === "sing") {
       idlePose(p, t, 0, 1);
       p.shR = 1.3;
@@ -1286,6 +1289,9 @@ export class InteriorLife {
       ryaw = d.yaw;
     }
     this.blendPose(p, snap);
+    this.pAside += (aside - this.pAside) * POSE_EASE;
+    rx += Math.cos(ryaw) * this.pAside;
+    rz -= Math.sin(ryaw) * this.pAside;
     this.pDrawn.x = rx;
     this.pDrawn.y = ry;
     this.pDrawn.z = rz;

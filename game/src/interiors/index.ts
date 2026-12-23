@@ -36,7 +36,7 @@ import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type Interio
 import { pointReach } from "./counterFaces";
 import { BENCH_BUILDER } from "./knots";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
-import { InteriorLife, fullBodyRange, sitForward, sitOn } from "./life";
+import { InteriorLife, POSE_EASE, fullBodyRange, sitForward, sitOn } from "./life";
 import { DanceClock, dancePose, danceSway, handsUp, OWN_DANCES, SILENT_BPM } from "./dance";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
@@ -263,6 +263,8 @@ export class InteriorSystem {
       hidden: boolean;
       name: NameBox;
       shown: number;
+      /** metres to the right of their spot, while dancing */
+      aside: number;
       carrier?: { pose: Pose; phase: number; x: number; z: number };
     }
   >();
@@ -1408,8 +1410,8 @@ export class InteriorSystem {
       if (!this.fightErr) console.error("[barfight]", err);
       this.fightErr = true;
     }
-    const steps = this.danceClock.tick(songBar, dt);
-    this.life.update(t, beat, steps, live ? handsUp(songBar) : 0);
+    const steps = this.danceClock.tick(songBar, dt, (live && audio.musicBpm()) || SILENT_BPM, live ? handsUp(songBar) : 0);
+    this.life.update(t, beat, steps, this.danceClock.up);
     const seat = it.seat >= 0 ? e.lay.seats[it.seat] : null;
     const p = s.player;
     const pl = this.o.playerLook?.();
@@ -1661,6 +1663,7 @@ export class InteriorSystem {
           hidden: false,
           name: newNameBox(),
           shown: 1,
+          aside: 0,
         };
         this.remotePoses.set(r.id, rp);
         this.scene.add(rp.tag);
@@ -1696,6 +1699,7 @@ export class InteriorSystem {
       } else {
         idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 0, r.id);
       }
+      aside = rp.aside += (aside - rp.aside) * POSE_EASE;
       let cx = c.x - Math.sin(c.yaw) * forward + Math.cos(c.yaw) * aside,
         cz = c.z - Math.cos(c.yaw) * forward - Math.sin(c.yaw) * aside;
       if (c.flags & NF.plunge) {

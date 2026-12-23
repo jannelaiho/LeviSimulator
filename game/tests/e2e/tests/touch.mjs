@@ -170,6 +170,8 @@ try {
 
   await page.evaluate(() => {
     const L = window.__levi;
+    // the UFO and the Yeti come by the clock and by chance, and add a held photo to E
+    L.ufo.canPhoto = L.yeti.canPhoto = () => false;
     const c = L.drive.takeables().filter((t) => t.kind === "car")[0];
     L.commands.push({ type: "teleport", x: c.x + 2, z: c.z });
     L.commands.push({ type: "drive", cmd: { a: "enterProp", propId: c.id, kind: "car", x: c.x, z: c.z, yaw: c.yaw + Math.PI, color: c.color } });

@@ -71,7 +71,7 @@ tools/review-pr.sh post N --repo "$REPO" --review-file PATH --confirm
 tools/ship-pr.sh N --confirm
 ```
 
-`tools/open-pr.sh --merge-main` merges main into a branch instead of rebasing it. A rerun that only changes the title or description leaves the branch alone, also when it is behind main; add `--merge-main` to take main in as well. `ship-pr.sh` uses it on `claude/…` branches, which may not be force-pushed, and says whether the patch stayed the same.
+`tools/open-pr.sh --merge-main` merges main into a branch instead of rebasing it, and joins a clash in import lines alone by itself, which needs no new review. A rerun that only changes the title or description leaves the branch alone, also when it is behind main; add `--merge-main` to take main in as well. `ship-pr.sh` uses it on `claude/…` branches, which may not be force-pushed, and says whether the patch stayed the same.
 
 ## What a pull request must say
 

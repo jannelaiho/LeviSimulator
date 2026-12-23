@@ -54,7 +54,7 @@ case "$*" in
   'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end') echo open ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo "$TEST_HEAD" ;;
   'api repos/upstream/project/commits/'*'/check-runs?check_name=T0&filter=all&per_page=100')
-    echo '{"check_runs":[{"id":1,"name":"T0","status":"completed","conclusion":"success","app":{"slug":"github-actions"},"html_url":"https://example.invalid/t0"}]}' ;;
+    jq -n --arg c "${TEST_T0:-success}" '{check_runs: (if $c == "none" then [] else [{id: 1, name: "T0", status: "completed", conclusion: $c, app: {slug: "github-actions"}, html_url: "https://example.invalid/t0"}] end)}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF
@@ -355,6 +355,58 @@ status=$(run_merge --rebased-after-review)
 test "$status" = 3
 grep -Fq 'the head changed after the review; post a delta review' "$tmp/output"
 union_head 'a\nfeature\nmain\nz\n'
+
+# A clash in import lines keeps the review and the record when the head holds the joined lines and nothing else, and T0 passed on it.
+mkdir "$tmp/repo/src"
+printf 'import { x } from "./x";\n\nexport const a = 1;\nexport const b = 1;\nexport const c = 1;\n' >"$tmp/repo/src/a.ts"
+git -C "$tmp/repo" add -A
+git -C "$tmp/repo" commit -q -m "imports"
+git -C "$tmp/worktree" reset -q --hard "$(git -C "$tmp/repo" rev-parse HEAD)"
+printf 'import { x } from "./x";\nimport { f } from "./f";\n\nexport const a = 1;\nexport const b = 1;\nexport const c = f;\n' >"$tmp/worktree/src/a.ts"
+git -C "$tmp/worktree" commit -q -am "feature import"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+printf 'import { x } from "./x";\nimport { m } from "./m";\n\nexport const a = m;\nexport const b = 1;\nexport const c = 1;\n' >"$tmp/repo/src/a.ts"
+git -C "$tmp/repo" commit -q -am "main import"
+main=$(git -C "$tmp/repo" rev-parse HEAD)
+git -C "$tmp/repo" update-ref refs/remotes/origin/main "$main"
+export TEST_REVIEWED="$reviewed" TEST_MAIN="$main"
+import_head() {
+  git -C "$tmp/worktree" reset -q --hard "$reviewed"
+  git -C "$tmp/worktree" merge -q --no-commit "$main" >/dev/null 2>&1 || true
+  printf "$1" >"$tmp/worktree/src/a.ts"
+  git -C "$tmp/worktree" commit -q -am "merge main"
+  TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+}
+names='import { x } from "./x";\nimport { m } from "./m";\nimport { f } from "./f";\n'
+import_code='\nexport const a = m;\nexport const b = 1;\nexport const c = f;\n'
+import_head "$names$import_code"
+status=$(run_merge --rebased-after-review)
+reached_merge
+status=$(run_tested --tested-sha "$reviewed")
+reached_merge
+status=$(TEST_T0=none T0_APPEAR_SECONDS=0 run_merge --rebased-after-review)
+test "$status" = 3
+grep -Fq "only with a passed T0 check on $TEST_HEAD" "$tmp/output"
+status=$(TEST_T0=none T0_APPEAR_SECONDS=0 run_tested --tested-sha "$reviewed")
+test "$status" = 3
+grep -Fq "only with a passed T0 check on $TEST_HEAD" "$tmp/output"
+for other in "$names"'import "./evil";\n'"$import_code" "$names"'\nexport const a = m;\nexport const b = 2;\nexport const c = f;\n' \
+  'import { x } from "./x";\nimport { f } from "./f";\n'"$import_code"; do
+  import_head "$other"
+  status=$(run_merge --rebased-after-review)
+  test "$status" = 3
+  grep -Fq 'the reviewed patch conflicts with the new base' "$tmp/output"
+  status=$(run_tested --tested-sha "$reviewed")
+  test "$status" = 3
+  grep -Fq "the head changed after test:pr passed on $reviewed" "$tmp/output"
+done
+import_head "$names$import_code"
+echo 'beside it' >>"$tmp/worktree/example.ts"
+git -C "$tmp/worktree" commit -q -am "another file"
+TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+status=$(run_merge --rebased-after-review)
+test "$status" = 3
+import_head "$names$import_code"
 
 # Only HTTP 405, 409 and 422 on the squash request are refusals; anything else is an error.
 for code in 405 409 422; do

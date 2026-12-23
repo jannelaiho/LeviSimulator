@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -19,7 +19,8 @@ its tests run, as do tests that read whole folders and all types, lint and tools
 A test or check that also fails on MAIN_SHA alone is not the branch's fault: it is named and does not count, unless the
 branch changes the dependencies (main alone is then not tried, and every failure counts).
 Nothing runs when the branch holds MAIN_SHA already, or when either side changed only documents.
-Exit codes: 0 fine, 3 the merge conflicts or would break main (the output names the files), 2 it could not be checked.
+Exit codes: 0 fine, 3 the merge conflicts or would break main (the output names the files), 4 it conflicts only in import lines, which
+tools/open-pr.sh --merge-main joins, 2 it could not be checked.
 Both commits must be in this checkout. The branch's code runs here, so never give it a fork's commit.`;
 
 const DOCUMENT = /\.md$|^docs\/|^\.claude\/skills\//;
@@ -136,11 +137,13 @@ async function main(argv) {
 
   let tree;
   try {
-    tree = git("merge-tree", "--write-tree", "--name-only", "--no-messages", mainSha, headSha);
+    tree = git("-c", "core.quotePath=false", "merge-tree", "--write-tree", "--name-only", "--no-messages", mainSha, headSha);
   } catch (e) {
     if (e.status !== 1) throw e;
-    say(`the branch conflicts with the newest main in:\n${[...new Set(lines(e.stdout).slice(1))].map((f) => `  ${f}`).join("\n")}`);
-    return 3;
+    const files = [...new Set(lines(e.stdout).slice(1))];
+    const { status } = spawnSync(process.execPath, [path.join(import.meta.dirname, "merge-imports.mjs"), root, base, mainSha, headSha, ...files]);
+    say(`the branch conflicts with the newest main${status === 0 ? ", only in import lines," : ""} in:\n${files.map((f) => `  ${f}`).join("\n")}`);
+    return status === 0 ? 4 : 3;
   }
   const changed = (from, to) => lines(git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", from, to));
   const ours = changed(base, headSha);

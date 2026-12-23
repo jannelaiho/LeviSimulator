@@ -68,14 +68,22 @@ reviews() {
 order() {
   local expected=$1 message=$2 status=0
   (cd "${DIR:-.}" && "$root/tools/merge-order.sh" --repo up/project ${PR:+--pr "$PR"}) >"$tmp/output" 2>&1 || status=$?
-  if [[ $status -ne $expected ]] || { [ -n "$message" ] && ! grep -Fq -- "$message" "$tmp/output"; } || { [ -z "$message" ] && [ -s "$tmp/output" ]; } || [ -n "$(git for-each-ref refs/merge-order)" ]; then
+  if [[ $status -ne $expected ]] || { [ -n "$message" ] && ! grep -Fq -- "$message" "$tmp/output"; } || { [ -z "$message" ] && grep -Eqv '^merge-order: note: |^  https://' "$tmp/output"; } || [ -n "$(git for-each-ref refs/merge-order)" ]; then
     cat "$tmp/output" >&2
     printf 'FAIL merge-order: expected %s with "%s", got %s\n' "$expected" "$message" "$status" >&2
     exit 1
   fi
 }
 
+# Without a clean review of its own it is told of the others without one, once each; test:pr comes after the review.
+order 0 'none has a clean review yet'
+grep -Fxq '  https://github.com/up/project/pull/1: list.ts' "$tmp/output"
+grep -Fxq '  https://github.com/up/project/pull/2: list.ts' "$tmp/output"
+[ "$(grep -c '^  https://' "$tmp/output")" = 2 ]
+reviews 9 09:30 'no blocking findings'
 order 0 ''
+[ ! -s "$tmp/output" ]
+rm "$REVIEWS/9"
 reviews 1 10:00 'no blocking findings'
 reviews 3 09:00 'no blocking findings'
 order 3 'https://github.com/up/project/pull/1 goes first (reviewed clean at 2026-12-22T10:00:00Z)'
@@ -121,6 +129,7 @@ PR=8 order 0 'pull request 8 is not an open one on main from a branch of up/proj
 handoff() { "$root/tools/review-pr.sh" handoff 9 --repo up/project >"$tmp/handoff" 2>"$tmp/output"; }
 handoff
 grep -Fq 'pull/1 goes first' "$tmp/output"
+grep -Fxq '  https://github.com/up/project/pull/2: list.ts' "$tmp/output"
 grep -Fxq '  list.ts' "$tmp/output"
 grep -Fq 'settle this before the review' "$tmp/output"
 grep -Fq 'Initial independent review of abcdef1234567' "$tmp/handoff"
@@ -370,6 +379,53 @@ reviews 9 08:30 'no blocking findings'
 DOWN_AT=pulls/3/reviews order 3 'pull/1 goes first'
 ! grep -Fq 'could not tell' "$tmp/output" || exit 1
 rm "$REVIEWS/9"
+chain 's/line8\./MINE/'
+
+# A conflict in import lines alone makes nobody wait, wherever the script is started and however it is named.
+git checkout -q --detach "$base"
+printf 'import { x } from "./x";\n\nexport const a = x;\n' >game/imports.ts
+git add -A && git commit -q -m imports
+chain_base=$base
+base=$(git rev-parse HEAD)
+git push -q "$hub" "$base:refs/heads/main"
+saved=$(git --git-dir="$hub" for-each-ref --format='update %(refname) %(objectname)' refs/pull)
+imports() {
+  git checkout -q "${@:3}" "$base"
+  sed -i.bak "$2" game/imports.ts && rm game/imports.ts.bak
+  git commit -q -am "$1"
+}
+name() { echo "1a\\
+import { $1 } from \"./$1\";"; }
+imports 'pull 1' "$(name one)" --detach
+git -c push.negotiate=false push -q -f "$hub" HEAD:refs/pull/1/head
+git push -q "$hub" --delete refs/pull/2/head refs/pull/3/head
+imports mine "$(name mine)" -B mine
+joined='pull/1 was reviewed first and conflicts with this one in import lines, which stops no test run'
+order 0 "$joined"
+grep -Fxq '  game/imports.ts' "$tmp/output"
+DIR=game order 0 "$joined"
+(cd game && ln -s "$root/tools" ../linked && sh ../linked/merge-order.sh --repo up/project) >"$tmp/output" 2>&1
+rm linked
+grep -Fq "$joined" "$tmp/output"
+git push -q "$hub" "$(git --git-dir="$hub" rev-parse refs/pull/1/head):refs/heads/main"
+order 0 'warning: this branch conflicts with main in import lines'
+git push -q -f "$hub" "$base:refs/heads/main"
+sed -i.bak 's/b/MINE/' notes.md && rm notes.md.bak && git commit -q -am notes
+git checkout -q --detach "$(git --git-dir="$hub" rev-parse refs/pull/1/head)"
+sed -i.bak 's/b/ONE/' notes.md && rm notes.md.bak && git commit -q -am notes
+git -c push.negotiate=false push -q -f "$hub" HEAD:refs/pull/1/head
+git checkout -q mine
+order 0 'conflicts with this one in documents and import lines'
+sed -i.bak 's/a = x/a = -x/' game/imports.ts && rm game/imports.ts.bak && git commit -q -am code
+order 0 'conflicts with this one in documents and import lines'
+git checkout -q --detach "$(git --git-dir="$hub" rev-parse refs/pull/1/head)"
+sed -i.bak 's/a = x/a = 1/' game/imports.ts && rm game/imports.ts.bak && git commit -q -am code
+git -c push.negotiate=false push -q -f "$hub" HEAD:refs/pull/1/head
+git checkout -q mine
+order 3 'pull/1 goes first'
+printf '%s\n' "$saved" | git --git-dir="$hub" update-ref --stdin
+base=$chain_base
+git push -q -f "$hub" "$base:refs/heads/main"
 chain 's/line8\./MINE/'
 
 # When it cannot be told whether the first one waits, it goes first.

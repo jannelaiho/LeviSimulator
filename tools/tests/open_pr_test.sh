@@ -171,6 +171,32 @@ grep -Fq 'ctx.txt' "$tmp/out"
 [[ $(git rev-parse HEAD) = "$before" && ! -f .git/MERGE_HEAD && -z $(git status --porcelain) ]] ||
   { echo 'FAIL a conflicting --merge-main was left behind' >&2; exit 1; }
 
+# A clash in import lines alone is joined and committed as the person; one in another file beside it still aborts.
+start=$before
+main_before=$(git -C "$tmp/other" rev-parse HEAD)
+g commit -q --allow-empty -m 'chore: start' && printf 'import { x } from "./x";\nimport { f } from "./f";\n\nexport const a = f;\n' >imp.ts && g add imp.ts
+g commit -qm 'feat: import'
+(cd "$tmp/other" && g reset -q --hard HEAD~1 && printf 'import { x } from "./x";\nimport { m } from "./m";\n\nexport const b = m;\n' >imp.ts && g add imp.ts && g commit -qm 'feat: both added' && g push -q -f origin m:main)
+before=$(git rev-parse HEAD)
+GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid run 2 --merge-main
+[[ $(git rev-parse HEAD) = "$before" && -z $(git status --porcelain) ]]
+g reset -q --hard "$start"
+(cd "$tmp/other" && g reset -q --hard HEAD~1 && printf 'import { x } from "./x";\n\nexport const a = x;\n' >imp.ts && g add imp.ts && g commit -qm 'feat: imports' && g push -q -f origin m:main)
+GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid run 0 --merge-main
+printf 'import { x } from "./x";\nimport { f } from "./f";\n\nexport const a = x;\n' >imp.ts && g commit -qam 'feat: import'
+(cd "$tmp/other" && printf 'import { x } from "./x";\nimport { m } from "./m";\n\nexport const a = x;\n' >imp.ts && g commit -qam 'feat: other import' && g push -q -f origin m:main)
+before=$(git rev-parse HEAD)
+mkdir -p game
+(cd game && GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid run 0 --merge-main)
+grep -Fq 'joined the import lines of both sides' "$tmp/out"
+grep -Fxq '  imp.ts' "$tmp/out"
+printf 'import { x } from "./x";\nimport { m } from "./m";\nimport { f } from "./f";\n\nexport const a = x;\n' | diff - imp.ts
+[[ $(git rev-parse HEAD^1) = "$before" && $(git cat-file -p HEAD | grep -c '^parent') = 2 && ! -f .git/MERGE_HEAD && -z $(git status --porcelain) ]]
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]]
+g reset -q --hard "$start"
+(cd "$tmp/other" && g reset -q --hard "$main_before" && g push -q -f origin m:main)
+g push -q -f origin feature
+
 # A new description alone leaves a branch that is behind as it is; asking for the merge, or a conflict, does not.
 (cd "$tmp/other" && g reset -q --hard HEAD~1 && printf 'y\n' >behind.txt && g add behind.txt && g commit -qm 'chore: behind' && g push -q -f origin m:main)
 export GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid

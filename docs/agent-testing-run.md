@@ -16,8 +16,9 @@ Headless browsers are heavy on this game, and several agents may share one machi
   three clients in that one browser. Always close it, and check nothing of yours is left running.
 - Test a frozen build (`npx vite build --bypass-lock --outDir <your own directory>`), never a hot-reloading dev server and
   never another checkout's `dist`.
-- To stop a `npx vite preview` you started, kill the node process it spawned (find it with `pgrep -P <npx pid>`),
-  not the `npx` wrapper: the wrapper dies and the server keeps the port.
+- Start a server you will have to stop with `node` itself, from `game/`, so that `kill $!` stops it:
+  `node node_modules/vite/bin/vite.js preview …` or `node node_modules/wrangler/bin/wrangler.js dev …`. Killing the
+  `npx` wrapper of `vite preview` or `wrangler dev` leaves the server on its port, and the next try talks to the old one.
 - To compare two builds, give each its own server. A second `npx vite preview` refuses to start without
   `--bypass-lock`: `npx vite preview --outDir <the other build> --host 127.0.0.1 --port <another port> --strictPort --bypass-lock` (without `--host` a Mac listens on IPv6 only, and `127.0.0.1` is refused).
 - Prove logic with a unit test where that shows the same thing.

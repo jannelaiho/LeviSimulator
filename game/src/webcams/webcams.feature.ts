@@ -1,4 +1,5 @@
 import { defineFeature } from "../features/context";
+import { allBeastsHere, loadOtherBeasts } from "../npc/beast/data";
 import { webcamsOf } from "./cams";
 import { camFromPath } from "./names";
 import { Webcams } from "./webcams";
@@ -26,7 +27,10 @@ export default defineFeature("webcams", {
       heightAt: (x, z) => ctx.world.heightAt(x, z),
       state: ctx.state,
       commands: ctx.commands,
-      leaveTitle: () => title.hide(),
+      leaveTitle: () => {
+        title.hide();
+        void loadOtherBeasts().catch(() => {});
+      },
       backToTitle: () => {
         title.show();
         profiles.toTitle();
@@ -35,7 +39,7 @@ export default defineFeature("webcams", {
     profiles.addTitleLink("KeyC", "C", "Watch the slope webcams", () => {
       if (!ctx.playing()) cams.open();
     });
-    ctx.onWorldLive(() => cams.active);
+    ctx.onWorldLive(() => cams.active && allBeastsHere());
     let linked = camFromPath(location.pathname);
     ctx.onFrame("afterVehicles", (f) => {
       if (linked && !ctx.playing()) {

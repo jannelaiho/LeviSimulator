@@ -25,6 +25,7 @@ export const loadIntro = (): IntroModule =>
 /** Nobody sets out before every animal has its body: usually they are here long before, on a slow line it shows. */
 const waitForAnimals = async (g: Game): Promise<boolean> => {
   const { run } = g;
+  g.title.hide(); // its keys could pick another character for this trip, or start a second try under the error
   const screen = new LoadingScreen("Waking the animals…");
   run.introPlaying = true;
   try {

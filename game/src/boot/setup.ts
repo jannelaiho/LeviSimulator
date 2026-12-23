@@ -104,6 +104,7 @@ export async function bootCore(g: Game): Promise<void> {
       g.run.acc = TICK;
     },
     playing: () => g.run.playing,
+    held: () => g.run.introPlaying,
     // Phones keep their memory for what is drawn: the first picture builds just that, behind the loading screen.
     warm: () => (TOUCH ? Promise.resolve() : g.gfx.warm(scene, camera)),
   });

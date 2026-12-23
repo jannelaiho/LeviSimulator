@@ -512,7 +512,9 @@ function pointOffered({ x, z, kind }) {
   const L = window.__levi;
   const t = L.interiors.focus?.room === L.state.interior?.id ? L.interiors.focus.t : null;
   if (t?.kind !== "point" || t.p.kind !== kind || t.p.x !== x || t.p.z !== z) return false;
-  return ["interior", "barfight:chair"].includes(window.__leviAction().offered);
+  const { offered } = window.__leviAction();
+  if (offered !== "barfight:chair") return offered === "interior";
+  return !L.interiors.fight.fighting && L.interiors.bar.prompt(L.state) === null;
 }
 
 /**

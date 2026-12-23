@@ -59,6 +59,26 @@ function bil(d: Uint8Array, res: number, stride: number, c: number, x: number, z
   return (a + (b - a) * fz) / 255;
 }
 
+/** All four channels of the surface mask at one point, each as `bil` gives it. */
+const SURF = new Float64Array(4);
+function readSurf(m: Masks, x: number, z: number): void {
+  const { surf, sRes, half } = m;
+  let gx = ((x + half) / (2 * half)) * sRes - 0.5;
+  let gz = ((z + half) / (2 * half)) * sRes - 0.5;
+  gx = gx < 0 ? 0 : gx > sRes - 1.001 ? sRes - 1.001 : gx;
+  gz = gz < 0 ? 0 : gz > sRes - 1.001 ? sRes - 1.001 : gz;
+  const ix = gx | 0,
+    iz = gz | 0,
+    fx = gx - ix,
+    fz = gz - iz;
+  const row = sRes * 4;
+  for (let c = 0, i = (iz * sRes + ix) * 4; c < 4; c++, i++) {
+    const a = surf[i] + (surf[i + 4] - surf[i]) * fx;
+    const b = surf[i + row] + (surf[i + row + 4] - surf[i + row]) * fx;
+    SURF[c] = (a + (b - a) * fz) / 255;
+  }
+}
+
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 function vnoise(x: number, z: number): number {
@@ -87,10 +107,11 @@ const lakeShare = (m: NonNullable<typeof M>, x: number, z: number): number => sm
 export function snowSoftness(x: number, z: number): number {
   const m = M;
   if (!m) return 0.5;
-  const r = bil(m.surf, m.sRes, 4, 0, x, z, m.half, true) * 2 - 1;
-  const g = bil(m.surf, m.sRes, 4, 1, x, z, m.half, true) * 2 - 1;
-  const road = smoothstep(0, 0.14, bil(m.surf, m.sRes, 4, 2, x, z, m.half, true));
-  const path = smoothstep(0, 0.3, bil(m.surf, m.sRes, 4, 3, x, z, m.half, true));
+  readSurf(m, x, z);
+  const r = SURF[0] * 2 - 1;
+  const g = SURF[1] * 2 - 1;
+  const road = smoothstep(0, 0.14, SURF[2]);
+  const path = smoothstep(0, 0.3, SURF[3]);
   const pcov = smoothstep(0.45, 0.6, Math.hypot(r, g));
   const lake = lakeShare(m, x, z);
   const yard = smoothstep(0.08, 0.45, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));

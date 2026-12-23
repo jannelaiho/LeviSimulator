@@ -1,13 +1,13 @@
 import { build } from "./helpers/build.mjs";
 import { installBeasts } from "./helpers/beasts.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { buildWorld, bundleWorld, ROOT } from "./helpers/world.mjs";
+import { ROOT } from "./helpers/world.mjs";
+import { readVillage } from "./helpers/village.mjs";
 
 installBrowserStubs();
 /** what the player whose turn it is has saved: everybody has a browser of their own */
 let kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
-const W = await bundleWorld();
 const out = await build({
   stdin: {
     contents: `
@@ -43,7 +43,7 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const { world, places: P } = buildWorld(W);
+const { world, places: P } = await readVillage();
 const DT = 1 / 30;
 /** a world day as online, whose start in minutes is past what the relay carries */
 const DAY = 624_300;

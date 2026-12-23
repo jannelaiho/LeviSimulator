@@ -6,7 +6,7 @@ import { CALF_COAT, MOOSE_COAT, moosePose, mooseWears, type MooseMood, mooseStri
 import { newBeastPose } from "./beast/pose";
 import { bendInto, followBend, type Bend } from "./beast/bend";
 import type { World } from "../types";
-import { lodFor, unseen, type Body, type BodyReact, type Ctx } from "./common";
+import { lodAhead, unseen, type Body, type BodyReact, type Ctx } from "./common";
 import type { PlayerHit } from "./fight";
 import { angDiff, clamp, Rng } from "./rng";
 import { forestRegistry } from "../world/trees";
@@ -1356,7 +1356,7 @@ export class MooseHerd {
     MOOSE_BLIPS.length = 0;
     this.batch.begin();
     for (const m of this.drawn) {
-      m.shown = m.active && lodFor(c, m.x, m.y, m.z, 450) >= 0;
+      m.shown = m.active && lodAhead(c, m.x, m.y, m.z, 450) >= 0;
       if (!m.shown) continue;
       const dp = Math.hypot(m.x - c.px, m.z - c.pz);
       if (dp < 70 && m.state !== "killed") {
@@ -1369,7 +1369,7 @@ export class MooseHerd {
         m.sighted = true;
         if (!m.calf) this.onEvent?.("sight", m);
       }
-      this.draw(c, m);
+      if (!c.outOfView) this.draw(c, m);
     }
     this.batch.end();
   }

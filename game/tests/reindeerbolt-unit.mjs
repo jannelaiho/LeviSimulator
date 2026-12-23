@@ -1,11 +1,11 @@
 import { build } from "./helpers/build.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { buildWorld, bundleWorld, ROOT } from "./helpers/world.mjs";
+import { ROOT } from "./helpers/world.mjs";
+import { readVillage } from "./helpers/village.mjs";
 
 installBrowserStubs();
 const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
-const W = await bundleWorld();
 const out = await build({
   stdin: {
     contents: `
@@ -45,7 +45,7 @@ const DT = 1 / 30;
 const WINDOW = M.realSecs(M.BOLT_TO - M.BOLT_FROM);
 const homeOf = (o) => Math.hypot(o.s - HOME.s, o.l - HOME.l);
 
-const { world, places: P } = buildWorld(W);
+const { world, places: P } = await readVillage();
 const f = new M.FieldFrame(P.field);
 const back = [f.s(f.x(37, 24), f.z(37, 24)), f.l(f.x(37, 24), f.z(37, 24))];
 ok(Math.abs(back[0] - 37) < 1e-6 && Math.abs(back[1] - 24) < 1e-6, "field coordinates turn into world ones and back");

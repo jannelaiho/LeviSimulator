@@ -1,5 +1,6 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { buildWorld, bundleWorld } from "./helpers/world.mjs";
+import { bundleWorld } from "./helpers/world.mjs";
+import { readVillage } from "./helpers/village.mjs";
 
 installBrowserStubs({ noisyPixels: true });
 const M = await bundleWorld(`
@@ -13,7 +14,7 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const { q, props } = buildWorld(M);
+const { q, props } = await readVillage();
 const CAR_ROADS = new Set(["main", "street", "service", "track"]);
 const place = {
   carRoadEdge: (x, z) => q.nearestRoad(x, z, -1, CAR_ROADS)?.edge ?? Infinity,

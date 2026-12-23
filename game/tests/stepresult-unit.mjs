@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { looksOf, pausedLine } from "./e2e/helpers/playerLooks.mjs";
-import { formatResult, stepRunner } from "./e2e/helpers/stepResult.mjs";
+import { shiftedClock } from "./e2e/helpers/shiftedClock.mjs";
+import { dateTogether } from "./e2e/lib.mjs";
+import { formatResult, pageFaults, stepLimit, stepRunner } from "./e2e/helpers/stepResult.mjs";
 
 const picture = Buffer.alloc(214 * 1024, 7);
 assert.equal(formatResult(picture), '"[picture, 214 kB]"');
@@ -14,7 +18,7 @@ assert.deepEqual(JSON.parse(formatResult({ a: [1, 2] })), { a: [1, 2] });
 
 // tools/run-e2e.sh --players starts a copy of players.mjs from a folder beside helpers/, so its imports must resolve there
 const players = readFileSync(new URL("./e2e/helpers/players.mjs", import.meta.url), "utf8");
-for (const [, path] of players.matchAll(/ from "(\.[^"]+)";/g)) assert.ok(existsSync(new URL(path, new URL("./e2e/copy/", import.meta.url))), path);
+for (const [, from] of players.matchAll(/ from "(\.[^"]+)";/g)) assert.ok(existsSync(new URL(from, new URL("./e2e/copy/", import.meta.url))), from);
 const reports = [];
 const runStep = stepRunner((name, text) => reports.push([name, text]));
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -77,5 +81,41 @@ assert.deepEqual(looksOf("desktop,", 2, "phone"), [
 assert.equal(looksOf("", 3, "phone").length, 3);
 assert.throws(() => looksOf("phone", 2), /names 1 players, the run has 2/);
 assert.throws(() => looksOf("kunta&x=1", 1), /not a screen or a style/);
+
+const faults = pageFaults();
+faults.add("A", "warning", "[events] hook dropped TypeError: x is undefined\n    at frame");
+faults.add("A", "warning", "[events] hook dropped TypeError: x is undefined\n    at later");
+faults.add("B", "log", "Error: only logged");
+faults.add("B", "warning", "a warning with no fault");
+faults.add("B", "pageerror", "boom");
+assert.equal(faults.take(), "PAGE A: [events] hook dropped TypeError: x is undefined\nPAGE B: boom");
+assert.equal(faults.take(), null);
+
+const limit = stepLimit(20);
+assert.equal(
+  await limit.run(
+    "quick",
+    soon(1).then(() => 3),
+  ),
+  3,
+);
+assert.equal(limit.line(), null);
+let end;
+await assert.rejects(limit.run("slow", new Promise((r) => (end = r))), /took more than/);
+assert.match(limit.line(), /still running after its time limit: slow\./);
+end();
+await soon(1);
+assert.equal(limit.line(), null);
+
+const clockFile = path.join(mkdtempSync(path.join(tmpdir(), "levi-clock-")), "clock");
+writeFileSync(clockFile, "0\n");
+const clock = shiftedClock(clockFile);
+await assert.rejects(clock.set("not a time", []), /not a time/);
+await assert.rejects(clock.set(new Date(Date.now() - 86_400_000).toISOString(), []), /behind the clock/);
+await assert.rejects(clock.set(new Date(Date.now() + 3 * 86_400_000).toISOString(), []), /too far to step through.*reload: true/);
+assert.equal(readFileSync(clockFile, "utf8"), "0\n", "a refused jump moves nothing");
+
+await assert.rejects(dateTogether([{ evaluate: async () => false }], "2026-12-31T23:59:00"), /cannot read/);
+await dateTogether([{ evaluate: async () => true }], "2026-12-31T23:59");
 
 console.log("step result unit: ALL OK");

@@ -10,7 +10,7 @@ import * as lib from "../lib.mjs";
 import { firefoxOptions } from "../helpers/firefox.mjs";
 import { shiftedClock } from "../helpers/shiftedClock.mjs";
 import { looksOf, pausedLine } from "../helpers/playerLooks.mjs";
-import { stepRunner } from "../helpers/stepResult.mjs";
+import { pageFaults, stepLimit, stepRunner } from "../helpers/stepResult.mjs";
 import { openVersions } from "../helpers/versions.mjs";
 
 const IDLE_MS = 30 * 60_000;
@@ -42,13 +42,8 @@ const report = (name, text) => {
   renameSync(`${outFile(name)}.part`, outFile(name));
   console.log(`players: ${name}: ${text}`);
 };
-const timed = (step) => {
-  let timer;
-  const late = new Promise((_, no) => {
-    timer = setTimeout(() => no(new Error("the step took more than 10 minutes")), STEP_MS);
-  });
-  return Promise.race([step, late]).finally(() => clearTimeout(timer));
-};
+const limit = stepLimit(STEP_MS);
+const faults = pageFaults();
 const run = (command, args, env) => promisify(execFile)(command, args, { cwd: game, env: { ...process.env, ...env }, maxBuffer: 1 << 26 });
 const served = () =>
   fetch(`${lib.BASE}/`, { signal: AbortSignal.timeout(5000) })
@@ -108,6 +103,9 @@ try {
     await shifted?.install(context);
     const page = lib.watchErrors(await context.newPage());
     if (mix) await mix.front(page, version);
+    const who = "ABCD"[players.length] ?? `player ${players.length + 1}`;
+    page.on("console", (m) => faults.add(who, m.type(), m.text()));
+    page.on("pageerror", (e) => faults.add(who, "pageerror", String(e)));
     players.push(await lib.startQuiet(page, { online: true, query: style ? `${query}&style=${style}` : query }));
     const shown = style && (await page.evaluate(() => document.documentElement.dataset.art ?? "today"));
     if (style && shown !== style) throw new Error(`--as: asked for the style ${style}, the game shows ${shown}`);
@@ -184,11 +182,12 @@ try {
       await runStep(
         name,
         async () => {
+          faults.take();
           const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
           const [A, B, C, D] = players;
-          return timed(step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
+          return limit.run(name, step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
         },
-        () => pausedLine(players),
+        async () => [await pausedLine(players), limit.line(), faults.take()].filter(Boolean).join("\n") || null,
       );
       lastStep = Date.now();
     }

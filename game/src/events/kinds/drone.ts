@@ -13,7 +13,7 @@ const DARK_DEG = 4;
 registerKind({
   kind: "drone",
   inToday: false,
-  alert: { title: "Drone light show", text: "The evening drone show is on above the village square", at: true },
+  alert: { title: "Drone light show", text: "The evening drone show is on, best seen from the village square", at: true },
   plan: ({ day, P, add, rnd }) => {
     if (day >= 2 && rnd("drone") < 0.25) {
       const d0 = onceDark(season().sun, 18 + Math.floor(rnd("drone", 1) * 8) * 0.5, DARK_DEG, 23.5);
@@ -21,7 +21,7 @@ registerKind({
         "drone",
         "🛸",
         "Drone light show",
-        "above the village square",
+        "beside the village square",
         "one drone is about to glitch: catch it when it lands (E)",
         P.square,
         d0,

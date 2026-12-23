@@ -18,6 +18,7 @@ export default defineFeature("season", {
       extras: ctx.npcs.extras as ((c: unknown) => void)[],
       achieve: (s, k) => events.rules.achieve(s, k),
       replan: () => events.rules.clearPlans(),
+      villageShow: (now) => !!events.rules.active(now, "fireworks"),
       wheels: ctx.get("wheels"),
       hands: ctx.get("hands").local,
       net: ctx.get("net"),

@@ -1,7 +1,7 @@
 import { loadRoom, standRoom } from "./helpers/room.mjs";
 
-const { Room, HeldSlots, ROOM_CAP, PROTO } = await loadRoom(
-  `export { HeldSlots } from "./src/net/resume.ts"; export { ROOM_CAP, PROTO } from "./src/net/protocol.ts";`,
+const { Room, HeldSlots, ROOM_CAP, PROTO, SERVER_FX, FX_INVITE_EXCEPT } = await loadRoom(
+  `export { HeldSlots } from "./src/net/resume.ts"; export { ROOM_CAP, PROTO, SERVER_FX, FX_INVITE_EXCEPT } from "./src/net/protocol.ts";`,
 );
 
 let bad = 0;
@@ -76,6 +76,29 @@ ok(back.first("w")?.[1].id === 3 && back.first("w")[1].players.length === ROOM_C
 
 await room.webSocketClose(players[4], 1000, "");
 ok(!!(await enter(token(97))).first("w"), "a player who leaves makes room for a new one");
+
+{
+  const { room, enter } = fullRoom();
+  const [host, muted, friend] = [await enter(token(1)), await enter(token(2)), await enter(token(3))];
+  const conn = room.conns.get(host);
+  conn.a.s = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+  const invite = async (...more) => {
+    conn.invT = conn.invAllT = 0;
+    conn.invPair = undefined;
+    for (const ws of [muted, friend]) ws.sent.length = 0;
+    await room.webSocketMessage(host, JSON.stringify(["v", 0, "meet", 0, 0, "", "Meet", 0, ...more]));
+    return [muted, friend].map((ws) => ws.sent.filter((m) => m[0] === "V").length).join();
+  };
+  ok((await invite()) === "1,1", "an invitation to everyone from an older game reaches everyone");
+  ok((await invite([2])) === "0,1", "a new one leaves out the players it is not for");
+  ok(friend.sent.find((m) => m[0] === "V").length === 9, "and does not tell the others who that is");
+  ok((await invite(["2"])) === "0,0" && (await invite([2], 1)) === "0,0", "a list that makes no sense is refused");
+  ok((await invite(Array.from({ length: ROOM_CAP }, (_, i) => i + 1))) === "0,0", "so is one longer than a room");
+  conn.invT = conn.invAllT = 0;
+  await room.webSocketMessage(host, JSON.stringify(["v", 3, "meet", 0, 0, "", "Meet", 0, [2]]));
+  ok(!friend.sent.some((m) => m[0] === "V"), "and one on an invitation to a single player");
+  ok((SERVER_FX & FX_INVITE_EXCEPT) !== 0, "the server tells the game that it knows such lists");
+}
 
 {
   const { room, enter } = fullRoom();

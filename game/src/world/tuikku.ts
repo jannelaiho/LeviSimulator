@@ -947,14 +947,14 @@ export class TuikkuSite {
     setTuikkuViewSource({ plan: this.plan, heightAt: (x, z) => hf.heightAt(x, z), density: densityAt, features: f, half: hf.half });
   }
 
-  setNight(n: number): void {
-    this.glassMat.emissiveIntensity = 0.35 + 1.45 * n;
+  setNight(n: number, on: number): void {
+    this.glassMat.emissiveIntensity = (0.35 + 1.45 * n) * on;
     this.stoneMat.color.setScalar(1.05 + 0.6 * n);
     this.woodMat.color.setScalar(1.1 + 0.7 * n);
     this.solidMat.color.setScalar(1 + 0.5 * n);
-    this.glowMat.color.setScalar(0.55 + 0.6 * n);
+    this.glowMat.color.setScalar((0.55 + 0.6 * n) * (0.12 + 0.88 * on));
     this.signMat.color.setScalar(0.8 + 0.45 * n);
-    (this.halo.material as THREE.PointsMaterial).opacity = 0.15 + 0.85 * n;
+    (this.halo.material as THREE.PointsMaterial).opacity = (0.15 + 0.85 * n) * on;
   }
 
   update(camera: THREE.Camera): void {

@@ -173,7 +173,7 @@ async function decodeForest(forestBuf: ArrayBuffer) {
 function addSledLighting(hf: Heightfield, glow: GlowMap, lightSources: LightSource[]): void {
   for (const l of sledLights((x, z) => hf.heightAt(x, z))) {
     glow.add(l.tx, l.tz, 22, 0.55);
-    lightSources.push({ x: l.x, y: l.y, z: l.z, color: new THREE.Color("#fff1d6"), intensity: 120, distance: 34 });
+    lightSources.push({ x: l.x, y: l.y, z: l.z, color: new THREE.Color("#fff1d6"), intensity: 120, distance: 34, ownPower: true });
   }
   const f = sledAt(SLED_FIRE.s, SLED_FIRE.u);
   glow.add(f.x, f.z, 9, 0.6);
@@ -360,12 +360,13 @@ function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
     p.terrain.uniforms.uSnowDay.value = p.sky.twilight;
     p.terrain.uniforms.uSunUp.value = p.sky.sunUp;
     // a power cut darkens the buildings, signs and lamp glow only; the sky and the forest keep their light
-    const lit = night * (1 - power.cut);
-    p.town.setNight(lit, (1 - THREE.MathUtils.smoothstep(p.sky.sunDeg, 0, 3)) * (1 - power.cut));
-    p.props.setNight(lit);
-    p.yards.setNight(night);
-    p.venueWindows.setNight(lit);
-    p.tuikku?.setNight(lit);
+    const on = 1 - power.cut;
+    const lit = night * on;
+    p.town.setNight(lit, (1 - THREE.MathUtils.smoothstep(p.sky.sunDeg, 0, 3)) * on, on);
+    p.props.setNight(lit, on);
+    p.yards.setNight(night, on);
+    p.venueWindows.setNight(lit, on);
+    p.tuikku?.setNight(lit, on);
     p.nature.setNight(night);
     p.roadside.setNight(night);
     p.wallDrifts.setNight(night);
@@ -374,9 +375,11 @@ function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
     p.lifts.setNight(night);
     p.xcTracks.setNight(night);
     setForestNight(p.forest, night);
-    p.terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * lit;
+    p.terrain.uniforms.uGlowStrength.value = (0.35 + 0.75 * lit) * (0.1 + 0.9 * on);
+    p.terrain.uniforms.uFloodStrength.value = 0.35 + 0.75 * night;
     p.pool.strength = 0.5 + 0.5 * lit;
     p.pool.villageNight = lit;
+    p.pool.mains = on;
   };
 }
 

@@ -34,7 +34,7 @@ export default defineFeature("renderNext", {
     artOnWorld()?.({
       renderer: ctx.renderer,
       heightAt: ctx.world.heightAt,
-      groundGlow: { map: glow.uGlowMap, strength: glow.uGlowStrength, half: hf.half },
+      groundGlow: { map: glow.uGlowMap, flood: glow.uFloodStrength, half: hf.half },
       shapesNear: (x, z, r, out) => ctx.world.climbShapes?.(x, z, r, out) ?? 0,
       eachTree: (x, z, r, fn) => {
         forestRegistry.current?.eachTrunk(x, z, r, fn);

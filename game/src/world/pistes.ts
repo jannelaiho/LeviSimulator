@@ -99,7 +99,7 @@ totalEmissiveRadiance += mix(vec3(0.74), diffuseColor.rgb, 0.44) * smoothstep(1.
       const hx = fl.x + Math.sin(fl.yaw) * 0.5,
         hz = fl.z + Math.cos(fl.yaw) * 0.5;
       halo.push(hx, fl.y + 13, hz);
-      lights.push({ x: hx + Math.sin(fl.yaw) * 6, y: fl.y + 11, z: hz + Math.cos(fl.yaw) * 6, color: flColor, intensity: 400, distance: 45 });
+      lights.push({ x: hx + Math.sin(fl.yaw) * 6, y: fl.y + 11, z: hz + Math.cos(fl.yaw) * 6, color: flColor, intensity: 400, distance: 45, ownPower: true });
     });
     poles.computeBoundingSphere();
     heads.computeBoundingSphere();

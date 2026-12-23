@@ -126,6 +126,10 @@ export class SnowballGlue {
   readonly stats = { scoops: 0, bigScoops: 0, thrown: 0, sent: 0, recvThrows: 0, recvHits: 0, myHitsOnPlayers: 0, hitBy: 0, headHits: 0, out: 0, rewards: 0 };
   readonly lastHits: { by: number; head: boolean; t: number; npc: number }[] = [];
 
+  get field(): { x: number; z: number } | undefined {
+    return this.fight.spots[0];
+  }
+
   constructor(private o: SnowballOptions) {
     this.splats = new Splats(o.scene);
     this.puffs = new SnowPuffs(o.scene, (x, z) => o.world.heightAt(x, z));

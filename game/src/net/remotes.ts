@@ -32,7 +32,7 @@ import {
   skisOnShoulder,
   swapFooting,
 } from "../npc/anim";
-import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
+import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, withPose, type WireLook, type WireState } from "./protocol";
 import { bathingOnWire, xcFromWire } from "./protocol";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
@@ -41,7 +41,7 @@ import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, t
 import { titleOfLook } from "../titles/ladder";
 import { COLD_EMOTE } from "../coldspot/pose";
 import { sledFromWire } from "../sledhill/wire";
-import { emoteFromBits, remoteEmote, toolInHand } from "../player/emotes";
+import { emoteFromBits, isEmoting, remoteEmote, toolInHand } from "../player/emotes";
 import { holdLoad, holdTool, loadOfEmote, loadPose } from "../player/loadPose";
 import { riseAcross, riseAhead } from "../npc/skiFeet";
 import { remoteSkiPose } from "../player/shotskiPose";
@@ -201,7 +201,7 @@ export function sampleFrom(t: number, s: WireState): Sample {
     mode: MODES[s[4]] ?? "walk",
     speed: s[5] / 100,
     intox: s[6],
-    flags: s[7],
+    flags: withPose(s[7], s[12] ?? 0),
     steer: s[8] / 100,
     veh: s[9],
     vcol: s[10],
@@ -1054,7 +1054,7 @@ export class RemotePlayer {
       g.grounded = grounded || mode === "lift";
       g.down = fr.fallen;
       g.fighting = fr.fightOn;
-      g.busy = fr.mounted != null || throwing || climbing || (mode === "walk" && emoteFromBits(flags) !== 0) || readsCold(flags);
+      g.busy = fr.mounted != null || throwing || climbing || (mode === "walk" && isEmoting(flags)) || readsCold(flags);
       g.yaw = s.yaw;
       g.turn = mode === "walk" && s.speed < 0.4 && !(flags & F.seated);
       g.armed = fr.armed;

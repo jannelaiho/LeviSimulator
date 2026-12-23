@@ -39,6 +39,8 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **The wire protocol** is in `game/src/net/protocol.ts` and validated in `game/worker/room.ts`. Old clients
   stay connected for minutes after a deploy: a protocol change must keep working with the previous client and
   the previous server. Add capability bits or optional trailing fields; never renumber or reuse.
+- **A pose friends see** takes the next free emote id (31, then 32 and up) and one line in `POSES` (`game/src/player/emotes.ts`); type checking refuses an id
+  used twice there. Give `emoteToBits(id)` to `net.emoteBits` unchanged: `|` loses an id above 31. Older versions show a plain player.
 - **Quest messages** (`net.sendQuest(op, id, data)`) carry what a feature shares online. Listen with `net.listenQuest(id, handler)`; it
   returns the function that stops listening, so pass it to `ctx.onDispose`. The server relays an id it does not know. To have it refuse bad
   messages, add `game/worker/questChecks/<feature>.ts` (one `checkQuest(id, …)` call), its import line in `questChecks/index.ts`, and a case in

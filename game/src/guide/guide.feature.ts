@@ -58,6 +58,10 @@ export default defineFeature("guide", {
         const ch = profiles.playing;
         return (ch && ctx.maybe("achievements")?.store.of(ch.id).m.km_down) || 0;
       },
+      crawlBest: () => {
+        const ch = profiles.playing;
+        return (ch && ctx.maybe("achievements")?.store.of(ch.id).m.crawl) || 0;
+      },
       pb: (b) => {
         const ch = profiles.playing;
         return !!(ch && scores.store.of(ch.id).pb[b]);

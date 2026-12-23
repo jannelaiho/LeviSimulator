@@ -16,7 +16,8 @@ import { notify } from "../ui/notif";
 import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../../../places/levi/content/tours/defs";
 import { activeEntries, atMark, atNight, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
-import { tipBeats, TipPace } from "./tipRules";
+import { type EveningAim, eveningOrder } from "./evening";
+import { tipBeats, TipPace, type TipRank } from "./tipRules";
 import { onTouch } from "../ui/touchTexts";
 
 export interface GuideOptions {
@@ -50,10 +51,13 @@ export interface GuideOptions {
   coldPost: () => Pos | null;
   coldNight: () => boolean;
   downhillM: () => number;
+  crawlBest: () => number;
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
   live: (kind: string) => boolean;
 }
+
+export type Tonight = EveningAim & Pos & Pick<GuideEntry, "id" | "name" | "icon">;
 
 type GuideTarget = { x: number; z: number; label: string; icon: string };
 
@@ -153,6 +157,7 @@ export class Guide {
       coldPost: o.coldPost,
       coldNight: o.coldNight,
       downhillM: o.downhillM,
+      crawlBest: o.crawlBest,
       crime: this.crime,
       online: o.online(),
       ach: (id) => {
@@ -338,6 +343,18 @@ export class Guide {
     body.querySelector<HTMLButtonElement>(".gd-acts button:not([disabled])")?.focus();
   }
 
+  /** One thing worth doing tonight that can still be finished, or null by day. */
+  tonight(): Tonight | null {
+    const c = this.ctx();
+    if (!atNight(c.hour)) return null;
+    for (const e of eveningOrder(activeEntries(), c)) {
+      const aim = e.evening?.(c);
+      const p = aim && this.posOf(e, c);
+      if (p) return { ...aim, x: p.x, z: p.z, id: e.id, name: e.name, icon: e.icon };
+    }
+    return null;
+  }
+
   setWaypoint(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos): void {
     this.mark(e, p);
     this.o.closePhone();
@@ -414,7 +431,8 @@ export class Guide {
     if (turn === "none" || this.wp) return;
     if (s.blackout || s.player.mode === "drive") return;
     const c = this.ctx();
-    let best: { e: GuideEntry; text: string; d: number; night: boolean } | null = null;
+    const secondDay = s.time >= 1440;
+    let best: (TipRank & { e: GuideEntry; text: string }) | null = null;
     for (const e of activeEntries()) {
       const night = !!e.night && atNight(c.hour);
       const done = this.doneOf(e, c);
@@ -430,7 +448,8 @@ export class Guide {
       } catch {
         text = null;
       }
-      if (text && tipBeats({ night, d }, best)) best = { e, text, d, night };
+      const rank = { job: secondDay && !!e.job, night, d };
+      if (text && tipBeats(rank, best)) best = { e, text, ...rank };
     }
     if (!best) return;
     if (!notify({ app: "guide", key: "guide.tip", text: best.text, item: best.e.id, icon: "guide" })) return;

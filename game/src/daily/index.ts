@@ -401,6 +401,7 @@ export class Daily {
   }
   status(): {
     day: number;
+    all: boolean;
     left: string;
     streak: StreakView;
     list: { id: string; name: string; n: number; v: number; done: boolean }[];
@@ -415,7 +416,7 @@ export class Daily {
           done,
         }))
       : [];
-    return { day: c?.day ?? 0, left: fmtLeft(msToReset(this.now())), streak: this.streak(), list };
+    return { day: c?.day ?? 0, all: !!c?.all, left: fmtLeft(msToReset(this.now())), streak: this.streak(), list };
   }
 }
 

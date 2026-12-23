@@ -16,6 +16,8 @@ import { CLOSES_H, lessonsOpen, OPENS_H } from "../jobs/lesson";
 import { BASE_PAY, JOB_BOARDS, PAY_PER_KM } from "../jobs/rules";
 import { SLED_PRICE } from "../ownsled/rules";
 import { FORT_SLOTS } from "../snowman/fortKeep";
+import { workedBar } from "../sim/crime";
+import { crawlAim, CRAWL_MOST, type EveningAim, nextPlace } from "./evening";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
 export const GROUPS: { id: GroupId; name: string; line: string }[] = [
@@ -65,6 +67,7 @@ export interface GuideCtx {
   coldPost: () => Pos | null;
   coldNight: () => boolean;
   downhillM: () => number;
+  crawlBest: () => number;
   online: boolean;
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
@@ -90,11 +93,15 @@ export interface GuideEntry {
   daily?: boolean;
   /** good in the evening and at night: its tip comes before the others then */
   night?: boolean;
+  /** paid work, found only by chance: from the second day its tip comes first */
+  job?: boolean;
   at?: (c: GuideCtx) => Pos | null;
   open?: (c: GuideCtx) => boolean;
   done?: (c: GuideCtx) => boolean;
   app?: { id: GuideApp; label: string };
   tip?: (c: GuideCtx, dist: string) => string | null;
+  /** what the Today card asks for tonight, or null when it cannot be done before the night is over */
+  evening?: (c: GuideCtx) => EveningAim | null;
 }
 
 const venue = (w: World, re: RegExp, kind?: string): Pos | null => {
@@ -271,6 +278,7 @@ export const ENTRIES: GuideEntry[] = [
   },
   {
     id: "lesson",
+    job: true,
     group: "slopes",
     icon: "🎿",
     name: "Teach a ski class",
@@ -291,6 +299,10 @@ export const ENTRIES: GuideEntry[] = [
     night: true,
     ...tour("aurora", "🌌", "Out to the dark lake shore to wait for the northern lights. Nature guarantees nothing."),
     tip: (c, d) => (between(c.hour, 17, 6) && !lightNight(season().sun) ? `The aurora hunt runs tonight until 06:00. The base is ${d}.` : null),
+    evening: (c) =>
+      TOURS.aurora && between(c.hour, 17, 5) && !lightNight(season().sun) && c.s.stats.money >= TOURS.aurora.price
+        ? { title: TOURS.aurora.name, line: `Out to the dark lake shore for €${TOURS.aurora.price}. Leaves until 06:00.` }
+        : null,
   },
   {
     id: "hunt",
@@ -321,6 +333,10 @@ export const ENTRIES: GuideEntry[] = [
     open: (c) => c.coldNight(),
     done: (c) => c.pb("town.cold"),
     tip: (c, d) => (c.coldNight() ? `The night is still and clear. The thermometer hangs by the square, ${d}, and the cold is in the hollows.` : null),
+    evening: (c) =>
+      c.coldNight() && between(c.hour, 18, 3)
+        ? { title: "Find the coldest hollow", line: "The night is still. Borrow the thermometer by the square and carry it somewhere low and quiet." }
+        : null,
   },
   {
     id: "fish",
@@ -609,6 +625,44 @@ export const ENTRIES: GuideEntry[] = [
     at: (c) => kindNear(c, "bar"),
     done: (c) => c.ach("darts") || c.ach("arm"),
     tip: (c, d) => (c.hour >= 15 || c.hour < 2 ? `Après-ski is on. The nearest bar with darts is ${d}.` : null),
+  },
+  {
+    id: "crawl",
+    group: "night",
+    icon: "🍻",
+    name: "Bar crawl",
+    pitch: "Ten places, ten drinks, one night. Nobody has asked you to. That has never stopped anybody.",
+    where: "Any bar, club or restaurant. The marker shows the nearest one you have not been to tonight.",
+    get when() {
+      return exceptChristmasEve("06:00 to 06:00 · clubs close at 03:30");
+    },
+    price: "A drink in each",
+    how: "E at the counter: order a drink. Water does not count.",
+    night: true,
+    daily: true,
+    at: nextPlace,
+    open: (c) => crawlAim(c) !== null,
+    done: (c) => c.crawlBest() >= CRAWL_MOST,
+    tip: (c, d) => {
+      const n = crawlAim(c)?.n;
+      return n ? `The locals say nobody manages a drink in ${n} places in one night. The nearest is ${d}.` : null;
+    },
+    evening: crawlAim,
+  },
+  {
+    id: "shift",
+    job: true,
+    group: "night",
+    icon: "🍸",
+    name: "Work a bar shift",
+    pitch: "Five customers who mumble. Pour what they meant. The manager has already decided you are staff.",
+    where: "Behind the counter of any bar or club.",
+    when: "Always · clubs close at 03:30",
+    price: "Pays €15 + tips · more if you are quick",
+    how: "E at the counter: Bartending shift · serve what they ask for",
+    at: (c) => kindNear(c, "bar"),
+    done: (c) => workedBar(c.s),
+    tip: (_c, d) => `The bars are short of hands. Ask at the counter for a shift: €15 and the tips. The nearest is ${d}.`,
   },
   {
     id: "shotski",

@@ -1,3 +1,4 @@
+import { stepOutside } from "./doorstep";
 import { applyLootCommand } from "../loot/sim";
 import { venueHasTag } from "../place/venues";
 import { onBoard, ownsBoard } from "./board";
@@ -98,7 +99,7 @@ function leaveVenue(s: SimState, w: SimWorld): void {
   if (p.mode !== "inside") return;
   if (coatStopsLeave(s, w)) return;
   const iw = s.interior ? (w.interior?.(s.interior.id) ?? null) : null;
-  if (iw) p.yaw = iw.door.yaw;
+  if (iw) stepOutside(p, iw.door, w);
   p.mode = "walk";
   p.venueId = null;
   p.vx = p.vy = p.vz = 0;

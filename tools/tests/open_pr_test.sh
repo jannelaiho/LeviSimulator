@@ -159,20 +159,24 @@ grep -Fq -- '--issue is ignored without --body-file' "$tmp/out"
 
 # A push that changes the agent rules after a clean review says that the review is gone; other changes do not.
 export EXISTING='{"number":5,"html_url":"u","head":{"sha":"HEADSHA"},"body":"Closes #7"}'
-clean='[[{"author_association":"OWNER","body":"Verdict: no blocking findings"}]]'
+review() { printf '[[{"author_association":"OWNER","commit_id":"%s","body":"Verdict: %s"}]]' "$(git rev-parse HEAD)" "$1"; }
+edit() { mkdir -p "$(dirname "$1")" && printf '%s\n' "$RANDOM $1" >>"$1" && g add -f "$1" && g commit -qm 'docs: a note'; }
 left_behind() {
-  local expected=$1 reviews=$2 file=$3
-  mkdir -p "$(dirname "$file")" && printf '%s\n' "$RANDOM $file" >>"$file" && g add -f "$file" && g commit -qm 'docs: a note'
-  REVIEWS=$reviews run 0 --no-rebase
-  [[ $(grep -c 'the review no longer counts' "$tmp/out") = "$expected" ]] ||
-    { cat "$tmp/out" >&2; echo "FAIL expected $expected warnings after a change to $file" >&2; exit 1; }
+  local expected=$1
+  REVIEWS=$2 run 0 --no-rebase
+  [[ $(grep -c 'so it no longer counts' "$tmp/out") = "$expected" ]] ||
+    { cat "$tmp/out" >&2; echo "FAIL expected $expected warnings: $3" >&2; exit 1; }
 }
-left_behind 1 "$clean" .claude/skills/look/SKILL.md
-left_behind 1 "$clean" CLAUDE.md
-left_behind 1 "$clean" game/AGENTS.md
-left_behind 0 "$clean" docs/notes.md
-left_behind 0 '[[]]' CLAUDE.md
-
+clean=$(review 'no blocking findings')
+edit docs/notes.md; left_behind 0 "$clean" 'an ordinary document'
+edit .claude/skills/look/SKILL.md; left_behind 1 "$clean" 'a skill'
+clean=$(review 'no blocking findings')
+edit CLAUDE.md; g push -q origin feature; left_behind 1 "$clean" 'CLAUDE.md, pushed by hand'
+g revert --no-edit HEAD >/dev/null; left_behind 0 "$clean" 'an edit taken back'
+blocked=$(review 'blocking findings')
+edit game/AGENTS.md; left_behind 0 "$blocked" 'no clean review'
+echo 0 >"$DOWN_COUNT"; DOWN=99 DOWN_AT=pulls/5/reviews left_behind 0 "$clean" 'unreadable reviews'
+grep -Fq 'could not tell whether this push leaves a review behind' "$tmp/out"
 unset REVIEWS
 
 # --merge-main merges the base in with a plain push and never rewrites the branch; a conflict aborts and names the file.

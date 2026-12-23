@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import ghostPistes from "./ghost-pistes.json";
 import { dayOf } from "../src/daily/clock";
+import type { DayReply } from "../src/dayrun/proto";
 import { plausibleScore } from "../src/dayrun/plan";
 import { cleanRoom } from "../src/net/protocol";
 import {
@@ -42,6 +43,19 @@ import {
   type SummaryReply,
 } from "../src/scores/proto";
 import { dayCourse, type DayExec, dayOpen, hasDayRun, migrateDayRuns, onCourse, putDayRun, readDay } from "./dayrunDb";
+import {
+  hiddenDay,
+  keptOut,
+  migrateHidden,
+  pruneHidden,
+  type ResultAsk,
+  type ResultKey,
+  type ResultList,
+  resultLists,
+  type ResultPage,
+  resultPage,
+  setResult,
+} from "./scoresMod";
 import { cameToday, cleanAct, HutBook, migrateHut } from "./hutDb";
 import { Buckets, localTest, netOfReq, readObject } from "./limits";
 import { Quota } from "./quota";
@@ -103,6 +117,7 @@ export class Scores extends DurableObject<Env> {
     this.pruned = Number(this.exec(`SELECT v FROM meta WHERE k = 'pruned'`)[0]?.v ?? 0);
     migrateDayRuns(this.exec);
     migrateHut(this.exec);
+    migrateHidden(this.exec);
     this.rooms = new RoomBook(this.exec, this.localTest);
     this.quota = new Quota(this.exec);
   }
@@ -113,6 +128,19 @@ export class Scores extends DurableObject<Env> {
 
   private get debug(): boolean {
     return (this.env as { SCORES_DEBUG?: string }).SCORES_DEBUG === "1";
+  }
+
+  // The owner's calls: only worker/moderate.ts makes them, after asking for the key
+  modLists(): ResultList[] {
+    return resultLists(this.exec);
+  }
+
+  modResults(ask: ResultAsk): ResultPage {
+    return resultPage(this.exec, ask, Date.now());
+  }
+
+  modResult(key: ResultKey, hide: boolean): boolean {
+    return this.ctx.storage.transactionSync(() => setResult(this.exec, key, hide));
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -192,6 +220,7 @@ export class Scores extends DurableObject<Env> {
     this.sql.exec(`UPDATE scores SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
     this.sql.exec(`UPDATE ghosts SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
     this.sql.exec(`UPDATE dayruns SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
+    this.sql.exec(`UPDATE hidden SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
     if (this.exec(`UPDATE hut SET nick = ? WHERE who = ? AND nick <> ? RETURNING day`, nick, who, nick).length) this.hut.turn();
 
     const res: SubmitResult[] = [];
@@ -219,6 +248,7 @@ export class Scores extends DurableObject<Env> {
   private put(def: BoardDef, value: number, detail: string, who: string, nick: string, now: number, P: PeriodInfo, periods = PERIODS): SubmitResult {
     const rv = def.best === "max" ? -value : value;
     const out: SubmitResult = { b: def.id, ok: true, r: {}, up: [], took: {} };
+    if (keptOut(this.exec, "score", def.id, who, rv)) return out;
     for (const p of periods) {
       const pk = P[p];
       const lead = this.sql.exec<Row>(`SELECT who, nick FROM scores WHERE board = ? AND period = ? ORDER BY rv, ts LIMIT 1`, def.id, pk).toArray()[0];
@@ -277,6 +307,7 @@ export class Scores extends DurableObject<Env> {
     this.pruned = now;
     this.sql.exec(`DELETE FROM scores WHERE period >= 'd' AND period < ?`, periodsAt(now - 2 * DAY).d);
     this.sql.exec(`DELETE FROM scores WHERE period >= 'w' AND period < ?`, periodsAt(now - 14 * DAY).w);
+    pruneHidden(this.exec, now, dayOf(now));
     this.sql.exec(`INSERT INTO meta(k, v) VALUES('pruned', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, now);
   }
 
@@ -366,6 +397,7 @@ export class Scores extends DurableObject<Env> {
     if (!run) return err(400, "That run is not readable");
     if (!plausibleRun(run) || !onCourse(run, metres)) return err(400, "That does not look like a run");
     const who = await hashWho(key, char);
+    if (keptOut(this.exec, "ghost", piste, who, time)) return json({ ok: false, rank: 0 } satisfies GhostPutReply);
     const nick = cleanNick(body.nick) || "Tourist";
     const ghosts = await this.today(req, "ghosts", NET_GHOSTS_PER_DAY);
     const here = await this.today(req, `ghosts:${piste}`, NET_GHOSTS_PER_PISTE);
@@ -402,7 +434,23 @@ export class Scores extends DurableObject<Env> {
     const day = Number(q.get("d"));
     const course = dayCourse(q.get("k"));
     if (!course || !dayOpen(day, dayOf(now))) return err(400, "No such run");
-    return json(readDay(this.exec, day, course.id, who, q.get("g") === "1"));
+    return json(this.dayReply(day, course.id, who, q.get("g") === "1"));
+  }
+
+  /** A player whose run is hidden still gets their own place: without one the game would send the run again and again. */
+  private dayReply(day: number, course: string, who: string, ghosts: boolean): DayReply {
+    const r = readDay(this.exec, day, course, who, ghosts);
+    const mine = r.me || !who ? null : hiddenDay(this.exec, day, course, who);
+    if (!mine) return r;
+    const ahead = this.exec(
+      `SELECT COUNT(*) AS n FROM dayruns WHERE day = ? AND course = ? AND (score < ? OR (score = ? AND ts < ?))`,
+      day,
+      course,
+      mine.score,
+      mine.score,
+      mine.ts,
+    );
+    return { ...r, n: r.n + 1, me: { score: mine.score, place: 1 + Number(ahead[0].n) } };
   }
 
   private async dayPut(req: Request, key: string, char: string, now: number): Promise<Response> {
@@ -420,12 +468,13 @@ export class Scores extends DurableObject<Env> {
     const run = unpackRun(body.r, time);
     if (!run || !plausibleRun(run) || !onCourse(run, course.m) || !plausibleScore(course.rule, time, score)) return err(400, "That does not look like a run");
     const who = await hashWho(key, char);
+    if (hiddenDay(this.exec, day, course.id, who)) return json(this.dayReply(day, course.id, who, false));
     const runs = await this.today(req, "dayruns", NET_DAYRUNS_PER_DAY);
     if (!hasDayRun(this.exec, day, course.id, who) && !runs.fits()) return err(429, "Lots of runs from your network today. Try again tomorrow.");
     const put = putDayRun(this.exec, { day, id: course.id, who, nick: cleanNick(body.nick) || "Tourist", score, time, run: body.r as string, ts: now });
     if (put === "full") return err(409, "Today's table is full.");
     if (put === "new") runs.count();
-    return json(readDay(this.exec, day, course.id, who, false));
+    return json(this.dayReply(day, course.id, who, false));
   }
 
   private async hutPost(req: Request, key: string, char: string, now: number): Promise<Response> {

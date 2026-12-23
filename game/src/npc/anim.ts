@@ -565,6 +565,7 @@ export function jumpPose(p: Pose, g: Gait): void {
 
 export const IDLE_WARM_HANDS = 6;
 export const IDLE_PHONE = 4;
+export const IDLE_CALM = 5;
 /** Stands and at times says something. */
 export const IDLE_CHAT = 7;
 /** Only a body to start from, with the right forearm up: for a pose that puts both arms somewhere itself. */
@@ -631,7 +632,7 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.elbowL = 0.4;
       break;
     case IDLE_CHAT:
-    case 5: {
+    case IDLE_CALM: {
       const br = Math.sin(t * 1.5 + seed * 2);
       p.torsoPitch = -0.012 * br;
       p.shL = 0.05 + 0.015 * br - shift * 0.03;

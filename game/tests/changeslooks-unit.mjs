@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { inWords } from "./e2e/helpers/comparePictures.mjs";
-import { changesLook, fileThatChangesLooks } from "./helpers/changesLooks.mjs";
+import { changesLook, fileThatChangesLooks, touchesRooms } from "./helpers/changesLooks.mjs";
 
+for (const file of ["game/src/interiors/band.ts", "places/levi/content/interiors/band.ts", "game/src/art/kunta/rooms.ts", "game/src/art/painted/room.ts"])
+  assert(touchesRooms(file), file);
+for (const file of ["game/src/net/room.ts", "game/tests/kunta-rooms-unit.mjs", "game/src/art/painted/light.ts"]) assert(!touchesRooms(file), file);
 assert(changesLook("game/src/art/painted/light.ts", "  const lift = 0.3;"), "any code of a style");
 assert(changesLook("game/src/drive/models.ts", '  coat: new THREE.MeshLambertMaterial({ color: "#3a4436" }),'), "a material");
 assert(changesLook("game/src/world/xcTracks.ts", '  const snow = artMaterial("tracks", base);'), "a question to the style");

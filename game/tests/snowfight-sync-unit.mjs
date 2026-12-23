@@ -741,4 +741,39 @@ for (const [how, leave] of [
   fresh();
 }
 
+{
+  const [a, b] = start();
+  quit(b);
+  run(3);
+  a.refuse = 5;
+  const c = enter("Salla");
+  const order = [];
+  const hear = c.hear;
+  c.hear = (from, op, d) => {
+    order.push(op === "pass" && d[1] === 0 ? "end" : op);
+    if (order.length === 1) a.refuse = 9;
+    hear(from, op, d);
+  };
+  run(12);
+  ok(a.refusals === 14 && agree(a, c), "a refused start of the story is told again by the only one who knows it");
+  ok(order[0] === "roster" && order.indexOf("end") === order.length - 1 && order.length > 2, `in order (${order.join()})`);
+  fresh();
+}
+
+{
+  const [a, b] = start();
+  quit(b);
+  run(3);
+  const c = enter("Salla");
+  const hear = c.hear;
+  let stories = 0;
+  c.hear = (from, op, d) => {
+    if (op === "roster" && ++stories <= 5) a.refuse = 80;
+    hear(from, op, d);
+  };
+  run(80);
+  ok(stories === 6 && agree(a, c), `a story that keeps breaking off is asked for until it is whole (${stories} times)`);
+  fresh();
+}
+
 if (bad) process.exit(1);

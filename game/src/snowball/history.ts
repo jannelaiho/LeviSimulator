@@ -408,6 +408,8 @@ export class FightSync {
       this.streams.delete(key);
       const m = f.matches.get(key);
       if (m) m.fresh = null;
+      // whoever was telling it is busy: that was no answer
+      this.asks = Math.max(this.asks, 1);
     }
     this.lookT -= dt;
     if (this.lookT <= 0) {

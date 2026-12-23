@@ -95,4 +95,27 @@ M.restoreCull();
 grove.visible = true;
 ok(drawn() === 60, "and so it does when another level of detail hands over to it");
 
+const part = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), mat, 30);
+for (let i = 0; i < 30; i++) part.setMatrixAt(i, new THREE.Matrix4().makeTranslation(1000, 0, 1420));
+part.name = "trees-lo";
+part.visible = false;
+part.userData.whole = grove;
+world.add(part);
+M.distanceCull(scene, camera, (now += 2100));
+M.restoreCull();
+drawn();
+grove.visible = false;
+part.visible = true;
+const parts = [];
+for (let i = 0; i < 90; i++) {
+  M.distanceCull(scene, camera, (now += 1000 / 60));
+  parts.push(part.visible ? part.count : 0);
+  M.restoreCull();
+  grove.visible = false;
+}
+ok(
+  parts[0] === 30 && parts.at(-1) === 0 && parts.every((n, i) => !i || parts[i - 1] - n <= 1),
+  "a part out of reach that takes over from a whole forest thins out instead of vanishing",
+);
+
 process.exit(bad ? 1 : 0);

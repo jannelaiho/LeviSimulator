@@ -194,6 +194,7 @@ export class LightPool {
     const free = pin ? this.slots.length - 1 : this.slots.length;
     const jumped = !(this.seen.distanceToSquared(camera.position) < JUMP2);
     this.seen.copy(camera.position);
+    if (pin) this.giveUpFarthest(camera.position);
     this.timer -= dt;
     if (jumped || this.timer <= 0) this.search(camera.position, free);
     const step = dt / FADE_S;
@@ -211,6 +212,21 @@ export class LightPool {
       this.shine(slot, k);
     }
     if (pin) this.hold(this.slots[free], pin);
+  }
+
+  private giveUpFarthest(p: THREE.Vector3): void {
+    const last = this.slots[this.slots.length - 1];
+    if (!last.source) return;
+    let far = last;
+    for (const slot of this.slots) if (slot.source && slot.light.position.distanceToSquared(p) > far.light.position.distanceToSquared(p)) far = slot;
+    const { source, share, leaving } = last;
+    last.source = far.source;
+    last.share = far.share;
+    last.leaving = far.leaving;
+    far.source = source;
+    far.share = share;
+    far.leaving = leaving;
+    this.timer = 0;
   }
 
   private search(p: THREE.Vector3, free: number): void {

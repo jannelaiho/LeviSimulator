@@ -33,11 +33,12 @@ let listT = 0;
 const FILL_MS = 1200;
 const JUMP_M = 40;
 
-/** A forest at the edge of the reach comes and goes tree by tree, not all at once. */
+/** A forest at the edge of the reach comes and goes tree by tree, not all at once. A part drawn in place of its `whole` goes on from there. */
 interface Grove {
   full: number;
   share: number;
   frame: number;
+  whole: THREE.Mesh | undefined;
 }
 const groves = new Map<THREE.Mesh, Grove>();
 const eye = new THREE.Vector3(Number.POSITIVE_INFINITY, 0, 0);
@@ -45,9 +46,10 @@ let frame = 0;
 let lastT = 0;
 
 function thinOut(m: THREE.InstancedMesh, g: Grove, near: boolean, step: number): boolean {
-  const wasIn = g.frame === frame - 1;
+  const whole = g.whole && groves.get(g.whole);
+  const before = g.frame === frame - 1 ? g : whole?.frame === frame - 1 ? whole : null;
   g.frame = frame;
-  g.share = wasIn ? Math.min(1, Math.max(0, g.share + (near ? step : -step))) : near ? 1 : 0;
+  g.share = before ? Math.min(1, Math.max(0, before.share + (near ? step : -step))) : near ? 1 : 0;
   m.count = Math.ceil(g.full * g.share);
   return g.share > 0;
 }
@@ -76,7 +78,7 @@ function collect(scene: THREE.Scene): void {
       const tree = m.name.startsWith("trees-");
       reach.push(tree ? BUDGET.range * TREE_REACH : BUDGET.range);
       const im = m as THREE.InstancedMesh;
-      if (tree && im.isInstancedMesh && !groves.has(m)) groves.set(m, { full: im.count, share: 0, frame: -9 });
+      if (tree && im.isInstancedMesh && !groves.has(m)) groves.set(m, { full: im.count, share: 0, frame: -9, whole: im.userData.whole });
     });
   }
 }

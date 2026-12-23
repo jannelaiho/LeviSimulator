@@ -93,4 +93,22 @@ pool.mains = 1;
 pool.update(0.3, camera);
 ok(lights[0].intensity === 10, "the lamps come back with the power");
 
+const nearestAt = () => lit().get(Math.round(walker.position.x / 20) * 20) ?? 0;
+let least = 10;
+for (let far = 0; far < 120; far += 10) {
+  walker.position.x = 700;
+  lamps.update(1 / 60, walker);
+  for (let x = 100; x <= 100 + far; x += 0.5) {
+    walker.position.x = x;
+    lamps.update(1 / 10, walker);
+  }
+  lamps.pin(torch);
+  for (let i = 0; i < 60; i++) {
+    lamps.update(1 / 60, walker);
+    least = Math.min(least, nearestAt());
+  }
+  lamps.pin(null);
+}
+ok(least === 10, `a torch lit on the way never takes the light of the nearest lamp (${least} of 10)`);
+
 process.exit(bad ? 1 : 0);

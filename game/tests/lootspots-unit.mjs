@@ -29,7 +29,7 @@ ok(
 );
 ok(
   M.FIXED_SPOTS.length === PINNED,
-  `the test pins every line of the list (${PINNED} of ${M.FIXED_SPOTS.length}). After adding spots at the end, raise PINNED and take the hash printed above`,
+  `the test pins every line of the list (${PINNED} of ${M.FIXED_SPOTS.length}). After adding spots at the end, raise PINNED, run this again and take the new hash`,
 );
 ok(M.FIXED_SPOTS.length <= M.MAX_SPOTS, `every spot fits in the message that lists the taken ones (${M.FIXED_SPOTS.length} of ${M.MAX_SPOTS})`);
 ok(

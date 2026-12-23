@@ -1,7 +1,7 @@
 import type { Pose } from "./rig";
 import { clamp01, smooth } from "../math.ts";
 
-const CARRY_FIST = 0.7;
+export const CARRY_FIST = 0.7;
 
 export function skisOnShoulder(p: Pose): void {
   p.skis = 2;

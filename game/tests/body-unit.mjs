@@ -24,6 +24,8 @@ const out = await build({
       `export { guardArms, movePose } from "./src/combat/poses.ts";`,
       `export { localFightPose } from "./src/combat/localPose.ts";`,
       `export { throwPose, THROW_RELEASE } from "./src/combat/weapons.ts";`,
+      `export { applyEmote } from "./src/player/emotes.ts";`,
+      `export { skisOnShoulder } from "./src/npc/equipment.ts";`,
       `export { climbPose } from "./src/player/climbPose.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
       `export { NUM_KEYS } from "./src/player/poseKeys.ts";`,
@@ -277,9 +279,14 @@ ok(
   }),
   "every punch, the guard and the stance between blows are made with fists",
 );
-const shoving = Object.assign(M.newPose(), { fistL: 1, fistR: 1 });
-M.movePose(shoving, "shove", 0.1);
-ok(shoving.fistL === 0 && shoving.fistR === 0, "a shove is made with open hands, also by somebody angry");
+const waving = (armed) => {
+  const p = M.newPose();
+  M.skisOnShoulder(p);
+  if (armed) p.fistR = 0.85;
+  M.applyEmote(p, 1, 0.5);
+  return p.fistR;
+};
+ok(waving(false) === 0 && waving(true) === 0.85, "a hand lets go of the skis on the shoulder to wave, but not of a weapon");
 const thrown = [M.newPose(), M.newPose()];
 M.throwPose(thrown[0], 0);
 M.throwPose(thrown[1], M.THROW_RELEASE);

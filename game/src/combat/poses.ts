@@ -120,7 +120,6 @@ function haymakerPose(p: Pose, w: number, s: number, r: number, miss: boolean): 
 
 function shovePose(p: Pose, s: number, ext: number): number {
   stance(p, 1);
-  p.fistL = p.fistR = 0;
   if (s <= 0) {
     p.shL = p.shR = 1.0;
     p.elbowL = p.elbowR = 1.9;

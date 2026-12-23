@@ -38,7 +38,7 @@ const TOUCHES: [string, string][] = [
 ];
 
 const card = (body: string, foot: string, close: string): string =>
-  `<div class="card"><h2>How to Lapland</h2>${body}<div class="menu-foot"><span>${foot}</span><span>${close}</span></div></div>`;
+  `<div class="card"><h2>Controls</h2>${body}<div class="menu-foot"><span>${foot}</span><span>${close}</span></div></div>`;
 
 export function helpCard(touch: boolean): string {
   if (touch) return card(`<ul class="help-keys">${TOUCHES.map(([k, v]) => `<li><b>${k}</b><span>${v}</span></li>`).join("")}</ul>`, "", "Tap to close");

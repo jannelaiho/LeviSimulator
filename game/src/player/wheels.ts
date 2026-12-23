@@ -474,15 +474,6 @@ export class Wheels {
     return this.one.slotPoint(i);
   }
 
-  touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none" {
-    const s = this.o.getState();
-    const wp = s.crime?.weapon;
-    if (wp) return isGun(wp.id) ? "gun" : "weapon";
-    if (s.carry?.hand) return "drink";
-    if (s.carry?.smoke) return "smoke";
-    return s.player.mode === "ski" ? "skis" : "none";
-  }
-
   canEmoteNow(): boolean {
     return this.canEmote(this.o.getState());
   }

@@ -824,9 +824,9 @@ export class Profiles {
       ${c && giftEligible(c.name, p.unlocked) ? `<div class="rw"><span class="n">A Founding Tester gift is waiting for you.</span><button data-claim>Claim gift</button></div>` : ""}
       <div class="rw"><input data-gift type="text" maxlength="24" placeholder="Gift code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-redeem>Redeem</button></div>
       <div class="ph-sec" style="margin-top:8px">Feedback</div><div data-fb></div>
-      <div class="ph-sec" style="margin-top:8px">Record</div>
       <div class="ph-sec" style="margin-top:8px">Character</div>
       <div class="rw"><span class="n">${c && !this.store.isKept(c.id) ? "Not saved: no room in this browser." : "Saved. Play someone else?"}</span><button data-quit>Switch character</button></div>
+      <div class="ph-sec" style="margin-top:8px">Record</div>
       <div class="st">Day ${day(s)} · quests ${q} · drinks ${s.record.drinks}<br>${(s.record.distanceSkied / 1000).toFixed(1)} km skied · top ${Math.round(s.record.topSpeed * 3.6)} km/h · best combo ${st.best}${peeLine(s)}</div></div>`;
     const fbRoot = body.querySelector<HTMLElement>("[data-fb]");
     if (fbRoot) renderFeedback(fbRoot);

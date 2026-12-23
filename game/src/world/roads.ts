@@ -77,7 +77,7 @@ export class RoadSurface {
     );
     const trackEnds = new Map<string, Pt[]>();
     for (const t of xcNet(f).trails) {
-      const way = t.id.replace(/^piste|#.*$/g, "");
+      const way = t.id.replace(/^piste|[#~].*$/g, "");
       const last = t.xs.length - 1;
       trackEnds.set(way, [...(trackEnds.get(way) ?? []), [t.xs[0], t.zs[0]], [t.xs[last], t.zs[last]]]);
     }

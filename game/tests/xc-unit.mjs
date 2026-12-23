@@ -212,21 +212,21 @@ for (const style of ["classic", "skate"])
     }
   }
 
+{
+  const path = [
+    [0, 0],
+    [5, 0],
+    [20, 0],
+    [40, 0],
+  ];
+  const span = (p) => `${p[0]} ${p[p.length - 1]}`;
+  check(span(pathAtTrackEnds(path, [[1, 0]])) === "8,0 40,0", "a path under a ski track starts past the track's fade-in");
+  check(span(pathAtTrackEnds(path, [[40, 1]])) === "0,0 32,0", "a path under a ski track stops short of the track's far end");
+  check(pathAtTrackEnds(path, [[20, 30]]) === path, "a path away from the track ends is drawn whole");
+  check(pathAtTrackEnds(path.slice(0, 2), [[0, 0]]).length === 0, "a path shorter than the fade-in is not drawn");
+}
 if (failed) {
   console.log(`${failed} xc check(s) failed`);
-  {
-    const path = [
-      [0, 0],
-      [5, 0],
-      [20, 0],
-      [40, 0],
-    ];
-    const span = (p) => `${p[0]} ${p[p.length - 1]}`;
-    check(span(pathAtTrackEnds(path, [[1, 0]])) === "8,0 40,0", "a path under a ski track starts past the track's fade-in");
-    check(span(pathAtTrackEnds(path, [[40, 1]])) === "0,0 32,0", "a path under a ski track stops short of the track's far end");
-    check(pathAtTrackEnds(path, [[20, 30]]) === path, "a path away from the track ends is drawn whole");
-    check(pathAtTrackEnds(path.slice(0, 2), [[0, 0]]).length === 0, "a path shorter than the fade-in is not drawn");
-  }
   process.exit(1);
 }
 console.log("xc: all checks passed");

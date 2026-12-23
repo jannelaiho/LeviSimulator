@@ -4,7 +4,7 @@ import type * as THREE from "three";
 import type { SimState } from "../sim/types";
 import { fellY } from "../world/fell";
 import type { LiftType, VenueData, VenueKind, World } from "../types";
-import { clamp01, Engine, loadSettings, rnd, saveSettings, setPos, Smooth, type AudioSettings } from "./engine";
+import { clamp01, Engine, Fader, loadSettings, rnd, saveSettings, setPos, Smooth, Valve, type AudioSettings } from "./engine";
 import { crackleBuffer, renderBabble } from "./music";
 import { Bank } from "./bank";
 import { genreName, makeSong, musicStats, SongPlayer, type GenreId, type Song } from "./songs";
@@ -72,6 +72,7 @@ interface MusicSlot {
   lp: BiquadFilterNode;
   lpS: Smooth;
   g: Smooth;
+  valve: Valve;
   pan: PannerNode;
 }
 
@@ -79,9 +80,9 @@ interface VSlot {
   osc: OscillatorNode;
   freq: Smooth;
   lp: Smooth;
-  eng: Smooth;
+  eng: Fader;
   tyreF: Smooth;
-  tyre: Smooth;
+  tyre: Fader;
   pan: PannerNode;
   ref: object | null;
   kind: number;
@@ -180,34 +181,34 @@ export class GameAudio {
 
   private L!: {
     windBP: Smooth;
-    wind: Smooth;
+    wind: Fader;
     rumble: Smooth;
-    rush: Smooth;
+    rush: Fader;
     rushF: Smooth;
-    hiss: Smooth;
+    hiss: Fader;
     hissF: Smooth;
-    scrape: Smooth;
+    scrape: Fader;
     scrapeF: Smooth;
     chatter: Smooth;
-    powder: Smooth;
-    traffic: Smooth;
-    village: Smooth;
-    crowd: Smooth;
+    powder: Fader;
+    traffic: Fader;
+    village: Fader;
+    crowd: Fader;
     crowdLP: Smooth;
     crowdPan: PannerNode;
-    fire: Smooth;
+    fire: Fader;
     firePan: PannerNode;
-    mach: Smooth;
+    mach: Fader;
     machPan: PannerNode;
-    siren: Smooth;
+    siren: Fader;
     sirenOsc: OscillatorNode;
     sirenPan: PannerNode;
-    tin: Smooth;
+    tin: Fader;
     drunkLP: Smooth;
-    wet: Smooth;
+    wet: Fader;
     dry: Smooth;
     wobble: Smooth;
-    sway: Smooth;
+    sway: Fader;
     musicSend: Smooth;
     sfxSend: Smooth;
     babbleSrcs: AudioBufferSourceNode[];
@@ -415,30 +416,31 @@ export class GameAudio {
   private build(): void {
     const e = this.e!;
     const c = e.ctx;
-    const S = (p: AudioParam, tc = 0.12) => new Smooth(c, p, tc);
-    const g0 = (to: AudioNode) => e.gain(0, to);
+    const S = (p: AudioParam, tc = 0.12, branch?: Fader) => new Smooth(c, p, tc, branch);
+    const F = (g: GainNode, to: AudioNode | AudioParam, tc?: number) => new Fader(e, g, to, tc);
+    const g0 = () => e.gain(0);
 
     const white = e.gain(1);
     const brown = e.gain(1);
     this.loopSrc(e.white, white);
     this.loopSrc(e.brown, brown);
 
-    const windG = g0(e.amb);
+    const windG = g0();
     const windBP = e.filter("bandpass", 500, 0.9, windG);
     white.connect(windBP);
-    const rumbleG = g0(e.amb);
+    const rumbleG = g0();
     brown.connect(e.filter("lowpass", 160, 0.7, rumbleG));
 
-    const rushG = g0(e.sfx);
+    const rushG = g0();
     const rushBP = e.filter("bandpass", 1400, 0.5, rushG);
     white.connect(e.filter("highpass", 600, 0.7, rushBP));
 
     const slide = e.gain(SLIDE_LEVEL, e.sfx);
-    const hissG = g0(slide);
+    const hissG = g0();
     const hissBP = e.filter("bandpass", 1800, 0.6, e.filter("highpass", 350, 0.7, hissG));
     white.connect(hissBP);
 
-    const scrapeG = g0(slide);
+    const scrapeG = g0();
     const scrapeAM = e.gain(1, scrapeG);
     const scrapeBP = e.filter("bandpass", 2800, 2.5, scrapeAM);
     white.connect(scrapeBP);
@@ -449,29 +451,29 @@ export class GameAudio {
     lfo.connect(chatterDepth);
     lfo.start();
 
-    const powderG = g0(slide);
+    const powderG = g0();
     brown.connect(e.filter("lowpass", 800, 0.7, powderG));
 
-    const trafficG = g0(e.amb);
+    const trafficG = g0();
     brown.connect(e.filter("lowpass", 110, 0.9, trafficG));
 
-    const villageG = g0(e.amb);
+    const villageG = g0();
     const villageIn = e.gain(1, e.filter("lowpass", 900, 0.7, villageG));
 
     const crowdPan = e.panner(0, 0, 0, 6, 1);
     crowdPan.connect(e.amb);
-    const crowdG = g0(crowdPan);
+    const crowdG = g0();
     const crowdLP = e.filter("lowpass", 3000, 0.7, crowdG);
     const crowdIn = e.gain(1, crowdLP);
 
     const firePan = e.panner(0, 0, 0, 3, 1.2);
     firePan.connect(e.amb);
-    const fireG = g0(firePan);
+    const fireG = g0();
     const fireIn = e.gain(1, e.filter("lowpass", 5000, 0.7, fireG));
 
     const machPan = e.panner(0, 0, 0, 8, 1);
     machPan.connect(e.amb);
-    const machG = g0(machPan);
+    const machG = g0();
     brown.connect(e.filter("lowpass", 90, 4, machG));
     const motor = c.createOscillator();
     motor.type = "sawtooth";
@@ -489,49 +491,55 @@ export class GameAudio {
 
     const sirenPan = e.panner(0, 0, 0, 10, 1);
     sirenPan.connect(e.sfx);
-    const sirenG = g0(sirenPan);
+    const sirenG = g0();
     const sirenOsc = c.createOscillator();
     sirenOsc.type = "square";
     sirenOsc.frequency.value = 440;
     sirenOsc.connect(e.filter("lowpass", 2200, 0.7, sirenG));
     sirenOsc.start();
 
-    const tinG = g0(e.post);
+    const tinG = g0();
     const tin = c.createOscillator();
     tin.frequency.value = 6100;
     tin.connect(tinG);
     tin.start();
 
+    const wind = F(windG, e.amb, 0.4);
+    const rush = F(rushG, e.sfx, 0.15);
+    const hiss = F(hissG, slide, 0.06);
+    const scrape = F(scrapeG, slide, 0.06);
+    const wet = F(e.wet, e.master, 0.5);
+
     this.L = {
-      windBP: S(windBP.frequency, 0.5),
-      wind: S(windG.gain, 0.4),
-      rumble: S(rumbleG.gain, 0.5),
-      rush: S(rushG.gain, 0.15),
-      rushF: S(rushBP.frequency, 0.2),
-      hiss: S(hissG.gain, 0.06),
-      hissF: S(hissBP.frequency, 0.08),
-      scrape: S(scrapeG.gain, 0.06),
-      scrapeF: S(scrapeBP.frequency, 0.1),
-      chatter: S(chatterDepth.gain, 0.1),
-      powder: S(powderG.gain, 0.08),
-      traffic: S(trafficG.gain, 0.6),
-      village: S(villageG.gain, 0.6),
-      crowd: S(crowdG.gain, 0.5),
+      windBP: S(windBP.frequency, 0.5, wind),
+      wind,
+      rumble: F(rumbleG, e.amb, 0.5),
+      rush,
+      rushF: S(rushBP.frequency, 0.2, rush),
+      hiss,
+      hissF: S(hissBP.frequency, 0.08, hiss),
+      scrape,
+      scrapeF: S(scrapeBP.frequency, 0.1, scrape),
+      chatter: S(chatterDepth.gain, 0.1, scrape),
+      powder: F(powderG, slide, 0.08),
+      traffic: F(trafficG, e.amb, 0.6),
+      village: F(villageG, e.amb, 0.6),
+      crowd: F(crowdG, crowdPan, 0.5),
       crowdLP: S(crowdLP.frequency, 0.3),
       crowdPan,
-      fire: S(fireG.gain, 0.4),
+      fire: F(fireG, firePan, 0.4),
       firePan,
-      mach: S(machG.gain, 0.5),
+      mach: F(machG, machPan, 0.5),
       machPan,
-      siren: S(sirenG.gain, 0.3),
+      siren: F(sirenG, sirenPan, 0.3),
       sirenOsc,
       sirenPan,
-      tin: S(tinG.gain, 0.3),
+      tin: F(tinG, e.post, 0.3),
       drunkLP: S(e.drunkLP.frequency, 0.4),
-      wet: S(e.wet.gain, 0.5),
+      wet,
       dry: S(e.dry.gain, 0.5),
-      wobble: S(e.wobbleDepth.gain, 0.5),
-      sway: S(e.swayDepth.gain, 0.5),
+      wobble: S(e.wobbleDepth.gain, 0.5, wet),
+      sway: F(e.swayDepth, e.sway.pan, 0.5),
       musicSend: S(e.musicSend.gain, 0.5),
       sfxSend: S(e.sfxSend.gain, 0.5),
       babbleSrcs: [],
@@ -550,14 +558,13 @@ export class GameAudio {
     const e = this.e!;
     const c = e.ctx;
     const S = (p: AudioParam, tc = 0.12) => new Smooth(c, p, tc);
-    const g0 = (to: AudioNode) => e.gain(0, to);
 
     this.congaM = new CongaMusic(e, this.bank!);
     this.congaM.hey = (x, y, z, delay, gain) => void this.play("congaHey", { x, y, z }, { gain, delay, pitch: 0.95 + Math.random() * 0.1 });
     for (let i = 0; i < 2; i++) {
       const pan = e.panner(0, 0, 0, 7, 1.1, 2000);
       pan.connect(this.congaM.duckNode);
-      const g = g0(pan);
+      const g = e.gain(0);
       const lp = e.filter("lowpass", 600, 1.2, g);
       const player = new SongPlayer(c, this.bank!);
       player.out.connect(lp);
@@ -570,6 +577,7 @@ export class GameAudio {
         lp,
         lpS: S(lp.frequency, 0.25),
         g: S(g.gain, 0.3),
+        valve: new Valve(g, pan, 3),
         pan,
       };
       player.onEnd = (song, t) => this.songEnded(slot, song, t);
@@ -595,29 +603,29 @@ export class GameAudio {
   private buildVehicleVoices(white: GainNode): void {
     const e = this.e!;
     const c = e.ctx;
-    const S = (p: AudioParam, tc = 0.12) => new Smooth(c, p, tc);
-    const g0 = (to: AudioNode) => e.gain(0, to);
     for (let i = 0; i < 3; i++) {
       const pan = e.panner(0, 0, 0, 6, 1, 2000);
       pan.connect(e.sfx);
       const sum = e.gain(1, pan);
-      const engG = g0(sum);
+      const engG = e.gain(0);
       const lp = e.filter("lowpass", 400, 2, engG);
       const osc = c.createOscillator();
       osc.type = "sawtooth";
       osc.frequency.value = 40;
       osc.connect(lp);
       osc.start();
-      const tyreG = g0(sum);
+      const tyreG = e.gain(0);
       const tyreBP = e.filter("bandpass", 500, 1, tyreG);
       white.connect(tyreBP);
+      const eng = new Fader(e, engG, sum, 0.15);
+      const tyre = new Fader(e, tyreG, sum, 0.15);
       this.veh.push({
         osc,
-        freq: S(osc.frequency, 0.08),
-        lp: S(lp.frequency, 0.1),
-        eng: S(engG.gain, 0.15),
-        tyreF: S(tyreBP.frequency, 0.2),
-        tyre: S(tyreG.gain, 0.15),
+        freq: new Smooth(c, osc.frequency, 0.08, eng),
+        lp: new Smooth(c, lp.frequency, 0.1, eng),
+        eng,
+        tyreF: new Smooth(c, tyreBP.frequency, 0.2, tyre),
+        tyre,
         pan,
         ref: null,
         kind: -1,
@@ -814,7 +822,7 @@ export class GameAudio {
       const n = this.crowdN;
       L.crowd.set(0.32 * Math.min(1, n / 7) * (night ? 1.2 : 1));
       L.crowdLP.set(2600);
-      setPos(L.crowdPan, this.crowdX, p.y + 1.5, this.crowdZ);
+      if (L.crowd.plugged) setPos(L.crowdPan, this.crowdX, p.y + 1.5, this.crowdZ);
       this.crowdT -= dt;
       if (this.crowdT <= 0) {
         this.crowdT = rnd(5, 14) / (1 + this.nearBar * (night ? 2 : 1));
@@ -1243,7 +1251,7 @@ export class GameAudio {
     e.setSpace("out");
     if (fireV) {
       L.fire.set(0.5);
-      setPos(L.firePan, fireV.x + 2.4, fireV.y - 0.8, fireV.z);
+      if (L.fire.plugged) setPos(L.firePan, fireV.x + 2.4, fireV.y - 0.8, fireV.z);
     } else L.fire.set(0);
   }
 
@@ -1311,6 +1319,7 @@ export class GameAudio {
     }
 
     for (const slot of this.music) {
+      slot.valve.flow(!!slot.key);
       if (!slot.key) {
         slot.g.set(0);
         continue;
@@ -1357,10 +1366,10 @@ export class GameAudio {
     const occ = kind ? (ins?.arena && gig ? 1 : bustle(kind as InteriorKind, hour)) : 0.5;
     L.crowd.set((CHATTER[kind ?? "hotel"] ?? 0.1) * (0.25 + occ) * ROOM_CHATTER);
     L.crowdLP.set(3600);
-    setPos(L.crowdPan, m[0], m[1], m[2]);
+    if (L.crowd.plugged) setPos(L.crowdPan, m[0], m[1], m[2]);
     // sauna stove crackle, otherwise no fire
     L.fire.set(kind === "sauna" ? 0.35 : 0);
-    setPos(L.firePan, m[0] + 1.5, m[1] - 0.5, m[2]);
+    if (L.fire.plugged) setPos(L.firePan, m[0] + 1.5, m[1] - 0.5, m[2]);
     this.insideT -= dt;
     if (this.insideT <= 0) {
       this.insideT = rnd(1.5, 5) / (0.4 + occ);
@@ -1606,7 +1615,7 @@ export class GameAudio {
     if (best && p.mode !== "inside") {
       const big = best.type === "gondola" || best.type === "chair_lift";
       L.mach.set((big ? 0.55 : 0.25) * (1 - Math.sqrt(bd) / 80));
-      setPos(L.machPan, best.x, best.y, best.z);
+      if (L.mach.plugged) setPos(L.machPan, best.x, best.y, best.z);
       this.machT -= dt;
       if (this.machT <= 0) {
         this.machT = big ? rnd(2.2, 4) : rnd(4, 8);
@@ -1721,14 +1730,14 @@ export class GameAudio {
     }
 
     if (police && police.active !== false) {
+      L.siren.set(0.22);
       this.sirenT -= dt;
-      if (this.sirenT <= 0) {
+      if (this.sirenT <= 0 && L.siren.plugged) {
         this.sirenT = 0.55;
         this.sirenHi = !this.sirenHi;
         L.sirenOsc.frequency.setValueAtTime(this.sirenHi ? 580 : 435, this.e!.ctx.currentTime);
       }
-      L.siren.set(0.22);
-      setPos(L.sirenPan, police.x, police.y + 2, police.z);
+      if (L.siren.plugged) setPos(L.sirenPan, police.x, police.y + 2, police.z);
     } else L.siren.set(0);
   }
 
@@ -1762,7 +1771,6 @@ export class GameAudio {
     if (dt > 0) slot.vr += ((dist - slot.ld) / dt - slot.vr) * Math.min(1, dt * 6);
     slot.ld = dist;
     const dop = own ? 1 : Math.min(1.3, Math.max(0.75, 343 / (343 + slot.vr)));
-    setPos(slot.pan, v.x, v.y + 0.8, v.z);
     let f = 0,
       lp = 400,
       eng = 0,
@@ -1805,9 +1813,9 @@ export class GameAudio {
       tyreF = 450 + spd * 15;
     }
     // a little combustion unevenness so idling engines don't sound like a synth
+    slot.eng.set(own ? eng * 0.6 : eng);
     slot.freq.set(f * dop * (1 + 0.012 * Math.sin(this.clock * 7.3 + slot.lx) * Math.sin(this.clock * 2.1)));
     slot.lp.set(lp);
-    slot.eng.set(own ? eng * 0.6 : eng);
     if (slide > 1 || wspin > 0.5) {
       const sc = Math.min(1, Math.max(0, (slide - 1) / 6)),
         sp = Math.min(1, wspin / 8);
@@ -1816,6 +1824,7 @@ export class GameAudio {
     }
     slot.tyre.set(tyre);
     slot.tyreF.set(tyreF * dop);
+    if (slot.eng.plugged || slot.tyre.plugged) setPos(slot.pan, v.x, v.y + 0.8, v.z);
   }
 }
 

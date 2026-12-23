@@ -1,3 +1,4 @@
+import { copyPose } from "./copyPose";
 import { loc } from "./localMatrix";
 import * as THREE from "three";
 import { artMaterial, artValue } from "../art/hooks";
@@ -156,7 +157,7 @@ export type SmokePose = Pose & { cig?: number; cigPuff?: number };
 /** How far the arms are free to rest, and where the idle pose left them: anything that moves an arm afterwards keeps it. */
 export type RestPose = Pose & { rest?: number; restArms?: number };
 export type HandPose = Pose & { held?: number; heldL?: boolean; heldTilt?: number };
-type AnimatedPose = SmokePose & HandPose & RestPose;
+export type AnimatedPose = SmokePose & HandPose & RestPose;
 export type BlendPose = Omit<AnimatedPose, "skis"> & { skis: number };
 type NumericPoseKey = {
   [K in keyof BlendPose]-?: NonNullable<BlendPose[K]> extends number ? K : never;
@@ -287,11 +288,12 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
 
 export function newPose(): Pose {
   const p: Pose = { ...NEUTRAL_POSE };
-  return Object.assign(p, { cig: 0, cigPuff: 0, held: 0, heldL: false, heldTilt: 0, rest: 0, restArms: 0 });
+  const optional: Required<Omit<AnimatedPose, keyof Pose>> = { cig: 0, cigPuff: 0, held: 0, heldL: false, heldTilt: 0, rest: 0, restArms: 0 };
+  return Object.assign(p, optional);
 }
 const DEFAULT = newPose();
 export function resetPose(p: Pose): Pose {
-  return Object.assign(p, DEFAULT);
+  return copyPose(p, DEFAULT);
 }
 
 const MOUTHS = FEAT.SMILE | FEAT.MOUTH_O | FEAT.FLAT;

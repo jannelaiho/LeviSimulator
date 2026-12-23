@@ -21,12 +21,17 @@ their data. Everything else is checked by unit tests, or not at all. The critica
 | Saving: a purchase survives a reload; cloud backup and restore | `shop`, `cloudsave` |
 | Money and purchases | `shop` |
 | Multiplayer: two players see and deal with each other; a dropped connection resumes | `social`, `reconnect` |
+| Voice chat between nearby players: microphone, mute, the relayed connection | `voice` |
+| The players tool that play-tests are made with | `players-tool` |
 
 - **A new feature adds no E2E test** unless it adds or changes one of these flows, or the owner names a new flow as
-  critical. Test its logic with a unit test (`game/tests/*-unit.mjs`), and extend an existing E2E test rather than
-  adding a script when a critical flow changes. A unit test that imports feature files takes its browser stand-ins
+  critical. Test its logic with a unit test (`game/tests/*-unit.mjs`); when a critical flow changes, extend its E2E
+  test. A unit test that imports feature files takes its browser stand-ins
   from `game/tests/helpers/browser.mjs` and, to place the real world, `game/tests/helpers/world.mjs`; do not paste
   them into the test.
+- **A useful test has been seen to fail.** When a change adds or alters a rule, break it before the review (turn a
+  condition round, or return at once), see a unit test fail, and write what you broke and what failed under Checks.
+  Check what the player or the other player gets, not how the code is written. Extend a test before adding a file.
 - A unit test about friends makes what they send with `game/tests/helpers/friend.mjs` (`friendState`, or `FriendScreen`
   to draw them), never as a bare array: a value in the wrong place, or a clock that stands still, leaves the friend
   walking and the checks pass without checking anything.

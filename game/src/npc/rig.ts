@@ -13,7 +13,7 @@ import { CHARACTER_BODY_ENABLED } from "../flags";
 import { BodyMeshes, BONE, bodyData } from "./body/mesh";
 import type { Footing, GroundAt } from "./body/footing";
 import { footingOf, moved, seated, unmoved, type Motion, type Spot } from "./body/motion";
-import { FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
+import { EYES, FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
 export { FEAT } from "./rigTypes";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
@@ -1709,6 +1709,13 @@ const HELD: (HeldLook | undefined)[] = [
 ];
 /** Kept far from the wire's vessel codes above, which grow at the end of the list. */
 export const HELD_TORCH = 100;
+/** The codes from 101 on belong to the loads of npc/loads.ts. */
+export const HELD_MIC = 121;
+export const HELD_STICKS = 122;
+const MIC_BLACK = new THREE.Color(0x1c1c20);
+const MIC_GREY = new THREE.Color(0x6a6d73);
+const STICK_WOOD = new THREE.Color(0xd9b27a);
+const STICK_LONG = 0.4;
 const TORCH_WOOD = new THREE.Color(0x6b4a2e);
 const TORCH_LONG = 0.62;
 /** The burning end of the torch drawn last. */
@@ -1738,6 +1745,9 @@ export class CharacterBatch {
   readonly cam = new THREE.Vector3();
   liteR2 = Infinity;
   reserve = 0;
+  /** Seen from the person's own eyes: the head is left out, but not out of the shadow. */
+  headless = false;
+  readonly eye = new THREE.Vector3();
   private appended = false;
   private body: BodyMeshes | null = null;
 
@@ -2013,6 +2023,7 @@ export class CharacterBatch {
     placeBody(BODY, pose, look.stoop ?? 0, m);
     this.blob(x, ground, z, yaw, pose, look.scale, m && spot ? footingOf(body.motions, look) : undefined);
     if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
+    if (this.headless) this.eye.copy(EYES).applyMatrix4(Hm);
     body.set(BONE.pelvis, Pm, look.bulk);
     body.set(BONE.torso, Tm, look.bulk);
     body.set(BONE.head, Hm);
@@ -2031,6 +2042,7 @@ export class CharacterBatch {
       pose.underRoof,
       fist(pose, true),
       fist(pose, false),
+      this.headless,
       m,
     );
     if (pose.badge) {
@@ -2146,7 +2158,7 @@ export class CharacterBatch {
       this.put(PART.Cup, Xm, WHITE);
     }
     const hp = pose as HandPose;
-    if (hp.held && (!!hp.heldL === L || LOADS[hp.held]?.both))
+    if (hp.held && (!!hp.heldL === L || hp.held === HELD_STICKS || LOADS[hp.held]?.both))
       this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0), hand);
   }
 
@@ -2212,6 +2224,22 @@ export class CharacterBatch {
     this.put(PART.Small, Xm, TORCH_WOOD);
   }
 
+  private mic(pitch: number, hand: number): void {
+    loc(Ym, Em, 0, -hand - 0.055, -0.015, pitch, 0, 0, "XYZ");
+    loc(Xm, Ym, 0, 0.03, 0, 0, 0, 0, "XYZ");
+    Xm.scale(_s.set(0.03, 0.2, 0.03));
+    this.put(PART.Small, Xm, MIC_BLACK);
+    loc(Xm, Ym, 0, 0.145, 0, 0, 0, 0, "XYZ");
+    Xm.scale(_s.set(0.052, 0.062, 0.052));
+    this.put(PART.Small, Xm, MIC_GREY);
+  }
+
+  private stick(hand: number): void {
+    loc(Xm, Em, 0, -hand - 0.3 + STICK_LONG / 2, 0, 0, 0, 0, "XYZ");
+    Xm.scale(_s.set(0.018, STICK_LONG, 0.018));
+    this.put(PART.Small, Xm, STICK_WOOD);
+  }
+
   private load(l: LoadLook, pitch: number, hand: number): void {
     if (l.chest) loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
     else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
@@ -2224,6 +2252,8 @@ export class CharacterBatch {
 
   private held(code: number, pitch: number, hand: number): void {
     if (code === HELD_TORCH) return this.torch(pitch, hand);
+    if (code === HELD_MIC) return this.mic(pitch, hand);
+    if (code === HELD_STICKS) return this.stick(hand);
     if (LOADS[code]) return this.load(LOADS[code], pitch, hand);
     const h = HELD[code];
     if (!h) return;

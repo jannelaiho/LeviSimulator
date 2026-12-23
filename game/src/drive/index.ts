@@ -4,6 +4,7 @@ import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { ActionKind } from "../player/actionKind";
+import type { Avatar } from "../player/avatar";
 import type { CameraRig } from "../player/cameraRig";
 import { hourOfDay, type Command, type SimState } from "../sim";
 import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes";
@@ -29,7 +30,8 @@ import { propsRegistry, type Takeable } from "../world/props";
 import { calmMotion, swayOn } from "../comfort/motion";
 import { horn, siren, stealSound } from "./audio";
 import { wantedOf } from "../sim/wanted";
-import { drivingFov } from "./fov";
+import { Cockpit, cabinOf } from "./cockpit";
+import { drivingFov, rollsOver } from "./fov";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
 import { CarPuffs } from "./puffs";
@@ -44,6 +46,7 @@ import { applySink } from "./sink";
 import { Roost } from "../fx/roost";
 import { carTraits } from "../sim/snowCar";
 import { lakeAt } from "../sim/iceField";
+import { DRIVER_PLACE } from "../player/ridePose";
 import { seatFigure, seatUpOf } from "../player/vehicleSeat";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
@@ -58,6 +61,7 @@ export interface DriveDeps {
   hudRoot: HTMLElement;
   camera: THREE.PerspectiveCamera;
   rig: CameraRig;
+  avatar: Avatar;
 }
 
 type Target =
@@ -167,6 +171,13 @@ export class DriveSystem {
   readonly netTaken = new Set<number>();
   private hood = false;
   private rockedBy = -1;
+  /** The camera is at the driver's own eyes. */
+  private atWheel = false;
+  private cockpit: Cockpit | null = null;
+  private cockpitIn: THREE.Object3D | null = null;
+  private tumbling = false;
+  private readonly eye = new THREE.Vector3();
+  private eyeSet = false;
   private wasDriving = false;
   turnLag = 0;
   private camYaw = 0;
@@ -697,7 +708,7 @@ export class DriveSystem {
     this.placeAvatar(d, p, cur, pos, avatar);
     this.updateBrushing(d, p, pos, dt, time, paused, avatar);
     const vis = cur && VEHICLE_SPECS[cur.kind].enclosed ? cur : null;
-    this.hud.setVisibility(!!cur, this.hood, cur?.screen ?? 0, vis ? (vis.frost ?? 0) : 0, time, driveOf(s).leanOut ?? 0);
+    this.hud.setVisibility(!!cur, this.atWheel, cur?.screen ?? 0, vis ? (vis.frost ?? 0) : 0, time, driveOf(s).leanOut ?? 0, !!this.cockpit);
 
     if (!paused && cur) this.pushNpcs(s, cur, dt);
     this.hud.update(s);
@@ -717,6 +728,58 @@ export class DriveSystem {
     }
   }
 
+  get fromDriversEyes(): boolean {
+    return this.atWheel;
+  }
+
+  /** Decides who is seen from inside this frame, before anybody is drawn. `cameraAway`: somebody else has the camera, such as a phone held out for a selfie. */
+  chooseView(s: SimState, cameraAway: boolean): void {
+    const v = s.player.mode === "drive" ? currentVehicle(s) : null;
+    this.tumbling = rollsOver(v?.flip, this.tumbling);
+    this.atWheel = this.hood && !!v && !this.tumbling && !cameraAway;
+    if (!this.atWheel) this.eyeSet = false;
+    nearPlane(this.d.camera, this.atWheel ? NEAR_AT_WHEEL : NEAR);
+  }
+
+  private furnish(m: VehicleModel, v: Vehicle, dark: number): void {
+    if (!this.hood) return this.leaveCockpit();
+    if (this.cockpitIn !== m.root) {
+      this.leaveCockpit();
+      this.cockpitIn = m.root;
+      const cabin = cabinOf(m.shape, v.kind);
+      if (cabin) {
+        this.cockpit = new Cockpit(cabin, v.kind, this.hud.screen, m.paint);
+        m.root.add(this.cockpit.group);
+      }
+    }
+    if (!this.cockpit) return;
+    this.cockpit.group.visible = this.atWheel;
+    if (this.atWheel) this.cockpit.update(v.steer, v.speed, dark, Math.max(v.screen ?? 0, v.frost ?? 0) >= 0.03);
+  }
+
+  private leaveCockpit(): void {
+    this.cockpitIn = null;
+    this.cockpit?.dispose();
+    this.cockpit = null;
+  }
+
+  private lookFromWheel(cam: THREE.PerspectiveCamera, m: VehicleModel, dt: number): void {
+    const calm = calmMotion();
+    this.d.avatar.root.updateMatrixWorld();
+    m.root.updateMatrixWorld();
+    m.root.worldToLocal(this.d.avatar.eyesAt(V3));
+    if (this.eyeSet) this.eye.lerp(V3, 1 - Math.exp(-(calm ? EYE_RATE_CALM : EYE_RATE) * dt));
+    else this.eye.copy(V3);
+    this.eyeSet = true;
+    m.root.localToWorld(cam.position.copy(this.eye));
+    this.orbit = THREE.MathUtils.clamp(this.orbit, -NECK_TURN, NECK_TURN);
+    const r = m.root.rotation;
+    cam.quaternion.setFromEuler(LEAN.set(r.x, r.y, calm ? 0 : r.z, r.order));
+    cam.rotateY(this.orbit);
+    cam.rotateX(-(this.camPitch - LEVEL_PITCH) * EYE_PITCH - (this.cockpit ? 0 : SLED_GAZE));
+    this.camInit = false;
+  }
+
   private updateVehicles(d: DriveState, cur: Vehicle | null, pos: THREE.Vector3, dt: number, time: number, paused: boolean, dark: number): void {
     const w = this.d.world;
     for (const v of d.vehicles) {
@@ -731,7 +794,8 @@ export class DriveSystem {
         m.motion.leanV += isCur ? CLIMB_IN_ROCK : -CLIMB_IN_ROCK;
         this.rockedBy = isCur ? v.id : -1;
       }
-      m.body.visible = !(isCur && this.hood);
+      if (isCur) this.furnish(m, v, dark);
+      m.body.visible = !(isCur && this.atWheel && this.cockpit);
       this.place(
         m,
         isCur ? pos.x : v.x,
@@ -746,8 +810,9 @@ export class DriveSystem {
       );
       m.tail.color.setHex(v.braking && isCur ? 0xff1a10 : isCur ? 0xb01010 : 0x5a0a0a);
       if ((v.alarm ?? 0) > 0 && Math.floor(v.alarm! * 2.5) % 2 === 0) m.tail.color.setHex(0xff6a18);
-      setModelLights(m, isCur, dark, isCur && this.hood);
+      setModelLights(m, isCur, dark, isCur && this.atWheel);
       setModelSnow(m, v.snow ?? 0, v.screen ?? 0, !!v.buried);
+      if (isCur && this.atWheel && m.screenSnow) m.screenSnow.visible = false;
       if (m.beam) {
         m.beam.visible = isCur && dark > 0.05;
         const loss = visibilityLoss(v);
@@ -763,7 +828,7 @@ export class DriveSystem {
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puffs.snow(at, vx, vy, vz, life));
-      if (!v.flip && !v.air && !(isCur && this.hood)) this.shadeUnder(m, v.kind, v.sink ?? 0);
+      if (!v.flip && !v.air) this.shadeUnder(m, v.kind, v.sink ?? 0);
       const at = m.root.position;
       if (isCur && !v.flip && !v.air) vehicleAir.run(v.kind, at.x, at.y, at.z, v.yaw, v.speed, !w.isOnRoad(v.x, v.z), dt);
       if (!paused && isCur && !v.flip && !v.air && carTraits(v))
@@ -921,11 +986,21 @@ export class DriveSystem {
       this.rider = { av: avatar, r: d.ride, pyaw: p.yaw };
       this.seatRider();
     } else if (p.mode === "drive") {
-      const hidden = !cur || this.hood || (VEHICLE_SPECS[cur.kind].enclosed && (seatY === undefined || !!cur.flip));
-      if (hidden) avatar.visible = false;
-      else if (this.ownPose) {
-        if (seatY !== undefined) avatar.visible = true;
-        seatFigure(avatar, this.ownPose, 0, p.yaw + this.turnLag);
+      if (cur && om && this.atWheel && this.cockpit) {
+        const { seat } = this.cockpit.cabin;
+        avatar.position.set(DRIVER_PLACE.x, seat.y - DRIVER_PLACE.under, seat.z - DRIVER_PLACE.ahead);
+        om.root.updateMatrixWorld();
+        om.root.localToWorld(avatar.position);
+        avatar.quaternion.copy(om.root.quaternion);
+        avatar.rotateY(-(p.yaw + this.turnLag));
+        avatar.visible = true;
+      } else {
+        const hidden = !cur || (VEHICLE_SPECS[cur.kind].enclosed && (seatY === undefined || !!cur.flip));
+        if (hidden) avatar.visible = false;
+        else if (this.ownPose) {
+          if (seatY !== undefined) avatar.visible = true;
+          seatFigure(avatar, this.ownPose, 0, p.yaw + this.turnLag);
+        }
       }
     }
   }
@@ -1164,6 +1239,7 @@ export class DriveSystem {
         this.d.rig.yaw = this.camYaw + this.orbit;
         this.d.rig.snap();
       }
+      this.leaveCockpit();
       return false;
     }
     const v = currentVehicle(s);
@@ -1195,18 +1271,8 @@ export class DriveSystem {
       cam.updateProjectionMatrix();
     }
     const drunk = swayOn() ? s.stats.intox / 100 : 0;
-    const hood = this.hood && !!v;
-    if (hood) {
-      m.root.updateMatrixWorld();
-      V3.copy(m.eye);
-      m.root.localToWorld(V3);
-      cam.position.copy(V3);
-      const ly = yaw + this.orbit;
-      V3b.set(V3.x - Math.sin(ly) * 10, V3.y - 0.6 + this.camPitch * -4 + 0.7, V3.z - Math.cos(ly) * 10);
-      V3b.y += Math.sin(m.root.rotation.x) * 10;
-      cam.lookAt(V3b);
-      this.camInit = false;
-    } else {
+    if (this.atWheel) this.lookFromWheel(cam, m, dt);
+    else {
       const [baseDist, baseH] = m.cam;
       let dist = baseDist * this.zoom;
       const cy = this.camYaw + this.orbit;
@@ -1263,6 +1329,23 @@ export class DriveSystem {
     } else this.shake = 0;
     return true;
   }
+}
+
+const NEAR = 0.3;
+const NEAR_AT_WHEEL = 0.1;
+const NECK_TURN = 2;
+const LEVEL_PITCH = 0.18;
+/** radians: on a sled the bar is lower than a dashboard, and the eyes rest a little lower to keep it in the picture */
+const SLED_GAZE = 0.2;
+const EYE_PITCH = 1.3;
+const EYE_RATE = 8;
+const EYE_RATE_CALM = 1;
+const LEAN = new THREE.Euler();
+
+function nearPlane(cam: THREE.PerspectiveCamera, near: number): void {
+  if (cam.near === near) return;
+  cam.near = near;
+  cam.updateProjectionMatrix();
 }
 
 function rideName(kind: VehicleKind): string {

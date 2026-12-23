@@ -90,7 +90,6 @@ export interface VehicleModel {
   beam: THREE.Mesh | null;
   paint: THREE.MeshLambertMaterial;
   plate?: THREE.MeshLambertMaterial;
-  eye: THREE.Vector3;
   cam: [number, number];
   engine: THREE.Vector3;
   wheelR: number;
@@ -349,7 +348,6 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
     m.screenSnow = box(g, sc.w, 0.06, sc.len, 0, sc.y, sc.z, MAT.screenSnow);
     m.screenSnow.rotation.x = sc.rx;
   }
-  m.eye.set(...shape.eye);
   m.cam = [...shape.cam];
   m.engine.set(...shape.engine);
   m.wheelR = shape.wheelR;
@@ -402,7 +400,6 @@ function kicksled(m: VehicleModel): void {
     detailed.visible = hiDetail() && detailed.children.length > 0;
     simple.visible = !detailed.visible;
   });
-  m.eye.set(0, 1.7, 0.75);
   m.cam = [5.2, 2.3];
   m.engine.set(0, 0.5, 0);
   m.wheelR = 0;
@@ -435,7 +432,6 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
     buryOf: null,
     parts: [],
     whole: null,
-    eye: new THREE.Vector3(0, 1.3, 0),
     cam: [7, 2.6],
     engine: new THREE.Vector3(0, 1, -1.5),
     wheelR: 0.33,

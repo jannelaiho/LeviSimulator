@@ -49,7 +49,7 @@ export function handsUp(bar: number): number {
   return smooth01((b - 11.5) / 0.5) * (1 - smooth01((b - 15.5) / 0.5));
 }
 
-function chance(seed: number, n: number): number {
+export function chance(seed: number, n: number): number {
   const h = Math.sin(seed * 127.1 + n * 311.7) * 43758.5453;
   return h - Math.floor(h);
 }
@@ -57,7 +57,7 @@ function chance(seed: number, n: number): number {
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 
 /** 1 as the foot comes down on a step, 0 halfway to the next. */
-const onStep = (s: number): number => 0.5 + 0.5 * Math.cos(s * TAU);
+export const onStep = (s: number): number => 0.5 + 0.5 * Math.cos(s * TAU);
 /** 0 before step `k`, 1 from it on: the foot travels in the second half of the step before. */
 const stepTo = (s: number, k: number): number => smooth01((s - k) / 0.5 + 1);
 const inAir = (s: number, k: number): number => {
@@ -209,6 +209,19 @@ function addArms(move: number, s: number, seed: number, lefty: boolean, share: n
   if (share <= 0) return;
   carryArms(one, move, s, seed, lefty);
   for (let i = 0; i < 10; i++) arms[i] += one[i] * share;
+}
+
+/** Stands and moves on the spot with the beat, both feet on the floor; the arms are left to the caller. */
+export function groove(p: Pose, steps: number, wide: number, dip: number): void {
+  const side = Math.cos(steps * Math.PI);
+  const hit = onStep(steps);
+  p.crouch = 0.016 + hit * dip;
+  p.torsoRoll = -side * wide;
+  p.headPitch = -0.02 + hit * dip * 3;
+  sway(steps, wide);
+  swayed = feet[SWAY];
+  putFoot(p, true, feet[0], feet[1], feet[2]);
+  putFoot(p, false, feet[3], feet[4], feet[5]);
 }
 
 function armMove(style: number, seed: number, phrase: number, up: boolean): number {

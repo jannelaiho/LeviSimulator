@@ -28,6 +28,7 @@ const compiled = () => {
 const plain = compiled();
 assert.ok(plain.vertexShader.includes("vec4 mvPosition = viewMatrix"), "the quad turns to the camera");
 assert.ok(plain.fragmentShader.includes("float heat ="));
+assert.ok(plain.vertexShader.includes("vFlameLean = aExtra.w < 0.0 ? 0.0"), "a fire with a seed below 0 stands still in the wind");
 const plainKey = flame.customProgramCacheKey();
 
 const keys = new Set([plainKey]);

@@ -20,6 +20,7 @@ import { quality, type Tier } from "../render/quality";
 import type { WorldFeatures, WorldMeta } from "../types";
 import { wx } from "../weather/state";
 import { Heightfield } from "../world/terrain";
+import { setFlameTime } from "../world/flame";
 import { forestDensity } from "../world/trees";
 import { tuikkuPlan } from "../world/tuikkuPlan";
 import { setTuikkuViewSource } from "../world/tuikkuView";
@@ -150,6 +151,7 @@ function draw(asked: RoomShot) {
   lampFrame(built.lights, t, 1 / 60, beat, bar, 1);
   scene.updateMatrixWorld(true);
   renderer.info.reset();
+  setFlameTime(t);
   gfx.render(scene, camera, false);
   return {
     room: shot.room,

@@ -4,7 +4,7 @@ import { SEAT_DEPTH } from "../npc/body/shader";
 import type { Pose } from "../npc/rig";
 import { FARM, HIP_H, HIP_X, SHIN, SHOULDER_X, SHOULDER_Y, THIGH, TORSO_Y, UARM } from "../npc/skeleton";
 import { clamp } from "../math.ts";
-import { STEERING_WHEEL } from "../drive/steeringWheel";
+import { STEERING_WHEEL, wheelTurn } from "../drive/steeringWheel";
 import { RIDE_SEATS } from "../sim/vehicle";
 
 const HAND = FARM + 0.025;
@@ -115,15 +115,26 @@ const HIGH_ROOFS: ReadonlySet<string> = new Set(["van", "police", "snowcat"]);
 
 const BAR_FIST = 0.9;
 
-/** Where a driver's hands are on the wheel, at ten to two: metres from the driver's place, which is 0.72 m under `seatY` and 0.2 m ahead of `seatZ`. */
-const WHEEL_HOLD = (() => {
+/** Where a driver sits in the vehicle: metres from its middle line, under `seatY` and ahead of `seatZ`. */
+export const DRIVER_PLACE = { x: RIDE_SEATS.car[0][0], under: 0.72, ahead: 0.2 } as const;
+const TEN_TO_TWO = Math.PI / 6;
+
+function holdWheel(t: Pose, s: number, turn: number, scale: number, pelvisY: number, bulk: number): void {
   const { x, up, ahead, r, tilt } = STEERING_WHEEL;
-  const high = r * Math.sin(Math.PI / 6);
-  return { x: x - RIDE_SEATS.car[0][0], apart: r * Math.cos(Math.PI / 6), y: up + 0.72 + high * Math.cos(tilt), z: 0.2 - ahead - high * Math.sin(tilt) };
-})();
+  const a = turn + (s > 0 ? TEN_TO_TWO : Math.PI - TEN_TO_TWO);
+  const high = r * Math.sin(a);
+  armIK(
+    t,
+    s,
+    (x - DRIVER_PLACE.x + r * Math.cos(a)) / scale,
+    (up + DRIVER_PLACE.under + high * Math.cos(tilt)) / scale - pelvisY,
+    (DRIVER_PLACE.ahead - ahead - high * Math.sin(tilt)) / scale,
+    bulk,
+  );
+}
 
 /** In a car seat the shins reach forward to the pedals: hanging down, the feet came out through the floor. Tall people lean back under the roof. */
-export function carRidePose(t: Pose, time: number, seed: number, seat: number, scale: number, kind: string | null, bulk = 1): Pose {
+export function carRidePose(t: Pose, time: number, seed: number, seat: number, scale: number, kind: string | null, bulk = 1, steer = 0): Pose {
   seatedPose(t, time, seed, false);
   const tall = Math.max(0, scale - 1);
   t.underRoof = kind && HIGH_ROOFS.has(kind) ? 0 : seat < 2 ? 1 : 1 + BACK_ROOF_DROP;
@@ -135,8 +146,9 @@ export function carRidePose(t: Pose, time: number, seed: number, seat: number, s
   t.footPitch = 0;
   if (seat === 0) {
     const pelvisY = HIP_H - t.crouch;
-    const { x, apart, y, z } = WHEEL_HOLD;
-    for (const s of [-1, 1]) armIK(t, s, (x + s * apart) / scale, y / scale - pelvisY, z / scale, bulk);
+    const turn = wheelTurn(steer);
+    holdWheel(t, -1, turn, scale, pelvisY, bulk);
+    holdWheel(t, 1, turn, scale, pelvisY, bulk);
     t.fistL = t.fistR = BAR_FIST;
   }
   return t;

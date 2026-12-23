@@ -2,6 +2,7 @@ import { installOpaqueSort } from "../render/opaqueSort";
 import * as THREE from "three";
 import { findTagged } from "../place/venues";
 import { loadBeasts } from "../npc/beast/data";
+import { TITLE_BEASTS } from "../npc/beast/list";
 import { loadWorld } from "../world";
 import type { PisteData } from "../types";
 import { deserialize, newState, serialize, TICK, type Command, type SimInput } from "../sim";
@@ -77,7 +78,7 @@ export async function bootCore(g: Game): Promise<void> {
   const loading = (g.loading = new LoadingScreen(switched ? styleMessage(switched) : undefined));
   let world: Awaited<ReturnType<typeof loadWorld>>;
   try {
-    const beasts = loadBeasts();
+    const beasts = loadBeasts(TITLE_BEASTS);
     world = await loadWorld(scene, renderer, (message, amount) => loading.progress(message, amount));
     await beasts;
   } catch (e) {
@@ -103,6 +104,7 @@ export async function bootCore(g: Game): Promise<void> {
       g.run.acc = TICK;
     },
     playing: () => g.run.playing,
+    held: () => g.run.introPlaying,
     // Phones keep their memory for what is drawn: the first picture builds just that, behind the loading screen.
     warm: () => (TOUCH ? Promise.resolve() : g.gfx.warm(scene, camera)),
   });

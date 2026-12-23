@@ -46,4 +46,17 @@ pool.pin(null);
 pool.update(0.01, camera);
 ok(last.intensity === 10 && last.position.x === 30, "unpinning gives the slot back to the nearest-source search at once");
 
+sources[1].flicker = true;
+pool.mains = 0;
+pool.update(0.3, camera);
+ok(lights[0].intensity === 0 && lights[2].intensity === 0, "a power cut puts out every lamp near the player");
+ok(lights[1].intensity > 0, "a fire burns on through a power cut");
+sources[0].ownPower = true;
+pool.update(0.3, camera);
+ok(lights[0].intensity === 10, "a piste light has its own power and stays on");
+sources[0].ownPower = false;
+pool.mains = 1;
+pool.update(0.3, camera);
+ok(lights[0].intensity === 10, "the lamps come back with the power");
+
 process.exit(bad ? 1 : 0);

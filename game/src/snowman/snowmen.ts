@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import type { World } from "../types";
+import { inTheWay, type WayWorld } from "../world/wayFree";
 import type { Pose } from "../npc/rig";
 import { registerAction, actionById } from "../player/actions";
 import { RoundSolids } from "../world/thinSolids";
@@ -38,6 +39,8 @@ export interface Snowman {
 const R = [0.45, 0.33, 0.24];
 const ROLL_S = [2.0, 1.6, 1.3];
 const MAX_MINE = 3;
+/** less than the room a builder needs: the wire rounds positions */
+const HEARD_R = 0.3;
 const MAX_ALL = 30;
 const SNOW = new THREE.MeshLambertMaterial({ color: 0xf4f7fb });
 const BALL = new THREE.IcosahedronGeometry(1, 2);
@@ -52,7 +55,7 @@ const N = new THREE.Vector3();
 
 export interface SnowmenOptions {
   scene: THREE.Scene;
-  world: World;
+  world: WayWorld;
   getState: () => SimState;
   net: KnockNet | null;
   busy: () => boolean;
@@ -85,6 +88,8 @@ export class Snowmen {
   private cur: Snowman | null = null;
   rolling = false;
   private gone: number[] = [];
+  /** in the room's list but not shown; they take up its places all the same */
+  private readonly unseen = new Set<string>();
   private nextSid = 1 + Math.floor(Math.random() * 1e6);
   private roll = { x: 0, z: 0, spin: 0 };
   private nextHandle = -10;
@@ -134,6 +139,7 @@ export class Snowmen {
   }
 
   private rejoin(sameRoom: boolean): void {
+    this.unseen.clear();
     for (const c of this.list.slice()) {
       if (c.mySid) this.rename(c, 0, c.mySid, 0);
       if (c.owner !== 0) this.drop(c, false);
@@ -146,7 +152,7 @@ export class Snowmen {
   private listed(): void {
     this.gone.length = 0;
     // a full room shows a new snowman without keeping it, so a missing one may still be standing
-    const full = this.list.length >= SNOW_ROOM_CAP;
+    const full = this.list.length + this.unseen.size >= SNOW_ROOM_CAP;
     for (const c of this.list.slice()) {
       if (c.owner !== 0 || c.listed) continue;
       if (!full && (c.told === "kept" || (c.told === "small" && this.o.net?.resumed))) this.drop(c, false);
@@ -219,7 +225,7 @@ export class Snowmen {
     const pl = (w as World & { placement?: { obstacleNear(x: number, z: number, r: number): boolean; nearBuilding(x: number, z: number, m: number): boolean } })
       .placement;
     if (pl && (pl.obstacleNear(x, z, r) || pl.nearBuilding(x, z, r))) return false;
-    if (w.isOnRoad(x, z) || w.pisteAt(x, z)) return false;
+    if (w.isOnRoad(x, z) || w.pisteAt(x, z) || inTheWay(w, x, z, r)) return false;
     for (const m of this.list) if (m !== except && Math.hypot(m.x - x, m.z - z) < R[0] * m.size + r + 0.2) return false;
     return true;
   }
@@ -372,6 +378,11 @@ export class Snowmen {
       const x = d[2] / 100,
         z = d[3] / 100;
       if (!Number.isFinite(x + z)) return;
+      if (inTheWay(this.o.world, x, z, HEARD_R)) {
+        if (c) this.drop(c, false);
+        if (this.o.net?.listing) this.unseen.add(key);
+        return;
+      }
       if (!c) {
         if (this.list.length >= MAX_ALL) this.dropOldestRemote();
         c = {
@@ -411,10 +422,13 @@ export class Snowmen {
       const a = d[3] / 1000;
       this.knock(c, Math.sin(a), Math.cos(a), (d[4] % 1000) / 10, Math.floor(d[4] / 1000) === 2 ? 2 : 0, false);
     } else if (d[0] === 4 && d.length >= 2) {
-      const c = this.list.find((m) => m.key === `${id}:${d[1]}`);
+      const key = `${id}:${d[1]}`;
+      this.unseen.delete(key);
+      const c = this.list.find((m) => m.key === key);
       if (c) this.drop(c, false);
     } else if (d[0] === 6 && d.length >= 4 && id === SNOW_ROOM_ID) {
       const key = d[1] === this.o.net?.selfId ? `me:${d[2]}` : `${d[1]}:${d[2]}`;
+      if (this.unseen.delete(key) && d[3] > 0) this.unseen.add(`${SNOW_ROOM_ID}:${d[3]}`);
       const c = this.list.find((m) => m.key === key);
       if (!c) return;
       if (d[3] <= 0) return this.drop(c, false);

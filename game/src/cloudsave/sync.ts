@@ -27,7 +27,6 @@ async function digest(text: string): Promise<string> {
 }
 
 export class CloudSync {
-  note = "";
   private base = apiAddress("/api/save");
   private busy = new Set<string>();
   private again = new Set<string>();
@@ -41,9 +40,13 @@ export class CloudSync {
 
   ensureLink(c: CharMeta): CloudLink {
     if (c.cloud) return c.cloud;
-    const link: CloudLink = { key: newCloudKey(crypto.getRandomValues(new Uint8Array(20))), rev: 0, at: 0, sum: "", sent: [], full: "" };
+    const link = this.newLink();
     this.host.store.update(c.id, { cloud: link });
     return link;
+  }
+
+  private newLink(): CloudLink {
+    return { key: newCloudKey(crypto.getRandomValues(new Uint8Array(20))), rev: 0, at: 0, sum: "", sent: [], full: "" };
   }
 
   isBusy(c: CharMeta): boolean {
@@ -125,7 +128,7 @@ export class CloudSync {
         }
         // remembered before sending: if the reply never arrives, the server's checksum still says the write was ours
         const sent = keepSent(link.sent, p.sum);
-        this.host.store.update(c.id, { cloud: { ...link, sent } });
+        this.host.store.update(c.id, { cloud: { ...link, untold: c.cloud?.untold, sent } });
         this.last.set(c.id, Date.now());
         const r = await this.call<PutReply>(
           "PUT",
@@ -144,9 +147,10 @@ export class CloudSync {
           return false;
         }
         if (!r.v.stale) {
-          this.host.store.update(c.id, { cloud: { key: link.key, rev: r.v.rev, at: r.v.at, sum: p.sum, sent: [], full: p.full } });
+          this.host.store.update(c.id, { cloud: { ...c.cloud, rev: r.v.rev, at: r.v.at, sum: p.sum, sent: [], full: p.full } });
           this.retryAt.delete(c.id);
           this.retryMs.delete(c.id);
+          if (c.cloud?.untold) this.host.noted?.();
           return true;
         }
         // an earlier write of this device's landed though its reply was lost: write again on top of it
@@ -162,10 +166,16 @@ export class CloudSync {
   }
 
   private fork(c: CharMeta): void {
-    this.host.store.update(c.id, { cloud: undefined });
-    this.ensureLink(c);
-    this.note = `${c.name} was also played on another device. This device's progress now has its own recovery code (Save code in the ⋯ menu); the old code keeps the other device's.`;
-    this.host.noted?.();
+    this.host.store.update(c.id, { cloud: { ...this.newLink(), untold: true } });
+  }
+
+  /** Characters whose new code the player has not heard of, and can use: a backup is stored under it. */
+  untold(): CharMeta[] {
+    return this.host.store.list.filter((c) => c.cloud?.untold && c.cloud.rev > 0);
+  }
+
+  told(ids: readonly string[]): void {
+    for (const c of this.untold()) if (c.cloud && ids.includes(c.id)) this.host.store.update(c.id, { cloud: { ...c.cloud, untold: undefined } });
   }
 
   async beforePlay(c: CharMeta): Promise<void> {
@@ -196,7 +206,7 @@ export class CloudSync {
     this.host.adopt(c.id, d.extra);
     const p = await this.payload(c.id);
     const sum = p?.sum ?? "";
-    this.host.store.update(c.id, { cloud: { key, rev: head.rev, at: head.at, sum, sent: [], full: p?.full ?? "" } });
+    this.host.store.update(c.id, { cloud: { ...c.cloud, key, rev: head.rev, at: head.at, sum, sent: [], full: p?.full ?? "" } });
   }
 
   async restore(input: string): Promise<CharMeta> {
@@ -228,7 +238,10 @@ export class CloudSync {
     }
     store.refresh();
     if (store.full) throw new Error("All character slots are taken. Delete one first.");
-    if (have) this.fork(have);
+    if (have) {
+      this.fork(have);
+      void this.push(have);
+    }
     const c = store.add(d);
     this.host.adopt(c.id, d.extra);
     const p = await this.payload(c.id);

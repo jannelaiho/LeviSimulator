@@ -104,6 +104,7 @@ export interface TerrainUniforms {
   villageLight: VillageLightUniforms;
   uGlowMap: { value: THREE.Texture | null };
   uGlowStrength: { value: number };
+  uFloodStrength: { value: number };
   uSurf: { value: THREE.Texture | null };
   uLake: { value: THREE.Texture | null };
   uIceHorizon: { value: THREE.Color };
@@ -143,7 +144,7 @@ const COMMON_F = `
 varying vec3 vWPos;
 varying vec3 vWN;
 uniform sampler2D uGlowMap, uDetail, uSurf, uLake, uForest, uYard;
-uniform float uGlowStrength, uHalf, uDetailR, uIsBase, uForestGain;
+uniform float uGlowStrength, uFloodStrength, uHalf, uDetailR, uIsBase, uForestGain;
 uniform float uPowder; // fresh snow over the groomed pistes 0..1
 uniform float uBare; // share of the ground the melt has uncovered 0..1
 uniform vec2 uOff;
@@ -459,7 +460,7 @@ vec2 glow2 = texture2D(uGlowMap, suv).rg;
 float glow = max(glow2.r, glow2.g);
 totalEmissiveRadiance += diffuseColor.rgb * villageLight(wp, uGlowStrength) * (1.0 - lake);
 totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * glow2.r * glow2.r * uGlowStrength;
-totalEmissiveRadiance += diffuseColor.rgb * ${FLOOD_TINT_GLSL} * glow2.g * glow2.g * uGlowStrength * (1.0 - lake);
+totalEmissiveRadiance += diffuseColor.rgb * ${FLOOD_TINT_GLSL} * glow2.g * glow2.g * uFloodStrength * (1.0 - lake);
 // Polished ice reflects the sky softly, with stronger reflection at grazing angles.
 if (polishedIce > 0.001) {
   vec3 iceView = normalize(cameraPosition - vWPos);
@@ -533,6 +534,7 @@ function terrainMaterial(
       ...u.villageLight,
       uGlowMap: u.uGlowMap,
       uGlowStrength: u.uGlowStrength,
+      uFloodStrength: u.uFloodStrength,
       uSurf: u.uSurf,
       uLake: u.uLake,
       uIceHorizon: u.uIceHorizon,
@@ -663,6 +665,7 @@ export function buildTerrain(
     villageLight: makeVillageLightUniforms(hiDetailU),
     uGlowMap: { value: null },
     uGlowStrength: { value: 1 },
+    uFloodStrength: { value: 1 },
     uSurf: { value: null },
     uLake: { value: null },
     uIceHorizon: { value: new THREE.Color() },

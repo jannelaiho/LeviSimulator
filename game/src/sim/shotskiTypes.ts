@@ -16,7 +16,7 @@ export type ShotSkiCommand =
   | { a: "roster"; host: number; id: number; who: number[] }
   | { a: "start"; host: number; id: number; npc: number }
   | { a: "slot"; slot: number; who: number }
-  | { a: "press" }
+  | { a: "press"; ease?: number }
   | { a: "leave" }
   | { a: "near"; on: boolean };
 
@@ -38,6 +38,8 @@ export interface ShotRun {
   wait: number;
   res: SkiOutcome[];
   off: number | null;
+  /** how many times longer this player's moment to drink is */
+  ease?: number;
   away: number;
 }
 

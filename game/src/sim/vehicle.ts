@@ -1,5 +1,5 @@
 import { aboveVehicle } from "./climb";
-import { driveOf, isMoving, newDriveState, VEHICLE_SPECS } from "./vehicleBase";
+import { driveOf, isMoving, newDriveState, pushOffVehicle, VEHICLE_PAD_M, VEHICLE_SPECS } from "./vehicleBase";
 export { driveOf, newDriveState, VEHICLE_SPECS };
 export type { VehicleSpec } from "./vehicleBase";
 import { wx } from "../weather/state";
@@ -199,13 +199,17 @@ function seed(s: SimState, w: SimWorld): void {
     const at = freeSpot(w, p.x, p.z, kind === "snowcat" ? 4 : 2.8, minD, minD + 40);
     if (!at) return;
     const v = makeVehicle(s, kind, at[0], at[1], Math.atan2(at[0] - p.x, at[1] - p.z), color, w);
-    v.stolen = true;
+    v.stolen = v.fixture = true;
     v.snow = v.screen = kind === "snowcat" ? 0.3 : 0.75;
     v.frost = 1;
   };
   put("village", "pickup", "#9e2020", 14);
   put(featureAnchor("lift.gondola2000"), "pickup", "#ececec", 20);
   put(featureAnchor("lift.southChair"), "snowcat", "#d22020", 30);
+}
+
+export function newestLast(d: DriveState, v: VehicleState): void {
+  d.vehicles.push(d.vehicles.splice(d.vehicles.indexOf(v), 1)[0]);
 }
 
 function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "enterNpc" | "enterOwn" }>, w: SimWorld): void {
@@ -273,6 +277,7 @@ function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "
     toast(s, `The ${v.name} is unlocked, keys in the ignition. This is Lapland. You are now a car thief.`);
   }
   v.entered = true;
+  newestLast(d, v);
   enterHints(s, v, kind);
   d.current = v.id;
   seatPlayer(s, v, kind);
@@ -1152,6 +1157,34 @@ export function registerImpact(s: SimState, v: VehicleState, speed: number, nx?:
   }
 }
 
+const KEEP_HIJACKED = 8;
+const FORGET_M = 400;
+
+const forgettable = (v: VehicleState, d: DriveState): boolean =>
+  v.propId < 0 &&
+  !!v.entered &&
+  !v.own &&
+  !v.fixture &&
+  !v.leftBy &&
+  !v.impounded &&
+  !v.rolling &&
+  !v.loose &&
+  (!v.flip || v.flip.rest) &&
+  v.id !== d.current &&
+  v.id !== d.tow?.id;
+
+/** `vehicles` is in the order they became mine or were last entered. A parked car stays: its prop is gone from the world for good. */
+function forgetHijacked(d: DriveState, p: { x: number; z: number }): void {
+  let extra = -KEEP_HIJACKED;
+  for (const v of d.vehicles) if (forgettable(v, d)) extra++;
+  for (let i = 0; i < d.vehicles.length && extra > 0; i++) {
+    const v = d.vehicles[i];
+    if (!forgettable(v, d) || Math.hypot(v.x - p.x, v.z - p.z) < FORGET_M) continue;
+    d.vehicles.splice(i--, 1);
+    extra--;
+  }
+}
+
 export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
   const d = driveOf(s);
   const p = s.player;
@@ -1196,33 +1229,16 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
     const q = d.vehicles[i];
     if (q.impounded && q.id !== d.current && Math.hypot(q.x - p.x, q.z - p.z) > 700) d.vehicles.splice(i, 1);
   }
+  forgetHijacked(d, p);
   if (d.police) stepPolice(s, w, dt);
   if (d.taxi) stepTaxi(s, w, dt);
   if (d.chaser) stepChaser(s, dt);
 
   if (p.mode === "walk" || p.mode === "ski" || p.mode === "crashed") {
     for (const q of d.vehicles) {
-      const qs = VEHICLE_SPECS[q.kind];
-      const dx = p.x - q.x,
-        dz = p.z - q.z;
-      if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue;
+      if (Math.abs(p.x - q.x) > 5 || Math.abs(p.z - q.z) > 5) continue;
       if (aboveVehicle(s, q.y, q.kind)) continue;
-      const fx = -Math.sin(q.yaw),
-        fz = -Math.cos(q.yaw);
-      const lf = dx * fx + dz * fz;
-      const lr = dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw);
-      const hl = qs.len / 2 + 0.35,
-        hw = qs.wid / 2 + 0.35;
-      if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) continue;
-      if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
-        const push = (hl - Math.abs(lf)) * Math.sign(lf || 1);
-        p.x += fx * push;
-        p.z += fz * push;
-      } else {
-        const push = (hw - Math.abs(lr)) * Math.sign(lr || 1);
-        p.x += Math.cos(q.yaw) * push;
-        p.z += -Math.sin(q.yaw) * push;
-      }
+      if (!pushOffVehicle(q, p, VEHICLE_PAD_M)) continue;
       if (p.mode === "ski" && p.speed > 8) p.vx = p.vz = 0;
     }
     const pc = d.police;

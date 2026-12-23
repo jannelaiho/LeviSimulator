@@ -19,6 +19,8 @@ const PLATE = {
   uFall: { value: new THREE.Vector2() },
 };
 
+/** Half of what the soft puff fills: a solid one that size hides whoever fell into the snow. */
+const PUFF_R = "0.22";
 const FLAKE_ON_PAPER = "#aebabf";
 
 const PARS = `
@@ -173,7 +175,7 @@ export const inTheAir = {
     lastLine(m, `behind( 0.5 );\n${FLECK(DRIFT, "alpha - 0.3")}`);
     asFleck(m);
   },
-  snowPuffs: (m) => patched(m, "kunta-puff", `behind( 0.7 );\n${BODY(PAPER, "0.44 * smoothstep( 0.0, 0.3, opacity ) - length( vMapUv - 0.5 )")}`),
+  snowPuffs: (m) => patched(m, "kunta-puff", `behind( 0.7 );\n${BODY(PAPER, `${PUFF_R} * smoothstep( 0.0, 0.3, opacity ) - length( vMapUv - 0.5 )`)}`),
   looseSnow(m) {
     patched(m, "kunta-loose", `behind( 0.5 );\n${FLECK(DRIFT, "0.35 - length( gl_PointCoord - 0.5 )")}`);
     asFleck(m);
@@ -207,17 +209,6 @@ export const inTheAir = {
         ${BODY("lampLit( min( vC.rgb, 0.97 ) )", "0.42 * smoothstep( 0.0, 0.4, vC.a ) - length( gl_PointCoord - 0.5 )")}
       }`,
     ),
-  fireworks(m) {
-    redraw(
-      m,
-      `varying vec3 vC; varying float vA;
-      void main() {
-        behind( 0.9 );
-        ${FLECK("min( vC, 1.0 )", "0.1 + 0.3 * vA - length( gl_PointCoord - 0.5 )")}
-      }`,
-    );
-    asFleck(m);
-  },
   /** Printed dots, each in the nearest of the strip's own inks, with no pen line round them. */
   rocketSparks(m) {
     flatSparks(m, "behind( 0.9 );\nfloat fleck = 0.5 * spark();\ngl_FragColor = vec4( sparkInk( vC ) * fleck, fleck );", {

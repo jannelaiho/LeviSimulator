@@ -31,7 +31,7 @@ Loaded only for code work. Read it before touching the game or the worker;
   by cost: distance (minus `at().r`, so a big thing such as a door or vehicle is reached from its edge) divided by
   how squarely the player faces it; the lowest wins. A faced door has its cost cut to a fifth, so a new E action
   at or beside a venue door loses to the door unless it sets `blocks: true` (the first fitting action in
-  `PRIORITY` order stops the search) or a wide `r`. People (talk, pickpocket, give) are pushed behind a door,
+  `PRIORITY` order stops the search) or a wide `r`. An action that goes before others names them in `beats` where it is registered (`waitsFor` is the other way round); add no new rule to `arbitrate`. People (talk, pickpocket, give) are pushed behind a door,
   an encounter or a conga. The action already on the prompt keeps a small bonus, so it does not flicker.
   `debugTargets(s)` lists each action's cost and distance; check it before you reach for an E2E run.
 - **The wire protocol** is in `game/src/net/protocol.ts` and validated in `game/worker/room.ts`. Old clients
@@ -53,6 +53,10 @@ Loaded only for code work. Read it before touching the game or the worker;
   `window.__leviNet` and `window.__leviQuests`. They exist in dev builds and with `?debug` in the address.
   `__levi.impacts.lastHits` is a ring of the last 8 traffic hits (time, vehicle type, source, distance, height
   difference, player mode; oldest overwritten, so sort by `t`), for diagnosing "hit by something I couldn't see".
+- **Faults reach the owner's statistics page.** `game/src/telemetry` reports uncaught errors, and any `Error` passed to `console.warn` or
+  `console.error`: when you catch a fault and carry on, log it with a fixed text and the error itself (`console.warn("[shop] prices", e)`), never swallow it
+  or put a player's text in it. A fault that throws nothing calls `report()` (`telemetry/report.ts`). `node tools/where.mjs v1.0.120 '<where>'` turns a
+  report's place into the line of code. Nothing is sent from localhost or with `?debug`.
 - **Features register themselves.** A new feature is a `*.feature.ts` file in its own folder, found
   automatically ([game/src/features/README.md](../game/src/features/README.md)). It gets the shared services
   through `AppContext`, lists what it must come after, and hooks into the frame, the prompt line and the debug

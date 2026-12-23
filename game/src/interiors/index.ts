@@ -1,5 +1,6 @@
 import { boardGeometry } from "../world/signFace";
 import { keepTrying } from "./keepTrying";
+import { addRoomDoor } from "../world/wayFree";
 import * as THREE from "three";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "../net/nameCrowd";
 import type { World } from "../types";
@@ -480,6 +481,7 @@ export class InteriorSystem {
       const m = meetDoor(this.o.world, site);
       if (!m) continue;
       this.extra.push({ id: site.id, name: site.name, kind: "hotel", door: m.door, yaw: m.yaw });
+      addRoomDoor(m.door[0], m.door[1]);
       this.o.outdoor.add(meetMarker(this.o.world, m, site));
     }
   }
@@ -505,6 +507,7 @@ export class InteriorSystem {
     const { door, yaw } = doorOnWall(best.points, [sp.x, sp.z], (p, r) => this.o.world.collide(p, r));
     const [dx, dz] = door;
     this.extra.push({ id: "mokki", name: "your friend's mökki (cabin party!)", kind: "cabin", door: [dx, dz], yaw });
+    addRoomDoor(dx, dz);
     const g = new THREE.Group();
     const y = this.o.world.heightAt(dx, dz);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), new THREE.MeshLambertMaterial({ color: "#2a2a2a" }));
@@ -594,6 +597,7 @@ export class InteriorSystem {
         this.buildFn = m.buildInterior;
       },
       (err) => {
+        console.warn("the code of the rooms did not load", err);
         this.buildLoad = null;
         throw err;
       },

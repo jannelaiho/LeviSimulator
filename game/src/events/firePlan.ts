@@ -1,7 +1,6 @@
 export interface FirePlan {
   seed: number;
   k: number;
-  lag: number;
 }
 
 const hash = (n: number): number => {
@@ -15,5 +14,5 @@ export function firePlan(minute: number): FirePlan | null {
   const seed = hash(Math.floor(minute)) || 1;
   const u = (seed >>> 8) / 16777216;
   if (u > 0.8) return null;
-  return { seed, k: u < 0.2 ? 3 : 1, lag: ((seed & 255) / 255) * 0.5 };
+  return { seed, k: u < 0.2 ? 3 : 1 };
 }

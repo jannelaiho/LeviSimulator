@@ -3,7 +3,7 @@ import fs from "node:fs";
 
 const root = new URL("..", import.meta.url).pathname;
 const STUB = {
-  "../player/actions": "export const registerAction = () => {}; export const PRIORITY = { seat: 0 };",
+  "../player/actions": "export const registerAction = () => {}; export const PEOPLE = []; export const PRIORITY = { seat: 0 };",
   "../world/seats": "export const seatsNear = () => [];",
   "../net/remotes": "export const remoteSeat = { at: null };",
 };

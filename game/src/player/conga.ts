@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ease } from "../comfort/timing";
 import type { Command, SimInput, SimState } from "../sim";
 import { hourOfDay, TICK } from "../sim";
 import { CONGA_NPC_MAX } from "../sim/conga";
@@ -15,7 +16,7 @@ import type { InteriorSystem } from "../interiors";
 import type { Spot } from "../interiors/layout";
 import { CONGA_MAX_PLAYERS, CONGA_QID } from "../net/protocol";
 import { audio } from "../audio";
-import { PRIORITY, registerAction } from "./actions";
+import { PEOPLE, PRIORITY, registerAction } from "./actions";
 import type { Avatar } from "./avatar";
 import { CONGA_BPS, CONGA_EMOTE, CONGA_HEAD_EMOTE, congaBeat, congaClock, congaPose, emoteToBits } from "./emotes";
 import type { CongaLine } from "../audio/congaMusic";
@@ -274,6 +275,7 @@ export class CongaGlue {
     });
     registerAction({
       id: "conga:join",
+      beats: PEOPLE,
       priority: PRIORITY.quest - 10,
       where: "both",
       focus: "mobile",
@@ -357,10 +359,10 @@ export class CongaGlue {
     if (idx === this.pressedIdx) return true;
     this.pressedIdx = idx;
     const err = Math.abs(beat - (idx * 2 + 1)) / CONGA_BPS;
-    if (err <= KICK_WIN) {
+    if (err <= KICK_WIN * ease()) {
       this.combo = idx === this.lastKickIdx + 1 ? this.combo + 1 : 1;
       this.lastKickIdx = idx;
-      const great = err <= KICK_GREAT;
+      const great = err <= KICK_GREAT * ease();
       this.o.commands.push({ type: "conga", a: "kick", combo: this.combo, great });
       const p = this.pos(s);
       audio.play("congaHey", { x: p.x, y: p.y + 1.6, z: p.z }, { gain: 0.35 } as never);

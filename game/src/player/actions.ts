@@ -23,6 +23,10 @@ export interface ContextAction {
   minor?: boolean;
   ambient?: boolean;
   yields?: boolean;
+  /** Ids that wait behind this one while both have an `at()` and are on offer. */
+  beats?: readonly string[];
+  /** The other way round: ids this one waits behind, `when` that is so. */
+  waitsFor?: { ids: readonly string[]; when(s: SimState): boolean };
   /** While true, E offers nobody to talk to, give to or rob. */
   mutesPeople?: (s: SimState) => boolean;
   ground?: boolean;
@@ -85,7 +89,7 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
     out.push({ a, label: l });
     if (a.blocks) break;
   }
-  if (key === "E" && actions.some((a) => a.mutesPeople?.(s))) for (let i = out.length - 1; i >= 0; i--) if (PEOPLE.has(out[i].a.id)) out.splice(i, 1);
+  if (key === "E" && actions.some((a) => a.mutesPeople?.(s))) for (let i = out.length - 1; i >= 0; i--) if (isPerson(out[i].a.id)) out.splice(i, 1);
   // a silent action that only has a hold variant (dig out / brush a snowy car) never outranks a labelled
   if (TOUCH && key === "E" && out.length > 1 && out[0].label === "" && out.some((e) => e.label && !e.a.minor)) {
     const silent = out.filter((e) => e.label === "" && !!e.a.hold);
@@ -129,7 +133,7 @@ const THEFT = /^(Steal|Hijack)\b/;
 const TAXI_NEAR = 4;
 const isTheft = ({ a, label }: Avail): boolean => a.id === "vehicle" && THEFT.test(label);
 function beatsGiving(e: Avail, faced: boolean): boolean {
-  if (!e.label || PEOPLE.has(e.a.id) || isTheft(e)) return false;
+  if (!e.label || isPerson(e.a.id) || isTheft(e)) return false;
   return e.a.ambient ? !faced : !e.a.minor;
 }
 function firstWithout(rest: Avail[], s: SimState): Avail | undefined {
@@ -279,7 +283,8 @@ const SNOWED_IN = "roofload:door";
 export const BUSK_NEAR = 1.2;
 const KEEP_BONUS = 0.8;
 let rival: { for: ContextAction; alt: Avail } | null = null;
-const PEOPLE = new Set(["talk", "bum", "social:give", "crime:pickpocket"]);
+export const PEOPLE = ["talk", "bum", "social:give", "crime:pickpocket"] as const;
+const isPerson = (id: string): boolean => (PEOPLE as readonly string[]).includes(id);
 function hasAction(cand: { e: Avail }[], id: string): boolean {
   for (const q of cand) if (q.e.a.id === id) return true;
   return false;
@@ -321,22 +326,20 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   });
   if (cand.length < 2) return list;
   if (cand.some((q) => q.e.a.id === "door" && (q.faced || q.d < DOOR_TOUCH))) for (const q of cand) if (q.e.a.id === "crime:pickpocket") q.c += 1e3;
-  if (hasAction(cand, "lift")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
-  if (cand.some((q) => q.e.a.id === "ride:mount")) for (const q of cand) if (q.e.a.id === "talk" && /^Talk to the reindeer\b/.test(q.e.label ?? "")) q.c += 1e3;
-  // the bus drives off again, the friend standing at the stop does not
-  if (hasAction(cand, "join:bus-board")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
+  for (const first of cand) {
+    const { beats } = first.e.a;
+    if (beats) for (const q of cand) if (beats.includes(q.e.a.id)) q.c += 1e3;
+  }
+  for (const q of cand) {
+    const { waitsFor } = q.e.a;
+    if (waitsFor) for (const id of waitsFor.ids) if (hasAction(cand, id) && waitsFor.when(s)) q.c += 1e3;
+  }
   const purse = cand.find((q) => q.e.a.id === "crime:pickpocket");
   if (purse) for (const q of cand) if (q.e.a.id === "talk" && Math.hypot(q.x - purse.x, q.z - purse.z) < 0.3) q.c += 2e3;
   for (const q of cand) if (q.d < TAXI_NEAR && q.e.a.id === "vehicle" && q.e.label.startsWith("Get in the taxi")) q.c = -2;
-  if (hasAction(cand, "conga:join")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
-  // are about equal, so the prompt already showing kept E: walking up before they lit up never offered it.
-  if (hasAction(cand, "bum")) for (const q of cand) if (q.e.a.id === "talk") q.c += 1e3;
-  // a passer-by who stopped to ask something (src/encounters) is the person E answers, not whoever else stands near
-  if (hasAction(cand, "encounter")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   if (hasAction(cand, SNOWED_IN)) for (const q of cand) if (q.e.a.id === "door" || q.e.a.id === "cabin:door") q.c += 1e3;
   const stage = cand.find((q) => q.e.a.id === "crime:busk" && q.d < BUSK_NEAR);
-  if (stage) for (const q of cand) if (PEOPLE.has(q.e.a.id)) stage.c = Math.min(stage.c, q.c - 0.01);
-  if (hasAction(cand, "quest")) for (const q of cand) if (PEOPLE.has(q.e.a.id) || q.e.a.id === "crime:busk") q.c += 1e3;
+  if (stage) for (const q of cand) if (isPerson(q.e.a.id)) stage.c = Math.min(stage.c, q.c - 0.01);
   const atDoor = doorAhead(cand);
   for (const q of cand) if (q.e.a.id === "bum:give") q.c = atDoor || hasAction(cand, "quest") ? q.c + 1e3 : -1;
   cand.sort((a, b) => a.c - b.c);

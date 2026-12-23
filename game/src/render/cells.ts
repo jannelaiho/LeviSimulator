@@ -37,7 +37,7 @@ const spread = (v: number): number => {
 };
 
 /** Orders the triangles by the square of ground they stand on, so that a part of the mesh is a few ranges of its index. The corners stay where they are. */
-export function sortIntoCells(geometry: THREE.BufferGeometry): void {
+export function sortIntoCells(geometry: THREE.BufferGeometry, metres = CELL_M): void {
   const index = geometry.getIndex();
   const position = geometry.getAttribute("position");
   if (!index || !position || index.count < MIN_INDICES) return;
@@ -46,15 +46,15 @@ export function sortIntoCells(geometry: THREE.BufferGeometry): void {
   const step = position.itemSize;
   if (!geometry.boundingBox) geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox!;
-  const rows = Math.floor((max.z - min.z) / CELL_M) + 1;
-  const cellAt = new Int32Array(rows * (Math.floor((max.x - min.x) / CELL_M) + 1)).fill(-1);
+  const rows = Math.floor((max.z - min.z) / metres) + 1;
+  const cellAt = new Int32Array(rows * (Math.floor((max.x - min.x) / metres) + 1)).fill(-1);
   const triangles = src.length / 3;
   const keys: number[] = [];
   const cell = new Uint32Array(triangles);
   for (let t = 0; t < triangles; t++) {
     const v = src[t * 3] * step;
-    const x = Math.floor((pos[v] - min.x) / CELL_M);
-    const z = Math.floor((pos[v + 2] - min.z) / CELL_M);
+    const x = Math.floor((pos[v] - min.x) / metres);
+    const z = Math.floor((pos[v + 2] - min.z) / metres);
     const g = x * rows + z;
     if (cellAt[g] < 0) {
       cellAt[g] = keys.length;
@@ -181,8 +181,8 @@ const afterShadow: THREE.Object3D["onAfterShadow"] = (renderer, _object, _camera
  * Draws only the parts of a large standing mesh that the camera, or the sun's shadow, can see.
  * Not for a mesh with several materials, or a see-through one drawn from both sides. A mesh with its own `onBeforeRender` is drawn whole.
  */
-export function drawInCells<T extends THREE.Mesh>(mesh: T): T {
-  sortIntoCells(mesh.geometry);
+export function drawInCells<T extends THREE.Mesh>(mesh: T, metres = CELL_M): T {
+  sortIntoCells(mesh.geometry, metres);
   mesh.onBeforeRender = beforeRender;
   mesh.onAfterRender = afterRender;
   mesh.onBeforeShadow = beforeShadow;

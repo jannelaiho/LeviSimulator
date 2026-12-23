@@ -104,6 +104,23 @@ for (const segments of [100, 300])
     assert.ok(several > 0, "no view needed more than one range");
   });
 
+test("a hill drawn in larger squares keeps all that is seen up its slope", () => {
+  const hill = ground(300);
+  const pos = hill.getAttribute("position");
+  for (let i = 0; i < pos.count; i++) pos.setY(i, Math.max(0, pos.getZ(i) * -0.4 + pos.getX(i) * 0.1));
+  const mesh = drawInCells(new THREE.Mesh(hill), 128);
+  mesh.updateMatrixWorld();
+  let total = 0;
+  for (let i = 0; i < 12; i++) {
+    const camera = eye(-30, 200, i * 0.5, 0.2 + (i % 3) * 0.2);
+    const { drawn } = draw(mesh, camera);
+    const got = new Set(drawn);
+    for (const t of seen(mesh, camera)) assert.ok(got.has(t), `view ${i} lost triangle ${t}`);
+    total += drawn.length;
+  }
+  assert.ok(total / 12 < (hill.index.count / 3) * 0.7);
+});
+
 test("the shadow pass draws what the sun's box holds", () => {
   const mesh = drawInCells(new THREE.Mesh(ground(300)));
   mesh.updateMatrixWorld();

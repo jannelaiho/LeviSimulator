@@ -1,3 +1,4 @@
+import { boardGeometry } from "../world/signFace";
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import { cueHand } from "../hands/cue";
@@ -320,7 +321,7 @@ export class SeasonWx {
     sx2.font = "bold 30px sans-serif";
     sx2.textAlign = "center";
     sx2.fillText("RAKETTI-RASSE", 128, 42);
-    const signM = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) }));
+    const signM = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), artMaterial("signs", new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) })));
     signM.position.set(0, 2.5, 0.92);
     this.stand.add(hut, signM);
     const sy = W.heightAt(this.standPos[0], this.standPos[1]);
@@ -370,7 +371,7 @@ export class SeasonWx {
       cv.height = 320;
       const tex = new THREE.CanvasTexture(cv);
       const g = new THREE.Group();
-      const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.62), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+      const panel = new THREE.Mesh(boardGeometry(2.6, 1.62, 0.14), artMaterial("signs", new THREE.MeshBasicMaterial({ map: tex })));
       panel.position.y = 2.2;
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.2, 0.12), new THREE.MeshLambertMaterial({ color: "#3a3d42" }));
       post.position.y = 1.1;
@@ -951,9 +952,9 @@ export class SeasonWx {
       c.fillText(status, 16, 98);
       c.fillStyle = "#e8eef8";
       c.font = "22px sans-serif";
-      wrap(c, lines[2], 16, 140, 480, 26);
-      let y = wrap(c, lines[3], 16, 176, 480, 26);
-      y = wrap(c, lines[4], 16, y + 8, 480, 26);
+      wrap(c, lines[2], 16, 132, 480, 26);
+      let y = wrap(c, lines[3], 16, 164, 480, 26);
+      y = wrap(c, lines[4], 16, y + 30, 480, 26);
       c.fillStyle = "#9fb4d0";
       c.fillText(lines[5], 16, Math.min(306, y + 30));
       b.tex.needsUpdate = true;

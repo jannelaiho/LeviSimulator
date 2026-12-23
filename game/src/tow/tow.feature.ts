@@ -13,7 +13,7 @@ export default defineFeature("tow", {
     const sled = ctx.get("sledHill");
     const tow = new Tow(ctx.scene, ctx.get("net"), ctx.state, () => sled.towable);
     ctx.onTick("beforeStep", (t) => tow.tick(t.state, t.dt));
-    ctx.onFrame("beforeAvatar", () => tow.frame(), { after: ["ride"] });
+    ctx.onFrame("beforeAvatar", (f) => (tow.sounds(f.paused), tow.frame()), { after: ["ride"] });
     ctx.debug("tow", tow);
     return tow;
   },

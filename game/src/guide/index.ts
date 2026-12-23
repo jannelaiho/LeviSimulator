@@ -1,5 +1,6 @@
 import { keyText } from "../ui/keyLayout";
 import { artMaterial } from "../art/hooks";
+import { fuse } from "../render/fuse";
 import { boardGeometry, paintLines } from "../world/signFace";
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
@@ -540,6 +541,7 @@ export class Guide {
         const lf = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.12), leaflet);
         lf.position.set(0, 1.17, 0.12);
         s.add(box, lf);
+        fuse(s);
       }
       g.add(s);
       const rack = { x: sp.x, z: sp.z, kind: sp.kind };

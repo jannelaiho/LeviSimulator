@@ -173,7 +173,8 @@ interface Conn {
   invAllT?: number;
   invPair?: Map<number, number>;
   lookT?: number;
-  invBy?: Map<number, number>;
+  /** the newest invitation from each player: the only one of theirs that the invitee's game shows */
+  invBy?: Map<number, { t: number; act: string }>;
   invWdT?: number;
   dropTok?: number;
   dropT?: number;
@@ -708,8 +709,8 @@ export class Room extends DurableObject<Env> {
       if (now - (pair.get(o.a.id) ?? -Infinity) < INVITE_PAIR_MS) continue;
       pair.set(o.a.id, now);
       const by = (o.invBy ??= new Map());
-      by.set(c.a.id, now);
-      if (by.size > 16) for (const [k, t] of by) if (now - t > INVITE_TTL_MS) by.delete(k);
+      by.set(c.a.id, { t: now, act: v.act });
+      if (by.size > 16) for (const [k, i] of by) if (now - i.t > INVITE_TTL_MS) by.delete(k);
       try {
         w2.send(out);
         sent++;
@@ -738,7 +739,11 @@ export class Room extends DurableObject<Env> {
     if (typeof act !== "string" || !/^[a-z]{2,12}$/.test(act)) return this.strike(ws, c, 1);
     if (now - (c.invWdT ?? 0) < 1000) return;
     c.invWdT = now;
-    for (const [w2, o] of this.conns) if (o !== c && o.invBy?.delete(c.a.id)) this.send(w2, ["U", c.a.id, act]);
+    for (const [w2, o] of this.conns) {
+      if (o === c || o.invBy?.get(c.a.id)?.act !== act) continue;
+      o.invBy.delete(c.a.id);
+      this.send(w2, ["U", c.a.id, act]);
+    }
     return;
   }
 
@@ -746,8 +751,8 @@ export class Room extends DurableObject<Env> {
     const iid = m[1],
       ok = m[2];
     if (typeof iid !== "number" || (ok !== 0 && ok !== 1)) return this.strike(ws, c, 1);
-    const t = c.invBy?.get(iid);
-    if (t === undefined || now - t > INVITE_TTL_MS) return;
+    const invite = c.invBy?.get(iid);
+    if (!invite || now - invite.t > INVITE_TTL_MS) return;
     c.invBy!.delete(iid);
     for (const [w2, o] of this.conns) if (o.a.id === iid) this.send(w2, ["Y", c.a.id, c.a.nick, ok]);
     return;

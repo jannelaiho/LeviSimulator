@@ -132,7 +132,7 @@ const DT = 1 / 60;
     return sum;
   });
   ok(
-    Math.min(...dips) / Math.max(...dips) > 0.95 && dips[0] < -0.04,
+    Math.max(...dips) / Math.min(...dips) > 0.95 && dips[0] < -0.04,
     `a speed that changes 60 times a second dips the nose alike on every screen (${dips.map((d) => d.toFixed(3)).join(", ")})`,
   );
 }

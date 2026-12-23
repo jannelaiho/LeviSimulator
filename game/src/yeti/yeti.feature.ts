@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { audio } from "../audio";
 import { notify } from "../ui/notif";
-import { registerAction } from "../player/actions";
+import { registerPhoto } from "../player/photoAction";
 import { BEAR_VILLAGE } from "../npc/bear";
 import { forestRegistry } from "../world/trees";
 import { fellY } from "../world/fell";
@@ -567,18 +567,13 @@ export default defineFeature("yeti", {
       const outdoors = !inside && (p.mode === "walk" || p.mode === "ski" || driving);
       yeti.update(f.playing && !f.paused, outdoors, inside, p.x, p.z, f.paused ? 0 : f.dt, f.clock, driving);
     });
-    // at the wheel the seat action ("Get out", 950) holds E, so the driver's photo ranks above it
-    for (const [id, priority, driving] of [
-      ["yeti.photo", 740, false],
-      ["yeti.photo.drive", 960, true],
-    ] as const)
-      registerAction({
-        id,
-        key: "E",
-        priority,
-        label: (s) => ((s.player.mode === "drive") === driving && yeti.canPhoto() ? "Take a photo" : null),
-        run: (s) => {
-          if (!yeti.canPhoto()) return false;
+    registerPhoto(
+      {
+        id: "yeti.photo",
+        priority: 740,
+        wheelPriority: 960,
+        offered: () => yeti.canPhoto(),
+        take: (s) => {
           yeti.photo();
           deed(ctx.state(), "yeti");
           const p = progOf(s);
@@ -590,7 +585,9 @@ export default defineFeature("yeti", {
           phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
         },
         at: () => (yeti.active && !yeti.lurking ? { x: yeti.rig.root.position.x, z: yeti.rig.root.position.z, y: yeti.rig.root.position.y + 1.5 } : null),
-      });
+      },
+      ctx.drive,
+    );
     ctx.debug("yeti", yeti);
     ctx.onDispose(() => yeti.rig.dispose());
     return yeti;

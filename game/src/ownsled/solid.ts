@@ -19,6 +19,8 @@ export interface SledShape {
   owner: string;
   halfW: number;
   halfL: number;
+  /** Never vaulted or stood on, for a sled with somebody sitting in it. */
+  wall?: boolean;
 }
 
 export interface Stand {
@@ -75,7 +77,7 @@ export class SledSolids {
   private readonly heights: number[] = [];
   private count = 0;
 
-  constructor(private readonly shape = PARKED_SNOWMOBILE) {}
+  constructor(private readonly shape: SledShape = PARKED_SNOWMOBILE) {}
 
   /** `moved`: the stands were placed anew, so their boxes have to be published again. */
   update(stands: readonly Stand[], s: SimState, moved: boolean): void {
@@ -97,14 +99,14 @@ export class SledSolids {
       this.boxes.push(q.x, q.z, this.shape.halfW, this.shape.halfL, q.yaw);
       this.heights.push(q.y, TOP_M);
     }
-    setThinSolids(this.shape.owner, this.boxes, this.heights);
+    setThinSolids(this.shape.owner, this.boxes, this.shape.wall ? undefined : this.heights);
   }
 
   /** Asks about the ground as if no parked sled stood on it. */
   without<T>(ask: () => T): T {
     setThinSolids(this.shape.owner, []);
     const answer = ask();
-    setThinSolids(this.shape.owner, this.boxes, this.heights);
+    setThinSolids(this.shape.owner, this.boxes, this.shape.wall ? undefined : this.heights);
     return answer;
   }
 

@@ -231,6 +231,11 @@ ok(stops(), "it is solid once they are clear");
 today = null;
 tick({ ...out(from.x + 6), time: 901 });
 ok(stops(), "it stays solid while still on the square");
+ok(M.collideDyn({ x: from.x + 0.1, z: from.z + 0.1 }, 0.35, 1.2), "nobody hops over it into Joulupukki's lap");
+tick({ ...out(from.x + 6, { drive: { current: -1, vehicles: [{ id: 1, kind: "car", x: from.x, z: from.z, yaw: 0 }] } }), time: 901 });
+ok(!stops(), "after the round it still opens for a vehicle that is deep in it");
+tick({ ...out(from.x + 6), time: 901 });
+ok(stops(), "and closes when that has gone");
 tick({ ...out(from.x + 200), time: 901 });
 ok(!stops(), "a sled that has left stops nobody");
 

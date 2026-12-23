@@ -60,7 +60,7 @@ const LANTERN_VILLAGE_M = 420;
 const DRUNK = 0.7;
 const SLED_GONE_M = 80;
 const _free = new THREE.Vector3();
-const SLED_SHAPE = { owner: "lastparcels:sled", halfW: 0.4, halfL: 1.1 };
+const SLED_SHAPE = { owner: "lastparcels:sled", halfW: 0.4, halfL: 1.1, wall: true };
 /** The sled reaches further behind Joulupukki than in front of where he sits. */
 const SLED_MID_M = 0.2;
 const NO_SLED: readonly Stand[] = [];
@@ -203,7 +203,6 @@ export class LastParcels {
       q.y = y;
       q.z = h.z + Math.cos(yaw) * SLED_MID_M;
       q.yaw = yaw;
-      this.solids.update(this.stands, s, false);
       sled.sack.visible = !this.waiting && !this.carrying && !this.finished;
       const a = this.actors.get("joulupukki", "local", "local", dressJoulupukki);
       this.actors.set(a, h.x - Math.sin(yaw) * SEAT_AHEAD_M, y + SEAT_Y, h.z - Math.cos(yaw) * SEAT_AHEAD_M, yaw, "sit");
@@ -214,6 +213,7 @@ export class LastParcels {
         this.say(pick(this.finished ? LINES.after : LINES.sit), h.x, h.z, "Joulupukki");
       }
     }
+    if (sled?.group.visible && !s.interior) this.solids.update(this.stands, s, false);
     this.actors.end();
   }
 

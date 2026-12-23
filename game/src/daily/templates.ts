@@ -146,7 +146,7 @@ export const TEMPLATES: Tpl[] = [
   T("s_bus", "spicy", "vehicles", "Bus Stop, Literally", "Get run over by the ski bus.", "deed:bus"),
   T("s_flip", "spicy", "vehicles", "Roof Side Down", "Roll a vehicle onto its side or roof.", "v_flip"),
   T("s_air", "spicy", "vehicles", "Brief Airline", "Get a vehicle airborne for a whole second.", "v_air"),
-  T("s_police_car", "spicy", "vehicles", "Blue Lights, Wrong Driver", "Drive off in a poliisi vehicle.", "v:police"),
+  T("s_police_car", "spicy", "vehicles", "Blue Lights, Wrong Driver", "Drive off in a poliisi van. They leave it empty when they run after you.", "v:police"),
   T("s_snowcat", "spicy", "vehicles", "Groomer Joyride", "Drive a piste groomer. Nobody checks.", "v:snowcat"),
   T("s_deer_ride", "spicy", "wild", "Lichen-Powered", "Ride a reindeer {n}, then get off on purpose.", "deer_m", [100, 200], { unit: "m", need: "ride" }),
   T("s_rodeo", "spicy", "wild", "Rodeo Clown", "Get bucked off a reindeer. Mid-air counts.", "deer_thrown", [1], { need: "ride" }),

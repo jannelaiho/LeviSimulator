@@ -35,7 +35,7 @@ import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheel
 import { type Runner, Runners } from "./runner";
 import { vehicleLighting } from "./vehicleLook";
 import { groundShade } from "./groundShade";
-import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
+import { kindToTake, npcBodies, npcCars, npcCarsToTake, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
 import { applySink } from "./sink";
 import { Roost } from "../fx/roost";
@@ -191,6 +191,7 @@ export class DriveSystem {
   private camPos = new THREE.Vector3();
   private camInit = false;
   private sirenT = 0;
+  private readonly nearCars: NpcCar[] = [];
   private bubbleT = 0;
   private dodgeT = 0;
   private time = 0;
@@ -298,12 +299,12 @@ export class DriveSystem {
         bestVeh = { t: "own", v };
       }
     }
-    for (const c of npcCars(this.d.npcs)) {
+    for (const c of npcCarsToTake(this.d.npcs, this.nearCars)) {
       if (Math.abs(c.v) > 2.2) continue;
       const dist = dist2(c.x - p.x, c.z - p.z) - c.r;
       if (dist < bv + 0.6) {
         bv = dist;
-        bestVeh = { t: "npc", c, kind: npcKind(c.type, c.style) };
+        bestVeh = { t: "npc", c, kind: kindToTake(this.d.npcs, c) };
       }
     }
     let bestRide: Target | null = null;
@@ -392,6 +393,7 @@ export class DriveSystem {
       }
       case "npc":
         if (!t.kind) return null;
+        if (t.kind === "police") return "Steal the poliisi van";
         return `Hijack the ${t.kind === "taxi" ? "taxi" : t.kind === "snowmobile" ? "snowmobile" : t.kind === "snowcat" ? "piste groomer" : "car"} (rude!)`;
       case "steal": {
         const m = skiLabel(t.p.id, t.p.kind === "board");
@@ -583,6 +585,10 @@ export class DriveSystem {
         }
         const color = t.kind === "taxi" ? "#" + (t.c.color?.getHexString() ?? "111214") : "#" + (t.c.color?.getHexString() ?? "c9ccd1");
         push({ a: "enterNpc", kind: t.kind, x: t.c.x, z: t.c.z, yaw: t.c.yaw, color });
+        if (t.kind === "police") {
+          this.d.npcs.police.steal(t.c);
+          return true;
+        }
         removeNpcCar(t.c);
         if (t.kind === "snowmobile") {
           if (t.c.look) this.evictRider(t.c);

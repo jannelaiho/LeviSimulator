@@ -5,7 +5,7 @@ import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import type { Brawl } from "./fight";
 import { FEAT, newPose, type Look, type Pose } from "./rig";
 import { angDiff, clamp, Rng } from "./rng";
-import type { Vehicles } from "./vehicles";
+import type { NpcTrafficCar, Vehicles } from "./vehicles";
 import { boxPush } from "./boxPush";
 import { GridNav } from "./nav";
 import { OUT as WALL, wallsOf } from "./walls";
@@ -42,7 +42,7 @@ type OfficerMode = "ride" | "exit" | "board" | "chase" | "search" | "wait" | "re
 
 interface Van {
   v: VanV;
-  state: "arrive" | "parked" | "leave";
+  state: "arrive" | "parked" | "leave" | "stolen";
   t: number;
   stuckT: number;
   lastD: number;
@@ -77,6 +77,7 @@ interface Officer extends Body {
   puffed?: boolean;
   hold?: "hold" | "reach" | null;
   boardSide?: number;
+  strolling?: boolean;
   atLkp?: boolean;
   lkGen?: number;
   sGen?: number;
@@ -111,6 +112,8 @@ const FREE_R = 2.6;
 const DOOR_GRAB = 0.7;
 const DOOR_FREE = 1.9;
 const UNREACH_T = 12;
+const STRANDED_R = 150;
+const STROLL_M = 60;
 
 const SHOUTS = [
   "Seis! Poliisi!",
@@ -175,6 +178,11 @@ const PUFF = [
   "*puuh* …liian monta munkkia. (Too many doughnuts.)",
   "Huh. Se oli nopea. (That was fast.)",
   "Ei jaksa… kahville. (Can't… coffee.)",
+];
+const ROBBED = [
+  "HEI! Se on MEIDÄN auto! (That is OUR car!)",
+  "Ei voi olla totta. Avaimet jäi virtalukkoon. (I left the keys in.)",
+  "Meidän termos on siellä! (Our thermos is in there!)",
 ];
 const CUFF = ["Kädet selän taakse! (Hands behind your back!)", "Rauhallisesti nyt. (Easy now.)", "Noniin. Rauhassa. (Calm down.)"];
 const ESCORT = ["Tännepäin, kiitos. (This way, please.)", "Autolle, ole hyvä. (To the car, please.)", "Kävellään vähän. (Let's walk a bit.)"];
@@ -302,11 +310,34 @@ export class PoliceForce {
     return this.vans.some((v) => v.state !== "leave");
   }
   get vanCount(): number {
-    return this.vans.length;
+    let n = 0;
+    for (const v of this.vans) if (v.state !== "stolen") n++;
+    return n;
+  }
+  /** Parked with nobody aboard, so the player can drive off in it. */
+  isEmpty(car: object): boolean {
+    for (const van of this.vans) if (van.v === car) return this.deserted(van);
+    return false;
+  }
+  addEmptyVans(out: NpcTrafficCar[]): void {
+    for (const van of this.vans) if (this.deserted(van) && !out.includes(van.v)) out.push(van.v);
+  }
+  private deserted(van: Van): boolean {
+    return van.state === "parked" && van.officers.every((o) => o.mode !== "ride" && o.mode !== "board" && !(o.mode === "exit" && (o.delay ?? 0) > 0));
+  }
+  steal(car: object): void {
+    const van = this.vans.find((q) => q.v === car);
+    if (!van) return;
+    van.state = "stolen";
+    if (this.stopVan === van) this.stopVan = null;
+    if (this.vehicles.police === van.v) this.vehicles.police = null;
+    let near = van.officers[0];
+    for (const o of van.officers) if (dist2(o.x - van.v.x, o.z - van.v.z) < dist2(near.x - van.v.x, near.z - van.v.z)) near = o;
+    this.lastC?.say(this.rng.pick(ROBBED), near.x, near.y + near.h + 0.3, near.z, false, "Poliisi");
   }
   shared(van: (v: Body, state: number) => void, officer: (b: Body, look: Look, busy: boolean) => void): void {
     for (const v of this.vans) {
-      van(v.v, v.state === "arrive" ? 0 : v.state === "parked" ? 1 : 2);
+      if (v.state !== "stolen") van(v.v, v.state === "arrive" ? 0 : v.state === "parked" ? 1 : 2);
       for (const o of v.officers)
         if (o.mode !== "ride")
           officer(
@@ -330,7 +361,7 @@ export class PoliceForce {
     officers: { x: number; z: number; mode: string; fight: string | null; slip: boolean; grab: number | null; block: number }[];
   } {
     return {
-      vans: this.vans.map((v) => ({ x: v.v.x, z: v.v.z, state: v.state })),
+      vans: this.vans.filter((v) => v.state !== "stolen").map((v) => ({ x: v.v.x, z: v.v.z, state: v.state })),
       officers: [...this.vans.flatMap((v) => v.officers), ...(this.stopCop ? [this.stopCop] : [])]
         .filter((o) => o.mode !== "ride")
         .map((o) => ({ x: o.x, z: o.z, mode: o.mode, fight: o.fight?.mode ?? null, slip: o.slipT > 0, grab: o.grabT ?? null, block: o.blockT ?? 0 })),
@@ -427,6 +458,7 @@ export class PoliceForce {
   pushOut(p: { x: number; z: number; vx?: number; vz?: number }, r = 0.35): boolean {
     let pushed = false;
     for (const van of this.vans) {
+      if (van.state === "stolen") continue;
       const v = van.v;
       if (boxPush(p, v.x, v.z, v.yaw, VAN_BOX, r, 0, 5)) pushed = true;
     }
@@ -694,7 +726,7 @@ export class PoliceForce {
     const pursue = o.active && !o.driving;
     if (o.handoff) {
       let onJob = 0;
-      for (const v of this.vans) if (v.state !== "leave") onJob++;
+      for (const v of this.vans) if (v.state !== "leave" && v.state !== "stolen") onJob++;
       if (pursue && onJob < MAX_VANS + 1 && this.spawnVan(c, o.handoff.x, o.handoff.z, o.handoff.yaw) && this.stopVan) {
         const van = this.vans[this.vans.length - 1];
         van.v = Object.assign(this.stopVan.v, van.v);
@@ -705,7 +737,7 @@ export class PoliceForce {
     }
     const want = pursue ? (o.stars >= 3 ? 2 : 1) : 0;
     let busy = 0;
-    for (const v of this.vans) if (v.state !== "leave") busy++;
+    for (const v of this.vans) if (v.state !== "leave" && v.state !== "stolen") busy++;
     if (busy < want && this.spawnCd <= 0 && (c.pmode !== "inside" || busy === 0)) {
       // backup heads for the last known position too, never straight for the player
       if (this.spawnVan(c, o.lx, o.lz, null)) {
@@ -727,7 +759,10 @@ export class PoliceForce {
       this.updateVan(c, van, pursue);
       for (const of of van.officers) this.updateOfficer(c, of, pursue);
       const dc = dist2(van.v.x - c.cam.x, van.v.z - c.cam.z);
-      if (van.state === "leave" && van.officers.every((q) => q.mode === "ride") && ((dc > 90 && unseen(c, van.v.x, van.v.y ?? 0, van.v.z)) || dc > 420))
+      if (van.state === "stolen") {
+        for (const of of van.officers) this.dismissStranded(c, of);
+        if (van.officers.every((q) => q.mode === "ride")) this.vans.splice(i, 1);
+      } else if (van.state === "leave" && van.officers.every((q) => q.mode === "ride") && ((dc > 90 && unseen(c, van.v.x, van.v.y ?? 0, van.v.z)) || dc > 420))
         this.vans.splice(i, 1);
     }
     this.updateStop(c);
@@ -749,12 +784,13 @@ export class PoliceForce {
 
   private publish(c: Ctx): void {
     let lead: Van | null = null;
-    for (const v of this.vans) if (v.state !== "leave" && !lead) lead = v;
-    if (!lead && this.vans.length) lead = this.vans[0];
+    for (const v of this.vans) if (v.state !== "stolen" && (!lead || (lead.state === "leave" && v.state !== "leave"))) lead = v;
     this.vehicles.police = lead ? lead.v : null;
     for (const v of this.vans) {
-      if (v !== lead) this.vehicles.drawExtra(6, v.v.x, v.v.y, v.v.z, v.v.yaw, v.v.pitch, v.v.color);
-      POLICE_BLIPS.push({ x: v.v.x, z: v.v.z, car: true });
+      if (v.state !== "stolen") {
+        if (v !== lead) this.vehicles.drawExtra(6, v.v.x, v.v.y, v.v.z, v.v.yaw, v.v.pitch, v.v.color);
+        POLICE_BLIPS.push({ x: v.v.x, z: v.v.z, car: true });
+      }
       for (const of of v.officers) if (of.mode !== "ride") POLICE_BLIPS.push({ x: of.x, z: of.z, car: false });
     }
     if (this.stopCop && this.stopCop.mode !== "ride") POLICE_BLIPS.push({ x: this.stopCop.x, z: this.stopCop.z, car: false });
@@ -815,6 +851,7 @@ export class PoliceForce {
     const v = van.v;
     const dt = c.dt;
     const o = this.orders;
+    if (van.state === "stolen") return;
     if (van.state === "parked") {
       if (van.officers.every((q) => q.mode === "ride")) {
         van.losT = (van.losT ?? 0) + dt;
@@ -956,7 +993,8 @@ export class PoliceForce {
         c.say(this.rng.pick(PUFF), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
       } else if (of.mode !== "bust" && this.rng.chance(0.5)) c.say(this.rng.pick(GIVEUP), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
     }
-    if (!pursue) of.puffed = false;
+    if (pursue) of.strolling = false;
+    else of.puffed = false;
     of.mode = mode;
 
     const dx = c.px - of.x,
@@ -1036,9 +1074,12 @@ export class PoliceForce {
               q.touchT = 0;
             }
           this.bustGrab = of;
-          const side = this.sideOf(of.van, c.px, c.pz);
-          const [dx2, dz2] = this.door(of.van, side, 2.6);
-          this.onCaught?.(dx2, dz2);
+          if (of.van.state === "stolen") this.onCaught?.();
+          else {
+            const side = this.sideOf(of.van, c.px, c.pz);
+            const [dx2, dz2] = this.door(of.van, side, 2.6);
+            this.onCaught?.(dx2, dz2);
+          }
         }
         c.bodies.push(of);
         c.obstacles.push(of.x, of.z);
@@ -1265,8 +1306,26 @@ export class PoliceForce {
     return speed;
   }
 
+  private dismissStranded(c: Ctx, of: Officer): void {
+    if (of.mode === "ride" || of.mode === "bust" || of.fight) return;
+    if (of.mode !== "return" && dist2(of.x - c.px, of.z - c.pz) < STRANDED_R) return;
+    if (dist2(of.x - c.cam.x, of.z - c.cam.z) > 25 && unseen(c, of.x, of.y, of.z)) of.mode = "ride";
+  }
+
+  private strollOff(c: Ctx, of: Officer): void {
+    if (of.strolling && dist2(of.tx - of.x, of.tz - of.z) > 2) return;
+    of.strolling = true;
+    const a = Math.atan2(of.x - c.px, of.z - c.pz) + this.rng.range(0, 0.6) * of.side;
+    of.tx = of.x + Math.sin(a) * STROLL_M;
+    of.tz = of.z + Math.cos(a) * STROLL_M;
+  }
+
   private speedReturn(c: Ctx, of: Officer): number {
     let speed = 0;
+    if (of.van.state === "stolen") {
+      this.strollOff(c, of);
+      return 1.6;
+    }
     const v = of.van.v;
     of.boardSide ??= this.sideOf(of.van, of.x, of.z);
     [of.tx, of.tz] = this.door(of.van, of.boardSide);
@@ -1459,17 +1518,20 @@ export class PoliceForce {
       }
     } else {
       const van = cop.van;
-      [cop.tx, cop.tz] = this.door(van, -1);
+      const stranded = van.state === "stolen";
+      if (stranded) this.strollOff(c, cop);
+      else [cop.tx, cop.tz] = this.door(van, -1);
       const d = dist2(cop.tx - cop.x, cop.tz - cop.z);
-      if (d < 0.35 || (dv && dv.phase !== "stop" && d < 1.3)) {
+      if (!stranded && (d < 0.35 || (dv && dv.phase !== "stop" && d < 1.3))) {
         cop.mode = "board";
         return;
       }
-      if (!dv && unseen(c, cop.x, cop.y, cop.z)) {
+      if ((!dv || stranded) && unseen(c, cop.x, cop.y, cop.z)) {
         this.stopCop = null;
         return;
       }
-      if (dv && dv.phase === "chase") {
+      if (stranded) speed = 1.6;
+      else if (dv && dv.phase === "chase") {
         speed = RUN;
         say(8, "Hei! ODOTA! (WAIT! I'm not in the car yet!)");
       } else speed = st ? clamp(d / Math.max(0.4, st.walk - st.t), 1.3, 3.6) : 2.6;

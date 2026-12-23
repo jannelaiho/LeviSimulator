@@ -4,9 +4,10 @@ installBrowserStubs?.();
 const { bundleWorld } = await import("./helpers/world.mjs");
 const g = await bundleWorld(`
 export { drawnWhole, RemoteCars, viewZoom } from "./src/drive/remoteCars.ts";
-export { disposeModel, makeVehicleModel, setModelSnow, setModelWhole } from "./src/drive/models.ts";
+export { disposeModel, makeVehicleModel, setModelDetail, setModelSnow } from "./src/drive/models.ts";
 export { F } from "./src/net/protocol.ts";
-export { Box3, DoubleSide, Group } from "three";
+export { outOfSight, setShadowReach } from "./src/render/outOfSight.ts";
+export { Box3, DoubleSide, Frustum, Group, Matrix4, PerspectiveCamera, Vector3 } from "three";
 `);
 
 let bad = 0;
@@ -50,13 +51,28 @@ for (const kind of ["car", "van", "pickup", "taxi", "police", "snowcat", "snowmo
   g.setModelSnow(m, 0, 0, false);
   const near = shown(m);
   const size = box(m);
-  g.setModelWhole(m, true);
+  const painted = (list) => {
+    const by = new Map();
+    for (const o of list) {
+      const { index, attributes } = o.geometry;
+      by.set(o.material, (by.get(o.material) ?? 0) + (o.count ?? 1) * (index?.count ?? attributes.position.count));
+    }
+    return by;
+  };
+  g.setModelDetail(m, "joined");
+  const joined = shown(m);
+  const [before, after] = [painted(near), painted(joined)];
+  ok(kind === "kicksled" || joined.length <= near.length - 3, `${kind}: ${joined.length} meshes when undamaged and shut`);
+  ok(before.size === after.size && [...before].every(([mat, n]) => after.get(mat) === n), `${kind}: with every triangle in its own material`);
+  const joinedSize = box(m);
+  ok(size.min.distanceTo(joinedSize.min) < 1e-3 && size.max.distanceTo(joinedSize.max) < 1e-3, `${kind}: in the same place`);
+  g.setModelDetail(m, "whole");
   const far = shown(m);
   const farSize = box(m);
-  if (m.whole) ok(m.whole.at(-1).material.side === g.DoubleSide, `${kind}: glass is seen from both sides`);
+  if (m.whole.length) ok(m.whole.at(-1).material.side === g.DoubleSide, `${kind}: glass is seen from both sides`);
   ok(kind === "kicksled" ? far.length === near.length : far.length <= near.length * 0.55, `${kind}: ${near.length} meshes near, ${far.length} far`);
   ok(size.min.distanceTo(farSize.min) < 0.05 && size.max.distanceTo(farSize.max) < 0.05, `${kind}: the same size`);
-  g.setModelWhole(m, false);
+  g.setModelDetail(m, "parts");
   ok(shown(m).length === near.length && shown(m).every((o, i) => o === near[i]), `${kind}: every part is back when it comes near`);
 }
 
@@ -70,7 +86,7 @@ for (const kind of ["car", "van", "pickup", "taxi", "police", "snowcat", "snowmo
   const draw = (dist, flags = 0) => {
     cars.draw(1, "car", 0xaa3322, 0, 0, 0, 0, flags, 0.1, dist);
     const { m } = cars.cars.get(1);
-    return !!m.whole?.[0]?.visible && !m.parts[0].visible;
+    return !!m.whole[0]?.visible && !m.parts[0].visible;
   };
   ok(!draw(10) && draw(140), "a friend's car is drawn whole when it has driven far away");
   ok(!draw(140, g.F.carFlip), "one lying on its roof keeps every part");
@@ -80,6 +96,52 @@ for (const kind of ["car", "van", "pickup", "taxi", "police", "snowcat", "snowmo
   cars.zoom = 1;
   ok(draw(140) && !draw(10), "every part is back when it comes near");
   ok(!draw(140, g.F.carDmgA) && !draw(140), "a dented car keeps its parts from then on");
+  draw(10);
+  const model = () => cars.cars.get(1).m;
+  ok(model().detail === "parts", "close by too");
+  cars.drop(1);
+  draw(10);
+  ok(model().detail === "joined", "an undamaged one is drawn joined");
+  model().doors.swing(0, 0.5);
+  draw(10);
+  ok(model().detail === "parts" && model().doors.anyOpen, "but in parts while a door is open");
+  draw(10);
+  draw(10);
+  ok(model().detail === "joined" && !model().doors.anyOpen, "and joined again once it is shut");
+  cars.leave(1);
+  model().doors.swing(0, 0.5);
+  cars.sweep(0.01, () => false);
+  ok(model().detail === "parts" && model().doors.anyOpen, "also when its driver has just left it");
+}
+
+{
+  const cam = new g.PerspectiveCamera(60, 1.6, 0.1, 3000);
+  cam.updateMatrixWorld(true);
+  const view = new g.Frustum().setFromProjectionMatrix(new g.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  const cars = new g.RemoteCars(
+    new g.Group(),
+    (m, x, z) => m.root.position.set(x, 0, z),
+    () => false,
+  );
+  const seen = (z, yaw = 0, flags = 0) => {
+    cars.draw(1, "car", 0xaa3322, 0, z, yaw, 0, flags, 0.1, Math.abs(z), view);
+    return cars.cars.get(1).m.root.visible;
+  };
+  ok(seen(20), "until the light is known, a car behind the camera is drawn");
+  g.setShadowReach(0);
+  ok(!seen(20) && seen(-20) && seen(5), "without shadows a car behind the camera is not drawn, one in front or beside it is");
+  cars.dark = 1;
+  ok(seen(20, 0) && !seen(20, Math.PI) && !seen(40, 0), "unless its headlights reach into the picture");
+  cars.dark = 0;
+  const lowSun = (z) => new g.Vector3(0, 0.1, z).normalize();
+  g.setShadowReach(140, lowSun(1));
+  ok(seen(20) && !seen(100), "with the sun behind the camera its shadow may, when it is near");
+  g.setShadowReach(140, lowSun(-1));
+  ok(!seen(20), "with the sun in front it falls away from the picture");
+  cars.sweep(0.01, () => false);
+  cars.leave(1);
+  ok(cars.cars.get(1).m.root.visible, "a car its driver has just left is drawn, wherever it stands");
+  g.setShadowReach(Number.POSITIVE_INFINITY);
 }
 
 for (const kind of ["car", "van", "snowmobile", "taxi"]) {

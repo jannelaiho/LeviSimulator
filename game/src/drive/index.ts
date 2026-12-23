@@ -256,7 +256,8 @@ export class DriveSystem {
     this.cmds = commands;
     net.setLocalCar(() => this.ownPose);
     net.afterRemotes = () => this.seatRider();
-    remoteCarModel.fn = (id, kind, color, x, z, yaw, speed, flags, dt, dist) => this.remoteCars.draw(id, kind, color, x, z, yaw, speed, flags, dt, dist);
+    remoteCarModel.fn = (id, kind, color, x, z, yaw, speed, flags, dt, dist, frustum) =>
+      this.remoteCars.draw(id, kind, color, x, z, yaw, speed, flags, dt, dist, frustum);
     remoteCarModel.drop = (id) => this.remoteCars.drop(id);
     remoteCarModel.leave = (id) => this.remoteCars.leave(id);
     remoteDoors.swing = (c, door, open) => this.swingDoor(c, door, open);

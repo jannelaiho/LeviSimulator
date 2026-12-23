@@ -72,6 +72,7 @@ import { seatHeightAt } from "../world/seats";
 import { climbFromWire, onTopOfSomething, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
 import { LOD } from "../npc/common";
+import { outOfSight } from "../render/outOfSight";
 import { SeatRuns } from "./seatRuns";
 
 export interface CarPose extends Seated {
@@ -100,6 +101,7 @@ export const remoteCarModel: {
         flags: number,
         dt: number,
         dist: number,
+        frustum: THREE.Frustum | null,
       ) => RemoteCarView | null)
     | null;
   drop: ((id: number) => void) | null;
@@ -415,6 +417,7 @@ class UpdFrame {
   dist = 0;
   far = false;
   offscreen = false;
+  frustum: THREE.Frustum | null = null;
   /** Keeps a name the same size on the screen through a rifle scope. */
   nameScale = 1;
   drunk = 0;
@@ -438,10 +441,7 @@ class UpdFrame {
 const FRAME = new UpdFrame();
 const SAT = newPose();
 const ON_THE_WAY = {} as Sample;
-const OFFSCREEN_MIN_M = 80;
-const OFFSCREEN_PAD_M = 4;
-const OFFSCREEN_PAD_PER_M = 0.06;
-const OFFSCREEN_SPHERE = new THREE.Sphere();
+const BODY_SEEN_M = 4;
 
 const isAboard = (m: string): boolean => m === "drive" || m === "ride";
 const isOnFoot = (m: string): boolean => m === "walk" || m === "ski";
@@ -1288,7 +1288,7 @@ export class RemotePlayer {
     if (this.gondola) this.gondola.visible = gondola;
     let det: RemoteCarView | null = null;
     if (mode === "drive" && s.veh > 0 && remoteCarModel.fn && dist < (this.detailed ? CAR_DETAIL_M + 20 : CAR_DETAIL_M))
-      det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt, dist);
+      det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt, dist, fr.frustum);
     if (!det && this.detailed) (isOnFoot(mode) ? remoteCarModel.leave : remoteCarModel.drop)?.(this.id);
     this.detailed = !!det;
     const vk = s.veh > 0 && !det ? `${s.veh}:${s.vcol}` : "";
@@ -1475,12 +1475,8 @@ export class RemotePlayer {
     fr.y = this.groundY(drawn, world, fr.grounded);
     fr.dist = cam.distanceTo(this.head.set(drawn.x, fr.y, drawn.z));
     fr.far = hidden || fr.dist > 2500;
-    fr.offscreen = false;
-    if (frustum && fr.dist > OFFSCREEN_MIN_M) {
-      OFFSCREEN_SPHERE.center.set(drawn.x, fr.y + 1, drawn.z);
-      OFFSCREEN_SPHERE.radius = OFFSCREEN_PAD_M + fr.dist * OFFSCREEN_PAD_PER_M;
-      fr.offscreen = !frustum.intersectsSphere(OFFSCREEN_SPHERE);
-    }
+    fr.frustum = frustum;
+    fr.offscreen = !!frustum && outOfSight(frustum, drawn.x, fr.y + 1, drawn.z, BODY_SEEN_M, fr.dist);
     if (fr.far) {
       this.group.visible = false;
       this.cabT = 0;

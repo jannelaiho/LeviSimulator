@@ -4,11 +4,12 @@ import type { VehicleKind, VehicleState } from "../sim/driveTypes";
 import { VEHICLE_SPECS } from "../sim/vehicle";
 import { F } from "../net/protocol";
 import type { RemoteCarView } from "../net/remotes";
-import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, setModelWhole, type VehicleModel } from "./models";
+import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, setModelDetail, type VehicleModel } from "./models";
 import { applyDamageLook } from "./crash";
 import { vehicleAir } from "../fx/vehicleAir";
 import { GroundShade } from "./groundShade";
 import { quality } from "../render/quality";
+import { outOfSight } from "../render/outOfSight";
 
 type Place = (m: VehicleModel, x: number, z: number, yaw: number, kind: VehicleKind, steer: number, speed: number, dt: number) => void;
 type IsSoft = (x: number, z: number) => boolean;
@@ -28,6 +29,7 @@ interface Entry {
   pz: number;
   seen: number;
   whole: boolean;
+  sound: boolean;
   /** seconds an empty car still stands here, until this player's own copy of it does */
   left: number;
 }
@@ -41,6 +43,9 @@ const DENT: readonly (readonly [number, number, number, number])[] = [
 
 const WHOLE_M = { low: 25, medium: 60, high: 90 } as const;
 const WHOLE_BAND_M = 5;
+const CAR_SEEN_M = 6;
+const BEAM_MID_M = 11;
+const BEAM_SEEN_M = 12;
 const PLAIN_TAN = Math.tan((65 * Math.PI) / 360);
 
 /** `zoom`: how much larger the view shows things than with the plain camera, as through binoculars. */
@@ -82,6 +87,7 @@ export class RemoteCars {
     flags: number,
     dt: number,
     dist: number,
+    frustum: THREE.Frustum | null = null,
   ): RemoteCarView | null {
     const key = `${kind}:${color}`;
     let e = this.cars.get(id);
@@ -94,13 +100,12 @@ export class RemoteCars {
       const m = makeVehicleModel(kind, hex);
       this.group.add(m.root);
       const v = { id: 100000 + id, kind, dent: [0, 0, 0, 0], bumper: [0, 0], cracked: false, airbag: false, flip: null, air: false } as VehicleState;
-      e = { key, m, v, yaw, speed, steer: 0, brake: 0, roll: 0, off: 0, sink: 0, px: x, pz: z, seen: 0, whole: false, left: 0 };
+      e = { key, m, v, yaw, speed, steer: 0, brake: 0, roll: 0, off: 0, sink: 0, px: x, pz: z, seen: 0, whole: false, sound: true, left: 0 };
       this.cars.set(id, e);
     }
     e.seen = this.frame;
     e.left = 0;
     const m = e.m;
-    m.root.visible = true;
     if (dt > 0) {
       let dy = yaw - e.yaw;
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -136,21 +141,15 @@ export class RemoteCars {
     v.cracked = tier >= 2;
     v.flip = e.roll > 0.001 ? { roll: e.roll, pitch: 0, rest: e.roll >= Math.PI - 0.01 } : null;
     e.whole = drawnWhole(dist, e.whole, quality.tier, this.zoom);
-    setModelWhole(m, e.whole && !tier && !v.flip && !m.root.userData.crash);
+    e.sound = !tier && !v.flip && !m.root.userData.crash;
+    this.fit(e);
     applyDamageLook(m, e.v, y, dt);
-    m.doors?.update(m.body, m.paint, !!m.whole?.[0]?.visible);
-    m.tail.color.setHex(e.brake > 0 ? 0xff1a10 : 0xb01010);
-    setModelLights(m, true, this.dark);
-    setModelSnow(m, 0, 0, false);
-    if (m.beam) {
-      m.beam.visible = this.dark > 0.05 && !flipped;
-      (m.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * this.dark;
-    }
-    for (const b of m.blue) b.color.setHex(Math.sin(this.time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
-    if (!v.flip) {
-      vehicleAir.run(kind, x, y, z, yaw, speed, e.off > 0, dt);
-      this.shadeUnder(e, kind);
-    }
+    m.doors?.update(m.body, m.paint, m.detail === "whole");
+    const lit = this.dark > 0.05 && !flipped;
+    m.root.visible = !frustum || !!v.flip || !this.unseen(frustum, x, y, z, yaw, dist, lit);
+    if (m.root.visible) this.dress(e, lit);
+    if (!v.flip) vehicleAir.run(kind, x, y, z, yaw, speed, e.off > 0, dt);
+    if (!v.flip && m.root.visible) this.shadeUnder(e, kind);
     const seatY = m.shape?.seatY;
     return {
       y,
@@ -160,6 +159,28 @@ export class RemoteCars {
       seatZ: seatY !== undefined ? m.shape?.seatZ : undefined,
       doors: doorsOf(kind, m.shape, !!v.flip),
     };
+  }
+
+  private unseen(frustum: THREE.Frustum, x: number, y: number, z: number, yaw: number, dist: number, lit: boolean): boolean {
+    if (!outOfSight(frustum, x, y + 1, z, CAR_SEEN_M, dist)) return false;
+    return !lit || outOfSight(frustum, x - Math.sin(yaw) * BEAM_MID_M, y, z - Math.cos(yaw) * BEAM_MID_M, BEAM_SEEN_M, dist);
+  }
+
+  private fit({ m, whole, sound }: Entry): void {
+    const joined = m.doors?.shut ?? true;
+    setModelDetail(m, !sound ? "parts" : whole ? "whole" : joined ? "joined" : "parts");
+  }
+
+  private dress(e: Entry, lit: boolean): void {
+    const m = e.m;
+    m.tail.color.setHex(e.brake > 0 ? 0xff1a10 : 0xb01010);
+    setModelLights(m, true, this.dark);
+    setModelSnow(m, 0, 0, false);
+    if (m.beam) {
+      m.beam.visible = lit;
+      (m.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * this.dark;
+    }
+    for (const b of m.blue) b.color.setHex(Math.sin(this.time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
   }
 
   at(x: number, z: number, within: number): VehicleModel | null {
@@ -172,7 +193,7 @@ export class RemoteCars {
       this.shadedFrame = this.frame;
       this.shade.restart();
     }
-    e.m.root.updateMatrixWorld();
+    e.m.root.updateWorldMatrix(true, false);
     this.shade.add(e.m.root.matrixWorld, VEHICLE_SPECS[kind].len, VEHICLE_SPECS[kind].wid, e.sink);
     this.shade.show();
   }
@@ -180,7 +201,9 @@ export class RemoteCars {
   /** Remote player `id` has got out: the car stays until the message about it is here. */
   leave(id: number): void {
     const e = this.cars.get(id);
-    if (e) e.left = CAR_STAYS_S;
+    if (!e) return;
+    e.left = CAR_STAYS_S;
+    e.m.root.visible = true;
   }
 
   /** Stop drawing remote player `id`'s vehicle (out of range, got out, left). */
@@ -206,7 +229,8 @@ export class RemoteCars {
         continue;
       }
       e.seen = this.frame;
-      e.m.doors?.update(e.m.body, e.m.paint, !!e.m.whole?.[0]?.visible);
+      this.fit(e);
+      e.m.doors?.update(e.m.body, e.m.paint, e.m.detail === "whole");
       this.shadeUnder(e, e.v.kind);
     }
   }

@@ -10,7 +10,7 @@ Usage:
   tools/test-record.sh linked
   tools/test-record.sh find SELECTION
   tools/test-record.sh selection-of SHA
-  tools/test-record.sh post SHA SELECTION T0 [RETRIED] --confirm
+  tools/test-record.sh post SHA SELECTION T0 [RETRIED [UNTESTED]] --confirm
 
 patch prints the verbatim patch id (whitespace counts) of HEAD against its merge base with origin/main, and fails when the work tree
 has uncommitted or untracked files, since a run there tests something no commit holds.
@@ -19,8 +19,10 @@ find prints the link to a record on the pull request for HEAD's patch and the sa
 there is none.
 selection-of prints the selection of the newest record when that record is for SHA's patch, and exits 1 otherwise:
 a test:fix run on top of it may then post its own record.
+Both print on a second line what that record says was not tested, if anything.
 post comments the record for SHA, which must still be HEAD with a clean work tree. The merge gate
 (tools/merge-ready-pr.sh) reads the newest record and merges only when its commit or its patch is the head's.
+RETRIED names the tests that passed on their second run and UNTESTED what the browser tests skipped; the record says both.
 A short GitHub outage is retried for about 2.5 minutes; after that the command exits 75, and post prints the command that posts the record later.
 EOF
 }
@@ -46,6 +48,7 @@ GH_LIST_WHO=test-record
 . "$(dirname "$0")/gh-list.sh"
 
 marker='<!-- test:pr record -->'
+UNTESTED_JQ='split("\n")[] | select(startswith("- Not tested: ")) | ltrimstr("- Not tested: ")'
 root=$(git rev-parse --show-toplevel)
 
 patch_of() {
@@ -81,8 +84,8 @@ post_record() {
   [ "$(git -C "$root" rev-parse HEAD)" = "$sha" ] || { echo 'HEAD moved' >&2; return 1; }
   posted=$(gh_list_once "repos/$repo/issues/$pr/comments?per_page=100") || return 1
   posted=$(printf '%s\n' "$posted" | newest_record |
-    jq -r --arg b "$body" 'def retried: contains("\n- Passed on retry: ");
-      select((.body + "\n" | startswith($b + "\n")) and (.body | retried) == ($b | retried)) | .html_url') || return 1
+    jq -r --arg b "$body" 'def notes: split("\n") | map(select(startswith("- Passed on retry: ") or startswith("- Not tested: ")));
+      select((.body + "\n" | startswith($b + "\n")) and (.body | notes) == ($b | notes)) | .html_url') || return 1
   [ -z "$posted" ] || { printf '%s\n' "$posted"; return 0; }
   gh api "repos/$repo/issues/$pr/comments" -f body="$body" --jq .html_url
 }
@@ -107,11 +110,11 @@ case "${1:-}" in
     find_pr
     # Only the newest record counts, as at the merge gate: an older one for this patch is stale once another followed.
     comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || gh_failed $? "cannot read the records on pull request $pr"
-    url=$(printf '%s\n' "$comments" | newest_record |
+    found=$(printf '%s\n' "$comments" | newest_record |
       jq -r --arg p "- Patch: \`$id\`" --arg s "- Selection: \`$2\`" \
-        'select(.body | split("\n") | index($p) != null and index($s) != null) | .html_url')
-    [ -n "$url" ] || exit 1
-    printf '%s\n' "$url"
+        'select(.body | split("\n") | index($p) != null and index($s) != null) | .html_url, (.body | '"$UNTESTED_JQ"')')
+    [ -n "$found" ] || exit 1
+    printf '%s\n' "$found"
     ;;
   selection-of)
     [ "$#" = 2 ] || { usage >&2; exit 2; }
@@ -122,23 +125,25 @@ case "${1:-}" in
     selection=$(printf '%s\n' "$comments" | newest_record |
       jq -r --arg p "- Patch: \`$id\`" \
         '.body | split("\n")
-          | select(index($p) != null) | .[] | select(startswith("- Selection: `")) | ltrimstr("- Selection: `") | rtrimstr("`")')
+          | select(index($p) != null) | (.[] | select(startswith("- Selection: `")) | ltrimstr("- Selection: `") | rtrimstr("`")), (join("\n") | '"$UNTESTED_JQ"')')
     [ -n "$selection" ] || exit 1
     printf '%s\n' "$selection"
     ;;
   post)
-    [ "$#" -ge 5 ] && [ "$#" -le 6 ] || { usage >&2; exit 2; }
+    [ "$#" -ge 5 ] && [ "$#" -le 7 ] || { usage >&2; exit 2; }
     eval "last=\${$#}"
     [ "$last" = --confirm ] || fail "posting the record requires --confirm"
-    sha=$2 selection=$3 t0=$4 retried=
-    [ "$#" = 6 ] && retried=$5
+    sha=$2 selection=$3 t0=$4 retried= untested=
+    [ "$#" -lt 6 ] || retried=$5
+    [ "$#" -lt 7 ] || untested=$6
     [ "$(git -C "$root" rev-parse HEAD)" = "$sha" ] || fail "HEAD moved during the run; run test:pr again on the new head"
     id=$(patch_of "$sha")
-    later="sh $(quote "$root/tools/test-record.sh") post $sha $(quote "$selection") $(quote "$t0") $(quote "$retried") --confirm"
+    later="sh $(quote "$root/tools/test-record.sh") post $sha $(quote "$selection") $(quote "$t0") $(quote "$retried") $(quote "$untested") --confirm"
     find_pr
     body=$(printf '%s\n`npm run test:pr` passed on %s.\n\n- Tested: `%s`\n- Patch: `%s`\n- Selection: `%s`\n- T0: %s' \
       "$marker" "$sha" "$sha" "$id" "$selection" "$t0")
     [ -z "$retried" ] || body=$(printf '%s\n- Passed on retry: %s' "$body" "$retried")
+    [ -z "$untested" ] || body=$(printf '%s\n- Not tested: %s' "$body" "$untested")
     github_retry "post the record on pull request $pr" post_record || {
       status=$?
       [ "$(git -C "$root" rev-parse HEAD)" = "$sha" ] || { later=; fail "HEAD moved during the run; run test:pr again on the new head"; }

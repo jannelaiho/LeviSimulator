@@ -14,6 +14,9 @@ tools/review-pr.sh handoff before the review. Another pull request counts only w
 latest review is clean, it merges with main without a conflict itself and something happened on it within the last 2 hours
 (MERGE_ORDER_IDLE_SECONDS), so an abandoned one holds nobody up. A draft without a test:pr record gives only a warning once its
 last commit and its latest review are both older than 30 minutes (MERGE_ORDER_DRAFT_SECONDS): it waits for something else.
+One that must itself wait for another reviewed pull request by these same rules gives only a warning too, unless it has a
+test:pr record or changes nothing under game/ but unit tests, so that no browser tests hold it: it can merge at any moment then. When that cannot be
+told, it still goes first.
 A conflict in documents alone (Markdown that is not an agent rule) only gives a warning: resolving it keeps the review and the
 test:pr record. One that conflicts with main loses its place until it has merged main in. A branch without a pull request of its own in the
 repository that is based on main (a fork's, a stacked one) waits for nobody.
@@ -68,6 +71,8 @@ others=$(printf '%s\n' "$pulls" | jq -r --argjson mine "$mine" --arg r "$repo" -
 
 others=$(pulls_with_head "$repo" $others) || exit $?
 
+# git reads and prints paths relative to the current directory, and npm run test:pr calls this from game/.
+cd "$(git rev-parse --show-toplevel)"
 refs=refs/merge-order/$$
 trap 'status=$?; git for-each-ref --format="delete %(refname)" "$refs" | git update-ref --stdin || :; exit "$status"' EXIT
 trap '' PIPE
@@ -97,19 +102,46 @@ clean_since() {
     | if length > 0 and .[-1].clean then "\([.[] | select(.clean)][0].at) \(.[-1].at)" else "" end'
 }
 
-# waiting_draft PR REVIEWED: a draft that nobody is finishing: no test:pr record, and no commit or review for a while.
+# jq_says ARGS: the answer of jq -e. 1: no, 2: jq failed.
+jq_says() {
+  jq_status=0
+  jq -e "$@" >/dev/null || jq_status=$?
+  [ "$jq_status" -le 1 ] || return 2
+  return "$jq_status"
+}
+
+# has_record PR: whether it has a test:pr record. 2: could not tell.
+has_record() {
+  comments=$(gh_list "repos/$repo/issues/$1/comments?per_page=100") || return 2
+  printf '%s\n' "$comments" | jq_says "$REVIEW_JQ"'any(.[][]; by_maintainer and ((.body // "") | startswith("<!-- test:pr record -->")))'
+}
+
+# waiting_draft PR REVIEWED: a draft that nobody is finishing: no test:pr record, and no commit or review for a while. 2: could not tell.
 waiting_draft() {
-  printf '%s\n' "$pulls" | jq -e --argjson n "$1" 'any(.[][]; .number == $n and .draft == true)' >/dev/null || return 1
-  committed=$(git log -1 --format=%ct "$refs/$1") || return 1
-  jq -en --argjson at "$committed" --arg reviewed "$2" --argjson quiet "${MERGE_ORDER_DRAFT_SECONDS:-1800}" \
-    'now - ([$at, ($reviewed | fromdateiso8601)] | max) >= $quiet' >/dev/null || return 1
-  comments=$(gh_list "repos/$repo/issues/$1/comments?per_page=100") || return 1
-  printf '%s\n' "$comments" | jq -e "$REVIEW_JQ"'any(.[][]; by_maintainer and ((.body // "") | startswith("<!-- test:pr record -->"))) | not' >/dev/null
+  printf '%s\n' "$pulls" | jq_says --argjson n "$1" 'any(.[][]; .number == $n and .draft == true)' || return $?
+  committed=$(git log -1 --format=%ct "$refs/$1") || return 2
+  jq_says -n --argjson at "$committed" --arg reviewed "$2" --argjson quiet "${MERGE_ORDER_DRAFT_SECONDS:-1800}" \
+    'now - ([$at, ($reviewed | fromdateiso8601)] | max) >= $quiet' || return $?
+  record_status=0
+  has_record "$1" || record_status=$?
+  [ "$record_status" != 2 ] || return 2
+  [ "$record_status" = 1 ]
 }
 
 # only_documents FILES: resolving a conflict in these files keeps the review and the test:pr record.
 only_documents() {
   printf '%s\n' "$1" | while IFS= read -r file; do doc_path "$file" || exit 1; done
+}
+
+# unstoppable PR: it can merge at any moment, whoever goes first: tested already, or without browser tests to stop. 2: could not tell.
+unstoppable() {
+  game_status=0
+  git diff --quiet "$refs/main...$refs/$1" -- game ':(exclude)game/tests/*-unit.mjs' || game_status=$?
+  case "$game_status" in
+    0) return 0 ;;
+    1) has_record "$1" ;;
+    *) return 2 ;;
+  esac
 }
 
 indented() { printf '%s\n' "$1" | sed 's/^/  /'; }
@@ -142,6 +174,81 @@ goes_first() {
   [ -n "$my_time" ] || return 0
   [ "$(printf '%s %09d\n' "$time" "$1" "$my_time" "$mine" | LC_ALL=C sort | head -n 1)" = "$(printf '%s %09d' "$time" "$1")" ]
 }
+
+# clash A B: whether two other pull requests conflict in more than documents. 2: could not tell.
+clash() {
+  clash_files=$(conflicts "$refs/$1" "$refs/$2") || return $?
+  ! only_documents "$clash_files"
+}
+
+# contender PR prints "TIME NUMBER", which sorts in review order, when others may have to wait for it. 1: nobody has to, 2: could not tell.
+contender() {
+  status=0
+  conflicts "$refs/main" "$refs/$1" >/dev/null || status=$?
+  [ "$status" != 0 ] || return 1
+  [ "$status" = 1 ] || return 2
+  time=$(clean_since "$1") || return 2
+  [ -n "$time" ] || return 1
+  status=0
+  waiting_draft "$1" "${time#* }" || status=$?
+  case "$status" in
+    0) return 1 ;;
+    1) printf '%s %09d\n' "${time%% *}" "$1" ;;
+    *) return 2 ;;
+  esac
+}
+
+# find_waiting PR...: sets waiting to a line "PR OTHER" for each pull request, among these and those they depend on, that waits
+# for OTHER. In review order, one waits when it conflicts with an earlier one that does not wait. 2: could not tell.
+find_waiting() {
+  waiting=
+  queue=$*
+  seen=" $* "
+  ranked=
+  newest=$(printf '%s' "$ahead" | while read -r n time; do printf '%s %09d\n' "$time" "$n"; done | LC_ALL=C sort | tail -n 1)
+  while [ -n "$queue" ]; do
+    set -- $queue
+    this=$1
+    shift
+    queue=$*
+    status=0
+    rank=$(contender "$this") || status=$?
+    [ "$status" != 1 ] || continue
+    [ "$status" = 0 ] || return 2
+    [ "$(printf '%s\n%s\n' "$rank" "$newest" | LC_ALL=C sort | tail -n 1)" = "$newest" ] || continue
+    ranked="$ranked$rank
+"
+    for other in $others; do
+      case "$seen" in *" $other "*) continue ;; esac
+      status=0
+      clash "$this" "$other" || status=$?
+      [ "$status" != 1 ] || continue
+      [ "$status" = 0 ] || return 2
+      seen="$seen$other "
+      queue="$queue $other"
+    done
+  done
+  going=
+  for this in $(printf '%s' "$ranked" | LC_ALL=C sort | sed 's/.* 0*//'); do
+    waits_for=
+    for other in $going; do
+      status=0
+      clash "$this" "$other" || status=$?
+      [ "$status" -le 1 ] || return 2
+      [ "$status" = 1 ] || { waits_for=$other; break; }
+    done
+    if [ -n "$waits_for" ]; then
+      status=0
+      unstoppable "$this" || status=$?
+      [ "$status" -le 1 ] || return 2
+      [ "$status" = 0 ] || { waiting="$waiting$this $waits_for
+"; continue; }
+    fi
+    going="$going $this"
+  done
+}
+
+ahead=
 for n in $others; do
   answer=0
   goes_first "$n" || answer=$?
@@ -157,14 +264,33 @@ for n in $others; do
           "https://github.com/$repo/pull/$n" "$(indented "$files")"
         continue
       fi
-      first=3
-      printf 'merge-order: pull request %s goes first (reviewed clean at %s); this one conflicts with it in:\n%s\n' \
-        "https://github.com/$repo/pull/$n" "$time" "$(indented "$files")"
+      ahead="$ahead$n $time
+"
       ;;
     1) ;;
     *) unknown=$answer ;;
   esac
 done
+waiting=
+if [ -n "$ahead" ] && ! find_waiting $(printf '%s' "$ahead" | cut -d' ' -f1); then
+  waiting=
+  echo 'merge-order: could not tell whether the ones below wait for another pull request themselves, so they go first'
+fi
+while read -r n time; do
+  [ -n "$n" ] || continue
+  files=$(conflicts "$head" "$refs/$n") || files='(git could not list the files)'
+  waits_for=$(printf '%s' "$waiting" | sed -n "s/^$n //p")
+  if [ -n "$waits_for" ]; then
+    printf 'merge-order: warning: pull request %s was reviewed first and conflicts with this one, but it waits itself for %s, so it stops no test run:\n%s\n' \
+      "https://github.com/$repo/pull/$n" "https://github.com/$repo/pull/$waits_for" "$(indented "$files")"
+    continue
+  fi
+  first=3
+  printf 'merge-order: pull request %s goes first (reviewed clean at %s); this one conflicts with it in:\n%s\n' \
+    "https://github.com/$repo/pull/$n" "$time" "$(indented "$files")"
+done <<EOT
+$ahead
+EOT
 if [ "$first" = 3 ]; then
   echo 'wait until it has merged, merge main in (tools/open-pr.sh --confirm --merge-main), have the conflict reviewed, then run again'
   exit 3

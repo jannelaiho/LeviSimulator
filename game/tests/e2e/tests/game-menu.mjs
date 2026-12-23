@@ -4,6 +4,7 @@
 import { chromium } from "playwright";
 import { GPU_ARGS, SOFTWARE, boot, check, checkNoErrors, finish, shot, until, watchErrors } from "../lib.mjs";
 
+const PRETEND_LOCK = SOFTWARE && process.env.E2E_POINTER_LOCK !== "real";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
 await boot(page);
@@ -65,7 +66,7 @@ const dropLock = async () => {
 };
 // the test's own mouse lock takes Esc as Chrome does; with the browser's real one a script's Esc never frees the mouse
 const escKeptByBrowser = async () => {
-  if (SOFTWARE && process.env.E2E_POINTER_LOCK !== "real") await page.keyboard.press("Escape");
+  if (PRETEND_LOCK) await page.keyboard.press("Escape");
   await dropLock();
 };
 const escAlsoSent = async () => {
@@ -75,6 +76,7 @@ const escAlsoSent = async () => {
   await page.evaluate(() => (window.__e2eEscReachesPage = false));
 };
 const listUp = () => page.evaluate(() => document.querySelector(".ev-panel.show") !== null);
+await page.waitForTimeout(1200);
 if (await relock()) {
   await page.waitForTimeout(1200);
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
@@ -91,7 +93,7 @@ if (await relock()) {
     [escKeptByBrowser, "keeps the key"],
   ]) {
     await page.waitForTimeout(1200);
-    await relock();
+    check(await relock(), "a click grabs the mouse again");
     await page.waitForTimeout(1200);
     await page.keyboard.press("KeyJ");
     check(await listUp(), "J opens today's list");
@@ -110,7 +112,7 @@ if (await relock()) {
   await page.keyboard.press("KeyH");
   const kept = async (open, isUp, name) => {
     await page.waitForTimeout(1200);
-    await relock();
+    check(await relock(), `a click grabs the mouse before ${name}`);
     await page.waitForTimeout(1500);
     await open();
     check(await isUp(), `${name} is up with the mouse grabbed`);
@@ -123,7 +125,7 @@ if (await relock()) {
     () => page.evaluate(() => document.querySelector(".today").classList.contains("show")),
     "the Today card",
   );
-} else check(true, "pointer lock is not available here, lock checks skipped");
+} else check(!PRETEND_LOCK, "pointer lock is not available here, lock checks skipped");
 
 checkNoErrors("game-menu", page);
 await browser.close();

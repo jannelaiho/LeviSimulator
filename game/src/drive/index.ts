@@ -963,6 +963,7 @@ export class DriveSystem {
     const om = cur ? this.models.get(cur.id) : undefined;
     const seatY = om?.shape?.seatY;
     const seatUp = seatY !== undefined ? seatUpOf(seatY) : cur && VEHICLE_SPECS[cur.kind].enclosed ? -0.15 : 0;
+    const inCab = this.atWheel && !!this.cockpit;
     this.ownPose =
       cur && om
         ? {
@@ -971,8 +972,8 @@ export class DriveSystem {
             seatUp,
             z: om.root.position.z,
             yaw: cur.yaw + this.turnLag,
-            pitch: om.root.rotation.x + om.motion.dive,
-            roll: om.root.rotation.z + om.motion.lean,
+            pitch: om.root.rotation.x + (inCab ? 0 : om.motion.dive),
+            roll: om.root.rotation.z + (inCab ? 0 : om.motion.lean),
             speed: cur.speed,
             kind: cur.kind,
             seatZ: om.shape?.seatZ,

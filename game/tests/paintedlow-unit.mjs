@@ -90,7 +90,7 @@ ok(low.brush.uniforms.uRoom.value === 1, "indoors the strokes follow the floorbo
 ok(!inUse() && renderer.uploads === 1, "rooms get no shadows from the village");
 
 const mist = new THREE.ShaderMaterial({
-  vertexShader: "varying float vA; void main() { vec3 p = position; }",
+  vertexShader: "varying float vA; void main() { vec3 p = position; float size = 0.5 + life * 3.5; }",
   fragmentShader: "",
 });
 artMaterial("cannonSpray", mist);

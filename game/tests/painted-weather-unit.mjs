@@ -160,13 +160,13 @@ ok(
 );
 const plain = parts(today);
 for (const [name, m] of Object.entries(mine)) {
-  const wash = name === "breath";
+  const wash = name === "breath" || name === "snow cannon";
   ok(
     (wash
       ? keepsMark(m)
       : /\b(dab|puff)\(/.test(m.fragmentShader.split("void main")[1]) && m.fragmentShader.includes(`if (a < ${THINNEST}) discard;`) && marksAir(m)) &&
       m.uniforms.uAirLit === mine.flakes.uniforms.uAirLit,
-    `${name}: painted in the light of the hour, ${wash ? "and the face behind keeps its mark" : "marked as air"}`,
+    `${name}: painted in the light of the hour, ${wash ? "and what stands behind keeps its mark" : "marked as air"}`,
   );
   ok(plain[name].blending === today.THREE.NormalBlending && !plain[name].fragmentShader.includes("uAirLit"), `${name}: today's stay`);
 }

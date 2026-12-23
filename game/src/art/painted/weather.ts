@@ -197,17 +197,22 @@ varying vec3 vSun;
 
 const SCRAP_PARS = "varying float vA;\n#include <fog_pars_fragment>";
 
+/** Fine mist: thin washes that close up at the fan and come apart where the snow lands. The sizes fill no more of the picture than the game's own. */
 function paintSnowCannon(m: THREE.ShaderMaterial): void {
+  m.vertexShader = swap(m.vertexShader, "float size = 0.5 + life * 3.5;", "float size = 1.0 + life * 2.6;");
   paint(
     m,
     `
-  float a = puff((gl_PointCoord - 0.5) * 2.0, vId * 40.0, clamp(1.0 - vA * 1.5, 0.0, 1.0)) * 0.85;
-  if (a < 0.22) discard;
-  gl_FragColor = vec4(mix(uAirShade * 1.25, uAirLit, step(0.35, vId)) + vFlood, a);
+  vec2 c = (gl_PointCoord - 0.5) * 2.0;
+  float r = length(c);
+  float a = 1.1 * vA * smoothstep(0.0, 0.85, (1.0 - r) * 1.15 + (n2(c * 2.3 + vId * 40.0) - 0.5) * 0.7) * (1.0 - smoothstep(0.7, 1.0, r));
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(mix(uAirShade * 1.3, uAirLit * 2.0, smoothstep(0.8, -0.4, c.y)) + vFlood * 0.5, a);
   #include <fog_linear_fragment>`,
-    `${PUFF_F}${SCRAP_PARS}`,
+    SCRAP_PARS,
     "p.xz",
   );
+  keepsTag(m);
 }
 
 /** A thin wash with a worn rim, so a face still shows behind it. */

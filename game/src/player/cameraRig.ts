@@ -44,6 +44,8 @@ const LIFT_DIST_RATE = 1.5;
 /** Getting on or off a lift moves the player several metres in one frame; the camera glides after in this many seconds. */
 const GLIDE_S = 1;
 const GLIDE_MOST_M = 30;
+/** The player is drawn between two ticks, so the move can take one more tick to show in full. */
+const MOVE_SHOWN_S = 0.016;
 const DUCK_RATE = 14;
 const RISE_RATE = 2;
 /** A chair hangs this far under its cable, which the camera would rise through on its way out of a station: it passes beside it. */
@@ -110,6 +112,7 @@ export class CameraRig {
   private bigK = 0;
   private bigSide = 1;
   private onLift = false;
+  private sinceMove = MOVE_SHOWN_S;
   private liftK = 0;
   private duck = 0;
   private glide = 0;
@@ -255,14 +258,17 @@ export class CameraRig {
   }
 
   private glideAfter(px: number, py: number, pz: number, onLift: boolean, dt: number): void {
-    if (onLift !== this.onLift && this.initialised) {
+    const moved = onLift !== this.onLift;
+    if (moved) this.sinceMove = 0;
+    if (this.sinceMove < MOVE_SHOWN_S && this.initialised) {
       this.glideFrom.set(this.anchor.x - px, this.anchor.y - py, this.anchor.z - pz);
       this.glide = this.glideFrom.length() < GLIDE_MOST_M ? 1 : 0;
     }
     if (!this.initialised) this.glide = 0;
+    if (!moved) this.sinceMove += dt;
     this.onLift = onLift;
     this.glide = Math.max(0, this.glide - dt / GLIDE_S);
-    this.anchor.set(px, py, pz).addScaledVector(this.glideFrom, this.glide * this.glide * (3 - 2 * this.glide));
+    this.anchor.set(px, py, pz).addScaledVector(this.glideFrom, this.glide * this.glide * (3 - 2 * this.glide) * (1 - this.aim));
   }
 
   private besideCable(py: number, dt: number): number {
@@ -285,8 +291,7 @@ export class CameraRig {
     dt: number,
     slopeUnderCover?: (x: number, y: number, z: number, ux: number, uz: number, reach: number, slope: number) => number,
   ): number {
-    const reach = Math.cos(pitch) * dist;
-    const slope = slopeUnderCover?.(px, py + this.lookH, pz, Math.sin(oy), Math.cos(oy), reach + 0.5, Math.tan(pitch)) ?? Infinity;
+    const slope = slopeUnderCover?.(px, py + this.lookH, pz, Math.sin(oy), Math.cos(oy), dist + 0.5, Math.tan(pitch)) ?? Infinity;
     const want = Math.max(0, pitch - Math.atan(slope)) * (1 - this.aim);
     const fresh = !this.initialised;
     this.duck += (want - this.duck) * (fresh ? 1 : 1 - Math.exp(-(want > this.duck ? DUCK_RATE : RISE_RATE) * dt));

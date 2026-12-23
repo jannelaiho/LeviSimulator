@@ -86,12 +86,12 @@ function hidden(cam, head) {
   return false;
 }
 
-const DT = 1 / 60;
+const TICK = 1 / 60;
 const PAST_TOP_M = 6;
 const QUEUE_M = 9;
 
 /** The first and the last seconds of a ride, and standing before and after, as the simulation moves the player. */
-function ride(lift, { dist = 6, pitch = 0.3, turned = 0 }) {
+function ride(lift, { dist = 6, pitch = 0.3, turned = 0, fps = 60, phase = 0 }) {
   const pts = lifts.path(lift);
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
@@ -107,18 +107,33 @@ function ride(lift, { dist = 6, pitch = 0.3, turned = 0 }) {
   const found = { hidden: 0, step: 0, turn: 0 };
   let t = 0;
   let cut = true;
-  const frame = (x, y, z) => {
-    rig.update(x, y, z, p, { dx: 0, dy: 0, wheel: 0 }, DT, (t += DT), 0, heightAt, () => false, p.yaw, undefined, cover);
+  const draw = (x, y, z) => {
+    rig.update(x, y, z, p, { dx: 0, dy: 0, wheel: 0 }, 1 / fps, (t += 1 / fps), 0, heightAt, () => false, p.yaw, undefined, cover);
     cam.updateMatrixWorld();
     cam.getWorldDirection(look);
     if (!cut) {
       found.step = Math.max(found.step, cam.position.distanceTo(before));
       found.turn = Math.max(found.turn, (look.angleTo(lookBefore) * 180) / Math.PI);
-      if (hidden(cam, head.set(x, y + 1.5, z))) found.hidden++;
+      if (hidden(cam, head.set(x, y + 1.5, z))) found.hidden += 1 / fps;
     }
     cut = false;
     before.copy(cam.position);
     lookBefore.copy(look);
+  };
+  // the game draws the player between the last two ticks
+  let ahead = phase / fps;
+  const last = new THREE.Vector3(NaN);
+  const now = new THREE.Vector3();
+  const shown = new THREE.Vector3();
+  const frame = (x, y, z) => {
+    if (Number.isNaN(last.x)) last.set(x, y, z);
+    now.set(x, y, z);
+    for (; ahead < TICK; ahead += 1 / fps) {
+      shown.lerpVectors(last, now, ahead / TICK);
+      draw(shown.x, shown.y, shown.z);
+    }
+    ahead -= TICK;
+    last.copy(now);
   };
   const stand = (from, to, past, seconds) => {
     const l = Math.hypot(to.x - from.x, to.z - from.z);
@@ -129,7 +144,7 @@ function ride(lift, { dist = 6, pitch = 0.3, turned = 0 }) {
   };
   const riding = (s, end) => {
     p.mode = "lift";
-    for (let i = 0; s < end; s += speed * DT) {
+    for (let i = 0; s < end; s += speed * TICK) {
       while (cum[i + 1] < s) i++;
       const k = (s - cum[i]) / (cum[i + 1] - cum[i]);
       const at = pts[i].clone().lerp(pts[i + 1], k);
@@ -146,6 +161,7 @@ function ride(lift, { dist = 6, pitch = 0.3, turned = 0 }) {
   Object.assign(found, { hidden: 0, step: 0, turn: 0 });
   rig.snap();
   cut = true;
+  last.set(NaN, 0, 0);
   p.mode = "lift";
   riding(total - 45, total);
   stand(pts.at(-2), pts.at(-1), PAST_TOP_M, 3);
@@ -158,17 +174,23 @@ ok(roofed.length === 8, `eight lifts have roofed stations (${roofed.length})`);
 for (const [name, view, seen] of [
   ["the usual view", {}, 0],
   ["zoomed close", { dist: 2.5 }, 0],
-  ["zoomed out", { dist: 14 }, 24],
+  ["zoomed out", { dist: 14 }, 0.4],
   ["looking level", { pitch: 0 }, 0],
-  ["looking down", { pitch: 0.8 }, 24],
+  ["looking down", { pitch: 0.8 }, 0.5],
+  ["looking straight down", { pitch: 1.3 }, 0.7],
+  ["30 pictures a second", { fps: 30, phase: 0.2 }, 0],
+  ["50 pictures a second", { fps: 50, phase: 0.4 }, 0],
+  ["60 pictures a second, half a tick late", { phase: 0.5 }, 0],
+  ["60 pictures a second, nearly a tick late", { phase: 0.9 }, 0],
+  ["144 pictures a second", { fps: 144, phase: 0.3 }, 0],
   ["looking from the side", { turned: 1.2 }, 0],
 ]) {
   const lost = [],
     jumps = [];
   for (const l of roofed)
     for (const [end, r] of Object.entries(ride(l, view))) {
-      if (r.hidden > seen) lost.push(`${l.name} ${end} ${r.hidden} frames`);
-      if (r.step > 0.45 || r.turn > 3) jumps.push(`${l.name} ${end} ${r.step.toFixed(2)} m, ${r.turn.toFixed(1)} degrees`);
+      if (r.hidden > seen) lost.push(`${l.name} ${end} ${r.hidden.toFixed(2)} s`);
+      if (r.step > 0.45 * Math.max(1, 60 / (view.fps ?? 60)) || r.turn > 3) jumps.push(`${l.name} ${end} ${r.step.toFixed(2)} m, ${r.turn.toFixed(1)} degrees`);
     }
   ok(!lost.length, `${name}: no roof or wheel hides the rider${lost.length ? `: ${lost.join(", ")}` : ""}`);
   ok(!jumps.length, `${name}: the camera moves without a jump${jumps.length ? `: ${jumps.join(", ")}` : ""}`);

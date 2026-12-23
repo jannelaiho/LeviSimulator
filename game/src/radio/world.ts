@@ -114,7 +114,14 @@ const push = <T>(a: T[], x: T, n = 6) => {
   if (a.length > n) a.length = n;
 };
 
+/** Joining a room can set the clock back: news from ahead of it would be told as fresh once the clock gets there again. */
+const forgetAhead = (log: Logged[], now: number): void => {
+  while (log.length && log[0].t > now) log.shift();
+};
+
 export function watch(w: RadioWiring, s: SimState): void {
+  forgetAhead(crashLog, s.time);
+  forgetAhead(crimeLog, s.time);
   if (!scoreHooked) {
     scoreHooked = true;
     onScore((r) => {
@@ -191,7 +198,6 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
     const pal = paletteFor(st, v.name, v.id);
     bars.push({ name: v.name, style: st, open: `${String(pal?.open[0] ?? 12).padStart(2, "0")}:00` });
   }
-  // joining a room can set the clock back past the event
   const ago = (t: number) => (t > now ? Infinity : now - t);
   const st = (() => {
     try {

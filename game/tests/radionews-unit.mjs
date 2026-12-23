@@ -5,7 +5,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/radio/surprises.ts"; export * from "./src/radio/scripts.ts"; export * from "./src/events/schedule.ts"; export * from "./src/events/kinds/registry.ts";`,
+    contents: `export * from "./src/radio/surprises.ts"; export * from "./src/radio/scripts.ts"; export * from "./src/events/schedule.ts"; export * from "./src/events/kinds/registry.ts"; export { watch, gatherWorld } from "./src/radio/world.ts"; export { newState } from "./src/sim/state.ts"; export { wantedOf } from "./src/sim/wanted.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -14,7 +14,8 @@ const out = await build({
   platform: "node",
   write: false,
   logLevel: "silent",
-  define: { "import.meta.env": '{"DEV":false}' },
+  define: { "import.meta.env": '{"DEV":false}', "import.meta.glob": "__noModules" },
+  banner: { js: "const __noModules = () => ({});" },
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
@@ -57,5 +58,29 @@ ok(
   kinds.every((k) => silent.includes(k) || M.SURPRISE_NEWS[k]),
   "every surprise kind has news lines or is left out on purpose",
 );
+
+{
+  const s = M.newState(0, 0, 1);
+  const heard = () => {
+    M.watch({}, s);
+    const { crashes, crimes } = M.gatherWorld({}, s, null, 12, 0, "plain");
+    return [crashes.length, crimes.length].join();
+  };
+  const wreck = { id: 1, name: "van", flip: false };
+  s.drive = { current: 1, vehicles: [wreck] };
+  s.time = 900;
+  heard();
+  wreck.flip = true;
+  M.wantedOf(s).reason = "a stolen van";
+  ok(heard() === "1,1", "a crash and a crime are news");
+  s.time = 600;
+  heard();
+  s.time = 905;
+  ok(heard() === "0,0", "news from before the clock was set back is not told as fresh later");
+  wreck.flip = false;
+  heard();
+  wreck.flip = true;
+  ok(heard() === "1,0", "a new crash after that is news again");
+}
 
 process.exit(bad ? 1 : 0);

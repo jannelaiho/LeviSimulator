@@ -42,6 +42,7 @@ export default {
   onFrame: minding,
   shaders: { snow: () => SNOW, snowGlow: () => SNOW_GLOW, snowNormal: () => "" },
   values: {
+    groundPicture: () => false,
     flakeCount: () => (amount, most) => amount ** 0.6 * Math.min(9000, most),
     rocketFlicker: () => false,
     map: townPlan,

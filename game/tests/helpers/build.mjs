@@ -1,3 +1,4 @@
+import "./shortStacks.mjs";
 import { build as esbuild } from "esbuild";
 import { fileURLToPath } from "node:url";
 

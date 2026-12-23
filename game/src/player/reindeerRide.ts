@@ -23,15 +23,12 @@ import { advanceGait, astridePose, DeerFigure, jumpHeight, jumpTime, newGait, sa
 import { slidOff, THROWN } from "./rideLines";
 import { TOUCH } from "../ui/device";
 import { audio } from "../audio";
+import { clamp, pick, angleDiff } from "../math.ts";
 
 export const WALK_V = 1.6;
 export const TROT_V = 4.5;
 export const GALLOP_V = 11;
 const REACH = 2.6;
-
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
-const angDiff = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 const MOUNT_OK = [
   "You swing a leg over. The reindeer accepts this, for now.",
@@ -680,8 +677,8 @@ export class ReindeerRide {
       const nx = w.heightAt(r.x + 1, r.z) - w.heightAt(r.x - 1, r.z),
         nz = w.heightAt(r.x, r.z + 1) - w.heightAt(r.x, r.z - 1);
       const across = Math.atan2(-nz, nx);
-      const a = Math.abs(angDiff(r.yaw, across)) < Math.PI / 2 ? across : across + Math.PI;
-      r.yaw += angDiff(r.yaw, a) * Math.min(1, dt * 0.8);
+      const a = Math.abs(angleDiff(r.yaw, across)) < Math.PI / 2 ? across : across + Math.PI;
+      r.yaw += angleDiff(r.yaw, a) * Math.min(1, dt * 0.8);
     } else if (slope > 0.38) this.want = Math.min(this.want, WALK_V + 0.4);
     else if (slope > 0.22) this.want = Math.min(this.want, TROT_V);
     if (slope < -0.5) this.want = Math.min(this.want, WALK_V);
@@ -808,7 +805,7 @@ export class ReindeerRide {
         }
       } else if (into > 0.5) r.v *= 0.6;
       const sd = Math.sin(r.yaw) * nz - Math.cos(r.yaw) * nx >= 0 ? 1 : -1;
-      r.yaw += angDiff(r.yaw, Math.atan2(nz * sd, -nx * sd)) * Math.min(1, dt * 3);
+      r.yaw += angleDiff(r.yaw, Math.atan2(nz * sd, -nx * sd)) * Math.min(1, dt * 3);
     }
     return false;
   }
@@ -1105,7 +1102,7 @@ export class ReindeerRide {
     const gx = pd.x + PADDOCK_R + 3,
       gz = pd.z;
     const home = Math.atan2(-(gx - r.x), -(gz - r.z));
-    const off = angDiff(r.yaw, home);
+    const off = angleDiff(r.yaw, home);
     const k = clamp((d - 10) / 60, 0, 1);
     if (d > 90 && Math.abs(off) > Math.PI / 2) {
       capSpeed(WALK_V);

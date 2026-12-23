@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bevelBox } from "../world/mesh";
 import { artMaterial, artValue } from "../art/hooks";
+import { smoothstep } from "../math.ts";
 
 export type Role =
   | "paint"
@@ -209,10 +210,6 @@ function deformPos(g: THREE.BufferGeometry, fn: (v: THREE.Vector3) => void): voi
   }
   p.needsUpdate = true;
 }
-const sstep = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 const wheelCache = new Map<string, { tyre: THREE.BufferGeometry; rim: THREE.BufferGeometry }>();
 export function wheelGeos(r: number, w: number, detail = 1, style: "alloy" | "steel" | "truck" = "alloy") {
@@ -276,11 +273,11 @@ export function colorize(g: THREE.BufferGeometry, role: Role, dirtTop = 0.75, di
     const y = p.getY(i);
     c.copy(base);
     if (role === "paint") {
-      const d = (1 - sstep(dirtBot, dirtTop, y)) * 0.75;
+      const d = (1 - smoothstep(dirtBot, dirtTop, y)) * 0.75;
       dirt[i] = d;
       c.lerp(SLUSH, d);
     } else if ((role === "glass" || role === "tint") && y1 > y0) {
-      const t = sstep(y0, y1, y);
+      const t = smoothstep(y0, y1, y);
       c.setRGB(base.r + t * 0.06, base.g + t * 0.08, base.b + t * 0.11);
     }
     col[i * 3] = c.r;
@@ -322,7 +319,7 @@ function finish(
       deformPos(g, (v) => {
         const t = Math.min(1, Math.abs(v.z) / hl);
         let k = 1 - plan * Math.pow(t, 6);
-        k *= 1 - tk * sstep(ty0, ty1, v.y);
+        k *= 1 - tk * smoothstep(ty0, ty1, v.y);
         v.x *= k;
       });
     if (smooth) g = toCreasedNormals(g, 0.7);
@@ -412,7 +409,7 @@ function carLike(b: B, s: CarSpec, kind: ShapeKind, variant: number): void {
   const hollow = !lowDetail && (kind === "car" || kind === "taxi" || kind === "pickup");
   if (!hollow) b.add("paint", extrude(s.cabin, s.cabinW, 0.08, [], 2), "cabin");
   else hollowCabin(b, s, kind);
-  const tw = (y: number) => 1 - s.tumble[2] * sstep(s.tumble[0], s.tumble[1], y);
+  const tw = (y: number) => 1 - s.tumble[2] * smoothstep(s.tumble[0], s.tumble[1], y);
   const [A, Bp] = s.screen;
   const sw = s.cabinW * tw((A[1] + Bp[1]) / 2) - 0.14;
   b.add(
@@ -1417,7 +1414,7 @@ function snowmobileShape(): { b: B; L: number; W: number } {
     2,
   );
   deformPos(hood, (v) => {
-    v.x *= 0.55 + 0.45 * sstep(-1.45, -0.7, v.z);
+    v.x *= 0.55 + 0.45 * smoothstep(-1.45, -0.7, v.z);
   });
   b.add("paint", hood, "hood");
   for (const sx of [-1, 1]) b.add("paint", bx(0.05, 0.3, 0.9, sx * 0.4, 0.5, -0.1));
@@ -1973,7 +1970,7 @@ function carVShape(kind: ShapeKind, v: number): VShape {
         fg: "#1d3f9e",
         w: 1.5,
         h: 0.3,
-        x: sx * ((s.cabinW / 2) * (1 - s.tumble[2] * sstep(s.tumble[0], s.tumble[1], 1.48)) + 0.012),
+        x: sx * ((s.cabinW / 2) * (1 - s.tumble[2] * smoothstep(s.tumble[0], s.tumble[1], 1.48)) + 0.012),
         y: 1.48,
         z: 1.5,
         ry: (sx * Math.PI) / 2,

@@ -1,4 +1,3 @@
-// Natural terrain clutter: rime-covered boulders and outcrops on the barren fell top, the summit cairn,
 import { addTallSolid } from "./tallSolids";
 import * as THREE from "three";
 import { fellY, surveyM } from "./fell";

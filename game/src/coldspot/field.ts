@@ -1,4 +1,5 @@
 import { hash01 } from "../npc/rng";
+import { clamp01 } from "../math.ts";
 
 export const GRID = 129;
 const NEAR_CELLS = 4;
@@ -24,7 +25,6 @@ const PATCH_M = 650;
 const PATCH_LEAST = 0.2;
 const SALT = 0x0c01d;
 
-const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 const smooth = (x: number): number => {
   const t = clamp01(x);
   return t * t * (3 - 2 * t);

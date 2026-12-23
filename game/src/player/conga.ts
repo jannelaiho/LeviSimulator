@@ -20,6 +20,7 @@ import { PEOPLE, PRIORITY, registerAction } from "./actions";
 import type { Avatar } from "./avatar";
 import { CONGA_BPS, CONGA_EMOTE, CONGA_HEAD_EMOTE, congaBeat, congaClock, congaPose, emoteToBits } from "./emotes";
 import type { CongaLine } from "../audio/congaMusic";
+import { pick, angleDiff } from "../math.ts";
 
 const CONGA_E_START = false;
 
@@ -76,7 +77,6 @@ const LEAVE_STOP = [
 ];
 const WELCOME = ["Tervetuloa! Hands here!", "New recruit! Grab on!", "Hold on tight, we're doing a lap!", "Shoulders, not the hood!"];
 const START = ["CONGA! Who's in?", "Everybody! Conga line! Now!", "Grab my shoulders, strangers!", "Conga time. This is not a drill."];
-const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 
 interface Trail {
   a: Float32Array;
@@ -956,8 +956,8 @@ export class CongaGlue {
     f.y += (ty - f.y) * Math.min(1, dt * 8);
     const sp = dt > 0 ? Math.hypot(mx, mz) / dt : 0;
     f.speed += (sp - f.speed) * Math.min(1, dt * 6);
-    if (m > 0.004) f.yaw += angDiff(f.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 8);
-    else if (!f.back) f.yaw += angDiff(f.yaw, ty2) * Math.min(1, dt * 4);
+    if (m > 0.004) f.yaw += angleDiff(f.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 8);
+    else if (!f.back) f.yaw += angleDiff(f.yaw, ty2) * Math.min(1, dt * 4);
     if (f.back && dist < 0.08) {
       this.inF.delete(spot);
       return;
@@ -1004,10 +1004,3 @@ export class CongaGlue {
     }, 450);
   }
 }
-
-const angDiff = (a: number, b: number): number => {
-  let d = (b - a) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return d;
-};

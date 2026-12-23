@@ -1,5 +1,5 @@
 // Joining a room sets the trip's clock to the room's, sometimes hours back (src/net/worldClock.ts): waits must not grow by those hours.
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {

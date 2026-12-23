@@ -1,5 +1,6 @@
 // Indoors is the caller's business (interiors are separate scenes): don't call these for state.interior.
 import type * as THREE from "three";
+import { smoothstep } from "../math.ts";
 
 interface Masks {
   surf: Uint8Array;
@@ -55,10 +56,6 @@ function bil(d: Uint8Array, res: number, stride: number, c: number, x: number, z
   return (a + (b - a) * fz) / 255;
 }
 
-const sstep = (a: number, b: number, v: number) => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 function vnoise(x: number, z: number): number {
@@ -87,11 +84,11 @@ export function snowSoftness(x: number, z: number): number {
   if (!m) return 0.5;
   const r = bil(m.surf, m.sRes, 4, 0, x, z, m.half, true) * 2 - 1;
   const g = bil(m.surf, m.sRes, 4, 1, x, z, m.half, true) * 2 - 1;
-  const road = sstep(0, 0.14, bil(m.surf, m.sRes, 4, 2, x, z, m.half, true));
-  const path = sstep(0, 0.3, bil(m.surf, m.sRes, 4, 3, x, z, m.half, true));
-  const pcov = sstep(0.45, 0.6, Math.hypot(r, g));
-  const lake = sstep(0.3, 0.7, bil(m.lake, m.lRes, 1, 0, x, z, m.half, false));
-  const yard = sstep(0.08, 0.45, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
+  const road = smoothstep(0, 0.14, bil(m.surf, m.sRes, 4, 2, x, z, m.half, true));
+  const path = smoothstep(0, 0.3, bil(m.surf, m.sRes, 4, 3, x, z, m.half, true));
+  const pcov = smoothstep(0.45, 0.6, Math.hypot(r, g));
+  const lake = smoothstep(0.3, 0.7, bil(m.lake, m.lRes, 1, 0, x, z, m.half, false));
+  const yard = smoothstep(0.08, 0.45, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
   let s = 1;
   s = mix(s, 0.3, pcov);
   if (groomedAt) s = mix(s, 0.3, groomedAt(x, z));
@@ -106,7 +103,7 @@ export function snowSinkAt(x: number, z: number): number {
   if (!M) return 0;
   const s = snowSoftness(x, z);
   if (s < 0.45) return 0;
-  return sstep(0.45, 0.95, s) * (0.12 + 0.13 * vnoise(x, z));
+  return smoothstep(0.45, 0.95, s) * (0.12 + 0.13 * vnoise(x, z));
 }
 
 function detailR(u: number, v: number): number {
@@ -128,8 +125,8 @@ export function snowReliefAt(x: number, z: number): number {
   const m = M;
   if (!m || !D || D.detailR.value <= 0) return 0;
   let micro = (detailR(x / 6, z / 6) - 0.5) * 0.12 + (detailR(x / 1.7, z / 1.7) - 0.5) * 0.04;
-  micro *= 1 - sstep(0, 0.05, Math.max(bil(m.surf, m.sRes, 4, 2, x, z, m.half, true), bil(m.surf, m.sRes, 4, 3, x, z, m.half, true)));
-  micro *= 1 - sstep(0.05, 0.4, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
+  micro *= 1 - smoothstep(0, 0.05, Math.max(bil(m.surf, m.sRes, 4, 2, x, z, m.half, true), bil(m.surf, m.sRes, 4, 3, x, z, m.half, true)));
+  micro *= 1 - smoothstep(0.05, 0.4, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
   if (groomedAt) micro *= 1 - groomedAt(x, z);
   return micro;
 }

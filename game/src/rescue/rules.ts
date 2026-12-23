@@ -1,3 +1,5 @@
+import { smooth } from "../math.ts";
+
 export const PATROL_FEE = 25;
 export const TOW_FEE = 90;
 export const REACH_M = 3.4;
@@ -110,7 +112,7 @@ const set = (o: PatrolFrame, x: number, z: number, yaw: number, stage: PatrolSta
   return o;
 };
 export const newFrame = (): PatrolFrame => ({ x: 0, z: 0, yaw: 0, stage: "approach", tend: 0, speed: 0 });
-export const smooth = (u: number): number => u * u * (3 - 2 * u);
+export { smooth };
 
 /** the snowmobile `t` seconds after the call: eases in to the stop, waits, turns round, accelerates away */
 export function patrolAt(r: PatrolRun, t: number, o: PatrolFrame): PatrolFrame {

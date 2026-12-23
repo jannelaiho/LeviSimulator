@@ -64,9 +64,9 @@ export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" DOWN_COUNT="$tmp/down" SHIP_PR_P
 # The fetch of main and the branch goes to a local copy of up/project.
 hub=$tmp/hub/up/project.git
 git init -q --bare "$hub"
-commit() { git -C "$hub" -c user.name=Tester -c user.email=test@example.invalid commit-tree -m "$1" "$(git -C "$hub" hash-object -t tree -w /dev/null)"; }
+commit() { git -C "$hub" -c user.name=Tester -c user.email=test@example.invalid commit-tree -m "$1" ${2:+-p "$2"} "$(git -C "$hub" hash-object -t tree -w /dev/null)"; }
 first_main=$(commit first)
-second_main=$(commit second)
+second_main=$(commit second "$first_main")
 branch_head=$(commit branch)
 git -C "$hub" update-ref refs/heads/main "$first_main"
 git -C "$hub" update-ref refs/pull/7/head "$branch_head"
@@ -90,6 +90,7 @@ ship() {
   shift 2
   : >"$CALLS"
   : >"$CHECKS"
+  [ -n "${KEEP:-}" ] || rm -rf .git/ship-pr-checked
   echo 0 >"$DOWN_COUNT"
   "$root/tools/ship-pr.sh" 7 --repo up/project "$@" >"$tmp/output" 2>&1 || status=$?
   if [[ $status -ne $expected ]] || ! grep -Fq -- "$message" "$tmp/output"; then
@@ -112,12 +113,36 @@ CHECK_RC=2 ship 2 'could not be checked (see above); run the same command again:
 MOVES="git -C $hub update-ref refs/heads/main $second_main" ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $second_main $branch_head --since $first_main" ]
 git -C "$hub" update-ref refs/heads/main "$first_main"
-for n in 1 2 3 4 5 6 7 8 9; do git -C "$hub" update-ref "refs/next/$n" "$(commit "next $n")"; done
+newer=$first_main
+for n in 1 2 3 4 5 6 7 8 9 10 11; do
+  newer=$(commit "next $n" "$newer")
+  git -C "$hub" update-ref "refs/next/$n" "$newer"
+done
 MOVES="[ CHECK -gt 3 ] || git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 0 'MERGED' --confirm
 [ "$(wc -l <"$CHECKS")" -eq 4 ] && tail -1 "$CHECKS" | grep -q "^$(git -C "$hub" rev-parse refs/next/3) "
 git -C "$hub" update-ref refs/heads/main "$first_main"
-MOVES="git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 1 'NOT MERGED: main moved during each of 5 checks in a row' --confirm
+MOVES="git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 1 'NOT MERGED: main moved during each of 10 checks in a row' --confirm
 [ "$(paste -sd' ' "$CALLS")" = ready ]
+# Another run goes on from the last check that passed, for the same head only.
+last_checked=$(git -C "$hub" rev-parse refs/next/10)
+newer_main=$(git -C "$hub" rev-parse refs/heads/main)
+KEEP=1 ship 0 'MERGED' --confirm
+[ "$(paste -sd' ' "$CHECKS")" = "$newer_main $branch_head --since $last_checked" ]
+KEEP=1 ship 0 'MERGED' --confirm
+[ ! -s "$CHECKS" ]
+CHECK_RC=3 ship 1 'NOT MERGED' --confirm
+KEEP=1 ship 0 'MERGED' --confirm
+[ "$(paste -sd' ' "$CHECKS")" = "$newer_main $branch_head" ] || { echo 'FAIL a failed check was kept' >&2; exit 1; }
+other_head=$(commit other)
+git -C "$hub" update-ref refs/pull/7/head "$other_head"
+KEEP=1 ship 0 'MERGED' --confirm
+[ "$(paste -sd' ' "$CHECKS")" = "$newer_main $other_head" ]
+git -C "$hub" update-ref refs/pull/7/head "$branch_head"
+for kept in "$second_main $branch_head" "0123456789012345678901234567890123456789 $branch_head" "--help $branch_head" "HEAD $branch_head" ''; do
+  printf '%s\n' "$kept" >.git/ship-pr-checked/7
+  KEEP=1 ship 0 'MERGED' --confirm
+  [ "$(paste -sd' ' "$CHECKS")" = "$newer_main $branch_head" ] || { echo "FAIL the kept check \"$kept\" was used" >&2; exit 1; }
+done
 git -C "$hub" update-ref refs/heads/main "$first_main"
 # Somebody's earlier label may have merged it during the last check, or may still do so.
 for case in 'MERGED_SINCE=true|0|MERGED pull request 7: the merge workflow did it meanwhile' \

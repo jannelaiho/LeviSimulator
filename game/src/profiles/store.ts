@@ -2,6 +2,7 @@ import { cleanNick } from "../net/protocol";
 import { cleanCharLook, fromWire, randomCharLook, type CharLook } from "./look";
 import type { WireLook } from "../net/protocol";
 import { CLOUD_KEY_RE, SENT_KEEP } from "../cloudsave/proto";
+import { playedInSomeTab, tellTabsPlaying } from "./playingTabs";
 
 export const MAX_CHARS = 4;
 const INDEX = "levisim.chars.v1";
@@ -96,12 +97,26 @@ export class CharStore {
   private unwritten = new Map<string, Partial<CharMeta>>();
   private removed = new Set<string>();
   private unkept = new Set<string>();
-  /** The character on the slopes in this tab, who outlives a delete in another one. */
-  playing: string | null = null;
+  private here: string | null = null;
+  private stopTelling = (): void => {};
   migrated = false;
 
   constructor() {
     this.idx = this.load();
+  }
+
+  /** The character on the slopes in this tab, who outlives a delete in another one. */
+  get playing(): string | null {
+    return this.here;
+  }
+  set playing(id: string | null) {
+    if (id === this.here) return;
+    this.stopTelling();
+    this.here = id;
+    this.stopTelling = id ? tellTabsPlaying(id) : () => {};
+  }
+  async isPlayed(id: string): Promise<boolean> {
+    return id === this.here || playedInSomeTab(id);
   }
 
   private load(): Index {

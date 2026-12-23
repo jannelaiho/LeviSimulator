@@ -1,6 +1,7 @@
 import { newPose, resetPose, type Pose } from "./rig";
 import { FARM as ARM_LOWER, HIP_H, LEG, SHIN, SHOULDER_Y, THIGH, TORSO_Y, UARM } from "./skeleton";
 import { mixPose } from "./anim";
+import { smooth01, clamp } from "../math.ts";
 
 const TH = THIGH,
   SH = SHIN;
@@ -36,8 +37,6 @@ export interface XcPoseIn {
   tired: number;
 }
 
-const smooth = (v: number) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 let hipY = 0.85;
@@ -127,12 +126,12 @@ function strideLeg(p: Pose, left: boolean, h: number, deep: number): void {
     ski = 0;
   if (h < 0.35) {
     const k = h / 0.35;
-    tf = lerp(0.12, back, smooth(k));
+    tf = lerp(0.12, back, smooth01(k));
     heel = 0.75 * Math.pow(k, 1.5) * (1 - 0.5 * deep);
   } else if (h < 1) {
     const r = (h - 0.35) / 0.65;
-    tf = lerp(back, 0.5 - 0.15 * deep, smooth(r));
-    heel = 0.75 * (1 - 0.5 * deep) * (1 - smooth(r * 2.2));
+    tf = lerp(back, 0.5 - 0.15 * deep, smooth01(r));
+    heel = 0.75 * (1 - 0.5 * deep) * (1 - smooth01(r * 2.2));
     lift = (0.06 + 0.2 * deep) * Math.sin(Math.PI * r);
     ski = 0.12 * Math.sin(Math.PI * r) * (1 - deep) - 0.15 * deep * Math.sin(Math.PI * r);
   } else {
@@ -143,14 +142,14 @@ function strideLeg(p: Pose, left: boolean, h: number, deep: number): void {
 function strideArm(p: Pose, left: boolean, h: number): void {
   if (h < 0.8) {
     const u = h / 0.8;
-    const sh = lerp(0.95, -0.55, smooth(u));
+    const sh = lerp(0.95, -0.55, smooth01(u));
     const el = lerp(0.55, 0.12, u);
     arm(p, left, sh, el, 0.12, u < 0.85 ? 1 : 1 - (u - 0.85) / 0.15, 0.35);
   } else {
     const r = (h - 0.8) / 1.2;
-    const sh = lerp(-0.55, 0.95, smooth(r));
+    const sh = lerp(-0.55, 0.95, smooth01(r));
     const el = lerp(0.12, 0.55, r) + 0.2 * Math.sin(Math.PI * r);
-    arm(p, left, sh, el, 0.12, smooth((r - 0.8) / 0.2), 0.35 + 0.25 * Math.sin(Math.PI * r));
+    arm(p, left, sh, el, 0.12, smooth01((r - 0.8) / 0.2), 0.35 + 0.25 * Math.sin(Math.PI * r));
   }
 }
 function stride(p: Pose, a: XcPoseIn, deep: number): void {
@@ -177,23 +176,23 @@ function dpoleArms(p: Pose, u: number, outK = 1): void {
     plant: number,
     free = 0.3;
   if (u < 0.18) {
-    const k = smooth(u / 0.18);
+    const k = smooth01(u / 0.18);
     sh = lerp(0.9, 1.3, k);
     el = 0.6;
-    plant = smooth((u - 0.1) / 0.08);
+    plant = smooth01((u - 0.1) / 0.08);
   } else if (u < 0.6) {
-    const k = smooth((u - 0.18) / 0.42);
+    const k = smooth01((u - 0.18) / 0.42);
     sh = lerp(1.3, -0.15, k);
     el = lerp(0.6, 0.12, k);
     plant = u < 0.55 ? 1 : 1 - (u - 0.55) / 0.05;
   } else if (u < 0.75) {
-    const k = smooth((u - 0.6) / 0.15);
+    const k = smooth01((u - 0.6) / 0.15);
     sh = lerp(-0.15, -0.6, k);
     el = 0.12;
     plant = 0;
     free = 0.3 + 0.4 * k;
   } else {
-    const k = smooth((u - 0.75) / 0.25);
+    const k = smooth01((u - 0.75) / 0.25);
     sh = lerp(-0.6, 0.9, k);
     el = lerp(0.12, 0.6, k);
     plant = 0;
@@ -205,7 +204,7 @@ function dpoleArms(p: Pose, u: number, outK = 1): void {
 function dpole(p: Pose, a: XcPoseIn): void {
   base(p, a);
   const u = a.phase % 1;
-  const crunch = u < 0.18 ? 0 : u < 0.6 ? smooth((u - 0.18) / 0.42) : 1 - smooth((u - 0.6) / 0.4);
+  const crunch = u < 0.18 ? 0 : u < 0.6 ? smooth01((u - 0.18) / 0.42) : 1 - smooth01((u - 0.6) / 0.4);
   p.crouch = 0.05 + 0.13 * crunch;
   p.torsoPitch = 0.22 + 0.8 * crunch;
   p.headPitch = -0.2 - 0.45 * crunch;
@@ -221,14 +220,14 @@ function skateLeg(p: Pose, left: boolean, h: number, roll: number): void {
     out: number,
     heel = 0;
   if (h < 0.45) {
-    const k = smooth(h / 0.45);
+    const k = smooth01(h / 0.45);
     tf = lerp(0.12, -0.18, k);
     out = lerp(0.1, 0.5, k);
     heel = 0.15 * k;
   } else if (h < 1) {
     const r = (h - 0.45) / 0.55;
-    tf = lerp(-0.18, 0.18, smooth(r));
-    out = lerp(0.5, 0.12, smooth(r));
+    tf = lerp(-0.18, 0.18, smooth01(r));
+    out = lerp(0.5, 0.12, smooth01(r));
     lift = 0.09 * Math.sin(Math.PI * r);
   } else {
     tf = lerp(0.18, 0.12, h - 1);
@@ -269,11 +268,11 @@ function herring(p: Pose, a: XcPoseIn): void {
   for (const left of [true, false]) {
     const h = left ? (ph * 2 + 1) % 2 : ph * 2;
     const step = h < 1;
-    const k = step ? smooth(h) : h - 1;
+    const k = step ? smooth01(h) : h - 1;
     const tf = step ? lerp(-0.12, 0.2, k) : lerp(0.2, -0.12, k);
     const lift = step ? 0.13 * Math.sin(Math.PI * h) : 0;
     leg(p, left, tf, lift, 0, 0.2, step ? -0.1 * Math.sin(Math.PI * h) : 0);
-    const sh = step ? lerp(0.55, 0.1, k) : lerp(0.1, 0.55, smooth(k));
+    const sh = step ? lerp(0.55, 0.1, k) : lerp(0.1, 0.55, smooth01(k));
     arm(p, left, step ? -0.05 + 0.6 * k : 0.55 - 0.6 * k, 0.45, 0.32, step ? 0.3 : 1, 0.3);
     void sh;
   }

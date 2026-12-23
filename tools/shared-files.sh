@@ -40,6 +40,7 @@ branch=$(git branch --show-current)
 pulls=$(gh_list "repos/$repo/pulls?state=open&base=main&per_page=100") || exit $?
 others=$(printf '%s\n' "$pulls" | jq -r --arg b "$branch" --arg r "$repo" \
   '.[][] | select(.head.repo.full_name == $r and .head.ref != $b) | .number')
+others=$(pulls_with_head "$repo" $others) || exit $?
 [ -n "$others" ] || exit 0
 
 refs=refs/shared-files/$$

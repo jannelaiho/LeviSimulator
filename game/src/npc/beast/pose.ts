@@ -1,5 +1,6 @@
 import { Matrix4, type Vector3 } from "three";
 import { BONE, BONES, type BeastData } from "./data";
+import { clamp } from "../../math.ts";
 
 export interface LegPose {
   /** Swing of the whole leg, forward positive. */
@@ -60,7 +61,6 @@ export function resetBeastPose(p: BeastPose): BeastPose {
 }
 
 const R = new Matrix4();
-const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 
 /** Turns `parent` about `pivot` of a child bone: yaw, then outward roll, then pitch. */
 function joint(out: Matrix4, parent: Matrix4, from: Vector3, to: Vector3, pitch: number, yaw: number, roll: number, dy = 0, dz = 0): void {

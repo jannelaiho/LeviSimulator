@@ -1,3 +1,5 @@
+import { pickAt } from "../math.ts";
+
 export type InviteKind = "drink" | "slopes" | "sauna";
 export type SocialRole = string;
 
@@ -172,7 +174,6 @@ export interface TalkCtx {
   roll: number;
   roll2: number;
 }
-const pickR = <T>(a: T[], r: number): T => a[Math.min(a.length - 1, Math.floor(r * a.length))];
 
 export function smallTalk(c: TalkCtx): string | null {
   if (!isPerson(c.role) || c.role === "police" || c.role === "lost") return null;
@@ -203,10 +204,10 @@ export function smallTalk(c: TalkCtx): string | null {
             : "The night is young. I am not. Let's go anyway.",
   );
   if (c.role !== "local" && c.role !== "instructor" && c.role !== "patrol" && c.role !== "bouncer" && c.role !== "bartender" && c.role !== "liftop")
-    opts.push(() => `I'm from ${pickR(FROM, c.roll2)}. First time this far north. The sun is shy here.`);
+    opts.push(() => `I'm from ${pickAt(FROM, c.roll2)}. First time this far north. The sun is shy here.`);
   else opts.push(() => "Born in Kittilä. Lived here all my life. Seen a lot of tourists. You're one of the better ones.");
   if (c.next) opts.push(() => `Are you going? ${c.next}. Everyone's talking about it. Well, two people.`);
-  return pickR(opts, c.roll)();
+  return pickAt(opts, c.roll)();
 }
 
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
@@ -223,7 +224,7 @@ export function direction(x: number, z: number, tx: number, tz: number): { text:
 export function wayLine(name: string, dir: { text: string; d: number }, role: string, r: number): string {
   if (dir.d < 60) return `${name}? It's right there. Behind you. No, the other behind.`;
   if (role === "local" || role === "police")
-    return pickR(
+    return pickAt(
       [
         `${name}: ${dir.text}. Follow the street, you can't miss it. People miss it.`,
         `${name}? ${dir.text}. Past the reindeer statue. There is no statue. Just walk.`,
@@ -231,11 +232,11 @@ export function wayLine(name: string, dir: { text: string; d: number }, role: st
       r,
     );
   if (role === "drunk") return `${name}! I love ${name}. It's… ${dir.text}? Or I was there yesterday. Same thing.`;
-  return pickR([`I think ${name} is ${dir.text}. I think. My phone froze to death.`, `${name}? ${dir.text}, I'm fairly sure. Fairly.`], r);
+  return pickAt([`I think ${name} is ${dir.text}. I think. My phone froze to death.`, `${name}? ${dir.text}, I'm fairly sure. Fairly.`], r);
 }
 export function leadChance(role: string, d: number): number {
   if (d > 220 || d < 40 || NEVER.has(role)) return 0;
   return role === "local" ? 0.55 : role === "drunk" ? 0.4 : role === "tourist" ? 0.15 : 0.25;
 }
 
-export { pickR };
+export { pickAt as pickR };

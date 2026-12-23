@@ -1,3 +1,5 @@
+import { isInt } from "../net/checks.ts";
+
 export const FORT_COLS = 5;
 export const FORT_ROWS = 3;
 export const FORT_SLOTS = FORT_COLS * FORT_ROWS;
@@ -72,17 +74,15 @@ export interface FortKeepSave {
 
 export type FortOut = [id: number, data: number[]];
 
-const int = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
-
 export function validFortPose(d: readonly unknown[]): boolean {
   return (
     d.length === 7 &&
-    int(d[1], 1, 1e9) &&
-    int(d[2], -5e6, 5e6) &&
-    int(d[3], -5e6, 5e6) &&
-    int(d[4], -3200, 3200) &&
-    int(d[5], 1, FORT_SLOTS) &&
-    int(d[6], 0, FORT_ALL)
+    isInt(d[1], 1, 1e9) &&
+    isInt(d[2], -5e6, 5e6) &&
+    isInt(d[3], -5e6, 5e6) &&
+    isInt(d[4], -3200, 3200) &&
+    isInt(d[5], 1, FORT_SLOTS) &&
+    isInt(d[6], 0, FORT_ALL)
   );
 }
 
@@ -95,9 +95,9 @@ export class FortKeep {
 
   load(s: FortKeepSave | undefined | null): void {
     if (!s || !Array.isArray(s.list)) return;
-    this.next = int(s.next, 1, 1e9) ? s.next : 1;
+    this.next = isInt(s.next, 1, 1e9) ? s.next : 1;
     this.list = s.list
-      .filter((e) => e && int(e.fid, 1, 1e9) && typeof e.x === "number" && typeof e.z === "number" && int(e.n, 1, FORT_SLOTS))
+      .filter((e) => e && isInt(e.fid, 1, 1e9) && typeof e.x === "number" && typeof e.z === "number" && isInt(e.n, 1, FORT_SLOTS))
       .slice(-FORT_ROOM_CAP);
   }
 
@@ -172,7 +172,7 @@ export class FortKeep {
       return { relay: true, out };
     }
     if (d[0] === 8) {
-      if (d.length !== 4 || !int(d[1], FORT_ROOM_ID, 1e9) || !int(d[2], 1, 1e9) || !int(d[3], 1, FORT_ALL)) return { relay: false, out };
+      if (d.length !== 4 || !isInt(d[1], FORT_ROOM_ID, 1e9) || !isInt(d[2], 1, 1e9) || !isInt(d[3], 1, FORT_ALL)) return { relay: false, out };
       const e = this.find(d[1] as number, d[2] as number);
       if (!e) return { relay: true, out };
       if (far(e.x, e.z, FORT_KNOCK_RANGE_CM)) return { relay: false, out };
@@ -180,7 +180,7 @@ export class FortKeep {
       return { relay: true, out };
     }
     if (d[0] === 9) {
-      if (d.length !== 2 || !int(d[1], 1, 1e9)) return { relay: false, out };
+      if (d.length !== 2 || !isInt(d[1], 1, 1e9)) return { relay: false, out };
       const e = this.find(id, d[1] as number);
       if (e) this.remove(e);
       return { relay: true, out };

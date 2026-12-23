@@ -4,6 +4,7 @@ import { skiCrestPop } from "../sim/slopeLaunch";
 import { at, distToPolyline, nearestDir } from "./polyline";
 import { polylineLength } from "./util";
 import { featureAnchor } from "../place/anchors.ts";
+import { smooth01 } from "../math.ts";
 
 export interface MegaShape {
   L: number;
@@ -41,13 +42,11 @@ const SHAPES: readonly MegaShape[] = [
 const G = 9.81;
 const DT = 1 / 30;
 
-const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-
 export function megaProfile(m: MegaShape, d: number): number {
   if (d <= -m.L) return 0;
   if (d < 0) return m.H * Math.pow((d + m.L) / m.L, 1.35);
   if (d < m.K) return m.H;
-  if (d < m.K + m.LD) return m.H * (1 - smooth((d - m.K) / m.LD));
+  if (d < m.K + m.LD) return m.H * (1 - smooth01((d - m.K) / m.LD));
   return 0;
 }
 

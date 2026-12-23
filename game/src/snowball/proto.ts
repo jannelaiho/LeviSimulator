@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 export const SNOW_QID = "snowball";
 export const FIGHT_QID = "lumisota";
 export const CLOCK_MOD = 10_000_000;
@@ -18,8 +19,7 @@ export const modT = (t: number): number => ((Math.round(t) % CLOCK_MOD) + CLOCK_
 type Data = (number | string)[];
 type St = readonly unknown[] | null;
 
-const n = (d: Data, i: number, lo: number, hi: number) =>
-  typeof d[i] === "number" && Number.isInteger(d[i]) && (d[i] as number) >= lo && (d[i] as number) <= hi;
+const n = (d: Data, i: number, lo: number, hi: number) => isInt(d[i], lo, hi);
 const near = (d: Data, ix: number, iz: number, s: St) =>
   !!s &&
   typeof s[0] === "number" &&

@@ -9,6 +9,7 @@ import { PARK_RANGE_CM, PK, releaseParked, wireToYaw, yawToWire, type WireParked
 import { propsRegistry } from "../world/props";
 import { PROP_KIND } from "./propKinds";
 import type { DriveSystem } from ".";
+import { wrapAngle } from "../math.ts";
 
 const SEND_MS = 100;
 // slightly under the sim's 80 m wakeProp range
@@ -67,8 +68,6 @@ function wireOf(propId: number, v: VehicleState): WireParked {
     flags,
   ];
 }
-
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class ParkedSync {
   private tracks = new Map<number, Track>();
@@ -301,7 +300,7 @@ export class ParkedSync {
     const k = far ? 1 : 1 - Math.exp(-dt * 12);
     v.x += (tx - v.x) * k;
     v.z += (tz - v.z) * k;
-    v.yaw += wrap(tyaw - v.yaw) * k;
+    v.yaw += wrapAngle(tyaw - v.yaw) * k;
     v.vx = v.vz = v.speed = 0;
     v.spinV = 0;
     v.loose = false;
@@ -319,13 +318,13 @@ export class ParkedSync {
     }
     if (flags & PK.flip) {
       const f: FlipState = v.flip ?? { roll: 0, pitch: 0, vr: 0, vp: 0, rest: true, push: 0, q: 0 };
-      f.roll += wrap(roll / 100 - f.roll) * k;
-      f.pitch += wrap(pitch / 100 - f.pitch) * k;
+      f.roll += wrapAngle(roll / 100 - f.roll) * k;
+      f.pitch += wrapAngle(pitch / 100 - f.pitch) * k;
       f.vr = f.vp = 0;
       f.rest = true;
       v.flip = f;
     } else v.flip = null;
-    const done = Math.hypot(tx - v.x, tz - v.z) < 0.01 && Math.abs(wrap(tyaw - v.yaw)) < 0.002;
+    const done = Math.hypot(tx - v.x, tz - v.z) < 0.01 && Math.abs(wrapAngle(tyaw - v.yaw)) < 0.002;
     if (done && !(flags & PK.moving)) {
       v.x = tx;
       v.z = tz;

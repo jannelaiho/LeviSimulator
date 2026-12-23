@@ -21,6 +21,7 @@ import { type Runner, Runners } from "./runner";
 import { crashNpcCar, npcCars, type NpcCar } from "./npcBridge";
 import { ParkedSync } from "./parkedSync";
 import { artMaterial } from "../art/hooks";
+import { pick } from "../math.ts";
 
 export interface CrashDeps {
   scene: THREE.Scene;
@@ -29,7 +30,6 @@ export interface CrashDeps {
   drive: DriveSystem;
 }
 
-const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const DRIVER_OUT = new Set([0, 1]);
 const DRIVER_LINES = [
   "Perkele… my car!",

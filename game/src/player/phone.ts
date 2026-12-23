@@ -1,3 +1,4 @@
+import { sceneTaken } from "../cutscene/holdSkip";
 import { keyText, withKeyLayout } from "../ui/keyLayout";
 import { fmtTemp } from "../weather/events";
 import { wx } from "../weather/state";
@@ -22,7 +23,7 @@ import { downloadPhoto, keepPhoto } from "./photoFile";
 import { phoneTaxiVenues } from "./phoneTaxi";
 import { turnWithBody } from "./selfieTurn";
 import { keysHint, namedKeys } from "../ui/wheelKeys";
-import { IOS } from "../ui/device";
+import { IOS, TOUCH } from "../ui/device";
 import { drawFiltered } from "../canvasFilter";
 
 export interface PhoneOptions {
@@ -225,6 +226,7 @@ export class Phone {
   moveYaw: number | null = null;
   private filter = 0;
   private wantShot = false;
+  private wasTaken = false;
   private sceneCap: string | null = null;
   lastShot: string | null = null;
   together?: (el: HTMLElement) => void;
@@ -432,7 +434,8 @@ export class Phone {
   }
 
   onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
-    if (!this.app && this.sf.classList.contains("sheetonly") && this.feed.sheetOpen && code === "Escape" && !blocked) return (this.feed.sheetKey(code), true);
+    if (!this.app && this.sf.classList.contains("sheetonly") && this.feed.sheetOpen && code === "Escape" && !blocked && !sceneTaken())
+      return (this.feed.sheetKey(code), true);
     if (!this.app) {
       if ((code !== "KeyP" && code !== "KeyO") || blocked || this.o.wheels().isOpen) return false;
       if (this.notifKey?.()) return true;
@@ -495,6 +498,10 @@ export class Phone {
   }
 
   update(dt: number): void {
+    const taken = sceneTaken();
+    // the dream takes the mouse back, and a photo still waiting then needs it free again
+    if (this.wasTaken && !taken && this.feed.sheetOpen && !TOUCH) this.o.controls.unlock();
+    this.wasTaken = taken;
     if (!this.app) return;
     const s = this.o.getState();
     if (s.blackout) return this.close();

@@ -1,3 +1,5 @@
+import { smoothstep } from "../math.ts";
+
 export interface Spot {
   x: number;
   y: number;
@@ -17,11 +19,6 @@ export const SETTLE_U = 0.14;
 /** metres ahead of the helicopter whose ground it must clear */
 const LOOK_AHEAD = 40;
 
-const smooth = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
 /** the way a helicopter points to fly from a to b (forward is (-sin yaw, -cos yaw)) */
 export const headingTo = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.atan2(a.x - b.x, a.z - b.z);
 
@@ -34,20 +31,20 @@ export const flightSeconds = (dist: number): number => Math.min(34, Math.max(14,
 export const filmStart = (fromPad: boolean, gaveWay: boolean): number => (fromPad && !gaveWay ? 0 : LIFT_U);
 
 export function heliAt(a: Spot, b: Spot, parkYaw: number, endYaw: number, u: number, ground: (x: number, z: number) => number, out: Pose): Pose {
-  const h = smooth(LIFT_U, 1 - SETTLE_U, u);
+  const h = smoothstep(LIFT_U, 1 - SETTLE_U, u);
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   const len = Math.hypot(dx, dz) || 1;
   out.x = a.x + dx * h;
   out.z = a.z + dz * h;
-  const climb = smooth(0, LIFT_U, u) * (1 - smooth(1 - SETTLE_U, 1, u));
+  const climb = smoothstep(0, LIFT_U, u) * (1 - smoothstep(1 - SETTLE_U, 1, u));
   const ahead = Math.min(1, h + LOOK_AHEAD / len);
   const gAhead = Math.max(ground(out.x, out.z), ground(a.x + dx * ahead, a.z + dz * ahead));
   const base = a.y + (b.y - a.y) * h;
   // the clearance term eases in from the ground the helicopter stands on, so it does not jump at lift-off
   out.y = Math.max(base + CRUISE_RISE * climb, base + (gAhead - base + CLEARANCE) * climb);
   const course = headingTo(a, b);
-  out.yaw = course + wrap(parkYaw - course) * (1 - smooth(0, LIFT_U, u)) + wrap(endYaw - course) * smooth(1 - SETTLE_U, 1, u);
+  out.yaw = course + wrap(parkYaw - course) * (1 - smoothstep(0, LIFT_U, u)) + wrap(endYaw - course) * smoothstep(1 - SETTLE_U, 1, u);
   return out;
 }
 
@@ -55,7 +52,7 @@ export function chaseCamera(p: Pose, u: number, eye: Spot, look: Spot): void {
   const fx = -Math.sin(p.yaw);
   const fz = -Math.cos(p.yaw);
   const swing = Math.sin(u * 5.2) * 15;
-  const back = 27 - 8 * smooth(0.85, 1, u);
+  const back = 27 - 8 * smoothstep(0.85, 1, u);
   eye.x = p.x - fx * back - fz * swing;
   eye.z = p.z - fz * back + fx * swing;
   eye.y = p.y + 8 + 3 * Math.sin(u * 3.1);

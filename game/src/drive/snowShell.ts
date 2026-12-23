@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { TopGrid } from "../sim/climbShape";
 import { type BodyProfile, N_CAR_VARIANTS, type ShapeKind, type VPart, vehicleShape } from "./vehicleLook";
+import { clamp01 } from "../math.ts";
 
 type P2 = readonly [number, number];
 
@@ -157,7 +158,6 @@ function rand(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const sstep = (a: number, b: number, x: number) => {
   const t = clamp01((x - a) / (b - a));
   return t * t * (3 - 2 * t);

@@ -31,6 +31,9 @@ ok(
   `every camera is found in the world data, in list order (${ids.join()})`,
 );
 ok(cams.findIndex((c) => c.group === "slopes") === cams.filter((c) => c.group === "village").length, "the village's cameras come first, then the fell's");
+const stillSize = (id) => fs.statSync(new URL(`../public/webcams/${id}.jpg`, import.meta.url), { throwIfNoEntry: false })?.size ?? 0;
+const badStills = ids.filter((id) => !stillSize(id) || stillSize(id) > 130_000);
+ok(!badStills.length, `every camera has a link picture under 130 kB (${badStills.join() || "all"})`);
 for (const c of cams.filter((c) => c.inside)) {
   ok(c.name && c.what && c.fov >= 45 && c.fov <= 80, `${c.id}: an indoor camera in ${c.inside} with a name`);
 }

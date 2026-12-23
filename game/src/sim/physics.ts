@@ -14,6 +14,7 @@ import { sledSim } from "../sledhill/simHook";
 import { JUMP_CAP_SKI, JUMP_CAP_WALK, jumpSpeedMul, tickJumpCharge } from "./jumpCharge";
 import { blockLedge, fallFromAir, fallOffLedge } from "./ledge";
 import { skiCrestLaunch, skiCrestPop } from "./slopeLaunch";
+import { angleDiff } from "../math.ts";
 
 function gaitPhase(dist: number, speed: number): number {
   const v = Math.max(0.3, Math.min(8, speed));
@@ -51,13 +52,6 @@ export function stepJumpCharge(s: SimState, inp: SimInput, dt: number): void {
 }
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
-
-function angleDiff(a: number, b: number): number {
-  let d = b - a;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return d;
-}
 
 function sampleSurface(s: SimState, w: SimWorld): void {
   const p = s.player;

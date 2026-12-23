@@ -4,6 +4,7 @@ import { fmtScore, PERIOD_NAME, PERIODS, type BoardReply, type Period, type Summ
 import type { Pb } from "./store";
 import { TOUCH } from "../ui/device";
 import { onTouch } from "../ui/touchTexts";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 
 export interface PhoneScoresApp {
   name: string;
@@ -76,7 +77,6 @@ html.touch .sc-b.dim{min-height:44px}
 .sc-empty{padding:16px 12px;border-radius:12px;border:1px dashed rgba(35,42,51,.3);text-align:center;line-height:1.4}
 `;
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const EMPTY = [
   "Nobody yet. It is yours for the taking.",
   "Empty. Even the reindeer haven't tried.",
@@ -222,7 +222,7 @@ export class ScoresApp {
     if (!online) html += `<div class="ph-card">Offline: your bests only.</div>`;
     else if (down) html += `<div class="ph-card">The scorekeeper is in the sauna. Your bests are safe; try again in a moment.</div>`;
     if (!this.h.uploads) html += `<div class="ph-card">Practice session: scores stay on this device.</div>`;
-    if (news.length) html += `<div class="sc-news">${news.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
+    if (news.length) html += `<div class="sc-news">${news.map((n) => `<span>${escapeHtml(n)}</span>`).join("")}</div>`;
     const mine = BOARDS.map((def) => ({ def, rank: this.rankOf(s, def.id), pb: pbs[def.id] }))
       .filter((m) => m.rank || m.pb)
       .sort((a, b) => (a.rank?.r ?? 1e9) - (b.rank?.r ?? 1e9));
@@ -231,7 +231,7 @@ export class ScoresApp {
     mine.slice(0, MINE).forEach(({ def, rank, pb }, i) => {
       const val = pb ? fmtScore(def, pb.v) : rank ? fmtScore(def, rank.v) : "";
       const chip = rank ? `<span class="sc-chip${rank.r === 1 ? " top" : ""}">#${rank.r}<i>${SHORT[rank.p]}</i></span>` : "";
-      html += `<button class="sc-b${i === 0 && rank ? " best" : ""}" data-b="${def.id}"><span class="n"><b>${esc(def.title)}</b></span><span class="v">${val}</span>${chip}</button>`;
+      html += `<button class="sc-b${i === 0 && rank ? " best" : ""}" data-b="${def.id}"><span class="n"><b>${escapeHtml(def.title)}</b></span><span class="v">${val}</span>${chip}</button>`;
     });
     if (mine.length > MINE) html += `<div class="sc-quiet">and ${mine.length - MINE} more in All boards</div>`;
     if (s) {
@@ -243,7 +243,7 @@ export class ScoresApp {
         html += `<div class="ph-sec">Records</div>`;
         for (const def of rec) {
           const t = s.boards[def.id].top.a!;
-          html += `<button class="sc-b" data-b="${def.id}"><span class="n"><b>${esc(def.title)}</b><small>${esc(t[0])}</small></span><span class="v">${fmtScore(def, t[1])}</span></button>`;
+          html += `<button class="sc-b" data-b="${def.id}"><span class="n"><b>${escapeHtml(def.title)}</b><small>${escapeHtml(t[0])}</small></span><span class="v">${fmtScore(def, t[1])}</span></button>`;
         }
       }
     }
@@ -254,11 +254,11 @@ export class ScoresApp {
         const pick = [...open.slice(k), ...open.slice(0, k)].slice(0, 3);
         html += `<div class="ph-sec">${s ? "Up for grabs" : "Try next"}</div>`;
         for (const def of pick)
-          html += `<button class="sc-b" data-b="${def.id}"><span class="n"><b>${esc(def.title)}</b><small>${esc(keyText(onTouch(def.how ?? "")))}</small></span></button>`;
+          html += `<button class="sc-b" data-b="${def.id}"><span class="n"><b>${escapeHtml(def.title)}</b><small>${escapeHtml(keyText(onTouch(def.how ?? "")))}</small></span></button>`;
       }
     }
     this.h.extras?.().forEach((extra, i) => {
-      html += `<button class="sc-b more" data-extra="${i}"><span>${esc(extra.label)}</span><span>›</span></button>`;
+      html += `<button class="sc-b more" data-extra="${i}"><span>${escapeHtml(extra.label)}</span><span>›</span></button>`;
     });
     html += `<button class="sc-b more"><span>All ${BOARDS.length} boards</span><span>›</span></button>`;
     return html;
@@ -269,13 +269,13 @@ export class ScoresApp {
     let html = "";
     let group = "";
     for (const def of BOARDS) {
-      if (def.group !== group) html += `<div class="ph-sec">${esc((group = def.group))}</div>`;
+      if (def.group !== group) html += `<div class="ph-sec">${escapeHtml((group = def.group))}</div>`;
       const t = s?.boards[def.id]?.top.a;
       const rank = this.rankOf(s, def.id);
       const pb = pbs[def.id];
-      const line = t ? `${esc(t[0])} · ${fmtScore(def, t[1])}` : pb ? `Your best ${fmtScore(def, pb.v)}` : online && !s ? "…" : online ? "Empty" : "";
+      const line = t ? `${escapeHtml(t[0])} · ${fmtScore(def, t[1])}` : pb ? `Your best ${fmtScore(def, pb.v)}` : online && !s ? "…" : online ? "Empty" : "";
       const chip = rank ? `<span class="sc-chip${rank.r === 1 ? " top" : ""}">#${rank.r}<i>${SHORT[rank.p]}</i></span>` : "";
-      html += `<button class="sc-b${t || pb ? "" : " dim"}" data-b="${def.id}"><span class="n"><b>${esc(def.title)}</b>${line ? `<small>${line}</small>` : ""}</span>${chip}</button>`;
+      html += `<button class="sc-b${t || pb ? "" : " dim"}" data-b="${def.id}"><span class="n"><b>${escapeHtml(def.title)}</b>${line ? `<small>${line}</small>` : ""}</span>${chip}</button>`;
     }
     return html;
   }
@@ -283,7 +283,7 @@ export class ScoresApp {
   private async drawBoard(body: HTMLElement, gen: number, def: BoardDef): Promise<void> {
     const online = this.h.online();
     const pb = this.h.pbs()[def.id];
-    const head = `<div class="sc-h"><b>${esc(def.title)}</b>${def.how ? `<small>${esc(keyText(onTouch(def.how)))}</small>` : ""}</div>`;
+    const head = `<div class="sc-h"><b>${escapeHtml(def.title)}</b>${def.how ? `<small>${escapeHtml(keyText(onTouch(def.how)))}</small>` : ""}</div>`;
     const best = pb ? `<span>Best <b>${fmtScore(def, pb.v)}</b></span>` : "";
     if (!online) {
       body.innerHTML = `${head}<div class="sc-you"><span>${pb ? "Offline: the table needs a connection." : "No best yet."}</span>${best}</div>`;

@@ -1,4 +1,3 @@
-// See-through shop windows on venue buildings: the ground floor of each venue's street wall gets a
 import { venueHasTag } from "../place/venues";
 import * as THREE from "three";
 import type { Town, VenueFront } from "./town";

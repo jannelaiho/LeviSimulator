@@ -1,5 +1,6 @@
 import { spotGap, type InteractionSpot } from "../world/spots";
 import type { InteractionKind } from "./points";
+import { smoothstep } from "../math.ts";
 
 export const MARKS = {
   max: 4,
@@ -44,11 +45,6 @@ export interface MarkPick {
   dist: number;
 }
 
-const smooth = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
 export function riding(mode: string, onTour: boolean): boolean {
   return onTour || mode === "lift" || mode === "crashed";
 }
@@ -63,7 +59,7 @@ export function tooFast(mode: string, speed: number, carried: boolean): boolean 
 }
 
 export function markStrength(d: number, fromReach: number, far: number = MARKS.far): number {
-  return smooth(0, MARKS.fadeIn, fromReach) * (1 - smooth(far - MARKS.fadeFar, far, d));
+  return smoothstep(0, MARKS.fadeIn, fromReach) * (1 - smoothstep(far - MARKS.fadeFar, far, d));
 }
 
 const _score = new Float64Array(MARKS.max);
@@ -115,7 +111,7 @@ export function selectMarks(
     const o = out[k];
     o.i = i;
     o.alpha = strength * Math.min(1, level < 1 ? MARKS.dim : 1);
-    o.glyph = 1 - smooth(MARKS.glyphNear, MARKS.glyphFar, d);
+    o.glyph = 1 - smoothstep(MARKS.glyphNear, MARKS.glyphFar, d);
     o.dist = d;
   }
   return n;

@@ -10,6 +10,7 @@ import { walkRoutes } from "./busRoute";
 import { Path, type Places } from "./places";
 import type { EventProps } from "./props";
 import { seedT, type Happening } from "./schedule";
+import { clamp, angleDiff } from "../math.ts";
 
 const N = 14;
 export const BUS_ARRIVE_T = 60;
@@ -30,13 +31,6 @@ const DARK = 0.5;
 const DEST_OF = [0, 1, 0, 2, 1, 3, 0, 1, 2, 0, 4, 1, 0, 2];
 
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const angDiff = (a: number, b: number) => {
-  let d = (b - a) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return d;
-};
 const HALF_LEN = [2.2, 2.3, 6, 1.45, 4, 3.25, 2.6];
 const o4 = [0, 0, 0, 0];
 const p4 = [0, 0, 0, 0];
@@ -181,7 +175,7 @@ export class TourBus {
       path.at(Math.max(0, s - 3), o4);
       const a0 = Math.atan2(o4[2], o4[3]);
       path.at(Math.min(path.total, s + 3), o4);
-      const k = Math.abs(angDiff(a0, Math.atan2(o4[2], o4[3]))) / 6;
+      const k = Math.abs(angleDiff(a0, Math.atan2(o4[2], o4[3]))) / 6;
       return clamp(Math.sqrt(1.3 / Math.max(k, 1e-4)), 3, far ? 14 : 10);
     };
     const nIn = Math.floor((this.stop - AXLE_R) / DS),
@@ -542,7 +536,7 @@ export class TourBus {
       if (Math.abs(b.x - c.x) > 60 || Math.abs(b.z - c.z) > 60) continue;
       if (b.r > 1.2 || b.role === "driver") {
         const bv = (b as { v?: number }).v ?? 0;
-        if (bv > 0.3 && Math.abs(angDiff(c.yaw, b.yaw)) > 2.2) continue;
+        if (bv > 0.3 && Math.abs(angleDiff(c.yaw, b.yaw)) > 2.2) continue;
         scanCheck(b.x, b.z, (HALF_LEN[(b as { type?: number }).type ?? 0] ?? 2.3) + 0.3, 0.2, "v");
       } else scanCheck(b.x, b.z, 0.3, -0.25, "p");
     }
@@ -802,7 +796,7 @@ export class TourBus {
     const p = s.player;
     if (!s.interior && (p.mode === "walk" || p.mode === "ski" || p.mode === "crashed")) dodge(p.x, p.z, 0.4);
     const want = yawOf(tx - wk.x, tz - wk.z);
-    const da = angDiff(wk.yaw, want);
+    const da = angleDiff(wk.yaw, want);
     wk.yaw += clamp(da, -3.6 * dt, 3.6 * dt);
     if (Math.abs(da) > 1.1) sp *= 0.45;
     wk.sp += clamp(sp - wk.sp, -3 * dt, 1.6 * dt);

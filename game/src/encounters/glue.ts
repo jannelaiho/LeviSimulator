@@ -7,6 +7,7 @@ import type { Body } from "../npc/common";
 import { roleName, type Role } from "../npc/talk";
 import { PEOPLE, aimAt, focusEAction, PRIORITY, registerAction } from "../player/actions";
 import { COIN_BET, ENCOUNTER_KINDS, type EncounterKind } from "./sim";
+import { pick } from "../math.ts";
 
 const FIRST: [number, number] = [75, 150];
 const GAP: [number, number] = [150, 300];
@@ -211,7 +212,7 @@ export class Encounters {
       const gone = !this.o.npcs.bodies.includes(e.b);
       const far = Math.hypot(e.b.x - s.player.x, e.b.z - s.player.z) > WALK_OFF;
       if (gone || far || e.t > PATIENCE || s.interior) {
-        if (!gone && !far) this.say(e.b, pickOne(['"…Never mind then."', '"Ok. Bye!"']));
+        if (!gone && !far) this.say(e.b, pick(['"…Never mind then."', '"Ok. Bye!"']));
         this.cur = null;
         this.wait = between(GAP);
       } else e.b.holdTalk?.(1);
@@ -229,8 +230,4 @@ export class Encounters {
 
 function between([a, b]: [number, number]): number {
   return a + Math.random() * (b - a);
-}
-
-function pickOne(a: string[]): string {
-  return a[Math.floor(Math.random() * a.length)];
 }

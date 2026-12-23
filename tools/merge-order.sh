@@ -66,6 +66,8 @@ mine=$(printf '%s\n' "$pulls" | jq -r --arg b "$branch" --arg n "$mine" --arg r 
 others=$(printf '%s\n' "$pulls" | jq -r --argjson mine "$mine" --arg r "$repo" --argjson idle "${MERGE_ORDER_IDLE_SECONDS:-7200}" \
   '.[][] | select(.head.repo.full_name == $r and .number != $mine and (now - (.updated_at | fromdateiso8601)) < $idle) | .number')
 
+others=$(pulls_with_head "$repo" $others) || exit $?
+
 refs=refs/merge-order/$$
 trap 'status=$?; git for-each-ref --format="delete %(refname)" "$refs" | git update-ref --stdin || :; exit "$status"' EXIT
 trap '' PIPE

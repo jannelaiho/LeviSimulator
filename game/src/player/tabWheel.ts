@@ -56,8 +56,6 @@ html.touch .rwheel.one.tabbed .mid{top:calc(50% + 22px);transform:none}
 html.touch .rwheel.one.tabbed .mid .c{font-size:17px;max-height:2.1em}
 html.touch .rwheel.one.tabbed .mid :is(.s,.w){max-width:156px;margin:2px auto 0;overflow:hidden;font-size:12px;line-height:1.1;white-space:nowrap;text-overflow:ellipsis}
 html.touch .rwheel.one.tabbed .mid:has(.w) .s,html.touch .rwheel.one.tabbed.picked .mid .h{display:none}
-.rwheel.one.tabbed .tabbar .sw{align-self:center;font:700 11px/1 var(--f-display);color:var(--wheel-soft);white-space:nowrap}
-html.touch .rwheel.one.tabbed .tabbar .sw{display:none}
 `;
 
 type GearMember = WheelEntry & StackMember;
@@ -99,15 +97,13 @@ export class TabWheel {
     const el = this.w.element;
     this.tabsEl = document.createElement("div");
     this.tabsEl.className = "tabbar";
-    this.tabsEl.innerHTML = `<b data-tab="gear"><span class="k">I</span>Gear</b><span class="sw">Q · RMB</span><b data-tab="emotes"><span class="k">Y</span>Emotes</b>`;
-    const sw = this.tabsEl.querySelector(".sw")!;
+    this.tabsEl.innerHTML = `<b data-tab="gear"><span class="k">I</span>Gear</b><b data-tab="emotes"><span class="k">Y</span>Emotes</b>`;
     const emotesKey = this.tabsEl.querySelector("[data-tab=emotes] .k")!;
     withKeyLayout(() => {
-      sw.textContent = keyText("Q · RMB");
       emotesKey.textContent = keyText("Y");
     });
     el.append(this.tabsEl);
-    this.tabEls = { gear: this.tabsEl.children[0] as HTMLElement, emotes: this.tabsEl.children[2] as HTMLElement };
+    this.tabEls = { gear: this.tabsEl.children[0] as HTMLElement, emotes: this.tabsEl.children[1] as HTMLElement };
     el.addEventListener("contextmenu", (e) => e.preventDefault());
     this.w.onClick = (i) => this.commit(i);
     this.w.onCentre = () => this.close();
@@ -466,11 +462,7 @@ export class TabWheel {
     const touch = document.documentElement.classList.contains("touch");
     const n = this.slotEntry.length;
     const stacks = op.focus === "gear" && this.stacks.some((st) => st.members.length > 1);
-    const hint = touch
-      ? stacks
-        ? "Swipe here: tab · ‹ ›: next in a stack"
-        : "Swipe here: tab · tap here: close"
-      : `${keysHint(n)} · RMB / Q: tab${stacks ? " · ↑↓ / wheel: stack" : ""}`;
+    const hint = touch ? (stacks ? "‹ ›: next in a stack" : "Tap here: close") : `${keysHint(n)} · RMB / Q: tab${stacks ? " · ↑↓ / wheel: stack" : ""}`;
     this.w.retitle("", keyText(hint), "…");
     const s = this.host.getState();
     this.tabEls.gear.classList.toggle("on", op.focus === "gear");
@@ -481,10 +473,11 @@ export class TabWheel {
 
   private place(): void {
     const g = wheelGeometry(HUB, DESKTOP_MAX);
+    const down = document.documentElement.classList.contains("touch") ? 0.1 : 0.14;
     placeWheel(this.w, g, HUB, this.slotEntry.length);
     const t = this.tabsEl.style;
     t.left = `${g.w / 2}px`;
-    t.top = `${g.h / 2 - g.hubH / 2 + Math.max(10, g.hubH * 0.1)}px`;
+    t.top = `${g.h / 2 - g.hubH / 2 + Math.max(10, g.hubH * down)}px`;
   }
 
   private pointerDown(e: PointerEvent): void {

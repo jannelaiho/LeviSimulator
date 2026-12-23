@@ -28,7 +28,6 @@ const TAU = Math.PI * 2;
 const CSS = `
 .minimap.mm2{position:absolute;right:16px;bottom:76px;width:${SIZE}px;height:${SIZE}px;box-sizing:content-box;border:3px solid var(--plate-solid);border-radius:var(--r);box-shadow:0 0 0 1px var(--rule),0 2px 10px rgba(0,0,0,.3);background:${PAL.snow};overflow:hidden;transition:opacity .3s;pointer-events:none}
 .minimap.mm2 canvas{display:block;width:${SIZE}px;height:${SIZE}px}
-.minimap.mm2.dim{opacity:.6}
 .minimap.mm2 canvas.fade{position:absolute;left:0;top:0;opacity:0;pointer-events:none}
 .minimap.mm2 canvas.fade.go{transition:opacity 1.6s ease-in-out}
 html.touch .minimap.mm2{pointer-events:auto}
@@ -196,7 +195,6 @@ export class MiniMap {
     if (this.t < REDRAW) return;
     this.t = 0;
     this.locate(s);
-    this.root.classList.toggle("dim", this.me.inside);
     this.draw();
   }
 

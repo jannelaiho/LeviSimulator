@@ -62,6 +62,7 @@ const CSS = `
 .ph-home{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 12px}
 .ph-home.many{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 4px;padding:8px 6px} /* more than 6 apps: three columns, smaller tiles (achv) tighter: four rows + the footer fit the 560 px phone */
 .ph-home.many .ph-app{padding:6px 2px;gap:4px}
+html:not(.touch) .ph-home.many .ph-k{left:0}
 html.touch .ph-k{display:none} /* a finger needs no key number: it only crowded the names */
 html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a finger; the grid gets the room */
 .ph-home.many .ph-app i{width:48px;height:48px;font-size:31px}
@@ -137,7 +138,8 @@ html:has(.ph-sf.show) :is(.hud-prompt,.hud-equip,.hud-tl,.hud-bl,.drv-heat,.tc-t
 .ph-sf .bar img{height:34px;border:1px solid var(--paper);display:none}
 html.touch .ph-sf .bar img{height:44px;box-sizing:border-box}
 .ph-sf .flash{position:fixed;inset:0;background:#fff;opacity:0;transition:opacity .35s}
-.ph-sf .hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font:600 12px/1 var(--f-display);color:var(--paper);text-shadow:var(--outline)}
+.ph-sf .hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font:600 12px/1 var(--f-display);color:var(--paper);background:var(--plate);border-radius:var(--r-sm);padding:6px 10px;white-space:nowrap}
+html:not(.touch):has(.ph-sf.show) :is(.hud-tr,.snd-btn){visibility:hidden}
 `;
 
 const TAXI_CANCEL = `<button class="ph-btn alt ph-taxi-x" style="margin-top:5px">Cancel the taxi</button>`;

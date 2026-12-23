@@ -8,6 +8,8 @@ import type { SimState } from "../sim/types";
 import { JobBoards } from "./board";
 import { boardOf, JOB_BOARDS, type JobBoard, pickRun, type Run, settle, timeLeft, type Venue } from "./rules";
 import { onFoot } from "../player/onFoot";
+import { emoteToBits } from "../player/emotes";
+import { LOAD_EMOTE } from "../player/loadPose";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -86,6 +88,7 @@ function placeBoards(st: JobSt): void {
 function clear(st: JobSt) {
   st.run = null;
   st.from = null;
+  st.ctx.avatar.hold.load = null;
   if (st.events.jobTarget === st.target) st.events.jobTarget = null;
 }
 
@@ -115,6 +118,7 @@ function take(st: JobSt, s: SimState, p: Placed): boolean {
   st.from = p;
   st.runState = s;
   st.last = r.to;
+  st.ctx.avatar.hold.load = p.board.load;
   st.target.icon = p.board.icon;
   st.target.x = r.x;
   st.target.z = r.z;
@@ -212,13 +216,19 @@ function installRun(st: JobSt): void {
 }
 
 export default defineFeature("jobs", {
-  after: ["profiles", "events"],
+  after: ["profiles", "events", "net", "wheels"],
   mount(ctx) {
     const st = createState(ctx);
     placeBoards(st);
     installBoardAction(st);
     installDeliverAction(st);
     installRun(st);
+    const net = ctx.get("net");
+    const prevBits = net.emoteBits;
+    net.emoteBits = () => {
+      const other = prevBits?.() ?? 0;
+      return other || !st.from || !onFoot(ctx.state()) ? other : emoteToBits(LOAD_EMOTE[st.from.board.load]);
+    };
     ctx.debug("jobs", {
       boards: () => st.placed.map((p) => ({ venue: p.venue.id, x: p.x, z: p.z, stand: p.stand, door: p.venue.door, what: p.board.what })),
       run: () => st.run,

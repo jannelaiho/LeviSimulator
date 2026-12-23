@@ -1,3 +1,4 @@
+import { stepOutside } from "./doorstep";
 import { applyBrawlCommand } from "./brawl";
 import { CLUB_CLOSE_H, CLUB_OPEN_H } from "./clubs";
 import { giveJacketBack } from "./coat";
@@ -42,7 +43,7 @@ export function tickClosing(s: SimState, w: SimWorld): void {
   if (owesThrowOut(s)) return applyBrawlCommand(s, { a: "eject", why: "for fighting past closing time" }, w);
   const jacket = giveJacketBack(s, v.id);
   const iw = s.interior ? (w.interior?.(s.interior.id) ?? null) : null;
-  if (iw) p.yaw = iw.door.yaw;
+  if (iw) stepOutside(p, iw.door, w);
   p.mode = "walk";
   p.venueId = null;
   p.vx = p.vy = p.vz = p.speed = 0;

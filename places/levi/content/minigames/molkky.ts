@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flameMesh } from "../../../../game/src/world/flame";
 import { audio } from "../../../../game/src/audio";
 import type { SimState } from "../../../../game/src/sim";
 import { PRIORITY, registerAction } from "../../../../game/src/player/actions";
@@ -290,9 +291,8 @@ export class Molkky implements Minigame {
     basket.position.set(lx, ly + 0.55, lz);
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 5), basket.material);
     leg.position.set(lx, ly + 0.2, lz);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 7), new THREE.MeshBasicMaterial({ color: 0xffa040 }));
-    flame.position.set(lx, ly + 0.9, lz);
-    flame.name = "flame";
+    const flame = flameMesh(0.18, 0.45, 0.2);
+    flame.position.set(lx, ly + 0.7, lz);
     w.addLight?.({ x: lx, y: ly + 1.3, z: lz, color: new THREE.Color(0xffa050), intensity: 7, distance: 14, flicker: true });
     this.group.add(basket, leg, flame);
     addThinPole(lx, lz, 0.25, undefined, true);
@@ -790,10 +790,6 @@ export class Molkky implements Minigame {
     if (!st) return;
     const near = Math.hypot(st.x - camPos.x, st.z - camPos.z) < 200;
     this.group.visible = near || this.active;
-    if (near) {
-      const fl = this.group.getObjectByName("flame");
-      if (fl) fl.scale.setScalar(0.85 + Math.sin(performance.now() / 90) * 0.12);
-    }
     for (const p of this.pins) {
       if (p.up) continue;
       p.ft += dt;

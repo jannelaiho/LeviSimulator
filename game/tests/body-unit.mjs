@@ -298,7 +298,11 @@ const carried = (change = {}) => {
   return [b.countOf(M.PART.Ski), b.countOf(M.PART.Pole)].join();
 };
 ok(
-  carried() === "2,2" && carried({ held: 1, heldL: true }) === "2,0" && carried({ cig: 1 }) === "2,0",
+  carried() === "2,2" &&
+    carried({ held: 1, heldL: true }) === "2,0" &&
+    carried({ cig: 1 }) === "2,0" &&
+    carried({ fistL: 1 }) === "2,0" &&
+    carried({ fistL: 0.01 }) === "2,2",
   "skis on the shoulder leave both poles to the other hand, unless that hand holds something",
 );
 

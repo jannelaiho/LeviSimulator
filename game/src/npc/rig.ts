@@ -5,6 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { box as roundBox } from "../world/mesh";
 import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth";
 import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
+import { CHEST_LOAD, LOADS, type LoadLook } from "./loads";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import { FEAT, type Look } from "./rigTypes";
@@ -1657,11 +1658,11 @@ const XC_POLE = 1.33;
 const POLE_FIST = 0.95;
 const VESSEL_FIST = 0.5;
 /** Somebody with skis on the right shoulder has both poles in the left hand, unless that hand is busy. */
-const carriesPoles = (p: Pose & HandPose & SmokePose): boolean => p.skis === 2 && !p.cig && !(p.held && p.heldL) && !p.fistL;
+const carriesPoles = (p: Pose & HandPose & SmokePose): boolean => p.skis === 2 && !p.cig && !(p.held && p.heldL) && p.fistL < 0.05;
 function fist(p: Pose & HandPose, left: boolean): number {
   const own = left ? p.fistL : p.fistR;
   if (p.poles || (left && carriesPoles(p)) || p.shovel || (!left && p.flag)) return Math.max(own, POLE_FIST);
-  if ((!left && (p.cup || p.phone)) || (p.held && !!p.heldL === left)) return Math.max(own, VESSEL_FIST);
+  if ((!left && (p.cup || p.phone)) || (p.held && !!p.heldL === left && !LOADS[p.held])) return Math.max(own, VESSEL_FIST);
   return own;
 }
 const BODY_GRIP = FARM + 0.03;
@@ -2126,7 +2127,8 @@ export class CharacterBatch {
       this.put(PART.Cup, Xm, WHITE);
     }
     const hp = pose as HandPose;
-    if (hp.held && !!hp.heldL === L) this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0), hand);
+    if (hp.held && (!!hp.heldL === L || LOADS[hp.held]?.both))
+      this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0), hand);
   }
 
   private addLegs(pose: Pose, look: Look, lk: number): void {
@@ -2222,8 +2224,19 @@ export class CharacterBatch {
     this.put(PART.Small, Xm, TORCH_WOOD);
   }
 
+  private load(l: LoadLook, pitch: number, hand: number): void {
+    if (l.chest) loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
+    else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
+    for (const { size, at, turn, col } of l.pieces) {
+      loc(Xm, Ym, at[0], at[1], at[2], 0, turn, 0, "XYZ");
+      Xm.scale(_s.set(size[0], size[1], size[2]));
+      this.put(PART.Small, Xm, col);
+    }
+  }
+
   private held(code: number, pitch: number, hand: number): void {
     if (code === HELD_TORCH) return this.torch(pitch, hand);
+    if (LOADS[code]) return this.load(LOADS[code], pitch, hand);
     const h = HELD[code];
     if (!h) return;
     loc(Xm, Em, 0, -hand - 0.03, -0.04, pitch, 0, 0, "XYZ");

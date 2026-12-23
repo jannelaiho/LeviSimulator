@@ -6,6 +6,7 @@ const out = await build({
     contents: `
       export { Fight, GATHER_S } from "./src/snowball/fight.ts";
       export { FightSync, historyMessages, readHistory } from "./src/snowball/history.ts";
+      export { QuestAllowance } from "./src/net/questAllowance.ts";
       export { modT, unwrapT } from "./src/snowball/proto.ts";
       export { questAllowed } from "./worker/questChecks/registry.ts";
       import "./worker/questChecks/snowball.ts";
@@ -46,8 +47,8 @@ const post = (from, op, data) => {
 };
 
 /** `old` is the client before the history messages: it hears them the way it hears everything else. */
-const enter = (nick, { old = false, resume = null, renew = false, heldId = 0 } = {}) => {
-  const p = resume ?? { nick, old, others: new Map(), online: true };
+const enter = (nick, { old = false, resume = null, renew = false, heldId = 0, refuse = 0 } = {}) => {
+  const p = resume ?? { nick, old, refuse, refusals: 0, others: new Map(), online: true };
   p.online = true;
   if (!resume) {
     p.fight = new M.Fight({
@@ -74,7 +75,15 @@ const enter = (nick, { old = false, resume = null, renew = false, heldId = 0 } =
       online: () => p.online,
       others: () => p.others,
       send: (op, d) => (post(p, op, d), true),
-      sent: () => true,
+      tell: (op, d) => {
+        if (p.refuse > 0 || (p.allowance && !p.allowance.take(now, true))) {
+          p.refuse = Math.max(0, p.refuse - 1);
+          p.refusals++;
+          return false;
+        }
+        post(p, op, d);
+        return true;
+      },
     });
     p.hear = (from, op, d) => {
       const unwrap = (t) => M.unwrapT(t, now);
@@ -690,6 +699,80 @@ for (const [how, leave] of [
   enter("Salla", { resume: c });
   run(50);
   ok(agree(b, c), "two who were away at different times agree on when a third left");
+  fresh();
+}
+
+{
+  const [a, b] = start();
+  for (let i = 0; i < 26; i++) {
+    hit(a, i % 6);
+    hit(b, i % 6);
+    run(1.1);
+  }
+  const busy = (p) => Object.assign(p, { allowance: new M.QuestAllowance(), refusals: 0 });
+  busy(a);
+  busy(b);
+  const heard = [];
+  const c = enter("Salla");
+  const hear = c.hear;
+  c.hear = (from, op, d) => (heard.push([from, op, now]), hear(from, op, d));
+  let held = 0;
+  for (let i = 0; i < 12; i++) {
+    for (const p of [a, b]) {
+      if (!p.allowance.take(now) || !p.allowance.take(now)) held++;
+      hit(p, i % 6);
+    }
+    run(1);
+  }
+  ok(a.refusals > 0, `telling the story waits for the player (${a.refusals} refusals)`);
+  ok(held === 0, "while a throw and a hit every second always go out");
+  ok(agree(a, b, c) && only(c).log.length === only(a).log.length, "and the newcomer still gets all of it");
+  const rosters = heard.filter((m) => m[1] === "roster");
+  ok(new Set(rosters.map((m) => m[0])).size === 1, "from one player");
+  fresh();
+}
+
+{
+  const [a] = start();
+  const c = enter("Salla", { refuse: 12 });
+  ok(c.refusals === 12 - c.refuse && c.refusals === 1, "the first question of a newcomer can be refused");
+  run(9);
+  ok(c.refuse === 0 && agree(a, c), "and is asked again");
+  fresh();
+}
+
+{
+  const [a, b] = start();
+  quit(b);
+  run(3);
+  a.refuse = 5;
+  const c = enter("Salla");
+  const order = [];
+  const hear = c.hear;
+  c.hear = (from, op, d) => {
+    order.push(op === "pass" && d[1] === 0 ? "end" : op);
+    if (order.length === 1) a.refuse = 9;
+    hear(from, op, d);
+  };
+  run(12);
+  ok(a.refusals === 14 && agree(a, c), "a refused start of the story is told again by the only one who knows it");
+  ok(order[0] === "roster" && order.indexOf("end") === order.length - 1 && order.length > 2, `in order (${order.join()})`);
+  fresh();
+}
+
+{
+  const [a, b] = start();
+  quit(b);
+  run(3);
+  const c = enter("Salla");
+  const hear = c.hear;
+  let stories = 0;
+  c.hear = (from, op, d) => {
+    if (op === "roster" && ++stories <= 5) a.refuse = 80;
+    hear(from, op, d);
+  };
+  run(80);
+  ok(stories === 6 && agree(a, c), `a story that keeps breaking off is asked for until it is whole (${stories} times)`);
   fresh();
 }
 

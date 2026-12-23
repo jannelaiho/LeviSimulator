@@ -377,6 +377,10 @@ export class Net {
     this.askNick(nick, false);
   }
 
+  get nickRefused(): boolean {
+    return this.nickAsks.ownRefused;
+  }
+
   private askNick(nick: string, typed: boolean): boolean {
     if (!this.client.isOnline || !this.client.send(["n", nick])) return false;
     this.nickAsks.ask(nick, typed);

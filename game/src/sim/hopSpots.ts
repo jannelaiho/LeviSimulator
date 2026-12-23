@@ -100,13 +100,18 @@ const RINGS = [0, 3, 6, 10, 15, 22];
 const ROOM = 0.6;
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 
-export function landingFree(w: SimWorld, x: number, z: number, h0 = w.heightAt(x, z)): boolean {
+export const inTakenSpot = (x: number, z: number): boolean => spotTaken(x, z, ROOM);
+
+export function clearOfSolids(w: SimWorld, x: number, z: number): boolean {
   POS.x = x;
   POS.y = w.heightAt(x, z);
   POS.z = z;
   if (w.collide(POS, ROOM) || POS.x !== x || POS.z !== z) return false;
-  if (w.collideThin?.(POS, ROOM) || POS.x !== x || POS.z !== z) return false;
-  if (spotTaken(x, z, ROOM)) return false;
+  return !w.collideThin?.(POS, ROOM) && POS.x === x && POS.z === z;
+}
+
+export function landingFree(w: SimWorld, x: number, z: number, h0 = w.heightAt(x, z)): boolean {
+  if (!clearOfSolids(w, x, z) || inTakenSpot(x, z)) return false;
   return Math.abs(w.heightAt(x, z) - h0) <= 2.5;
 }
 

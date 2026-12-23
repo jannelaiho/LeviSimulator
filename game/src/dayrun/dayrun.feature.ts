@@ -176,6 +176,7 @@ class DayRun {
         key: "E",
         priority: PRIORITY.seat + 6,
         label: (s) => (drive(s) && this.label(s) !== null ? (TOUCH ? (this.ctx.drive.eLabel(s) ?? "") : "") : null),
+        kind: (s) => this.ctx.drive.eKind(s),
         holdLabel: (s) => (drive(s) ? this.label(s) : null),
         run: () => false,
         hold: (s) => void this.act(s),

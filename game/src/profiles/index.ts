@@ -213,7 +213,8 @@ export class Profiles {
     const net = this.o.net;
     const named = `${c.id}:${c.name}`;
     // the room may have added a number: dressing again is no reason to ask for the name again
-    if (net.id.nick !== c.name && !(this.named === named && grants(c.name, net.id.nick))) net.sendNick(c.name);
+    const asked = this.named === named;
+    if (asked ? !grants(c.name, net.id.nick) : net.id.nick !== c.name || net.nickRefused) net.sendNick(c.name);
     this.named = named;
     const wire = toWire(eff);
     const changed = JSON.stringify(wire) !== JSON.stringify(net.id.look);
@@ -305,6 +306,7 @@ export class Profiles {
 
   toTitle(): void {
     this.playing = null;
+    this.named = "";
     this.flyIn = false;
     this.store.playing = null;
     this.preview.restore();

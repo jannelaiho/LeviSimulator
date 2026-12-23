@@ -308,7 +308,7 @@ function buildApi(st: AirportSt): Airport {
       if (!fresh) {
         // a saved trip flies in from wherever it was left: back to the village on foot first, by the hall's door
         if (s.player.mode === "ski") st.ctx.push({ type: "toggleSkis" });
-        st.ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0 });
+        st.ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0, apart: true });
       }
       (s as WithAirport).airport = newAirport(Date.now());
       st.arriving = s;
@@ -323,7 +323,7 @@ function buildApi(st: AirportSt): Airport {
       st.interiors.requestEnter(AIRPORT_ID);
       // the hall's door is the village spawn: the jump there waits until the fade has covered the screen
       window.setTimeout(() => {
-        if (st.ctx.state() === s && !s.interior) st.ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0 });
+        if (st.ctx.state() === s && !s.interior) st.ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0, apart: true });
       }, ENTER_FADE_MS);
     },
     bag: (s) => (s as WithAirport).airport ?? null,
@@ -351,7 +351,7 @@ export default defineFeature("airport", {
     ctx.debug("airport", {
       ...api,
       visitHall() {
-        ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0 });
+        ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0, apart: true });
         window.setTimeout(() => {
           stateOf(ctx.state());
           st.interiors.requestEnter(AIRPORT_ID);

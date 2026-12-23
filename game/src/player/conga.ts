@@ -239,6 +239,7 @@ export class CongaGlue {
 
     registerAction({
       id: "conga:leave",
+      standing: true,
       priority: PRIORITY.interior + 50,
       where: "both",
       label: () => (this.mode >= 2 ? "Leave the conga" : null),
@@ -246,12 +247,14 @@ export class CongaGlue {
     });
     registerAction({
       id: "conga:stop",
+      standing: true,
       priority: 140,
       label: () => (this.mode === 1 ? "Stop the conga" : null),
       run: () => void this.stop("stop"),
     });
     registerAction({
       id: "conga:stop:in",
+      standing: true,
       priority: PRIORITY.interior - 5,
       where: "indoors",
       label: () => (this.mode === 1 ? "Stop the conga" : null),
@@ -260,9 +263,9 @@ export class CongaGlue {
     o.wheels?.emoteExtras.push({
       slot: (s) =>
         this.mode === 1
-          ? { icon: "💃", label: "Stop the conga" }
+          ? { icon: "💃", label: "Stop the conga", held: true }
           : this.mode >= 2
-            ? { icon: "💃", label: "Leave the conga" }
+            ? { icon: "💃", label: "Leave the conga", held: true }
             : { icon: "💃", label: "Start a conga", sub: this.whyNot(s) ?? "grab some shoulders" },
       run: () => {
         const s = o.getState();

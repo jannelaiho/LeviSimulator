@@ -8,6 +8,7 @@ import { AIRPORT_ID, callBack, collect, inAirport, newAirport, type WithAirport 
 import { dressTourist, person, suitcase } from "./tourist";
 import { BAG_FEE, DOOR_REACH, FLIGHT_FEE, LINES, runLimit, SETTLE_S, settling, TOURIST_REACH, TRAIL_M, tip } from "./rules";
 import { onFoot } from "../player/onFoot";
+import { worldShift } from "../net/worldClock";
 
 declare module "../features/context" {
   interface Handles {
@@ -232,7 +233,8 @@ export default defineFeature("airporterrands", {
         const now = st.ctx.state().time;
         st.claimed.forget();
         st.forced = {
-          id: `debug:flight:${Math.round(now)}`,
+          id: `debug:flight:${Math.round(now + worldShift())}`,
+          wofs: worldShift(),
           kind: "flight",
           icon: "✈️",
           title: "",

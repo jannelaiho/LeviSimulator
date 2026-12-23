@@ -110,6 +110,7 @@ export interface Point {
   r: number;
   label: string;
   to?: { x: number; z: number; yaw: number };
+  leaves?: boolean;
   spot?: InteractionSpot;
 }
 

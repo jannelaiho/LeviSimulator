@@ -28,6 +28,7 @@ import { HUSKY_QID } from "./proto";
 import { CatchNews, listenForCatches } from "./share";
 import { HuskyRunView } from "./view";
 import { Witness } from "../net/witness";
+import { worldShift } from "../net/worldClock";
 
 declare module "../features/context" {
   interface Handles {
@@ -244,7 +245,8 @@ export class HuskyRunGlue {
     this.gone.clear();
     this.calmedAt = -1;
     this.forced = {
-      id: `debug:husky:${time}`,
+      id: `debug:husky:${time + worldShift()}`,
+      wofs: worldShift(),
       kind: "husky",
       icon: "🐕",
       title: "",

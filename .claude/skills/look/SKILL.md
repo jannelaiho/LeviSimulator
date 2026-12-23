@@ -71,6 +71,19 @@ creator: look.mjs does it. Needs a built `dist` served on a free port. For a qui
 the ski rental the slope pushes the camera up, so the picture is mostly ground. Snowfall in motion is several pictures of one run:
 `--seed 1 --settle 0 --weather heavysnow --do frames:6 --shot a --do frames:6 --shot b`.
 
+**Out of your own eyes** (on foot, on skis, in a lift): `look.mjs` sets `L.rig.autoFollow = false`, which the game reads as "something else has the
+camera", so the view never comes on until a step sets it back. Then one scroll in at the closest zoom, after a rest, turns it on:
+
+```sh
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --size 640x360 --seed 1 --at square@dist=2.5 \
+  --do "L.rig.autoFollow = true" --do frames:30 \
+  --do 'document.querySelector("canvas").dispatchEvent(new WheelEvent("wheel", { deltaY: -100 }))' --do frames:30 \
+  --do "L.rig.ownEyes" --shot eyes
+```
+
+The last value under `do` must be `true`: rooms, falls, tricks and fights are always seen from outside (`eyesFit` in `game/src/player/ownEyes.ts`).
+For skis, put `--do "L.setup.ski()" --do wait:2000` first. The driver's view in a vehicle is the V key, not this.
+
 ## A change to looks: `look-pairs.mjs`, always
 
 Before the review of any change to how the world, its people or its things are drawn, take the fixed set of pictures.

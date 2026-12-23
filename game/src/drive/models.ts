@@ -40,8 +40,6 @@ const MAT = {
   seat: new THREE.MeshLambertMaterial({ color: 0x2a2a2e }),
   head: new THREE.MeshBasicMaterial({ color: 0xfff1cc, toneMapped: false }),
   yellow: new THREE.MeshLambertMaterial({ color: 0xffd21a, emissive: 0x7a5a00 }),
-  blueBand: new THREE.MeshLambertMaterial({ color: 0x1d3f9e }),
-  yellowBand: new THREE.MeshLambertMaterial({ color: 0xf2c200 }),
   orange: new THREE.MeshLambertMaterial({ color: 0xe8701a }),
   screenSnow: new THREE.MeshLambertMaterial({ color: 0xeef3fa }),
 };

@@ -1,5 +1,5 @@
 import { socketAddress } from "./serverAddress";
-import { cleanRoom, DEFAULT_ROOM, PROTO, validParked, type Welcome, type WireLook, type WireParked } from "./protocol";
+import { cleanRoom, DEFAULT_ROOM, FX_PAIR, PAIR, PROTO, validParked, type Welcome, type WireLook, type WireParked } from "./protocol";
 import { validInvite, type WireInvite } from "./protocol";
 import { validLook } from "./protocol";
 import { validThrown } from "./protocol";
@@ -60,6 +60,7 @@ const PROMPT_PONG_MS = 10_000;
 /** how far the device clock and performance.now() may drift apart while the page is awake */
 export const CLOCKS_AGREE_MS = 1000;
 const ANSWER_TIMEOUT_MS = 13_000;
+const STATE_SOON_MS = 150;
 const LATE_TICK_MS = 8_000;
 const WAKE_QUIET_MS = 5_000;
 const WAKE_PROBE_MS = 4_000;
@@ -120,6 +121,10 @@ export class NetClient {
   private pingOut = 0;
   /** when the oldest message the room must answer went out, 0 when nothing is owed; pongs do not count, because they come without the room running */
   private askedAt = 0;
+  private pairs = false;
+  /** my state, until the end of this frame's work: the NPC poses of the same frame go along with it */
+  private held: unknown[] | null = null;
+  private statedAt = -Infinity;
   private openTimer = 0;
   private stopped = true;
   private fatal = false;
@@ -207,11 +212,38 @@ export class NetClient {
 
   send(m: unknown[]): boolean {
     if (this.ws?.readyState !== WebSocket.OPEN || this.status !== "online") return false;
-    if (m[0] === "s") this.asked();
+    if (m[0] === "s") this.asked(), (this.statedAt = performance.now());
     else if (m[0] !== "l") this.beforeSend?.();
+    if (this.pairs && m[0] === "s") {
+      this.release();
+      this.held = m;
+      queueMicrotask(this.release);
+      return true;
+    }
+    if (this.held && m[0] === "l") {
+      this.ws.send(JSON.stringify([PAIR, this.held, m]));
+      this.held = null;
+      return true;
+    }
+    this.release();
     this.ws.send(JSON.stringify(m));
     return true;
   }
+
+  get holdsState(): boolean {
+    return this.held !== null;
+  }
+
+  /** a state that can take NPC poses along went out moments ago, so the next one is near */
+  get stateSoon(): boolean {
+    return this.pairs && performance.now() - this.statedAt < STATE_SOON_MS;
+  }
+
+  private readonly release = (): void => {
+    const m = this.held;
+    this.held = null;
+    if (m && this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
+  };
 
   // the room has no slot of ours to resume any more, so every hello from here is a late one
   private forgetSlot(): void {
@@ -228,6 +260,7 @@ export class NetClient {
     clearInterval(this.pingTimer);
     clearTimeout(this.openTimer);
     clearTimeout(this.probeTimer);
+    this.release();
     const ws = this.ws;
     this.ws = null;
     if (ws) {
@@ -332,6 +365,7 @@ export class NetClient {
       case "w": {
         const w = m[1] as Welcome;
         this.room = w.room;
+        this.pairs = !!((w.fx ?? 0) & FX_PAIR);
         this.hops = 0;
         this.welcomedAt = performance.now();
         this.links++;

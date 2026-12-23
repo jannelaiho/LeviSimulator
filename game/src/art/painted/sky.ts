@@ -32,13 +32,13 @@ const NIGHT = mood(
     horizon: "#34535c",
     cloudLit: "#4b5b5f",
     cloudDark: "#304049",
-    air: "#3f6472",
-    bounce: "#2f4a54",
+    air: "#4a7083",
+    bounce: "#3a5866",
     sun: "#a9c6cc",
     glow: "#000000",
   },
-  1.25,
-  0.9,
+  1.7,
+  1.35,
 );
 const BLUE_HOUR = mood(
   {
@@ -89,18 +89,18 @@ const FORENOON = mood(
 /** The same hours under a closed lid of cloud. */
 const NIGHT_LID = mood(
   {
-    zenith: "#1d292d",
-    mid: "#2a3637",
-    horizon: "#4a4e45",
-    cloudLit: "#434a43",
-    cloudDark: "#252f32",
-    air: "#54686c",
-    bounce: "#42504f",
+    zenith: "#18232b",
+    mid: "#22303a",
+    horizon: "#33434d",
+    cloudLit: "#3a4a54",
+    cloudDark: "#1f2b34",
+    air: "#567080",
+    bounce: "#465a66",
     sun: "#9fb0ae",
     glow: "#000000",
   },
-  1.45,
-  0.4,
+  2.7,
+  0.55,
 );
 const DUSK_LID = mood(
   {
@@ -114,7 +114,7 @@ const DUSK_LID = mood(
     sun: "#bcc4bb",
     glow: "#000000",
   },
-  1.45,
+  1.8,
   0.35,
 );
 const DAY_LID = mood(
@@ -141,7 +141,7 @@ const EVENING = {
   cloudLit: new THREE.Color("#ab957a"),
   glow: new THREE.Color("#94643a"),
 };
-const FALLING = { night: new THREE.Color("#444a46"), dusk: new THREE.Color("#8d9a96"), day: new THREE.Color("#c4c8c0") };
+const FALLING = { night: new THREE.Color("#404b50"), dusk: new THREE.Color("#8d9a96"), day: new THREE.Color("#c4c8c0") };
 const DRIVEN = { night: new THREE.Color("#28353a"), dusk: new THREE.Color("#53646a"), day: new THREE.Color("#8d9a9a") };
 const WHITE = { night: new THREE.Color("#4d5a5e"), dusk: new THREE.Color("#a3afad"), day: new THREE.Color("#d2d6d1") };
 const HAZE = new THREE.Color("#f4d1a7").multiplyScalar(0.84);

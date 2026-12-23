@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { glsl, INK_GLSL, INKS } from "./inks";
 
+const WALL_LAMP = 0.05;
+
 /**
  * Materials write one flat ink and no shading. Alpha says whether a lamp reaches the spot: 1 lit, 0.4 not, which only
  * matters at night. KUNTA_RAW is printed matter: it keeps its own colours, stays readable at night (0.9) and gets no pen line inside.
@@ -26,6 +28,9 @@ if ( styleL.w > 0.5 ) {
     float kLamp = max( 0.0, kuntaE.r - kuntaE.b / kDir.b * kDir.r );
   #else
     float kLamp = 9.0;
+  #endif
+  #ifdef KUNTA_WALL
+    kLamp *= ${WALL_LAMP}; // the circle stays about as wide as the sign it lights, not as wide as the house
   #endif
   vec3 kEm = totalEmissiveRadiance / kAlb;
   #ifdef KUNTA_SCENERY

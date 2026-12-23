@@ -73,6 +73,20 @@ creator: look.mjs does it. Needs a built `dist` served on a free port. For a qui
 the ski rental the slope pushes the camera up, so the picture is mostly ground. Snowfall in motion is several pictures of one run:
 `--seed 1 --settle 0 --weather heavysnow --do frames:6 --shot a --do frames:6 --shot b`.
 
+**Only the sky, in seconds: `sky.mjs`.** For work on clouds, moon, stars, northern lights, dusk or smoke, the game's own sky and render
+passes over a few boxes and chimneys, without a build or a server, in Painted and Comic strip side by side (`sheet.png`):
+
+```sh
+node tests/e2e/sky.mjs /tmp/sky --shot "h=22&activity=1&yaw=-0.9&pitch=0.45" --shot "h=12&cloud=0.6&snow=0.7" --shot "h=19&aim=moon&pitch=0"
+node tests/e2e/sky.mjs /tmp/sky --shot "h=22&activity=1&yaw=-0.9&pitch=0.45" --shot "h=22&activity=1&yaw=-0.9&pitch=0.45&t=5"   # 5 s later
+```
+
+A `--shot` takes `h` (hour), `date=YYYY-MM-DD` (default 2026-12-23), `cloud`, `snow`, `activity` (northern lights, 0 to 1), `event` (the
+village's lights happening), `wind`, `yaw`, `pitch` (radians), `fov`, `gfx=low|medium|high`, `aim=moon` (then `yaw` and `pitch` are counted
+from the moon) and `t`, the seconds that pass before the picture. A shot that differs from the one before in anything but `t` is given time
+to settle first, so give the shots of a movement one after another. `--style` (repeatable) and `--size` (default 640x360) as usual. It
+shows no falling snow, land or people: use `look.mjs` for those, and `look-pairs.mjs` before the review all the same.
+
 **Out of your own eyes** (on foot, on skis, in a lift): `look.mjs` sets `L.rig.autoFollow = false`, which the game reads as "something else has the
 camera", so the view never comes on until a step sets it back. Then one scroll in at the closest zoom, after a rest, turns it on:
 
@@ -209,13 +223,14 @@ sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --case flip --before
 - It saves one strip a case, with the time and speed over each picture, and `sheet-<style>.jpg` with them all (`sheet-<style>-2.jpg` for those that do not fit). There is a mark across the snow
   every half metre: a foot that stands must stay beside its mark.
 - Cases (`CASES` in `game/src/debug/movement.ts`; add one there): `walk`, `front`, `run`, `start`, `stop`, `runstop`, `turn`, `runturn`,
-  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stairsup`, `stairsdown`, `stand`, `hop`. On skis: `ski` and `skifront` (linked turns), `plough`, `tuck`, `pole`,
+  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stairsup`, `stairsdown`, `stand`, `hop`, `deer` (on a reindeer). On skis: `ski` and `skifront` (linked turns), `plough`, `tuck`, `pole`,
   `skijump`, `kicker`, `flip`, `spin`, `crash`, `puton`. On a snowboard: `board`, `boardskid`, `boardkicker`. On a lift: `tbar`, `platter`,
   `chair`, `chairoff` (jumping off), `gondola`.
 - After `@`, any of: `keys` (held keys by step, 60 steps a second: `0:W+Shift,90:` runs and lets go after 1.5 s; W, A, S, D, Shift, Space;
   C puts skis on or off, E leaves a lift), `ride` (`walk`, `ski`, `chair_lift`, `gondola`, `t-bar`, `platter`), `gear` (`none`, `skis`, `board`; carried on foot), `speed`
   (at the start of `ride=ski`, m/s), `ground` (`flat`, `up`, `down`, `across`, `stairsup`, `stairsdown`, `bumps`, `kicker`), `deg` (slope, 20), `from`, `every` and `frames` (first step, steps between
-  pictures, how many), `angle` (camera: 0 behind, 90 from the right, 180 in front), `dist`, `road=1`, `drunk` (0 to 100), `gfx`.
+  pictures, how many), `angle` (camera: 0 behind, 90 from the right, 180 in front), `dist`, `road=1`,
+  `act` (from the first picture on: `wave`, `shrug`, `toss`, `pickup`, `gun`, or `deer` to sit on a reindeer), `drunk` (0 to 100), `gfx`.
 - The same command gives the same strips, so a difference between before and after is the change.
 - By hand: `npm run dev`, then `/movement.html?case=stop&style=kunta`; without `case` it shows them all.
 - Space jumps when it is let go: `80:Space,133:` crouches and then jumps. A trick needs a moment without keys in the air first (see `LEAP`).

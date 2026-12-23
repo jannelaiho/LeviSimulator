@@ -10,7 +10,7 @@ import { audio } from "../audio";
 import { BUDGET } from "../render/budget";
 import { makeLook } from "./look";
 import { newPose, FEAT, type Look, type Pose } from "./rig";
-import { gaitAdvance, locoPose, newGait, seatedPose, type Gait } from "./anim";
+import { IDLE_CHAT, gaitAdvance, locoPose, newGait, seatedPose, type Gait } from "./anim";
 import { smokeOverlay } from "./smoking";
 import type { Vehicles } from "./vehicles";
 import type { Role } from "./talk";
@@ -3181,7 +3181,7 @@ export class ForestLife {
   private drawStander(c: Ctx, p: Person, lod: number): void {
     const t = c.time;
     const pose = p.pose;
-    locoPose(pose, p.gait, t + p.seed * 7, (p.seed * 4) | 0, p.seed);
+    locoPose(pose, p.gait, t + p.seed * 7, (p.seed * 4) | 0 || IDLE_CHAT, p.seed);
     if (p.mode === "wave") {
       const wv = Math.sin(t * 6 + p.seed * 9);
       pose.shR = 2.6 + wv * 0.25;

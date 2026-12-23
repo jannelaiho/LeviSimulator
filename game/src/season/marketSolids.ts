@@ -1,5 +1,7 @@
 export type Placed = readonly [number, number, number];
 
+export const MARKET_SOLIDS = "season-market";
+
 const STALL = { halfW: 1.35, halfD: 1.05, back: 0.2, high: 3 };
 const HUT = { halfW: 1.1, halfD: 0.9, back: 0, high: 2.2 };
 const TREE = { r: 0.8, high: 4.7 };

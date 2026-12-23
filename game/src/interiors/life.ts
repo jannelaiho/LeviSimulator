@@ -9,6 +9,8 @@ import { clearHeld } from "../hands/pose";
 import { bandPose, DRUM_BACK, DRUM_SEAT, djPose, djStep, Guitar, singPose, stageLook } from "./band";
 import { type Station, staffAside, staffLook, staffPose, stationOf } from "./staff";
 import { roomBusy } from "../hands/timing";
+import { CROSSED, setArms } from "../npc/arms";
+import { angleTo, lookAside, speak, takePart } from "../npc/converse";
 import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim";
 import { bareLook, makeLook, playerLook } from "../npc/look";
 import { shirtLook } from "../npc/shirt";
@@ -18,7 +20,7 @@ import { lateHour } from "./arrival";
 import { soupQueue } from "../peasoup/rules";
 import { eveBustle } from "../season/christmasEve";
 import { quality } from "../render/quality";
-import type { Collider, InteriorKind, InteriorLayout, Rect, Seat, Spot } from "./layout";
+import type { Collider, InteriorKind, InteriorLayout, Rect, Seat, Spot, SpotAct } from "./layout";
 import { BAND_ROLES, gigOn } from "../../../places/levi/content/interiors/band";
 import { FEAT } from "../npc/rig";
 import type { ClubConcept } from "../sim/clubs";
@@ -227,9 +229,26 @@ export function sitOn(p: Pose, t: number, seed: number, seat: Seat | null | unde
   if (seat?.lauteet !== undefined && !drink) saunaPose(p, t, seed, stoop, seat.lauteet);
   else {
     handOnThigh(p, stoop, true, 0.3);
-    if (!drink) handOnThigh(p, stoop, false, 0.26);
+    if (!drink) sitWay(p, t, stoop, seed, h <= SEAT_H_MAX ? room : 0);
   }
   return p;
+}
+
+const ELBOW_ON_KNEE_M = 0.9;
+
+/** What the hands of somebody sitting without a drink do: on the thighs, together in the lap, folded, or elbows on the knees. */
+function sitWay(p: Pose, t: number, stoop: number, seed: number, room: number): void {
+  const way = Math.floor(Math.abs(seed) * 13.7) % 5;
+  if (way === 1) {
+    handOnThigh(p, stoop, true, 0.2);
+    handOnThigh(p, stoop, false, 0.24);
+    p.twistL = p.twistR = 0.75;
+    p.armOutL = p.armOutR = 0.02;
+  } else if (way === 2) {
+    p.torsoPitch -= 0.05;
+    setArms(p, CROSSED, 1);
+  } else if (way === 3 && room > ELBOW_ON_KNEE_M) saunaPose(p, t, seed, stoop, BENT);
+  else handOnThigh(p, stoop, false, 0.26);
 }
 
 /** Metres in front of the middle of the seat: a chair has a back, and a padded jacket needs room before it. */
@@ -277,6 +296,13 @@ interface Npc {
   guitar?: Guitar;
   drinks: boolean;
   dyaw: number;
+  /** the guests they stand or sit with, themselves included, and their place among them */
+  circle: Npc[] | null;
+  place: number;
+  readonly x: number;
+  readonly z: number;
+  /** until when they listen to the player who spoke to them */
+  heedT: number;
 }
 
 interface CrowdWalk {
@@ -462,6 +488,32 @@ export function roomGroups(rooms: readonly Rect[]): number[] {
   return g.map((_, i) => root(i));
 }
 
+const TALKING = new Set<SpotAct>(["sit", "drink", "talk", "queue", "phone", "stand"]);
+const COMPANY = new Set<SpotAct>(["sit", "drink", "talk"]);
+const QUEUEING = [5, 2, 5, 4] as const;
+const COMPANY_M = 1.8;
+const COMPANY_MAX = 6;
+const HEED_S = 5;
+/** Beyond this far round from straight ahead (radians) somebody has their back to another. */
+const TURNED_AWAY = 1.9;
+
+const facing = (a: Npc, b: Npc): boolean => Math.abs(angleTo(b, a.x, a.z, a.spot.yaw)) < TURNED_AWAY;
+const together = (a: Npc, b: Npc): boolean => Math.hypot(a.x - b.x, a.z - b.z) < COMPANY_M && facing(a, b) && facing(b, a);
+
+/** Guests near each other who do not turn their backs talk together. */
+function circlesOf(active: readonly Npc[]): Map<Npc, Npc[]> {
+  const guests = active.filter((n) => !n.walk && COMPANY.has(n.spot.act));
+  const circles = new Map<Npc, Npc[]>();
+  for (const n of guests) {
+    if (circles.has(n)) continue;
+    const circle = [n];
+    for (const o of guests) if (o !== n && !circles.has(o) && circle.length < COMPANY_MAX && circle.every((c) => together(c, o))) circle.push(o);
+    if (circle.length > 1) for (const c of circle) circles.set(c, circle);
+  }
+  return circles;
+}
+const sameCircle = (a: Npc[] | null, b: Npc[] | null): boolean => a === b || (!!a && !!b && a.length === b.length && a.every((n, i) => n === b[i]));
+
 export class InteriorLife {
   readonly batch = new CharacterBatch(72, "interior-npcs");
   readonly playerBatch = new CharacterBatch(1, "interior-player");
@@ -472,6 +524,7 @@ export class InteriorLife {
   }
   private active: Npc[] = [];
   private occ = -1;
+  private arrived = false;
   // looking at them (after CHURN_FORCE s it stops waiting), and never someone drawn away from their spot (a shot
   private viewOk = false;
   private readonly viewPos = new THREE.Vector3();
@@ -544,6 +597,11 @@ export class InteriorLife {
       playing: false,
       drinks: spot.act === "dance" && i % 5 === 2 && spot.dance !== 3,
       dyaw: 0,
+      circle: null,
+      place: 0,
+      x: spot.x,
+      z: spot.z,
+      heedT: -Infinity,
     }));
     for (const g of this.guitars) g.dispose();
     this.guitars.length = 0;
@@ -618,6 +676,13 @@ export class InteriorLife {
   private takeSeats(): void {
     this.seatsTaken.clear();
     for (const n of this.active) if (n.spot.seat !== undefined && !n.walk?.out) this.seatsTaken.add(n.spot.seat);
+    const circles = circlesOf(this.active);
+    for (const n of this.npcs) {
+      const circle = circles.get(n) ?? null;
+      if (!sameCircle(n.circle, circle)) this.keepPose(n, this.lastT);
+      n.circle = circle;
+      n.place = circle?.indexOf(n) ?? 0;
+    }
   }
 
   private reserveSeats(want: Npc[]): void {
@@ -816,7 +881,10 @@ export class InteriorLife {
     const d = Math.min(w.len, Math.max(0, a) * WALK_V);
     if (d >= w.len) {
       if (w.out) w.done = true;
-      else n.walk = undefined;
+      else {
+        n.walk = undefined;
+        this.arrived = true;
+      }
       return w.out ? { x: w.x1, z: w.z1, yaw: yawTo } : null;
     }
     walkPose(p, stridePhase(d, WALK_V) + n.seed, WALK_V);
@@ -866,7 +934,7 @@ export class InteriorLife {
     }
     if (mood === "dance") return false;
     if (mood === "clap" && !n.drinks) clapPose(p, t, n.seed);
-    else idlePose(p, t, n.drinks ? 1 : 0, n.seed);
+    else idlePose(p, t, n.drinks ? 1 : 5, n.seed);
     return true;
   }
 
@@ -884,6 +952,10 @@ export class InteriorLife {
         z = s.z,
         yaw = s.yaw;
       if (n.walk && movingNow(n.walk, t) !== n.moving) this.keepPose(n, t);
+      if (t >= n.heedT && n.heedT > -Infinity) {
+        this.keepPose(n, t);
+        n.heedT = -Infinity;
+      }
       const wk = n.walk ? this.walkAt(n, t, p) : null;
       if (!wk && n.moving !== "still") this.keepPose(n, t);
       n.moving = movingNow(n.walk, t);
@@ -943,16 +1015,13 @@ export class InteriorLife {
             }
             break;
           case "queue":
-            idlePose(p, t, 2, n.seed);
-            p.legOutL = p.legOutR = -0.1;
-            p.crouch += Math.abs(Math.sin(t * 5 + n.seed)) * 0.02;
-            p.headYaw = Math.sin(t * 0.8 + n.seed) * 0.6;
+            idlePose(p, t, QUEUEING[Math.floor(n.seed * 7) % QUEUEING.length], n.seed);
             break;
           case "drink":
             idlePose(p, t, 1, n.seed);
             break;
           case "talk":
-            idlePose(p, t, 0, n.seed);
+            idlePose(p, t, 5, n.seed);
             break;
           case "phone":
             idlePose(p, t, 4, n.seed);
@@ -962,8 +1031,9 @@ export class InteriorLife {
             p.headPitch = -0.3;
             break;
           default:
-            idlePose(p, t, n.spot.role === "bouncer" ? 2 : 3, n.seed);
+            idlePose(p, t, n.spot.role === "bouncer" ? 2 : 5, n.seed);
         }
+      if (!wk) this.converse(n, t);
       const u = (t - n.wasT) / SETTLE_S;
       if (u >= 0 && u < 1) {
         const k = smooth01(u);
@@ -1012,7 +1082,26 @@ export class InteriorLife {
     if (gone.length) {
       for (const n of gone) (n.walk = undefined), (n.dx = n.dy = n.dz = undefined);
       this.active = this.active.filter((n) => !gone.includes(n));
-      this.takeSeats();
+    }
+    if (gone.length || this.arrived) this.takeSeats();
+    this.arrived = false;
+  }
+
+  private converse(n: Npc, t: number): void {
+    const { act } = n.spot;
+    if (t < n.heedT) {
+      if (!TALKING.has(act)) return;
+      lookAside(n.pose, angleTo(this.pDrawn, n.x, n.z, n.spot.yaw));
+      speak(n.pose, t, n.seed, act === "sit");
+    } else if (n.circle) takePart(n.pose, t, n.circle[0].seed, n.circle, 0, n.circle.length, n.place, n.spot.yaw, n.seed, act === "sit");
+  }
+
+  /** The guest whose place this is looks at the player and answers. */
+  heed(x: number, z: number): void {
+    for (const n of this.active) {
+      if (n.x !== x || n.z !== z) continue;
+      if (n.heedT === -Infinity) this.keepPose(n, this.lastT);
+      n.heedT = this.lastT + HEED_S;
     }
   }
 
@@ -1182,7 +1271,7 @@ export class InteriorLife {
         p.armOutR = 0.22;
       }
     } else {
-      idlePose(p, t, hasCup ? 1 : drunk > 0.4 ? 3 : 0, 1.3);
+      idlePose(p, t, hasCup ? 1 : drunk > 0.4 ? 3 : 5, 1.3);
     }
     if (anim !== "sleep" && seat?.type !== "bed") drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, t, 0.7);
     if (this.pHold && !seat && !anim) this.pHold(p);

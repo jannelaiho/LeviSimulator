@@ -193,6 +193,7 @@ const life = {
   canMakeRoom: () => true,
   activeSpots: [],
   nearest: (x, z) => ({ label: "sauna-goer", line: () => "", x, z }),
+  heed: (x, z) => (life.heeded = `${x},${z}`),
 };
 const pushed = [];
 let inRoom = lay;

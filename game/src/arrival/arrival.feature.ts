@@ -1,3 +1,4 @@
+import { StepMark } from "../quests/stepMark";
 import { defineFeature } from "../features/context";
 import { PHONE, TOUCH } from "../ui/device";
 import { ENTRIES } from "../guide/catalogue";
@@ -53,6 +54,7 @@ export default defineFeature("arrival", {
 
     const el = document.createElement("div");
     el.className = "qt show arr";
+    const mark = new StepMark(el);
     el.style.display = "none";
     const tl = ctx.hud.root.querySelector(".hud-tl");
     (tl ?? ctx.hud.root).append(el);
@@ -128,6 +130,7 @@ export default defineFeature("arrival", {
       html = next;
       el.innerHTML = next;
       el.style.display = next ? "" : "none";
+      mark.check();
     }
 
     function finishStep(s: WithArrival, id: StepId): void {

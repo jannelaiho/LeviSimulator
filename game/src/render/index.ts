@@ -353,11 +353,10 @@ export class Graphics {
     g[3] = a[3] + (b[3] - a[3]) * t;
   }
 
-  update(dt: number, focus: THREE.Vector3, probeQuality = true): void {
+  update(dt: number, focus: THREE.Vector3): void {
     this.time += dt;
     this.artFrame.dt += dt;
     this.artFrame.focus.copy(focus);
-    if (probeQuality) quality.probe(dt * 1000, true);
     const s = this.spec;
     const L = this.findLight();
     if (!L || s.shadow <= 0) return;

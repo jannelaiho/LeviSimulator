@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { flatSparks, flatStreak } from "../burst";
+import { flatSparks } from "../burst";
 import type { ArtStyle, ArtWorld } from "../hooks";
 import type { FlamePaint } from "../../world/flame";
 import { FLOOD_TINT_GLSL } from "../../world/floodTint";
@@ -346,20 +346,14 @@ export const weather = {
   rocketSparks(m) {
     flatSparks(
       m,
-      `float a = dab( turned( ( gl_PointCoord - 0.5 ) * 2.0, 1.1 ) / max( 0.75 * vFade, 0.1 ), 0.62 );
-      if ( a < 0.02 ) discard;
-      gl_FragColor = vec4( mix( vC, vec3( dot( vC, vec3( 0.3, 0.59, 0.11 ) ) ), 0.1 ) * 1.5, a );`,
-      { grow: 1.2, least: 0.01, pars: `#define vPx ( 1.0 / fwidth( gl_PointCoord.x ) )\n#define vId 0.5\n${DAB_F.replace("varying float vPx, vId;", "")}` },
+      `float s = along().x;
+      float a = spark( 0.85 + 0.15 * sin( s * 17.0 ) );
+      gl_FragColor = vec4( vC * 1.05, a );`,
+      { grow: 0.7, least: 0.0045 },
     );
-    Object.assign(m.uniforms, airLight);
     keepsTag(m);
   },
-  rocketStreaks(m) {
-    repaint(m, (sh) => {
-      sh.fragmentShader = swap(sh.fragmentShader, "#include <opaque_fragment>", flatStreak("gl_FragColor = vec4( hue * 0.7, 1.0 );"));
-    });
-    keepsTag(m);
-  },
+  rocketStreaks: (m) => void (m.visible = false),
   eventVeil(m) {
     repaint(m, (sh) => {
       sh.uniforms.uVeil = airLight.uVeil;

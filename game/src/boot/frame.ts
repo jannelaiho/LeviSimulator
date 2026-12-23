@@ -423,7 +423,15 @@ export class FrameLoop {
       phone.afterRender(renderer.domElement);
     }
     if (!bg) effects.update(state, this.clock);
-    audio.update(dt, state, camera, world, { playing: run.playing, paused, menu: choice.isOpen, map: map.isOpen, help: help.isOpen, npcs });
+    audio.update(dt, state, camera, world, {
+      playing: run.playing,
+      paused,
+      menu: choice.isOpen,
+      map: map.isOpen,
+      help: help.isOpen,
+      npcs,
+      stepPhase: this.g.avatar.stepPhase,
+    });
   }
 
   private updateHud(dt: number, p: PlayerState): void {

@@ -33,10 +33,11 @@ export class FilmFrame {
 
   constructor(private app: HTMLElement) {}
 
-  open(): void {
+  open(skippable = true): void {
     this.el ??= this.build();
-    this.hintT = HINT_S;
-    this.el.classList.add("on", "hint");
+    this.hintT = skippable ? HINT_S : 0;
+    this.el.classList.add("on");
+    this.el.classList.toggle("hint", skippable);
     document.documentElement.classList.add("cutscene");
     subtitles.solo(true);
   }

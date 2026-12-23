@@ -29,6 +29,7 @@ import {
   type Ride,
   type WithAirport,
 } from "./model";
+import { RideCard } from "./rideCard";
 
 export interface Airport {
   arrive(s: SimState, fresh: boolean): boolean;
@@ -69,7 +70,7 @@ function createState(ctx: AppContext) {
     spawn: f.spawns.find((s) => s.id === "village") ?? f.spawns[0] ?? { x: 0, z: 0 },
     rides: [...RIDES] as Ride[],
     leaveFns: [] as ((s: SimState, ride: Ride) => void)[],
-    veil: document.createElement("div"),
+    card: new RideCard(ctx, FADE_MS),
     riding: false,
     /** the trip whose ride film is playing */
     filming: null as SimState | null,
@@ -102,12 +103,11 @@ function go(st: AirportSt, r: Ride): void {
   if (s.stats.money < r.price) return st.ctx.toast(LINES.broke(r.price), "bad");
   s.stats.money -= r.price;
   st.riding = true;
-  st.veil.textContent = r.caption;
-  st.veil.style.opacity = "1";
+  st.card.show(s, r.caption);
   window.setTimeout(() => st.ctx.push({ type: "leave" }), FADE_MS + 50);
   window.setTimeout(() => {
     const now = st.ctx.state();
-    st.veil.style.opacity = "0";
+    st.card.hide();
     st.riding = false;
     // quit to the title or switched character on the way: the ride belonged to the trip that has gone
     if (now !== s) return;
@@ -115,8 +115,6 @@ function go(st: AirportSt, r: Ride): void {
     const lost = a.bag === "waiting";
     leave(a, r === BACK ? (a.ride ?? r.id) : r.id);
     st.profiles.save(now);
-    st.veil.style.opacity = "0";
-    st.riding = false;
     // a ride's film (src/roadride, src/heli) holds the welcome back until it ends
     st.filming = now;
     void Promise.resolve(r.land?.(now)).then(() => {
@@ -138,14 +136,6 @@ function rows(st: AirportSt): MenuEntry[] {
     short: r.short,
     ...(r.price ? { price: r.price } : { note: "free" }),
   }));
-}
-
-function installVeil(st: AirportSt): void {
-  st.veil = document.createElement("div");
-  st.veil.className = "screen-fade";
-  st.veil.style.cssText = `position:fixed;inset:0;z-index:41;background:#000;opacity:0;pointer-events:none;transition:opacity ${FADE_MS}ms ease;display:flex;align-items:center;justify-content:center;padding:0 12%;color:#e8eef6;font:500 clamp(15px,2.4vw,22px)/1.45 system-ui,sans-serif;text-align:center`;
-  st.ctx.app.append(st.veil);
-  st.ctx.onDispose(() => st.veil.remove());
 }
 
 function installBelt(st: AirportSt): void {
@@ -342,7 +332,6 @@ export default defineFeature("airport", {
   mount(ctx) {
     const st = createState(ctx);
     st.interiors.addRoom({ id: AIRPORT_ID, door: [st.spawn.x, st.spawn.z], yaw: spawnYaw(ctx.world.features.venues, st.spawn), layout: airportLayout });
-    installVeil(st);
     installBelt(st);
     installBagActions(st);
     installDoors(st);

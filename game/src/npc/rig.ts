@@ -10,7 +10,7 @@ import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import { FEAT, type Look } from "./rigTypes";
 import { CHARACTER_BODY_ENABLED } from "../flags";
-import { BodyMeshes, BONE, bodyData } from "./body/mesh";
+import { BodyMeshes, BONE, bodyData, picturedData } from "./body/mesh";
 import { moved, seated, unmoved, type Motion } from "./body/motion";
 import { FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
 export { FEAT } from "./rigTypes";
@@ -1734,6 +1734,7 @@ export class CharacterBatch {
   reserve = 0;
   private appended = false;
   private body: BodyMeshes | null = null;
+  private racer: BodyMeshes | null = null;
 
   constructor(
     readonly capacity: number,
@@ -1786,6 +1787,11 @@ export class CharacterBatch {
     if (body) {
       this.body = new BodyMeshes(Math.max(1, capacity), name, body, { glow: this.glow, time: NPC_TIME });
       this.group.add(...this.body.meshes);
+      const own = picturedData();
+      if (own) {
+        this.racer = new BodyMeshes(Math.max(1, capacity), `${name}-racer`, own, { glow: this.glow, time: NPC_TIME }, own.picture);
+        this.group.add(...this.racer.meshes);
+      }
     }
   }
 
@@ -1844,6 +1850,7 @@ export class CharacterBatch {
     this.drawn = 0;
     this.nBlob = 0;
     this.body?.begin();
+    this.racer?.begin();
     const t = this.prevXZ;
     this.prevXZ = this.curXZ;
     this.curXZ = t;
@@ -1912,7 +1919,7 @@ export class CharacterBatch {
     this.bare = look.bare ? 1 : 0;
     if (this.body && lod < 2) {
       const near = lod === 0 && (x - this.cam.x) ** 2 + (z - this.cam.z) ** 2 <= this.liteR2;
-      this.addBody(this.body, x, y, z, yaw, ground, pose, look, head, lod === 1 ? 2 : near ? 0 : 1);
+      this.addBody((look.pictured && this.racer) || this.body, x, y, z, yaw, ground, pose, look, head, lod === 1 ? 2 : near ? 0 : 1);
       return;
     }
     this.setRoot(x, y, z, yaw, pose, sc);
@@ -2232,6 +2239,7 @@ export class CharacterBatch {
 
   end(): void {
     this.body?.end();
+    this.racer?.end();
     const b = this.blobs;
     b.count = this.nBlob;
     b.visible = this.nBlob > 0;

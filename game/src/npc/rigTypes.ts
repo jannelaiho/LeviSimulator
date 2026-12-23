@@ -22,6 +22,8 @@ export interface Look {
   seed?: number;
   bare?: boolean;
   hatless?: boolean;
+  /** Drawn with the Blender-made racer, for the comparison only. */
+  pictured?: boolean;
   knit?: boolean;
   cast?: Cast;
   /** Drawn instead on this screen only, by an art style; never sent to other players. */

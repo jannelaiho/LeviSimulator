@@ -6,7 +6,7 @@ import { installBrowserStubs } from "./helpers/browser.mjs";
 installBrowserStubs();
 const out = await build({
   stdin: {
-    contents: `export { audio } from "./src/audio"; export { step } from "./src/sim/index.ts"; export { newState } from "./src/sim/state.ts";`,
+    contents: `export { audio } from "./src/audio"; export { step } from "./src/sim/index.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf, exitVehicle, makeVehicle } from "./src/sim/vehicle.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -61,6 +61,7 @@ function scene({ mode = "walk", road = false, piste = false, wallZ = -Infinity, 
   const input = (o) => ({ forward: 0, right: 0, run: false, jump: false, jumpHeld: false, camYaw: 0, ...o });
   return {
     s,
+    world,
     a,
     heard,
     get now() {
@@ -114,8 +115,16 @@ for (const run of [false, true]) {
 
   const car = scene({ road: true });
   car.play(30, { forward: 1, run });
-  car.s.player.mode = "drive";
-  silentAfter(`${how}, then into a car`, car, 5, {}, { paused: false });
+  const p = car.s.player;
+  const v = M.makeVehicle(car.s, "car", p.x, p.z, 0, "#fff", car.world);
+  M.driveOf(car.s).current = v.id;
+  p.mode = "drive";
+  silentAfter(`${how}, then driving off in a car`, car, 5, { forward: 1 });
+  ok(p.mode === "drive" && v.speed > 3, `  ${how}: it was a real drive (${v.speed.toFixed(1)} m/s)`);
+  v.vx = v.vz = v.speed = 0;
+  M.exitVehicle(car.s, v, car.world);
+  silentAfter(`${how}, then out of the car and standing`, car, 10);
+  ok(p.mode === "walk", `  ${how}: out of the car`);
 }
 {
   const sc = scene();

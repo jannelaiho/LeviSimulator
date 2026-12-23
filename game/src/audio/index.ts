@@ -1520,8 +1520,13 @@ export class GameAudio {
   }
 
   private mainPlayer(): SongPlayer | null {
-    const s = this.music.find((q) => q.key && q.inside) ?? this.music.find((q) => q.key);
-    return s ? s.player : null;
+    let heard: SongPlayer | null = null;
+    for (const q of this.music) {
+      if (!q.key) continue;
+      if (q.inside) return q.player;
+      heard ??= q.player;
+    }
+    return heard;
   }
   musicBeat(): number {
     const p = this.mainPlayer();

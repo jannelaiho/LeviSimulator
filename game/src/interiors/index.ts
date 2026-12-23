@@ -1699,7 +1699,7 @@ export class InteriorSystem {
       } else {
         idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 0, r.id);
       }
-      aside = rp.aside += (aside - rp.aside) * POSE_EASE;
+      aside = rp.aside = c.flags & NF.dance ? aside : rp.aside * (1 - POSE_EASE);
       let cx = c.x - Math.sin(c.yaw) * forward + Math.cos(c.yaw) * aside,
         cz = c.z - Math.cos(c.yaw) * forward - Math.sin(c.yaw) * aside;
       if (c.flags & NF.plunge) {

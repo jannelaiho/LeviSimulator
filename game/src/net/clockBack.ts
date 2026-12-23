@@ -21,6 +21,7 @@ export function turnClockBack(s: SimState, minutes: number): void {
   for (const g of carry?.ground ?? []) g.t -= minutes;
   for (const g of crime?.ground ?? []) g.t -= minutes;
   for (const h of ice?.holes ?? []) h.t0 -= minutes;
+  for (const w of ice?.wrecks ?? []) w.t0 -= minutes;
   for (const k in rep?.venues) rep.venues[k].t -= minutes;
   if (rep?.police) rep.police.t -= minutes;
   if (minigames) minigames.showT -= minutes;

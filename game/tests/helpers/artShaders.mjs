@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 const OWN = ["game/shaders.html", "game/src/debug/shaders.ts", "game/src/debug/shaderWorld.ts", "game/tests/e2e/art-shaders.mjs", "game/package-lock.json"];
 const GLSL = /art\/hooks|\bvec[234] |ShaderChunk|\bvarying |gl_[A-Z]|onBeforeCompile/;
 
@@ -6,3 +10,14 @@ export function touchesArtShaders(file, read) {
   if (OWN.includes(file) || (file.startsWith("game/src/art/") && !/\.(md|css)$/.test(file))) return true;
   return /^(game\/src|places)\/.*\.(ts|glsl)$/.test(file) && GLSL.test(read());
 }
+
+/** The first file changed since the branch left `since`, committed or not, that can break a shader of an art style. */
+export function changedArtShader(repo, since) {
+  const git = (...args) => execFileSync("git", ["-C", repo, "-c", "core.quotePath=false", ...args], { encoding: "utf8" });
+  const base = git("merge-base", since, "HEAD").trim();
+  const names = `${git("diff", "--name-only", "--no-renames", base)}${git("ls-files", "--others", "--exclude-standard")}`;
+  const read = (file) => (existsSync(path.join(repo, file)) ? readFileSync(path.join(repo, file), "utf8") : "");
+  return names.split("\n").find((file) => file && touchesArtShaders(file, () => read(file)));
+}
+
+if (import.meta.main) console.log(changedArtShader(process.argv[2], process.argv[3]) ?? "");

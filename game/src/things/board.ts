@@ -1,12 +1,11 @@
 import { TOUCH } from "../ui/device";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
 export interface BoardNotice {
   title: string;
   lines: { head: string; text: string }[];
   foot?: string;
 }
-
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export class BoardOverlay {
   private el: HTMLDivElement;

@@ -103,6 +103,7 @@ function village(...nicks) {
     };
     const phone = { isOpen: true, deadReason: "", open: () => p.phoneOpened++, close() {} };
     p.voice = voice;
+    p.phone = phone;
     p.calls = new CallManager(
       voice,
       () => phone,
@@ -197,6 +198,32 @@ const asks = (v) => v.log.filter((m) => m[1] === "z").map((m) => `${m[0]} ${m[2]
   ok(b.calls.muted && !a.calls.muted, "a muted microphone is still muted");
   ok(a.calls.t0 < now - 12_000 && b.calls.t0 < now - 12_000, "the call clock goes on");
   ok(b.phoneOpened === 0, "the phone is not opened over the game");
+}
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  const up = () => a.calls.screenUp();
+  talk(v);
+  ok(up(), "a live call fills the open phone");
+  a.calls.stepAside();
+  v.run(5);
+  ok(!up() && a.calls.st === "live", "until the player goes to the other apps, and the call goes on");
+  v.restart();
+  v.run(1);
+  ok(!up() && a.calls.st === "back", "a lost connection does not cover the app again");
+  a.phone.isOpen = false;
+  v.run(1);
+  a.phone.isOpen = true;
+  v.run(1);
+  ok(up(), "the phone opened again shows the call");
+  v.join(a);
+  v.join(b);
+  v.run(3);
+  a.calls.stepAside();
+  b.calls.hangup();
+  v.run(1);
+  ok(a.calls.st === "idle" && !a.calls.aside, "and a call that ends leaves nothing set aside");
 }
 
 {

@@ -5,7 +5,7 @@ import { Claim, doneEncounters, keepStarted } from "../events/done";
 import type { Happening } from "../events/schedule";
 import { DESK_AT } from "../airport/layout";
 import { AIRPORT_ID, callBack, collect, inAirport, newAirport, type WithAirport } from "../airport/model";
-import { buildTourist } from "./tourist";
+import { dressTourist, person, suitcase } from "./tourist";
 import { BAG_FEE, DOOR_REACH, FLIGHT_FEE, LINES, runLimit, SETTLE_S, settling, TOURIST_REACH, TRAIL_M, tip } from "./rules";
 import { onFoot } from "../player/onFoot";
 
@@ -23,9 +23,8 @@ function createState(ctx: AppContext) {
   const events = ctx.get("events");
   const P = events.places;
   const [gx, gz] = P.airport;
-  const tourist = buildTourist();
-  tourist.visible = false;
-  ctx.scene.add(tourist);
+  const tourist = person(ctx, "flight", dressTourist).at;
+  tourist.add(suitcase());
   return {
     ctx,
     events,
@@ -253,8 +252,6 @@ export default defineFeature("airporterrands", {
     ctx.onDispose(() => {
       stopRun(st);
       st.events.setErrand("luggage", null);
-      ctx.scene.remove(st.tourist);
-      st.tourist.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     });
     return handle;
   },

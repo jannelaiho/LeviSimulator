@@ -39,10 +39,13 @@ case "$*" in
   'api --paginate --slurp repos/up/project/pulls?state=open&base=main&per_page=100')
     jq -n --arg other "${OTHER_REPO:-up/project}" --argjson age "${AGE:-60}" --argjson mine "${MINE:-9}" '
       [[{number: $mine, head: {ref: (env.MINE_REF // "mine"), repo: {full_name: "up/project"}}, updated_at: (now | todate)}],
-       [(1, 2, 3) | {number: ., head: {ref: "branch-\(.)", repo: {full_name: $other}}, updated_at: (now - $age | todate)}]]' ;;
+       [(1, 2, 3) | {number: ., draft: (env.DRAFT == "1"), head: {ref: "branch-\(.)", repo: {full_name: $other}}, updated_at: (now - $age | todate)}]]' ;;
   'api --paginate --slurp repos/up/project/pulls/'*'/reviews?per_page=100')
     n=${4#*pulls/}
     cat "$REVIEWS/${n%%/*}" 2>/dev/null || echo '[[]]' ;;
+  'api --paginate --slurp repos/up/project/pulls/9/reviews' | 'api --paginate --slurp repos/up/project/pulls/9/files?per_page=100') echo '[[]]' ;;
+  'api repos/up/project/pulls/9') jq -n '{base: {ref: (env.BASE // "main")}, head: {ref: "mine", sha: "abcdef1234567"}, html_url: "u"}' ;;
+  'api --paginate --slurp repos/up/project/issues/1/comments?per_page=100') printf '%s\n' "${COMMENTS:-[[]]}" ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
@@ -56,13 +59,13 @@ reviews() {
   local n=$1
   shift
   for ((; $# > 0; )); do
-    jq -n --arg at "2026-12-22T$1:00Z" --arg verdict "$2" --arg by "${BY:-OWNER}" '{submitted_at: $at, author_association: $by, body: "**Verdict:** \($verdict)"}'
+    jq -n --arg at "${DAY:-2026-12-22}T$1:00Z" --arg verdict "$2" --arg by "${BY:-OWNER}" '{submitted_at: $at, author_association: $by, body: "**Verdict:** \($verdict)"}'
     shift 2
   done | jq -s '[.]' >"$REVIEWS/$n"
 }
 order() {
   local expected=$1 message=$2 status=0
-  "$root/tools/merge-order.sh" --repo up/project >"$tmp/output" 2>&1 || status=$?
+  "$root/tools/merge-order.sh" --repo up/project ${PR:+--pr "$PR"} >"$tmp/output" 2>&1 || status=$?
   if [[ $status -ne $expected ]] || { [ -n "$message" ] && ! grep -Fq -- "$message" "$tmp/output"; } || { [ -z "$message" ] && [ -s "$tmp/output" ]; } || [ -n "$(git for-each-ref refs/merge-order)" ]; then
     cat "$tmp/output" >&2
     printf 'FAIL merge-order: expected %s with "%s", got %s\n' "$expected" "$message" "$status" >&2
@@ -78,6 +81,52 @@ grep -Fxq '  list.ts' "$tmp/output"
 [ "$(grep -c 'goes first' "$tmp/output")" = 1 ]
 AGE=9000 order 0 ''
 OTHER_REPO=stranger/project order 0 ''
+
+# A draft without a record whose last commit and review are both old holds nobody up; it is still named.
+at() { jq -nr --argjson ago "$1" 'now - $ago | todate[11:16]'; }
+today=$(jq -nr 'now | todate[:10]')
+still='pull/1 was reviewed first and conflicts with this one, but it is a draft without a test:pr record'
+record() { jq -n --arg by "$1" '[[{author_association: $by, body: "<!-- test:pr record -->\nx"}]]'; }
+order 3 'pull/1 goes first'
+export MERGE_ORDER_DRAFT_SECONDS=0
+order 3 'pull/1 goes first'
+DRAFT=1 order 0 "$still"
+grep -Fxq '  list.ts' "$tmp/output"
+DRAFT=1 COMMENTS=$(record NONE) order 0 "$still"
+DRAFT=1 COMMENTS=$(record OWNER) order 3 'pull/1 goes first'
+DRAFT=1 DOWN_AT=issues/1/comments order 3 'pull/1 goes first'
+unset MERGE_ORDER_DRAFT_SECONDS
+DRAFT=1 order 3 'pull/1 goes first'
+old=$(git --git-dir="$hub" rev-parse refs/pull/1/head)
+aged=$(GIT_COMMITTER_DATE='2026-12-22T09:00:00Z' git commit-tree -p "$base" -m aged "$old^{tree}")
+git -c push.negotiate=false push -q -f "$hub" "$aged:refs/pull/1/head"
+DRAFT=1 order 0 "$still"
+DAY=$today reviews 1 "$(at 60)" 'no blocking findings'
+DRAFT=1 order 3 'pull/1 goes first'
+reviews 1 08:00 'no blocking findings'
+first_review=$(cat "$REVIEWS/1")
+DAY=$today reviews 1 "$(at 60)" 'no blocking findings'
+jq -s '[map(.[0][0])]' <(echo "$first_review") "$REVIEWS/1" >"$tmp/both" && mv "$tmp/both" "$REVIEWS/1"
+DRAFT=1 order 3 'pull/1 goes first (reviewed clean at 2026-12-22T08:00:00Z)'
+reviews 1 10:00 'no blocking findings'
+
+# --pr judges that pull request, whatever is checked out.
+git -c push.negotiate=false push -q -f "$hub" "mine:refs/pull/9/head"
+git checkout -q --detach "$base"
+PR=9 order 3 'pull/1 goes first'
+PR=3 order 0 ''
+PR=8 order 0 'pull request 8 is not an open one on main from a branch of up/project, so it waits for nobody'
+handoff() { "$root/tools/review-pr.sh" handoff 9 --repo up/project >"$tmp/handoff" 2>"$tmp/output"; }
+handoff
+grep -Fq 'pull/1 goes first' "$tmp/output" && grep -Fxq '  list.ts' "$tmp/output" && grep -Fq 'settle this before the review' "$tmp/output"
+grep -Fq 'Initial independent review of abcdef1234567' "$tmp/handoff"
+BASE=parent handoff
+[ ! -s "$tmp/output" ]
+DOWN_AT='pulls?state=open' handoff
+grep -Fq 'could not tell whether another pull request goes first' "$tmp/output"
+PR=x order 2 'must be a pull request number'
+git checkout -q mine
+
 reviews 9 09:30 'no blocking findings'
 order 0 ''
 reviews 9 10:30 'no blocking findings'
@@ -185,4 +234,4 @@ done
 rm "$tmp/bin/git"
 hash -r
 
-echo 'PASS merge-order names the conflicting pull requests that were reviewed clean first, and only those that can merge'
+echo 'PASS merge-order names the conflicting pull requests that were reviewed clean first, those that can merge, and only warns of a draft that stands still'

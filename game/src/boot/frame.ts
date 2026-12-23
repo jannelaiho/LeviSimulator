@@ -128,7 +128,7 @@ export class FrameLoop {
     const { state } = run;
     const paused = !run.playing || help.isOpen || map.isOpen;
     const live = !run.playing && host.worldLive();
-    if (run.playing) worldClock.sync(state, net.remotes.serverNow(), net.client.isOnline);
+    if (run.playing) worldClock.sync(state, net.remotes.serverNow(), net.client.isOnline, net.id.online);
     host.get("events").rules.setShift(worldClock.dayShift);
     const p = state.player;
     const fi = this.frameInfo;
@@ -214,7 +214,7 @@ export class FrameLoop {
     keys.tick(state, performance.now() / 1000, this.frameStart);
     if (n > 0) brawl.afterStep();
     if (n > 0) host.get("events").tick(state, n * TICK, commands);
-    // seated on a bench or a planter rim, passers-by do not shove the sitter out of the seat's own solid; a
+    // seated on a bench or a planter rim, passers-by do not shove the sitter out of the seat's own solid
     if (n > 0 && !host.get("ride").riding && !host.get("join").busy && !climbBusy(state)) {
       const shoved = npcs.pushPlayer(p, n * TICK, this.pushCollide, !p.bench);
       if (shoved && p.bench) p.bench = null;

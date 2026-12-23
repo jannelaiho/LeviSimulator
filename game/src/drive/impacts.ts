@@ -27,6 +27,7 @@ import { currentVehicle, driveOf, registerImpact, VEHICLE_SPECS } from "../sim/v
 import { brawlState } from "../sim/brawl";
 import type { SkierHit } from "../npc/skiers";
 import { toast } from "../sim/state";
+import { deed } from "../sim/deeds";
 import { audio } from "../audio";
 import type { Net } from "../net";
 import { HIT_CAR, HIT_SKI, mountFromWire } from "../net/protocol";
@@ -44,6 +45,14 @@ import { sledSim } from "../sledhill/simHook";
 import { hangsFrom, ridesTogether } from "../tow/rope";
 import { onXc } from "../sim/xc";
 import { GETUP_GRACE_S, levelWithVehicle, mayHitAgain, playerDown } from "./trafficHit";
+
+declare module "../sim/deeds" {
+  interface Deeds {
+    bus: true;
+    groomer: true;
+    runover: true;
+  }
+}
 
 export interface ImpactDeps {
   scene: THREE.Scene;
@@ -97,13 +106,15 @@ const PROP_POW: Record<KnockKind, string[]> = {
   heater: ["PLINK!", "BOINK!"],
   lamp: ["KLONK!", "TIMBERRR!", "BZZT!"],
 };
+const SKI_BUS = 2,
+  GROOMER = 5;
 const TRAFFIC_TEXT: Record<number, string> = {
   0: "A local in a rusty estate car flattens you. He waves. Apologetically. Ish.",
   1: "A taxi runs you over. The meter was running. It still is.",
-  2: "You got hit by the ski bus. Technically you're on it now.",
+  [SKI_BUS]: "You got hit by the ski bus. Technically you're on it now.",
   3: "A snowmobile runs you over. Two-stroke smoke and humiliation.",
   4: "The snowplough buries you in a perfect windrow. Very efficient.",
-  5: "A piste groomer rolls over you. You're now corduroy.",
+  [GROOMER]: "A piste groomer rolls over you. You're now corduroy.",
   6: 'The poliisi van knocks you over. "Oho. Sorry. …Are you drunk?"',
 };
 const LONE_CAR = ["A parked car comes sliding at you. Nobody at the wheel. You lose.", "Hit by a parked car. Parked! Explain that to the insurance."];
@@ -312,9 +323,9 @@ export class Impacts {
     this.yard.mute = 0.6;
     return skiCrashSim(s, into, vx, vz, person);
   }
-  private flattened(s: SimState, w: SimWorld, vx: number, vz: number, text?: string): void {
+  private flattened(s: SimState, w: SimWorld, vx: number, vz: number, text?: string): boolean {
     this.yard.mute = 0.6;
-    flattenedSim(s, w, vx, vz, text);
+    return flattenedSim(s, w, vx, vz, text);
   }
 
   private recently(o: object, sec: number): boolean {
@@ -1001,7 +1012,10 @@ export class Impacts {
     let vx = cfx * v * 0.9 + -cfz * sgn * 2.5,
       vz = cfz * v * 0.9 + cfx * sgn * 2.5;
     if (!Number.isFinite(vx) || !Number.isFinite(vz)) vx = vz = 0;
-    this.flattened(s, this.d.simWorld, vx, vz, TRAFFIC_TEXT[c.type] ?? undefined);
+    if (this.flattened(s, this.d.simWorld, vx, vz, TRAFFIC_TEXT[c.type] ?? undefined)) {
+      if (c.type === SKI_BUS) deed(s, "bus");
+      else if (c.type === GROOMER) deed(s, "groomer");
+    }
     this.d.npcs.pow(pick(CAR_POW), p.x, p.y + 1.4, p.z, true);
     audio.play("thump", p, { gain: 1 });
     audio.play("horn", { x: c.x, y: Number.isFinite(c.y) ? c.y : p.y, z: c.z }, { gain: 0.6 });
@@ -1363,9 +1377,10 @@ export class Impacts {
       this.stats.staggered++;
       return;
     }
-    if (kind === HIT_CAR)
-      this.flattened(s, this.d.simWorld, dx * (4 + v * 0.6), dz * (4 + v * 0.6), `${nick} ran you over! You do a lovely triple axel into the snow.`);
-    else if (this.ridingNick(nick))
+    if (kind === HIT_CAR) {
+      const line = `${nick} ran you over! You do a lovely triple axel into the snow.`;
+      if (this.flattened(s, this.d.simWorld, dx * (4 + v * 0.6), dz * (4 + v * 0.6), line)) deed(s, "runover");
+    } else if (this.ridingNick(nick))
       this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} rode you down on a reindeer. Hoofprints on your jacket.`);
     else this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} skied into you. Yard sale for two!`);
     this.d.npcs.pow(kind === HIT_CAR ? pick(CAR_POW) : pick(SKI_POW), p.x, p.y + 1.4, p.z, true);

@@ -4,6 +4,7 @@ const PI = Math.PI;
 const H_PI = PI / 2;
 import { faceCounters } from "./counterFaces";
 import { arena } from "./arena";
+import { giveElbowRoom } from "./elbowRoom";
 import { dressVenue } from "./venueLook";
 import { venueStyle } from "../sim/venueStyle";
 import { isLunchPlace } from "../peasoup/rules";
@@ -35,6 +36,7 @@ export function makeLayout(inp: LayoutInput): InteriorLayout {
   const lay = makeLayoutKind({ ...inp, style });
   lay.style = style;
   faceCounters(lay);
+  giveElbowRoom(lay);
   dressVenue(lay);
   return lay;
 }
@@ -1004,7 +1006,7 @@ function shop(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
   const doorX = W / 2 - 2.0;
   exitDoor(l, doorX, D, 1.8, "#9ab8c8");
   const ckx = doorX - 2.8;
-  l.prop("checkout", ckx, D / 2 - 2.2, { yaw: FACE.east });
+  l.prop("checkout", ckx, D / 2 - 2.2);
   l.solid(ckx, D / 2 - 2.2, 0.8, 2.0);
   l.point("counter", ckx + 0.9, D / 2 - 2.2, 1.2, "Pay at the checkout");
   l.spot(ckx - 0.7, D / 2 - 2.0, -H_PI, "staff", 0, "cashier", { outfit: "staff" });

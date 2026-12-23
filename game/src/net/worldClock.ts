@@ -15,6 +15,7 @@ export class WorldClock {
   readonly timeScale = TIME_SCALE;
   private skyLag = 0;
   private shared = false;
+  private trip: SimState | null = null;
   dayShift = 0;
 
   world(serverNow: number, online: boolean): number | null {
@@ -23,11 +24,17 @@ export class WorldClock {
     return worldMinutes(serverNow + this.debugOffsetMs);
   }
 
-  sync(s: SimState, serverNow: number, online: boolean): void {
+  /**
+   * `wanted`: the player has not chosen to play alone. Until the connection is back the trip then stays on the room's day and
+   * its clock stays shared, so no sleep can skip hours that the room would take back.
+   */
+  sync(s: SimState, serverNow: number, online: boolean, wanted = online): void {
     const w = this.world(serverNow, online);
     if (w === null) {
-      s.clockShared = false;
       this.shared = false;
+      if (wanted && s === this.trip) return;
+      this.trip = null;
+      s.clockShared = false;
       this.dayShift = 0;
       return;
     }
@@ -52,6 +59,7 @@ export class WorldClock {
     }
     s.clockShared = true;
     this.shared = true;
+    this.trip = s;
     this.dayShift = Math.round((w - s.time) / 1440);
   }
 

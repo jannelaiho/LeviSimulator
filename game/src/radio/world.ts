@@ -66,6 +66,7 @@ const resultLog: { what: string; value: string; who: string }[] = [];
 const lostLog: string[] = [];
 let lastReason = "";
 let lastCrashes = -1;
+let lastTime = -Infinity;
 let lastFlip = false;
 let scoreHooked = false;
 let wrapped: ((m: unknown[]) => void) | null = null;
@@ -114,7 +115,12 @@ const push = <T>(a: T[], x: T, n = 6) => {
   if (a.length > n) a.length = n;
 };
 
+/** A minute back is only the shared clock being corrected. */
+const CLOCK_NUDGE = 1;
+
 export function watch(w: RadioWiring, s: SimState): void {
+  if (s.time < lastTime - CLOCK_NUDGE) crashLog.length = crimeLog.length = 0;
+  lastTime = s.time;
   if (!scoreHooked) {
     scoreHooked = true;
     onScore((r) => {
@@ -191,8 +197,6 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
     const pal = paletteFor(st, v.name, v.id);
     bars.push({ name: v.name, style: st, open: `${String(pal?.open[0] ?? 12).padStart(2, "0")}:00` });
   }
-  // joining a room can set the clock back past the event
-  const ago = (t: number) => (t > now ? Infinity : now - t);
   const st = (() => {
     try {
       return w.npcs?.stats();
@@ -200,7 +204,7 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
       return undefined;
     }
   })();
-  const crimes = crimeLog.map((c) => ({ what: c.what, who: c.who, ago: ago(c.t) }));
+  const crimes = crimeLog.map((c) => ({ what: c.what, who: c.who, ago: now - c.t }));
   const rm = w.net?.remotes?.map;
   if (rm)
     for (const rp of rm.values()) {
@@ -235,7 +239,7 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
     events,
     surprises: surpriseNews([...yesterday, ...plan], now, doneEncounters),
     auroraLine: plan.length ? auroraForecast(plan) : "",
-    crashes: crashLog.map((c) => ({ what: c.what, who: c.who, ago: ago(c.t) })),
+    crashes: crashLog.map((c) => ({ what: c.what, who: c.who, ago: now - c.t })),
     crimes,
     reindeer: st?.reindeer ?? 0,
     deerHits: w.npcs?.deerCrash?.hits ?? 0,

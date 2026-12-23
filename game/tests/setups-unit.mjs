@@ -105,6 +105,18 @@ S.traffic(-5, 6, 0.3);
 S.traffic(null);
 ok(posed[0].x === -5 && posed[0].z === 6 && posed[0].yaw === 0.3 && posed[1] === null, "traffic: places the picture car and takes it away");
 ok(S.postSheet() === true && revealed === 1, "postSheet offers a photo and shows the sheet");
+let shown = true;
+let refusal = null;
+let posted = 0;
+const sheet = {
+  classList: { contains: () => shown },
+  querySelector: (q) => (q === ".st.bad" ? refusal && { textContent: refusal } : { click: () => (posted++, (shown = !!refusal)) }),
+};
+globalThis.document.querySelector = (q) => (q === ".fg-sheet" ? sheet : null);
+ok((await S.post("hei")) === true && posted === 1, "post presses Post and waits for the sheet to close");
+shown = true;
+refusal = "One post every 30 s";
+ok((await S.post("hei")) === refusal, "post hands back why the server refused");
 pushed.length = 0;
 ok(typeof (await S.interior("nope")) === "string", "interior: an unknown venue is refused");
 ok((await S.interior("v1", "bar")) === true && entered[0] === "v1", "interior: walks in and stands on the point");

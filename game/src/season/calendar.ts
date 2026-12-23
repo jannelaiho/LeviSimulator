@@ -90,9 +90,15 @@ export function meltCover(mo: number, d: number): number {
   return MELT[MELT.length - 1][1];
 }
 
-export function realNewYear(ms: number): boolean {
-  const p = helsinkiParts(ms);
-  return (p.mo === 12 && p.d === 31 && p.h === 23 && p.mi >= 50) || (p.mo === 1 && p.d === 1 && p.h === 0 && p.mi < 20);
+const MINUTE_MS = 60_000;
+
+/** When the year changes in Finland, for a time from ten minutes before it to twenty after, else null. */
+export function newYearNear(ms: number): number | null {
+  const { mo, d, h, mi } = helsinkiParts(ms);
+  const before = mo === 12 && d === 31 && h === 23 && mi >= 50;
+  const after = mo === 1 && d === 1 && h === 0 && mi < 20;
+  if (!before && !after) return null;
+  return (Math.floor(ms / MINUTE_MS) + (before ? 60 - mi : -mi)) * MINUTE_MS;
 }
 
 const THURSDAY = 4;

@@ -45,6 +45,7 @@ import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
 import { TOUCH } from "../ui/device";
 import { prefs } from "../ui/prefs";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
 export interface DriveDeps {
   scene: THREE.Scene;
@@ -1290,10 +1291,6 @@ function rideName(kind: VehicleKind): string {
         : kind === "police"
           ? "poliisi van"
           : kind;
-}
-
-function esc(s: string): string {
-  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
 
 function makeBrush(): THREE.Group {

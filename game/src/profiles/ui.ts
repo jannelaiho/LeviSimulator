@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../ui/escapeHtml";
 import "./profiles.css";
 import { nameTrouble, NICK_MAX } from "../net/protocol";
 import { showCloudKey } from "../cloudsave/proto";
@@ -31,7 +32,6 @@ import {
 } from "./look";
 import type { LookPreview } from "./preview";
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const LOOK_NUMBER_KEYS = [
   "height",
   "build",

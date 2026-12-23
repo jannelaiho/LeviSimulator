@@ -17,7 +17,7 @@ import { RESCUE_QID } from "./proto";
 import { newStoodStill } from "../net/stoodStill";
 import { artMaterial } from "../art/hooks";
 import { hangsFrom } from "../tow/rope";
-import { onTilted, type Placed } from "../player/sledSeat";
+import { onTilted, type Placed } from "../player/vehicleSeat";
 
 declare module "../sim/deeds" {
   interface Deeds {

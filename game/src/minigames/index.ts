@@ -1,7 +1,7 @@
 import { lookDelta } from "../ui/prefs";
 import * as THREE from "three";
 import type { Avatar } from "../player/avatar";
-import { emoteToBits, GAME_EMOTE } from "../player/emotes";
+import { emoteToBits } from "../player/emotes";
 import type { Net } from "../net";
 import type { SimState } from "../sim";
 import type { MgCtx, Minigame } from "./common";
@@ -17,9 +17,10 @@ export class Minigames {
   constructor(private c: MgCtx & { avatar: Avatar; net?: Net }) {
     const prev = c.avatar.emote;
     c.avatar.emote = (t, mode, time) => {
-      const g = this.current;
-      if (g && mode === "walk") {
-        const r = g.pose(t, time);
+      const g = mode === "walk" ? this.current : null;
+      c.avatar.hold.tool = g?.tool ?? 0;
+      if (g) {
+        const r = g.pose(t, time, c.avatar.look);
         if (r != null) return r;
       }
       return prev ? prev(t, mode, time) : null;
@@ -27,7 +28,7 @@ export class Minigames {
     const net = c.net;
     if (net) {
       const prevBits = net.emoteBits;
-      net.emoteBits = () => (this.current ? emoteToBits(GAME_EMOTE) : (prevBits?.() ?? 0));
+      net.emoteBits = () => (this.current?.emote ? emoteToBits(this.current.emote) : (prevBits?.() ?? 0));
     }
     c.npcs.extras.push((x) => {
       this.cam.set(x.px, x.py, x.pz);

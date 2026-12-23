@@ -7,6 +7,8 @@ import { newPose, type CharacterBatch, type Look, type Pose } from "../../../../
 import { idlePose } from "../../../../game/src/npc/anim";
 import { makeLook } from "../../../../game/src/npc/look";
 import { Rng } from "../../../../game/src/npc/rng";
+import { MOLKKY_EMOTE, MOLKKY_SWING_S, molkkyAimPose, molkkyThrowPose } from "../../../../game/src/minigames/poses";
+import { TOOL } from "../../../../game/src/npc/loads";
 import { CANVAS_TEXT_PX, clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "../../../../game/src/minigames/common";
 import { aimMul } from "../../../../game/src/sim/progress";
 import { addThinPole } from "../../../../game/src/world/thinSolids";
@@ -969,22 +971,24 @@ export class Molkky implements Minigame {
     }
   }
 
+  private get aiming(): boolean {
+    return this.active && this.phase === "aim";
+  }
+
+  get emote(): number {
+    return this.aiming ? MOLKKY_EMOTE : 0;
+  }
+
+  get tool(): number {
+    return this.aiming ? TOOL.molkkyStick : 0;
+  }
+
   pose(t: Pose, time: number): number | null {
     if (!this.active || this.phase === "pick") return null;
-    idlePose(t, time, 2, 0.5);
+    if (this.phase === "aim") return molkkyAimPose(t, time, 2, this.power);
     const a = this.throwAnim;
-    if (this.phase === "aim") {
-      t.shR = -0.25 + Math.sin(time * 2) * 0.05;
-      t.elbowR = 0.2;
-      t.torsoPitch = 0.12;
-      t.kneeL = t.kneeR = 0.18;
-    } else if (a >= 0 && a < 0.7) {
-      const k = a / 0.7;
-      t.shR = k < 0.3 ? -0.25 - k * 2.5 : -1 + (k - 0.3) * 5.5;
-      t.elbowR = 0.15;
-      t.torsoPitch = 0.2;
-      t.kneeL = t.kneeR = 0.25;
-    }
+    if (a >= 0 && a < MOLKKY_SWING_S) return molkkyThrowPose(t, time, 2, a);
+    idlePose(t, time, 2, 0.5);
     return 14;
   }
 
@@ -1002,10 +1006,7 @@ export class Molkky implements Minigame {
         x += st.dx * 0.5;
         z += st.dz * 0.5;
         yaw = Math.atan2(-st.dx, -st.dz);
-        const k = clamp(a / 0.6, 0, 1);
-        pose.shR = k < 0.3 ? -0.25 - k * 2.5 : -1 + (k - 0.3) * 4.5;
-        pose.elbowR = 0.15;
-        pose.torsoPitch = 0.2;
+        if (a < MOLKKY_SWING_S) molkkyThrowPose(pose, time, 2 + i, a);
       } else if (this.active) {
         pose.shL = pose.shR = 0.3;
         pose.elbowL = pose.elbowR = 1.6;

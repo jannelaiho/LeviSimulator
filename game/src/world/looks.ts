@@ -210,25 +210,49 @@ export type SignItem = {
   w: number;
   h: number;
   both?: boolean;
+  /** How far the picture sits from the middle, so that it is outside the board behind it. */
+  out?: number;
 };
-export function canvasSigns(items: SignItem[], W = 512): THREE.Mesh {
-  const rowH = items.map((it) => Math.max(16, Math.round((W * it.h) / it.w)));
-  const H = rowH.reduce((a, b) => a + b, 0);
+const MAX_SIGN_H = 2048;
+/** Where each sign's picture is on a shared canvas. Signs drawn alike share one, and a canvas that would be too tall gets narrower. */
+export function signRows(
+  items: Pick<SignItem, "draw" | "w" | "h">[],
+  width: number,
+): { W: number; H: number; rows: { y: number; h: number; first: boolean }[] } {
+  for (let W = width; ; W = Math.floor(W * 0.9)) {
+    const seen = new Map<SignItem["draw"], { y: number; h: number }>();
+    let H = 0;
+    const rows = items.map(({ draw, w, h }) => {
+      const tall = Math.max(16, Math.round((W * h) / w));
+      const had = seen.get(draw);
+      if (had?.h === tall) return { ...had, first: false };
+      const row = { y: H, h: tall };
+      seen.set(draw, row);
+      H += tall;
+      return { ...row, first: true };
+    });
+    if (H <= MAX_SIGN_H || W < 32) return { W, H, rows };
+  }
+}
+export function canvasSigns(items: SignItem[], width = 512): THREE.Mesh {
+  const { W, H, rows } = signRows(items, width);
   const cv = document.createElement("canvas");
   cv.width = W;
-  cv.height = Math.min(2048, H);
+  cv.height = H;
   const g = cv.getContext("2d")!;
   const pos: number[] = [],
     uv: number[] = [],
     idx: number[] = [];
-  let y0 = 0;
   items.forEach((it, k) => {
-    g.save();
-    g.translate(0, y0);
-    it.draw(g, W, rowH[k]);
-    g.restore();
-    const v0 = 1 - (y0 + rowH[k]) / cv.height,
-      v1 = 1 - y0 / cv.height;
+    const row = rows[k];
+    if (row.first) {
+      g.save();
+      g.translate(0, row.y);
+      it.draw(g, W, row.h);
+      g.restore();
+    }
+    const v0 = 1 - (row.y + row.h) / H,
+      v1 = 1 - row.y / H;
     const c = Math.cos(it.yaw),
       s = Math.sin(it.yaw);
     for (const side of it.both ? [1, -1] : [1]) {
@@ -241,13 +265,12 @@ export function canvasSigns(items: SignItem[], W = 512): THREE.Mesh {
       ]) {
         const X = lx * it.w * side,
           Y = ly * it.h,
-          Z = 0.02 * side;
+          Z = (it.out ?? 0.02) * side;
         pos.push(it.x + X * c + Z * s, it.y + Y, it.z - X * s + Z * c);
       }
       uv.push(0, v0, 1, v0, 1, v1, 0, v1);
       idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
-    y0 += rowH[k];
   });
   let cx = 0,
     cy = 0,
@@ -362,11 +385,11 @@ export function coreArcade(c: LookCtx): void {
   for (let s = s0 + 1.5; s < s1; s += 3) c.glow.add(F.ax + F.ux * s + F.nx * 2.5, F.az + F.uz * s + F.nz * 2.5, 3.5, 0.3);
 }
 
-export function hangingBracket(c: LookCtx): { x: number; y: number; z: number; yaw: number } | null {
+export function hangingBracket(c: LookCtx, up: number): { x: number; y: number; z: number; yaw: number } | null {
   if (c.doorEdge < 0) return null;
   const F = frameOf(c.pts, c.doorEdge);
   const s = c.doorS + (c.doorS + 2.2 < F.len - 0.4 ? 1.9 : -1.9);
-  const y = c.doorY + 3.55;
+  const y = c.doorY + up;
   const bracket = new Proto([
     { geo: box(0.05, 0.05, 1.15, 0, 0.42, 0.58), color: LOOK.fascia },
     { geo: rod(new THREE.Vector3(0, -0.1, 0.02), new THREE.Vector3(0, 0.4, 0.9), 0.022, 4), color: LOOK.fascia },
@@ -477,8 +500,8 @@ export function zeroPoint(c: LookCtx): void {
   }
   const bs2 = 2.5 * w;
   c.D.add(c.balcony(LOOK.white), place(F.ax + F.ux * bs2, c.ground + 3.45, F.az + F.uz * bs2, yawOf(F), 2.2, 1, 1.1, m4));
-  const sx = F.ax + F.ux * 1.5 * w + F.nx * 0.1,
-    sz = F.az + F.uz * 1.5 * w + F.nz * 0.1;
+  const sx = F.ax + F.ux * 1.5 * w + F.nx * 0.2,
+    sz = F.az + F.uz * 1.5 * w + F.nz * 0.2;
   c.addSign(
     canvasSigns([
       {
@@ -501,7 +524,7 @@ export function zeroPoint(c: LookCtx): void {
         },
         px: 0,
         x: sx,
-        y: c.ground + 5.6,
+        y: c.ground + 6.3,
         z: sz,
         yaw: yawOf(F),
         w: 7.5,
@@ -807,8 +830,9 @@ export function oldPals(c: LookCtx): void {
     w: 0.9,
     h: 0.6,
     both: true,
+    out: 0.09,
   });
-  c.D.add(new Proto([{ geo: box(0.16, 0.66, 0.96, 0, 0, 0), color: black }]), place(bx, yb + 4.1, bz, Math.atan2(D0.nx, D0.nz) + Math.PI / 2, 1, 1, 1, m4));
+  c.D.add(new Proto([{ geo: box(0.16, 0.66, 0.96, 0, 0, 0), color: black }]), place(bx, yb + 4.1, bz, Math.atan2(D0.nx, D0.nz), 1, 1, 1, m4));
   c.addSign(canvasSigns(items));
   let gi = -1,
     gl = 0;
@@ -908,8 +932,8 @@ export function iihku(c: LookCtx): void {
   const name = (c.venue?.name ?? "Bar Iihku").replace(/^Bar\s+/i, "").toUpperCase();
   c.addSign(
     canvasSigns([
-      { draw: lettering("BAR", "#ffffff", "#141414", null), px: 0, x: X(s - 1.9, 2.42), y: y + 3.75, z: Z(s - 1.9, 2.42), yaw, w: 1.0, h: 0.55 },
-      { draw: lettering(name, "#ffffff", null, "#e8f0ff"), px: 0, x: X(s - 0.3, 2.43), y: y + 3.15, z: Z(s - 0.3, 2.43), yaw, w: 2.4, h: 0.42 },
+      { draw: lettering("BAR", "#ffffff", "#141414", null), px: 0, x: X(s - 0.3, 2.42), y: y + 3.75, z: Z(s - 0.3, 2.42), yaw, w: 1.0, h: 0.55 },
+      { draw: lettering(name, "#ffffff", "#141414", "#e8f0ff"), px: 0, x: X(s - 0.3, 2.43), y: y + 3.15, z: Z(s - 0.3, 2.43), yaw, w: 2.4, h: 0.42 },
       {
         draw: (g, w, h) => {
           g.fillStyle = "#121212";
@@ -966,6 +990,7 @@ export function hotelBlade(c: LookCtx): void {
           g.save();
           g.translate(w / 2, h / 2);
           g.rotate(-Math.PI / 2);
+          g.translate(-h / 2, -w / 2);
           lettering(name, "#ffffff", null, "#bcd4ff")(g as CanvasRenderingContext2D, h, w);
           g.restore();
         },
@@ -977,6 +1002,7 @@ export function hotelBlade(c: LookCtx): void {
         w: 0.85,
         h: H,
         both: true,
+        out: 0.07,
       },
     ]),
   );

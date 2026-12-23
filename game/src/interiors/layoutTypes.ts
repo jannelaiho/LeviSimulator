@@ -101,7 +101,8 @@ export type PointKind =
   | "whiteboard"
   | "flipchart"
   | "speakerphone"
-  | "pulla";
+  | "pulla"
+  | "knots";
 
 export interface Point {
   kind: PointKind;

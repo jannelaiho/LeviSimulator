@@ -60,14 +60,16 @@ grep -Fq -- 'is not a "type: summary" commit subject' "$tmp/out"
 down() { echo 0 >"$DOWN_COUNT"; }
 unpushed() { [[ -z $(git ls-remote "$REMOTE" refs/heads/feature) ]] || { echo 'FAIL pushed after a failed read' >&2; exit 1; }; }
 down; DOWN=99 DOWN_AT=issues/7 run 2 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
-grep -Fq 'open-pr: GitHub was down: could not read issue #7' "$tmp/out" && ! grep -Fq 'does not exist' "$tmp/out"
+grep -Fq 'open-pr: GitHub was down: could not read issue #7' "$tmp/out"
+! grep -Fq 'does not exist' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL an outage was called a missing issue' >&2; exit 1; }
 unpushed
 down; DOWN=99 DOWN_AT=issues/7 DOWN_WITH='Not Found (HTTP 404)' run 2 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
 grep -Fq 'issue #7 does not exist in o/r' "$tmp/out"
 unpushed
 down
-! DOWN=99 DOWN_AT='{owner}/{repo}' "$root/tools/open-pr.sh" --confirm --title 'feat: a change' --body-file "$tmp/body.md" --issue 7 >"$tmp/out" 2>&1
-grep -Fq 'role: GitHub was down: could not read the canonical repository' "$tmp/out" && ! grep -Fq 'git remotes' "$tmp/out"
+! DOWN=99 DOWN_AT='{owner}/{repo}' "$root/tools/open-pr.sh" --confirm --title 'feat: a change' --body-file "$tmp/body.md" --issue 7 >"$tmp/out" 2>&1 || { echo 'FAIL opened without knowing the canonical repository' >&2; exit 1; }
+grep -Fq 'role: GitHub was down: could not read the canonical repository' "$tmp/out"
+! grep -Fq 'git remotes' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL an outage was blamed on the git remotes' >&2; exit 1; }
 unpushed
 
 down; DOWN=2 DOWN_AT=issues/7 run 0 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
@@ -104,7 +106,7 @@ export EXISTING="{\"number\":5,\"html_url\":\"u\",\"head\":{\"sha\":\"$(git rev-
 printf '%s\n' '## What changed' 'Better words.' '- [ ] `npm run test:pr` passed' >"$tmp/body.md"
 run 0 --body-file "$tmp/body.md"
 [[ $(head -n 1 "$POSTED") = 'Closes #7' ]] || { cat "$POSTED" >&2; echo 'FAIL the rewritten body lost its issue line' >&2; exit 1; }
-! grep -Fq 'warning' "$tmp/out"
+! grep -Fq 'warning' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL an unexpected warning' >&2; exit 1; }
 
 # A body that brings its own issue lines keeps them, once, below the attribution.
 printf '%s\n' '_Requested by **Someone**_' '' 'Closes #8' 'Related to #9' '' 'Text.' >"$tmp/body.md"
@@ -266,9 +268,9 @@ git -C "$REMOTE" update-ref refs/pull/6/head "$(git rev-parse HEAD)"
 printf 'more\n' >>file.txt && g commit -qam 'fix: more'
 run 0 --no-rebase
 grep -Fq 'pull request 6 (fix: other) also changes: ' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL the other pull request is not named' >&2; exit 1; }
-! grep -Fq 'warning' "$tmp/out"
+! grep -Fq 'warning' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL an unexpected warning' >&2; exit 1; }
 run 0 --no-rebase
-! grep -Fq 'also changes' "$tmp/out"
+! grep -Fq 'also changes' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL the other pull request is named again without a push' >&2; exit 1; }
 
 # A reviewed pull request that conflicts is named without failing, from a folder below the root and through a relative path too;
 # also when the branch was pushed by hand before it is opened, and not when the run only took main in.
@@ -299,7 +301,7 @@ git -C "$REMOTE" update-ref -d refs/pull/6/head
 printf 'and more\n' >>file.txt && g commit -qam 'fix: even more'
 run 0 --no-rebase
 grep -Fq 'shared-files: GitHub has no head for pull request 6, so it is left out' "$tmp/out"
-! grep -Fq 'could not tell' "$tmp/out"
+! grep -Fq 'could not tell' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL a missing head was called an outage' >&2; exit 1; }
 
 # A branch whose remote copy went away with its merge starts again under the same name, though the checkout still tracks the old one.
 rm game/node_modules/.bin

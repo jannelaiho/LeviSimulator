@@ -73,12 +73,12 @@ done
 LOST=1 follow 0 'unlabel comment' 'Not merged:' 3
 # A merge is never called "not merged" because its state could not be read.
 DOWN=6 DOWN_AT='pulls/7' MERGED=true follow 0 "$started unlabel comment" 'Merge state unknown: GitHub was down' 2
-! grep -Fq 'Not merged' "$COMMENT"
+! grep -Fq 'Not merged' "$COMMENT" || { echo 'FAIL merge-followup said "Not merged" without knowing it' >&2; exit 1; }
 # One workflow that does not start does not hold back the others, and the run says so.
 DOWN=99 DOWN_AT='run preview.yml' follow 2 'draft-release.yml main-check.yml' '' 0
 grep -Fq 'could not start preview.yml' "$tmp/output"
 DOWN=9 DOWN_AT='pulls/7' DOWN_WITH='Forbidden (HTTP 403)' follow 0 "$started unlabel comment" 'Merge state unknown: GitHub refused to say' 2
-! grep -Fq 'GitHub was down' "$COMMENT"
+! grep -Fq 'GitHub was down' "$COMMENT" || { echo 'FAIL merge-followup called a refusal an outage' >&2; exit 1; }
 # What could not be done turns the run red.
 DOWN=99 DOWN_AT='-X DELETE' follow 2 'comment' 'Not merged' 3
 DOWN=99 DOWN_AT='-f body=' follow 2 'unlabel' '' 3

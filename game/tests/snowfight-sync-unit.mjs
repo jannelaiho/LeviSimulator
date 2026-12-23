@@ -187,12 +187,22 @@ const start = () => {
   const [, b] = start();
   let paid = 0;
   b.fight.onResult = () => paid++;
-  now = b.fight.endT(only(b)) + 300;
+  now = b.fight.endT(only(b));
+  run(0.3);
   b.paused = true;
   run(12);
   b.paused = false;
   run(1);
   ok(paid === 1 && b.fight.matches.size === 0, "who opens the map right at the end is still paid, once");
+  fresh();
+}
+{
+  const [, b] = start();
+  let paid = 0;
+  b.fight.onResult = () => paid++;
+  now = b.fight.endT(only(b)) + 60_000;
+  run(1);
+  ok(paid === 0 && b.fight.matches.size === 0, "a fight that was never seen to end, as when the clock jumps, pays nothing");
   fresh();
 }
 {

@@ -91,6 +91,8 @@ export interface Match {
   plans: Map<number, Seg[]>;
   spawned: Set<string>;
   ended: boolean;
+  /** over, and waiting for the last hits */
+  settling: boolean;
   dirty: boolean;
   replayT: number;
   looks: Look[];
@@ -276,6 +278,7 @@ export class Fight {
       plans: new Map(),
       spawned: new Set(),
       ended: false,
+      settling: false,
       dirty: true,
       replayT: 0,
       looks,
@@ -773,7 +776,7 @@ export class Fight {
     for (const [key, m] of this.matches) {
       const ph = this.phase(m, now);
       if (ph === "gone") {
-        if (!m.ended && this.joined === key) this.finish(m, now);
+        if (m.settling && !m.ended && this.joined === key) this.finish(m, now);
         this.walkOff(m);
         this.matches.delete(key);
         if (this.joined === key) this.joined = 0;
@@ -781,6 +784,7 @@ export class Fight {
       }
       if (m.dirty || now - m.replayT > 250) this.replay(m, now);
       this.spawnThrows(m, now);
+      if (ph === "result") m.settling = true;
       if (ph === "result" && !m.ended && now - this.endT(m) >= SETTLE_MS) {
         this.finish(m, now);
       }

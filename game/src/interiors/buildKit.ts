@@ -50,7 +50,7 @@ export interface Ctx {
 }
 
 export function plane(
-  c: Ctx,
+  c: Pick<Ctx, "root" | "textures" | "materials" | "geos">,
   map: THREE.Texture,
   x: number,
   y: number,

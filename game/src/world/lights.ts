@@ -21,7 +21,7 @@ export interface LightSource {
   highNightScale?: number;
 }
 
-/** The pools of lamps with their own power, of floodlights and of fires are wide, so a coarse map holds them. */
+/** A coarse map holds these wide pools. Shaders that read a blurred level of it pick the level by the size of the map. */
 const OWN_POWER_RES = 1024;
 
 export interface GlowUniforms {

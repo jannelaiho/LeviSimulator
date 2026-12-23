@@ -199,10 +199,11 @@ run(1);
 ok(shown().length === 0, "and then the air is clear");
 burst.spawn(10, 20, 0.45, 0, 0, 3.6);
 ok(run(1.1) < 3, "lumps from a hit high on a wall fall on towards the ground");
-ok(
-  shown().every((p) => !p.crumb || p.s.scale.x < p.size * 0.5),
-  "and are gone little by little",
-);
+run(1);
+burst.spawn(10, 20, 0.45, 0, 0, 9);
+run(1.1);
+const falling = shown().filter((p) => p.crumb);
+ok(falling.length > 0 && falling.every((p) => p.s.scale.x < p.size * 0.5), "from very high they are gone little by little");
 run(1);
 burst.smoke(10, 3.6, 20, 0.12);
 ok(shown().length === 3 && shown().every((p) => !p.crumb), "a gun smokes without lumps of snow");

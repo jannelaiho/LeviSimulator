@@ -40,7 +40,7 @@ import type { Avatar } from "./avatar";
 import type { StrikeHooks, StrikeInfo } from "./brawl";
 import { crimeSpots, type CrimeSpots, type Spot, type WeaponSpot } from "./crimeSpots";
 import { MoneyPopups, WeaponView, restAt, weaponModel } from "./weaponView";
-import { placeThrown } from "./throwProps";
+import { THROW_AIM, placeThrown } from "./throwProps";
 import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
@@ -477,6 +477,7 @@ export class CrimeGlue implements StrikeHooks {
     const from = this.view.handPos(new THREE.Vector3(), this.o.avatar.renderedYaw);
     from.y = Math.max(from.y, p.y + 1.5);
     if (w === "snowball" && this.snowballThrow?.(s, from, yaw)) return;
+    this.net?.sendThrow(THROW_AIM, from.x, from.y, from.z, -Math.sin(yaw), 0, -Math.cos(yaw));
     const best = this.aimAssist(p.x, p.z, yaw, null);
     this.view.throwFrom(w, from, yaw, best);
     audio.play("whoosh", null, { gain: 0.5, pitch: w === "snowball" ? 1.3 : 1 });
@@ -1127,7 +1128,9 @@ export class CrimeGlue implements StrikeHooks {
         this.view.updateOther(pid, h.id, h.x, h.y, h.z, h.yaw, r.drawnPose, r.look, V2);
         this.view.updateOther(pid, null, 0, 0, 0, 0, r.drawnPose, r.look);
         V2.y = Math.max(V2.y, h.y + 1.5);
-        this.view.throwFrom(h.id, V2, h.aimYaw, this.aimAssist(h.x, h.z, h.aimYaw, this.o.getState().player), true);
+        const yaw = performance.now() - h.thrownAt < 1500 ? h.thrownYaw : h.aimYaw;
+        h.thrownAt = -Infinity;
+        this.view.throwFrom(h.id, V2, yaw, this.aimAssist(h.x, h.z, yaw, this.o.getState().player), true);
         audio.play("whoosh", { x: V2.x, y: V2.y, z: V2.z }, { gain: 0.4, pitch: h.id === "snowball" ? 1.3 : 1 });
       }
     }

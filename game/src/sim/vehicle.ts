@@ -547,6 +547,7 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       v.yaw = c.home.yaw;
       v.vx = v.vz = v.speed = 0;
       v.flip = null;
+      v.sink = v.stuckT = v.offD = 0;
       return;
     }
     case "wakeProp": {

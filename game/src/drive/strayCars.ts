@@ -1,3 +1,4 @@
+import { type HeardPlayers, senderAway, senderNear } from "../net/heard";
 import { PARK_RANGE_CM } from "../net/protocol";
 import type { DriveCommand, DriveState, VehicleState } from "../sim/driveTypes";
 import { canClear } from "../sim/vehicle";
@@ -6,7 +7,10 @@ import { isMoving, VEHICLE_SPECS } from "../sim/vehicleBase";
 const ROAD_M = 4;
 const PATH_M = 6;
 const WALL_M = 1.2;
-const UNSEEN_M = 120;
+const PARKING_M = 10;
+const NEAR_M = 120;
+/** as far as a friend is shown a left car; which way they look is not known */
+const FRIEND_M = 220;
 const HOME_M = 1;
 const BAY_FREE_M = 5;
 
@@ -17,40 +21,60 @@ export interface StrayPlace {
 }
 
 type Spot = { x: number; z: number };
+type Home = Spot & { yaw: number; kind: string };
 
-/** By a footpath or with its side against a house, away from every road for cars. */
-export function outOfPlace(v: Pick<VehicleState, "x" | "z" | "yaw" | "kind">, place: StrayPlace): boolean {
+const PARKED: ReadonlySet<string> = new Set(["car", "van", "pickup", "mound"]);
+const apart = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** By a footpath or with its side against a house, away from every road for cars and from where the village parks. */
+export function outOfPlace(v: Pick<VehicleState, "x" | "z" | "yaw" | "kind">, homes: readonly Home[], place: StrayPlace): boolean {
   if (place.carRoadEdge(v.x, v.z) <= ROAD_M) return false;
   const reach = VEHICLE_SPECS[v.kind].len / 2 - 0.3;
-  for (let k = -1; k <= 1; k++) {
+  let bad = false;
+  for (let k = -1; k <= 1 && !bad; k++) {
     const x = v.x - Math.sin(v.yaw) * reach * k;
     const z = v.z - Math.cos(v.yaw) * reach * k;
-    if (place.pathEdge(x, z) < PATH_M || place.nearBuilding(x, z, WALL_M)) return true;
+    bad = place.pathEdge(x, z) < PATH_M || place.nearBuilding(x, z, WALL_M);
   }
+  return bad && !homes.some((h) => PARKED.has(h.kind) && apart(h, v) < PARKING_M);
+}
+
+/** `shared`: a car that anybody's game may move, so one who is indoors, or not placed yet, may have just left it there. */
+export function friendMaySee(players: HeardPlayers, x: number, z: number, shared: boolean): boolean {
+  for (const id of players.keys()) if (shared ? !senderAway(players, id, x, z, FRIEND_M) : senderNear(players, id, x, z, FRIEND_M)) return true;
   return false;
 }
 
-/** The next car to clear away, when nobody is near enough to see it go or come back to its own place. */
+export interface StrayEyes {
+  /** out of my view */
+  hidden(x: number, z: number): boolean;
+  friendMaySee(x: number, z: number, shared: boolean): boolean;
+  /** a car that my game has not put up yet stands about there */
+  heardAt(x: number, z: number, m: number, but: number): boolean;
+}
+
+/** The next car to clear away, when nobody can see it go or come back to its own place. */
 export function strayToClear(
   d: DriveState,
   me: Spot,
-  homes: readonly { x: number; z: number; yaw: number }[],
+  homes: readonly Home[],
   place: StrayPlace,
-  friendNear: (x: number, z: number, m: number) => boolean,
+  eyes: StrayEyes,
 ): Extract<DriveCommand, { a: "clearStray" }> | null {
-  const unseen = (o: Spot): boolean => Math.hypot(o.x - me.x, o.z - me.z) > UNSEEN_M && !friendNear(o.x, o.z, UNSEEN_M);
+  const unseen = (o: Spot, shared: boolean): boolean => apart(o, me) > NEAR_M && eyes.hidden(o.x, o.z) && !eyes.friendMaySee(o.x, o.z, shared);
   for (const v of d.vehicles) {
-    if (v.leftBy || isMoving(v) || !canClear(v, d) || !unseen(v)) continue;
-    if (v.propId < 0) {
-      if (outOfPlace(v, place)) return { a: "clearStray", id: v.id };
+    const shared = v.propId >= 0;
+    if (v.leftBy || isMoving(v) || !canClear(v, d) || !unseen(v, shared)) continue;
+    if (!shared) {
+      if (outOfPlace(v, homes, place)) return { a: "clearStray", id: v.id };
       continue;
     }
     const home = homes[v.propId];
-    if (!home || Math.hypot(home.x - v.x, home.z - v.z) < HOME_M || !unseen(home)) continue;
+    if (!home || apart(home, v) < HOME_M || !unseen(home, true)) continue;
     // the room hears of a parked car only from somebody about there
-    if (Math.hypot(home.x - me.x, home.z - me.z) * 100 > PARK_RANGE_CM - 1000) continue;
-    if (d.vehicles.some((o) => o !== v && Math.hypot(o.x - home.x, o.z - home.z) < BAY_FREE_M) || !outOfPlace(v, place)) continue;
-    return { a: "clearStray", id: v.id, home: { x: home.x, z: home.z, yaw: home.yaw + Math.PI } };
+    if (apart(home, me) * 100 > PARK_RANGE_CM - 1000) continue;
+    if (d.vehicles.some((o) => o !== v && apart(o, home) < BAY_FREE_M) || eyes.heardAt(home.x, home.z, BAY_FREE_M, v.propId)) continue;
+    if (outOfPlace(v, homes, place)) return { a: "clearStray", id: v.id, home: { x: home.x, z: home.z, yaw: home.yaw + Math.PI } };
   }
   return null;
 }

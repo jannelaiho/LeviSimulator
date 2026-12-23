@@ -1,18 +1,27 @@
+import * as THREE from "three";
 import { defineFeature } from "../features/context";
-import { senderNear } from "../net/heard";
+import { unseen } from "../npc/sight";
 import { driveOf } from "../sim/vehicleBase";
 import { propsRegistry } from "../world/propsRegistry";
-import { strayToClear } from "./strayCars";
+import { friendMaySee, type StrayEyes, strayToClear } from "./strayCars";
 
 const CHECK_S = 2;
+const SEEN_M = 600;
 
 export default defineFeature("straycars", {
-  after: ["net", "leftcars"],
+  after: ["net", "leftcars", "impacts"],
   mount(ctx) {
-    const net = ctx.get("net");
-    const friendNear = (x: number, z: number, m: number): boolean => {
-      for (const id of net.remotes.map.keys()) if (senderNear(net.remotes.map, id, x, z, m)) return true;
-      return false;
+    const { map } = ctx.get("net").remotes;
+    const left = ctx.get("leftcars").others;
+    const sight = { cam: ctx.camera.position, frustum: new THREE.Frustum() };
+    const view = new THREE.Matrix4();
+    const eyes: StrayEyes = {
+      hidden: (x, z) => unseen(sight, x, ctx.world.heightAt(x, z), z, SEEN_M),
+      friendMaySee: (x, z, shared) => friendMaySee(map, x, z, shared),
+      heardAt: (x, z, m, but) => {
+        for (const c of left.values()) if (Math.hypot(c.x - x, c.z - z) < m) return true;
+        return !!ctx.get("impacts").crash.parked?.heardAt(x, z, m, but);
+      },
     };
     let wait = CHECK_S;
     ctx.onFrame("late", (f) => {
@@ -22,7 +31,8 @@ export default defineFeature("straycars", {
       const place = ctx.world.placement;
       const homes = propsRegistry.current?.takeables();
       if (!place || !homes || f.state.interior) return;
-      const cmd = strayToClear(driveOf(f.state), f.state.player, homes, place, friendNear);
+      sight.frustum.setFromProjectionMatrix(view.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse));
+      const cmd = strayToClear(driveOf(f.state), f.state.player, homes, place, eyes);
       if (cmd) ctx.drive.queueDrive(cmd);
     });
   },

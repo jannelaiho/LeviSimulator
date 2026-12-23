@@ -87,6 +87,12 @@ export class ParkedSync {
     net.onParkedAfresh = (mine) => this.afresh(mine);
   }
 
+  /** Whether the room says that another car than this one stands about here, also one my game has not put up yet. */
+  heardAt(x: number, z: number, m: number, but: number): boolean {
+    for (const [id, t] of this.tracks) if (id !== but && t.target && Math.hypot(t.target[1] / 100 - x, t.target[2] / 100 - z) < m) return true;
+    return false;
+  }
+
   private track(propId: number): Track {
     let t = this.tracks.get(propId);
     if (!t) this.tracks.set(propId, (t = { key: "", sentAt: -1, target: null, wakeAt: -1 }));

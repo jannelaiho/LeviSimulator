@@ -30,6 +30,8 @@ export class Reticle {
   private hitG: SVGGElement;
   private hitL: SVGLineElement[] = [];
   private scopeEl: HTMLDivElement;
+  /** the square that labels keep out of */
+  private keep: HTMLDivElement;
   private hitT = 0;
   private hitDur = 0;
   private hitKill = false;
@@ -39,6 +41,7 @@ export class Reticle {
     const st = document.createElement("style");
     st.textContent = `.gun-ret{position:fixed;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:30;opacity:0;transition:opacity .12s}
 .gun-ret svg{position:absolute;left:-200px;top:-200px;width:400px;height:400px;overflow:visible;filter:drop-shadow(0 0 1.2px rgba(0,0,0,.85))}
+.gun-keep{position:absolute;left:-28px;top:-28px;width:56px;height:56px;display:none}
 .gun-scope{position:fixed;inset:0;pointer-events:none;z-index:29;opacity:0;display:none}
 .gun-scope:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,transparent 0 calc(min(46vh,46vw) - 2px),#000 min(46vh,46vw))}
 .gun-scope i{position:absolute;background:#000}
@@ -51,7 +54,9 @@ export class Reticle {
     this.root = document.createElement("div");
     this.root.className = "gun-ret gun-cross";
     const svg = el("svg", { viewBox: "-200 -200 400 400" });
-    this.root.append(svg);
+    this.keep = document.createElement("div");
+    this.keep.className = "gun-keep";
+    this.root.append(svg, this.keep);
     this.tickG = el("g", { stroke: "#fff", "stroke-width": 2.5, "stroke-linecap": "butt" }, svg);
     for (let i = 0; i < 4; i++) this.ticks.push(el("line", {}, this.tickG));
     this.dot = el("circle", { r: 1.8, fill: "#fff" }, svg);
@@ -92,10 +97,11 @@ export class Reticle {
     const op = !v.on ? 0 : scoped ? (this.hitT > 0 || v.ring >= 0 || v.blocked ? 1 : 0) : v.dashed ? 0.35 : v.lowered ? 0.3 : 0.7 + 0.3 * v.aim;
     const g = Math.max(3, Math.min(120, v.gap));
     const len = 9;
-    const key = `${op.toFixed(2)}|${g.toFixed(1)}|${v.dashed ? 1 : 0}|${v.ring >= 0 ? v.ring.toFixed(2) : "-"}|${v.blocked ? `${v.blocked.x.toFixed(0)},${v.blocked.y.toFixed(0)}` : "-"}|${this.hitT > 0 ? `${this.hitKill ? "k" : "h"}${this.hitT.toFixed(2)}` : "-"}|${scoped ? 1 : 0}|${v.aim > 0.5 ? 1 : 0}|${v.lock ? 1 : 0}`;
+    const key = `${v.on ? 1 : 0}|${op.toFixed(2)}|${g.toFixed(1)}|${v.dashed ? 1 : 0}|${v.ring >= 0 ? v.ring.toFixed(2) : "-"}|${v.blocked ? `${v.blocked.x.toFixed(0)},${v.blocked.y.toFixed(0)}` : "-"}|${this.hitT > 0 ? `${this.hitKill ? "k" : "h"}${this.hitT.toFixed(2)}` : "-"}|${scoped ? 1 : 0}|${v.aim > 0.5 ? 1 : 0}|${v.lock ? 1 : 0}`;
     if (key === this.last) return;
     this.last = key;
     this.root.style.opacity = String(op);
+    this.keep.style.display = v.on ? "block" : "none";
     this.tickG.style.display = scoped ? "none" : "";
     const [t, b, l, r] = this.ticks;
     t.setAttribute("x1", "0"), t.setAttribute("x2", "0"), t.setAttribute("y1", String(-g - len)), t.setAttribute("y2", String(-g));

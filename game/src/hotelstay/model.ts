@@ -18,10 +18,6 @@ export const AT_DOOR_M = 14;
 /** seconds a standing prompt stays on the prompt line before it fades */
 export const PROMPT_S = 6;
 
-/** the reception counter's subtitle in a hotel (interiors/index.ts), where the check-in row is added */
-export const DESK_SUB = "reception · ski storage";
-export const CHECKIN_ROW = "stay:checkin";
-
 export const LINES = {
   ski: (hasSkis: boolean) =>
     hasSkis ? "Ski down to the village: your hotel is at the bottom." : "Get skis, then head down to the village: your hotel is at the bottom.",
@@ -46,7 +42,7 @@ export function next(st: StayState, at: { inHotel: boolean; distToHotel: number;
 
 export const checkInPending = (st: StayState | undefined): boolean => st?.step === "ski" || st?.step === "desk";
 
-/** the check-in row is on offer only at the desk step */
+/** check-in is on offer only at the desk step */
 export const canCheckIn = (st: StayState | undefined): boolean => st?.step === "desk";
 
 /** the basket opens only after check-in, in the room */

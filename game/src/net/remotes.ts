@@ -384,8 +384,9 @@ export interface RemoteHandGate extends GateIn {
 }
 export const remoteHands: {
   pose: ((id: number, p: Pose, g: RemoteHandGate) => number | null) | null;
-  reachingForWeapon: ((id: number) => boolean) | null;
-} = { pose: null, reachingForWeapon: null };
+  hidesWeapon: ((id: number, weapon: WeaponId | null) => boolean) | null;
+  weaponCarried: ((id: number) => number) | null;
+} = { pose: null, hidesWeapon: null, weaponCarried: null };
 const HAND_GATE: RemoteHandGate = {
   mode: "",
   speed: 0,
@@ -516,6 +517,8 @@ export class RemotePlayer {
   readonly held = {
     id: null as WeaponId | null,
     at: -1,
+    /** 0 as it stood on the ground, 1 as the hand carries it */
+    carried: 1,
     far: false,
     x: 0,
     y: 0,
@@ -1209,8 +1212,9 @@ export class RemotePlayer {
       const hr = remoteHands.pose(this.id, tp, g);
       handling = hr != null;
       if (hr != null) fr.rate = Math.max(fr.rate, hr);
-      if (remoteHands.reachingForWeapon?.(this.id)) this.held.id = null;
+      if (remoteHands.hidesWeapon?.(this.id, this.held.id)) this.held.id = null;
     }
+    this.held.carried = remoteHands.weaponCarried?.(this.id) ?? 1;
     const tool = mode === "walk" && !fr.fallen && !fr.armsUsed ? toolInHand(this.id) : 0;
     if (tool) holdTool(tp, tool);
     const handsFree = !fr.fallen && !fr.fightOn && !fr.armsUsed && !fr.armed && !throwing && !climbing && fr.mounted == null;

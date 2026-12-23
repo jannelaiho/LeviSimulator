@@ -71,7 +71,7 @@
 .pf-card .nm {
   padding: 7px 8px 0.15em;
   margin-bottom: -0.15em;
-  font: 600 18px / 1 var(--f-display);
+  font: 600 15px / 1.1 var(--f-display);
   color: var(--paper);
   white-space: nowrap;
   overflow: hidden;
@@ -661,6 +661,9 @@
   background: #232a33;
   color: #f2f4f6;
   font: 600 12px / 1 var(--f-display);
+}
+html:not(.touch) .pf-sheet .rw button {
+  padding: 6px 10px;
 }
 .pf-sheet .rw button.off {
   background: transparent;

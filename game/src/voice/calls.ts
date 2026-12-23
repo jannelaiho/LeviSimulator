@@ -23,6 +23,7 @@ const RING_S = 20;
 const CSS = `
 .vc-call{position:absolute;left:12px;right:12px;top:34px;bottom:12px;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
   background:#f2f4f6;box-shadow:inset 0 0 0 3px #171c23;color:#1d2414;font:700 15px/1.3 var(--f-body,sans-serif);text-align:center;padding:14px;border-radius:18px;overflow:hidden}
+html:not(.touch) .vc-call{left:10px;right:10px;bottom:18px}
 .vc-call.show{display:flex}
 .vc-call .who{font-size:22px}
 .vc-call .st{font-weight:400;font-size:14px}

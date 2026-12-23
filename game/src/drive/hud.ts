@@ -5,10 +5,10 @@ import { carTraits } from "../sim/snowCar";
 
 const CSS = `
 .drv-panel{position:absolute;left:16px;bottom:16px;min-width:190px;padding:10px 14px 12px;text-align:left;display:none}
-.drv-controls{position:absolute;right:16px;top:32%;transform:translateY(-50%);padding:9px 11px;color:var(--paper);background:rgba(35,42,51,.48);border:1px solid rgba(255,255,255,.16);border-radius:6px;opacity:.68;pointer-events:none;display:none;font:500 11px/1.6 var(--f-body)}
-.drv-control-title{font:600 10px/1.2 var(--f-display);color:var(--muted);margin-bottom:5px}
+.drv-controls{position:absolute;right:16px;top:32%;transform:translateY(-50%);padding:9px 11px;color:var(--paper);background:rgba(35,42,51,.48);border:1px solid rgba(255,255,255,.16);border-radius:6px;opacity:.68;pointer-events:none;display:none;font:500 12px/1.6 var(--f-body)}
+.drv-control-title{font:600 11px/1.2 var(--f-display);color:var(--muted);margin-bottom:5px}
 .drv-control-row{display:flex;align-items:center;gap:7px;white-space:nowrap}
-.drv-control-row kbd{min-width:27px;padding:1px 4px 0;box-sizing:border-box;text-align:center;background:rgba(255,255,255,.12);border-radius:3px;color:var(--paper);font:600 10px/1.5 var(--f-display)}
+.drv-control-row kbd{min-width:27px;padding:1px 4px 0;box-sizing:border-box;text-align:center;background:rgba(255,255,255,.12);border-radius:3px;color:var(--paper);font:600 11px/1.5 var(--f-display)}
 html.touch .drv-controls{display:none!important}
 html.phone .drv-panel{min-width:0}
 html.phone .drv-panel.still:not(:has(.drv-name.show)),html.phone .drv-panel.forward .drv-gear,html.phone .drv-panel.whole .drv-dmg{display:none!important}
@@ -20,6 +20,7 @@ html.phone .drv-panel.still:not(:has(.drv-name.show)),html.phone .drv-panel.forw
 .drv-dmg>div{height:100%;background:var(--bad)}
 .drv-tag{font:600 13px/1 var(--f-display);margin-top:6px;color:var(--sign)}
 .drv-heat{position:absolute;left:264px;top:16px;padding:7px 10px 5px;font:600 15px/1 var(--f-display);color:var(--paper);display:none}
+html:not(.touch) .drv-heat{left:328px}
 .drv-police{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:9px 18px 6px;font:600 26px/1 var(--f-display);display:none;animation:drvflash .5s steps(2,jump-none) infinite}
 @keyframes drvflash{0%{background:#1f4fd8;color:#fff}100%{background:#e0202c;color:#fff}}
 .drv-fade{position:fixed;inset:0;background:#000;opacity:0;visibility:hidden;pointer-events:none;z-index:50;transition:none}

@@ -23,6 +23,12 @@ export function installFilmClock() {
     f(t + film.offset);
     cost += now() - start;
   };
+  const handsOver =
+    (id, f) =>
+    (...args) => {
+      handedOver.delete(id);
+      f(...args);
+    };
   const queue = (f) => {
     frames.push([++ids, f]);
     return ids;
@@ -62,9 +68,8 @@ export function installFilmClock() {
   film.stop = () => {
     film.offset = film.t - now();
     film.on = false;
-    handedOver.clear();
-    for (const [id, f] of frames) handedOver.set(id, raf(timed(f)));
-    for (const { id, at, f, args } of timers) handedOver.set(id, later(f, Math.max(0, at - film.t), ...args));
+    for (const [id, f] of frames) handedOver.set(id, raf(timed(handsOver(id, f))));
+    for (const { id, at, f, args } of timers) handedOver.set(id, later(handsOver(id, f), Math.max(0, at - film.t), ...args));
     frames = [];
     timers = [];
   };

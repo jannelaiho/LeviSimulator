@@ -48,7 +48,7 @@ async function firstRun(page, name, lib, seen) {
 /** Skis from the rental, the chairlift and the first run, in both styles. */
 export default async ({ A, B, lib }) => {
   const seen = { painted: {}, comic: {} };
-  await firstRun(A, "painted", lib, seen.painted).catch((e) => Object.assign(seen.painted, { failed: e.stack }));
-  await firstRun(B, "comic", lib, seen.comic).catch((e) => Object.assign(seen.comic, { failed: e.stack }));
+  await firstRun(A, "painted", lib, seen.painted).catch((e) => Object.assign(seen.painted, { failed: e.stack, errors: lib.realErrors(A) }));
+  await firstRun(B, "comic", lib, seen.comic).catch((e) => Object.assign(seen.comic, { failed: e.stack, errors: lib.realErrors(B) }));
   return seen;
 };

@@ -78,7 +78,7 @@ async function street(page, name, lib, mine) {
 /** The street in both styles: cars passing with the sound on, sound off and on, a car round a house, the skis, a bar twice. */
 export default async ({ A, B, lib }) => {
   const seen = { painted: {}, comic: {} };
-  await street(A, "painted", lib, seen.painted).catch((e) => Object.assign(seen.painted, { failed: e.stack }));
-  await street(B, "comic", lib, seen.comic).catch((e) => Object.assign(seen.comic, { failed: e.stack }));
+  await street(A, "painted", lib, seen.painted).catch((e) => Object.assign(seen.painted, { failed: e.stack, errors: lib.realErrors(A) }));
+  await street(B, "comic", lib, seen.comic).catch((e) => Object.assign(seen.comic, { failed: e.stack, errors: lib.realErrors(B) }));
   return seen;
 };

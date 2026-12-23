@@ -96,7 +96,7 @@ export async function thumbs(page, { dir = path.join(OUT, "playtest") } = {}) {
       }),
     /** Waits until `condition` holds in the page, and throws what did not happen when it never does. */
     async sees(what, condition, seconds = 10) {
-      if (!(await until(page, condition, null, seconds * 1000))) throw new Error(`${what}: did not happen in ${seconds} s`);
+      if (!(await until(page, condition, null, seconds * 1000))) throw new Error(`${what}: did not happen`);
     },
     /** Brakes to a stop and gets out of the car. */
     async getOut() {

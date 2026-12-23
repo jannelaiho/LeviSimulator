@@ -3,7 +3,7 @@ import type { AppContext } from "../features/context";
 import * as THREE from "three";
 import { idlePose, walkPose } from "../npc/anim";
 import { makeLook, type Outfit } from "../npc/look";
-import { loadRacer, racer } from "./racer";
+import { racer } from "./racer";
 import { FEAT, newPose } from "../npc/rig";
 import { Rng } from "../npc/rng";
 import { GUN_IDS, type GunId } from "../combat/weapons";

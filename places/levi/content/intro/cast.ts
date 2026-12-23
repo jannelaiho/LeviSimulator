@@ -212,7 +212,7 @@ export class Deer {
       .scale(DEER_SIZE.setScalar(this.size))
       .setPosition(x, world.heightAt(x, z), z);
     DEER_MOOD.phase = phase / (Math.PI * 2);
-    DEER_MOOD.v = v;
+    DEER_MOOD.v = v / this.size;
     DEER_MOOD.time = t;
     DEER_MOOD.seed = this.tint;
     DEER_MOOD.slope = slope;

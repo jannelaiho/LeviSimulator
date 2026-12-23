@@ -139,6 +139,31 @@ for (const run of [false, true]) {
 }
 {
   const sc = scene();
+  sc.play(3, { forward: 1 });
+  sc.a.stepPhase = 0.4;
+  sc.play(1, { forward: 1 });
+  const from = sc.now;
+  sc.play(2, { forward: 1 });
+  ok(!sc.since(from).length, "no step is heard while the drawn feet are still in the air");
+  sc.a.stepPhase = Math.PI + 0.01;
+  sc.play(0.1, { forward: 1 });
+  ok(sc.since(from).filter((h) => h.name === "step").length === 1, "one step is heard when the drawn foot lands");
+}
+{
+  const sc = scene();
+  sc.play(3, { forward: 1 });
+  sc.play(2);
+  const from = sc.now;
+  for (let i = 0; i < 300; i++) {
+    sc.s.player.z -= 8 / 60;
+    sc.a.stepPhase = i * 0.16;
+    sc.play(1 / 60);
+  }
+  const steps = sc.since(from).filter((h) => h.name === "step").length;
+  ok(steps <= 1, `somebody carried by a bus, a roof or a reindeer makes no footsteps (${steps})`);
+}
+{
+  const sc = scene();
   sc.s.player.mode = "inside";
   sc.s.interior = { id: "v", x: 0, z: 0 };
   sc.play(30, {}, { indoors: 5 });

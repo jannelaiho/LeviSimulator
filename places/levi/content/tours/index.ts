@@ -10,6 +10,7 @@ import { crash } from "../../../../game/src/sim/physics";
 import type { loadWorld } from "../../../../game/src/world";
 import type { NpcSystem } from "../../../../game/src/npc";
 import { strideRad } from "../../../../game/src/npc/deerGait";
+import { followBend, type Bend } from "../../../../game/src/npc/beast/bend";
 import type { Net } from "../../../../game/src/net";
 import type { EventSystem } from "../../../../game/src/events";
 import type { Pose } from "../../../../game/src/npc/rig";
@@ -91,7 +92,7 @@ const START_AGAIN_R = 6;
 export const TOUR_SLED_NAME = "Overpromise rental snowmobile";
 export const HERD = ["Raili", "Pertti", "Sirpa", "Urho", "Lumi"];
 
-export interface Deer {
+export interface Deer extends Bend {
   x: number;
   z: number;
   yaw: number;
@@ -1457,6 +1458,7 @@ export class ToursGlue {
     const R = PADDOCK_R - 2.2;
     for (const d of herd) {
       if (d.ridden) continue;
+      followBend(d, dt);
       if (d.out && this.walkHome(d, dt)) continue;
       d.t -= dt;
       const dx = p.x - d.x,

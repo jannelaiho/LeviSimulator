@@ -56,6 +56,7 @@ import type { VehicleKind } from "../sim/driveTypes";
 import type { FlightAt } from "../npc/body/steps";
 import { SinkSmoother, skiSinkAt, snowSinkAt, wadeAt } from "../fx/snowDepth";
 import { benchPose, cabinRidePose } from "../player/sit";
+import { Settle } from "../player/settle";
 import { remoteFightPose } from "../combat/remotePose";
 import { feetDrop } from "../world/drawnRoofs";
 import { heldTow, seatedCabin, seatedChair, towAt, type TowKind } from "../world/liftShapes";
@@ -193,6 +194,11 @@ const FIN: FallInput = {
   ny: 1,
   nz: 0,
 };
+
+const onFoot = (s: Sample): boolean => (s.mode === "walk" && s.veh === 0 && s.vcol === 0) || s.mode === "inside";
+/** Sat down or stood up between two poses: the move to or from the seat is drawn by `Settle`, not slid through here. */
+const seatChange = (a: Sample, b: Sample): boolean =>
+  ((a.flags ^ b.flags) & F.seated) !== 0 && a.mode === b.mode && a.interior === b.interior && onFoot(a) && onFoot(b);
 
 export function sampleFrom(t: number, s: WireState): Sample {
   return {
@@ -407,6 +413,8 @@ class UpdFrame {
 }
 
 const FRAME = new UpdFrame();
+const SAT = newPose();
+const ON_THE_WAY = {} as Sample;
 const OFFSCREEN_MIN_M = 80;
 const OFFSCREEN_PAD_M = 4;
 const OFFSCREEN_PAD_PER_M = 0.06;
@@ -643,6 +651,7 @@ export class RemotePlayer {
     if (b) {
       const k = Math.max(0, Math.min(1, (t - a.t) / Math.max(1, b.t - a.t)));
       if (Math.abs(b.x - a.x) + Math.abs(b.z - a.z) > jumpM(b.t - a.t)) return k < 0.5 ? out : { ...b };
+      if (t >= a.t && seatChange(a, b)) return { ...b };
       out.x = a.x + (b.x - a.x) * k;
       out.y = a.y + (b.y - a.y) * k;
       out.z = a.z + (b.z - a.z) * k;
@@ -701,6 +710,7 @@ export class RemotePlayer {
 
   /** Stays on past the edge of a roof, where the last samples still say grounded, until they are down. */
   private aloft = false;
+  private readonly sitting = new Settle();
   private groundY(s: Sample, world: World, grounded: boolean): number {
     let y = s.y;
     if ((s.mode === "walk" || s.mode === "crashed" || (s.mode === "ski" && grounded)) && s.veh === 0) {
@@ -718,6 +728,23 @@ export class RemotePlayer {
       if (this.aloft) y = s.y;
     } else if (s.mode !== "ski") this.aloft = false;
     return s.veh === 0 ? y - feetDrop(s.mode, s.x, y, s.z) : y;
+  }
+
+  private benchH = 0.48;
+  /** The figure on its way to or from a bench; `cur` stays at the place that was sent. */
+  private onTheWay(s: Sample, dt: number): Sample {
+    const { sitting } = this;
+    if (s.mode !== "walk" || s.veh !== 0 || s.vcol !== 0 || (s.flags & (F.grounded | F.down)) !== F.grounded || bathingOnWire(s.mode, s.flags)) {
+      sitting.reset();
+      return s;
+    }
+    if (!sitting.step(dt, (s.flags & F.seated) !== 0, s.x, s.z, s.yaw)) return s;
+    const { at } = sitting;
+    Object.assign(ON_THE_WAY, s);
+    ON_THE_WAY.x = at.x;
+    ON_THE_WAY.z = at.z;
+    ON_THE_WAY.yaw = at.yaw;
+    return ON_THE_WAY;
   }
 
   private trackMotion(fr: UpdFrame): void {
@@ -773,8 +800,13 @@ export class RemotePlayer {
     else if (mode === "crashed") crashPose(tp, 0, time, 0.15);
     else if (mode === "lift") this.poseLift(fr);
     else this.poseVehicle(fr);
-    if (mode === "walk" && flags & F.seated) {
-      benchPose(tp, time, this.seed, seatHeightAt(s.x, s.z, fr.y), this.look.scale);
+    const onBench = mode === "walk" && (flags & F.seated) !== 0;
+    if (onBench && this.cur) this.benchH = seatHeightAt(this.cur.x, this.cur.z, fr.y);
+    if (this.sitting.active) {
+      this.sitting.pose(tp, benchPose(SAT, time, this.seed, this.benchH, this.look.scale));
+      fr.rate = 30;
+    } else if (onBench) {
+      benchPose(tp, time, this.seed, this.benchH, this.look.scale);
       fr.rate = 9;
     }
     if (flags & F.cup && (mode === "walk" || mode === "ski" || mode === "lift")) {
@@ -789,7 +821,7 @@ export class RemotePlayer {
     const { s, flags, time, dt, y, grounded, drunk, hasSkis } = fr;
     const tp = this.target;
     const soft = wadeAt(s.x, s.z);
-    gaitTrack(this.gt, s.x, s.z, s.yaw, dt, soft, Number.isFinite(s.speed) ? s.speed + 1 : 12, y);
+    gaitTrack(this.gt, s.x, s.z, s.yaw, dt, soft, Number.isFinite(s.speed) ? s.speed + (this.sitting.active ? 0.5 : 1) : 12, y);
     locoPose(tp, this.gt, time, drunk > 0.4 ? 3 : 5, this.seed);
     if (dt > 0 && Number.isFinite(this.gY)) this.gVy += ((y - this.gY) / dt - this.gVy) * (1 - Math.exp(-14 * dt));
     gaitAir(this.gt, grounded, grounded ? this.gVy : Math.max(-12, Math.min(8, this.gVy)), dt);
@@ -1282,10 +1314,14 @@ export class RemotePlayer {
     }
     this.visible = !hidden;
     this.group.visible = !hidden;
-    if (!s || s.mode === "inside" || s.interior || (hidden && !this.keepPosed)) return;
+    if (!s || s.mode === "inside" || s.interior || (hidden && !this.keepPosed)) {
+      this.sitting.reset();
+      return;
+    }
 
     const fr = FRAME;
-    fr.s = s;
+    const drawn = this.onTheWay(s, dt);
+    fr.s = drawn;
     fr.time = time;
     fr.dt = dt;
     fr.world = world;
@@ -1293,12 +1329,12 @@ export class RemotePlayer {
     fr.mode = s.mode;
     fr.flags = s.flags;
     fr.grounded = (s.flags & F.grounded) !== 0;
-    fr.y = this.groundY(s, world, fr.grounded);
-    fr.dist = cam.distanceTo(this.head.set(s.x, fr.y, s.z));
+    fr.y = this.groundY(drawn, world, fr.grounded);
+    fr.dist = cam.distanceTo(this.head.set(drawn.x, fr.y, drawn.z));
     fr.far = hidden || fr.dist > 2500;
     fr.offscreen = false;
     if (frustum && fr.dist > OFFSCREEN_MIN_M) {
-      OFFSCREEN_SPHERE.center.set(s.x, fr.y + 1, s.z);
+      OFFSCREEN_SPHERE.center.set(drawn.x, fr.y + 1, drawn.z);
       OFFSCREEN_SPHERE.radius = OFFSCREEN_PAD_M + fr.dist * OFFSCREEN_PAD_PER_M;
       fr.offscreen = !frustum.intersectsSphere(OFFSCREEN_SPHERE);
     }

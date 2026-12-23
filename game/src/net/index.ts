@@ -10,7 +10,6 @@ import type { Bubbles } from "../npc/talk";
 import { ChatUi } from "./chat";
 import { NetClient, type NetStatus } from "./client";
 import { RESUME_GRACE_MS } from "./resume";
-import { badName } from "./badNames";
 import { isPersonalQuest, Mutes } from "./mutes";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
 import { HIT_SHOT, HIT_THROW, validParked, type WireParked } from "./protocol";
@@ -22,6 +21,7 @@ import { xcToWire } from "./protocol";
 import { readFeedToken } from "./feedProto";
 import {
   cleanNick,
+  nameTrouble,
   cleanRoom,
   aiTaxiOnWire,
   F,
@@ -134,6 +134,7 @@ export class Net {
   chatHook?: (id: number, nick: string, text: string, self: boolean) => boolean;
   onPing?: (id: number, nick: string, x: number, z: number, label: string) => void;
   onRename?: (from: string, to: string) => void;
+  onOwnNick?: (nick: string) => void;
   private questListeners = new QuestListeners();
   readonly listenQuest: ListenQuest = (qid, handler) => this.questListeners.listen(qid, handler);
   onFeed?: (m: unknown[]) => void;
@@ -235,6 +236,7 @@ export class Net {
               who: nick,
               seconds: 5,
               worldBubble: true,
+              caption: false,
               speaker: this.selfId,
               follow: () => (root.visible && o.avatar?.headAt ? o.avatar.headAt(pos) : pos.copy(this.localChatPos).setY(this.localChatPos.y + 2.1)),
             });
@@ -502,9 +504,9 @@ export class Net {
     switch (cmd.toLowerCase()) {
       case "nick": {
         const n = cleanNick(arg);
-        if (badName(arg)) return this.chat.line("err", "That name is not allowed here. Pick another one.");
-        if (!n || n !== arg) return this.chat.line("err", `Usage: /nick NewName (2–${NICK_MAX} letters, digits, _ . -)`);
+        if (!n || n !== arg) return this.chat.line("err", arg ? nameTrouble(arg) : "Usage: /nick NewName");
         this.id.nick = n;
+        this.onOwnNick?.(n);
         saveIdentity(this.id);
         if (this.client.isOnline) this.client.send(["n", n]);
         else this.chat.line("sys", `Nickname set to ${n}.`);
@@ -969,6 +971,7 @@ export class Net {
       who: nick,
       seconds: 5,
       worldBubble: true,
+      caption: false,
       speaker: id,
       follow: () => {
         if (r.sceneGeneration !== sceneGeneration || this.remotes.map.get(id) !== r || !r.cur || r.cur.interior || r.cur.mode === "inside") return null;

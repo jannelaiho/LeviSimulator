@@ -397,7 +397,9 @@ export function validParked(a: unknown[], from = 0): WireParked | null {
 }
 
 const NICK_CHAR = /[\p{L}\p{N}_.-]/u;
-const BAD_CHARS = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}]/gu;
+/** the joiner inside one emoji of several parts (a family) is kept */
+const BAD_CHARS = /(\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]?\u200D(?=\p{Extended_Pictographic}))|[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}]/gu;
+const PILED_MARKS = /(\p{M}{4})\p{M}+/gu;
 
 export function cleanNick(raw: unknown): string {
   if (typeof raw !== "string") return "";
@@ -409,12 +411,20 @@ export function cleanNick(raw: unknown): string {
   return [...out].length >= NICK_MIN && !badName(out) ? out : "";
 }
 
+export function nameTrouble(raw: string): string {
+  if (cleanNick(raw) === raw && raw) return "";
+  if (badName(raw)) return "That name is not allowed. Try another.";
+  for (const ch of raw) if (!NICK_CHAR.test(ch)) return ch === " " ? "No spaces, please. Try _ or - instead." : "Only letters, digits, _ . and - work here.";
+  return `A name has ${NICK_MIN} to ${NICK_MAX} letters or digits.`;
+}
+
 export function cleanChat(raw: unknown): string {
   if (typeof raw !== "string") return "";
   const s = raw
     .slice(0, CHAT_MAX * 4)
     .normalize("NFC")
-    .replace(BAD_CHARS, "")
+    .replace(BAD_CHARS, "$1")
+    .replace(PILED_MARKS, "$1")
     .replace(/\s+/g, " ")
     .trim();
   const cps = [...s];

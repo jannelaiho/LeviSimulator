@@ -483,20 +483,18 @@ chain 's/line2\./MINE/'
 order 3 'pull/1 goes first'
 grep -Fq "$passes_2" "$tmp/output"
 
-# A run stopped by a signal removes its refs too.
+# A run stopped by a signal removes its refs too. TERM only: nohup and background jobs start a test with HUP or INT ignored.
 real_git=$(command -v git)
 cat >"$tmp/bin/git" <<MOCK
 #!/bin/sh
 "$real_git" "\$@" || exit
-[ "\$1" != fetch ] || kill -"\$SIGNAL" "\$PPID"
+[ "\$1" != fetch ] || kill -TERM "\$PPID"
 MOCK
 chmod +x "$tmp/bin/git"
 hash -r
 mkdir "$tmp/stopped"
-for signal in HUP:129 INT:130 TERM:143; do
-  TMPDIR=$tmp/stopped SIGNAL=${signal%:*} order "${signal#*:}" ''
-  [ -z "$(ls -A "$tmp/stopped")" ] || { echo 'FAIL a stopped run leaves its temp file' >&2; exit 1; }
-done
+TMPDIR=$tmp/stopped order 143 ''
+[ -z "$(ls -A "$tmp/stopped")" ] || { echo 'FAIL a stopped run leaves its temp file' >&2; exit 1; }
 rm "$tmp/bin/git"
 hash -r
 

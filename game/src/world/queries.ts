@@ -12,6 +12,29 @@ const FINE_BODY = 0.6;
 const CLIMB_STEP = 0.45;
 const WALL_TOP_M = 0.15;
 const THROWN_SINK_M = 0.3;
+/** The ends stand out 0.3 m, and the picture's near edge reaches half a metre from the camera. */
+const LOG_END_ROOM_M = 0.85;
+const LOG_WALL_LEAST_M = 1.5;
+
+const hasLogEnds = (b: BuildingData): boolean => b.logs ?? b.kind === "cabin";
+
+function outerCorner(pts: Pt[], k: number): boolean {
+  const n = pts.length;
+  const [x, z] = pts[k];
+  let i = (k + n - 1) % n,
+    j = (k + 1) % n;
+  while (i !== k && pts[i][0] === x && pts[i][1] === z) i = (i + n - 1) % n;
+  while (j !== k && pts[j][0] === x && pts[j][1] === z) j = (j + 1) % n;
+  const [px, pz] = pts[i],
+    [qx, qz] = pts[j];
+  const a = Math.hypot(x - px, z - pz),
+    b = Math.hypot(qx - x, qz - z);
+  if (Math.max(a, b) <= LOG_WALL_LEAST_M) return false;
+  const inX = (px - x) / (a || 1) + (qx - x) / (b || 1),
+    inZ = (pz - z) / (a || 1) + (qz - z) / (b || 1);
+  const l = Math.hypot(inX, inZ);
+  return l > 0.3 && pointInPolygon(x + (inX / l) * 0.05, z + (inZ / l) * 0.05, pts);
+}
 
 class Grid {
   readonly cells: (number[] | undefined)[];
@@ -403,6 +426,30 @@ export class WorldQueries {
     if (pointInPolygon(x, z, pts)) return true;
     for (let k = 0, j = pts.length - 1; k < pts.length; j = k++) if (distSqToSegment(x, z, pts[j][0], pts[j][1], pts[k][0], pts[k][1]) < m * m) return true;
     return false;
+  }
+
+  /** Moves a camera away from the crossed log ends that stand out at a log house's corners, which the walls' own outline leaves out. */
+  clearLogEnds(pos: THREE.Vector3): void {
+    const list = this.buildingGrid.at(pos.x, pos.z);
+    if (!list || !this.groundAt) return;
+    for (const i of list) {
+      const b = this.buildings[i];
+      if (!hasLogEnds(b)) continue;
+      const pts = b.points;
+      const n = pts.length;
+      for (let k = 0; k < n; k++) {
+        const [x, z] = pts[k];
+        const dx = pos.x - x,
+          dz = pos.z - z;
+        const d = Math.hypot(dx, dz);
+        if (d >= LOG_END_ROOM_M || d < 1e-3 || !outerCorner(pts, k)) continue;
+        const { base, h } = this.bClimb(i);
+        const under = Math.min(1, Math.max(0, base + h + LOG_END_ROOM_M - pos.y));
+        const push = ((LOG_END_ROOM_M - d) / d) * under;
+        pos.x += dx * push;
+        pos.z += dz * push;
+      }
+    }
   }
 
   shotBlocked(x: number, z: number, h: number): boolean {

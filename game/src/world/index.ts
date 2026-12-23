@@ -677,6 +677,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     xcTracks,
     placement: makePlacement(props, queries, extras),
     shotBlocked: (x, z, h) => queries.shotBlocked(x, z, h),
+    clearLogEnds: (pos) => queries.clearLogEnds(pos),
     venueNear: (x, z, maxDist) => venueNear(features, x, z, maxDist),
     liftNear: (x, z, maxDist) => liftNear(features, x, z, maxDist),
     liftPath: (lift) => lifts.path(lift),

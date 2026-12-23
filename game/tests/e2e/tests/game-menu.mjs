@@ -2,8 +2,9 @@
 // covers: game/src/menu/
 // covers: game/src/ui/audioSettings.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, until, watchErrors } from "../lib.mjs";
+import { GPU_ARGS, SOFTWARE, boot, check, checkNoErrors, finish, shot, until, watchErrors } from "../lib.mjs";
 
+const PRETEND_LOCK = SOFTWARE && process.env.E2E_POINTER_LOCK !== "real";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
 await boot(page);
@@ -19,6 +20,8 @@ await shot(page, "menu");
 await page.keyboard.press("Escape");
 check(await until(page, () => !document.querySelector(".gm")?.classList.contains("show"), null, 3000), "Esc closes it again");
 
+// the game takes a mouse freed this soon after an Esc as part of the same press
+await page.waitForTimeout(1600);
 await page.keyboard.press("Escape");
 await until(page, () => document.querySelector(".gm")?.classList.contains("show"), null, 3000);
 check(await page.evaluate(() => !document.pointerLockElement), "the open menu has released the mouse");
@@ -27,11 +30,13 @@ await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 check(await until(page, () => window.__levi.maps.big.isOpen, null, 3000), "a mouse click on Map opens the big map");
 check(!(await up()), "choosing an entry closes the menu");
 await page.keyboard.press("Escape");
-check(!(await up()), "Esc on the map closes the map and does not open the menu");
+const mapGone = await until(page, () => !window.__levi.maps.big.isOpen, null, 3000);
+check(mapGone && !(await up()), "Esc on the map closes the map and does not open the menu");
 
 await page.keyboard.press("KeyH");
 await page.keyboard.press("Escape");
-check(!(await up()), "Esc with the controls card open closes the card, not the menu");
+const helpGone = await until(page, () => !document.querySelector(".overlay.help").classList.contains("show"), null, 3000);
+check(helpGone && !(await up()), "Esc with the controls card open closes the card, not the menu");
 
 await page.keyboard.press("Escape");
 await until(page, () => document.querySelector(".gm")?.classList.contains("show"), null, 3000);
@@ -59,7 +64,19 @@ const dropLock = async () => {
   await until(page, () => !document.pointerLockElement, null, 3000);
   await page.waitForTimeout(400);
 };
+// the test's own mouse lock takes Esc as Chrome does; with the browser's real one a script's Esc never frees the mouse
+const escKeptByBrowser = async () => {
+  if (PRETEND_LOCK) await page.keyboard.press("Escape");
+  await dropLock();
+};
+const escAlsoSent = async () => {
+  await page.evaluate(() => (window.__e2eEscReachesPage = true));
+  await page.keyboard.press("Escape");
+  await dropLock();
+  await page.evaluate(() => (window.__e2eEscReachesPage = false));
+};
 const listUp = () => page.evaluate(() => document.querySelector(".ev-panel.show") !== null);
+await page.waitForTimeout(1200);
 if (await relock()) {
   await page.waitForTimeout(1200);
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
@@ -69,26 +86,24 @@ if (await relock()) {
   await relock();
   await page.waitForTimeout(1200);
   await page.keyboard.press("KeyH");
-  await page.keyboard.press("Escape");
-  await dropLock();
+  await escAlsoSent();
   check(!(await up()), "Esc that closes an overlay does not open the menu");
-  for (const [keydown, browserKind] of [
-    [true, "sends the key to the page"],
-    [false, "keeps the key"],
+  for (const [pressEsc, browserKind] of [
+    [escAlsoSent, "sends the key to the page"],
+    [escKeptByBrowser, "keeps the key"],
   ]) {
     await page.waitForTimeout(1200);
-    await relock();
+    check(await relock(), "a click grabs the mouse again");
     await page.waitForTimeout(1200);
     await page.keyboard.press("KeyJ");
     check(await listUp(), "J opens today's list");
-    if (keydown) await page.keyboard.press("Escape");
-    await dropLock();
+    await pressEsc();
     check(!(await listUp()) && !(await up()), `Esc closes today's list and not more, in a browser that ${browserKind}`);
   }
   await page.waitForTimeout(1200);
   await relock();
   await page.waitForTimeout(1200);
-  await dropLock();
+  await escKeptByBrowser();
   check(await up(), "a plain lock loss with nothing else open still opens the menu");
   await page.keyboard.press("KeyH");
   check((await helpUp()) && !(await up()), "H in the menu opens the controls card, as its row says");
@@ -97,11 +112,11 @@ if (await relock()) {
   await page.keyboard.press("KeyH");
   const kept = async (open, isUp, name) => {
     await page.waitForTimeout(1200);
-    await relock();
+    check(await relock(), `a click grabs the mouse before ${name}`);
     await page.waitForTimeout(1500);
     await open();
     check(await isUp(), `${name} is up with the mouse grabbed`);
-    await dropLock();
+    await escKeptByBrowser();
     check(!(await isUp()) && !(await up()), `an Esc the browser kept closes ${name}, not opening the menu`);
   };
   await kept(() => page.keyboard.press("KeyH"), helpUp, "the controls card");
@@ -110,7 +125,7 @@ if (await relock()) {
     () => page.evaluate(() => document.querySelector(".today").classList.contains("show")),
     "the Today card",
   );
-} else check(true, "pointer lock is not available here, lock checks skipped");
+} else check(!PRETEND_LOCK, "pointer lock is not available here, lock checks skipped");
 
 checkNoErrors("game-menu", page);
 await browser.close();

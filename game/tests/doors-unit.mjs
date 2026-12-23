@@ -125,6 +125,11 @@ function feedAt() {
   ok(!(await report(21, "2001:db8:1:2:ffff::9")).hidden, "also when the address changes inside one home's range");
   ok((await report(22, "198.51.100.4")).hidden, `${W.FEED_REPORT_HIDE} networks hide a photo`);
   ok((await f.call("GET", "/", { k: 50 })).posts.length === 0, "and then nobody sees it");
+  const own = (await f.photo({ k: 60, ip: "198.51.100.60" })).post;
+  const theirs = await f.call("DELETE", `/${own.id}`, { k: 61, ip: "198.51.100.61" });
+  ok(theirs.status === 404 && (await f.call("GET", "/", { k: 50 })).posts.length === 1, "nobody can delete another player's photo");
+  const mine = await f.call("DELETE", `/${own.id}`, { k: 60, ip: "198.51.100.60" });
+  ok(mine.status === 200 && (await f.call("GET", "/", { k: 50 })).posts.length === 0, "the one who took it can");
   const flags = f.db.prepare("SELECT net FROM flags").all();
   ok(
     flags.every((r) => /^[0-9a-f]{4}$/.test(r.net)),
@@ -430,6 +435,14 @@ const ride = (metres, seconds, from = 0) => {
   ok(count(all, 200) === W.NEW_PER_DAY && all.at(-1).status === 429, "one network makes 40 new backups a day, also when the object sleeps in between");
   ok((await put(1, { base: 1 })).rev === 2 && (await put(99, { ip: "192.0.2.2" })).rev === 1, "backups that exist go on, and so do others' new ones");
   ok((await put(98, { ip: "192.0.2.3", body: endlessBody().body })).status === 413, "a backup without an end is refused");
+  const get = async (n) =>
+    (await saves.fetch(new Request("https://x/api/save", { headers: { "x-save-key": code(n), "cf-connecting-ip": "192.0.2.5" } }))).json();
+  const newer = { base: 1, data: "newer", sum: "1".repeat(32) };
+  await put(99, { ip: "192.0.2.2", body: JSON.stringify(newer) });
+  const stored = await get(99);
+  ok(stored.rev === 2 && stored.data === "newer" && stored.sum === newer.sum, "a restore gets the newest backup");
+  const old = await put(99, { ip: "192.0.2.2", base: 1 });
+  ok(old.stale && old.rev === 2 && (await get(99)).data === "newer", "one made from an older copy does not replace it");
   at.sql.databaseSize = 9e8;
   ok(
     (await put(97, { ip: "192.0.2.4" })).status === 507 && (await put(1, { base: 2, ip: "192.0.2.4" })).rev === 3,

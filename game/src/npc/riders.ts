@@ -5,7 +5,8 @@ import { idlePose, seatedPose, skiPose } from "./anim";
 import { lodFor, slopeLife, unseen, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, HIP_H, type Look } from "./rig";
-import { RAISE_OUT } from "./skeleton";
+import { towPose } from "../player/ridePose";
+import { TOW_BESIDE, TOW_LENGTH } from "../world/liftShapes";
 import { hash01, Rng } from "./rng";
 import { chairSeatOffset, LiftBoarding, type QueueSource } from "./boarding";
 import { dist2 } from "../sim/dist";
@@ -36,6 +37,15 @@ interface Dismount {
 /** Riders are drawn out to this range, so they may only appear / vanish beyond it or off-screen. */
 const FAR = 420;
 const LOOKS = 48;
+const CARRIERS: Partial<Record<string, CarrierKind>> = {
+  "lift-carrier-chair": "chair",
+  "lift-carrier-bubble": "chair",
+  "lift-carrier-gondola": "gondola",
+  "lift-carrier-tbar": "tbar",
+  "lift-carrier-platter": "platter",
+};
+/** The first rider stands to the right of the stick, the second to its left. */
+const towSide = (k: number): number => (k ? 1 : -1);
 const m = new THREE.Matrix4();
 const p = new THREE.Vector3();
 const q = new THREE.Quaternion();
@@ -69,14 +79,7 @@ export class LiftRiders {
     lifts?.traverse((o) => {
       const im = o as THREE.InstancedMesh;
       if (!im.isInstancedMesh || im.instanceMatrix.usage !== THREE.DynamicDrawUsage) return;
-      im.geometry.computeBoundingBox();
-      const bb = im.geometry.boundingBox!;
-      const w = bb.max.x - bb.min.x;
-      let kind: CarrierKind | null = null;
-      if (w > 2.3 && bb.min.y > -3.2) kind = "chair";
-      else if (w > 1.6 && bb.min.y < -3.4) kind = "gondola";
-      else if (w > 0.8 && w < 1.3) kind = "tbar";
-      else if (w < 0.6) kind = "platter";
+      const kind = CARRIERS[im.name];
       if (kind)
         this.sets.push({
           mesh: im,
@@ -162,8 +165,8 @@ export class LiftRiders {
           m.decompose(p, q, sc);
           for (let k = 0; k < riders; k++) {
             const look = this.looks[(i * 5 + k * 11) % LOOKS];
-            const lat = riders === 2 ? (k ? 0.38 : -0.38) : 0;
-            seat.set(lat, -3.25, 0).applyMatrix4(m);
+            const lat = towSide(k) * TOW_BESIDE;
+            seat.set(lat, -TOW_LENGTH[set.kind], 0).applyMatrix4(m);
             const gx = seat.x + fwd.x * 0.25,
               gz = seat.z + fwd.z * 0.25;
             const gy = this.world.heightAt(gx, gz);
@@ -171,12 +174,8 @@ export class LiftRiders {
             if (lod < 0) continue;
             const slope = Math.atan2(this.world.heightAt(x + fwd.x * 6, z + fwd.z * 6) - this.world.heightAt(x - fwd.x * 6, z - fwd.z * 6), 12);
             skiPose(pose, 0, 0.1, 0, slope, c.time, i + k);
-            pose.rootPitch = 0.14;
             pose.torsoPitch = 0.05;
-            pose.shL = 2.5;
-            pose.elbowL = 0.4;
-            pose.armOutL = -0.1 + RAISE_OUT;
-            pose.poleL = 0;
+            towPose(pose, lat < 0);
             c.batch.add(gx, gy, gz, yaw, pose, look, lod);
             this.drawn++;
           }
@@ -213,7 +212,7 @@ export class LiftRiders {
     for (let k = 0; k < riders; k++) {
       const chair = set.kind === "chair";
       const look = (chair ? set.own[i]?.[k] : null) ?? this.looks[chair ? (i * 7 + k * 13) % LOOKS : (i * 5 + k * 11) % LOOKS];
-      const lat = chair ? chairSeatOffset(k, riders) : riders === 2 ? (k ? 0.38 : -0.38) : 0;
+      const lat = chair ? chairSeatOffset(k, riders) : towSide(k) * TOW_BESIDE;
       const gx = x + L[o + 5] * lat,
         gz = z + L[o + 6] * lat;
       this.off.push({

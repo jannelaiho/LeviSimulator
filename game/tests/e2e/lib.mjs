@@ -660,6 +660,9 @@ export async function touchHands(page) {
   const hands = {
     async down(id, at) {
       const p = await spot(at);
+      const { width, height } = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+      if (p.x < 0 || p.y < 0 || p.x >= width || p.y >= height)
+        throw new Error(`${typeof at === "string" ? at : "the finger"} is off the screen, at ${Math.round(p.x)}, ${Math.round(p.y)} of ${width}x${height}`);
       fingers.set(id, p);
       await send("touchStart", id, p);
     },

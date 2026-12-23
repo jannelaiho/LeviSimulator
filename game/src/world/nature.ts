@@ -6,6 +6,7 @@ import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { Forest } from "./trees";
+import { artMaterial } from "../art/hooks";
 import { type GlowUniforms, applyGlow } from "./lights";
 import { C, Chunked, deferredMeshes, Proto, box, cyl, deform, place, rod, sphere, type Part } from "./mesh";
 import { distSqToSegment, rng } from "./util";
@@ -260,6 +261,7 @@ export class Nature {
 
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(this.material, glowU, hf.half, { scale: 1 });
+    artMaterial("scenery", this.material);
     for (const [set, range, name] of [
       [this.near, NEAR, "nature-near"],
       [this.far, FAR, "nature-far"],

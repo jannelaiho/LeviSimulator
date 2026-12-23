@@ -15,7 +15,7 @@ import type { InteriorSystem } from "../interiors";
 import type { Spot } from "../interiors/layout";
 import { CONGA_MAX_PLAYERS, CONGA_QID } from "../net/protocol";
 import { audio } from "../audio";
-import { PRIORITY, registerAction } from "./actions";
+import { PEOPLE, PRIORITY, registerAction } from "./actions";
 import type { Avatar } from "./avatar";
 import { CONGA_BPS, CONGA_EMOTE, CONGA_HEAD_EMOTE, congaBeat, congaClock, congaPose, emoteToBits } from "./emotes";
 import type { CongaLine } from "../audio/congaMusic";
@@ -274,6 +274,7 @@ export class CongaGlue {
     });
     registerAction({
       id: "conga:join",
+      beats: PEOPLE,
       priority: PRIORITY.quest - 10,
       where: "both",
       focus: "mobile",

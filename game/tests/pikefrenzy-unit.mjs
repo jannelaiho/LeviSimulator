@@ -108,12 +108,19 @@ const POND = (x) => ({
     [x - 100, 100],
   ],
 });
-const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
+const player = (room, tripTime = 5000, dayShift = 0, isOnline = true, { save = {}, mapOpen = false, disk = () => true } = {}) => {
   const sent = [];
   const paid = [];
   const ice = { camp: null, setCrowd: noop };
   const net = { client: { isOnline, room }, selfId: 1, remotes: { map: new Map([[2, {}]]) }, sendQuest: (...q) => (sent.push(q), true), ...questNet() };
-  const handles = { net, events: {}, phone: { sceneShot: noop }, worldClock: { dayShift }, minigames: { whenLoaded: (fn) => fn(null, ice) } };
+  const handles = {
+    net,
+    events: {},
+    profiles: { save: disk },
+    phone: { sceneShot: noop },
+    worldClock: { dayShift },
+    minigames: { whenLoaded: (fn) => fn(null, ice) },
+  };
   let frame;
   const pf = R.feature.mount({
     get: (k) => handles[k],
@@ -127,7 +134,12 @@ const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
   if (!dayShift) pf.force(tripTime);
   const tick = (sec = 0) => {
     clock += sec;
-    frame({ playing: true, state: { time: tripTime } });
+    const state = Object.assign(save, { time: tripTime, stats: save.stats ?? { money: 0, fun: 0 } });
+    const before = paid.length;
+    frame({ playing: true, state });
+    if (mapOpen || paid.length === before) return;
+    for (const command of paid.slice(before)) R.applyPikeCommand(state, command);
+    frame({ playing: true, state });
   };
   const sleep = (min) => (tripTime += min);
   tick();
@@ -162,6 +174,33 @@ A.tick();
 A.tick(R.HOLD_S + 0.1);
 ok(!A.paid.length && A.sent.some((q) => q[2][1] === 1), "after a reload the winner is not paid again and still reminds the room");
 storage.removeItem("levi.pike.won");
+const landOnline = (p) => {
+  p.ice.onGiant(17);
+  p.tick();
+  p.tick(R.HOLD_S + 0.1);
+  return p.paid.length;
+};
+const save = {};
+A = player("a", 5000, 0, true, { save, mapOpen: true });
+ok(landOnline(A) === 1 && storage.getItem("levi.pike.won") === null, "won online with the map open: no money yet, so no note");
+A.tick(R.REMIND_S + 1);
+ok(JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY]]]), "nor is the room told that it is paid");
+const friend = player("a");
+for (const [op, , data] of A.sent) friend.net.hearQuest(9, "Nine", op, "pike", data);
+friend.sent.length = 0;
+friend.net.hearQuest(8, "Nine again", "done", "pike", [DAY]);
+friend.tick(1);
+ok(!friend.sent.length, "so a friend who heard the win does not turn the winner away after a reload");
+A = player("a", 5000, 0, true, { save });
+ok(landOnline(A) === 1 && save.stats.money === R.PRIZE_EURO, "the page closed there: the pike can be won again, and is paid");
+A = player("a", 5000, 0, true, { save });
+ok(landOnline(A) === 0, "won online and paid: not again after a reload");
+storage.removeItem("levi.pike.won");
+A = player("a", 5000, 0, true, { save: JSON.parse(JSON.stringify(save)) });
+ok(landOnline(A) === 0 && storage.getItem("levi.pike.won") === `a:${DAY}`, "not even when the money was saved and the browser's note was not");
+storage.removeItem("levi.pike.won");
+A = player("a", 5000, 0, true, { disk: () => false });
+ok(landOnline(A) === 1 && storage.getItem("levi.pike.won") === null, "a prize that could not be saved leaves no note behind either");
 const TRIP_DAY = 2;
 const NOON = 720;
 let roomDay = 50;

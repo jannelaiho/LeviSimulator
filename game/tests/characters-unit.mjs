@@ -214,6 +214,36 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
 }
 
 {
+  disk.clear();
+  disk.set("levisim.save.v1", `{"money":42}`);
+  disk.set("levisim.net.v1", JSON.stringify({ nick: "Aino" }));
+  const store = new M.CharStore();
+  ok(
+    store.migrated && names(store) === "Aino" && store.readSave(store.active.id) === `{"money":42}`,
+    "the save from before there were characters becomes the first one",
+  );
+}
+
+{
+  disk.clear();
+  const store = new M.CharStore();
+  const aino = store.create("Aino", look);
+  store.writeSave(aino.id, `{"money":7}`);
+  const code = await store.exportCode(aino.id);
+  const back = (await store.importCode(code)).c;
+  ok(back.name === "Aino" && store.readSave(back.id) === `{"money":7}`, "a character code brings the character and the save back");
+  const i = code.length >> 1;
+  const damaged = code.slice(0, i) + (code[i] === "A" ? "B" : "A") + code.slice(i + 1);
+  const why = await store.importCode(damaged).then(
+    () => "",
+    (e) => e.message,
+  );
+  ok(/damaged/.test(why) && store.list.length === 2, `a code with one letter changed is refused as damaged (${why})`);
+  store.remove(back.id);
+  ok(store.readSave(back.id) === null && store.readSave(aino.id) === `{"money":7}`, "a deleted character leaves no save behind, and the others keep theirs");
+}
+
+{
   const sent = [];
   const s = { stats: { money: 100, fun: 0 }, player: {} };
   let playing = true;
@@ -261,12 +291,94 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   await new Promise((r) => setTimeout(r, 50));
   ok(puts.length === 2, "nothing is sent when nothing changed");
 
-  globalThis.fetch = async () => new Response(JSON.stringify({ rev: 9, at: 9, sum: "other", stale: true }));
+  const oldKey = c.cloud.key;
+  const keyOf = (init) => init.headers["x-save-key"];
+  const theirs = () => new Response(JSON.stringify({ rev: 9, at: 9, sum: "other", stale: true }));
+  const full = () => new Response(`{"error":"Backups are full right now."}`, { status: 507, headers: { "content-type": "application/json" } });
+  const kept = () => new Response(JSON.stringify({ rev: 1, at: 1 }));
+  globalThis.fetch = async (_url, init) => (keyOf(init) === oldKey ? theirs() : full());
   store.writeSave(c.id, `{"money":3}`);
   cloud.leave(c);
-  await until(() => told > 0);
   await cloud.settled(3000);
-  ok(told > 0 && /another device/.test(cloud.note), "the title hears at once that another device played on");
+  const newKey = c.cloud.key;
+  ok(newKey !== oldKey && c.cloud.rev === 0, "progress another device never saw moves to a new code");
+  ok(told === 0 && cloud.untold().length === 0, "the new code is not told while nothing could be stored under it");
+
+  const later = new M.CharStore();
+  const again = later.list[0];
+  const next = new M.CloudSync({ store: later, extra: () => ({}), adopt: () => {}, noted: () => told++ });
+  globalThis.fetch = async () => kept();
+  next.leave(again);
+  await next.settled(3000);
+  ok(again.cloud.key === newKey && again.cloud.rev === 1, "after a reload the first backup lands under the new code");
+  ok(told === 1 && next.untold()[0] === again, "and now the title hears that another device played on");
+  later.writeSave(again.id, `{"money":4}`);
+  next.leave(again);
+  await next.settled(3000);
+  const third = new M.CharStore();
+  const last = new M.CloudSync({ store: third, extra: () => ({}), adopt: () => {} });
+  ok(again.cloud.rev === 1 && last.untold().length === 1, "a page closed before the title was seen does not lose it, nor do later backups");
+  last.told(["someone else"]);
+  ok(last.untold().length === 1, "only a note that was on screen counts as told");
+  let reply;
+  globalThis.fetch = () => new Promise((r) => (reply = () => r(new Response(JSON.stringify({ rev: 2, at: 2 })))));
+  third.writeSave(third.list[0].id, `{"money":5}`);
+  last.leave(third.list[0]);
+  await until(() => reply);
+  last.told([third.list[0].id]);
+  reply();
+  await last.settled(3000);
+  ok(
+    last.untold().length === 0 && new M.CharStore().list[0].cloud?.untold === undefined,
+    "once told it is not told again, not even by a backup that was on its way",
+  );
+}
+
+{
+  disk.clear();
+  const store = new M.CharStore();
+  const c = store.create("Aino", look);
+  store.writeSave(c.id, `{"money":1}`);
+  const theirs = { v: 1, name: "Aino", look, save: `{"money":9}`, extra: {} };
+  const code = link(5).key;
+  store.update(c.id, { cloud: link(5) });
+  const data = await M.packBody(JSON.stringify(theirs));
+  const puts = [];
+  globalThis.fetch = async (_url, init) => {
+    if (init.method === "GET") return new Response(JSON.stringify({ rev: 7, at: 7, sum: "other", data }));
+    puts.push(init.headers["x-save-key"]);
+    return new Response(JSON.stringify({ rev: 1, at: 1 }));
+  };
+  const cloud = new M.CloudSync({ store, extra: () => ({}), adopt: () => {} });
+  const got = await cloud.restore(code);
+  await cloud.settled(3000);
+  const mine = store.list.find((x) => x.id === c.id).cloud;
+  ok(got.id !== c.id && got.cloud.key === code, "a code entered where the trip went its own way gives a second character");
+  ok(mine.key !== code && mine.rev === 1 && puts.join() === mine.key, "the one that was here is backed up under its new code at once");
+  ok(
+    cloud
+      .untold()
+      .map((x) => x.id)
+      .join() === c.id,
+    "and its player is told",
+  );
+}
+
+{
+  disk.clear();
+  const store = new M.CharStore();
+  const c = store.create("Aino", look);
+  store.writeSave(c.id, `{"money":1}`);
+  store.update(c.id, { cloud: link(5) });
+  globalThis.fetch = async (_url, init) =>
+    init.headers["x-save-key"] === link(5).key ? new Response(JSON.stringify({ rev: 9, at: 9, sum: "other", stale: true })) : new Response("", { status: 507 });
+  const seen = [];
+  const p = Object.create(M.Profiles.prototype);
+  const cloud = new M.CloudSync({ store, extra: () => ({}), adopt: () => {} });
+  const codes = { open: true, show: (_n, _l, at) => seen.push(at.key), status: (at) => seen.push(at) };
+  Object.assign(p, { store, cloud, codes, extra: () => ({}) });
+  await p.exportCode();
+  ok(seen.join() === [link(5).key, c.cloud.key, -1].join(), "a code that changes while it is on screen says so, and that nothing is stored yet");
 }
 
 {
@@ -312,13 +424,17 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   Object.assign(p, {
     store,
     o: { start: (fresh) => started.push([store.active.name, fresh]) },
-    cloud: { beforePlay: () => new Promise((r) => (finish = r)) },
+    cloud: { told() {}, beforePlay: () => new Promise((r) => (finish = r)) },
     box: { querySelector: () => null },
     preview: { stop() {}, dispose() {} },
     render() {},
   });
-  p.playActive("fresh");
+  let shown;
+  p.cloud.told = (ids) => (shown = ids);
+  p.toldCodes = ["a"];
+  p.playBehindCover("fresh");
   await new Promise((r) => setTimeout(r, 5));
+  ok(shown?.length === 0, "a title behind the loading picture marks nothing as told");
   p.select(bertta.id);
   ok(store.active === aino, "nobody else can be chosen while a trip is about to start");
   store.setActive(bertta.id);

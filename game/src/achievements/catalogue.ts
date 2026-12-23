@@ -724,7 +724,7 @@ const DEFS: AchDef[] = [
     id: "fg_liked",
     group: "Frostagram",
     name: "Double-Tap Diplomacy",
-    desc: "Like {n} by other people. Spread the warmth; it is −25 °C.",
+    desc: "Like {n} by other people. Spread the warmth; it is cold out there.",
     m: "fg_liked",
     n: [20],
     unit: "posts",

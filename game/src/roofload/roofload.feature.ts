@@ -339,7 +339,7 @@ class RoofWork {
     const fell = noParts();
     for (let p = 0; p < roof.parts; p++) if (rec.days[p] === day) fell[p] = Math.max(1, rec.fell[p] ?? 0);
     const c = { roof: roof.index, day, door: rec.door === day, fell };
-    this.net.sendQuest("prog", ROOF_QID, [...rosterOf(c), Math.round(roof.x * 100), Math.round(roof.z * 100)]);
+    if (!this.net.sendCatchUp("prog", ROOF_QID, [...rosterOf(c), Math.round(roof.x * 100), Math.round(roof.z * 100)])) return;
     site.tellIn = ANSWER_S;
     site.tells++;
   }

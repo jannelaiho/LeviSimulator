@@ -6,5 +6,12 @@ const { QuestListeners } = await import(`data:text/javascript;base64,${Buffer.fr
 /** The part of Net that quest messages go through: listenQuest and onMute as features call them, hearQuest to play the server. */
 export const questNet = () => {
   const q = new QuestListeners();
-  return { onMute() {}, listenQuest: (qid, handler) => q.listen(qid, handler), hearQuest: (id, nick, op, qid, data) => q.hear(id, nick, op, qid, data) };
+  return {
+    sendCatchUp(...m) {
+      return this.sendQuest(...m);
+    },
+    onMute() {},
+    listenQuest: (qid, handler) => q.listen(qid, handler),
+    hearQuest: (id, nick, op, qid, data) => q.hear(id, nick, op, qid, data),
+  };
 };

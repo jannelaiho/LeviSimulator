@@ -145,7 +145,9 @@ const pushed = [];
 const toasts = [];
 let refreshed = 0;
 let state = null;
-const net = { selfId: 7, remotes: { map: new Map() }, sendQuest: (op, qid, data) => sent.push([op, qid, ...data]) > 0 };
+let refuses = false;
+const sendQuest = (op, qid, data) => !refuses && sent.push([op, qid, ...data]) > 0;
+const net = { selfId: 7, remotes: { map: new Map() }, sendQuest, sendCatchUp: sendQuest };
 const handles = {
   events: { rules: { active: () => today }, places: r.places, setErrand: (_, t) => (errand = t) },
   net,
@@ -254,6 +256,13 @@ ok(
 sent.length = 0;
 goats.update(0.016, rich);
 ok(!sent.length, "but not every frame");
+net.remotes.map.set(11, { id: 11, nick: "Late", cur: { interior: "", x: 0, z: 0, mode: "ski" } });
+refuses = true;
+goats.update(0.016, rich);
+refuses = false;
+goats.update(0.016, rich);
+ok(sent.length === 1 && sent[0][0] === "prog", "a newcomer is told too, also when the first try is refused");
+net.remotes.map.delete(11);
 ok(goats.friendsDoor(rich) === 2 && goats.knock(rich) && sent.at(-1).join() === "open,nuutti,2", "a goat can knock where a friend is inside");
 ok(goats.friendsDoor(rich) < 0 && !goats.knock(rich), "then the door works as usual for a while");
 goats.hear(9, "Testi", "done", [7]);

@@ -191,8 +191,12 @@ if (show == 3 || show == 4 || mat == 14) {
 if (outfit > 0) {
   float below = TORSO_Y - rest.y;
   if (show == 45 && outfit == 1) rest += normal * 0.024 * smoothstep(-0.04, 0.03, below);
-  if (show == 45 && outfit == 2) rest -= normal * 0.04 * smoothstep(-0.03, 0.02, below);
-  if (mat == 16) rest -= normal * 0.035 * smoothstep(HIP_Y - 0.3, HIP_Y - 0.22, rest.y);
+  if (show == 45 && outfit == 2 && abs(rest.x) < 0.25) {
+    rest -= normal * 0.04 * smoothstep(-0.03, 0.02, below);
+    // what the towel covers folds away into it, or the back would show through when somebody sits
+    rest.xz = mix(vec2(0.0, -0.09 * satOn(build.y)), rest.xz, smoothstep(-0.03, 0.08, rest.y - HIP_Y));
+    rest.y = max(rest.y, HIP_Y + 0.03);
+  }
   if (show == 46 && mat == 1) rest -= normal * 0.02 * smoothstep(HIP_Y - 0.12, HIP_Y - 0.05, rest.y);
   bool wasCovered = mat == 2 || mat == 4 && rest.y < NECK_Y + 0.02 * HEAD || mat == 1 && show == 46 && rest.y > HIP_Y - 0.2;
   if (wasCovered) ao = max(ao, 0.88);

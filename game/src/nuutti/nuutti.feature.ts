@@ -632,6 +632,7 @@ export default defineFeature("nuutti", {
       registerAction({
         id: "nuutti.meet",
         priority: PRIORITY.event - 12,
+        beats: ["talk"],
         label: (s) => goats.meetLabel(s),
         run: (s) => goats.meet(s),
         at: (s) => goats.nearestGoat(s),

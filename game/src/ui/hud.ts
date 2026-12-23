@@ -1,6 +1,6 @@
 import { keyText, withKeyLayout } from "./keyLayout";
 import { clockString, type SimState, type Toast } from "../sim";
-import { heatStars } from "../sim/driveTypes";
+import { interestBar } from "./policeInterest";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { promptHtml } from "./promptHtml";
 import { promptSpot, toastSpot, widthBeside } from "./promptSpot";
@@ -112,8 +112,7 @@ export class Hud {
     set("intox", st.intox, `Intoxication ${Math.round(st.intox)} · ${tier}${st.hangover > 10 ? " · hungover" : ""}`);
     const br = s.brawl;
     const heat = br ? br.heat : 0;
-    const stars = heatStars(s.drive?.heat ?? 0);
-    if ((heat > 0.5 && (!stars || heatStars(heat) > stars)) || (br && br.policeComing)) {
+    if (interestBar(s)) {
       this.heat.style.display = "";
       set("heat", heat, `Poliisi interest ${Math.round(heat)}${br?.policeComing ? " · on the way" : ""}`);
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
@@ -223,7 +222,7 @@ export class Hud {
     }
     if (PHONE) {
       this.holdForSong(!!document.querySelector(".kar.show"));
-      const panel = document.querySelector(".bg-hud.show,.mg.show")?.getBoundingClientRect();
+      const panel = (document.querySelector(".bg-hud.show,.mg.show") ?? document.querySelector(".shotski-mg"))?.getBoundingClientRect();
       const spot = toastSpot(panel?.width ? panel : null, innerWidth);
       if (this.toasts.style.width !== spot.width) this.toasts.style.width = spot.width;
       if (this.toasts.style.top !== spot.top) this.toasts.style.top = spot.top;

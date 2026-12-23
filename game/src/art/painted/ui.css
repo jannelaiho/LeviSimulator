@@ -219,7 +219,7 @@
   .hold-skip b i {
     background: var(--birch);
   }
-  .drv-police,
+  .panel.drv-police,
   .wanted.chase {
     border-image: none;
   }

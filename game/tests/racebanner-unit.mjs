@@ -16,7 +16,12 @@ const out = await build({
   define: { "import.meta.env": '{"DEV":false}' },
 });
 installBrowserStubs();
-Object.assign(document, { getElementById: () => null, querySelectorAll: () => [], head: { append() {} } });
+Object.assign(document, {
+  documentElement: { classList: { contains: () => false } },
+  getElementById: () => null,
+  querySelectorAll: () => [],
+  head: { append() {} },
+});
 const element = document.createElement;
 document.createElement = (n) => ({ setAttribute() {}, append() {}, remove() {}, classList: { remove() {}, add() {}, toggle() {} }, ...element(n) });
 const { Notifier, newState } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
@@ -168,6 +173,11 @@ const run = (...at) => {
   ok(!styles.size, "on a computer a banner moves no message");
   const n = showOn(true);
   ok(styles.get("--ban-b") === "102px", "on a touch screen messages are told where the banner ends");
+  Object.assign(n, { badges() {}, racing: () => false });
+  n.shown.until = Infinity;
+  n.ban.offsetHeight = 131;
+  n.update(1, null, false);
+  ok(styles.get("--ban-b") === "139px", "and told again when it grows beside a clock");
   n.hide();
   ok(styles.has("--ban-b"), "they stay below it while it fades");
   later.pop()();

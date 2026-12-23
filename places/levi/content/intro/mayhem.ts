@@ -343,7 +343,7 @@ function sceneShots(S: Stage, k: MayhemCtx, m: Scope): void {
         pz = BAR[1] + barF[1] * 1.5 + brz * row[j];
       const yaw = barYaw + Math.PI;
       const u = t - (slam[j] - 0.42);
-      idlePose(p, t, 0, j);
+      idlePose(p, t, 5, j);
       drunkOverlay(p, 0.35, t, j * 2);
       p.expr = 2;
       let inHand = false,
@@ -882,7 +882,7 @@ function brawlCrowd(m: Scope, r: BrawlRig, t: number): void {
 function brawlBottle(m: Scope, r: BrawlRig, t: number): void {
   const { cast, p, H, drinks, gy } = m;
   const { thrower, tpos, bottleEnd, P0, bThrow, bHit } = r;
-  idlePose(p, t, 0, 12);
+  idlePose(p, t, 5, 12);
   const u = clamp01((t - (bThrow - 0.25)) / 0.25);
   if (t < bThrow + 0.2) {
     p.shR = lerp(-0.3, 2.6, u) - (u >= 1 ? 1.2 * clamp01((t - bThrow) / 0.2) : 0);

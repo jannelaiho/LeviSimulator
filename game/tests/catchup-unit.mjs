@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { installBody } from "./helpers/body.mjs";
 import { buildArt } from "./helpers/art.mjs";
 import { installNetPage, stopTimers } from "./helpers/netPage.mjs";
 
@@ -8,6 +9,7 @@ performance.now = () => clock;
 
 const out = await buildArt({
   contents: `
+export { installBody } from "./src/npc/body/mesh.ts";
 export { Net } from "./src/net/index.ts";
 export { QUEST_BURST, QUEST_RATE } from "./src/net/protocol.ts";
 export { LootNet } from "./src/loot/net.ts";
@@ -22,6 +24,7 @@ export { Scene } from "three";`,
   define: { "import.meta.env": '{"DEV":false}' },
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+installBody(M);
 
 const LOOK = [1, 2, 3, 4, 5, 0, 0];
 const online = () => {

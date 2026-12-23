@@ -1,4 +1,5 @@
 import { build } from "./helpers/build.mjs";
+import { installBody } from "./helpers/body.mjs";
 import { FriendScreen, friendClock } from "./helpers/friend.mjs";
 
 const noop = () => {};
@@ -18,6 +19,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 const out = await build({
   stdin: {
     contents: [
+      `export { installBody } from "./src/npc/body/mesh.ts";`,
       `export { remoteMount, RemotePlayers } from "./src/net/remotes.ts";`,
       `export { F } from "./src/net/protocol.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
@@ -42,6 +44,7 @@ const out = await build({
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { THREE, F } = M;
+installBody(M);
 
 const clock = friendClock();
 

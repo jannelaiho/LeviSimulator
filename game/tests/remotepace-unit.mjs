@@ -1,3 +1,4 @@
+import { installBody } from "./helpers/body.mjs";
 import { build } from "./helpers/build.mjs";
 import { installStorageStub } from "./helpers/browser.mjs";
 import { FriendScreen, friendClock, friendState } from "./helpers/friend.mjs";
@@ -23,7 +24,7 @@ globalThis.matchMedia = () => ({ matches: false });
 globalThis.screen = { width: 1920, height: 1080 };
 const out = await build({
   stdin: {
-    contents: `export { RemotePlayer, RemotePlayers, sampleFrom } from "./src/net/remotes.ts";`,
+    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { RemotePlayer, RemotePlayers, sampleFrom } from "./src/net/remotes.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -33,7 +34,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { RemotePlayer, RemotePlayers, sampleFrom } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+installBody(M);
+const { RemotePlayer, RemotePlayers, sampleFrom } = M;
 
 const LOOK = { jacket: 1, pants: 1, hat: 1, skin: 1, gear: 1, scale: 1 };
 const LAG_MS = 60;

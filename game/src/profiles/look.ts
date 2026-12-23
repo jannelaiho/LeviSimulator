@@ -1,4 +1,3 @@
-import { CHARACTER_BODY_ENABLED } from "../flags";
 import * as THREE from "three";
 import { FEAT, type Look } from "../npc/rig";
 import type { WireLook } from "../net/protocol";
@@ -220,7 +219,7 @@ export function toRigLook(l: CharLook): Look {
     mouth: FEAT.SMILE,
     stoop: 0,
     limb: 0.9 + (l.build - 0.95) * 0.9,
-    seed: CHARACTER_BODY_ENABLED ? faceSeed(l.skin, l.hair) : 0.61,
+    seed: faceSeed(l.skin, l.hair),
   };
 }
 
@@ -245,7 +244,7 @@ export function wireExtras(look: Look, w: WireLook): Look {
   look.bulk = uq(w[10]!, 0.95, 1.18);
   look.limb = 0.9 + (look.bulk - 0.95) * 0.9;
   look.accent = new THREE.Color(w[11]!);
-  if (CHARACTER_BODY_ENABLED) look.seed = faceSeed(w[5], w[7]!);
+  look.seed = faceSeed(w[5], w[7]!);
   return look;
 }
 

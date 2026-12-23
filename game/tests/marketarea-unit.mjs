@@ -8,6 +8,7 @@ export { liftEntrySpot } from "./src/world/spots.ts";
 export { MARKET_R } from "./src/world/marketArea.ts";
 export { distToWalkway, walkways, walkwayLines, WALKWAY_HALF_W } from "./src/world/walkways.ts";
 export { treesShown } from "./src/season/mount.ts";
+export { marketLoop } from "./src/season/marketLoop.ts";
 export { signSpot, signViewLast, showSites } from "./src/season/newYear.ts";
 export { thinPoles } from "./src/world/thinSolids.ts";
 export { findPitch } from "./src/minigames/molkkyPitch.ts";
@@ -117,6 +118,25 @@ for (const line of M.walkwayLines) {
   );
   ok(d < 18, `a walkway ends at a lift's queue (${d.toFixed(1)} m)`);
 }
+
+const { elfLoop } = season;
+ok(elfLoop.length > 60 && far(elfLoop[0], elfLoop.at(-1)) < 0.01, `the elves have a way all round the market (${elfLoop.length} points)`);
+const steps = elfLoop
+  .slice(1)
+  .flatMap((b, i) => [0.25, 0.5, 0.75, 1].map((k) => [elfLoop[i][0] + (b[0] - elfLoop[i][0]) * k, elfLoop[i][1] + (b[1] - elfLoop[i][1]) * k]));
+ok(
+  steps.every(
+    (p) => nearest(p, stalls) > STALL_R + 0.3 && nearest(p, trees) > TREE_R + 0.3 && far(p, places.santa) > 6 && nearest(p, places.sculptures) > SCULPTURE_R,
+  ),
+  "no elf walks through a stall, a tree, the sleigh or a sculpture",
+);
+ok(
+  steps.every(([x, z]) => !q.collide(new M.WorldVector3(x, 0, z), 0.3)),
+  "no elf walks through a bench, a fire or the ice bar",
+);
+ok(M.marketLoop([0, 0], (x, z) => !(z > 0 && Math.abs(x) < 3)).length === 0, "no way round when something bars it");
+const bent = M.marketLoop([0, 0], (x, z) => Math.hypot(x - 12, z) > 3);
+ok(bent.length > 60 && bent.every((p) => far(p, [12, 0]) > 3), "the way bends round what stands on it");
 
 const jobs = M.crimeSpots(world).driveways;
 ok(jobs.length >= 10, `there is snow to shovel (${jobs.length})`);

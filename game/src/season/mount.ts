@@ -3,11 +3,13 @@ import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import { cueHand } from "../hands/cue";
 import type { SimState } from "../sim/types";
-import type { World } from "../types";
+import type { Pt, World } from "../types";
 import type { KeepClear } from "../world/keepClear";
 import { takeSpot } from "../world/takenSpots";
+import { setThinSolids } from "../world/thinSolids";
 import { distToWalkway, WALKWAY_HALF_W, walkways } from "../world/walkways";
 import { Actors, type Actor } from "../events/actors";
+import { Path } from "../events/path";
 import { CROWD_R, type Places } from "../events/places";
 import { setLookTweak, type Outfit } from "../npc/look";
 import { FEAT, type Look } from "../npc/rig";
@@ -34,6 +36,7 @@ import { rocketActionLabel, rocketCount, rocketsAllowed, rocketWheelSlots } from
 import { power } from "../world/power";
 import { pointAnchor } from "../place/anchors";
 import { marketOpen, marketStands } from "./market";
+import { marketLoop } from "./marketLoop";
 
 export interface SeasonDeps {
   scene: THREE.Scene;
@@ -61,12 +64,24 @@ export interface SeasonSpots {
   trees: [number, number, number][];
   chairs: [number, number, number][];
   stand: [number, number, number];
+  elfLoop: Pt[];
 }
 const STALL_FRONT_M = 1.0;
 const STALL_HALF_W = 1.6;
 const STAND_FRONT_M = 0.9;
 const STAND_HALF_W = 1.4;
 const STALL_R = 1.7;
+const STALL_BODY = { halfW: 1.35, halfD: 1.05, back: 0.2 };
+const SELLER_M = 1.45;
+const STAND_BODY = { halfW: 1.1, halfD: 0.9, back: 0 };
+const TREE_BODY_R = 0.8;
+const ELF_ROOM_M = 0.5;
+const ELVES = 4;
+const ELF_MPS = 1.1;
+const ELF_WALK_S = 20;
+const ELF_WAVE_S = 8;
+const ELF_LOOK_M = 1.2;
+const SOLIDS = "season-market";
 const SPRUCE_R = 1.3;
 const CHAIR_R = 0.6;
 const STAND_R = 1.4;
@@ -102,10 +117,11 @@ export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): Sea
   const keep = W.keepClear;
   const free = (x: number, z: number, r: number) => freeGround(W, x, z, r);
   const ways = walkways(W.features);
+  const clearOfShow = (x: number, z: number, r: number) =>
+    Math.hypot(P.santa[0] - x, P.santa[1] - z) > SLEIGH_CLEAR_M + r && P.sculptures.every((p) => Math.hypot(p[0] - x, p[1] - z) > SCULPTURE_CLEAR_M + r);
   const uncrowded = (x: number, z: number, r: number) =>
     free(x, z, r) &&
-    Math.hypot(P.santa[0] - x, P.santa[1] - z) > SLEIGH_CLEAR_M + r &&
-    P.sculptures.every((p) => Math.hypot(p[0] - x, p[1] - z) > SCULPTURE_CLEAR_M + r) &&
+    clearOfShow(x, z, r) &&
     (!P.karaoke || Math.hypot(P.karaoke.crowd[0] - x, P.karaoke.crowd[1] - z) > CROWD_R + r) &&
     distToWalkway(ways, x, z) > WALKWAY_HALF_W + r;
   const ring = (cx: number, cz: number, r0: number, r1: number, n: number, rad: number, salt: number, out: [number, number, number][], max: number) => {
@@ -164,7 +180,14 @@ export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): Sea
     }
   trees.unshift(...framing);
   for (const d of P.barRoute) ring(d[0], d[1], 3, 8, 14, 0.9, 40 + Math.round(d[1]), chairs, 24);
-  return { stalls, trees, chairs, stand };
+  const things = [...stalls.map((p) => [p, STALL_R] as const), ...trees.map((p) => [p, SPRUCE_R] as const), [stand, STAND_R] as const];
+  const elfLoop = marketLoop(P.square, (x, z) => {
+    _free.set(x, 0, z);
+    return (
+      !W.collide(_free, ELF_ROOM_M) && !W.isOnRoad(x, z) && clearOfShow(x, z, 0) && things.every(([p, r]) => Math.hypot(p[0] - x, p[1] - z) > r + ELF_ROOM_M)
+    );
+  });
+  return { stalls, trees, chairs, stand, elfLoop };
 }
 
 const NEW_YEAR_XMAS = 0.6;
@@ -194,6 +217,12 @@ export class SeasonWx {
   private stallRoof: THREE.InstancedMesh;
   private stallSpots: [number, number, number][] = [];
   private stand: THREE.Group;
+  private standYaw = 0;
+  private elfPath: Path | null = null;
+  private readonly elfAt = [0, 0, 0, 0];
+  private readonly elfAhead = [0, 0, 0, 0];
+  private solidTrees = -1;
+  private solidStalls = false;
   readonly standPos: [number, number] = [0, 0];
   private chairs: THREE.InstancedMesh;
   private chairSpots: [number, number, number][] = [];
@@ -256,6 +285,7 @@ export class SeasonWx {
     this.treeSpots = signViewLast(spots.trees, [P.square[0], P.square[1]], signSpot([P.square[0], P.square[1]], this.sites));
     this.chairSpots = spots.chairs;
     this.standPos = [spots.stand[0], spots.stand[1]];
+    if (spots.elfLoop.length) this.elfPath = new Path(spots.elfLoop);
     {
       const fx = Math.sin(spots.stand[2]),
         fz = Math.cos(spots.stand[2]);
@@ -372,7 +402,8 @@ export class SeasonWx {
     this.stand.add(hut, signM);
     const sy = W.heightAt(this.standPos[0], this.standPos[1]);
     this.stand.position.set(this.standPos[0], sy, this.standPos[1]);
-    this.stand.rotation.y = Math.atan2(sx - this.standPos[0], sz - this.standPos[1]);
+    this.standYaw = Math.atan2(sx - this.standPos[0], sz - this.standPos[1]);
+    this.stand.rotation.y = this.standYaw;
 
     const ch = new THREE.BoxGeometry(0.6, 0.08, 1.3);
     ch.rotateX(-0.45);
@@ -625,6 +656,20 @@ export class SeasonWx {
     audio.play("jingle", null, { bus: "ui" });
   }
 
+  /** Players and walkers go round what the season puts up. */
+  private standSolid(trees: number, stalls: boolean): void {
+    if (trees === this.solidTrees && stalls === this.solidStalls) return;
+    this.solidTrees = trees;
+    this.solidStalls = stalls;
+    const list: number[] = [];
+    const box = (x: number, z: number, yaw: number, b: typeof STALL_BODY) =>
+      list.push(x - Math.sin(yaw) * b.back, z - Math.cos(yaw) * b.back, b.halfW, b.halfD, yaw);
+    box(this.standPos[0], this.standPos[1], this.standYaw, STAND_BODY);
+    if (stalls) for (const [x, z, yaw] of this.stallSpots) box(x, z, yaw, STALL_BODY);
+    for (const [x, z] of this.treeSpots.slice(0, trees)) list.push(x, z, TREE_BODY_R, 0, 0);
+    setThinSolids(SOLIDS, list);
+  }
+
   private camPos = new THREE.Vector3();
 
   update(dt: number, s: SimState, camera: THREE.Camera, viewportH: number, paused: boolean): void {
@@ -651,19 +696,21 @@ export class SeasonWx {
     tlm.uniforms.uScale.value = viewportH * 0.9;
     const selling = marketOpen(sea, h);
     this.stallBase.visible = this.stallRoof.visible = marketStands(sea) && !indoors;
+    this.standSolid(nTrees, marketStands(sea));
     if (selling && !indoors)
       this.stallSpots.forEach(([x, z, yaw], i) => {
         const a = this.actors.get(`mk:${i}`, "local", "local", (l) => {
           if (i % 2) l.hat = RED.clone();
         });
-        const bx = x + Math.sin(yaw) * 1.1,
-          bz = z + Math.cos(yaw) * 1.1;
+        const bx = x + Math.sin(yaw) * SELLER_M,
+          bz = z + Math.cos(yaw) * SELLER_M;
         this.actors.set(a, bx, W.heightAt(bx, bz), bz, yaw + Math.PI, (Math.floor(this.time / 4) + i) % 3 ? "idle" : "wave");
       });
     this.elfNear = null;
-    if (selling && !indoors) {
-      const P = this.o.places;
-      for (let i = 0; i < 4; i++) {
+    if (selling && !indoors && this.elfPath) {
+      const [sx, sz] = this.o.places.square;
+      const loop = this.elfPath;
+      for (let i = 0; i < ELVES; i++) {
         const key = `elf:${Math.floor(now / 1440)}:${i}`;
         const a = this.actors.get(`elf:${i}`, "kid", "kid", (l) => {
           l.jacket = ELF.clone();
@@ -673,12 +720,14 @@ export class SeasonWx {
           l.accent = WHITE.clone();
           l.scale = 0.78;
         });
-        const ph = (now / 60) * 0.35 + i * 1.57;
-        const R = 14 + 6 * Math.sin(ph * 0.5 + i);
-        const x = P.square[0] + Math.cos(ph) * R,
-          z = P.square[1] + Math.sin(ph) * R;
-        const walking = Math.sin(now * 0.05 + i * 2) > -0.4;
-        this.actors.set(a, x, W.heightAt(x, z), z, -ph + (walking ? 0 : Math.PI / 2), walking ? "walk" : "wave", walking ? 1.1 : 0);
+        const turns = (now / TIME_SCALE + i * 7) / (ELF_WALK_S + ELF_WAVE_S);
+        const walked = Math.min(1, (turns % 1) * (1 + ELF_WAVE_S / ELF_WALK_S));
+        const walking = walked < 1;
+        const along = (Math.floor(turns) + walked) * ELF_WALK_S * ELF_MPS + (i / ELVES) * loop.total;
+        const [x, z] = loop.at(along % loop.total, this.elfAt);
+        const ahead = loop.at((along + ELF_LOOK_M) % loop.total, this.elfAhead);
+        const yaw = walking ? Math.atan2(ahead[0] - x, ahead[1] - z) : Math.atan2(x - sx, z - sz);
+        this.actors.set(a, x, W.heightAt(x, z), z, yaw, walking ? "walk" : "wave", walking ? ELF_MPS : 0);
         const d = Math.hypot(x - s.player.x, z - s.player.z);
         if (d < 3 && (!this.elfNear || d < Math.hypot(this.elfNear.x - s.player.x, this.elfNear.z - s.player.z))) this.elfNear = { key, x, z };
       }

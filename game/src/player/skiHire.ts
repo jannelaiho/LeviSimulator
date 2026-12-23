@@ -20,7 +20,7 @@ import { newPose, type Look, type Pose } from "../npc/rig";
 import { Rng } from "../npc/rng";
 import { idlePose, walkPose, skisOnShoulder } from "../npc/anim";
 import { sledRidePose } from "./ridePose";
-import { leanWith, sledSeat } from "./sledSeat";
+import { leanWith, seatAt } from "./vehicleSeat";
 import { makeVehicleModel, setModelLights, disposeModel, type VehicleModel } from "../drive/models";
 import { SKI_POIS } from "../ui/skiPois";
 import { heliLanding } from "../heli/landing";
@@ -1051,7 +1051,7 @@ export class SkiHire {
       COURIER_SLED.z = z;
       COURIER_SLED.yaw = yaw;
       COURIER_SLED.pitch = this.slopeUnder(x, z, yaw);
-      sledSeat(COURIER_SLED, 0, SEAT);
+      seatAt(COURIER_SLED, 0, SEAT);
       leanWith(COURIER_SLED, this.riderPose);
       c.batch.add(SEAT.x, SEAT.y, SEAT.z, yaw, this.riderPose, look, lod);
       return;

@@ -21,7 +21,7 @@ import {
   visibilityLoss,
 } from "../sim/vehicle";
 import { NO_OFFERS, type Net, type RideOffer } from "../net";
-import { carSeat, remoteCarModel, type CarPose } from "../net/remotes";
+import { remoteCarModel, type CarPose } from "../net/remotes";
 import { PROP_KIND } from "./propKinds";
 import { followRide, SEAT_WAIT_S, SeatPatience } from "../net/resume";
 import { RemoteCars, viewZoom } from "./remoteCars";
@@ -38,11 +38,12 @@ import { vehicleLighting } from "./vehicleLook";
 import { groundShade } from "./groundShade";
 import { kindToTake, npcBodies, npcCars, npcCarsToTake, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
+import { stepMotion } from "./bodyMotion";
 import { applySink } from "./sink";
 import { Roost } from "../fx/roost";
 import { carTraits } from "../sim/snowCar";
 import { lakeAt } from "../sim/iceField";
-import { isSled, seatOnSled } from "../player/sledSeat";
+import { seatFigure, seatUpOf } from "../player/vehicleSeat";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
 import { TOUCH } from "../ui/device";
@@ -103,9 +104,10 @@ const SLED_THROWN_SHOUTS = [
 ];
 const TAXI_DRIVER_SHOUTS = ["My TAXI?! Who drives the drunk people home now?!", "Taksi on varattu! (The taxi is taken!)", "Meter's still running, you know!"];
 const DODGE_LINES = ["Hullu!", "Whoa!", "Varo! (Watch out!)", "Perkele!", "*dives into snowbank*", "Get off the pavement!"];
+/** rad/s: how a car tips to the driver's side as somebody gets in */
+const CLIMB_IN_ROCK = 0.35;
 const V3 = new THREE.Vector3();
 const V3b = new THREE.Vector3();
-const RIDER = { x: 0, y: 0, z: 0 };
 const E = new THREE.Euler();
 
 function sledOnSkis(t: Target): boolean {
@@ -163,6 +165,7 @@ export class DriveSystem {
   private liveIds = new Set<number>();
   readonly netTaken = new Set<number>();
   private hood = false;
+  private rockedBy = -1;
   private wasDriving = false;
   turnLag = 0;
   private camYaw = 0;
@@ -723,6 +726,10 @@ export class DriveSystem {
         this.group.add(m.root);
       }
       const isCur = v === cur;
+      if (isCur !== (this.rockedBy === v.id)) {
+        m.motion.leanV += isCur ? CLIMB_IN_ROCK : -CLIMB_IN_ROCK;
+        this.rockedBy = isCur ? v.id : -1;
+      }
       m.body.visible = !(isCur && this.hood);
       this.place(
         m,
@@ -884,15 +891,17 @@ export class DriveSystem {
   private placeAvatar(d: DriveState, p: Player, cur: Vehicle | null, pos: THREE.Vector3, avatar: THREE.Object3D): void {
     const om = cur ? this.models.get(cur.id) : undefined;
     const seatY = om?.shape?.seatY;
+    const seatUp = seatY !== undefined ? seatUpOf(seatY) : cur && VEHICLE_SPECS[cur.kind].enclosed ? -0.15 : 0;
     this.ownPose =
       cur && om
         ? {
             x: om.root.position.x,
-            y: om.root.position.y + (seatY !== undefined ? seatY - 0.97 : VEHICLE_SPECS[cur.kind].enclosed ? -0.15 : 0),
+            y: om.root.position.y + seatUp,
+            seatUp,
             z: om.root.position.z,
             yaw: cur.yaw + this.turnLag,
-            pitch: om.root.rotation.x,
-            roll: om.root.rotation.z,
+            pitch: om.root.rotation.x + om.motion.dive,
+            roll: om.root.rotation.z + om.motion.lean,
             speed: cur.speed,
             kind: cur.kind,
             seatZ: om.shape?.seatZ,
@@ -906,14 +915,12 @@ export class DriveSystem {
       this.rider = { av: avatar, r: d.ride, pyaw: p.yaw };
       this.seatRider();
     } else if (p.mode === "drive") {
-      if (cur && this.ownPose && seatY !== undefined && !this.hood && !cur.flip) {
-        const o = this.ownPose;
-        carSeat(o, 0, RIDER);
-        avatar.visible = true;
-        avatar.position.set(RIDER.x, o.y + RIDER.y + 0.25, RIDER.z);
-        avatar.rotation.y = cur.yaw - p.yaw;
-      } else if (!cur || VEHICLE_SPECS[cur.kind].enclosed || this.hood) avatar.visible = false;
-      else if (this.ownPose) seatOnSled(avatar, this.ownPose, 0, p.yaw + this.turnLag);
+      const hidden = !cur || this.hood || (VEHICLE_SPECS[cur.kind].enclosed && (seatY === undefined || !!cur.flip));
+      if (hidden) avatar.visible = false;
+      else if (this.ownPose) {
+        if (seatY !== undefined) avatar.visible = true;
+        seatFigure(avatar, this.ownPose, 0, p.yaw + this.turnLag);
+      }
     }
   }
 
@@ -955,10 +962,7 @@ export class DriveSystem {
     const q = this.rider;
     if (!q) return;
     const c = this.net?.rideCar(q.r.driver) ?? q.r;
-    if (isSled(c.kind)) return seatOnSled(q.av, c, q.r.seat, q.pyaw + this.turnLag);
-    carSeat(c, q.r.seat, RIDER);
-    q.av.position.set(RIDER.x, c.y + RIDER.y + 0.25, RIDER.z);
-    q.av.rotation.y = c.yaw - q.pyaw;
+    seatFigure(q.av, c, q.r.seat, q.pyaw + this.turnLag);
   }
 
   private updateRide(s: SimState, dt: number, paused: boolean): void {
@@ -1023,6 +1027,10 @@ export class DriveSystem {
     m.root.position.set(x, y, z);
     E.set(Math.atan2(hf - hb, hl * 2), yaw, Math.atan2(hr - hL, hw * 2), "YXZ");
     m.root.rotation.copy(E);
+    if (m.wheels.length) {
+      stepMotion(m.motion, speed, yaw, dt, 0, sp.wheelbase);
+      m.body.rotation.set(m.motion.dive, 0, m.motion.lean);
+    }
     for (const f of m.frontWheels) f.rotation.y = -steer * 0.5;
     if (m.wheelR > 0)
       for (let i = 0; i < m.wheels.length; i++) {

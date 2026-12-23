@@ -5,6 +5,8 @@ const { bundleWorld } = await import("./helpers/world.mjs");
 const g = await bundleWorld(`
 export { Vehicles } from "./src/npc/vehicles.ts";
 export { newMotion, stepMotion } from "./src/drive/bodyMotion.ts";
+export { makeVehicleModel, syncWheels } from "./src/drive/models.ts";
+export * as THREE from "three";
 export { LAMP_ID } from "./src/drive/lampState.ts";
 `);
 
@@ -89,6 +91,22 @@ const DT = 1 / 60;
       `a ${name} has brake lamps and a blinker on each side`,
     );
   }
+}
+
+{
+  const m = g.makeVehicleModel("car", "#aa3322");
+  const at = () => {
+    g.syncWheels(m);
+    m.root.updateMatrixWorld(true);
+    const M = new g.THREE.Matrix4();
+    return m.wheelSets.flatMap((set) =>
+      set.wheels.map((_, k) => (set.tyres.getMatrixAt(k, M), new g.THREE.Vector3().setFromMatrixPosition(M.premultiply(set.tyres.matrixWorld)))),
+    );
+  };
+  const flat = at();
+  m.body.rotation.set(-0.05, 0, 0.06);
+  const off = Math.max(...at().map((p, i) => p.distanceTo(flat[i])));
+  ok(flat.length === 4 && off < 1e-6, `the wheels stay on the road while the body dips and leans (${(off * 1000).toFixed(3)} mm)`);
 }
 
 console.log(bad ? `${bad} FAILED` : "ALL OK");

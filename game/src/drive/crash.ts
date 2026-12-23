@@ -1104,7 +1104,7 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
       for (const spin of m.wheelSpins) spin.rotation.x -= dt * (flip.rest ? 0.6 : 8);
       syncWheels(m);
     }
-  } else if (m.body.rotation.x !== 0 || m.body.rotation.z !== 0 || m.body.position.y !== 0) {
+  } else if (m.body.position.y !== 0) {
     m.body.rotation.set(0, 0, 0);
     m.body.position.set(0, 0, 0);
   }

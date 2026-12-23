@@ -151,7 +151,13 @@ export class RemoteCars {
     }
     this.shade.show();
     const seatY = m.shape?.seatY;
-    return { y, pitch: m.root.rotation.x, roll: m.root.rotation.z, seatY, seatZ: seatY !== undefined ? m.shape?.seatZ : undefined };
+    return {
+      y,
+      pitch: m.root.rotation.x + m.motion.dive,
+      roll: m.root.rotation.z + m.motion.lean,
+      seatY,
+      seatZ: seatY !== undefined ? m.shape?.seatZ : undefined,
+    };
   }
 
   /** Stop drawing remote player `id`'s vehicle (out of range, got out, left). */

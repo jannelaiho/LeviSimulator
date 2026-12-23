@@ -1,5 +1,5 @@
 import { calmMotion } from "../comfort/motion";
-import { CAR_LIFT, carSeat } from "../net/remotes";
+import { seatAt, seatUpOf } from "../player/vehicleSeat";
 import { nightNow } from "../render/weather";
 import { beamTexture } from "../render/beamTexture";
 import * as THREE from "three";
@@ -183,10 +183,9 @@ let TSHAPES: ReturnType<typeof vehicleShape>[] = [];
 let DRIVER_AT: (THREE.Vector3 | null)[] = [];
 function driverSeat(kind: ShapeKind, { seatY: y, seatZ }: ReturnType<typeof vehicleShape>): THREE.Vector3 | null {
   if (y === undefined || (kind !== "car" && kind !== "taxi" && kind !== "pickup")) return null;
-  const { x, z } = carSeat({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, kind, seatZ }, 0, { x: 0, y: 0, z: 0 });
-  return new THREE.Vector3(x, y - SEAT_FROM_SIT + CAR_LIFT, z);
+  const seatUp = seatUpOf(y);
+  return seatAt({ x: 0, y: seatUp, z: 0, yaw: 0, kind, seatZ, seatUp }, 0, new THREE.Vector3());
 }
-const SEAT_FROM_SIT = 0.97;
 function vehicleGeos(): THREE.BufferGeometry[][] {
   TSHAPES = ROWS.map(([k, v]) => vehicleShape(k, v));
   FOOT = TSHAPES.map((sh) => sh.foot!);

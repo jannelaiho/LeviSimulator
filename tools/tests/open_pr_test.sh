@@ -280,7 +280,7 @@ mkdir -p game/src/art && printf 'x;\n' >game/src/art/sky.ts && g add game && g c
 ln -s "$root/tools" "$tmp/tools-link"
 (cd game && ../../tools-link/open-pr.sh --confirm --repo o/r --no-rebase) >"$tmp/out" 2>&1 || { cat "$tmp/out" >&2; echo 'FAIL from a folder below the root' >&2; exit 1; }
 early() {
-  for text in 'pull request 6 (fix: other) also changes: file.txt' 'pull/6 goes first' 'settle this before the review' "game/src/art/sky.ts can change an art style's shaders"; do
+  for text in 'pull request 6 (fix: other) also changes: file.txt' 'pull/6 goes first' 'settle this before the review' "game/src/art/sky.ts can change an art style's shaders" 'game/src/art/sky.ts changes how the game looks'; do
     grep -Fq "$text" "$tmp/out" || { cat "$tmp/out" >&2; echo "FAIL not said: $text" >&2; exit 1; }
   done
 }
@@ -290,7 +290,7 @@ EXISTING= run 0 --no-rebase --title 'feat: a change' --body-file "$tmp/body.md" 
 early
 (cd "$tmp/other" && printf 'z\n' >third.txt && g add third.txt && g commit -qm 'chore: third' && g push -q -f origin HEAD:main)
 run 0 --merge-main
-[[ -f third.txt ]] && ! grep -Eq 'goes first|also changes|shaders' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL taking main in repeats the warnings' >&2; exit 1; }
+[[ -f third.txt ]] && ! grep -Eq 'goes first|also changes|shaders|how the game looks' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL taking main in repeats the warnings' >&2; exit 1; }
 printf 'more\n' >>file.txt && g commit -qam 'fix: still more'
 down; DOWN=99 DOWN_AT='pulls?state=open&base=main' run 0 --no-rebase
 grep -Fq 'could not tell which open pull requests change the same files' "$tmp/out"

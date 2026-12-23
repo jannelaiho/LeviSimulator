@@ -5,7 +5,7 @@
 
 ## Screenshots
 
-<!-- For anything visible: before and after. Images live on the pr-assets branch, not in this branch. Write "Nothing visible" otherwise. -->
+<!-- For anything visible: before and after. Images live on the pr-assets branch, not in this branch. A change to looks: both sheets of game/tests/e2e/look-pairs.mjs. Write "Nothing visible" otherwise. -->
 
 ## Checks
 

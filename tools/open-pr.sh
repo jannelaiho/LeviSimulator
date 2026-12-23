@@ -37,7 +37,8 @@ Nothing is pushed while a commit on the branch has an agent as author or committ
 Before opening, a warning names each open pull request that already closes the same issue; "Related to #N" does not count.
 After opening, or after a push of new commits of the branch's own, one line names each open pull request that changes a source
   file this branch changes too (tools/shared-files.sh), and a warning names the reviewed ones that conflict with it and merge
-  first (tools/merge-order.sh). A change that can break an art style's shaders gets a reminder to compile them before the review.
+  first (tools/merge-order.sh). A change that can break an art style's shaders gets a reminder to compile them before the review,
+  and one that changes looks a reminder to take the fixed set of pictures (game/tests/e2e/look-pairs.mjs).
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
 your GitHub login). Keep the body file outside the repository so the worktree stays clean. Only REST calls are
@@ -350,6 +351,12 @@ if [ "$base" = main ] && { [ -z "$existing" ] || [ "$remote_sha" != "$start_head
       warn "$shaders can change an art style's shaders, which no unit test compiles: run node tests/e2e/art-shaders.mjs from game/ (about 45 seconds) before the review"
   else
     warn "could not tell whether the change can break an art style's shaders"
+  fi
+  if looks=$(node "$tools/../game/tests/helpers/changesLooks.mjs" "$root" "$base_sha"); then
+    [ -z "$looks" ] ||
+      warn "$looks changes how the game looks: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 2 minutes), look at both sheets and put them in the description (tools/pr-assets.sh)"
+  else
+    warn "could not tell whether the change needs pictures"
   fi
 fi
 exit 0

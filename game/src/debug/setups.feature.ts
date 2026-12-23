@@ -12,13 +12,13 @@ type Result = true | string;
 
 function testPhoto(): string {
   const c = document.createElement("canvas");
-  c.width = c.height = 96;
+  c.width = c.height = 320;
   const g = c.getContext("2d")!;
-  const k = g.createLinearGradient(0, 0, 96, 96);
+  const k = g.createLinearGradient(0, 0, 320, 320);
   k.addColorStop(0, "#6d8aa5");
   k.addColorStop(1, "#e8eef3");
   g.fillStyle = k;
-  g.fillRect(0, 0, 96, 96);
+  g.fillRect(0, 0, 320, 320);
   return c.toDataURL("image/jpeg", 0.8);
 }
 
@@ -72,6 +72,11 @@ export default defineFeature("setups", {
         );
         if (ok) phone.revealSheet();
         return ok || "offline or post prompts are switched off";
+      },
+      post(caption = ""): Result {
+        const offered = setup.postSheet(caption);
+        if (offered === true) document.querySelector<HTMLButtonElement>(".fg-sheet [data-a=post]")!.click();
+        return offered;
       },
       gun(id: GunId = "rifle", draw = true): Result {
         if (!GUN_IDS.includes(id)) return `unknown gun ${id}`;

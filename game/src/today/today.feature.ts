@@ -169,7 +169,8 @@ export default defineFeature("today", {
     }
 
     let activeS = 0;
-    const due = (): boolean => !arrived && !ctx.debugOn && !seenToday();
+    const asPlayer = !ctx.debugOn || /[?&](today=1|notices)\b/.test(location.search);
+    const due = (): boolean => !arrived && asPlayer && !seenToday();
     ctx.onFrame("afterNpcs", (f) => {
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
       if (waiting && f.active && !ctx.ui.overlayOpen()) return show(waiting.auto);

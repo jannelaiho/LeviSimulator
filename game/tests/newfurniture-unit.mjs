@@ -45,8 +45,26 @@ const ring = [box(spot.x - 0.8, spot.z, 0.4, 2), box(spot.x + 0.8, spot.z, 0.4, 
 const freed = after(worldOf(cabin, ring), spot.x, spot.z);
 ok(freed.x === x && freed.z === z && freed.yaw === cabin.spawn.yaw, "shut in by new shelves on every side, the player starts at the door");
 
-const seated = after(worldOf(cabin, ring), spot.x, spot.z, 0);
-ok(seated.z === spot.z && seated.yaw === 1 && seated.seat === 0, "somebody sitting stays seated");
+const sofa = cabin.seats[0];
+const round = [box(sofa.x, sofa.z, 2, 2)];
+const seated = after(worldOf(cabin, round), sofa.x, sofa.z, 0);
+ok(seated.x === sofa.x && seated.z === sofa.z && seated.yaw === 1 && seated.seat === 0, "somebody sitting stays seated");
+
+const lounge = cabinLayout("cabin1", "Kelo cabin", ["armchair"]);
+const armchair = lounge.seats.findIndex((q) => q.type === "armchair");
+const { x: ax, z: az } = lounge.seats[armchair];
+for (const saved of [armchair - 2, armchair, armchair + 5])
+  ok(after(worldOf(lounge), ax, az, saved).seat === armchair, `saved in the armchair as seat ${saved}, the player wakes up in the armchair`);
+
+for (const [sx, sz] of [
+  [2.75, -5.03],
+  [2, -5.03],
+  [3.5, -5.03],
+]) {
+  const at = after(worldOf(lounge), sx, sz, 5);
+  const seat = lounge.seats[at.seat];
+  ok(seat ? Math.hypot(seat.x - sx, seat.z - sz) <= 0.5 : at.seat === -1, `saved on the old sauna bench at ${sx}, the player sits on a seat there or stands`);
+}
 
 const outside = newState(5, 6, 7);
 leaveNewFurniture(outside, null);

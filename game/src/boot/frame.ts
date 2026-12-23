@@ -58,6 +58,7 @@ export class FrameLoop {
   private pitch = 0;
   private indoors = false;
   private readonly pos = new THREE.Vector3();
+  private drawnInside = false;
   private readonly prev = { x: 0, y: 0, z: 0, yaw: 0 };
   /** How far the drawn heading is from the simulated one: the drawn body stands between two ticks, and has to turn as smoothly as it moves. */
   private turnLag = 0;
@@ -247,6 +248,9 @@ export class FrameLoop {
     const { state } = run;
     const { pos, prev } = this;
     const a = paused ? 1 : run.acc / TICK;
+    const inside = !!state.interior;
+    if (inside !== this.drawnInside) Object.assign(prev, { x: p.x, y: p.y, z: p.z, yaw: p.yaw });
+    this.drawnInside = inside;
     if (Math.abs(p.x - prev.x) + Math.abs(p.z - prev.z) > 20) pos.set(p.x, p.y, p.z);
     else pos.set(prev.x + (p.x - prev.x) * a, prev.y + (p.y - prev.y) * a, prev.z + (p.z - prev.z) * a);
     const turn = Math.atan2(Math.sin(p.yaw - prev.yaw), Math.cos(p.yaw - prev.yaw));
@@ -418,7 +422,15 @@ export class FrameLoop {
       phone.afterRender(renderer.domElement);
     }
     if (!bg) effects.update(state, this.clock);
-    audio.update(dt, state, camera, world, { playing: run.playing, paused, menu: choice.isOpen, map: map.isOpen, help: help.isOpen, npcs });
+    audio.update(dt, state, camera, world, {
+      playing: run.playing,
+      paused,
+      menu: choice.isOpen,
+      map: map.isOpen,
+      help: help.isOpen,
+      npcs,
+      stepPhase: this.g.avatar.stepPhase,
+    });
   }
 
   private updateHud(dt: number, p: PlayerState): void {

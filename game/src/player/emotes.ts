@@ -1,7 +1,9 @@
 import { CARRY_FIST } from "../npc/equipment";
 import type { Pose } from "../npc/rig";
 import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
+import { CUT_TOP, GRIP_UP, SAW_EMOTE, SAW_FAR_EMOTE, sawPose, sawSlide } from "../fallentree/pose";
 import { NET_EMOTE, netPose } from "../fishnet/pose";
+import { PUSH_EMOTE, pushPose } from "../frozencar/pose";
 import { CHOP_EMOTE, chopPose } from "../hut/pose";
 import { COLD_EMOTE, thermometerPose } from "../coldspot/pose";
 import { isListening, listenPose } from "../cutscene/listen";
@@ -380,6 +382,9 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
   if (id === GAME_EMOTE) return gamePose(p, at);
   if (id === NET_EMOTE) return netPose(p, at);
   if (id === CHOP_EMOTE) return chopPose(p, at);
+  if (id === SAW_EMOTE || id === SAW_FAR_EMOTE)
+    return sawPose(p, at, sawSlide(performance.now() / 1000), id === SAW_EMOTE ? 1 : -1, CUT_TOP + GRIP_UP - 0.08, 1, 1);
+  if (id === PUSH_EMOTE) return pushPose(p, at, at % 1.1, 1, 1);
   if (id === COLD_EMOTE) return thermometerPose(p);
   if (id === PEE_EMOTE) return peePose(p, at);
   if (id === CUFF_EMOTE) return cuffPose(p, at);
@@ -434,6 +439,9 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       id !== NET_EMOTE &&
       id !== BUSK_EMOTE &&
       id !== CHOP_EMOTE &&
+      id !== SAW_EMOTE &&
+      id !== SAW_FAR_EMOTE &&
+      id !== PUSH_EMOTE &&
       id !== COLD_EMOTE &&
       !(id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE))
   ) {

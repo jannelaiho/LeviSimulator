@@ -3,7 +3,6 @@ import * as THREE from "three";
 import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
-import type { Look } from "../npc/rig";
 import type { ActionKind } from "../player/actionKind";
 import type { Avatar } from "../player/avatar";
 import type { CameraRig } from "../player/cameraRig";
@@ -615,7 +614,7 @@ export class DriveSystem {
   }
 
   private evictDriver(c: NpcCar, lines: string[]): void {
-    const r = this.runners.add((c.look as Look | null) ?? undefined);
+    const r = this.runners.add(c.look ?? undefined);
     const rx = Math.cos(c.yaw),
       rz = -Math.sin(c.yaw);
     const x = c.x - rx * 1.8,

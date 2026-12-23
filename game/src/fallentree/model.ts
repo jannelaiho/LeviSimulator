@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeOrThrow, prep } from "../npc/animalRig";
 import { hash01 } from "../npc/rng";
+import { BLADE_LONG } from "./pose";
 import { TRUNK } from "./rules";
 
 const BARK = "#4a3626";
@@ -66,6 +67,26 @@ export function crownPieces(): THREE.BufferGeometry[] {
   const top = pieces[PIECES - 1];
   top.push(prep(new THREE.ConeGeometry(0.3, 1.5, 6).rotateZ(-Math.PI / 2).translate(TRUNK / 2 + 0.3, LIE_Y, 0), NEEDLES[1]));
   return pieces.map((p, i) => mergeOrThrow(p, `fallen crown ${i}`));
+}
+
+/** metres along the trunk from its middle: clear of the crown */
+export const SAW_X = -1.9;
+const HANDLE = "#8a5a33";
+const STEEL = "#b9c0c6";
+
+/** A two-man saw: a long blade with a bellied, toothed edge and an upright handle at each end. */
+export function sawGeometry(): THREE.BufferGeometry {
+  const half = BLADE_LONG / 2;
+  const teeth = 30;
+  const edge = (z: number) => -0.055 * (1 - (z / half) ** 2);
+  const shape = new THREE.Shape().moveTo(-half, 0.1).lineTo(half, 0.1);
+  for (let i = teeth; i >= 0; i--) {
+    const z = -half + (BLADE_LONG * i) / teeth;
+    shape.lineTo(z, edge(z) + (i % 2 ? 0 : 0.03));
+  }
+  const parts = [prep(new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false }).translate(0, 0, -0.006).rotateY(-Math.PI / 2), STEEL)];
+  for (const end of [-1, 1]) parts.push(prep(new THREE.CylinderGeometry(0.019, 0.022, 0.36, 7).translate(0, 0.17, end * half), HANDLE));
+  return mergeOrThrow(parts, "two-man saw");
 }
 
 export function logGeometry(): THREE.BufferGeometry {

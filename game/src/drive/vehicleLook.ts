@@ -239,7 +239,7 @@ export function wheelGeos(r: number, w: number, detail = 1, style: "alloy" | "st
   const tyre = colorize(clean(new THREE.LatheGeometry(prof, seg).rotateZ(Math.PI / 2)), "tyre");
   const parts: THREE.BufferGeometry[] = [];
   const face = w / 2 - 0.03;
-  parts.push(colorize(clean(new THREE.CylinderGeometry(rr, rr, w * 0.8, seg, 1).rotateZ(Math.PI / 2)), style === "steel" ? "trim" : "rim"));
+  parts.push(colorize(clean(new THREE.CylinderGeometry(rr, rr, w * 0.8 - 0.04, seg, 1).rotateZ(Math.PI / 2)), style === "steel" ? "trim" : "rim"));
   parts.push(colorize(clean(new THREE.CylinderGeometry(rr * 0.82, rr * 0.82, 0.02, seg, 1).rotateZ(Math.PI / 2).translate(face - 0.005, 0, 0)), "black"));
   const ns = style === "truck" || !detail ? 0 : 5;
   for (let i = 0; i < ns; i++) {

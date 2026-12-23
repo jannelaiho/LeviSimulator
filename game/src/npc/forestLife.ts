@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flameMesh } from "../world/flame";
 import { rollWeight } from "./gameWeight";
 import type { World } from "../types";
 import { fellY } from "../world/fell";
@@ -21,6 +22,7 @@ import { strideRad } from "./deerGait";
 import { airborne } from "./beast/birdPose";
 import { FOREST_BEASTS } from "./beast/forest";
 import { newBeastPose, resetBeastPose } from "./beast/pose";
+import { bendInto, followBend, type Bend } from "./beast/bend";
 import * as M from "./forestModels";
 import { animalMove, navBusy, navFace, NAV, type NavMem } from "./animalNav";
 import { place } from "../place/index.ts";
@@ -152,7 +154,7 @@ export interface SharedAnimal {
 export const animalPosture = (a: SharedAnimal): number =>
   a.kind === "owl" && (a.state === "fly" || a.state === "glide") ? 1 : a.kind === "fox" && a.state === "buried" ? 3 : 0;
 
-export interface Animal extends NavMem {
+export interface Animal extends NavMem, Bend {
   active: boolean;
   kind: AnimalKind;
   x: number;
@@ -255,7 +257,7 @@ interface Person {
   lookUp: number;
 }
 
-interface Deer extends NavMem {
+interface Deer extends NavMem, Bend {
   active: boolean;
   x: number;
   y: number;
@@ -1716,16 +1718,6 @@ export class ForestLife {
     cand.sort((a, b) => b.s - a.s);
     const geo = M.laavuGeo();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const fgeo = M.flameGeo();
-    const fmat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: true,
-    });
-    artMaterial("sparks", fmat);
     const ggeo = new THREE.CircleGeometry(3.2, 20).rotateX(-Math.PI / 2);
     const gmat = new THREE.MeshBasicMaterial({
       color: 0xff7a30,
@@ -1747,7 +1739,7 @@ export class ForestLife {
       mesh.rotation.y = c.yaw;
       mesh.updateMatrix();
       mesh.matrixAutoUpdate = false;
-      const flame = new THREE.Mesh(fgeo, fmat);
+      const flame = flameMesh(0.24, 0.66, this.sites.length * 0.3);
       flame.position.set(c.x, y + 0.05, c.z);
       flame.name = "forest-laavu-fire";
       const glow = new THREE.Mesh(ggeo, gmat);
@@ -1787,8 +1779,7 @@ export class ForestLife {
       if (fv) {
         const t = c.time;
         const f = 0.85 + 0.15 * Math.sin(t * 13 + Math.sin(t * 7.3) * 2) + 0.08 * Math.sin(t * 23.1);
-        s.flame.scale.set(s.lit * (0.9 + 0.1 * Math.sin(t * 9)), s.lit * f * 1.1, s.lit * (0.9 + 0.1 * Math.cos(t * 8)));
-        s.flame.rotation.y = t * 0.7;
+        s.flame.scale.setScalar(s.lit);
         (s.glow.material as THREE.MeshBasicMaterial).opacity = 0.1 + 0.14 * s.lit * f;
       }
       s.crackle -= c.dt;
@@ -3100,6 +3091,7 @@ export class ForestLife {
     _M.compose(_P, _Q.setFromEuler(_E), _V.setScalar(a.scale));
     if (BIRD.has(a.kind)) easeWings(a, c.dt);
     f.pose(resetBeastPose(BEAST_POSE), a, c.time);
+    if (f.stride) bendInto(BEAST_POSE, followBend(a, c.dt));
     this.beasts.get(a.kind)!.add(_M, BEAST_POSE, f.coat(a), f.wears?.(a) ?? 0, BeastBatch.level(Math.hypot(a.x - c.cam.x, a.y - c.cam.y, a.z - c.cam.z)));
   }
 
@@ -3127,7 +3119,7 @@ export class ForestLife {
       DEER_MOOD.time = c.time;
       DEER_MOOD.seed = dr.scale * 40 + dr.tint;
       const level = BeastBatch.level(Math.hypot(dr.x - c.cam.x, dr.y - c.cam.y, dr.z - c.cam.z));
-      this.deerBatch.add(_M, deerPose(DEER_POSE, DEER_MOOD), reindeerCoat(dr.tint), antlersOf(dr.tint, dr.scale), level);
+      this.deerBatch.add(_M, bendInto(deerPose(DEER_POSE, DEER_MOOD), followBend(dr, c.dt)), reindeerCoat(dr.tint), antlersOf(dr.tint, dr.scale), level);
     }
   }
 

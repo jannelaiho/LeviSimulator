@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flameMesh } from "../world/flame";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { artMaterial } from "../art/hooks";
 
@@ -39,53 +40,22 @@ function camp(): THREE.BufferGeometry {
   ]);
 }
 
-const FLAMES = [
-  [0, 0, 0.13, 0.42],
-  [0.16, 0.06, 0.08, 0.28],
-  [-0.15, -0.04, 0.09, 0.31],
-] as const;
-
 export class CoffeeFire {
   readonly group = new THREE.Group();
-  private readonly flames = new THREE.Group();
+  private readonly flame = flameMesh(0.17, 0.5, 0.3);
   private readonly solid: THREE.Mesh;
-  private readonly light: THREE.Mesh[] = [];
 
   constructor() {
     this.group.name = "sunrise-fire";
     this.solid = new THREE.Mesh(camp(), artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true })));
-    const fire = artMaterial(
-      "sparks",
-      new THREE.MeshBasicMaterial({
-        color: "#ff8a2a",
-        transparent: true,
-        opacity: 0.85,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        toneMapped: false,
-      }),
-    );
-    for (const [x, z, r, h] of FLAMES) {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6).translate(0, h / 2, 0), fire);
-      m.position.set(x, 0.12, z);
-      this.light.push(m);
-      this.flames.add(m);
-    }
-    this.group.add(this.solid, this.flames);
+    this.flame.position.y = 0.1;
+    this.group.add(this.solid, this.flame);
     this.group.visible = false;
-  }
-
-  flicker(time: number): void {
-    for (let i = 0; i < this.light.length; i++) {
-      this.light[i].scale.set(1, 0.85 + 0.25 * Math.sin(time * 9 + i * 2.1) * Math.sin(time * 5.3 + i), 1);
-      this.light[i].rotation.y = time * 2 + i;
-    }
   }
 
   dispose(): void {
     this.solid.geometry.dispose();
     (this.solid.material as THREE.Material).dispose();
-    for (const m of this.light) m.geometry.dispose();
-    (this.light[0].material as THREE.Material).dispose();
+    this.flame.geometry.dispose();
   }
 }

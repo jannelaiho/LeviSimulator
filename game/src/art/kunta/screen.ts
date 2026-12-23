@@ -6,7 +6,9 @@ import { AIR, Backdrop } from "./hour";
 import { glsl, INKS } from "./inks";
 import { clearHaze } from "./patch";
 import { REVONTULET_GLSL } from "./revontulet";
+import { MOON_GLSL } from "../moonDisc";
 import { SUN_GLSL } from "../sunDisc";
+import { STARS_GLSL, starChart } from "./starChart";
 
 export const SUN_R = 0.05;
 
@@ -22,6 +24,7 @@ uniform float uNight, uOutdoor, uS, uAir, uFar;
 uniform vec3 uWeather; // lid of cloud, row of clouds, falling snow
 uniform float uReach, uQueue;
 varying vec2 vUv;
+const float MOON_R = 0.036;
 const vec3 LINE = ${glsl(INKS.line)};
 
 float viewZ( float d ) { return ( uProj.z * uProj.w ) / ( ( uProj.w - uProj.z ) * d - uProj.w ); }
@@ -39,6 +42,10 @@ float sheets( float far ) { return 0.4 * smoothstep( 0.25, 0.32, far ) + 0.35 * 
 float puffAt( vec4 t ) { return smoothstep( 0.14, 0.32, t.a ) * step( 0.02, max( t.r, max( t.g, t.b ) ) ); }
 
 ${SUN_GLSL}
+${MOON_GLSL}
+${STARS_GLSL}
+uniform vec4 uMoon;
+uniform vec3 uMoonSun;
 // the fells are bald, round and few
 float fells( float az ) {
   float ridge = 0.028 + 0.010 * sin( az * 3.0 + 2.0 ) + 0.007 * sin( az * 7.0 + 4.6 );
@@ -54,10 +61,14 @@ vec3 backcloth( vec3 d, float px ) {
   if ( uNight > 0.01 ) {
     float lit = revontulet( el, az, px, uNight * open );
     c = lightInk( c, lit );
-    vec2 g = vec2( az, el ) * 9.0, id = floor( g ), f = fract( g ) - 0.2 - 0.6 * vec2( hash( id ), hash( id + 3.7 ) );
-    if ( hash( id + 9.1 ) > 0.72 && el > 0.12 && lit < 0.5 ) c = mix( c, ${glsl(INKS.paper)}, uNight * open * ( 1.0 - smoothstep( 1.0 * uS, 1.0 * uS + 1.0, length( f ) / 9.0 / px ) ) );
-    float moon = acos( clamp( dot( d, vec3( 0.6352, 0.4388, 0.6352 ) ), -1.0, 1.0 ) ) - 0.04;
-    c = mix( c, mix( moon < 0.0 ? ${glsl(INKS.paper)} : c, LINE, pen( moon, px, 1.1 * uS ) ), uNight * open );
+    if ( el > 0.07 && lit < 0.5 ) c = mix( c, ${glsl(INKS.paper)}, uNight * open * starAt( d, px, uS ) );
+    if ( uMoon.w > 0.01 ) {
+      vec4 disc = moonDisc( d * mat3( uCam ), uMoon.xyz * mat3( uCam ), uMoonSun * mat3( uCam ), MOON_R );
+      float rim = ( length( disc.xy ) - 1.0 ) * MOON_R, side = disc.z * MOON_R;
+      vec3 face = side < 0.0 ? mix( uSky, uHill, 0.45 ) : moonSeas( disc.xy ) < 0.0 ? ${glsl(INKS.concrete)} : ${glsl(INKS.paper)};
+      if ( rim < 0.0 ) face = mix( face, LINE, pen( side, px, 0.7 * uS ) );
+      c = mix( c, mix( rim < 0.0 ? face : c, LINE, pen( rim, px, 1.1 * uS ) ), uNight * open * uMoon.w );
+    }
   }
   if ( uNight < 0.99 && uSun.w > 0.1 ) {
     float r = toSun( d, uSun, fells( uSun.x ) ) - ${SUN_R};
@@ -229,6 +240,10 @@ export class StripScreen implements ArtScreen {
         uSky: { value: this.cloth.sky },
         uHill: { value: this.cloth.hill },
         uSun: { value: AIR.sun },
+        uMoon: { value: AIR.moon },
+        uMoonSun: { value: AIR.moonSun },
+        uTurn: { value: AIR.turn },
+        tStars: { value: starChart() },
         uNight: { value: 0 },
         uOutdoor: { value: 1 },
         uS: { value: 1 },

@@ -8,6 +8,7 @@ import type { WorldQueries } from "./queries";
 import type { Forest } from "./trees";
 import { BUDGET } from "../render/budget";
 import { tourKeepClear } from "../../../places/levi/content/tours/sites";
+import { lakeAt } from "../sim/iceField";
 import { onSite as sledOnSite } from "../sledhill/site";
 import { addThinPole } from "./thinSolids";
 import { openYardHit } from "./openYards/dress";
@@ -78,57 +79,40 @@ const mound = (r: number, h: number, c = SNOW, x = 0, z = 0) =>
   prep(new THREE.SphereGeometry(1, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2), c)
     .scale(r, h, r)
     .translate(x, -0.02, z);
-function twig(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r: number, c: number): THREE.BufferGeometry {
-  const a = new THREE.Vector3(x0, y0, z0),
-    b = new THREE.Vector3(x1, y1, z1);
-  const len = a.distanceTo(b);
-  const g = prep(new THREE.CylinderGeometry(r * 0.5, r, len, 3), c).translate(0, len / 2, 0);
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-  return g.applyQuaternion(q).translate(x0, y0, z0);
-}
 function rr(seed: number): () => number {
   let s = seed >>> 0;
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 
+function stem(from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number, c: number): THREE.BufferGeometry {
+  const len = from.distanceTo(to);
+  const g = prep(new THREE.CylinderGeometry(r1, r0, len, 3, 1, true), c).translate(0, len / 2, 0);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+  return g.applyQuaternion(q).translate(from.x, from.y, from.z);
+}
+
+/** Shoots leave the snow low and wide, bend up towards the light and fork into fine tips. */
 function shrubGeo(birch = false): THREE.BufferGeometry {
   const r = rr(birch ? 5 : 3);
   const parts = [mound(birch ? 0.55 : 0.4, birch ? 0.16 : 0.2)];
-  const n = birch ? 10 : 8;
+  const bark = birch ? [0x4a3436, 0x5c4040] : [0x6e3a26, 0x84523a, 0x7a5a3a];
+  const n = birch ? 9 : 8;
+  const thick = birch ? 0.011 : 0.014;
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + r() * 0.6,
-      lean = birch ? 0.5 + r() * 0.5 : 0.15 + r() * 0.35;
-    const h = birch ? 0.35 + r() * 0.35 : 0.7 + r() * 0.8;
-    const c = birch ? (r() < 0.5 ? 0x4a3436 : 0x5c4040) : r() < 0.5 ? 0x6e3a26 : 0x84523a;
-    const tx = Math.cos(a) * lean * h,
-      tz = Math.sin(a) * lean * h;
-    parts.push(twig(Math.cos(a) * 0.08, 0.05, Math.sin(a) * 0.08, tx, h, tz, birch ? 0.012 : 0.016, c));
-    parts.push(twig(tx * 0.6, h * 0.6, tz * 0.6, tx * 0.6 + (r() - 0.5) * 0.3, h * 0.6 + 0.25, tz * 0.6 + (r() - 0.5) * 0.3, 0.008, c));
-    if (!birch && r() < 0.5)
-      parts.push(
-        prep(new THREE.SphereGeometry(0.06, 5, 3), SNOW)
-          .scale(1, 0.5, 1)
-          .translate(tx * 0.7, h * 0.7, tz * 0.7),
-      );
+    const a = (i / n) * Math.PI * 2 + r() * 0.7;
+    const h = birch ? 0.32 + r() * 0.38 : 0.6 + r() * 0.9;
+    const out = h * (birch ? 0.5 + r() * 0.35 : 0.24 + r() * 0.26);
+    const c = bark[Math.floor(r() * bark.length)];
+    const at = (up: number, wide: number, turn = 0) => new THREE.Vector3(Math.cos(a + turn) * out * wide, h * up, Math.sin(a + turn) * out * wide);
+    const foot = at(0, 0.16);
+    const knee = at(0.42, 0.72, (r() - 0.5) * 0.3);
+    const top = at(1, 1, (r() - 0.5) * 0.5);
+    parts.push(stem(foot, knee, thick, thick * 0.75, c), stem(knee, top, thick * 0.75, thick * 0.25, c));
+    for (const side of [-1, 1]) {
+      const fork = knee.clone().lerp(top, 0.1 + r() * 0.45);
+      parts.push(stem(fork, at(0.76 + r() * 0.2, 0.9 + r() * 0.3, side * (0.3 + r() * 0.3)), thick * 0.55, thick * 0.2, c));
+    }
   }
-  return merge(parts);
-}
-function saplingGeo(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [mound(0.32, 0.12)];
-  const tiers = 3;
-  for (let t = 0; t < tiers; t++) {
-    const f = t / tiers;
-    const w = 0.3 * (1 - f * 0.75),
-      y0 = 0.05 + f * 0.78,
-      h = 0.42 - f * 0.08;
-    // needles below and snow above, with an edge between them: a blend of the two is the grey of a stone
-    const line = 0.42;
-    parts.push(
-      prep(new THREE.CylinderGeometry(w * (1 - line), w, h * line, 5, 1, true), t % 2 ? 0x1f4029 : 0x18341f).translate(0, y0 + (h * line) / 2, 0),
-      prep(new THREE.ConeGeometry(w * (1 - line) * 1.06, h * (1 - line), 5, 1, true), SNOW).translate(0, y0 + h * (line + (1 - line) / 2), 0),
-    );
-  }
-  parts.push(prep(new THREE.ConeGeometry(0.035, 0.12, 4), SNOW).translate(0, 0.98, 0));
   return merge(parts);
 }
 function moundGeo(): THREE.BufferGeometry {
@@ -367,8 +351,9 @@ export class ForestDressing {
     private hf: Heightfield,
     private q: WorldQueries,
     private forest: Forest,
-    f: WorldFeatures,
+    private features: WorldFeatures,
   ) {
+    const f = features;
     this.group.name = "forest-dressing";
     this.skiTracks = xcNet(f);
     const lit = artMaterial("scenery", new THREE.MeshLambertMaterial({ vertexColors: true }));
@@ -384,7 +369,8 @@ export class ForestDressing {
     });
     const geos: THREE.BufferGeometry[] = [];
     geos[K.Shrub] = shrubGeo();
-    geos[K.Sapling] = saplingGeo();
+    const young = forest.youngSpruce(LOW);
+    geos[K.Sapling] = young.geometry;
     geos[K.Mound] = moundGeo();
     geos[K.Log] = logGeo();
     geos[K.Birch] = shrubGeo(true);
@@ -397,7 +383,8 @@ export class ForestDressing {
     geos[K.Woodpile] = woodpileGeo();
     geos[K.Sign] = signGeo();
     for (let k = 0; k < K.N; k++) {
-      const m = new THREE.InstancedMesh(geos[k], k === K.Print || k === K.Groove ? decal : lit, CAP[k]);
+      const m = new THREE.InstancedMesh(geos[k], k === K.Sapling ? young.material : k === K.Print || k === K.Groove ? decal : lit, CAP[k]);
+      if (k === K.Sapling) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP[k] * 3).fill(1), 3);
       m.count = 0;
       m.visible = false;
       m.frustumCulled = false;
@@ -490,14 +477,16 @@ export class ForestDressing {
         rnd = h(id++);
       if (!this.ok(x, z, r)) return;
       if (r > 0.3 && !this.clearOfTrunks(x, z, r)) return;
+      if (lakeAt(this.features, x, z)) return;
       f(x, z, rnd);
     };
     for (let i = 0; i < 4; i++)
       tryPut(K.Shrub, 0.12 + woods * 0.45 * (1 - fell), 0.2, (x, z, r) => this.put(out, K.Shrub, x, z, r * 6.28, 0.7 + r * 0.8, 0.6 + r * 0.9, 0.7 + r * 0.8));
     for (let i = 0; i < 3; i++)
       tryPut(K.Sapling, woods * 0.5 * (1 - fell * 0.6), 0.25, (x, z, r) => {
-        const s = 0.5 + r * r * 1.6;
-        this.put(out, K.Sapling, x, z, r * 6.28, s * (0.8 + r * 0.4), s, s * (0.8 + r * 0.4), 0, -0.08);
+        const s = 0.6 + r * r * 1.6,
+          w = s * (1 + r * 0.4);
+        this.put(out, K.Sapling, x, z, r * 6.28, w, s, w, 0, -0.1 * s);
       });
     for (let i = 0; i < 3; i++)
       tryPut(K.Mound, 0.18 + woods * 0.36 + fell * 0.5, 0.6, (x, z, r) => {

@@ -53,6 +53,8 @@ export interface DailyOptions {
   /** Whether that character's last save reached the disk. */
   kept: (char: string) => boolean;
   cardDue: () => boolean;
+  /** On the way in: a message now would go by unseen behind the ride's film. */
+  away: (s: SimState) => boolean;
   achv: { setToday(f: (() => string) | null, bind?: (root: HTMLElement) => void): void };
   tile?: PhoneScoresApp | null;
 }
@@ -369,7 +371,7 @@ export class Daily {
     if (fresh) this.calmT = 0;
     if (!this.live) return;
     const p = state.player;
-    const calm = (p.mode === "walk" || p.mode === "ski") && !state.interior && !state.blackout;
+    const calm = (p.mode === "walk" || p.mode === "ski") && !state.interior && !state.blackout && !this.o.away(state);
     this.calmT = calm ? this.calmT + step : 0;
     if (this.calmT < CASH_CALM) return;
     const day = this.data.cur?.day ?? dayOf(this.now());

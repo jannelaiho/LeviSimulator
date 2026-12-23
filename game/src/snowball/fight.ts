@@ -14,7 +14,6 @@ import { FORT_D, type Forts } from "./forts";
 import { H, SMALL, stepBall } from "./balls";
 
 export const TEAM_NAMES = ["Red", "Blue"] as const;
-export const TEAM_FI = ["Punaiset", "Siniset"] as const;
 export const TEAM_COL = ["#ff5a5a", "#5a8cff"] as const;
 export const SIDE = 6;
 export const ROUND_S = 60;

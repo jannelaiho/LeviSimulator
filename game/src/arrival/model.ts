@@ -1,4 +1,5 @@
 import { type InteractionSpot, spotStand } from "../world/spots";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
 export const STEP_PAY = 15;
 export const FINISH_PAY = 40;
@@ -15,7 +16,7 @@ export interface Step {
 }
 
 export const STEPS: readonly Step[] = [
-  { id: "gear", name: "Skis and a lift pass", text: "Rent skis and buy a lift pass at the Ski Rental.", spot: "rental" },
+  { id: "gear", name: "Skis and a lift pass", text: "Rent skis and buy a lift pass at the Ski Rental or a SkiBuddy hut.", spot: "rental" },
   { id: "lift", name: "Ride a lift", text: "Take any lift up the hill.", spot: "lift" },
   { id: "run", name: "First run", text: "Ski down a piste.", spot: null },
   { id: "snap", name: "Post a snap", text: "Take a photo and post it on Frostagram from the phone.", spot: null },
@@ -83,8 +84,6 @@ export function complete(a: ArrivalState, id: StepId): boolean {
   a.done.push(id);
   return true;
 }
-
-const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export interface PanelView {
   just: Step | null;

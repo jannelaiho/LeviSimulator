@@ -231,7 +231,7 @@ export function wayLine(name: string, dir: { text: string; d: number }, role: st
       r,
     );
   if (role === "drunk") return `${name}! I love ${name}. It's… ${dir.text}? Or I was there yesterday. Same thing.`;
-  return pickR([`I think ${name} is ${dir.text}. I think. My phone died at -20.`, `${name}? ${dir.text}, I'm fairly sure. Fairly.`], r);
+  return pickR([`I think ${name} is ${dir.text}. I think. My phone froze to death.`, `${name}? ${dir.text}, I'm fairly sure. Fairly.`], r);
 }
 export function leadChance(role: string, d: number): number {
   if (d > 220 || d < 40 || NEVER.has(role)) return 0;

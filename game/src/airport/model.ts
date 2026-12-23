@@ -99,7 +99,7 @@ export const ridesFor = (a: AirportState | undefined, rides: readonly Ride[]): R
 
 /** The lines the hall says, kept here so a test can check they name no keys (they read the same on a phone). */
 export const LINES = {
-  arrive: "Kittilä airport, −24 °C outside. Bags come out on belt 1, lost ones at the desk on the right. Buses and taxis to Levi: out the front doors.",
+  arrive: "Kittilä airport. Bags come out on belt 1, lost ones at the desk on the right. Buses and taxis to Levi: out the front doors.",
   beltStart: "You stand at belt 1. Skis, a cello case, someone's frozen fish. Not your bag. Yet.",
   beltStop: "The belt stops. Everyone else has their bag. Yours is having a holiday of its own somewhere. The lost-luggage desk is on the right.",
   beltGiveUp: "You give up on the belt. It does not notice.",

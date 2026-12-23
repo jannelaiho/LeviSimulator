@@ -1,4 +1,3 @@
-// Facade relief for town buildings: window casings, sills and drip caps (with snow), floor belts,
 import * as THREE from "three";
 import type { MeshBuilder } from "./mesh";
 

@@ -13,6 +13,7 @@
     "vite.config.ts"
   ],
   "project": ["src/**/*.ts", "worker/**/*.ts", "tools/**/*.mjs", "../places/*/content/**/*.ts"],
-  "ignore": ["src/net/protocol.ts", "worker/protocol*.ts"],
+  "ignore": ["src/place/emptyContent/**", "src/net/protocol.ts", "worker/protocol*.ts"],
+  "ignoreExportsUsedInFile": true,
   "ignoreDependencies": ["wrangler"]
 }

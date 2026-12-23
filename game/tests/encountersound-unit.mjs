@@ -150,18 +150,18 @@ heard.length = 0;
 for (let t = 0; t < 30; t += 0.1) rescue.update(0.1, 0, 0, 0, 0, false);
 ok(heard.length === 0, "nothing sounds once the skier is safe");
 
-const santas = new M.Impostor({ heightAt: () => 0, square: () => [0, 0], free: () => true, pay() {}, say() {} });
+const santas = new M.Impostor({ npcs: { extras: [] }, heightAt: () => 0, square: () => [0, 0], free: () => true, pay() {}, say() {} });
 santas.force(0, 0);
 const fake = santas.santas.findIndex((s) => s.fake);
 const at = santas.santas[fake];
-santas.update(0.1, 0, at.x + 1, at.z);
-santas.update(0.1, 0.1, at.x + 1, at.z);
+santas.update(0.1, at.x + 1, at.z);
+santas.update(0.1, at.x + 1, at.z);
 ok(names().filter((n) => n === "hoho").length === 1, "a Santa laughs once when walked up to");
 santas.accuse(fake);
-for (let t = 0; t < M.FLEE_S + 1; t += 0.1) santas.update(0.1, t, 0, 0);
+for (let t = 0; t < M.FLEE_S + 1; t += 0.1) santas.update(0.1, 0, 0);
 ok(names().filter((n) => n === "step").length > 10, "the fake Santa is heard running off");
 heard.length = 0;
-for (let t = 0; t < 5; t += 0.1) santas.update(0.1, t, 0, 0);
+for (let t = 0; t < 5; t += 0.1) santas.update(0.1, 0, 0);
 ok(heard.length === 0, "the square is quiet once he is gone");
 
 const makeTree = () =>

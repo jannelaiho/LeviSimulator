@@ -92,7 +92,7 @@ export class NpcSystem {
   }
   private skiers: Skiers;
   private xcPlayers: XcPlayerCollision | null = null;
-  private riders: LiftRiders;
+  readonly riders: LiftRiders;
   private vehicles: Vehicles;
   readonly police: PoliceForce;
   private deer: Reindeer;

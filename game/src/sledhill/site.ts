@@ -23,7 +23,6 @@ export const FENCE_S0 = 2;
 export const FENCE_S1 = 88;
 export const GATE_S = 1;
 export const TRAP_S = 92;
-export const RUNOUT_S1 = 147;
 export const RUNOUT_U0 = -8.5;
 export const RUNOUT_U1 = 12;
 export const BALES_S = 149;
@@ -63,16 +62,6 @@ export function bumpAt(x: number, z: number): number {
   const t = (s - k.s0) / (k.s1 - k.s0);
   const along = t < 0.72 ? Math.sin((t / 0.72) * Math.PI * 0.5) : Math.max(0, 1 - (t - 0.72) / 0.28) ** 2;
   return k.h * along * across;
-}
-
-export function fenceLines(): [number, number, number, number][] {
-  const out: [number, number, number, number][] = [];
-  for (const u of [FENCE_W, FENCE_MID, FENCE_E]) {
-    const a = toWorld(u === FENCE_MID ? FENCE_S0 + 1 : FENCE_S0, u),
-      b = toWorld(u === FENCE_MID ? FENCE_S1 - 6 : FENCE_S1, u);
-    out.push([a.x, a.z, b.x, b.z]);
-  }
-  return out;
 }
 
 export function bales(): { x: number; z: number; yaw: number }[] {
@@ -120,11 +109,5 @@ export function sledClear(): number[] {
       const p = toWorld(s, u);
       out.push(p.x, p.z, 6.5);
     }
-  return out;
-}
-
-export function walkUp(): { x: number; z: number }[] {
-  const out: { x: number; z: number }[] = [];
-  for (let s = 100; s >= -3; s -= 6) out.push(toWorld(s, PATH_U));
   return out;
 }

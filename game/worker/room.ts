@@ -642,7 +642,9 @@ export class Room extends DurableObject<Env> {
     const pk = validParked(m, 1);
     if (!pk) return this.strike(ws, c, 2);
     const a = c.a.s;
-    if (!a || a[11] || Math.hypot(a[0] - pk[1], a[2] - pk[2]) > PARK_RANGE_CM) return;
+    // a driver who got out while the connection was away may be far off or indoors by now
+    const leaves = !(pk[8] & PK.taken) && !!c.a.pk?.includes(pk[0]);
+    if (!leaves && (!a || a[11] || Math.hypot(a[0] - pk[1], a[2] - pk[2]) > PARK_RANGE_CM)) return;
     if (!this.parked.has(pk[0]) && this.parked.size >= PARK_KEEP) {
       let oldK = -1,
         oldT = Infinity;
@@ -901,7 +903,10 @@ export class Room extends DurableObject<Env> {
     if (pruneChat(this.history, Date.now())) void this.ctx.storage.put("chat", this.history); // old lines are not replayed; write only if something expired
     const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history, t: Date.now(), fx: SERVER_FX };
     welcome.ft = c.a.ft;
-    if (ghost && id === ghost.id) welcome.re = 1;
+    if (ghost && id === ghost.id) {
+      welcome.re = 1;
+      welcome.pk = ghost.pk ?? [];
+    }
     if (c.a.fx & FX_DROPS) {
       const gone = this.drops.sweep(Date.now());
       if (gone.length) this.dropsChanged(gone);

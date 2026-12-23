@@ -21,10 +21,6 @@ import {
   VOICE_CAP_SHARE,
   VOICE_DROP_M,
   isMeetRoom,
-  meetMicLive,
-  meetMuteOnEntry,
-  openMuteOnLeave,
-  callHearsMic,
   voicePeerLimit,
   talkPill,
   type VoiceCand,
@@ -165,12 +161,11 @@ export class VoiceSystem {
   private sentTalkerT = 0;
   private announcedT = -Infinity;
   private touchTalk = false;
-  meetMuted = false;
-  openMuted = false;
+  /** one for every way out: call, group call, meeting room and players nearby */
+  micMuted = false;
   private wasInMeet = false;
   private selfVoiceT = 0;
   private talkingNow = false;
-  private callOpen = false;
   private backoff = new Map<number, number>();
   private announcedFor = "";
   readonly share = new ScreenShare({
@@ -240,11 +235,11 @@ export class VoiceSystem {
   }
   setTalking(on: boolean): void {
     if (this.meetOpenHere) {
-      if (on) this.meetMuted = !this.meetMuted;
+      if (on) this.toggleMic();
       return;
     }
-    if (this.settings.mode === "open") {
-      // open mic: a tap mutes and unmutes; before the microphone is open it asks for it, and never holds it open
+    if (this.settings.mode === "open" || this.micMuted) {
+      // a tap mutes and unmutes; before the microphone is open it asks for it, and never holds it open
       this.touchTalk = false;
       if (on) this.openMicPress();
       return;
@@ -254,14 +249,28 @@ export class VoiceSystem {
   }
   private openMicPress(): void {
     this.lease.usedByPlayer();
-    if (this.mic) this.openMuted = !this.openMuted;
+    if (this.mic) this.toggleMic();
     else this.tryTalk();
   }
-  toggleOpenMute(): void {
-    if (this.settings.on && this.settings.mode === "open" && this.mic && !this.meetOpenHere) this.openMuted = !this.openMuted;
+  toggleMic(): void {
+    this.micMuted = !this.micMuted;
+    this.applyMute();
+    this.calls.render();
+  }
+  /** Silences the microphone itself, so nothing depends on when each link lets go of it. */
+  private applyMute(): void {
+    const track = this.micTrack();
+    if (track) track.enabled = !this.micMuted;
+  }
+  /** Push to talk has nothing left to mute once no call and no open room mic is on. */
+  private endMute(): void {
+    if (!this.micMuted || this.settings.mode === "open" || this.meetOpenHere || this.calls.going) return;
+    this.ptt = this.touchTalk = false;
+    this.micMuted = false;
+    this.applyMute();
   }
   get talkPill(): "talk" | "mute" | "unmute" {
-    return talkPill(this.meetOpenHere, this.settings.mode, !!this.mic, this.openMuted);
+    return talkPill(this.meetOpenHere, this.settings.mode, !!this.mic, this.micMuted);
   }
   get covered(): boolean {
     return this.o.covered?.() ?? false;
@@ -304,7 +313,6 @@ export class VoiceSystem {
   setMeetOpen(on: boolean): void {
     this.settings.meetOpen = on;
     this.save();
-    this.meetMuted = false;
     if (on) {
       if (this.micDenied && !this.mic) this.micDenied = false;
       this.tryTalk();
@@ -349,7 +357,9 @@ export class VoiceSystem {
     this.askMic();
   }
   callEnded(): void {
-    if (this.lease.callEnded(this.micAsking)) this.closeMic();
+    if (!this.lease.callEnded(this.micAsking)) return;
+    this.micMuted = false;
+    this.closeMic();
   }
   private get micReturns(): boolean {
     return this.lease.comesBack(!!this.mic || this.micAsking, this.settings.mode === "open" || this.wasInMeet);
@@ -519,6 +529,7 @@ export class VoiceSystem {
         return this.openMic();
       }
       this.mic = got;
+      this.applyMute();
     } catch {
       if (dev || this.settings.deviceId) {
         if (dev === this.settings.deviceId) this.settings.deviceId = "";
@@ -567,16 +578,16 @@ export class VoiceSystem {
         if (act === "chat") return;
         e.preventDefault();
         if (this.meetOpenHere && act === "talk") {
-          if (!e.repeat) this.meetMuted = !this.meetMuted;
+          if (!e.repeat) this.toggleMic();
           return;
         }
         if (act === "talk" && this.settings.mode === "open") {
           if (!e.repeat && this.o.active()) this.openMicPress();
           return;
         }
-        if (act === "talk" && this.o.active()) {
+        if (act === "talk" && !e.repeat && this.o.active()) {
           this.ptt = true;
-          if (!e.repeat) this.tryTalk();
+          this.tryTalk();
         }
       },
       true,
@@ -624,11 +635,10 @@ export class VoiceSystem {
     const inMeet = this.meetOpenHere;
     if (inMeet !== this.wasInMeet) {
       this.wasInMeet = inMeet;
-      if (!inMeet) this.openMuted = openMuteOnLeave(this.settings.mode, this.meetMuted, this.openMuted);
-      this.meetMuted = inMeet && meetMuteOnEntry(this.settings.mode, this.openMuted);
       this.ptt = this.touchTalk = false;
       if (inMeet) this.tryTalk();
     }
+    this.endMute();
     let talk = false;
     let rmsSelf = 0;
     if (this.mic && this.micAn && this.micBuf) {
@@ -638,18 +648,15 @@ export class VoiceSystem {
       if (this.fakeMicLevel !== null) rmsSelf = this.fakeMicLevel;
       if (rmsSelf > this.settings.gate) this.selfVoiceT = now;
     }
-    if (meetMicLive(inMeet, true, this.meetMuted, !!this.mic)) talk = true;
-    else if (this.mic && this.settings.mode !== "listen") {
-      if (this.settings.mode === "ptt") talk = this.ptt || this.touchTalk;
-      else {
-        const voiced = this.micAn && this.micBuf ? openMicStep(this.gate, rmsSelf, this.settings.gate, this.ptt || this.touchTalk, now) : true;
-        talk = voiced && !this.openMuted;
-      }
+    if (this.mic && !this.micMuted && this.settings.mode !== "listen") {
+      const held = this.ptt || this.touchTalk;
+      if (inMeet) talk = true;
+      else if (this.settings.mode === "ptt") talk = held;
+      else talk = this.micAn && this.micBuf ? openMicStep(this.gate, rmsSelf, this.settings.gate, held, now) : true;
     }
     this.talkingNow = talk;
     const cps = this.calls.livePeers;
-    this.callOpen = callHearsMic(!!this.mic, this.settings.mode, this.calls.muted, inMeet, this.meetMuted, this.openMuted);
-    const callSend = cps.size > 0 && this.callOpen;
+    const callSend = cps.size > 0 && this.sendsTo(true);
     for (const p of this.peers.values()) {
       const want = this.sendsTo(cps.has(p.id));
       if (want === p.sending || !p.tx || p.closed) continue;
@@ -665,7 +672,7 @@ export class VoiceSystem {
   }
 
   private sendsTo(callPartner: boolean): boolean {
-    return !!this.mic && (this.talkingNow || (callPartner && this.callOpen));
+    return !!this.mic && !this.micMuted && this.settings.mode !== "listen" && (this.talkingNow || callPartner);
   }
   wouldSend(callPartner: boolean): boolean {
     return this.sendsTo(callPartner);

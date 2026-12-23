@@ -42,6 +42,8 @@ const CSS = `
 html:not(.touch) .mg{top:16px}
 html:not(.touch) .ui:has(.mg.show) .hud-tl{visibility:hidden}
 .mg h3{margin:0 0 5px;padding-top:2px;font:600 20px/1 var(--f-display);color:var(--sign)}
+html.phone.touch .mg .extra{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+html.phone.touch .mg .extra>div{min-height:67px;margin:4px 0}
 .mg canvas{display:block;margin:2px auto 4px}
 .mg .msg{font-size:13px;min-height:18px;color:var(--paper)}
 .mg .help{font:600 12px/1.2 var(--f-display);color:var(--muted);margin-top:4px}

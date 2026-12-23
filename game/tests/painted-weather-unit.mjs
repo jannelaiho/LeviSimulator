@@ -160,12 +160,13 @@ ok(
 );
 const plain = parts(today);
 for (const [name, m] of Object.entries(mine)) {
+  const wash = name === "breath";
   ok(
-    /\b(dab|puff)\(/.test(m.fragmentShader.split("void main")[1]) &&
-      m.fragmentShader.includes(`if (a < ${THINNEST}) discard;`) &&
-      marksAir(m) &&
+    (wash
+      ? keepsMark(m)
+      : /\b(dab|puff)\(/.test(m.fragmentShader.split("void main")[1]) && m.fragmentShader.includes(`if (a < ${THINNEST}) discard;`) && marksAir(m)) &&
       m.uniforms.uAirLit === mine.flakes.uniforms.uAirLit,
-    `${name}: painted dabs in the light of the hour, marked as air`,
+    `${name}: painted in the light of the hour, ${wash ? "and the face behind keeps its mark" : "marked as air"}`,
   );
   ok(plain[name].blending === today.THREE.NormalBlending && !plain[name].fragmentShader.includes("uAirLit"), `${name}: today's stay`);
 }
@@ -176,11 +177,41 @@ const compiled = (m, lib) => {
   return shader;
 };
 const thrown = new painted.SnowPuffs(new T.Scene(), () => 0).puffs[0].s.material;
+const burst = new painted.SnowPuffs(new T.Scene(), () => 2);
+const shown = () => burst.puffs.filter((p) => p.s.visible);
+const run = (seconds) => {
+  let lowest = Infinity;
+  for (let i = 0; i < seconds * 60; i++) {
+    burst.update(1 / 60);
+    for (const p of shown()) lowest = Math.min(lowest, p.s.position.y);
+  }
+  return lowest;
+};
+burst.spawn(10, 20, 0.45);
+const flecks = shown().length;
+ok(flecks >= 5 && new Set(shown().map((p) => p.s.material.rotation)).size === flecks, "every fleck of a snowball hit has a shape of its own");
+ok(run(0.6) >= 2, "no fleck is drawn below the ground");
+ok(
+  shown().some((p) => !p.crumb),
+  "the powder hangs where the ball hit",
+);
+run(1);
+ok(shown().length === 0, "and then the air is clear");
+burst.spawn(10, 20, 0.45, 0, 0, 3.6);
+ok(run(1.1) < 3, "lumps from a hit high on a wall fall on towards the ground");
+run(1);
+burst.spawn(10, 20, 0.45, 0, 0, 9);
+run(1.1);
+const falling = shown().filter((p) => p.crumb);
+ok(falling.length > 0 && falling.every((p) => p.s.scale.x < p.size * 0.5), "from very high they are gone little by little");
+run(1);
+burst.smoke(10, 3.6, 20, 0.12);
+ok(shown().length === 3 && shown().every((p) => !p.crumb), "a gun smokes without lumps of snow");
 const loose = painted.artMaterial("looseSnow", new T.PointsMaterial());
 ok(
   marksAir(thrown) &&
     compiled(thrown, "sprite").fragmentShader.includes(`if (a < ${THINNEST}) discard;`) &&
-    compiled(thrown, "sprite").fragmentShader.includes("puff(c, 11.0"),
+    compiled(thrown, "sprite").vertexShader.includes("vLump = rotation"),
   "thrown snow is painted and marked as air",
 );
 ok(

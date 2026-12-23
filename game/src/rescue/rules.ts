@@ -51,12 +51,12 @@ export function trail(c: Casualty, px: number, pz: number, vx: number, vz: numbe
 export const canReach = (c: Casualty, px: number, pz: number): boolean => Math.hypot(px - c.x, pz - c.z) < REACH_M;
 export const delivered = (c: Casualty, bx: number, bz: number): boolean => Math.hypot(bx - c.x, bz - c.z) < DELIVER_M;
 
-export const CALL_LINE = "You call 112 and describe the slope. Ski patrol is on the way. Wait with them.";
-export const PATROL_LINE = (eur: number) => `🚑 Ski patrol loads the skier onto their sled, who waves weakly. Thanks from the family: €${eur}.`;
-export const LOAD_LINE = "You roll them onto your sled. They say something in Swedish that sounds polite.";
+export const CALL_LINE = "Ski patrol is on the way. Wait with them.";
+export const PATROL_LINE = (eur: number) => `🚑 The skier waves weakly from the sled. Thanks from the family: €${eur}.`;
+export const LOAD_LINE = "They say something in Swedish that sounds polite.";
 export const DROP_LINE = "You stop and lay them in the snow again.";
 export const TOW_LINE = (eur: number, standing: boolean) =>
-  `🛷 Down at the base the patrol takes over. €${eur} from the skier's hotel${standing ? ", and the village notices who helped." : "."}`;
+  `🛷 The patrol takes over. €${eur} from the skier's hotel${standing ? ", and the village notices who helped." : "."}`;
 
 export interface PatrolRun {
   /** where the snowmobile comes from, where it stops (just past the skier, so the sled behind it lies beside them) and where it drives off to */
@@ -158,15 +158,12 @@ export const helperPay = (fee: number, answered: number, asked: number): number 
 export const pullerPay = (fee: number): number => round5(fee * 0.4);
 export const companyBonus = (fee: number): number => round5(fee * 0.25);
 
-export const HELPED_LINE = (nick: string, eur: number): string => ` ${nick} kept the skier calm all the way, which is worth €${eur} more.`;
+export const HELPED_LINE = (nick: string, eur: number): string => ` ${nick} kept the skier calm: €${eur} more.`;
 export const HELPER_LINE = (nick: string, eur: number, towed: boolean): string =>
-  towed
-    ? `🛷 ${nick} and you bring the skier down in one piece. €${eur} for holding their hand.`
-    : `🚑 Ski patrol takes over from ${nick} and you. The skier won't let go of your glove. €${eur} for the company.`;
-export const PULLER_LINE = (nick: string, eur: number): string =>
-  `🛷 ${nick} and the skier reach the base on your rope. €${eur} for the petrol, and a wave from the sled.`;
-export const FRIEND_TOWS_LINE = (nick: string): string => `${nick} has the skier on the sled. Sit behind or ski alongside, and keep the skier calm.`;
-export const FRIEND_CALLED_LINE = (nick: string): string => `${nick} has called ski patrol. Stay with the skier and keep them calm.`;
+  towed ? `🛷 ${nick} brings the skier down. €${eur} for holding their hand.` : `🚑 The skier won't let go of your glove. €${eur} for the company.`;
+export const PULLER_LINE = (nick: string, eur: number): string => `🛷 ${nick} and the skier reach the base. €${eur} for the petrol.`;
+export const FRIEND_TOWS_LINE = (nick: string): string => `${nick} has the skier on the sled. Stay close and keep them calm.`;
+export const FRIEND_CALLED_LINE = (nick: string): string => `${nick} has called ski patrol. Keep the skier calm.`;
 export const TAKEN_LINE = (nick: string): string => `${nick} has the skier now.`;
-export const LET_GO_LINE = "Somebody has moved the skier. They are lying further down.";
+export const LET_GO_LINE = "Somebody has moved the skier further down.";
 export const WAIT_LINE = " Push off when you are both ready.";

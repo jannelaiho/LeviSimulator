@@ -41,24 +41,18 @@ declare module "../features/context" {
   }
 }
 
-const ASK = ["\"Excuse me! The car won't start. It's minus thirty. Is that normal?\"", '"Hello? Do you have cables? Or strong arms? Anything?"'];
-const JUMP = [
-  'The engine coughs, thinks about it, and roars. "Kiitos! You saved our whole holiday."',
-  '"It lives! Thank you, thank you. Here, for the coffee."',
-];
-const PUSH = [
-  '"It started! Hop in… no wait, we\'re fine. Thank you! Here."',
-  'The engine catches on the last shove. "Wonderful! You are very strong. Take this."',
-];
+const ASK = ['"The car won\'t start. Is that normal?"', '"Do you have cables? Or strong arms? Anything?"'];
+const JUMP = ["The engine coughs, thinks about it, and roars.", '"It lives! Here, for the coffee."'];
+const PUSH = ['"It started! Hop in… no wait, we\'re fine."', '"Wonderful! You are very strong. Take this."'];
 const CLAMPS = ["Red clamp on the dead battery's plus", "Red clamp on your battery's plus", "Black clamp on your battery's minus"];
-const ZAP = ['"Careful! Not the battery!" Sparks fly off the terminal.', '"AAH! That was the wrong one!" A fat blue spark jumps.'];
-const BLOWN = '"Okay, okay, stop! We\'ll call a tow truck. Thanks anyway."';
+const ZAP = ['"Careful! Not the battery!"', '"AAH! That was the wrong one!"'];
+const BLOWN = '"Okay, stop! We\'ll call a tow truck."';
 const PUSH_LABEL = Array.from({ length: PUSHES }, (_, i) => `Push the car (${i}/${PUSHES})`);
 const GAUGE = Array.from({ length: CELLS }, (_, i) => `Black clamp on bare engine metal ${gaugeText(i)}`);
 const CRANK_S = 2.2;
 const LEAN_S = 2.5;
 const LEFT_M = 0.4;
-const GIVEN_UP = '"We called a tow truck. Thanks anyway!"';
+const GIVEN_UP = '"We called a tow truck."';
 
 export class FrozenCar {
   car: StallCar | null = null;
@@ -149,7 +143,7 @@ export class FrozenCar {
     } else if (!this.clampLast(s, c)) return true;
     const r = Math.random();
     const eur = jump ? jumpPay(r, this.sparks) : thanks(false, r);
-    this.o.pay(eur, `The tourist presses €${eur} into your hand. Kiitos!`);
+    this.o.pay(eur, `The tourist gives you €${eur}.`);
     s.stats.fun += jump ? 3 : 2;
     this.sound("engine", c, 1);
     this.o.say(pick(jump ? JUMP : PUSH), this.at(c, 2.2));

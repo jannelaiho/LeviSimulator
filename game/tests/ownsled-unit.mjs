@@ -233,7 +233,7 @@ for (const [what, harm, told] of [
   g.keepSled(s, spotOf, flat);
   g.keepSled(s, spotOf, flat);
   ok(
-    s.events.length === 1 && /came to mend/.test(s.events[0].text),
+    s.events.length === 1 && /too close to your/.test(s.events[0].text),
     "a wreck at the cabin that something stands against: the player is told why it is not mended, once",
   );
 }

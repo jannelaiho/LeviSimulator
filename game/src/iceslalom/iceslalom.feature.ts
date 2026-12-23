@@ -145,7 +145,7 @@ function installFrame(st: SlalomSt): void {
       notify({
         app: "maps",
         key: "iceslalom",
-        text: "Cones are out on the frozen lake: ice slalom for snowmobiles today",
+        text: "Ice slalom for snowmobiles on the lake today",
         alert: { title: "Ice slalom on the lake", x: c.gates[0][0], z: c.gates[0][1], still: () => !!st.sl.win },
       });
     }
@@ -164,7 +164,7 @@ function installFrame(st: SlalomSt): void {
       finish(st, s, st.sl.run.t, v.kind);
       st.sl.run = null;
     } else if (r === "lost") {
-      st.line = { text: "Ice slalom dropped. Back through the red cones to start again.", until: now() + 4 };
+      st.line = { text: "Ice slalom dropped. Start again through the red cones.", until: now() + 4 };
       st.sl.run = null;
     }
   });
@@ -195,7 +195,7 @@ function installPrompt(st: SlalomSt): void {
     if (s.player.mode === "drive" && Math.hypot(c.gates[0][0] - s.player.x, c.gates[0][1] - s.player.z) < NEAR_M) {
       const v = currentVehicle(s);
       return v && !lightEnough(v.kind)
-        ? "Ice slalom is for snowmobiles and kick sleds. A car is too heavy for this ice."
+        ? "Snowmobiles and kick sleds only. A car is too heavy for this ice."
         : "Ice slalom: drive through the red cones to start";
     }
     return null;

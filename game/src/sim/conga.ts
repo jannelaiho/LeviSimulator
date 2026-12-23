@@ -15,7 +15,7 @@ export function applyCongaCommand(s: SimState, c: CongaCommand): void {
     st.fun += 0.4 + Math.min(combo, 8) * 0.08 + (c.great ? 0.2 : 0);
     const b = brawlState(s);
     b.dignity = clamp(b.dignity + 0.25, 0, 100);
-    if (combo === 8) toast(s, "💃 Eight kicks on the beat! The line is in awe of your hips.", "good");
+    if (combo === 8) toast(s, "💃 Eight on the beat! The line is in awe of your hips.", "good");
     else if (combo === 24) toast(s, "💃 24 in a row. Somebody's grandmother is filming this.", "good");
     return;
   }
@@ -32,7 +32,7 @@ export function applyCongaCommand(s: SimState, c: CongaCommand): void {
       len >= 10
         ? `💃 Conga over: ${len} people, ${mins}. The village will talk about this for weeks.`
         : len >= 4
-          ? `💃 Conga over: ${len} people, ${mins}. Respectable. Mildly legendary.`
+          ? `💃 Conga over: ${len} people, ${mins}. Respectable.`
           : `💃 Conga over: ${len <= 1 ? "just you" : `${len} people`}, ${mins}. A conga of the mind.`,
       "good",
     );

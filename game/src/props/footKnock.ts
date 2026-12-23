@@ -71,12 +71,8 @@ const POW: Partial<Record<KnockKind, string[]>> = {
 const KID_CRY = ["Waaaah! My snowmaaan!", "*sobs* He had a NAME!", "ÄITIII! They broke Lumiukko!", "Why would you DO that?!"];
 const OWNER_SHOUT = ["Hey! HEY! That took us all morning!", "Perkele! The kids built that!", "Are you serious?! Vandal!", "I've got your face on my phone!"];
 const WITNESS = ["Hey!", "Oi! Leave that alone!", "Vandal!", "Seriously?", "I'm calling someone."];
-const OUCH = [
-  "OW. That {k} is bolted to Finland. Your foot files a complaint.",
-  "You kick the {k}. The {k} wins. Your toes go quiet.",
-  "THUNK. The {k} doesn't move. Your foot will remember this.",
-];
-const HEAD_LINE = ["The head rolls off. The body stands there, judging you.", "One punch, one headless snowman. Cold."];
+const OUCH = ["OW. That {k} is bolted to Finland.", "You kick the {k}. The {k} wins.", "The {k} doesn't move. Your foot will remember this."];
+const HEAD_LINE = ["The head rolls off. The body stands there, judging you.", "One headless snowman. Cold."];
 
 const NEAR: Knockable[] = [];
 const HALF: Knockable[] = [];

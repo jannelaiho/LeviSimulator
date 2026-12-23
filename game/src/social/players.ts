@@ -118,7 +118,7 @@ export class PlayerGive {
     });
     this.d.choice.open({
       title: `Give to ${n.nick}`,
-      line: `${n.nick} is right here. They take it with E.`,
+      line: "They take it with E.",
       choices,
       onPick: (e) => {
         const it = this.menuItems[Number(e.id.slice(6))];

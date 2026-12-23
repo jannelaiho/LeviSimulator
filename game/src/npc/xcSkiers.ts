@@ -39,7 +39,7 @@ interface Sk extends Body {
 const LATU = ["Latu!", "LATU!", "Latu, latu!", "Latua, kiitos!"];
 const LOCAL_PASS = ["Hyvää päivää.", "Nice weather. Nobody about.", "Kiitos.", "Double-pole, tourist. Double-pole.", "…"];
 const TOURIST = ["How do people DO this?", "Is it always uphill?", "My thighs are on fire.", "Is the kota far?", "I think my wax is wrong. Or my legs."];
-const PAPPA_START = ["Pappa Pertti: Mennään. I did this in '68 with wooden skis.", "Pappa Pertti: No sauna for the loser."];
+const PAPPA_START = ["Pappa Pertti: Mennään. I had wooden skis in '68.", "Pappa Pertti: No sauna for the loser."];
 const PAPPA_PASS = ["Pappa Pertti: Latu! Hehe.", "Pappa Pertti: Too much glögi, young one?", "Pappa Pertti: Kick from the hip, not from the phone."];
 const PAPPA_PASSED = ["Pappa Pertti: Hyvä, hyvä! …the wax, it's the wax.", "Pappa Pertti: I let you. Respect for elders.", "Pappa Pertti: Perkele."];
 

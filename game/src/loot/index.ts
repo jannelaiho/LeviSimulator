@@ -324,13 +324,12 @@ export class LootGlue {
       audio.play("clack", null, { gain: 0.6 });
     } else if (isWeaponId(kind)) {
       if (s.carry?.hand && s.carry.hand.sips > 0) {
-        this.o.toast("Your hands are full of drink. Finish it (or put it down) first.");
+        this.o.toast("Finish your drink (or put it down) first.");
         return true;
       }
       const def = WEAPONS[kind];
       const how = def.throwOnly ? "Q: throw." : kind === "slingshot" ? `Q: fire a pebble (${def.dur} left).` : "Q: swing · hold Q: throw.";
-      const down = "(Hands free on the Gear wheel puts it down.)";
-      const text = t.k === "drop" ? `You pick up ${def.a}. ${how}` : `${FOUND[kind] ?? `You pick up ${def.a}.`} ${how} ${down}`;
+      const text = t.k === "drop" ? `You pick up ${def.a}. ${how}` : `${FOUND[kind] ?? `You pick up ${def.a}.`} ${how}`;
       this.o.commands.push({ type: "crime", cmd: { a: "take", w: kind, text } });
       audio.play("clack", null, { gain: 0.6, pitch: 0.9 });
     } else if (kind === "flare") {
@@ -351,7 +350,7 @@ export class LootGlue {
           t: this.time,
         });
         this.cmd({ a: "remove", i: 0 });
-        this.o.toast(`Pockets full: you leave ${POCKET[out.id].a} here instead.`);
+        this.o.toast(`Pockets full: you leave ${POCKET[out.id].a}.`);
       }
       this.cmd({ a: "pocket", id: kind, owner, ...(t.k === "drop" && kind !== "wallet" ? { left: owner } : {}) });
       audio.play("click", null, { gain: 0.6 });
@@ -516,7 +515,7 @@ export class LootGlue {
     this.group.add(spark);
     this.bangs.push({ x, y, z, t: 0, spark, done: false, remote: false });
     audio.play("hiss", { x: p.x, y: p.y + 1, z: p.z }, { gain: 0.4, pitch: 1.6 });
-    this.o.toast("You light the fuse and toss it. Fingers in ears.");
+    this.o.toast("Fingers in ears.");
   }
 
   private bang(b: { x: number; y: number; z: number; remote: boolean }): void {
@@ -679,19 +678,19 @@ export class LootGlue {
 }
 
 const FOUND: Partial<Record<WeaponId, string>> = {
-  hockey: "A hockey stick, left by the boards. Finland's second language.",
-  pan: "A cast-iron frying pan from the cabin porch. Heavy, honest, unbreakable.",
-  pike: "A frozen pike from the fisherman's bucket. It is rigid. It is furious. It is yours.",
-  log: "A birch log off the woodpile. Burns well, hits better.",
+  hockey: "A hockey stick. Finland's second language.",
+  pan: "A cast-iron frying pan. Heavy, honest, unbreakable.",
+  pike: "A frozen pike. It is rigid. It is furious.",
+  log: "A birch log. Burns well, hits better.",
   cone: "A traffic cone. It was guarding nothing in particular.",
-  auger: "An ice auger. Slow, heavy and absolutely not a weapon. (It is a weapon.)",
+  auger: "An ice auger. Not a weapon. (It is a weapon.)",
   mug: "A dented tin mug. Coffee-stained, aerodynamic.",
-  ice: "A chunk of lake ice, sharp-edged and cold enough to hurt twice.",
-  slingshot: "A slingshot and a pocketful of pebbles. Every kid's dream, every window's nightmare.",
-  pole: "A lone ski pole stuck in the snow. Now it's your ski pole.",
-  shovel: "A snow shovel left by the road. Driveways around the village pay for shovelling.",
-  rifle: "A hunting rifle in a worn case. The serial number is hidden under a sticker.",
-  shotgun: "A pump shotgun leaning against the wall. Someone left in a hurry.",
-  pistol: "A small pistol under a dust cover. No one seems to have written down who lost it.",
+  ice: "A chunk of lake ice, cold enough to hurt twice.",
+  slingshot: "A slingshot. Every window's nightmare.",
+  pole: "A lone ski pole. Now it's yours.",
+  shovel: "A snow shovel. Driveways around the village pay for shovelling.",
+  rifle: "A hunting rifle. The serial number is hidden under a sticker.",
+  shotgun: "A pump shotgun. Someone left in a hurry.",
+  pistol: "A small pistol. Nobody wrote down who lost it.",
   flaregun: "An orange flare pistol with a flare still inside.",
 };

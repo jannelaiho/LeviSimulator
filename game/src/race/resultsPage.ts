@@ -19,11 +19,10 @@ export function resultsPage(read: () => readonly RaceResult[]): PhoneExtra {
       const head = el("div", "sc-h");
       head.append(
         el("b", "", "Race results"),
-        el("small", "", list.length ? `${list.length} ${list.length === 1 ? "race" : "races"}, ${wins} won` : "Your races with players and villagers."),
+        el("small", "", list.length ? `${list.length} ${list.length === 1 ? "race" : "races"}, ${wins} won` : "With players and villagers."),
       );
       body.replaceChildren(head);
-      if (!list.length)
-        body.append(el("div", "sc-empty", "No races yet. Start one on skis at the top of a piste, or with a friend at the wheel of a car or snowmobile."));
+      if (!list.length) body.append(el("div", "sc-empty", "No races yet. Start one at the top of a piste, or with a friend by car or snowmobile."));
       for (const r of [...list].reverse()) {
         const row = el("div", `sc-b${r.place === 1 ? " best" : ""}`);
         const n = el("span", "n");

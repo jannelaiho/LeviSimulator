@@ -111,10 +111,10 @@ assert.equal(misplaced(full.lamps.image, 2, 2), 0, "the lamp map keeps lamps and
 globalThis.window = globalThis;
 globalThis.location = { search: "?lowgfx" };
 const phone = await maps("#phone");
-assert.equal(phone.map.image.width, 2048, "a phone gets the maps at half size");
+assert.equal(phone.map.image.width, 2048, "a phone gets the map of the ground at half size");
 assert.equal(misplaced(phone.map.image, 4, 1), 0, "with everything in the same place");
 assert.equal(phone.mask.res, 4096, "and feels the ground as finely as before");
-assert.equal(phone.lamps.image.width, 256);
-assert.equal(misplaced(phone.lamps.image, 2, 1), 0, "the lamps too");
+assert.equal(phone.lamps.image.width, 512, "but the lamps whole: at half size their small pools of light get weaker");
+assert.equal(misplaced(phone.lamps.image, 2, 2), 0);
 
 console.log("GROUND MAPS PASSED");

@@ -60,7 +60,7 @@ export interface CrimeHooks {
 }
 
 export interface CrimeOptions {
-  rig: { readonly yaw: number };
+  rig: { readonly yaw: number; readonly scope: number };
   scene: THREE.Scene;
   world: World;
   npcs: NpcSystem;
@@ -142,6 +142,13 @@ const CUSTOMERS = [
 const V = new THREE.Vector3();
 const V2 = new THREE.Vector3();
 const VIEW_R = 150;
+/** a can is about two pixels long from here, a bottle four, without binoculars */
+const LITTER_VIEW_R = 80;
+const CAN_GEO = new THREE.CylinderGeometry(0.033, 0.033, 0.12, 8).rotateZ(Math.PI / 2);
+const CAN_BLUE = new THREE.MeshLambertMaterial({ color: "#3a7bd5" });
+const CAN_GREY = new THREE.MeshLambertMaterial({ color: "#c9c9c9" });
+const BOTTLE_GEO = new THREE.CylinderGeometry(0.032, 0.032, 0.24, 8).rotateZ(Math.PI / 2);
+const BOTTLE = new THREE.MeshLambertMaterial({ color: "#5a3a1a", transparent: true, opacity: 0.85 });
 const BEHIND = 0.5;
 /** Held by its back, which stands at hand height: reached for, never knelt for. */
 const STANDS: WeaponId = "chair";
@@ -562,9 +569,9 @@ export class CrimeGlue implements StrikeHooks {
     let best: Body | null = null,
       bd = 2.2;
     for (const b of npcs.bodies) {
+      if (b.fight?.mode !== "down") continue;
       if (!b.role || b.role === "driver" || b.role === "reindeer" || b.kind === "deer" || b.kind === "bear" || b.kind === "moose" || this.robbed.has(b))
         continue;
-      if (!b.fight || b.fight.mode !== "down") continue;
       const d = dist2(b.x - p.x, b.z - p.z);
       if (d < bd) {
         bd = d;
@@ -621,6 +628,10 @@ export class CrimeGlue implements StrikeHooks {
     let pb: Body | null = null,
       pd = p.mode === "walk" && dist2(p.vx, p.vz) < 2.2 ? 1.8 : 0;
     for (const b of npcs.bodies) {
+      const dx = b.x - p.x,
+        dz = b.z - p.z;
+      const d = dist2(dx, dz);
+      if (d > pd || d < 0.2) continue;
       if (Math.abs(b.y - p.y) > 1.2 || !npcs.drawnNear(b.x, b.z, 0.8)) continue;
       if (
         !b.role ||
@@ -637,10 +648,6 @@ export class CrimeGlue implements StrikeHooks {
       )
         continue;
       if (this.robbed.has(b) || b === this.fence) continue;
-      const dx = b.x - p.x,
-        dz = b.z - p.z;
-      const d = dist2(dx, dz);
-      if (d > pd || d < 0.2) continue;
       const bfx = -Math.sin(b.yaw),
         bfz = -Math.cos(b.yaw);
       if ((bfx * dx + bfz * dz) / d < BEHIND || (fx * dx + fz * dz) / d < 0.3) continue;
@@ -1197,6 +1204,8 @@ export class CrimeGlue implements StrikeHooks {
   }
 
   update(dt: number, paused: boolean): void {
+    // guns.update clears the scope that binoculars and the phone's camera set later in the frame
+    const zoomed = this.o.rig.scope > 0;
     const s = this.o.getState();
     const p = s.player;
     const c = s.crime;
@@ -1289,14 +1298,14 @@ export class CrimeGlue implements StrikeHooks {
     this.syncT -= dt;
     if (this.syncT <= 0) {
       this.syncT = 0.25;
-      this.syncWorld(s);
+      this.syncWorld(s, zoomed);
     }
   }
 
-  private syncWorld(s: SimState): void {
+  private syncWorld(s: SimState, zoomed: boolean): void {
     const p = s.player;
     const w = this.o.world;
-    const near = (x: number, z: number) => Math.abs(x - p.x) < VIEW_R && Math.abs(z - p.z) < VIEW_R;
+    const near = (x: number, z: number, r = VIEW_R) => Math.abs(x - p.x) < r && Math.abs(z - p.z) < r;
     for (const sp of this.spots.weapons) {
       let o = this.spawnObjs.get(sp.key);
       const show = near(sp.x, sp.z) && (!spawnTaken(s, sp.key) || this.lifting.has(sp.key));
@@ -1340,20 +1349,12 @@ export class CrimeGlue implements StrikeHooks {
           this.group.add(o);
         }
     }
+    const litterR = zoomed ? VIEW_R : LITTER_VIEW_R;
     for (const sp of this.spots.litter) {
       let o = this.litterObjs.get(sp.key);
-      const show = near(sp.x, sp.z) && (!spawnTaken(s, sp.key) || this.lifting.has(sp.key));
+      const show = near(sp.x, sp.z, litterR) && (!spawnTaken(s, sp.key) || this.lifting.has(sp.key));
       if (!o && show) {
-        o =
-          sp.name === "can"
-            ? new THREE.Mesh(
-                new THREE.CylinderGeometry(0.033, 0.033, 0.12, 8).rotateZ(Math.PI / 2),
-                new THREE.MeshLambertMaterial({ color: sp.key.length % 2 ? "#3a7bd5" : "#c9c9c9" }),
-              )
-            : new THREE.Mesh(
-                new THREE.CylinderGeometry(0.032, 0.032, 0.24, 8).rotateZ(Math.PI / 2),
-                new THREE.MeshLambertMaterial({ color: "#5a3a1a", transparent: true, opacity: 0.85 }),
-              );
+        o = sp.name === "can" ? new THREE.Mesh(CAN_GEO, sp.key.length % 2 ? CAN_BLUE : CAN_GREY) : new THREE.Mesh(BOTTLE_GEO, BOTTLE);
         o.position.set(sp.x, w.heightAt(sp.x, sp.z) + 0.035, sp.z);
         o.rotation.y = sp.yaw;
         o.scale.setScalar(1.4);

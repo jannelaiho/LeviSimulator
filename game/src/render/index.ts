@@ -13,6 +13,7 @@ import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, STYLE_SUN, stylePrefs } from "./style";
 import { setShadowReach } from "./outOfSight";
 import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
+import { shareDepth } from "./instancedDepth";
 import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
 import { shadowTarget } from "./shadowTarget";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
@@ -333,6 +334,7 @@ export class Graphics {
         n !== "trees-impostor" &&
         n !== "trees-mid" &&
         (mat as THREE.MeshLambertMaterial).alphaTest === 0;
+      if (m.castShadow) shareDepth(m);
     });
   }
 

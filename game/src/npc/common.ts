@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Tier } from "../render/quality";
 import type { World } from "../types";
 import type { Gait } from "./anim";
 import type { CharacterBatch, Look } from "./rig";
@@ -101,6 +102,8 @@ export interface Ctx {
 
 const sph = new THREE.Sphere();
 export const LOD = { near: 55, mid: 180, budget: 1, full: 28 };
+/** Metres within which people outdoors get the body with all its detail. */
+export const fullBodyOutdoors = (tier: Tier, budget: number): number => (tier === "low" ? 12 : 28) * (0.55 + 0.45 * budget);
 /** -1 = don't draw, 0 = full detail, 1 = low-poly blocks, 2 = far single figure. */
 export function lodFor(c: Ctx, x: number, y: number, z: number, far = 380): number {
   return c.outOfView ? -1 : lodAhead(c, x, y, z, far);

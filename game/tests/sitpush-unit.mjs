@@ -1,3 +1,4 @@
+import { bodiesNear } from "./helpers/bodiesNear.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { build } from "./helpers/build.mjs";
 
@@ -31,9 +32,12 @@ const ok = (c, m) => {
 
 const npcs = (body, sled) => {
   const traffic = { list: sled ? [{ active: true, type: 3, yaw: 0, ...sled }] : [], props: [] };
+  const bodies = body ? [{ r: 0.3, yaw: 0, ...body }] : [];
   return {
     enabled: true,
-    ctx: { bodies: body ? [{ r: 0.3, yaw: 0, ...body }] : [] },
+    ctx: { bodies },
+    close: [],
+    bodiesNear: bodiesNear(bodies),
     police: { pushOut: () => false },
     vehicles: { pushOut: (p) => M.Vehicles.prototype.pushOut.call(traffic, p) },
   };

@@ -36,6 +36,7 @@ const H = 1 / 120;
 const P = new THREE.Vector3();
 const V = new THREE.Vector3();
 const C = new THREE.Vector3();
+const M = new THREE.Matrix4();
 
 export class ThrowArc {
   private dots: THREE.InstancedMesh;
@@ -61,7 +62,6 @@ export class ThrowArc {
     throwVelocity(w, from, yaw, target, V);
     const k = THROW_DRAG[w] ?? 0.01;
     P.copy(from);
-    const m = new THREE.Matrix4();
     let n = 0,
       t = 0,
       landed = false;
@@ -85,8 +85,8 @@ export class ThrowArc {
       if (t >= next) {
         next += spacing;
         const s = 1 - (n / DOTS) * 0.4;
-        m.makeScale(s, s, s).setPosition(P);
-        this.dots.setMatrixAt(n++, m);
+        M.makeScale(s, s, s).setPosition(P);
+        this.dots.setMatrixAt(n++, M);
       }
     }
     this.dots.count = n;

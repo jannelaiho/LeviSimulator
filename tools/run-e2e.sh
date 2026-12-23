@@ -35,8 +35,9 @@ Usage:
 --query adds to every --players page address, such as "&date=2026-12-24".
 --clock starts the --players Worker and pages at that time, such as 2026-12-31T21:59:00Z, and lets a step move them on with
   clock(iso). Linux with a C compiler only. --query "&date=" moves only the season in the page, not the server's day.
---turn starts a local TURN relay (game/tests/e2e/turn.mjs) and gives the Worker VOICE_DEV_TURN, so the voice test
-  checks signalling and media instead of skipping them. It works with --tests, --script and --players.
+--turn starts a local TURN relay (game/tests/e2e/turn.mjs) and gives the Worker VOICE_DEV_TURN, so calls and shared screens
+  work. It works with --tests, --script and --players. A selected test with a "// needs: relay" line (voice) starts the
+  relay by itself, also under --affected; when that relay cannot start, the test skips its media part and the run says so.
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
   --full-selection overrides the default of the smoke set plus the tests mapped to the other changed files. When no game code
   changed (NONE), it runs nothing.
@@ -402,15 +403,28 @@ hold_var=
 [ "${E2E_REAL_HOLD:-}" = 1 ] && hold_var="REAL_RESUME_HOLD:1"
 
 turn_var=
-if [ "$turn" = true ]; then
+if [ "$turn" = false ] && [ -z "${E2E_ONEOFF:-}" ] && [ -n "$(ONLY="$selection" sh tests/e2e/run.sh --needs relay)" ]; then
+  turn=auto
+fi
+if [ "$turn" != false ]; then
   turn_port=$((port + 1000))
   node tests/e2e/turn.mjs "$turn_port" > "$tmp/turn.log" 2>&1 &
   turn_pid=$!
+  i=0
+  while [ "$i" -lt 20 ] && kill -0 "$turn_pid" 2>/dev/null && ! grep -q '^turn:127' "$tmp/turn.log"; do
+    i=$((i + 1))
+    sleep 1
+  done
   sleep 1
-  kill -0 "$turn_pid" 2>/dev/null || fail "the local TURN relay did not start: $(cat "$tmp/turn.log")"
-  grep '^turn: ' "$tmp/turn.log" >&2 || true
-  turn_var="turn:127.0.0.1:$turn_port|levi|levi"
-  export E2E_TURN="$turn_var"
+  if kill -0 "$turn_pid" 2>/dev/null && grep -q '^turn:127' "$tmp/turn.log"; then
+    grep '^turn: ' "$tmp/turn.log" >&2 || true
+    turn_var="turn:127.0.0.1:$turn_port|levi|levi"
+    export E2E_TURN="$turn_var"
+  elif [ "$turn" = true ]; then
+    fail "the local TURN relay did not start: $(cat "$tmp/turn.log")"
+  else
+    printf 'e2e: the local TURN relay did not start, so sound and shared screens are not tested: %s\n' "$(cat "$tmp/turn.log")" >&2
+  fi
 fi
 if [ -n "${E2E_VERSIONS:-}" ]; then
   export E2E_BASE="http://127.0.0.1:$port" E2E_OUT="${output:-$root/game/tests/e2e/out}" E2E_DATA="$tmp/data"

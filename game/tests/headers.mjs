@@ -7,7 +7,7 @@ const ok = (c, m) => {
 const get = (path, mode = "no-cors") => fetch(BASE + path, { redirect: "manual", headers: { "sec-fetch-mode": mode } });
 
 const index = await (await get("/", "navigate")).text();
-const chunk = index.match(/\/assets\/[^"']+\.js/)?.[0];
+const chunk = index.match(/ src="(\/assets\/[^"]+\.js)"/)?.[1];
 ok(!!chunk, `index.html references a build chunk (${chunk})`);
 if (chunk) {
   const r = await get(chunk);

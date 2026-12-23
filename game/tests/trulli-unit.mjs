@@ -1,7 +1,8 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
-const { bundleWorld, buildWorld } = await import("./helpers/world.mjs");
+const { bundleWorld } = await import("./helpers/world.mjs");
+const { readVillage } = await import("./helpers/village.mjs");
 const M = await bundleWorld(`
 export { easterSunday, easterDay } from "./src/season/easter.ts";
 export { seasonAt } from "./src/season/calendar.ts";
@@ -30,7 +31,7 @@ ok([25, 26, 27, 28, 29, 30].map((d) => at(3, d).easter ?? "-").join() === "-,wee
 ok(at(3, 28).name === "Easter" && at(3, 28).id === "spring" && at(3, 28).crowd > at(3, 30).crowd, "it is a busy weekend of the spring season");
 ok(at(3, 31, 2029).easter === "weekend" && at(4, 2, 2029).easter === "weekend", "a weekend across two months is whole");
 
-const r = buildWorld(M);
+const r = await readVillage();
 const plansOn = (mo, d) => {
   M.seasonFrame(Date.UTC(2027, mo - 1, d, 10), 1);
   return Array.from({ length: 40 }, (_, i) => M.dayPlan(i + 2, r.places));

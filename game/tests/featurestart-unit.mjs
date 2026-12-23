@@ -5,7 +5,7 @@ import { buildStage, bundleFeatures, installPage } from "./helpers/featureStage.
 const FRAME_S = 0.1;
 const FRAMES = 25;
 const LONGEST_TIMER_MS = 3600_000;
-const SLOW_TIMER_RUNS = 3;
+const SLOW_TIMER_RUNS = 1000;
 
 const page = installPage();
 let bad = 0;
@@ -79,7 +79,15 @@ async function start(feature, newStage, M) {
     await chunksLoaded();
   }
   doing = "in a slow timer";
-  page.pass(LONGEST_TIMER_MS, attempt, SLOW_TIMER_RUNS);
+  const jumpedFrom = performance.now();
+  const timeBefore = state.time;
+  const moveGameClock = () => (state.time = timeBefore + ((performance.now() - jumpedFrom) / 1000) * M.TIME_SCALE);
+  const attemptThen = (fn, arg) => {
+    moveGameClock();
+    attempt(fn, arg);
+  };
+  page.pass(LONGEST_TIMER_MS, attemptThen, SLOW_TIMER_RUNS);
+  moveGameClock();
   await chunksLoaded();
   doing = "when taken away";
   for (const fn of hooks.dispose) attempt(fn);

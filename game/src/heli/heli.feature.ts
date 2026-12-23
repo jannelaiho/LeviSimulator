@@ -224,7 +224,7 @@ function fly(k: Hs, s: SimState, origin: "pad" | "airport"): boolean {
   k.film.open();
   // the airport has just shown it on black
   if (origin === "pad") k.film.say(FILM_LINE, undefined, LINE_S);
-  ctx.push({ type: "teleport", x: to.me[0], z: to.me[1], yaw: headingTo({ x: to.me[0], z: to.me[1] }, end) });
+  ctx.push({ type: "teleport", x: to.me[0], z: to.me[1], yaw: headingTo({ x: to.me[0], z: to.me[1] }, end), apart: true });
   return true;
 }
 

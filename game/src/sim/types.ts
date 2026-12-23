@@ -215,7 +215,7 @@ export type Command =
   | { type: "fastForward"; on: boolean }
   | { type: "liftExit" }
   | { type: "act"; action: ActionId }
-  | { type: "teleport"; x: number; z: number; yaw?: number }
+  | { type: "teleport"; x: number; z: number; yaw?: number; apart?: true }
   | { type: "hop"; id: string }
   | { type: "drive"; cmd: import("./driveTypes").DriveCommand }
   | { type: "brawl"; cmd: import("./brawlTypes").BrawlCommand }

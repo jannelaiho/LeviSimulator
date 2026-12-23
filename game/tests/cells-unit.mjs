@@ -47,11 +47,11 @@ function draw(mesh, camera, { shadow = false, multi = true } = {}) {
   };
   camera.updateMatrixWorld();
   if (shadow) mesh.onBeforeShadow(renderer, mesh, null, camera, geometry);
-  else mesh.onBeforeRender(renderer, null, camera, geometry);
+  else mesh.onBeforeRender(renderer, null, camera, geometry, mesh.material);
   const { start, count } = geometry.drawRange;
   take(start, Math.min(count, geometry.index.count - start));
   if (shadow) mesh.onAfterShadow(renderer, mesh, null, camera, geometry);
-  else mesh.onAfterRender(renderer, null, camera, geometry);
+  else mesh.onAfterRender(renderer, null, camera, geometry, mesh.material);
   assert.deepEqual({ ...geometry.drawRange }, { start: 0, count: Infinity });
   assert.equal(new Set(drawn).size, drawn.length, "a triangle was drawn twice");
   return { drawn, info: renderer.info.render };

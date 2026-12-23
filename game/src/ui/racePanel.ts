@@ -5,8 +5,6 @@ const CSS = `
 html.phone .ev-race{left:calc(env(safe-area-inset-left) + 312px);top:calc(env(safe-area-inset-top) + 8px);transform:none;padding:5px 10px 6px;font-size:12px;line-height:1.3;box-sizing:border-box;
   min-width:140px;width:max-content;max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 525px)}
 html.phone .ev-race>div:first-child{font-size:16px!important;padding:1px 0 2px}
-html.touch .ui .toasts{top:max(84px,calc(var(--race-b,0px) + 6px))}
-html.phone .ui .toasts{top:max(calc(64px + env(safe-area-inset-top)),calc(var(--race-b,0px) + 6px))}
 html.phone .ui.racing .toasts{width:min(480px,56vw)}
 @media (max-width:759px){
 html.phone .ev-race{left:calc(env(safe-area-inset-left) + 208px);top:calc(env(safe-area-inset-top) + 104px);max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 288px)}

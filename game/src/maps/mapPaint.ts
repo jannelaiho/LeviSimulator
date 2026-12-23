@@ -162,62 +162,91 @@ let atmFont = "";
 
 const RELIEF_X = 3;
 
-export function makeRelief(heightAt: (x: number, z: number) => number, size: number, forest: HTMLImageElement | null): HTMLCanvasElement {
-  const N = 256;
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = N;
-  const c = cv.getContext("2d")!;
-  const img = c.createImageData(N, N);
-  const d = img.data;
-  const step = size / N;
-  const half = size / 2;
-  const h = new Float32Array((N + 1) * (N + 1));
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) h[j * (N + 1) + i] = heightAt(i * step - half, j * step - half);
-  const [sr, sg, sb] = PAL.shade;
-  const lx = -0.6,
-    lz = -0.6,
-    ly = 0.53;
-  for (let j = 0; j < N; j++)
-    for (let i = 0; i < N; i++) {
-      const a = h[j * (N + 1) + i];
-      const gx = ((h[j * (N + 1) + i + 1] - a) / step) * RELIEF_X;
-      const gz = ((h[(j + 1) * (N + 1) + i] - a) / step) * RELIEF_X;
-      const len = Math.hypot(gx, 1, gz);
-      const lit = (-gx * lx - gz * lz + ly) / len;
-      const k = Math.max(0, Math.min(0.42, (0.62 - lit) * 0.9));
-      const o = (j * N + i) * 4;
-      d[o] = sr;
-      d[o + 1] = sg;
-      d[o + 2] = sb;
-      d[o + 3] = Math.round(k * 255);
-    }
-  c.putImageData(img, 0, 0);
-  if (forest) {
-    const F = 512;
-    const fc = document.createElement("canvas");
-    fc.width = fc.height = F;
-    const g = fc.getContext("2d", { willReadFrequently: true })!;
-    g.drawImage(forest, 0, 0, F, F);
-    const fd = g.getImageData(0, 0, F, F);
-    const p = fd.data;
-    const [r, gg, b] = PAL.forest;
-    for (let o = 0; o < p.length; o += 4) {
-      const v = p[o];
-      p[o] = r;
-      p[o + 1] = gg;
-      p[o + 2] = b;
-      p[o + 3] = Math.round(Math.min(1, v / 160) * 0.5 * 255);
-    }
-    g.putImageData(fd, 0, 0);
-    const out = document.createElement("canvas");
-    out.width = out.height = F;
-    const oc = out.getContext("2d")!;
-    oc.drawImage(fc, 0, 0);
-    oc.imageSmoothingEnabled = true;
-    oc.drawImage(cv, 0, 0, F, F);
-    return out;
+const HILL_PX = 256;
+const FOREST_PX = 512;
+const ROWS_AT_ONCE = 8;
+
+/** How dark each point of the hills is: the same by day and night, and slow to work out. */
+export class HillShade {
+  readonly dark = new Uint8ClampedArray(HILL_PX * HILL_PX);
+  private heights: Float32Array | null = new Float32Array((HILL_PX + 1) * (HILL_PX + 1));
+  private row = 0;
+
+  constructor(
+    private readonly heightAt: (x: number, z: number) => number,
+    private readonly size: number,
+  ) {}
+
+  /** Works out a few rows more; false while some are left. */
+  step(): boolean {
+    const h = this.heights;
+    if (!h) return true;
+    const N = HILL_PX + 1;
+    const step = this.size / HILL_PX;
+    const half = this.size / 2;
+    const end = Math.min(N, this.row + ROWS_AT_ONCE);
+    for (let j = this.row; j < end; j++) for (let i = 0; i < N; i++) h[j * N + i] = this.heightAt(i * step - half, j * step - half);
+    for (let j = Math.max(0, this.row - 1); j < end - 1; j++) this.shadeRow(h, j, step);
+    this.row = end;
+    if (end < N) return false;
+    this.heights = null;
+    return true;
   }
+
+  finish(): this {
+    while (!this.step());
+    return this;
+  }
+
+  private shadeRow(h: Float32Array, j: number, step: number): void {
+    const lx = -0.6,
+      lz = -0.6,
+      ly = 0.53;
+    for (let i = 0; i < HILL_PX; i++) {
+      const o = j * (HILL_PX + 1) + i;
+      const gx = ((h[o + 1] - h[o]) / step) * RELIEF_X;
+      const gz = ((h[o + HILL_PX + 1] - h[o]) / step) * RELIEF_X;
+      const lit = (-gx * lx - gz * lz + ly) / Math.hypot(gx, 1, gz);
+      this.dark[j * HILL_PX + i] = Math.round(Math.max(0, Math.min(0.42, (0.62 - lit) * 0.9)) * 255);
+    }
+  }
+}
+
+/** How thick the forest is at each point of the map, read once from its picture. */
+export function forestCover(forest: HTMLImageElement): Uint8ClampedArray {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = FOREST_PX;
+  const g = cv.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(forest, 0, 0, FOREST_PX, FOREST_PX);
+  const { data } = g.getImageData(0, 0, FOREST_PX, FOREST_PX);
+  const cover = new Uint8ClampedArray(FOREST_PX * FOREST_PX);
+  for (let i = 0; i < cover.length; i++) cover[i] = Math.round(Math.min(1, data[i * 4] / 160) * 0.5 * 255);
+  return cover;
+}
+
+function tinted([r, g, b]: readonly number[], alpha: Uint8ClampedArray, px: number): HTMLCanvasElement {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = px;
+  const c = cv.getContext("2d")!;
+  const img = c.createImageData(px, px);
+  const d = img.data;
+  for (let i = 0, o = 0; i < alpha.length; i++, o += 4) {
+    d[o] = r;
+    d[o + 1] = g;
+    d[o + 2] = b;
+    d[o + 3] = alpha[i];
+  }
+  c.putImageData(img, 0, 0);
   return cv;
+}
+
+export function makeRelief(hills: HillShade, forest: Uint8ClampedArray | null, night: boolean): HTMLCanvasElement {
+  const look = night ? LOOK.night : LOOK.day;
+  const shade = tinted(look.shade, hills.finish().dark, HILL_PX);
+  if (!forest) return shade;
+  const out = tinted(look.forest, forest, FOREST_PX);
+  out.getContext("2d")!.drawImage(shade, 0, 0, FOREST_PX, FOREST_PX);
+  return out;
 }
 
 function trace(c: CanvasRenderingContext2D, s: Shape, x0: number, z0: number, k: number): void {

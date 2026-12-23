@@ -1,11 +1,14 @@
 import type { RoadKind } from "../types";
 import { copyCursor, type Cursor, type RoadNet } from "./roads";
+import { dist2 } from "../sim/dist";
 import { angDiff, clamp, hash01, Rng } from "./rng";
 
 export const TRIP = 200;
 const ROAD_PER_KM = 3.2;
 const SNOW_PER_KM = 0.45;
 const PLOW_SLOTS = 2;
+/** No car on its timetable goes faster than this. */
+const FASTEST_V = 20;
 
 export const junctionWeight = (k: RoadKind): number => (k === "main" ? 2 : k === "street" ? 0.8 : 1);
 
@@ -148,6 +151,13 @@ export interface FleetEnv {
   speed(t0: number): number;
 }
 
+/** Where the player is, and how near a car has to be to matter. */
+export interface Near {
+  x: number;
+  z: number;
+  reach: number;
+}
+
 export interface Slot {
   readonly k: number;
   readonly snow: boolean;
@@ -169,6 +179,10 @@ export interface Slot {
   dz: number;
   held: boolean;
   wrecked: number;
+  /** Seconds that the start of its trips is shifted by. */
+  readonly shift: number;
+  /** How far the player and a car can have come towards each other, on `Fleet.closed`, before it can be within reach. */
+  rest: number;
 }
 
 const s4 = [0, 0, 0, 0];
@@ -184,6 +198,10 @@ export class Fleet {
   private snowCum: Float64Array;
   private segs: number[] = [];
   private mainSegs: number[] = [];
+  private closed = 0;
+  private lastT = Number.NaN;
+  private lastX = 0;
+  private lastZ = 0;
 
   constructor(
     readonly net: RoadNet,
@@ -237,6 +255,8 @@ export class Fleet {
         dz: 1,
         held: false,
         wrecked: Number.NaN,
+        shift: hash01(seed, k, 1) * TRIP,
+        rest: 0,
       });
   }
 
@@ -247,10 +267,6 @@ export class Fleet {
 
   netOf(sl: Slot): RoadNet {
     return sl.snow ? this.snowNet : this.net;
-  }
-
-  tripAt(k: number, t: number): number {
-    return Math.floor((t + hash01(this.seed, k, 1) * TRIP) / TRIP);
   }
 
   due(sl: Slot, t: number): number {
@@ -289,7 +305,7 @@ export class Fleet {
 
   begin(sl: Slot, j: number, env: FleetEnv): void {
     sl.trip = j;
-    sl.t0 = j * TRIP - hash01(this.seed, sl.k, 1) * TRIP;
+    sl.t0 = j * TRIP - sl.shift;
     const r = sl.rng;
     r.reset(seedOf(this.seed, sl.k, j, 3));
     sl.s = 0;
@@ -328,18 +344,32 @@ export class Fleet {
     if (runs) sl.times.start(net, sl);
   }
 
-  tick(t: number, env: FleetEnv, onEnd: (sl: Slot) => void): void {
+  /** Moves every car to where it is due. With `near`, one that cannot be within `near.reach` metres waits: its place is then an old one. */
+  tick(t: number, env: FleetEnv, onEnd: (sl: Slot) => void, near?: Near): void {
+    if (near) {
+      if (!Number.isNaN(this.lastT)) this.closed += dist2(near.x - this.lastX, near.z - this.lastZ) + FASTEST_V * Math.abs(t - this.lastT);
+      this.lastT = t;
+      this.lastX = near.x;
+      this.lastZ = near.z;
+    }
     for (const sl of this.slots) {
-      const j = this.tripAt(sl.k, t);
+      const j = Math.floor((t + sl.shift) / TRIP);
       if (j !== sl.trip) {
         if (sl.held) onEnd(sl);
         sl.held = false;
+        sl.rest = 0;
         this.begin(sl, j, env);
       }
-      if (!sl.on || sl.held) continue;
+      if (!sl.on) continue;
+      if (sl.held) {
+        sl.rest = 0;
+        continue;
+      }
+      if (near && this.closed < sl.rest) continue;
       const due = this.due(sl, t);
       if (due > sl.s) this.move(sl, due - sl.s);
       this.place(sl);
+      if (near) sl.rest = this.closed + dist2(sl.x - near.x, sl.z - near.z) - near.reach - 1;
     }
   }
 }

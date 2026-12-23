@@ -14,19 +14,16 @@ const BODY_M = 0.28,
   TALL_M = 1.7;
 const SEEN_M = 140;
 
-let line: THREE.Group | null = null;
 let whole: THREE.Group | null = null;
 let light: THREE.Group | null = null;
 const middle = new THREE.Vector3();
 
 /** Runs every frame. */
 export function minding({ focus }: ArtFrame): void {
-  if (!line) return;
-  const d2 = (middle.x - focus.x) ** 2 + (middle.z - focus.z) ** 2;
-  line.visible = d2 < SEEN_M * SEEN_M;
   if (!whole || !light) return;
+  const d2 = (middle.x - focus.x) ** 2 + (middle.z - focus.z) ** 2;
   whole.visible = d2 < LOD.full * LOD.full;
-  light.visible = !whole.visible;
+  light.visible = !whole.visible && d2 < SEEN_M * SEEN_M;
 }
 
 async function call(out: THREE.Group, village: ArtVillage, spots: [number, number][], facing: number): Promise<void> {
@@ -82,7 +79,6 @@ export function formQueue(
       for (const [px, pz] of spots) hold(px, pz, BODY_M);
       call(out, village, spots, a).catch((e) => console.warn("the queue did not turn up", e));
       middle.set(spots[1]![0], 0, spots[1]![1]);
-      line = out;
       return out;
     }
   return null;

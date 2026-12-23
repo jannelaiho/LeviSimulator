@@ -85,7 +85,9 @@ remember_check() {
     printf 'ship-pr: could not note the passed check in %s; another run starts from the beginning\n' "$checked_file" >&2
 }
 merge_check() {
-  github_retry 'fetch main and the branch' git fetch -q "https://github.com/$repo.git" \
+  # git 2.56 cleans up in the background after a fetch, and that deletes a worktree which "git worktree add" (in
+  # merge-check.mjs) is still making; gc.auto=0 stops it.
+  github_retry 'fetch main and the branch' git -c gc.auto=0 fetch -q "https://github.com/$repo.git" \
     "+refs/heads/main:refs/ship-pr/$$/main" "+refs/pull/$pr/head:refs/ship-pr/$$/head" || gh_failed $?
   newest_main=$(git rev-parse "refs/ship-pr/$$/main")
   branch_head=$(git rev-parse "refs/ship-pr/$$/head")
@@ -201,7 +203,7 @@ fi
 # A pull request of comments alone is exempt from the record too (tools/comment-only-check.mjs); a fetch or check that fails means "not proven".
 comment_only_change() {
   base_ref=$(printf '%s\n' "$pr_json" | jq -r .base.ref)
-  git fetch -q "https://github.com/$repo.git" "+$base_ref:refs/ship-pr/$$/base" "+pull/$pr/head:refs/ship-pr/$$/head" 2>/dev/null || return 1
+  git -c gc.auto=0 fetch -q "https://github.com/$repo.git" "+$base_ref:refs/ship-pr/$$/base" "+pull/$pr/head:refs/ship-pr/$$/head" 2>/dev/null || return 1
   comment_head=$(git rev-parse "refs/ship-pr/$$/head")
   merge_base=$(git merge-base "refs/ship-pr/$$/base" "$comment_head" 2>/dev/null) || merge_base=
   git update-ref -d "refs/ship-pr/$$/base"

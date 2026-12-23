@@ -3,9 +3,10 @@ import { quality } from "../render/quality";
 import { LOW_END } from "../ui/device";
 import { onPrefs, prefs } from "../ui/prefs";
 import { buildMapData, type MapData } from "./mapData";
-import { PAL, makeRelief, paintTile, setMapNight } from "./mapPaint";
+import { forestCover, HillShade, PAL, makeRelief, paintTile, setMapNight } from "./mapPaint";
 import { pickBand } from "./mapMath";
 import { place } from "../place";
+import { runIdle } from "../idle";
 
 export const BANDS: readonly number[] = [0.25, 0.5, 1, 2, 4, 8];
 export const TILE_PX = 256;
@@ -18,8 +19,9 @@ const KEY_OFF = 500;
 export class MapTiles {
   readonly data: MapData;
   readonly pr: number;
-  private relief: HTMLCanvasElement | null = null;
-  private forest: HTMLImageElement | null = null;
+  private readonly reliefs: { day: HTMLCanvasElement | null; night: HTMLCanvasElement | null } = { day: null, night: null };
+  private readonly hills: HillShade;
+  private forest: Uint8ClampedArray | null = null;
   private keys = new Int32Array(CAPACITY).fill(-1);
   private used = new Float64Array(CAPACITY);
   private tiles: (HTMLCanvasElement | null)[] = new Array(CAPACITY).fill(null);
@@ -27,13 +29,16 @@ export class MapTiles {
   private cap = capFor();
   drawn = 0;
 
-  constructor(private world: World) {
+  constructor(world: World) {
     this.data = buildMapData(world.features, world.meta.size);
     this.pr = Math.min(2, Math.max(1, typeof devicePixelRatio === "number" ? devicePixelRatio : 1));
+    this.hills = new HillShade((x, z) => world.heightAt(x, z), this.data.size);
+    runIdle(() => this.hills.step());
     const img = new Image();
     img.onload = () => {
-      this.forest = img;
-      this.relief = null;
+      this.forest = forestCover(img);
+      this.reliefs.day = this.reliefs.night = null;
+      this.prepareReliefs();
       this.keys.fill(-1);
     };
     img.onerror = () => console.warn("[maps] no forest mask; the map is drawn without the forest tint");
@@ -45,6 +50,15 @@ export class MapTiles {
       shapes = p.shapes;
       this.repaint();
     });
+  }
+
+  private relief(night: boolean): HTMLCanvasElement {
+    return (this.reliefs[night ? "night" : "day"] ??= makeRelief(this.hills, this.forest, night));
+  }
+
+  /** Both are made ahead, so that dusk only swaps one for the other. */
+  private prepareReliefs(): void {
+    for (const night of [PAL.night, !PAL.night]) runIdle(() => void this.relief(night));
   }
 
   private setCap(n: number): void {
@@ -86,10 +100,9 @@ export class MapTiles {
       cv.width = cv.height = TILE_PX;
       this.tiles[i] = cv;
     }
-    if (!this.relief) this.relief = makeRelief((x, z) => this.world.heightAt(x, z), this.data.size, this.forest);
     const mpp = BANDS[band];
     const span = TILE_PX * mpp;
-    paintTile(cv.getContext("2d")!, this.data, this.relief, -this.data.half + ix * span, -this.data.half + iz * span, mpp, TILE_PX, this.pr);
+    paintTile(cv.getContext("2d")!, this.data, this.relief(PAL.night), -this.data.half + ix * span, -this.data.half + iz * span, mpp, TILE_PX, this.pr);
     this.keys[i] = key;
     this.used[i] = ++this.clock;
     this.drawn++;
@@ -191,7 +204,6 @@ export class MapTiles {
   setNight(night: boolean): void {
     if (night === PAL.night) return;
     setMapNight(night);
-    this.relief = null;
     this.repaint();
   }
 

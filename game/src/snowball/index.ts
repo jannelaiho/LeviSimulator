@@ -40,7 +40,7 @@ import { CamSnow, Splats } from "./splats";
 import type { Wearer } from "./stuckSnow";
 import { Reactions } from "./reactions";
 import { Forts } from "./forts";
-import { BREAK_S, Fight, GATHER_S, RESULT_S, ROUNDS, ROUND_S, SIDE, TEAM_COL, TEAM_NAMES, aimAt, type Match } from "./fight";
+import { BREAK_S, Fight, GATHER_S, RESULT_S, ROUNDS, ROUND_S, SEEN_M, SIDE, TEAM_COL, TEAM_NAMES, aimAt, type Match } from "./fight";
 import { FightSync } from "./history";
 import { FIGHT_QID, SNOW_QID, modT, unwrapT } from "./proto";
 import { WEAPONS } from "../combat/weapons";
@@ -211,6 +211,7 @@ export class SnowballGlue {
         const p = o.avatar.root.position;
         return { x: p.x, y: s.player.y, z: p.z };
       },
+      watched: (at) => this.fight.joined !== 0 || Math.hypot(at.x - o.camera.position.x, at.z - o.camera.position.z) <= SEEN_M,
       near: (id, at, metres) => {
         const r = o.net.remotes.map.get(id);
         return !(r?.cur || r?.samples.length) || senderNear(o.net.remotes.map, id, at.x, at.z, metres);

@@ -1,6 +1,7 @@
 // The character's shape, sculpted from smooth-blended distance fields. Forward is -z, y is up; arms and legs stand a
 // little apart in the bind pose. The sizes in SKELETON must match game/src/npc/skeleton.ts (tests/body-unit.mjs).
-import { add, clamp, cone, ell, loft, mix, mul, noise, rbox, smax, smin, ss, sub } from "./sdf.mjs";
+import fs from "node:fs";
+import { add, clamp, cone, distanceTo, ell, loft, mix, mul, noise, rbox, smax, smin, ss, sub } from "./sdf.mjs";
 
 export const SKELETON = { hipY: 0.92, hipX: 0.1, thigh: 0.42, shin: 0.42, torso: 0.05, shX: 0.165, shY: 0.43, ua: 0.29, fa: 0.27, neck: 0.56, head: 1.55 };
 export const BONES = [
@@ -420,28 +421,24 @@ function headPiece(f, lo, hi, cell, tris, mat, show, extra = {}, weights = onHea
 }
 const EYE = [0.0335, 0.108, -0.0705];
 const EYE_R = 0.0225;
-const SKULL = [
-  [ell([0, 0.082, -0.016], [0.0735, 0.056, 0.071]), 0.05],
-  [ell([0, 0.04, -0.056], [0.024, 0.016, 0.02]), 0.035],
-  [mirrored(ell([0.047, 0.078, -0.052], [0.026, 0.022, 0.024])), 0.025],
-];
-const cranium = ell([0, 0.137, 0.008], [0.0885, 0.088, 0.0935]);
-const socket = ell([0.034, 0.109, -0.092], [0.0245, 0.0235, 0.021]);
-const nose = cone([0, 0.103, -0.085], [0, 0.087, -0.1], 0.0075, 0.0125);
-const lips = ell([0, 0.0525, -0.079], [0.019, 0.0055, 0.009]);
-const ear = ell([0.0905, 0.1, 0.012], [0.012, 0.028, 0.021], 0.2);
-const earHollow = ell([0.1, 0.102, 0.004], [0.008, 0.017, 0.012]);
-const neckStem = cone([0, -0.07, 0.004], [0, 0.05, 0.008], 0.042, 0.046);
-const skull = (x, y, z) => {
-  const ax = Math.abs(x);
-  let d = cranium(x, y, z);
-  for (const [f, k] of SKULL) d = smin(d, f(x, y, z), k);
-  d = smax(d, -socket(ax, y, z), 0.012);
-  d = smin(smin(d, nose(x, y, z), 0.014), lips(x, y, z), 0.01);
-  d = smin(d, smax(ear(ax, y, z), -earHollow(ax, y, z), 0.005), 0.01);
-  return smin(d, neckStem(x, y, z), 0.025);
-};
-headPiece(skull, [-0.115, -0.08, -0.13], [0.115, 0.25, 0.13], 0.0038, 1700, MAT.skin, 0, { err: 0.008, solid: true }, headWeights);
+const modelled = JSON.parse(fs.readFileSync(new URL("./head.json", import.meta.url), "utf8"));
+const inBody = ({ pos, nor, idx }) => ({
+  pos: pos.map((v, i) => (v / 1e5) * H + neckAt[i % 3]),
+  nor: nor.map((v) => v / 127),
+  idx,
+});
+const heads = modelled.head.map(inBody);
+const skull = distanceTo({ pos: modelled.head[1].pos.map((v) => v / 1e5), idx: modelled.head[1].idx });
+pieces.push({
+  meshes: heads,
+  f: inHead(skull),
+  lo: add(neckAt, mul([-0.115, -0.09, -0.13], H)),
+  hi: add(neckAt, mul([0.115, 0.25, 0.13], H)),
+  mat: MAT.skin,
+  show: 0,
+  weights: headWeights,
+  solid: true,
+});
 export const eyes = { centre: add(neckAt, mul(EYE, H)), radius: EYE_R * H };
 pieces.push({ ball: eyes, tris: 176, mat: MAT.eye, show: 0, weights: onHead });
 headPiece(
@@ -459,23 +456,10 @@ headPiece(
 );
 
 const strands = (x, y, z) => noise(x * 42 + 2, y * 16, z * 42) * 0.0035 + noise(x * 90, y * 30, z * 90) * 0.0016;
-const hairShell = ell([0, 0.137, 0.01], [0.0985, 0.1, 0.105]);
-const sideburn = cone([0.09, 0.155, -0.026], [0.088, 0.1, -0.02], 0.009, 0.0065);
-const hair = (x, y, z) => {
-  const line = z < -0.02 ? 0.159 - 0.25 * (Math.abs(x) - 0.03) : mix(0.153, 0.075, ss(-0.02, 0.05, z));
-  return smin(smax(hairShell(x, y, z) - strands(x, y, z), line - y, 0.012), sideburn(Math.abs(x), y, z), 0.008);
-};
-headPiece(hair, [-0.12, 0.05, -0.13], [0.12, 0.265, 0.13], 0.0056, 620, MAT.hair, SHOW.hair);
-const ponyKnot = ell([0, 0.12, 0.118], [0.023, 0.026, 0.026]);
-const ponyTop = cone([0, 0.112, 0.128], [0, 0.03, 0.146], 0.023, 0.027);
-const ponyEnd = cone([0, 0.03, 0.146], [0, -0.05, 0.13], 0.026, 0.006);
-const ponytail = (x, y, z) => smin(ponyKnot(x, y, z), smin(ponyTop(x, y, z), ponyEnd(x, y, z), 0.02), 0.012) - strands(x, y, z);
-headPiece(ponytail, [-0.05, -0.075, 0.07], [0.05, 0.16, 0.19], 0.0058, 220, MAT.hair, SHOW.ponytail);
-const plaits = [0, 1, 2, 3, 4, 5].map((i) =>
-  ell([Math.sin(i * 2.2) * 0.003, 0.082 - i * 0.028, 0.012 - i * 0.004], [0.0165 - i * 0.0012, 0.02, 0.0165 - i * 0.0012]),
-);
-const braids = (x, y, z) => plaits.reduce((d, f) => smin(d, f(Math.abs(x) - 0.096, y, z), 0.005), 1);
-headPiece(braids, [-0.125, -0.09, -0.035], [0.125, 0.11, 0.045], 0.0052, 420, MAT.hair, SHOW.braids);
+const flat = (show) => ({ show, mat: MAT.hair, weights: onHead, lo: neckAt, hi: neckAt });
+pieces.push({ meshes: modelled.hair.map(inBody), ...flat(SHOW.hair) });
+pieces.push({ meshes: modelled.ponytail.map(inBody), ...flat(SHOW.ponytail) });
+pieces.push({ meshes: modelled.braids.map(inBody), ...flat(SHOW.braids) });
 const beardMouth = ell([0, 0.05, -0.1], [0.021, 0.0075, 0.05]);
 const beard = (x, y, z) => {
   const d = skull(x, y, z) - mix(0.0115, 0.005, ss(0.045, 0.085, Math.abs(x))) - strands(x, y, z) * 1.2;

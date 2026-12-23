@@ -139,6 +139,60 @@ export const noise = (x, y, z) => {
     1
   );
 };
+/** Distance to a closed triangle mesh, below zero inside it. Slow: only for a few thousand points near a small mesh. */
+export function distanceTo({ pos, idx }) {
+  const tris = [];
+  for (let i = 0; i < idx.length; i += 3) tris.push(idx.slice(i, i + 3).map((v) => pos.slice(v * 3, v * 3 + 3)));
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const faces = tris.map(([a, b, c]) => {
+    const n = cross(sub(b, a), sub(c, a));
+    const middle = mul(add(add(a, b), c), 1 / 3);
+    return { a, b, c, n: mul(n, 1 / (Math.hypot(...n) || 1)), middle, reach: Math.max(...[a, b, c].map((v) => Math.hypot(...sub(v, middle)))) };
+  });
+  const closest = (p, { a, b, c }) => {
+    const ab = sub(b, a),
+      ac = sub(c, a),
+      ap = sub(p, a);
+    const d1 = dot(ab, ap),
+      d2 = dot(ac, ap);
+    if (d1 <= 0 && d2 <= 0) return a;
+    const bp = sub(p, b),
+      d3 = dot(ab, bp),
+      d4 = dot(ac, bp);
+    if (d3 >= 0 && d4 <= d3) return b;
+    const vc = d1 * d4 - d3 * d2;
+    if (vc <= 0 && d1 >= 0 && d3 <= 0) return add(a, mul(ab, d1 / (d1 - d3)));
+    const cp = sub(p, c),
+      d5 = dot(ab, cp),
+      d6 = dot(ac, cp);
+    if (d6 >= 0 && d5 <= d6) return c;
+    const vb = d5 * d2 - d1 * d6;
+    if (vb <= 0 && d2 >= 0 && d6 <= 0) return add(a, mul(ac, d2 / (d2 - d6)));
+    const va = d3 * d6 - d5 * d4;
+    if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return add(b, mul(sub(c, b), (d4 - d3) / (d4 - d3 + d5 - d6)));
+    const k = 1 / (va + vb + vc);
+    return add(a, add(mul(ab, vb * k), mul(ac, vc * k)));
+  };
+  return (x, y, z) => {
+    const p = [x, y, z];
+    let best = Infinity,
+      sign = 1;
+    for (const face of faces) {
+      const m = face.middle;
+      if (Math.hypot(x - m[0], y - m[1], z - m[2]) - face.reach > best) continue;
+      const off = sub(p, closest(p, face));
+      const d = Math.hypot(...off),
+        side = dot(off, face.n);
+      // where two faces are equally near, the one that looks at the point more directly knows which side it is on
+      if (d < best - 1e-7 || (d < best + 1e-7 && Math.abs(side) > Math.abs(sign))) {
+        best = Math.min(d, best);
+        sign = side;
+      }
+    }
+    return sign < 0 ? -best : best;
+  };
+}
 export function surface(f, lo, hi, h) {
   const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / h) + 1);
   const [nx, ny, nz] = n;

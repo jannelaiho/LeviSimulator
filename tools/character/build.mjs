@@ -1,5 +1,6 @@
-// Sculpts the game's character: node tools/character/build.mjs (about 15 s), writes game/src/npc/body/character.bin.
-// The shape is in shape.mjs, the look of its surface in game/src/npc/body/shader.ts.
+// Sculpts the game's character: node tools/character/build.mjs (about 20 s), writes game/src/npc/body/character.bin.
+// The shape is in shape.mjs, except the head and hair: Blender shapes those (head.py) and writes them to head.json.
+// The look of the surface is in game/src/npc/body/shader.ts.
 import fs from "node:fs";
 import { clamp, simplify, surface } from "./sdf.mjs";
 import { BONES, joints, pieces } from "./shape.mjs";
@@ -62,7 +63,7 @@ function skin(weights) {
   return { bones: pad.map((_, i) => (top[i] ? Number(top[i][0]) : 0)), bytes: pad.map((_, i) => bytes[i] ?? 0) };
 }
 
-const surfaces = new Map(pieces.filter((p) => p.f).map((p) => [p, surface(p.f, p.lo, p.hi, p.cell)]));
+const surfaces = new Map(pieces.filter((p) => p.f && !p.meshes).map((p) => [p, surface(p.f, p.lo, p.hi, p.cell)]));
 const VERTEX = 20;
 const SCALE = 16000;
 const levels = [];
@@ -73,9 +74,11 @@ for (const level of LEVELS) {
   const perPiece = [];
   for (const p of pieces) {
     if (p.small && !level.small) continue;
-    const m = p.ball
-      ? eyeballs(p.ball, level.rings)
-      : simplify(surfaces.get(p), p.levels?.[levels.length] ?? Math.max(24, p.tris * level.keep), (p.err ?? 0.03) * level.err);
+    const m =
+      p.meshes?.[levels.length] ??
+      (p.ball
+        ? eyeballs(p.ball, level.rings)
+        : simplify(surfaces.get(p), p.levels?.[levels.length] ?? Math.max(24, p.tris * level.keep), (p.err ?? 0.03) * level.err));
     const first = verts.length;
     for (let i = 0; i < m.pos.length; i += 3) {
       const q = m.pos.slice(i, i + 3);

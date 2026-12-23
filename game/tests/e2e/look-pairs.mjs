@@ -242,7 +242,7 @@ try {
     }
   };
   await Promise.all(Array.from({ length: BROWSERS }, worker));
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ handleSIGINT: false });
   for (const style of styles) {
     const { apart } = await sheet(browser, style, faults[style]);
     const { failed: broken, clocks } = faults[style].before;

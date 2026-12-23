@@ -29,11 +29,12 @@ if (unmatched.length) {
 // UNIT_JOBS leaves cores free for the browser tests run beside, which time out when starved
 const jobs = Math.max(1, Number(count) || Math.min(8, Number(process.env.UNIT_JOBS) || os.availableParallelism()));
 
+const preload = ["shortStacks.mjs", "ordinaryDay.mjs"].flatMap((f) => ["--import", path.join(dir, "helpers", f)]);
 const run = (f) =>
   new Promise((done) => {
     const out = [];
     const t0 = Date.now();
-    const p = spawn(process.execPath, ["--import", path.join(dir, "helpers", "shortStacks.mjs"), path.join(dir, f)], { cwd: path.join(dir, "..") });
+    const p = spawn(process.execPath, [...preload, path.join(dir, f)], { cwd: path.join(dir, "..") });
     p.stdout.on("data", (d) => out.push(d));
     p.stderr.on("data", (d) => out.push(d));
     let late = false;

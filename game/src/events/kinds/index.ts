@@ -13,6 +13,7 @@ import "./nuutti";
 import "./stranded";
 import "./sunrise";
 import "./tree";
+import "./trulli";
 import "./wallet";
 import "./wedding";
 import "./whiteout";

@@ -10,7 +10,7 @@ import { lampFrame } from "../interiors/lamps";
 import { makeCollider, makeLayout } from "../interiors/layout";
 import { InteriorLife } from "../interiors/life";
 import type { InteriorLayout, LayoutInput } from "../interiors/layoutTypes";
-import { driftSteam, makeSteam, steamFog } from "../interiors/steam";
+import { driftSteam, inSaunaRoom, makeSteam, steamFog } from "../interiors/steam";
 import { loadBody } from "../npc/body/mesh";
 import { venueHasTag } from "../place/venues";
 import { Graphics } from "../render";
@@ -134,9 +134,7 @@ function draw(asked: RoomShot) {
     scene.add(steam);
   }
   // the game hazes only the sauna room itself
-  const room = lay.rooms.find((r) => r.name === "Sauna");
-  const { x: cx, z: cz } = camera.position;
-  const inSauna = !!room && cx >= room.x0 && cx <= room.x1 && cz >= room.z0 && cz <= room.z1;
+  const inSauna = inSaunaRoom(lay, camera.position.x, camera.position.z);
   steamFog(fog, steam && inSauna ? shot.steam : 0);
   life.setLayout(lay);
   life.setHour(hour);

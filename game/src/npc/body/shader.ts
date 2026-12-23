@@ -238,7 +238,12 @@ else shapeTrunk(rest, mat, show, build, int(vWorn.w));
 vBody = vec4(position, ao);
 vTint = vec4(tint, float(mat));
 bool pomless = mat == 14 && hat == 4;
-vec3 transformed = !pomless && shown(show, bits, hat, outfit, extras) ? (skin * vec4(rest, 1.0)).xyz : vec3(0.0);
+#ifdef BODY_SHADOW
+bool ownEyes = false;
+#else
+bool ownEyes = onHead && bit(extras, 2);
+#endif
+vec3 transformed = !pomless && !ownEyes && shown(show, bits, hat, outfit, extras) ? (skin * vec4(rest, 1.0)).xyz : vec3(0.0);
 if (mat == 1 || show == 44 || show == 45) {
   mat4 hips = boneAt(0.0);
   vec3 up = hips[1].xyz;
@@ -626,5 +631,7 @@ export function surfacePatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
 
 export function depthPatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
   Object.assign(sh.uniforms, uniforms);
-  sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${vertexHead(j)}`).replace("#include <begin_vertex>", SKIN + POSITION);
+  sh.vertexShader = sh.vertexShader
+    .replace("#include <common>", `#include <common>\n#define BODY_SHADOW\n${vertexHead(j)}`)
+    .replace("#include <begin_vertex>", SKIN + POSITION);
 }

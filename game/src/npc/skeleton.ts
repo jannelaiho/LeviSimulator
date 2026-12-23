@@ -16,6 +16,7 @@ export const UARM = 0.29;
 export const FARM = 0.27;
 export const NECK_Y = CHARACTER_BODY_ENABLED ? 0.56 : 0.6;
 export const HEAD_TOP = CHARACTER_BODY_ENABLED ? 0.44 : 0.34;
+export const EYES = new THREE.Vector3(0, 0.17, -0.09);
 export const MOUTH = CHARACTER_BODY_ENABLED ? new THREE.Vector3(0, 0.08, -0.15) : new THREE.Vector3(0, 0.1, -0.12);
 
 export interface BodyFrame {

@@ -176,6 +176,7 @@ function actPose(pose: Pose, a: Actor, t: number, gsp: number): void {
       pose.torsoPitch = 0.28;
       pose.shL = pose.shR = 1.15;
       pose.elbowL = pose.elbowR = 0.45;
+      pose.fistL = pose.fistR = 0.9;
       pose.armOutL = pose.armOutR = 0.2;
       pose.legOutL = pose.legOutR = 0.2;
       pose.headYaw = 0;

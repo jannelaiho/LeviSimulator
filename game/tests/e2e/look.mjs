@@ -4,14 +4,13 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { installPictureView } from "./helpers/pictureView.mjs";
-import { installSeed } from "./helpers/seededPage.mjs";
+import { enterSeeded, readSeed, SEED_STEP_MS, seedPage, settleShade, untilSeeded } from "./helpers/seededTrip.mjs";
 import {
   GPU_ARGS,
   holdOffHappenings,
   SLACK,
   SLOW,
   SOFTWARE,
-  hudLive,
   neutralQuery,
   realErrors,
   setClock,
@@ -213,13 +212,9 @@ if (opt.freeze && !SOFTWARE) throw new Error("--freeze needs software WebGL, or 
 if (opt.freeze && (opt.perf || opt.roots)) throw new Error("--freeze does not go with --perf or --roots: they let the game draw every frame, over the picture");
 if (opt["no-hud"] && !pictures.some((p) => p.shot)) throw new Error("--no-hud changes a picture: give a --shot too");
 if (cams.length && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
-const SEED = opt.seed === null ? null : Number(opt.seed);
-if (SEED !== null && !(Number.isInteger(SEED) && SEED >= 0 && opt.seed !== "")) throw new Error("--seed is a whole number, e.g. --seed 1");
+const SEED = readSeed(opt.seed);
 // a seeded frame is always 1/60 s, where a software frame is about 1/10 s, so the crowd needs more of them to fill in
 const SETTLE = Number(opt.settle ?? (SEED === null ? 30 : 120));
-const SEED_STEP_MS = 1000 / 60;
-const SEED_START_MS = 600_000;
-const SEED_DATE = "2026-01-15T12:00:00+02:00";
 const num = (v) => (v === null || v === "" ? null : Number(v));
 
 const frames = (page, n) =>
@@ -235,45 +230,7 @@ const frames = (page, n) =>
     n,
   );
 
-const untilTrue = async (page, fn, arg, timeout) => {
-  if (SEED === null) return until(page, fn, arg, timeout);
-  await page.evaluate(`window.__seed.run(${Math.ceil(timeout / SEED_STEP_MS)}, () => (${fn})(${JSON.stringify(arg)}))`);
-  return page.evaluate(fn, arg);
-};
-
-async function enterSeeded(page) {
-  await page.evaluate(() => {
-    const title = window.__levi.state;
-    window.__seedTripBegun = () => window.__levi.state !== title;
-  });
-  await startNew(page);
-  const space = (type) =>
-    opt.phone
-      ? page.evaluate((t) => window.dispatchEvent(new KeyboardEvent(t, { code: "Space" })), type)
-      : page.keyboard[type === "keydown" ? "down" : "up"]("Space");
-  // the film moves the clouds and the chairs: no frame runs before it has heard the key, or it plays for as long as that takes
-  const heard = () => !!document.querySelector(".hold-skip.on") || window.__seedTripBegun();
-  const giveUp = Date.now() + 45000 * SLACK;
-  for (;;) {
-    await space("keydown");
-    if (await page.evaluate(heard)) break;
-    await space("keyup");
-    if (Date.now() > giveUp) return false;
-    await page.waitForTimeout(50);
-  }
-  await page.evaluate((ms) => {
-    window.__seed.setClock(ms);
-    void window.__seed.run(Number.POSITIVE_INFINITY, window.__seedTripBegun);
-  }, SEED_START_MS / 2);
-  const begun = await until(page, () => window.__seedTripBegun(), null, 45000);
-  await space("keyup");
-  if (!begun) return false;
-  await page.evaluate(() => window.__seed.pause());
-  // two jobs the game starts 3 to 4 s after loading keep the browser's clock: a GPU gets here before them
-  if (!SOFTWARE) await page.waitForTimeout(5000);
-  await page.evaluate((ms) => window.__seed.restart(ms), SEED_START_MS);
-  return untilTrue(page, hudLive, null, 10000);
-}
+const untilTrue = SEED === null ? until : untilSeeded;
 
 // Runs the real render path with the GL draw calls turned into no-ops, so the CPU time is the game's JS plus three's
 // traversal and state setup, not rasterisation (which software WebGL would drown it in).
@@ -613,12 +570,7 @@ try {
   // the quality setting, since automatic picks the low tier on software WebGL
   if (opt.gfx) await page.addInitScript((g) => localStorage.setItem("levisim.gfx", g), opt.gfx);
   if (SEED !== null || (!opt.perf && !opt.roots)) await suppressDraws(page);
-  if (SEED !== null) {
-    await page.addInitScript(`(${installSeed})(window, ${JSON.stringify({ seed: SEED, stepMs: SEED_STEP_MS, date: SEED_DATE })})`);
-    // a room's players and clock and the server's answers differ every run, so a seeded run always plays offline
-    await page.routeWebSocket(/.*/, (ws) => ws.close());
-    await page.route("**/api/**", (route) => route.fulfill({ status: 502 }));
-  }
+  if (SEED !== null) await seedPage(page, SEED);
   // the real sky over Levi would pull the held weather's daylight and wind away
   if (pictures.some((p) => p.weather)) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
   await page.goto(url);
@@ -626,7 +578,8 @@ try {
   await waitTitle(page);
   watch.at("starting the trip");
   if (SEED === null) await startNew(page);
-  if (!(SEED === null ? await skipIntro(page, { synthetic: opt.phone }) : await enterSeeded(page))) throw new Error("the HUD never came up");
+  if (!(SEED === null ? await skipIntro(page, { synthetic: opt.phone }) : await enterSeeded(page, { phone: opt.phone })))
+    throw new Error("the HUD never came up");
 
   if (pictures.some((p) => p.weather)) await holdOffHappenings(page, ["aurora", "storm"]);
   await setScene(page, pictures[0]);
@@ -656,11 +609,7 @@ try {
       const last = instant ? codes.pop() : null;
       const done = await runSteps(page, codes);
       await frames(page, instant ? 2 : SETTLE);
-      if (SEED !== null) {
-        // the terrain shade worker answers in real time: let its last answer land on the picture
-        await page.waitForTimeout(1500);
-        await frames(page, 2);
-      }
+      if (SEED !== null) await settleShade(page);
       const seen = await page.evaluate(() => {
         const { camera, state, rig } = window.__levi;
         const p = state.player;

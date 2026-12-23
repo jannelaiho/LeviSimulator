@@ -7,6 +7,48 @@ export function auditLayout({ phone }) {
   const tails = new Set();
   const targets = new Set();
   const overlaps = new Set();
+  const contrast = new Set();
+  const unmeasured = new Set();
+  // [r, g, b, alpha] of a computed colour, or null for a colour space this cannot read
+  const rgba = (css) => {
+    const [r, g, b, a = 1] = (css.match(/[\d.]+(e-?\d+)?/g) ?? []).map(Number);
+    if (css.startsWith("rgb")) return [r, g, b, a];
+    return css.startsWith("color(srgb ") ? [r * 255, g * 255, b * 255, a] : null;
+  };
+  const over = ([r, g, b, a], under) => [r, g, b].map((c, i) => c * a + under[i] * (1 - a));
+  const light = (colour) => {
+    const [r, g, b] = colour.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  // the worst contrast with the day and the night behind the plates, or null where a picture or the 3D view is what lies behind the text
+  const contrastOf = (el) => {
+    const plates = [];
+    let opacity = 1;
+    let cover = 0;
+    for (let e = el; e; e = e.parentElement) {
+      // a plate caught fading in or out reads faint only for that moment
+      if (e.getAnimations().some((a) => a.playState === "running")) return null;
+      const s = getComputedStyle(e);
+      opacity *= Number(s.opacity);
+      if (cover >= 1) continue;
+      if (s.backgroundImage !== "none" || s.borderImageSource !== "none" || e instanceof SVGElement) return null;
+      const colour = rgba(s.backgroundColor);
+      if (!colour) return null;
+      plates.push(colour);
+      cover += (1 - cover) * colour[3];
+    }
+    const ink = rgba(getComputedStyle(el).color);
+    if (cover < 0.5 || !ink) return null;
+    const ratios = [
+      [245, 247, 250],
+      [10, 14, 22],
+    ].map((world) => {
+      const behind = plates.reduceRight((under, plate) => over(plate, under), world);
+      const [a, b] = [light(over([ink[0], ink[1], ink[2], ink[3] * opacity], behind)), light(behind)];
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    return Math.min(...ratios);
+  };
   const name = (el) => {
     const path = [];
     for (let e = el; e && e.tagName !== "BODY" && path.length < 3; e = e.parentElement) {
@@ -48,6 +90,9 @@ export function auditLayout({ phone }) {
     const style = getComputedStyle(el);
     if ([...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())) {
       const px = Number.parseFloat(style.fontSize) * zoomOf(el);
+      const ratio = contrastOf(el);
+      if (ratio === null) unmeasured.add(`${name(el)} '${text(el)}'`);
+      else if (ratio < (px >= 23.95 ? 3 : 4.5)) contrast.add(`${ratio.toFixed(1)}:1 at ${Math.round(px * 10) / 10} px ${name(el)} '${text(el)}'`);
       if (px < 10.95) small.add(`${Math.round(px * 10) / 10} px ${name(el)} '${text(el)}'`);
       if (el.clientWidth && el.scrollWidth > el.clientWidth + 2 && style.overflowX !== "visible") cut.add(`${name(el)} '${text(el)}'`);
       const tail = tailCut(el, style);
@@ -70,5 +115,13 @@ export function auditLayout({ phone }) {
       if (w > 3 && h > 3) overlaps.add(`${name(a)} and ${name(b)}`);
     }
   }
-  return { small: [...small], cut: [...cut], tails: [...tails], targets: [...targets], overlaps: [...overlaps] };
+  return {
+    small: [...small],
+    cut: [...cut],
+    tails: [...tails],
+    targets: [...targets],
+    overlaps: [...overlaps],
+    contrast: [...contrast],
+    unmeasured: [...unmeasured],
+  };
 }

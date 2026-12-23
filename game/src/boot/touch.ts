@@ -70,9 +70,10 @@ export const mountTouch = (g: Game): TouchControls | null => {
       conga: host.get("conga").active,
       seated: !!g.run.state.player.bench || (g.run.state.interior?.seat ?? -1) >= 0,
       radio: radioAvailable(g.run.state),
-      fighting: performance.now() / 1000 - brawl.fightAt < 4,
+      fighting: performance.now() / 1000 - brawl.fightAt < 4 || brawl.guardKept,
     }),
     guns: host.get("crime").guns,
+    lowerGuard: () => brawl.letGo(),
     tags: (n) =>
       filmPlaying() ? [] : g.run.state.interior ? interiors.touchTargets(g.run.state, n).map((t) => ({ ...t, id: "interior" })) : touchTagsE(g.run.state, n),
     pickTag: (t) => (t.key ? interiors.touchPick(g.run.state, t.key) && preferE("interior") : preferE(t.id)),

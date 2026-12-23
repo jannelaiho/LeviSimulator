@@ -196,6 +196,12 @@ const covered = (page) =>
   });
 const at = (p) => `${p.x.toFixed(1)}, ${p.z.toFixed(1)} (${p.mode})`;
 
+/** Puts a drink in the hand. Writing `state.carry` by hand saves a game that crashes on the next load unless it is whole. */
+export async function putInHand(page, item = "beer", sips = 5) {
+  const held = await page.evaluate(([item, sips]) => window.__levi.setup.hold(item, sips), [item, sips]);
+  if (held !== true) throw new Error(`putInHand: ${held}`);
+}
+
 /** What the game has told this player since the last call: [{ time, text }], time in game minutes. The first call starts the list. */
 export async function toasts(page) {
   await ready(page);

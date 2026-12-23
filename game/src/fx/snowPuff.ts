@@ -60,11 +60,20 @@ export class SnowPuffs {
   }
 
   spawn(x: number, z: number, amount = 1, dirX = 0, dirZ = 0, atY?: number): void {
-    if (!Number.isFinite(x + z + amount)) return;
-    const y = atY !== undefined && Number.isFinite(atY) ? atY - PUFF_UP_M : this.heightAt(x, z);
-    if (!Number.isFinite(y)) return;
     const n = Math.max(5, Math.min(10, Math.round(4 + amount * 5)));
-    const crumbs = Math.round(n * CRUMB_SHARE);
+    this.burst(x, z, amount, dirX, dirZ, atY, n, Math.round(n * CRUMB_SHARE));
+  }
+
+  /** Powder smoke of a gun: no lumps of snow in it. */
+  smoke(x: number, y: number, z: number, amount: number): void {
+    this.burst(x, z, amount, 0, 0, y, 3, 0);
+  }
+
+  private burst(x: number, z: number, amount: number, dirX: number, dirZ: number, atY: number | undefined, n: number, crumbs: number): void {
+    if (!Number.isFinite(x + z + amount)) return;
+    const ground = this.heightAt(x, z);
+    const y = atY !== undefined && Number.isFinite(atY) ? atY - PUFF_UP_M : ground;
+    if (!Number.isFinite(y)) return;
     const turn = Math.random() * Math.PI * 2;
     for (let i = 0; i < n; i++) {
       const p = this.puffs[this.next++ % POOL];
@@ -73,7 +82,7 @@ export class SnowPuffs {
       const r = crumb ? 0.05 : 0.09 + 0.06 * amount;
       const sp = crumb ? 0.9 + Math.random() * (0.9 + 0.5 * amount) : 0.25 + 0.2 * amount;
       p.crumb = crumb;
-      p.floor = y;
+      p.floor = Number.isFinite(ground) ? Math.min(y, ground) : y;
       p.s.position.set(x + Math.cos(a) * r, y + PUFF_UP_M + Math.random() * 0.06, z + Math.sin(a) * r);
       p.vx = Math.cos(a) * sp + dirX * (crumb ? 0.5 : 0.3);
       p.vz = Math.sin(a) * sp + dirZ * (crumb ? 0.5 : 0.3);
@@ -110,7 +119,7 @@ export class SnowPuffs {
         p.s.visible = false;
         continue;
       }
-      const sz = p.crumb ? p.size : p.size * (0.45 + 1.15 * Math.sqrt(u));
+      const sz = p.crumb ? p.size * Math.min(1, (1 - u) * 3) : p.size * (0.45 + 1.15 * Math.sqrt(u));
       p.s.scale.set(sz, sz, 1);
       p.s.material.opacity = p.crumb ? 0.55 : 0.55 * (1 - u) * Math.min(1, 0.4 + u * 8);
     }

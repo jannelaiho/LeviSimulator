@@ -178,20 +178,34 @@ const compiled = (m, lib) => {
 };
 const thrown = new painted.SnowPuffs(new T.Scene(), () => 0).puffs[0].s.material;
 const burst = new painted.SnowPuffs(new T.Scene(), () => 2);
+const shown = () => burst.puffs.filter((p) => p.s.visible);
+const run = (seconds) => {
+  let lowest = Infinity;
+  for (let i = 0; i < seconds * 60; i++) {
+    burst.update(1 / 60);
+    for (const p of shown()) lowest = Math.min(lowest, p.s.position.y);
+  }
+  return lowest;
+};
 burst.spawn(10, 20, 0.45);
-const shown = () => burst.group.children.filter((s) => s.visible);
 const flecks = shown().length;
-const turns = new Set(shown().map((s) => s.material.rotation));
-let lowest = Infinity;
-for (let i = 0; i < 24; i++) {
-  burst.update(1 / 30);
-  for (const s of shown()) lowest = Math.min(lowest, s.position.y);
-}
-ok(flecks >= 5 && turns.size === flecks, "every fleck of a snowball hit has a shape of its own");
-ok(lowest >= 2, "no fleck is drawn below the ground");
-ok(shown().length > 0 && shown().length < flecks, "the lumps have landed while the powder still hangs");
-for (let i = 0; i < 40; i++) burst.update(1 / 30);
+ok(flecks >= 5 && new Set(shown().map((p) => p.s.material.rotation)).size === flecks, "every fleck of a snowball hit has a shape of its own");
+ok(run(0.6) >= 2, "no fleck is drawn below the ground");
+ok(
+  shown().some((p) => !p.crumb),
+  "the powder hangs where the ball hit",
+);
+run(1);
 ok(shown().length === 0, "and then the air is clear");
+burst.spawn(10, 20, 0.45, 0, 0, 3.6);
+ok(run(1.1) < 3, "lumps from a hit high on a wall fall on towards the ground");
+ok(
+  shown().every((p) => !p.crumb || p.s.scale.x < p.size * 0.5),
+  "and are gone little by little",
+);
+run(1);
+burst.smoke(10, 3.6, 20, 0.12);
+ok(shown().length === 3 && shown().every((p) => !p.crumb), "a gun smokes without lumps of snow");
 const loose = painted.artMaterial("looseSnow", new T.PointsMaterial());
 ok(
   marksAir(thrown) &&

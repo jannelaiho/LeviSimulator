@@ -106,7 +106,6 @@ export class CallManager {
   private pickHtml = "";
   private note = "";
   private noteT = 0;
-  muted = false;
   private t0 = 0;
   private line = "";
   private el: HTMLDivElement;
@@ -178,7 +177,7 @@ export class CallManager {
       const a = (e.target as HTMLElement).closest<HTMLElement>("[data-c]")?.dataset.c;
       if (a === "answer") this.answer();
       else if (a === "decline" || a === "hangup") this.hangup();
-      else if (a === "mute") this.toggleMute();
+      else if (a === "mute") this.v.toggleMic();
       else if (a === "apps") this.stepAside();
       else if (a === "add") (this.adding = !this.adding), this.render();
       else if (a === "invite") this.invite(Number((e.target as HTMLElement).closest<HTMLElement>("[data-c]")?.dataset.id));
@@ -192,8 +191,8 @@ export class CallManager {
         let used = true;
         if ((e.code === "Enter" || e.code === "NumpadEnter") && this.st === "in") this.answer();
         else if (e.code === "Backspace") this.hangup();
-        else if (e.code === "KeyM" && (this.st === "live" || this.st === "back")) this.toggleMute();
-        else if (e.code === "KeyA" && (this.st === "live" || this.st === "back")) this.stepAside();
+        else if (e.code === "KeyM" && this.going) this.v.toggleMic();
+        else if (e.code === "KeyA" && this.going) this.stepAside();
         else used = false;
         if (used) e.preventDefault(), e.stopPropagation();
       },
@@ -214,6 +213,11 @@ export class CallManager {
 
   get hasVideo(): boolean {
     return !!this.video;
+  }
+
+  /** a call is on, or waits for a lost connection to come back */
+  get going(): boolean {
+    return this.st === "live" || this.st === "back";
   }
 
   get livePeer(): number {
@@ -314,11 +318,6 @@ export class CallManager {
     this.render();
   }
 
-  toggleMute(): void {
-    this.muted = !this.muted;
-    this.render();
-  }
-
   onMessage(m: unknown[]): void {
     const op = m[1],
       id = m[2];
@@ -395,7 +394,7 @@ export class CallManager {
           this.stopTone();
           this.st = "live";
           if (again) (this.peer = id), (this.nick = this.nickOf(id));
-          else (this.t0 = performance.now()), (this.muted = false);
+          else this.t0 = performance.now();
           this.keep.resumed(id);
           this.asked = this.joining = 0;
           this.home = this.address;
@@ -566,7 +565,6 @@ export class CallManager {
     this.v.callEnded();
     this.stopTone();
     this.st = "idle";
-    this.muted = false;
     this.members.clear();
     this.adding = false;
     this.note = "";
@@ -659,7 +657,7 @@ export class CallManager {
     const age = Math.floor((performance.now() - this.t0) / 1000);
     const buttons = `<button data-c="answer" aria-label="Answer">✓</button><button data-c="hangup" aria-label="Decline">✕</button>`;
     const clock = `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`;
-    const status = ring ? this.line : this.st === "back" ? "Waiting…" : this.muted ? "muted" : clock;
+    const status = ring ? this.line : this.st === "back" ? "Waiting…" : this.v.micMuted ? "muted" : clock;
     const html = `<b>${escapeHtml(this.nick)}</b><span></span>${ring ? buttons : `<button data-c="hangup" aria-label="Hang up">✕</button>`}`;
     if (html !== this.pipHtml) line.innerHTML = this.pipHtml = html;
     setStatus(line.querySelector("span")!, status);
@@ -673,7 +671,7 @@ export class CallManager {
     return this.el.classList.contains("show") && this.st !== "idle" && !!this.phone()?.isOpen;
   }
 
-  private render(): void {
+  render(): void {
     const host = document.querySelector<HTMLElement>(".ph");
     if (host && this.el.parentElement !== host) host.append(this.el);
     if ((this.st !== "live" && this.st !== "back") || !this.phone()?.isOpen) this.aside = false;
@@ -693,14 +691,14 @@ export class CallManager {
         (keys = "Enter answer · Backspace decline");
     else if (this.st === "out") (btns = `<button class="stop" data-c="hangup">Cancel</button>`), (keys = "Backspace cancel");
     else if (this.st === "live") {
-      st = this.muted ? `${clock} · you are muted` : clock;
+      st = this.v.micMuted ? `${clock} · you are muted` : clock;
       const apps = `<button data-c="apps">Apps</button>`;
       const add = this.members.size + 1 < CALL_MAX ? `<button data-c="add">${this.adding ? "Back" : "Add"}</button>` : "";
-      btns = `<button data-c="mute">${this.muted ? "Unmute" : "Mute"}</button>${add}${apps}<button class="stop" data-c="hangup">Hang up</button>`;
+      btns = `<button data-c="mute">${this.v.micMuted ? "Unmute" : "Mute"}</button>${add}${apps}<button class="stop" data-c="hangup">Hang up</button>`;
       keys = keyText("M mute · A apps · Backspace hang up");
     } else if (this.st === "back") {
-      if (this.muted) st += " · you are muted";
-      btns = `<button data-c="mute">${this.muted ? "Unmute" : "Mute"}</button><button data-c="apps">Apps</button><button class="stop" data-c="hangup">Hang up</button>`;
+      if (this.v.micMuted) st += " · you are muted";
+      btns = `<button data-c="mute">${this.v.micMuted ? "Unmute" : "Mute"}</button><button data-c="apps">Apps</button><button class="stop" data-c="hangup">Hang up</button>`;
       keys = keyText("M mute · A apps · Backspace hang up");
     }
     const warn =

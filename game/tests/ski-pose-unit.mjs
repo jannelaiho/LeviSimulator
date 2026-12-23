@@ -11,7 +11,7 @@ const out = await build({
       `export { moved } from "./src/npc/body/motion.ts";`,
       `export { gunPose } from "./src/combat/weapons.ts";`,
       `export { airPose, grabPose } from "./src/player/avatar.ts";`,
-      `export { boardOnSnow, footOnSnow, reach, riseAcross, snowPlane } from "./src/npc/skiFeet.ts";`,
+      `export { boardOnSnow, footOnSnow, reach, riseAcross, snowPlane, xcSkiUnder } from "./src/npc/skiFeet.ts";`,
       `export { newBodyFrame, placeBody, placeRoot, HIP_X, SHIN, THIGH } from "./src/npc/skeleton.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -186,12 +186,19 @@ function takeOff(kind, along, across) {
     for (const key of ["skis", "poles", "board", "boardCarry", "xc"]) cur[key] = to[key];
     const { pose: drawn, footRoll } = M.moved(states, cur, look, 100 + i / 60, { groundAt: rise, x: 0, y: 0, z: 0, yaw });
     if (cur.skis === 1 || cur.board) onFeet++;
-    if (cur.skis === 1 && (cur.xc !== (kind === "xc") || (i > 15 && cur.stand < 0.95))) worst = 90;
+    if (cur.skis === 1 && (cur.xc !== (kind === "xc") || (i > 15 && (cur.stand < 0.95 || cur.rootY < 0.025)))) worst = 90;
     if (cur.xc && cur.stand < 0.95) worst = Math.max(worst, THREE.MathUtils.radToDeg(Math.abs(drawn.footPitch - along)));
     else {
       const up = new THREE.Vector3();
-      if (drawn.stand > 0.95 && (cur.skis === 1 || cur.board)) up.setFromMatrixColumn(stood(drawn, true, yaw).foot, 1);
-      else up.set(0, 1, 0).applyEuler(new THREE.Euler(drawn.footPitch, yaw, footRoll, "YXZ"));
+      if (drawn.stand > 0.95 && (cur.skis === 1 || cur.board)) {
+        const { foot, body } = stood(drawn, true, yaw);
+        if (cur.xc) {
+          const ski = new THREE.Matrix4();
+          M.xcSkiUnder(ski, foot, body.root, drawn, true);
+          worst = Math.max(worst, THREE.MathUtils.radToDeg(up.setFromMatrixColumn(ski, 1).angleTo(normal)));
+        }
+        up.setFromMatrixColumn(foot, 1);
+      } else up.set(0, 1, 0).applyEuler(new THREE.Euler(drawn.footPitch, yaw, footRoll, "YXZ"));
       worst = Math.max(worst, THREE.MathUtils.radToDeg(up.angleTo(normal)));
     }
   }

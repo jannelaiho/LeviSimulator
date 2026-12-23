@@ -67,6 +67,21 @@ export function footOnSnow(out: THREE.Matrix4, ground: THREE.Matrix4, pose: Pose
   turned(out, 0, SKI_ANKLE, 0, 0, 0, 0);
 }
 
+const sole = new THREE.Vector3();
+const mount = new THREE.Vector3();
+const XC_SCALE = new THREE.Vector3(0.62, 1, 1.27);
+
+/** A cross-country ski hangs from the toe of the boot, so the heel can lift while the ski keeps to the snow. */
+export function xcSkiUnder(out: THREE.Matrix4, boot: THREE.Matrix4, root: THREE.Matrix4, pose: Pose, left: boolean): void {
+  sole.set(0, -0.1, -0.16).applyMatrix4(boot);
+  out.copy(root);
+  const pitch = pose.footPitch + (left ? pose.xcSkiL : pose.xcSkiR);
+  turned(out, 0, 0, 0, pitch, left ? pose.skiYawL : pose.skiYawR, pose.footRoll * pose.stand);
+  out.scale(XC_SCALE).setPosition(0, 0, 0);
+  mount.set(0, -0.1, -0.16 / XC_SCALE.z).applyMatrix4(out);
+  out.setPosition(sole.x - mount.x, sole.y - mount.y, sole.z - mount.z);
+}
+
 /** Bends a leg so that it reaches from the hip to the foot. */
 export function reach(out: LegAngles, pelvis: THREE.Matrix4, foot: THREE.Matrix4, left: boolean): LegAngles {
   v.setFromMatrixPosition(foot).applyMatrix4(inv.copy(pelvis).invert());

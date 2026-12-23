@@ -272,7 +272,7 @@ export class Avatar {
       const { x, z } = this.root.position;
       const along = this.heightAt ? riseAhead(this.heightAt, x, z, p.yaw) : 0;
       const across = this.heightAt ? riseAcross(this.heightAt, x, z, p.yaw) : 0;
-      equipmentPose(t, this.board, this.equipmentOn, this.equipmentT, along, across, !this.equipmentOn && this.pose.xc);
+      equipmentPose(t, this.board, this.equipmentOn, this.equipmentT, along, across, !this.equipmentOn && !!st.xcSkis);
       this.equipmentT = Math.min(1, this.equipmentT + dt / 0.82);
     }
 

@@ -450,6 +450,8 @@ export class RemotePlayer {
   private prevMode = "";
   private equipmentT = 1;
   private equipmentOn = false;
+  /** What was last skied on: the wire does not say it once somebody walks. */
+  private xcSkis = false;
   private prevButt = false;
   private fall: FallAnim | null = null;
   private fallKey = "";
@@ -806,6 +808,7 @@ export class RemotePlayer {
 
   private poseCrossCountry(fr: UpdFrame): void {
     const { s, flags, time, dt, world, drunk } = fr;
+    this.xcSkis = true;
     const xw = xcFromWire(s.vcol)!;
     const an = (this.xcAnim ??= newXcAnim());
     const fx = -Math.sin(s.yaw),
@@ -835,6 +838,7 @@ export class RemotePlayer {
   private poseSki(fr: UpdFrame): void {
     const { s, flags, time, dt, world, grounded, drunk } = fr;
     const tp = this.target;
+    this.xcSkis = false;
     const pitch = riseAhead(world.heightAt, s.x, s.z, s.yaw);
     const across = riseAcross(world.heightAt, s.x, s.z, s.yaw);
     if (flags & F.board)
@@ -1084,7 +1088,7 @@ export class RemotePlayer {
     if (equipmentActive && !fr.fallen && !butt && hasSkis && (mode === "walk" || mode === "ski")) {
       const along = riseAhead(world.heightAt, s.x, s.z, s.yaw);
       const across = riseAcross(world.heightAt, s.x, s.z, s.yaw);
-      equipmentPose(tp, (flags & F.board) !== 0, this.equipmentOn, this.equipmentT, along, across, !this.equipmentOn && this.pose.xc);
+      equipmentPose(tp, (flags & F.board) !== 0, this.equipmentOn, this.equipmentT, along, across, !this.equipmentOn && this.xcSkis);
       this.equipmentT = Math.min(1, this.equipmentT + dt / 0.82);
     }
   }

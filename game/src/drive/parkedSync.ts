@@ -70,6 +70,7 @@ export class ParkedSync {
   private tracks = new Map<number, Track>();
   private time = 0;
   private tok = 20;
+  private sitsIn = -1;
   readonly stats = { sent: 0, recv: 0, applied: 0 };
 
   constructor(
@@ -98,6 +99,8 @@ export class ParkedSync {
     if (owner && !this.free(owner, p)) return;
     const t = this.track(p[0]);
     const taken = !!(p[8] & PK.taken);
+    // somebody took it while I still waited to tell where I had left it
+    if (taken && t.driving && !t.held && p[0] !== this.sitsIn) t.driving = false;
     if (t.driving && taken && !owner) {
       if (t.held) t.roomPose = p;
       return;
@@ -152,6 +155,7 @@ export class ParkedSync {
     const online = this.net.client.isOnline;
     this.tok = Math.min(20, this.tok + dt * 12);
     const seen = new Set<number>();
+    this.sitsIn = d.vehicles.find((v) => v.id === d.current)?.propId ?? -1;
     if (this.drive.netTaken.size) {
       const drop = d.vehicles.filter((v) => v.propId >= 0 && this.drive.netTaken.has(v.propId) && !this.mine(v, d.current));
       if (drop.length) {

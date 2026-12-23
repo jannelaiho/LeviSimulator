@@ -240,6 +240,32 @@ for (const away of [5, 40])
     ok(stands(a) === 60 && stands(b) === 60, `${what}: where the driver left it in the end (${stands(a)}, ${stands(b)})`);
   }
 
+for (const early of [false, true]) {
+  const { game, a, b } = await start();
+  game.drop(a);
+  drive(a, 60);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  a.s.interior = { id: "v12" };
+  const takes = () => {
+    b.s.player.x = 7;
+    game.run(3);
+    g.applyDriveCommand(b.s, { a: "enterOwn", id: carOf(b).id }, flat);
+    game.run(1);
+  };
+  game.run(40);
+  if (early) takes();
+  game.join(a);
+  game.run(3);
+  if (!early) takes();
+  drive(b, 100);
+  g.applyDriveCommand(b.s, { a: "exit" }, flat);
+  game.run(3);
+  a.s.interior = null;
+  a.s.player.x = 90;
+  game.run(3);
+  ok(stands(a) === 100 && stands(b) === 100, `a friend who took it ${early ? "before" : "after"} I came back decides where it stands (${stands(a)}, ${stands(b)})`);
+}
+
 {
   const { game, a, b } = await start();
   game.drop(a);

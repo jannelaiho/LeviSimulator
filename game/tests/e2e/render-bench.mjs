@@ -1,17 +1,21 @@
-// Frame times only mean something on a real GPU (macOS); on software WebGL use it for memory and pictures.
+// Frame times only mean something on a real GPU (macOS), so it stops on software WebGL; --software lets it run there for memory and pictures.
 // For a second build, serve it too: npx vite preview --outDir <dir> --port <other> --strictPort --bypass-lock
 // node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier high|medium|low] [--phone] [--date MM-DD] [--time HH:MM] [--seconds 5] [--at "square;front;summit;x/z"] [--headed]
+//   [--style painted|kunta|today] ("today" is no style) [--dpr 2] the screen's pixel ratio (a MacBook has 2); each stop reports the ratio and size drawn, which the tier limits
+//   --at also takes "ski" (or "ski:<piste id>") and, as the last stop, "drive" (or "drive:<road name>"): measured while moving, with the metres covered in movedM
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { chromium, devices } from "playwright";
-import { GPU_ARGS, enterGame, neutralQuery, setClock, waitTitle, watchErrors, until } from "./lib.mjs";
+import * as play from "./helpers/play.mjs";
+import { fakePointerLock } from "./helpers/pointerLock.mjs";
+import { GPU_ARGS, SOFTWARE, enterGame, neutralQuery, setClock, suppressDraws, waitTitle, watchErrors, webglRenderer, until } from "./lib.mjs";
 
 const a = process.argv.slice(2);
 const [base, out, label] = a;
 if (!base || !out || !label) {
   console.error(
-    "usage: node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier t] [--phone] [--date MM-DD] [--time HH:MM] [--seconds n] [--at stops]",
+    "usage: node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier t] [--phone] [--date MM-DD] [--time HH:MM] [--seconds n] [--at stops] [--style id] [--dpr n] [--headed] [--software]",
   );
   process.exit(2);
 }
@@ -20,7 +24,27 @@ const has = (k) => a.includes(`--${k}`);
 const tier = opt("tier", "high");
 const phone = has("phone");
 const seconds = Number(opt("seconds", 5));
-const stops = opt("at", "square;front").split(";");
+const stops = opt("at", "square;front")
+  .split(";")
+  .map((s) => s.trim());
+const style = opt("style", "");
+const dpr = Number(opt("dpr", phone ? devices["iPhone 13 landscape"].deviceScaleFactor : 1));
+const MOVING = /^(ski|drive)(?::(.+))?$/;
+const STANDING = /^(square|front|summit|-?[\d.]+\/-?[\d.]+)(,-?[\d.]+){0,3}$/;
+const unknownStop = stops.find((s) => !MOVING.test(s) && !STANDING.test(s));
+const usageError = !(dpr > 0)
+  ? "--dpr is a number above 0, e.g. --dpr 2"
+  : has("style") && !/^\w+$/.test(style)
+    ? "--style needs a style id"
+    : unknownStop !== undefined
+      ? `--at does not know "${unknownStop}": square, front, summit, x/z, ski or drive`
+      : stops.slice(0, -1).some((s) => MOVING.exec(s)?.[1] === "drive")
+        ? "drive must be the last stop: the player stays in the car"
+        : null;
+if (usageError) {
+  console.error(usageError);
+  process.exit(2);
+}
 fs.mkdirSync(out, { recursive: true });
 
 // uncapped frames, so a frame's time is the work it took rather than the display's refresh
@@ -30,8 +54,134 @@ const browser = await chromium.launch({ args, channel: "chromium", headless: !ha
 const res = { label, tier, phone };
 // every console message of the page, for a run that never gets far enough to report anything else
 const consoleLines = [];
+const PISTE = "piste33513164";
+const ROAD = "Leviraitti";
+const LEAST_SPEED = 2;
+
+// on software WebGL nothing works while every frame is drawn, so frames are drawn only while a stop is measured
+const drawFrames = (page, on) => (SOFTWARE ? page.evaluate((n) => void (window.__e2eDraw = n), on ? 1e9 : 0) : null);
+
+async function picture(page, file) {
+  if (SOFTWARE) {
+    await page.evaluate(() => void (window.__e2eDraw = 2));
+    await until(page, () => window.__e2eDraw === 0, null, 30000);
+  }
+  await page.screenshot({ path: file });
+}
+
+// runs in the page: the frame times of the next `ms`, and how far the player went in them
+const sampleFrames = (ms) =>
+  new Promise((done, fail) => {
+    const L = window.__levi;
+    const mover = () => L.state.drive?.vehicles.find((v) => v.id === L.state.drive.current) ?? L.state.player;
+    const dt = [];
+    let last = null;
+    let moved = 0;
+    let { x, z } = mover();
+    const t0 = performance.now();
+    window.__benchDrew = false;
+    const f = () => {
+      const n = performance.now();
+      if (window.__benchDrew) {
+        if (last !== null) dt.push(n - last);
+        last = n;
+        window.__benchDrew = false;
+        const m = mover();
+        moved += Math.hypot(m.x - x, m.z - z);
+        x = m.x;
+        z = m.z;
+      }
+      if (n - t0 > ms + 60000 && !dt.length) return fail(new Error("the game drew no frames"));
+      if (n - t0 < ms || !dt.length) return requestAnimationFrame(f);
+      dt.sort((x, y) => x - y);
+      const r = L.renderer.info.render;
+      const canvas = L.renderer.domElement;
+      done({
+        frames: dt.length,
+        medianMs: +dt[dt.length >> 1].toFixed(2),
+        p90Ms: +dt[Math.floor(dt.length * 0.9)].toFixed(2),
+        worstMs: +dt[dt.length - 1].toFixed(2),
+        over16_7Pct: +((100 * dt.filter((d) => d > 16.7).length) / dt.length).toFixed(1),
+        calls: r.calls ?? r.drawCalls,
+        triangles: r.triangles,
+        drawnRatio: L.renderer.getPixelRatio(),
+        drawnSize: `${canvas.width}x${canvas.height}`,
+        movedM: +moved.toFixed(1),
+        seconds: (n - t0) / 1000,
+      });
+    };
+    requestAnimationFrame(f);
+  });
+
+async function measure(page) {
+  const before = os.loadavg()[0];
+  const { seconds: took, ...perf } = await page.evaluate(sampleFrames, seconds * 1000);
+  return { took, perf: { loadAvg: +Math.max(before, os.loadavg()[0]).toFixed(1), ...perf } };
+}
+
+async function startMoving(page, kind, id) {
+  if (kind === "ski") {
+    const line = await play.startRun(page, id ?? PISTE);
+    return (options) => play.ski(page, line, options);
+  }
+  const line = await play.roadLine(page, id ?? ROAD);
+  await play.takeCar(page, { near: { x: line[0][0], z: line[0][1] }, clean: true });
+  await page.evaluate(([[x, z], [nx, nz]]) => {
+    const { drive } = window.__levi.state;
+    Object.assign(
+      drive.vehicles.find((v) => v.id === drive.current),
+      { x, z, yaw: Math.atan2(-(nx - x), -(nz - z)) },
+    );
+  }, line);
+  return (options) => play.drive(page, line, options);
+}
+
+async function measureMoving(page, kind, id, shot) {
+  const go = await startMoving(page, kind, id);
+  await page.evaluate(() => void (window.__benchDone = false));
+  const trip = go({ max: seconds + 240, cond: () => window.__benchDone });
+  const work = async () => {
+    const fast = () => {
+      const { player, drive } = window.__levi.state;
+      const car = drive.vehicles.find((v) => v.id === drive.current);
+      return Math.abs(car ? car.speed : player.speed) > 5;
+    };
+    if (!(await until(page, fast, null, 15000))) throw new Error(`${kind}: never got up to speed`);
+    await page.waitForTimeout(2000);
+    await drawFrames(page, true);
+    const result = await measure(page);
+    await drawFrames(page, false);
+    return result;
+  };
+  const cutShort = trip.then(() => {
+    throw new Error(`${kind}: reached the end before the measuring did: give fewer --seconds or a longer line`);
+  });
+  let measured;
+  try {
+    measured = await Promise.race([work(), cutShort]);
+  } finally {
+    cutShort.catch(() => {});
+    await page.evaluate(() => void (window.__benchDone = true)).catch(() => {});
+  }
+  const { took, perf } = measured;
+  const { falls } = await trip;
+  // slow software frames also slow the game down, so there any movement will do
+  if (perf.movedM < (SOFTWARE ? 0.5 : LEAST_SPEED * took)) throw new Error(`${kind}: the player moved only ${perf.movedM} m in ${took.toFixed(1)} s`);
+  await picture(page, shot);
+  return { ...perf, falls };
+}
+
+const usedStyle = (page) => page.evaluate(() => document.documentElement.dataset.art ?? "today");
+async function checkStyle(page) {
+  res.style = await usedStyle(page);
+  if (style && res.style !== style) throw new Error(`asked for the style ${style}, but the game shows ${res.style}`);
+}
+
 try {
-  const ctx = await browser.newContext(phone ? { ...devices["iPhone 13 landscape"] } : { viewport: { width: 1280, height: 720 } });
+  const ctx = await browser.newContext({
+    ...(phone ? devices["iPhone 13 landscape"] : { viewport: { width: 1280, height: 720 } }),
+    deviceScaleFactor: dpr,
+  });
   // every frame limit off (the setting, the fast-screen cap, quiet mode, the unfocused window's): a skipped frame is not work
   await ctx.addInitScript((t) => {
     localStorage.setItem("levisim.gfx", t);
@@ -44,13 +194,20 @@ try {
   page.on("console", (m) => consoleLines.push(`${m.type()}: ${m.text().slice(0, 300)}`));
   page.on("pageerror", (e) => consoleLines.push(`pageerror: ${String(e).slice(0, 300)}`));
   page.setDefaultTimeout(180000);
+  res.gpu = await webglRenderer(page);
+  if (/swiftshader|llvmpipe|softpipe|basic render|software|no webgl|unknown/i.test(res.gpu) && !has("software"))
+    throw new Error(`no real graphics card (${res.gpu}): frame times would mean nothing. --software runs anyway, for memory and pictures`);
+  if (SOFTWARE) await page.addInitScript(fakePointerLock);
+  await suppressDraws(page);
   const date = opt("date", "");
   // with --date the season runs live; without it the neutral season keeps runs comparable
-  const q = date ? "&season=live" : "";
+  const q = `&noairport${date ? "&season=live" : ""}`;
   const t0 = Date.now();
-  await page.goto(`${base.replace(/\/$/, "")}/?debug${q}${neutralQuery(q)}`);
+  await page.goto(`${base.replace(/\/$/, "")}/?debug${q}${neutralQuery(q)}${style ? `&style=${style}` : ""}`);
   await waitTitle(page);
   res.titleMs = Date.now() - t0;
+  await checkStyle(page);
+  res.screenRatio = await page.evaluate(() => devicePixelRatio);
   const heap = () => page.evaluate(() => (globalThis.gc?.(), Math.round(performance.memory.usedJSHeapSize / 1048576)));
   res.titleHeapMB = await heap();
   await enterGame(page);
@@ -68,7 +225,20 @@ try {
     };
   });
   res.stops = [];
+  const home = await page.evaluate(() => {
+    const { dist, pitch, autoFollow } = window.__levi.rig;
+    return { dist, pitch, autoFollow };
+  });
   for (const s of stops) {
+    const shot = path.join(out, `${label}-${s.split(",")[0].replace(/\W/g, "_")}.png`);
+    const [, moving, id] = MOVING.exec(s) ?? [];
+    if (moving) {
+      await page.evaluate((home) => Object.assign(window.__levi.rig, home), home);
+      res.stops.push({ where: s, shot, ...(await measureMoving(page, moving, id, shot)) });
+      if (moving === "ski") await play.wearSkis(page, false);
+      await checkStyle(page);
+      continue;
+    }
     const [where, yaw = "3.1", dist = "14", pitch = "0.1"] = s.split(",");
     const p = await page.evaluate((w) => {
       const W = window.__levi.world;
@@ -92,40 +262,12 @@ try {
       [Number(yaw), Number(dist), Number(pitch)],
     );
     await page.waitForTimeout(3000);
-    const shot = path.join(out, `${label}-${where.replace(/\W/g, "_")}.png`);
-    await page.screenshot({ path: shot });
-    const load0 = os.loadavg()[0];
-    const perf = await page.evaluate(
-      (ms) =>
-        new Promise((done, fail) => {
-          const dt = [];
-          let last = null;
-          const t0 = performance.now();
-          window.__benchDrew = false;
-          const f = () => {
-            const n = performance.now();
-            if (window.__benchDrew) {
-              if (last !== null) dt.push(n - last);
-              last = n;
-              window.__benchDrew = false;
-            }
-            if (n - t0 > ms + 60000 && !dt.length) return fail(new Error("the game drew no frames"));
-            if (n - t0 < ms || !dt.length) return requestAnimationFrame(f);
-            dt.sort((x, y) => x - y);
-            const r = window.__levi.renderer.info.render;
-            done({
-              frames: dt.length,
-              medianMs: +dt[dt.length >> 1].toFixed(2),
-              p90Ms: +dt[Math.floor(dt.length * 0.9)].toFixed(2),
-              calls: r.calls ?? r.drawCalls,
-              triangles: r.triangles,
-            });
-          };
-          requestAnimationFrame(f);
-        }),
-      seconds * 1000,
-    );
-    res.stops.push({ where, shot, loadAvg: +Math.max(load0, os.loadavg()[0]).toFixed(1), ...perf });
+    await drawFrames(page, true);
+    const { movedM, ...perf } = (await measure(page)).perf;
+    await drawFrames(page, false);
+    await picture(page, shot);
+    res.stops.push({ where, shot, ...perf });
+    await checkStyle(page);
   }
   res.gameHeapMB = await heap();
   res.errors = page.errors.slice(0, 8).map((e) => e.slice(0, 240));

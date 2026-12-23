@@ -18,6 +18,14 @@ interface SteamPlace {
   rise: number;
 }
 
+export function inSaunaRoom(lay: Pick<InteriorLayout, "rooms">, x: number, z: number): boolean {
+  for (const r of lay.rooms) if (r.name === "Sauna") return x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
+  return false;
+}
+
+/** The public sauna undresses people everywhere, from its changing room to the ice hole; a cabin only in its sauna room. */
+export const undressedAt = (lay: Pick<InteriorLayout, "kind" | "rooms">, x: number, z: number): boolean => lay.kind === "sauna" || inSaunaRoom(lay, x, z);
+
 /** Where löyly rises in this place, and the walls it stays inside; null where there is no sauna with a stove. */
 export function steamPlace(lay: Pick<InteriorLayout, "props" | "rooms">): SteamPlace | null {
   const kiuas = lay.props.find((p) => p.t === "kiuas");

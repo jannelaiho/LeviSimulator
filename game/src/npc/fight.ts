@@ -654,7 +654,7 @@ export class Brawl {
       this.mvec.x += (dx / d) * 7 * dt;
       this.mvec.z += (dz / d) * 7 * dt;
     } else if (!this.playerDown) {
-      this.onPlayerHit?.({ strength: 3, dx: dx / d, dz: dz / d, by: "deer", text: "The reindeer headbutts you into the snow. It does not look sorry." });
+      this.onPlayerHit?.({ strength: 3, dx: dx / d, dz: dz / d, by: "deer", text: "The reindeer headbutts you. It does not look sorry." });
       f.mode = "flee";
       f.t = 5;
     }
@@ -732,9 +732,9 @@ export class Brawl {
             by,
             text:
               by === "bouncer"
-                ? "The bouncer lifts you like a sack of potatoes and throws you into a snowbank."
+                ? "The bouncer throws you into a snowbank like a sack of potatoes."
                 : by === "patrol"
-                  ? "Ski patrol tackles you. Textbook technique, honestly."
+                  ? "Ski patrol tackles you. Textbook technique."
                   : "",
             zone,
             side: md.limb === "handL" ? -1 : md.limb === "handR" ? 1 : 0,

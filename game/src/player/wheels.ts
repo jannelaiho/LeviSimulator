@@ -379,7 +379,7 @@ export class Wheels {
     const now = performance.now();
     if (now - this.warnT < 4000) return;
     this.warnT = now;
-    this.o.toast("Emotes are for standing on your own two feet. (Not on skis, at the wheel or face-down in the snow.)");
+    this.o.toast("Emotes are for standing on your own two feet.");
   }
 
   start(id: number): void {
@@ -556,7 +556,7 @@ export class Wheels {
 
     const butt: EquipSlot =
       walk || (ski && !p.butt)
-        ? { icon: "🛷", label: "Butt-slide", sub: "the original Lapland sport", run: () => void buttSlide(o.getState(), o.commands) }
+        ? { icon: "🛷", label: "Butt-slide", sub: "sit and slide", run: () => void buttSlide(o.getState(), o.commands) }
         : ski && p.butt
           ? { icon: "🛷", label: "Get up", run: push({ type: "toggleSkis" }) }
           : { icon: "🛷", label: "Butt-slide", sub: inside ? "not on this floor" : "not now", disabled: true };

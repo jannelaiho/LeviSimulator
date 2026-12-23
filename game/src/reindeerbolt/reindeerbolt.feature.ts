@@ -73,10 +73,8 @@ export const LINES = {
   lured: ["Easy now. Look, Tuisku, lichen!", "Almost there. Nobody sneeze."],
   home: ["She came back for the lichen. Of course she did."],
 } as const;
-export const CAUGHT = (eur: number): string =>
-  `🦌 The handler grabs the rein and Tuisku dives into the lichen bucket as if nothing had happened. You get €${eur} for the help.`;
-export const HELPED = (nick: string, eur: number): string =>
-  `🦌 ${nick} walks Tuisku home to her handler. You headed her off too, so there is €${eur} for you.`;
+export const CAUGHT = (eur: number): string => `🦌 Tuisku dives into the lichen bucket as if nothing had happened. You get €${eur}.`;
+export const HELPED = (nick: string, eur: number): string => `🦌 ${nick} walks Tuisku home. You helped: €${eur}.`;
 
 export const handlerLine = (mood: Mood, turn: number): string => {
   const set = mood === "loose" ? LINES.far : LINES[mood];

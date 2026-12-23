@@ -53,7 +53,7 @@ export class CoatGlue {
     o.interiors.coatHook = {
       label: (s) => {
         const c = s.coat;
-        if (!c?.at) return `Hand in your jacket (narikka €${COAT_FEE})`;
+        if (!c?.at) return `Hand in your jacket (€${COAT_FEE})`;
         if (c.at === s.interior?.id) return `Collect your jacket (ticket #${c.ticket})`;
         return `Ask at the narikka (your jacket is at ${c.name})`;
       },

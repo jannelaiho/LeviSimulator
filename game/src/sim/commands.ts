@@ -66,17 +66,17 @@ function enterVenue(s: SimState, cmd: Extract<Command, { type: "enter" }>, w: Si
     return;
   }
   if (v?.kind === "club" && clubsClosed(s)) {
-    toast(s, `${v.name} is closed for the night. A mop leans against the door. Come back after 0${CLUB_OPEN_H}:00.`, "info");
+    toast(s, `${v.name} is closed for the night. Come back after 0${CLUB_OPEN_H}:00.`, "info");
     return;
   }
   if (v && v.kind === "club" && venueHasTag(v.id, "arena") && st.intox > 78) {
-    toast(s, `Bouncer at ${v.name}: "Not tonight, reindeer." You are turned away.`, "bad");
+    toast(s, `Bouncer at ${v.name}: "Not tonight, reindeer."`, "bad");
     return;
   }
   if (v && v.kind === "club" && !venueHasTag(v.id, "arena")) {
     const door = CLUB_DOOR[clubConcept(v.name, v.id)];
     if (st.intox > door.maxIntox) {
-      toast(s, `Bouncer at ${v.name}: ${pick(s, door.refuse)} You are turned away.`, "bad");
+      toast(s, `Bouncer at ${v.name}: ${pick(s, door.refuse)}`, "bad");
       return;
     }
   }
@@ -367,15 +367,15 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   const st = s.stats;
   const def = ITEMS[id];
   if (!def) return;
-  if (id === "liftpass" && st.hasLiftPass) return say(s, "You already have a lift pass. The cashier admires your enthusiasm.");
+  if (id === "liftpass" && st.hasLiftPass) return say(s, "You already have a lift pass.");
   const xcKind = id === "xcclassic" ? "classic" : id === "xcskate" ? "skate" : null;
   if ((id === "rental" || id === "boardrental" || xcKind) && s.drive?.skis)
-    return say(s, `"Whose are those?" The teenager rents you nothing while you carry the ${s.drive.skis.label}. Lose them first.`, "bad");
+    return say(s, `"Whose are those?" No rental while you carry the ${s.drive.skis.label}. Lose them first.`, "bad");
   if (id === "rental" && st.hasSkis && !st.xcSkis && !ownsBoard(st)) return say(s, "You already have skis. Two pairs would be greedy.");
-  if (id === "boardrental" && ownsBoard(st)) return say(s, "You already have a board. The teenager suggests 'actually riding it'.");
-  if (xcKind && st.hasSkis && st.xcSkis === xcKind) return say(s, "You already have those. The teenager suggests 'actually using them'.");
+  if (id === "boardrental" && ownsBoard(st)) return say(s, "You already have a board.");
+  if (xcKind && st.hasSkis && st.xcSkis === xcKind) return say(s, "You already have those.");
   if (id !== "liftpass" && id !== "rental" && id !== "boardrental" && !xcKind && bannedAt(s, s.player.venueId))
-    return say(s, '"You\'re the one who was punching people outside. Not tonight." The bartender serves the next person.', "bad");
+    return say(s, '"You\'re the one who was punching people outside. Not tonight."', "bad");
   const price = priceOf(s, id, w);
   if (st.money < price) return say(s, "Card declined. The bartender looks at you with deep Nordic pity.", "bad");
   if (buyToHand(s, id, price)) return onBought(s, id, w);
@@ -391,7 +391,7 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   if (id === "hernekeitto") line0 = eatSoup(s);
   if (id === "carrot") st.carrots = (st.carrots ?? 0) + 1;
   if (id === "rental") {
-    if (st.xcSkis) line0 = "You hand back the skinny skis for proper downhill ones. ";
+    if (st.xcSkis) line0 = "You hand back the skinny skis. ";
     else if (ownsBoard(st)) line0 = "You hand back the board for two planks. ";
     st.hasSkis = true;
     st.xcSkis = undefined;
@@ -399,14 +399,14 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
     noteRental(s, "downhill");
   }
   if (id === "boardrental") {
-    if (st.hasSkis) line0 = "You swap your skis for a board at the counter. ";
+    if (st.hasSkis) line0 = "You swap your skis for a board. ";
     st.hasSkis = true;
     st.xcSkis = undefined;
     st.board = true;
     noteRental(s, "board");
   }
   if (xcKind) {
-    if (st.hasSkis) line0 = "You swap your skis at the counter. ";
+    if (st.hasSkis) line0 = "You swap your skis. ";
     st.hasSkis = true;
     st.xcSkis = xcKind;
     st.board = undefined;
@@ -415,7 +415,7 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   noteHand(s, consumeKind(id) ?? "take", id);
   let line = line0 + pick(s, def.lines);
   if (id === "liftpass" && st.passNextDay) line += " It is good all of tomorrow too.";
-  if (before < 50 && st.intox >= 50) line += " You feel AMAZING. Your skiing is probably fine. (It is not.)";
+  if (before < 50 && st.intox >= 50) line += " Your skiing is probably fine. (It is not.)";
   else if (before < 75 && st.intox >= 75) line += " The room is doing a slow-motion slalom.";
   say(s, line, (def.intox ?? 0) > 0 ? "drunk" : "good");
   onBought(s, id, w);
@@ -463,11 +463,7 @@ function act(s: SimState, action: string, w: SimWorld): void {
       skipTime(s, 5);
       if (wx.kind === "cold" && wx.k > 0.4) {
         st.fun += 10;
-        return say(
-          s,
-          "AVANTO AT −30. The hole has to be re-chopped first. You go in, your hair freezes into a helmet on the way out, the locals nod: you are one of them now.",
-          "good",
-        );
+        return say(s, "AVANTO AT −30. Your hair freezes into a helmet. The locals nod: you are one of them now.", "good");
       }
       return say(s, pick(s, AVANTO_LINES), "good");
     case "avantoWin":
@@ -482,14 +478,14 @@ function act(s: SimState, action: string, w: SimWorld): void {
 
 const AVANTO_PRIZE = 20;
 const AVANTO_WIN_LINES = [
-  'You are the last one in the ice hole. The Finns climb out one by one, shake your hand and pay the €20 bet. "Jääkarhu," says Veikko.',
+  'You are the last one in the ice hole. The Finns pay the €20 bet. "Jääkarhu," says Veikko.',
   "Everyone else has gone to the sauna to complain. You float on alone, a very cold winner. €20 and a title nobody can pronounce.",
 ];
 
 const AVANTO_LINES = [
-  "You lower yourself into the ice hole. Your soul briefly leaves your body and files a complaint.",
+  "Your soul briefly leaves your body.",
   'AVANTO! You make a sound only dolphins can hear. A Finn nods: "Good for the blood."',
-  "Into the black water at 0 °C. Every hangover cell in your body evacuates at once.",
+  "Every hangover cell in your body evacuates at once.",
 ];
 
 function say(s: SimState, text: string, kind: "info" | "good" | "bad" | "drunk" = "info"): void {

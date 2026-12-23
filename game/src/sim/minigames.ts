@@ -56,7 +56,7 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
       if (st.money < GEAR_PRICE) return toast(s, 'Pilkki-Pekka: "No money, no fish. That\'s the Lappish way."', "bad");
       st.money -= GEAR_PRICE;
       m.pilkki = m.auger = true;
-      toast(s, `You rent a pilkki rod, a bucket and a hand auger (€${GEAR_PRICE}). Pekka: "Drill where the ice is thick. Not where I'm standing."`, "good");
+      toast(s, `Rod, bucket and auger rented (€${GEAR_PRICE}). Pekka: "Drill where the ice is thick. Not where I'm standing."`, "good");
       return;
     }
     case "catch": {
@@ -77,7 +77,7 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
       }
       if (kg > d.record) {
         fun += 30;
-        toast(s, `LAKE RECORD! ${d.fi} ${kg.toFixed(2)} kg beats the ${d.record} kg legend on the hut wall. Pekka will never believe this.`, "good");
+        toast(s, `LAKE RECORD! ${d.fi} ${kg.toFixed(2)} kg beats the ${d.record} kg legend on the hut wall.`, "good");
       }
       st.fun += fun;
       return;
@@ -92,8 +92,8 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
       toast(
         s,
         c.where === "kitchen"
-          ? `The chef weighs your ${n} fish with a professional frown and pays €${v}. "Tonight's special: whatever this is."`
-          : `Pilkki-Pekka buys your ${n} fish for €${v}. "I'll sell them back to you smoked. Twice the price."`,
+          ? `The chef pays €${v} for your ${n} fish. "Tonight's special: whatever this is."`
+          : `Pilkki-Pekka buys your ${n} fish for €${v}. "I'll sell them back to you smoked."`,
         "good",
       );
       return;
@@ -104,11 +104,7 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
       m.showT = s.time;
       const best = m.cooler.reduce((a, f) => (f.kg * FISH[f.sp].price > a.kg * FISH[a.sp].price ? f : a));
       st.fun += Math.min(8, 1 + best.kg * 1.2 + c.audience);
-      if (!c.audience)
-        toast(
-          s,
-          pick(s, ["You hold up your fish to nobody. The fish is also unimpressed.", "You show your catch to a lamp post. It says nothing. Typical Finn."]),
-        );
+      if (!c.audience) toast(s, pick(s, ["Nobody is looking. The fish is also unimpressed.", "You show your catch to a lamp post. It says nothing."]));
       return;
     }
     case "molkkyStake": {

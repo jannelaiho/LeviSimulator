@@ -38,9 +38,9 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.spot(0, -D / 2 + 1.25, PI, "drums", 0, "drummer", { y: y + 0.05, outfit: "street" });
   l.prop("keyboard", -6.0, sz1 - 2.6, { y, yaw: PI + 0.35 });
   l.spot(-6.0, sz1 - 2.6, PI + 0.35, "keys", 0, "keyboardist", { y, outfit: "street" });
-  l.point("band", 5.6, sz1 + 0.9, 1.3, "Request a song (€20 tip to the band)");
+  l.point("band", 5.6, sz1 + 0.9, 1.3, "Request a song (€20 tip)");
 
-  l.point("mosh", 0, sz1 + 1.8, 2.6, "Mosh at the front (crowd-surf when drunk enough)");
+  l.point("mosh", 0, sz1 + 1.8, 2.6, "Mosh (crowd-surf when drunk enough)");
   for (let i = 0; i < 34; i++) {
     const row = Math.floor(i / 7);
     const x = -6.5 + (i % 7) * 2.1 + r.range(-0.5, 0.5);
@@ -77,17 +77,10 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.light(4, 5.5, -5, "#2fd6ff", 14, 22, "disco");
   l.light(0, 5, 2, "#ffb060", 10, 24, "pulse");
   l.light(bx - 1, 3.2, (bz0 + bz1) / 2, "#ffd8a0", 6, 12);
-  return l.build(
-    "club",
-    inp.id,
-    inp.name,
-    "A hall the size of a hangar. A stage, a light rig, two hundred people in ski boots and a smell of wet wool and beer.",
-    seed,
-    {
-      hemi: { sky: "#8a6c9a", ground: "#2a1c24", i: 0.95 },
-      background: "#050304",
-      spawn: { x: doorX, z: D / 2 - 2.2, yaw: 0 },
-      music: "arena",
-    },
-  );
+  return l.build("club", inp.id, inp.name, "Two hundred people in ski boots and a smell of wet wool and beer.", seed, {
+    hemi: { sky: "#8a6c9a", ground: "#2a1c24", i: 0.95 },
+    background: "#050304",
+    spawn: { x: doorX, z: D / 2 - 2.2, yaw: 0 },
+    music: "arena",
+  });
 }

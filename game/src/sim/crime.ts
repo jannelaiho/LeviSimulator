@@ -67,7 +67,7 @@ function takeWeapon(s: SimState, cmd: Extract<CrimeCommand, { a: "take" }>): voi
     c.weapon = { id: "bottle", dur: 1 };
     return;
   }
-  if (handsFull(s)) return toast(s, "Your hands are full of drink. Finish it (or put it down) first.", "info");
+  if (handsFull(s)) return toast(s, "Finish your drink (or put it down) first.", "info");
   const price = cmd.price ?? 0;
   if (price > 0 && st.money < price) return toast(s, `That costs €${price}. Your wallet disagrees.`, "bad");
   if (c.weapon && isGun(c.weapon.id)) c.weapon = null;
@@ -88,7 +88,7 @@ function takeWeapon(s: SimState, cmd: Extract<CrimeCommand, { a: "take" }>): voi
   toast(
     s,
     cmd.text ??
-      `You pick up ${WEAPONS[cmd.w].a}. ${WEAPONS[cmd.w].throwOnly ? "Q: throw." : WEAPONS[cmd.w].throwable ? "Q: swing · hold Q: throw." : "Q: swing it."} (Put it down like a drink.)`,
+      `You pick up ${WEAPONS[cmd.w].a}. ${WEAPONS[cmd.w].throwOnly ? "Q: throw." : WEAPONS[cmd.w].throwable ? "Q: swing · hold Q: throw." : "Q: swing it."}`,
     "good",
   );
   return;
@@ -139,18 +139,14 @@ function pickEmpties(s: SimState, cmd: Extract<CrimeCommand, { a: "empties" }>):
   c.empties = Math.min(99, c.empties + cmd.n);
   if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 180) * TIME_SCALE;
   if (c.empties === 1 || c.empties % 5 === 0)
-    toast(
-      s,
-      `Pantti! ${c.empties} empt${c.empties === 1 ? "y" : "ies"} in your pockets, clinking. The return machine at the shop pays €0.15–0.40 each.`,
-      "info",
-    );
+    toast(s, `${c.empties} empt${c.empties === 1 ? "y" : "ies"} in your pockets. The machine at the shop pays €0.15–0.40 each.`, "info");
   return;
 }
 
 function returnEmpties(s: SimState, cmd: Extract<CrimeCommand, { a: "pantti" }>): void {
   const c = crimeOf(s);
   const st = s.stats;
-  if (c.empties <= 0) return toast(s, "You have no empties. The machine blinks at you, disappointed.", "info");
+  if (c.empties <= 0) return toast(s, "You have no empties.", "info");
   let sum = 0;
   for (let i = 0; i < c.empties; i++) sum += [0.15, 0.15, 0.2, 0.4][Math.floor(rand(s) * 4)];
   sum = Math.round(sum * 100) / 100;
@@ -159,11 +155,7 @@ function returnEmpties(s: SimState, cmd: Extract<CrimeCommand, { a: "pantti" }>)
   money(s, sum);
   c.earned += sum;
   st.fun += 1;
-  toast(
-    s,
-    `The pantti machine swallows ${n} empt${n === 1 ? "y" : "ies"} with a satisfying *KRRT-KRRT*. Receipt: €${sum.toFixed(2)}. ${pick(s, PANTTI)}`,
-    "good",
-  );
+  toast(s, `${n} empt${n === 1 ? "y" : "ies"}: €${sum.toFixed(2)}. ${pick(s, PANTTI)}`, "good");
   return;
 }
 
@@ -173,7 +165,7 @@ function fenceSkis(s: SimState, cmd: Extract<CrimeCommand, { a: "fence" }>): voi
   const st = s.stats;
   const d = s.drive;
   const sk = d?.skis;
-  if (!d || !sk || !st.hasSkis) return toast(s, '"No skis, no deal." The guy behind the bus shelter goes back to his energy drink.', "info");
+  if (!d || !sk || !st.hasSkis) return toast(s, '"No skis, no deal."', "info");
   const price = Math.round((sk.kind === "race" ? 90 : sk.kind === "board" ? 70 : sk.kind === "kids" ? 25 : 55) * (0.8 + rand(s) * 0.4));
   d.taken = d.taken.filter((q) => q !== sk.itemId);
   d.skis = null;
@@ -183,7 +175,7 @@ function fenceSkis(s: SimState, cmd: Extract<CrimeCommand, { a: "fence" }>): voi
   money(s, price);
   c.loot += price;
   st.fun += 3;
-  toast(s, `"${pick(s, FENCE)}" He hands you €${price} for the ${sk.label}. Nobody saw anything. Especially not you.`, "drunk");
+  toast(s, `"${pick(s, FENCE)}" €${price} for the ${sk.label}.`, "drunk");
   addHeat(s, 6, "fencing stolen skis");
   return;
 }
@@ -191,11 +183,10 @@ function fenceSkis(s: SimState, cmd: Extract<CrimeCommand, { a: "fence" }>): voi
 function robTill(s: SimState, cmd: Extract<CrimeCommand, { a: "till" }>): void {
   const c = crimeOf(s);
   const st = s.stats;
-  if (!c.weapon) return toast(s, "You make a finger gun at the cashier. She laughs. You leave.", "info");
+  if (!c.weapon) return toast(s, "You make a finger gun at the cashier. She laughs.", "info");
   const until = c.tills[cmd.venueId];
-  const wp = WEAPONS[c.weapon.id];
   if (until !== undefined && s.time < until) {
-    toast(s, `"Again?! The till is EMPTY, you took it all!" The cashier at ${cmd.name} hits the alarm anyway, out of principle.`, "bad");
+    toast(s, `"Again?! The till is EMPTY!" The cashier at ${cmd.name} hits the alarm anyway.`, "bad");
     addHeat(s, 20, "a second hold-up at the same shop");
     return;
   }
@@ -209,8 +200,8 @@ function robTill(s: SimState, cmd: Extract<CrimeCommand, { a: "till" }>): void {
   toast(
     s,
     silly
-      ? `You wave ${wp.a} at the cashier. She is laughing too hard to resist and hands over €${amt} from the till "for the performance". Then she presses the alarm.`
-      : `"HANDS UP! Er… KÄDET YLÖS!" The cashier sighs, hands over €${amt} from the till and presses the silent alarm, which is not silent at all.`,
+      ? `The cashier hands over €${amt} "for the performance". Then she presses the alarm.`
+      : `The cashier hands over €${amt} and presses the silent alarm, which is not silent at all.`,
     "bad",
   );
   addHeat(s, 70, "armed robbery of a till");
@@ -227,16 +218,16 @@ function busk(s: SimState, cmd: Extract<CrimeCommand, { a: "busk" }>): void {
     toast(
       s,
       st.intox < 15
-        ? "You start singing. Sober. Quietly. In tune. A very Finnish performance. (Stand still; walk away to stop.)"
+        ? "You sing. Sober. Quietly. In tune. (Walk away to stop.)"
         : st.intox > 70
-          ? "You start singing. Loudly. The lyrics are about reindeer and they don't rhyme. (Stand still; walk away to stop.)"
-          : "You start busking: a heartfelt Finnish tango with ski-boot percussion. (Stand still; walk away to stop.)",
+          ? "You sing about reindeer. It doesn't rhyme. (Walk away to stop.)"
+          : "A heartfelt tango with ski-boot percussion. (Walk away to stop.)",
       "drunk",
     );
   } else if (c.busk) {
     const got = c.busk.coins;
     c.busk = null;
-    toast(s, got > 0 ? `Set over. You made €${got.toFixed(2)} in coins and one button.` : "Set over. Tough crowd.", got > 0 ? "good" : "info");
+    toast(s, got > 0 ? `Set over: €${got.toFixed(2)} in coins and one button.` : "Set over. Tough crowd.", got > 0 ? "good" : "info");
   }
   return;
 }
@@ -354,8 +345,8 @@ function gunCommand(s: SimState, op: "buy" | "ammo" | "draw" | "holster" | "load
       toast(
         s,
         !c.licence
-          ? `"Metsästyskortti?" (Hunting licence?) You show your lift pass. He studies it for a long time, shrugs, and rings up ${wd.a} with ${def.box} ${def.ammoName}. Hold I to draw it.`
-          : `${wd.name} and ${def.box} ${def.ammoName}. He doesn't ask this time. Hold I to draw it.`,
+          ? `"Hunting licence?" You show your lift pass. He shrugs. ${wd.name} and ${def.box} ${def.ammoName}. Hold I to draw it.`
+          : `${wd.name} and ${def.box} ${def.ammoName}. Hold I to draw it.`,
         "good",
       );
       c.licence = true;
@@ -364,7 +355,7 @@ function gunCommand(s: SimState, op: "buy" | "ammo" | "draw" | "holster" | "load
     case "ammo": {
       if (g[id] === undefined) return;
       if (s.stats.money < def.boxPrice) return toast(s, `A box of ${def.ammoName} is €${def.boxPrice}. Your wallet disagrees.`, "bad");
-      if (g[id]! >= def.box * 4) return toast(s, `"That's plenty," he says. "Moose don't come in herds."`, "info");
+      if (g[id]! >= def.box * 4) return toast(s, `"That's plenty. Moose don't come in herds."`, "info");
       money(s, -def.boxPrice);
       g[id] = g[id]! + def.box;
       toast(s, `+${def.box} ${def.ammoName} (${g[id]} now).`, "good");
@@ -373,7 +364,7 @@ function gunCommand(s: SimState, op: "buy" | "ammo" | "draw" | "holster" | "load
     case "draw": {
       const p = s.player;
       if (g[id] === undefined || (p.mode !== "walk" && p.mode !== "ski")) return;
-      if (handsFull(s)) return toast(s, "Your hands are full of drink. Finish it (or put it down) first.", "info");
+      if (handsFull(s)) return toast(s, "Finish your drink (or put it down) first.", "info");
       if (c.weapon?.id === id) return;
       if (c.weapon && !isGun(c.weapon.id)) drop(s);
       if (s.carry?.hand) s.carry.hand = null;
@@ -402,7 +393,7 @@ function drop(s: SimState): void {
   const def = WEAPONS[wp.id];
   if (isGun(wp.id)) return; // slung over the shoulder, never left in the snow
   if (p.mode === "inside") {
-    toast(s, `You leave ${def.a} in the corner. The staff will find it eventually.`, "info");
+    toast(s, `You leave ${def.a} in the corner.`, "info");
     return;
   }
   if (wp.id === "snowball") {
@@ -445,8 +436,7 @@ export function buskCoin(s: SimState, generous: number): number {
   return amt;
 }
 
-const SUN_EXCUSE =
-  'You hand over the note. The officer reads "Because of the sun" and is quiet for a while. "I was on shift. Was it good?" No fine for {why}. They keep the note.';
+const SUN_EXCUSE = 'The officer reads "Because of the sun". "I was on shift. Was it good?" No fine for {why}. They keep the note.';
 
 function chatting(s: SimState): boolean {
   const q = wantedOf(s);
@@ -461,7 +451,7 @@ function policeTalk(s: SimState, choice: PoliceChoice, w: SimWorld): void {
   const why = (wq.reason || "the commotion").toLowerCase();
   if (choice === "run") {
     wq.talk = false;
-    escalate(s, "Ran from a friendly chat with the poliisi", '★★★ You bolt mid-sentence. "…ja sitten… HEI!" The friendly chat is now a chase.');
+    escalate(s, "Ran from a friendly chat with the poliisi", "★★★ You bolt mid-sentence. The friendly chat is now a chase.");
     return;
   }
   const r = rand(s);
@@ -490,7 +480,7 @@ function policeTalk(s: SimState, choice: PoliceChoice, w: SimWorld): void {
   } else if (outcome === "fine") {
     const fine = Math.min(st.money, 40 + Math.round(rand(s) * 4) * 10);
     money(s, -fine);
-    toast(s, `A €${fine} fine for ${why}. "Maksa eräpäivään mennessä." (Pay by the due date.) They wish you a nice holiday. They mean it.`, "bad");
+    toast(s, `A €${fine} fine for ${why}. They wish you a nice holiday. They mean it.`, "bad");
   } else toast(s, pick(s, WARN).replace("{why}", why), "good");
   if (isGun(crimeOf(s).weapon?.id)) confiscateGuns(s);
   clearWanted(s);
@@ -535,7 +525,7 @@ export function policeBribe(s: SimState, amount: number, officer: number, w: Sim
     log.fine = fine;
     money(s, -fine);
     toast(s, out.line, "bad");
-    toast(s, `A €${fine} fine: ${why}, plus attempted bribery of an official. They keep your offer out of it. Out of principle.`, "bad");
+    toast(s, `A €${fine} fine: ${why}, plus attempted bribery of an official.`, "bad");
   }
   if (isGun(crimeOf(s).weapon?.id)) confiscateGuns(s);
   clearWanted(s);
@@ -544,26 +534,17 @@ export function policeBribe(s: SimState, amount: number, officer: number, w: Sim
   st.fun += out.outcome === "coffee" ? 4 : 2;
 }
 
-const PANTTI = ["Very Finnish of you.", "The machine plays a little jingle. You feel like a responsible citizen.", "A pensioner behind you nods with respect."];
-const FENCE = ["Nice skis. Never seen them before. Never seeing them again.", "Ski swap. Very eco.", "My cousin needs skis. My cousin always needs skis."];
-const PULLA = [
-  "You offer a cardamom pulla. The officer takes it, breaks it in half and gives half to his partner. Trust established.",
-  '"Onks tää kotitekoinen?" (Is it home-made?) It is not. They eat it anyway. The mood improves dramatically.',
-];
-const SORRY = [
-  '"Anteeksi! Sorry! Förlåt!" You apologise in three languages. The officer nods slowly.',
-  "You apologise so sincerely that the younger officer looks like he might cry.",
-];
+const PANTTI = ["Very Finnish of you.", "You feel like a responsible citizen.", "A pensioner behind you nods with respect."];
+const FENCE = ["Nice skis. Never seen them before.", "Ski swap. Very eco.", "My cousin always needs skis."];
+const PULLA = ["The officer gives half the pulla to his partner. Trust established.", '"Is it home-made?" It is not. They eat it anyway.'];
+const SORRY = ["You apologise in three languages. The officer nods slowly.", "The younger officer looks like he might cry."];
 const ARGUE = [
-  "You explain that technically, legally, philosophically, it was the reindeer's fault. The officer writes something down.",
-  "You argue. The officer listens with the patience of a man who has done 20 winters in Lapland.",
+  "You explain that it was the reindeer's fault. The officer writes something down.",
+  "The officer listens with the patience of 20 winters in Lapland.",
 ];
-const ARGUE_ARREST = [
-  'You argue. Loudly. With your finger in his reflective vest. "Okei. Putka."',
-  '"Do you know who I am?" you ask. "Soon we will," the officer replies, reaching for the handcuffs.',
-];
+const ARGUE_ARREST = ['You argue. Loudly. "Okei. Putka."', '"Do you know who I am?" "Soon we will." The handcuffs come out.'];
 const WARN = [
-  '"Ei enää, okei?" (No more, okay?) A stern look, a nod, and they stroll back to the van. Warning only for {why}.',
-  '"This is Lapland. We are calm here. Be calm." You are let off with a warning for {why}.',
-  'The officer sighs, says "Turisti…" to his partner, and lets you off with a warning. They head back for coffee.',
+  "A stern look and a nod. Warning only for {why}.",
+  '"We are calm here. Be calm." A warning for {why}.',
+  'The officer sighs "Turisti…" and lets you off with a warning.',
 ];

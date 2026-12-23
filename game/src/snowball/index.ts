@@ -440,11 +440,7 @@ export class SnowballGlue {
   private finishScoop(s: SimState, big: boolean): void {
     this.scoop = null;
     const how = TOUCH ? "Throw button: throw it." : "Q: throw it (hold for power).";
-    const text = this.firstScoop
-      ? big
-        ? `You pack a big, dense snowball. It could knock over a drunk. ${how}`
-        : `You scoop up a handful of Lapland and pack it tight. ${how}`
-      : undefined;
+    const text = this.firstScoop ? (big ? `It could knock over a drunk. ${how}` : `A handful of Lapland. ${how}`) : undefined;
     this.firstScoop = false;
     if (!text && s.crime && !s.crime.weapon && !s.carry?.hand) s.crime.weapon = { id: "snowball", dur: WEAPONS.snowball.dur };
     else this.o.commands.push({ type: "crime", cmd: { a: "take", w: "snowball", ...(text ? { text } : {}) } });
@@ -750,7 +746,7 @@ export class SnowballGlue {
           dx: fx,
           dz: fz,
           by: "person",
-          text: b.big ? "A packed snowball the size of a grapefruit. Down you go." : "A snowball to the goggles at speed. Yard sale.",
+          text: b.big ? "A snowball the size of a grapefruit. Down you go." : "A snowball to the goggles. Yard sale.",
         },
       });
     } else {
@@ -997,10 +993,7 @@ export class SnowballGlue {
     if (!m) {
       m = this.fight.open(spot);
       if (!m) return false;
-      this.o.toast(
-        `Lumisota! Teams fill up with locals in ${GATHER_S} s. Red vs Blue, ${m.rounds} rounds of ${m.roundS % 60 ? `${m.roundS} s` : `${m.roundS / 60} min`}. A hit puts you out for a moment; bring their flag home for ${3} points.`,
-        "good",
-      );
+      this.o.toast(`Lumisota! A hit puts you out for a moment. Bring their flag home for ${3} points.`, "good");
       this.joinFight(m);
       return true;
     }
@@ -1008,15 +1001,12 @@ export class SnowballGlue {
     const team = this.fight.teamOf(m, me, now);
     if (team < 0) {
       const t = this.joinFight(m);
-      this.o.toast(
-        `You're on team ${TEAM_NAMES[t]} (${TEAM_COL[t] === "#ff5a5a" ? "red" : "blue"} hats). Scoop with R, throw with R. Hide behind your fort.`,
-        "good",
-      );
+      this.o.toast(`You're on team ${TEAM_NAMES[t]}. Scoop with R, throw with R.`, "good");
       return true;
     }
     if (this.flagInReach(s, m, team, now)) {
       this.fight.event(m, "grab", 1 - team);
-      this.o.toast(`You've got the ${TEAM_NAMES[1 - team]} flag! Run it back to your fort.`, "good");
+      this.o.toast(`You've got the ${TEAM_NAMES[1 - team]} flag! Run it home.`, "good");
       audio.play("whoosh", null, { gain: 0.4, pitch: 0.8 });
       return true;
     }
@@ -1025,7 +1015,6 @@ export class SnowballGlue {
 
   private result(m: Match, won: boolean, draw: boolean, hits: number): void {
     const [a, b] = m.score;
-    const team = this.fight.teamOf(m, this.selfId());
     const line = draw ? `a ${a}–${b} draw` : `Team ${TEAM_NAMES[a > b ? 0 : 1]} wins ${Math.max(a, b)}–${Math.min(a, b)}`;
     this.stats.rewards++;
     if (hits > 0) reportScore("town.snowball", hits, `${m.spot.name}`);
@@ -1035,7 +1024,7 @@ export class SnowballGlue {
         cmd: {
           a: "gain",
           amount: 40,
-          text: `🏆 Lumisota: ${line}! Your team splits the prize: €40. You landed ${hits} hit${hits === 1 ? "" : "s"}.`,
+          text: `🏆 Lumisota: ${line}! €40 for you, ${hits} hit${hits === 1 ? "" : "s"}.`,
           kind: "good",
         },
       });
@@ -1045,7 +1034,7 @@ export class SnowballGlue {
         cmd: {
           a: "gain",
           amount: 20,
-          text: `Lumisota: ${line}. €20 each and a lot of snow down your collar. ${hits} hit${hits === 1 ? "" : "s"} from you.`,
+          text: `Lumisota: ${line}. €20 for you, ${hits} hit${hits === 1 ? "" : "s"}.`,
           kind: "info",
         },
       });
@@ -1055,7 +1044,7 @@ export class SnowballGlue {
         cmd: {
           a: "gain",
           amount: 10,
-          text: `Lumisota: ${line}. Team ${TEAM_NAMES[team]} gets €10 each for turning up. ${hits} hit${hits === 1 ? "" : "s"} from you.`,
+          text: `Lumisota: ${line}. €10 for turning up, ${hits} hit${hits === 1 ? "" : "s"}.`,
           kind: "info",
         },
       });
@@ -1088,14 +1077,14 @@ export class SnowballGlue {
         head =
           ph === "round"
             ? `LUMISOTA · round ${r + 1}/${m.rounds} · ${mmss(rs + m.roundS * 1000 - now)}`
-            : `LUMISOTA · round ${r + 2}/${m.rounds} in ${mmss(rs + (m.roundS + BREAK_S) * 1000 - now)} · forts rebuilt`;
+            : `LUMISOTA · round ${r + 2}/${m.rounds} in ${mmss(rs + (m.roundS + BREAK_S) * 1000 - now)}`;
         const out = this.outNow();
         const carry = m.flag[1 - team] === this.selfId();
         sub =
           out > 0
             ? `<b>You're out!</b> Back in ${Math.ceil(out)} s`
             : carry
-              ? `<b>You have the ${TEAM_NAMES[1 - team]} flag</b> — run it home!`
+              ? `<b>You have the ${TEAM_NAMES[1 - team]} flag</b>: run it home!`
               : `You: team ${TEAM_NAMES[team]} · ${mine} hit${mine === 1 ? "" : "s"}`;
       } else if (ph === "result") {
         const [a, b] = m.score;
@@ -1234,7 +1223,7 @@ export class SnowballGlue {
         this.roundSeen.set(arena.key, r);
         if (this.fight.teamOf(arena, this.selfId(), now) >= 0) {
           audio.play("whistle", null, { bus: "ui", gain: 0.5 });
-          this.o.toast(r === 0 ? "Lumisota: GO!" : `Round ${r + 1}: GO! The forts are back up.`, "good");
+          this.o.toast(r === 0 ? "Lumisota: GO!" : `Round ${r + 1}: GO!`, "good");
         }
       }
       for (let t = 0; t < 2; t++) this.forts.showFlag(t, !arena.flag[t]);
@@ -1250,7 +1239,7 @@ export class SnowballGlue {
         if (this.leaveT > 3) {
           this.leaveT = 0;
           this.fight.leave(m);
-          this.o.toast("You leave the snowball fight. A local takes your place in the fort.", "info");
+          this.o.toast("A local takes your place in the fort.", "info");
         }
       } else this.leaveT = 0;
       const team = this.fight.teamOf(m, this.selfId(), now);

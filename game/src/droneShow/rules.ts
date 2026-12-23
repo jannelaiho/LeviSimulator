@@ -111,13 +111,13 @@ export const payout = (take: Take, wreck: boolean): number => (wreck ? (take ===
 
 export const LINES = {
   glitch: "Drone 0 lost signal over the square and is coming down!",
-  caught: "Got it. The crew chief (marked) wants it back, but a collector at the far end of the square is waving more cash.",
-  wreck: "It hit the snow and is in pieces. Maybe somebody still wants the parts.",
+  caught: "The crew chief wants it back, but a collector on the square is waving more cash.",
+  wreck: "It is in pieces. Maybe somebody still wants the parts.",
   pickWreck: "You gather the pieces into your hat.",
-  returned: (eur: number) => `The crew chief clips drone 0 back into the formation and presses €${eur} into your glove.`,
-  returnedWreck: (eur: number) => `The crew chief sighs at the pile of parts. "Thanks for bringing it." €${eur}.`,
-  sold: (eur: number) => `The collector counts out €${eur} and vanishes. The formation now has a gap and nobody is asking why.`,
+  returned: (eur: number) => `The crew chief clips drone 0 back into the formation. €${eur}.`,
+  returnedWreck: (eur: number) => `The crew chief sighs at the pile of parts. €${eur}.`,
+  sold: (eur: number) => `The collector counts out €${eur} and vanishes.`,
   soldWreck: (eur: number) => `The collector pays €${eur} for a bag of plastic and a feeling of mystery.`,
-  crew: ['"Our drone has lost its mind, if drones had minds."', '"Show must go on. With one hole in the heart."'],
+  crew: ['"Our drone has lost its mind, if drones had minds."', '"Show must go on."'],
   collector: ['"Psst. Found anything that flies?"', '"Cash. Quick. No questions."'],
 } as const;

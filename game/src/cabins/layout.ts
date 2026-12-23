@@ -105,7 +105,7 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
   l.point("knots", knotsX, SZ0 + 2.05, 0.65, ADMIRE);
   l.points[l.points.length - 1].along = { x0: SX0 + 0.6, x1: SX0 + 2.5, r: 0.8, once: true };
 
-  return l.build("hotel", id, name, `${guest ? "Your friend's" : "Your"} cabin. Quiet, warm, and it smells of pine and old sauna.`, seed, {
+  return l.build("hotel", id, name, `${guest ? "Your friend's" : "Your"} cabin. It smells of pine and old sauna.`, seed, {
     hemi: { sky: "#ffd6a8", ground: "#3a2416", i: 0.85 },
     background: "#0e0804",
     spawn: { x: -2.5, z: D / 2 - 1.2, yaw: 0 },

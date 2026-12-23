@@ -790,11 +790,3 @@ function terraceGables(c: Ctx, f: Frame, a0: number, a1: number, b0: number, b1:
     pitched(c, fd, aw, aw + dMeet, am - gw / 2, am + gw / 2, y, rg, ["gable", "open"], { o: 0.35, dormer: true });
   }
 }
-
-export function analyzeFootprint(pts: Pt[]): { rectilinear: number; rects: number[][] | null; simplified: number } {
-  const sp = simplify(pts);
-  const dom = dominantAxis(sp);
-  const ab: Pt[] = sp.map(([x, z]) => [x * dom.ux + z * dom.uz, -x * dom.uz + z * dom.ux]);
-  const g = decompose(ab);
-  return { rectilinear: dom.rectilinear, rects: g ? g.rects.map((r) => [r.a0, r.a1, r.b0, r.b1]) : null, simplified: sp.length };
-}

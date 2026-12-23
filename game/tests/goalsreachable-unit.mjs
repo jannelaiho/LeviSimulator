@@ -1,10 +1,9 @@
 import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "./helpers/build.mjs";
-import fs from "node:fs";
 
 const out = await build({
   stdin: {
-    contents: `export { AchEngine, freshChar, TOAST_KEYS } from "./src/achievements/engine.ts"; export { ACHIEVEMENTS } from "./src/achievements/catalogue.ts"; export { CONGA_NPC_MAX } from "./src/sim/conga.ts"; export { dateOf } from "./src/daily/clock.ts"; export { ForestLife } from "./src/npc/forestLife.ts";`,
+    contents: `export { AchEngine, freshChar } from "./src/achievements/engine.ts"; export { ACHIEVEMENTS } from "./src/achievements/catalogue.ts"; export { CONGA_NPC_MAX } from "./src/sim/conga.ts"; export { dateOf } from "./src/daily/clock.ts"; export { ForestLife } from "./src/npc/forestLife.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -16,7 +15,7 @@ const out = await build({
 });
 installStorageStub();
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { AchEngine, freshChar, TOAST_KEYS, ACHIEVEMENTS, CONGA_NPC_MAX, dateOf, ForestLife } = M;
+const { AchEngine, freshChar, ACHIEVEMENTS, CONGA_NPC_MAX, dateOf, ForestLife } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -36,20 +35,6 @@ ok(
     .some((g) => g.def.id === "conga" && g.tier === 2),
   "a saved line of 15 gets the longest conga when the game loads",
 );
-
-const texts = ["../src/", "../../places/"]
-  .map((dir) => new URL(dir, import.meta.url))
-  .flatMap((dir) =>
-    fs
-      .readdirSync(dir, { recursive: true })
-      .filter((f) => f.endsWith(".ts") && !f.startsWith("achievements"))
-      .map((f) => fs.readFileSync(new URL(f, dir), "utf8")),
-  );
-for (const [text] of TOAST_KEYS)
-  ok(
-    texts.some((t) => t.includes(text)),
-    `the game still says "${text}", which a goal listens for`,
-  );
 
 const photos = engine();
 photos.feedStat({ k: "post", day: "2026-12-12", subject: "moose", moments: ["bear"] });

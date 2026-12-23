@@ -40,6 +40,8 @@ const onScreen = (q, at) => {
   const middle = q.t === "menuBoard" ? q.y + (q.h ?? 1) / 2 : q.y;
   return ahead > -0.05 && ahead < 0.2 && along < (q.w ?? 1.4) / 2 && Math.abs(at.y - middle) < (q.h ?? 0.4) / 2;
 };
+/** They hang on the wall: a player walks under them or brushes past. */
+const HANGING = new Set(["pizzaLine", "cricket", "cuckooClock"]);
 const usual = new Set(["fireplace", "taps", "sign", "paperLantern", "towels"]);
 
 const paints = Object.values(M.VENUE_LOOKS).map((l) => l.paint);
@@ -102,9 +104,9 @@ for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
       if (at.y < 0.05) return;
       const fromWall = Math.min(at.x - room.x0, room.x1 - at.x, at.z - room.z0, room.z1 - at.z);
       if (
-        at.y > 0.2 &&
+        at.y > 0.05 &&
         at.y < 1.7 &&
-        fromWall > 0.58 &&
+        fromWall > (at.y < 0.2 ? 0.3 : HANGING.has(p.t) ? 0.58 : 0.4) &&
         !lay.solids.some((q) => at.x > q.x0 - 0.2 && at.x < q.x1 + 0.2 && at.z > q.z0 - 0.2 && at.z < q.z1 + 0.2)
       )
         hit.add("the way of a player");

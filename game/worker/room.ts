@@ -448,7 +448,7 @@ export class Room extends DurableObject<Env> {
 
   private onNick(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
     if (now - c.nickT < NICK_COOLDOWN_MS) {
-      this.send(ws, ["e", "rate", "You just changed your name. Give it a few seconds."]);
+      this.send(ws, ["e", "nick", "You just changed your name. Give it a few seconds."]);
       return;
     }
     const nick = cleanNick(m[1]);

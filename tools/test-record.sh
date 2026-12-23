@@ -7,12 +7,14 @@ Read or post the record that `npm run test:pr` passed, on the branch's open pull
 
 Usage:
   tools/test-record.sh patch
+  tools/test-record.sh linked
   tools/test-record.sh find SELECTION
   tools/test-record.sh selection-of SHA
   tools/test-record.sh post SHA SELECTION T0 [RETRIED] --confirm
 
 patch prints the verbatim patch id (whitespace counts) of HEAD against its merge base with origin/main, and fails when the work tree
 has uncommitted or untracked files, since a run there tests something no commit holds.
+linked exits 3 when the description of the pull request links no issue, which the merge refuses.
 find prints the link to a record on the pull request for HEAD's patch and the same E2E selection; it exits 1 when
 there is none.
 selection-of prints the selection of the newest record when that record is for SHA's patch, and exits 1 otherwise:
@@ -89,6 +91,15 @@ case "${1:-}" in
   patch)
     [ "$#" = 1 ] || { usage >&2; exit 2; }
     patch_of HEAD
+    ;;
+  linked)
+    [ "$#" = 1 ] || { usage >&2; exit 2; }
+    find_pr
+    pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || gh_failed $? "cannot read pull request $pr"
+    links_issue "$pr_json" || {
+      printf 'test-record: the description of pull request %s links no issue, so it could not be merged; add a `Closes #N` (or `Related to #N`) line for its issue (tools/open-pr.sh --confirm --body-file PATH)\n' "$pr" >&2
+      exit 3
+    }
     ;;
   find)
     [ "$#" = 2 ] || { usage >&2; exit 2; }

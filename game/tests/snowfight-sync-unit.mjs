@@ -167,6 +167,46 @@ const start = () => {
 
 {
   const [a, b] = start();
+  const said = [];
+  for (const p of [a, b]) p.fight.onResult = (m) => said.push(m.score.join());
+  const end = a.fight.endT(only(a));
+  now = end - 400;
+  run(0.3);
+  const late = Math.round(now);
+  a.fight.playerHit(only(a), b.id, a.id, -1, false, late);
+  run(0.6);
+  ok(now > end && said.length === 0, "the result waits a moment for a hit still on its way");
+  b.fight.playerHit(only(b), b.id, a.id, -1, false, late);
+  run(1.5);
+  ok(said.length === 2 && said[0] === said[1], "so both friends are told the same score");
+  run(10);
+  ok(said.length === 2, "once");
+  fresh();
+}
+{
+  const [, b] = start();
+  let paid = 0;
+  b.fight.onResult = () => paid++;
+  now = b.fight.endT(only(b));
+  run(0.3);
+  b.paused = true;
+  run(12);
+  b.paused = false;
+  run(1);
+  ok(paid === 1 && b.fight.matches.size === 0, "who opens the map right at the end is still paid, once");
+  fresh();
+}
+{
+  const [, b] = start();
+  let paid = 0;
+  b.fight.onResult = () => paid++;
+  now = b.fight.endT(only(b)) + 60_000;
+  run(1);
+  ok(paid === 0 && b.fight.matches.size === 0, "a fight that was never seen to end, as when the clock jumps, pays nothing");
+  fresh();
+}
+{
+  const [a, b] = start();
   ok(agree(a, b) && only(a).hits.size === 2, "two players see one score");
   const before = only(a).score.slice();
   quit(b);

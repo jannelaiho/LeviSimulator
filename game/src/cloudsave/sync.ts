@@ -230,7 +230,8 @@ export class CloudSync {
         store.setActive(have.id);
         return have;
       }
-      if (now && now.sum === have.cloud.sum) {
+      // a trip that is being played would save itself over the newer one
+      if (now && now.sum === have.cloud.sum && have.id !== store.playing) {
         await this.apply(have, key, r.v, d);
         store.setActive(have.id);
         return have;

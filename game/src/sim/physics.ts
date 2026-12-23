@@ -12,7 +12,7 @@ import { wx } from "../weather/state";
 import { climbCrashed, climbGround, climbLand, climbStep } from "./climb";
 import { sledSim } from "../sledhill/simHook";
 import { JUMP_CAP_SKI, JUMP_CAP_WALK, jumpSpeedMul, tickJumpCharge } from "./jumpCharge";
-import { blockLedge, fallOffLedge } from "./ledge";
+import { blockLedge, fallFromAir, fallOffLedge } from "./ledge";
 import { skiCrestLaunch, skiCrestPop } from "./slopeLaunch";
 
 function gaitPhase(dist: number, speed: number): number {
@@ -588,6 +588,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
 }
 
 export function stepCrashed(s: SimState, w: SimWorld, dt: number): void {
+  if (!s.player.perch) fallFromAir(s, w);
   if (climbCrashed(s, w, dt)) return;
   stepFall(s, w, dt);
 }

@@ -2,7 +2,8 @@ import type { PisteData, World } from "../types";
 import type { Command, SimState } from "../sim";
 import { onXc } from "../sim/xc";
 import { fmtTime, KOTA_PRICE, pappaAt, glideMu, XT } from "../sim/xc";
-import { tempC } from "../sim/pee";
+import { fmtTemp } from "../weather/events";
+import { wx } from "../weather/state";
 import { xcNet, type XcNet, type XcHit } from "../sim/xcTrack";
 import { PRIORITY, registerAction } from "./actions";
 import type { Avatar } from "./avatar";
@@ -146,10 +147,10 @@ export class XcGlue {
     f.rh.classList.toggle("bad", x.flash < -0.5);
     f.stI.style.width = `${Math.round(x.stam)}%`;
     f.st.classList.toggle("low", x.stam < 30);
-    const T = tempC(s);
+    const T = wx.hereC;
     const slow = glideMu(T) > 0.04 ? (T > -5 ? " · sticky snow" : " · slow, dry cold snow") : "";
     const cold = x.chill > 0.35 ? " · 🥶 cold" : x.sweat > 0.4 ? " · 💦 sweaty" : "";
-    setText(f.sm, `${T} °C${slow}${cold}${x.flow > 0.8 ? " · in rhythm" : ""}`);
+    setText(f.sm, `${fmtTemp(T)}${slow}${cold}${x.flow > 0.8 ? " · in rhythm" : ""}`);
     let tm = "";
     if (r && c) {
       tm = fmtTime(r.t);

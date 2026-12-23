@@ -225,7 +225,7 @@ function feedAt() {
 
 function scoresAt() {
   const at = surroundings();
-  const scores = new W.Scores(at.ctx, at.env);
+  let scores = new W.Scores(at.ctx, at.env);
   const call = async (method, path, { k = 1, ip = "192.0.2.1", body, q = "" } = {}) => {
     const res = await scores.fetch(
       new Request(`https://x/api/scores${path}?c=c1${q}`, {
@@ -236,7 +236,43 @@ function scoresAt() {
     );
     return { status: res.status, ...(await res.json()) };
   };
-  return { ...at, call };
+  return { ...at, call, sleep: () => (scores = new W.Scores(at.ctx, at.env)) };
+}
+
+{
+  const s = scoresAt();
+  const run = s.sql.exec;
+  let scans = 0;
+  s.sql.exec = (q, ...a) => {
+    if (/^DELETE FROM scores WHERE period/.test(q)) scans++;
+    return run(q, ...a);
+  };
+  const put = (v) => s.call("POST", "/", { body: { nick: "Aino", c: "c1", s: [["ski.speed", v, ""]] } });
+  const periods = () =>
+    s.db
+      .prepare("SELECT period FROM scores ORDER BY period")
+      .all()
+      .map((r) => r.period);
+  await put(90);
+  const first = scans;
+  const old = periods();
+  for (let i = 1; i <= 5; i++) {
+    time.pass(3 * HOUR);
+    s.sleep();
+    ok((await put(90 + i)).res[0].ok, `a record after sleep ${i} is taken`);
+  }
+  ok(first === 2 && scans === first, "waking up does not look through all the records again");
+  time.pass(20 * 24 * HOUR);
+  s.sleep();
+  await put(99);
+  ok(scans === 2 * first, "more than a day later it does");
+  ok(
+    old.length === 3 &&
+      periods()
+        .filter((p) => old.includes(p))
+        .join() === "a",
+    "days and weeks that are over are still thrown away",
+  );
 }
 
 {
@@ -391,11 +427,23 @@ const ride = (metres, seconds, from = 0) => {
   ok(count(all, 200) === W.NEW_PER_DAY && all.at(-1).status === 429, "one network makes 40 new backups a day, also when the object sleeps in between");
   ok((await put(1, { base: 1 })).rev === 2 && (await put(99, { ip: "192.0.2.2" })).rev === 1, "backups that exist go on, and so do others' new ones");
   ok((await put(98, { ip: "192.0.2.3", body: endlessBody().body })).status === 413, "a backup without an end is refused");
-  at.sql.databaseSize = 2e9;
+  at.sql.databaseSize = 9e8;
   ok(
     (await put(97, { ip: "192.0.2.4" })).status === 507 && (await put(1, { base: 2, ip: "192.0.2.4" })).rev === 3,
     "when the store is full only new backups are refused",
   );
+  const kept = () =>
+    at.db
+      .prepare("SELECT id FROM saves")
+      .all()
+      .map((r) => r.id);
+  time.pass(200 * 24 * HOUR);
+  const before = kept().length;
+  await put(1, { base: 3, ip: "192.0.2.4" });
+  const [{ id }] = at.db.prepare("SELECT id FROM saves ORDER BY at DESC LIMIT 1").all();
+  time.pass(201 * 24 * HOUR);
+  const refused = await put(96, { ip: "192.0.2.5" });
+  ok(refused.status === 507 && before > 1 && kept().join() === id, "a refused new backup clears out those unused for over a year, and no other");
 }
 
 {

@@ -1,3 +1,5 @@
+import { RUN_SHAPE, type Shape as MarkShape, TARGET_SHAPE, traceShape } from "../comfort/shapes";
+import { prefs } from "../ui/prefs";
 import { artValue } from "../art/hooks";
 import { DIFFICULTY_COLOR, type Difficulty } from "../types";
 import type { MapData, PlaceKind, Shape } from "./mapData";
@@ -226,7 +228,35 @@ function trace(c: CanvasRenderingContext2D, s: Shape, x0: number, z0: number, k:
   if (s.closed) c.closePath();
 }
 
-const runLook = (difficulty: string): MapRun => LOOK.runs[difficulty as Difficulty] ?? LOOK.runs.unknown;
+const colourOnly = (difficulty: Difficulty): MapRun => LOOK.runs[difficulty] ?? LOOK.runs.unknown;
+const SHAPED = Object.fromEntries(
+  (Object.keys(RUN_SHAPE) as Difficulty[]).map((d) => [d, { ...colourOnly(d), width: RUN_SHAPE[d].width, dash: RUN_SHAPE[d].dash }]),
+) as Record<Difficulty, MapRun>;
+const runLook = (difficulty: string): MapRun => (prefs.shapes ? (SHAPED[difficulty as Difficulty] ?? SHAPED.unknown) : colourOnly(difficulty as Difficulty));
+
+const markShape = (kind: string): MarkShape => (prefs.shapes ? (TARGET_SHAPE[kind] ?? "circle") : "circle");
+
+/** The dot of a target or a happening. With shapes on, each kind has its own. */
+export function traceMark(c: CanvasRenderingContext2D, kind: string, x: number, y: number, r: number): void {
+  c.beginPath();
+  traceShape(c, markShape(kind), x, y, r);
+}
+
+/** A run as its shaped line stands on the snow of the map, for the key. */
+export function drawRunKey(c: CanvasRenderingContext2D, difficulty: Difficulty, w: number, h: number): void {
+  const look = SHAPED[difficulty];
+  const band = h * 0.7;
+  c.fillStyle = LOOK.day.snow;
+  c.fillRect(0, 0, w, h);
+  c.lineCap = "round";
+  c.strokeStyle = look.color;
+  c.lineWidth = band * look.width;
+  c.setLineDash(look.dash.map((d) => d * band));
+  c.beginPath();
+  c.moveTo(band / 2, h / 2);
+  c.lineTo(w - band / 2, h / 2);
+  c.stroke();
+}
 
 const PISTE_W = 4.5;
 const ROAD_MIN: Record<string, number> = { main: 3.2, street: 2.4, service: 1.6, path: 1 };
@@ -597,7 +627,7 @@ export function drawMe(c: CanvasRenderingContext2D, x: number, y: number, yaw: n
   c.restore();
 }
 
-export function drawTarget(c: CanvasRenderingContext2D, x: number, y: number, color: string, r: number, t: number): void {
+export function drawTarget(c: CanvasRenderingContext2D, x: number, y: number, color: string, r: number, t: number, kind = "quest"): void {
   const p = (t * 1.2) % 1;
   c.beginPath();
   c.arc(x, y, r * (1 + p * 1.6), 0, TAU);
@@ -616,8 +646,9 @@ export function drawTarget(c: CanvasRenderingContext2D, x: number, y: number, co
   c.lineWidth = Math.max(1, r * 0.22);
   c.fill();
   c.stroke();
+  const hole = markShape(kind);
   c.beginPath();
-  c.arc(x, y - r * 1.7, r * 0.3, 0, TAU);
+  traceShape(c, hole, x, y - r * 1.7, r * (hole === "circle" ? 0.3 : 0.42));
   c.fillStyle = PAL.ink;
   c.fill();
 }
@@ -648,7 +679,8 @@ export function haloText(c: CanvasRenderingContext2D, text: string, x: number, y
 }
 
 export function pisteBadge(c: CanvasRenderingContext2D, text: string, w: number, x: number, y: number, diff: Difficulty, h: number): void {
-  const bw = w + h * 0.6;
+  const mark = prefs.shapes ? h * 0.75 : 0;
+  const bw = w + h * 0.6 + mark;
   c.fillStyle = runLook(diff).color;
   c.strokeStyle = "#fff";
   c.lineWidth = Math.max(1, h * 0.12);
@@ -657,5 +689,9 @@ export function pisteBadge(c: CanvasRenderingContext2D, text: string, w: number,
   c.fill();
   c.stroke();
   c.fillStyle = "#fff";
-  c.fillText(text, x, y + h * 0.06);
+  c.fillText(text, x + mark / 2, y + h * 0.06);
+  if (!mark) return;
+  c.beginPath();
+  traceShape(c, (RUN_SHAPE[diff] ?? RUN_SHAPE.unknown).shape, x - bw / 2 + h * 0.6, y, h * 0.27);
+  c.fill();
 }

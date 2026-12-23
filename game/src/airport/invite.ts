@@ -26,7 +26,7 @@ export function showInvite(parent: HTMLElement, fly: () => void, later: () => vo
   el.className = "air-invite";
   el.innerHTML = `<div class="card">
   <h2>Fly in to Kittilä airport</h2>
-  <p>Every trip to Levi starts here. Wait at belt 1 for a bag that never comes, file the report, then take the bus to your hotel. A few minutes, once. Your progress stays as it is.</p>
+  <p>Wait for a bag that never comes, then take the bus to your hotel. A few minutes, once. Your progress stays as it is.</p>
   <div class="row">
     <button class="btn" data-a="later">Not now</button>
     <button class="btn primary" data-a="fly">Fly in</button>

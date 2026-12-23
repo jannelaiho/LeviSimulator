@@ -416,7 +416,7 @@ export class TourBus {
       c.v = 0;
       c.hold = 4;
       this.stats.hits++;
-      this.o.say("The coach driver looks at you over his glasses. For a long time.", c.x, c.y + 3.4, c.z);
+      this.o.say("The coach driver looks at you for a long time.", c.x, c.y + 3.4, c.z);
     }
     this.propOf = run;
     if (dt > 0) {

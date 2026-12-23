@@ -67,7 +67,7 @@ export default defineFeature("today", {
       const s = ctx.state().player;
       const d = Math.hypot(p.x - s.x, p.z - s.z);
       if (d < HERE_M) return "close by";
-      return d < 1000 ? `${Math.round(d / 10) * 10} m away` : `${(d / 1000).toFixed(1)} km away`;
+      return d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`;
     };
 
     function model(): TodayModel {

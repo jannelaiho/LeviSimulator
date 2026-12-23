@@ -11,9 +11,9 @@ export function clubsClosed(s: SimState): boolean {
 }
 
 const HOME_LINES = [
-  "The lights are on, the music is off and a broom is sweeping towards your feet. Out you go.",
-  "The bouncer says one word: valomerkki. Everybody shuffles out into the snow, you included.",
-  "The DJ has already gone home. The staff walk the last of you to the door, politely and quickly.",
+  "A broom is sweeping towards your feet. Out you go.",
+  "The bouncer says one word: valomerkki.",
+  "The staff walk you to the door, politely and quickly.",
 ];
 
 const FIGHT_QUIET_S = 3;
@@ -49,5 +49,5 @@ export function tickClosing(s: SimState, w: SimWorld): void {
   p.vx = p.vy = p.vz = p.speed = 0;
   s.interior = null;
   if (s.brawl) s.brawl.swing = null;
-  toast(s, `${v.name} closes. ${pick(s, HOME_LINES)}${jacket ? " Somebody hands you your jacket at the door." : ""}`, "info");
+  toast(s, `${v.name} closes. ${pick(s, HOME_LINES)}${jacket ? " You get your jacket at the door." : ""}`, "info");
 }

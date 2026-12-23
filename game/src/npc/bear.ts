@@ -120,11 +120,7 @@ const Q = new THREE.Quaternion();
 const SIZE = new THREE.Vector3();
 const POSE = newBeastPose();
 const MOOD: BearMood = { phase: 0, v: 0, time: 0, seed: 0, headPitch: 0, headYaw: 0, rear: 0, sit: 0, roll: 0, kicking: false, swipe: -1 };
-const SWIPE_LINES = [
-  "The bear swats you into the snow, like a mosquito that talked back.",
-  "One swipe. You are now horizontal. Stay that way, it's a good look on you.",
-  "The bear explains its position with one paw. You are persuaded.",
-];
+const SWIPE_LINES = ["The bear swats you into the snow like a mosquito.", "One swipe. You are now horizontal.", "The bear explains its position with one paw."];
 
 export class Bears {
   readonly group = new THREE.Group();

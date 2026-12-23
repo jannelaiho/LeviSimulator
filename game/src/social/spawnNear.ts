@@ -72,8 +72,8 @@ export class SpawnNear {
       near.r.disabled = off;
       near.lab.style.opacity = off ? "0.45" : "";
       near.lab.style.cursor = off ? "default" : "pointer";
-      near.t.textContent = off ? "Near players (play online first)" : "Near players";
-      near.lab.title = off ? "Needs Play online" : "Start next to someone in the room (you pick once you're in)";
+      near.t.textContent = off ? "Near players (online only)" : "Near players";
+      near.lab.title = off ? "Needs Play online" : "Start next to someone in the room";
       left.r.checked = off || !prefs.spawnNear;
       near.r.checked = !off && prefs.spawnNear;
     };

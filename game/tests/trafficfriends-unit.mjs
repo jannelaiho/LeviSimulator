@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { build } from "./helpers/build.mjs";
+import { mountFeature } from "./helpers/featureCtx.mjs";
 
 installBrowserStubs();
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -10,6 +11,13 @@ const out = await build({
 export { Vehicles } from "./src/npc/vehicles.ts";
 export { Fleet, TRIP } from "./src/npc/trafficFleet.ts";
 export { RoadNet } from "./src/npc/roads.ts";
+export { default as trafficShare } from "./src/trafficshare/trafficShare.feature.ts";
+export { worldMinutes } from "./src/net/worldMinutes.ts";
+export { eventOfDay, RAMP } from "./src/weather/events.ts";
+export { TIME_SCALE } from "./src/sim/timeScale.ts";
+export { wx } from "./src/weather/runtime.ts";
+export { seasonAt } from "./src/season/calendar.ts";
+export { sunDay } from "./src/season/sunDay.ts";
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -17,6 +25,7 @@ export { RoadNet } from "./src/npc/roads.ts";
   bundle: true,
   format: "esm",
   platform: "node",
+  loader: { ".glsl": "text", ".css": "text" },
   write: false,
   logLevel: "silent",
   define: { "import.meta.env": '{"DEV":false}' },
@@ -177,6 +186,44 @@ const player = (world, px, pz, clock) => {
   );
   const [most, nearly] = [share(alone, 0.75), share(alone, 0.9)];
   ok(most < 2.5 && nearly < 4, `without queues ${most.toFixed(1)} m or less, and nine in ten ${nearly.toFixed(1)} m`);
+}
+
+{
+  const roads = JSON.parse(readFileSync(`${ROOT}public/world/features.json`, "utf8")).roads;
+  const world = worldOf(roads);
+  const secondsAt = (minutes) => (minutes - M.worldMinutes(0)) / M.TIME_SCALE;
+  // a season with blizzards, on whatever date this runs
+  M.wx.season = M.seasonAt(T0 * 1000);
+  M.sunDay.sun = null;
+  const firstDay = Math.floor(M.worldMinutes(T0 * 1000) / 1440) + 1;
+  const storms = Array.from({ length: 200 }, (_, k) => M.eventOfDay(firstDay + k, M.wx.season.id)).filter((e) => e?.kind === "blizzard");
+  const moments = {
+    "as a blizzard begins": secondsAt(storms[0].start + M.RAMP / 2),
+    "as a blizzard ends": secondsAt(storms[0].end),
+    "at five in the morning": secondsAt((firstDay - 1) * 1440 + 5 * 60),
+  };
+  for (const [name, joinedAt] of Object.entries(moments)) {
+    let t = joinedAt - 60;
+    const join = () => {
+      const p = player(world, -1450, -2200, null);
+      const state = { player: { x: -1450, z: -2200 }, clockShared: true };
+      const net = { client: { isOnline: true }, remotes: { serverNow: () => t * 1000, clockKnown: () => true, map: new Map() } };
+      mountFeature(M.trafficShare, state, { own: { npcs: { traffic: p.traffic } }, handles: { net } });
+      return () => {
+        state.time = M.worldMinutes(t * 1000);
+        p.step();
+        return p.traffic.fleet.slots;
+      };
+    };
+    const early = join();
+    early();
+    t = joinedAt;
+    const late = join();
+    const was = early();
+    const now = late();
+    const differ = was.filter((sl, k) => sl.on !== now[k].on || (sl.on && Math.abs(sl.vs - now[k].vs) > 1e-9));
+    ok(differ.length === 0, `a friend who joins ${name} has the same cars at the same speeds (${differ.length} of ${was.length} differ)`);
+  }
 }
 
 process.exit(bad ? 1 : 0);

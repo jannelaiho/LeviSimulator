@@ -4,7 +4,7 @@ import { Repeat } from "../../../game/src/audio/repeat";
 import { defineFeature } from "../../../game/src/features/context";
 import { Claim } from "../../../game/src/events/done";
 import { notify } from "../../../game/src/ui/notif";
-import { registerAction } from "../../../game/src/player/actions";
+import { registerPhoto } from "../../../game/src/player/photoAction";
 import { VILLAGE_SQUARE } from "../../../game/src/sim/hopSpots";
 import { makeUfo } from "../../../game/src/ufo/model";
 import { canFrame, PHOTO_RANGE, ufoAt, ufoDrift, type Sighting } from "../../../game/src/ufo/rules";
@@ -205,25 +205,22 @@ export default defineFeature("ufo", {
       const time = f.state.time + (net.client.isOnline ? worldClock.dayShift * 1440 : 0);
       ufo.update(time, f.clock, p.x, p.z, f.playing && !f.paused, f.dt, events.holdSurprises());
     });
-    // at the wheel the seat action holds E, so the driver's photo ranks above it (as the Yeti's does)
-    for (const [id, priority, driving] of [
-      ["ufo.photo", 735, false],
-      ["ufo.photo.drive", 955, true],
-    ] as const)
-      registerAction({
-        id,
-        key: "E",
-        priority,
-        label: (s) => ((s.player.mode === "drive") === driving && !s.interior && ufo.canPhoto() ? "Take a photo" : null),
-        run: () => {
-          if (!ufo.canPhoto()) return false;
+    registerPhoto(
+      {
+        id: "ufo.photo",
+        priority: 735,
+        wheelPriority: 955,
+        offered: (s) => !s.interior && ufo.canPhoto(),
+        take: () => {
           ufo.markPhotographed();
           deed(ctx.state(), "ufo");
           ctx.push({ type: "crime", cmd: { a: "gain", amount: REWARD, text: PHOTO_LINE, kind: "good" } });
           phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
         },
         at: () => (ufo.canPhoto() ? { x: ufo.rig.root.position.x, z: ufo.rig.root.position.z, y: ufo.rig.root.position.y } : null),
-      });
+      },
+      ctx.drive,
+    );
     ctx.debug("ufo", ufo);
     ctx.onDispose(() => ctx.scene.remove(ufo.rig.root));
     return ufo;

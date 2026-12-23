@@ -2,13 +2,16 @@ import * as THREE from "three";
 import type { Path } from "../events/path";
 import { dogSledGeo } from "../../../places/levi/content/tours/models";
 import { BeastBatch } from "../npc/beast/batch";
+import { bendInto, teamBend } from "../npc/beast/bend";
 import { newDogPose, solveDog } from "../npc/beast/dogSolve";
 import { huskyCoat, huskyPose, huskySize, huskyStride, huskyWears, newDogMood } from "../npc/beast/husky";
-import { dogAtDist, TEAM_SIZE } from "./sim";
+import { dogAtDist, dogTurn, TEAM_SIZE } from "./sim";
 
 const DOG_POSE = newDogPose();
 const DOG_MOOD = newDogMood();
 const SEE = 450;
+/** A road has corners, so a neck needs about this many metres to follow one. */
+const BEND_M = 1.2;
 
 export class HuskyRunView {
   readonly group = new THREE.Group();
@@ -17,6 +20,7 @@ export class HuskyRunView {
   private readonly o = new THREE.Object3D();
   private strides = 0;
   private lastDist = 0;
+  private readonly bends = new Float32Array(TEAM_SIZE);
   private readonly at = [0, 0, 0, 0];
   private readonly tail = [0, 0, 0, 0];
   private readonly mats: THREE.Material[];
@@ -58,11 +62,12 @@ export class HuskyRunView {
       mood.seed = seed;
       mood.sit = i % 3 === 1 ? sit : 0;
       mood.down = i % 3 === 1 ? 0 : sit;
+      this.bends[i] += (teamBend(dogTurn(road, stop, dist, i), mood.v) - this.bends[i]) * Math.min(1, Math.abs(step) / BEND_M);
       this.o.position.set(a[0], this.heightAt(a[0], a[1]), a[1]);
       this.o.rotation.set(0, Math.atan2(-a[2], -a[3]) + (sit > 0 ? Math.sin(seed * 5) * 0.4 : 0), 0);
       this.o.scale.setScalar(huskySize(i));
       this.o.updateMatrix();
-      this.dogs.add(this.o.matrix, huskyPose(DOG_POSE, mood), huskyCoat(i), huskyWears(i, true, true), level);
+      this.dogs.add(this.o.matrix, bendInto(huskyPose(DOG_POSE, mood), this.bends[i] * (1 - sit)), huskyCoat(i), huskyWears(i, true, true), level);
     }
     this.dogs.end();
     const b = this.tail;

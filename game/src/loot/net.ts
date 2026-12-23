@@ -118,7 +118,8 @@ export class LootNet {
       while (this.queue.length && this.queue[0].until < t) this.queue.shift();
       const q = this.queue.shift();
       if (!q) break;
-      if (!this.net.sendCatchUp(q.op, LOOT_QID, q.data)) {
+      const catchingUp = q.op === "join" || q.op === "roster";
+      if (!(catchingUp ? this.net.sendCatchUp(q.op, LOOT_QID, q.data) : this.net.sendQuest(q.op, LOOT_QID, q.data))) {
         this.queue.unshift(q);
         break;
       }

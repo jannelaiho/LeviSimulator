@@ -128,4 +128,14 @@ const assertServerTakes = (sent) => {
   }
   assert.equal(replies(), 1, "a refused answer about the meeting is sent again, once");
 }
+{
+  const { net, sent } = online();
+  const loot = new M.LootNet(net);
+  loot.flush(1, 0);
+  clock += 4000;
+  while (net.sendCatchUp("mark", "a", []));
+  loot.event(3, [1, 2]);
+  loot.flush(1, 0);
+  assert.equal(sent.at(-1).qid, "loot", "a thing the player picks up is told at once, also while catching up");
+}
 console.log("catchup-unit: ok");

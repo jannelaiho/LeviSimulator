@@ -1876,7 +1876,7 @@ export class Pedestrians {
     const gsc = p.look?.scale ?? 1;
     const g = (p.gait ??= newGait(p.phase));
     // (shoves / separation make a few quick steps, never a sprint: speed capped)
-    if (c.dt > 0) gaitTrack(g, p.x / gsc, p.z / gsc, p.yaw, c.dt, 0, 2.2);
+    if (c.dt > 0) gaitTrack(g, p.x / gsc, p.z / gsc, p.yaw, c.dt, 0, 2.2, p.y / gsc);
     if (lod >= 2) idlePose(pose, c.time, 0, p.seed);
     else locoPose(pose, g, c.time, p.guide ? 0 : dr > 0 ? 1 : 0, p.seed);
     if (dr > 0) drunkOverlay(pose, dr * (p.conga ? 0.4 : 1), c.time, p.seed);

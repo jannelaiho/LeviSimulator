@@ -1,14 +1,19 @@
 import { build } from "./helpers/build.mjs";
+import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
+
+installBrowserStubs({ storage: memStorage() });
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/liftStall/rules.ts"; export { Recorder, replay } from "./src/sim/replay.ts"; export { step } from "./src/sim/index.ts"; export { newState, serialize, TICK } from "./src/sim/state.ts"; export { wx } from "./src/weather/state.ts";`,
+    contents: `export * from "./src/liftStall/rules.ts"; export { Recorder, replay } from "./src/sim/replay.ts"; export { step } from "./src/sim/index.ts"; export { newState, serialize, TICK } from "./src/sim/state.ts"; export { wx } from "./src/weather/state.ts"; export { LiftRiders } from "./src/npc/riders.ts"; export * from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
   bundle: true,
   format: "esm",
   platform: "neutral",
+  mainFields: ["module", "main"],
+  loader: { ".glsl": "text", ".css": "text" },
   write: false,
   logLevel: "silent",
 });
@@ -86,5 +91,41 @@ ok(
 const tape = rec.finish();
 ok(M.replay(tape, world).ok, "a recorded ride with a stop replays without diverging");
 ok(!M.replay({ ...tape, frames: tape.frames.map(({ sync, ...f }) => f) }, world).ok, "without the recorded stop the same ride parts");
+
+const chairs = (alongs, side = 3) => {
+  const mesh = new M.InstancedMesh(new M.BufferGeometry(), new M.MeshBasicMaterial(), alongs.length);
+  mesh.name = "lift-carrier-chair";
+  mesh.instanceMatrix.setUsage(M.DynamicDrawUsage);
+  alongs.forEach((z, i) => mesh.setMatrixAt(i, new M.Matrix4().makeTranslation(side, 10, z)));
+  mesh.userData.up = new Uint8Array(alongs.length).fill(1);
+  const lifts = new M.Group();
+  lifts.name = "lifts";
+  lifts.add(mesh);
+  const scene = new M.Group().add(lifts);
+  return { mesh, riders: new M.LiftRiders(scene, { heightAt: () => 0 }, 1) };
+};
+const drawnAt = (riders) => {
+  const seats = [];
+  riders.render({
+    cam: { x: 0, y: 5, z: 0 },
+    hour: 12,
+    time: 0,
+    dt: 0,
+    budget: 1,
+    frustum: { intersectsSphere: () => true },
+    batch: { add: (x, y, z) => seats.push(z) },
+  });
+  return seats.length;
+};
+const line = chairs([-20, 2, 24, 46]);
+const taken = line.riders.takeSeat(0, 0, 0, 1, 60);
+ok(taken.z > 23 && taken.z < 25 && taken.y < 8 && taken.yaw === 0, "the frightened rider sits in the next chair up the line, not in the player's own");
+const held = drawnAt(line.riders);
+taken.giveBack();
+ok(drawnAt(line.riders) === held + 1, "the lift leaves the taken rider to the feature and draws them again when given back");
+line.mesh.userData.up[2] = 0;
+ok(line.riders.takeSeat(0, 0, 0, 1, 60).z > 45, "a chair on its way down is not taken");
+ok(chairs([-10, 1]).riders.takeSeat(0, 0, 0, 1, 60).z < -9, "with no chair ahead the one behind is taken");
+ok(chairs([24], 40).riders.takeSeat(0, 0, 0, 1, 60) === null, "a chair of another lift is not taken");
 
 process.exit(bad ? 1 : 0);

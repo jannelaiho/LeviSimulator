@@ -20,6 +20,8 @@ const out = await build({
       export { startDare, breathe } from "./src/avanto/dare.ts";
       export { applyShotSkiCommand, fairOff, outcomeOf, GO_T } from "./src/sim/shotski.ts";
       export { audio } from "./src/audio/index.ts";
+      export { IceFishing } from "../places/levi/content/minigames/iceFishing.ts";
+      export { applyMinigameCommand } from "./src/sim/minigames.ts";
       export { reportScore } from "./src/scores/report.ts";
       export { Scores } from "./src/scores/index.ts";
     `,
@@ -201,5 +203,47 @@ m.reportScore("town.karaoke", 900, "t", true);
 check(!pb["town.karaoke"], "a relaxed result stays out of the records");
 m.reportScore("town.karaoke", 500, "t");
 check(pb["town.karaoke"]?.v === 500, "any other is kept");
+
+const fish = Object.create(m.IceFishing.prototype);
+Object.assign(fish, {
+  c: { getState: () => ({ stats: {}, record: { distanceSkied: 0 }, player: { mode: "walk" } }) },
+  updateWorld() {},
+  place3D() {},
+  draw() {},
+  startJig() {
+    this.phase = "jig";
+  },
+  attraction: 100,
+  depth: 6,
+  giantOdds: 0,
+});
+/** how long the rod dips, then how long the line holds when it is only reeled in */
+const bite = () => {
+  const s = { player: { mode: "walk" } };
+  Object.assign(fish, { phase: "jig", nibbleT: 0, eventT: 0, forceBiteNext: true });
+  let dip = 0;
+  for (; dip === 0 || fish.phase === "bite"; dip += 0.02) fish.update(0.02, s);
+  Object.assign(fish, { phase: "bite" });
+  fish.strike();
+  Object.assign(fish.hooked, { kg: 8, junk: null });
+  Object.assign(fish.fight, { surgeCd: 1e9 });
+  fish.reeling = true;
+  let held = 0;
+  for (; fish.phase === "reel" && held < 60; held += 0.02) fish.update(0.02, s);
+  return [dip, held];
+};
+relaxed(false);
+const [dip, held] = bite();
+relaxed(true);
+const [dip2, held2] = bite();
+check(Math.abs(dip2 / dip - 2) < 0.1, `a fish waits ${dip2.toFixed(2)} s for the strike, not ${dip.toFixed(2)}`);
+check(Math.abs(held2 / held - 2) < 0.1, "and pulls half as hard on the line");
+relaxed(false);
+const land = (relaxed) => {
+  const s = { minigames: { pilkki: true, auger: true, cooler: [], caught: 0, best: {} }, stats: { fun: 0 }, events: [] };
+  m.applyMinigameCommand(s, { a: "catch", sp: "ahven", kg: 1, relaxed });
+  return !!pb["fish.big"];
+};
+check(!land(true) && land(false), "a fish landed that way is no record");
 
 process.exit(bad ? 1 : 0);

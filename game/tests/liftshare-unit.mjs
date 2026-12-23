@@ -1,5 +1,6 @@
 import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
+import { anything, mountFeature } from "./helpers/featureCtx.mjs";
 import { questNet } from "./helpers/questNet.mjs";
 
 installBrowserStubs();
@@ -70,23 +71,21 @@ const player = (id, { online = true, old = false, time = 100 } = {}) => {
     collide: (at) => at.x > 1 && at.x < 2.5 && p.walled,
     isOnRoad: (x, z) => p.road(x, z),
   };
-  const ctx = {
+  const own = {
     scene: new M.Scene(),
     simWorld,
-    world: { stallLift: (l, on) => (on ? stalled.add(l) : stalled.delete(l)), heightAt: () => 0 },
-    npcs: { bubbles: { say: noop }, extras: [], riders: { takeSeat: () => null } },
-    get: () => p.net,
+    world: anything({ stallLift: (l, on) => (on ? stalled.add(l) : stalled.delete(l)), heightAt: () => 0 }),
+    npcs: anything({ bubbles: { say: noop }, extras: [], riders: { takeSeat: () => null } }),
     state: () => state,
     onFrame: (_phase, fn) => hooks.onFrame.push(fn),
     onTick: (phase, fn) => hooks.onTick.push([phase, fn]),
-    onDispose: noop,
     toast: (t) => p.toasts.push(t),
     push: (c) => p.paid.push(c.cmd.amount),
-    debug: noop,
   };
-  p.stall = M.liftStall.mount(ctx);
+  const mount = (feature) => mountFeature(feature, state, { own, handles: { net: p.net } }).handle;
+  p.stall = mount(M.liftStall);
   p.talk = M.actionById("liftStall.talk");
-  M.liftTop.mount(ctx);
+  mount(M.liftTop);
   room.push(p);
   for (const fn of hooks.onFrame) fn({ dt: 0, playing: true, paused: false, state });
   return p;

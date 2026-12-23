@@ -204,7 +204,7 @@ function barStage(c: BarCtx): void {
   const { l, W, D, pub, kara, h, sw, sx0, sz1, scx } = c;
   l.platforms.push({ x0: sx0, z0: -D / 2, x1: W / 2, z1: sz1, h: 0.35 });
   l.prop("stage", scx, (-D / 2 + sz1) / 2, { w: W / 2 - sx0, d: sz1 + D / 2, h: 0.35 });
-  l.prop("micStand", scx, sz1 - 0.8, { y: 0.35 });
+  l.prop("micStand", scx, sz1 - 0.8, { y: 0.35, s: "empty" });
   l.prop("speaker", sx0 + 0.4, -D / 2 + 0.45, { y: 0.35, yaw: PI });
   l.prop("speaker", W / 2 - 0.4, -D / 2 + 0.45, { y: 0.35, yaw: PI });
   if (kara) {
@@ -429,7 +429,7 @@ function club(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
   l.solid(0, -D / 2 + 1.1, 5.2, 2.2);
   l.prop("djBooth", 0, -D / 2 + 1.1, { w: 5.2, d: 2.2 });
   l.prop("ledWall", 0, -D / 2 + 0.06, { y: 1.0, w: 6.5, h: 2.8 });
-  l.spot(0, -D / 2 + 1.0, PI, "dj", 0, "DJ", { y: 0.5, outfit: "dark" });
+  l.spot(0, -D / 2 + 1.0, PI, "dj", 0, "DJ", { deck: { ahead: 0.8, up: 1.03 }, y: 0.5, outfit: "dark" });
   l.point("dj", 0, -D / 2 + 2.8, 1.2, "Request a song from the DJ");
   for (const s of [-1, 1]) l.prop("speaker", s * 3.5, -D / 2 + 0.5, { h: 2.0, yaw: PI });
 

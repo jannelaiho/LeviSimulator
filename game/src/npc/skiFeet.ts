@@ -101,8 +101,19 @@ export function riseAcross(heightAt: (x: number, z: number) => number, x: number
   return Math.atan(heightAt(x + rx, z + rz) - heightAt(x - rx, z - rz));
 }
 
+/** How sharply the snow must break under somebody, in radians, before their skis stay on what lies behind the edge, and when they do so fully. */
+const EDGE_FROM = 0.25;
+const EDGE_FULL = 0.6;
+
+/** How the snow rises ahead of somebody who looks along `yaw`, in radians. Over a sharp edge a ski is stiff: it keeps the angle of the snow behind until they are past it. */
 export function riseAhead(heightAt: (x: number, z: number) => number, x: number, z: number, yaw: number): number {
   const fx = -Math.sin(yaw),
     fz = -Math.cos(yaw);
-  return Math.atan2(heightAt(x + fx, z + fz) - heightAt(x - fx, z - fz), 2);
+  const here = heightAt(x, z),
+    front = heightAt(x + fx, z + fz),
+    rear = heightAt(x - fx, z - fz);
+  const behind = Math.atan(here - rear),
+    whole = Math.atan2(front - rear, 2);
+  const edge = clamp((behind - Math.atan(front - here) - EDGE_FROM) / (EDGE_FULL - EDGE_FROM), 0, 1);
+  return whole + (behind - whole) * edge;
 }

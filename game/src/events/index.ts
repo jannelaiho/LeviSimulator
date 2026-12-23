@@ -924,7 +924,7 @@ export class EventSystem {
         if (d < NEAR + 200) return (this.derby(h, now, live), true);
         break;
       case "karaoke":
-        if (d < NEAR && !indoors) return (this.karaokeDoor(h, px, pz, now), true);
+        if (d < NEAR && !indoors) return (this.karaokeDoor(h, now), true);
         break;
       case "sculpture":
         return this.sculptures(h, now, this.camPos);
@@ -1855,7 +1855,8 @@ export class EventSystem {
     this.actors.set(drv, x - fx * 0.3, y + 0.45, z - fz * 0.3, yaw, "sit");
   }
 
-  private karaokeDoor(h: Happening, x: number, z: number, now: number): void {
+  private karaokeDoor(h: Happening, now: number): void {
+    const [x, z] = this.P.karaoke!.crowd;
     for (let i = 0; i < 5; i++) {
       const a = this.actors.get(`${h.id}:smk${i}`, "street", "partier");
       a.drunk = 0.3 + (i % 2) * 0.3;

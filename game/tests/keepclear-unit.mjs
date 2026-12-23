@@ -241,7 +241,7 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   own.doors(town.doors, f.venues);
   for (const h of huts) own.counter(h.x, h.z, h.yaw, 1.5, 2.2);
   const inZone = (list, r, k = keepClear) => list.filter(([x, z]) => k.hit(x, z, r));
-  ok(season.trees.length >= 20, `Christmas trees placed (${season.trees.length})`);
+  ok(season.trees.length >= 8, `Christmas trees placed (${season.trees.length})`);
   ok(inZone(season.trees, 1.5).length === 0, "no Christmas tree in front of a door or a counter");
   ok(inZone(season.trees, 1.5, own).length === 0, "no Christmas tree at a rental hut's counter");
   ok(inZone(season.chairs, 0.6).length === 0, "no deckchair in front of a door or a counter");

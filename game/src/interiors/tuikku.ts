@@ -394,8 +394,8 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
     b.push(p.x, 0, p.z, p.yaw);
     const n = Math.max(1, Math.round(w / 1.2));
     for (let k = 0; k <= n; k++) b.box(-w / 2 + (k * w) / n, y, 0, 0.09, h, 0.16, DARK);
-    b.box(0, y - 0.06, 0.05, w + 0.1, 0.06, 0.38, OAK);
-    b.box(0, y + h - 0.02, 0, w + 0.1, 0.14, 0.2, DARK);
+    b.box(0, y - 0.06, 0.05, w + 0.11, 0.06, 0.38, OAK);
+    b.box(0, y + h - 0.025, 0, w + 0.1, 0.14, 0.2, DARK);
     b.box(0, y + h * 0.82, -0.01, w, 0.04, 0.05, DARK);
     for (let k = 0; k < n; k++) {
       const x = -w / 2 + ((k + 0.5) * w) / n;
@@ -520,7 +520,7 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
     const w = p.w ?? 1.4,
       d = p.d ?? 2.2;
     b.box(p.x, -0.02, p.z, w + 0.2, 0.03, d + 0.2, DARK);
-    for (let k = 0; k < 6; k++) b.box(p.x, -0.01, p.z - d / 2 + 0.2 + (k * (d - 0.4)) / 6, w - 0.1, 0.02, 0.3, shade("#6d4a2e", 1 - k * 0.13));
+    for (let k = 0; k < 6; k++) b.box(p.x, -0.005, p.z - d / 2 + 0.2 + (k * (d - 0.4)) / 6, w - 0.1, 0.02, 0.3, shade("#6d4a2e", 1 - k * 0.13));
     for (const s of [-1, 1]) {
       b.box(p.x + s * (w / 2 + 0.05), 0, p.z, 0.05, 1.0, d, OAK);
       b.box(p.x + s * (w / 2 + 0.05), 0.95, p.z, 0.08, 0.06, d + 0.05, DARK);

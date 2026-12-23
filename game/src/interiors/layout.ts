@@ -669,7 +669,7 @@ function fastfood(inp: LayoutInput, r: Rand, seed: number, W: number, D: number,
   l.prop("grill", gx, -D / 2 + 0.45, { w: gw, yaw: FACE.south });
   if (pizza) l.prop("pizzaOven", cx0 + 0.6, -D / 2 + 0.7, { yaw: FACE.south });
   l.prop("menuBoard", cmid, -D / 2 + 0.07, {
-    y: 2.3,
+    y: 2.26,
     yaw: FACE.south,
     w: Math.min(2.8, cx1 - cx0 - 0.4),
     h: 0.85,
@@ -935,7 +935,7 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
     oz0 = -4.5,
     oz1 = 5.5;
   l.room("Avanto", ox0, oz0, ox1, oz1, 30, "#e8f0f6", "#fff", "#fff", YARD, { outdoor: true });
-  l.prop("deck", -W / 2 - 1.5, 1.2, { w: 3.0, d: 2.2 });
+  l.prop("deck", -W / 2 - 1.51, 1.2, { w: 3.0, d: 2.2 });
   const hx = ox0 + 4.0,
     hz = 0.5;
   l.prop("iceHole", hx, hz, { w: 2.2, d: 1.6 });

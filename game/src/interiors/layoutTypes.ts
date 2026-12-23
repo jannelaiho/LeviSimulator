@@ -80,7 +80,6 @@ export type PointKind =
   | "minibar"
   | "dryer"
   | "window"
-  | "vip"
   | "rack"
   | "boots"
   | "salmiakki"

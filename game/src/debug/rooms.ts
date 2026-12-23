@@ -94,7 +94,11 @@ function layoutOf({ room, kind }: RoomShot): InteriorLayout {
   return makeLayout({ id: room, kind: v.kind, name: v.name, area, own: venueHasTag(room, "playerHotel") });
 }
 
-function draw(shot: RoomShot) {
+/** Where the step in from the door faces a bare wall: from the corner by the table to the stove. */
+const HUT_VIEW: { from: Vec; to: Vec } = { from: [-1.9, 1.9, 1.5], to: [1.2, 0.6, -1] };
+
+function draw(asked: RoomShot) {
+  const shot = asked.room.startsWith("hut") && !asked.from && !asked.to ? { ...asked, ...HUT_VIEW } : asked;
   const t = shot.t ?? 1.2;
   holdStill(t);
   if (shot.gfx && shot.gfx !== quality.tier) quality.set(shot.gfx);

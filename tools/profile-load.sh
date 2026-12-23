@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 # One-command page-load profile: builds an unminified copy of the game, serves it, records a CPU profile from
-# navigation to the title screen and prints the inclusive and self times under loadWorld.
+# navigation to the first full picture behind the title, prints when that was, and prints the inclusive and self times under loadWorld.
 #
 #   tools/profile-load.sh [--tier high|medium|low] [--root loadWorld] [--top 25] [--out profile.cpuprofile]   (a relative --out is relative to game/)
 #

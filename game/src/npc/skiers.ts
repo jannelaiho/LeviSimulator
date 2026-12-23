@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import type { Brawl } from "./fight";
-import { BOARD_STANCE_YAW, boardOnShoulder, boardPose, crashPose, idlePose, skiPose, stridePhase, walkPose } from "./anim";
+import { BOARD_STANCE_YAW, boardUnderArm, boardPose, crashPose, idlePose, skiPose, skisOnShoulder, stridePhase, walkPose } from "./anim";
 import type { QueueLeaver } from "./boarding";
 import { lodFor, slopeLife, spawnHidden, tierDt, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
@@ -1928,8 +1928,8 @@ export class Skiers {
         sk.fa = null;
         if (sk.out === 3 && sk.v > 0.1) walkPose(pose, sk.wph, sk.v / (sk.look.scale || 1));
         else idlePose(pose, c.time, 3, sk.seed);
-        if (sk.board) boardOnShoulder(pose);
-        else pose.skis = 2;
+        if (sk.board) boardUnderArm(pose);
+        else skisOnShoulder(pose);
       } else if (sk.board) {
         sk.fa = null;
         boardPose(pose, sk.v > 1 ? Math.cos(sk.phase) : 0, sk.slope, c.time, sk.seed);
@@ -1963,8 +1963,8 @@ export class Skiers {
         }
         if (m.tx !== undefined) {
           walkPose(pose, c.time * 4 + m.seed, 1.1 / (m.look.scale || 1));
-          if (m.board) boardOnShoulder(pose);
-          else pose.skis = 2;
+          if (m.board) boardUnderArm(pose);
+          else skisOnShoulder(pose);
           c.batch.add(m.x, m.y, m.z, m.yaw, pose, m.look, lod);
           continue;
         }
@@ -1993,7 +1993,7 @@ export class Skiers {
         }
         if (m.board) {
           idlePose(pose, c.time, 2, m.seed);
-          boardOnShoulder(pose);
+          boardUnderArm(pose);
           pose.rootY = 0.05;
           c.batch.add(m.x, m.y, m.z, m.yaw + 0.9, pose, m.look, lod);
           continue;

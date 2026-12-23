@@ -115,6 +115,12 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   if (walking > 0) walk(s, p, walking, 1 - armsBusy);
   if (standing > 0) stand(s, p, standing, time, seed);
   if (skiing) ski(s, p, time, seed);
+  if (src.skis === 2 || src.boardCarry) {
+    p.shR = src.shR;
+    p.elbowR = src.elbowR;
+    p.armOutR = src.armOutR;
+    p.twistR = src.twistR;
+  }
   return s;
 }
 

@@ -2,7 +2,7 @@ import { newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose, type 
 import { armsAt } from "./arms";
 import { HIP_H, LEG, SHIN, THIGH } from "./skeleton";
 import { smooth, clamp01 } from "../math.ts";
-export { BOARD_SKID_EDGE, BOARD_SKID_YAW, BOARD_STANCE_YAW, boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
+export { BOARD_SKID_EDGE, BOARD_SKID_YAW, BOARD_STANCE_YAW, boardUnderArm, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
 
 const TH = THIGH,
   SH = SHIN;

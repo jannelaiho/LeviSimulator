@@ -12,7 +12,7 @@ import {
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
   buttPose,
-  boardOnShoulder,
+  boardUnderArm,
   boardPose,
   crashPose,
   drunkOverlay,
@@ -809,7 +809,7 @@ export class RemotePlayer {
     jumpPose(tp, this.gt);
     this.gY = y;
     if (hasSkis) {
-      if (flags & F.board) boardOnShoulder(tp);
+      if (flags & F.board) boardUnderArm(tp);
       else skisOnShoulder(tp);
     }
     drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);

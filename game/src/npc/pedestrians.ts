@@ -3,7 +3,7 @@ import { venueHasTag } from "../place/venues";
 import * as THREE from "three";
 import { artValue } from "../art/hooks";
 import type { RoadKind, VenueData, World } from "../types";
-import { IDLE_WARM_HANDS, crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim";
+import { IDLE_WARM_HANDS, crashPose, idlePose, skisOnShoulder, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim";
 import { isApres, isNightlife, lodFor, spawnHidden, streetLife, tierDt, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common";
 import type { Brawl } from "./fight";
 import { bareLook, makeLook, type Outfit } from "./look";
@@ -1900,10 +1900,7 @@ export class Pedestrians {
       pose.elbowR = 0.15;
       pose.armOutR = 0.1;
     } else if (p.carry) {
-      pose.skis = 2;
-      pose.shR = 0.35;
-      pose.elbowR = 2.2;
-      pose.armOutR = 0.25;
+      skisOnShoulder(pose);
     } else if (p.sled) {
       pose.sled = true;
       pose.shR = 0.25;
@@ -1993,10 +1990,7 @@ export class Pedestrians {
         idlePose(pose, c.time, s.talkT > 0 || warmingWithGear ? 0 : s.variant, s.seed);
         if (s.drunk > 0) drunkOverlay(pose, s.drunk * 0.8, c.time, s.seed);
         if (s.skis) {
-          pose.skis = 2;
-          pose.shR = 0.35;
-          pose.elbowR = 2.2;
-          pose.armOutR = 0.25;
+          skisOnShoulder(pose);
           pose.cup = false;
         } else if (s.sk === "chat" || s.sk === "queue") smokeOverlay(s, pose, c, lod);
       }

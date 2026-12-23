@@ -14,7 +14,7 @@ const out = await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { CharacterBatch, FEAT, newPose } from "./src/npc/rig.ts";`,
+      `export { CharacterBatch, FEAT, newPose, PART } from "./src/npc/rig.ts";`,
       `export * from "./src/npc/skeleton.ts";`,
       `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
       `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
@@ -286,6 +286,20 @@ ok(
     leftHeld[1] === 0 &&
     bars.every((f) => f > 0.8),
   "a hand is open until it holds something, and only the hand that holds it closes",
+);
+
+const carried = (change = {}) => {
+  const b = new M.CharacterBatch(1, "carried");
+  const p = M.walkPose(M.newPose(), 1, 1.5);
+  M.skisOnShoulder(p);
+  b.begin();
+  b.add(0, 0, 0, 0, Object.assign(p, change), looks[0]);
+  b.end();
+  return [b.countOf(M.PART.Ski), b.countOf(M.PART.Pole)].join();
+};
+ok(
+  carried() === "2,2" && carried({ held: 1, heldL: true }) === "2,0" && carried({ cig: 1 }) === "2,0",
+  "skis on the shoulder leave both poles to the other hand, unless that hand holds something",
 );
 
 const hand = new M.Vector3(...joints.wrist);

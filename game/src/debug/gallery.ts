@@ -18,7 +18,7 @@ import { idlePose, walkPose, skiPose, seatedPose, boardPose, buttPose, crashPose
 import { kickSledPose, sledRidePose } from "../player/ridePose";
 import { climbPose } from "../player/climbPose";
 import { astridePose, newGait, saddleH } from "../player/reindeerRidePose";
-import { boardOnShoulder, skisOnShoulder } from "../npc/equipment";
+import { boardUnderArm, skisOnShoulder } from "../npc/equipment";
 import { applyEmote } from "../player/emotes";
 import { newXcAnim, xcPose } from "../npc/xcAnim";
 import { handPose } from "../hands/pose";
@@ -119,7 +119,7 @@ if (set === "beasts") {
     if (act === "run") walkPose(pose, 1.2 + i, 5);
     if (act === "skis" || act === "carryboard") {
       walkPose(pose, 1 + i, 1.5);
-      (act === "skis" ? skisOnShoulder : boardOnShoulder)(pose);
+      (act === "skis" ? skisOnShoulder : boardUnderArm)(pose);
     }
     if (act?.startsWith("gait")) {
       const phase = Number(act.slice(4)) || 0;

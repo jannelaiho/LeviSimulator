@@ -11,7 +11,7 @@ import {
   BOARD_SKID_EDGE,
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
-  boardOnShoulder,
+  boardUnderArm,
   boardPose,
   equipmentBoardYaw,
   equipmentPose,
@@ -355,7 +355,7 @@ export class Avatar {
     jumpPose(t, this.gt);
     rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
     if (st.hasSkis && !this.skisAway) {
-      if (this.board) boardOnShoulder(t);
+      if (this.board) boardUnderArm(t);
       else skisOnShoulder(t);
     }
     drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);

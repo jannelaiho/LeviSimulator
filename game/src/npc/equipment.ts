@@ -15,15 +15,15 @@ export function skisOnShoulder(p: Pose): void {
   p.fistR = CARRY_FIST;
 }
 
-export function boardOnShoulder(p: Pose): void {
+export function boardUnderArm(p: Pose): void {
   p.skis = 0;
   p.poles = false;
   p.board = false;
   p.boardCarry = true;
-  p.shR = 0.55;
-  p.elbowR = 2.2;
-  p.armOutR = 0.28;
-  p.twistR = 0.45;
+  p.shR = -0.04;
+  p.elbowR = 0.16;
+  p.armOutR = 0.2;
+  p.twistR = 0;
   p.fistR = CARRY_FIST;
 }
 
@@ -38,7 +38,7 @@ export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: nu
   p.kneeL += 0.18 * bend;
   p.kneeR += 0.18 * bend;
   if (carried) {
-    if (board) boardOnShoulder(p);
+    if (board) boardUnderArm(p);
     else skisOnShoulder(p);
   } else if (board) {
     p.skis = 0;

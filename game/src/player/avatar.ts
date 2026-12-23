@@ -40,7 +40,7 @@ import { downGetUp } from "../sim/fall";
 import { jumpLevel } from "../sim/jumpCharge";
 import { buskPose, peePose } from "./emotes";
 import { benchPose, cabinRidePose } from "./sit";
-import { NUM_KEYS, ROOT_KEYS } from "./poseKeys";
+import { NUM_KEYS, ROOT_KEYS, STEP_KEYS } from "./poseKeys";
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
 import type { Settle } from "./settle";
@@ -259,6 +259,7 @@ export class Avatar {
     const tgt = t;
     const a = snap ? 1 : 1 - Math.exp(-rate * dt);
     for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
+    for (const key of STEP_KEYS) cur[key] = tgt[key];
     if (fallen) for (const key of ROOT_KEYS) cur[key] = tgt[key];
     this.pose.skis = t.skis;
     this.pose.poles = t.poles;

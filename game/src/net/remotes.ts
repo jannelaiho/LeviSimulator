@@ -1,7 +1,7 @@
 import { derbyFromWire } from "../bus/wire";
 import { ServerWall } from "../daily/clock";
 import { CLOCKS_AGREE_MS } from "./client";
-import { NUM_KEYS, REST_KEYS, ROOT_KEYS } from "../player/poseKeys";
+import { NUM_KEYS, REST_KEYS, ROOT_KEYS, STEP_KEYS } from "../player/poseKeys";
 import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
@@ -1078,6 +1078,7 @@ export class RemotePlayer {
     const cur = this.pose;
     const a = fr.snap ? 1 : 1 - Math.exp(-fr.rate * fr.dt);
     for (const key of NUM_KEYS) cur[key] += (tp[key] - cur[key]) * a;
+    for (const key of STEP_KEYS) cur[key] = tp[key];
     if (fr.fallen) for (const key of ROOT_KEYS) cur[key] = tp[key];
     this.pose.skis = tp.skis;
     this.pose.poles = tp.poles;

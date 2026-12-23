@@ -3,6 +3,7 @@ import { wx } from "../weather/state";
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, NUMERIC_POSE_KEYS, type BlendPose, type Look, type Pose } from "../npc/rig";
 import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "../npc/skeleton";
+import { STEP_KEYS } from "../player/poseKeys";
 import { benchLegs, SEAT_FRONT, SEAT_HIP } from "../player/sit";
 import { SEAT_H_MAX } from "../world/seats";
 import { clearHeld } from "../hands/pose";
@@ -465,7 +466,7 @@ const WALK_V = 1.3,
   /** seconds between two people in the doorway */
   DOOR_GAP_S = 0.9;
 /** A code, a switch or a sum that belongs to its own pose: these do not blend. */
-const UNBLENDED = new Set<string>(["held", "heldTilt", "expr", "cig", "cigPuff", "rest", "restArms"]);
+const UNBLENDED = new Set<string>(["held", "heldTilt", "expr", "cig", "cigPuff", "rest", "restArms", ...STEP_KEYS]);
 const BLENDED = NUMERIC_POSE_KEYS.filter((k) => !UNBLENDED.has(k));
 /** How much of the way to its new pose a player's body goes in a frame. */
 export const POSE_EASE = 0.35;

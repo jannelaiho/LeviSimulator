@@ -121,6 +121,9 @@ vec3 sparkInk( vec3 hue ) {
 }
 `;
 
+/** Far off the pen is thicker than the puffs it goes round, and a cannon's spray would be a black scribble on the slope. */
+const PEN_TOO_THICK = "smoothstep( 70.0, 150.0, 1.0 / gl_FragCoord.w )";
+
 const puff = (worn: string) => `
     varying float vA;
     void main() {
@@ -188,7 +191,7 @@ export const inTheAir = {
       m,
       `behind( 0.7 );\n${BODY(`atNight( ${glsl(INKS.paper)} )`, "min( a * vA, 1.0 ) - 0.22 - 0.8 * smoothstep( 90.0, 200.0, 1.0 / gl_FragCoord.w )")}`,
     ),
-  cannonSpray: (m) => redraw(m, puff("smoothstep( 0.0, 0.5, vA )")),
+  cannonSpray: (m) => redraw(m, puff(`( smoothstep( 0.0, 0.5, vA ) - 3.0 * ${PEN_TOO_THICK} )`)),
   breath: (m) => redraw(m, puff("0.4 * smoothstep( 0.0, 0.14, vA )")),
   skiSpray: (m) => redraw(m, puff("smoothstep( 0.0, 0.5, vA )")),
   spindrift(m) {

@@ -55,11 +55,12 @@ class PikeFrenzy {
 }
 
 export default defineFeature("pikefrenzy", {
-  after: ["events", "minigames", "net", "phone", "quests", "worldClock"],
+  after: ["events", "minigames", "net", "phone", "profiles", "quests", "worldClock"],
   mount(ctx) {
     const net = ctx.get("net");
     const events = ctx.get("events");
     const phone = ctx.get("phone");
+    const profiles = ctx.get("profiles");
     const worldClock = ctx.get("worldClock");
     const pf = new PikeFrenzy();
     const target = { x: 0, z: 0, label: "Giant pike frenzy", icon: "🐟" };
@@ -75,7 +76,8 @@ export default defineFeature("pikefrenzy", {
     let room = "";
     let claimKey = "";
     let wonKey = storedWin();
-    // won, but the prize is not in the save yet: until it is, closing the page must leave the pike to be won again
+    // won, but the prize is not in the save yet: until it is, closing the page must leave the pike to be won again,
+    // so neither this browser nor the room is told that it is paid
     let owed = "";
     let dayShift = 0;
     let lastTime = -1;
@@ -206,7 +208,7 @@ export default defineFeature("pikefrenzy", {
         restored = w;
         if (noteOn(WON_KEY, `${w.day}`) === `${w.day}`) pf.claims.restore(w.day);
       }
-      if (w && nowSec() >= remindAt && pf.claims.won(w.day)) {
+      if (w && !owed && nowSec() >= remindAt && pf.claims.won(w.day)) {
         const here = net.remotes.map.size > 0 && wonKey === winKey(w.day);
         if (!here || net.sendQuest("done", PIKE_QID, [w.day, PAID])) remindAt = nowSec() + REMIND_S;
       }
@@ -230,7 +232,7 @@ export default defineFeature("pikefrenzy", {
         phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
       }
       if (owed && f.state.claims?.[ROOM_WON_KEY] === owed) {
-        storeWin(owed);
+        if (profiles.save(f.state)) storeWin(owed);
         owed = "";
       }
       const on = !!w && live() && !!ice?.camp;

@@ -30,6 +30,28 @@ let list: THREE.Mesh[] = [];
 let reach: number[] = [];
 let listT = 0;
 
+const FILL_MS = 1200;
+const JUMP_M = 40;
+
+/** A forest at the edge of the reach comes and goes tree by tree, not all at once. */
+interface Grove {
+  full: number;
+  share: number;
+  frame: number;
+}
+const groves = new Map<THREE.Mesh, Grove>();
+const eye = new THREE.Vector3(Number.POSITIVE_INFINITY, 0, 0);
+let frame = 0;
+let lastT = 0;
+
+function thinOut(m: THREE.InstancedMesh, g: Grove, near: boolean, step: number): boolean {
+  const wasIn = g.frame === frame - 1;
+  g.frame = frame;
+  g.share = wasIn ? Math.min(1, Math.max(0, g.share + (near ? step : -step))) : near ? 1 : 0;
+  m.count = Math.ceil(g.full * g.share);
+  return g.share > 0;
+}
+
 function cullSphere(m: THREE.Mesh): THREE.Sphere | null {
   const im = m as THREE.InstancedMesh;
   if (im.isInstancedMesh) {
@@ -51,7 +73,10 @@ function collect(scene: THREE.Scene): void {
       if (!m.frustumCulled) return;
       if (!cullSphere(m) || cullSphere(m)!.radius > 1500) return;
       list.push(m);
-      reach.push(m.name.startsWith("trees-") ? BUDGET.range * TREE_REACH : BUDGET.range);
+      const tree = m.name.startsWith("trees-");
+      reach.push(tree ? BUDGET.range * TREE_REACH : BUDGET.range);
+      const im = m as THREE.InstancedMesh;
+      if (tree && im.isInstancedMesh && !groves.has(m)) groves.set(m, { full: im.count, share: 0, frame: -9 });
     });
   }
 }
@@ -63,12 +88,18 @@ export function distanceCull(scene: THREE.Scene, camera: THREE.Camera, now = per
     listT = now;
   }
   const p = camera.position;
+  const step = p.distanceTo(eye) < JUMP_M ? Math.min(100, now - lastT) / FILL_MS : 1;
+  eye.copy(p);
+  lastT = now;
+  frame++;
   for (let i = 0; i < list.length; i++) {
     const m = list[i];
     if (!m.visible) continue;
     tmpS.copy(cullSphere(m)!).applyMatrix4(m.matrixWorld);
     const d = tmpS.center.distanceTo(p) - tmpS.radius;
-    if (d > reach[i] * reachScale) {
+    const near = d <= reach[i] * reachScale;
+    const grove = groves.get(m);
+    if (grove ? !thinOut(m as THREE.InstancedMesh, grove, near, step) : !near) {
       m.visible = false;
       hidden.push(m);
     }

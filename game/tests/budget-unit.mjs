@@ -59,4 +59,40 @@ ok(!treeNear.visible, "trees have a shorter reach than other chunks");
 M.restoreCull();
 ok(near.visible && far.visible && treeNear.visible, "restoreCull puts every mesh back");
 
+const grove = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), mat, 60);
+for (let i = 0; i < 60; i++) grove.setMatrixAt(i, new THREE.Matrix4().makeTranslation(1000, 0, 1300));
+grove.name = "trees-mid";
+world.add(grove);
+let now = 8000;
+const drawn = () => {
+  M.distanceCull(scene, camera, (now += 1000 / 60));
+  const n = grove.visible ? grove.count : 0;
+  M.restoreCull();
+  return n;
+};
+camera.position.set(1000, 5, 1180);
+ok(drawn() === 0, "a forest out of reach is not drawn");
+const ride = (z, frames) => {
+  let was = drawn(),
+    most = 0;
+  camera.position.z = z;
+  for (let i = 0; i < frames; i++) {
+    const n = drawn();
+    most = Math.max(most, Math.abs(n - was));
+    was = n;
+  }
+  return { most, n: was };
+};
+const come = ride(1205, 90);
+ok(come.n === 60 && come.most <= 2, `a forest that comes within reach fills in tree by tree (${come.most} at most in a frame)`);
+const go = ride(1180, 90);
+ok(go.n === 0 && go.most <= 2, `and thins out the same way behind (${go.most})`);
+camera.position.z = 1290;
+ok(drawn() === 60, "after a far jump it stands there at once");
+grove.visible = false;
+M.distanceCull(scene, camera, (now += 16));
+M.restoreCull();
+grove.visible = true;
+ok(drawn() === 60, "and so it does when another level of detail hands over to it");
+
 process.exit(bad ? 1 : 0);

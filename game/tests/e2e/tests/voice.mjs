@@ -149,9 +149,7 @@ try {
     A,
     () => {
       const c = document.querySelector(".vc-chip.show.muted");
-      return c?.querySelector("span").textContent === "Mic muted · T" && c.getAttribute("aria-pressed") === "true" && window.__leviVoice.micMuted
-        ? true
-        : null;
+      return c?.querySelector("span").textContent === "Mic muted · T" && c.getAttribute("aria-pressed") === "true" && window.__leviVoice.micMuted ? true : null;
     },
     null,
     2000,

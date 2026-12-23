@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { fuse } from "../../../../game/src/render/fuse";
 import { flameMesh } from "../../../../game/src/world/flame";
 import { audio } from "../../../../game/src/audio";
 import type { SimState } from "../../../../game/src/sim";
@@ -81,7 +83,7 @@ interface Pin {
   ft: number;
   slide: number;
   rest: number;
-  g: THREE.Group;
+  g: THREE.Mesh;
 }
 
 type Site = { x: number; z: number; y: number; dx: number; dz: number };
@@ -118,10 +120,17 @@ export function molkkyScore(score: number, fallen: number[]): { score: number; p
   return { score: s, pts, win: s === 50, bust };
 }
 
-function pinGroup(n: number): THREE.Group {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(PIN_GEO, PIN_MAT);
-  body.position.y = PIN_H / 2;
+const PIN_BLANK_UV = 0.02;
+
+function pinGeometry(): THREE.BufferGeometry {
+  const body = new THREE.CylinderGeometry(PIN_R, PIN_R, PIN_H, 12).translate(0, PIN_H / 2, 0);
+  body.attributes.uv.array.fill(PIN_BLANK_UV);
+  const top = new THREE.CircleGeometry(PIN_R, 16).rotateX(-Math.PI / 2).translate(0, PIN_H + 0.001, 0);
+  const side = new THREE.PlaneGeometry(PIN_R * 1.7, PIN_R * 1.7).translate(0, PIN_H * 0.62, PIN_R + 0.002);
+  return mergeGeometries([body, top, side]);
+}
+
+function pinFace(n: number): THREE.MeshLambertMaterial {
   const cv = document.createElement("canvas");
   cv.width = cv.height = 64;
   const c = cv.getContext("2d")!;
@@ -134,16 +143,18 @@ function pinGroup(n: number): THREE.Group {
   c.fillText(String(n), 32, 35);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const top = new THREE.Mesh(new THREE.CircleGeometry(PIN_R, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex }));
-  top.position.y = PIN_H + 0.001;
-  const side = new THREE.Mesh(new THREE.PlaneGeometry(PIN_R * 1.7, PIN_R * 1.7), new THREE.MeshLambertMaterial({ map: tex }));
-  side.position.set(0, PIN_H * 0.62, PIN_R + 0.002);
-  side.name = "side";
-  g.add(body, top, side);
-  return g;
+  return new THREE.MeshLambertMaterial({ map: tex });
 }
-const PIN_GEO = new THREE.CylinderGeometry(PIN_R, PIN_R, PIN_H, 12);
-const PIN_MAT = new THREE.MeshLambertMaterial({ color: 0xe9dcb6 });
+
+const pinFaces = new Map<number, THREE.MeshLambertMaterial>();
+let pinGeo: THREE.BufferGeometry | null = null;
+
+function pinMesh(n: number): THREE.Mesh {
+  let face = pinFaces.get(n);
+  if (!face) pinFaces.set(n, (face = pinFace(n)));
+  pinGeo ??= pinGeometry();
+  return new THREE.Mesh(pinGeo, face);
+}
 const STICK_MAT = new THREE.MeshLambertMaterial({ color: 0xd8b878 });
 
 export class Molkky implements Minigame {
@@ -251,7 +262,8 @@ export class Molkky implements Minigame {
     const log = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 8).rotateZ(Math.PI / 2), lineMat);
     log.position.set(s.x, w.heightAt(s.x, s.z) + 0.03, s.z);
     log.rotation.y = Math.atan2(-s.dx, -s.dz);
-    this.group.add(log);
+    const still = new THREE.Group();
+    still.add(log);
     this.resetPins();
     const yaw = Math.atan2(-s.dx, -s.dz);
     const rx = -s.dz,
@@ -274,16 +286,15 @@ export class Molkky implements Minigame {
     g.fillText("exactly 50 · over = 25", 128, 74);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.45), new THREE.MeshBasicMaterial({ map: tex }));
-    const back = new THREE.Mesh(sign.geometry, sign.material);
+    const front = new THREE.PlaneGeometry(1.2, 0.45);
+    const sign = new THREE.Mesh(mergeGeometries([front, front.clone().rotateY(Math.PI)]), new THREE.MeshBasicMaterial({ map: tex }));
     const gy = w.heightAt(bx, bz);
     sign.position.set(bx, gy + 1.2, bz);
     sign.rotation.y = yaw;
-    back.position.copy(sign.position);
-    back.rotation.y = yaw + Math.PI;
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1, 0.07), new THREE.MeshLambertMaterial({ color: 0x4a3020 }));
     post.position.set(bx, gy + 0.5, bz);
-    this.group.add(sign, back, post);
+    this.group.add(sign);
+    still.add(post);
     addThinPole(bx, bz, 0.06, "molkkySign", true);
     this.signAt = { x: bx, z: bz };
     const lx = s.x - s.dx * 1.2 - rx * 2,
@@ -296,7 +307,8 @@ export class Molkky implements Minigame {
     const flame = flameMesh(0.18, 0.45, 0.2);
     flame.position.set(lx, ly + 0.7, lz);
     w.addLight?.({ x: lx, y: ly + 1.3, z: lz, color: new THREE.Color(0xffa050), intensity: 7, distance: 14, flicker: true });
-    this.group.add(basket, leg, flame);
+    still.add(basket, leg);
+    this.group.add(fuse(still), flame);
     addThinPole(lx, lz, 0.25, undefined, true);
     for (const [i, nm] of ["Kaija", "Pentti"].entries()) {
       const side = i === 0 ? 1 : -1;
@@ -326,7 +338,7 @@ export class Molkky implements Minigame {
         const along = LINE_DIST + ri * PIN_GAP * 0.87;
         const x = s.x + s.dx * along + rx * lat,
           z = s.z + s.dz * along + rz * lat;
-        const g = pinGroup(n);
+        const g = pinMesh(n);
         const y = this.c.world.heightAt(x, z);
         g.position.set(x, y, z);
         g.rotation.y = Math.atan2(-s.dx, -s.dz);

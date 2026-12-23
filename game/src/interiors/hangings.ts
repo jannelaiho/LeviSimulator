@@ -5,7 +5,7 @@ type Corner = readonly [spot: Vec3, normal: Vec3];
 type Pair = readonly [number, number];
 
 const RIM = 0.187;
-const HALF = 0.024;
+const HALF = 0.028;
 const HOLE = 0.084;
 
 function mesh(corners: readonly Corner[], faces: readonly number[]): THREE.BufferGeometry {
@@ -77,57 +77,63 @@ export function loafRow(b: GeoBag, x0: number, y: number, z: number, step: numbe
   }
 }
 
-/** Flat pieces seen from both sides, each an outline (x, y; anticlockwise) and how far its two faces stand from the middle. Lit as if they were not turned by `twist`. */
-function sheets(pieces: readonly (readonly [readonly Pair[], number])[], twist: number): THREE.BufferGeometry {
-  const corners: Corner[] = [];
-  const faces: number[] = [];
-  for (const [outline, out] of pieces)
-    for (const side of [1, -1]) {
-      const at = corners.length;
-      for (const [x, y] of outline)
-        corners.push([
-          [x, y, side * out],
-          [-Math.sin(twist) * side, 0, Math.cos(twist) * side],
-        ]);
-      for (let i = 1; i < outline.length - 1; i++) faces.push(at, at + (side > 0 ? i : i + 1), at + (side > 0 ? i + 1 : i));
-    }
-  return mesh(corners, faces);
-}
+const TIE_HALF = 0.0425;
+const TIE_THICK = 0.02;
+const KNOT_THICK = 0.034;
 
-/** A necktie hanging down from its knot at `y`, `long` metres of it, turned a little about its own length by `twist` so that a row of them shows from its end too. */
-export function necktie(b: GeoBag, x: number, y: number, z: number, long: number, lean: number, twist: number, silk: string, stripe?: string): void {
-  const HALF_WIDE = 0.0425;
+/**
+ * A necktie hanging down from its knot at `y`, `long` metres of it. It is a wedge, shut along one edge and `TIE_THICK`
+ * deep along the other, `open` (1 or -1 along x), so that it shows from every side.
+ */
+export function necktie(b: GeoBag, x: number, y: number, z: number, long: number, lean: number, open: number, silk: string, stripe?: string): void {
   const [cos, sin] = [Math.cos(lean), Math.sin(lean)];
   const hung = (across: number, down: number): Pair => {
     const from = long / 2 - down;
-    return [across * cos - from * sin, across * sin + from * cos - long / 2 - 0.07];
+    return [across * cos - from * sin, across * sin + from * cos - long / 2 - 0.05];
   };
-  const knot: Pair[] = [
-    [-0.02, -0.07],
-    [0.02, -0.07],
-    [0.0275, 0],
-    [-0.0275, 0],
+  /** Both sides of the wedge, each given outline anticlockwise from the front with how far across each corner lies. */
+  const sides = (outlines: readonly (readonly (readonly [Pair, number])[])[], thick: number, proud = 0): [Corner[], number[]] => {
+    const corners: Corner[] = [];
+    const faces: number[] = [];
+    for (const outline of outlines)
+      for (const side of [1, -1]) {
+        const at = corners.length;
+        for (const [[cx, cy], across] of outline)
+          corners.push([
+            [cx, cy, side * ((thick / 4) * (1 + (open * across) / TIE_HALF) + proud)],
+            [0, 0, side],
+          ]);
+        const turned = fan(outline.length).map((i) => at + i);
+        faces.push(...(side > 0 ? turned : turned.reverse()));
+      }
+    return [corners, faces];
+  };
+  const spot = (across: number, down: number): [Pair, number] => [hung(across, down), across];
+
+  const blade = [spot(-TIE_HALF, 0), spot(-TIE_HALF, long + 0.02), spot(0, long + 0.07), spot(TIE_HALF, long + 0.02), spot(TIE_HALF, 0)];
+  const [corners, faces] = sides([blade], TIE_THICK);
+  const edge = corners.length;
+  for (const down of [0, long + 0.02])
+    for (const side of [1, -1])
+      corners.push([
+        [...hung(open * TIE_HALF, down), (side * TIE_THICK) / 2],
+        [open, 0, 0],
+      ]);
+  const shut = [edge, edge + 2, edge + 3, edge, edge + 3, edge + 1];
+  faces.push(...(open > 0 ? shut : shut.reverse()));
+  const put = (g: THREE.BufferGeometry, color: string) => b.geo(g, x, y, z, color);
+  put(mesh(corners, faces), silk);
+
+  const knot: [Pair, number][] = [
+    [[-0.0275, 0], -0.0275],
+    [[0, -0.14], 0],
+    [[0.0275, 0], 0.0275],
   ];
-  const blade = [hung(-HALF_WIDE, 0), hung(-HALF_WIDE, long), hung(0, long + 0.05), hung(HALF_WIDE, long), hung(HALF_WIDE, 0)];
-  b.geo(
-    sheets(
-      [
-        [knot, 0.017],
-        [blade, 0.007],
-      ],
-      twist,
-    ),
-    x,
-    y,
-    z,
-    silk,
-    "solid",
-    twist,
-  );
+  put(mesh(...sides([knot], KNOT_THICK, 0.002)), silk);
   if (!stripe) return;
-  const band = (k: number): [Pair[], number] => {
-    const at = long * k;
-    return [[hung(-HALF_WIDE, at + 0.006), hung(-HALF_WIDE, at + 0.04), hung(HALF_WIDE, at - 0.006), hung(HALF_WIDE, at - 0.04)], 0.0095];
-  };
-  b.geo(sheets([0.3, 0.55, 0.8].map(band), twist), x, y, z, stripe, "solid", twist);
+  const bands = [0.3, 0.55, 0.8].map((k) => {
+    const at = long * k + 0.02;
+    return [spot(-TIE_HALF, at + 0.006), spot(-TIE_HALF, at + 0.04), spot(TIE_HALF, at - 0.006), spot(TIE_HALF, at - 0.04)];
+  });
+  put(mesh(...sides(bands, TIE_THICK, 0.002)), stripe);
 }

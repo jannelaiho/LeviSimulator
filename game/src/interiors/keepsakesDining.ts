@@ -85,8 +85,8 @@ const ties: Draw = (c, p) => {
       stripe = silks[(i * 3 + 2) % silks.length];
     const long = 0.36 + 0.06 * ((i * 7) % 4);
     const lean = (((i * 11) % 5) - 2) * 0.03;
-    const twist = (i % 2 ? 1 : -1) * (0.14 + 0.06 * (i % 3));
-    necktie(b, p.x - w / 2 + (i + 0.5) * (w / n), y, p.z, long, lean, twist, silk, i % 2 ? stripe : undefined);
+    const open = i % 4 < 2 ? 1 : -1;
+    necktie(b, p.x - w / 2 + (i + 0.5) * (w / n), y, p.z, long, lean, open, silk, i % 2 ? stripe : undefined);
   }
 };
 

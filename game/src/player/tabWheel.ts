@@ -466,11 +466,7 @@ export class TabWheel {
     const touch = document.documentElement.classList.contains("touch");
     const n = this.slotEntry.length;
     const stacks = op.focus === "gear" && this.stacks.some((st) => st.members.length > 1);
-    const hint = touch
-      ? stacks
-        ? "Swipe here: tab · ‹ ›: next in a stack"
-        : "Swipe here: tab · tap here: close"
-      : `${keysHint(n)} · RMB / Q: tab${stacks ? " · ↑↓ / wheel: stack" : ""}`;
+    const hint = touch ? (stacks ? "‹ ›: next in a stack" : "Tap here: close") : `${keysHint(n)} · RMB / Q: tab${stacks ? " · ↑↓ / wheel: stack" : ""}`;
     this.w.retitle("", keyText(hint), "…");
     const s = this.host.getState();
     this.tabEls.gear.classList.toggle("on", op.focus === "gear");

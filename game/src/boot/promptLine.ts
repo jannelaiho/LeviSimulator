@@ -47,8 +47,10 @@ export class PromptLine {
     const sideDrivingGuide = !TOUCH && drive.driving(state) !== null;
     const eLine = promptFor("E", state);
     const ePrompt = sideDrivingGuide && (focusEAction()?.priority ?? 0) <= PRIORITY.seat ? "" : eLine;
-    const qOnly = sideDrivingGuide ? "" : promptFor("Q", state);
-    const cPrompt = !sideDrivingGuide ? promptFor("C", state) : "";
+    const padUp = TOUCH && (!!host.get("minigames").current || interiors.bar.busy || host.get("events").karaoke.active);
+    const handsOff = sideDrivingGuide || padUp;
+    const qOnly = handsOff ? "" : promptFor("Q", state);
+    const cPrompt = !handsOff ? promptFor("C", state) : "";
     const qPrompt = cPrompt ? (qOnly ? `${qOnly} · ${cPrompt}` : cPrompt) : qOnly;
     const parts = [ePrompt, qPrompt, info?.text ?? ""];
     if (p.mode === "lift" && TOUCH) parts.push("Hold <b>Space</b> to fast-forward ▶▶");

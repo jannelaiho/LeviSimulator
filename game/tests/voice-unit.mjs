@@ -102,6 +102,25 @@ ok(
 ok(sdpLeaks(f.sdp) === null, "sdpLeaks: filtered SDP is clean");
 ok(sdpLeaks(SDP) !== null, "sdpLeaks: raw SDP is flagged");
 ok(filterSdp(f.sdp).sdp === f.sdp, "filter is idempotent");
+const firefoxShare = [
+  ...f.sdp.trimEnd().split("\r\n"),
+  "m=video 0 UDP/TLS/RTP/SAVPF 120",
+  "a=sendonly",
+  "a=fmtp:120 max-fs=12288;max-fr=60",
+  "a=rtcp-fb:120 nack",
+  "a=rtcp-fb:120 nack pli",
+  "a=rtcp-fb:121 nack",
+  "a=rtcp-fb:126 nack pli",
+  "a=rtpmap:126 H264/90000",
+  "a=fmtp:126 packetization-mode=1",
+  "a=rtcp-fb:* nack",
+  "a=rtpmap:120 VP8/90000",
+  "",
+];
+ok(
+  filterSdp(firefoxShare.join("\r\n")).sdp === firefoxShare.filter((l) => !/:12[16] /.test(l)).join("\r\n"),
+  "a shared screen from Firefox: only lines about formats that are not offered go, or Chrome refuses it",
+);
 const hostOnly = SDP.split("\r\n")
   .filter((l) => !/typ relay/.test(l))
   .join("\r\n");

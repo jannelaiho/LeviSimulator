@@ -98,15 +98,14 @@ export default async ({ A, lib }) => {
 
 **Per-frame profile.** `tools/profile-frame.sh [--at frontslope] [--ski] [--profile 15] [--top 20]` (no arguments means `--ski` on the front slope) builds an unminified copy, serves it, enters the game quietly (reliable on software WebGL, about a minute end to end) and prints one JSON line with draw calls, triangles, CPU ms per frame and the top self-time functions. It is `look.mjs --profile <seconds>` (with `--ski` to ski the stop, holding W) behind a build and a server, so any look option (`--low`, `--gfx`, `--time`, `--weather`, `--yaw`) works. The GL draw calls are no-ops, so the numbers are JS and three's traversal, not GPU time; compare two builds by running it in each checkout. If the page crashes or stops answering, it measures once more; the peak memory of each run goes to stderr.
 
-**Firefox in a cloud container.** Firefox is not installed, and started headless it gets no WebGL. Take the build that matches the installed Playwright (on Ubuntu 24.04; run from `game/`):
+**Firefox.** `tools/run-e2e.sh --players 2 --firefox --steps DIR` opens the players in Firefox, and it plays in real time. Once per machine, from `game/`: `npx playwright install firefox`. On a machine without a screen the helper (`helpers/firefox.mjs`) starts `Xvfb`, because Firefox has no WebGL without a display, even headless. Things to know:
 
-```sh
-rev=$(node -p "require('./node_modules/playwright-core/browsers.json').browsers.find(b => b.name === 'firefox').revision")
-mkdir -p /tmp/ff && curl -sSfLo /tmp/ff/ff.zip "https://cdn.playwright.dev/builds/firefox/$rev/firefox-ubuntu-24.04.zip" && unzip -qo /tmp/ff/ff.zip -d /tmp/ff
-Xvfb :99 -screen 0 1280x800x24 >/tmp/ff/xvfb.log 2>&1 & echo $! > /tmp/ff/xvfb.pid
-```
+- A photo taken in the game is blank while draws are held back: set `window.__e2eDraw = 1e9` first and 0 afterwards.
+- Sound stays "suspended", and everyone in a call silent, without a sound device: run `pulseaudio -n --daemonize=yes --exit-idle-time=-1 -L "module-null-sink" -L "module-native-protocol-unix auth-anonymous=1 socket=/tmp/pulse.sock"` and start the run with `PULSE_SERVER=unix:/tmp/pulse.sock`.
+- With `--turn` the microphone is a pretend one, and a shared screen is the real (empty) one. For a Chrome player beside them, launch `chromium` in a step.
+- Firefox's own keys (Quick Find, the menu bar) and its own mouse grab work only in a window: launch with `headless: false` under `Xvfb` and `openbox`, set `E2E_POINTER_LOCK=real`, and press keys with `xdotool` (`setxkbmap fi` for a Finnish keyboard).
 
-Serve a build (`sh tests/e2e/look-serve.sh 8896`), then start it from a script with `firefox.launch({ executablePath: "/tmp/ff/firefox/firefox", headless: false, env: { ...process.env, DISPLAY: ":99", LIBGL_ALWAYS_SOFTWARE: "1" } })`. The title screen can take a few minutes, so give waits and screenshots 180 s. Afterwards `kill $(cat /tmp/ff/xvfb.pid)` and stop the server by its process id.
+**Oldest browsers.** The build is made for Chrome and Edge 111, Firefox 114 and Safari 16.4 (Vite's default). A browser function newer than these needs a fallback; TypeScript's `ES2022` library already refuses newer JavaScript.
 
 **Voice and screen share.** `tools/run-e2e.sh --tests '^voice$' --turn` starts a local TURN relay (`tests/e2e/turn.mjs`, the `node-turn` package) and passes `VOICE_DEV_TURN` to the Worker, so the voice test checks signalling and media instead of skipping them. With it the whole voice test passes in a cloud container, audio checks included. `tests/e2e/turn.mjs [port]` runs the relay alone.
 

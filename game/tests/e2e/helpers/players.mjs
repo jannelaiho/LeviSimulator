@@ -4,9 +4,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { chromium, devices, webkit } from "playwright";
+import { chromium, devices, firefox, webkit } from "playwright";
 import * as lib from "../lib.mjs";
 // the runner starts a copy of this file from a folder beside helpers/, hence "../helpers/"
+import { firefoxOptions } from "../helpers/firefox.mjs";
 import { shiftedClock } from "../helpers/shiftedClock.mjs";
 import { stepRunner } from "../helpers/stepResult.mjs";
 import { openVersions } from "../helpers/versions.mjs";
@@ -16,9 +17,11 @@ const STEP_MS = 10 * 60_000;
 const dir = path.resolve(process.env.E2E_STEPS);
 const versions = process.env.E2E_VERSIONS ? process.env.E2E_VERSIONS.split(",") : [];
 const count = versions.length || Number(process.env.E2E_PLAYERS ?? 2);
-const engine = process.env.E2E_WEBKIT ? webkit : chromium;
+const engine = { webkit, firefox }[process.env.E2E_ENGINE] ?? chromium;
 const PHONE =
-  engine === webkit ? devices["iPhone 13 landscape"] : { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+  engine === webkit
+    ? devices["iPhone 13 landscape"]
+    : { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, ...(engine === chromium ? { isMobile: true } : {}) };
 const view = process.env.E2E_PHONE ? PHONE : { viewport: { width: 1280, height: 720 } };
 // with --clock the season follows that clock, where a test run would otherwise switch it off
 const season = process.env.LEVI_CLOCK_FILE && !/(^|&)(date|season)=/.test(process.env.E2E_QUERY ?? "") ? "&season=clock" : "";
@@ -87,7 +90,12 @@ if (versions.length) {
   await mix.server(servers[0]);
 }
 const microphone = process.env.E2E_TURN ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] : [];
-const browser = await engine.launch(engine === chromium ? { args: [...lib.GPU_ARGS, ...microphone] } : {});
+const LAUNCH = {
+  chromium: () => ({ args: [...lib.GPU_ARGS, ...microphone] }),
+  firefox: () => firefoxOptions({ calls: !!process.env.E2E_TURN }),
+  webkit: () => ({}),
+};
+const browser = await engine.launch(await LAUNCH[engine.name()]());
 try {
   const players = [];
   const join = async (options, version = versions.at(-1)) => {

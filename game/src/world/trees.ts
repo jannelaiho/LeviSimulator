@@ -496,6 +496,8 @@ interface SmallChunk {
   box: THREE.Box3;
   x0: number;
   z0: number;
+  /** its cells are all hidden already */
+  far?: boolean;
 }
 interface BigChunk {
   imp: THREE.InstancedMesh | null;
@@ -503,6 +505,8 @@ interface BigChunk {
   small: SmallChunk[];
   x0: number;
   z0: number;
+  /** all but its impostor is hidden already */
+  far?: boolean;
 }
 
 const VILLAGE_TREES = 150;
@@ -1094,6 +1098,8 @@ gl_Position = projectionMatrix * mvPosition;`,
       const d = boxDist(px, pz, b.x0, b.z0, BIG);
       const expand = d < lodExpand;
       if (b.imp) this.group.show(b.imp, !expand && d < maxDist);
+      if (!expand && b.far) continue;
+      b.far = !expand;
       let merged = false;
       if (expand && d >= lodHi && b.mid.length) {
         let seen = 0;
@@ -1105,6 +1111,8 @@ gl_Position = projectionMatrix * mvPosition;`,
         const sd = boxDist(px, pz, s.x0, s.z0, SMALL);
         const near = expand && sd < lodHi;
         for (const m of s.mid) this.group.show(m, expand && !near && !merged);
+        if (!near && s.far) continue;
+        s.far = !near;
         for (const c of s.cells) {
           const cd = boxDist(px, pz, c.x0, c.z0, CELL);
           const hi = near && cd < hiNear;

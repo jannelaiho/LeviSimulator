@@ -14,8 +14,9 @@ tools/review-pr.sh handoff before the review. Another pull request counts only w
 latest review is clean, it merges with main without a conflict itself and something happened on it within the last 2 hours
 (MERGE_ORDER_IDLE_SECONDS), so an abandoned one holds nobody up. A draft without a test:pr record gives only a warning once its
 last commit and its latest review are both older than 30 minutes (MERGE_ORDER_DRAFT_SECONDS): it waits for something else.
-One that must itself wait for another reviewed pull request by these same rules gives only a warning too, unless its head has a
-test:pr record: it can merge at any moment then. When that cannot be told, it still goes first.
+One that must itself wait for another reviewed pull request by these same rules gives only a warning too, unless it has a
+test:pr record or changes nothing under game/, so that no browser tests hold it: it can merge at any moment then. When that cannot be
+told, it still goes first.
 A conflict in documents alone (Markdown that is not an agent rule) only gives a warning: resolving it keeps the review and the
 test:pr record. One that conflicts with main loses its place until it has merged main in. A branch without a pull request of its own in the
 repository that is based on main (a fork's, a stacked one) waits for nobody.
@@ -99,14 +100,30 @@ clean_since() {
     | if length > 0 and .[-1].clean then "\([.[] | select(.clean)][0].at) \(.[-1].at)" else "" end'
 }
 
+# jq_says ARGS: the answer of jq -e. 1: no, 2: jq failed.
+jq_says() {
+  jq_status=0
+  jq -e "$@" >/dev/null || jq_status=$?
+  [ "$jq_status" -le 1 ] || return 2
+  return "$jq_status"
+}
+
+# has_record PR: whether it has a test:pr record. 2: could not tell.
+has_record() {
+  comments=$(gh_list "repos/$repo/issues/$1/comments?per_page=100") || return 2
+  printf '%s\n' "$comments" | jq_says "$REVIEW_JQ"'any(.[][]; by_maintainer and ((.body // "") | startswith("<!-- test:pr record -->")))'
+}
+
 # waiting_draft PR REVIEWED: a draft that nobody is finishing: no test:pr record, and no commit or review for a while. 2: could not tell.
 waiting_draft() {
-  printf '%s\n' "$pulls" | jq -e --argjson n "$1" 'any(.[][]; .number == $n and .draft == true)' >/dev/null || return 1
+  printf '%s\n' "$pulls" | jq_says --argjson n "$1" 'any(.[][]; .number == $n and .draft == true)' || return $?
   committed=$(git log -1 --format=%ct "$refs/$1") || return 2
-  jq -en --argjson at "$committed" --arg reviewed "$2" --argjson quiet "${MERGE_ORDER_DRAFT_SECONDS:-1800}" \
-    'now - ([$at, ($reviewed | fromdateiso8601)] | max) >= $quiet' >/dev/null || return 1
-  comments=$(gh_list "repos/$repo/issues/$1/comments?per_page=100") || return 2
-  printf '%s\n' "$comments" | jq -e "$REVIEW_JQ"'any(.[][]; by_maintainer and ((.body // "") | startswith("<!-- test:pr record -->"))) | not' >/dev/null
+  jq_says -n --argjson at "$committed" --arg reviewed "$2" --argjson quiet "${MERGE_ORDER_DRAFT_SECONDS:-1800}" \
+    'now - ([$at, ($reviewed | fromdateiso8601)] | max) >= $quiet' || return $?
+  record_status=0
+  has_record "$1" || record_status=$?
+  [ "$record_status" != 2 ] || return 2
+  [ "$record_status" = 1 ]
 }
 
 # only_documents FILES: resolving a conflict in these files keeps the review and the test:pr record.
@@ -114,18 +131,15 @@ only_documents() {
   printf '%s\n' "$1" | while IFS= read -r file; do doc_path "$file" || exit 1; done
 }
 
-# tested PR: its newest test:pr record is for its head's commit or patch, as the merge gate wants it. 2: could not tell.
-tested() {
-  comments=$(gh_list "repos/$repo/issues/$1/comments?per_page=100") || return 2
-  tested_sha=$(git rev-parse "$refs/$1") && tested_base=$(git merge-base "$refs/main" "$refs/$1") || return 2
-  tested_patch=$(git diff --binary "$tested_base" "$refs/$1" | git patch-id --verbatim | cut -d' ' -f1)
-  [ -n "$tested_patch" ] || return 2
-  tested_status=0
-  printf '%s\n' "$comments" | jq -e --arg sha "- Tested: \`$tested_sha\`" --arg patch "- Patch: \`$tested_patch\`" "$REVIEW_JQ"'
-    [.[][] | select(by_maintainer) | (.body // "") | gsub("\r"; "") | select(startswith("<!-- test:pr record -->"))][-1] // ""
-    | split("\n") | index($sha) != null or index($patch) != null' >/dev/null || tested_status=$?
-  [ "$tested_status" -le 1 ] || return 2
-  return "$tested_status"
+# unstoppable PR: it can merge at any moment, whoever goes first: tested already, or without browser tests to stop. 2: could not tell.
+unstoppable() {
+  game_status=0
+  git diff --quiet "$refs/main...$refs/$1" -- game || game_status=$?
+  case "$game_status" in
+    0) return 0 ;;
+    1) has_record "$1" ;;
+    *) return 2 ;;
+  esac
 }
 
 indented() { printf '%s\n' "$1" | sed 's/^/  /'; }
@@ -189,6 +203,7 @@ find_waiting() {
   queue=$*
   seen=" $* "
   ranked=
+  newest=$(printf '%s' "$ahead" | while read -r n time; do printf '%s %09d\n' "$time" "$n"; done | LC_ALL=C sort | tail -n 1)
   while [ -n "$queue" ]; do
     set -- $queue
     this=$1
@@ -198,6 +213,7 @@ find_waiting() {
     rank=$(contender "$this") || status=$?
     [ "$status" != 1 ] || continue
     [ "$status" = 0 ] || return 2
+    [ "$(printf '%s\n%s\n' "$rank" "$newest" | LC_ALL=C sort | tail -n 1)" = "$newest" ] || continue
     ranked="$ranked$rank
 "
     for other in $others; do
@@ -221,7 +237,7 @@ find_waiting() {
     done
     if [ -n "$waits_for" ]; then
       status=0
-      tested "$this" || status=$?
+      unstoppable "$this" || status=$?
       [ "$status" -le 1 ] || return 2
       [ "$status" = 0 ] || { waiting="$waiting$this $waits_for
 "; continue; }
@@ -260,7 +276,7 @@ if [ -n "$ahead" ] && ! find_waiting $(printf '%s' "$ahead" | cut -d' ' -f1); th
 fi
 while read -r n time; do
   [ -n "$n" ] || continue
-  files=$(conflicts "$head" "$refs/$n")
+  files=$(conflicts "$head" "$refs/$n") || files='(git could not list the files)'
   waits_for=$(printf '%s' "$waiting" | sed -n "s/^$n //p")
   if [ -n "$waits_for" ]; then
     printf 'merge-order: warning: pull request %s was reviewed first and conflicts with this one, but it waits itself for %s, so it stops no test run:\n%s\n' \

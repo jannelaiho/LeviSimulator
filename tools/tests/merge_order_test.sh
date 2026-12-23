@@ -39,7 +39,7 @@ case "$*" in
   'api --paginate --slurp repos/up/project/pulls?state=open&base=main&per_page=100')
     jq -n --arg other "${OTHER_REPO:-up/project}" --argjson age "${AGE:-60}" --argjson mine "${MINE:-9}" '
       [[{number: $mine, head: {ref: (env.MINE_REF // "mine"), repo: {full_name: "up/project"}}, updated_at: (now | todate)}],
-       [(1, 2, 3) | {number: ., draft: (env.DRAFT == "1"), head: {ref: "branch-\(.)", repo: {full_name: $other}}, updated_at: (now - $age | todate)}]]' ;;
+       [(1, 2, 3) | {number: ., draft: (env.DRAFT == "\(.)"), head: {ref: "branch-\(.)", repo: {full_name: $other}}, updated_at: (now - $age | todate)}]]' ;;
   'api --paginate --slurp repos/up/project/pulls/'*'/reviews?per_page=100')
     n=${4#*pulls/}
     cat "$REVIEWS/${n%%/*}" 2>/dev/null || echo '[[]]' ;;
@@ -225,16 +225,17 @@ order 3 'this branch conflicts with main in:'
 
 # One that waits itself holds nobody up: 2 waits for 1, and 3 for 2. Mine conflicts with 2 alone, then 3 alone, then with 1 and 2.
 git checkout -q --detach "$base"
-seq -f 'line%g.' 20 >chain.ts
+mkdir game
+seq -f 'line%g.' 20 >game/chain.ts
 git add -A && git commit -q -m chain
 base=$(git rev-parse HEAD)
 git push -q -f "$hub" HEAD:refs/heads/main
-pull 1 's/line2\./ONE/' chain.ts
-pull 2 's/line2\./TWO/; s/line8\./TWO/' chain.ts
-pull 3 's/line8\./THREE/; s/line14\./THREE/' chain.ts
+pull 1 's/line2\./ONE/' game/chain.ts
+pull 2 's/line2\./TWO/; s/line8\./TWO/' game/chain.ts
+pull 3 's/line8\./THREE/; s/line14\./THREE/' game/chain.ts
 chain() {
   git checkout -q -B mine "$base"
-  sed -i.bak "$1" chain.ts && rm chain.ts.bak
+  sed -i.bak "$1" game/chain.ts && rm game/chain.ts.bak
   git commit -q -am mine
 }
 reviews 1 08:00 'no blocking findings'
@@ -246,7 +247,7 @@ order 3 'pull/3 goes first'
 grep -Fq "$passes_2" "$tmp/output"
 rm "$REVIEWS/3"
 order 0 "$passes_2"
-grep -Fxq '  chain.ts' "$tmp/output"
+grep -Fxq '  game/chain.ts' "$tmp/output"
 ! grep -Fq 'goes first' "$tmp/output" || exit 1
 reviews 9 09:30 'no blocking findings'
 order 0 "$passes_2"
@@ -263,45 +264,91 @@ reviews 1 08:00 'no blocking findings'
 reviews 1 08:00 'blocking findings'
 order 3 'pull/2 goes first'
 reviews 1 08:00 'no blocking findings'
-DRAFT=1 MERGE_ORDER_DRAFT_SECONDS=0 COMMENTS=$(record OWNER) order 0 "$passes_2"
-record OWNER >"$REVIEWS/comments-2"
 DRAFT=1 MERGE_ORDER_DRAFT_SECONDS=0 order 3 'pull/2 goes first'
-rm "$REVIEWS/comments-2"
+record OWNER >"$REVIEWS/comments-1"
+DRAFT=1 MERGE_ORDER_DRAFT_SECONDS=0 order 0 "$passes_2"
+rm "$REVIEWS/comments-1"
 git checkout -q --detach "$base"
-sed -i.bak 's/line2\./MAIN/' chain.ts && rm chain.ts.bak
+sed -i.bak 's/line2\./MAIN/' game/chain.ts && rm game/chain.ts.bak
 git commit -q -am main
 blocked_main=$(git rev-parse HEAD)
-pull 2 's/line3\./TWO/; s/line8\./TWO/' chain.ts
-pull 1 's/line2\./ONE/' chain.ts
+pull 1 's/line2\./ONE/; s/line5\./ONE/' game/chain.ts
+pull 2 's/line5\./TWO/; s/line8\./TWO/' game/chain.ts
 git checkout -q mine
 order 0 "$passes_2"
 git push -q "$hub" "$blocked_main:refs/heads/main"
-order 0 ''
+order 3 'pull/2 goes first'
 git push -q -f "$hub" "$base:refs/heads/main"
-pull 2 's/line2\./TWO/; s/line8\./TWO/' chain.ts
+pull 2 's/line2\./TWO/; s/line8\./TWO/' game/chain.ts
 git checkout -q mine
 
-# A test:pr record for its head, by commit or by patch, means it can merge at any moment, so it goes first after all.
-head_2=$(git --git-dir="$hub" rev-parse refs/pull/2/head)
-patch_2=$(git diff --binary "$base" "$head_2" | git patch-id --verbatim | cut -d' ' -f1)
-tested() { jq -n --arg by "${BY:-OWNER}" --arg sha "$1" --arg patch "$2" '[[{author_association: $by, body: "<!-- test:pr record -->\r\nx\n\n- Tested: `\($sha)`\r\n- Patch: `\($patch)`\n- T0: x"}]]'; }
-tested "$head_2" other >"$REVIEWS/comments-2"
-order 3 'pull/2 goes first'
-tested other "$patch_2" >"$REVIEWS/comments-2"
-order 3 'pull/2 goes first'
-tested other other >"$REVIEWS/comments-2"
+# The first clean review decides, also when a later one followed.
+reviews 1 08:00 'no blocking findings' 09:30 'no blocking findings'
 order 0 "$passes_2"
-BY=NONE tested "$head_2" "$patch_2" >"$REVIEWS/comments-2"
-order 0 "$passes_2"
-{ tested "$head_2" "$patch_2"; tested other other; } | jq -s '[add | add]' >"$REVIEWS/comments-2"
+reviews 1 08:00 'no blocking findings'
+
+# One with a test:pr record can merge at any moment, so it goes first after all, and 3 waits for it.
+record OWNER >"$REVIEWS/comments-2"
+order 3 'pull/2 goes first'
+reviews 3 10:00 'no blocking findings'
+chain 's/line14\./MINE/'
+order 0 'but it waits itself for https://github.com/up/project/pull/2,'
+chain 's/line8\./MINE/'
+rm "$REVIEWS/3"
+record NONE >"$REVIEWS/comments-2"
 order 0 "$passes_2"
 rm "$REVIEWS/comments-2"
+
+# So does one that changes nothing under game/, since no browser tests hold it; what main gained since does not count.
+git checkout -q --detach "$base"
+seq -f 'line%g.' 20 >tool.sh
+git add -A && git commit -q -m tool
+tool_base=$(git rev-parse HEAD)
+chain_base=$base
+base=$tool_base
+git push -q "$hub" "$base:refs/heads/main"
+pull 1 's/line2\./ONE/' tool.sh
+pull 2 's/line2\./TWO/; s/line8\./TWO/' tool.sh
+git checkout -q --detach "$base"
+echo more >game/more.ts
+git add -A && git commit -q -m more
+git push -q "$hub" HEAD:refs/heads/main
+git checkout -q -B mine "$base"
+sed -i.bak 's/line8\./MINE/' tool.sh && rm tool.sh.bak
+git commit -q -am mine
+order 3 'pull/2 goes first'
+
+# A conflict in documents alone makes nobody wait.
+base=$chain_base
+git push -q -f "$hub" "$base:refs/heads/main"
+git checkout -q --detach "$base"
+sed -i.bak 's/b/ONE/' notes.md && rm notes.md.bak
+git commit -q -am 'pull 1'
+git -c push.negotiate=false push -q -f "$hub" HEAD:refs/pull/1/head
+git checkout -q --detach "$base"
+sed -i.bak 's/b/TWO/' notes.md && rm notes.md.bak
+sed -i.bak 's/line8\./TWO/' game/chain.ts && rm game/chain.ts.bak
+git commit -q -am 'pull 2'
+git -c push.negotiate=false push -q -f "$hub" HEAD:refs/pull/2/head
+chain 's/line8\./MINE/'
+order 3 'pull/2 goes first'
+pull 1 's/line2\./ONE/' game/chain.ts
+pull 2 's/line2\./TWO/; s/line8\./TWO/' game/chain.ts
+git checkout -q mine
 
 # When it cannot be told whether the first one waits, it goes first.
 for call in pulls/1/reviews issues/2/comments; do
   DOWN_AT=$call order 3 'pull/2 goes first'
   grep -Fq 'could not tell whether the ones below wait for another pull request themselves' "$tmp/output"
 done
+
+unsure='could not tell whether the ones below wait for another pull request themselves'
+head_3=$(git --git-dir="$hub" rev-parse refs/pull/3/head)
+git -c push.negotiate=false push -q -f "$hub" "$unrelated:refs/pull/3/head"
+order 3 "$unsure"
+grep -Fq 'pull/2 goes first' "$tmp/output"
+git -c push.negotiate=false push -q -f "$hub" "$head_3:refs/pull/3/head"
+DRAFT=1 MERGE_ORDER_DRAFT_SECONDS=30m order 3 "$unsure"
 
 # 3 goes before mine because 2, which would hold it up, waits for 1 itself; 1 goes first when mine conflicts with it too.
 reviews 3 10:00 'no blocking findings'

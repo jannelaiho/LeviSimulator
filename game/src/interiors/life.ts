@@ -262,7 +262,7 @@ interface Npc {
   dy?: number;
   dz?: number;
   walk?: CrowdWalk;
-  /** how far a member of staff steps to each side before something is in the way */
+  /** what a member of staff works at */
   station: Station | null;
   /** where and how they were drawn when they last sat down, got up, set off or arrived */
   was: BlendPose;

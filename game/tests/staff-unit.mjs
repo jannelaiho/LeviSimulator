@@ -40,6 +40,7 @@ const ON_COUNTER = {
   tkMunkki: [0.7, 0.75, 0.24],
   tkSoup: [0.42, 1.02, 0.33],
   taps: [],
+  coffeeMachine: [0.7, 0.45, 0.58],
 };
 const fixtures = (lay) =>
   lay.props
@@ -120,16 +121,18 @@ for (const [v, lay] of rooms) {
           wz = s.z - (at.x + aside) * sin + (at.z - st.ahead) * cos,
           wy = at.y + (s.y ?? 0);
         for (const q of things) if (Math.abs(wx - q.x) < q.hx && Math.abs(wz - q.z) < q.hz && wy > q.y0 && wy < q.y1) hit.add(`hand in ${q.t}`);
-        const bx = s.x + aside * cos - (st.ahead + 0.12) * sin,
-          bz = s.z - aside * sin - (st.ahead + 0.12) * cos;
-        for (const q of things) if (Math.abs(bx - q.x) < q.hx && Math.abs(bz - q.z) < q.hz) hit.add(`chest in ${q.t}`);
+        for (const out of [0.12, -0.16]) {
+          const bx = s.x + aside * cos - (st.ahead + out) * sin,
+            bz = s.z - aside * sin - (st.ahead + out) * cos;
+          for (const q of things) if (Math.abs(bx - q.x) < q.hx && Math.abs(bz - q.z) < q.hz) hit.add(`body in ${q.t}`);
+        }
         if (!left && pose.held === M.HELD_SPOON) {
           tip.set(0, -K.FARM - 0.3, 0).applyMatrix4(arm.fore);
           const off = st.places.filter((q) => q.at).map((q) => Math.hypot(tip.x + aside - q.step * 0.24 - q.at.x, tip.y - q.at.y, tip.z + q.at.ahead));
           spoon++;
           if (Math.min(...off) < 0.08) stirs++;
         }
-        if (at.z < -0.3) through = Math.min(through, at.y - st.top);
+        if (at.z < -0.26) through = Math.min(through, at.y - st.top);
         if (at.z < -0.26) nearest = Math.min(nearest, at.y - st.top);
       }
     }

@@ -7,7 +7,7 @@ import { shirtLook } from "../npc/shirt";
 import { chance, SIDE_STEP, sidle } from "./dance";
 import type { InteriorLayout, Prop, Spot } from "./layoutTypes";
 
-type Work = "bar" | "kitchen" | "desk";
+type Work = "bar" | "kitchen" | "desk" | "till";
 /** Something on the worktop that hands go to: a pot, a plate or a till. Metres from the middle of the body, the height from the floor. */
 interface Task {
   x: number;
@@ -49,6 +49,12 @@ interface Top {
   z1: number;
   y: number;
 }
+function boxOf(x: number, z: number, w: number, d: number, yaw = 0): Omit<Top, "y"> {
+  const across = Math.abs(Math.sin(yaw)) > 0.7;
+  const hx = (across ? d : w) / 2,
+    hz = (across ? w : d) / 2;
+  return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz };
+}
 /** The worktop of a prop as build.ts draws it. */
 function worktop(p: Prop): Top | null {
   let w = p.w ?? 3,
@@ -61,10 +67,7 @@ function worktop(p: Prop): Top | null {
   else if (p.t === "kitchen") (w -= 0.4), (dz = -0.8);
   else if (p.t === "tkBuffet") (w += 0.1), (d = 1), (y = 0.92);
   else if (p.t !== "grill") return null;
-  const across = Math.abs(Math.sin(p.yaw ?? 0)) > 0.7;
-  const hx = (across ? d : w) / 2,
-    hz = (across ? w : d) / 2;
-  return { x0: p.x - hx, x1: p.x + hx, z0: p.z + dz - hz, z1: p.z + dz + hz, y };
+  return { ...boxOf(p.x, p.z + dz, w, d, p.yaw), y };
 }
 
 /** In the prop's own axes: middle and size, and the height of a pot, plate or till over the worktop. */
@@ -92,7 +95,7 @@ const ON_TOP: Record<string, (p: Prop) => Thing[]> = {
     { x: 0, z: -0.6, w: 0.35, d: 0.3 },
   ],
   tkBuffet: (p) => pots(Math.ceil(((p.w ?? 6) - 0.75) / 0.7), -(p.w ?? 6) / 2 + 0.45, 0.7, 0, 0.24, 0.15).map((q, i) => ({ ...q, h: BUFFET_DISH[i % 4] })),
-  checkout: () => [{ x: -0.2, z: -0.6, w: 0.3, d: 0.3 }],
+  checkout: () => [{ x: -0.2, z: -0.6, w: 0.3, d: 0.3, h: 0.25, till: true }],
   pass: (p) => pots(3, -(p.w ?? 2.4) / 2 + 0.5, ((p.w ?? 2.4) - 1) / 2, 0.05, 0.14, 0.08),
   kitchen: () => pots(3, -1, 0.9, -0.8, 0.16, 0.15),
   grill: (p) => [
@@ -114,7 +117,9 @@ export function stationOf(lay: InteriorLayout, s: Spot): Station {
     fz = -Math.cos(s.yaw);
   const tops = lay.props.map(worktop).filter((q) => q !== null);
   const topAt = (x: number, z: number): Top | undefined => tops.find((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
-  const solidAt = (x: number, z: number): boolean => lay.solids.some((q) => x > q.x0 - ROOM && x < q.x1 + ROOM && z > q.z0 - ROOM && z < q.z1 + ROOM);
+  const behind = lay.props.filter((p) => p.t === "coffeeMachine").map((p) => boxOf(p.x, p.z, 0.7, 0.55, p.yaw));
+  const solidAt = (x: number, z: number): boolean =>
+    [...lay.solids, ...behind].some((q) => x > q.x0 - ROOM && x < q.x1 + ROOM && z > q.z0 - ROOM && z < q.z1 + ROOM);
   const crowded = (x: number, z: number): boolean =>
     lay.spots.some((o) => o !== s && o.act === "staff" && Math.hypot(o.x - x, o.z - z) < 0.75 + MOST_STEPS * SIDE_STEP);
   let edge = 0;
@@ -163,7 +168,7 @@ export function stationOf(lay: InteriorLayout, s: Spot): Station {
       if (useful(q)) places.push(q);
     }
   return {
-    work: KITCHEN.has(s.role) ? "kitchen" : DESK.has(s.role) ? "desk" : "bar",
+    work: KITCHEN.has(s.role) ? "kitchen" : !DESK.has(s.role) ? "bar" : places.some((q) => q.at?.till) ? "till" : "desk",
     ahead,
     top: height,
     places: places.length ? places : [{ step: 0, clear: false, at: null }],
@@ -188,7 +193,7 @@ const right = new THREE.Vector3();
 const left = new THREE.Vector3();
 const HANG_R = new THREE.Vector3(0.22, -0.16, -0.06);
 const HANG_L = new THREE.Vector3(-0.22, -0.16, -0.06);
-const TASKS = { bar: ["wipe", "polish", "pour", "polish", "look"], kitchen: ["wipe", "look"], desk: ["type", "type", "look"] } as const;
+const TASKS = { bar: ["wipe", "polish", "pour", "polish", "look"], kitchen: ["wipe", "look"], desk: ["type", "type", "look"], till: ["wipe", "look"] } as const;
 
 let aside = 0;
 /** Metres to the right of their spot of the one posed last. */
@@ -252,7 +257,7 @@ export function staffPose(p: Pose, t: number, seed: number, st: Station): Pose {
     const rub = 1 - lit;
     p.headPitch += mix(0.26, -0.16, lit) * k;
     left.set(-0.06, mix(0.2, 0.5, lit), mix(-0.27, -0.36, lit));
-    right.set(0.07 + Math.sin(w) * 0.022 * rub, 0.23 + Math.cos(w) * 0.03 * rub - lit * 0.12, -0.29);
+    right.set(0.07 + Math.sin(w) * 0.022 * rub, 0.23 + Math.cos(w) * 0.03 * rub - lit * 0.03, -0.29);
     code = HELD_POLISH;
     grip = 0.55;
     twist = twistR = 0.5;

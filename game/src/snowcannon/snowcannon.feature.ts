@@ -73,7 +73,7 @@ function shareHeaps(ctx: AppContext, adopt: (times: HeapTimes) => void): SharedH
     placeOf: (c) => world.heaps.without(() => heapPlace(c, ground(ctx))),
     build: (h) => new StandingHeap(ctx, h),
     adopt,
-    send: (data) => ctx.get("net").sendQuest("mark", CANNON_QID, data),
+    send: (data) => ctx.get("net").sendCatchUp("mark", CANNON_QID, data),
   });
 }
 

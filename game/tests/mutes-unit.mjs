@@ -1,42 +1,15 @@
 import { buildArt } from "./helpers/art.mjs";
-import { installBrowserStubs } from "./helpers/browser.mjs";
+import { installNetPage } from "./helpers/netPage.mjs";
 
 const disk = new Map();
-installBrowserStubs({
-  storage: {
-    getItem: (k) => disk.get(k) ?? null,
-    setItem: (k, v) => void disk.set(k, String(v)),
-    removeItem: (k) => void disk.delete(k),
-    key: (i) => [...disk.keys()][i] ?? null,
-    get length() {
-      return disk.size;
-    },
+const node = installNetPage({
+  getItem: (k) => disk.get(k) ?? null,
+  setItem: (k, v) => void disk.set(k, String(v)),
+  removeItem: (k) => void disk.delete(k),
+  key: (i) => [...disk.keys()][i] ?? null,
+  get length() {
+    return disk.size;
   },
-});
-const node = () => {
-  const el = {
-    children: [],
-    dataset: {},
-    style: {},
-    className: "",
-    textContent: "",
-    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-    append(...n) {
-      for (const c of n) if (typeof c === "object") (c.parent = el), el.children.push(c);
-    },
-    remove() {
-      el.parent?.children.splice(el.parent.children.indexOf(el), 1);
-    },
-    addEventListener() {},
-  };
-  return el;
-};
-const canvas = document.createElement;
-Object.assign(document, {
-  getElementById: () => null,
-  createElement: (n) => (n === "canvas" ? canvas(n) : node()),
-  createTextNode: (textContent) => ({ textContent }),
-  head: node(),
 });
 
 const out = await buildArt({ contents: `export { Net } from "./src/net/index.ts"; export { Mutes } from "./src/net/mutes.ts";` });

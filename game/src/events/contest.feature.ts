@@ -11,7 +11,7 @@ export default defineFeature("contest", {
     const net = ctx.get("net");
     const { rules } = ctx.get("events");
     const contests = new Contests({
-      send: (op, data) => net.sendQuest(op, CONTEST_QID, data),
+      send: (op, data) => net.sendCatchUp(op, CONTEST_QID, data),
       selfId: () => net.selfId,
       online: () => net.client.isOnline,
       here: (id) => !!net.remotes.map.get(id)?.heardWithin(net.remotes.serverNow(), HEARD_MS),

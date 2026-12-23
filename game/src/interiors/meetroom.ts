@@ -464,6 +464,7 @@ export interface StandupNet {
   readonly client: { isOnline: boolean };
   readonly remotes: { map: Map<number, RemoteLike> };
   sendQuest(op: string, qid: string, data: (number | string)[]): boolean;
+  sendCatchUp(op: string, qid: string, data: (number | string)[]): boolean;
   readonly listenQuest: ListenQuest;
 }
 
@@ -596,6 +597,8 @@ export class Standup {
   }
   private readonly starts = new HeardLimit(4, 30);
 
+  private asking = false;
+
   private inRoom(): boolean {
     return !!meetSite(this.o.getState().interior?.id);
   }
@@ -657,14 +660,14 @@ export class Standup {
       if (moved) this.cur = null;
       if (this.cur && (this.cur.done || now - this.cur.t0 > 6 * 3_600_000)) this.cur = null;
       this.replyT = null;
-      if (this.o.net.client.isOnline && this.o.net.selfId) this.o.net.sendQuest("join", STANDUP_QID, [0, 0]);
+      this.asking = true;
       this.draw();
     }
     this.lastIn = now;
+    if (this.asking && this.o.net.selfId && this.o.net.sendCatchUp("join", STANDUP_QID, [0, 0])) this.asking = false;
     const c = this.cur;
     if (this.replyT && c && !c.done && c.run === this.replyT.run && now >= this.replyT.at) {
-      this.replyT = null;
-      this.o.net.sendQuest("prog", STANDUP_QID, [c.host, c.run, Math.round(now - c.t0)]);
+      if (this.o.net.sendCatchUp("prog", STANDUP_QID, [c.host, c.run, Math.round(now - c.t0)])) this.replyT = null;
     }
     if (now - this.drawT > 250) this.draw();
   }

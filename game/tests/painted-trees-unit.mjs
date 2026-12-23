@@ -58,6 +58,19 @@ for (const [type, name, near, middle] of [
     );
   }
 }
+for (const [type, name, most] of [
+  [0, "spruce", 6500],
+  [1, "snow-loaded spruce", 6000],
+  [2, "pine", 8500],
+]) {
+  const g = painted.artModel("closeTree")(type);
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox;
+  const sound = [...g.getAttribute("position").array, ...g.getAttribute("normal").array, ...g.getAttribute("color").array].every(Number.isFinite);
+  ok(sound && !g.index && min.y > -0.2 && max.y > 0.95 && max.y < 1.06, `the ${name} beside the player is sound and about as tall as the near one`);
+  ok(tris(g) > 2000 && tris(g) <= most, `it stays within its budget: ${tris(g)} of ${most} triangles`);
+}
+ok(painted.artModel("closeTree")(3) === null && !today.artModel("closeTree"), "birches and the game without a style have no finer model");
 const trees = await readFile(new URL("../src/world/trees.ts", import.meta.url), "utf8");
 ok(painted.cardAlpha(trees).includes("vColor = vec4(vec3(instanceColor.r), 1.0);"), "far trees keep a solid alpha");
 

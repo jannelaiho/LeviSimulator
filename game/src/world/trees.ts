@@ -12,6 +12,7 @@ import { hiDetail, quality } from "../render/quality";
 import { ParkingGroup } from "../render/parking";
 import { ViewGate } from "../render/viewGate";
 import { TOUCH } from "../ui/device";
+import { CloseTrees } from "./closeTrees";
 import { SPRUCE_HD, SPRUCE_LOW, SPRUCE_LOW_FAR, SPRUCE_MID, spruceCrown, type SpruceShape, type SprucePalette } from "./spruce";
 
 const SMALL = 225;
@@ -576,6 +577,9 @@ export class Forest {
   readonly counts = [0, 0, 0, 0];
   readonly material: THREE.MeshLambertMaterial;
   readonly impostorMat: THREE.MeshLambertMaterial;
+  /** Of the near level and the finer models that take over from it, where the style has those. */
+  nearMats: THREE.MeshLambertMaterial[] = [];
+  private close: CloseTrees | null = null;
   maskGain = 1;
   private hdActive = false;
   private requestedModels = false;
@@ -888,6 +892,21 @@ export class Forest {
         );
     };
     mat.customProgramCacheKey = () => "tree-wind";
+    const artClose = artModel("closeTree");
+    const closeModels = ([0, 1, 2, 3] as TreeType[]).map((t) => artClose?.(t) ?? null);
+    if (artClose) {
+      const copy = () => {
+        const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+        m.onBeforeCompile = mat.onBeforeCompile;
+        m.customProgramCacheKey = mat.customProgramCacheKey;
+        return m;
+      };
+      const [near, fine] = [copy(), copy()];
+      this.close = new CloseTrees(closeModels, fine, this.group);
+      this.close.dissolve(near, false);
+      for (const m of [near, fine]) artMaterial("trees", m);
+      this.nearMats = [near, fine];
+    }
     artMaterial("trees", mat);
     this.material = mat;
     this.impostorMat = this.makeImpostorMaterial();
@@ -978,7 +997,7 @@ export class Forest {
                 const cellMatrices = new THREE.InstancedBufferAttribute(matrices.subarray(from * 16, (from + cnt) * 16), 16);
                 const cellColors = new THREE.InstancedBufferAttribute(colors.subarray(from * 3, (from + cnt) * 3), 3);
                 const view = (lod: 0 | 1 | 2, name: string) => {
-                  const mesh = new THREE.InstancedMesh(geos[t][lod], mat, cnt);
+                  const mesh = new THREE.InstancedMesh(geos[t][lod], lod === 0 && closeModels[t] ? this.nearMats[0] : mat, cnt);
                   mesh.instanceMatrix = cellMatrices;
                   mesh.instanceColor = cellColors;
                   mesh.computeBoundingSphere();
@@ -986,6 +1005,7 @@ export class Forest {
                   mesh.name = name;
                   mesh.userData.whole = mid;
                   mesh.userData.start = from;
+                  mesh.userData.type = t;
                   this.group.add(mesh);
                   this.lodMeshes.push({ m: mesh, t: t as TreeType, lod });
                   return mesh;
@@ -1097,10 +1117,25 @@ gl_Position = projectionMatrix * mvPosition;`,
     this.wind.value = performance.now() / 1000;
   }
 
+  private findClose(close: CloseTrees, x: number, z: number): void {
+    close.clear(x, z);
+    for (const b of this.big) {
+      if (boxDist(x, z, b.x0, b.z0, BIG) > close.reach) continue;
+      for (const s of b.small)
+        for (const c of s.cells) {
+          if (boxDist(x, z, c.x0, c.z0, CELL) > close.reach) continue;
+          for (const m of c.hi) close.add(m, m.userData.type);
+        }
+    }
+    close.place();
+  }
+
   update(camera: THREE.Camera, maxDist: number): void {
     const px = camera.position.x,
       pz = camera.position.z;
-    const { hi: lodHi, expand: lodExpand } = lodRange();
+    const range = lodRange();
+    const { hi: lodHi, expand: lodExpand } = range;
+    if (this.close?.stale(px, pz, range !== LODS.lite)) this.findClose(this.close, px, pz);
     const hiNear = this.hdActive || this.styled ? Math.min(lodHi, HD_NEAR) : lodHi;
     if (!this.gate.stale(camera, maxDist, lodHi + hiNear * 1e-3 + lodExpand * 1e4)) return;
     viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -1138,6 +1173,7 @@ gl_Position = projectionMatrix * mvPosition;`,
 
 export function setForestNight(f: Forest, n: number): void {
   f.material.color.setScalar(1 + 1.2 * n);
+  for (const m of f.nearMats) m.color.setScalar(1 + 1.2 * n);
   f.impostorMat.color.setScalar(1 + 1.2 * n);
   f.fill.value = 1 - n;
   f.fillColor.value.setRGB(0.012 + 0.004 * n, 0.03 + 0.004 * n, 0.018 + 0.05 * n);

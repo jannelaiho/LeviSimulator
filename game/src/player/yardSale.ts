@@ -1,6 +1,5 @@
 import * as THREE from "three";
-import type { World } from "../types";
-import type { SimState } from "../sim";
+import type { SimState, SimWorld } from "../sim";
 import type { Avatar } from "./avatar";
 import { audio } from "../audio";
 import { onBoard } from "../sim/board";
@@ -46,7 +45,7 @@ export class YardSale {
 
   constructor(
     scene: THREE.Scene,
-    private world: World,
+    private world: Pick<SimWorld, "heightAt" | "normalAt">,
     private avatar: Avatar,
   ) {
     this.group.name = "yard-sale";

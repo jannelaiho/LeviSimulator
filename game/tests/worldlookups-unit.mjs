@@ -104,3 +104,16 @@ assert.deepEqual([...shape.col], [0.25, 0.5, 1, 0.25, 0.5, 1, 0.25, 0.5, 1, 0.5,
 assert.deepEqual([...shape.uv], [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1]);
 assert.deepEqual([...shape.idx], [0, 1, 2, 5, 4, 3]);
 console.log("PASS a shape template joins its parts, whatever way their numbers are stored");
+
+const yard = new M.WorldQueries({ buildings: [], roads: [], pistes: [], lifts: [], venues: [] }, HALF);
+yard.addCircle(9, 10, 0.5);
+yard.addCircle(120, 120, 0.5);
+assert.ok(yard.obstacleNear(13.6, 10, 4.4), "a long reach finds a solid that is not in the same small square");
+assert.ok(!yard.obstacleNear(13.6, 10, 2), "a short reach does not");
+yard.moveObstacle(0, 40, 10);
+assert.ok(!yard.obstacleNear(9, 10, 1), "a moved solid has left its old place");
+assert.ok(yard.obstacleNear(40.8, 10, 1), "a moved solid is found in its new place");
+yard.dropObstacle(0);
+assert.ok(!yard.obstacleNear(40.8, 10, 1), "a dropped solid is gone");
+assert.ok(yard.obstacleNear(120, 120, 1), "the other solid still stands");
+console.log("PASS solids that are far, moved or dropped");

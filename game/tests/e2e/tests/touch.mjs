@@ -275,7 +275,7 @@ try {
   if (!sing) skipPart(kv ? "karaoke did not start: its pad" : "no karaoke bar in this world: its pad");
   if (sing) {
     // the pad comes with the song's first frames, which a slow machine takes seconds to reach
-    await until(page, () => document.querySelectorAll(".tc-gp .b").length === 5, null, 30000);
+    check(await until(page, () => document.querySelectorAll(".tc-gp .b").length === 5, null, 30000), "karaoke shows its five pad buttons");
     await shot(page, "karaoke");
   }
 } catch (e) {

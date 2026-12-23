@@ -21,7 +21,7 @@ fail() {
 suite() {
   step=$1
   printf 'console.log(%s);\n' "${@:2}" >"$tmp/script.mjs"
-  PATH=$tmp/bin:$PATH E2E_ONEOFF=$tmp/script.mjs E2E_OUT=$tmp/out=$tmp/bin:$PATH sh "$e2e/run.sh" http://server.invalid 1 >"$tmp/output" 2>&1 ||
+  PATH=$tmp/bin:$PATH E2E_ONEOFF=$tmp/script.mjs E2E_OUT=$tmp/out sh "$e2e/run.sh" http://server.invalid 1 >"$tmp/output" 2>&1 ||
     fail 'expected exit 0'
 }
 prints() { grep -Fxq -- "$1" "$tmp/output" || fail "no line \"$1\""; }

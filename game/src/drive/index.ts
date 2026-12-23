@@ -4,6 +4,7 @@ import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { ActionKind } from "../player/actionKind";
+import { theftIsMeant } from "../player/actions";
 import type { Avatar } from "../player/avatar";
 import type { CameraRig } from "../player/cameraRig";
 import { swayRoom } from "../player/swayRoom";
@@ -520,6 +521,7 @@ export class DriveSystem {
 
   startBrush(s: SimState, commands: Command[]): void {
     const t = this.findTarget(s);
+    if (this.brushLabel(s) !== null) theftIsMeant();
     if (t?.t === "prop")
       commands.push({
         type: "drive",

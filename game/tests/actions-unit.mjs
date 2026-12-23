@@ -3,7 +3,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { ActionKeys, available, debugAction, PEOPLE, promptFor, registerAction, HOLD_S } from "./src/player/actions.ts";`,
+    contents: `export { ActionKeys, available, debugAction, PEOPLE, promptFor, registerAction, HOLD_S, theftIsMeant } from "./src/player/actions.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -14,7 +14,7 @@ const out = await build({
   logLevel: "silent",
 });
 const code = `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`;
-const { ActionKeys, available, debugAction, PEOPLE, promptFor, registerAction, HOLD_S } = await import(code);
+const { ActionKeys, available, debugAction, PEOPLE, promptFor, registerAction, HOLD_S, theftIsMeant } = await import(code);
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -559,6 +559,34 @@ try {
       friendly({ kind: () => "unearth" });
       doFriendly();
       ok(tap() === "vehicle", "nor does getting into the car you have just dug out");
+      rest();
+      friendly();
+      const snowy = { label: () => (there ? null : "vehicle"), kind: () => "theft", holdLabel: () => "Brush", hold: () => void log.push("brush") };
+      offer("vehicle", 800, snowy);
+      doFriendly();
+      wait(0.3);
+      promptFor("E", state);
+      wait(0.2);
+      const line = promptFor("E", state);
+      ok(line === "<b>Hold E</b>: Brush", `a snowy car can be brushed during the pause, not stolen (${line})`);
+      ok(tap() === "", "and a tap does nothing");
+      log.length = 0;
+      keys.press("E", state);
+      wait(HOLD_S + 0.1);
+      keys.tick(state);
+      keys.release("E", state);
+      ok(log.join() === "brush", `the hold brushes it (${log})`);
+      ok(tap() === "vehicle", "and getting in after the brushing does not wait");
+      rest();
+      const chat = registerAction({ id: "chat", priority: 100, label: () => (there ? null : "chat"), run: () => void log.push("chat") });
+      doFriendly();
+      ok(tap() === "chat", "a waiting car does not take E from anything else");
+      chat();
+      rest();
+      doFriendly();
+      theftIsMeant();
+      ok(tap() === "vehicle", "nor does a theft wait after brushing with B");
+      offer("vehicle", 800, { label: () => (there ? null : "vehicle"), kind: () => parked });
       friendly();
       parked = null;
       offers.pop();

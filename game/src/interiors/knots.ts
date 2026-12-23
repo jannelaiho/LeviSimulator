@@ -62,6 +62,7 @@ export class KnotTalk<T extends Bather> {
 
   look(at: Bather): void {
     if (this.builder) {
+      while (this.turn < TALK.length && !this.speaker(TALK[this.turn])) this.turn++;
       this.t = TALK[this.turn]?.at ?? TRUTH_AT;
       return;
     }
@@ -92,9 +93,14 @@ export class KnotTalk<T extends Bather> {
     this.t += dt;
   }
 
-  private speak(turn: Turn): void {
+  private speaker(turn: Turn): T | null {
     const who = turn.voice === "builder" ? this.builder : this.neighbour;
-    if (!who || !this.o.bathers().includes(who)) return;
+    return who && this.o.bathers().includes(who) ? who : null;
+  }
+
+  private speak(turn: Turn): void {
+    const who = this.speaker(turn);
+    if (!who) return;
     this.o.say(who, turn.text);
     if (turn.voice === "neighbour") this.o.leave(who);
   }

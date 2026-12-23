@@ -81,6 +81,14 @@ const far = { name: "far", x: 3, z: 0 };
   ok(log.length === M.TALK.length + 2 && log.at(-1) === M.TRUTH, "pressing again brings the next line at once");
 }
 {
+  const { log, talk, run } = setup([near]);
+  for (let i = 0; i < M.TALK.length; i++) {
+    talk.look(spot);
+    run(0.2);
+  }
+  ok(log.length === M.TALK.length && log.at(-1) === M.TRUTH, "with one guest no press is lost on the missing one");
+}
+{
   const { log, room, talk, run } = setup([near, far]);
   talk.look(spot);
   run(5);

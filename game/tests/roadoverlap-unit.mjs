@@ -44,7 +44,7 @@ const N = 65,
   HALF = 160;
 const flat = new M.Heightfield({ heightGrid: N, size: HALF * 2, heightMin: 0, heightMax: 0 }, new ArrayBuffer(N * N * 2));
 const noQueries = { nearestRoad: () => null, nearBuilding: () => false };
-const surface = (roads) => new M.RoadSurface(flat, { roads }, noQueries, [], [], {}, null, null);
+const surface = (roads) => new M.RoadSurface(flat, { roads, buildings: [], pistes: [], lifts: [] }, noQueries, [], [], {}, null, null);
 
 function layersAt(rs, x, z) {
   const hits = [];

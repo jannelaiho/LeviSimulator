@@ -99,7 +99,6 @@ export function roomToken(s: SimState): string {
 }
 
 export const cabinDef = (id: string): CabinDef | undefined => CABINS.find((c) => c.id === id);
-export const isCabinId = isCabin;
 
 export const owns = (s: SimState, id: string): boolean => cabinOf(s).owned.includes(id);
 export const rents = (s: SimState, id: string): boolean => {

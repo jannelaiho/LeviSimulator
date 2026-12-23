@@ -11,7 +11,7 @@ export interface DownloadOptions {
   silentMs?: number;
 }
 
-class Refused extends Error {}
+export class Refused extends Error {}
 
 /** A compressed file does not say how large it unpacks, so those are left out. */
 export class Tally {

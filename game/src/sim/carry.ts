@@ -274,7 +274,7 @@ function smoke(s: SimState, w: SimWorld): void {
       toast(
         s,
         pick(s, [
-          "*cough* *COUGH* The −20 °C air and the smoke disagree inside your lungs.",
+          "*cough* *COUGH* The mountain air and the smoke disagree inside your lungs.",
           "You cough so hard a reindeer looks up.",
           "*cough* A passing Finn nods sympathetically. Then keeps walking. Very Finnish.",
         ]),

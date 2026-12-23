@@ -1,3 +1,4 @@
+import { escapeHtml } from "../ui/escapeHtml";
 import * as THREE from "three";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 import { day, type SimState } from "../sim";
@@ -675,11 +676,11 @@ export class QuestSystem {
 
   label(s: SimState): string | null {
     const t = this.coop.passTarget(s);
-    if (t) return `Pass the baton to ${escapeText(t.nick)} 🏃`;
+    if (t) return `Pass the baton to ${escapeHtml(t.nick)} 🏃`;
     const g = this.nearGiver(s);
     if (!g) return null;
     const gv = GIVERS[g.id];
-    return `${this.turnInReady(s, g.id) ? "Hand in the quest to" : "Talk to"} ${escapeText(gv.label)}`;
+    return `${this.turnInReady(s, g.id) ? "Hand in the quest to" : "Talk to"} ${escapeHtml(gv.label)}`;
   }
 
   interact(s: SimState): boolean {
@@ -1178,8 +1179,4 @@ export class QuestSystem {
       }
     }
   }
-}
-
-function escapeText(s: string): string {
-  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }

@@ -4,7 +4,7 @@ export interface ActionHintRow {
 }
 
 export function actionHintRows(html: string, key: "E" | "Q"): ActionHintRow[] {
-  const parts = html.split(new RegExp(` · (?=<b>(?:Hold )?${key}</b>)`));
+  const parts = html.split(/ · (?=<b>)/);
   const out: ActionHintRow[] = [];
   for (const part of parts) {
     const raw = new RegExp(`^<b>${key}</b>/<b>WASD</b>:\\s*(.+)$`).exec(part);
@@ -12,7 +12,7 @@ export function actionHintRows(html: string, key: "E" | "Q"): ActionHintRow[] {
       out.push({ key: `${key} / WASD`, label: raw[1] });
       continue;
     }
-    const normal = new RegExp(`^<b>((?:Hold )?${key})</b>:\\s*(.+)$`).exec(part);
+    const normal = /^<b>([^<]+)<\/b>:\s*(.+)$/.exec(part);
     if (normal) out.push({ key: normal[1], label: normal[2] });
   }
   return out;

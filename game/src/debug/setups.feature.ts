@@ -12,13 +12,13 @@ type Result = true | string;
 
 function testPhoto(): string {
   const c = document.createElement("canvas");
-  c.width = c.height = 96;
+  c.width = c.height = 320;
   const g = c.getContext("2d")!;
-  const k = g.createLinearGradient(0, 0, 96, 96);
+  const k = g.createLinearGradient(0, 0, 320, 320);
   k.addColorStop(0, "#6d8aa5");
   k.addColorStop(1, "#e8eef3");
   g.fillStyle = k;
-  g.fillRect(0, 0, 96, 96);
+  g.fillRect(0, 0, 320, 320);
   return c.toDataURL("image/jpeg", 0.8);
 }
 
@@ -72,6 +72,18 @@ export default defineFeature("setups", {
         );
         if (ok) phone.revealSheet();
         return ok || "offline or post prompts are switched off";
+      },
+      async post(caption = ""): Promise<Result> {
+        const offered = setup.postSheet(caption);
+        if (offered !== true) return offered;
+        const sheet = document.querySelector(".fg-sheet")!;
+        sheet.querySelector<HTMLButtonElement>("[data-a=post]")!.click();
+        for (let i = 0; i < 100 && sheet.classList.contains("show"); i++) {
+          const refused = sheet.querySelector(".st.bad")?.textContent;
+          if (refused) return refused;
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        return sheet.classList.contains("show") ? "the server did not answer in 10 s" : true;
       },
       gun(id: GunId = "rifle", draw = true): Result {
         if (!GUN_IDS.includes(id)) return `unknown gun ${id}`;

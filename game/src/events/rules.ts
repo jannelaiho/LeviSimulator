@@ -1099,7 +1099,7 @@ export class Rules {
     return this.active(s.time, "karaoke");
   }
 
-  karaokeResult(s: S, h: Happening, res: { score: number; acc: number; combo: number; song: string; quit: boolean }): void {
+  karaokeResult(s: S, h: Happening, res: { score: number; acc: number; combo: number; song: string; quit: boolean; relaxed?: boolean }): void {
     const hs = this.state(s);
     const st = s.stats;
     const k = hs.kara && hs.kara.id === h.id ? hs.kara : (hs.kara = { id: h.id, best: 0, paid: false, sung: 0 });
@@ -1110,7 +1110,7 @@ export class Rules {
       return this.toast(s, "You flee the stage mid-song. The crowd politely applauds the empty microphone.", "bad");
     }
     k.best = Math.max(k.best, res.score);
-    reportScore("town.karaoke", res.score, res.song);
+    reportScore("town.karaoke", res.score, res.song, res.relaxed);
     const field = karaokeField(h);
     const place = field.filter((f) => f.score > k.best).length + 1;
     st.fun += 8 + res.score / 40;

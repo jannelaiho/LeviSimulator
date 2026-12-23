@@ -311,5 +311,10 @@ const source = fs.readFileSync("src/npc/body/shader.ts", "utf8");
 const read = /int bits = int\(wear\.x( \+ [\d.]+)?\)/.exec(source);
 const asShaderReads = (bits) => Math.trunc(Math.fround(Math.fround(bits) + Number(read[1]?.slice(3) ?? 0)));
 const laced = M.FEAT.LACES | M.FEAT.TWO_TONE;
+const garments = source.match(/if \((mat == 1 [^)]*)\) \{\s*mat4 hips/)?.[1] ?? "";
+ok(
+  ["mat == 1", "show == 44", "show == 45"].every((part) => garments.includes(part)),
+  "trousers, coat and jumper all end at the seat of somebody who sits",
+);
 ok(read && asShaderReads(laced) === laced && asShaderReads(0xffffff) === 0xffffff, "laces and a two-tone jacket do not grow a beard in the shader");
 process.exit(failed ? 1 : 0);

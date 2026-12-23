@@ -2,6 +2,7 @@ import type { PhoneScoresApp } from "../scores/app";
 import { TOUCH } from "../ui/device";
 import { ACHIEVEMENTS, GROUPS, need, TIER_NAMES, totals, type AchDef, type Group, type Targets } from "./catalogue";
 import type { CharAch, Owed } from "./engine";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
 export interface AchAppHost {
   data: () => CharAch | null;
@@ -52,8 +53,6 @@ const CSS = `
 .ac-sec{font:600 12px/1 var(--f-display);color:#5d6672;margin:10px 2px 2px}
 html.touch .ac-btn{min-height:44px;min-width:72px}
 `;
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export function fmtNeed(d: AchDef, n: number): string {
   if (!Number.isFinite(n)) return "all of them";

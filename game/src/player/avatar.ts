@@ -36,11 +36,11 @@ import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { downGetUp } from "../sim/fall";
 import { jumpLevel } from "../sim/jumpCharge";
 import { buskPose, peePose } from "./emotes";
-import { benchPose } from "./sit";
+import { benchPose, cabinRidePose } from "./sit";
 import { NUM_KEYS, ROOT_KEYS } from "./poseKeys";
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
-import { heldTow, seatedChair, towKind } from "../world/liftShapes";
+import { heldTow, seatedCabin, seatedChair, towKind } from "../world/liftShapes";
 import { isHotTubSeat } from "../world/seats";
 import type { GrabKind } from "../sim/tricks";
 
@@ -48,35 +48,6 @@ const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: null, getUp: -1,
 const _fq = new THREE.Quaternion();
 const _fq2 = new THREE.Quaternion();
 const _UP = new THREE.Vector3(0, 1, 0);
-
-function gondolaProp(): THREE.Group {
-  const g = new THREE.Group();
-  const frame = new THREE.MeshLambertMaterial({ color: "#d0302a" });
-  const glass = new THREE.MeshLambertMaterial({ color: "#9fc4e0", transparent: true, opacity: 0.25, depthWrite: false });
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 1.9), frame);
-  floor.position.y = -0.9;
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.15, 2.0), new THREE.MeshLambertMaterial({ color: "#eeeeee" }));
-  roof.position.y = 1.05;
-  const win = new THREE.Mesh(new THREE.BoxGeometry(1.88, 1.85, 1.88), glass);
-  win.position.y = 0.08;
-  const benchMat = new THREE.MeshLambertMaterial({ color: "#333" });
-  const bench = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.45), benchMat);
-  bench.position.set(0, -0.48, 0.1);
-  const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.5, 0.1), benchMat);
-  hanger.position.y = 1.85;
-  g.add(floor, roof, win, bench, hanger);
-  for (const [x, z] of [
-    [-0.95, -0.95],
-    [0.95, -0.95],
-    [-0.95, 0.95],
-    [0.95, 0.95],
-  ]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.95, 0.08), frame);
-    post.position.set(x, 0.08, z);
-    g.add(post);
-  }
-  return g;
-}
 
 export class Avatar {
   readonly root = new THREE.Group();
@@ -113,7 +84,7 @@ export class Avatar {
   rollFor = 0.45;
   private chair = seatedChair();
   private tows = { tbar: heldTow("tbar"), platter: heldTow("platter") };
-  private gondola = gondolaProp();
+  private gondola = seatedCabin();
   private liftTypes = new Map<string, string>();
   fight: BrawlState | null = null;
   emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
@@ -268,7 +239,6 @@ export class Avatar {
     this.chair.rotation.y = this.gondola.rotation.y = yaw;
     this.tows.tbar.rotation.y = this.tows.platter.rotation.y = p.yaw;
     this.chair.position.set(0, 0.0, 0);
-    this.gondola.position.set(0, 0.2, 0);
     this.batch.begin();
     this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();
@@ -352,10 +322,10 @@ export class Avatar {
       if (this.rideKind === "kicksled") {
         seatedPose(t, time, 0.9, false);
         t.crouch = 0.5;
-      } else carRidePose(t, time, 0.9, false);
+      } else carRidePose(t, time, 0.9, false, this.look.scale);
       rate = 10;
     } else if (mode === "drive" && this.rideRole === 0 && (this.rideKind === "car" || this.rideKind === "taxi" || this.rideKind === "pickup")) {
-      carRidePose(t, time, 0.9, true);
+      carRidePose(t, time, 0.9, true, this.look.scale);
       rate = 10;
     } else if (mode === "drive" && this.rideKind === "kicksled") {
       kickSledPose(t, this.rideSpeed || p.speed, time, this.look.scale, this.look.bulk);
@@ -415,13 +385,11 @@ export class Avatar {
 
   private liftPose(t: Pose, st: Stats, liftType: string, slopePitch: number, time: number): void {
     if (liftType === "chair_lift" || liftType === "gondola" || liftType === "other" || liftType === "") {
-      seatedPose(t, time, 0.9, st.hasSkis && !this.board);
-      if (st.hasSkis && this.board && !this.gearOff && liftType !== "gondola") t.board = true;
-      t.crouch = 0.85;
-      if (liftType === "gondola") {
-        t.crouch = 1.15;
-        t.skis = 0;
-        t.poles = false;
+      if (liftType === "gondola") cabinRidePose(t, time, 0.9, this.look.scale);
+      else {
+        seatedPose(t, time, 0.9, st.hasSkis && !this.board);
+        if (st.hasSkis && this.board && !this.gearOff) t.board = true;
+        t.crouch = 0.85;
       }
     } else {
       if (this.board && st.hasSkis) boardPose(t, 0, slopePitch, time, 0.5);

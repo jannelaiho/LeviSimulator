@@ -3,10 +3,10 @@ import { Boxes } from "./clearSpot";
 
 const EVERY_MS = 250;
 const FADED = 0.05;
-const TOUCH_PARTS = ".tc.on .b, .tc.on .tc-e .tx, .tc.on .tc-stick, .ev-race";
+const TOUCH_PARTS = ".tc.on .b, .tc.on .tc-e .tx, .tc.on .tc-stick, .ev-race, .sub-line, .drv-heat, .drv-police, .wanted, .clock-plate, .toast";
 const PLATES =
   ".panel, .minimap, .context-guide, .drv-controls, .drv-ring, .ev-race, .snd-btn, .vc-chip, .so-line, .sub-line, .net-chat.open, .net-chat:not(.open) .ln, .net-chat-in, .gun-ammo, .hunt-lic, .clock-plate, .mm2-zoom, .xc-hud, .snd-panel, .vc-hint, .vc-share, .vc-zoomb, .nt-ban, .pop-card, .ph, .vc-pip";
-const SELECTOR = [TOUCH && TOUCH_PARTS, !PHONE && PLATES].filter(Boolean).join(", ");
+const SELECTOR = [".gun-keep", TOUCH && TOUCH_PARTS, !PHONE && PLATES].filter(Boolean).join(", ");
 
 export class PlateBoxes {
   readonly boxes = new Boxes();

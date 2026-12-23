@@ -1,4 +1,4 @@
-import type { StartHow } from "../profiles";
+import type { Profiles, StartHow } from "../profiles";
 import { leaveBehindLoading } from "../ui/screens";
 import type { Run } from "./game";
 
@@ -13,6 +13,9 @@ export interface Start {
 export function needsNewPage(run: Pick<Run, "left">, save: string | null, how: StartHow): boolean {
   return run.left !== null && (how === "fresh" || save !== run.left);
 }
+
+/** Not the chosen character's save: an import may have chosen another one during the trip. */
+export const playedSave = ({ playing, store }: Pick<Profiles, "playing" | "store">): string => (playing && store.readSave(playing.id)) ?? "";
 
 export function openNewPage(how: StartHow, id: string): boolean {
   try {

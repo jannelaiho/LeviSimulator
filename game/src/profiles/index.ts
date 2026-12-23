@@ -15,6 +15,7 @@ function peeLine(s: SimState): string {
 }
 import { styleOf } from "../sim/tricks";
 import { saveIdentity } from "../net/identity";
+import { grants } from "../net/nickAsks";
 import { nameTrouble } from "../net/protocol";
 import type { Net } from "../net";
 import type { Avatar } from "../player/avatar";
@@ -77,6 +78,8 @@ export class Profiles {
   readonly cloud: CloudSync | null = null;
   private toldCodes: string[] = [];
   private starting = false;
+  /** the character and name the room was last asked for */
+  private named = "";
   private warned = false;
   /** The next start asked to fly in to the airport. */
   flyIn = false;
@@ -95,7 +98,7 @@ export class Profiles {
     this.online = o.titleSlot.querySelector<HTMLElement>(".net-title");
     this.wireTitleKeys();
     this.render();
-    o.net.onOwnNick = (name) => this.playing && this.store.update(this.playing.id, { name });
+    o.net.onOwnNick = (name) => this.ownNick(name);
     if (location.search.includes("debug")) Object.assign(window, { __leviProfiles: this });
   }
 
@@ -196,13 +199,22 @@ export class Profiles {
     this.save(s);
   }
 
+  private ownNick(name: string): void {
+    if (!this.playing) return;
+    this.store.update(this.playing.id, { name });
+    this.named = `${this.playing.id}:${name}`;
+  }
+
   dress(state: SimState | null): void {
     const c = this.playing ?? this.store.active;
     if (!c) return;
     const eff = effectiveLook(c.look, state ? progOf(state).unlocked : undefined);
     this.o.avatar.look = toRigLook(eff);
     const net = this.o.net;
-    if (net.id.nick !== c.name) net.sendNick(c.name);
+    const named = `${c.id}:${c.name}`;
+    // the room may have added a number: dressing again is no reason to ask for the name again
+    if (net.id.nick !== c.name && !(this.named === named && grants(c.name, net.id.nick))) net.sendNick(c.name);
+    this.named = named;
     const wire = toWire(eff);
     const changed = JSON.stringify(wire) !== JSON.stringify(net.id.look);
     net.id.look = wire;
@@ -293,6 +305,7 @@ export class Profiles {
 
   toTitle(): void {
     this.playing = null;
+    this.flyIn = false;
     this.store.playing = null;
     this.preview.restore();
     this.menuOpen = false;
@@ -824,9 +837,9 @@ export class Profiles {
       ${c && giftEligible(c.name, p.unlocked) ? `<div class="rw"><span class="n">A Founding Tester gift is waiting for you.</span><button data-claim>Claim gift</button></div>` : ""}
       <div class="rw"><input data-gift type="text" maxlength="24" placeholder="Gift code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-redeem>Redeem</button></div>
       <div class="ph-sec" style="margin-top:8px">Feedback</div><div data-fb></div>
-      <div class="ph-sec" style="margin-top:8px">Record</div>
       <div class="ph-sec" style="margin-top:8px">Character</div>
       <div class="rw"><span class="n">${c && !this.store.isKept(c.id) ? "Not saved: no room in this browser." : "Saved. Play someone else?"}</span><button data-quit>Switch character</button></div>
+      <div class="ph-sec" style="margin-top:8px">Record</div>
       <div class="st">Day ${day(s)} · quests ${q} · drinks ${s.record.drinks}<br>${(s.record.distanceSkied / 1000).toFixed(1)} km skied · top ${Math.round(s.record.topSpeed * 3.6)} km/h · best combo ${st.best}${peeLine(s)}</div></div>`;
     const fbRoot = body.querySelector<HTMLElement>("[data-fb]");
     if (fbRoot) renderFeedback(fbRoot);

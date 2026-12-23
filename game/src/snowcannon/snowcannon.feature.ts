@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ease } from "../comfort/timing";
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
 import { type AppContext, defineFeature } from "../features/context";
@@ -73,7 +74,7 @@ function shareHeaps(ctx: AppContext, adopt: (times: HeapTimes) => void): SharedH
     placeOf: (c) => world.heaps.without(() => heapPlace(c, ground(ctx))),
     build: (h) => new StandingHeap(ctx, h),
     adopt,
-    send: (data) => ctx.get("net").sendQuest("mark", CANNON_QID, data),
+    send: (data) => ctx.get("net").sendCatchUp("mark", CANNON_QID, data),
   });
 }
 
@@ -252,7 +253,7 @@ function useCannon(st: CannonSt, s: SimState): boolean {
   if (i !== job.sick) return true;
   const coughs = st.pressedAt >= 0 ? st.pressedAt : (st.sick?.coughs ?? 0);
   st.pressedAt = -1;
-  const r = job.knock(coughs, st.clock);
+  const r = job.knock(coughs, st.clock, ease());
   if (r === "none") return true;
   st.swingT = SWING_S;
   if (r === "slip") {

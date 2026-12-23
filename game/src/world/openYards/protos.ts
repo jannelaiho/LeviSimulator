@@ -1,4 +1,4 @@
-// New low-poly prototypes for the open-area dressing (front = +z, x along the long side). Same style as
+// front = +z, x along the long side
 import * as THREE from "three";
 import { C, Proto, box, cyl, deform, rod, sphere, type Part } from "../mesh";
 import { rng } from "../util";

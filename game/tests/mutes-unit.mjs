@@ -1,42 +1,15 @@
 import { buildArt } from "./helpers/art.mjs";
-import { installBrowserStubs } from "./helpers/browser.mjs";
+import { installNetPage } from "./helpers/netPage.mjs";
 
 const disk = new Map();
-installBrowserStubs({
-  storage: {
-    getItem: (k) => disk.get(k) ?? null,
-    setItem: (k, v) => void disk.set(k, String(v)),
-    removeItem: (k) => void disk.delete(k),
-    key: (i) => [...disk.keys()][i] ?? null,
-    get length() {
-      return disk.size;
-    },
+const node = installNetPage({
+  getItem: (k) => disk.get(k) ?? null,
+  setItem: (k, v) => void disk.set(k, String(v)),
+  removeItem: (k) => void disk.delete(k),
+  key: (i) => [...disk.keys()][i] ?? null,
+  get length() {
+    return disk.size;
   },
-});
-const node = () => {
-  const el = {
-    children: [],
-    dataset: {},
-    style: {},
-    className: "",
-    textContent: "",
-    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-    append(...n) {
-      for (const c of n) if (typeof c === "object") (c.parent = el), el.children.push(c);
-    },
-    remove() {
-      el.parent?.children.splice(el.parent.children.indexOf(el), 1);
-    },
-    addEventListener() {},
-  };
-  return el;
-};
-const canvas = document.createElement;
-Object.assign(document, {
-  getElementById: () => null,
-  createElement: (n) => (n === "canvas" ? canvas(n) : node()),
-  createTextNode: (textContent) => ({ textContent }),
-  head: node(),
 });
 
 const out = await buildArt({
@@ -69,6 +42,13 @@ const toasts = [];
 const world = { features: { lifts: [] }, heightAt: () => 0 };
 const { Scene } = await import("three");
 const net = new Net({ scene: new Scene(), world, hudRoot: node(), bubbles: { say() {} }, controls: {}, toast: (t) => toasts.push(t.text) });
+{
+  const told = [];
+  net.onParkedAfresh = (mine) => told.push(`mine ${mine}`);
+  net.onParked = (_id, p) => told.push(`car ${p[0]}`);
+  net.client.h.welcome({ id: 1, nick: "Me", room: "levi", cap: 40, players: [], chat: [], parked: [[7, 0, 0, 0, 0, 0, 0, 0, 0]], pk: [7] });
+  ok(told.slice(-2).join() === "mine 7,car 7", `a welcome forgets who drove what before it tells of the parked cars (${told})`);
+}
 const sent = [];
 net.client.send = (m) => (sent.push(m), true);
 net.client.status = "online";
@@ -187,18 +167,6 @@ net.command("/mute kind");
 ok(!net.mutes.hasName("Kind"), "and once more undoes it");
 net.command("/mute");
 ok(lines().at(-1).includes("Muted: watcher"), "/mute alone lists them");
-
-const named = [];
-net.onOwnNick = (n) => named.push(n);
-net.command("/nick Aino");
-ok(!named.length && net.id.nick === "Me", "a name typed after /nick waits for the server");
-get("n", 1, "Aino2");
-ok(named.join() === "Aino" && net.id.nick === "Aino2", "once accepted the character keeps the name as typed, without the number the server added");
-net.command("/nick Eero");
-get("e", "rate", "You just changed your name.");
-net.sendNick("Aino");
-get("n", 1, "Aino");
-ok(named.join() === "Aino", "a name the server refused is not kept");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

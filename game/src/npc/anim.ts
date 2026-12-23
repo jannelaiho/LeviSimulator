@@ -98,7 +98,8 @@ function swingArms(p: Pose, a: number, sp: number, k: number, run: number, jr: n
     twR = 0.12;
   let torY = -pelY * 2.25;
   if (run > 0) {
-    // than forward; the forearm comes in a little in front, but the hands don't cross the midline
+    // run: the elbow holds about 90° and closes in front, opens behind; the arm reaches further back than forward
+    // the forearm comes in a little in front, but the hands don't cross the midline
     const A = (0.3 + 0.08 * jr + 0.12 * sprint) * k;
     const sR = -0.12 + A * a,
       sLr = -0.12 - A * a;

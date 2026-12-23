@@ -3,6 +3,7 @@ import { wxPanelLines } from "../weather/runtime";
 import { stripEmoji } from "../ui/theme";
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
+import { deed } from "../sim/deeds";
 import { TIME_SCALE } from "../sim/timeScale";
 import type { NpcSystem } from "../npc";
 import type { World } from "../types";
@@ -82,6 +83,13 @@ import { raceActions } from "./raceActions";
 import { nightNow } from "../render/weather";
 
 export { eventMarkers, drawEventMarkers } from "./markers";
+
+declare module "../sim/deeds" {
+  interface Deeds {
+    ping: true;
+    together: true;
+  }
+}
 
 export interface EventsNet {
   selfId: number;
@@ -406,6 +414,7 @@ export class EventSystem {
     const { x, z, label } = this.placeLabel(s);
     const net = this.o.net;
     if (net?.client.isOnline && net.sendPing?.(x, z, label)) {
+      deed(s, "ping");
       s.events.push({ text: `📍 Ping sent: "Meet me ${pingPlace(label)}!" Everyone online sees your beacon for 3 minutes.`, kind: "good" });
     } else {
       this.receivePing(net?.selfId ?? 0, "You", x, z, label);
@@ -482,9 +491,10 @@ export class EventSystem {
     for (const r of net.remotes.map.values()) if (r.cur && !r.cur.interior && Math.hypot(r.cur.x - s.player.x, r.cur.z - s.player.z) < 35) friends.push(r.nick);
     if (!friends.length) return;
     this.together.add(h.id);
+    deed(s, "together");
     s.stats.fun += 10 + 3 * Math.min(5, friends.length);
     s.events.push({
-      text: `👥 Party's better together: you and ${friends.slice(0, 3).join(", ")}${friends.length > 3 ? ` +${friends.length - 3}` : ""} at the ${h.title}. +fun`,
+      text: `👥 Party's better together. ${h.title}, with ${friends.slice(0, 3).join(", ")}${friends.length > 3 ? ` +${friends.length - 3}` : ""}. +fun`,
       kind: "good",
     });
   }

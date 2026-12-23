@@ -17,9 +17,11 @@ const SEEN_KEY = "levi.today.seen";
 const ARRIVE_DELAY_S = 8;
 const SHOW_S = 14;
 const FAR_M = 120;
+const HERE_M = 25;
 
 const CSS = `
 .today{width:min(380px,calc(100vw - 24px));padding:12px 14px}
+@media (max-height:800px){html:not(.touch):has(.today.show) .hud-prompt{visibility:hidden}}
 .today header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
 .today header span{color:var(--muted);font-size:var(--t-small)}
 .today h3{margin:10px 0 3px;font:600 var(--t-small)/1 var(--f-display);color:var(--sign)}
@@ -63,6 +65,7 @@ export default defineFeature("today", {
     const dist = (p: Spot): string => {
       const s = ctx.state().player;
       const d = Math.hypot(p.x - s.x, p.z - s.z);
+      if (d < HERE_M) return "close by";
       return d < 1000 ? `${Math.round(d / 10) * 10} m away` : `${(d / 1000).toFixed(1)} km away`;
     };
 
@@ -168,7 +171,8 @@ export default defineFeature("today", {
     }
 
     let activeS = 0;
-    const due = (): boolean => !arrived && !ctx.debugOn && !seenToday();
+    const asPlayer = !ctx.debugOn || /[?&](today=1|notices)\b/.test(location.search);
+    const due = (): boolean => !arrived && asPlayer && !seenToday();
     ctx.onFrame("afterNpcs", (f) => {
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
       if (waiting && f.active && !ctx.ui.overlayOpen()) return show(waiting.auto);

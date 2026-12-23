@@ -21,6 +21,8 @@ const PLATE = {
 
 /** Half of what the soft puff fills: a solid one that size hides whoever fell into the snow. */
 const PUFF_R = "0.22";
+/** How many times further than a house a rocket is seen through falling snow. */
+const ROCKET_SEEN = "3.5";
 const FLAKE_ON_PAPER = "#aebabf";
 
 const PARS = `
@@ -211,7 +213,7 @@ export const inTheAir = {
     ),
   /** Printed dots, each in the nearest of the strip's own inks, with no pen line round them. */
   rocketSparks(m) {
-    flatSparks(m, "behind( 0.9 );\nfloat fleck = 0.5 * spark();\ngl_FragColor = vec4( sparkInk( vC ) * fleck, fleck );", {
+    flatSparks(m, `behind( ${ROCKET_SEEN} );\nfloat fleck = 0.5 * spark();\ngl_FragColor = vec4( sparkInk( vC ) * fleck, fleck );`, {
       grow: 1.3,
       least: 0.011,
       pars: SPARK_INK,
@@ -220,7 +222,7 @@ export const inTheAir = {
     asFleck(m);
   },
   rocketStreaks(m) {
-    patched(m, "kunta-rocket-streaks", `behind( 0.9 );\n${flatStreak("gl_FragColor = vec4( sparkInk( hue ) * 0.5, 0.5 );")}`, SPARK_INK);
+    patched(m, "kunta-rocket-streaks", `behind( ${ROCKET_SEEN} );\n${flatStreak("gl_FragColor = vec4( sparkInk( hue ) * 0.5, 0.5 );")}`, SPARK_INK);
     asFleck(m);
   },
   /** A lamp is a small butter-coloured disc. */

@@ -320,7 +320,7 @@ function registerCounter(k: Hs): void {
         ctx.ui.openCounter(
           "Levi Helipad",
           "scenic flights",
-          "A pilot in sunglasses, indoors, at −20 °C, leans on the skid. “Top of the fell? Ten minutes of your life you will not forget.” It is four minutes.",
+          "A pilot in sunglasses, indoors, in Lapland, leans on the skid. “Top of the fell? Ten minutes of your life you will not forget.” It is four minutes.",
           rows,
           () => nearPad(k, ctx.state(), 6) && !k.lent,
         ),

@@ -1,3 +1,4 @@
+import { lapTime } from "../sim/lapTime";
 import type { ScoreRow } from "../scores/proto";
 
 export const AVANTO_BOARD = "town.avanto";
@@ -19,10 +20,8 @@ export interface Records {
 }
 
 export function stay(t: number): string {
-  if (t < 60) return `${t.toFixed(1)} s`;
-  const m = Math.floor(t / 60);
-  const s = t - m * 60;
-  return `${m}:${s < 10 ? "0" : ""}${s.toFixed(1)}`;
+  const s = t.toFixed(1);
+  return Number(s) < 60 ? `${s} s` : lapTime(t);
 }
 
 export function leader(rows: readonly ScoreRow[] | undefined): Held | null {

@@ -6,6 +6,7 @@ import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim/state";
 import { driveOf, taxiFee } from "../sim/vehicle";
 import type { loadWorld } from "../world";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 type World = Awaited<ReturnType<typeof loadWorld>>;
 import type { Places } from "../events/places";
 import { crimeSpots, type CrimeSpots } from "../player/crimeSpots";
@@ -82,8 +83,6 @@ const CSS = `
 .gd-dl dd{margin:0}
 .gd-acts{display:flex;flex-direction:column;gap:5px;margin-top:4px}
 `;
-
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export class Guide {
   private sel: string | null = null;

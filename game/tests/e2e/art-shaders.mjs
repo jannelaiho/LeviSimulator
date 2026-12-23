@@ -1,13 +1,11 @@
 // Compiles the world's shaders, a person, vehicles and an animal in every art style and fails on a shader error.
 //   node tests/e2e/art-shaders.mjs [--since <git ref>] [--style painted]
 // With --since it runs only when a file that can change a style's shaders differs from that commit; test:pr runs it so.
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { touchesArtShaders } from "../helpers/artShaders.mjs";
+import { changedArtShader } from "../helpers/artShaders.mjs";
 import { GPU_ARGS } from "./lib.mjs";
 
 const { values: opt } = parseArgs({ options: { since: { type: "string" }, style: { type: "string" } } });
@@ -15,11 +13,7 @@ const root = path.resolve(import.meta.dirname, "../..");
 const repo = path.dirname(root);
 
 if (opt.since) {
-  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
-  const base = git("merge-base", opt.since, "HEAD").trim();
-  const names = `${git("diff", "--name-only", "--no-renames", base)}${git("ls-files", "--others", "--exclude-standard")}`;
-  const read = (file) => (existsSync(path.join(repo, file)) ? readFileSync(path.join(repo, file), "utf8") : "");
-  const why = names.split("\n").find((file) => file && touchesArtShaders(file, () => read(file)));
+  const why = changedArtShader(repo, opt.since);
   if (!why) {
     console.log("art-shaders: skipped, no changed file can affect a style's shaders");
     process.exit(0);

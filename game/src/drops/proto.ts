@@ -1,6 +1,5 @@
 export type WireDrop = [number, number, number, number, number, number, number, number, number, number];
 export const DROP_TAG = "m";
-export const DROP_TAG_S = "M";
 export const OP_DROP = 0;
 export const OP_GRAB = 1;
 export const OP_GONE = 1;

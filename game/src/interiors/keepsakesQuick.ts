@@ -139,7 +139,7 @@ const zeroMeter: Draw = (c, p) => {
 const PIZZA_GAP = 0.62;
 /** Sine and cosine of how far the pizzas lean back, so that they show from the floor. */
 const LEAN = [0.42, 0.9];
-/** Pizzas on a conveyor along the wall. */
+/** Pizzas on a conveyor along the wall. The belt ends inside the ovens, where a pizza may start over unseen. */
 const pizzaLine: Draw = (c, p) => {
   const b = c.b;
   const w = p.w ?? 5,
@@ -157,10 +157,12 @@ const pizzaLine: Draw = (c, p) => {
       }
     }),
   );
-  const n = Math.floor((w - 1.4) / PIZZA_GAP) + 1;
+  const belt = w - 0.7,
+    n = Math.round(belt / PIZZA_GAP),
+    gap = belt / n;
   const { place } = runner(c, p, y + 0.005, 0.24, (bag) => {
     for (let i = 0; i < n; i++) {
-      const x = (i - (n - 1) / 2) * PIZZA_GAP;
+      const x = (i - (n - 1) / 2) * gap;
       const disc = (dx: number, up: number, r: number, from: number, to: number, ink: string, seg: number): void => {
         const at = (k: number): [number, number, number] => [x + dx, 0.18 + up * LEAN[1] + k * LEAN[0], up * LEAN[0] - k * LEAN[1]];
         bag.rod(at(from), at(to), r, ink, seg);
@@ -170,7 +172,7 @@ const pizzaLine: Draw = (c, p) => {
       for (let k = 0; k < 6; k++) disc(Math.cos(k * 2.4) * 0.1, Math.sin(k * 2.4) * 0.1, 0.034, 0.03, 0.042, k % 3 ? "#a8302a" : "#4f6b3a", 7);
     }
   });
-  c.anims.push(({ t }) => place(((t * 0.16) % PIZZA_GAP) - PIZZA_GAP / 2));
+  c.anims.push(({ t }) => place(((t * 0.16) % gap) - gap / 2));
 };
 
 const burger = (b: GeoBag, x: number, y: number, k: number): void => {

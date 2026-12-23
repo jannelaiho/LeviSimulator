@@ -6,6 +6,7 @@ import { voiceApi } from "../voice/flag";
 import { isMoving } from "./hudQuiet";
 import { type BtnIcon, setPicture } from "./touchIcons";
 import { spreadTags, type TagSpot } from "./tagSpots";
+import { escapeHtml as esc } from "./escapeHtml";
 
 export type TMode = "foot" | "ski" | "seated" | "lift" | "drive" | "gun" | "mount" | "husky" | "sleigh" | "derby" | "conga" | "shotski" | "crashed" | "game";
 
@@ -47,6 +48,8 @@ export interface ModeHooks {
   camera?: () => THREE.Camera | null;
   heightAt?: (x: number, z: number) => number;
   indoors?: () => boolean;
+  /** the buttons that end a kept guard are gone */
+  lowerGuard?: () => void;
 }
 
 export function modeOf(c: TouchCtx): TMode {
@@ -421,6 +424,7 @@ export class TouchModes {
       const was = this.mode;
       this.mode = m;
       this.reset(false);
+      if (m !== "foot" && m !== "ski" && m !== "crashed") this.h.lowerGuard?.();
       if (was === "gun") this.setAim(false), (this.scopeMag = 0), this.el.classList.remove("tc-aimed", "tc-scoped");
       this.h.restick();
     }
@@ -675,9 +679,6 @@ export class TouchModes {
 // a tag must never sit under a thumb: the right cluster and the stick corner
 const underThumb = (x: number, y: number, W: number, H: number): boolean => (x > W - 250 && y > H - 200) || (x < 190 && y > H - 190);
 
-function esc(s: string): string {
-  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-}
 function div(cls: string, parent: HTMLElement): HTMLDivElement {
   const d = document.createElement("div");
   d.className = cls;

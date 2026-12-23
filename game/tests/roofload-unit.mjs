@@ -416,6 +416,7 @@ const FAR_DAY = 30_000;
       heard("me", "", op, data);
       return true;
     },
+    sendCatchUp: (...m) => net.sendQuest(...m),
     listenQuest: (_qid, fn) => {
       heard = fn;
       return () => {};

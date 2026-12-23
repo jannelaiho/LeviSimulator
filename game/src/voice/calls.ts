@@ -25,6 +25,7 @@ const JOIN_MS = 5_000;
 const CSS = `
 .vc-call{position:absolute;left:12px;right:12px;top:34px;bottom:12px;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
   background:#f2f4f6;box-shadow:inset 0 0 0 3px #171c23;color:#1d2414;font:700 15px/1.3 var(--f-body,sans-serif);text-align:center;padding:14px;border-radius:18px;overflow:hidden}
+html:not(.touch) .vc-call{left:10px;right:10px;bottom:18px}
 .vc-call.show{display:flex}
 .vc-call .who{font-size:22px}
 .vc-call .st{font-weight:400;font-size:14px}
@@ -50,6 +51,9 @@ html.touch .vc-call .keys{display:none}
 .vc-call.vid .st{right:0;width:64px;box-sizing:border-box;text-align:right;font-variant-numeric:tabular-nums;background:#232a33d9}
 .vc-call.vid .warn{position:absolute;left:8px;right:8px;top:34px;padding:5px 7px;background:#f2f4f6;color:#7a1d10}
 .vc-call.vid .btns{margin:0;padding:8px 6px;background:#232a33;width:100%;box-sizing:border-box;flex-wrap:nowrap}
+.vc-call .btns.live{flex-wrap:nowrap;gap:6px}
+.vc-call .btns.live button{flex:1;min-width:0;padding:10px 4px;font-size:13px}
+html.touch .vc-call button{min-height:44px}
 .vc-call.vid .keys{padding:0 6px 7px;background:#232a33;color:#f2f4f6;width:100%;box-sizing:border-box}
 /* the phone put away mid-call: a small handset at the phone's place, out of the way of movement */
 .vc-pip{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:29;display:none;flex-direction:column;width:100px;padding:5px 5px 6px;box-sizing:border-box;
@@ -95,6 +99,8 @@ export class CallManager {
   nick = "";
   private members = new Set<number>();
   private adding = false;
+  /** the call is in its small tile while the open phone shows another app */
+  private aside = false;
   private nicks = new Map<number, string>();
   private pickEl: HTMLDivElement;
   private infoHtml = "";
@@ -160,6 +166,7 @@ export class CallManager {
         const act = (e.target as HTMLElement).closest<HTMLElement>("[data-c]")?.dataset.c;
         if (act === "hangup") return this.hangup();
         if (act === "answer") return this.answer();
+        this.aside = false;
         this.phone()?.open();
         this.render();
       });
@@ -173,6 +180,7 @@ export class CallManager {
       if (a === "answer") this.answer();
       else if (a === "decline" || a === "hangup") this.hangup();
       else if (a === "mute") this.toggleMute();
+      else if (a === "apps") this.stepAside();
       else if (a === "add") (this.adding = !this.adding), this.render();
       else if (a === "invite") this.invite(Number((e.target as HTMLElement).closest<HTMLElement>("[data-c]")?.dataset.id));
     });
@@ -186,6 +194,7 @@ export class CallManager {
         if ((e.code === "Enter" || e.code === "NumpadEnter") && this.st === "in") this.answer();
         else if (e.code === "Backspace") this.hangup();
         else if (e.code === "KeyM" && (this.st === "live" || this.st === "back")) this.toggleMute();
+        else if (e.code === "KeyA" && (this.st === "live" || this.st === "back")) this.stepAside();
         else used = false;
         if (used) e.preventDefault(), e.stopPropagation();
       },
@@ -298,6 +307,12 @@ export class CallManager {
     for (const id of this.members) this.keep.leave(id, this.nickOf(id), Date.now());
     this.members.clear();
     this.end(this.st === "in" ? "Declined" : "Call ended");
+  }
+
+  private stepAside(): void {
+    this.aside = true;
+    this.adding = false;
+    this.render();
   }
 
   toggleMute(): void {
@@ -616,7 +631,8 @@ export class CallManager {
       pip = this.pip;
     if (!video || !pip || (this.st !== "live" && this.st !== "in" && this.st !== "back")) return;
     const ph = this.phone();
-    const tile = !ph?.isOpen;
+    if (!ph?.isOpen) this.aside = false;
+    const tile = !ph?.isOpen || this.aside;
     if (tile !== pip.classList.contains("show")) {
       pip.classList.toggle("show", tile);
       if (tile) this.renderPip();
@@ -635,9 +651,12 @@ export class CallManager {
     const host = document.querySelector<HTMLElement>(".ph")?.parentElement;
     if (host && pip.parentElement !== host) host.append(pip);
     if (!pip.classList.contains("show")) return;
+    // the size of the open phone follows the window and the text size
+    const beside = this.aside ? document.querySelector(".ph.show")?.getBoundingClientRect() : undefined;
+    pip.style.right = beside ? `${Math.round(innerWidth - beside.left) + 12}px` : "";
     const ring = this.st === "in";
     pip.classList.toggle("ring", ring);
-    if (this.pipHint) this.pipHint.textContent = ring ? "Enter answer · Backspace decline" : "P call screen";
+    if (this.pipHint) this.pipHint.textContent = ring ? "Enter answer · Backspace decline" : this.aside ? "Click: call screen" : "P call screen";
     const age = Math.floor((performance.now() - this.t0) / 1000);
     const buttons = `<button data-c="answer" aria-label="Answer">✓</button><button data-c="hangup" aria-label="Decline">✕</button>`;
     const clock = `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`;
@@ -658,7 +677,8 @@ export class CallManager {
   private render(): void {
     const host = document.querySelector<HTMLElement>(".ph");
     if (host && this.el.parentElement !== host) host.append(this.el);
-    const show = this.st !== "idle" || !!this.line;
+    if ((this.st !== "live" && this.st !== "back") || !this.phone()?.isOpen) this.aside = false;
+    const show = !this.aside && (this.st !== "idle" || !!this.line);
     this.el.classList.toggle("show", show);
     this.el.classList.toggle("vid", !!this.vid && this.st === "live");
     this.renderPip();
@@ -675,13 +695,14 @@ export class CallManager {
     else if (this.st === "out") (btns = `<button class="stop" data-c="hangup">Cancel</button>`), (keys = "Backspace cancel");
     else if (this.st === "live") {
       st = this.muted ? `${clock} · you are muted` : clock;
+      const apps = `<button data-c="apps">Apps</button>`;
       const add = this.members.size + 1 < CALL_MAX ? `<button data-c="add">${this.adding ? "Back" : "Add"}</button>` : "";
-      btns = `<button data-c="mute">${this.muted ? "Unmute" : "Mute"}</button>${add}<button class="stop" data-c="hangup">Hang up</button>`;
-      keys = keyText("M mute · Backspace hang up");
+      btns = `<button data-c="mute">${this.muted ? "Unmute" : "Mute"}</button>${add}${apps}<button class="stop" data-c="hangup">Hang up</button>`;
+      keys = keyText("M mute · A apps · Backspace hang up");
     } else if (this.st === "back") {
       if (this.muted) st += " · you are muted";
-      btns = `<button data-c="mute">${this.muted ? "Unmute" : "Mute"}</button><button class="stop" data-c="hangup">Hang up</button>`;
-      keys = keyText("M mute · Backspace hang up");
+      btns = `<button data-c="mute">${this.muted ? "Unmute" : "Mute"}</button><button data-c="apps">Apps</button><button class="stop" data-c="hangup">Hang up</button>`;
+      keys = keyText("M mute · A apps · Backspace hang up");
     }
     const warn =
       (this.st === "live" || this.st === "out") && !this.v.callCanSend()
@@ -689,7 +710,7 @@ export class CallManager {
         : "";
     const group = this.st === "live" && this.members.size > 1;
     const note = this.st === "live" && this.note ? `<div class="note">${esc(this.note)}</div>` : "";
-    const html = `<div class="who">${esc(group ? this.names() : this.nick)}</div><div class="st"></div>${warn}${note}<div class="btns">${btns}</div><div class="keys">${keys}</div>`;
+    const html = `<div class="who">${esc(group ? this.names() : this.nick)}</div><div class="st"></div>${warn}${note}<div class="btns${this.st === "live" || this.st === "back" ? " live" : ""}">${btns}</div><div class="keys">${keys}</div>`;
     if (html !== this.infoHtml) this.info.innerHTML = this.infoHtml = html;
     setStatus(this.info.querySelector(".st")!, st);
   }

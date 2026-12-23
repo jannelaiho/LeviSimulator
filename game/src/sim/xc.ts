@@ -1,3 +1,4 @@
+import { lapTime as fmtTime } from "./lapTime";
 import { blockLedge, fallOffLedge } from "./ledge";
 import { crash } from "./crashState";
 import { climbGround, climbLand } from "./climb";
@@ -594,11 +595,7 @@ export function tickXc(s: SimState, w: SimWorld, dt: number): void {
 }
 const TMP = { x: 0, z: 0, tx: 0, tz: 0 };
 
-export function fmtTime(t: number): string {
-  const m = Math.floor(t / 60),
-    sec = t - m * 60;
-  return `${m}:${sec < 10 ? "0" : ""}${sec.toFixed(1)}`;
-}
+export { fmtTime };
 
 export function applyXcCommand(s: SimState, c: XcCommand, w: SimWorld): void {
   const x = xcOf(s);

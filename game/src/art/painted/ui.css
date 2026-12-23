@@ -219,7 +219,7 @@
   .hold-skip b i {
     background: var(--birch);
   }
-  .drv-police,
+  .panel.drv-police,
   .wanted.chase {
     border-image: none;
   }
@@ -266,6 +266,16 @@
     border-radius: var(--hand);
     background: var(--shadow-light);
     box-shadow: var(--line);
+  }
+  .pf-card.add {
+    background: none;
+    box-shadow: none;
+  }
+  .map2-legend .sw {
+    box-shadow: 0 0 0 2px var(--snow);
+  }
+  .map2-legend .sw.track {
+    background-color: var(--snow) !important;
   }
   .pf-card.on {
     box-shadow:

@@ -93,6 +93,18 @@ const byId = (a: number, b: number) => a - b;
 const SEATS = 14;
 const SEAT_SNAP = 25;
 const GAP = 1;
+const LATE_M = 400;
+const STUCK_S = 90;
+const NEAR_M = 250;
+const MIN_JUMP_M = 100;
+const SHORT_GAP_S = 30;
+const COACH_LOOK_M = 80;
+const DEER_LOOK_M = 96;
+const DEER_STEP_M = 8;
+const DEER_SIDE_M = 2;
+
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+const oncoming = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 2.2;
 
 const ahead = { fx: 0, fz: 0, hw: 0, nose: 0, x: 0, z: 0, free: 0 };
 
@@ -238,6 +250,11 @@ export class BusLine {
     return { j: 0, at: (cyc + 1) * L.total + L.stops[0].s };
   }
 
+  private at(s: number): void {
+    const L = this.route!;
+    pathAt(L.pts, L.cum, ((s % L.total) + L.total) % L.total, o4);
+  }
+
   private pose(c: Coach): void {
     const L = this.route!,
       w = this.o.world;
@@ -263,6 +280,32 @@ export class BusLine {
     c.prop.pitch = Math.atan2(hf - hr, AXLE_F + AXLE_R);
   }
 
+  /** Reindeer are not shared between players: one that held the bus up would put it in two places. */
+  private shooDeer(c: Coach): void {
+    const deer = this.o.npcs.rideDeer;
+    if (!deer.anyNear(c.x, c.z, DEER_LOOK_M + 16)) return;
+    const half = this.box[0] + DEER_SIDE_M,
+      nose = this.box[1];
+    const fx = -Math.sin(c.yaw),
+      fz = -Math.cos(c.yaw);
+    let noticed = deer.makeWay(c.x - fx * nose, c.z - fz * nose, fx, fz, nose * 2 + 40, half);
+    for (let q = nose; q < DEER_LOOK_M; q += DEER_STEP_M) {
+      this.at(c.s + q);
+      if (deer.makeWay(o4[0], o4[1], o4[2], o4[3], DEER_STEP_M, half)) noticed = true;
+    }
+    if (!noticed || c.prop.honkT > 0) return;
+    c.prop.honkT = 12;
+    this.say("*honk*", c);
+  }
+
+  /** The route crosses itself: where two coaches wait for each other there, the first in the list goes. */
+  private givesWay(c: Coach, q: Coach): boolean {
+    const total = this.route!.total;
+    if (mod(q.s - c.s, total) < COACH_LOOK_M) return true;
+    if (mod(c.s - q.s, total) < COACH_LOOK_M || oncoming(q.yaw, c.yaw)) return false;
+    return q.blockedT < 1 || this.coaches.indexOf(c) > this.coaches.indexOf(q);
+  }
+
   private freeAhead(c: Coach, s: SimState): number {
     ahead.fx = -Math.sin(c.yaw);
     ahead.fz = -Math.cos(c.yaw);
@@ -283,14 +326,14 @@ export class BusLine {
       if (Math.abs(b.x - c.x) > 50 || Math.abs(b.z - c.z) > 50) continue;
       if (b.r > 1.2 || b.role === "driver") {
         const bv = (b as { v?: number }).v ?? 0;
-        if (bv > 0.3 && Math.abs(Math.atan2(Math.sin(b.yaw - c.yaw), Math.cos(b.yaw - c.yaw))) > 2.2) continue;
+        if (bv > 0.3 && oncoming(b.yaw, c.yaw)) continue;
         aheadCheck(b.x, b.z, 2.4);
       } else aheadCheck(b.x, b.z, 0.3);
     }
     for (const q of this.o.npcs.traffic.solids) aheadCheck(q.x, q.z, 1.2);
     const herd = this.o.npcs.traffic.herd;
     for (let i = 0; i < herd.length; i += 2) aheadCheck(herd[i], herd[i + 1], 0.3);
-    for (const q of this.coaches) if (q !== c && q.prop.active) aheadCheck(q.x, q.z, 6.2);
+    for (const q of this.coaches) if (q !== c && q.prop.active && this.givesWay(c, q)) aheadCheck(q.x, q.z, 6.2);
     return ahead.free;
   }
 
@@ -301,11 +344,13 @@ export class BusLine {
     // the shared clock, not capped frame time: a stalled tab must not fall behind the timetable other clients use
     const now = this.clock();
     let el = 0,
-      jump = false;
+      jump = false,
+      short = false;
     if (dt > 0) {
       const d = this.lastClock < 0 ? dt : now - this.lastClock;
       this.lastClock = now;
       jump = Math.abs(d) > GAP;
+      short = Math.abs(d) < SHORT_GAP_S;
       el = clamp(d, 0, GAP);
     }
     for (let i = 0; i < this.coaches.length; i++) {
@@ -321,8 +366,8 @@ export class BusLine {
         c.onTime = true;
       }
       const prop = c.prop;
-      const watched = !s.interior && target > c.s && target - c.s < 1200 && Math.hypot(s.player.x - c.x, s.player.z - c.z) < 150;
-      if (jump || (Math.abs(target - c.s) > 400 && !watched)) this.skip(c, target, r.v, s);
+      const to = jump && (c.onTime || !short) ? this.clearTo(c.s, target, s) : jump || target - c.s > LATE_M ? this.landing(c, target, s) : c.s;
+      if (to !== c.s || (jump && c.onTime)) this.skip(c, target, to, r.v);
       else if (el > 0) {
         if (prop.active && prop.v === 0 && c.v > 1.2) {
           c.hit = 4;
@@ -332,6 +377,7 @@ export class BusLine {
           this.say("The driver looks at you over his glasses. For a long time.", c);
           if (this.ride?.ci === i) this.o.toast("The driver stands on the brakes. Your face meets the seat in front. Ow.", "bad");
         }
+        this.shooDeer(c);
         const free = this.freeAhead(c, s);
         const diff = target - c.s;
         if (c.hit > 0) {
@@ -396,7 +442,45 @@ export class BusLine {
     }
   }
 
-  private skip(c: Coach, target: number, v: number, s: SimState): void {
+  /**
+   * Where a late coach may jump to: never near the player and never past them, so it still serves their stop.
+   * Goes by where the player stands, not by where they look: friends at one stop must get the same bus.
+   */
+  private landing(c: Coach, target: number, s: SimState): number {
+    if (target <= c.s) return c.s;
+    if (s.interior) return this.clearTo(c.s, target, s);
+    if (this.nearPlayer(c.s, s)) return c.blockedT > STUCK_S && !this.nearPlayer(target, s) ? this.clearTo(c.s, target, s) : c.s;
+    let to = c.s;
+    while (to < target && !this.nearPlayer(to + 4, s)) to += 4;
+    to = this.clearTo(c.s, Math.min(to, target), s);
+    return to < target && to - c.s < MIN_JUMP_M ? c.s : to;
+  }
+
+  private nearPlayer(at: number, s: SimState): boolean {
+    this.at(at);
+    return Math.hypot(s.player.x - o4[0], s.player.z - o4[1]) < NEAR_M;
+  }
+
+  /** How far along its route the coach can be moved before it would land on a player. */
+  private clearTo(from: number, target: number, s: SimState): number {
+    const hw = this.box[0] + 0.8,
+      nose = this.box[1] + 2.5;
+    const p = s.player;
+    const me = !this.ride && !s.interior && p.mode !== "inside" && p.mode !== "lift" && !p.perch;
+    const others = this.o.net?.remotes.list;
+    for (let q = from + nose; q < target + nose; q += 2) {
+      this.at(q);
+      let hit = me && Math.hypot(p.x - o4[0], p.z - o4[1]) < hw;
+      for (let i = 0; others && !hit && i < others.length; i++) {
+        const o = others[i].cur;
+        if (o && !o.interior && !aboardBus(o)) hit = Math.hypot(o.x - o4[0], o.z - o4[1]) < hw;
+      }
+      if (hit) return Math.max(from, q - nose);
+    }
+    return target;
+  }
+
+  private skip(c: Coach, target: number, to: number, v: number): void {
     const from = c.s;
     c.skipped = -1;
     c.hit = 0;
@@ -415,30 +499,6 @@ export class BusLine {
       c.v = v;
       c.onTime = true;
       return;
-    }
-    let to = target;
-    const L = this.route!;
-    const hw = this.box[0] + 0.8,
-      nose = this.box[1] + 2.5;
-    const p = s.player;
-    const me = !this.ride && !s.interior && p.mode !== "inside" && p.mode !== "lift" && !p.perch;
-    for (let q = from + nose; q < target + nose; q += 2) {
-      pathAt(L.pts, L.cum, ((q % L.total) + L.total) % L.total, o4);
-      let hit = me && Math.hypot(p.x - o4[0], p.z - o4[1]) < hw;
-      if (!hit)
-        for (const rp of this.o.net?.remotes.map.values() ?? []) {
-          const o = rp.cur;
-          if (!o || o.interior) continue;
-          if (aboardBus(o)) continue;
-          if (Math.hypot(o.x - o4[0], o.z - o4[1]) < hw) {
-            hit = true;
-            break;
-          }
-        }
-      if (hit) {
-        to = Math.max(from, q - nose);
-        break;
-      }
     }
     c.s = to;
     c.v = to === target ? v : 0;

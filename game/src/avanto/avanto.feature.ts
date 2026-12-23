@@ -1,3 +1,4 @@
+import { ease } from "../comfort/timing";
 import { audio } from "../audio";
 import { type AppContext, defineFeature } from "../features/context";
 import { screenExtra } from "../player/effects";
@@ -21,7 +22,7 @@ import {
   type Records,
 } from "./record";
 import type { BoardReply } from "../scores/proto";
-import { breathe, cueStep, darePrompt, rivalsIn, shiver, STRAY, startDare, stepDare, wins, type Dare } from "./dare";
+import { breathe, cueStep, darePrompt, rivalsIn, shiver, STRAY, startDare, stepDare, WINDOW, wins, type Dare } from "./dare";
 import {
   AVANTO_QID,
   friendsIn,
@@ -170,8 +171,9 @@ function settleNow(st: AvantoState): void {
 
 function climbOut(st: AvantoState, d: Dare): void {
   const t = ownStay(d.t, st.lateBy);
-  reportScore(AVANTO_BOARD, t, wins(d, d.t) ? "beat all three" : "");
-  st.afterLine = { text: climbLine(t, st.records, Math.floor(Math.random() * 4)), until: now() + LINE_S };
+  const relaxed = d.window > WINDOW;
+  reportScore(AVANTO_BOARD, t, wins(d, d.t) ? "beat all three" : "", relaxed);
+  st.afterLine = { text: climbLine(t, relaxed ? null : st.records, Math.floor(Math.random() * 4)), until: now() + LINE_S };
   // the score is uploaded a moment later, so the refetch waits for it
   st.recordsAt = now() - FRESH_S + 5;
   st.wobble = WOBBLE_S;
@@ -235,12 +237,12 @@ function installHook(st: AvantoState): void {
         st.party = st.heard;
         st.heard = null;
         st.lateBy = now() - st.party.at;
-        st.dare = startDare(st.party.seed, x, z, st.lateBy);
+        st.dare = startDare(st.party.seed, x, z, st.lateBy, ease());
         sendSure(st, "join", [st.party.host, st.party.run]);
       } else {
         st.lateBy = 0;
         const seed = wireSeed(s.rng);
-        st.dare = startDare(seed, x, z);
+        st.dare = startDare(seed, x, z, 0, ease());
         if (room && shared(st)) {
           st.run = (st.run + 1) % 1e7;
           st.party = newParty(st.net.selfId, st.run, seed, room, now());

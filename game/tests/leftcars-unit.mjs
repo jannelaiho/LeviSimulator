@@ -11,6 +11,7 @@ export { PK, validQuest, validParked } from "./src/net/protocol.ts";
 export { applyDriveCommand, driveOf, makeVehicle, tickDrive, stepDrive } from "./src/sim/vehicle.ts";
 export { isMoving, VEHICLE_SPECS } from "./src/sim/vehicleBase.ts";
 export { newState } from "./src/sim/state.ts";
+export { featureAnchor } from "./src/place/anchors.ts";
 `);
 
 let bad = 0;
@@ -689,6 +690,95 @@ const drive = (p, v) => {
   net.onParked(3, pose(520));
   ok(Math.abs(x() - 520) < 0.1, "so can a driver who was away for so long that the room gave the car back");
   g.propsRegistry.current = null;
+}
+
+for (const [kind, color, spawn] of [
+  ["pickup", "#9e2020", "village"],
+  ["snowcat", "#d22020", g.featureAnchor("lift.southChair")],
+]) {
+  const village = { ...flat, features: { spawns: [{ id: spawn, x: 0, z: 0 }], lakes: [] } };
+  let now = 0;
+  const [A, B] = [1, 2].map(player);
+  const both = [A, B];
+  for (const p of both) {
+    p.cars = new g.LeftCars(
+      (op, data) => {
+        const q = g.validQuest(op, g.LEFTCAR_QID, data);
+        for (const o of both) if (o !== p) o.cars?.receive(p.id, o.id, q.op, q.data, now, o.d.current);
+        return true;
+      },
+      () => 0,
+    );
+    p.cars.welcome(false);
+  }
+  const run = (n = 40) => {
+    for (let i = 0; i < n; i++) {
+      now += 400;
+      for (const p of both) {
+        g.standLeftCars(p.s, p.cars, flat, now);
+        p.cars.tick(p.d.vehicles, p.d.current, p.id, now);
+      }
+    }
+  };
+  const seed = (p) => {
+    p.d.seeded = false;
+    p.s.player.x = 0;
+    g.tickDrive(p.s, idle, village, DT);
+    return p.d.vehicles.at(-1);
+  };
+  const theirs = (p) => p.d.vehicles.filter((v) => v.kind === kind && v.x > 90);
+  const move = (p, v, x) => {
+    drive(p, v);
+    run();
+    v.x = p.s.player.x = x;
+    g.applyDriveCommand(p.s, { a: "exit" }, flat);
+    for (const o of both) o.s.player.x = x;
+    run();
+  };
+  const hijack = (p, x, paint = "#b02a2a") => {
+    drive(p, g.makeVehicle(p.s, kind, x, 0, 0, paint, flat));
+    run(3);
+    g.applyDriveCommand(p.s, { a: "exit" }, flat);
+    g.tickDrive(p.s, idle, village, DT);
+    run();
+  };
+  const first = seed(A);
+  ok(first.kind === kind && first.color === color && first.fixture, `${kind}: stands in the village from the start`);
+  move(A, first, 100);
+  move(B, theirs(B)[0], 130);
+  move(A, theirs(A)[0], 160);
+  for (let i = 1; i <= 9; i++) hijack(A, -i * 500);
+  ok(theirs(A).length === 1 && theirs(B).length === 1, `${kind}: stays for both after a friend had it and I took nine others far away`);
+  ok(A.d.vehicles.length === 9, `${kind}: the others are forgotten beyond eight (${A.d.vehicles.length})`);
+
+  for (let i = 0; i < 8; i++) {
+    B.d.vehicles = [];
+    B.cars.tick([], -1, 2, now);
+    const v = seed(B);
+    move(B, v, 200 + i * 20);
+    move(A, theirs(A).find((o) => o.leftBy) ?? theirs(A).at(-1), 210 + i * 20);
+  }
+  B.s.player.x = 5000;
+  run();
+  hijack(A, 5000, "#1133aa");
+  ok(
+    B.d.vehicles.some((v) => v.color === "#1133aa"),
+    `${kind}: a friend sees the car I just left, however many of the village's I was handed`,
+  );
+  for (let i = 1; i <= 9; i++) hijack(A, -i * 500);
+  ok(A.d.vehicles.length <= 11, `${kind}: those handed to me do not pile up (${A.d.vehicles.length})`);
+  B.d.vehicles = [];
+  const own = seed(A);
+  move(A, own, 1000);
+  const other = seed(B);
+  move(B, other, 2000);
+  move(
+    A,
+    A.d.vehicles.find((o) => o.leftBy),
+    3000,
+  );
+  for (let i = 1; i <= 9; i++) hijack(A, -i * 500);
+  ok(A.d.vehicles.includes(own), `${kind}: my own is not forgotten for a newer one from a friend`);
 }
 
 for (const speed of [0.2, 0.3, 0.38, 0.6, 2]) {

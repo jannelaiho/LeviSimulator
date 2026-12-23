@@ -350,6 +350,8 @@ export interface Welcome {
   /** [nick, text, server send time ms]. the time may be missing in old stored history: show no stamp then */
   chat: [string, string, number?][];
   parked?: WireParked[];
+  /** with `re`: the parked cars the room still holds as driven by me; an older server does not say */
+  pk?: number[];
   t?: number;
   fx?: number;
   drops?: import("../drops/proto").WireDrop[];

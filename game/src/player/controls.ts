@@ -1,4 +1,6 @@
 import { KeepGoing } from "../comfort/keepGoing";
+import { Latches } from "../comfort/latches";
+import { ease } from "../comfort/timing";
 import { lookDelta } from "../ui/prefs";
 import type { SimInput } from "../sim";
 import { TOUCH } from "../ui/device";
@@ -8,6 +10,7 @@ import { takenByBrowser, typesIntoField } from "../ui/typing";
 export class Controls {
   private keys = new Set<string>();
   private onward = new KeepGoing();
+  readonly latches = new Latches();
   private jumpPulse = false;
   private jumpArmed = false;
   private jumpRelease = false;
@@ -22,7 +25,7 @@ export class Controls {
     this.on = v;
     if (v) return;
     this.jumpArmed = false;
-    this.onward.stop();
+    this.stopGoing();
   }
   arrowLook = false;
   onPress: (code: string, e: KeyboardEvent) => void = () => {};
@@ -64,19 +67,24 @@ export class Controls {
       if (e.code === "Space" || e.code === "Tab") e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
+      const looks = this.arrowLook && e.code.startsWith("Arrow");
+      if (this.enabled && !looks && !e.ctrlKey && this.latches.press(e.code)) {
+        this.letJumpGo();
+        return;
+      }
       if (e.code === "Space") {
         this.jumpArmed = false;
         if (this.enabled) this.jumpPulse = true;
       }
       // Ctrl+R, Ctrl+C and the like are the browser's
       if (e.ctrlKey) return;
-      if (this.enabled && !(this.arrowLook && e.code.startsWith("Arrow"))) this.onward.press(e.code);
+      if (this.enabled && !looks && !this.latches.flying) this.onward.press(e.code);
       this.onPress(e.code, e);
     });
     window.addEventListener("keyup", (e) => {
       this.keys.delete(e.code);
-      if (e.code === "Space" && this.jumpArmed && this.enabled && !this.jumpBlocked()) this.jumpRelease = true;
-      if (e.code === "Space") this.jumpArmed = false;
+      this.latches.release(e.code);
+      if (e.code === "Space" && !this.latches.has("Space")) this.letJumpGo();
       this.onRelease(e.code);
     });
     window.addEventListener("blur", () => this.lose());
@@ -87,7 +95,9 @@ export class Controls {
       }
     });
     canvas.addEventListener("mousedown", (e) => {
-      if (this.locked && this.enabled) this.onMouse(e.button, e);
+      if (!this.locked || !this.enabled) return;
+      this.latches.used();
+      this.onMouse(e.button, e);
     });
     // a lock request granted after an overlay opened is handed straight back
     document.addEventListener("pointerlockchange", () => {
@@ -104,8 +114,13 @@ export class Controls {
     );
   }
 
+  private letJumpGo(): void {
+    if (this.jumpArmed && this.enabled && !this.jumpBlocked()) this.jumpRelease = true;
+    this.jumpArmed = false;
+  }
+
   private lose(): void {
-    this.onward.stop();
+    this.stopGoing();
     if (!this.keys.size) return;
     this.keys.clear();
     this.jumpArmed = false;
@@ -143,6 +158,7 @@ export class Controls {
 
   stopGoing(): void {
     this.onward.stop();
+    this.latches.clear();
   }
 
   armJump(): void {
@@ -155,6 +171,7 @@ export class Controls {
   }
 
   dropCharge(): void {
+    this.latches.letJumpGo();
     this.jumpArmed = false;
     this.jumpRelease = false;
   }
@@ -167,11 +184,17 @@ export class Controls {
     return this.enabled && this.keys.has(code);
   }
 
+  /** `down`, or kept down for a player who asked not to hold keys */
+  goingOn(code: string): boolean {
+    return this.down(code) || (this.enabled && this.latches.has(code));
+  }
+
   sample(camYaw: number, out: SimInput): SimInput {
     const ar = !this.arrowLook;
-    out.forward = (this.onward.on || this.down("KeyW") || (ar && this.down("ArrowUp")) ? 1 : 0) - (this.down("KeyS") || (ar && this.down("ArrowDown")) ? 1 : 0);
-    out.right = (this.down("KeyD") || (ar && this.down("ArrowRight")) ? 1 : 0) - (this.down("KeyA") || (ar && this.down("ArrowLeft")) ? 1 : 0);
-    out.run = this.down("ShiftLeft") || this.down("ShiftRight");
+    out.forward =
+      (this.onward.on || this.goingOn("KeyW") || (ar && this.down("ArrowUp")) ? 1 : 0) - (this.goingOn("KeyS") || (ar && this.down("ArrowDown")) ? 1 : 0);
+    out.right = (this.goingOn("KeyD") || (ar && this.down("ArrowRight")) ? 1 : 0) - (this.goingOn("KeyA") || (ar && this.down("ArrowLeft")) ? 1 : 0);
+    out.run = this.goingOn("ShiftLeft") || this.down("ShiftRight");
     const st = this.enabled ? this.stick : null; // joystick, unless keys already steer
     if (st && !out.forward && !out.right) {
       out.forward = st.y;
@@ -180,13 +203,14 @@ export class Controls {
     }
     out.jump = this.enabled && this.jumpPulse;
     this.jumpPulse = false;
-    out.jumpHeld = this.enabled && this.down("Space");
+    out.jumpHeld = this.goingOn("Space");
     out.jumpCharge = this.jumpArmed || this.jumpRelease;
     out.jumpRelease = this.jumpRelease;
     this.jumpRelease = false;
     out.camYaw = camYaw;
     out.handbrake = this.down("Space");
     out.brush = this.down("KeyB");
+    out.ease = ease();
     return out;
   }
 

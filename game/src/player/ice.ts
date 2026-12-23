@@ -565,7 +565,7 @@ export class IceView {
     if (sw) {
       const n = 10,
         f = Math.min(n, Math.round(sw.grip * n));
-      const left = Math.max(0, Math.ceil(SWIM_LIMIT - sw.t));
+      const left = Math.max(0, Math.ceil(SWIM_LIMIT * (sw.ease ?? 1) - sw.t));
       return `IN THE LAKE! Alternate <b>A</b> / <b>D</b> to claw your way out <span style="font-family:monospace">[${"▮".repeat(f)}${"▯".repeat(n - f)}]</span> · arms go numb in ${left} s`;
     }
     if (ice.skim) return "WATER SKIMMING! Keep your speed up!";

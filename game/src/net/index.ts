@@ -40,6 +40,8 @@ import {
   type WireLook,
   type WireState,
 } from "./protocol";
+import { NickAsks } from "./nickAsks";
+import { QuestAllowance } from "./questAllowance";
 import { type ListenQuest, QuestListeners } from "./questListeners";
 import { missedRenames } from "./renames";
 import { type DoorOf, SEND_MS, SendClock, sendGap, watchersIn } from "./sendRule";
@@ -135,8 +137,10 @@ export class Net {
   onPing?: (id: number, nick: string, x: number, z: number, label: string) => void;
   onRename?: (from: string, to: string) => void;
   onOwnNick?: (nick: string) => void;
-  /** typed after /nick and not yet accepted: the server may refuse it, or add a number when it is taken */
-  private askedNick = "";
+  private readonly nickAsks = new NickAsks();
+  /** taken while there was no connection: a hello already on its way may still carry the name before it */
+  private nickToTell = "";
+  private helloNick = "";
   private questListeners = new QuestListeners();
   readonly listenQuest: ListenQuest = (qid, handler) => this.questListeners.listen(qid, handler);
   onFeed?: (m: unknown[]) => void;
@@ -190,8 +194,12 @@ export class Net {
             this.id.nick = w.nick;
             saveIdentity(this.id);
           }
+          const tell = this.nickToTell;
+          this.nickToTell = "";
+          if (tell && !this.client.watch && tell !== this.helloNick) this.askNick(tell, true);
           this.sendClock.reset();
           if (this.client.watch && this.watchCam) this.client.send(["v", this.watchCam]);
+          this.onParkedAfresh?.(w.pk?.filter((n) => Number.isInteger(n)) ?? (w.re ? null : []));
           for (const pk of w.parked ?? []) {
             const v = validParked(pk);
             if (v) this.onParked?.(0, v);
@@ -258,8 +266,8 @@ export class Net {
             this.chat.line("sys", `You are now known as ${nick}`);
             this.id.nick = nick;
             saveIdentity(this.id);
-            if (this.askedNick) this.onOwnNick?.(this.askedNick);
-            this.askedNick = "";
+            const typed = this.nickAsks.accepted(nick);
+            if (typed) this.onOwnNick?.(typed);
             return;
           }
           const r = this.remotes.map.get(id);
@@ -272,7 +280,10 @@ export class Net {
             this.onRename?.(from, nick);
           }
         },
-        notice: (code, text) => code !== "version" && this.chat.line("err", text),
+        notice: (code, text) => {
+          if (code === "nick") this.nickAsks.refused();
+          if (code !== "version") this.chat.line("err", text);
+        },
         hit: (attacker, target, kind, ax, az, kmh) => this.onHit(attacker, target, kind, ax, az, kmh ?? 0),
         awake: () => this.remotes.caughtUp(),
         ping: (id, nick, x, z, label) => !this.client.watch && !this.isMuted(id) && this.onPing?.(id, id === this.selfId ? "You" : nick, x, z, label),
@@ -295,7 +306,10 @@ export class Net {
         },
         feed: (m) => !this.client.watch && (m[0] === "s" ? this.onScores?.(m) : this.onFeed?.(m)),
       },
-      () => [this.id.nick, this.wireLook()],
+      () => {
+        this.helloNick = this.id.nick;
+        return [this.id.nick, this.wireLook()];
+      },
     );
     this.client.beforeSend = () => {
       if (this.stateNow && this.sends) this.sendState(this.stateNow, true);
@@ -357,9 +371,25 @@ export class Net {
   }
 
   sendNick(nick: string): void {
-    this.askedNick = "";
+    this.nickToTell = "";
+    this.nickAsks.voidTyped();
     this.id.nick = nick;
-    if (this.client.isOnline) this.client.send(["n", nick]);
+    this.askNick(nick, false);
+  }
+
+  private askNick(nick: string, typed: boolean): boolean {
+    if (!this.client.isOnline || !this.client.send(["n", nick])) return false;
+    this.nickAsks.ask(nick, typed);
+    return true;
+  }
+
+  /** Without a connection a new name needs nobody's answer: the next hello carries it. */
+  private takeNick(nick: string): void {
+    this.nickAsks.lost();
+    this.id.nick = this.nickToTell = nick;
+    saveIdentity(this.id);
+    this.onOwnNick?.(nick);
+    this.chat.line("sys", `Nickname set to ${nick}.`);
   }
 
   sendLook(): void {
@@ -443,6 +473,7 @@ export class Net {
 
   private clearRemotes(): void {
     this.remotes.clear();
+    this.onParkedAfresh?.([]);
     this.mutes.forgetIds();
   }
 
@@ -455,6 +486,8 @@ export class Net {
   }
 
   private onStatus(s: NetStatus, why: string): void {
+    const unanswered = s === "online" ? null : this.nickAsks.lost();
+    if (unanswered) this.takeNick(unanswered);
     if (s === "offline") {
       this.selfId = 0;
       clearTimeout(this.backT);
@@ -516,15 +549,8 @@ export class Net {
       case "nick": {
         const n = cleanNick(arg);
         if (!n || n !== arg) return this.chat.line("err", arg ? nameTrouble(arg) : "Usage: /nick NewName");
-        if (this.client.isOnline) {
-          this.askedNick = n;
-          this.client.send(["n", n]);
-          return;
-        }
-        this.id.nick = n;
-        saveIdentity(this.id);
-        this.onOwnNick?.(n);
-        this.chat.line("sys", `Nickname set to ${n}.`);
+        if (this.client.watch) return this.chat.line("err", "You can't change your name while watching a webcam. Start playing first.");
+        if (!this.askNick(n, true)) this.takeNick(n);
         return;
       }
       case "who": {
@@ -675,22 +701,21 @@ export class Net {
   }
 
   sendQuest(op: string, qid: string, data: (number | string)[]): boolean {
-    if (!this.client.isOnline) return false;
-    const t = performance.now();
-    this.questTok = Math.min(5.5, this.questTok + ((t - (this.questT || t)) / 1000) * 2.9);
-    this.questT = t;
-    if (this.questTok < 1) return false;
-    this.questTok -= 1;
-    return this.client.send(["q", op, qid, data]);
+    return this.client.isOnline && this.questAllowance.take(performance.now()) && this.client.send(["q", op, qid, data]);
   }
-  private questTok = 5.5;
-  private questT = 0;
+
+  /** For asking the room what it knows and answering those who ask: refused sooner than the player's own actions, so the caller must try again. */
+  sendCatchUp(op: string, qid: string, data: (number | string)[]): boolean {
+    return this.client.isOnline && this.questAllowance.take(performance.now(), true) && this.client.send(["q", op, qid, data]);
+  }
+  private readonly questAllowance = new QuestAllowance();
 
   onWelcome?: (room: string, resumed: boolean) => void;
   onParked?: (id: number, p: WireParked) => void;
   onParkedLeave?: (id: number) => void;
+  onParkedAfresh?: (mine: readonly number[] | null) => void;
   sendParked(p: WireParked): boolean {
-    if (!this.client.isOnline) return false;
+    if (!this.sends) return false;
     return this.client.send(["k", ...p]);
   }
 

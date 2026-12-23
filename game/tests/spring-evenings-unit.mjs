@@ -124,6 +124,7 @@ ok(
 ok(M.msToReset(Date.UTC(2027, 0, 20, 10)) === 12 * H, "an ordinary noon has twelve hours left");
 
 ok(/no sun until January/.test(M.welcomeLine(seasonOf(12, 25))), "in December a new player hears that there is no sun");
+ok(!/°C/.test(M.welcomeLine(seasonOf(12, 25))), "and no temperature, which the phone may contradict");
 ok(/up 1[12]:\d\d–1[23]:\d\d today/.test(M.welcomeLine(seasonOf(1, 2))), "on 2 January when it is up");
 ok(/up 2:\d\d–0:\d\d today/.test(M.welcomeLine(seasonOf(5, 24))), "in late May that it sets after midnight");
 ok(/stays up/.test(M.welcomeLine(seasonOf(5, 31))), "and on 31 May that it does not set");

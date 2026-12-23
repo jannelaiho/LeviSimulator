@@ -118,7 +118,7 @@ function createState(ctx: AppContext) {
     },
     share: new FixShare(
       {
-        send: (op, data) => net.sendQuest(op, FUSEBOX_QID, data),
+        send: (op, data) => net.sendCatchUp(op, FUSEBOX_QID, data),
         online: () => net.client.isOnline,
         heard: (id, nick): void => heardFixed(st, id, nick),
       },

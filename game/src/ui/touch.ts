@@ -11,7 +11,7 @@ import { closePopCard } from "./popCard";
 import { touchFullscreenEntry } from "./pwa";
 import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
-import { ICON, type IconName, iconFor, setPicture } from "./touchIcons";
+import { ICON, type IconName, handsIcon, iconFor, setPicture } from "./touchIcons";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { TouchModes, DANGER, driveActionOf, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
@@ -151,13 +151,14 @@ html.touch:not(.tc-menu-open) .net-status{display:none!important}
 html.phone .minimap{display:none!important}
 /* phones: the close X takes the top-left corner while a screen covers the game, so the clock and quest card step aside;
    an open Menu list sits where toasts appear */
-html.tc-cov .hud-tl,html.phone.tc-cov :is(.drv-heat,.hud-bl){visibility:hidden}
+html.tc-cov .hud-tl,html.phone:is(.tc-cov,.tc-game) :is(.drv-heat,.hud-bl){visibility:hidden}
 html.phone:has(.ph-sf.show:not(.sheetonly)) :is(.hud-tr,.tc-stick:not(.act)){visibility:hidden}
 html.tc-menu-open .ui .toasts,html.tc-menu-open .nt-ban{visibility:hidden}
 .tc-x{left:12px;top:12px;width:48px;height:48px!important;font-size:24px!important;background:var(--plate-solid)!important}
-.tc-pad{position:absolute;right:16px;bottom:16px;display:flex;gap:8px;align-items:flex-end;pointer-events:none}
-.tc-pad .b{position:static;height:56px;min-width:56px}
-.tc-pad .b.big{min-width:96px;height:64px;background:var(--sign);color:var(--ink)}
+.tc-pad{position:absolute;right:18px;bottom:18px;display:flex;flex-direction:row-reverse;gap:28px;align-items:center;pointer-events:none}
+.tc-pad .b{position:relative;box-sizing:border-box;width:44px;min-width:0;height:44px;padding:0 4px;border-radius:50%;justify-content:center;text-align:center;font:600 12px/1 var(--f-body);letter-spacing:0;text-transform:none;white-space:normal}
+.tc-pad .b::after{content:"";position:absolute;inset:-14px}
+.tc-pad .b.big{width:52px;height:52px;background:var(--sign);color:var(--ink)}
 .tc-pad .b.big.dn{background:var(--paper)}
 .tc-stick{position:absolute;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:rgba(35,42,51,.28);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35);pointer-events:none;opacity:.55;transition:opacity .15s}
 .tc-stick.act{opacity:1}
@@ -174,7 +175,7 @@ html.phone .hud-prompt,html.phone .bg-hud,html.phone .mg,html.phone .bg-meter{zo
 /* minigame panels: top left beside Quit, clear of the left stick */
 html.phone .mg{left:200px;top:10px;max-width:440px}
 html.phone .drv-heat{top:8px;font-size:12px;padding:6px 8px 4px;white-space:nowrap}
-html.phone .drv-police{left:210px;top:134px;transform:none;font-size:14px;padding:8px 9px 6px;white-space:nowrap}
+html.phone .drv-police{left:116px;top:66px;transform:none;font-size:14px;padding:8px 9px 6px;white-space:nowrap}
 html.phone .wanted{left:473px;transform:none}
 /* text inside the plates above: 17 px is 11 px on the glass after the .66 zoom */
 html.phone .hud-tl{max-width:290px}
@@ -199,7 +200,7 @@ html.phone .qt .qt-x::after{content:"";position:absolute;inset:-18px -14px -22px
 html.phone .qt .qt-w,html.phone .qt.show~.arr .qt-s{display:none}
 html.touch .net-status{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:16px}
 html.phone .net-chat{bottom:auto;top:calc(var(--chat-y,calc(100vh - 217px)) / .66);left:calc(var(--chat-x,105px) / .66)}
-html.phone .hud-prompt{bottom:190px}
+html.phone .hud-prompt{bottom:190px;max-width:max(320px,calc(100vw - 460px))}
 html.phone .hud-bl,html.phone .drv-panel{left:250px}
 html.phone .minimap-zoom{display:none}
 html.phone .card{zoom:.8;max-height:118vh;overflow:auto;min-width:0}
@@ -230,6 +231,7 @@ html.touch .pf-sw button:not(.rw){width:32px;height:32px}
 html.touch :is(.pf-seg button,.pf-sw button.rw){display:inline-flex;align-items:center;min-height:36px;padding:0 11px;box-sizing:border-box}
 /* tablets: the speed plates stand clear of the stick, and the line under the clock takes a finger */
 html.touch:not(.phone) :is(.hud-bl,.drv-panel){left:220px}
+html.touch:not(.phone):has(.tc[data-m=drive]) .hud-prompt{bottom:136px}
 html.touch:not(.phone) .enc-line{position:relative}
 html.touch:not(.phone) .enc-line::after{content:"";position:absolute;inset:-10px 0 -9px}
 @media (max-width:900px){html.touch:not(.phone) .hud-bl{bottom:110px}}
@@ -270,11 +272,19 @@ html.phone .pf-foot .btn{font-size:14px;padding:9px 8px 7px}
 }
 `;
 
+const COLUMN_GAP = 6;
+const PLATE_ZOOM = 0.66;
+function moveTo(el: HTMLElement, x: number | null, y: number | null): void {
+  const left = x === null ? "" : `${Math.round(x)}px`;
+  const top = y === null ? "" : `${Math.round(y)}px`;
+  if (el.style.left !== left) el.style.left = left;
+  if (el.style.top !== top) el.style.top = top;
+}
+
 const sndOpen = (): boolean => !!document.querySelector(".snd-panel.show");
 const closeSnd = (): void => document.querySelector<HTMLElement>(".snd-btn")?.click();
 
 export interface TouchWheels {
-  touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none";
   canEmoteNow(): boolean;
   touchOne?(page: WheelPage): boolean;
   touchSlide?(x: number, y: number): void;
@@ -334,6 +344,7 @@ export class TouchControls {
       ctx: () => TouchCtx;
       wheels?: TouchWheels;
       guns?: TouchGuns;
+      lowerGuard?: () => void;
       tags?: (n: number) => TouchTag[];
       pickTag?: (t: TouchTag) => boolean;
       indoors?: () => boolean;
@@ -357,6 +368,7 @@ export class TouchControls {
     this.top = div("tc-top", this.el);
     this.menuBtn = div("b tc-menu", this.top);
     this.menuBtn.innerHTML = MENU_ICON;
+    this.menuBtn.ariaLabel = "Menu";
     const swallow = (e: TouchEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -397,6 +409,7 @@ export class TouchControls {
     this.emoBtn.innerHTML = `<span class="ic">${ICON.smile}</span>`;
     this.phBtn = div("b tc-ph round", this.act);
     this.phBtn.innerHTML = `<span class="ic">${ICON.phone}</span>`;
+    this.phBtn.ariaLabel = "Phone";
     this.wheelButton(this.hBtn, "equip");
     this.wheelButton(this.emoBtn, "emote");
     this.phBtn.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), this.phBtn.classList.add("dn")), { passive: false });
@@ -423,6 +436,7 @@ export class TouchControls {
       camera: o.camera,
       heightAt: o.heightAt,
       indoors: o.indoors,
+      lowerGuard: o.lowerGuard,
       look: (dx, dy) => {
         const k = LOOK * this.m3.lookScale();
         this.o.controls.mouseDX += dx * k;
@@ -560,7 +574,7 @@ export class TouchControls {
 
   private placeHeat(): void {
     const heat = document.querySelector<HTMLElement>(".drv-heat");
-    const ui = heat?.offsetParent;
+    const ui = heat?.parentElement;
     if (!heat || !ui) return;
     const quiet = PHONE && document.documentElement.classList.contains("hud-quiet");
     const map = quiet ? null : document.querySelector<HTMLElement>(".minimap");
@@ -569,10 +583,19 @@ export class TouchControls {
     if (!by) return;
     const r = by.getBoundingClientRect(),
       o = ui.getBoundingClientRect();
-    const left = `${Math.round(under ? r.left - o.left : r.right - o.left + 8)}px`;
-    const top = under ? `${Math.round(r.bottom - o.top + 6)}px` : "";
-    if (heat.style.left !== left) heat.style.left = left;
-    if (heat.style.top !== top) heat.style.top = top;
+    const x = under ? r.left - o.left : r.right - o.left + 8;
+    moveTo(heat, x, under ? r.bottom - o.top + COLUMN_GAP : null);
+    if (!PHONE) return;
+    let y = (heat.offsetWidth ? heat.getBoundingClientRect() : r).bottom - o.top + COLUMN_GAP;
+    const wanted = document.querySelector<HTMLElement>(".wanted");
+    // a race clock has the place at the top, so the chase plate joins the column beside the map
+    const clock = !!document.querySelector(".clock-plate.on:not(.off)");
+    if (wanted) {
+      moveTo(wanted, clock ? x / PLATE_ZOOM : null, clock ? y / PLATE_ZOOM : null);
+      if (clock && wanted.offsetWidth) y = wanted.getBoundingClientRect().bottom - o.top + COLUMN_GAP;
+    }
+    const police = document.querySelector<HTMLElement>(".drv-police");
+    if (police) moveTo(police, x, y);
   }
 
   private button(parent: HTMLElement, cls: string, label: string, code: string, kind: "tap" | "hold" | "wheel"): HTMLDivElement {
@@ -646,7 +669,11 @@ export class TouchControls {
       this.wordsT = 0;
     }
     root.toggle("drive-moving", this.m3.moving);
-    root.toggle("task-open", quiet && this.fold.isOpen(performance.now()));
+    const open = quiet && this.fold.isOpen(performance.now());
+    if (root.contains("task-open") !== open) {
+      root.toggle("task-open", open);
+      this.wordsT = 0;
+    }
     const bail = mode === "drive" && driveActionOf(c.e) === "bail";
     show(this.bailEntry, bail);
     show(this.radioEntry, !!c.radio);
@@ -773,16 +800,15 @@ export class TouchControls {
   private setHands(c: TouchCtx): void {
     const { label } = parsePrompt(c.q);
     const drive = c.mode === "drive";
-    const hand = drive ? "horn" : (this.o.wheels?.touchHand() ?? "none");
-    const eqIcon = !drive && equipShown.icon !== "hand" ? equipShown.icon : "";
     const vis = drive ? !!label : c.mode !== "crashed";
     show(this.gearEntry, !drive && c.mode !== "crashed" && this.m3.mode !== "derby" && this.m3.mode !== "conga");
-    const sig = `${vis}|${hand}|${eqIcon}|${label}`;
+    const icon = drive ? "horn" : handsIcon(equipShown.icon, equipShown.verb, label);
+    const sig = `${vis}|${icon}|${label}`;
     if (sig === this.hSig) return;
     this.hSig = sig;
     show(this.hBtn, vis);
-    const ic: Record<string, keyof typeof ICON> = { drink: "drink", smoke: "smoke", gun: "gun", weapon: "weapon", skis: "ski", none: "hand", horn: "horn" };
-    this.hBtn.querySelector(".ic")!.innerHTML = ICON[eqIcon || (ic[hand] ?? "hand")];
+    this.hBtn.querySelector(".ic")!.innerHTML = ICON[icon];
+    this.hBtn.ariaLabel = label || (icon === "punch" ? "Punch" : MENU.gear);
     this.hBtn.querySelector(".cap")!.textContent = shortQ(label);
     this.hReadAt = performance.now() + CAPTION_MS;
     this.hBtn.classList.remove("read");
@@ -908,8 +934,10 @@ export class TouchControls {
     let x = CHAT_X,
       y = root.height - CHAT_UP;
     if (tl && tl.width && tl.right > root.left + x) y = Math.max(y, tl.bottom - root.top + 8);
-    const heat = document.querySelector(".drv-heat")?.getBoundingClientRect();
-    if (heat && heat.width) y = Math.max(y, heat.bottom - root.top + 6);
+    for (const plate of document.querySelectorAll(".drv-heat, .drv-police")) {
+      const r = plate.getBoundingClientRect();
+      if (r.width) y = Math.max(y, r.bottom - root.top + COLUMN_GAP);
+    }
     for (const pill of this.el.querySelectorAll(".talk")) {
       const r = pill.getBoundingClientRect();
       if (r.width && r.bottom - root.top > y) x = Math.max(x, r.right - root.left + 8);

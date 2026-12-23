@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { promptSpot, widthBeside } from "./src/ui/promptSpot.ts"; export { tagText } from "./src/ui/tagText.ts";`,
+    contents: `export { promptSpot, toastSpot, widthBeside } from "./src/ui/promptSpot.ts"; export { tagText } from "./src/ui/tagText.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -11,7 +11,7 @@ const out = await build({
   platform: "node",
   write: false,
 });
-const { promptSpot, widthBeside, tagText } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { promptSpot, toastSpot, widthBeside, tagText } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (cond, msg) => {
@@ -58,5 +58,10 @@ ok(tagText("Ring the bell: a round for the whole bar (€40)") === "Ring the bel
 ok(widthBeside(520, 640, 1050) === 520, "a message keeps its width in a wide window");
 ok(426 + widthBeside(520, 426, 640) / 2 <= 640 - 12, "a message ends before the small map in a narrow window");
 ok(widthBeside(520, 300, 350) === 320, "a message never gets narrower than 320 px");
+
+const spot = (panel, screen) => JSON.stringify(toastSpot(panel, screen));
+ok(spot(null, 844) === '{"width":"","top":""}', "no game panel: a phone message keeps its place");
+ok(spot({ right: 612, bottom: 186 }, 844) === '{"width":"212px","top":""}', "a phone message stands beside the darts panel");
+ok(spot({ right: 443, bottom: 186 }, 568) === '{"width":"","top":"192px"}', "with no room beside it, a phone message goes below the panel");
 
 process.exit(failed ? 1 : 0);

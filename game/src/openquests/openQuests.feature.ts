@@ -7,9 +7,9 @@ import { questsOf, TALK_R } from "../quests";
 import { inAirport } from "../airport/model";
 import { active as stayActive, type WithStay } from "../hotelstay/model";
 import { givers, group, type Giver, type Input, type Place, type Row } from "./model";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
 const REFRESH_S = 0.5;
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const nameOf = (g: keyof typeof GIVERS): string => GIVERS[g].label.replace(/\s*\(.*\)$/, "");
 const roleOf = (g: GiverId): string => /\(([^)]*)\)/.exec(GIVERS[g].label)?.[1] ?? "";
 const HOTEL_WP = "stay.hotel";

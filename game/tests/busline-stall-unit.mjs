@@ -44,6 +44,7 @@ const npcs = {
   traffic: { props: [], solids: [], herd: [], kindFootprint: () => [1.28, 6.5, 6.1] },
   bodies: [],
   bubbles: { say() {} },
+  rideDeer: { anyNear: () => false, makeWay: () => false },
 };
 const s = {
   player: { x: 1e6, y: 0, z: 1e6, yaw: 0, vx: 0, vy: 0, vz: 0, speed: 0, mode: "walk", grounded: true },
@@ -242,6 +243,137 @@ if (found) {
   friend.cur.mode = "walk";
   friend.cur.vcol = JOIN_TAG | JK.bus;
   ok(view.seatOf(17, c) !== alone, "where a friend who rides does take one");
+}
+
+{
+  const player = (p, over = {}) => ({ ...s, player: { ...s.player, x: p.x, z: p.z }, ...over });
+  const away = player({ x: 1e6, z: 1e6 });
+  const along = (at) => {
+    pathAt(L.pts, L.cum, ((at % L.total) + L.total) % L.total, o);
+    return { x: o[0], z: o[1] };
+  };
+  const beside = (at) => {
+    const p = along(at);
+    return { x: p.x - o[3] * 9, z: p.z + o[2] * 9 };
+  };
+  const late = (metres = 600, others = []) => {
+    const net = { selfId: 1, client: { isOnline: false }, remotes: { list: others, map: new Map() } };
+    const view = new BusLine({ world, npcs: { ...npcs, traffic: { ...npcs.traffic, props: [] } }, net, getState: () => away, toast() {}, tour: null });
+    view.clock = () => T;
+    view.update(1 / 60, away);
+    const c = view.coaches[0];
+    const target = c.s;
+    c.s -= metres;
+    c.onTime = false;
+    view.pose(c);
+    return { view, c, from: c.s, target };
+  };
+  const step = ({ view }, st, dt = 1 / 60) => {
+    T += dt;
+    view.update(dt, st);
+  };
+  const jumped = (q, st = away) => {
+    const before = q.c.s;
+    step(q, st);
+    return q.c.s - before;
+  };
+
+  ok(jumped(late()) > 590, "a late coach nobody is near goes back to its timetable");
+  let q = late();
+  ok(jumped(q, player(beside(q.from + 100))) < 1, "one near the player does not vanish");
+  q = late();
+  const gain = jumped(q, player(beside(q.target)));
+  ok(gain > 100 && gain < 400, `nor does it appear beside the player: it lands short of them (${gain.toFixed(0)} of 600 m)`);
+  q = late();
+  ok(jumped(q, player(beside(q.target), { interior: { id: "x" } })) > 590, "a player indoors does not hold it back");
+  q = late(600, [{ id: 2, cur: null }]);
+  q.view.o.net.remotes.list[0].cur = { ...along(q.from + 300), interior: "", mode: "walk", vcol: 0 };
+  const short = jumped(q);
+  ok(short > 250 && short < 295, `it stops short of a friend in its lane (${short.toFixed(0)} m on)`);
+
+  q = late();
+  q.c.blockedT = 60;
+  const near = player(beside(q.from + 20));
+  ok(jumped(q, near) < 1, "a held-up coach stays where the player sees it");
+  q.c.blockedT = 91;
+  ok(jumped(q, near) > 500, "until it has stood there for a minute and a half");
+
+  q = late();
+  q.view.ride = { ci: 0, seat: 0, want: false, slept: false, lastDoor: -1, bx: 0, bz: 0, t: 0 };
+  ok(jumped(q, player(along(q.from))) < 1, "a passenger's coach does not jump");
+  step(q, player(along(q.from)), 5);
+  ok(q.c.s - q.from < 20, "not even when their page stalls for some seconds");
+
+  let served = 0,
+    tries = 0,
+    leap = 0;
+  for (const metres of [450, 700, 1500])
+    for (const st of L.stops) {
+      q = late(metres);
+      q.c.s = Math.floor(q.c.s / L.total) * L.total + st.s - 300;
+      if (q.c.s > q.target - 400) q.c.s -= L.total;
+      const at = player({ x: st.wx, z: st.wz });
+      const j = L.stops.indexOf(st);
+      const passed = q.c.s + 330;
+      let open = false;
+      tries++;
+      for (let t = 0; t < 1400 && !open && q.c.s < passed; t += 0.1) {
+        const before = q.c.s;
+        step(q, at, 0.1);
+        if (q.c.s - before > 5) leap = Math.max(leap, Math.hypot(q.c.x - st.wx, q.c.z - st.wz) < 200 ? 1 : 0);
+        open = q.c.door === j;
+      }
+      if (open) served++;
+    }
+  ok(served === tries, `a late coach still opens its doors where the player waits (${served} of ${tries})`);
+  ok(!leap, "and drives up to the stop instead of appearing there");
+}
+
+{
+  const away = { ...s, player: { ...s.player, x: 1e6, z: 1e6 } };
+  const pair = (at0, at1, held, secs) => {
+    const view = new BusLine({ world, npcs: { ...npcs, traffic: { ...npcs.traffic, props: [] } }, net: null, getState: () => away, toast() {}, tour: null });
+    view.clock = () => T;
+    view.update(1 / 60, away);
+    view.landing = (c) => c.s;
+    const [a, b, other] = view.coaches;
+    const base = Math.floor(a.s / L.total) * L.total - 2 * L.total;
+    a.s = base + at0;
+    b.s = base + at1;
+    a.onTime = b.onTime = false;
+    a.v = b.v = 0;
+    if (held) b.hit = 1e9;
+    let overlap = 0;
+    for (let t = 0; t < secs; t += 0.05) {
+      T += 0.05;
+      view.update(0.05, away);
+      other.prop.active = false;
+      const inside = [-5, 0, 5].some((u) =>
+        [-5, 0, 5].some((w) => Math.hypot(a.x - Math.sin(a.yaw) * u - b.x + Math.sin(b.yaw) * w, a.z - Math.cos(a.yaw) * u - b.z + Math.cos(b.yaw) * w) < 2),
+      );
+      if (inside) overlap += 0.05;
+    }
+    return { overlap, a: a.s - base - at0, b: b.s - base - at1 };
+  };
+  for (const [from, held] of [
+    [1570, 3732],
+    [3680, 1628],
+    [750, 3724],
+    [380, 4112],
+  ]) {
+    const r = pair(from, held, true, 60);
+    ok(r.overlap === 0, `a coach stops for one that stands across the junction ahead (${from} and ${held}: ${r.overlap.toFixed(1)} s in it)`);
+  }
+  const behind = pair(1700, 1760, true, 40);
+  ok(behind.overlap === 0 && behind.a < 60, "and behind one on its own way");
+  let stuck = 0,
+    n = 0;
+  for (let at = 3399; at <= 3423; at += 4) {
+    const r = pair(1767, at, false, 120);
+    n++;
+    if (r.a < 200 || r.b < 200) stuck++;
+  }
+  ok(!stuck, `two that meet at the bend by Hullu Poro both get through (${n - stuck} of ${n})`);
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

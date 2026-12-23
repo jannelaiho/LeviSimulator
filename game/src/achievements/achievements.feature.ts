@@ -67,6 +67,7 @@ export default defineFeature("achvLoader", {
               save,
               kept: (id) => profiles.store.isKept(id),
               cardDue: () => !!ctx.maybe("today")?.due(),
+              away: (s) => !!ctx.maybe("airport")?.away(s),
               achv: a,
               tile: phone.achvApp,
             });

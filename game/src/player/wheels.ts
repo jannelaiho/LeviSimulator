@@ -235,6 +235,9 @@ function skisAwaySlot(q: EquipCtx): EquipSlot {
   return skisAway;
 }
 
+/** Friends see a gesture start when its id changes, so the same one again needs a short pause on the wire. */
+const AGAIN_S = 0.25;
+
 export class Wheels {
   private one: TabWheel;
   readonly emoteExtras: { slot: (s: SimState) => WheelSlot; run: () => void }[] = [];
@@ -242,6 +245,7 @@ export class Wheels {
   drop: WheelDrop | null = null;
   private cur: { id: number; t0: number } | null = null;
   private lastStart = 0;
+  private againT = 0;
   private warnT = 0;
   private bubblePos = new THREE.Vector3();
 
@@ -274,7 +278,7 @@ export class Wheels {
       if (c) applyEmote(p, c.id, this.at(), !!o.getState().carry?.hand, o.rig.pitch - 0.3);
     };
     const prevBits = o.net.emoteBits;
-    o.net.emoteBits = () => (this.cur ? emoteToBits(this.cur.id) : (prevBits?.() ?? 0));
+    o.net.emoteBits = () => (this.cur && performance.now() / 1000 >= this.againT ? emoteToBits(this.cur.id) : (prevBits?.() ?? 0));
     emoteEvents.onRemote = (id, em) => this.remoteBubble(id, em);
 
     document.addEventListener(
@@ -389,6 +393,7 @@ export class Wheels {
       if (s.interior) s.interior.yaw = this.o.rig.yaw;
       else s.player.yaw = this.o.rig.yaw;
     }
+    if (this.cur?.id === id) this.againT = now + AGAIN_S;
     this.cur = { id, t0: now };
     if (def.say) this.selfBubble(pick(def.say));
     if (def.reply && !s.interior) this.npcReply(def.reply);

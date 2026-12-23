@@ -2,7 +2,8 @@ import { build } from "esbuild";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
 installBrowserStubs();
-performance.now = () => 5000;
+let clock = 5000;
+performance.now = () => clock;
 const out = await build({
   stdin: {
     contents: `export { Wheels } from "./src/player/wheels.ts"; export { newPose } from "./src/npc/rig.ts";`,
@@ -65,6 +66,13 @@ wheels.start(1);
 asked.length = 0;
 const wave = avatar.emote(newPose(), "walk", 5);
 ok(wheels.emote === 1 && wave !== null && asked.length === 0, "an emote from the wheel goes first");
+const sent = () => wheels.o.net.emoteBits() !== 0;
+ok(sent(), "and friends are told");
+clock += 1000;
+wheels.start(1);
+ok(!sent(), "the same emote again leaves a short gap, so that friends see it start over");
+clock += 300;
+ok(sent(), "and is sent again after it");
 wheels.stop();
 ok(avatar.emote(newPose(), "walk", 6) === 16, "and hands back afterwards");
 avatar.emote = null;

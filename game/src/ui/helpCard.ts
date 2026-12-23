@@ -6,7 +6,7 @@ function keycaps(k: string): string {
 const RULES: [string, string, string][] = [
   ["E", "The world", "Talk, sit, open, ride, get off. Hold to grab, dig or pick up."],
   ["Q", "Your hand", "Use what you hold. Empty hands punch. Hold to throw it."],
-  ["C", "Your skis", "On and off. Hold to stash them. Shift+C to butt-slide."],
+  ["C", "Your skis", "On and off. Hold to put them away. Shift+C to butt-slide."],
 ];
 const KEYS: [string, string][] = [
   ["W A S D", "Move, Shift to run"],

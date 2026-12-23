@@ -133,8 +133,10 @@ export class Controls {
   }
 
   private wantLock = false;
+  mouseNeeded: () => boolean = () => false;
 
   lock(): void {
+    if (!TOUCH && this.mouseNeeded()) return;
     this.wantLock = true;
     if (TOUCH) return void (this.touchLock = true);
     if (typeof this.canvas.requestPointerLock !== "function") return void (this.touchLock = true);

@@ -54,6 +54,7 @@ const ctx = (over = {}) => ({
   cabins: () => [],
   hut: () => ({ x: 3, z: 4 }),
   dayRun: () => null,
+  downhillM: () => 0,
   ach: (id) => (asked.add(id), false),
   ...over,
 });
@@ -134,6 +135,8 @@ ok(/net to borrow/.test(row("net").tip(c, "1 km north")), "a player without a ne
 c.s.fishnet = { set: 20_000, lifted: 0 };
 ok(row("net").tip(c, "1 km north") === null, "one whose net is in the water does not");
 c.s.fishnet = { set: null, lifted: 1 };
+ok(!row("ski").done(ctx({ downhillM: () => 60 })), "a few metres by the hut are not a day on the slopes");
+ok(row("ski").done(ctx({ downhillM: () => 1600 })), "one run down the fell counts as downhill skiing");
 ok(row("net").done(c), "a lifted net counts");
 ok(row("cabin").done(ctx({ ach: (id) => id === "cabin" })), "a bought cabin counts");
 

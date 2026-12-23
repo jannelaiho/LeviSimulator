@@ -1,4 +1,5 @@
-import type { Pose } from "../rig";
+import { armsAt } from "../arms";
+import type { HandPose, Pose, RestPose, SmokePose } from "../rig";
 import { clamp } from "../../math.ts";
 import { spring, type Spring } from "./spring";
 
@@ -34,7 +35,7 @@ export function overSnow(of: object, p: Pose, dt: number): void {
   }
   if (dt > 0) {
     r.rate += (clamp((lean - r.lean) / dt, -6, 6) - r.rate) * Math.min(1, dt * 14);
-    r.bump.v += clamp(slope - r.slope, -0.25, 0.25) * 2.4;
+    r.bump.v += clamp(slope - r.slope, -0.25, 0.25) * 3;
     if (r.plant < 1) r.plant = Math.min(1, r.plant + dt / PLANT_S);
   }
   r.lean = lean;
@@ -54,10 +55,14 @@ export function overSnow(of: object, p: Pose, dt: number): void {
   if (r.plant < 1 && p.skiYawR < 0.12) plantPole(p, r.hand > 0, r.plant);
 }
 
+/** Something is held, or a gesture, a throw or a gun has moved the arms from where gliding left them. */
+const handsBusy = (p: RestPose & HandPose & SmokePose): boolean =>
+  p.cup || p.phone || p.flag || p.shovel || !!p.held || !!p.cig || Math.max(p.fistL, p.fistR) > 0.3 || Math.abs(armsAt(p) - (p.restArms ?? 0)) > 1e-2;
+
 /** The hand on the inside of the coming turn swings its pole ahead, touches the snow and lets the pole fall behind again. */
 function plantPole(p: Pose, left: boolean, u: number): void {
   const pole = left ? p.poleL : p.poleR;
-  if (!p.poles || pole > -0.6) return;
+  if (!p.poles || pole > -0.6 || handsBusy(p)) return;
   const out = Math.sin(Math.PI * Math.min(1, u * 1.15));
   const swing = Math.sin(Math.PI * clamp(u * 1.5, 0, 1));
   if (left) {

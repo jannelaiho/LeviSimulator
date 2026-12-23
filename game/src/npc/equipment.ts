@@ -5,6 +5,7 @@ export const CARRY_FIST = 0.7;
 
 export function skisOnShoulder(p: Pose): void {
   p.skis = 2;
+  p.stand = 0;
   p.poles = false;
   p.board = false;
   p.boardCarry = false;
@@ -20,6 +21,7 @@ export function boardOnShoulder(p: Pose): void {
   p.poles = false;
   p.board = false;
   p.boardCarry = true;
+  p.stand = 0;
   p.shR = 0.55;
   p.elbowR = 2.2;
   p.armOutR = 0.28;

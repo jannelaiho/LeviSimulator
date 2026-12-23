@@ -7,6 +7,8 @@ const out = await build({
       `export { boardPose, skiPose } from "./src/npc/anim.ts";`,
       `export { newPose } from "./src/npc/rig.ts";`,
       `export * as THREE from "three";`,
+      `export { moved } from "./src/npc/body/motion.ts";`,
+      `export { gunPose } from "./src/combat/weapons.ts";`,
       `export { airPose, grabPose } from "./src/player/avatar.ts";`,
       `export { boardOnSnow, footOnSnow, reach, riseAcross, snowPlane } from "./src/npc/skiFeet.ts";`,
       `export { newBodyFrame, placeBody, placeRoot, HIP_X, SHIN, THIGH } from "./src/npc/skeleton.ts";`,
@@ -126,5 +128,37 @@ check(stood(flying, true).leg.knee > low + 0.2 && flying.rootY > 0.1, "the legs 
 M.grabPose(flying, 1, "mute");
 check(stood(flying, true).leg.knee > 1.6 && Object.values(flying).every((x) => typeof x !== "number" || Number.isFinite(x)), "a grab pulls the knees right up");
 check(Math.abs(M.riseAcross((x) => x * 0.5, 0, 0, 0) - Math.atan(0.5)) < 1e-9, "the rise across is measured to the right");
+
+/** A right turn after a left one, a hundred frames; answers how far each arm swung ahead of its pose and how low and high the skier went. */
+function turns(change = () => {}, tilt = () => 0) {
+  const states = new WeakMap(),
+    look = { seed: 0.4 };
+  const seen = { left: 0, right: 0, low: 0, high: 0 };
+  for (let i = 0; i < 100; i++) {
+    const lean = 0.55 * Math.cos(Math.PI * Math.min(1, Math.max(0, i - 30) / 30));
+    const p = skiPose(newPose(), lean, 0, 0, tilt(i), 0, 0, 10);
+    change(p);
+    const { pose: drawn } = M.moved(states, p, look, 100 + i / 60);
+    seen.left = Math.max(seen.left, drawn.shL - p.shL);
+    seen.right = Math.max(seen.right, drawn.shR - p.shR);
+    seen.low = Math.max(seen.low, drawn.crouch - p.crouch);
+    seen.high = Math.max(seen.high, p.crouch - drawn.crouch);
+  }
+  return seen;
+}
+const swung = turns();
+check(swung.right > 0.25 && swung.left < 0.01, "the pole for a right turn is planted by the right hand alone");
+check(swung.high > 0.03, "the skier rises between two turns");
+const over = turns(undefined, (i) => (i < 85 ? -0.35 : 0));
+check(over.low > 0.03, "the legs give where a slope flattens");
+for (const [what, change] of [
+  ["a drink", (p) => Object.assign(p, { cup: true, shR: 0.35, elbowR: 1.5, armOutR: 0.22 })],
+  ["a cigarette", (p) => Object.assign(p, { shL: 0.25, elbowL: 1.6, armOutL: 0.18 })],
+  ["a lowered rifle", (p) => M.gunPose(p, "rifle", 0)],
+  ["an aimed rifle", (p) => M.gunPose(p, "rifle", 1)],
+]) {
+  const busy = turns(change);
+  check(busy.left < 0.01 && busy.right < 0.01, `hands that hold ${what} plant no pole`);
+}
 
 if (failed) process.exitCode = 1;

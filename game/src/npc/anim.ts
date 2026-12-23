@@ -624,6 +624,7 @@ export function skiPose(p: Pose, lean: number, tuck: number, plough: number, slo
   p.armOutL = between(0.3, 0.46, glide) - tuck * 0.36 + plough * 0.1 - lean * 0.2;
   p.armOutR = between(0.3, 0.46, glide) - tuck * 0.36 + plough * 0.1 + lean * 0.2;
   p.poleL = p.poleR = between(poleBehind(p.crouch, fold, upper, fore, between(0.02, 0.3, glide)), -1.5 - fore, tuck);
+  (p as RestPose).restArms = armsAt(p);
   return p;
 }
 

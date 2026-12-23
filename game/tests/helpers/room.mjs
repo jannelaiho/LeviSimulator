@@ -45,6 +45,48 @@ export function standRoom(Room, fields) {
   });
 }
 
+class Socket {
+  sent = [];
+  closed = null;
+  send(s) {
+    this.sent.push(JSON.parse(s));
+  }
+  close(code) {
+    this.closed ??= code;
+  }
+  serializeAttachment() {}
+  first(tag) {
+    return this.sent.find((m) => m[0] === tag);
+  }
+}
+
+/** A room that players enter the way a game does: `enter` opens a socket and says hello, with `more` = the capability bits and what follows them. */
+export function openRoom(Room, held, proto) {
+  globalThis.WebSocketPair = class {
+    0 = new Socket();
+    1 = new Socket();
+  };
+  globalThis.Response = class {
+    constructor(_body, init) {
+      Object.assign(this, init);
+    }
+  };
+  const sockets = [];
+  const nothing = () => {};
+  const room = standRoom(Room, {
+    ctx: { acceptWebSocket: (ws) => sockets.push(ws), getWebSockets: () => sockets, getWebSocketAutoResponseTimestamp: () => null, storage: { put: nothing } },
+    held,
+  });
+  room.armHeld = nothing;
+  const enter = async (tok, nick = "Aino", ...more) => {
+    await room.fetch({ method: "GET", url: "https://levi.test/api/ws?room=levi-1", headers: { get: () => "websocket" } });
+    const ws = sockets.at(-1);
+    await room.webSocketMessage(ws, JSON.stringify(["h", proto, nick, [1, 2, 3, 4, 5, 0, 0], tok, [0, 0, 0, "t", 1], ...(more.length ? more : [0])]));
+    return ws;
+  };
+  return { room, enter };
+}
+
 /** A room holding only what a quest message meets on its way to the other players. */
 export function questRoom(Room, conn) {
   const c = { a: { id: 7, nick: "Aino", tok: 1, s: null }, born: 0, strikes: 0, questTok: 5, questT: 1e6, ...conn };

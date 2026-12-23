@@ -22,7 +22,7 @@ export class ScreenEffects {
     this.ghost.className = "fx-ghost";
     this.gctx = this.ghost.getContext("2d")!;
     this.fade = document.createElement("div");
-    this.fade.className = "fx-fade";
+    this.fade.className = "fx-fade screen-fade";
     parent.append(this.ghost, this.fade);
   }
 

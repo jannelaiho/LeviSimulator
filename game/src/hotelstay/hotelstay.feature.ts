@@ -1,5 +1,6 @@
 import { defineFeature } from "../features/context";
 import { findTagged } from "../place/venues";
+import { HOTEL_ROOM_X } from "../interiors/layout";
 import { PRIORITY, registerAction } from "../player/actions";
 import { isNewCharacter } from "../arrival/model";
 import type { SimState } from "../sim";
@@ -15,6 +16,7 @@ import {
   LINES,
   next,
   PROMPT_S,
+  remindOutside,
   startsFor,
   type StayStep,
   type WithStay,
@@ -43,7 +45,7 @@ export default defineFeature("hotelstay", {
     const geometry = () => {
       if (geo) return geo;
       const lay = interiors.layout(hotel.id);
-      const up = lay?.points.find((p) => p.kind === "lift" && !!p.to && /^Take the lift/.test(p.label));
+      const up = lay?.points.find((p) => p.kind === "lift" && p.to?.x === HOTEL_ROOM_X);
       const bed = lay?.points.find((p) => p.kind === "bed");
       const desk = lay?.points.find((p) => p.kind === "counter");
       if (up?.to && bed && desk) geo = { roomX: up.to.x, bed: { x: bed.x, z: bed.z }, desk: { x: desk.x, z: desk.z, r: desk.r } };
@@ -162,8 +164,12 @@ export default defineFeature("hotelstay", {
         announced = true;
         // the bus and the taxi stop at the door: a line here would cover the door's own prompt
         if (Math.hypot(s.player.x - door.x, s.player.z - door.z) > AT_DOOR_M) {
-          mark();
-          say(st.step === "desk" ? LINES.deskOutside : LINES.roomOutside);
+          const line = remindOutside(st);
+          if (line) {
+            mark();
+            say(line);
+            profiles.save(s);
+          }
         }
       } else if (here && !inSaid && (st.step === "desk" || st.step === "room")) {
         // said when the player walks in, so it never covers the door's own prompt

@@ -12,6 +12,7 @@ import { hash01 } from "../npc/rng";
 import { FEE, LINES, REACH, SHOP_REACH, type Stage } from "./rules";
 import { onFoot } from "../player/onFoot";
 import { artMaterial } from "../art/hooks";
+import { worldShift } from "../net/worldClock";
 
 declare module "../features/context" {
   interface Handles {
@@ -206,7 +207,8 @@ export default defineFeature("strandedGuide", {
         st.claimed.forget();
         reset(st);
         st.forced = {
-          id: `debug:stranded:${Math.round(now)}`,
+          id: `debug:stranded:${Math.round(now + worldShift())}`,
+          wofs: worldShift(),
           kind: "stranded",
           icon: "🛵",
           title: "",

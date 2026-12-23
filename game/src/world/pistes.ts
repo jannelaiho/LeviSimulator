@@ -49,7 +49,7 @@ export class PisteExtras {
         if (keepOff(fx, fz, 1.5)) return;
         const y = ground(fx, fz);
         floods.push({ x: fx, y, z: fz, yaw: Math.atan2(x - fx, z - fz) });
-        glow.add(x - dz * side * 0.3, z + dx * side * 0.3, 42, 0.85, true);
+        glow.add(x - dz * side * 0.3, z + dx * side * 0.3, 42, 0.85, { flood: true });
       });
     }
 

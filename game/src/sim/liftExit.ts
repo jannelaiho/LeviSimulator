@@ -53,6 +53,12 @@ const PATROL = [
 ];
 const DEEP = ["You vanish into waist-deep powder. Only your hat shows.", "Off-piste powder catches you like a giant cold marshmallow."];
 
+export function onChair(s: SimState, w: SimWorld): boolean {
+  const p = s.player;
+  const path = p.mode === "lift" && p.liftId ? w.liftPath(p.liftId) : null;
+  return !!path && !isSurfaceLift(path.type) && path.type !== "gondola";
+}
+
 export function liftExitLabel(s: SimState, w: SimWorld): string | null {
   const p = s.player;
   if (p.mode !== "lift" || !p.liftId) return null;

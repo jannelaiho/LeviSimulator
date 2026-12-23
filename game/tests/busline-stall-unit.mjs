@@ -39,9 +39,9 @@ const ok = (c, m) => {
 };
 
 const f = JSON.parse(fs.readFileSync(root + "public/world/features.json", "utf8"));
-const world = { features: f, heightAt: () => 0 };
+const world = { features: f, heightAt: () => 0, isOnRoad: () => true };
 const npcs = {
-  traffic: { props: [], solids: [], herd: [], kindFootprint: () => [1.28, 6.5, 6.1] },
+  traffic: { props: [], solids: [], herd: [], fixed: [], carFoot: () => null, kindFootprint: () => [1.28, 6.5, 6.1] },
   bodies: [],
   bubbles: { say() {} },
   rideDeer: { anyNear: () => false, makeWay: () => false },
@@ -331,7 +331,7 @@ if (found) {
 
 {
   const away = { ...s, player: { ...s.player, x: 1e6, z: 1e6 } };
-  const pair = (at0, at1, held, secs) => {
+  const pair = (at0, at1, held, secs, someone) => {
     const view = new BusLine({ world, npcs: { ...npcs, traffic: { ...npcs.traffic, props: [] } }, net: null, getState: () => away, toast() {}, tour: null });
     view.clock = () => T;
     view.update(1 / 60, away);
@@ -343,6 +343,11 @@ if (found) {
     a.onTime = b.onTime = false;
     a.v = b.v = 0;
     if (held) b.hit = 1e9;
+    npcs.bodies.length = 0;
+    if (someone) {
+      view.pose(b);
+      npcs.bodies.push({ x: b.x - Math.sin(b.yaw) * 9, z: b.z - Math.cos(b.yaw) * 9, yaw: 0, r: 0.3, role: null });
+    }
     let overlap = 0;
     for (let t = 0; t < secs; t += 0.05) {
       T += 0.05;
@@ -364,6 +369,16 @@ if (found) {
     const r = pair(from, held, true, 60);
     ok(r.overlap === 0, `a coach stops for one that stands across the junction ahead (${from} and ${held}: ${r.overlap.toFixed(1)} s in it)`);
   }
+  for (const [from, held] of [
+    [1570, 3732],
+    [3680, 1628],
+    [750, 3724],
+    [380, 4112],
+  ]) {
+    const r = pair(from, held, false, 60, true);
+    ok(r.overlap === 0 && r.b < 3, `and for one that somebody holds up there (${from} and ${held}: ${r.overlap.toFixed(1)} s in it)`);
+  }
+  npcs.bodies.length = 0;
   const behind = pair(1700, 1760, true, 40);
   ok(behind.overlap === 0 && behind.a < 60, "and behind one on its own way");
   let stuck = 0,

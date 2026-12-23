@@ -142,6 +142,7 @@ function rows(st: AirportSt): MenuEntry[] {
 
 function installVeil(st: AirportSt): void {
   st.veil = document.createElement("div");
+  st.veil.className = "screen-fade";
   st.veil.style.cssText = `position:fixed;inset:0;z-index:41;background:#000;opacity:0;pointer-events:none;transition:opacity ${FADE_MS}ms ease;display:flex;align-items:center;justify-content:center;padding:0 12%;color:#e8eef6;font:500 clamp(15px,2.4vw,22px)/1.45 system-ui,sans-serif;text-align:center`;
   st.ctx.app.append(st.veil);
   st.ctx.onDispose(() => st.veil.remove());
@@ -307,7 +308,7 @@ function buildApi(st: AirportSt): Airport {
       if (!fresh) {
         // a saved trip flies in from wherever it was left: back to the village on foot first, by the hall's door
         if (s.player.mode === "ski") st.ctx.push({ type: "toggleSkis" });
-        st.ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0 });
+        st.ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0, apart: true });
       }
       (s as WithAirport).airport = newAirport(Date.now());
       st.arriving = s;
@@ -322,7 +323,7 @@ function buildApi(st: AirportSt): Airport {
       st.interiors.requestEnter(AIRPORT_ID);
       // the hall's door is the village spawn: the jump there waits until the fade has covered the screen
       window.setTimeout(() => {
-        if (st.ctx.state() === s && !s.interior) st.ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0 });
+        if (st.ctx.state() === s && !s.interior) st.ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0, apart: true });
       }, ENTER_FADE_MS);
     },
     bag: (s) => (s as WithAirport).airport ?? null,
@@ -350,7 +351,7 @@ export default defineFeature("airport", {
     ctx.debug("airport", {
       ...api,
       visitHall() {
-        ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0 });
+        ctx.push({ type: "teleport", x: st.spawn.x, z: st.spawn.z, yaw: 0, apart: true });
         window.setTimeout(() => {
           stateOf(ctx.state());
           st.interiors.requestEnter(AIRPORT_ID);

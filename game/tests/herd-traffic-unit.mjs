@@ -253,6 +253,39 @@ const scene = () => {
 }
 
 {
+  const meet = (dir, passing) => {
+    const traffic = new M.Vehicles(world, 1);
+    const c = { dt: DT, px: 1e6, pz: 1e6, pmode: "walk", obstacles: [], bodies: [] };
+    const v = traffic.list[0];
+    const back = dir < 0;
+    Object.assign(v, { active: true, type: 0, style: 0, wreck: null, slot: -1, v: 11, vmax: 11, x: back ? -1.875 : 1.875, z: back ? -260 : -40 });
+    Object.assign(v, { yaw: back ? Math.PI : 0, honkT: 0, stopT: 0, cur: { r: 0, i: back ? 13 : 2, dir, t: 0 } });
+    const zone = { x: -1.2, z: -160, yaw: 0, box: [1.28, 15, 15] };
+    traffic.props.push({
+      active: true,
+      type: 2,
+      x: -1.2,
+      y: 0,
+      z: -140,
+      yaw: 0,
+      pitch: 0,
+      v: 5,
+      r: 2.5,
+      honkT: 0,
+      fixed: true,
+      box: [1.28, 6.5, 6.1],
+      passing: passing ? zone : null,
+    });
+    for (let t = 0; t < 12; t += DT) traffic.drive(v, c, 1e6, v.vmax);
+    return v;
+  };
+  const waits = meet(-1, true);
+  ok(waits.v < 0.3 && waits.z < -177 && waits.z > -190, `an oncoming car waits while a coach needs its lane (${(-175 - waits.z).toFixed(1)} m before it)`);
+  ok(meet(-1, false).z > -150, "and drives on when the coach keeps to its own");
+  ok(meet(1, true).z < -150, "a car that goes the same way as the coach is not held up");
+}
+
+{
   const long = { ...road, points: Array.from({ length: 101 }, (_, i) => [0, -i * 20]) };
   const land = (herdAt) => {
     const traffic = new M.Vehicles({ ...world, features: { ...world.features, roads: [long] } }, 1);

@@ -8,6 +8,7 @@ import { dressTourist, person } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
 import { arrived, FEE, LINES, lostThem, pickFar, REACH, tip, trail } from "./rules";
 import { onFoot } from "../player/onFoot";
+import { worldShift } from "../net/worldClock";
 
 declare module "../features/context" {
   interface Handles {
@@ -121,7 +122,8 @@ export default defineFeature("lostTourist", {
         const now = ctx.state().time;
         claimed.forget();
         forced = {
-          id: `debug:lost:${Math.round(now)}`,
+          id: `debug:lost:${Math.round(now + worldShift())}`,
+          wofs: worldShift(),
           kind: "lost",
           icon: "🧭",
           title: "",

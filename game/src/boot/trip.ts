@@ -87,7 +87,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   }
   run.hotelStart = atHotel && !!loaded && !MEET_START && !hotelStartBlock(state);
   if (run.hotelStart) {
-    commands.push({ type: "teleport", x: spawn.x, z: spawn.z, yaw: spawnYaw(g) });
+    commands.push({ type: "teleport", x: spawn.x, z: spawn.z, yaw: spawnYaw(g), apart: true });
     run.acc = TICK;
   }
   rig.yaw = run.hotelStart ? spawnYaw(g) : state.player.yaw;

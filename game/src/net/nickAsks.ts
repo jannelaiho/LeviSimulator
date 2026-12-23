@@ -11,6 +11,8 @@ export function grants(asked: string, given: string): boolean {
 /** The names sent to the room and not answered yet, oldest first: the room answers them in order. */
 export class NickAsks {
   private asks: { name: string; typed: boolean }[] = [];
+  /** The room refused the character's own name, so the others still see the one before. */
+  ownRefused = false;
 
   /** Another character plays: it does not get what was typed for the one before. */
   voidTyped(): void {
@@ -24,6 +26,7 @@ export class NickAsks {
 
   /** The name the character keeps from now on, if the player typed it. */
   accepted(given: string): string | null {
+    this.ownRefused = false;
     const i = this.asks.findIndex((a) => grants(a.name, given));
     if (i < 0) return null;
     const [a] = this.asks.splice(0, i + 1).slice(-1);
@@ -31,13 +34,14 @@ export class NickAsks {
   }
 
   refused(): void {
-    this.asks.shift();
+    if (this.asks.shift()?.typed === false) this.ownRefused = true;
   }
 
   /** The connection is gone, and the answers with it: the name to come back with, if the player typed one. */
   lost(): string | null {
     const last = this.asks.at(-1);
     this.asks.length = 0;
+    this.ownRefused = false;
     return last?.typed ? last.name : null;
   }
 }

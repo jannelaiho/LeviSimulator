@@ -9,6 +9,7 @@ import { onTouch } from "./touchTexts";
 import { PHONE, TOUCH } from "./device";
 import { backAt, isBeat, joinAt, nextAt, takeTurn } from "./toastQueue";
 import { sledSim } from "../sledhill/simHook";
+import { sceneTaken } from "../cutscene/holdSkip";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html = ""): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -390,10 +391,10 @@ export class Hud {
   }
 }
 
-/** a message a card covers sooner than this comes back when the card has gone */
+/** a message a card or a film covers sooner than this comes back when it has gone */
 const UNREAD_MS = 1500;
 const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
-const cardUp = (): boolean => !!document.querySelector(".pop-card.show");
+const cardUp = (): boolean => sceneTaken() || !!document.querySelector(".pop-card.show");
 const lesserWait = (): boolean => choiceUp() || document.documentElement.classList.contains("drive-moving") || !!document.querySelector(".ph.show");
 
 export function escapeHtml(s: string): string {

@@ -100,6 +100,11 @@ export class RemoteHelis {
     return false;
   }
 
+  /** adds every helicopter on the ground within `r` metres of x, z, its pilot in it or not */
+  landedNear(x: number, z: number, r: number, out: { x: number; z: number }[]): void {
+    for (const s of this.shown.values()) if (s.landed && Math.hypot(s.x - x, s.z - z) < r) out.push({ x: s.x, z: s.z });
+  }
+
   /** the pilot id of the nearest flown helicopter standing on its skids within `r` metres of x, z, or -1 */
   nearestLanded(x: number, z: number, r: number): number {
     let best = -1;

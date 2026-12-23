@@ -4,7 +4,7 @@ import { SEAT_WAIT_S, SeatPatience } from "../net/resume";
 import { benchPose } from "../player/sit";
 import { PRIORITY, registerAction } from "../player/actions";
 import type { SimState } from "../sim";
-import { freeSeat, lean, SEAT_LIFT, seatAt, tiltedSeat } from "./seats";
+import { freeSeat, type HeliPassenger, lean, SEAT_LIFT, seatAt, tiltedSeat } from "./seats";
 import type { HeliPose, RemoteHelis } from "./remoteHelis";
 import { freezeInput } from "../player/freezeInput";
 import { PAX_SEATS, paxFromWire, paxToWire, type PaxWire } from "./wire";
@@ -29,9 +29,6 @@ const NOTE_S = 4;
 const LEAN_K = 60;
 /** metres: the bench in the back over the cabin floor */
 const BENCH_M = 0.3;
-
-/** marks a save taken mid-ride, so loading it puts the player on the ground instead of in the sky */
-type Marked = SimState & { heliRide?: 1 };
 
 const _pax: PaxWire = { pilot: 0, seat: 0 };
 const _seat = { x: 0, z: 0 };
@@ -122,7 +119,7 @@ function board(k: Ride, s: SimState, id: number, at: number): void {
   k.seatCheckT = 0;
   k.camDist = ctx.rig.dist;
   ctx.rig.dist = Math.max(k.camDist, CAM_DIST);
-  (s as Marked).heliRide = 1;
+  (s as HeliPassenger).heliRide = 1;
   pinPlayer(k, s, h);
   ctx.rig.snap();
 }
@@ -137,7 +134,7 @@ function leave(k: Ride, s: SimState | null, why = ""): void {
   ctx.avatar.root.visible = true;
   if (why) say(k, why);
   if (!s) return;
-  delete (s as Marked).heliRide;
+  delete (s as HeliPassenger).heliRide;
   const h = k.helis.pose(id);
   if (h && h.landed) {
     const side = h.yaw - Math.PI / 2;
@@ -163,7 +160,7 @@ const dropOut = (k: Ride, s: SimState): void => {
   if (k.camDist) k.ctx.rig.dist = k.camDist;
   k.camDist = 0;
   k.ctx.avatar.root.visible = true;
-  delete (s as Marked).heliRide;
+  delete (s as HeliPassenger).heliRide;
   if (!moved && !s.interior) {
     const h = k.helis.pose(id);
     k.fly.putDown(s, h ? h.x : p.x, h ? h.z : p.z);
@@ -174,8 +171,8 @@ const onAfterStep = (k: Ride, t: TickInfo): void => {
   const { net, helis, fly } = k;
   const s = t.state;
   if (k.pilot < 0) {
-    if ((s as Marked).heliRide) {
-      delete (s as Marked).heliRide;
+    if ((s as HeliPassenger).heliRide) {
+      delete (s as HeliPassenger).heliRide;
       fly.putDown(s, s.player.x, s.player.z);
     }
     return;
@@ -263,6 +260,8 @@ function registerActions(k: Ride): void {
     ctx.onDispose(
       registerAction({
         id: `heliRide:${key}`,
+        standing: true,
+        kind: () => "leave",
         key,
         priority: PRIORITY.interior + 100,
         blocks: true,

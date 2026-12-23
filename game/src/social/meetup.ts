@@ -142,7 +142,7 @@ export class Meetup {
     const { x, z, yaw } = m.beam;
     this.o.jump(`Beaming to ${nick}…`, () => {
       this.o.commands.push({ type: "crime", cmd: { a: "pay", amount: BEAM_FEE, text: "" } });
-      this.o.commands.push({ type: "teleport", x, z, yaw });
+      this.o.commands.push({ type: "teleport", x, z, yaw, apart: true });
     });
     const lines = [
       `Beamed to ${nick}. €${BEAM_FEE}. Your atoms arrived in roughly the right order.`,

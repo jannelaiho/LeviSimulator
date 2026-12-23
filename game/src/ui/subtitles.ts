@@ -184,7 +184,7 @@ class Strip {
     }
     const covered = this.live.some((s) => {
       const l = s.el.getBoundingClientRect();
-      return obs.some((r) => r.left < l.right + PAD && r.right > l.left - PAD && r.top < l.bottom && r.bottom > l.top);
+      return obs.some((r) => r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top);
     });
     if (!covered && this.live.length && this.placedW === W && this.placedH === H) return;
     this.placedW = W;

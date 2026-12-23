@@ -11,11 +11,12 @@ globalThis.getComputedStyle = () => ({ visibility: "visible" });
 
 const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
 let root;
+let lineWidth = () => 200;
 const lineRect = () => {
   if (!root.style.width) return rect(0, 0, 0, 0);
   const width = parseFloat(root.style.width);
   const bottom = innerHeight - (parseFloat(root.style.bottom.replace("calc(", "")) || 12);
-  return rect(parseFloat(root.style.left) + width / 2 - 100, bottom - 24, 200, 24);
+  return rect(parseFloat(root.style.left) + (width - lineWidth(width)) / 2, bottom - 24, lineWidth(width), 24);
 };
 const makeEl = () => ({
   style: {},
@@ -66,11 +67,20 @@ run();
 assert.equal(place(), moved, "the line stays after the panel has gone");
 
 subtitles.drop(first);
-subtitles.offer("Now then", "Aino", 2, 5);
+const second = subtitles.offer("Now then", "Aino", 2, 5);
 subtitles.tick();
 assert.equal(place(), free, "the next line is placed afresh at once");
 
 globalThis.innerWidth = 667;
 run();
 assert.notEqual(place(), free, "a turned or resized screen places the line again");
+lineWidth = (column) => column;
+obstacles = [rect(0, 300, 260.3, 90), panel(600, 67)];
+subtitles.drop(second);
+subtitles.offer("A line long enough to wrap and fill its whole gap", "Aino", 2, 5);
+subtitles.tick();
+const full = place();
+obstacles = [obstacles[0]];
+run();
+assert.equal(place(), full, "a line filling its gap to a fraction of a pixel is not covered");
 console.log("subtitles: PASS");

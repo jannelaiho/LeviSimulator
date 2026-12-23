@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 import { buildArt } from "./helpers/art.mjs";
+import { anything } from "./helpers/featureCtx.mjs";
 import { questNet } from "./helpers/questNet.mjs";
 
 installStorageStub();
@@ -20,7 +21,8 @@ export { initNpcSitSync } from "./src/player/npcSitSync.ts";
 export { HeardLimit } from "./src/net/heard.ts";
 export { ACTS, actOf } from "./src/social/index.ts";
 export { propsRegistry } from "./src/world/props.ts";
-export { propPhysicsRegistry } from "./src/world/propPhysics.ts";`,
+export { propPhysicsRegistry } from "./src/world/propPhysics.ts";
+export * as THREE from "three";`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 const at = (x, interior = "") => ({ cur: { x, y: 0, z: 0, interior } });
@@ -76,21 +78,25 @@ const bare = (Glue, fields) => Object.assign(Object.create(Glue.prototype), fiel
 
 {
   const now = 5_000_000;
-  const list = [];
+  const toasts = [];
+  const remotes = { map: new Map(), list: [], serverNow: () => now };
+  const snow = new M.SnowballGlue(
+    anything({
+      net: anything({ client: { isOnline: true }, selfId: 1, isMuted: () => false, remotes }),
+      getState: () => ({ interior: null, player: { x: 0, y: 0, z: 0 } }),
+      clockOffset: () => 0,
+      world: anything({ features: { lifts: [], spawns: [], venues: [] } }),
+      places: { square: [0, 0], sculptures: [], santa: [500, 500], hotels: [], torch: { base: [300, 300] } },
+      scene: new M.THREE.Scene(),
+      toast: (t) => toasts.push(t),
+    }),
+  );
+  const { list } = snow.balls;
   const thrown = (from, t0) => {
     const before = list.length;
     snow.recvSnow(from, "prog", [1, 0, 100, 0, 0, 0, 0, M.modT(t0)]);
     return list.length - before;
   };
-  const snow = bare(M.SnowballGlue, {
-    o: { net: { selfId: 1, isMuted: () => false }, getState: () => ({ interior: null, player: { x: 0, z: 0 } }) },
-    now: () => now,
-    wind: () => [0, 0],
-    fight: { matchOfFighter: () => null, matches: new Map() },
-    stats: { recvThrows: 0 },
-    balls: { list, launch: (b) => list.push(b) },
-    remoteAnim: new Map(),
-  });
   assert.equal(thrown(2, now + 60_000) + thrown(2, now - 60_000), 0, "no snowball from another minute");
   for (let i = 0; i < 40; i++) thrown(2, now - i);
   assert.equal(list.length, 12, "nor a sky full of them from one player");
@@ -99,11 +105,7 @@ const bare = (Glue, fields) => Object.assign(Object.create(Glue.prototype), fiel
   assert.equal(thrown(2, now), 1, "balls that have landed do not count");
   assert.equal(thrown(3, now - 2000), 1, "somebody else's is seen, also when it comes late");
 
-  const toasts = [];
-  Object.assign(snow, { hitToastT: -1e9, nickOf: () => "Aino", struck: [], stats: { recvHits: 0, myHitsOnPlayers: 0 } });
-  snow.o.toast = (t) => toasts.push(t);
-  snow.o.net.remotes = { map: new Map() };
-  snow.balls.find = () => null;
+  list.length = 0;
   const hits = (local, lastThrow, by = 1) => {
     Object.assign(snow, { local, lastThrow });
     const before = snow.stats.recvHits;

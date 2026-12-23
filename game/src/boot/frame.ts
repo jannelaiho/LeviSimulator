@@ -459,7 +459,8 @@ export class FrameLoop {
     const paused = !run.playing || help.isOpen || map.isOpen;
     gfx.setHour(this.skyHour);
     if (!bg) gfx.update(dt, pos);
-    if (!bg && !this.g.cover.blind && (!heldUpright() || frameCap.coveredDue(performance.now()))) {
+    const mapAsked = map.isOpen && !indoors;
+    if (!bg && !this.g.cover.blind && (mapAsked || !heldUpright() || frameCap.coveredDue(performance.now()))) {
       if (!indoors) capFog(scene), distanceCull(scene, camera);
       if (!indoors) world.cullTerrain(camera);
       gfx.render(indoors ? interiors.scene : scene, camera, !indoors);

@@ -26,6 +26,7 @@ import {
   SLACK,
   touchHands,
   visibleCentre,
+  skipPart,
 } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const ctx = await browser.newContext({ ...devices["iPhone 13 landscape"] });
@@ -233,8 +234,8 @@ try {
       const off = await center(".tc-e");
       if (off) await hands.tap(off);
       await until(page, () => !window.__levi.ride.riding, null, 3000);
-    } else console.log("no reindeer to mount here");
-  }
+    } else skipPart("no reindeer to mount here: mounted layout");
+  } else skipPart("this build has no reindeer rides: mounted layout");
 
   const kv = await page.evaluate(() => {
     const L = window.__levi,
@@ -271,7 +272,7 @@ try {
         return false;
       }
     }));
-  if (!kv) console.log("no karaoke bar in this world");
+  if (!sing) skipPart(kv ? "karaoke did not start: its pad" : "no karaoke bar in this world: its pad");
   if (sing) {
     // the pad comes with the song's first frames, which a slow machine takes seconds to reach
     await until(page, () => document.querySelectorAll(".tc-gp .b").length === 5, null, 30000);

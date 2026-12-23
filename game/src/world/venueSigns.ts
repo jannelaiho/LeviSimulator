@@ -72,7 +72,7 @@ export function placeSign(it: VenueSignPlacement, clear: (x: number, z: number) 
 }
 
 const LIT: ReadonlySet<SignMake> = new Set(["neon", "box"]);
-const NIGHT_LAMP = new THREE.Color("#e8c79a"),
+const NIGHT_LAMP = new THREE.Color("#efd6b4"),
   DAY = new THREE.Color(1, 1, 1),
   NO_POWER = 0.22;
 
@@ -162,7 +162,8 @@ export function venueSignMesh(items: PlacedSign[], paint: SignPaint): VenueSignM
     light(night, on) {
       const power = NO_POWER + (1 - NO_POWER) * on;
       lit.material.color.setScalar(night > 0.5 ? power : 1);
-      lamplit.material.color.copy(DAY).lerp(NIGHT_LAMP, night);
+      lamplit.material.color.copy(DAY);
+      if (!paint.flat) lamplit.material.color.lerp(NIGHT_LAMP, night);
       if (night > 0.5) lamplit.material.color.multiplyScalar(power);
     },
   };

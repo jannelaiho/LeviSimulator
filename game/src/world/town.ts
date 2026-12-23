@@ -348,7 +348,7 @@ const SIGN_UP_M = 3.55;
 /** A sign that would run into balconies stands on the front edge of the porch roof. */
 const PORCH_SIGN_UP_M = 3.3,
   PORCH_SIGN_OUT_M = 1.5;
-const HANG_UNDER_BOARD_M = 3.55;
+const HANG_UNDER_BOARD_M = 3.05;
 /** With no board over the door the hanging sign can clear the snow on the porch. */
 const HANG_OWN_M = 4;
 /** A venue the map puts out in the open, with no house, has its sign on two posts. */

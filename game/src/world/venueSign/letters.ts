@@ -46,8 +46,8 @@ const GLYPHS: Record<string, [width: number, path: string]> = {
 const MARKS: Record<string, string> = {
   "\u0308": "M-15 -25V-23M15 -25V-23",
   "\u030a": "M0 -40A9 9 0 1 1 -0.1 -40",
-  "\u0301": "M-7 -19L9 -33",
-  "\u0300": "M7 -19L-9 -33",
+  "\u0301": "M-10 -18L16 -40",
+  "\u0300": "M10 -18L-16 -40",
 };
 const TIGHT = /[TVWYPF]A|A[TVWY]|L[TVWY]/;
 const TIGHTER = 15;

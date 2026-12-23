@@ -395,6 +395,7 @@ export function hangingBracket(c: LookCtx, up: number): { x: number; y: number; 
   const bracket = new Proto([
     { geo: box(0.05, 0.05, 1.15, 0, 0.42, 0.58), color: LOOK.fascia },
     { geo: rod(new THREE.Vector3(0, -0.1, 0.02), new THREE.Vector3(0, 0.4, 0.9), 0.022, 4), color: LOOK.fascia },
+    ...[0.52, 0.92].map((z) => ({ geo: rod(new THREE.Vector3(0, 0.42, z), new THREE.Vector3(0, 0.16, z), 0.012, 3), color: LOOK.fascia })),
   ]);
   c.D.add(bracket, place(F.ax + F.ux * s, y, F.az + F.uz * s, yawOf(F), 1, 1, 1, m4));
   return { x: F.ax + F.ux * s + F.nx * 0.72, y: y + 0.02, z: F.az + F.uz * s + F.nz * 0.72, yaw: yawOf(F) + Math.PI / 2 };
@@ -441,7 +442,7 @@ export function hangingSignItem(kind: VenueKind, round: boolean, at: { x: number
     draw: hangingPlate(kind, round),
     px: 0,
     x: at.x,
-    y: at.y - 0.45,
+    y: at.y - 0.15,
     z: at.z,
     yaw: at.yaw,
     w: round ? 0.85 : 1.1,

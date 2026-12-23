@@ -56,6 +56,11 @@ try {
   await assert.rejects(pageArrives(url, page("new"), { waitMs: 50, gapMs: 5 }), /does not serve this build: 200, another page/);
   answer = (_, response) => broken(response);
   await assert.rejects(pageArrives(url, page("new"), { waitMs: 50, gapMs: 5 }), /does not serve this build: \S/);
+
+  const { fetch } = globalThis;
+  globalThis.fetch = () => Promise.reject(new TypeError("fetch failed", { cause: Object.assign(new AggregateError([]), { code: "ECONNREFUSED" }) }));
+  await assert.rejects(pageArrives(url, page("new"), { waitMs: 50, gapMs: 5 }), /ECONNREFUSED/, "a host with several addresses refuses with an empty message");
+  globalThis.fetch = fetch;
 } finally {
   server.close();
 }

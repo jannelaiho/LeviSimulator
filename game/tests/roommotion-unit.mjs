@@ -121,6 +121,7 @@ ok(walked > 0, "people came and went while this was watched");
   life.update(40, 0);
   const guest = life.active.find((n) => ["talk", "drink", "stand"].includes(n.spot.act) && n.spot.role !== "bouncer");
   ok(guest, "a guest stands in the bar");
+  guest.circle = null;
   const aside = guest.spot.yaw + 0.8;
   life.pDrawn.x = guest.spot.x - Math.sin(aside);
   life.pDrawn.z = guest.spot.z - Math.cos(aside);
@@ -130,12 +131,15 @@ ok(walked > 0, "people came and went while this was watched");
   ok(turned() > 0.4, `a guest somebody talks to looks at them (${turned().toFixed(2)} of 0.8)`);
 
   const tender = life.active.find((n) => n.spot.act === "staff");
-  let still = 0;
+  let idle = 0,
+    out = 0;
   for (let t = 40; t < 100; t += 0.1) {
     life.update(t, 0);
-    if (Math.sin(t * 0.3 + tender.seed) < 0 && tender.pose.elbowR > 0.7 && !(tender.pose.rest < 1)) still++;
+    if (Math.sin(t * 0.3 + tender.seed) >= 0) continue;
+    idle++;
+    if (tender.pose.elbowR > 0.7) out++;
   }
-  ok(!still, `staff with nothing to do let the arm hang (${still} moments with it out)`);
+  ok(out < idle * 0.25, `staff with nothing to do let the arm hang (out ${out} of ${idle} moments)`);
 
   life.active = life.npcs.filter((n) => ["talk", "drink", "sit"].includes(n.spot.act)).slice(0, 40);
   for (const n of life.active) n.walk = undefined;

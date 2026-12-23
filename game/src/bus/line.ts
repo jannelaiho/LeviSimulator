@@ -102,6 +102,8 @@ const DEER_LOOK_M = 96;
 const DEER_STEP_M = 8;
 const DEER_SIDE_M = 2;
 
+const oncoming = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 2.2;
+
 const ahead = { fx: 0, fz: 0, hw: 0, nose: 0, x: 0, z: 0, free: 0 };
 
 function aheadCheck(x: number, z: number, r: number): void {
@@ -314,14 +316,14 @@ export class BusLine {
       if (Math.abs(b.x - c.x) > 50 || Math.abs(b.z - c.z) > 50) continue;
       if (b.r > 1.2 || b.role === "driver") {
         const bv = (b as { v?: number }).v ?? 0;
-        if (bv > 0.3 && Math.abs(Math.atan2(Math.sin(b.yaw - c.yaw), Math.cos(b.yaw - c.yaw))) > 2.2) continue;
+        if (bv > 0.3 && oncoming(b.yaw, c.yaw)) continue;
         aheadCheck(b.x, b.z, 2.4);
       } else aheadCheck(b.x, b.z, 0.3);
     }
     for (const q of this.o.npcs.traffic.solids) aheadCheck(q.x, q.z, 1.2);
     const herd = this.o.npcs.traffic.herd;
     for (let i = 0; i < herd.length; i += 2) aheadCheck(herd[i], herd[i + 1], 0.3);
-    for (const q of this.coaches) if (q !== c && q.prop.active) aheadCheck(q.x, q.z, 6.2);
+    for (const q of this.coaches) if (q !== c && q.prop.active && !oncoming(q.yaw, c.yaw)) aheadCheck(q.x, q.z, 6.2);
     return ahead.free;
   }
 

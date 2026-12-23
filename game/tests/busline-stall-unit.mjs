@@ -314,9 +314,10 @@ if (found) {
       if (q.c.s > q.target - 400) q.c.s -= L.total;
       const at = player({ x: st.wx, z: st.wz });
       const j = L.stops.indexOf(st);
+      const passed = q.c.s + 330;
       let open = false;
       tries++;
-      for (let t = 0; t < 1400 && !open; t += 0.1) {
+      for (let t = 0; t < 1400 && !open && q.c.s < passed; t += 0.1) {
         const before = q.c.s;
         step(q, at, 0.1);
         if (q.c.s - before > 5) leap = Math.max(leap, Math.hypot(q.c.x - st.wx, q.c.z - st.wz) < 200 ? 1 : 0);

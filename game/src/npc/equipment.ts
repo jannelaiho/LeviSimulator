@@ -19,6 +19,11 @@ export function skisOnShoulder(p: Pose): void {
   p.twistL = Math.min(p.twistL, 0.15);
 }
 
+const BUSY_FIST = 0.1;
+export const freeHandBusy = (p: Pose): void => {
+  if (p.skis === 2) p.fistL = Math.max(p.fistL, BUSY_FIST);
+};
+
 export function boardUnderArm(p: Pose): void {
   p.skis = 0;
   p.poles = false;

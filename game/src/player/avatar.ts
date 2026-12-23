@@ -17,6 +17,7 @@ import {
   boardPose,
   equipmentBoardYaw,
   equipmentPose,
+  freeHandBusy,
   gaitAir,
   gaitReset,
   gaitTrack,
@@ -213,7 +214,10 @@ export class Avatar {
       }
     }
     const em = this.emote?.(t, mode, time);
-    if (em != null) rate = em;
+    if (em != null) {
+      rate = em;
+      freeHandBusy(t);
+    }
     const ht = t as HandPose;
     ht.held = 0;
     ht.heldTilt = 0;

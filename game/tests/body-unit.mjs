@@ -25,7 +25,7 @@ const out = await build({
       `export { localFightPose } from "./src/combat/localPose.ts";`,
       `export { throwPose, THROW_RELEASE } from "./src/combat/weapons.ts";`,
       `export { applyEmote } from "./src/player/emotes.ts";`,
-      `export { skisOnShoulder } from "./src/npc/equipment.ts";`,
+      `export { freeHandBusy, skisOnShoulder } from "./src/npc/equipment.ts";`,
       `export { climbPose } from "./src/player/climbPose.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
       `export { NUM_KEYS } from "./src/player/poseKeys.ts";`,
@@ -307,9 +307,16 @@ ok(
     carried({ fistL: 1 }) === "2,0" &&
     carried({ fistL: 0.01 }) === "2,2" &&
     carried({ shL: 0.25, elbowL: 1.6, armOutL: 0.18 }) === "2,0" &&
-    carried({ shL: 1.3, elbowL: 0.3 }) === "2,0",
+    carried({ shL: 1.3, elbowL: 0.3 }) === "2,0" &&
+    carried({ armOutL: 1.02 }) === "2,2",
   "skis on the shoulder leave both poles to the other hand, unless that hand holds something or is raised",
 );
+
+const pulling = withSkis(M.newPose());
+M.freeHandBusy(pulling);
+const emptyHanded = M.newPose();
+M.freeHandBusy(emptyHanded);
+ok(carried(pulling) === "2,0" && emptyHanded.fistL === 0, "a gesture or a job puts the poles away for as long as it lasts");
 
 const gearClearance = (look, pose) => {
   const b = new M.CharacterBatch(1, "clearance");

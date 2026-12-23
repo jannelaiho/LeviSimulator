@@ -3,12 +3,18 @@ import type { Joints } from "./mesh";
 const TEXEL = 25 * 3;
 const f = (n: number): string => n.toFixed(4);
 
+/** A coat somebody sits on ends at the seat instead of hanging through it: any hem under the shortest coat's says that they sit. */
+export const SAT_ON_HEM = 0.3;
+const SHORTEST_COAT = 0.6;
+
 // Slots after the bones: jacket, trousers, hat, gloves, boots, scarf, skin, accent, hair, then two of settings and four of the person's cast.
 const vertexHead = (j: Joints): string => `
 #define NECK_Y ${f(j.neckY)}
 #define TORSO_Y ${f(j.torsoY)}
 #define HIP_Y ${f(j.hipY)}
 #define HEAD ${f(j.head)}
+#define SHORTEST_COAT ${f(SHORTEST_COAT)}
+#define SAT_ON_HEM ${f(SAT_ON_HEM)}
 attribute vec4 aBone;
 attribute vec4 aWeight;
 attribute vec4 aMeta;
@@ -56,7 +62,7 @@ int colorSlot(int m) {
   if (m == 15) return 0;
   return 2;
 }
-void shapeTrunk(inout vec3 p, int show, vec4 build, int cloth) {
+void shapeTrunk(inout vec3 p, int mat, int show, vec4 build, int cloth) {
   float y = p.y - TORSO_Y;
   float trunk = 1.0 - smoothstep(0.2, 0.26, abs(p.x) - 0.12 * smoothstep(-0.02, -0.12, y));
   if (show == 13) trunk *= step(p.z, 0.0);
@@ -64,11 +70,16 @@ void shapeTrunk(inout vec3 p, int show, vec4 build, int cloth) {
   float round = exp(-up * up * up * up) * trunk;
   p.x *= 1.0 + build.x * 0.13 * round;
   p.z -= build.x * 0.09 * round * smoothstep(0.06, -0.1, p.z);
-  if (show != 44) return;
+  float sat = clamp((SHORTEST_COAT - build.y) / (SHORTEST_COAT - SAT_ON_HEM), 0.0, 1.0) * trunk * smoothstep(0.04, -0.06, y);
+  if (show != 44) {
+    if (mat == 1) p.z = mix(p.z, min(p.z, 0.07), sat);
+    return;
+  }
   if (cloth == 4) p += normal * 0.02 * trunk * smoothstep(0.5, 0.4, y);
   float low = max(0.0, -0.02 - y) * trunk;
   p.y -= low * (build.y - 1.0);
   p.xz *= 1.0 + build.z * 1.3 * low;
+  p.z = mix(p.z, min(p.z, 0.03), sat);
 }
 void shapeHead(inout vec3 p, int m, int show, vec4 skull, float ears) {
   vec3 h = (p - vec3(0.0, NECK_Y, 0.0)) / HEAD;
@@ -145,7 +156,7 @@ if (outfit > 0) {
 }
 bool onHead = mat == 4 || mat == 5 || mat == 6 || mat == 7 || mat == 8 || mat == 11 || mat == 14 || mat == 10 && show != 12 || mat == 9 && show != 13;
 if (onHead) shapeHead(rest, mat, show, skull, build.w);
-else shapeTrunk(rest, show, build, int(vWorn.w));
+else shapeTrunk(rest, mat, show, build, int(vWorn.w));
 vBody = vec4(position, ao);
 vTint = vec4(tint, float(mat));
 bool pomless = mat == 14 && hat == 4;

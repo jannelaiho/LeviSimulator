@@ -4,7 +4,7 @@ import { artMaterial } from "../../art/hooks";
 import { FEAT, type Look } from "../rigTypes";
 import { castOf, HAT, ownHat, ownJacket } from "./cast";
 import type { Motions } from "./motion";
-import { depthPatch, surfacePatch } from "./shader";
+import { depthPatch, SAT_ON_HEM, surfacePatch } from "./shader";
 
 type V3 = readonly [number, number, number];
 export interface Joints {
@@ -129,8 +129,6 @@ export async function loadBody(): Promise<void> {
   data = parseBody(await download(new URL("./character.bin", import.meta.url).href));
 }
 
-/** A coat somebody sits on ends at the seat instead of hanging through it. */
-const SAT_ON_HEM = 0.3;
 const NO_COLOR = new THREE.Color("#4a3426");
 
 export class BodyMeshes {

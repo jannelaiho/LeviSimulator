@@ -155,6 +155,8 @@ export interface Spot {
   role: string;
   outfit?: "ski" | "street" | "local" | "staff" | "dark" | "towel" | "haalari" | "black" | "glam" | "retro";
   dance?: number;
+  /** for a DJ: metres ahead to the middle of the records, and up to them */
+  deck?: { ahead: number; up: number };
   soup?: true;
   /** a standing extra left out on low graphics (never a seated one: seat claims must agree on every client) */
   lowOff?: boolean;

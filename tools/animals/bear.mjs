@@ -51,7 +51,7 @@ function paint([x, y, z], [, ny]) {
 }
 
 const claws = (bone, z, len) =>
-  [-2, -1, 0, 1, 2].map((k) => [bone, ell([0.222 + k * 0.034, 0.036, z + Math.abs(k) * 0.012 + k * 0.004], [0.01, 0.013, len], 0.32), 0.002]);
+  [-2, -1, 0, 1, 2].map((k) => [bone, ell([0.222 + k * 0.034, 0.05, z + Math.abs(k) * 0.012 + k * 0.004], [0.01, 0.014, len], 0.45), 0.002]);
 
 export default {
   reach: 1.9,
@@ -102,7 +102,7 @@ export default {
       paint: ([x, y], [, , nz]) => (nz < -0.4 && Math.hypot(Math.abs(x) - 0.155, y - 1.075) < 0.045 ? [dark, face, 0.5] : [flank, back, 0.2]),
     }),
     body({
-      solids: [...claws("toe", -0.7, 0.042), ...claws("heel", 0.315, 0.026)],
+      solids: [...claws("toe", -0.672, 0.045), ...claws("heel", 0.335, 0.03)],
       lo: [-0.34, -0.01, -0.8],
       hi: [0.34, 0.09, 0.4],
       cell: 0.009,

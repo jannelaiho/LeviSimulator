@@ -31,11 +31,11 @@ export function placeSun(sky: ArtSkyFrame, radius: number, out: THREE.Vector4): 
   out.set(azimuth, radius * ((over / GAME_DISC_R + 1) * EDGE_CLIMB - 1), 1, amount);
 }
 
-/** `sunShown` is 0 behind heavy cloud and 1 in the clear. `toSun` is the angle from the view ray `d` to the middle of the sun; `land` is the height of the land the style draws under it, in radians. */
+/** `sunShown` is 0 behind heavy cloud and 1 in the clear. `sunAt` points at the middle of the sun; `land` is the height of the land the style draws under it, in radians. */
 export const SUN_GLSL = `
 float sunShown( vec4 sun ) { return smoothstep( 0.1, 0.3, sun.w ); }
-float toSun( vec3 d, vec4 sun, float land ) {
+vec3 sunAt( vec4 sun, float land ) {
   float el = sun.y + land * sun.z;
-  return acos( clamp( dot( d, vec3( cos( el ) * sin( sun.x ), sin( el ), -cos( el ) * cos( sun.x ) ) ), -1.0, 1.0 ) );
+  return vec3( cos( el ) * sin( sun.x ), sin( el ), -cos( el ) * cos( sun.x ) );
 }
 `;

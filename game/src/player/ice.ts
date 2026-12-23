@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { iceOf, SWIM_LIMIT, type SimState } from "../sim";
 import { TIME_SCALE } from "../sim/timeScale";
 import { iceField } from "../sim/iceField";
@@ -188,6 +189,7 @@ export class IceView {
     const puff = radialTexture("rgba(255,255,255,1)", "rgba(255,255,255,0)");
     this.spray = new Particles(260, 0xe8f2fa, 0.14, 0.9, 9.8, puff);
     this.steam = new Particles(120, 0xf4f6f8, 0.5, 0.3, -0.6, puff);
+    artMaterial("waterDrops", this.spray.points.material as THREE.PointsMaterial);
     this.group.add(this.spray.points, this.steam.points);
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     for (let i = 0; i < 28; i++) {

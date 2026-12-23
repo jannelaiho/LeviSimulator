@@ -16,7 +16,10 @@ const BIG_AIR_BACK = 0.35;
 const _eye = new THREE.Vector3();
 
 const TIGHT_FREE = 1.8;
-const TIGHT_PITCH = 1.0;
+const TIGHT_PITCH = 0.6;
+/** With a wall behind, the view looks on into the street over the player's head: this far under its middle, as long as that keeps the head in the picture. */
+const HEAD_BELOW = 0.42;
+const STREET_PITCH = 0.55;
 /** The picture cuts away what is nearer than 0.3 m, so any closer than this and the head is gone; any higher and a door's canopy is in the way. */
 const HEAD_CLEAR = 1.0;
 // Metres a second the camera comes in when something steps between: quicker than a run, so a wall behind you never catches it.
@@ -192,6 +195,7 @@ export class CameraRig {
     if (fk && this.focus) dist += (3.2 - dist) * fk;
     const sh = 1.1 * fk;
     this.settleCamera(ox, oz, py, pitch, oy, dist, fk, heightAt, intox, time, dt);
+    this.lookPast(oy);
     this.airDip(p, skiing, dt);
     this.scopeView(px, py, pz, pitch);
     if (sh > 0) {
@@ -266,15 +270,15 @@ export class CameraRig {
     let pitch = pitchIn;
     const y0 = py + this.lookH;
     let free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
+    const fresh = !Number.isFinite(this.freeDist);
     const want = this.hitWall && aim <= 0 ? THREE.MathUtils.clamp((TIGHT_FREE - free) / (TIGHT_FREE - 0.45), 0, 1) : 0;
-    this.tightK += (want - this.tightK) * (1 - Math.exp(-(want > this.tightK ? 10 : 2.5) * dt));
+    this.tightK += (want - this.tightK) * (fresh ? 1 : 1 - Math.exp(-(want > this.tightK ? 10 : 2.5) * dt));
     // aiming fires along the camera, so it never tips up
     if (aim > 0 || this.tightK < 1e-3) this.tightK = 0;
     if (this.tightK > 0) {
       pitch = Math.min(1.3, pitch + TIGHT_PITCH * this.tightK);
       free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
     }
-    const fresh = !Number.isFinite(this.freeDist);
     if (fresh) this.freeDist = free;
     if (aim > 0) this.freeDist = Math.max(this.freeDist, Math.min(free, AIM_LEAST));
     if (free >= this.freeDist) this.freeDist += (free - this.freeDist) * (1 - Math.exp(-2.5 * dt));
@@ -385,6 +389,19 @@ export class CameraRig {
       if (this.pos.y < g2) this.pos.y = g2;
     }
     this.camera.position.copy(this.pos);
+  }
+
+  private lookPast(oy: number): void {
+    const k = Math.min(1, this.tightK * 1.6 + this.lift * 2);
+    const up = this.pos.y - this.target.y;
+    if (k <= 0 || up < 0.05) return;
+    const back = Math.hypot(this.pos.x - this.target.x, this.pos.z - this.target.z);
+    const down = Math.atan2(up, back);
+    const street = Math.max(this.pitch, Math.min(down - HEAD_BELOW, STREET_PITCH), 0.1);
+    if (street >= down) return;
+    const past = up / Math.tan(down + (street - down) * k) - back;
+    this.target.x -= Math.sin(oy) * past;
+    this.target.z -= Math.cos(oy) * past;
   }
 
   private airDip(p: PlayerState, skiing: boolean, dt: number): void {

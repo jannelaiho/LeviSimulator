@@ -69,6 +69,26 @@ for (const [name, d] of [
     check(rig.overHead, `${name}, pitch ${pitch}: the phone hears that there is no room for a selfie`);
   }
 }
+{
+  const down = (c) => Math.asin(-c.getWorldDirection(new THREE.Vector3()).y) * (180 / Math.PI);
+  for (let d = 0.05; d < 2.4; d += 0.05) {
+    const { cam } = settle((_x, z) => z >= d, 0, 0.22);
+    check(down(cam) < 45, `a wall ${d.toFixed(2)} m behind: the view goes on into the street (${down(cam).toFixed(0)} degrees down)`);
+  }
+  const { cam } = settle((_x, z) => z >= 0.35, 0, 1.2);
+  check(down(cam) > 60, `a wall behind and the player looking down: the view goes down (${down(cam).toFixed(0)} degrees)`);
+}
+for (const d of [0.1, 0.5, 1, 1.5]) {
+  const cam = new THREE.PerspectiveCamera();
+  const rig = new CameraRig(cam);
+  rig.autoFollow = false;
+  const frame = (i) => rig.update(0, 0, 0, p, { dx: 0, dy: 0, wheel: 0 }, 1 / 60, i / 60, 0, heightAt, (_x, z) => z >= d);
+  frame(0);
+  const first = cam.getWorldDirection(new THREE.Vector3());
+  for (let i = 1; i < 90; i++) frame(i);
+  const swung = first.angleTo(cam.getWorldDirection(new THREE.Vector3())) * (180 / Math.PI);
+  check(swung < 6, `coming out of a door with the wall ${d} m behind, the first picture is the one that stays (${swung.toFixed(1)} degrees)`);
+}
 const corner = settle((x, z) => z >= 0.1 || x >= 0.1);
 check(overHead(corner.cam) > NEAR_PLANE, "in a tight corner the camera looks down over the head");
 check(!open.rig.overHead, "with room around the player a selfie shows the face");

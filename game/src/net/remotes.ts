@@ -52,7 +52,10 @@ import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "../player/ridePose";
-import { CAR_LIFT, leanWith, seatAt, type Seated, seatUpOf } from "../player/vehicleSeat";
+import { calmMotion } from "../comfort/motion";
+import { carAt } from "../drive/carSeat";
+import { ClimbIn } from "../player/climbIn";
+import { CAR_LIFT, copySeated, leanWith, newSeated, seatAt, type Seated, seatUpOf } from "../player/vehicleSeat";
 import type { VehicleKind } from "../sim/driveTypes";
 import type { FlightAt } from "../npc/body/steps";
 import { SinkSmoother, skiSinkAt, snowSinkAt, wadeAt } from "../fx/snowDepth";
@@ -75,7 +78,9 @@ export interface RemoteCarView {
   roll: number;
   seatY?: number;
   seatZ?: readonly [number, number];
+  doors?: Seated["doors"];
 }
+export const remoteDoors: { swing: ((c: Seated, door: number, open: number) => void) | null } = { swing: null };
 export const remoteCarModel: {
   fn:
     | ((
@@ -92,9 +97,15 @@ export const remoteCarModel: {
       ) => RemoteCarView | null)
     | null;
   drop: ((id: number) => void) | null;
-} = { fn: null, drop: null };
+  leave: ((id: number) => void) | null;
+} = { fn: null, drop: null, leave: null };
 const readsCold = (flags: number): boolean => emoteFromBits(flags) === COLD_EMOTE;
 const CAR_DETAIL_M = 150;
+const CLIMB_SEEN_M = 60;
+const CLIMB_ROOM_M = 0.25;
+const CLIMB_RATE = 40;
+const CLEAR = new THREE.Vector3();
+const carHex = (color: number): string => `#${(color & 0xffffff).toString(16).padStart(6, "0")}`;
 
 export const remoteCarLook: {
   fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null;
@@ -413,6 +424,8 @@ const OFFSCREEN_PAD_M = 4;
 const OFFSCREEN_PAD_PER_M = 0.06;
 const OFFSCREEN_SPHERE = new THREE.Sphere();
 
+const isAboard = (m: string): boolean => m === "drive" || m === "ride";
+const isOnFoot = (m: string): boolean => m === "walk" || m === "ski";
 const isSoftMode = (m: string): boolean => m === "walk" || m === "ski" || m === "crashed";
 
 export class RemotePlayer {
@@ -517,6 +530,12 @@ export class RemotePlayer {
     return this.pose;
   }
   car: CarPose | null = null;
+  private readonly climb = new ClimbIn();
+  private readonly satPose: Pose = newPose();
+  /** Where they last stood on their feet, and the car they last sat in. */
+  private readonly stood = { x: Number.NaN, y: 0, z: 0, yaw: 0 };
+  private readonly rode = { car: newSeated(), seat: 0 };
+  private hasRode = false;
   muted = false;
 
   get renderedLook(): Look {
@@ -645,6 +664,7 @@ export class RemotePlayer {
     const a = S[i];
     const b = S[i + 1];
     const out = { ...a };
+    if (b && ((isAboard(a.mode) && isOnFoot(b.mode)) || (isOnFoot(a.mode) && isAboard(b.mode)))) return out;
     if (b) {
       const k = Math.max(0, Math.min(1, (t - a.t) / Math.max(1, b.t - a.t)));
       if (Math.abs(b.x - a.x) + Math.abs(b.z - a.z) > jumpM(b.t - a.t)) return k < 0.5 ? out : { ...b };
@@ -764,6 +784,49 @@ export class RemotePlayer {
     if (!hasSkis || (mode !== "walk" && mode !== "ski")) this.equipmentT = 1;
     this.prevMode = mode;
     this.prevButt = butt;
+  }
+
+  private stepClimb(fr: UpdFrame, previousMode: string): void {
+    const { s, mode, dt, y, world } = fr;
+    const { climb, stood, rode } = this;
+    const aboard = isAboard(mode);
+    const was = isAboard(previousMode);
+    if (!aboard && !isOnFoot(mode)) climb.stop();
+    if (aboard) {
+      rode.seat = mode === "ride" ? rideSeat(s.vcol) : 0;
+      if (!was) this.hasRode = false;
+      if (mode === "ride" && this.host) this.rodeIn(this.host);
+      else if (mode === "drive" && !was) this.rodeIn(carAt(VEHICLES[s.veh - 1] ?? "car", carHex(s.vcol), { x: s.x, y, z: s.z, yaw: s.yaw }));
+    }
+    if (aboard !== was && this.hasRode && fr.dist < CLIMB_SEEN_M && !calmMotion() && (aboard || mode === "walk")) {
+      const blocked = (x: number, z: number) => world.collide(CLEAR.set(x, y, z), CLIMB_ROOM_M);
+      climb.start(rode.car, rode.car.doors, rode.seat, aboard ? stood : fr.s, !aboard, blocked);
+    } else if (aboard !== was) climb.stop();
+    if (!aboard) {
+      stood.x = s.x;
+      stood.y = y;
+      stood.z = s.z;
+      stood.yaw = s.yaw;
+    }
+    if (!climb.active) return;
+    climb.step(dt, rode.car, aboard ? s.speed : 0, aboard ? null : stood);
+    if (climb.active) remoteDoors.swing?.(rode.car, climb.door, climb.open);
+  }
+
+  private rodeIn(car: Seated | null): void {
+    if (!car) return;
+    this.hasRode = true;
+    copySeated(car, this.rode.car);
+  }
+
+  private poseClimb(fr: UpdFrame): void {
+    const { climb, rode, target, satPose } = this;
+    if (!climb.moving) return;
+    if (isAboard(fr.mode)) idlePose(target, fr.time, 5, this.seed);
+    carRidePose(satPose, fr.time, this.seed, rode.seat, this.look.scale, rode.car.kind, this.look.bulk);
+    climb.pose(target, satPose, this.look.scale);
+    fr.rate = CLIMB_RATE;
+    fr.snap = false;
   }
 
   private poseByMode(fr: UpdFrame): void {
@@ -1166,7 +1229,7 @@ export class RemotePlayer {
     let det: RemoteCarView | null = null;
     if (mode === "drive" && s.veh > 0 && remoteCarModel.fn && dist < (this.detailed ? CAR_DETAIL_M + 20 : CAR_DETAIL_M))
       det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt, dist);
-    if (!det && this.detailed) remoteCarModel.drop?.(this.id);
+    if (!det && this.detailed) (isOnFoot(mode) ? remoteCarModel.leave : remoteCarModel.drop)?.(this.id);
     this.detailed = !!det;
     const vk = s.veh > 0 && !det ? `${s.veh}:${s.vcol}` : "";
     if (vk !== this.vehKey) {
@@ -1205,6 +1268,7 @@ export class RemotePlayer {
         kind,
         seatZ: det?.seatZ,
         seatUp,
+        doors: det?.doors,
       };
       seatAt(this.car, 0, SEAT);
       cy = SEAT.y;
@@ -1229,6 +1293,19 @@ export class RemotePlayer {
       dt,
     );
     let poseYaw = s.yaw;
+    const { climb } = this;
+    if (this.car) this.rodeIn(this.car);
+    if (climb.moving) {
+      if (!isAboard(mode)) this.stood.y = cy;
+      const car = this.car ?? this.host ?? this.rode.car;
+      const at = climb.place(car, isAboard(mode) ? null : this.stood);
+      bx = at.x;
+      cy = at.y;
+      bz = at.z;
+      poseYaw = at.yaw;
+      this.pose.rootPitch = (car.pitch ?? 0) * climb.k;
+      this.pose.rootRoll = (car.roll ?? 0) * climb.k;
+    }
     if (flags & F.board && !butt) {
       const boardRiding = mode === "ski" || (mode === "lift" && !seated);
       if (fr.equipmentActive) poseYaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
@@ -1238,7 +1315,7 @@ export class RemotePlayer {
     this.pose.akja = this.akja;
     if (!fr.far && !fr.offscreen && !(mode === "drive" && s.flags & F.carFlip)) {
       const { groundAt } = batch;
-      if (mode === "drive" || mode === "ride") batch.groundAt = null;
+      if (mode === "drive" || mode === "ride" || climb.moving) batch.groundAt = null;
       batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
       batch.groundAt = groundAt;
     } else this.head.set(bx, cy + 1.5, bz);
@@ -1337,13 +1414,16 @@ export class RemotePlayer {
     }
 
     fr.drunk = s.intox / 100;
+    const previousMode = this.prevMode;
     this.trackMotion(fr);
+    this.stepClimb(fr, previousMode);
     this.poseByMode(fr);
     this.poseWeapon(fr);
     this.poseFeatures(fr);
     this.poseFall(fr);
     this.poseMelee(fr);
     this.poseHands(fr);
+    this.poseClimb(fr);
     this.blendPose(fr);
     const det = this.syncProps(fr);
     this.placeBody(fr, det, batch);

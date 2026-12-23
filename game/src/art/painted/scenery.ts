@@ -12,7 +12,12 @@ const swap = (glsl: string, from: string, to: string): string => {
 
 /** Snow lying on stones, bushes, benches and banks is mixed from the ground's own tones: cream on top, cool on the sides. Everything else keeps its colour. */
 const SNOW_ON_THINGS = `#include <color_fragment>
-vec3 upright = normalize( ( vec4( normalize( vNormal ), 0.0 ) * viewMatrix ).xyz );
+#ifdef FLAT_SHADED
+vec3 facing = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
+#else
+vec3 facing = normalize( vNormal );
+#endif
+vec3 upright = normalize( ( vec4( facing, 0.0 ) * viewMatrix ).xyz );
 float snowy;
 {
   float hi = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), lo = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );

@@ -164,14 +164,14 @@ export class DoorSet {
     return this.which !== 0;
   }
 
-  get shut(): boolean {
-    for (const a of this.asked) if (a > 0.01) return false;
-    return !this.anyOpen;
-  }
-
   /** Asks for a door to stand open this frame, from 0 to 1. A door that nobody asks for is shut. */
   swing(index: number, open: number): void {
     this.asked[index] = Math.max(this.asked[index], open);
+  }
+
+  get shut(): boolean {
+    for (const a of this.asked) if (a > 0.01) return false;
+    return this.which === 0;
   }
 
   /** `far`: the body is drawn as one plain piece. */

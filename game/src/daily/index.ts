@@ -15,6 +15,7 @@ import { AchEngine, type Env } from "../achievements/engine";
 import { dayOf, fmtLeft, msToReset } from "./clock";
 import { DailyGen } from "./gen";
 import { DailyBook, cleanData, type DailyData, type DailyEvent, type DailyOwed, type DayRec } from "./book";
+import { joinDay, without } from "./join";
 import { DAILY_KEYS, TPL_BY_ID, type Flags } from "./templates";
 import { DailyUi } from "./ui";
 import { streakResult, type Credit, type StreakStore, type StreakView } from "./streak";
@@ -76,6 +77,15 @@ function readCash(): CashRec {
   }
 }
 
+function readData(): DailyData | null {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    return raw && typeof raw === "object" ? cleanData(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 interface Kept extends Credit {
   milestone: DailyOwed | null;
 }
@@ -101,18 +111,17 @@ export class Daily {
   private calmT = 0;
   /** Paid in the running game only: still owed on disk until that character's save is written. */
   private unsaved: { id: string; owed: DailyOwed[] } | null = null;
+  /** What is owed on disk, as this tab last read or wrote it. */
+  private onDisk: DailyOwed[];
+  /** Rewards another tab owes its own character: kept on disk, never paid here. */
+  private others: DailyOwed[] = [];
   private cashDirty = false;
   private refused = false;
   readonly log: string[] = [];
 
   constructor(private o: DailyOptions) {
-    let raw: unknown = null;
-    try {
-      raw = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    } catch {
-      raw = null;
-    }
-    this.data = cleanData(raw);
+    this.data = readData() ?? cleanData(null);
+    this.onDisk = [...this.data.owed];
     this.streaks = o.streaks;
     this.cash = readCash();
     this.book = new DailyBook(this.data, this.gen);
@@ -275,11 +284,13 @@ export class Daily {
     env.aurora = weather.aurora;
     env.remotes = this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
     this.engine.observe(state, step, env, !quiet);
+    if (this.live && this.book.due()) this.join();
     const evs = this.live ? this.book.check() : [];
     const kept = this.live ? this.credit() : null;
     if (evs.length || kept) this.done(evs, kept);
     if (this.data.owed.length && (evs.length || kept || (this.payT += step) > 5)) {
       this.payT = 0;
+      this.join();
       this.pay(state);
     }
     this.tick(dt);
@@ -295,10 +306,24 @@ export class Daily {
 
   flush(force = false): void {
     if (!force && !this.dirty && !this.st) return; // while playing the metrics move all the time: saved every few seconds
+    this.join();
     this.settle();
     const now = this.streaks.saved ? null : this.streaks.peek(this.o.chosen());
-    const data = { ...this.data, owed: [...this.data.owed, ...(this.unsaved?.owed ?? [])] };
+    const owed = [...this.data.owed, ...(this.unsaved?.owed ?? []), ...this.others];
+    const data = { ...this.data, owed };
     this.dirty = !this.write(KEY, now ? { ...data, streak: now.n, best: now.best, lastAll: now.last } : data);
+    if (!this.dirty) this.onDisk = owed;
+  }
+
+  /** The challenges belong to the browser: takes in what its other tabs did since this one last looked. */
+  private join(): void {
+    const disk = readData();
+    if (!disk) return;
+    const paid = without(this.onDisk, disk.owed);
+    this.data.owed = without(this.data.owed, without(paid, this.others));
+    this.others = [...without(this.others, paid), ...without(disk.owed, this.onDisk)];
+    this.onDisk = disk.owed;
+    if (joinDay(this.data, disk)) this.ui.refresh();
   }
 
   private write(key: string, v: unknown): boolean {
@@ -379,6 +404,9 @@ export class Daily {
     const day = this.data.cur?.day ?? dayOf(this.now());
     const sx = state as { dailyCash?: unknown };
     const mine = sx.dailyCash ? cleanCash(sx.dailyCash) : null;
+    if (!cashDue(day, this.cash, mine)) return;
+    const disk = readCash();
+    if (disk.top > this.cash.top) Object.assign(this.cash, disk);
     if (!cashDue(day, this.cash, mine)) return;
     const streak = this.streaks.view(this.o.chosen(), day).n;
     const amt = cashFor(streak);

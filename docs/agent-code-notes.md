@@ -54,6 +54,8 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **One character, several tabs.** The tab that started a character last plays it; the one before saves, stops and says so
   (`game/src/profiles/playingTabs.ts`). Save through `profiles.save`, which refuses in a tab that lost its character. A store that keeps
   its data in the page and writes it by itself (on a timer, on `pagehide`) asks `pageMemory.old()` first and adds its writer to `pageMemory.writers`.
+  Two tabs may also play two characters: never write a block they share from the page's own copy. `KeptChars` (`profiles/keptJson.ts`) puts in only the
+  characters this tab changed (`touch(id)`); what belongs to the whole browser is joined with the disk first (`daily/join.ts`).
 - **Ids are stable.** Venue, lift, piste, road and spawn ids in the world data are referenced by saves and by
   other players. Append; never renumber.
 - **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).

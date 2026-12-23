@@ -222,6 +222,12 @@ export class CharStore {
     return !!readIndex()?.list.some((c) => c.id === id);
   }
 
+  /** Also the characters other tabs have made since this page last looked. */
+  ids(): string[] {
+    this.refresh();
+    return this.idx.list.map((c) => c.id);
+  }
+
   get list(): readonly CharMeta[] {
     return this.idx.list;
   }

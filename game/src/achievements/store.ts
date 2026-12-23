@@ -1,4 +1,4 @@
-import { KeptJson, readKept } from "../profiles/keptJson";
+import { KeptChars, keptChars, readKept } from "../profiles/keptJson";
 import { cleanChar, type CharAch } from "./engine";
 
 const KEY = "levisim.achv.v1";
@@ -8,10 +8,9 @@ interface Data {
   chars: Record<string, CharAch>;
 }
 
-export class AchStore extends KeptJson<Data> {
+export class AchStore extends KeptChars<CharAch, Data> {
   constructor() {
-    const d = readKept(KEY) as Partial<Data>;
-    super(KEY, { v: 1, chars: d.chars && typeof d.chars === "object" ? d.chars : {} });
+    super(KEY, { v: 1, chars: keptChars(readKept(KEY)) ?? {} });
   }
 
   has(char: string): boolean {
@@ -33,14 +32,10 @@ export class AchStore extends KeptJson<Data> {
   }
 
   peek(char: string): CharAch | undefined {
-    return this.d.chars[char];
+    return this.latest(char);
   }
 
   put(char: string, c: CharAch): void {
-    this.bringIn(() => (this.d.chars[char] = c));
-  }
-
-  keepOnly(ids: readonly string[]): void {
-    for (const id of Object.keys(this.d.chars)) if (!ids.includes(id)) delete this.d.chars[id], (this.dirty = true);
+    this.bringIn(char, () => (this.d.chars[char] = c));
   }
 }

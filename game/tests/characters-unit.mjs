@@ -38,7 +38,7 @@ const M = await load(`
   export { Profiles } from "./src/profiles";
   export { AchStore } from "./src/achievements/store";
   export { ScoreStore } from "./src/scores/store";
-  export { KeptJson, pageMemory } from "./src/profiles/keptJson";
+  export { KeptChars, pageMemory } from "./src/profiles/keptJson";
   export { Achievements } from "./src/achievements";
   export { AchEngine, freshChar } from "./src/achievements/engine";
   export { newState } from "./src/sim/state";
@@ -755,13 +755,13 @@ for (const closed of [false, true]) {
   await turn();
   const opened = [];
   const second = page(b, { openNewPage: (how, who) => opened.push(how, who) > 0 });
-  const stale = new M.KeptJson("notes", { old: true });
-  stale.touch();
+  const stale = new M.KeptChars("notes", { chars: { [id]: "old" } });
+  stale.touch(id);
   ok(!b.outdated, "a title page nobody played past keeps its notes");
   ok((await second.beforeStart("play")) && opened.join() === `play,${id}`, "Continue asks the other tab first, then loads the page again");
   await turn();
   ok(seen.join() === "Aino,true" && first.store.taken, "and the other tab says who is played elsewhere");
-  stale.flush(true);
+  stale.flush();
   ok(b.outdated && !disk.has("notes"), "the page that leaves for the new one does not write its old notes over the newer ones");
   second.cameBack = true;
   opened.length = 0;
@@ -816,7 +816,8 @@ for (const closed of [false, true]) {
   played.adopt("cecilia", {});
   M.pageMemory.old = () => false;
   played.engine().c.pts = 99;
-  store.flush(true);
+  store.touch(id);
+  store.flush();
   ok(JSON.parse(disk.get("levisim.achv.v1")).chars[id].pts === 99, "what the character here earns after such an import is kept too");
   M.pageMemory.old = () => false;
   M.pageMemory.writers.clear();
@@ -830,8 +831,8 @@ for (const closed of [false, true]) {
   a.playing = id;
   const other = a.create("Bertta", look);
   new M.CharStore().writeSave(other.id, `{"money":5}`);
-  const notes = new M.KeptJson("notes", { mine: 1 });
-  notes.touch();
+  const notes = new M.KeptChars("notes", { chars: { [id]: "mine" } });
+  notes.touch(id);
   p.toTitle();
   ok(disk.has("notes"), "what the page remembers of a trip is written when the trip ends, also with another character played elsewhere");
   M.pageMemory.old = () => false;
@@ -866,6 +867,56 @@ for (const closed of [false, true]) {
   ok(p.flyIn === false, "a start that ends back at the title does not leave its flight to the next character");
 }
 
+for (const last of ["aino", "bertta"]) {
+  disk.clear();
+  const tabs = ["aino", "bertta"].map((id) => ({ id, ach: new M.AchStore(), pb: new M.ScoreStore() }));
+  ok(tabs[0].pb.key === new M.ScoreStore().key, "the scoreboard key is the same in every tab");
+  for (const { id, ach, pb } of [...tabs, ...tabs]) {
+    ach.of(id).pts += 10;
+    ach.touch(id);
+    ach.flush();
+    pb.of(id).pb["town.conga"] = { v: 7, d: id, t: 1 };
+    pb.touch(id);
+    pb.flush();
+  }
+  for (const t of last === "bertta" ? tabs : tabs.reverse()) {
+    t.ach.touch(t.id);
+    t.ach.flush();
+    t.pb.touch(t.id);
+    t.pb.flush();
+  }
+  const [ach, pb] = [new M.AchStore(), new M.ScoreStore()];
+  ok(
+    ["aino", "bertta"].every((id) => ach.of(id).pts === 20 && pb.of(id).pb["town.conga"]?.d === id),
+    `two characters in two tabs both keep their achievements and bests when ${last}'s tab closes last`,
+  );
+  ok(tabs[0].ach.peek(tabs[1].id).pts === 20 && tabs[0].pb.peekPb(tabs[1].id), "and a backup made in the other tab has them too");
+}
+
+{
+  disk.clear();
+  disk.set("levisim.scores.v1", JSON.stringify({ v: 1, key: "k".repeat(32), chars: { aino: { pb: { run: { v: 3, d: "", t: 1 } } } } }));
+  const old = new M.ScoreStore();
+  disk.set("levisim.scores.v1", JSON.stringify({ v: 1, key: "n".repeat(32), chars: {} }));
+  old.of("aino");
+  old.touch("aino");
+  old.flush();
+  const kept = JSON.parse(disk.get("levisim.scores.v1"));
+  ok(
+    kept.key === "n".repeat(32) && old.key === kept.key && kept.chars.aino.pb.run.v === 3,
+    "tabs that made different scoreboard keys settle on the stored one",
+  );
+}
+
+{
+  disk.clear();
+  const a = new M.CharStore();
+  const b = new M.CharStore();
+  a.create("Aino", look);
+  const id = b.create("Bertta", look).id;
+  ok(a.ids().includes(id), "a character another tab has just made is not taken for a deleted one");
+}
+
 {
   const engine = new M.AchEngine(M.freshChar(), { lifts: 1, venues: 1 });
   const trip = M.newState(0, 0, 1);
@@ -874,7 +925,11 @@ for (const closed of [false, true]) {
   let room = false;
   let flushed = 0;
   const a = Object.create(M.Achievements.prototype);
-  Object.assign(a, { engine: () => engine, store: { stored: true, touch() {}, flush: () => flushed++ }, o: { getState: () => trip, save: () => room } });
+  Object.assign(a, {
+    engine: () => engine,
+    store: { stored: true, touch() {}, flush: () => flushed++ },
+    o: { char: () => ({ id: "aino" }), getState: () => trip, save: () => room },
+  });
   const money = trip.stats.money;
   const line = a.claim([...engine.c.owed]);
   ok(/waits here/.test(line) && !flushed, "a claim that cannot be saved says that the reward waits");

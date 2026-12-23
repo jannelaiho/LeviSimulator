@@ -15,7 +15,7 @@ export default defineFeature("scores", {
       net: ctx.get("net"),
       toast: (text, kind = "info") => ctx.toast(text, kind),
       char: () => profiles.playing,
-      charIds: () => profiles.store.list.map((c) => c.id),
+      charIds: () => profiles.store.ids(),
     });
     profiles.carry("pb", { read: (id) => scores.store.peekPb(id), write: (id, v) => scores.store.adoptPb(id, v) });
     ctx.get("phone").scoresApp = scores.phoneApp();

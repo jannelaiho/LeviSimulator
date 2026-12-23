@@ -97,6 +97,14 @@ export class DailyBook {
     return v;
   }
 
+  /** Whether the next check would find something newly done. */
+  due(): boolean {
+    const c = this.d.cur;
+    if (!c) return false;
+    const reached = (p: Pick): boolean => TPL_BY_ID.has(p.id) && this.progress(p) >= p.n;
+    return c.picks.some((p, i) => !c.done[i] && reached(p)) || (!!c.bonus && !c.bonusDone && reached(c.bonus));
+  }
+
   check(): DailyEvent[] {
     const c = this.d.cur;
     if (!c) return [];

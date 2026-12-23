@@ -1,6 +1,7 @@
-export function readKept(key: string): unknown {
+export function readKept(key: string): object {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? "{}");
+    const kept: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
+    return kept && typeof kept === "object" ? kept : {};
   } catch {
     return {};
   }
@@ -21,8 +22,19 @@ export const pageMemory = {
   },
 };
 
-export class KeptJson<D> {
-  protected dirty = false;
+interface PerChar<C> {
+  chars: Record<string, C>;
+}
+
+export function keptChars<C>(kept: object): Record<string, C> | null {
+  const { chars } = kept as Partial<PerChar<C>>;
+  return chars && typeof chars === "object" && !Array.isArray(chars) ? chars : null;
+}
+
+/** All characters lie in one block that every tab writes, so a tab puts in only those it changed. */
+export class KeptChars<C, D extends PerChar<C>> {
+  private readonly changed = new Set<string>();
+  private readonly gone = new Set<string>();
 
   constructor(
     private readonly storageKey: string,
@@ -32,26 +44,47 @@ export class KeptJson<D> {
     pageMemory.writers.add(() => this.flush());
   }
 
-  touch(): void {
-    this.dirty = true;
+  touch(char: string): void {
+    this.changed.add(char);
   }
 
-  flush(force = false): void {
-    if ((!this.dirty && !force) || pageMemory.old()) return;
-    this.write();
+  flush(): void {
+    if ((this.changed.size || this.gone.size) && !pageMemory.old()) this.write();
   }
 
-  /** What comes with an imported character is new even on an old page: it goes on top of what the other tabs wrote. */
-  protected bringIn(change: () => void): void {
-    if (pageMemory.old()) this.d = { ...this.d, ...(readKept(this.storageKey) as Partial<D> | null) };
+  keepOnly(ids: readonly string[]): void {
+    for (const id of Object.keys(this.d.chars)) if (!ids.includes(id)) delete this.d.chars[id], this.gone.add(id);
+  }
+
+  /** What comes with an imported character is new even on an old page, whose own changes are not. */
+  protected bringIn(char: string, change: () => void): void {
+    if (pageMemory.old()) {
+      this.changed.clear();
+      this.d = { ...this.d, ...readKept(this.storageKey) };
+    }
     change();
+    this.touch(char);
     this.write();
   }
 
-  private write(): void {
-    this.dirty = false;
+  /** Another tab may have played that character since this page read it. */
+  protected latest(char: string): C | undefined {
+    const here = this.d.chars[char];
+    return this.changed.has(char) ? here : (keptChars<C>(readKept(this.storageKey))?.[char] ?? here);
+  }
+
+  protected join(_kept: Partial<D>): void {}
+
+  protected write(): void {
+    const kept = readKept(this.storageKey) as Partial<D>;
+    this.join(kept);
+    const chars = { ...(keptChars<C>(kept) ?? this.d.chars) };
+    for (const id of this.gone) delete chars[id];
+    for (const id of this.changed) chars[id] = this.d.chars[id];
     try {
-      localStorage.setItem(this.storageKey, JSON.stringify(this.d));
+      localStorage.setItem(this.storageKey, JSON.stringify({ ...this.d, chars }));
+      this.changed.clear();
+      this.gone.clear();
     } catch {}
   }
 }

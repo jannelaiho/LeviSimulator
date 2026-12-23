@@ -104,7 +104,7 @@ const paid = open(false, (s) => {
   saved = s.stats.money;
   owedAtSave = JSON.parse(storage.getItem(KEY)).owed.length;
 });
-paid.daily.data.owed.push({ money: 265 });
+paid.daily.data.owed.push({ why: "test", money: 265 });
 paid.daily.flush(true);
 const before = paid.state.stats.money;
 for (let i = 0; i < 40 && !paid.daily.log.includes("paid:265e"); i++) paid.step(0.3);
@@ -294,6 +294,140 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
   alone.daily.o.net.client.status = "offline";
   alone.step(0.3);
   check(told(alone.toasts) === 1, "with no server to be reached they are announced by the device's own clock");
+}
+
+{
+  const start = () => {
+    storage.removeItem(KEY);
+    storage.removeItem(CASH);
+    const tabs = [open(true), open(true)];
+    for (const t of tabs) t.step(0.3);
+    return tabs;
+  };
+  const stored = () => JSON.parse(storage.getItem(KEY));
+  const finish = (tab, i) => {
+    const p = tab.daily.data.cur.picks[i];
+    tab.daily.data.ach.m[TPL_BY_ID.get(p.id).m[0]] = p.n;
+  };
+  const paidFor = (tab) => tab.daily.log.filter((l) => l.startsWith("paid:")).length;
+
+  for (const last of [0, 1]) {
+    const tabs = start();
+    finish(tabs[0], 0);
+    tabs[0].step(0.3);
+    finish(tabs[1], 1);
+    tabs[1].step(0.3);
+    tabs[1 - last].daily.flush(true);
+    tabs[last].daily.flush(true);
+    check(
+      stored().cur.done.join() === "true,true,false",
+      `challenges done in two tabs are both kept when the ${last ? "second" : "first"} closes last (${stored().cur.done})`,
+    );
+    check(paidFor(tabs[0]) === 1 && paidFor(tabs[1]) === 1 && !stored().owed.length, "and each is paid once, where it was done");
+    finish(tabs[0], 2);
+    tabs[0].step(0.3);
+    check(stored().cur.all && stored().hist.length === 1, "the third one, in either tab, clears the day");
+    tabs[1].step(4);
+    check(tabs[1].daily.status().all && !tabs[1].daily.log.includes("all"), "and the other tab sees it without paying it again");
+  }
+
+  {
+    const [a, b] = start();
+    finish(a, 0);
+    a.step(0.3);
+    finish(b, 0);
+    b.step(0.3);
+    check(paidFor(a) === 1 && paidFor(b) === 0, "a challenge that another tab has just finished is not paid a second time");
+  }
+
+  {
+    const [a, b] = start();
+    a.daily.data.ach.m.x = 5;
+    b.daily.data.ach.m.x = 3;
+    a.daily.data.ach.s.y = ["one"];
+    b.daily.data.ach.s.y = ["two"];
+    a.daily.flush(true);
+    b.daily.flush(true);
+    check(stored().ach.m.x === 5 && stored().ach.s.y.length === 2, "progress never goes back, and different things found in two tabs all count");
+  }
+
+  {
+    const [a, b] = start();
+    const { ach } = b.daily.data;
+    ach.m.x = 3;
+    const { cur } = a.daily.data;
+    a.daily.data.cur = { ...cur, day: cur.day + 1, done: cur.done.map(() => false) };
+    a.daily.data.ach.m.x = 1;
+    a.daily.flush(true);
+    b.daily.flush(true);
+    check(stored().cur.day === cur.day + 1 && b.daily.data.ach === ach && ach.m.x === 1, "the tab still in yesterday takes over the new day, counts and all");
+    a.daily.data.cur = { ...cur, done: cur.done.map(() => true) };
+    a.daily.data.top = cur.day;
+    a.daily.data.ach.m.x = 9;
+    a.daily.flush(true);
+    check(!stored().cur.done.some(Boolean) && stored().ach.m.x === 1, "and yesterday's marks and counts stay out of it");
+  }
+
+  {
+    storage.removeItem(KEY);
+    let fits = false;
+    const a = open(
+      true,
+      () => {},
+      () => fits,
+    );
+    a.step(0.3);
+    const b = open(true);
+    b.step(0.3);
+    a.daily.data.owed.push({ why: "test", money: 70 });
+    a.daily.flush(true);
+    const before = b.state.stats.money;
+    for (let i = 0; i < 40; i++) b.step(0.3);
+    const cash = b.daily.cash.amt;
+    check(owedOnDisk() === 70 && b.state.stats.money <= before + cash, "what another tab still owes its character stays on disk and is not paid here");
+    for (let i = 0; i < 40; i++) a.step(0.3);
+    fits = true;
+    a.step(0.3);
+    b.daily.flush(true);
+    check(owedOnDisk() === 0, "and is gone for both once that character is saved");
+  }
+
+  {
+    const [a, b] = start();
+    for (const t of [a, b]) {
+      t.daily.data.owed.push({ why: "7-day streak", money: 200 });
+      t.daily.flush(true);
+    }
+    a.daily.flush(true);
+    check(owedOnDisk() === 400, "the same reward owed to two characters is kept twice");
+    a.daily.pay(a.state);
+    b.daily.flush(true);
+    check(owedOnDisk() === 200 && b.daily.data.owed.length === 1, "and paying one leaves the other's");
+  }
+
+  {
+    storage.setItem(KEY, JSON.stringify({ v: 1, owed: [{ why: "test", money: 70 }] }));
+    const tabs = [open(true), open(true)];
+    for (let i = 0; i < 40; i++) for (const t of tabs) t.step(0.3);
+    check(paidFor(tabs[0]) + paidFor(tabs[1]) === 1, "a reward left from last time is paid in one tab only");
+  }
+
+  {
+    storage.removeItem(CASH);
+    const tabs = [open(true), open(true)];
+    for (let i = 0; i < 40; i++) for (const t of tabs) t.step(0.3);
+    const lines = tabs.map((t) => t.state.events.filter((e) => e.text.includes("allowance")).length);
+    check(lines[0] + lines[1] === 1, `the day's allowance is paid once in the browser, not once a tab (${lines})`);
+  }
+
+  {
+    const [a] = start();
+    finish(a, 0);
+    a.step(0.3);
+    storage.removeItem(KEY);
+    a.daily.flush(true);
+    check(stored().cur.done[0], "with the storage emptied, the page writes back what it remembers");
+  }
 }
 
 process.exit(failures ? 1 : 0);

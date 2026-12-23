@@ -43,7 +43,7 @@ export default defineFeature("achvLoader", {
           hud: ctx.hud,
           getState: ctx.state,
           char: () => profiles.playing,
-          charIds: () => profiles.store.list.map((c) => c.id),
+          charIds: () => profiles.store.ids(),
           pbs: (id) => scores.store.of(id).pb ?? {},
           save,
         });

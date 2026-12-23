@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import type { Pt, WorldFeatures } from "../types";
-import { at, boxOf, distToPolyline, inBox, nearestDir } from "./polyline";
+import { drawInCells } from "../render/cells";
+import { at, distToPolyline, nearestDir, boxOf, inBox } from "./polyline";
 import type { Heightfield } from "./terrain";
 import { polylineLength } from "./util";
 import { megaProfile, type MegaJump } from "./megaJumps";
@@ -252,7 +253,7 @@ export class SlopeJumps {
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+    const m = drawInCells(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })));
     artMaterial("snowPiles", m.material);
     m.name = "slope-jumps";
     m.receiveShadow = true;

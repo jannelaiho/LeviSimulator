@@ -470,10 +470,6 @@ export class Wheels {
     return this.one.lift(x, y);
   }
 
-  oneSlotPoint(i: number): { x: number; y: number } | null {
-    return this.one.slotPoint(i);
-  }
-
   canEmoteNow(): boolean {
     return this.canEmote(this.o.getState());
   }

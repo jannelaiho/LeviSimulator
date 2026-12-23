@@ -160,10 +160,6 @@ export class DoorSet {
     this.shell = skins.reduce((a, b) => (shellLength(b) > shellLength(a) ? b : a));
   }
 
-  get anyOpen(): boolean {
-    return this.which !== 0;
-  }
-
   /** Asks for a door to stand open this frame, from 0 to 1. A door that nobody asks for is shut. */
   swing(index: number, open: number): void {
     this.asked[index] = Math.max(this.asked[index], open);

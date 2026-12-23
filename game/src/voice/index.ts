@@ -187,7 +187,6 @@ export class VoiceSystem {
   });
   private ui: VoiceUi;
   readonly icons: TalkIcons;
-  private fakeLevels = new Map<number, number>();
   private fakeMicLevel: number | null = null;
   private tickT = 0;
   readonly wireLog: { dir: "out" | "in"; kind: string; sdp: string }[] = [];
@@ -337,11 +336,7 @@ export class VoiceSystem {
   }
 
   private levelOf(id: number): number {
-    return this.fakeLevels.get(id) ?? this.peers.get(id)?.level ?? 0;
-  }
-  simulateLevel(id: number, rms: number | null): void {
-    if (rms === null) this.fakeLevels.delete(id);
-    else this.fakeLevels.set(id, rms);
+    return this.peers.get(id)?.level ?? 0;
   }
 
   simulateMicLevel(rms: number | null): void {

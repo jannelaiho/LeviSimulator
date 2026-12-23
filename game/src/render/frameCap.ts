@@ -33,12 +33,6 @@ export class FrameCap {
   // ms
   private interval = 1000 / 60;
 
-  private lastLimit = 0;
-
-  get timesWork(): boolean {
-    return this.lastLimit === 0 || this.lastLimit >= EARLY_FPS;
-  }
-
   set(fps: FpsChoice): void {
     this.fps = fps;
     adaptiveQuiet.reset();
@@ -65,7 +59,6 @@ export class FrameCap {
   }
 
   due(now: number, limit: number): boolean {
-    this.lastLimit = limit;
     const d = now - this.prev;
     this.prev = now;
     if (d > 0 && d < 100) this.interval += (d - this.interval) * 0.1;

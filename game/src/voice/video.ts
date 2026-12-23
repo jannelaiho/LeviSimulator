@@ -56,7 +56,6 @@ export class CallVideo {
   private worldHemi: THREE.HemisphereLight | null = null;
   private worldSun: THREE.DirectionalLight | null = null;
   private indoorPose: Pose = newPose();
-  frames = 0;
 
   constructor(private o: VideoDeps) {}
 
@@ -76,7 +75,6 @@ export class CallVideo {
     if (!s) return;
     if (!this.pose(st, r)) return;
     this.draw(st, out);
-    this.frames++;
   }
 
   private pose(st: Stage, r: RemotePlayer): boolean {

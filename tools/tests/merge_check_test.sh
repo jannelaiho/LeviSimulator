@@ -13,7 +13,7 @@ cd "$repo"
 git init -q -b main
 git config user.name Tester
 git config user.email test@example.invalid
-cp "$root/game/tests/unit.mjs" game/tests/
+mkdir -p game/tests/helpers && cp "$root/game/tests/unit.mjs" game/tests/ && cp "$root/game/tests/helpers/unitPart.mjs" game/tests/helpers/
 cp "$root"/game/tests/helpers/{shortStacks,ordinaryDay}.mjs game/tests/helpers/
 printf 'node_modules\n' >.gitignore
 printf '#!/bin/sh\n' >tools/ensure-game-deps.sh

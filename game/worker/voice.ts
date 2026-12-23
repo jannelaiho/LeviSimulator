@@ -257,7 +257,7 @@ export function nearEnough(a: WireState | null, b: WireState | null): boolean | 
   return Math.hypot(a[0] - b[0], a[2] - b[2]) <= VOICE_SERVER_RANGE_CM;
 }
 
-export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce: boolean): void {
+export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce: boolean, lost = false): void {
   // a room that woke from hibernation has no voice state until a voice message, but its call is in the attachment
   const v = c.voice ?? (c.a.cl ? vc(c) : undefined);
   const was = !!c.a.v;
@@ -267,7 +267,7 @@ export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce:
     if (ws) R.save(ws, c);
   }
   if (v) {
-    const r = dropCall(side(c), findSide(R), Date.now());
+    const r = dropCall(side(c), findSide(R), Date.now(), lost);
     if (ws) keepCall(R, ws, c);
     for (const id of r.touched ?? []) {
       const e = connOf(R, id);

@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: { contents: `export { shadeMap } from "./src/render/next/terrainShadeMath.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },

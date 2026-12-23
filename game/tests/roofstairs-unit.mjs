@@ -1,5 +1,5 @@
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { readFileSync } from "node:fs";
 
 const ROOT = new URL("..", import.meta.url).pathname;

@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { fileURLToPath } from "node:url";
 
 const out = await build({

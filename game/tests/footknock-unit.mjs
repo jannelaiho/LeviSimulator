@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installStorageStub } from "./helpers/browser.mjs";
 
 const out = await build({
@@ -10,7 +10,6 @@ const out = await build({
   bundle: true,
   format: "esm",
   platform: "node",
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });

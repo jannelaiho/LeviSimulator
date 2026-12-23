@@ -257,6 +257,7 @@ export class Hud {
     if (this.toasts.style.right !== right) this.toasts.style.right = right;
     if (this.prompt.style.left !== pleft) this.prompt.style.left = pleft;
     if (wheel && this.cur?.t.after) this.holdCur();
+    this.holdUnread();
     this.pump();
     const ci = document.querySelector<HTMLElement>(".net-chat-in");
     this.chatOpen = !!ci && ci.offsetParent !== null && getComputedStyle(ci).display !== "none";
@@ -314,9 +315,15 @@ export class Hud {
     return (!!this.cur && stripEmoji(this.cur.t.text) === text) || this.queue.some((q) => stripEmoji(q.text) === text);
   }
 
+  private wait(t: Toast): void {
+    const calm = t.kind === "bad" && !t.after ? this.queue.findIndex((q) => q.kind !== "bad") : -1;
+    this.queue.splice(calm < 0 ? joinAt(this.queue, t) : calm, 0, t);
+  }
+
   private place(t: Toast): void {
     if (this.repeats(t)) return;
     if (t.after && !this.cur && lesserWait()) return void this.queue.push(t);
+    if (cardUp() && !isBeat(t)) return this.wait(t);
     if (this.cur && isBeat(t)) {
       if (isBeat(this.cur.t)) this.hideCur(0);
       else this.holdCur();
@@ -349,9 +356,13 @@ export class Hud {
   }
 
   private pump(): void {
-    if (this.cur || this.held) return;
+    if (this.cur || this.held || cardUp()) return;
     const i = nextAt(this.queue, lesserWait());
     if (i >= 0) this.show(this.queue.splice(i, 1)[0]);
+  }
+
+  private holdUnread(): void {
+    if (this.cur && !isBeat(this.cur.t) && performance.now() - this.cur.at < UNREAD_MS && cardUp()) this.holdCur();
   }
 
   private holdCur(): void {
@@ -380,7 +391,10 @@ export class Hud {
   }
 }
 
+/** a message a card covers sooner than this comes back when the card has gone */
+const UNREAD_MS = 1500;
 const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
+const cardUp = (): boolean => !!document.querySelector(".pop-card.show");
 const lesserWait = (): boolean => choiceUp() || document.documentElement.classList.contains("drive-moving") || !!document.querySelector(".ph.show");
 
 export function escapeHtml(s: string): string {

@@ -35,6 +35,8 @@ export const throwable = (k: ThrowKind | null | undefined): k is ThrowKind => !!
 
 export const THROW_GLASS = 30;
 export const THROW_CAN = 31;
+// no gun is ever thrown, so every release ignores a "t" with this item: it only tells where a clicked throw went
+export const THROW_AIM = weaponIndex("rifle");
 export function throwCode(k: ThrowKind): number {
   return k === "glass" ? THROW_GLASS : k === "can" ? THROW_CAN : weaponIndex(k);
 }

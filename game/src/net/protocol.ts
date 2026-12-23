@@ -149,6 +149,8 @@ export const withoutExtEmote = (flags: number): number => (flags & EMOTE_EXT_BIT
  *                      index (WEAPON_MAX < full <= WEAPON_FULL_MAX); relayed as ["X", …, weapon, full]
  *   ["t", item, …]     item = full index for a found thing (codes WEAPON_MAX+1..WEAPON_FULL_MAX, under 30 = glass);
  *                      the server sends the look-alike code to clients without FX_LOOT
+ *                      item = the rifle (THROW_AIM): nothing flies; v is the direction of my clicked throw, whose
+ *                      flight the receiver draws from my state (older clients ignore it)
  */
 export const FX_LOOT = 1;
 export const FX_DROPS = 2;

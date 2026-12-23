@@ -99,6 +99,45 @@ for (const [weapon, mode] of [
   );
 }
 
+function friendSees(message, aimYaw) {
+  const held = { id: "bottle", at: 1, far: false, x: 0, y: 0, z: 0, yaw: 0, aimYaw, thrownYaw: 0, thrownAt: -Infinity };
+  const remotes = { map: new Map([[7, { visible: true, group: { visible: true }, held, look: null }]]) };
+  const state = () => ({ player: { mode: "walk", x: 500, y: 0, z: 500 }, interior: null });
+  const drawn = [];
+  const receiver = Object.create(M.ThrowGlue.prototype);
+  Object.assign(receiver, { net: { remotes }, o: { getState: state }, stats: { remote: 0 } });
+  if (message) receiver.remoteThrow(7, ...message);
+  const c = Object.create(M.CrimeGlue.prototype);
+  Object.assign(c, {
+    net: { remotes },
+    o: { npcs: { bodies: [] }, getState: state },
+    otherFired: new Set(),
+    view: { updateOther: () => true, pruneOthers: noop, throwFrom: (_w, _from, yaw) => drawn.push(yaw) },
+  });
+  c.drawOthers();
+  return drawn;
+}
+
+{
+  const { t, s } = thrower({ mode: "ski" });
+  s.crime.weapon.id = "bottle";
+  const sent = [];
+  const c = Object.create(M.CrimeGlue.prototype);
+  Object.assign(c, {
+    o: { ...t.o, npcs: { bodies: [] } },
+    throwing: { w: "bottle", at: 0, fired: false },
+    view: { handPos: (out) => out.set(0, 1.5, 0), throwFrom: noop },
+    net: { remotes: { map: new Map() }, sendThrow: (...m) => sent.push(m) },
+  });
+  for (let i = 0; i < 60; i++) c.throwUpdate(s, FRAME);
+  ok(sent.length === 1, "a clicked throw tells the friends where it went");
+  const [item, x, y, z, vx, vy, vz] = sent[0] ?? [];
+  const drawn = friendSees([item, x, y, z, vx, vy, vz], 0);
+  ok(drawn.length === 1 && near(drawn[0], Math.PI / 2, 1e-3), "and a friend sees one bottle fly that way, not along the skis");
+  const older = friendSees(null, 0.3);
+  ok(older.length === 1 && near(older[0], 0.3), "without that word (an older thrower) it flies along the body as before");
+}
+
 const dots = M.aimDots(4, 0.05);
 const tone = dots.geometry.getAttribute("color");
 const light = Array.from({ length: tone.count }, (_, i) => tone.getX(i));

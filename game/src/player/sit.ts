@@ -43,9 +43,14 @@ export const THIGH_MIN = Math.atan2(SEAT_FRONT, HIP_ON_SEAT);
 const FEET_SWAY = 0.14;
 /** From the ankle to the tip of the boot, at size 1. */
 export const BOOT_TOE = 0.23;
+/** From the ankle to the back of the boot, at size 1. */
+export const BOOT_HEEL = 0.1;
 
-/** `room` is how far ahead of the hips, in metres, the feet may reach before they meet a low table. */
-export function benchLegs(p: Pose, h: number, scale: number, swayL: number, swayR: number, room = Infinity): Pose {
+/**
+ * Metres ahead of the hips: `room` is where the feet meet a low table, `front` where the closed front of the seat ends,
+ * which the heels stay ahead of. With both too close for the boots, the toes win.
+ */
+export function benchLegs(p: Pose, h: number, scale: number, swayL: number, swayR: number, room = Infinity, front = 0): Pose {
   const hip = (h + HIP_ON_SEAT) / scale;
   p.crouch = HIP_H - hip;
   const drop = hip - ANKLE_H;
@@ -55,14 +60,16 @@ export function benchLegs(p: Pose, h: number, scale: number, swayL: number, sway
   if (shinDrop >= SHIN) thigh = Math.max(THIGH_MIN, Math.acos(Math.min(1, (drop - SHIN) / THIGH)));
   else shin = Math.acos(Math.max(0.2, shinDrop / SHIN));
   const ankleRoom = room / scale - BOOT_TOE;
-  const spare = ankleRoom - THIGH * Math.sin(thigh) - SHIN * Math.sin(shin);
-  if (spare < 0) {
-    const toFoot = Math.atan2(ankleRoom, drop);
-    const bend = Math.acos(Math.min(1, Math.hypot(ankleRoom, drop) / (THIGH + SHIN)));
+  const natural = THIGH * Math.sin(thigh) + SHIN * Math.sin(shin);
+  const clear = front > 0 ? front / scale + BOOT_HEEL : 0;
+  const ankle = Math.min(Math.max(natural, clear), ankleRoom);
+  if (ankle !== natural && Math.hypot(ankle, drop) <= THIGH + SHIN) {
+    const toFoot = Math.atan2(ankle, drop);
+    const bend = Math.acos(Math.hypot(ankle, drop) / (THIGH + SHIN));
     thigh = toFoot + bend;
     shin = toFoot - bend;
   }
-  const sway = Math.min(FEET_SWAY, Math.max(0, spare) / SHIN);
+  const sway = Math.min(FEET_SWAY, (ankleRoom - ankle) / SHIN);
   p.hipL = p.hipR = thigh;
   p.kneeL = thigh - shin - sway * Math.min(1, Math.max(0, swayL));
   p.kneeR = thigh - shin - sway * Math.min(1, Math.max(0, swayR));

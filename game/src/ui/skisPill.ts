@@ -18,3 +18,32 @@ export function stowLabel(stow: Stow | null, skisHold: string, skisShown: boolea
   if (!stow || skisShown || fighting || layout !== "foot") return "";
   return stow === "down" ? "put down" : skisHold;
 }
+
+const SETTLE_MS = 500;
+
+/** The words beside a button: each is shown until it has been in sight for `ms`, once. */
+export class CaptionOnce {
+  private label = "";
+  private since = 0;
+  private seen = new Set<string>();
+
+  constructor(private ms: number) {}
+
+  /** True when the label changed. */
+  set(label: string, now: number): boolean {
+    if (this.label && now - this.since >= this.ms) this.seen.add(this.label);
+    if (label === this.label) return false;
+    this.label = label;
+    this.since = now;
+    return true;
+  }
+
+  read(): boolean {
+    return this.seen.has(this.label);
+  }
+
+  /** False just after a change, so that a double tap does not also do what the button turned into. */
+  settled(now: number): boolean {
+    return now - this.since >= SETTLE_MS;
+  }
+}

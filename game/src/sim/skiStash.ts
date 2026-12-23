@@ -66,7 +66,7 @@ export function applySkiStashCommand(s: SimState, c: SkiStashCommand): void {
     if (c.on && !canPutAway(s)) return toast(s, s.drive?.skis ? "Those aren't yours to tuck away." : "No skis to put away.", "info");
     (s as WithStash).skisAway = c.on;
     const [gear, it] = s.stats.board ? ["Snowboard", "it"] : ["Skis", "them"];
-    return toast(s, c.on ? `${gear} put away. On snow, ${SKIS_KEY} puts ${it} straight on.` : `${gear} back on your shoulder.`, "info");
+    return toast(s, c.on ? `${gear} put away. Tap ${SKIS_KEY} on snow to put ${it} straight on.` : `${gear} back on your shoulder.`, "info");
   }
   if (c.a === "stash") {
     if (!canStash(s)) return;

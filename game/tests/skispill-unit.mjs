@@ -1,14 +1,16 @@
 import { build } from "./helpers/build.mjs";
 
 const out = await build({
-  stdin: { contents: `export { skisPillShown, skisPillLabel, stowLabel } from "./src/ui/skisPill.ts";`, resolveDir: process.cwd(), loader: "ts" },
+  stdin: { contents: `export { CaptionOnce, skisPillShown, skisPillLabel, stowLabel } from "./src/ui/skisPill.ts";`, resolveDir: process.cwd(), loader: "ts" },
   bundle: true,
   format: "esm",
   platform: "node",
   write: false,
   logLevel: "silent",
 });
-const { skisPillShown, skisPillLabel, stowLabel } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { CaptionOnce, skisPillShown, skisPillLabel, stowLabel } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 
 let failed = 0;
 const ok = (c, m) => {
@@ -42,4 +44,17 @@ ok(stowLabel("down", "", true, false, "foot") === "", "the skis button keeps its
 ok(stowLabel("skis", "put skis away", false, true, "foot") === "", "gone in a fight, where KICK stands there");
 ok(stowLabel("down", "", false, false, "mount") === "" && stowLabel("down", "", false, false, "gun") === "", "only on foot");
 ok(stowLabel(null, "put skis away", false, false, "foot") === "", "nothing to put away, no button");
+const cap = new CaptionOnce(6000);
+ok(cap.set("put skis away", 1000) && !cap.read() && !cap.set("put skis away", 6900) && !cap.read(), "the words stay for their 6 seconds");
+cap.set("", 7000);
+cap.set("put skis away", 7100);
+ok(cap.read(), "and once read they stay away");
+const quick = new CaptionOnce(6000);
+quick.set("put skis away", 1000);
+quick.set("", 3000);
+quick.set("put down", 20000);
+ok(!quick.read(), "words tapped away early do not use up the next ones' time");
+quick.set("put skis away", 21000);
+ok(!quick.read(), "nor count as read themselves");
+ok(!quick.settled(21200) && quick.settled(21600), "a double tap does not do what the button turned into");
 process.exit(failed ? 1 : 0);

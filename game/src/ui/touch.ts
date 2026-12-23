@@ -1,6 +1,6 @@
 import { keyCodeOf } from "../social/keyHint";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
-import { skisPillLabel, skisPillShown, stowLabel } from "./skisPill";
+import { CaptionOnce, skisPillLabel, skisPillShown, stowLabel } from "./skisPill";
 import { equipShown } from "../equip/slot";
 import { PromptHider } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
@@ -632,7 +632,7 @@ export class TouchControls {
         return this.cancelConfirm();
       }
       if (kind === "hold") sendKey(code, false);
-      else if (code === STOW) e.type === "touchend" && this.o.stow?.();
+      else if (code === STOW) e.type === "touchend" && this.stowCaption.settled(performance.now()) && this.o.stow?.();
       else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code);
       else this.wheel(code);
     };
@@ -808,27 +808,18 @@ export class TouchControls {
     this.eBtn.classList.remove("read");
   }
 
-  private stowSig = "";
-  private stowReadAt = 0;
-  private stowRead = new Set<string>();
+  private stowCaption = new CaptionOnce(CAPTION_MS);
   private setStow(what: Stow | null, label: string): void {
-    if (label && this.stowReadAt && performance.now() > this.stowReadAt) {
-      this.stowReadAt = 0;
-      this.stowRead.add(label);
-      this.stowBtn.classList.add("read");
-    }
-    if (label === this.stowSig) return;
-    this.stowSig = label;
+    const changed = this.stowCaption.set(label, performance.now());
+    const read = this.stowCaption.read();
+    if (this.stowBtn.classList.contains("read") !== read) this.stowBtn.classList.toggle("read", read);
+    if (!changed) return;
     show(this.stowBtn, !!label);
     if (!label) return;
     const name = label.charAt(0).toUpperCase() + label.slice(1);
-    if (this.stowBtn.ariaLabel !== name) {
-      setPicture(this.stowBtn, what === "skis" ? "stow" : "putDown", name);
-      div("cap", this.stowBtn).textContent = name;
-    }
-    const read = this.stowRead.has(label);
-    this.stowBtn.classList.toggle("read", read);
-    this.stowReadAt = read ? 0 : performance.now() + CAPTION_MS;
+    if (this.stowBtn.ariaLabel === name) return;
+    setPicture(this.stowBtn, what === "skis" ? "stow" : "putDown", name);
+    div("cap", this.stowBtn).textContent = name;
   }
 
   private hSig = "";

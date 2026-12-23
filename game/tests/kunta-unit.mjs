@@ -11,7 +11,7 @@ const out = await buildArt({
     `import { inTheAir as airPaint } from "./src/art/kunta/air.ts";`,
     `let drawn, parts;`,
     `hooks.useArtStyle({ setup: patchChunks, materials: { ...airPaint, body: (m) => (drawBody(m), (drawn = m)) }, values: { peopleParts: (p) => (parts = printParts(p)) } });`,
-    `await import("./src/render/flagSim.ts");`,
+    `export const { flagSimGroup, setFlagSimMaterial } = await import("./src/render/flagSim.ts");`,
     `const { BodyMeshes, parseBody } = await import("./src/npc/body/mesh.ts");`,
     `const { ShaderLib } = await import("three");`,
     `export * as air from "./src/art/kunta/air.ts";`,
@@ -278,6 +278,11 @@ await plate.warm(renderer, scene, camera);
 ok(built.length === 1 && built[0] === parent, "the shader of snow that is still hidden is built ahead of time");
 ok(lamps === 0, "it is built for the plate, which has no lamps");
 ok(!plate.render(renderer, scene, camera, 0.1, 0, 0), "building shaders shows nothing");
+
+const bunting = new THREE.MeshLambertMaterial();
+K.setFlagSimMaterial("station", bunting);
+const standIn = K.flagSimGroup.children.find((o) => o.material === bunting);
+ok(standIn && !standIn.visible && standIn.geometry.hasAttribute("position"), "a flag's cloth is in the scene, unseen, before the first flag comes near");
 
 const world = new THREE.Scene();
 const flat = () => 0;

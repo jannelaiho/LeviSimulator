@@ -16,7 +16,7 @@ export const IOS =
 
 export const TOUCH = detect();
 export const PHONE = TOUCH && Math.min(screen.width, screen.height) < 600;
-const portrait = PHONE ? matchMedia("(orientation:portrait)") : null;
+const portrait = PHONE ? window.matchMedia?.("(orientation:portrait)") : null;
 /** A phone held upright shows only the note to turn it, which hides the whole game. */
 export const heldUpright = (): boolean => portrait?.matches === true;
 export const MIN_GFX_KEY = "levisim.gfx.min";

@@ -19,6 +19,7 @@ const commit = () => {
 
 try {
   git("init", "-qb", "main");
+  git("config", "gc.auto", "0");
   const lines = Array.from({ length: 40 }, (_, i) => `const l${i} = ${i};\n`);
   write("game/src/world/sky.ts", lines.join(""));
   const base = commit();

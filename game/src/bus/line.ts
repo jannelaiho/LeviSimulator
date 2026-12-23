@@ -30,7 +30,7 @@ const BOARD_LINES = [
   "The bus smells of wet wool and ambition.",
   "Someone's ski pole is in your seat.",
 ];
-const PAY_LINES = ["€4 in coins. The queue behind you ages visibly.", "€4. The driver gives change in Finnish."];
+const PAY_LINES = ["€4 in coins. The queue behind you ages visibly.", "€4. The driver counts it twice."];
 const BROKE_LINE = '"No money? Don\'t tell anyone."';
 const OFF_LINES = ['"Kiitos!"', "You step off the bus like a returning astronaut."];
 const SLEEP_LINES = ["You wake up as the doors close. That WAS your stop.", "You nod off. Your stop waves goodbye."];

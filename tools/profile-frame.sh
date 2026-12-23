@@ -22,7 +22,7 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
-npx vite build --minify false --outDir "$dist" --emptyOutDir >/dev/null
+npx vite build --bypass-lock --minify false --outDir "$dist" --emptyOutDir >/dev/null
 port=$(node -e 'const s=require("net").createServer().listen(0,()=>{console.log(s.address().port);s.close()})')
 node node_modules/vite/bin/vite.js preview --outDir "$dist" --host 127.0.0.1 --port "$port" --strictPort --bypass-lock >"$log" 2>&1 &
 server=$!

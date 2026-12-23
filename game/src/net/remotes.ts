@@ -1,7 +1,7 @@
 import { derbyFromWire } from "../bus/wire";
 import { ServerWall } from "../daily/clock";
 import { CLOCKS_AGREE_MS } from "./client";
-import { NUM_KEYS, REST_KEYS, ROOT_KEYS } from "../player/poseKeys";
+import { NUM_KEYS, REST_KEYS, ROOT_KEYS, STEP_KEYS } from "../player/poseKeys";
 import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
@@ -23,6 +23,7 @@ import {
   gaitAir,
   gaitReset,
   gaitTrack,
+  type Gait,
   jumpPose,
   idlePose,
   locoPose,
@@ -45,6 +46,7 @@ import { sledFromWire } from "../sledhill/wire";
 import { emoteFromBits, isEmoting, remoteEmote, toolInHand } from "../player/emotes";
 import { holdLoad, holdTool, loadOfEmote, loadPose } from "../player/loadPose";
 import { riseAcross, riseAhead } from "../npc/skiFeet";
+import { SkiSlope, type Flight } from "../npc/skiSlope";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
@@ -52,7 +54,8 @@ import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId }
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "../player/ridePose";
 import { CAR_LIFT, leanWith, seatAt, type Seated, seatUpOf } from "../player/vehicleSeat";
 import type { VehicleKind } from "../sim/driveTypes";
-import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth";
+import type { FlightAt } from "../npc/body/steps";
+import { SinkSmoother, skiSinkAt, snowSinkAt, wadeAt } from "../fx/snowDepth";
 import { benchPose, cabinRidePose } from "../player/sit";
 import { remoteFightPose } from "../combat/remotePose";
 import { feetDrop } from "../world/drawnRoofs";
@@ -439,6 +442,9 @@ export class RemotePlayer {
   private tuck = 0;
   private skid = 0;
   private gt = newGait(Math.random() * 6);
+  get walkGait(): Gait {
+    return this.gt;
+  }
   private gY = NaN;
   private gVy = 0;
   private prevMode = "";
@@ -451,6 +457,10 @@ export class RemotePlayer {
   private lastYaw = 0;
   private velX = 0;
   private velZ = 0;
+  private velY = 0;
+  private lastY = NaN;
+  private readonly slope = new SkiSlope();
+  private readonly flight: Flight = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0 };
   heardWithin(serverNow: number, ms: number): boolean {
     const last = this.samples[this.samples.length - 1];
     return !!last && serverNow - last.t < ms;
@@ -644,6 +654,7 @@ export class RemotePlayer {
       out.yaw = lerpAngle(a.yaw, b.yaw, k);
       out.speed = a.speed + (b.speed - a.speed) * k;
       out.steer = a.steer + (b.steer - a.steer) * k;
+      if (a.mode === "ski" && b.mode === "ski") out.flags &= b.flags | ~F.grounded;
     } else if (i > 0 && t > a.t && (a.mode === "ski" || a.mode === "drive" || a.mode === "lift")) {
       const p = S[i - 1];
       const dt = Math.max(1, a.t - p.t);
@@ -712,6 +723,10 @@ export class RemotePlayer {
       else if (y !== s.y && s.y > gb + 0.3) this.aloft ||= onTopOfSomething(world, s.x, s.y, s.z) || !!remoteFooting.onVehicle?.(s.x, s.y, s.z);
       if (this.aloft) y = s.y;
     } else if (s.mode !== "ski") this.aloft = false;
+    else if (s.veh === 0) {
+      const g = world.heightAt(s.x, s.z);
+      if (s.y > g - 0.6) y = Math.max(s.y, g);
+    }
     return s.veh === 0 ? y - feetDrop(s.mode, s.x, y, s.z) : y;
   }
 
@@ -729,7 +744,9 @@ export class RemotePlayer {
         const kv = 1 - Math.exp(-10 * dt);
         this.velX += (jx / dt - this.velX) * kv;
         this.velZ += (jz / dt - this.velZ) * kv;
-      } else this.velX = this.velZ = 0;
+        if (Number.isFinite(this.lastY)) this.velY += ((s.y - this.lastY) / dt - this.velY) * kv;
+      } else this.velX = this.velY = this.velZ = 0;
+      this.lastY = s.y;
       this.lastX = s.x;
       this.lastZ = s.z;
     }
@@ -759,6 +776,7 @@ export class RemotePlayer {
       gaitReset(this.gt);
       this.gY = NaN;
     }
+    if (mode !== "ski") this.slope.onSnow(0, 0);
     if (mode === "walk") this.poseWalk(fr);
     else if (mode === "ski" && flags & F.seated) {
       buttPose(tp, s.speed, s.steer, time);
@@ -783,7 +801,7 @@ export class RemotePlayer {
   private poseWalk(fr: UpdFrame): void {
     const { s, flags, time, dt, y, grounded, drunk, hasSkis } = fr;
     const tp = this.target;
-    const soft = Math.max(0, (snowSoftness(s.x, s.z) - 0.45) / 0.5);
+    const soft = wadeAt(s.x, s.z);
     gaitTrack(this.gt, s.x, s.z, s.yaw, dt, soft, Number.isFinite(s.speed) ? s.speed + 1 : 12, y);
     locoPose(tp, this.gt, time, drunk > 0.4 ? 3 : 5, this.seed);
     if (dt > 0 && Number.isFinite(this.gY)) this.gVy += ((y - this.gY) / dt - this.gVy) * (1 - Math.exp(-14 * dt));
@@ -799,12 +817,10 @@ export class RemotePlayer {
   }
 
   private poseCrossCountry(fr: UpdFrame): void {
-    const { s, flags, time, dt, world, drunk } = fr;
+    const { s, flags, time, dt, drunk } = fr;
     const xw = xcFromWire(s.vcol)!;
     const an = (this.xcAnim ??= newXcAnim());
-    const fx = -Math.sin(s.yaw),
-      fz = -Math.cos(s.yaw);
-    const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
+    this.trackSlope(fr);
     const tech = flags & F.plough ? 6 : flags & F.tuck ? 5 : xw.tech;
     xcPose(
       this.target,
@@ -813,7 +829,7 @@ export class RemotePlayer {
         tech,
         phase: xcAdvance(an, tech, xw.period, dt),
         lean: this.lean * 0.6,
-        slopePitch: pitch,
+        slopePitch: this.slope.ahead,
         speed: s.speed,
         time,
         seed: this.seed,
@@ -826,11 +842,29 @@ export class RemotePlayer {
     fr.rate = 40;
   }
 
+  private trackSlope(fr: UpdFrame): void {
+    const { s, y, dt, world, grounded } = fr;
+    const { flight, slope } = this;
+    if (grounded) {
+      slope.onSnow(riseAhead(world.heightAt, s.x, s.z, s.yaw), riseAcross(world.heightAt, s.x, s.z, s.yaw));
+      return;
+    }
+    if (flight.x === s.x && flight.y === y && flight.z === s.z) return;
+    flight.x = s.x;
+    flight.y = y;
+    flight.z = s.z;
+    flight.vx = this.velX;
+    flight.vy = this.velY;
+    flight.vz = this.velZ;
+    flight.yaw = s.yaw;
+    slope.inAir(world.heightAt, flight, dt);
+  }
+
   private poseSki(fr: UpdFrame): void {
-    const { s, flags, time, dt, world, grounded, drunk } = fr;
+    const { s, flags, time, dt, grounded, drunk } = fr;
     const tp = this.target;
-    const pitch = riseAhead(world.heightAt, s.x, s.z, s.yaw);
-    const across = riseAcross(world.heightAt, s.x, s.z, s.yaw);
+    this.trackSlope(fr);
+    const { ahead: pitch, across } = this.slope;
     if (flags & F.board)
       boardPose(tp, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, pitch, time, this.seed, this.tuck, s.speed, across, this.skid * BOARD_SKID_YAW);
     else skiPose(tp, -this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed, s.speed, across);
@@ -873,13 +907,13 @@ export class RemotePlayer {
     const { s, mode, time, drunk, rideKind } = fr;
     const tp = this.target;
     if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "snowmobile") {
-      sledRidePose(tp, { role: 0, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
+      sledRidePose(tp, time, this.seed, 0, this.look.scale, s.speed, 0, this.look.bulk);
       fr.rate = 14;
     } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "kicksled") {
       kickSledPose(tp, s.speed, time, this.look.scale, this.look.bulk);
       fr.rate = 10;
     } else if (mode === "ride" && rideKind === "snowmobile") {
-      sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
+      sledRidePose(tp, time, this.seed, 1, this.look.scale, s.speed, 0, this.look.bulk);
       fr.rate = 14;
     } else if (mode === "drive") {
       carRidePose(tp, time, this.seed, 0, this.look.scale, VEHICLES[s.veh - 1] ?? null, this.look.bulk);
@@ -1087,6 +1121,7 @@ export class RemotePlayer {
     const cur = this.pose;
     const a = fr.snap ? 1 : 1 - Math.exp(-fr.rate * fr.dt);
     for (const key of NUM_KEYS) cur[key] += (tp[key] - cur[key]) * a;
+    for (const key of STEP_KEYS) cur[key] = tp[key];
     if (fr.fallen) for (const key of ROOT_KEYS) cur[key] = tp[key];
     swapFooting(cur, tp);
     this.pose.skis = tp.skis;
@@ -1344,6 +1379,10 @@ export class RemotePlayers {
     this.root.add(this.batch.group);
     this.batch.groundAt = (x, z) => this.world.heightAt(x, z);
     scene.add(this.root);
+  }
+
+  set flightAt(at: FlightAt | null) {
+    this.batch.flightAt = at;
   }
 
   add(id: number, nick: string, look: WireLook): RemotePlayer {

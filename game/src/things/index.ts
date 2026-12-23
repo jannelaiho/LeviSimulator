@@ -603,12 +603,7 @@ export class ThingsGlue {
       () => "Peek into the kota",
       (s, q) => {
         const h = heatNear(q.x, q.z, 1, ["kota"]);
-        o.toast(
-          h && burningAt(h, hourOfDay(s))
-            ? "A fire and three silent Finns. Stand close to the walls: they're warm."
-            : "Dark. The fire gets lit in the evening.",
-          "info",
-        );
+        o.toast(h && burningAt(h, hourOfDay(s)) ? "A fire. Stand close to the walls: they're warm." : "Dark. The fire gets lit in the evening.", "info");
       },
       2.5,
     );

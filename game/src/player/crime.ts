@@ -120,7 +120,7 @@ interface BarOrder {
 const BAR_DRINKS: BarOrder[] = [
   { n: "Beer", calls: ["Yks iso olut!", "Kalja, kiitos!", "One big beer, please!"] },
   { n: "Lonkero", calls: ["Lonkero!", "Yks lonkku!", "The grapefruit gin thing!"] },
-  { n: "Kossu shot", calls: ["Kossu!", "Yks paukku kossua!", "The clear Finnish shot!"] },
+  { n: "Kossu shot", calls: ["Kossu!", "Yks paukku kossua!", "The clear shot!"] },
   { n: "Salmari shot", calls: ["Salmari!", "The black salty one!", "Salmiakkiviinaa, kiitos!"] },
   { n: "Hot glögi", calls: ["Glögiä!", "Something hot with raisins!", "Lämmin glögi!"] },
   { n: "Pear cider", calls: ["Päärynäsiideri!", "Siideri, kiitos!", "The pear one!"] },
@@ -863,7 +863,7 @@ export class CrimeGlue implements StrikeHooks {
           amount: pay,
           key: d.key,
           respawn: 360,
-          text: `€${pay} and a "Kiitos." That's a lot of words for a Finn.`,
+          text: `€${pay} and a "Kiitos."`,
         });
         audio.play("cash", null, { gain: 0.6 });
       }
@@ -1002,10 +1002,10 @@ export class CrimeGlue implements StrikeHooks {
       sh.tips += tip;
       sh.good++;
       audio.play("gulp", null, { gain: 0.5 });
-      this.o.hooks.toast(fast ? `Lightning service! +€${tip} tip.` : `A Finnish nod. +€${tip} tip.`, "good");
+      this.o.hooks.toast(fast ? `Lightning service! +€${tip} tip.` : `A nod. +€${tip} tip.`, "good");
     } else {
       audio.play("glass", null, { gain: 0.5 });
-      this.o.hooks.toast(`They wanted a ${sh.order.n}. They drink it anyway, staring at you in Finnish.`, "bad");
+      this.o.hooks.toast(`They wanted a ${sh.order.n}. They drink it anyway, staring at you.`, "bad");
     }
     sh.left--;
     if (sh.left > 0) return this.nextOrder();

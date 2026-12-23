@@ -11,11 +11,13 @@ export { treesShown } from "./src/season/mount.ts";
 export { marketLoop } from "./src/season/marketLoop.ts";
 export { marketSolids } from "./src/season/marketSolids.ts";
 export { Rng } from "./src/npc/rng.ts";
-export { watcherPlaces } from "./src/events/watchers.ts";
+export { settleWatchers, watcherPlaces } from "./src/events/watchers.ts";
 export { MARKET_SOLIDS } from "./src/season/marketSolids.ts";
 export { elfStep, ELF_MPS } from "./src/season/elfWalk.ts";
 export { Path } from "./src/events/path.ts";
 export { setThinSolids } from "./src/world/thinSolids.ts";
+export { touchesSolid } from "./src/world/standingRoom.ts";
+export { crowdPlaces } from "./src/season/newYear.ts";
 export { signSpot, signViewLast, showSites } from "./src/season/newYear.ts";
 export { thinPoles } from "./src/world/thinSolids.ts";
 export { findPitch } from "./src/minigames/molkkyPitch.ts";
@@ -179,38 +181,85 @@ const front = ([x, z, yaw]) => [x + Math.sin(yaw) * 1.6, z + Math.cos(yaw) * 1.6
 ok(![stand, ...stalls].some((p) => stops(front(p))), "there is room to stand in front of every counter");
 
 const WATCHERS = 16;
-const ring = (crowd) => {
-  const out = [];
-  M.watcherPlaces(crowd, WATCHERS, ...places.square, 9, world.placement.obstacleNear, out);
-  return out;
-};
-const watchers = (night) => {
+const RING = { cx: places.square[0], cz: places.square[1], rIn: 9, rOut: 20 };
+const solid = (x, z, r) => M.touchesSolid(world, x, z, r);
+const ring = (crowd, isSolid = solid) => M.watcherPlaces(crowd, WATCHERS, RING, isSolid);
+const crowdOf = (night) => {
   const r = new M.Rng(night + 1);
-  return ring(Array.from({ length: WATCHERS }, () => ({ seed: r.next() * 100 }))).map((p) => [p.x, p.z]);
+  return Array.from({ length: WATCHERS }, () => ({ seed: r.next() * 100 }));
 };
-const nights = Array.from({ length: 200 }, (_, n) => n);
-const withMarket = nights.map(watchers);
-ok(!withMarket.flat().some((p) => stops(p)), "no fireworks watcher stands in a stall, a tree or the fireworks hut");
-M.setThinSolids(M.MARKET_SOLIDS, []);
-const bare = nights.map(watchers);
-const alone = ring(new Array(WATCHERS).fill({ seed: 42.5 }))[3];
-ok(alone.ang === (3 / WATCHERS) * Math.PI * 2 + 42.5, "with nothing up a watcher keeps their own place on the ring");
-putUp(true, true);
-const inTheWay = bare.flat().filter((p) => stops(p)).length;
-const moved = bare.flat().filter((p, i) => far(p, withMarket.flat()[i]) > 0.01);
-ok(inTheWay > 100, `without the market some would stand there (${inTheWay} of ${bare.flat().length})`);
+const nights = Array.from({ length: 200 }, (_, n) => crowdOf(n));
+const bare = nights.map((c) => ring(c, () => false));
+const settled = nights.map((c) => ring(c));
+const at = (p) => [p.x, p.z];
+const inSolid = (p) => solid(p.x, p.z, 0.38);
+const meets = (p, isSolid) => {
+  const n = Math.ceil(far([p.fromX, p.fromZ], at(p)) / 0.25);
+  return Array.from({ length: n }, (_, i) => i / n).some((k) => isSolid([p.fromX + (p.x - p.fromX) * k, p.fromZ + (p.z - p.fromZ) * k]));
+};
 ok(
-  moved.every((p) => [stand, ...stalls, ...trees].some((s) => far(p, s) < 2.6)),
-  `only those in the way move along the ring (${moved.length})`,
+  settled.every((night) => night.length === WATCHERS),
+  "every watcher has a place",
 );
+ok(bare.flat().filter(inSolid).length > 300, `on an empty ring many would stand in something (${bare.flat().filter(inSolid).length} of ${bare.flat().length})`);
+ok(!settled.flat().some(inSolid), `no fireworks watcher stands in a stall, a tree, a fire or the ice bar (${settled.flat().filter(inSolid).length})`);
+const moved = (p, o) => far(at(p), at(o)) > 0.01;
+const hemmedIn = settled.flat().filter((p, i) => moved(p, bare.flat()[i]) && !solid(bare.flat()[i].x, bare.flat()[i].z, 0.45)).length;
+ok(hemmedIn < 10, `only those in something, or with no way in, move along the ring (${hemmedIn} with no way in)`);
 ok(
-  withMarket.flat().every((p, i) => far(p, bare.flat()[i]) < 0.01 || !q.collide(new M.WorldVector3(p[0], 0, p[1]), 0.38)),
-  "none of them moves into a bench, a fire or the ice bar",
-);
-ok(
-  withMarket.every((night, n) => night.every((p, i) => far(p, bare[n][i]) < 0.01 || night.every((o, j) => i === j || far(p, o) > 0.75))),
+  settled.every((night, n) => night.every((p, i) => !moved(p, bare[n][i]) || night.every((o, j) => i === j || far(at(p), at(o)) > 0.75))),
   "none of them moves into another watcher",
 );
+const viaStall = settled.flat().filter((p) => meets(p, (w) => stops(w))).length;
+const viaSolid = settled.flat().filter((p) => meets(p, ([x, z]) => solid(x, z, 0.25))).length;
+ok(viaStall === 0, `nobody walks in through a stall, a tree or the fireworks hut (${viaStall})`);
+ok(viaSolid === 0, `nor through anything else (${viaSolid})`);
+
+{
+  const show = nights[0].map(({ seed }) => ({ seed }));
+  const own = bare[0].find((p) => !inSolid(p));
+  let asked = 0;
+  let propUp = false;
+  const withProp = (x, z, r) => {
+    asked++;
+    return solid(x, z, r) || (propUp && far([x, z], at(own)) < 0.8 + r);
+  };
+  const market = [];
+  const frame = (k, m = market) => M.settleWatchers(show, k, WATCHERS, ...places.square, RING.rIn, RING.rOut, m, withProp);
+  const spots = (k) => show.slice(0, k).map((w) => at(w.watching.place).join());
+  frame(10);
+  propUp = true;
+  frame(10);
+  ok(!show.slice(0, 10).some((w) => inSolid(w.watching.place) || withProp(...at(w.watching.place), 0.38)), "nobody stands in what the show itself puts up");
+  const ten = spots(10);
+  asked = 0;
+  frame(10);
+  ok(asked === 0 && spots(10).join() === ten.join(), "their places are worked out once");
+  frame(WATCHERS);
+  ok(spots(10).join() === ten.join() && !show.some((w) => inSolid(w.watching.place)), "those who join later leave the others where they stand");
+  const crowds = nights.map((c) => c.map(({ seed }) => ({ seed })));
+  const settle = (crowd, k) => M.settleWatchers(crowd, k, WATCHERS, ...places.square, RING.rIn, RING.rOut, market, solid);
+  for (const crowd of crowds) for (const k of [10, 10, WATCHERS]) settle(crowd, k);
+  ok(
+    crowds.every((c) => c.slice(10).every((w) => c.slice(0, 10).every((o) => far(at(w.watching.place), at(o.watching.place)) > 0.75))),
+    "nor stand inside them",
+  );
+  frame(10);
+  asked = 0;
+  frame(WATCHERS);
+  ok(asked === 0, "and keep their own place when they come back");
+  frame(WATCHERS, [1]);
+  ok(asked > 0, "all are placed again when the market changes");
+}
+
+for (const [when, withStalls, withTrees] of [
+  ["with the market up", true, true],
+  ["with the stalls put away", false, true],
+]) {
+  putUp(withStalls, withTrees);
+  const crowd = M.crowdPlaces(places.square, solid);
+  ok(crowd.length === 30 && !crowd.some(inSolid), `nobody in the New Year crowd stands in a fire, the ice bar or a tree ${when}`);
+}
 putUp(false, false);
 ok(stops(stand) && ![...stalls, ...trees].some((p) => stops(p)), "stalls and trees that are put away stop nobody");
 

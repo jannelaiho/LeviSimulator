@@ -33,8 +33,10 @@ import {
   swapFooting,
   type Gait,
 } from "../npc/anim";
-import { snowSoftness } from "../fx/snowDepth";
+import type { FlightAt } from "../npc/body/steps";
+import { wadeAt } from "../fx/snowDepth";
 import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim";
+import { SkiSlope } from "../npc/skiSlope";
 import { bareLook, playerLook } from "../npc/look";
 import { playerShirt, shirtLook } from "../npc/shirt";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
@@ -42,7 +44,7 @@ import { downGetUp } from "../sim/fall";
 import { jumpLevel } from "../sim/jumpCharge";
 import { buskPose, peePose } from "./emotes";
 import { benchPose, cabinRidePose } from "./sit";
-import { NUM_KEYS, REST_KEYS, ROOT_KEYS } from "./poseKeys";
+import { NUM_KEYS, REST_KEYS, ROOT_KEYS, STEP_KEYS } from "./poseKeys";
 import { carRidePose, kickSledPose, sledRidePose, towPose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
 import type { Settle } from "./settle";
@@ -86,12 +88,18 @@ export class Avatar {
   private absorbT = 9;
   private gt: Gait = newGait();
   heightAt: ((x: number, z: number) => number) | null = null;
+  set flightAt(at: FlightAt | null) {
+    this.batch.flightAt = at;
+  }
   gearOff = false;
   skisAway = false;
   board = false;
   private skid = 0;
   /** the rise of the snow to the right, radians */
   across = 0;
+  /** what the skis are laid on, which in a jump is not the snow below */
+  readonly slope = new SkiSlope();
+  paused = false;
   rollFor = 0.45;
   private chair = seatedChair();
   private tows = { tbar: heldTow("tbar"), platter: heldTow("platter") };
@@ -201,6 +209,8 @@ export class Avatar {
     this.trackMotion(p, st, mode, previousMode, dt);
     const fallen = this.fallFrame(p, dt, trickQ);
     if (!fallen) this.lastYaw = p.yaw;
+    if (mode === "ski" && !p.grounded && this.heightAt) this.slope.inAir(this.heightAt, p, this.paused ? 0 : dt);
+    else this.slope.onSnow(slopePitch, this.across);
 
     const t = this.target;
     this.chair.visible = liftType === "chair_lift";
@@ -209,7 +219,7 @@ export class Avatar {
     this.tows.tbar.visible = tow === "tbar";
     this.tows.platter.visible = tow === "platter";
     if (mode !== "walk") gaitReset(this.gt);
-    let rate = this.modePose(t, p, st, mode, liftType, drunk, fallen, slopePitch, dt, time);
+    let rate = this.modePose(t, p, st, mode, liftType, drunk, fallen, this.slope.ahead, dt, time);
     this.loadCode = 0;
     const h = this.hold;
     rate = this.holdPose(t, p, mode, time, rate);
@@ -266,6 +276,7 @@ export class Avatar {
     const tgt = t;
     const a = snap ? 1 : 1 - Math.exp(-rate * dt);
     for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
+    for (const key of STEP_KEYS) cur[key] = tgt[key];
     const free = cur as RestPose;
     const freeTarget = tgt as RestPose;
     for (const key of REST_KEYS) free[key] = (free[key] ?? 0) + ((freeTarget[key] ?? 0) - (free[key] ?? 0)) * a;
@@ -367,10 +378,10 @@ export class Avatar {
           0.3,
           this.tuckAmt,
           p.speed,
-          this.across,
+          this.slope.across,
           this.skid * BOARD_SKID_YAW,
         );
-      else skiPose(t, -this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3, p.speed, this.across);
+      else skiPose(t, -this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3, p.speed, this.slope.across);
       if (!this.board && p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
       if (!p.grounded) airPose(t, p.airTime, time, p.vy);
       this.grabAmt += ((p.trick?.grabbing && !p.grounded ? 1 : 0) - this.grabAmt) * (1 - Math.exp(-14 * dt));
@@ -401,7 +412,7 @@ export class Avatar {
       kickSledPose(t, this.rideSpeed || p.speed, time, this.look.scale, this.look.bulk);
       rate = 10;
     } else if (mode === "drive") {
-      sledRidePose(t, { role: this.rideRole, scale: this.look.scale, bulk: this.look.bulk, speed: this.rideSpeed, steer: this.rideSteer, time });
+      sledRidePose(t, time, 0, this.rideRole, this.look.scale, this.rideSpeed, this.rideSteer, this.look.bulk);
       rate = 14;
     } else {
       idlePose(t, time, 5, 0);
@@ -596,6 +607,10 @@ export class Avatar {
     return true;
   }
 
+  get walkGait(): Gait {
+    return this.gt;
+  }
+
   get stepPhase(): number {
     return this.gt.phase;
   }
@@ -603,7 +618,7 @@ export class Avatar {
   private gait(p: PlayerState, dt: number): void {
     if (dt <= 0) return;
     // 120 / 144 Hz display the sim steps 0 or 1 times per frame, which made the stride phase stutter and feet slide
-    const soft = Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5, p.wade ?? 0);
+    const soft = Math.max(wadeAt(p.x, p.z), p.wade ?? 0);
     gaitTrack(
       this.gt,
       this.root.position.x,

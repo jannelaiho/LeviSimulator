@@ -1,4 +1,5 @@
 import { defineFeature } from "../features/context";
+import type { FlightAt } from "../npc/body/steps";
 import { wallsOf } from "../npc/walls";
 import type { SimState } from "../sim";
 import { CK, type ClimbShape } from "../sim/climbShape";
@@ -24,6 +25,7 @@ declare module "../features/context" {
 }
 
 export default defineFeature("roofStairs", {
+  after: ["net"],
   mount(ctx) {
     const w = ctx.world;
     const plan = planRoofAccess(w.features.buildings, w.features.venues, w.roofs, worldProbes(w), w.windows);
@@ -37,6 +39,9 @@ export default defineFeature("roofStairs", {
     w.root.add(view.group);
     ctx.onFrame("sky", () => view.update(ctx.camera));
     ctx.onDispose(() => view.dispose());
+    const flightAt: FlightAt = (x, y, z) => solids.flightAt(x, y, z);
+    ctx.avatar.flightAt = flightAt;
+    ctx.get("net").remotes.flightAt = flightAt;
 
     // "Space climb the ladder" at a ladder's foot, a few seconds each time you come to one
     const near: ClimbShape[] = [];

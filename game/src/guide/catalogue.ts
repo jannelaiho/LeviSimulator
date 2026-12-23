@@ -186,7 +186,7 @@ export const ENTRIES: GuideEntry[] = [
     group: "slopes",
     icon: "🎿",
     name: "Cross-country (latu)",
-    pitch: "The Finnish way to suffer outdoors.",
+    pitch: "Uphill as well.",
     price: "XC skis €20–22",
     how: "Hold W to ski · Space double-pole",
     at: (c) => {
@@ -377,7 +377,7 @@ export const ENTRIES: GuideEntry[] = [
     group: "wild",
     icon: "🧗",
     name: "Climbing",
-    pitch: "Rocks, walls, other people's balconies. Finnish law is unclear.",
+    pitch: "Rocks, walls, other people's balconies.",
     how: "Space next to a wall or rock · W pull up · S let go",
   },
   {
@@ -409,10 +409,10 @@ export const ENTRIES: GuideEntry[] = [
     group: "village",
     icon: "♨",
     name: "Sauna + avanto",
-    pitch: "Sit in the heat, then jump through a hole in the ice. Repeat until Finnish.",
+    pitch: "Sit in the heat, then jump through a hole in the ice.",
     at: (c) => (c.places?.sauna ? pt(c.places.sauna.door) : venue(c.world, /./, "sauna")),
     done: (c) => c.ach("sauna") || c.ach("avanto"),
-    tip: (c, d) => `The public sauna is ${d}. Free heat, mandatory silence.`,
+    tip: (c, d) => `The public sauna is ${d}. Free heat.`,
   },
   {
     id: "molkky",

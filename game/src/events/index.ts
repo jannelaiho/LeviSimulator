@@ -82,7 +82,10 @@ import { escapeHtml } from "../ui/hud";
 import { raceActions } from "./raceActions";
 import { nightNow } from "../render/weather";
 import { smooth01 } from "../math.ts";
-import { type WatcherPlace, watcherPlaces } from "./watchers";
+import { settleWatchers } from "./watchers";
+import { MARKET_SOLIDS } from "../season/marketSolids";
+import { touchesSolid } from "../world/standingRoom";
+import { solidsOf } from "../world/thinSolids";
 
 export { eventMarkers, drawEventMarkers } from "./markers";
 
@@ -174,7 +177,6 @@ const ENGAGE = 16;
 const ACTORS_ONLY = new Set(["live", "polttarit", "celeb", "karaoke"]);
 const TORCH_AT = { x: 0, y: 0, z: 0 };
 const watchers: Actor[] = [];
-const watchersAt: WatcherPlace[] = [];
 const _frustum = new THREE.Frustum();
 const _pv = new THREE.Matrix4();
 const _sph = new THREE.Sphere();
@@ -1045,7 +1047,7 @@ export class EventSystem {
     this.say(onTouch(lines[Math.abs(h + k) % lines.length]), x, y, z);
   }
 
-  private readonly inTheWay = (x: number, z: number, r: number): boolean => this.o.world.placement?.obstacleNear(x, z, r) ?? false;
+  private readonly solid = (x: number, z: number, r: number): boolean => touchesSolid(this.o.world, x, z, r);
 
   private spectators(
     key: string,
@@ -1061,16 +1063,16 @@ export class EventSystem {
     role: Role = "tourist",
     tweak?: (l: Look, r: Rng) => void,
   ): void {
+    if (this.actors.ghost) return;
     const w = this.o.world;
     const k = Math.round(n * (0.6 + 0.4 * Math.min(1, (this.o.npcs as { stats(): { budget: number } }).stats?.().budget ?? 1)));
     for (let i = 0; i < k; i++) watchers[i] = this.actors.get(`${key}:c${i}`, i % 5 === 4 ? "ski" : outfit, role, tweak);
-    watcherPlaces(watchers, k, cx, cz, rIn, this.inTheWay, watchersAt);
+    settleWatchers(watchers, k, n, cx, cz, rIn, rOut, solidsOf(MARKET_SOLIDS), this.solid);
     for (let i = 0; i < k; i++) {
       const a = watchers[i];
-      const { ang, x: tx, z: tz } = watchersAt[i];
-      const sx = cx + Math.cos(ang + 0.3) * rOut,
-        sz = cz + Math.sin(ang + 0.3) * rOut;
-      const arrive = 2 + (i % 7) * 0.8;
+      const { x: tx, z: tz, fromX: sx, fromZ: sz } = a.watching!.place;
+      const wayRound = Math.max(1, Math.hypot(tx - sx, tz - sz) / rOut);
+      const arrive = (2 + (i % 7) * 0.8) * wayRound;
       const f = smooth01(age / arrive);
       const x = sx + (tx - sx) * f,
         z = sz + (tz - sz) * f;

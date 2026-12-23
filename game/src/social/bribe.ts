@@ -40,7 +40,6 @@ export interface BribeOut {
 
 const REFUSED = [
   'The officer writes for a long time. "Lahjonnan yritys." (Attempted bribery.)',
-  '"We have a long word for this in Finland. It is on your fine now."',
   '"Was that a…" "It was." More paperwork. For you.',
   '"Put that away. Slowly." He photographs it for the report.',
 ];

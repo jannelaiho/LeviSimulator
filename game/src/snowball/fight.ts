@@ -765,7 +765,7 @@ export class Fight {
         : `Lumisota at ${m.spot.name}: Team ${TEAM_NAMES[a > b ? 0 : 1]} wins ${Math.max(a, b)}–${Math.min(a, b)}!`;
     const me = this.o.me();
     const close = !!me && Math.hypot(me.x - m.spot.x, me.z - m.spot.z) < 80;
-    const myTeam = this.teamOf(m, this.o.selfId(), now);
+    const myTeam = this.joined === m.key ? this.teamOf(m, this.o.selfId(), now) : -1;
     if (myTeam >= 0) this.onResult?.(m, a !== b && (a > b ? 0 : 1) === myTeam, a === b, m.hits.get(this.o.selfId()) ?? 0);
     else if (close) this.onLine?.(`🏆 ${line}`, "info");
   }

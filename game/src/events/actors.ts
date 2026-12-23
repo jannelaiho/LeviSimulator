@@ -5,6 +5,7 @@ import { makeLook, type Outfit } from "../npc/look";
 import { HELD_TORCH, newPose, torchTip, type HandPose, type Look, type Pose } from "../npc/rig";
 import { Rng } from "../npc/rng";
 import type { Role } from "../npc/talk";
+import type { WatcherPlace } from "./watchers";
 import { OUT as WALL, wallsOf } from "../npc/walls"; // actors never stand / walk inside a building
 
 export type Act = "idle" | "walk" | "ski" | "sit" | "cheer" | "point" | "dance" | "shovel" | "torch" | "phone" | "wave" | "lie" | "hurt" | "kneel" | "ride";
@@ -30,6 +31,8 @@ export interface Actor extends Body {
   lx?: number;
   lz?: number;
   gsp?: number;
+  /** their place at a show, one of `of` people, chosen with this `market` standing */
+  watching?: { place: WatcherPlace; of: number; market: readonly number[] | undefined };
   /** how far the vehicle under a rider points up the slope */
   pitch?: number;
   /** where the torch burns, from the feet */

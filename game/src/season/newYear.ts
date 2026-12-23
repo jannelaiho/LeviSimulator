@@ -1,5 +1,6 @@
 import { TIME_SCALE } from "../sim/timeScale";
 import { hash01 } from "../npc/rng";
+import { type Solid, type Stand, standClear } from "../events/watchers";
 import type { BurstKind, Launch } from "./fireworks";
 
 type Pt = [number, number];
@@ -13,6 +14,8 @@ const COUNT_S = 10;
 const SIGN_BEFORE_MIN = 30;
 const SIGN_AFTER_MIN = 30;
 const CROWD = 30;
+const CROWD_NEAREST_M = 4;
+const CROWD_SPREAD_M = 12;
 const CROWD_FROM_MIN = 60;
 const CROWD_FULL_MIN = 15;
 const CROWD_UNTIL_MIN = 90;
@@ -58,6 +61,16 @@ export function realCrowdSize(toMidMin: number): number {
   const arrive = (REAL_CROWD_FROM_MIN - toMidMin) / REAL_CROWD_MOVES_MIN;
   const leave = (REAL_CROWD_UNTIL_MIN + toMidMin) / REAL_CROWD_MOVES_MIN;
   return Math.round(CROWD * Math.max(0, Math.min(1, arrive, leave)));
+}
+
+export function crowdPlaces([cx, cz]: Pt, solid: Solid): Stand[] {
+  const places = Array.from({ length: CROWD }, (_, i): Stand => {
+    const ang = hash01(i, 1, 9) * Math.PI * 2;
+    const r = CROWD_NEAREST_M + CROWD_SPREAD_M * Math.sqrt(hash01(i, 2, 9));
+    return { ang, r, x: cx + Math.cos(ang) * r, z: cz + Math.sin(ang) * r };
+  });
+  standClear(places, cx, cz, solid);
+  return places;
 }
 
 /** The camera cannot look up further than about 45 degrees, so the shells go up from the slope and not beside the square. */

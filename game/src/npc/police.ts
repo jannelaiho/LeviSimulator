@@ -292,7 +292,6 @@ export class PoliceForce {
   ) {
     this.rng = new Rng(seed);
     this.nav = new GridNav(world, 0.45);
-    vehicles.policeExternal = true;
   }
 
   setOrders(o: PoliceOrders): void {

@@ -153,6 +153,16 @@ for (const timed of [false, true]) {
     run(0.1);
     ok(!e.resting && e.reverbIn.outs.size === 1, "and is awake again when the sound is on");
   }
+  const echoes = () => made.filter((n) => n.kind === "createConvolver").length;
+  let left = 1;
+  while (!e.prepareEcho()) left++;
+  ok(echoes() === 4 && left <= 4, "the echo of every room size is made ahead, one at a time");
+  const [heard] = [...e.convIn.outs];
+  e.setSpace("hall");
+  e.setSpace("out");
+  e.setSpace("room");
+  ok(echoes() === 4, "a door makes no new echo");
+  ok(e.convIn.outs.size === 1 && e.convIn.outs.has(heard) && heard.outs.has(e.pre), "and back in the same kind of room the same one is heard");
 }
 
 console.log(bad ? `FAILED ${bad}` : "PASSED");

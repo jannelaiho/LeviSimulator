@@ -56,6 +56,8 @@ interface Dismount {
 }
 /** Riders are drawn out to this range, so they may only appear / vanish beyond it or off-screen. */
 const FAR = 420;
+/** Further off nobody can be seen getting off at the next frame, so where the carrier is need not be kept. */
+const KEPT_M = FAR + 80;
 const LOOKS = 48;
 const CARRIERS: Partial<Record<string, CarrierKind>> = {
   "lift-carrier-chair": "chair",
@@ -130,22 +132,25 @@ export class LiftRiders {
       if (set.kind === "gondola") continue;
       const a = arr(set);
       const n = set.mesh.count;
-      const up = set.mesh.userData.up as Uint8Array | undefined;
+      const up = set.mesh.userData.up as Uint8Array;
       for (let i = 0; i < n; i++) {
         const x = a[i * 16 + 12],
           y = a[i * 16 + 13],
           z = a[i * 16 + 14];
-        fwd.set(a[i * 16 + 8], 0, a[i * 16 + 10]).normalize();
-        const goingUp = up ? up[i] === 1 : this.world.heightAt(x + fwd.x * 6, z + fwd.z * 6) - this.world.heightAt(x - fwd.x * 6, z - fwd.z * 6) > 0.2;
-        if (!goingUp) {
+        if (up[i] !== 1) {
           if (set.load[i] > 0) this.dismount(c, set, i);
           set.load[i] = -1;
           set.own[i] = null;
           set.away[i] = 0;
           continue;
         }
-        const h = hash01(i, set.kind.length, 31);
+        const dx = x - c.cam.x,
+          dz = z - c.cam.z;
+        const away2 = dx * dx + dz * dz;
+        const kept = away2 <= KEPT_M * KEPT_M;
+        if (kept) fwd.set(a[i * 16 + 8], 0, a[i * 16 + 10]).normalize();
         if (set.load[i] < 0) {
+          const h = hash01(i, set.kind.length, 31);
           const boarded = set.kind === "chair" && this.boarding ? this.boarding.claim(x, y, z) : null;
           if (boarded) {
             set.load[i] = boarded.length;
@@ -159,12 +164,13 @@ export class LiftRiders {
             set.load[i] = busy ? Math.min(4, 1 + Math.floor(hash01(i, 3) * (life > 0.7 ? 4.6 : 3))) : 0;
           } else set.load[i] = h > 0.45 + 0.5 * life ? 0 : set.kind === "tbar" && hash01(i, 9) < 0.6 ? 2 : 1;
         }
+        if (!kept) {
+          set.last[i * 7] = set.last[i * 7 + 2] = 0;
+          continue;
+        }
         this.remember(set, a, i);
         const riders = set.load[i];
-        if (riders <= 0) continue;
-        const dx = x - c.cam.x,
-          dz = z - c.cam.z;
-        if (dx * dx + dz * dz > FAR * FAR) continue;
+        if (riders <= 0 || away2 > FAR * FAR) continue;
         m.fromArray(a, i * 16);
         const yaw = Math.atan2(fwd.x, fwd.z) + Math.PI;
         if (set.kind === "chair") {
@@ -217,9 +223,9 @@ export class LiftRiders {
     for (const set of this.sets) {
       if (set.kind !== "chair") continue;
       const a = set.mesh.instanceMatrix.array;
-      const up = set.mesh.userData.up as Uint8Array | undefined;
+      const up = set.mesh.userData.up as Uint8Array;
       for (let i = 0; i < set.mesh.count; i++) {
-        if (up && up[i] !== 1) continue;
+        if (up[i] !== 1) continue;
         const dx = a[i * 16 + 12] - x;
         const dz = a[i * 16 + 14] - z;
         const along = dx * fx + dz * fz;

@@ -31,7 +31,7 @@ const run = (...at) => {
   const classes = new Set(at);
   const panels = [{ style: { display: "" } }];
   const n = new Notifier({
-    hudRoot: { classList: { contains: (c) => classes.has(c) }, querySelectorAll: () => panels },
+    hudRoot: { classList: { contains: (c) => classes.has(c) }, querySelectorAll: () => panels, style: { setProperty() {}, removeProperty() {} } },
     open() {},
     phoneOpen: () => false,
     covered: () => false,
@@ -147,6 +147,32 @@ const run = (...at) => {
   going = false;
   wait(1);
   ok(!shown.length && n.unread("maps") === 0, "and a banner that waits for something over is never shown");
+}
+
+{
+  const styles = new Map();
+  const root = { ...document.createElement("div"), querySelector: () => null };
+  root.style = { setProperty: (k, v) => styles.set(k, v), removeProperty: (k) => styles.delete(k) };
+  const showOn = (touch) => {
+    document.documentElement = { classList: { contains: (c) => touch && c === "touch" } };
+    document.body.append = root.append;
+    const n = new Notifier({ hudRoot: root, open() {}, phoneOpen: () => false, covered: () => false });
+    Object.assign(n.ban, { offsetTop: 8, offsetHeight: 94, querySelector: () => ({}) });
+    n.show({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } }, 0);
+    return n;
+  };
+  const later = [];
+  const { setTimeout } = globalThis;
+  globalThis.setTimeout = (f) => later.push(f);
+  showOn(false);
+  ok(!styles.size, "on a computer a banner moves no message");
+  const n = showOn(true);
+  ok(styles.get("--ban-b") === "102px", "on a touch screen messages are told where the banner ends");
+  n.hide();
+  ok(styles.has("--ban-b"), "they stay below it while it fades");
+  later.pop()();
+  ok(!styles.size, "and go back up once it is gone");
+  globalThis.setTimeout = setTimeout;
 }
 
 process.exit(failed ? 1 : 0);

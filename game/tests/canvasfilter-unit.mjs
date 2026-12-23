@@ -69,7 +69,7 @@ ok(first[0] === plain() && first[1] === plain(), "the reseedable dice roll like 
 dice.seed(1234);
 ok(dice.next() === first[0], "and start over when seeded again");
 
-const file = photoFile("data:image/png;base64," + Buffer.from([137, 80, 78, 71]).toString("base64"));
+const file = photoFile(new Blob([new Uint8Array([137, 80, 78, 71])]));
 ok(file.type === "image/png" && file.size === 4 && /^greetings-from-levi-\d+\.png$/.test(file.name), "a photo becomes a picture file to share");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

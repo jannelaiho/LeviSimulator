@@ -1,5 +1,6 @@
 import type { Command, SimState } from "../sim";
 import { ladderClimbing } from "../sim/climb";
+import { wantedStars } from "../sim/wanted";
 import { TOUCH } from "../ui/device";
 import { type ActionKind, needsConfirm } from "./actionKind";
 
@@ -36,7 +37,7 @@ export interface ContextAction {
   /** While true, E offers nobody to talk to, give to or rob. */
   mutesPeople?: (s: SimState) => boolean;
   ground?: boolean;
-  /** Not on offer right after another E action, so a second tap never sets it off. */
+  /** Not on offer right after another E action, so a second tap never sets it off. A "theft" by `kind` waits too. */
   afterPause?: boolean;
   at?(s: SimState): { x: number; y?: number; z: number; r?: number } | null;
 }
@@ -82,20 +83,29 @@ const PAUSE_S = 1.5;
 const PAUSE_M = 0.5;
 let pausing = false;
 let lastTouchE = 0;
+let theftFree = false;
+let lastSwing: object | null = null;
 let usedX = 0;
 let usedZ = 0;
 const seconds = (): number => performance.now() / 1000;
-function startPause(a: ContextAction, s: SimState): void {
+/** Changing cars, trying a theft again and "Skis off (then E again for the car)" must not make the next theft wait. */
+function startPause(a: ContextAction, kind: ActionKind | null | undefined, s: SimState): void {
   if ((a.key ?? "E") !== "E" || a.afterPause) return;
   pausing = true;
+  theftFree = s.player.mode === "drive" || kind === "theft" || kind === "skisOff";
   lastTouchE = seconds();
   usedX = s.player.x;
   usedZ = s.player.z;
 }
 function inPause(s: SimState): boolean {
+  const swing = s.brawl?.swing ?? null;
+  if (swing && swing !== lastSwing) pausing = false;
+  lastSwing = swing;
   if (pausing && seconds() - lastTouchE >= PAUSE_S && Math.hypot(s.player.x - usedX, s.player.z - usedZ) >= PAUSE_M) pausing = false;
   return pausing;
 }
+/** Touch asks for a held button instead, and with the police after the player a getaway car cannot wait. */
+const theftWaits = (s: SimState): boolean => !TOUCH && !theftFree && wantedStars(s) === 0;
 
 let pass = 0;
 export const actionPass = (): number => pass;
@@ -110,7 +120,9 @@ export function available(key: ActionKey, s: SimState): Avail[] {
     try {
       const label = a.label(s);
       if (label === null) continue;
-      out.push({ a, label, kind: a.kind?.(s) ?? null, standing: isStanding(a, s) });
+      const kind = a.kind?.(s) ?? null;
+      if (paused && kind === "theft" && theftWaits(s)) continue;
+      out.push({ a, label, kind, standing: isStanding(a, s) });
     } catch (e) {
       console.warn(`action ${a.id}:`, e);
       continue;
@@ -656,10 +668,11 @@ export class ActionKeys {
       this.pending = null;
       if (p.alt && p.altHold && p.alt.hold) {
         this.held = { key: p.key, a: p.alt, only: p.only };
-        startPause(p.alt, s);
+        startPause(p.alt, p.alt.kind?.(s), s);
         return void p.alt.hold.call(p.alt, s, this.commands);
       }
-      startPause(p.alt ?? p.a, s);
+      const does = p.alt ?? p.a;
+      startPause(does, does.kind?.(s), s);
       if (p.alt) return void p.alt.run(s, this.commands);
       this.held = { key: p.key, a: p.a, only: p.only };
       p.hold!.call(p.a, s, this.commands);
@@ -675,13 +688,15 @@ export class ActionKeys {
   }
 
   private runFrom(list: { a: ContextAction }[], s: SimState): boolean {
-    for (const { a } of list)
+    for (const { a } of list) {
+      const kind = a.kind?.(s);
       if (a.run(s, this.commands) !== false) {
         ran = a.id;
         runs++;
-        startPause(a, s);
+        startPause(a, kind, s);
         return true;
       }
+    }
     return false;
   }
 }

@@ -5,6 +5,7 @@ installBrowserStubs();
 const M = await bundleWorld(`
 export { CrimeGlue } from "./src/player/crime.ts";
 export { newState } from "./src/sim/state.ts";
+export { actionById } from "./src/player/actions.ts";
 `);
 
 let bad = 0;
@@ -51,5 +52,9 @@ ok(look([person(1)]) === null, "nor somebody behind you");
 ok(look([person(-1, { y: 2 })]) === null && look([back], { drawn: false }) === null, "nor somebody on another floor or not drawn");
 ok(look([person(-1, { kind: "kid" }), person(-1, { role: "police" })]) === null, "nor a child or the police");
 ok(look([back], { mode: "ski" }) === null, "nor anybody from skis");
+
+M.CrimeGlue.prototype.registerActions.call({});
+for (const id of ["crime:rob", "crime:pickpocket"]) ok(M.actionById(id)?.afterPause === true, `${id} waits after another E action`);
+ok(!M.actionById("crime:fence").afterPause, "the fence does not");
 
 process.exit(bad ? 1 : 0);

@@ -160,16 +160,25 @@ ok(
 );
 const plain = parts(today);
 for (const [name, m] of Object.entries(mine)) {
-  const wash = name === "breath";
+  const wash = name === "breath" || name === "snow cannon";
   ok(
     (wash
       ? keepsMark(m)
       : /\b(dab|puff)\(/.test(m.fragmentShader.split("void main")[1]) && m.fragmentShader.includes(`if (a < ${THINNEST}) discard;`) && marksAir(m)) &&
       m.uniforms.uAirLit === mine.flakes.uniforms.uAirLit,
-    `${name}: painted in the light of the hour, ${wash ? "and the face behind keeps its mark" : "marked as air"}`,
+    `${name}: painted in the light of the hour, ${wash ? "and what stands behind keeps its mark" : "marked as air"}`,
   );
   ok(plain[name].blending === today.THREE.NormalBlending && !plain[name].fragmentShader.includes("uAirLit"), `${name}: today's stay`);
 }
+const filled = (m, zoom) => {
+  const [, born, grows] = /float size = ([\d.]+) \+ life \* ([\d.]+);/.exec(m.vertexShader).map(Number);
+  const most = Number(/float maxPx = ([\d.]+);/.exec(m.vertexShader)[1]);
+  return Array.from({ length: 100 }, (_, i) => Math.min((born + (grows * i) / 100) * zoom, most) ** 2).reduce((a, b) => a + b);
+};
+ok(
+  Array.from({ length: 60 }, (_, i) => 5 * 1.12 ** i).every((zoom) => filled(mine["snow cannon"], zoom) <= filled(plain["snow cannon"], zoom)),
+  "snow cannon: the mist fills no more pixels than today's spray, from afar or beside the fan",
+);
 const compiled = (m, lib) => {
   const { vertexShader, fragmentShader } = T.ShaderLib[lib];
   const shader = { uniforms: {}, vertexShader, fragmentShader };

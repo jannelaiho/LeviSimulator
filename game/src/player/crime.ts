@@ -288,7 +288,7 @@ export class CrimeGlue implements StrikeHooks {
           return this.interact(s);
         },
       });
-    band("crime:rob", PRIORITY.pickUp - 10, ["robNpc", "robPlayer"]);
+    band("crime:rob", PRIORITY.pickUp - 10, ["robNpc", "robPlayer"], { afterPause: true });
     band("crime:pick", PRIORITY.pickUp - 20, ["pick", "ground", "sign", "can"], { minor: true });
     band("crime:fence", PRIORITY.quest - 10, ["fence"]);
     band("crime:pickpocket", PRIORITY.talk + 20, ["pickpocket"], { afterPause: true });

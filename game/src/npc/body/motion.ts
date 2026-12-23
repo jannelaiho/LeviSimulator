@@ -6,6 +6,7 @@ import type { Look } from "../rigTypes";
 import { spring, type Spring } from "./spring";
 import { clamp } from "../../math.ts";
 import { feelGround, newFooting, standOnSlope, type Footing, type GroundAt } from "./footing";
+import type { FlightAt } from "./steps";
 
 export interface Motion {
   pose: Pose;
@@ -82,6 +83,9 @@ export interface Spot {
   y: number;
   z: number;
   yaw: number;
+  /** The stairs somebody stands on, where a place has any. */
+  flightAt?: FlightAt | null;
+  scale?: number;
 }
 
 /** Weight, lag and breath layered on top of a pose, which is left as it was. `time` is in real seconds. */
@@ -114,7 +118,7 @@ export function moved(states: Motions, src: Pose, look: Look, time: number, spot
   const swing = (p.shR - p.shL) * 0.5;
   const lag = dt > 0 ? clamp((swing - s.swing) / Math.max(dt, 0.008), -8, 8) * 0.03 : 0;
   s.swing = swing;
-  if (spot) feelGround(s.footing, spot.groundAt, spot.x, spot.y, spot.z, spot.yaw, dt);
+  if (spot) feelGround(s.footing, spot.groundAt, spot.x, spot.y, spot.z, spot.yaw, dt, spot.flightAt, spot.scale);
   spring(s.trail, s.weight.x * 0.16 - s.roll.x * 0.5, 9, 0.22, dt);
   spring(s.jolt, s.nod.x, 12, 0.25, dt);
   if (!upright) return s;

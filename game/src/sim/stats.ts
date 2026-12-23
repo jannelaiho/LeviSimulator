@@ -189,7 +189,7 @@ export function sleep(s: SimState): void {
     toast(s, "Your head is a drum and someone is playing it. HANGOVER. Water helps.", "drunk");
     s.venueLine = "You wake up face-down. The minibar is suspiciously empty.";
   } else {
-    toast(s, `Day ${day(s)}, 09:00. You wake up fresh as Lappish snow.`, "good");
+    toast(s, `Day ${day(s)}, 09:00. You wake up fresh as new snow.`, "good");
     s.venueLine = "Rested. The bed was a cloud.";
   }
 }

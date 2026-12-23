@@ -36,7 +36,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     cat: "beer",
     intox: 12,
     fun: 2,
-    lines: ["Gin and grapefruit. Finland's national beverage since 1952.", "Lonkero means 'tentacle'.", "Tastes like summer. It is not summer."],
+    lines: ["Gin and grapefruit, since 1952.", "Lonkero means 'tentacle'.", "Tastes like summer. It is not summer."],
   },
   jager: {
     name: "Jägerhirvi shot",
@@ -53,7 +53,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     intox: 15,
     fun: 3,
     warmth: 5,
-    lines: ["Kossu! A Finn nods at you approvingly.", "Clear as a Lapland night.", "Your ancestors felt that."],
+    lines: ["Clear as a cold night.", "Your ancestors felt that."],
   },
   glogi: {
     name: "Hot glögi",
@@ -70,7 +70,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     intox: 14,
     fun: 4,
     lines: [
-      "Black, salty, sweet. Tastes like a Finnish childhood that went wrong.",
+      "Black, salty, sweet. In that order.",
       "Your tongue is now black. You look like a happy reindeer.",
       "The tourists next to you gag. You feel superior.",
     ],
@@ -100,7 +100,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     cat: "shot",
     intox: 12,
     fun: 2,
-    lines: ["Kossu and fizzy water: the Finnish cocktail.", "Bubbles! You raise your pinky.", "Hydrating AND not. Balance."],
+    lines: ["Bubbles! You raise your pinky.", "Hydrating AND not. Balance."],
   },
   cider: {
     name: "Pear cider (päärynäsiideri)",
@@ -134,7 +134,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     cat: "drink",
     intox: 13,
     fun: 3,
-    lines: ["Vermouth-ish, gin-ish, regret-ish.", "€8 of questionable choices.", "Somewhere a Finnish student nods in respect."],
+    lines: ["Vermouth-ish, gin-ish, regret-ish.", "€8 of questionable choices.", "Somewhere a student nods in respect."],
   },
   kuohari: {
     name: "Bottle of kuohari (sparkling, sprayable)",
@@ -168,7 +168,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     intox: 40,
     warmth: 16,
     fun: 6,
-    lines: ["A true Lapland survival tool.", "Your liver files a complaint.", "Empty. You shake it anyway."],
+    lines: ["Your liver files a complaint.", "Empty. You shake it anyway."],
   },
   stew: {
     name: "Sautéed reindeer, mash & lingonberries",
@@ -178,7 +178,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     warmth: 15,
     intox: -5,
     fun: 1,
-    lines: ["Sorry, Rudolph.", "You feel 40% more Lappish.", "A hug from the inside."],
+    lines: ["Sorry, Rudolph.", "A hug from the inside."],
   },
   carrot: {
     name: "Carrot (one, loose)",
@@ -202,7 +202,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 15,
     warmth: 10,
     intox: -3,
-    lines: ["Finns drink the most coffee in the world.", "Cinnamon bun the size of your face."],
+    lines: ["The coffee has been on since six.", "Cinnamon bun the size of your face."],
   },
   liftpass: {
     name: "Lift pass (day)",
@@ -252,7 +252,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 12,
     intox: -2,
     fun: 3,
-    lines: ["It squeaks against your teeth like fresh snow.", "Lapland's answer to crème brûlée.", "Cloudberries: worth the mosquitoes."],
+    lines: ["It squeaks against your teeth like fresh snow.", "Cloudberries: worth the mosquitoes."],
   },
   nieria: {
     name: "Grilled Arctic char, dill potatoes",
@@ -352,7 +352,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 22,
     intox: -2,
     fun: 2,
-    lines: ["A square of oven pancake as thick as a ski boot sole.", "Jam AND cream. The Finnish way of saying 'I love you'."],
+    lines: ["A square of oven pancake as thick as a ski boot sole.", "Jam AND cream."],
   },
   karjalanpiirakka: {
     name: "Karelian pie with egg butter",
@@ -440,7 +440,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     cat: "drink",
     intox: 10,
     fun: 3,
-    lines: ["A Lappish summer in a tiny glass.", "Your grandma's favourite. Now yours.", "Tastes like jam that learned to party."],
+    lines: ["A whole summer in a tiny glass.", "Your grandma's favourite. Now yours.", "Tastes like jam that learned to party."],
   },
   avec: {
     name: "Kahvi avec (coffee + a cognac)",
@@ -467,7 +467,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 25,
     intox: -4,
     fun: 2,
-    lines: ["Heads and all. A Finn nods: you passed.", "Muikku: the popcorn of Finnish lakes.", "Fifty little fish look up at you. You eat them anyway."],
+    lines: ["Heads and all.", "Muikku: popcorn with eyes.", "Fifty little fish look up at you. You eat them anyway."],
   },
   loimulohi: {
     name: "Flame-grilled salmon (loimulohi)",
@@ -494,7 +494,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 32,
     intox: -6,
     fun: 3,
-    lines: ["Osaka meets Kittilä.", "You slurp loudly. In here it's polite. In Finland it's a scandal.", "You'd fight a bear for this bowl."],
+    lines: ["Osaka meets Kittilä.", "You slurp loudly. In here it's polite.", "You'd fight a bear for this bowl."],
   },
   sushi: {
     name: "Arctic sushi (char & salmon)",
@@ -936,12 +936,12 @@ export const VENUE_GREETING: Record<VenueKind | "booth", string> = {
   hotel: "Your room. The bed looks like a cloud.",
   shop: "Fluorescent lights and overpriced hand warmers.",
   rental: "A bored teenager asks your boot size.",
-  sauna: "The hot wooden room. Towel optional (it's Finland).",
+  sauna: "The hot wooden room. Towel optional.",
   booth: "Lift ticket booth. The cashier is wearing three hats.",
 };
 
 export const KARAOKE_SOBER = ["You mumble half of 'Hard Snow Hallelujah' and flee the stage.", "You sing quietly and correctly. Nobody notices."];
-export const KARAOKE_TIPSY = ["Your 'Bohemian Reindeer' gets a polite Finnish nod.", "You nail the high note. A reindeer outside looks up."];
+export const KARAOKE_TIPSY = ["Your 'Bohemian Reindeer' gets one polite nod.", "You nail the high note. A reindeer outside looks up."];
 export const KARAOKE_DRUNK = [
   "You performed 'My Skis Will Go On' with the passion of a sinking ship.",
   "You forgot the words and invented new ones about lingonberries.",
@@ -958,7 +958,7 @@ export const DANCE_LINES = [
 export const SAUNA_LINES = [
   "Löyly hits you like a warm reindeer.",
   "Someone throws a full bucket on the stones. You see the face of god.",
-  "A naked Finn tells you about his snowmobile for 20 minutes.",
+  "A naked man tells you about his snowmobile for 20 minutes.",
 ];
 
 export const PATROL_LINES = [

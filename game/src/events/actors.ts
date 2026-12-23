@@ -6,6 +6,7 @@ import { makeLook, type Outfit } from "../npc/look";
 import { HELD_TORCH, newPose, torchTip, type HandPose, type Look, type Pose } from "../npc/rig";
 import { Rng } from "../npc/rng";
 import type { Role } from "../npc/talk";
+import type { Watcher } from "./watchers";
 import { OUT as WALL, wallsOf } from "../npc/walls"; // actors never stand / walk inside a building
 
 export type Act = "idle" | "walk" | "ski" | "sit" | "cheer" | "point" | "dance" | "shovel" | "torch" | "phone" | "wave" | "lie" | "hurt" | "kneel" | "ride";
@@ -31,6 +32,7 @@ export interface Actor extends Body {
   lx?: number;
   lz?: number;
   gsp?: number;
+  watching?: Watcher["watching"];
   /** how far the vehicle under a rider points up the slope */
   pitch?: number;
   /** where the torch burns, from the feet */

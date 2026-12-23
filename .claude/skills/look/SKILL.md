@@ -13,7 +13,7 @@ measuring frames at each. Use it instead of writing another ad-hoc look script.
 - **Run it through the gate**, always: `sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. On software WebGL (cloud containers) it takes every browser slot, so look runs there wait for each other instead of timing out; with a GPU it takes one.
 - **One browser per script.** Several places are several `--at` stops of one run, not several runs.
 - **A frozen build**, never a hot-reloading dev server and never another checkout's `dist`:
-  `npx vite build --outDir <dir>`, and your own `npx wrangler dev --port <free port> --ip 127.0.0.1 --persist-to <fresh dir> --var FEED_DEBUG:1`
+  `npx vite build --bypass-lock --outDir <dir>`, and your own `npx wrangler dev --port <free port> --ip 127.0.0.1 --persist-to <fresh dir> --var FEED_DEBUG:1`
   in the worktree whose `dist` you built (the e2e skill). Stop it by its process id afterwards.
   To look at the game by hand rather than scripted, `../start-local-env.sh` (at the repo root, run from `game/`) boots the worker and client together.
 - It closes its browser itself. Check that none of yours is left.
@@ -190,7 +190,7 @@ preview silently opens the game at those addresses instead.
 
 ## How people move: use `movement.mjs` first
 
-For walking, running, stopping, turning and slopes, `movement.mjs` runs the game's own simulation steps and draws the
+For walking, running, stopping, turning, slopes and stairs, `movement.mjs` runs the game's own simulation steps and draws the
 player's body on made-up snow, without starting the game: about a second a strip of eight pictures. Nothing has to be built first.
 
 ```sh
@@ -202,7 +202,7 @@ sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --before origin/main
 - It saves one strip a case, with the time and speed over each picture, and `sheet-<style>.jpg` with them all. There is a mark across the snow
   every half metre: a foot that stands must stay beside its mark.
 - Cases (`CASES` in `game/src/debug/movement.ts`; add one there): `walk`, `front`, `run`, `start`, `stop`, `runstop`, `turn`, `runturn`,
-  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stand`.
+  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stairsup`, `stairsdown`, `stand`.
 - After `@`, any of: `keys` (held keys by step, 60 steps a second: `0:W+Shift,90:` runs and lets go after 1.5 s; W, A, S, D, Shift), `ground`
   (`flat`, `up`, `down`, `across`, `stairsup`, `stairsdown`, `bumps`), `deg` (slope, 20), `from`, `every` and `frames` (first step, steps between
   pictures, how many), `angle` (camera: 0 behind, 90 from the right, 180 in front), `dist`, `road=1`, `skis=1` (carried), `drunk` (0 to 100), `gfx`.

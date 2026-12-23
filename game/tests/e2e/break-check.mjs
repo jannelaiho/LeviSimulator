@@ -198,7 +198,7 @@ for (const signal of ["SIGINT", "SIGTERM"])
 let failed = true;
 try {
   console.log(`break-check: building the game as ${RELEASE}`);
-  execFileSync("npx", ["vite", "build", "--outDir", path.join(work, "dist")], {
+  execFileSync("npx", ["vite", "build", "--bypass-lock", "--outDir", path.join(work, "dist")], {
     cwd: game,
     env: { ...process.env, VITE_RELEASE_VERSION: RELEASE },
     stdio: ["ignore", "ignore", "inherit"],

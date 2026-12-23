@@ -132,7 +132,7 @@ let BOUNCER_LOOK: Look | null = null;
 const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   toilet: [
     "A framed photo of a reindeer is watching you. You feel judged.",
-    "The toilet roll is sandpaper-grade. Character-building, a Finn would say.",
+    "The toilet roll is sandpaper-grade.",
     '"Five more minutes!" It has been five more minutes since 23:10.',
     "You flush. The whole building hears it.",
   ],
@@ -146,7 +146,7 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   rack: ["You pick up a ski. It's 190 cm. You are not.", 'A ski with a sticker: "PROPERTY OF THE RENTAL. DO NOT LICK IN THE COLD."'],
   boots: ["Every boot on the wall is either size 38 or 47. There is no in-between.", "Never smell a rental boot."],
   salmiakki: [
-    "Your face folds in on itself like a deck chair. A Finn nods with pride.",
+    "Your face folds in on itself like a deck chair.",
     "Salty liquorice. You'll be tasting it until Tuesday.",
     '"Tulipippuri" extra strong. Your tongue files for divorce.',
   ],
@@ -169,7 +169,7 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
     "You won €0. The fanfare was free.",
   ],
   quiz: [
-    "PUB QUIZ THURSDAY. Q1: how many words do Finns have for slush? A: yes.",
+    "PUB QUIZ THURSDAY. Bring your own pencil.",
     "The beer list is chalked in three handwritings. One of them is clearly drunk.",
     'Last week\'s quiz winners: "Team Hangover". Runner-up: "Team Still Drunk".',
   ],
@@ -1132,7 +1132,7 @@ export class InteriorSystem {
 
   private fridgeMenu(lay: InteriorLayout, kind: InteriorKind): void {
     const H = this.o.hooks;
-    if (kind === "sauna") return H.openCounter(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), 'A sign: "Pay in the box. Finland trusts you."');
+    if (kind === "sauna") return H.openCounter(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), 'A sign: "Pay in the box. Veikko counts it."');
     if (lay.style === "fastfood" || lay.style === "kiosk")
       return H.openCounter(
         lay.name,

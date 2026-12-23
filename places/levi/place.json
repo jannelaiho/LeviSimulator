@@ -2,6 +2,7 @@
   "id": "levi",
   "name": "Levi Simulator",
   "title": "Levi Simulator",
+  "url": "https://levi-simulator.rotsi.workers.dev",
   "workerName": "levi-simulator",
   "shortName": "Levi",
   "village": "Sirkka",

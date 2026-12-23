@@ -3,6 +3,7 @@ import { eagerModules } from "./eagerModules.ts";
 import { flagsOverride } from "./flagsOverride.ts";
 import { pagePolicy } from "./pagePolicy.ts";
 import { placeId, placeJson as place, root } from "./placeConfig.ts";
+import { placePage } from "./placePage.ts";
 import { placePack } from "./placePack.ts";
 
 const eager = eagerModules();
@@ -11,13 +12,7 @@ const dir = (...d: string[]) => only(new RegExp(`[\\\\/]src[\\\\/](${d.join("|")
 
 export default defineConfig({
   // Dev and local test builds only: a plain `npm run build` leaves src/flags.ts as written.
-  plugins: [
-    placePack(root, placeId),
-    flagsOverride(),
-    eager.plugin,
-    pagePolicy(),
-    { name: "place-title", transformIndexHtml: (html: string) => html.replace(/<title>[^<]*<\/title>/, `<title>${place.title}</title>`) },
-  ],
+  plugins: [placePack(root, placeId), flagsOverride(), eager.plugin, pagePolicy(), placePage(place)],
   // `npm run dev` alone has no server behind /api; start-local-env.sh starts the Worker and sets this port.
   server: {
     watch: { ignored: ["**/.wrangler/**"] },

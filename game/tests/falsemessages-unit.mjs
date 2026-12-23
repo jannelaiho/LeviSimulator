@@ -100,7 +100,7 @@ const bare = (Glue, fields) => Object.assign(Object.create(Glue.prototype), fiel
   assert.equal(thrown(3, now - 2000), 1, "somebody else's is seen, also when it comes late");
 
   const toasts = [];
-  Object.assign(snow, { hitToastT: -1e9, nickOf: () => "Aino", stats: { recvHits: 0, myHitsOnPlayers: 0 } });
+  Object.assign(snow, { hitToastT: -1e9, nickOf: () => "Aino", struck: [], stats: { recvHits: 0, myHitsOnPlayers: 0 } });
   snow.o.toast = (t) => toasts.push(t);
   snow.o.net.remotes = { map: new Map() };
   snow.balls.find = () => null;

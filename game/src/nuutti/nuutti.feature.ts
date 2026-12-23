@@ -192,6 +192,7 @@ export class NuuttiGoats {
         continue;
       }
       const a = this.actors.get(KEYS[i], "local", "local", DRESS[i]);
+      a.noTalk = true;
       const yaw = fresh ? p.yaw : a.yaw + angDiff(a.yaw, p.yaw) * Math.min(1, c.dt * TURN_RATE);
       const act = this.dance > 0 ? "dance" : p.walking ? "walk" : i === 0 && this.knockLeft > 0 ? "point" : "idle";
       this.actors.set(a, p.x, y, p.z, yaw, act, p.walking ? PACE : 0);
@@ -503,7 +504,11 @@ export class NuuttiGoats {
     const arrived = players > this.players;
     this.players = players;
     if (worn === this.saidWorn && !(worn && (arrived || now - this.saidWornAt >= WORN_EVERY_S))) return;
-    if (!players || !this.net.sendQuest("prog", NUUTTI_QID, [worn ? 1 : 0])) return;
+    if (!players) return;
+    if (!this.net.sendCatchUp("prog", NUUTTI_QID, [worn ? 1 : 0])) {
+      this.saidWornAt = -Infinity;
+      return;
+    }
     this.saidWorn = worn;
     this.saidWornAt = now;
   }

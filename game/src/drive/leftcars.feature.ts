@@ -12,7 +12,7 @@ export default defineFeature("leftcars", {
   mount(ctx) {
     const net = ctx.get("net");
     const cars = new LeftCars(
-      (op, data) => net.sendQuest(op, LEFTCAR_QID, data),
+      (op, data) => net.sendCatchUp(op, LEFTCAR_QID, data),
       Math.random,
       (from, at) => {
         const car = "mine" in at ? driveOf(ctx.state()).vehicles.find((v) => v.id === at.mine) : at;

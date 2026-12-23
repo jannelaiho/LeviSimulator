@@ -3,10 +3,12 @@ import { TOUCH } from "../ui/device";
 
 const CSS = `
 .net-chat{position:absolute;left:60px;bottom:132px;width:min(440px,46vw);display:flex;flex-direction:column;gap:2px;pointer-events:none;font:400 13.5px/1.3 var(--f-body)}
+html:not(.touch) .net-chat{left:16px;bottom:206px}
 .net-chat .ln{padding:4px 9px;border-radius:var(--r-sm);background:var(--plate);color:var(--paper);transition:opacity .6s;word-wrap:break-word;align-self:flex-start;max-width:100%;flex:none}
 .net-chat .ln.fade{opacity:0}
 .net-chat .ln.gone{display:none} /* faded lines leave the layout; the open log shows them again */
 .net-chat.open{max-height:min(46vh,420px);overflow-y:auto;pointer-events:auto;scrollbar-width:thin} /* history, wheel/touch scroll */
+html:not(.touch) .net-chat.open{max-height:max(120px,min(46vh,420px,calc(100vh - 400px)))}
 .net-chat.open .ln{opacity:1!important;display:block!important}
 @media (prefers-reduced-motion: reduce){.net-chat .ln{transition:none}}
 .net-chat .ln b{font-weight:700;color:var(--sign)}
@@ -15,6 +17,7 @@ const CSS = `
 .net-chat .ln .ts{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:2px;font-size:12px;font-style:normal}
 .net-chat-in{position:absolute;left:16px;bottom:96px;width:min(440px,46vw);display:none;pointer-events:auto}
 .net-chat-in.show{display:flex}
+.net-chat-in input::placeholder{color:var(--muted);opacity:1}
 .net-chat-in input{flex:1;font:inherit;font-size:14px;padding:8px 11px;border-radius:var(--r);border:2px solid var(--sign);background:var(--plate-solid);color:var(--paper);outline:none}
 /* phones: the input sits at the top, clear of the on-screen keyboard and the thumb controls; 16px stops iOS zooming the page on focus */
 html.phone .net-chat-in{left:18vw;bottom:auto;top:56px;width:64vw;z-index:5}

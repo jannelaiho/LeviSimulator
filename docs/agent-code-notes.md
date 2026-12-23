@@ -42,7 +42,8 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **Quest messages** (`net.sendQuest(op, id, data)`) carry what a feature shares online. Listen with `net.listenQuest(id, handler)`; it
   returns the function that stops listening, so pass it to `ctx.onDispose`. The server relays an id it does not know. To have it refuse bad
   messages, add `game/worker/questChecks/<feature>.ts` (one `checkQuest(id, …)` call), its import line in `questChecks/index.ts`, and a case in
-  `tests/questchecks-unit.mjs`; do not add checks to `room.ts`.
+  `tests/questchecks-unit.mjs`; do not add checks to `room.ts`. Use `net.sendCatchUp` instead for what the player did not just do (asking the
+  room on arrival, answering those who ask) and try again when it returns false: it leaves room for the player's own actions.
 - **A remote player's slot stays held for 30 s after they drop** and nothing announces it, so their last state keeps being drawn. A feature that needs
   to know the player is still live asks `RemotePlayer.heardWithin(serverNow, ms)` and sends its own heartbeat bit (state is otherwise sent only on change, keepalive 20 s).
 - **Saves and server tables only gain fields.** After a bad release the version before it runs with what the newer one wrote: never

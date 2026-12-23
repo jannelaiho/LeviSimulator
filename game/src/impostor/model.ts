@@ -1,40 +1,44 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { mergeOrThrow, prep } from "../npc/animalRig";
+import { FEAT, type Look } from "../npc/rig";
 
-const COLOR = {
-  coat: "#c8141c",
-  fur: "#f4f4f4",
-  skin: "#d9a384",
-  belt: "#1b1b1b",
-  boot: "#16130f",
-  trainer: "#e9edf0",
-  stripe: "#2f6fc0",
-};
+const RED = "#c8141c";
+const FUR = "#f4f4f4";
+const BOOT = "#16130f";
+const TRAINER = "#e9edf0";
+const BRASS = "#d8a93a";
+const REAL_BEARD = FEAT.BEARD | FEAT.MUSTACHE;
 
-export const santaMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
-
-type Vec = readonly [number, number, number];
-
-export function santaGeometry(fake: boolean, bulk: number): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const at = new THREE.Object3D();
-  const add = (g: THREE.BufferGeometry, color: string, pos: Vec, rot: Vec = [0, 0, 0], scale: Vec = [1, 1, 1]): void => {
-    at.position.set(...pos);
-    at.rotation.set(...rot);
-    at.scale.set(...scale);
-    at.updateMatrix();
-    parts.push(prep(g.applyMatrix4(at.matrix), color));
-  };
-  for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.2, 0.17, 0.34), fake ? COLOR.trainer : COLOR.boot, [s * 0.14, 0.085, -0.04]);
-  add(new THREE.CylinderGeometry(0.22, 0.26, 0.8, 8), COLOR.coat, [0, 0.55, 0], [0, 0, 0], [bulk, 1, bulk]);
-  add(new THREE.CylinderGeometry(0.34, 0.46, 0.85, 10), COLOR.coat, [0, 1.15, 0], [0, 0, 0], [bulk, 1, bulk]);
-  add(new THREE.BoxGeometry(0.9, 0.08, 0.5), COLOR.belt, [0, 1.0, 0], [0, 0, 0], [0.8 * bulk, 1, 0.9 * bulk]);
-  for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.09, 0.1, 0.65, 6), COLOR.coat, [s * 0.42 * bulk, 1.18, 0], [0, 0, s * 0.25]);
-  add(new THREE.SphereGeometry(0.19, 10, 8), COLOR.skin, [0, 1.78, 0]);
-  add(new THREE.ConeGeometry(0.22, 0.5, 8), COLOR.fur, [0, fake ? 1.5 : 1.66, -0.12], [Math.PI + (fake ? 0.9 : 0.25), 0, 0]);
-  add(new THREE.CylinderGeometry(0.22, 0.22, 0.07, 10), COLOR.fur, [0, 1.92, 0]);
-  add(new THREE.ConeGeometry(0.2, 0.42, 8), COLOR.coat, [0, 2.12, 0], [0, 0, 0.15]);
-  add(new THREE.SphereGeometry(0.06, 6, 5), COLOR.fur, [0.07, 2.34, 0]);
-  if (fake) add(new THREE.SphereGeometry(0.06, 6, 5), COLOR.stripe, [0.12, 0.09, -0.2], [0, 0, 0], [1.6, 0.4, 1.8]);
-  return mergeOrThrow(parts, "santa");
+export function dressSanta(l: Look, fake: boolean, bulk: number): void {
+  l.jacket = new THREE.Color(RED);
+  l.pants = new THREE.Color(RED);
+  l.hat = new THREE.Color(RED);
+  l.accent = new THREE.Color(FUR);
+  l.boot = new THREE.Color(fake ? TRAINER : BOOT);
+  l.glove = new THREE.Color(BOOT);
+  l.hatType = 0;
+  l.hair = new THREE.Color(FUR);
+  const feat =
+    ((l.feat ?? 0) | FEAT.HAIR | FEAT.FUR_TRIM | FEAT.MITTEN) & ~(FEAT.BACKPACK | FEAT.BRAIDS | FEAT.PONYTAIL | FEAT.GAITER | FEAT.REFLECT | FEAT.STRIPE);
+  l.feat = fake ? feat & ~REAL_BEARD : feat | REAL_BEARD;
+  l.bulk = bulk;
+  l.scale = 1.03;
 }
+
+/** What a rented suit adds to the clothes: the coat's skirt with its fur, a belt, a big beard. The impostor's has slid off his chin. */
+export function costume(fake: boolean, bulk: number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const ring = (top: number, bottom: number, tall: number, y: number, color: string) =>
+    parts.push(prep(new THREE.CylinderGeometry(top * bulk, bottom * bulk, tall, 14, 1).scale(1, 1, 0.8).translate(0, y, 0), color));
+  ring(0.235, 0.29, 0.36, 0.8, RED);
+  ring(0.3, 0.3, 0.07, 0.61, FUR);
+  ring(0.25, 0.25, 0.07, 0.96, BOOT);
+  parts.push(prep(new THREE.BoxGeometry(0.1, 0.09, 0.02).translate(0, 0.96, -0.21 * bulk), BRASS));
+  const beard = new THREE.ConeGeometry(0.115, 0.34, 9).rotateX(Math.PI).scale(1, 1, 0.55);
+  beard.translate(0, fake ? 1.28 : 1.4, fake ? -0.2 * bulk : -0.17 * bulk);
+  parts.push(prep(beard, FUR));
+  return mergeOrThrow(parts, "santa costume");
+}
+
+export const costumeMaterial = (): THREE.Material => artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true }));

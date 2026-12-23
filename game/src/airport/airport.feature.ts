@@ -249,7 +249,7 @@ function installDoors(st: AirportSt): void {
         st.ctx.ui.openCounter(
           "Kittilä Airport",
           "buses and taxis",
-          "Outside: −24 °C, a row of coaches, three taxis and a man selling reindeer sausages from a van.",
+          "Outside: a row of coaches, three taxis and a man selling reindeer sausages from a van.",
           () => rows(st),
           () => near(st.ctx.state(), DOORS_AT),
         ),

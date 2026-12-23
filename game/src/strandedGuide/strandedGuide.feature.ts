@@ -5,7 +5,7 @@ import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
 import { Claim, keepStarted } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
-import { buildTourist } from "../airporterrands/tourist";
+import { person } from "../airporterrands/tourist";
 import { pickFar } from "../lostTourist/rules";
 import { placedWheelParts, ROLE_HEX, vehicleShape } from "../drive/vehicleLook";
 import { hash01 } from "../npc/rng";
@@ -40,10 +40,10 @@ type GuideSt = ReturnType<typeof createState>;
 
 function createState(ctx: AppContext) {
   const events = ctx.get("events");
-  const guide = buildTourist();
+  const guide = person(ctx, "guide", undefined, "local").at;
   const sled = buildSnowmobile();
-  guide.visible = sled.visible = false;
-  ctx.scene.add(guide, sled);
+  sled.visible = false;
+  ctx.scene.add(sled);
   return {
     ctx,
     events,
@@ -225,8 +225,8 @@ export default defineFeature("strandedGuide", {
     ctx.debug("strandedGuide", handle);
     ctx.onDispose(() => {
       reset(st);
-      ctx.scene.remove(st.guide, st.sled);
-      for (const o of [st.guide, st.sled]) o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
+      ctx.scene.remove(st.sled);
+      st.sled.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
     });
     return handle;
   },

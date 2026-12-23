@@ -9,6 +9,7 @@ import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
 import { lateHour } from "./arrival";
 import { soupQueue } from "../peasoup/rules";
+import { eveBustle } from "../season/christmasEve";
 import { quality } from "../render/quality";
 import type { Collider, InteriorKind, InteriorLayout, Rect, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "../../../places/levi/content/interiors/band";
@@ -52,6 +53,8 @@ export function occupancy(kind: InteriorKind, hour: number): number {
       return 1;
   }
 }
+
+export const bustle = (kind: InteriorKind, hour: number): number => occupancy(kind, hour) * (wx.season.christmasEve ? eveBustle(hour * 60) : 1);
 
 const C = (h: string) => new THREE.Color(h);
 const STAFF_SHIRT = [C("#111111"), C("#f2f2f2"), C("#2a2a2a"), C("#7a1f2a")];
@@ -327,7 +330,7 @@ const ROLE_LINES: Record<string, string[]> = {
     '"Dance in ski boots, they said. It\'ll be fun, they said."',
     '"I lost my friends three songs ago. Who are you? You\'re my friend now."',
   ],
-  local: ["*silent Finnish nod*", '"It\'s only −25. Spring is coming."', '"Tourists. Cute. They wear six layers."'],
+  local: ["*silent Finnish nod*", '"You call this winter? Spring is coming."', '"Tourists. Cute. They wear six layers."'],
   patron: [
     '"The reindeer stew is incredible. Sorry, Rudolph."',
     "\"Is it night? It's always night. I've lost track of days.\"",

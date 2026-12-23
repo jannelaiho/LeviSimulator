@@ -1,6 +1,5 @@
 export const CHANCE = 0.5;
 export const HOLD_S = 45;
-export const AHEAD_M = 9;
 export const START_PANIC = 35;
 export const PANIC_PER_S = 2.4;
 export const CALM = 24;
@@ -47,7 +46,7 @@ export function tip(panic: number): number {
 }
 
 export const LINES = {
-  stop: 'The chair lurches and stops. The loudspeaker: "Technical fault. Please stay seated. Please stay calm." The rider ahead is gripping the bar with both hands.',
+  stop: 'The chair lurches and stops. The loudspeaker: "Technical fault. Please stay seated. Please stay calm." The rider in the next chair holds on with one hand and waves with the other.',
   hang: 'The lift stops. The loudspeaker: "Technical fault. Please stay seated. Please stay calm."',
   talk: [
     '"Look, a ptarmigan. It does not care about the lift. Be the ptarmigan."',

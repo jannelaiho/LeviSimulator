@@ -396,7 +396,7 @@ export function vendThump(s: SimState, machine: string): string | null {
 
 const JUNK = [
   'Junk mail: a pizza menu, a gym flyer and a letter for "The Current Resident". You are not the current resident.',
-  "A seed catalogue. In December. At −25 °C. Optimism is Finland's quiet superpower.",
+  "A seed catalogue. In Lapland. Optimism is Finland's quiet superpower.",
   'A postcard from Tenerife: "Wish you were here. It\'s +24." Cruel.',
   "An electricity bill. You put it back very, very gently.",
   "Empty. Except for a single, frozen ladybird. You close the lid with respect.",
@@ -431,7 +431,7 @@ export function outhouseUse(s: SimState, id: string): void {
     s,
     b > 30
       ? pick(s, [
-          "You use the outhouse. The seat is −25 °C. You make a sound you didn't know you could make. Relief, though.",
+          "You use the outhouse. The seat is as cold as the air. You make a sound you didn't know you could make. Relief, though.",
           "Huussi. Styrofoam seat, frozen solid. Lapland luxury. Much better.",
         ])
       : pick(s, [

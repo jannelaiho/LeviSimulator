@@ -1,42 +1,15 @@
 import { buildArt } from "./helpers/art.mjs";
-import { installBrowserStubs } from "./helpers/browser.mjs";
+import { installNetPage } from "./helpers/netPage.mjs";
 
 const disk = new Map();
-installBrowserStubs({
-  storage: {
-    getItem: (k) => disk.get(k) ?? null,
-    setItem: (k, v) => void disk.set(k, String(v)),
-    removeItem: (k) => void disk.delete(k),
-    key: (i) => [...disk.keys()][i] ?? null,
-    get length() {
-      return disk.size;
-    },
+const node = installNetPage({
+  getItem: (k) => disk.get(k) ?? null,
+  setItem: (k, v) => void disk.set(k, String(v)),
+  removeItem: (k) => void disk.delete(k),
+  key: (i) => [...disk.keys()][i] ?? null,
+  get length() {
+    return disk.size;
   },
-});
-const node = () => {
-  const el = {
-    children: [],
-    dataset: {},
-    style: {},
-    className: "",
-    textContent: "",
-    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-    append(...n) {
-      for (const c of n) if (typeof c === "object") (c.parent = el), el.children.push(c);
-    },
-    remove() {
-      el.parent?.children.splice(el.parent.children.indexOf(el), 1);
-    },
-    addEventListener() {},
-  };
-  return el;
-};
-const canvas = document.createElement;
-Object.assign(document, {
-  getElementById: () => null,
-  createElement: (n) => (n === "canvas" ? canvas(n) : node()),
-  createTextNode: (textContent) => ({ textContent }),
-  head: node(),
 });
 
 const out = await buildArt({
@@ -69,6 +42,13 @@ const toasts = [];
 const world = { features: { lifts: [] }, heightAt: () => 0 };
 const { Scene } = await import("three");
 const net = new Net({ scene: new Scene(), world, hudRoot: node(), bubbles: { say() {} }, controls: {}, toast: (t) => toasts.push(t.text) });
+{
+  const told = [];
+  net.onParkedAfresh = (mine) => told.push(`mine ${mine}`);
+  net.onParked = (_id, p) => told.push(`car ${p[0]}`);
+  net.client.h.welcome({ id: 1, nick: "Me", room: "levi", cap: 40, players: [], chat: [], parked: [[7, 0, 0, 0, 0, 0, 0, 0, 0]], pk: [7] });
+  ok(told.slice(-2).join() === "mine 7,car 7", `a welcome forgets who drove what before it tells of the parked cars (${told})`);
+}
 const sent = [];
 net.client.send = (m) => (sent.push(m), true);
 net.client.status = "online";

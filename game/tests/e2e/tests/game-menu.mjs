@@ -2,7 +2,7 @@
 // covers: game/src/menu/
 // covers: game/src/ui/audioSettings.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, SOFTWARE, boot, check, checkNoErrors, finish, shot, until, watchErrors } from "../lib.mjs";
+import { GPU_ARGS, SOFTWARE, boot, check, checkNoErrors, finish, shot, until, watchErrors, skipPart } from "../lib.mjs";
 
 const PRETEND_LOCK = SOFTWARE && process.env.E2E_POINTER_LOCK !== "real";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -125,7 +125,8 @@ if (await relock()) {
     () => page.evaluate(() => document.querySelector(".today").classList.contains("show")),
     "the Today card",
   );
-} else check(!PRETEND_LOCK, "pointer lock is not available here, lock checks skipped");
+} else if (PRETEND_LOCK) check(false, "the pretend pointer lock was not granted");
+else skipPart("pointer lock is not available here: lock checks");
 
 checkNoErrors("game-menu", page);
 await browser.close();

@@ -92,7 +92,7 @@ function mountPrizeDeer(ctx: AppContext) {
     self: () => net.selfId,
     room: () => net.client.room,
     present: (id) => net.remotes.map.has(id),
-    send: (op, data) => net.sendQuest(op, PRIZE_DEER_QID, data),
+    send: (op, data) => net.sendCatchUp(op, PRIZE_DEER_QID, data),
     random: Math.random,
   });
 

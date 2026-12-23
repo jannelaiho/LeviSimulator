@@ -141,7 +141,7 @@ html.touch .so-line{gap:12px;padding:6px 8px 6px 10px}
 html.touch .so-line .k b{pointer-events:auto;min-width:52px;padding:10px 8px 8px;font-size:18px;line-height:20px;margin-right:0;position:relative}
 html.touch .so-line .k b::first-letter{text-transform:uppercase}
 html.phone .so-line .k b{padding:14px 14px 12px}
-html.phone .so-line .k b::after{content:"";position:absolute;inset:-9px -6px}
+html.phone .so-line .k b::after{content:"";position:absolute;inset:-11px -6px}
 .ph-tg{display:flex;align-items:center;gap:6px;padding:5px 4px;border-bottom:1px solid rgba(28,36,24,.25)}
 .ph-tg .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ph-tg .m{opacity:.75;font-size:11.5px}

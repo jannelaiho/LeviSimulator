@@ -1,15 +1,20 @@
 import type { Pose } from "../npc/rig";
 import type { RemoteHandGate } from "../net/remotes";
 import { handPose, type HandFrame } from "./pose";
-import { ActQueue, actPace, armsHand, canPlay, newAct, reachingForWeapon, type Act } from "./timing";
+import { ActQueue, actPace, armsHand, canPlay, carriedAt, laidDown, laysDown, newAct, reachingForWeapon, type Act } from "./timing";
 import { VESSEL, type HandMsg, type Vessel } from "./proto";
 
 interface Entry {
   q: ActQueue;
   last: number;
+  /** What the hand held on the way down, until the state says it is empty. */
+  laid: string | null;
+  laidAt: number;
 }
 
 const STALE_S = 2;
+/** Longer than a friend's movements are drawn late. */
+const LAID_S = 1.2;
 const FRAME: HandFrame = { yaw: 0, turn: true };
 
 export class RemoteHands {
@@ -17,13 +22,16 @@ export class RemoteHands {
 
   private entry(id: number): Entry {
     let e = this.map.get(id);
-    if (!e) this.map.set(id, (e = { q: new ActQueue(), last: 0 }));
+    if (!e) this.map.set(id, (e = { q: new ActQueue(), last: 0, laid: null, laidAt: 0 }));
     if (!e.q.cur) e.last = performance.now() / 1000;
     return e;
   }
 
   announced(id: number, m: HandMsg): void {
-    this.entry(id).q.push(newAct(m.act, m.vessel, m.face, m.pocket));
+    const e = this.entry(id);
+    e.laid = null;
+    e.laidAt = 0;
+    e.q.push(newAct(m.act, m.vessel, m.face, m.pocket));
   }
 
   relay(id: number, kind: Act["kind"], vessel: Vessel, face: number, key: string, pocket: boolean): void {
@@ -53,8 +61,24 @@ export class RemoteHands {
     return handPose(p, a, FRAME);
   }
 
-  reachingForWeapon(id: number): boolean {
-    return reachingForWeapon(this.map.get(id)?.q.cur ?? null);
+  /** The message of a move arrives before the state that says what is in the hand: hidden until the hand has it, and once it is on the ground. */
+  hidesWeapon(id: number, weapon: string | null): boolean {
+    const e = this.map.get(id);
+    if (!e) return false;
+    if (!weapon) {
+      e.laid = null;
+      return false;
+    }
+    const a = e.q.cur;
+    if (reachingForWeapon(a)) return true;
+    const now = performance.now() / 1000;
+    if (laidDown(a)) e.laidAt ||= now;
+    else if (laysDown(a)) e.laid ??= weapon;
+    return e.laidAt > 0 && e.laid === weapon && now - e.laidAt <= LAID_S;
+  }
+
+  carried(id: number): number {
+    return carriedAt(this.map.get(id)?.q.cur ?? null);
   }
 
   prune(alive: (id: number) => boolean): void {

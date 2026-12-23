@@ -32,6 +32,8 @@ const m = await load(`
   export { strobeLevel } from "./src/interiors/clubFx.ts";
   export { biggerPx, biggerStyle } from "./src/comfort/bigText.ts";
   export { RUN_SHAPE, TARGET_SHAPE } from "./src/comfort/shapes.ts";
+  export { mountPoleShapes } from "./src/world/pisteShapes.ts";
+  export { Group } from "three";
   export { comesUnseen, sideOf, soundLine, wordsFor } from "./src/comfort/soundWords.ts";
   export { KeepGoing } from "./src/comfort/keepGoing.ts";
   export { subtitles } from "./src/ui/subtitles.ts";
@@ -152,6 +154,24 @@ const grades = ["novice", "easy", "intermediate", "advanced"];
 check(new Set(grades.map(line)).size === 4, "every grade of a run has a line of its own");
 check(new Set(grades.map((d) => m.RUN_SHAPE[d].shape)).size === 4, "and a shape of its own");
 check(new Set(Object.values(m.TARGET_SHAPE)).size === Object.keys(m.TARGET_SHAPE).length, "and so has every kind of target");
+
+const poles = new m.Group();
+m.mountPoleShapes(
+  poles,
+  grades.flatMap((difficulty, i) => [0, 1].map((x) => ({ x, y: 0, z: i, yaw: 0, difficulty, color: "#1f5fd1" }))),
+);
+check(poles.children.length === 0, "slope poles carry no plates by default");
+m.setPrefs({ shapes: true });
+const plates = poles.children[0];
+check(plates?.visible && plates.children.length === 4 && plates.children.every((p) => p.count === 2), "with shapes on every pole has the plate of its grade");
+const size = (p) => (p.geometry.computeBoundingBox(), p.geometry.boundingBox);
+check(
+  plates.children.every((p) => size(p).min.y > 1.2 && size(p).max.y < 2.2),
+  "at the top of the pole",
+);
+check(new Set(plates.children.map((p) => p.geometry.index.count + ":" + size(p).max.y.toFixed(2))).size === 4, "each in a shape of its own");
+m.setPrefs({ shapes: false });
+check(!plates.visible && poles.children.length === 1, "and they go when it is off again");
 
 const north = [0, -1];
 check(m.sideOf(0, 30, ...north) === "behind you" && m.sideOf(0, -30, ...north) === "ahead", "sounds are told ahead or behind");

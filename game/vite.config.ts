@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { eagerModules } from "./eagerModules.ts";
 import { flagsOverride } from "./flagsOverride.ts";
+import { linkPreview } from "./linkPreview.ts";
 import { pagePolicy } from "./pagePolicy.ts";
 import { placeId, placeJson as place, root } from "./placeConfig.ts";
 import { placePack } from "./placePack.ts";
@@ -14,6 +15,7 @@ export default defineConfig({
   // Dev and local test builds only: a plain `npm run build` leaves src/flags.ts as written.
   plugins: [
     placePack(root, placeId),
+    linkPreview(place),
     flagsOverride(),
     eager.plugin,
     releaseTag(),

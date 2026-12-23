@@ -16,7 +16,7 @@ const CSS = `
 .subs{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(820px,70vw,calc(100vw - 2*max(env(safe-area-inset-left),env(safe-area-inset-right)) - 24px));display:flex;flex-direction:column;align-items:center;
  gap:3px;pointer-events:none;z-index:5;text-align:center}
 .subs.off{display:none}
-.sub-line{max-width:100%;box-sizing:border-box;padding:3px 10px 4px;background:rgba(35,42,51,.68);border-radius:var(--r-sm);color:var(--paper,#ffffff);
+.sub-line{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;padding:3px 10px 4px;background:rgba(35,42,51,.68);border-radius:var(--r-sm);color:var(--paper,#ffffff);
  font:500 17px/1.3 var(--f-body,sans-serif);text-shadow:0 1px 2px rgba(0,0,0,.85);transition:opacity .25s;-webkit-font-smoothing:antialiased}
 .sub-line b{font-weight:700}
 .sub-line.old{opacity:.8}

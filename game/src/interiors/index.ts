@@ -287,7 +287,7 @@ export class InteriorSystem {
   private selfId: () => number = () => -1;
   private headPos = new THREE.Vector3();
   private roomGeneration = 0;
-  private pendingRemoteChat: { id: number; remote: RemoteLike; nick: string; text: string; room: string; generation: number }[] = [];
+  private pendingRemoteChat: { id: number; remote: RemoteLike; nick: string; text: string; typed: boolean; room: string; generation: number }[] = [];
   private lastLocal = { x: 0, y: 0, z: 0 };
   private lastLocalHead = new THREE.Vector3();
   readonly bar: BarGames;
@@ -1248,7 +1248,8 @@ export class InteriorSystem {
     return f;
   }
 
-  chatBubble(id: number, nick: string, text: string, self: boolean): boolean {
+  /** `typed`: the words are in the chat log too, so they need no caption. */
+  chatBubble(id: number, nick: string, text: string, self: boolean, typed = false): boolean {
     if (!this.cur) return false;
     const room = this.cur;
     const roomGeneration = this.roomGeneration;
@@ -1259,6 +1260,7 @@ export class InteriorSystem {
         who: nick,
         seconds: 5,
         worldBubble: true,
+        caption: !typed,
         speaker: id,
         follow: () => (this.cur === room && this.roomGeneration === roomGeneration ? pos.copy(this.lastLocalHead) : null),
       });
@@ -1268,7 +1270,7 @@ export class InteriorSystem {
       if (r.id !== id || r.muted || !r.cur || r.cur.interior !== this.cur) continue;
       const figure = this.remotePoses.get(id);
       if (!figure) {
-        this.pendingRemoteChat.push({ id, remote: r, nick, text, room, generation: roomGeneration });
+        this.pendingRemoteChat.push({ id, remote: r, nick, text, typed, room, generation: roomGeneration });
         if (this.pendingRemoteChat.length > 8) this.pendingRemoteChat.shift();
         continue;
       }
@@ -1277,6 +1279,7 @@ export class InteriorSystem {
         who: nick,
         seconds: 5,
         worldBubble: true,
+        caption: !typed,
         speaker: id,
         follow: () => {
           if (this.roomGeneration !== roomGeneration || this.cur !== room || this.remoteById(id) !== r || !r.cur || r.cur.interior !== room) return null;
@@ -1461,6 +1464,7 @@ export class InteriorSystem {
         who: pending.nick,
         seconds: 5,
         worldBubble: true,
+        caption: !pending.typed,
         speaker: pending.id,
         follow: () => (this.remotePoses.get(pending.id) === figure && this.roomGeneration === pending.generation ? pos.copy(figure.tag.position) : null),
       });

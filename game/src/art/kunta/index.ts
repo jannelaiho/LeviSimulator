@@ -56,7 +56,6 @@ export default {
   },
   materials: {
     ...inTheAir,
-    flames: (m) => void Object.assign(m, { transparent: false, opacity: 1, depthWrite: true, blending: THREE.NormalBlending }),
     trees(m) {
       m.onBeforeCompile = () => {};
       m.customProgramCacheKey = () => "kunta-tree";

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flameMesh } from "../../../../game/src/world/flame";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { SimState } from "../../../../game/src/sim";
 import { nightNow } from "../../../../game/src/render/weather";
@@ -19,7 +20,7 @@ import { antlersOf, deerPose } from "../../../../game/src/npc/beast/deer";
 import { newDogPose, solveDog } from "../../../../game/src/npc/beast/dogSolve";
 import { huskyCoat, huskyPose, huskySize, huskyStride, huskyWears, newDogMood, tugClip } from "../../../../game/src/npc/beast/husky";
 import { newBeastPose } from "../../../../game/src/npc/beast/pose";
-import { flameGeo, laavuGeo, tripodGeo } from "../../../../game/src/npc/forestModels";
+import { laavuGeo, tripodGeo } from "../../../../game/src/npc/forestModels";
 import { sledRidePose, SLED_ANCHOR } from "../../../../game/src/player/ridePose";
 import { emoteFromBits } from "../../../../game/src/player/emotes";
 import { makeVehicleModel, setModelLights, disposeModel, type VehicleModel } from "../../../../game/src/drive/models";
@@ -316,18 +317,9 @@ export class ToursView {
     this.buildDesk(lit);
     this.buildStakes(lit);
     this.buildTrails();
-    const fmat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: true,
-    });
-    artMaterial("sparks", fmat);
     const f = o.sites.safari.fire;
     const fy = this.w.heightAt(f[0], f[1]);
-    this.flame = new THREE.Mesh(flameGeo(), fmat);
+    this.flame = flameMesh(0.36, 1.1, 0.7);
     this.flame.position.set(f[0], fy + 0.05, f[1]);
     this.flame.name = "tours-fire";
     this.fireGlow = new THREE.Mesh(
@@ -723,8 +715,6 @@ export class ToursView {
     this.flame.visible = this.fireGlow.visible = nearBase;
     if (nearBase) {
       const fl = 0.85 + 0.15 * Math.sin(this.time * 11) + 0.1 * Math.sin(this.time * 17.3 + 1);
-      this.flame.scale.set(1.5 * fl, 1.9 * (0.9 + 0.2 * Math.sin(this.time * 7.1)), 1.5 * fl);
-      this.flame.rotation.y = this.time * 0.7;
       (this.fireGlow.material as THREE.MeshBasicMaterial).opacity = (0.1 + 0.16 * this.dark) * fl;
 
       this.scanRemotes(dt);

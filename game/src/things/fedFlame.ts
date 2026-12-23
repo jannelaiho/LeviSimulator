@@ -1,5 +1,5 @@
-import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type * as THREE from "three";
+import { flameMesh } from "../world/flame";
 import type { SimState } from "../sim";
 import { heatSources, type HeatSource } from "../world/heat";
 
@@ -11,45 +11,19 @@ const SCAN_S = 0.5;
 const SHOW_R = 60;
 const FADE_S = 30;
 
-function cone(r: number, h: number, seg: number, color: string, turn = 0, dx = 0): THREE.BufferGeometry {
-  const g = new THREE.ConeGeometry(r, h, seg, 1, true).rotateY(turn).translate(dx, h / 2, 0);
-  const c = new THREE.Color(color);
-  const n = g.getAttribute("position").count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  g.deleteAttribute("uv");
-  g.deleteAttribute("normal");
-  return g;
-}
-
 export class FedFlame {
   readonly mesh: THREE.Mesh;
   private scanT = 0;
   private target: HeatSource | null = null;
   private until = 0;
-  private clock = 0;
 
   constructor(private heightAt: (x: number, z: number) => number) {
-    const parts = [cone(1, 1, 7, "#c83c08"), cone(0.75, 0.8, 6, "#e0640e", 0.5, 0.15), cone(0.45, 0.5, 6, "#ffc04a")];
-    const geo = mergeGeometries(parts, false)!;
-    for (const p of parts) p.dispose();
-    const mat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      toneMapped: false,
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    });
-    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh = flameMesh(1, 1);
     this.mesh.name = "things-fed-flame";
     this.mesh.visible = false;
   }
 
   update(dt: number, s: SimState): void {
-    this.clock += dt;
     if ((this.scanT -= dt) <= 0) {
       this.scanT = SCAN_S;
       this.scan(s);
@@ -62,10 +36,8 @@ export class FedFlame {
     }
     const shape = SHAPE[h.kind]!;
     const k = Math.min(1, left / FADE_S);
-    const flick = 1 + 0.16 * Math.sin(this.clock * 11) + 0.08 * Math.sin(this.clock * 23 + 1.3);
     const r = shape.r * (0.75 + 0.25 * k);
-    this.mesh.scale.set(r, shape.h * (0.55 + 0.45 * k) * flick, r);
-    this.mesh.rotation.y = this.clock * 0.7;
+    this.mesh.scale.set(r, shape.h * (0.55 + 0.45 * k), r);
     this.mesh.position.set(h.x, this.heightAt(h.x, h.z) + shape.y, h.z);
     this.mesh.visible = true;
   }
@@ -91,6 +63,5 @@ export class FedFlame {
 
   dispose(): void {
     this.mesh.geometry.dispose();
-    (this.mesh.material as THREE.Material).dispose();
   }
 }

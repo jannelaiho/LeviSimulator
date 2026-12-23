@@ -10,7 +10,7 @@ export interface MinigameState {
 
 export type MinigameCommand =
   | { a: "buyGear" }
-  | { a: "catch"; sp: FishSpecies; kg: number }
+  | { a: "catch"; sp: FishSpecies; kg: number; relaxed?: boolean }
   | { a: "sell"; where: "hut" | "kitchen" }
   | { a: "showOff"; audience: number }
   | { a: "molkkyStake"; bet: number }

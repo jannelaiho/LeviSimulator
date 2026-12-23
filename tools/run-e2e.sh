@@ -215,6 +215,7 @@ if [ -n "$players" ]; then
   done
   printf 'e2e: save step files into %s\n' "$steps"
   export E2E_PHONE="$phone" E2E_ENGINE="$engine" E2E_AS="$as" E2E_QUERY="$query" E2E_PLAYERS=$players E2E_VERSIONS="$versions" E2E_SERVER="$server" E2E_STEPS=$steps E2E_TEST_TIMEOUT="${E2E_TEST_TIMEOUT:-7200}" E2E_RETRY=0
+  export LEVI_E2E_RUNNER_NOTICE="$steps/ready.out"
 fi
 [ -n "$selection" ] || [ "$mode" != tests ] || fail "--tests requires a regular expression"
 [ "$turn" = false ] || [ "$mode" != affected ] || fail "--turn works with --tests, --script or --players"

@@ -29,6 +29,36 @@ first=
 wait "$second"
 [ "$(tr '\n' ' ' <"$tmp/order")" = 'first-start first-end second ' ] || fail "runs overlapped: $(cat "$tmp/order")"
 
+# A waiting run says so in its notice file, which goes away when its turn comes.
+rm "$tmp/go"
+sh "$lock" sh -c "while [ ! -f '$tmp/go' ]; do sleep 0.1; done" &
+first=$!
+for _ in $(seq 50); do [ -s "$LEVI_E2E_RUNNER_DIR/slot1/pid" ] && break; sleep 0.1; done
+notice="$tmp/steps/ready.out"
+LEVI_E2E_RUNNER_NOTICE="$notice" sh "$lock" sh -c "[ ! -e '$notice' ] && [ -z \"\${LEVI_E2E_RUNNER_NOTICE:-}\" ]" 2>/dev/null &
+second=$!
+for _ in $(seq 50); do [ -s "$notice" ] && break; sleep 0.1; done
+grep -q "^waiting: .*pid $first)" "$notice" || fail 'waiting run did not say so in its notice file'
+touch "$tmp/go"
+wait "$first"
+first=
+wait "$second" || fail 'notice file or its variable was still there when the command ran'
+
+# A run stopped while it waits says that it ended.
+rm "$tmp/go"
+sh "$lock" sh -c "while [ ! -f '$tmp/go' ]; do sleep 0.1; done" &
+first=$!
+for _ in $(seq 50); do [ -s "$LEVI_E2E_RUNNER_DIR/slot1/pid" ] && break; sleep 0.1; done
+LEVI_E2E_RUNNER_NOTICE="$notice" sh "$lock" true 2>/dev/null &
+second=$!
+for _ in $(seq 50); do [ -s "$notice" ] && break; sleep 0.1; done
+kill "$second"
+wait "$second" || true
+grep -q '^ended' "$notice" || fail 'stopped waiting run did not say that it ended'
+touch "$tmp/go"
+wait "$first"
+first=
+
 # The command's exit status comes through, and the slot is released after a failure.
 set +e
 sh "$lock" sh -c 'exit 7'

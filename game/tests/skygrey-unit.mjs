@@ -116,4 +116,31 @@ ok(dark.sunUp === 0 && sky.hemi.intensity === 1.25 && sky.dir.intensity === 1.5,
 const night = look(FEB, 0, 0.9, 0.55);
 ok(Math.max(...night.raw) < 0.08, `a snowy night stays dark (${Math.max(...night.raw).toFixed(3)})`);
 
+look("2026-12-22", 10, 0);
+const lightNow = () =>
+  JSON.stringify([
+    sky.fog.color.toArray(),
+    sky.fog.near,
+    sky.fog.far,
+    sky.hemi.color.toArray(),
+    sky.hemi.intensity,
+    sky.dir.color.toArray(),
+    sky.dir.intensity,
+  ]);
+const FRAME_H = 0.5 / 60 / 60;
+const seen = [lightNow()];
+for (let i = 1; i <= 120; i++) {
+  sky.setTimeOfDay(10 + i * FRAME_H);
+  if (lightNow() !== seen.at(-1)) seen.push(lightNow());
+}
+ok(seen.length > 5 && seen.length < 20, `in two seconds of morning the light is sent anew a few times, not every frame (${seen.length - 1} of 120)`);
+const held = lightNow();
+M.weather.cloud = 0.6;
+sky.setTimeOfDay(10 + 120 * FRAME_H);
+ok(lightNow() !== held, "a change of weather shows at once");
+sky.setTimeOfDay(22);
+const late = lightNow();
+look("2026-12-22", 22, 0.6);
+ok(late !== held && sky.twilight < 0.5, "a jump in time shows at once");
+
 process.exit(bad ? 1 : 0);

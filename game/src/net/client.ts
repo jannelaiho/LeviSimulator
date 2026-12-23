@@ -8,6 +8,7 @@ import { FX_DROPS, FX_ROBBERY } from "./protocol";
 import { HELLO_WATCH, validCamId } from "./protocol";
 import { FX_AUDIENCE, FX_BEARS, FX_EMOTE_EXT, FX_CROWD, FX_GROUPCALL, FX_NPCS, FX_SKIERS, FX_ANIMALS, FX_HUNTERS, FX_TALK } from "./protocol";
 import { LOW_END, PHONE, TOUCH } from "../ui/device";
+import { BUILD } from "../telemetry/build";
 import { statsOptOut } from "../telemetry/optout";
 import { CLOSE_RECONNECTING, RESUME_GRACE_MS } from "./resume";
 
@@ -84,8 +85,7 @@ function helloInfo(): [number, number, number, string] | [number, number, number
     const t = set === "low" || set === "medium" || set === "high" ? set : LOW_END ? "low" : auto;
     gfx = t === "low" ? 0 : t === "medium" ? 1 : t === "high" ? 2 : -1;
   } catch {}
-  const build = /\/assets\/[a-z]+-([\w-]{6,16})\.js$/i.exec(new URL(import.meta.url).pathname)?.[1] ?? "dev";
-  return statsOptOut() ? [TOUCH ? 1 : 0, PHONE ? 1 : 0, gfx, build, 1] : [TOUCH ? 1 : 0, PHONE ? 1 : 0, gfx, build];
+  return statsOptOut() ? [TOUCH ? 1 : 0, PHONE ? 1 : 0, gfx, BUILD, 1] : [TOUCH ? 1 : 0, PHONE ? 1 : 0, gfx, BUILD];
 }
 
 function serverUrl(room: string): string {

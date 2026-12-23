@@ -122,7 +122,7 @@ export function advance(s: SimState, questId: string): Advance | null {
   return { arc: open.arc, step, standing: standingOf(s), before, after: titleOf(s) };
 }
 
-const GATE_LINE = '"I could use help with something bigger. Once people round here know your face."';
+const GATE_LINE = '"I have something bigger. Once people round here know your face."';
 
 export function giverLine(s: SimState, giver: GiverId): string | null {
   const arc = ARC_BY_GIVER.get(giver);

@@ -127,17 +127,17 @@ let boostState: SimState | null = null;
 const boostNow = (h: HeatSource): number => (boostState ? boostOf(boostState, h) : 0);
 
 const SINGE = [
-  "Your mitten starts smoking. You wave it about. It smokes more. Lesson learned. Probably.",
-  "A smell of burnt wool. That's your mitten. Step back, firestarter.",
+  "Your mitten starts smoking. You wave it about. It smokes more.",
+  "A smell of burnt wool. That's your mitten. Step back.",
   "Your eyebrows are now 20% shorter and 100% more interesting.",
-  "The bottom of your jacket is steaming like a reindeer stew. A little back, maybe.",
+  "Your jacket is steaming like a reindeer stew. A little back, maybe.",
 ];
 const WARM = [
-  "You hold your hands to the fire. Feeling comes back to your fingers, one by one. They are not happy about it.",
-  "Fire. The oldest heater in Lapland. Your toes send a thank-you card.",
-  "You thaw by the fire. Strangers nod. This is the most social a Finn gets.",
+  "Feeling comes back to your fingers. They are not happy about it.",
+  "Your toes send a thank-you card.",
+  "Strangers nod. This is the most social a Finn gets.",
 ];
-const DRY = "Steam rises off you by the fire. Your jeans unfreeze with a sad crackle. Dry-ish!";
+const DRY = "Your jeans unfreeze with a sad crackle. Dry-ish!";
 
 export function tickThings(s: SimState, w: SimWorld, dt: number): void {
   void w;
@@ -203,10 +203,10 @@ export function tickThings(s: SimState, w: SimWorld, dt: number): void {
 }
 
 const RECEIPT = [
-  'The receipt adds: "Have you considered NOT buying the €19 burger?"',
-  'Printed at the bottom: "Lapland thanks you for your contribution."',
-  "The receipt is longer than your ski run. Most of it is fees.",
-  'Small print: "Glögi is not an investment."',
+  '"Have you considered NOT buying the €19 burger?"',
+  '"Lapland thanks you for your contribution."',
+  "Most of it is fees.",
+  '"Glögi is not an investment."',
 ];
 
 function atmDay(s: SimState): { a: AtmState; d: number } {
@@ -218,7 +218,7 @@ const withdrawable = (a: AtmState): number => Math.min(ATM.WITHDRAW, Math.max(0,
 export function atmMenu(s: SimState): MenuEntry[] {
   const a = thingsView(s).atm,
     d = day(s);
-  if (a.eatenDay === d) return [{ kind: "action", id: "atm:eaten", label: "Your card is inside the machine. Stare at it" }];
+  if (a.eatenDay === d) return [{ kind: "action", id: "atm:eaten", label: "Stare at the machine (it has your card)" }];
   const out: MenuEntry[] = [];
   const room = withdrawable(a);
   if (a.wdDay !== d && room > ATM.FEE) out.push({ kind: "action", id: "atm:withdraw", label: `Withdraw €${room} (daily limit, €${ATM.FEE} fee)` });
@@ -243,48 +243,37 @@ function payDebt(a: AtmState): number {
 export function atmPick(s: SimState, id: string, name = "Rahaa"): boolean {
   const { a, d } = atmDay(s);
   const st = s.stats;
-  if (id === "atm:eaten")
-    return (
-      void toast(s, `${name}: "CARD RETAINED. CONTACT YOUR BANK." It is Saturday night in Lapland. Your bank is asleep. Try again tomorrow.`, "bad"), false
-    );
+  if (id === "atm:eaten") return (void toast(s, `${name}: "CARD RETAINED." Try again tomorrow.`, "bad"), false);
   if ((id === "atm:withdraw" || id === "atm:parents" || id === "atm:overdraft") && st.intox > ATM.EAT_INTOX && rand(s) < ATM.EAT_P) {
     a.eatenDay = d;
-    toast(
-      s,
-      `You type your PIN three times. Three different PINs. ${name} swallows your card with a satisfied click. It'll spit it back out tomorrow.`,
-      "drunk",
-    );
+    toast(s, `Three tries, three different PINs. ${name} keeps your card until tomorrow.`, "drunk");
     return false;
   }
   switch (id) {
     case "atm:withdraw": {
-      if (a.wdDay === d) return (void toast(s, "Daily limit reached. The machine suggests 'budgeting'. You don't know that word.", "bad"), true);
+      if (a.wdDay === d) return (void toast(s, "Daily limit reached. The machine suggests 'budgeting'.", "bad"), true);
       const amt = withdrawable(a);
-      if (amt <= ATM.FEE) return (void toast(s, `${name}: INSUFFICIENT FUNDS. Even the machine looks embarrassed.`, "bad"), true);
+      if (amt <= ATM.FEE) return (void toast(s, `${name}: INSUFFICIENT FUNDS.`, "bad"), true);
       const paid = payDebt(a);
       a.bank -= amt;
       a.wdDay = d;
       st.money += amt - ATM.FEE;
-      toast(
-        s,
-        `${name} counts out €${amt}. (€${ATM.FEE} fee, because Lapland.)${paid ? ` €${paid} went straight to the overdraft.` : ""} Account: €${Math.round(a.bank)}.`,
-        "good",
-      );
+      toast(s, `€${amt} out. (€${ATM.FEE} fee, because Lapland.)${paid ? ` €${paid} went to the overdraft.` : ""} Account: €${Math.round(a.bank)}.`, "good");
       return true;
     }
     case "atm:repay": {
       const paid = payDebt(a);
-      toast(s, `€${Math.round(paid)} went straight to the overdraft. ${a.debt ? `You still owe €${Math.round(a.debt)}.` : "You owe nothing."}`, "good");
+      toast(s, `€${Math.round(paid)} went to the overdraft. ${a.debt ? `You still owe €${Math.round(a.debt)}.` : "You owe nothing."}`, "good");
       return true;
     }
     case "atm:limit":
-      toast(s, `Today's €${ATM.WITHDRAW} is already out. The limit resets at midnight. Your liver thanks the bank.`);
+      toast(s, `Today's €${ATM.WITHDRAW} is already out. The limit resets at midnight.`);
       return true;
     case "atm:balance":
       toast(s, `RECEIPT · Wallet €${Math.floor(st.money)} · Holiday account €${Math.round(a.bank)}${a.debt ? ` · Owed €${a.debt}` : ""}. ${pick(s, RECEIPT)}`);
       return true;
     case "atm:parents": {
-      if (a.parentsDay === d) return (void toast(s, 'The parents already sent money today. Mum\'s text: "AGAIN??"', "bad"), true);
+      if (a.parentsDay === d) return (void toast(s, 'The parents already sent money today: "AGAIN??"', "bad"), true);
       if (st.money + a.bank >= ATM.PARENTS_BELOW) return (void toast(s, "You're not broke enough to call home. Yet.", "info"), true);
       a.parentsDay = d;
       a.bank += ATM.PARENTS;
@@ -292,11 +281,11 @@ export function atmPick(s: SimState, id: string, name = "Rahaa"): boolean {
       toast(
         s,
         pick(s, [
-          `Mum sent €${ATM.PARENTS} and a voice message about wearing a hat. It's 4 minutes long.`,
+          `Mum sent €${ATM.PARENTS} and a voice message about wearing a hat.`,
           `Dad transferred €${ATM.PARENTS}. Reference: "FOOD NOT SHOTS".`,
           `€${ATM.PARENTS} from the parents. Reference: "Last time (this week)".`,
         ]) +
-          (paid ? ` €${paid} went straight to the overdraft.` : "") +
+          (paid ? ` €${paid} went to the overdraft.` : "") +
           " It's in the account: withdraw it.",
         "good",
       );
@@ -306,11 +295,11 @@ export function atmPick(s: SimState, id: string, name = "Rahaa"): boolean {
       return true;
     }
     case "atm:overdraft": {
-      if (a.odDay === d || st.money >= 1) return (void toast(s, "Overdraft refused. The machine has seen your type before.", "bad"), true);
+      if (a.odDay === d || st.money >= 1) return (void toast(s, "Overdraft refused.", "bad"), true);
       a.odDay = d;
       a.debt += ATM.OD_DEBT;
       st.money += ATM.OD_CASH;
-      toast(s, `Emergency overdraft: €${ATM.OD_CASH} now, €${ATM.OD_DEBT} back later. The bank calls this "a service". You call it a kebab.`, "drunk");
+      toast(s, `€${ATM.OD_CASH} now, €${ATM.OD_DEBT} back later. The bank calls this "a service".`, "drunk");
       return true;
     }
   }
@@ -332,7 +321,7 @@ export const VEND: VendItem[] = [
 
 export function vendMenu(s: SimState, machine: string): MenuEntry[] {
   const t = thingsView(s);
-  if (t.jam?.id === machine) return [{ kind: "action", id: "vend:stuck", label: "Your snack is stuck. Thump the machine" }];
+  if (t.jam?.id === machine) return [{ kind: "action", id: "vend:stuck", label: "Thump the machine (your snack is stuck)" }];
   return VEND.map((v) => ({ kind: "action" as const, id: v.id, label: v.label, price: v.price }));
 }
 
@@ -342,18 +331,17 @@ export function vendPick(s: SimState, machine: string, id: string): string | nul
   const st = s.stats;
   const t = thingsOf(s);
   if (t.jam?.id === machine) return null;
-  if (st.money < v.price)
-    return (void toast(s, `€${v.price}. You have €${Math.floor(st.money)}. The machine blinks "INSERT COINS" at you, judgementally.`, "bad"), null);
+  if (st.money < v.price) return (void toast(s, `€${v.price}. You have €${Math.floor(st.money)}.`, "bad"), null);
   if (rand(s) < 0.1) {
     st.money -= v.price;
     t.jam = { id: machine, item: v.item ?? "warmers", price: v.price };
-    toast(s, `The spiral turns… and stops. Your ${v.label.split(" (")[0].toLowerCase()} hangs there, tilted, mocking you. It needs a thump.`, "bad");
+    toast(s, `Your ${v.label.split(" (")[0].toLowerCase()} hangs there, mocking you. It needs a thump.`, "bad");
     return null;
   }
   if (!v.item) {
     st.money -= v.price;
     t.warmers = WARMER_MIN;
-    toast(s, "You crack the hand warmer. A little pocket sun. Fires feel warmer and wet clothes dry faster for a while.", "good");
+    toast(s, "A little pocket sun. Wet clothes dry faster for a while.", "good");
     return "warmers";
   }
   return v.item;
@@ -375,17 +363,17 @@ export function vendThump(s: SimState, machine: string): string | null {
     t.jam = null;
     if (j.item === "warmers") {
       t.warmers = WARMER_MIN;
-      toast(s, "THUMP. The hand warmers drop. Violence: 1, vending machine: 0.", "good");
+      toast(s, "The hand warmers drop. Violence: 1, vending machine: 0.", "good");
       return "warmers";
     }
     s.stats.money += j.price;
-    toast(s, "THUMP. It drops! The machine hums, defeated.", "good");
+    toast(s, "THUMP. It drops!", "good");
     return j.item;
   }
   toast(
     s,
     pick(s, [
-      "THUMP. Nothing. A passer-by gives you a slow, sympathetic nod.",
+      "THUMP. Nothing. A passer-by nods in sympathy.",
       "THUMP. The snack wobbles. Hope is a dangerous thing.",
       "THUMP. Your foot hurts. The munkki does not care.",
     ]),
@@ -395,17 +383,17 @@ export function vendThump(s: SimState, machine: string): string | null {
 }
 
 const JUNK = [
-  'Junk mail: a pizza menu, a gym flyer and a letter for "The Current Resident". You are not the current resident.',
-  "A seed catalogue. In Lapland. Optimism is Finland's quiet superpower.",
+  'A letter for "The Current Resident". You are not the current resident.',
+  "A seed catalogue. In Lapland. Optimism.",
   'A postcard from Tenerife: "Wish you were here. It\'s +24." Cruel.',
   "An electricity bill. You put it back very, very gently.",
-  "Empty. Except for a single, frozen ladybird. You close the lid with respect.",
+  "Empty, except for a single, frozen ladybird.",
   'A flyer: "Lost: one reindeer. Answers to Pertti. Does not answer."',
 ];
 
 export function mailPeek(s: SimState): void {
   thingsOf(s).mailN++;
-  toast(s, pick(s, JUNK) + (rand(s) < 0.3 ? " (Reading other people's mail. Classy.)" : ""));
+  toast(s, pick(s, JUNK));
 }
 
 export function outhouseBusy(s: SimState, id: string): boolean {
@@ -416,37 +404,24 @@ export function outhouseBusy(s: SimState, id: string): boolean {
 
 export function outhouseUse(s: SimState, id: string): void {
   if (outhouseBusy(s, id))
-    return void toast(
-      s,
-      pick(s, [
-        '"VARATTU!" (Occupied!) says a voice from inside. Then a long, cold sigh.',
-        "Locked. From inside, someone is humming the Finnish national anthem. Slowly.",
-      ]),
-      "bad",
-    );
+    return void toast(s, pick(s, ['"VARATTU!" (Occupied!) Then a long, cold sigh.', "Locked. Someone inside is humming the national anthem. Slowly."]), "bad");
   const st = s.stats;
   const b = st.bladder ?? 0;
   st.bladder = 0;
   toast(
     s,
     b > 30
-      ? pick(s, [
-          "You use the outhouse. The seat is as cold as the air. You make a sound you didn't know you could make. Relief, though.",
-          "Huussi. Styrofoam seat, frozen solid. Lapland luxury. Much better.",
-        ])
-      : pick(s, [
-          "You sit in the outhouse for a bit. Nothing to do here, but it's out of the wind. Very peaceful. Very cold.",
-          "A moment of quiet in the huussi. Someone has left a gossip magazine from 1997. You read about a royal wedding.",
-        ]),
+      ? pick(s, ["The seat is as cold as the air. Relief, though.", "Styrofoam seat, frozen solid. Lapland luxury."])
+      : pick(s, ["At least it's out of the wind. Very peaceful. Very cold.", "Someone has left a gossip magazine from 1997. You read about a royal wedding."]),
     b > 30 ? "good" : "info",
   );
 }
 
 export function takeLog(s: SimState): boolean {
   const t = thingsOf(s);
-  if (t.logs >= 1) return (void toast(s, "One log at a time. Your arms are not a forklift."), false);
+  if (t.logs >= 1) return (void toast(s, "One log at a time."), false);
   t.logs = 1;
-  toast(s, "You take a birch log from the pile. It's heavier than it looks. Any fire will take it.", "good");
+  toast(s, "Heavier than it looks. Any fire will take it.", "good");
   return true;
 }
 
@@ -455,29 +430,22 @@ export function feedFire(s: SimState, h: HeatSource): void {
   if (!t.logs) return;
   t.logs = 0;
   t.fed[h.id] = s.time + LOG_MIN;
-  toast(
-    s,
-    pick(s, [
-      "You throw the log on. The fire roars up, sparks everywhere. Everyone moves one step back, then two steps closer.",
-      "Log on! The fire crackles its approval. Instant campfire hero.",
-    ]),
-    "good",
-  );
+  toast(s, pick(s, ["The fire roars up. Everyone moves one step back, then two steps closer.", "The fire crackles its approval."]), "good");
 }
 
 export function lightGrill(s: SimState, h: HeatSource): void {
   const t = thingsOf(s);
   t.lit[h.id] = s.time + GRILL_MIN;
   delete t.grilled[h.id];
-  toast(s, "You get the neighbour's grill going with a lighter and sheer stubbornness. Warm hands, guilty conscience.", "good");
+  toast(s, "Warm hands, guilty conscience.", "good");
 }
 
 export function grillMakkara(s: SimState, h: HeatSource): void {
   const t = thingsOf(s);
-  if (t.grilled[h.id]) return void toast(s, "You already grilled their last makkara. The cooler is empty. So is your conscience.");
+  if (t.grilled[h.id]) return void toast(s, "The cooler is empty. So is your conscience.");
   t.grilled[h.id] = 1;
   s.stats.fun += 2;
   s.stats.energy = clamp(s.stats.energy + 10, 0, 100);
   noteHand(s, "eat", "makkara");
-  toast(s, "There's a makkara in the cooler by the grill. Was. It's yours now: charred outside, lava inside. Perfect.", "good");
+  toast(s, "Their last makkara: charred outside, lava inside. Perfect.", "good");
 }

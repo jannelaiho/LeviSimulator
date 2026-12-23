@@ -20,7 +20,7 @@ const CLAIMED_KEY = "levi.wallet.claimed";
 
 export const walletReward = (h: Happening): number => 30 + Math.floor(hash01(seedT(h), 91, 0x77a) * 7) * 10;
 export const walletOwner = (h: Happening): number => Math.floor(hash01(seedT(h), 93, 0x77b) * WALLET_OWNERS.length);
-export const WALLET_LINE = (eur: number) => `👛 A wallet on the street. You hand in the ID and keep the finder's fee: €${eur}.`;
+export const WALLET_LINE = (eur: number) => `👛 You hand in the ID and keep the finder's fee: €${eur}.`;
 
 export class PopupsGlue {
   readonly wallet = new THREE.Group();

@@ -499,7 +499,7 @@ function skiWallHit(s: SimState, w: SimWorld, dt: number): void {
     const nl = Math.hypot(nx, nz);
     if (nl > 1e-6) {
       const into = -(p.vx * nx + p.vz * nz) / nl;
-      if (into > 11) crash(s, "You skied into a building at full speed. The building won. YARD SALE!");
+      if (into > 11) crash(s, "The building won. YARD SALE!");
       else if (into > 0) {
         p.vx += (nx / nl) * into;
         p.vz += (nz / nl) * into;
@@ -571,7 +571,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   skiWallHit(s, w, dt);
 
   if (p.mode === "ski" && p.grounded && st.intox > 55 && N.y < 0.94 && v > 6) {
-    if (rand(s) < dt * 0.12 * ((st.intox - 55) / 45)) crash(s, "Your skis went left. You went right. Alcohol went everywhere. YARD SALE!");
+    if (rand(s) < dt * 0.12 * ((st.intox - 55) / 45)) crash(s, "Your skis went left. You went right. YARD SALE!");
   }
 
   skiButtSlide(s, inp, dt);

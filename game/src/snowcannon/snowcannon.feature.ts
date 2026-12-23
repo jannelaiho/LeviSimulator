@@ -53,9 +53,9 @@ const SWING_S = 0.45;
 const POSE_BLEND = 18;
 const NOZZLE_Y = 2;
 const LISTEN = "Listen to the snow cannon";
-const EVEN = "It hums evenly. Not this one";
+const EVEN = "It hums evenly.";
 const THAW = Array.from({ length: KNOCKS }, (_, i) => `Knock the ice off when it coughs (${i}/${KNOCKS})`);
-const SLIPPED = "The ice held. Wait for the cough";
+const SLIPPED = "Wait for the cough";
 const KNOCK_OPTS = { gain: 1, ref: KNOCK_REF_M };
 
 interface Board {
@@ -177,14 +177,14 @@ function sprayRow(st: CannonSt, row: CannonRow, sick: number): void {
 
 function take(st: CannonSt, s: SimState, b: Board, rand = Math.random()): void {
   const { ctx } = st;
-  if (st.events.jobTarget) return ctx.toast("Finish the job you have first. The cannons run all night.", "info");
-  if (!hiring(hourOfDay(s))) return ctx.toast(`The cannons are looked after at night. Come back between ${OPENS_H}:00 and 0${CLOSES_H}:00.`, "info");
-  if (st.heap) return ctx.toast("Every cannon is blowing. Come back tomorrow night.", "info");
+  if (st.events.jobTarget) return ctx.toast("Finish the job you have first.", "info");
+  if (!hiring(hourOfDay(s))) return ctx.toast(`Come back between ${OPENS_H}:00 and 0${CLOSES_H}:00.`, "info");
+  if (st.heap) return ctx.toast("Come back tomorrow night.", "info");
   const row = rowOf(st, b);
   const { cannons } = row;
   const i = pickSick(row, rand, st.lastSick, (c) => st.shared.has(c));
   const sick = cannons[i];
-  if (!sick?.heap) return ctx.toast("Every cannon is blowing tonight. Nothing to fix.", "info");
+  if (!sick?.heap) return ctx.toast("Nothing to fix tonight.", "info");
   st.lastSick = i;
   st.shared.work(sick);
   st.board = b;
@@ -202,10 +202,7 @@ function take(st: CannonSt, s: SimState, b: Board, rand = Math.random()): void {
   st.target.z = cannons.reduce((sum, c) => sum + c.z, 0) / cannons.length;
   st.target.label = `${cannons.length} cannons, one is freezing`;
   st.events.jobTarget = st.target;
-  ctx.toast(
-    `One of the ${cannons.length} cannons on the slopes above this board has ice in its fan. The good ones hum. Find the one that knocks. €${PAY}, more if you hit it right.`,
-    "info",
-  );
+  ctx.toast(`One of the ${cannons.length} cannons above has ice in its fan. Find the one that knocks. €${PAY}, more if you hit it right.`, "info");
 }
 
 function cannonAt(st: CannonSt, s: SimState): number {
@@ -281,10 +278,7 @@ function finish(st: CannonSt, s: SimState, job: ThawJob, row: CannonRow): void {
     saveHeap(st);
   }
   clearJob(st);
-  ctx.toast(
-    `It coughs, clears its throat and hums. €${PAY}${tip ? ` and €${tip} extra` : ""}. By morning there will be a fresh heap here to jump from.`,
-    "good",
-  );
+  ctx.toast(`It hums. €${PAY}${tip ? ` and €${tip} extra` : ""}. By morning there is a heap to jump from.`, "good");
 }
 
 function saveHeap(st: CannonSt): void {
@@ -363,7 +357,7 @@ function work(st: CannonSt, dt: number, s: SimState): void {
   if (!job || !row || !sick) return;
   if (s !== st.jobState) return clearJob(st);
   if (!onShift(hourOfDay(s))) {
-    st.ctx.toast("Morning. The day crew takes over the cannons, and the pay.", "bad");
+    st.ctx.toast("Morning. The day crew takes over, and gets the pay.", "bad");
     return clearJob(st);
   }
   if (st.shared.count !== st.friendsHeaps) sprayRow(st, row, job.sick);

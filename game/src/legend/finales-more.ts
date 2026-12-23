@@ -18,9 +18,8 @@ const farewellNight: QuestDef = {
   id: "farewell_night",
   giver: "tourist",
   title: "Farewell night",
-  pitch:
-    '"My bus leaves tomorrow. One night, Lapland, a proper goodbye. Walk me to the Areena, I have told everyone I am a local. Then stand next to me for the photo. I will say you are my guide."',
-  steps: ["Walk Günther to the Areena (he follows; don't run off)", `Stand next to Günther for the photo, ${PHOTO_S} s`],
+  pitch: '"My bus leaves tomorrow. Walk me to the Areena, I have told everyone I am a local. Then stand next to me for the photo."',
+  steps: ["Walk Günther to the Areena and don't run off", `Stand next to Günther for the photo, ${PHOTO_S} s`],
   reward: { money: 80, fun: 40 },
   escort: true,
   story: true,
@@ -36,7 +35,7 @@ const farewellNight: QuestDef = {
       if (d2(r.x, r.z, f.x, f.z) < FAREWELL_R) {
         r.step = 1;
         r.n = 0;
-        c.toast("Günther is at the farewell night. Stand next to him and keep still for the photo.", "good");
+        c.toast("Stand next to Günther and keep still for the photo.", "good");
       }
       return;
     }
@@ -61,7 +60,7 @@ const farewellNight: QuestDef = {
     r.step === 0
       ? `${Math.round(d2(r.x, r.z, farewell(c).x, farewell(c).z))} m to go${r.k ? " · he lost you! go back" : ""}`
       : `photo… ${r.n.toFixed(0)} / ${PHOTO_S} s`,
-  done: 'SNAP. Günther is crying, the whole Areena is waving. "In Bielefeld I will say: this person, this person is Lapland."',
+  done: '"In Bielefeld I will say: this person, this person is Lapland."',
 };
 
 const CRITICS = 3;
@@ -79,7 +78,7 @@ const galleryOpening: QuestDef = {
   id: "gallery_opening",
   giver: "sculptor",
   title: "Gallery opening",
-  pitch: `"The gallery opens tonight! The critics are wandering round my sculptures in the dark. Find all ${CRITICS}, tell them to come, then stand beside me for the unveiling. Do not move. Art is stillness."`,
+  pitch: `"The critics are wandering round my sculptures in the dark. Find all ${CRITICS}, then stand beside me for the unveiling. Art is stillness."`,
   steps: [`Find the ${CRITICS} critics among Veikko's sculptures`, "Back to Veikko for the unveiling", `Stand beside Veikko for the unveiling, ${UNVEIL_S} s`],
   reward: { money: 80, fun: 40 },
   story: true,
@@ -99,7 +98,7 @@ const galleryOpening: QuestDef = {
         c.sayAt(t.x, t.z, CRITIC_LINES[i], "Critic");
         if (r.n >= CRITICS) {
           r.step = 1;
-          c.toast("All three critics are on their way to the opening. Go to Veikko.", "good");
+          c.toast("All three critics are on their way. Go to Veikko.", "good");
         }
       }
       return;
@@ -116,7 +115,7 @@ const galleryOpening: QuestDef = {
     if (!near) {
       r.step = 1;
       r.x = 0;
-      c.toast("You walked out of the unveiling. The critics frown. Come back to Veikko.", "bad");
+      c.toast("The critics frown. Come back to Veikko.", "bad");
       return;
     }
     if (c.moved > 0.03 * Math.max(1, c.dt * 60)) r.x = 0;
@@ -155,7 +154,7 @@ const galleryOpening: QuestDef = {
     return best;
   },
   progress: (r) => (r.step === 0 ? `${r.n} / ${CRITICS} critics found` : r.step === 1 ? "go to Veikko" : `unveiling… ${r.x.toFixed(0)} / ${UNVEIL_S} s`),
-  done: "The sheet comes off. It is a snowman with a nose. The critics applaud for a long time, mostly to keep warm.",
+  done: "The critics applaud for a long time, mostly to keep warm.",
 };
 
 const PARADE_M = 100;
@@ -166,8 +165,7 @@ const poroParade: QuestDef = {
   id: "poro_parade",
   giver: "herder",
   title: "Poro parade",
-  pitch:
-    '"The village has a parade and Rudolf-Pekka has been invited. Do not ask me why. He walks with you if you walk slowly. Take him to the middle of the village, let them look, and bring him home."',
+  pitch: '"The village has a parade and Rudolf-Pekka has been invited. Do not ask me why. Walk slowly, take him to the middle, and bring him home."',
   steps: ["Lead Rudolf-Pekka to the middle of the village", "Bring him home to Jouni"],
   reward: { money: 80, fun: 40 },
   deer: true,
@@ -186,7 +184,7 @@ const poroParade: QuestDef = {
       if (!before && !r.k) r.n += c.moved;
       if (r.n >= PARADE_M && d2(r.x, r.z, v.x, v.z) < PARADE_R) {
         r.step = 1;
-        c.toast("The village has seen him. Rudolf-Pekka bows to nobody in particular. Take him home.", "good");
+        c.toast("Rudolf-Pekka bows to nobody in particular. Take him home.", "good");
       }
       return;
     }
@@ -217,7 +215,7 @@ const poroParade: QuestDef = {
     r.step === 0
       ? `${Math.round(d2(r.x, r.z, c.places.village.x, c.places.village.z))} m to the village${r.k ? " · he lost you! go back" : ""}`
       : `bring him home${r.k ? " · he lost you! go back" : ""}`,
-  done: 'The parade is over. Rudolf-Pekka walked in front, the whole way. Jouni says "Mm." It is a warm "Mm" again, but with pride.',
+  done: 'Jouni says "Mm." It is a warm "Mm" again, but with pride.',
 };
 
 const CAMP_R = 12;
@@ -227,9 +225,8 @@ const campfireSafari: QuestDef = {
   id: "campfire_safari",
   giver: "guide",
   title: "Campfire safari",
-  pitch:
-    '"The last safari of the season. The guests are already at the camp, I sent them ahead with a map. Ride, ski or trek out there. Then sit by the fire with them. Ten seconds is enough. It is a very good fire."',
-  steps: ["Get to the safari camp (marked on the map)", `Sit by the fire with the guests, ${CAMP_S} s`],
+  pitch: '"The guests are already at the camp, I sent them ahead with a map. Go and sit by the fire with them. It is a very good fire."',
+  steps: ["Get to the safari camp", `Sit by the fire with the guests, ${CAMP_S} s`],
   reward: { money: 80, fun: 40 },
   story: true,
   start(r, c) {
@@ -244,12 +241,12 @@ const campfireSafari: QuestDef = {
       if (!near) return;
       r.step = 1;
       r.n = 0;
-      c.toast("The camp is warm and loud. Sit by the fire and keep still.", "good");
+      c.toast("Sit by the fire and keep still.", "good");
       return;
     }
     if (!near) {
       r.step = 0;
-      c.toast("You wandered off. The guests are not worried, they have sausages. Come back to the camp.", "bad");
+      c.toast("Come back to the camp. The guests are not worried, they have sausages.", "bad");
       return;
     }
     if (c.moved > 0.03 * Math.max(1, c.dt * 60)) r.n = 0;
@@ -264,7 +261,7 @@ const campfireSafari: QuestDef = {
   },
   target: (r) => ({ x: r.x, z: r.z, label: "Safari camp (the guests wait)", icon: "🔥" }),
   progress: (r, c) => (r.step === 0 ? `${Math.round(d2(c.s.player.x, c.s.player.z, r.x, r.z))} m to the camp` : `by the fire… ${r.n.toFixed(0)} / ${CAMP_S} s`),
-  done: 'The fire cracks, the guests sing something that is almost Finnish. Raimo counts heads: "All present. A first."',
+  done: 'Raimo counts heads: "All present. A first."',
 };
 
 export const FINALES_MORE: readonly QuestDef[] = [farewellNight, galleryOpening, poroParade, campfireSafari];

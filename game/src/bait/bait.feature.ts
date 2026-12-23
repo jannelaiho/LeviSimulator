@@ -39,7 +39,7 @@ export default defineFeature("bait", {
       spot = { x: p.x, z: p.z, age: 0, due: ARRIVE_S[0] + k * (ARRIVE_S[1] - ARRIVE_S[0]), sent: false };
       bundle.position.set(p.x, ctx.world.heightAt(p.x, p.z) + 0.08, p.z);
       bundle.visible = true;
-      ctx.toast("Bait out. Now keep your distance and wait. Bears have a good nose and no schedule.", "good");
+      ctx.toast("Now keep your distance and wait. Bears have no schedule.", "good");
       return true;
     };
     const clear = (): void => {
@@ -60,7 +60,7 @@ export default defineFeature("bait", {
         ground: true,
         label: (s) => {
           if (spot || heldBy(s) < 1 || s.player.mode !== "walk") return null;
-          return bears.okSpot(s.player.x, s.player.z, 0.35) ? `Put out bear bait here (${heldBy(s)} left)` : null;
+          return bears.okSpot(s.player.x, s.player.z, 0.35) ? `Put out bear bait (${heldBy(s)} left)` : null;
         },
         run: (s) => hang(s),
       }),
@@ -74,7 +74,7 @@ export default defineFeature("bait", {
                 {
                   kind: "action",
                   id: BUY,
-                  label: "Erä-Pöllö: bear bait (smoked fish and honey). Put it out in the forest, then wait",
+                  label: "Bear bait: put it out in the forest, then wait",
                   short: "Bear bait",
                   price: BAIT_PRICE,
                   note: inPack(ctx.state()) > 0 ? `${inPack(ctx.state())} in pack` : undefined,
@@ -85,13 +85,13 @@ export default defineFeature("bait", {
           if (e.id !== BUY) return false;
           const s = ctx.state();
           const st = s.stats;
-          if (!canCarryMore(heldBy(s))) ctx.toast(`You already have ${BAIT_MAX}. The smell is making the counter guy sit very still.`, "info");
+          if (!canCarryMore(heldBy(s))) ctx.toast(`You already have ${BAIT_MAX}.`, "info");
           else if (st.money < BAIT_PRICE) ctx.toast(`That's €${BAIT_PRICE}. You have €${Math.floor(st.money)}.`, "bad");
           else {
             st.money -= BAIT_PRICE;
             s.bait = heldBy(s) + 1;
             audio.play("cash", null, { gain: 0.6 });
-            ctx.toast('Bear bait. "Put it out, stand far, and don\'t be the snack," says the Erä-Pöllö guy.', "good");
+            ctx.toast('"Put it out, stand far, and don\'t be the snack."', "good");
           }
           return true;
         },

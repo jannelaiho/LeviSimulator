@@ -479,7 +479,7 @@ export function tossPose(p: Pose, big: boolean, wind: number, rel: number): void
 const HEAVY_LINES = [
   "A CHAIR?! Who throws a CHAIR?!",
   "Ow! Perkele!",
-  "Did you just… throw furniture at me?",
+  "Did you just throw furniture at me?",
   "That's assault with a chair!",
   "Okay. OKAY. You're dead.",
 ];
@@ -568,7 +568,7 @@ export class ThrowGlue {
       run: (s, c) => {
         const g = this.indoorNear(s);
         if (!g) return false;
-        c.push({ type: "crime", cmd: { a: "take", w: g.w, ground: g.id, text: `You pick ${thrownName(g.w)} back up. The staff watch you very closely.` } });
+        c.push({ type: "crime", cmd: { a: "take", w: g.w, ground: g.id, text: `The staff watch you very closely.` } });
       },
     });
   }
@@ -801,7 +801,7 @@ export class ThrowGlue {
     if (s.interior && (THROW[k].mass >= 1.5 || THROW[k].breaks === "glass")) this.o.interiors.fight.thrownIn();
     if (!this.hinted && THROW[k].big) {
       this.hinted = true;
-      if (!s.interior) this.o.toast(`You hurl ${thrownName(k)} like a caber at the Highland Games. Lapland edition.`, "drunk");
+      if (!s.interior) this.o.toast("The Highland Games, Lapland edition.", "drunk");
     }
   }
 
@@ -933,7 +933,7 @@ export class ThrowGlue {
     this.drawIndoor(s);
     if (!this.hinted && !paused && this.held(s) && THROW[this.held(s)!].big) {
       this.hinted = true;
-      this.o.toast("Hold Q: throw it (longer = more power).", "info");
+      this.o.toast("Hold Q: throw it. Longer is harder.", "info");
     }
   }
 

@@ -43,7 +43,7 @@ const AIR_START: readonly [number, number] = [250, 1700];
 /** the low-end distance cull is sized for a walker; at cruise speed it would reveal scenery a few seconds ahead of the camera */
 const FILM_CULL_SCALE = 8;
 const LINE_S = 8;
-const FILM_LINE = "Helicopter · the forest turns to fell, the fell turns to a very large hill";
+const FILM_LINE = "Helicopter to the fell top";
 /** seconds at the start in which keys do not skip, so the key that started the ride cannot end it */
 const GRACE_S = 0.6;
 /** seconds the rotors take to wind down after landing */
@@ -320,7 +320,7 @@ function registerCounter(k: Hs): void {
         ctx.ui.openCounter(
           "Levi Helipad",
           "scenic flights",
-          "A pilot in sunglasses, indoors, in Lapland, leans on the skid. “Top of the fell? Ten minutes of your life you will not forget.” It is four minutes.",
+          "“Top of the fell? Ten minutes you will not forget.” It is four.",
           rows,
           () => nearPad(k, ctx.state(), 6) && !k.lent,
         ),

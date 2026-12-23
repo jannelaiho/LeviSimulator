@@ -46,17 +46,17 @@ export function tip(panic: number): number {
 }
 
 export const LINES = {
-  stop: 'The chair lurches and stops. The loudspeaker: "Technical fault. Please stay seated. Please stay calm." The rider in the next chair holds on with one hand and waves with the other.',
-  hang: 'The lift stops. The loudspeaker: "Technical fault. Please stay seated. Please stay calm."',
+  stop: 'The lift stops. "Technical fault. Please stay calm." The rider in the next chair waves at you.',
+  hang: 'The lift stops. "Technical fault. Please stay calm."',
   talk: [
-    '"Look, a ptarmigan. It does not care about the lift. Be the ptarmigan."',
-    '"Breathe in, breathe out. You are basically at a very high sofa."',
+    '"Look, a ptarmigan. Be the ptarmigan."',
+    '"Breathe. This is basically a very high sofa."',
     '"They fixed this one in 2019. Probably."',
     '"Think about makkara. Grilled, with mustard."',
   ],
-  rush: '"Stop… saying… things!" The rider grips the bar harder. Give them a moment between words.',
-  bail: '"I am OUT!" The rider hops off the chair and plops into a drift, then waves from the snow.',
-  tip: (eur: number) => `The chair jolts back to life. "You talked me through it. Take this." €${eur}.`,
+  rush: '"Stop… saying… things!" Give them a moment between words.',
+  bail: '"I am OUT!" The rider hops off and plops into a drift.',
+  tip: (eur: number) => `"You talked me through it. Take this." €${eur}.`,
   left: '"Don\'t leave me up here!" the rider shouts after you.',
   calmed: "The rider's grip loosens. Almost a smile.",
   moan: ['"Is it supposed to swing like that?"', '"My cat is at home. Alone. With a cable bill."', '"I want to go down. Where is down?"'],

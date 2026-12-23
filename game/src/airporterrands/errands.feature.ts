@@ -159,7 +159,7 @@ function installDoorAction(st: ErrSt): void {
       label: (s) => {
         if (!nearDoor(st, s)) return null;
         if (st.run) return touristAtDoor(st) ? "Rush the tourist into the airport" : null;
-        return owed(st, s) ? "Go in to the airport for your bag" : null;
+        return owed(st, s) ? "Go in for your bag" : null;
       },
       run: (s) => {
         if (!nearDoor(st, s)) return false;

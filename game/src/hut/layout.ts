@@ -39,7 +39,7 @@ export function hutLayout(wood: number, lit: boolean): InteriorLayout {
     l.light(BOOK_AT.x + 0.1, 1.15, BOOK_AT.z - 0.25, "#ffc67a", 1.6, 4, "flicker");
   } else l.light(0.45, 1.4, D / 2 - 0.6, "#a9c2e0", 3.4, 6);
 
-  const greeting = lit ? "Somebody has been here. It is warm." : "It is exactly as cold inside as outside, but without the wind.";
+  const greeting = lit ? "Somebody has been here. It is warm." : "As cold as outside, but without the wind.";
   return l.build("hotel", HUT_ID, HUT_NAME, greeting, seed, {
     hemi: lit ? { sky: "#ffdcb8", ground: "#4a382a", i: 1.15 } : { sky: "#b9cbe0", ground: "#41464f", i: 1.9 },
     background: "#0a0a0c",

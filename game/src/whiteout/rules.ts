@@ -81,12 +81,12 @@ export const compass = (from: Pt, to: Pt): string => {
 export const LINES = {
   found: (near: number, far: number | null, dir: string) =>
     far === null
-      ? `"Thank God! We cannot feel our feet!" Shelter ${near} m away (marked). Get them there before they freeze.`
-      : `"Thank God! We cannot feel our feet!" Shelter ${near} m away (marked). Another shelter is ${far} m to the ${dir}: better thanks, but they are freezing.`,
-  cold: ['"My toes are gone."', '"Faster, please! Please!"', '"I cannot feel my face. Is it still there?"'],
+      ? `"We cannot feel our feet!" Shelter ${near} m away (marked). Get them there before they freeze.`
+      : `"We cannot feel our feet!" Shelter ${near} m away (marked). Another, ${far} m to the ${dir}, pays more, but they are freezing.`,
+  cold: ['"My toes are gone."', '"Faster, please! Please!"', '"I cannot feel my face."'],
   slow: ['"Wait for us!"', '"We cannot see you!"'],
   shout: ['"Hello?! Over here!"', '"Help! We are on the slope!"', '"Anyone? We are lost!"'],
-  win: (eur: number) => `The family tumbles inside, steaming. The staff press €${eur} into your glove and put the kettle on.`,
-  lost: "You look back. Nobody is behind you. The whiteout has swallowed the family again.",
-  froze: "The family can go no further and huddles down. Ski patrol finds them on a sled a while later, safe but furious.",
+  win: (eur: number) => `The family tumbles inside, steaming. The staff give you €${eur}.`,
+  lost: "Nobody is behind you. The whiteout has swallowed the family again.",
+  froze: "The family can go no further. Ski patrol finds them later, safe but furious.",
 } as const;

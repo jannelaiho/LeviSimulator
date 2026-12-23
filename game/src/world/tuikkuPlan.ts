@@ -237,7 +237,3 @@ export function tuikkuPlan(f: WorldFeatures, heightAt: HeightAt): TuikkuPlan | n
   };
   return cache;
 }
-
-export function currentTuikkuPlan(): TuikkuPlan | null {
-  return cache ?? null;
-}

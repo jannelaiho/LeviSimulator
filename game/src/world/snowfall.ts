@@ -1,4 +1,3 @@
-// GPU-animated particles: gentle snowfall around the camera (stronger, wind-blown on the fell top),
 import * as THREE from "three";
 import { artMaterial, artValue } from "../art/hooks";
 import { rng } from "./util";

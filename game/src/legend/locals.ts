@@ -3,8 +3,8 @@ import { PROMOTION } from "../cutscene/scenes-more";
 import { GIVERS } from "../quests/defs";
 import { ARC_BY_GIVER, ARC_STEPS, LOCALS } from "./arcs";
 import { LOCAL_STANDING, legendOf, REGULAR_STANDING, standingOf, stepOf, titleOf } from "./state";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const pips = (n: number) => "●".repeat(n) + "○".repeat(ARC_STEPS - n);
 
 function nextTitle(standing: number): string {

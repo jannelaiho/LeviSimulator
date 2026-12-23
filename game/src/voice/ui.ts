@@ -4,6 +4,7 @@ import { TOUCH } from "../ui/device";
 import { settingGroup } from "../ui/settingToggle";
 import { mountZoom, ZOOM_CSS } from "./zoom";
 import { micChip, micChipText, micChipToggles, type MicChip } from "./proto";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
 export interface VoiceUi {
   refresh(): void;
@@ -47,8 +48,6 @@ const STATUS: Record<string, string> = {
   nomic: "No microphone (blocked or missing). Try Listen only.",
   offline: "Voice works when you are online with other players.",
 };
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 const stopEvent = (e: Event) => (e.preventDefault(), e.stopPropagation());
 

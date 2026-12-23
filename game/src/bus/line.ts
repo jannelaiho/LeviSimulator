@@ -98,10 +98,12 @@ const STUCK_S = 90;
 const NEAR_M = 250;
 const MIN_JUMP_M = 100;
 const SHORT_GAP_S = 30;
+const COACH_LOOK_M = 80;
 const DEER_LOOK_M = 96;
 const DEER_STEP_M = 8;
 const DEER_SIDE_M = 2;
 
+const mod = (a: number, n: number) => ((a % n) + n) % n;
 const oncoming = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 2.2;
 
 const ahead = { fx: 0, fz: 0, hw: 0, nose: 0, x: 0, z: 0, free: 0 };
@@ -296,6 +298,14 @@ export class BusLine {
     this.say("*honk*", c);
   }
 
+  /** The route crosses itself: where two coaches wait for each other there, the first in the list goes. */
+  private givesWay(c: Coach, q: Coach): boolean {
+    const total = this.route!.total;
+    if (mod(q.s - c.s, total) < COACH_LOOK_M) return true;
+    if (mod(c.s - q.s, total) < COACH_LOOK_M || oncoming(q.yaw, c.yaw)) return false;
+    return q.blockedT < 1 || this.coaches.indexOf(c) > this.coaches.indexOf(q);
+  }
+
   private freeAhead(c: Coach, s: SimState): number {
     ahead.fx = -Math.sin(c.yaw);
     ahead.fz = -Math.cos(c.yaw);
@@ -323,7 +333,7 @@ export class BusLine {
     for (const q of this.o.npcs.traffic.solids) aheadCheck(q.x, q.z, 1.2);
     const herd = this.o.npcs.traffic.herd;
     for (let i = 0; i < herd.length; i += 2) aheadCheck(herd[i], herd[i + 1], 0.3);
-    for (const q of this.coaches) if (q !== c && q.prop.active && !oncoming(q.yaw, c.yaw)) aheadCheck(q.x, q.z, 6.2);
+    for (const q of this.coaches) if (q !== c && q.prop.active && this.givesWay(c, q)) aheadCheck(q.x, q.z, 6.2);
     return ahead.free;
   }
 

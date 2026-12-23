@@ -9,8 +9,6 @@ import type { Game } from "./game";
 export const overlayOpen = (g: Game): boolean =>
   g.choice.isOpen || g.map.isOpen || g.help.isOpen || !!g.host.maybe("phone")?.isOpen || !!g.host.maybe("things")?.boardOpen;
 
-export const menuOpen = (g: Game): boolean => g.choice.isOpen || g.map.isOpen || g.help.isOpen;
-
 const pickEntry = (g: Game, e: MenuEntry): void => {
   if (pickCounterExtra(e)) return;
   if (g.host.get("crime").onPick(e)) return;

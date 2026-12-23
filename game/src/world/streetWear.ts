@@ -1,4 +1,3 @@
-// Pure maths behind the worn street layer (world/streets.ts): where the wear map sits, how busy a road is, the
 import type { Pt } from "../types";
 import { place } from "../place/index.ts";
 

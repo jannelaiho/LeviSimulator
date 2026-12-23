@@ -60,6 +60,7 @@ import { PADDOCK_R, stepHome } from "./paddock";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../../../../game/src/world/spots";
 import type { AuroraAct, SleighAct } from "./indexTypes";
+import { escapeHtml as esc } from "../../../../game/src/ui/escapeHtml";
 export type { AuroraAct, SleighAct } from "./indexTypes";
 
 // Reused by the husky Q hint each frame.
@@ -137,7 +138,6 @@ const DESK_BODY_M = 1.8;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 const tag = (m: string | null) => (m ?? "").split(":")[0];
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export class ToursGlue {
   readonly sites: TourSites;

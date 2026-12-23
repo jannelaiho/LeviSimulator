@@ -238,7 +238,7 @@ while :; do
     test_summary
     printf '%s\n' "$answer"
     case "$answer" in *'GitHub was down'*) fail "NOT MERGED: GitHub was down; nothing needs fixing. Run the same command again in a few minutes: $again" 1 ;; esac
-    case "$answer" in *'main changed the same files after the label was added'*)
+    case "$answer" in *'main changed the same files after the label was added'*|*'because main kept moving'*)
       if [ "$rechecks" -lt 3 ]; then
         rechecks=$((rechecks + 1))
         printf 'ship-pr: checking the branch with the newest main and adding the label again\n'

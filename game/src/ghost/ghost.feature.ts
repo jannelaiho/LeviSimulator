@@ -24,6 +24,7 @@ import {
 import { packRun, unpackRun, type GhostPutReply, type GhostRow, type GhostRun } from "./proto";
 import { RivalsView } from "./rivals";
 import { soupSim } from "../peasoup/sim";
+import { escapeHtml as esc } from "../ui/escapeHtml";
 
 declare module "../features/context" {
   interface Handles {
@@ -83,8 +84,6 @@ const loadBook = (): Book => {
     return {};
   }
 };
-
-const esc = (v: string): string => v.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
 
 function createStore(scores: Scores) {
   const book = loadBook();

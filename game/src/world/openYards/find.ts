@@ -1,4 +1,3 @@
-// Find the empty open areas of the villages: courtyards between buildings, squares, yards in front of
 import type { BuildingData, LakeData, Pt, RoadData } from "../../types";
 import { pointInPolygon } from "../util";
 
@@ -388,16 +387,6 @@ function shape(g: Grid, cells: number[], id: number, bit: number): Area {
     inX,
     inZ,
   };
-}
-
-export function findEmptyAreas(inp: FindInput, grids = buildGrids(inp), emptyR = EMPTY_R, minArea = MIN_AREA): { grids: Grid[]; areas: Area[] } {
-  const areas: Area[] = [];
-  for (const g of grids) {
-    markEmpty(g, inp, emptyR);
-    areas.push(...areasOf(g, 8, minArea, areas.length));
-  }
-  areas.sort((a, b) => b.area - a.area || a.cx - b.cx);
-  return { grids, areas };
 }
 
 export const cellXZ = (g: Grid, k: number): Pt => {

@@ -53,6 +53,8 @@ const DT = 1 / 60;
   const v = traffic.list[0];
   Object.assign(v, { active: true, type: 0, style: 0, slot: -1, v: 13, vmax: 13, x: 1.9, z: -100, yaw: 0, honkT: 0, stopT: 0 });
   v.cur = { r: 0, i: 5, dir: 1, t: 0 };
+  // the body moves only while it is drawn: a car last drawn in a corner keeps the wheels it had there
+  v.motion = { ...g.newMotion(13, 0), steer: 0.4 };
   const c = { dt: DT, px: 1e6, pz: 1e6, pmode: "walk", obstacles: [], bodies: [] };
   let atCorner = 99;
   let braked = 0;
@@ -73,7 +75,7 @@ const DT = 1 / 60;
   ok(braked > 1 && flicks <= 2, `its brake lamps come on once on the way (${braked.toFixed(1)} s, ${flicks} changes)`);
   ok(blinked > 1.5, `and it blinks to the side it turns to (${blinked.toFixed(1)} s)`);
   for (let t = 0; t < 4; t += DT) traffic.drive(v, c, 1e6, v.vmax);
-  ok(!v.blink, "the blinker is off again after the corner");
+  ok(!v.blink && v.v > 9, `after the corner the blinker is off and the car speeds up, also out of view (${v.v.toFixed(1)} m/s)`);
 }
 
 {

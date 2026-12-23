@@ -378,7 +378,7 @@ const CORNER_V = 10;
 const SLOWEST_CORNER_V = 4.5;
 const CORNER_BRAKE = 2.2;
 /** Its wheels are still turned this far, in radians, while it is going round. */
-const ROUND_STEER = 0.08;
+const ROUND_ANGLE = 0.12;
 const DRIVER_SEEN_M = 60;
 const BLUE_ON = new THREE.Color(0.3, 0.5, 4),
   BLUE_OFF = new THREE.Color(0.05, 0.08, 0.4);
@@ -1196,7 +1196,8 @@ export class Vehicles {
     v.lookT = (v.lookT ?? 0) - dt;
     if (v.type === 3 || v.lookT > 0) return;
     v.lookT = LOOK_EVERY_S;
-    if (v.cornerV !== undefined && Math.abs(v.motion?.steer ?? 0) > ROUND_STEER) return;
+    net.sample(v.cur, tmp);
+    if (v.cornerV !== undefined && Math.abs(angDiff(v.yaw, Math.atan2(-tmp[2], -tmp[3]))) > ROUND_ANGLE) return;
     const expected = v.cornerV === undefined ? null : v.cornerM!;
     v.blink = 0;
     v.cornerV = undefined;

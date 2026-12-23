@@ -75,7 +75,8 @@ prints the delta command. Pass `--previous-reviewed-sha <sha>` when a specific r
      `game/src/voice` or the list in `game/tests/privacystore-unit.mjs`;
    - no new HUD panels, toasts or Help rows, and a touch route exists for anything reachable by key.
 3. **Tests.** Does a test cover the new behaviour? Were tests weakened, deleted or given retries and sleeps
-   to pass? Do the tests the summary lists exist, and would they fail without the change?
+   to pass? Do the tests the summary lists exist? For a change to a rule, does the pull request say what the author broke
+   and which unit test failed ([agent-testing.md](../../../docs/agent-testing.md)), and does that test check what a player gets?
 4. **Read, do not rerun.** Review comes before the PR's full T0/T1 run, so the run may not exist yet: do not wait for it or rerun tests. If a run is recorded, verify
    that a full-PR `npm run test:pr` ran the `test:affected` selection plus smoke, or that a review follow-up
    used `npm run test:fix -- <previous-reviewed-sha>` for only the fix delta. Missing evidence is not a finding before the review is clean; stale evidence on a PR marked ready is. Also check that new tests press the real input (keys, touch, prompt) and do not call feature code directly.

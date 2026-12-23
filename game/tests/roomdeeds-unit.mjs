@@ -190,7 +190,7 @@ is(await last([{}, {}], "P", "p", "0", 0, ""), [], "so is one without a place");
 
 {
   const s = await scene({}, {}, {});
-  const invite = (to) => s.say(1, "v", to, "darts", 0, 0, "", "Darts", 1);
+  const invite = (to, act = "darts") => s.say(1, "v", to, act, 0, 0, "", "Come", 1);
   await s.say(2, "y", 1, 1);
   is(s.heard("Y").flat(), [], "nobody answers an invitation they did not get");
   await invite(2);
@@ -218,6 +218,24 @@ is(await last([{}, {}], "P", "p", "0", 0, ""), [], "so is one without a place");
   is(s.heard("U"), [[], [["U", 1, "darts"]], []], "who was invited hears that the invitation is taken back");
   await s.say(2, "y", 1, 1);
   is(s.heard("Y").flat(), [], "and can no longer answer it");
+
+  pass(30_000);
+  await invite(2, "race");
+  pass(30_000);
+  await invite(2);
+  await s.say(1, "u", "race");
+  is(s.heard("U").flat(), [], "taking back an older invitation leaves the newer one");
+  pass(1000);
+  await s.say(2, "y", 1, 1);
+  is(s.heard("Y")[0], [["Y", 2, "Bertta", 1]], "which can still be answered");
+  pass(30_000);
+  await invite(2, "race");
+  pass(30_000);
+  await invite(2);
+  await s.say(1, "u", "race");
+  pass(1000);
+  await s.say(1, "u", "darts");
+  is(s.heard("U")[1], [["U", 1, "darts"]], "or taken back itself");
 }
 
 {

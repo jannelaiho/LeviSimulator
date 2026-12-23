@@ -1657,8 +1657,9 @@ const _side = new THREE.Vector3();
 const XC_POLE = 1.33;
 const POLE_FIST = 0.95;
 const VESSEL_FIST = 0.5;
-/** Somebody with skis on the right shoulder has both poles in the left hand, unless that hand is busy. */
-const carriesPoles = (p: Pose & HandPose & SmokePose): boolean => p.skis === 2 && !p.cig && !(p.held && p.heldL) && p.fistL < 0.05;
+/** Somebody with skis on the right shoulder has both poles in the left hand, unless that hand is busy or raised. */
+const carriesPoles = (p: Pose & HandPose & SmokePose): boolean =>
+  p.skis === 2 && !p.cig && !(p.held && p.heldL) && p.fistL < 0.05 && p.shL < 1.1 && p.elbowL < 1.1 && p.armOutL < 0.6 && p.twistL < 0.5;
 function fist(p: Pose & HandPose, left: boolean): number {
   const own = left ? p.fistL : p.fistR;
   if (p.poles || (left && carriesPoles(p)) || p.shovel || (!left && p.flag)) return Math.max(own, POLE_FIST);

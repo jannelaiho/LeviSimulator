@@ -288,10 +288,13 @@ ok(
   "a hand is open until it holds something, and only the hand that holds it closes",
 );
 
+const withSkis = (p) => {
+  M.skisOnShoulder(p);
+  return p;
+};
 const carried = (change = {}) => {
   const b = new M.CharacterBatch(1, "carried");
-  const p = M.walkPose(M.newPose(), 1, 1.5);
-  M.skisOnShoulder(p);
+  const p = withSkis(M.walkPose(M.newPose(), 1, 1.5));
   b.begin();
   b.add(0, 0, 0, 0, Object.assign(p, change), looks[0]);
   b.end();
@@ -302,8 +305,48 @@ ok(
     carried({ held: 1, heldL: true }) === "2,0" &&
     carried({ cig: 1 }) === "2,0" &&
     carried({ fistL: 1 }) === "2,0" &&
-    carried({ fistL: 0.01 }) === "2,2",
-  "skis on the shoulder leave both poles to the other hand, unless that hand holds something",
+    carried({ fistL: 0.01 }) === "2,2" &&
+    carried({ shL: 0.25, elbowL: 1.6, armOutL: 0.18 }) === "2,0" &&
+    carried({ shL: 1.3, elbowL: 0.3 }) === "2,0",
+  "skis on the shoulder leave both poles to the other hand, unless that hand holds something or is raised",
+);
+
+const gearClearance = (look, pose) => {
+  const b = new M.CharacterBatch(1, "clearance");
+  b.begin();
+  b.add(0, 0, 0, 0, pose, look);
+  b.end();
+  const slot = b.counts.findIndex((n, i) => n === 4 && [1, 1, 0, 0].every((kind, k) => b.col2[i].array[k * 4 + 3] === kind));
+  const at = new M.Vector3();
+  const m = new M.Matrix4();
+  const nearest = (first, from, to, low, high) => {
+    let least = Infinity;
+    for (let i = first; i < first + 2; i++) {
+      m.fromArray(b.meshes[slot].instanceMatrix.array, i * 16);
+      for (let u = 0; u <= 1; u += 0.02) {
+        at.lerpVectors(from, to, u).applyMatrix4(m).divideScalar(look.scale);
+        if (at.y > low && at.y < high) least = Math.min(least, Math.hypot(at.x, at.z));
+      }
+    }
+    return least;
+  };
+  if (slot < 0) return { poles: 0, skis: 0 };
+  return {
+    skis: nearest(2, new M.Vector3(0, -0.117, -0.9), new M.Vector3(0, -0.117, 0.8), 1.35, 1.75),
+    poles: nearest(0, new M.Vector3(0, 0.05, 0), new M.Vector3(0, -1.1, 0), 0.75, 1.35),
+  };
+};
+const carriers = looks.flatMap((look) => [
+  ...[0, 2, 3, 5].map((variant) => gearClearance(look, withSkis(M.idlePose(M.newPose(), 2, variant, 0.4)))),
+  ...[0, 0.8, 1.6, 2.4, 3.2, 4, 4.8, 5.6].map((phase) => gearClearance(look, withSkis(M.walkPose(M.newPose(), phase, 1.5)))),
+]);
+ok(
+  carriers.every((c) => c.skis > 0.12),
+  "skis on the shoulder stay clear of the neck, standing and walking",
+);
+ok(
+  carriers.every((c) => c.poles > 0.17),
+  "carried poles stay clear of the waist, also in the idles with hands on the hips or arms crossed",
 );
 
 const hand = new M.Vector3(...joints.wrist);

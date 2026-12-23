@@ -13,6 +13,10 @@ export function skisOnShoulder(p: Pose): void {
   p.armOutR = 0.15;
   p.twistR = 0.2;
   p.fistR = CARRY_FIST;
+  p.shL = Math.min(p.shL, 0.6);
+  p.elbowL = Math.min(p.elbowL, 0.6);
+  p.armOutL = Math.min(p.armOutL, 0.22);
+  p.twistL = Math.min(p.twistL, 0.15);
 }
 
 export function boardUnderArm(p: Pose): void {

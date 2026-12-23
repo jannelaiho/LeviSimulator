@@ -43,6 +43,7 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
   t.rootX = t.rootZ = 0;
   t.rootYaw = 0;
   t.skis = t.skis === 1 ? 2 : t.skis; // skis never on the feet up a wall: slung over the shoulder
+  if (t.skis === 2) t.fistL = 0.3;
   t.cup = false;
   switch (k) {
     case CA.vault: {

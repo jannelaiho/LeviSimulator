@@ -3,7 +3,6 @@
 // covers: game/src/world/spots.feature.ts
 // covers: game/src/world/takenSpots.ts
 // covers: game/src/sim/commands.ts
-// covers: game/src/player/builtinActions.ts
 // covers: game/src/guide/index.ts
 // covers: game/src/guide/guide.feature.ts
 // covers: places/levi/content/tours/index.ts
@@ -11,7 +10,7 @@
 // covers: game/src/season/mount.ts
 // covers: places/levi/content/minigames/iceFishing.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilSim, simWait, watchErrors, checkNoErrors, boot, chairLift, holdOffHappenings } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, watchErrors, checkNoErrors, boot, holdOffHappenings } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -27,42 +26,6 @@ try {
       },
       { x, z, yaw },
     );
-  const prompt = () => A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
-  const liftOffered = () => A.evaluate(() => window.__leviTargets().some((t) => t.id === "lift"));
-
-  const lift = await chairLift(A, [4, 2, 7, 10]);
-  check(lift.stands.every(Boolean), `the lift ${lift.name} has an entrance zone`);
-  await A.evaluate(() => {
-    window.__levi.state.stats.hasLiftPass = true;
-  });
-  const [[bx, bz], [cx, cz]] = lift.points;
-  const ul = Math.hypot(cx - bx, cz - bz);
-  const sx = bx + (-(cz - bz) / ul) * 9,
-    sz = bz + ((cx - bx) / ul) * 9;
-  await tp(sx, sz, Math.atan2(-(bx - sx), -(bz - sz)));
-  await A.waitForTimeout(800);
-  const beside = await prompt();
-  check(!/Ride/.test(beside) && !(await liftOffered()), `9 m beside the station: no lift offered (${JSON.stringify(beside)})`);
-  await A.keyboard.press("KeyE");
-  await A.waitForTimeout(800);
-  check((await A.evaluate(() => window.__levi.state.player.mode)) !== "lift", "and E there does not board it");
-  let offered = 0,
-    atGate = "";
-  for (const st of lift.stands) {
-    await tp(st.x, st.z, st.yaw);
-    await until(A, (a) => Math.hypot(window.__levi.state.player.x - a.x, window.__levi.state.player.z - a.z) < 0.5, st, 15000);
-    await simWait(A, 0.5);
-    await untilSim(A, () => /Ride/.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 4);
-    if (await liftOffered()) offered++;
-    const pr = await prompt();
-    if (!atGate && /Ride/.test(pr)) atGate = pr;
-    if (atGate) break;
-  }
-  check(offered > 0 && !!atGate, `in the entrance zone: the lift is offered (${JSON.stringify(atGate)})`);
-  await A.keyboard.press("KeyE");
-  const riding = await untilSim(A, () => window.__levi.state.player.mode === "lift", null, 6);
-  check(!!riding, "E there boards the lift");
-
   const free = await A.evaluate(() => {
     const L = window.__levi,
       W = L.world,

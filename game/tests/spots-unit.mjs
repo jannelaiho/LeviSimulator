@@ -1,5 +1,6 @@
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { buildArt } from "./helpers/art.mjs";
+import { anything } from "./helpers/featureCtx.mjs";
 import { readFileSync } from "node:fs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -23,6 +24,9 @@ export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { placeHuts } from "./src/player/skiHire.ts";
 export { TuikkuSite } from "./src/world/tuikku.ts";
+export { registerBuiltinActions } from "./src/player/builtinActions.ts";
+export { actionById } from "./src/player/actions.ts";
+export { newState } from "./src/sim/state.ts";
 
 `,
 });
@@ -330,6 +334,29 @@ const ok = (c, m) => {
       "Tuikkuu's door is offered a step inside it, on open floor",
     );
   }
+}
+
+{
+  const lift = {
+    id: "board",
+    name: "Boarding chair",
+    type: "chair_lift",
+    points: [
+      [20000, 0],
+      [20000, -100],
+    ],
+  };
+  M.registerBuiltinActions(anything({ world: anything({ features: { lifts: [lift] }, placement: null }), events: anything({ liftHold: () => false }) }));
+  const action = M.actionById("lift");
+  const s = M.newState(20000, M.liftStation("chair_lift").halfL + 2, 8);
+  s.player.yaw = 0;
+  s.stats.hasLiftPass = true;
+  ok(action.label(s) === "Ride Boarding chair", `in the entrance zone E offers the ride (${action.label(s)})`);
+  const commands = [];
+  action.run(s, commands);
+  ok(commands.length === 1 && commands[0].type === "rideLift" && commands[0].liftId === "board", "and E there asks to board that lift");
+  s.player.x += 9;
+  ok(action.label(s) === null, "9 m beside the station nothing is offered");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

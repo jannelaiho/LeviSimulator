@@ -63,6 +63,7 @@ The unit tests run as if it were an ordinary day, 20 January 2027, because the g
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
   fixed tests: `flow` for `main.ts`, `boot/` and `ui/screens.ts`.
 - **Art style shaders.** `test:pr` compiles the shaders of every art style, and of the world without one, in a browser (`node tests/e2e/art-shaders.mjs`, from `game/`; `--style painted` for one) when a changed file is in `game/src/art/`, calls `art/hooks` or holds shader text. `Check main` always does, before a release. Unit tests do not compile shaders, so run it yourself after changing one, before the review (`tools/open-pr.sh` reminds you): a fault found by `test:pr` costs another review. A material hook that `src/debug/shaderWorld.ts` never builds fails `artshader-hooks-unit.mjs`: add the thing there.
+- **Touch buttons.** After changing `game/src/ui/touch*.ts`, or anything else that adds, moves, shows or hides a touch button, run `tools/run-e2e.sh --tests '^touch$'` (under a minute) before asking for a review: a fault found by `test:pr` costs another review and another full run.
 - **Turning on a flag** runs that feature's tests, not the full suite.
 - **Tests drive the real input.** Press the keys, touch controls and prompt choices a player uses; do not call
   feature functions or set state directly to get past the part being tested. A test that skips the input path

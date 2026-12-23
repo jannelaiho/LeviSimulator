@@ -28,7 +28,7 @@ Loaded only for code work. Read it before touching the game or the worker;
   exactly one key (`game/src/ui/wheelKeys.ts`).
 - **Touch buttons keep to the edges.** `layoutOk` in `game/tests/e2e/tests/touch.mjs` fails a visible touch button (`.tc.on .b`) that is under
   44x44 px, overlaps another, is blank, lets a touch at its centre land on its icon instead, or reaches into the middle of the view (30% to 70% of
-  the width, 20% to 70% of the height), on a phone held sideways. When a change adds or moves a touch button, run `tools/run-e2e.sh --tests '^touch'` before the review.
+  the width, 20% to 70% of the height), on a phone held sideways. When a change adds or moves a touch button, run the `touch` test before the review ([agent-testing.md](agent-testing.md)).
 - **E picks one target** (`arbitrate` in `game/src/player/actions.ts`). Actions that have an `at()` position compete
   by cost: distance (minus `at().r`, so a big thing such as a door or vehicle is reached from its edge) divided by
   how squarely the player faces it; the lowest wins. A faced door has its cost cut to a fifth, so a new E action

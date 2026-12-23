@@ -1732,7 +1732,9 @@ export class Props {
         if (kind === "sculpture") {
           this.put(P.reindeer, sx, sz, yaw + Math.PI / 2, { dy: -0.2, builder: this.far });
           this.squareSpots.sculpture = [sx, sz];
-          this.q.addBox(sx, sz, SCULPTURE_BASE.w / 2, SCULPTURE_BASE.d / 2, yaw + Math.PI / 2);
+          // two halves, because obstacleNear takes a box for the circle round it, and one that wide leaves no room for a sign
+          for (const half of [-SCULPTURE_BASE.d / 4, SCULPTURE_BASE.d / 4])
+            this.q.addBox(sx + Math.cos(yaw) * half, sz - Math.sin(yaw) * half, SCULPTURE_BASE.w / 2, SCULPTURE_BASE.d / 4, yaw + Math.PI / 2);
           this.signQuad("sculpture", 2.4, 0.6, sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, gy + 0.9, yaw, false);
           this.q.addBox(sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, 1.2, 0.06, yaw, 1.0);
           this.glowB

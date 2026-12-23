@@ -60,7 +60,7 @@ export function skiBoot(b: GeoBag, x: number, y: number, z: number, shell: strin
   b.box(x, y + 0.1, z + 0.045, 0.11, 0.18, 0.15, shell, "solid", -0.16);
   b.box(x, y + 0.265, z + 0.03, 0.085, 0.035, 0.12, "#17191b", "solid", -0.16);
   for (const [up, out] of [
-    [0.085, -0.075],
+    [0.105, -0.07],
     [0.15, -0.032],
     [0.21, -0.043],
   ])

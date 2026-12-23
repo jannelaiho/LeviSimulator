@@ -1,6 +1,7 @@
 import type { GeoBag } from "./geo";
 import type { Rand } from "./layout";
 import type { Finish } from "./surfaces";
+import { LOW_END } from "../ui/device";
 
 const PLAIN: Finish = { surface: "none" };
 type Pack = "carton" | "bag" | "tin" | "jar" | "loaf";
@@ -39,6 +40,7 @@ export const DEPARTMENTS: Record<string, readonly Product[]> = {
   ],
 };
 const SHELF_DEEP = 0.22;
+const ROUND = LOW_END ? 6 : 8;
 
 /** `x` is the front of the shelf's goods and `out` the way they face. */
 function pack(b: GeoBag, [kind, body, label, w, h]: Product, x: number, out: number, y: number, z: number, diamond: boolean): void {
@@ -50,7 +52,7 @@ function pack(b: GeoBag, [kind, body, label, w, h]: Product, x: number, out: num
     else b.box(x, y + h * 0.4, z, 0.008, h * 0.38, along - 0.02, label);
   } else if (kind === "bag") {
     b.box(mid, y, z, SHELF_DEEP * 0.8, h * 0.86, along, body, "solid", 0, 0, out * 0.09);
-    b.box(mid - out * 0.012, y + h * 0.84, z, 0.03, h * 0.16, along - 0.006, body);
+    if (!LOW_END) b.box(mid - out * 0.012, y + h * 0.84, z, 0.03, h * 0.16, along - 0.006, body);
     if (diamond) b.box(x - out * 0.022, y + h * 0.28, z, 0.012, along * 0.5, along * 0.5, label, "solid", Math.PI / 4);
     else b.box(x - out * 0.02, y + h * 0.3, z, 0.012, h * 0.3, along - 0.04, label, "solid", 0, 0, out * 0.09);
   } else if (kind === "loaf") {
@@ -60,9 +62,9 @@ function pack(b: GeoBag, [kind, body, label, w, h]: Product, x: number, out: num
   } else {
     const front = x - (out * w) / 2;
     const lid = kind === "jar" ? 0.13 : 0.05;
-    b.cyl(front, y, z, along / 2, h * (1 - lid), body, 8);
-    b.cyl(front, y + h * (1 - lid), z, along / 2 - 0.004, h * lid, kind === "jar" ? label : "#c9ccce", 8);
-    b.cyl(front, y + h * 0.25, z, along / 2 + 0.003, h * 0.4, kind === "jar" ? "#efe9d8" : label, 8);
+    b.cyl(front, y, z, along / 2, h * (1 - lid), body, ROUND);
+    if (!LOW_END || kind === "jar") b.cyl(front, y + h * (1 - lid), z, along / 2 - 0.004, h * lid, kind === "jar" ? label : "#c9ccce", ROUND);
+    b.cyl(front, y + h * 0.25, z, along / 2 + 0.003, h * 0.4, kind === "jar" ? "#efe9d8" : label, ROUND);
   }
 }
 
@@ -79,7 +81,8 @@ export function stockShelf(b: GeoBag, r: Rand, department: string, x: number, ed
       const w = product[3];
       const n = Math.min(3 + r.int(4), Math.floor((z1 - z) / w));
       if (n < 1) break;
-      b.box(edge, y - 0.034, z + (n * w) / 2, 0.006, 0.034, 0.075, r.chance(0.2) ? "#f0c52e" : "#f4f2ea");
+      const sale = r.chance(0.2);
+      if (!LOW_END) b.box(edge, y - 0.034, z + (n * w) / 2, 0.006, 0.034, 0.075, sale ? "#f0c52e" : "#f4f2ea");
       for (let i = 0; i < n; i++) if (n < 4 || !r.chance(0.08)) pack(b, product, x, out, y, z + (i + 0.5) * w, department === "SALMIAKKI");
       z += n * w + 0.03;
     }

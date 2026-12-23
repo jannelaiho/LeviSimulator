@@ -120,6 +120,16 @@ export interface TerrainUniforms {
   uHiSquare: { value: THREE.Vector3 };
 }
 
+/** Small bumps (a few cm) so the snow is not perfectly planar between height samples. Ice is level: seen flat, its bumps would show as rows of specks. `surf` is uSurf at that place; `snowReliefAt` (fx/snowDepth.ts) is the same sum for the feet. */
+export const SNOW_MICRO_GLSL = `
+float snowMicro(vec2 p, vec4 surf) {
+  vec2 uv = (p + uHalf) / (2.0 * uHalf);
+  float micro = (texture(uDetail, p / 6.0).r - 0.5) * 0.12 + (texture(uDetail, p / 1.7).r - 0.5) * 0.04;
+  micro *= (1.0 - smoothstep(0.0, 0.05, max(surf.b, surf.a))) * (1.0 - smoothstep(0.05, 0.4, texture(uYard, uv).r));
+  return micro * (1.0 - smoothstep(0.3, 0.7, texture(uLake, uv).r));
+}
+`;
+
 export const HEIGHT_GLSL = `
 float Hf(ivec2 i) { i = clamp(i, ivec2(0), ivec2(int(uN) - 1)); return texelFetch(uHeight, i, 0).r; }
 float hBil(vec2 xz) {
@@ -572,10 +582,10 @@ function terrainMaterial(
         .replace(
           "#include <common>",
           `#include <common>
-uniform sampler2D uHeight, uDetail, uSurf, uYard;
+uniform sampler2D uHeight, uDetail, uSurf, uYard, uLake;
 uniform vec2 uOff;
 uniform float uN, uCell, uHalf, uDetailR;
-${HEIGHT_GLSL}`,
+${HEIGHT_GLSL}${SNOW_MICRO_GLSL}`,
         )
         .replace(
           "#include <uv_vertex>",
@@ -591,11 +601,8 @@ vec3 objectNormal = normalize(vec3(hBil(dW - vec2(ec, 0.0)) - hBil(dW + vec2(ec,
           "#include <begin_vertex>",
           `float edgeD = max(abs(position.x), abs(position.z));
 float morph = smoothstep(uDetailR - 24.0, uDetailR - 3.0, edgeD);
-// small undulations (a few cm) so the snow is not perfectly planar between height samples
-float micro = (texture(uDetail, dW / 6.0).r - 0.5) * 0.12 + (texture(uDetail, dW / 1.7).r - 0.5) * 0.04;
 vec4 sRd = texture(uSurf, (dW + uHalf) / (2.0 * uHalf));
-float yardSnow = texture(uYard, (dW + uHalf) / (2.0 * uHalf)).r;
-micro *= (1.0 - smoothstep(0.0, 0.05, max(sRd.b, sRd.a))) * (1.0 - smoothstep(0.05, 0.4, yardSnow));
+float micro = snowMicro(dW, sRd);
 // the drawn road is a coarser mesh than this one: keep the ground under it from showing through
 float underRoad = 0.15 * smoothstep(0.25, 0.5, sRd.b) * (1.0 - morph);
 vec3 transformed = vec3(dW.x, mix(hBil(dW) + micro, hCoarse(dW), morph) - underRoad, dW.y);

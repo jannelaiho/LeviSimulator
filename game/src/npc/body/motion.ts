@@ -15,6 +15,9 @@ export interface Motion {
   wristR: number;
   raiseL: number;
   raiseR: number;
+  /** How far loose things trail to the side and bounce: a scarf's end, a coat's hem, a backpack. */
+  sway: number;
+  bounce: number;
 }
 interface Spring {
   x: number;
@@ -25,12 +28,14 @@ interface State extends Motion {
   weight: Spring;
   nod: Spring;
   roll: Spring;
+  trail: Spring;
+  jolt: Spring;
   swing: number;
   rest: number;
 }
 
 const WRIST_REST = 0.2;
-const RELAXED = { hipX: 0, hipRoll: 0, headRoll: 0, shrug: 0, armOut: 0, wristL: WRIST_REST, wristR: WRIST_REST, raiseL: 0, raiseR: 0 };
+const RELAXED = { hipX: 0, hipRoll: 0, headRoll: 0, shrug: 0, armOut: 0, wristL: WRIST_REST, wristR: WRIST_REST, raiseL: 0, raiseR: 0, sway: 0, bounce: 0 };
 /** One per batch: the same look can be drawn by two batches in a frame. */
 export type Motions = WeakMap<Look, State>;
 const drawn = new WeakMap<Pose, State>();
@@ -47,7 +52,18 @@ function spring(s: Spring, target: number, stiffness: number, damping: number, d
 function stateOf(states: Motions, look: Look, src: Pose, time: number): State {
   let s = states.get(look);
   if (!s) {
-    s = { ...RELAXED, pose: { ...src }, time, weight: { x: 0, v: 0 }, nod: { x: 0, v: 0 }, roll: { x: 0, v: 0 }, swing: 0, rest: resting(src) };
+    s = {
+      ...RELAXED,
+      pose: { ...src },
+      time,
+      weight: { x: 0, v: 0 },
+      nod: { x: 0, v: 0 },
+      roll: { x: 0, v: 0 },
+      trail: { x: 0, v: 0 },
+      jolt: { x: 0, v: 0 },
+      swing: 0,
+      rest: resting(src),
+    };
     states.set(look, s);
   }
   return s;
@@ -80,7 +96,11 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   const swing = (p.shR - p.shL) * 0.5;
   const lag = dt > 0 ? clamp((swing - s.swing) / Math.max(dt, 0.008), -8, 8) * 0.03 : 0;
   s.swing = swing;
+  spring(s.trail, s.weight.x * 0.16 - s.roll.x * 0.5, 9, 0.22, dt);
+  spring(s.jolt, s.nod.x, 12, 0.25, dt);
   if (!upright) return s;
+  s.sway = clamp(s.trail.x, -0.5, 0.5);
+  s.bounce = clamp(s.jolt.x - s.nod.x, -0.5, 0.5);
 
   const weight = s.weight.x;
   s.hipX = weight * 0.026 * (0.4 + 0.6 * walking);

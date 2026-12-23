@@ -36,14 +36,14 @@ export function deerPose(p: BeastPose, m: DeerMood): BeastPose {
   const ph = m.phase * TAU;
   const t = m.time + m.seed * 31;
   for (let k = 0; k < 4; k++) {
-    sampleDeerLeg(m.phase, k, w, LEG);
-    p.legs[k].a = LEG.a * moving;
-    p.legs[k].l = LEG.l * moving * (0.62 + 0.38 * w[2]);
+    sampleDeerLeg(m.phase, k, m.v, w, LEG);
+    p.legs[k].a = LEG.a;
+    p.legs[k].l = LEG.l * Math.min(1, Math.abs(m.v) / 0.4) * (0.62 + 0.38 * w[2]);
   }
   const gallop = w[2] * moving;
   p.hips = 0.05 * gallop * Math.sin(ph + 0.6);
   p.chest = -0.1 * gallop * Math.sin(ph + 0.9);
-  p.lower = 0.012 * moving - 0.014 * moving * (w[0] + 2 * w[1]) * Math.cos(2 * ph);
+  p.lower = 0.012 * moving + 0.045 * w[1] - 0.014 * moving * (w[0] + 2 * w[1]) * Math.cos(2 * ph);
   // a working reindeer carries its head level with its back, low when it walks, stretched out when it runs
   p.neck = -0.16 * moving * w[0] - 0.22 * w[1] - 0.3 * w[2] + 0.05 * Math.sin(2 * ph + 0.5) * moving * (w[0] + w[1]) + 0.1 * gallop * Math.sin(ph + 2.2);
   p.head = -p.neck * 0.55 + 0.02 * Math.sin(t * 1.3);

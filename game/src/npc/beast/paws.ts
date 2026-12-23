@@ -20,6 +20,10 @@ export interface Gait {
   free: number;
 }
 
+/** Leg lengths of ground that pass under an animal in one stride of this gait: what its planted feet push back. */
+export const covers = (g: Gait): number =>
+  0.5 * ((Math.tan(g.ahead[0]) + Math.tan(g.behind[0])) / g.duty[0] + (Math.tan(g.ahead[1]) + Math.tan(g.behind[1])) / g.duty[1]);
+
 /** Adds `k` of a gait to the legs, so that two gaits can be blended. */
 export function addGait(p: BeastPose, g: Gait, phase: number, k: number): void {
   if (k < 0.001) return;
@@ -30,8 +34,10 @@ export function addGait(p: BeastPose, g: Gait, phase: number, k: number): void {
     const span = g.ahead[h] + g.behind[h];
     let u = phase - g.lands[i];
     u -= Math.floor(u);
-    if (u < duty) L.a += k * (g.ahead[h] - (span * u) / duty);
-    else {
+    if (u < duty) {
+      const from = Math.tan(g.ahead[h]);
+      L.a += k * Math.atan(from - ((from + Math.tan(g.behind[h])) * u) / duty);
+    } else {
       const w = (u - duty) / (1 - duty);
       const up = Math.sin(Math.PI * w);
       L.a += k * (span * smooth(w) - g.behind[h]);

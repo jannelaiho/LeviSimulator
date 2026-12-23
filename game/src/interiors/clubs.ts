@@ -498,8 +498,8 @@ function lodgeIceBar(c: LodgeCtx): void {
   for (const x of [ix0 + 0.9, ix0 + 2.3]) {
     l.prop("iceBench", x, iz0 + 0.5, { w: 1.2 });
     l.solid(x, iz0 + 0.5, 1.2, 0.5);
-    l.prop("fur", x - 0.25, iz0 + 0.55, { y: 0.45, yaw: PI });
-    l.prop("fur", x + 0.3, iz0 + 0.55, { y: 0.45, yaw: PI });
+    l.prop("fur", x - 0.25, iz0 + 0.55, { y: 0.45, yaw: PI, s: "bench" });
+    l.prop("fur", x + 0.3, iz0 + 0.55, { y: 0.45, yaw: PI, s: "bench" });
     l.seatNpc(x - 0.25, iz0 + 0.7, PI, 0.47, "bench", 0.25 + r.next() * 0.5, "skier", "sit", "ski");
     l.seat(x + 0.3, iz0 + 0.7, PI, 0.47, "bench");
   }

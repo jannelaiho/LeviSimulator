@@ -13,6 +13,8 @@ const out = await build({
       export { setWings } from "./src/npc/beast/birdPose.ts";
       export { BONE, BONES, installBeast } from "./src/npc/beast/data.ts";
       export { newBeastPose, resetBeastPose, solveBeast } from "./src/npc/beast/pose.ts";
+      export { huskyPose, huskyStride, newDogMood } from "./src/npc/beast/husky.ts";
+      export { strideHz } from "./src/npc/deerGait.ts";
       export { newDogPose, solveDog } from "./src/npc/beast/dogSolve.ts";
       export { antlersOf, deerPose, deerStunt, fallenDeerPose } from "./src/npc/beast/deer.ts";
       export { REINDEER_COATS } from "./src/npc/beast/coats.ts";
@@ -91,6 +93,51 @@ for (const [name, v] of [
   ok(sunk < 0.03, `${name}: no foot goes through the ground (${sunk.toFixed(3)} m)`);
   ok(floating < (v > 9 ? 0.2 : 0.03), `${name}: a standing foot is on the ground (${floating.toFixed(3)} m)`);
   ok(apart < 1e-6, `${name}: the legs stay joined at the knee`);
+}
+
+const wild = (kind) => {
+  const f = M.FOREST_BEASTS[kind];
+  const animal = { kind, state: "", st: 1, vy: 0, alt: 0, pitch: 0, roll: 0, seed: 0.2 };
+  return [f.body, (p, v, phase) => (f.pose(M.resetBeastPose(p), { ...animal, v, phase: phase * Math.PI * 2 }, 1), p), f.stride];
+};
+for (const [kind, posed, stride, speeds] of [
+  ["reindeer", (p, v, phase) => M.deerPose(p, { phase, v, time: 1, seed: 0, graze: 0 }), (v) => v / M.strideHz(v), [0.5, 0.9, 1.6, 3.4, 6.5, 11]],
+  ["husky", (p, v, strides) => M.huskyPose(p, { ...M.newDogMood(), strides, v }), M.huskyStride, [0.4, 0.8, 1.5, 3, 5, 8]],
+  [...wild("fox"), [0.8, 2.3, 5, 9]],
+  [...wild("hare"), [1.4, 2.5, 5, 10]],
+  [...wild("wolverine"), [0.8, 1.6, 4, 6.5]],
+  [...wild("dog"), [0.8, 2, 5, 8]],
+  [...wild("squirrel"), [1, 2.4, 4.5]],
+]) {
+  const b = body[kind];
+  const [solve, p] = SOLVERS[kind] ?? [M.solveBeast, M.newBeastPose()];
+  const at = new THREE.Vector3();
+  for (const v of speeds) {
+    const N = 200;
+    const passed = [0, 0];
+    const steps = [0, 0];
+    let last = null;
+    for (let i = 0; i <= N; i++) {
+      solve(b, posed(p, v, i / N), bones);
+      const now = [0, 1, 2, 3].map((k) => (p.legs[k].l < 0.01 ? at.copy(b.pivots[BONE.foot[k]]).applyMatrix4(bones[BONE.foot[k]]).z : null));
+      for (let k = 0; k < 4; k++) {
+        if (now[k] === null || (last?.[k] ?? null) === null) continue;
+        passed[k >> 1] += ((now[k] - last[k]) * N) / stride(v);
+        steps[k >> 1]++;
+      }
+      last = now;
+    }
+    const [front, hind] = passed.map((sum, h) => sum / steps[h]);
+    ok(
+      Math.abs(front - 1) < 0.15 && Math.abs(hind - 1) < 0.15,
+      `${kind} at ${v} m/s: its planted feet move with the ground (${front.toFixed(2)} front, ${hind.toFixed(2)} hind)`,
+    );
+  }
+}
+
+for (let i = 0; i < 20; i++) {
+  const slow = M.huskyPose(M.newDogPose(), { ...M.newDogMood(), strides: i / 20, v: 0.2 });
+  if (slow.legs.some((l) => Math.abs(l.a) > 0.12)) bad++, console.log(`FAIL husky: a team that has all but stopped stands on straight legs (${i})`);
 }
 
 M.solveBeast(deer, M.deerPose(pose, { phase: 0, v: 0, time: 0, seed: 0, graze: 1 }), bones);

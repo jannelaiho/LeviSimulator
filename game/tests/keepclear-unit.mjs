@@ -16,6 +16,7 @@ export { pitchGround } from "./src/minigames/molkkyGround.ts";
 export { towKind } from "./src/world/liftShapes.ts";
 export { ForestDressing } from "./src/world/forestDressing.ts";
 export { xcNet } from "./src/sim/xcTrack.ts";
+export { lakeAt } from "./src/sim/iceField.ts";
 export { addRoomDoor, inTheWay } from "./src/world/wayFree.ts";
 export { interactionSpots, liftEntrySpot } from "./src/world/spots.ts";
 `);
@@ -128,13 +129,31 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
     const net = M.xcNet(f);
     const signs = [];
     M.setSolidSink((x, z) => signs.push([x, z]));
-    const dressing = new M.ForestDressing(hf, q, null, f);
+    const dressing = new M.ForestDressing(hf, q, { youngSpruce: () => ({}), densityAt: () => 0.6, eachTrunk() {} }, f);
     M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
     const onTrack = signs.filter(([x, z]) => net.at(x, z, {}, 0)).length;
     ok(signs.length > 500 && onTrack === 0, `no trail sign stands on a ski track (${onTrack} of ${signs.length})`);
     let bushes = 0;
     for (const t of net.trails) for (let i = 0; i < t.xs.length; i += 5) if (dressing.ok(t.xs[i], t.zs[i], 0.2)) bushes++;
     ok(bushes === 0, `no bush or sapling grows on a ski track (${bushes} open spots)`);
+    let ashore = 0;
+    const onIce = [];
+    for (const lake of f.lakes) {
+      const xs = lake.outline.map((p) => p[0]),
+        zs = lake.outline.map((p) => p[1]);
+      for (let cx = Math.floor(Math.min(...xs) / 16); cx * 16 < Math.max(...xs); cx++)
+        for (let cz = Math.floor(Math.min(...zs) / 16); cz * 16 < Math.max(...zs); cz++)
+          dressing.buildNear(cx, cz).forEach((placed) => {
+            for (let i = 0; i < placed.length; i += 16) {
+              const [x, z, ex, ez] = [placed[i + 12], placed[i + 14], placed[i] / 2, placed[i + 2] / 2];
+              // only a log is longer than it is thick, along its x axis; the last few centimetres depend on the slope it lies on
+              const spots = Math.hypot(ex, ez) > placed[i + 5] ? [-0.9, 0, 0.9].map((k) => [x + ex * k, z + ez * k]) : [[x, z]];
+              if (spots.some((p) => M.lakeAt(f, ...p))) onIce.push([x, z]);
+              else ashore++;
+            }
+          });
+    }
+    ok(ashore > 100 && onIce.length === 0, `no bush, stone or log lies on a lake (${onIce.length}, and ${ashore} ashore)`);
   }
 
   ok(M.seasonFeature.after.includes("skiHire"), "the season's decorations are placed after the rental huts");

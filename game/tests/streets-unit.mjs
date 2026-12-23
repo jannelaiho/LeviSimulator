@@ -128,6 +128,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 globalThis.localStorage = { getItem: () => null, setItem: noop };
 globalThis.matchMedia = () => ({ matches: false });
 globalThis.Image = class {};
+globalThis.Path2D = class {};
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({

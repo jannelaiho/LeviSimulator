@@ -34,7 +34,7 @@ const ok = (condition, message) => {
 };
 
 ok(artScreen() === null, "medium and high keep the game's own passes");
-ok(artOwnsScreen(true) && !artOwnsScreen(false), "only on low is the canvas made without its own edge smoothing");
+ok(artOwnsScreen(), "the canvas is made without edge smoothing of its own, which no tier would see");
 
 const chunk = THREE.ShaderChunk;
 ok(

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { Pt, VenueData, VenueKind } from "../../types";
+import type { Pt } from "../../types";
+import type { SignPaint } from "../../world/venueSign/paint";
 import type { ArtVillage } from "../hooks";
 import { INKS } from "./inks";
 import { formQueue } from "./queue";
@@ -220,49 +221,22 @@ export function villageExtras(village: ArtVillage): THREE.Group {
   return group;
 }
 
-const BOARD_H = 112,
-  LINE_H = 62,
-  LONG_NAME = 24;
-const boardFont = (px: number) => `bold ${px}px ${FONT}`;
-/** A long name goes on two lines, broken at the space nearest the middle, so that the board fits its wall. */
-function linesOf(name: string): string[] {
-  if (name.length < LONG_NAME) return [name];
-  const words = name.split(" ");
-  const uneven = (k: number) => Math.abs(words.slice(0, k).join(" ").length - words.slice(k).join(" ").length);
-  let cut = 1;
-  for (let k = 2; k < words.length; k++) if (uneven(k) < uneven(cut)) cut = k;
-  return words.length < 2 ? [name] : [words.slice(0, cut).join(" "), words.slice(cut).join(" ")];
-}
-const BOARDS: Record<VenueKind, [ground: string, letters: string]> = {
-  bar: [INKS.wine, INKS.paper],
-  club: [INKS.navy, INKS.butter],
-  restaurant: [INKS.brick, INKS.paper],
-  cafe: [INKS.bark, INKS.butter],
-  hotel: [INKS.navy, INKS.paper],
-  shop: [INKS.ochre, INKS.line],
-  rental: [INKS.spruce, INKS.paper],
-  sauna: [INKS.rust, INKS.line],
+const SIGNS: SignPaint = {
+  colors: {
+    cream: INKS.paper,
+    black: INKS.line,
+    blue: INKS.navy,
+    red: INKS.brick,
+    green: INKS.spruce,
+    yellow: INKS.ochre,
+    amber: INKS.butter,
+    pink: INKS.rust,
+    ice: INKS.slush,
+    brown: INKS.bark,
+  },
+  kelo: INKS.putty,
+  tray: INKS.line,
+  tin: INKS.concrete,
+  flat: true,
 };
-
-export function venueBoard({ name, kind }: VenueData): HTMLCanvasElement {
-  const cv = document.createElement("canvas");
-  const x = cv.getContext("2d")!;
-  const lines = linesOf(name);
-  const font = boardFont(lines.length > 1 ? 62 : 70);
-  const height = BOARD_H + (lines.length - 1) * LINE_H;
-  x.font = font;
-  cv.width = Math.ceil(Math.max(...lines.map((t) => x.measureText(t).width))) + 72;
-  cv.height = height;
-  const [ground, letters] = BOARDS[kind] ?? BOARDS.hotel;
-  x.fillStyle = ground;
-  x.fillRect(0, 0, cv.width, height);
-  x.strokeStyle = INKS.line;
-  x.lineWidth = 6;
-  x.strokeRect(3, 3, cv.width - 6, height - 6);
-  x.font = font;
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.fillStyle = letters;
-  for (const [i, t] of lines.entries()) x.fillText(t, cv.width / 2, height / 2 + 4 + (i - (lines.length - 1) / 2) * LINE_H);
-  return cv;
-}
+export const signPaint = (): SignPaint => SIGNS;

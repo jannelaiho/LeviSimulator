@@ -6,7 +6,8 @@ import type { SlimBloomPass } from "../render/bloom";
 import type { MapLook } from "../maps/mapPaint";
 import type { Part } from "../world/mesh";
 import type { Builder } from "../world/roofs";
-import type { PisteData, Pt, VenueData } from "../types";
+import type { SignPaint } from "../world/venueSign/paint";
+import type { PisteData, Pt } from "../types";
 import type { MatClass } from "../interiors/geo";
 import type { InteriorLayout } from "../interiors/layoutTypes";
 
@@ -138,8 +139,10 @@ export interface ArtValues {
   rocketFlicker: boolean;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
   sunLift: number;
-  /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
-  outline: { line: number; lineFar: number; ao: number; allowed: boolean };
+  /** How many reads the noise of the ground, roads, roof snow and log walls may take where it is seen at a slant. The ground asks for it some twenty times a pixel. */
+  groundNoiseAniso: number;
+  /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines, `samples` is the scene's edge smoothing. */
+  outline: { line: number; lineFar: number; ao: number; allowed: boolean; samples: number };
   /** How far a snowstorm event pulls the fog to its own blue-white, 0 to 1. */
   stormFogTint: number;
   /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
@@ -198,8 +201,8 @@ export interface ArtVillage extends ArtSquare {
 interface ArtModels {
   /** More things for the village, placed once everything of the game's own is up. */
   villageExtras(village: ArtVillage): THREE.Object3D;
-  /** The board over a venue's door, 112 pixels high for a sign of 1.1 m. */
-  venueBoard(venue: VenueData): HTMLCanvasElement;
+  /** The colours of the signs over the venues' doors, and whether they are printed flat. */
+  signPaint(): SignPaint;
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
   tree(type: number, lod: number): THREE.BufferGeometry | null;
   treeCards(): THREE.Texture;
@@ -338,8 +341,8 @@ export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? nu
 
 export const artLowScreen = (): ArtScreen | null => ask("lowScreen")?.lowScreen?.() ?? null;
 
-/** The style draws the final picture itself, so the canvas needs no edge smoothing of its own. */
-export const artOwnsScreen = (low: boolean): boolean => !!(ask("screen")?.screen ?? (low && style?.lowScreen));
+/** No tier of the style draws the game straight to the canvas (only the small picture of a video call), so the canvas needs no edge smoothing of its own. */
+export const artOwnsScreen = (): boolean => !!(ask("screen")?.screen ?? ask("lowScreen")?.lowScreen);
 
 export const artOnWorld = (): ArtStyle["onWorld"] => ask("onWorld")?.onWorld?.bind(style);
 

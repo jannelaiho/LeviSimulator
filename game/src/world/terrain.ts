@@ -2,7 +2,7 @@ import { FLOOD_TINT_GLSL } from "./floodTint";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { wxBareU, wxPowderU } from "../weather/state";
 import * as THREE from "three";
-import { artMaterial, artShader } from "../art/hooks";
+import { artMaterial, artShader, artValue } from "../art/hooks";
 import type { WorldMeta } from "../types";
 import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
@@ -95,7 +95,7 @@ function makeDetailTexture(): THREE.DataTexture {
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = quality.spec.aniso;
+  t.anisotropy = artValue("groundNoiseAniso", quality.spec.aniso);
   t.needsUpdate = true;
   return t;
 }
@@ -169,13 +169,16 @@ const HI_GROUND_F = `
 if (uHiDetail > 0.5 && dist < 320.0) {
   float hk = (1.0 - smoothstep(220.0, 320.0, dist)) * (1.0 - lake);
   // ploughed shoulder: road field is ~0 a metre or so beyond the ribbon edge, ragged with noise
+  float sh = 0.0;
+  if (road > 0.003) {
   float shJ = (n3 - 0.5) * 0.018 + (nz(wp / 0.9) - 0.5) * 0.01;
-  float sh = smoothstep(0.003, 0.03 + shJ, road) * (1.0 - pcov) * hk;
+  sh = smoothstep(0.003, 0.03 + shJ, road) * (1.0 - pcov) * hk;
   float grit = smoothstep(0.66, 0.8, nz(wp / 0.33) * 0.65 + n3 * 0.35) * nearF;
   vec3 shC = col * vec3(0.84, 0.83, 0.83) * (0.95 + 0.1 * nz(wp / 1.4));
   shC = mix(shC, vec3(0.34, 0.3, 0.26), grit * 0.45);
   col = mix(col, shC, sh * 0.8);
   surfN.xz *= 1.0 - sh * 0.7;
+  }
   // trodden snow: yards, footpath fringes and the village square
   float sqd = uHiSquare.z > 0.0 ? length(wp - uHiSquare.xy) / uHiSquare.z : 9.0;
   // The spruce blocks skylight even when the sun is below the horizon.
@@ -270,15 +273,17 @@ if (under > 0.0) {
   col *= 1.0 + under * (forestDrift - 0.5) * 0.08;
   surfN.xz += forestTilt * under * (0.8 + 0.55 * nearF);
 }
-float litter = smoothstep(0.78, 0.84, nz(wp / 0.41) * 0.6 + nz(wp / 1.7) * 0.4) * nearF * under;
-col = mix(col, vec3(0.17, 0.13, 0.09), litter * 0.55);
+if (nearF * under > 0.0) {
+  float litter = smoothstep(0.78, 0.84, nz(wp / 0.41) * 0.6 + nz(wp / 1.7) * 0.4) * nearF * under;
+  col = mix(col, vec3(0.17, 0.13, 0.09), litter * 0.55);
+}
 // building yards: trampled, greyer snow around houses
 float yt = smoothstep(0.08, 0.45, yard + (n3 - 0.5) * 0.25) * off;
 float village = uHiSquare.z > 0.0 ? 1.0 - smoothstep(180.0, 320.0, length(wp - uHiSquare.xy)) : 0.0;
 // open snow: soft powder undulations and fine wind ripples
 float open = off * (1.0 - fe) * (1.0 - yt) * (1.0 - village);
 surfN.xz += off * (vec2(nz(wp / 5.0 + 0.31), nz(wp / 5.0 + 0.67)) - 0.5) * (0.7 + 0.5 * under) * (0.4 + 0.6 * nearF);
-{
+if (open * nearF > 0.0) {
   vec2 wd = normalize(vec2(0.8, 0.6) + (vec2(nz(wp / 37.0), nz(wp / 37.0 + 0.5)) - 0.5) * 0.8);
   float rp = dot(wp, wd) * 6.2832 / 0.33 + nz(wp / 3.0) * 2.5;
   float rip = sin(rp) * (1.0 - smoothstep(0.12, 0.35, fwidth(rp) / 6.2832)) * smoothstep(0.35, 0.6, nz(wp / 19.0));
@@ -310,7 +315,7 @@ if (deepP > 0.0) {
 }
 // powder berm along piste edges
 col *= 1.0 + 0.05 * berm * off;
-surfN.xz += (vec2(nz(wp / 1.6), nz(wp / 1.6 + 0.4)) - 0.5) * 0.6 * berm * off;
+if (berm * off > 0.0) surfN.xz += (vec2(nz(wp / 1.6), nz(wp / 1.6 + 0.4)) - 0.5) * 0.6 * berm * off;
 // beyond a few hundred metres the photo takes over (forest texture, clearings)
 col = mix(col, photo, smoothstep(450.0, 950.0, dist));
 // ---- open fell top: wind-scoured snow, sastrugi, rime-covered rock, tundra specks
@@ -434,8 +439,10 @@ if (lake > 0.0) {
 }
 // ---- distant forest: speckled darkening so far slopes read as dense snowy forest
 float farF = smoothstep(300.0, 1100.0, dist);
-float spk = nz(wp / 6.0) * 0.55 + hsh(floor(wp / 3.5)) * 0.45;
-col *= 1.0 - fr * farF * (1.0 - pcov) * (1.0 - rmask) * (0.18 + 0.4 * smoothstep(0.45, 0.85, spk)) * (1.0 - top * 0.4);
+if (fr * farF > 0.0) {
+  float spk = nz(wp / 6.0) * 0.55 + hsh(floor(wp / 3.5)) * 0.45;
+  col *= 1.0 - fr * farF * (1.0 - pcov) * (1.0 - rmask) * (0.18 + 0.4 * smoothstep(0.45, 0.85, spk)) * (1.0 - top * 0.4);
+}
 // ---- spring melt: the snow thins from the yards, the forest floor and the steep ground first; pistes hold longest
 if (uBare > 0.0) {
   float mf = nz(wp / 19.0) * 0.5 + nz(wp / 5.3) * 0.3 + n3 * 0.2;

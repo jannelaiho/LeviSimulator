@@ -235,15 +235,16 @@ export class Graphics {
       line: s.outlines && stylePrefs.outlines ? 1 : 0,
       lineFar: s.ao > 0 ? 150 : 110,
       allowed: stylePrefs.outlines,
+      samples: s.msaa,
     });
     const want = !!c && (look.line > 0 || look.ao > 0);
-    if (want && !this.style) this.style = new StylePass(s.msaa);
+    if (want && !this.style) this.style = new StylePass(look.samples);
     if (c && this.style) {
       const p0 = c.passes[0];
       if (p0 === this.renderPass || p0 === this.style) {
         c.passes[0] = want ? this.style : this.renderPass!;
       }
-      this.style.setSamples(s.msaa);
+      this.style.setSamples(look.samples);
       this.style.aoScale = look.ao;
       this.style.line = look.line;
       this.style.lineFar = look.lineFar;

@@ -374,7 +374,7 @@ function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
     // a power cut darkens the buildings, signs and lamp glow only; the sky and the forest keep their light
     const on = 1 - power.cut;
     const lit = night * on;
-    p.town.setNight(lit, (1 - THREE.MathUtils.smoothstep(p.sky.sunDeg, 0, 3)) * on, on);
+    p.town.setNight(lit, (1 - THREE.MathUtils.smoothstep(p.sky.sunDeg, 0, 3)) * on, on, night);
     p.props.setNight(lit, on);
     p.yards.setNight(night, on);
     p.venueWindows.setNight(lit, on);

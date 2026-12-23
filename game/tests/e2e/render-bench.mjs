@@ -1,9 +1,10 @@
 // Frame times only mean something on a real GPU (macOS), so it stops on software WebGL; --software lets it run there for memory and pictures.
-// For a second build, serve it too: npx vite preview --outDir <dir> --port <other> --strictPort --bypass-lock
+// For a second build, serve it too: npx vite preview --outDir <dir> --host 127.0.0.1 --port <other> --strictPort --bypass-lock
 // node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier high|medium|low] [--phone] [--date MM-DD] [--time HH:MM] [--seconds 5] [--at "square;front;summit;x/z"] [--headed]
 //   [--style painted|kunta|today] ("today" is no style) [--dpr 2] the screen's pixel ratio (a MacBook has 2); each stop reports the ratio and size drawn, which the tier limits
 //   --at also takes "ski" (or "ski:<piste id>") and, as the last stop, "drive" (or "drive:<road name>"): measured while moving, with the metres covered in movedM
 //   --seed 1 draws the same scene every run (offline, standing stops only), so two builds differ only by their code; its frames are 1/60 s of game time each, and --seconds counts 60 of them
+//   --aurora holds strong northern lights in a clear sky at 22:00 (or a dark --time) and turns the camera north and up at them; each stop reports their strength, 0 to 1
 //   Each stop lists under "shaders" those built during it, the thing that asked for each and, once the measuring has begun, the length of that frame; on a ski run that is a fault (exit 1), except for shadows and phones
 //   --shaders leaves out the drawing, so that check works without a graphics card (frame times mean nothing then): --shaders --at ski --style kunta --seconds 45
 import fs from "node:fs";
@@ -20,7 +21,7 @@ const a = process.argv.slice(2);
 const [base, out, label] = a;
 if (!base || !out || !label) {
   console.error(
-    "usage: node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier t] [--phone] [--date MM-DD] [--time HH:MM] [--seconds n] [--at stops] [--style id] [--dpr n] [--seed n] [--headed] [--software] [--shaders]",
+    "usage: node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier t] [--phone] [--date MM-DD] [--time HH:MM] [--seconds n] [--at stops] [--style id] [--dpr n] [--seed n] [--aurora] [--headed] [--software] [--shaders]",
   );
   process.exit(2);
 }
@@ -31,6 +32,8 @@ const phone = has("phone");
 const undrawn = has("shaders");
 const held = SOFTWARE && !undrawn;
 const seconds = Number(opt("seconds", 5));
+const aurora = has("aurora");
+const time = opt("time", aurora ? "22:00" : "");
 const stops = opt("at", "square;front")
   .split(";")
   .map((s) => s.trim());
@@ -123,6 +126,7 @@ const sampleFrames = ({ ms, count }) =>
         frames: dt.length,
         medianMs: +dt[dt.length >> 1].toFixed(2),
         p90Ms: +dt[Math.floor(dt.length * 0.9)].toFixed(2),
+        p95Ms: +dt[Math.floor(dt.length * 0.95)].toFixed(2),
         worstMs: +dt[dt.length - 1].toFixed(2),
         over16_7Pct: +((100 * dt.filter((d) => d > 16.7).length) / dt.length).toFixed(1),
         calls: r.calls ?? r.drawCalls,
@@ -137,14 +141,22 @@ const sampleFrames = ({ ms, count }) =>
     void window.__seed?.run(Number.POSITIVE_INFINITY);
   });
 
+async function auroraNow(page) {
+  if (!aurora) return {};
+  const strength = await page.evaluate(() => window.__leviWeather.aurora);
+  if (strength < 0.5) throw new Error(`the northern lights are only ${strength.toFixed(2)} strong at ${time}: give a dark --time`);
+  return { aurora: +strength.toFixed(2) };
+}
+
 async function measure(page) {
   const before = os.loadavg()[0];
   const { seconds: took, ...perf } = await page.evaluate(sampleFrames, { ms: seconds * 1000, count: SEEDED_FRAMES });
-  return { took, perf: { loadAvg: +Math.max(before, os.loadavg()[0]).toFixed(1), ...perf } };
+  return { took, perf: { ...(await auroraNow(page)), loadAvg: +Math.max(before, os.loadavg()[0]).toFixed(1), ...perf } };
 }
 
 const forgetShaders = (page) => page.evaluate(() => void (window.__shadersBuilt.length = 0));
-const shadersBuilt = (page) => page.evaluate(() => window.__shadersBuilt);
+// a run that holds its frames back builds nothing ahead, so its list would name everything in sight
+const shadersBuilt = (page) => (held ? undefined : page.evaluate(() => window.__shadersBuilt));
 
 async function startMoving(page, kind, id) {
   if (kind === "ski") {
@@ -245,8 +257,8 @@ try {
   else if (!(await enterSeeded(page, { phone }))) throw new Error("the HUD never came up");
   res.inGameMs = Date.now() - t0;
   if (date) await page.evaluate((d) => window.__leviSeason.setDate(d), date);
-  await page.evaluate(() => (window.__leviWeather.force = { snow: 0, cloud: 0 }));
-  if (opt("time", "")) await setClock(page, opt("time"));
+  await page.evaluate((force) => (window.__leviWeather.force = force), { snow: 0, cloud: 0, ...(aurora ? { activity: 0.9 } : {}) });
+  if (time) await setClock(page, time);
   // a frame counts only when the game drew to the screen in it
   await page.evaluate(() => {
     const r = window.__levi.renderer;
@@ -276,7 +288,8 @@ try {
       await checkStyle(page);
       continue;
     }
-    const [where, yaw = "3.1", dist = "14", pitch = "0.1"] = s.split(",");
+    // the northern lights stand in the north
+    const [where, yaw = aurora ? "0" : "3.1", dist = "14", pitch = aurora ? "-0.25" : "0.1"] = s.split(",");
     const p = await page.evaluate((w) => {
       const W = window.__levi.world;
       const spawn = (id) => W.features.spawns.find((s) => s.id === id);
@@ -317,8 +330,10 @@ try {
     res.error = `built during the ski run, not ahead of it: ${late.map((b) => `${b.material} for ${b.thing}`).join("; ")}`;
     process.exitCode = 1;
   }
-  // a seeded run is offline, so its API calls fail with 502
-  res.errors = (seed === null ? page.errors : realErrors(page, /the server responded with a status of 502/)).slice(0, 8).map((e) => e.slice(0, 240));
+  // without a game server every API call fails with 502
+  res.errors = realErrors(page, /the server responded with a status of 502/)
+    .slice(0, 8)
+    .map((e) => e.slice(0, 240));
 } catch (e) {
   res.error = String(e).split("\n")[0].slice(0, 300);
   process.exitCode = 1;

@@ -84,7 +84,7 @@ function page({ host = "game.example", search = "", optOut = null, resources = [
     },
     setTimeout: (fn) => fn(),
     navigator: { sendBeacon: (url, blob) => sent.push([url, JSON.parse(blob.text).x[0]]) },
-    performance: { getEntriesByType: (type) => (type === "navigation" ? [{ type: opened }] : resources) },
+    performance: { getEntriesByType: (type) => (type === "navigation" ? (opened ? [{ type: opened }] : []) : resources) },
   });
   return { sent, nodes, reloads, window, fail: (o) => onError(o), broke: (o) => onError(new ErrorEvent({ target: {}, ...o })) };
 }
@@ -102,6 +102,7 @@ const settled = () => new Promise((done) => setTimeout(done, 5));
 for (const [what, o, times] of [
   ["whose files are missing while a release goes out opens itself again", {}, 1],
   ["that was opened again already does not reload for ever", { opened: "reload" }, 0],
+  ["in a browser that cannot say so (Safari before 15) is left alone", { opened: null }, 0],
   ["without a network is left alone", { answers: null }, 0],
   ["whose server is in trouble is left alone", { answers: false }, 0],
 ]) {

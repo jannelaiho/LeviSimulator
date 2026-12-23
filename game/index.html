@@ -29,9 +29,9 @@
     <div id="app"></div>
     <div id="first-load"><p>Flying to Kittilä…</p><span role="status">Downloading the game…</span><i aria-hidden="true"></i><button type="button" hidden>Try again</button></div>
     <script>
-      // A release takes the old files away, and its own are not everywhere at once. Only a page that was not opened again already, or it would go on for ever.
+      // A release takes the old files away, and its own are not everywhere at once. Once only: where the browser cannot tell, not at all.
       const openAgain = async () => {
-        if (performance.getEntriesByType("navigation")[0]?.type === "reload") return;
+        if ((performance.getEntriesByType("navigation")[0]?.type ?? "reload") === "reload") return;
         const page = await fetch(location.href, { cache: "no-store" });
         if (page.ok) setTimeout(() => location.reload(), 2000);
       };

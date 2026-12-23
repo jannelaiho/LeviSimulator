@@ -1,4 +1,4 @@
-import { CARRY_FIST, freeHandBusy } from "../npc/equipment";
+import { CARRY_FIST } from "../npc/equipment";
 import type { Pose } from "../npc/rig";
 import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
 import { CUT_TOP, GRIP_UP, SAW_EMOTE, SAW_FAR_EMOTE, sawPose, sawSlide } from "../fallentree/pose";
@@ -459,10 +459,8 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
   }
   if (id === BUSK_EMOTE) {
     buskPose(p, now - e.t0);
-    freeHandBusy(p);
     return rate;
   }
-  const r = isListening(flags, "walk") ? listenPose(p, now - e.t0) : applyEmote(p, id, now - e.t0, cup, 0.1);
-  freeHandBusy(p);
-  return r;
+  if (isListening(flags, "walk")) return listenPose(p, now - e.t0);
+  return applyEmote(p, id, now - e.t0, cup, 0.1);
 }

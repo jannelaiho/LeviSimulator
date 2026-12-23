@@ -27,6 +27,8 @@ const out = await build({
       `export { applyEmote } from "./src/player/emotes.ts";`,
       `export { freeHandBusy, skisOnShoulder } from "./src/npc/equipment.ts";`,
       `export { climbPose } from "./src/player/climbPose.ts";`,
+      `export { Avatar } from "./src/player/avatar.ts";`,
+      `export { netPose } from "./src/fishnet/pose.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
       `export { NUM_KEYS } from "./src/player/poseKeys.ts";`,
       `export { carRidePose, BACK_ROOF_DROP } from "./src/player/ridePose.ts";`,
@@ -312,11 +314,27 @@ ok(
   "skis on the shoulder leave both poles to the other hand, unless that hand holds something or is raised",
 );
 
-const pulling = withSkis(M.newPose());
-M.freeHandBusy(pulling);
-const emptyHanded = M.newPose();
-M.freeHandBusy(emptyHanded);
-ok(carried(pulling) === "2,0" && emptyHanded.fistL === 0, "a gesture or a job puts the poles away for as long as it lasts");
+const polesSeen = (setUp, change = {}) => {
+  const avatar = new M.Avatar();
+  setUp(avatar);
+  const seen = new Set();
+  const player = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, steer: 0, grounded: true, mode: "walk", stumbleX: 0, stumbleZ: 0, ...change };
+  const stats = { hasSkis: true, intox: 0, warmth: 80 };
+  for (let i = 0; i < 360; i++) {
+    avatar.update(player, stats, 1 / 60, 0, i / 60);
+    if (i > 60) seen.add(avatar.batch.countOf(M.PART.Pole));
+  }
+  return [...seen].join();
+};
+const still = polesSeen(() => {});
+const tripping = polesSeen(() => {}, { stumbleX: 3 });
+ok(still === "2" && tripping === "2", `the player keeps both poles while standing and stumbling (${still}, ${tripping})`);
+const busy = {
+  busking: (a) => (a.hold.busk = 1),
+  smoking: (a) => (a.hold.smoke = true),
+  hauling: (a) => (a.emote = (t, _mode, time) => M.netPose(t, time)),
+};
+for (const [job, setUp] of Object.entries(busy)) ok(polesSeen(setUp) === "0", `the poles are away for the whole of ${job}`);
 
 const gearClearance = (look, pose) => {
   const b = new M.CharacterBatch(1, "clearance");

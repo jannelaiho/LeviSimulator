@@ -186,7 +186,7 @@ const closed = (list, bothWays) => {
   V.closeRoad.call({ list }, m.shutFor(north, bothWays));
   return list.map((c) => c.active).join();
 };
-const cars = () => [npc(-10, Math.PI), npc(-80), npc(-80, Math.PI, 8, -2), npc(-300, Math.PI), npc(-80, 0, 8, 160)];
+const cars = () => [npc(-10, Math.PI), npc(-80), npc(-80, Math.PI, 8, -2), npc(-300, Math.PI), npc(-80, 0, 8, 400)];
 check(closed(cars(), false) === "false,false,true,true,true", "the road is cleared where the ride appears and of what would lead it");
 check(closed(cars(), true) === "false,false,false,false,true", "what comes towards the ride goes too when it has to go round something");
 const past = [parkedAt(1.6, 208)];

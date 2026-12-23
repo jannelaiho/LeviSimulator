@@ -248,8 +248,8 @@ function freeLane(group: readonly Block[]): number | null {
 const CLEAR_M = 30;
 /** and none may lead it down the road, or a slow one would hold the film up */
 const LEAD_M = 20;
-/** what comes towards the ride from nearer than this would meet it beside a parked car */
-const ONCOMING_M = 150;
+/** as far as a village car drives during the film, so that none meets the ride beside a parked car */
+const ONCOMING_M = 350;
 
 /** Where village cars may not be while the ride is on the road; with `bothWays`, not what comes towards it either. */
 export function shutFor(track: Track, bothWays: boolean): (x: number, z: number, yaw: number) => boolean {
@@ -260,10 +260,15 @@ export function shutFor(track: Track, bothWays: boolean): (x: number, z: number,
     spots.push(at);
   }
   const stop = spots[spots.length - 1];
-  return (x, z, yaw) =>
-    Math.hypot(x - spots[0].x, z - spots[0].z) < CLEAR_M ||
-    (bothWays && Math.hypot(x - stop.x, z - stop.z) < ONCOMING_M) ||
-    spots.some((q) => Math.hypot(x - q.x, z - q.z) < LEAD_M && (bothWays || Math.cos(yaw - q.yaw) > 0));
+  return (x, z, yaw) => {
+    if (Math.hypot(x - spots[0].x, z - spots[0].z) < CLEAR_M) return true;
+    if (bothWays && Math.hypot(x - stop.x, z - stop.z) < ONCOMING_M) return true;
+    for (let i = 0; i < spots.length; i++) {
+      const q = spots[i];
+      if (Math.hypot(x - q.x, z - q.z) < LEAD_M && (bothWays || Math.cos(yaw - q.yaw) > 0)) return true;
+    }
+    return false;
+  };
 }
 
 export type Kind = "bus" | "taxi";

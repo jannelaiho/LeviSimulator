@@ -37,13 +37,15 @@ const cases = [
   ["latecrash", false, `setTimeout(() => { throw new Error("late"); }, 20);`],
   ["aftercrash", true, ""],
   ["lateexit", false, "(async () => { await new Promise((r) => setTimeout(r, 20)); process.exit(1); })();"],
-  ["lateexitfine", true, "setTimeout(() => process.exit(0), 20);"],
+  ["lateexitfine", true, "setInterval(() => {}, 5); setTimeout(() => process.exit(0), 20); await new Promise(() => {});"],
+  ["leavesachild", true, `execFile(process.execPath, ["-e", ""], () => process.exit(0)); process.exit(0);`],
+  ["afterchild", false, "await new Promise((r) => setTimeout(r, 300)); process.exit(1);"],
   ["latecode", false, "setTimeout(() => { process.exitCode = 1; }, 20);"],
   ["aftercode", true, ""],
   ["beforeexit", false, `process.on("beforeExit", () => { process.exitCode = 1; });`],
+  ["latework", false, `process.once("beforeExit", () => setTimeout(() => { throw new Error("late"); }, 20));`],
   ["afterbeforeexit", true, ""],
   ["exitlistener", false, `process.on("exit", () => { process.exitCode = 1; });`],
-  ["exitlistenerfine", true, `process.on("exit", () => process.exit(0));`],
   ["changes", false, "village.q.obstacles[0].x += 1e-9;"],
   ["afterchange", true, "if (village.q.obstacles[0].x !== 1) process.exit(1);"],
   ["neverends", false, "await new Promise(() => {});"],
@@ -52,13 +54,19 @@ const cases = [
 ];
 const nameOf = (what, i) => `${String.fromCharCode(97 + i)}${what}-unit.mjs`;
 cases.forEach(([what, , body], i) => {
-  const start = `import { readVillage } from "./helpers/village.mjs";\nconst village = await readVillage();\nconsole.log("said by ${what}");\n`;
+  const start = `import { execFile } from "node:child_process";\nimport { readVillage } from "./helpers/village.mjs";\nconst village = await readVillage();\nconsole.log("said by ${what}");\n`;
   writeFileSync(path.join(tests, nameOf(what, i)), start + body);
 });
 
 const runAll = (env = {}) => {
   writeFileSync(path.join(root, "builds"), "");
-  const { stdout, status } = spawnSync(process.execPath, [path.join(tests, "unit.mjs")], { encoding: "utf8", env: { ...process.env, ...env } });
+  const { stdout, status, error } = spawnSync(process.execPath, [path.join(tests, "unit.mjs")], {
+    encoding: "utf8",
+    timeout: 30000,
+    killSignal: "SIGKILL",
+    env: { ...process.env, ...env },
+  });
+  assert.ifError(error);
   return { stdout, status, builds: readFileSync(path.join(root, "builds"), "utf8").length };
 };
 const { stdout, status } = runAll();

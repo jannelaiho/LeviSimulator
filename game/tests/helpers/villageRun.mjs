@@ -24,26 +24,9 @@ const before = fingerprint(village);
 // three.js leaves its mark here and warns when a test brings its own copy
 delete globalThis.__THREE__;
 
-const timers = new Set();
-for (const [start, stop] of [
-  ["setTimeout", clearTimeout],
-  ["setInterval", clearInterval],
-  ["setImmediate", clearImmediate],
-]) {
-  const real = globalThis[start];
-  globalThis[start] = Object.assign((...args) => {
-    const timer = real(...args);
-    timers.add(() => stop(timer));
-    return timer;
-  }, real);
-}
-const stopTimers = () => {
-  for (const stop of timers) stop();
-  timers.clear();
-};
-
 const kept = [globalThis, console, Math, Date, performance, process.env].map((o) => [o, Object.getOwnPropertyDescriptors(o)]);
-const listeners = ["exit", "beforeExit"].map((event) => [event, process.listeners(event)]);
+const listening = () => process.eventNames().reduce((n, event) => n + process.listenerCount(event), 0);
+const running = () => process.getActiveResourcesInfo().length;
 const restoreGlobals = () => {
   for (const [o, own] of kept) {
     // Reflect: Node adds a few of its own that cannot be deleted
@@ -76,41 +59,36 @@ process.setUncaughtExceptionCaptureCallback((error) => {
   exit(1);
 });
 
+/** Ends when nothing is left to do, as a process of the test's own would. */
+const quiet = async () => {
+  do await new Promise((done) => process.once("beforeExit", () => nextTurn(done)));
+  while (running() > idle);
+};
+
 tell({ built: true });
+const listenersBefore = listening();
+await new Promise(nextTurn);
+const idle = running();
 for (const file of process.argv.slice(2)) {
   code = undefined;
+  process.exitCode = undefined;
   const exiting = new Promise((resolve) => {
     exited = resolve;
   });
-  process.exitCode = undefined;
   try {
-    await import(pathToFileURL(file).href);
-    // as when run alone, what the test left running may still fail it
-    await Promise.race([exiting, new Promise((quiet) => process.once("beforeExit", () => nextTurn(quiet)))]);
+    await Promise.race([exiting, import(pathToFileURL(file).href).then(quiet)]);
   } catch (error) {
     if (error !== EXIT) fail(`crashed: ${inspect(error)}`);
   }
-  stopTimers();
+  process.removeAllListeners("beforeExit");
+  await new Promise(nextTurn);
   code ??= process.exitCode ?? 0;
-  for (const [event, own] of listeners)
-    for (const listener of process.listeners(event)) {
-      if (own.includes(listener)) continue;
-      process.off(event, listener);
-      if (event !== "exit") continue;
-      process.exitCode = code;
-      code = undefined;
-      try {
-        listener(process.exitCode);
-      } catch (error) {
-        if (error !== EXIT) fail(`crashed: ${inspect(error)}`);
-      }
-      code ??= process.exitCode;
-    }
   restoreGlobals();
+  if (listening() !== listenersBefore) fail("this test listens to events of the process that it shares: give it its own village with buildWorld");
   const changed = fingerprint(village) !== before;
   if (changed) fail("this test changed the village that others read after it: give it its own with buildWorld");
   tell({ done: file, code });
-  if (changed) break;
+  // what it left running could reach the next test, so unit.mjs starts a new process for the rest
+  if (changed || running() > idle || listening() !== listenersBefore) break;
 }
-// a timer that a test left running must not keep this process alive
-process.send({}, () => exit(0));
+process.send({ ended: true }, () => exit(0));

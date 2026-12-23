@@ -59,6 +59,7 @@ const runTogether = (group) =>
     let t0 = Date.now();
     let timer;
     let built = false;
+    let ended = false;
     const p = spawn(process.execPath, [...preload, path.join(dir, "helpers", "villageRun.mjs"), ...group.map((f) => path.join(dir, f))], {
       cwd: path.join(dir, ".."),
       stdio: ["ignore", "pipe", "pipe", "ipc"],
@@ -80,6 +81,7 @@ const runTogether = (group) =>
     p.stderr.on("data", (d) => (out += d));
     p.on("message", (m) => {
       built ||= m.built === true;
+      ended ||= m.ended === true;
       if (m.out !== undefined) out += m.out;
       if (m.done === undefined) return;
       settle(m.code);
@@ -97,11 +99,11 @@ const runTogether = (group) =>
           settle(code || 1);
         }
       }
-      if (waiting.length && (code !== 0 || !done.length)) {
+      if (waiting.length && !ended) {
         out += `FAIL not finished: its process ended (${signal ?? `exit ${code}`})\n`;
         settle(code || 1);
       }
-      // a crash, or a village that a test changed, ends the process: the tests after it get a new one
+      // a test that crashed, changed the village or left something running ends the process: the rest get a new one
       finish(waiting.length ? [...done, ...(await runTogether(waiting))] : done);
     });
   });

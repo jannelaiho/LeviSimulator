@@ -21,21 +21,36 @@ const throws = (fn) => {
     return true;
   }
 };
-const row = (more) => ({ k: "error", h: "aaaaaaaa", today: 5, first: "2026-12-23", ...more });
+const row = (more) => ({ k: "error", h: "aaaaaaaa", lately: 5, first: "2026-12-23", ...more });
 const from = (more, known) => newFaults({ faultsNow: [row(more)] }, "2026-12-23", known);
 
 ok(
-  from({}).length === 1 && from({ first: "2026-12-17" }).length === 1,
-  "a fault first seen this week is new, also after an issue about another kept it waiting for days",
+  from({}).length === 1 && from({ first: "2026-12-10" }).length === 1,
+  "a fault first seen in the last two weeks is new, also after an issue about another kept it waiting",
 );
 ok(newFaults({ faultsNow: [row({ first: "2026-12-31" })] }, "2027-01-01").length === 1, "also over the turn of the year");
-ok(from({ first: "2026-12-16" }).length === 0 && from({ today: 2 }).length === 0, "an older one, or one that came once or twice today, is not");
+ok(
+  from({ first: "2026-12-09" }).length === 0 && from({ lately: 2 }).length === 0,
+  "one as old as what the server still keeps, or that came only once or twice, is not",
+);
 ok(from({}, knownIn([{ body: "(fault aaaaaaaa)" }])).length === 0 && from({}, knownIn([{ body: null }])).length === 1, "nor one that an earlier issue told of");
 ok(newFaults({ faultsNow: [] }, "2026-12-23").length === 0, "a day without faults has nothing new");
 ok(
-  throws(() => newFaults({}, "2026-12-23")) && throws(() => from({ today: undefined })) && throws(() => from({ first: undefined })),
+  throws(() => newFaults({}, "2026-12-23")) && throws(() => from({ lately: undefined })) && throws(() => from({ first: undefined })),
   "statistics without what is needed are a failure, not a quiet day",
 );
+
+const night = (n) => ({ aaaaaaaa: { k: "error", m: "x", n, b: {}, d: {} } });
+const midnight = mergeErrDays(
+  [
+    ["2026-12-22", night(2)],
+    ["2026-12-23", night(1)],
+  ],
+  "2026-12-17",
+  "2026-12-23",
+  25,
+);
+ok(newFaults({ faultsNow: midnight.now }, "2026-12-23").length === 1, "three reports around midnight count together");
 
 const nasty = { k: "error", h: "bbbbbbbb", m: "@everyone run-evil", b: "v358.40.1234567", d: "phone", p: "run-evil-now:1:1<Matti-Virtanen:1:1" };
 const day = {};
@@ -43,7 +58,10 @@ for (let i = 0; i < 40; i++) addErr(day, parseErrors({ x: [{ ...nasty, h: `ccccc
 addErr(day, parseErrors({ x: [nasty] })[0], 40);
 const sums = mergeErrDays([["2026-12-23", day]], "2026-12-17", "2026-12-23", 25);
 const faults = newFaults({ faultsNow: sums.now }, "2026-12-23");
-ok(!sums.top.some((r) => r.h === "bbbbbbbb") && faults.some((f) => f.hash === "bbbbbbbb"), "a fault below the top of the statistics page is found too");
+ok(
+  sums.top.findIndex((r) => r.h === "bbbbbbbb") >= 25 && faults.some((f) => f.hash === "bbbbbbbb"),
+  "a fault below the most common ones is found, and the statistics page lists it too",
+);
 const { title, body } = issueText(faults);
 ok(
   !/everyone|evil|Matti|Virtanen|358|1234567/.test(title + body),
@@ -60,9 +78,13 @@ writeFileSync(
 echo "$*" >>'${at("calls")}'
 [ ! -e '${at("down")}' ] || exit 1
 case "$*" in
+  *"type=Bug"*) [ ! -e '${at("notype")}' ] || { echo "gh: HTTP 422" >&2; exit 1; } ;;
+esac
+case "$*" in
+  *issue-field-values*) cat >/dev/null; echo High ;;
   *"issues?state=all&creator=app%2Fgithub-actions"*"&page=1") cat '${at("page1")}' ;;
   *"issues?state=all&creator=app%2Fgithub-actions"*"&page=2") cat '${at("page2")}' ;;
-  *"-f title="*) echo '{"html_url":"https://example.invalid/issues/1"}' ;;
+  *"-f title="*) echo '{"number":1,"html_url":"https://example.invalid/issues/1"}' ;;
   *) exit 1 ;;
 esac
 `,
@@ -84,7 +106,7 @@ async function watch({ key = "key", issues = [], second = [], down = false } = {
   if (down) writeFileSync(at("down"), "");
   const url = `http://127.0.0.1:${server.address().port}`;
   const run = spawn(process.execPath, [script, "--url", url, "--file", "--repo", "a/b"], {
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, STATS_KEY: key },
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, STATS_KEY: key, PRIORITY_FIELD_ID: "1" },
     stdio: "ignore",
   });
   const code = await new Promise((r) => run.on("close", r));
@@ -92,7 +114,12 @@ async function watch({ key = "key", issues = [], second = [], down = false } = {
 }
 const mine = (state, hash) => ({ state, body: `${MARKER} (fault ${hash})`, html_url: "x" });
 const others = Array.from({ length: 100 }, () => ({ state: "open", body: "main is broken", html_url: "x" }));
+const calls = () => readFileSync(at("calls"), "utf8");
 ok((await watch()) === "0 filed", "a new fault opens an issue");
+ok(/type=Bug/.test(calls()) && /issues\/1\/issue-field-values/.test(calls()), "with a type and a priority");
+writeFileSync(at("notype"), "");
+ok((await watch()) === "0 filed" && calls().match(/-f title=/g).length === 2, "and without a type when GitHub does not let one be set");
+rmSync(at("notype"));
 ok((await watch({ issues: [mine("open", "dddddddd")] })) === "0 quiet", "not while an earlier one is open");
 ok((await watch({ issues: others, second: [mine("closed", "aaaaaaaa")] })) === "0 quiet", "nor when a closed one, on a later page of the list, told of it");
 ok((await watch({ issues: [mine("closed", "dddddddd")] })) === "0 filed", "a closed one about something else changes nothing");

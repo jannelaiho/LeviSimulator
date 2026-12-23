@@ -105,6 +105,7 @@ merge_check() {
       [ -n "$near" ] || { full_main=$checked_main; remember_check; }
       near=--near ;;
     3) not_merged "the branch does not work with the newest main (see above); merge main in (tools/open-pr.sh --confirm --merge-main, or by hand after a conflict), fix it, have the fix reviewed and run ship-pr again" 1 ;;
+    4) not_merged "the branch and the newest main clash only in import lines (see above); join them with tools/open-pr.sh --confirm --merge-main, which keeps the review and the test:pr record, then run the same command again: $again" 1 ;;
     *) not_merged "the merge with the newest main could not be checked (see above); run the same command again: $again" 2 ;;
   esac
 }

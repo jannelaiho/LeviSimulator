@@ -35,6 +35,24 @@ if sh "$root/tools/fork-pr.sh" export 7 --repo up/stream --dir "$tmp/x" 2>"$tmp/
   echo 'FAIL export ran without an approved head' >&2; exit 1
 fi
 
+# The whole tree is exported, also when it is started from game/ and with a relative folder.
+git init -q --bare "$tmp/github.com/up/stream"
+git init -q "$tmp/work"
+mkdir "$tmp/work/game"
+echo rules >"$tmp/work/CLAUDE.md"
+echo code >"$tmp/work/game/a.ts"
+git -C "$tmp/work" add -A
+git -C "$tmp/work" -c user.name=Tester -c user.email=test@example.invalid commit -q -m tree
+git -C "$tmp/work" push -q "$tmp/github.com/up/stream" HEAD:refs/pull/7/head
+git -C "$tmp/work" remote add origin "$tmp/github.com/up/stream"
+(
+  cd "$tmp/work/game"
+  HEAD_SHA=$(git rev-parse HEAD)
+  export HEAD_SHA
+  sh "$root/tools/fork-pr.sh" export 7 --repo up/stream --approved-head "$HEAD_SHA" --dir ../../exported >/dev/null
+)
+diff -r --exclude=.git "$tmp/work" "$tmp/exported"
+
 # The sandbox: no credentials, no host files writable, no host sockets or processes, no network. The setup is skipped, and
 # says so, where the kernel cannot isolate that way (it exits 125 and nothing was run).
 mkdir "$tmp/tree" "$tmp/host"

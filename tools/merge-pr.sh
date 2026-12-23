@@ -18,7 +18,8 @@ Use only after the pull request's local checks and an independent no-blocking-fi
 new base without a conflict and gives exactly the head's files (equal patch ids are not enough: they ignore where in a file a
 line sits). A list that .gitattributes on main marks merge=union may hold the lines of both sides in either order. A conflict resolved by hand in Markdown (not CLAUDE.md, AGENTS.md or .claude/) or in a shared e2e test list
 (covers.json, known-failures.txt) that is exactly git's union of both sides, or a Markdown-only difference, keeps the review
-too; any other hand-resolved conflict or change still requires a review of the current head.
+too. So does a conflict in the import lines at the top of a script when the head holds exactly what tools/merge-imports.mjs makes of it
+(tools/open-pr.sh --merge-main does that by itself) and the T0 check passed on the head; any other hand-resolved conflict or change still requires a review of the current head.
 A review posted while the pull request was based on another branch records the commit it was compared with. After the
 parent is squash-merged and the pull request's own commits are moved to main, the reviewed patch is taken from there, so
 the same rule compares exactly the change the reviewer saw. That does not hold when main was merged into it after that commit;
@@ -26,7 +27,7 @@ then, and when only the base moved to main, the merge must land nothing but the 
 --tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
 the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above (by its patch id when
 that commit was never pushed)
-(a Markdown-only difference or conflict resolution also counts; test list changes do not).
+(a Markdown-only difference or conflict resolution and joined import lines also count; test list changes do not).
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
 A head that adds only the switch-on commit (one flag, which the reviewed change mentions) after the reviewed commit (game/src/flags.ts, flags turned from false to
@@ -227,7 +228,8 @@ current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
 comment_fix_ok=false
 delta_kind=lists
 # Hand edits that keep a review: documents (doc_path), and, in a conflict resolution only, the shared e2e test
-# lists when each resolved line comes from one side of the conflict.
+# lists when each resolved line comes from one side of the conflict, and import lines that tools/merge-imports.mjs joined.
+imports_joined=false
 list_path() {
   case "$1" in
     game/tests/e2e/covers.json|game/tests/e2e/known-failures.txt) return 0 ;;
@@ -288,14 +290,19 @@ delta_in_conflicts() {
     elif [ "$delta_kind" = lists ] && list_path "$path"; then
       list_resolution_ok "$path" "$4" "$5" || exit 1
     else
-      exit 1
+      node "$(dirname "$0")/merge-imports.mjs" "$worktree" "$5" "$head_base" "$4" --same-as "$2" "$path" </dev/null || exit 1
     fi
   done || return 1
   changed=$(git -C "$worktree" diff-tree -r --name-only "$1" "$2") || return 1
   [ -n "$changed" ] || return 1
   printf '%s\n' "$changed" | while IFS= read -r path; do
     printf '%s\n' "$3" | grep -Fxq -- "$path" || exit 1
-  done
+  done || return 1
+  while IFS= read -r path; do
+    doc_path "$path" || list_path "$path" || imports_joined=true
+  done <<CONFLICTS
+$3
+CONFLICTS
 }
 same_patch() {
   old_base=${2:-$(git -C "$worktree" merge-base "$main_sha" "$1")}
@@ -426,6 +433,14 @@ if [ "$docs_only" != true ] && [ -n "$tested_sha" ] && [ "$tested_sha" != "$head
   fi
   [ "$same" = 0 ] ||
     refuse "the head changed after test:pr passed on $tested_sha; run npm run test:pr from game/ again on the head $head_sha (npm run test:fix -- $tested_sha is enough when the newest test:pr record is for that commit)"
+fi
+# No reviewer saw the joined import lines, so the types, lint and unit tests of T0 must have.
+if [ "$imports_joined" = true ]; then
+  t0_reply=$(github_retry 'read the T0 check' t0_newest "$repo" "$head_sha") || exit 2
+  case "$t0_reply" in
+    'success '*) ;;
+    *) refuse "import lines were joined after the review, which keeps it only with a passed T0 check on $head_sha, and its state is \"${t0_reply%% *}\"; add the label again when it has passed, or post a delta review on the new head (tools/review-pr.sh handoff $pr --repo $repo)" ;;
+  esac
 fi
 [ "$head_repo" = "$repo" ] && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"
 remote_sha=$(github_retry 'read the remote branch' git -C "$worktree" ls-remote origin "$remote_ref") || exit 2

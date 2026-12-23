@@ -6,6 +6,7 @@ import type { NpcSystem } from "../npc";
 import type { ActionKind } from "../player/actionKind";
 import type { Avatar } from "../player/avatar";
 import type { CameraRig } from "../player/cameraRig";
+import { swayRoom } from "../player/swayRoom";
 import { hourOfDay, type Command, type SimState } from "../sim";
 import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes";
 import {
@@ -30,6 +31,7 @@ import { calmMotion, swayOn } from "../comfort/motion";
 import { horn, siren, stealSound } from "./audio";
 import { wantedOf } from "../sim/wanted";
 import { Cockpit, cabinOf } from "./cockpit";
+import { chaseHeight, chaseLook, chaseRoom, chaseTight, keepOutside, NEAR_LOOK_H } from "./chaseCamera";
 import { drivingFov, rollsOver } from "./fov";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
@@ -1367,7 +1369,7 @@ export class DriveSystem {
     mouse: { dx: number; dy: number; wheel: number },
     dt: number,
     time: number,
-    blocked?: (x: number, z: number) => boolean,
+    blocked?: (x: number, z: number, y?: number) => boolean,
   ): boolean {
     const p = s.player;
     const cam = this.d.camera;
@@ -1419,24 +1421,20 @@ export class DriveSystem {
       const cy = this.camYaw + this.orbit;
       const sx = Math.sin(cy),
         sz = Math.cos(cy);
-      if (blocked) {
-        for (let i = 2; i <= 6; i++) {
-          const dd = (dist * i) / 6;
-          if (blocked(pos.x + sx * dd, pos.z + sz * dd)) {
-            dist = Math.max(baseDist * 0.45, dd - dist / 6);
-            break;
-          }
-        }
-      }
       const by = m.root.position.y;
+      if (blocked) dist = chaseRoom(pos.x, by, pos.z, sx, sz, dist, blocked);
+      const tight = chaseTight(dist, baseDist);
       let cx = pos.x + sx * dist;
       let cz = pos.z + sz * dist;
-      let cyy = by + baseH * this.zoom + this.camPitch * dist * 0.6;
+      let cyy = by + chaseHeight(baseH * this.zoom + this.camPitch * dist * 0.6, baseH, tight);
       if (drunk > 0.15) {
         const a = (drunk - 0.15) * 1.6;
-        cx += Math.sin(time * 0.9) * a;
+        const dx = Math.sin(time * 0.9) * a,
+          dz = Math.cos(time * 0.7) * a;
         cyy += Math.sin(time * 1.3 + 1) * a * 0.4;
-        cz += Math.cos(time * 0.7) * a;
+        const k = swayRoom(cx, cz, dx, dz, Math.min(cyy, by + NEAR_LOOK_H), blocked);
+        cx += dx * k;
+        cz += dz * k;
       }
       const ground = this.d.world.heightAt(cx, cz) + 0.8;
       if (cyy < ground) cyy = ground;
@@ -1449,11 +1447,14 @@ export class DriveSystem {
         this.camPos.y += (cyy - this.camPos.y) * k;
         this.camPos.z += (cz - this.camPos.z) * k;
         if (this.camPos.y < ground) this.camPos.y = ground;
+        if (blocked) keepOutside(this.camPos, V3b.set(cx, cyy, cz), blocked);
       }
       cam.position.copy(this.camPos);
+      this.d.world.clearLogEnds(cam.position);
       const fx = -Math.sin(yaw),
         fz = -Math.cos(yaw);
-      V3b.set(pos.x + fx * 3, by + 1.3, pos.z + fz * 3);
+      const ahead = chaseLook(tight);
+      V3b.set(pos.x + fx * ahead, by + 1.3, pos.z + fz * ahead);
       cam.lookAt(V3b);
     }
     if (drunk > 0.1) {

@@ -21,7 +21,7 @@ const ok = (c, m) => {
 };
 
 const room = { seats: [{ x: -7.5, z: -4.6, y: 0.47, yaw: 0, type: "chair" }], door: { x: 0, z: 8, yaw: 2.5 } };
-const W = { interior: (id) => (id === "v22" ? room : null) };
+const W = { interior: (id) => (id === "v22" ? room : null), collide: () => false, heightAt: () => 0 };
 const inside = () => {
   const s = newState(900, 400, 7);
   s.player.mode = "inside";

@@ -6,7 +6,7 @@ import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "../npc/skeleton";
 import { benchLegs, SEAT_FRONT, SEAT_HIP } from "../player/sit";
 import { SEAT_H_MAX } from "../world/seats";
 import { clearHeld } from "../hands/pose";
-import { bandPose, DRUM_BACK, djPose, djStep, Guitar, singPose, stageLook } from "./band";
+import { bandPose, DRUM_BACK, DRUM_SEAT, djPose, djStep, Guitar, singPose, stageLook } from "./band";
 import { roomBusy } from "../hands/timing";
 import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim";
 import { bareLook, makeLook, playerLook } from "../npc/look";
@@ -944,6 +944,7 @@ export class InteriorLife {
               this.keepPose(n, t);
               n.playing = this.bandPlaying;
             }
+            if (s.act === "drums") sitPose(p, t, n.seed, DRUM_SEAT, false);
             bandPose(p, s.act, t, steps, n.seed, up, this.bandPlaying);
             if (s.act === "drums") {
               x += Math.sin(yaw) * DRUM_BACK;

@@ -8,11 +8,10 @@ import { floorToChest, reachChest, reachFloor } from "../npc/reach";
 import { shirtLook } from "../npc/shirt";
 import { newBodyFrame, placeFigure } from "../npc/skeleton";
 import { chance, groove, onStep } from "./dance";
-import { sitPose } from "./life";
 
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 
-const DRUM_SEAT = 0.5;
+export const DRUM_SEAT = 0.5;
 /** What the drummer's own floor is above the one the drums are measured from. */
 const RISER = 0.05;
 /** Metres the drummer sits behind their spot. */
@@ -99,8 +98,7 @@ function strike(p: Pose, left: boolean, from: Drum, to: Drum, k: number, lift: n
   reachFloor(p, left, x, y - RISER + lift, lift * 0.3 - ahead - DRUM_BACK, left ? 0.25 : 0, 1, STICK);
 }
 
-function drumPose(p: Pose, t: number, steps: number, seed: number, playing: boolean): void {
-  sitPose(p, t, seed, DRUM_SEAT, false);
+function drumPose(p: Pose, steps: number, playing: boolean): void {
   const hand = p as HandPose;
   hand.held = HELD_STICKS;
   p.fistL = p.fistR = 0.9;
@@ -152,9 +150,10 @@ function keysPose(p: Pose, steps: number, seed: number, playing: boolean): void 
 }
 const HANDS = [true, false] as const;
 
+/** For act "drums" the pose is already seated, DRUM_SEAT high. */
 export function bandPose(p: Pose, act: string, t: number, steps: number, seed: number, up: number, playing: boolean): Pose {
   if (act === "drums") {
-    drumPose(p, t, steps, seed, playing);
+    drumPose(p, steps, playing);
     return p;
   }
   if (act === "mic" && playing) return singPose(p, steps, seed, up);

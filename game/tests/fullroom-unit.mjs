@@ -79,6 +79,24 @@ ok(!!(await enter(token(97))).first("w"), "a player who leaves makes room for a 
 
 {
   const { room, enter } = fullRoom();
+  const [host, muted, friend] = [await enter(token(1)), await enter(token(2)), await enter(token(3))];
+  const conn = room.conns.get(host);
+  conn.a.s = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+  const invite = async (...more) => {
+    conn.invT = conn.invAllT = 0;
+    conn.invPair = undefined;
+    for (const ws of [muted, friend]) ws.sent.length = 0;
+    await room.webSocketMessage(host, JSON.stringify(["v", 0, "meet", 0, 0, "", "Meet", 0, ...more]));
+    return [muted, friend].map((ws) => ws.sent.filter((m) => m[0] === "V").length).join();
+  };
+  ok((await invite()) === "1,1", "an invitation to everyone from an older game reaches everyone");
+  ok((await invite([2])) === "0,1", "a new one leaves out the players it is not for");
+  ok(friend.sent.find((m) => m[0] === "V").length === 9, "and does not tell the others who that is");
+  ok((await invite(["2"])) === "0,0" && (await invite([2], 1)) === "0,0", "a list that makes no sense is refused");
+}
+
+{
+  const { room, enter } = fullRoom();
   const say = (ws, ...m) => room.webSocketMessage(ws, JSON.stringify(m));
   const inCall = async (i) => {
     const pair = [await enter(token(i), `Bert${i}`), await enter(token(i + 1), `Cilla${i}`)];

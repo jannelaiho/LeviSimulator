@@ -69,6 +69,9 @@ function board(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
   text(g, s, x + w / 2, y + h / 2 + 2, px, "#fff", "center", w - 30);
 }
 
+/** Direction boards are as long as their words: about 12 pixels a letter, in steps so that they pack well. */
+export const dirBoardPx = (label: string): number => Math.min(448, Math.max(256, Math.ceil((label.length * 12.2 + 34) / 32) * 32));
+
 type SignDraw = (g: CanvasRenderingContext2D, x: number, y: number) => void;
 type SignItem = { key: string; w: number; h: number; draw: SignDraw };
 type Reg = (name: string, x: number, y: number, w: number, h: number) => void;
@@ -84,7 +87,8 @@ function collectItems(labels: SignLabels): SignItem[] {
   };
   // 256 x 54 boards (a 1.5-1.7 m sign: ~160 px per metre), 96 px piste discs: keeps the atlas to ~2048 x 1600
   for (const n of labels.streets) add(labelKey.street(n), 256, 54, (g, x, y) => board(g, x, y, 256, 54, "#1a4ea8", n, 28));
-  for (const d of labels.dirs) add(labelKey.dir(d.text), 256, 54, (g, x, y) => board(g, x, y, 256, 54, d.brown ? "#6b3a1e" : "#1a4ea8", d.text, 24));
+  for (const d of labels.dirs)
+    add(labelKey.dir(d.text), dirBoardPx(d.text), 54, (g, x, y) => board(g, x, y, dirBoardPx(d.text), 54, d.brown ? "#6b3a1e" : "#1a4ea8", d.text, 24));
   for (const l of labels.lifts) add(labelKey.lift(l), 256, 54, (g, x, y) => board(g, x, y, 256, 54, "#13233f", l, 26));
   for (const pr of labels.pistes)
     add(labelKey.piste(pr.ref, pr.color), 96, 96, (g, x, y) => {

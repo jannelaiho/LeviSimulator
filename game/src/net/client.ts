@@ -107,6 +107,8 @@ export class NetClient {
   /** connections in a row that the server ended soon after its welcome */
   private bounces = 0;
   private welcomedAt = 0;
+  /** goes up with every welcome, so that a break too short to be seen is noticed */
+  links = 0;
   private wanted = DEFAULT_ROOM;
   private retryTimer = 0;
   private pingTimer = 0;
@@ -332,6 +334,7 @@ export class NetClient {
         this.room = w.room;
         this.hops = 0;
         this.welcomedAt = performance.now();
+        this.links++;
         // after two late hellos, a resume is of the slot made by the first one, whose welcome never arrived
         if (this.lateHellos > 1) delete w.re;
         this.lateHellos = 0;

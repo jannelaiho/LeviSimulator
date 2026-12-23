@@ -133,7 +133,15 @@ ok(feed(false) === 2 && feed(true) === 0, `a muted player's new photo and commen
 
 const call = (st, peer, others) => {
   const sent = [];
-  const c = as(M.CallManager, { st, peer, members: new Set(others), v: { net: { client: { send: (m) => sent.push(m[1]) } } }, end: noop });
+  const c = as(M.CallManager, {
+    st,
+    peer,
+    members: new Set(others),
+    nicks: new Map(),
+    keep: { leave: noop },
+    v: { net: { remotes: { map: new Map() }, client: { send: (m) => sent.push(m[1]) } } },
+    end: noop,
+  });
   c.part(2);
   return sent.join();
 };

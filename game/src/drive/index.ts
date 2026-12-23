@@ -28,6 +28,7 @@ import { RemoteCars, viewZoom } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
 import { calmMotion, swayOn } from "../comfort/motion";
 import { horn, siren, stealSound } from "./audio";
+import { drivingFov } from "./fov";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
 import { type Runner, Runners } from "./runner";
@@ -1203,7 +1204,7 @@ export class DriveSystem {
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     this.camYaw += dy * Math.min(1, dt * (speed < -1 ? 1.5 : 4));
 
-    const fov = 65 + (calmMotion() ? 0 : Math.min(24, Math.abs(speed) * 0.6));
+    const fov = drivingFov(prefs.fov, speed, calmMotion());
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * Math.min(1, dt * 3);
       cam.updateProjectionMatrix();

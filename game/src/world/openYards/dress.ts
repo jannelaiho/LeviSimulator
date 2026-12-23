@@ -1219,8 +1219,8 @@ class Dresser {
     k.put(N.kioskProto(id + 11), x, z, yaw);
     const sunk = this.lastSink;
     this.box(x, z, 1.25, 1.05, yaw, 2.7);
-    const [sx, sz] = this.at(x, z, yaw, 0, 1.06);
-    k.sign("kiosk" + id, 1.9, 0.4, sx, sz, this.y(x, z) + sunk + 2.3, yaw);
+    const [sx, sz] = this.at(x, z, yaw, 0, 1.12);
+    k.sign("kiosk" + id, 1.9, 0.4, sx, sz, this.y(x, z) + sunk + 1.95, yaw);
     k.glow.add(...this.at(x, z, yaw, 0, 1.6), 3, 0.12);
     this.kiosks.push(x, z);
     this.mark(x, z, NEED.kiosk - 0.2);

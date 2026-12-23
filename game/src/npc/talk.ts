@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Rng } from "./rng";
-import { clearSpot, type Spot } from "../ui/clearSpot";
+import { Boxes, clearSpot, type Spot } from "../ui/clearSpot";
 import { TOUCH } from "../ui/device";
 import { PlateBoxes } from "../ui/plateBoxes";
 import { soupServed } from "../peasoup/rules";
@@ -370,18 +370,48 @@ const EVE_DAY: Partial<Record<Role, string[]>> = {
   kid: ["He comes TONIGHT. I am not asleep, I am on guard."],
 };
 
+/** Picks a line that was not among the last few picked; the oldest of them when all were. */
+export class FreshPick {
+  private readonly last: string[] = [];
+  constructor(private readonly keep: number) {}
+  pick(rng: Rng, lines: readonly string[]): string {
+    const from = Math.floor(rng.next() * lines.length);
+    let line = lines[from],
+      age = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[(from + i) % lines.length];
+      const at = this.last.indexOf(l);
+      if (at < 0) {
+        line = l;
+        break;
+      }
+      if (at < age) {
+        age = at;
+        line = l;
+      }
+    }
+    const at = this.last.indexOf(line);
+    if (at >= 0) this.last.splice(at, 1);
+    this.last.push(line);
+    if (this.last.length > this.keep) this.last.shift();
+    return line;
+  }
+}
+const spoken = new FreshPick(60);
+const muttered = new FreshPick(12);
+
 export function lineFor(role: Role, rng: Rng, hour?: number): string {
   const { season } = wx;
   const evening = hour !== undefined && season.christmasEve && hour >= EVE_PEACE_H ? EVE_DAY[role] : undefined;
-  if (evening && rng.next() < 0.4) return rng.pick(evening);
+  if (evening && rng.next() < 0.4) return spoken.pick(rng, evening);
   const night = NIGHT[role];
   if (night && hour !== undefined && (hour >= 21 || hour < 4) && !lightNight(season.sun) && rng.next() < 0.4) {
     const polar = POLAR_NIGHT[role];
-    return polar && season.sun.half <= polar.half && rng.next() < 0.5 ? polar.line : rng.pick(night);
+    return polar && season.sun.half <= polar.half && rng.next() < 0.5 ? polar.line : spoken.pick(rng, night);
   }
   const soup = soupServed(season, hour) ? SOUP_DAY[role] : undefined;
-  if (soup && rng.next() < 0.3) return rng.pick(soup);
-  return rng.pick(LINES[role]);
+  if (soup && rng.next() < 0.3) return spoken.pick(rng, soup);
+  return spoken.pick(rng, LINES[role]);
 }
 export function roleName(role: Role | null | undefined): string | undefined {
   if (!role) return undefined;
@@ -389,7 +419,7 @@ export function roleName(role: Role | null | undefined): string | undefined {
   return l.charAt(0).toUpperCase() + l.slice(1);
 }
 export function ambientLine(rng: Rng): string {
-  return rng.next() < 0.25 ? rng.pick(AMBIENT_MORE) : rng.pick(AMBIENT);
+  return muttered.pick(rng, rng.next() < 0.25 ? AMBIENT_MORE : AMBIENT);
 }
 
 interface Bubble {
@@ -420,6 +450,8 @@ export interface SayOpts {
   prio?: number;
   range?: number;
   worldBubble?: boolean;
+  /** false: the words are written elsewhere on the screen already */
+  caption?: boolean;
 }
 
 const v = new THREE.Vector3();
@@ -438,6 +470,7 @@ export class Bubbles {
   private viewportH = 0;
   private mutedUntil = 0;
   private plates = new PlateBoxes();
+  private taken = new Boxes();
   private spot: Spot = { x: 0, y: 0 };
 
   constructor(parent: HTMLElement = speechLayer()) {
@@ -471,7 +504,7 @@ export class Bubbles {
       if (dx * dx + dy * dy * 0.25 + dz * dz > range * range) return;
     }
     const prio = opts.prio ?? (opts.ambient ? 0 : who || !opts.small ? 2 : 1);
-    const sub = subtitles.offer(text, who, prio, opts.seconds ?? 0);
+    const sub = opts.caption === false ? null : subtitles.offer(text, who, prio, opts.seconds ?? 0);
     const worldBubble = opts.worldBubble ?? !!opts.follow;
     if (!sub && !worldBubble) return;
     const color = sub?.color ?? subtitles.colorFor(who ?? "");
@@ -488,7 +521,7 @@ export class Bubbles {
           return;
         }
     for (const b of this.list)
-      if ((opts.speaker !== undefined && b.speaker === opts.speaker) || b.pos.distanceToSquared(pos) < 1) {
+      if (b.speaker !== null && opts.speaker !== undefined ? b.speaker === opts.speaker : b.pos.distanceToSquared(pos) < 1) {
         if (b.world) b.ttl = Math.min(b.ttl, 0.25);
         else if (b.sub) b.sub.ttl = Math.min(b.sub.ttl, 0.25);
       }
@@ -552,6 +585,10 @@ export class Bubbles {
       this.readInsets();
       for (const b of this.list) b.measure = b.world;
     }
+    const boxes = TOUCH ? this.taken : this.plates.boxes;
+    if (TOUCH) boxes.clear();
+    else if (this.list.length) this.plates.update(this.root);
+    const plates = boxes.n;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const b = this.list[i];
       const s = b.sub;
@@ -608,21 +645,20 @@ export class Bubbles {
         const height = b.height * k;
         x = Math.max(this.insetL + 8 + half, Math.min(w - this.insetR - 8 - half, x));
         y = Math.max(8 + height, Math.min(h - 8, y));
-        if (!TOUCH) {
-          this.plates.update(this.root);
-          const spot = this.spot;
-          spot.x = x - half;
-          spot.y = y - height;
-          clearSpot(spot, half * 2, height, this.plates.boxes, w - 8 - half * 2, h - 8 - height, b.spot);
-          x = spot.x + half;
-          y = spot.y + height;
-          b.spot ??= { x: 0, y: 0 };
-          b.spot.x = spot.x;
-          b.spot.y = spot.y;
-        }
+        const spot = this.spot;
+        spot.x = x - half;
+        spot.y = y - height;
+        clearSpot(spot, half * 2, height, boxes, w - 8 - half * 2, h - 8 - height, b.spot);
+        x = spot.x + half;
+        y = spot.y + height;
+        b.spot ??= { x: 0, y: 0 };
+        b.spot.x = spot.x;
+        b.spot.y = spot.y;
+        boxes.add(spot.x, spot.y, spot.x + half * 2, spot.y + height);
       }
       b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
       b.el.style.opacity = String(a);
     }
+    boxes.n = plates;
   }
 }

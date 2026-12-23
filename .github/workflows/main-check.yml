@@ -15,18 +15,20 @@ on:
       try:
         description: Which try this is, when the one before gave no verdict
         default: "1"
+      plant:
+        default: ""
 
 permissions:
   contents: read
 
 # A run is never cancelled, or steady merging would keep one from ever finishing. Of the runs that wait only the newest is kept.
 concurrency:
-  group: check-main
+  group: check-main-trial-${{ inputs.plant }}
   cancel-in-progress: false
 
 jobs:
   part:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/claude/project-thread-maso0i'
     name: check part (${{ matrix.part }})
     strategy:
       fail-fast: false
@@ -54,9 +56,24 @@ jobs:
       # tools/main-check.sh gives no verdict when the downloads fail: the run is red, and the job "again" starts a new one.
       - name: Install, then one part of the checks
         id: check
-        run: bash tools/main-check.sh "$PART"
+        run: |
+          first=$([ "$TRY" = 1 ] && echo yes || echo no)
+          bad_npm() { export npm_config_registry=https://registry.invalid npm_config_cache=/tmp/no-cache npm_config_fetch_retries=0; }
+          case "$PLANT $PART $first" in
+            'once 1/3 yes'|'nodispatch 1/3 '*|'mixed rest '*) bad_npm; bash tools/main-check.sh "$PART"; exit ;;
+            'always shaders '*) export PLAYWRIGHT_DOWNLOAD_HOST=https://browser.invalid PLAYWRIGHT_BROWSERS_PATH=/tmp/no-browser; bash tools/main-check.sh "$PART"; exit ;;
+            'once 1/3 no') bash tools/main-check.sh "$PART"; exit ;;
+            'test '?/3' '*|'mixed '?/3' '*)
+              printf 'console.error("FAIL planted"); process.exit(1);\n' >game/tests/planted-unit.mjs
+              git add game/tests/planted-unit.mjs
+              bash tools/main-check.sh "$PART"; exit ;;
+          esac
+          key=part_$(echo "$PART" | tr / _)
+          echo "$key=pass" >>"$GITHUB_OUTPUT"
         env:
           PART: ${{ matrix.part }}
+          PLANT: ${{ inputs.plant }}
+          TRY: ${{ inputs.try || '1' }}
 
   # The verdict of all parts, or none.
   join:
@@ -70,6 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.plant == 'join' && inputs.try == '1' && 'no-such-branch' || '' }}
           sparse-checkout: tools
           persist-credentials: false
       - id: join
@@ -107,7 +125,7 @@ jobs:
           persist-credentials: false
       - name: File or close the issue about main
         run: >-
-          sh tools/main-check-report.sh "$RESULT" --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
+          echo TRIAL main-check-report.sh "$RESULT" --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
           --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --lines "$LINES_FOUND" --confirm
         env:
           GH_TOKEN: ${{ github.token }}
@@ -129,14 +147,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.plant == 'release' && inputs.try == '1' && 'no-such-branch' || '' }}
           sparse-checkout: tools
           persist-credentials: false
       - id: start
-        run: sh tools/auto-release.sh start "$GITHUB_SHA" --confirm
+        run: echo TRIAL release would start
         env:
           GH_TOKEN: ${{ github.token }}
       - if: failure()
-        run: sh tools/auto-release.sh report fail --confirm
+        run: echo TRIAL release report
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -164,7 +183,7 @@ jobs:
         run: |
           [ "$TRY" = 1 ] && sleep 60 || sleep 300
           for pause in 15 30 60 0; do
-            gh workflow run main-check.yml --repo "$GITHUB_REPOSITORY" --ref main -f try="$((TRY + 1))" && exit 0
+            gh workflow run main-check.yml --repo "$GITHUB_REPOSITORY" --ref "$([ '${{ inputs.plant }}' = nodispatch ] && echo no-such-ref || echo claude/project-thread-maso0i)" -f plant='${{ inputs.plant }}' -f try="$((TRY + 1))" && exit 0
             sleep "$pause"
           done
           exit 1
@@ -176,5 +195,5 @@ jobs:
       - name: File an issue that main was not checked
         if: ${{ !cancelled() && (failure() || !(env.TRY < 3)) }}
         run: >-
-          sh tools/main-check-report.sh unchecked --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
+          echo TRIAL main-check-report.sh unchecked --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
           --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --confirm

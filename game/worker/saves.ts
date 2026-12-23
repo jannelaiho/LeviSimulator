@@ -92,7 +92,12 @@ export class Saves extends DurableObject<Env> {
     const row = this.head(id);
     if (!row) {
       if (!this.take(this.ipNew, ip, CLOUD_IP_NEW_PER_HOUR, HOUR / CLOUD_IP_NEW_PER_HOUR, now)) return err(429, "Lots of new characters from your network.");
-      if (this.ctx.storage.sql.databaseSize > CLOUD_MAX_DB_BYTES) return err(507, "Backups are full right now.");
+      this.prune(now);
+      const size = this.ctx.storage.sql.databaseSize;
+      if (size > CLOUD_MAX_DB_BYTES) {
+        console.warn(`[saves] no room for a new backup: ${size} bytes`);
+        return err(507, "Backups are full right now.");
+      }
       if (!localTest(this.env) && !this.quota.spend("saves", tag, NEW_PER_DAY, now)) return err(429, "Lots of new characters from your network today.");
     }
     const d = decidePut(row, body.base);
@@ -112,8 +117,8 @@ export class Saves extends DurableObject<Env> {
   private prune(now: number): void {
     if (now - this.pruned < PRUNE_EVERY_MS) return;
     this.pruned = now;
-    this.sql.exec(`INSERT INTO meta(k, v) VALUES('pruned', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, now);
     this.sql.exec(`DELETE FROM saves WHERE at < ?`, now - CLOUD_KEEP_MS);
+    this.sql.exec(`INSERT INTO meta(k, v) VALUES('pruned', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, now);
   }
 
   private take(buckets: Buckets, id: string, burst: number, refillMs: number, now: number): boolean {

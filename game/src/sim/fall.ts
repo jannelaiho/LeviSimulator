@@ -2,6 +2,7 @@ import { clamp, rand } from "./state";
 import { CK, type ClimbShape, onStairs, STAIR_ID, surfaceAt } from "./climbShape";
 import type { SimState, SimWorld, Vec3 } from "./types";
 import { bankAt, bankSupport } from "./snowBank";
+import { blockLedge, fallOffLedge } from "./ledge";
 import type { FallState } from "./fallTypes";
 export type { FallState } from "./fallTypes";
 
@@ -90,6 +91,10 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   }
   p.vx = vx;
   p.vz = vz;
+  if (stairsY === topY) {
+    if (blockLedge(w, p, bx, bz)) v = Math.hypot(p.vx, p.vz);
+    if (p.mode === "crashed" && fallOffLedge(s, w, bx, bz)) return v;
+  }
   p.vy = 0;
   p.y = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z));
   if (stairsY > p.y) p.y = Math.max(p.y, topFloor(w, p.x, p.z, stairsY + STAIR_STEP, true));

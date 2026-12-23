@@ -4,6 +4,8 @@ import { climbGround, climbLand } from "./climb";
 import { bankSki } from "./snowBank";
 import { clamp, quip, toast } from "./state";
 import { tempC } from "./pee";
+import { fmtTemp } from "../weather/events";
+import { wx } from "../weather/state";
 import { xcNet, type XcHit } from "./xcTrack";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { SKIS_KEY } from "./keyNames";
@@ -305,8 +307,7 @@ const XC_ROAD_SHUFFLE = 1.2;
 function glideDrag(s: SimState, inp: SimInput, tech: number, lane: number, deep: boolean, stepping: boolean, v: number, dt: number): number {
   const p = s.player;
   const x = xcOf(s);
-  const T = tempC(s);
-  let mu = glideMu(T) * (lane === 1 ? 0.92 : 1);
+  let mu = glideMu(wx.hereC) * (lane === 1 ? 0.92 : 1);
   x.sink += ((deep ? clamp(0.55 + 0.1 * Math.sin(p.x * 0.7 + p.z * 0.5), 0, 1) : 0) - x.sink) * Math.min(1, 4 * dt);
   if (deep) mu = stepping ? 0.03 : 0.14 + 0.1 * x.sink;
   else if (p.onRoad && !p.onPath && lane === 0 && !p.pisteId) mu = inp.forward > 0.1 && v < XC_ROAD_SHUFFLE ? 0.03 : 0.4;
@@ -541,7 +542,8 @@ export function tickXc(s: SimState, w: SimWorld, dt: number): void {
   if (still && x.sweat > 0.25 && x.heat < 0.3) {
     const was = x.chill;
     x.chill = clamp(x.chill + x.sweat * 0.02 * dt, 0, 1);
-    if (was < 0.35 && x.chill >= 0.35) toast(s, "Sweaty base layer + " + T + " °C = instant regret. Keep moving, or get a hot drink at the kota.", "bad");
+    if (was < 0.35 && x.chill >= 0.35)
+      toast(s, "Sweaty base layer + " + fmtTemp(wx.hereC) + " = instant regret. Keep moving, or get a hot drink at the kota.", "bad");
   } else if (moving || p.mode === "inside") x.chill = clamp(x.chill - 0.03 * dt, 0, 1);
   if (x.stam < 12 && on && x.sinceKick < 0.3 && Math.floor(s.time) % 3 === 0) quip(s, "Your legs file a formal complaint. Glide for a bit.", "bad", 120);
   x.wob = on ? x.wob : 0;

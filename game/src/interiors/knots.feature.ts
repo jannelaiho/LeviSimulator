@@ -3,6 +3,7 @@ import { BENCH_BUILDER, KnotTalk } from "./knots";
 import type { Spot } from "./layoutTypes";
 
 const NEAR_M = 1.2;
+const BENCH_M = 2.5;
 
 export default defineFeature("knots", {
   after: ["interiors"],
@@ -14,9 +15,12 @@ export default defineFeature("knots", {
       say: (from, voice, text) => interiors.sayFrom(from, voice === "builder" ? "Bench builder" : "Sauna-goer", text),
       leave: (who) => interiors.sendOut(who),
       tell: (text) => ctx.toast(text, "info"),
-      standingAt: (at) => {
+      playerAt: (at) => {
         const it = ctx.state().interior;
-        return !!it && it.seat < 0 && Math.hypot(it.x - at.x, it.z - at.z) < NEAR_M;
+        if (!it) return null;
+        const m = Math.hypot(it.x - at.x, it.z - at.z);
+        if (it.seat >= 0) return m < BENCH_M ? "sitting" : null;
+        return m < NEAR_M ? "standing" : null;
       },
     });
     interiors.knotsHook = { label: () => talk.label, use: (from) => talk.look(from), fresh: () => talk.fresh, talks: () => talk.fresh || talk.talking };

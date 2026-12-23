@@ -2,7 +2,8 @@ export const BENCH_BUILDER = "bench builder";
 export const ADMIRE = "Admire the knots in the wood";
 export const AGAIN = "Look at the dark spots again";
 export const TRUTH = "You look at the dark spots once more. You decide to stand.";
-export const STILL = ["Still knot-free.", "You count them. Nine. None of them is a knot.", "Now you know why everybody else brought a towel."];
+export const TOO_LATE = "You look at the dark spots once more. You are already sitting down.";
+export const STILL = ["Still knot-free.", "You count them. Nine. None of them is a knot.", "You should have brought a towel."];
 
 /** x, z and radius in metres, each on the middle of a bench slat */
 export const BENCH_KNOTS: readonly (readonly [number, number, number])[] = [
@@ -17,7 +18,7 @@ export const BENCH_KNOTS: readonly (readonly [number, number, number])[] = [
   [0.1, -0.02, 0.02],
 ];
 
-export type Voice = "builder" | "neighbour";
+export type Voice = "builder" | "neighbour" | "bench";
 export interface Turn {
   at: number;
   voice: Voice;
@@ -30,6 +31,11 @@ export const TALK: readonly Turn[] = [
   { at: 10.4, voice: "neighbour", text: '"...I just remembered the avanto."' },
 ];
 export const TRUTH_AT = 13;
+export const CARVED: readonly Turn[] = [
+  { at: 0, voice: "bench", text: 'Carved into the edge of the bench: "Oksatonta leppää."' },
+  { at: 3.6, voice: "bench", text: '"Knot-free alder. Not one knot in the whole sauna."' },
+];
+export const CARVED_TRUTH_AT = 7.2;
 
 export interface Bather {
   x: number;
@@ -42,7 +48,7 @@ export interface KnotRoom<T extends Bather> {
   say: (from: T, voice: Voice, text: string) => void;
   leave: (who: T) => void;
   tell: (text: string) => void;
-  standingAt: (at: Bather) => boolean;
+  playerAt: (at: Bather) => "standing" | "sitting" | null;
 }
 
 export class KnotTalk<T extends Bather> {
@@ -50,7 +56,7 @@ export class KnotTalk<T extends Bather> {
   private seen = false;
   private t = 0;
   private turn = 0;
-  private builder: T | null = null;
+  private script: readonly Turn[] | null = null;
   private neighbour: T | null = null;
   private looks = 0;
   private at: Bather = { x: 0, z: 0 };
@@ -58,7 +64,7 @@ export class KnotTalk<T extends Bather> {
   constructor(private readonly o: KnotRoom<T>) {}
 
   get label(): string {
-    return this.seen && !this.builder ? AGAIN : ADMIRE;
+    return this.seen && !this.script ? AGAIN : ADMIRE;
   }
 
   get fresh(): boolean {
@@ -66,18 +72,17 @@ export class KnotTalk<T extends Bather> {
   }
 
   get talking(): boolean {
-    return !!this.builder;
+    return !!this.script;
   }
 
   look(at: Bather): void {
-    if (this.builder) {
-      while (this.turn < TALK.length && !this.speaker(TALK[this.turn])) this.turn++;
-      this.t = TALK[this.turn]?.at ?? TRUTH_AT;
+    if (this.script) {
+      while (this.turn < this.script.length && !this.canSpeak(this.script[this.turn])) this.turn++;
+      this.t = this.script[this.turn]?.at ?? this.truthAt;
       return;
     }
     if (this.seen) return this.o.tell(STILL[this.looks++ % STILL.length]);
-    this.builder = this.o.builder() ?? null;
-    if (!this.builder) return;
+    this.script = this.o.builder() ? TALK : CARVED;
     this.seen = true;
     const far = (b: Bather) => Math.hypot(b.x - at.x, b.z - at.z);
     this.neighbour = [...this.o.guests()].sort((a, b) => far(a) - far(b))[0] ?? null;
@@ -90,15 +95,24 @@ export class KnotTalk<T extends Bather> {
     if (room !== this.room) {
       this.room = room;
       this.seen = false;
-      this.builder = this.neighbour = null;
+      this.script = this.neighbour = null;
     }
-    if (!this.builder) return;
-    for (; this.turn < TALK.length && this.t >= TALK[this.turn].at; this.turn++) this.speak(TALK[this.turn]);
-    if (this.t >= TRUTH_AT) {
-      this.builder = this.neighbour = null;
-      if (this.o.standingAt(this.at)) this.o.tell(TRUTH);
+    if (!this.script) return;
+    for (; this.turn < this.script.length && this.t >= this.script[this.turn].at; this.turn++) this.speak(this.script[this.turn]);
+    if (this.t >= this.truthAt) {
+      this.script = this.neighbour = null;
+      const player = this.o.playerAt(this.at);
+      if (player) this.o.tell(player === "sitting" ? TOO_LATE : TRUTH);
     }
     this.t += dt;
+  }
+
+  private get truthAt(): number {
+    return this.script === CARVED ? CARVED_TRUTH_AT : TRUTH_AT;
+  }
+
+  private canSpeak(turn: Turn): boolean {
+    return turn.voice === "bench" || !!this.speaker(turn);
   }
 
   private speaker(turn: Turn): T | null {
@@ -107,6 +121,7 @@ export class KnotTalk<T extends Bather> {
   }
 
   private speak(turn: Turn): void {
+    if (turn.voice === "bench") return this.o.tell(turn.text);
     const who = this.speaker(turn);
     if (!who) return;
     this.o.say(who, turn.voice, turn.text);

@@ -8,6 +8,7 @@ const out = await buildArt({
     export { InteriorSystem } from "./src/interiors/index.ts";
     export { InteriorLife } from "./src/interiors/life.ts";
     export { makeCollider, makeLayout } from "./src/interiors/layout.ts";
+    export { cabinLayout } from "./src/cabins/layout.ts";
     export { iconFor } from "./src/ui/touchIcons.ts";`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
@@ -21,7 +22,7 @@ const ok = (c, m) => {
 const spot = { x: 0, z: 0 };
 const setup = (guests, builder = near) => {
   const log = [];
-  const room = { guests, builder, standing: true };
+  const room = { guests, builder, player: "standing" };
   const talk = new M.KnotTalk({
     builder: () => room.builder,
     guests: () => room.guests,
@@ -31,7 +32,7 @@ const setup = (guests, builder = near) => {
       room.guests = room.guests.filter((g) => g !== who);
     },
     tell: (text) => log.push(text),
-    standingAt: (at) => at === spot && room.standing,
+    playerAt: (at) => (at === spot ? room.player : null),
   });
   const run = (seconds, id = "v44") => {
     for (let i = 0; i < seconds * 10; i++) talk.update(0.1, id);
@@ -93,9 +94,17 @@ const farther = { name: "farther", x: 4, z: 0 };
   const { log, room, talk, run } = setup([far]);
   talk.look(spot);
   run(5);
-  room.standing = false;
+  room.player = null;
   run(15);
-  ok(!log.includes(M.TRUTH) && talk.label === M.AGAIN, "somebody who sat down or walked off is not told that they stand");
+  ok(!log.includes(M.TRUTH) && talk.label === M.AGAIN, "somebody who walked off is not told that they stand");
+}
+{
+  const { log, room, talk, run } = setup([], null);
+  talk.look(spot);
+  run(1);
+  room.player = "sitting";
+  run(10);
+  ok(log.at(-1) === M.TOO_LATE, "somebody who sat down meanwhile learns it too late");
 }
 {
   const { log, talk, run } = setup([far]);
@@ -103,6 +112,26 @@ const farther = { name: "farther", x: 4, z: 0 };
   run(1);
   run(15, null);
   ok(log.length === 1, "leaving the sauna ends the talk");
+}
+
+{
+  const { log, talk, run } = setup([], null);
+  talk.look(spot);
+  run(5);
+  ok(talk.label === M.ADMIRE, "nor while the bench tells it");
+  run(5);
+  const whole = [...M.CARVED.map((t) => t.text), M.TRUTH];
+  ok(JSON.stringify(log) === JSON.stringify(whole), "with nobody there the bench tells the whole joke, once");
+  ok(log.join(" ").includes("Oksatonta leppää") && log.join(" ").includes("Knot-free alder"), "in Finnish and in English");
+  ok(talk.label === M.AGAIN, "and then they are dark spots too");
+}
+{
+  const { log, talk, run } = setup([], null);
+  for (let i = 0; i <= M.CARVED.length; i++) {
+    talk.look(spot);
+    run(0.2);
+  }
+  ok(log.length === M.CARVED.length + 1 && log.at(-1) === M.TRUTH, "there too pressing again brings the next line at once");
 }
 
 const lay = M.makeLayout({ id: "v44", kind: "sauna", name: "Sauna", area: 0 });
@@ -129,8 +158,12 @@ const sitters = Array.from({ length: 24 }, (_, hour) => {
 });
 const isBuilder = (q) => q.role === M.BENCH_BUILDER;
 ok(
-  sitters.every((there) => there.filter(isBuilder).length === 1),
-  "the bench builder sits there at every hour",
+  sitters.every((there) => there.filter(isBuilder).length === (there.length ? 1 : 0)),
+  "the bench builder sits there whenever anybody does",
+);
+ok(
+  sitters.some((there) => !there.length),
+  "at some hours the sauna is empty",
 );
 ok(
   sitters.flat().every((q) => (isBuilder(q) ? toSpots(q) > 0.3 && toSpots(q) < 0.6 : toSpots(q) > 0.75)),
@@ -149,8 +182,9 @@ const life = {
   nearest: (x, z) => ({ label: "sauna-goer", line: () => "", x, z }),
 };
 const pushed = [];
+let inRoom = lay;
 const room = Object.create(M.InteriorSystem.prototype, {
-  entry: { value: () => ({ lay, col: M.makeCollider(lay) }) },
+  entry: { value: () => ({ lay: inRoom, col: M.makeCollider(inRoom) }) },
   life: { value: life },
   knotsHook: { value: hook },
   focus: { value: null, writable: true },
@@ -208,5 +242,39 @@ room.focus = null;
 ok(offered(0.4, -3.3) === "npc", "from further off E talks to the builder");
 room.interact(inside);
 ok(!fresh, "and that starts the same talk");
+
+const home = M.cabinLayout("home1", "Cabin", []);
+const homePoint = home.points.find((p) => p.kind === "knots");
+const homeKnots = home.props.find((p) => p.t === "benchKnots");
+const homeBench = home.props.find((p) => p.t === "lauteet");
+ok(home.points.at(-1) === homePoint, "the cabin's point comes last too");
+ok(
+  M.BENCH_KNOTS.every(
+    ([x, z, r]) =>
+      Math.abs(((homeKnots.x + x - (homeBench.x - homeBench.w / 2) - 0.11 + 0.06) % 0.12) - 0.06) + r <= 0.0501 &&
+      homeKnots.x + x - r > homeBench.x - homeBench.w / 2 &&
+      homeKnots.z + z - r > homeBench.z - homeBench.d / 2 + 0.05 &&
+      homeKnots.z + z + r < homeBench.z,
+  ),
+  "in the cabin every spot lies on a slat of the upper bench",
+);
+Object.assign(life, { seatsTaken: new Set(), nearest: () => null });
+inRoom = home;
+fresh = true;
+room.focus = null;
+const homeFront = [];
+for (let x = 1.75; x <= 2.35; x += 0.1) for (const z of [-4.05, -3.8, -3.5]) for (const yaw of [0, 1.6, -1.6, 3.1]) homeFront.push([x, z, yaw]);
+ok(
+  homeFront.every((at) => offered(...at) === "knots"),
+  "in the cabin sauna E admires the knots in front of them, facing any way",
+);
+const homeStove = home.points.find((p) => p.kind === "kiuas");
+room.focus = null;
+ok(offered(homeStove.x, homeStove.z) === "kiuas" && offered(2.8, -4) === "kiuas", "and the stove side keeps E for the stove");
+fresh = false;
+room.focus = null;
+ok(offered(homePoint.x, homePoint.z) === "seat", "one press later E sits down in front of them");
+room.focus = null;
+ok(offered(homeStove.x, homeStove.z) === "kiuas", "and heats the stove as before");
 
 process.exit(bad ? 1 : 0);

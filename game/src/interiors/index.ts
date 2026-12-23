@@ -720,6 +720,7 @@ export class InteriorSystem {
 
   private reaches(e: { col: Collider }, p: Point, it: Standing, slack = 0): boolean {
     if (p.along && this.goesFirst(p, it)) return this.pointDist(p, it) <= p.along.r;
+    if (p.along?.once) return false;
     return pointReach(p, it.x, it.z, slack) || (p.kind === "exit" && inExitZone(e.col, it.x, it.z));
   }
 

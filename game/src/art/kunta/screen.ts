@@ -5,6 +5,7 @@ import { Air } from "./air";
 import { AIR, Backdrop } from "./hour";
 import { glsl, INKS } from "./inks";
 import { clearHaze } from "./patch";
+import { REVONTULET_GLSL } from "./revontulet";
 import { SUN_GLSL } from "../sunDisc";
 
 export const SUN_R = 0.05;
@@ -18,7 +19,7 @@ uniform mat4 uCam;
 uniform vec3 uSky, uHill;
 uniform vec4 uSun; // see placeSun
 uniform float uNight, uOutdoor, uS, uAir, uFar;
-uniform vec4 uWeather; // lid of cloud, row of clouds, falling snow, aurora curtain
+uniform vec3 uWeather; // lid of cloud, row of clouds, falling snow
 uniform float uReach, uQueue;
 varying vec2 vUv;
 const vec3 LINE = ${glsl(INKS.line)};
@@ -45,27 +46,18 @@ float fells( float az ) {
   return max( ridge, max( 0.13 * exp( -pow( abs( x ) / 0.85, 2.6 ) ), 0.072 * exp( -pow( abs( x2 ) / 0.7, 2.4 ) ) ) );
 }
 
+${REVONTULET_GLSL}
 vec3 backcloth( vec3 d, float px ) {
   float el = asin( clamp( d.y, -1.0, 1.0 ) ), az = atan( d.x, -d.z );
   vec3 c = uSky;
   float open = 1.0 - uWeather.x;
   if ( uNight > 0.01 ) {
+    float lit = revontulet( el, az, px, uNight * open );
+    c = lightInk( c, lit );
     vec2 g = vec2( az, el ) * 9.0, id = floor( g ), f = fract( g ) - 0.2 - 0.6 * vec2( hash( id ), hash( id + 3.7 ) );
-    if ( hash( id + 9.1 ) > 0.72 && el > 0.12 ) c = mix( c, ${glsl(INKS.paper)}, uNight * open * ( 1.0 - smoothstep( 1.0 * uS, 1.0 * uS + 1.0, length( f ) / 9.0 / px ) ) );
+    if ( hash( id + 9.1 ) > 0.72 && el > 0.12 && lit < 0.5 ) c = mix( c, ${glsl(INKS.paper)}, uNight * open * ( 1.0 - smoothstep( 1.0 * uS, 1.0 * uS + 1.0, length( f ) / 9.0 / px ) ) );
     float moon = acos( clamp( dot( d, vec3( 0.6352, 0.4388, 0.6352 ) ), -1.0, 1.0 ) ) - 0.04;
     c = mix( c, mix( moon < 0.0 ? ${glsl(INKS.paper)} : c, LINE, pen( moon, px, 1.1 * uS ) ), uNight * open );
-    // the aurora is a curtain with a hem, drawn along its rail as in a school hall: closed it hangs in tight pleats at one end
-    float pull = uWeather.w * uNight;
-    if ( pull > 0.02 ) {
-      float w = 2.6 * pull, a = az + 1.15, t = a / pull - 1.25;
-      float hem = 0.2 + 0.06 * sin( t * 1.7 + 0.4 ) + 0.015 * abs( sin( t * 9.0 ) );
-      float top = hem + 0.34 + 0.07 * sin( t * 2.6 + 2.0 );
-      float in_ = min( min( el - hem, top - el ), min( a, w - a ) );
-      if ( in_ > 0.0 ) c = ${glsl("#7fc29a")};
-      float pleat = t * 2.8648, fold = ( 0.5 - abs( fract( pleat ) - 0.5 ) ) / 2.8648 * pull;
-      float ink = max( pen( in_, px, 1.1 * uS ), in_ > 0.0 && el < top - 0.09 - 0.08 * hash( vec2( floor( pleat ), 2.0 ) ) ? pen( fold, px, 0.8 * uS ) : 0.0 );
-      c = mix( c, LINE, ink );
-    }
   }
   if ( uNight < 0.99 && uSun.w > 0.1 ) {
     float r = toSun( d, uSun, fells( uSun.x ) ) - ${SUN_R};
@@ -226,7 +218,8 @@ export class StripScreen implements ArtScreen {
         tDepth: { value: depth },
         tAir: { value: this.air.rt.texture },
         uAir: { value: 0 },
-        uWeather: { value: new THREE.Vector4() },
+        uWeather: { value: new THREE.Vector3() },
+        ...this.cloth.lights.uniforms,
         uReach: { value: 0 },
         uQueue: { value: 0 },
         uProj: { value: new THREE.Vector4() },
@@ -289,7 +282,7 @@ export class StripScreen implements ArtScreen {
     camera.getWorldDirection(_d);
     const focal = (u.uRes.value as THREE.Vector2).y * 0.5 * P[5];
     (u.uSlide.value as THREE.Vector2).set(Math.atan2(_d.x, -_d.z) * focal, Math.asin(_d.y) * focal);
-    (u.uWeather.value as THREE.Vector4).set(cloth.lid, cloth.clouds, cloth.veil, cloth.curtain);
+    (u.uWeather.value as THREE.Vector3).set(cloth.lid, cloth.clouds, cloth.veil);
     u.uReach.value = cloth.reach;
     u.uQueue.value = cloth.slide;
     u.uNight.value = cloth.night;

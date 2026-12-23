@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ArtSkyFrame } from "../hooks";
+import { eventStrength, NORTHERN_LIGHTS_GLSL, NorthernLights } from "../northernLights";
 
 interface Mood {
   zenith: THREE.Color;
@@ -180,6 +181,16 @@ const NIGHT_FLAKE = new THREE.Color("#a3a698");
 
 const step = THREE.MathUtils.smoothstep;
 
+export const lights = new NorthernLights();
+let eventLights: THREE.IUniform = { value: 0 };
+const tonight = { weather: 0, event: 0 };
+
+export function lightsFromEvent(amount: THREE.IUniform): void {
+  eventLights = amount;
+}
+
+export const moveLights = (dt: number, outdoor: boolean): void => lights.update(dt, tonight.weather, tonight.event, outdoor);
+
 /** Every sky is mixed from the seven moods above; nothing of the game's own sky colours is left. */
 export function paintSky(sky: ArtSkyFrame, storm: number, whiteout: number): void {
   const u = sky.uniforms;
@@ -187,7 +198,9 @@ export function paintSky(sky: ArtSkyFrame, storm: number, whiteout: number): voi
   const rise = step(sky.sunDeg, -5, 1);
   const day = Math.max(step(sky.sunDeg, 1, 10), step(sky.sun, 0.7, 1));
   const falling = step(sky.snow, 0, 0.65);
-  const parted = step(Math.max(sky.aurora, u.uAurEvent.value), 0.05, 0.35) * (1 - falling);
+  tonight.weather = sky.aurora;
+  tonight.event = eventStrength(eventLights.value);
+  const parted = step(Math.max(tonight.weather, tonight.event), 0.05, 0.35) * (1 - falling);
   const closed = step(sky.cloud, 0.2, 0.46) * (1 - 0.92 * parted);
 
   towards(open, NIGHT, 1);
@@ -267,7 +280,7 @@ export function paintSky(sky: ArtSkyFrame, storm: number, whiteout: number): voi
 }
 
 export const PAINTED_SKY_MAIN = `
-uniform float uDay, uAur, uAurEvent, uLid, uDrive, uSunUp;
+uniform float uDay, uLid, uDrive, uSunUp;
 vec2 cellAt(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   float a = 9.0, b = 9.0;
@@ -320,6 +333,40 @@ vec3 fells(vec3 col, vec3 d, vec2 way) {
   }
   return col;
 }
+${NORTHERN_LIGHTS_GLSL}
+// long upward strokes from a wet foot, dry and parted further up; a second, broader brush lays the wash behind them
+vec2 strokes(float up, float s, float spread, float tall) {
+  if (tall < 0.004 || up < -0.02) return vec2(0.0);
+  float fine = smoothstep(0.5, 0.12, spread * 0.02);
+  float wash = lightNoise(s * 2.1 + uDrift * 0.012), ray = mix(0.5, lightNoise(s * 8.0), fine), hair = mix(0.5, lightNoise(s * 23.0 + up * 9.0), fine);
+  float h = up / (tall * (0.35 + 0.4 * wash + 0.55 * ray * ray));
+  float foot = smoothstep(-0.007, 0.005, up + (ray - 0.5) * 0.007);
+  float dry = smoothstep(0.0, 0.55, h) * (hair * 0.55 + ray * 0.45);
+  foot *= 1.0 - turning(spread) * mix(0.35, 0.95, smoothstep(0.0, 0.3, h));
+  float body = exp(-2.3 * max(h, 0.0)) * (1.0 - 0.75 * dry);
+  return vec2(foot * body, foot * exp(-max(up, 0.0) * 34.0)) * smoothstep(0.004, 0.05, tall);
+}
+vec3 revontulet(vec3 col, float el, float az, float open) {
+  float out1 = uLights.x * open, out2 = uLights.y * open;
+  vec2 light = vec2(0.0);
+  float a = lightAz(az, uLights.w - 0.2);
+  if (out1 > 0.01 && abs(a) < 1.7) {
+    vec3 at = arc(a);
+    float tall = 0.26 * (1.0 - 0.5 * out2) * smoothstep(1.7, 0.7, abs(a)) * (0.3 + 0.7 * lightNoise(at.y * 0.8 - uDrift * 0.02));
+    light = strokes(el - at.x, at.y - uDrift * 0.008, at.z, tall) * out1 * vec2(0.72, 0.4);
+  }
+  a = lightAz(az, uLights.w + 0.35);
+  if (out2 > 0.01 && abs(a) < 1.6) for (int i = 0; i < 3; i++) {
+    vec3 at;
+    if (!band(i, a, at)) break;
+    float patch_ = lightNoise(at.y * 0.7 + uDrift * 0.03);
+    float tall = 0.6 * out2 * (1.0 - 0.6 * turning(at.z)) * smoothstep(1.6, 0.6, abs(a)) * (0.15 + 0.85 * patch_);
+    light = 1.0 - (1.0 - light) * (1.0 - strokes(el - at.x, at.y + uDrift * 0.012, at.z, tall) * smoothstep(0.0, 0.25, out2) * vec2(0.55 + 0.25 * patch_, 0.6));
+  }
+  vec3 tint = mix(vec3(0.16, 0.42, 0.40), vec3(0.42, 0.72, 0.50), smoothstep(0.12, 0.6, light.x));
+  tint = mix(tint, vec3(0.80, 0.92, 0.66), light.y);
+  return mix(col, tint, min(light.x * 1.15, 0.88));
+}
 void main() {
   vec3 d = normalize(vDir);
   float el = max(d.y, 0.0), night = 1.0 - uDay;
@@ -358,21 +405,7 @@ void main() {
       col = mix(col, cc, closed);
     }
   }
-  // one still arc of northern light, low over the roofs so that a level look finds it, hard along its foot; an aurora night makes the same arc a little taller and brighter
-  float quiet = smoothstep(0.03, 0.2, uAur) * mix(0.7, 1.0, smoothstep(0.2, 1.0, uAur));
-  float aur = max(quiet, uAurEvent) * (1.0 - uLid);
-  if (aur > 0.01 && d.y > 0.0) {
-    float az = atan(d.x, -d.z), big = clamp(uAurEvent, 0.0, 1.0);
-    float foot = 0.175 - 0.055 * pow(az - 0.25, 2.0) + 0.014 * sin(az * 7.0 + uCloudOff.x) + 0.02 * vnoise(vec2(az * 9.0, 0.0));
-    foot += big * 0.035 * sin(az * 4.3 + uCloudOff.x * 2.0);
-    float up = d.y - foot, high = max(up, 0.0);
-    float ray = 0.6 + 0.4 * vnoise(vec2(az * mix(46.0, 30.0, big), uCloudOff.x * 3.0));
-    float fade = mix(11.0, 6.0, big) * mix(1.7, 0.75, ray);
-    float a = smoothstep(mix(-0.012, -0.035, big), 0.008, up) * exp(-high * fade) * (0.55 + 0.45 * ray);
-    a *= smoothstep(1.6, 0.8, abs(az - 0.25));
-    vec3 light = mix(vec3(0.30, 0.55, 0.40), vec3(0.62, 0.80, 0.56), exp(-high * mix(40.0, 14.0, big)));
-    col = mix(col, light * (1.0 + 0.25 * big), min(a * aur * mix(0.72, 0.85, big), 0.8));
-  }
+  if (uLid < 0.99 && d.y > 0.0) col = revontulet(col, asin(min(d.y, 1.0)), atan(d.x, -d.z), 1.0 - uLid);
   if (uRidge > 0.0 && d.y < SKYLINE_TOP) col = fells(col, d, flat_.xz);
   float m = dot(d, uMoonDir);
   col = mix(col, vec3(1.0, 0.98, 0.86), smoothstep(0.99972, 0.99982, m) * uMoonAmt * night);

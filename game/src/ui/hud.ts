@@ -112,7 +112,8 @@ export class Hud {
     set("intox", st.intox, `Intoxication ${Math.round(st.intox)} · ${tier}${st.hangover > 10 ? " · hungover" : ""}`);
     const br = s.brawl;
     const heat = br ? br.heat : 0;
-    if ((heat > 0.5 && !heatStars(s.drive?.heat ?? 0)) || (br && br.policeComing)) {
+    const stars = heatStars(s.drive?.heat ?? 0);
+    if ((heat > 0.5 && (!stars || heatStars(heat) > stars)) || (br && br.policeComing)) {
       this.heat.style.display = "";
       set("heat", heat, `Poliisi interest ${Math.round(heat)}${br?.policeComing ? " · on the way" : ""}`);
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
@@ -221,6 +222,7 @@ export class Hud {
       if (this.toasts.style.top !== tts) this.toasts.style.top = tts;
     }
     if (PHONE) {
+      this.holdForSong(!!document.querySelector(".kar.show:not(.board)"));
       const panel = document.querySelector(".bg-hud.show,.mg.show")?.getBoundingClientRect();
       const spot = toastSpot(panel?.width ? panel : null, innerWidth);
       if (this.toasts.style.width !== spot.width) this.toasts.style.width = spot.width;
@@ -277,8 +279,23 @@ export class Hud {
   private cur: { e: HTMLDivElement; t: Toast; at: number; outT: number } | null = null;
 
   private held: Toast[] | null = null;
+  private covered = false;
+  private singing = false;
 
   holdToasts(on: boolean): void {
+    this.covered = on;
+    this.hold(on || this.singing);
+  }
+
+  /** On a phone the song's notes fill the middle, so messages wait for the last one. */
+  holdForSong(on: boolean): void {
+    if (on === this.singing) return;
+    this.singing = on;
+    if (on) this.holdCur();
+    this.hold(on || this.covered);
+  }
+
+  private hold(on: boolean): void {
     const waiting = this.held ?? [];
     this.held = on ? waiting : null;
     if (!on) for (const t of waiting) this.place(t);
@@ -326,7 +343,7 @@ export class Hud {
   }
 
   private pump(): void {
-    if (this.cur) return;
+    if (this.cur || this.held) return;
     const i = nextAt(this.queue, lesserWait());
     if (i >= 0) this.show(this.queue.splice(i, 1)[0]);
   }

@@ -30,8 +30,7 @@ export class Reticle {
   private hitG: SVGGElement;
   private hitL: SVGLineElement[] = [];
   private scopeEl: HTMLDivElement;
-  /** the square that labels keep out of */
-  private keep: HTMLDivElement;
+  private labelKeepOut: HTMLDivElement;
   private hitT = 0;
   private hitDur = 0;
   private hitKill = false;
@@ -54,9 +53,9 @@ export class Reticle {
     this.root = document.createElement("div");
     this.root.className = "gun-ret gun-cross";
     const svg = el("svg", { viewBox: "-200 -200 400 400" });
-    this.keep = document.createElement("div");
-    this.keep.className = "gun-keep";
-    this.root.append(svg, this.keep);
+    this.labelKeepOut = document.createElement("div");
+    this.labelKeepOut.className = "gun-keep";
+    this.root.append(svg, this.labelKeepOut);
     this.tickG = el("g", { stroke: "#fff", "stroke-width": 2.5, "stroke-linecap": "butt" }, svg);
     for (let i = 0; i < 4; i++) this.ticks.push(el("line", {}, this.tickG));
     this.dot = el("circle", { r: 1.8, fill: "#fff" }, svg);
@@ -101,7 +100,7 @@ export class Reticle {
     if (key === this.last) return;
     this.last = key;
     this.root.style.opacity = String(op);
-    this.keep.style.display = v.on ? "block" : "none";
+    this.labelKeepOut.style.display = v.on ? "block" : "none";
     this.tickG.style.display = scoped ? "none" : "";
     const [t, b, l, r] = this.ticks;
     t.setAttribute("x1", "0"), t.setAttribute("x2", "0"), t.setAttribute("y1", String(-g - len)), t.setAttribute("y2", String(-g));

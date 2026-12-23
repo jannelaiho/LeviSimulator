@@ -123,7 +123,6 @@ export function iconFor(label: string): IconName {
   return "tap";
 }
 
-/** The hands button shows what a tap does: use what is held, punch with empty hands, or open the gear wheel when there is nothing to use. */
 export function handsIcon(held: IconName, verb: string, label: string): IconName {
   if (!label) return verb === "Punch" ? "punch" : "bag";
   return held === "hand" ? iconFor(label) : held;

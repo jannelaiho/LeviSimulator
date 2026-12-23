@@ -38,6 +38,15 @@ ok(heard.join() === "Beamed,Teleported", "a listener wrapped round toast hears e
 hud.toast({ text: "Next", kind: "info" });
 ok(shown.at(-1) === "Next", "later messages come at once");
 
+hud.holdForSong(true);
+hud.toast({ text: "During the song", kind: "bad" });
+hud.holdToasts(true);
+hud.holdToasts(false);
+hud.pump();
+ok(shown.at(-1) === "Next", "a message waits while the song's notes fall, also after a loading screen");
+hud.holdForSong(false);
+ok(shown.at(-1) === "During the song", "it comes when the song is over");
+
 const message = (t) => ({ e: { remove() {} }, t, at: 0, outT: 0 });
 hud.hideCur = () => {};
 hud.show = (t) => {

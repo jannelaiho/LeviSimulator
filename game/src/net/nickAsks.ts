@@ -12,9 +12,13 @@ export function grants(asked: string, given: string): boolean {
 export class NickAsks {
   private asks: { name: string; typed: boolean }[] = [];
 
-  /** `typed` by the player, so the character is to keep it. The name of another character makes those typed before it void. */
+  /** Another character plays: it does not get what was typed for the one before. */
+  voidTyped(): void {
+    for (const a of this.asks) a.typed = false;
+  }
+
+  /** `typed` by the player, so the character is to keep it. */
   ask(name: string, typed: boolean): void {
-    if (!typed) for (const a of this.asks) a.typed = false;
     this.asks.push({ name, typed });
   }
 

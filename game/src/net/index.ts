@@ -40,7 +40,7 @@ import {
   type WireLook,
   type WireState,
 } from "./protocol";
-import { grants, NickAsks } from "./nickAsks";
+import { NickAsks } from "./nickAsks";
 import { QuestAllowance } from "./questAllowance";
 import { type ListenQuest, QuestListeners } from "./questListeners";
 import { missedRenames } from "./renames";
@@ -140,6 +140,7 @@ export class Net {
   private readonly nickAsks = new NickAsks();
   /** taken while there was no connection: a hello already on its way may still carry the name before it */
   private nickToTell = "";
+  private helloNick = "";
   private questListeners = new QuestListeners();
   readonly listenQuest: ListenQuest = (qid, handler) => this.questListeners.listen(qid, handler);
   onFeed?: (m: unknown[]) => void;
@@ -195,7 +196,7 @@ export class Net {
           }
           const tell = this.nickToTell;
           this.nickToTell = "";
-          if (tell && !this.client.watch && !grants(tell, w.nick)) this.askNick(tell, true);
+          if (tell && !this.client.watch && tell !== this.helloNick) this.askNick(tell, true);
           this.sendClock.reset();
           if (this.client.watch && this.watchCam) this.client.send(["v", this.watchCam]);
           this.onParkedAfresh?.(w.pk?.filter((n) => Number.isInteger(n)) ?? (w.re ? null : []));
@@ -305,7 +306,10 @@ export class Net {
         },
         feed: (m) => !this.client.watch && (m[0] === "s" ? this.onScores?.(m) : this.onFeed?.(m)),
       },
-      () => [this.id.nick, this.wireLook()],
+      () => {
+        this.helloNick = this.id.nick;
+        return [this.id.nick, this.wireLook()];
+      },
     );
     this.client.beforeSend = () => {
       if (this.stateNow && this.sends) this.sendState(this.stateNow, true);
@@ -368,6 +372,7 @@ export class Net {
 
   sendNick(nick: string): void {
     this.nickToTell = "";
+    this.nickAsks.voidTyped();
     this.id.nick = nick;
     this.askNick(nick, false);
   }
@@ -380,6 +385,7 @@ export class Net {
 
   /** Without a connection a new name needs nobody's answer: the next hello carries it. */
   private takeNick(nick: string): void {
+    this.nickAsks.lost();
     this.id.nick = this.nickToTell = nick;
     saveIdentity(this.id);
     this.onOwnNick?.(nick);

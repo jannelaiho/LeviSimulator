@@ -128,7 +128,7 @@ export class FrameLoop {
     const { state } = run;
     const paused = !run.playing || help.isOpen || map.isOpen;
     const live = !run.playing && host.worldLive();
-    if (run.playing) worldClock.sync(state, net.remotes.serverNow(), net.client.isOnline);
+    if (run.playing) worldClock.sync(state, net.remotes.serverNow(), net.client.isOnline, net.id.online);
     host.get("events").rules.setShift(worldClock.dayShift);
     const p = state.player;
     const fi = this.frameInfo;

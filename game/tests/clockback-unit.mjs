@@ -4,7 +4,8 @@ import { build } from "esbuild";
 const out = await build({
   stdin: {
     contents: `export { WorldClock, worldMinutes } from "./src/net/worldClock.ts";
-      export { newState } from "./src/sim/state.ts";
+      export { newState, skipTime } from "./src/sim/state.ts";
+      export { sleep } from "./src/sim/stats.ts";
       export { bannedAt, brawlState, thrownOutOf } from "./src/sim/brawl.ts";
       export { applyBumCommand, bumOf } from "./src/sim/bum.ts";
       export { crimeOf, spawnTaken } from "./src/sim/crime.ts";
@@ -131,12 +132,19 @@ c4.sync(lost, now, false);
 check(c4.dayShift === 0, "a trip that never joined has its own days");
 c4.sync(lost, now, true);
 const shift = c4.dayShift;
-c4.sync(lost, now, false);
+c4.sync(lost, now, false, true);
 check(shift > 0 && c4.dayShift === shift, "a lost connection keeps the room's day");
-check(!lost.clockShared, "but the clock is no longer shared");
+const asleep = lost.time;
+m.sleep(lost);
+check(m.skipTime(lost, 180) === 0 && lost.time === asleep, "no sleep or blackout skips hours meanwhile, so no race ends that is still to come in the room");
 c4.sync(lost, now, true);
 check(c4.dayShift === shift, "and so does coming back");
-c4.sync(trip(), now, false);
+c4.sync(lost, now, false, false);
+check(c4.dayShift === 0 && !lost.clockShared, "who chooses to play alone gets their own days and nights");
+c4.sync(lost, now, false, true);
+check(c4.dayShift === 0, "until the room answers again");
+c4.sync(lost, now, true);
+c4.sync(trip(), now, false, true);
 check(c4.dayShift === 0, "another trip begun offline has its own days");
 
 process.exit(bad ? 1 : 0);

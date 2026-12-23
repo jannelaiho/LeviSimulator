@@ -752,11 +752,28 @@ export class Fight {
     }
   }
 
+  private finish(m: Match, now: number): void {
+    m.ended = true;
+    this.replay(m, now);
+    this.stats.ended++;
+    const [a, b] = m.score;
+    const line =
+      a === b
+        ? `Lumisota at ${m.spot.name}: a ${a}–${b} draw. Everybody is wet.`
+        : `Lumisota at ${m.spot.name}: Team ${TEAM_NAMES[a > b ? 0 : 1]} wins ${Math.max(a, b)}–${Math.min(a, b)}!`;
+    const me = this.o.me();
+    const close = !!me && Math.hypot(me.x - m.spot.x, me.z - m.spot.z) < 80;
+    const myTeam = this.teamOf(m, this.o.selfId(), now);
+    if (myTeam >= 0) this.onResult?.(m, a !== b && (a > b ? 0 : 1) === myTeam, a === b, m.hits.get(this.o.selfId()) ?? 0);
+    else if (close) this.onLine?.(`🏆 ${line}`, "info");
+  }
+
   update(dt: number): void {
     const now = this.o.now();
     for (const [key, m] of this.matches) {
       const ph = this.phase(m, now);
       if (ph === "gone") {
+        if (!m.ended && this.joined === key) this.finish(m, now);
         this.walkOff(m);
         this.matches.delete(key);
         if (this.joined === key) this.joined = 0;
@@ -765,19 +782,7 @@ export class Fight {
       if (m.dirty || now - m.replayT > 250) this.replay(m, now);
       this.spawnThrows(m, now);
       if (ph === "result" && !m.ended && now - this.endT(m) >= SETTLE_MS) {
-        m.ended = true;
-        this.replay(m, now);
-        this.stats.ended++;
-        const [a, b] = m.score;
-        const line =
-          a === b
-            ? `Lumisota at ${m.spot.name}: a ${a}–${b} draw. Everybody is wet.`
-            : `Lumisota at ${m.spot.name}: Team ${TEAM_NAMES[a > b ? 0 : 1]} wins ${Math.max(a, b)}–${Math.min(a, b)}!`;
-        const me = this.o.me();
-        const close = !!me && Math.hypot(me.x - m.spot.x, me.z - m.spot.z) < 80;
-        const myTeam = this.teamOf(m, this.o.selfId(), now);
-        if (myTeam >= 0) this.onResult?.(m, a !== b && (a > b ? 0 : 1) === myTeam, a === b, m.hits.get(this.o.selfId()) ?? 0);
-        else if (close) this.onLine?.(`🏆 ${line}`, "info");
+        this.finish(m, now);
       }
     }
     void dt;

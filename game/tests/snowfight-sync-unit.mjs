@@ -179,6 +179,20 @@ const start = () => {
   b.fight.playerHit(only(b), b.id, a.id, -1, false, late);
   run(1.5);
   ok(said.length === 2 && said[0] === said[1], "so both friends are told the same score");
+  run(10);
+  ok(said.length === 2, "once");
+  fresh();
+}
+{
+  const [, b] = start();
+  let paid = 0;
+  b.fight.onResult = () => paid++;
+  now = b.fight.endT(only(b)) + 300;
+  b.paused = true;
+  run(12);
+  b.paused = false;
+  run(1);
+  ok(paid === 1 && b.fight.matches.size === 0, "who opens the map right at the end is still paid, once");
   fresh();
 }
 {

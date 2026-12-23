@@ -25,8 +25,8 @@ export interface ContextAction {
   yields?: boolean;
   /** Ids that wait behind this one while both have an `at()` and are on offer. */
   beats?: readonly string[];
-  /** The other way round: ids this one waits behind right now. */
-  waitsFor?(s: SimState): readonly string[];
+  /** The other way round: ids this one waits behind, `when` that is so. */
+  waitsFor?: { ids: readonly string[]; when(s: SimState): boolean };
   /** While true, E offers nobody to talk to, give to or rob. */
   mutesPeople?: (s: SimState) => boolean;
   ground?: boolean;
@@ -330,7 +330,10 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
     const { beats } = first.e.a;
     if (beats) for (const q of cand) if (beats.includes(q.e.a.id)) q.c += 1e3;
   }
-  for (const q of cand) if (q.e.a.waitsFor) for (const id of q.e.a.waitsFor(s)) if (hasAction(cand, id)) q.c += 1e3;
+  for (const q of cand) {
+    const { waitsFor } = q.e.a;
+    if (waitsFor) for (const id of waitsFor.ids) if (hasAction(cand, id) && waitsFor.when(s)) q.c += 1e3;
+  }
   const purse = cand.find((q) => q.e.a.id === "crime:pickpocket");
   if (purse) for (const q of cand) if (q.e.a.id === "talk" && Math.hypot(q.x - purse.x, q.z - purse.z) < 0.3) q.c += 2e3;
   for (const q of cand) if (q.d < TAXI_NEAR && q.e.a.id === "vehicle" && q.e.label.startsWith("Get in the taxi")) q.c = -2;

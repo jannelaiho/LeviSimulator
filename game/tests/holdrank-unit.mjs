@@ -331,6 +331,12 @@ for (const [file, id, beats] of [
   ["src/player/bum.ts", "bum", '["talk"]'],
 ])
   ok(topLevelOf(file, id).includes(`beats: ${beats},`), `${id} (${file}) goes before ${beats}`);
+ok(
+  /id: "talk",(?:(?!registerAction)[\s\S])*waitsFor: \{\s*ids: \["ride:mount"\],[\s\S]{0,200}role === "reindeer" \|\| role === "herder"/.test(
+    readFileSync("src/player/builtinActions.ts", "utf8"),
+  ),
+  "talking to a reindeer or its herder waits while the reindeer can be ridden",
+);
 
 console.log(failed ? "SOME FAILED" : "ALL OK");
 process.exit(failed ? 1 : 0);

@@ -269,7 +269,7 @@ try {
     ok(first() === "roofload:door", `a cabin door behind fallen snow is dug free first (${first()})`);
     for (const off of crowd.splice(0)) off();
     let shy = true;
-    crowd.push(person("talk", 300, 0, -0.6, { waitsFor: () => (shy ? ["ride:mount"] : []) }));
+    crowd.push(person("talk", 300, 0, -0.6, { waitsFor: { ids: ["ride:mount"], when: () => shy } }));
     ok(first() === "talk", `somebody who waits for another action is offered while that is away (${first()})`);
     crowd.push(person("ride:mount", 300, 0, -2));
     ok(first() === "ride:mount", `and waits once it is there (${first()})`);

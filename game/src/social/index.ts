@@ -66,12 +66,6 @@ export interface SocialOffer {
   quiet?: boolean;
 }
 
-export interface SocialHint {
-  tail?: string;
-  score?: number;
-  act?: string;
-}
-
 export interface SocialOptions {
   hudRoot: HTMLElement;
   world: World;
@@ -257,7 +251,6 @@ export class SocialSystem {
   private line: Line | null = null;
   private target: Target | null = null;
   private invites: Invite[] = [];
-  private hints: ((d: Doing) => SocialHint | null)[] = [];
   private places: ((s: SimState, any: boolean) => SocialPlace | null)[] = [];
   private companySince = 0;
   private quietUntil = 0;
@@ -303,10 +296,6 @@ export class SocialSystem {
 
   tune(t: Partial<typeof T>): void {
     Object.assign(T, t);
-  }
-
-  addHint(fn: (d: Doing) => SocialHint | null): void {
-    this.hints.push(fn);
   }
 
   addPlace(fn: (s: SimState, any: boolean) => SocialPlace | null): void {
@@ -772,21 +761,12 @@ export class SocialSystem {
       if (dist > 6000 || (dist < 40 && !s.interior)) continue;
       const desc = describeGroup(d0, n, who, dist, evening, !!s.interior);
       if (!desc) continue;
-      let { text, score } = desc;
-      const { icon, label, follow } = desc;
-      let act = d0.act;
-      for (const h of this.hints) {
-        const r = h(d0);
-        if (!r) continue;
-        if (r.tail) text += `: ${r.tail}`;
-        score += r.score ?? 0;
-        if (r.act) act = r.act;
-      }
-      score += Math.min(2, (n - 1) * 0.5) - dist / 2500;
+      const { text, icon, label, follow } = desc;
+      const score = desc.score + Math.min(2, (n - 1) * 0.5) - dist / 2500;
       if (!best || score > best.score) {
         const target: Target = {
           label,
-          icon: actOf(act)?.icon ?? icon,
+          icon: actOf(d0.act)?.icon ?? icon,
           x: mx,
           z: mz,
           interior: d0.meet ? "" : d0.interior,

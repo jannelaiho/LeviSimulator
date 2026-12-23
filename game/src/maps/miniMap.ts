@@ -68,7 +68,6 @@ export class MiniMap {
   private spot: PlayerSpot = { x: 0, z: 0, inside: false };
   private edge: EdgeOut = { inside: true, x: 0, y: 0, angle: 0 };
   private targetEdge: EdgeOut = { inside: true, x: 0, y: 0, angle: 0 };
-  private hasTarget = false;
   private distKey = -1;
   private distText = "";
   private distW = 0;
@@ -81,7 +80,6 @@ export class MiniMap {
   target: () => MapTarget | null = () => null;
   extraPlaces: () => readonly Place[] = () => NO_PLACES;
   zones: () => readonly { x: number; z: number; r: number; a: number }[] = () => [];
-  draws = 0;
   onTap: () => void = () => {};
 
   constructor(
@@ -271,7 +269,6 @@ export class MiniMap {
   }
 
   private draw(): void {
-    this.draws++;
     const c = this.ctx;
     const pr = this.pr;
     const S = SIZE * pr;
@@ -339,7 +336,6 @@ export class MiniMap {
     if (this.copCar.on) this.cop(this.copCar.x, this.copCar.z, true, rim);
 
     drawMe(c, (SIZE / 2) * pr, (SIZE / 2) * pr, this.me.yaw, 8 * pr);
-    this.hasTarget = !!tg;
     if (tg) this.drawTargetOrArrow(tg);
 
     c.fillStyle = PAL.frame;
@@ -507,32 +503,6 @@ export class MiniMap {
     c.fillRect(tx - w / 2, ty - 7 * pr, w, 14 * pr);
     c.fillStyle = col;
     c.fillText(this.distText, tx, ty + 0.5 * pr);
-  }
-
-  debugState(): {
-    span: number;
-    on: boolean;
-    shown: boolean;
-    visible: boolean;
-    box: { x: number; y: number; w: number; h: number };
-    night: boolean;
-    fading: boolean;
-    draws: number;
-    tiles: number;
-    arrow: { target: boolean; inside: boolean; angle: number; text: string };
-  } {
-    return {
-      span: this.span,
-      on: this.on,
-      shown: !this.root.classList.contains("hid"),
-      visible: !this.root.classList.contains("hid") && getComputedStyle(this.root).visibility !== "hidden" && this.root.getBoundingClientRect().width > 0,
-      box: (({ x, y, width, height }) => ({ x, y, w: width, h: height }))(this.root.getBoundingClientRect()),
-      night: this.tiles.night,
-      fading: Number.parseFloat(getComputedStyle(this.fade).opacity) > 0.01,
-      draws: this.draws,
-      tiles: this.tiles.held,
-      arrow: { target: this.hasTarget, inside: this.targetEdge.inside, angle: this.targetEdge.angle, text: this.distText },
-    };
   }
 }
 

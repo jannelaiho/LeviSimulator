@@ -162,17 +162,6 @@ export class TabWheel {
     };
   }
 
-  slotPoint(i: number): { x: number; y: number } | null {
-    if (!this.op) return null;
-    const el = this.w.element;
-    const r = el.getBoundingClientRect();
-    if (i < 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    const s = el.querySelector<HTMLElement>(`.slot[data-i="${i}"]`);
-    if (!s) return null;
-    const b = s.getBoundingClientRect();
-    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-  }
-
   private canOpen(s: SimState): boolean {
     return !s.blackout && (this.host.canGear(s) || this.host.canEmote(s));
   }

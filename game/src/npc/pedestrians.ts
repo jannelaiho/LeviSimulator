@@ -90,6 +90,7 @@ export interface Ped extends Body, WallMem {
   wayZ: number;
   carLat: number;
   heldT: number;
+  heldN: number;
 }
 
 type StandKind = "chat" | "bouncer" | "bartender" | "queue" | "shovel" | "angel" | "hug";
@@ -109,6 +110,7 @@ interface Stander extends Body {
 
 const tmp = [0, 0, 0, 0];
 const POS = new THREE.Vector3();
+const WALL_PROBE = new THREE.Vector3();
 const C = (h: string) => new THREE.Color(h);
 const BLACK = C("#121316"),
   WHITE_C = C("#f2f2f2"),
@@ -116,8 +118,8 @@ const BLACK = C("#121316"),
   FLAGS = [C("#ffd400"), C("#e01e1e"), C("#1e6fe0"), C("#20c060")];
 
 export interface PassingCars {
-  /** How far out along (nx, nz) from (x, z) the side of a car reaches that is about to pass (px, pz) on the way (dx, dz); 0 when none is. */
-  reachPast(x: number, z: number, nx: number, nz: number, px: number, pz: number, dx: number, dz: number): number;
+  /** How far out along (nx, nz) from (x, z) the side of a car reaches that is about to pass (px, pz) on the way (dx, dz); 0 when none comes as close as `side`. */
+  reachPast(side: number, x: number, z: number, nx: number, nz: number, px: number, pz: number, dx: number, dz: number): number;
 }
 
 export class Pedestrians {
@@ -181,8 +183,8 @@ export class Pedestrians {
     const l = dist2(bx - ax, bz - az);
     let inside = 0;
     for (let d = 0; d <= l; d += 0.5) {
-      POS.set(ax + ((bx - ax) * d) / l, 0, az + ((bz - az) * d) / l);
-      inside = this.world.collide(POS, 0.3) ? inside + 1 : 0;
+      WALL_PROBE.set(ax + ((bx - ax) * d) / l, 0, az + ((bz - az) * d) / l);
+      inside = this.world.collide(WALL_PROBE, 0.3) ? inside + 1 : 0;
       if (inside >= 3) return true;
     }
     return false;
@@ -194,7 +196,7 @@ export class Pedestrians {
     p.tz = z;
   }
 
-  private doorInReach(p: Ped, x: number, z: number): boolean {
+  private wayClear(p: Ped, x: number, z: number): boolean {
     const l = dist2(x - p.x, z - p.z);
     for (let d = 0.8; d < l - 1.5; d += 0.8) {
       POS.set(p.x + ((x - p.x) * d) / l, 0, p.z + ((z - p.z) * d) / l);
@@ -252,6 +254,7 @@ export class Pedestrians {
       wayZ: 0,
       carLat: 0,
       heldT: 0,
+      heldN: 0,
       friends: null,
       fight: null,
     };
@@ -406,6 +409,7 @@ export class Pedestrians {
     p.wayX = NaN;
     p.carLat = 0;
     p.heldT = 0;
+    p.heldN = 0;
     p.fight = null;
     p.friends = null;
     if (p.st || p.stUp) this.sit.forget(p);
@@ -585,7 +589,12 @@ export class Pedestrians {
       if (
         dKeep > DESPAWN_R ||
         ((ceded ||
-          (!special && !p.leader && !p.fight && !p.st && !p.soc && ((active > target + 8 && dPl > 120) || (p.lifeT > OUTING_S && dPl > 60 && p.talkT <= 0)))) &&
+          (!special &&
+            !p.leader &&
+            !p.fight &&
+            !p.st &&
+            !p.soc &&
+            ((active > target + 8 && dPl > 120) || (p.lifeT > OUTING_S && dPl > 60 && p.talkT <= 0) || (p.heldN > 1 && dPl > 15)))) &&
           unseen(c, p.x, p.y, p.z))
       ) {
         this.deactivate(p);
@@ -693,12 +702,22 @@ export class Pedestrians {
     }
   }
 
-  /** Held up by a wall at this edge of the road: walk on along the other one. */
+  /** Held up by a wall at this edge of the road: walk on along the other one, or, when that is no better, from a clear spot nearby. */
   private tryOtherSide(p: Ped, spd: number, moved: number, dt: number): void {
     p.heldT = spd > 0.3 && moved < 0.2 * spd * dt ? p.heldT + dt : 0;
     if (p.heldT < 3) return;
     p.heldT = 0;
     p.edge = -p.edge;
+    if (++p.heldN < 2) return;
+    const from = this.rng.next() * Math.PI * 2;
+    for (let k = 0; k < 8; k++) {
+      const a = from + (k * Math.PI) / 4;
+      const x = p.x + Math.cos(a) * 9,
+        z = p.z + Math.sin(a) * 9;
+      if (!this.wayClear(p, x, z)) continue;
+      this.headFor(p, 2, x, z);
+      return;
+    }
   }
 
   private roadMove(c: Ctx, p: Ped, spd: number, fwdX: number, fwdZ: number, dPl: number, special: boolean, dt: number, hour: number): boolean {
@@ -730,7 +749,7 @@ export class Pedestrians {
     const side = Math.max(0, road.width / 2 - p.inset);
     let past = 0;
     if (!special && this.cars && dPl < 120) {
-      const reach = this.cars.reachPast(tmp[0], tmp[1], -tmp[3] * p.edge, tmp[2] * p.edge, p.x, p.z, tmp[2], tmp[3]);
+      const reach = this.cars.reachPast(side, tmp[0], tmp[1], -tmp[3] * p.edge, tmp[2] * p.edge, p.x, p.z, tmp[2], tmp[3]);
       if (reach > side) past = Math.min(reach, road.width / 2 + 1.3) - side;
     }
     p.carLat = past > p.carLat ? past : Math.max(past, p.carLat - dt * 0.8);
@@ -755,7 +774,7 @@ export class Pedestrians {
         const v = venues[vi];
         if (vi === p.lastVenue) continue;
         if (Math.abs(v.door[0] - p.x) > 14 || Math.abs(v.door[1] - p.z) > 14) continue;
-        if (this.rng.chance(this.enterChance(v, p, hour)) && this.doorInReach(p, v.door[0], v.door[1])) this.headFor(p, 1, v.door[0], v.door[1]);
+        if (this.rng.chance(this.enterChance(v, p, hour)) && this.wayClear(p, v.door[0], v.door[1])) this.headFor(p, 1, v.door[0], v.door[1]);
         p.lastVenue = vi;
         break;
       }

@@ -96,11 +96,30 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
   const c = ctx();
   p.lastCtx = c;
   const ped = p.adopt(X, Z + 2, 0, p.peds[0].look);
-  check(!p.doorInReach(ped, ...bar.door), "a door behind a wall is not one to walk to");
+  check(!p.wayClear(ped, ...bar.door), "a door behind a wall is not one to walk to");
   p.headFor(ped, 1, ...bar.door);
   let t = 0;
   for (; t < 60 && ped.mode === 1; t += 0.05) p.stepWalker(c, ped, 300, false, 0.05, 12);
   check(ped.active && ped.mode === 0 && t < 30, "a walker held up by a wall gives up on the door and walks on");
+}
+
+{
+  const boxes = [
+    [X - 12, Z + 6, X + 12, Z + 8],
+    [X - 12, Z + 6, X - 10, Z + 20],
+    [X + 10, Z + 6, X + 12, Z + 20],
+  ];
+  const p = new Pedestrians(makeWorld({ roads: [street], venues: [], boxes }), 3);
+  const c = ctx();
+  p.lastCtx = c;
+  let out = 0;
+  for (let n = 0; n < 10; n++) {
+    const ped = p.adopt(X, Z + 10, 0, p.peds[0].look);
+    for (let t = 0; t < 240 && Math.abs(ped.z - Z) > 5; t += 0.05) p.stepWalker(c, ped, 300, false, 0.05, 12);
+    if (Math.abs(ped.z - Z) <= 5) out++;
+    ped.active = false;
+  }
+  check(out >= 8, `a walker in a yard with a house between them and the road finds the way out (${out} of 10)`);
 }
 
 {
@@ -185,6 +204,12 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
   check(all.length > 12 && clash === 0, `no two crowds stand in each other (${all.length} people)`);
   check(![...p.groups.keys()].some((k) => k.split(":")[1] === "2"), "two doors side by side share one crowd");
   check(!all.some(([k, s]) => k.startsWith("chat") && Math.abs(s.z - Z) < 3), "nobody chats in the middle of the street");
+  const cold = new Pedestrians(world, 77);
+  cold.net.shut.clear();
+  check(
+    JSON.stringify(cold.chatSpots(0, 2, 23)) === JSON.stringify(p.chatSpots(0, 2, 23)),
+    "a crowd stands at the door also when the roads round it are looked up for the first time",
+  );
   const other = new Pedestrians(world, 1234);
   other.updateGroups(ctx({ px: X + 20, pz: Z, hour: 23.9, fill: true }));
   const spots = (w) => JSON.stringify([...w.groups].map(([k, g]) => [k, g.map((s) => [s.x, s.z])]).sort());
@@ -196,6 +221,7 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
   const reach = (car) => {
     const all = Vehicles.prototype.reachPast.call(
       { list: [], props: [{ active: true, box: [0.9, 2.2, 2.4], v: 6, ...car }] },
+      2,
       X + 20,
       Z,
       0,
@@ -212,6 +238,7 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
   check(reach({ x: X + 14, z: Z - 1.5, yaw: along }) === 0, "a car on the other side does not");
   check(reach({ x: X + 60, z: Z + 1.5, yaw: along }) === 0, "nor one far away");
   check(reach({ x: X + 18, z: Z + 1.5, yaw: 0 }) === 0, "nor one that crosses");
+  check(reach({ x: X + 14, z: Z + 4.5, yaw: along }) === 0, "nor one on the street beside my path");
   const c = ctx({ px: X, pz: Z + 60 });
   p.lastCtx = c;
   const ped = p.adopt(X, Z + 2, Math.atan2(-1, 0), p.peds[0].look);

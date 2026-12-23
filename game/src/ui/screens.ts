@@ -43,6 +43,7 @@ export class LoadingScreen {
     this.o.classList.add("failed");
     this.o.querySelector(".msg")!.textContent = `${name} is being played in another tab.`;
     this.o.querySelector(".status")!.textContent = "The trip goes on there.";
+    this.o.querySelector(".plane")!.remove();
     this.ways("Play here instead", on);
   }
   private ways(first: string, on: { again(): void; title?(): void }): void {

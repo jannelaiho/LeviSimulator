@@ -17,6 +17,9 @@ export { XcTracks, LIFT as XC_LIFT } from "./src/world/xcTracks.ts";
 export { Yards } from "./src/world/yards.ts";
 export { RoadSurface } from "./src/world/roads.ts";
 export { SlopeJumps } from "./src/world/slopeJumps.ts";
+export { SlopeShapes } from "./src/world/slopeShapes.ts";
+export { findMegaJumps } from "./src/world/megaJumps.ts";
+export { Vector3 as WorldVector3 } from "three";
 export { Props } from "./src/world/props.ts";
 export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
@@ -70,14 +73,22 @@ export const buildWorld = (M, { forest = null } = {}) => {
   props.finishOpenYards();
   const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
-  const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
-  const heightAt = (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z);
+  const megas = M.findMegaJumps(hf, f, (x, z) => !q.obstacleNear(x, z, 1.5) && !q.isOnRoad(x, z) && !q.isOnPath(x, z));
+  const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r), megas);
+  const shapes = new M.SlopeShapes(hf, f, jumps, (x, z, r) => q.obstacleNear(x, z, r) || q.isOnRoad(x, z) || q.isOnPath(x, z));
+  const heightAt = (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + shapes.bump(x, z) + roads.deck.at(x, z);
+  const smoothAt = (x, z) => hf.heightAt(x, z) + jumps.bump(x, z, true) + shapes.bump(x, z);
+  const normalAt = (x, z, out = new M.WorldVector3()) => {
+    if (!jumps.near(x, z) && !shapes.near(x, z)) return hf.normalAt(x, z, out);
+    const e = 0.35;
+    return out.set(smoothAt(x - e, z) - smoothAt(x + e, z), 2 * e, smoothAt(x, z - e) - smoothAt(x, z + e)).normalize();
+  };
   const world = {
     meta,
     features: f,
     stats: { square: props.square },
     heightAt,
-    normalAt: (x, z, o) => hf.normalAt(x, z, o),
+    normalAt,
     pisteAt: (x, z) => q.pisteAt(x, z),
     isOnRoad: (x, z) => q.isOnRoad(x, z),
     climbShapes: (x, z, r, out) => q.climbShapes(x, z, r, out),
@@ -102,5 +113,29 @@ export const buildWorld = (M, { forest = null } = {}) => {
   const huts = M.placeHuts(world);
   const season = M.seasonSpots(world, places);
   console.info = info;
-  return { meta, f, hf, terrain, q, glow, lights, town, tuikku, xc, keepClear, doorZones, props, yards, roads, jumps, heightAt, world, places, huts, season };
+  return {
+    meta,
+    f,
+    hf,
+    terrain,
+    q,
+    glow,
+    lights,
+    town,
+    tuikku,
+    xc,
+    keepClear,
+    doorZones,
+    props,
+    yards,
+    roads,
+    megas,
+    jumps,
+    shapes,
+    heightAt,
+    world,
+    places,
+    huts,
+    season,
+  };
 };

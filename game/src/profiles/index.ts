@@ -305,6 +305,7 @@ export class Profiles {
 
   toTitle(): void {
     this.playing = null;
+    this.named = "";
     this.flyIn = false;
     this.store.playing = null;
     this.preview.restore();

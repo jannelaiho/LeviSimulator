@@ -457,7 +457,9 @@ export class Room extends DurableObject<Env> {
       return;
     }
     c.nickT = now;
-    c.a.nick = this.uniqueNick(nick, ws);
+    const given = this.uniqueNick(nick, ws);
+    if (given === c.a.nick) return this.send(ws, ["n", c.a.id, given]);
+    c.a.nick = given;
     ws.serializeAttachment(c.a);
     this.saveRoster();
     this.broadcast(["n", c.a.id, c.a.nick]);

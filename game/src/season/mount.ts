@@ -27,8 +27,10 @@ import type { LocalHands } from "../hands/local";
 import type { Net } from "../net";
 import { buildTreeGeometry, TREE_LIGHTS, treeLightLocal } from "./treeGeo";
 import { treeLightMaterial } from "./treeLights";
+import { villageShells } from "./villageShow";
 import { crowdSize, midnightShow, type ShowSites, showSites, signSpot, signStep, signText } from "./newYear";
 import { rocketActionLabel, rocketCount, rocketsAllowed, rocketWheelSlots } from "./rockets";
+import { power } from "../world/power";
 import { pointAnchor } from "../place/anchors";
 import { marketOpen, marketStands } from "./market";
 
@@ -39,6 +41,7 @@ export interface SeasonDeps {
   extras: ((c: unknown) => void)[];
   achieve?: (s: SimState, key: string) => void;
   replan?: () => void;
+  villageShow?: (now: number) => boolean;
   wheels: Wheels;
   hands: LocalHands;
   net?: Net;
@@ -136,6 +139,7 @@ export class SeasonWx {
   private prevNow = -1;
   private hw = -1;
   private prevWallSec = -1;
+  private showMin = -1;
   private sites: ShowSites;
   private hemi: THREE.HemisphereLight | null = null;
   private xmasLights: THREE.Object3D | null = null;
@@ -598,6 +602,7 @@ export class SeasonWx {
     (this.treeLights.geometry as THREE.BufferGeometry).setDrawRange(0, nTrees * TREE_LIGHTS);
     const tlm = this.treeLights.material as THREE.ShaderMaterial;
     tlm.uniforms.uTime.value = this.time;
+    tlm.uniforms.uOn.value = 1 - power.cut;
     tlm.uniforms.uCandles.value = sea.christmasEve ? 1 : 0;
     tlm.uniforms.uScale.value = viewportH * 0.9;
     const selling = marketOpen(sea, h);
@@ -792,6 +797,7 @@ export class SeasonWx {
         this.hw = now;
       }
     }
+    this.villageFireworks(now, cam);
     const ws = Math.floor(seasonWallMs() / 1000);
     if (isRealNewYear() && ws !== this.prevWallSec && this.prevWallSec > 0) {
       for (let j = this.prevWallSec + 1; j <= ws && j - this.prevWallSec < 10; j++) {
@@ -817,6 +823,15 @@ export class SeasonWx {
     this.fw.update(paused ? 0 : dt, camera, viewportH);
     this.fw.group.visible = !indoors;
     this.t.fwMs += (performance.now() - t0 - this.t.fwMs) * 0.05;
+  }
+
+  private villageFireworks(now: number, cam: THREE.Vector3): void {
+    const min = Math.floor(now);
+    const passed = min - this.showMin;
+    this.showMin = min;
+    // a jump of the clock starts nothing: only a minute that was lived through
+    if (passed < 1 || passed > 2 || !this.o.villageShow?.(now)) return;
+    for (const l of villageShells(min, this.sites)) this.fw.launch(l, 0, cam);
   }
 
   private updateWeatherFx(s: SimState, dt: number, camera: THREE.Camera, indoors: boolean): void {

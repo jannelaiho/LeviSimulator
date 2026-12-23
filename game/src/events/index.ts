@@ -12,7 +12,7 @@ import { Actors, type Act } from "./actors";
 import { Beacons } from "./beacons";
 import { TourBus } from "./bus";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
-import { Aurora, Fireworks, Sprites, Storm } from "./fx";
+import { Aurora, Sprites, Storm } from "./fx";
 import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/levi/content/events/barWalk";
 import { doneEncounters } from "./done";
 import { Errands, type ErrandMark } from "./errands";
@@ -163,6 +163,7 @@ const HOLD_MAX = 180;
 const LEAVE_MAX = 120;
 const ENGAGE = 16;
 const ACTORS_ONLY = new Set(["live", "polttarit", "celeb", "karaoke"]);
+const TORCH_AT = { x: 0, y: 0, z: 0 };
 const _frustum = new THREE.Frustum();
 const _pv = new THREE.Matrix4();
 const _sph = new THREE.Sphere();
@@ -171,13 +172,14 @@ export class EventSystem {
   readonly rules: Rules;
   readonly places: Places;
   private P: Places;
+  /** the village fireworks go up from the slope */
+  private showAt: [number, number] | null = null;
   private actors = new Actors();
   private props = new EventProps();
   private herdWalk = new HerdWalk();
   private herdFrame = -2;
   private flames = new Sprites(160, true, "ev-flames");
   private puffs = new Sprites(220, false, "ev-puffs");
-  private fireworks = new Fireworks();
   private aurora = new Aurora();
   private storm: Storm;
   private beacons = new Beacons();
@@ -186,7 +188,7 @@ export class EventSystem {
   private time = 0;
   private targetIdx = -1;
   private targets: ArrowTarget[] = [];
-  private fxOn = { fireworks: false, aurora: 0, storm: 0 };
+  private fxOn = { aurora: 0, storm: 0 };
   private pings: Ping[] = [];
   private pingSentAt = -1e9;
   private lastClock = 0;
@@ -240,6 +242,8 @@ export class EventSystem {
     this.P = this.places = buildPlaces(o.world);
     planExits(this.P.barWalk, ENTOURAGE);
     this.rules = new Rules(this.P);
+    const slope = this.P.torch.path.at(this.P.torch.path.total / 2);
+    this.showAt = [slope[0], slope[1]];
     this.rules.starAt = (h, out) => this.starAt(h, out);
     const net = o.net;
     if (net) this.rules.clock = () => (net.client.isOnline && net.remotes.clockKnown() ? net.remotes.serverNow() : Date.now()) / 1000;
@@ -247,7 +251,7 @@ export class EventSystem {
     this.storm = new Storm(o.scene);
     const g = new THREE.Group();
     g.name = "events";
-    g.add(this.props.group, this.flames.points, this.puffs.points, this.fireworks.points, this.aurora.mesh, this.storm.veil, this.beacons.group);
+    g.add(this.props.group, this.flames.points, this.puffs.points, this.aurora.mesh, this.storm.veil, this.beacons.group);
     o.scene.add(g);
     this.actors.brawl = o.npcs.brawl;
     this.tour = new TourBus({
@@ -568,8 +572,7 @@ export class EventSystem {
     const w = this.o.world;
     const p = s.player;
     const hold = this.holdSurprises();
-    let fireworksOn = false,
-      auroraOn = 0,
+    let auroraOn = 0,
       stormOn = 0;
     for (const h of list) {
       const live = now >= h.start && (now < h.end || this.rules.inHeat(s, h));
@@ -619,8 +622,7 @@ export class EventSystem {
       const d = Math.hypot(px - cam.x, pz - cam.z);
       switch (h.kind) {
         case "fireworks":
-          fireworksOn = true;
-          if (d < NEAR) this.spectators(h.id, 16, this.P.square[0], this.P.square[1], 9, 20, now - h.start, "point", null);
+          if (d < NEAR) this.spectators(h.id, 16, this.P.square[0], this.P.square[1], 9, 20, now - h.start, "point", this.showAt);
           break;
         case "aurora":
           auroraOn = smooth((now - h.start) / 6) * smooth((h.end - now) / 6);
@@ -640,7 +642,6 @@ export class EventSystem {
           if (this.scene(h, now, live, pos, d, indoors)) this.drawn.set(h.id, { h, t: now, x: px, z: pz });
       }
     }
-    this.fxOn.fireworks = fireworksOn;
     this.fxOn.aurora = auroraOn;
     this.fxOn.storm = stormOn;
   }
@@ -683,20 +684,9 @@ export class EventSystem {
   }
 
   private finishFrame(dt: number, s: SimState, camera: THREE.Camera, paused: boolean, vh: number, indoors: boolean, now: number): void {
-    const w = this.o.world;
     const cam = this.camPos;
     const p = s.player;
-    const { fireworks: fireworksOn, aurora: auroraOn, storm: stormOn } = this.fxOn;
-    this.fireworks.update(
-      paused ? 0 : dt,
-      fireworksOn,
-      this.P.square[0],
-      w.heightAt(this.P.square[0], this.P.square[1]),
-      this.P.square[1],
-      cam,
-      vh,
-      ((s.time % 1440) + 1440) % 1440,
-    );
+    const { aurora: auroraOn, storm: stormOn } = this.fxOn;
     this.aurora.update(dt, indoors ? 0 : auroraOn * this.night, cam);
     this.storm.update(dt, indoors ? 0 : stormOn, cam, this.night);
 
@@ -1094,6 +1084,10 @@ export class EventSystem {
       }
       const y = this.y(x, z);
       const d = Math.hypot(x - cam.x, z - cam.z);
+      const at = TORCH_AT;
+      at.x = Math.cos(yaw) * 0.3;
+      at.y = 2.35;
+      at.z = -Math.sin(yaw) * 0.3;
       if (d < NEAR) {
         const a = this.actors.get(`${h.id}:i${i}`, "ski", "instructor", (l) => {
           l.jacket = C("#d01818");
@@ -1103,15 +1097,16 @@ export class EventSystem {
         });
         // in the line and in the half circle at the bottom, where torch bearers arrive at speed: never a body
         a.soft = true;
-        this.actors.set(a, x, y, z, yaw, done ? "wave" : "torch", 7);
+        this.actors.set(a, x, y, z, yaw, "torch", done ? 0 : 7);
+        if (a.flame) Object.assign(at, a.flame);
       }
-      const rx = Math.cos(yaw),
-        rz = -Math.sin(yaw);
-      const fy = y + 2.35 + Math.sin(flick + i) * 0.05;
+      const fx = x + at.x,
+        fy = y + at.y + 0.12 + Math.sin(flick + i) * 0.03,
+        fz = z + at.z;
       const fl = 0.8 + 0.2 * Math.sin(flick * 1.3 + i * 2.1);
-      this.flames.add(x + rx * 0.3, fy, z + rz * 0.3, (d < 300 ? 1.1 : 2.2) * fl, 1, 0.55, 0.15, 1);
-      this.flames.add(x + rx * 0.3, fy + 0.25, z + rz * 0.3, 0.5 * fl, 1, 0.9, 0.5, 1);
-      if (d < 400) this.flames.add(x, y + 0.6, z, 9, 1, 0.45, 0.1, 0.18 * fl);
+      this.flames.add(fx, fy, fz, (d < 300 ? 0.8 : 2.2) * fl, 1, 0.5, 0.12, 1);
+      this.flames.add(fx, fy + 0.05, fz, 0.36 * fl, 1, 0.9, 0.5, 1);
+      if (d < 400) this.flames.add(fx, fy, fz, 3, 1, 0.45, 0.1, 0.18 * fl);
     }
     const [bx, bz] = P.base;
     if (Math.hypot(bx - cam.x, bz - cam.z) < NEAR) {

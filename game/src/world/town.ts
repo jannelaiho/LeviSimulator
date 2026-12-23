@@ -5,7 +5,7 @@ import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeature
 import { KeepClear } from "./keepClear";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
-import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
+import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, DEAD_LIGHT, haloPoints } from "./lights";
 import { hotelBuilding, picked } from "../roofstairs/plan";
 import { buildingClimb } from "../sim/climbShape";
 import { drawRoofLower } from "./drawnRoofs";
@@ -601,6 +601,8 @@ export class Town {
   readonly detailMat: THREE.MeshLambertMaterial;
   readonly lampHeadMat: THREE.MeshBasicMaterial;
   private readonly lampHaloMat: THREE.PointsMaterial;
+  private readonly lampMat: THREE.MeshBasicMaterial;
+  private signGlow: THREE.Points | null = null;
   lampCount = 0;
   readonly doors: DoorInfo[] = [];
   /** Venues whose building already carries its name over the door. */
@@ -712,6 +714,7 @@ export class Town {
     for (const v of f.venues)
       if (!this.doors.some((d) => d.venue?.id === v.id))
         det.at(v.door[0], v.door[1]).add(P.signPosts, place(v.door[0], hf.heightAt(v.door[0], v.door[1]), v.door[1], 0, 1, 1, 1, m4));
+    this.lampMat = glowMat;
     for (const k of det.map.keys()) {
       const [cx, cz] = det.centre(k);
       const m = deferredMeshes.mesh(det, k, this.detailMat, 1500, FAR_PROPS);
@@ -832,6 +835,7 @@ export class Town {
     const signGlow = haloPoints(signHalo, "#ffb070", 5);
     artMaterial("signHalo", signGlow.material as THREE.PointsMaterial);
     this.group.add(signGlow);
+    this.signGlow = signGlow;
     for (let i = 0; i < this.hanging.length; i += 12) {
       const sm = LK.canvasSigns(this.hanging.slice(i, i + 12), 128);
       this.group.add(sm);
@@ -1654,10 +1658,13 @@ export class Town {
     glow.add(g.x + g.nx * 3, g.z + g.nz * 3, 7, 0.4);
   }
 
-  setNight(n: number, streetLamps: number): void {
+  /** `on` is 0 in a power cut: the houses and signs go out, whatever the hour. */
+  setNight(n: number, streetLamps: number, on: number): void {
     this.lampHeadMat.color.copy(LAMP_OFF).lerp(LAMP_ON, streetLamps);
     this.lampHaloMat.opacity = streetLamps;
-    this.wallMat.emissiveIntensity = this.logMat.emissiveIntensity = 0.8 + 1.0 * n;
+    this.lampMat.color.setScalar(DEAD_LIGHT + (1 - DEAD_LIGHT) * on);
+    if (this.signGlow) this.signGlow.visible = on > 0.5;
+    this.wallMat.emissiveIntensity = this.logMat.emissiveIntensity = (0.8 + 1.0 * n) * on;
     this.wallMat.color.setScalar(1.15 + 0.75 * n);
     this.logMat.color.setScalar(1.25 + 0.9 * n);
     this.roofMat.color.setScalar(1 + 0.15 * n);

@@ -433,10 +433,10 @@ void main() {
     }
   }
 
-  setNight(n: number): void {
-    this.roomMat.color.setScalar(0.5 + 0.85 * n);
+  setNight(n: number, on: number): void {
+    this.roomMat.color.setScalar((0.5 + 0.85 * n) * (0.08 + 0.92 * on));
     this.glassMat.opacity = 0.32 - 0.2 * n;
-    this.batch.glow.value = 0.12 + 0.3 * n;
+    this.batch.glow.value = (0.12 + 0.3 * n) * on;
   }
 
   private frames = 0;

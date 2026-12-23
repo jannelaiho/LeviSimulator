@@ -77,7 +77,7 @@ export function showSeats(scene: THREE.Scene, q: URLSearchParams): void {
       };
       RIDE_SEATS[k].forEach((_, seat) => {
         const look = next();
-        if (k === "snowmobile") sledRidePose(pose, { role: seat, speed: 0, steer: 0, time: 1, scale: look.scale, bulk: look.bulk });
+        if (k === "snowmobile") sledRidePose(pose, 1, 0, seat, look.scale, 0, 0, look.bulk);
         else if (k === "kicksled" && seat === 0) kickSledPose(pose, 0, 1, look.scale, look.bulk);
         else if (k === "kicksled") {
           seatedPose(pose, 1, seat, false);

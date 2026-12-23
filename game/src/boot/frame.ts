@@ -24,7 +24,7 @@ import type { Phone } from "../player/phone";
 import type { BrawlGlue } from "../player/brawl";
 import type { InteriorSystem } from "../interiors";
 import type { Game } from "./game";
-import { riseAcross } from "../npc/skiFeet";
+import { riseAcross, riseAhead } from "../npc/skiFeet";
 import { staysPut } from "./trip";
 import { jumpBlocked, tickHolds } from "./input";
 import { openVenueCounter, overlayOpen } from "./overlays";
@@ -287,10 +287,8 @@ export class FrameLoop {
         dt,
       );
     }
-    const fx = -Math.sin(p.yaw);
-    const fz = -Math.cos(p.yaw);
     const onSnow = p.mode === "ski" || p.mode === "lift";
-    this.pitch = onSnow ? Math.atan2(world.heightAt(pos.x + fx, pos.z + fz) - world.heightAt(pos.x - fx, pos.z - fz), 2) : 0;
+    this.pitch = onSnow ? riseAhead(world.heightAt, pos.x, pos.z, p.yaw) : 0;
     avatar.across = onSnow ? riseAcross(world.heightAt, pos.x, pos.z, p.yaw) : 0;
     avatar.fight = state.brawl ?? null;
     wheels.update(paused ? 0 : dt);
@@ -322,6 +320,7 @@ export class FrameLoop {
     if (!paused) eyes.turnBody(state, dt);
     drive.chooseView(state, phone.selfie);
     avatar.headless = eyes.on || drive.fromDriversEyes;
+    avatar.paused = paused;
     avatar.update(p, state.stats, dt, this.pitch, this.clock);
     applyTrickRotation(avatar.root, p);
     host.frame("player", fi);
@@ -350,7 +349,7 @@ export class FrameLoop {
         this.camBlocked,
         p.yaw + this.turnLag,
       );
-    eyes.look(avatar, p.mode === "ski" ? this.pitch : null, dt);
+    eyes.look(avatar, p.mode === "ski" ? avatar.slope.ahead : null, dt);
     setNear(this.g.camera, avatar.headless);
     host.frame("camera", fi);
   }

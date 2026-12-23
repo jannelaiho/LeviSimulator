@@ -1454,15 +1454,7 @@ export class Vehicles {
       beacon(M, t, 0);
       if (t === 6) beacon(M, t, 1);
       if (t === 3 && v.look) {
-        sledRidePose(this.riderPose, {
-          role: 0,
-          scale: v.look.scale,
-          bulk: v.look.bulk,
-          speed: v.wreck ? 0 : v.v,
-          steer: 0,
-          time: c.time,
-          seed: v.color.r * 7,
-        });
+        sledRidePose(this.riderPose, c.time, v.color.r * 7, 0, v.look.scale, v.wreck ? 0 : v.v, 0, v.look.bulk);
         P.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]).applyMatrix4(M);
         this.riderPose.rootPitch = v.pitch;
         this.riderPose.rootRoll = tip;

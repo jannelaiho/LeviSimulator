@@ -1,4 +1,5 @@
 import { crashPose } from "../npc/anim";
+import { boardUnderLeftArm } from "../npc/equipment";
 import { HIP_H, type Pose } from "../npc/rig";
 import { rideArmIK, rideLegIK } from "../player/ridePose";
 
@@ -106,6 +107,7 @@ export function riderPose(p: Pose, o: RiderOpts): Pose {
 
 export function towPose(p: Pose, kind: 0 | 1): void {
   p.fistR = 0.9;
+  boardUnderLeftArm(p);
   if (kind === 0) {
     p.shR = -0.35;
     p.armOutR = 0.16;

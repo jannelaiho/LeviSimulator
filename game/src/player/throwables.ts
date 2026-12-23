@@ -2,6 +2,7 @@ import { flightDrop, roofDrop } from "../world/drawnRoofs";
 import * as THREE from "three";
 import { WEAPONS, isGun, type WeaponId } from "../combat/weapons";
 import type { Body, NpcSystem } from "../npc";
+import { boardUnderLeftArm } from "../npc/equipment";
 import type { Pose } from "../npc/rig";
 import { audio } from "../audio";
 import type { Command, SimState, ToastKind } from "../sim";
@@ -416,6 +417,7 @@ const A_P = new THREE.Vector3(),
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 export function tossPose(p: Pose, big: boolean, wind: number, rel: number): void {
+  if (big) p.boardCarry = false;
   if (wind >= 0) {
     const c = Math.min(1, wind);
     if (big) {
@@ -438,6 +440,7 @@ export function tossPose(p: Pose, big: boolean, wind: number, rel: number): void
       p.armOutL = 0.15;
       p.torsoYaw = 0.25 + 0.3 * c;
       p.torsoPitch = -0.08 * c;
+      boardUnderLeftArm(p);
     }
     p.expr = 1;
     return;
@@ -472,6 +475,7 @@ export function tossPose(p: Pose, big: boolean, wind: number, rel: number): void
     p.armOutR = 0.1;
     p.shL = 0.5;
     p.elbowL = 0.9;
+    boardUnderLeftArm(p);
   }
   p.expr = 1;
 }

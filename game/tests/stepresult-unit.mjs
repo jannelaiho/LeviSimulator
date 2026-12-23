@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { looksOf, pausedLine } from "./e2e/helpers/playerLooks.mjs";
 import { formatResult, stepRunner } from "./e2e/helpers/stepResult.mjs";
 
 const picture = Buffer.alloc(214 * 1024, 7);
@@ -51,5 +52,30 @@ const [name, text] = reports.pop();
 assert.equal(name, "timer", "a late error goes to the step that caused it");
 assert.match(text, /^ERROR in the background: Error: too late[\s\S]*\n"done early"$/);
 assert.deepEqual(reports, []);
+
+await runStep(
+  "paused",
+  async () => 1,
+  async () => "WARNING paused",
+);
+assert.deepEqual(reports.pop(), ["paused", "WARNING paused\n1"]);
+
+const player = (paused, closed = false) => ({ isClosed: () => closed, evaluate: async () => paused });
+assert.equal(await pausedLine([player(false), player(true, true)]), null);
+assert.match(await pausedLine([player(true), player(false), player(true)]), /open for A, C:/);
+const gone = { isClosed: () => false, evaluate: () => Promise.reject(new Error("navigating")) };
+assert.match(await pausedLine([gone, player(true)]), /open for B:/);
+
+assert.deepEqual(looksOf("phone+kunta,painted", 2), [
+  { screen: "phone", style: "kunta" },
+  { screen: "desktop", style: "painted" },
+]);
+assert.deepEqual(looksOf("desktop,", 2, "phone"), [
+  { screen: "desktop", style: null },
+  { screen: "phone", style: null },
+]);
+assert.equal(looksOf("", 3, "phone").length, 3);
+assert.throws(() => looksOf("phone", 2), /names 1 players, the run has 2/);
+assert.throws(() => looksOf("kunta&x=1", 1), /not a screen or a style/);
 
 console.log("step result unit: ALL OK");

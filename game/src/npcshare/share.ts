@@ -307,8 +307,8 @@ export class NpcShare {
   private vans = new Map<number, VanCopy>();
   /** owner-slot keys of walkers I took over, and when: the owner's last poses of them are still on the way */
   private taken = new Map<number, number>();
-  /** taker -> the player whose villager it took last: that one may still walk off here */
-  private tookFrom = new Map<number, number>();
+  /** taker -> the players its villagers came from, also through others: one of theirs may still walk off here */
+  private tookFrom = new Map<number, Set<number>>();
   /** take entries for the next message */
   private takes: number[][] = [];
   private toAdopt: Copy[] = [];
@@ -1093,7 +1093,9 @@ export class NpcShare {
     if (c) this.dropCopy(key, c);
     this.d.npcs.forest.unmirror(key);
     this.taken.set(key, this.time);
-    this.tookFrom.set(this.lastFrom, owner);
+    const from = this.tookFrom.get(this.lastFrom) ?? new Set();
+    this.tookFrom.set(this.lastFrom, from.add(owner));
+    for (const earlier of this.tookFrom.get(owner) ?? []) from.add(earlier);
   }
 
   private freshParty(id: number, x: number, z: number, within = PARTY_FRESH_S): boolean {
@@ -1325,7 +1327,9 @@ export class NpcShare {
   }
 
   private isStrayOf(q: Copy, id: number, look: Look): boolean {
-    return q.stray && sameLook(q.r.look, look) && (q.owner === id || !this.d.net.remotes.map.has(q.owner) || (q.grown && this.tookFrom.get(id) === q.owner));
+    return (
+      q.stray && sameLook(q.r.look, look) && (q.owner === id || !this.d.net.remotes.map.has(q.owner) || (q.grown && !!this.tookFrom.get(id)?.has(q.owner)))
+    );
   }
 
   /** a grown-up I had walk off fights again near where I see it: the same copy goes back to its owner's slot */

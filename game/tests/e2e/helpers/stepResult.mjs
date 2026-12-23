@@ -13,7 +13,7 @@ export const formatResult = (result) =>
 
 /**
  * Runs steps and reports each under its name. From here on an error that no one awaited goes into the report of the step
- * that caused it, also when that has ended, and does not end the process.
+ * that caused it, also when that has ended, and does not end the process. `warn` gives a line to add after the step, or null.
  */
 export function stepRunner(report) {
   const running = new AsyncLocalStorage();
@@ -33,7 +33,7 @@ export function stepRunner(report) {
     process.removeAllListeners(event);
     process.on(event, late);
   }
-  return async (name, work) => {
+  return async (name, work, warn = async () => null) => {
     const step = { name, errors: [], result: null };
     last = step;
     latest.set(name, step);
@@ -44,6 +44,8 @@ export function stepRunner(report) {
         return `ERROR ${e?.stack ?? e}`;
       }
     });
+    const warning = await warn();
+    if (warning) step.errors.push(warning);
     tell(step);
   };
 }

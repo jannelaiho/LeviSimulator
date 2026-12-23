@@ -53,10 +53,10 @@ export function mountFeature(feature, state, { own = {}, handles = {} } = {}) {
   });
   const handle = feature.mount(ctx);
   let clock = 0;
-  const run = (seconds, dt = 0.1) => {
+  const run = (seconds, dt = 0.1, over = {}) => {
     for (let t = 0; t < seconds; t += dt) {
       clock += dt;
-      for (const fn of frames) fn({ dt, clock, state, playing: true, paused: false, active: true, bg: false });
+      for (const fn of frames) fn({ dt, clock, state, playing: true, paused: false, active: true, bg: false, ...over });
     }
   };
   return { handle, run, toasts, debug };

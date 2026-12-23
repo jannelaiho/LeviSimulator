@@ -106,8 +106,10 @@ const Z_AXIS = new THREE.Vector3(0, 0, 1);
 /** In a car seat the shins reach forward to the pedals: hanging down, the feet came out through the floor. */
 export function carRidePose(t: Pose, time: number, seed: number, atWheel: boolean): Pose {
   seatedPose(t, time, seed, false);
-  t.crouch = 0.5;
-  t.hipL = t.hipR = 1.75;
+  t.crouch = 0.52;
+  t.torsoPitch = -0.28;
+  t.headPitch = 0.26;
+  t.hipL = t.hipR = 1.82;
   t.kneeL = t.kneeR = 0.3;
   t.footPitch = 0;
   if (atWheel) {

@@ -44,7 +44,41 @@ ok(lights[0].intensity === 10 && lights[1].intensity === 10, "the other slots ke
 
 pool.pin(null);
 pool.update(0.01, camera);
-ok(last.intensity === 10 && last.position.x === 30, "unpinning gives the slot back to the nearest-source search at once");
+ok(last.position.x === 30 && last.intensity < 1, "unpinning gives the slot back to the nearest-source search at once, still dark");
+pool.update(1, camera);
+ok(last.intensity === 10, "and its lamp fades in");
+
+const row = Array.from({ length: 40 }, (_, i) => ({ x: i * 20, y: 0, z: 0, color: new M.Color(1, 1, 1), intensity: 10, distance: 20 }));
+const street = new M.Scene();
+const walker = new M.PerspectiveCamera();
+const lamps = new M.LightPool(street, row, 4);
+const lit = () => new Map(street.children.filter((l) => l.intensity > 0).map((l) => [l.position.x, l.intensity]));
+walker.position.x = 200;
+lamps.update(1 / 60, walker);
+ok(lit().size === 4 && [...lit().values()].every((v) => v === 10), "after a far jump the nearest lamps shine at once");
+let was = lit(),
+  step = 0,
+  dark = 0;
+for (let x = 200; x < 600; x += 13 / 60) {
+  walker.position.x = x;
+  lamps.update(1 / 60, walker);
+  const now = lit();
+  for (const k of new Set([...was.keys(), ...now.keys()])) step = Math.max(step, Math.abs((now.get(k) ?? 0) - (was.get(k) ?? 0)));
+  if ((now.get(Math.round(x / 20) * 20) ?? 0) < 10) dark++;
+  was = now;
+}
+ok(step < 0.3, `driving past a row of lamps, none changes by more than a 30th in a frame (${step.toFixed(2)} of 10)`);
+ok(dark === 0, "and the nearest one always shines in full");
+let changes = 0;
+was = lit();
+for (let i = 0; i < 600; i++) {
+  walker.position.x = 590 + Math.sin(i / 5);
+  lamps.update(1 / 60, walker);
+  const now = lit();
+  if (i > 120 && [...now].some(([k, v]) => was.get(k) !== v)) changes++;
+  was = now;
+}
+ok(changes === 0, "a camera that sways between two lamps does not make them take turns");
 
 sources[1].flicker = true;
 pool.mains = 0;

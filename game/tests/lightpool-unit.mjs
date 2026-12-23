@@ -53,6 +53,7 @@ pool.pin(torch);
 pool.pin(null, true);
 ok(pinned() === "500,1000", "a lantern carried away leaves the torch alone");
 pool.pin(null);
+pinned();
 ok(pinned() === "500", "and nothing stays behind");
 ok(scene.children.length === 2, "the number of lights in the scene stays the same");
 

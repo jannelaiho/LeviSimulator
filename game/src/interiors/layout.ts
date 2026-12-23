@@ -6,6 +6,7 @@ import { faceCounters } from "./counterFaces";
 import { arena } from "./arena";
 import { giveElbowRoom } from "./elbowRoom";
 import { dressVenue } from "./venueLook";
+import { ADMIRE } from "./knots";
 import { venueStyle } from "../sim/venueStyle";
 import { isLunchPlace } from "../peasoup/rules";
 import { clubConcept } from "../sim/clubs";
@@ -940,6 +941,8 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.spot(hx + 0.6, hz - 1.3, PI * 0.2, "steam", 0.2, "steaming Finn", { outfit: "towel" });
   l.spot(hx - 0.5, hz + 1.3, PI * 0.9, "steam", 0.6, "steaming Finn", { outfit: "towel" });
   l.light(hx + 1.3, 1.6, hz - 0.6, "#ffb860", 4, 12, "flicker");
+  l.prop("benchKnots", -0.25, sz0 + 1.45, { y: 0.46 });
+  l.point("knots", -0.25, sz0 + 1.95, 0.75, ADMIRE);
   return l.build(
     "sauna",
     inp.id,

@@ -284,6 +284,7 @@ export class InteriorSystem {
   coatHook: { label(s: SimState): string; use(s: SimState): void } | null = null;
   dareHook: { label(p: Point): string | null; use(p: Point, s: SimState): boolean; begin(s: SimState): void } | null = null;
   plungeHold = false;
+  knotsHook: { label(): string; use(p: Point): void } | null = null;
   meetHook: { label(p: Point, s: SimState): string | null; use(p: Point, s: SimState): boolean } | null = null;
   private figs: IndoorFigure[] = [];
   private remotes: () => Iterable<RemoteLike> = () => [];
@@ -871,6 +872,7 @@ export class InteriorSystem {
   private pointLabel(p: Point, s: SimState): string {
     if (p.kind === "bed" && s.clockShared) return "Have a power nap (online: the world never sleeps)";
     if (p.kind === "coat" && this.coatHook) return this.coatHook.label(s);
+    if (p.kind === "knots" && this.knotsHook) return this.knotsHook.label();
     return p.label;
   }
 
@@ -1067,6 +1069,8 @@ export class InteriorSystem {
       case "coat":
         if (this.coatHook) return this.coatHook.use(s);
         return say("coat");
+      case "knots":
+        return this.knotsHook?.use(p);
       default:
         if (this.clubFx.interact(p, lay, s)) return;
         return say(p.kind);
@@ -1828,6 +1832,10 @@ export class InteriorSystem {
     (st.material as THREE.PointsMaterial).opacity = 0.55 * a;
     steamFog(this.fog, this.inSauna ? a : 0);
     if (a > 0) driftSteam(st, this.t);
+  }
+
+  sendOut(spot: Spot): void {
+    if (spot.seat !== undefined) this.life.makeRoom(spot.seat, this.t);
   }
 
   sayFrom(spot: Spot, who: string, text: string): void {

@@ -39,7 +39,7 @@ check() { # exit code, text in the outputs, tries, body of check.sh
     cat "$tmp/log" "$GITHUB_OUTPUT" >&2; echo "FAIL main-check: exit $status, expected $1 with \"$2\"" >&2; exit 1; }
 }
 check 0 'result=pass' 1 'echo "FAIL is only a word here"'
-! grep -Fq 'only a word' "$GITHUB_OUTPUT"
+! grep -Fq 'only a word' "$GITHUB_OUTPUT" || { echo 'FAIL main-check: a passing run reported a failure line' >&2; exit 1; }
 many='i=0; while [ $i -lt 60 ]; do echo "FAIL detail $i"; i=$((i + 1)); done; echo "UNIT FAILED: x-unit.mjs"; echo "TOOLS TEST FAILED: y_test.sh"; echo "check.sh: failed: unit tests" >&2; exit 1'
 check 1 'result=fail' 1 "$many"
 [[ $(sed -n 3p "$GITHUB_OUTPUT") == 'UNIT FAILED: x-unit.mjs' ]]

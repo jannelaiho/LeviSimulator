@@ -763,6 +763,10 @@ export class HuntGlue {
     const key = show ? `${lic}|${this.d.meat}|${inParty ? 1 : 0}` : "";
     if (key !== this.hudKey) {
       this.hudKey = key;
+      this.hud.getAnimations?.().forEach((a) => {
+        a.currentTime = 0;
+        a.play();
+      });
       this.hud.style.display = show && (lic || this.d.meat > 0) ? "block" : "none";
       this.hud.innerHTML = [lic, inParty ? "hunting party" : "", this.d.meat > 0 ? `game ${this.d.meat} kg` : ""].filter(Boolean).join(" · ");
     }

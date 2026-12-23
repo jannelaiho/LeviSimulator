@@ -180,7 +180,7 @@ for (const mesh of [ground.mesh, ground.detail]) {
     `${mesh.name || "ground"}: painted snow, no glow or glitter`,
   );
   ok(
-    !["if (deepP > 0.0) {", "if (grainF > 0.0) {", "if (open * nearF > 0.0) {"].some((relief) => s.includes(relief)),
+    !["vec2 gw = ", "if (grainF > 0.0) {", "if (open * nearF > 0.0) {"].some((relief) => s.includes(relief)),
     `${mesh.name || "ground"}: works out no relief that the paint covers`,
   );
   ok(

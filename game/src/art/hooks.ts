@@ -138,7 +138,7 @@ export interface ArtValues {
   rocketFlicker: boolean;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
   sunLift: number;
-  /** How many reads the ground's noise may take where it is seen at a slant. The ground asks for it some twenty times a pixel. */
+  /** How many reads the noise of the ground, roads, roof snow and log walls may take where it is seen at a slant. The ground asks for it some twenty times a pixel. */
   groundNoiseAniso: number;
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines, `samples` is the scene's edge smoothing. */
   outline: { line: number; lineFar: number; ao: number; allowed: boolean; samples: number };
@@ -340,7 +340,7 @@ export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? nu
 
 export const artLowScreen = (): ArtScreen | null => ask("lowScreen")?.lowScreen?.() ?? null;
 
-/** No tier of the style draws the scene straight to the canvas, so the canvas needs no edge smoothing of its own. */
+/** No tier of the style draws the game straight to the canvas (only the small picture of a video call), so the canvas needs no edge smoothing of its own. */
 export const artOwnsScreen = (): boolean => !!(ask("screen")?.screen ?? ask("lowScreen")?.lowScreen);
 
 export const artOnWorld = (): ArtStyle["onWorld"] => ask("onWorld")?.onWorld?.bind(style);

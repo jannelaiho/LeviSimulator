@@ -114,11 +114,15 @@ const PAINTED_SNOW_F = `
 }
 `;
 
-/** What the paint covers on every patch of snow: fine relief and drifts of the plain look, each several reads of the noise. */
+/** Fine relief of the plain look, several reads of the noise each, which the paint covers. The blue of the hollows stays: where it is strong it shows through. */
 const UNDER_PAINT = [
   ["surfN.xz += off * (vec2(nz(wp / 5.0 + 0.31), nz(wp / 5.0 + 0.67)) - 0.5) * (0.7 + 0.5 * under) * (0.4 + 0.6 * nearF);", ""],
   ["if (open * nearF > 0.0) {", "if (false) {"],
-  ["if (deepP > 0.0) {", "if (false) {"],
+  [", Dx = nz(dq + vec2(0.04, 0.0)), Dz = nz(dq + vec2(0.0, 0.04));", ";"],
+  ["vec2 dg = vec2(Dx - D0, Dz - D0) / 0.04;", ""],
+  ["vec2 gw = vec2(0.8, 0.6) * dg.x / 13.0 + vec2(-0.6, 0.8) * dg.y / 29.0;", ""],
+  ["float dAmp = 0.25 + 0.95 * smoothstep(0.3, 0.7, nz(wp / 173.0 + 0.21));", ""],
+  ["surfN.xz -= gw * 2.2 * deepP * (0.5 + 0.5 * nearF) * dAmp;", ""],
   ["if (berm * off > 0.0) surfN.xz", "if (false) surfN.xz"],
   ["if (grainF > 0.0) {", "if (false) {"],
   ["for (int k = 0; k < 3; k++) {", "for (int k = 0; k < 0; k++) {"],

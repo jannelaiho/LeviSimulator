@@ -4,6 +4,7 @@ import type { BeastPose } from "./pose";
 const FULL_TURN = 1.4;
 const SNAP = 12;
 const EASE = 5;
+const LOOK_AHEAD = 7.5;
 
 export interface Bend {
   yaw: number;
@@ -11,6 +12,9 @@ export interface Bend {
   bend?: number;
   faced?: number;
 }
+
+/** Bend of a dog in a team, which looks after the pair ahead. `curve` is the trail's, in radians a metre, left positive. */
+export const teamBend = (curve: number, v: number): number => clamp(curve * LOOK_AHEAD, -1, 1) * Math.min(1, v / 2);
 
 export function followBend(b: Bend, dt: number): number {
   const turned = angleDiff(b.faced ?? b.yaw, b.yaw);

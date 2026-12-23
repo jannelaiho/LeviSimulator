@@ -7,6 +7,12 @@ import { standLeftCars } from "./leftCarStand";
 const CHECK_S = 0.4;
 const TAKER_M = 150;
 
+declare module "../features/context" {
+  interface Handles {
+    leftcars: LeftCars;
+  }
+}
+
 export default defineFeature("leftcars", {
   after: ["net", "quests"],
   mount(ctx) {
@@ -45,5 +51,6 @@ export default defineFeature("leftcars", {
       if (net.client.isOnline) cars.tick(d.vehicles, d.current, net.selfId, performance.now());
     });
     ctx.debug("leftCars", cars);
+    return cars;
   },
 });

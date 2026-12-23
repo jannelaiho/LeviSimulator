@@ -211,6 +211,23 @@ function addArms(move: number, s: number, seed: number, lefty: boolean, share: n
   for (let i = 0; i < 10; i++) arms[i] += one[i] * share;
 }
 
+/** Metres sideways in one step of sidle. */
+export const SIDE_STEP = 0.24;
+/** Steps sideways, to the right as `steps` grows: one foot goes, the other follows. The body is at steps x SIDE_STEP. */
+export function sidle(p: Pose, steps: number, right: boolean): void {
+  const n = right ? steps : -steps;
+  const u = n - Math.floor(n);
+  const way = right ? SIDE_STEP : -SIDE_STEP;
+  const first = way * (smooth01(u * 2) - u),
+    second = way * (smooth01(u * 2 - 1) - u);
+  const lift = 0.035;
+  const up1 = u < 0.5 ? Math.sin(u * TAU) * lift : 0,
+    up2 = u > 0.5 ? Math.sin((u - 0.5) * TAU) * lift : 0;
+  p.crouch += 0.004 + (up1 + up2) * 0.5;
+  putFoot(p, true, (right ? second : first) - HIP_X - 0.02, 0, right ? up2 : up1);
+  putFoot(p, false, (right ? first : second) + HIP_X + 0.02, 0, right ? up1 : up2);
+}
+
 /** Stands and moves on the spot with the beat, both feet on the floor; the arms are left to the caller. */
 export function groove(p: Pose, steps: number, wide: number, dip: number): void {
   const side = Math.cos(steps * Math.PI);

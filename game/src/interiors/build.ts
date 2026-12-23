@@ -899,18 +899,22 @@ const PROPS: Record<string, PropFn> = {
   },
   pastryCase(c, p) {
     const b = c.b;
-    b.box(p.x, p.y ?? 1.05, p.z, 1.2, 0.04, 0.5, "#d8dcdf");
-    b.box(p.x, (p.y ?? 1.05) + 0.04, p.z, 1.2, 0.4, 0.5, "#cfe6f0", "glass");
-    for (let i = 0; i < 6; i++) {
-      const x = p.x - 0.45 + i * 0.18;
-      const y = (p.y ?? 1.05) + 0.04;
+    const w = p.w ?? 1.2,
+      n = Math.round(w / 0.2);
+    b.push(p.x, p.y ?? 1.05, p.z, p.yaw);
+    b.box(0, 0, 0, w, 0.04, 0.5, "#d8dcdf");
+    b.box(0, 0.04, 0, w, 0.4, 0.5, "#cfe6f0", "glass");
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * 0.18;
+      const y = 0.04;
       for (const z of [-0.12, 0.08]) {
-        if (i < 3) {
-          b.cyl(x, y, p.z + z, 0.075, 0.05, "#b8752f", 10, "solid", 0.75);
-          b.cyl(x, y + 0.05, p.z + z, 0.04, 0.018, "#8a4f22", 8, "solid", 0.6);
-        } else b.geo(DOUGHNUT, x, y + 0.03, p.z + z, "#d29a55", "solid", 0, 1, 1, 1, Math.PI / 2);
+        if (i < n / 2) {
+          b.cyl(x, y, z, 0.075, 0.05, "#b8752f", 10, "solid", 0.75);
+          b.cyl(x, y + 0.05, z, 0.04, 0.018, "#8a4f22", 8, "solid", 0.6);
+        } else b.geo(DOUGHNUT, x, y + 0.03, z, "#d29a55", "solid", 0, 1, 1, 1, Math.PI / 2);
       }
     }
+    b.pop();
   },
   coffeeMachine(c, p) {
     const b = c.b;
@@ -922,8 +926,10 @@ const PROPS: Record<string, PropFn> = {
   },
   register(c, p) {
     const b = c.b;
-    b.box(p.x, p.y ?? 1.05, p.z, 0.35, 0.12, 0.3, "#2a2a2a");
-    b.box(p.x, (p.y ?? 1.05) + 0.12, p.z + 0.05, 0.3, 0.2, 0.03, "#3a8a5a", "glow");
+    b.push(p.x, p.y ?? 1.05, p.z, p.yaw);
+    b.box(0, 0, 0, 0.35, 0.12, 0.3, "#2a2a2a");
+    b.box(0, 0.12, 0.05, 0.3, 0.2, 0.03, "#3a8a5a", "glow");
+    b.pop();
   },
   backShelf(c, p) {
     const b = c.b;
@@ -1347,7 +1353,7 @@ const PROPS: Record<string, PropFn> = {
     b.box(0, 0.9, 0, 0.82, 0.04, 2.02, "#202428");
     b.box(0.2, 0.94, 0.4, 0.3, 0.02, 1.0, "#111");
     b.box(-0.2, 0.94, -0.6, 0.3, 0.25, 0.3, "#2a2a2a");
-    b.box(-0.2, 1.19, -0.6, 0.28, 0.2, 0.02, "#3a8a5a", "glow");
+    b.box(-0.1, 1.19, -0.6, 0.02, 0.2, 0.28, "#3a8a5a", "glow");
     for (let i = 0; i < 6; i++) b.box(0.45, 0.2 + (i % 3) * 0.2, -0.6 + Math.floor(i / 3) * 0.3, 0.1, 0.12, 0.25, c.r.pick(BRIGHT));
     b.pop();
   },
@@ -1589,11 +1595,12 @@ const VENUE_PROPS: Record<string, PropFn> = {
   },
   hotCase(c, p) {
     const b = c.b;
-    const y = p.y ?? 1.05;
-    b.box(p.x, y, p.z, 0.9, 0.04, 0.45, "#c0c4c8");
-    b.box(p.x, y + 0.04, p.z, 0.9, 0.36, 0.45, "#ffe0a0", "glass");
-    for (let i = 0; i < 5; i++) b.box(p.x - 0.32 + i * 0.16, y + 0.06, p.z, 0.12, 0.06, 0.2, i % 2 ? "#c8843a" : "#a8602a");
-    b.box(p.x, y + 0.38, p.z, 0.86, 0.02, 0.4, "#ffcf6a", "glow");
+    b.push(p.x, p.y ?? 1.05, p.z, p.yaw);
+    b.box(0, 0, 0, 0.9, 0.04, 0.45, "#c0c4c8");
+    b.box(0, 0.04, 0, 0.9, 0.36, 0.45, "#ffe0a0", "glass");
+    for (let i = 0; i < 5; i++) b.box(-0.32 + i * 0.16, 0.06, 0, 0.12, 0.06, 0.2, i % 2 ? "#c8843a" : "#a8602a");
+    b.box(0, 0.38, 0, 0.86, 0.02, 0.4, "#ffcf6a", "glow");
+    b.pop();
   },
   slotMachine(c, p) {
     const b = c.b;

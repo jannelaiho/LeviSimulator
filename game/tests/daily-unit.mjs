@@ -356,6 +356,7 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
     const { ach } = b.daily.data;
     ach.m.x = 3;
     const { cur } = a.daily.data;
+    a.daily.offset = b.daily.offset = 86_400_000;
     a.daily.data.cur = { ...cur, day: cur.day + 1, done: cur.done.map(() => false) };
     a.daily.data.ach.m.x = 1;
     a.daily.flush(true);
@@ -410,6 +411,86 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
     const tabs = [open(true), open(true)];
     for (let i = 0; i < 40; i++) for (const t of tabs) t.step(0.3);
     check(paidFor(tabs[0]) + paidFor(tabs[1]) === 1, "a reward left from last time is paid in one tab only");
+  }
+
+  {
+    const [a, b] = start();
+    for (let i = 0; i < 40; i++) b.step(0.3);
+    const top = cashTop();
+    finish(a, 0);
+    a.daily.update(0.3, a.state, true);
+    check(paidFor(a) === 1 && cashTop() === top && top > 0, "a reward paid in one tab does not take back that the other has had the day's allowance");
+    const before = a.state.stats.money;
+    for (let i = 0; i < 40; i++) a.step(0.3);
+    check(a.state.stats.money === before, "so the allowance is not paid a second time");
+  }
+
+  {
+    const [a, b] = start();
+    for (const t of [a, b]) {
+      const c = t.daily.data.cur;
+      c.bonus ??= { ...c.picks[2] };
+      t.daily.data.ach.m[TPL_BY_ID.get(c.bonus.id).m[0]] = c.bonus.n;
+    }
+    const bonuses = (t) => t.daily.log.filter((l) => l === "bonus:" + t.daily.data.cur.bonus.id).length;
+    a.step(0.3);
+    b.step(0.3);
+    check(bonuses(a) === 1 && bonuses(b) === 0 && b.daily.data.cur.bonusDone, "the bonus is paid in one tab only");
+  }
+
+  {
+    const [a] = start();
+    a.daily.flush(true);
+    const { setItem } = storage;
+    const quiet = console.warn;
+    console.warn = () => {};
+    storage.setItem = () => {
+      throw new Error("full");
+    };
+    const before = a.state.stats.money;
+    finish(a, 0);
+    a.step(0.3);
+    storage.setItem = setItem;
+    console.warn = quiet;
+    check(paidFor(a) === 1 && a.state.stats.money > before, "a challenge done while the storage is full is still paid");
+  }
+
+  {
+    const [a] = start();
+    a.daily.flush(true);
+    const other = stored();
+    other.cur.picks.reverse();
+    other.cur.picks[0] = { ...other.cur.picks[0], id: "another_version" };
+    other.cur.done = [true, false, true];
+    other.ach.s.odd = null;
+    storage.setItem(KEY, JSON.stringify(other));
+    a.daily.flush(true);
+    check(a.daily.data.cur.done.join() === "true,false,false", "a tab of another version counts only for the challenges both have");
+  }
+
+  {
+    const [a] = start();
+    a.daily.flush(true);
+    const { day } = a.daily.data.cur;
+    const ahead = stored();
+    ahead.cur.day = ahead.top = day + 1;
+    storage.setItem(KEY, JSON.stringify(ahead));
+    a.daily.flush(true);
+    check(a.daily.data.cur.day === day && a.daily.data.top === day, "a tab whose clock runs a day ahead does not end today in the others");
+  }
+
+  {
+    storage.setItem(KEY, JSON.stringify({ v: 1, owed: [{ why: "test", money: 70 }] }));
+    const a = open(
+      true,
+      () => {},
+      () => false,
+    );
+    for (let i = 0; i < 40; i++) a.step(0.3);
+    const b = open(true);
+    for (let i = 0; i < 40; i++) b.step(0.3);
+    a.daily.flush(true);
+    check(paidFor(b) === 1 && owedOnDisk() === 0, "a debt another tab has settled is not written back");
   }
 
   {

@@ -13,8 +13,8 @@ export function without(list: readonly DailyOwed[], gone: readonly DailyOwed[]):
 function joinCounts(mine: DailyData, theirs: DailyData): void {
   const [to, from] = [mine.ach, theirs.ach];
   // the larger count, not the sum: the same block is joined again and again
-  for (const [k, n] of Object.entries(from.m)) to.m[k] = Math.max(to.m[k] ?? 0, n);
-  for (const [k, items] of Object.entries(from.s)) to.s[k] = [...new Set([...(to.s[k] ?? []), ...items])];
+  for (const [k, n] of Object.entries(from.m)) if (Number.isFinite(n)) to.m[k] = Math.max(to.m[k] ?? 0, n);
+  for (const [k, items] of Object.entries(from.s)) if (Array.isArray(items)) to.s[k] = [...new Set([...(to.s[k] ?? []), ...items])];
 }
 
 function joinDone(mine: DayRec, theirs: DayRec): boolean {
@@ -35,10 +35,12 @@ function joinDone(mine: DayRec, theirs: DayRec): boolean {
 }
 
 /** Takes in what another tab did of the day; what is owed is not touched. Returns whether the challenges look different now. */
-export function joinDay(mine: DailyData, theirs: DailyData): boolean {
+export function joinDay(mine: DailyData, theirs: DailyData, today: number): boolean {
   mine.hist = [...new Set([...mine.hist, ...theirs.hist])].sort((a, b) => a - b).slice(-60);
-  mine.top = Math.max(mine.top, theirs.top);
   const day = mine.cur?.day ?? -1;
+  // a tab without a connection may go by a device clock that runs ahead
+  if (theirs.cur && theirs.cur.day > Math.max(day, today)) return false;
+  mine.top = Math.max(mine.top, theirs.top);
   if (!theirs.cur || theirs.cur.day < day) return false;
   if (!mine.cur || theirs.cur.day > day) {
     mine.cur = theirs.cur;

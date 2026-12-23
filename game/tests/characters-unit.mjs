@@ -38,6 +38,7 @@ const M = await load(`
   export { Profiles } from "./src/profiles";
   export { AchStore } from "./src/achievements/store";
   export { ScoreStore } from "./src/scores/store";
+  export { Scores } from "./src/scores";
   export { KeptChars, pageMemory } from "./src/profiles/keptJson";
   export { Achievements } from "./src/achievements";
   export { AchEngine, freshChar } from "./src/achievements/engine";
@@ -906,6 +907,44 @@ for (const last of ["aino", "bertta"]) {
     kept.key === "n".repeat(32) && old.key === kept.key && kept.chars.aino.pb.run.v === 3,
     "tabs that made different scoreboard keys settle on the stored one",
   );
+}
+
+{
+  disk.clear();
+  const [mine, theirs] = [new M.AchStore(), new M.AchStore()];
+  mine.of("aino").pts = 1;
+  mine.touch("aino");
+  theirs.of("aino").pts = 2;
+  theirs.touch("aino");
+  theirs.flush();
+  ok(mine.peek("aino").pts === 1, "a backup takes what this page has not been able to write yet");
+  M.pageMemory.old = () => true;
+  mine.put("bertta", M.freshChar());
+  M.pageMemory.old = () => false;
+  ok(new M.AchStore().of("aino").pts === 2, "an import on an old page leaves that page's own changes out");
+}
+
+{
+  disk.clear();
+  const trip = M.newState(0, 0, 1);
+  const char = () => ({ id: "aino", name: "Aino" });
+  const net = { listenQuest() {}, client: { isOnline: false }, remotes: { map: new Map(), serverDate: () => Date.now() } };
+  const ach = Object.create(M.Achievements.prototype);
+  const store = new M.AchStore();
+  store.of("aino").init = true;
+  const env = { t: { lifts: 1, venues: 1 }, pistes: new Map(), venues: new Set(), summit: null, coop: new Set(), aurora: 0, remotes: 0 };
+  Object.assign(ach, { store, engines: new Map(), env, live: true, t: 0, saveT: 0, pending: [], log: [], toastAt: 0, app: { refresh() {} } });
+  Object.assign(ach, { o: { char, net, getState: () => trip, hud: { toast() {} } } });
+  ach.update(0.3, trip, true);
+  ach.engine().add("crashes", 1);
+  ach.update(0.3, trip, true);
+  store.flush();
+  ok(new M.AchStore().of("aino").m.crashes === 1, "progress towards an achievement is written for the character played");
+  const scores = Object.create(M.Scores.prototype);
+  Object.assign(scores, { store: new M.ScoreStore(), o: { char, net }, notes: new Map(), log: [], uploads: false });
+  scores.onReport({ board: "town.conga", value: 7 });
+  scores.store.flush();
+  ok(new M.ScoreStore().peekPb("aino")["town.conga"].v === 7, "and so is a personal best");
 }
 
 {

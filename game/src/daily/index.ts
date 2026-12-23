@@ -199,7 +199,9 @@ export class Daily {
   ranToday(): void {
     if (!this.live) return;
     const kept = this.credit();
-    if (kept) this.done([], kept);
+    if (!kept) return;
+    this.done([], kept);
+    if (this.st && this.playingNow()) this.pay(this.st);
   }
 
   private credit(): Kept | null {
@@ -320,10 +322,17 @@ export class Daily {
     const disk = readData();
     if (!disk) return;
     const paid = without(this.onDisk, disk.owed);
-    this.data.owed = without(this.data.owed, without(paid, this.others));
+    const here = without(paid, this.others);
+    if (this.unsaved) this.unsaved.owed = without(this.unsaved.owed, without(here, this.data.owed));
+    this.data.owed = without(this.data.owed, here);
     this.others = [...without(this.others, paid), ...without(disk.owed, this.onDisk)];
     this.onDisk = disk.owed;
-    if (joinDay(this.data, disk)) this.ui.refresh();
+    if (joinDay(this.data, disk, dayOf(this.now()))) this.ui.refresh();
+  }
+
+  private joinCash(): void {
+    const disk = readCash();
+    if (disk.top > this.cash.top) Object.assign(this.cash, disk);
   }
 
   private write(key: string, v: unknown): boolean {
@@ -348,7 +357,9 @@ export class Daily {
       this.unsaved = null;
       this.cashDirty = true;
     }
-    if (this.cashDirty) this.cashDirty = !this.write(CASH_KEY, this.cash);
+    if (!this.cashDirty) return;
+    this.joinCash();
+    this.cashDirty = !this.write(CASH_KEY, this.cash);
   }
 
   /** Back at the title an unsaved trip is gone, and what it was paid with it, so that is owed again. */
@@ -405,8 +416,7 @@ export class Daily {
     const sx = state as { dailyCash?: unknown };
     const mine = sx.dailyCash ? cleanCash(sx.dailyCash) : null;
     if (!cashDue(day, this.cash, mine)) return;
-    const disk = readCash();
-    if (disk.top > this.cash.top) Object.assign(this.cash, disk);
+    this.joinCash();
     if (!cashDue(day, this.cash, mine)) return;
     const streak = this.streaks.view(this.o.chosen(), day).n;
     const amt = cashFor(streak);

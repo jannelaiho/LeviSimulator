@@ -35,6 +35,7 @@ export function keptChars<C>(kept: object): Record<string, C> | null {
 export class KeptChars<C, D extends PerChar<C>> {
   private readonly changed = new Set<string>();
   private readonly gone = new Set<string>();
+  private refused = false;
 
   constructor(
     private readonly storageKey: string,
@@ -85,6 +86,10 @@ export class KeptChars<C, D extends PerChar<C>> {
       localStorage.setItem(this.storageKey, JSON.stringify({ ...this.d, chars }));
       this.changed.clear();
       this.gone.clear();
-    } catch {}
+      this.refused = false;
+    } catch (e) {
+      if (!this.refused) console.warn("[profiles] could not save", this.storageKey, e);
+      this.refused = true;
+    }
   }
 }

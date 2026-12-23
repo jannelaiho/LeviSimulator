@@ -270,7 +270,10 @@ async function profileFrames(page, ctx, stop, target) {
         kept[k] = gl[k];
         gl[k] = () => {};
       }
+      const several = gl.getExtension("WEBGL_multi_draw");
+      if (several) several.multiDrawElementsWEBGL = () => {};
       window.__profileRestore = () => {
+        if (several) delete several.multiDrawElementsWEBGL;
         for (const k in kept) gl[k] = kept[k];
         if ("__e2eDraw" in window) window.__e2eDraw = 0;
       };

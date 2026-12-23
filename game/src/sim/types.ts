@@ -37,7 +37,7 @@ export interface InteriorWorld {
   greeting: string;
   door: { x: number; z: number; yaw: number };
   spawn: { x: number; z: number; yaw: number };
-  seats: { x: number; z: number; yaw: number; y: number }[];
+  seats: { x: number; z: number; yaw: number; y: number; type?: string }[];
   collide(pos: Vec3, r: number): boolean;
   floorAt(x: number, z: number): number;
 }

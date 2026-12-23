@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { DatabaseSync } from "node:sqlite";
 
 const out = await build({

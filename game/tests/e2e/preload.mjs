@@ -1,5 +1,5 @@
 // Suite preload (node --import ./preload.mjs): every page.goto() gets &room=$E2E_ROOM; every console.log line is prefixed with seconds since start.
-import { chromium, webkit } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 const room = process.env.E2E_ROOM;
 const LOW = process.env.E2E_GFX === "low";
@@ -7,7 +7,7 @@ const SLOW = Number(process.env.E2E_SLOW ?? 1);
 const AUDIO_ARGS = process.env.E2E_AUDIO === "null" ? ["--mute-audio", "--disable-audio-output"] : ["--mute-audio"];
 const SOFTWARE = (process.env.E2E_RENDER ?? (process.platform === "darwin" ? "gpu" : "software")) === "software";
 const SCALE = SOFTWARE ? Number(process.env.E2E_SCALE ?? 0.5) : 0;
-const scaled = (isChromium, x) => (isChromium && SCALE > 0 ? [{ ...(x[0] ?? {}), deviceScaleFactor: SCALE }, ...x.slice(1)] : x);
+const scaled = (drawnInSoftware, x) => (drawnInSoftware && SCALE > 0 ? [{ ...(x[0] ?? {}), deviceScaleFactor: SCALE }, ...x.slice(1)] : x);
 // Software WebGL spends ~90% of a frame drawing: a logic test draws only frames it asks for (window.__e2eDraw). E2E_DRAW=all draws every frame.
 const DRAW_LESS = LOW && SOFTWARE && process.env.E2E_DRAW !== "all";
 const FRAME_SKIP = Number(process.env.E2E_FRAME_SKIP ?? (DRAW_LESS ? 1 : 3));
@@ -74,17 +74,17 @@ const drawLess = () => {
 };
 
 if (room) {
-  const wrapPage = async (p, isChromium) => {
+  const wrapPage = async (p, drawnInSoftware) => {
     if (p.__e2eWrapped) return p;
     p.__e2eWrapped = true;
     if (LOW && FRAME_SKIP > 1) await p.addInitScript(capFrames, FRAME_SKIP);
-    // Chromium only: WebKit is not on SwiftShader
-    if (DRAW_LESS && isChromium) {
+    // not WebKit: it plays in real time as it is
+    if (DRAW_LESS && drawnInSoftware) {
       await p.addInitScript(drawLess);
       await p.addInitScript(noShadows);
     }
     // a test of the browser's own lock sets E2E_POINTER_LOCK=real
-    if (SOFTWARE && isChromium && process.env.E2E_POINTER_LOCK !== "real") await p.addInitScript(fakePointerLock);
+    if (SOFTWARE && drawnInSoftware && process.env.E2E_POINTER_LOCK !== "real") await p.addInitScript(fakePointerLock);
     // software WebGL can keep the page busy past Playwright's 30 s for a click (the character screen still draws)
     if (SOFTWARE) p.setDefaultTimeout(120000 * SLOW);
     const go = p.goto.bind(p);
@@ -99,22 +99,23 @@ if (room) {
     };
     return p;
   };
-  const wrapCtx = (c, isChromium) => {
+  const wrapCtx = (c, drawnInSoftware) => {
     const np = c.newPage.bind(c);
-    c.newPage = async (...a) => wrapPage(await np(...a), isChromium);
+    c.newPage = async (...a) => wrapPage(await np(...a), drawnInSoftware);
     return c;
   };
-  for (const [type, isChromium] of [
+  for (const [type, drawnInSoftware] of [
     [chromium, true],
+    [firefox, true],
     [webkit, false],
   ]) {
     const launch = type.launch.bind(type);
     type.launch = async (opts = {}, ...rest) => {
-      const b = await launch(isChromium ? { ...opts, args: [...(opts.args ?? []), ...AUDIO_ARGS] } : opts, ...rest);
+      const b = await launch(type === chromium ? { ...opts, args: [...(opts.args ?? []), ...AUDIO_ARGS] } : opts, ...rest);
       const nc = b.newContext.bind(b);
-      b.newContext = async (...x) => wrapCtx(await nc(...scaled(isChromium, x)), isChromium);
+      b.newContext = async (...x) => wrapCtx(await nc(...scaled(drawnInSoftware, x)), drawnInSoftware);
       const np = b.newPage.bind(b);
-      b.newPage = async (...x) => wrapPage(await np(...scaled(isChromium, x)), isChromium);
+      b.newPage = async (...x) => wrapPage(await np(...scaled(drawnInSoftware, x)), drawnInSoftware);
       return b;
     };
   }

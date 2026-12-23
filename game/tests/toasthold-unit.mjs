@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: { contents: `export { Hud } from "./src/ui/hud.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },

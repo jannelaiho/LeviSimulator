@@ -32,7 +32,7 @@ import {
   type Part,
   vertexSlice,
 } from "./mesh";
-import { STREET_NAMES, buildSignAtlas, labelKey, type SignAtlas } from "./signs";
+import { dirBoardPx, STREET_NAMES, buildSignAtlas, labelKey, type SignAtlas } from "./signs";
 import { dirBoards, liftText, realSignLabels, servedPistes } from "./realSigns";
 import { runLabel } from "./runLabels";
 import { distSqToSegment, polylineLength, rng, walkPolyline } from "./util";
@@ -1316,9 +1316,9 @@ export class Props {
     const b = (into?.sign ?? this.signB).at(x, z);
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
-    b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, 0.035), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
-    if (doubleSided) b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, 0.035, Math.PI), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
-    (into?.solid ?? this.solid).at(x, z).add(new Proto([{ geo: box(w + 0.06, h + 0.06, 0.05), color: C("#2a2e33") }]), place(x, y, z, yaw, 1, 1, 1, this.m));
+    b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, 0.052), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
+    if (doubleSided) b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, -0.052, Math.PI), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
+    (into?.solid ?? this.solid).at(x, z).add(new Proto([{ geo: box(w + 0.06, h + 0.06, 0.1), color: C("#2a2e33") }]), place(x, y, z, yaw, 1, 1, 1, this.m));
     void c;
     void s;
   }
@@ -1327,7 +1327,7 @@ export class Props {
     const ux = (tx - x) / l,
       uz = (tz - z) / l;
     const yaw = Math.atan2(-uz, ux);
-    const w = 1.7,
+    const w = (1.7 * dirBoardPx(label)) / 256,
       h = 0.35,
       ox = w / 2 + 0.05;
     const cx = x + ux * ox,

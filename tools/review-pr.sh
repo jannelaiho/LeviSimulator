@@ -109,7 +109,7 @@ case "$mode" in
     if [ -z "$previous" ]; then
       reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || exit 2
       previous=$(printf '%s\n' "$reviews" | jq -r \
-        '[.[][] | select(.state == "COMMENTED" and ((.body // "") | contains("Verdict:")) and ((.commit_id // "") != ""))][-1].commit_id // ""')
+        "$REVIEW_JQ"'[.[][] | select(.state == "COMMENTED" and by_maintainer and verdict != null and ((.commit_id // "") != ""))][-1].commit_id // ""')
     fi
     [ "$re_review" != true ] || [ -n "$previous" ] ||
       fail "--re-review needs an earlier review with a Verdict line on PR $pr; run without --re-review for an initial review"
@@ -188,6 +188,10 @@ case "$mode" in
     printf '%s\n' "$review_text" | grep -Eq '^[[:space:]]*Independent agent review: ..' ||
       missing="$missing a line \"Independent agent review: <who reviewed>, with no part in writing this change.\";"
     [ -z "$missing" ] || fail "the review needs$missing see the template in the review skill"
+    if printf '%s\n' "$review_text" | grep -Eq '^[[:space:]]*Verdict: no blocking findings' &&
+      [ "$(printf '%s\n' "$review_text" | jq -Rrs "$REVIEW_JQ"'{body: .} | verdict')" != clean ]; then
+      fail "the review has Verdict: lines that disagree, which the merge tools read as blocking; keep only its own"
+    fi
     head_sha=$(github_retry 'read the pull request head' gh api "repos/$repo/pulls/$pr" --jq .head.sha) || exit 2
     lower_text=$(printf '%s\n' "$review_text" | tr 'A-Z' 'a-z')
     has_heading=false
@@ -235,10 +239,10 @@ case "$mode" in
       reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || exit 2
       # clash is "head" when the head has a review of its own, "again" when a clean review of this commit was followed by a blocking one of
       # it, or the commit on which the latest review found problems.
-      clash=$(printf '%s\n' "$reviews" | jq -r --arg head "$head_sha" --arg covers "$covers" '
-        [.[][] | ((.body // "") | gsub("[*_]"; "")) as $body | select($body | contains("Verdict:"))
-          | ((([$body | match("independent review of `?([0-9a-f]{7,40})"; "i").captures[0].string][0]) // "none") | ascii_downcase) as $named
-          | {sha: .commit_id, clean: ($body | contains("Verdict: no blocking findings")),
+      clash=$(printf '%s\n' "$reviews" | jq -r --arg head "$head_sha" --arg covers "$covers" "$REVIEW_JQ"'
+        [.[][] | select(by_maintainer and verdict != null)
+          | ((([(.body // "") | gsub("[*_]"; "") | match("independent review of `?([0-9a-f]{7,40})"; "i").captures[0].string][0]) // "none") | ascii_downcase) as $named
+          | {sha: .commit_id, clean: (verdict == "clean"),
              same: (.commit_id == $covers or ($covers | startswith($named)))}]
         | if any(.[]; .sha == $head) then "head"
           elif length == 0 or .[-1].clean then ""

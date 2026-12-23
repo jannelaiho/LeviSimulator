@@ -248,6 +248,7 @@ export class Hud {
     if (this.toasts.style.right !== right) this.toasts.style.right = right;
     if (this.prompt.style.left !== pleft) this.prompt.style.left = pleft;
     if (wheel && this.cur?.t.after) this.holdCur();
+    if (this.cur && cardUp() && performance.now() - this.cur.at < UNREAD_MS) this.holdCur();
     this.pump();
     const ci = document.querySelector<HTMLElement>(".net-chat-in");
     this.chatOpen = !!ci && ci.offsetParent !== null && getComputedStyle(ci).display !== "none";
@@ -287,6 +288,7 @@ export class Hud {
     const text = stripEmoji(t.text);
     if ((this.cur && stripEmoji(this.cur.t.text) === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
     if (t.after && !this.cur && lesserWait()) return void this.queue.push(t);
+    if (cardUp() && !isBeat(t)) return void this.queue.splice(joinAt(this.queue, t), 0, t);
     if (this.cur && isBeat(t)) {
       if (isBeat(this.cur.t)) this.hideCur(0);
       else this.holdCur();
@@ -319,7 +321,7 @@ export class Hud {
   }
 
   private pump(): void {
-    if (this.cur) return;
+    if (this.cur || cardUp()) return;
     const i = nextAt(this.queue, lesserWait());
     if (i >= 0) this.show(this.queue.splice(i, 1)[0]);
   }
@@ -350,7 +352,10 @@ export class Hud {
   }
 }
 
+/** a message a card covers sooner than this comes back when the card has gone */
+const UNREAD_MS = 1500;
 const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
+const cardUp = (): boolean => !!document.querySelector(".pop-card.show");
 const lesserWait = (): boolean => choiceUp() || document.documentElement.classList.contains("drive-moving") || !!document.querySelector(".ph.show");
 
 export function escapeHtml(s: string): string {

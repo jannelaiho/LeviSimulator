@@ -38,6 +38,16 @@ ok(heard.join() === "Beamed,Teleported", "a listener wrapped round toast hears e
 hud.toast({ text: "Next", kind: "info" });
 ok(shown.at(-1) === "Next", "later messages come at once");
 
+const find = document.querySelector;
+document.documentElement ??= { classList: { contains: () => false } };
+document.querySelector = (q) => (q === ".pop-card.show" ? {} : null);
+hud.toast({ text: "First drink", kind: "good" });
+hud.pump();
+ok(shown.at(-1) === "Next", "a message waits while a card covers its place");
+document.querySelector = find;
+hud.pump();
+ok(shown.at(-1) === "First drink", "and comes when the card has gone");
+
 const message = (t) => ({ e: { remove() {} }, t, at: 0, outT: 0 });
 hud.hideCur = () => {};
 hud.show = (t) => {

@@ -308,10 +308,12 @@ try {
   check(saved, "the mute is saved in B's browser");
   await B.evaluate((a) => window.__leviVoice.setMuted(a, false), ids.a);
 
-  await A.click(".snd-btn");
+  // a click on the settings gear would come while the game holds the mouse, which no player can do
+  await A.keyboard.press("Escape");
+  await A.locator(".gm.show button", { hasText: "Settings" }).click();
   await A.click("#snd-tab-online");
   await A.click(".vc-set [data-vc=on]");
-  await A.click(".snd-btn");
+  await A.keyboard.press("Escape");
   const off = await until(
     A,
     () =>

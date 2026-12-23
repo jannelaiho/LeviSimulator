@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { ART_STYLES, FIRST_STYLE } from "../art/styles";
 import { loadBody } from "../npc/body/mesh";
+import type { Flight } from "../npc/body/steps";
 import { Avatar } from "../player/avatar";
 import { Graphics } from "../render";
 import { configureRenderer } from "../render/configure";
@@ -12,19 +13,21 @@ import { holdStill } from "./holdStill";
 
 type HeightAt = (x: number, z: number) => number;
 
-const STAIR = { run: 0.32, rise: 0.16 };
-const stair = (d: number) => Math.max(0, Math.floor(d / STAIR.run)) * STAIR.rise;
+const STAIR = { slope: 0.75, deep: 0.24, steps: 100, half: 2 };
+const STAIRS_RISE = STAIR.slope * STAIR.deep * STAIR.steps;
+const flight = (rise: number): Flight => ({ x: 0, z: 0, ux: 0, uz: -1, half: STAIR.half, run: STAIR.deep * STAIR.steps, foot: 0, rise, steps: STAIR.steps });
 /** The person sets out from 0,0 towards -z. `size` metres across, cut into `across` by `along` pieces. */
-const GROUNDS: Record<string, { height: (tan: number) => HeightAt; size: number; across: number; along: number }> = {
+const GROUNDS: Record<string, { height: (tan: number) => HeightAt; size: number; across: number; along: number; flight?: Flight }> = {
   flat: { height: () => () => 0, size: 400, across: 1, along: 1 },
   up: { height: (tan) => (_x, z) => -z * tan, size: 400, across: 1, along: 1 },
   down: { height: (tan) => (_x, z) => z * tan, size: 400, across: 1, along: 1 },
   across: { height: (tan) => (x) => x * tan, size: 400, across: 1, along: 1 },
-  stairsup: { height: () => (_x, z) => stair(-z), size: 64, across: 1, along: 3200 },
-  stairsdown: { height: () => (_x, z) => -stair(-z), size: 64, across: 1, along: 3200 },
+  stairsup: { height: () => (_x, z) => Math.max(0, -z) * STAIR.slope, size: 64, across: 1, along: 2, flight: flight(STAIRS_RISE) },
+  stairsdown: { height: () => (_x, z) => Math.min(0, z) * STAIR.slope, size: 64, across: 1, along: 2, flight: flight(-STAIRS_RISE) },
   bumps: { height: () => (x, z) => 0.12 * Math.sin(z * 2.1) + 0.08 * Math.sin(x * 3 + z), size: 64, across: 320, along: 320 },
 };
 const EDGE_M = 8;
+const TREAD_M = 0.04;
 
 const DEFAULTS = {
   /** Held keys by simulation step: `0:W,60:` presses W at the start and lets go after a second. */
@@ -61,6 +64,8 @@ const CASES: Record<string, Partial<Ask>> = {
   runup: { ground: "up", keys: "0:W+Shift", every: "3" },
   rundown: { ground: "down", keys: "0:W+Shift", every: "3" },
   stand: { ground: "up", keys: "", every: "30" },
+  stairsup: { ground: "stairsup", every: "3" },
+  stairsdown: { ground: "stairsdown", every: "3" },
 };
 
 const KEYS: Record<string, (i: SimInput) => void> = {
@@ -123,12 +128,13 @@ function readKeys(text: string): Map<number, string[]> {
   return script;
 }
 
-function worldOn(heightAt: HeightAt, onRoad: boolean): SimWorld {
+function worldOn(heightAt: HeightAt, onRoad: boolean, stairs: boolean): SimWorld {
   const e = 0.3;
   return {
     features: { lifts: [], pistes: [], buildings: [], roads: [], venues: [], spawns: [] },
     heightAt,
     normalAt(x, z, out) {
+      if (stairs) return Object.assign(out, { x: 0, y: 1, z: 0 });
       const nx = (heightAt(x - e, z) - heightAt(x + e, z)) / (2 * e);
       const nz = (heightAt(x, z - e) - heightAt(x, z + e)) / (2 * e);
       const l = Math.hypot(nx, 1, nz);
@@ -146,6 +152,18 @@ function worldOn(heightAt: HeightAt, onRoad: boolean): SimWorld {
 
 const MARK = { every: 0.5, half: 3, wide: 0.03, pieces: 12, seen: 5 };
 const MARK_CORNERS = MARK.pieces * 6;
+
+/** The steps of the game's stairs, which people climb along the slope through the middle of every step. */
+function stairsOf(f: Flight) {
+  const boards = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(f.half * 2, TREAD_M, f.run / f.steps + 0.03),
+    new THREE.MeshLambertMaterial({ color: 0xc9d2da }),
+    f.steps,
+  );
+  const at = new THREE.Matrix4();
+  for (let i = 0; i < f.steps; i++) boards.setMatrixAt(i, at.makeTranslation(0, (f.rise * i) / f.steps - TREAD_M / 2, (-f.run * i) / f.steps));
+  return { root: new THREE.Group().add(boards), markNear: () => {} };
+}
 
 /** Snow with a mark across it every half metre, which shows a sliding foot. */
 function groundOf(name: string, heightAt: HeightAt) {
@@ -202,7 +220,7 @@ function film(query: string) {
   const dist = numberOf(ask, "dist", 1, 100);
   const script = readKeys(ask.keys);
   const heightAt = GROUNDS[ask.ground].height(Math.tan((numberOf(ask, "deg", 0, 60) * Math.PI) / 180));
-  const world = worldOn(heightAt, numberOf(ask, "road", 0, 1) === 1);
+  const world = worldOn(heightAt, numberOf(ask, "road", 0, 1) === 1, !!GROUNDS[ask.ground].flight);
 
   let clock = 100;
   holdStill(clock);
@@ -215,8 +233,10 @@ function film(query: string) {
   s.stats.hasSkis = numberOf(ask, "skis", 0, 1) === 1;
   s.stats.intox = numberOf(ask, "drunk", 0, 100);
   const avatar = new Avatar();
-  avatar.heightAt = heightAt;
-  const ground = groundOf(ask.ground, heightAt);
+  const stairs = GROUNDS[ask.ground].flight;
+  avatar.heightAt = stairs ? () => 0 : heightAt;
+  if (stairs) avatar.flightAt = () => stairs;
+  const ground = stairs ? stairsOf(stairs) : groundOf(ask.ground, heightAt);
   scene.add(ground.root, avatar.root);
   wx.now = NOON * 60;
   sky.setTimeOfDay(NOON);

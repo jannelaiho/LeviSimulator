@@ -1,4 +1,5 @@
 import { CK, type ClimbShape, STAIR_ID, type TopGrid } from "../sim/climbShape";
+import { type Flight, stepsIn } from "../npc/body/steps";
 import { LADDER, type LadderPlan, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
 
 const KNEE = 0.45;
@@ -9,6 +10,9 @@ const CELL = 8;
 const APPROACH = 1;
 const PLAIN_IN = 0.6;
 const REACH = 3;
+/** Somebody this close to either end of a flight already has a foot on it. */
+const ONTO = 0.6;
+const FLIGHT_NEAR = 0.35;
 /** fields per layered box: x, z, c, s, hw, hd, y0, y1, k (y0 / y1 at its centre, k: their rise per metre along it) */
 const LB = 9;
 const FB = 6;
@@ -19,6 +23,8 @@ export class RoofSolids {
   private readonly layers: number[] = [];
   private readonly feet: number[] = [];
   readonly shapes: ClimbShape[] = [];
+  readonly flights: Flight[] = [];
+  private readonly flightCells = new Map<number, number[]>();
   readonly outlines: [number, number][][] = [];
   readonly approaches: number[] = [];
   private readonly cells = new Map<number, number[]>();
@@ -112,6 +118,22 @@ export class RoofSolids {
     return n;
   }
 
+  /** The flight under somebody's feet, or the one they step onto from its landing. */
+  flightAt(x: number, y: number, z: number): Flight | null {
+    const l = this.flightCells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
+    if (!l) return null;
+    for (let j = 0; j < l.length; j++) {
+      const f = this.flights[l[j]];
+      const rx = x - f.x,
+        rz = z - f.z;
+      const at = rx * f.ux + rz * f.uz;
+      if (at < -ONTO || at > f.run + ONTO || Math.abs(rx * f.uz - rz * f.ux) > f.half) continue;
+      const share = Math.max(0, Math.min(1, at / f.run));
+      if (Math.abs(y - f.foot - f.rise * share) < FLIGHT_NEAR) return f;
+    }
+    return null;
+  }
+
   private stairs(a: StairPlan): void {
     const W = a.lane,
       D = a.land,
@@ -130,6 +152,16 @@ export class RoofSolids {
       const rD = yD - a.foot,
         rE = yE - a.foot;
       this.shape(a, D + L / 2, (d0 + d1) / 2, L / 2, W / 2, CK.stair, mid, { nx: 2, nz: 2, gx: W / 2, gz: L / 2, h: new Float32Array([rD, rD, rE, rE]) });
+      const [fx, fz] = toWorld(a, D, (d0 + d1) / 2);
+      this.flights.push({ x: fx, z: fz, ux: a.ux, uz: a.uz, half: W / 2, run: L, foot: yD, rise: yE - yD, steps: stepsIn(a.rise) });
+      file(
+        this.flightCells,
+        this.flights.length - 1,
+        Math.min(fx, fx + a.ux * L),
+        Math.min(fz, fz + a.uz * L),
+        Math.max(fx, fx + a.ux * L),
+        Math.max(fz, fz + a.uz * L),
+      );
       for (const d of [d0, d1]) this.rail(a, D, d, D + L, d, mid - RAIL_SKIRT, mid + STAIR.rail, slope);
       this.slab(a, D + L / 2, (d0 + d1) / 2, L / 2, W / 2, mid - 0.25, mid - 0.02, slope);
       const y = H(k + 1);

@@ -167,7 +167,7 @@ function swim(s: SimState, sw: SwimState, inp: SimInput, w: SimWorld, dt: number
       s,
       pick(s, [
         "Alternate A / D to claw at the ice edge.",
-        "Every Finn has ice claws round their neck. You have a lanyard from the bar.",
+        "Ice claws would help now. You have a lanyard from the bar.",
         "Get flat, claw forward. A / D, A / D!",
       ]),
       "bad",
@@ -495,7 +495,7 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
       z,
       1.5 + rand(s) * 0.5,
       false,
-      pick(s, ["CRACK! Lapland swallows you whole.", "SPLOOSH. A free avanto. Nobody is impressed.", "The water is so cold it feels hot. That's bad."]),
+      pick(s, ["CRACK! The ice swallows you whole.", "SPLOOSH. A free avanto. Nobody is impressed.", "The water is so cold it feels hot. That's bad."]),
     );
   }
 }

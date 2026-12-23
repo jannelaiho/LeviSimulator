@@ -3,6 +3,7 @@ import { wx } from "../weather/state";
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, NUMERIC_POSE_KEYS, type BlendPose, type Look, type Pose } from "../npc/rig";
 import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "../npc/skeleton";
+import { STEP_KEYS } from "../player/poseKeys";
 import { benchLegs, SEAT_FRONT, SEAT_HIP } from "../player/sit";
 import { SEAT_H_MAX } from "../world/seats";
 import { clearHeld } from "../hands/pose";
@@ -318,11 +319,7 @@ interface CrowdWalk {
 }
 
 const ROLE_LINES: Record<string, string[]> = {
-  bartender: [
-    "\"Another one? I'm not judging. I'm counting.\"",
-    '"We have three beers: cold, colder and Lapin Kultsi."',
-    '"Tip? In Finland the tip is silence."',
-  ],
+  bartender: ["\"Another one? I'm not judging. I'm counting.\"", '"We have three beers: cold, colder and Lapin Kultsi."'],
   regular: [
     '"I\'ve been on this stool since 1987."',
     '"Skiing? No. I come here for the après. Twenty years."',
@@ -334,8 +331,8 @@ const ROLE_LINES: Record<string, string[]> = {
     '"Dance in ski boots, they said. It\'ll be fun, they said."',
     '"I lost my friends three songs ago. You\'re my friend now."',
   ],
-  local: ["*silent Finnish nod*", '"You call this winter? Spring is coming."', '"Tourists. They wear six layers."'],
-  patron: ['"The reindeer stew is incredible. Sorry, Rudolph."', '"Is it night? It\'s always night."', '"Mm." (Finnish for a long conversation.)'],
+  local: ['"You call this winter? Spring is coming."', '"Tourists. They wear six layers."'],
+  patron: ['"The reindeer stew is incredible. Sorry, Rudolph."', '"Is it night? It\'s always night."'],
   singer: ['"♪ It\'s the final countdooown ♪"', '"Next song: a Finnish tango. Nobody will survive."'],
   clubber: ['"WHAT?"', '"Have you seen my glove? It\'s the left one. And the right one."', "\"The DJ is my cousin's ex-boyfriend's dentist.\""],
   DJ: ['"Requests? Sure. *continues playing the same beat*"', '"This next one goes out to the people still wearing ski boots."'],
@@ -357,8 +354,8 @@ const ROLE_LINES: Record<string, string[]> = {
   barista: ['"Oat milk? We have reindeer milk. Kidding. Probably."'],
   "hungry skier": ['"I would fight a bear for a burger right now."'],
   receptionist: ['"Checkout is at 11. Your dignity checked out yesterday."'],
-  "hotel guest": ['"The sauna on our floor is broken. I\'m suing Finland."', '"Have you seen the northern lights? I\'ve seen a postcard."'],
-  "sauna-goer": ['"More löyly. MORE."', '"In Finland we discuss nothing in the sauna. It is perfect."', '"Are you going in the avanto? Coward."'],
+  "hotel guest": ['"The sauna on our floor is broken. I want half my money back."', '"Have you seen the northern lights? I\'ve seen a postcard."'],
+  "sauna-goer": ['"More löyly. MORE."', '"Are you going in the avanto? Coward."'],
   [BENCH_BUILDER]: [
     '"Thirty winters, and the benches are like new."',
     '"Alder stays cool. Pine burns you. Everybody learns it once."',
@@ -383,7 +380,7 @@ const ROLE_LINES: Record<string, string[]> = {
   ],
   "coat check": ['"€3. Number 666. Nobody finds anything here after 2 a.m."', '"Is that a jacket or a sleeping bag? Either way, €3."'],
   "lobby bartender": [
-    '"A lakka by the fire? Finnish grandparents drink it. They live to 100."',
+    '"A lakka by the fire? My grandmother has one every night. She is 100."',
     '"The fireplace is real. The bear by the lift is also real. Was."',
   ],
   "apres:bartender": [
@@ -397,7 +394,7 @@ const ROLE_LINES: Record<string, string[]> = {
     '"Darts are in the back. Kalevi has been winning since 1998."',
     '"The stout pairs well with silence."',
   ],
-  "pub:local": ["*raises his stout one centimetre. That's a full Finnish welcome.*", "\"Pub quiz on Thursday. The answer is always 'the same president'.\""],
+  "pub:local": ["*raises his stout one centimetre.*", "\"Pub quiz on Thursday. The answer is always 'the same president'.\""],
   "pub:regular": ['"This booth has my shape in it."', '"Try the Kaamos IPA. It tastes like the dark."'],
   "karaoke:bartender": [
     '"I\'ve heard the song from the ship film 14 times tonight. My heart will not."',
@@ -431,7 +428,7 @@ const ROLE_LINES: Record<string, string[]> = {
   ],
   "lodge:dancer": ['"HUMPPA! HOUSE! HUMPPA-HOUSE!"', '"Dancing on the bench is allowed. Falling off it is tradition."'],
   "lodge:bartender": ["\"Bell's for rounds. Ring it by accident and you're still paying.\"", '"Tuolihissi: like a chairlift with a blanket."'],
-  "lodge:DJ": ['"Best booth in Lapland. It even sways when the bass hits."', '"Cabin number seven. Lifted me up in 1987, been here ever since."'],
+  "lodge:DJ": ['"Best booth on the fell. It even sways when the bass hits."', '"Cabin number seven. Lifted me up in 1987, been here ever since."'],
   "lodge:ice bartender": ['"The glasses are ice, the bar is ice, I am mostly ice."', '"The luge shot: kossu down a slide of ice. Open wide."'],
   "club:bartender": ['"WHAT? VODKA-PATTERI? OK!"', '"THE GREEN LASERS ARE NEW! THE CEILING IS NOT!"'],
   "lappish:waiter": [
@@ -448,7 +445,7 @@ const ROLE_LINES: Record<string, string[]> = {
   "fastfood:waiter": ["\"Number 47! Anyone? It's a pizza with reindeer, it won't wait.\"", '"Sit anywhere. The booth with the ski pole stuck in it is taken."'],
   "fastfood:hungry skier": ['"I need a kebab the size of a snowmobile."', '"Is it breakfast or dinner? Yes."'],
   "kiosk:chef": ['"Atomi is two sausages inside a meat pie. Science."', '"Coffee\'s been on since Tuesday."'],
-  "kiosk:waiter": ['"Pump number? No? Just the slot machine then."', '"Motor oil and salmiakki. A complete Lapland breakfast."'],
+  "kiosk:waiter": ['"Pump number? No? Just the slot machine then."', '"Motor oil and salmiakki. Breakfast, then."'],
   "kiosk:local": ['"This machine owes me €4,000. I\'m just collecting."', "*stares at the slot machine like it insulted his mother*"],
   "cafe:barista": ['"The korvapuusti is fresh. You can tell by the queue."', '"Refills are free. We\'ll judge silently from the fourth."'],
 };
@@ -465,7 +462,7 @@ const WALK_V = 1.3,
   /** seconds between two people in the doorway */
   DOOR_GAP_S = 0.9;
 /** A code, a switch or a sum that belongs to its own pose: these do not blend. */
-const UNBLENDED = new Set<string>(["held", "heldTilt", "expr", "cig", "cigPuff", "rest", "restArms"]);
+const UNBLENDED = new Set<string>(["held", "heldTilt", "expr", "cig", "cigPuff", "rest", "restArms", ...STEP_KEYS]);
 const BLENDED = NUMERIC_POSE_KEYS.filter((k) => !UNBLENDED.has(k));
 /** How much of the way to its new pose a player's body goes in a frame. */
 export const POSE_EASE = 0.35;
@@ -1100,7 +1097,7 @@ export class InteriorLife {
   /** The guest whose place this is looks at the player and answers. */
   heed(x: number, z: number): void {
     for (const n of this.active) {
-      if (n.x !== x || n.z !== z) continue;
+      if (n.x !== x || n.z !== z || !TALKING.has(n.spot.act)) continue;
       if (n.heedT === -Infinity) this.keepPose(n, this.lastT);
       n.heedT = this.lastT + HEED_S;
     }

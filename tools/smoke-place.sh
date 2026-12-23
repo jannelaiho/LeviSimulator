@@ -21,7 +21,7 @@ cleanup() {
   rm -rf "$tmp"
 }
 trap cleanup EXIT
-npx vite build --outDir "$tmp/dist" --emptyOutDir
+npx vite build --bypass-lock --outDir "$tmp/dist" --emptyOutDir
 trap 'exit 130' INT
 trap 'exit 143' TERM
 node wranglerPlace.mjs dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 --assets "$tmp/dist" &

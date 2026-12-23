@@ -246,6 +246,10 @@ const shoot = (p, kind, dmg = 6) => {
 {
   const { room, lead, friend } = together();
   check(hunters(friend).length >= 2, "a friend can talk to the hunters another player walks with");
+  check(
+    hunters(friend).every((b) => b.gait && b.look && b.gaitUnit === 1),
+    "people from another player's game bring the gait their footprints follow",
+  );
   check(hunters(lead).length === 0, "the leader has no copies of their own hunters");
   const copies = [...friend.share.copies.values()].filter((c) => c.kind === m.NPC_KIND.hunter);
   const guns = copies.map((c) => m.weaponFromBits(c.r.cur.flags)).filter((w) => w.id === "rifle");

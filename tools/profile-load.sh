@@ -10,5 +10,5 @@ set -eu
 cd "$(dirname "$0")/../game"
 dist=$(mktemp -d "${TMPDIR:-/tmp}/levi-profile-load.XXXXXX")
 trap 'rm -rf "$dist"' EXIT
-npx vite build --minify false --outDir "$dist" --emptyOutDir >/dev/null
+npx vite build --bypass-lock --minify false --outDir "$dist" --emptyOutDir >/dev/null
 sh tests/e2e/gate.sh node tests/e2e/profile-load.mjs "$dist" "$@"

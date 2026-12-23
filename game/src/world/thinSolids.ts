@@ -145,9 +145,9 @@ export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[
   }
   return n;
 }
-function dynPush(thrown: boolean, from = 0, to = dynLists.length): void {
+function dynPush(thrown: boolean): void {
   const withHeights = Number.isFinite(pv[3]);
-  for (let di = from; di < to; di++) {
+  for (let di = 0; di < dynLists.length; di++) {
     const l = dynLists[di];
     const hs = withHeights ? dynHeights[di] : undefined;
     const tops = thrown && withHeights ? dynTops[di] : undefined;
@@ -218,17 +218,9 @@ export function collideDyn(pos: { x: number; z: number }, r: number, feetY?: num
   return true;
 }
 
-export function touchesSolidOf(owner: string, x: number, z: number, r: number): boolean {
-  const di = dynOwners.indexOf(owner);
-  if (di < 0) return false;
-  pv[0] = x;
-  pv[1] = z;
-  pv[2] = r;
-  pv[3] = NaN;
-  pv[4] = 0;
-  phit = false;
-  dynPush(false, di, di + 1);
-  return phit;
+/** The list `owner` has up now: another array whenever it puts up something else. */
+export function solidsOf(owner: string): readonly number[] | undefined {
+  return dynLists[dynOwners.indexOf(owner)];
 }
 const trunkCb = (tx: number, tz: number, tr: number): void => {
   const dx = pv[0] - tx,

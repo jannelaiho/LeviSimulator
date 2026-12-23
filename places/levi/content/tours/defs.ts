@@ -79,7 +79,6 @@ export const DOGS = ["Räyh", "Möly", "Pulla", "Kossu", "Nakki", "Sisu"];
 export const HERDER_LINES = [
   "This is Tauno. He is the fastest reindeer on the farm. That is not saying much.",
   "People ask if reindeer can fly. Only once. Off the trailer. He was fine.",
-  "In Lapland there are more reindeer than people. The reindeer are better company.",
   "We count them every autumn. They also count us. Nobody shares the numbers.",
   "Tauno knows the way. If I fall asleep, do not wake me. Wake him.",
   "Lichen grows one centimetre a year. He eats a year in one bite. He is not sorry.",
@@ -102,7 +101,7 @@ export const GUIDE_OVERTAKE = [
 export const GUIDE_OFF = ["The trail is where the sticks are. You are where the sticks are not.", "Back in line, please. The forest bills by the tree."];
 export const GUIDE_SLOW = ["I can wait. I am paid by the hour.", "Thumb. Throttle. The right one.", "We are losing daylight. Joke. There is no daylight."];
 export const GUIDE_CLOSE = ["Not so close. My brake lights are decorative."];
-export const GUIDE_BREAK = "Sausage break. The fire is lit, the makkara is in the box. Ten minutes. Finnish minutes.";
+export const GUIDE_BREAK = "Sausage break. The fire is lit, the makkara is in the box. Ten minutes.";
 export const GUIDE_GO = "Helmets on. Same order back. You were behind me, in case you forgot.";
 export const GUIDE_KILL = "Jorma presses a button on his key ring. Your engine dies. Tour over, no refund.";
 

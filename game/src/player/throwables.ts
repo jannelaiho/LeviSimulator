@@ -801,7 +801,7 @@ export class ThrowGlue {
     if (s.interior && (THROW[k].mass >= 1.5 || THROW[k].breaks === "glass")) this.o.interiors.fight.thrownIn();
     if (!this.hinted && THROW[k].big) {
       this.hinted = true;
-      if (!s.interior) this.o.toast("The Highland Games, Lapland edition.", "drunk");
+      if (!s.interior) this.o.toast("This is not the Highland Games.", "drunk");
     }
   }
 

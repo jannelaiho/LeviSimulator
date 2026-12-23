@@ -23,7 +23,7 @@ export function takenUnder(L: LootState | undefined, key: string): readonly numb
   return NONE;
 }
 
-const FOOD_LINES = ["Your knees stop shaking.", "You feel 12% more Finnish.", "Somewhere, a grandmother approves.", "Sisu restored."];
+const FOOD_LINES = ["Your knees stop shaking.", "Somewhere, a grandmother approves."];
 
 function heal(s: SimState, amount: number): void {
   const b = brawlState(s);

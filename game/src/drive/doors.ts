@@ -190,6 +190,11 @@ export class DoorSet {
     for (let i = 0; i < this.asked.length; i++) this.asked[i] = 0;
   }
 
+  get shut(): boolean {
+    for (const a of this.asked) if (a > 0.01) return false;
+    return this.which === 0;
+  }
+
   private fit(which: number, body: THREE.Object3D, paint: THREE.Material): void {
     this.which = which;
     this.group?.removeFromParent();

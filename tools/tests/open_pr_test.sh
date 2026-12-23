@@ -30,7 +30,11 @@ case "$*" in
   'api repos/o/r/pulls -f title='*) for a; do case $a in body=@*) cp "${a#body=@}" "$POSTED" ;; esac; done; echo created ;;
   'api -X PATCH repos/o/r/pulls/5 '*) for a; do case $a in body=@*) cp "${a#body=@}" "$POSTED" ;; esac; done; echo updated ;;
   'api --paginate --slurp repos/o/r/pulls?state=open&base=main&per_page=100')
-    jq -n '[[{number: 6, title: "fix: other", head: {ref: "other", repo: {full_name: "o/r"}}}]]' ;;
+    jq -n '[[{number: 6, title: "fix: other", head: {ref: "other", repo: {full_name: "o/r"}}, updated_at: (now | todate)},
+      {number: 5, title: "mine", head: {ref: "feature", repo: {full_name: "o/r"}}, updated_at: (now | todate)}]]' ;;
+  'api --paginate --slurp repos/o/r/pulls/5/reviews?per_page=100') echo '[[]]' ;;
+  'api --paginate --slurp repos/o/r/pulls/6/reviews?per_page=100')
+    echo '[[{"submitted_at": "2026-12-22T10:00:00Z", "author_association": "OWNER", "body": "Verdict: no blocking findings"}]]' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
@@ -212,11 +216,35 @@ git -C "$REMOTE" update-ref refs/pull/6/head "$(git rev-parse HEAD)"
 printf 'more\n' >>file.txt && g commit -qam 'fix: more'
 run 0 --no-rebase
 grep -Fq 'pull request 6 (fix: other) also changes: ' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL the other pull request is not named' >&2; exit 1; }
+! grep -Fq 'warning' "$tmp/out"
 run 0 --no-rebase
 ! grep -Fq 'also changes' "$tmp/out"
+
+# A reviewed pull request that conflicts is named without failing, from a folder below the root and through a relative path too;
+# also when the branch was pushed by hand before it is opened, and not when the run only took main in.
+g checkout -q -b theirs origin/main
+printf 'theirs\n' >file.txt && g commit -qam 'fix: theirs'
+git -C "$REMOTE" fetch -q "$tmp/work" theirs && git -C "$REMOTE" update-ref refs/pull/6/head FETCH_HEAD
+g checkout -q feature
+mkdir -p game/src/art && printf 'x\n' >game/src/art/sky.ts && g add game && g commit -qm 'feat: sky'
+ln -s "$root/tools" "$tmp/tools-link"
+(cd game && ../../tools-link/open-pr.sh --confirm --repo o/r --no-rebase) >"$tmp/out" 2>&1 || { cat "$tmp/out" >&2; echo 'FAIL from a folder below the root' >&2; exit 1; }
+early() {
+  for text in 'pull request 6 (fix: other) also changes: file.txt' 'pull/6 goes first' 'settle this before the review' "game/src/art/sky.ts can change an art style's shaders"; do
+    grep -Fq "$text" "$tmp/out" || { cat "$tmp/out" >&2; echo "FAIL not said: $text" >&2; exit 1; }
+  done
+}
+early
+printf '%s\n' 'Text.' >"$tmp/body.md"
+EXISTING= run 0 --no-rebase --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
+early
+(cd "$tmp/other" && printf 'z\n' >third.txt && g add third.txt && g commit -qm 'chore: third' && g push -q -f origin HEAD:main)
+run 0 --merge-main
+[[ -f third.txt ]] && ! grep -Eq 'goes first|also changes|shaders' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL taking main in repeats the warnings' >&2; exit 1; }
 git -C "$REMOTE" update-ref -d refs/pull/6/head
 printf 'more\n' >>file.txt && g commit -qam 'fix: still more'
 run 0 --no-rebase
 grep -Fq 'could not tell which open pull requests change the same files' "$tmp/out"
+grep -Fq 'could not tell whether another pull request goes first' "$tmp/out"
 
 printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, never drops a remote commit and refuses agent commits and leftover conflict markers'

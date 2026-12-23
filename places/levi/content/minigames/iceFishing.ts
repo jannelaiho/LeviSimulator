@@ -13,6 +13,7 @@ import { biteMul } from "../../../../game/src/sim/progress";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../../../../game/src/world/spots";
 import { setThinSolids } from "../../../../game/src/world/thinSolids";
 import { prefs } from "../../../../game/src/ui/prefs";
+import { EASIER, ease } from "../../../../game/src/comfort/timing";
 import { onTouch } from "../../../../game/src/ui/touchTexts";
 import { newFight, stepFight } from "./lineFight";
 
@@ -48,6 +49,7 @@ interface Hooked {
   kg: number;
   junk: string | null;
   giant?: boolean;
+  relaxed?: boolean;
 }
 
 const CROWD = 7;
@@ -701,8 +703,8 @@ export class IceFishing implements Minigame {
     const err = Math.min(ph, BEAT - ph);
     this.hopT = 0;
     this.lastJig = now;
-    if (err < BEAT_WIN) {
-      this.attraction = Math.min(100, this.attraction + (err < 0.06 ? 11 : 7));
+    if (err < BEAT_WIN * ease()) {
+      this.attraction = Math.min(100, this.attraction + (err < 0.06 * ease() ? 11 : 7));
       this.jigOk = 1;
       audio.play("click", null, { bus: "ui", gain: 0.5, pitch: 1.4 } as never);
     } else {
@@ -722,6 +724,7 @@ export class IceFishing implements Minigame {
     if (this.giantOdds > 0 && Math.random() < this.giantOdds) {
       this.hooked = { sp: "hauki", kg: this.giantKg(), junk: null, giant: true };
     }
+    this.hooked.relaxed = prefs.relaxed;
     this.phase = "reel";
     this.fight = newFight(this.depth);
     this.reeling = false;
@@ -759,7 +762,7 @@ export class IceFishing implements Minigame {
     const prev = s.minigames?.best[h.sp] ?? 0;
     this.pb = h.kg > prev;
     this.lastFish = h;
-    this.c.commands.push({ type: "minigame", cmd: { a: "catch", sp: h.sp, kg: h.kg } });
+    this.c.commands.push({ type: "minigame", cmd: { a: "catch", sp: h.sp, kg: h.kg, relaxed: h.relaxed } });
     if (this.hole) this.share?.caught(this.hole.x, this.hole.z, h.sp, h.kg);
     this.phase = "show";
     this.showT = 2.6;
@@ -887,7 +890,7 @@ export class IceFishing implements Minigame {
           } else {
             this.forceBiteNext = false;
             this.phase = "bite";
-            this.biteT = 0.62 * biteMul(this.c.getState());
+            this.biteT = 0.62 * ease() * biteMul(this.c.getState());
             audio.play("toast", null, { bus: "ui", gain: 0.6, variant: 1 } as never);
           }
         }
@@ -904,7 +907,7 @@ export class IceFishing implements Minigame {
         break;
       case "reel": {
         const h = this.hooked!;
-        const end = stepFight(this.fight, h.kg, this.reeling, dt);
+        const end = stepFight(this.fight, h.kg, this.reeling, dt / (h.relaxed ? EASIER : 1));
         if (end === "snapped") return this.lost(`SNAP! The line breaks. Something ${h.kg > 3 ? "huge" : "angry"} swims off with your jig.`);
         if (end === "slack") return this.lost("Slack line — the fish spits the hook out.");
         if (end === "landed") this.landed();
@@ -1140,7 +1143,7 @@ export class IceFishing implements Minigame {
     const ph = ((((now - this.beat0) % BEAT) + BEAT) % BEAT) / BEAT;
     g.fillStyle = "#1a2638";
     g.fillRect(rx, 18, rw, 14);
-    const zw = (BEAT_WIN / BEAT) * rw;
+    const zw = ((BEAT_WIN * ease()) / BEAT) * rw;
     g.fillStyle = "rgba(125,255,106,0.45)";
     g.fillRect(rx + rw - zw, 18, zw, 14);
     g.fillRect(rx, 18, zw, 14);

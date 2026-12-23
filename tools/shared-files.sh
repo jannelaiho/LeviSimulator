@@ -34,6 +34,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 [ -n "$repo" ] || repo=$(sh "$(dirname "$0")/role.sh" --print-repo) || exit $?
+cd "$(git rev-parse --show-toplevel)"
 branch=$(git branch --show-current)
 
 pulls=$(gh_list "repos/$repo/pulls?state=open&base=main&per_page=100") || exit $?

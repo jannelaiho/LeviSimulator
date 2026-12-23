@@ -252,7 +252,7 @@ export class SkiStashView {
     this.resendT -= dt;
     if (online && (sig !== this.sentSig || (st && this.resendT <= 0))) {
       const ok = st
-        ? net.sendQuest("mark", QID, [
+        ? net.sendCatchUp("mark", QID, [
             Math.round(st.x * 100),
             Math.round(st.z * 100),
             Math.round(((((st.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2)) * 4096) % 4096,
@@ -260,7 +260,7 @@ export class SkiStashView {
             colorOf(st),
             board ? 1 : 0,
           ])
-        : net.sendQuest("leave", QID, []);
+        : net.sendCatchUp("leave", QID, []);
       if (ok) {
         this.sentSig = sig;
         this.resendT = STASH_RESEND_S;

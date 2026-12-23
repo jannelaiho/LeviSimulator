@@ -37,4 +37,11 @@ st.step = "done";
 check(!m.active(st) && !m.canOpenBasket(st, true), "done offers nothing");
 check(m.inRoomBox(10, 0, 10) && !m.inRoomBox(14, 0, 10) && !m.inRoomBox(10, 3, 10), "the room box");
 check(m.LINES.ski(true) !== m.LINES.ski(false), "the walk-down line depends on having skis");
+const huts = [
+  { x: 0, z: 0, name: "village" },
+  { x: 920, z: 0, name: "far" },
+  { x: 1023, z: 0, name: "top" },
+];
+check(m.hutNear(huts, 1000, 0)?.name === "top", "a player who lands without skis is sent to the nearest hut");
+check(m.hutNear(huts, 400, 0) === null, "but not to one a long walk away");
 if (failures) process.exit(1);

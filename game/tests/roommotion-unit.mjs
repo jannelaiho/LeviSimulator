@@ -9,7 +9,8 @@ const out = await buildArt({
 export { makeLayout, makeCollider } from "./src/interiors/layout.ts";
 export { InteriorLife } from "./src/interiors/life.ts";
 export { buildInterior } from "./src/interiors/build.ts";
-export { NUMERIC_POSE_KEYS } from "./src/npc/rig.ts";
+export { staffAside, staffPose } from "./src/interiors/staff.ts";
+export { newPose, NUMERIC_POSE_KEYS } from "./src/npc/rig.ts";
 export * as THREE from "three";`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
@@ -28,6 +29,7 @@ const TURN = 0.5;
 /** Codes and sums, not angles. */
 const NOT_ANGLES = new Set(["expr", "held", "heldTilt", "rest", "restArms", "cig", "cigPuff"]);
 const ANGLES = M.NUMERIC_POSE_KEYS.filter((k) => !NOT_ANGLES.has(k));
+const atWork = M.newPose();
 const who = (n) => `${n.spot.role} at ${n.spot.x.toFixed(1)}, ${n.spot.z.toFixed(1)}`;
 
 function evening({ id, kind, name }, from, to) {
@@ -42,7 +44,8 @@ function evening({ id, kind, name }, from, to) {
   const leaps = new Set(),
     snaps = new Set(),
     inside = new Set(),
-    crowded = new Set();
+    crowded = new Set(),
+    idle = new Set();
   let walked = 0;
   for (let f = 0; f < 50 * FPS; f++) {
     const t = 40 + f / FPS;
@@ -65,6 +68,14 @@ function evening({ id, kind, name }, from, to) {
     }
     if (f % 30) continue;
     const still = drawn.filter((n) => !n.walk && n.spot.seat === undefined && t - n.wasT > 1);
+    for (const n of still) {
+      if (n.spot.act !== "staff") continue;
+      M.staffPose(atWork, t, n.seed, n.station);
+      const [sin, cos] = [Math.sin(n.spot.yaw), Math.cos(n.spot.yaw)];
+      const x = n.spot.x + cos * M.staffAside() - sin * n.station.ahead,
+        z = n.spot.z - sin * M.staffAside() - cos * n.station.ahead;
+      if (Math.hypot(n.dx - x, n.dz - z) > 0.01 || Math.abs(n.pose.shR - atWork.shR) > 0.01) idle.add(who(n));
+    }
     for (const [i, a] of still.entries())
       for (const b of still.slice(i + 1))
         if (Math.abs(a.dy - b.dy) < 0.5 && Math.hypot(a.dx - b.dx, a.dz - b.dz) < 0.34) crowded.add(`${who(a)} and ${who(b)}`);
@@ -72,6 +83,7 @@ function evening({ id, kind, name }, from, to) {
   ok(!leaps.size, `${name}: nobody leaps from one frame to the next (${[...leaps].slice(0, 4).join("; ")})`);
   ok(!snaps.size, `${name}: nobody snaps into another pose (${[...snaps].slice(0, 4).join("; ")})`);
   ok(!inside.size, `${name}: staff stay out of the furniture (${[...inside].join("; ")})`);
+  ok(!idle.size, `${name}: staff are at their work (${[...idle].join("; ")})`);
   ok(!crowded.size, `${name}: nobody stands inside somebody else (${[...crowded].slice(0, 4).join("; ")})`);
   return walked;
 }
@@ -135,7 +147,7 @@ ok(walked > 0, "people came and went while this was watched");
     out = 0;
   for (let t = 40; t < 100; t += 0.1) {
     life.update(t, 0);
-    if (Math.sin(t * 0.3 + tender.seed) >= 0) continue;
+    if (tender.pose.held) continue;
     idle++;
     if (tender.pose.elbowR > 0.7) out++;
   }

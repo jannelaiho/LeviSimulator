@@ -1712,6 +1712,14 @@ export const HELD_TORCH = 100;
 /** The codes from 101 on belong to the loads of npc/loads.ts. */
 export const HELD_MIC = 121;
 export const HELD_STICKS = 122;
+export const HELD_CLOTH = 123;
+export const HELD_SPOON = 124;
+export const HELD_POLISH = 125;
+export const HELD_POUR = 126;
+const inBothHands = (code: number): boolean => code === HELD_STICKS || code === HELD_POLISH || code === HELD_POUR || !!LOADS[code]?.both;
+const BOTTLE_CODE = 4;
+const GLASS_TINT = new THREE.Color(0xdfe9ee);
+const CLOTH_WHITE = new THREE.Color(0xe9e6dc);
 const MIC_BLACK = new THREE.Color(0x1c1c20);
 const MIC_GREY = new THREE.Color(0x6a6d73);
 const STICK_WOOD = new THREE.Color(0xd9b27a);
@@ -2158,8 +2166,8 @@ export class CharacterBatch {
       this.put(PART.Cup, Xm, WHITE);
     }
     const hp = pose as HandPose;
-    if (hp.held && (!!hp.heldL === L || hp.held === HELD_STICKS || LOADS[hp.held]?.both))
-      this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0), hand);
+    if (hp.held && (!!hp.heldL === L || inBothHands(hp.held)))
+      this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (L && hp.held === HELD_POUR ? 0 : (hp.heldTilt ?? 0)), hand, L);
   }
 
   private addLegs(pose: Pose, look: Look, lk: number): void {
@@ -2241,19 +2249,37 @@ export class CharacterBatch {
   }
 
   private load(l: LoadLook, pitch: number, hand: number): void {
-    if (l.chest) loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
-    else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
-    for (const { size, at, turn, col } of l.pieces) {
+    for (const { size, at, turn, col, on } of l.pieces) {
+      if (on === "chest") loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
+      else if (on === "feet") Ym.copy(R);
+      else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
       loc(Xm, Ym, at[0], at[1], at[2], 0, turn, 0, "XYZ");
       Xm.scale(_s.set(size[0], size[1], size[2]));
       this.put(PART.Small, Xm, col);
     }
   }
 
-  private held(code: number, pitch: number, hand: number): void {
+  private cloth(pitch: number, hand: number): void {
+    loc(Xm, Em, 0, -hand - 0.075, -0.02, pitch, 0.4, 0, "XYZ");
+    Xm.scale(_s.set(0.13, 0.022, 0.15));
+    this.put(PART.Small, Xm, CLOTH_WHITE);
+  }
+
+  private emptyGlass(pitch: number, hand: number): void {
+    loc(Xm, Em, 0, -hand - 0.05, -0.04, pitch, 0, 0, "XYZ");
+    Xm.scale(_s.set(1.5, 1.7, 1.5));
+    this.put(PART.Shot, Xm, GLASS_TINT);
+  }
+
+  private held(code: number, pitch: number, hand: number, left: boolean): void {
     if (code === HELD_TORCH) return this.torch(pitch, hand);
     if (code === HELD_MIC) return this.mic(pitch, hand);
-    if (code === HELD_STICKS) return this.stick(hand);
+    if (code === HELD_STICKS || code === HELD_SPOON) return this.stick(hand);
+    if (code === HELD_POLISH || code === HELD_POUR) {
+      if (left) return this.emptyGlass(pitch, hand);
+      if (code === HELD_POUR) return this.held(BOTTLE_CODE, pitch, hand, false);
+    }
+    if (code === HELD_CLOTH || code === HELD_POLISH) return this.cloth(pitch, hand);
     if (LOADS[code]) return this.load(LOADS[code], pitch, hand);
     const h = HELD[code];
     if (!h) return;

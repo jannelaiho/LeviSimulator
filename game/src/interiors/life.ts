@@ -6,7 +6,9 @@ import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "../npc/skeleton";
 import { benchLegs, SEAT_FRONT, SEAT_HIP } from "../player/sit";
 import { SEAT_H_MAX } from "../world/seats";
 import { clearHeld } from "../hands/pose";
+import type { Settle } from "../player/settle";
 import { bandPose, DRUM_BACK, DRUM_SEAT, djPose, djStep, Guitar, singPose, stageLook } from "./band";
+import { type Station, staffAside, staffLook, staffPose, stationOf } from "./staff";
 import { roomBusy } from "../hands/timing";
 import { CROSSED, setArms } from "../npc/arms";
 import { angleTo, lookAside, speak, takePart } from "../npc/converse";
@@ -147,6 +149,7 @@ function builderLook(): Look {
 function guestLook(lay: InteriorLayout, spot: Spot, i: number, r: Rng): Look {
   const look = lookFor(r, spot.outfit);
   if (BAND_ROLES.has(spot.role) || spot.act === "dj") return stageLook(look);
+  if (spot.act === "staff" && spot.outfit !== "local") return staffLook(look, spot.role);
   if (spot.role === BENCH_BUILDER) return builderLook();
   return lay.kind === "sauna" && spot.outfit !== "staff" ? bareLook(look) : coatOff(lay, spot, i, look);
 }
@@ -279,9 +282,8 @@ interface Npc {
   dy?: number;
   dz?: number;
   walk?: CrowdWalk;
-  /** how far a member of staff steps to each side before something is in the way */
-  left: number;
-  right: number;
+  /** what a member of staff works at */
+  station: Station | null;
   /** where and how they were drawn when they last sat down, got up, set off or arrived */
   was: BlendPose;
   wasX: number;
@@ -461,9 +463,7 @@ const WALK_V = 1.3,
   WAVE_T = 0.9,
   SETTLE_S = 0.5,
   /** seconds between two people in the doorway */
-  DOOR_GAP_S = 0.9,
-  STAFF_STEP = 0.6,
-  STAFF_ROOM = 0.24;
+  DOOR_GAP_S = 0.9;
 /** A code, a switch or a sum that belongs to its own pose: these do not blend. */
 const UNBLENDED = new Set<string>(["held", "heldTilt", "expr", "cig", "cigPuff", "rest", "restArms"]);
 const BLENDED = NUMERIC_POSE_KEYS.filter((k) => !UNBLENDED.has(k));
@@ -474,14 +474,6 @@ type Moving = "still" | "waving" | "walking";
 const movingNow = (w: CrowdWalk | undefined, t: number): Moving => (!w ? "still" : w.out && t - w.t0 < WAVE_T ? "waving" : "walking");
 
 const doorTime = (w: CrowdWalk): number => (w.out ? w.t0 + WAVE_T + w.len / WALK_V : w.t0);
-
-function sideRoom(solids: InteriorLayout["solids"], s: Spot, way: number): number {
-  const blocked = (x: number, room: number) => solids.some((q) => x > q.x0 - room && x < q.x1 + room && s.z > q.z0 - room && s.z < q.z1 + room);
-  if (blocked(s.x, STAFF_ROOM)) return 0;
-  let d = 0;
-  while (d < STAFF_STEP && !blocked(s.x + way * (d + 0.05), STAFF_ROOM)) d += 0.05;
-  return Math.min(d, STAFF_STEP);
-}
 
 const ROOM_TOUCH = 0.5;
 export function roomGroups(rooms: readonly Rect[]): number[] {
@@ -594,8 +586,7 @@ export class InteriorLife {
       seed: i * 1.37 + r.next() * 10,
       pose: newPose(),
       style: spot.dance ?? r.int(3),
-      left: spot.act === "staff" ? sideRoom(lay.solids, spot, -1) : 0,
-      right: spot.act === "staff" ? sideRoom(lay.solids, spot, 1) : 0,
+      station: spot.act === "staff" ? stationOf(lay, spot) : null,
       was: newPose(),
       wasX: 0,
       wasY: 0,
@@ -992,19 +983,13 @@ export class InteriorLife {
             x += Math.cos(yaw) * danceSway() * n.look.scale;
             z -= Math.sin(yaw) * danceSway() * n.look.scale;
             break;
-          case "staff":
-            idlePose(p, t, 5, n.seed);
-            {
-              const busy = smooth01(Math.sin(t * 0.3 + n.seed) / 0.5);
-              p.shR = mix(p.shR, 0.9, busy);
-              p.elbowR = mix(p.elbowR, 1.0, busy);
-              p.armOutR = mix(p.armOutR, 0.1, busy);
-              p.torsoYaw = mix(p.torsoYaw, Math.sin(t * 3 + n.seed) * 0.25, busy);
-              p.torsoPitch = mix(p.torsoPitch, 0.15, busy);
-              const side = Math.sin(t * 0.21 + n.seed) * Math.cos(yaw) * busy;
-              x += side * (side < 0 ? n.left : n.right);
-            }
+          case "staff": {
+            const st = n.station!;
+            staffPose(p, t, n.seed, st);
+            x += Math.cos(yaw) * staffAside() - Math.sin(yaw) * st.ahead;
+            z -= Math.sin(yaw) * staffAside() + Math.cos(yaw) * st.ahead;
             break;
+          }
           case "dj":
             djPose(p, steps, n.seed, up, s.deck);
             x -= Math.sin(yaw) * djStep(s.deck);
@@ -1217,6 +1202,10 @@ export class InteriorLife {
     curPose.heldL = targetPose.heldL;
   }
 
+  pSettle: Settle | null = null;
+  pSettleSeat: Seat | null = null;
+  private readonly satPose = newPose();
+
   updatePlayer(
     x: number,
     y: number,
@@ -1268,6 +1257,16 @@ export class InteriorLife {
       ry = this.gd.y;
       rz = this.gd.z;
       ryaw = this.gd.yaw;
+    } else if (this.pSettle && this.pSettleSeat) {
+      const { k } = this.pSettle;
+      const to = this.pSettleSeat;
+      idlePose(p, t, hasCup ? 1 : 0, 1.3);
+      this.pSettle.pose(p, sitOn(this.satPose, t, 0.3, to, hasCup, this.pLook));
+      const forward = sitForward(to.type) * k;
+      rx -= Math.sin(yaw) * forward;
+      rz -= Math.cos(yaw) * forward;
+      ry = y + ((to.feet ?? 0) - to.y) * k;
+      if (anim === "loyly") throwLoyly(p, at, 0);
     } else if (seat) {
       sitOn(p, t, 0.3, seat, hasCup, this.pLook);
       const forward = sitForward(seat.type);

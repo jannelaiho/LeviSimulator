@@ -10,9 +10,12 @@ const out = await build({
   stdin: {
     contents: `
 export { Reindeer } from "./src/npc/reindeer.ts";
-export { bendInto, followBend } from "./src/npc/beast/bend.ts";
+export { bendInto, followBend, teamBend } from "./src/npc/beast/bend.ts";
 export { newBeastPose } from "./src/npc/beast/pose.ts";
 export { ToursGlue } from "../places/levi/content/tours/index.ts";
+export { ReindeerRide } from "./src/player/reindeerRide.ts";
+export { dogTurn } from "./src/huskyrun/sim.ts";
+export { Path } from "./src/events/path.ts";
 export { BEASTS } from "./src/npc/beast/list.ts";
 export { installBeast } from "./src/npc/beast/data.ts";
 `,
@@ -114,10 +117,102 @@ assert.ok(Math.abs(M.followBend(beast, DT)) < 0.01, "one that is moved elsewhere
 assert.equal(M.followBend(beast, 0), M.followBend(beast, 0), "a paused game holds the pose");
 
 const paddock = { sites: { reindeer: { paddock: { x: 0, z: 0 } } } };
-const fed = { x: 0, z: 0, yaw: 0, faced: 0, bend: 1, v: 0, phase: 0, graze: 0, tx: 0, tz: 0, t: 9, fed: true, spook: 0, eatT: 6, scale: 1 };
+const fed = {
+  x: 0,
+  z: 0,
+  yaw: 0,
+  faced: 0,
+  bend: 1,
+  v: 0,
+  phase: 0,
+  graze: 0,
+  tx: 0,
+  tz: 0,
+  t: 9,
+  fed: true,
+  spook: 0,
+  eatT: 6,
+  lying: false,
+  rest: 0,
+  scale: 1,
+};
 const visitor = { player: { x: 2, z: 0, vx: 0, vz: 0, mode: "walk" } };
 for (let i = 0; i < 120; i++) M.ToursGlue.prototype.moveDeer.call(paddock, [fed], DT, visitor, null);
 assert.ok(Math.abs(fed.bend) < 0.01, "a farm reindeer straightens its neck while it eats");
+
+const farm = Object.assign(Object.create(M.ToursGlue.prototype), { ...paddock, herd: [], boarders: [] });
+const resident = (x, z, more = {}) => ({ ...fed, x, z, tx: x, tz: z, eatT: 0, bend: 0, t: 0, ...more });
+const away = { player: { x: 60, z: 0, vx: 0, vz: 0, mode: "walk" } };
+const run = (seconds, who, tour = null, each = () => {}) => {
+  for (let i = 0; i < seconds * 60; i++) {
+    farm.moveDeer(farm.herd, DT, who, tour);
+    farm.herd.forEach(each);
+  }
+};
+farm.herd.push(...[0, 1, 2, 3, 4].map((k) => resident(k * 3 - 6, 0)));
+let mostLying = 0,
+  crept = 0,
+  buried = 0,
+  rises = 0;
+run(300, away, null, (q) => {
+  if (q.wasDown && q.rest === 0) rises++;
+  q.wasDown = q.rest > 0;
+  mostLying = Math.max(mostLying, farm.herd.filter((o) => o.rest === 1).length);
+  if (q.rest > 0.16) crept = Math.max(crept, q.v);
+  if (q.rest > 0.1) buried = Math.max(buried, q.graze);
+});
+assert.ok(mostLying >= 1, "some of the farm's reindeer lie down when they are left alone");
+assert.ok(rises > 0, "and get up again by themselves");
+assert.ok(mostLying <= 3, "but never all of them at once");
+assert.ok(crept < 0.05, `none of them moves while it lies (${crept.toFixed(2)} m/s)`);
+assert.ok(buried < 0.25, `or lies down with its head in the snow (${buried.toFixed(2)})`);
+
+const lie = () => farm.herd.forEach((q, k) => Object.assign(q, resident(k * 3 - 6, 0, { lying: true, rest: 1, t: 90, fed: k === 0 })));
+const lichen = { kind: "reindeer", phase: "farm", lichen: 4 };
+const byTheFence = { player: { x: 0, z: 9, vx: 0, vz: 0, mode: "walk" } };
+lie();
+run(3, byTheFence);
+assert.ok(
+  farm.herd.every((q) => q.rest === 1),
+  "resting ones mind nobody standing at the fence",
+);
+run(2, byTheFence, lichen);
+assert.ok(
+  farm.herd.every((q) => q.rest === 0),
+  "all of them get up for lichen, the fed one too",
+);
+run(20, byTheFence, lichen);
+assert.ok(
+  farm.herd.every((q) => q.rest === 0),
+  "and stay up while there is some",
+);
+
+lie();
+const ride = Object.assign(Object.create(M.ReindeerRide.prototype), {
+  o: { npcs: { rideDeer: { mountable: () => null } }, tours: { feeding: false, herd: farm.herd, boarders: [] } },
+});
+assert.equal(ride.find(0, 1), null, "nobody mounts a reindeer that lies");
+run(2, { player: { x: 0, z: 1, vx: 0, vz: 0, mode: "walk" } });
+assert.equal(farm.herd[2].rest, 0, "it gets up for somebody who walks up to it");
+assert.equal(ride.find(farm.herd[2].x, farm.herd[2].z + 1)?.ref, farm.herd[2], "and can then be ridden");
+lie();
+run(1.5, { player: { x: 0, z: 2, vx: 0, vz: -4, mode: "walk" } });
+assert.ok(farm.herd[2].rest === 0 && farm.herd[2].v > 1, "a frightened one leaps up and runs");
+
+const bendOf = (pts, dist, v = 6) => M.teamBend(M.dogTurn(new M.Path(pts), 0, dist, 0), v);
+const straight = [
+  [0, 0],
+  [0, -200],
+];
+const round = (side) =>
+  Array.from({ length: 80 }, (_, k) => {
+    const a = (k * 2) / 15;
+    return [side * 15 * (Math.cos(a) - 1), -15 * Math.sin(a)];
+  });
+assert.ok(Math.abs(bendOf(straight, 50)) < 1e-6, "a dog team on a straight road is straight");
+assert.ok(bendOf(round(1), 20) > 0.2 && bendOf(round(-1), 20) < -0.2, "and bends to the side the road turns to");
+assert.equal(Math.abs(bendOf(round(1), 20, 0)), 0, "but not while it stands");
+assert.equal(bendOf(straight, 169), 0, "without a twist where it turns back");
 
 const p = M.bendInto(M.newBeastPose(), 1);
 assert.ok(p.neckYaw > p.chestYaw && p.chestYaw > 0, "the neck leads and the chest follows");

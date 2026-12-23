@@ -215,6 +215,36 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
 }
 
 {
+  disk.clear();
+  disk.set("levisim.save.v1", `{"money":42}`);
+  disk.set("levisim.net.v1", JSON.stringify({ nick: "Aino" }));
+  const store = new M.CharStore();
+  ok(
+    store.migrated && names(store) === "Aino" && store.readSave(store.active.id) === `{"money":42}`,
+    "the save from before there were characters becomes the first one",
+  );
+}
+
+{
+  disk.clear();
+  const store = new M.CharStore();
+  const aino = store.create("Aino", look);
+  store.writeSave(aino.id, `{"money":7}`);
+  const code = await store.exportCode(aino.id);
+  const back = (await store.importCode(code)).c;
+  ok(back.name === "Aino" && store.readSave(back.id) === `{"money":7}`, "a character code brings the character and the save back");
+  const i = code.length >> 1;
+  const damaged = code.slice(0, i) + (code[i] === "A" ? "B" : "A") + code.slice(i + 1);
+  const why = await store.importCode(damaged).then(
+    () => "",
+    (e) => e.message,
+  );
+  ok(/damaged/.test(why) && store.list.length === 2, `a code with one letter changed is refused as damaged (${why})`);
+  store.remove(back.id);
+  ok(store.readSave(back.id) === null && store.readSave(aino.id) === `{"money":7}`, "a deleted character leaves no save behind, and the others keep theirs");
+}
+
+{
   const sent = [];
   const s = { stats: { money: 100, fun: 0 }, player: {} };
   let playing = true;

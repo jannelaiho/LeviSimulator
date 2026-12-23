@@ -8,8 +8,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 while IFS= read -r text; do
   [ -n "$text" ] || continue
-  printf '%s\n' "$text" >"$tmp/err"
-  github_down "$tmp/err" || { echo "FAIL not seen as an outage: $text" >&2; exit 1; }
+  github_down "$text" || { echo "FAIL not seen as an outage: $text" >&2; exit 1; }
 done <<'OUTAGES'
 gh: Service Unavailable (HTTP 503)
 gh: HTTP 502
@@ -30,8 +29,7 @@ fatal: the remote end hung up unexpectedly
 OUTAGES
 while IFS= read -r text; do
   [ -n "$text" ] || continue
-  printf '%s\n' "$text" >"$tmp/err"
-  ! github_down "$tmp/err" || { echo "FAIL a refusal was seen as an outage: $text" >&2; exit 1; }
+  ! github_down "$text" || { echo "FAIL a refusal was seen as an outage: $text" >&2; exit 1; }
 done <<'REFUSALS'
 gh: Not Found (HTTP 404)
 gh: Validation Failed: connection timed out is not a label (HTTP 422)
@@ -66,4 +64,18 @@ github_retry 'ask' flaky 1 'gh: Forbidden (HTTP 403)' 2>"$tmp/err" || status=$?
 [ "$status" = 1 ]
 [ "$(cat "$tmp/tries")" = 1 ]
 [ "$(tail -n 1 "$tmp/err")" = 'me: could not ask (gh: Forbidden (HTTP 403))' ]
+noisy() { echo 'a note' >&2; echo answer; }
+[ "$(github_retry 'ask' noisy 2>"$tmp/err")" = answer ]
+[ "$(cat "$tmp/err")" = 'a note' ]
+
+mkdir "$tmp/stopped"
+status=0
+# job control gives the script a process group of its own, so "kill 0" stops it and its subshells as Ctrl-C would.
+# TERM, since nohup and background jobs start a test with HUP or INT ignored.
+set -m
+TMPDIR=$tmp/stopped sh -c '. "$1"; answer=$(github_retry ask kill -TERM 0)' sh "$root/tools/gh-list.sh" >/dev/null 2>&1 &
+wait $! 2>/dev/null || status=$?
+set +m
+[ "$status" = 143 ] || { echo "FAIL TERM ended with $status" >&2; exit 1; }
+[ -z "$(ls -A "$tmp/stopped")" ] || { echo "FAIL TERM left $(ls -A "$tmp/stopped")" >&2; exit 1; }
 printf '%s\n' 'PASS github_retry tells an outage from a refusal, retries only the outage and names the failed call last'

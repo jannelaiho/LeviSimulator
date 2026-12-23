@@ -34,6 +34,7 @@ Nothing is pushed while a commit on the branch has an agent as author or committ
   Claude-Session trailer or a "generated with" line; tools/agent-commits.sh fix rewrites them. Nothing is pushed either
   while a line the branch adds is a leftover conflict marker (<<<<<<<, ||||||| or >>>>>>>), or while a file
   that the branch changes is not formatted (T0 would fail on it).
+Before opening, a warning names each open pull request that already closes the same issue; "Related to #N" does not count.
 After opening, or after a push of new commits of the branch's own, one line names each open pull request that changes a source
   file this branch changes too (tools/shared-files.sh), and a warning names the reviewed ones that conflict with it and merge
   first (tools/merge-order.sh). A change that can break an art style's shaders gets a reminder to compile them before the review.
@@ -307,6 +308,19 @@ fi
 
 cd "$root"
 if [ -z "$existing" ]; then
+  closing=$(printf '%s\n' "$refs" | grep -Eiv '^(related to|refs)' | grep -Eo '[0-9]+$' | sort -un || true)
+  if [ -n "$closing" ]; then
+    if open_now=$(gh_list "repos/$repo/pulls?state=open&per_page=100") && same_issue=$(printf '%s\n' "$open_now" | jq -r --arg closing "$closing" '
+      ($closing | split("\n")) as $mine | .[][] | .html_url as $url
+      | [(.body // "") | scan("(?i)(?<![a-z0-9_])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \\t]+#([0-9]+)") | .[0]] | unique[]
+      | select(IN($mine[])) | "\($url) already closes issue #\(.)"'); then
+      [ -z "$same_issue" ] || printf '%s\n' "$same_issue" | while IFS= read -r line; do
+        warn "$line: look at it before you go on, one of the two is probably not needed"
+      done
+    else
+      warn "could not tell whether another open pull request closes the same issue"
+    fi
+  fi
   gh api "repos/$repo/pulls" -f title="$title" -f head="$head_owner:$branch" -f base="$base" \
     -F body=@"$body_with_issue" -F draft="$draft" --jq .html_url ||
     fail "the branch is pushed, but GitHub did not confirm the pull request; fix the refusal above if there is one, else run the same command again"

@@ -42,7 +42,8 @@ After opening, or after a push of new commits of the branch's own, one line name
   first (tools/merge-order.sh). A change that can break an art style's shaders gets a reminder to compile them before the review,
   and one that changes looks a reminder to take the fixed set of pictures (game/tests/e2e/look-pairs.mjs). Neither comes when it
   is done for the change as it is now: the check passed in this checkout, or both sheets are in the description under the names
-  they were saved with. Commits to tests, tools or documents, and taking main in, leave both valid.
+  they were saved with. Commits to tests, tools or documents leave both valid, and so does taking main in, unless
+  main changed lines right beside the branch's own.
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
 your GitHub login). Keep the body file outside the repository so the worktree stays clean. Only REST calls are

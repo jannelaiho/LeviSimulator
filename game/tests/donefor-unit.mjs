@@ -72,9 +72,46 @@ try {
   rmSync(path.join(repo, "game/src/world/new.ts"));
   assert.match(looksMark(repo, newer), /^[0-9a-f]{12}$/, "a file was deleted");
 
+  git("checkout", "-q", "-f", "main");
+  git("clean", "-qfd");
+  const lights = (sun, lamp) =>
+    `function sun() {\n  a();\n  b({\n    intensity: ${sun},\n  });\n  c();\n}\n\nfunction lamp() {\n  a();\n  b({\n    intensity: ${lamp},\n  });\n  c();\n}\n`;
+  write("game/src/world/lights.ts", lights(1, 1));
+  const unlit = commit();
+  write("game/src/world/lights.ts", lights(9, 1));
+  const [sunLooks, sunShaders] = [looksMark(repo, unlit), shadersMark(repo, unlit)];
+  write("game/src/world/lights.ts", lights(1, 9));
+  assert.notEqual(looksMark(repo, unlit), sunLooks, "the same line changed in another place");
+  assert.notEqual(shadersMark(repo, unlit), sunShaders);
+
+  const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  wait(1020 - (Date.now() % 1000));
+  write("game/src/world/lights.ts", lights(2, 2));
+  const lit = commit();
+  write("game/src/world/lights.ts", lights(3, 3));
+  wait(1100);
+  assert.notEqual(looksMark(repo, lit), "", "an edit of the same length in the second of the commit");
+  assert.equal(looksMark(repo, lit), looksMark(repo, lit, commit()));
+
+  for (const [file, marks] of [
+    ["game/package-lock.json", [looksMark, shadersMark]],
+    ["game/shaders.html", [shadersMark]],
+  ]) {
+    const start = git("rev-parse", "HEAD");
+    write(file, "x\n");
+    for (const mark of marks) assert.notEqual(mark(repo, start), "", `${file} counts`);
+    commit();
+  }
+
   assert(!shadersPassed(repo, shaders), "no check was noted yet");
   noteShadersPassed(repo, shaders);
   assert(shadersPassed(repo, shaders));
+  noteShadersPassed(repo, sunShaders);
+  assert(shadersPassed(repo, shaders), "an earlier check is kept");
+  const beside = `${repo}-beside`;
+  git("worktree", "add", "-q", "--detach", beside);
+  assert(shadersPassed(beside, shaders), "a worktree of the same checkout knows it");
+  rmSync(beside, { recursive: true, force: true });
   assert(!shadersPassed(repo, "0123456789ab"), "a check of another state");
   assert(!shadersPassed(repo, ""), "no mark is never a passed check");
 } finally {

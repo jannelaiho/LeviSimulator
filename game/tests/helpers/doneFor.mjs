@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { changedArtShader, OWN, touchesArtShaders } from "./artShaders.mjs";
@@ -26,7 +26,11 @@ function filesAsTree(repo) {
   const temp = mkdtempSync(path.join(tmpdir(), "done-for-"));
   try {
     const index = path.join(temp, "index");
-    copyFileSync(gitIn(repo)("rev-parse", "--path-format=absolute", "--git-path", "index").trim(), index);
+    const own = gitIn(repo)("rev-parse", "--path-format=absolute", "--git-path", "index").trim();
+    copyFileSync(own, index);
+    // git reads a file again only when it is not older than the index: a newer copy would hide an edit made in the second of the last commit
+    const second = Math.floor(statSync(own).mtimeMs / 1000);
+    utimesSync(index, second, second);
     const git = gitIn(repo, { GIT_INDEX_FILE: index });
     git("add", "-A", ".");
     return git("write-tree").trim();
@@ -37,7 +41,7 @@ function filesAsTree(repo) {
 
 /**
  * A short name for what the lines and files that `counts` picks say between two commits, or "" when there are none. It stays the
- * same when main is merged in and when other files change. Without `to` it is about the files as they lie in the checkout.
+ * same when main is merged in, unless main changed lines right beside, and when other files change. Without `to` it is about the files as they lie in the checkout.
  */
 function mark(repo, from, to, counts) {
   const git = gitIn(repo);
@@ -45,9 +49,12 @@ function mark(repo, from, to, counts) {
   const names = git("diff", "--name-only", "--no-renames", from, after).split("\n");
   const files = names.filter((file) => file && counts(file, after));
   if (!files.length) return "";
-  const how = "-U0 --inter-hunk-context=0 --diff-algorithm=myers --indent-heuristic --binary --no-renames --no-ext-diff --no-textconv --no-color";
+  const how = "-U3 --inter-hunk-context=0 --diff-algorithm=myers --indent-heuristic --binary --no-renames --no-ext-diff --no-textconv --no-color";
   const diff = git("diff", ...how.split(" "), "--src-prefix=a/", "--dst-prefix=b/", from, after, "--", ...files);
-  const said = diff.split("\n").filter((line) => !/^(@@|index )/.test(line));
+  const said = diff
+    .split("\n")
+    .filter((line) => !line.startsWith("index "))
+    .map((line) => line.replace(/^@@ [-+,\d ]+ @@/, ""));
   return createHash("sha256").update(said.join("\n")).digest("hex").slice(0, 12);
 }
 

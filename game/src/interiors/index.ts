@@ -24,6 +24,7 @@ import { hourOfDay } from "../sim/state";
 import { SONG_TIP } from "../sim/party";
 import { SIPS } from "../sim/carry";
 import { type CameraRig, overHead, pastHead } from "../player/cameraRig";
+import { Settle } from "../player/settle";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { remoteHands, type RemoteHandGate } from "../net/remotes";
 import { clearHeld } from "../hands/pose";
@@ -120,6 +121,8 @@ export interface IndoorFigure {
 
 // net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
 const PLUNGE_SPLASH_S = 0.8;
+/** Room to stand in front of a chair: the edge of its table is not far. */
+const SIT_REACH = 0.32;
 const STEAM_S = 5;
 const NO_GIG = `No gig tonight: ${BAND_NAME} are at their mothers' until Christmas Day.`;
 const NF = { seated: 16, dance: 256, sing: 512, sleep: 1024, plunge: 2048, cup: 4096 };
@@ -649,6 +652,8 @@ export class InteriorSystem {
     rig.indoors = true;
     rig.snap();
     this.snapCam = true;
+    this.settle.reset();
+    this.lastSeat = null;
     this.anim.kind = "";
     this.jukeIdx = -1;
     audio.venueMusicGain = 1;
@@ -683,6 +688,8 @@ export class InteriorSystem {
   }
 
   private inDoorway = false;
+  private readonly settle = new Settle();
+  private lastSeat: Seat | null = null;
 
   private pickedKey = "";
 
@@ -1379,6 +1386,20 @@ export class InteriorSystem {
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     fp.yaw += dy * (far ? 1 : 1 - Math.exp(-16 * dt));
     if (far) this.snapCam = true;
+    const seat = it.seat >= 0 ? e.lay.seats[it.seat] : null;
+    if (seat) this.lastSeat = seat;
+    const near = this.lastSeat;
+    const floorY = e.col.floorAt(it.x, it.z);
+    if (near?.type === "bed" && seat) this.settle.reset();
+    else if (this.settle.step(dt, !!seat, it.x, it.z, it.yaw, SIT_REACH) && near) {
+      const { at } = this.settle;
+      fp.x = at.x;
+      fp.z = at.z;
+      fp.yaw = at.yaw;
+      fp.y = floorY + near.y * this.settle.k;
+    }
+    this.life.pSettle = this.settle.active ? this.settle : null;
+    this.life.pSettleSeat = near;
 
     const inDoorway = inExitZone(e.col, it.x, it.z);
     if (inDoorway && !this.inDoorway && it.seat < 0 && !s.brawl?.eject) this.exit();
@@ -1412,7 +1433,6 @@ export class InteriorSystem {
     }
     const steps = this.danceClock.tick(songBar, dt, (live && audio.musicBpm()) || SILENT_BPM, live ? handsUp(songBar) : 0);
     this.life.update(t, beat, steps, this.danceClock.up);
-    const seat = it.seat >= 0 ? e.lay.seats[it.seat] : null;
     const p = s.player;
     const pl = this.o.playerLook?.();
     if (pl) this.life.pLook = pl;
@@ -1438,7 +1458,7 @@ export class InteriorSystem {
       this.hasCup > 0 || !!s.carry?.hand,
     );
     this.lastLocal.x = fp.x;
-    this.lastLocal.y = seat ? fp.y - seat.y : fp.y;
+    this.lastLocal.y = this.settle.active ? floorY : seat ? fp.y - seat.y : fp.y;
     this.lastLocal.z = fp.z;
     this.lastLocalHead.copy(this.life.pHead);
     this.updateRemotes(dt, clock, steps, e.lay);
@@ -1465,7 +1485,7 @@ export class InteriorSystem {
     }
 
     if (!seat) rig.follow(fp.yaw, fp.x, fp.z, dt);
-    this.placeCamera(dt, rig, camera, e, seat ? (seat.type === "bed" ? fp.y + 0.6 : fp.y + 0.85) : fp.y + 1.5, s.stats.intox, clock);
+    this.placeCamera(dt, rig, camera, e, this.eyeHeight(seat), s.stats.intox, clock);
     this.watchCam?.(camera);
     this.bar.frame(dt, s, camera, rig);
     this.nameRemotes(dt, camera);
@@ -1504,6 +1524,12 @@ export class InteriorSystem {
         follow: () => (this.remotePoses.get(pending.id) === figure && this.roomGeneration === pending.generation ? pos.copy(figure.tag.position) : null),
       });
     }
+  }
+
+  private eyeHeight(seat: Seat | null): number {
+    if (this.settle.active && this.lastSeat) return this.fp.y + 1.5 - 0.65 * this.settle.k;
+    if (!seat) return this.fp.y + 1.5;
+    return this.fp.y + (seat.type === "bed" ? 0.6 : 0.85);
   }
 
   private placeCamera(dt: number, rig: CameraRig, camera: THREE.PerspectiveCamera, e: Entry, eyeY: number, intox: number, time: number): void {

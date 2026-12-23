@@ -120,12 +120,40 @@ function interiorWarp(s: SimState, cmd: Extract<Command, { type: "interiorWarp" 
   return;
 }
 
+const BESIDE: readonly [ahead: number, aside: number][] = [
+  [0.55, 0],
+  [0.3, 0.5],
+  [0.3, -0.5],
+  [0, 0.6],
+  [0, -0.6],
+  [-0.2, 0.7],
+  [-0.2, -0.7],
+  [-0.75, 0],
+];
+
+/** Up from a chair there is a place to stand next to it: on the seat itself you would stand in the chair. */
+function standBeside(it: NonNullable<SimState["interior"]>, w: SimWorld): void {
+  const iw = w.interior?.(it.id);
+  const seat = iw?.seats[it.seat];
+  if (!iw || !seat || seat.type === "bed") return;
+  const fx = -Math.sin(seat.yaw),
+    fz = -Math.cos(seat.yaw);
+  for (const [f, r] of BESIDE) {
+    const at = { x: seat.x + fx * f - fz * r, y: 0, z: seat.z + fz * f + fx * r };
+    if (iw.collide(at, 0.28)) continue;
+    it.x = at.x;
+    it.z = at.z;
+    return;
+  }
+}
+
 function sitInterior(s: SimState, cmd: Extract<Command, { type: "sit" }>, w: SimWorld): void {
   const p = s.player;
   const it = s.interior;
   if (p.mode !== "inside" || !it) return;
   const seat = cmd.seat >= 0 ? w.interior?.(it.id)?.seats[cmd.seat] : undefined;
   if (cmd.seat >= 0 && (!seat || Math.hypot(seat.x - it.x, seat.z - it.z) > 2.5)) return;
+  if (!seat && it.seat >= 0) standBeside(it, w);
   it.seat = seat ? cmd.seat : -1;
   p.vx = p.vz = 0;
   return;

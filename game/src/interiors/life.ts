@@ -6,6 +6,7 @@ import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "../npc/skeleton";
 import { benchLegs, SEAT_FRONT, SEAT_HIP } from "../player/sit";
 import { SEAT_H_MAX } from "../world/seats";
 import { clearHeld } from "../hands/pose";
+import type { Settle } from "../player/settle";
 import { roomBusy } from "../hands/timing";
 import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim";
 import { bareLook, makeLook, playerLook } from "../npc/look";
@@ -1178,6 +1179,10 @@ export class InteriorLife {
     curPose.heldL = targetPose.heldL;
   }
 
+  pSettle: Settle | null = null;
+  pSettleSeat: Seat | null = null;
+  private readonly satPose = newPose();
+
   updatePlayer(
     x: number,
     y: number,
@@ -1241,6 +1246,15 @@ export class InteriorLife {
       p.shR = 1.0 + Math.sin(Math.min(Math.PI, at * 4)) * 0.8;
       p.elbowR = 0.4;
       p.torsoPitch = 0.2 * k;
+    } else if (this.pSettle && this.pSettleSeat) {
+      const { k } = this.pSettle;
+      const to = this.pSettleSeat;
+      idlePose(p, t, hasCup ? 1 : 0, 1.3);
+      this.pSettle.pose(p, sitOn(this.satPose, t, 0.3, to, hasCup, this.pLook));
+      const forward = sitForward(to.type) * k;
+      rx -= Math.sin(yaw) * forward;
+      rz -= Math.cos(yaw) * forward;
+      ry = y + ((to.feet ?? 0) - to.y) * k;
     } else if (seat) {
       sitOn(p, t, 0.3, seat, hasCup, this.pLook);
       const forward = sitForward(seat.type);

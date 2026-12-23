@@ -20,7 +20,7 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const room = { seats: [{ x: -7.5, z: -4.6, y: 0.47, yaw: 0, type: "chair" }], door: { x: 0, z: 8, yaw: 2.5 } };
+const room = { seats: [{ x: -7.5, z: -4.6, y: 0.47, yaw: 0, type: "chair" }], door: { x: 0, z: 8, yaw: 2.5 }, collide: () => false };
 const W = { interior: (id) => (id === "v22" ? room : null), collide: () => false, heightAt: () => 0 };
 const inside = () => {
   const s = newState(900, 400, 7);
@@ -35,6 +35,21 @@ applyCommand(s, { type: "sit", seat: 0 }, W);
 ok(s.interior.seat === 0, "sit on a chair a step away seats you");
 applyCommand(s, { type: "sit", seat: -1 }, W);
 ok(s.interior.seat === -1, "sit -1 stands you up again");
+const fromSeat = () => [s.interior.x + 7.5, s.interior.z + 4.6];
+let [aside, back] = fromSeat();
+ok(back < -0.5 && Math.abs(aside) < 0.01, "in front of the chair, not in it");
+room.collide = (at) => at.z < -4.95;
+applyCommand(s, { type: "sit", seat: 0 }, W);
+Object.assign(s.interior, { x: -7.5, z: -4.6 });
+applyCommand(s, { type: "sit", seat: -1 }, W);
+[aside, back] = fromSeat();
+ok(Math.abs(aside) >= 0.5 && back > -0.35, "at a table, beside the chair");
+room.collide = () => true;
+applyCommand(s, { type: "sit", seat: 0 }, W);
+const held = fromSeat().join();
+applyCommand(s, { type: "sit", seat: -1 }, W);
+ok(s.interior.seat === -1 && fromSeat().join() === held, "with no room anywhere you still get up, where you are");
+room.collide = () => false;
 s.interior.x = 5;
 applyCommand(s, { type: "sit", seat: 0 }, W);
 ok(s.interior.seat === -1, "a chair across the room does not seat you");

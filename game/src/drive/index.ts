@@ -1048,7 +1048,7 @@ export class DriveSystem {
             speed: cur.speed,
             kind: cur.kind,
             seatZ: om.shape?.seatZ,
-            doors: om.shape?.doors,
+            doors: cur.flip ? undefined : om.shape?.doors,
           }
         : null;
 

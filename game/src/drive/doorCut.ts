@@ -19,7 +19,6 @@ const PAST_MIDDLE = 0.05;
 
 const over = (h: Half, c: Corner): number => h[0] * c[0] + h[1] * c[1] + h[2] * c[2] + h[3];
 
-/** The parts of a face on either side of a plane; a side with nothing on it is empty. */
 function halve(face: Face, h: Half): [Face, Face] {
   const kept: Corner[] = [],
     off: Corner[] = [];
@@ -40,7 +39,6 @@ function halve(face: Face, h: Half): [Face, Face] {
   return [kept.length > 2 ? kept : [], off.length > 2 ? off : []];
 }
 
-/** Splits faces by a hollow-free solid: what is in it, and what is left. */
 function carve(faces: readonly Face[], solid: readonly Half[]): { within: Face[]; left: Face[] } {
   const within: Face[] = [],
     left: Face[] = [];
@@ -109,7 +107,6 @@ export function geometryOf(faces: readonly Face[]): THREE.BufferGeometry | null 
   return g;
 }
 
-/** Cuts the doorways out of a part of the body: what stays, and the piece of each door. */
 export function cutPart(part: VPart, doors: readonly Doorway[]): { stays: Face[]; pieces: Face[][] } {
   let stays = facesOf(part.geo);
   const pieces: Face[][] = doors.map(() => []);

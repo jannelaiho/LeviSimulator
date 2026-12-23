@@ -6,6 +6,7 @@ const M = await bundleWorld(`
 export { cutPart, geometryOf } from "./src/drive/doorCut.ts";
 export { carAt } from "./src/drive/carSeat.ts";
 export { makeVehicleModel } from "./src/drive/models.ts";
+export { applyDamageLook } from "./src/drive/crash.ts";
 export { vehicleShape, N_CAR_VARIANTS } from "./src/drive/vehicleLook.ts";
 export { ClimbIn, CLIMB_S } from "./src/player/climbIn.ts";
 export { onTilted, seatAt } from "./src/player/vehicleSeat.ts";
@@ -257,7 +258,63 @@ for (const kind of ["car", "taxi", "van", "police", "pickup"])
   ok(show([driving, riding]) === "1", "and a passenger by the other one");
   ok(show([driving, beside(PASSENGER, 1)]) === "1", "which opens again when the passenger gets out");
   ok(show([beside(DRIVER, -1), beside(PASSENGER, 1)]) === "0", "and the driver's when the driver does");
+
+  const friend = remotes.map.get(DRIVER);
+  const between = (from, to) => {
+    remotes.ingest((ms += 5000), [wire(DRIVER, from, 0, 0)], 1);
+    remotes.ingest((ms += 100), [wire(DRIVER, to, 1, 0)], 1);
+    const { samples } = friend;
+    return friend.sampleAt((samples.at(-1).t + samples.at(-2).t) / 2).x;
+  };
+  ok(between("drive", "walk") === 0, "nobody slides from the seat to the ground");
+  ok(Math.abs(between("drive", "crashed") - 0.5) < 0.01, "but whoever is thrown off flies on evenly");
   performance.now = now;
+}
+
+{
+  const off = [];
+  for (const dent of [
+    [1, 0, 0, 0],
+    [0, 1, 0, 0],
+    [0.4, 0.2, 1, 0],
+  ]) {
+    const m = M.makeVehicleModel("car", "#b03020");
+    const shut = m.body.children.length;
+    M.applyDamageLook(m, { id: 1, kind: "car", dent, bumper: null, flip: null }, 0, DT);
+    const meshes = m.body.children.filter((o) => o.isMesh && o.material === m.paint);
+    const long = (o) => {
+      o.geometry.computeBoundingBox();
+      return o.geometry.boundingBox.max.z - o.geometry.boundingBox.min.z;
+    };
+    const shell = meshes.reduce((a, b) => (long(b) > long(a) ? b : a));
+    const whole = shell.geometry;
+    m.doors.swing(0, 0.02);
+    m.doors.update(m.body, m.paint);
+    ok(m.body.children.length > shut && shell.geometry !== whole, `dent ${dent}: the door of a dented car opens`);
+    const group = m.body.children.at(-1);
+    m.root.updateMatrixWorld(true);
+    const edgeOf = (o, geo, x) => {
+      const p = geo.getAttribute("position"),
+        v = new Vector3();
+      let best = Infinity;
+      for (let i = 0; i < p.count; i++) best = Math.min(best, v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).distanceTo(x));
+      return best;
+    };
+    const hinge = group.children.find((c) => !c.isMesh);
+    const paint = hinge.children.find((c) => c.material === m.paint);
+    const corner = new Vector3();
+    const pos = paint.geometry.getAttribute("position");
+    let lowest = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const v = new Vector3().fromBufferAttribute(pos, i);
+      if (v.z + v.y < lowest) {
+        lowest = v.z + v.y;
+        corner.copy(v);
+      }
+    }
+    off.push(edgeOf(shell, shell.geometry, corner.applyMatrix4(paint.matrixWorld)));
+  }
+  ok(Math.max(...off) < 0.03, `and it stays in its doorway (${Math.max(...off).toFixed(3)} m off)`);
 }
 
 process.exit(bad ? 1 : 0);

@@ -162,7 +162,6 @@ export class RemoteCars {
     };
   }
 
-  /** The car of a friend that stands at a place. */
   at(x: number, z: number, within: number): VehicleModel | null {
     for (const e of this.cars.values()) if (Math.hypot(e.px - x, e.pz - z) < within) return e.m;
     return null;

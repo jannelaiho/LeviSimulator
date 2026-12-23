@@ -424,6 +424,7 @@ const OFFSCREEN_PAD_PER_M = 0.06;
 const OFFSCREEN_SPHERE = new THREE.Sphere();
 
 const isAboard = (m: string): boolean => m === "drive" || m === "ride";
+const isOnFoot = (m: string): boolean => m === "walk" || m === "ski";
 const isSoftMode = (m: string): boolean => m === "walk" || m === "ski" || m === "crashed";
 
 export class RemotePlayer {
@@ -658,7 +659,7 @@ export class RemotePlayer {
     const a = S[i];
     const b = S[i + 1];
     const out = { ...a };
-    if (b && isAboard(a.mode) !== isAboard(b.mode)) return out;
+    if (b && ((isAboard(a.mode) && isOnFoot(b.mode)) || (isOnFoot(a.mode) && isAboard(b.mode)))) return out;
     if (b) {
       const k = Math.max(0, Math.min(1, (t - a.t) / Math.max(1, b.t - a.t)));
       if (Math.abs(b.x - a.x) + Math.abs(b.z - a.z) > jumpM(b.t - a.t)) return k < 0.5 ? out : { ...b };
@@ -773,13 +774,12 @@ export class RemotePlayer {
     this.prevButt = butt;
   }
 
-  /** Follows them through the door of a car, both ways. */
   private stepClimb(fr: UpdFrame, previousMode: string): void {
     const { s, mode, dt, y, world } = fr;
     const { climb, stood, rode } = this;
     const aboard = isAboard(mode);
     const was = isAboard(previousMode);
-    if (!aboard && mode !== "walk" && mode !== "ski") climb.stop();
+    if (!aboard && !isOnFoot(mode)) climb.stop();
     if (aboard) {
       rode.seat = mode === "ride" ? rideSeat(s.vcol) : 0;
       if (!was) this.hasRode = false;
@@ -1200,7 +1200,7 @@ export class RemotePlayer {
     let det: RemoteCarView | null = null;
     if (mode === "drive" && s.veh > 0 && remoteCarModel.fn && dist < (this.detailed ? CAR_DETAIL_M + 20 : CAR_DETAIL_M))
       det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt, dist);
-    if (!det && this.detailed) (this.climb.active ? remoteCarModel.leave : remoteCarModel.drop)?.(this.id);
+    if (!det && this.detailed) (isOnFoot(mode) ? remoteCarModel.leave : remoteCarModel.drop)?.(this.id);
     this.detailed = !!det;
     const vk = s.veh > 0 && !det ? `${s.veh}:${s.vcol}` : "";
     if (vk !== this.vehKey) {
@@ -1267,6 +1267,7 @@ export class RemotePlayer {
     const { climb } = this;
     if (this.car) this.rodeIn(this.car);
     if (climb.moving) {
+      if (!isAboard(mode)) this.stood.y = cy;
       const car = this.car ?? this.host ?? this.rode.car;
       const at = climb.place(car, isAboard(mode) ? null : this.stood);
       bx = at.x;

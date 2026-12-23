@@ -175,7 +175,6 @@ export class Avatar {
   rideSpeed = 0;
   xc: { tech: number; phase: number; sink: number; tired: number } | null = null;
   private xcAnim: XcAnim = newXcAnim();
-  /** Set while the player is on the way through a car's door. */
   climbing: ClimbIn | null = null;
   private readonly satPose = newPose();
   private satKind: string | null = null;

@@ -77,7 +77,6 @@ function insideOf(d: Doorway): VPart[] {
   return out;
 }
 
-/** The inner side of a door, which also closes its edges. */
 function liningOf(d: Doorway): VPart[] {
   const low = d.edge[0][1];
   const x = d.side * (d.outside - 0.015 - LINING / 2);
@@ -135,6 +134,12 @@ function openedShape(shape: VShape, which: number, skins: readonly Skin[]): Open
   ways.set(which, out);
   return out;
 }
+const shellLength = ({ built }: Skin): number => {
+  if (built.mat !== "paint") return 0;
+  if (!built.geo.boundingBox) built.geo.computeBoundingBox();
+  const { min, max } = built.geo.boundingBox!;
+  return max.z - min.z;
+};
 const hingeX = (d: Doorway): number => d.side * (d.outside - 0.05);
 
 /** The doors of one vehicle. Shut, they are part of its body and cost nothing. */
@@ -142,6 +147,7 @@ export class DoorSet {
   private readonly asked: number[];
   private which = 0;
   private group: THREE.Group | null = null;
+  private readonly shell: Skin;
   private readonly leaves: { index: number; side: number; hinge: THREE.Group }[] = [];
 
   constructor(
@@ -149,6 +155,7 @@ export class DoorSet {
     private readonly skins: readonly Skin[],
   ) {
     this.asked = shape.doors!.map(() => 0);
+    this.shell = skins.reduce((a, b) => (shellLength(b) > shellLength(a) ? b : a));
   }
 
   get anyOpen(): boolean {
@@ -165,6 +172,12 @@ export class DoorSet {
     let which = 0;
     for (let i = 0; i < this.asked.length; i++) if (!far && this.asked[i] > 0.01) which |= 1 << i;
     if (which !== this.which) this.fit(which, body, paint);
+    if (this.group) {
+      // a dent squeezes the body along its length, and the doorway with it
+      const { mesh, built } = this.shell;
+      this.group.scale.copy(mesh.scale);
+      this.group.position.copy(built.pos).multiply(mesh.scale).negate().add(mesh.position);
+    }
     for (const l of this.leaves) l.hinge.rotation.y = l.side * WIDE_OPEN * this.asked[l.index];
     for (let i = 0; i < this.asked.length; i++) this.asked[i] = 0;
   }

@@ -336,7 +336,7 @@ export class FrameLoop {
     if (!paused) eyes.turnBody(state, dt);
     drive.chooseView(state, phone.selfie);
     avatar.headless = eyes.on || drive.fromDriversEyes;
-    avatar.climbing = drive.climb(state, paused ? 0 : dt, p.mode === "drive" ? null : pos);
+    avatar.climbing = drive.climb(state, paused ? 0 : dt, p.mode === "drive" ? null : avatar.root.position);
     avatar.update(p, state.stats, dt, this.pitch, this.clock);
     applyTrickRotation(avatar.root, p);
     host.frame("player", fi);

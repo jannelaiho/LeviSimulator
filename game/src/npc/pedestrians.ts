@@ -53,7 +53,6 @@ const QUEUE_TALK = 3;
 const STOOD = 0.1;
 
 export interface Ped extends Body, WallMem {
-  renderedLookBare?: boolean;
   active: boolean;
   st?: SitState | null;
   sitT?: number;
@@ -1834,7 +1833,6 @@ export class Pedestrians {
       this.sit.pose(p, pose, c, lod);
       const hand = npcHandPose(p, pose);
       const look = this.sitterLook(p);
-      p.renderedLookBare = look.bare === true;
       c.batch.add(p.x, p.y, p.z, p.yaw, pose, look, lod);
       if (hand) clearHeld(pose);
       return;

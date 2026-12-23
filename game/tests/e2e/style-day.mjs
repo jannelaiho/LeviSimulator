@@ -18,7 +18,10 @@ const SEE = `void (window.__see=(x,z,yaw=0,back=5,dist=5,pitch=0.25,left=Math.mi
 const OK = `void (window.__ok=(r)=>{if(r!==true)throw new Error("setup: "+r)})`;
 const HAP = `void (window.__hap=(kind,into=0.4)=>{for(let d=0;d<30;d++)for(const h of L.events.rules.plan(d))if(h.kind===kind){L.state.time=h.start+(h.end-h.start)*into;return window.__h=h;}throw new Error("no "+kind)})`;
 // both shows are over the front slope, seen from the foot of it
-const SHOW = `void (window.__show=(x,z)=>{const t=L.events.places.torch.path,[tx,tz]=t.at(t.total/2);__go(x,z,Math.atan2(x-tx,z-tz),7,-0.3)})`;
+const SHOW = `void (window.__show=(x,z,over)=>{const t=L.events.places.torch.path,[tx,tz]=over?[(over[0][0]+over[1][0])/2,(over[0][1]+over[1][1])/2]:t.at(t.total/2);__go(x,z,Math.atan2(x-tx,z-tz),7,-0.3)})`;
+// a happening can move: a stop must fail rather than picture the empty place it left
+const VIEW = `void (window.__inView=(x,y,z,far=1000)=>{const d=L.camera.position.distanceTo({x,y,z});const v=L.camera.position.clone().set(x,y,z).project(L.camera);if(v.z>1||Math.abs(v.x)>0.9||Math.abs(v.y)>0.9||d>far)throw new Error("out of view: "+[v.x,v.y,v.z,d].map((n)=>n.toFixed(2)))})`;
+const foamInView = `__inView(__h.x,L.world.heightAt(__h.x,__h.z)+1,__h.z)`;
 const key = (code, type = "keydown") => `void window.dispatchEvent(new KeyboardEvent(${JSON.stringify(type)},{code:${JSON.stringify(code)},bubbles:true}))`;
 const phone = ["--phone", "--low"];
 const desk = ["--low", "--size", "1280x720"];
@@ -119,17 +122,36 @@ const G = {
   evening: {
     args: desk,
     stops: [
-      ["foam", ["--time", "16:30"], [`__hap("foam")`, `__see(__h.x,__h.z,0.4,7,6,0.3)`, "frames:120"]],
-      ["foamin", [], [`__see(__h.x,__h.z,2.6,2,5,0.3)`, "frames:60"]],
+      ["foam", ["--time", "16:30"], [`__hap("foam")`, `__see(__h.x,__h.z,0.4,7,6,0.3)`, "frames:120", foamInView]],
+      ["foamin", [], [`__see(__h.x,__h.z,2.6,2,5,0.3)`, "frames:60", foamInView]],
     ],
   },
   sky: {
     args: desk,
     stops: [
-      ["aurora", ["--time", "21:30"], [`__hap("aurora",0.5)`, `__go(-1339,-1585,0,7,-0.4)`, "frames:120"]],
-      ["fireworks", [], [`__hap("fireworks",0.5)`, `__show(-1290,-1560)`, "frames:530"]],
-      ["drones", [], [`L.droneShow.force()`, `__show(-1325,-1625)`, "frames:300"]],
-      ["torch", [], [`__hap("torch",0.3)`, `__go(-1330,-1585,3.1,7,0.05)`, "frames:120"]],
+      ["aurora", ["--time", "21:30"], [`__hap("aurora",0.5)`, `__go(-1339,-1585,0,7,-0.4)`, "frames:120", `__ok(L.events.aurora.mesh.visible||"no aurora")`]],
+      [
+        "fireworks",
+        [],
+        [
+          `__hap("fireworks",0.5)`,
+          `__show(-1290,-1560,__leviSeasonFx.sites.main)`,
+          "frames:530",
+          `(()=>{const F=__leviSeasonFx;__ok(F.fw.active>0||"no fireworks in the air");for(const [x,z] of F.sites.main)__inView(x,L.world.heightAt(x,z)+40,z)})()`,
+        ],
+      ],
+      ["drones", [], [`L.droneShow.force()`, `__show(-1325,-1625)`, "frames:300", `(()=>{const [x,y,z]=L.droneShow.sky;__inView(x,y,z)})()`]],
+      [
+        "torch",
+        [],
+        [
+          `__hap("torch",0.3)`,
+          `void (window.__torch=(off=0)=>{const t=L.events.places.torch.path,u=Math.min(1,(L.state.time-__h.start)/((__h.end-__h.start)*0.75));return t.at(Math.max(0,Math.min(t.total,t.total*u+off)))})`,
+          `(()=>{const [x,z]=__torch(25),[tx,tz]=__torch(-30);__go(x,z,Math.atan2(x-tx,z-tz),7,0.1)})()`,
+          "frames:120",
+          `(()=>{const [x,z]=L.events.rules.at(__h,L.state.time);__inView(x,L.world.heightAt(x,z)+1,z,60)})()`,
+        ],
+      ],
     ],
   },
   dream: { args: desk, stops: [["dream", ["--time", "03:00"], [`__go(-1600,-1900,0.5,6)`, "frames:20", `void L.dream.start()`, "wait:6000", "frames:60"]]] },
@@ -241,6 +263,8 @@ for (const g of groups) {
       HAP,
       "--do",
       OK,
+      "--do",
+      VIEW,
     ];
     for (const [name, set, steps] of stops) a.push(...set, ...steps.flatMap((x) => ["--do", x]), "--shot", name);
     const t = Date.now();

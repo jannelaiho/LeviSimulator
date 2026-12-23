@@ -38,8 +38,8 @@ import { prefs } from "../ui/prefs";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "./nameCrowd";
 import { titleOfLook } from "../titles/ladder";
 import { COLD_EMOTE } from "../coldspot/pose";
-import { emoteFromBits, remoteEmote } from "../player/emotes";
-import { holdLoad, loadOfEmote, loadPose } from "../player/loadPose";
+import { emoteFromBits, remoteEmote, toolInHand } from "../player/emotes";
+import { holdLoad, holdTool, loadOfEmote, loadPose } from "../player/loadPose";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
@@ -416,6 +416,7 @@ class UpdFrame {
   fightOn = false;
   /** a throw, a drink from the shot-ski or a sled's rope has the arms */
   armsUsed = false;
+  onSled = false;
   equipmentActive = false;
 }
 
@@ -955,6 +956,7 @@ export class RemotePlayer {
     const { s, mode, flags, time, dt, world, y, drunk } = fr;
     const tp = this.target;
     fr.armsUsed = false;
+    fr.onSled = false;
     if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
     if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) {
       fr.rate = 14;
@@ -972,6 +974,7 @@ export class RemotePlayer {
       if (sr != null) {
         fr.rate = sr;
         fr.armsUsed = true;
+        fr.onSled = mode === "ski";
       }
     }
   }
@@ -1078,6 +1081,8 @@ export class RemotePlayer {
       const hr = remoteHands.pose(this.id, tp, g);
       if (hr != null) fr.rate = Math.max(fr.rate, hr);
     }
+    const tool = mode === "walk" && !fr.fallen && !fr.armsUsed ? toolInHand(this.id) : 0;
+    if (tool) holdTool(tp, tool);
     const handsFree = !fr.fallen && !fr.fightOn && !fr.armsUsed && !fr.armed && !throwing && !climbing && fr.mounted == null;
     const load = mode === "walk" && handsFree && !(flags & F.seated) ? loadOfEmote(emoteFromBits(flags)) : null;
     if (load) holdLoad(tp, loadPose(tp, load, this.look.bulk));
@@ -1195,6 +1200,7 @@ export class RemotePlayer {
     const lod = dist < 70 ? 0 : dist < 260 ? 1 : 2;
     const onSnow =
       mounted == null &&
+      !fr.onSled &&
       (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) &&
       s.veh === 0 &&
       !seated &&

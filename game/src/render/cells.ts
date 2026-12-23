@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { sightIn } from "./sight";
 
 const CELL_M = 32;
 const PAD_M = 2.5;
@@ -23,6 +24,7 @@ interface MultiDraw {
 
 const cellsOf = new WeakMap<THREE.BufferGeometry, Cells>();
 const planes = new Float32Array(24);
+const FAR_PLANE = 20;
 const starts = new Int32Array(MAX_RANGES);
 const counts = new Int32Array(MAX_RANGES);
 const offsets = new Int32Array(MAX_RANGES);
@@ -113,13 +115,17 @@ function inView(box: Float32Array, i: number): boolean {
 }
 
 /** The ranges of the index to draw for this camera, in `starts` and `counts`. */
-function findRanges(cells: Cells, camera: THREE.Camera, world: THREE.Matrix4): void {
+function findRanges(cells: Cells, camera: THREE.Camera, world: THREE.Matrix4, sight: number): void {
   const e = _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(world).elements;
   for (let axis = 0; axis < 3; axis++)
     for (let k = 0; k < 4; k++) {
       planes[axis * 8 + k] = e[k * 4 + 3] + e[k * 4 + axis];
       planes[axis * 8 + 4 + k] = e[k * 4 + 3] - e[k * 4 + axis];
     }
+  if (sight < Number.POSITIVE_INFINITY) {
+    for (let k = 0; k < 4; k++) planes[FAR_PLANE + k] = -e[k * 4 + 3];
+    planes[FAR_PLANE + 3] += sight;
+  }
   ranges = 0;
   const { start, box } = cells;
   for (let i = 0; i < cells.count; i++) {
@@ -135,10 +141,16 @@ function findRanges(cells: Cells, camera: THREE.Camera, world: THREE.Matrix4): v
   }
 }
 
-function before(renderer: THREE.WebGLRenderer, camera: THREE.Camera, geometry: THREE.BufferGeometry, world: THREE.Matrix4): void {
+function before(
+  renderer: THREE.WebGLRenderer,
+  camera: THREE.Camera,
+  geometry: THREE.BufferGeometry,
+  world: THREE.Matrix4,
+  sight = Number.POSITIVE_INFINITY,
+): void {
   const cells = cellsOf.get(geometry);
   if (!cells || cells.index !== geometry.index) return;
-  findRanges(cells, camera, world);
+  findRanges(cells, camera, world, sight);
   drawing = geometry;
   if (ranges > 1 && !renderer.extensions.has("WEBGL_multi_draw")) {
     counts[0] = starts[ranges - 1] + counts[ranges - 1] - starts[0];
@@ -168,7 +180,10 @@ function after(renderer: THREE.WebGLRenderer, geometry: THREE.BufferGeometry): v
   renderer.info.render.triangles += indices / 3;
 }
 
-const beforeRender: THREE.Object3D["onBeforeRender"] = function (this: THREE.Object3D, renderer, _scene, camera, geometry) {
+const beforeRender: THREE.Object3D["onBeforeRender"] = function (this: THREE.Object3D, renderer, _scene, camera, geometry, material) {
+  before(renderer, camera, geometry, this.matrixWorld, sightIn(material));
+};
+const beforeGround: THREE.Object3D["onBeforeRender"] = function (this: THREE.Object3D, renderer, _scene, camera, geometry) {
   before(renderer, camera, geometry, this.matrixWorld);
 };
 const afterRender: THREE.Object3D["onAfterRender"] = (renderer, _scene, _camera, geometry) => after(renderer, geometry);
@@ -187,5 +202,12 @@ export function drawInCells<T extends THREE.Mesh>(mesh: T, metres = CELL_M): T {
   mesh.onAfterRender = afterRender;
   mesh.onBeforeShadow = beforeShadow;
   mesh.onAfterShadow = afterShadow;
+  return mesh;
+}
+
+/** The ground stays whole in falling snow: without it, a chair's hood or a window in front of it would be painted as if against the sky. */
+export function drawGroundInCells<T extends THREE.Mesh>(mesh: T, metres: number): T {
+  drawInCells(mesh, metres);
+  mesh.onBeforeRender = beforeGround;
   return mesh;
 }

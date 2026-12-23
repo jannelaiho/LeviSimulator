@@ -63,6 +63,7 @@ export function leave(a: AirportState, ride: string): void {
 export interface Ride {
   id: string;
   label: string;
+  short?: string;
   price: number;
   caption: string;
   /** after the fade: where the player ends up (the usual Levi spawn by the hotel door); a promise holds the welcome back until a film is over */

@@ -13,6 +13,8 @@ import { comparePictures, inWords } from "./helpers/comparePictures.mjs";
 
 const STYLES = ["painted", "kunta"];
 const SIZE = "640x360";
+// the game picks low graphics by itself on software WebGL
+const LOOK = `--gfx high --seed 1 --size ${SIZE} --freeze --no-hud --settle 30 --at square`.split(" ");
 // each holds about 3 GB on software WebGL
 const BROWSERS = Number(process.env.LOOK_PAIRS_BROWSERS) || 4;
 const go = (x, z, yaw = 0) => ["--do", `L.commands.push({type:"teleport",x:${x},z:${z},yaw:${yaw}})`, "--do", "frames:20"];
@@ -23,17 +25,20 @@ const AURORA = `(()=>{for(let d=0;d<30;d++)for(const h of L.events.rules.plan(d)
 
 // outfits and the like come from one row of random numbers: how many were drawn before must not decide them
 const RESEED = ["--do", "window.__seed.reseed()"];
+const LOW = `(()=>{const s=document.querySelector(".gfx-q select");s.value="low";s.dispatchEvent(new Event("change"))})()`;
 const ROW = [...go(-1351.2, -1651.2, 0.8), ...setup("row(5, 0.7)")];
+const STREET = ["--time", "12:00", ...go(-1345, -1645), ...setup("traffic(-1352, -1657, 2.4)"), "--cam", "-1349.5,205.2,-1651.5,-1358,205.8,-1660"];
 
-/** Each stop stands for something that changed unseen before. They are taken in this order, and each works without the others. */
+/** Each stop stands for something that changed unseen before. They are taken in this order, and each works without the others. All are on high graphics but `low`, which stays last because nothing switches back. */
 export const STOPS = {
   people: ["--time", "12:00", ...ROW, "--cam", "-1352.6,204.7,-1652.6,-1355,204.2,-1655"],
-  street: ["--time", "12:00", ...go(-1345, -1645), ...setup("traffic(-1352, -1657, 2.4)"), "--cam", "-1349.5,205.2,-1651.5,-1358,205.8,-1660"],
+  street: STREET,
   chairs: ["--time", "12:00", ...go(-100, 1280), "--cam", "-70,303,1262,-110,286,1290", "--crop", "240,190,240,135"],
   track: ["--time", "12:00", ...go(-2538, 158), "--cam", "-2540,201.5,156,-2547,197.4,153"],
   night: ["--time", "21:00", ...ROW, ...setup("traffic(null)"), ...RESEED, ...setup("chaser(4.9, 2.8)"), "--cam", "-1352.1,204.8,-1652.1,-1355,204.2,-1655"],
   sky: ["--time", "21:00", ...go(-1336, -1648), "--do", AURORA, "--do", "frames:120", "--cam", "-1336,206,-1648,-1336,205,-1680"],
   room: ["--time", "21:00", ...setup('interior("v12", "bar")'), "--cam", "2,1.9,4,-1,1.2,-3"],
+  low: ["--do", LOW, "--do", 'L.commands.push({type:"leave"})', "--do", "frames:60", ...STREET],
 };
 
 const GAME = path.resolve(import.meta.dirname, "../..");
@@ -131,11 +136,7 @@ async function shoot(base, style, dir) {
   let left = stops;
   while (left.length) {
     const args = left.flatMap((s) => [...RESEED, ...STOPS[s], "--shot", s]);
-    const { status, text } = await run(
-      process.execPath,
-      ["tests/e2e/look.mjs", base, dir, "--style", style, "--seed", "1", "--size", SIZE, "--freeze", "--no-hud", "--settle", "30", "--at", "square", ...args],
-      GAME,
-    );
+    const { status, text } = await run(process.execPath, ["tests/e2e/look.mjs", base, dir, "--style", style, ...LOOK, ...args], GAME);
     for (const [, clock, shot] of text.matchAll(/"clock":(\d+),"shot":"([^"]+)"/g)) clocks[path.basename(shot, ".png")] = Number(clock);
     if (status === 0) return { failed, since, clocks };
     const why = /"errors?":\s*(\[?".*)/.exec(text)?.[1] ?? text.slice(-500);
@@ -174,9 +175,10 @@ async function sheet(browser, style, faults) {
       says += `, but taken ${late.toFixed(1)} s apart, so what moves stands elsewhere: take them again`;
       apart = true;
     }
-    console.log(`look-pairs: ${style} ${s}: ${says}`);
+    const row = `${s} (${s === "low" ? "the street on low" : "high"} graphics): ${says}`;
+    console.log(`look-pairs: ${style} ${row}`);
     const cell = (url, side) => (url ? `<img src="${url}">` : `<p class="none">no picture: ${esc(faults[side].failed[s] ?? "see the log")}</p>`);
-    rows.push(`<h2>${s}: ${says}</h2><div>${cell(before, "before")}${cell(after, "after")}${pair ? `<img src="${pair.marked}">` : ""}</div>`);
+    rows.push(`<h2>${row}</h2><div>${cell(before, "before")}${cell(after, "after")}${pair ? `<img src="${pair.marked}">` : ""}</div>`);
   }
   await page.setContent(
     `<style>body{margin:0;background:#111;color:#fff;font:16px sans-serif}div{display:flex;gap:8px}h1,h2{font-size:18px;margin:6px 8px}h1{width:${width - 16}px}img,.none{width:${width}px}.none{margin:0;padding:8px;box-sizing:border-box}</style><div><h1>${esc(style)}, before (${commit.slice(0, 8)})</h1><h1>after (${newer ? newer.slice(0, 8) : `${git("rev-parse", "HEAD").slice(0, 8)}${git("status", "--porcelain", "--", ".") ? " and files not committed" : ""}`})</h1><h1>what changed</h1></div>${rows.join("")}`,
@@ -213,7 +215,7 @@ try {
   const noteFile = path.join(out, "before", "taken.json");
   // pictures taken by another version of the tools may stand a little differently
   const tools = createHash("sha256");
-  for (const f of ["look-pairs.mjs", "look.mjs", "lib.mjs", "look-pictures.mjs", "helpers/pictureView.mjs", "helpers/seededPage.mjs"])
+  for (const f of ["look-pairs.mjs", "look.mjs", "lib.mjs", "look-pictures.mjs", "helpers/pictureView.mjs", "helpers/seededPage.mjs", "helpers/seededTrip.mjs"])
     tools.update(readFileSync(path.join(import.meta.dirname, f)));
   const key = `${commit} ${tools.digest("hex")}`;
   let note = existsSync(noteFile) ? JSON.parse(readFileSync(noteFile, "utf8")) : {};

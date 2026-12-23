@@ -444,7 +444,7 @@ export class DeferredMeshes {
     const b = set.map.get(k);
     if (!b) throw new Error(`no chunk ${k}`);
     // the shaders of flags and flames move their corners out of the cell
-    const standing = !set.withExtra && !mat.transparent;
+    const standing = !set.withExtra && !mat.transparent && mat.depthWrite;
     if (!b.deferred) {
       const built = new THREE.Mesh(b.geometry(), mat);
       if (standing) drawInCells(built);

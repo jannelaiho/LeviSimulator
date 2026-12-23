@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 const CELL_M = 32;
-const PAD_M = 1.5;
+const PAD_M = 2.5;
 const MIN_INDICES = 9000;
 /** Indices out of view that are drawn along, to save one more separate range. */
 const BRIDGE = 6000;
@@ -179,7 +179,7 @@ const afterShadow: THREE.Object3D["onAfterShadow"] = (renderer, _object, _camera
 
 /**
  * Draws only the parts of a large standing mesh that the camera, or the sun's shadow, can see.
- * Not for a mesh with several materials, or a see-through one drawn from both sides. A mesh with its own `onBeforeRender` is drawn whole.
+ * Not for a mesh with several materials, or one that writes no depth, as its triangles change their order. A mesh with its own `onBeforeRender` is drawn whole.
  */
 export function drawInCells<T extends THREE.Mesh>(mesh: T, metres = CELL_M): T {
   sortIntoCells(mesh.geometry, metres);

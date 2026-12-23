@@ -237,7 +237,8 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
         g.computeBoundingSphere();
         g.boundingSphere!.radius += 1;
         const mesh = new THREE.Mesh(g, mat);
-        if (!mat.transparent) drawInCells(mesh);
+        // paths write no depth: where two cross, the last one drawn lies on top
+        if (mat.depthWrite) drawInCells(mesh);
         mesh.matrixAutoUpdate = false;
         mesh.renderOrder = order;
         mesh.name = range === PATH_RANGE ? "paths" : "roads";

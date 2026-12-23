@@ -5,7 +5,7 @@ import { build } from "./helpers/build.mjs";
 const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export { drawInCells, sortIntoCells } from "./src/render/cells.ts"; export * as THREE from "three";`,
+    contents: `export { drawInCells, sortIntoCells } from "./src/render/cells.ts"; export { SnowBankField } from "./src/world/snowBanks.ts"; export * as THREE from "three";`,
     resolveDir: ROOT,
     loader: "ts",
   },
@@ -15,7 +15,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { drawInCells, sortIntoCells, THREE } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { drawInCells, sortIntoCells, SnowBankField, THREE } = await import(
+  "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
+);
 
 const SIZE = 600;
 const ground = (segments = 100) => new THREE.PlaneGeometry(SIZE, SIZE, segments, segments).rotateX(-Math.PI / 2);
@@ -134,6 +136,29 @@ test("the shadow pass draws what the sun's box holds", () => {
   assert.ok(need.length > 0);
   for (const t of need) assert.ok(got.has(t));
   assert.ok(drawn.length < (mesh.geometry.index.count / 3) * 0.7);
+});
+
+test("only the bank of a sorted drift is snow to wade in, not the snow at the foot of the wall", () => {
+  const bank = ground().toNonIndexed().translate(0, 0.5, 0);
+  const foot = ground().toNonIndexed().translate(SIZE, 0.8, 0);
+  const one = bank.getAttribute("position").array;
+  const two = foot.getAttribute("position").array;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute([...one, ...two], 3));
+  const count = (one.length + two.length) / 3;
+  const triangles = Array.from({ length: count / 3 }, (_, t) => t);
+  geometry.setIndex(triangles.flatMap((t) => [t * 3, t * 3 + 1, t * 3 + 2]));
+  geometry.userData.bankVertices = one.length / 3;
+  const mesh = drawInCells(new THREE.Mesh(geometry));
+  mesh.name = "wall-drifts";
+  assert.ok(
+    geometry.index.array.slice(0, one.length / 3).some((v) => v >= one.length / 3),
+    "the sorting mixed the two",
+  );
+  const field = new SnowBankField({ heightAt: () => 0 }, [mesh]);
+  field.build(Infinity);
+  assert.ok(Math.abs(field.depthAt(10, 10) - 0.5) < 0.02);
+  assert.equal(field.depthAt(SIZE, 10), 0);
 });
 
 test("without the browser's multi draw one range covers all that is seen", () => {

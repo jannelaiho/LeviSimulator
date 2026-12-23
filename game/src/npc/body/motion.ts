@@ -164,14 +164,18 @@ export function moved(states: Motions, src: Pose, look: Look, time: number, spot
   return s;
 }
 
-const SLOPE_KEYS = ["crouch", "hipL", "hipR", "kneeL", "kneeR", "footPitch", "torsoPitch", "headPitch"] as const;
-const flat = new Float64Array(SLOPE_KEYS.length);
-
 function stepOnSlope(s: State, p: Pose, walking: number, k: number): void {
   if (k <= 0) return;
-  for (let i = 0; i < flat.length; i++) flat[i] = p[SLOPE_KEYS[i]];
+  const { crouch, hipL, hipR, kneeL, kneeR, footPitch, torsoPitch, headPitch } = p;
   standOnSlope(p, s.footing, walking);
-  for (let i = 0; i < flat.length; i++) p[SLOPE_KEYS[i]] = flat[i] + (p[SLOPE_KEYS[i]] - flat[i]) * k;
+  p.crouch = crouch + (p.crouch - crouch) * k;
+  p.hipL = hipL + (p.hipL - hipL) * k;
+  p.hipR = hipR + (p.hipR - hipR) * k;
+  p.kneeL = kneeL + (p.kneeL - kneeL) * k;
+  p.kneeR = kneeR + (p.kneeR - kneeR) * k;
+  p.footPitch = footPitch + (p.footPitch - footPitch) * k;
+  p.torsoPitch = torsoPitch + (p.torsoPitch - torsoPitch) * k;
+  p.headPitch = headPitch + (p.headPitch - headPitch) * k;
   s.footRoll = (Math.atan(s.footing.right) - p.rootRoll) * k;
 }
 

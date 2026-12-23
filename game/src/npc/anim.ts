@@ -1,4 +1,5 @@
-import { newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose, type RestPose } from "./rig";
+import { mixPose } from "./mixPose";
+import { newPose, resetPose, type Pose, type RestPose } from "./rig";
 import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "./skeleton";
 import { armsAt, CROSSED, setArms } from "./arms";
 import { HEEL, SOLE, TOE } from "./body/steps";
@@ -309,17 +310,6 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
     resetPose(p);
   }
   return p;
-}
-
-export function mixPose(a: Pose, b: Pose, w: number): Pose {
-  const A = a as BlendPose,
-    B = b as BlendPose;
-  for (const k of NUMERIC_POSE_KEYS) {
-    const x = A[k],
-      y = B[k];
-    if (typeof x === "number" && typeof y === "number") A[k] = x + (y - x) * w;
-  }
-  return a;
 }
 
 export interface Gait {

@@ -1,7 +1,7 @@
 import { GUNS, WEAPONS, isGun, isWeaponId, type GunId } from "../combat/weapons";
 import { confiscateGuns, loadedRounds } from "./guns";
 import { applyBrawlCommand, brawlState } from "./brawl";
-import { carryOf, noteHand } from "./carryState";
+import { carryOf, noteHand, PUT_M } from "./carryState";
 import { pick, rand, toast, TIME_SCALE } from "./state";
 import type { SimState, SimWorld } from "./types";
 import { addHeat, clearWanted, escalate, pursuitActive, wantedOf, wantedStars } from "./wanted";
@@ -257,7 +257,7 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld | 
     case "take":
       return takeWeapon(s, cmd);
     case "drop":
-      drop(s);
+      drop(s, true);
       return;
     case "used": {
       const wp = c.weapon;
@@ -384,7 +384,7 @@ function gunCommand(s: SimState, op: "buy" | "ammo" | "draw" | "holster" | "load
   }
 }
 
-function drop(s: SimState): void {
+function drop(s: SimState, byHand = false): void {
   const c = crimeOf(s);
   const p = s.player;
   const wp = c.weapon;
@@ -402,7 +402,10 @@ function drop(s: SimState): void {
   }
   const fx = -Math.sin(p.yaw),
     fz = -Math.cos(p.yaw);
-  c.ground.push({ id: c.nextId++, w: wp.id, x: p.x + fx * 0.9, z: p.z + fz * 0.9, yaw: p.yaw + 0.7, dur: wp.dur, t: s.time });
+  const id = c.nextId++;
+  const ahead = byHand ? PUT_M : 0.9;
+  c.ground.push({ id, w: wp.id, x: p.x + fx * ahead, z: p.z + fz * ahead, yaw: p.yaw + 0.7, dur: wp.dur, t: s.time });
+  if (byHand) c.put = id;
   if (c.ground.length > 16) c.ground.shift();
   toast(s, `You put ${def.a} down in the snow.`, "info");
 }

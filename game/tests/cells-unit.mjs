@@ -159,6 +159,8 @@ test("only the bank of a sorted drift is snow to wade in, not the snow at the fo
   field.build(Infinity);
   assert.ok(Math.abs(field.depthAt(10, 10) - 0.5) < 0.02);
   assert.equal(field.depthAt(SIZE, 10), 0);
+  assert.ok(Math.abs(field.depthAt(10, 250) - 0.5) < 0.02);
+  assert.equal(field.depthAt(400, -200), 0);
 });
 
 test("without the browser's multi draw one range covers all that is seen", () => {

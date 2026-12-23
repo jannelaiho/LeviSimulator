@@ -25,7 +25,7 @@
     "test:fix": "sh ../tools/pr.sh --fix",
     "unused": "node tools/unused-report.mjs",
     "lint": "biome lint . ../places/*/content",
-    "format": "biome format --write . ../places/*/content",
+    "format": "biome format --write . ../tools ../places/*/content",
     "check": "biome ci --error-on-warnings . ../tools ../places/*/content",
     "release": "sh ../tools/release.sh",
     "webcam-stills": "node tools/webcam-stills.mjs"

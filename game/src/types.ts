@@ -7,6 +7,8 @@ export interface WorldMeta {
   heightMax: number; // metres
   heightFile: string;
   terrainTexture: string;
+  /** 2048 pixels a side, the size touch devices draw. */
+  terrainTextureSmall?: string;
   forestMask: string;
   attribution: string[];
 }

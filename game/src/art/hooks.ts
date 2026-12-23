@@ -113,6 +113,8 @@ export interface ArtShaders {
 }
 
 export interface ArtValues {
+  /** Whether the ground is painted from its aerial picture. Where `shaders.snow` never reads `map`, say false and nobody downloads it. */
+  groundPicture: boolean;
   /** Each part of a vehicle, once, with today's colours painted in; `dirt` runs 0..1 down the bodywork. */
   vehiclePart: { geometry: THREE.BufferGeometry; role: Role; color: THREE.Color };
   /** Each part of a parked car, once per model, before all of them are packed into the shared props mesh. */

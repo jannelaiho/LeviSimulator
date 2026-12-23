@@ -1,7 +1,7 @@
 """Build game-ready world data from local raw data (never calls the NLS API).
 
 Inputs : data/raw/dem_2m.npy, data/raw/ortho_2m.npy, data/raw/levi_osm.json
-Outputs: game/public/world/{meta.json, height.bin, terrain.webp, forest.png, features.json}
+Outputs: game/public/world/{meta.json, height.bin, terrain.webp, terrain-small.webp, forest.png, features.json}
 Format : see game/src/types.ts
 """
 import json
@@ -438,7 +438,9 @@ def build_texture(dem, ortho, pistes, roads, buildings):
     col = col * (1 - road_main) + np.array([0.74, 0.72, 0.71]) * road_main
     col = col * (1 - bmask) + np.array([0.70, 0.70, 0.72]) * bmask
     col = col * shade[..., None]
-    Image.fromarray((np.clip(col, 0, 1) * 255).astype(np.uint8)).save(OUT / "terrain.webp", quality=80, method=6)
+    ground = Image.fromarray((np.clip(col, 0, 1) * 255).astype(np.uint8))
+    ground.save(OUT / "terrain.webp", quality=80, method=6)
+    ground.resize((2048, 2048), Image.LANCZOS).save(OUT / "terrain-small.webp", quality=85, method=6)
 
     print("texture: forest mask")
     clear = np.clip(piste_m[..., 0] * 1.5 + road_main[..., 0] * 2 + road_path[..., 0] + bmask[..., 0] * 2 + nordic_m[..., 0], 0, 1)
@@ -505,7 +507,8 @@ def main():
     # the worker ships only this short piste id list, cut from the file above
     subprocess.run(["node", str(OUT.parent.parent / "tools" / "ghost-pistes.mjs")], check=True)
     meta = {"size": SIZE, "heightGrid": GRID, "heightMin": round(hmin, 2), "heightMax": round(hmax, 2),
-            "heightFile": "height.bin", "terrainTexture": "terrain.webp", "forestMask": "forest.png",
+            "heightFile": "height.bin", "terrainTexture": "terrain.webp",
+            "terrainTextureSmall": "terrain-small.webp", "forestMask": "forest.png",
             "attribution": ["Elevation model and orthophoto © National Land Survey of Finland (Maanmittauslaitos), CC BY 4.0",
                             "Map data © OpenStreetMap contributors, ODbL"]}
     osm_date = json.load(open(RAW / "levi_osm.json")).get("osm3s", {}).get("timestamp_osm_base")

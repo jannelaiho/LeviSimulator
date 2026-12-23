@@ -11,7 +11,8 @@ export { newPose } from "./src/npc/rig.ts";
 export { cabinRidePose, HIP_ON_SEAT } from "./src/player/sit.ts";
 export { CABIN_BENCH, CABIN_FLOOR } from "./src/world/liftShapes.ts";
 export { HIP_H, SHIN, THIGH } from "./src/npc/skeleton.ts";
-export { vehicleShape, N_CAR_VARIANTS } from "./src/drive/vehicleLook.ts";
+export { SEAT_DEPTH } from "./src/npc/body/shader.ts";
+export { vehicleShape, N_CAR_VARIANTS, UNDER_TRAY } from "./src/drive/vehicleLook.ts";
 export { makeVehicleModel } from "./src/drive/models.ts";
 export { drivingFov } from "./src/drive/fov.ts";
 export { applyDamageLook } from "./src/drive/crash.ts";
@@ -90,9 +91,10 @@ const drop = (hip, knee) => g.THIGH * Math.cos(hip) + g.SHIN * Math.cos(hip - kn
   let gap = 9;
   for (const shape of [...Array(g.N_CAR_VARIANTS).keys()].map((i) => g.vehicleShape("car", i)).concat(g.vehicleShape("taxi"), g.vehicleShape("pickup"))) {
     low = Math.min(low, shape.seatY + hipOverSeat - drop(p.hipL, p.kneeL));
-    gap = Math.min(gap, shape.seatY + hipOverSeat - Math.min(...shape.body.top.map(([, y]) => y)));
+    const tray = Math.min(...shape.body.top.map(([, y]) => y)) - g.UNDER_TRAY;
+    gap = Math.min(gap, shape.seatY + hipOverSeat - g.SEAT_DEPTH - tray);
   }
-  ok(gap > -0.04, `whoever sits in the lowest car stays off the road side of its floor (${gap.toFixed(2)} m)`);
+  ok(gap >= -0.001, `nobody sits lower than the tray under the car (${gap.toFixed(3)} m to spare in the lowest)`);
   ok(low > 0.12, `the driver's ankles stay above the floor of every car (lowest ${low.toFixed(2)} m over the road)`);
 }
 for (const scale of [0.9, 1, 1.1]) {

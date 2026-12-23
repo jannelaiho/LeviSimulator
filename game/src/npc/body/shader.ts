@@ -6,6 +6,8 @@ const f = (n: number): string => n.toFixed(4);
 /** A coat somebody sits on ends at the seat instead of hanging through it: any hem under the shortest coat's says that they sit. */
 export const SAT_ON_HEM = 0.3;
 const SHORTEST_COAT = 0.6;
+/** metres: how far below the hip joint somebody who sits is flat against the seat */
+export const SEAT_DEPTH = 0.08;
 
 // Slots after the bones: jacket, trousers, hat, gloves, boots, scarf, skin, accent, hair, then two of settings and four of the person's cast.
 const vertexHead = (j: Joints): string => `
@@ -15,6 +17,7 @@ const vertexHead = (j: Joints): string => `
 #define HEAD ${f(j.head)}
 #define SHORTEST_COAT ${f(SHORTEST_COAT)}
 #define SAT_ON_HEM ${f(SAT_ON_HEM)}
+#define SEAT_DEPTH ${f(SEAT_DEPTH)}
 attribute vec4 aBone;
 attribute vec4 aWeight;
 attribute vec4 aMeta;
@@ -62,6 +65,7 @@ int colorSlot(int m) {
   if (m == 15) return 0;
   return 2;
 }
+float satOn(float hem) { return clamp((SHORTEST_COAT - hem) / (SHORTEST_COAT - SAT_ON_HEM), 0.0, 1.0); }
 void shapeTrunk(inout vec3 p, int mat, int show, vec4 build, int cloth) {
   float y = p.y - TORSO_Y;
   float trunk = 1.0 - smoothstep(0.2, 0.26, abs(p.x) - 0.12 * smoothstep(-0.02, -0.12, y));
@@ -70,7 +74,7 @@ void shapeTrunk(inout vec3 p, int mat, int show, vec4 build, int cloth) {
   float round = exp(-up * up * up * up) * trunk;
   p.x *= 1.0 + build.x * 0.13 * round;
   p.z -= build.x * 0.09 * round * smoothstep(0.06, -0.1, p.z);
-  float sat = clamp((SHORTEST_COAT - build.y) / (SHORTEST_COAT - SAT_ON_HEM), 0.0, 1.0) * trunk * smoothstep(0.04, -0.06, y);
+  float sat = satOn(build.y) * trunk * smoothstep(0.04, -0.06, y);
   if (show != 44) {
     if (mat == 1) p.z = mix(p.z, min(p.z, 0.07), sat);
     return;
@@ -161,6 +165,12 @@ vBody = vec4(position, ao);
 vTint = vec4(tint, float(mat));
 bool pomless = mat == 14 && hat == 4;
 vec3 transformed = !pomless && shown(show, bits, hat, outfit, extras) ? (skin * vec4(rest, 1.0)).xyz : vec3(0.0);
+if (mat == 1 || show == 44) {
+  mat4 hips = boneAt(0.0);
+  vec3 up = hips[1].xyz;
+  float under = -SEAT_DEPTH - dot(transformed - (hips * vec4(0.0, HIP_Y, 0.0, 1.0)).xyz, up) / dot(up, up);
+  transformed += up * max(0.0, under) * satOn(build.y) * smoothstep(HIP_Y - 0.3, HIP_Y - 0.18, rest.y);
+}
 `;
 
 const fragmentHead = (j: Joints): string => `

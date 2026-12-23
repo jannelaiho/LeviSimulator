@@ -33,6 +33,13 @@ export function buildFile(dist, pathname) {
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
+/** Which state of the checkout at `dir` a build made now takes: its commit and the files that differ from it. */
+export function checkoutState(dir) {
+  const read = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trimEnd();
+  const changed = read("status", "--porcelain", "--untracked-files=all");
+  return `${read("rev-parse", "--short=8", "HEAD")}${changed ? ` with uncommitted changes:\n${changed}` : ", nothing uncommitted"}`;
+}
+
 function commitOf(version) {
   const ref = version === "main" ? "origin/main" : version;
   try {
@@ -52,6 +59,7 @@ function commitOf(version) {
 function gameOf(version, here) {
   const vite = (cwd) => execFileSync("npm", ["run", "build"], { cwd, stdio: ["ignore", "ignore", "inherit"] });
   if (version === HERE) {
+    console.log(`versions: building ${HERE} from ${checkoutState(here)}`);
     vite(here);
     return here;
   }

@@ -238,6 +238,10 @@ for (const [name, cloud] of [
   const night = at(23, { cloud }, DECEMBER);
   const dark = snowLight();
   ok(dark > 1.6 * light(night.horizon) && dark > 2.5 * light(night.zenith), `snow stands out from the sky on a ${name} night`);
+  for (let hour = 7; hour < 18; hour += 0.25) {
+    at(hour, { cloud }, DECEMBER);
+    if (snowLight() < 0.93 * dark) ok(false, `the snow is darker at ${hour} than in a ${name} night`);
+  }
   at(12.35, { cloud }, DECEMBER);
   ok(dark < snowLight(), `a ${name} night is darker than a ${name} midwinter noon`);
 }

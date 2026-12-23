@@ -12,6 +12,9 @@ const FORENOON = cloth("#a9c9b4", "#d9e0d2");
 const NOON = cloth("#a7c7d6", "#dfe6e6");
 /** Thursday pea soup. */
 const AFTERNOON = cloth("#b9bd83", "#e2e3c6");
+/** The last light: the sky turns before the snow does. */
+const DUSK = cloth("#c9a184", "#e0cbb5");
+const DAWN = cloth("#86a5b4", "#c3d0d2");
 const OVERCAST = cloth("#b7c4c6", "#dde3e1");
 const SNOWING = cloth("#a9b8bc", "#a9b8bc");
 const STORM = cloth("#8799a1", "#8799a1");
@@ -69,6 +72,7 @@ export class Backdrop {
   reach = 0;
   slide = 0;
   private dark = false;
+  private low = false;
   private grey = false;
   private snowing = false;
   private storming = false;
@@ -77,6 +81,7 @@ export class Backdrop {
 
   update(dt: number, night: number, outdoor: boolean): void {
     this.dark = held(this.dark, night, 0.55);
+    this.low = held(this.low, night, 0.12);
     this.storming = held(this.storming, AIR.storm, 0.45);
     this.white = held(this.white, AIR.whiteout, 0.45);
     this.snowing = held(this.snowing, AIR.snow, 0.12) || this.storming;
@@ -112,6 +117,7 @@ export class Backdrop {
     if (this.snowing) return this.dark ? NIGHT_SNOWING : SNOWING;
     if (this.grey) return this.dark ? NIGHT_OVERCAST : OVERCAST;
     if (this.dark) return NIGHT;
+    if (this.low) return AIR.hours < NOON_ENDS_H ? DAWN : DUSK;
     return AIR.hours < FORENOON_ENDS_H ? FORENOON : AIR.hours < NOON_ENDS_H ? NOON : AFTERNOON;
   }
 }

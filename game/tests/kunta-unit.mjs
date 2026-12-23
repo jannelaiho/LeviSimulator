@@ -190,6 +190,18 @@ const flash = (what, change) => {
   ok(most < 0.03, `${what} does not flash: ${most.toFixed(3)} in one frame`);
 };
 flash("noon", () => (AIR.hours = 12));
+const daySky = cloth.sky.clone();
+AIR.hours = 15;
+still(cloth, 0.3, 10);
+const duskSky = cloth.sky.clone();
+ok(cloth.night < 0.01 && biggest(daySky, duskSky) > 0.1, "the evening sky turns while the snow is still white");
+still(cloth, 1, 10);
+ok(cloth.night > 0.99 && biggest(duskSky, cloth.sky) > 0.1, "and night comes after it");
+AIR.hours = 9;
+still(cloth, 0.3, 10);
+ok(biggest(duskSky, cloth.sky) > 0.1, "the morning has a sky of its own");
+AIR.hours = 12;
+still(cloth, 0, 10);
 flash("overcast", () => (AIR.cloud = 1));
 flash("snowfall", () => (AIR.snow = 0.6));
 ok(cloth.reach > 1 / 5500, "snowfall hides what is far away");

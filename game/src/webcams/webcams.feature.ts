@@ -1,5 +1,5 @@
 import { defineFeature } from "../features/context";
-import { allBeastsHere, loadOtherBeasts } from "../npc/beast/data";
+import { allBeastsHere, askForBeasts } from "../npc/beast/data";
 import { webcamsOf } from "./cams";
 import { camFromPath } from "./names";
 import { Webcams } from "./webcams";
@@ -27,10 +27,7 @@ export default defineFeature("webcams", {
       heightAt: (x, z) => ctx.world.heightAt(x, z),
       state: ctx.state,
       commands: ctx.commands,
-      leaveTitle: () => {
-        title.hide();
-        void loadOtherBeasts().catch(() => {});
-      },
+      leaveTitle: () => title.hide(),
       backToTitle: () => {
         title.show();
         profiles.toTitle();
@@ -47,6 +44,7 @@ export default defineFeature("webcams", {
         linked = null;
         if (i >= 0) cams.open(i, true);
       }
+      if (cams.active) askForBeasts(f.dt);
       cams.tick(f.dt);
     });
     ctx.onFrame("player", () => cams.hideAvatar());

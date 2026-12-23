@@ -163,4 +163,14 @@ export function loadOtherBeasts(): Promise<void> {
   return rest;
 }
 
-export const allBeastsHere = (): boolean => BEASTS.every((kind) => loaded.has(kind));
+export const allBeastsHere = (): boolean => loaded.size === BEASTS.length;
+
+const ASK_AGAIN_S = 10;
+let untilAsk = 0;
+/** Called every frame where the world runs without a trip: asks for the missing bodies, and again after a failure. */
+export function askForBeasts(dt: number): void {
+  untilAsk -= dt;
+  if (untilAsk > 0 || allBeastsHere()) return;
+  untilAsk = ASK_AGAIN_S;
+  void loadOtherBeasts().catch(() => {});
+}

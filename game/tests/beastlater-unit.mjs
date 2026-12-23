@@ -48,6 +48,18 @@ const refused = await M.loadOtherBeasts().then(
   () => true,
 );
 ok(refused && !M.allBeastsHere(), "a failed load is reported");
+let asked = 0;
+const answer = globalThis.fetch;
+globalThis.fetch = (url) => (asked++, answer(url));
+const askedIn = async (dt) => {
+  asked = 0;
+  M.askForBeasts(dt);
+  await new Promise((r) => setTimeout(r, 20));
+  return asked > 0;
+};
+const asks = [await askedIn(0.1), await askedIn(5), await askedIn(6)];
+ok(asks.join() === "true,false,true", `the webcams ask again some seconds after a failure (${asks})`);
+await new Promise((r) => setTimeout(r, 20));
 online = true;
 await M.loadBeasts(M.TITLE_BEASTS);
 ok(drawn(new M.BeastBatch("reindeer", 1, "deer")) === 1 && !M.allBeastsHere(), "the title screen's animals come first");

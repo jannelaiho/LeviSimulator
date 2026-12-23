@@ -57,7 +57,10 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
     hud.root.style.display = "";
     run.last = performance.now();
   }
-  if (!allBeastsHere() && !(await waitForAnimals(g))) return;
+  if (!allBeastsHere()) {
+    if (!(await waitForAnimals(g))) return;
+    if (profiles.activeSave() !== saved) return title.show(); // another character came in meanwhile, by an import
+  }
   const loaded = !fresh && saved ? deserialize(saved) : null;
   const state = (run.state = loaded ?? newState(spawn.x, spawn.z));
   leaveUnknownRoom(state, (id) => !!g.host.get("interiors").layout(id));

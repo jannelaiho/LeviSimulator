@@ -30,6 +30,7 @@ const ok = (condition, message) => {
 const settled = () => new Promise((r) => setTimeout(r, 0));
 
 const game = (saved) => {
+  const trip = serialize(newState(120, 340));
   const any = () => new Proxy(() => {}, { get: () => any(), apply: () => undefined });
   const title = { shown: true, hide: () => (title.shown = false), show: () => (title.shown = true) };
   return {
@@ -43,7 +44,7 @@ const game = (saved) => {
     rig: { snap: () => {} },
     renderer: {},
     gfx: { warm: async () => {} },
-    profiles: { ensure: () => true, activeSave: () => (saved ? serialize(newState(120, 340)) : null), begin: () => globalThis.said.push("begin") },
+    profiles: { ensure: () => true, activeSave: () => (saved ? trip : null), begin: () => globalThis.said.push("begin") },
     host: { get: () => any(), maybe: () => null },
   };
 };
@@ -76,5 +77,13 @@ const said = () => globalThis.said.join();
   t.lose();
   await t.over;
   ok(said() === "intro,Waking the animals…,error no line" && !t.g.run.playing && !t.g.title.shown, "a failed download says so, and no trip begins behind it");
+}
+{
+  const t = begin(true);
+  await settled();
+  t.g.profiles.activeSave = () => serialize(newState(1, 2));
+  t.arrive();
+  await t.over;
+  ok(!said().includes("begin") && !t.g.run.playing && t.g.title.shown, "a character imported meanwhile does not get this trip: back to the title screen");
 }
 process.exit(failed ? 1 : 0);

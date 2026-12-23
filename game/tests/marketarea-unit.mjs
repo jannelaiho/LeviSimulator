@@ -9,6 +9,10 @@ export { MARKET_R } from "./src/world/marketArea.ts";
 export { distToWalkway, walkways, walkwayLines, WALKWAY_HALF_W } from "./src/world/walkways.ts";
 export { treesShown } from "./src/season/mount.ts";
 export { marketLoop } from "./src/season/marketLoop.ts";
+export { marketSolids } from "./src/season/marketSolids.ts";
+export { elfStep, ELF_MPS } from "./src/season/elfWalk.ts";
+export { Path } from "./src/events/path.ts";
+export { setThinSolids } from "./src/world/thinSolids.ts";
 export { signSpot, signViewLast, showSites } from "./src/season/newYear.ts";
 export { thinPoles } from "./src/world/thinSolids.ts";
 export { findPitch } from "./src/minigames/molkkyPitch.ts";
@@ -137,6 +141,37 @@ ok(
 ok(M.marketLoop([0, 0], (x, z) => !(z > 0 && Math.abs(x) < 3)).length === 0, "no way round when something bars it");
 const bent = M.marketLoop([0, 0], (x, z) => Math.hypot(x - 12, z) > 3);
 ok(bent.length > 60 && bent.every((p) => far(p, [12, 0]) > 3), "the way bends round what stands on it");
+
+const elfLoopPath = new M.Path(elfLoop);
+let [slow, backwards, turnedAway] = [0, 0, 0];
+for (let t = 0; t < 200; t += 0.5)
+  for (let i = 0; i < 4; i++) {
+    const a = M.elfStep(elfLoopPath, 1.8e9 + t, i, places.square, {});
+    const b = M.elfStep(elfLoopPath, 1.8e9 + t + 0.5, i, places.square, {});
+    const [fx, fz] = [-Math.sin(a.yaw), -Math.cos(a.yaw)];
+    if (a.walking && b.walking) {
+      const pace = far([a.x, a.z], [b.x, b.z]) / 0.5;
+      if (pace < M.ELF_MPS * 0.7 || pace > M.ELF_MPS * 1.05) slow++;
+      if (fx * (b.x - a.x) + fz * (b.z - a.z) <= 0) backwards++;
+    } else if (!a.walking && fx * (places.square[0] - a.x) + fz * (places.square[1] - a.z) <= 0) turnedAway++;
+  }
+ok(!slow && !backwards && !turnedAway, `the elves walk forwards at their pace and wave to the square (${slow}, ${backwards}, ${turnedAway})`);
+
+const putUp = (withStalls, withTrees) => {
+  const solids = M.marketSolids(stand, withStalls ? stalls : [], withTrees ? trees : [], (x, z) => world.heightAt(x, z));
+  M.setThinSolids("season-market", solids.list, solids.heights);
+};
+const stops = ([x, z], up = 0) => M.collideDyn({ x, z }, 0.3, world.heightAt(x, z) + up);
+putUp(true, true);
+ok(
+  [stand, ...stalls, ...trees].every((p) => stops(p)),
+  "every stall, tree and the fireworks hut stops who walks into it",
+);
+ok(![stand, ...stalls, ...trees].some((p) => stops(p, 6)), "nothing stops what flies over them");
+const front = ([x, z, yaw]) => [x + Math.sin(yaw) * 1.6, z + Math.cos(yaw) * 1.6];
+ok(![stand, ...stalls].some((p) => stops(front(p))), "there is room to stand in front of every counter");
+putUp(false, false);
+ok(stops(stand) && ![...stalls, ...trees].some((p) => stops(p)), "stalls and trees that are put away stop nobody");
 
 const jobs = M.crimeSpots(world).driveways;
 ok(jobs.length >= 10, `there is snow to shovel (${jobs.length})`);

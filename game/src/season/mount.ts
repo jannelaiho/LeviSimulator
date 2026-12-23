@@ -37,6 +37,8 @@ import { power } from "../world/power";
 import { pointAnchor } from "../place/anchors";
 import { marketOpen, marketStands } from "./market";
 import { marketLoop } from "./marketLoop";
+import { marketSolids } from "./marketSolids";
+import { ELF_MPS, ELVES, type ElfStep, elfStep } from "./elfWalk";
 
 export interface SeasonDeps {
   scene: THREE.Scene;
@@ -71,16 +73,8 @@ const STALL_HALF_W = 1.6;
 const STAND_FRONT_M = 0.9;
 const STAND_HALF_W = 1.4;
 const STALL_R = 1.7;
-const STALL_BODY = { halfW: 1.35, halfD: 1.05, back: 0.2 };
 const SELLER_M = 1.45;
-const STAND_BODY = { halfW: 1.1, halfD: 0.9, back: 0 };
-const TREE_BODY_R = 0.8;
 const ELF_ROOM_M = 0.5;
-const ELVES = 4;
-const ELF_MPS = 1.1;
-const ELF_WALK_S = 20;
-const ELF_WAVE_S = 8;
-const ELF_LOOK_M = 1.2;
 const SOLIDS = "season-market";
 const SPRUCE_R = 1.3;
 const CHAIR_R = 0.6;
@@ -219,8 +213,7 @@ export class SeasonWx {
   private stand: THREE.Group;
   private standYaw = 0;
   private elfPath: Path | null = null;
-  private readonly elfAt = [0, 0, 0, 0];
-  private readonly elfAhead = [0, 0, 0, 0];
+  private readonly elf: ElfStep = { x: 0, z: 0, yaw: 0, walking: false };
   private solidTrees = -1;
   private solidStalls = false;
   readonly standPos: [number, number] = [0, 0];
@@ -661,13 +654,9 @@ export class SeasonWx {
     if (trees === this.solidTrees && stalls === this.solidStalls) return;
     this.solidTrees = trees;
     this.solidStalls = stalls;
-    const list: number[] = [];
-    const box = (x: number, z: number, yaw: number, b: typeof STALL_BODY) =>
-      list.push(x - Math.sin(yaw) * b.back, z - Math.cos(yaw) * b.back, b.halfW, b.halfD, yaw);
-    box(this.standPos[0], this.standPos[1], this.standYaw, STAND_BODY);
-    if (stalls) for (const [x, z, yaw] of this.stallSpots) box(x, z, yaw, STALL_BODY);
-    for (const [x, z] of this.treeSpots.slice(0, trees)) list.push(x, z, TREE_BODY_R, 0, 0);
-    setThinSolids(SOLIDS, list);
+    const hut = [this.standPos[0], this.standPos[1], this.standYaw] as const;
+    const solids = marketSolids(hut, stalls ? this.stallSpots : [], this.treeSpots.slice(0, trees), (x, z) => this.o.world.heightAt(x, z));
+    setThinSolids(SOLIDS, solids.list, solids.heights);
   }
 
   private camPos = new THREE.Vector3();
@@ -708,8 +697,6 @@ export class SeasonWx {
       });
     this.elfNear = null;
     if (selling && !indoors && this.elfPath) {
-      const [sx, sz] = this.o.places.square;
-      const loop = this.elfPath;
       for (let i = 0; i < ELVES; i++) {
         const key = `elf:${Math.floor(now / 1440)}:${i}`;
         const a = this.actors.get(`elf:${i}`, "kid", "kid", (l) => {
@@ -720,13 +707,7 @@ export class SeasonWx {
           l.accent = WHITE.clone();
           l.scale = 0.78;
         });
-        const turns = (now / TIME_SCALE + i * 7) / (ELF_WALK_S + ELF_WAVE_S);
-        const walked = Math.min(1, (turns % 1) * (1 + ELF_WAVE_S / ELF_WALK_S));
-        const walking = walked < 1;
-        const along = (Math.floor(turns) + walked) * ELF_WALK_S * ELF_MPS + (i / ELVES) * loop.total;
-        const [x, z] = loop.at(along % loop.total, this.elfAt);
-        const ahead = loop.at((along + ELF_LOOK_M) % loop.total, this.elfAhead);
-        const yaw = walking ? Math.atan2(ahead[0] - x, ahead[1] - z) : Math.atan2(x - sx, z - sz);
+        const { x, z, yaw, walking } = elfStep(this.elfPath, now / TIME_SCALE, i, this.o.places.square, this.elf);
         this.actors.set(a, x, W.heightAt(x, z), z, yaw, walking ? "walk" : "wave", walking ? ELF_MPS : 0);
         const d = Math.hypot(x - s.player.x, z - s.player.z);
         if (d < 3 && (!this.elfNear || d < Math.hypot(this.elfNear.x - s.player.x, this.elfNear.z - s.player.z))) this.elfNear = { key, x, z };

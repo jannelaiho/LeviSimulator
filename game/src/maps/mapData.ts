@@ -210,12 +210,15 @@ export function buildMapData(f: WorldFeatures, size: number): MapData {
   for (const l of f.lakes ?? []) {
     if (GENERIC_LAKE.test(l.name) || l.area < 20000) continue;
     let x = 0,
-      z = 0;
+      z = 0,
+      n = 0;
     for (const p of l.outline) {
+      if (Math.abs(p[0]) > size / 2 || Math.abs(p[1]) > size / 2) continue;
       x += p[0];
       z += p[1];
+      n++;
     }
-    const n = Math.max(1, l.outline.length);
+    if (!n) continue;
     lakes.push({
       kind: "lake",
       text: l.name,

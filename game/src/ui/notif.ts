@@ -262,6 +262,7 @@ export class Notifier {
         if (this.holdBack(q)) this.queue.delete(k);
       }
     else if (playing) this.hold.release(now / 1000, this.holdAlerts());
+    this.dropOver();
     this.badges(playing);
     if (this.mode !== "on" || !playing || !s) return;
     for (const [k, q] of this.queue) if (now - q.t0 > MAX_WAIT_MS) this.queue.delete(k);
@@ -272,6 +273,11 @@ export class Notifier {
     this.lastBanner = now;
     this.lastKey.set(pick.key, now);
     this.show(pick, now, s);
+  }
+
+  private dropOver(): void {
+    for (let i = this.items.length - 1; i >= 0; i--) if (this.items[i].alert?.still() === false) this.items.splice(i, 1);
+    for (const [k, q] of this.queue) if (q.alert?.still() === false) this.queue.delete(k);
   }
 
   /** Keeps an alert that was on its way for after the race; it is on the phone's list already. */

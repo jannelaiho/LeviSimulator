@@ -114,7 +114,7 @@ function createState(ctx: AppContext) {
     events: ctx.get("events"),
     group,
     lamp,
-    target: { x: 0, z: 0, label: "Fuse box", icon: "🔌" },
+    target: { x: 0, z: 0, label: "Power cut: fuse box", icon: "🔌" },
     state: {
       wrong: 0,
     },

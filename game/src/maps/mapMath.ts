@@ -116,6 +116,27 @@ export class LabelBoxes {
   }
 }
 
+export const NEWS_H = 20;
+const NEWS_GAP = 14;
+
+/** Where the name of a news mark goes: beside, under or over it where that is free, else beside it over whatever is there. */
+export function newsSpot(boxes: LabelBoxes, sx: number, sy: number, w: number, viewW: number, out: { x: number; y: number }): { x: number; y: number } {
+  const mid = Math.max(4, Math.min(viewW - w - 4, sx - w / 2));
+  const top = sy - NEWS_H / 2;
+  const right = sx + NEWS_GAP,
+    left = sx - NEWS_GAP - w;
+  for (let i = 0; i < 6; i++) {
+    const gap = i < 4 ? NEWS_GAP : NEWS_GAP + NEWS_H + 2;
+    out.x = i === 0 ? right : i === 1 ? left : mid;
+    out.y = i < 2 ? top : i % 2 ? sy - gap - NEWS_H : sy + gap;
+    if (out.x < 0 || out.x + w > viewW) continue;
+    if (boxes.place(out.x, out.y, out.x + w, out.y + NEWS_H)) return out;
+  }
+  out.x = right + w > viewW ? Math.max(0, left) : right;
+  out.y = top;
+  return out;
+}
+
 export function pickBand(bands: readonly number[], devMpp: number): number {
   let best = 0;
   for (let i = 0; i < bands.length; i++) if (bands[i] <= devMpp * 1.3) best = i;

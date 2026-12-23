@@ -32,8 +32,8 @@ export function drawLabels(c: CanvasRenderingContext2D, data: MapData, v: MapVie
   for (const l of data.labels) {
     if (n >= max) break;
     if (v.mpp > l.maxMpp || v.mpp < l.minMpp) continue;
-    const sx = screenX(v, l.x),
-      sy = screenY(v, l.z);
+    let sx = screenX(v, l.x);
+    const sy = screenY(v, l.z);
     if (sx < -60 || sy < -20 || sx > v.w + 60 || sy > v.h + 20) continue;
     const w = measure(c, l, fonts);
     const h = SIZE[l.kind];
@@ -42,6 +42,7 @@ export function drawLabels(c: CanvasRenderingContext2D, data: MapData, v: MapVie
     const pw = l.kind === "piste" ? w + h * 0.9 : w;
     const bw = (pw * cos + h * sin) / 2 + 2,
       bh = (pw * sin + h * cos) / 2 + 1;
+    if (l.kind === "lake") sx = Math.max(screenX(v, -data.half) + bw, Math.min(screenX(v, data.half) - bw, sx));
     if (sx - bw < 0 || sy - bh < 0 || sx + bw > v.w || sy + bh > v.h) continue;
     if (!boxes.place(sx - bw, sy - bh, sx + bw, sy + bh)) continue;
     n++;

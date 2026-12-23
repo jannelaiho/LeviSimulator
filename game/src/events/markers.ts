@@ -5,6 +5,8 @@ export interface EvMarker {
   label: string;
   active: boolean;
   kind: "event" | "hotspot" | "ping" | "quest";
+  /** going on now and told to the player: the map names it at every zoom */
+  news?: boolean;
 }
 
 export const eventMarkers: EvMarker[] = [];

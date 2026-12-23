@@ -101,12 +101,34 @@ ok(waysOut.length > 0 && waysOut.every((p) => p.kind === "lift"), `the VIP galle
     now += ms;
     return [M.promptFor("E", s).includes("Steal it"), M.focusEKind(), M.focusEStanding()].join();
   };
+  globalThis.document ??= {};
+  const { timeline } = document;
+  Object.defineProperty(document, "timeline", {
+    value: {
+      get currentTime() {
+        return now;
+      },
+    },
+    configurable: true,
+    writable: true,
+  });
   seen(0);
   ok(seen(200) === "true,theft,true", "a prompt on show says what it is");
   near = false;
-  ok(seen(50) === "true,theft,true", "a prompt held on for a moment after its target is gone keeps its kind, so a held button is not cut off");
+  let same = true;
+  let held = 0;
+  for (; held < 60; held++) {
+    const shown = seen(16);
+    if (shown.startsWith("false")) break;
+    same &&= shown === "true,theft,true";
+  }
+  ok(
+    held > 9 && held < 60 && same,
+    `a prompt held on after its target is gone keeps its kind to the last frame, so a held button is not cut off (${held} frames)`,
+  );
   ok(seen(500) === "false,,false", "and then both are gone");
   off();
+  document.timeline = timeline;
 }
 
 const registered = (file, id) => {

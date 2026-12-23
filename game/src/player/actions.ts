@@ -77,20 +77,20 @@ function fits(a: ContextAction, key: ActionKey, s: SimState): boolean {
 let pass = 0;
 export const actionPass = (): number => pass;
 
-export function available(key: ActionKey, s: SimState): { a: ContextAction; label: string }[] {
+export function available(key: ActionKey, s: SimState): Avail[] {
   pass++;
-  const out: { a: ContextAction; label: string }[] = [];
+  const out: Avail[] = [];
   if (s.blackout) return out;
   for (const a of actions) {
     if (!fits(a, key, s)) continue;
-    let l: string | null = null;
     try {
-      l = a.label(s);
+      const label = a.label(s);
+      if (label === null) continue;
+      out.push({ a, label, kind: a.kind?.(s) ?? null, standing: isStanding(a, s) });
     } catch (e) {
       console.warn(`action ${a.id}:`, e);
+      continue;
     }
-    if (l === null) continue;
-    out.push({ a, label: l });
     if (a.blocks) break;
   }
   if (key === "E" && actions.some((a) => a.mutesPeople?.(s))) for (let i = out.length - 1; i >= 0; i--) if (isPerson(out[i].a.id)) out.splice(i, 1);
@@ -134,9 +134,8 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
 }
 const NEVER_BEFORE_GIVING = new Set(["voice-mute", "pee", "pee:urgent"]);
 const TAXI_NEAR = 4;
-const isKind = (a: ContextAction, kind: ActionKind, s: SimState): boolean => a.kind?.(s) === kind;
 function beatsGiving(e: Avail, faced: boolean, s: SimState): boolean {
-  if (!e.label || isPerson(e.a.id) || isKind(e.a, "theft", s)) return false;
+  if (!e.label || isPerson(e.a.id) || e.kind === "theft") return false;
   return e.a.ambient ? !faced : !e.a.minor;
 }
 function firstWithout(rest: Avail[], s: SimState): Avail | undefined {
@@ -161,7 +160,7 @@ function keepHoldUnder(list: Avail[], s: SimState): void {
   heldUnder = firstHold(list, 1, s);
   heldOver = list[0].a;
 }
-type Listed = { t: number; s: SimState | null; room: string; mode: string; seq: number; list: { a: ContextAction; label: string }[] };
+type Listed = { t: number; s: SimState | null; room: string; mode: string; seq: number; list: Avail[] };
 const listed: Record<ActionKey, Listed> = {
   E: { t: Number.NaN, s: null, room: "", mode: "", seq: 0, list: [] },
   Q: { t: Number.NaN, s: null, room: "", mode: "", seq: 0, list: [] },
@@ -171,7 +170,7 @@ const LIST_REUSE_MS = 66;
 let inputSeq = 0;
 if (typeof window !== "undefined")
   for (const ev of ["keydown", "pointerdown", "touchstart", "mousedown"]) window.addEventListener(ev, () => inputSeq++, { capture: true, passive: true });
-function availableThisFrame(key: ActionKey, s: SimState): { a: ContextAction; label: string }[] {
+function availableThisFrame(key: ActionKey, s: SimState): Avail[] {
   const t = typeof document === "undefined" ? null : document.timeline?.currentTime;
   if (typeof t !== "number") return available(key, s);
   const c = listed[key];
@@ -254,12 +253,11 @@ export function aimAt(x: number, z: number, yaw: number, tx: number, tz: number)
   return Math.max(0, c(yaw), viewYaw === null ? -1 : c(viewYaw));
 }
 
-type Avail = { a: ContextAction; label: string };
-let committed: { a: ContextAction; label: string; seen: number; room: string } | null = null;
+/** What an action is, taken when its label is, so the two never disagree. */
+type Avail = { a: ContextAction; label: string; kind?: ActionKind | null; standing?: boolean };
+let committed: { e: Avail; seen: number; room: string } | null = null;
 let challenger: { a: ContextAction; since: number } | null = null;
 let lastPick: { e: Avail; stale: boolean; hidden?: boolean } | null = null;
-let shownKind: ActionKind | null = null;
-let shownStanding = false;
 
 function ranked(list: Avail[], s: SimState): Avail[] {
   let lastStatic = -1;
@@ -314,7 +312,7 @@ function targetCost(e: Avail, s: SimState): { c: number; d: number; x: number; z
   let c = d / (0.3 + f);
   const faced = e.a.id === "door" && ((f >= DOOR_AIM && d < DOOR_NEAR) || (d < DOOR_TOUCH && f >= 0.25));
   if (faced) c *= DOOR_BONUS;
-  if (committed && committed.a === e.a) c *= KEEP_BONUS;
+  if (committed && committed.e.a === e.a) c *= KEEP_BONUS;
   return { c, d, x: p.x, z: p.z, faced };
 }
 
@@ -345,7 +343,7 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   }
   const purse = cand.find((q) => q.e.a.id === "crime:pickpocket");
   if (purse) for (const q of cand) if (q.e.a.id === "talk" && Math.hypot(q.x - purse.x, q.z - purse.z) < 0.3) q.c += 2e3;
-  for (const q of cand) if (q.d < TAXI_NEAR && isKind(q.e.a, "taxi", s)) q.c = -2;
+  for (const q of cand) if (q.d < TAXI_NEAR && q.e.kind === "taxi") q.c = -2;
   if (hasAction(cand, SNOWED_IN)) for (const q of cand) if (q.e.a.id === "door" || q.e.a.id === "cabin:door") q.c += 1e3;
   const stage = cand.find((q) => q.e.a.id === "crime:busk" && q.d < BUSK_NEAR);
   if (stage) for (const q of cand) if (isPerson(q.e.a.id)) stage.c = Math.min(stage.c, q.c - 0.01);
@@ -357,7 +355,7 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   const w = cand[0],
     win = w.e;
   // the runner-up: a different thing (two bands of one seat, same spot or label, don't count)
-  const friend = isKind(win.a, "theft", s) ? cand.find((q) => q.e.a.yields && q.d <= RIVAL_NEAR) : undefined;
+  const friend = win.kind === "theft" ? cand.find((q) => q.e.a.yields && q.d <= RIVAL_NEAR) : undefined;
   const run = friend ?? cand.find((q, k) => k > 0 && q.d <= RIVAL_NEAR && q.e.label !== win.label && Math.hypot(q.x - w.x, q.z - w.z) > 0.3);
   if (run && (friend || !(win.a.hold && win.a.holdLabel && win.a.holdLabel(s)))) {
     const label = run.e.a.raw ? rawLabel(run.e.label) : run.e.label;
@@ -393,28 +391,28 @@ function pickE(s: SimState, now: number): { e: Avail; stale: boolean; hidden?: b
   const room = s.interior?.id ?? "";
   const cur = committed;
   if (cur && cur.room === room) {
-    const mine = list.find((q) => q.a === cur.a);
+    const mine = list.find((q) => q.a === cur.e.a);
     if (mine) {
       cur.seen = now;
-      cur.label = mine.label;
-      if (top.a === cur.a) {
+      cur.e = mine;
+      if (top.a === cur.e.a) {
         challenger = null;
         return { e: mine, stale: false };
       }
       if (shows(mine, s)) {
         if (!challenger || challenger.a !== top.a) challenger = { a: top.a, since: now };
         if (now - challenger.since < SWITCH_S) {
-          if (top.a.yields && isKind(mine.a, "theft", s)) givingNext = { for: mine.a, alt: top };
+          if (top.a.yields && mine.kind === "theft") givingNext = { for: mine.a, alt: top };
           return { e: mine, stale: false };
         }
       }
-    } else if (now - cur.seen < GRACE_S && cur.label) {
-      return { e: { a: cur.a, label: cur.label }, stale: true };
+    } else if (now - cur.seen < GRACE_S && cur.e.label) {
+      return { e: cur.e, stale: true };
     }
   }
   challenger = null;
   // nothing was showing: a new prompt must be there APPEAR_S first (one-frame blips at radius edges stay hidden;
-  const wasShowing = !!cur && cur.room === room && list.some((q) => q.a === cur.a && shows(q, s));
+  const wasShowing = !!cur && cur.room === room && list.some((q) => q.a === cur.e.a && shows(q, s));
   if (top && !wasShowing && (!cur || cur.room === room) && shows(top, s)) {
     if (!appear || appear.a !== top.a) appear = { a: top.a, since: now };
     if (now - appear.since < APPEAR_S) {
@@ -423,7 +421,7 @@ function pickE(s: SimState, now: number): { e: Avail; stale: boolean; hidden?: b
     }
   }
   appear = null;
-  committed = top ? { a: top.a, label: top.label, seen: now, room } : null;
+  committed = top ? { e: top, seen: now, room } : null;
   return top ? { e: top, stale: false } : null;
 }
 let appear: { a: ContextAction; since: number } | null = null;
@@ -432,19 +430,14 @@ let shownE: { a: ContextAction; t: number } | null = null;
 function pick(key: ActionKey, s: SimState, now = performance.now() / 1000): Avail | null {
   if (key !== "E") return availableThisFrame(key, s)[0] ?? null;
   lastPick = pickE(s, now);
-  // a prompt held on after its target is gone keeps what it was, as it keeps its words
-  if (lastPick && !lastPick.stale) {
-    shownKind = lastPick.e.a.kind?.(s) ?? null;
-    shownStanding = isStanding(lastPick.e.a, s);
-  }
   return lastPick ? lastPick.e : null;
 }
 
 export const focusEId = (): string | null => (lastPick && !lastPick.hidden ? lastPick.e.a.id : null);
 export const focusEAction = (): ContextAction | null => (lastPick && !lastPick.hidden ? lastPick.e.a : null);
 
-export const focusEKind = (): ActionKind | null => (focusEAction() ? shownKind : null);
-export const focusEStanding = (): boolean => !!focusEAction() && shownStanding;
+export const focusEKind = (): ActionKind | null => (focusEAction() ? (lastPick?.e.kind ?? null) : null);
+export const focusEStanding = (): boolean => !!focusEAction() && !!lastPick?.e.standing;
 
 export function focusE(): { id: string; label: string; stale: boolean } | null {
   return lastPick && !lastPick.hidden ? { id: lastPick.e.a.id, label: lastPick.e.label, stale: lastPick.stale } : null;
@@ -461,7 +454,7 @@ export function touchTagsE(s: SimState, n = 3): { id: string; label: string; x: 
     } catch {
       p = null;
     }
-    if (p) out.push({ id: e.a.id, label: e.label, x: p.x, y: p.y, z: p.z, top: e.a === top, risky: needsConfirm(e.a.kind?.(s)) });
+    if (p) out.push({ id: e.a.id, label: e.label, x: p.x, y: p.y, z: p.z, top: e.a === top, risky: needsConfirm(e.kind) });
     if (out.length >= n) break;
   }
   return out;

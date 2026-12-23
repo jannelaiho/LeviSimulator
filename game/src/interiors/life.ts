@@ -1193,6 +1193,7 @@ export class InteriorLife {
       rx -= Math.sin(yaw) * forward;
       rz -= Math.cos(yaw) * forward;
       ry = y + ((to.feet ?? 0) - to.y) * k;
+      if (anim === "loyly") throwLoyly(p, at, 0);
     } else if (seat) {
       sitOn(p, t, 0.3, seat, hasCup, this.pLook);
       const forward = sitForward(seat.type);

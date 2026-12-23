@@ -1,100 +1,106 @@
-import { quality } from "../render/quality";
+import { freeAfterUpload } from "../render/freeAfterUpload";
+import { quality, smallMaps } from "../render/quality";
 // World-space surface masks for terrain shading:
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
+import { halved } from "./halved";
+import { paintBands } from "./paintBands";
 import type { Heightfield } from "./terrain";
+import { TiledMask } from "./tiledMask";
 
 const RES = 4096;
 
-export function buildSurfaceMask(f: WorldFeatures, half: number): THREE.DataTexture {
+export function buildSurfaceMask(f: WorldFeatures, half: number): { map: THREE.DataTexture; mask: TiledMask } {
   const s = RES / (half * 2);
   const X = (v: number) => (v + half) * s;
-  const mk = () => {
-    const c = document.createElement("canvas");
-    c.width = c.height = RES;
-    const x = c.getContext("2d", { willReadFrequently: true })!;
-    x.fillStyle = "#000";
-    x.fillRect(0, 0, RES, RES);
-    x.lineCap = x.lineJoin = "round";
-    return x;
-  };
-  const pc = mk();
-  pc.fillStyle = "rgb(128,128,0)";
-  pc.fillRect(0, 0, RES, RES);
   const enc = (dx: number, dz: number, cov = 1) => {
     const a = Math.atan2(dz, dx) * 2;
     const r = Math.round(128 + 127 * Math.cos(a) * cov),
       g = Math.round(128 + 127 * Math.sin(a) * cov);
     return `rgb(${r},${g},0)`;
   };
-  for (const p of f.pistes) {
-    if (p.type !== "downhill" && p.type !== "snow_park") continue;
-    if (p.area) {
-      let best = 0,
-        ux = 1,
-        uz = 0;
-      for (let i = 0; i < p.points.length; i++) {
-        const a = p.points[i],
-          b = p.points[(i + 1) % p.points.length];
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (l > best) {
-          best = l;
-          ux = (b[0] - a[0]) / l;
-          uz = (b[1] - a[1]) / l;
+  const paintPistes = (pc: CanvasRenderingContext2D) => {
+    pc.lineCap = pc.lineJoin = "round";
+    pc.fillStyle = "rgb(128,128,0)";
+    pc.fillRect(0, 0, RES, RES);
+    for (const p of f.pistes) {
+      if (p.type !== "downhill" && p.type !== "snow_park") continue;
+      if (p.area) {
+        let best = 0,
+          ux = 1,
+          uz = 0;
+        for (let i = 0; i < p.points.length; i++) {
+          const a = p.points[i],
+            b = p.points[(i + 1) % p.points.length];
+          const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (l > best) {
+            best = l;
+            ux = (b[0] - a[0]) / l;
+            uz = (b[1] - a[1]) / l;
+          }
         }
+        pc.fillStyle = enc(ux, uz);
+        pc.beginPath();
+        p.points.forEach(([x, z], i) => (i ? pc.lineTo(X(x), X(z)) : pc.moveTo(X(x), X(z))));
+        pc.closePath();
+        pc.fill();
+        continue;
       }
-      pc.fillStyle = enc(ux, uz);
-      pc.beginPath();
-      p.points.forEach(([x, z], i) => (i ? pc.lineTo(X(x), X(z)) : pc.moveTo(X(x), X(z))));
-      pc.closePath();
-      pc.fill();
-      continue;
+      for (let i = 1; i < p.points.length; i++) {
+        const [ax, az] = p.points[i - 1],
+          [bx, bz] = p.points[i];
+        const l = Math.hypot(bx - ax, bz - az);
+        if (l < 0.5) continue;
+        pc.strokeStyle = enc((bx - ax) / l, (bz - az) / l);
+        pc.lineWidth = 34 * s;
+        pc.beginPath();
+        pc.moveTo(X(ax), X(az));
+        pc.lineTo(X(bx), X(bz));
+        pc.stroke();
+      }
     }
-    for (let i = 1; i < p.points.length; i++) {
-      const [ax, az] = p.points[i - 1],
-        [bx, bz] = p.points[i];
-      const l = Math.hypot(bx - ax, bz - az);
-      if (l < 0.5) continue;
-      pc.strokeStyle = enc((bx - ax) / l, (bz - az) / l);
-      pc.lineWidth = 34 * s;
-      pc.beginPath();
-      pc.moveTo(X(ax), X(az));
-      pc.lineTo(X(bx), X(bz));
-      pc.stroke();
+  };
+  const spans = f.roads.map((r) => {
+    const z = r.points.map((p) => X(p[1]));
+    const beside = (r.width / 2 + 0.5) * s + 2;
+    return [Math.min(...z) - beside, Math.max(...z) + beside];
+  });
+  const paintRoads = (rc: CanvasRenderingContext2D, top: number, bottom: number) => {
+    rc.lineCap = rc.lineJoin = "round";
+    rc.globalCompositeOperation = "lighten";
+    for (const [i, r] of f.roads.entries()) {
+      if (r.points.length < 2 || spans[i][1] < top || spans[i][0] > bottom) continue;
+      const path = r.kind === "path" || r.kind === "track";
+      const hw = r.width / 2 + (path ? 0.3 : 0.5);
+      const steps = path ? 4 : 8;
+      for (let k = 0; k < steps; k++) {
+        const w = hw * (1 - k / steps);
+        const v = Math.round((255 * (k + 1)) / steps);
+        rc.strokeStyle = path ? `rgb(0,${v},0)` : `rgb(${v},0,0)`;
+        rc.lineWidth = Math.max(1, 2 * w * s);
+        rc.beginPath();
+        r.points.forEach(([x, z], i) => (i ? rc.lineTo(X(x), X(z)) : rc.moveTo(X(x), X(z))));
+        rc.stroke();
+      }
     }
-  }
-  const rc = mk();
-  rc.globalCompositeOperation = "lighten";
-  for (const r of f.roads) {
-    if (r.points.length < 2) continue;
-    const path = r.kind === "path" || r.kind === "track";
-    const hw = r.width / 2 + (path ? 0.3 : 0.5);
-    const steps = path ? 4 : 8;
-    for (let k = 0; k < steps; k++) {
-      const w = hw * (1 - k / steps);
-      const v = Math.round((255 * (k + 1)) / steps);
-      rc.strokeStyle = path ? `rgb(0,${v},0)` : `rgb(${v},0,0)`;
-      rc.lineWidth = Math.max(1, 2 * w * s);
-      rc.beginPath();
-      r.points.forEach(([x, z], i) => (i ? rc.lineTo(X(x), X(z)) : rc.moveTo(X(x), X(z))));
-      rc.stroke();
-    }
-  }
-  const pd = pc.getImageData(0, 0, RES, RES).data;
-  const pw = new Uint32Array(pd.buffer, pd.byteOffset, RES * RES);
-  const rd = rc.getImageData(0, 0, RES, RES).data;
-  const rw = new Uint32Array(rd.buffer, rd.byteOffset, RES * RES);
-  for (let i = 0; i < RES * RES; i++) pw[i] = (pw[i] & 0xffff) | (rw[i] << 16);
-  const out = new Uint8Array(pd.buffer, pd.byteOffset, RES * RES * 4);
-  pc.canvas.width = rc.canvas.width = 1;
-  const t = new THREE.DataTexture(out, RES, RES, THREE.RGBAFormat, THREE.UnsignedByteType);
+  };
+  const out = new Uint8Array(RES * RES * 4);
+  const px = new Uint32Array(out.buffer);
+  paintBands(RES, paintPistes, (d, first) => px.set(d, first));
+  paintBands(RES, paintRoads, (d, first) => {
+    for (let i = 0; i < d.length; i++) px[first + i] = (px[first + i] & 0xffff) | (d[i] << 16);
+  });
+  const small = smallMaps();
+  const size = small ? RES / 2 : RES;
+  const t = new THREE.DataTexture(small ? new Uint8Array(halved(px, RES).buffer) : out, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
   t.anisotropy = quality.spec.aniso;
   t.flipY = false;
   t.needsUpdate = true;
-  return t;
+  freeAfterUpload(t);
+  return { map: t, mask: new TiledMask(out, RES) };
 }
 
 export function buildLakeMask(hf: Heightfield): THREE.DataTexture {
@@ -129,32 +135,29 @@ export function buildLakeMask(hf: Heightfield): THREE.DataTexture {
 export function buildYardMask(f: WorldFeatures, half: number, res = 2048): THREE.DataTexture {
   const s = res / (half * 2);
   const X = (v: number) => (v + half) * s;
-  const c = document.createElement("canvas");
-  c.width = c.height = res;
-  const x = c.getContext("2d", { willReadFrequently: true })!;
-  x.fillStyle = "#000";
-  x.fillRect(0, 0, res, res);
-  x.lineJoin = "round";
-  x.globalCompositeOperation = "lighten";
-  const STEPS = 6;
-  for (const b of f.buildings) {
-    const reach = b.kind === "house" || b.kind === "cabin" ? 4.5 : 7;
-    for (let k = 0; k < STEPS; k++) {
-      const w = reach * (1 - k / STEPS);
-      const v = Math.round((255 * (k + 1)) / STEPS);
-      x.strokeStyle = x.fillStyle = `rgb(${v},${v},${v})`;
-      x.lineWidth = Math.max(1, 2 * w * s);
-      x.beginPath();
-      b.points.forEach(([px, pz], i) => (i ? x.lineTo(X(px), X(pz)) : x.moveTo(X(px), X(pz))));
-      x.closePath();
-      x.stroke();
-      if (k === STEPS - 1) x.fill();
+  const paint = (x: CanvasRenderingContext2D) => {
+    x.lineJoin = "round";
+    x.globalCompositeOperation = "lighten";
+    const STEPS = 6;
+    for (const b of f.buildings) {
+      const reach = b.kind === "house" || b.kind === "cabin" ? 4.5 : 7;
+      for (let k = 0; k < STEPS; k++) {
+        const w = reach * (1 - k / STEPS);
+        const v = Math.round((255 * (k + 1)) / STEPS);
+        x.strokeStyle = x.fillStyle = `rgb(${v},${v},${v})`;
+        x.lineWidth = Math.max(1, 2 * w * s);
+        x.beginPath();
+        b.points.forEach(([px, pz], i) => (i ? x.lineTo(X(px), X(pz)) : x.moveTo(X(px), X(pz))));
+        x.closePath();
+        x.stroke();
+        if (k === STEPS - 1) x.fill();
+      }
     }
-  }
-  const d = x.getImageData(0, 0, res, res).data;
+  };
   const out = new Uint8Array(res * res);
-  for (let i = 0; i < out.length; i++) out[i] = d[i * 4];
-  c.width = 1;
+  paintBands(res, paint, (d, first) => {
+    for (let i = 0; i < d.length; i++) out[first + i] = d[i];
+  });
   const t = new THREE.DataTexture(out, res, res, THREE.RedFormat, THREE.UnsignedByteType);
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;

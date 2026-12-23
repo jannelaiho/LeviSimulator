@@ -1,3 +1,4 @@
+import { freeAfterUpload } from "../render/freeAfterUpload";
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import type { BuildingData, Pt, RoadData, VenueData, VenueKind } from "../types";
@@ -299,6 +300,7 @@ export function canvasSigns(items: SignItem[], width = 512): THREE.Mesh {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  freeAfterUpload(tex);
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, side: THREE.FrontSide });
   artMaterial("signs", mat);
   const mesh = new THREE.Mesh(geo, mat);

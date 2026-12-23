@@ -1,10 +1,10 @@
 // Indoors is the caller's business (interiors are separate scenes): don't call these for state.interior.
 import type * as THREE from "three";
 import { smoothstep } from "../math.ts";
+import type { TiledMask } from "../world/tiledMask.ts";
 
 interface Masks {
-  surf: Uint8Array;
-  sRes: number;
+  surf: TiledMask;
   lake: Uint8Array;
   lRes: number;
   yard: Uint8Array;
@@ -15,11 +15,11 @@ let M: Masks | null = null;
 
 type Ground = {
   uniforms: {
-    uSurf: { value: THREE.Texture | null };
     uLake: { value: THREE.Texture | null };
     uYard: { value: THREE.Texture | null };
     uDetailR?: { value: number };
   };
+  pistesAndRoads: TiledMask;
   hf: { half: number };
   detailTex?: THREE.Texture;
 };
@@ -34,11 +34,10 @@ let builtAt: ((x: number, z: number) => boolean) | null = null;
 
 export function initSnowDepth(ground: Ground, built: ((x: number, z: number) => boolean) | null = null): void {
   builtAt = built;
-  const s = dataOf(ground.uniforms.uSurf.value),
-    l = dataOf(ground.uniforms.uLake.value),
+  const l = dataOf(ground.uniforms.uLake.value),
     y = dataOf(ground.uniforms.uYard.value);
-  if (!s || !l || !y) return;
-  M = { surf: s.data, sRes: s.width, lake: l.data, lRes: l.width, yard: y.data, yRes: y.width, half: ground.hf.half };
+  if (!l || !y) return;
+  M = { surf: ground.pistesAndRoads, lake: l.data, lRes: l.width, yard: y.data, yRes: y.width, half: ground.hf.half };
   const d = dataOf(ground.detailTex ?? null);
   D = d && ground.uniforms.uDetailR ? { data: d.data, res: d.width, detailR: ground.uniforms.uDetailR } : null;
 }
@@ -57,6 +56,21 @@ function bil(d: Uint8Array, res: number, stride: number, c: number, x: number, z
   const a = d[i] + (d[i + stride] - d[i]) * fx;
   const b = d[i + r] + (d[i + r + stride] - d[i + r]) * fx;
   return (a + (b - a) * fz) / 255;
+}
+
+/** `bil` for the map of pistes, roads and paths. */
+function surfAt(m: TiledMask, c: number, x: number, z: number, half: number): number {
+  const last = m.res - 1.001;
+  const gx = Math.min(last, Math.max(0, ((x + half) / (2 * half)) * m.res - 0.5));
+  const gz = Math.min(last, Math.max(0, ((z + half) / (2 * half)) * m.res - 0.5));
+  const ix = gx | 0,
+    iz = gz | 0,
+    fx = gx - ix;
+  const near = m.get(ix, iz, c),
+    far = m.get(ix, iz + 1, c);
+  const a = near + (m.get(ix + 1, iz, c) - near) * fx;
+  const b = far + (m.get(ix + 1, iz + 1, c) - far) * fx;
+  return (a + (b - a) * (gz - iz)) / 255;
 }
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -87,10 +101,10 @@ const lakeShare = (m: NonNullable<typeof M>, x: number, z: number): number => sm
 export function snowSoftness(x: number, z: number): number {
   const m = M;
   if (!m) return 0.5;
-  const r = bil(m.surf, m.sRes, 4, 0, x, z, m.half, true) * 2 - 1;
-  const g = bil(m.surf, m.sRes, 4, 1, x, z, m.half, true) * 2 - 1;
-  const road = smoothstep(0, 0.14, bil(m.surf, m.sRes, 4, 2, x, z, m.half, true));
-  const path = smoothstep(0, 0.3, bil(m.surf, m.sRes, 4, 3, x, z, m.half, true));
+  const r = surfAt(m.surf, 0, x, z, m.half) * 2 - 1;
+  const g = surfAt(m.surf, 1, x, z, m.half) * 2 - 1;
+  const road = smoothstep(0, 0.14, surfAt(m.surf, 2, x, z, m.half));
+  const path = smoothstep(0, 0.3, surfAt(m.surf, 3, x, z, m.half));
   const pcov = smoothstep(0.45, 0.6, Math.hypot(r, g));
   const lake = lakeShare(m, x, z);
   const yard = smoothstep(0.08, 0.45, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
@@ -133,7 +147,7 @@ export function snowReliefAt(x: number, z: number): number {
   const m = M;
   if (!m || !D || D.detailR.value <= 0) return 0;
   let micro = (detailR(x / 6, z / 6) - 0.5) * 0.12 + (detailR(x / 1.7, z / 1.7) - 0.5) * 0.04;
-  micro *= 1 - smoothstep(0, 0.05, Math.max(bil(m.surf, m.sRes, 4, 2, x, z, m.half, true), bil(m.surf, m.sRes, 4, 3, x, z, m.half, true)));
+  micro *= 1 - smoothstep(0, 0.05, Math.max(surfAt(m.surf, 2, x, z, m.half), surfAt(m.surf, 3, x, z, m.half)));
   micro *= 1 - smoothstep(0.05, 0.4, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
   micro *= 1 - lakeShare(m, x, z);
   if (groomedAt) micro *= 1 - groomedAt(x, z);

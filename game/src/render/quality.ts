@@ -236,6 +236,11 @@ function frameRateSetting(): HTMLLabelElement {
   return l;
 }
 
+/** Phones and other weak devices on low graphics: big maps of the ground go to the graphics card at half size. */
+export function smallMaps(): boolean {
+  return LOW_END && quality.tier === "low";
+}
+
 export function hiDetail(): boolean {
   return quality.tier === "high" && !TOUCH && !(typeof location !== "undefined" && new URLSearchParams(location.search).has("hd"));
 }

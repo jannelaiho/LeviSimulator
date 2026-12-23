@@ -1,3 +1,4 @@
+import { freeAfterUpload } from "../render/freeAfterUpload";
 import * as THREE from "three";
 import { type ArtBend, artMaterial, artModel, artValue } from "../art/hooks";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
@@ -241,6 +242,7 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 4;
+    freeAfterUpload(t);
     return t;
   };
   return { boards: mkTex(cb), logs: mkTex(cl), emissive: mkTex(ce), lit, rects };

@@ -33,7 +33,6 @@ export function buildFile(dist, pathname) {
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
-/** Which state of the checkout at `dir` a build made now takes: its commit and the files that differ from it. */
 export function checkoutState(dir) {
   const read = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trimEnd();
   const changed = read("status", "--porcelain", "--untracked-files=all");

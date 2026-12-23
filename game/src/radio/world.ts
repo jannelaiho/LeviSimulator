@@ -3,7 +3,7 @@ import { findTagged } from "../place/venues";
 import type { World } from "../types";
 import { fellY } from "../world/fell";
 import { weather } from "../render/weather";
-import { tempC } from "../sim/pee";
+import { wx as air } from "../weather/state";
 import { wantedOf } from "../sim/wanted";
 import { mmToClock, auroraForecast, type Happening } from "../events/schedule";
 import { COMPANY, COMPANY_SLOGAN, TOURS, hoursText } from "../../../places/levi/content/tours/defs";
@@ -215,7 +215,7 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
   return {
     clock: `${String(Math.floor(hour)).padStart(2, "0")}:${String(Math.floor((hour % 1) * 60)).padStart(2, "0")}`,
     hour,
-    tempC: wx?.tempC ?? tempC(s),
+    tempC: wx?.tempC ?? Math.round(air.tempC),
     windMs: wx?.windMs ?? Math.hypot(weather.windX, weather.windZ),
     snow: weather.snow,
     cloud: weather.cloud,

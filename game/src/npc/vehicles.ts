@@ -1,3 +1,4 @@
+import { calmMotion } from "../comfort/motion";
 import { nightNow } from "../render/weather";
 import { beamTexture } from "../render/beamTexture";
 import * as THREE from "three";
@@ -1212,7 +1213,7 @@ export class Vehicles {
     const counts = new Array<number>(NROWS).fill(0);
     let nb = 0;
     let nbc = 0;
-    const flash = Math.floor(c.time * 5) % 2;
+    const flash = Math.floor(c.time * (calmMotion() ? 1 : 5)) % 2;
     const beacon = (m: THREE.Matrix4, t: number, i: number) => {
       const b = BEACON[t];
       if (!b || nbc >= BEACON_CAP) return;

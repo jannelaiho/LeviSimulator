@@ -5,8 +5,10 @@ import { strobeLevel } from "./clubFx";
 
 const FIXED_BEAT = artValue("lampBeat", null);
 
-/** One frame of a room's flickering, pulsing and sweeping lamps. `house` below 1 dims the light show at closing time. */
-export function lampFrame(lights: BuiltInterior["lights"], t: number, dt: number, music: number, bar: number, house: number): void {
+/** One frame of a room's flickering, pulsing and sweeping lamps. `house` below 1 dims the light show at closing time, `pace` below 1 slows it. */
+export function lampFrame(lights: BuiltInterior["lights"], time: number, frame: number, music: number, bar: number, house: number, pace = 1): void {
+  const t = time * pace;
+  const dt = frame * pace;
   const beat = FIXED_BEAT ?? music;
   for (const L of lights) {
     if (L.fx === "flicker") L.light.intensity = L.base * (0.8 + 0.12 * Math.sin(t * 13 + L.phase) + 0.08 * Math.sin(t * 31 + L.phase * 2));

@@ -100,6 +100,7 @@ try {
     blocker();
   }
 
+  let winding = true;
   const wind = registerAction({
     id: "test:wind",
     key: "C",
@@ -108,7 +109,7 @@ try {
     run: () => void log.push("tap"),
     hold: () => void log.push("wind"),
     release: () => void log.push("let go"),
-    latches: () => true,
+    latches: () => winding,
   });
   const stash = registerAction({
     id: "test:stash",
@@ -136,6 +137,19 @@ try {
     latch.press("C", state, 31);
     latch.release("C", state);
     ok(log.join() === "wind,let go" && !latch.holding("C"), `the next press ends it and starts nothing new (${log.join()})`);
+    latch.press("C", state, 32);
+    latch.tick(state, 32 + HOLD_S + 0.1);
+    ok(latch.goesOn("C", "test:wind", true, state) && !latch.goesOn("C", "test:wind", false, state), "a hold goes on while its key is down, and not after");
+    latch.release("C", state);
+    ok(latch.goesOn("C", "test:wind", false, state) && !latch.goesOn("C", "test:stash", false, state), "with the setting it goes on after the key is let go");
+    winding = false;
+    ok(!latch.goesOn("C", "test:wind", false, state) && !latch.holding("C"), "and ends by itself when there is nothing left to do");
+    winding = true;
+    latch.cancel(state);
+    latch.holdOnly(() => latch.press("C", state, 33));
+    latch.tick(state, 34);
+    latch.release("C", state);
+    ok(!latch.holding("C"), "a hold that a touch button keeps going ends when the button says so");
     let over = false;
     const spent = registerAction({
       id: "test:spent",

@@ -105,6 +105,7 @@ export class Avatar {
   private tuckAmt = 0;
   private grabAmt = 0;
   private drawYaw = 0;
+  turnLag = 0;
   private prevMode = "";
   private equipmentT = 1;
   private equipmentOn = false;
@@ -268,7 +269,7 @@ export class Avatar {
     hp.heldL = ht.heldL;
     hp.heldTilt = ht.heldTilt;
 
-    let yaw = p.yaw;
+    let yaw = p.yaw + this.turnLag;
     if (this.board && !p.butt) {
       const boardRiding = mode === "ski" || (mode === "lift" && liftType && liftType !== "chair_lift" && liftType !== "gondola" && liftType !== "other");
       if (equipmentActive) yaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);

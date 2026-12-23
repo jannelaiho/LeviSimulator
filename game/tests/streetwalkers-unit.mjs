@@ -158,6 +158,8 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
   };
   const boxes = [[X - 5, Z + 50, X + 5, Z + 60]];
   const net = new Pedestrians(makeWorld({ roads: [street, through], venues: [], boxes }), 3).net;
+  const beside = net.nearest(X, Z + 70, 60);
+  check(beside.r === 1 && beside.i === 0, "somebody beside the closed piece is led to the open one");
   check(net.isShut(1, 1) && !net.isShut(1, 0) && !net.isShut(0, 0), "only the piece of a path that runs through a building is closed");
   const cur = { r: 1, i: 0, dir: 1, t: 0 };
   const at = [0, 0, 0, 0];

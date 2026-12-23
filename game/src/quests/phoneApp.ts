@@ -34,7 +34,7 @@ const CSS = `
 .qa-c .w .qa-btn{font-size:12.5px;min-height:32px}
 .qa-c .why{font-size:11.5px;opacity:.7}
 .qa-btn.sure{background:#7a1f1f;color:#fff}
-.qa-btn[disabled]{opacity:.4;cursor:default}
+.qa-btn[disabled]{opacity:.62;cursor:default}
 .qa-quiet{font-size:12px;opacity:.7;padding:6px 10px}
 .qa-sec{padding:2px 2px 8px}
 .qa-sec .ph-sec{font:600 12px/1 var(--f-display);opacity:.75;padding:8px 0 4px}
@@ -42,7 +42,7 @@ const CSS = `
 .qa-sec .rw{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;padding:4px 0;border-bottom:1px solid rgba(35,42,51,.09);font-size:13px}
 .qa-sec .rw .n{display:flex;flex-direction:column;gap:1px;min-width:0}
 .qa-sec .rw small{font-size:11.5px;opacity:.75;line-height:1.25}
-.qa-sec .rw.locked{opacity:.5}
+.qa-sec .rw.locked{opacity:.68}
 .qa-sec button{all:unset;box-sizing:border-box;cursor:pointer;min-width:36px;min-height:36px;display:inline-grid;place-items:center;border-radius:10px;background:#232a33;color:#f2f4f6}
 .qa-sec button:hover,.qa-sec button:focus-visible{background:#3a4552;color:#fff}
 .qa-sec button:focus-visible{outline:2px solid var(--sign);outline-offset:1px}

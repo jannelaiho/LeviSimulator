@@ -95,6 +95,16 @@ export function serialize(s: SimState): string {
   return JSON.stringify({ ...s, events: [] });
 }
 
+/** A save made by a newer version, before going back to this one, can be inside a room this version does not have. */
+export function leaveUnknownRoom(s: SimState, known: (id: string) => boolean): void {
+  if (!s.interior || known(s.interior.id)) return;
+  const p = s.player;
+  s.interior = null;
+  p.mode = "walk";
+  p.venueId = null;
+  p.vx = p.vy = p.vz = 0;
+}
+
 export function deserialize(json: string): SimState | null {
   try {
     const s = JSON.parse(json) as SimState;

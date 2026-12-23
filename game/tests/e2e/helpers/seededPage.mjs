@@ -134,6 +134,11 @@ export function installSeed(win, { seed, stepMs, date }) {
       clock = dateFrom = atMs;
       reseed();
     },
+    // loading takes a different number of frames each run, and where the clock stands decides by rounding if the film gets one more
+    setClock(atMs) {
+      if (clock > atMs) throw new Error(`the page ran past ${atMs} ms before the film`);
+      clock = atMs;
+    },
     // toasts and CSS animations run on the browser's own clock
     settleHud() {
       const toasts = win.document.querySelector(".toasts");

@@ -251,8 +251,20 @@ async function enterSeeded(page) {
     opt.phone
       ? page.evaluate((t) => window.dispatchEvent(new KeyboardEvent(t, { code: "Space" })), type)
       : page.keyboard[type === "keydown" ? "down" : "up"]("Space");
-  await page.evaluate(() => void window.__seed.run(Number.POSITIVE_INFINITY, window.__seedTripBegun));
-  await space("keydown");
+  // the film moves the clouds and the chairs: no frame runs before it has heard the key, or it plays for as long as that takes
+  const heard = () => !!document.querySelector(".hold-skip.on") || window.__seedTripBegun();
+  const giveUp = Date.now() + 45000 * SLACK;
+  for (;;) {
+    await space("keydown");
+    if (await page.evaluate(heard)) break;
+    await space("keyup");
+    if (Date.now() > giveUp) return false;
+    await page.waitForTimeout(50);
+  }
+  await page.evaluate((ms) => {
+    window.__seed.setClock(ms);
+    void window.__seed.run(Number.POSITIVE_INFINITY, window.__seedTripBegun);
+  }, SEED_START_MS / 2);
   const begun = await until(page, () => window.__seedTripBegun(), null, 45000);
   await space("keyup");
   if (!begun) return false;

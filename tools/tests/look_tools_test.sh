@@ -117,6 +117,7 @@ asked() { sh "$tmp/tools/profile-frame.sh" "$@" 2>/dev/null; }
 run53='--at 429.4,-444.4@yaw=-0.893'
 [[ $(asked) == "--ski $run53 --seed 1 --profile 15" ]] || fail 'the default is not the seeded ski run'
 [[ $(asked --ski --seed 3) == "--ski --seed 3 $run53 --profile 15" ]] || fail 'the seed asked for was not kept'
+[[ $(asked --ski --yaw 2) == '--ski --yaw 2 --at 429.4,-444.4 --seed 1 --profile 15' ]] || fail 'the heading asked for was not kept'
 [[ $(asked --ski --at summit) == '--ski --at summit --profile 15' ]] || fail 'a ski run elsewhere was changed'
 [[ $(asked --low) == '--low --at frontslope --profile 15' ]] || fail 'a standing run was changed'
 echo 'PASS the profile tool skis a piste by default'

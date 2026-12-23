@@ -38,7 +38,9 @@ case " $* " in
   *" --at"* | *" --venue"*) ;;
   *" --ski"*)
     # piste 5.3, straight down: on the front slope the player only crawls
-    set -- "$@" --at '429.4,-444.4@yaw=-0.893'
+    heading=@yaw=-0.893
+    case " $* " in *" --yaw"*) heading= ;; esac
+    set -- "$@" --at "429.4,-444.4$heading"
     case " $* " in *" --seed"*) ;; *) set -- "$@" --seed 1 ;; esac
     ;;
   *) set -- "$@" --at frontslope ;;

@@ -492,8 +492,10 @@ cat >"$tmp/bin/git" <<MOCK
 MOCK
 chmod +x "$tmp/bin/git"
 hash -r
+mkdir "$tmp/stopped"
 for signal in HUP:129 INT:130 TERM:143; do
-  SIGNAL=${signal%:*} order "${signal#*:}" ''
+  TMPDIR=$tmp/stopped SIGNAL=${signal%:*} order "${signal#*:}" ''
+  [ -z "$(ls -A "$tmp/stopped")" ] || { echo 'FAIL a stopped run leaves its temp file' >&2; exit 1; }
 done
 rm "$tmp/bin/git"
 hash -r

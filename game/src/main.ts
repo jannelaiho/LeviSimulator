@@ -11,6 +11,7 @@ import { PromptLine } from "./boot/promptLine";
 import { takeStart } from "./boot/newPage";
 import { bootCore, bootSystems, bootUi, saveGame } from "./boot/setup";
 import { loadIntro } from "./boot/trip";
+import { loadOtherBeasts } from "./npc/beast/data";
 
 function installDebugHandles(g: Game, prompt: PromptLine): void {
   if (!DEBUG) return;
@@ -73,6 +74,7 @@ async function main(): Promise<void> {
     g.cover.arrive(() => g.loading.hide());
     g.profiles.playActive(start.how);
   } else g.loading.hide();
+  void loadOtherBeasts().catch(() => {}); // the trip waits for them, and asks again
 }
 
 main().catch((e) => {

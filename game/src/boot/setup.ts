@@ -1,7 +1,7 @@
 import { installOpaqueSort } from "../render/opaqueSort";
 import * as THREE from "three";
 import { findTagged } from "../place/venues";
-import { loadBeasts, loadOtherBeasts } from "../npc/beast/data";
+import { loadBeasts } from "../npc/beast/data";
 import { TITLE_BEASTS } from "../npc/beast/list";
 import { loadWorld } from "../world";
 import type { PisteData } from "../types";
@@ -81,7 +81,6 @@ export async function bootCore(g: Game): Promise<void> {
     const beasts = loadBeasts(TITLE_BEASTS);
     world = await loadWorld(scene, renderer, (message, amount) => loading.progress(message, amount));
     await beasts;
-    void loadOtherBeasts().catch(() => {}); // the trip waits for them, and asks again
   } catch (e) {
     loading.error(e instanceof Error ? e.message : String(e));
     throw e;

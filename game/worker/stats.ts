@@ -2,6 +2,8 @@ import {
   emptyAgg,
   addErr,
   mergeErrDays,
+  bumpRelease,
+  type ErrSummary,
   type ErrRow,
   bump,
   MAP_CAP,
@@ -120,7 +122,7 @@ export class StatsPend {
         const i = helloInfo(info);
         bump(this.a.dev, i.dev, 1, MAP_CAP.dev);
         bump(this.a.gfx, i.gfx, 1, MAP_CAP.gfx);
-        bump(this.a.ver, i.ver, 1, MAP_CAP.ver);
+        bumpRelease(this.a.ver, i.ver, 1, MAP_CAP.ver);
       }
       this.onChange();
     } catch {}
@@ -210,6 +212,7 @@ async function prune(storage: DurableObjectStorage, now: number): Promise<void> 
 
 export async function statsGet(storage: DurableObjectStorage): Promise<Response> {
   const now = Date.now();
+  const errs = await errTop(storage);
   const cur: Cur = (await storage.get<Cur>("cur")) ?? { hk: "", h: emptyAgg(), rooms: {} };
   const rooms = { ...cur.rooms };
   const online = onlineTotal(rooms, now);
@@ -232,7 +235,9 @@ export async function statsGet(storage: DurableObjectStorage): Promise<Response>
     days: [...days].map(([day, v]) => ({ ...v, day })).sort((a, b) => (a.day < b.day ? -1 : 1)),
     lenLabels: LEN_LABELS,
     uniq: await uniqGet(storage, now),
-    errors: await errTop(storage),
+    errors: errs.top,
+    releaseErrors: errs.releases,
+    faultsToday: errs.hardToday,
     feedback: await fbList(storage),
   });
 }
@@ -391,10 +396,11 @@ export async function statsErrAdd(storage: DurableObjectStorage, req: Request): 
   return new Response(null, { status: 204 });
 }
 
-export async function errTop(storage: DurableObjectStorage): Promise<unknown[]> {
-  const today = E + dayKey(Date.now());
-  const since = E + dayKey(Date.now() - 6 * 86_400_000);
-  return mergeErrDays(await storage.list<Record<string, ErrRow>>({ prefix: E, start: since }), today, ERR_TOP);
+export async function errTop(storage: DurableObjectStorage): Promise<ErrSummary> {
+  const now = Date.now();
+  const days: [string, Record<string, ErrRow>][] = [];
+  for (const [k, rows] of await storage.list<Record<string, ErrRow>>({ prefix: E })) days.push([k.slice(E.length), rows]);
+  return mergeErrDays(days, dayKey(now - 6 * 86_400_000), dayKey(now), ERR_TOP);
 }
 
 const FB_BODY_MAX = 2048;

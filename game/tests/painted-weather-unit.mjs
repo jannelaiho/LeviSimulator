@@ -9,10 +9,10 @@ async function load(style) {
   const start = style ? `import { useArtStyle } from "./src/art/hooks.ts"; import style from "./src/art/painted/index.ts"; useArtStyle(style);` : "";
   const out = await buildArt({
     contents: `import "./use-style"; import * as THREE from "three"; import { Sky } from "./src/world/sky.ts"; import { Snowfall } from "./src/world/snowfall.ts"; import { Plumes } from "./src/world/plumes.ts";
-        import { Breath } from "./src/fx/breath.ts"; import { SkiSpray } from "./src/fx/skiSpray.ts"; import { Aurora, Fireworks, Sprites, Storm } from "./src/events/fx.ts"; import { weather } from "./src/render/weather.ts";
+        import { Breath } from "./src/fx/breath.ts"; import { SkiSpray } from "./src/fx/skiSpray.ts"; import { Aurora, Sprites, Storm } from "./src/events/fx.ts"; import { weather } from "./src/render/weather.ts";
         import { SnowPuffs } from "./src/fx/snowPuff.ts"; import { Spindrift } from "./src/fx/spindrift.ts"; import { artMaterial, artValue } from "./src/art/hooks.ts";
         import { BRUSH_FS } from "./src/art/painted/brush";
-        export { SnowPuffs, Spindrift, artMaterial, artValue, THREE, Sky, Snowfall, Plumes, Breath, SkiSpray, Aurora, Fireworks, Sprites, Storm, weather, BRUSH_FS };`,
+        export { SnowPuffs, Spindrift, artMaterial, artValue, THREE, Sky, Snowfall, Plumes, Breath, SkiSpray, Aurora, Sprites, Storm, weather, BRUSH_FS };`,
     platform: "neutral",
     external: ["cloudflare:*"],
     loader: { ".glb": "binary", ".png": "dataurl", ".svg": "text" },
@@ -194,7 +194,7 @@ const storm = new painted.Storm(scene);
 const drift = new painted.Spindrift();
 const halo = painted.artMaterial("lampHalos", new T.PointsMaterial({ blending: T.AdditiveBlending }));
 ok(
-  [new painted.Sprites(4, true, "b").mat, new painted.Fireworks().mat, storm.veilMat, drift.mesh.material, halo].every(keepsMark),
+  [new painted.Sprites(4, true, "b").mat, storm.veilMat, drift.mesh.material, halo].every(keepsMark),
   "light, blown snow and the snowstorm's veil leave the marks of what is behind them",
 );
 ok(halo.blendDst === T.OneFactor && storm.veilMat.blendDst === T.OneMinusSrcAlphaFactor, "light still adds and the veil still covers");

@@ -21,7 +21,6 @@ export function widthBeside(want: number, centre: number, plateLeft: number): nu
   return Math.round(Math.min(want, Math.max(MIN_W, 2 * (plateLeft - GAP - centre))));
 }
 
-/** How wide the prompt line may be and how high it sits, so that it never runs under the item box: it wraps beside the box, or goes above it where that is too narrow to read. */
 const TOAST_LEAST = 200;
 const TOAST_EDGE = 12;
 
@@ -33,6 +32,7 @@ export function toastSpot(panel: { right: number; bottom: number } | null, scree
   return free >= TOAST_LEAST ? { width: `${free}px`, top: "" } : { width: "", top: `${Math.round(panel.bottom + 6)}px` };
 }
 
+/** How wide the prompt line may be and how high it sits, so that it never runs under the item box: it wraps beside the box, or goes above it where that is too narrow to read. */
 export function promptSpot(r: PromptRoom): { width: number; bottom: number } {
   let width = Math.max(MIN_W, r.most);
   if (r.chat) width = Math.min(width, Math.max(MIN_W, 2 * (r.centre - r.chat - GAP)));

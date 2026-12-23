@@ -764,15 +764,16 @@ const PROPS: Record<string, PropFn> = {
       grp.add(mesh);
       c.root.add(grp);
       groups.push(grp);
-      for (const up of [0, 0.16]) c.b.rod([x, y - 0.12 + up, z], [x1, y - 0.12 + up, z1], 0.025, "#4a4c52");
+      for (const up of [0, 0.16]) c.b.rod([x, y - 0.12 + up, z], [x1, y - 0.12 + up, z1], 0.025, "#8c9098");
       c.b.sphere(x, y - 0.3, z, 0.15, "#1c1c20", 8);
     }
+    const atBack = groups.map((g) => Math.max(0, (p.z - g.position.z) / 2.6));
     c.geos.push(cone);
     c.anims.push(({ lampT: t, bar }) => {
       const beat = Math.floor(bar * 2);
       for (let i = 0; i < groups.length; i++) {
         const g = groups[i];
-        g.rotation.x = Math.sin(t * (0.7 + i * 0.13) + i) * 0.5;
+        g.rotation.x = Math.sin(t * (0.7 + i * 0.13) + i) * (0.5 - 0.15 * atBack[i]) - 0.25 * atBack[i];
         g.rotation.z = Math.cos(t * (0.9 + i * 0.11) + i * 2) * 0.5;
         g.visible = (beat + i) % 4 !== 0;
       }

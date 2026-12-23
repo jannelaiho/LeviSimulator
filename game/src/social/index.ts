@@ -4,7 +4,7 @@ import { driveOf, taxiFee } from "../sim/vehicle";
 import type { World } from "../types";
 import type { Net } from "../net";
 import type { WireInvite } from "../net/protocol";
-import { F, INVITE_ALL_MS, INVITE_MIN_MS } from "../net/protocol";
+import { F, INVITE_ALL_MS, INVITE_MIN_MS, INVITE_PAIR_MS, INVITE_SHOWN_MS } from "../net/protocol";
 import type { EventSystem } from "../events";
 import { livePos } from "../events/rules";
 import { isDestination, mmToClock } from "../events/schedule";
@@ -159,7 +159,7 @@ const T = {
   skipGap: 300,
   goGap: 240,
   show: 16,
-  invite: 30,
+  invite: INVITE_SHOWN_MS / 1000,
   keyCool: 900,
   personCool: 300,
   proposeCool: 720,
@@ -269,6 +269,7 @@ export class SocialSystem {
   private html = "";
   private blocked = false;
   private pendingAnswers = new Map<number, string>();
+  private invitedAt = new Map<number, number>();
   private outgoing = new Map<string, { t: number; seen: boolean }>();
   readonly log: string[] = [];
   meetup: Meetup | null = null;
@@ -329,7 +330,7 @@ export class SocialSystem {
     if (!this.others) return false;
     const t = performance.now();
     const to = opts.to ?? 0;
-    const wait = Math.max(INVITE_MIN_MS - (t - this.lastInviteT), to ? 0 : INVITE_ALL_MS - (t - this.lastInviteAllT));
+    const wait = Math.max(INVITE_MIN_MS - (t - this.lastInviteT), to ? this.pairWait(to, t) : INVITE_ALL_MS - (t - this.lastInviteAllT));
     if (wait > 0) {
       if (!opts.quiet) this.o.toast(`Invite again in ${Math.ceil(wait / 1000)} s.`, "info");
       return false;
@@ -342,9 +343,17 @@ export class SocialSystem {
     this.outgoing.set(a, { t: now(), seen: false });
     const who = to ? (this.o.net.remotes.map.get(to)?.nick ?? "them") : this.others === 1 ? this.firstOther() : `the ${this.others} others online`;
     if (!opts.quiet) this.o.toast(`Invited ${who}: ${label}.`, "good");
-    if (to) this.pendingAnswers.set(to, label);
-    else for (const id of this.o.net.remotes.map.keys()) this.pendingAnswers.set(id, label);
+    for (const r of this.o.net.remotes.map.values()) {
+      if (to ? r.id !== to : r.muted || this.pairWait(r.id, t) > 0) continue;
+      this.pendingAnswers.set(r.id, label);
+      this.invitedAt.set(r.id, t);
+    }
     return true;
+  }
+
+  /** ms until the server passes on another invitation to the same player */
+  private pairWait(id: number, t: number): number {
+    return INVITE_PAIR_MS - (t - (this.invitedAt.get(id) ?? -Infinity));
   }
 
   withdraw(act: string): void {
@@ -584,6 +593,7 @@ export class SocialSystem {
     if (!n) {
       this.companySince = 0;
       this.invites.length = 0;
+      if (!this.o.net.client.isOnline) this.invitedAt.clear();
       if (this.line) this.hide(0);
       this.paint(dt);
       return;

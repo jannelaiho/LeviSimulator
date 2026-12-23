@@ -2,9 +2,10 @@
 // covers: game/tests/e2e/helpers/players.mjs
 // covers: game/tests/e2e/helpers/playerLooks.mjs
 // covers: game/tests/e2e/helpers/stepResult.mjs
-// covers: game/tests/e2e/helpers/versions.mjs
-// covers: game/tests/e2e/helpers/shiftedClock.mjs
+// covers: game/tests/e2e/helpers/firefox.mjs
+// covers: tools/run-e2e.sh
 // The players tool (tools/run-e2e.sh --players) starts one player and runs one step: no listed test ever starts it.
+// It starts helpers/players.mjs itself, so the --players branch of the shell script is not exercised.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,7 +26,7 @@ try {
   if (check(!!online && read("ready.out").startsWith("1 online"), `one player came online: ${read("ready.out").trim() || "nothing yet"}`)) {
     writeFileSync(path.join(dir, "step.mjs"), "export default async ({ A }) => A.evaluate(() => window.__levi.state.player.mode);\n");
     await untilNode(() => read("step.out"), 30000 * SLOW);
-    check(read("step.out").includes("walk"), `the step ran: ${read("step.out").trim() || "no result"}`);
+    check(read("step.out").trim() === '"walk"', `the step ran: ${read("step.out").trim() || "no result"}`);
   }
   writeFileSync(path.join(dir, "stop"), "");
   const code = await Promise.race([ended, new Promise((res) => setTimeout(res, 30000 * SLOW, "still running"))]);

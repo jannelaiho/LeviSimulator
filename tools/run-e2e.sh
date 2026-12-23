@@ -397,6 +397,9 @@ if [ -n "${LEVI_CLOCK_OFFSET:-}" ]; then
   export LEVI_CLOCK_FILE="$tmp/clock" MINIFLARE_WORKERD_PATH="$tmp/workerd"
 fi
 
+hold_var=
+[ "${E2E_REAL_HOLD:-}" = 1 ] && hold_var="REAL_RESUME_HOLD:1"
+
 turn_var=
 if [ "$turn" = true ]; then
   turn_port=$((port + 1000))
@@ -404,6 +407,7 @@ if [ "$turn" = true ]; then
   turn_pid=$!
   sleep 1
   kill -0 "$turn_pid" 2>/dev/null || fail "the local TURN relay did not start: $(cat "$tmp/turn.log")"
+  grep '^turn: ' "$tmp/turn.log" >&2 || true
   turn_var="turn:127.0.0.1:$turn_port|levi|levi"
   export E2E_TURN="$turn_var"
 fi
@@ -417,9 +421,9 @@ if [ -n "${E2E_VERSIONS:-}" ]; then
   exit
 fi
 if [ -n "$assets" ]; then
-  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${E2E_REAL_HOLD:+--var REAL_RESUME_HOLD:1} --assets "$assets" ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
+  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${hold_var:+--var "$hold_var"} --assets "$assets" ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
 else
-  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${E2E_REAL_HOLD:+--var REAL_RESUME_HOLD:1} ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
+  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${hold_var:+--var "$hold_var"} ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
 fi
 pid=$!
 ready=false

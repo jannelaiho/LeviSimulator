@@ -431,6 +431,7 @@ function delayed(state, send) {
   let last = 0;
   let stallEnd = 0;
   let nextStall = 0;
+  const waiting = [];
   return (message) => {
     const { delay = 0, jitter = 0, stallMs = 0, everyMs = 8000 } = state.line ?? {};
     const now = Date.now();
@@ -439,7 +440,9 @@ function delayed(state, send) {
       nextStall = now + everyMs * (0.6 + Math.random() * 0.8);
     }
     last = Math.max(last, stallEnd, now + delay + Math.random() * jitter);
-    setTimeout(() => send(message), last - now);
+    waiting.push(message);
+    // the oldest goes, whichever timer fires: timers due together do not fire in the order they were set
+    setTimeout(() => send(waiting.shift()), last - now);
   };
 }
 
@@ -579,7 +582,6 @@ export function tellingPageErrors(start) {
     }
   };
 }
-/** Like boot() for ad-hoc flow checks on software WebGL: no chunk build, only shot() frames drawn, so clicks do not time out. */
 // Runs in the page before the game. A step's worldTo moves the page's clock, and a reload would lose it: the game reads
 // __leviClock before the room is joined, so it gets the offset back as it is made.
 function keepClock() {
@@ -604,6 +606,7 @@ function keepClock() {
   });
 }
 
+/** Like boot() for ad-hoc flow checks on software WebGL: no chunk build, only shot() frames drawn, so clicks do not time out. */
 export const startQuiet = tellingPageErrors(async function startQuiet(page, { query = "", online = false, airport = false } = {}) {
   query = debugQuery(query);
   page.setDefaultTimeout(120000 * SLOW);

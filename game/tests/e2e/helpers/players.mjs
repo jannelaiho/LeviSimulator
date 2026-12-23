@@ -135,7 +135,8 @@ try {
   };
   for (let i = 0; i < count; i++) await join(looks[i], versions[i]);
   lib.check(players.length === count, `${count} players online`);
-  report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}`);
+  const hold = process.env.E2E_REAL_HOLD === "1" ? "30 s" : "6 s (30 s with E2E_REAL_HOLD=1)";
+  report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}; a dropped place is held ${hold}`);
   const runStep = stepRunner(report);
   const ran = new Map();
   let lastStep = Date.now();

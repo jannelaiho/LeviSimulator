@@ -1,11 +1,13 @@
+import { artMaterial } from "../art/hooks";
 import * as THREE from "three";
+import { boardGeometry, paintLines } from "../world/signFace";
 
 export class JobBoards {
   readonly signs: THREE.Group[] = [];
   private readonly faces = new Map<string, THREE.MeshLambertMaterial>();
   private readonly post = new THREE.CylinderGeometry(0.05, 0.05, 1.4, 6);
   private readonly postMat = new THREE.MeshLambertMaterial({ color: "#3a2a1c" });
-  private readonly face = new THREE.PlaneGeometry(1.1, 0.48);
+  private readonly face = boardGeometry(1.1, 0.48, 0.12);
 
   constructor(private readonly scene: THREE.Object3D) {}
 
@@ -14,7 +16,7 @@ export class JobBoards {
     const p = new THREE.Mesh(this.post, this.postMat);
     p.position.y = 0.7;
     const b = new THREE.Mesh(this.face, this.painted(title, small));
-    b.position.set(0, 1.25, 0.07);
+    b.position.y = 1.25;
     group.add(p, b);
     group.name = "job-board";
     group.position.set(x, y, z);
@@ -37,16 +39,20 @@ export class JobBoards {
       g.strokeStyle = "#1d1a14";
       g.lineWidth = 10;
       g.strokeRect(10, 10, 492, 204);
-      g.fillStyle = "#1d1a14";
-      g.textAlign = "center";
-      g.font = "700 44px system-ui, sans-serif";
-      g.fillText(title, 256, 96, 470);
-      g.font = "34px system-ui, sans-serif";
-      g.fillText(small, 256, 160, 470);
+      const ink = "#1d1a14";
+      paintLines(
+        g,
+        { x: 28, y: 22, w: 456, h: 180 },
+        [
+          { text: title, px: 50, color: ink, bold: true },
+          { text: small, px: 36, color: ink },
+        ],
+        "system-ui, sans-serif",
+      );
     }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
+    const mat = artMaterial("signs", new THREE.MeshLambertMaterial({ map: tex }));
     this.faces.set(key, mat);
     return mat;
   }

@@ -28,7 +28,7 @@ import { emoteFromBits } from "../../../../game/src/player/emotes";
 import { makeVehicleModel, setModelLights, disposeModel, type VehicleModel } from "../../../../game/src/drive/models";
 import { COMPANY, TOURS, hoursText } from "./defs";
 import type { TourSites } from "./sites";
-import { pathAt, pathNear, type PathHit, type PathPt, type TPath } from "./path";
+import { dogBend, pathAt, pathNear, type PathHit, type PathPt, type TPath } from "./path";
 import { START_GAP, TAIL_GAP, type ConvoySled } from "./convoy";
 import { MAX_REMOTE_CONVOYS } from "./remote";
 import { benchPose, mushPose, reinsPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from "./pose";
@@ -167,7 +167,7 @@ const DOG_MOOD = newDogMood();
 const YARD_TEAM = { v: 0, strides: 0, mood: 0, calm: 0 };
 const DEER_POSE = newBeastPose();
 const SLEIGH_DEER = 0.96;
-const DEER_MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0 };
+const DEER_MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0, rest: 0 };
 const PAIR_S = [1.55, 3.15, 4.75];
 const PAIR_X = 0.3;
 const TUG_BACK = 1.1;
@@ -727,12 +727,12 @@ export class ToursView {
       this.teams.forEach((tm, i) => this.drawTeam(tm, i));
       this.drawYardDogs(a?.kind === "husky" && a.run.phase === "ready", p, dt);
       this.rides.forEach((r, i) => this.drawSleigh(r, i));
-      g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1, farmTint(i), d.scale, d.bend));
+      g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1, farmTint(i), d.scale, d.bend, d.rest));
       this.rekiAt.forEach((r, i) => this.drawReki(r, i));
     }
     for (let i = 0; i < g.boarders.length; i++) {
       const d = g.boarders[i];
-      if (!d.ridden && (nearBase || d.out)) this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, g.herd.length + i + 1, d.tint, d.scale, d.bend);
+      if (!d.ridden && (nearBase || d.out)) this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, g.herd.length + i + 1, d.tint, d.scale, d.bend, d.rest);
     }
     this.dogs.end();
     this.lines.end();
@@ -782,7 +782,9 @@ export class ToursView {
       lz = tm.z + fz * 1.3,
       ly = y + 0.3;
     for (let k = 0; k < 3; k++) {
-      pathAt(loop, tm.s + 1.3 + PAIR_S[k], P);
+      const s = tm.s + 1.3 + PAIR_S[k];
+      pathAt(loop, s, P);
+      const bend = dogBend(loop, s, tm.v);
       const py = this.gy(P.x, P.z);
       const dyaw = Math.atan2(-P.tx, -P.tz);
       const slope = Math.atan2(this.gy(P.x + P.tx * 0.4, P.z + P.tz * 0.4) - this.gy(P.x - P.tx * 0.4, P.z - P.tz * 0.4), 0.8);
@@ -794,7 +796,7 @@ export class ToursView {
         const i = k * 2 + (side > 0 ? 1 : 0);
         const dx = P.x - P.tz * PAIR_X * side,
           dz = P.z + P.tx * PAIR_X * side;
-        this.drawDog(dx, this.gy(dx, dz), dz, dyaw, slope, tm, i, i + idx * 6);
+        this.drawDog(dx, this.gy(dx, dz), dz, dyaw, slope, tm, i, i + idx * 6, true, bend);
         this.line(P.x - P.tx * TUG_BACK, py + 0.36, P.z - P.tz * TUG_BACK, this.tug.x, this.tug.y, this.tug.z, 0.008);
       }
     }
@@ -819,6 +821,7 @@ export class ToursView {
     i: number,
     nr: number,
     harness = true,
+    bend = 0,
   ): void {
     const t = this.time;
     const seed = nr * 1.37;
@@ -838,7 +841,15 @@ export class ToursView {
     else if (!running) yaw += Math.sin(t * 1.3 + seed * 2) * 0.1 * (1 - tm.calm);
     mat(x, y, z, yaw, slope, 0, huskySize(i), undefined, undefined, M2);
     const level = BeastBatch.level(Math.hypot(x - this.eye.x, y - this.eye.y, z - this.eye.z));
-    this.dogs.add(M2, huskyPose(DOG_POSE, m), huskyCoat(i), huskyWears(i, harness, running || tm.mood === 1), level, BONE.hips, tugClip(this.tug));
+    this.dogs.add(
+      M2,
+      bendInto(huskyPose(DOG_POSE, m), bend),
+      huskyCoat(i),
+      huskyWears(i, harness, running || tm.mood === 1),
+      level,
+      BONE.hips,
+      tugClip(this.tug),
+    );
   }
 
   private drawYardDogs(hype: boolean, p: { x: number; z: number }, dt: number): void {
@@ -851,7 +862,7 @@ export class ToursView {
     }
   }
 
-  private drawDeer(x: number, z: number, yaw: number, v: number, phase: number, graze: number, i: number, tint: number, sc: number, bend = 0): void {
+  private drawDeer(x: number, z: number, yaw: number, v: number, phase: number, graze: number, i: number, tint: number, sc: number, bend = 0, rest = 0): void {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
     const y = this.gy(x, z);
@@ -863,6 +874,7 @@ export class ToursView {
     DEER_MOOD.seed = i;
     DEER_MOOD.graze = graze;
     DEER_MOOD.slope = pitch;
+    DEER_MOOD.rest = rest;
     const level = BeastBatch.level(Math.hypot(x - this.eye.x, y - this.eye.y, z - this.eye.z));
     this.muzzle.copy(beastData("reindeer").pivots[BONE.jaw]);
     this.deer.add(M2, bendInto(deerPose(DEER_POSE, DEER_MOOD), bend), reindeerCoat(tint), antlersOf(tint, sc), level, BONE.head, this.muzzle);

@@ -19,6 +19,7 @@ import { mountFromWire, mountToWire } from "../net/protocol";
 import { remoteMount } from "../net/remotes";
 import { registerAction, PRIORITY, aimAt } from "./actions";
 import { farmTint } from "../npc/beast/coats";
+import { RISEN } from "../npc/beast/rest";
 import { advanceGait, astridePose, DeerFigure, jumpHeight, jumpTime, newGait, saddleH, type DeerGait } from "./reindeerRidePose";
 import { slidOff, THROWN } from "./rideLines";
 import { TOUCH } from "../ui/device";
@@ -242,7 +243,7 @@ export class ReindeerRide {
     const t = this.o.tours;
     if (t && !t.feeding) {
       t.herd.forEach((d, i) => {
-        if (d.ridden || d.eatT > 0 || d.out) return;
+        if (d.ridden || d.eatT > 0 || d.out || d.rest > RISEN) return;
         const dd = Math.hypot(d.x - x, d.z - z);
         if (dd >= bd) return;
         bd = dd;
@@ -261,7 +262,7 @@ export class ReindeerRide {
       });
       for (const d of t.boarders) {
         const dd = Math.hypot(d.x - x, d.z - z);
-        if (!d.mine || d.ridden || d.eatT > 0 || dd >= bd) continue;
+        if (!d.mine || d.ridden || d.eatT > 0 || d.rest > RISEN || dd >= bd) continue;
         bd = dd;
         best = {
           kind: "paddock",
@@ -309,6 +310,8 @@ export class ReindeerRide {
       d.tz = r.z;
       d.spook = 0;
       d.eatT = 0;
+      d.lying = false;
+      d.rest = 0;
       d.ridden = false;
       d.out = Math.hypot(r.x - pd.x, r.z - pd.z) > PADDOCK_R - 2.5;
       return;

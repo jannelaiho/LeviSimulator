@@ -58,7 +58,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--no-hud` | Every picture shows only the 3D view: no HUD, map, prompts, menus or phone |
 | `--perf <seconds>` | Measures drawn frames at each stop. `limit` in the line says what held them back: normally the display's rate and the game's 60 fps, so on a fast computer 16.7 ms before and after hides what a change costs |
 | `--uncapped` | With `--perf`: turns off the display's rate and the game's own limits, so a frame takes as long as its work and `limit` is `none`. An open menu, map or phone still holds the game to 30 fps: `limit` then says so, and the times are not the frames' own. Use it for every cost comparison on a real graphics card |
-| `--profile <seconds>` | CPU profile of the game's per-frame JS with GL draws stubbed: `profile.{frames,calls,triangles,cpuMsPerFrame,top}`. `--ski` skis the stop (holds W) and `--top n` sets the list length. Use `tools/profile-frame.sh`, which builds unminified and serves |
+| `--profile <seconds>` | CPU profile of the game's per-frame JS with GL draws stubbed: `profile.{frames,calls,triangles,cpuMsPerFrame,usPerDraw,steady,top}`. `--ski` skis the stop (holds W) and `--top n` sets the list length. Use `tools/profile-frame.sh`, which builds unminified and serves |
 | `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30, or 120 with `--seed`) |
 | `--seed <n>` | Same characters, positions, clock and draw counts on every run with the same options: use it for every before and after pair (see below) |
 
@@ -303,7 +303,7 @@ differs is the change. The random numbers come from the seed and every frame is 
 - A seeded run always plays offline, even with a Worker behind the build: a room's clock and players differ every run.
 - `wait:<ms>` is counted in frames too. For a short effect use `--freeze --settle 0`, as the default settling is two seconds.
 - Toasts are hidden, and `--perf` measures the same frames each run (12 on software WebGL, whatever the seconds).
-- `--profile` runs for real seconds, so its numbers and any stop after it are not repeatable.
+- `--profile` covers the same frames each run, 30 for every second asked; compare its `steady`, not `cpuMsPerFrame`.
 - Frame times on a real GPU: `render-bench.mjs … --seed 1` starts the same way, so two builds draw the same scene and one round of
   each is a fair pair. Standing stops only, not `ski` or `drive`.
   A room is a stop too: `--at square --venue v39` measures the square and then the shop (`--venue v12:bar` stands at the bar).

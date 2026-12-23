@@ -92,6 +92,8 @@ export interface Ctx {
   obstacles: number[];
   budget: number;
   fill?: boolean;
+  /** True while the player is in a room: nothing out here is drawn, so nobody needs a pose. */
+  outOfView?: boolean;
   camVX?: number;
   camVZ?: number;
   say: (text: string, x: number, y: number, z: number, small?: boolean, who?: string, speaker?: Body) => void;
@@ -101,6 +103,10 @@ const sph = new THREE.Sphere();
 export const LOD = { near: 55, mid: 180, budget: 1, full: 28 };
 /** -1 = don't draw, 0 = full detail, 1 = low-poly blocks, 2 = far single figure. */
 export function lodFor(c: Ctx, x: number, y: number, z: number, far = 380): number {
+  return c.outOfView ? -1 : lodAhead(c, x, y, z, far);
+}
+/** The same for whoever is ahead of the player, also while a room hides them: the map marks those animals. */
+export function lodAhead(c: Ctx, x: number, y: number, z: number, far: number): number {
   const d2 = (x - c.cam.x) ** 2 + (y - c.cam.y) ** 2 + (z - c.cam.z) ** 2;
   if (d2 > far * far) return -1;
   sph.center.set(x, y + 0.9, z);

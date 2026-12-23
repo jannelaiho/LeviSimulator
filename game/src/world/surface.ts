@@ -5,6 +5,7 @@ import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 
 const RES = 4096;
+const LAKE_CELLS = 250;
 
 export function buildSurfaceMask(f: WorldFeatures, half: number): THREE.DataTexture {
   const s = RES / (half * 2);
@@ -100,24 +101,15 @@ export function buildSurfaceMask(f: WorldFeatures, half: number): THREE.DataText
 export function buildLakeMask(hf: Heightfield): THREE.DataTexture {
   const n = hf.n;
   const h = hf.h;
-  const counts = new Map<number, number>();
-  for (let i = 0; i < h.length; i++) counts.set(h[i], (counts.get(h[i]) ?? 0) + 1);
-  const levels = new Set<number>();
-  for (const [v, c] of counts) if (c > 250) levels.add(v);
+  const levels = hf.heightsOfMoreThan(LAKE_CELLS);
   const data = new Uint8Array(n * n);
   for (let z = 1; z < n - 1; z++)
     for (let x = 1; x < n - 1; x++) {
       const i = z * n + x;
       const v = h[i];
-      if (!levels.has(v)) continue;
-      let flat = true;
-      for (let dz = -1; dz <= 1 && flat; dz++)
-        for (let dx = -1; dx <= 1; dx++)
-          if (h[i + dz * n + dx] !== v) {
-            flat = false;
-            break;
-          }
-      if (flat) data[i] = 255;
+      if (h[i + 1] !== v || h[i - 1] !== v) continue;
+      if (h[i - n - 1] !== v || h[i - n] !== v || h[i - n + 1] !== v || h[i + n - 1] !== v || h[i + n] !== v || h[i + n + 1] !== v) continue;
+      if (levels.has(v)) data[i] = 255;
     }
   const t = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.UnsignedByteType);
   t.magFilter = THREE.LinearFilter;

@@ -23,10 +23,9 @@ const ON_BENCH: Lie = [
   [0.2, 0.05],
   [0.1, 0.05],
   [0, 0.05],
-  [-0.1, 0.05],
-  [-0.2, 0.048],
-  [-0.262, 0.01],
-  [-0.27, -0.08],
+  [-0.1, 0.048],
+  [-0.17, 0.045],
+  [-0.215, 0.036],
 ];
 /** Half the width along the line, one row a hide: narrow neck, wide belly, and the legs that make the edge uneven. */
 const CUTS = [

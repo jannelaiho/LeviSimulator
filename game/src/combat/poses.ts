@@ -22,6 +22,8 @@ export function guardArms(p: Pose, k: number): void {
   p.armOutR += (0.12 - p.armOutR) * k;
   p.twistL = (p.twistL ?? 0) + 0.3 * k;
   p.twistR = (p.twistR ?? 0) + 0.3 * k;
+  p.fistL += (1 - p.fistL) * k;
+  p.fistR += (1 - p.fistR) * k;
   p.headPitch += 0.18 * k;
   p.torsoPitch += 0.12 * k;
   p.crouch = Math.max(p.crouch, 0.06 * k);
@@ -38,6 +40,7 @@ function stance(p: Pose, k: number): void {
 function punchPose(p: Pose, m: MoveId, r: number, ext: number, back: number): number {
   stance(p, 1 - r * 0.5);
   const L = m !== "cross";
+  p.fistL = p.fistR = 1;
   if (L) {
     p.shR = 1.3;
     p.elbowR = 2.4;
@@ -89,6 +92,7 @@ function punchPose(p: Pose, m: MoveId, r: number, ext: number, back: number): nu
 
 function haymakerPose(p: Pose, w: number, s: number, r: number, miss: boolean): number {
   stance(p, 1);
+  p.fistL = p.fistR = 1;
   p.shL = 1.1;
   p.elbowL = 2.0;
   p.armOutL = 0.2;

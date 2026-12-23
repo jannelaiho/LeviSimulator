@@ -17,6 +17,7 @@ export function localFightPose(t: Pose, b: BrawlState, time: number): number | n
     guardArms(t, Math.min(1, b.guard ?? 0));
     rate = 24;
   } else if (b.calm < 2.5) {
+    t.fistL = t.fistR = 1;
     t.shL = 1.15;
     t.elbowL = 2.1;
     t.armOutL = 0.25;

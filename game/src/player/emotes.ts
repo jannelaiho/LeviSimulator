@@ -1,3 +1,4 @@
+import { CARRY_FIST } from "../npc/equipment";
 import type { Pose } from "../npc/rig";
 import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
 import { NET_EMOTE, netPose } from "../fishnet/pose";
@@ -386,6 +387,7 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
   if (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE) return tourEmotePose(p, id, at);
   const def = emoteDef(id);
   if (!def) return 14;
+  if (p.fistR === CARRY_FIST) p.fistR = 0;
   switch (id) {
     case 1:
       return wavePose(p, at);

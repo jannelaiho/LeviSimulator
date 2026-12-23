@@ -73,7 +73,9 @@ for (const level of LEVELS) {
   const perPiece = [];
   for (const p of pieces) {
     if (p.small && !level.small) continue;
-    const m = p.ball ? eyeballs(p.ball, level.rings) : simplify(surfaces.get(p), Math.max(24, p.tris * level.keep), (p.err ?? 0.03) * level.err);
+    const m = p.ball
+      ? eyeballs(p.ball, level.rings)
+      : simplify(surfaces.get(p), p.levels?.[levels.length] ?? Math.max(24, p.tris * level.keep), (p.err ?? 0.03) * level.err);
     const first = verts.length;
     for (let i = 0; i < m.pos.length; i += 3) {
       const q = m.pos.slice(i, i + 3);

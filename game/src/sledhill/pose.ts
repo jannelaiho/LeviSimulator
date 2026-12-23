@@ -71,6 +71,7 @@ export function riderPose(p: Pose, o: RiderOpts): Pose {
 }
 
 export function towPose(p: Pose, kind: 0 | 1): void {
+  p.fistR = 0.9;
   if (kind === 0) {
     p.shR = -0.35;
     p.armOutR = 0.16;

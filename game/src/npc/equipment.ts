@@ -1,6 +1,8 @@
 import type { Pose } from "./rig";
 import { clamp01, smooth } from "../math.ts";
 
+export const CARRY_FIST = 0.7;
+
 export function skisOnShoulder(p: Pose): void {
   p.skis = 2;
   p.poles = false;
@@ -10,6 +12,7 @@ export function skisOnShoulder(p: Pose): void {
   p.elbowR = 2.35;
   p.armOutR = 0.15;
   p.twistR = 0.2;
+  p.fistR = CARRY_FIST;
 }
 
 export function boardOnShoulder(p: Pose): void {
@@ -21,6 +24,7 @@ export function boardOnShoulder(p: Pose): void {
   p.elbowR = 2.2;
   p.armOutR = 0.28;
   p.twistR = 0.45;
+  p.fistR = CARRY_FIST;
 }
 
 export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: number): void {

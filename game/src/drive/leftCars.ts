@@ -1,5 +1,6 @@
 import { HeardLimit } from "../net/heard";
 import type { FlipState, VehicleKind, VehicleState } from "../sim/driveTypes";
+import { isKeptForVillage } from "../sim/vehicle";
 import { isMoving, VEHICLE_SPECS } from "../sim/vehicleBase";
 
 /**
@@ -313,7 +314,7 @@ export class LeftCars {
       this.tellPage = true;
       this.answerAt = 0;
     }
-    const last = (v: VehicleState): number => this.drivenAt.get(v.id) ?? 0;
+    const last = (v: VehicleState): number => (isKeptForVillage(v, vehicles) ? now : (this.drivenAt.get(v.id) ?? 0));
     const mine = vehicles
       .filter((v) => isLeft(v, current) && !this.lost.has(v.id))
       .sort((a, b) => last(a) - last(b))

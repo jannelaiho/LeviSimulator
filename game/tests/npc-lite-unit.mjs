@@ -6,7 +6,8 @@ const out = await build({
     contents: [
       `export { BONES, installBody } from "./src/npc/body/mesh.ts";`,
       `import "./src/render/flagSim.ts";`,
-      `export { CharacterBatch, HELD_TORCH, PART, newPose, torchTip } from "./src/npc/rig.ts";`,
+      `export { CharacterBatch, HELD_TORCH, PART, newPose, resetPose, torchTip } from "./src/npc/rig.ts";`,
+      `export { copyPose } from "./src/npc/copyPose.ts";`,
       `export { makeLook } from "./src/npc/look.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
     ].join("\n"),
@@ -22,7 +23,7 @@ const out = await build({
 Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} }, location: { search: "", hash: "", href: "http://x/" } });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 installBody(M);
-const { BONES, CharacterBatch, HELD_TORCH, PART, newPose, torchTip, makeLook, Rng } = M;
+const { BONES, CharacterBatch, copyPose, resetPose, HELD_TORCH, PART, newPose, torchTip, makeLook, Rng } = M;
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -88,6 +89,20 @@ const slope = new CharacterBatch(20, "s");
 slope.begin();
 slope.add(0, 0, 0, 0, skier, look, 0);
 slope.end();
+const every = newPose();
+Object.keys(every).forEach((k, i) => {
+  every[k] = typeof every[k] === "boolean" ? !every[k] : i + 0.5;
+});
+const copied = copyPose(newPose(), every);
+const missed = Object.keys(every).filter((k) => copied[k] !== every[k]);
+ok(missed.length === 0, `a copied pose has every field of the pose${missed.length ? `, but not ${missed}` : ""}`);
+const reset = resetPose(copied);
+const fresh = newPose();
+ok(
+  Object.keys(every).every((k) => reset[k] === fresh[k]),
+  "a pose that is reset is like a new one",
+);
+
 const shared = slope.group.children.find((c) => c.visible && c.count === 4);
 ok(
   shared && [0, 1, 2, 3].map((i) => shared.geometry.getAttribute("instanceColor2").array[i * 4 + 3]).join() === "1,0,1,0",

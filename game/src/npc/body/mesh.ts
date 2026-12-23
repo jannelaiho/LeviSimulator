@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { artMaterial } from "../../art/hooks";
 import { FEAT, type Look } from "../rigTypes";
 import { castOf, HAT, ownHat, ownJacket } from "./cast";
-import type { Motions } from "./motion";
+import type { Motion, Motions } from "./motion";
 import { depthPatch, SAT_ON_HEM, surfacePatch } from "./shader";
 
 type V3 = readonly [number, number, number];
@@ -250,6 +250,7 @@ export class BodyMeshes {
     underRoof: number,
     fistL: number,
     fistR: number,
+    motion: Motion | undefined,
   ): void {
     if (this.n >= this.capacity) return;
     if (this.n >= this.height) this.grow();
@@ -273,7 +274,9 @@ export class BodyMeshes {
     o = this.color(o, look.boot);
     a[o - 1] = fistR;
     o = this.color(o, look.scarf);
+    a[o - 1] = 1 + (motion?.sway ?? 0);
     o = this.color(o, look.skin);
+    a[o - 1] = 1 + (motion?.bounce ?? 0);
     o = this.color(o, look.accent ?? look.jacket);
     a[o - 1] = underRoof;
     o = this.color(o, look.hair ?? NO_COLOR);

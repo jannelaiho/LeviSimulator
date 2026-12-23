@@ -8,7 +8,7 @@ import type { SimState } from "../sim";
 import type { RemotePlayer } from "../net/remotes";
 import { F, mountFromWire } from "../net/protocol";
 import { rideNow } from "../player/rideNow";
-import { HEIGHT_GLSL, type TerrainUniforms, type Heightfield } from "../world/terrain";
+import { HEIGHT_GLSL, SNOW_MICRO_GLSL, type TerrainUniforms, type Heightfield } from "../world/terrain";
 import { VEHICLE_SPECS, vehicleSink } from "../sim/vehicle";
 import { onBoard } from "../sim/board";
 import type { VehicleKind } from "../sim/driveTypes";
@@ -282,7 +282,7 @@ function makeAtlas(): THREE.DataTexture {
 }
 
 const VERT = `
-uniform sampler2D uHeight, uDetail, uSurf, uYard;
+uniform sampler2D uHeight, uDetail, uSurf, uYard, uLake;
 uniform vec2 uOff;
 uniform float uN, uCell, uHalf, uDetailR, uTime, uRange;
 attribute vec4 iA; // centre x, z, forward x, z
@@ -293,7 +293,7 @@ varying vec2 vL;     // local u (-0.5..0.5 across), along (m from the start, or 
 varying vec4 vI;     // tile, mirror, width, len-or-repeat
 varying vec3 vF;     // forward x, z, fade
 varying float vDepth;
-${HEIGHT_GLSL}
+${HEIGHT_GLSL}${SNOW_MICRO_GLSL}
 void main() {
   float age = uTime - iC.x;
   float fade = iC.z * (1.0 - smoothstep(iC.y * 0.45, iC.y, age)) * step(-1.0, -age + iC.y);
@@ -307,11 +307,8 @@ void main() {
   vec4 sRd = texture(uSurf, (xz + uHalf) / (2.0 * uHalf));
   float y;
   if (uDetailR > 0.0 && eD < uDetailR) {
-    float micro = (texture(uDetail, xz / 6.0).r - 0.5) * 0.12 + (texture(uDetail, xz / 1.7).r - 0.5) * 0.04;
-    float yard = texture(uYard, (xz + uHalf) / (2.0 * uHalf)).r;
-    micro *= (1.0 - smoothstep(0.0, 0.05, max(sRd.b, sRd.a))) * (1.0 - smoothstep(0.05, 0.4, yard));
     float morph = smoothstep(uDetailR - 24.0, uDetailR - 3.0, eD);
-    y = mix(hBil(xz) + micro, hCoarse(xz), morph);
+    y = mix(hBil(xz) + snowMicro(xz, sRd), hCoarse(xz), morph);
   } else {
     y = max(hBil(xz), hCoarse(xz));
   }
@@ -477,6 +474,7 @@ export class Tracks {
       uDetail: { value: g.detailTex },
       uSurf: u.uSurf,
       uYard: u.uYard,
+      uLake: u.uLake,
       uOff: u.uOff,
       uDetailR: u.uDetailR,
       uN: { value: g.hf.n },

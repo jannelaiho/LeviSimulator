@@ -1,15 +1,17 @@
-import { MathUtils } from "three";
+import { clamp01, smoothstep } from "../math.ts";
 
-const smooth = (a: number, b: number, v: number) => MathUtils.smoothstep(v, a, b);
-
+/** Strides a second. A faster reindeer mostly takes longer strides, not quicker ones. */
 export function strideHz(v: number): number {
   v = Math.abs(v);
-  return v <= 2 ? 0.45 + 0.35 * v : v <= 7 ? 1.15 + 0.1 * (v - 2) : 1.65 + 0.06 * (v - 7);
+  return v <= 2 ? 0.25 + 0.55 * v : v <= 7 ? 1.35 + 0.13 * (v - 2) : 2 + 0.09 * (v - 7);
 }
+/** The same in radians, for a stride counted in turns of a circle. */
+export const strideRad = (v: number): number => strideHz(v) * Math.PI * 2;
+
 export function gaitW(v: number, out: [number, number, number] = [0, 0, 0]): [number, number, number] {
   v = Math.abs(v);
-  const w = 1 - smooth(1.8, 2.8, v),
-    g = smooth(6.5, 8.5, v);
+  const w = 1 - smoothstep(1.8, 2.8, v),
+    g = smoothstep(6.5, 8.5, v);
   out[0] = w;
   out[1] = Math.max(0, 1 - w - g);
   out[2] = g;
@@ -21,8 +23,15 @@ const OFF = [
   [0, 0.5, 0.5, 0],
   [0.57, 0.45, 0, 0.12],
 ];
-const DUTY = [0.62, 0.45, 0.36];
-const AMP = [0.28, 0.42, 0.6];
+/** Share of a stride a foot stays down, for each gait at its slowest and fastest. */
+const DUTY = [
+  { from: 0.4, to: 2, slow: 0.7, fast: 0.6 },
+  { from: 2, to: 6.5, slow: 0.5, fast: 0.32 },
+  { from: 7, to: 12, slow: 0.3, fast: 0.2 },
+];
+/** Metres from the ground to where a front and a hind leg swing. */
+const LEG_M = [0.79, 0.84];
+
 export function strideLeg(u: number, d: number, a: number, out: { a: number; l: number }): void {
   if (u < d) {
     out.a = a * (1 - (2 * u) / d);
@@ -36,14 +45,19 @@ export function strideLeg(u: number, d: number, a: number, out: { a: number; l: 
 
 const stride = { a: 0, l: 0 };
 
-export function sampleDeerLeg(phase: number, index: number, weights: readonly number[], out: { a: number; l: number }): void {
+/** One leg of a reindeer at `v`. A foot on the ground passes exactly the ground the reindeer covers. */
+export function sampleDeerLeg(phase: number, index: number, v: number, weights: readonly number[], out: { a: number; l: number }): void {
+  v = Math.abs(v);
   out.a = 0;
   out.l = 0;
+  const covers = v / strideHz(v) / LEG_M[index < 2 ? 0 : 1];
   for (let i = 0; i < 3; i++) {
     if (weights[i] < 1e-3) continue;
+    const g = DUTY[i];
+    const duty = g.slow + (g.fast - g.slow) * clamp01((v - g.from) / (g.to - g.from));
     const u = phase + OFF[i][index];
-    strideLeg(u - Math.floor(u), DUTY[i], AMP[i] * (index < 2 ? 1 : 0.92), stride);
-    out.a += weights[i] * stride.a;
+    strideLeg(u - Math.floor(u), duty, (covers * duty) / 2, stride);
+    out.a += weights[i] * Math.atan(stride.a);
     out.l += weights[i] * stride.l;
   }
 }

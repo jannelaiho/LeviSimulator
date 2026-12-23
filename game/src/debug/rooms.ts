@@ -6,6 +6,7 @@ import { cabinLayout } from "../cabins/layout";
 import { NETTED } from "../fishnet/finds";
 import { hutLayout } from "../hut/layout";
 import { type BuiltInterior, buildInterior } from "../interiors/build";
+import { handsUp } from "../interiors/dance";
 import { lampFrame } from "../interiors/lamps";
 import { makeCollider, makeLayout } from "../interiors/layout";
 import { InteriorLife } from "../interiors/life";
@@ -42,6 +43,8 @@ interface RoomShot {
   /** Seconds and music bars into the animations. */
   t?: number;
   bar?: number;
+  /** Seconds since the band of the arena stopped between two songs. */
+  rest?: number;
 }
 
 const style = new URLSearchParams(location.search).get("style") ?? FIRST_STYLE;
@@ -138,11 +141,12 @@ function draw(asked: RoomShot) {
   steamFog(fog, steam && inSauna ? shot.steam : 0);
   life.setLayout(lay);
   life.setHour(hour);
-  life.bandPlaying = lay.music === "arena" && gigOn(hour);
+  life.bandPlaying = lay.music === "arena" && gigOn(hour) && shot.rest === undefined;
+  life.breakS = shot.rest ?? -1;
   life.see(camera, makeCollider(lay));
-  life.update(t, beat);
+  life.update(t, beat, bar * 4, handsUp(bar));
   life.batch.group.visible = shot.people;
-  for (const a of built.anims) a({ t, lampT: t, dt: 1 / 60, beat, bar, songBar: bar });
+  for (const a of built.anims) a({ t, lampT: t, dt: 0.05, beat, bar, songBar: bar });
   lampFrame(built.lights, t, 1 / 60, beat, bar, 1);
   scene.updateMatrixWorld(true);
   renderer.info.reset();
@@ -181,6 +185,7 @@ function readShot(query: string): RoomShot {
     steam: Math.min(1, Math.max(0, numbers("steam", 1)?.[0] ?? 0)),
     t: numbers("t", 1)?.[0],
     bar: numbers("bar", 1)?.[0],
+    rest: numbers("rest", 1)?.[0],
   };
 }
 

@@ -36,7 +36,8 @@ import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type Interio
 import { pointReach } from "./counterFaces";
 import { BENCH_BUILDER } from "./knots";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
-import { InteriorLife, dancePose, fullBodyRange, sitForward, sitOn } from "./life";
+import { InteriorLife, POSE_EASE, fullBodyRange, sitForward, sitOn } from "./life";
+import { DanceClock, dancePose, danceSway, handsUp, OWN_DANCES, SILENT_BPM } from "./dance";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { carryPose, weaponFromBits } from "../combat/weapons";
@@ -262,6 +263,8 @@ export class InteriorSystem {
       hidden: boolean;
       name: NameBox;
       shown: number;
+      /** metres to the right of their spot, while dancing */
+      aside: number;
       carrier?: { pose: Pose; phase: number; x: number; z: number };
     }
   >();
@@ -286,6 +289,7 @@ export class InteriorSystem {
   private clubFx: ClubFx;
   private lampPulse = new LampPulse();
   private musicBar0 = 0;
+  private readonly danceClock = new DanceClock();
   private musicIdle = 99;
 
   constructor(private o: InteriorOptions) {
@@ -1186,11 +1190,13 @@ export class InteriorSystem {
   private bandFrame(dt: number, s: SimState, e: Entry): void {
     if (e.lay.music !== "arena") {
       this.life.bandPlaying = false;
+      this.life.breakS = -1;
       return;
     }
     const gig = gigOn(hourOfDay(s));
     const b = bandNow();
     this.life.bandPlaying = gig && b.playing;
+    this.life.breakS = gig && !b.playing ? b.t : -1;
     if (!gig) {
       if (this.bandMode !== "off") {
         if (this.bandMode) {
@@ -1385,8 +1391,8 @@ export class InteriorSystem {
     this.musicBar0 = mBar;
     const live = this.musicIdle < 0.5 && this.music.currentId !== "sauna";
     const calm = calmMotion();
-    const songBar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * 126) / 240; // never negative / NaN (count-ins)
-    const kick = this.lampPulse.level(live ? audio.musicBeat() : Math.max(0, 1 - (((clock * 126) / 60) % 1) * 5), dt);
+    const songBar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * SILENT_BPM) / 240; // never negative / NaN (count-ins)
+    const kick = this.lampPulse.level(live ? audio.musicBeat() : Math.max(0, 1 - (((clock * SILENT_BPM) / 60) % 1) * 5), dt);
     const bar = calm ? clock / CALM_BAR_S : songBar;
     const beat = calm ? CALM_PULSE : kick;
     const pace = calm ? CALM_PACE : 1;
@@ -1406,7 +1412,8 @@ export class InteriorSystem {
       if (!this.fightErr) console.error("[barfight]", err);
       this.fightErr = true;
     }
-    this.life.update(t, beat);
+    const steps = this.danceClock.tick(songBar, dt, (live && audio.musicBpm()) || SILENT_BPM, live ? handsUp(songBar) : 0);
+    this.life.update(t, beat, steps, this.danceClock.up);
     const seat = it.seat >= 0 ? e.lay.seats[it.seat] : null;
     const p = s.player;
     const pl = this.o.playerLook?.();
@@ -1427,6 +1434,7 @@ export class InteriorSystem {
       s.stats.intox,
       clock,
       beat,
+      steps,
       this.anim.kind,
       this.anim.t,
       this.hasCup > 0 || !!s.carry?.hand,
@@ -1435,7 +1443,7 @@ export class InteriorSystem {
     this.lastLocal.y = seat ? fp.y - seat.y : fp.y;
     this.lastLocal.z = fp.z;
     this.lastLocalHead.copy(this.life.pHead);
-    this.updateRemotes(dt, clock, beat, e.lay);
+    this.updateRemotes(dt, clock, steps, e.lay);
     this.flushRemoteChat();
     if (this.afterDraw.length) {
       const f = this.figs;
@@ -1630,7 +1638,7 @@ export class InteriorSystem {
     }
   }
 
-  private updateRemotes(dt: number, time: number, beat: number, lay: InteriorLayout): void {
+  private updateRemotes(dt: number, time: number, steps: number, lay: InteriorLayout): void {
     const rb = this.remoteBatch;
     rb.begin();
     const hole = lay.kind === "sauna" ? lay.props.find((q) => q.t === "iceHole") : undefined;
@@ -1640,6 +1648,7 @@ export class InteriorSystem {
       if (!c || c.interior !== this.cur) continue;
       seen.add(r.id);
       let forward = 0;
+      let aside = 0;
       let rp = this.remotePoses.get(r.id);
       if (!rp) {
         rp = {
@@ -1656,6 +1665,7 @@ export class InteriorSystem {
           hidden: false,
           name: newNameBox(),
           shown: 1,
+          aside: 0,
         };
         this.remotePoses.set(r.id, rp);
         this.scene.add(rp.tag);
@@ -1663,8 +1673,10 @@ export class InteriorSystem {
       const p = rp.pose;
       let y = c.y;
       const drunk = c.intox / 100;
-      if (c.flags & NF.dance) dancePose(p, time, r.id * 0.37, Math.floor(time / 3) % 3, beat);
-      else if (c.flags & NF.sing) {
+      if (c.flags & NF.dance) {
+        dancePose(p, steps, r.id * 0.37, OWN_DANCES[Math.floor(time / 3) % 3]);
+        aside = danceSway() * r.look.scale;
+      } else if (c.flags & NF.sing) {
         idlePose(p, time, 0, 1);
         p.shR = 1.3;
         p.elbowR = 2.1;
@@ -1689,8 +1701,9 @@ export class InteriorSystem {
       } else {
         idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 5, r.id);
       }
-      let cx = c.x - Math.sin(c.yaw) * forward,
-        cz = c.z - Math.cos(c.yaw) * forward;
+      aside = rp.aside = c.flags & NF.dance ? aside : rp.aside * (1 - POSE_EASE);
+      let cx = c.x - Math.sin(c.yaw) * forward + Math.cos(c.yaw) * aside,
+        cz = c.z - Math.cos(c.yaw) * forward - Math.sin(c.yaw) * aside;
       if (c.flags & NF.plunge) {
         y -= 1.1;
         if (hole && Math.hypot(hole.x - c.x, hole.z - c.z) < 3.5) {

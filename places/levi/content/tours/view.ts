@@ -6,6 +6,7 @@ import { hourOfDay } from "../../../../game/src/sim";
 import { driveOf } from "../../../../game/src/sim/vehicle";
 import type { loadWorld } from "../../../../game/src/world";
 import type { NpcSystem } from "../../../../game/src/npc";
+import { strideRad } from "../../../../game/src/npc/deerGait";
 import type { Net } from "../../../../game/src/net";
 import { lodFor, type Body, type Ctx } from "../../../../game/src/npc/common";
 import { makeLook } from "../../../../game/src/npc/look";
@@ -163,12 +164,11 @@ const DOG_POSE = newDogPose();
 const DOG_MOOD = newDogMood();
 const YARD_TEAM = { v: 0, strides: 0, mood: 0, calm: 0 };
 const DEER_POSE = newBeastPose();
+const SLEIGH_DEER = 0.96;
 const DEER_MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0 };
 const PAIR_S = [1.55, 3.15, 4.75];
 const PAIR_X = 0.3;
 const TUG_BACK = 1.1;
-/** Radians of a reindeer's step per metre, as the herd in the paddock walks. */
-const DEER_STEPS = 4.2;
 const SHAFT_X = 0.34;
 const SHAFT_Y = 0.8;
 const BACK_X = 0.12;
@@ -736,7 +736,7 @@ export class ToursView {
       this.teams.forEach((tm, i) => this.drawTeam(tm, i));
       this.drawYardDogs(a?.kind === "husky" && a.run.phase === "ready", p, dt);
       this.rides.forEach((r, i) => this.drawSleigh(r, i));
-      g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1));
+      g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1, farmTint(i), d.scale));
       this.rekiAt.forEach((r, i) => this.drawReki(r, i));
     }
     for (let i = 0; i < g.boarders.length; i++) {
@@ -860,24 +860,14 @@ export class ToursView {
     }
   }
 
-  private drawDeer(
-    x: number,
-    z: number,
-    yaw: number,
-    v: number,
-    phase: number,
-    graze: number,
-    i: number,
-    tint = i ? farmTint(i - 1) : 0,
-    sc = 0.96 + (i % 3) * 0.04,
-  ): void {
+  private drawDeer(x: number, z: number, yaw: number, v: number, phase: number, graze: number, i: number, tint: number, sc: number): void {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
     const y = this.gy(x, z);
     const pitch = clamp(Math.atan2(this.gy(x + fx, z + fz) - this.gy(x - fx, z - fz), 2), -0.4, 0.4);
     mat(x, y, z, yaw, pitch, 0, sc, sc, sc, M2);
     DEER_MOOD.phase = phase / (Math.PI * 2);
-    DEER_MOOD.v = v;
+    DEER_MOOD.v = v / sc;
     DEER_MOOD.time = this.time;
     DEER_MOOD.seed = i;
     DEER_MOOD.graze = graze;
@@ -892,7 +882,7 @@ export class ToursView {
     if (a && a.phase === "ride" && s.player.mode === "walk") {
       const x = pos.x - Math.sin(a.yaw) * MD.SLEIGH.guestZ,
         z = pos.z - Math.cos(a.yaw) * MD.SLEIGH.guestZ;
-      this.sleighSteps += a.v * DEER_STEPS * dt;
+      this.sleighSteps += strideRad(a.v / SLEIGH_DEER) * dt;
       this.rides.push({ x, z, yaw: a.yaw, v: a.v, steps: this.sleighSteps, graze: a.stopT > 0 && a.v < 0.2 ? 1 : 0, local: true });
     } else if (a) this.rides.push({ x: a.x, z: a.z, yaw: a.yaw, v: 0, steps: this.sleighSteps, graze: 0, local: true });
     else if (!this.rm.sleigh.length) {
@@ -913,7 +903,7 @@ export class ToursView {
     g.position.set(r.x, y + 0.01, r.z);
     g.rotation.set(Math.atan2(this.gy(r.x + fx, r.z + fz) - this.gy(r.x - fx, r.z - fz), 2), r.yaw, 0, "YXZ");
     const d = -MD.SLEIGH.deerZ;
-    this.drawDeer(r.x + fx * d, r.z + fz * d, r.yaw, r.v, r.steps, r.graze * (0.5 + 0.5 * Math.sin(this.time * 0.9) ** 2), 0);
+    this.drawDeer(r.x + fx * d, r.z + fz * d, r.yaw, r.v, r.steps, r.graze * (0.5 + 0.5 * Math.sin(this.time * 0.9) ** 2), 0, 0, SLEIGH_DEER);
     this.drawHarness(r.x, r.z, r.yaw);
     if (idx === 0) {
       this.herder.x = r.x + fx * -MD.SLEIGH.driverZ * -1;
@@ -1127,7 +1117,7 @@ export class ToursView {
         const da = pathNear(t.aurora.route, c.x, c.z, H).d;
         if (ds < 6 && ds <= da) {
           const seen = this.rmSpeed.get(pid)!;
-          seen.strides += spd * DEER_STEPS * dt;
+          seen.strides += strideRad(spd / SLEIGH_DEER) * dt;
           rm.sleigh.push({ x: c.x - Math.sin(c.yaw) * MD.SLEIGH.guestZ, z: c.z - Math.cos(c.yaw) * MD.SLEIGH.guestZ, yaw: c.yaw, v: spd, steps: seen.strides });
         } else if (da < 6) rm.reki.push({ x: c.x - Math.sin(c.yaw) * MD.REKI.seatZ, z: c.z - Math.cos(c.yaw) * MD.REKI.seatZ, yaw: c.yaw, v: spd });
       }

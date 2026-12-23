@@ -11,7 +11,7 @@ import { closePopCard } from "./popCard";
 import { touchFullscreenEntry } from "./pwa";
 import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
-import { ICON, type IconName, iconFor, setPicture } from "./touchIcons";
+import { ICON, type IconName, handsIcon, iconFor, setPicture } from "./touchIcons";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { TouchModes, DANGER, driveActionOf, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
@@ -151,7 +151,7 @@ html.touch:not(.tc-menu-open) .net-status{display:none!important}
 html.phone .minimap{display:none!important}
 /* phones: the close X takes the top-left corner while a screen covers the game, so the clock and quest card step aside;
    an open Menu list sits where toasts appear */
-html.tc-cov .hud-tl,html.phone.tc-cov :is(.drv-heat,.hud-bl){visibility:hidden}
+html.tc-cov .hud-tl,html.phone:is(.tc-cov,.tc-game) :is(.drv-heat,.hud-bl){visibility:hidden}
 html.phone:has(.ph-sf.show:not(.sheetonly)) :is(.hud-tr,.tc-stick:not(.act)){visibility:hidden}
 html.tc-menu-open .ui .toasts,html.tc-menu-open .nt-ban{visibility:hidden}
 .tc-x{left:12px;top:12px;width:48px;height:48px!important;font-size:24px!important;background:var(--plate-solid)!important}
@@ -274,7 +274,6 @@ const sndOpen = (): boolean => !!document.querySelector(".snd-panel.show");
 const closeSnd = (): void => document.querySelector<HTMLElement>(".snd-btn")?.click();
 
 export interface TouchWheels {
-  touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none";
   canEmoteNow(): boolean;
   touchOne?(page: WheelPage): boolean;
   touchSlide?(x: number, y: number): void;
@@ -357,6 +356,7 @@ export class TouchControls {
     this.top = div("tc-top", this.el);
     this.menuBtn = div("b tc-menu", this.top);
     this.menuBtn.innerHTML = MENU_ICON;
+    this.menuBtn.ariaLabel = "Menu";
     const swallow = (e: TouchEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -397,6 +397,7 @@ export class TouchControls {
     this.emoBtn.innerHTML = `<span class="ic">${ICON.smile}</span>`;
     this.phBtn = div("b tc-ph round", this.act);
     this.phBtn.innerHTML = `<span class="ic">${ICON.phone}</span>`;
+    this.phBtn.ariaLabel = "Phone";
     this.wheelButton(this.hBtn, "equip");
     this.wheelButton(this.emoBtn, "emote");
     this.phBtn.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), this.phBtn.classList.add("dn")), { passive: false });
@@ -646,7 +647,11 @@ export class TouchControls {
       this.wordsT = 0;
     }
     root.toggle("drive-moving", this.m3.moving);
-    root.toggle("task-open", quiet && this.fold.isOpen(performance.now()));
+    const open = quiet && this.fold.isOpen(performance.now());
+    if (root.contains("task-open") !== open) {
+      root.toggle("task-open", open);
+      this.wordsT = 0;
+    }
     const bail = mode === "drive" && driveActionOf(c.e) === "bail";
     show(this.bailEntry, bail);
     show(this.radioEntry, !!c.radio);
@@ -773,16 +778,15 @@ export class TouchControls {
   private setHands(c: TouchCtx): void {
     const { label } = parsePrompt(c.q);
     const drive = c.mode === "drive";
-    const hand = drive ? "horn" : (this.o.wheels?.touchHand() ?? "none");
-    const eqIcon = !drive && equipShown.icon !== "hand" ? equipShown.icon : "";
     const vis = drive ? !!label : c.mode !== "crashed";
     show(this.gearEntry, !drive && c.mode !== "crashed" && this.m3.mode !== "derby" && this.m3.mode !== "conga");
-    const sig = `${vis}|${hand}|${eqIcon}|${label}`;
+    const icon = drive ? "horn" : handsIcon(equipShown.icon, equipShown.verb, label);
+    const sig = `${vis}|${icon}|${label}`;
     if (sig === this.hSig) return;
     this.hSig = sig;
     show(this.hBtn, vis);
-    const ic: Record<string, keyof typeof ICON> = { drink: "drink", smoke: "smoke", gun: "gun", weapon: "weapon", skis: "ski", none: "hand", horn: "horn" };
-    this.hBtn.querySelector(".ic")!.innerHTML = ICON[eqIcon || (ic[hand] ?? "hand")];
+    this.hBtn.querySelector(".ic")!.innerHTML = ICON[icon];
+    this.hBtn.ariaLabel = label || (icon === "punch" ? "Punch" : MENU.gear);
     this.hBtn.querySelector(".cap")!.textContent = shortQ(label);
     this.hReadAt = performance.now() + CAPTION_MS;
     this.hBtn.classList.remove("read");

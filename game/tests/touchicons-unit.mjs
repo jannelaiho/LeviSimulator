@@ -8,7 +8,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { BTN_ICON, setPicture, iconFor } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { BTN_ICON, setPicture, iconFor, handsIcon } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (c, m) => {
@@ -17,6 +17,32 @@ const ok = (c, m) => {
 };
 ok(iconFor("Write in the guest book") === "eye", "the free guest book shows no coin");
 ok(iconFor("Book a table") === "buy" && iconFor("Rent skis") === "buy", "what costs money still does");
+
+const PICTURES = {
+  "Get out of the hot tub": "out",
+  "Get in the hot tub": "bath",
+  "Get in the Passaati": "car",
+  "Read the notice board": "eye",
+  "Buy a lift pass at the ticket booth": "buy",
+  "Use the Rahaa ATM": "buy",
+  "Take a torch (join the descent)": "fire",
+  "Ride the herder's reindeer": "deer",
+  "Ride Gondoli 2000": "lift",
+  "Register for the slalom (free snowmobile ride to the start)": "flag",
+  "Go into Aino's cabin": "door",
+  "Enter Bar & Grill Selfie": "door",
+  "Take the helicopter to the fell top": "heli",
+  "Take a photo": "camera",
+  "Have a coffee from the fire": "drink",
+  "Call ski patrol": "phone",
+  "Give Pekka his ring back": "hand",
+  "Get up": "up",
+};
+for (const [label, icon] of Object.entries(PICTURES)) ok(iconFor(label) === icon, `"${label}" shows ${icon}, got ${iconFor(label)}`);
+
+ok(handsIcon("hand", "Punch", "") === "punch", "empty hands show a fist, because a tap punches");
+ok(handsIcon("hand", "", "") === "bag" && handsIcon("lift", "", "") === "bag", "with nothing to use the hands button shows the gear it opens");
+ok(handsIcon("drink", "Sip", "Sip your lonkero (3/6)") === "drink", "a held thing shows itself");
 
 const b = { ariaLabel: null, innerHTML: "" };
 setPicture(b, "skisOn", "Skis on");

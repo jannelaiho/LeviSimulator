@@ -20,6 +20,9 @@ const ok = (condition, message) => {
   if (!condition) failed++;
 };
 
+let wheelOpen = false;
+document.documentElement = { classList: { contains: (c) => c === "choice-open" && wheelOpen } };
+
 const shown = [];
 const hud = Object.assign(Object.create(Hud.prototype), { held: null, queue: [], cur: null, show: (t) => shown.push(t.text) });
 const heard = [];
@@ -33,10 +36,30 @@ hud.toast({ text: "Beamed", kind: "good" });
 hud.toast({ text: "Teleported", kind: "info" });
 ok(!shown.length, "a message sent behind the loading screen waits");
 hud.holdToasts(false);
+hud.pump();
 ok(shown.join() === "Beamed,Teleported", "the messages come, in order, when the loading screen goes");
 ok(heard.join() === "Beamed,Teleported", "a listener wrapped round toast hears each message once");
 hud.toast({ text: "Next", kind: "info" });
 ok(shown.at(-1) === "Next", "later messages come at once");
+
+hud.holdForSong(true);
+hud.toast({ text: "During the song", kind: "info" });
+hud.toast({ text: "You flee", kind: "bad" });
+hud.holdToasts(true);
+hud.holdToasts(false);
+hud.pump();
+ok(shown.at(-1) === "Next", "a message waits while the song's notes fall, also after a loading screen");
+hud.holdForSong(false);
+ok(shown.at(-1) === "During the song" && hud.queue[0].text === "You flee", "messages come one at a time after the song, so a bad one wipes out none");
+hud.pump();
+
+hud.holdToasts(true);
+hud.toast({ text: "Guide's hint", kind: "info", after: true });
+hud.toast({ text: "1…", kind: "info", life: 1100 });
+hud.toast({ text: "News", kind: "info" });
+hud.holdToasts(false);
+hud.pump();
+ok(shown.slice(-2).join() === "News,Guide's hint", "a hint still gives way to news behind a loading screen, and an old count is dropped");
 
 const message = (t) => ({ e: { remove() {} }, t, at: 0, outT: 0 });
 hud.hideCur = () => {};
@@ -67,8 +90,6 @@ ok(shown.at(-1) === "Round 6: you lose" && hud.queue.map((t) => t.text).join() =
 
 const classes = new Set();
 const e = { remove() {}, classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } };
-let wheelOpen = false;
-document.documentElement = { classList: { contains: (c) => c === "choice-open" && wheelOpen } };
 const said = "Skis, boots, poles.";
 hud.prompt = { _h: said, textContent: said };
 hud.cur = { e, t: { text: said, kind: "good" }, at: 0, outT: 0 };

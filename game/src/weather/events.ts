@@ -122,7 +122,7 @@ export function forecastLine(day: number, season: SeasonId | null): string {
   const ev = eventOfDay(day, season);
   const D = (day - 1) * 1440;
   const { sun } = sunDay;
-  if (sun) return `The sun is back: up ${clock(sunRises(sun))}–${clock(sunSets(sun))}, clear, seen from the top of the fell`;
+  if (sun) return `The sun is back: up ${clock(sunRises(sun))}–${clock(sunSets(sun))}, clear, from the top of the fell`;
   const prev = eventOfDay(day - 1, season);
   const t = fmtTemp(baseTemp(D + 13 * 60, season));
   const later = isStillNight(day) ? ", still and clear after dark" : "";

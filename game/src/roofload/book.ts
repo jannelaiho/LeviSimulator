@@ -102,7 +102,7 @@ export function applyRoofCommand(s: SimState, c: RoofCommand): void {
       rec.fine += FINE[c.what];
       const who = c.what === "car" ? hitCar(s, c.car) : "somebody";
       addHeat(s, HEAT, "dropping a roof on people");
-      toast(s, `The snow lands on ${who}. That is €${FINE[c.what]} off your pay.`, "bad");
+      toast(s, `The snow lands on ${who}. €${FINE[c.what]} off your pay.`, "bad");
       return;
     }
     case "settle": {
@@ -110,9 +110,9 @@ export function applyRoofCommand(s: SimState, c: RoofCommand): void {
       const pay = Math.max(0, rec.owed - rec.fine);
       const text = rec.fine
         ? pay
-          ? `The roof is clear. €${rec.owed}, less €${rec.fine} for what was under it: €${pay}.`
-          : "The roof is clear. What was under it cost more than the work, so nobody says anything about money."
-        : `The roof is clear and the beams stop complaining. €${pay}.`;
+          ? `The roof is clear. €${pay} after €${rec.fine} for what was under it.`
+          : "What was under it cost more than the work. No pay."
+        : `The roof is clear. €${pay}.`;
       s.stats.money += pay;
       s.stats.fun += FUN;
       rec.owed = rec.fine = 0;

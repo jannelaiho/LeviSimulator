@@ -52,7 +52,7 @@ check(nextHappening([H("unannounced", 1500, 1600, { announce: 1400 })], now) ===
 
 const acts = {
   fare: (p) => (p.x > 5 ? 12 : null),
-  dist: () => "300 m away",
+  dist: () => "300 m",
   marked: (id) => id === "m",
 };
 const model = {
@@ -81,7 +81,8 @@ const html = renderToday(model, acts);
 check(html.includes("Easy one") && html.includes("1 / 3") && html.includes('class="done"'), "goals show progress and done");
 check(html.includes("streak 2, yesterday forgiven"), "the card shows the streak");
 check(html.includes("Do &lt;it&gt;"), "text is escaped");
-check(html.includes("Taxi there · €12") && html.split("Taxi there").length === 2, "taxi shows only where a fare exists");
+check(html.includes("Taxi · €12") && html.split("Taxi · ").length === 2, "taxi shows only where a fare exists");
+check(html.includes("Show on map · 300 m") && html.split("300 m").length === 2, "the map button says how far it is, once");
 check(html.includes("Clear marker") && html.includes("waiting for your report"), "a marked spot offers to clear; a ready quest says so");
 check(!renderToday({ ...model, haveGoals: false, happening: null, quest: null }, acts).includes("Next happening"), "no happening, no section");
 const run = { id: "dayrun", title: "Down & out", course: "Piste 1", rule: "Fastest.", result: "", x: 9, z: 0 };

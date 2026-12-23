@@ -4,7 +4,7 @@ export const THROWN = [
   "You and the reindeer part ways, mid-air.",
 ];
 
-export const slidOff = (metres: number): string => `You slide off after ${metres} m. Your thighs will remember this ride.`;
+export const slidOff = (metres: number): string => `${metres} m. Your thighs will remember this ride.`;
 const SLID_OFF = new RegExp(slidOff(0).replaceAll(".", "\\.").replace("0", "(\\d+)"));
 
 export function metresRidden(text: string): number | null {

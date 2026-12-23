@@ -16,10 +16,10 @@ export interface Step {
 }
 
 export const STEPS: readonly Step[] = [
-  { id: "gear", name: "Skis and a lift pass", text: "Rent skis and buy a lift pass at the Ski Rental or a SkiBuddy hut.", spot: "rental" },
+  { id: "gear", name: "Skis and a lift pass", text: "At the Ski Rental or a SkiBuddy hut.", spot: "rental" },
   { id: "lift", name: "Ride a lift", text: "Take any lift up the hill.", spot: "lift" },
   { id: "run", name: "First run", text: "Ski down a piste.", spot: null },
-  { id: "snap", name: "Post a snap", text: "Take a photo and post it on Frostagram from the phone.", spot: null },
+  { id: "snap", name: "Post a snap", text: "Post a photo on Frostagram from the phone.", spot: null },
   { id: "drink", name: "Après", text: "Have a drink at a bar.", spot: "bar" },
 ];
 

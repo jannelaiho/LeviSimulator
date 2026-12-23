@@ -91,8 +91,7 @@ const near = (s: SimState, at: { x: number; z: number; r: number }) => {
 function welcome(st: AirportSt): void {
   st.ctx.toast(`${welcomeLine(season())} Your hotel is right here.`, "info");
   // a new character has the arrival steps, which say this one step at a time
-  if (!st.ctx.maybe("arrival")?.now())
-    st.ctx.toast("Skis + lift pass: Ski Rental north of your hotel, a SkiBuddy hut at every lift base, or phone (P) → SkiBuddy delivers.", "good");
+  if (!st.ctx.maybe("arrival")?.now()) st.ctx.toast("Skis and a lift pass: the Ski Rental, any SkiBuddy hut, or the phone (P).", "good");
   const gh = st.guide.firstHint(TOUCH);
   if (gh) st.ctx.toast(gh, "info");
 }
@@ -176,7 +175,7 @@ function installBelt(st: AirportSt): void {
     st.waitT -= fr.dt;
     if (!st.midSaid && st.waitT < BELT_WAIT_S / 2) {
       st.midSaid = true;
-      st.ctx.toast("A ski bag. Not yours. A box of frozen salmon. Not yours. A single rubber boot. Possibly someone's.", "info");
+      st.ctx.toast("A box of frozen salmon. Not yours. A single rubber boot. Possibly someone's.", "info");
     }
     if (st.waitT > 0) return;
     st.waitT = -1;
@@ -196,7 +195,7 @@ function installBagActions(st: AirportSt): void {
       label: (s) => {
         const it = s.interior;
         if (!it || it.id !== AIRPORT_ID || st.waitT >= 0 || beltDistance(it.x, it.z) > BELT_REACH) return null;
-        return stateOf(s).bag === "waiting" ? "Wait for your bag at belt 1" : "Look at the empty belt";
+        return stateOf(s).bag === "waiting" ? "Wait for your bag" : "Look at the empty belt";
       },
       run: (s) => {
         if (stateOf(s).bag !== "waiting") return st.ctx.toast(LINES.beltAgain, "info");
@@ -250,7 +249,7 @@ function installDoors(st: AirportSt): void {
         st.ctx.ui.openCounter(
           "Kittilä Airport",
           "buses and taxis",
-          "Outside: a row of coaches, three taxis and a man selling reindeer sausages from a van.",
+          "Outside: coaches, three taxis and a man selling reindeer sausages.",
           () => rows(st),
           () => near(st.ctx.state(), DOORS_AT),
         ),

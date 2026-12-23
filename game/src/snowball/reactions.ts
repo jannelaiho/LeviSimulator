@@ -114,7 +114,7 @@ export class Reactions {
           const bans = brawlState(s).bans;
           const was = (bans[v.id] ?? 0) > s.time;
           bans[v.id] = Math.max(bans[v.id] ?? 0, s.time + 30);
-          if (!was) this.o.toast(`The bartender at ${v.name} points at you, then at the street. No terrace service for half an hour.`, "bad");
+          if (!was) this.o.toast(`No terrace service at ${v.name} for half an hour.`, "bad");
         }
       }
       return;

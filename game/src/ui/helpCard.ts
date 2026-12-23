@@ -28,13 +28,13 @@ const KEYS: [string, string][] = [
 const TOUCHES: [string, string][] = [
   ["Left thumb", "Move · push to the rim to run"],
   ["Right thumb", "Drag to look around"],
-  ["Jump", "Jump (Pole / Kick / Brake when that is what it does)"],
-  ["Action button", 'Says what it does right now · "hold:" for the second action · a red ring = hold to confirm'],
-  ["Hands", "Tap: use what you hold · start dragging at once: items and emotes"],
-  ["Labels in the world", "Tap one to use that thing"],
-  ["Car / snowmobile", "Stick steers · Gas and Brake pedals (hold Brake to reverse)"],
-  ["Gun", "Aim toggles · Fire shoots, drag from it to aim · Reload, scope, hold breath · Holster puts it away"],
-  ["Menu", "Map, chat, settings, back to the title · the phone has its own button"],
+  ["Jump", "Jump, pole, kick or brake"],
+  ["Action button", "Says what it does · red ring: hold to confirm"],
+  ["Hands", "Tap: use what you hold · drag at once: items and emotes"],
+  ["Labels in the world", "Tap one to use it"],
+  ["Car / snowmobile", "Stick steers · hold Brake to reverse"],
+  ["Gun", "Aim toggles · drag from Fire to aim"],
+  ["Menu", "Map, chat, settings, back to the title"],
 ];
 
 const card = (body: string, foot: string, close: string): string =>
@@ -45,7 +45,7 @@ export function helpCard(touch: boolean): string {
   return card(
     `<div class="help-rules">${RULES.map(([k, t, d]) => `<div class="help-rule"><kbd>${k}</kbd><b>${t}</b><span>${d}</span></div>`).join("")}</div>
      <ul class="help-keys">${KEYS.map(([k, v]) => `<li><span class="k">${keycaps(k)}</span><span>${v}</span></li>`).join("")}</ul>`,
-    "The prompt at the bottom always says what E and Q do right now.",
+    "The prompt at the bottom says what E and Q do.",
     "H or Esc closes",
   );
 }

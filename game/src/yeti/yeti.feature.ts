@@ -45,9 +45,9 @@ const MAX_LIFE = 6 * 60;
 const FELL = fellY(400);
 
 const LINES: Partial<Record<YetiEvent, (named: boolean) => string>> = {
-  notice: () => "Something big and white is looking at you from between the trees.",
-  wave: (n) => `${n ? "The Yeti" : "The creature"} waves. It seems to want a photo as much as you do.`,
-  bolt: (n) => `${n ? "The Yeti" : "The creature"} startles and bolts into the forest. Sorry, mate.`,
+  notice: () => "Something big and white is looking at you.",
+  wave: (n) => `${n ? "The Yeti" : "The creature"} waves. It seems to want a photo.`,
+  bolt: (n) => `${n ? "The Yeti" : "The creature"} bolts into the forest. Sorry, mate.`,
 };
 const CRY: Partial<Record<YetiEvent, { gain: number; pitch: number; ref: number }>> = {
   notice: { gain: 0.6, pitch: 0.42, ref: 10 },
@@ -58,8 +58,8 @@ const STRIDE_M = 1.35;
 const SEEN_KEY = "levi.yeti.seen";
 const SEEN_EDGE = 0.9;
 const SEEN_DIST = 70;
-export const SLIPPED_LINE = "The Yeti slipped away. Maybe next time.";
-export const PHOTO_LINE = "Photographic evidence: one very blurry Yeti. Nobody at the bar will believe you.";
+export const SLIPPED_LINE = "The Yeti slipped away.";
+export const PHOTO_LINE = "One very blurry Yeti. Nobody at the bar will believe you.";
 
 const CAPTIONS = [
   "Something big and white out in the trees. Look at the blur.",
@@ -580,7 +580,7 @@ export default defineFeature("yeti", {
           const drop = yetiDrop(p.unlocked, Math.random());
           if (drop) {
             p.unlocked.push(drop.id);
-            simToast(s, `The Yeti left something behind: ${drop.name}. Wear it from Profile on your phone (P).`, "good");
+            simToast(s, `The Yeti left something behind: ${drop.name}. Wear it from Profile on your phone.`, "good");
           }
           phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
         },

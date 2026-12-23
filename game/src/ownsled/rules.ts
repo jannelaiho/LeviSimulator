@@ -162,7 +162,7 @@ export function keepSled(s: SimState, spotOf: SpotOf, w: SimWorld): boolean {
   if (lost && !o.gone) {
     o.gone = true;
     s.events.push({
-      text: `Your ${SLED_NAME} will be back at the cabin in the morning. The neighbour has a winch, a cousin at the poliisi and no questions.`,
+      text: `Your ${SLED_NAME} will be back at the cabin in the morning. The neighbour has a winch and no questions.`,
       kind: "info",
       after: true,
     });
@@ -183,10 +183,8 @@ export function keepSled(s: SimState, spotOf: SpotOf, w: SimWorld): boolean {
   if (beingTowed(s, v)) return false;
   if (blocked(s, at)) {
     o.day = today;
-    if (broken && standsAt(s, at))
-      toast(s, `The neighbour came to mend your ${SLED_NAME}, but something is parked too close to it. Move it and he tries again tomorrow.`, "bad");
-    else if (lost || broken)
-      toast(s, `The neighbour came by with your ${SLED_NAME}, but something is parked on its place. Move it and he tries again tomorrow.`, "bad");
+    if (broken && standsAt(s, at)) toast(s, `Something is parked too close to your ${SLED_NAME}. Move it: the neighbour tries again tomorrow.`, "bad");
+    else if (lost || broken) toast(s, `Something is parked on your ${SLED_NAME}'s place. Move it: the neighbour tries again tomorrow.`, "bad");
     return true;
   }
   bringHome(s, o, at, w);

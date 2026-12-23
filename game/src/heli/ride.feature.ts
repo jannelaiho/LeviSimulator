@@ -201,18 +201,18 @@ const onAfterStep = (k: Ride, t: TickInfo): void => {
     return;
   }
   // the helicopter vanished in the air: straight down to the snow, not a fall from the sky
-  if (!h) return leave(k, s, `${nick} vanished, and so did the helicopter. You land in the snow.`);
+  if (!h) return leave(k, s, `${nick} vanished, and so did the helicopter.`);
   const before = k.lostT;
   k.lostT += t.dt;
   pinPlayer(k, s, h);
   if (k.lostT < LOST_S) return;
   if (k.lostT < SEAT_WAIT_S && (shaky || !sending(k, k.pilot))) {
-    if (before < LOST_S) say(k, "The connection is gone for a moment. Hold on tight.");
+    if (before < LOST_S) say(k, "The connection is gone. Hold on tight.");
     return;
   }
-  if (!net.client.isOnline) leave(k, s, "The connection dropped. You climb down out of the helicopter.");
-  else if (sending(k, k.pilot) && h.landed) leave(k, s, `${nick} is out of the helicopter, so you get out too.`);
-  else leave(k, s, `${nick} stopped answering. You climb down and land in the snow.`);
+  if (!net.client.isOnline) leave(k, s, "The connection dropped. You climb out.");
+  else if (sending(k, k.pilot) && h.landed) leave(k, s, `${nick} got out, so you do too.`);
+  else leave(k, s, `${nick} stopped answering. You climb out.`);
 };
 
 const near = (k: Ride, s: SimState): number => {
@@ -244,7 +244,7 @@ function registerActions(k: Ride): void {
         if (id < 0) return false;
         // a carried sled owns the same wire field, so others would see the sled and no passenger
         if (net.sledBits?.()) {
-          say(k, "The pilot eyes your sled. “That stays on the ground.”");
+          say(k, "“That sled stays on the ground.”");
           return true;
         }
         const at = freeSeat(taken(k, id));
@@ -268,7 +268,7 @@ function registerActions(k: Ride): void {
         label: (s) => (k.pilot < 0 || s !== k.bound ? null : key === "E" && helis.pose(k.pilot)?.landed ? "Get out" : ""),
         run: (s) => {
           if (key === "E" && helis.pose(k.pilot)?.landed) leave(k, s);
-          else if (key === "E") say(k, "Not up here. Wait until it lands.");
+          else if (key === "E") say(k, "Wait until it lands.");
           return true;
         },
       }),

@@ -241,13 +241,13 @@ function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "
   const p = s.player;
   const sledKind = c.a === "enterOwn" ? d.vehicles.find((q) => q.id === c.id)?.kind : c.kind;
   const sledSki = p.mode === "ski" && sledKind === "snowmobile";
-  if (p.mode === "ski" && !sledSki) return toast(s, `Take your skis off first (${SKIS_KEY}). Ski boots on the pedals are a crime of their own.`, "bad");
+  if (p.mode === "ski" && !sledSki) return toast(s, `Take your skis off first (${SKIS_KEY}).`, "bad");
   if (p.mode !== "walk" && !sledSki) return;
   let v: VehicleState | null = null;
   if (c.a === "enterOwn") {
     v = d.vehicles.find((q) => q.id === c.id) ?? null;
     if (!v || Math.hypot(v.x - p.x, v.z - p.z) > VEHICLE_SPECS[v.kind].len / 2 + 3) return;
-    if (v.impounded) return toast(s, "Impounded. The poliisi have the keys and a sticker on the window.", "bad");
+    if (v.impounded) return toast(s, "Impounded. The poliisi have the keys.", "bad");
   } else {
     if (Math.hypot(c.x - p.x, c.z - p.z) > 6) return;
     if (c.a === "enterProp" && d.taken.includes(c.propId)) return;
@@ -255,28 +255,28 @@ function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "
   const kind = v ? v.kind : c.a !== "enterOwn" ? c.kind : "car";
   const spec = VEHICLE_SPECS[kind];
   if (spec.licence && licenceBanned(s)) {
-    return toast(s, "You have no licence today — the poliisi have it. Kick sleds need no licence, though.", "bad");
+    return toast(s, "No licence today: the poliisi have it. Kick sleds need none.", "bad");
   }
   if (!v && c.a !== "enterOwn") {
     v = makeVehicle(s, c.kind, c.x, c.z, c.yaw, c.color, w, c.a === "enterProp" ? c.propId : -1);
     if (c.a === "enterProp") {
       d.taken.push(c.propId);
-      if (kind === "kicksled") toast(s, `You borrow a ${v.name}. Nobody locks those. Nobody ever will. W kick · A/D steer · S brake.`, "good");
+      if (kind === "kicksled") toast(s, `Nobody locks a ${v.name}. W kick · A/D steer · S brake.`, "good");
       else {
         addHeat(s, 8, "car theft");
         toast(
           s,
           pick(s, [
-            `The ${v.name} is unlocked, keys in the ignition. This is Lapland. You are now a car thief.`,
-            `You hot-wire the ${v.name} with a lift pass and positive thinking. It works.`,
-            `The ${v.name} starts on the third try. The engine-heater cable comes along for the first few metres. *twang*`,
+            "Unlocked, keys in the ignition. You are now a car thief.",
+            `You hot-wire the ${v.name} with a lift pass and positive thinking.`,
+            "The engine-heater cable comes along for the first few metres. *twang*",
           ]),
           "info",
         );
       }
     } else {
       if (c.kind === "police") {
-        const news = "You stole the POLIISI VAN. With the siren. Everybody in Sirkka is filming.";
+        const news = "You stole the POLIISI VAN. Everybody in Sirkka is filming.";
         if (wantedStars(s) >= 3) toast(s, news, "bad");
         escalate(s, "Stealing the poliisi van", `★★★ ${news}`);
       } else {
@@ -284,8 +284,8 @@ function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "
         toast(
           s,
           c.kind === "snowmobile"
-            ? `You haul the rider off the ${v.name}. They did not consent. The poliisi will hear about this.`
-            : `You commandeer the ${v.name}. The driver did not consent. The poliisi will hear about this.`,
+            ? `You haul the rider off the ${v.name}. The poliisi will hear about this.`
+            : `You commandeer the ${v.name}. The poliisi will hear about this.`,
           "bad",
         );
       }
@@ -295,15 +295,13 @@ function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "
   if (v.flip)
     return toast(
       s,
-      v.flip.rest
-        ? "It's lying on its side / roof. Hold E next to it to push it back onto its wheels (friends help), or phone Hinaus."
-        : "Wait for it to stop tumbling first.",
+      v.flip.rest ? "Hold E next to it to push it back onto its wheels (friends help), or phone Hinaus." : "Wait for it to stop tumbling first.",
       "bad",
     );
-  if (v.buried) return toast(s, "It's still a snow sculpture with a car somewhere inside. Hold E next to it to dig it out first.", "bad");
+  if (v.buried) return toast(s, "It's still a snow sculpture. Hold E next to it to dig it out first.", "bad");
   if (!v.entered && c.a === "enterOwn" && v.propId >= 0 && v.kind !== "kicksled") {
     addHeat(s, 8, "car theft");
-    toast(s, `The ${v.name} is unlocked, keys in the ignition. This is Lapland. You are now a car thief.`);
+    toast(s, "Unlocked, keys in the ignition. You are now a car thief.");
   }
   v.entered = true;
   newestLast(d, v);
@@ -318,8 +316,8 @@ function enterHints(s: SimState, v: VehicleState, kind: VehicleKind): void {
     s.events.push({
       text:
         v.kind === "snowmobile"
-          ? "You sit down in a cold cushion of snow and peer over a frosted windscreen. (Get off and hold E next to it to brush the seat and screen.)"
-          : "You can't see a thing. Finnish law says clear ALL windows, by the way. (Get out and hold E next to it to brush.)",
+          ? "You sit in a cold cushion of snow. (Get off and hold E next to it to brush it.)"
+          : "You can't see a thing. (Get out and hold E next to it to brush.)",
       kind: "bad",
       after: true,
     });
@@ -330,8 +328,8 @@ function enterHints(s: SimState, v: VehicleState, kind: VehicleKind): void {
         kind === "snowmobile"
           ? "You strap your skis to the snowmobile rack."
           : kind === "kicksled"
-            ? "You balance your skis on the kick sled seat. Wobbly."
-            : "Your skis go in the boot. Carefully. Mostly.",
+            ? "You balance your skis on the kick sled seat."
+            : "Your skis go in the boot. Carefully.",
       kind: "info",
       after: true,
     });
@@ -345,7 +343,7 @@ function seatPlayer(s: SimState, v: VehicleState, kind: VehicleKind): void {
   if (wx.kind === "cold" && wx.k > 0.4 && VEHICLE_SPECS[v.kind].enclosed && v.kind !== "kicksled") {
     s.coldCrank = 2.5 + 2 * (v.frost ?? 0);
     s.events.push({
-      text: "Rrr… rrr… rrrrr… The engine thinks about it at −30. (It'll catch in a few seconds. The block heater cable is still plugged in, by the way.)",
+      text: "Rrr… rrr… rrrrr… The engine thinks about it at −30.",
       kind: "info",
       after: true,
     });
@@ -361,9 +359,9 @@ function seatPlayer(s: SimState, v: VehicleState, kind: VehicleKind): void {
   d.drunkWarned = false;
   if (spec.licence && s.stats.intox > 15) {
     d.drunkWarned = true;
-    toast(s, "Rattijuoppo! Drunk driving in Finland = huge fines and you lose your licence. Take a taxi (M → Call a taxi).", "drunk");
+    toast(s, "Drunk driving = huge fines and you lose your licence. Take a taxi (M → Call a taxi).", "drunk");
   } else if (kind === "snowcat") {
-    toast(s, "You are now grooming the piste. 6 km/h of pure power. A/D turn on the spot.", "good");
+    toast(s, "6 km/h of pure power. A/D turn on the spot.", "good");
   }
   return;
 }
@@ -388,9 +386,9 @@ function bailOut(s: SimState, w: SimWorld): void {
     crash(
       s,
       pick(s, [
-        `You bail out at ${Math.round(Math.abs(speed) * 3.6)} km/h like an action hero. You land like a bag of frozen laundry.`,
-        `Door open, roll, roll, roll… snowbank. The ${v.name} carries on without you, full of confidence.`,
-        "Stunt double not included. You tumble through the snow while your ride goes on an adventure of its own.",
+        `You bail out at ${Math.round(Math.abs(speed) * 3.6)} km/h and land like a bag of frozen laundry.`,
+        `The ${v.name} carries on without you, full of confidence.`,
+        "Your ride goes on an adventure of its own.",
       ]),
     );
     return;
@@ -420,9 +418,9 @@ function boardTaxi(s: SimState): void {
   toast(
     s,
     pick(s, [
-      `Taxi to ${t.dest.name}. €${t.fee}. The driver has not said a word and never will. Very Finnish. Very relaxing.`,
-      `Taxi to ${t.dest.name}. €${t.fee}. The driver drives 80 on sheet ice with one finger. You feel totally safe.`,
-      `Taxi to ${t.dest.name}. €${t.fee}. Responsible choice! Your mum would be proud.`,
+      `Taxi to ${t.dest.name}. €${t.fee}. The driver has not said a word and never will.`,
+      `Taxi to ${t.dest.name}. €${t.fee}. The driver does 80 on sheet ice with one finger.`,
+      `Taxi to ${t.dest.name}. €${t.fee}. Your mum would be proud.`,
     ]),
     "good",
   );
@@ -435,7 +433,7 @@ function hopIn(s: SimState, c: Extract<DriveCommand, { a: "hopIn" }>): void {
   if (d.ride || d.current >= 0 || (d.taxi && d.taxi.phase === "riding")) return;
   if (p.mode !== "walk" && p.mode !== "ski") return;
   if (Math.hypot(c.x - p.x, c.z - p.z) > 9 || !RIDE_SEATS[c.kind] || c.seat < 1 || c.seat >= RIDE_SEATS[c.kind].length) return;
-  if (p.mode === "ski") toast(s, c.kind === "snowmobile" || c.kind === "kicksled" ? "You hold your skis on your lap. Wobbly." : "Skis off, skis in the boot.");
+  if (p.mode === "ski") toast(s, c.kind === "snowmobile" || c.kind === "kicksled" ? "You hold your skis on your lap." : "Skis off, skis in the boot.");
   d.ride = { driver: c.driver, nick: c.nick, kind: c.kind, seat: c.seat, x: c.x, y: c.y, z: c.z, yaw: c.yaw, speed: 0 };
   p.mode = "drive";
   p.vx = p.vy = p.vz = 0;
@@ -470,7 +468,7 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
         v.snow = v.screen = 1;
         v.frost = 1;
         v.buried = true;
-        toast(s, "There's a car under this mound. Probably. Hold E to dig it out (cold hands guaranteed).");
+        toast(s, "There's a car under this mound. Probably. Hold E to dig it out.");
       }
       return;
     }
@@ -642,8 +640,8 @@ function leaveRide(s: SimState, w: SimWorld, jump: boolean): void {
     crash(
       s,
       pick(s, [
-        `You dive out of ${r.nick}'s moving vehicle like an action hero. You land like a sack of potatoes.`,
-        `"STOP THE CAR!" "No." You jump anyway. The snowbank catches you. Mostly.`,
+        "You land like a sack of potatoes.",
+        `"STOP THE CAR!" "No." You jump anyway.`,
         `You bail out at ${Math.round(Math.abs(r.speed) * 3.6)} km/h. ${r.nick} doesn't even slow down.`,
       ]),
     );
@@ -757,7 +755,7 @@ function finishDrive(s: SimState, v: VehicleState, w: SimWorld, vl: number, dept
   collideVehicle(s, v, w);
   groundFollow(s, v, w, dt, FROM.x, FROM.z);
   v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
-  if (v.damage >= 100 && !wrecked) toast(s, `The ${v.name} is wrecked. It limps on at walking pace, smoking like a sauna stove.`, "bad");
+  if (v.damage >= 100 && !wrecked) toast(s, `The ${v.name} is wrecked. It limps on at walking pace.`, "bad");
 }
 
 // a groomer's tracks are driven, not freewheeling: it stops when the driver lets go
@@ -934,9 +932,9 @@ export function wheelPositions(v: VehicleState, out: number[] = []): number[] {
 }
 
 const CRASH_LINES = [
-  "CRUNCH. The building is fine. Your ride is not.",
+  "The building is fine. Your ride is not.",
   "You parked. Abruptly. Into a wall.",
-  "Bonk! Finnish buildings are built for −40 °C and drivers like you.",
+  "Finnish buildings are built for −40 °C and drivers like you.",
   "That's going to buff out. (It is not going to buff out.)",
 ];
 
@@ -1320,7 +1318,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
       p.vz *= k;
       if (d.skis.kind === "kids" && rand(s) < dt * 0.01 && d.msgCd <= 0) {
         d.msgCd = 30;
-        toast(s, "Your knees are at your chin. These skis were made for a six-year-old.", "drunk");
+        toast(s, "These skis were made for a six-year-old.", "drunk");
       }
     }
   }
@@ -1331,9 +1329,9 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
       toast(
         s,
         pick(s, [
-          `Rental guy: "Nice ${d.skis.label}. Funny, someone reported exactly those stolen an hour ago." He writes something down.`,
-          `Rental guy: "Want those ${d.skis.label} waxed? We do 'no questions asked' waxing. €40."`,
-          `Rental guy squints at your ${d.skis.label}: "Those are not ours. Those are not YOURS either, are they?"`,
+          `Rental guy: "Someone reported those ${d.skis.label} stolen an hour ago."`,
+          `Rental guy: "Want those ${d.skis.label} waxed, no questions asked?"`,
+          `Rental guy squints at your ${d.skis.label}: "Those are not YOURS, are they?"`,
         ]),
         "bad",
       );
@@ -1376,7 +1374,7 @@ function maybeSpawnPolice(s: SimState, v: VehicleState, dt: number): void {
       pursuit: true,
       seenN: d.trail.length / 2,
     };
-    toast(s, `Blue lights in your mirror. The poliisi are on your tail. Lose them (off-road on a snowmobile works wonders) or stop (S) and give up.`, "bad");
+    toast(s, "The poliisi are on your tail. Lose them or stop (S) and give up.", "bad");
     return;
   }
   if (d.policeCd > 0) return;
@@ -1402,7 +1400,7 @@ function maybeSpawnPolice(s: SimState, v: VehicleState, dt: number): void {
     warned: false,
   };
   d.police = police;
-  toast(s, "Blue lights in your mirror. POLIISI! Pull over: stop the vehicle (S).", intox > 15 ? "bad" : "info");
+  toast(s, "POLIISI! Pull over: stop the vehicle (S).", intox > 15 ? "bad" : "info");
 }
 
 function stepPoliceLeave(s: SimState, w: SimWorld, dt: number): void {
@@ -1541,7 +1539,7 @@ function policeWant(s: SimState, w: SimWorld, dist: number, playerSpeed: number,
     want = Math.min(want, 2.5);
     if (!c.stuckMsg && dist > 25) {
       c.stuckMsg = true;
-      toast(s, "In your mirror: the poliisi van wallowing in a snowdrift, wheels spinning. An officer gets out and shakes a fist.", "good");
+      toast(s, "The poliisi van is stuck in a snowdrift. An officer shakes a fist.", "good");
     }
   }
   return want;
@@ -1555,7 +1553,7 @@ function policeAftermath(s: SimState, pv: VehicleState | null, playerSpeed: numb
     c.nearT += dt;
     if (!c.warned) {
       c.warned = true;
-      toast(s, '"POLIISI! Pysähdy! (Stop!)" says the megaphone. Stop the vehicle and face the music.', "bad");
+      toast(s, '"POLIISI! Pysähdy!" Stop the vehicle and face the music.', "bad");
     }
     if (s.stats.intox > 15 && wantedStars(s) < 2) addHeat(s, Math.max(0, POLICE_HEAT + 1 - (s.brawl?.heat ?? 0)), "drunk driving");
   }
@@ -1567,8 +1565,7 @@ function policeAftermath(s: SimState, pv: VehicleState | null, playerSpeed: numb
     } else c.stopT = Math.max(0, c.stopT - dt);
     if (c.warned && playerSpeed > 6 && dist < 90 && sees) {
       c.fleeT = (c.fleeT ?? 0) + dt;
-      if (c.fleeT > 7 && wantedStars(s) < 3)
-        escalate(s, "Ran from the poliisi", "★★★ You ignore the poliisi and floor it. Now it's a proper pursuit. Lose them!");
+      if (c.fleeT > 7 && wantedStars(s) < 3) escalate(s, "Ran from the poliisi", "★★★ Now it's a proper pursuit. Lose the poliisi!");
     }
   } else if (p.mode !== "drive") {
     const still = p.speed < 1.5 && (p.mode === "walk" || p.mode === "ski") && !s.blackout;
@@ -1590,7 +1587,7 @@ function policeAftermath(s: SimState, pv: VehicleState | null, playerSpeed: numb
     }
   }
   if (dist > 320 && !wanted) {
-    toast(s, "You lost the poliisi! They wrote down your plate though. And your face. And your hat.", "drunk");
+    toast(s, "You lost the poliisi! They wrote down your plate though. And your hat.", "drunk");
     addHeat(s, 20, "ran from the poliisi");
     d.police = null;
     d.policeCd = 40;
@@ -1751,11 +1748,7 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
     const fine = Math.min(st.money, 100);
     st.money -= fine;
     d.heat = Math.max(0, d.heat - 10);
-    toast(
-      s,
-      `Breath test: ${promille} ‰, fine. But: "Lumiukko-auto!" (snowman car). Driving with snow on the windows: €${fine} fine. Brush it off (hold E next to it).`,
-      "bad",
-    );
+    toast(s, `Breath test: ${promille} ‰. Driving with snow on the windows: €${fine} fine. Brush it off (hold E next to it).`, "bad");
     return;
   }
   if (st.intox < 15 && !fled && stars < 2) {
@@ -1769,7 +1762,7 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
       return;
     }
     st.fun += 2;
-    toast(s, `"Puhalla tähän." Breath test: ${promille} ‰. "Kiitos, hyvää matkaa!" Finnish poliisi test everyone. You may continue.`, "good");
+    toast(s, `Breath test: ${promille} ‰. "Kiitos, hyvää matkaa!" You may continue.`, "good");
     return;
   }
   const drunk = st.intox >= 15;
@@ -1829,7 +1822,7 @@ function stepStop(s: SimState, w: SimWorld, dt: number): void {
     c.phase = "chase";
     c.seq = null;
     c.warned = true;
-    escalate(s, "Ran from the poliisi", "★★★ You drive off mid-stop. The officer jogs back to the van, very annoyed.");
+    escalate(s, "Ran from the poliisi", "★★★ You drive off mid-stop. The officer is very annoyed.");
     return;
   }
   if (p.mode !== "drive" && q.stage !== "back") {
@@ -1902,8 +1895,8 @@ export function taxiDropOpen(t: TaxiState): boolean {
 function callTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld): void {
   const d = driveOf(s);
   const p = s.player;
-  if (p.mode !== "walk" && p.mode !== "ski") return toast(s, "Call a taxi when you're standing on your own two feet. Roughly.", "bad");
-  if (d.taxi) return toast(s, "A taxi is already on its way. Patience is a Finnish virtue.");
+  if (p.mode !== "walk" && p.mode !== "ski") return toast(s, "Call a taxi when you're standing on your own two feet.", "bad");
+  if (d.taxi) return toast(s, "A taxi is already on its way.");
   const fee = taxiFee(s, p.x, p.z, x, z);
   if (s.stats.money < fee) return toast(s, `Taxi to ${name} costs about €${fee}. You have €${Math.floor(s.stats.money)}. Walking is free.`, "bad");
   let best: [number, number] | null = null;
@@ -1930,7 +1923,7 @@ function callTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld):
   }
   const at = best ?? [p.x + 8, p.z + 8];
   d.taxi = { phase: "coming", x: at[0], z: at[1], yaw: Math.atan2(-(p.x - at[0]), -(p.z - at[1])), speed: 9, t: 0, dest: { name, x, z }, fee };
-  toast(s, `Taxi to ${name} ordered (about €${fee}). "Viisi minuuttia." It arrives in 20 seconds. Lapland minutes.`, "good");
+  toast(s, `Taxi to ${name} ordered (about €${fee}). "Five minutes." It takes 20 seconds.`, "good");
 }
 
 function arriveTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld): void {
@@ -1977,11 +1970,7 @@ function arriveTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld
   p.x = at[0];
   p.z = at[1];
   p.y = w.heightAt(at[0], at[1]);
-  toast(
-    s,
-    `Your taxi from Kittilä airport pulls up next to ${name}. The ride is on the house. Go say hi!${s.stats.hasSkis ? "" : ` No skis? Phone → SkiBuddy brings them.`}`,
-    "good",
-  );
+  toast(s, `Your taxi pulls up next to ${name}. The ride is on the house.${s.stats.hasSkis ? "" : ` No skis? Phone → SkiBuddy brings them.`}`, "good");
 }
 
 function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
@@ -2098,14 +2087,7 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
         p.yaw = t.yaw;
         p.vx = p.vy = p.vz = 0;
         s.stats.warmth = clamp(s.stats.warmth + 15, 0, 100);
-        toast(
-          s,
-          pick(s, [
-            `Arrived at ${t.dest.name}. The driver says "Kiitos." That was the whole conversation.`,
-            `Here we are: ${t.dest.name}. Safe, warm and sober-ish. Hyvä sinä!`,
-          ]),
-          "good",
-        );
+        toast(s, pick(s, [`Arrived at ${t.dest.name}. The driver says "Kiitos."`, `${t.dest.name}. Safe, warm and sober-ish.`]), "good");
         t.phase = "leaving";
         t.t = 0;
       }
@@ -2159,9 +2141,9 @@ const OWNER_SHOUTS = [
 function stealSkis(s: SimState, itemId: number, board: boolean, x: number, z: number, w: SimWorld): void {
   const d = driveOf(s);
   const p = s.player;
-  if (p.mode !== "walk") return toast(s, `Take your own skis off first (${SKIS_KEY}). Even thieves have standards.`, "bad");
+  if (p.mode !== "walk") return toast(s, `Take your own skis off first (${SKIS_KEY}).`, "bad");
   if (Math.hypot(x - p.x, z - p.z) > 4 || d.taken.includes(itemId)) return;
-  if (s.stats.hasSkis) return toast(s, "You already have skis. Two pairs would be greedy, even for a thief.", "bad");
+  if (s.stats.hasSkis) return toast(s, "Two pairs would be greedy, even for a thief.", "bad");
   const m = skiLabel(itemId, board);
   d.taken.push(itemId);
   d.skis = { itemId, label: m.label, kind: m.kind };
@@ -2173,7 +2155,7 @@ function stealSkis(s: SimState, itemId: number, board: boolean, x: number, z: nu
       : m.kind === "kids"
         ? " …they are 90 cm long and have a cartoon reindeer on them."
         : board
-          ? " You'll ride it like skis. Nobody will notice. (Everybody will notice.)"
+          ? " Nobody will notice. (Everybody will notice.)"
           : "";
   toast(s, `You "borrow" a pair of ${m.label}.${extra} ${SKIS_KEY} to put them on.`, m.kind === "race" ? "good" : "drunk");
   if (rand(s) < 0.45) {
@@ -2191,7 +2173,7 @@ function stealSkis(s: SimState, itemId: number, board: boolean, x: number, z: nu
     const shout = pick(s, OWNER_SHOUTS);
     d.chaser = { x: sx, z: sz, t: 0, itemId, shout };
     addHeat(s, 10, "ski theft");
-    toast(s, `${shout} The owner just walked out${best ? ` of ${best.name}` : ""}. RUN!`, "bad");
+    toast(s, `${shout} The owner just walked out. RUN!`, "bad");
   }
 }
 
@@ -2208,14 +2190,7 @@ function returnSkis(s: SimState, x: number, z: number): void {
   s.stats.fun += 5;
   d.heat = Math.max(0, d.heat - 15);
   if (d.chaser) d.chaser = null;
-  toast(
-    s,
-    pick(s, [
-      `You put the ${label} back. Karma +100. Somewhere a ski god smiles.`,
-      `${label} returned. Your grandmother would be proud. Your inner criminal is disappointed.`,
-    ]),
-    "good",
-  );
+  toast(s, pick(s, [`You put the ${label} back. Somewhere a ski god smiles.`, `${label} returned. Your inner criminal is disappointed.`]), "good");
 }
 
 export const CHASE_AFTER_S = 0.8;
@@ -2243,17 +2218,17 @@ function stepChaser(s: SimState, dt: number): void {
     if (rand(s) < 0.5) {
       const fine = Math.min(80, s.stats.money);
       s.stats.money -= fine;
-      toast(s, `Caught! The owner takes the skis back and demands €${fine} "for emotional damage". You pay. Fair.`, "bad");
+      toast(s, `Caught! The owner takes the skis and €${fine} "for emotional damage".`, "bad");
     } else {
       s.stats.warmth = clamp(s.stats.warmth - 20, 0, 100);
       s.stats.fun += 3;
-      toast(s, "Caught! The owner grabs the skis back and stuffs a snowball down your collar. −20 warmth, +1 lesson.", "bad");
+      toast(s, "Caught! The owner takes the skis and stuffs a snowball down your collar.", "bad");
     }
     d.chaser = null;
     return;
   }
   if (c.t > 22 || dist > 50) {
-    toast(s, '"Ensi kerralla!" (Next time!) The owner gives up, wheezing in their après-ski boots.', "drunk");
+    toast(s, "The owner gives up, wheezing in their après-ski boots.", "drunk");
     d.chaser = null;
     return;
   }
@@ -2320,17 +2295,14 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
         toast(
           s,
           spd > 14
-            ? pick(s, [
-                `Wipers on maximum at ${Math.round(spd * 3.6)} km/h, blower on hurricane. Steering: optional.`,
-                "Wipers on maximum, blower on hurricane. A rally driver would be proud.",
-              ])
-            : pick(s, ["Wipers on max, blower on full. Lapland car wash: drive-through edition.", "Wipers on max. The snow fights back. You win, mostly."]),
+            ? pick(s, [`Wipers on maximum at ${Math.round(spd * 3.6)} km/h. Steering: optional.`, "Wipers on maximum. A rally driver would be proud."])
+            : pick(s, ["Lapland car wash: drive-through edition.", "The snow fights back. You win, mostly."]),
           "info",
         );
       }
       if (Math.max(cur.screen ?? 0, VEHICLE_SPECS[cur.kind].enclosed ? (cur.frost ?? 0) : 0) < 0.02 && wasLean > 0.9 && d.snowMsgCd <= 0) {
         d.snowMsgCd = 30;
-        toast(s, "Windscreen clear! You can see Lapland again. It's mostly dark.", "good");
+        toast(s, "You can see Lapland again. It's mostly dark.", "good");
       }
     }
     if (visibilityLoss(cur) > 0.55 && spd > 8 && d.snowMsgCd <= 0) {
@@ -2338,11 +2310,11 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
       toast(
         s,
         cur.kind === "snowmobile"
-          ? "The snowmobile's little windscreen is caked white. You ride with your head stuck out to the side like a dog."
+          ? "You ride with your head stuck out to the side like a dog."
           : pick(s, [
-              "You can't see a thing. Finnish law says clear ALL windows, by the way.",
-              "Driving by Braille. The wipers are doing their best. Their best is not enough.",
-              "Visibility: one wiper-shaped slice of Lapland. Hold Q for max wipers.",
+              "You can't see a thing.",
+              "Driving by Braille. Hold Q for max wipers.",
+              "You see one wiper-shaped slice of Lapland. Hold Q for max wipers.",
             ]),
         "bad",
       );
@@ -2373,17 +2345,13 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
   if (v.buried && (v.snow ?? 0) < 0.35) {
     v.buried = false;
     s.stats.fun += 3;
-    toast(s, `Dug out! Under the mound: a ${v.name}. Keep brushing, or E to drive off half-buried.`, "good");
+    toast(s, `Dug out: a ${v.name}. Keep brushing, or E to drive off half-buried.`, "good");
   }
   if (Math.max(v.snow ?? 0, v.screen ?? 0, v.frost ?? 0) < 0.02) {
     v.snow = v.screen = v.frost = 0;
     d.brushing = -1;
     s.stats.fun += 1;
-    toast(
-      s,
-      pick(s, ["Lapland car wash complete.", "Spotless. For about forty minutes.", "All windows clear. The poliisi would be proud. Your fingers would not."]),
-      "good",
-    );
+    toast(s, pick(s, ["Lapland car wash complete.", "Spotless. For about forty minutes.", "All windows clear. The poliisi would be proud."]), "good");
   }
   void w;
 }

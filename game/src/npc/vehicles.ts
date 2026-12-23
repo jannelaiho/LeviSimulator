@@ -495,10 +495,6 @@ export class Vehicles {
   readonly props: PropVehicle[] = [];
   police: Vehicle | null = null;
   private posed: Vehicle | null = null;
-  private policeLeaving = false;
-  policeExternal = false;
-  private sirenT = 0;
-  onArrest: (() => void) | null = null;
   onHonk: ((x: number, y: number, z: number, text: string) => void) | null = null;
   clock: (() => number) | null = null;
   /** game time (minutes) at fleet clock t0, the same on every client; null = from the local world time */
@@ -718,72 +714,6 @@ export class Vehicles {
 
   get groomerCount(): number {
     return this.groomers.filter((g) => g.active).length;
-  }
-
-  callPolice(c: Ctx): void {
-    if (this.police) {
-      this.policeLeaving = false;
-      return;
-    }
-    const v = this.blankV();
-    const a = this.rng.next() * Math.PI * 2;
-    const cur = this.net.nearest(c.px + Math.cos(a) * 120, c.pz + Math.sin(a) * 120, 80);
-    if (cur) {
-      this.net.sample(cur, tmp);
-      v.x = tmp[0];
-      v.z = tmp[1];
-    } else {
-      v.x = c.px + Math.cos(a) * 120;
-      v.z = c.pz + Math.sin(a) * 120;
-    }
-    v.type = 6;
-    v.color = new THREE.Color("#f4f6f8");
-    v.active = true;
-    v.vmax = 7.5;
-    v.r = 2;
-    v.role = null;
-    v.y = this.world.heightAt(v.x, v.z);
-    this.police = v;
-    this.policeLeaving = false;
-  }
-  dismissPolice(): void {
-    if (this.police) this.policeLeaving = true;
-  }
-
-  private updatePolice(c: Ctx): void {
-    const v = this.police;
-    if (!v || this.policeExternal) return;
-    const dt = c.dt;
-    const dx = c.px - v.x,
-      dz = c.pz - v.z;
-    const d = dist2(dx, dz);
-    if (this.policeLeaving) {
-      v.v = Math.min(v.vmax * 1.4, v.v + 3 * dt);
-      v.yaw += angDiff(v.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 2);
-      if (d > 220) this.police = null;
-    } else {
-      v.yaw += angDiff(v.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 2.5);
-      const want = d > 6 ? v.vmax : 0;
-      v.v += clamp(want - v.v, -8 * dt, 3 * dt);
-      if (d < 4.5 && c.pmode !== "inside") {
-        this.onArrest?.();
-        this.policeLeaving = true;
-      }
-      this.sirenT -= dt;
-      if (this.sirenT <= 0 && d < 120) {
-        this.sirenT = 3;
-        c.say("NII-NAU NII-NAU!", v.x, v.y + 3.2, v.z, true);
-      }
-    }
-    if (!this.police) return;
-    v.x += -Math.sin(v.yaw) * v.v * dt;
-    v.z += -Math.cos(v.yaw) * v.v * dt;
-    const fx = -Math.sin(v.yaw),
-      fz = -Math.cos(v.yaw);
-    const fy = this.world.heightAt(v.x + fx * 2.5, v.z + fz * 2.5),
-      by = this.world.heightAt(v.x - fx * 2.5, v.z - fz * 2.5);
-    v.y = (fy + by) / 2;
-    v.pitch = Math.atan2(fy - by, 5);
   }
 
   private updateGroomers(c: Ctx): void {
@@ -1084,7 +1014,6 @@ export class Vehicles {
     const roadDensity = clamp(this.near.length / 60, 0, 1);
     const target = Math.min(MAX_VEHICLES, Math.round(MAX_VEHICLES * traffic * roadDensity * c.budget * wxCrowd("traffic")));
     this.updateGroomers(c);
-    this.updatePolice(c);
     if (this.clock) {
       this.updateShared(c, this.clock());
       return;

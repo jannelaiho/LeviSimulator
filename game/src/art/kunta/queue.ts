@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ArtFrame, ArtVillage } from "../hooks";
+import { LOD } from "../../npc/common";
 import { INKS } from "./inks";
 
 const WAITING = [
@@ -14,11 +15,18 @@ const BODY_M = 0.28,
 const SEEN_M = 140;
 
 let line: THREE.Group | null = null;
-const head = new THREE.Vector3();
+let whole: THREE.Group | null = null;
+let light: THREE.Group | null = null;
+const middle = new THREE.Vector3();
 
 /** Runs every frame. */
 export function minding({ focus }: ArtFrame): void {
-  if (line) line.visible = (head.x - focus.x) ** 2 + (head.z - focus.z) ** 2 < SEEN_M * SEEN_M;
+  if (!line) return;
+  const d2 = (middle.x - focus.x) ** 2 + (middle.z - focus.z) ** 2;
+  line.visible = d2 < SEEN_M * SEEN_M;
+  if (!whole || !light) return;
+  whole.visible = d2 < LOD.full * LOD.full;
+  light.visible = !whole.visible;
 }
 
 async function call(out: THREE.Group, village: ArtVillage, spots: [number, number][], facing: number): Promise<void> {
@@ -30,9 +38,12 @@ async function call(out: THREE.Group, village: ArtVillage, spots: [number, numbe
     import("../../npc/anim"),
     import("../../npc/rng"),
   ]);
-  const batch = new CharacterBatch(WAITING.length, "kunta-queue");
+  const near = new CharacterBatch(WAITING.length, "kunta-queue");
+  const far = new CharacterBatch(WAITING.length, "kunta-queue-light");
+  far.liteR2 = -1;
   const rng = new Rng(5);
-  batch.begin();
+  near.begin();
+  far.begin();
   for (const [i, [role, coat]] of WAITING.entries()) {
     const [x, z] = spots[i]!;
     const y = village.stand(x, z, facing, BODY_M, BODY_M, TALL_M);
@@ -42,10 +53,13 @@ async function call(out: THREE.Group, village: ArtVillage, spots: [number, numbe
     look.jacket.set(coat);
     look.feat = (look.feat ?? 0) & ~FEAT.GAITER;
     if (look.cast) look.cast.jacketTint = look.jacket.r + look.jacket.g * 2 + look.jacket.b * 4;
-    batch.add(x, y, z, facing - Math.PI / 2, pose, look, 0);
+    for (const batch of [near, far]) batch.add(x, y, z, facing - Math.PI / 2, pose, look, 0);
   }
-  batch.end();
-  out.add(batch.group);
+  near.end();
+  far.end();
+  out.add(near.group, far.group);
+  whole = near.group;
+  light = far.group;
 }
 
 /** Three people wait at the edge of the square behind a sign that says where the queue ends. Nobody has asked what it is for. */
@@ -67,7 +81,7 @@ export function formQueue(
       const spots = [1, 2, 3].map(at);
       for (const [px, pz] of spots) hold(px, pz, BODY_M);
       call(out, village, spots, a).catch((e) => console.warn("the queue did not turn up", e));
-      head.set(x, 0, z);
+      middle.set(spots[1]![0], 0, spots[1]![1]);
       line = out;
       return out;
     }

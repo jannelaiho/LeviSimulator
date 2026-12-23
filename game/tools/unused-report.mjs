@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { unusedMembers } from "./unused-members.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASELINE = path.join(root, "tests", "unused-baseline.txt");
@@ -33,6 +34,22 @@ for (const i of report.issues) {
     for (const e of i[kind] ?? []) if (!e.name || !usedElsewhere(e.name)) found.add(`${i.file} ${kind}: ${e.name ?? JSON.stringify(e)}`);
   }
 }
+// Knip does not look inside classes. A name counts as used when any code, tool, document or agent skill writes it.
+const tracked = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "game", "places", "tools", "docs", ".claude"], {
+  cwd: path.join(root, ".."),
+  encoding: "utf8",
+  maxBuffer: 1 << 26,
+});
+const texts = tracked.stdout
+  .split("\0")
+  .filter((f) => /\.(ts|mts|mjs|js|sh|py|md|html)$/.test(f) && fs.existsSync(path.join(root, "..", f)))
+  .map((f) => [f, fs.readFileSync(path.join(root, "..", f), "utf8")]);
+const sources = texts.filter(([f]) => /^game\/(src|worker)\/.*\.ts$/.test(f) && !f.endsWith(".d.ts")).map(([f, code]) => [f.slice("game/".length), code]);
+for (const line of unusedMembers(
+  sources,
+  texts.map(([, code]) => code),
+))
+  found.add(line);
 const lines = [...found].sort();
 if (process.argv.includes("--update")) {
   fs.writeFileSync(BASELINE, `${lines.join("\n")}\n`);

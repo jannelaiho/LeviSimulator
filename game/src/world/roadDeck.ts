@@ -3,11 +3,12 @@ const EDGE = 0.15;
 
 export class RoadDeck {
   private items: number[] = [];
-  private cells = new Map<number, number[]>();
+  private readonly cells: (number[] | undefined)[];
   private readonly dim: number;
 
   constructor(private half: number) {
     this.dim = Math.ceil((half * 2) / CELL);
+    this.cells = new Array(this.dim * this.dim);
   }
 
   private key(cx: number, cz: number): number {
@@ -19,8 +20,8 @@ export class RoadDeck {
   }
   private add(id: number, cx: number, cz: number): void {
     const k = this.key(cx, cz);
-    const l = this.cells.get(k);
-    if (!l) this.cells.set(k, [id]);
+    const l = this.cells[k];
+    if (!l) this.cells[k] = [id];
     else if (l[l.length - 1] !== id) l.push(id);
   }
 
@@ -65,7 +66,7 @@ export class RoadDeck {
   }
 
   at(x: number, z: number): number {
-    const l = this.cells.get(this.key(this.ci(x), this.ci(z)));
+    const l = this.cells[this.key(this.ci(x), this.ci(z))];
     if (!l) return 0;
     const it = this.items;
     let best = 0;

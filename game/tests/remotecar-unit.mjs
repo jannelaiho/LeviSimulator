@@ -4,7 +4,8 @@ installBrowserStubs?.();
 const { bundleWorld } = await import("./helpers/world.mjs");
 const g = await bundleWorld(`
 export { drawnWhole, RemoteCars, viewZoom } from "./src/drive/remoteCars.ts";
-export { disposeModel, makeVehicleModel, setModelDetail, setModelSnow } from "./src/drive/models.ts";
+export { applyDamageLook, looksSound } from "./src/drive/crash.ts";
+export { disposeModel, fitModelDetail, makeVehicleModel, setModelDetail, setModelSnow } from "./src/drive/models.ts";
 export { F } from "./src/net/protocol.ts";
 export { outOfSight, setShadowReach } from "./src/render/outOfSight.ts";
 export { Box3, DoubleSide, Frustum, Group, Matrix4, PerspectiveCamera, Vector3 } from "three";
@@ -112,6 +113,37 @@ for (const kind of ["car", "van", "pickup", "taxi", "police", "snowcat", "snowmo
   model().doors.swing(0, 0.5);
   cars.sweep(0.01, () => false);
   ok(model().detail === "parts" && !model().doors.shut, "also when its driver has just left it");
+}
+
+{
+  const m = g.makeVehicleModel("car", "#aa2222");
+  const drawn = (v) => {
+    g.fitModelDetail(m, g.looksSound(m, v));
+    const was = m.detail;
+    g.applyDamageLook(m, { kind: "car", id: 1, ...v }, 0, 0.1);
+    return was;
+  };
+  const stands = () => m.body.children.map((o) => [o.position.toArray(), o.rotation.toArray(), o.scale.toArray()].join()).join();
+  ok(drawn({}) === "joined", "my own car is drawn joined while it is sound");
+  ok(drawn({ dent: [0, 0, 0, 0], bumper: [0, 0] }) === "joined", "also one a friend has left without a dent");
+  const built = stands();
+  ok(drawn({ air: true }) === "parts", "but in parts in the air");
+  drawn({});
+  ok(drawn({}) === "joined" && stands() === built, "and joined again after it has landed, every piece where it was");
+  for (const [what, v] of Object.entries({
+    dented: { dent: [0.3, 0, 0, 0] },
+    "with a loose bumper": { bumper: [1, 0] },
+    "with a cracked windscreen": { cracked: true },
+    "with its airbag out": { airbag: true },
+    "tipped over": { flip: { roll: 1, pitch: 0, rest: false } },
+  }))
+    ok(drawn(v) === "parts", `in parts ${what}`);
+  while (m.root.userData.crash && m.body.rotation.z) drawn({});
+  ok(drawn({}) === "parts", "one that has been broken keeps its parts");
+  const sound = g.makeVehicleModel("car", "#aa2222");
+  sound.doors.swing(0, 0.5);
+  g.fitModelDetail(sound, true);
+  ok(sound.detail === "parts", "and one with a door open");
 }
 
 {

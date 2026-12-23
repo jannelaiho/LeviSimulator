@@ -127,6 +127,10 @@ for case in 'MERGED_SINCE=true|0|MERGED pull request 7: the merge workflow did i
   (export "$since"; MOVES="git -C $hub update-ref refs/heads/main refs/next/CHECK" ship "$expected" "$message" --confirm)
   git -C "$hub" update-ref refs/heads/main "$first_main"
 done
+CHECK_RC=2 ship 2 'run the same command again: tools/ship-pr.sh 7' --confirm
+grep -q -- '--confirm$' "$tmp/output" || { cat "$tmp/output" >&2; echo 'FAIL the command to repeat has something behind it' >&2; exit 1; }
+MERGED_SINCE=true CHECK_RC=2 ship 0 'MERGED pull request 7' --confirm
+MERGED_SINCE=true OUTCOME=refuse ship 0 'MERGED pull request 7' --confirm
 MERGED_SINCE=true CHECK_RC=3 ship 0 'MERGED pull request 7' --confirm
 MERGED_SINCE=true OUTCOME=silent ship 0 'MERGED pull request 7' --confirm --timeout 0
 pushed_head=$(commit pushed)

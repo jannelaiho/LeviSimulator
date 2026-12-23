@@ -30,7 +30,7 @@ patch_id() {
 }
 
 fail() {
-  printf 'ship-pr: %s\n' "$*" >&2
+  printf 'ship-pr: %s\n' "$1" >&2
   exit "${2:-2}"
 }
 
@@ -42,7 +42,7 @@ gh_failed() {
 # not_merged REASON CODE: the last word before giving up. The workflow may have merged it meanwhile, on a label set earlier or by
 # somebody else, so look once more.
 not_merged() {
-  if ! last_look=$(gh api "repos/$repo/pulls/$pr"); then
+  if ! last_look=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr"); then
     fail "NOT MERGED when last seen, and GitHub did not say whether it has merged since: $1" "$2"
   fi
   if [ "$(printf '%s\n' "$last_look" | jq -r .merged)" = true ]; then

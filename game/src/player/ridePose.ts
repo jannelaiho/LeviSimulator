@@ -105,19 +105,22 @@ const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
 /** metres: the seat of the trousers over a car rider's place */
 const CAR_SEAT = 0.32;
+/** metres: the roof of a car slopes down over its back seat */
+export const BACK_ROOF_DROP = 0.04;
+const HIGH_ROOFS: ReadonlySet<string> = new Set(["van", "police", "snowcat"]);
 
 /** In a car seat the shins reach forward to the pedals: hanging down, the feet came out through the floor. Tall people lean back under the roof. */
-export function carRidePose(t: Pose, time: number, seed: number, atWheel: boolean, scale: number): Pose {
+export function carRidePose(t: Pose, time: number, seed: number, seat: number, scale: number, kind: string | null): Pose {
   seatedPose(t, time, seed, false);
   const tall = Math.max(0, scale - 1);
-  t.underRoof = 1;
+  t.underRoof = kind && HIGH_ROOFS.has(kind) ? 0 : seat < 2 ? 1 : 1 + BACK_ROOF_DROP;
   t.crouch = HIP_H - CAR_SEAT / scale - SEAT_DEPTH;
   t.torsoPitch = -0.28 - 2 * tall;
   t.headPitch = 0.26 + 2 * tall;
   t.hipL = t.hipR = 1.82;
   t.kneeL = t.kneeR = 0.3;
   t.footPitch = 0;
-  if (atWheel) {
+  if (seat === 0) {
     t.shL = t.shR = 0.45;
     t.elbowL = t.elbowR = 1.7;
   }

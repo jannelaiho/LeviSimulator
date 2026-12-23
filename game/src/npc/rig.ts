@@ -147,7 +147,7 @@ export interface Pose {
   xc: boolean;
   xcSkiL: number;
   xcSkiR: number;
-  /** 1 in a car, where a tall hat flattens against the ceiling */
+  /** 1 under a car's roof, where a tall hat flattens; anything over 1 is how many metres lower that roof is */
   underRoof: number;
 }
 export type SmokePose = Pose & { cig?: number; cigPuff?: number };

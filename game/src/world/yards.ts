@@ -1333,7 +1333,7 @@ export class Yards {
     placedYard(item.name, x, gy, z, yaw, item.protos.indexOf(p));
     if (item.glow && gi >= 0) {
       (item.wired ? this.wiredB : this.glowB).at(x, z).add(item.glow[gi], this.m);
-      if (item.light) this.glow.add(x, z, item.light[0], item.light[1]);
+      if (item.light) this.glow.add(x, z, item.light[0], item.light[1], { ownPower: !item.wired });
     }
     if (item.cloth)
       this.clothB.at(x, z).add(item.cloth.proto, place(x, gy + item.cloth.y, z, yaw, 1, 1, 1, this.m), null, null, [x, gy + item.cloth.y, z, yaw]);

@@ -16,6 +16,7 @@ import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
 import { fellY } from "./fell";
 import { buildLakeMask, buildSurfaceMask, buildYardMask } from "./surface";
 import { RoadSurface } from "./roads";
+import { streetUniforms } from "./streets";
 import { deferredMeshes } from "./mesh";
 import { flushIdle, runIdle } from "../idle";
 import { LIFT as XC_LIFT } from "./xcTracks";
@@ -578,6 +579,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   if (place.snow) root.add(snowfall.points);
   villageLight?.build(terrain.uniforms.villageLight);
   const glowMaps = { mains: glow.build(), ownPower: glow.ownPower?.build() ?? null };
+  streetUniforms.uStreetLamps.value = glowMaps.mains;
 
   await reportLoad("Finishing the trip…", onProgress);
   const sky = new Sky(scene);

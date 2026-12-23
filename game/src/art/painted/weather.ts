@@ -65,7 +65,7 @@ uniform sampler2D uFloodMap;
 uniform vec2 uFlood;
 varying vec3 vFlood;
 vec3 floodAt(vec2 xz) {
-  float g = textureLod(uFloodMap, (xz + uFlood.x) / (2.0 * uFlood.x), 3.0).g;
+  float g = textureLod(uFloodMap, (xz + uFlood.x) / (2.0 * uFlood.x), log2(float(textureSize(uFloodMap, 0).x)) - 9.0).g;
   return ${FLOOD_TINT_GLSL} * g * g * uFlood.y;
 }
 `;

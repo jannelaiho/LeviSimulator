@@ -23,6 +23,7 @@ export const ROUNDS = 2;
 export const OUT_S = 4;
 export const CAP_PTS = 3;
 export const RESULT_S = 8;
+export const SEEN_M = 260;
 /** a hit in the last second may still be on its way from a friend */
 const SETTLE_MS = 1200;
 
@@ -117,6 +118,8 @@ export interface FightOptions {
   near: (id: number, at: Spot, metres: number) => boolean;
   other: (id: number) => { x: number; y: number; z: number } | null;
   say: (text: string, x: number, y: number, z: number) => void;
+  /** Whether villagers' throws at this spot can be seen or heard. The score never depends on it. */
+  watched?: (at: Spot) => boolean;
 }
 
 /** an opener stands at the spot; what others send may be this late or early */
@@ -376,8 +379,7 @@ export class Fight {
     for (const r of m.roster) if (r.id === id && r.t <= t) team = r.team;
     return team;
   }
-  active(m: Match, slot: number, t: number): boolean {
-    const c = this.counts(m, t);
+  active(m: Match, slot: number, t: number, c = this.counts(m, t)): boolean {
     const team = slot < SIDE ? 0 : 1;
     const side = Math.max(SIDE, c[0], c[1]);
     return slot % SIDE < Math.max(0, Math.min(SIDE, side - c[team]));
@@ -568,12 +570,17 @@ export class Fight {
     return (m.out.get(key) ?? -1) > t;
   }
 
+  /** Goes on from the last replay; starts over when something was noted since, which may lie further back. */
   replay(m: Match, now: number): void {
-    m.score = [0, 0];
-    m.hits.clear();
-    m.out.clear();
-    m.outFrom.clear();
-    m.flag = [0, 0];
+    const afresh = m.dirty || now < m.replayT;
+    const from = afresh ? Number.NEGATIVE_INFINITY : m.replayT;
+    if (afresh) {
+      m.score = [0, 0];
+      m.hits.clear();
+      m.out.clear();
+      m.outFrom.clear();
+      m.flag = [0, 0];
+    }
     const evs: { t: number; f: () => void }[] = [];
     const setOut = (key: string, t: number) => {
       m.out.set(key, t + OUT_S * 1000);
@@ -581,7 +588,7 @@ export class Fight {
     };
     const live = (t: number) => this.roundAt(m, t) >= 0;
     for (const r of m.roster)
-      if (r.team < 0 && r.t <= now)
+      if (r.team < 0 && r.t > from && r.t <= now)
         evs.push({
           t: r.t,
           f: () => {
@@ -590,7 +597,7 @@ export class Fight {
           },
         });
     for (const e of m.log) {
-      if (e.t > now) continue;
+      if (e.t <= from || e.t > now) continue;
       evs.push({
         t: e.t,
         f: () => {
@@ -627,12 +634,13 @@ export class Fight {
     for (let r = 0; r < m.rounds; r++) {
       const rs = this.roundStart(m, r);
       if (rs > now) break;
+      if (rs + m.roundS * 1000 <= from) continue;
       for (let slot = 0; slot < SIDE * 2; slot++) {
         const pl = this.plan(m, slot, r);
         pl.forEach((sg, k) => {
           if (sg.tw < 0) return;
           const tw = rs + sg.tw * 1000;
-          if (tw > now || tw - rs >= m.roundS * 1000) return;
+          if (tw <= from || tw > now || tw - rs >= m.roundS * 1000) return;
           evs.push({
             t: tw,
             f: () => {
@@ -655,7 +663,7 @@ export class Fight {
     }
     for (let r = 0; r < m.rounds; r++) {
       const re = this.roundStart(m, r) + m.roundS * 1000;
-      if (re <= now)
+      if (re > from && re <= now)
         evs.push({
           t: re,
           f: () => {
@@ -681,22 +689,23 @@ export class Fight {
 
   private spawnThrows(m: Match, now: number): void {
     const r = this.roundAt(m, now);
-    if (r < 0) return;
+    if (r < 0 || this.o.watched?.(m.spot) === false) return;
     const rs = this.roundStart(m, r);
     const meId = this.o.selfId();
     for (let slot = 0; slot < SIDE * 2; slot++) {
-      if (!this.active(m, slot, now)) continue;
       const pl = this.plan(m, slot, r);
-      pl.forEach((sg, k) => {
-        if (sg.tw < 0) return;
+      for (let k = 0; k < pl.length; k++) {
+        const sg = pl[k];
+        if (sg.tw < 0) continue;
         const tw = rs + sg.tw * 1000;
+        if (tw > now || now - tw > 1200) continue;
         const key = `${slot}:${r}:${k}`;
-        if (tw > now || now - tw > 1200 || m.spawned.has(key)) return;
+        if (m.spawned.has(key) || !this.active(m, slot, now)) continue;
         m.spawned.add(key);
-        if (this.isOut(m, "n" + slot, tw)) return;
+        if (this.isOut(m, "n" + slot, tw)) continue;
         const team = slot < SIDE ? 0 : 1;
         const opp = this.opponents(m, team, tw);
-        if (!opp.length) return;
+        if (!opp.length) continue;
         const tgt = opp[Math.floor(hash01(m.seed, slot * 977 + r * 131 + k * 7, 23) * opp.length)];
         const from = [0, 0];
         this.planPos(m, slot, tw, from);
@@ -708,7 +717,7 @@ export class Fight {
           aim = -1;
         if (tgt > 0) {
           const p = tgt === meId ? this.o.me() : this.o.other(tgt);
-          if (!p || this.isOut(m, "p" + tgt, tw)) return;
+          if (!p || this.isOut(m, "p" + tgt, tw)) continue;
           const off = hash01(m.seed, slot * 977 + r * 131 + k * 7, 31) < 0.45 ? 0 : 1.2 + hash01(m.seed, slot, k * 13) * 1.6;
           const side = hash01(m.seed, k, slot * 3) < 0.5 ? -1 : 1;
           const dx = p.x - from[0],
@@ -719,7 +728,7 @@ export class Fight {
           ty = p.y + 1.25;
         } else {
           const ts = -tgt - 1;
-          if (this.isOut(m, "n" + ts, tw)) return;
+          if (this.isOut(m, "n" + ts, tw)) continue;
           const hit = hash01(m.seed, slot * 977 + r * 131 + k * 7, 29) < this.npcHitP(m, slot, ts, tw);
           const b = [0, 0];
           this.planPos(m, ts, tw, b);
@@ -750,7 +759,7 @@ export class Fight {
         this.stats.npcThrows++;
         const b = m.bodies[slot];
         if (hash01(m.seed, slot * 3 + k, 41) < 0.12) this.o.say(LINES_THROW[Math.floor(hash01(slot, k, 5) * LINES_THROW.length)], b.x, b.y + 2, b.z);
-      });
+      }
     }
   }
 
@@ -926,10 +935,11 @@ export class Fight {
     const pos = [0, 0];
     if (this.leavers.length) this.drawLeavers(c);
     for (const m of this.matches.values()) {
-      if (Math.hypot(m.spot.x - c.cam.x, m.spot.z - c.cam.z) > 260) continue;
+      if (Math.hypot(m.spot.x - c.cam.x, m.spot.z - c.cam.z) > SEEN_M) continue;
       const ph = this.phase(m, now);
+      const teams = this.counts(m, now);
       for (let slot = 0; slot < SIDE * 2; slot++) {
-        const playing = this.active(m, slot, now);
+        const playing = this.active(m, slot, now, teams);
         const b = m.bodies[slot];
         const team = slot < SIDE ? 0 : 1;
         if (!playing) {

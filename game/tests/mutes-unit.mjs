@@ -39,8 +39,10 @@ Object.assign(document, {
   head: node(),
 });
 
-const out = await buildArt({ contents: `export { Net } from "./src/net/index.ts"; export { Mutes } from "./src/net/mutes.ts";` });
-const { Net, Mutes } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const out = await buildArt({
+  contents: `export { Net } from "./src/net/index.ts"; export { Mutes } from "./src/net/mutes.ts"; export { FX_INVITE_EXCEPT } from "./src/net/protocol.ts";`,
+});
+const { Net, Mutes, FX_INVITE_EXCEPT } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -126,6 +128,15 @@ sent.length = 0;
 const tries = [net.strikeId(2, "punch"), net.throwHit(2, 1), net.shotHit(2, 12), net.rob(2), net.sendImpact(2, 3, 50)];
 ok(tries.every((t) => t === false) && !sent.length, "nor can the player hurt the one they muted");
 ok(net.strikeId(3, "punch") === true, "others can still be hit");
+sent.length = 0;
+net.sendInvite(0, "meet", 0, 0, "", "Meet", 0);
+net.serverFx = FX_INVITE_EXCEPT;
+net.sendInvite(0, "meet", 0, 0, "", "Meet", 0);
+net.sendInvite(3, "meet", 0, 0, "", "Meet", 0);
+ok(
+  sent.map((m) => m.length).join() === "8,9,8" && sent[1][8].join() === "2",
+  "an invitation to everyone leaves out the muted player, on a server that knows how",
+);
 ok(bother(3, "Kind").lines === 1, "others are still heard");
 
 get("n", 2, "Sneaky");
@@ -171,6 +182,7 @@ net.setMutedName("Watcher", true);
 }
 net.command("/mute Kind");
 ok(net.mutes.hasName("Kind"), "/mute with a name mutes");
+ok(!net.isMuted(77) && net.isMutedAs(77, "Kind") && !net.isMutedAs(77, "Other"), "a muted player who is away is known by name");
 net.command("/mute kind");
 ok(!net.mutes.hasName("Kind"), "and once more undoes it");
 net.command("/mute");

@@ -1,8 +1,12 @@
 import { LEDGE_M } from "./ledge";
+import type { VehicleState } from "./driveTypes";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
+import { driveOf, pushOffVehicle, VEHICLE_PAD_M, VEHICLE_SPECS } from "./vehicleBase";
 
 export const STUCK_AFTER_S = 5;
-const MOVED_M = 0.6;
+/** pacing about in a space this small still counts as pushing on the spot */
+const MOVED_M = 2;
+const SAME_LEVEL_M = 2;
 const CELL_M = 0.25;
 const REACH_M = 6;
 const BODY_R = 0.4;
@@ -14,15 +18,31 @@ const SLIDE_STEPS = 240;
 const AWAY_M = 4;
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 
-function freeAt(w: SimWorld, x: number, z: number, y: number): boolean {
+const NO_VEHICLES: readonly VehicleState[] = [];
+
+/** False when a vehicle and a wall leave no room for a person there. */
+function settle(w: SimWorld, cars: readonly VehicleState[], y: number): boolean {
+  w.collide(POS, BODY_R, y);
+  let pushed = false;
+  for (const q of cars) if (pushOffVehicle(q, POS, VEHICLE_PAD_M)) pushed = true;
+  if (!pushed) return true;
+  w.collide(POS, BODY_R, y);
+  const x = POS.x;
+  const z = POS.z;
+  for (const q of cars) if (pushOffVehicle(q, POS, VEHICLE_PAD_M - 0.02)) return false;
+  POS.x = x;
+  POS.z = z;
+  return true;
+}
+
+function freeAt(w: SimWorld, cars: readonly VehicleState[], x: number, z: number, y: number): boolean {
   POS.x = x;
   POS.y = y;
   POS.z = z;
-  w.collide(POS, BODY_R, y);
-  return Math.abs(POS.x - x) + Math.abs(POS.z - z) < 0.02;
+  return settle(w, cars, y) && Math.abs(POS.x - x) + Math.abs(POS.z - z) < 0.02;
 }
 
-function walksAway(w: SimWorld, x: number, z: number): boolean {
+function walksAway(w: SimWorld, cars: readonly VehicleState[], x: number, z: number): boolean {
   for (let d = 0; d < SLIDE_DIRS; d++) {
     const a = (d / SLIDE_DIRS) * Math.PI * 2;
     let px = x;
@@ -32,7 +52,7 @@ function walksAway(w: SimWorld, x: number, z: number): boolean {
       POS.x = px + Math.sin(a) * SLIDE_M;
       POS.z = pz + Math.cos(a) * SLIDE_M;
       POS.y = py;
-      w.collide(POS, BODY_R, py);
+      if (!settle(w, cars, py)) break;
       const y = w.heightAt(POS.x, POS.z);
       if (y - py > LEDGE_M) break;
       px = POS.x;
@@ -44,8 +64,8 @@ function walksAway(w: SimWorld, x: number, z: number): boolean {
   return false;
 }
 
-export function wayOut(w: SimWorld, x: number, z: number): [number, number] | null {
-  if (walksAway(w, x, z)) return null;
+export function wayOut(w: SimWorld, x: number, z: number, cars: readonly VehicleState[] = NO_VEHICLES): [number, number] | null {
+  if (walksAway(w, cars, x, z)) return null;
   const seen = new Uint8Array(N * N);
   const heights = new Float32Array(N * N);
   const queue: number[] = [];
@@ -57,7 +77,7 @@ export function wayOut(w: SimWorld, x: number, z: number): [number, number] | nu
     const cz = z - REACH_M + j * CELL_M;
     const y = w.heightAt(cx, cz);
     if (from >= 0 && heights[from] - y > LEDGE_M + CELL_M) return;
-    if (!freeAt(w, cx, cz, y)) {
+    if (!freeAt(w, cars, cx, cz, y)) {
       seen[k] = BLOCKED;
       return;
     }
@@ -94,6 +114,13 @@ export function wayOut(w: SimWorld, x: number, z: number): [number, number] | nu
   return bestD > CELL_M * 1.5 ? best : null;
 }
 
+function vehiclesBy(s: SimState): VehicleState[] {
+  const { x, y, z } = s.player;
+  return driveOf(s).vehicles.filter(
+    (q) => Math.abs(q.y - y) < SAME_LEVEL_M && Math.max(Math.abs(q.x - x), Math.abs(q.z - z)) < REACH_M + VEHICLE_SPECS[q.kind].len,
+  );
+}
+
 export class Unstuck {
   private x = 0;
   private z = 0;
@@ -114,7 +141,7 @@ export class Unstuck {
     this.t += dt;
     if (this.t < STUCK_AFTER_S) return false;
     this.t = 0;
-    const out = wayOut(w, p.x, p.z);
+    const out = wayOut(w, p.x, p.z, vehiclesBy(s));
     if (!out) return false;
     p.x = out[0];
     p.z = out[1];

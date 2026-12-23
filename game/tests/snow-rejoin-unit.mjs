@@ -38,6 +38,8 @@ const post = (id, d) => {
   for (const p of room.players) if (p.net.client.isOnline) p.net.hearQuest(id, "", "mark", "knock", d);
 };
 
+let doorAt = NaN;
+
 function player(tok) {
   const net = {
     selfId: 0,
@@ -55,7 +57,7 @@ function player(tok) {
     },
   };
   const relay = new M.KnockNet(net);
-  const world = { heightAt: () => 0 };
+  const world = { heightAt: () => 0, keepClear: { hit: (x) => Math.abs(x - doorAt) < 4 } };
   const o = { scene: new M.THREE.Scene(), world, getState: () => ({ player: { x: 0, z: 0 } }), commands: [], net: relay, busy: () => false };
   const forts = new M.BuiltForts(o);
   const men = new M.Snowmen(o);
@@ -488,6 +490,122 @@ const downToTwo = (p, x) => {
   run(5);
   ok(got.includes(1) && got.includes(8), `knocks outlive a long spell without budget (${got})`);
   ok(room.keep.forts.list[0].mask === 1057, "and find the fort although it changed hands meanwhile");
+}
+
+{
+  const [d, e] = fresh(2);
+  doorAt = 20;
+  fort(d, 50, doorAt);
+  man(d, 51, doorAt);
+  fort(d, 52, 0);
+  man(d, 53, -20);
+  run(6);
+  ok(keys(e) === "1:52=15 1:53=3", `what an older game built in front of a door is not there for the others (${keys(e)})`);
+  drop(e);
+  join(e, 2);
+  run(3);
+  ok(keys(e) === "1:52=15 1:53=3", `nor after a rejoin, when the room sends its list (${keys(e)})`);
+  const c = man(d, 54, doorAt + 5, 1);
+  run(3);
+  const before = keys(e);
+  c.x = doorAt + 3;
+  d.men.announce(c);
+  run(3);
+  ok(before.includes("1:54=1") && !keys(e).includes("1:54"), `a snowball rolled into a doorway goes away for the others (${before} | ${keys(e)})`);
+}
+
+{
+  const [d, e] = fresh(2);
+  doorAt = 20;
+  fort(d, 60, doorAt + 4.5);
+  fort(d, 61, doorAt + 9);
+  run(6);
+  ok(keys(e) === "1:61=15", `one end of a wall in front of a door is enough (${keys(e)})`);
+}
+
+{
+  doorAt = NaN;
+  const all = fresh(7);
+  for (let i = 0; i < 7; i++) {
+    fort(all[i], 100 + i, i * 10);
+    fort(all[i], 200 + i, i * 10 + 5);
+    run(4);
+  }
+  const last = all[6];
+  doorAt = 0;
+  drop(last);
+  join(last, 7, { resumed: true });
+  run(6);
+  ok(!last.forts.debug().some((f) => f.key === "1:100"), "a full room's list has a fort that is not shown");
+  ok(last.forts.debug().filter((f) => f.key.startsWith("me:")).length === 2, "it takes up its place, so your own forts outlive a short drop");
+}
+
+{
+  doorAt = NaN;
+  const all = fresh(6);
+  for (let i = 0; i < 6; i++) {
+    fort(all[i], 100 + i, -55 + i * 10);
+    fort(all[i], 200 + i, 5 + i * 10);
+    run(6);
+  }
+  const [first, , , , d, e] = all;
+  doorAt = -55;
+  drop(first);
+  expire(1);
+  drop(e);
+  flatten(d, -5);
+  run(8);
+  join(first, 1);
+  run(1);
+  join(e, 6, { resumed: true });
+  run(8);
+  const own = () =>
+    e.forts
+      .debug()
+      .map((f) => f.key)
+      .filter((k) => k.startsWith("me:"))
+      .join();
+  ok(own() === "me:205", `a hidden fort that changes hands counts once, so what was flattened stays gone (${own()})`);
+}
+
+{
+  doorAt = NaN;
+  const [, e] = fresh(2);
+  for (let i = 0; i < 30; i++) room.keep.list.push({ owner: 1, sid: 500 + i, x: 9000 + i * 100, z: 0, p: 3 + 50 * 64, size: 100, born: now, wear: 0, at: now });
+  man(e, 40, -30);
+  run(3);
+  doorAt = 88;
+  for (let again = 0; again < 2; again++) {
+    drop(e);
+    join(e, 2, { resumed: true });
+    run(6);
+  }
+  ok(!keys(e).includes("1:500=") && keys(e).includes("me:40=3"), "hidden snowmen take up their places too");
+  room.keep.list.splice(1);
+  drop(e);
+  join(e, 2, { resumed: true });
+  run(6);
+  ok(e.men.unseen.size === 1, "and are counted afresh after each drop");
+}
+
+{
+  const [d] = fresh(1);
+  doorAt = 20;
+  const at = (x, weapon = null) => ({
+    player: { x, y: 0, z: 0, yaw: 0, mode: "walk", grounded: true, speed: 0, onRoad: false },
+    crime: { weapon },
+    stats: { intox: 0 },
+    carry: { hand: null },
+    messages: [],
+    events: [],
+  });
+  Object.assign(d.forts.o.world, { isOnRoad: () => false, pisteAt: () => null, normalAt: (_x, _z, n) => Object.assign(n, { x: 0, y: 1, z: 0 }) });
+  const ball = { id: "snowball" };
+  ok(!d.forts.canPack(at(doorAt, ball)) && d.forts.canPack(at(60, ball)), "no fort is started in front of a door");
+  d.men.start(at(doorAt));
+  const refused = d.men.list.length;
+  d.men.start(at(60));
+  ok(refused === 0 && d.men.list.length === 1, "and no snowman");
 }
 
 if (fails) {

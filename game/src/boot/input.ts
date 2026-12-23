@@ -3,6 +3,7 @@ import { ladderClimbing } from "../sim/climb";
 import { buttSlide } from "../player/builtinActions";
 import type { Game } from "./game";
 import { HoldKey } from "./holdKey";
+import { prefs } from "../ui/prefs";
 import { overlayOpen, toggleMap } from "./overlays";
 
 let fHold = -1;
@@ -83,10 +84,10 @@ export const bindInput = (g: Game): void => {
     if (state.interior) return;
     if (audio.radio?.onKey(code, state)) return;
     if (!onLadder && drive.onKey(code, state, commands)) return;
-    if (code === "Space" && p.mode === "lift") commands.push({ type: "fastForward", on: true });
+    if (code === "Space" && p.mode === "lift") commands.push({ type: "fastForward", on: !prefs.holdToggle || !p.fastForward });
     if (code === "KeyF") {
       // old alias: F = fast-forward on the lift, punch otherwise (Shift: haymaker), nothing with a gun drawn
-      if (p.mode === "lift") commands.push({ type: "fastForward", on: true });
+      if (p.mode === "lift") commands.push({ type: "fastForward", on: !prefs.holdToggle || !p.fastForward });
       else if (host.get("crime").guns.drawn()) return;
       else if (shift) brawl.swing("haymaker");
       else fHold = 0;
@@ -121,7 +122,7 @@ export const bindInput = (g: Game): void => {
       fHold = -1;
       if (run.playing && (!state.interior || brawl.indoorOk) && !choice.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("punch");
     }
-    if ((code === "KeyF" || code === "Space") && state.player.fastForward) commands.push({ type: "fastForward", on: false });
+    if ((code === "KeyF" || code === "Space") && state.player.fastForward && !prefs.holdToggle) commands.push({ type: "fastForward", on: false });
     if (code === "KeyE" && !keys.release("E", state)) promptFade.poke();
     if (code === "KeyR") host.get("throws").release();
     if (code === "KeyG") brawl.release("guard");

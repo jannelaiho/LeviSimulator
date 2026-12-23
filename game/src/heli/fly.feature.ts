@@ -262,13 +262,14 @@ function savePlace(k: Fly, s: Marked): void {
 }
 
 const onSteer = (k: Fly, t: TickInfo): void => {
+  k.ctx.controls.latches.flying = !!k.flight;
   if (!k.flight || t.state !== k.bound) return;
   const { stick, held } = k;
   const i = t.input;
   const c = k.ctx.controls;
   stick.fwd = held ? held.fwd : i.forward;
   stick.turn = held ? held.turn : i.right;
-  stick.lift = held ? held.lift : (c.down("Space") ? 1 : 0) - (c.down("ShiftLeft") || c.down("ShiftRight") ? 1 : 0);
+  stick.lift = held ? held.lift : (c.goingOn("Space") ? 1 : 0) - (c.goingOn("ShiftLeft") || c.down("ShiftRight") ? 1 : 0);
   freezeInput(i);
 };
 

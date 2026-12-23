@@ -4,6 +4,8 @@ export interface CoverParts {
   stepNow(): void;
   warm(): Promise<void>;
   playing(): boolean;
+  /** A trip is on its way but waits for something of its own. */
+  held(): boolean;
 }
 
 const PAINT_FRAMES = 2;
@@ -62,6 +64,7 @@ export class Cover {
     this.last = now;
     if (this.phase === "wait") {
       if (this.parts.playing()) this.enter("land", now);
+      else if (this.parts.held()) this.since = now;
       else if (now - this.since > WAIT_MAX_MS) this.end();
     } else if (this.phase === "paint") {
       if (++this.frames < PAINT_FRAMES) return;

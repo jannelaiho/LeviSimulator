@@ -6,9 +6,13 @@ const M = await bundleWorld(`
 export { step } from "./src/sim/index.ts";
 export { newState } from "./src/sim/state.ts";
 export { makeSimWorld } from "./src/player/worldAdapter.ts";
-export { driveOf, exitVehicle, makeVehicle } from "./src/sim/vehicle.ts";
+export { driveOf, exitVehicle, makeVehicle, VEHICLE_SPECS } from "./src/sim/vehicle.ts";
 export { STUCK_AFTER_S, Unstuck, wayOut } from "./src/sim/unstuck.ts";
 export { makeLayout, makeCollider } from "./src/interiors/layout.ts";
+export { MEET_SITES } from "./src/interiors/meetroom.ts";
+export { cabinLayout } from "./src/cabins/layout.ts";
+export { CABINS, DECOR } from "./src/cabins/catalogue.ts";
+export { FINDS } from "./src/fishnet/finds.ts";
 `);
 
 const DT = 1 / 60;
@@ -275,6 +279,39 @@ const getsAway = (x, z) => {
   }
   check(bad.length === 0, `${f.venues.length} doorways let you leave and walk away ${spots(bad)}`);
 }
+{
+  const parkedRound = (s, v, kind) => {
+    Object.assign(M.driveOf(s), { seeded: true });
+    const out = Math.atan2(v.door[0] - v.x, v.door[1] - v.z);
+    for (const side of [-1, 0, 1]) {
+      const a = out + side * 1.15;
+      const d = 0.6 + M.VEHICLE_SPECS[kind].wid / 2;
+      M.makeVehicle(s, kind, v.door[0] + Math.sin(a) * d, v.door[1] + Math.cos(a) * d, a + Math.PI / 2, "#fff", w);
+    }
+  };
+  const leaves = (v, kind, help) => {
+    for (let k = 0; k < 8; k++) {
+      const s = person(w, v.door[0], v.door[1]);
+      parkedRound(s, v, kind);
+      const un = new M.Unstuck();
+      const inp = keys((k * Math.PI) / 4);
+      for (let i = 0; i < (help ? M.STUCK_AFTER_S + 3 : 3) * 60; i++) {
+        M.step(s, inp, [], w, DT);
+        if (help) un.tick(s, inp, w, DT);
+        if (Math.hypot(s.player.x - v.door[0], s.player.z - v.door[1]) > 5) return true;
+      }
+    }
+    return false;
+  };
+  for (const kind of ["car", "snowcat"]) {
+    const shut = f.venues.filter((v) => !leaves(v, kind, false));
+    const still = shut.filter((v) => !leaves(v, kind, true));
+    check(
+      shut.length > 0 && still.length === 0,
+      `parked ${kind}s: ${shut.length} doorways need the way out, ${still.length} find none ${spots(still.map((v) => v.name))}`,
+    );
+  }
+}
 
 const polygon = (pts) => Math.abs(pts.reduce((sum, [x, z], i) => sum + x * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * z, 0)) / 2;
 const CELL = 0.1;
@@ -331,7 +368,8 @@ const roomFaults = (lay) => {
       floorAt: (x, z) => col.floorAt(x, z),
     }),
   };
-  return lay.seats.flatMap((seat, i) => {
+  const cutOff = lay.points.filter((p) => !p.to && !touches(seen, p.x, p.z, p.r)).map((p) => `no way to the ${p.kind}`);
+  const kept = lay.seats.flatMap((seat, i) => {
     for (let k = 0; k < 8; k++) {
       const s = M.newState(0, 0, 5);
       s.player.mode = "inside";
@@ -341,6 +379,7 @@ const roomFaults = (lay) => {
     }
     return [`${seat.type} ${seat.x.toFixed(1)},${seat.z.toFixed(1)}`];
   });
+  return [...kept, ...cutOff];
 };
 {
   let seats = 0;
@@ -351,7 +390,26 @@ const roomFaults = (lay) => {
     seats += lay.seats.length;
     for (const fault of roomFaults(lay)) bad.push(`${v.name}: ${fault}`);
   }
-  check(seats > 500 && bad.length === 0, `${seats} seats in ${f.venues.length} rooms: whoever sits down gets out ${spots(bad)}`);
+  check(seats > 500 && bad.length === 0, `${seats} seats in ${f.venues.length} rooms: whoever sits down gets out, and nothing is out of reach ${spots(bad)}`);
+}
+
+{
+  const all = M.DECOR.map((d) => d.id);
+  const finds = M.FINDS.map((q) => q.id);
+  const rooms = [
+    ...M.MEET_SITES.map((m) => [m.name, M.makeLayout({ id: m.id, kind: "hotel", name: m.name, area: 0 })]),
+    ...M.CABINS.flatMap((c) => [
+      [`a friend's ${c.name}`, M.cabinLayout(c.id, c.name, [], [], true)],
+      [`a friend's full ${c.name}`, M.cabinLayout(c.id, c.name, all, finds, true)],
+    ]),
+    ["the friend's mökki", M.makeLayout({ id: "mokki", kind: "cabin", name: "mökki", area: 0 })],
+  ];
+  const bad = rooms.flatMap(([name, lay]) => roomFaults(lay).map((fault) => `${name}: ${fault}`));
+  const seats = rooms.reduce((n, [, lay]) => n + lay.seats.length, 0);
+  check(
+    seats > 0 && bad.length === 0,
+    `${seats} seats in ${rooms.length} meeting rooms and friends' cabins: whoever sits down gets out, and nothing is out of reach ${spots(bad)}`,
+  );
 }
 
 if (failed) process.exit(1);

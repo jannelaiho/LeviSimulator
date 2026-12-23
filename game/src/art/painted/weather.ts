@@ -227,12 +227,12 @@ function paintBreath(m: THREE.ShaderMaterial): void {
   keepsTag(m);
 }
 
-/** Half as many scraps of snow, shrinking as they fall apart. */
+/** Scraps of snow, shrinking as they fall apart. */
 function paintSkiSpray(m: THREE.ShaderMaterial): void {
   m.vertexShader = swap(
     m.vertexShader,
     "gl_PointSize = clamp(uScale * aSize / d, 0.0, 32.0);",
-    "gl_PointSize = clamp(uScale * aSize * mix(0.5, 1.1, smoothstep(0.0, 0.3, aAlpha)) / d, 0.0, uScale * 0.045) * step(0.5, fract(float(gl_VertexID) * 0.5 + 0.25));",
+    "gl_PointSize = clamp(uScale * aSize * mix(0.5, 1.1, smoothstep(0.0, 0.3, aAlpha)) / d, 0.0, uScale * 0.065);",
   );
   paint(
     m,

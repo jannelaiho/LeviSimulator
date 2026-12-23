@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { SimState } from "../sim";
 import { onBoard } from "../sim/board";
 import { lowGradeUniforms } from "../render/lowGrade";
+import { BOARD_SKID_YAW } from "../npc/equipment";
 import { LOW_END } from "../ui/device";
 import { artMaterial } from "../art/hooks";
 
@@ -134,6 +135,27 @@ export class SkiSpray {
     );
   }
 
+  /** A sheet of snow off a cutting edge: everything leaves at about the same angle and only the speed differs, so it opens like a fan. */
+  private fan(x: number, y: number, z: number, dirX: number, dirZ: number, power: number, carryX: number, carryZ: number): void {
+    const i = this.nextS;
+    this.nextS = (this.nextS + 1) % SPRAY;
+    const k = Math.sqrt(Math.random());
+    const out = (0.5 + 3.4 * k) * power;
+    const loose = 0.35 * power;
+    this.spawn(
+      i,
+      x,
+      y + 0.03,
+      z,
+      dirX * out + carryX + (Math.random() - 0.5) * loose,
+      (0.5 + 2.7 * k) * power + (Math.random() - 0.5) * loose,
+      dirZ * out + carryZ + (Math.random() - 0.5) * loose,
+      0.35 + 0.5 * k * power,
+      0.04 + Math.random() * 0.055,
+      0.45 + Math.random() * 0.4,
+    );
+  }
+
   update(dt: number, s: SimState, camera: THREE.PerspectiveCamera, viewportH: number): void {
     if (dt <= 0) return;
     const p = s.player;
@@ -169,26 +191,25 @@ export class SkiSpray {
         this.stopCooldown = 0.55;
       }
       if (grounded && sp > 4) {
-        const carve = Math.abs(p.steer) * Math.min(1, Math.max(0, (sp - 9) / 12)) * (1 - slip);
-        const amt = Math.max(slip * Math.min(1, sp / 10), carve * 0.45, p.plough ? 0.35 * Math.min(1, sp / 8) : 0);
+        const carve = Math.abs(p.steer) * Math.min(1, Math.max(0, (sp - 5) / 10)) * (1 - slip);
+        const amt = Math.max(slip * Math.min(1, sp / 10), carve * 0.6, p.plough ? 0.35 * Math.min(1, sp / 8) : 0);
         this.accS += amt * (LOW_END ? 130 : 480) * dt * (p.pisteId ? 1 : 1.5);
-        const side = Math.abs(lat) > 0.04 ? Math.sign(lat) : -Math.sign(p.steer || 1);
-        const ox = rx * side,
-          oz = rz * side;
+        const board = onBoard(s);
+        const skid = board && p.plough;
+        const lean = Math.abs(lat) > 0.04 ? Math.sign(lat) : -Math.sign(p.steer || 1);
+        const swing = skid ? p.yaw + BOARD_SKID_YAW : p.yaw;
+        const ax = Math.sin(swing),
+          az = Math.cos(swing);
+        const power = Math.min(1.15, 0.35 + amt * 0.8);
+        const carry = 0.55 + 0.2 * slip;
         while (this.accS >= 1) {
           this.accS -= 1;
-          const cleanCarve = carve > 0.25 && slip < 0.25 && !p.plough;
-          this.spray(
-            p.x + ox * 0.35 + Math.sin(p.yaw) * 0.4,
-            p.y,
-            p.z + oz * 0.35 + Math.cos(p.yaw) * 0.4,
-            ox,
-            oz,
-            cleanCarve ? 0.2 + carve * 0.14 : 0.6 + amt,
-            p.vx * (cleanCarve ? 0.55 : 0.8),
-            p.vz * (cleanCarve ? 0.55 : 0.8),
-            cleanCarve ? 0.32 : 1,
-          );
+          const side = p.plough && !board ? (Math.random() < 0.5 ? -1 : 1) : lean;
+          const ox = skid ? p.vx / sp : rx * side,
+            oz = skid ? p.vz / sp : rz * side;
+          const along = -0.35 + Math.random() * 1.1;
+          const off = skid ? 0.1 : board ? 0.12 : 0.24;
+          this.fan(p.x + ox * off + ax * along, p.y, p.z + oz * off + az * along, ox, oz, power, p.vx * carry, p.vz * carry);
         }
       } else this.accS = 0;
       if (!grounded) this.airT += dt;
@@ -260,7 +281,7 @@ export class SkiSpray {
         this.vel[j] *= dragK;
         this.vel[j + 2] *= dragK;
         this.vel[j + 1] = this.vel[j + 1] * dragK - G * 0.55 * dt;
-        this.size[i] = this.base[i] * (1 + 2.6 * k);
+        this.size[i] = this.base[i] * (1 + 1.8 * k);
         this.alpha[i] = a >= life ? 0 : this.peak[i] * (1 - k) * (1 - k);
       } else {
         this.size[i] = this.base[i];

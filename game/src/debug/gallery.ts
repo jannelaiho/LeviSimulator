@@ -123,6 +123,7 @@ if (set === "beasts") {
     if (verb === "kick") kickSledPose(pose, 3, 0.65, l.scale, l.bulk);
     if (verb === "xc") xcPose(pose, newXcAnim(), { tech: Number(arg), phase: at, lean: 0, slopePitch: 0, speed: 3, time: 1, seed: i, sink: 0, tired: 0 }, 1);
     if (verb === "sauna") sitOn(pose, 1, i, { x: 0, y: 0.46, z: 0, yaw: 0, type: "bench", lauteet: Number(arg) }, false, l);
+    if (verb === "stand") idlePose(pose, at, Number(arg), i);
     if (verb === "climb") climbPose(pose, Number(arg), at, 1.2, 1, 0, false);
     if (verb === "emote") applyEmote(pose, Number(arg), at);
     if (verb === "move") movePose(pose, arg as MoveId, at * MOVES[arg as MoveId].dur);

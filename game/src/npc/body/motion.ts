@@ -1,5 +1,5 @@
 import type { HandPose, Pose, RestPose, SmokePose } from "../rig";
-import { armsAt } from "../arms";
+import { type Arm, type Arms, armsAt, CROSSED, setArms } from "../arms";
 import { castOf, type Cast } from "./cast";
 import type { Look } from "../rigTypes";
 import { clamp } from "../../math.ts";
@@ -91,7 +91,7 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   s.wristR = WRIST_REST - lag;
   const c = castOf(look);
   if (!skiing) bear(s, p, c, standing, walking);
-  if (c.stance && s.rest > 0) restArms(p, STANCES[c.stance], s.rest);
+  if (c.stance && s.rest > 0) setArms(p, STANCES[c.stance], s.rest);
   if (walking > 0) walk(s, p, walking, 1 - armsBusy);
   if (standing > 0) stand(s, p, standing, time, seed);
   if (skiing) ski(s, p, time, seed);
@@ -107,6 +107,9 @@ function bear(s: State, p: Pose, c: Cast, standing: number, walking: number): vo
   p.headPitch -= c.slump * 0.1 - c.leanBack * 0.05;
   s.shrug -= c.slump * 0.022;
   s.armOut += c.wide * 0.15 + Math.max(0, c.belly) * 0.1;
+  const folded = clamp((Math.min(p.twistL, p.twistR) - 1) * 3, 0, 1) * Math.max(0, c.belly);
+  p.shL += folded * 0.22;
+  p.shR += folded * 0.22;
   p.legOutL += c.wide * 0.05;
   p.legOutR += c.wide * 0.05;
   p.skiYawL -= c.wide * 0.32 * standing;
@@ -152,11 +155,9 @@ function resting(p: RestPose & HandPose & SmokePose): number {
   return Math.abs(armsAt(p) - (p.restArms ?? 0)) < 1e-3 ? p.rest : 0;
 }
 
-/** Shoulder swing, elbow, spread and twist of each arm; a missing arm hangs. */
-type Arm = readonly [number, number, number, number];
-const POCKET: Arm = [-0.3, 0.8, 0.42, 0.75];
+const POCKET: Arm = [-0.42, 1.0, 0.24, 0.95];
 const HIP: Arm = [-0.35, 1.65, 0.72, 1.15];
-const STANCES: readonly (readonly [Arm | null, Arm | null])[] = [
+const STANCES: readonly Arms[] = [
   [null, null],
   [POCKET, POCKET],
   [HIP, HIP],
@@ -164,27 +165,9 @@ const STANCES: readonly (readonly [Arm | null, Arm | null])[] = [
     [0.3, 0.75, 0.02, 1.05],
     [0.34, 0.72, 0.02, 1.0],
   ],
-  [
-    [0.36, 1.65, 0.2, 1.2],
-    [0.3, 1.65, 0.2, 1.2],
-  ],
+  CROSSED,
   [POCKET, null],
 ];
-
-function restArms(p: Pose, [l, r]: readonly [Arm | null, Arm | null], k: number): void {
-  if (l) {
-    p.shL += (l[0] - p.shL) * k;
-    p.elbowL += (l[1] - p.elbowL) * k;
-    p.armOutL += (l[2] - p.armOutL) * k;
-    p.twistL += (l[3] - p.twistL) * k;
-  }
-  if (r) {
-    p.shR += (r[0] - p.shR) * k;
-    p.elbowR += (r[1] - p.elbowR) * k;
-    p.armOutR += (r[2] - p.armOutR) * k;
-    p.twistR += (r[3] - p.twistR) * k;
-  }
-}
 
 function stand(s: State, p: Pose, k: number, time: number, seed: number): void {
   const lean = Math.tanh(Math.sin(time * 0.16 + seed * 20) * 5) * k;

@@ -505,7 +505,7 @@ export function promptFor(key: ActionKey, s: SimState, now = performance.now() /
     const alt = holdAlt(a, s);
     if (alt && !(isIdleOption(alt.a) && !isIdleOption(a))) {
       parts.push(`<b>Hold E</b>: ${alt.label}`);
-      longE = !!alt.a.longHold?.(s);
+      longE = !!alt.hold && !!alt.a.longHold?.(s);
     }
   }
   return parts.join(" · ");

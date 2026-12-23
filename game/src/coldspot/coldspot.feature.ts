@@ -353,7 +353,7 @@ export default defineFeature("coldspot", {
         key: "Q",
         priority: PRIORITY.skis - 50,
         label: (s) => lookLabel(st, s),
-        kind: () => (goodReading(st) ? null : "put"),
+        kind: () => (st.look && st.settled && !goodReading(st) ? "put" : null),
         run: (s) => useLook(st, s),
       }),
     );

@@ -61,7 +61,7 @@ const doubleSided = new M.THREE.MeshBasicMaterial({ side: M.THREE.DoubleSide });
 const each = (seats, see) => {
   for (const [i, seat] of seats.entries()) {
     if (seat.type === "bed") continue;
-    for (const scale of [0.9, 1, 1.1]) for (const t of [0, 2, 4]) for (const left of [true, false]) see(seat, i, scale, limbs(seat, i, scale, t, left));
+    for (const scale of [0.88, 0.9, 1, 1.1]) for (const t of [0, 2, 4]) for (const left of [true, false]) see(seat, i, scale, limbs(seat, i, scale, t, left));
   }
 };
 
@@ -79,6 +79,7 @@ function triangles(root) {
 }
 
 const BOOT_TOE = 0.23;
+const BOOT_HEEL = 0.1;
 const BOOT_HALF_WIDTH = 0.06;
 const REACH = 1;
 const box = new M.THREE.Box3();
@@ -103,24 +104,32 @@ for (const lay of rooms) {
   };
   const inside = new Set();
   const stubbed = new Map();
+  const kicked = new Map();
   each(lay.seats, (seat, i, scale, { knee, ankle }) => {
+    const name = `${seat.type} ${i} at size ${scale}`;
     const shin = ankle.clone().sub(knee);
     const through = hits(i, knee, shin.clone().normalize(), shin.length()).length > 0;
     const under = hits(i, knee, UP, 1).some((h) => h.point.y < seat.y + 0.03);
-    if (through || under) inside.add(`${seat.type} ${i} at size ${scale}`);
+    if (through || under) inside.add(name);
     const ahead = new Vector3(-Math.sin(seat.yaw), 0, -Math.cos(seat.yaw));
     const across = new Vector3(ahead.z, 0, -ahead.x);
+    const reach = (deepest, sole, dir, boot) => {
+      const hit = hits(i, sole, dir, boot * scale)[0];
+      if (hit) deepest.set(name, Math.max(deepest.get(name) ?? 0, boot * scale - hit.distance));
+    };
     for (const side of [-1, 0, 1]) {
       const sole = ankle.clone().addScaledVector(across, side * BOOT_HALF_WIDTH * scale);
       sole.y = ankle.y - 0.04 * scale;
-      const hit = hits(i, sole, ahead, BOOT_TOE * scale)[0];
-      const name = `${seat.type} ${i} at size ${scale}`;
-      if (hit) stubbed.set(name, Math.max(stubbed.get(name) ?? 0, BOOT_TOE * scale - hit.distance));
+      reach(stubbed, sole, ahead, BOOT_TOE);
+      reach(kicked, sole, ahead.clone().negate(), BOOT_HEEL);
     }
   });
   ok(corners.length > 0 && !inside.size, `${lay.name}: nobody's legs go through what they sit on (${[...inside].slice(0, 4).join("; ")})`);
-  const toes = [...stubbed].map(([name, deep]) => `${name}, ${(deep * 100).toFixed(1)} cm`);
+  const deepest = (boots) => [...boots].map(([name, deep]) => `${name}, ${(deep * 100).toFixed(1)} cm`);
+  const toes = deepest(stubbed);
   ok(!toes.length, `${lay.name}: nobody's toes go into the furniture in front of them (${toes.slice(0, 4).join("; ")})`);
+  const heels = deepest(kicked);
+  ok(!heels.length, `${lay.name}: nobody's heels go into what they sit on (${heels.slice(0, 4).join("; ")})`);
   const close = lay.seats.flatMap((a, i) => lay.seats.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.z - b.z) < 0.4));
   ok(!close.length, `${lay.name}: no two seats are in the same place`);
   ok(

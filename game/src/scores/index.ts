@@ -98,6 +98,7 @@ export class Scores {
   }
 
   private onReport(r: ScoreReport): void {
+    if (r.relaxed) return;
     const ch = this.o.char();
     const ok = validScore(r.board, r.value);
     if (!ch || !ok) return;

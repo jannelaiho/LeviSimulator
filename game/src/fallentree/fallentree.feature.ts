@@ -1,3 +1,4 @@
+import { ease } from "../comfort/timing";
 import { Claim, doneEncounters, noteOn, saveNote } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
@@ -140,7 +141,7 @@ export class FallenTree {
   private saw(s: SimState): boolean {
     const j = this.near(s);
     if (!j || !this.spot) return false;
-    const r = j.press(this.pressedAt >= 0 ? this.pressedAt : performance.now() / 1000);
+    const r = j.press(this.pressedAt >= 0 ? this.pressedAt : performance.now() / 1000, ease());
     this.pressedAt = -1;
     if (r === "jam") this.sound("creak", { pitch: 1.8 });
     if (r === "hit") {

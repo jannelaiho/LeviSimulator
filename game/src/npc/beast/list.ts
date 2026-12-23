@@ -17,4 +17,6 @@ export const BEAST_FILES = {
   owl: () => new URL("./owl.bin", import.meta.url).href,
 };
 export type BeastKind = keyof typeof BEAST_FILES;
+/** What the view behind the title screen and the arrival film can show. */
+export const TITLE_BEASTS: readonly BeastKind[] = ["reindeer", "husky"];
 export const BEASTS = Object.keys(BEAST_FILES) as BeastKind[];

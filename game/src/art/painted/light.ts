@@ -1,7 +1,11 @@
 import * as THREE from "three";
+import { FLOOD_TINT_GLSL } from "../../world/floodTint";
 import { repaint, TAG_ALIVE, tagged } from "./tag";
+import { flood } from "./weather";
 
 const SHADE_LEAST = 0.28;
+const SHADE_LEAST_NIGHT = 0.38;
+const LAMPLIT_MOST = 0.75;
 
 export const PAINTED_RAMP_GLSL = "float styleRamp( float x ) { return mix( smoothstep( 0.015, 0.2, x ), x, 0.35 ); }";
 
@@ -18,6 +22,16 @@ export function dimLampsByDay(): void {
 #endif`,
   );
 }
+
+/** 0 by day and in every room. */
+export const uLampNight = { value: 0 };
+
+/** The profile portrait has no lamps: left out there, or its own WebGL context would get a copy of the whole lamp map. */
+const LAMP_PARS = `#if NUM_POINT_LIGHTS > 0
+uniform sampler2D uFloodMap;
+uniform vec2 uFlood;
+uniform float uLampNight;
+#endif`;
 
 /** One flat colour in the light and one in the shade, whatever the shape does. Snow throws light back up at people and animals, so they are not lost in the dark; at night both of their sides are lifted. */
 const CEL_LIGHTS = `#include <lights_fragment_end>
@@ -38,8 +52,23 @@ const CEL_LIGHTS = `#include <lights_fragment_end>
   vec3 litAir = airC;
 #ifdef PAINTED_SNOWLIT
   float shadeL = dot(airC, vec3(0.2126, 0.7152, 0.0722)), sunL = dot(sunC, vec3(0.2126, 0.7152, 0.0722));
-  float snowL = max(shadeL, ${SHADE_LEAST} + 0.35 * sunL);
   vec3 snowHue = mix(airC / max(shadeL, 1e-3), vec3(1.04, 1.0, 0.91), 0.5);
+#if NUM_POINT_LIGHTS > 0
+  float snowL = max(shadeL, ${SHADE_LEAST} + ${(SHADE_LEAST_NIGHT - SHADE_LEAST).toFixed(2)} * uLampNight + 0.35 * sunL);
+  vec2 lampAt = cameraPosition.xz - (vec4(vViewPosition, 0.0) * viewMatrix).xz;
+  vec2 lamps = textureLod(uFloodMap, (lampAt + uFlood.x) / (2.0 * uFlood.x), 2.0).rg;
+  vec3 pool = (vec3(1.0, 0.74, 0.46) * lamps.r * lamps.r + ${FLOOD_TINT_GLSL} * lamps.g * lamps.g) * uFlood.y;
+  for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+    float off = length(pointLights[i].position + vViewPosition);
+    pool += pointLights[i].color * getDistanceAttenuation(off, pointLights[i].distance, pointLights[i].decay) * RECIPROCAL_PI;
+  }
+  float poolL = dot(pool, vec3(0.2126, 0.7152, 0.0722));
+  float fromLamps = min(0.5 * poolL, max(0.0, ${LAMPLIT_MOST} - snowL)) * uLampNight;
+  snowHue = mix(snowHue, pool / max(poolL, 1e-3), 0.6 * fromLamps / (snowL + fromLamps));
+  snowL += fromLamps;
+#else
+  float snowL = max(shadeL, ${SHADE_LEAST} + 0.35 * sunL);
+#endif
   litAir += snowHue * max(0.0, 1.3 * snowL - shadeL - dot(key, vec3(0.2126, 0.7152, 0.0722)));
   airC = snowHue * snowL;
 #endif
@@ -64,5 +93,8 @@ export function drawn(m: THREE.Material, snowlit = false): void {
   repaint(m, (sh) => {
     sh.vertexShader = celVertex(sh.vertexShader);
     sh.fragmentShader = tagged(sh.fragmentShader.replace("#include <lights_fragment_end>", CEL_LIGHTS), TAG_ALIVE);
+    if (!snowlit) return;
+    Object.assign(sh.uniforms, flood, { uLampNight });
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${LAMP_PARS}`);
   });
 }

@@ -10,9 +10,10 @@ async function load(style) {
   const out = await buildArt({
     contents: `import "./use-style"; import * as THREE from "three"; import { Sky } from "./src/world/sky.ts"; import { Snowfall } from "./src/world/snowfall.ts"; import { Plumes } from "./src/world/plumes.ts";
         import { Breath } from "./src/fx/breath.ts"; import { SkiSpray } from "./src/fx/skiSpray.ts"; import { Aurora, Sprites, Storm } from "./src/events/fx.ts"; import { weather } from "./src/render/weather.ts";
-        import { SnowPuffs } from "./src/fx/snowPuff.ts"; import { Spindrift } from "./src/fx/spindrift.ts"; import { artMaterial, artValue } from "./src/art/hooks.ts";
+        import { SnowPuffs } from "./src/fx/snowPuff.ts"; import { Spindrift } from "./src/fx/spindrift.ts"; import { artMaterial, artOnFrame, artValue } from "./src/art/hooks.ts";
+        import { uLampNight } from "./src/art/painted/light";
         import { BRUSH_FS } from "./src/art/painted/brush";
-        export { SnowPuffs, Spindrift, artMaterial, artValue, THREE, Sky, Snowfall, Plumes, Breath, SkiSpray, Aurora, Sprites, Storm, weather, BRUSH_FS };`,
+        export { uLampNight, artOnFrame, SnowPuffs, Spindrift, artMaterial, artValue, THREE, Sky, Snowfall, Plumes, Breath, SkiSpray, Aurora, Sprites, Storm, weather, BRUSH_FS };`,
     platform: "neutral",
     external: ["cloudflare:*"],
     loader: { ".glb": "binary", ".png": "dataurl", ".svg": "text" },
@@ -210,5 +211,35 @@ storm.veilMat.opacity = 0;
 ok(event.fog < 90 && far(event, skies.clear) > 0.1, "a snowstorm event paints the storm sky");
 at(23, { cloud: 0.48 });
 ok(sky.starMat.uniforms.uAlpha.value === 0 && u.uMoonAmt.value === 0, "no star or moon shows through a closed sky");
+
+const lampsFor = (outdoor, night) => {
+  painted.artOnFrame()({ lightSteps: new Float32Array(4), outdoor, night, picture: null });
+  return painted.uLampNight.value;
+};
+ok(lampsFor(true, 1) === 1 && lampsFor(true, 0) === 0 && lampsFor(false, 1) === 0, "lamps light people at night, outdoors only");
+const person = compiled(painted.artMaterial("people", new T.MeshStandardMaterial()), "standard").fragmentShader;
+const portrait = person.replace(/#if NUM_POINT_LIGHTS > 0\n([^#]*?)(#else\n([^#]*?))?#endif/g, "$3");
+ok(
+  /float snowL = [^;]*\* uLampNight/.test(person) && /float fromLamps = [^;]*\* uLampNight;/.test(person),
+  "neither the lamps nor the brighter shade reach people by day",
+);
+ok(
+  person.includes("uniform sampler2D uFloodMap") && !portrait.includes("uFloodMap") && !portrait.includes("uLampNight"),
+  "a portrait, which has no lamps, never asks for the lamp map",
+);
+
+const light = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+/** Level snow away from every lamp, as the renderer lights it. */
+const snowLight = () => (0.8 * (light(sky.hemi.color) * sky.hemi.intensity + light(sky.dir.color) * sky.dir.intensity * 0.42)) / Math.PI;
+for (const [name, cloud] of [
+  ["clear", 0],
+  ["cloudy", 0.48],
+]) {
+  const night = at(23, { cloud }, DECEMBER);
+  const dark = snowLight();
+  ok(dark > 1.6 * light(night.horizon) && dark > 2.5 * light(night.zenith), `snow stands out from the sky on a ${name} night`);
+  at(12.35, { cloud }, DECEMBER);
+  ok(dark < snowLight(), `a ${name} night is darker than a ${name} midwinter noon`);
+}
 
 process.exit(bad ? 1 : 0);

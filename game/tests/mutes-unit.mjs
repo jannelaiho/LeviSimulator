@@ -182,6 +182,7 @@ net.setMutedName("Watcher", true);
 }
 net.command("/mute Kind");
 ok(net.mutes.hasName("Kind"), "/mute with a name mutes");
+ok(!net.isMuted(77) && net.isMutedAs(77, "Kind") && !net.isMutedAs(77, "Other"), "a muted player who is away is known by name");
 net.command("/mute kind");
 ok(!net.mutes.hasName("Kind"), "and once more undoes it");
 net.command("/mute");

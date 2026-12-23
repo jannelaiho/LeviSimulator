@@ -6,7 +6,7 @@
 // covers: game/src/sim/carry.ts
 // covers: game/src/player/actions.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilNode, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, teleport, until, untilNode, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   async function player() {
@@ -56,19 +56,9 @@ try {
         p = window.__levi.state.player,
         d = Math.hypot(q.x - p.x, q.z - p.z);
       if (d <= 8) return { x: p.x, z: p.z };
-      const t = { x: q.x + ((p.x - q.x) * 6) / d, z: q.z + ((p.z - q.z) * 6) / d };
-      window.__levi.commands.push({ type: "teleport", ...t });
-      return t;
+      return { x: q.x + ((p.x - q.x) * 6) / d, z: q.z + ((p.z - q.z) * 6) / d };
     });
-    await until(
-      A,
-      (t) => {
-        const p = window.__levi.state.player;
-        return Math.hypot(p.x - t.x, p.z - t.z) < 0.5;
-      },
-      near0,
-      10000,
-    );
+    await teleport(A, near0, { timeout: 10000 });
     const no = await A.evaluate(() => {
       const S = window.__leviSocial.npc;
       S.force = 0.999;
@@ -85,8 +75,8 @@ try {
     const s = window.__levi.state.player;
     return { x: s.x, z: s.z };
   });
-  await A.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x, z }), sp);
-  await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x, z: z - 1.2 }), sp);
+  await teleport(A, sp);
+  await teleport(B, { x: sp.x, z: sp.z - 1.2 });
   await until(
     A,
     ({ x, z }) => {

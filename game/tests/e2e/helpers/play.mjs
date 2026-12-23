@@ -1,7 +1,7 @@
 // Plays the game as a person at the keyboard does, for play-test steps: `lib.play` in docs/agent-testing-run.md.
 // Every move is a key. Only the camera is turned by script, in place of the mouse, and a goal over 60 m away is first
 // brought near with a teleport (goNear) by everything but walk and ski.
-import { pressAction, simWait, sleep, until } from "../lib.mjs";
+import { pressAction, simWait, sleep, teleport, until } from "../lib.mjs";
 import { planRoute } from "./route.mjs";
 import { HILL } from "./sledhill.mjs";
 
@@ -226,9 +226,7 @@ export async function goNear(page, { x, z }) {
     [x, z],
   );
   if (!spot) throw new Error(`goNear: no free spot around ${x.toFixed(1)}, ${z.toFixed(1)}`);
-  await page.evaluate((to) => window.__levi.commands.push({ type: "teleport", ...to }), spot);
-  if (!(await until(page, (to) => Math.hypot(window.__levi.state.player.x - to.x, window.__levi.state.player.z - to.z) < 2, spot, 5000)))
-    throw new Error("goNear: the player did not move there");
+  await teleport(page, spot, { within: 2 });
   await simWait(page, 0.5);
 }
 
@@ -279,8 +277,12 @@ export async function standAt(page, kind, { near = null, tries = 5 } = {}) {
   );
   const tried = [];
   for (const { x, z, stand } of found.slice(0, tries)) {
-    await page.evaluate((to) => window.__levi.commands.push({ type: "teleport", x: to.x, z: to.z }), stand);
-    await until(page, (to) => Math.hypot(window.__levi.state.player.x - to.x, window.__levi.state.player.z - to.z) < 1, stand, 5000);
+    try {
+      await teleport(page, { x: stand.x, z: stand.z });
+    } catch (e) {
+      tried.push(e.message);
+      continue;
+    }
     await face(page, { x, z });
     if (await until(page, (id) => window.__leviAction().offered === id, thing.action, 4000)) return { x, z };
     const offered = await page.evaluate(() => window.__leviAction().offered ?? "nothing");
@@ -669,6 +671,13 @@ export async function drive(page, line, { top = 12, max = 240, cond = null } = {
   return follow(page, line, { top, push: top, max, cond, what: "drive" });
 }
 
+// a car that E could not take still offers itself, so the offer counts only beside the wanted one
+const besideCar = () => {
+  const { car } = window.__play;
+  const p = window.__levi.state.player;
+  return window.__leviAction().offered === "vehicle" && Math.hypot(p.x - car.x, p.z - car.z) < 4;
+};
+
 /**
  * Walks up to the nearest parked vehicle of a kind ("car", "van", "pickup", "snowmobile", "kicksled") and gets in with E.
  * `near` ({ x, z }) picks the one nearest to a point instead. The car keeps its snow; `clean` takes it off by script.
@@ -677,7 +686,8 @@ export async function drive(page, line, { top = 12, max = 240, cond = null } = {
 export async function takeCar(page, { kind = "car", near = null, clean = false } = {}) {
   await outdoors(page, "takeCar");
   const tried = [];
-  for (let i = 0; i < 4; i++) {
+  let why = null;
+  while (tried.length < 4) {
     const car = await page.evaluate(
       ([kind, near, tried]) => {
         const { state, drive } = window.__levi;
@@ -690,21 +700,23 @@ export async function takeCar(page, { kind = "car", near = null, clean = false }
       },
       [kind, near, tried],
     );
-    if (!car) throw new Error(`takeCar: no ${kind} left to take${tried.length ? ` (${tried.length} could not be reached)` : ""}`);
+    if (!car) break;
     tried.push(car.id);
-    const reach = () => page.evaluate(() => window.__leviAction().offered === "vehicle");
+    await page.evaluate((car) => {
+      window.__play.car = car;
+    }, car);
     try {
       const here = await place(page);
       if (Math.hypot(here.x - car.x, here.z - car.z) > 60) await goNear(page, car);
-      if (!(await reach())) await walk(page, car, { stop: 1, run: false, max: 60, cond: () => window.__leviAction().offered === "vehicle" });
+      if (!(await page.evaluate(besideCar))) await walk(page, car, { stop: 1, run: false, max: 60, cond: besideCar });
+      await face(page, car);
+      await pressAction(page, "vehicle");
+      if (!(await until(page, () => window.__levi.state.player.mode === "drive", null, 4000)))
+        throw new Error(`E did not put the player in the ${kind} at ${car.x.toFixed(1)}, ${car.z.toFixed(1)}`);
     } catch (e) {
-      if (i === 3) throw e;
+      why = e;
       continue;
     }
-    await face(page, car);
-    await pressAction(page, "vehicle");
-    if (!(await until(page, () => window.__levi.state.player.mode === "drive", null, 4000)))
-      throw new Error(`takeCar: E did not put the player in the ${kind} at ${car.x.toFixed(1)}, ${car.z.toFixed(1)}`);
     return page.evaluate((clean) => {
       const { vehicles, current } = window.__levi.state.drive;
       const v = vehicles.find((o) => o.id === current);
@@ -712,6 +724,7 @@ export async function takeCar(page, { kind = "car", near = null, clean = false }
       return { x: v.x, z: v.z, yaw: v.yaw, kind: v.kind, name: v.name };
     }, clean);
   }
+  throw new Error(why ? `takeCar: none of the ${tried.length} nearest could be taken; the last: ${why.message}` : `takeCar: no ${kind} left to take`);
 }
 
 /** Holds a key for some seconds of game time: E for the second offer, C to plant the skis. It does not check what came of it. */

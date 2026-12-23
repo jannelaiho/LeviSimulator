@@ -212,6 +212,15 @@ for (const b of logs)
   s.drive.vehicles[0].slip = 0;
   const turned = THREE.MathUtils.radToDeg(camera.getWorldDirection(look).angleTo(was));
   ok(turned > 0 && turned < 1, `a car that begins to slide turns the view little by little (${turned.toFixed(1)} degrees in the first frame)`);
+  s.drive.vehicles[0].slip = 0.9;
+  for (let i = 0; i < 60; i++) frame(1 + i / 60, 1 / 60);
+  Object.assign(drive, { wasDriving: false, camInit: false });
+  s.drive.vehicles[0].slip = 0;
+  frame(2, 1 / 60);
+  ok(
+    Math.abs(camera.position.x) < 0.01,
+    `after leaping out of a sliding car the next one starts with the camera straight behind (${camera.position.x.toFixed(2)} m aside)`,
+  );
 }
 
 let swayed = 0;

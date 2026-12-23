@@ -1389,11 +1389,13 @@ export class DriveSystem {
     const v = currentVehicle(s);
     const ride = !v && d.ride ? d.ride : null;
     const m = v ? this.models.get(v.id) : ride ? this.rideCam : this.taxi;
+    const begins = !this.wasDriving || this.boom.jumped(pos.x, pos.z);
+    if (begins) this.boom.snap();
     const slide = this.boom.slideTo(THREE.MathUtils.clamp((v?.slip ?? 0) * 0.5, -0.45, 0.45), dt);
     const yaw = v ? v.yaw + this.turnLag - slide : ride ? ride.yaw : (d.taxi?.yaw ?? p.yaw) + this.turnLag;
     const speed = v ? v.speed : ride ? ride.speed : (d.taxi?.speed ?? 0);
     if (!m) return false;
-    if (!this.wasDriving || this.boom.jumped(pos.x, pos.z)) {
+    if (begins) {
       this.wasDriving = true;
       this.camYaw = yaw;
       this.orbit = 0;

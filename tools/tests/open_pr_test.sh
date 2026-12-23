@@ -27,8 +27,8 @@ case "$*" in
   'api repos/{owner}/{repo} --jq '*) echo o/r ;;
   'api repos/o/r --jq .clone_url') echo "$REMOTE" ;;
   'api repos/o/r/issues/'*' --jq .number') echo 7 ;;
-  'api repos/o/r/pulls -f title='*) for a; do case $a in body=@*) cp "${a#body=@}" "$POSTED" ;; esac; done; echo created ;;
-  'api -X PATCH repos/o/r/pulls/5 '*) for a; do case $a in body=@*) cp "${a#body=@}" "$POSTED" ;; esac; done; echo updated ;;
+  'api repos/o/r/pulls -f title='*) for a; do case $a in body=@*) cp "${a#body=@}" "$POSTED" ;; esac; done; echo created; [ ! -f "$POSTED" ] || sed "${STORED:-}" "$POSTED" ;;
+  'api -X PATCH repos/o/r/pulls/5 '*) for a; do case $a in body=@*) cp "${a#body=@}" "$POSTED" ;; esac; done; echo updated; [ ! -f "$POSTED" ] || sed "${STORED:-}" "$POSTED" ;;
   'api --paginate --slurp repos/o/r/pulls?state=open&base=main&per_page=100')
     jq -n '[[{number: 6, title: "fix: other", head: {ref: "other", repo: {full_name: "o/r"}}, updated_at: (now | todate)},
       {number: 5, title: "mine", head: {ref: "feature", repo: {full_name: "o/r"}}, updated_at: (now | todate)}]]' ;;
@@ -347,6 +347,11 @@ finished >"$tmp/sheets"
 printf 'more\n' >>file.txt && g commit -qam 'fix: more text'
 run 0 --no-rebase --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
 silent 'the new description has both sheets'
+! grep -Fq 'does not show' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL an intact picture was called broken' >&2; exit 1; }
+for existing in "$EXISTING" ''; do
+  EXISTING=$existing STORED='/sheet-kunta/s/!\(.*\](\)\(.*\))/\1`` \2 ``)/' run 0 --no-rebase --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
+  [[ $(grep -c 'does not show' "$tmp/out") = 1 ]] && grep -Fq "GitHub: $(tail -n 1 "$tmp/sheets")" "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL a broken picture was not named' >&2; exit 1; }
+done
 printf 'more\n' >>file.txt && g commit -qam 'fix: more text'
 EXISTING=$(described) run 0 --no-rebase
 silent 'the open description has both sheets'

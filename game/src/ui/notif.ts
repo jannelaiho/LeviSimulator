@@ -60,6 +60,11 @@ html.touch .nt-ban.show{transform:translate(-50%,0)}
 .nt-ban.nt-alert{position:fixed;top:14px;left:50%;margin:0;width:min(420px,calc(100vw - 24px));max-width:none;min-height:0;padding:10px 14px 10px 12px;gap:12px;border-left-width:5px;
   transform:translate(-50%,-14px);z-index:71}
 .nt-ban.nt-alert.show{transform:translate(-50%,0)}
+/* the smallest phones: between the map and the Menu button, and beside a running clock (.clock-plate in style.css) */
+@media (max-width:620px){
+html.phone .nt-ban.nt-alert{left:calc(50% + 6px);width:calc(100vw - 220px)}
+html.phone:has(.clock-plate.on:not(.off)) .nt-ban.nt-alert{left:calc(50% - 47px);width:calc(100vw - 326px)}
+}
 .nt-alert .ic{width:34px;height:34px}
 .nt-alert .tx b{font:700 17px/1.15 var(--f-display);white-space:normal}
 .nt-alert .tx span.ln{font:500 13.5px/1.3 var(--f-body);margin-top:3px;opacity:.92}
@@ -224,6 +229,11 @@ export class Notifier {
     this.o.open(s.it.app, s.it.item);
   }
 
+  /** Messages on a touch screen sit below the banner, which grows when a clock starts beside it. */
+  private tellBottom(): void {
+    this.o.hudRoot.style.setProperty("--ban-b", `${this.ban.offsetTop + this.ban.offsetHeight}px`);
+  }
+
   private hide(): void {
     this.shown = null;
     this.ban.classList.remove("show");
@@ -266,6 +276,7 @@ export class Notifier {
     }
     if ((this.t += dt) < 0.25) return;
     this.t = 0;
+    if (this.shown && document.documentElement.classList.contains("touch")) this.tellBottom();
     if (this.listed.size && !document.querySelector(".nt-list")) {
       for (let i = this.items.length - 1; i >= 0; i--) {
         if (!this.listed.has(this.items[i].id)) continue;
@@ -328,7 +339,7 @@ export class Notifier {
     // on touch it sits over the touch controls' top row (the menu button): any tap on it must open it
     const tl = this.o.hudRoot.querySelector(".hud-tl");
     (touch || alert ? document.body : (tl ?? this.o.hudRoot)).append(this.ban);
-    if (touch) this.o.hudRoot.style.setProperty("--ban-b", `${this.ban.offsetTop + this.ban.offsetHeight}px`);
+    if (touch) this.tellBottom();
     requestAnimationFrame(() => this.ban.classList.add("show"));
     this.shown = { it, until: now + (alert ? ALERT_MS : BANNER_MS) };
     this.log.push(alert ? `${alert.title}: ${it.text}` : it.text);

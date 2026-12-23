@@ -18,7 +18,8 @@ is refused while one is going.
 
 The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; when it is still running there, its answer is
 read after the browser tests; --force runs it here) and the affected E2E tests plus smoke once for the pull request.
-Between them it compiles every art style's shaders in a browser, when a changed file can affect them (game/tests/e2e/art-shaders.mjs, about 40 seconds).
+Between them it compiles every art style's shaders in a browser, when a changed file can affect them (game/tests/e2e/art-shaders.mjs, about 40 seconds),
+and counts what the game draws, holds and downloads, when a changed file can make it heavier (game/tests/e2e/weight.mjs, about 1 minute).
 A change with no file under game/ runs only formatting, lint and the tools tests, and no E2E test.
 --fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke. When a rebase left REVIEWED_SHA
   outside the history, the commit on the branch with the same patch stands in for it; with none, the run stops.
@@ -332,6 +333,7 @@ unit_state='did not run'
 e2e_state='did not run'
 retried=
 untested=
+overweight=
 
 summary() {
   say ''
@@ -341,6 +343,7 @@ summary() {
   say "E2E ($recorded_selection): $e2e_state"
   [ -z "$retried" ] || say "passed on retry: $retried"
   [ -z "$untested" ] || say "NOT TESTED (skipped): $untested"
+  [ -z "$overweight" ] || say "OVER A WEIGHT LIMIT (not held against this change; see docs/agent-testing.md): $overweight"
   say "record: $record_note"
   [ -z "$log" ] || say "full log: $log"
   say "$1"
@@ -400,6 +403,17 @@ fi
 say 'test:pr: art style shaders'
 if ! (cd "$root/game" && node tests/e2e/art-shaders.mjs --since "$base"); then
   summary 'test:pr: art style shaders FAILED (see above)'
+  exit 1
+fi
+
+say 'test:pr: weight of the game (draw calls, triangles, new objects, memory, download)'
+weight_rc=0
+not_mine=$(mktemp)
+(cd "$root/game" && node tests/e2e/weight.mjs --since "$base" --not-mine "$not_mine") || weight_rc=$?
+overweight=$(paste -s -d'|' "$not_mine" | sed 's/|/ | /g')
+rm -f "$not_mine"
+if [ "$weight_rc" != 0 ]; then
+  summary 'test:pr: weight of the game FAILED (see above)'
   exit 1
 fi
 

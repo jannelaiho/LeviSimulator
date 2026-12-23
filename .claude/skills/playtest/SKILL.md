@@ -1,0 +1,59 @@
+---
+name: playtest
+description: Play the newest main as a person on an iPhone would, in Safari's engine with real touches and both art styles, and file what is wrong, ugly, slow or confusing. Use for the daily play-test or when asked to play the game and judge it.
+---
+
+# Play-testing the game
+
+The point is to find what a player would be annoyed by, not to prove that things work. Fix nothing: file it.
+
+## 1. Know what changed
+
+`tools/playtest-list.sh --since <a day ago>` lists what nobody tried in the pull requests merged since. Read the open
+issues and pull requests too, so that nothing is filed twice.
+
+## 2. Start the round
+
+From the repository root, on the newest `main` (the build and the five parts take about twenty minutes):
+
+```sh
+D=$(mktemp -d) && ln -s "$PWD"/game/tests/e2e/playtest/*.mjs "$D" && echo "$D"
+setsid nohup tools/run-e2e.sh --players 2 --webkit --gfx full --as "phone+painted,phone+kunta" \
+  --query "&notices&scoretest" --steps "$D" --out "$D/out" > "$D/run.log" 2>&1 &
+```
+
+| Part | Plays | Gives |
+|---|---|---|
+| `1-arrival` | a new player: title, opening film, airport, bus, hotel | pictures, a film |
+| `2-first-run` | both styles: ski rental, chairlift, first run | pictures, films, frame times |
+| `3-street` | both styles: cars passing, sound off and on, a car round a house, a bar twice | recordings, films, longest frame |
+| `4-friends` | an invitation refused and one accepted | pictures, what each player reads |
+| `5-mixed` | eight minutes of everything | script time and memory, part by part |
+
+Each result lands in `$D/NAME.out`, films and recordings in `$D/out/playtest`, pictures in `$D/out/shots`. A part that
+breaks off says `failed` and keeps what it had. A changed helper needs a new run, a changed step file does not. For a special
+day add `--clock 2026-12-31T21:50:00Z`.
+
+## 3. Look and listen
+
+- Open every film and picture. A step that passes says nothing about how it looks.
+- Judge movement from films, never from a single picture. `clicks` in a recording should be 0, and `loudness` (dB for
+  every quarter of a second) should rise and fall without holes.
+- A frame over 50 ms in the cloud is a hint, not a fault: compare it with the same step before a change.
+- Numbers of shapes and pictures should level off after the first round of `5-mixed`.
+
+## 4. Play freely
+
+Then play for half an hour with step files of your own in the same folder. Go where the changes were, and somewhere no
+play-test went before. `await lib.thumbs(A)` gives the thumbs (docs/agent-testing-run.md). Write down everything that
+feels wrong, however small. Two traps that look like faults: something your own script did to the save, and a goal reached
+by teleport.
+
+## 5. File and report
+
+- One issue for each real fault with a picture or film (`tools/pr-assets.sh`), a `## Spec` and a priority; the small ones
+  may share one. Confirm each a second time first, and find its cause in the code when that takes minutes.
+- Report the most annoying first, then what was played and found good, then what was not tried.
+- Only a real phone shows heat, battery, how touch feels, its speaker, its memory limit and its graphics speed. Say so.
+
+Stop the run with `touch "$D/stop"`: it holds the machine's only runner slot.

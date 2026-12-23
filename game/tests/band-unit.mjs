@@ -131,12 +131,13 @@ life.active = [];
 life.update(61, 0, 130, 0);
 ok(!band.guitar.guitar.group.visible, "and leaves the stage with them");
 
-for (const [id, name] of [
+for (const [id, name, kind] of [
   ["v3", "Hullu Porsas"],
   ["v18", "Taiga"],
   ["v34", "Hissi"],
+  ["v22", "Tuikku", "restaurant"],
 ]) {
-  const club = M.makeLayout({ id, kind: "club", name, area: 0 });
+  const club = M.makeLayout({ id, kind: kind ?? "club", name, area: 0 });
   const inside = new M.InteriorLife();
   inside.setLayout(club);
   inside.setHour(23.5);
@@ -154,6 +155,12 @@ for (const [id, name] of [
     }
   });
   ok(near < 0.16 && low > 0, `${name}: the DJ's hands are on the decks (${cm(near)} cm, ${cm(low)} over)`);
+  const { spot } = dj;
+  const floor = club.points.find((p) => p.kind === "dance");
+  const toDecks = { x: -Math.sin(spot.yaw), z: -Math.cos(spot.yaw) };
+  ok((floor.x - spot.x) * toDecks.x + (floor.z - spot.z) * toDecks.z > spot.deck.ahead, `${name}: the DJ faces the dance floor`);
+  const booth = club.props.find((p) => p.t === "djBooth");
+  if (booth) ok(Math.cos((booth.yaw ?? 0) + Math.PI - spot.yaw) > 0.99, `${name}: the front of the booth faces where the DJ looks`);
 }
 
 console.log(bad ? `band: ${bad} FAILED` : "band: ok");

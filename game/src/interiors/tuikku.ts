@@ -229,9 +229,9 @@ function barAndDj(c: TuikkuLayoutCtx): void {
   l.spot(W / 2 - 1.1, bz0 + 1.0, H_PI, "staff", 0.45, "bartender", { outfit: "staff" });
   l.light(4.8, 3.0, 1.6, "#ffb870", 7, 15);
   const dj = -0.6;
-  l.prop("djBooth", dj, D / 2 - 1.1, { w: 3.0, d: 1.6 });
+  l.prop("djBooth", dj, D / 2 - 1.1, { w: 3.0, d: 1.6, yaw: PI });
   l.solid(dj, D / 2 - 1.0, 3.0, 1.6);
-  l.spot(dj, D / 2 - 1.2, PI, "dj", 0.25, "après-ski DJ", { y: 0.5, deck: { ahead: 0.5, up: 1.03 }, outfit: "street" });
+  l.spot(dj, D / 2 - 0.9, FACE.north, "dj", 0.25, "après-ski DJ", { y: 0.5, deck: { ahead: 0.6, up: 1.03 }, outfit: "street" });
   l.point("dj", dj, D / 2 - 2.4, 1.0, "Request a song");
   l.point("dance", dj, D / 2 - 3.6, 1.6, "Dance in ski boots");
   for (let k = 0; k < 8; k++)

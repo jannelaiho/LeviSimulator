@@ -64,7 +64,7 @@ const PROP_TOASTS = [
   "The town's maintenance crew just got overtime.",
 ];
 const FLATTENED = [
-  "You fly. You land. Lapland is very soft and very cold.",
+  "You fly. You land. The snow is very soft and very cold.",
   "Over the bonnet into a snowbank. The judges give it a 6.",
   "You're on the bonnet, then you're not. Mostly bruised pride.",
 ];

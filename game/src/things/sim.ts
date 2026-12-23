@@ -132,11 +132,7 @@ const SINGE = [
   "Your eyebrows are now 20% shorter and 100% more interesting.",
   "Your jacket is steaming like a reindeer stew. A little back, maybe.",
 ];
-const WARM = [
-  "Feeling comes back to your fingers. They are not happy about it.",
-  "Your toes send a thank-you card.",
-  "Strangers nod. This is the most social a Finn gets.",
-];
+const WARM = ["Feeling comes back to your fingers. They are not happy about it.", "Your toes send a thank-you card."];
 const DRY = "Your jeans unfreeze with a sad crackle. Dry-ish!";
 
 export function tickThings(s: SimState, w: SimWorld, dt: number): void {
@@ -202,12 +198,7 @@ export function tickThings(s: SimState, w: SimWorld, dt: number): void {
   } else T.close = Math.max(0, T.close - dt * 2);
 }
 
-const RECEIPT = [
-  '"Have you considered NOT buying the €19 burger?"',
-  '"Lapland thanks you for your contribution."',
-  "Most of it is fees.",
-  '"Glögi is not an investment."',
-];
+const RECEIPT = ['"Have you considered NOT buying the €19 burger?"', "Most of it is fees.", '"Glögi is not an investment."'];
 
 function atmDay(s: SimState): { a: AtmState; d: number } {
   return { a: thingsOf(s).atm, d: day(s) };
@@ -258,7 +249,7 @@ export function atmPick(s: SimState, id: string, name = "Rahaa"): boolean {
       a.bank -= amt;
       a.wdDay = d;
       st.money += amt - ATM.FEE;
-      toast(s, `€${amt} out. (€${ATM.FEE} fee, because Lapland.)${paid ? ` €${paid} went to the overdraft.` : ""} Account: €${Math.round(a.bank)}.`, "good");
+      toast(s, `€${amt} out. (€${ATM.FEE} fee.)${paid ? ` €${paid} went to the overdraft.` : ""} Account: €${Math.round(a.bank)}.`, "good");
       return true;
     }
     case "atm:repay": {
@@ -384,7 +375,7 @@ export function vendThump(s: SimState, machine: string): string | null {
 
 const JUNK = [
   'A letter for "The Current Resident". You are not the current resident.',
-  "A seed catalogue. In Lapland. Optimism.",
+  "A seed catalogue. Optimism.",
   'A postcard from Tenerife: "Wish you were here. It\'s +24." Cruel.',
   "An electricity bill. You put it back very, very gently.",
   "Empty, except for a single, frozen ladybird.",
@@ -411,7 +402,7 @@ export function outhouseUse(s: SimState, id: string): void {
   toast(
     s,
     b > 30
-      ? pick(s, ["The seat is as cold as the air. Relief, though.", "Styrofoam seat, frozen solid. Lapland luxury."])
+      ? pick(s, ["The seat is as cold as the air. Relief, though.", "Styrofoam seat, frozen solid."])
       : pick(s, ["At least it's out of the wind. Very peaceful. Very cold.", "Someone has left a gossip magazine from 1997. You read about a royal wedding."]),
     b > 30 ? "good" : "info",
   );

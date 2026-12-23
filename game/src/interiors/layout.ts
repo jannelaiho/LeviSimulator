@@ -638,7 +638,7 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
     inp.id,
     inp.name,
     cafe
-      ? "A Finn is silently reading a newspaper."
+      ? "Someone has been on the same newspaper page since ten."
       : inp.style === "seafood"
         ? "Three king crabs in the tank are judging your choices."
         : inp.style === "asian"

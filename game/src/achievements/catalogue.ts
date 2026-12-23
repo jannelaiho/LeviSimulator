@@ -199,7 +199,7 @@ const DEFS: AchDef[] = [
   {
     id: "xc_km",
     group: "Cross-country",
-    name: "Sisu Mileage",
+    name: "The Long Way Round",
     desc: "Cover {n} on cross-country skis. Nobody is watching.",
     m: "km_xc",
     n: [3000, 15000, 50000],
@@ -255,7 +255,7 @@ const DEFS: AchDef[] = [
     id: "contest",
     group: "Après-ski",
     name: "Honorary Local",
-    desc: "Win a drinking contest against a Finn.",
+    desc: "Win a drinking contest against a local.",
     m: "party:contest",
     n: [1],
     pts: [25],

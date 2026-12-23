@@ -105,14 +105,7 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
       noteHand(s, "drink", "beer");
       P.cheerSeq++;
       countDrink(s, true, v?.id ?? null, v?.name);
-      return say(
-        pick(s, [
-          "The whole bar shouts KIPPIS! You have 14 new best friends.",
-          "A Finn smiles. Visibly. Historians will write about this.",
-          "KIPPIS! Someone starts a conga line. It's you.",
-        ]),
-        "good",
-      );
+      return say(pick(s, ["The whole bar shouts KIPPIS! You have 14 new best friends.", "KIPPIS! Someone starts a conga line. It's you."]), "good");
     }
     case "slots": {
       if (st.money < 1) return say("No euro. The slot machine waits. It has all night.", "bad");
@@ -252,7 +245,7 @@ export function tickParty(s: SimState, w: SimWorld, dt: number): void {
       st.money += 40;
       st.fun += 15;
       contestToast(s, `Round ${c.round}: ${c.opp} slides off the stool, still holding the glass upright. YOU WIN €40!`, "good");
-      award(s, "contest", "Drank a Finn under the table", 10);
+      award(s, "contest", "Drank a local under the table", 10);
     } else if (youOut) {
       P.contest = null;
       st.fun += 6;

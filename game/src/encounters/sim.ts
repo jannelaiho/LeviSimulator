@@ -19,13 +19,9 @@ const DIRECTIONS = ['"That way? Kiitos! You\'re a lifesaver."', '"Past the shop 
 const DIRECTIONS_TIP = ['"Here, two euros. For the karma."', '"Kiitos! Buy yourself a coffee."'];
 const DIRECTIONS_TIPSY = ['"Into the forest. Are you sure?" You are very sure.', '"Up the fell? It\'s a bar, not a lift."'];
 const COIN_WIN = ['"Kruuna! Ugh. Fine, here\'s your fiver."', '"Klaava again?! Take it."'];
-const COIN_LOSE = ['"Kruuna! Lapland giveth, Lapland taketh."', '"Ha! Klaava. Pay up." You pay up.'];
+const COIN_LOSE = ['"Kruuna! That\'s my fiver."', '"Ha! Klaava. Pay up." You pay up.'];
 const COIN_BROKE = ['"No fiver? Then no bet."', '"Broke? Same. We\'re both broke."'];
-const FLASK = [
-  "Salmiakki kossu. It tastes like a liquorice tyre on fire.",
-  '"Good, eh? My uncle makes it." You can feel your eyebrows.',
-  '"That\'s the Lapland handshake."',
-];
+const FLASK = ["Salmiakki kossu. It tastes like a liquorice tyre on fire.", '"Good, eh? My uncle makes it." You can feel your eyebrows.'];
 const SURVEY = [
   '"From one to ten?" You say nine and point at the wind.',
   '"How did you hear about Levi?" You say a reindeer told you.',

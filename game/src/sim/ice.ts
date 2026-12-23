@@ -167,7 +167,7 @@ function swim(s: SimState, sw: SwimState, inp: SimInput, w: SimWorld, dt: number
       s,
       pick(s, [
         "Alternate A / D to claw at the ice edge.",
-        "Every Finn has ice claws round their neck. You have a lanyard from the bar.",
+        "Ice claws would help now. You have a lanyard from the bar.",
         "Get flat, claw forward. A / D, A / D!",
       ]),
       "bad",

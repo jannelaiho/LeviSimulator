@@ -48,8 +48,9 @@ export function airportLayout(): InteriorLayout {
 
   l.prop("carousel", BELT.x, BELT.z, { w: BELT.w, d: BELT.d });
   l.solid(BELT.x, BELT.z, BELT.w + 0.2, BELT.d + 0.2);
-  l.prop("chute", BELT.x, (BELT.z - BELT.d / 2 + -D / 2) / 2, { w: 1.5, d: -D / 2 - (BELT.z - BELT.d / 2) });
-  l.solid(BELT.x, (BELT.z - BELT.d / 2 + -D / 2) / 2, 1.7, -D / 2 - (BELT.z - BELT.d / 2));
+  const chute = BELT.z - BELT.d / 2 + D / 2;
+  l.prop("chute", BELT.x, (chute - D) / 2, { w: 1.5, d: chute });
+  l.solid(BELT.x, (chute - D) / 2, 1.7, chute);
   l.prop("sign", BELT.x + 1.4, -D / 2 + WALL, { yaw: PI, y: 2.2, w: 1.2, h: 0.5, s: "1", c: "#1a1f26", c2: "#ffd23a" });
 
   l.prop("arrivalsBoard", -W / 2 + WALL, -2.5, { yaw: FACE.west, y: 1.7, w: 2.8, h: 1.4 });

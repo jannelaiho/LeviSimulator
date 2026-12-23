@@ -304,7 +304,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       b.box(0, y, z + sgn * 0.04, W - 0.2, 0.05, 0.05, ca, "glow");
       b.box(0, y + 0.22, z + sgn * 0.04, W - 0.2, 0.05, 0.05, cb, "glow");
       for (let x = -W / 2; x < W / 2 - 0.01; x += 0.3)
-        b.box(x + 0.15, 0, z + sgn * 0.02, 0.3, 0.5, 0.02, Math.round((x + W / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
+        b.box(x + 0.15, 0, z + sgn * 0.0185, 0.3, 0.5, 0.02, Math.round((x + W / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
     }
     for (const [x, sgn] of [
       [-W / 2, 1],
@@ -313,7 +313,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       b.box(x + sgn * 0.04, y, 0, 0.05, 0.05, D - 0.2, ca, "glow");
       b.box(x + sgn * 0.04, y + 0.22, 0, 0.05, 0.05, D - 0.2, cb, "glow");
       for (let z = -D / 2; z < D / 2 - 0.01; z += 0.3)
-        b.box(x + sgn * 0.02, 0, z + 0.15, 0.02, 0.5, 0.3, Math.round((z + D / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
+        b.box(x + sgn * 0.0185, 0, z + 0.15, 0.02, 0.5, 0.3, Math.round((z + D / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
     }
   },
   pigNeon(c, p) {
@@ -462,9 +462,9 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     }
     for (let x = -w / 2; x < w / 2 - 0.1; x += w / 3)
       b.boxC(p.x + x + w / 6, h / 2, p.z + d / 2, Math.hypot(w / 3, h) * 0.98, 0.05, 0.05, pipe, "solid", 0, 0, Math.atan2(h, w / 3));
-    b.box(p.x, h - 0.05, p.z, w, 0.08, d, "#3a2c20");
+    b.box(p.x, h - 0.04, p.z, w, 0.07, d, "#3a2c20");
     b.box(p.x, h + 1.05, p.z + d / 2, w, 0.05, 0.05, pipe);
-    b.box(p.x, 0, p.z + d / 2 + 0.02, w, h - 0.05, 0.02, "#111", "solid");
+    b.box(p.x, 0, p.z + d / 2 + 0.01, w, h - 0.05, 0.02, "#111", "solid");
     b.box(p.x, h * 0.45, p.z + d / 2 + 0.04, 2.6, 0.32, 0.01, "#ff2a2a", "glow");
     b.box(p.x, h, p.z + 0.4, 2.8, 0.95, 0.75, "#151517");
     for (const x of [-1.0, -0.45, 0.45, 1.0]) {
@@ -673,8 +673,8 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     for (let z = -d / 2; z <= d / 2 + 1e-3; z += d / 6) b.box(p.x, y - 0.02, p.z + z, w, 0.02, 0.03, "#c9a23a");
     for (let i = 0; i < 14; i++)
       b.sphere(p.x + (Math.random() - 0.5) * w * 0.9, y - 0.01, p.z + (Math.random() - 0.5) * d * 0.9, 0.025, i % 3 ? "#ffd27a" : "#ffffff", 4, "glow");
-    b.box(p.x, y, p.z, w + 0.2, 0.1, d + 0.2, "#0a0a0c");
-    for (const s of [-1, 1]) b.box(p.x + (s * w) / 2, y, p.z, 0.05, 0.08, d, "#ffd27a", "glow");
+    b.box(p.x, y + 0.01, p.z, w + 0.2, 0.1, d + 0.2, "#0a0a0c");
+    for (const s of [-1, 1]) b.box(p.x + (s * w) / 2, y - 0.005, p.z, 0.05, 0.08, d, "#ffd27a", "glow");
   },
   velvetRope(c, p) {
     const b = c.b;
@@ -723,7 +723,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     b.box(0, 2.53, 0, 1.6, 0.1, 0.9, "#c0c4c8");
     b.box(0, 2.6, 0, 0.12, 1.4, 0.12, "#8a8c90");
     b.box(0, 0.35, -0.75, 2.6, 0.9, 0.08, col);
-    b.box(0, 1.2, -0.76, 2.4, 0.05, 0.02, "#ffd23a", "glow");
     b.box(-0.9, 0.55, -0.8, 0.5, 0.25, 0.02, "#ffffff");
     b.box(-0.9, 0.6, -0.82, 0.3, 0.12, 0.01, "#111");
     b.box(0, 1.25, -0.55, 1.7, 0.06, 0.4, "#1a1a1a");

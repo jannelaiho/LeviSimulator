@@ -20,6 +20,7 @@ import { drawShelf } from "../fishnet/models";
 type Rect = Pick<Room, "x0" | "x1" | "z0" | "z1">;
 const WALL_T = 0.12;
 const LINING_T = 0.02;
+const POST_W = 0.08;
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
 import { PANEL, LOG_COURSE, type Finish } from "./surfaces";
 import type { BuiltInterior, SwingDoor } from "./buildTypes";
@@ -135,7 +136,9 @@ function shell(c: Ctx, rm: Room): void {
   if (built.ceil === "panels")
     b.as({ surface: "wood", grain: 2 }, () => strips(ox0, ox1, (x, sw) => b.box(x, h, (oz0 + oz1) / 2, sw, 0.1, oz1 - oz0, rm.ceil)));
   else b.as({ surface: "plaster" }, () => slab(h, 0.1, rm.ceil));
-  if (logs) for (let x = x0 + 1.2; x < x1 - 0.5; x += 1.8) b.box(x, h - 0.22, cz, 0.2, 0.22, d, shade(rm.ceil, 0.75));
+  const bz0 = Math.max(z0, oz0),
+    bz1 = Math.min(z1, oz1);
+  if (logs) for (let x = x0 + 1.2; x < x1 - 0.5; x += 1.8) b.box(x, h - 0.22, (bz0 + bz1) / 2, 0.2, 0.22, bz1 - bz0, shade(rm.ceil, 0.75));
 
   const edges: { axis: "x" | "z"; at: number; a: number; bnd: number; out: number }[] = [
     { axis: "x", at: z0, a: ox0, bnd: ox1, out: -1 },
@@ -197,9 +200,9 @@ function shell(c: Ctx, rm: Room): void {
       const fr = logs ? shade(rm.wall, 0.55) : "#5a4a3a";
       const fd = WALL_T + 0.06;
       const off = e.at + (e.out * WALL_T) / 2;
-      const post = (s: number) => (e.axis === "x" ? b.box(s, o.y0, off, 0.08, o.y1 - o.y0, fd, fr) : b.box(off, o.y0, s, fd, o.y1 - o.y0, 0.08, fr));
-      post(g0 + 0.04);
-      post(g1 - 0.04);
+      const post = (s: number) => (e.axis === "x" ? b.box(s, o.y0, off, POST_W, o.y1 - o.y0, fd, fr) : b.box(off, o.y0, s, fd, o.y1 - o.y0, POST_W, fr));
+      post(g0 + POST_W / 2);
+      post(g1 - POST_W / 2);
       if (e.axis === "x") b.box(oc, o.y1 - 0.02, off, o.w, 0.1, fd, fr);
       else b.box(off, o.y1 - 0.02, oc, fd, 0.1, o.w, fr);
       if (!o.walk) {
@@ -209,7 +212,7 @@ function shell(c: Ctx, rm: Room): void {
       if (o.walk && o.color && !o.swing && rm === roomOwning(c.lay, o)) {
         if (o.exit) {
           for (const s of [-1, 1]) {
-            const lw = o.w / 2 - 0.04;
+            const lw = o.w / 2 - 0.01 - POST_W;
             const lx = oc + s * (lw / 2 + 0.01);
             if (e.axis === "x") {
               b.box(lx, 0.01, e.at, lw, 2.1, 0.06, o.color);
@@ -418,7 +421,7 @@ const PROPS: Record<string, PropFn> = {
     const w = p.w ?? 3;
     const backlight = p.c ?? "#5e3614";
     b.push(p.x, 0, p.z, p.yaw);
-    b.box(0, 0, 0, w, 0.95, 0.45, shade(p.c2 ?? "#3b2414", 1.2));
+    b.box(0, 0, -0.005, w, 0.95, 0.44, shade(p.c2 ?? "#3b2414", 1.2));
     b.box(0, 1.22, 0.18, w, 1.3, 0.04, shade(p.c2 ?? "#3b2414", 0.8));
     for (const y of [1.25, 1.65, 2.05]) {
       b.box(0, y + 0.04, 0.155, w - 0.06, 0.36, 0.01, backlight, "glow");
@@ -1371,8 +1374,8 @@ const PROPS: Record<string, PropFn> = {
     b.box(0, 0, 0.25, w, 2.1, 0.3, "#e8ecec");
     b.box(0, 0.12, 0.05, w - 0.06, 1.9, 0.1, "#2a3036");
     for (const sx of [-1, 1]) b.box(sx * (w / 2 - 0.03), 0, -0.15, 0.06, 2.1, 0.5, "#e8ecec");
-    b.box(0, 0, -0.15, w, 0.12, 0.5, "#d0d4d4");
-    b.box(0, 2.02, -0.15, w, 0.08, 0.5, "#d0d4d4");
+    b.box(0, 0, -0.15, w - 0.12, 0.12, 0.5, "#d0d4d4");
+    b.box(0, 2.02, -0.15, w - 0.12, 0.08, 0.5, "#d0d4d4");
     b.box(0, 1.98, -0.4, w - 0.1, 0.1, 0.02, "#ffffff", "glow");
     for (let x = -w / 2 + 0.6; x < w / 2 - 0.3; x += 1.0) {
       b.box(x, 0.15, -0.38, 0.92, 1.8, 0.02, "#d8f0ff", "glass");
@@ -1598,7 +1601,7 @@ const VENUE_PROPS: Record<string, PropFn> = {
     b.box(0, 1.15, -0.16, 0.48, 0.34, 0.02, "#ffd23a", "glow");
     for (let i = 0; i < 3; i++) b.box(-0.15 + i * 0.15, 1.2, -0.175, 0.1, 0.22, 0.01, c.r.pick(["#e8412c", "#3ac46a", "#2fb3e8"]), "glow");
     b.box(0, 1.6, 0.05, 0.62, 0.12, 0.42, "#e8412c", "glow");
-    b.box(0, 0.95, -0.22, 0.5, 0.05, 0.1, "#c0c4c8");
+    b.box(0, 0.955, -0.22, 0.5, 0.05, 0.1, "#c0c4c8");
     b.cyl(0.33, 1.05, 0, 0.02, 0.35, "#c0c4c8", 6);
     b.sphere(0.33, 1.42, 0, 0.045, "#e8412c", 6);
     b.pop();

@@ -518,7 +518,7 @@ export class Phone {
       const bat = this.el.querySelector(".bat");
       if (bat) bat.textContent = String(Math.round(wx.battery));
       if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside") {
-        this.o.toast("Your phone died. −30 °C ate the battery. Warm it up indoors (in a bar, ideally).", "bad");
+        this.o.toast("Your phone died. The cold ate the battery. Warm it up indoors (in a bar, ideally).", "bad");
         return this.close();
       }
       this.render(false);

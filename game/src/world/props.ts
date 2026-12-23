@@ -52,6 +52,7 @@ import { applyFlagCloth, clothQuad, flagDepthMaterial, hookFlagMesh } from "../r
 import { registerPoleFlag, setFlagSimMaterial } from "../render/flagSim";
 import { BUDGET } from "../render/budget";
 import { SM_BOARD_H, SM_H, SM_PIN, SM_W, drawSlopeMapSliced, slopeMapTexture, slopeMapView, type SlopeMapView } from "./slopeMap";
+import { onPrefs, prefs } from "../ui/prefs";
 import { LOW_END } from "../ui/device";
 import { addThinPole, thinPoles } from "./thinSolids";
 import { addSeat } from "./seats";
@@ -1447,11 +1448,23 @@ export class Props {
   }
   drawSlopeMap(forestDensity: (x: number, z: number) => number): void {
     const xc = xcNet(this.f).trails;
-    drawSlopeMapSliced(this.sm.canvas, { hf: this.hf, f: this.f, view: this.smView, forest: forestDensity, xc, scale: LOW_END ? 0.5 : 1 }, (ms) => {
-      this.sm.texture.needsUpdate = true;
-      (window as { __slopeMap?: unknown }).__slopeMap = { canvas: this.sm.canvas, boards: this.slopeMaps, ms };
-      console.info("[world] slope map board texture", Math.round(ms), "ms main-thread work (time-sliced)");
-    });
+    let drawn = prefs.shapes;
+    let busy = false;
+    const draw = () => {
+      if (busy) return;
+      busy = true;
+      drawn = prefs.shapes;
+      const inp = { hf: this.hf, f: this.f, view: this.smView, forest: forestDensity, xc, scale: LOW_END ? 0.5 : 1, shapes: drawn };
+      drawSlopeMapSliced(this.sm.canvas, inp, (ms) => {
+        busy = false;
+        this.sm.texture.needsUpdate = true;
+        (window as { __slopeMap?: unknown }).__slopeMap = { canvas: this.sm.canvas, boards: this.slopeMaps, ms };
+        console.info("[world] slope map board texture", Math.round(ms), "ms main-thread work (time-sliced)");
+        if (drawn !== prefs.shapes) draw();
+      });
+    };
+    draw();
+    onPrefs(() => drawn !== prefs.shapes && draw());
   }
   get slopeMapCanvas(): HTMLCanvasElement {
     return this.sm.canvas;

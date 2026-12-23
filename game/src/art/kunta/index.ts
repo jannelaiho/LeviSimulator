@@ -65,6 +65,7 @@ export default {
     logs: mark("KUNTA_WALL", "1.25"),
     roofs: mark("KUNTA_FIT", "1.0"),
     fittings: mark("KUNTA_FIT", "1.0"),
+    scenery: mark("KUNTA_SCENERY"),
     signHalo: hide,
     ...groundMaterials,
     body: drawBody,

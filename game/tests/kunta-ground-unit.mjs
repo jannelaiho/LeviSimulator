@@ -50,6 +50,11 @@ const shaders = {
     sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n${markerLine}`);
   }),
 };
+{
+  const m = new THREE.MeshLambertMaterial();
+  kunta.materials.scenery(m);
+  ok("KUNTA_SCENERY" in m.defines, "scenery: a snow heap under a lamp is told that the light is not its own");
+}
 for (const [slot, sh] of Object.entries(shaders))
   for (const name of ["vec3 kuntaBase", "float kuntaDash"]) ok(sh.fragmentShader.split(name).length === 2, `${slot}: hands the strip one "${name}"`);
 ok(/transformed\.xz \*= max\(/.test(shaders.pisteMarkers.vertexShader), "run markers never get too thin to see");

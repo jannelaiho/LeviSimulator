@@ -49,7 +49,7 @@ export class Claims {
     return true;
   }
 
-  /** settled: the sender has already been paid, which beats any claim still on hold, whoever has the lower id */
+  /** settled: the sender has already won, which beats any claim still on hold, whoever has the lower id */
   heard(day: number, id: number, self: number, settled = false): boolean {
     if (id === self) return false;
     const at = this.winner.get(day);

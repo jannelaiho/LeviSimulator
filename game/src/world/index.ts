@@ -49,6 +49,8 @@ import { place } from "../place";
 import { type PlumeLight, Plumes } from "./plumes";
 import { Snowfall } from "./snowfall";
 import { type Amount, download, Tally } from "./download";
+import { fetchHeights } from "./fetchHeights";
+import { PACKED_HEIGHTS } from "./packedHeights";
 import { imagePixels, loadImage } from "./util";
 import { TOUCH } from "../ui/device";
 import { BUDGET } from "../render/budget";
@@ -146,10 +148,10 @@ async function loadBytesAsImage(bytes: ArrayBuffer, type: string): Promise<HTMLI
 
 async function fetchWorldAssets(amount?: Amount) {
   const [meta, asked] = [fetchJson<WorldMeta>("meta.json"), fetchJson<WorldFeatures>("features.json")];
-  const { heightFile, terrainTexture, forestMask } = await meta;
-  const tally = new Tally(3, amount);
+  const { terrainTexture, forestMask } = await meta;
+  const tally = new Tally(PACKED_HEIGHTS ? 2 : 3, amount);
   const [heightBuf, terrainImg, forestBuf, features] = await Promise.all([
-    download(BASE + heightFile, tally),
+    meta.then((m) => fetchHeights(PACKED_HEIGHTS, BASE + m.heightFile, m.heightGrid, tally)),
     download(BASE + terrainTexture, tally).then((bytes) => loadBytesAsImage(bytes, "image/jpeg")),
     download(BASE + forestMask, tally),
     asked,

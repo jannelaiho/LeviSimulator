@@ -234,7 +234,6 @@ export class Daily {
 
   private onToast(text: string): void {
     if (!this.playingNow()) return;
-    this.engine.toast(text);
     const metres = metresRidden(text);
     if (metres !== null) this.engine.max("deer_m", metres);
     if (THROWN.includes(text)) this.engine.add("deer_thrown", 1);

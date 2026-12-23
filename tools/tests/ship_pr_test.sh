@@ -20,6 +20,8 @@ lost() { [ "${LOST:-}" = "$1" ] && [ "$(grep -c "^$1$" "$CALLS")" = 1 ] && { ech
 labelled() { grep -q '^label$' "$CALLS"; }
 case "$*" in
   'api repos/up/project/pulls/7')
+    [ -z "${LOOK_DOWN:-}" ] || [ ! -s "$CHECKS" ] || { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
+    [ ! -s "$CHECKS" ] || { ALREADY_MERGED=${MERGED_SINCE:-false}; LABEL=${LABEL_SINCE:-}; }
     jq -n --argjson merged "${ALREADY_MERGED:-false}" --argjson draft "$DRAFT" --arg label "$LABEL" \
       '{state:"open",body:(env.BODY // "Closes #3"),user:{login:(env.LOGIN // "person")},merged:$merged,draft:$draft,base:{ref:"main"},head:{sha:"abc123",ref:"feature",repo:{full_name:(env.HEAD_REPO // "up/project")}},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
   'api repos/up/project/pulls/7 --jq .merged')
@@ -117,6 +119,20 @@ git -C "$hub" update-ref refs/heads/main "$first_main"
 MOVES="git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 1 'NOT MERGED: main moved during each of 5 checks in a row' --confirm
 [ "$(paste -sd' ' "$CALLS")" = ready ]
 git -C "$hub" update-ref refs/heads/main "$first_main"
+# Somebody's earlier label may have merged it during the last check, or may still do so.
+for case in 'MERGED_SINCE=true|0|MERGED pull request 7: the merge workflow did it meanwhile' \
+  'LABEL_SINCE=ready to merge|1|NOT MERGED yet, but the "ready to merge" label is on, so the merge workflow may still merge it: main moved' \
+  'LOOK_DOWN=1|1|GitHub did not say whether it has merged since: main moved'; do
+  IFS='|' read -r since expected message <<<"$case"
+  (export "$since"; MOVES="git -C $hub update-ref refs/heads/main refs/next/CHECK" ship "$expected" "$message" --confirm)
+  git -C "$hub" update-ref refs/heads/main "$first_main"
+done
+CHECK_RC=2 ship 2 'run the same command again: tools/ship-pr.sh 7' --confirm
+grep -q -- '--confirm$' "$tmp/output" || { cat "$tmp/output" >&2; echo 'FAIL the command to repeat has something behind it' >&2; exit 1; }
+MERGED_SINCE=true CHECK_RC=2 ship 0 'MERGED pull request 7' --confirm
+MERGED_SINCE=true OUTCOME=refuse ship 0 'MERGED pull request 7' --confirm
+MERGED_SINCE=true CHECK_RC=3 ship 0 'MERGED pull request 7' --confirm
+MERGED_SINCE=true OUTCOME=silent ship 0 'MERGED pull request 7' --confirm --timeout 0
 pushed_head=$(commit pushed)
 MOVES="git -C $hub update-ref refs/pull/7/head $pushed_head" ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $first_main $pushed_head" ]

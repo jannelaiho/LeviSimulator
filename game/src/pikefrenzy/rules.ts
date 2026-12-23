@@ -1,6 +1,8 @@
 import { hash01 } from "../npc/rng";
 
 export const WON_KEY = "levi.pike.won";
+/** in the save, beside the money: the room and the room's day of the last pike paid online */
+export const ROOM_WON_KEY = "levi.pike.room";
 export const FRENZY_MIN = 300;
 export const FIRST_DAY = 2;
 export const DAY_ODDS = 0.45;

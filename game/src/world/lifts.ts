@@ -4,9 +4,11 @@ import type { Heightfield } from "./terrain";
 import type { GlowMap, LightSource } from "./lights";
 import { liftStation } from "./spots";
 import { addThinPole } from "./thinSolids";
+import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
 import { featureAnchor } from "../place/anchors.ts";
 import { artMaterial, artValue } from "../art/hooks";
+import { chairGeo, mergeParts, painted, TOW_LEAN, TOW_REELED_IN, TOW_ROPE, towGeo } from "./liftShapes";
 
 const STEP = 2;
 
@@ -27,9 +29,9 @@ function specFor(t: LiftType): LiftSpec {
       return { cable: 9, gap: 3.0, speed: 4.5, spacing: 22, carrier: "chair", surface: false };
     case "t-bar":
     case "drag_lift":
-      return { cable: 4.5, gap: 1.6, speed: 3, spacing: 16, carrier: "tbar", surface: true };
+      return { cable: TOW_ROPE.tbar, gap: 1.6, speed: 3, spacing: 16, carrier: "tbar", surface: true };
     case "platter":
-      return { cable: 4, gap: 1.2, speed: 2.5, spacing: 14, carrier: "platter", surface: true };
+      return { cable: TOW_ROPE.platter, gap: 1.2, speed: 2.5, spacing: 14, carrier: "platter", surface: true };
     case "magic_carpet":
       return { cable: 0.3, gap: 0, speed: 1, spacing: 0, carrier: null, surface: true };
     default:
@@ -274,58 +276,16 @@ function makeLine(track: number[], y: Float32Array, reverse: boolean): Line {
   return new Line(p, (n - 1) * STEP);
 }
 
-function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const pos: number[] = [],
-    nor: number[] = [],
-    col: number[] = [];
-  for (const p of parts) {
-    const g = p.index ? p.toNonIndexed() : p;
-    const pa = g.getAttribute("position"),
-      na = g.getAttribute("normal"),
-      ca = g.getAttribute("color");
-    for (let i = 0; i < pa.count; i++) {
-      pos.push(pa.getX(i), pa.getY(i), pa.getZ(i));
-      nor.push(na.getX(i), na.getY(i), na.getZ(i));
-      col.push(ca ? ca.getX(i) : 1, ca ? ca.getY(i) : 1, ca ? ca.getZ(i) : 1);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  return g;
-}
-function colored(g: THREE.BufferGeometry, c: THREE.ColorRepresentation): THREE.BufferGeometry {
-  const ng = g.toNonIndexed();
-  const col = new THREE.Color(c);
-  const n = ng.getAttribute("position").count;
-  const a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    a[i * 3] = col.r;
-    a[i * 3 + 1] = col.g;
-    a[i * 3 + 2] = col.b;
-  }
-  ng.setAttribute("color", new THREE.BufferAttribute(a, 3));
-  return ng;
-}
-function chairGeo(): THREE.BufferGeometry {
-  return merge([
-    colored(new THREE.BoxGeometry(0.08, 2.6, 0.08).translate(0, -1.3, 0), "#333"),
-    colored(new THREE.BoxGeometry(2.6, 0.12, 0.6).translate(0, -2.6, 0.1), "#c0392b"),
-    colored(new THREE.BoxGeometry(2.6, 0.7, 0.1).translate(0, -2.25, -0.2), "#c0392b"),
-    colored(new THREE.BoxGeometry(2.6, 0.06, 0.06).translate(0, -1.75, 0.55), "#555"),
-  ]);
-}
 function gondolaGeo(high = hiDetail()): THREE.BufferGeometry {
   const hanger = high ? 1.82 : 1.6;
-  const parts = [colored(new THREE.BoxGeometry(0.1, hanger, 0.1).translate(0, -hanger / 2, 0), "#333")];
+  const parts = [painted(new THREE.BoxGeometry(0.1, hanger, 0.1).translate(0, -hanger / 2, 0), "#333")];
   if (!high) {
     parts.push(
-      colored(new THREE.BoxGeometry(1.9, 1.9, 1.9).translate(0, -2.7, 0), "#1c1e22"),
-      colored(new THREE.BoxGeometry(1.95, 0.7, 1.95).translate(0, -2.5, 0), "#5d6b78"),
-      colored(new THREE.BoxGeometry(2.0, 0.15, 2.0).translate(0, -1.65, 0), "#2a2c30"),
+      painted(new THREE.BoxGeometry(1.9, 1.9, 1.9).translate(0, -2.7, 0), "#1c1e22"),
+      painted(new THREE.BoxGeometry(1.95, 0.7, 1.95).translate(0, -2.5, 0), "#5d6b78"),
+      painted(new THREE.BoxGeometry(2.0, 0.15, 2.0).translate(0, -1.65, 0), "#2a2c30"),
     );
-    return merge(parts);
+    return mergeParts(parts);
   }
   // One merged geometry keeps the carriers to a single draw call.
   const outline = new THREE.Shape();
@@ -340,45 +300,33 @@ function gondolaGeo(high = hiDetail()): THREE.BufferGeometry {
   outline.closePath();
   const shell = new THREE.ExtrudeGeometry(outline, { depth: 1.75, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 0.06, bevelThickness: 0.06 });
   shell.translate(0, 0, -0.875);
-  parts.push(colored(shell, "#27343d"));
+  parts.push(painted(shell, "#27343d"));
   for (const z of [-0.949, 0.949]) {
     for (const x of [-0.48, 0.48]) {
-      parts.push(colored(new THREE.BoxGeometry(0.72, 0.92, 0.035).translate(x, -2.72, z), "#567684"));
-      parts.push(colored(new THREE.BoxGeometry(0.69, 0.11, 0.006).translate(x, -2.33, z * 1.022), "#839ca8"));
+      parts.push(painted(new THREE.BoxGeometry(0.72, 0.92, 0.035).translate(x, -2.72, z), "#567684"));
+      parts.push(painted(new THREE.BoxGeometry(0.69, 0.11, 0.006).translate(x, -2.33, z * 1.022), "#839ca8"));
     }
-    parts.push(colored(new THREE.BoxGeometry(0.07, 1.12, 0.08).translate(0, -2.69, z), "#1b252c"));
-    parts.push(colored(new THREE.BoxGeometry(1.55, 0.09, 0.08).translate(0, -2.15, z), "#bcc8cc"));
+    parts.push(painted(new THREE.BoxGeometry(0.07, 1.12, 0.08).translate(0, -2.69, z), "#1b252c"));
+    parts.push(painted(new THREE.BoxGeometry(1.55, 0.09, 0.08).translate(0, -2.15, z), "#bcc8cc"));
   }
   for (const x of [-1.025, 1.025]) {
     for (const z of [-0.43, 0.43]) {
-      parts.push(colored(new THREE.BoxGeometry(0.035, 0.92, 0.62).translate(x, -2.72, z), "#567684"));
-      parts.push(colored(new THREE.BoxGeometry(0.006, 0.11, 0.59).translate(x * 1.02, -2.33, z), "#839ca8"));
+      parts.push(painted(new THREE.BoxGeometry(0.035, 0.92, 0.62).translate(x, -2.72, z), "#567684"));
+      parts.push(painted(new THREE.BoxGeometry(0.006, 0.11, 0.59).translate(x * 1.02, -2.33, z), "#839ca8"));
     }
-    parts.push(colored(new THREE.BoxGeometry(0.08, 1.12, 0.07).translate(x, -2.69, 0), "#1b252c"));
+    parts.push(painted(new THREE.BoxGeometry(0.08, 1.12, 0.07).translate(x, -2.69, 0), "#1b252c"));
   }
   parts.push(
-    colored(new THREE.BoxGeometry(1.84, 0.16, 1.9).translate(0, -1.91, 0), "#d8e0e2"),
-    colored(new THREE.BoxGeometry(1.96, 0.13, 1.96).translate(0, -3.54, 0), "#bd3329"),
-    colored(new THREE.BoxGeometry(0.1, 0.38, 0.06).translate(0.78, -2.8, 0.977), "#ffc65a"),
-    colored(new THREE.BoxGeometry(2.05, 0.13, 2.05).translate(0, -1.81, 0), "#27343d"),
+    painted(new THREE.BoxGeometry(1.84, 0.16, 1.9).translate(0, -1.91, 0), "#d8e0e2"),
+    painted(new THREE.BoxGeometry(1.96, 0.13, 1.96).translate(0, -3.54, 0), "#bd3329"),
+    painted(new THREE.BoxGeometry(0.1, 0.38, 0.06).translate(0.78, -2.8, 0.977), "#ffc65a"),
+    painted(new THREE.BoxGeometry(2.05, 0.13, 2.05).translate(0, -1.81, 0), "#27343d"),
   );
-  return merge(parts);
-}
-function tbarGeo(): THREE.BufferGeometry {
-  return merge([
-    colored(new THREE.CylinderGeometry(0.03, 0.03, 3.3, 4).translate(0, -1.65, 0), "#888"),
-    colored(new THREE.BoxGeometry(1.0, 0.07, 0.07).translate(0, -3.3, 0), "#e0a020"),
-  ]);
-}
-function platterGeo(): THREE.BufferGeometry {
-  return merge([
-    colored(new THREE.CylinderGeometry(0.03, 0.03, 3.0, 4).translate(0, -1.5, 0), "#888"),
-    colored(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 8).translate(0, -3.0, 0), "#e0a020"),
-  ]);
+  return mergeParts(parts);
 }
 
-const LEAN_COS = Math.cos(-0.5);
-const LEAN_SIN = Math.sin(-0.5);
+const LEAN_COS = Math.cos(TOW_LEAN);
+const LEAN_SIN = Math.sin(TOW_LEAN);
 function turnAt(t: Turn, s: number, out: THREE.Vector3): THREE.Vector3 {
   const th = Math.min(Math.PI, Math.max(0, s / t.r));
   const c = Math.cos(th),
@@ -414,6 +362,35 @@ export function carrierMatrix(out: Float32Array, o: number, at: THREE.Vector3, h
   out[o + 15] = 1;
 }
 
+/** The rubber mats people shuffle along to the seats, the line to wait at, and the snow they bring in under their skis. */
+function floorMarks(W: number, L: number, gap: number): THREE.BufferGeometry[] {
+  const top = 0.15;
+  const flat = (w: number, l: number, x: number, z: number, h: number, c: string) =>
+    painted(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2).translate(x, top + h, z), c);
+  const parts: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    parts.push(flat(2.4, L - 0.6, side * gap, 0, 0.012, "#24272b"));
+    for (const end of [-1, 1]) parts.push(flat(2.4, 0.16, side * gap, end * (L / 2 - 2.2), 0.024, "#f2c200"));
+    const r = rng(41 + side);
+    for (let i = 0; i < 7; i++) {
+      const along = (i % 2 ? 1 : -1) * (L / 2 - 0.4 - r() * r() * (L / 2 - 1));
+      const x = side * gap + (r() - 0.5) * 2.6,
+        rx = 0.35 + r() * 0.7,
+        rz = 0.3 + r() * 0.6;
+      const edge = Array.from({ length: 9 }, (_, k) => {
+        const a = (k / 9) * Math.PI * 2,
+          d = 0.7 + r() * 0.45;
+        return new THREE.Vector2(
+          THREE.MathUtils.clamp(x + Math.cos(a) * d * rx, -W / 2 + 0.05, W / 2 - 0.05),
+          THREE.MathUtils.clamp(along + Math.sin(a) * d * rz, -L / 2 + 0.05, L / 2 - 0.05),
+        );
+      });
+      parts.push(painted(new THREE.ShapeGeometry(new THREE.Shape(edge)).rotateX(-Math.PI / 2).translate(0, top + 0.036, 0), "#eef3fa"));
+    }
+  }
+  return parts;
+}
+
 function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeometry {
   const { half, low, width: W, roof, gap } = st;
   const L = half * 2;
@@ -424,70 +401,72 @@ function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeomet
     dark = "#2a2c30";
   // a plinth and long posts under the deck: where the ground falls away under a station it stands on them
   const parts = [
-    colored(new THREE.BoxGeometry(W, 0.6, L).translate(0, -0.15, 0), artValue("liftFloor", "#4a4e55")),
-    colored(new THREE.BoxGeometry(W - 1, 5.5, L - 1).translate(0, -3.2, 0), "#6b6f75"),
+    painted(new THREE.BoxGeometry(W, 0.6, L).translate(0, -0.15, 0), artValue("liftFloor", "#4a4e55")),
+    painted(new THREE.BoxGeometry(W - 1, 5.5, L - 1).translate(0, -3.2, 0), "#6b6f75"),
   ];
   const postH = roof + 6;
   for (const x of [-1, 1])
     for (const z of [-1, 0, 1])
-      parts.push(colored(new THREE.BoxGeometry(0.35, postH, 0.35).translate(x * (W / 2 - 0.3), postH / 2 - 6, z * (half - 0.5)), steel));
-  for (const x of [-1, 1]) parts.push(colored(new THREE.BoxGeometry(0.3, 0.5, L).translate(x * (W / 2 - 0.3), roof - 0.25, 0), steel));
+      parts.push(painted(new THREE.BoxGeometry(0.35, postH, 0.35).translate(x * (W / 2 - 0.3), postH / 2 - 6, z * (half - 0.5)), steel));
+  for (const x of [-1, 1]) parts.push(painted(new THREE.BoxGeometry(0.3, 0.5, L).translate(x * (W / 2 - 0.3), roof - 0.25, 0), steel));
   parts.push(
-    colored(new THREE.BoxGeometry(W + 1.22, 0.12, L + 1.22).translate(0, roof + 0.05, 0), lamp),
-    colored(new THREE.BoxGeometry(W + 1.2, 0.45, L + 1.2).translate(0, roof + 0.25, 0), timber),
-    colored(new THREE.BoxGeometry(W + 1.25, 0.12, L + 1.25).translate(0, roof + 0.52, 0), snow),
+    painted(new THREE.BoxGeometry(W + 1.22, 0.12, L + 1.22).translate(0, roof + 0.05, 0), lamp),
+    painted(new THREE.BoxGeometry(W + 1.2, 0.45, L + 1.2).translate(0, roof + 0.25, 0), timber),
+    painted(new THREE.BoxGeometry(W + 1.25, 0.12, L + 1.25).translate(0, roof + 0.52, 0), snow),
+    painted(new THREE.BoxGeometry(W + 0.5, 0.26, L + 0.5).translate(0, roof + 0.66, 0), snow),
   );
+  parts.push(...floorMarks(W, L, gap));
   if (gondoliDetail) {
     parts.push(
-      colored(new THREE.CylinderGeometry(0.12, 0.12, roof - low + 0.7, 10).translate(0, (roof + low) / 2, 0), "#313b43"),
-      colored(new THREE.BoxGeometry(W + 0.9, 0.34, 0.3).translate(0, roof + 0.42, -L / 2 - 0.52), "#bd3329"),
-      colored(new THREE.BoxGeometry(W + 0.55, 0.1, 0.18).translate(0, roof + 0.62, -L / 2 - 0.52), "#f1d178"),
-      colored(new THREE.BoxGeometry(W + 1.12, 0.16, L + 1.12).translate(0, roof + 0.7, 0), "#52616b"),
+      painted(new THREE.CylinderGeometry(0.12, 0.12, roof - low + 0.7, 10).translate(0, (roof + low) / 2, 0), "#313b43"),
+      painted(new THREE.BoxGeometry(W + 0.9, 0.34, 0.3).translate(0, roof + 0.42, -L / 2 - 0.52), "#bd3329"),
+      painted(new THREE.BoxGeometry(W + 0.55, 0.1, 0.18).translate(0, roof + 0.62, -L / 2 - 0.52), "#f1d178"),
+      painted(new THREE.BoxGeometry(W + 1.12, 0.16, L + 1.12).translate(0, roof + 0.7, 0), "#52616b"),
     );
     const rim = new THREE.RingGeometry(gap - 0.34, gap + 0.18, 32);
     rim.rotateX(-Math.PI / 2);
     rim.translate(0, low + 0.17, 0);
-    parts.push(colored(rim, "#9aa1a9"));
-    parts.push(colored(new THREE.CylinderGeometry(gap + 0.18, gap + 0.18, 0.28, 32, 1, true).translate(0, low + 0.15, 0), "#c0392b"));
-    parts.push(colored(new THREE.CylinderGeometry(0.28, 0.28, 0.32, 16).translate(0, low + 0.15, 0), "#e4b74c"));
+    parts.push(painted(rim, "#9aa1a9"));
+    parts.push(painted(new THREE.CylinderGeometry(gap + 0.18, gap + 0.18, 0.28, 32, 1, true).translate(0, low + 0.15, 0), "#c0392b"));
+    parts.push(painted(new THREE.CylinderGeometry(0.28, 0.28, 0.32, 16).translate(0, low + 0.15, 0), "#e4b74c"));
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
       const spoke = new THREE.BoxGeometry((gap - 0.45) * 2, 0.07, 0.14);
       spoke.rotateY(-a);
       spoke.translate(0, low + 0.25, 0);
-      parts.push(colored(spoke, "#414a50"));
+      parts.push(painted(spoke, "#414a50"));
     }
   }
   if (!gondoliDetail)
     parts.push(
-      colored(new THREE.CylinderGeometry(gap + 0.1, gap + 0.1, 0.3, 24).translate(0, low + 0.15, 0), "#c0392b"),
-      colored(new THREE.CylinderGeometry(gap - 0.35, gap - 0.35, 0.36, 24).translate(0, low + 0.15, 0), "#9aa1a9"),
-      colored(new THREE.BoxGeometry(0.5, roof - low, 0.5).translate(0, (roof + low) / 2, 0), dark),
+      painted(new THREE.CylinderGeometry(gap + 0.1, gap + 0.1, 0.3, 24).translate(0, low + 0.15, 0), "#c0392b"),
+      painted(new THREE.CylinderGeometry(gap - 0.35, gap - 0.35, 0.36, 24).translate(0, low + 0.15, 0), "#9aa1a9"),
+      painted(new THREE.BoxGeometry(0.5, roof - low, 0.5).translate(0, (roof + low) / 2, 0), dark),
     );
-  else parts.push(colored(new THREE.BoxGeometry(0.5, roof - low, 0.5).translate(0, (roof + low) / 2, 0), dark));
+  else parts.push(painted(new THREE.BoxGeometry(0.5, roof - low, 0.5).translate(0, (roof + low) / 2, 0), dark));
   const hw = gap + 0.6,
     hy = roof + 0.58;
   parts.push(
-    colored(new THREE.BoxGeometry(hw * 2, 2.2, hw * 2).translate(0, hy + 1.1, 0), steel),
-    colored(new THREE.BoxGeometry(hw * 2 + 0.04, 0.35, hw * 2 + 0.04).translate(0, hy + 1.45, 0), lamp),
-    colored(new THREE.BoxGeometry(hw * 2 + 0.3, 0.15, hw * 2 + 0.3).translate(0, hy + 2.27, 0), snow),
+    painted(new THREE.BoxGeometry(hw * 2, 2.2, hw * 2).translate(0, hy + 1.1, 0), steel),
+    painted(new THREE.BoxGeometry(hw * 2 + 0.04, 0.35, hw * 2 + 0.04).translate(0, hy + 1.45, 0), lamp),
+    painted(new THREE.BoxGeometry(hw * 2 + 0.3, 0.15, hw * 2 + 0.3).translate(0, hy + 2.27, 0), snow),
   );
-  return merge(parts);
+  return mergeParts(parts);
 }
 
 function gateGeo(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (const x of [-3, -1.5, 0, 1.5, 3]) {
-    parts.push(colored(new THREE.BoxGeometry(0.14, 1.0, 0.14).translate(x, 0.5, 0), "#2a2c30"));
-    if (x < 3) parts.push(colored(new THREE.BoxGeometry(0.55, 0.05, 0.05).translate(x + 0.4, 0.88, 0), "#c8ccd2"));
+    parts.push(painted(new THREE.BoxGeometry(0.14, 1.0, 0.14).translate(x, 0.5, 0), "#2a2c30"));
+    if (x < 3) parts.push(painted(new THREE.BoxGeometry(0.55, 0.05, 0.05).translate(x + 0.4, 0.88, 0), "#c8ccd2"));
   }
   for (const side of [-1, 1]) {
     parts.push(
-      colored(new THREE.BoxGeometry(2.7, 0.07, 0.07).translate(side * 4.35, 0.95, 0), "#e0a020"),
-      colored(new THREE.BoxGeometry(2.7, 0.07, 0.07).translate(side * 4.35, 0.5, 0), "#e0a020"),
+      painted(new THREE.BoxGeometry(2.7, 0.07, 0.07).translate(side * 4.35, 0.95, 0), "#e0a020"),
+      painted(new THREE.BoxGeometry(2.7, 0.07, 0.07).translate(side * 4.35, 0.5, 0), "#e0a020"),
     );
   }
-  return merge(parts);
+  return mergeParts(parts);
 }
 
 function insidePoly(x: number, z: number, poly: readonly (readonly number[])[]): boolean {
@@ -715,11 +694,11 @@ export class Lifts {
     bars.computeBoundingSphere();
     this.group.add(towers, bars);
     if (padMats.length) {
-      const padGeo = merge([
-        colored(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 10).translate(0, 0.6, 0), "#d42a1e"),
-        colored(new THREE.CylinderGeometry(0.63, 0.63, 0.5, 10).translate(0, 1.45, 0), "#f2c200"),
-        colored(new THREE.CylinderGeometry(0.62, 0.62, 0.5, 10).translate(0, 1.95, 0), "#d42a1e"),
-        colored(new THREE.CylinderGeometry(0.64, 0.6, 0.12, 10).translate(0, 2.26, 0), "#eef3fa"),
+      const padGeo = mergeParts([
+        painted(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 10).translate(0, 0.6, 0), "#d42a1e"),
+        painted(new THREE.CylinderGeometry(0.63, 0.63, 0.5, 10).translate(0, 1.45, 0), "#f2c200"),
+        painted(new THREE.CylinderGeometry(0.62, 0.62, 0.5, 10).translate(0, 1.95, 0), "#d42a1e"),
+        painted(new THREE.CylinderGeometry(0.64, 0.6, 0.12, 10).translate(0, 2.26, 0), "#eef3fa"),
       ]);
       const pads = new THREE.InstancedMesh(padGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), padMats.length);
       padMats.forEach((mm, i) => pads.setMatrixAt(i, mm));
@@ -728,7 +707,7 @@ export class Lifts {
       this.group.add(pads);
     }
 
-    const stationMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: "#ffb050", emissiveIntensity: 0 });
+    const stationMat = artMaterial("scenery", new THREE.MeshLambertMaterial({ vertexColors: true, emissive: "#ffb050", emissiveIntensity: 0 }));
     this.stationMat = stationMat;
     const instanced = (geo: THREE.BufferGeometry, mats: THREE.Matrix4[], name: string): THREE.InstancedMesh | undefined => {
       if (!mats.length) return undefined;
@@ -740,10 +719,10 @@ export class Lifts {
       return im;
     };
     instanced(
-      merge([
-        colored(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), "#7a5a40"),
-        colored(new THREE.BoxGeometry(1.08, 0.06, 1.08).translate(0, 1.03, 0), "#eef3fa"),
-        colored(new THREE.BoxGeometry(1.01, 0.12, 0.6).translate(0, 0.55, 0), "#ffcf80"),
+      mergeParts([
+        painted(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), "#7a5a40"),
+        painted(new THREE.BoxGeometry(1.08, 0.06, 1.08).translate(0, 1.03, 0), "#eef3fa"),
+        painted(new THREE.BoxGeometry(1.01, 0.12, 0.6).translate(0, 0.55, 0), "#ffcf80"),
       ]),
       huts,
       "lift-huts",
@@ -786,36 +765,32 @@ export class Lifts {
       this.group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: "#2a2d33", side: THREE.DoubleSide })));
     }
 
-    const geos: Record<string, () => THREE.BufferGeometry> = {
+    const shapes: Record<string, (high: boolean) => THREE.BufferGeometry> = {
       chair: chairGeo,
-      gondola: gondolaGeo,
-      tbar: tbarGeo,
-      platter: platterGeo,
       bubble: chairGeo,
+      gondola: gondolaGeo,
+      tbar: (high) => towGeo("tbar", high),
+      platter: (high) => towGeo("platter", high),
     };
-    let gondolaLod: { mesh: THREE.InstancedMesh; low: THREE.BufferGeometry; high: THREE.BufferGeometry } | undefined;
+    const carrierLods: { mesh: THREE.InstancedMesh; low: THREE.BufferGeometry; high: THREE.BufferGeometry }[] = [];
     for (const k of Object.keys(counts)) {
       if (!counts[k]) continue;
-      const lowGondola = k === "gondola" ? gondolaGeo(false) : undefined;
-      const highGondola = k === "gondola" ? gondolaGeo(true) : undefined;
-      const im = new THREE.InstancedMesh(k === "gondola" ? (hiDetail() ? highGondola! : lowGondola!) : geos[k](), lambertVC, counts[k]);
+      const low = shapes[k](false),
+        high = shapes[k](true);
+      const im = new THREE.InstancedMesh(hiDetail() ? high : low, lambertVC, counts[k]);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.frustumCulled = false;
       im.userData.up = new Uint8Array(counts[k]);
       im.name = `lift-carrier-${k}`;
       this.carriers.set(k, im);
       this.group.add(im);
-      if (k === "gondola") gondolaLod = { mesh: im, low: lowGondola!, high: highGondola! };
+      carrierLods.push({ mesh: im, low, high });
     }
     quality.onChange(() => {
       const high = hiDetail();
-      for (const lod of stationLods) {
+      for (const lod of [...stationLods, ...carrierLods]) {
         lod.mesh.geometry = high ? lod.high : lod.low;
         lod.mesh.computeBoundingSphere();
-      }
-      if (gondolaLod) {
-        gondolaLod.mesh.geometry = high ? gondolaLod.high : gondolaLod.low;
-        gondolaLod.mesh.computeBoundingSphere();
       }
     });
     if (counts.bubble) {
@@ -953,6 +928,7 @@ export class Lifts {
         const leans = surface && goingUp;
         const o = (rt.carrierStart + k) * 16;
         carrierMatrix(places, o, this.tmp, this.heading, leans ? LEAN_COS : 1, leans ? LEAN_SIN : 0);
+        if (surface && !goingUp) places[o + 5] = TOW_REELED_IN;
         if (shell) for (let i = 0; i < 16; i++) shell[o + i] = places[o + i];
         ups[rt.carrierStart + k] = goingUp ? 1 : 0;
       }

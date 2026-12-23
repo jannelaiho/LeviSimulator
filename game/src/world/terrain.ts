@@ -572,7 +572,7 @@ function terrainMaterial(
         .replace(
           "#include <common>",
           `#include <common>
-uniform sampler2D uHeight, uDetail, uSurf, uYard;
+uniform sampler2D uHeight, uDetail, uSurf, uYard, uLake;
 uniform vec2 uOff;
 uniform float uN, uCell, uHalf, uDetailR;
 ${HEIGHT_GLSL}`,
@@ -596,6 +596,8 @@ float micro = (texture(uDetail, dW / 6.0).r - 0.5) * 0.12 + (texture(uDetail, dW
 vec4 sRd = texture(uSurf, (dW + uHalf) / (2.0 * uHalf));
 float yardSnow = texture(uYard, (dW + uHalf) / (2.0 * uHalf)).r;
 micro *= (1.0 - smoothstep(0.0, 0.05, max(sRd.b, sRd.a))) * (1.0 - smoothstep(0.05, 0.4, yardSnow));
+// ice is level: seen flat, a few centimetres would show as rows of specks
+micro *= 1.0 - smoothstep(0.3, 0.7, texture(uLake, (dW + uHalf) / (2.0 * uHalf)).r);
 // the drawn road is a coarser mesh than this one: keep the ground under it from showing through
 float underRoad = 0.15 * smoothstep(0.25, 0.5, sRd.b) * (1.0 - morph);
 vec3 transformed = vec3(dW.x, mix(hBil(dW) + micro, hCoarse(dW), morph) - underRoad, dW.y);

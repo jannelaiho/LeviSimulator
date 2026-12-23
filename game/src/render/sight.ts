@@ -19,6 +19,9 @@ export function shadeWhole(sun: THREE.DirectionalLight): void {
   shade = sun.shadow.getFrustum();
 }
 
+/** Metres along the view that are worth drawing in this material. */
+export const sightIn = (m: THREE.Material): number => (takesFog(m) ? metres : Number.POSITIVE_INFINITY);
+
 export function endSight(): void {
   metres = Number.POSITIVE_INFINITY;
 }

@@ -32,7 +32,8 @@ while [ "$#" -gt 0 ]; do
 done
 
 root=$(git rev-parse --show-toplevel)
-git -C "$root" fetch origin --prune
+# Without gc.auto=0, git 2.56 may delete the worktree below while it is being made.
+git -C "$root" -c gc.auto=0 fetch origin --prune
 if [ -n "$(git -C "$root" status --porcelain --untracked-files=no)" ]; then
   echo "release: the checkout has uncommitted changes" >&2
   exit 1

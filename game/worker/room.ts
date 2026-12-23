@@ -29,7 +29,7 @@ import {
   validDrop,
 } from "../src/drops/proto";
 import { helloOptOut } from "./statsAgg";
-import { StatsPend, statsAdd, statsErrAdd, statsUniqAdd, statsFbAdd, statsGet, statsVoice, type StatsEnv, type StatsSnap } from "./stats";
+import { StatsPend, statsAdd, statsErrAdd, statsUniqAdd, fbPage, statsFbAdd, statsGet, statsVoice, type StatsEnv, type StatsSnap } from "./stats";
 import {
   BATCH_MS,
   CANNON_QID,
@@ -336,6 +336,7 @@ export class Room extends DurableObject<Env> {
       if (req.method === "POST" && p === "/stats-err") return statsErrAdd(this.ctx.storage, req);
       if (req.method === "POST" && p === "/stats-uniq") return statsUniqAdd(this.ctx.storage, req);
       if (req.method === "GET" && p === "/stats-get") return statsGet(this.ctx.storage);
+      if (req.method === "GET" && p === "/stats-fb") return Response.json(await fbPage(this.ctx.storage, new URL(req.url).searchParams.get("before") ?? ""));
       if (req.method === "GET" && p === "/stats-voice") return statsVoice(this.ctx.storage, this.env as StatsEnv);
     }
     if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket upgrade", { status: 426 });

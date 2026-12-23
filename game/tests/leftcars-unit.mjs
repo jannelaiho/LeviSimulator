@@ -772,7 +772,11 @@ for (const [kind, color, spawn] of [
   move(A, own, 1000);
   const other = seed(B);
   move(B, other, 2000);
-  move(A, A.d.vehicles.find((o) => o.leftBy), 3000);
+  move(
+    A,
+    A.d.vehicles.find((o) => o.leftBy),
+    3000,
+  );
   for (let i = 1; i <= 9; i++) hijack(A, -i * 500);
   ok(A.d.vehicles.includes(own), `${kind}: my own is not forgotten for a newer one from a friend`);
 }

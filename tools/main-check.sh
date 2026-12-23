@@ -3,7 +3,7 @@ set -euo pipefail
 
 if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
   cat <<'USAGE'
-Install the game's dependencies, run tools/check.sh, compile every art style's shaders and write the verdict to $GITHUB_OUTPUT, for the "Check main" workflow.
+Install the game's dependencies, run tools/check.sh, compile every art style's shaders, start the built game in a browser and write the verdict to $GITHUB_OUTPUT, for the "Check main" workflow.
 
 Usage:
   tools/main-check.sh
@@ -25,7 +25,7 @@ verdict() {
     printf 'result=%s\nlines<<%s\n' "$1" "$end"
     [[ $1 == pass ]] || {
       # What failed comes first: with many failures the details are cut, never the names.
-      grep -E '^(UNIT FAILED|TOOLS TEST FAILED|check\.sh: failed|main-check: |art-shaders: .*FAILED)' "$log" | cut -c1-300 | head -n 20 || true
+      grep -E '^(UNIT FAILED|TOOLS TEST FAILED|check\.sh: failed|main-check: |art-shaders: .*FAILED|start-check: (FAILED|first try):)' "$log" | cut -c1-300 | head -n 20 || true
       grep -E '^FAIL|error TS[0-9]+|^npm (error|ERR!)' "$log" | cut -c1-300 | head -n 30 || true
     }
     printf '%s\n' "$end"
@@ -83,6 +83,11 @@ if [[ $rc == 0 ]]; then
   done
   limited "${MAIN_CHECK_LIMIT:-600}" node tests/e2e/art-shaders.mjs 2>&1 | tee "$log" || rc=$?
   [[ $rc == 0 ]] || echo 'main-check: art style shaders failed' | tee -a "$log"
+  # The build of tools/check.sh. A pass here is what puts it live, and nothing later on the way opens the game.
+  if [[ $rc == 0 ]]; then
+    limited "${MAIN_CHECK_LIMIT:-600}" node tests/e2e/start-check.mjs 2>&1 | tee "$log" || rc=$?
+    [[ $rc == 0 ]] || echo 'main-check: the built game does not start' | tee -a "$log"
+  fi
 fi
 [[ $rc != 0 ]] || { verdict pass; exit 0; }
 [[ $rc != 124 ]] || echo 'main-check: the checks did not finish in time' | tee -a "$log"

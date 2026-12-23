@@ -12,7 +12,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { parseFlagList, readFlags, transformFlags, PREVIEW_FLAGS } = await import(
+const { flagsOverride, parseFlagList, readFlags, transformFlags, PREVIEW_FLAGS } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 const source =
@@ -74,6 +74,13 @@ ok(
   throws(() => transformFlags(source, false, "nope")),
   "an unknown name in VITE_FLAGS fails the build",
 );
+
+process.env.VITE_FLAGS = "nope";
+ok(
+  throws(() => flagsOverride().configResolved({ root, command: "build", logger: console })),
+  "an unknown name in VITE_FLAGS fails the build before any file imports a flag",
+);
+delete process.env.VITE_FLAGS;
 
 const built = transformFlags(source, false, "spare,-kept");
 ok(

@@ -96,7 +96,7 @@
       <form id="modlogin" autocomplete="off" style="padding:12px 0"><input id="modkey" type="password" placeholder="Moderation key" aria-label="Moderation key" autocomplete="off" required><button type="submit">Open</button></form>
       <div id="modbar" class="hidden"><button id="modnew" type="button">Newest</button> <button id="modrep" type="button">Reported or hidden</button> <button id="modout" type="button">Forget key</button></div>
       <p class="err" id="moderr" style="padding:0"></p><div class="shots" id="shots"></div><p><button id="modmore" class="hidden" type="button">Older</button></p></section>
-    <section class="card wide hidden" id="res"><h2>Results and ghosts</h2><div class="sub">Hiding a result takes it off that list for everybody, with any better one by the same player there, and it stays out if it is sent again. A lesser one sent later counts. Show again puts it back; better ones by that player stay hidden until you show them too. A player who has already chosen to race a ghost keeps their copy of it.</div>
+    <section class="card wide hidden" id="res"><h2>Results and ghosts</h2><div class="sub">Hiding a result takes it off that list for everybody, with any better one by the same player there, and it stays out if it is sent again. A lesser one sent later counts. Show again puts back the one you choose; others by that player stay hidden. A player who has already chosen to race a ghost keeps their copy of it.</div>
       <form id="resfind" autocomplete="off" style="padding:12px 0"><input id="resname" type="search" maxlength="32" placeholder="Player name" aria-label="Player name" required><button type="submit">Find</button></form>
       <div><select id="reslist" aria-label="List"></select> <button id="reshid" type="button">Hidden</button></div>
       <p class="err" id="reserr" style="padding:0"></p><div id="resrows"></div></section>
@@ -487,9 +487,8 @@ function resRow(it) {
   var row = make("div", "row"), words = make("span", it.hidden ? "off" : ""), btn = make("button", "", it.hidden ? "Show again" : "Hide");
   btn.type = "button";
   btn.addEventListener("click", function () {
-    var run = resRun;
     btn.disabled = true;
-    modAsk("/results", { kind: it.kind, place: it.place, who: it.who, value: it.value, hide: !it.hidden }).then(function () { if (run === resRun) resLoad(resView); }).catch(function (e) { if (run === resRun) { resFail(e); btn.disabled = false; } });
+    modAsk("/results", { kind: it.kind, place: it.place, who: it.who, value: it.value, hide: !it.hidden }).then(function () { if (resView) resLoad(resView); }).catch(function (e) { btn.disabled = false; if (resView) resFail(e); });
   });
   words.append(make("div", "", it.nick + ": " + it.text), make("div", "sub", [resTitle(it), it.when.join(", "), it.detail, new Date(it.ts).toLocaleString(), it.hidden ? "hidden" : ""].filter(Boolean).join(" · ")));
   row.append(words, btn);

@@ -102,13 +102,32 @@ export function setResult(exec: DayExec, { kind, place, who, value }: ResultKey,
     exec(`UPDATE OR REPLACE hidden SET kind = '${kind}' ${THEIRS} AND kind = '${kind}.under' AND rv <= ?3`, place, who, rv);
     if (kind === "score") exec(`${INTO} VALUES('score.bar', ?1, ?2, '', ?3, ?4, '', '', 0, NULL, 0)`, place, who, rv, value);
   } else {
-    if (!exec(`UPDATE OR REPLACE hidden SET kind = '${kind}.under' ${THEIRS} AND kind = '${kind}' AND rv >= ?3 RETURNING who`, place, who, rv).length)
+    if (!exec(`UPDATE OR REPLACE hidden SET kind = '${kind}.under' ${THEIRS} AND kind = '${kind}' AND rv = ?3 RETURNING who`, place, who, rv).length)
       return false;
     exec(`${INTO} SELECT '${kind}.under', ${cols} ${row}`, place, who);
-    exec(`DELETE FROM hidden ${THEIRS} AND kind = '${kind}.bar' AND rv >= ?3`, place, who, rv);
+    if (kind === "score") lowerBar(exec, place, who, rv);
   }
   bringBack(exec, kind, place, who);
+  if (kind === "score" && hide) nextBest(exec, place, who);
   return true;
+}
+
+/** What is still hidden keeps its bar; once nothing is, none is left. */
+function lowerBar(exec: DayExec, place: string, who: string, rv: number): void {
+  const still = exec(`SELECT rv, value FROM hidden ${THEIRS} AND kind = 'score' ORDER BY rv DESC LIMIT 1`, place, who)[0];
+  if (!still) return void exec(`DELETE FROM hidden ${THEIRS} AND kind = 'score.bar'`, place, who);
+  exec(`DELETE FROM hidden ${THEIRS} AND kind = 'score.bar' AND rv = ?3`, place, who, rv);
+  exec(`${INTO} VALUES('score.bar', ?1, ?2, '', ?3, ?4, '', '', 0, NULL, 0)`, place, who, Number(still.rv), Number(still.value));
+}
+
+/** An honest result made while a false one held the all-time place is only on the lists of its day and week. */
+function nextBest(exec: DayExec, place: string, who: string): void {
+  exec(
+    `INSERT INTO scores(board, period, who, nick, value, rv, detail, ts) SELECT board, 'a', who, nick, value, rv, detail, ts
+     FROM scores WHERE board = ?1 AND who = ?2 ORDER BY rv, ts LIMIT 1 ON CONFLICT(board, period, who) DO NOTHING`,
+    place,
+    who,
+  );
 }
 
 function bringBack(exec: DayExec, kind: ResultKind, place: string, who: string): void {

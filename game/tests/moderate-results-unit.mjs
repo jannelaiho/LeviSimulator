@@ -138,6 +138,15 @@ ok((await found("?hidden=1")).length === 0 && (await set(cheat, false)) === 404,
     false,
   );
   ok(/Twice 200/.test(await names("a")), "showing the best one brings the best one back");
+  ok(
+    (await found("?hidden=1")).some((i) => i.value === 150),
+    "and leaves the lesser one hidden",
+  );
+  await set(
+    (await found("?name=twice")).find((i) => i.value === 200),
+    true,
+  );
+  ok(!/Twice/.test(await names("a")), "hidden once more, neither is on the list");
 }
 {
   await send(6, 20, "Quick", "ski.slalom");
@@ -220,6 +229,35 @@ const LEN = W.pistes[PISTE];
     !(await kinds()).includes("day") && (await found("?hidden=1")).find((i) => i.nick === "Aino3").when.join() === "all time",
     "hidden ones are thrown away when their list is",
   );
+}
+{
+  const show = async (v) =>
+    set(
+      (await found("?name=layers")).find((i) => i.hidden && i.value === v),
+      false,
+    );
+  await send(10, 219, "Layers");
+  time.pass(8 * DAY);
+  await send(10, 180, "Layers");
+  time.pass(DAY);
+  await send(10, 150, "Layers");
+  await set(
+    (await found("?name=layers")).find((i) => i.value === 150),
+    true,
+  );
+  await show(150);
+  time.pass(20 * DAY);
+  await send(8, 62);
+  await send(10, 180, "Layers");
+  ok(!/Layers/.test(await names("d")), "showing the least of three leaves the bar at the next one, also when its week is over");
+  await show(219);
+  await send(10, 180, "Layers");
+  ok(/Layers 219/.test(await names("a")) && /Layers 180/.test(await names("d")), "with nothing left hidden, everything counts");
+  await set(
+    (await found("?name=layers")).find((i) => i.value === 219),
+    true,
+  );
+  ok(/Layers 180/.test(await names("a")), "a lesser result made while a false one was first takes the all-time place");
 }
 {
   await send(9, 220, "Bygone");

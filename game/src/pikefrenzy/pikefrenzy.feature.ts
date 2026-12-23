@@ -17,6 +17,8 @@ declare module "../features/context" {
 export const PIKE_QID = "pike";
 /** second field of a "done": the prize is paid. A third field of 1 says to somebody else than the sender, who may have left */
 const PAID = 1;
+/** the pike is won but the prize is not in the save yet: it beats claims on hold, and nobody vouches for it later */
+const UNPAID = 2;
 /** a clock that jumps this long (game minutes) in one frame has skipped time that the room lives through */
 const SKIP_MIN = 30;
 /** witnesses answer after a random wait up to this, so the first one spares the rest; well inside HOLD_S */
@@ -142,29 +144,30 @@ export default defineFeature("pikefrenzy", {
       if (op !== "done" || !Number.isInteger(day) || (day !== pf.win?.day && day !== landed)) return;
       const had = landed === day;
       const settled = data[1] === PAID;
+      const final = settled || data[1] === UNPAID;
       if (id !== self()) {
         const vouched = data[2] === 1;
-        if (!settled && senderElsewhere(net.remotes.map, id, byIce)) return;
+        if (!final && senderElsewhere(net.remotes.map, id, byIce)) return;
         // whoever was here all along heard the claim itself, and needs nobody to vouch for it
-        if (settled && pf.claims.winnerOf(day) <= 0 && (vouched ? sawAll : witness.neverNear(id, nowSec()))) return;
+        if (final && pf.claims.winnerOf(day) <= 0 && (vouched ? sawAll : witness.neverNear(id, nowSec()))) return;
       }
       const wonHere = pf.claims.won(day) && wonKey === winKey(day);
       if (id !== self() && !wonHere) {
         if (settled) {
           paidDay = day;
           vouchAt = Infinity;
-        } else if (paidDay === day) {
+        } else if (!final && paidDay === day) {
           vouchAt = Math.min(vouchAt, nowSec() + Math.random() * VOUCH_WAIT_S);
           return;
         }
       }
-      if (id !== self() && !settled && pf.claims.won(day)) remindAt = 0;
-      if (pf.claims.heard(day, id, self(), settled)) {
+      if (id !== self() && !final && pf.claims.won(day)) remindAt = 0;
+      if (pf.claims.heard(day, id, self(), final)) {
         if (had) {
           landed = 0;
           unsent = false;
         }
-        if (!settled) atCamp("cheer", 0.8);
+        if (!final) atCamp("cheer", 0.8);
         ctx.toast(`${(data[2] !== 1 && nick) || "Somebody"} landed the giant pike first!`, had ? "bad" : "info");
       }
     });
@@ -208,9 +211,14 @@ export default defineFeature("pikefrenzy", {
         restored = w;
         if (noteOn(WON_KEY, `${w.day}`) === `${w.day}`) pf.claims.restore(w.day);
       }
-      if (w && !owed && nowSec() >= remindAt && pf.claims.won(w.day)) {
+      if (owed && f.state.claims?.[ROOM_WON_KEY] === owed) {
+        if (profiles.save(f.state)) storeWin(owed);
+        owed = "";
+        remindAt = 0;
+      }
+      if (w && nowSec() >= remindAt && pf.claims.won(w.day)) {
         const here = net.remotes.map.size > 0 && wonKey === winKey(w.day);
-        if (!here || net.sendQuest("done", PIKE_QID, [w.day, PAID])) remindAt = nowSec() + REMIND_S;
+        if (!here || net.sendQuest("done", PIKE_QID, [w.day, owed ? UNPAID : PAID])) remindAt = nowSec() + REMIND_S;
       }
       if (nowSec() >= vouchAt && (paidDay !== w?.day || net.sendQuest("done", PIKE_QID, [paidDay, PAID, 1]))) vouchAt = Infinity;
       if (unsent && landed && (!net.client.isOnline || net.sendQuest("done", PIKE_QID, [landed]))) {
@@ -230,10 +238,6 @@ export default defineFeature("pikefrenzy", {
         ctx.push({ type: "pike", kg: landedKg, room: claimKey || undefined });
         ctx.toast("You landed the giant pike first! The whole lake saw it.", "good");
         phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
-      }
-      if (owed && f.state.claims?.[ROOM_WON_KEY] === owed) {
-        if (profiles.save(f.state)) storeWin(owed);
-        owed = "";
       }
       const on = !!w && live() && !!ice?.camp;
       if (ice) {

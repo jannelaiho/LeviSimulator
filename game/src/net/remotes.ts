@@ -500,6 +500,14 @@ export class RemotePlayer {
   aimPitch = 0;
   aimYaw = 0;
   private aimSeen = false;
+  private shotAimed = false;
+  /** a shot is heard at once, my own drawing of the player runs late: whether they aimed is read from the newest state, not the drawn one */
+  shotHeard(yaw: number, pitch: number): void {
+    this.aimUntil = performance.now() / 1000 + 1.6;
+    this.aimYaw = yaw;
+    this.aimPitch = pitch;
+    this.shotAimed = weaponFromBits(this.samples.at(-1)?.flags ?? 0).aiming;
+  }
   private throwT0 = -1;
   private throwSeen = false;
   get drawnPose(): Pose {
@@ -905,7 +913,7 @@ export class RemotePlayer {
       tp.elbowR = 1.15;
       tp.armOutR = 0.25;
       if (isGun(wb.id)) {
-        if (this.aimSeen && !wb.aiming) this.aimUntil = 0;
+        if (this.shotAimed && this.aimSeen && !wb.aiming) this.aimUntil = 0;
         this.aimSeen = wb.aiming;
         const shooting = performance.now() / 1000 < this.aimUntil;
         const aiming = shooting || wb.aiming;

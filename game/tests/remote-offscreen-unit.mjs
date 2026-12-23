@@ -131,7 +131,7 @@ for (const mode of ["walk", "ski"]) {
     const aimed = M.weaponToBits(id, false, true);
     const clean = settled(aimed);
     arm(held);
-    const shoot = () => ((r.aimUntil = now / 1000 + 1.6), (r.aimYaw = 0.8), (r.aimPitch = 0.5));
+    const shoot = () => r.shotHeard(0.8, 0.5);
     shoot();
     const shot = settled(held, 10);
     ok(shot[0] > low + 0.4 && shot[1] - clean[1] > 0.6, `${mode}: a shot from an older game brings the ${id} up, turned the way it went`);
@@ -145,6 +145,16 @@ for (const mode of ["walk", "ski"]) {
       `${mode}: a shot while aiming tilts the ${id}, which still points where the friend faces`,
     );
     ok(Math.abs(settled(held, 5)[0] - low) < 0.1, `${mode}: letting go right after a shot brings the ${id} down at once`);
+    arm(aimed);
+    const hear = (bits) => remotes.ingest(now, [[2, 0, 0, 0, -1000, 0, M.MODES.indexOf(mode), 0, 0, F_GROUNDED | bits, 0, 0, 0, 0, ""]], 1);
+    now += 50;
+    hear(held);
+    shoot();
+    ok(
+      settled(held, 10)[0] > low + 0.4,
+      `${mode}: a ${id} fired from the hip just after an aim stays up, though the aim is still drawn when the shot is heard`,
+    );
+    arm(held);
     if (mode === "ski" && id === "rifle") {
       const turn = settled(aimed | M.F.board)[1] - clean[1];
       ok(Math.abs(turn) > 1.3 && Math.abs(turn) < 1.8, "a snowboarder turns from the board to aim ahead");

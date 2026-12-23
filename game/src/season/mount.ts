@@ -902,7 +902,7 @@ export class SeasonWx {
     }
     this.prevWallSec = ws;
     this.prevNow = now;
-    this.fw.update(paused ? 0 : dt, camera, viewportH);
+    this.fw.update(paused ? 0 : dt, camera, viewportH, !indoors);
     this.fw.group.visible = !indoors;
     this.t.fwMs += (performance.now() - t0 - this.t.fwMs) * 0.05;
   }

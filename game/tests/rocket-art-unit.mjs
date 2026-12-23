@@ -62,6 +62,29 @@ function trails({ FireworksShow, THREE }) {
   return { past, droop: stars().length > 0 && stars().every((i) => aTrail.array[i * 3 + 1] < 0) };
 }
 
+/** A rocket that goes up while the player is indoors is there when they step out, and an empty sky leaves no light behind. */
+function indoors({ FireworksShow, THREE }) {
+  const show = new FireworksShow(() => 0, true);
+  const camera = new THREE.PerspectiveCamera();
+  const sparks = show.group.children[1];
+  const run = (seconds, seen) => {
+    for (let i = 0; i < seconds * 60; i++) show.update(1 / 60, camera, 720, seen);
+  };
+  const launch = () => show.launch({ t: 0, x: 0, z: -300, kind: "peony", size: 1, seed: 16 }, 0, camera.position);
+  run(1, true);
+  launch();
+  while (!show.log.length) run(1 / 60, false);
+  run(0.5, false);
+  const drawnIndoors = sparks.geometry.drawRange.count;
+  run(1 / 60, true);
+  const steppedOut = { visible: sparks.visible, drawn: sparks.geometry.drawRange.count, live: show.live };
+  run(20, true);
+  const dark = !sparks.visible && show.flash.r + show.flash.g + show.flash.b === 0 && show.lights.every((l) => l.intensity === 0);
+  launch();
+  run(1, true);
+  return { drawnIndoors, steppedOut, dark, again: sparks.visible };
+}
+
 const parts = ({ show }) => show.group.children.map((o) => o.material);
 
 const plain = await load("");
@@ -70,6 +93,12 @@ ok(today.stars > 0 && today.most > today.least * 10, "today's strobe still flick
 const [line, points] = parts(today);
 ok(line.blending === plain.THREE.AdditiveBlending && !line.onBeforeCompile.toString().includes("strong"), "today's streaks stay");
 ok(points.blending === plain.THREE.AdditiveBlending && points.fragmentShader.includes("exp(-d * d * 4.0)"), "today's sparks stay");
+
+const { drawnIndoors, steppedOut, dark, again } = indoors(plain);
+ok(!Number.isFinite(drawnIndoors) || drawnIndoors === 0, "nothing is written for the picture indoors");
+ok(steppedOut.visible && steppedOut.live > 0 && steppedOut.drawn === steppedOut.live, "stepping out shows the burst that began indoors");
+ok(dark, "an empty sky is dark");
+ok(again, "a rocket after a rest is seen");
 
 const styles = await Promise.all(["painted", "kunta"].map(async (style) => [style, await load(style)]));
 for (const [style, game] of styles) {

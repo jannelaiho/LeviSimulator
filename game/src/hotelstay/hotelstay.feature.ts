@@ -10,6 +10,7 @@ import {
   begin,
   canCheckIn,
   canOpenBasket,
+  hutNear,
   inRoomBox,
   LINES,
   next,
@@ -23,7 +24,7 @@ const WP = "stay.hotel";
 const CHECK_S = 0.5;
 
 export default defineFeature("hotelstay", {
-  after: ["airport", "heli", "interiors", "guide", "profiles"],
+  after: ["airport", "heli", "interiors", "guide", "profiles", "skiHire"],
   mount(ctx) {
     const interiors = ctx.get("interiors");
     const guide = ctx.get("guide");
@@ -63,6 +64,16 @@ export default defineFeature("hotelstay", {
       promptUntil = performance.now() + PROMPT_S * 1000;
     };
     const mark = () => guide.setWaypoint({ id: WP, name: hotelName, icon: "★" }, door);
+    let hutFirst = false;
+    /** a new player lands on the fell top without skis, so the hut up there comes before the hotel */
+    const markWayDown = (s: SimState): string => {
+      const p = s.player;
+      const hut = s.stats.hasSkis ? null : hutNear(ctx.get("skiHire").huts, p.x, p.z);
+      hutFirst = !!hut;
+      if (hut) guide.setWaypoint({ id: WP, name: "SkiBuddy hut", icon: "★" }, { x: hut.x, z: hut.z });
+      else mark();
+      return hut ? LINES.hut : LINES.ski(s.stats.hasSkis);
+    };
     const unmark = () => guide.isMarked(WP) && guide.clearWaypoint();
 
     function setStep(s: SimState, step: StayStep): void {
@@ -84,7 +95,7 @@ export default defineFeature("hotelstay", {
 
     const atDesk = (s: SimState): boolean => {
       const g = geometry();
-      return !!g && inHotel(s) && !!s.interior && canCheckIn(stayOf(s)) && Math.hypot(s.interior.x - g.desk.x, s.interior.z - g.desk.z) < g.desk.r;
+      return !!g && inHotel(s) && !!s.interior && canCheckIn(stayOf(s)) && Math.hypot(s.interior.x - g.desk.x, s.interior.z - g.desk.z) < g.desk.r + 1;
     };
     ctx.onDispose(
       registerAction({
@@ -129,6 +140,7 @@ export default defineFeature("hotelstay", {
       if (s !== lastState) {
         lastState = s;
         announced = false;
+        hutFirst = false;
         promptText = "";
         since = CHECK_S;
       }
@@ -142,8 +154,10 @@ export default defineFeature("hotelstay", {
       if (!here) inSaid = false;
       if (st.step === "ski" && !announced) {
         announced = true;
-        mark();
-        say(LINES.ski(s.stats.hasSkis));
+        say(markWayDown(s));
+      } else if (st.step === "ski" && hutFirst && s.stats.hasSkis) {
+        hutFirst = false;
+        if (guide.isMarked(WP) || !guide.hasMark()) say(markWayDown(s));
       } else if (!announced && !here && st.step !== "ski") {
         announced = true;
         // the bus and the taxi stop at the door: a line here would cover the door's own prompt

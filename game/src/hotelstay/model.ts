@@ -21,6 +21,7 @@ export const PROMPT_S = 6;
 export const LINES = {
   ski: (hasSkis: boolean) =>
     hasSkis ? "Ski down to the village: your hotel is at the bottom." : "Get skis, then head down to the village: your hotel is at the bottom.",
+  hut: "Rent skis at the SkiBuddy hut up here, then ski down: your hotel is at the bottom.",
   desk: "Reception is straight ahead: check in.",
   deskOutside: "Check in at your hotel.",
   roomOutside: "Your room is waiting at your hotel.",
@@ -28,6 +29,19 @@ export const LINES = {
   checkedIn: "Room 214. The key is a plastic card. The lift up is here in the lobby.",
   basket: (eur: number) => `A welcome basket on the bed: wool socks, a candle that smells of pine and an envelope with €${eur}. “For your first night.”`,
 } as const;
+
+/** metres within which a ski hut is worth the walk before heading down */
+export const HUT_NEAR_M = 150;
+
+export function hutNear<T extends { x: number; z: number }>(huts: readonly T[], x: number, z: number): T | null {
+  let best: T | null = null;
+  let bd = HUT_NEAR_M;
+  for (const h of huts) {
+    const d = Math.hypot(h.x - x, h.z - z);
+    if (d < bd) (bd = d), (best = h);
+  }
+  return best;
+}
 
 /** a helicopter drops them on the fell top, so they ski down first; bus and taxi leave them at the hotel door */
 export const begin = (by = "helicopter"): StayState => ({ v: 1, step: by === "helicopter" ? "ski" : "desk", by });

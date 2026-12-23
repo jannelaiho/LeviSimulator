@@ -1,5 +1,5 @@
 import { type HandPose, type Pose, SHIN, THIGH } from "../npc/rig";
-import { BEND_GRIP_S, bitesOf, drinkTilt, heldAt, type Act, type DrinkTilt } from "./timing";
+import { armsHand, BEND_GRIP_S, bitesOf, drinkTilt, heldAt, type Act, type DrinkTilt } from "./timing";
 import { VESSEL } from "./proto";
 import { clamp } from "../math.ts";
 
@@ -15,6 +15,8 @@ const POCKET: Arm = { sh: -0.15, el: 0.75, out: 0.3, tw: -0.25 };
 const MOUTH: Arm = { sh: 1.18, el: 2.35, out: 0.05, tw: 0.42 };
 const READY: Arm = { sh: 0.6, el: 1.75, out: 0.15, tw: 0.35 };
 const DOWN: Arm = { sh: 1.12, el: 0.12, out: 0.02, tw: 0 };
+/** Keeps what the hand holds level with the ground. */
+const DOWN_ARMED: Arm = { sh: 1, el: 0.5, out: 0.02, tw: 0 };
 const BEND_CROUCH = 0.44;
 const BEND_LEAN = 1.08;
 const STRIDE = 0.2;
@@ -110,7 +112,7 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
     case "putdown": {
       const k = bendAt(a);
       bend(p, k, L);
-      arm = mix(_a, _rest, DOWN, k);
+      arm = mix(_a, _rest, armsHand(a) ? DOWN_ARMED : DOWN, k);
       head = 0.1 * k;
       break;
     }

@@ -110,6 +110,8 @@ grep -Fq '  - Selection: `smoke`' "$tmp/output"
 [ "$(cat "$CHECKS")" = "$first_main $branch_head" ]
 CHECK_RC=3 ship 1 'NOT MERGED: the branch does not work with the newest main' --confirm
 [ "$(paste -sd' ' "$CALLS")" = ready ]
+CHECK_RC=4 ship 1 'clash only in import lines (see above); join them with tools/open-pr.sh --confirm --merge-main' --confirm
+[ "$(paste -sd' ' "$CALLS")" = ready ]
 CHECK_RC=2 ship 2 'could not be checked (see above); run the same command again: tools/ship-pr.sh 7' --confirm
 [ "$(paste -sd' ' "$CALLS")" = ready ]
 MOVES="git -C $hub update-ref refs/heads/main $second_main" ship 0 'MERGED' --confirm

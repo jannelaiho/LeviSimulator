@@ -151,6 +151,8 @@ const sky = new painted.Sky(new T.Scene());
 sky.setTimeOfDay(12);
 ok(sky.domeMat.fragmentShader.includes("float bank(") && sky.domeMat.uniforms.uDay.value > 0.5, "the painted sky is drawn and knows it is day");
 ok(!sky.aurora.mat.visible && sky.domeMat.fragmentShader.includes("revontulet(col"), "the sky paints the one northern light");
+ok(/seen > 0\.0 \? bank\(/.test(sky.domeMat.fragmentShader), "clouds that would not show are not worked out");
+ok(/col = mix\(revontulet\(col.*, col, moon\);/.test(sky.domeMat.fragmentShader), "the moon stands in front of the northern lights");
 const footOfArc = Number(sky.domeMat.fragmentShader.match(/vec3 arc\(\s*float a\s*\) \{ return vec3\(\s*([\d.]+) -/)?.[1]);
 const topOfLevelView = Math.sin((14 * Math.PI) / 180);
 ok(footOfArc > 0.1 && footOfArc < topOfLevelView - 0.05, "the northern light stands where a player looks without tilting the camera up");

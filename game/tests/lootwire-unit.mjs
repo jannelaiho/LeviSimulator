@@ -160,6 +160,20 @@ for (const id of gunKinds) {
 }
 {
   const { M: L } = await loadFeature(`export { LootGlue } from "./src/loot/index.ts";`);
+  let inHand = true;
+  const state = { player: { x: 0, y: 0, z: 0, yaw: 0 }, crime: { ground: [{ id: 5, w: "pan", x: 1, y: 0, z: 1, dur: 3 }] } };
+  const glue = new L.LootGlue(anything({ getState: () => state, crime: anything({ stillInHand: () => inHand }), net: anything({ selfId: 1 }) }));
+  const sent = [];
+  glue.relay.event = (kind) => sent.push(kind);
+  glue.syncGround(state);
+  ok(sent.length === 0, "friends are not told of a weapon on the ground while it is still in the hand");
+  inHand = false;
+  glue.syncGround(state);
+  glue.syncGround(state);
+  ok(sent.join() === "2", "and once when it lies there");
+}
+{
+  const { M: L } = await loadFeature(`export { LootGlue } from "./src/loot/index.ts";`);
   const client = { isOnline: true, room: "sirkka" };
   let shift = 600;
   const state = { time: 720, player: { x: 0, y: 0, z: 0, yaw: 0 }, loot: { key: "", pocket: [], taken: [] } };

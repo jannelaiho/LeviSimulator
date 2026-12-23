@@ -359,7 +359,7 @@ vec3 revontulet(vec3 col, float el, float az, float open) {
 }
 void main() {
   vec3 d = normalize(vDir);
-  float el = max(d.y, 0.0), night = 1.0 - uDay;
+  float el = max(d.y, 0.0), night = 1.0 - uDay, moon = 0.0;
   float e2 = pow(el, 0.55);
   vec3 col = e2 < 0.38 ? mix(uHorizon, uMid, smoothstep(0.0, 0.38, e2)) : mix(uMid, uZenith, smoothstep(0.38, 0.95, e2));
   vec3 flat_ = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-4));
@@ -373,12 +373,14 @@ void main() {
     float seas = 1.0 - smoothstep(-0.05, 0.07, moonSeas(disc.xy) + (vnoise(disc.xy * 5.0 + 3.0) - 0.5) * 0.16);
     vec3 face = mix(vec3(1.0, 0.97, 0.84), vec3(0.72, 0.74, 0.69), seas * 0.75);
     float shown = (1.0 - smoothstep(1.0 - w, 1.0 + w, rim)) * smoothstep(-0.03, 0.09, disc.z);
-    col = mix(col, max(face, col), shown * uMoonAmt * mix(0.5, 1.0, night));
+    moon = shown * uMoonAmt * mix(0.5, 1.0, night);
+    col = mix(col, max(face, col), moon);
   }
   if (d.y > 0.015) {
     vec2 cp = d.xz / (d.y + 0.2) * 1.7 + uCloudOff * 0.6;
     float th = mix(0.66, 0.3, uCover);
-    float cd = uLid < 0.999 ? bank(cp) - th : -9.0;
+    float seen = max(min(uDay * 1.6, 1.0), smoothstep(0.32, 0.6, uCover));
+    float cd = uLid < 0.999 && seen > 0.0 ? bank(cp) - th : -9.0;
     if (cd > 0.0) {
       vec2 away = normalize(uSunDir.xz + vec2(1e-4));
       float lee = cd + th - bank(cp + away * 0.3);
@@ -386,7 +388,9 @@ void main() {
       vec3 cc = mix(mix(uCloudDark, uMid, 0.3), uCloudLit, lit);
       cc += uGlow * (0.3 + 0.5 * lit) * pow(toSun, 2.0) * exp(-el * 2.5) * (1.0 - 0.8 * uSunUp);
       float body = smoothstep(0.0, 0.07, cd) * smoothstep(0.015, 0.09, d.y);
-      col = mix(col, cc, body * 0.92 * max(min(uDay * 1.6, 1.0), smoothstep(0.32, 0.6, uCover)));
+      float cloud = body * 0.92 * seen;
+      col = mix(col, cc, cloud);
+      moon *= 1.0 - cloud;
     }
     if (uLid > 0.0) {
       vec2 lp = d.xz / (d.y + 0.26) * 1.5 + uCloudOff * 0.6;
@@ -397,9 +401,10 @@ void main() {
       cc = mix(uHorizon, cc, smoothstep(mix(0.03, 0.2, uDrive), mix(0.22, 0.6, uDrive), d.y));
       float closed = smoothstep(-0.12, 0.12, uLid * 1.4 - 0.2 - mix(k, vnoise(lp * 0.7 + 2.0), 0.6));
       col = mix(col, cc, closed);
+      moon *= 1.0 - closed;
     }
   }
-  if (uLid < 0.99 && d.y > 0.0) col = revontulet(col, asin(min(d.y, 1.0)), atan(d.x, -d.z), 1.0 - uLid);
+  if (uLid < 0.99 && d.y > 0.0) col = mix(revontulet(col, asin(min(d.y, 1.0)), atan(d.x, -d.z), 1.0 - uLid), col, moon);
   if (uRidge > 0.0 && d.y < SKYLINE_TOP) col = fells(col, d, flat_.xz);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>

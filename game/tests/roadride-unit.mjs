@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { build } from "./helpers/build.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
@@ -5,7 +6,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/roadride/route.ts"; export { Vehicles } from "./src/npc/vehicles.ts";`,
+    contents: `export * from "./src/roadride/route.ts"; export { Vehicles } from "./src/npc/vehicles.ts"; export { Frustum, Vector3 } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -181,11 +182,50 @@ check(jolt < 0.2, `it moves over gently (${jolt.toFixed(2)} m sideways per metre
 
 const V = m.Vehicles.prototype;
 const npc = (z, yaw = 0, v = 8, x = 0) => ({ active: true, type: 1, slot: -1, wreck: null, x, z, yaw, v });
-const road2 = [npc(-20), npc(-20, Math.PI, 8, -2), npc(-90)];
-V.clearAround.call({ list: road2 }, 0, 0, 30, 0);
-check(road2.map((c) => c.active).join() === "false,true,true", "the road is cleared of what would lead the ride, not of what comes towards it or is far off");
-V.clearAround.call({ list: road2 }, 0, 0, 30);
-check(road2.map((c) => c.active).join() === "false,false,true", "where the ride appears nothing stays");
+const closed = (list, bothWays) => {
+  V.closeRoad.call({ list }, m.shutFor(north, bothWays));
+  return list.map((c) => c.active).join();
+};
+const cars = () => [npc(-10, Math.PI), npc(-80), npc(-80, Math.PI, 8, -2), npc(-300, Math.PI), npc(-80, 0, 8, 160)];
+check(closed(cars(), false) === "false,false,true,true,true", "the road is cleared where the ride appears and of what would lead it");
+check(closed(cars(), true) === "false,false,false,false,true", "what comes towards the ride goes too when it has to go round something");
+const past = [parkedAt(1.6, 208)];
+check(new m.Lanes(north, BUS, past).at(200) !== m.LANE_M, "the bus stops beside a car parked just past the stop, not in it");
+
+const roads = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url))).roads;
+const middle = roads.filter((r) => r.kind === "main").flatMap((r) => r.points)[40];
+const near = (v) => Math.hypot(v.x - middle[0], v.z - middle[1]) < 200;
+const villageCars = (shared) => {
+  const traffic = new m.Vehicles({ features: { roads }, heightAt: () => 0 }, 7);
+  if (shared) traffic.clock = () => 1_765_000_000;
+  const cam = new m.Vector3(middle[0], 2, middle[1]);
+  const see = { cam, frustum: new m.Frustum(), budget: 1, fill: true, bodies: [], obstacles: [] };
+  const ctx = { ...see, dt: 1 / 60, time: 0, hour: 12, px: cam.x, py: 0, pz: cam.z, pmode: "walk" };
+  return {
+    traffic,
+    count: () => {
+      for (let i = 0; i < 20; i++) traffic.update(ctx);
+      return traffic.list.filter((v) => v.active && near(v)).length;
+    },
+  };
+};
+const shutHere = (x, z) => Math.hypot(x - middle[0], z - middle[1]) < 210;
+for (const shared of [true, false]) {
+  const name = shared ? "shared" : "own";
+  const open = villageCars(shared);
+  const before = open.count();
+  open.traffic.closeRoad(shutHere);
+  check(before > 0 && open.count() === 0, `the ${name} cars on a road (${before}) are gone once it closes, also when the crowd fills in`);
+  const fresh = villageCars(shared);
+  fresh.traffic.closeRoad(shutHere);
+  const during = fresh.count();
+  check(during === 0, `no ${name} car appears on a closed road`);
+}
+const again = villageCars(true);
+again.traffic.closeRoad(shutHere);
+again.count();
+again.traffic.closeRoad(null);
+check(again.count() > 0, "they come back once it opens");
 const me = { ...npc(0), box: CAR };
 const room = (list) => V.roomAhead.call({ list, groomers: [], police: null, props: [me], roomTo: V.roomTo }, me, 40);
 check(room([]) === 40, "an empty road has room as far as one looks");

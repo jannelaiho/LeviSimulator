@@ -5,7 +5,7 @@ import { bindHoldSkip } from "../cutscene/holdSkip";
 import { busDrive } from "../events/busRoute";
 import type { SimState } from "../sim";
 import type { PropVehicle } from "../npc/vehicles";
-import { advance, approach, FILM, type Going, type Kind, Lanes, rounded, type Spot, Track, watch } from "./route";
+import { advance, approach, FILM, type Going, type Kind, Lanes, rounded, shutFor, type Spot, Track, watch } from "./route";
 import { freezeInput } from "../player/freezeInput";
 
 /** seconds at the start in which keys do not skip, so the key that picked the ride cannot end it */
@@ -16,12 +16,6 @@ const LINE_S = 8;
 
 /** the last picture waits this far before the stop, so the ride comes up to it and does not drive away from it */
 const PASS_M = 4;
-/** no car may stand where the ride appears */
-const CLEAR_M = 30;
-/** and none may lead it down the road, or a slow one would hold the film up */
-const LEAD_M = 20;
-/** what comes towards the ride from nearer than this would meet it beside a parked car */
-const ONCOMING_M = 150;
 const TOP_V = 25;
 const SIGHT_M = 40;
 /** behind a car that does not move, the film ends after this many times its length */
@@ -99,6 +93,7 @@ export default defineFeature("roadride", {
       run = null;
       film.close();
       car.active = false;
+      ctx.npcs.traffic.closeRoad(null);
       ctx.rig.snap();
       r.done();
     }
@@ -110,19 +105,10 @@ export default defineFeature("roadride", {
       car.color.set(look.color);
       car.box = ctx.npcs.traffic.kindFootprint(kind, look.color);
       car.active = true;
-      tracks[kind].at(0, at);
       const { traffic } = ctx.npcs;
-      traffic.clearAround(at.x, at.z, CLEAR_M);
       const parked = traffic.solids.map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, foot: traffic.kindFootprint(c.kind, c.color) }));
       const lanes = new Lanes(tracks[kind], car.box, parked);
-      for (let m = 0; m < tracks[kind].total; m += LEAD_M) {
-        tracks[kind].at(m, at);
-        traffic.clearAround(at.x, at.z, LEAD_M, lanes.straight ? at.yaw : undefined);
-      }
-      if (!lanes.straight) {
-        tracks[kind].at(tracks[kind].total, at);
-        traffic.clearAround(at.x, at.z, ONCOMING_M);
-      }
+      traffic.closeRoad(shutFor(tracks[kind], !lanes.straight));
       film.open();
       film.say(LINES[kind], undefined, LINE_S);
       const track = tracks[kind];

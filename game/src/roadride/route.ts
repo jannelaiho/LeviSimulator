@@ -217,9 +217,11 @@ function blockOf(track: Track, ride: Parked["foot"], p: Parked): Block | null {
       m = s;
     }
   }
-  if (near > ON_ROAD_M) return null;
   track.at(m, at);
+  // how far past the end of the road it stands
+  if (m + 1 > track.total) m += Math.max(0, (z - at.z) * -Math.cos(at.yaw) - (x - at.x) * Math.sin(at.yaw));
   const side = (x - at.x) * Math.cos(at.yaw) - (z - at.z) * Math.sin(at.yaw);
+  if (Math.abs(side) > ON_ROAD_M || near > ON_ROAD_M + ride[1]) return null;
   const sin = Math.abs(Math.sin(p.yaw - at.yaw));
   const cos = Math.abs(Math.cos(p.yaw - at.yaw));
   const half = (p.foot[1] + p.foot[2]) / 2;
@@ -242,9 +244,31 @@ function freeLane(group: readonly Block[]): number | null {
   return best;
 }
 
+/** no car may stand where the ride appears */
+const CLEAR_M = 30;
+/** and none may lead it down the road, or a slow one would hold the film up */
+const LEAD_M = 20;
+/** what comes towards the ride from nearer than this would meet it beside a parked car */
+const ONCOMING_M = 150;
+
+/** Where village cars may not be while the ride is on the road; with `bothWays`, not what comes towards it either. */
+export function shutFor(track: Track, bothWays: boolean): (x: number, z: number, yaw: number) => boolean {
+  const spots: { x: number; z: number; yaw: number }[] = [];
+  for (let m = 0; m < track.total + LEAD_M; m += LEAD_M) {
+    const at = { x: 0, z: 0, yaw: 0 };
+    track.at(Math.min(m, track.total), at);
+    spots.push(at);
+  }
+  const stop = spots[spots.length - 1];
+  return (x, z, yaw) =>
+    Math.hypot(x - spots[0].x, z - spots[0].z) < CLEAR_M ||
+    (bothWays && Math.hypot(x - stop.x, z - stop.z) < ONCOMING_M) ||
+    spots.some((q) => Math.hypot(x - q.x, z - q.z) < LEAD_M && (bothWays || Math.cos(yaw - q.yaw) > 0));
+}
+
 export type Kind = "bus" | "taxi";
 
-export const FILM = { bus: { seconds: 20, meters: 180 }, taxi: { seconds: 16, meters: 210 } } as const;
+export const FILM = { bus: { seconds: 20, meters: 160 }, taxi: { seconds: 16, meters: 210 } } as const;
 
 /** the second picture starts with the ride 20 to 25 m off, near enough to know it */
 const SECOND_SHOT = 0.7;

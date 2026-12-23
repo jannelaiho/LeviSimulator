@@ -54,6 +54,7 @@ for (let i = 0; i < 4; i++) {
 }
 const mesh = m.flameMesh(0.2, 0.5, 0.7);
 assert.equal(mesh.geometry.getAttribute("aExtra").getW(3), Math.fround(0.7));
+assert.equal(mesh.geometry.getAttribute("color").itemSize, 4, "as in merged meshes, or every fire would swap the shader of the next");
 
 const { uFlameTime, uFlameWind } = plain.uniforms;
 m.tickFlames(1);

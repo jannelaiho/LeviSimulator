@@ -219,7 +219,6 @@ export class HillView {
   private carpetTex: THREE.CanvasTexture;
   private nightMats: THREE.MeshBasicMaterial[] = [];
   private floodHead: THREE.MeshBasicMaterial;
-  private time = 0;
 
   constructor(world: World) {
     this.group.name = "sledhill";
@@ -448,7 +447,7 @@ export class HillView {
       const c = at(FIRE.s, FIRE.u);
       const g = new THREE.Group();
       g.position.copy(c);
-      const stone = fixed("#5b5f66");
+      const stone = fixed("#77716b");
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * Math.PI * 2;
         const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.17), stone);
@@ -583,7 +582,6 @@ export class HillView {
   }
 
   update(dt: number, carpetOn: boolean): void {
-    this.time += dt;
     if (carpetOn) this.carpetTex.offset.y = (this.carpetTex.offset.y - (dt * CARPET.speed) / 1.2) % 1;
   }
 }

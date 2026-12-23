@@ -60,25 +60,28 @@ float flameNoise( vec2 p ) {
 const heat = (beat: number): string => `
 float up = vFlameAt.y, tall = vFlameKind.x, seed = vFlameKind.y;
 float t = floor( uFlameTime * ${beat.toFixed(1)} + seed ) / ${beat.toFixed(1)} * vFlameKind.z;
-float x = vFlameAt.x - vFlameLean * tall * 0.5 * up * up;
+float x = vFlameAt.x - clamp( vFlameLean * tall * 0.5, -0.6, 0.6 ) * up * up;
 x += ( flameNoise( vec2( seed, up * tall * 0.55 - t * 1.1 ) ) - 0.5 ) * 1.5 * up;
 float top = 0.86 + 0.34 * flameNoise( vec2( t * 1.3, seed + 7.0 ) );
 float body = mix( 0.7, 1.0, smoothstep( 0.0, 0.22, up ) ) * pow( max( 0.0, 1.0 - up / top ), 0.8 );
 float tongues = flameNoise( vec2( x * 2.5 + seed, up * tall * 0.62 - t * 1.5 ) );
-float heat = body - abs( x ) + ( tongues - 0.62 ) * 1.6 * smoothstep( 0.04, 0.6, up ) - 1.2 * smoothstep( 0.95, 1.45, up ) - 5.0 * max( 0.0, 0.14 * x * x - up );
+float heat = body - abs( x ) + ( tongues - 0.62 ) * 1.6 * smoothstep( 0.04, 0.6, up ) - 1.2 * smoothstep( 0.95, 1.45, up ) - 5.0 * max( 0.0, 0.14 * x * x - up ) - 1.5 * smoothstep( 1.3, 1.65, abs( vFlameAt.x ) );
 `;
 
-/** A flame that stands on `y = 0`, always faces the camera and shows no edge from the side. */
+/**
+ * A flame that stands on `y = 0`, always faces the camera and shows no edge from the side. Its colour has four parts because
+ * merged meshes have four: with three, the shared material would change shaders between one fire and the next in every frame.
+ */
 export function flameQuad(r: number, h: number): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(2 * WIDE * r, TALL * h).translate(0, (TALL * h) / 2, 0);
   const tall = Math.min(1, h / r / 10);
   // biome-ignore format: one corner a line
   g.setAttribute("color", new THREE.Float32BufferAttribute([
-    0, 1, tall,
-    1, 1, tall,
-    0, 0, tall,
-    1, 0, tall,
-  ], 3));
+    0, 1, tall, 1,
+    1, 1, tall, 1,
+    0, 0, tall, 1,
+    1, 0, tall, 1,
+  ], 4));
   return g;
 }
 

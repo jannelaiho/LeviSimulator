@@ -23,6 +23,7 @@ const CSS = `
 .context-guide-row kbd{min-width:27px;padding:1px 4px 0;box-sizing:border-box;text-align:center;background:rgba(255,255,255,.12);border-radius:var(--r-sm);color:var(--paper);font:600 11px/1.5 var(--f-display)}
 html.touch .context-guide{display:none!important}
 `;
+const SKIS_ROW = /^C .*(Skis|Snowboard) (on|off)$/;
 const row = (key: string, label: string) => `<div class="context-guide-row"><kbd>${key}</kbd>${label}</div>`;
 const guide = (title: string, rows: string) => `<div class="context-guide-title">${title}</div>${rows}`;
 const actionGuide = (e: string, q: string) => {
@@ -30,7 +31,7 @@ const actionGuide = (e: string, q: string) => {
   const qRows = actionHintRows(q, "Q");
   let html = "";
   for (const hint of eRows) html += row(hint.key, hint.label);
-  for (const hint of qRows) html += row(hint.key, hint.label);
+  for (const hint of qRows) if (!SKIS_ROW.test(`${hint.key} ${hint.label}`)) html += row(hint.key, hint.label);
   return { html, e: eRows.length > 0, q: qRows.length > 0 };
 };
 

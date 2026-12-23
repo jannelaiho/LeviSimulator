@@ -927,6 +927,7 @@ export class RemotePlayer {
       tp.elbowR = 1.15;
       tp.armOutR = 0.25;
       if (isGun(wb.id)) {
+        freeHandBusy(tp);
         if (this.shotAimed && this.aimSeen && !wb.aiming) this.aimUntil = 0;
         this.aimSeen = wb.aiming;
         const shooting = performance.now() / 1000 < this.aimUntil;

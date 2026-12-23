@@ -234,9 +234,12 @@ export class Avatar {
     ht.heldTilt = 0;
     if (!fallen) {
       const hr = this.hands?.(t, mode, p.yaw, em != null || !!p.clm || !!p.pee || (p.climb ?? 0) > 0.05 || h.busk > 0 || h.throwAt >= 0);
-      if (hr != null) rate = Math.max(rate, hr);
-      if (hr != null || em != null || h.busk > 0 || h.smoke || p.pee || this.armsUsed) freeHandBusy(t);
+      if (hr != null) {
+        rate = Math.max(rate, hr);
+        freeHandBusy(t);
+      }
     }
+    if (em != null || h.busk > 0 || h.smoke || p.pee || this.armsUsed) freeHandBusy(t);
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
     if (em == null && !this.armsUsed && !p.pee) holdLoad(t, this.loadCode);
     const equipmentActive = this.equipmentT < 1;

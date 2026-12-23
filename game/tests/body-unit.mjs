@@ -339,6 +339,7 @@ for (const [what, change] of Object.entries(shaken)) {
 const busy = {
   busking: (a) => (a.hold.busk = 1),
   smoking: (a) => (a.hold.smoke = true),
+  "lying knocked down": (a) => (a.fight = { downT: 20, downTotal: 20 }),
   hauling: (a) => (a.emote = (t, _mode, time) => M.netPose(t, time)),
 };
 for (const [job, setUp] of Object.entries(busy)) ok(polesSeen(setUp) === "0", `the poles are away for the whole of ${job}`);

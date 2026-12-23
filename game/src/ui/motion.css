@@ -46,37 +46,31 @@ html:not(.calm) {
     }
   }
 
-  /* a mask, because what a clip-path hides cannot be pressed yet */
   .gm,
   .overlay.help .card,
   .ev-panel:not(.ev-mirror),
   .snd-panel,
   .map2-legend {
-    --all: calc(100% - 2 * var(--edge));
-    mask: linear-gradient(#000 0 0) var(--edge) var(--edge) / var(--all) 0 no-repeat no-clip;
-  }
-  .snd-panel,
-  .map2-legend {
-    mask-position: var(--edge) calc(100% - var(--edge));
-  }
-  .gm,
-  .ev-panel:not(.ev-mirror),
-  .snd-panel,
-  .map2-legend {
+    --shut: inset(var(--edge) var(--edge) 100%);
+    --from: var(--edge);
+    clip-path: var(--shut);
     transition:
-      mask-size 0.12s var(--go),
+      clip-path 0.12s var(--go),
       display 0.12s allow-discrete;
+  }
+  .snd-panel,
+  .map2-legend {
+    --shut: inset(100% var(--edge) var(--edge));
+    --from: calc(100% - var(--edge));
   }
   .gm.show,
   .overlay.help.show .card,
   .ev-panel.show:not(.ev-mirror),
   .snd-panel.show,
   .map2-legend.show {
-    mask-size: var(--all) var(--all);
-    transition: mask-size 0.18s var(--come);
-    @starting-style {
-      mask-size: var(--all) 0;
-    }
+    clip-path: inset(var(--edge));
+    transition: none;
+    animation: unroll 0.18s var(--come);
   }
   .overlay.help:not(.show) {
     background-color: transparent;
@@ -85,9 +79,6 @@ html:not(.calm) {
     transition:
       background-color 0.12s,
       display 0.12s allow-discrete;
-  }
-  .overlay.help .card {
-    transition: mask-size 0.12s var(--go);
   }
   .overlay.help.show {
     @starting-style {
@@ -118,6 +109,19 @@ html:not(.calm) {
   .pop-card.show {
     translate: 0 0;
     transition: translate 0.24s var(--come);
+  }
+}
+
+/*
+ * A mask, because what a clip-path hides cannot be pressed yet. Only while it opens: Safari paints nothing outside a
+ * masked box, and the brush ends and pen lines are there.
+ */
+@keyframes unroll {
+  from {
+    mask: linear-gradient(#000 0 0) var(--edge) var(--from) / calc(100% - 2 * var(--edge)) 0 no-repeat no-clip;
+  }
+  to {
+    mask: linear-gradient(#000 0 0) var(--edge) var(--from) / calc(100% - 2 * var(--edge)) calc(100% - 2 * var(--edge)) no-repeat no-clip;
   }
 }
 

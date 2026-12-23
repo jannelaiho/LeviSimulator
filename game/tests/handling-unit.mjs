@@ -8,7 +8,7 @@ export { applyDriveCommand, driveOf, makeVehicle, stepDrive } from "./src/sim/ve
 export { VEHICLE_SPECS } from "./src/sim/vehicleBase.ts";
 export { newState } from "./src/sim/state.ts";
 export * as THREE from "three";
-export { CAR_LIFT, carSeat } from "./src/net/remotes.ts";
+export { seatAt, seatUpOf } from "./src/player/vehicleSeat.ts";
 export { carRidePose, kickSledPose, KICKSLED_ANCHOR } from "./src/player/ridePose.ts";
 export { newPose } from "./src/npc/rig.ts";
 export { cabinRidePose, HIP_ON_SEAT } from "./src/player/sit.ts";
@@ -124,11 +124,11 @@ for (const [kind, variant] of DRIVEN) {
     [1.1, 1.2],
   ]) {
     const pose = g.carRidePose(g.newPose(), 0, 0, 0, scale, kind, bulk);
-    const at = g.carSeat({ x: 0, z: 0, yaw: 0, speed: 0, kind, seatZ: shape.seatZ }, 0, { x: 0, y: 0, z: 0 });
+    const seatUp = g.seatUpOf(shape.seatY);
+    const at = g.seatAt({ x: 0, y: seatUp, z: 0, yaw: 0, kind, seatZ: shape.seatZ, seatUp }, 0, { x: 0, y: 0, z: 0 });
     const body = g.newBodyFrame();
     const arm = g.newArmFrame();
-    const y = shape.seatY - 0.97 + at.y + g.CAR_LIFT;
-    const motion = g.placeFigure(body, at.x, y, at.z, 0, pose, { scale, bulk, stoop: 0 });
+    const motion = g.placeFigure(body, at.x, at.y, at.z, 0, pose, { scale, bulk, stoop: 0 });
     for (const left of [true, false]) {
       g.placeArm(arm, body.torso, motion.pose, left, bulk, motion);
       const hand = new g.THREE.Vector3(0, -g.FARM - 0.025, 0).applyMatrix4(arm.fore);
@@ -158,7 +158,7 @@ for (const scale of [0.9, 1, 1.1]) {
   const v = { id: 1, kind: "car", dent: [0.6, 0, 0, 0], bumper: [1, 0], cracked: false, airbag: false, flip: null, air: false };
   g.applyDamageLook(m, v, 0, 0.016);
   const lids = m.root.userData.crash.bonnet;
-  const roof = m.shape.eye[1];
+  const roof = Math.max(...m.shape.body.screen.map((p) => p[1]));
   ok(lids.length === 2 && lids.every((l) => l.position.y < roof), "a buckled bonnet stays below the windscreen's top");
 }
 

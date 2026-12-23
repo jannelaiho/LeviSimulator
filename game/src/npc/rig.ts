@@ -13,7 +13,7 @@ import { CHARACTER_BODY_ENABLED } from "../flags";
 import { BodyMeshes, BONE, bodyData } from "./body/mesh";
 import type { Footing, GroundAt } from "./body/footing";
 import { footingOf, moved, seated, unmoved, type Motion, type Spot } from "./body/motion";
-import { FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
+import { EYES, FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
 export { FEAT } from "./rigTypes";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
@@ -1745,6 +1745,9 @@ export class CharacterBatch {
   readonly cam = new THREE.Vector3();
   liteR2 = Infinity;
   reserve = 0;
+  /** Seen from the person's own eyes: the head is left out, but not out of the shadow. */
+  headless = false;
+  readonly eye = new THREE.Vector3();
   private appended = false;
   private body: BodyMeshes | null = null;
 
@@ -2020,6 +2023,7 @@ export class CharacterBatch {
     placeBody(BODY, pose, look.stoop ?? 0, m);
     this.blob(x, ground, z, yaw, pose, look.scale, m && spot ? footingOf(body.motions, look) : undefined);
     if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
+    if (this.headless) this.eye.copy(EYES).applyMatrix4(Hm);
     body.set(BONE.pelvis, Pm, look.bulk);
     body.set(BONE.torso, Tm, look.bulk);
     body.set(BONE.head, Hm);
@@ -2038,6 +2042,7 @@ export class CharacterBatch {
       pose.underRoof,
       fist(pose, true),
       fist(pose, false),
+      this.headless,
       m,
     );
     if (pose.badge) {
@@ -2236,9 +2241,10 @@ export class CharacterBatch {
   }
 
   private load(l: LoadLook, pitch: number, hand: number): void {
-    if (l.chest) loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
-    else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
-    for (const { size, at, turn, col } of l.pieces) {
+    for (const { size, at, turn, col, on } of l.pieces) {
+      if (on === "chest") loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
+      else if (on === "feet") Ym.copy(R);
+      else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
       loc(Xm, Ym, at[0], at[1], at[2], 0, turn, 0, "XYZ");
       Xm.scale(_s.set(size[0], size[1], size[2]));
       this.put(PART.Small, Xm, col);

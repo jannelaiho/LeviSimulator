@@ -14,7 +14,7 @@ import { lodFor, type Body, type Ctx } from "../../../../game/src/npc/common";
 import { makeLook } from "../../../../game/src/npc/look";
 import { newPose, type Look, type Pose } from "../../../../game/src/npc/rig";
 import { Rng } from "../../../../game/src/npc/rng";
-import { idlePose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
+import { IDLE_CHAT, idlePose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
 import { BeastBatch } from "../../../../game/src/npc/beast/batch";
 import { farmTint, reindeerCoat } from "../../../../game/src/npc/beast/coats";
 import { BONE, beastData } from "../../../../game/src/npc/beast/data";
@@ -749,7 +749,7 @@ export class ToursView {
       let x = r.x,
         z = r.z;
       if (r.phase !== "off" && p.mode === "walk") {
-        const back = r.running ? 1.75 : MD.SLED.footZ;
+        const back = r.running ? MD.SLED.runZ : MD.SLED.footZ;
         x = pos.x - Math.sin(r.yaw) * back;
         z = pos.z - Math.cos(r.yaw) * back;
       }
@@ -1217,7 +1217,7 @@ export class ToursView {
       else {
         if (wk.moving) walkPose(this.pose, stridePhase(wk.dist, 1.5), 1.5);
         else {
-          idlePose(this.pose, c.time, i, 2.2 + i);
+          idlePose(this.pose, c.time, i || IDLE_CHAT, 2.2 + i);
           if (cs.fire) {
             this.pose.shR = 0.9;
             this.pose.elbowR = 0.5;

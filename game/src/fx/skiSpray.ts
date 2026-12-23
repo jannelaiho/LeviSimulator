@@ -95,6 +95,14 @@ export class SkiSpray {
     this.peak[i] = alpha;
   }
 
+  /** One clod of snow from something else than skis. */
+  clod(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number): void {
+    const i = this.nextS;
+    this.nextS = (this.nextS + 1) % SPRAY;
+    this.spawn(i, x, y, z, vx, vy, vz, life, size, 0.45 + Math.random() * 0.3);
+    this.live = Math.max(1, this.live);
+  }
+
   private spray(
     x: number,
     y: number,

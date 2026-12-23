@@ -1,5 +1,7 @@
 import { idlePose, seatedPose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
 import { HIP_H, type Pose } from "../../../../game/src/npc/rig";
+import { rideArmIK } from "../../../../game/src/player/ridePose";
+import { SLED } from "./dims";
 
 export const TOUR_MUSH_EMOTE = 13;
 export const TOUR_SEAT_EMOTE = 14;
@@ -14,14 +16,28 @@ export interface MushOpts {
   time: number;
 }
 
+const GRIP_X = 0.19;
+
+/** Both hands on the handlebar, `ahead` of the feet and `up` from them, however the body leans. */
+function holdBar(t: Pose, ahead: number, up: number): void {
+  const cp = Math.cos(t.rootPitch);
+  const sp = Math.sin(t.rootPitch);
+  const cr = Math.cos(t.rootRoll);
+  const sr = Math.sin(t.rootRoll);
+  const y = up * cp - ahead * sp;
+  const z = -ahead * cp - up * sp;
+  const hip = HIP_H - t.crouch;
+  rideArmIK(t, -1, -GRIP_X * cr + y * sr, y * cr + GRIP_X * sr - hip, z, 1);
+  rideArmIK(t, 1, GRIP_X * cr + y * sr, y * cr - GRIP_X * sr - hip, z, 1);
+  t.fistL = t.fistR = 0.9;
+}
+
 export function mushPose(t: Pose, o: MushOpts): number {
   if (o.running) {
     walkPose(t, stridePhase(o.dist, Math.max(2.6, o.speed)), Math.max(2.6, o.speed));
-    t.torsoPitch = 0.38;
-    t.shL = t.shR = 1.05;
-    t.elbowL = t.elbowR = 0.3;
-    t.armOutL = t.armOutR = 0.08;
+    t.torsoPitch = 0.42;
     t.headPitch = -0.25;
+    holdBar(t, SLED.runZ - SLED.barZ, SLED.barY);
     t.skis = 0;
     t.poles = false;
     return 16;
@@ -40,9 +56,6 @@ export function mushPose(t: Pose, o: MushOpts): number {
   t.torsoRoll = -o.lean * 0.16;
   t.headPitch = -0.15;
   t.headYaw = -o.lean * 0.15;
-  t.shL = t.shR = 0.92 + 0.25 * o.brake;
-  t.elbowL = t.elbowR = 0.62 - 0.3 * o.brake;
-  t.armOutL = t.armOutR = 0.1;
   if (o.brake > 0.05) {
     t.legOutR = 0.17 - 0.2 * o.brake;
     t.hipR += 0.12 * o.brake;
@@ -55,6 +68,7 @@ export function mushPose(t: Pose, o: MushOpts): number {
     t.kneeR = 0.35 + 0.45 * Math.sin(Math.PI * Math.min(1, o.kick * 1.4));
     t.torsoPitch += 0.08 * k;
   }
+  holdBar(t, SLED.footZ - SLED.barZ, SLED.barY - SLED.footY);
   t.skis = 0;
   t.poles = false;
   return 12;
@@ -67,9 +81,9 @@ export function benchPose(t: Pose, time: number, seed: number, hipY: number, loo
   t.kneeR = 1.02 + Math.sin(time * 0.5 + seed + 1.3) * 0.04;
   t.footPitch = 0.25;
   t.torsoPitch = -0.1;
-  t.shL = t.shR = 0.45;
-  t.elbowL = t.elbowR = 1.15;
-  t.twistL = t.twistR = 0.5;
+  rideArmIK(t, -1, -0.06, 0.13, -0.27, 1);
+  rideArmIK(t, 1, 0.05, 0.16, -0.25, 1);
+  t.fistL = t.fistR = 0.35;
   t.headYaw = Math.sin(time * 0.23 + seed * 4) * lookAround;
   t.headPitch = 0.02;
   t.skis = 0;

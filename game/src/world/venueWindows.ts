@@ -1,8 +1,9 @@
 import { venueHasTag } from "../place/venues";
 import * as THREE from "three";
-import type { Town, VenueFront } from "./town";
+import { type VenueFront, shopOpening } from "./shopOpening";
+import type { Town } from "./town";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
-import { idlePose, stridePhase, walkPose } from "../npc/anim";
+import { IDLE_CHAT, idlePose, stridePhase, walkPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { dancePose, danceSway, SILENT_BPM } from "../interiors/dance";
@@ -264,24 +265,11 @@ void main() {
       uz = (bz - az) / len;
     const nx = -uz,
       nz = ux;
-    let inward = 0;
-    for (const [x, z] of pts) inward = Math.max(inward, -((x - ax) * nx + (z - az) * nz));
-    if (inward < 2.2) return null;
+    const opening = shopOpening(f);
+    if (!opening) return null;
+    const { lo, hi, y0, y1, inward } = opening;
+    const [a0, a1, b0, b1] = opening.segs;
     const depth = Math.min(3.2, Math.max(1.8, inward * 0.5), inward - 0.4);
-    const lo = Math.max(0.6, f.doorS - 8),
-      hi = Math.min(len - 0.6, f.doorS + 8);
-    const g0 = f.doorS - 1.35,
-      g1 = f.doorS + 1.35;
-    let a0 = lo,
-      a1 = Math.min(g0, hi),
-      b0 = Math.max(g1, lo),
-      b1 = hi;
-    if (a1 - a0 < 1.2) a0 = a1 = 0;
-    if (b1 - b0 < 1.2) b0 = b1 = 0;
-    if (a0 === a1 && b0 === b1) return null;
-    const y0 = f.base + 0.7;
-    const y1 = Math.min(f.base + 2.5, f.top - 0.4);
-    if (y1 - y0 < 1.0) return null;
     const kind = f.venue.kind;
     const r = new Rng(idx * 7919 + 17);
     const slots: Slot[] = [];
@@ -517,7 +505,7 @@ void main() {
         if (dance) sit = false;
         if (sit) sitPose(p, t, sl.seed, w.kind === "bar" ? 0.76 : 0.46, true);
         else if (dance) dancePose(p, (t * SILENT_BPM) / 60, sl.seed, Math.floor(sl.seed) % 3);
-        else idlePose(p, t, sl.th < occ * 0.4 ? 1 : 0, sl.seed);
+        else idlePose(p, t, sl.th < occ * 0.4 ? 1 : IDLE_CHAT, sl.seed);
         const s = sl.s + (sit ? 0 : Math.sin(t * 0.07 + sl.seed) * 0.25);
         const x = w.ax + w.ux * s - w.nx * sl.d,
           z = w.az + w.uz * s - w.nz * sl.d;
@@ -559,7 +547,7 @@ void main() {
         else if (c.speed > 0.25) {
           rp.phase = (rp.phase + stridePhase(fdt * c.speed, c.speed)) % (Math.PI * 200);
           walkPose(p, rp.phase, c.speed);
-        } else idlePose(p, t, c.flags & NF.cup ? 1 : 0, r.id);
+        } else idlePose(p, t, c.flags & NF.cup ? 1 : 5, r.id);
         const ix = -Math.sin(c.yaw),
           iz = -Math.cos(c.yaw);
         const fx = ix * w.ux + iz * w.nx,

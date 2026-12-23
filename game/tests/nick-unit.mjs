@@ -198,6 +198,34 @@ for (const closing of [false, true]) {
 }
 
 {
+  const p = player();
+  const chars = ["Aino", "Eero"].map((name) => ({ id: name, name, look: randomCharLook() }));
+  const still = { preview: { restore() {} }, render() {} };
+  const profiles = Object.assign(Object.create(Profiles.prototype), { o: { net: p.net, avatar: {} }, store: {}, named: "", ...still });
+  const trip = (c) => (profiles.toTitle(), (profiles.playing = c), profiles.dress(null));
+  trip(chars[0]);
+  p.get("n", 1, "Aino2");
+  trip(chars[0]);
+  p.get(...COOLDOWN);
+  profiles.dress(null);
+  assert.deepEqual(p.asked(), ["Aino", "Aino"], "a name refused for being asked too soon is not asked for by changing clothes");
+  trip(chars[0]);
+  assert.deepEqual(p.asked().slice(2), ["Aino"], "but on the next trip");
+  p.get("n", 1, "Aino");
+  trip(chars[0]);
+  trip(chars[1]);
+  p.get(...COOLDOWN);
+  trip(chars[1]);
+  assert.deepEqual(p.asked().slice(3), ["Eero", "Eero"], "the same for another character");
+  p.get(...COOLDOWN);
+  p.lose();
+  assert.equal(p.hello(), "Eero", "and a new connection carries it");
+  p.welcome("Eero");
+  trip(chars[1]);
+  assert.equal(p.asked().length, 5, "so nothing is left to ask");
+}
+
+{
   const long = "Abcdefghijklmnopqrstuvwxyz".slice(0, 16);
   assert.ok(
     grants("Aino", "Aino") &&

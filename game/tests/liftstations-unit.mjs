@@ -40,6 +40,8 @@ export { GlowMap } from "./src/world/lights.ts";
 export { Lifts, stationBuildingIds } from "./src/world/lifts.ts";
 export { TOW_LEAN, TOW_LENGTH, TOW_ROPE, chairGeo, heldTow, onTowLine, towAt, towGeo, towKind } from "./src/world/liftShapes.ts";
 export { liftStation } from "./src/world/spots.ts";
+export { DrawnViews } from "./src/render/drawnViews.ts";
+export * as THREE from "three";
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -126,6 +128,52 @@ ok(
   stations.every((s) => lifts.nearDeck(...at(s, 0, s.hw + 0.9), 1) && !lifts.nearDeck(...at(s, 0, s.hw + 1.1), 1)),
   "nearDeck reaches exactly the asked distance past a deck's side",
 );
+
+{
+  const { THREE } = M;
+  const mine = new M.Lifts(hf, f, new M.GlowMap(meta.size / 2, 8), []);
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 9000);
+  const sun = new THREE.DirectionalLight();
+  sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 900 });
+  sun.shadow.camera.updateProjectionMatrix();
+  const views = new M.DrawnViews();
+  const spot = new THREE.Vector3();
+  const key = (a, i) => `${a[i * 16 + 12]},${a[i * 16 + 13]},${a[i * 16 + 14]}`;
+  let missing = 0,
+    inPicture = 0,
+    inShade = 0,
+    drawn = 0,
+    whole = 0;
+  for (const s of stations) {
+    camera.position.set(s.x - s.ux * 30, lifts.deckAt(s.x, s.z) + 2, s.z - s.uz * 30);
+    camera.lookAt(s.x, camera.position.y, s.z);
+    sun.target.position.set(s.x, camera.position.y, s.z);
+    sun.target.updateMatrixWorld();
+    sun.position.copy(sun.target.position).add(new THREE.Vector3(400, 120, -150));
+    mine.pick(views.take(camera, sun));
+    for (const [kind, all] of mine.carriers) {
+      const mesh = mine.group.getObjectByName(`lift-drawn-${kind}`);
+      const got = new Set(Array.from({ length: mesh.count }, (_, i) => key(mesh.instanceMatrix.array, i)));
+      const bubbles = mine.group.getObjectByName("chair-bubbles");
+      const domes = new Set(Array.from({ length: bubbles.count }, (_, i) => key(bubbles.instanceMatrix.array, i)));
+      const a = all.instanceMatrix.array;
+      whole += all.count;
+      drawn += mesh.count;
+      for (let i = 0; i < all.count; i++) {
+        spot.fromArray(a, i * 16 + 12);
+        const seen = views.picture.containsPoint(spot);
+        const shades = views.shade.containsPoint(spot);
+        if (seen) inPicture++;
+        if (shades && !seen) inShade++;
+        if ((seen || shades) && !got.has(key(a, i))) missing++;
+        if (kind === "bubble" && seen && !domes.has(key(a, i))) missing++;
+      }
+    }
+  }
+  ok(!missing && inPicture > 50 && inShade > 0, `every carrier in the picture or its shadow map is drawn (${inPicture} and ${inShade}, ${missing} missing)`);
+  ok(drawn < (inPicture + inShade) * 1.05 && drawn < whole, `and few of the others (${drawn} of ${whole})`);
+}
 
 const freshLifts = () => new M.Lifts(hf, f, new M.GlowMap(meta.size / 2, 8), []);
 const chairsOf = (l) =>

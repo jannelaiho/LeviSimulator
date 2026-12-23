@@ -8,8 +8,11 @@ import type { Heightfield } from "./terrain";
 import { softEdges } from "./softEdges";
 import { reseedableRng, rng } from "./util";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { BUDGET } from "../render/budget";
 import { hiDetail, quality } from "../render/quality";
 import { ParkingGroup } from "../render/parking";
+import type { DrawnViews } from "../render/drawnViews";
+import { SeenInstances, seesInstance, shapeSphere } from "../render/seenInstances";
 import { ViewGate } from "../render/viewGate";
 import { TOUCH } from "../ui/device";
 import { CloseTrees } from "./closeTrees";
@@ -489,6 +492,8 @@ interface TreeCell {
   mid: THREE.InstancedMesh[];
   x0: number;
   z0: number;
+  /** from the camera */
+  dist: number;
 }
 interface SmallChunk {
   mid: THREE.InstancedMesh[];
@@ -526,6 +531,8 @@ function baseHit(a: ArrayLike<number>, x: number, z: number, r: number): boolean
 
 const MERGE_MIN_SEEN = 6;
 const HD_NEAR = 90;
+/** Room for the merged trees of each kind whose shadows may reach the player. */
+const FAR_SHADES = 4096;
 const viewMatrix = new THREE.Matrix4();
 const viewFrustum = new THREE.Frustum();
 
@@ -591,6 +598,13 @@ export class Forest {
   private liteGeos: THREE.BufferGeometry[][] | null = null;
   private styled = false;
   private hdGeos: THREE.BufferGeometry[][] | null = null;
+  /** The two levels nearest the camera, tree by tree: in the picture and in the shadow map. Null where the budget thins the cells out itself. */
+  private picked: { picture: SeenInstances[][]; shade: SeenInstances[][] } | null = null;
+  private readonly nearCells: [TreeCell[], TreeCell[]] = [[], []];
+  /** Drawn as one mesh from afar, but their shadows are picked too: under a low sun they reach the player. */
+  private readonly mergedChunks: SmallChunk[] = [];
+  private readonly seenFrom = new THREE.Matrix4();
+  private readonly shadeFrom = new THREE.Matrix4();
   private lodMeshes: { m: THREE.InstancedMesh; t: TreeType; lod: 0 | 1 | 2 }[] = [];
   densityAt: (x: number, z: number) => number = () => 0;
   isBlocked: (x: number, z: number) => boolean = () => false;
@@ -938,7 +952,7 @@ export class Forest {
             sc0.box.min.set(sc0.x0, Infinity, sc0.z0);
             sc0.box.max.set(sc0.x0 + SMALL, -Infinity, sc0.z0 + SMALL);
             for (let c = 0; c < CELLS * CELLS; c++)
-              sc0.cells.push({ hi: [], lo: [], mid: [], x0: sc0.x0 + (c % CELLS) * CELL, z0: sc0.z0 + Math.floor(c / CELLS) * CELL });
+              sc0.cells.push({ hi: [], lo: [], mid: [], x0: sc0.x0 + (c % CELLS) * CELL, z0: sc0.z0 + Math.floor(c / CELLS) * CELL, dist: 0 });
             types.forEach((unsorted, t) => {
               const n = unsorted.length / 7;
               if (!n) return;
@@ -984,6 +998,7 @@ export class Forest {
               mid.visible = false;
               mid.name = "trees-mid";
               mid.userData.start = at;
+              mid.userData.type = t;
               this.group.add(mid);
               sc0.mid.push(mid);
               bigParts[t].push(mid);
@@ -1027,6 +1042,7 @@ export class Forest {
           mesh.computeBoundingSphere();
           mesh.visible = false;
           mesh.name = "trees-far";
+          mesh.userData.noShadow = !BUDGET.on;
           for (const part of bigParts[t]) part.userData.whole = mesh;
           this.group.add(mesh);
           bc.mid.push(mesh);
@@ -1049,10 +1065,65 @@ export class Forest {
         }
         this.big.push(bc);
       }
+    if (!BUDGET.on) this.picked = this.makePicked();
     for (const o of this.group.children) o.matrixAutoUpdate = false;
     this.applyHd();
     quality.onChange(() => this.applyHd());
     this.group.userData.hdTrees = (on?: boolean) => this.applyHd(on);
+  }
+
+  private makePicked(): { picture: SeenInstances[][]; shade: SeenInstances[][] } {
+    const cells = this.big.flatMap((b) => b.small.flatMap((s) => s.cells));
+    const side = Math.ceil((this.thalf * 2) / CELL) + 1;
+    const most = ([0, 1, 2, 3] as TreeType[]).map((t) => {
+      const grid = new Uint32Array(side * side);
+      for (const c of cells)
+        for (const m of c.hi)
+          if (m.userData.type === t) grid[Math.round((c.z0 + this.thalf) / CELL) * side + Math.round((c.x0 + this.thalf) / CELL)] += m.instanceMatrix.count;
+      const around = Math.ceil(LODS.high.hi / CELL);
+      let top = 0;
+      for (let z = 0; z < side; z++)
+        for (let x = 0; x < side; x++) {
+          let n = 0;
+          for (let i = Math.max(0, z - around); i <= Math.min(side - 1, z + around); i++)
+            for (let k = Math.max(0, x - around); k <= Math.min(side - 1, x + around); k++) n += grid[i * side + k];
+          top = Math.max(top, n);
+        }
+      return top;
+    });
+    const set = (lod: 0 | 1 | 2, shade: boolean) =>
+      most.map((n, t) => {
+        const near = lod === 0 && !shade && this.close?.has(t) ? this.nearMats[0] : this.material;
+        const cap = lod === 1 ? FAR_SHADES : n;
+        const seen = new SeenInstances(this.geos[t][lod], near, cap, shade ? "trees-shade" : "trees-seen", { colored: true, shade });
+        seen.mesh.userData.noShadow = !shade;
+        this.group.add(seen.mesh);
+        this.lodMeshes.push({ m: seen.mesh, t: t as TreeType, lod });
+        return seen;
+      });
+    return { picture: [set(0, false), set(2, false)], shade: [set(0, true), set(2, true), set(1, true)] };
+  }
+
+  /** Picks the near trees for the picture about to be drawn. */
+  pick(views: DrawnViews): void {
+    if (!views.pictureMatrix.equals(this.seenFrom)) {
+      this.seenFrom.copy(views.pictureMatrix);
+      this.close?.draw(views.picture);
+      if (this.picked) {
+        this.pickInto(this.picked.picture, views.picture);
+        for (const set of this.picked.picture) for (const seen of set) seen.middle.copy(views.eye);
+      }
+    }
+    if (!this.picked || !views.shade || views.shadeMatrix.equals(this.shadeFrom)) return;
+    this.shadeFrom.copy(views.shadeMatrix);
+    this.pickInto(this.picked.shade, views.shade);
+  }
+
+  private pickInto(sets: SeenInstances[][], view: THREE.Frustum): void {
+    for (const set of sets) for (const seen of set) seen.clear();
+    for (let level = 0; level < this.nearCells.length; level++) for (const c of this.nearCells[level]) for (const m of c.hi) pickTrees(m, sets[level], view);
+    if (sets.length > this.nearCells.length) for (const s of this.mergedChunks) for (const m of s.mid) pickTrees(m, sets[this.nearCells.length], view);
+    for (const set of sets) for (const seen of set) seen.send();
   }
 
   /** A spruce one unit tall in the look of the forest around it, for small trees that others place. Its mesh needs an instance colour. */
@@ -1079,6 +1150,7 @@ export class Forest {
       if (on && e.lod === 0 && e.t !== 0) geometry = alpineModel(species[e.t]) ?? geometry;
       e.m.geometry = geometry;
     }
+    this.forgetPicks();
   }
 
   private makeImpostorMaterial(): THREE.MeshLambertMaterial {
@@ -1139,6 +1211,9 @@ gl_Position = projectionMatrix * mvPosition;`,
     const hiNear = this.hdActive || this.styled ? Math.min(lodHi, HD_NEAR) : lodHi;
     if (!this.gate.stale(camera, maxDist, lodHi + hiNear * 1e-3 + lodExpand * 1e4)) return;
     viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const cells = !this.picked;
+    for (const list of this.nearCells) list.length = 0;
+    this.mergedChunks.length = 0;
     for (const b of this.big) {
       const d = boxDist(px, pz, b.x0, b.z0, BIG);
       const expand = d < lodExpand;
@@ -1153,6 +1228,7 @@ gl_Position = projectionMatrix * mvPosition;`,
       }
       for (const m of b.mid) this.group.show(m, merged);
       for (const s of b.small) {
+        if (merged) this.mergedChunks.push(s);
         const sd = boxDist(px, pz, s.x0, s.z0, SMALL);
         const near = expand && sd < lodHi;
         for (const m of s.mid) this.group.show(m, expand && !near && !merged);
@@ -1162,14 +1238,34 @@ gl_Position = projectionMatrix * mvPosition;`,
           const cd = boxDist(px, pz, c.x0, c.z0, CELL);
           const hi = near && cd < hiNear;
           const lo = near && !hi && cd < lodHi;
-          for (const m of c.hi) this.group.show(m, hi);
-          for (const m of c.lo) this.group.show(m, lo);
+          c.dist = cd;
+          if (hi) this.nearCells[0].push(c);
+          else if (lo) this.nearCells[1].push(c);
+          for (const m of c.hi) this.group.show(m, hi && cells);
+          for (const m of c.lo) this.group.show(m, lo && cells);
           for (const m of c.mid) this.group.show(m, near && !hi && !lo);
         }
       }
     }
+    for (const list of this.nearCells) list.sort(nearestFirst);
+    this.forgetPicks();
+  }
+
+  private forgetPicks(): void {
+    this.seenFrom.elements[15] = this.shadeFrom.elements[15] = Number.NaN;
   }
 }
+
+function pickTrees(from: THREE.InstancedMesh, set: SeenInstances[], view: THREE.Frustum): void {
+  if (!view.intersectsSphere(from.boundingSphere as THREE.Sphere)) return;
+  const seen = set[from.userData.type];
+  const shape = shapeSphere(seen.mesh.geometry);
+  const matrices = from.instanceMatrix.array;
+  const colors = (from.instanceColor as THREE.InstancedBufferAttribute).array;
+  for (let i = 0; i < from.instanceMatrix.count; i++) if (seesInstance(view, matrices, i * 16, shape)) seen.add(matrices, colors, i);
+}
+
+const nearestFirst = (a: TreeCell, b: TreeCell): number => a.dist - b.dist;
 
 export function setForestNight(f: Forest, n: number): void {
   f.material.color.setScalar(1 + 1.2 * n);

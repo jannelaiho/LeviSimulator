@@ -1,4 +1,4 @@
-import { CHEST_LOAD, LOAD, type Load } from "../npc/loads";
+import { CHEST_LOAD, LOAD, type Load, TOOL } from "../npc/loads";
 import type { HandPose, Pose } from "../npc/rig";
 import { TORSO_Y } from "../npc/skeleton";
 import { rideArmIK } from "./ridePose";
@@ -7,6 +7,8 @@ import { rideArmIK } from "./ridePose";
 export const LOAD_EMOTE: Readonly<Record<Load, number>> = { pizzas: 24, groceries: 25, skiBag: 26 };
 export const loadOfEmote = (id: number): Load | null => (id === 24 ? "pizzas" : id === 25 ? "groceries" : id === 26 ? "skiBag" : null);
 
+/** the bent elbow's twist would lean the drill away from the body */
+const AUGER_UPRIGHT = -0.17;
 const BAG_FIST = 0.9;
 const PALM_FIST = 0.25;
 const UNDER_BOXES = { x: 0.13, y: CHEST_LOAD.y - 0.05, z: CHEST_LOAD.z + 0.07 };
@@ -68,4 +70,11 @@ export function holdLoad(p: Pose, code: number): void {
   h.held = code;
   h.heldL = true;
   h.heldTilt = 0;
+}
+
+export function holdTool(p: Pose, code: number): void {
+  const h = p as HandPose;
+  h.held = code;
+  h.heldL = code === TOOL.auger;
+  h.heldTilt = h.heldL ? AUGER_UPRIGHT : 0;
 }

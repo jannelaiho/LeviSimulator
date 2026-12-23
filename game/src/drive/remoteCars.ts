@@ -5,6 +5,7 @@ import { F } from "../net/protocol";
 import type { RemoteCarView } from "../net/remotes";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, setModelWhole, type VehicleModel } from "./models";
 import { applyDamageLook } from "./crash";
+import { vehicleAir } from "../fx/vehicleAir";
 import { GroundShade } from "./groundShade";
 import { quality } from "../render/quality";
 
@@ -146,12 +147,19 @@ export class RemoteCars {
     }
     for (const b of m.blue) b.color.setHex(Math.sin(this.time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
     if (!v.flip) {
+      vehicleAir.run(kind, x, y, z, yaw, speed, e.off > 0, dt);
       m.root.updateMatrixWorld();
       this.shade.add(m.root.matrixWorld, VEHICLE_SPECS[kind].len, VEHICLE_SPECS[kind].wid, e.sink);
     }
     this.shade.show();
     const seatY = m.shape?.seatY;
-    return { y, pitch: m.root.rotation.x, roll: m.root.rotation.z, seatY, seatZ: seatY !== undefined ? m.shape?.seatZ : undefined };
+    return {
+      y,
+      pitch: m.root.rotation.x + m.motion.dive,
+      roll: m.root.rotation.z + m.motion.lean,
+      seatY,
+      seatZ: seatY !== undefined ? m.shape?.seatZ : undefined,
+    };
   }
 
   /** Stop drawing remote player `id`'s vehicle (out of range, got out, left). */

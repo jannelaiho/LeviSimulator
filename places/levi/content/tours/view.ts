@@ -749,7 +749,7 @@ export class ToursView {
       let x = r.x,
         z = r.z;
       if (r.phase !== "off" && p.mode === "walk") {
-        const back = r.running ? 1.75 : MD.SLED.footZ;
+        const back = r.running ? MD.SLED.runZ : MD.SLED.footZ;
         x = pos.x - Math.sin(r.yaw) * back;
         z = pos.z - Math.cos(r.yaw) * back;
       }

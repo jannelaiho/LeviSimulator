@@ -2,8 +2,7 @@ import * as THREE from "three";
 import { makeVehicleModel, setModelSnow } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
 import { FLOOR_M, SEATS } from "../heli/seats";
-import { carSeat } from "../net/remotes";
-import { isSled, leanWith, sledSeat } from "../player/sledSeat";
+import { leanWith, seatAt, seatUpOf } from "../player/vehicleSeat";
 import { castLook, type RoleName } from "../npc/body/cast";
 import { seatedPose } from "../npc/anim";
 import { shirtLook } from "../npc/shirt";
@@ -63,9 +62,11 @@ export function showSeats(scene: THREE.Scene, q: URLSearchParams): void {
       setModelSnow(model, 0, 0, false);
       root = model.root;
       const seatY = model.shape?.seatY;
+      const seatUp = seatY === undefined ? 0 : seatUpOf(seatY);
       const car = {
         x,
-        y: seatY === undefined ? 0 : seatY - 0.97,
+        y: seatUp,
+        seatUp,
         z: 0,
         yaw,
         pitch,
@@ -82,16 +83,11 @@ export function showSeats(scene: THREE.Scene, q: URLSearchParams): void {
           seatedPose(pose, 1, seat, false);
           pose.crouch = 0.5;
         } else carRidePose(pose, 1, seat, seat, look.scale, k, look.bulk);
-        if (isSled(k)) {
-          sledSeat(car, seat, at);
-          leanWith(car, pose);
-        } else {
-          carSeat(car, seat, at);
-          at.y += car.y + 0.25;
-        }
+        seatAt(car, seat, at);
+        leanWith(car, pose);
         batch.add(at.x, at.y, at.z, yaw, pose, look, 0);
       });
-      if (isSled(k)) root.rotation.set(pitch, 0, roll, "YXZ");
+      root.rotation.set(pitch, 0, roll, "YXZ");
       root.userData.spec = VEHICLE_SPECS[k];
     }
     root.position.x = x;

@@ -4,7 +4,10 @@ installBrowserStubs();
 const { bundleWorld } = await import("./helpers/world.mjs");
 const g = await bundleWorld(`
 export { Vehicles } from "./src/npc/vehicles.ts";
+export { applyDamageLook } from "./src/drive/crash.ts";
 export { newMotion, stepMotion } from "./src/drive/bodyMotion.ts";
+export { makeVehicleModel, syncWheels } from "./src/drive/models.ts";
+export * as THREE from "three";
 export { LAMP_ID } from "./src/drive/lampState.ts";
 `);
 
@@ -89,6 +92,49 @@ const DT = 1 / 60;
       `a ${name} has brake lamps and a blinker on each side`,
     );
   }
+}
+
+{
+  const m = g.makeVehicleModel("car", "#aa3322");
+  const at = () => {
+    g.syncWheels(m);
+    m.root.updateMatrixWorld(true);
+    const M = new g.THREE.Matrix4();
+    return m.wheelSets.flatMap((set) =>
+      set.wheels.map((_, k) => (set.tyres.getMatrixAt(k, M), new g.THREE.Vector3().setFromMatrixPosition(M.premultiply(set.tyres.matrixWorld)))),
+    );
+  };
+  const flat = at();
+  Object.assign(m.motion, { dive: -0.05, lean: 0.06 });
+  m.body.rotation.set(-0.05, 0, 0.06);
+  const off = Math.max(...at().map((p, i) => p.distanceTo(flat[i])));
+  const wreck = { id: 1, kind: "car", dent: null, bumper: null, cracked: false, airbag: false, air: false };
+  for (const [how, rest] of [
+    ["rolling", false],
+    ["at rest", true],
+  ]) {
+    g.applyDamageLook(m, { ...wreck, flip: { roll: Math.PI, pitch: 0, rest } }, 0, DT);
+    const inBody = at().map((p) => m.body.worldToLocal(p));
+    const loose = Math.max(...inBody.map((p, i) => p.distanceTo(flat[i])));
+    ok(loose < 1e-6, `an upside-down car, ${how}, keeps its wheels on their axles (${(loose * 1000).toFixed(1)} mm)`);
+  }
+  ok(flat.length === 4 && off < 1e-6, `the wheels stay on the road while the body dips and leans (${(off * 1000).toFixed(3)} mm)`);
+}
+
+{
+  const dips = [60, 120, 144].map((fps) => {
+    const m = g.newMotion(20, 0);
+    let sum = 0;
+    for (let f = 0; f < fps * 2; f++) {
+      g.stepMotion(m, 20 - 7 * (Math.floor((f / fps) * 60) / 60), 0, 1 / fps, 0.34, 2.7);
+      if (f > fps) sum += m.dive / fps;
+    }
+    return sum;
+  });
+  ok(
+    Math.max(...dips) / Math.min(...dips) > 0.95 && dips[0] < -0.04,
+    `a speed that changes 60 times a second dips the nose alike on every screen (${dips.map((d) => d.toFixed(3)).join(", ")})`,
+  );
 }
 
 console.log(bad ? `${bad} FAILED` : "ALL OK");

@@ -60,7 +60,7 @@ export interface CrimeHooks {
 }
 
 export interface CrimeOptions {
-  rig: { readonly yaw: number };
+  rig: { readonly yaw: number; readonly scope: number };
   scene: THREE.Scene;
   world: World;
   npcs: NpcSystem;
@@ -142,7 +142,7 @@ const CUSTOMERS = [
 const V = new THREE.Vector3();
 const V2 = new THREE.Vector3();
 const VIEW_R = 150;
-/** a can is about two pixels wide from here */
+/** a can is about two pixels long from here, a bottle four, without binoculars */
 const LITTER_VIEW_R = 80;
 const CAN_GEO = new THREE.CylinderGeometry(0.033, 0.033, 0.12, 8).rotateZ(Math.PI / 2);
 const CAN_BLUE = new THREE.MeshLambertMaterial({ color: "#3a7bd5" });
@@ -1347,9 +1347,10 @@ export class CrimeGlue implements StrikeHooks {
           this.group.add(o);
         }
     }
+    const litterR = this.o.rig.scope > 0 ? VIEW_R : LITTER_VIEW_R;
     for (const sp of this.spots.litter) {
       let o = this.litterObjs.get(sp.key);
-      const show = near(sp.x, sp.z, LITTER_VIEW_R) && (!spawnTaken(s, sp.key) || this.lifting.has(sp.key));
+      const show = near(sp.x, sp.z, litterR) && (!spawnTaken(s, sp.key) || this.lifting.has(sp.key));
       if (!o && show) {
         o = sp.name === "can" ? new THREE.Mesh(CAN_GEO, sp.key.length % 2 ? CAN_BLUE : CAN_GREY) : new THREE.Mesh(BOTTLE_GEO, BOTTLE);
         o.position.set(sp.x, w.heightAt(sp.x, sp.z) + 0.035, sp.z);

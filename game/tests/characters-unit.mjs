@@ -347,13 +347,13 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   const data = await M.packBody(JSON.stringify({ v: 1, name: "Aino", look, save: { money: 99 }, extra: {} }));
   globalThis.fetch = async () => new Response(JSON.stringify({ rev: 9, at: 9, sum: "other", data }));
   const fetched = globalThis.fetch;
-  const b = { dataset: { bring: oldKey } };
+  const b = { dataset: { bring: oldKey }, focus: () => (b.focused = true) };
   Object.assign(p, { box: { inert: false }, starting: false });
   globalThis.fetch = async () => new Response(JSON.stringify({ rev: 0, at: 0 }));
   const first = p.bringTrip(b);
   ok(p.box.inert && p.starting, "while the other trip is fetched the title waits");
   await first;
-  ok(!p.box.inert && !p.starting && /any more/.test(b.textContent) && third.list.length === 1, "and a trip that is gone is told on the button");
+  ok(b.focused && !p.box.inert && !p.starting && /any more/.test(b.textContent) && third.list.length === 1, "and a trip that is gone is told on the button");
   globalThis.fetch = fetched;
   const there = await last.restore(shown);
   ok(third.list.length === 2 && there.cloud.key === oldKey && third.readSave(there.id) === `{"money":99}`, "that brings the other trip in beside this one");

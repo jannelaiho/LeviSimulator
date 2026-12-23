@@ -430,7 +430,9 @@ export class Profiles {
     this.busyStarting(true);
     const why = await this.importFromCode(b.dataset.bring!);
     this.busyStarting(false);
-    if (why) b.textContent = why;
+    if (!why) return;
+    b.textContent = why;
+    b.focus();
   }
 
   private bindHandlers(act: CharMeta | null): void {

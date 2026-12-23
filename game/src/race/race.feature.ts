@@ -52,7 +52,6 @@ const CSS = `.race-plate .me{color:var(--sign)}`;
 
 type Act = "host" | "villagers" | "join" | "start" | "cancel" | "leave" | "done" | null;
 
-/** The button at the wheel holds one short line; the plate names the course and the host. */
 const AT_WHEEL: Partial<Record<NonNullable<Act>, string>> = { host: "Host a race", join: "Join the race", start: "Start the race" };
 
 const RIDE: Record<RaceKind, string> = { ski: "", snowmobile: "snowmobile ", kicksled: "kick-sled ", car: "car " };

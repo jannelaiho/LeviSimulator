@@ -1,4 +1,4 @@
-import { loadRoom, standRoom } from "./helpers/room.mjs";
+import { loadRoom, openRoom } from "./helpers/room.mjs";
 
 const { Room, HeldSlots, ROOM_CAP, PROTO, SERVER_FX, FX_INVITE_EXCEPT } = await loadRoom(
   `export { HeldSlots } from "./src/net/resume.ts"; export { ROOM_CAP, PROTO, SERVER_FX, FX_INVITE_EXCEPT } from "./src/net/protocol.ts";`,
@@ -10,48 +10,8 @@ const ok = (condition, message) => {
   if (!condition) bad++;
 };
 
-class Socket {
-  sent = [];
-  closed = null;
-  send(s) {
-    this.sent.push(JSON.parse(s));
-  }
-  close(code) {
-    this.closed ??= code;
-  }
-  serializeAttachment() {}
-  first(tag) {
-    return this.sent.find((m) => m[0] === tag);
-  }
-}
-globalThis.WebSocketPair = class {
-  0 = new Socket();
-  1 = new Socket();
-};
-globalThis.Response = class {
-  constructor(_body, init) {
-    Object.assign(this, init);
-  }
-};
-
-const LOOK = [1, 2, 3, 4, 5, 0, 0];
 const token = (i) => `page${String(i).padStart(4, "0")}`;
-function fullRoom() {
-  const sockets = [];
-  const nothing = () => {};
-  const room = standRoom(Room, {
-    ctx: { acceptWebSocket: (ws) => sockets.push(ws), getWebSockets: () => sockets, getWebSocketAutoResponseTimestamp: () => null, storage: { put: nothing } },
-    held: new HeldSlots(),
-  });
-  room.armHeld = nothing;
-  const enter = async (tok, nick = "Aino") => {
-    await room.fetch({ method: "GET", url: "https://levi.test/api/ws?room=levi-1", headers: { get: () => "websocket" } });
-    const ws = sockets.at(-1);
-    await room.webSocketMessage(ws, JSON.stringify(["h", PROTO, nick, LOOK, tok, [0, 0, 0, "t", 1], 0]));
-    return ws;
-  };
-  return { room, enter };
-}
+const fullRoom = () => openRoom(Room, new HeldSlots(), PROTO);
 
 const { room, enter } = fullRoom();
 const players = [];

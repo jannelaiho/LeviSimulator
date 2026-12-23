@@ -2314,14 +2314,21 @@ export const VMAT = {
   }),
   snow: new THREE.MeshLambertMaterial({ color: 0xf2f6fc }),
 };
-for (const m of [VMAT.matte, VMAT.shiny, VMAT.snow]) artMaterial("things", m);
-artMaterial("glass", VMAT.glass);
+/**
+ * The same materials for instanced meshes. Never put one material on both kinds: three.js then works out which shader it
+ * needs again at every switch between them, several times a frame.
+ */
+export const VMAT_ROWS = { matte: VMAT.matte.clone(), shiny: VMAT.shiny.clone(), glass: VMAT.glass.clone() };
+for (const m of [VMAT.matte, VMAT.shiny, VMAT.snow, VMAT_ROWS.matte, VMAT_ROWS.shiny]) artMaterial("things", m);
+for (const m of [VMAT.glass, VMAT_ROWS.glass]) artMaterial("glass", m);
 let shinyEnvSet = false;
 function ensureEnv(): void {
   if (shinyEnvSet) return;
   shinyEnvSet = true;
-  VMAT.shiny.envMap = VMAT.glass.envMap = vehicleEnv();
-  VMAT.shiny.needsUpdate = VMAT.glass.needsUpdate = true;
+  for (const m of [VMAT.shiny, VMAT.glass, VMAT_ROWS.shiny, VMAT_ROWS.glass]) {
+    m.envMap = vehicleEnv();
+    m.needsUpdate = true;
+  }
 }
 
 let lastDark = -1;
@@ -2335,8 +2342,8 @@ export function vehicleLighting(dark: number): void {
   ensureEnv();
   if (Math.abs(dark - lastDark) < 0.01) return;
   lastDark = dark;
-  VMAT.shiny.reflectivity = 0.3 * (1 - 0.8 * dark);
-  VMAT.glass.reflectivity = 0.32 * (1 - 0.8 * dark);
+  VMAT.shiny.reflectivity = VMAT_ROWS.shiny.reflectivity = 0.3 * (1 - 0.8 * dark);
+  VMAT.glass.reflectivity = VMAT_ROWS.glass.reflectivity = 0.32 * (1 - 0.8 * dark);
   for (const m of paints) m.reflectivity = 0.06 * (1 - 0.9 * dark);
   VMAT.light.color.setScalar(0.8 + 2.8 * dark);
 }

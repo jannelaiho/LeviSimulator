@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { nightNow } from "../render/weather";
 import { hourOfDay, type SimState } from "../sim";
-import type { NpcSystem } from "../npc";
+import type { Body, NpcSystem } from "../npc";
 import type { PropVehicle } from "../npc/vehicles";
 import type { Pt, World } from "../types";
 import { hash01 } from "../npc/rng";
@@ -510,6 +510,7 @@ export class TourBus {
     if (c.door > 0.5) this.o.props.bus.add(c.x, c.y, c.z, c.yaw, 1, 1, 1, c.pitch);
   }
   private propOf: Run | null = null;
+  private readonly around: Body[] = [];
 
   private offTime(i: number): number {
     return BUS_ARRIVE_T + DOORS_T + i * GAP_T;
@@ -532,7 +533,7 @@ export class TourBus {
         const q = rl[i].cur;
         if (q && !q.interior) scanCheck(q.x, q.z, q.mode === "drive" ? 1.2 : 0.45, 0.1, "p");
       }
-    for (const b of this.o.npcs.bodies) {
+    for (const b of this.o.npcs.bodiesNear(c.x, c.z, 60, this.around)) {
       if (Math.abs(b.x - c.x) > 60 || Math.abs(b.z - c.z) > 60) continue;
       if (b.r > 1.2 || b.role === "driver") {
         const bv = (b as { v?: number }).v ?? 0;
@@ -562,7 +563,7 @@ export class TourBus {
       rz = -Math.sin(q.yaw);
     const off = (this.box[1] - this.box[2]) / 2,
       hl = (this.box[1] + this.box[2]) / 2;
-    for (const b of this.o.npcs.bodies) {
+    for (const b of this.o.npcs.bodiesNear(q.x, q.z, 9, this.around)) {
       if (b.r > 1.2 || b.role === "driver" || b.fight || this.mine.has(b as Actor)) continue;
       const dx = b.x - q.x,
         dz = b.z - q.z;

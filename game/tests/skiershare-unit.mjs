@@ -514,6 +514,22 @@ const plain = m.makeLook(new m.Rng(31), "ski");
   Math.random();
   check(seeds() === first, "a seeded page gets the same skiers, whatever drew from Math.random before them");
   delete window.__seed;
+
+  const npcs = new m.NpcSystem(new m.Scene(), world, { append: noop, appendChild: noop });
+  Object.assign(globalThis, { innerWidth: 1280, innerHeight: 720 });
+  npcs.bubbles.update = noop;
+  const talker = { x: 900, z: 900, y: 0, r: 0.3, role: "tourist", kind: "ped" };
+  npcs.extras.push((c) => {
+    c.bodies.length = 0;
+    c.bodies.push(talker);
+  });
+  const found = () => {
+    npcs.update(1 / 60, { x: 0, y: 200, z: 0, yaw: 0, hour: 12, mode: "walk" }, new m.PerspectiveCamera());
+    return [900, 950].filter((x) => npcs.bodiesNear(x, 900, 5, []).includes(talker)).join();
+  };
+  check(found() === "900", "somebody is found where they stand");
+  talker.x = 950;
+  check(found() === "950", "and where they went, in the next frame, though as many people are about");
 }
 
 if (failures) {

@@ -9,7 +9,7 @@ set -eu
 # the numbers are the game's JS plus three's per-frame traversal and state setup, not rasterisation or GPU time.
 # When the page crashes or stops answering (it can run out of memory on software WebGL) the measurement runs once more.
 # Peak memory of the browser's processes goes to stderr after each run.
-# Output: one JSON line per stop with profile.{frames,calls,triangles,cpuMsPerFrame,top[{fn,msPerFrame}]}.
+# Output: one JSON line per stop with profile.{frames,calls,triangles,cpuMsPerFrame,usPerDraw,steady,top[{fn,msPerFrame}]}.
 cd "$(dirname "$0")/../game"
 dist=$(mktemp -d "${TMPDIR:-/tmp}/levi-profile-frame.XXXXXX")
 log="$dist.log"

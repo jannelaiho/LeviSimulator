@@ -1,5 +1,6 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { bundleWorld, buildWorld } from "./helpers/world.mjs";
+import { bundleWorld } from "./helpers/world.mjs";
+import { readVillage } from "./helpers/village.mjs";
 
 installBrowserStubs();
 const M = await bundleWorld(`
@@ -20,7 +21,7 @@ const ok = (c, m) => {
   console.log("FAIL", m);
 };
 
-const { f, world, q } = buildWorld(M);
+const { f, world, q } = await readVillage();
 const probe = new THREE.Vector3();
 const blocked = (x, z, y) => world.collide(probe.set(x, 0, z), 0.3, y === undefined ? undefined : y - 0.75);
 const LOG_END = 0.3;

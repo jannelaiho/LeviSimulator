@@ -10,6 +10,7 @@ import { roomBusy } from "../hands/timing";
 import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim";
 import { bareLook, makeLook, playerLook } from "../npc/look";
 import { shirtLook } from "../npc/shirt";
+import { clapPose, dancePose, danceSway, OWN_DANCES, SILENT_BPM } from "./dance";
 import { Rng } from "../npc/rng";
 import { lateHour } from "./arrival";
 import { soupQueue } from "../peasoup/rules";
@@ -152,83 +153,6 @@ function coatOff(lay: InteriorLayout, spot: Spot, i: number, look: Look): Look {
 }
 
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
-/** 0 and 1 by turns, one step a beat: a quick move at the start of each, then held. */
-function flip(beats: number): number {
-  const step = Math.floor(beats);
-  const k = smooth01((beats - step) / 0.35);
-  return step % 2 ? k : 1 - k;
-}
-
-export function dancePose(p: Pose, t: number, seed: number, style: number, beat: number): Pose {
-  idlePose(p, t, 0, seed);
-  const ph = t * Math.PI * 2 * (126 / 60) * 0.5 + seed;
-  const b = Math.abs(Math.sin(ph));
-  p.crouch = 0.04 + b * 0.08 + beat * 0.03;
-  p.kneeL = 0.15 + b * 0.35;
-  p.kneeR = 0.15 + (1 - b) * 0.3;
-  p.hipL = 0.1 + b * 0.2;
-  p.hipR = 0.1 + (1 - b) * 0.2;
-  p.torsoRoll = Math.sin(ph) * 0.12;
-  p.pelvisYaw = Math.sin(ph * 0.5) * 0.3;
-  p.torsoYaw = -Math.sin(ph * 0.5) * 0.2;
-  p.headPitch = -0.1 + b * 0.2;
-  p.headYaw = Math.sin(ph * 0.25) * 0.3;
-  if (style === 0) {
-    p.shR = 2.4 + b * 0.6;
-    p.elbowR = 0.6 - b * 0.4;
-    p.armOutR = 0.3;
-    p.shL = 0.6;
-    p.elbowL = 1.6;
-  } else if (style === 1) {
-    p.shL = 2.6;
-    p.shR = 2.6;
-    p.armOutL = 0.5 + Math.sin(ph) * 0.4;
-    p.armOutR = 0.5 - Math.sin(ph) * 0.4;
-    p.elbowL = p.elbowR = 0.3;
-  } else if (style === 3) {
-    p.pelvisYaw *= 0.3;
-    p.torsoYaw *= 0.3;
-    p.torsoRoll *= 0.4;
-    p.headYaw *= 0.2;
-    p.crouch = 0.06 + b * 0.12;
-    p.headPitch = 0.05 + b * 0.35;
-    p.torsoPitch = 0.12;
-    p.shL = p.shR = 0.7 + b * 0.25;
-    p.elbowL = p.elbowR = 1.9;
-    p.armOutL = p.armOutR = 0.15;
-  } else if (style === 4) {
-    const k = flip(t * (126 / 60) + seed);
-    p.shR = mix(0.5, 2.9, k);
-    p.armOutR = mix(-0.35, 0.45, k);
-    p.elbowR = 0.1;
-    p.shL = 0.5;
-    p.elbowL = 1.4;
-    p.armOutL = 0.25;
-    p.pelvisYaw = mix(-0.2, 0.35, k);
-    p.torsoRoll = mix(0.1, -0.15, k);
-    p.headPitch = mix(0.1, -0.35, k);
-  } else if (style === 5) {
-    const hop = Math.abs(Math.sin(ph * 2));
-    p.crouch = 0.03 + hop * 0.15;
-    p.kneeL = 0.2 + hop * 0.5;
-    p.kneeR = 0.2 + (1 - hop) * 0.5;
-    p.shL = 1.0 + Math.sin(ph) * 0.5;
-    p.shR = 1.0 - Math.sin(ph) * 0.5;
-    p.elbowL = p.elbowR = 1.3;
-    p.armOutL = p.armOutR = 0.5;
-    p.torsoYaw = Math.sin(ph) * 0.35;
-  } else {
-    const k = flip(t * 2 + seed);
-    p.shL = mix(0.2, 1.5, k);
-    p.shR = mix(1.5, 0.2, k);
-    p.elbowL = mix(0.2, 1.57, k);
-    p.elbowR = mix(1.57, 0.2, k);
-    p.torsoYaw = mix(-0.3, 0.3, k);
-    p.crouch = 0.05 + flip(t * 4) * 0.05;
-  }
-  return p;
-}
-
 export function bandPose(p: Pose, act: string, t: number, seed: number, beat: number, playing: boolean): Pose {
   if (act === "drums") {
     sitPose(p, t, seed, 0.5, false);
@@ -389,8 +313,6 @@ interface Npc {
   seed: number;
   pose: Pose;
   style: number;
-  ox: number;
-  oz: number;
   dx?: number;
   dy?: number;
   dz?: number;
@@ -406,6 +328,8 @@ interface Npc {
   wasYaw: number;
   wasT: number;
   moving: Moving;
+  mood: Mood;
+  drinks: boolean;
   dyaw: number;
 }
 
@@ -572,11 +496,12 @@ const WALK_V = 1.3,
 /** A code, a switch or a sum that belongs to its own pose: these do not blend. */
 const UNBLENDED = new Set<string>(["held", "heldTilt", "expr", "cig", "cigPuff", "rest", "restArms"]);
 const BLENDED = NUMERIC_POSE_KEYS.filter((k) => !UNBLENDED.has(k));
+/** How much of the way to its new pose a player's body goes in a frame. */
+export const POSE_EASE = 0.35;
+type Mood = "dance" | "clap" | "wait";
 type Moving = "still" | "waving" | "walking";
 const movingNow = (w: CrowdWalk | undefined, t: number): Moving => (!w ? "still" : w.out && t - w.t0 < WAVE_T ? "waving" : "walking");
 
-/** Neighbours on a dance floor drift together, so nobody drifts into somebody else. */
-const drift = (s: Spot): number => (s.x + s.z) * 0.6;
 const doorTime = (w: CrowdWalk): number => (w.out ? w.t0 + WAVE_T + w.len / WALK_V : w.t0);
 
 function sideRoom(solids: InteriorLayout["solids"], s: Spot, way: number): number {
@@ -641,6 +566,7 @@ export class InteriorLife {
   pFight: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look) => boolean) | null = null;
   private gd = { x: 0, y: 0, z: 0, yaw: 0 };
   private pPose = newPose();
+  private pAside = 0;
   readonly pDrawn = { x: 0, y: 0, z: 0, yaw: 0 };
   readonly pHead = new THREE.Vector3();
   get playerPose(): Pose {
@@ -652,6 +578,8 @@ export class InteriorLife {
   readonly playerSeats = new Set<number>();
   private readonly evicted = new Set<Npc>();
   bandPlaying = false;
+  /** seconds since the band stopped between two songs, or -1 */
+  breakS = -1;
 
   constructor() {
     this.batch.glow.value = 0.06;
@@ -667,8 +595,6 @@ export class InteriorLife {
       seed: i * 1.37 + r.next() * 10,
       pose: newPose(),
       style: spot.dance ?? r.int(3),
-      ox: 0,
-      oz: 0,
       left: spot.act === "staff" ? sideRoom(lay.solids, spot, -1) : 0,
       right: spot.act === "staff" ? sideRoom(lay.solids, spot, 1) : 0,
       was: newPose(),
@@ -678,6 +604,8 @@ export class InteriorLife {
       wasYaw: 0,
       wasT: -Infinity,
       moving: "still",
+      mood: "dance",
+      drinks: spot.act === "dance" && i % 5 === 2 && spot.dance !== 3,
       dyaw: 0,
     }));
     this.roomGroup = roomGroups(lay.rooms);
@@ -849,7 +777,7 @@ export class InteriorLife {
       const x = isOn && n.dx !== undefined ? n.dx : s.x,
         y = isOn && n.dy !== undefined ? n.dy : (s.y ?? 0),
         z = isOn && n.dz !== undefined ? n.dz : s.z;
-      if (isOn && Math.hypot(x - (s.x + n.ox), z - (s.z + n.oz)) > 1.2) continue;
+      if (isOn && Math.hypot(x - s.x, z - s.z) > 1.2) continue;
       const door = this.doorFor(x, y, z);
       if (door) {
         if (started || !this.doorFree(t + (isOn ? WAVE_T + Math.hypot(door.x - x, door.z - z) / WALK_V : 0))) continue;
@@ -966,8 +894,8 @@ export class InteriorLife {
     let best: Npc | null = null,
       bd = Infinity;
     for (const n of this.active) {
-      const dx = n.spot.x + n.ox - x,
-        dz = n.spot.z + n.oz - z;
+      const dx = n.spot.x - x,
+        dz = n.spot.z - z;
       const d = Math.hypot(dx, dz);
       if (d > max) continue;
       const facing = d < 0.8 ? 1 : (dx * fx + dz * fz) / d;
@@ -983,7 +911,21 @@ export class InteriorLife {
     return { label: role, line: (r) => lines[Math.floor(r() * lines.length) % lines.length], x: best.spot.x, z: best.spot.z };
   }
 
-  update(t: number, beat: number): void {
+  /** Between two songs of a concert people clap, then wait; false when there is something to dance to. */
+  private restPose(p: Pose, t: number, n: Npc): boolean {
+    const late = (n.seed * 7.3) % 1;
+    const mood: Mood = this.breakS < late * 0.8 ? "dance" : this.breakS < 3.5 + late * 4 ? "clap" : "wait";
+    if (mood !== n.mood) {
+      this.keepPose(n, t);
+      n.mood = mood;
+    }
+    if (mood === "dance") return false;
+    if (mood === "clap" && !n.drinks) clapPose(p, t, n.seed);
+    else idlePose(p, t, n.drinks ? 1 : 0, n.seed);
+    return true;
+  }
+
+  update(t: number, beat: number, steps = (t * SILENT_BPM) / 60, up = 0): void {
     this.churn(t);
     const b = this.batch;
     b.begin();
@@ -1017,15 +959,10 @@ export class InteriorLife {
             break;
           }
           case "dance":
-            if (this.bandPlaying && n.style !== 1) {
-              y += Math.max(0, Math.sin(t * Math.PI * 2 * 1.15 + n.seed)) * 0.22;
-            }
-            n.ox = Math.sin(t * 0.3 + drift(s)) * 0.3;
-            n.oz = Math.cos(t * 0.23 + drift(s)) * 0.3;
-            x += n.ox;
-            z += n.oz;
-            yaw += Math.sin(t * 0.4 + n.seed) * 0.8;
-            dancePose(p, t, n.seed, n.style, beat);
+            if (this.restPose(p, t, n)) break;
+            dancePose(p, steps, n.seed, n.style, up, n.drinks);
+            x += Math.cos(yaw) * danceSway() * n.look.scale;
+            z -= Math.sin(yaw) * danceSway() * n.look.scale;
             break;
           case "staff":
             idlePose(p, t, 0, n.seed);
@@ -1224,7 +1161,7 @@ export class InteriorLife {
       const v = targetPose[k];
       const current = curPose[k];
       // held = which thing is in the hand (a code, not a quantity): never blended
-      if (typeof v === "number" && typeof current === "number" && k !== "held") curPose[k] = snap ? v : current + (v - current) * 0.35;
+      if (typeof v === "number" && typeof current === "number" && k !== "held") curPose[k] = snap ? v : current + (v - current) * POSE_EASE;
     }
     curPose.held = targetPose.held;
     cur.poles = tgt.poles;
@@ -1252,6 +1189,7 @@ export class InteriorLife {
     intox: number,
     t: number,
     beat: number,
+    steps: number,
     anim: string,
     at: number,
     hasCup: boolean,
@@ -1261,10 +1199,13 @@ export class InteriorLife {
     let ry = y,
       rx = x,
       rz = z,
-      ryaw = yaw;
+      ryaw = yaw,
+      aside = 0;
     const drunk = intox / 100;
-    if (anim === "dance") dancePose(p, t, 0.7, Math.floor(at / 3) % 3, beat);
-    else if (anim === "sing") {
+    if (anim === "dance") {
+      dancePose(p, steps, 0.7, OWN_DANCES[Math.floor(at / 3) % 3]);
+      aside = danceSway() * this.pLook.scale;
+    } else if (anim === "sing") {
       idlePose(p, t, 0, 1);
       p.shR = 1.3;
       p.elbowR = 2.1;
@@ -1348,6 +1289,9 @@ export class InteriorLife {
       ryaw = d.yaw;
     }
     this.blendPose(p, snap);
+    this.pAside += (aside - this.pAside) * POSE_EASE;
+    rx += Math.cos(ryaw) * this.pAside;
+    rz -= Math.sin(ryaw) * this.pAside;
     this.pDrawn.x = rx;
     this.pDrawn.y = ry;
     this.pDrawn.z = rz;

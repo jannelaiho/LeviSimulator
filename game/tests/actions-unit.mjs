@@ -531,6 +531,8 @@ try {
       state.brawl = { heat: 30 };
       ok(tap() === "vehicle", "nor does a theft with the police after the player");
       state.brawl = undefined;
+      rest();
+      tap();
       ok(tap() === "vehicle", "and a theft does not hold back the next");
       const hidden = registerAction({ id: "vehicle", priority: 1, label: () => null, run: () => false });
       ok(tap() !== "crime", "but picking a pocket waits after it");

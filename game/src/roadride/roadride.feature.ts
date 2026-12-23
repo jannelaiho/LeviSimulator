@@ -20,6 +20,8 @@ const PASS_M = 4;
 const CLEAR_M = 30;
 /** and none may lead it down the road, or a slow one would hold the film up */
 const LEAD_M = 20;
+/** what comes towards the ride from nearer than this would meet it beside a parked car */
+const ONCOMING_M = 150;
 const TOP_V = 25;
 const SIGHT_M = 40;
 /** behind a car that does not move, the film ends after this many times its length */
@@ -111,12 +113,16 @@ export default defineFeature("roadride", {
       tracks[kind].at(0, at);
       const { traffic } = ctx.npcs;
       traffic.clearAround(at.x, at.z, CLEAR_M);
-      for (let m = 0; m < tracks[kind].total; m += LEAD_M) {
-        tracks[kind].at(m, at);
-        traffic.clearAround(at.x, at.z, LEAD_M, at.yaw);
-      }
       const parked = traffic.solids.map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, foot: traffic.kindFootprint(c.kind, c.color) }));
       const lanes = new Lanes(tracks[kind], car.box, parked);
+      for (let m = 0; m < tracks[kind].total; m += LEAD_M) {
+        tracks[kind].at(m, at);
+        traffic.clearAround(at.x, at.z, LEAD_M, lanes.straight ? at.yaw : undefined);
+      }
+      if (!lanes.straight) {
+        tracks[kind].at(tracks[kind].total, at);
+        traffic.clearAround(at.x, at.z, ONCOMING_M);
+      }
       film.open();
       film.say(LINES[kind], undefined, LINE_S);
       const track = tracks[kind];

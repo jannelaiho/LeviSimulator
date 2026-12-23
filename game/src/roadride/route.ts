@@ -121,8 +121,8 @@ export function approach(pts: readonly Pt[], stop: Pt, meters: number): Pt[] {
 export const LANE_M = 1.6;
 /** a parked car is passed with this much air */
 const AIR_M = 0.4;
-/** metres in which the ride moves over, and back again */
-const SWERVE_M = 18;
+/** metres in which the ride moves over, and back again: at full speed, and where it has slowed down for the stop */
+const SWERVE_M = [40, 18] as const;
 /** farther from the middle than this is the snowbank */
 const VERGE_M = 3;
 const ON_ROAD_M = 8;
@@ -142,15 +142,14 @@ interface Block {
   right: number;
 }
 
-interface Swerve {
-  from: number;
-  to: number;
+interface Knot {
+  m: number;
   lane: number;
 }
 
 /** Which side of the road the ride keeps to, metre by metre, so that it goes round what is parked there. */
 export class Lanes {
-  private readonly swerves: Swerve[] = [];
+  private readonly knots: Knot[] = [];
 
   constructor(track: Track, ride: Parked["foot"], parked: readonly Parked[]) {
     const blocks: Block[] = [];
@@ -159,26 +158,45 @@ export class Lanes {
       if (b) blocks.push(b);
     }
     blocks.sort((a, b) => a.from - b.from);
-    // cars too near each other to go back to the lane in between are passed in one go
+    const swerve = (m: number) => SWERVE_M[0] + (SWERVE_M[1] - SWERVE_M[0]) * Math.min(1, Math.max(0, m / track.total));
+    // cars too near each other to go back to the lane in between are passed in one go, or else from side to side
+    let last = -Infinity;
     for (let i = 0; i < blocks.length; ) {
       const group = [blocks[i]];
+      const from = blocks[i].from;
       let to = blocks[i].to;
-      for (i++; i < blocks.length && blocks[i].from - to < SWERVE_M * 2; i++) {
+      let lane = freeLane(group);
+      for (i++; i < blocks.length; i++) {
+        const gap = blocks[i].from - to;
+        if (gap >= swerve(to) * 2) break;
+        const both = lane === null ? null : freeLane([...group, blocks[i]]);
+        if (both === null && gap >= swerve(to) / 2) break;
+        lane = both;
         group.push(blocks[i]);
         to = Math.max(to, blocks[i].to);
       }
-      const lane = freeLane(group);
-      if (lane !== LANE_M) this.swerves.push({ from: group[0].from, to, lane });
+      if (from - last >= swerve(last) + swerve(from)) {
+        if (this.knots.length) this.knots.push({ m: last + swerve(last), lane: LANE_M });
+        this.knots.push({ m: from - swerve(from), lane: LANE_M });
+      }
+      this.knots.push({ m: from, lane: lane ?? LANE_M }, { m: to, lane: lane ?? LANE_M });
+      last = to;
     }
+    if (this.knots.length) this.knots.push({ m: last + swerve(last), lane: LANE_M });
+  }
+
+  get straight(): boolean {
+    return this.knots.every((k) => k.lane === LANE_M);
   }
 
   /** metres right of the middle */
   at(m: number): number {
-    for (const s of this.swerves) {
-      const k = Math.min((m - s.from) / SWERVE_M + 1, (s.to - m) / SWERVE_M + 1);
-      if (k <= 0) continue;
-      const u = Math.min(1, k);
-      return LANE_M + (s.lane - LANE_M) * u * u * (3 - 2 * u);
+    for (let i = 1; i < this.knots.length; i++) {
+      const a = this.knots[i - 1];
+      const b = this.knots[i];
+      if (m < a.m || m >= b.m) continue;
+      const u = (m - a.m) / (b.m - a.m);
+      return a.lane + (b.lane - a.lane) * u * u * (3 - 2 * u);
     }
     return LANE_M;
   }
@@ -210,9 +228,9 @@ function blockOf(track: Track, ride: Parked["foot"], p: Parked): Block | null {
   return { from: m - lengthways - ride[1], to: m + lengthways + ride[2], left: side - across, right: side + across };
 }
 
-/** The lane nearest to the usual one that is clear of all of them; the usual one when there is no way past. */
-function freeLane(group: readonly Block[]): number {
-  let best = LANE_M;
+/** The lane nearest to the usual one that is clear of all of them; null when there is no way past. */
+function freeLane(group: readonly Block[]): number | null {
+  let best: number | null = null;
   let shift = Infinity;
   const free = (lane: number) => group.every((b) => lane <= b.left || lane >= b.right);
   for (const lane of [LANE_M, ...group.flatMap((b) => [b.left, b.right])]) {

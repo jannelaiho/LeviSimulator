@@ -156,18 +156,28 @@ for (const [name, foot] of [
     const lanes = new m.Lanes(north, foot, cars);
     const gap = closest(lanes, foot, cars);
     check(
-      gap > 0.2 && lanes.at(60) === m.LANE_M && lanes.at(140) === m.LANE_M,
+      gap > 0.2 && lanes.at(45) === m.LANE_M && lanes.at(150) === m.LANE_M,
       `the ${name} goes round a car parked ${x} m right of the middle (${gap.toFixed(1)} m of air) and back`,
     );
   }
 const row = [parkedAt(1.6, 80), parkedAt(2.2, 100), parkedAt(1.2, 125)];
 check(closest(new m.Lanes(north, BUS, row), BUS, row) > 0.2, "a row of parked cars is passed in one go");
+for (const [name, foot] of [
+  ["taxi", CAR],
+  ["bus", BUS],
+]) {
+  const sides = [parkedAt(1.8, 100), parkedAt(-2.4, 140)];
+  const weave = new m.Lanes(north, foot, sides);
+  const gap = closest(weave, foot, sides);
+  check(gap > 0.2 && !weave.straight, `the ${name} weaves between cars on both sides of the road (${gap.toFixed(1)} m of air)`);
+}
+check(plain.straight, "a clear lane is driven straight");
 const shut = new m.Lanes(north, BUS, [parkedAt(-1.4, 100), parkedAt(1.4, 100)]);
 check(shut.at(100) === m.LANE_M, "with no way past the ride keeps its lane");
 let jolt = 0;
 const swerving = new m.Lanes(north, BUS, [parkedAt(1.6, 100)]);
 for (let s = 0; s < 200; s += 0.25) jolt = Math.max(jolt, Math.abs(swerving.at(s + 0.25) - swerving.at(s)) / 0.25);
-check(jolt < 0.3, `it moves over gently (${jolt.toFixed(2)} m sideways per metre)`);
+check(jolt < 0.2, `it moves over gently (${jolt.toFixed(2)} m sideways per metre)`);
 
 const V = m.Vehicles.prototype;
 const npc = (z, yaw = 0, v = 8, x = 0) => ({ active: true, type: 1, slot: -1, wreck: null, x, z, yaw, v });

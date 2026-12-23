@@ -41,8 +41,11 @@ const SEAT_HIP = 1.45;
 export const SEAT_FRONT = 0.27;
 export const THIGH_MIN = Math.atan2(SEAT_FRONT, HIP_ON_SEAT);
 const FEET_SWAY = 0.14;
+/** From the ankle to the tip of the boot, at size 1. */
+export const BOOT_TOE = 0.23;
 
-export function benchLegs(p: Pose, h: number, scale: number, swayL: number, swayR: number): Pose {
+/** `room` is how far ahead of the hips, in metres, the feet may reach before they meet a low table. */
+export function benchLegs(p: Pose, h: number, scale: number, swayL: number, swayR: number, room = Infinity): Pose {
   const hip = (h + HIP_ON_SEAT) / scale;
   p.crouch = HIP_H - hip;
   const drop = hip - ANKLE_H;
@@ -51,9 +54,18 @@ export function benchLegs(p: Pose, h: number, scale: number, swayL: number, sway
   const shinDrop = drop - THIGH * Math.cos(SEAT_HIP);
   if (shinDrop >= SHIN) thigh = Math.max(THIGH_MIN, Math.acos(Math.min(1, (drop - SHIN) / THIGH)));
   else shin = Math.acos(Math.max(0.2, shinDrop / SHIN));
+  const ankleRoom = room / scale - BOOT_TOE;
+  const spare = ankleRoom - THIGH * Math.sin(thigh) - SHIN * Math.sin(shin);
+  if (spare < 0) {
+    const toFoot = Math.atan2(ankleRoom, drop);
+    const bend = Math.acos(Math.min(1, Math.hypot(ankleRoom, drop) / (THIGH + SHIN)));
+    thigh = toFoot + bend;
+    shin = toFoot - bend;
+  }
+  const sway = Math.min(FEET_SWAY, Math.max(0, spare) / SHIN);
   p.hipL = p.hipR = thigh;
-  p.kneeL = thigh - shin - FEET_SWAY * Math.min(1, Math.max(0, swayL));
-  p.kneeR = thigh - shin - FEET_SWAY * Math.min(1, Math.max(0, swayR));
+  p.kneeL = thigh - shin - sway * Math.min(1, Math.max(0, swayL));
+  p.kneeR = thigh - shin - sway * Math.min(1, Math.max(0, swayR));
   p.footPitch = 0;
   return p;
 }

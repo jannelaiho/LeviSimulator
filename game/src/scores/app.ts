@@ -104,13 +104,17 @@ export class ScoresApp {
   private gen = 0;
   private scroll: Record<"home" | "all", number> = { home: 0, all: 0 };
   private focusBoard = "";
+  private want = "";
   private extraAt = 0;
   private sum: SummaryReply | null = null;
 
   constructor(private h: AppHost) {}
 
-  phoneApp(): PhoneScoresApp {
+  phoneApp(): PhoneScoresApp & { focus: (board?: string | number) => void } {
     return {
+      focus: (board) => {
+        this.want = typeof board === "string" && boardOf(board) ? board : "";
+      },
       name: "Kunniataulu",
       sub: "records · rivals",
       color: "#b8860b",
@@ -127,7 +131,10 @@ export class ScoresApp {
         this.view = "home";
         this.scroll = { home: 0, all: 0 };
         this.focusBoard = "";
-        this.draw();
+        const want = this.want;
+        this.want = "";
+        if (want) this.open(want);
+        else this.draw();
       },
       back: () => {
         if (this.view === "home" || !this.body?.isConnected) return false;

@@ -1,5 +1,5 @@
 import { keyText } from "../ui/keyLayout";
-import { notify } from "../ui/notif";
+import { ago, clearNews, notify } from "../ui/notif";
 import { audio } from "../audio";
 import type { VoiceSystem } from "./index";
 import { FX_GROUPCALL } from "../net/protocol";
@@ -14,12 +14,13 @@ export interface PhoneLike {
   close(): void;
   readonly isOpen: boolean;
   readonly deadReason: string;
-  calls?: (el: HTMLElement) => void;
+  calls?: (el: HTMLElement, opened: boolean) => boolean;
 }
 
 /** "back": the connection broke in a live call, which goes on when the friends are back */
 type St = "idle" | "out" | "in" | "live" | "back";
 const RING_S = 20;
+const MISSED_MAX = 3;
 /** the server answers at once, or not at all when it had too many messages from this player */
 const JOIN_MS = 5_000;
 
@@ -38,6 +39,7 @@ html:not(.touch) .vc-call{left:10px;right:10px;bottom:18px}
 .vc-call .keys{font-weight:400;font-size:12px;opacity:.75}
 html.touch .vc-call .keys{display:none}
 .vc-call .note{font-weight:400;font-size:13px}
+.ph-row .vc-miss{display:block;margin-top:2px;color:#b3261e;overflow:hidden;text-overflow:ellipsis}
 .vc-call .pick{position:absolute;left:12px;right:12px;bottom:84px;z-index:2;display:none;flex-direction:column;gap:4px;max-height:150px;overflow:auto;padding:6px;box-sizing:border-box;background:#f2f4f6;border-radius:var(--r);box-shadow:0 0 0 3px #171c23}
 .vc-call .pick.show{display:flex}
 .vc-call .pick button{width:100%}
@@ -92,6 +94,13 @@ const setStatus = (el: Element, text: string) => {
   if (el.textContent !== text) el.textContent = text;
 };
 
+interface MissedCall {
+  id: number;
+  nick: string;
+  n: number;
+  t: number;
+}
+
 export class CallManager {
   st: St = "idle";
   peer = 0;
@@ -112,6 +121,9 @@ export class CallManager {
   private tone: number | null = null;
   private timer = 0;
   private listHtml = "";
+  /** newest first */
+  private missedCalls: MissedCall[] = [];
+  private missedUnseen = false;
   private info: HTMLDivElement;
   private vid: HTMLCanvasElement | null = null;
   private pip: HTMLDivElement | null = null;
@@ -201,7 +213,7 @@ export class CallManager {
     const hook = () => {
       const ph = this.phone();
       if (!ph) return void setTimeout(hook, 1000);
-      ph.calls = (box) => this.fillList(box);
+      ph.calls = (box, opened) => this.fillList(box, opened);
     };
     hook();
     setInterval(() => this.tick(), 500);
@@ -403,6 +415,7 @@ export class CallManager {
           this.members = new Set([id]);
           this.v.linkNow(id);
           this.nicks.set(id, this.nick);
+          this.settleMissed(this.nick);
           this.adding = false;
           this.note = "";
           this.startVideo(!again);
@@ -417,6 +430,7 @@ export class CallManager {
           this.keep.rejoined(id);
           if (id === this.asked) this.asked = 0;
           this.nicks.set(id, this.v.net.remotes.map.get(id)?.nick ?? "Someone");
+          this.settleMissed(this.nickOf(id));
           this.say(`${this.nicks.get(id)} joined`);
         }
         return;
@@ -555,7 +569,17 @@ export class CallManager {
   }
 
   private missed(): void {
+    const before = this.missedCalls.find((m) => m.nick === this.nick);
+    const others = this.missedCalls.filter((m) => m !== before);
+    this.missedCalls = [{ id: this.peer, nick: this.nick, n: (before?.n ?? 0) + 1, t: Date.now() }, ...others].slice(0, MISSED_MAX);
+    this.missedUnseen = true;
     notify({ app: "calls", key: "calls.missed", text: `Missed call from ${this.nick}`, many: (n) => `${n} missed calls` });
+  }
+
+  private settleMissed(nick: string): void {
+    if (!this.missedCalls.some((m) => m.nick === nick)) return;
+    this.missedCalls = this.missedCalls.filter((m) => m.nick !== nick);
+    if (!this.missedCalls.length) clearNews("calls");
   }
 
   private end(line: string): void {
@@ -730,27 +754,45 @@ export class CallManager {
     return rows || `<div class="note">Nobody else in this room.</div>`;
   }
 
-  private fillList(box: HTMLElement): void {
+  /** Fills the call list; true when the player just opened it and it has a missed call they have not seen there. */
+  private fillList(box: HTMLElement, opened: boolean): boolean {
     const v = this.v;
+    const on = v.settings.on;
+    const here = [...v.net.remotes.map.values()].sort((a, b) => a.nick.localeCompare(b.nick));
+    const missed = this.missedCalls.filter((m) => !v.net.mutes.hasName(m.nick));
+    const row = (nick: string, id: number, miss?: MissedCall) => {
+      const can = on && id > 0 && !v.isMuted(id) && this.st === "idle";
+      const what = !id ? "Not here now" : v.isMuted(id) ? "muted" : !on ? "" : !v.voiceOn.has(id) ? "Call (voice off)" : miss ? "Call back" : "Call";
+      const small = miss ? `<small class="vc-miss">${miss.n > 1 ? `${miss.n} missed calls` : "Missed call"} · <span class="ago"></span></small>` : "";
+      return `<button class="ph-row" data-call="${id}" ${can ? "" : "disabled"}><span class="n"><b>${escapeHtml(nick)}</b>${small}</span><span class="m">${what}</span></button>`;
+    };
+    const back = new Set<number>();
     let html = `<div class="ph-sec">Calls</div>`;
-    if (!v.settings.on) html += `<div class="ph-card">Turn on voice chat in Settings, under Online, to make calls.</div>`;
+    for (const m of missed) {
+      const r = here.find((p) => p.id === m.id && p.nick === m.nick) ?? here.find((p) => p.nick === m.nick);
+      if (r) back.add(r.id);
+      html += row(m.nick, r?.id ?? 0, m);
+    }
+    if (!on) html += `<div class="ph-card">Turn on voice chat in Settings, under Online, to make calls.</div>`;
     else {
-      const rows = [...v.net.remotes.map.values()]
-        .sort((a, b) => a.nick.localeCompare(b.nick))
-        .map((r) => {
-          const can = !v.isMuted(r.id) && this.st === "idle";
-          return `<button class="ph-row" data-call="${r.id}" ${can ? "" : "disabled"}><span class="n"><b>${escapeHtml(r.nick)}</b></span><span class="m">${v.isMuted(r.id) ? "muted" : v.voiceOn.has(r.id) ? "Call" : "Call (voice off)"}</span></button>`;
-        })
+      const rows = here
+        .filter((r) => !back.has(r.id))
+        .map((r) => row(r.nick, r.id))
         .join("");
-      html += rows || `<div class="ph-card">Nobody to call in this room yet.</div>`;
+      html += here.length ? rows : `<div class="ph-card">Nobody to call in this room yet.</div>`;
       html += `<label class="ph-row" style="justify-content:space-between"><span class="n">Do not disturb</span><input type="checkbox" data-dnd ${this.dnd ? "checked" : ""}></label>`;
     }
-    if (html === this.listHtml && box.childElementCount) return;
-    this.listHtml = html;
-    box.innerHTML = html;
-    box.querySelectorAll<HTMLButtonElement>("[data-call]").forEach((b) => (b.onclick = () => this.dial(Number(b.dataset.call))));
-    const d = box.querySelector<HTMLInputElement>("[data-dnd]");
-    if (d) d.onchange = () => (this.dnd = d.checked);
+    if (html !== this.listHtml || !box.childElementCount) {
+      this.listHtml = html;
+      box.innerHTML = html;
+      box.querySelectorAll<HTMLButtonElement>("[data-call]").forEach((b) => (b.onclick = () => this.dial(Number(b.dataset.call))));
+      const d = box.querySelector<HTMLInputElement>("[data-dnd]");
+      if (d) d.onchange = () => (this.dnd = d.checked);
+    }
+    box.querySelectorAll(".ago").forEach((el, i) => setStatus(el, ago(missed[i].t)));
+    const news = opened && this.missedUnseen && missed.length > 0;
+    if (opened) this.missedUnseen = false;
+    return news;
   }
 
   private startTone(kind: "ring" | "back"): void {

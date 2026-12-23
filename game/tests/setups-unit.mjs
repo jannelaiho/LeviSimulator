@@ -30,6 +30,7 @@ const ok = (c, m) => {
 
 const pushed = [];
 const posed = [];
+const extras = [];
 const added = new Map();
 const groups = new Map();
 let selfId = 0;
@@ -63,7 +64,7 @@ const mk = (debugOn) => ({
   debugOn,
   state: () => state,
   simWorld: { heightAt: () => 0, features: { venues: [{ id: "v1", door: [10, 20] }] } },
-  npcs: { spawnBear: () => ({}), spawnMoose: () => null, traffic: { pose: (spot) => posed.push(spot) } },
+  npcs: { extras, spawnBear: () => ({}), spawnMoose: () => null, traffic: { pose: (spot) => posed.push(spot) } },
   push: (c) => {
     pushed.push(c);
     if (c.type === "teleport") Object.assign(state.player, { x: c.x, z: c.z });
@@ -104,6 +105,17 @@ ok(S.bear(30) === true && typeof S.moose(30) === "string", "bear / moose report 
 S.traffic(-5, 6, 0.3);
 S.traffic(null);
 ok(posed[0].x === -5 && posed[0].z === 6 && posed[0].yaw === 0.3 && posed[1] === null, "traffic: places the picture car and takes it away");
+S.row(5, 0.7);
+S.row(6, 0.7);
+const drawn = [];
+for (const draw of extras) draw({ batch: { add: (x, y, z) => drawn.push([x, z]) } });
+const at = state.player;
+ok(drawn.length === 7 && drawn.every(([, z]) => Math.abs(at.z - 6 - z) < 1e-6), "row: a second one takes the place of the first");
+ok(Math.abs(drawn[3][0] - at.x) < 1e-6 && Math.abs(drawn[6][0] - drawn[0][0] - 4.2) < 1e-6, "row: centred ahead, evenly apart");
+ok(typeof S.chaser() === "string", "chaser: refused before there is a drive state");
+state.stats = {};
+state.drive = {};
+ok(S.chaser(4, 1) === true && state.drive.chaser.itemId === state.drive.skis.itemId, "chaser: comes for the skis the player took");
 ok(S.postSheet() === true && revealed === 1, "postSheet offers a photo and shows the sheet");
 let shown = true;
 let refusal = null;

@@ -99,7 +99,7 @@ const scene = () => {
   const v = S.car(-420, -1);
   let hit = 0,
     slowest = 99;
-  for (let t = 0; t < 40; t += DT) {
+  while (v.z < -60) {
     S.step();
     if (S.inside(v)) hit++;
     slowest = Math.min(slowest, v.v);
@@ -239,7 +239,7 @@ const scene = () => {
     v.cur = { r: 1, i: 6, dir: -1, t: 0 };
     v.turns.reset(seed);
     if (herd) traffic.herd.push(...herd);
-    for (let t = 0; t < 14; t += DT) traffic.drive(v, c, 1e6, v.vmax);
+    for (let t = 0; t < 20; t += DT) traffic.drive(v, c, 1e6, v.vmax);
     return v;
   };
   const ways = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => [seed, arrive(seed).z]);

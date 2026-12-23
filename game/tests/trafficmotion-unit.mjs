@@ -1,0 +1,93 @@
+import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
+installStorageStub();
+installBrowserStubs();
+const { bundleWorld } = await import("./helpers/world.mjs");
+const g = await bundleWorld(`
+export { Vehicles } from "./src/npc/vehicles.ts";
+export { newMotion, stepMotion } from "./src/drive/bodyMotion.ts";
+export { LAMP_ID } from "./src/drive/lampState.ts";
+`);
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+const DT = 1 / 60;
+
+{
+  const m = g.newMotion(14, 0);
+  let v = 14;
+  for (let t = 0; t < 1; t += DT) g.stepMotion(m, (v -= 6 * DT), 0, DT, 0.34, 2.7);
+  ok(m.dive < -0.03, `the nose dips under braking (${m.dive.toFixed(3)})`);
+  let up = 0;
+  for (let t = 0; t < 4; t += DT) {
+    g.stepMotion(m, v, 0, DT, 0.34, 2.7);
+    up = Math.max(up, m.dive);
+  }
+  ok(up > 0.005 && Math.abs(m.dive) < 0.001, `rises past level once and then lies still (${up.toFixed(3)}, ${m.dive.toFixed(4)})`);
+}
+
+{
+  const m = g.newMotion(8, 0);
+  let yaw = 0;
+  for (let t = 0; t < 2; t += DT) g.stepMotion(m, 8, (yaw -= 0.5 * DT), DT, 0.34, 2.7);
+  ok(m.lean > 0.03, `turning right lifts the right side (${m.lean.toFixed(3)})`);
+  ok(m.steer < -0.1, `and the front wheels point right (${m.steer.toFixed(2)})`);
+}
+
+{
+  const ends = [1 / 144, 1 / 60, 1 / 20].map((dt) => {
+    const m = g.newMotion(14, 0);
+    for (let t = 0, v = 14; t < 0.999; t += dt) g.stepMotion(m, (v -= 6 * dt), 0, dt, 0.34, 2.7);
+    return m.dive;
+  });
+  ok(Math.max(...ends) - Math.min(...ends) < 0.006, `the dip is the same at 20, 60 and 144 frames a second (${ends.map((d) => d.toFixed(3)).join(", ")})`);
+}
+
+{
+  const straight = { id: "a", kind: "main", width: 7.5, points: Array.from({ length: 11 }, (_, i) => [0, -i * 20]) };
+  const side = { id: "b", kind: "main", width: 7.5, points: Array.from({ length: 11 }, (_, i) => [i * 20, -200]) };
+  const world = { features: { roads: [straight, side], lifts: [], pistes: [], venues: [], buildings: [] }, heightAt: () => 0, isOnRoad: () => true };
+  const traffic = new g.Vehicles(world, 1);
+  const v = traffic.list[0];
+  Object.assign(v, { active: true, type: 0, style: 0, slot: -1, v: 13, vmax: 13, x: 1.9, z: -100, yaw: 0, honkT: 0, stopT: 0 });
+  v.cur = { r: 0, i: 5, dir: 1, t: 0 };
+  const c = { dt: DT, px: 1e6, pz: 1e6, pmode: "walk", obstacles: [], bodies: [] };
+  let atCorner = 99;
+  let braked = 0;
+  let flicks = 0;
+  let was = false;
+  let blinked = 0;
+  for (let t = 0; t < 14 && Math.abs(v.yaw) < 1.2; t += DT) {
+    traffic.drive(v, c, 1e6, v.vmax);
+    if (v.z < -100 && v.z > -195) {
+      if (v.braking) braked += DT;
+      if (v.braking !== was) flicks++;
+      was = v.braking;
+      if (v.blink === 1) blinked += DT;
+    }
+    if (Math.abs(v.yaw) > 0.4) atCorner = Math.min(atCorner, v.v);
+  }
+  ok(atCorner < 6, `a car slows down for a square corner (${atCorner.toFixed(1)} m/s)`);
+  ok(braked > 1 && flicks <= 2, `its brake lamps come on once on the way (${braked.toFixed(1)} s, ${flicks} changes)`);
+  ok(blinked > 1.5, `and it blinks to the side it turns to (${blinked.toFixed(1)} s)`);
+  for (let t = 0; t < 4; t += DT) traffic.drive(v, c, 1e6, v.vmax);
+  ok(!v.blink, "the blinker is off again after the corner");
+}
+
+{
+  const world = { features: { roads: [], lifts: [], pistes: [], venues: [], buildings: [] }, heightAt: () => 0, isOnRoad: () => true };
+  const { meshes } = new g.Vehicles(world, 1);
+  const rows = { car: 0, taxi: 1, bus: 2, plough: 4, pickup: 14, van: 15 };
+  for (const [name, row] of Object.entries(rows)) {
+    const ids = new Set(meshes[row][2].geometry.getAttribute("dirt").array);
+    ok(
+      Object.values(g.LAMP_ID).every((id) => ids.has(id)),
+      `a ${name} has brake lamps and a blinker on each side`,
+    );
+  }
+}
+
+console.log(bad ? `${bad} FAILED` : "ALL OK");
+process.exit(bad ? 1 : 0);

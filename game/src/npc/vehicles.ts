@@ -1,4 +1,5 @@
 import { calmMotion } from "../comfort/motion";
+import { CAR_LIFT, carSeat } from "../net/remotes";
 import { nightNow } from "../render/weather";
 import { beamTexture } from "../render/beamTexture";
 import * as THREE from "three";
@@ -11,16 +12,18 @@ import {
   shapeFoot,
   mergeParts,
   paintMaterial,
-  placedWheelParts,
   roleClass,
   vehicleLighting,
   vehicleShape,
   VMAT,
+  wheelGeos,
   type ShapeKind,
   type VPart,
 } from "../drive/vehicleLook";
+import { newMotion, stepMotion, type BodyMotion } from "../drive/bodyMotion";
+import { LAMP_ID, lampStateMaterial } from "../drive/lampState";
 import type { World } from "../types";
-import { sledRidePose, SLED_ANCHOR } from "../player/ridePose";
+import { carRidePose, sledRidePose, SLED_ANCHOR } from "../player/ridePose";
 import { boxPush } from "./boxPush";
 import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
@@ -125,6 +128,7 @@ export interface PropVehicle {
   color: THREE.Color;
   braking?: boolean;
   hazard?: boolean;
+  motion?: BodyMotion;
   honkT: number;
   /** the player's car never knocks it about (src/drive/crash.ts) */
   fixed: true;
@@ -132,8 +136,17 @@ export interface PropVehicle {
   /** A stretch of the other lane it needs to get past something: oncoming cars wait before it. */
   passing?: Pick<PropVehicle, "x" | "z" | "yaw" | "box"> | null;
 }
-const LAMP = new THREE.Color(1, 1, 1);
-const BRAKE = new THREE.Color(2.6, 1, 1);
+const lampState = new THREE.Color();
+/** What the lamp material reads from an instance's colour: brake lamps, left and right blinker. */
+function lampsOf(braking: boolean, left: boolean, right: boolean, on: boolean, dark: number): THREE.Color {
+  const amber = on ? BLINK_ON : BLINK_OFF;
+  const unlit = 1 - (1 - BLINK_OFF) * dark;
+  return lampState.setRGB(braking ? BRAKE_K : 1, left ? amber : unlit, right ? amber : unlit);
+}
+const BRAKE_K = 2.6;
+const BLINK_ON = 1.9;
+const BLINK_OFF = 0.3;
+const BLINKS_PER_S = 1.5;
 export interface RunLine {
   pts: Float32Array;
   n: number;
@@ -166,20 +179,54 @@ const NROWS = ROWS.length;
 const BUS_ROW_CAP = 6;
 const ROW_CAP = [...CAP.map((n, t) => (t === 2 ? BUS_ROW_CAP : n)), 12, 12, 12, 12, 12, 12, 12, 12, 12];
 let TSHAPES: ReturnType<typeof vehicleShape>[] = [];
+/** Where the driver of each row sits, null behind windows nobody can see through. */
+let DRIVER_AT: (THREE.Vector3 | null)[] = [];
+function driverSeat(kind: ShapeKind, { seatY: y, seatZ }: ReturnType<typeof vehicleShape>): THREE.Vector3 | null {
+  if (y === undefined || (kind !== "car" && kind !== "taxi" && kind !== "pickup")) return null;
+  const { x, z } = carSeat({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, kind, seatZ }, 0, { x: 0, y: 0, z: 0 });
+  return new THREE.Vector3(x, y - SEAT_FROM_SIT + CAR_LIFT, z);
+}
+const SEAT_FROM_SIT = 0.97;
 function vehicleGeos(): THREE.BufferGeometry[][] {
   TSHAPES = ROWS.map(([k, v]) => vehicleShape(k, v));
   FOOT = TSHAPES.map((sh) => sh.foot!);
+  DRIVER_AT = ROWS.map(([kind], i) => driverSeat(kind, TSHAPES[i]));
   return ROWS.map(([k, v]) => {
     const sh = vehicleShape(k, v);
-    const parts = [...sh.parts, ...placedWheelParts(sh, 1)];
     const groups: VPart[][] = [[], [], [], []];
-    for (const p of parts) {
+    for (const p of sh.parts) {
       const c = roleClass(p.role);
       groups[c === "paint" ? 0 : c === "light" ? 2 : c === "glass" ? 3 : 1].push(p);
     }
-    return groups.map((g) => mergeParts(g) ?? new THREE.BufferGeometry());
+    return groups.map((g, i) => mergeParts(i === 2 ? g.map((p) => withLampId(p, sh.W)) : g) ?? new THREE.BufferGeometry());
   });
 }
+
+const LOWEST_BEACON_M = 1.8;
+/** The lamp material finds the brake lamps and blinkers by the number in `dirt`, which means nothing on a lamp. */
+function withLampId(p: VPart, width: number): VPart {
+  p.geo.computeBoundingBox();
+  const { min, max } = p.geo.boundingBox!;
+  const x = (min.x + max.x) / 2;
+  const blinker = p.role === "amber" && Math.abs(x) > width / 4 && min.y < LOWEST_BEACON_M;
+  const id = p.role === "tail" ? LAMP_ID.tail : blinker ? (x < 0 ? LAMP_ID.left : LAMP_ID.right) : LAMP_ID.steady;
+  const geo = p.geo.clone();
+  geo.setAttribute("dirt", new THREE.BufferAttribute(new Float32Array(geo.getAttribute("position").count).fill(id), 1));
+  return { geo, role: p.role };
+}
+
+type Rim = ReturnType<typeof vehicleShape>["rim"];
+const RIMS: readonly Rim[] = ["alloy", "steel", "truck"];
+const WHEEL_CAP = 200;
+/** One wheel a metre in radius and a metre wide for each kind of rim; every wheel in traffic is one of these, scaled. */
+function unitWheel(rim: Rim): THREE.BufferGeometry {
+  const { tyre, rim: disc } = wheelGeos(UNIT_WHEEL.r, UNIT_WHEEL.w, 1, rim);
+  return mergeParts([
+    { geo: tyre, role: "tyre" },
+    { geo: disc, role: "rim" },
+  ])!.scale(1 / UNIT_WHEEL.w, 1 / UNIT_WHEEL.r, 1 / UNIT_WHEEL.r);
+}
+const UNIT_WHEEL = { r: 0.34, w: 0.22 };
 
 export interface TrafficCar {
   readonly active: boolean;
@@ -203,7 +250,9 @@ export interface NpcTrafficCar {
   style?: number;
   color?: { getHexString(): string };
   wreck?: NpcWreck | null;
-  look?: unknown;
+  look?: Look | null;
+  /** The driver has climbed out. */
+  empty?: boolean;
   fixed?: boolean;
   box?: [number, number, number];
 }
@@ -227,6 +276,13 @@ interface Vehicle extends Body, NpcTrafficCar {
   wreck?: NpcWreck | null;
   /** the shared fleet slot this car draws (its cursor is the slot's), or -1 (unset: never part of the fleet) */
   slot?: number;
+  motion?: BodyMotion;
+  /** -1 blinks left, 1 right */
+  blink?: -1 | 0 | 1;
+  /** The next corner: how far off it is, and the speed to take it at. */
+  cornerM?: number;
+  cornerV?: number;
+  lookT?: number;
   own?: Cursor;
   /** Decides where it turns while it has no slot in the shared fleet. */
   turns?: Rng;
@@ -305,7 +361,25 @@ const Mb = new THREE.Matrix4();
 const _bm = new THREE.Matrix4();
 const _bs = new THREE.Vector3();
 const BEACON_CAP = 48;
-const HAZ_SCALE = new THREE.Vector3(0.9, 0.55, 0.35);
+const WHEEL_M = new THREE.Matrix4();
+const WHEEL_Q = new THREE.Quaternion();
+const WHEEL_E = new THREE.Euler();
+const WHEEL_AT = new THREE.Vector3();
+const WHEEL_S = new THREE.Vector3();
+const BODY_MATRIX = new THREE.Matrix4();
+/** The body tips about a line this high above the road. */
+const TIP_Y = 0.35;
+const LONG_SOFTNESS = 0.6;
+const LOOK_EVERY_S = 0.3;
+const LOOK_STEP_M = 5;
+const LOOK_FAR_M = 40;
+const CORNER_ANGLE = 0.45;
+const CORNER_V = 10;
+const SLOWEST_CORNER_V = 4.5;
+const CORNER_BRAKE = 2.2;
+/** Its wheels are still turned this far, in radians, while it is going round. */
+const ROUND_STEER = 0.08;
+const DRIVER_SEEN_M = 60;
 const BLUE_ON = new THREE.Color(0.3, 0.5, 4),
   BLUE_OFF = new THREE.Color(0.05, 0.08, 0.4);
 const ORANGE_ON = new THREE.Color(4, 1.6, 0.1),
@@ -403,6 +477,7 @@ export class Vehicles {
   private meshes: THREE.InstancedMesh[][] = [];
   readonly beams: THREE.InstancedMesh;
   private beamMat: THREE.MeshBasicMaterial;
+  private readonly lampMat: THREE.MeshBasicMaterial;
   private rng: Rng;
   private near: number[] = [];
   private snowNear: number[] = [];
@@ -412,7 +487,10 @@ export class Vehicles {
   private groomers: Vehicle[] = [];
   private runs: RunLine[] = [];
   private beacons: THREE.InstancedMesh;
-  private extras: { t: VType; m: THREE.Matrix4; color: THREE.Color; lamp?: THREE.Color }[] = [];
+  private readonly wheels: THREE.InstancedMesh[] = [];
+  private readonly wheelCount = RIMS.map(() => 0);
+  private readonly driverPose = newPose();
+  private extras: { t: VType; m: THREE.Matrix4; color: THREE.Color; prop?: PropVehicle }[] = [];
   private extraPool: THREE.Matrix4[] = [];
   /** drivable / parked cars traffic must not drive into (set every frame by src/drive via npcBridge) */
   solids: readonly SolidCar[] = [];
@@ -468,7 +546,8 @@ export class Vehicles {
     this.net = new RoadNet(world.features.roads, ["main", "street"]);
     this.snowNet = new RoadNet(world.features.roads, ["track"]);
     const geos = vehicleGeos();
-    const mats = [paintMaterial(0xffffff, true), VMAT.matte, VMAT.light, VMAT.glass];
+    this.lampMat = lampStateMaterial(VMAT.light);
+    const mats = [paintMaterial(0xffffff, true), VMAT.matte, this.lampMat, VMAT.glass];
     for (let t = 0; t < NROWS; t++) {
       const row: THREE.InstancedMesh[] = [];
       for (let k = 0; k < 4; k++) {
@@ -481,6 +560,15 @@ export class Vehicles {
         this.group.add(im);
       }
       this.meshes.push(row);
+    }
+    for (const rim of RIMS) {
+      const im = new THREE.InstancedMesh(unitWheel(rim), VMAT.matte, WHEEL_CAP);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.frustumCulled = false;
+      im.count = 0;
+      im.name = `wheels-${rim}`;
+      this.wheels.push(im);
+      this.group.add(im);
     }
     this.beamMat = new THREE.MeshBasicMaterial({
       map: beamTexture(),
@@ -1049,8 +1137,15 @@ export class Vehicles {
     if (herd < 40) want = Math.min(want, Math.sqrt(2 * HERD_BRAKE * Math.max(0, herd - 2.2)));
     if (this.warnedAt(v.x, v.z)) want = Math.min(want, WARNED_V);
     if (v.type === 3) want = Math.min(want, this.sledBendV(net, v));
+    let easing = false;
+    if (v.cornerV !== undefined) {
+      v.cornerM = Math.max(0, v.cornerM! - v.v * dt);
+      const corner = Math.sqrt(v.cornerV ** 2 + 2 * CORNER_BRAKE * v.cornerM);
+      easing = corner <= want && corner < v.v + 0.1 && v.v > v.cornerV + 0.5;
+      want = Math.min(want, corner);
+    }
     const acc = want < v.v ? 6 : 2;
-    v.braking = want < v.v - 0.4 || (v.v < 0.3 && want < 0.3);
+    v.braking = easing || want < v.v - 0.4 || (v.v < 0.3 && want < 0.3);
     v.v += clamp(want - v.v, -acc * dt, acc * dt);
     if (v.v < 0.3 && free < 10) {
       v.stopT += dt;
@@ -1092,7 +1187,37 @@ export class Vehicles {
     const by = this.world.heightAt(v.x - fx * half, v.z - fz * half);
     v.y = (fy + by) / 2;
     v.pitch = Math.atan2(fy - by, half * 2);
+    this.lookAhead(v, net, dt);
     c.bodies.push(v);
+  }
+
+  /** Slows down for the next corner, and blinks when it leaves its road there, until it has come round. */
+  private lookAhead(v: Vehicle, net: RoadNet, dt: number): void {
+    v.lookT = (v.lookT ?? 0) - dt;
+    if (v.type === 3 || v.lookT > 0) return;
+    v.lookT = LOOK_EVERY_S;
+    if (v.cornerV !== undefined && Math.abs(v.motion?.steer ?? 0) > ROUND_STEER) return;
+    const expected = v.cornerV === undefined ? null : v.cornerM!;
+    v.blink = 0;
+    v.cornerV = undefined;
+    copyCursor(scout, v.cur);
+    scoutRng.copy(this.turnsOf(v));
+    net.sample(scout, tmp);
+    let yaw = Math.atan2(-tmp[2], -tmp[3]);
+    for (let m = LOOK_STEP_M; m <= LOOK_FAR_M; m += LOOK_STEP_M) {
+      net.advance(scout, LOOK_STEP_M, scoutRng, junctionWeight);
+      net.sample(scout, tmp);
+      const next = Math.atan2(-tmp[2], -tmp[3]);
+      const turn = angDiff(yaw, next);
+      yaw = next;
+      if (Math.abs(turn) < CORNER_ANGLE) continue;
+      const near = m - LOOK_STEP_M;
+      // a look finds the corner to within one step only: counting down from the first find brakes evenly
+      v.cornerM = expected !== null && Math.abs(near - expected) <= LOOK_STEP_M ? expected : near;
+      v.cornerV = clamp(CORNER_V - 4 * Math.abs(turn), SLOWEST_CORNER_V, CORNER_V);
+      if (scout.r !== v.cur.r) v.blink = turn > 0 ? -1 : 1;
+      return;
+    }
   }
 
   private updateShared(c: Ctx, t: number): void {
@@ -1237,11 +1362,64 @@ export class Vehicles {
               ? new THREE.Color(r.pick(["#d01818", "#1a1a1a", "#f2c400", "#1e7d32", "#1747a6"]))
               : r.pick(PAINTS);
     if (v.type === 0 && v.style! < 8) v.color = new THREE.Color(paintForVariant("#" + v.color.getHexString(), ROWS[STYLE_ROW[v.style!]][1]));
-    v.look = v.type === 3 ? makeLook(r, "local") : null;
-    if (v.look) v.look.hatType = 1;
+    v.look = DRIVER_AT[rowOf(v)] || v.type === 3 ? makeLook(r, "local") : null;
+    if (v.look && v.type === 3) v.look.hatType = 1;
+    v.empty = false;
+    v.motion = undefined;
+    v.blink = 0;
+    v.lookT = 0;
+    v.cornerV = undefined;
+  }
+
+  /** Moves the body on its springs and turns the wheels; answers where the body is drawn. `at` is where the vehicle stands. */
+  private moveBody(q: { v: number; yaw: number; motion?: BodyMotion }, row: number, at: THREE.Matrix4, dt: number): THREE.Matrix4 {
+    const shape = TSHAPES[row];
+    if (!shape.wheels.length) return at;
+    const { r, z } = shape.wheels[0];
+    const m = (q.motion ??= newMotion(q.v, q.yaw));
+    stepMotion(m, q.v, q.yaw, dt, r, Math.abs(z) * 2, shape.rim === "truck" ? LONG_SOFTNESS : 1);
+    this.addWheels(shape, at, m);
+    E.set(m.dive, 0, m.lean, "YXZ");
+    Mb.makeRotationFromEuler(E);
+    return BODY_MATRIX.copy(at)
+      .multiply(_bm.makeTranslation(0, TIP_Y, 0))
+      .multiply(Mb)
+      .multiply(_bm.makeTranslation(0, -TIP_Y, 0));
+  }
+
+  private addWheels(shape: (typeof TSHAPES)[number], at: THREE.Matrix4, m: BodyMotion | null): void {
+    const k = RIMS.indexOf(shape.rim);
+    for (const w of shape.wheels) {
+      const i = this.wheelCount[k];
+      if (i >= WHEEL_CAP) return;
+      this.wheelCount[k]++;
+      // on the left the rim's face has to look the other way, so there the wheel also rolls the other way
+      const left = w.x < 0;
+      WHEEL_E.set((m?.spin ?? 0) * (left ? -1 : 1), (w.front ? (m?.steer ?? 0) : 0) + (left ? Math.PI : 0), 0, "YXZ");
+      WHEEL_M.compose(WHEEL_AT.set(w.x, w.r, w.z), WHEEL_Q.setFromEuler(WHEEL_E), WHEEL_S.set(w.w, w.r, w.r)).premultiply(at);
+      this.wheels[k].setMatrixAt(i, WHEEL_M);
+    }
+  }
+
+  private drawDriver(c: Ctx, v: Vehicle, row: number, body: THREE.Matrix4): void {
+    const seat = DRIVER_AT[row];
+    if (!v.look || v.empty || !seat) return;
+    const lod = lodFor(c, v.x, v.y, v.z, DRIVER_SEEN_M);
+    if (lod < 0) return;
+    const pose = this.driverPose;
+    carRidePose(pose, c.time, v.look.seed ?? 0, 0, v.look.scale, ROWS[row][0], v.look.bulk);
+    const m = v.motion;
+    pose.headYaw += (m?.steer ?? 0) * 1.2;
+    pose.rootPitch = v.pitch + (m?.dive ?? 0);
+    pose.rootRoll = m?.lean ?? 0;
+    P.copy(seat).applyMatrix4(body);
+    c.batch.add(P.x, P.y, P.z, v.yaw, pose, v.look, lod);
   }
 
   render(c: Ctx): void {
+    this.wheelCount.fill(0);
+    this.lampMat.color.copy(VMAT.light.color);
+    const blinkOn = (c.time * BLINKS_PER_S) % 1 < 0.5;
     const counts = new Array<number>(NROWS).fill(0);
     let nb = 0;
     let nbc = 0;
@@ -1274,27 +1452,13 @@ export class Vehicles {
       const row = rowOf(v);
       const i = counts[row]++;
       if (i >= ROW_CAP[row]) continue;
-      for (let k = 0; k < 4; k++) this.meshes[row][k].setMatrixAt(i, M);
+      const body = this.moveBody(v, row, M, c.dt);
+      for (let k = 0; k < 4; k++) this.meshes[row][k].setMatrixAt(i, body);
       this.meshes[row][0].setColorAt(i, v.color);
-      this.meshes[row][2].setColorAt(i, v.braking && !v.wreck ? BRAKE : LAMP);
-      pushLamps(TSHAPES[row], M, true, dark);
+      this.meshes[row][2].setColorAt(i, lampsOf(!!v.braking && !v.wreck, !!v.wreck || v.blink === -1, !!v.wreck || v.blink === 1, blinkOn, dark));
+      this.drawDriver(c, v, row, body);
+      pushLamps(TSHAPES[row], body, true, dark);
       groundShade.add(M, TSHAPES[row].L, TSHAPES[row].W);
-      if (v.wreck) {
-        const on = Math.floor(c.time * 2.4) % 2 === 0;
-        const hl = LEN[t] / 2 + 0.02;
-        for (const [sx, sz] of [
-          [-1, -1],
-          [1, -1],
-          [-1, 1],
-          [1, 1],
-        ] as const) {
-          if (nbc >= BEACON_CAP) break;
-          Mb.makeTranslation(sx * 0.72, 0.8, sz * hl).scale(HAZ_SCALE);
-          Mb.premultiply(M);
-          this.beacons.setMatrixAt(nbc, Mb);
-          this.beacons.setColorAt(nbc++, on ? ORANGE_ON : ORANGE_OFF);
-        }
-      }
       if (dark > 0 && nb < MAX_VEHICLES + MAX_GROOMERS + 3) {
         Mb.copy(M);
         if (t === 2 || t === 4) Mb.multiply(_bm.makeTranslation(0, 0, -3.8));
@@ -1321,31 +1485,19 @@ export class Vehicles {
     }
     for (const q of this.props) {
       if (!q.active || (lodFor(c, q.x, q.y, q.z, 600) < 0 && dist2(q.x - c.cam.x, q.z - c.cam.z) > 40)) continue;
-      const m = this.drawExtra(q.type as VType, q.x, q.y, q.z, q.yaw, q.pitch, q.color);
-      if (q.braking) this.extras[this.extras.length - 1].lamp = BRAKE;
-      if (q.hazard) {
-        const on = Math.floor(c.time * 2.4) % 2 === 0;
-        for (const [sx, sz] of [
-          [-1, -1],
-          [1, -1],
-          [-1, 1],
-          [1, 1],
-        ] as const) {
-          if (nbc >= BEACON_CAP) break;
-          Mb.makeTranslation(sx * (q.box[0] - 0.2), 0.95, sz < 0 ? -q.box[1] + 0.1 : q.box[2] - 0.1).scale(HAZ_SCALE);
-          Mb.premultiply(m);
-          this.beacons.setMatrixAt(nbc, Mb);
-          this.beacons.setColorAt(nbc++, on ? ORANGE_ON : ORANGE_OFF);
-        }
-      }
+      this.drawExtra(q.type as VType, q.x, q.y, q.z, q.yaw, q.pitch, q.color);
+      this.extras[this.extras.length - 1].prop = q;
     }
     for (const e of this.extras) {
       const i = counts[e.t]++;
       if (i >= ROW_CAP[e.t]) continue;
-      for (let k = 0; k < 4; k++) this.meshes[e.t][k].setMatrixAt(i, e.m);
+      const { prop } = e;
+      const body = prop ? this.moveBody(prop, e.t, e.m, c.dt) : e.m;
+      if (!prop) this.addWheels(TSHAPES[e.t], e.m, null);
+      for (let k = 0; k < 4; k++) this.meshes[e.t][k].setMatrixAt(i, body);
       this.meshes[e.t][0].setColorAt(i, e.color);
-      this.meshes[e.t][2].setColorAt(i, e.lamp ?? LAMP);
-      pushLamps(TSHAPES[e.t], e.m, true, dark);
+      this.meshes[e.t][2].setColorAt(i, lampsOf(!!prop?.braking, !!prop?.hazard, !!prop?.hazard, blinkOn, dark));
+      pushLamps(TSHAPES[e.t], body, true, dark);
       groundShade.add(e.m, TSHAPES[e.t].L, TSHAPES[e.t].W);
       if (e.t === 6) {
         beacon(e.m, 6, 0);
@@ -1367,6 +1519,12 @@ export class Vehicles {
         im.instanceMatrix.needsUpdate = true;
         if (im.instanceColor) im.instanceColor.needsUpdate = true;
       }
+    for (let k = 0; k < this.wheels.length; k++) {
+      const im = this.wheels[k];
+      im.count = this.wheelCount[k];
+      im.visible = im.count > 0;
+      im.instanceMatrix.needsUpdate = true;
+    }
     this.beams.count = nb;
     this.beams.visible = nb > 0;
     this.beams.instanceMatrix.needsUpdate = true;

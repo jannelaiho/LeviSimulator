@@ -32,11 +32,25 @@ export class LoadingScreen {
     if (status.textContent !== message) status.textContent = message;
     this.o.querySelector(".amount")!.textContent = amount;
   }
-  error(msg: string): void {
+  error(msg: string, on: { again(): void; title?(): void }): void {
     this.o.classList.add("failed");
     this.o.querySelector(".msg")!.textContent = "Flight diverted to Rovaniemi. (Failed to load.)";
     this.o.querySelector(".status")!.textContent = "The trip could not be prepared.";
     this.o.querySelector(".err")!.textContent = msg;
+    const row = document.createElement("div");
+    row.className = "ways";
+    const button = (kind: string, text: string, run: () => void): HTMLButtonElement => {
+      const b = document.createElement("button");
+      b.className = kind;
+      b.textContent = text;
+      b.onclick = run;
+      row.append(b);
+      return b;
+    };
+    const again = button("btn primary", "Try again", on.again);
+    if (on.title) button("btn", "Back to the title", on.title);
+    this.o.append(row);
+    again.focus();
   }
   hide(): void {
     this.o.remove();

@@ -5,13 +5,13 @@ installBrowserStubs();
 globalThis.location = { href: "https://x.fi/", search: "" };
 const swap = {
   "npc/beast/data.ts": `export const allBeastsHere = () => globalThis.beasts.here; export const loadOtherBeasts = () => globalThis.beasts.load();`,
-  "ui/screens.ts": `export class LoadingScreen { constructor(m) { globalThis.said.push(m); } hide() { globalThis.said.push("hide"); } error(m) { globalThis.said.push("error " + m); } }`,
+  "ui/screens.ts": `export class LoadingScreen { constructor(m) { globalThis.said.push(m); } hide() { globalThis.said.push("hide"); } error(m, on) { globalThis.said.push("error " + m); globalThis.ways = on; } }`,
   "content/intro/index.ts": `export const playIntro = async () => { globalThis.said.push("intro"); await globalThis.film?.(); };`,
   "interiors/meetroom.ts": `export const MEET_ID = "meet";`,
 };
 const out = await buildArt({
   define: { "import.meta.env": "{}" },
-  contents: `export { startTrip } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts";`,
+  contents: `export { replayIntro, startTrip } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts";`,
   plugins: [
     {
       name: "stand-ins",
@@ -21,7 +21,7 @@ const out = await buildArt({
     },
   ],
 });
-const { startTrip, newState, serialize } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { replayIntro, startTrip, newState, serialize } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -36,8 +36,9 @@ const game = (saved) => {
   const title = { shown: true, hide: () => (title.shown = false), show: () => (title.shown = true) };
   return {
     run: { playing: false, introPlaying: false, hotelStart: false, keepPlace: false },
-    ...Object.fromEntries("hud controls net cover avatar npcs".split(" ").map((k) => [k, any()])),
+    ...Object.fromEntries("controls net cover avatar npcs".split(" ").map((k) => [k, any()])),
     title,
+    hud: { root: { style: {} }, toast: () => {} },
     world: { heightAt: () => 0 },
     f: { venues: [] },
     spawn: { x: 0, z: 0 },
@@ -82,8 +83,28 @@ const said = () => globalThis.said.join();
   await settled();
   ok(said() === "intro,Waking the animals…", "a new trip shows its film first");
   t.lose();
-  await t.over;
+  await settled();
   ok(said() === "intro,Waking the animals…,error no line" && !t.g.run.playing && !t.g.title.shown, "a failed download says so, and no trip begins behind it");
+  await startTrip(t.g, false);
+  ok(said() === "intro,Waking the animals…,error no line", "nor does a second start under the error");
+  globalThis.ways.again();
+  await settled();
+  ok(said().endsWith("error no line,hide,Waking the animals…"), "trying again asks for the animals once more, without the film");
+  t.arrive();
+  await t.over;
+  ok(said().endsWith("hide,begin") && t.g.run.playing, "and the trip begins when they come");
+}
+{
+  const t = begin(true);
+  await settled();
+  t.lose();
+  await settled();
+  globalThis.ways.title();
+  await t.over;
+  ok(
+    said().endsWith("error no line,hide,title") && !t.g.run.playing && !t.g.run.introPlaying && t.g.title.shown,
+    "or the player goes back to the title, where a start works again",
+  );
 }
 {
   const t = begin(true);
@@ -124,5 +145,25 @@ const backAtTitle = (g) => said() === "intro,title" && !g.run.playing && !g.run.
 {
   const g = await duringFilm((p) => (p.activeSave = () => serialize(newState(1, 2))));
   ok(backAtTitle(g), "a newer trip brought to the same character during the film is kept");
+}
+{
+  const logged = [];
+  const { error } = console;
+  console.error = (...a) => logged.push(a);
+  globalThis.film = async () => {
+    throw new Error("no scene");
+  };
+  const t = begin(false, true);
+  await t.over;
+  ok(said() === "intro,begin" && t.g.run.playing && !t.g.run.introPlaying, "a film that breaks is left out, and the trip begins");
+  ok(
+    logged[0]?.some((x) => x instanceof Error && x.message === "no scene"),
+    "its error is logged",
+  );
+  const g = game(true);
+  await replayIntro(g);
+  ok(g.title.shown && !g.run.introPlaying && g.hud.root.style.display === "", "a film that breaks when watched again goes back to the title");
+  console.error = error;
+  globalThis.film = undefined;
 }
 process.exit(failed ? 1 : 0);

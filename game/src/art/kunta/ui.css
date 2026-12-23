@@ -314,6 +314,10 @@
     color: var(--k-line);
     font-weight: 700;
   }
+  .loading .btn.primary {
+    background: var(--k-blue);
+    color: var(--k-paper);
+  }
   .loading .plane {
     height: 9px;
   }

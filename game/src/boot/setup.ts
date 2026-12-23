@@ -83,7 +83,7 @@ export async function bootCore(g: Game): Promise<void> {
     world = await loadWorld(scene, renderer, (message, amount) => loading.progress(message, amount));
     await beasts;
   } catch (e) {
-    loading.error(e instanceof Error ? e.message : String(e));
+    loading.error(e instanceof Error ? e.message : String(e), { again: () => location.reload() });
     throw e;
   }
   g.world = world;

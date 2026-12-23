@@ -160,12 +160,13 @@ ok(
 );
 const plain = parts(today);
 for (const [name, m] of Object.entries(mine)) {
+  const wash = name === "breath";
   ok(
-    /\b(dab|puff)\(/.test(m.fragmentShader.split("void main")[1]) &&
-      m.fragmentShader.includes(`if (a < ${THINNEST}) discard;`) &&
-      marksAir(m) &&
+    (wash
+      ? keepsMark(m)
+      : /\b(dab|puff)\(/.test(m.fragmentShader.split("void main")[1]) && m.fragmentShader.includes(`if (a < ${THINNEST}) discard;`) && marksAir(m)) &&
       m.uniforms.uAirLit === mine.flakes.uniforms.uAirLit,
-    `${name}: painted dabs in the light of the hour, marked as air`,
+    `${name}: painted in the light of the hour, ${wash ? "and the face behind keeps its mark" : "marked as air"}`,
   );
   ok(plain[name].blending === today.THREE.NormalBlending && !plain[name].fragmentShader.includes("uAirLit"), `${name}: today's stay`);
 }
@@ -176,11 +177,26 @@ const compiled = (m, lib) => {
   return shader;
 };
 const thrown = new painted.SnowPuffs(new T.Scene(), () => 0).puffs[0].s.material;
+const burst = new painted.SnowPuffs(new T.Scene(), () => 2);
+burst.spawn(10, 20, 0.45);
+const shown = () => burst.group.children.filter((s) => s.visible);
+const flecks = shown().length;
+const turns = new Set(shown().map((s) => s.material.rotation));
+let lowest = Infinity;
+for (let i = 0; i < 24; i++) {
+  burst.update(1 / 30);
+  for (const s of shown()) lowest = Math.min(lowest, s.position.y);
+}
+ok(flecks >= 5 && turns.size === flecks, "every fleck of a snowball hit has a shape of its own");
+ok(lowest >= 2, "no fleck is drawn below the ground");
+ok(shown().length > 0 && shown().length < flecks, "the lumps have landed while the powder still hangs");
+for (let i = 0; i < 40; i++) burst.update(1 / 30);
+ok(shown().length === 0, "and then the air is clear");
 const loose = painted.artMaterial("looseSnow", new T.PointsMaterial());
 ok(
   marksAir(thrown) &&
     compiled(thrown, "sprite").fragmentShader.includes(`if (a < ${THINNEST}) discard;`) &&
-    compiled(thrown, "sprite").fragmentShader.includes("puff(c, 11.0"),
+    compiled(thrown, "sprite").vertexShader.includes("vLump = rotation"),
   "thrown snow is painted and marked as air",
 );
 ok(

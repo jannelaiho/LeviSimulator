@@ -84,8 +84,8 @@ shares, or take the middle of three.
 ../tools/profile-frame.sh --at square --gfx high --size 640x360 --profile 20 --slowest 5 --during 'L.phone.open("home")' --during wait:2000
 ```
 
-`profile.slow` has the number of `frames` the game drew (an open phone, menu or map halves it), `medianMs`, how many took over 25 and 50 ms (`over25`, `over50`) and the `slowest`: when (`atSec`), how long (`ms`), garbage
-collection in it (`gcMs`), and the `functions` that took longer than in the middle frame (`ms` against `usualMs`, each with all it called), so read down to the last that still has most of the time.
+`profile.slow` has the number of `frames` and how many of them were `drawn` (all, but only half under an open phone or menu and two a second under the open map), `medianMs` of the drawn ones, how many of all took over 25 and 50 ms (`over25`, `over50`) and the `slowest`: when (`atSec`), how long (`ms`), garbage
+collection in it (`gcMs`), and the `functions` that took longer than in the middle drawn frame (`ms` against `usualMs`, each with all it called), so read down to the last that still has most of the time.
 It is script time, with timers between frames; the drawing itself is left out. Counts of slow frames differ up to threefold between equal runs: compare builds in turn, three runs each.
 
 To find which mesh causes a glitch, take one picture per suspect in one run:

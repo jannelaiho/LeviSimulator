@@ -387,7 +387,7 @@ async function profileFrames(page, ctx, target, stop) {
     ({ from, reset }) => {
       const now = window.__seed?.realNow ?? (() => performance.now());
       window.__frameStarts = [];
-      window.__drawnStarts = [];
+      window.__frameDrew = [];
       let rendered = window.__levi.renderer.info.render.frame;
       window.__trace = [];
       window.__profileFrames = 0;
@@ -396,10 +396,8 @@ async function profileFrames(page, ctx, target, stop) {
       const L = window.__levi;
       const f = () => {
         if (!window.__profileCounting) return;
-        const at = now();
-        window.__frameStarts.push(at);
-        // under an open menu, map or phone the game leaves out every other frame
-        if (rendered !== L.renderer.info.render.frame) window.__drawnStarts.push(at);
+        window.__frameStarts.push(now());
+        window.__frameDrew.push(rendered !== L.renderer.info.render.frame);
         rendered = L.renderer.info.render.frame;
         window.__profileFrames++;
         if (window.__traceFrame) window.__trace.push(window.__traceFrame(L));
@@ -438,10 +436,10 @@ async function profileFrames(page, ctx, target, stop) {
   const done = await playing;
   const { profile: marked } = await cdp.send("Profiler.stop");
   const heapProfile = opt.heap ? (await cdp.send("HeapProfiler.stopSampling")).profile : null;
-  const { starts, drawn, trace } = await page.evaluate(() => {
+  const { starts, drew, trace } = await page.evaluate(() => {
     window.__profileCounting = false;
     window.__drawAgain();
-    return { starts: window.__frameStarts, drawn: window.__drawnStarts, trace: window.__trace };
+    return { starts: window.__frameStarts, drew: window.__frameDrew, trace: window.__trace };
   });
   const frameStarts = onProfileClock(marked, mark, starts);
   const profile = withoutMark(marked);
@@ -463,7 +461,7 @@ async function profileFrames(page, ctx, target, stop) {
     ...selfTimes(profile, Math.max(1, framesDrawn), Number(opt.top), callsPerFrame),
     ...heap,
     ...(done.length ? { during: done } : {}),
-    ...(SLOWEST ? { slow: slowFrames({ profile, starts: onProfileClock(marked, mark, drawn), top: SLOWEST }) } : {}),
+    ...(SLOWEST ? { slow: slowFrames({ profile, starts: frameStarts, drew, top: SLOWEST }) } : {}),
     ...(opt.raw === null ? {} : { raw: writeForStop(opt.raw, stop, JSON.stringify(raw)) }),
     ...(opt.trace === null ? {} : { trace: writeForStop(opt.trace, stop, traceText(trace)) }),
     costs,

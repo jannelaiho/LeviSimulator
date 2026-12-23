@@ -46,11 +46,12 @@ export function onProfileClock(profile, mark, starts) {
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 
 /**
- * The script time of every frame the game drew, from one of `starts` (µs, on the profile's clock) to the next, with timers and garbage
- * collection between them. The functions of a slow frame are those that took longer than in the middle one of all frames,
- * each with everything it called.
+ * The script time of every frame, from one of `starts` (µs, on the profile's clock) to the next, with timers and garbage
+ * collection between them. The functions of a slow frame are those that took longer than in the middle one of the drawn
+ * frames, each with everything it called: under an open menu, phone or map the game draws only some frames and does next
+ * to nothing in the others. `drew[i]` says if it drew between the start before `starts[i]` and that one.
  */
-export function slowFrames({ profile, starts, top }) {
+export function slowFrames({ profile, starts, drew, top }) {
   const nodes = new Map(profile.nodes.map((n) => [n.id, n]));
   const parent = new Map(profile.nodes.flatMap((n) => (n.children ?? []).map((c) => [c, n.id])));
   const names = new Map();
@@ -68,7 +69,7 @@ export function slowFrames({ profile, starts, top }) {
 
   const spent = sampleTimes(profile);
   const at = sampledAt(profile);
-  const frames = starts.slice(1).map((_, i) => ({ start: starts[i], ms: 0, gc: 0, functions: new Map() }));
+  const frames = starts.slice(1).map((_, i) => ({ start: starts[i], drawn: drew[i + 1], ms: 0, gc: 0, functions: new Map() }));
   let f = 0;
   for (const [i, id] of profile.samples.entries()) {
     while (f < frames.length && at[i] >= starts[f + 1]) f++;
@@ -82,16 +83,19 @@ export function slowFrames({ profile, starts, top }) {
   }
   if (!frames.length) throw new Error("no whole frame was recorded: give --profile more seconds");
 
+  const drawn = frames.filter((frame) => frame.drawn);
+  if (!drawn.length) throw new Error("the game drew no frame to compare the slow ones with");
   const usual = new Map();
   const usually = (name) => {
-    if (!usual.has(name)) usual.set(name, median(frames.map((frame) => frame.functions.get(name) ?? 0)));
+    if (!usual.has(name)) usual.set(name, median(drawn.map((frame) => frame.functions.get(name) ?? 0)));
     return usual.get(name);
   };
   const r = (v) => +v.toFixed(1);
   const all = frames.map((frame) => frame.ms);
   return {
     frames: frames.length,
-    medianMs: r(median(all)),
+    drawn: drawn.length,
+    medianMs: r(median(drawn.map((frame) => frame.ms))),
     over25: all.filter((ms) => ms > 25).length,
     over50: all.filter((ms) => ms > 50).length,
     slowest: frames

@@ -52,7 +52,7 @@ assert.equal(starts.length, 6, "a frame after the end of the profile is left out
 assert.deepEqual(withoutMark(profile).samples.slice(0, 4), [2, 1, 1, 5], "the mark and what it called are nobody's time");
 assert.throws(() => onProfileClock(profileOf([[5, 1]]), 0, [1]), /does not show the mark/);
 
-const slow = slowFrames({ profile, starts, top: 2 });
+const slow = slowFrames({ profile, starts, drew: starts.map(() => true), top: 2 });
 assert.equal(slow.frames, 5, "what comes after the last start is no whole frame");
 assert.equal(slow.medianMs, 10, "waiting is no script time");
 assert.deepEqual([slow.over25, slow.over50], [2, 1]);
@@ -75,7 +75,38 @@ assert.deepEqual(
   "most above its usual time first, each with what it called",
 );
 assert.equal(slow.slowest[1].functions[0].fn, "onTimer app.js:10", "a timer between two frames counts");
-assert.throws(() => slowFrames({ profile, starts: [1], top: 1 }), /no whole frame/);
+assert.throws(() => slowFrames({ profile, starts: [1], drew: [true], top: 1 }), /no whole frame/);
+
+{
+  // only every third frame is drawn, as under the open map; the first of the others stalls
+  const some = profileOf([
+    [8, 20],
+    [5, 10],
+    [7, 30],
+    [2, 10],
+    [5, 14],
+    [2, 20],
+    [5, 12],
+  ]);
+  const at = onProfileClock(some, 0, [20, 30, 60, 70, 84, 94, 104, 115]);
+  const { frames, drawn, medianMs, over25, slowest } = slowFrames({
+    profile: some,
+    starts: at,
+    drew: [false, true, false, false, true, false, false, true],
+    top: 2,
+  });
+  assert.deepEqual({ frames, drawn, medianMs, over25 }, { frames: 7, drawn: 3, medianMs: 12, over25: 1 }, "idle frames are not the usual ones, nor added up");
+  assert.deepEqual(slowest[0].functions[0], { fn: "openMap app.js:7", ms: 30, usualMs: 0 }, "a stall between two drawn frames counts");
+  assert.deepEqual(
+    slowest[1].functions,
+    [
+      { fn: "frame app.js:5", ms: 14, usualMs: 12 },
+      { fn: "walk app.js:6", ms: 14, usualMs: 12 },
+    ],
+    "drawing is no news",
+  );
+  assert.throws(() => slowFrames({ profile: some, starts: at, drew: at.map(() => false), top: 1 }), /drew no frame/);
+}
 console.log("PASS slow frames are found in a profile, with the functions that made them slow");
 
 const image = { width: 1, data: new Float32Array([1, 2, 3, 4, 50, 50, 50, 50]) };

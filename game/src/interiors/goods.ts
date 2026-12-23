@@ -41,6 +41,9 @@ export const DEPARTMENTS: Record<string, readonly Product[]> = {
   ],
 };
 const SHELF_DEEP = 0.22;
+/** How far in from the ends of a shelf the backs of its goods can be seen, looking in past its spine: round ones stand at the front, with room behind. */
+const END_VIEW: Record<Pack, number> = { carton: 0.3, bag: 0.3, loaf: 0.3, tin: 0.8, jar: 0.8 };
+export const GAP_SHADE = 0.55;
 const ROUND = LOW_END ? 6 : 8;
 
 type Beside = readonly [before: boolean, after: boolean];
@@ -97,8 +100,8 @@ function pack(
 /** The dark between square packs that stand side by side, seen through the gaps: their own sides are left out. */
 function gapShade(b: GeoBag, [kind, body, , w, h]: Product, x: number, out: number, y: number, z0: number, stands: readonly boolean[], open: boolean): void {
   if (kind !== "carton" && kind !== "bag") return;
-  const dark = shade(body, 0.55);
-  const deep = SHELF_DEEP - 0.05;
+  const dark = shade(body, GAP_SHADE);
+  const deep = kind === "carton" ? 0.17 : 0.14;
   const high = h * (kind === "carton" ? 0.96 : 0.8);
   const seen: Seen = (nx, ny) => ny > 0.6 || (open ? Math.abs(nx) : nx * out) > 0.6;
   b.showing(seen, () => {
@@ -144,7 +147,10 @@ export function stockShelf(
       const stands = Array.from({ length: n }, () => n < 4 || !r.chance(0.08));
       gapShade(b, product, x, out, y, z, stands, open);
       stands.forEach((here, i) => {
-        if (here) pack(b, product, x, out, y, z + (i + 0.5) * w, department === "SALMIAKKI", open, [!!stands[i - 1], !!stands[i + 1]]);
+        if (!here) return;
+        const at = z + (i + 0.5) * w;
+        const backShows = open || Math.min(at - z0, z1 - at) < END_VIEW[product[0]];
+        pack(b, product, x, out, y, at, department === "SALMIAKKI", backShows, [!!stands[i - 1], !!stands[i + 1]]);
       });
       z += n * w + 0.03;
     }

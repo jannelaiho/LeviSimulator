@@ -1356,7 +1356,7 @@ const PROPS: Record<string, PropFn> = {
     const d = p.d ?? 6;
     const rr = new Rand(p.n ?? 1);
     const spineTop = 1.9;
-    b.box(p.x, 0, p.z, 0.5, spineTop, d, "#d8dcdf");
+    b.box(p.x, 0, p.z, 0.62, spineTop, d, "#d8dcdf");
     for (const s of [-1, 1])
       for (let y = 0.15; y < spineTop; y += 0.42) {
         b.box(p.x + s * 0.4, y, p.z, 0.32, 0.03, d, "#c0c4c8");
@@ -1373,13 +1373,14 @@ const PROPS: Record<string, PropFn> = {
     b.box(0, 0, -0.15, w - 0.12, 0.12, 0.5, "#d0d4d4");
     b.box(0, 2.02, -0.15, w - 0.12, 0.08, 0.5, "#d0d4d4");
     b.box(0, 1.98, -0.4, w - 0.1, 0.1, 0.02, "#ffffff", "glow");
+    for (let y = 0.3; y < 1.9; y += 0.35) b.box(0, y - 0.012, -0.18, w - 0.12, 0.012, 0.34, "#8c969c");
     for (let x = -w / 2 + 0.6; x < w / 2 - 0.3; x += 1.0) {
       b.box(x, 0.15, -0.38, 0.92, 1.8, 0.02, "#d8f0ff", "glass");
       for (let y = 0.3; y < 1.9; y += 0.35)
         b.showing(
           (_, ny, nz) => ny > -0.6 && nz < 0.6,
           () => {
-            for (let k = -0.35; k <= 0.35; k += 0.1) b.cyl(x + k, y, -0.2, 0.033, 0.12, c.r.pick(["#ffd23a", "#2a6fdb", "#e84a4a", "#f4f4f4", "#3ac46a"]), 6);
+            for (let k = -0.35; k <= 0.35; k += 0.1) b.cyl(x + k, y, -0.2, 0.033, 0.12, c.r.pick(["#ffd23a", "#2a6fdb", "#e84a4a", "#f4f4f4", "#3ac46a"]), 5);
           },
         );
       b.box(x, 0.12, -0.39, 0.92, 0.03, 0.02, "#a0f0ff", "glow");

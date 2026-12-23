@@ -91,7 +91,7 @@ const element = (tag) =>
     getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }),
   });
 
-/** A page whose clock and timers move only with `pass`. A timer's callback gets the clock, as an animation frame's does. The network never answers. */
+/** A page whose clock and timers move only with `pass`. As in a browser, only an animation frame's callback gets the clock. The network never answers. */
 export function installPage() {
   installBrowserStubs({ storage: memStorage() });
   Object.assign(document, {
@@ -134,14 +134,17 @@ export function installPage() {
   let made = 0;
   const timers = new Map();
   performance.now = () => now;
-  const start = (every) => (fn, ms) => {
-    timers.set(++made, { fn, at: now + (ms || 0), every: every ? Math.max(1, ms || 0) : 0 });
-    return made;
-  };
+  const start =
+    (every, frame = false) =>
+    (fn, ms) => {
+      timers.set(++made, { fn, frame, at: now + (ms || 0), every: every ? Math.max(1, ms || 0) : 0 });
+      return made;
+    };
   globalThis.setTimeout = start(false);
   globalThis.setInterval = start(true);
   globalThis.clearTimeout = globalThis.clearInterval = (id) => timers.delete(id);
-  globalThis.requestAnimationFrame = (fn) => globalThis.setTimeout(fn, 16);
+  const nextFrame = start(false, true);
+  globalThis.requestAnimationFrame = (fn) => nextFrame(fn, 16);
   globalThis.cancelAnimationFrame = globalThis.clearTimeout;
   let seed = 1;
   Math.random = () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646;
@@ -160,7 +163,7 @@ export function installPage() {
         now = Math.max(now, t.at);
         if (t.every && n < most) t.at += t.every;
         else timers.delete(id);
-        if (n <= most) attempt(t.fn, now);
+        if (n <= most) attempt(t.fn, t.frame ? now : undefined);
       }
       now = end;
     },

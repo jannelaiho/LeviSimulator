@@ -55,6 +55,7 @@ let FOOT: [number, number, number][] = [
   [0.99, 2.6, 2.55],
 ];
 export interface SolidCar {
+  speed?: number;
   x: number;
   z: number;
   yaw: number;
@@ -128,6 +129,8 @@ export interface PropVehicle {
   /** the player's car never knocks it about (src/drive/crash.ts) */
   fixed: true;
   box: [number, number, number];
+  /** A stretch of the other lane it needs to get past something: oncoming cars wait before it. */
+  passing?: Pick<PropVehicle, "x" | "z" | "yaw" | "box"> | null;
 }
 const LAMP = new THREE.Color(1, 1, 1);
 const BRAKE = new THREE.Color(2.6, 1, 1);
@@ -810,6 +813,10 @@ export class Vehicles {
   footprint(v: Vehicle): [number, number, number] {
     return footOf(v);
   }
+  /** The shape of a body that is a vehicle in traffic or a groomer, null for anything else. */
+  carFoot(b: Body): [number, number, number] | null {
+    return "vmax" in b && "slot" in b ? footOf(b as Vehicle) : null;
+  }
   kindFootprint(kind: string, color: string): [number, number, number] {
     return shapeFoot(kind, color);
   }
@@ -903,7 +910,12 @@ export class Vehicles {
     for (const o of this.groomers) if (o.active) obstacle(o.x, o.z, o.yaw, FOOT[5]);
     if (this.police) obstacle(this.police.x, this.police.z, this.police.yaw, FOOT[6]);
     for (const o of this.solids) if (Math.abs(o.x - v.x) < 50 && Math.abs(o.z - v.z) < 50) obstacle(o.x, o.z, o.yaw, shapeFoot(o.kind, o.color));
-    for (const o of this.props) if (o.active && (o.v < 0.3 || Math.abs(angDiff(v.yaw, o.yaw)) <= 2.4)) obstacle(o.x, o.z, o.yaw, o.box);
+    for (const o of this.props) {
+      if (!o.active) continue;
+      const q = o.passing;
+      if (q || o.v < 0.3 || Math.abs(angDiff(v.yaw, o.yaw)) <= 2.4) obstacle(o.x, o.z, o.yaw, o.box);
+      if (q && Math.abs(angDiff(v.yaw, q.yaw)) > 1.8) obstacle(q.x, q.z, q.yaw, q.box);
+    }
     return free;
   }
 

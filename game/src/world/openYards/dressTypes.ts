@@ -21,7 +21,13 @@ export interface YardKit {
   afterDressing(settle: () => void): void;
   parkingBays: { x: number; z: number; dx: number; dz: number; nx: number; nz: number }[];
   square: [number, number];
-  put(p: Proto, x: number, z: number, yaw: number, o?: { paint?: THREE.Color; s?: number; dy?: number; layer?: "near" | "far" | "bank" | "glow" }): void;
+  put(
+    p: Proto,
+    x: number,
+    z: number,
+    yaw: number,
+    o?: { paint?: THREE.Color; s?: number; dy?: number; layer?: "near" | "far" | "bank" | "glow" | "candle" },
+  ): void;
   sign(name: string, w: number, h: number, x: number, z: number, y: number, yaw: number): void;
   kBegin(x: number, z: number): void;
   kEnd(kind: KnockKind, r: number, yaw?: number, hw?: number): void;

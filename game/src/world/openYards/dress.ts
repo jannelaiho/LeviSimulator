@@ -1038,7 +1038,7 @@ class Dresser {
     const k = this.k,
       yaw = this.r() * 6;
     k.put(this.P2.lanternLite, x, z, yaw);
-    k.put(this.P2.lanternGlow, x, z, yaw, { layer: "glow" });
+    k.put(this.P2.lanternGlow, x, z, yaw, { layer: "candle" });
     this.circle(x, z, 0.4, 0.6);
     this.mark(x, z, 0.5);
     k.glow.add(x, z, 2.2, 0.3);

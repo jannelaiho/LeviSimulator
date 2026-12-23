@@ -15,10 +15,18 @@ export type VillageLightUniforms = ReturnType<typeof makeVillageLightUniforms>;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
+const darkTexture = () => {
+  const tex = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  tex.needsUpdate = true;
+  return tex;
+};
+
 export class VillageLightMap {
   private pixels = new Uint8Array(RESOLUTION * RESOLUTION * 2);
   private minX: number;
   private minZ: number;
+  private lit: THREE.DataTexture | null = null;
+  private readonly dark = darkTexture();
 
   constructor(x: number, z: number) {
     this.minX = x - SPAN / 2;
@@ -59,7 +67,12 @@ export class VillageLightMap {
     tex.generateMipmaps = true;
     tex.needsUpdate = true;
     uniforms.uVillageLight.value = tex;
+    this.lit = tex;
     uniforms.uVillageLightBounds.value.set(this.minX, this.minZ, 1 / SPAN);
+  }
+
+  setPower(uniforms: VillageLightUniforms, on: boolean): void {
+    uniforms.uVillageLight.value = on ? this.lit : this.dark;
   }
 }
 

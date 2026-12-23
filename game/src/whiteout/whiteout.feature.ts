@@ -10,6 +10,7 @@ import { weather } from "../render/weather";
 import { hash01 } from "../npc/rng";
 import { arrived, compass, estimate, follow, FOUND_M, LINES, lostThem, pay, pickShelters, ramp, REACH, type Shelters, type Stage } from "./rules";
 import { onFoot } from "../player/onFoot";
+import { worldShift } from "../net/worldClock";
 
 declare module "../features/context" {
   interface Handles {
@@ -314,7 +315,8 @@ function makeHandle(st: WhiteoutState) {
       st.claimed.forget();
       reset(st);
       st.forced = {
-        id: `debug:whiteout:${Math.round(now)}`,
+        id: `debug:whiteout:${Math.round(now + worldShift())}`,
+        wofs: worldShift(),
         kind: "whiteout",
         icon: "🌨️",
         title: "",

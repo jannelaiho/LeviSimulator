@@ -851,7 +851,7 @@ export class Props {
   private flameB: Chunked;
   private yardB: Chunked | null;
   private yardSignB: Chunked | null;
-  private yardGlowB: Chunked | null;
+  private candleB: Chunked;
   private yardBulbs: Map<number, { pos: number[]; col: number[] }> | null;
   private flagB: Chunked;
   private flagMat!: THREE.MeshLambertMaterial;
@@ -888,7 +888,7 @@ export class Props {
     this.flagB = new Chunked(CHUNK, half, true, true);
     this.yardB = BUDGET.on ? new Chunked(YARD_CHUNK, half, false, false, true) : null;
     this.yardSignB = this.yardB ? new Chunked(YARD_CHUNK, half, true, false, true) : null;
-    this.yardGlowB = this.yardB ? new Chunked(YARD_CHUNK, half, false, false, true) : null;
+    this.candleB = new Chunked(this.yardB ? YARD_CHUNK : CHUNK, half, false, false, true);
     this.yardBulbs = this.yardB ? new Map() : null;
     this.flameB = new Chunked(CHUNK, half, false, true);
     this.atlas = buildSignAtlas(realSignLabels(f, VILLAGE));
@@ -957,7 +957,6 @@ export class Props {
 
   private yardKit(dressing = false): YardKit {
     const yardB = dressing ? this.yardB : null;
-    const yardGlow = dressing ? this.yardGlowB : null;
     return {
       hf: this.hf,
       f: this.f,
@@ -978,7 +977,16 @@ export class Props {
           paint: o.paint,
           s: o.s,
           dy: o.dy,
-          builder: o.layer === "far" ? this.far : o.layer === "bank" ? this.banks : o.layer === "glow" ? (yardGlow ?? this.glowB) : (yardB ?? undefined),
+          builder:
+            o.layer === "far"
+              ? this.far
+              : o.layer === "bank"
+                ? this.banks
+                : o.layer === "glow"
+                  ? this.glowB
+                  : o.layer === "candle"
+                    ? this.candleB
+                    : (yardB ?? undefined),
         }),
       sign: (name, w, h, x, z, y, yaw) =>
         this.signQuad(name, w, h, x, z, y, yaw, false, dressing && this.yardSignB && this.yardB ? { sign: this.yardSignB, solid: this.yardB } : undefined),
@@ -2890,7 +2898,7 @@ export class Props {
     add(this.banks, bankMat, "snowbanks", 0, BANK_RANGE);
     if (this.yardB) add(this.yardB, solidMat, "props-yard", 0, YARD_SHOW_LOW);
     if (this.yardSignB) add(this.yardSignB, signMat, "prop-signs", 0, YARD_SHOW_LOW);
-    if (this.yardGlowB) add(this.yardGlowB, glowMat, "prop-lights", 0, YARD_SHOW_LOW);
+    add(this.candleB, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), "prop-candles", 0, this.yardB ? YARD_SHOW_LOW : FAR_RANGE);
     add(this.signB, signMat, "prop-signs", 0, NEAR_RANGE);
     add(this.mapB, this.mapMat, "slope-maps", 0, NEAR_RANGE);
     add(this.pinB, this.pinMat, "slope-map-pins", 0, NEAR_RANGE);

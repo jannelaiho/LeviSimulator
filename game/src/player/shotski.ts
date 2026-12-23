@@ -266,6 +266,7 @@ export class ShotSkiGlue {
     });
     registerAction({
       id: "shotski:leave",
+      standing: true,
       // an exit, so E (above shotski:busy, which keeps E quiet during a run)
       key: "E",
       priority: PRIORITY.interior + 40,

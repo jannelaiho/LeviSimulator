@@ -9,7 +9,7 @@ export class ParkingGroup extends THREE.Group {
       o.visible = true;
       if (!ud.parked) return;
       ud.parked = false;
-      swapRemove(this.parked, o);
+      this.unpark(o);
       this.children.push(o);
       o.matrixWorldNeedsUpdate = true;
       return;
@@ -18,14 +18,23 @@ export class ParkingGroup extends THREE.Group {
     if (ud.parked || o.parent !== this) return;
     if (!swapRemove(this.children, o)) return;
     ud.parked = true;
+    ud.parkedAt = this.parked.length;
     this.parked.push(o);
+  }
+
+  private unpark(o: THREE.Object3D): void {
+    const last = this.parked.pop() as THREE.Object3D;
+    if (last === o) return;
+    const at: number = o.userData.parkedAt;
+    this.parked[at] = last;
+    last.userData.parkedAt = at;
   }
 
   override remove(...objects: THREE.Object3D[]): this {
     for (const o of objects)
       if (o.userData.parked && o.parent === this) {
         o.userData.parked = false;
-        swapRemove(this.parked, o);
+        this.unpark(o);
         this.children.push(o);
       }
     return super.remove(...objects);

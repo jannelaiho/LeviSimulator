@@ -5,6 +5,7 @@ import { clockString, type SimState, type Toast } from "../sim";
 import { showWarning } from "./hudQuiet";
 import { interestBar } from "./policeInterest";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
+import { pisteNumberAndName } from "../world/pisteLabel";
 import { promptHtml, promptText } from "./promptHtml";
 import { setHTML, setText } from "./setHtml";
 import { promptSpot, toastSpot, widthBeside } from "./promptSpot";
@@ -137,11 +138,11 @@ export class Hud {
     } else setHTML(this.speed, "");
     if (p.mode === "ski" || p.mode === "crashed") {
       if (piste) {
-        const name = piste.name || "Unnamed piste";
-        setHTML(
-          this.piste,
-          `<span class="dot" data-run="${piste.difficulty}" style="background:${DIFFICULTY_COLOR[piste.difficulty]}"></span>${escapeHtml(name)}`,
-        );
+        if (piste !== this.namedPiste) {
+          this.namedPiste = piste;
+          this.pisteHtml = `<span class="dot" data-run="${piste.difficulty}" style="background:${DIFFICULTY_COLOR[piste.difficulty]}"></span>${escapeHtml(pisteNumberAndName(piste))}`;
+        }
+        setHTML(this.piste, this.pisteHtml);
       } else setHTML(this.piste, `<span class="dot" style="background:#fff"></span>Off-piste`);
     } else setHTML(this.piste, "");
     this.bl.style.display = p.mode === "ski" || p.mode === "crashed" ? "" : "none";
@@ -173,6 +174,8 @@ export class Hud {
 
   private queue: Toast[] = [];
   private placeT = 0;
+  private namedPiste: PisteData | null = null;
+  private pisteHtml = "";
   private placeToasts(): void {
     const now = performance.now();
     const wheel = choiceUp();

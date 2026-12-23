@@ -95,6 +95,8 @@ export const F = {
   seated: 16,
   gondola: 32,
   carried: 32,
+  /** Ride-only: this passenger yields a shared seat to whoever sat there first (seatRuns.ts). Reuses a bit that old clients read only on a lift and indoors. */
+  seatByTime: 32,
   gettingUp: 64,
   board: 128,
   dance: 256,
@@ -355,6 +357,7 @@ export function validShotski(op: string, data: QuestData, sender: number, s: Wir
  * mode is "inside" and flags may carry F.seated / F.dance / F.sing / F.sleep / F.plunge / F.cup.
  * mode "ride" = passenger in another player's vehicle: veh = 0, vcol = rideCode(driverId, seat), x/y/z = own seat
  * (receivers draw the passenger at the driver's car instead; old clients fall back to a walker at the seat).
+ * Two friends in one seat: with F.seatByTime whoever the server heard there first keeps it, without it the lower id.
  * The last element is a pose id, only when there is one (POSE_FIRST).
  */
 export type WireState = [number, number, number, number, number, number, number, number, number, number, number, string, number?];

@@ -40,7 +40,10 @@ Before opening, a warning names each open pull request that already closes the s
 After opening, or after a push of new commits of the branch's own, one line names each open pull request that changes a source
   file this branch changes too (tools/shared-files.sh), and a warning names the reviewed ones that conflict with it and merge
   first (tools/merge-order.sh). A change that can break an art style's shaders gets a reminder to compile them before the review,
-  and one that changes looks a reminder to take the fixed set of pictures (game/tests/e2e/look-pairs.mjs).
+  and one that changes looks a reminder to take the fixed set of pictures (game/tests/e2e/look-pairs.mjs). Neither comes when it
+  is done for the change as it is now: the check passed in this checkout, or both sheets are in the description under the names
+  they were saved with. Commits to tests, tools or documents leave both valid, and so does taking main in, unless
+  main changed lines right beside the branch's own or the heading of the same function.
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
 your GitHub login). Keep the body file outside the repository so the worktree stays clean. Only REST calls are
@@ -380,15 +383,19 @@ if [ "$base" = main ] && { [ -z "$existing" ] || [ "$remote_sha" != "$start_head
     3) warn "settle this before the review: npm run test:pr stops at it, and resolving the conflict later needs another review" ;;
     *) warn "could not tell whether another pull request goes first" ;;
   esac
-  if shaders=$(node "$tools/../game/tests/helpers/artShaders.mjs" "$root" "$base_sha"); then
-    [ -z "$shaders" ] ||
-      warn "$shaders can change an art style's shaders, which no unit test compiles: run node tests/e2e/art-shaders.mjs from game/ (about 45 seconds) before the review"
+  done_for="$tools/../game/tests/helpers/doneFor.mjs"
+  if shaders=$(node "$done_for" shaders "$root" "$base_sha"); then
+    [ -z "$shaders" ] || warn "$shaders"
   else
     warn "could not tell whether the change can break an art style's shaders"
   fi
-  if looks=$(node "$tools/../game/tests/helpers/changesLooks.mjs" "$root" "$base_sha"); then
-    [ -z "$looks" ] ||
-      warn "$looks changes how the game looks: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 4 minutes), look at both sheets and put them in the description (tools/pr-assets.sh)"
+  if [ -z "$body_with_issue" ]; then
+    body_with_issue=$(mktemp "${TMPDIR:-/tmp}/levi-pr-body.XXXXXX")
+    trap 'rm -f "$body_with_issue"' EXIT HUP INT TERM
+    printf '%s\n' "$existing" | jq -r '.body // ""' >"$body_with_issue"
+  fi
+  if looks=$(node "$done_for" looks "$root" "$base_sha" "$body_with_issue"); then
+    [ -z "$looks" ] || warn "$looks"
   else
     warn "could not tell whether the change needs pictures"
   fi

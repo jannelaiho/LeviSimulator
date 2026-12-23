@@ -104,7 +104,7 @@ For skis, put `--do "L.setup.ski()" --do wait:2000` first. The driver's view in 
 
 Before the review of any change to how the world, its people or its things are drawn, take the fixed set of pictures.
 It builds this tree and the commit it left `main` at (it prints which), takes the same ten seeded pictures of both in Painted and Comic
-strip, and saves `sheet-painted.jpg` and `sheet-kunta.jpg`: before, after, and the changed pixels in magenta (amber: changed a little).
+strip, and saves `sheet-painted-of-<mark>.jpg` and `sheet-kunta-of-<mark>.jpg` (no mark with `--only` or after a fault; it tells `tools/open-pr.sh` which change they show, so keep the names): before, after, and the changed pixels in magenta (amber: changed a little).
 
 ```sh
 node tests/e2e/look-pairs.mjs /tmp/pairs                                  # from game/, about 4 minutes in the cloud; a rerun takes only the new side

@@ -103,6 +103,8 @@ assert.equal(limit.line(), null);
 let end;
 await assert.rejects(limit.run("slow", new Promise((r) => (end = r))), /took more than/);
 assert.match(limit.line(), /still running after its time limit: slow\./);
+await limit.run("slow", soon(1));
+assert.match(limit.line(), /slow/, "a rerun of the same step does not clear the first one");
 end();
 await soon(1);
 assert.equal(limit.line(), null);

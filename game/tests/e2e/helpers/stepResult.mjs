@@ -33,14 +33,18 @@ export function stepLimit(ms) {
   return {
     run(name, work) {
       let timer;
-      running.add(name);
-      const done = Promise.resolve(work).finally(() => running.delete(name));
+      const entry = { name }; // a rerun of a step still running has the same name
+      running.add(entry);
+      const done = Promise.resolve(work).finally(() => running.delete(entry));
       const late = new Promise((_, no) => {
         timer = setTimeout(() => no(new Error(`the step took more than ${Math.round(ms / 60_000)} minutes`)), ms);
       });
       return Promise.race([done, late]).finally(() => clearTimeout(timer));
     },
-    line: () => (running.size ? `WARNING still running after its time limit: ${[...running].join(", ")}. Its key presses land in later steps too.` : null),
+    line: () =>
+      running.size
+        ? `WARNING still running after its time limit: ${[...running].map((r) => r.name).join(", ")}. Its key presses land in later steps too.`
+        : null,
   };
 }
 

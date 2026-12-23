@@ -179,15 +179,17 @@ try {
       ran.set(file, at);
       const name = path.basename(file, ".mjs");
       rmSync(outFile(name), { force: true });
+      let before = null;
       await runStep(
         name,
         async () => {
-          faults.take();
+          before = faults.take();
           const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
           const [A, B, C, D] = players;
           return limit.run(name, step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
         },
-        async () => [await pausedLine(players), limit.line(), faults.take()].filter(Boolean).join("\n") || null,
+        async () =>
+          [await pausedLine(players), limit.line(), before && `LOGGED BEFORE THIS STEP:\n${before}`, faults.take()].filter(Boolean).join("\n") || null,
       );
       lastStep = Date.now();
     }

@@ -329,12 +329,15 @@ export class CodeDialog {
     });
   }
 
-  show(name: string, code: string, cloud?: { key: string; backedUp: number }): void {
+  show(name: string, code: string, cloud?: { key: string; backedUp: number; old: readonly string[] }): void {
+    const other = cloud?.old.length
+      ? `<p>The trip from the other device is under ${cloud.old.map((key) => `<span class="pf-oldkey">${showCloudKey(key)}</span>`).join(" and ")}. Import that code to bring it in.</p>`
+      : "";
     const short = cloud ? showCloudKey(cloud.key) : "";
     this.o.innerHTML = cloud
       ? `<div class="card"><h2>Recovery code · ${esc(name)}</h2>
       <p>Your progress (money, gear, passes, skills, outfits, story, achievements) is backed up under this code as you play. Write it down or keep it somewhere safe: on a new device, or if this browser is cleared, choose <b>import a code</b> and enter it to carry on where you left off. Anyone with the code can load this character.</p>
-      <div class="pf-key" data-k="key">${short}</div><div class="pf-sync"></div><div class="err"></div>
+      <div class="pf-key" data-k="key">${short}</div><div class="pf-sync"></div>${other}<div class="err"></div>
       <details class="pf-offline"><summary>Offline copy</summary><p>A snapshot of this moment that works without the server. It doesn't update as you play.</p><textarea readonly spellcheck="false"></textarea>
       <div class="row"><button class="btn" data-k="dl">Download .txt</button><button class="btn" data-k="copylong">Copy</button></div></details>
       <div class="row"><button class="btn" data-k="copy">Copy code</button><button class="btn primary" data-k="close">Done</button></div></div>`

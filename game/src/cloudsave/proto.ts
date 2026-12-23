@@ -54,6 +54,7 @@ export interface PutBody {
 }
 
 export const SENT_KEEP = 16;
+export const OLD_CODES_KEEP = 3;
 
 export function keepSent(sent: readonly string[], sum: string): string[] {
   if (sent.includes(sum)) return [...sent];

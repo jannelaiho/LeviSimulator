@@ -305,6 +305,7 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   await cloud.settled(3000);
   const newKey = c.cloud.key;
   ok(newKey !== oldKey && c.cloud.rev === 0, "progress another device never saw moves to a new code");
+  ok(cloud.otherTrips(c).join() === oldKey, "and the old code is remembered");
   ok(told === 0 && cloud.untold().length === 0, "the new code is not told while nothing could be stored under it");
 
   const later = new M.CharStore();
@@ -335,6 +336,28 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
     last.untold().length === 0 && new M.CharStore().list[0].cloud?.untold === undefined,
     "once told it is not told again, not even by a backup that was on its way",
   );
+  ok(last.otherTrips(third.list[0]).join() === oldKey, "the old code stays in the save code window after the note, through reloads and backups");
+  const p = Object.create(M.Profiles.prototype);
+  Object.assign(p, { store: third, cloud: last });
+  const shown = `LEVI-${oldKey.match(/.{5}/g).join("-")}`;
+  ok(
+    p.splitNote(third.list[0]).includes(shown) && p.splitNote(third.list[0]).includes(`data-bring="${oldKey}"`),
+    "the note shows the old code and offers its trip",
+  );
+  const data = await M.packBody(JSON.stringify({ v: 1, name: "Aino", look, save: { money: 99 }, extra: {} }));
+  globalThis.fetch = async () => new Response(JSON.stringify({ rev: 9, at: 9, sum: "other", data }));
+  const fetched = globalThis.fetch;
+  const b = { dataset: { bring: oldKey }, focus: () => (b.focused = true) };
+  Object.assign(p, { box: { inert: false }, starting: false });
+  globalThis.fetch = async () => new Response(JSON.stringify({ rev: 0, at: 0 }));
+  const first = p.bringTrip(b);
+  ok(p.box.inert && p.starting, "while the other trip is fetched the title waits");
+  await first;
+  ok(b.focused && !p.box.inert && !p.starting && /any more/.test(b.textContent) && third.list.length === 1, "and a trip that is gone is told on the button");
+  globalThis.fetch = fetched;
+  const there = await last.restore(shown);
+  ok(third.list.length === 2 && there.cloud.key === oldKey && third.readSave(there.id) === `{"money":99}`, "that brings the other trip in beside this one");
+  ok(!last.otherTrips(third.list[0]).length && !p.splitNote(third.list[0]).includes("LEVI-"), "and then there is nothing left to bring");
 }
 
 {

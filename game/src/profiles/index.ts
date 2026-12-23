@@ -27,6 +27,7 @@ import { CodeDialog, Creator, guard, toggleWear } from "./ui";
 import { showGiftScreen } from "../gift/screen";
 import { renderFeedback } from "../feedback/form";
 import { codeValid, GIFT_IDS, giftEligible } from "../gift/gift";
+import { showCloudKey } from "../cloudsave/proto";
 import { CloudSync } from "../cloudsave/sync";
 import { refreshTodayLines } from "../menu/todayLines";
 import { escapeHtml } from "../ui/escapeHtml.ts";
@@ -403,12 +404,7 @@ export class Profiles {
     this.toldCodes = split.map((c) => c.id);
     const migrated = this.store.migrated
       ? `<div class="pf-note">Your earlier trip is now the character “${escapeHtml(list[0]?.name ?? "")}”. Nothing was lost.</div>`
-      : split
-          .map(
-            (c) =>
-              `<div class="pf-note">${escapeHtml(c.name)} was also played on another device. This device's progress now has its own recovery code (Save code in the ⋯ menu); the old code keeps the other device's.</div>`,
-          )
-          .join("");
+      : split.map((c) => this.splitNote(c)).join("");
     this.box.classList.toggle("pf-empty", !list.length);
     const intro = this.o.watchIntro ? `<button class="pf-link pf-intro" data-k="intro">Watch the intro <kbd>I</kbd></button>` : "";
     const extra = this.links.map((l, i) => `<button class="pf-link pf-x" data-x="${i}">${escapeHtml(l.label)} <kbd>${l.key}</kbd></button>`).join("");
@@ -418,7 +414,29 @@ export class Profiles {
     if (this.online) this.box.querySelector(".pf-online")!.append(this.online);
   }
 
+  private splitNote(c: CharMeta): string {
+    const trips = this.cloud?.otherTrips(c) ?? [];
+    const own = `${escapeHtml(c.name)} was also played on another device, and both trips are kept. This one now has its own recovery code (Save code in the ⋯ menu)`;
+    if (!trips.length) return `<div class="pf-note">${own}.</div>`;
+    const codes = trips.map((key) => `<span class="pf-oldkey">${showCloudKey(key)}</span>`).join(" and ");
+    const bring = this.store.full ? "" : ` <button class="pf-link" data-bring="${trips.at(-1)}">Bring it in as another character</button>`;
+    return `<div class="pf-note">${own}; the other is under ${codes}.${bring}</div>`;
+  }
+
+  private async bringTrip(b: HTMLButtonElement): Promise<void> {
+    if (this.starting) return;
+    b.textContent = "Bringing it in…";
+    // nothing else on the title may change the characters, or draw this button anew, before the answer
+    this.busyStarting(true);
+    const why = await this.importFromCode(b.dataset.bring!);
+    this.busyStarting(false);
+    if (!why) return;
+    b.textContent = why;
+    b.focus();
+  }
+
   private bindHandlers(act: CharMeta | null): void {
+    this.box.querySelectorAll<HTMLButtonElement>("[data-bring]").forEach((b) => (b.onclick = () => void this.bringTrip(b)));
     this.box.querySelectorAll<HTMLButtonElement>("[data-c]").forEach((b) => {
       b.onclick = () => {
         if (this.renaming) return;
@@ -808,13 +826,13 @@ export class Profiles {
       const cloud = this.cloud;
       if (!cloud?.works) return this.codes.show(c.name, long);
       const link = cloud.ensureLink(c);
-      this.codes.show(c.name, long, { key: link.key, backedUp: link.rev > 0 ? link.at : 0 });
+      this.codes.show(c.name, long, { key: link.key, backedUp: link.rev > 0 ? link.at : 0, old: cloud.otherTrips(c) });
       // an autosave's backup may still be out: wait for it rather than report it as a failure
       for (let i = 0; i < 160 && cloud.isBusy(c); i++) await new Promise((r) => setTimeout(r, 100));
       const ok = await cloud.push(c);
       const now = c.cloud;
       if (!now || !this.codes.open) return;
-      if (now.key !== link.key) this.codes.show(c.name, long, { key: now.key, backedUp: now.rev > 0 ? now.at : 0 });
+      if (now.key !== link.key) this.codes.show(c.name, long, { key: now.key, backedUp: now.rev > 0 ? now.at : 0, old: cloud.otherTrips(c) });
       this.codes.status(cloud.tooLarge(c) ? -2 : ok || now.rev ? now.at || Date.now() : -1);
     } catch (e) {
       console.warn("[profiles] export failed", e);

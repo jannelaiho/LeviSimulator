@@ -705,14 +705,14 @@ export class VoiceSystem {
       net.client.send(["a", 1, talker, this.caps()]);
     }
     for (const id of this.voiceOn) if (!net.remotes.map.has(id)) this.voiceOn.delete(id), this.screenCap.delete(id), this.talkers.delete(id);
-    // never connect, so a room where nobody speaks uses no relay at all (and mints no credentials).
+    // two players who are both silent never connect, so a room where nobody speaks uses no relay at all (and mints no credentials).
     const st = this.o.getState();
     const cands: VoiceCand[] = [];
     for (const id of this.voiceOn) {
       if (this.isMuted(id) || !needsLink(!!talker, this.talkers.has(id))) continue;
       cands.push(this.cand(st, id));
     }
-    // a group call's extra players come out of the proximity allowance, so a client never holds more than the limit
+    // a group call's extra players come out of the proximity allowance, so a client never holds more than one over the limit
     const cps = this.calls.livePeers;
     const near = pickPeers(
       cands.filter((c) => !cps.has(c.id)),

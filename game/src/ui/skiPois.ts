@@ -5,4 +5,3 @@ export interface SkiPoi {
 }
 
 export const SKI_POIS: SkiPoi[] = [];
-export const skiCourier = { x: 0, z: 0, on: false };

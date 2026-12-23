@@ -31,8 +31,6 @@ export const THROW: Record<ThrowKind, ThrowDef> = {
 const CANS = new Set(["lonkero", "cider", "vissy", "patteri", "gambina", "ipa", "stout"]);
 export const drinkKind = (item: string): "glass" | "can" => (CANS.has(item) ? "can" : "glass");
 
-export const throwable = (k: ThrowKind | null | undefined): k is ThrowKind => !!k && !isGun(k);
-
 export const THROW_GLASS = 30;
 export const THROW_CAN = 31;
 export function throwCode(k: ThrowKind): number {

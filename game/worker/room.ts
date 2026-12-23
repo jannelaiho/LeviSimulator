@@ -1,6 +1,6 @@
 /** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
-import { pruneChat } from "./chatKeep";
-import { hasPlace, HeldSlots, keepsSlot, rosterOf, type Held, type InvitedBy, type InviteAnswers, type RosterEntry } from "../src/net/resume";
+import { chatAlarmAt, pruneChat } from "./chatKeep";
+import { hasPlace, HeldSlots, keepsSlot, rosterOf, type Held, type InvitedBy, type RosterEntry, type InviteAnswers } from "../src/net/resume";
 import { LOCAL_TEST_RESUME_GRACE_MS, shortHold } from "./feedLimits";
 import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
@@ -251,6 +251,7 @@ const newConn = (a: Attachment): Conn => ({
 export class Room extends DurableObject<Env> {
   private conns = new Map<WebSocket, Conn>();
   private history: [string, string, number][] = [];
+  private chatAlarm = false;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private viewersTimer: ReturnType<typeof setTimeout> | null = null;
   private lastFlush = 0;
@@ -297,6 +298,10 @@ export class Room extends DurableObject<Env> {
     if (dh >= 0) this.dpHolder = socks[dh];
     ctx.blockConcurrencyWhile(async () => {
       this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
+      if (this.history.length) {
+        this.chatAlarm = (await ctx.storage.getAlarm()) !== null;
+        this.armChatAlarm();
+      }
       const pk = (await ctx.storage.get<[number, ...WireParked][]>("parked")) ?? [];
       const live = new Set<number>();
       const owned = new Set<number>();
@@ -329,6 +334,15 @@ export class Room extends DurableObject<Env> {
       this.roofs.load(await ctx.storage.get("roofs"));
       this.snowSweep(Date.now());
     });
+  }
+
+  /** old chat goes even when nobody ever comes back to the room */
+  async alarm(): Promise<void> {
+    this.chatAlarm = false;
+    pruneChat(this.history, Date.now());
+    if (this.history.length) await this.ctx.storage.put("chat", this.history);
+    else await this.ctx.storage.delete("chat");
+    this.armChatAlarm();
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -1059,7 +1073,15 @@ export class Room extends DurableObject<Env> {
     pruneChat(this.history, now);
     if (this.history.length > CHAT_HISTORY) this.history.splice(0, this.history.length - CHAT_HISTORY);
     void this.ctx.storage.put("chat", this.history);
+    this.armChatAlarm();
     this.broadcast(["c", c.a.id, nick, text, now]);
+  }
+
+  private armChatAlarm(): void {
+    const at = this.chatAlarm ? null : chatAlarmAt(this.history);
+    if (at === null) return;
+    this.chatAlarm = true;
+    void this.ctx.storage.setAlarm(at);
   }
 
   private viewers(): Record<string, number> {

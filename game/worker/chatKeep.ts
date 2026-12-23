@@ -7,3 +7,7 @@ export function pruneChat(h: [string, string, number][], now: number, keepMs = C
   h.length = n;
   return cut > 0;
 }
+
+/** When the newest line has expired and the whole history can go at once. */
+export const chatAlarmAt = (h: readonly [string, string, number][]): number | null =>
+  h.length ? Math.max(0, ...h.map((l) => (typeof l[2] === "number" ? l[2] : 0))) + CHAT_KEEP_MS : null;

@@ -26,7 +26,7 @@ const player = () => {
   const room = Object.assign(Object.create(Room.prototype), {
     conns: new Map(),
     history: [],
-    ctx: { storage: { put: async () => {} } },
+    ctx: { storage: { put: async () => {}, setAlarm: async () => {} } },
     st: { f: () => {}, tick: () => {} },
     reapT: Number.POSITIVE_INFINITY,
     uniqueNick: (n) => n,

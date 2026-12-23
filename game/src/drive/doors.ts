@@ -165,6 +165,10 @@ export class DoorSet {
     this.asked[index] = Math.max(this.asked[index], open);
   }
 
+  get moving(): boolean {
+    return this.which !== 0 || this.asked.some((open) => open > 0);
+  }
+
   /** `far`: the body is drawn as one plain piece. */
   update(body: THREE.Object3D, paint: THREE.Material, far = false): void {
     let which = 0;

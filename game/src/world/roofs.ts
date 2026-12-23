@@ -288,6 +288,34 @@ interface Frame {
 }
 const P = (f: Frame, a: number, b: number, h: number) => [a * f.ax + b * f.bx, h, a * f.az + b * f.bz];
 
+const CORNER_REACH_M = 0.7;
+const GABLE_BEND_M = 0.01;
+
+/** The foot of a gable, on the corners of the wall under it wherever it has them: a shared corner leaves no seam. */
+function gableFoot(corners: Pt[], f: Frame, a: number, b0: number, b1: number): Pt[] {
+  const alongA = ([x, z]: Pt) => x * f.ax + z * f.az;
+  const alongB = ([x, z]: Pt) => x * f.bx + z * f.bz;
+  const near = corners.filter((p) => Math.abs(alongA(p) - a) < CORNER_REACH_M).sort((p, q) => alongB(p) - alongB(q));
+  const end = (b: number): Pt => {
+    let best: Pt = [a * f.ax + b * f.bx, a * f.az + b * f.bz],
+      reach = CORNER_REACH_M;
+    for (const p of near) {
+      const away = Math.abs(alongB(p) - b);
+      if (away < reach) [best, reach] = [p, away];
+    }
+    return best;
+  };
+  const from = end(b0),
+    to = end(b1);
+  const [ax, az] = from,
+    [bx, bz] = to;
+  const len = Math.hypot(bx - ax, bz - az);
+  const between = near.filter(
+    (p) => alongB(p) > alongB(from) && alongB(p) < alongB(to) && Math.abs((p[0] - ax) * (bz - az) - (p[1] - az) * (bx - ax)) / len < GABLE_BEND_M,
+  );
+  return [from, ...between, to];
+}
+
 type End = "gable" | "hip" | "open";
 
 interface Ctx {
@@ -296,6 +324,7 @@ interface Ctx {
   st: RoofStyle;
   info: RoofInfo;
   snowT: number;
+  corners: Pt[];
 }
 
 function pitched(
@@ -409,14 +438,22 @@ function pitched(
       roof.quadFacing(P(f, aEdge, be, eaveY), P(f, aEdge, bm, ridgeY), P(f, aEdge, bm, ridgeY + 0.05), P(f, aEdge, be, eaveY + 0.05), st.roof, out);
     }
     if (opts.gableWall !== false) {
-      const A = P(f, aWall, b0, y),
-        B = P(f, aWall, b1, y),
-        Cc = P(f, aWall, bm, ridgeY);
-      walls.tri(A, B, Cc, st.wall);
-      walls.tri(A, Cc, B, st.wall);
+      const foot = gableFoot(opts.dormer ? [] : c.corners, f, aWall, b0, b1);
+      const base = foot.map(([x, z]) => [x, y, z]);
+      const A = base[0],
+        B = base[base.length - 1];
       const cx = (A[0] + B[0]) / 2,
         cz = (A[2] + B[2]) / 2;
-      c.info.gables.push({ x: cx, z: cz, y, rise, half: halfW, ux: f.bx, uz: f.bz, nx: out[0], nz: out[2], dormer: !!opts.dormer });
+      const top = [cx, ridgeY, cz];
+      for (let i = 0; i + 1 < base.length; i++) {
+        walls.tri(base[i], base[i + 1], top, st.wall);
+        walls.tri(base[i], top, base[i + 1], st.wall);
+      }
+      const width = Math.hypot(B[0] - A[0], B[2] - A[2]);
+      const ux = (B[0] - A[0]) / width,
+        uz = (B[2] - A[2]) / width;
+      const turn = uz * out[0] - ux * out[2] > 0 ? 1 : -1;
+      c.info.gables.push({ x: cx, z: cz, y, rise, half: halfW, ux, uz, nx: uz * turn, nz: -ux * turn, dormer: !!opts.dormer });
     }
   }
   c.info.ridgeY = Math.max(c.info.ridgeY, ridgeY + T);
@@ -436,7 +473,7 @@ export function gableSection(
   st: RoofStyle,
 ): void {
   const snowT = snowDepth(st.pitch);
-  pitched({ roof: roofB, walls: wallsB, st, info, snowT }, f, a0, a1, b0, b1, y, rise, ["gable", "gable"], { bare: st.bare });
+  pitched({ roof: roofB, walls: wallsB, st, info, snowT, corners: [] }, f, a0, a1, b0, b1, y, rise, ["gable", "gable"], { bare: st.bare });
 }
 
 function skillion(c: Ctx, f: Frame, a0: number, a1: number, b0: number, b1: number, y: number, rise: number, highAtB0: boolean, topClamp = Infinity): void {
@@ -623,7 +660,7 @@ export function buildRoof(roofB: Builder, wallsB: Builder, pts: Pt[], y: number,
   const info: RoofInfo = { eaves: [], chimneys: [], gables: [], ridgeY: y };
   const tan = Math.tan((Math.max(0, Math.min(60, st.pitch)) * Math.PI) / 180);
   const snowT = snowDepth(st.pitch);
-  const c: Ctx = { roof: roofB, walls: wallsB, st, info, snowT };
+  const c: Ctx = { roof: roofB, walls: wallsB, st, info, snowT, corners: pts };
   const sp = simplify(pts);
   if (st.shape === "flat" || st.pitch < 3) {
     flatRoof(c, sp.length >= 3 ? sp : pts, y);

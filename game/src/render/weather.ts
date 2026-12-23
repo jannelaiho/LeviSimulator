@@ -113,6 +113,8 @@ let evStorm = 0;
 let seenT = 0;
 let debugMounted = false;
 
+export const snowVisibility = (snow: number): number => 1 - 0.9 * snow ** 1.2;
+
 export function weatherFrame(s: SimState, dt: number, serverNow: number, active: boolean, live?: (kind: "aurora" | "storm") => boolean): void {
   const now = Math.abs(serverNow - Date.now()) < 6 * 3600_000 ? serverNow : Date.now();
   const w = weatherAt(now + weather.offsetMs);
@@ -158,7 +160,7 @@ export function weatherFrame(s: SimState, dt: number, serverNow: number, active:
   const hour = (s.time % 1440) / 60;
   const clear = (1 - weather.cloud) * (1 - weather.cloud);
   weather.aurora = weather.activity * clear * nightNow(hour) ** 2;
-  weather.visibility = 1 - 0.9 * Math.pow(weather.snow, 1.2);
+  weather.visibility = snowVisibility(weather.snow);
   const tier = quality.tier;
   weather.maxFlakes = FLAKES[tier];
   weather.detail = tier === "low" ? 0 : 1;

@@ -73,6 +73,20 @@ creator: look.mjs does it. Needs a built `dist` served on a free port. For a qui
 the ski rental the slope pushes the camera up, so the picture is mostly ground. Snowfall in motion is several pictures of one run:
 `--seed 1 --settle 0 --weather heavysnow --do frames:6 --shot a --do frames:6 --shot b`.
 
+**Only the sky, in seconds: `sky.mjs`.** For work on clouds, moon, stars, northern lights, dusk or smoke, the game's own sky and render
+passes over a few boxes and chimneys, without a build or a server, in Painted and Comic strip side by side (`sheet.png`):
+
+```sh
+node tests/e2e/sky.mjs /tmp/sky --shot "h=22&activity=1&yaw=-0.9&pitch=0.45" --shot "h=12&cloud=0.6&snow=0.7" --shot "h=19&aim=moon&pitch=0"
+node tests/e2e/sky.mjs /tmp/sky --shot "h=22&activity=1&yaw=-0.9&pitch=0.45" --shot "h=22&activity=1&yaw=-0.9&pitch=0.45&t=5"   # 5 s later
+```
+
+A `--shot` takes `h` (hour), `date=YYYY-MM-DD` (default 2026-12-23), `cloud`, `snow`, `activity` (northern lights, 0 to 1), `event` (the
+village's lights happening), `wind`, `yaw`, `pitch` (radians), `fov`, `gfx=low|medium|high`, `aim=moon` (then `yaw` and `pitch` are counted
+from the moon) and `t`, the seconds that pass before the picture. A shot that differs from the one before in anything but `t` is given time
+to settle first, so give the shots of a movement one after another. `--style` (repeatable) and `--size` (default 640x360) as usual. It
+shows no falling snow, land or people: use `look.mjs` for those, and `look-pairs.mjs` before the review all the same.
+
 **Out of your own eyes** (on foot, on skis, in a lift): `look.mjs` sets `L.rig.autoFollow = false`, which the game reads as "something else has the
 camera", so the view never comes on until a step sets it back. Then one scroll in at the closest zoom, after a rest, turns it on:
 
@@ -160,7 +174,8 @@ tree itself, so nothing has to be built first.
 sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@hour=23&from=0,2,2&to=0,2,-7" --gfx high,low --style kunta
 ```
 
-- `--room` repeats. It takes a venue id, `airport`, `cabin`, or any name with a kind (`"party@kind=cabin"`). After `@`: `from` and `to`
+- `--room` repeats. It takes a venue id, `airport`, `cabin`, or any name with a kind (`"party@kind=cabin"`). A made-up id with `kind=club` draws one of the real
+  club layouts (disco, techno or lodge, picked from the name). After `@`: `from` and `to`
   (camera and the point it looks at, room metres), `fov`, `hour` (21), `t` (seconds into the animations), `bar` (music bar, moves the club lights),
   `steam` (sauna steam, 0 to 1; put `from` in the sauna room, as the haze is only drawn from inside it).
   Without a camera it looks in from the door. The JSON line of a picture lists the rooms' extents and the lamps, to place one.

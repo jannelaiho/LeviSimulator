@@ -32,8 +32,9 @@ Merge only when all of these hold:
    `test:pr` record, which also checks formatting (tools/comment-only-delta.sh checks it mechanically; a `/* */` over several
    lines, a trailing comment, a directive such as `@ts-ignore` or a line inside a template literal does not count). Any other patch change needs a delta review. A pull request made only of documents and
    agent rules (`*.md`, `.claude/skills/`, `docs/`) needs none.
-   A blocking finding must have a follow-up review of its fix; unrelated non-blocking findings do not hold
-   the merge unless the owner asked for them to be fixed.
+   A blocking finding must have a follow-up review of its fix; a non-blocking fault that the
+   change itself causes is fixed before the merge too ("Fix the change's own faults before merging" in
+   docs/agent-pull-requests.md). Unrelated non-blocking findings do not hold the merge.
 2. **Authorship:**
 
    ```sh

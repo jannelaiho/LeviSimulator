@@ -49,7 +49,6 @@ const rig = (shoo) => {
     bodies: c.bodies,
     bubbles: { say: (t) => said.push(t) },
     rideDeer: shoo ? herd : { anyNear: () => false, makeWay: () => false },
-    inSight: () => false,
   };
   const bus = new BusLine({ world, npcs, net: null, getState: () => state, toast() {}, tour: null });
   bus.clock = () => T;
@@ -116,6 +115,25 @@ for (const [name, blocker, lat] of [
     `the bus stays on its timetable past ${name} (${r.late} late of ${r.tries}, worst ${r.worst.toFixed(1)} m, touched ${r.touched})`,
   );
   ok(said.includes("*honk*") && said.length <= r.tries * 4, `after sounding its horn, not all the time (${said.length} times)`);
+}
+
+{
+  const { herd, deer } = rig(true);
+  const c = { dt: DT, px: 1e6, pz: 1e6, bodies: [], obstacles: [] };
+  Object.assign(deer, { active: true, x: 1, z: -20, t: 1e9, blocker: true, bx: 1, bz: -20, blockT: 1e9 });
+  let out = 0;
+  for (let t = 0; t < 10; t += DT) {
+    herd.makeWay(0, 0, 0, -1, 40, 3.3);
+    herd.stepDeer(c, deer);
+    if (t > 3 && Math.abs(deer.x) < 3.3) out++;
+  }
+  ok(out === 0, "a reindeer that blocks the road waits beside it as long as the bus comes");
+  for (let t = 0; t < 20; t += DT) herd.stepDeer(c, deer);
+  ok(Math.hypot(deer.x - 1, deer.z + 20) < 1.5, "and goes back when it has passed");
+  herd.makeWay(0, 0, 0, -1, 40, 3.3);
+  herd.take(deer);
+  herd.release(deer, 1, -20, 0, 0, 5);
+  ok(!(deer.asideWait > 0), "one that was ridden meanwhile bolts at once");
 }
 
 {

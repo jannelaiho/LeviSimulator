@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { World } from "../types";
-import { LOD, unseen, type Body, type Ctx } from "./common";
+import { LOD, type Body, type Ctx } from "./common";
 import { SnowPuffs } from "../fx/snowPuff";
 import { Brawl, type AttackKind, type AttackResult, type PlayerHit } from "./fight";
 import { playFx } from "./fightfx";
@@ -477,9 +477,6 @@ export class NpcSystem {
   }
   deerKill(b: Body, fx: number, fz: number): boolean {
     return this.deer.owns(b) && this.deer.kill(b, fx, fz, this.time);
-  }
-  inSight(x: number, y: number, z: number): boolean {
-    return !unseen(this.ctx, x, y, z);
   }
   get rideDeer(): Reindeer {
     return this.deer;

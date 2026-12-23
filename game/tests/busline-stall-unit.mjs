@@ -45,7 +45,6 @@ const npcs = {
   bodies: [],
   bubbles: { say() {} },
   rideDeer: { anyNear: () => false, makeWay: () => false },
-  inSight: () => false,
 };
 const s = {
   player: { x: 1e6, y: 0, z: 1e6, yaw: 0, vx: 0, vy: 0, vz: 0, speed: 0, mode: "walk", grounded: true },
@@ -247,49 +246,86 @@ if (found) {
 }
 
 {
-  const away = { ...s, player: { ...s.player, x: 1e6, z: 1e6 } };
-  const late = (over = {}) => {
-    const view = new BusLine({
-      world,
-      npcs: { ...npcs, traffic: { ...npcs.traffic, props: [] }, ...over },
-      net: null,
-      getState: () => away,
-      toast() {},
-      tour: null,
-    });
+  const player = (p, over = {}) => ({ ...s, player: { ...s.player, x: p.x, z: p.z }, ...over });
+  const away = player({ x: 1e6, z: 1e6 });
+  const along = (at) => {
+    pathAt(L.pts, L.cum, ((at % L.total) + L.total) % L.total, o);
+    return { x: o[0], z: o[1] };
+  };
+  const beside = (at) => {
+    const p = along(at);
+    return { x: p.x - o[3] * 9, z: p.z + o[2] * 9 };
+  };
+  const late = (metres = 600, others = []) => {
+    const net = { selfId: 1, client: { isOnline: false }, remotes: { list: others, map: new Map() } };
+    const view = new BusLine({ world, npcs: { ...npcs, traffic: { ...npcs.traffic, props: [] } }, net, getState: () => away, toast() {}, tour: null });
     view.clock = () => T;
     view.update(1 / 60, away);
     const c = view.coaches[0];
-    c.s -= 600;
+    const target = c.s;
+    c.s -= metres;
     c.onTime = false;
     view.pose(c);
-    const from = { s: c.s, x: c.x, z: c.z };
-    pathAt(L.pts, L.cum, (c.s + 600) % L.total, o);
-    return { view, c, from, to: { x: o[0], z: o[1] } };
+    return { view, c, from: c.s, target };
   };
-  const moved = ({ view, c, from }, st = away) => {
-    T += 1 / 60;
-    view.update(1 / 60, st);
-    return c.s - from.s > 100;
+  const step = ({ view }, st, dt = 1 / 60) => {
+    T += dt;
+    view.update(dt, st);
   };
-  const at = (p) => ({ ...away, player: { ...away.player, x: p.x + 60, z: p.z } });
-  const looking = (p) => ({ inSight: (x, _y, z) => Math.hypot(x - p.x, z - p.z) < 30 });
+  const jumped = (q, st = away) => {
+    const before = q.c.s;
+    step(q, st);
+    return q.c.s - before;
+  };
 
-  ok(moved(late()), "a late coach nobody sees goes back to its timetable");
+  ok(jumped(late()) > 590, "a late coach nobody is near goes back to its timetable");
   let q = late();
-  ok(!moved(q, at(q.from)), "one beside the player does not vanish");
+  ok(jumped(q, player(beside(q.from + 100))) < 1, "one near the player does not vanish");
   q = late();
-  ok(!moved(q, at(q.to)), "nor does it appear beside the player");
+  const gain = jumped(q, player(beside(q.target)));
+  ok(gain > 100 && gain < 400, `nor does it appear beside the player: it lands short of them (${gain.toFixed(0)} of 600 m)`);
   q = late();
-  q.view.o.npcs = { ...q.view.o.npcs, ...looking(q.from) };
-  ok(!moved(q), "one in view from afar does not vanish");
+  ok(jumped(q, player(beside(q.target), { interior: { id: "x" } })) > 590, "a player indoors does not hold it back");
+  q = late(600, [{ id: 2, cur: null }]);
+  q.view.o.net.remotes.list[0].cur = { ...along(q.from + 300), interior: "", mode: "walk", vcol: 0 };
+  const short = jumped(q);
+  ok(short > 250 && short < 295, `it stops short of a friend in its lane (${short.toFixed(0)} m on)`);
+
   q = late();
-  q.view.o.npcs = { ...q.view.o.npcs, ...looking(q.to) };
-  ok(!moved(q), "nor does it appear in view");
+  q.c.blockedT = 60;
+  const near = player(beside(q.from + 20));
+  ok(jumped(q, near) < 1, "a held-up coach stays where the player sees it");
+  q.c.blockedT = 91;
+  ok(jumped(q, near) > 500, "until it has stood there for a minute and a half");
+
   q = late();
-  q.c.s -= 700;
-  q.view.pose(q.c);
-  ok(moved(q, at(q.to)), "a very late one also returns close by, once the player looks away");
+  q.view.ride = { ci: 0, seat: 0, want: false, slept: false, lastDoor: -1, bx: 0, bz: 0, t: 0 };
+  ok(jumped(q, player(along(q.from))) < 1, "a passenger's coach does not jump");
+  step(q, player(along(q.from)), 5);
+  ok(q.c.s - q.from < 20, "not even when their page stalls for some seconds");
+
+  let served = 0,
+    tries = 0,
+    leap = 0;
+  for (const metres of [450, 700, 1500])
+    for (const st of L.stops) {
+      q = late(metres);
+      q.c.s = Math.floor(q.c.s / L.total) * L.total + st.s - 300;
+      if (q.c.s > q.target - 400) q.c.s -= L.total;
+      const at = player({ x: st.wx, z: st.wz });
+      const j = L.stops.indexOf(st);
+      let open = false;
+      tries++;
+      for (let t = 0; t < 1400 && !open; t += 0.1) {
+        const before = q.c.s;
+        step(q, at, 0.1);
+        if (q.c.s - before > 5) leap = Math.max(leap, Math.hypot(q.c.x - st.wx, q.c.z - st.wz) < 200 ? 1 : 0);
+        open = q.c.door === j;
+      }
+      if (open) served++;
+    }
+  ok(served === tries, `a late coach still opens its doors where the player waits (${served} of ${tries})`);
+  ok(!leap, "and drives up to the stop instead of appearing there");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

@@ -250,6 +250,7 @@ export class Reindeer {
       d.active = true;
       d.dead = false;
       d.spookT = 0;
+      d.asideT = d.asideWait = 0;
       d.herd = herd;
       d.x = cx + r.range(-7, 7);
       d.z = cz + r.range(-7, 7);
@@ -712,6 +713,7 @@ export class Reindeer {
     d.crash = null;
     d.fight = null;
     d.spookT = spook;
+    d.asideT = d.asideWait = 0;
     if (!Number.isFinite(this.herdX[d.herd]) || !Number.isFinite(this.herdZ[d.herd])) {
       this.herdX[d.herd] = x;
       this.herdZ[d.herd] = z;

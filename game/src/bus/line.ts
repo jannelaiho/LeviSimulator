@@ -94,8 +94,10 @@ const SEATS = 14;
 const SEAT_SNAP = 25;
 const GAP = 1;
 const LATE_M = 400;
-const VERY_LATE_M = 1200;
-const NEAR_M = 150;
+const STUCK_S = 90;
+const NEAR_M = 250;
+const MIN_JUMP_M = 100;
+const SHORT_GAP_S = 30;
 const DEER_LOOK_M = 96;
 const DEER_STEP_M = 8;
 const DEER_SIDE_M = 2;
@@ -330,11 +332,13 @@ export class BusLine {
     // the shared clock, not capped frame time: a stalled tab must not fall behind the timetable other clients use
     const now = this.clock();
     let el = 0,
-      jump = false;
+      jump = false,
+      short = false;
     if (dt > 0) {
       const d = this.lastClock < 0 ? dt : now - this.lastClock;
       this.lastClock = now;
       jump = Math.abs(d) > GAP;
+      short = Math.abs(d) < SHORT_GAP_S;
       el = clamp(d, 0, GAP);
     }
     for (let i = 0; i < this.coaches.length; i++) {
@@ -350,7 +354,8 @@ export class BusLine {
         c.onTime = true;
       }
       const prop = c.prop;
-      if (jump || (Math.abs(target - c.s) > LATE_M && !this.watched(c, i, target, s))) this.skip(c, target, r.v, s);
+      const to = jump && (c.onTime || !short) ? this.clearTo(c.s, target, s) : jump || target - c.s > LATE_M ? this.landing(c, target, s) : c.s;
+      if (to !== c.s || (jump && c.onTime)) this.skip(c, target, to, r.v);
       else if (el > 0) {
         if (prop.active && prop.v === 0 && c.v > 1.2) {
           c.hit = 4;
@@ -425,20 +430,23 @@ export class BusLine {
     }
   }
 
-  private watched(c: Coach, i: number, target: number, s: SimState): boolean {
-    if (s.interior || target <= c.s) return false;
-    const veryLate = target - c.s >= VERY_LATE_M;
-    if (this.ride?.ci === i) return !veryLate;
-    const near = veryLate ? 0 : NEAR_M;
-    if (this.seen(c.x, c.y, c.z, near, s)) return true;
-    this.at(this.clearTo(c.s, target, s));
-    const x = o4[0],
-      z = o4[1];
-    return this.seen(x, this.o.world.heightAt(x, z), z, near, s);
+  /**
+   * Where a late coach may jump to: never near the player and never past them, so it still serves their stop.
+   * Goes by where the player stands, not by where they look: friends at one stop must get the same bus.
+   */
+  private landing(c: Coach, target: number, s: SimState): number {
+    if (target <= c.s) return c.s;
+    if (s.interior) return this.clearTo(c.s, target, s);
+    if (this.nearPlayer(c.s, s)) return c.blockedT > STUCK_S && !this.nearPlayer(target, s) ? this.clearTo(c.s, target, s) : c.s;
+    let to = c.s;
+    while (to < target && !this.nearPlayer(to + 4, s)) to += 4;
+    to = this.clearTo(c.s, Math.min(to, target), s);
+    return to < target && to - c.s < MIN_JUMP_M ? c.s : to;
   }
 
-  private seen(x: number, y: number, z: number, near: number, s: SimState): boolean {
-    return Math.hypot(s.player.x - x, s.player.z - z) < near || this.o.npcs.inSight(x, y, z);
+  private nearPlayer(at: number, s: SimState): boolean {
+    this.at(at);
+    return Math.hypot(s.player.x - o4[0], s.player.z - o4[1]) < NEAR_M;
   }
 
   /** How far along its route the coach can be moved before it would land on a player. */
@@ -447,25 +455,20 @@ export class BusLine {
       nose = this.box[1] + 2.5;
     const p = s.player;
     const me = !this.ride && !s.interior && p.mode !== "inside" && p.mode !== "lift" && !p.perch;
+    const others = this.o.net?.remotes.list;
     for (let q = from + nose; q < target + nose; q += 2) {
       this.at(q);
       let hit = me && Math.hypot(p.x - o4[0], p.z - o4[1]) < hw;
-      if (!hit)
-        for (const rp of this.o.net?.remotes.map.values() ?? []) {
-          const o = rp.cur;
-          if (!o || o.interior) continue;
-          if (aboardBus(o)) continue;
-          if (Math.hypot(o.x - o4[0], o.z - o4[1]) < hw) {
-            hit = true;
-            break;
-          }
-        }
+      for (let i = 0; others && !hit && i < others.length; i++) {
+        const o = others[i].cur;
+        if (o && !o.interior && !aboardBus(o)) hit = Math.hypot(o.x - o4[0], o.z - o4[1]) < hw;
+      }
       if (hit) return Math.max(from, q - nose);
     }
     return target;
   }
 
-  private skip(c: Coach, target: number, v: number, s: SimState): void {
+  private skip(c: Coach, target: number, to: number, v: number): void {
     const from = c.s;
     c.skipped = -1;
     c.hit = 0;
@@ -485,7 +488,6 @@ export class BusLine {
       c.onTime = true;
       return;
     }
-    const to = this.clearTo(from, target, s);
     c.s = to;
     c.v = to === target ? v : 0;
     c.onTime = to === target;

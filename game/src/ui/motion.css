@@ -1,0 +1,136 @@
+/*
+ * How panels come and go. Each comes from the place that called it, like a blind drawn from there: no zooming and no
+ * floating in. Leaving is quicker than coming, and nothing waits for either (ui/shown.ts). A browser that cannot do it
+ * shows them at once, and so does Calmer motion.
+ */
+html:not(.calm) {
+  --come: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --go: cubic-bezier(0.5, 0, 0.9, 0.6);
+  /* a plate's brush ends and pen lines lie this far outside it */
+  --edge: -24px;
+  /* the phone hangs in the middle of the window, so below the edge is further off in a tall one */
+  --pocket: max(112%, calc(56% + 50vh));
+
+  .ph {
+    translate: 0 var(--pocket);
+    rotate: 5deg;
+    transform-origin: 80% 100%;
+    transition:
+      translate 0.15s var(--go),
+      rotate 0.15s var(--go),
+      display 0.15s allow-discrete;
+  }
+  .ph.show {
+    translate: 0 0;
+    rotate: 0deg;
+    transition:
+      translate 0.24s var(--come),
+      rotate 0.24s var(--come);
+    @starting-style {
+      translate: 0 var(--pocket);
+      rotate: 5deg;
+    }
+  }
+
+  .overlay.map2 {
+    clip-path: inset(var(--map-from, 40%));
+    transition:
+      clip-path 0.14s var(--go),
+      display 0.14s allow-discrete;
+  }
+  .overlay.map2.show {
+    clip-path: inset(0);
+    transition: clip-path 0.22s var(--come);
+    @starting-style {
+      clip-path: inset(var(--map-from, 40%));
+    }
+  }
+
+  .gm,
+  .overlay.help .card,
+  .ev-panel:not(.ev-mirror),
+  .snd-panel,
+  .map2-legend {
+    --shut: inset(var(--edge) var(--edge) 100%);
+    --from: var(--edge);
+    clip-path: var(--shut);
+    transition:
+      clip-path 0.12s var(--go),
+      display 0.12s allow-discrete;
+  }
+  .snd-panel,
+  .map2-legend {
+    --shut: inset(100% var(--edge) var(--edge));
+    --from: calc(100% - var(--edge));
+  }
+  .gm.show,
+  .overlay.help.show .card,
+  .ev-panel.show:not(.ev-mirror),
+  .snd-panel.show,
+  .map2-legend.show {
+    clip-path: inset(var(--edge));
+    transition: none;
+    animation: unroll 0.18s var(--come);
+  }
+  .overlay.help:not(.show) {
+    background-color: transparent;
+  }
+  .overlay.help {
+    transition:
+      background-color 0.12s,
+      display 0.12s allow-discrete;
+  }
+  .overlay.help.show {
+    @starting-style {
+      background-color: transparent;
+    }
+  }
+
+  .map2-card {
+    translate: 0 calc(100% + 24px);
+    transition:
+      translate 0.12s var(--go),
+      display 0.12s allow-discrete;
+  }
+  .map2-card.show {
+    translate: 0 0;
+    transition: translate 0.18s var(--come);
+    @starting-style {
+      translate: 0 calc(100% + 24px);
+    }
+  }
+
+  .pop-card {
+    translate: 0 calc(-100% - 40px);
+    transition:
+      translate 0.15s var(--go),
+      opacity 0s 0.15s;
+  }
+  .pop-card.show {
+    translate: 0 0;
+    transition: translate 0.24s var(--come);
+  }
+}
+
+/*
+ * A mask, because what a clip-path hides cannot be pressed yet. Only while it opens: Safari paints nothing outside a
+ * masked box, and the brush ends and pen lines are there.
+ */
+@keyframes unroll {
+  from {
+    mask: linear-gradient(#000 0 0) var(--edge) var(--from) / calc(100% - 2 * var(--edge)) 0 no-repeat no-clip;
+  }
+  to {
+    mask: linear-gradient(#000 0 0) var(--edge) var(--from) / calc(100% - 2 * var(--edge)) calc(100% - 2 * var(--edge)) no-repeat no-clip;
+  }
+}
+
+/* what you press gives way under the finger */
+:is(.btn, .map-btn, .gm button, .map2-ctl button, .map2-keybtn, .map2-card button, .map-todo .q button, .pop-card button, .ph-btn, .ph-row):active:not(
+  :disabled
+) {
+  translate: 0 1px;
+}
+.ph-app:active i {
+  scale: 0.93;
+}

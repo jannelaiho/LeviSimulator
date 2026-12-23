@@ -81,10 +81,13 @@ const next = (g, me, { friends = [], hidden = () => true, heardAt = () => false 
   g.d.taken.push(home.id);
   ok(!next(g, far), "a village car waits until its own place is near enough for the room to hear of it");
   ok(!next(g, { x: home.x + 60, z: home.z }), "a village car does not appear at its own place in my sight");
-  ok(!next(g, nearHome, { friends: [player(home.x + 200, home.z)] }), "nor in a friend's sight");
+  ok(!next(g, nearHome, { friends: [player(home.x + 380, home.z)] }), "nor in a friend's sight");
   ok(!next(g, nearHome, { friends: [player(0, 0, "v28")] }), "a friend indoors may have just left the village car there");
   ok(!next(g, nearHome, { friends: [{ cur: null }] }), "and so may one whose place is not known yet");
   ok(!next(g, nearHome, { heardAt: (x) => x === home.x }), "it waits while a car I only heard of stands in its place");
+  const beside = M.makeVehicle(g.s, "car", home.x + 2.7, home.z, 0, "#ffffff", flat);
+  ok(next(g, nearHome), "a car in the next bay is not in the way");
+  g.d.vehicles.splice(g.d.vehicles.indexOf(beside), 1);
   const other = M.makeVehicle(g.s, "car", home.x, home.z, 0, "#ffffff", flat);
   ok(!next(g, nearHome), "it waits while another car stands in its place");
   g.d.vehicles.splice(g.d.vehicles.indexOf(other), 1);

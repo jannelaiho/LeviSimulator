@@ -9,10 +9,12 @@ const PATH_M = 6;
 const WALL_M = 1.2;
 const PARKING_M = 10;
 const NEAR_M = 120;
-/** as far as a friend is shown a left car; which way they look is not known */
+/** which way friends look is not known: a left car is shown them this far, a village car from anywhere */
 const FRIEND_M = 220;
+const FRIEND_SHARED_M = 400;
 const HOME_M = 1;
-const BAY_FREE_M = 5;
+/** the next bay is 2.7 m away */
+const BAY_FREE_M = 2.3;
 
 export interface StrayPlace {
   carRoadEdge(x: number, z: number): number;
@@ -41,7 +43,7 @@ export function outOfPlace(v: Pick<VehicleState, "x" | "z" | "yaw" | "kind">, ho
 
 /** `shared`: a car that anybody's game may move, so one who is indoors, or not placed yet, may have just left it there. */
 export function friendMaySee(players: HeardPlayers, x: number, z: number, shared: boolean): boolean {
-  for (const id of players.keys()) if (shared ? !senderAway(players, id, x, z, FRIEND_M) : senderNear(players, id, x, z, FRIEND_M)) return true;
+  for (const id of players.keys()) if (shared ? !senderAway(players, id, x, z, FRIEND_SHARED_M) : senderNear(players, id, x, z, FRIEND_M)) return true;
   return false;
 }
 

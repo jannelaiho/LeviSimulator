@@ -1,5 +1,5 @@
 // The Worker's own objects in Node: a database in memory, the production limits, and a clock that the test moves.
-import { build } from "esbuild";
+import { build } from "./build.mjs";
 import { DatabaseSync } from "node:sqlite";
 
 export async function loadWorker(contents) {

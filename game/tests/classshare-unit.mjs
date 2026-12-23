@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
 const out = await build({
@@ -12,7 +12,6 @@ const out = await build({
   platform: "node",
   write: false,
   logLevel: "silent",
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
 });
 installBrowserStubs();
 document.documentElement = { classList: { add: noop } };

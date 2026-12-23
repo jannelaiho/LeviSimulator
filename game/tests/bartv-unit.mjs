@@ -1,5 +1,5 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 installBrowserStubs();
 const out = await build({

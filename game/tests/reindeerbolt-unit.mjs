@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { buildWorld, bundleWorld, ROOT } from "./helpers/world.mjs";
 
@@ -29,7 +29,6 @@ export { Vector3 } from "three";
   bundle: true,
   format: "esm",
   platform: "node",
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
   define: { "import.meta.env": '{"DEV":false}' },

@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 
@@ -19,7 +19,6 @@ const out = await build({
   bundle: true,
   format: "esm",
   platform: "node",
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
   define: { "import.meta.env": '{"DEV":false}' },

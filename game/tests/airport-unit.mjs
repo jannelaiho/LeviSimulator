@@ -1,5 +1,5 @@
 import { installStorageStub } from "./helpers/browser.mjs";
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 installStorageStub();
 const kept = new Map();

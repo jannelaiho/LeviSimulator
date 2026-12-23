@@ -1,5 +1,5 @@
 // Reputation that lasts the holiday (src/sim/rep.ts): strikes build, fade by the day, and old saves load.
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {

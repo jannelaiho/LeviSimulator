@@ -1,4 +1,4 @@
-import { parseDebugDate, realNewYear, seasonAt, type Season } from "./calendar";
+import { newYearNear, parseDebugDate, seasonAt, type Season } from "./calendar";
 import { sunDay } from "./sunDay";
 
 let offsetMs = 0;
@@ -86,8 +86,17 @@ function urlDate(wallMs: number): void {
 export function seasonWallMs(): number {
   return lastWall + offsetMs;
 }
-export function isRealNewYear(): boolean {
-  return !neutral && realNewYear(lastWall + offsetMs);
+let nearMinute = Number.NaN;
+let nearAt: number | null = null;
+/** Real minutes until the year changes in Finland, below zero after it; null except from ten minutes before to twenty after. */
+export function toRealNewYear(): number | null {
+  const ms = seasonWallMs();
+  const minute = Math.floor(ms / 60_000);
+  if (minute !== nearMinute) {
+    nearMinute = minute;
+    nearAt = newYearNear(ms);
+  }
+  return neutral || nearAt === null ? null : (nearAt - ms) / 60_000;
 }
 export function onSeasonChange(fn: (s: Season, prev: Season) => void): void {
   listeners.push(fn);

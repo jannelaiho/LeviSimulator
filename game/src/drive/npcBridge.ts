@@ -1,4 +1,6 @@
 import type { NpcSystem } from "../npc";
+import type { Gait } from "../npc/anim";
+import type { Look } from "../npc/rig";
 import type { VehicleKind } from "../sim/driveTypes";
 import type { NpcTrafficCar, SolidCar } from "../npc/vehicles";
 
@@ -11,6 +13,8 @@ export interface NpcBody {
   h: number;
   kind?: string;
   role?: string | null;
+  gait?: Gait;
+  look?: Look;
 }
 
 const POLICE_VAN = 6;

@@ -1,7 +1,11 @@
 import { build } from "./helpers/build.mjs";
 
 const out = await build({
-  stdin: { contents: `export { Hud } from "./src/ui/hud.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },
+  stdin: {
+    contents: `export { Hud } from "./src/ui/hud.ts"; export { promptHtml } from "./src/ui/promptHtml.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "node",
@@ -12,7 +16,7 @@ const out = await build({
 });
 const { installBrowserStubs } = await import("./helpers/browser.mjs");
 installBrowserStubs();
-const { Hud } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { Hud, promptHtml } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -140,5 +144,16 @@ wheelOpen = false;
 Object.assign(hud.prompt, { _h: said, textContent: said });
 hud.hideEcho();
 ok(!classes.has("echo"), "and it comes back when the wheel closes");
+
+wheelOpen = true;
+const beer = "Beer (big one), to go. Q: sip · hold Q: throw it. Take-away terrace culture!";
+const onPrompt = promptHtml(beer, true);
+Object.assign(hud.prompt, { _h: onPrompt, textContent: onPrompt.replace(/<[^>]*>/g, "") });
+hud.cur = { e, t: { text: beer, kind: "good" }, at: 0, outT: 0 };
+hud.hideEcho();
+ok(hud.prompt.textContent.startsWith("Beer big one,") && classes.has("echo"), "an answer with brackets, which the wheel's line leaves out, is not said twice");
+hud.cur = { e, t: { text: "Beer (small one), to go.", kind: "good" }, at: 0, outT: 0 };
+hud.hideEcho();
+ok(!classes.has("echo"), "another message with brackets stays beside the wheel");
 
 process.exit(failed ? 1 : 0);

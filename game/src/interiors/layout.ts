@@ -916,9 +916,9 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
     l.seats[lower].lauteet = (i + 1) % 3;
     return { upper, lower };
   });
-  onBench(places[0].upper, 0.2, "sauna-goer");
+  onBench(places[0].upper, 0.35, "sauna-goer");
   onBench(places[0].lower, 0.5, "sauna-goer");
-  onBench(places[2].lower, 0.2, BENCH_BUILDER);
+  onBench(places[2].lower, 0.15, BENCH_BUILDER);
   onBench(places[1].upper, 0.45, "sauna-goer");
   const kx = sx0 + 0.6,
     kz = sz1 - 0.7;

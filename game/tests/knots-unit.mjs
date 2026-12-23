@@ -150,16 +150,19 @@ ok(
 ok(M.STILL.some((l) => l.includes("Nine")) && M.BENCH_KNOTS.length === 9, "there are as many spots as the player counts");
 const spots = M.BENCH_KNOTS.map(([x, z]) => [knots.x + x, knots.z + z]);
 const toSpots = (q) => Math.min(...spots.map(([x, z]) => Math.hypot(q.x - x, q.z - z)));
-const sitters = Array.from({ length: 24 }, (_, hour) => {
-  const guests = new M.InteriorLife();
-  guests.setLayout(lay);
-  guests.setHour(hour);
-  return guests.activeSpots.filter((q) => q.act === "sauna");
-});
+const sitters = [1, 2, 3, 4].flatMap((players) =>
+  Array.from({ length: 240 }, (_, i) => {
+    const guests = new M.InteriorLife();
+    guests.players = players;
+    guests.setLayout(lay);
+    guests.setHour(i / 10);
+    return guests.activeSpots.filter((q) => q.act === "sauna");
+  }),
+);
 const isBuilder = (q) => q.role === M.BENCH_BUILDER;
 ok(
   sitters.every((there) => there.filter(isBuilder).length === (there.length ? 1 : 0)),
-  "the bench builder sits there whenever anybody does",
+  "the bench builder sits there whenever anybody does, with one to four players",
 );
 ok(
   sitters.some((there) => !there.length),
@@ -172,7 +175,17 @@ ok(
 ok(Math.max(...sitters.map((there) => there.length)) === 4, "a busy evening still has three other guests");
 ok(M.iconFor(M.ADMIRE) === "eye" && M.iconFor(M.AGAIN) === "eye", "the touch button shows an eye");
 
-const hook = { fresh: () => fresh, talks: () => fresh, label: () => M.ADMIRE, use: () => (fresh = false) };
+let talking = false,
+  uses = 0;
+const hook = {
+  fresh: () => fresh,
+  talks: () => fresh || talking,
+  label: () => M.ADMIRE,
+  use: () => {
+    fresh = false;
+    uses++;
+  },
+};
 let fresh = true;
 const life = {
   playerSeats: new Set(),
@@ -242,6 +255,17 @@ room.focus = null;
 ok(offered(0.4, -3.3) === "npc", "from further off E talks to the builder");
 room.interact(inside);
 ok(!fresh, "and that starts the same talk");
+talking = true;
+uses = 0;
+room.interact(inside);
+ok(uses === 1, "E on him again hurries the talk on");
+talking = false;
+const said = [];
+room.bubbles = { say: (text) => said.push(text) };
+room.rnd = { next: () => 0 };
+room.lastLocal = { y: 0 };
+room.interact(inside);
+ok(uses === 1 && said.length === 1, "and once it is over he says what he usually says");
 
 const home = M.cabinLayout("home1", "Cabin", []);
 const homePoint = home.points.find((p) => p.kind === "knots");

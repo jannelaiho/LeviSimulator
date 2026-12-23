@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/season/newYear.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts"; export { realNewYear } from "./src/season/calendar.ts";`,
+    contents: `export * from "./src/season/newYear.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts"; export { newYearNear } from "./src/season/calendar.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -22,9 +22,9 @@ const sign = (toMid, month = 12, year = 2026) => M.signText(M.signStep(toMid), m
 const inSeconds = (s) => sign(s * M.TIME_SCALE);
 
 ok(Array.from({ length: 10 }, (_, i) => inSeconds(10 - i)).join(" ") === "10 9 8 7 6 5 4 3 2 1", "the last ten numbers are one real second apart");
-ok(inSeconds(10.1) === "NEW YEAR IN 6 MIN" && sign(30) === "NEW YEAR IN 30 MIN", "before them the sign counts minutes of the game clock");
+ok(inSeconds(10.1) === "NEW YEAR IN\n6 MIN" && sign(30) === "NEW YEAR IN\n30 MIN", "before them the sign counts minutes of the game clock");
 ok(
-  sign(0) === "HYVÄÄ UUTTA VUOTTA 2027!" && sign(-1, 1, 2027) === "HYVÄÄ UUTTA VUOTTA 2027!" && sign(31) === "" && sign(-30) === "",
+  sign(0) === "HYVÄÄ UUTTA\nVUOTTA 2027!" && sign(-1, 1, 2027) === "HYVÄÄ UUTTA\nVUOTTA 2027!" && sign(31) === "" && sign(-30) === "",
   "the greeting starts at midnight and names the coming year, in December and in January",
 );
 
@@ -68,12 +68,42 @@ ok(allowed(12, 31, 23, 10) && allowed(1, 1, 0, 10), "nobody is fined for a rocke
 ok(!allowed(12, 31, 17, 10) && !allowed(1, 1, 2, 10) && !allowed(12, 30, 23, 10), "that is one night");
 ok(!allowed(12, 20, 12, 20, "xmas"), "and only in the New Year season");
 
-const helsinki = (iso) => M.realNewYear(Date.parse(`${iso}+02:00`));
+const finnish = (iso) => Date.parse(`${iso}+02:00`);
+const helsinki = (iso) => M.newYearNear(finnish(iso)) !== null;
 ok(
   !helsinki("2026-12-31T22:55:00") && !helsinki("2026-12-31T23:49:59") && helsinki("2026-12-31T23:50:00") && helsinki("2027-01-01T00:19:59"),
   "the real New Year starts at ten to midnight in Finland",
 );
 ok(!helsinki("2027-01-01T00:20:00") && !helsinki("2026-12-30T23:55:00") && !helsinki("2027-01-02T00:05:00"), "and is over at twenty past");
+ok(
+  ["2026-12-31T23:50:00", "2026-12-31T23:59:59.9", "2027-01-01T00:00:00", "2027-01-01T00:19:59"].every(
+    (t) => M.newYearNear(finnish(t)) === finnish("2027-01-01T00:00:00"),
+  ),
+  "all through it the same midnight is counted to",
+);
+const realSign = (min) => M.signText(M.signStep(min * 60 * M.TIME_SCALE, min), 12, 2026);
+ok(
+  realSign(9.5) === "NEW YEAR IN\n10 MIN" &&
+    realSign(0.5) === "NEW YEAR IN\n1 MIN" &&
+    realSign(5 / 60) === "5" &&
+    realSign(-19) === "HYVÄÄ UUTTA\nVUOTTA 2027!",
+  "at the real New Year the sign counts real minutes, then the last ten seconds",
+);
+ok(
+  M.realCrowdSize(10) === 0 && M.realCrowdSize(5) === 30 && M.realCrowdSize(-15) === 30 && M.realCrowdSize(-20) === 0,
+  "the crowd is there for the real midnight",
+);
+const trees = [
+  [130, 205, 0],
+  [100, 180, 0],
+  [130, 230, 0],
+  [120, 195, 0],
+  [80, 200, 0],
+];
+ok(
+  JSON.stringify(M.signViewLast(trees, square, [160, 200])) === JSON.stringify([trees[1], trees[2], trees[4], trees[0], trees[3]]),
+  "trees that hide the sign from the square are the last to be put up",
+);
 
 if (bad) {
   console.error(`SOME FAILED (${bad})`);

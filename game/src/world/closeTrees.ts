@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 const REACH = 24;
-const MOST = 32;
+const MOST = 24;
 const MOVE = 1;
 /** Metres over which one model turns into the other. */
 const FADE = 4;

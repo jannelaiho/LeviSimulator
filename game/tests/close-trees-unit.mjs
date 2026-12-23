@@ -74,7 +74,7 @@ for (const [n, wide, name] of [
     most = Math.max(most, fine.length);
     if (!same(fine, missing(close, spots))) matches = false;
   }
-  ok(matches && most > 0 && most <= 32, `in a ${name} forest every tree the near level leaves out has its finer model, and no other (${most} at most)`);
+  ok(matches && most > 0 && most <= 24, `in a ${name} forest every tree the near level leaves out has its finer model, and no other (${most} at most)`);
 }
 
 {

@@ -1,4 +1,5 @@
 import type { ActionKind } from "../player/actionKind";
+import type { Stow } from "../player/stow";
 
 export interface TouchCtx {
   playing: boolean;
@@ -19,6 +20,7 @@ export interface TouchCtx {
   passenger?: boolean;
   speed?: number;
   skisWorn?: boolean;
+  stow?: Stow | null;
   shotski?: boolean;
   xc?: boolean;
   mg?: string | null;

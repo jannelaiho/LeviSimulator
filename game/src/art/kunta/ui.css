@@ -684,7 +684,7 @@
     outline: 1.5px solid var(--k-line);
     outline-offset: -4px;
   }
-  .tc.arc:is([data-m="foot"], [data-m="ski"], [data-m="seated"], [data-m="lift"]) :is(.b.tc-e .tx, .b.tc-h .cap) {
+  .tc.arc:is([data-m="foot"], [data-m="ski"], [data-m="seated"], [data-m="lift"]) :is(.b.tc-e .tx, .b:is(.tc-h, .tc-s) .cap) {
     border-right: 0;
     border-radius: var(--r);
     background: var(--k-paper);

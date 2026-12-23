@@ -27,6 +27,7 @@ const known = [
   ["Report to Jouni (E)", "Report to Jouni"],
   ["You slot them into the rack. (E at the rack: take them)", "You slot them into the rack. (action button at the rack: take them)"],
   ["Q: sip · hold Q: throw.", "Hands button: sip · Hold the Hands button: throw."],
+  ["Skis put away. Tap C on snow to put them straight on.", "Skis put away. Tap the Skis button on snow to put them straight on."],
   ["C still puts them on", "Skis button still puts them on"],
   ["Press C to put skis on.", "Tap the Skis button to put skis on."],
   ["Hands on shoulders. Space on the kick.", "Hands on shoulders. JUMP button on the kick."],

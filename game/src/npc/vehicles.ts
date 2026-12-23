@@ -310,6 +310,9 @@ const ORANGE_ON = new THREE.Color(4, 1.6, 0.1),
 
 const PASS_M = 0.65;
 const BODY_M = 0.3;
+/** A bus keeps a timetable: people let it by before it has to brake for them. */
+const BUS_PASS_M = 0.95;
+const BUS_NOSE_M = 5;
 /** How far out from the middle of their road, `room` at most, a walker steps for a car: 0 when that would put them in its way. */
 function sideReach(
   v: { x: number; z: number; yaw: number; v: number },
@@ -327,16 +330,18 @@ function sideReach(
 ): number {
   const ax = v.x - px,
     az = v.z - pz;
-  if (Math.abs(ax) > 26 || Math.abs(az) > 26) return 0;
+  if (Math.abs(ax) > 56 || Math.abs(az) > 56) return 0;
+  const bus = foot[1] > BUS_NOSE_M;
+  const pass = bus ? BUS_PASS_M : PASS_M;
   const along = ax * dx + az * dz;
-  const closing = Math.abs(v.v) * 1.6 + 3 + foot[1];
+  const closing = Math.abs(v.v) * (bus ? 3.5 : 1.6) + 3 + foot[1];
   if (Math.abs(along) > closing) return 0;
   const heading = Math.abs(-Math.sin(v.yaw) * dx - Math.cos(v.yaw) * dz);
   if (heading < 0.8) return 0;
   const out = (v.x - x) * nx + (v.z - z) * nz;
-  if (out <= 0 || out - foot[0] - PASS_M >= side) return 0;
+  if (out <= 0 || out - foot[0] - pass >= side) return 0;
   const clears = out + foot[0] + BODY_M <= room;
-  return clears || side >= out ? Math.min(out + foot[0] + PASS_M, room) : 0;
+  return clears || side >= out ? Math.min(out + foot[0] + pass, room) : 0;
 }
 
 export type RoadShut = (x: number, z: number, yaw: number) => boolean;

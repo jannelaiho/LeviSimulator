@@ -245,6 +245,9 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
   check(reach({ x: X + 14, z: Z + 2.7, yaw: along }, 2.55) === 0, "nor one a narrow path leaves no room to get round");
   check(Math.abs(reach({ x: X + 14, z: Z + 1.5, yaw: along }, 2.75) - 2.75) < 0.01, "a car is cleared with a little less room than usual");
   check(Math.abs(reach({ x: X + 14, z: Z + 1.9, yaw: along }, 2.55) - 2.55) < 0.01, "a walker on its far side already steps as far as there is room");
+  const bus = { box: [1.28, 6.5, 6.1], z: Z + 1.5, v: 9 };
+  check(Math.abs(reach({ ...bus, x: X - 15, yaw: along }) - 3.73) < 0.01, "people let a bus by from further off, and with more room");
+  check(reach({ x: X - 15, z: Z + 1.5, yaw: along, v: 9 }) === 0, "not a car");
   const c = ctx({ px: X, pz: Z + 60 });
   p.lastCtx = c;
   const ped = p.adopt(X, Z + 2, Math.atan2(-1, 0), p.peds[0].look);

@@ -1682,7 +1682,7 @@ export function roomSample(): THREE.Group {
   for (const kind of ["solid", "glow", "glass", "shade"] as const) bag.box(0, 0, 0, 1, 1, 1, "#ffffff", kind);
   root.add(bag.build(mats()), flameMesh(1, 1));
   const c = { root, textures: [], materials: [], geos: [] };
-  for (const transparent of [false, true]) plane(c, new THREE.Texture(), 0, 0, 0, 0, 1, 1, { transparent });
+  for (const additive of [false, true]) plane(c, new THREE.Texture(), 0, 0, 0, 0, 1, 1, { additive });
   lamps(root, []);
   root.add(new THREE.HemisphereLight());
   return root;

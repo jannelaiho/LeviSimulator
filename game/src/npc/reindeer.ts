@@ -10,7 +10,7 @@ import { REINDEER_COATS, reindeerCoat } from "./beast/coats";
 import { reindeerTintOf } from "./beast/tints";
 import { antlersOf, deerPose, fallenDeerPose } from "./beast/deer";
 import { newBeastPose } from "./beast/pose";
-import { strideHz } from "./deerGait";
+import { strideRad } from "./deerGait";
 import { carProfile, COM_H, DeerBody, type CarProxy } from "./deerTumble";
 import type { FightState } from "./common";
 import { RoadNet } from "./roads";
@@ -466,7 +466,7 @@ export class Reindeer {
     if (d.fight) {
       d.v = 6;
       d.walking = true;
-      d.phase += 6 * dt * 4.2;
+      d.phase += strideRad(d.v / d.scale) * dt;
       d.graze += ((d.fight.mode === "charge" ? 0.55 : 0) - d.graze) * Math.min(1, dt * 4);
       c.bodies.push(d);
       return;
@@ -536,7 +536,7 @@ export class Reindeer {
     }
     if (d.asideT! > 0) d.asideStuck = (d.x - x0) * d.asideX! + (d.z - z0) * d.asideZ! < 0.2 * d.v * dt ? d.asideStuck! + dt : 0;
     d.y = this.world.heightAt(d.x, d.z);
-    d.phase += strideHz(d.v) * TAU * dt;
+    d.phase += strideRad(d.v / d.scale) * dt;
     d.graze += ((d.walking ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);
     c.bodies.push(d);
   }
@@ -1032,7 +1032,7 @@ export class Reindeer {
     w.collide(P, 0.6 * s);
     if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
     d.y = w.heightAt(d.x, d.z);
-    d.phase += strideHz(d.v) * TAU * dt;
+    d.phase += strideRad(d.v / d.scale) * dt;
     d.graze = Math.max(0, d.graze - dt);
     if (cr.t >= cr.dur) {
       d.crash = null;
@@ -1124,7 +1124,7 @@ export class Reindeer {
       S.setScalar(d.scale);
       M.compose(P, Q, S);
       MOOD.phase = d.phase / TAU;
-      MOOD.v = d.v;
+      MOOD.v = d.v / d.scale;
       MOOD.time = c.time;
       MOOD.seed = d.scale * 40 + d.tint;
       MOOD.graze = d.graze;

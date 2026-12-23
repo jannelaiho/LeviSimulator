@@ -1,16 +1,23 @@
 import type { Animal } from "../forestLife";
 import { coat } from "./coats";
 import type { ForestBeast } from "./forest";
-import { addGait, arch, beat, carry, clamp01, flick, lay, limp, TAU, type Gait } from "./paws";
+import { addGait, arch, covers, beat, carry, clamp01, flick, lay, limp, TAU, type Gait } from "./paws";
 import type { BeastPose } from "./pose";
 
 /** Each hind foot lands in the print of the front one, all four almost on one line. */
-export const TROT: Gait = { lands: [0, 0.5, 0.5, 0], duty: [0.44, 0.44], ahead: [0.42, 0.4], behind: [0.42, 0.46], lift: [0.4, 0.34], free: 0.2 };
-export const PROWL: Gait = { lands: [0.25, 0.75, 0, 0.5], duty: [0.66, 0.66], ahead: [0.5, 0.5], behind: [0.5, 0.52], lift: [0.45, 0.4], free: 0 };
-export const GALLOP: Gait = { lands: [0.43, 0.54, 0, 0.1], duty: [0.23, 0.24], ahead: [0.72, 0.9], behind: [0.66, 0.8], lift: [0.75, 0.6], free: 0.8 };
+export const TROT: Gait = { lands: [0, 0.5, 0.5, 0], duty: [0.33, 0.33], ahead: [0.42, 0.4], behind: [0.42, 0.46], lift: [0.4, 0.34], free: 0.2 };
+export const PROWL: Gait = { lands: [0.25, 0.75, 0, 0.5], duty: [0.6, 0.6], ahead: [0.5, 0.5], behind: [0.5, 0.52], lift: [0.45, 0.4], free: 0 };
+export const GALLOP: Gait = { lands: [0.43, 0.54, 0, 0.1], duty: [0.19, 0.24], ahead: [0.72, 0.9], behind: [0.66, 0.8], lift: [0.75, 0.6], free: 0.8 };
 const GATHERED = 0.9;
 
 export const FOX_COAT = coat("#843f1f", "#b06632", "#e6dfd3", "#b3672f", "#231713", "#15100e", "#c48a2c", "#100e0e");
+
+const running = (v: number): number => clamp01((v - 3.4) / 1);
+const trotting = (v: number): number => clamp01((v - 1.1) / 0.7) * (1 - running(v));
+const LEG_M = 0.3;
+const PROWL_M = LEG_M * covers(PROWL);
+const TROT_M = LEG_M * covers(TROT);
+const GALLOP_M = 0.255 * covers(GALLOP);
 
 export function gallopBack(p: BeastPose, ph: number, k: number): void {
   const f = arch(beat(ph, GATHERED));
@@ -26,8 +33,8 @@ function foxPose(p: BeastPose, a: Animal, time: number): void {
   const s = a.state;
   const moving = clamp01(a.v / 0.7);
   const still = 1 - moving;
-  const run = clamp01((a.v - 3.4) / 1);
-  const trot = clamp01((a.v - 1.1) / 0.7) * (1 - run);
+  const run = running(a.v);
+  const trot = trotting(a.v);
   addGait(p, PROWL, ph, moving * (1 - trot - run));
   addGait(p, TROT, ph, trot);
   addGait(p, GALLOP, ph, run);
@@ -158,6 +165,11 @@ function dive(p: BeastPose, t: number): void {
 export const FOX: ForestBeast = {
   body: "fox",
   pose: foxPose,
+  stride(v) {
+    const run = running(v),
+      trot = trotting(v);
+    return PROWL_M * clamp01(v / 0.7) * (1 - trot - run) + TROT_M * trot + GALLOP_M * run;
+  },
   coat: () => FOX_COAT,
   place(a, at, lean) {
     const s = a.state;

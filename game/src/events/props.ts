@@ -4,6 +4,7 @@ import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagC
 import { BeastBatch } from "../npc/beast/batch";
 import { RED_NOSED_COATS } from "../npc/beast/coats";
 import { deerPose } from "../npc/beast/deer";
+import { DeerTracks } from "../npc/deerTracks";
 import { newBeastPose } from "../npc/beast/pose";
 import { setThinSolids } from "../world/thinSolids";
 import { artMaterial } from "../art/hooks";
@@ -283,6 +284,7 @@ function kicker(len = 7, H = 1.9, W = 4.6): THREE.BufferGeometry {
   ]);
 }
 
+const MAX_DEER = 20;
 const DEER_SIZE = 1.12;
 const BIG_ANTLERS = 0b0011;
 const COW_ANTLERS = 0b1100;
@@ -291,7 +293,9 @@ const MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0 };
 
 export class EventProps {
   readonly group = new THREE.Group();
-  private readonly deer = new BeastBatch("reindeer", 20, "ev-deer");
+  private readonly deer = new BeastBatch("reindeer", MAX_DEER, "ev-deer");
+  private readonly tracks = new DeerTracks(MAX_DEER);
+  private time = 0;
   private readonly deerKey = { mesh: { name: "ev-deer" } };
   private gate: InstBatch["gate"] = null;
   private readonly viewer = new THREE.Vector3();
@@ -374,7 +378,9 @@ export class EventProps {
   setViewer(p: THREE.Vector3): void {
     this.viewer.copy(p);
   }
-  begin(): void {
+  begin(dt: number): void {
+    this.time += dt;
+    this.tracks.begin(dt);
     for (const b of this.all) b.begin();
     this.deer.begin();
   }
@@ -394,13 +400,14 @@ export class EventProps {
     }
   }
 
-  /** `run` 0 stands, about 0.45 walks and 1 gallops. */
-  reindeer(x: number, y: number, z: number, yaw: number, phase: number, run: number, who = 0, graze = 0): boolean {
+  /** It walks, trots or gallops by how far it has moved since the last frame. */
+  reindeer(x: number, y: number, z: number, yaw: number, who = 0, graze = 0): boolean {
     if (this.gate && !this.gate(this.deerKey, x, y, z)) return false;
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, yaw, 0, "YXZ")), _s.setScalar(DEER_SIZE));
-    MOOD.phase = phase / (Math.PI * 2);
-    MOOD.v = run < 0.6 ? run * 3.6 : 2.2 + (run - 0.6) * 20;
-    MOOD.time = phase / 10;
+    const track = this.tracks.at(x, z, DEER_SIZE, who * 0.27);
+    MOOD.phase = track.phase;
+    MOOD.v = track.v;
+    MOOD.time = this.time;
     MOOD.seed = who;
     MOOD.graze = graze;
     const level = BeastBatch.level(Math.hypot(x - this.viewer.x, y - this.viewer.y, z - this.viewer.z));

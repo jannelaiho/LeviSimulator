@@ -79,7 +79,7 @@ export class DeerFigure {
     E.set(lean, yaw, -g.turn * 0.08 * Math.min(1, Math.abs(g.v) / 6), "YXZ");
     M.compose(P, Q.setFromEuler(E), S.setScalar(s));
     MOOD.phase = g.phase;
-    MOOD.v = g.v;
+    MOOD.v = g.v / s;
     MOOD.time = time;
     MOOD.seed = this.tint + s * 40;
     MOOD.graze = ridden ? 0 : g.graze;

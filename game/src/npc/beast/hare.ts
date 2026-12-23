@@ -1,12 +1,12 @@
 import type { Animal } from "../forestLife";
 import { coat } from "./coats";
 import type { ForestBeast } from "./forest";
-import { addGait, arch, beat, carry, clamp01, flick, flight, lay, limp, TAU, type Gait } from "./paws";
+import { addGait, arch, beat, carry, clamp01, covers, flick, flight, lay, limp, TAU, type Gait } from "./paws";
 import type { BeastPose } from "./pose";
 
 /** The front feet land one after the other, then both long hind feet swing past them and land ahead. */
-const HOP: Gait = { lands: [0, 0.07, 0.4, 0.42], duty: [0.27, 0.36], ahead: [0.5, 0.62], behind: [0.55, 0.85], lift: [0.6, 0.55], free: 0.8 };
-const BOLT: Gait = { lands: [0, 0.1, 0.33, 0.37], duty: [0.14, 0.2], ahead: [0.6, 0.92], behind: [0.75, 0.95], lift: [0.8, 0.45], free: 0.95 };
+const HOP: Gait = { lands: [0, 0.07, 0.4, 0.42], duty: [0.15, 0.285], ahead: [0.5, 0.62], behind: [0.55, 0.85], lift: [0.6, 0.55], free: 0.8 };
+const BOLT: Gait = { lands: [0, 0.1, 0.33, 0.37], duty: [0.085, 0.165], ahead: [0.6, 0.92], behind: [0.75, 0.95], lift: [0.8, 0.45], free: 0.95 };
 const COATS = [
   coat("#d3cec6", "#efece6", "#fbfaf7", "#a89a87", "#ece8e0", "#1b1715", "#6a4322", "#8d706a"),
   coat("#c4bcb0", "#e9e5dd", "#faf8f4", "#8f7c66", "#e4ded3", "#1b1715", "#5e3a1d", "#86685f"),
@@ -14,13 +14,19 @@ const COATS = [
 ];
 export const HARE_COATS = COATS;
 
+const going = (v: number): number => clamp01((v - 0.15) / 0.8);
+const running = (v: number): number => clamp01((v - 3) / 1.6);
+const LEG_M = 0.12;
+const HOP_M = LEG_M * covers(HOP);
+const BOLT_M = LEG_M * covers(BOLT);
+
 function harePose(p: BeastPose, a: Animal, time: number): void {
   if (a.state === "dead") return limp(p, a.seed);
   const t = time + a.seed * 40;
   const ph = a.phase / TAU;
-  const moving = clamp01((a.v - 0.15) / 0.8);
+  const moving = going(a.v);
   const still = 1 - moving;
-  const run = clamp01((a.v - 3) / 1.6);
+  const run = running(a.v);
   const hop = moving * (1 - run);
   addGait(p, HOP, ph, hop);
   addGait(p, BOLT, ph, run);
@@ -55,6 +61,7 @@ function harePose(p: BeastPose, a: Animal, time: number): void {
 export const HARE: ForestBeast = {
   body: "hare",
   pose: harePose,
+  stride: (v) => HOP_M * going(v) * (1 - running(v)) + BOLT_M * running(v),
   coat: (a) => COATS[Math.floor(a.seed * 97) % COATS.length],
   place(a, at, lean) {
     if (a.state === "dead") lay(at, lean, 0.06 * a.scale);

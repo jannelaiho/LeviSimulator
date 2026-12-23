@@ -6,6 +6,7 @@ import { hourOfDay } from "../../../../game/src/sim";
 import { driveOf } from "../../../../game/src/sim/vehicle";
 import type { loadWorld } from "../../../../game/src/world";
 import type { NpcSystem } from "../../../../game/src/npc";
+import { strideRad } from "../../../../game/src/npc/deerGait";
 import type { Net } from "../../../../game/src/net";
 import { lodFor, type Body, type Ctx } from "../../../../game/src/npc/common";
 import { makeLook } from "../../../../game/src/npc/look";
@@ -168,7 +169,6 @@ const PAIR_S = [1.55, 3.15, 4.75];
 const PAIR_X = 0.3;
 const TUG_BACK = 1.1;
 /** Radians of a reindeer's step per metre, as the herd in the paddock walks. */
-const DEER_STEPS = 4.2;
 const SHAFT_X = 0.34;
 const SHAFT_Y = 0.8;
 const BACK_X = 0.12;
@@ -892,7 +892,7 @@ export class ToursView {
     if (a && a.phase === "ride" && s.player.mode === "walk") {
       const x = pos.x - Math.sin(a.yaw) * MD.SLEIGH.guestZ,
         z = pos.z - Math.cos(a.yaw) * MD.SLEIGH.guestZ;
-      this.sleighSteps += a.v * DEER_STEPS * dt;
+      this.sleighSteps += strideRad(a.v) * dt;
       this.rides.push({ x, z, yaw: a.yaw, v: a.v, steps: this.sleighSteps, graze: a.stopT > 0 && a.v < 0.2 ? 1 : 0, local: true });
     } else if (a) this.rides.push({ x: a.x, z: a.z, yaw: a.yaw, v: 0, steps: this.sleighSteps, graze: 0, local: true });
     else if (!this.rm.sleigh.length) {
@@ -1127,7 +1127,7 @@ export class ToursView {
         const da = pathNear(t.aurora.route, c.x, c.z, H).d;
         if (ds < 6 && ds <= da) {
           const seen = this.rmSpeed.get(pid)!;
-          seen.strides += spd * DEER_STEPS * dt;
+          seen.strides += strideRad(spd) * dt;
           rm.sleigh.push({ x: c.x - Math.sin(c.yaw) * MD.SLEIGH.guestZ, z: c.z - Math.cos(c.yaw) * MD.SLEIGH.guestZ, yaw: c.yaw, v: spd, steps: seen.strides });
         } else if (da < 6) rm.reki.push({ x: c.x - Math.sin(c.yaw) * MD.REKI.seatZ, z: c.z - Math.cos(c.yaw) * MD.REKI.seatZ, yaw: c.yaw, v: spd });
       }

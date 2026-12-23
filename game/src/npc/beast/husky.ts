@@ -76,11 +76,12 @@ const TROT = [0, 0.5, 0.5, 0];
 const GALLOP = [0, 0.88, 0.45, -0.44];
 /** The gallop's folded moment, all four feet under the body. */
 const GATHERED = 0.34;
+const LEG_M = 0.385;
 const STEP = { a: 0, l: 0 };
 function step(u: number, duty: number, ahead: number, behind: number): void {
   u -= Math.floor(u);
   if (u < duty) {
-    STEP.a = ahead + ((behind - ahead) * u) / duty;
+    STEP.a = Math.atan(Math.tan(ahead) + ((Math.tan(behind) - Math.tan(ahead)) * u) / duty);
     STEP.l = 0;
     return;
   }
@@ -108,16 +109,17 @@ function run(p: DogPose, m: DogMood, t: number): void {
   const ph = m.strides + m.seed * 0.37;
   const mirror = Math.floor(m.seed * 5) % 2;
   const reach = 0.82 + 0.18 * clamp01((m.v - 5) / 4);
-  const swing = Math.min(0.56, 0.26 + 0.075 * m.v);
+  const duty = (0.52 - 0.16 * clamp01((m.v - 0.8) / 3)) * trot + (0.27 - 0.07 * clamp01((m.v - 5) / 4)) * g;
+  const passes = (huskyStride(m.v) * duty) / LEG_M;
+  const ahead = Math.atan(passes * 0.46);
+  const behind = Math.atan(passes * 0.54);
   for (let k = 0; k < 4; k++) {
     const front = k < 2;
     const L = p.legs[k];
     const side = mirror ? k ^ 1 : k;
     const lands = TROT[side] * trot + GALLOP[side] * g;
-    const ahead = swing * 0.9 * trot + (front ? 0.55 : 0.62) * reach * g;
-    const behind = swing * trot + (front ? 0.62 : 0.66) * reach * g;
-    step(ph - lands, 0.44 * trot + 0.27 * g, ahead, -behind);
-    L.a = STEP.a * go;
+    step(ph - lands, duty, ahead, -behind);
+    L.a = STEP.a;
     L.l = STEP.l * go * ((front ? 0.42 : 0.3) * trot + (front ? 0.85 : 0.6) * g);
   }
   const gather = Math.cos((ph - GATHERED) * TAU) * g;

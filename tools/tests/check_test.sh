@@ -73,12 +73,12 @@ fails 'test:unit' 'unit tests (the UNIT FAILED lines above)'
 
 # The parts together run everything once, and a part that is not known runs nothing.
 printf '#!/bin/sh\necho "$* UNIT_PART=${UNIT_PART-unset}" >>"$RAN"\n' >"$tmp/bin/npm"
-printf 'echo tools tests ${CHECK_PART-} >>"$RAN"\n' >"$repo/tools/tests/run.sh"
+printf 'echo "tools tests${CHECK_PART+ of a part}" >>"$RAN"\n' >"$repo/tools/tests/run.sh"
 export RAN="$tmp/ran"
 ran() {
   : >"$RAN"
   (cd "$repo" && PATH="$tmp/bin:$PATH" BREAK=nothing CHECK_PART="$1" UNIT_PART=9/9 sh tools/check.sh >"$tmp/part" 2>&1) || { cat "$tmp/part" >&2; exit 1; }
-  grep -oE 'run check |test:unit UNIT_PART=.*|tools tests' "$RAN" | sort | paste -s -d, -
+  grep -oE 'run check |test:unit UNIT_PART=.*|tools tests.*' "$RAN" | sort | paste -s -d, -
 }
 expect() { [ "$1" = "$2" ] || { printf 'check_test: expected "%s", got "%s"\n' "$2" "$1" >&2; exit 1; }; }
 expect "$(ran '')" 'run check ,test:unit UNIT_PART=,tools tests'

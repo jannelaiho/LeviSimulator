@@ -53,11 +53,12 @@ if [[ $part == join ]]; then
     verdict fail
     exit 1
   fi
-  if [[ ${PARTS_RESULT:?} == success ]] && jq -e 'length > 0 and all(.[]; . == "pass")' <<<"$PARTS" >/dev/null; then
+  silent=$(jq -r '. as $said | "part_rest part_1_3 part_2_3 part_3_3 part_shaders part_start" | split(" ")[] | select($said[.] != "pass")' <<<"$PARTS")
+  if [[ ${PARTS_RESULT:?} == success && -z $silent ]]; then
     verdict pass
     exit 0
   fi
-  echo "main-check: a part gave no verdict (their job: $PARTS_RESULT); main was not checked" >&2
+  echo "main-check: no verdict from: ${silent:-the job of the parts} (it ended as $PARTS_RESULT); main was not checked" >&2
   exit 1
 fi
 

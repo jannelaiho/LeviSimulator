@@ -188,6 +188,8 @@ say() {
   [ -z "$log" ] || printf '%s\n' "$*" >&3
 }
 
+# Left over in the shell, these would shrink the checks that a record vouches for.
+unset CHECK_PART UNIT_PART
 root=$(git rev-parse --show-toplevel)
 GH_LIST_WHO=test:pr
 . "$root/tools/gh-list.sh"

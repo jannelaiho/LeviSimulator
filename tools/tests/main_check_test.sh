@@ -48,6 +48,8 @@ many='i=0; while [ $i -lt 60 ]; do echo "FAIL detail $i"; i=$((i + 1)); done; ec
 check 1 'result=fail' 1 "$many"
 [[ $(sed -n 3p "$GITHUB_OUTPUT") == 'UNIT FAILED: x-unit.mjs' ]]
 grep -Fxq 'TOOLS TEST FAILED: y_test.sh' "$GITHUB_OUTPUT"
+check 0 'result=pass' 1 '[ -z "$CHECK_PART" ]'
+check 1 'result=fail' 1 "$many"
 [[ $(grep -c '^FAIL' "$GITHUB_OUTPUT") == 30 ]]
 MAIN_CHECK_LIMIT=1 check 124 'main-check: the checks did not finish in time' 1 'sleep 5'
 began=$SECONDS
@@ -100,12 +102,17 @@ join() { # exit code, result, parts, result of their job
   [[ $status == "$1" && $(sed -n 's/^result=//p' "$GITHUB_OUTPUT") == "$2" ]] || {
     cat "$tmp/log" "$GITHUB_OUTPUT" >&2; echo "FAIL main-check join $3 $4: exit $status, expected $1" >&2; exit 1; }
 }
-join 0 pass '{"part_rest":"pass","part_1_3":"pass"}' success
+every='{"part_rest":"pass","part_1_3":"pass","part_2_3":"pass","part_3_3":"pass","part_shaders":"pass","part_start":"pass"}'
+join 0 pass "$every" success
+for one in rest 1_3 2_3 3_3 shaders start; do
+  join 1 '' "$(jq -c "del(.part_$one)" <<<"$every")" success
+  join 1 '' "$(jq -c ".part_$one = \"\"" <<<"$every")" success
+  grep -Fq "no verdict from: part_$one" "$tmp/log"
+done
 join 1 fail '{"part_rest":"pass","part_1_3":"fail\nFAIL a detail\nUNIT FAILED: x-unit.mjs","part_start":"fail\nmain-check: the built game does not start"}' failure
 [[ $(grep -v lines "$GITHUB_OUTPUT" | paste -s -d'|' -) == 'result=fail|UNIT FAILED: x-unit.mjs|main-check: the built game does not start|FAIL a detail' ]] || { cat "$GITHUB_OUTPUT" >&2; echo 'FAIL main-check join: the names do not come first' >&2; exit 1; }
 join 1 fail '{"part_rest":"fail"}' failure
-join 1 '' '{"part_rest":"pass"}' failure
-join 1 '' '{"part_rest":"pass","part_1_3":""}' success
+join 1 '' "$every" failure
 join 1 '' '{}' success
-join 1 '' '{"part_rest":"pass"}' cancelled
+join 1 '' "$every" cancelled
 printf '%s\n' 'PASS main-check runs in parts, and joins them to a pass only when every part passed'

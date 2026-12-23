@@ -65,7 +65,7 @@ T0_REPLY
 }
 
 # t0_newest REPO SHA prints "STATE AGE EARLIER URL" of the newest T0 run: its conclusion, or its status while unfinished; its age, "-" when
-# unknown; and "failed" when any run of the commit failed, "-" when none did.
+# unknown; and "failed" when any run of the commit failed or a part of a T0 still running did not pass, "-" when none did.
 # T0 may be the last of several jobs, "T0 part (…)", which GitHub lists only once those have ended: parts newer than the newest T0 mean
 # that T0 is still running, also when an older T0 failed and its failed jobs are being run again.
 t0_newest() {
@@ -73,7 +73,9 @@ t0_newest() {
   printf '%s\n' "$t0_checks" | jq -er '[.check_runs[] | select(.app.slug == "github-actions")] as $all
     | [$all[] | select(.name == "T0")] as $runs | ($runs | max_by(.id)) as $newest
     | [$all[] | select((.name | startswith("T0 part")) and .id > ($newest.id // 0))] as $parts
-    | (if any($runs[], $parts[]; .conclusion == "failure" or .conclusion == "timed_out") then "failed" else "-" end) as $earlier
+    | if ($runs + $parts | length) == 0 and (.total_count // 0) > 100 then error("T0 may be on another page") else . end
+    | (if any($runs[]; .conclusion == "failure" or .conclusion == "timed_out")
+        or any($parts[]; .status == "completed" and .conclusion != "success") then "failed" else "-" end) as $earlier
     | (if ($parts | length) > 0 then ($parts | min_by(.started_at // "9") | .status = "in_progress") else $newest end)
     | if . == null then "none - - -"
       else "\(if .status == "completed" then .conclusion else .status end) \(

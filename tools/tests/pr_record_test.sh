@@ -14,7 +14,7 @@ cp "$root/tools/pr.sh" "$root/tools/test-record.sh" "$root/tools/gh-list.sh" "$r
 printf '#!/bin/sh\nexit 0\n' >"$repo/tools/ensure-game-deps.sh"
 printf '#!/bin/sh\nexit 0\n' >"$repo/tools/sync-main.sh"
 printf '#!/bin/sh\n[ -z "${ORDER_RC:-}" ] || echo "merge-order: pull request 9 goes first"\nexit "${ORDER_RC:-0}"\n' >"$repo/tools/merge-order.sh"
-printf '#!/bin/sh\necho "check $*" >>"$STAGES"\n[ "$1" = --tests-only ] && echo "unit: 3 passed"\nexit "${CHECK_RC:-0}"\n' >"$repo/tools/check.sh"
+printf '#!/bin/sh\necho "check $*${CHECK_PART:+ part}" >>"$STAGES"\n[ "$1" = --tests-only ] && echo "unit: 3 passed"\nexit "${CHECK_RC:-0}"\n' >"$repo/tools/check.sh"
 cat >"$repo/tools/run-e2e.sh" <<'EOF'
 #!/bin/sh
 echo "e2e $*" >>"$STAGES"
@@ -52,7 +52,7 @@ case "$*" in
     now=$(printf '%s\n' ${CI_T0:-none} | sed -n "$(wc -l <"$T0_READS" | tr -d ' ')p")
     [ -n "$now" ] || now=$(printf '%s\n' ${CI_T0:-none} | tail -n 1)
     [ "$now" != down ] || { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
-    jq -n --arg c "$now" '{check_runs: (if $c == "none" then [] else [{id: 1, name: "T0", status: (if $c == "in_progress" then $c else "completed" end),
+    jq -n --arg c "$now" '{check_runs: (if $c == "none" then [] else [{id: 1, name: "T0", status: (if $c == "in_progress" or $c == "queued" then $c else "completed" end),
       conclusion: $c, app: {slug: "github-actions"}, html_url: "https://example.invalid/t0"}] end)}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
@@ -202,6 +202,12 @@ for silent in in_progress 'in_progress cancelled' 'in_progress down' 'in_progres
   CI_T0=$silent CHECK_RC=1 run 1 'test:pr: T0 FAILED (see above)'
   unposted
 done
+export CHECK_PART=2/3
+CI_T0='in_progress cancelled' run 0 'T0 runs here' --no-record
+[ "$(paste -s -d' ' - <"$STAGES")" = 'e2e --affected check ' ] || { cat "$STAGES" >&2; echo 'FAIL CHECK_PART reached the checks' >&2; exit 1; }
+unset CHECK_PART
+CI_T0='queued success' run 0 'test:pr: PASSED (T0 (CI), E2E: smoke)' --no-record
+no_checks_here
 CI_T0=down run 0 'T0 runs here (the newest T0 check on GitHub for this commit is unreadable' --no-record
 grep -q '^check --build-only' "$STAGES"
 printf '%s\n' 'PASS test:pr reads the T0 check that GitHub is still running after the browser tests, and runs it here when GitHub gives no verdict'

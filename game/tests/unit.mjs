@@ -22,7 +22,12 @@ const found = fs
   .filter((f) => f.endsWith("-unit.mjs") && (!names.length || names.some((n) => f.includes(n))))
   .sort();
 // UNIT_PART=2/3 runs the second third of them, for checks that are split over several machines
-const files = unitPart(found, process.env.UNIT_PART).sort((a, b) => (last[b] ?? Infinity) - (last[a] ?? Infinity));
+const part = process.env.UNIT_PART;
+if (part && names.length) {
+  console.log("UNIT FAILED: UNIT_PART goes with no test names");
+  process.exit(2);
+}
+const files = unitPart(found, part).sort((a, b) => (last[b] ?? Infinity) - (last[a] ?? Infinity));
 const unmatched = names.filter((n) => !found.some((f) => f.includes(n)));
 if (unmatched.length) {
   console.log(`UNIT FAILED: no test file name contains ${unmatched.join(", ")}`);
@@ -70,7 +75,9 @@ try {
 }
 for (const r of [...results].sort((a, b) => (a.f < b.f ? -1 : 1)))
   process.stdout.write(`--- ${r.f} (${r.s.toFixed(1)} s${r.code ? `, exit ${r.code}` : ""})\n${r.out}`);
-console.log(`unit: ${files.length - failed.length} of ${files.length} passed in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${jobs} at once`);
+console.log(
+  `unit: ${files.length - failed.length} of ${files.length} passed${part ? ` (part ${part})` : ""} in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${jobs} at once`,
+);
 for (const r of failed) console.log(`UNIT FAILED: ${r.f}`);
 // not process.exit: on a pipe it drops the output not yet written, and the failed names are last
 process.exitCode = failed.length ? 1 : 0;

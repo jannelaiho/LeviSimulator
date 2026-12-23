@@ -22,7 +22,7 @@ mkdirSync(path.join(tests, "helpers"), { recursive: true });
 copyFileSync(path.join(import.meta.dirname, "unit.mjs"), path.join(tests, "unit.mjs"));
 copyFileSync(path.join(import.meta.dirname, "helpers/unitPart.mjs"), path.join(tests, "helpers/unitPart.mjs"));
 for (const helper of ["shortStacks", "ordinaryDay"]) writeFileSync(path.join(tests, `helpers/${helper}.mjs`), "");
-for (const name of ["a", "b", "c"]) writeFileSync(path.join(tests, `${name}-unit.mjs`), "");
+for (const name of ["a", "b", "c"]) writeFileSync(path.join(tests, `${name}-unit.mjs`), "if (process.env.UNIT_PART) process.exit(1);");
 const run = (part, ...names) =>
   spawnSync(process.execPath, [path.join(tests, "unit.mjs"), ...names], { encoding: "utf8", env: { ...process.env, UNIT_PART: part } });
 const ran = (out) => [...out.matchAll(/^--- (\w)-unit/gm)].map((m) => m[1]).join("");
@@ -31,6 +31,7 @@ try {
   assert.equal(ran(run("1/2").stdout), "ac");
   assert.equal(ran(run("2/2").stdout), "b");
   assert.match(run("2/2").stdout, /1 of 1 passed \(part 2\/2\)/);
+  assert.equal(run("2/2").status, 0, "a test does not see the share");
   assert.notEqual(run("3/2").status, 0);
   assert.equal(run("2/2", "a").status, 2, "a named test is never left out");
 } finally {

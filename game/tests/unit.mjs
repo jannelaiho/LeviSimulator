@@ -24,6 +24,8 @@ const found = fs
   .sort();
 // UNIT_PART=2/3 runs the second third of them, for checks that are split over several machines
 const part = process.env.UNIT_PART;
+// a test may start this file again
+delete process.env.UNIT_PART;
 if (part && names.length) {
   console.log("UNIT FAILED: UNIT_PART goes with no test names");
   process.exit(2);

@@ -118,7 +118,9 @@ PR=3 order 0 ''
 PR=8 order 0 'pull request 8 is not an open one on main from a branch of up/project, so it waits for nobody'
 handoff() { "$root/tools/review-pr.sh" handoff 9 --repo up/project >"$tmp/handoff" 2>"$tmp/output"; }
 handoff
-grep -Fq 'pull/1 goes first' "$tmp/output" && grep -Fxq '  list.ts' "$tmp/output" && grep -Fq 'settle this before the review' "$tmp/output"
+grep -Fq 'pull/1 goes first' "$tmp/output"
+grep -Fxq '  list.ts' "$tmp/output"
+grep -Fq 'settle this before the review' "$tmp/output"
 grep -Fq 'Initial independent review of abcdef1234567' "$tmp/handoff"
 BASE=parent handoff
 [ ! -s "$tmp/output" ]

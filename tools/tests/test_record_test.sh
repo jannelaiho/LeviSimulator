@@ -76,7 +76,7 @@ grep -Fxq '<!-- test:pr record -->' "$POSTED"
 grep -Fxq -- "- Tested: \`$head\`" "$POSTED"
 grep -Fxq -- "- Patch: \`$patch\`" "$POSTED"
 grep -Fxq -- '- Selection: `smoke|lift`' "$POSTED"
-! grep -q 'Passed on retry' "$POSTED"
+! grep -q 'Passed on retry' "$POSTED" || { echo 'FAIL a clean run is recorded as passed on retry' >&2; exit 1; }
 
 [ "$(rec find 'smoke|lift')" = https://example.invalid/c/1 ]
 [ "$(rec find smoke || echo none)" = none ]
@@ -136,7 +136,8 @@ rec post "$head" 'smoke|lift' T0 '' --confirm >/dev/null
 # A clean rerun replaces a record that says "Passed on retry".
 rec post "$head" 'smoke|lift' T0 lift --confirm >/dev/null
 rec post "$head" 'smoke|lift' T0 '' --confirm >/dev/null
-[ "$(posts)" = 3 ] && ! grep -Fq 'Passed on retry' "$POSTED"
+[ "$(posts)" = 3 ]
+! grep -Fq 'Passed on retry' "$POSTED" || { echo 'FAIL a clean rerun still says passed on retry' >&2; exit 1; }
 down
 : >"$POSTED"
 LOST=dropped rec post "$head" 'smoke|lift' T0 '' --confirm >/dev/null 2>&1

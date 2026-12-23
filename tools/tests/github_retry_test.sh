@@ -56,11 +56,14 @@ flaky() {
 status=0
 echo 0 >"$tmp/tries"
 github_retry 'ask' flaky 6 >"$tmp/out" 2>"$tmp/err" || status=$?
-[ "$status" = 75 ] && [ "$(cat "$tmp/tries")" = 6 ] && [ ! -s "$tmp/out" ]
+[ "$status" = 75 ]
+[ "$(cat "$tmp/tries")" = 6 ]
+[ ! -s "$tmp/out" ]
 [ "$(tail -n 1 "$tmp/err")" = 'me: GitHub was down: could not ask (gh: HTTP 503)' ]
 status=0
 echo 0 >"$tmp/tries"
 github_retry 'ask' flaky 1 'gh: Forbidden (HTTP 403)' 2>"$tmp/err" || status=$?
-[ "$status" = 1 ] && [ "$(cat "$tmp/tries")" = 1 ]
+[ "$status" = 1 ]
+[ "$(cat "$tmp/tries")" = 1 ]
 [ "$(tail -n 1 "$tmp/err")" = 'me: could not ask (gh: Forbidden (HTTP 403))' ]
 printf '%s\n' 'PASS github_retry tells an outage from a refusal, retries only the outage and names the failed call last'

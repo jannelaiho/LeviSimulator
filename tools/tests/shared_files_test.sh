@@ -71,7 +71,7 @@ mkdir game
 git checkout -q -B mine "$base"
 echo word >>notes.md && git commit -q -am notes
 [ -z "$("$root/tools/shared-files.sh" --repo up/project)" ]
-! DOWN=1 "$root/tools/shared-files.sh" --repo up/project 2>"$tmp/err"
+! DOWN=1 "$root/tools/shared-files.sh" --repo up/project 2>"$tmp/err" || { echo 'FAIL shared-files passed while GitHub was down' >&2; exit 1; }
 grep -Fq 'GitHub was down' "$tmp/err"
 
 echo 'PASS shared-files names the open pull requests of the repository that change the same source files'

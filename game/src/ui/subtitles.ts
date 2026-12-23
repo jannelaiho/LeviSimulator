@@ -54,6 +54,8 @@ class Strip {
   private prompt: HTMLElement | null = null;
   private photo: HTMLElement | null = null;
   private placedAt = -1e9;
+  private placedW = 0;
+  private placedH = 0;
   private phone: HTMLElement | null = null;
   private beside = false;
   private alone = false;
@@ -109,6 +111,10 @@ class Strip {
     if (this.recent.size > 64) for (const [k, t] of this.recent) if (t < now - 6) this.recent.delete(k);
 
     const root = this.mount();
+    if (!this.live.length) {
+      this.placedAt = -1e9;
+      this.placedW = 0;
+    }
     const el = document.createElement("div");
     el.className = "sub-line";
     const color = who ? this.colorFor(who) : "#ffffff";
@@ -176,6 +182,13 @@ class Strip {
       if (r.width < 1 || r.height < 1 || r.bottom < H * 0.5 || getComputedStyle(el).visibility === "hidden") continue;
       obs.push(r);
     }
+    const covered = this.live.some((s) => {
+      const l = s.el.getBoundingClientRect();
+      return obs.some((r) => r.left < l.right + PAD && r.right > l.left - PAD && r.top < l.bottom && r.bottom > l.top);
+    });
+    if (!covered && this.live.length && this.placedW === W && this.placedH === H) return;
+    this.placedW = W;
+    this.placedH = H;
     const band = Math.max(44, Math.min(110, root.offsetHeight || 0));
     const score = (g: [number, number]): number => g[1] - g[0] - Math.abs((g[0] + g[1]) / 2 - W / 2) * 0.8;
     for (let bottom = 12; bottom <= H * 0.45; bottom += 14) {

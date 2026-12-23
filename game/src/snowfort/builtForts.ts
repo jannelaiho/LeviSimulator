@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { SimState, Command } from "../sim";
-import type { World } from "../types";
+import { inTheWay, type WayWorld } from "../world/wayFree";
 import { registerAction } from "../player/actions";
 import { setThinSolids } from "../world/thinSolids";
 import { InstBatch } from "../events/props";
@@ -60,6 +60,9 @@ const MAX_ALL = 14;
 const BLOCK_HP = 2;
 const ADD_REACH = 2.4;
 const FIRST_AHEAD = 1.3;
+const BLOCK_R = 0.45;
+/** the wire rounds positions, so a wall the builder just managed must not fail here */
+const HEARD_BLOCK_R = BLOCK_R - 0.1;
 const CHUNK_CAP = 120;
 const CHUNK_LIFE = 25;
 const CAR_KNOCK = 2;
@@ -74,7 +77,7 @@ const _n = new THREE.Vector3();
 
 export interface BuiltFortsOptions {
   scene: THREE.Scene;
-  world: World;
+  world: WayWorld;
   getState: () => SimState;
   commands: Command[];
   net: KnockNet | null;
@@ -200,11 +203,19 @@ export class BuiltForts {
 
   private spotFree(x: number, z: number): boolean {
     const w = this.o.world;
-    const pl = (w as World & { placement?: Placement }).placement;
-    if (pl && (pl.obstacleNear(x, z, 0.45) || pl.nearBuilding(x, z, 0.45))) return false;
-    if (w.isOnRoad(x, z) || w.pisteAt(x, z)) return false;
+    const pl = (w as WayWorld & { placement?: Placement }).placement;
+    if (pl && (pl.obstacleNear(x, z, BLOCK_R) || pl.nearBuilding(x, z, BLOCK_R))) return false;
+    if (w.isOnRoad(x, z) || w.pisteAt(x, z) || inTheWay(w, x, z, BLOCK_R)) return false;
     for (const f of this.list) if (Math.hypot(f.x - x, f.z - z) < 4.5) return false;
     return true;
+  }
+
+  private wallInTheWay(x: number, z: number, yaw: number): boolean {
+    for (let c = 0; c < FORT_COLS; c++) {
+      slotPose(x, z, yaw, c, _pose);
+      if (inTheWay(this.o.world, _pose[0], _pose[1], HEARD_BLOCK_R)) return true;
+    }
+    return false;
   }
 
   private newSpotFree(s: SimState): boolean {
@@ -302,10 +313,10 @@ export class BuiltForts {
       const key = this.keyOf(id, d[1]);
       let f = this.listedOwn(id, d) ?? this.list.find((e) => e.key === key);
       if (!f) {
-        if (this.list.length >= MAX_ALL && !this.dropOldestRemote()) return true;
         const x = d[2] / 100,
           z = d[3] / 100;
-        if (!Number.isFinite(x + z)) return true;
+        if (!Number.isFinite(x + z) || this.wallInTheWay(x, z, d[4] / 1000)) return true;
+        if (this.list.length >= MAX_ALL && !this.dropOldestRemote()) return true;
         const n = Math.max(0, Math.min(FORT_SLOTS, d[5])),
           mask = d[6] & placedMask(n);
         if (standingCount(n, mask) === 0) return true;

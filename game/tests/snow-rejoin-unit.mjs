@@ -38,6 +38,8 @@ const post = (id, d) => {
   for (const p of room.players) if (p.net.client.isOnline) p.net.hearQuest(id, "", "mark", "knock", d);
 };
 
+let doorAt = NaN;
+
 function player(tok) {
   const net = {
     selfId: 0,
@@ -55,7 +57,7 @@ function player(tok) {
     },
   };
   const relay = new M.KnockNet(net);
-  const world = { heightAt: () => 0 };
+  const world = { heightAt: () => 0, keepClear: { hit: (x) => Math.abs(x - doorAt) < 4 } };
   const o = { scene: new M.THREE.Scene(), world, getState: () => ({ player: { x: 0, z: 0 } }), commands: [], net: relay, busy: () => false };
   const forts = new M.BuiltForts(o);
   const men = new M.Snowmen(o);
@@ -488,6 +490,21 @@ const downToTwo = (p, x) => {
   run(5);
   ok(got.includes(1) && got.includes(8), `knocks outlive a long spell without budget (${got})`);
   ok(room.keep.forts.list[0].mask === 1057, "and find the fort although it changed hands meanwhile");
+}
+
+{
+  const [d, e] = fresh(2);
+  doorAt = 20;
+  fort(d, 50, doorAt);
+  man(d, 51, doorAt);
+  fort(d, 52, 0);
+  man(d, 53, -20);
+  run(6);
+  ok(keys(e) === "1:52=15 1:53=3", `what an older game built in front of a door is not there for the others (${keys(e)})`);
+  drop(e);
+  join(e, 2);
+  run(3);
+  ok(keys(e) === "1:52=15 1:53=3", `nor in the room's own list (${keys(e)})`);
 }
 
 if (fails) {

@@ -6,6 +6,7 @@ const out = await buildArt({
   define: { "import.meta.env": '{"DEV":false}' },
   contents: `
 export * from "./src/interiors/band.ts";
+export { buildInterior } from "./src/interiors/build.ts";
 export { makeLayout } from "./src/interiors/layout.ts";
 export { InteriorLife } from "./src/interiors/life.ts";
 export { NUMERIC_POSE_KEYS, HELD_MIC, HELD_STICKS } from "./src/npc/rig.ts";
@@ -160,7 +161,23 @@ for (const [id, name, kind] of [
   const toDecks = { x: -Math.sin(spot.yaw), z: -Math.cos(spot.yaw) };
   ok((floor.x - spot.x) * toDecks.x + (floor.z - spot.z) * toDecks.z > spot.deck.ahead, `${name}: the DJ faces the dance floor`);
   const booth = club.props.find((p) => p.t === "djBooth");
-  if (booth) ok(Math.cos((booth.yaw ?? 0) + Math.PI - spot.yaw) > 0.99, `${name}: the front of the booth faces where the DJ looks`);
+  if (booth) {
+    const drawn = M.buildInterior({ ...club, props: [booth] });
+    const records = new THREE.Box3();
+    const v = new THREE.Vector3();
+    drawn.root.updateMatrixWorld(true);
+    drawn.root.traverse((m) => {
+      const at = m.geometry?.getAttribute("position");
+      for (let i = 0; i < (at?.count ?? 0); i++) {
+        v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld);
+        const high = v.y - spot.y - spot.deck.up;
+        if (high > -0.04 && high < 0.03 && Math.abs(v.x - booth.x) < 1 && Math.abs(v.z - booth.z) < booth.d / 2) records.expandByPoint(v);
+      }
+    });
+    records.getCenter(v);
+    const ahead = (v.x - spot.x) * toDecks.x + (v.z - spot.z) * toDecks.z;
+    ok(Math.abs(ahead - spot.deck.ahead) < 0.1, `${name}: the records are drawn where the DJ reaches for them (${cm(ahead)} cm ahead)`);
+  }
 }
 
 console.log(bad ? `band: ${bad} FAILED` : "band: ok");

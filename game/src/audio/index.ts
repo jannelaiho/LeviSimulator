@@ -45,6 +45,8 @@ export interface AudioFrameInfo {
   map?: boolean;
   help?: boolean;
   npcs?: unknown;
+  /** Phase of the walk as it is drawn, so that a step is heard when the foot lands. */
+  stepPhase?: number;
 }
 
 interface VenueEmitter {
@@ -685,6 +687,7 @@ export class GameAudio {
     const mode = p.mode;
     this.indoors = inside;
     this.still = !!info.paused;
+    this.stepPhase = info.stepPhase;
 
     const blackFade = this.listenAndDuck(camera, info, state);
 
@@ -1137,10 +1140,12 @@ export class GameAudio {
     L.powder.set(powder);
   }
 
+  private stepPhase: number | undefined;
   private footstepSounds(dt: number, s: SimState, inside: boolean): void {
     if (this.still) return;
     const p = s.player;
     const mode = p.mode;
+    const phase = this.stepPhase ?? p.walkPhase;
     if (mode === "walk" || (inside && mode === "inside")) {
       const ix = s.interior ? s.interior.x : p.x,
         iz = s.interior ? s.interior.z : p.z;
@@ -1148,7 +1153,7 @@ export class GameAudio {
       this.stepX = ix;
       this.stepZ = iz;
       const spd = moved < 5 && dt > 0 ? Math.max(s.interior ? 0 : p.speed, moved / dt) : p.speed;
-      let step = Math.floor(p.walkPhase / Math.PI);
+      let step = Math.floor(phase / Math.PI);
       if (s.interior) {
         if (moved < 5) this.stepDist += moved;
         step = Math.floor(this.stepDist / 0.7);
@@ -1177,7 +1182,7 @@ export class GameAudio {
           });
         }
       }
-    } else this.lastStep = Math.floor(p.walkPhase / Math.PI);
+    } else this.lastStep = Math.floor(phase / Math.PI);
   }
 
   private lastLiftType: LiftType | undefined;

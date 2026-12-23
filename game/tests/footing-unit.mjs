@@ -110,6 +110,24 @@ for (const [name, ahead, right, speed] of [
   check(legs(M.moved(new WeakMap(), pose, LOOK(), 5, spot(0, slope)).pose) !== legs(plain), "a slope does change them");
 }
 
+{
+  const bodies = new WeakMap();
+  const look = LOOK();
+  const pose = M.walkPose(M.newPose(), 1.1, 2.4);
+  const groundAt = (_x, z) => -z * TWENTY;
+  const at = (i, y) => M.moved(bodies, { ...pose }, look, 5 + i * DT, { groundAt, x: 0, y, z: 0, yaw: 0 }).pose.footPitch;
+  let before = at(0, 0);
+  for (let i = 1; i < 30; i++) before = at(i, 0);
+  const planted = before;
+  let snap = 0;
+  for (let i = 30; i < 60; i++) {
+    const now = at(i, Math.min(1, (i - 29) * 0.05));
+    snap = Math.max(snap, Math.abs(now - before));
+    before = now;
+  }
+  check(Math.abs(planted - before) > 0.2 && snap < 0.12, `a jump off a slope eases the feet level (at most ${snap.toFixed(2)} rad in a frame)`);
+}
+
 const liftOf = (p) => {
   const [l, r] = ankles(p);
   return Math.abs(l.up - r.up);

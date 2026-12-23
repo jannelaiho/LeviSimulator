@@ -1200,8 +1200,12 @@ export class RemotePlayer {
     }
     this.pose.badge = this.badge;
     this.pose.akja = this.akja;
-    if (!fr.far && !fr.offscreen && !(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
-    else this.head.set(bx, cy + 1.5, bz);
+    if (!fr.far && !fr.offscreen && !(mode === "drive" && s.flags & F.carFlip)) {
+      const { groundAt } = batch;
+      if (mode === "drive" || mode === "ride") batch.groundAt = null;
+      batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
+      batch.groundAt = groundAt;
+    } else this.head.set(bx, cy + 1.5, bz);
     this.held.far = lod > 0;
     this.held.x = bx;
     this.held.y = cy;

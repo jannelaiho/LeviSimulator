@@ -49,6 +49,7 @@ function evening({ id, kind, name }, from, to) {
     if (f === 10 * FPS) life.setHour(to);
     if (f === 13 * FPS) life.setHour(from);
     if (f === 17 * FPS) life.setHour(to);
+    if (f === 25 * FPS) for (const n of life.active) life.heed(n.spot.x, n.spot.z);
     life.update(t, Math.max(0, 1 - ((t * 2.1) % 1) * 5));
     const drawn = life.active.filter((n) => n.dx !== undefined);
     for (const n of drawn) {

@@ -419,7 +419,7 @@ const strangers = people.filter((l) => {
 ok(strangers.length === 0, `another player sees the same people (${strangers.length} of ${people.length} differ)`);
 
 const leaner = people.find((l) => l.cast.stance === 1);
-const elbow = (edit, variant = 0, count = 40) => {
+const elbow = (edit, variant = 5, count = 40) => {
   let changed = 0;
   for (let i = 0; i < count; i++) {
     clock += 200;

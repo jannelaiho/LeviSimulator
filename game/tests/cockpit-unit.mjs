@@ -4,6 +4,7 @@ installBrowserStubs();
 const { bundleWorld } = await import("./helpers/world.mjs");
 const g = await bundleWorld(`
 export { cabinOf } from "./src/drive/cockpit.ts";
+export { rollsOver } from "./src/drive/fov.ts";
 export { STEERING_WHEEL, wheelTurn } from "./src/drive/steeringWheel.ts";
 export { N_CAR_VARIANTS, vehicleShape } from "./src/drive/vehicleLook.ts";
 export { depthPatch, surfacePatch } from "./src/npc/body/shader.ts";
@@ -87,5 +88,13 @@ ok(
   !patched(g.surfacePatch).includes("#define BODY_SHADOW") && patched(g.depthPatch).includes("#define BODY_SHADOW"),
   "the head is left out of the picture, not out of the shadow",
 );
+
+{
+  const flip = (roll, pitch, rest = false) => ({ roll, pitch, rest });
+  ok(!g.rollsOver(null, true) && !g.rollsOver(flip(0, -0.6), false), "a hop off a snow bank keeps the driver's view");
+  ok(g.rollsOver(flip(1.2, 0), false) && g.rollsOver(flip(0, -1.4), false), "a vehicle on its side or its nose is seen from outside");
+  ok(g.rollsOver(flip(6.2, 0), true), "and stays so through a whole roll, until the wheels are down");
+  ok(g.rollsOver(flip(0, 0, true), false), "one that has come to rest is seen from outside");
+}
 
 if (bad) process.exit(1);

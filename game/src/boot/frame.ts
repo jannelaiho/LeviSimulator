@@ -298,8 +298,8 @@ export class FrameLoop {
     host.frame("beforeAvatar", fi);
     avatar.skisAway = skisAway(state);
     avatar.board = onBoard(state);
-    drive.cameraAway = phone.selfie;
-    avatar.headless = drive.fromDriversEyes && !phone.selfie;
+    drive.chooseView(state, phone.selfie);
+    avatar.headless = drive.fromDriversEyes;
     avatar.update(p, state.stats, dt, this.pitch, this.clock);
     applyTrickRotation(avatar.root, p);
     host.frame("player", fi);

@@ -31,7 +31,7 @@ import { calmMotion, swayOn } from "../comfort/motion";
 import { horn, siren, stealSound } from "./audio";
 import { wantedOf } from "../sim/wanted";
 import { Cockpit, cabinOf } from "./cockpit";
-import { drivingFov } from "./fov";
+import { drivingFov, rollsOver } from "./fov";
 import { DriveHud } from "./hud";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
 import { CarPuffs } from "./puffs";
@@ -167,12 +167,13 @@ export class DriveSystem {
   private liveIds = new Set<number>();
   readonly netTaken = new Set<number>();
   private hood = false;
-  /** Somebody else has the camera, such as a phone held out for a selfie. */
-  cameraAway = false;
   /** The camera is at the driver's own eyes. */
   private atWheel = false;
   private cockpit: Cockpit | null = null;
-  private cockpitOf = -1;
+  private cockpitIn: THREE.Object3D | null = null;
+  private tumbling = false;
+  private readonly eye = new THREE.Vector3();
+  private eyeSet = false;
   private wasDriving = false;
   turnLag = 0;
   private camYaw = 0;
@@ -703,7 +704,7 @@ export class DriveSystem {
     this.placeAvatar(d, p, cur, pos, avatar);
     this.updateBrushing(d, p, pos, dt, time, paused, avatar);
     const vis = cur && VEHICLE_SPECS[cur.kind].enclosed ? cur : null;
-    this.hud.setVisibility(!!cur, this.hood, cur?.screen ?? 0, vis ? (vis.frost ?? 0) : 0, time, driveOf(s).leanOut ?? 0, this.atWheel);
+    this.hud.setVisibility(!!cur, this.atWheel, cur?.screen ?? 0, vis ? (vis.frost ?? 0) : 0, time, driveOf(s).leanOut ?? 0, !!this.cockpit);
 
     if (!paused && cur) this.pushNpcs(s, cur, dt);
     this.hud.update(s);
@@ -727,28 +728,52 @@ export class DriveSystem {
     return this.atWheel;
   }
 
-  private lookFromWheel(m: VehicleModel, v: Vehicle, dark: number): void {
-    this.atWheel = this.hood && !v.flip && !this.cameraAway;
-    if (!this.atWheel) return this.leaveCockpit();
-    if (this.cockpitOf !== v.id) {
+  /** Decides who is seen from inside this frame, before anybody is drawn. `cameraAway`: somebody else has the camera, such as a phone held out for a selfie. */
+  chooseView(s: SimState, cameraAway: boolean): void {
+    const v = s.player.mode === "drive" ? currentVehicle(s) : null;
+    this.tumbling = rollsOver(v?.flip, this.tumbling);
+    this.atWheel = this.hood && !!v && !this.tumbling && !cameraAway;
+    if (!this.atWheel) this.eyeSet = false;
+    nearPlane(this.d.camera, this.atWheel ? NEAR_AT_WHEEL : NEAR);
+  }
+
+  private furnish(m: VehicleModel, v: Vehicle, dark: number): void {
+    if (!this.hood) return this.leaveCockpit();
+    if (this.cockpitIn !== m.root) {
       this.leaveCockpit();
-      this.atWheel = true;
-      this.cockpitOf = v.id;
+      this.cockpitIn = m.root;
       const cabin = cabinOf(m.shape, v.kind);
       if (cabin) {
         this.cockpit = new Cockpit(cabin, v.kind, this.hud.screen, m.paint);
         m.root.add(this.cockpit.group);
       }
     }
-    this.cockpit?.update(v.steer, v.speed, dark, Math.max(v.screen ?? 0, v.frost ?? 0) >= 0.03);
+    if (!this.cockpit) return;
+    this.cockpit.group.visible = this.atWheel;
+    if (this.atWheel) this.cockpit.update(v.steer, v.speed, dark, Math.max(v.screen ?? 0, v.frost ?? 0) >= 0.03);
   }
 
   private leaveCockpit(): void {
-    this.atWheel = false;
-    this.cockpitOf = -1;
+    this.cockpitIn = null;
     this.cockpit?.dispose();
     this.cockpit = null;
-    nearPlane(this.d.camera, NEAR);
+  }
+
+  private lookFromWheel(cam: THREE.PerspectiveCamera, m: VehicleModel, dt: number): void {
+    const calm = calmMotion();
+    this.d.avatar.root.updateMatrixWorld();
+    m.root.updateMatrixWorld();
+    m.root.worldToLocal(this.d.avatar.eyesAt(V3));
+    if (this.eyeSet) this.eye.lerp(V3, 1 - Math.exp(-(calm ? EYE_RATE_CALM : EYE_RATE) * dt));
+    else this.eye.copy(V3);
+    this.eyeSet = true;
+    m.root.localToWorld(cam.position.copy(this.eye));
+    this.orbit = THREE.MathUtils.clamp(this.orbit, -NECK_TURN, NECK_TURN);
+    const r = m.root.rotation;
+    cam.quaternion.setFromEuler(LEAN.set(r.x, r.y, calm ? 0 : r.z, r.order));
+    cam.rotateY(this.orbit);
+    cam.rotateX(-(this.camPitch - LEVEL_PITCH) * EYE_PITCH - (this.cockpit ? 0 : SLED_GAZE));
+    this.camInit = false;
   }
 
   private updateVehicles(d: DriveState, cur: Vehicle | null, pos: THREE.Vector3, dt: number, time: number, paused: boolean, dark: number): void {
@@ -761,7 +786,7 @@ export class DriveSystem {
         this.group.add(m.root);
       }
       const isCur = v === cur;
-      if (isCur) this.lookFromWheel(m, v, dark);
+      if (isCur) this.furnish(m, v, dark);
       m.body.visible = !(isCur && this.atWheel && this.cockpit);
       this.place(
         m,
@@ -1230,16 +1255,8 @@ export class DriveSystem {
       cam.updateProjectionMatrix();
     }
     const drunk = swayOn() ? s.stats.intox / 100 : 0;
-    nearPlane(cam, this.atWheel ? NEAR_AT_WHEEL : NEAR);
-    if (this.atWheel && this.d.avatar.headless) {
-      this.d.avatar.root.updateMatrixWorld();
-      this.d.avatar.eyesAt(cam.position);
-      this.orbit = THREE.MathUtils.clamp(this.orbit, -NECK_TURN, NECK_TURN);
-      cam.quaternion.copy(m.root.quaternion);
-      cam.rotateY(this.orbit);
-      cam.rotateX(-(this.camPitch - LEVEL_PITCH) * EYE_PITCH - (this.cockpit ? 0 : SLED_GAZE));
-      this.camInit = false;
-    } else {
+    if (this.atWheel) this.lookFromWheel(cam, m, dt);
+    else {
       const [baseDist, baseH] = m.cam;
       let dist = baseDist * this.zoom;
       const cy = this.camYaw + this.orbit;
@@ -1305,6 +1322,9 @@ const LEVEL_PITCH = 0.18;
 /** radians: on a sled the bar is lower than a dashboard, and the eyes rest a little lower to keep it in the picture */
 const SLED_GAZE = 0.2;
 const EYE_PITCH = 1.3;
+const EYE_RATE = 8;
+const EYE_RATE_CALM = 1;
+const LEAN = new THREE.Euler();
 
 function nearPlane(cam: THREE.PerspectiveCamera, near: number): void {
   if (cam.near === near) return;

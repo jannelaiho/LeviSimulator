@@ -203,6 +203,8 @@ export class Cockpit {
 
     this.onGlass = new THREE.CanvasTexture(screen);
     this.onGlass.colorSpace = THREE.SRGBColorSpace;
+    this.onGlass.generateMipmaps = false;
+    this.onGlass.minFilter = THREE.LinearFilter;
     this.pane = new THREE.MeshBasicMaterial({ map: this.onGlass, transparent: true, depthWrite: false });
     const dz = top[0] - foot[0];
     const dy = top[1] - foot[1];

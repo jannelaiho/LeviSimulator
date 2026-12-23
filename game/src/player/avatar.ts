@@ -274,6 +274,7 @@ export class Avatar {
     this.chair.position.set(0, 0.0, 0);
     this.batch.groundAt = mode === "drive" ? null : (this.heightAt ?? null);
     this.batch.origin.copy(this.root.position);
+    if (this.headless) this.pose.headYaw = 0;
     this.batch.begin();
     this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();

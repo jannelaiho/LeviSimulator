@@ -30,6 +30,9 @@ const world = { features: { lifts: [] }, heightAt: () => 0 };
 const { F } = M;
 const RIDE = M.MODES.indexOf("ride");
 const TURN_MS = 100;
+const KEEPALIVE_TURNS = 200;
+let ms = 1000;
+performance.now = () => ms;
 
 const newNet = () => new M.Net({ scene: new Scene(), world, hudRoot: node(), bubbles: { say() {} }, controls: {}, toast() {} });
 
@@ -42,10 +45,9 @@ const lowerIdKeeps = (net) => ({
 
 /**
  * Friends on foot beside one driver, and the room between them. What each sends and hears takes `lag` turns. While one is
- * `stalled` nothing gets through either way, and then all of it at once. `old`: ids that play the version before the seat bit.
+ * `stalled` nothing gets through either way, and then all of it at once. As in the game a state is sent when it changes, else every 20 s. `old`: ids that play the version before the seat bit.
  */
 function friends(kind, ids, { lag = 2, old = [] } = {}) {
-  let ms = 1000;
   const room = new Map();
   const seatedAt = new Map();
   const all = [];
@@ -56,7 +58,20 @@ function friends(kind, ids, { lag = 2, old = [] } = {}) {
     f.net.client.h.welcome({ id: f.id, nick: `f${f.id}`, room: "levi", cap: 40, players, chat: [], t: ms, ...(re ? { re: 1 } : {}) });
   };
   const join = (id) => {
-    const f = { id, net: newNet(), ride: null, moves: 0, up: [], down: [], stalled: false, gone: false, isOld: old.includes(id) };
+    const f = {
+      id,
+      net: newNet(),
+      ride: null,
+      moves: 0,
+      up: [],
+      down: [],
+      stalled: false,
+      gone: false,
+      paused: false,
+      sent: "",
+      sentAt: 0,
+      isOld: old.includes(id),
+    };
     greet(f, false);
     for (const q of all) if (!q.gone) q.down.push([ms, ["join", id, `f${id}`, LOOK]]);
     room.set(id, null);
@@ -67,7 +82,13 @@ function friends(kind, ids, { lag = 2, old = [] } = {}) {
   const turn = () => {
     ms += TURN_MS;
     const live = all.filter((f) => !f.gone);
-    for (const f of live) f.up.push([ms, stateOf(f)]);
+    for (const f of live) {
+      const state = stateOf(f);
+      if (`${state}` === f.sent && ms - f.sentAt < KEEPALIVE_TURNS * TURN_MS) continue;
+      f.sent = `${state}`;
+      f.sentAt = ms;
+      f.up.push([ms, state]);
+    }
     const batch = [];
     for (const f of live) {
       if (f.stalled) continue;
@@ -86,7 +107,7 @@ function friends(kind, ids, { lag = 2, old = [] } = {}) {
         const [what, ...rest] = f.down.shift()[1];
         f.net.client.h[what](...rest);
       }
-      if (!f.ride) continue;
+      if (!f.ride || f.paused) continue;
       const { seat } = f.ride;
       if (!M.keepSeat(f.ride, f.isOld ? lowerIdKeeps(f.net) : f.net)) f.ride = null;
       else if (f.ride.seat !== seat) f.moves++;
@@ -112,6 +133,7 @@ function friends(kind, ids, { lag = 2, old = [] } = {}) {
     f.up = [];
     f.down = [];
     f.stalled = false;
+    f.sent = "";
     if (restarted) room.set(id, null);
     greet(f, true);
   };
@@ -226,6 +248,95 @@ for (const again of [2, 4]) {
   g.run(20);
   ok(g.seats() === "0,1", "nor does a friend get it while the connection is away");
 }
+const sitDown = (g, id) => {
+  g.of(id).ride = { driver: DRIVER, kind: "snowmobile", seat: 1 };
+};
+{
+  const g = friends("snowmobile", [2, 3]);
+  g.board(2);
+  g.run(20);
+  g.of(2).ride = null;
+  g.run(20);
+  g.board(3);
+  g.run(20);
+  sitDown(g, 2);
+  g.run(20);
+  ok(g.seats() === "0,1", `who sat there earlier and got off does not count as first (${g.seats()})`);
+}
+{
+  const g = friends("snowmobile", [3]);
+  g.board(3);
+  g.run(20);
+  g.of(3).stalled = true;
+  g.join(4);
+  sitDown(g, 4);
+  g.run(20);
+  ok(!g.of(4).ride, "a newcomer does not sit down on a friend whose connection is away, known only from the welcome");
+}
+for (const [stays, late] of [
+  [2, 3],
+  [3, 2],
+]) {
+  {
+    const g = friends("snowmobile", [2, 3]);
+    g.board(stays);
+    g.run(20);
+    g.of(stays).stalled = true;
+    g.run(20);
+    g.comeBack(stays);
+    g.run(70);
+    sitDown(g, late);
+    g.of(late).paused = true;
+    g.run(200);
+    ok(!!g.of(stays).ride, `${stays}, once away, is not put off by ${late} who sits down long after with the map open`);
+    g.of(late).paused = false;
+    g.run(2);
+    ok(!g.of(late).ride && !!g.of(stays).ride, `and ${late} gets off when the map closes`);
+  }
+  for (const turns of [1, 2, 3, 6]) {
+    const g = friends("snowmobile", [2, 3]);
+    g.of(late).stalled = true;
+    g.board(stays);
+    g.run(20);
+    g.board(late);
+    g.of(stays).stalled = true;
+    g.run(5);
+    g.of(late).stalled = false;
+    g.run(turns);
+    g.comeBack(stays);
+    g.run(130);
+    ok(!!g.of(stays).ride && !g.of(late).ride, `${stays} back ${turns} turns after ${late} sat down on top: still the first one's seat (${g.seats()})`);
+  }
+  for (const turns of [1, 2, 3, 4, 8]) {
+    const g = friends("snowmobile", [2, 3]);
+    g.board(stays);
+    g.run(1);
+    sitDown(g, late);
+    g.run(turns);
+    g.of(stays).stalled = true;
+    g.run(2);
+    g.comeBack(stays);
+    g.run(130);
+    ok(g.all.filter((f) => f.ride).length === 1, `${stays} cut off ${turns} turns after both sat down: one of them has the seat (${g.seats()})`);
+  }
+  {
+    const g = friends("snowmobile", [stays]);
+    g.board(stays);
+    g.run(20);
+    g.of(stays).stalled = true;
+    g.room.set(stays, null);
+    g.join(late);
+    g.run(3);
+    g.board(late);
+    g.run(10);
+    g.comeBack(stays, true);
+    g.run(10);
+    g.comeBack(stays, true);
+    g.comeBack(late, true);
+    g.run(130);
+    ok(!!g.of(stays).ride !== !!g.of(late).ride, `two restarts in a row, ${stays} there first: one of them has the seat in the end`);
+  }
+}
 for (const [stays, late] of [
   [2, 3],
   [3, 2],
@@ -240,7 +351,7 @@ for (const [stays, late] of [
   g.board(late);
   g.run(10);
   g.comeBack(stays, true);
-  g.run(100);
+  g.run(130);
   ok(!!g.of(stays).ride !== !!g.of(late).ride, `a restarted server that lost ${stays}'s seat: ${late} took it, and one of them has it in the end`);
 }
 {
@@ -274,13 +385,15 @@ for (const [stays, late] of [
     for (let i = 0; i < 12; i++) {
       const f = g.all[rnd(3)];
       f.stalled = !f.stalled;
-      if (rnd(2)) g.board(g.all[rnd(3)].id);
+      if (f.stalled || rnd(3)) {
+        if (rnd(2)) g.board(g.all[rnd(3)].id);
+      } else g.comeBack(f.id);
       g.run(rnd(12));
     }
     for (const f of g.all) f.stalled = false;
     g.run(6);
     const first = g.firstSeated();
-    g.run(20);
+    g.run(130);
     const on = g.all.filter((f) => f.ride);
     if (on.length > 1) shared++;
     if (first && !on.length) emptied++;
@@ -288,7 +401,7 @@ for (const [stays, late] of [
   }
   ok(
     !shared && !emptied && !robbed,
-    `150 rounds of friends stalling and getting on at random: ${shared} seats shared, ${emptied} left empty, ${robbed} taken away`,
+    `150 rounds of friends stalling, losing the connection and getting on at random: ${shared} seats shared, ${emptied} left empty, ${robbed} taken away`,
   );
 }
 {

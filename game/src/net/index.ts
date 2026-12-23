@@ -187,7 +187,7 @@ export class Net {
           if (!back) this.clearRemotes();
           const welcomedAt = typeof w.t === "number" ? w.t : 0;
           if (welcomedAt) this.remotes.clock(welcomedAt, true);
-          this.remotes.seats.back(welcomedAt, this.resumed);
+          this.remotes.seats.welcomed(welcomedAt, this.resumed);
           const renames = missedRenames(w.players, this.remotes.map);
           for (const [from, to] of renames) this.onRename?.(from, to);
           const here = new Set<number>();
@@ -203,7 +203,7 @@ export class Net {
             r.muted = this.mutes.has(p.id, p.nick);
             if (p.s) {
               r.push(sampleFrom(r === had ? welcomedAt : 0, p.s));
-              this.remotes.seats.hear(p.id, w.id, welcomedAt, p.s, true);
+              this.remotes.seats.hear(p.id, w.id, welcomedAt, p.s);
             }
           }
           for (const id of [...this.remotes.map.keys()]) if (!here.has(id)) this.leaveRemote(id);
@@ -832,7 +832,8 @@ export class Net {
 
   seatLost(driver: number, seat: number): boolean {
     const code = rideCode(driver, seat);
-    for (const r of this.remotes.list) if (this.remotes.seats.lostTo(r.id, this.selfId, code)) return true;
+    const now = this.remotes.serverNow();
+    for (const r of this.remotes.list) if (this.remotes.seats.lostTo(r.id, this.selfId, code, now)) return true;
     return false;
   }
 

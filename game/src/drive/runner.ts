@@ -5,7 +5,7 @@ import { makeLook } from "../npc/look";
 import { type Look, newPose } from "../npc/rig";
 import { Rng } from "../npc/rng";
 
-const IDLE = 0;
+const IDLE = 5;
 
 /** Somebody on foot because of a vehicle: a robbed owner, a thrown rider, the other driver in a crash. */
 export class Runner {

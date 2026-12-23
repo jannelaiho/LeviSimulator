@@ -984,6 +984,7 @@ export class Phone {
     }
     r.pitch = Math.max(this.lens === "back" ? -0.7 : -0.2, Math.min(this.lens === "back" ? 1.2 : 0.9, r.pitch));
     r.yaw = this.look + this.lensOff;
+    r.selfie = this.lens === "front";
     if (this.lens === "back") {
       r.aim = 1;
       r.scope = 1;

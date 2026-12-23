@@ -497,24 +497,12 @@ async function setScene(page, { date, time, weather }) {
 const WAIT = /^(wait|frames):(\d+)$/;
 const PRINT = /^print:/;
 
-// software WebGL draws only the frames asked for, so this asks for them and waits until they are drawn
-async function drawFrames(page, n) {
-  if (SEED !== null)
-    return page.evaluate((n) => {
-      if ("__e2eDraw" in window) window.__e2eDraw = n;
-      return window.__seed.run(n);
-    }, n);
-  await page.evaluate(
-    (n) =>
-      new Promise((res) => {
-        if (!("__e2eDraw" in window)) return res();
-        window.__e2eDraw = n;
-        const t0 = performance.now();
-        const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 120000 ? res() : setTimeout(f, 50));
-        f();
-      }),
-    n,
-  );
+async function drawForPrint(page) {
+  const held = await page.evaluate(() => "__e2eDraw" in window && ((window.__e2eDraw = 1), true));
+  // where the game draws by itself, the first frame waited for may run before the game's own
+  if (!held) return frames(page, 2);
+  // an open menu or phone halves the game's frame rate, so one seeded frame may be skipped
+  if (!(await untilTrue(page, () => window.__e2eDraw === 0, null, 120000))) throw new Error("--print: no frame was drawn");
 }
 
 const evaluateStep = (page, code) =>
@@ -535,9 +523,7 @@ async function runSteps(page, codes, stop) {
       continue;
     }
     if (PRINT.test(code)) {
-      await drawFrames(page, 1);
-      // a graphics card draws by itself, and the first frame asked for here may run before the game's own
-      if (!SOFTWARE && SEED === null) await frames(page, 2);
+      await drawForPrint(page);
       const value = await evaluateStep(page, code.replace(PRINT, ""));
       console.log(JSON.stringify({ print: value ?? null, stop: stop.label }));
       continue;
@@ -607,7 +593,23 @@ async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) 
       },
       { cam, last },
     );
-  } else await drawFrames(page, 2);
+  } else if (SEED !== null) {
+    await page.evaluate(() => {
+      if ("__e2eDraw" in window) window.__e2eDraw = 2;
+      return window.__seed.run(2);
+    });
+  } else {
+    await page.evaluate(
+      () =>
+        new Promise((res) => {
+          if (!("__e2eDraw" in window)) return res();
+          window.__e2eDraw = 2;
+          const t0 = performance.now();
+          const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 120000 ? res() : setTimeout(f, 50));
+          f();
+        }),
+    );
+  }
   if (SEED !== null) await page.evaluate(() => window.__seed.settleHud());
   const file = path.join(outDir, `${shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
   const view = await page.evaluate(() => window.__pictureView?.report());

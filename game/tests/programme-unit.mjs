@@ -366,5 +366,32 @@ const DAY3 = 2 * 1440;
   const gone = liesAfter(9);
   ok(!gone.lying && gone.x === 19, "somebody moved elsewhere gets up there and is not pulled back");
 }
+{
+  const h = happening("torch", 0, 100);
+  const leaves = (seconds, change) => {
+    const told = [];
+    const rules = { around: () => [h], active: () => null, P: { torch: { base: [0, 900], path: { total: 1000, at: (_d, o) => o.fill(0) } } } };
+    const join = Object.assign(Object.create(g.EventJoin.prototype), {
+      time: 0,
+      sparkUntil: 0,
+      lie: null,
+      bus: {},
+      stats: { torchScore: -1 },
+      torch: { id: h.id, lit: true, total: 0, inLine: 0, done: false },
+      o: { rules, toast: (t) => told.push(t) },
+    });
+    const s = { time: 10, stats: { fun: 0 }, player: { mode: "ski", x: 0, z: 0 } };
+    for (let t = 0; t < seconds; t++) join.tick(s, 1);
+    const before = told.length;
+    change(s);
+    join.tick(s, 1);
+    join.tick(s, 1);
+    return `${before} ${told.length} ${s.stats.fun} ${join.stats.torchScore} ${join.torch.lit}`;
+  };
+  const indoors = (s) => (s.interior = { id: "v3" });
+  ok(leaves(30, indoors) === "0 1 10 100 false", `leaving the torch run late still counts it, once (${leaves(30, indoors)})`);
+  ok(leaves(30, (s) => (s.time = h.end)) === "0 1 10 100 false", "so does being on the slope when it ends");
+  ok(leaves(10, indoors) === "0 0 0 -1 false", "leaving it at once does not");
+}
 
 if (bad) process.exit(1);

@@ -82,7 +82,16 @@ const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = awa
 
 {
   const state = { player: { x: 0, z: 0 }, interior: null };
-  const net = { ...questNet(), selfId: 1, client: { isOnline: true }, sendQuest: () => true, remotes: { map: new Map() } };
+  const sent = [];
+  let mute;
+  const net = {
+    ...questNet(),
+    selfId: 1,
+    client: { isOnline: true },
+    sendQuest: (op, _qid, data) => !!sent.push([op, data[0]]),
+    remotes: { map: new Map() },
+    onMute: (f) => (mute = f),
+  };
   const { give } = new PlayerGive({ net, getState: () => state, toast: () => {}, commands: [], choice: {} });
   const offered = (cur) => {
     give.inc = null;
@@ -94,5 +103,12 @@ const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = awa
   assert.deepEqual(outdoors, [true, false, false, false], "a hand-over needs a giver beside me in the same place");
   state.interior = { id: "bar", x: 3, z: 3 };
   assert.deepEqual([offered({ x: 4, z: 3, interior: "bar" }), offered({ x: 4, z: 3, interior: "pub" })], [true, false], "indoors too");
+  offered({ x: 4, z: 3, interior: "bar" });
+  sent.length = 0;
+  mute(7, true);
+  mute(5, false);
+  assert.ok(give.pendingLabel() && !sent.length, "muting somebody else, or unmuting the giver, leaves the offer");
+  mute(5, true);
+  assert.deepEqual([give.pendingLabel(), sent], [null, [["leave", 5]]], "muting the giver declines what they hold out");
 }
 console.log("heard-unit: ok");

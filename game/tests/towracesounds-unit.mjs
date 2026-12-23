@@ -55,8 +55,19 @@ const take = () => heard.splice(0).map((h) => h.name);
   ok(take().join() === "clack", "taking hold of the rope clacks once");
   tick();
   ok(!take().length, "and holding on is silent");
+  for (const [x, yaw] of [
+    [8, Math.PI / 2],
+    [-8, -Math.PI / 2],
+  ]) {
+    Object.assign(s.player, { x, z: 2 });
+    tick();
+    const pulled = net.towYaw();
+    ok(pulled !== null && Math.abs(pulled - yaw) < 0.3, `a taut rope turns a sled ${x} m to the side towards the machine (${pulled?.toFixed(2)})`);
+  }
+  Object.assign(s.player, { x: 0, z: 4 });
   tow.debugHold(-1);
   tick();
+  ok(net.towYaw() === null, "and no rope turns nothing");
   ok(!take().length, "letting go is silent");
   tow.debugHold(7);
   tick();

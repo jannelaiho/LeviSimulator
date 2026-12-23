@@ -178,6 +178,21 @@ const walk = (v, ...ps) => ps.forEach((p) => (p.vz = -v));
   ok(b.log.at(-1) === "left" && !b.job.current && b.job.theirs.size === 1, "somebody who walks away is free of it, but still sees it");
   ok(a.job.mine, "and the owner keeps it");
 }
+for (const yaw of [0.8, Math.PI / 2, -2]) {
+  const ends = [-1, 1].map((side) => {
+    const w = new World();
+    const k = side * (M.SPAN_M / 2 + 0.5);
+    const a = w.join(1, Math.sin(yaw) * k, Math.cos(yaw) * k);
+    w.run(0.5);
+    a.job.start(0, 0, yaw);
+    lift(a);
+    return a.job.mine.ends.join();
+  });
+  ok(
+    ends.join(" ") === "1,0 0,1",
+    `a barrow turned ${yaw.toFixed(1)}: who stands in front takes the front end, who stands behind the back (${ends.join(" ")})`,
+  );
+}
 for (const [away, keeper] of [
   [14, 2],
   [9, 1],

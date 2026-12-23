@@ -141,6 +141,11 @@ for (const kind of ["car", "van", "pickup", "taxi", "police", "snowcat", "snowmo
   cars.sweep(0.01, () => false);
   cars.leave(1);
   ok(cars.cars.get(1).m.root.visible, "a car its driver has just left is drawn, wherever it stands");
+  cars.drop(1);
+  ok(!seen(20), "one that nobody has seen since it came");
+  cars.leave(1);
+  const { m } = cars.cars.get(1);
+  ok(m.root.visible && !m.beam.visible && m.snowParts.every((p) => !p.visible), "stands there by day without headlights or snow when its driver gets out");
   g.setShadowReach(Number.POSITIVE_INFINITY);
 }
 

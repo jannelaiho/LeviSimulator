@@ -203,7 +203,9 @@ export class RemoteCars {
     const e = this.cars.get(id);
     if (!e) return;
     e.left = CAR_STAYS_S;
+    if (e.m.root.visible) return;
     e.m.root.visible = true;
+    this.dress(e, this.dark > 0.05 && !e.v.flip);
   }
 
   /** Stop drawing remote player `id`'s vehicle (out of range, got out, left). */

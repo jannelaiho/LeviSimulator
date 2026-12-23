@@ -320,6 +320,7 @@ t0_state=passed
 unit_state='did not run'
 e2e_state='did not run'
 retried=
+untested=
 
 summary() {
   say ''
@@ -328,6 +329,7 @@ summary() {
   say "unit and tools tests: $unit_state"
   say "E2E ($recorded_selection): $e2e_state"
   [ -z "$retried" ] || say "passed on retry: $retried"
+  [ -z "$untested" ] || say "NOT TESTED (skipped): $untested"
   say "record: $record_note"
   [ -z "$log" ] || say "full log: $log"
   say "$1"
@@ -439,6 +441,7 @@ e2e_ok=true
 e2e_state=$(sed -n -e 's/^SUITE OK: /OK: /p' -e 's/^SUITE FAILED: /FAILED: /p' "$e2e_log" | paste -s -d'|' - | sed 's/|/ | flag pass: /')
 [ -n "$e2e_state" ] || e2e_state=$([ "$e2e_ok" = true ] && echo passed || echo 'FAILED before the suite ran')
 retried=$(sed -n 's/^SUITE OK:.*; flaky: *\([^;]*\).*/\1/p' "$e2e_log" | paste -s -d' ' -)
+untested=$(sed -n -e 's/^skipped: //p' -e 's/^skipped part: //p' "$e2e_log" | awk '!seen[$0]++' | paste -s -d'|' - | sed 's/|/ | /g')
 if [ -n "$unit_pid" ]; then
   wait "$unit_pid" || true
   printf '\n--- unit tests and tools tests (ran beside the browser tests) ---\n'
@@ -464,7 +467,7 @@ fi
 if [ "$record" = true ]; then
   # A fix run's record carries the full run's selection with the delta's, so it stays apart from a full run's.
   [ "$fix" = false ] || recorded_selection="$fixed_selection, then fix since $(git -C "$root" rev-parse --short "$reviewed_sha"): $recorded_selection"
-  if url=$(sh "$root/tools/test-record.sh" post "$tested_sha" "$recorded_selection" "$t0_kind" "$retried" --confirm 2>"$record_err"); then
+  if url=$(sh "$root/tools/test-record.sh" post "$tested_sha" "$recorded_selection" "$t0_kind" "$retried" "$untested" --confirm 2>"$record_err"); then
     record_note="posted $url"
   else
     record_note="not posted: $(record_errors "$record_err")"

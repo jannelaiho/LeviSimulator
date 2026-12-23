@@ -1,6 +1,7 @@
 // e2e: voice low
 // covers: game/src/voice/
 // covers: game/worker/voice.ts
+// needs: relay
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, skip, teleport, until, sleep, watchErrors, checkNoErrors, boot, shot } from "../lib.mjs";
 
@@ -200,6 +201,7 @@ try {
   await teleport(B, { x: sp.x + 8, z: sp.z }, { within: 3 });
   const cred = await until(A, () => window.__vlog.find((e) => e.dir === "in" && e.m[0] === "I")?.m ?? null, null, 15000);
   check(!!cred, `the server answers the credential request (${JSON.stringify(cred)?.slice(0, 120)})`);
+  if (process.env.E2E_TURN) check(cred?.[1] === 1, "the run has a relay, so the server gives credentials for it");
   if (cred && cred[1] !== 1) {
     check(cred[2] === "unavailable", `no TURN configured: voice reports "${cred[2]}" cleanly`);
     const st = await until(A, () => window.__leviVoice.status === "unavailable", null, 5000);
@@ -207,7 +209,7 @@ try {
     await A.evaluate(() => window.__leviVoice.disable());
     checkNoErrors("A", A);
     checkNoErrors("B", B);
-    await skip(browser, "no TURN relay on this server (set VOICE_DEV_TURN for a local one): signalling / media not tested");
+    await skip(browser, "no TURN relay on this server (set VOICE_DEV_TURN for a local one): sound and shared screens not tested");
   }
   check(Array.isArray(cred?.[2]) && cred[2].every((s) => s.urls.every((u) => /^turns?:/.test(u))), "credentials carry TURN urls only (no STUN)");
   const got = await until(
@@ -306,8 +308,57 @@ try {
   check(saved, "the mute is saved in B's browser");
   await B.evaluate((a) => window.__leviVoice.setMuted(a, false), ids.a);
 
-  // a click on the settings gear would come while the game holds the mouse, which no player can do
+  const door = await A.evaluate(() => {
+    const [x, z] = window.__levi.interiors.extra.find((e) => e.id === "meetroom").door;
+    return { x, z };
+  });
+  for (const P of [A, B]) {
+    await teleport(P, door, { within: 5 });
+    await P.evaluate(() => window.__levi.interiors.requestEnter("meetroom"));
+  }
+  const inside = await Promise.all([A, B].map((P) => until(P, () => window.__levi.state.interior?.id === "meetroom", null, 10000)));
+  check(inside[0] && inside[1], "both go into the meeting room");
+  const linked = await until(A, (b) => !!window.__leviVoice.peers.get(b)?.connected && window.__leviVoice.share.canStart, ids.b, 25000);
+  check(!!linked, "in the meeting room: A and B are connected and A can share a screen");
+  if (!linked) throw new Error("no link in the meeting room, so no screen to share");
+  await A.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 640;
+    c.height = 360;
+    const g = c.getContext("2d");
+    let n = 0;
+    setInterval(() => {
+      g.fillStyle = n++ % 2 ? "#00c800" : "#00dc00";
+      g.fillRect(0, 0, c.width, c.height);
+    }, 100);
+    navigator.mediaDevices.getDisplayMedia = async () => c.captureStream(10);
+  });
+  // the game holds the mouse until the player presses Esc, so a click before that is one no player can make
   await A.keyboard.press("Escape");
+  await A.waitForSelector(".gm.show");
+  await A.click(".vc-share");
+  const picture = await until(
+    B,
+    (a) => {
+      const s = window.__leviVoice.share;
+      const f = s.from === a && s.frame();
+      if (!f) return null;
+      const c = document.createElement("canvas");
+      c.width = c.height = 1;
+      const g = c.getContext("2d");
+      g.drawImage(f, 0, 0, 1, 1);
+      const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
+      return gr > 150 && r < 80 && b < 80 ? `${r},${gr},${b}` : null;
+    },
+    ids.a,
+    20000,
+  );
+  check(!!picture, `B sees the green screen A shares (${picture})`);
+  if (!picture) await Promise.all([diag(A, "A"), diag(B, "B")]);
+  await A.click(".vc-share");
+  const cleared = await until(B, () => window.__leviVoice.share.from === 0 && !window.__leviVoice.share.frame(), null, 10000);
+  check(!!cleared, "A stops sharing: the picture goes from B's wall");
+
   await A.locator(".gm.show button", { hasText: "Settings" }).click();
   await A.click("#snd-tab-online");
   await A.click(".vc-set [data-vc=on]");

@@ -34,3 +34,17 @@ prints 'SUITE OK: tests: 1 passed, 0 failed, 0 skipped; skipped parts: oneoff(2)
 prints 'skipped part: oneoff: no lock here: lock checks'
 prints 'skipped part: oneoff: no deer'
 echo 'PASS the e2e suite line counts the parts a test skipped'
+
+suite 'a skipped test' '"PASS one"' '"SKIP no relay"'
+prints 'SUITE OK: tests: 0 passed, 0 failed, 1 skipped'
+prints 'skipped: oneoff: no relay'
+
+needs() {
+  step="--needs relay for $1"
+  ONLY=$1 sh "$root/game/tests/e2e/run.sh" --needs relay >"$tmp/output" 2>&1 || fail 'expected exit 0'
+  [[ $(cat "$tmp/output") == "$2" ]] || fail "expected \"$2\""
+}
+needs '^voice$' voice
+needs 'sanity|voice' voice
+needs 'sanity|touch' ''
+echo 'PASS the runner knows that the voice test needs a relay'

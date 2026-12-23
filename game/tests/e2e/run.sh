@@ -6,6 +6,7 @@
 #                                     time is about the total divided by the workers)
 #   E2E_OUT=<dir>                     logs (<name>.log), times.txt, summary.md and shots/ go here (default: ./out next to this file)
 #   ONLY="ghost|shop" sh run.sh ...    run a subset; a split test's parts are <test>-<part>: ONLY=<test> runs every part
+#   ONLY=... sh run.sh --needs relay  only prints the chosen tests whose script has the line "// needs: relay"
 #   E2E_RETRY=0                       no second run (default 1: a test that failed in the pool runs once more, alone,
 #                                     after the pool; passing then = "flaky", listed apart and not a failure)
 #   E2E_KNOWN=<file>                  the known failures on main (default known-failures.txt next to this file): a test
@@ -56,6 +57,16 @@ if [ "$1" = "--one" ]; then # worker: --one name gfx script [2 = the second run,
   exit 0
 fi
 
+# the pattern is wrapped in anchors below, so an anchor the caller adds ('^legend$') is dropped rather than matching nothing
+ONLY=$(printf '%s' "${ONLY:-.*}" | sed -e 's/^\^//' -e 's/\$$//' -e 's/|\^/|/g' -e 's/\$|/|/g' -e 's/(\^/(/g' -e 's/\$)/)/g')
+chosen() { grep -E "^(${ONLY})(-[a-z0-9]+)* "; }
+if [ "$1" = "--needs" ]; then
+  node "$HERE/jobs.mjs" list | chosen | while read -r n g f; do
+    ! grep -qx "// needs: $2" "$HERE/tests/$f" || echo "$n"
+  done
+  exit 0
+fi
+
 E2E_BASE=${1:-${E2E_BASE:-http://127.0.0.1:8787}}
 E2E_OUT=${E2E_OUT:-$HERE/out}
 KNOWN=${E2E_KNOWN:-$HERE/known-failures.txt}
@@ -69,8 +80,6 @@ JOBS=$E2E_OUT/jobs.txt; ALL=$E2E_OUT/jobs-all.txt
 # test scripts declare them in a `// e2e: <name> <low|full>` header line; the order is the measured times of earlier
 # runs, longest first, so the pool ends evenly (jobs.mjs).
 # (split tests: <test>-<part>; ONLY="<test>" selects all its parts, ONLY="<test>-<part>" one of them)
-# the pattern is wrapped in anchors below, so an anchor the caller adds ('^legend$') is dropped rather than matching nothing
-ONLY=$(printf '%s' "${ONLY:-.*}" | sed -e 's/^\^//' -e 's/\$$//' -e 's/|\^/|/g' -e 's/\$|/|/g' -e 's/(\^/(/g' -e 's/\$)/)/g')
 if [ -n "${E2E_ONEOFF:-}" ]; then # tools/run-e2e.sh --script: a copy beside tests/ so its '../lib.mjs' import resolves
   ONEOFF_DIR=$(mktemp -d "$HERE/.oneoff.XXXXXX")
   trap 'rm -rf "$ONEOFF_DIR"' EXIT
@@ -81,7 +90,7 @@ if [ -n "${E2E_ONEOFF:-}" ]; then # tools/run-e2e.sh --script: a copy beside tes
 else
 LIST=$(node "$HERE/jobs.mjs" list 2>/dev/null) || { echo "SUITE FAILED: $(node "$HERE/jobs.mjs" list 2>&1 >/dev/null | head -n 3)" >&2; exit 1; }
 fi
-printf '%s\n' "$LIST" | grep -E "^(${ONLY})(-[a-z0-9]+)* " > "$JOBS"
+printf '%s\n' "$LIST" | chosen > "$JOBS"
 [ -s "$JOBS" ] || { echo "SUITE FAILED: no tests match ONLY=${ONLY}" >&2; exit 1; }
 cp "$JOBS" "$ALL"
 if ! curl -s -o /dev/null --max-time 10 "$E2E_BASE/"; then echo "SUITE FAILED: no server at $E2E_BASE"; exit 1; fi

@@ -195,7 +195,9 @@ export class CloudSync {
     const full = await this.call<GetReply>("GET", link.key, GET_TIMEOUT_MS);
     if (!full.ok || !full.v.data || c.cloud?.key !== link.key) return;
     try {
-      await this.apply(c, link.key, full.v, await unpackBody(full.v.data));
+      const d = await unpackBody(full.v.data);
+      if (await this.host.store.isPlayed(c.id)) return this.fork(c);
+      await this.apply(c, link.key, full.v, d);
     } catch (e) {
       console.warn("[cloudsave] the backup could not be read", e);
     }
@@ -221,6 +223,7 @@ export class CloudSync {
     if (!r.v.rev || !r.v.data) throw new Error("No backup found for that code. Check it for typos.");
     const d = await unpackBody(r.v.data);
     const store = this.host.store;
+    store.refresh();
     const have = store.list.find((c) => c.cloud?.key === key);
     if (have && this.busy.has(have.id)) throw new Error(`${have.name} is still being backed up. Try again in a moment.`);
     if (have?.cloud) {
@@ -231,13 +234,12 @@ export class CloudSync {
         return have;
       }
       // a trip that is being played would save itself over the newer one
-      if (now && now.sum === have.cloud.sum && have.id !== store.playing) {
+      if (now && now.sum === have.cloud.sum && !(await store.isPlayed(have.id))) {
         await this.apply(have, key, r.v, d);
         store.setActive(have.id);
         return have;
       }
     }
-    store.refresh();
     if (store.full) throw new Error("All character slots are taken. Delete one first.");
     if (have) {
       this.fork(have);

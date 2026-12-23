@@ -3,7 +3,7 @@ import type { VenueSignSpec } from "../../../game/src/world/venueSign/spec";
 /** By venue id: what a sign has of its own. The rest comes from the kind of place. */
 export const VENUE_SIGNS: Record<string, Partial<VenueSignSpec>> = {
   v0: { above: "Ravintola", name: "W'inkkari", ink: "ice" },
-  v2: { make: "letters", ink: "red", ground: "cream" },
+  v2: { ink: "cream", ground: "red" },
   v3: { ink: "pink" },
   v5: { above: "Ravintola", name: "Kraivi" },
   v6: { above: "Rinneravintola", name: "Siwakka" },

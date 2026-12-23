@@ -35,6 +35,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
 - The airport is off (`&noairport`): to fly in, open the page's own address without it in a step.
 - Scores and the open hut say "You are offline" to a debug page: add `--query "&scoretest"`.
 - `net.client.start()` without a room name joins the default room, not the run's: pass `new URLSearchParams(location.search).get("room")`.
+- A `debug` page earns no achievements unless its address also has `&achvtest` (`--query "&achvtest"`).
 - `page.setViewportSize` fails; send `Emulation.setDeviceMetricsOverride` over CDP instead.
 
 A step file:
@@ -116,7 +117,7 @@ export default async ({ A, lib }) => {
 
 **Scripted walks.** Software WebGL frames are slow, so a walk that teleports the player once per wall-clock tick covers less ground than it appears to, and a straight line to a door is often blocked by a building. Step the walk by the game's own dt: set the position or input, `await simWait(page, seconds)` (it counts sim ticks, not wall time), and repeat in short hops along a path that goes around buildings, checking the position after each hop.
 
-**The ski bus in a simulated day.** `__levi.join.bus` is the bus line: `debug()` gives its stops, timetable and coaches. It follows the shared clock, so a day stepped faster than real time replaces that clock and steps the bus beside the villagers (`bus.clock = () => T`, then per step `T += dt; npcs.update(dt, …); bus.update(dt, state)`, with `dt` at most 0.1 s, the longest step the villagers take) and puts it back at the end (`delete bus.clock`). A bus that is not stepped stands in the road and holds up all traffic.
+**The ski bus in a simulated day.** `__levi.join.bus` is the bus line: `debug()` gives its stops, timetable and coaches. It follows the shared clock, so a day stepped faster than real time replaces that clock and steps the bus beside the villagers (`bus.clock = () => T`, then per step `T += dt; npcs.update(dt, …); bus.update(dt, state)`, with `dt` at most 0.1 s, the longest step the villagers take) and puts it back at the end (`delete bus.clock`). A bus that is not stepped stands in the road and holds up all traffic. Simulate on one page at a time: two pages of one room that both do it see frozen copies of each other's walkers, which stand in the road and hold the bus for 90 s.
 
 **Workers on 4 cores.** Use 1 worker (the default on software WebGL). Two workers doubled CPU use, slowed every test and ran the container out of memory, so the run was no faster.
 

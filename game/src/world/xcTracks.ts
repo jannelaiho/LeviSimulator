@@ -391,7 +391,7 @@ export class XcTracks {
       this.fire = flame;
       this.group.add(flame);
       lights.push({ x: firX, y: fy + 1.0, z: firZ, color: new THREE.Color("#ff9a40"), intensity: 160, distance: 18, flicker: true });
-      glow.add(firX, firZ, 12, 0.7);
+      glow.add(firX, firZ, 12, 0.7, { ownPower: true });
       const sx = kota.x + fx * 6.5 + fz * 2.2,
         sz = kota.z + fz * 6.5 - fx * 2.2,
         sy = hf.heightAt(sx, sz);
@@ -442,7 +442,7 @@ export class XcTracks {
       const hx = l.x + Math.sin(l.yaw) * 0.95,
         hz = l.z + Math.cos(l.yaw) * 0.95;
       halo.push(hx, l.y + 5.85, hz);
-      glow.add(hx, hz, 17, 0.55);
+      glow.add(hx, hz, 17, 0.55, { ownPower: true });
       if (i % 3 === 0) lights.push({ x: hx, y: l.y + 5, z: hz, color: warm, intensity: 140, distance: 26, ownPower: true });
     });
     heads.count = lamps.length;

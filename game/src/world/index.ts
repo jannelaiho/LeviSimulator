@@ -174,11 +174,11 @@ async function decodeForest(forestBuf: ArrayBuffer) {
 
 function addSledLighting(hf: Heightfield, glow: GlowMap, lightSources: LightSource[]): void {
   for (const l of sledLights((x, z) => hf.heightAt(x, z))) {
-    glow.add(l.tx, l.tz, 22, 0.55);
+    glow.add(l.tx, l.tz, 22, 0.55, { ownPower: true });
     lightSources.push({ x: l.x, y: l.y, z: l.z, color: new THREE.Color("#fff1d6"), intensity: 120, distance: 34, ownPower: true });
   }
   const f = sledAt(SLED_FIRE.s, SLED_FIRE.u);
-  glow.add(f.x, f.z, 9, 0.6);
+  glow.add(f.x, f.z, 9, 0.6, { ownPower: true });
   lightSources.push({ x: f.x, y: hf.heightAt(f.x, f.z) + 0.9, z: f.z, color: new THREE.Color("#ff9a40"), intensity: 90, distance: 14, flicker: true });
 }
 
@@ -352,6 +352,8 @@ interface TimeOfDayParts {
   xcTracks: XcTracks;
   forest: Forest;
   pool: LightPool;
+  glowMaps: { mains: THREE.Texture; ownPower: THREE.Texture | null };
+  villageLight: VillageLightMap | undefined;
 }
 
 function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
@@ -377,7 +379,9 @@ function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
     p.lifts.setNight(night);
     p.xcTracks.setNight(night);
     setForestNight(p.forest, night);
-    p.terrain.uniforms.uGlowStrength.value = (0.35 + 0.75 * lit) * (0.1 + 0.9 * on);
+    p.terrain.uniforms.uGlowMap.value = on > 0 ? p.glowMaps.mains : p.glowMaps.ownPower;
+    p.villageLight?.setPower(p.terrain.uniforms.villageLight, on > 0);
+    p.terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * night;
     p.terrain.uniforms.uFloodStrength.value = 0.35 + 0.75 * night;
     p.pool.strength = 0.5 + 0.5 * lit;
     p.pool.villageNight = lit;
@@ -565,8 +569,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const plumes = new Plumes(town.chimneys, props.sprays);
   root.add(town.group, lifts.group, pistes.group, props.group, yards.group, forest.group, nature.group, roads.group, plumes.group);
   if (place.snow) root.add(snowfall.points);
-  terrain.uniforms.uGlowMap.value = glow.build();
   villageLight?.build(terrain.uniforms.villageLight);
+  const glowMaps = { mains: glow.build(), ownPower: glow.ownPower?.build() ?? null };
 
   await reportLoad("Finishing the trip…", onProgress);
   const sky = new Sky(scene);
@@ -589,6 +593,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     sky,
     lifts,
     pool,
+    glowMaps,
+    villageLight,
     forest,
     town,
     tuikku,

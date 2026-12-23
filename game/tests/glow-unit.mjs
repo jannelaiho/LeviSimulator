@@ -20,6 +20,19 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
+globalThis.document = {
+  createElement: () => ({
+    getContext: () => ({ fillRect() {}, createRadialGradient: () => ({ addColorStop() {} }) }),
+  }),
+};
+const kept = [];
+const pools = new M.GlowMap(2700, 4096);
+pools.ownPower.add = (x) => kept.push(x);
+pools.add(1, 0, 14, 0.8);
+pools.add(2, 0, 17, 0.5, { ownPower: true });
+pools.add(3, 0, 42, 0.8, { flood: true });
+ok(kept.join() === "2,3", "in a power cut only floodlights and lamps with their own power keep their light on the snow");
+
 const u = { uGlowMap: { value: null }, uGlowStrength: { value: 1 }, uFloodStrength: { value: 1 } };
 const make = (opts) => {
   const m = new M.MeshLambertMaterial();

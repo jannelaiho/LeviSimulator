@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/season/newYear.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts";`,
+    contents: `export * from "./src/season/newYear.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts"; export { realNewYear } from "./src/season/calendar.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -67,6 +67,13 @@ ok(allowed(12, 28, 12, 18) && allowed(12, 28, 12, 1.9) && !allowed(12, 28, 12, 1
 ok(allowed(12, 31, 23, 10) && allowed(1, 1, 0, 10), "nobody is fined for a rocket at the real New Year, whatever the game clock says");
 ok(!allowed(12, 31, 17, 10) && !allowed(1, 1, 2, 10) && !allowed(12, 30, 23, 10), "that is one night");
 ok(!allowed(12, 20, 12, 20, "xmas"), "and only in the New Year season");
+
+const helsinki = (iso) => M.realNewYear(Date.parse(`${iso}+02:00`));
+ok(
+  !helsinki("2026-12-31T22:55:00") && !helsinki("2026-12-31T23:49:59") && helsinki("2026-12-31T23:50:00") && helsinki("2027-01-01T00:19:59"),
+  "the real New Year starts at ten to midnight in Finland",
+);
+ok(!helsinki("2027-01-01T00:20:00") && !helsinki("2026-12-30T23:55:00") && !helsinki("2027-01-02T00:05:00"), "and is over at twenty past");
 
 if (bad) {
   console.error(`SOME FAILED (${bad})`);

@@ -136,18 +136,63 @@ breakIn(b, 40);
 run(2);
 ok(holes(c).length === 2 && holes(c)[1].kind === "player", "a hole somebody fell through on foot is shared too");
 g.iceOf(b.s).swim = null;
-b.s.ice.holes.push({ id: b.s.ice.nextId++, x: 70, z: 0, r: 1.4, t0: b.s.time, level: 5, kind: "lead" });
+const real = (p) => holes(p).filter((h) => h.kind !== "lead");
+const trail = (p) => holes(p).filter((h) => h.kind === "lead");
+const skim = (p, x, z) => p.s.ice.holes.push({ id: p.s.ice.nextId++, x, z, r: 1.4, t0: p.s.time, level: 5, kind: "lead" });
+const lined = (p, q) => trail(p).length === trail(q).length && trail(p).every((h) => trail(q).some((o) => Math.hypot(h.x - o.x, h.z - o.z) < 0.5));
+sent = 0;
+b.s.ice.skim = { t: 0, dist: 0, lastX: 0, lastZ: 0, lead: 0 };
+for (let i = 0; i < 22; i++) {
+  const z = 60 + i * 2.25;
+  Object.assign(b.s.player, { x: 70 + i * 0.3 + i * i * 0.01, z });
+  skim(b, b.s.player.x, z);
+  if (i % 2) run(0.4);
+}
+ok(sent === 2 && trail(c).length === 16, `the trail of a skier who skims over the water is told as it grows (${sent} messages)`);
+b.s.ice.skim = null;
 run(2);
-ok(holes(c).length === 2, "the trail of a skier who skims over the water is not sent");
+ok(sent === 3 && trail(c).length === 22 && lined(b, c) && trail(c).every((h) => h.r === 1.4 && h.level === 5), `a 50 m skim takes three messages (${sent})`);
+const age = (p) => p.s.time - trail(p)[0].t0;
+ok(Math.abs(age(b) - age(c)) < 2 * g.TIME_SCALE, "and is as old for both");
+Object.assign(b.s.player, { x: 90, z: 60 });
+skim(b, 90, 60);
+skim(b, 90, 62.3);
+skim(b, 110, 60);
+skim(b, 110, 62.3);
+sent = 0;
+run(2);
+ok(sent === 2 && lined(b, c) && !trail(c).some((h) => h.x > 92 && h.x < 108), "two skims are told apart, with the ice between them whole");
+const [shared] = trail(b);
+Object.assign(b.s.player, { x: shared.x, z: shared.z });
+g.iceOf(b.s).grace = 0;
+g.tickIce(b.s, idle, w, 0.01);
+run(2);
+ok(
+  b.s.ice.swim?.holeId === shared.id && holes(c).some((h) => h.kind !== "lead" && Math.hypot(h.x - shared.x, h.z - shared.z) < 0.02),
+  "a patch of a told trail that somebody falls into is a hole for all",
+);
+b.s.ice.swim = null;
+const whole = trail(b).length;
+const e = enter(5, 250);
+run(8);
+ok(trail(e).length === whole && trail(c).length === whole, "who comes later sees it too, and nobody twice");
+leave(e);
+const lied = [0, 8, -10000, 0, -10000, 700, -10000, 1400];
+c.share.receive(c.s, w.features, 4, "prog", lied, now);
+ok(trail(c).length === whole, "a trail somebody claims from far away is not believed");
+run(180);
+ok(!trail(b).length && !trail(c).length, "it freezes over after three minutes for both");
+Object.assign(b.s.player, { x: 70, z: 0 });
+skim(b, 70, 0);
 breakIn(b, 70, "car");
 run(2);
-ok(holes(c).length === 3 && holes(c)[2].r === holes(b)[2].r && wrecks(c).length === 2, "but the patch somebody falls into is, with the car");
+ok(real(c).length === 4 && real(c)[3].r === real(b)[3].r && wrecks(c).length === 2, "a patch somebody falls into is a hole for all, with the car");
 
 d.share.receive(d.s, w.features, 3, "open", [-10000, 0, 300, 0, 1], now);
 d.share.receive(d.s, w.features, 3, "mark", [-10000, 0, 0, 0, "car:334455"], now);
-ok(holes(d).length === 3 && wrecks(d).length === 2, "a hole somebody claims from far away is not believed");
+ok(real(d).length === 4 && wrecks(d).length === 2, "a hole somebody claims from far away is not believed");
 d.share.receive(d.s, w.features, 3, "open", [25000, 40000, 300, 0, 1], now);
-ok(holes(d).length === 3, "nor one on dry land");
+ok(real(d).length === 4, "nor one on dry land");
 sent = 0;
 for (let i = 0; i < 100; i++) {
   d.share.receive(d.s, w.features, 9, "join", [], now);
@@ -173,4 +218,12 @@ ok(
 b.share.welcome(b.s, true, now);
 run(10);
 ok(room.every((p) => holes(p).length === 0) && !refused.length, "and stay so");
+run(70);
+Object.assign(b.s.player, { x: 0, z: 0 });
+const flood = (from, z, x) => c.share.receive(c.s, w.features, from, "prog", [0, 8, x * 100, z * 100, x * 100, z * 100 + 700, x * 100, z * 100 + 1400], now);
+for (let i = 0; i < 30; i++) flood(2, -50, i * 2);
+ok(trail(c).length === 40, `one player cannot open the whole lake (${trail(c).length} patches)`);
+c.s.ice.holes.length = 0;
+for (let i = 0; i < 30; i++) flood(2, -50, i * 2);
+ok(!trail(c).length, "nor again within the minute");
 process.exit(bad ? 1 : 0);

@@ -177,5 +177,17 @@ ok(!net.mutes.hasName("Kind"), "and once more undoes it");
 net.command("/mute");
 ok(lines().at(-1).includes("Muted: watcher"), "/mute alone lists them");
 
+const named = [];
+net.onOwnNick = (n) => named.push(n);
+net.command("/nick Aino");
+ok(!named.length && net.id.nick === "Me", "a name typed after /nick waits for the server");
+get("n", 1, "Aino2");
+ok(named.join() === "Aino" && net.id.nick === "Aino2", "once accepted the character keeps the name as typed, without the number the server added");
+net.command("/nick Eero");
+get("e", "rate", "You just changed your name.");
+net.sendNick("Aino");
+get("n", 1, "Aino");
+ok(named.join() === "Aino", "a name the server refused is not kept");
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

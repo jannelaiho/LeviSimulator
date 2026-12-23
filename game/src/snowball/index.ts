@@ -9,6 +9,7 @@ import type { NpcSystem, Body } from "../npc";
 import type { Command, SimState, SimInput } from "../sim";
 import type { Net } from "../net";
 import type { Avatar } from "../player/avatar";
+import { aimDots } from "../player/aimDots";
 import type { CrimeGlue } from "../player/crime";
 import type { ThrowGlue } from "../player/throwables";
 import type { CameraRig } from "../player/cameraRig";
@@ -49,6 +50,7 @@ const MUTED_FLIGHT_S = 4;
 const MUTED_ASIDE = 6;
 const THROW_EARLY_MS = 1500;
 const THROW_LATE_MS = 5000;
+const HIT_LATE_MS = 20_000;
 const THROWS_EACH = 12;
 
 export interface SnowballOptions {
@@ -216,14 +218,7 @@ export class SnowballGlue {
       toast: o.toast,
       throwFrom: (b, tx, ty, tz, err) => this.npcThrowBack(b, tx, ty, tz, err),
     });
-    this.arcDots = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.04, 6, 4),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false }),
-      DOTS,
-    );
-    this.arcDots.frustumCulled = false;
-    this.arcDots.count = 0;
-    this.arcDots.renderOrder = 5;
+    this.arcDots = aimDots(DOTS, 0.035);
     o.scene.add(this.arcDots);
     this.signs = this.makeSigns();
     o.scene.add(this.signs);
@@ -826,6 +821,8 @@ export class SnowballGlue {
       ra.thr = t0;
       audio.play("whoosh", { x, y, z }, { gain: 0.35, pitch: d[0] === 2 ? 1 : 1.3 });
     } else if (op === "mark" && d[0] === 3 && d.length >= 8) {
+      const me = d[1] !== 0 && d[1] === this.selfId();
+      if (me && this.local - Math.max(0, this.lastThrow) > HIT_LATE_MS) return;
       this.stats.recvHits++;
       const t0 = unwrapT(d[2], now);
       const slot = (d[7] & 15) - 1;
@@ -842,7 +839,7 @@ export class SnowballGlue {
         this.splats.body(r.group, x - r.cur.x, y - r.cur.y, z - r.cur.z, (b?.vx ?? 0) * -1, (b?.vz ?? 0) * -1, 0.3, null);
         audio.play("thump", { x, y, z }, { gain: 0.5, pitch: 1.6 });
       }
-      if (d[1] === this.selfId() && d[1] !== 0) {
+      if (me) {
         this.stats.myHitsOnPlayers++;
         const tnow = performance.now();
         if (tnow - this.hitToastT > 4000) {
@@ -1168,7 +1165,7 @@ export class SnowballGlue {
     }
     const from = this.o.crime.view.handPos(_v, this.o.crime.attackYaw());
     from.y = Math.max(from.y, p.y + 1.5);
-    const v = this.velocity(s, 0.55, from, p.yaw, _v2);
+    const v = this.velocity(s, 0.55, from, this.o.rig.yaw, _v2);
     const [wx, wz] = this.wind(this.now());
     const b = { x: from.x, y: from.y, z: from.z, vx: v.x, vy: v.y, vz: v.z };
     const k = (this.big ? BIG : SMALL).k;

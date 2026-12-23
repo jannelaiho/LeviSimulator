@@ -343,6 +343,10 @@
   outline: none;
 }
 
+.pf-rename.bad {
+  box-shadow: inset 0 0 0 2px var(--bad);
+}
+
 /* ---- creator */
 .pf-creator {
   z-index: 40;
@@ -402,6 +406,14 @@
 }
 .pf-f input[type="text"].bad {
   box-shadow: inset 0 0 0 2px var(--bad);
+}
+.pf-why {
+  margin-top: 7px;
+  font: 500 13px / 1.25 var(--f-body);
+  color: var(--bad);
+}
+.pf-why:empty {
+  display: none;
 }
 .pf-f input[type="range"] {
   width: 100%;

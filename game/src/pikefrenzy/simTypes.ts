@@ -1,1 +1,1 @@
-export type PikeCommand = { type: "pike"; kg: number };
+export type PikeCommand = { type: "pike"; kg: number; room?: string };

@@ -1,6 +1,7 @@
 // Periods are real-date windows in Europe/Helsinki; offSeason (Jun 1 - Sep 30) keeps the kaamos winter, snow included.
 import { place } from "../place/index.ts";
 import pack from "../../../places/levi/seasons.json" with { type: "json" };
+import { easterDay, type EasterDay } from "./easter";
 import { dayStrength, summerTime, sunOn, type Sun } from "./solar";
 
 export type SeasonId = "early" | "kaamos" | "advent" | "xmas" | "nye" | "skiweek" | "spring" | "vappu";
@@ -23,6 +24,7 @@ export interface Season {
   nuutti: boolean;
   firstSunrise: boolean;
   soupDay: boolean;
+  easter: EasterDay;
 }
 
 const NAMES = pack.names as Record<SeasonId, string>;
@@ -94,6 +96,7 @@ export function realNewYear(ms: number): boolean {
 }
 
 const THURSDAY = 4;
+const EASTER_CROWD = 1.35;
 
 export function seasonAt(ms: number): Season {
   const p = helsinkiParts(ms);
@@ -103,14 +106,15 @@ export function seasonAt(ms: number): Season {
   const eve = new Date(Date.UTC(p.y, p.mo - 1, p.d - 1));
   const firstSunrise = sun.half > 0 && sunAt(eve.getUTCFullYear(), eve.getUTCMonth() + 1, eve.getUTCDate()).half === 0;
   const daylight = off ? 0 : dayStrength(sun);
-  const crowd = CROWD[id];
+  const easter = easterDay(p.y, p.mo, p.d);
+  const crowd = easter === "weekend" ? EASTER_CROWD : CROWD[id];
   const snowCover = id === "early" ? (p.mo === 10 ? 0.3 : 0.3 + (p.d / 30) * 0.5) : meltCover(p.mo, p.d);
   const xmas = XMAS[id] ?? (id === "early" && p.mo === 11 && p.d >= 23 ? 0.3 : 0);
   const christmasEve = id === "xmas" && p.mo === 12 && p.d === 24;
   const pad = (n: number) => String(n).padStart(2, "0");
   return {
     id,
-    name: off ? pack.offSeason.name : christmasEve ? "Christmas Eve" : NAMES[id],
+    name: off ? pack.offSeason.name : christmasEve ? "Christmas Eve" : easter ? (easter === "palm" ? "Palm Sunday" : "Easter") : NAMES[id],
     dateKey: `${p.y}-${pad(p.mo)}-${pad(p.d)}`,
     month: p.mo,
     day: p.d,
@@ -126,6 +130,7 @@ export function seasonAt(ms: number): Season {
     nuutti: p.mo === 1 && p.d === 13,
     firstSunrise,
     soupDay: new Date(Date.UTC(p.y, p.mo - 1, p.d)).getUTCDay() === THURSDAY,
+    easter,
   };
 }
 

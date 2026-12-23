@@ -876,7 +876,11 @@ export class SocialSystem {
     const p = s.player;
     const myVenue = s.interior ? s.interior.id.split(":")[0] : "";
     const away = [...this.o.net.remotes.map.values()].filter(
-      (r) => r.cur && !(myVenue && r.cur.interior.split(":")[0] === myVenue) && !(!myVenue && !r.cur.interior && Math.hypot(r.cur.x - p.x, r.cur.z - p.z) < 40),
+      (r) =>
+        r.cur &&
+        !r.muted &&
+        !(myVenue && r.cur.interior.split(":")[0] === myVenue) &&
+        !(!myVenue && !r.cur.interior && Math.hypot(r.cur.x - p.x, r.cur.z - p.z) < 40),
     );
     if (!away.length) return null;
     return c;

@@ -488,6 +488,19 @@ export async function wearSkis(page, on = true) {
   if (!(await until(page, done, on, 2000))) throw new Error(`wearSkis: C left the player in mode ${(await now()).mode}`);
 }
 
+/**
+ * Stands the player at the top of a piste with skis on, for `ski(page, line)` with the line it returns. A player without
+ * skis is given a pair.
+ */
+export async function startRun(page, id, step = 6) {
+  await outdoors(page, "startRun");
+  const line = await pisteLine(page, id, step);
+  await page.evaluate(() => (window.__levi.state.stats.hasSkis = true));
+  await goNear(page, { x: line[0][0], z: line[0][1] });
+  await wearSkis(page);
+  return line;
+}
+
 /** The middle of a piste from the top down, as [x, z] points about `step` metres apart. */
 export const pisteLine = (page, id, step = 6) =>
   page.evaluate(

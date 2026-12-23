@@ -39,7 +39,23 @@ const ok = (c, m) => {
   ok(M.bendShare(0) > 0.3 && M.bendShare(0) < 0.5 && M.bendShare(9) === 0, "the ruts fade at a sharp bend only");
 }
 
-const { props, q } = buildWorld(M);
+const { props, q, roads, f } = buildWorld(M);
+{
+  const verts = [];
+  roads.group.traverse((o) => {
+    const r = o.geometry?.getAttribute("aR"),
+      p = o.geometry?.getAttribute("position");
+    if (r)
+      for (let i = 0; i < r.count; i++)
+        if (r.getZ(i) < 2.5) verts.push({ x: p.getX(i), z: p.getZ(i), v: r.getY(i), hw: r.getW(i), share: r.getZ(i) - Math.round(r.getZ(i)) });
+  });
+  const snowed = (x, z) => verts.filter((a) => Math.hypot(a.x - x, a.z - z) < 1.5 && a.share > 0.401).length;
+  const tips = verts.filter((a) => a.v < -0.98 * a.hw && a.share > 0.401);
+  ok(tips.length > 40 && tips.every((a) => a.share > 0.475), `a road that starts in the open is all snow at its tip (${tips.length})`);
+  const loops = f.roads.filter(({ points: p }) => p.length > 3 && Math.hypot(p[0][0] - p.at(-1)[0], p[0][1] - p.at(-1)[1]) < 0.5);
+  ok(loops.length > 5 && loops.every(({ points: [[x, z]] }) => !snowed(x, z)), `a road that closes on itself has no snow across it (${loops.length})`);
+  ok(!snowed(442, -1995), "nor has a road that runs back into itself");
+}
 const onMap = (t) => !M.isLeftOut(t);
 const cars = props.takeables().filter((t) => ["car", "van", "pickup", "mound"].includes(t.kind));
 ok(cars.every(onMap), "no parked car is left out");

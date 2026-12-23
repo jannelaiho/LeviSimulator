@@ -4,8 +4,9 @@ globalThis.localStorage ??= { getItem: () => null, setItem: () => {} };
 const out = await build({
   stdin: {
     contents: [
-      `export { boardPose, skiPose } from "./src/npc/anim.ts";`,
+      `export { boardPose, bootsOnly, equipmentPose, skiPose, swapFooting } from "./src/npc/anim.ts";`,
       `export { newPose } from "./src/npc/rig.ts";`,
+      `export { NUM_KEYS } from "./src/player/poseKeys.ts";`,
       `export * as THREE from "three";`,
       `export { moved } from "./src/npc/body/motion.ts";`,
       `export { gunPose } from "./src/combat/weapons.ts";`,
@@ -160,5 +161,36 @@ for (const [what, change] of [
   const busy = turns(change);
   check(busy.left < 0.01 && busy.right < 0.01, `hands that hold ${what} plant no pole`);
 }
+
+/** Boots on a slope while the pair goes on or comes off: the steepest they tilt, and the largest step in one frame. */
+function swap(board, on, slope) {
+  const states = new WeakMap(),
+    look = { seed: 0.4 },
+    cur = newPose();
+  const spot = { groundAt: (_x, z) => -z * Math.tan(slope), x: 0, y: 0, z: 0, yaw: 0 };
+  let before = Number.NaN,
+    most = 0,
+    step = 0;
+  for (let i = 0; i < 90; i++) {
+    const to = board ? boardPose(newPose(), 0, slope, 0, 0) : skiPose(newPose(), 0, 0, 0, slope, 0, 0);
+    M.equipmentPose(to, board, on, Math.min(1, Math.max(0, i - 20) / 50));
+    for (const key of M.NUM_KEYS) cur[key] += (to[key] - cur[key]) * (i ? 0.18 : 1);
+    M.swapFooting(cur, to);
+    cur.skis = to.skis;
+    cur.board = to.board;
+    const tilt = M.moved(states, cur, look, 100 + i / 60, spot).pose.footPitch;
+    if (i > 0) step = Math.max(step, Math.abs(tilt - before));
+    before = tilt;
+    most = Math.max(most, Math.abs(tilt));
+  }
+  return { most, step };
+}
+for (const slope of [0.44, -0.44]) {
+  const seen = [swap(false, true, slope), swap(false, false, slope)];
+  check(Math.max(...seen.map((s) => s.most)) < 0.47 && Math.max(...seen.map((s) => s.step)) < 0.06, "boots keep to the slope while skis go on and come off");
+}
+const boots = skiPose(newPose(), 0, 0, 0, 0.44, 0, 0);
+M.bootsOnly(boots);
+check(boots.stand === 0 && boots.footPitch === 0 && boots.footRoll === 0, "boots without skis leave the slope to the walking feet");
 
 if (failed) process.exitCode = 1;

@@ -14,6 +14,7 @@ import {
   BOARD_SKID_YAW,
   BOARD_STANCE_YAW,
   boardOnShoulder,
+  bootsOnly,
   boardPose,
   equipmentBoardYaw,
   equipmentPose,
@@ -28,6 +29,7 @@ import {
   seatedPose,
   skiPose,
   skisOnShoulder,
+  swapFooting,
   type Gait,
 } from "../npc/anim";
 import { snowSoftness } from "../fx/snowDepth";
@@ -239,6 +241,7 @@ export class Avatar {
     const freeTarget = tgt as RestPose;
     for (const key of REST_KEYS) free[key] = (free[key] ?? 0) + ((freeTarget[key] ?? 0) - (free[key] ?? 0)) * a;
     if (fallen) for (const key of ROOT_KEYS) cur[key] = tgt[key];
+    swapFooting(cur, tgt);
     this.pose.skis = t.skis;
     this.pose.poles = t.poles;
     this.pose.board = t.board;
@@ -432,6 +435,7 @@ export class Avatar {
       if (this.board && st.hasSkis) boardPose(t, 0, slopePitch, time, 0.5, 0, undefined, this.across);
       else skiPose(t, 0, 0, 0, slopePitch, time, 0.5, undefined, this.across);
       if (!st.hasSkis || this.gearOff) {
+        bootsOnly(t);
         t.skis = 0;
         t.poles = false;
         t.board = false;

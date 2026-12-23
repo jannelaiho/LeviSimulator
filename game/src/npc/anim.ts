@@ -3,7 +3,17 @@ import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "./skeleton";
 import { armsAt } from "./arms";
 import { HIP_H, LEG, legIK } from "./legs";
 import { smooth, clamp01 } from "../math.ts";
-export { BOARD_SKID_EDGE, BOARD_SKID_YAW, BOARD_STANCE_YAW, boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
+export {
+  BOARD_SKID_EDGE,
+  BOARD_SKID_YAW,
+  BOARD_STANCE_YAW,
+  boardOnShoulder,
+  bootsOnly,
+  equipmentBoardYaw,
+  equipmentPose,
+  skisOnShoulder,
+  swapFooting,
+} from "./equipment";
 
 export function stepHz(speed: number): number {
   const s = Math.max(0, Math.min(8, speed));

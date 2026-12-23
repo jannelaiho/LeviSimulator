@@ -13,6 +13,7 @@ import {
   BOARD_STANCE_YAW,
   buttPose,
   boardOnShoulder,
+  bootsOnly,
   boardPose,
   crashPose,
   drunkOverlay,
@@ -29,6 +30,7 @@ import {
   seatedPose,
   skiPose,
   skisOnShoulder,
+  swapFooting,
 } from "../npc/anim";
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
 import { bathingOnWire, xcFromWire } from "./protocol";
@@ -880,6 +882,7 @@ export class RemotePlayer {
       if (flags & F.board && hasSkis) boardPose(tp, 0, pitch, time, this.seed, 0, undefined, across);
       else skiPose(tp, 0, 0, 0, pitch, time, this.seed, undefined, across);
       if (!hasSkis) {
+        bootsOnly(tp);
         tp.skis = 0;
         tp.poles = false;
         tp.board = false;
@@ -1099,6 +1102,7 @@ export class RemotePlayer {
     const a = fr.snap ? 1 : 1 - Math.exp(-fr.rate * fr.dt);
     for (const key of NUM_KEYS) cur[key] += (tp[key] - cur[key]) * a;
     if (fr.fallen) for (const key of ROOT_KEYS) cur[key] = tp[key];
+    swapFooting(cur, tp);
     this.pose.skis = tp.skis;
     this.pose.poles = tp.poles;
     this.pose.board = tp.board;

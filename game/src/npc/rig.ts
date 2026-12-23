@@ -288,7 +288,8 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
 
 export function newPose(): Pose {
   const p: Pose = { ...NEUTRAL_POSE };
-  return Object.assign(p, { cig: 0, cigPuff: 0, held: 0, heldL: false, heldTilt: 0, rest: 0, restArms: 0 });
+  const optional: Required<Omit<AnimatedPose, keyof Pose>> = { cig: 0, cigPuff: 0, held: 0, heldL: false, heldTilt: 0, rest: 0, restArms: 0 };
+  return Object.assign(p, optional);
 }
 const DEFAULT = newPose();
 export function resetPose(p: Pose): Pose {

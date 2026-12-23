@@ -351,6 +351,7 @@ function placeHeld(h: Holder, pose: Pose, look: Look, aimAt: THREE.Vector3 | nul
 
 /** Where a thing stands or leans that a hand reaches for. */
 export interface Stood {
+  w: WeaponId;
   x: number;
   y: number;
   z: number;
@@ -437,7 +438,7 @@ export class WeaponView {
     this.rightHand(yaw);
     const av = this.avatar;
     placeHeld(this.held, av.pose, av.look, this.aimAt, this.aimK);
-    if (carried < 1) placeBetween(this.held, carried, this.stood, av.root.position.y, yaw);
+    if (carried < 1 && this.stood?.w === id) placeBetween(this.held, carried, this.stood, av.root.position.y, yaw);
   }
 
   muzzlePos(out: THREE.Vector3): THREE.Vector3 | null {

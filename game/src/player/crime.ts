@@ -727,6 +727,7 @@ export class CrimeGlue implements StrikeHooks {
       }
       case "pick":
         this.cmd({ a: "take", w: t.spot.w, key: t.spot.key, respawn: t.spot.respawn, price: t.spot.price, text: this.pickText(t.spot) });
+        if (t.spot.price && t.spot.price > s.stats.money) return true;
         audio.play(t.spot.price ? "cash" : "clack", null, { gain: 0.6, delay: this.lift(t.spot.key, t.spot.w, this.spawnObjs.get(t.spot.key), "weapon") });
         if (t.spot.w === "chair") {
           let bb: Body | null = null,
@@ -780,18 +781,18 @@ export class CrimeGlue implements StrikeHooks {
   /** Bends down for it, or reaches for what stands; the seconds until the hand is there. */
   private lift(key: string, item: string, o: THREE.Object3D | undefined, what: BendFor): number {
     if (!o) return 0;
-    if (o.userData.high) return this.reachFor(key, item, o);
+    if (o.userData.high) return this.reachFor(key, item as WeaponId, o);
     return this.lifting.start(key, cueBend("pickup", item, o.position, what)) ? BEND_GRIP_S : 0;
   }
 
-  private reachFor(key: string, item: string, o: THREE.Object3D): number {
+  private reachFor(key: string, item: WeaponId, o: THREE.Object3D): number {
     if (!this.lifting.start(key, cueReach("take", item, o.position))) return 0;
-    this.standsAt(o.position.x, o.position.y + (o.userData.up ?? 0), o.position.z, o.rotation.y);
+    this.standsAt(item, o.position.x, o.position.y + (o.userData.up ?? 0), o.position.z, o.rotation.y);
     return REACH_GRIP_S;
   }
 
-  private standsAt(x: number, y: number, z: number, yaw: number): void {
-    this.view.stood = { x, y, z, yaw };
+  private standsAt(w: WeaponId, x: number, y: number, z: number, yaw: number): void {
+    this.view.stood = { w, x, y, z, yaw };
   }
 
   private ripSign(id: number): void {
@@ -811,7 +812,7 @@ export class CrimeGlue implements StrikeHooks {
     const at = { x: g.x, y: this.o.world.heightAt(g.x, g.z), z: g.z };
     const reached = g.w === STANDS ? cueReach("give", g.w, at) : cueBend("putdown", g.w, at, "weapon");
     if (!reached) return;
-    if (g.w === STANDS) this.standsAt(at.x, at.y, at.z, g.yaw);
+    if (g.w === STANDS) this.standsAt(g.w, at.x, at.y, at.z, g.yaw);
     this.layDown();
     this.putting = { id: g.id, w: g.w, reached };
     this.syncT = 0;

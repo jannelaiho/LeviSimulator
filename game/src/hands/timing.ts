@@ -162,6 +162,9 @@ export const gripAt = (a: Act): number => (bends(a.kind) ? BEND_GRIP_S : REACH_G
 export const armsHand = (a: Act): boolean => fetches(a) && a.vessel === VESSEL.none && !a.pocket;
 export const reachingForWeapon = (a: Act | null): boolean => !!a && (a.kind === "pickup" || a.kind === "take") && armsHand(a) && a.t < gripAt(a);
 
+/** The weapon has left the hand for the ground. */
+export const laidDown = (a: Act | null): boolean => !!a && (a.kind === "putdown" || a.kind === "give") && armsHand(a) && a.t >= gripAt(a);
+
 /** 0 as it stood on the ground, 1 as the hand carries it. */
 export function carriedAt(a: Act | null): number {
   if (!a || !stands(a.kind, a.vessel)) return 1;

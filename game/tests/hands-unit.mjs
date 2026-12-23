@@ -496,6 +496,7 @@ ok(
   local.update(0.02, false);
   ok(stand(), "where it then stays");
   right.weapon = false;
+  ok(M.actPace(local.q.cur, 3) > 1, "walking off hurries it");
   local.q.clear();
   M.handCue.fn = null;
 }
@@ -543,16 +544,36 @@ ok(
   remote.announced(1, { act: "putdown", vessel: VESSEL.none, face: 0, pocket: false });
   gate.armed = true;
   remote.pose(1, M.newPose(), gate);
-  ok(remote.map.get(1).q.cur.side === 1 && !remote.reachingForWeapon(1), "a friend puts a weapon down with the hand that holds it");
-  ok(side(false, false) === 1 && side(false, true) === 1 && remote.reachingForWeapon(1), "a friend's arm stays the same when the weapon arrives mid-bend");
+  ok(remote.map.get(1).q.cur.side === 1 && !remote.hidesWeapon(1, "axe"), "a friend puts a weapon down with the hand that holds it");
+  ok(side(false, false) === 1 && side(false, true) === 1 && remote.hidesWeapon(1, "axe"), "a friend's arm stays the same when the weapon arrives mid-bend");
   remote.announced(1, { act: "take", vessel: VESSEL.none, face: 0, pocket: false });
   gate.armed = false;
   remote.pose(1, M.newPose(), gate);
   ok(
-    remote.map.get(1).q.cur.side === 1 && remote.reachingForWeapon(1) && remote.carried(1) === 0 && remote.carried(2) === 1,
+    remote.map.get(1).q.cur.side === 1 && remote.hidesWeapon(1, "axe") && remote.carried(1) === 0 && remote.carried(2) === 1,
     "a friend reaches for what stands, and it is not in the hand yet",
   );
-  ok(side(true, true) === -1 && !remote.reachingForWeapon(1), "and a friend with a weapon pockets things with the other hand");
+  for (const [act, grip] of [
+    ["give", M.REACH_GRIP_S],
+    ["putdown", M.BEND_GRIP_S],
+  ]) {
+    remote.announced(1, { act, vessel: VESSEL.none, face: 0, pocket: false });
+    gate.armed = true;
+    remote.pose(1, M.newPose(), gate);
+    ok(!remote.hidesWeapon(1, "chair"), `${act}: a friend's weapon is in the hand on the way down`);
+    const { q } = remote.map.get(1);
+    q.cur.t = grip + 0.01;
+    ok(remote.hidesWeapon(1, "chair"), `${act}: and gone from it once it is on the ground, though the state still says otherwise`);
+    q.cur.t = 5;
+    remote.pose(1, M.newPose(), gate);
+    ok(!q.cur && remote.hidesWeapon(1, "chair") && !remote.hidesWeapon(1, "axe"), `${act}: also after the move, but not a new weapon`);
+    remote.hidesWeapon(1, null);
+    ok(!remote.hidesWeapon(1, "chair"), `${act}: picked up again it shows at once`);
+    Object.assign(remote.map.get(1), { laid: "chair", laidAt: performance.now() / 1000 - 2 });
+    ok(!remote.hidesWeapon(1, "chair"), `${act}: and only for a moment`);
+  }
+  gate.armed = false;
+  ok(side(true, true) === -1 && !remote.hidesWeapon(1, "axe"), "and a friend with a weapon pockets things with the other hand");
 }
 {
   const s = { player: { mode: "walk", x: 0, y: 0, z: 0, yaw: 0 }, stats: {}, time: 0, events: [], carry: null, interior: null };

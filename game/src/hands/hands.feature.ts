@@ -62,7 +62,7 @@ export default defineFeature("hands", {
     };
     interiors.playerHand = (p, yaw, turn) => local.roomPose(p, yaw, turn);
     remoteHands.pose = (id, p, g) => remote.pose(id, p, g);
-    remoteHands.reachingForWeapon = (id) => remote.reachingForWeapon(id);
+    remoteHands.hidesWeapon = (id, weapon) => remote.hidesWeapon(id, weapon);
     remoteHands.weaponCarried = (id) => remote.carried(id);
 
     const at = (s: SimState, id: number): { x: number; z: number } | null => {
@@ -133,7 +133,7 @@ export default defineFeature("hands", {
       av.weaponCarried = () => 1;
       interiors.playerHand = null;
       remoteHands.pose = null;
-      remoteHands.reachingForWeapon = null;
+      remoteHands.hidesWeapon = null;
       remoteHands.weaponCarried = null;
     });
     return handle;

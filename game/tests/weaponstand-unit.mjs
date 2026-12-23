@@ -25,14 +25,17 @@ const HAND = new THREE.Vector3(3, 1, 4.4);
 const world = { heightAt: () => 0.1 };
 const TOP = new THREE.Vector3(0, 1, 0);
 
-function held(id) {
+function held(id, scale = 1) {
   const m = weaponModel(id);
   const holder = new THREE.Group();
   holder.matrixAutoUpdate = false;
   m.obj.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -2);
   m.obj.position.copy(m.grip).applyQuaternion(m.obj.quaternion).multiplyScalar(-1);
   holder.add(m.obj);
-  holder.matrix.makeRotationY(0.4).setPosition(HAND);
+  holder.matrix
+    .makeRotationY(0.4)
+    .scale(new THREE.Vector3(scale, scale, scale))
+    .setPosition(HAND);
   return { id, m, holder };
 }
 function shape(h) {
@@ -48,10 +51,17 @@ for (const id of ["shovel", "pole", "ski", "chair", "chicken"]) {
   const from = held(id);
   placeBetween(from, 0, stood, 0.1, 0);
   ok(apart(shape(from), lying.children[0].matrixWorld) < 1e-6, `${id}: starts exactly as it stood`);
-  const there = held(id);
+  const there = held(id, 0.8);
   const grip = shape(there);
   placeBetween(there, 1, stood, 0.1, 0);
   ok(apart(shape(there), grip) < 1e-6, `${id}: ends exactly in the grip`);
+  const turn = (k) => {
+    const h = held(id);
+    placeBetween(h, k, stood, 0.1, 0);
+    return new THREE.Quaternion().setFromRotationMatrix(shape(h));
+  };
+  const whole = turn(0).angleTo(turn(1));
+  ok(Math.abs(turn(0).angleTo(turn(0.5)) - whole / 2) < 1e-4, `${id}: turns evenly on the way`);
 }
 {
   const friend = held("shovel");
@@ -65,6 +75,15 @@ for (const id of ["shovel", "pole", "ski", "chair", "chicken"]) {
     "a friend's shovel stands on the ground with its shaft in the hand",
   );
   ok(top.z < 0, "and leans away from the friend, towards the wall");
+}
+
+{
+  const stood = { x: 3, y: 0, z: 4, yaw: 0 };
+  const half = held("chair");
+  placeBetween(half, 0.5, stood, 0, 0);
+  const back = half.m.grip.clone().applyMatrix4(shape(half));
+  const before = half.m.grip.clone().add(new THREE.Vector3(stood.x, stood.y, stood.z));
+  ok(back.distanceTo(before.lerp(HAND, 0.5)) < 1e-6, "a chair's back moves evenly from where it stood to the hand");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

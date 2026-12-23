@@ -56,6 +56,9 @@ Every model call re-reads the whole context, so the number of calls drives cost 
   (`tools/role.sh --print-repo`: the upstream when the checkout is a fork); `--head-owner` names the fork owner, so a
   contributor can push from a fork without targeting the fork's `main`.
 
+- **The next pull request from the same `claude/…` branch,** after its last one merged: `git remote prune origin && git fetch origin main`, then
+  `git checkout -B <branch> origin/main`, and push with `tools/open-pr.sh`. The merge deletes the branch on GitHub; without the
+  prune your checkout still remembers it, and a `git push --force-with-lease` by hand is rejected.
 - **A branch stacked on another, after that one is squash-merged:** do not merge `main` into it. Start again from
   `main` and cherry-pick only its own commits. `main` has the parent's changes as one new commit, so a merge applies
   them a second time, and in the `merge=union` files of `.gitattributes` git keeps both copies (doubled imports,

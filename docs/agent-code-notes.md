@@ -46,6 +46,8 @@ Loaded only for code work. Read it before touching the game or the worker;
   room on arrival, answering those who ask) and try again when it returns false: it leaves room for the player's own actions.
 - **A remote player's slot stays held for 30 s after they drop** and nothing announces it, so their last state keeps being drawn. A feature that needs
   to know the player is still live asks `RemotePlayer.heardWithin(serverNow, ms)` and sends its own heartbeat bit (state is otherwise sent only on change, keepalive 20 s).
+- **Every deed has an achievement.** `deed(s, "x")` (`game/src/sim/deeds.ts`) counts something an achievement waits for; `achievement-deeds-unit` fails for one without.
+  To remember something else, use an optional field of the feature's own state in the save, or read what is there already (`workedBar` in `game/src/sim/crime.ts`).
 - **Saves and server tables only gain fields.** After a bad release the version before it runs with what the newer one wrote: never
   rename, drop or give a new meaning to a saved field, a stored key or a column. A new Durable Object class (a migration in
   `wrangler.jsonc`) cuts the way back to every version before it, so ship it alone, in a release of its own.

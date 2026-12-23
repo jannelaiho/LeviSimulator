@@ -210,6 +210,32 @@ rm "$tmp/bin/git" && hash -r
 printf '%s\n' ours theirs >'left over.ts' && g commit -qam 'fix: resolved'
 run 0 --no-rebase
 
+# A file of the game that the branch changes and Biome would rewrite stops the push; without Biome the check is skipped aloud.
+mkdir -p game/src places/levi/content && printf 'export const x = 1\n' >game/src/new.ts && cp game/src/new.ts places/levi/content/deer.ts && cp game/src/new.ts loose.ts
+mkdir -p tools && cp game/src/new.ts tools/new.mjs && printf 'echo  x\n' >tools/new.sh && printf 'export const = ;\n' >game/src/broken.ts
+printf 'node_modules\n' >.gitignore && printf 'not code\n' >game/notes.md
+printf '{ "vcs": { "enabled": false } }\n' >game/biome.json
+g add -A && g commit -qm 'feat: new files'
+pushed=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
+mkdir -p game/node_modules && ln -s "$root/game/node_modules/.bin" game/node_modules/.bin
+run 2 --no-rebase
+[[ $(sed -n '/not formatted:/,/nothing was pushed/p' "$tmp/out" | grep '^  ' | paste -sd' ') = '  game/src/new.ts   places/levi/content/deer.ts   tools/new.mjs' ]] && grep -q '^::error title=parse.*broken.ts' "$tmp/out" ||
+  { cat "$tmp/out" >&2; echo 'FAIL the unformatted files are not named' >&2; exit 1; }
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$pushed" ]] || { echo 'FAIL an unformatted file was pushed' >&2; exit 1; }
+printf 'export const x = 1;\n' | tee game/src/new.ts game/src/broken.ts tools/new.mjs >places/levi/content/deer.ts
+printf 'broken\n' >game/biome.json && g commit -qam 'fix: format'
+run 2 --no-rebase
+grep -Fq 'the format check failed' "$tmp/out"
+printf '{ "vcs": { "enabled": false } }\n' >game/biome.json && g commit -qam 'fix: settings'
+run 0 --no-rebase
+rm game/node_modules/.bin
+printf 'export const x = 2\n' >game/src/new.ts && g commit -qam 'fix: no Biome here'
+run 0 --no-rebase
+grep -Fq 'the format check was skipped' "$tmp/out"
+printf 'export const x = 2;\n' >game/src/new.ts && g commit -qam 'fix: format again'
+ln -s "$root/game/node_modules/.bin" game/node_modules/.bin
+run 0 --no-rebase
+
 # After a push, and only then, the open pull requests that change the same files are named; not knowing them only warns.
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$tmp/o/r.git.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/o/r.git
 git -C "$REMOTE" update-ref refs/pull/6/head "$(git rev-parse HEAD)"
@@ -226,7 +252,7 @@ g checkout -q -b theirs origin/main
 printf 'theirs\n' >file.txt && g commit -qam 'fix: theirs'
 git -C "$REMOTE" fetch -q "$tmp/work" theirs && git -C "$REMOTE" update-ref refs/pull/6/head FETCH_HEAD
 g checkout -q feature
-mkdir -p game/src/art && printf 'x\n' >game/src/art/sky.ts && g add game && g commit -qm 'feat: sky'
+mkdir -p game/src/art && printf 'x;\n' >game/src/art/sky.ts && g add game && g commit -qm 'feat: sky'
 ln -s "$root/tools" "$tmp/tools-link"
 (cd game && ../../tools-link/open-pr.sh --confirm --repo o/r --no-rebase) >"$tmp/out" 2>&1 || { cat "$tmp/out" >&2; echo 'FAIL from a folder below the root' >&2; exit 1; }
 early() {
@@ -251,4 +277,12 @@ run 0 --no-rebase
 grep -Fq 'shared-files: GitHub has no head for pull request 6, so it is left out' "$tmp/out"
 ! grep -Fq 'could not tell' "$tmp/out"
 
-printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, never drops a remote commit and refuses agent commits and leftover conflict markers'
+# A branch whose remote copy went away with its merge starts again under the same name, though the checkout still tracks the old one.
+rm game/node_modules/.bin
+g push -q origin :feature && g update-ref refs/remotes/origin/feature "$(git rev-parse HEAD)"
+g fetch -q origin main && g reset -q --hard FETCH_HEAD && printf 'next\n' >next.txt && g add next.txt && g commit -qm 'feat: next'
+printf '%s\n' 'Text.' >"$tmp/body.md"
+EXISTING= run 0 --title 'feat: next' --body-file "$tmp/body.md" --issue 7
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]] || { cat "$tmp/out" >&2; echo 'FAIL a restarted branch was not pushed' >&2; exit 1; }
+
+printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, never drops a remote commit and refuses agent commits, leftover conflict markers and unformatted files'

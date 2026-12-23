@@ -32,7 +32,8 @@ A branch rewritten since its last push (a rebase) is pushed with --force-with-le
   is never rewritten. A conflict aborts the merge and lists the files, like the rebase path.
 Nothing is pushed while a commit on the branch has an agent as author or committer, or carries a Co-authored-by or
   Claude-Session trailer or a "generated with" line; tools/agent-commits.sh fix rewrites them. Nothing is pushed either
-  while a line the branch adds is a leftover conflict marker (<<<<<<<, ||||||| or >>>>>>>).
+  while a line the branch adds is a leftover conflict marker (<<<<<<<, ||||||| or >>>>>>>), or while a file
+  that the branch changes is not formatted (T0 would fail on it).
 After opening, or after a push of new commits of the branch's own, one line names each open pull request that changes a source
   file this branch changes too (tools/shared-files.sh), and a warning names the reviewed ones that conflict with it and merge
   first (tools/merge-order.sh). A change that can break an art style's shaders gets a reminder to compile them before the review.
@@ -217,6 +218,21 @@ marked=$(printf '%s\n' "$marked" | awk '
 if [ -n "$marked" ]; then
   printf 'open-pr: conflict markers are left in:\n%s\n' "$marked" >&2
   fail "nothing was pushed. Resolve them, commit, then run this again"
+fi
+
+to_format=$(git -C "$root" -c core.quotePath=false diff --no-ext-diff --name-only --no-renames --diff-filter=d "$base_sha...HEAD" -- game tools ':(glob)places/*/content/**') ||
+  fail "nothing was pushed: could not list the changed files"
+if [ -n "$to_format" ]; then
+  if [ ! -x "$root/game/node_modules/.bin/biome" ]; then
+    warn "the format check was skipped: the game's dependencies are not installed (tools/ensure-game-deps.sh)"
+  elif ! report=$(printf '%s\n' "$to_format" | sed 's|^|../|' | tr '\n' '\0' |
+    (cd "$root/game" && xargs -0 node_modules/.bin/biome format --reporter=github --max-diagnostics=none --files-ignore-unknown=true --no-errors-on-unmatched) 2>&1); then
+    unformatted=$(printf '%s\n' "$report" | sed -n "s|^::error title=format,file=\([^,]*\),.*|\1|p" | sed "s|^$root/||; s|^\.\./||; s|^|  |" | sort -u)
+    [ -n "$unformatted" ] || { printf '%s\n' "$report" >&2; fail "nothing was pushed: the format check failed (see above)"; }
+    printf '%s\n' "$report" | grep '^::error ' | grep -v '^::error title=format,' >&2 || true
+    printf 'open-pr: not formatted:\n%s\n' "$unformatted" >&2
+    fail "nothing was pushed. Run \`npm run format\` from game/, commit the result, then run this again"
+  fi
 fi
 
 body_with_issue=

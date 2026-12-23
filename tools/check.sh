@@ -17,8 +17,10 @@ case "${1:-}" in
     ;;
 esac
 
+place_out=
 finish() {
   status=$?
+  [ -z "$place_out" ] || rm -rf "$place_out"
   stage=
   [ "$only" = all ] || stage=" ($only stage only)"
   [ "$game" = true ] || stage="$stage (no game)"
@@ -71,8 +73,12 @@ if [ "$only" != tests ]; then
     npx tsc --noEmit -p . & client=$!
     npx tsc -p worker --noEmit & worker=$!
     npx vite build & build=$!
+    # The type-check always reads Levi's files, so only a build finds what another place's stand-ins lack.
+    place_out=$(mktemp -d "${TMPDIR:-/tmp}/levi-place.XXXXXX")
+    PLACE=test npx vite build --bypass-lock --outDir "$place_out" --emptyOutDir --logLevel warn & place=$!
     step=
-    for job in "$check:npm run check" "$client:client type-check" "$worker:worker type-check" "$build:vite build"; do
+    for job in "$check:npm run check" "$client:client type-check" "$worker:worker type-check" "$build:vite build" \
+      "$place:vite build of places/test"; do
       wait "${job%%:*}" || step="${step:+$step, }${job#*:}"
     done
     [ -z "$step" ] || { printf 'check.sh: a check or the build failed (see above)\n' >&2; exit 1; }

@@ -138,7 +138,7 @@ git -C "$hub" update-ref refs/pull/7/head "$other_head"
 KEEP=1 ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$newer_main $other_head" ]
 git -C "$hub" update-ref refs/pull/7/head "$branch_head"
-for kept in "$second_main $branch_head" "0123456789012345678901234567890123456789 $branch_head" "--help $branch_head" "HEAD $branch_head" ''; do
+for kept in "$second_main $branch_head" "0123456789012345678901234567890123456789 $branch_head" "--help $branch_head" "FETCH_HEAD $branch_head" ''; do
   printf '%s\n' "$kept" >.git/ship-pr-checked/7
   KEEP=1 ship 0 'MERGED' --confirm
   [ "$(paste -sd' ' "$CHECKS")" = "$newer_main $branch_head" ] || { echo "FAIL the kept check \"$kept\" was used" >&2; exit 1; }

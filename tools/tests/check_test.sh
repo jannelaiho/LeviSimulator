@@ -67,6 +67,7 @@ git -C "$repo" update-ref -d refs/remotes/origin/main
 listed "$(annotation old.ts)" 1 'check.sh: not formatted: game/old.ts (the same on main, so this branch did not change it)'
 
 fails 'tsc -p worker' 'worker type-check'
-fails 'vite build' 'vite build'
+fails 'vite build' 'vite build, vite build of places/test'
+fails '--outDir' 'vite build of places/test'
 fails 'test:unit' 'unit tests (the UNIT FAILED lines above)'
 printf 'check_test: passed\n'

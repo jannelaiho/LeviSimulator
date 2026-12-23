@@ -39,7 +39,7 @@ const uRise = { value: 0 };
 /** How much snow falls and how hard it is driven, on every graphics tier. */
 export const uFall = { value: new THREE.Vector2() };
 const RISE_M = [25, 60, 140, 300] as const;
-const flood: { uFloodMap: THREE.IUniform<THREE.Texture | null>; uFlood: THREE.IUniform<THREE.Vector2> } = {
+export const flood: { uFloodMap: THREE.IUniform<THREE.Texture | null>; uFlood: THREE.IUniform<THREE.Vector2> } = {
   uFloodMap: { value: null },
   uFlood: { value: new THREE.Vector2() },
 };
@@ -58,6 +58,11 @@ export function weatherOverGround(camera: THREE.Camera, world: ArtWorld): void {
   uRise.value = rise;
   flood.uFloodMap.value = world.groundGlow.map.value;
   flood.uFlood.value.set(world.groundGlow.half, world.groundGlow.strength.value);
+}
+
+/** Rooms stand in the same coordinates as the village, so the lamps outside must not light the people in them. */
+export function lampsOnlyOutdoors(): void {
+  flood.uFlood.value.y = 0;
 }
 
 const FLOOD_V = `

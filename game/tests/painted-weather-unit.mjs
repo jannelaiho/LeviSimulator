@@ -211,4 +211,18 @@ ok(event.fog < 90 && far(event, skies.clear) > 0.1, "a snowstorm event paints th
 at(23, { cloud: 0.48 });
 ok(sky.starMat.uniforms.uAlpha.value === 0 && u.uMoonAmt.value === 0, "no star or moon shows through a closed sky");
 
+const light = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+/** Level snow away from every lamp, as the renderer lights it. */
+const snowLight = () => (0.8 * (light(sky.hemi.color) * sky.hemi.intensity + light(sky.dir.color) * sky.dir.intensity * 0.42)) / Math.PI;
+for (const [name, cloud] of [
+  ["clear", 0],
+  ["cloudy", 0.48],
+]) {
+  const night = at(23, { cloud }, DECEMBER);
+  const dark = snowLight();
+  ok(dark > 1.6 * light(night.horizon) && dark > 2.5 * light(night.zenith), `snow stands out from the sky on a ${name} night`);
+  at(12.35, { cloud }, DECEMBER);
+  ok(dark < snowLight(), `a ${name} night is darker than a ${name} midwinter noon`);
+}
+
 process.exit(bad ? 1 : 0);

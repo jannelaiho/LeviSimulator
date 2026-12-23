@@ -276,6 +276,15 @@ export class GunGlue {
     return { mag, size: GUNS[id].mag, spare: total - mag, gun: id };
   }
 
+  /** at the shoulder, as my own body shows it: not while a wall in front pushes the gun down */
+  get raised(): boolean {
+    return this.shoulder > 0.5;
+  }
+
+  private get shoulder(): number {
+    return this.aim * (1 - 0.75 * this.lowK);
+  }
+
   setScope(mag: 0 | 4 | 8): void {
     this.scopeMag = mag;
   }
@@ -1267,7 +1276,7 @@ export class GunGlue {
     const av = this.o.avatar.hold;
     av.gun = id;
     this.lowK += ((id && this.probe.lowered ? 1 : 0) - this.lowK) * (1 - Math.exp(-dt / 0.15));
-    av.aim = this.aim * (1 - 0.75 * this.lowK);
+    av.aim = this.shoulder;
     av.aimPitch = this.camera ? Math.asin(Math.max(-1, Math.min(1, this.camera.getWorldDirection(V).y))) + 0.1 : 0;
     this.posePass(s, id, dt, paused);
     if (this.scopeK > 0.5) {

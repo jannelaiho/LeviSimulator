@@ -17,7 +17,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export { remoteFooting } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export { emoteToBits } from "./src/player/emotes.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export * as THREE from "three";`,
+    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export { remoteFooting } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export { emoteToBits } from "./src/player/emotes.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export { weaponToBits } from "./src/combat/weapons.ts"; export * as THREE from "three";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -118,6 +118,17 @@ for (const mode of ["walk", "ski"]) {
     Math.abs(arm(M.emoteToBits(M.COLD_EMOTE)) - 1.15) < 0.05 && Math.abs(arm(0) - down) < 0.1,
     `${mode}: a friend holds the arm up while reading a thermometer, and only then`,
   );
+  for (const id of ["rifle", "pistol"]) {
+    const low = arm(M.weaponToBits(id, false)) && r.drawnPose.shR;
+    const shoulder = () => r.drawnPose.shR;
+    arm(M.weaponToBits(id, false, true));
+    const high = shoulder();
+    arm(M.weaponToBits(id, false));
+    ok(high > low + 0.4 && Math.abs(shoulder() - low) < 0.05, `${mode}: a friend's ${id} goes up while they aim, and down after`);
+    r.aimUntil = now / 1000 + 1.6;
+    arm(M.weaponToBits(id, false));
+    ok(Math.abs(shoulder() - low) < 0.05, `${mode}: after a shot from an older game the ${id} comes down by itself`);
+  }
   performance.now = real;
 }
 for (const mode of ["ski", "walk"]) {

@@ -904,11 +904,13 @@ export class RemotePlayer {
       tp.elbowR = 1.15;
       tp.armOutR = 0.25;
       if (isGun(wb.id)) {
-        const aiming = performance.now() / 1000 < this.aimUntil;
+        const shooting = performance.now() / 1000 < this.aimUntil;
+        const aiming = shooting || wb.aiming;
+        if (!aiming) this.aimPitch = 0;
         gunPose(tp, wb.id, aiming ? 1 : 0, this.aimPitch);
         if (aiming) {
           const bodyYaw = s.yaw + (flags & F.board && mode === "ski" && !butt ? BOARD_STANCE_YAW : 0);
-          tp.torsoYaw += lerpAngle(bodyYaw, this.aimYaw, 1) - bodyYaw;
+          tp.torsoYaw += lerpAngle(bodyYaw, shooting ? this.aimYaw : s.yaw, 1) - bodyYaw;
         }
       }
     }

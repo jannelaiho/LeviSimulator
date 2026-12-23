@@ -121,6 +121,7 @@ export class Daily {
 
   constructor(private o: DailyOptions) {
     this.data = readData() ?? cleanData(null);
+    this.takeIn();
     this.onDisk = [...this.data.owed];
     this.streaks = o.streaks;
     this.cash = readCash();
@@ -315,22 +316,31 @@ export class Daily {
     this.settle();
     const now = this.streaks.saved ? null : this.streaks.peek(this.o.chosen());
     const owed = [...this.data.owed, ...(this.unsaved?.owed ?? []), ...this.others];
-    const data = { ...this.data, owed };
-    this.dirty = !this.write(KEY, now ? { ...data, streak: now.n, best: now.best, lastAll: now.last } : data);
+    const data = { ...this.data, owed, ...(now && { streak: now.n, best: now.best, lastAll: now.last }) };
+    this.dirty = !this.write(KEY, data, { ...data, earlier: [] });
     if (!this.dirty) this.onDisk = owed;
   }
 
   /** The challenges belong to the browser: takes in what its other tabs did since this one last looked. */
   private join(): void {
     const disk = readData();
-    if (!disk) return;
+    if (disk) this.joinOwed(disk);
+    if (this.takeIn(disk)) this.ui.refresh();
+  }
+
+  /** Until the server answers, the page stays in the day it is in. */
+  private takeIn(theirs: DailyData | null = null): boolean {
+    const { cur } = this.data;
+    return joinDay(this.data, theirs ?? cleanData(null), cur && this.askingServer() ? cur.day : dayOf(this.now()));
+  }
+
+  private joinOwed(disk: DailyData): void {
     const paid = without(this.onDisk, disk.owed);
     const here = without(paid, this.others);
     if (this.unsaved) this.unsaved.owed = without(this.unsaved.owed, without(here, this.data.owed));
     this.data.owed = without(this.data.owed, here);
     this.others = [...without(this.others, paid), ...without(disk.owed, this.onDisk)];
     this.onDisk = disk.owed;
-    if (joinDay(this.data, disk, dayOf(this.now()))) this.ui.refresh();
   }
 
   private joinCash(): void {
@@ -338,13 +348,15 @@ export class Daily {
     if (disk.top > this.cash.top) Object.assign(this.cash, disk);
   }
 
-  private write(key: string, v: unknown): boolean {
+  /** `smaller` is written instead when `v` does not fit in a storage that is nearly full. */
+  private write(key: string, v: unknown, smaller?: unknown): boolean {
     if (pageMemory.old()) return false;
     try {
       localStorage.setItem(key, JSON.stringify(v));
       this.refused = false;
       return true;
     } catch (e) {
+      if (smaller) return this.write(key, smaller);
       if (!this.refused) console.warn("[daily] could not save", key, e);
       this.refused = true;
       return false;

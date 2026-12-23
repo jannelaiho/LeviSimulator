@@ -14,7 +14,7 @@ function joinCounts(mine: DayPart, theirs: DayPart): void {
   const [to, from] = [mine.ach, theirs.ach];
   // the larger count, not the sum: the same block is joined again and again
   for (const [k, n] of Object.entries(from.m)) if (Number.isFinite(n)) to.m[k] = Math.max(to.m[k] ?? 0, n);
-  for (const [k, items] of Object.entries(from.s)) if (Array.isArray(items)) to.s[k] = [...new Set([...(to.s[k] ?? []), ...items])];
+  for (const [k, items] of Object.entries(from.s)) if (Array.isArray(items)) to.s[k] = [...new Set([...(Array.isArray(to.s[k]) ? to.s[k] : []), ...items])];
 }
 
 function joinDone(mine: DayRec, theirs: DayRec): boolean {
@@ -69,6 +69,8 @@ export function joinDay(mine: DailyData, theirs: DailyData, today: number): bool
   const day = mine.cur?.day ?? -1;
   waiting.sort((a, b) => a.cur!.day - b.cur!.day);
   mine.earlier = waiting.filter((p) => p.cur!.day < day).slice(-DAYS_KEPT);
-  mine.later = waiting.filter((p) => p.cur!.day > day).slice(0, DAYS_KEPT);
+  const later = waiting.filter((p) => p.cur!.day > day);
+  // the last one is the day that the tab furthest ahead is in
+  mine.later = later.length > DAYS_KEPT ? [...later.slice(0, DAYS_KEPT - 1), later[later.length - 1]] : later;
   return news;
 }

@@ -533,6 +533,22 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       if (i >= 0) d.vehicles.splice(i, 1);
       return;
     }
+    case "clearStray": {
+      const v = d.vehicles.find((q) => q.id === c.id);
+      if (!v || !canClear(v, d)) return;
+      if (v.propId < 0) {
+        d.vehicles.splice(d.vehicles.indexOf(v), 1);
+        return;
+      }
+      if (!c.home) return;
+      v.x = c.home.x;
+      v.z = c.home.z;
+      v.y = w.heightAt(v.x, v.z);
+      v.yaw = c.home.yaw;
+      v.vx = v.vz = v.speed = 0;
+      v.flip = null;
+      return;
+    }
     case "wakeProp": {
       if (d.taken.includes(c.propId) || d.vehicles.length > 60) return;
       if (Math.hypot(c.x - p.x, c.z - p.z) > 80) return;
@@ -1200,6 +1216,13 @@ const forgettable = (v: VehicleState, d: DriveState): boolean =>
   v.id !== d.current &&
   v.id !== d.tow?.id &&
   !isKeptForVillage(v, d.vehicles);
+
+const STREET_KINDS: ReadonlySet<VehicleKind> = new Set(["car", "van", "pickup", "taxi", "police"]);
+
+/** A street vehicle that nobody uses: a parked one goes back to its own place, one from traffic is forgotten. */
+export const canClear = (v: VehicleState, d: DriveState): boolean =>
+  STREET_KINDS.has(v.kind) &&
+  (v.propId < 0 ? forgettable(v, d) : !v.impounded && !v.rolling && !v.loose && (!v.flip || v.flip.rest) && v.id !== d.current && v.id !== d.tow?.id);
 
 /** `vehicles` is in the order they became mine or were last entered. A parked car stays: its prop is gone from the world for good. */
 function forgetHijacked(d: DriveState, p: { x: number; z: number }): void {

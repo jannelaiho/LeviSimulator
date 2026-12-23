@@ -135,6 +135,7 @@ function rows(st: AirportSt): MenuEntry[] {
     kind: "action",
     id: ROW + r.id,
     label: r.label,
+    short: r.short,
     ...(r.price ? { price: r.price } : { note: "free" }),
   }));
 }

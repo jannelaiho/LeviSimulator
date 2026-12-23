@@ -224,12 +224,15 @@ stop_if_down() {
 }
 record_note='not posted (--no-record)'
 fixed_selection=
+fixed_untested=
 if [ "$record" = true ] && [ "$fix" = true ]; then
   # Exit 1 means no matching record; any other failure (dirty tree, no pull request) says why on stderr.
   err=$(mktemp)
   rc=0
   fixed_selection=$(sh "$root/tools/test-record.sh" selection-of "$reviewed_sha" 2>"$err") || rc=$?
   stop_if_down "$rc" "$err"
+  fixed_untested=$(printf '%s\n' "$fixed_selection" | sed -n 2p)
+  fixed_selection=$(printf '%s\n' "$fixed_selection" | sed -n 1p)
   if [ "$rc" != 0 ]; then
     record=false
     record_note="not posted: the newest test:pr record is not for $reviewed_sha's patch, so a full npm run test:pr is needed"
@@ -276,7 +279,9 @@ if [ "$record" = true ] && [ "$fix" = false ] && [ "$force" = false ]; then
   stop_if_down "$rc" "$err"
   rm -f "$err"
   if [ "$rc" = 0 ]; then
-    say "test:pr: PASSED earlier on this patch with the same selection ($url); skipped. --force runs it again."
+    earlier_untested=$(printf '%s\n' "$url" | sed -n 2p)
+    say "test:pr: PASSED earlier on this patch with the same selection ($(printf '%s\n' "$url" | sed -n 1p)); skipped. --force runs it again."
+    [ -z "$earlier_untested" ] || say "test:pr: NOT TESTED in that run: $earlier_untested"
     exit 0
   fi
 fi
@@ -442,6 +447,9 @@ e2e_state=$(sed -n -e 's/^SUITE OK: /OK: /p' -e 's/^SUITE FAILED: /FAILED: /p' "
 [ -n "$e2e_state" ] || e2e_state=$([ "$e2e_ok" = true ] && echo passed || echo 'FAILED before the suite ran')
 retried=$(sed -n 's/^SUITE OK:.*; flaky: *\([^;]*\).*/\1/p' "$e2e_log" | paste -s -d' ' -)
 untested=$(sed -n -e 's/^skipped: //p' -e 's/^skipped part: //p' "$e2e_log" | awk '!seen[$0]++' | paste -s -d'|' - | sed 's/|/ | /g')
+if [ -n "$fixed_untested" ]; then
+  untested="${untested:+$untested | }before the fix: $(printf '%s' "$fixed_untested" | sed 's/before the fix: //g')"
+fi
 if [ -n "$unit_pid" ]; then
   wait "$unit_pid" || true
   printf '\n--- unit tests and tools tests (ran beside the browser tests) ---\n'

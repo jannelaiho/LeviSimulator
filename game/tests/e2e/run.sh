@@ -121,7 +121,7 @@ cat "$E2E_OUT/times.txt"
 #      summary. One that exited 0 with "SKIP <reason>" is skipped: counted apart, never as a pass. Anything else,
 #      such as exit 0 with no verdict at all, is a failure. Only lines that START with FAIL count: the 429 "Failed to
 #      load resource" that the feed test provokes on purpose shows up inside its PASS lines, never as a FAIL line.
-bad=""; crashed=""; mute=""; skipped=""; parts=""; flaky=""; known=""; npass=0; nfail=0; nskip=0; nknown=0
+bad=""; crashed=""; mute=""; parts=""; flaky=""; known=""; npass=0; nfail=0; nskip=0; nknown=0
 SUM=$E2E_OUT/summary.md
 { echo "| Test | Result | Time | Runs |"; echo "| --- | --- | --- | --- |"; } > "$SUM"
 while read -r n rest; do
@@ -142,7 +142,7 @@ while read -r n rest; do
   elif grep -q -E "${V}(FAIL|SOME FAILED)" "$log" 2>/dev/null; then bad="$bad $n"; res="FAILED"
   elif [ "$rc" != "0" ]; then crashed="$crashed $n(rc=${rc:-none})"; res="CRASHED (exit ${rc:-none})"
   elif [ "$tries" = "2" ] && grep -q -E "${V}SKIP " "$log" 2>/dev/null; then flaky="$flaky $n"; res="flaky (failed in the pool, skipped alone: $(grep -m1 -E "${V}SKIP " "$log" | sed -E "s/${V}SKIP //" | cut -c1-160))"
-  elif grep -q -E "${V}SKIP " "$log" 2>/dev/null; then skipped="$skipped $n"; res="skipped: $(grep -m1 -E "${V}SKIP " "$log" | sed -E "s/${V}SKIP //" | cut -c1-200)"
+  elif grep -q -E "${V}SKIP " "$log" 2>/dev/null; then res="skipped: $(grep -m1 -E "${V}SKIP " "$log" | sed -E "s/${V}SKIP //" | cut -c1-200)"
   elif ! grep -q -E "${V}ALL OK" "$log" 2>/dev/null || ! grep -q -E "${V}PASS " "$log" 2>/dev/null; then mute="$mute $n"; res="NO VERDICT"
   elif [ "$tries" = "2" ]; then flaky="$flaky $n"; res="flaky (failed in the pool, passed alone)"
   else res="ok"; fi
@@ -163,7 +163,11 @@ logs=$(while read -r n rest; do [ -n "$n" ] && printf '%s.log ' "$n"; done < "$A
 counts="checks: $(cd "$E2E_OUT" && cat $logs 2>/dev/null | grep -c -E "${V}PASS ") passed, $(cd "$E2E_OUT" && cat $logs 2>/dev/null | grep -c -E "${V}FAIL ") failed"
 echo "$counts"
 # a skip is not a pass: each one is listed with its reason
-for n in $skipped; do echo "skipped: $n: $(grep -m1 -E "${V}SKIP " "$E2E_OUT/$n.log" | sed -E "s/${V}SKIP //" | cut -c1-300)"; done
+# also when it failed in the pool and only then skipped, alone
+for n in $(cut -d' ' -f1 "$ALL"); do
+  grep -q -E "${V}SKIP " "$E2E_OUT/$n.log" 2>/dev/null || continue
+  echo "skipped: $n: $(grep -m1 -E "${V}SKIP " "$E2E_OUT/$n.log" | sed -E "s/${V}SKIP //" | cut -c1-300)"
+done
 for p in $parts; do n=${p%%\(*}; skipped_parts "$E2E_OUT/$n.log" | sed "s/^/skipped part: $n: /"; done
 if [ -n "$parts" ]; then
   { echo; echo "Skipped parts of tests that ran (their checks did not run):"; for p in $parts; do n=${p%%\(*}; skipped_parts "$E2E_OUT/$n.log" | sed "s/^/- $n: /"; done; } >> "$SUM"

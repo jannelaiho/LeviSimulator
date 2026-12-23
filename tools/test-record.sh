@@ -19,6 +19,7 @@ find prints the link to a record on the pull request for HEAD's patch and the sa
 there is none.
 selection-of prints the selection of the newest record when that record is for SHA's patch, and exits 1 otherwise:
 a test:fix run on top of it may then post its own record.
+Both print on a second line what that record says was not tested, if anything.
 post comments the record for SHA, which must still be HEAD with a clean work tree. The merge gate
 (tools/merge-ready-pr.sh) reads the newest record and merges only when its commit or its patch is the head's.
 RETRIED names the tests that passed on their second run and UNTESTED what the browser tests skipped; the record says both.
@@ -47,6 +48,7 @@ GH_LIST_WHO=test-record
 . "$(dirname "$0")/gh-list.sh"
 
 marker='<!-- test:pr record -->'
+UNTESTED_JQ='split("\n")[] | select(startswith("- Not tested: ")) | ltrimstr("- Not tested: ")'
 root=$(git rev-parse --show-toplevel)
 
 patch_of() {
@@ -108,11 +110,11 @@ case "${1:-}" in
     find_pr
     # Only the newest record counts, as at the merge gate: an older one for this patch is stale once another followed.
     comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || gh_failed $? "cannot read the records on pull request $pr"
-    url=$(printf '%s\n' "$comments" | newest_record |
+    found=$(printf '%s\n' "$comments" | newest_record |
       jq -r --arg p "- Patch: \`$id\`" --arg s "- Selection: \`$2\`" \
-        'select(.body | split("\n") | index($p) != null and index($s) != null) | .html_url')
-    [ -n "$url" ] || exit 1
-    printf '%s\n' "$url"
+        'select(.body | split("\n") | index($p) != null and index($s) != null) | .html_url, (.body | '"$UNTESTED_JQ"')')
+    [ -n "$found" ] || exit 1
+    printf '%s\n' "$found"
     ;;
   selection-of)
     [ "$#" = 2 ] || { usage >&2; exit 2; }
@@ -123,7 +125,7 @@ case "${1:-}" in
     selection=$(printf '%s\n' "$comments" | newest_record |
       jq -r --arg p "- Patch: \`$id\`" \
         '.body | split("\n")
-          | select(index($p) != null) | .[] | select(startswith("- Selection: `")) | ltrimstr("- Selection: `") | rtrimstr("`")')
+          | select(index($p) != null) | (.[] | select(startswith("- Selection: `")) | ltrimstr("- Selection: `") | rtrimstr("`")), (join("\n") | '"$UNTESTED_JQ"')')
     [ -n "$selection" ] || exit 1
     printf '%s\n' "$selection"
     ;;

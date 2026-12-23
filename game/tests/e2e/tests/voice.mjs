@@ -353,11 +353,11 @@ try {
     ids.a,
     20000,
   );
-  check(!!picture, `B sees the green screen A shares (${picture})`);
+  check(!!picture, `B receives the green screen A shares (${picture})`);
   if (!picture) await Promise.all([diag(A, "A"), diag(B, "B")]);
   await A.click(".vc-share");
   const cleared = await until(B, () => window.__leviVoice.share.from === 0 && !window.__leviVoice.share.frame(), null, 10000);
-  check(!!cleared, "A stops sharing: the picture goes from B's wall");
+  check(!!cleared, "A stops sharing: B no longer has the picture");
 
   await A.locator(".gm.show button", { hasText: "Settings" }).click();
   await A.click("#snd-tab-online");

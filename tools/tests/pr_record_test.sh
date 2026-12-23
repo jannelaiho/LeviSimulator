@@ -118,6 +118,9 @@ SKIPPED=$(printf 'skipped: voice: no relay\nskipped part: touch: no deer\nskippe
 posted
 grep -Fxq -- '- Not tested: voice: no relay | touch: no deer' "$POSTED"
 ! grep -q 'Passed on retry' "$POSTED" || { echo 'FAIL a skip is recorded as passed on retry' >&2; exit 1; }
+run 0 'PASSED earlier on this patch with the same selection (https://example.invalid/c/1); skipped'
+grep -Fxq 'test:pr: NOT TESTED in that run: voice: no relay | touch: no deer' "$tmp/out"
+cp "$POSTED" "$tmp/skipped-record"
 run 0 'test:pr: PASSED (T0 full, E2E: smoke)' --force
 posted
 ! grep -q 'Not tested' "$POSTED" || { echo 'FAIL a run without skips keeps the old "Not tested" line' >&2; exit 1; }
@@ -131,6 +134,10 @@ posted
 grep -Fxq -- "- Selection: \`smoke, then fix since $(git -C "$repo" rev-parse --short "$reviewed"): lift\`" "$POSTED"
 grep -Fxq -- '- Passed on retry: lift-ride' "$POSTED"
 ! grep -q '^test:pr: PASSED ON RETRY' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL the summary says PASSED ON RETRY' >&2; exit 1; }
+cp "$tmp/skipped-record" "$POSTED"
+SKIPPED='skipped: ghost: no deer' SELECTION=lift run 0 'test:pr: PASSED' --fix "$reviewed"
+grep -Fxq -- "- Selection: \`smoke, then fix since $(git -C "$repo" rev-parse --short "$reviewed"): lift\`" "$POSTED"
+grep -Fxq -- '- Not tested: ghost: no deer | before the fix: voice: no relay | touch: no deer' "$POSTED"
 SELECTION=lift run 0 "the newest test:pr record is not for $reviewed's patch" --fix "$reviewed"
 unposted
 # An amend that changes the reviewed patch is not a delta on top of it, even with the reviewed patch's record newest.

@@ -39,6 +39,21 @@ suite 'a skipped test' '"PASS one"' '"SKIP no relay"'
 prints 'SUITE OK: tests: 0 passed, 0 failed, 1 skipped'
 prints 'skipped: oneoff: no relay'
 
+step='a test that fails in the pool and skips alone'
+mkdir -p "$tmp/bin"
+cp "$root/game/tests/e2e/jobs.mjs" "$root/game/tests/e2e/times-seed.txt" "$e2e/"
+cat >"$e2e/tests/calls.mjs" <<'EOT'
+// e2e: calls low
+import fs from "node:fs";
+const second = fs.existsSync(`${process.env.E2E_OUT}/calls.try1.log`);
+console.log(second ? "PASS one\nSKIP no relay" : "FAIL one");
+process.exit(second ? 0 : 1);
+EOT
+rm -rf "$tmp/out"
+PATH=$tmp/bin:$PATH E2E_TIMES=$tmp/times E2E_OUT=$tmp/out sh "$e2e/run.sh" http://server.invalid 1 >"$tmp/output" 2>&1 || fail 'expected exit 0'
+prints 'SUITE OK: tests: 1 passed, 0 failed, 0 skipped; flaky: calls'
+prints 'skipped: calls: no relay'
+
 needs() {
   step="--needs relay for $1"
   ONLY=$1 sh "$root/game/tests/e2e/run.sh" --needs relay >"$tmp/output" 2>&1 || fail 'expected exit 0'

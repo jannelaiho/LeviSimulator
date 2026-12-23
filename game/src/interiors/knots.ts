@@ -1,6 +1,6 @@
+export const BENCH_BUILDER = "bench builder";
 export const ADMIRE = "Admire the knots in the wood";
 export const AGAIN = "Look at the dark spots again";
-export const ALONE = "Lovely dark knots, all along the bench. Under the edge somebody has burned: OKSATONTA LEPPÄÄ (knot-free alder).";
 export const TRUTH = "You look at the dark spots once more. You decide to stand.";
 export const STILL = ["Still knot-free.", "You count them. Nine. None of them is a knot.", "Now you know why everybody else brought a towel."];
 
@@ -11,10 +11,10 @@ export const BENCH_KNOTS: readonly (readonly [number, number, number])[] = [
   [-0.14, 0.26, 0.026],
   [0.22, 0.06, 0.018],
   [-0.26, 0.09, 0.016],
-  [0.34, 0.24, 0.024],
-  [-1.22, 0.16, 0.028],
-  [-1.34, 0.25, 0.018],
-  [-1.1, 0.08, 0.02],
+  [0.22, 0.24, 0.024],
+  [-0.38, 0.17, 0.028],
+  [-0.26, 0.29, 0.018],
+  [0.1, -0.02, 0.02],
 ];
 
 export type Voice = "builder" | "neighbour";
@@ -37,8 +37,9 @@ export interface Bather {
 }
 
 export interface KnotRoom<T extends Bather> {
-  bathers: () => readonly T[];
-  say: (from: T, text: string) => void;
+  builder: () => T | undefined;
+  guests: () => readonly T[];
+  say: (from: T, voice: Voice, text: string) => void;
   leave: (who: T) => void;
   tell: (text: string) => void;
   standingAt: (at: Bather) => boolean;
@@ -64,6 +65,10 @@ export class KnotTalk<T extends Bather> {
     return !this.seen;
   }
 
+  get talking(): boolean {
+    return !!this.builder;
+  }
+
   look(at: Bather): void {
     if (this.builder) {
       while (this.turn < TALK.length && !this.speaker(TALK[this.turn])) this.turn++;
@@ -71,12 +76,11 @@ export class KnotTalk<T extends Bather> {
       return;
     }
     if (this.seen) return this.o.tell(STILL[this.looks++ % STILL.length]);
+    this.builder = this.o.builder() ?? null;
+    if (!this.builder) return;
     this.seen = true;
     const far = (b: Bather) => Math.hypot(b.x - at.x, b.z - at.z);
-    const [builder, neighbour] = [...this.o.bathers()].sort((a, b) => far(a) - far(b));
-    if (!builder) return this.o.tell(ALONE);
-    this.builder = builder;
-    this.neighbour = neighbour ?? null;
+    this.neighbour = [...this.o.guests()].sort((a, b) => far(a) - far(b))[0] ?? null;
     this.at = at;
     this.t = 0;
     this.turn = 0;
@@ -98,14 +102,14 @@ export class KnotTalk<T extends Bather> {
   }
 
   private speaker(turn: Turn): T | null {
-    const who = turn.voice === "builder" ? this.builder : this.neighbour;
-    return who && this.o.bathers().includes(who) ? who : null;
+    if (turn.voice === "builder") return this.o.builder() ?? null;
+    return this.neighbour && this.o.guests().includes(this.neighbour) ? this.neighbour : null;
   }
 
   private speak(turn: Turn): void {
     const who = this.speaker(turn);
     if (!who) return;
-    this.o.say(who, turn.text);
+    this.o.say(who, turn.voice, turn.text);
     if (turn.voice === "neighbour") this.o.leave(who);
   }
 }

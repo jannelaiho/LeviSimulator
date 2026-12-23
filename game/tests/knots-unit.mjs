@@ -6,6 +6,7 @@ installBrowserStubs();
 const out = await buildArt({
   contents: `export * from "./src/interiors/knots.ts";
     export { InteriorSystem } from "./src/interiors/index.ts";
+    export { InteriorLife } from "./src/interiors/life.ts";
     export { makeCollider, makeLayout } from "./src/interiors/layout.ts";
     export { iconFor } from "./src/ui/touchIcons.ts";`,
 });
@@ -18,12 +19,13 @@ const ok = (c, m) => {
 };
 
 const spot = { x: 0, z: 0 };
-const setup = (guests) => {
+const setup = (guests, builder = near) => {
   const log = [];
-  const room = { guests, standing: true };
+  const room = { guests, builder, standing: true };
   const talk = new M.KnotTalk({
-    bathers: () => room.guests,
-    say: (from, text) => log.push(`${from.name}: ${text}`),
+    builder: () => room.builder,
+    guests: () => room.guests,
+    say: (from, _voice, text) => log.push(`${from.name}: ${text}`),
     leave: (who) => {
       log.push(`${who.name} leaves`);
       room.guests = room.guests.filter((g) => g !== who);
@@ -39,16 +41,17 @@ const setup = (guests) => {
 };
 const near = { name: "near", x: 1, z: 0 };
 const far = { name: "far", x: 3, z: 0 };
+const farther = { name: "farther", x: 4, z: 0 };
 
 {
-  const { log, talk, run } = setup([far, near]);
+  const { log, talk, run } = setup([farther, far]);
   ok(talk.label === M.ADMIRE, "at first they look like knots");
   talk.look(spot);
   run(5);
   ok(talk.label === M.ADMIRE, "the prompt does not give the turn away while the builder talks");
   run(10);
   const told = M.TALK.map((t) => `${t.voice === "builder" ? "near" : "far"}: ${t.text}`);
-  ok(JSON.stringify(log) === JSON.stringify([...told, "far leaves", M.TRUTH]), "the nearest guest built them, the other one leaves, and it is told once");
+  ok(JSON.stringify(log) === JSON.stringify([...told, "far leaves", M.TRUTH]), "the builder tells, the nearest guest leaves, and it is told once");
   ok(talk.label === M.AGAIN, "then they are dark spots");
   talk.look(spot);
   ok(log.at(-1) === M.STILL[0], "looking again gives a short answer");
@@ -57,27 +60,21 @@ const far = { name: "far", x: 3, z: 0 };
   ok(talk.label === M.ADMIRE, "the next visit starts afresh");
 }
 {
-  const { log, talk, run } = setup([near]);
-  talk.look(spot);
-  run(15);
-  ok(log.length === 4 && log.at(-1) === M.TRUTH, "with one guest nobody leaves");
-}
-{
   const { log, talk, run } = setup([]);
   talk.look(spot);
   run(15);
-  ok(JSON.stringify(log) === JSON.stringify([M.ALONE]), "an empty sauna tells it in writing");
+  ok(log.length === 4 && log.at(-1) === M.TRUTH, "with only the builder there nobody leaves");
 }
 {
-  const { log, room, talk, run } = setup([near, far]);
+  const { log, room, talk, run } = setup([far]);
   talk.look(spot);
   run(1);
-  room.guests = [far];
+  room.builder = undefined;
   run(8);
   ok(log.length === 1, "a builder who has gone says nothing more");
 }
 {
-  const { log, talk, run } = setup([near, far]);
+  const { log, talk, run } = setup([far]);
   for (let i = 0; i <= M.TALK.length; i++) {
     talk.look(spot);
     run(0.2);
@@ -85,15 +82,15 @@ const far = { name: "far", x: 3, z: 0 };
   ok(log.length === M.TALK.length + 2 && log.at(-1) === M.TRUTH, "pressing again brings the next line at once");
 }
 {
-  const { log, talk, run } = setup([near]);
+  const { log, talk, run } = setup([]);
   for (let i = 0; i < M.TALK.length; i++) {
     talk.look(spot);
     run(0.2);
   }
-  ok(log.length === M.TALK.length && log.at(-1) === M.TRUTH, "with one guest no press is lost on the missing one");
+  ok(log.length === M.TALK.length && log.at(-1) === M.TRUTH, "with only the builder there no press is lost on the missing one");
 }
 {
-  const { log, room, talk, run } = setup([near, far]);
+  const { log, room, talk, run } = setup([far]);
   talk.look(spot);
   run(5);
   room.standing = false;
@@ -101,7 +98,7 @@ const far = { name: "far", x: 3, z: 0 };
   ok(!log.includes(M.TRUTH) && talk.label === M.AGAIN, "somebody who sat down or walked off is not told that they stand");
 }
 {
-  const { log, talk, run } = setup([near, far]);
+  const { log, talk, run } = setup([far]);
   talk.look(spot);
   run(1);
   run(15, null);
@@ -122,9 +119,27 @@ ok(
   "every spot lies on a slat of the lower bench",
 );
 ok(M.STILL.some((l) => l.includes("Nine")) && M.BENCH_KNOTS.length === 9, "there are as many spots as the player counts");
+const spots = M.BENCH_KNOTS.map(([x, z]) => [knots.x + x, knots.z + z]);
+const toSpots = (q) => Math.min(...spots.map(([x, z]) => Math.hypot(q.x - x, q.z - z)));
+const sitters = Array.from({ length: 24 }, (_, hour) => {
+  const guests = new M.InteriorLife();
+  guests.setLayout(lay);
+  guests.setHour(hour);
+  return guests.activeSpots.filter((q) => q.act === "sauna");
+});
+const isBuilder = (q) => q.role === M.BENCH_BUILDER;
+ok(
+  sitters.every((there) => there.filter(isBuilder).length === 1),
+  "the bench builder sits there at every hour",
+);
+ok(
+  sitters.flat().every((q) => (isBuilder(q) ? toSpots(q) > 0.3 && toSpots(q) < 0.6 : toSpots(q) > 0.75)),
+  "he sits beside the spots, and no other guest is near them",
+);
+ok(Math.max(...sitters.map((there) => there.length)) === 4, "a busy evening still has three other guests");
 ok(M.iconFor(M.ADMIRE) === "eye" && M.iconFor(M.AGAIN) === "eye", "the touch button shows an eye");
 
-const hook = { fresh: () => fresh, label: () => M.ADMIRE, use: () => (fresh = false) };
+const hook = { fresh: () => fresh, talks: () => fresh, label: () => M.ADMIRE, use: () => (fresh = false) };
 let fresh = true;
 const life = {
   playerSeats: new Set(),
@@ -186,5 +201,12 @@ room.focus = null;
 offered(free.x, -4.7);
 room.interact(inside);
 ok(!fresh && offered(free.x, -4.7) === "seat", "one press later E sits down on the same place");
+
+fresh = true;
+Object.assign(life, { seatsTaken: new Set(seatsOnBench), nearest: (x, z) => ({ label: M.BENCH_BUILDER, line: () => "", x, z }) });
+room.focus = null;
+ok(offered(0.4, -3.3) === "npc", "from further off E talks to the builder");
+room.interact(inside);
+ok(!fresh, "and that starts the same talk");
 
 process.exit(bad ? 1 : 0);

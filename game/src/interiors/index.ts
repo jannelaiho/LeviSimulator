@@ -34,6 +34,7 @@ import { audio } from "../audio";
 import type { BuiltInterior } from "./build";
 import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point, type Seat, type Spot } from "./layout";
 import { pointReach } from "./counterFaces";
+import { BENCH_BUILDER } from "./knots";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
 import { InteriorLife, dancePose, fullBodyRange, sitForward, sitOn } from "./life";
 import { remoteEmote } from "../player/emotes";
@@ -286,7 +287,7 @@ export class InteriorSystem {
   coatHook: { label(s: SimState): string; use(s: SimState): void } | null = null;
   dareHook: { label(p: Point): string | null; use(p: Point, s: SimState): boolean; begin(s: SimState): void } | null = null;
   plungeHold = false;
-  knotsHook: { label(): string; use(from: { x: number; z: number }): void; fresh(): boolean } | null = null;
+  knotsHook: { label(): string; use(from: { x: number; z: number }): void; fresh(): boolean; talks(): boolean } | null = null;
   meetHook: { label(p: Point, s: SimState): string | null; use(p: Point, s: SimState): boolean } | null = null;
   private figs: IndoorFigure[] = [];
   private remotes: () => Iterable<RemoteLike> = () => [];
@@ -979,6 +980,7 @@ export class InteriorSystem {
     const H = this.o.hooks;
     if (!t) return;
     if (t.kind === "stand") return H.push({ type: "sit", seat: -1 });
+    if (t.kind === "npc" && t.label === BENCH_BUILDER && this.knotsHook?.talks()) return this.knotsHook.use({ x: s.interior.x, z: s.interior.z });
     if (t.kind === "npc")
       return this.bubbles.say(
         t.say(() => this.rnd.next()),

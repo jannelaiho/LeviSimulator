@@ -1,7 +1,7 @@
 import type { Pose } from "../npc/rig";
 import type { RemoteHandGate } from "../net/remotes";
 import { handPose, type HandFrame } from "./pose";
-import { ActQueue, actPace, canPlay, newAct, type Act } from "./timing";
+import { ActQueue, actPace, armsHand, canPlay, newAct, reachingForWeapon, type Act } from "./timing";
 import { VESSEL, type HandMsg, type Vessel } from "./proto";
 
 interface Entry {
@@ -47,10 +47,14 @@ export class RemoteHands {
     e.q.step(dt * actPace(e.q.cur, g.speed), canPlay(g));
     const a = e.q.cur;
     if (!a) return null;
-    a.side = a.vessel === VESSEL.glass ? 1 : g.armed || g.cup ? -1 : 1;
+    a.side = a.vessel === VESSEL.glass || armsHand(a) ? 1 : g.armed || g.cup ? -1 : 1;
     FRAME.yaw = g.yaw;
-    FRAME.turn = g.turn && !g.armed;
+    FRAME.turn = g.turn && (armsHand(a) || !g.armed);
     return handPose(p, a, FRAME);
+  }
+
+  reachingForWeapon(id: number): boolean {
+    return reachingForWeapon(this.map.get(id)?.q.cur ?? null);
   }
 
   prune(alive: (id: number) => boolean): void {

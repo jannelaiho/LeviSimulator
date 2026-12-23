@@ -11,7 +11,7 @@ import type { Wheels, EquipSlot } from "../player/wheels";
 import type { SwingKind } from "../sim/brawl";
 import { WEAPONS, isGun, isWeaponId, weaponAt, weaponIndex, type WeaponId } from "../combat/weapons";
 import { weaponModel, restAt } from "../player/weaponView";
-import { cueBend } from "../hands/cue";
+import { cueBend, type Reached } from "../hands/cue";
 import { throwVelocity } from "../player/throwArc";
 import { registerAction, PRIORITY } from "../player/actions";
 import { buttSlide } from "../player/builtinActions";
@@ -71,7 +71,6 @@ type Target = { k: "spot"; sp: LootSpot; st: Stocked } | { k: "drop"; d: Drop };
 const SCATTER = ["AAH!", "Mitä?!", "Gunshots?!", "Not again!", "PERKELE!", "Was that a bear?!"];
 const V = new THREE.Vector3();
 const DROPS_EACH = 20;
-const BEND_BELOW_M = 0.45;
 const dropId = (d: Drop) => `d${d.who}:${d.gid}`;
 
 interface LampFx {
@@ -83,7 +82,7 @@ export class LootGlue {
   private spots: LootSpot[] | null = null;
   private group = new THREE.Group();
   private shown = new Map<string, Shown>();
-  private readonly lifting: { sh: Shown; t: number }[] = [];
+  private readonly lifting: { sh: Shown; reached: Reached }[] = [];
   private drops: Drop[] = [];
   private dropSeq = 1;
   private scanT = 0;
@@ -226,19 +225,17 @@ export class LootGlue {
   /** The player bends down for it, and it comes along when the hand is there. */
   private lift(id: string, item: string, at: { x: number; y: number; z: number }): void {
     const sh = this.shown.get(id);
-    const low = at.y - this.o.getState().player.y < BEND_BELOW_M;
-    const t = sh && low ? cueBend("pickup", item, at) : 0;
-    if (!sh || !t) return;
+    const reached = sh ? cueBend("pickup", item, at, isWeaponId(item) && !isGun(item) ? "weapon" : "pocket") : null;
+    if (!sh || !reached) return;
     this.shown.delete(id);
     sh.spark.visible = false;
-    this.lifting.push({ sh, t });
+    this.lifting.push({ sh, reached });
   }
 
-  private stepLifting(dt: number): void {
+  private stepLifting(): void {
     for (let i = this.lifting.length - 1; i >= 0; i--) {
       const l = this.lifting[i];
-      l.t -= dt;
-      if (l.t > 0) continue;
+      if (!l.reached()) continue;
       this.clear(l.sh);
       this.lifting.splice(i, 1);
     }
@@ -625,7 +622,7 @@ export class LootGlue {
     this.syncGround(s);
     this.relay.flush(this.day, this.room);
     if (this.drops.length && this.drops.some((d) => this.time - d.t > DROP_LIFE)) this.drops = this.drops.filter((d) => this.time - d.t <= DROP_LIFE);
-    this.stepLifting(step);
+    this.stepLifting();
     this.scanT -= dt;
     if (this.scanT <= 0) {
       this.scanT = 0.5;

@@ -345,7 +345,7 @@ function drop(s: SimState, put = false): void {
       toast(s, h.sips ? `You leave your ${drinkName(h.item)} on a table.` : "You leave the empty glass on a table.");
       return;
     }
-    addGround(s, { kind: "drink", x: p.x + fx * PUT_M, y: p.y, z: p.z + fz * PUT_M, yaw: p.yaw, item: h.item, sips: h.sips, total: h.total });
+    c.put = addGround(s, { kind: "drink", x: p.x + fx * PUT_M, y: p.y, z: p.z + fz * PUT_M, yaw: p.yaw, item: h.item, sips: h.sips, total: h.total }).id;
     toast(s, h.sips ? `You plant your ${drinkName(h.item)} in the snow.` : "You put the empty glass on a snowbank.");
     return;
   }

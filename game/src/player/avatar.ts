@@ -96,7 +96,7 @@ export class Avatar {
   emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
   toss: ((t: Pose, mode: string) => number | null) | null = null;
   hands: ((t: Pose, mode: string, yaw: number, busy: boolean) => number | null) | null = null;
-  reaching: () => boolean = () => false;
+  reachingForWeapon: () => boolean = () => false;
   hold = {
     cup: false,
     smoke: false,

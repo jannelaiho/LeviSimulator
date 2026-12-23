@@ -3,10 +3,25 @@ import type { Body } from "../npc/common";
 import type { Pose } from "../npc/rig";
 import { HAND_RING } from "../sim/carry";
 import { handPose, type HandFrame } from "./pose";
-import { ActQueue, actPace, BEND_GRIP_S, BEND_SPEED_MAX, canPlay, newAct, roomBusy, roomSide, vesselOf, type Act, type GateIn } from "./timing";
+import {
+  ActQueue,
+  actPace,
+  armsHand,
+  BEND_BELOW_M,
+  BEND_GRIP_S,
+  BEND_SPEED_MAX,
+  canPlay,
+  newAct,
+  reachingForWeapon,
+  roomBusy,
+  roomSide,
+  vesselOf,
+  type Act,
+  type GateIn,
+} from "./timing";
 import { bends, VESSEL, handsToWire, type Vessel } from "./proto";
 import { startNpcHand } from "./npcActs";
-import type { HandCue } from "./cue";
+import type { HandCue, Reached } from "./cue";
 
 export interface RightHand {
   cup: boolean;
@@ -24,7 +39,6 @@ export interface LocalHandsDeps {
   fight(out: FightNow): FightNow;
   roomAnim(): string;
   send(data: number[]): boolean;
-  /** Whether the server knows the moves for picking up and putting down. */
   sendsBends(): boolean;
 }
 
@@ -58,10 +72,14 @@ export class LocalHands {
     if (next) this.announce(next);
   }
 
-  /** On the way down: what the player picks up is still on the ground. */
-  get reaching(): boolean {
-    const a = this.q.cur;
-    return a?.kind === "pickup" && a.t < BEND_GRIP_S;
+  get reachingForWeapon(): boolean {
+    return reachingForWeapon(this.q.cur);
+  }
+
+  private canBend(s: SimState, y: number): boolean {
+    const p = s.player;
+    if (this.q.cur && !bends(this.q.cur.kind)) return false;
+    return p.mode === "walk" && !p.bench && Math.abs(p.speed) < BEND_SPEED_MAX && y - p.y < BEND_BELOW_M && this.canCue();
   }
 
   canCue(): boolean {
@@ -83,7 +101,7 @@ export class LocalHands {
     const a = this.q.cur;
     if (!a || busy) return null;
     FRAME.yaw = yaw;
-    FRAME.turn = turn && !this.d.rightHand(RIGHT).weapon;
+    FRAME.turn = turn && (armsHand(a) || !this.d.rightHand(RIGHT).weapon);
     return handPose(t, a, FRAME);
   }
 
@@ -98,12 +116,13 @@ export class LocalHands {
     a.side = side;
   }
 
-  cue(c: HandCue): boolean {
+  cue(c: HandCue): Reached | null {
     const s = this.d.getState();
-    if (bends(c.kind) && !(s.player.mode === "walk" && !s.player.bench && Math.abs(s.player.speed) < BEND_SPEED_MAX && this.canCue())) return false;
+    if (bends(c.kind) && !this.canBend(s, c.at?.y ?? s.player.y)) return null;
     const target = c.body ?? ((c.kind === "give" || c.kind === "take") && c.at === undefined ? this.partner(s) : null);
     const at = target ?? c.at ?? null;
-    return this.start(c.kind, c.item, at ? this.faceTo(s, at.x, at.z) : NaN, c.pocket, target, !!c.carried);
+    const a = this.start(c.kind, c.item, at ? this.faceTo(s, at.x, at.z) : NaN, c.pocket, target, !!c.carried);
+    return a && bends(a.kind) ? () => this.q.cur !== a || a.t >= BEND_GRIP_S : null;
   }
 
   relay(kind: Act["kind"], vessel: Vessel, face: number, key: string, pocket: boolean): void {
@@ -145,12 +164,12 @@ export class LocalHands {
     }
   }
 
-  private start(kind: HandCue["kind"], item: string, face: number, pocket: boolean | undefined, npc: Body | null, carried: boolean): boolean {
+  private start(kind: HandCue["kind"], item: string, face: number, pocket: boolean | undefined, npc: Body | null, carried: boolean): Act | null {
     const style = vesselOf(item);
     const vessel = carried ? CUP : bends(kind) ? VESSEL.none : style;
     const pk = pocket ?? (kind === "take" && !carried && (style >= VESSEL.cig || item === "carrot"));
     const a = newAct(kind, vessel, face, pk, "", style);
-    a.side = this.sideFor(carried);
+    a.side = this.sideFor(carried || armsHand(a));
     const started = this.q.push(a);
     if (npc) {
       const s = this.d.getState();
@@ -158,11 +177,11 @@ export class LocalHands {
       if (kind === "give" || kind === "take") startNpcHand(npc, newAct(kind === "give" ? "take" : "give", vessel, NaN, true));
     }
     if (started) this.announce(started);
-    return !!started;
+    return started;
   }
 
-  private sideFor(carried: boolean): number {
-    if (carried) return 1;
+  private sideFor(right: boolean): number {
+    if (right) return 1;
     const r = this.d.rightHand(RIGHT);
     return r.weapon || r.cup ? -1 : 1;
   }

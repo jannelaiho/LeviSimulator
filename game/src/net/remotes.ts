@@ -353,7 +353,8 @@ export interface RemoteHandGate extends GateIn {
 }
 export const remoteHands: {
   pose: ((id: number, p: Pose, g: RemoteHandGate) => number | null) | null;
-} = { pose: null };
+  reachingForWeapon: ((id: number) => boolean) | null;
+} = { pose: null, reachingForWeapon: null };
 const HAND_GATE: RemoteHandGate = {
   mode: "",
   speed: 0,
@@ -1053,6 +1054,7 @@ export class RemotePlayer {
       g.cup = (flags & F.cup) !== 0;
       const hr = remoteHands.pose(this.id, tp, g);
       if (hr != null) fr.rate = Math.max(fr.rate, hr);
+      if (remoteHands.reachingForWeapon?.(this.id)) this.held.id = null;
     }
     const tool = mode === "walk" && !fr.fallen && !fr.armsUsed ? toolInHand(this.id) : 0;
     if (tool) holdTool(tp, tool);

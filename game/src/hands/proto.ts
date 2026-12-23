@@ -42,7 +42,7 @@ type St = readonly unknown[] | null;
 export function validHands(op: string, d: readonly unknown[], s: St): boolean {
   if (op !== "pass" || d.length !== 4 || !s || !MODES_OK.has(s[4] as number)) return false;
   if (!isInt(d[0], 1, ACT_MAX) || !isInt(d[1], 0, VESSEL_MAX) || !isInt(d[2], -1, 4095) || !isInt(d[3], 0, HAND_POCKET)) return false;
-  if (d[0] === ACT.pickup || d[0] === ACT.putdown) return s[4] === 0 && d[3] === 0 && (d[1] === VESSEL.none || d[1] === VESSEL.glass);
+  if (d[0] === ACT.pickup || d[0] === ACT.putdown) return s[4] === 0 && (d[1] === VESSEL.none || (d[1] === VESSEL.glass && d[3] === 0));
   if (d[0] === ACT.light) return d[1] === VESSEL.rocket && d[2] === -1 && d[3] === 0 && ((s[4] as number) === 0 || (s[4] as number) === 1);
   return true;
 }

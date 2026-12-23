@@ -8,6 +8,7 @@ export const BEND_S = 0.95;
 /** The hand is at the ground: what lies there comes along from now on, or stays. */
 export const BEND_GRIP_S = 0.4;
 export const BEND_SPEED_MAX = 1.2;
+export const BEND_BELOW_M = 0.45;
 export const STOW_AT = 0.9;
 export const OFFER_MAX_S = 10;
 export const QUEUE_MAX = 3;
@@ -146,7 +147,10 @@ export function heldAt(kind: ActKind | "offer", at: number, dur: number, pocket:
   return true;
 }
 
-/** Whoever walks on straightens up sooner. */
+/** A pick-up that puts a weapon in the right hand. */
+export const armsHand = (a: Act): boolean => a.kind === "pickup" && a.vessel === VESSEL.none && !a.pocket;
+export const reachingForWeapon = (a: Act | null): boolean => !!a && armsHand(a) && a.t < BEND_GRIP_S;
+
 export const actPace = (a: Act | null, speed: number): number => (a && bends(a.kind) && speed > BEND_SPEED_MAX ? 3 : 1);
 
 export interface GateIn {

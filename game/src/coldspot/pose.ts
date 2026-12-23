@@ -1,5 +1,5 @@
 import { idlePose } from "../npc/anim";
-import { boardUnderArm, boardUnderLeftArm } from "../npc/equipment";
+import { boardUnderArm, boardUnderLeftArm, skisOnShoulder } from "../npc/equipment";
 import type { Pose } from "../npc/rig";
 
 export const COLD_EMOTE = 22;
@@ -15,8 +15,9 @@ export function thermometerPose(p: Pose): number {
 }
 
 export function lookPose(t: Pose, mode: string, time: number): number {
-  const { boardCarry } = t;
+  const { boardCarry, skis } = t;
   if (mode === "walk") idlePose(t, time, 5, 0);
   if (boardCarry) boardUnderArm(t);
+  else if (skis === 2) skisOnShoulder(t);
   return thermometerPose(t);
 }

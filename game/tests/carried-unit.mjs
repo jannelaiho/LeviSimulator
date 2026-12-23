@@ -42,6 +42,9 @@ const out = await build({
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { THREE, F } = M;
 
+let clock = 1e6;
+performance.now = () => clock;
+
 let bad = 0;
 const is = (got, want, what) => {
   console.log(`${got === want ? "PASS" : "FAIL"} ${what}: ${want}${got === want ? "" : `, not ${got}`}`);
@@ -54,19 +57,35 @@ const where = (p) => (!p.boardCarry ? AWAY : p.boardLeft ? LEFT : RIGHT);
 const WAVE = 1;
 const SHRUG = 6;
 
+class Spots {
+  hands = new Set();
+  onFeet = [];
+  see(pose) {
+    this.onFeet.push(pose.board);
+    if (pose.boardCarry) this.hands.add(where(pose));
+  }
+  toString() {
+    return [...this.hands].join(" and ") || AWAY;
+  }
+}
+const change = (spots, on, want, what) => {
+  is(String(spots), want, what);
+  is(spots.onFeet[0], !on, `${what}, on the feet at first`);
+  is(spots.onFeet.at(-1), on, `${what}, on the feet at last`);
+};
 function figure() {
   const s = M.newState(0, 0, 7);
   Object.assign(s.player, { mode: "walk", grounded: true });
   s.stats.hasSkis = true;
   const avatar = new M.Avatar();
   avatar.board = true;
-  const seen = new Set();
   const frames = (n) => {
+    const spots = new Spots();
     for (let i = 0; i < n; i++) {
       avatar.update(s.player, s.stats, 1 / 60, 0, 10 + i / 60);
-      if (avatar.pose.boardCarry) seen.add(where(avatar.pose));
+      spots.see(avatar.pose);
     }
-    return [...seen].join(" and ") || AWAY;
+    return spots;
   };
   return { s, avatar, frames };
 }
@@ -114,6 +133,8 @@ for (const [what, want, change] of [
     `own figure, ${what}`,
   );
 
+is(own((a) => ((a.board = false), (a.emote = M.lookPose))).skis, 2, "own figure, the thermometer with skis, on the shoulder");
+
 for (const [what, want, hold] of [
   ["empty hands", RIGHT, {}],
   ["a drink", LEFT, { cup: true }],
@@ -128,7 +149,7 @@ for (const [what, want, hold] of [
     s.player.mode = from;
     frames(1);
     s.player.mode = to;
-    is(frames(60), want, `own figure, the board ${how} with ${what}`);
+    change(frames(60), to === "ski", want, `own figure, the board ${how} with ${what}`);
   }
 
 const cam = new THREE.PerspectiveCamera(60, 1.6, 0.1, 3000);
@@ -141,18 +162,21 @@ function friend(flags, changesTo = null) {
   const remotes = new M.RemotePlayers(new THREE.Scene(), { heightAt: () => 0, features: { lifts: [] } });
   const n = id++;
   const r = remotes.add(n, "x", { jacket: 0xff0000, pants: 0x0000ff, hat: 0, skin: 0xffccaa, gear: 0xffffff, scale: 1 });
-  const t = performance.now();
-  const send = (dt, mode) => remotes.ingest(t - dt, [[n, 0, 0, 0, -1000, 0, 0, 0, mode, flags | F.grounded | F.hasSkis | F.board, 0, 0, 0, 0, ""]], 1);
+  const send = (dt, mode) => remotes.ingest(clock - dt, [[n, 0, 0, 0, -1000, 0, mode, 0, 0, flags | F.grounded | F.hasSkis | F.board, 0, 0, 0, 0, ""]], 1);
   for (const dt of [1200, 900, 600]) send(dt, changesTo === null ? 0 : SKI - changesTo);
-  for (let i = 0; i < 90; i++) remotes.update(1 / 60, 1, cam, 12, false);
-  if (changesTo === null) return r.pose;
-  send(500, changesTo);
-  const seen = new Set();
-  for (let i = 0; i < 60; i++) {
+  const frame = () => {
+    clock += 1000 / 60;
     remotes.update(1 / 60, 1, cam, 12, false);
-    if (r.pose.boardCarry) seen.add(where(r.pose));
+  };
+  for (let i = 0; i < 90; i++) frame();
+  if (changesTo === null) return r.pose;
+  for (const dt of [300, 200, 100, 0]) send(dt, changesTo);
+  const spots = new Spots();
+  for (let i = 0; i < 90; i++) {
+    frame();
+    if (r.prevMode === (changesTo === SKI ? "ski" : "walk")) spots.see(r.pose);
   }
-  return [...seen].join(" and ") || AWAY;
+  return spots;
 }
 for (const [what, want, flags] of [
   ["walking", RIGHT, 0],
@@ -171,8 +195,8 @@ for (const [what, want, flags] of [
   ["a drink", LEFT, F.cup],
   ["a rifle", AWAY, M.weaponToBits("rifle", false, false)],
 ]) {
-  is(friend(flags, 0), want, `a friend, the board coming off with ${what}`);
-  is(friend(flags, SKI), want, `a friend, the board going on with ${what}`);
+  change(friend(flags, 0), false, want, `a friend, the board coming off with ${what}`);
+  change(friend(flags, SKI), true, want, `a friend, the board going on with ${what}`);
 }
 
 const ride = (t) =>

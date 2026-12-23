@@ -77,7 +77,7 @@ export function thingName(t: DropThing): string {
 
 function placeWhy(s: SimState): string | null {
   const p = s.player;
-  if (s.interior || p.mode === "inside") return "Not in here. Outside, on the snow.";
+  if (s.interior || p.mode === "inside") return "Not indoors.";
   if (p.mode === "crashed" || (s.brawl?.downT ?? 0) > 0) return "Get up first.";
   if (p.mode === "lift") return "Not from the lift. Somebody below would get it on the head.";
   if (p.mode === "drive") return "Not from the car.";
@@ -131,15 +131,15 @@ export function dropSource(s: SimState, what: DropWhat): { thing: DropThing } | 
     const m = s.drive?.skis;
     if (!m || !s.stats.hasSkis) return null;
     const ch = s.drive?.chaser;
-    if (ch && ch.itemId === m.itemId) return { why: "The owner is right on your heels. Dropping them won't make you innocent." };
+    if (ch && ch.itemId === m.itemId) return { why: "The owner is right on your heels." };
     return at({ code: CODE_SKIS, a: clampInt(m.itemId, 0, 1_000_000), b: stolenModel(m.label, m.kind) });
   }
   if (what === "carried") {
     const m = carriedOf(s);
     return m ? at({ code: CODE_SKIS, a: clampInt(m.itemId, 0, 1_000_000), b: stolenModel(m.label, m.kind) }) : null;
   }
-  if (what === "skis:own") return s.stats.hasSkis ? { why: "Your own skis stay with you. They're on the rental contract." } : null;
-  if (what === "money") return { why: "Cash stays in your wallet. Hand it over in person instead." };
+  if (what === "skis:own") return s.stats.hasSkis ? { why: "Your own skis stay with you." } : null;
+  if (what === "money") return { why: "Cash stays in your wallet." };
   return null;
 }
 
@@ -190,7 +190,7 @@ export function canTake(s: SimState, t: DropThing, place = true): string | null 
   const swing = wp && !isGun(wp.id) ? wp.id : null;
   switch (cat) {
     case CODE_WEAPON:
-      if (full) return "Your hands are full of drink. Finish it (or put it down) first.";
+      if (full) return "Finish your drink (or put it down) first.";
       if (swing) return `You're holding ${WEAPONS[swing].a}. Put it down first.`;
       return null;
     case CODE_GUN: {
@@ -278,7 +278,7 @@ export function applyDropCommand(s: SimState, cmd: DropCommand): void {
     const spilt = spiltRounds(s, cmd.what, src.thing);
     takeOut(s, cmd.what, src.thing);
     outbox(s, src.thing, DROP_AHEAD, false);
-    say(s, `You put ${thingName(src.thing)} down in the snow.${spilt > 0 ? ` The ${spilt} spare rounds that don't fit with it are no use to you now.` : ""}`);
+    say(s, `You put ${thingName(src.thing)} down.${spilt > 0 ? ` You lose the ${spilt} spare rounds.` : ""}`);
     return;
   }
   const t = cmd.thing;

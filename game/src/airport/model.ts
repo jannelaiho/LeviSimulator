@@ -75,7 +75,7 @@ export const RIDES: readonly Ride[] = [
     id: "bus",
     label: "Airport bus to Levi",
     price: 9,
-    caption: "Airport bus · 15 km of snow, one reindeer on the road, a driver who has seen everything",
+    caption: "Airport bus · 15 km of snow, one reindeer, a driver who has seen everything",
   },
   {
     id: "taxi",
@@ -99,14 +99,14 @@ export const ridesFor = (a: AirportState | undefined, rides: readonly Ride[]): R
 
 /** The lines the hall says, kept here so a test can check they name no keys (they read the same on a phone). */
 export const LINES = {
-  arrive: "Kittilä airport. Bags come out on belt 1, lost ones at the desk on the right. Buses and taxis to Levi: out the front doors.",
-  beltStart: "You stand at belt 1. Skis, a cello case, someone's frozen fish. Not your bag. Yet.",
-  beltStop: "The belt stops. Everyone else has their bag. Yours is having a holiday of its own somewhere. The lost-luggage desk is on the right.",
+  arrive: "Bags come out on belt 1. Buses and taxis to Levi: out the front doors.",
+  beltStart: "Skis, a cello case. Not your bag. Yet.",
+  beltStop: "The belt stops. Your bag is having a holiday of its own. The lost-luggage desk is on the right.",
   beltGiveUp: "You give up on the belt. It does not notice.",
-  beltAgain: "The belt is empty and still. Your bag is not hiding under it.",
-  reported: (ref: string) => `Form filled. Reference ${ref}. "We call when it comes. Usually it comes. Usually." Until then: the clothes you stand in.`,
+  beltAgain: "Your bag is not hiding under the belt.",
+  reported: (ref: string) => `Reference ${ref}. "We call when it comes. Usually it comes. Usually."`,
   reportedAgain: (ref: string) => `"Reference ${ref}. Still nothing. We call. Go and ski."`,
-  noBagYet: 'Lost luggage: "Have you waited at the belt? Wait at the belt. Then come back and be sad here."',
-  leftBag: "You walk out without your bag. It was not on the belt anyway.",
-  broke: (price: number) => `The driver wants €${price}. You do not have it. The bus is €9 and kinder.`,
+  noBagYet: 'Lost luggage: "Wait at the belt. Then come back and be sad here."',
+  leftBag: "You left without your bag. It was not on the belt anyway.",
+  broke: (price: number) => `The driver wants €${price}. The bus is €9 and kinder.`,
 } as const;

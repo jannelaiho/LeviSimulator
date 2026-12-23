@@ -11,15 +11,15 @@ export function outlook(now: number, season: SeasonId | null): string {
   for (let d = day; d <= day + DAYS; d++) {
     const ev = eventOfDay(d, season);
     if (ev?.kind === "cold" && ev.end > now) {
-      if (ev.start <= now) return "The cold snap is on. Come back when it gets dark.";
-      return `Not tonight's air. A cold snap comes ${WHEN[d - day]} at ${clockOf(ev.start)}.`;
+      if (ev.start <= now) return "Come back when it gets dark.";
+      return `Not tonight. A cold snap comes ${WHEN[d - day]} at ${clockOf(ev.start)}.`;
     }
     const dark = (d - 1) * 1440 + STILL_FROM_H * 60;
     const still = ev?.kind === "blizzard" ? Math.max(dark, Math.ceil(ev.end / 60) * 60) : dark;
     if (!isStillNight(d) || still <= now) continue;
     return d === day
       ? `Tonight will be still and clear. Come back at ${clockOf(still)}.`
-      : `Not tonight's air. A still, clear night comes ${WHEN[d - day]} at ${clockOf(still)}.`;
+      : `Not tonight. A still, clear night comes ${WHEN[d - day]} at ${clockOf(still)}.`;
   }
-  return "Wind or cloud keeps the air mixed. It takes a still, clear night.";
+  return "Come back on a still, clear night.";
 }

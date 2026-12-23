@@ -145,7 +145,7 @@ const PARTY_MAX = 4;
 const PARTY_FRESH_S = 4;
 /** seconds without a pose before a hunter copy in view is taken as mine: its owner's party is gone */
 const HUNT_STALE_S = 3;
-/** a hunter's flag bit that says its owner joined the party; such a party cannot be taken (a rifle is not throwable, so the throw bit is free) */
+/** a hunter's flag bit that says its owner joined the party; such a party cannot be taken (taken off before the copy is drawn: on a player with a rifle the bit means aiming) */
 const HUNT_JOINED = THROW_BIT;
 const RIFLE_BITS = weaponToBits("rifle", false);
 /** metres: how near a hunter of another player's party stands in the crowd, as one of mine does */
@@ -1028,7 +1028,7 @@ export class NpcShare {
       else c.r.setPace();
       c.locked = kind === NPC_KIND.hunter && (e[7] & HUNT_JOINED) !== 0;
       c.swaps = kind === NPC_KIND.hunter && (e[7] & RIFLE_BITS) !== 0;
-      const flags = kind === NPC_KIND.skier ? e[7] & ~(SKI_PATROL | SKI_AKJA | SKI_PUPIL) : e[7];
+      const flags = kind === NPC_KIND.skier ? e[7] & ~(SKI_PATROL | SKI_AKJA | SKI_PUPIL) : kind === NPC_KIND.hunter ? e[7] & ~HUNT_JOINED : e[7];
       const ws: WireState = [e[2], e[3], e[4], e[5], kind === NPC_KIND.skier && e[7] & F.hasSkis ? SKI : WALK, e[6], 0, flags, 0, 0, 0, ""];
       if (c.shift) this.pushShifted(c.r, c.shift, ms, ws);
       else c.r.push(sampleFrom(ms, ws), this.d.net.remotes.serverNow());

@@ -13,7 +13,7 @@ registerKind({
   inToday: false,
   destination: false,
   hideBeaconWhenDone: true,
-  alert: { title: "Whiteout on the fell", text: "A family is lost off-piste in the storm. Follow their shouts.", at: false },
+  alert: { title: "Whiteout on the fell", text: "A family is lost off-piste. Follow their shouts.", at: false },
   plan: ({ day, P, add, rnd }) => {
     if (day < 2 || rnd("whiteout") >= 0.2) return;
     const w0 = 10 + Math.floor(rnd("whiteout", 1) * 12) * 0.5;
@@ -23,17 +23,6 @@ registerKind({
       spots.push([q[0] - q[3] * 25, q[1] + q[2] * 25]);
     }
     const [x, z] = pickSpot(spots, [...P.hotels, ...P.shops], rnd("whiteout", 3));
-    add(
-      "whiteout",
-      "🌨️",
-      "Whiteout on the fell",
-      `above the ${P.torch.name}`,
-      "a family is lost off-piste: find them by their shouts (E)",
-      [x, z],
-      w0,
-      w0 + 3,
-      0,
-      true,
-    );
+    add("whiteout", "🌨️", "Whiteout on the fell", `above the ${P.torch.name}`, "find the lost family by their shouts (E)", [x, z], w0, w0 + 3, 0, true);
   },
 });

@@ -1266,7 +1266,8 @@ export class Vehicles {
       if (!v.active) continue;
       if (lodFor(c, v.x, v.y, v.z, v.type === 5 ? 900 : 600) < 0 && dist2(v.x - c.cam.x, v.z - c.cam.z) > 40) continue;
       const t = v.type;
-      E.set(v.pitch, v.yaw, v.wreck ? v.wreck.dmg * 0.05 : 0, "YXZ");
+      const tip = v.wreck ? v.wreck.dmg * 0.05 : 0;
+      E.set(v.pitch, v.yaw, tip, "YXZ");
       Q.setFromEuler(E);
       P.set(v.x, v.y, v.z);
       M.compose(P, Q, ONE);
@@ -1313,6 +1314,8 @@ export class Vehicles {
           seed: v.color.r * 7,
         });
         P.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]).applyMatrix4(M);
+        this.riderPose.rootPitch = v.pitch;
+        this.riderPose.rootRoll = tip;
         c.batch.add(P.x, P.y, P.z, v.yaw, this.riderPose, v.look, 0);
       }
     }

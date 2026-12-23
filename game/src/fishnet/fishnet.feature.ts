@@ -98,13 +98,13 @@ function useNet(st: FishnetFeature, s: SimState): void {
   st.today = dayOf(now(st.ctx));
   switch (phaseOf(st, s)) {
     case "waiting":
-      return say(st, `Nets fish at night, and nobody hurries them. Ready in ${fmtLeft(msToReset(now(st.ctx)))}.`);
+      return say(st, `Ready in ${fmtLeft(msToReset(now(st.ctx)))}.`);
     case "none":
       st.ctx.push({ type: "fishnet", cmd: { a: "set", today: st.today } });
       st.setting = true;
       st.busyT = SET_S;
       audio.play("splash", { x: near.x, y: st.place.y, z: near.z }, { gain: 0.35 });
-      return say(st, "The net slides in under the ice. Come back tomorrow: it waits for you, however long you take.", LINE_S + SET_S);
+      return say(st, "Come back tomorrow. The net waits, however long you take.", LINE_S + SET_S);
     default:
       st.ctx.push({ type: "fishnet", cmd: { a: "pull", today: st.today } });
       st.setting = false;
@@ -125,7 +125,7 @@ function showFind(st: FishnetFeature, id: FindId, back: number, finds: ShownFind
 }
 
 function whereItGoes(s: SimState): string {
-  return hasAnyKey(s) ? "It goes on the shelf in your cabin." : "It will be on the shelf once you have a cabin.";
+  return hasAnyKey(s) ? "It goes on your cabin shelf." : "It will be on the shelf once you have a cabin.";
 }
 
 function pulled(st: FishnetFeature, s: SimState): void {
@@ -172,7 +172,7 @@ function lookAtShelf(st: FishnetFeature, s: SimState): void {
   const it = s.interior;
   if (f.id !== "phone") return say(st, f.line, LOOK_S);
   audio.play("beep", it ? { x: it.x, y: 1.4, z: it.z } : null, { gain: 0.6 });
-  say(st, `The phone rings. ${PHONE_CALLS[Math.floor(Math.random() * PHONE_CALLS.length)]}`, LOOK_S + 1);
+  say(st, PHONE_CALLS[Math.floor(Math.random() * PHONE_CALLS.length)], LOOK_S + 1);
 }
 
 function shelfLabel(s: SimState): string | null {
@@ -207,7 +207,7 @@ function registerActions(st: FishnetFeature): void {
         cmds.push({ type: "fishnet", cmd: { a: "returnRing" } });
         ice.pekkaSay("Fifty years I said it was at the jeweller's.");
         audio.play("cheer", null, { bus: "ui", gain: 0.3 });
-        say(st, "Pekka looks at the ice for a long time. Then he gives you the wedding photo off his wall, for your shelf.", LOOK_S + 2);
+        say(st, "Pekka gives you the wedding photo off his wall, for your shelf.", LOOK_S + 2);
       },
     }),
   );

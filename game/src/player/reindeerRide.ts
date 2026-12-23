@@ -30,19 +30,15 @@ export const TROT_V = 4.5;
 export const GALLOP_V = 11;
 const REACH = 2.6;
 
-const MOUNT_OK = [
-  "You swing a leg over. The reindeer accepts this, for now.",
-  "You're on a reindeer. Your ancestors are either proud or confused.",
-  "Up you go. It smells of lichen and mild disapproval.",
-];
-const MOUNT_HERD = "The herder's reindeer lets you on like it's done this before. The herder has not agreed to any of this.";
+const MOUNT_OK = ["The reindeer accepts this, for now.", "Your ancestors are either proud or confused.", "It smells of lichen and mild disapproval."];
+const MOUNT_HERD = "The herder has not agreed to any of this.";
 const BOLT = [
   "The reindeer has other plans. They do not include you.",
-  "You reach for it. It leaves, briskly, with a snort that sounds a lot like Finnish swearing.",
-  "It sidesteps, looks you up and down, and trots off. Rejected by a reindeer.",
+  "It leaves, with a snort that sounds like Finnish swearing.",
+  "It looks you up and down and trots off.",
 ];
-const RODEO = ["It lets you on. Something about the ears says this is a trap.", "You're on! The reindeer goes very still. Too still."];
-const HANG_ON = ["You hang on. Barely. Yee-haw.", "It bucks, you cling to its neck like a koala. Still on!", "Rodeo survived. Your spine files a complaint."];
+const RODEO = ["Something about the ears says this is a trap.", "You're on! The reindeer goes very still. Too still."];
+const HANG_ON = ["You hang on. Barely.", "You cling to its neck like a koala. Still on!", "Rodeo survived. Your spine files a complaint."];
 const SLAM = ["The reindeer stops dead. You don't.", "It saw the obstacle. It assumed you had too."];
 const NOPE = ["*nope*", "*snort*", "*stares at the slope*"];
 const PAT = ["*content snort*", "*ear flick*", "*chews*"];
@@ -476,23 +472,23 @@ export class ReindeerRide {
       rodeo
         ? pick(RODEO)
         : m.mine
-          ? `${m.name || "Your reindeer"} lets you on. It was yours all along, so nobody shouts.`
+          ? `${m.name || "Your reindeer"} lets you on. Nobody shouts.`
           : m.kind === "paddock"
-            ? `${m.name || "The farm reindeer"} lets you on without even looking up. ${HERDER} looks up, though.`
+            ? `${m.name || "The farm reindeer"} doesn't look up. ${HERDER} does.`
             : m.kind === "forest"
-              ? "The herder's reindeer lets you on. Somewhere behind the trees a snowmobile stops."
+              ? "Somewhere behind the trees a snowmobile stops."
               : m.kind === "herder"
                 ? MOUNT_HERD
                 : pick(MOUNT_OK),
       "good",
     );
-    if (s.stats.hasSkis && !rodeo) this.o.toast("Your skis ride across your lap. Nobody has ever looked this Lappish.", "info");
+    if (s.stats.hasSkis && !rodeo) this.o.toast("Nobody has ever looked this Lappish.", "info");
     if (!this.told) {
       this.told = true;
       this.o.toast(
         TOUCH
-          ? "Stick forward: walk on / trot. Gallop button: gallop. Left / right: turn (slowly, it has opinions). Back: whoa. E: get off."
-          : "W: walk on / trot · Shift: gallop · A / D: turn (it has opinions) · S: whoa · Q: pat it · E: get off.",
+          ? "Stick forward: walk, trot. Back: whoa. Turn slowly: it has opinions."
+          : "W: walk, trot · Shift: gallop · S: whoa · Q: pat it. It has opinions about turning.",
         "info",
       );
     }
@@ -503,12 +499,7 @@ export class ReindeerRide {
       if (h) this.shout("Herder", pick(FOREST_SHOUT), h.x, h.z);
     }
     if (m.kind === "paddock" && !m.mine)
-      this.shout(
-        HERDER,
-        pick([`${m.name} doesn't do tours. Inside the fence, please.`, "Ride her round the paddock if you must. Round. The. Paddock."]),
-        this.farmVoice().x,
-        this.farmVoice().z,
-      );
+      this.shout(HERDER, pick([`${m.name} doesn't do tours.`, "Round. The. Paddock."]), this.farmVoice().x, this.farmVoice().z);
   }
 
   private shout(who: string, text: string, x: number, z: number): void {
@@ -528,11 +519,11 @@ export class ReindeerRide {
         lz = Math.sin(r.yaw);
       const fx = -Math.sin(r.yaw),
         fz = -Math.cos(r.yaw);
-      this.o.toast(Math.abs(r.v) > 7 ? "You bail out at full gallop. Bold. Painful." : "You jump off a moving reindeer. It keeps going without you.", "bad");
+      this.o.toast(Math.abs(r.v) > 7 ? "Bold. Painful." : "The reindeer keeps going without you.", "bad");
       this.throwOff(s, fx * r.v * 0.75 + lx * 2, fz * r.v * 0.75 + lz * 2, 1.6, 2, "jump");
       return;
     }
-    this.stepOff(s, r.dist > 40 ? slidOff(Math.round(r.dist)) : "You slide off. The reindeer goes back to being a reindeer.", "off");
+    this.stepOff(s, r.dist > 40 ? slidOff(Math.round(r.dist)) : "The reindeer goes back to being a reindeer.", "off");
   }
 
   private stepOff(s: SimState, text: string, why: string): void {
@@ -880,13 +871,7 @@ export class ReindeerRide {
     const pushed = (r.t < 0.5 || r.hop >= 0) && moved <= 1.5;
     const put = moved > 0.5 && !pushed;
     if (bust || this.o.busy() || p.pee || p.bench || put) {
-      const text = bust
-        ? "An officer helps you down off the reindeer. Firmly."
-        : p.pee
-          ? "You get off. Even you won't do that from the saddle."
-          : put
-            ? ""
-            : "You hop off the reindeer.";
+      const text = bust ? "An officer helps you down off the reindeer. Firmly." : p.pee ? "Even you won't do that from the saddle." : "";
       if (put && !bust) {
         const x = p.x,
           z = p.z,
@@ -1085,7 +1070,7 @@ export class ReindeerRide {
       const v = this.farmVoice();
       this.shout(
         HERDER,
-        pick([`Hey! ${r.name || "She"} is not a taxi! That's ${fee} euros for the "tour".`, `Oi! Out of the paddock is the premium tour. ${fee} euros.`]),
+        pick([`${r.name || "She"} is not a taxi! That's ${fee} euros.`, `Oi! Out of the paddock is the premium tour. ${fee} euros.`]),
         v.x,
         v.z,
       );

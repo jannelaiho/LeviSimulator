@@ -32,8 +32,8 @@ const CLAIMED_KEY = "levi.fallentree.claimed";
 const MINE_KEY = "levi.fallentree.mine";
 /** An online tree, and one in the offline day during a lost connection. */
 const KEEP = 2;
-export const TREE_LINE = (eur: number) => `🌲 The road is open again. The drivers chip in €${eur} for the sawing.`;
-const THANKS = ['"Kiitos! Finally!"', '"Tunnin odotus. Thank you, strong people!"', '"I almost drove around it. Through the forest."'];
+export const TREE_LINE = (eur: number) => `🌲 The road is open again. The drivers chip in €${eur}.`;
+const THANKS = ['"Kiitos! Finally!"', '"Thank you, strong people!"', '"I almost drove around it. Through the forest."'];
 
 interface Spot {
   id: string;

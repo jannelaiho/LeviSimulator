@@ -39,20 +39,14 @@ export interface BribeOut {
 }
 
 const REFUSED = [
-  'The officer looks at the money. Then at you. Then writes for a long time. "Lahjonnan yritys." (Attempted bribery.)',
-  '"We have a word for this in Finland," he says. "It is a long word. It is on your fine now."',
-  'His partner stops sipping her coffee. "Was that a…" "It was." More paperwork. For you.',
-  '"Put that away. Slowly." He photographs it for the report. You are now in a report.',
+  'The officer writes for a long time. "Lahjonnan yritys." (Attempted bribery.)',
+  '"We have a long word for this in Finland. It is on your fine now."',
+  '"Was that a…" "It was." More paperwork. For you.',
+  '"Put that away. Slowly." He photographs it for the report.',
 ];
-const TOO_MUCH = "\"That's not coffee money. That's a bribe.\" The tired officer suddenly looks very awake.";
-const COFFEE = [
-  'It\'s 4 am. The officer looks at the note, then at the thermos. "…For the coffee fund. This time." He nods you away.',
-  '"Kahvikassa," (the coffee fund) he mumbles, folding the note. "Go home. Drink water. I never saw you."',
-];
-const ARREST = [
-  '"For THAT? With money?" The handcuffs come out before you finish the sentence.',
-  'Offering cash after that. Bold. "Putka." (Cell.) The partner is already opening the van.',
-];
+const TOO_MUCH = "\"That's not coffee money. That's a bribe.\"";
+const COFFEE = ['"…For the coffee fund. This time." He nods you away.', '"Kahvikassa," (the coffee fund) he mumbles. "Go home. I never saw you."'];
+const ARREST = ['"For THAT? With money?" The handcuffs come out.', '"Putka." (Cell.) The partner is already opening the van.'];
 
 export function bribeOutcome(b: BribeIn): BribeOut {
   const amounts = bribeAmounts(b.stars);

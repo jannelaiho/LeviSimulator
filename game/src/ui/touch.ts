@@ -1,6 +1,6 @@
 import { keyCodeOf } from "../social/keyHint";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
-import { SKIS_OFF, skisPillLabel, skisPillShown } from "./skisPill";
+import { skisPillLabel, skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
 import { PromptHider } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
@@ -14,7 +14,7 @@ import { TouchWords } from "./touchWords";
 import { ICON, type IconName, handsIcon, iconFor, setPicture } from "./touchIcons";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
-import { needsConfirm } from "../player/actionKind";
+import { type ActionKind, needsConfirm } from "../player/actionKind";
 import { TouchModes, driveActionOf, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
 import { audio } from "../audio";
 import { runTimedHold } from "./holdLoop";
@@ -531,14 +531,16 @@ export class TouchControls {
         const { label, hold } = parsePrompt(cp);
         this.cSig = cp;
         this.cLabel = label;
-        this.cLower = label.toLowerCase();
         this.cHold = hold;
-        if (SKIS_OFF.test(label)) this.lastOff = label;
       }
+      const cKind = c.cKind ?? null;
+      if (cKind === "skisOff") this.lastOff = this.cLabel;
       const skis = skisPillLabel(c.skisWorn ?? false, this.cLabel, this.lastOff);
-      const eSame = !!this.cLabel && !this.cHold && this.eLower.startsWith(this.cLower);
-      show(this.cBtn, skisPillShown(c.mode, skis, eSame, mode));
-      if (skis) setPicture(this.cBtn, SKIS_OFF.test(skis) ? "skisOff" : skis === "Get up" ? "getUp" : "skisOn", skis);
+      const eSame = !!cKind && !this.cHold && c.eKind === cKind;
+      show(this.cBtn, skisPillShown(c.mode, skis, cKind, eSame, mode));
+      // worn skis keep the button, and its last words, while they are too fast to take off
+      const picture = cKind === "getUp" ? "getUp" : cKind === "skisOn" ? "skisOn" : "skisOff";
+      if (skis) setPicture(this.cBtn, picture, skis);
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
       const dup = !!pr && this.hider.update((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys, c.e);
@@ -738,6 +740,7 @@ export class TouchControls {
     runTimedHold(
       {
         label: this.eHold,
+        long: !!this.c.eHoldLong,
         currentLabel: () => this.eHold,
         taken,
         interrupted: () => this.eStop || !!this.stick || !held.has("KeyE"),
@@ -770,18 +773,15 @@ export class TouchControls {
   private eReadAt = 0;
   private eSig: string | null = null;
   private eRisky = false;
-  private eLower = "";
   private cSig = "";
   private cLabel = "";
   private lastOff = "";
-  private cLower = "";
   private cHold = "";
   private setE(html: string, risky: boolean): void {
     if (html === this.eSig && risky === this.eRisky) return;
     this.eSig = html;
     this.eRisky = risky;
     const { label, hold } = parsePrompt(html);
-    this.eLower = label.toLowerCase();
     this.eHold = hold;
     show(this.eBtn, !!(label || hold));
     if (!label && !hold) return;
@@ -807,13 +807,14 @@ export class TouchControls {
     const vis = drive ? !!label : c.mode !== "crashed";
     show(this.gearEntry, !drive && c.mode !== "crashed" && this.m3.mode !== "derby" && this.m3.mode !== "conga");
     const icon = drive ? "horn" : handsIcon(equipShown.icon, equipShown.verb, label);
-    const sig = `${vis}|${icon}|${label}`;
+    const word = shortQ(label, c.qKind);
+    const sig = `${vis}|${icon}|${label}|${word}`;
     if (sig === this.hSig) return;
     this.hSig = sig;
     show(this.hBtn, vis);
     this.hBtn.querySelector(".ic")!.innerHTML = ICON[icon];
     this.hBtn.ariaLabel = label || (icon === "punch" ? "Punch" : MENU.gear);
-    this.hBtn.querySelector(".cap")!.textContent = shortQ(label);
+    this.hBtn.querySelector(".cap")!.textContent = word;
     this.hReadAt = performance.now() + CAPTION_MS;
     this.hBtn.classList.remove("read");
   }
@@ -1237,12 +1238,9 @@ function show(el: HTMLElement, on: boolean): void {
 const HOLD_MS = 260;
 const Q_DRAG_MS = 150;
 
-function shortQ(label: string): string {
+function shortQ(label: string, kind?: ActionKind | null): string {
   if (!label) return "";
-  if (/^put\b/i.test(label)) return "Put down";
-  if (/^sip\b/i.test(label)) return "Sip";
-  if (/^sling\b/i.test(label)) return "Sling";
-  if (/^drag\b/i.test(label)) return "Drag";
+  if (kind === "put") return "Put down";
   return label.length <= 9 ? label : label.split(" ")[0];
 }
 

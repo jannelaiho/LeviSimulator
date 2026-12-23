@@ -10,14 +10,14 @@ const ok = (c, m) => {
 };
 
 /** Frames of `step` ms until the hold is let go, with `at(frame)` changing what the hold sees. */
-function hold({ label = "Brush off the snow", taken = true, step = 50, at = () => {} } = {}) {
+function hold({ label = "Brush off the snow", long = true, taken = true, step = 50, at = () => {} } = {}) {
   const world = { label, interrupted: false };
   let t = 0;
   let frames = 0;
   let released = null;
   let next = null;
   runTimedHold(
-    { label, currentLabel: () => world.label, taken, interrupted: () => world.interrupted, release: () => (released = { frames, ms: t }) },
+    { label, long, currentLabel: () => world.label, taken, interrupted: () => world.interrupted, release: () => (released = { frames, ms: t }) },
     (cb) => (next = cb),
     () => t,
   );
@@ -29,11 +29,11 @@ function hold({ label = "Brush off the snow", taken = true, step = 50, at = () =
   return released;
 }
 
-const talk = hold({ label: "Talk", step: 50 });
+const talk = hold({ label: "Talk", long: false, step: 50 });
 ok(talk.frames === 3 && talk.ms === 150, `a short hold ends at the third frame (${talk.frames})`);
-const fast = hold({ label: "Talk", step: 10 });
+const fast = hold({ label: "Talk", long: false, step: 10 });
 ok(fast.ms === 110 && fast.frames === 11, `and not before 100 ms have passed (${fast.ms} ms)`);
-const slow = hold({ label: "Talk", step: 400 });
+const slow = hold({ label: "Talk", long: false, step: 400 });
 ok(slow.frames === 3, `three frames even when one is longer than 100 ms (${slow.frames})`);
 ok(hold({ at: (n, w) => n === 40 && (w.label = "Take the snowman") }).frames === 40, "brushing goes on until the label changes");
 ok(hold({ label: "Dig out the car", at: (n, w) => n === 20 && (w.interrupted = true) }).frames === 20, "the stick or a second touch ends it");

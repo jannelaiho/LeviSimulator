@@ -1,5 +1,5 @@
 import { radioAvailable } from "../radio/api";
-import { current, focusEKind, preferE, promptFor, touchTagsE } from "../player/actions";
+import { current, focusEKind, focusELongHold, kindFor, preferE, promptFor, touchTagsE } from "../player/actions";
 import { TOUCH } from "../ui/device";
 import { TouchControls } from "../ui/touch";
 import { MENU } from "../menu/names";
@@ -39,6 +39,9 @@ export const mountTouch = (g: Game): TouchControls | null => {
       game: host.get("events").karaoke.active ? "karaoke" : host.get("minigames").current || interiors.bar.busy ? "game" : null,
       e: brawl.down || g.run.state.blackout || filmPlaying() ? "" : promptFor("E", g.run.state),
       eKind: focusEKind(),
+      eHoldLong: focusELongHold(),
+      qKind: kindFor("Q", g.run.state),
+      cKind: kindFor("C", g.run.state),
       q: brawl.down || g.run.state.blackout || filmPlaying() ? "" : promptFor("Q", g.run.state),
       c: !brawl.down && !g.run.state.blackout && !filmPlaying() ? promptFor("C", g.run.state) : "",
       gun: !!host.get("crime").guns.drawn(),

@@ -85,7 +85,7 @@ export default defineFeature("equipHotbar", {
         }
       }
       equipShown.icon = slotIcon(eq);
-      equipShown.verb = slotVerb(eq, q?.id ?? null, qLabel);
+      equipShown.verb = slotVerb(eq, q?.id ?? null, qLabel, q?.kind?.(s) ?? null);
       if (!root) return;
       if (shownIcon !== equipShown.icon) {
         shownIcon = equipShown.icon;

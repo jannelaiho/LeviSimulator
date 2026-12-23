@@ -1,4 +1,4 @@
-export const SKIS_OFF = /\boff$/i;
+import type { ActionKind } from "../player/actionKind";
 
 export function skisPillLabel(worn: boolean, label: string, lastOff: string): string {
   return (label || (worn ? lastOff || "Skis off" : "")).replace("Snowboard", "Board");
@@ -6,8 +6,8 @@ export function skisPillLabel(worn: boolean, label: string, lastOff: string): st
 
 const PILL_LAYOUTS = new Set(["foot", "ski", "seated", "lift", "drive"]);
 
-export function skisPillShown(mode: string, label: string, sameAsE: boolean, layout = "foot"): boolean {
+export function skisPillShown(mode: string, label: string, kind: ActionKind | null, sameAsE: boolean, layout = "foot"): boolean {
   if (!label || sameAsE || !PILL_LAYOUTS.has(layout)) return false;
   if (mode === "ski") return true;
-  return mode === "walk" && /\bon$/i.test(label);
+  return mode === "walk" && kind === "skisOn";
 }

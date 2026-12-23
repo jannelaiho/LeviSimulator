@@ -391,7 +391,11 @@ export class Rules {
     this.settleMissedBet(s, now);
     for (const h of this.around(now)) {
       if (h.announce >= 0 && now >= h.announce && now < h.start && this.once(hs, h.id + ":a"))
-        this.toast(s, `📣 ${mmToClock(h.start)} ${h.title}${h.title.includes(h.place.replace(/^(at|on|in) /, "")) ? "" : " " + h.place} — ${h.blurb}`);
+        s.events.push({
+          text: `📣 ${mmToClock(h.start)} ${h.title}${h.title.includes(h.place.replace(/^(at|on|in) /, "")) ? "" : " " + h.place} — ${h.blurb}`,
+          kind: "info",
+          announce: true,
+        });
       if (now < h.start || now >= h.end + 3) continue;
       const live = now < h.end;
       if (live && (h.kind !== "celeb" || this.starShown(h)) && this.once(hs, h.id + ":s") && !jump) this.startToast(s, h);

@@ -1,4 +1,5 @@
 import { WEAPONS } from "../combat/weapons";
+import type { ActionKind } from "../player/actionKind";
 import type { Equipped } from "../sim/equipped";
 
 export const equipShown: { icon: SlotIcon; verb: string } = { icon: "hand", verb: "" };
@@ -26,7 +27,7 @@ export function slotIcon(e: Equipped): SlotIcon {
   }
 }
 
-export function slotVerb(e: Equipped, qId: string | null, qLabel: string | null): string {
+export function slotVerb(e: Equipped, qId: string | null, qLabel: string | null, qKind: ActionKind | null = null): string {
   if (qId && qId.startsWith("use:")) {
     switch (e.kind) {
       case "gun":
@@ -39,7 +40,7 @@ export function slotVerb(e: Equipped, qId: string | null, qLabel: string | null)
       case "smoke":
         return "Drag";
       case "drink":
-        return qLabel && /^Put\b/.test(qLabel) ? "Put down" : qLabel && /^Drag\b/.test(qLabel) ? "Drag" : "Sip";
+        return qKind === "put" ? "Put down" : qKind === "drag" ? "Drag" : "Sip";
       default:
         return "Punch";
     }

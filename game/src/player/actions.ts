@@ -16,6 +16,8 @@ export interface ContextAction {
   holdLabel?(s: SimState): string | null;
   release?(s: SimState, commands: Command[]): void;
   latches?(s: SimState): boolean;
+  /** A touch hold of this goes on by itself until the work is done. */
+  longHold?(s: SimState): boolean;
   pressed?(s: SimState): void;
   raw?: boolean;
   blocks?: boolean;
@@ -479,8 +481,14 @@ export function current(key: ActionKey, s: SimState): ContextAction | null {
   return pick(key, s)?.a ?? null;
 }
 
+export const kindFor = (key: ActionKey, s: SimState): ActionKind | null => availableThisFrame(key, s)[0]?.kind ?? null;
+
+let longE = false;
+export const focusELongHold = (): boolean => longE;
+
 export function promptFor(key: ActionKey, s: SimState, now = performance.now() / 1000): string {
   const top = pick(key, s, now);
+  if (key === "E") longE = false;
   if (!top || (key === "E" && lastPick?.hidden)) {
     if (key === "E") shownE = null;
     return "";
@@ -490,10 +498,15 @@ export function promptFor(key: ActionKey, s: SimState, now = performance.now() /
   const parts: string[] = [];
   if (label) parts.push(a.raw ? label : `<b>${key}</b>: ${label}`);
   const hl = ownHold(a, s);
-  if (hl) parts.push(`<b>Hold ${key}</b>: ${hl}`);
-  else if (key === "E" && !lastPick?.stale) {
+  if (hl) {
+    parts.push(`<b>Hold ${key}</b>: ${hl}`);
+    if (key === "E") longE = !!a.longHold?.(s);
+  } else if (key === "E" && !lastPick?.stale) {
     const alt = holdAlt(a, s);
-    if (alt && !(isIdleOption(alt.a) && !isIdleOption(a))) parts.push(`<b>Hold E</b>: ${alt.label}`);
+    if (alt && !(isIdleOption(alt.a) && !isIdleOption(a))) {
+      parts.push(`<b>Hold E</b>: ${alt.label}`);
+      longE = !!alt.hold && !!alt.a.longHold?.(s);
+    }
   }
   return parts.join(" · ");
 }

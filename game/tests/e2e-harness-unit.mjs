@@ -13,10 +13,10 @@ const ok = (c, m) => {
 };
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "levi-harness-"));
-const fake = (name, body, nodeArgs = []) => {
+const fake = (name, body, nodeArgs = [], env = {}) => {
   const file = path.join(dir, `${name}.mjs`);
   fs.writeFileSync(file, `import { check, exception, finish, skip } from ${JSON.stringify(lib)};\n${body}\n`);
-  const r = spawnSync(process.execPath, [...nodeArgs, file], { encoding: "utf8", timeout: 30000, env: { ...process.env, E2E_OUT: dir } });
+  const r = spawnSync(process.execPath, [...nodeArgs, file], { encoding: "utf8", timeout: 30000, env: { ...process.env, E2E_OUT: dir, ...env } });
   return { rc: r.status, lines: `${r.stdout}${r.stderr}`.split("\n") };
 };
 const has = (r, re) => r.lines.some((l) => re.test(l));
@@ -82,6 +82,41 @@ ok(
 
 const skipped = fake("skip", `await skip(undefined, "no GPU here");`);
 ok(skipped.rc === 0 && has(skipped, /^SKIP no GPU here$/) && !has(skipped, /^ALL OK$/), `a skip exits 0 with a SKIP line and no ALL OK (rc ${skipped.rc})`);
+
+const held = fake(
+  "held",
+  `import { suppressDraws } from ${JSON.stringify(lib)};
+globalThis.window = globalThis;
+await suppressDraws({ addInitScript: (script) => script() });
+let draws = 0;
+const scene = { traverse() {} };
+window.__gfx = { render: () => draws++ };
+const drawnIn = (frames) => {
+  draws = 0;
+  for (let i = 0; i < frames; i++) window.__gfx.render(scene, {}, true);
+  return draws;
+};
+console.log("DRAWN before the game", drawnIn(3));
+const phone = { wantShot: false, sceneCap: null };
+window.__levi = { phone };
+console.log("DRAWN idle", drawnIn(3));
+window.__e2eDraw = 2;
+console.log("DRAWN asked", drawnIn(5), window.__e2eDraw);
+phone.wantShot = true;
+console.log("DRAWN camera", drawnIn(1), window.__e2eDraw);
+phone.wantShot = false;
+phone.sceneCap = "";
+console.log("DRAWN offered", drawnIn(1), window.__e2eDraw);
+phone.sceneCap = null;
+console.log("DRAWN after", drawnIn(3));`,
+  [],
+  { E2E_RENDER: "software" },
+);
+ok(
+  has(held, /^DRAWN before the game 0$/) && has(held, /^DRAWN idle 0$/) && has(held, /^DRAWN asked 2 0$/) && has(held, /^DRAWN after 0$/),
+  "held draws draw only the frames asked for",
+);
+ok(has(held, /^DRAWN camera 1 0$/) && has(held, /^DRAWN offered 1 0$/), "and the frame that a phone photo is read from");
 
 const preload = new URL("e2e/preload.mjs", import.meta.url).href;
 const stamped = fake("stamped", `check(true, "before");\nthrow new Error("boom");`, ["--import", preload]);

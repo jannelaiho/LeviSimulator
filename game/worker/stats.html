@@ -88,7 +88,7 @@
     <section class="card"><h2>Stats cost (free plan)</h2><div id="cost"></div></section>
     <section class="card wide"><h2>New players and returns</h2><div class="scroll" id="eng"></div></section>
     <section class="card wide"><h2>Client errors, last 7 days</h2><div class="sub">What the game reported, faults first, then what it caught and carried on from. To find the line, run in the game folder: node ../tools/where.mjs RELEASE WHERE</div><div class="scroll" id="errs"></div></section>
-    <section class="card wide"><h2>Player feedback</h2><div class="sub">Anonymous, newest first, last 50 of 500 kept. Rating 1 to 5 and free text; no names or addresses are stored.</div><div class="scroll" id="fb"></div></section>
+    <section class="card wide"><h2>Player feedback</h2><div class="sub">Anonymous, newest first; the newest 500 are kept. Rating 1 to 5 and free text; no names or addresses are stored.</div><div class="scroll" id="fb"></div><p class="err" id="fberr" style="padding:0"></p><p><button id="fbmore" class="hidden" type="button">Older</button></p></section>
     <section class="card wide hidden" id="mod"><h2>Photos and comments</h2><div class="sub">Hidden ones leave the game at once and can be shown again. A browser that already loaded a photo may keep it for a day.</div>
       <form id="modlogin" autocomplete="off" style="padding:12px 0"><input id="modkey" type="password" placeholder="Moderation key" aria-label="Moderation key" autocomplete="off" required><button type="submit">Open</button></form>
       <div id="modbar" class="hidden"><button id="modnew" type="button">Newest</button> <button id="modrep" type="button">Reported or hidden</button> <button id="modout" type="button">Forget key</button></div>
@@ -323,12 +323,44 @@ function render(j) {
   $("errs").innerHTML = (j.errors && j.errors.length)
     ? "<table><tr><th>Kind</th><th class=\"msg\">Message</th><th>First seen</th><th>Today</th><th>7 days</th><th>Releases</th><th>Devices</th><th>Where</th></tr>" + j.errors.map(function (e) { return "<tr><td>" + esc(KIND[e.k] || e.k) + "</td><td class=\"msg\">" + esc(e.m || "") + " <span class=\"sub\">fault " + esc(e.h) + "</span></td><td>" + (e.first === today.day ? "<b class=\"new\">today</b>" : esc(e.first || "")) + "</td><td>" + fmt(e.today || 0) + "</td><td>" + fmt(e.n || 0) + "</td><td>" + top(e.b) + "</td><td>" + top(e.d) + "</td><td class=\"at\">" + (e.p ? esc(e.pb || "") + "<br>" + esc(e.p).replace(/&#60;/g, "<br>") : "–") + "</td></tr>"; }).join("") + "</table>"
     : '<p class="sub">No errors reported.</p>';
-  $("fb").innerHTML = (j.feedback && j.feedback.length)
-    ? "<table><tr><th>When</th><th>Rating</th><th>Feedback</th><th>Build</th></tr>" + j.feedback.map(function (f) { return "<tr><td>" + esc(new Date(f.t).toLocaleString()) + "</td><td>" + esc("★".repeat(f.r) + "☆".repeat(5 - f.r)) + "</td><td>" + esc(f.x || "") + "</td><td>" + esc(f.v || "") + "</td></tr>"; }).join("") + "</table>"
-    : '<p class="sub">No feedback yet.</p>';
   $("eng").innerHTML = eng(f7) + '<p class="sub">Last 7 days. Counted per browser, not per person; browsers that already played before this launch count as new once.</p>';
   $("feat").innerHTML = names.length ? "<table><tr><th>Event</th><th>Today</th><th>7 days</th><th>90 days</th></tr>" + names.map(function (k) { return "<tr><td>" + esc(label(k)) + "</td><td>" + fmt(f1[k] || 0) + "</td><td>" + fmt(f7[k] || 0) + "</td><td>" + fmt(f90[k] || 0) + "</td></tr>"; }).join("") + "</table>" : '<p class="sub">No events yet.</p>';
 }
+
+var fbRows = {}, fbOlder = false, fbRun = 0;
+function fbClear() { fbRun++; fbRows = {}; fbOlder = false; $("fb").textContent = $("fberr").textContent = ""; $("fbmore").classList.add("hidden"); }
+function fbAdd(list) { list.forEach(function (f) { fbRows[f.id] = f; }); }
+/** The refresh every minute brings only the newest page: older ones already opened stay, unless so many came since that there is a gap. */
+function fbNewest(list, more) {
+  if (!more || !list.some(function (f) { return fbRows[f.id]; })) { fbClear(); fbOlder = more; }
+  fbAdd(list);
+}
+function fbDraw() {
+  var ids = Object.keys(fbRows).sort().reverse();
+  $("fb").innerHTML = ids.length
+    ? "<table><tr><th>When</th><th>Rating</th><th class=\"msg\">Feedback</th><th>Build</th></tr>" + ids.map(function (id) { var f = fbRows[id]; return "<tr><td>" + esc(new Date(f.t).toLocaleString()) + "</td><td>" + esc("★".repeat(f.r) + "☆".repeat(5 - f.r)) + "</td><td class=\"msg\">" + esc(f.x || "") + "</td><td>" + esc(f.v || "") + "</td></tr>"; }).join("") + "</table>"
+    : '<p class="sub">No feedback yet.</p>';
+  $("fbmore").classList.toggle("hidden", !fbOlder);
+}
+function fbLoaded(j) {
+  var ok = !!j.feedback && j.feedback.every(function (f) { return f.id; });
+  if (ok) { fbNewest(j.feedback, !!j.feedbackMore); fbDraw(); }
+  $("fberr").textContent = ok ? "" : "Feedback is unavailable right now. Reload the page.";
+}
+$("fbmore").addEventListener("click", function () {
+  var btn = $("fbmore"), run = fbRun, last = Object.keys(fbRows).sort()[0];
+  btn.disabled = true;
+  $("fberr").textContent = "";
+  fetch("/api/stats?before=" + last, { headers: { Authorization: "Bearer " + sessionStorage.getItem(KEY) }, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" }).then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(function (j) {
+    if (run !== fbRun) return;
+    fbAdd(j.feedback);
+    fbOlder = j.feedbackMore;
+    fbDraw();
+  }).catch(function (e) { if (run === fbRun) $("fberr").textContent = "Could not load older feedback: " + e.message; }).then(function () { btn.disabled = false; });
+});
 
 var lastJson = null, rsz = 0;
 window.addEventListener("resize", function () { clearTimeout(rsz); rsz = setTimeout(function () { if (lastJson) render(lastJson); }, 200); });
@@ -349,12 +381,13 @@ function load() {
     $("dash").classList.remove("hidden");
     lastJson = j;
     render(j);
+    fbLoaded(j);
     $("mod").classList.toggle("hidden", !j.moderation);
   }).catch(function (e) { $("err").textContent = "Could not load stats: " + e.message; });
 }
 $("login").addEventListener("submit", function (e) { e.preventDefault(); var v = $("key").value.trim(); $("key").value = ""; if (v) { sessionStorage.setItem(KEY, v); load(); } });
 $("refresh").addEventListener("click", load);
-$("logout").addEventListener("click", function () { sessionStorage.removeItem(KEY); modForget(); $("dash").classList.add("hidden"); load(); });
+$("logout").addEventListener("click", function () { sessionStorage.removeItem(KEY); fbClear(); modForget(); $("dash").classList.add("hidden"); load(); });
 
 var MOD = "levistats.modkey", modReported = false, modLast = 0, modRun = 0;
 function modAsk(path, body) {

@@ -241,7 +241,7 @@ export async function statsGet(storage: DurableObjectStorage): Promise<Response>
     releaseErrors: errs.releases,
     faultsToday: errs.hardToday,
     faultsNow: errs.now,
-    feedback: await fbList(storage),
+    ...(await fbPage(storage)),
   });
 }
 
@@ -413,7 +413,8 @@ const FB_REFILL_MS = 10 * 60_000;
 const FB_PER_NET_DAY = 12;
 const FB_PER_HOUR = 60;
 export const FB_KEEP = 500;
-const FB_SHOW = 50;
+export const FB_SHOW = 50;
+const FB_ID_RE = /^\d{17}$/;
 const F = "f:";
 const fbRate = new Buckets();
 const fbDay = new Buckets();
@@ -489,8 +490,15 @@ export async function statsFbAdd(storage: DurableObjectStorage, req: Request): P
   return new Response(null, { status: 204 });
 }
 
-export async function fbList(storage: DurableObjectStorage): Promise<Feedback[]> {
-  return [...(await storage.list<Feedback>({ prefix: F, reverse: true, limit: FB_SHOW })).values()];
+export interface FeedbackPage {
+  feedback: (Feedback & { id: string })[];
+  feedbackMore: boolean;
+}
+
+/** Newest first; `before` is the id of the last message already shown. */
+export async function fbPage(storage: DurableObjectStorage, before = ""): Promise<FeedbackPage> {
+  const rows = [...(await storage.list<Feedback>({ prefix: F, ...(before && { end: F + before }), reverse: true, limit: FB_SHOW + 1 }))];
+  return { feedback: rows.slice(0, FB_SHOW).map(([k, f]) => ({ ...f, id: k.slice(F.length) })), feedbackMore: rows.length > FB_SHOW };
 }
 
 const keyTries = new Buckets();
@@ -519,6 +527,12 @@ export async function statsRoute(req: Request, env: StatsEnv, path: string): Pro
       return null;
     }
   };
+  const before = new URL(req.url).searchParams.get("before");
+  if (before !== null) {
+    if (!FB_ID_RE.test(before)) return new Response("Bad request", { status: 400, headers: OWNER_HEADERS });
+    const page = await get(STATS_ROOM, `/stats-fb?before=${before}`);
+    return page ? Response.json(page, { headers: OWNER_HEADERS }) : new Response("Feedback unavailable", { status: 503, headers: OWNER_HEADERS });
+  }
   const [stats, voice] = await Promise.all([get(STATS_ROOM, "/stats-get"), get(STATS_BUDGET_ROOM, "/stats-voice")]);
   return Response.json(
     { ...((stats as object | null) ?? { error: "stats unavailable" }), voice, moderation: !!env.MODERATION_KEY },

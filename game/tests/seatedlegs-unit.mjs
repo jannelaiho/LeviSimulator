@@ -27,6 +27,7 @@ const ok = (cond, msg) => {
 };
 
 const rooms = venues.map(({ id, kind, name }) => M.makeLayout({ id, kind, name, area: 200 }));
+rooms.push(...["meetroom", "meetroom-panodraama"].map((id) => M.makeLayout({ id, kind: "shop", name: id, area: 0 })));
 rooms.push(M.cabinLayout("c1", "Cabin", []), M.hutLayout(9, false), M.airportLayout());
 
 const pose = M.newPose();
@@ -115,19 +116,33 @@ for (const lay of rooms) {
   dispose();
 }
 
+{
+  const cabin = rooms.find((l) => l.name === "Cabin");
+  const stove = cabin.points.find((p) => p.kind === "kiuas");
+  ok(
+    cabin.seats.some((s) => s.lauteet !== undefined && Math.hypot(s.x - stove.x, s.z - stove.z) < stove.r),
+    "a player can throw löyly from the cabin's sauna bench",
+  );
+}
+
+const BENT = 0;
+const PROPPED = 2;
 const saunas = rooms.filter((l) => l.seats.some((s) => s.lauteet !== undefined));
 ok(saunas.length >= 2, "the public sauna and the cabins have sauna benches");
 for (const lay of saunas) {
   const seats = lay.seats.filter((s) => s.lauteet !== undefined);
   ok(new Set(seats.map((s) => s.lauteet)).size === 3, `${lay.name}: people sit in different ways in the heat`);
-  let apart = 0;
+  const inAir = new Set();
   let foot = 0;
   each(seats, (seat, _i, scale, { hip, knee, ankle, wrist }) => {
     const lap = new M.THREE.Line3(hip, knee).closestPointToPoint(wrist, true, new Vector3()).distanceTo(wrist);
-    apart = Math.max(apart, Math.min(lap, wrist.y - seat.y) / scale);
+    const besideHip = Math.hypot(wrist.x - hip.x, wrist.z - hip.z) < 0.45 * scale;
+    const onBench = seat.lauteet === PROPPED && besideHip && Math.abs(wrist.y - seat.y) < 0.12;
+    const onLegs = wrist.y > seat.y && lap < (seat.lauteet === BENT ? 0.3 : 0.17) * scale;
+    if (!onBench && !onLegs) inAir.add(`way ${seat.lauteet} at size ${scale}`);
     foot = Math.max(foot, Math.abs(ankle.y - (seat.feet ?? 0) - 0.08 * scale));
   });
-  ok(apart < 0.24, `${lay.name}: hands rest on the legs or the bench (${apart.toFixed(2)} m off)`);
+  ok(!inAir.size, `${lay.name}: hands rest on the legs, past the knees or on the bench (${[...inAir].join("; ")})`);
   ok(foot < 0.05, `${lay.name}: feet stand on the floor or the lower bench (${foot.toFixed(2)} m off)`);
 }
 

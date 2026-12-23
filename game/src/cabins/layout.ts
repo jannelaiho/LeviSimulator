@@ -63,7 +63,7 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
   l.prop("kiuas", kx, kz, {});
   l.solid(kx, kz, 0.8, 0.8);
   l.prop("bucket", kx - 0.7, kz + 0.1, {});
-  l.point("kiuas", kx - 0.9, kz - 0.5, 1.0, "Heat the sauna and throw löyly");
+  l.point("kiuas", kx - 0.9, kz - 0.5, 1.1, "Heat the sauna and throw löyly");
   l.light(kx - 0.2, 0.7, kz - 0.2, "#ff7a2a", 3, 5, "flicker");
 
   if (has("rug")) l.prop("rug", 0.5, 0.3, { w: 2.6, d: 1.8, c: "#3a6a9a", c2: "#e8dcc4", y: 0.005 });

@@ -20,7 +20,23 @@ const packed = (url, asked) =>
       .on("error", fail);
   });
 
-/** Asks for one file once per encoding a browser may name, and says of each answer whether it unpacks to the built file. */
+const reason = (e) => e.cause?.message || e.cause?.code || e.message || e.code;
+
+/** A fresh deploy is not everywhere at once. The whole page is compared: its first script keeps its name when only others change. */
+export async function pageArrives(url, html, { waitMs = 90_000, gapMs = 3000 } = {}) {
+  let last;
+  for (const end = Date.now() + waitMs; Date.now() < end; await new Promise((done) => setTimeout(done, gapMs))) {
+    try {
+      const answer = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      if ((await answer.text()) === html) return;
+      last = `${answer.status}, another page`;
+    } catch (e) {
+      last = reason(e);
+    }
+  }
+  throw new Error(`${url} does not serve this build: ${last}`);
+}
+
 export async function servedFile(url, built) {
   const answers = [];
   for (const asked of ASKED) {
@@ -30,10 +46,10 @@ export async function servedFile(url, built) {
       const { status, encoding, bytes } = await packed(url, asked);
       line += `${status}, content-encoding ${encoding}, ${bytes.length} bytes, `;
       const unpack = UNPACK[encoding];
-      good = status === 200 && !!unpack && unpack(bytes).equals(built);
+      good = status === 200 && (encoding === asked || encoding === "none") && unpack(bytes).equals(built);
       line += good ? "the built file" : "NOT the built file";
     } catch (e) {
-      line += `NOT the built file: ${e.message}`;
+      line += `NOT the built file: ${reason(e)}`;
     }
     answers.push({ good, line });
   }

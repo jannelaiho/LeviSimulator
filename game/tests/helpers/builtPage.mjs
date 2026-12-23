@@ -3,7 +3,6 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** The scripts that the built page loads at once, as it names them. */
 export const firstScripts = (dist) => readFileSync(path.join(dist, "index.html"), "utf8").match(/(?<= (?:src|href)=")\/assets\/[^"]+\.js/g) ?? [];
 
 /** What would keep the build in this folder from being released, or "". A branch preview names its branch, not a release. */

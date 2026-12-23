@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 import { firstScripts, pageFault } from "../helpers/builtPage.mjs";
-import { servedFile } from "../helpers/servedFile.mjs";
+import { pageArrives, servedFile } from "../helpers/servedBuild.mjs";
 import { GPU_ARGS } from "./lib.mjs";
 
 const game = path.resolve(import.meta.dirname, "../..");
@@ -19,7 +19,6 @@ const WALK_M = 1;
 const WALK_MS = 40_000;
 const FRAME_GAP_MS = 250;
 const TRY_MS = 240_000;
-const ARRIVE_MS = 90_000;
 
 const [option, address, ...rest] = process.argv.slice(2);
 if (option !== undefined && (option !== "--at" || rest.length || !/^https?:\/\/[^/]+\/?$/.test(address ?? ""))) {
@@ -34,7 +33,7 @@ if (fault) {
   console.log(`start-check: FAILED: ${fault}`);
   process.exit(1);
 }
-const first = firstScripts(dist);
+const html = readFileSync(path.join(dist, "index.html"), "utf8");
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const freePort = () =>
@@ -64,23 +63,12 @@ async function startWorker() {
   await workerAnswers();
 }
 
-/** A fresh deploy is not everywhere at once: waits until the address serves this very build. */
-async function buildArrives() {
-  let last;
-  for (const end = Date.now() + ARRIVE_MS; Date.now() < end; await sleep(3000)) {
-    last = await fetch(deployed, { signal: AbortSignal.timeout(10_000) }).then(
-      async (r) => ((await r.text()).includes(`"${first[0]}"`) ? "" : `${r.status}, a page without ${first[0]}`),
-      (e) => e.cause?.message ?? e.message,
-    );
-    if (!last) return;
-  }
-  throw new Error(`${deployed} does not serve this build: ${last}`);
-}
-
 async function lookAtDeployed() {
-  await buildArrives();
+  await pageArrives(deployed, html);
   base = deployed;
-  const [file, built] = first.map((name) => [name, readFileSync(path.join(dist, name))]).sort((a, b) => b[1].length - a[1].length)[0];
+  const [file, built] = firstScripts(dist)
+    .map((name) => [name, readFileSync(path.join(dist, name))])
+    .sort((a, b) => b[1].length - a[1].length)[0];
   console.log(`start-check: ${base}${file}, ${built.length} bytes as built`);
   const answers = await servedFile(base + file, built);
   for (const { line } of answers) console.log(`start-check:   ${line}`);
@@ -185,7 +173,8 @@ async function play() {
     page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(`${at}: ${m.text().slice(0, 300)}`));
     page.on("websocket", (socket) => socket.on("framereceived", () => answers++));
     const visit = async () => {
-      await page.goto(base);
+      const opened = await page.goto(base);
+      if (deployed && (await opened.text()) !== html) throw new Error("the browser was given the page of another build");
       await page.waitForSelector(".title.show");
       step("making a character");
       await page.click(".pf-acts [data-k=new]");
@@ -259,7 +248,7 @@ if (errors.length) {
   for (const e of errors) console.log(`start-check: first try: ${e}`);
   if (!deployed) console.log(`start-check: the server said:\n${said}`);
   errors = await attempt();
-  if (!errors.length && process.env.GITHUB_ACTIONS) console.log("::warning::The built game started only on the second try; the log says what failed first");
+  if (!errors.length && process.env.GITHUB_ACTIONS) console.log("::warning::The start check passed only on the second try; the log says what failed first");
 }
 for (const e of errors) console.log(`start-check: FAILED: ${e}`);
 if (!errors.length) console.log("start-check: OK");

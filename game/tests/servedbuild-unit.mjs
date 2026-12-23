@@ -1,8 +1,8 @@
-// The start check of a preview says of each encoding whether the file arrives as it was built.
+// The start check of a preview waits for this very build, and says of each encoding whether a file arrives as it was built.
 import assert from "node:assert/strict";
 import http from "node:http";
 import { brotliCompressSync, gzipSync, zstdCompressSync } from "node:zlib";
-import { servedFile } from "./helpers/servedFile.mjs";
+import { pageArrives, servedFile } from "./helpers/servedBuild.mjs";
 
 const built = Buffer.from("start();".repeat(500));
 const pack = { br: brotliCompressSync, gzip: gzipSync, zstd: zstdCompressSync };
@@ -31,15 +31,32 @@ try {
   answer = (encoding, response) => send(response, encoding, built);
   assert.deepEqual(await good(), [false, false, false, true], "named as packed but sent plain");
 
+  answer = (_, response) => send(response, "br", pack.br(built));
+  assert.deepEqual(await good(), [true, false, false, false], "always the same encoding, whatever was asked for");
+
   answer = (_, response) => send(response, "deflate", built);
-  assert.deepEqual(await good(), [false, false, false, false], "an encoding nobody asked for");
+  assert.deepEqual(await good(), [false, false, false, false], "an encoding that no browser was offered");
 
   answer = (_, response) => response.writeHead(404).end(built);
   assert.deepEqual(await good(), [false, false, false, false], "a missing file");
 
   answer = (_, response) => response.destroy();
   assert.deepEqual(await good(), [false, false, false, false], "a line that breaks");
+
+  const page = (last) => `<script src="/assets/index-same.js"></script><link href="/assets/${last}.js">`;
+  const old = (response) => response.end(page("old"));
+  const broken = (response) => response.destroy();
+  const cut = (response) => response.writeHead(200, { "content-length": 999 }).write("<script", () => response.destroy());
+  const steps = [broken, cut, old, (response) => response.end(page("new"))];
+  answer = (_, response) => steps.shift()(response);
+  await pageArrives(url, page("new"), { waitMs: 5000, gapMs: 5 });
+  assert.equal(steps.length, 0, "it asks again after a broken line, a cut page and the page of the build before");
+
+  answer = (_, response) => old(response);
+  await assert.rejects(pageArrives(url, page("new"), { waitMs: 50, gapMs: 5 }), /does not serve this build: 200, another page/);
+  answer = (_, response) => broken(response);
+  await assert.rejects(pageArrives(url, page("new"), { waitMs: 50, gapMs: 5 }), /does not serve this build: \S/);
 } finally {
   server.close();
 }
-console.log("PASS each encoding of a served file is compared with the built one");
+console.log("PASS a served build is told from another one, in every encoding");

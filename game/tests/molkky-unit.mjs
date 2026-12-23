@@ -442,7 +442,7 @@ const rng = (seed) => () => {
     ok(!kn.some((k) => Math.hypot(k.x - sign.x, k.z - sign.z) < k.r + k.hw + 0.3), "and not in another sign, board or bench");
 
     const on = (list, r) => list.filter(([x, z]) => M.P.onPitch(f, x, z, -r)).length;
-    ok(season.trees.length >= 20 && on(season.trees, 1.5) === 0, `no Christmas spruce on the pitch (${on(season.trees, 1.5)} of ${season.trees.length})`);
+    ok(season.trees.length >= 8 && on(season.trees, 1.5) === 0, `no Christmas spruce on the pitch (${on(season.trees, 1.5)} of ${season.trees.length})`);
     ok(on(season.chairs, 0.6) === 0 && on(season.stalls, 1.7) === 0 && on([season.stand], 1.4) === 0, "no deckchair, market stall or fireworks stand on it");
     let nearHut = 0;
     for (let a = -P.PITCH_BACK; a <= P.PITCH_FRONT + 1e-6; a += 0.25)

@@ -30,6 +30,8 @@ const {
   shortCredits,
   uprightAngle,
   LabelBoxes,
+  newsSpot,
+  NEWS_H,
   pickBand,
   buildMapData,
   stopShown,
@@ -127,6 +129,19 @@ ok(shortCredits(credited).split(" · ").length === credited.length, "no source o
 ok(near(uprightAngle(-1, 0), 0) && near(uprightAngle(0, -1), Math.PI / 2) && near(uprightAngle(-1, -1), Math.PI / 4), "text along a line is never upside down");
 
 {
+  const boxes = new LabelBoxes(8);
+  const at = { x: 0, y: 0 };
+  const spots = [];
+  for (let i = 0; i < 7; i++) spots.push({ ...newsSpot(boxes, 200, 100, 120, 400, at) });
+  ok(spots[0].x > 200 && spots[1].x + 120 < 200, "the name of news goes beside its mark, on the other side when that is taken");
+  ok(spots[2].y > 100 && spots[3].y + NEWS_H < 100, "then under it, then over it");
+  ok(spots[4].y > spots[2].y && spots[5].y < spots[3].y, "then a line further off, past the player's own arrow");
+  ok(spots[6].x === spots[0].x && spots[6].y === spots[0].y, "and with no room left it is drawn all the same");
+  const edge = newsSpot(new LabelBoxes(0), 390, 100, 120, 400, at);
+  ok(edge.x >= 0 && edge.x + 120 <= 400, "a name at the edge stays in the view");
+}
+
+{
   const bands = [0.25, 0.5, 1, 2, 4, 8];
   ok(pickBand(bands, 0.1) === 0, "closer than the finest band: the finest");
   ok(pickBand(bands, 0.9) === 2 && pickBand(bands, 1.6) === 3, "the coarsest band still at least as sharp as the view (with 30 % slack)");
@@ -158,6 +173,11 @@ ok(near(uprightAngle(-1, 0), 0) && near(uprightAngle(0, -1), Math.PI / 2) && nea
   ok(
     d.labels.some((l) => l.kind === "lift" && l.text === "Levi Six") && d.labels.some((l) => l.kind === "area" && l.text === "Levitunturi"),
     "lift and area names",
+  );
+  const rivers = d.labels.filter((l) => l.kind === "lake");
+  ok(
+    rivers.some((l) => l.text === "Ounasjoki") && rivers.every((l) => Math.abs(l.x) <= d.half && Math.abs(l.z) <= d.half),
+    "a river that runs off the map has its name on the part that is on it",
   );
   let sorted = true;
   for (let i = 1; i < d.labels.length; i++) if (d.labels[i].prio > d.labels[i - 1].prio) sorted = false;

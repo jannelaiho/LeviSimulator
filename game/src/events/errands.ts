@@ -3,6 +3,8 @@ export interface ErrandMark {
   z: number;
   label: string;
   icon: string;
+  /** game time the thing it marks ends, shown on the map */
+  end?: number;
 }
 
 /** Marks set by errands and surprises: one for each owner. */

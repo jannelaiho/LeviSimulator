@@ -2,7 +2,7 @@ import { VILLAGE_LIGHT_GLSL } from "./villageLight";
 import { WIDE_STREETS } from "../place/venues";
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
-import type { Pt, RoadKind, WorldFeatures } from "../types";
+import type { Pt, RoadData, RoadKind, WorldFeatures } from "../types";
 import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
@@ -11,6 +11,7 @@ import { RoadDeck } from "./roadDeck";
 import { RoadOverlap, TUCK } from "./roadOverlap";
 import { xcNet } from "../sim/xcTrack";
 import { pathAtTrackEnds } from "./pathAtTrackEnds";
+import { isWalkwayRoad, WALKWAY_HALF_W, walkwayLines } from "./walkways";
 
 const KIND: Record<RoadKind, number> = { main: 0, street: 1, service: 2, path: 3, track: 4 };
 const PARK = 5;
@@ -20,6 +21,9 @@ const ROAD_CHUNK = 900,
 const PATH_RANGE = 750;
 const ROAD_RANGE = 3200;
 const SINK = 0.03;
+const WALKWAY_SEED = 200000;
+
+const drawnKind = (r: RoadData): number => (isWalkwayRoad(r.id) ? KIND.path : (KIND[r.kind] ?? 2));
 
 const liftOf = (kind: number, seed: number) => LIFT[kind] + ((seed * 7) % 3) * 0.004;
 
@@ -71,7 +75,7 @@ export class RoadSurface {
     this.deck = new RoadDeck(hf.half);
     this.overlap = new RoadOverlap(
       f.roads.map((r, i) => {
-        const rank = KIND[r.kind] ?? 2;
+        const rank = drawnKind(r);
         return rank <= 2 && r.points.length > 1 ? { points: r.points, hw: r.width / 2 + 0.25, rank, lift: liftOf(rank, i) } : null;
       }),
     );
@@ -83,7 +87,7 @@ export class RoadSurface {
     }
     f.roads.forEach((r, i) => {
       if (r.points.length < 2) return;
-      const k = KIND[r.kind] ?? 2;
+      const k = drawnKind(r);
       const wide = k === 3 && r.name !== undefined && WIDE_STREETS.has(r.name) && Math.hypot(r.points[0][0] + 1460, r.points[0][1] + 1770) < 330;
       const hw = (wide ? Math.max(r.width, 8) : r.width) / 2 + (k <= 2 ? 0.25 : 0);
       this.self = k <= 2 && this.overlap.touches(i, r.points, hw) ? i : -1;
@@ -95,6 +99,9 @@ export class RoadSurface {
       else this.counts.pathKm += km;
     });
     this.self = -1;
+    walkwayLines.forEach((line, i) => {
+      this.counts.pathKm += this.ribbon(line, KIND.path, WALKWAY_HALF_W, WALKWAY_SEED + i) / 1000;
+    });
     for (const d of doors) {
       let x = d.x,
         z = d.z,

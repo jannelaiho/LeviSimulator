@@ -1,18 +1,20 @@
 import { keyText, withKeyLayout } from "../ui/keyLayout";
 import type { World } from "../types";
 import type { RemotePlayer } from "../net/remotes";
-import { eventMarkers } from "../events/markers";
+import { type EvMarker, eventMarkers } from "../events/markers";
 import { SKI_POIS } from "../ui/skiPois";
 import { PHONE, TOUCH } from "../ui/device";
 import {
   type EdgeOut,
   LabelBoxes,
   type MapView,
+  NEWS_H,
   clampView,
   distanceKey,
   distanceText,
   edgeArrow,
   fitMpp,
+  newsSpot,
   panBy,
   screenX,
   screenY,
@@ -56,6 +58,7 @@ const RUN_KEY_H = 12;
 const PICK_PX = TOUCH ? 24 : 14;
 const MAX_HITS = 320;
 const TAU = Math.PI * 2;
+const NEWS_ROOM_M = 80;
 const SCALES = [10, 20, 50, 100, 200, 500, 1000, 2000];
 const LEGEND_STORE = "levisim.mapLegend.v1";
 
@@ -174,6 +177,8 @@ export class BigMap {
   private fontZoneLabel = "";
   zones: () => readonly { x: number; z: number; r: number; a: number }[] = () => [];
   hotspots: () => readonly Hotspot[] = () => [];
+  unread: () => boolean = () => false;
+  onOpen: () => void = () => {};
   hopWhy: () => string | null = () => null;
   hopBusy: () => string | null = () => null;
   onHop: (h: Hotspot) => void = () => {};
@@ -193,6 +198,10 @@ export class BigMap {
   private hopAt = 0;
   private nameW = new Map<string, number>();
   private eventW = new Map<string, number>();
+  private newsW = new Map<string, number>();
+  private newsAt = { x: 0, y: 0 };
+  private legendTop = 0;
+  private legendRight = 0;
   private wpBtn: HTMLButtonElement;
   private tpBtn: HTMLButtonElement;
   private scaleEl: HTMLDivElement;
@@ -312,6 +321,7 @@ export class BigMap {
     keyBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       const on = this.legend.classList.toggle("show");
+      this.measureLegend();
       try {
         localStorage.setItem(LEGEND_STORE, on ? "1" : "0");
       } catch {}
@@ -440,23 +450,34 @@ export class BigMap {
     this.overlay.classList.remove("side");
     this.stage.style.background = PAL.snow;
     this.resize();
+    this.measureLegend();
     this.px = px;
     this.pz = pz;
     this.pyaw = yaw;
     this.view.cx = px;
     this.view.cz = pz;
     this.view.mpp = Math.min(this.maxMpp, this.view.mpp);
-    this.frameZones();
+    this.frameNews();
     clampView(this.view, this.tiles.data.half);
     this.pick(null);
     this.drawnCx = this.drawnCz = this.drawnMpp = NaN;
     this.baseAt = 0;
     this.dirty = true;
     this.frame();
+    this.onOpen();
   }
 
-  private frameZones(): void {
+  private measureLegend(): void {
+    const r = this.legend.getBoundingClientRect();
+    const s = this.stage.getBoundingClientRect();
+    this.legendTop = r.width ? r.top - s.top : 0;
+    this.legendRight = r.width ? r.right - s.left : 0;
+  }
+
+  private frameNews(): void {
     const v = this.view;
+    // on a small view the legend leaves too little beside it to frame anything in
+    const left = this.legendRight < v.w / 2 ? this.legendRight : 0;
     let x0 = this.px,
       x1 = this.px,
       z0 = this.pz,
@@ -470,11 +491,21 @@ export class BigMap {
       z0 = Math.min(z0, zn.z - zn.r);
       z1 = Math.max(z1, zn.z + zn.r);
     }
+    const half = this.tiles.data.half;
+    if (this.unread())
+      for (const m of eventMarkers) {
+        if (!m.news || Math.abs(m.x) > half || Math.abs(m.z) > half) continue;
+        any = true;
+        x0 = Math.min(x0, m.x - NEWS_ROOM_M);
+        x1 = Math.max(x1, m.x + NEWS_ROOM_M);
+        z0 = Math.min(z0, m.z - NEWS_ROOM_M);
+        z1 = Math.max(z1, m.z + NEWS_ROOM_M);
+      }
     if (!any) return;
     // the margin keeps the circle clear of the map's own buttons and its label
-    const need = Math.max(((x1 - x0) * 1.5) / v.w, ((z1 - z0) * 1.6) / v.h);
+    const need = Math.max(((x1 - x0) * 1.5) / (v.w - left), ((z1 - z0) * 1.6) / v.h);
     v.mpp = Math.min(this.maxMpp, Math.max(v.mpp, need));
-    v.cx = (x0 + x1) / 2;
+    v.cx = (x0 + x1 - left * v.mpp) / 2;
     v.cz = (z0 + z1) / 2;
   }
 
@@ -484,6 +515,7 @@ export class BigMap {
     this.drop(-1);
     this.tiles.trim();
     this.eventW.clear();
+    this.newsW.clear();
   }
 
   setPlayer(px: number, pz: number, yaw: number): void {
@@ -749,6 +781,7 @@ export class BigMap {
     const t = this.dynAt / 1000;
     const tg = this.target();
     this.dynBoxes.copyFrom(this.boxes);
+    if (this.legendRight) this.dynBoxes.block(0, this.legendTop, this.legendRight, v.h);
 
     const zs = this.zones();
     if (zs.length && !this.dashZone.length) this.dashZone = [6 * pr, 6 * pr];
@@ -789,7 +822,11 @@ export class BigMap {
     c.textAlign = "left";
     c.textBaseline = "middle";
     c.font = this.fontEvent;
+    for (const m of eventMarkers) if (m.news) this.drawNews(m, t, tg !== null && m.x === tg.x && m.z === tg.z);
+    c.textAlign = "left";
+    c.font = this.fontEvent;
     for (const m of eventMarkers) {
+      if (m.news) continue;
       if (tg && m.x === tg.x && m.z === tg.z) continue;
       const x = screenX(v, m.x) * pr,
         y = screenY(v, m.z) * pr;
@@ -858,6 +895,49 @@ export class BigMap {
       if (p.hop && this.dynAt - this.hopAt > 500) this.syncHop();
     }
     drawMe(c, screenX(v, this.px) * pr, screenY(v, this.pz) * pr, this.pyaw, 11 * pr);
+  }
+
+  private drawNews(m: EvMarker, t: number, pinned: boolean): void {
+    const c = this.dctx;
+    const v = this.view;
+    const pr = this.pr;
+    const sx = screenX(v, m.x),
+      sy = screenY(v, m.z);
+    if (sx < -10 || sy < -10 || sx > v.w + 10 || sy > v.h + 10) return;
+    const x = sx * pr,
+      y = sy * pr;
+    if (!pinned) {
+      const color = TARGET_COLOR[m.kind] ?? "#fff";
+      const ph = (t * 0.8) % 1;
+      c.globalAlpha = 1 - ph;
+      c.strokeStyle = color;
+      c.lineWidth = 3 * pr;
+      c.beginPath();
+      c.arc(x, y, (9 + 14 * ph) * pr, 0, TAU);
+      c.stroke();
+      c.globalAlpha = 1;
+      traceMark(c, m.kind, x, y, 8.5 * pr);
+      c.fillStyle = color;
+      c.fill();
+      c.lineWidth = 2 * pr;
+      c.strokeStyle = PAL.ink;
+      c.stroke();
+    }
+    c.font = this.fontName;
+    let w = this.newsW.get(m.label);
+    if (w === undefined) {
+      w = c.measureText(m.label).width / pr + 14;
+      this.newsW.set(m.label, w);
+    }
+    const at = newsSpot(this.dynBoxes, sx, sy, w, v.w, this.newsAt);
+    c.fillStyle = PAL.text;
+    c.beginPath();
+    c.roundRect(at.x * pr, at.y * pr, w * pr, NEWS_H * pr, 5 * pr);
+    c.fill();
+    c.fillStyle = PAL.void;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(m.label, (at.x + w / 2) * pr, (at.y + NEWS_H / 2 + 0.5) * pr);
   }
 
   private edgeTarget(e: EdgeOut, col: string, dist: number): void {
@@ -1054,7 +1134,9 @@ export class BigMap {
       { passive: false },
     );
     addEventListener("resize", () => {
-      if (this.isOpen) this.resize();
+      if (!this.isOpen) return;
+      this.resize();
+      this.measureLegend();
     });
     addEventListener("keydown", (e) => {
       if (!this.isOpen || e.ctrlKey || e.metaKey || e.altKey) return;

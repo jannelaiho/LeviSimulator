@@ -17,7 +17,7 @@ const FIRST_STEP = 6;
 const GROWTH = 1.06;
 const MAX_STEP_CELLS = 4;
 const LIFT = 2;
-/** Lower than any penumbra reaches; a real floor such as -90 degrees would spoil the blend beside the map's edge, where one azimuth sees land and the next none. */
+/** Lower than any penumbra reaches; steeper drops would spoil the blend beside the map's edge, where one azimuth sees a hill and the next only the slope down to the edge. */
 const NO_LAND = -0.1;
 
 const turnBetween = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));

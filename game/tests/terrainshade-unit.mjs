@@ -92,7 +92,49 @@ for (let az = Math.PI - 0.05; az < Math.PI + 0.05; az += 0.004) {
   const job = { id: 1, dx: Math.cos(az), dy: 0.2, dz: Math.sin(az), pen: 0.012 };
   seam = Math.max(seam, gap(around.map(job), exact(job)));
 }
-ok(seam < 2 && around.searches < 9, `the turn from 180 to -180 degrees is no jump (${around.searches} searches, mean gap ${seam.toFixed(2)})`);
+ok(seam < 2 && around.searches === 7, `the turn from 180 to -180 degrees is no jump (${around.searches} searches, mean gap ${seam.toFixed(2)})`);
+
+const knoll = Float32Array.from(h, (v, i) => (Math.floor(i / n) >= 30 && Math.floor(i / n) <= 32 && i % n >= 197 ? 150 : v * 2));
+const atEdge = new HillShade(knoll, n, size, res);
+const alongEdge = (turn) => ({ id: 1, dx: Math.sin(turn), dy: Math.tan(0.085), dz: Math.cos(turn), pen: 0.012 });
+atEdge.map(alongEdge(0));
+const edge = atEdge.map(alongEdge(0.00875));
+ok(at(edge, 990, -690) === 0, "on a knoll beside the map's edge a shadow stays while the next direction searched sees only the drop below");
+
+const bumpy = Float32Array.from(h, (_, i) => 60 * Math.sin((i % n) / 9) * Math.cos(Math.floor(i / n) / 7) + 25 * Math.sin(i / 3));
+const heightAt = (x, z) => {
+  const ix = Math.floor(x),
+    iz = Math.floor(z);
+  const row = (r) => bumpy[r * n + ix] * (1 - x + ix) + bumpy[r * n + ix + 1] * (x - ix);
+  return row(iz) * (1 - z + iz) + row(iz + 1) * (z - iz);
+};
+const slowly = (job) => {
+  const cell = size / (n - 1),
+    flat = Math.hypot(job.dx, job.dz);
+  return Uint8Array.from({ length: res * res }, (_, i) => {
+    const x = ((i % res) + 0.5) * (size / res),
+      z = (Math.floor(i / res) + 0.5) * (size / res);
+    const eye = heightAt(x / cell, z / cell) + 2;
+    let land = -Infinity;
+    for (let t = 6; t < size * 1.5; t += Math.min(t * 0.06, 4 * cell)) {
+      const gx = (x + (job.dx / flat) * t) / cell,
+        gz = (z + (job.dz / flat) * t) / cell;
+      if (gx < 0 || gz < 0 || gx >= n - 1 || gz >= n - 1) break;
+      land = Math.max(land, Math.atan((heightAt(gx, gz) - eye) / t));
+    }
+    const share = Math.min(1, Math.max(0, (Math.atan(job.dy / flat) - land + job.pen) / (2 * job.pen)));
+    return Math.round(255 * share * share * (3 - 2 * share));
+  });
+};
+const slanting = { id: 1, dx: 0.6, dy: 0.12, dz: -0.8, pen: 0.03 };
+const quick = new HillShade(bumpy, n, size, res).map(slanting);
+const slow = slowly(slanting);
+const off = quick.reduce((most, v, i) => Math.max(most, Math.abs(v - slow[i])), 0);
+const dark = slow.filter((v) => v < 128).length / slow.length;
+ok(
+  off <= 1 && dark > 0.1 && dark < 0.9,
+  `on rough land the search finds what a plain one without shortcuts does (${Math.round(dark * 100)}% in shadow, largest gap ${off})`,
+);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

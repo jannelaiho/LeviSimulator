@@ -158,7 +158,7 @@ for (const scale of [0.9, 1, 1.1]) {
   const v = { id: 1, kind: "car", dent: [0.6, 0, 0, 0], bumper: [1, 0], cracked: false, airbag: false, flip: null, air: false };
   g.applyDamageLook(m, v, 0, 0.016);
   const lids = m.root.userData.crash.bonnet;
-  const roof = m.shape.eye[1];
+  const roof = Math.max(...m.shape.body.screen.map((p) => p[1]));
   ok(lids.length === 2 && lids.every((l) => l.position.y < roof), "a buckled bonnet stays below the windscreen's top");
 }
 

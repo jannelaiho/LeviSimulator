@@ -37,7 +37,7 @@ import { power } from "../world/power";
 import { pointAnchor } from "../place/anchors";
 import { marketOpen, marketStands } from "./market";
 import { marketLoop } from "./marketLoop";
-import { marketSolids } from "./marketSolids";
+import { MARKET_SOLIDS, marketSolids } from "./marketSolids";
 import { ELF_MPS, ELVES, type ElfStep, elfStep } from "./elfWalk";
 
 export interface SeasonDeps {
@@ -75,7 +75,6 @@ const STAND_HALF_W = 1.4;
 const STALL_R = 1.7;
 const SELLER_M = 1.45;
 const ELF_ROOM_M = 0.5;
-const SOLIDS = "season-market";
 const SPRUCE_R = 1.3;
 const CHAIR_R = 0.6;
 const STAND_R = 1.4;
@@ -656,7 +655,7 @@ export class SeasonWx {
     this.solidStalls = stalls;
     const hut = [this.standPos[0], this.standPos[1], this.standYaw] as const;
     const solids = marketSolids(hut, stalls ? this.stallSpots : [], this.treeSpots.slice(0, trees), (x, z) => this.o.world.heightAt(x, z));
-    setThinSolids(SOLIDS, solids.list, solids.heights);
+    setThinSolids(MARKET_SOLIDS, solids.list, solids.heights);
   }
 
   private camPos = new THREE.Vector3();

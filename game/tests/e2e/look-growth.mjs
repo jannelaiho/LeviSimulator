@@ -155,11 +155,7 @@ async function visit(page, place) {
     return null;
   }, place);
   if (failed) throw new Error(`visit ${place}: ${failed}`);
-  // frames are drawn only on request, and textures arrive with the first draws of a place
-  for (let i = 0; i < 4; i++) {
-    await page.evaluate(() => (window.__e2eDraw = 1));
-    await page.waitForTimeout(1500);
-  }
+  await visitSettled(page);
 }
 
 const THROWN = ["bottle", "chair", "pan", "shovel"];
@@ -190,19 +186,32 @@ async function throwThings(page) {
       if (L.state.crime) L.state.crime.heat = 0;
       L.commands.push({ type: "crime", cmd: { a: "take", w } });
     }, weapon);
+    const ready = await until(page, (w) => window.__levi.state.crime?.weapon?.id === w && window.__leviThrow.debug().wind === null, weapon, 60000);
+    if (!ready) throw new Error(`throw: the ${weapon} never came to hand`);
     await drawn(page, 2);
-    await page.evaluate(() => window.__levi.commands.push({ type: "crime", cmd: { a: "toss" } }));
+    const before = await page.evaluate(() => window.__leviThrow.stats.thrown);
+    await page.keyboard.down("KeyR");
+    await drawn(page, 2);
+    await page.keyboard.up("KeyR");
+    if (!(await until(page, (n) => window.__leviThrow.stats.thrown > n, before, 60000))) throw new Error(`throw: the ${weapon} never left the hand`);
     await drawn(page, 5);
   }
   await page.evaluate(() => {
     const s = window.__levi.state;
-    if (!s.crime) throw new Error("throw: nothing was taken in hand");
     s.crime.ground = [];
     s.crime.heat = 0;
   });
   await drawn(page, 2);
   await page.evaluate(() => (window.__e2eDraw = 0));
   await page.setViewportSize(size);
+}
+
+// frames are drawn only on request, and textures arrive with the first draws of a place
+async function visitSettled(page) {
+  for (let i = 0; i < 4; i++) {
+    await page.evaluate(() => (window.__e2eDraw = 1));
+    await page.waitForTimeout(1500);
+  }
 }
 
 async function run(device) {
@@ -226,7 +235,13 @@ async function run(device) {
     await visit(page, "square");
     rows.push(await measure(page, cdp, `round ${round}`));
   }
-  // standing still on the square, so that nothing but the throws changes
+  // standing still beside the square, away from people who would fight back, so that only the throws change
+  await page.evaluate(() => {
+    const L = window.__levi;
+    const [x, z] = L.world.stats.square;
+    L.commands.push({ type: "teleport", x: x + 20, z: z + 20, yaw: 1 });
+  });
+  await visitSettled(page);
   // the first few draw each kind of thing for the first time
   for (let i = 0; i < THROW_WARMUP; i++) await throwThings(page);
   const once = await measure(page, cdp, "thrown");

@@ -145,7 +145,7 @@ node tests/e2e/look-pairs.mjs /tmp/button --only button-pickpocket --only button
 ```
 
 - `button-pickpocket` and `button-talk` (a villager near the square), `button-order` (a bar counter), `button-sit` (a terrace chair)
-  and `button-car` (getting out, which is a small button above Gas).
+  and `button-car` (getting out, which is a small button above Gas with no words on screen: the words quoted for it are hidden ones).
 - Each row of `sheet-<style>.jpg` says the button's words, both when they differ. The full 2x pictures are in `/tmp/button/before/` and `after/`.
 - Another button is one entry in `BUTTONS`: the `--do` steps that put the player where it is offered, using only handles that the older commit has too.
 

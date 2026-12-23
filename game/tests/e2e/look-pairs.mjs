@@ -64,7 +64,7 @@ const byVillager = (action, ahead) => [
   "--time",
   "12:00",
   "--do",
-  `(async()=>{${FRAMES}const me=L.state.player;const d=(b)=>Math.hypot(b.x-me.x,b.z-me.z);for(const b of L.npcs.hittables([]).sort((a,b)=>d(a)-d(b)).slice(0,60)){const yaw=b.yaw+(${ahead}>0?Math.PI:0);L.commands.push({type:"teleport",x:b.x-Math.sin(b.yaw)*${ahead},z:b.z-Math.cos(b.yaw)*${ahead},yaw});await frames(2);const{x,z}=b;await frames(30);if(Math.hypot(b.x-x,b.z-z)<0.1&&window.__leviTargets()[0]?.id==="${action}"){L.rig.yaw=yaw+1.2;L.rig.autoFollow=false;L.rig.snap();return}}throw new Error("no villager near the square is offered ${action}")})()`,
+  `(async()=>{${FRAMES}const me=L.state.player;const d=(b)=>Math.hypot(b.x-me.x,b.z-me.z);for(const b of L.npcs.hittables([]).sort((a,b)=>d(a)-d(b)).slice(0,60)){const yaw=b.yaw+(${ahead}>0?Math.PI:0);L.commands.push({type:"teleport",x:b.x-Math.sin(b.yaw)*${ahead},z:b.z-Math.cos(b.yaw)*${ahead},yaw});L.rig.yaw=yaw+1.2;L.rig.autoFollow=false;L.rig.snap();await frames(2);const{x,z}=b;await frames(30);if(Math.hypot(b.x-x,b.z-z)<0.1&&window.__leviTargets()[0]?.id==="${action}")return}throw new Error("no villager near the square is offered ${action}")})()`,
 ];
 // the words the button says, which the run prints and the sheet shows
 const CAPTION = `(()=>{const b=document.querySelector(".tc .tc-e");const t=b?.checkVisibility()&&b.querySelector(".tx")?.innerText.trim();if(!t)throw new Error("no action button with words on screen");return "button: "+t.replace(/\\s+/g," ")})()`;

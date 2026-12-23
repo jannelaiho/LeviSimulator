@@ -1,5 +1,5 @@
 // A daily challenge listens for what the game says when a reindeer throws you off or you slide off (src/player/rideLines.ts).
-import { build } from "esbuild";
+import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: { contents: `export * from "./src/player/rideLines.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },

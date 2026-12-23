@@ -22,7 +22,7 @@ export class LootNet {
   onTaken: ((day: number, room: number, idx: number[]) => void) | null = null;
   onEvent: ((from: number, kind: number, d: number[]) => void) | null = null;
   spotAt: ((i: number) => { x: number; z: number } | undefined) | null = null;
-  takenNow: ((day: number, room: number) => number[]) | null = null;
+  takenNow: ((day: number, room: number) => readonly number[]) | null = null;
 
   constructor(private net: Net) {
     net.listenQuest(LOOT_QID, (id, _nick, op, data) => {
@@ -83,7 +83,7 @@ export class LootNet {
     for (let k = 0; k < idx.length; k += 6) this.push("mark", [day, room, ...idx.slice(k, k + 6)]);
   }
 
-  roster(day: number, room: number, idx: number[]): void {
+  roster(day: number, room: number, idx: readonly number[]): void {
     const m = new Array(MASKS).fill(0);
     let any = false;
     for (const i of idx) {

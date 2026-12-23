@@ -3,12 +3,25 @@ import type { Joints } from "./mesh";
 const TEXEL = 25 * 3;
 const f = (n: number): string => n.toFixed(4);
 
+/** A coat somebody sits on ends at the seat instead of hanging through it: any hem under the shortest coat's says that they sit. */
+export const SAT_ON_HEM = 0.3;
+const SHORTEST_COAT = 0.6;
+/** metres: how far below the hip joint somebody who sits is flat against the seat */
+export const SEAT_DEPTH = 0.08;
+/** metres: from the underside of a car rider to the ceiling */
+export const CAR_HEADROOM = 1.15;
+
 // Slots after the bones: jacket, trousers, hat, gloves, boots, scarf, skin, accent, hair, then two of settings and four of the person's cast.
 const vertexHead = (j: Joints): string => `
 #define NECK_Y ${f(j.neckY)}
 #define TORSO_Y ${f(j.torsoY)}
 #define HIP_Y ${f(j.hipY)}
 #define HEAD ${f(j.head)}
+#define SHORTEST_COAT ${f(SHORTEST_COAT)}
+#define SAT_ON_HEM ${f(SAT_ON_HEM)}
+#define SEAT_DEPTH ${f(SEAT_DEPTH)}
+#define CAR_HEADROOM ${f(CAR_HEADROOM)}
+#define HAT_GIVE 0.05
 attribute vec4 aBone;
 attribute vec4 aWeight;
 attribute vec4 aMeta;
@@ -56,7 +69,8 @@ int colorSlot(int m) {
   if (m == 15) return 0;
   return 2;
 }
-void shapeTrunk(inout vec3 p, int show, vec4 build, int cloth) {
+float satOn(float hem) { return clamp((SHORTEST_COAT - hem) / (SHORTEST_COAT - SAT_ON_HEM), 0.0, 1.0); }
+void shapeTrunk(inout vec3 p, int mat, int show, vec4 build, int cloth) {
   float y = p.y - TORSO_Y;
   float trunk = 1.0 - smoothstep(0.2, 0.26, abs(p.x) - 0.12 * smoothstep(-0.02, -0.12, y));
   if (show == 13) trunk *= step(p.z, 0.0);
@@ -64,11 +78,16 @@ void shapeTrunk(inout vec3 p, int show, vec4 build, int cloth) {
   float round = exp(-up * up * up * up) * trunk;
   p.x *= 1.0 + build.x * 0.13 * round;
   p.z -= build.x * 0.09 * round * smoothstep(0.06, -0.1, p.z);
-  if (show != 44) return;
+  float sat = satOn(build.y) * trunk * smoothstep(0.04, -0.06, y);
+  if (show != 44) {
+    if (mat == 1) p.z = mix(p.z, min(p.z, 0.07), sat);
+    return;
+  }
   if (cloth == 4) p += normal * 0.02 * trunk * smoothstep(0.5, 0.4, y);
   float low = max(0.0, -0.02 - y) * trunk;
   p.y -= low * (build.y - 1.0);
   p.xz *= 1.0 + build.z * 1.3 * low;
+  p.z = mix(p.z, min(p.z, 0.03), sat);
 }
 void shapeHead(inout vec3 p, int m, int show, vec4 skull, float ears) {
   vec3 h = (p - vec3(0.0, NECK_Y, 0.0)) / HEAD;
@@ -117,7 +136,8 @@ vFace = cell(${TEXEL + 14});
 int bits = int(wear.x), hat = int(wear.y + 0.5), outfit = int(wear.z + 0.5), extras = int(wear.w + 0.5);
 vBits = ivec3(bits, hat, outfit);
 vec3 tint = cell(${TEXEL} + colorSlot(mat)).rgb;
-vC2 = cell(${TEXEL + 7}).rgb;
+vec4 accent = cell(${TEXEL + 7});
+vC2 = accent.rgb;
 if (mat == 10 && show == 12) tint = vec3(0.50, 0.42, 0.33);
 if (show == 5 && hat != 3 && hat < 6) {
   vec3 h = (rest - vec3(0.0, NECK_Y, 0.0)) / HEAD;
@@ -145,11 +165,24 @@ if (outfit > 0) {
 }
 bool onHead = mat == 4 || mat == 5 || mat == 6 || mat == 7 || mat == 8 || mat == 11 || mat == 14 || mat == 10 && show != 12 || mat == 9 && show != 13;
 if (onHead) shapeHead(rest, mat, show, skull, build.w);
-else shapeTrunk(rest, show, build, int(vWorn.w));
+else shapeTrunk(rest, mat, show, build, int(vWorn.w));
 vBody = vec4(position, ao);
 vTint = vec4(tint, float(mat));
 bool pomless = mat == 14 && hat == 4;
 vec3 transformed = !pomless && shown(show, bits, hat, outfit, extras) ? (skin * vec4(rest, 1.0)).xyz : vec3(0.0);
+if (mat == 1 || show == 44 || show == 45) {
+  mat4 hips = boneAt(0.0);
+  vec3 up = hips[1].xyz;
+  float under = -SEAT_DEPTH - dot(transformed - (hips * vec4(0.0, HIP_Y, 0.0, 1.0)).xyz, up) / dot(up, up);
+  transformed += up * max(0.0, under) * satOn(build.y) * smoothstep(HIP_Y - 0.3, HIP_Y - 0.18, rest.y);
+}
+if (accent.a > 0.0) {
+  mat4 hips = boneAt(0.0);
+  float tall = length(hips[1].xyz);
+  vec3 up = hips[1].xyz / tall;
+  float over = dot(transformed - (hips * vec4(0.0, HIP_Y, 0.0, 1.0)).xyz, up) + SEAT_DEPTH * tall - CAR_HEADROOM + HAT_GIVE;
+  if (over > 0.0) transformed -= up * (over - HAT_GIVE * (1.0 - exp(-over / HAT_GIVE))) * accent.a;
+}
 `;
 
 const fragmentHead = (j: Joints): string => `

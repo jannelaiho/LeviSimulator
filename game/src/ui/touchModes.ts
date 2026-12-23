@@ -48,6 +48,8 @@ export interface ModeHooks {
   camera?: () => THREE.Camera | null;
   heightAt?: (x: number, z: number) => number;
   indoors?: () => boolean;
+  /** the buttons that end a kept guard are gone */
+  lowerGuard?: () => void;
 }
 
 export function modeOf(c: TouchCtx): TMode {
@@ -422,6 +424,7 @@ export class TouchModes {
       const was = this.mode;
       this.mode = m;
       this.reset(false);
+      if (m !== "foot" && m !== "ski" && m !== "crashed") this.h.lowerGuard?.();
       if (was === "gun") this.setAim(false), (this.scopeMag = 0), this.el.classList.remove("tc-aimed", "tc-scoped");
       this.h.restick();
     }

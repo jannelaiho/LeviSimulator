@@ -20,6 +20,8 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **Horizon.** The land beyond the map is painted by the sky shader (`game/src/world/skyline.ts`) from three rings of real
   hill heights in `places/<id>/skyline.json`, baked with `tools/build_skyline.py`. Heights are stretched with distance, so do not measure from it.
 - **Ground height.** `World.heightAt` includes the drawn road surface. Stand things on it; do not add your own offset.
+  Drawn figures are the exception: on snow they are sunk by `batch.sinkAt`, so clothes or props laid over one
+  (`Actors.onDrawn`, `placeFigure`) float above it unless sunk as much.
 - **Things that fly** land on roofs, crates and the ground through `game/src/world/landing.ts`; `heightAt` alone is only the ground.
 - **Controls** are registered in `game/src/player/actions.ts`. Three rules pick the key: E acts on the world
   (talk, sit, open, ride, get off), Q uses what is in the hand (`game/src/sim/equipped.ts`), C is the skis. Every wheel slot, phone tile and menu entry has
@@ -58,6 +60,8 @@ Loaded only for code work. Read it before touching the game or the worker;
   `console.error`: when you catch a fault and carry on, log it with a fixed text and the error itself (`console.warn("[shop] prices", e)`), never swallow it
   or put a player's text in it. A fault that throws nothing calls `report()` (`telemetry/report.ts`). `node tools/where.mjs v1.0.120 '<where>'` turns a
   report's place into the line of code. Nothing is sent from localhost or with `?debug`.
+  After changing how faults are reported, run `node tests/e2e/break-check.mjs` in the game folder: it breaks a local build in the ways players could
+  meet and fails when one leaves no report. It is run by hand, not by `test:pr`.
 - **Features register themselves.** A new feature is a `*.feature.ts` file in its own folder, found
   automatically ([game/src/features/README.md](../game/src/features/README.md)). It gets the shared services
   through `AppContext`, lists what it must come after, and hooks into the frame, the prompt line and the debug
@@ -75,6 +79,7 @@ Loaded only for code work. Read it before touching the game or the worker;
   features. Keep edits there small and additive, and rebase often; never reformat or reorder them.
 - **Art styles.** `game/src/start.ts` runs first and puts the player's chosen style in place before `main.ts` loads; render code asks it through the one-line calls from `game/src/art/hooks.ts`. Read [game/src/art/README.md](../game/src/art/README.md) before touching a style or a hook. Keep the hook call when you change the code around it.
 - **Model gallery.** `npm run dev`, then open `/gallery.html?set=vehicles` (or `sleigh`, `small`) to look at a model on its own; it prints the triangle count in `document.body.dataset.tris`. Dev only, not in the build.
+- **Seats.** `/gallery.html?set=seats&kinds=taxi,van,gondola&who=me,helmet,pensioner&yaw=1.57` fills every seat of a vehicle as friends see it; `&xray=1` draws the vehicle as wires. Check both `style=painted` and `style=kunta`, whose heads are taller.
 - **Room gallery.** Pictures of interiors in any art style without starting the game: `tests/e2e/rooms.mjs`, described in the `look` skill. By hand: `npm run dev`, then `/rooms.html?room=v12&style=kunta`. Dev only, not in the build.
 - **Animal bodies.** One skinned mesh per species, posed and drawn by `game/src/npc/beast` (`BeastBatch`). A species is `tools/animals/<species>.mjs` (the shape; run `node tools/animals/build.mjs <species>`), a line in `beast/list.ts`, its poses and coats in `beast/`, and `game/src/debug/beasts/<species>.ts` for the gallery. An animal of the forest also gets a line in `beast/forest.ts`. A body that does not stand on four legs brings its own pose-to-bones function, as the Yeti does (`solveYeti` in `beast/yeti.ts`). Paws and gaits are in `beast/paws.ts`; `debug/forestShow.ts` shows a forest animal through its own states. Birds share `beast/birdPose.ts` (wings on the front leg and ear bones, sculpted open) and `tools/animals/bird/parts.mjs`. Look with `/gallery.html?set=beasts&kind=reindeer&act=stand,graze,gallop&at=0.2,0.5&coat=0,4&wears=3,12&yaw=1.3`.
 - **Character body.** People are one skinned mesh (`game/src/npc/body`, flag `character_body`). Change the shape in `tools/character/shape.mjs` and run `node tools/character/build.mjs`; paint and outfits are in `body/shader.ts`. Look with `/gallery.html?set=people&flags=character_body&act=walk,ski,sit&wear=bare,knit,fur&yaw=3.7&sunz=3`.

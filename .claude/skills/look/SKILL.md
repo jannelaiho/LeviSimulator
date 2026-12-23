@@ -135,6 +135,20 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # a
   names what asked for a shader during the run. A hidden stand-in in the scene, or a style's own `warm`, gets it built ahead.
 - The pictures are 640x360. More of low graphics, and phones: `look.mjs --low` or `--phone`. Menus: below.
 
+## The phone's action button
+
+For a change to what the button says or which picture it has, or to how it is drawn, the same script takes the whole phone screen
+(844x390), before and after, in Painted and Comic strip, only when asked for:
+
+```sh
+node tests/e2e/look-pairs.mjs /tmp/button --only button-pickpocket --only button-talk   # from game/, about 3 minutes in the cloud
+```
+
+- `button-pickpocket` and `button-talk` (a villager near the square), `button-order` (a bar counter), `button-sit` (a terrace chair)
+  and `button-car` (getting out, which is a small button above Gas with no words on screen: the words quoted for it are hidden ones).
+- Each row of `sheet-<style>.jpg` says the button's words, both when they differ. The full 2x pictures are in `/tmp/button/before/` and `after/`.
+- Another button is one entry in `BUTTONS`: the `--do` steps that put the player where it is offered, using only handles that the older commit has too.
+
 ## Menus: use `look-menus.mjs` first
 
 For the menus and the HUD, `look-menus.mjs` opens every common state by itself on desktop and phone size, in

@@ -55,6 +55,30 @@ export const STOPS = {
   low: ["--do", LOW, "--do", 'L.commands.push({type:"leave"})', "--do", "frames:60", ...STREET],
 };
 
+const PHONE_SIZE = "844x390";
+const PHONE_LOOK = `--phone --seed 1 --size ${PHONE_SIZE} --freeze --settle 6 --at square`.split(" ");
+// frames come from the seeded clock, which runs while a step's promise is awaited
+const FRAMES = "const frames=(n)=>new Promise((r)=>{const f=()=>n--?requestAnimationFrame(f):r();f()});";
+/** Puts the player by the nearest villager who stands still and is offered this action: `ahead` is metres in front of them, negative behind. */
+const byVillager = (action, ahead) => [
+  "--time",
+  "12:00",
+  "--do",
+  `(async()=>{${FRAMES}const me=L.state.player;const d=(b)=>Math.hypot(b.x-me.x,b.z-me.z);for(const b of L.npcs.hittables([]).sort((a,b)=>d(a)-d(b)).slice(0,60)){const yaw=b.yaw+(${ahead}>0?Math.PI:0);L.commands.push({type:"teleport",x:b.x-Math.sin(b.yaw)*${ahead},z:b.z-Math.cos(b.yaw)*${ahead},yaw});L.rig.yaw=yaw+1.2;L.rig.autoFollow=false;L.rig.snap();await frames(2);const{x,z}=b;await frames(30);if(Math.hypot(b.x-x,b.z-z)<0.1&&window.__leviTargets()[0]?.id==="${action}")return}throw new Error("no villager near the square is offered ${action}")})()`,
+];
+// the words the button says, which the run prints and the sheet shows
+const CAPTION = `(()=>{const b=document.querySelector(".tc .tc-e");const t=b?.checkVisibility()&&b.querySelector(".tx")?.innerText.trim();if(!t)throw new Error("no action button with words on screen");return "button: "+t.replace(/\\s+/g," ")})()`;
+const button = (...steps) => [...steps, "--do", "frames:10", "--do", CAPTION];
+
+/** The phone's action button, on the whole phone screen: taken only when asked for with --only, each in a game of its own. */
+export const BUTTONS = {
+  "button-pickpocket": button(...byVillager("crime:pickpocket", -0.9)),
+  "button-talk": button(...byVillager("talk", 1.2)),
+  "button-order": button("--time", "21:00", ...setup('interior("v12", "bar")'), "--do", "frames:60"),
+  "button-sit": button("--time", "12:00", ...setup('interior("v12")'), "--do", "frames:60", "--do", 'L.commands.push({type:"leave"})', "--do", "frames:60"),
+  "button-car": button("--time", "12:00", ...setup('vehicle("car")'), "--do", "frames:150"),
+};
+
 /** Rooms seen from close by, drawn by rooms.html without the game: taken only for a change to rooms, or when asked for with --only. */
 export const ROOMS = {
   concert: "room=v40&hour=23&from=0,2.2,0&to=0,3,-8&t=3&bar=1.6",
@@ -67,7 +91,7 @@ export const ROOMS = {
 const ANIMALS = "animals";
 const [WIDTH, HEIGHT] = SIZE.split("x").map(Number);
 const GALLERY = `set=beasts&kind=moose,reindeer,reindeer,husky,fox&act=stand,stand,walk,trot,stand&at=0.3&coat=0,0,1,1,0&yaw=1&gap=1.8&dist=10.6&eye=1.8&look=1.1&w=${WIDTH}&h=${HEIGHT}`;
-const ROWS = [...Object.keys(STOPS), ANIMALS, ...Object.keys(ROOMS)];
+const ROWS = [...Object.keys(STOPS), ANIMALS, ...Object.keys(ROOMS), ...Object.keys(BUTTONS)];
 
 const GAME = path.resolve(import.meta.dirname, "../..");
 const git = (...args) => execFileSync("git", ["-C", GAME, ...args], { encoding: "utf8" }).trim();
@@ -132,9 +156,12 @@ const markNow = () => {
 };
 const mark = opt.only ? "" : markNow();
 const roomFile = changed.find(touchesRooms);
-const rows = ROWS.filter((s) => (opt.only ? opt.only.includes(s) : roomFile || !(s in ROOMS)));
-const stops = rows.filter((s) => s in STOPS);
-const pageRows = rows.filter((s) => !(s in STOPS));
+const rows = ROWS.filter((s) => (opt.only ? opt.only.includes(s) : !(s in BUTTONS) && (roomFile || !(s in ROOMS))));
+const stops = rows.filter((s) => s in STOPS || s in BUTTONS);
+const pageRows = rows.filter((s) => !stops.includes(s));
+// a button's row leaves the villager or the room it needed behind, so it shares its game with no other
+const games = [stops.filter((s) => s in STOPS), ...stops.filter((s) => s in BUTTONS).map((s) => [s])].filter((g) => g.length);
+const column = stops.some((s) => s in BUTTONS) ? Number(PHONE_SIZE.split("x")[0]) : WIDTH;
 const out = path.resolve(process.env.INIT_CWD ?? process.cwd(), positionals[0]);
 const temp = mkdtempSync(path.join(tmpdir(), "look-pairs-"));
 const children = new Set();
@@ -204,22 +231,30 @@ async function shoot(base, style, dir) {
   const failed = {};
   const since = {};
   const clocks = {};
-  let left = stops;
-  while (left.length) {
-    const args = left.flatMap((s) => [...RESEED, ...STOPS[s], "--shot", s]);
-    const { status, text } = await run(process.execPath, ["tests/e2e/look.mjs", base, dir, "--style", style, ...LOOK, ...args], GAME);
-    for (const [, clock, shot] of text.matchAll(/"clock":(\d+),"shot":"([^"]+)"/g)) clocks[path.basename(shot, ".png")] = Number(clock);
-    if (status === 0) return { failed, since, clocks };
-    const why = /"errors?":\s*(\[?".*)/.exec(text)?.[1] ?? text.slice(-500);
-    const at = left.findIndex((s) => !existsSync(path.join(dir, `${s}.png`)));
-    // every picture is there, so the page itself reported a fault such as a broken shader
-    if (at < 0) return { failed: { ...failed, page: why }, since, clocks };
-    const failedStop = left[at];
-    failed[failedStop] = why;
-    left = left.slice(at + 1);
-    for (const s of left) since[s] = failedStop;
+  const captions = {};
+  for (let left of games) {
+    while (left.length) {
+      const look = left[0] in BUTTONS ? PHONE_LOOK : LOOK;
+      const args = left.flatMap((s) => [...RESEED, ...(STOPS[s] ?? BUTTONS[s]), "--shot", s]);
+      const { status, text } = await run(process.execPath, ["tests/e2e/look.mjs", base, dir, "--style", style, ...look, ...args], GAME);
+      for (const [, clock, shot] of text.matchAll(/"clock":(\d+),"shot":"([^"]+)"/g)) clocks[path.basename(shot, ".png")] = Number(clock);
+      const caption = /"button: ((?:[^"\\]|\\.)*)"/.exec(text)?.[1];
+      if (left[0] in BUTTONS && caption) captions[left[0]] = JSON.parse(`"${caption}"`);
+      if (status === 0) break;
+      const why = /"errors?":\s*(\[?".*)/.exec(text)?.[1] ?? text.slice(-500);
+      const at = left.findIndex((s) => !existsSync(path.join(dir, `${s}.png`)));
+      // every picture is there, so the page itself reported a fault such as a broken shader
+      if (at < 0) {
+        failed.page = why;
+        break;
+      }
+      const failedStop = left[at];
+      failed[failedStop] = why;
+      left = left.slice(at + 1);
+      for (const s of left) since[s] = failedStop;
+    }
   }
-  return { failed, since, clocks };
+  return { failed, since, clocks, captions };
 }
 
 const drawRoom = (query) => {
@@ -268,7 +303,7 @@ const esc = (x) => String(x).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Before, after and what moved between them, one row a stop. Says whether a pair was taken at two different moments. */
 async function sheet(browser, style, faults, shownMark) {
-  const page = await browser.newPage({ viewport: { width: WIDTH * 3 + 16, height: 400 } });
+  const page = await browser.newPage({ viewport: { width: column * 3 + 16, height: 400 } });
   const shown = [];
   let apart = false;
   let whole = [faults.before, faults.after].every(({ failed: broken }) => !Object.keys(broken).length);
@@ -290,13 +325,16 @@ async function sheet(browser, style, faults, shownMark) {
       says += `, but taken ${late.toFixed(1)} s apart, so what moves stands elsewhere: take them again`;
       apart = true;
     }
-    const row = `${s} (${s === "low" ? "the street on low" : "high"} graphics): ${says}`;
+    const [was, is] = ["before", "after"].map((side) => faults[side].captions?.[s]);
+    const what = s in BUTTONS ? "a phone" : `${s === "low" ? "the street on low" : "high"} graphics`;
+    const words = is === undefined ? "" : was === undefined || was === is ? `, "${is}"` : `, "${was}" before and "${is}" after`;
+    const row = `${s} (${what}${words}): ${says}`;
     console.log(`look-pairs: ${style} ${row}`);
     const cell = (url, side) => (url ? `<img src="${url}">` : `<p class="none">no picture: ${esc(faults[side].failed[s] ?? "see the log")}</p>`);
-    shown.push(`<h2>${row}</h2><div>${cell(before, "before")}${cell(after, "after")}${pair ? `<img src="${pair.marked}">` : ""}</div>`);
+    shown.push(`<h2>${esc(row)}</h2><div>${cell(before, "before")}${cell(after, "after")}${pair ? `<img src="${pair.marked}">` : ""}</div>`);
   }
   await page.setContent(
-    `<style>body{margin:0;background:#111;color:#fff;font:16px sans-serif}div{display:flex;gap:8px}h1,h2{font-size:18px;margin:6px 8px}h1{width:${WIDTH - 16}px}img,.none{width:${WIDTH}px}.none{margin:0;padding:8px;box-sizing:border-box}</style><div><h1>${esc(style)}, before (${commit.slice(0, 8)})</h1><h1>after (${newer ? newer.slice(0, 8) : `${git("rev-parse", "HEAD").slice(0, 8)}${git("status", "--porcelain", "--", ".") ? " and files not committed" : ""}`})</h1><h1>what changed</h1></div>${shown.join("")}`,
+    `<style>body{margin:0;background:#111;color:#fff;font:16px sans-serif}div{display:flex;gap:8px}h1,h2{font-size:18px;margin:6px 8px}h1{width:${column - 16}px}img,.none{width:${column}px}.none{margin:0;padding:8px;box-sizing:border-box}</style><div><h1>${esc(style)}, before (${commit.slice(0, 8)})</h1><h1>after (${newer ? newer.slice(0, 8) : `${git("rev-parse", "HEAD").slice(0, 8)}${git("status", "--porcelain", "--", ".") ? " and files not committed" : ""}`})</h1><h1>what changed</h1></div>${shown.join("")}`,
   );
   const file = path.join(out, sheetName(style, whole && !apart && shownMark));
   await page.screenshot({ path: file, type: "jpeg", quality: 88, fullPage: true });
@@ -345,7 +383,7 @@ try {
   let note = existsSync(noteFile) ? JSON.parse(readFileSync(noteFile, "utf8")) : {};
   const fresh = note.key === key;
   if (!fresh) rmSync(path.join(out, "before"), { recursive: true, force: true });
-  if (!fresh) note = { key, clocks: {} };
+  if (!fresh) note = { key, clocks: {}, captions: {} };
   const slot = (style) => path.relative(out, path.join(folder("before"), style));
   const missing = styles.filter((style) => !(note.clocks[slot(style)] && rows.every((s) => existsSync(path.join(folder("before"), style, `${s}.png`)))));
   const [after, before] = await Promise.all([
@@ -353,7 +391,10 @@ try {
     missing.length ? serveCommit(commit, "before") : null,
   ]);
   const faults = Object.fromEntries(
-    styles.map((s) => [s, { before: { failed: {}, since: {}, clocks: note.clocks[slot(s)] ?? {} }, after: { failed: {}, since: {}, clocks: {} } }]),
+    styles.map((s) => [
+      s,
+      { before: { failed: {}, since: {}, clocks: note.clocks[slot(s)] ?? {}, captions: note.captions[slot(s)] }, after: { failed: {}, since: {}, clocks: {} } },
+    ]),
   );
   const sides = { after: { base: after, chosen: styles }, before: { base: before, chosen: missing } };
   const jobs = Object.entries(sides).flatMap(([side, { base, chosen }]) => (stops.length ? chosen.map((style) => [side, style, base]) : []));
@@ -394,6 +435,7 @@ try {
     // the next run takes a side again that may be the odd one out
     if (apart || Object.keys(broken).length) delete note.clocks[slot(style)];
     else note.clocks[slot(style)] = clocks;
+    note.captions[slot(style)] = faults[style].before.captions;
   }
   writeFileSync(noteFile, JSON.stringify(note));
   await browser.close();

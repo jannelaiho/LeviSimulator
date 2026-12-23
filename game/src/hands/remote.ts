@@ -1,7 +1,7 @@
 import type { Pose } from "../npc/rig";
 import type { RemoteHandGate } from "../net/remotes";
 import { handPose, type HandFrame } from "./pose";
-import { ActQueue, actPace, armsHand, canPlay, newAct, reachingForWeapon, type Act } from "./timing";
+import { ActQueue, actPace, armsHand, canPlay, carriedAt, newAct, reachingForWeapon, type Act } from "./timing";
 import { VESSEL, type HandMsg, type Vessel } from "./proto";
 
 interface Entry {
@@ -55,6 +55,10 @@ export class RemoteHands {
 
   reachingForWeapon(id: number): boolean {
     return reachingForWeapon(this.map.get(id)?.q.cur ?? null);
+  }
+
+  carried(id: number): number {
+    return carriedAt(this.map.get(id)?.q.cur ?? null);
   }
 
   prune(alive: (id: number) => boolean): void {

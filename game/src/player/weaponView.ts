@@ -233,17 +233,20 @@ export function weaponModel(id: WeaponId): WeaponModel {
   }
 }
 
+const LEAN = 0.32;
+const LEAN_DEEP_M = 0.12;
+const FLAT_UP_M = 0.05;
+/** In the bargain bin, above the ground. */
+export const BIN_UP_M = 0.47;
+const TILT = { lean: LEAN, flat: Math.PI / 2, stand: 0 } as const;
+const BASE = { lean: -LEAN_DEEP_M, flat: FLAT_UP_M, stand: 0 } as const;
+
 export function restAt(m: WeaponModel, world: World, x: number, z: number, yaw: number): THREE.Group {
   const outer = new THREE.Group();
   outer.position.set(x, world.heightAt(x, z), z);
   outer.rotation.y = yaw;
-  if (m.rest === "lean") {
-    m.obj.rotation.x = 0.32;
-    m.obj.position.y = -0.12;
-  } else if (m.rest === "flat") {
-    m.obj.rotation.x = Math.PI / 2;
-    m.obj.position.y = 0.05;
-  }
+  m.obj.rotation.x = TILT[m.rest];
+  m.obj.position.y = BASE[m.rest];
   outer.add(m.obj);
   return outer;
 }
@@ -346,7 +349,50 @@ function placeHeld(h: Holder, pose: Pose, look: Look, aimAt: THREE.Vector3 | nul
     .setPosition(GH);
 }
 
-interface Holder {
+/** Where a thing stands or leans that a hand reaches for. */
+export interface Stood {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+const SHAFT_M = 1.1;
+const S_REST = new THREE.Quaternion(),
+  S_HELD = new THREE.Quaternion(),
+  S_ON = new THREE.Vector3(),
+  S_POINT = new THREE.Vector3(),
+  S_HAND = new THREE.Vector3(),
+  S_AT = new THREE.Vector3(),
+  S_SIZE = new THREE.Vector3(),
+  S_M = new THREE.Matrix4(),
+  S_E = new THREE.Euler();
+
+/** Between standing on the ground and being held: the hand takes the thing where it is and slides to the grip. Without `stood` it stands under the hand. */
+export function placeBetween(h: Holder, k: number, stood: Stood | null, footY: number, yaw: number): void {
+  const mat = h.holder.matrix;
+  const { obj, grip, rest } = h.m;
+  S_HAND.setFromMatrixPosition(mat);
+  obj.updateMatrix();
+  S_M.multiplyMatrices(mat, obj.matrix).decompose(S_AT, S_HELD, S_SIZE);
+  S_REST.setFromEuler(S_E.set(TILT[rest], stood ? stood.yaw : yaw + Math.PI, 0, "YXZ"));
+  const baseY = (stood ? stood.y : footY) + BASE[rest];
+  S_ON.copy(grip);
+  if (rest === "lean") S_ON.y = Math.min(SHAFT_M, Math.max(grip.y, (S_HAND.y - baseY) / Math.cos(LEAN)));
+  if (stood)
+    S_POINT.copy(S_ON)
+      .applyQuaternion(S_REST)
+      .add(S_AT.set(stood.x, baseY, stood.z))
+      .lerp(S_HAND, k);
+  else S_POINT.copy(S_HAND);
+  S_REST.slerp(S_HELD, k);
+  S_SIZE.setScalar(1 + (S_SIZE.x - 1) * k);
+  S_ON.lerp(grip, k).multiply(S_SIZE).applyQuaternion(S_REST);
+  S_AT.copy(S_POINT).sub(S_ON);
+  mat.compose(S_AT, S_REST, S_SIZE).multiply(S_M.copy(obj.matrix).invert());
+}
+
+export interface Holder {
   id: WeaponId;
   m: WeaponModel;
   holder: THREE.Group;
@@ -375,7 +421,10 @@ export class WeaponView {
   aimAt: THREE.Vector3 | null = null;
   aimK = 0;
 
-  updateHeld(id: WeaponId | null, visible: boolean, yaw: number): void {
+  /** Where the thing in my hand stood, or where it is being stood. */
+  stood: Stood | null = null;
+
+  updateHeld(id: WeaponId | null, visible: boolean, yaw: number, carried = 1): void {
     if (this.held && this.held.id !== id) {
       this.group.remove(this.held.holder);
       this.held = null;
@@ -388,6 +437,7 @@ export class WeaponView {
     this.rightHand(yaw);
     const av = this.avatar;
     placeHeld(this.held, av.pose, av.look, this.aimAt, this.aimK);
+    if (carried < 1) placeBetween(this.held, carried, this.stood, av.root.position.y, yaw);
   }
 
   muzzlePos(out: THREE.Vector3): THREE.Vector3 | null {
@@ -463,7 +513,18 @@ export class WeaponView {
     return { id, m, holder };
   }
 
-  updateOther(pid: number, id: WeaponId | null, x: number, y: number, z: number, yaw: number, pose: Pose, look: Look, out?: THREE.Vector3): boolean {
+  updateOther(
+    pid: number,
+    id: WeaponId | null,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    pose: Pose,
+    look: Look,
+    out?: THREE.Vector3,
+    carried = 1,
+  ): boolean {
     let o = this.others.get(pid);
     if (o && o.id !== id) {
       this.group.remove(o.holder);
@@ -475,6 +536,7 @@ export class WeaponView {
     handFrame(x, y, z, yaw, pose, look);
     o.holder.visible = true;
     placeHeld(o, pose, look);
+    if (carried < 1) placeBetween(o, carried, null, y, yaw);
     out?.set(0, -FARM - 0.03, 0).applyMatrix4(RIGHT.fore);
     return true;
   }

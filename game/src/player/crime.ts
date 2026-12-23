@@ -39,7 +39,7 @@ import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Avatar } from "./avatar";
 import type { StrikeHooks, StrikeInfo } from "./brawl";
 import { crimeSpots, type CrimeSpots, type Spot, type WeaponSpot } from "./crimeSpots";
-import { MoneyPopups, WeaponView, restAt, weaponModel } from "./weaponView";
+import { BIN_UP_M, MoneyPopups, WeaponView, restAt, weaponModel } from "./weaponView";
 import { THROW_AIM, placeThrown } from "./throwProps";
 import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
@@ -49,9 +49,9 @@ import { actionPass, BUSK_NEAR, PRIORITY, registerAction } from "./actions";
 import { GunGlue } from "./guns";
 import { isLootWeapon } from "../loot/defs";
 import { dist2 } from "../sim/dist";
-import { cueBend, type BendFor, type Reached } from "../hands/cue";
+import { cueBend, cueReach, type BendFor, type Reached } from "../hands/cue";
 import { Lifting } from "../hands/lifting";
-import { BEND_GRIP_S } from "../hands/timing";
+import { BEND_GRIP_S, REACH_GRIP_S } from "../hands/timing";
 
 export interface CrimeHooks {
   choice: ChoiceWheel;
@@ -143,7 +143,7 @@ const V = new THREE.Vector3();
 const V2 = new THREE.Vector3();
 const VIEW_R = 150;
 const BEHIND = 0.5;
-/** Held by its back, which stands at hand height: nobody bends for it. */
+/** Held by its back, which stands at hand height: reached for, never knelt for. */
 const STANDS: WeaponId = "chair";
 
 /** coins one passer-by gives in a set; without a limit, standing still and singing earns more than any job */
@@ -777,10 +777,21 @@ export class CrimeGlue implements StrikeHooks {
     }
   }
 
-  /** Bends down for it when it lies low; the seconds until the hand is there. */
+  /** Bends down for it, or reaches for what stands; the seconds until the hand is there. */
   private lift(key: string, item: string, o: THREE.Object3D | undefined, what: BendFor): number {
-    if (!o || o.userData.high) return 0;
+    if (!o) return 0;
+    if (o.userData.high) return this.reachFor(key, item, o);
     return this.lifting.start(key, cueBend("pickup", item, o.position, what)) ? BEND_GRIP_S : 0;
+  }
+
+  private reachFor(key: string, item: string, o: THREE.Object3D): number {
+    if (!this.lifting.start(key, cueReach("take", item, o.position))) return 0;
+    this.standsAt(o.position.x, o.position.y + (o.userData.up ?? 0), o.position.z, o.rotation.y);
+    return REACH_GRIP_S;
+  }
+
+  private standsAt(x: number, y: number, z: number, yaw: number): void {
+    this.view.stood = { x, y, z, yaw };
   }
 
   private ripSign(id: number): void {
@@ -796,9 +807,11 @@ export class CrimeGlue implements StrikeHooks {
     if (!c || (c.put ?? -1) === this.seen.put) return;
     this.seen.put = c.put ?? -1;
     const g = c.ground.find((q) => q.id === c.put);
-    if (!g || g.w === STANDS) return;
-    const reached = cueBend("putdown", g.w, { x: g.x, y: this.o.world.heightAt(g.x, g.z), z: g.z }, "weapon");
+    if (!g) return;
+    const at = { x: g.x, y: this.o.world.heightAt(g.x, g.z), z: g.z };
+    const reached = g.w === STANDS ? cueReach("give", g.w, at) : cueBend("putdown", g.w, at, "weapon");
     if (!reached) return;
+    if (g.w === STANDS) this.standsAt(at.x, at.y, at.z, g.yaw);
     this.layDown();
     this.putting = { id: g.id, w: g.w, reached };
     this.syncT = 0;
@@ -1169,7 +1182,7 @@ export class CrimeGlue implements StrikeHooks {
         continue;
       }
       const released = h.at >= THROW_RELEASE;
-      if (this.view.updateOther(pid, released ? null : h.id, h.x, h.y, h.z, h.yaw, r.drawnPose, r.look, V2)) seen.add(pid);
+      if (this.view.updateOther(pid, released ? null : h.id, h.x, h.y, h.z, h.yaw, r.drawnPose, r.look, V2, h.carried)) seen.add(pid);
       if (h.at < 0) this.otherFired.delete(pid);
       else if (released && !this.otherFired.has(pid) && !(h.id === "snowball" && !this.ghostSnowballs)) {
         this.otherFired.add(pid);
@@ -1238,7 +1251,7 @@ export class CrimeGlue implements StrikeHooks {
       this.signsTaken.delete(id);
     }
     const inHand = outdoors && !this.o.avatar.reachingForWeapon();
-    this.view.updateHeld(wid, inHand, this.o.avatar.renderedYaw);
+    this.view.updateHeld(wid, inHand, this.o.avatar.renderedYaw, this.o.avatar.weaponCarried());
     this.o.avatar.hold.weapon = !!wid && inHand;
     this.o.avatar.hold.busk = c?.busk ? 1 : 0;
     if (c) {
@@ -1297,7 +1310,8 @@ export class CrimeGlue implements StrikeHooks {
           const bin = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.45), new THREE.MeshLambertMaterial({ color: "#c0392b" }));
           bin.position.y = 0.22;
           o.add(bin);
-          o.children[0].position.y += 0.47;
+          o.children[0].position.y += BIN_UP_M;
+          o.userData.up = BIN_UP_M;
         }
         fuse(o);
         this.spawnObjs.set(sp.key, o);

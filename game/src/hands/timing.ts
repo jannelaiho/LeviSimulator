@@ -7,6 +7,10 @@ export const GRIP_AT = 0.48;
 export const BEND_S = 0.95;
 /** The hand is at the ground: what lies there comes along from now on, or stays. */
 export const BEND_GRIP_S = 0.4;
+/** Reaching upright for what stands or leans. */
+export const REACH_S = 0.7;
+export const REACH_GRIP_S = 0.28;
+const SWING_UP_S = 0.26;
 export const BEND_SPEED_MAX = 1.2;
 export const BEND_BELOW_M = 0.45;
 export const STOW_AT = 0.9;
@@ -31,7 +35,11 @@ const EAT_S: Partial<Record<Vessel, number>> = {
 };
 const BITES: Partial<Record<Vessel, number>> = { [VESSEL.bun]: 2, [VESSEL.sausage]: 2, [VESSEL.meal]: 3 };
 
+/** A thing that stands or leans travels as a take or give of nothing, which every version of the game accepts. */
+export const stands = (kind: ActKind | "offer", v: Vessel): boolean => v === VESSEL.none && (kind === "take" || kind === "give");
+
 export function actDur(kind: ActKind | "offer", v: Vessel): number {
+  if (stands(kind, v)) return REACH_S;
   if (kind === "give") return GIVE_S;
   if (kind === "take") return TAKE_S;
   if (bends(kind)) return BEND_S;
@@ -147,11 +155,22 @@ export function heldAt(kind: ActKind | "offer", at: number, dur: number, pocket:
   return true;
 }
 
-/** A bend that brings a weapon to or from the right hand. */
-export const armsHand = (a: Act): boolean => bends(a.kind) && a.vessel === VESSEL.none && !a.pocket;
-export const reachingForWeapon = (a: Act | null): boolean => !!a && a.kind === "pickup" && armsHand(a) && a.t < BEND_GRIP_S;
+/** Bends down or reaches for something, and has to be there before it moves. */
+export const fetches = (a: Act): boolean => bends(a.kind) || stands(a.kind, a.vessel);
+export const gripAt = (a: Act): number => (bends(a.kind) ? BEND_GRIP_S : REACH_GRIP_S);
+/** Brings a weapon to or from the right hand. */
+export const armsHand = (a: Act): boolean => fetches(a) && a.vessel === VESSEL.none && !a.pocket;
+export const reachingForWeapon = (a: Act | null): boolean => !!a && (a.kind === "pickup" || a.kind === "take") && armsHand(a) && a.t < gripAt(a);
 
-export const actPace = (a: Act | null, speed: number): number => (a && bends(a.kind) && speed > BEND_SPEED_MAX ? 3 : 1);
+/** 0 as it stood on the ground, 1 as the hand carries it. */
+export function carriedAt(a: Act | null): number {
+  if (!a || !stands(a.kind, a.vessel)) return 1;
+  const k = a.kind === "take" ? (a.t - REACH_GRIP_S) / SWING_UP_S : 1 - a.t / REACH_GRIP_S;
+  const x = Math.min(1, Math.max(0, k));
+  return x * x * (3 - 2 * x);
+}
+
+export const actPace = (a: Act | null, speed: number): number => (a && fetches(a) && speed > BEND_SPEED_MAX ? 3 : 1);
 
 export interface GateIn {
   mode: string;

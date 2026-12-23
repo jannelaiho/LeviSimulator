@@ -55,6 +55,7 @@ export default defineFeature("hands", {
 
     handCue.fn = (c) => local.cue(c);
     av.reachingForWeapon = () => local.reachingForWeapon;
+    av.weaponCarried = () => local.carried;
     av.hands = (t, mode, yaw, busy) => {
       const p = ctx.state().player;
       return local.pose(t, yaw, busy, mode === "walk" && !p.bench && Math.abs(p.speed) < 0.4);
@@ -62,6 +63,7 @@ export default defineFeature("hands", {
     interiors.playerHand = (p, yaw, turn) => local.roomPose(p, yaw, turn);
     remoteHands.pose = (id, p, g) => remote.pose(id, p, g);
     remoteHands.reachingForWeapon = (id) => remote.reachingForWeapon(id);
+    remoteHands.weaponCarried = (id) => remote.carried(id);
 
     const at = (s: SimState, id: number): { x: number; z: number } | null => {
       if (id === net.selfId) return s.interior ? { x: s.interior.x, z: s.interior.z } : { x: s.player.x, z: s.player.z };
@@ -128,9 +130,11 @@ export default defineFeature("hands", {
       handCue.fn = null;
       av.hands = null;
       av.reachingForWeapon = () => false;
+      av.weaponCarried = () => 1;
       interiors.playerHand = null;
       remoteHands.pose = null;
       remoteHands.reachingForWeapon = null;
+      remoteHands.weaponCarried = null;
     });
     return handle;
   },

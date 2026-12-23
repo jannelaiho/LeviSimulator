@@ -4,7 +4,7 @@ globalThis.localStorage ??= { getItem: () => null, setItem: () => {} };
 const out = await build({
   stdin: {
     contents: [
-      `export { boardPose, bootsOnly, equipmentBoardYaw, equipmentPose, locoPose, newGait, skiPose, skisOnShoulder, swapFooting } from "./src/npc/anim.ts";`,
+      `export { boardNotOnYet, boardPose, boardUnderArm, bootsOnly, equipmentBoardYaw, equipmentPose, locoPose, newGait, skiPose, skisOnShoulder, swapFooting } from "./src/npc/anim.ts";`,
       `export { newPose } from "./src/npc/rig.ts";`,
       `export { NUM_KEYS } from "./src/player/poseKeys.ts";`,
       `export * as THREE from "three";`,
@@ -179,7 +179,8 @@ function takeOff(kind, along, across) {
     const u = Math.min(1, i / 49);
     const yaw = YAW + (board && u < 1 ? M.equipmentBoardYaw(false, u) : 0);
     const to = M.locoPose(newPose(), gait, i / 60, 5, 0.3);
-    M.skisOnShoulder(to);
+    if (board) M.boardUnderArm(to);
+    else M.skisOnShoulder(to);
     if (u < 1) M.equipmentPose(to, board, false, u, along, across, cur.xc);
     for (const key of M.NUM_KEYS) cur[key] += (to[key] - cur[key]) * 0.3;
     M.swapFooting(cur, to);
@@ -229,7 +230,9 @@ function putOn(kind, slope) {
   for (let i = 0; i < 90; i++) {
     const to = kind === "board" ? boardPose(newPose(), 0, slope, 0, 0) : skiPose(newPose(), 0, 0, 0, slope, 0, 0);
     to.xc = kind === "xc";
-    M.equipmentPose(to, kind === "board", true, Math.min(1, Math.max(0, i - 20) / 50), slope, 0, false);
+    const u = Math.min(1, Math.max(0, i - 20) / 50);
+    if (kind === "board") M.boardNotOnYet(to, u);
+    M.equipmentPose(to, kind === "board", true, u, slope, 0, false);
     for (const key of M.NUM_KEYS) cur[key] += (to[key] - cur[key]) * (i ? 0.18 : 1);
     M.swapFooting(cur, to);
     cur.skis = to.skis;

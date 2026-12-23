@@ -223,13 +223,14 @@ sh tests/e2e/gate.sh node tests/e2e/movement.mjs /tmp/moves --case flip --before
 - It saves one strip a case, with the time and speed over each picture, and `sheet-<style>.jpg` with them all (`sheet-<style>-2.jpg` for those that do not fit). There is a mark across the snow
   every half metre: a foot that stands must stay beside its mark.
 - Cases (`CASES` in `game/src/debug/movement.ts`; add one there): `walk`, `front`, `run`, `start`, `stop`, `runstop`, `turn`, `runturn`,
-  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stairsup`, `stairsdown`, `stand`, `hop`. On skis: `ski` and `skifront` (linked turns), `plough`, `tuck`, `pole`,
+  `turnspot`, `up`, `down`, `across`, `runup`, `rundown`, `stairsup`, `stairsdown`, `stand`, `hop`, `deer` (on a reindeer). On skis: `ski` and `skifront` (linked turns), `plough`, `tuck`, `pole`,
   `skijump`, `kicker`, `flip`, `spin`, `crash`, `puton`. On a snowboard: `board`, `boardskid`, `boardkicker`. On a lift: `tbar`, `platter`,
   `chair`, `chairoff` (jumping off), `gondola`.
 - After `@`, any of: `keys` (held keys by step, 60 steps a second: `0:W+Shift,90:` runs and lets go after 1.5 s; W, A, S, D, Shift, Space;
   C puts skis on or off, E leaves a lift), `ride` (`walk`, `ski`, `chair_lift`, `gondola`, `t-bar`, `platter`), `gear` (`none`, `skis`, `board`; carried on foot), `speed`
   (at the start of `ride=ski`, m/s), `ground` (`flat`, `up`, `down`, `across`, `stairsup`, `stairsdown`, `bumps`, `kicker`), `deg` (slope, 20), `from`, `every` and `frames` (first step, steps between
-  pictures, how many), `angle` (camera: 0 behind, 90 from the right, 180 in front), `dist`, `road=1`, `drunk` (0 to 100), `gfx`.
+  pictures, how many), `angle` (camera: 0 behind, 90 from the right, 180 in front), `dist`, `road=1`,
+  `act` (from the first picture on: `wave`, `shrug`, `toss`, `pickup`, `gun`, or `deer` to sit on a reindeer), `drunk` (0 to 100), `gfx`.
 - The same command gives the same strips, so a difference between before and after is the change.
 - By hand: `npm run dev`, then `/movement.html?case=stop&style=kunta`; without `case` it shows them all.
 - Space jumps when it is let go: `80:Space,133:` crouches and then jumps. A trick needs a moment without keys in the air first (see `LEAP`).

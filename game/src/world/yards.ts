@@ -5,6 +5,7 @@ import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { Town } from "./town";
 import type { DoorInfo } from "./townTypes";
+import { artMaterial } from "../art/hooks";
 import { type GlowMap, type GlowUniforms, applyGlow, DEAD_LIGHT } from "./lights";
 import { C, Chunked, deferredMeshes, PAINT, Proto, deform, place, rod, sphere, type Part } from "./mesh";
 import { rng, signedArea } from "./util";
@@ -1084,6 +1085,7 @@ export class Yards {
 
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(this.mat, glowU, hf.half, { scale: 1.1 });
+    artMaterial("scenery", this.mat);
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     let tris = 0;
     const add = (set: Chunked, mat: THREE.Material, name: string, range: number) => {

@@ -6,7 +6,6 @@ import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
 import { CharacterBatch, newPose, type HandPose, type RestPose, type Look, type Pose } from "../npc/rig";
-import { RAISE_OUT } from "../npc/skeleton";
 import type { GateIn } from "../hands/timing";
 import {
   BOARD_SKID_EDGE,
@@ -44,12 +43,13 @@ import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
 import { RIDE_SEATS, seatOffset } from "../sim/vehicle";
-import { carRidePose, kickSledPose, sledRidePose } from "../player/ridePose";
+import { carRidePose, kickSledPose, sledRidePose, towPose } from "../player/ridePose";
 import type { VehicleKind } from "../sim/driveTypes";
 import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth";
 import { benchPose } from "../player/sit";
 import { remoteFightPose } from "../combat/remotePose";
 import { feetDrop } from "../world/drawnRoofs";
+import { heldTow, seatedChair, towAt, type TowKind } from "../world/liftShapes";
 import { seatHeightAt } from "../world/seats";
 import { climbFromWire, onTopOfSomething, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
@@ -245,16 +245,6 @@ function box(mat: THREE.Material, sx: number, sy: number, sz: number, x: number,
   return m;
 }
 
-function chairProp(): THREE.Group {
-  const g = new THREE.Group();
-  g.add(
-    box(MAT_CHAIR, 1.2, 0.1, 0.55, 0, -0.02, 0),
-    box(MAT_CHAIR, 1.2, 0.65, 0.08, 0, 0.33, 0.3),
-    box(MAT_METAL, 0.07, 2.5, 0.07, 0, 1.3, 0.3),
-    box(MAT_METAL, 1.2, 0.05, 0.05, 0, 0.45, -0.5),
-  );
-  return g;
-}
 function gondolaProp(): THREE.Group {
   const g = new THREE.Group();
   g.add(
@@ -488,8 +478,9 @@ export class RemotePlayer {
   }
   private lastX = NaN;
   private lastZ = NaN;
-  private chair: THREE.Group | null = null;
+  private chair: THREE.Object3D | null = null;
   private gondola: THREE.Group | null = null;
+  private tow: { kind: TowKind | null; mesh: THREE.Object3D | null } | null = null;
   private vehicle: THREE.Group | null = null;
   private vehKey = "";
   private detailed = false;
@@ -874,10 +865,7 @@ export class RemotePlayer {
         tp.board = false;
         tp.boardCarry = false;
       }
-      tp.rootPitch = 0.12;
-      tp.shR = 2.6;
-      tp.elbowR = 0.5;
-      tp.armOutR += RAISE_OUT;
+      if (this.tow?.kind !== null) towPose(tp);
     }
     fr.rate = 10;
   }
@@ -1094,11 +1082,27 @@ export class RemotePlayer {
     ph.heldTilt = tph.heldTilt;
   }
 
+  /** The wire says that somebody is towed, not by which lift: the nearest drag lift is the one. */
+  private syncTow(fr: UpdFrame): void {
+    const { s, mode, seated, world } = fr;
+    if (mode !== "lift" || seated) {
+      this.tow?.mesh?.removeFromParent();
+      this.tow = null;
+      return;
+    }
+    if (this.tow) return;
+    const kind = towAt(world.features.lifts, s.x, s.z);
+    const mesh = kind && heldTow(kind);
+    if (mesh) this.group.add(mesh);
+    this.tow = { kind, mesh };
+  }
+
   private syncProps(fr: UpdFrame): RemoteCarView | null {
     const { s, mode, dt, y, dist, seated, gondola } = fr;
-    if (seated && !gondola && !this.chair) this.group.add((this.chair = chairProp()));
+    if (seated && !gondola && !this.chair) this.group.add((this.chair = seatedChair()));
     if (gondola && !this.gondola) this.group.add((this.gondola = gondolaProp()));
     if (this.chair) this.chair.visible = seated && !gondola;
+    this.syncTow(fr);
     if (this.gondola) this.gondola.visible = gondola;
     let det: RemoteCarView | null = null;
     if (mode === "drive" && s.veh > 0 && remoteCarModel.fn && dist < (this.detailed ? CAR_DETAIL_M + 20 : CAR_DETAIL_M))
@@ -1114,7 +1118,7 @@ export class RemotePlayer {
       this.vehKey = vk;
       if (vk) this.group.add((this.vehicle = vehicleProp(VEHICLES[s.veh - 1] ?? "car", s.vcol)));
     }
-    for (const prop of [this.chair, this.gondola, this.vehicle]) {
+    for (const prop of [this.chair, this.gondola, this.vehicle, this.tow?.mesh]) {
       if (!prop) continue;
       prop.position.set(s.x, y + (prop === this.gondola ? 0.2 : 0), s.z);
       prop.rotation.set(0, s.yaw, 0);

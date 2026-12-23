@@ -10,12 +10,12 @@ const MORE_M = 0.1;
 
 export const snowfall = (day: number): number => LEAST_M + MORE_M * hash01(day, 17, 5);
 
-/** Before a player has been on a roof someone else looks after it: each roof is cleared on its own day, so they differ in depth. */
+/** While no player has cleared a roof for a week someone else looks after it: each roof is cleared on its own day, so they differ in depth. */
 const othersCleared = (roof: number, day: number): number => day - ((((day + roof * SPREAD_DAYS) % ROUND_DAYS) + ROUND_DAYS) % ROUND_DAYS);
 
 export function snowAge(rec: RoofRecord | undefined, roof: number, part: number, day: number): number {
   const seen = rec?.days[part] ?? 0;
-  if (seen > 0 && seen <= day + 1) return Math.max(0, Math.min(OVERDUE_DAYS, day - seen));
+  if (seen > 0 && seen <= day + 1 && day - seen < OVERDUE_DAYS) return Math.max(0, day - seen);
   return day - othersCleared(roof, day);
 }
 

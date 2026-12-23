@@ -31,8 +31,8 @@ const wait = (ms) => {
 };
 globalThis.WebSocketRequestResponsePair = class {};
 
-const { Room, PROTO, PK, PARKED_LEN, DROP_TAG, OP_DROP, OP_GRAB, CODE_DRINK } = await loadRoom(
-  `export { PROTO, PK, PARKED_LEN } from "./src/net/protocol.ts"; export { DROP_TAG, OP_DROP, OP_GRAB, CODE_DRINK } from "./src/drops/proto.ts";`,
+const { Room, PROTO, PK, PARKED_LEN, DROP_TAG, OP_DROP, OP_GRAB, CODE_DRINK, place } = await loadRoom(
+  `export { PROTO, PK, PARKED_LEN } from "./src/net/protocol.ts"; export { DROP_TAG, OP_DROP, OP_GRAB, CODE_DRINK } from "./src/drops/proto.ts"; export { place } from "./src/place/index.ts";`,
 );
 
 class Socket {
@@ -208,9 +208,10 @@ const tok = (n) => n.toLowerCase().repeat(3);
   const roofs = new Server();
   await roofs.start();
   const { ws } = roofs.join("Aino", TOK.a);
-  roofs.room.conns.get(ws).a.s = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+  const [x, z] = place.roofs[1].map((n) => n * 100);
+  roofs.room.conns.get(ws).a.s = [x, 0, z, 0, 0, 0, 0, 0, 0, 0, 0, ""];
   for (const part of [3, 4]) {
-    await roofs.say(ws, ["q", "mark", "roofload", [1, part, 80, 0, 0]]);
+    await roofs.say(ws, ["q", "mark", "roofload", [1, part, 80, x, z]]);
     wait(3000);
   }
   await roofs.start();

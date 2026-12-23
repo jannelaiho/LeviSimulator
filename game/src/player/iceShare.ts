@@ -1,9 +1,9 @@
 import { HeardLimit } from "../net/heard";
-import { type IceState, iceOf } from "../sim/ice";
+import { type IceHole, type IceState, iceOf } from "../sim/ice";
 import { lakeAt } from "../sim/iceField";
 import type { SimState, SimWorld } from "../sim/types";
 import { TIME_SCALE } from "../sim/timeScale";
-import { MAX_AGE_S, MAX_R, validIceHole, WHAT } from "./iceShareProto";
+import { MAX_AGE_S, MAX_R, TRAIL_AGE_S, TRAIL_MAX, validIceHole, WHAT } from "./iceShareProto";
 import type { VehicleKind } from "../sim/driveTypes";
 
 const ANSWER_MIN_MS = 300;
@@ -12,11 +12,17 @@ const CATCH_UP_MS = 60_000;
 export const MAKER_M = 60;
 const MAX_WRECKS = 6;
 const MAX_HOLES = 40;
+const LEAD_R = 1.4;
+/** Patches of one skim open at least 2.2 m apart. */
+const NEXT_LEAD_M = 4;
+const SAME_LEAD_M = 1.2;
 
 type Data = (number | string)[];
-type Op = "join" | "open" | "mark";
+type Op = "join" | "open" | "mark" | "prog";
 
 const cm = (n: number): number => Math.round(n * 100);
+const apart = (h: IceHole, x: number, z: number): number => Math.hypot(h.x - x, h.z - z);
+const trailKey = (h: IceHole): string => `${cm(h.x)}:${cm(h.z)}:trail`;
 
 export class IceShare {
   /** The size each hole was last told or heard with, by its place. */
@@ -58,19 +64,23 @@ export class IceShare {
       this.tellAll(now);
       return;
     }
+    if (op === "prog") return this.receiveTrail(s, f, from, d as number[], now);
     const x = (d[0] as number) / 100;
     const z = (d[1] as number) / 100;
     const lake = lakeAt(f, x, z);
     if (!lake) return;
     const catchingUp = now < this.catchUpTill;
-    const trusted = catchingUp || now - (this.cameIn.get(from) ?? -Infinity) < CATCH_UP_MS || this.near(from, x, z);
+    const trusted = this.trusts(from, x, z, now);
     const ice = iceOf(s);
     const t0 = s.time - (d[3] as number) * TIME_SCALE;
     if (op === "open") {
       const r = (d[2] as number) / 100;
       const known = ice.holes.find((h) => cm(h.x) === d[0] && cm(h.z) === d[1]);
       if (known) {
-        if (trusted) known.r = Math.max(known.r, r);
+        if (trusted) {
+          known.r = Math.max(known.r, r);
+          if (known.kind === "lead") known.kind = d[4] ? "vehicle" : "player";
+        }
         if (cm(known.r) <= (d[2] as number)) this.told.set(`${d[0]}:${d[1]}`, d[2] as number);
       } else if (trusted && ice.holes.filter((h) => h.kind !== "lead").length < MAX_HOLES && (catchingUp || this.news.ok(from, now / 1000))) {
         this.told.set(`${d[0]}:${d[1]}`, d[2] as number);
@@ -87,6 +97,26 @@ export class IceShare {
     if (ice.wrecks.length > MAX_WRECKS) ice.wrecks.shift();
   }
 
+  private trusts(from: number, x: number, z: number, now: number): boolean {
+    return now < this.catchUpTill || now - (this.cameIn.get(from) ?? -Infinity) < CATCH_UP_MS || this.near(from, x, z);
+  }
+
+  private receiveTrail(s: SimState, f: SimWorld["features"], from: number, d: readonly number[], now: number): void {
+    const [age, n, x1, z1, x2, z2, x3, z3] = d.map((v, i) => (i < 2 ? v : v / 100));
+    if (!this.trusts(from, x3, z3, now) || !this.news.ok(from, now / 1000)) return;
+    const ice = iceOf(s);
+    const { holes } = ice;
+    for (let i = 0; i < n && holes.length < MAX_HOLES; i++) {
+      const k = n > 1 ? (2 * i) / (n - 1) : 0;
+      const x = k < 1 ? x1 + (x2 - x1) * k : x2 + (x3 - x2) * (k - 1);
+      const z = k < 1 ? z1 + (z2 - z1) * k : z2 + (z3 - z2) * (k - 1);
+      const lake = lakeAt(f, x, z);
+      if (!lake || holes.some((h) => apart(h, x, z) < SAME_LEAD_M)) continue;
+      holes.push({ id: ice.nextId++, x, z, r: LEAD_R, t0: s.time - age * TIME_SCALE, level: lake.lake.level, kind: "lead", theirs: true });
+    }
+    holes.sort((a, b) => a.t0 - b.t0);
+  }
+
   /** At most one message a call: the relay takes three a second from a player, for every feature together. */
   tick(s: SimState, now: number): void {
     if (!this.asked) {
@@ -95,7 +125,7 @@ export class IceShare {
     }
     const ice = s.ice;
     if (!ice || now < this.waitTill) return;
-    if (!this.tellHole(ice, s.time)) this.tellWreck(ice, s.time);
+    if (!this.tellHole(ice, s.time) && !this.tellTrail(ice, s.time)) this.tellWreck(ice, s.time);
   }
 
   private tellHole(ice: IceState, time: number): boolean {
@@ -108,6 +138,23 @@ export class IceShare {
       return true;
     }
     return false;
+  }
+
+  private tellTrail(ice: IceState, time: number): boolean {
+    const part: IceHole[] = [];
+    for (const h of ice.holes) {
+      if (h.kind !== "lead" || h.theirs || (time - h.t0) / TIME_SCALE > TRAIL_AGE_S || this.told.has(trailKey(h))) continue;
+      const last = part.at(-1);
+      if (part.length === TRAIL_MAX || (last && apart(last, h.x, h.z) > NEXT_LEAD_M)) break;
+      part.push(h);
+    }
+    if (!part.length || (part.length < TRAIL_MAX && ice.skim)) return false;
+    const [first, last] = [part[0], part[part.length - 1]];
+    const [a, b] = [part[(part.length - 1) >> 1], part[part.length >> 1]];
+    const at = [first.x, first.z, (a.x + b.x) / 2, (a.z + b.z) / 2, last.x, last.z];
+    if (this.send("prog", [Math.max(0, Math.round((time - first.t0) / TIME_SCALE)), part.length, ...at.map(cm)]))
+      for (const h of part) this.told.set(trailKey(h), 1);
+    return true;
   }
 
   private tellWreck(ice: IceState, time: number): void {

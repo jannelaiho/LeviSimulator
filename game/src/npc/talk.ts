@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Rng } from "./rng";
-import { clearSpot, type Spot } from "../ui/clearSpot";
+import { Boxes, clearSpot, type Spot } from "../ui/clearSpot";
 import { TOUCH } from "../ui/device";
 import { PlateBoxes } from "../ui/plateBoxes";
 import { soupServed } from "../peasoup/rules";
@@ -450,6 +450,8 @@ export interface SayOpts {
   prio?: number;
   range?: number;
   worldBubble?: boolean;
+  /** false: the words are written elsewhere on the screen already */
+  caption?: boolean;
 }
 
 const v = new THREE.Vector3();
@@ -468,6 +470,7 @@ export class Bubbles {
   private viewportH = 0;
   private mutedUntil = 0;
   private plates = new PlateBoxes();
+  private taken = new Boxes();
   private spot: Spot = { x: 0, y: 0 };
 
   constructor(parent: HTMLElement = speechLayer()) {
@@ -501,7 +504,7 @@ export class Bubbles {
       if (dx * dx + dy * dy * 0.25 + dz * dz > range * range) return;
     }
     const prio = opts.prio ?? (opts.ambient ? 0 : who || !opts.small ? 2 : 1);
-    const sub = subtitles.offer(text, who, prio, opts.seconds ?? 0);
+    const sub = opts.caption === false ? null : subtitles.offer(text, who, prio, opts.seconds ?? 0);
     const worldBubble = opts.worldBubble ?? !!opts.follow;
     if (!sub && !worldBubble) return;
     const color = sub?.color ?? subtitles.colorFor(who ?? "");
@@ -518,7 +521,7 @@ export class Bubbles {
           return;
         }
     for (const b of this.list)
-      if ((opts.speaker !== undefined && b.speaker === opts.speaker) || b.pos.distanceToSquared(pos) < 1) {
+      if (b.speaker !== null && opts.speaker !== undefined ? b.speaker === opts.speaker : b.pos.distanceToSquared(pos) < 1) {
         if (b.world) b.ttl = Math.min(b.ttl, 0.25);
         else if (b.sub) b.sub.ttl = Math.min(b.sub.ttl, 0.25);
       }
@@ -582,6 +585,10 @@ export class Bubbles {
       this.readInsets();
       for (const b of this.list) b.measure = b.world;
     }
+    const boxes = TOUCH ? this.taken : this.plates.boxes;
+    if (TOUCH) boxes.clear();
+    else if (this.list.length) this.plates.update(this.root);
+    const plates = boxes.n;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const b = this.list[i];
       const s = b.sub;
@@ -638,21 +645,20 @@ export class Bubbles {
         const height = b.height * k;
         x = Math.max(this.insetL + 8 + half, Math.min(w - this.insetR - 8 - half, x));
         y = Math.max(8 + height, Math.min(h - 8, y));
-        if (!TOUCH) {
-          this.plates.update(this.root);
-          const spot = this.spot;
-          spot.x = x - half;
-          spot.y = y - height;
-          clearSpot(spot, half * 2, height, this.plates.boxes, w - 8 - half * 2, h - 8 - height, b.spot);
-          x = spot.x + half;
-          y = spot.y + height;
-          b.spot ??= { x: 0, y: 0 };
-          b.spot.x = spot.x;
-          b.spot.y = spot.y;
-        }
+        const spot = this.spot;
+        spot.x = x - half;
+        spot.y = y - height;
+        clearSpot(spot, half * 2, height, boxes, w - 8 - half * 2, h - 8 - height, b.spot);
+        x = spot.x + half;
+        y = spot.y + height;
+        b.spot ??= { x: 0, y: 0 };
+        b.spot.x = spot.x;
+        b.spot.y = spot.y;
+        boxes.add(spot.x, spot.y, spot.x + half * 2, spot.y + height);
       }
       b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
       b.el.style.opacity = String(a);
     }
+    boxes.n = plates;
   }
 }

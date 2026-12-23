@@ -517,19 +517,21 @@ export function pvpStrength(kind: "punch" | "haymaker" | "shove" | "throw" | "sh
 
 export const WEAPON_SHIFT = 16;
 export const WEAPON_BITS = 0xf << WEAPON_SHIFT;
+/** throwing, for a weapon that can be thrown; aiming, for a gun */
 export const THROW_BIT = 1 << 24;
 const LOOT_EXT_SHIFT = 25;
-export function weaponToBits(id: WeaponId | null, throwing: boolean): number {
+export function weaponToBits(id: WeaponId | null, throwing: boolean, aiming = false): number {
   if (!id) return 0;
   const ext = isLootWeapon(id) ? (WEAPON_IDS.indexOf(id) + 1 - WIRE_WEAPONS) << LOOT_EXT_SHIFT : 0;
-  return ((weaponWireIndex(id) & 15) << WEAPON_SHIFT) | ext | (throwing && WEAPONS[id].throwable ? THROW_BIT : 0);
+  return ((weaponWireIndex(id) & 15) << WEAPON_SHIFT) | ext | ((isGun(id) ? aiming : throwing && WEAPONS[id].throwable) ? THROW_BIT : 0);
 }
-export function weaponFromBits(flags: number): { id: WeaponId | null; throwing: boolean } {
+export function weaponFromBits(flags: number): { id: WeaponId | null; throwing: boolean; aiming: boolean } {
   const base = weaponAt((flags & WEAPON_BITS) >>> WEAPON_SHIFT);
   const ext = (flags >>> LOOT_EXT_SHIFT) & 15;
   const full = ext ? weaponAt(WIRE_WEAPONS + ext) : null;
   const id = full && isLootWeapon(full) && LOOT_WIRE[full] === base ? full : base && base !== WEAPON_IDS[WIRE_WEAPONS] ? base : null;
-  return { id, throwing: !!id && (flags & THROW_BIT) !== 0 && WEAPONS[id].throwable };
+  const bit = !!id && (flags & THROW_BIT) !== 0;
+  return { id, throwing: bit && WEAPONS[id].throwable, aiming: bit && isGun(id) };
 }
 
 export const THROW_RELEASE = 0.24;

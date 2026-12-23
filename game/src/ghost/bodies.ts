@@ -10,6 +10,7 @@ import { F_BOARD, F_PLOUGH, F_TUCK } from "./model";
 const GHOST_OPACITY = 0.7;
 const GHOST_TINT = "#2fb4e0";
 const KICK_STAGGER = 0.9;
+const STAND = new THREE.Vector3();
 
 // what the player's own avatar leans by (src/player/avatar.ts), so the ghost does not lean harder than the run did
 export const leanOf = (p: { steer: number; speed: number }): number => p.steer * Math.min(1, p.speed / 12) * 0.6;
@@ -102,9 +103,9 @@ export class GhostBodies {
     sleds.setMatrixAt(this.sledN, at.matrix);
     resetPose(pose);
     kickSledPose(pose, speed, clock + KICK_STAGGER * this.sledN++, this.look.scale, this.look.bulk);
-    const x = g[0] + sin * KICKSLED_ANCHOR[1];
-    const z = g[1] + cos * KICKSLED_ANCHOR[1];
-    this.batch.add(x - root.position.x, world.heightAt(x, z) + KICKSLED_ANCHOR[0] - root.position.y, z - root.position.z, g[2], pose, this.look, 0);
+    pose.rootPitch = at.rotation.x;
+    STAND.set(0, KICKSLED_ANCHOR[0], KICKSLED_ANCHOR[1]).applyMatrix4(at.matrix);
+    this.batch.add(STAND.x, STAND.y, STAND.z, g[2], pose, this.look, 0);
   }
 
   end(): void {

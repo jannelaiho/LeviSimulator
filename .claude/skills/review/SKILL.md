@@ -89,8 +89,8 @@ The pictures lie on the `pr-assets` branch. Download each into a folder of your 
 
 ```sh
 dir=$(mktemp -d)
-# path: what stands between "blob/pr-assets/" and "?raw=true" in the picture's link
-gh api -H 'Accept: application/vnd.github.raw' 'repos/{owner}/{repo}/contents/<path>?ref=pr-assets' > "$dir/sheet-painted.jpg"
+# <path>: what stands between "blob/pr-assets/" and "?raw=true" in the picture's link; <name>: its file name
+gh api -H 'Accept: application/vnd.github.raw' 'repos/{owner}/{repo}/contents/<path>?ref=pr-assets' > "$dir/<name>"
 ```
 
 ## The verdict

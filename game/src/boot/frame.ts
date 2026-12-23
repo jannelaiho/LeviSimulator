@@ -6,6 +6,7 @@ import { DREAM_HOUR, dreaming } from "../sim/dream";
 import { skisAway } from "../sim/skiStash";
 import { onBoard } from "../sim/board";
 import { audio } from "../audio";
+import { prefs } from "../ui/prefs";
 import { closeAudioSettings } from "../ui/audioSettings";
 import { markerCtx } from "../ui/markers";
 import { adaptiveQuiet } from "../render/adaptiveQuiet";
@@ -300,8 +301,8 @@ export class FrameLoop {
     if (phone.backCamera && p.mode === "drive") avatar.root.visible = false;
     host.frame("afterVehicles", fi);
     const mouse = wheels.filterMouse(controls.consumeMouse());
-    if (phone.selfie && state.player.mode === "drive" && this.g.camera.fov !== 65) {
-      this.g.camera.fov = 65;
+    if (phone.selfie && state.player.mode === "drive" && this.g.camera.fov !== prefs.fov) {
+      this.g.camera.fov = prefs.fov;
       this.g.camera.updateProjectionMatrix();
     }
     if (phone.selfie || !drive.camera(state, pos, mouse, dt, this.clock, this.camBlocked))

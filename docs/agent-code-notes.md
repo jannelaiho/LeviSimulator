@@ -16,6 +16,7 @@ Loaded only for code work. Read it before touching the game or the worker;
   Code imports pack files from `places/levi/`; a `PLACE=<id>` client build redirects those imports to
   `places/<id>/` (`game/placePack.ts`), so every pack needs each file the game imports, except under `content/`: a Levi-only content file the pack lacks falls back to the inert stand-in of the same path in `game/src/place/emptyContent/` (a `*.feature.ts` there is dropped when the pack has a feature of that id). `tools/smoke-place.sh [id]` builds a pack, starts its Worker and has two players meet; `places/test` is the empty pack it uses. Unit tests and the type
   check always use Levi; place-only features live in `places/<id>/content/*.feature.ts`, which the registry finds for the chosen pack only (a bare import such as `three` there resolves from `game/`); the Worker gets only `place.json`, through `__PLACE__` (`game/wranglerPlace.mjs`).
+- **Saved times.** Joining a room can set `s.time` back by hours. A state field that keeps a time to wait for or to count from (`s.time + 30`) needs its line in `game/src/net/clockBack.ts`, or the wait grows by those hours.
 - **Horizon.** The land beyond the map is painted by the sky shader (`game/src/world/skyline.ts`) from three rings of real
   hill heights in `places/<id>/skyline.json`, baked with `tools/build_skyline.py`. Heights are stretched with distance, so do not measure from it.
 - **Ground height.** `World.heightAt` includes the drawn road surface. Stand things on it; do not add your own offset.

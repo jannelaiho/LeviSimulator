@@ -284,7 +284,6 @@ piece(trousers, [-0.3, 0.03, -0.24], [0.3, S.hipY + 0.16, 0.24], 0.0088, 1300, M
 const slimThigh = cone(add(hip, [0, -0.02, 0]), kneeCap, 0.084, 0.054);
 const slimCalf = cone(kneeCap, calf, 0.054, 0.053);
 const slimShin = cone(calf, add(ankle, [0, 0.01, 0.01]), 0.053, 0.036);
-const slimSeat = ell([0, S.hipY + 0.005, 0.01], [0.152, 0.12, 0.118]);
 const heel = ell([0, 0.034, 0.03], [0.034, 0.034, 0.036]);
 const sole = cone([0, 0.028, 0.02], [0.004, 0.022, -0.115], 0.032, 0.026);
 const instep = cone([0, 0.075, 0.008], [0.002, 0.03, -0.075], 0.034, 0.026);
@@ -299,24 +298,27 @@ const towel = loft(
   0,
   0.012,
 );
+// Nobody sees the legs higher up inside the towel, and simplified triangles there would show through it.
+const LEG_TOP = S.hipY - 0.2;
 const bareLegs = (x, y, z) => {
   const ax = Math.abs(x);
   const fx = ax - ankle[0];
   let d = smin(smin(slimThigh(ax, y, z), slimCalf(ax, y, z), 0.03), slimShin(ax, y, z), 0.03);
-  d = smin(d, slimSeat(x, y, z), 0.05);
+  d = smax(d + 0.045 * ss(S.hipY - 0.335, S.hipY - 0.26, y), y - LEG_TOP, 0.01);
   const foot = smax(smin(smin(heel(fx, y, z), sole(fx, y, z), 0.02), instep(fx, y, z), 0.03), 0.004 - y, 0.008);
   return smin(d, foot, 0.03);
 };
-piece(bareLegs, [-0.26, -0.01, -0.19], [0.26, S.hipY + 0.16, 0.2], 0.0085, 1500, MAT.legs, WEAR.bareLegs, legWeights, { err: 0.02 });
+piece(bareLegs, [-0.26, -0.01, -0.19], [0.26, LEG_TOP + 0.03, 0.2], 0.0085, 1500, MAT.legs, WEAR.bareLegs, legWeights, { err: 0.02 });
 const towelWeights = (p) => {
   const w = {};
   const right = ss(-0.16, 0.16, p[0]);
   const low = ss(S.hipY + 0.04, S.hipY - 0.2, p[1]);
   put(w, B.pelvis, 1 - low);
-  put(w, B.hhL, low * (1 - right) * 0.35);
-  put(w, B.thL, low * (1 - right) * 0.65);
-  put(w, B.hhR, low * right * 0.35);
-  put(w, B.thR, low * right * 0.65);
+  const withThigh = mix(0.65, 0.95, ss(S.hipY - 0.12, S.hipY - 0.28, p[1]));
+  put(w, B.hhL, low * (1 - right) * (1 - withThigh));
+  put(w, B.thL, low * (1 - right) * withThigh);
+  put(w, B.hhR, low * right * (1 - withThigh));
+  put(w, B.thR, low * right * withThigh);
   return w;
 };
 const towelCloth = (x, y, z) => towel(x, y, z) - Math.sin(Math.atan2(x, z) * 16 + y * 6) * 0.0025;

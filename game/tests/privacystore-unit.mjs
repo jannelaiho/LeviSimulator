@@ -33,6 +33,7 @@ const LISTED = {
     "table dayruns": "day course who nick score time run ts",
     "table hut": "day who nick line stacked remain took warmed warmedAt ts",
     "table hutfire": "id until nick",
+    "table hidden": "kind place who period rv value nick detail time run ts",
   },
   "Counting visits": {
     "visit counts": "n rc pk sec len dev gfx ver f rep",

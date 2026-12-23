@@ -43,6 +43,7 @@
   #tip { position: fixed; pointer-events: none; background: #000d; border: 1px solid #444; color: var(--text); padding: 4px 8px; border-radius: 6px; font-size: 12px; display: none; z-index: 9; white-space: nowrap; }
   form { display: flex; gap: 8px; flex-wrap: wrap; padding: 24px 16px; max-width: 520px; }
   input { flex: 1 1 240px; padding: 10px; border-radius: 8px; border: 1px solid #444; background: #1e1e1e; color: var(--text); font-size: 16px; }
+  select { max-width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #444; background: #1e1e1e; color: var(--text); font-size: 16px; }
   button { padding: 10px 14px; border-radius: 8px; border: 1px solid #444; background: #2a2a2a; color: var(--text); font-size: 14px; cursor: pointer; }
   .err { color: #eb6263; padding: 0 16px; }
   .hidden { display: none !important; }
@@ -55,7 +56,9 @@
   .shot img { width: 100%; border-radius: 6px; display: block; min-height: 60px; background: var(--grid); }
   .shot .row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
   .shot .row span { flex: 1; }
-  .shot .off { opacity: 0.45; }
+  #resrows .row { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--grid); overflow-wrap: anywhere; }
+  #resrows .row > span { flex: 1; min-width: 0; }
+  .shot .off, #resrows .off { opacity: 0.45; }
 </style>
 </head>
 <body>
@@ -93,6 +96,10 @@
       <form id="modlogin" autocomplete="off" style="padding:12px 0"><input id="modkey" type="password" placeholder="Moderation key" aria-label="Moderation key" autocomplete="off" required><button type="submit">Open</button></form>
       <div id="modbar" class="hidden"><button id="modnew" type="button">Newest</button> <button id="modrep" type="button">Reported or hidden</button> <button id="modout" type="button">Forget key</button></div>
       <p class="err" id="moderr" style="padding:0"></p><div class="shots" id="shots"></div><p><button id="modmore" class="hidden" type="button">Older</button></p></section>
+    <section class="card wide hidden" id="res"><h2>Results and ghosts</h2><div class="sub">Hiding a result takes it off that list for everybody, with any better one by the same player there, and it stays out if it is sent again. A lesser one sent later counts. Show again puts back the one you choose; others by that player stay hidden. A player who has already chosen to race a ghost keeps their copy of it.</div>
+      <form id="resfind" autocomplete="off" style="padding:12px 0"><input id="resname" type="search" maxlength="32" placeholder="Player name" aria-label="Player name" required><button type="submit">Find</button></form>
+      <div><select id="reslist" aria-label="List"></select> <button id="reshid" type="button">Hidden</button></div>
+      <p class="err" id="reserr" style="padding:0"></p><div id="resrows"></div></section>
     <section class="card wide"><h2>Feature use and errors</h2><div class="sub">Server-seen events (relayed messages), counts</div><div class="scroll" id="feat"></div></section>
   </main>
 </div>
@@ -406,8 +413,9 @@ function modShow() {
   var on = !!sessionStorage.getItem(MOD);
   $("modlogin").classList.toggle("hidden", on);
   $("modbar").classList.toggle("hidden", !on);
+  $("res").classList.toggle("hidden", !on);
 }
-function modForget() { modRun++; sessionStorage.removeItem(MOD); $("shots").textContent = ""; $("modmore").classList.add("hidden"); modShow(); }
+function modForget() { modRun++; sessionStorage.removeItem(MOD); $("shots").textContent = ""; $("modmore").classList.add("hidden"); resForget(); modShow(); }
 function make(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
 function modRow(it, path, fade) {
   var row = make("div", "row"), words = make("span"), said = make("div"), state = make("div", "sub"), btn = make("button");
@@ -457,13 +465,56 @@ function modLoad(more) {
     $("modmore").classList.toggle("hidden", !j.more);
   }).catch(function (e) { modFail(e); if (more && run === modRun) $("modmore").classList.remove("hidden"); });
 }
-$("modlogin").addEventListener("submit", function (e) { e.preventDefault(); var v = $("modkey").value.trim(); $("modkey").value = ""; if (v) { sessionStorage.setItem(MOD, v); modShow(); modLoad(false); } });
+var resView = "", resRun = 0, resListRun = 0, pistes = {};
+function resForget() { resRun++; resListRun++; resView = ""; $("resrows").textContent = $("reserr").textContent = $("reslist").textContent = $("resname").value = ""; }
+function resFail(e) { $("reserr").textContent = e.message; }
+function resTitle(it) { return it.kind === "ghost" ? "Ghost, " + (pistes[it.place] || it.place) : it.title; }
+function resLists() {
+  if (!sessionStorage.getItem(MOD)) return;
+  var run = ++resListRun;
+  $("reserr").textContent = "";
+  // the server knows a piste by its id alone; its name is in the game's own map
+  var names = fetch("/__WORLD__/features.json").then(function (r) { return r.json(); }).then(function (f) {
+    f.pistes.forEach(function (p) { pistes[p.id] = [p.ref, p.name].filter(Boolean).join(" ") || p.id; });
+  }).catch(function (e) { console.warn("[stats] piste names", e); });
+  Promise.all([modAsk("/results").then(function (r) { return r.json(); }), names]).then(function (got) {
+    if (run !== resListRun) return;
+    $("reslist").replaceChildren(new Option(got[0].length ? "Choose a list" : "No results yet", ""));
+    got[0].forEach(function (l) { $("reslist").append(new Option(resTitle(l), "?kind=" + l.kind + "&place=" + encodeURIComponent(l.place))); });
+  }).catch(function (e) { if (run === resListRun) resFail(e); });
+}
+function resRow(it) {
+  var row = make("div", "row"), words = make("span", it.hidden ? "off" : ""), btn = make("button", "", it.hidden ? "Show again" : "Hide");
+  btn.type = "button";
+  btn.addEventListener("click", function () {
+    btn.disabled = true;
+    modAsk("/results", { kind: it.kind, place: it.place, who: it.who, value: it.value, hide: !it.hidden }).then(function () { if (resView) resLoad(resView); }).catch(function (e) { btn.disabled = false; if (resView) resFail(e); });
+  });
+  words.append(make("div", "", it.nick + ": " + it.text), make("div", "sub", [resTitle(it), it.when.join(", "), it.detail, new Date(it.ts).toLocaleString(), it.hidden ? "hidden" : ""].filter(Boolean).join(" · ")));
+  row.append(words, btn);
+  return row;
+}
+function resLoad(view) {
+  var run = ++resRun;
+  resView = view;
+  $("reserr").textContent = "";
+  modAsk("/results" + view).then(function (r) { return r.json(); }).then(function (j) {
+    if (run !== resRun) return;
+    $("resrows").replaceChildren.apply($("resrows"), j.items.length ? j.items.map(resRow) : [make("p", "sub", "Nothing here.")]);
+    if (j.more) $("resrows").append(make("p", "sub", "Only the first " + j.items.length + " are here. " + (/^\?name=/.test(view) ? "Give more of the name." : "Find the others by player name.")));
+  }).catch(function (e) { if (run === resRun) { $("resrows").textContent = ""; resFail(e); } });
+}
+$("resfind").addEventListener("submit", function (e) { e.preventDefault(); $("reslist").value = ""; resLoad("?name=" + encodeURIComponent($("resname").value.trim())); });
+$("reslist").addEventListener("change", function () { if ($("reslist").value) resLoad($("reslist").value); });
+$("reshid").addEventListener("click", function () { $("reslist").value = ""; resLoad("?hidden=1"); });
+$("modlogin").addEventListener("submit", function (e) { e.preventDefault(); var v = $("modkey").value.trim(); $("modkey").value = ""; if (v) { sessionStorage.setItem(MOD, v); modShow(); modLoad(false); resLists(); } });
 $("modnew").addEventListener("click", function () { modReported = false; modLoad(false); });
 $("modrep").addEventListener("click", function () { modReported = true; modLoad(false); });
 $("modmore").addEventListener("click", function () { modLoad(true); });
 $("modout").addEventListener("click", modForget);
 modShow();
 modLoad(false);
+resLists();
 load();
 setInterval(function () { if (sessionStorage.getItem(KEY) && !document.hidden) load(); }, 60000);
 </script>

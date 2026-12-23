@@ -1,3 +1,4 @@
+import { sceneTaken } from "../cutscene/holdSkip";
 import { keyText, withKeyLayout } from "../ui/keyLayout";
 import { fmtTemp } from "../weather/events";
 import { wx } from "../weather/state";
@@ -432,7 +433,8 @@ export class Phone {
   }
 
   onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
-    if (!this.app && this.sf.classList.contains("sheetonly") && this.feed.sheetOpen && code === "Escape" && !blocked) return (this.feed.sheetKey(code), true);
+    if (!this.app && this.sf.classList.contains("sheetonly") && this.feed.sheetOpen && code === "Escape" && !blocked && !sceneTaken())
+      return (this.feed.sheetKey(code), true);
     if (!this.app) {
       if ((code !== "KeyP" && code !== "KeyO") || blocked || this.o.wheels().isOpen) return false;
       if (this.notifKey?.()) return true;

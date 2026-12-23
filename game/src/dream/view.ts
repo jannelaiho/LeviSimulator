@@ -28,7 +28,7 @@ const CLOSE = "It is right behind you.";
 const AWAY = ["sky", "events", "kunta-queue"];
 const WATCHED = "It stands still while you look at it.";
 
-const CSS = `${sceneOnly("html.dreaming", ".tc")}html.dreaming #app .ui .hud-prompt{visibility:visible!important}`;
+const CSS = `${sceneOnly("html.dreaming", ".tc,.snd-panel")}html.dreaming #app .ui .hud-prompt{visibility:visible!important}`;
 
 interface Deps {
   scene: THREE.Scene;

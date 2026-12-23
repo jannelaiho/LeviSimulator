@@ -1,4 +1,4 @@
-import { filmPlaying } from "../cutscene/holdSkip";
+import { sceneTaken } from "../cutscene/holdSkip";
 import { closeAudioSettings } from "./audioSettings";
 import { focusFirst } from "./panelKeys";
 
@@ -40,7 +40,7 @@ export function popCard(card: HTMLElement, showS: number): PopCard {
     clearTimeout(fadeT);
     if (!auto) return focusFirst(card);
     const wait = (): void => {
-      if (hover || filmPlaying()) fadeT = window.setTimeout(wait, 1500);
+      if (hover || sceneTaken()) fadeT = window.setTimeout(wait, 1500);
       else hide();
     };
     fadeT = window.setTimeout(wait, showS * 1000);
@@ -49,7 +49,7 @@ export function popCard(card: HTMLElement, showS: number): PopCard {
   addEventListener(
     "keydown",
     (e) => {
-      if (open && e.code === "Escape" && !filmPlaying()) {
+      if (open && e.code === "Escape" && !sceneTaken()) {
         e.stopImmediatePropagation();
         hide();
       }

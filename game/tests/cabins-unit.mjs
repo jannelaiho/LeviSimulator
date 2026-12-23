@@ -171,8 +171,8 @@ const fresh = (money = 5000) => {
   );
   const benches = bare.seats.map((q, i) => ({ ...q, i })).filter((q) => q.type === "bench");
   ok(
-    benches.length === 3 && benches.every((q, i) => i === 0 || benches.slice(0, i).every((r) => Math.hypot(q.x - r.x, q.z - r.z) >= 0.7)),
-    "three friends fit side by side in the sauna",
+    benches.length === 5 && benches.every((q, i) => i === 0 || benches.slice(0, i).every((r) => Math.hypot(q.x - r.x, q.z - r.z) >= 0.7)),
+    "five friends fit on the two benches of the sauna",
   );
   ok(
     benches.every((q) => full.seats[q.i].x === q.x && full.seats[q.i].type === "bench"),

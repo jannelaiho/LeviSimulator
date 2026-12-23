@@ -16,8 +16,9 @@ export function migrateFeed(exec: FeedExec): void {
   exec(`CREATE TABLE IF NOT EXISTS flags(post INTEGER NOT NULL, who TEXT NOT NULL, kind INTEGER NOT NULL, PRIMARY KEY(post, who))`);
   exec(`CREATE TABLE IF NOT EXISTS ratelog(who TEXT NOT NULL, ts INTEGER NOT NULL)`);
   exec(`CREATE INDEX IF NOT EXISTS ratelog_who ON ratelog(who, ts)`);
-  // tags and net came later: rows written before have none (""), and code from before never names these columns
+  // tags, net and own came later: rows written before have none (""), and code from before never names these columns
   addColumn(exec, "posts", "tags");
+  addColumn(exec, "posts", "own");
   addColumn(exec, "flags", "net");
   exec(`CREATE TABLE IF NOT EXISTS tagnotes(who TEXT NOT NULL, nick TEXT NOT NULL, ts INTEGER NOT NULL)`);
   exec(`CREATE TABLE IF NOT EXISTS notelog(src TEXT NOT NULL, ts INTEGER NOT NULL)`);
@@ -26,6 +27,7 @@ export function migrateFeed(exec: FeedExec): void {
     col INTEGER NOT NULL, text TEXT NOT NULL, reports INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)`);
   exec(`CREATE INDEX IF NOT EXISTS comments_post ON comments(post, id)`);
   exec(`CREATE TABLE IF NOT EXISTS cflags(comment INTEGER NOT NULL, who TEXT NOT NULL, PRIMARY KEY(comment, who))`);
+  addColumn(exec, "comments", "own");
   addColumn(exec, "cflags", "net");
   exec(`CREATE TABLE IF NOT EXISTS commentlog(who TEXT NOT NULL, ts INTEGER NOT NULL)`);
   exec(`CREATE INDEX IF NOT EXISTS commentlog_who ON commentlog(who, ts)`);

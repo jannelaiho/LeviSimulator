@@ -50,6 +50,12 @@
   table .msg { text-align: left; min-width: 220px; overflow-wrap: anywhere; }
   td.at { font: 11px/1.4 ui-monospace, monospace; color: var(--text2); white-space: nowrap; }
   .new { color: var(--warn); }
+  .shots { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); margin-top: 8px; }
+  .shot { border: 1px solid var(--line); border-radius: 8px; padding: 8px; overflow-wrap: anywhere; }
+  .shot img { width: 100%; border-radius: 6px; display: block; min-height: 60px; background: var(--grid); }
+  .shot .row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+  .shot .row span { flex: 1; }
+  .shot .off { opacity: 0.45; }
 </style>
 </head>
 <body>
@@ -83,6 +89,10 @@
     <section class="card wide"><h2>New players and returns</h2><div class="scroll" id="eng"></div></section>
     <section class="card wide"><h2>Client errors, last 7 days</h2><div class="sub">What the game reported, faults first, then what it caught and carried on from. To find the line, run in the game folder: node ../tools/where.mjs RELEASE WHERE</div><div class="scroll" id="errs"></div></section>
     <section class="card wide"><h2>Player feedback</h2><div class="sub">Anonymous, newest first, last 50 of 500 kept. Rating 1 to 5 and free text; no names or addresses are stored.</div><div class="scroll" id="fb"></div></section>
+    <section class="card wide hidden" id="mod"><h2>Photos and comments</h2><div class="sub">Hidden ones leave the game at once and can be shown again. A browser that already loaded a photo may keep it for a day.</div>
+      <form id="modlogin" autocomplete="off" style="padding:12px 0"><input id="modkey" type="password" placeholder="Moderation key" aria-label="Moderation key" autocomplete="off" required><button type="submit">Open</button></form>
+      <div id="modbar" class="hidden"><button id="modnew" type="button">Newest</button> <button id="modrep" type="button">Reported or hidden</button> <button id="modout" type="button">Forget key</button></div>
+      <p class="err" id="moderr" style="padding:0"></p><div class="shots" id="shots"></div><p><button id="modmore" class="hidden" type="button">Older</button></p></section>
     <section class="card wide"><h2>Feature use and errors</h2><div class="sub">Server-seen events (relayed messages), counts</div><div class="scroll" id="feat"></div></section>
   </main>
 </div>
@@ -339,11 +349,86 @@ function load() {
     $("dash").classList.remove("hidden");
     lastJson = j;
     render(j);
+    $("mod").classList.toggle("hidden", !j.moderation);
   }).catch(function (e) { $("err").textContent = "Could not load stats: " + e.message; });
 }
 $("login").addEventListener("submit", function (e) { e.preventDefault(); var v = $("key").value.trim(); $("key").value = ""; if (v) { sessionStorage.setItem(KEY, v); load(); } });
 $("refresh").addEventListener("click", load);
-$("logout").addEventListener("click", function () { sessionStorage.removeItem(KEY); $("dash").classList.add("hidden"); load(); });
+$("logout").addEventListener("click", function () { sessionStorage.removeItem(KEY); modForget(); $("dash").classList.add("hidden"); load(); });
+
+var MOD = "levistats.modkey", modReported = false, modLast = 0, modRun = 0;
+function modAsk(path, body) {
+  var o = { headers: { Authorization: "Bearer " + sessionStorage.getItem(MOD) }, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" };
+  if (body) { o.method = "POST"; o.body = JSON.stringify(body); }
+  return fetch("/api/moderate" + path, o).then(function (r) {
+    if (r.status === 401) { modForget(); throw new Error("Wrong key."); }
+    if (r.status === 429) throw new Error("Too many wrong keys. Wait a few minutes.");
+    if (r.status === 404) throw new Error("It is already gone.");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r;
+  });
+}
+function modFail(e) { $("moderr").textContent = e.message; }
+function modShow() {
+  var on = !!sessionStorage.getItem(MOD);
+  $("modlogin").classList.toggle("hidden", on);
+  $("modbar").classList.toggle("hidden", !on);
+}
+function modForget() { modRun++; sessionStorage.removeItem(MOD); $("shots").textContent = ""; $("modmore").classList.add("hidden"); modShow(); }
+function make(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+function modRow(it, path, fade) {
+  var row = make("div", "row"), words = make("span"), btn = make("button");
+  btn.type = "button";
+  var draw = function () {
+    words.textContent = it.nick + (it.text ? ": " + it.text : "") + (it.reports ? " · " + it.reports + (it.reports === 1 ? " report" : " reports") : "") + (it.hidden ? " · hidden" : it.own === "keep" ? " · kept by you" : "");
+    btn.textContent = it.hidden ? "Show again" : "Hide";
+    fade.concat(words).forEach(function (e) { e.classList.toggle("off", it.hidden); });
+  };
+  btn.addEventListener("click", function () {
+    var hide = !it.hidden;
+    btn.disabled = true;
+    $("moderr").textContent = "";
+    modAsk(path, { hide: hide }).then(function () { it.hidden = hide; it.own = hide ? "hide" : "keep"; draw(); }).catch(modFail).then(function () { btn.disabled = false; });
+  });
+  draw();
+  row.append(words, btn);
+  return row;
+}
+function modPicture(img, id) {
+  modAsk("/" + id + ".jpg").then(function (r) { return r.blob(); }).then(function (b) {
+    var fr = new FileReader();
+    fr.onload = function () { img.src = fr.result; };
+    fr.readAsDataURL(b);
+  }).catch(modFail);
+}
+function modLoad(more) {
+  if (!sessionStorage.getItem(MOD)) return;
+  var run = ++modRun;
+  $("moderr").textContent = "";
+  if (!more) { modLast = 0; $("shots").textContent = ""; }
+  $("modmore").classList.add("hidden");
+  modAsk("?before=" + modLast + (modReported ? "&reported=1" : "")).then(function (r) { return r.json(); }).then(function (j) {
+    if (run !== modRun) return;
+    j.posts.forEach(function (p) {
+      var card = make("div", "shot"), img = make("img");
+      img.alt = "Photo by " + p.nick;
+      card.append(img, make("div", "sub", new Date(p.ts).toLocaleString()), modRow(p, "/" + p.id, [img]));
+      p.comments.forEach(function (c) { card.append(modRow(c, "/" + p.id + "/comments/" + c.id, [])); });
+      $("shots").append(card);
+      modPicture(img, p.id);
+      modLast = p.id;
+    });
+    if (!$("shots").children.length) $("shots").append(make("p", "sub", modReported ? "Nothing reported or hidden." : "No photos yet."));
+    $("modmore").classList.toggle("hidden", !j.more);
+  }).catch(modFail);
+}
+$("modlogin").addEventListener("submit", function (e) { e.preventDefault(); var v = $("modkey").value.trim(); $("modkey").value = ""; if (v) { sessionStorage.setItem(MOD, v); modShow(); modLoad(false); } });
+$("modnew").addEventListener("click", function () { modReported = false; modLoad(false); });
+$("modrep").addEventListener("click", function () { modReported = true; modLoad(false); });
+$("modmore").addEventListener("click", function () { modLoad(true); });
+$("modout").addEventListener("click", modForget);
+modShow();
+modLoad(false);
 load();
 setInterval(function () { if (sessionStorage.getItem(KEY) && !document.hidden) load(); }, 60000);
 </script>

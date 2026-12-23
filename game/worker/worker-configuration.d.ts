@@ -4,7 +4,7 @@
 interface __BaseEnv_Env {
 	ASSETS: Fetcher;
 	ROOMS: DurableObjectNamespace /* Room */;
-	FEED: DurableObjectNamespace /* Feed */; // (feed) hand-added; `wrangler types` regenerates the same line
+	FEED: DurableObjectNamespace<import("./feed").Feed>; // hand-typed, so worker/moderate.ts can call its methods
 	SCORES: DurableObjectNamespace /* Scores */; // (scores) hand-added; `wrangler types` regenerates the same line
 	SAVES: DurableObjectNamespace /* Saves */; // hand-added; `wrangler types` regenerates the same line
 }

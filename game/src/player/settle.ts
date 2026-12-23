@@ -7,6 +7,7 @@ const WALK_LEAST = 0.18;
 const WALK_MOST = 0.7;
 const SIT_S = 0.6;
 const STAND_S = 0.5;
+const STEP_AWAY_SPEED = 2;
 /** Farther than a step and a turn: the player was put there, and did not sit down. */
 const JUMP_M = 2.6;
 const ROUND = 0.62;
@@ -25,7 +26,7 @@ const unsmooth = (v: number): number => 0.5 - Math.sin(Math.asin(1 - 2 * v) / 3)
 /** How far the hips are in front of the seat, as a share of the reach, with the feet planted. */
 const hipsOut = (k: number): number => 1 - Math.sin(SAT_HIP * k) / Math.sin(SAT_HIP);
 
-const WALK_OFF_SPEED = 0.4;
+const WALK_OFF_M = 0.06;
 const WALK_OFF_MOST = 1.2;
 const NEAR_M = 0.04;
 
@@ -42,6 +43,7 @@ export class Settle {
   private readonly from: Place = { x: 0, z: 0, yaw: 0 };
   private readonly last: Place = { x: Number.NaN, z: 0, yaw: 0 };
   private readonly seat: Place = { x: 0, z: 0, yaw: 0 };
+  private readonly up = { x: 0, z: 0 };
   private readonly round = { x: 0, z: 0 };
   private seated = false;
   private t = 0;
@@ -63,7 +65,7 @@ export class Settle {
       this.active = false;
       this.k = seated ? 1 : 0;
     } else if (seated !== this.seated) this.start(seated, x, z, yaw, reach);
-    else if (this.active && !seated && (this.leaving > 0 || Math.hypot(x - last.x, z - last.z) > WALK_OFF_SPEED * dt)) this.leaving += dt;
+    else if (this.active && !seated && (this.leaving > 0 || Math.hypot(x - this.up.x, z - this.up.z) > WALK_OFF_M)) this.leaving += dt;
     this.seated = seated;
     last.x = x;
     last.z = z;
@@ -100,7 +102,11 @@ export class Settle {
     this.leaving = 0;
     this.phase = 0;
     this.active = true;
-    if (!seated) return;
+    if (!seated) {
+      this.up.x = x;
+      this.up.z = z;
+      return;
+    }
     seat.x = x;
     seat.z = z;
     seat.yaw = yaw;
@@ -137,9 +143,9 @@ export class Settle {
     const { from, at } = this;
     this.k = 1 - smooth(clamp(this.t / STAND_S, 0, 1));
     const out = reach * (hipsOut(this.k) - hipsOut(this.k0));
-    const u = smooth(clamp((this.t - STAND_S * 0.6) / STAND_S, 0, 1));
     const sx = from.x - Math.sin(from.yaw) * out,
       sz = from.z - Math.cos(from.yaw) * out;
+    const u = smooth(clamp((this.t - STAND_S * 0.6) / Math.max(STAND_S, Math.hypot(x - sx, z - sz) / STEP_AWAY_SPEED), 0, 1));
     at.x = sx + (x - sx) * u;
     at.z = sz + (z - sz) * u;
     at.yaw = from.yaw + wrap(yaw - from.yaw) * u;

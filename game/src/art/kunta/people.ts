@@ -199,7 +199,7 @@ export function drawCrowd(material: THREE.MeshStandardMaterial): void {
 }
 
 /** Places in the peopleParts list, which is indexed by PART in npc/rig.ts; a style must not import the rig. */
-export const PRINTED = { shovel: 20, farFigure: 27 } as const;
+export const PRINTED = { shovel: 7, farFigure: 11 } as const;
 const OWN_COLOR = 1;
 const HIP = 0.8;
 const CHIN = 1.62;

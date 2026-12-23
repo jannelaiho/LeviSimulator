@@ -156,7 +156,7 @@ export interface ArtValues {
   lampBeat: number | null;
   /** The colours and run lines of both maps. */
   map: MapLook;
-  /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
+  /** What people carry and the figure drawn far away, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
   /** The floor people board a lift from. */
   liftFloor: string;

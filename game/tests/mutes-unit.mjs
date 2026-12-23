@@ -1,3 +1,4 @@
+import { installBody } from "./helpers/body.mjs";
 import { buildArt } from "./helpers/art.mjs";
 import { installNetPage } from "./helpers/netPage.mjs";
 
@@ -13,9 +14,11 @@ const node = installNetPage({
 });
 
 const out = await buildArt({
-  contents: `export { Net } from "./src/net/index.ts"; export { Mutes } from "./src/net/mutes.ts"; export { FX_INVITE_EXCEPT } from "./src/net/protocol.ts";`,
+  contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Net } from "./src/net/index.ts"; export { Mutes } from "./src/net/mutes.ts"; export { FX_INVITE_EXCEPT } from "./src/net/protocol.ts";`,
 });
-const { Net, Mutes, FX_INVITE_EXCEPT } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+installBody(M);
+const { Net, Mutes, FX_INVITE_EXCEPT } = M;
 
 let bad = 0;
 const ok = (c, m) => {

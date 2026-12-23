@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { CHARACTER_BODY_ENABLED } from "../flags";
 import { drawnMotion, type Motion } from "./body/motion";
 import { HIP_H } from "./legs";
 import { loc } from "./localMatrix";
@@ -8,16 +7,16 @@ import type { Look } from "./rigTypes";
 
 export { HIP_H, HIP_X, LEG, SHIN, THIGH } from "./legs";
 export const TORSO_Y = 0.05;
-export const SHOULDER_X = CHARACTER_BODY_ENABLED ? 0.165 : 0.2;
-export const SHOULDER_Y = CHARACTER_BODY_ENABLED ? 0.43 : 0.48;
+export const SHOULDER_X = 0.165;
+export const SHOULDER_Y = 0.43;
 /** A raised arm swings this far out to clear the bigger head; a hand that grips something overhead adds it to `armOut` to stay on it. */
-export const RAISE_OUT = CHARACTER_BODY_ENABLED ? 0.24 : 0;
+export const RAISE_OUT = 0.24;
 export const UARM = 0.29;
 export const FARM = 0.27;
-export const NECK_Y = CHARACTER_BODY_ENABLED ? 0.56 : 0.6;
-export const HEAD_TOP = CHARACTER_BODY_ENABLED ? 0.44 : 0.34;
+export const NECK_Y = 0.56;
+export const HEAD_TOP = 0.44;
 export const EYES = new THREE.Vector3(0, 0.17, -0.09);
-export const MOUTH = CHARACTER_BODY_ENABLED ? new THREE.Vector3(0, 0.08, -0.15) : new THREE.Vector3(0, 0.1, -0.12);
+export const MOUTH = new THREE.Vector3(0, 0.08, -0.15);
 
 export interface BodyFrame {
   root: THREE.Matrix4;

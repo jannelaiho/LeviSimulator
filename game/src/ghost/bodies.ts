@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { AppContext } from "../features/context";
 import { BOARD_STANCE_YAW, boardPose, skiPose } from "../npc/anim";
+import { riseAcross } from "../npc/skiFeet";
 import { CharacterBatch, newPose, resetPose } from "../npc/rig";
 import { artMaterial } from "../art/hooks";
 import { plainSledGeometry } from "../drive/models";
@@ -84,8 +85,9 @@ export class GhostBodies {
     const cos = Math.cos(g[2]);
     resetPose(pose);
     const pitch = Math.atan2(world.heightAt(g[0] - sin, g[1] - cos) - world.heightAt(g[0] + sin, g[1] + cos), 2);
-    if (bd) boardPose(pose, g[5], pitch, clock, 0.3);
-    else skiPose(pose, -g[5], (g[4] & F_TUCK) !== 0 ? 1 : 0, (g[4] & F_PLOUGH) !== 0 ? 1 : 0, pitch, clock, 0.3);
+    const across = riseAcross(world.heightAt, g[0], g[1], g[2]);
+    if (bd) boardPose(pose, g[5], pitch, clock, 0.3, 0, undefined, across);
+    else skiPose(pose, -g[5], (g[4] & F_TUCK) !== 0 ? 1 : 0, (g[4] & F_PLOUGH) !== 0 ? 1 : 0, pitch, clock, 0.3, undefined, across);
     this.batch.add(g[0] - root.position.x, y - root.position.y, g[1] - root.position.z, g[2] + (bd ? BOARD_STANCE_YAW : 0), pose, this.look, 0);
   }
 

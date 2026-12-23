@@ -3,7 +3,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose, benchPose } from "../places/levi/content/tours/pose.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
+    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose, benchPose } from "../places/levi/content/tours/pose.ts"; export { LISTEN_BITS } from "./src/cutscene/listen.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -88,6 +88,9 @@ for (const board of M.JOB_BOARDS) {
   seen(0, 6);
   seen(0, 6.2);
   ok(M.toolInHand(who) === 0 && p.shR > 0.8, "the stick leaves the hand and the arm swings through");
+  M.remoteEmote(who, M.LISTEN_BITS | 5, p, 3, false, 6.8);
+  ok(M.toolInHand(who) === 0, "a friend watching a story scene holds no rod, although it shares the id");
+  seen(0, 6.9);
   ok(seen(0, 7) === 3, "and then the friend stands as before");
   ok(
     [M.TOOL.auger, M.TOOL.molkkyStick, M.TOOL.fishingRod].every((c) => M.LOADS[c]),

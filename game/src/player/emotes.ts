@@ -419,7 +419,7 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
   return 14;
 }
 
-const remoteEm = new Map<number, { id: number; t0: number; said: number; threw: number }>();
+const remoteEm = new Map<number, { id: number; t0: number; said: number; seen: number; threw: number; tool: number }>();
 
 /** Seconds another player has been doing `id`, or -1 when they are not. */
 export function remoteEmoteFor(playerId: number, id: number, now = performance.now() / 1000): number {
@@ -427,10 +427,8 @@ export function remoteEmoteFor(playerId: number, id: number, now = performance.n
   return e?.id === id ? now - e.t0 : -1;
 }
 /** The TOOL a friend holds in the activity they are seen at. */
-export function toolInHand(playerId: number): number {
-  const id = remoteEm.get(playerId)?.id;
-  return id === DRILL_EMOTE ? TOOL.auger : id === MOLKKY_EMOTE ? TOOL.molkkyStick : id === GAME_EMOTE ? TOOL.fishingRod : 0;
-}
+export const toolInHand = (playerId: number): number => remoteEm.get(playerId)?.tool ?? 0;
+const toolOf = (id: number): number => (id === DRILL_EMOTE ? TOOL.auger : id === MOLKKY_EMOTE ? TOOL.molkkyStick : id === GAME_EMOTE ? TOOL.fishingRod : 0);
 export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void) | null } = { onRemote: null };
 
 export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000): number {
@@ -456,12 +454,12 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       !(id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE))
   ) {
     if (!e) return rate;
-    if (e.id === MOLKKY_EMOTE) e.threw = now;
-    e.id = 0;
+    if (e.id === MOLKKY_EMOTE && now - e.seen < MOLKKY_SWING_S) e.threw = now;
+    e.id = e.tool = 0;
     const at = now - e.threw;
     return at < MOLKKY_SWING_S ? molkkyThrowPose(p, now, 2, at) : rate;
   }
-  if (!e) remoteEm.set(playerId, (e = { id: 0, t0: now, said: 0, threw: -Infinity }));
+  if (!e) remoteEm.set(playerId, (e = { id: 0, t0: now, said: 0, seen: now, threw: -Infinity, tool: 0 }));
   if (e.id !== id) {
     e.id = id;
     e.t0 = now;
@@ -470,10 +468,13 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       emoteEvents.onRemote?.(playerId, id);
     }
   }
+  e.seen = now;
+  e.tool = 0;
   if (id === BUSK_EMOTE) {
     buskPose(p, now - e.t0);
     return rate;
   }
   if (isListening(flags, "walk")) return listenPose(p, now - e.t0);
+  e.tool = toolOf(id);
   return applyEmote(p, id, now - e.t0, cup, 0.1);
 }

@@ -1089,7 +1089,7 @@ export class SledHill {
     const hA = (x: number, z: number) => this.o.world.heightAt(x, z);
     const r = this.ride;
     // a sled spreads the weight: only somebody on skis or on foot sinks into soft snow
-    if (r && p.mode === "ski" && p.grounded) root.position.y = Math.max(root.position.y, pos.y - SLED_SINK);
+    if (r && p.mode === "ski") root.position.y = Math.max(root.position.y, pos.y - SLED_SINK);
     if (r && p.mode === "ski" && r.behind == null) {
       const b = r.sled;
       const yaw = b.kind === TUBE ? b.spin : b.heading;

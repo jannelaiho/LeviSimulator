@@ -38,6 +38,7 @@ import { prefs } from "../ui/prefs";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "./nameCrowd";
 import { titleOfLook } from "../titles/ladder";
 import { COLD_EMOTE } from "../coldspot/pose";
+import { sledFromWire } from "../sledhill/wire";
 import { emoteFromBits, remoteEmote, toolInHand } from "../player/emotes";
 import { holdLoad, holdTool, loadOfEmote, loadPose } from "../player/loadPose";
 import { remoteSkiPose } from "../player/shotskiPose";
@@ -974,7 +975,7 @@ export class RemotePlayer {
       if (sr != null) {
         fr.rate = sr;
         fr.armsUsed = true;
-        fr.onSled = mode === "ski";
+        fr.onSled = mode === "ski" && sledFromWire(s.vcol) != null;
       }
     }
   }

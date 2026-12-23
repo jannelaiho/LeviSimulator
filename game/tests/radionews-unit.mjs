@@ -5,7 +5,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/radio/surprises.ts"; export * from "./src/radio/scripts.ts"; export * from "./src/events/schedule.ts"; export * from "./src/events/kinds/registry.ts"; export { gatherWorld, watch } from "./src/radio/world.ts"; export { wantedOf } from "./src/sim/wanted.ts"; export { newState } from "./src/sim/state.ts";`,
+    contents: `export * from "./src/radio/surprises.ts"; export * from "./src/radio/scripts.ts"; export * from "./src/events/schedule.ts"; export * from "./src/events/kinds/registry.ts"; export { CUFF_EMOTE, emoteToBits } from "./src/player/emotes.ts"; export { LOAD_EMOTE } from "./src/player/loadPose.ts"; export { gatherWorld, watch } from "./src/radio/world.ts"; export { wantedOf } from "./src/sim/wanted.ts"; export { newState } from "./src/sim/state.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -83,5 +83,12 @@ trip.record.crashes = 2;
 ok(at(1400).crash?.ago === 0, "a new crash is news again");
 at(1800);
 ok(!at(1410).crash, "an old crash is not fresh on a clock set back to just after it");
+{
+  const cuffed = (emote) => {
+    const remotes = { map: new Map([[2, { cur: { flags: M.emoteToBits(emote) } }]]) };
+    return M.gatherWorld({ ...wiring, net: { remotes } }, trip, null, 12, 0, "winter").crimes.some((c) => c.what.includes("poliisi"));
+  };
+  ok(cuffed(M.CUFF_EMOTE) && !cuffed(M.LOAD_EMOTE.skiBag), "a friend in handcuffs is in the news, one who carries a ski bag is not");
+}
 
 process.exit(bad ? 1 : 0);

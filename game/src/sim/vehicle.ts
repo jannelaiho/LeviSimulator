@@ -566,6 +566,11 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
 
 const st = (s: SimState) => s.stats;
 
+/** metres: whoever gets out of a car stands this far behind their seat, clear of the door as it shuts */
+export const CLEAR_OF_DOOR = 0.85;
+const besideDoor = (kind: VehicleKind, seat: number): number =>
+  kind === "kicksled" || kind === "snowmobile" || kind === "snowcat" ? 0 : CLEAR_OF_DOOR - (RIDE_SEATS[kind][seat]?.[1] ?? 0);
+
 export function exitVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
   const d = driveOf(s);
   const p = s.player;
@@ -577,14 +582,17 @@ export function exitVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
   const side = spec.wid / 2 + (v.kind === "kicksled" || v.kind === "snowmobile" ? 0.5 : 0.7);
   let ox = v.x - rx * side,
     oz = v.z - rz * side;
-  for (const [a, b] of [
-    [-1, 0],
-    [1, 0],
-    [0, -1],
-    [0, 1],
+  const back = besideDoor(v.kind, 0);
+  for (const [a, b, c] of [
+    [-1, 0, back],
+    [-1, 0, 0],
+    [1, 0, back],
+    [1, 0, 0],
+    [0, -1, 0],
+    [0, 1, 0],
   ] as const) {
-    POS.x = v.x + rx * a * side + fx * b * (spec.len / 2 + 0.8);
-    POS.z = v.z + rz * a * side + fz * b * (spec.len / 2 + 0.8);
+    POS.x = v.x + rx * a * side + fx * (b * (spec.len / 2 + 0.8) - c);
+    POS.z = v.z + rz * a * side + fz * (b * (spec.len / 2 + 0.8) - c);
     const px = POS.x,
       pz = POS.z;
     if (!w.collide(POS, 0.4)) {
@@ -624,14 +632,17 @@ function leaveRide(s: SimState, w: SimWorld, jump: boolean): void {
   const off = spec.wid / 2 + 0.7;
   let ox = r.x + rx * side * off,
     oz = r.z + rz * side * off;
-  for (const [a, b] of [
-    [side, 0],
-    [-side, 0],
-    [0, -1],
-    [0, 1],
+  const back = besideDoor(r.kind, r.seat);
+  for (const [a, b, c] of [
+    [side, 0, back],
+    [side, 0, 0],
+    [-side, 0, back],
+    [-side, 0, 0],
+    [0, -1, 0],
+    [0, 1, 0],
   ] as const) {
-    POS.x = r.x + rx * a * off + fx * b * (spec.len / 2 + 0.8);
-    POS.z = r.z + rz * a * off + fz * b * (spec.len / 2 + 0.8);
+    POS.x = r.x + rx * a * off + fx * (b * (spec.len / 2 + 0.8) - c);
+    POS.z = r.z + rz * a * off + fz * (b * (spec.len / 2 + 0.8) - c);
     const px = POS.x,
       pz = POS.z;
     if (!w.collide(POS, 0.4)) {

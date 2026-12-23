@@ -13,7 +13,19 @@ import { RESUME_GRACE_MS } from "./resume";
 import { isPersonalQuest, Mutes } from "./mutes";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
 import { HIT_SHOT, HIT_THROW, validParked, type WireParked } from "./protocol";
-import { FX_EMOTE_EXT, FX_INVITE_EXCEPT, FX_LOOT, FX_WATCH_CHAT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire, withoutExtEmote } from "./protocol";
+import {
+  FX_EMOTE_EXT,
+  FX_INVITE_EXCEPT,
+  FX_LOOT,
+  FX_POSES,
+  FX_WATCH_CHAT,
+  LAMP_BIT,
+  LOOT_EXT_MASK,
+  poseOf,
+  WEAPON_MAX,
+  weaponWire,
+  withoutExtEmote,
+} from "./protocol";
 
 const xw = (weapon: number): number[] => (weapon > WEAPON_MAX ? [weaponWire(weapon), weapon] : [weapon]);
 import type { WireInvite } from "./protocol";
@@ -938,7 +950,8 @@ export class Net {
       if (s.brawl?.eject) flags |= F.carried;
       flags |= this.interiorFlags?.() ?? 0;
     }
-    flags |= this.emoteBits?.() ?? 0;
+    const emote = this.emoteBits?.() ?? 0;
+    flags |= emote;
     if (veh && !interior) flags |= this.crashBits?.() ?? 0;
     flags |= this.weaponBits?.() ?? 0;
     flags |= this.lampBits?.() ?? 0;
@@ -952,7 +965,7 @@ export class Net {
     if ((p.mode === "walk" || (p.mode === "ski" && p.butt)) && !veh && !interior) vcol = this.sledBits?.() || vcol;
     if (p.mode === "ski" && !p.butt && !veh && !interior) vcol = this.towBits?.() || vcol;
     if ((p.mode === "walk" || p.mode === "ski") && !veh && !interior && !vcol) vcol = this.joinBits?.() || 0; // only into an empty vcol: never over XC / reindeer / climb / sled codes
-    return [
+    const wire: WireState = [
       Math.round(x * 100),
       Math.round(y * 100),
       Math.round(z * 100),
@@ -966,6 +979,9 @@ export class Net {
       vcol,
       interior,
     ];
+    const pose = this.serverFx & FX_POSES ? poseOf(emote) : 0;
+    if (pose) wire.push(pose);
+    return wire;
   }
 
   private get sends(): boolean {

@@ -350,7 +350,7 @@ opened() {
   printf '%s\n' "$1" | sed -n 1p
   grep -Eo '!\[[^]]*\]\([^)]+\)' "$body_with_issue" | sort -u | while IFS= read -r picture; do
     printf '%s\n' "$1" | grep -Fq -- "$picture" ||
-      warn "this picture does not show, its link was changed on the way to GitHub: $picture. Give the file a short plain name, upload it again with tools/pr-assets.sh and use the link it prints"
+      warn "this picture does not show, its link was changed on the way to GitHub: $picture. Upload the file again with tools/pr-assets.sh under a shorter branch name (keep the file name of a look-pairs sheet, shorten any other) and use the link it prints"
   done
 }
 

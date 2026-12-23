@@ -560,7 +560,7 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
   l.solid(passX, -D / 2 + 0.25, 2.6, 0.5);
   l.prop("kitchen", passX, -D / 2 - 1.5, { w: kx1 + W / 2 });
   l.spot(passX - 0.4, -D / 2 - 0.9, PI, "staff", 0, "chef", { outfit: "staff" });
-  l.spot(passX + 0.9, -D / 2 - 1.8, H_PI, "staff", 0.4, "chef", { outfit: "staff" });
+  l.spot(passX + 0.9, -D / 2 - 1.6, 0, "staff", 0.4, "chef", { outfit: "staff" });
   l.light(passX, 2.2, -D / 2 - 1.0, "#ffb070", 4, 7);
 
   const cx0 = kx1 + 0.8,

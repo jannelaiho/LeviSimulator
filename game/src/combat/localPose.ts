@@ -1,6 +1,6 @@
 import type { Pose } from "../npc/rig";
 import type { BrawlState } from "../sim/brawl";
-import { DEFAULT_MOVE, DODGE_T } from "./moves";
+import { DEFAULT_MOVE, dodgeTime } from "./moves";
 import { dodgePose, groggyPose, guardArms, movePose, reactPose } from "./poses";
 
 export function localFightPose(t: Pose, b: BrawlState, time: number): number | null {
@@ -10,7 +10,7 @@ export function localFightPose(t: Pose, b: BrawlState, time: number): number | n
   if (sw) {
     rate = movePose(t, sw.move ?? DEFAULT_MOVE[sw.kind], sw.t, sw.slow ?? 1, sw.hit === false);
   } else if (b.dodge) {
-    const k = Math.sin(Math.min(1, b.dodge.t / DODGE_T) * Math.PI);
+    const k = Math.sin(Math.min(1, b.dodge.t / dodgeTime(b.dodge)) * Math.PI);
     dodgePose(t, Math.max(0.3, k), 0);
     rate = 26;
   } else if ((b.guard ?? 0) > 0.05) {

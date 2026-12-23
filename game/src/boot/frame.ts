@@ -142,6 +142,7 @@ export class FrameLoop {
     this.tickInfo.state = state;
 
     if (jumpBlocked(g)) controls.dropCharge();
+    if (this.brawl.guardKept && (jumpBlocked(g) || !controls.enabled)) this.brawl.letGo();
     const hidden = !bg && (g.cover.holds || (map.isOpen && !this.indoors && !frameCap.coveredDue(performance.now())));
     if (hidden) {
       if (!scaled) g.net.update(dt, state, g.camera, this.clock);

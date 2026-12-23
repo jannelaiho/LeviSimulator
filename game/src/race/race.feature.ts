@@ -52,6 +52,8 @@ const CSS = `.race-plate .me{color:var(--sign)}`;
 
 type Act = "host" | "villagers" | "join" | "start" | "cancel" | "leave" | "done" | null;
 
+const AT_WHEEL: Partial<Record<NonNullable<Act>, string>> = { host: "Host a race", join: "Join the race", start: "Start the race" };
+
 const RIDE: Record<RaceKind, string> = { ski: "", snowmobile: "snowmobile ", kicksled: "kick-sled ", car: "car " };
 const OFFER: Record<RaceKind, string> = { ski: "Race", snowmobile: "Snowmobile race", kicksled: "Kick-sled race", car: "Car race" };
 
@@ -358,7 +360,12 @@ function registerActions(k: Ctl): (() => void)[] {
       key: "E",
       priority: PRIORITY.seat + 5,
       label: (s) => (s.player.mode === "drive" && pick(k, s) !== null && !leaving(k) ? (TOUCH ? (k.ctx.drive.eLabel(s) ?? "") : "") : null),
-      holdLabel: (s) => (s.player.mode === "drive" && !leaving(k) ? pick(k, s) : null),
+      holdLabel: (s) => {
+        if (s.player.mode !== "drive") return null;
+        const l = pick(k, s);
+        if (l === null || leaving(k)) return null;
+        return (TOUCH && k.act && AT_WHEEL[k.act]) || l;
+      },
       run: () => false,
       hold: (s) => void doAct(k, s),
     }),

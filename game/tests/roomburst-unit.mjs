@@ -99,6 +99,16 @@ const at = (x) => ["s", x, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, ""];
   a.go(31);
   ok(timers.size === 0 && placesOf(b.heard, 1).at(-1) === 31, "and the next one goes at once again");
 
+  [a, b] = fill(2);
+  for (let i = 0; i < 5; i++) a.go(i), b.go(i), pass(100);
+  for (let i = 5; i < 9; i++) b.go(i), pass(100);
+  a.go(50);
+  pass(10);
+  b.go(9);
+  ok(placesOf(b.heard, 1).at(-1) === 4 && placesOf(a.heard, 2).at(-1) === 9, "a friend's place does not carry along one that still waits after a stall");
+  pass(20);
+  ok(placesOf(b.heard, 1).at(-1) === 50 && !timers.size, "which follows on its own when nothing more comes");
+
   for (const [gap, held] of [
     [180, 0],
     [240, 1],
@@ -134,6 +144,14 @@ const at = (x) => ["s", x, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, ""];
   waits = 0;
   for (let i = 1; i < 20; i++) for (const p of party.slice(0, 2)) p.go(i), (waits += timers.size), pass(50);
   ok(waits === 0 && placesOf(party[11].heard, 2).at(-1) === 19, "nor do two who move among ten who stand");
+
+  [a, b] = fill(2);
+  a.go(1);
+  pass(20);
+  a.go(2);
+  ok(placesOf(b.heard, 1).join() === "1", "a place close behind another waits");
+  pass(30);
+  ok(placesOf(b.heard, 1).join() === "1,2" && !timers.size, "a moment, and then goes by itself");
 
   [a, b] = fill(2);
   a.go(1);

@@ -48,6 +48,9 @@ export function keepsSlot(code: number): boolean {
   return code !== 1000 && code !== 1001;
 }
 
+/** the newest invitation from each player: the only one of theirs that the invitee's game shows */
+export type InvitedBy = Map<number, { t: number; act: string; nick: string; msg: unknown[] }>;
+
 export interface Held {
   tok: string;
   id: number;
@@ -58,6 +61,7 @@ export interface Held {
   jt?: number;
   out?: [number, number];
   pk?: number[];
+  invBy?: InvitedBy;
   until: number;
 }
 

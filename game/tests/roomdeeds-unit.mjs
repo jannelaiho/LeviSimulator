@@ -29,7 +29,10 @@ async function scene(...people) {
   const heard = (tag) => sockets.map((ws) => ws.sent.splice(0).filter((m) => m[0] === tag));
   heard();
   room.reapT = Number.POSITIVE_INFINITY;
-  return { say, heard, enter };
+  const drop = (id) => room.webSocketClose(sockets[id - 1], 1006, "", false);
+  const leave = (id) => room.webSocketClose(sockets[id - 1], 1000, "", true);
+  const back = async (id) => (sockets[id - 1] = await enter(`page000${id - 1}`, NICKS[id - 1], SERVER_FX));
+  return { say, heard, enter, drop, leave, back };
 }
 /** What the last of `people` hears when the first says `m`. */
 const last = async (people, tag, ...m) => {
@@ -209,9 +212,6 @@ is(await last([{}, {}], "P", "p", "0", 0, ""), [], "so is one without a place");
   await s.say(1, "u", "darts");
   s.heard();
   await invite(2);
-  await s.say(1, "u", "darts");
-  is(s.heard("U").flat(), [], "invitations are taken back once a second at most");
-  pass(1000);
   await s.say(1, "u", "DARTS");
   is(s.heard("U").flat(), [], "taking back something that is no activity does nothing");
   await s.say(1, "u", "darts");
@@ -225,7 +225,6 @@ is(await last([{}, {}], "P", "p", "0", 0, ""), [], "so is one without a place");
   await invite(2);
   await s.say(1, "u", "race");
   is(s.heard("U").flat(), [], "taking back an older invitation leaves the newer one");
-  pass(1000);
   await s.say(2, "y", 1, 1);
   is(s.heard("Y")[0], [["Y", 2, "Bertta", 1]], "which can still be answered");
   pass(30_000);
@@ -234,9 +233,49 @@ is(await last([{}, {}], "P", "p", "0", 0, ""), [], "so is one without a place");
   await invite(2);
   await s.say(1, "u", "race");
   is(s.heard("U"), [[], [], [["U", 1, "race"]], [["U", 1, "race"]]], "a race for everyone is taken back only from who got nothing newer");
-  pass(1000);
   await s.say(1, "u", "darts");
-  is(s.heard("U")[1], [["U", 1, "darts"]], "or taken back itself");
+  is(s.heard("U")[1], [["U", 1, "darts"]], "or taken back itself, in the same second");
+}
+
+for (const [why, meanwhile] of [
+  ["one that has left the screen", () => pass(30_000)],
+  ["one from a player who left", (s) => s.leave(1)],
+  ["one whose sender's number now belongs to somebody else", async (s) => (await s.leave(1), s.enter("page0009", "Eila"))],
+]) {
+  const s = await scene({}, {});
+  await s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  await s.drop(2);
+  await meanwhile(s);
+  s.heard();
+  await s.back(2);
+  is(s.heard("V")[1], [], `who lost the connection is not shown ${why}`);
+}
+
+{
+  const s = await scene({}, {}, {});
+  const invited = [["V", 1, "Aino", "race", 0, 0, "", "Come", 1]];
+  const race = () => s.say(1, "v", 2, "race", 0, 0, "", "Come", 1);
+  await race();
+  await s.drop(2);
+  pass(5000);
+  s.heard();
+  await s.back(2);
+  is(s.heard("V"), [[], invited, []], "who lost the connection is shown the invitation again");
+  await s.back(2);
+  is(s.heard("V"), [[], invited, []], "also when the old connection never closed");
+  await s.say(2, "y", 1, 1);
+  is(s.heard("Y")[0], [["Y", 2, "Bertta", 1]], "and their answer arrives");
+  await s.back(2);
+  is(s.heard("V").flat(), [], "an answered invitation does not come again");
+
+  pass(30_000);
+  await race();
+  await s.drop(2);
+  await s.say(1, "u", "race");
+  await s.back(2);
+  is(s.heard("V")[1], [], "nor one taken back meanwhile");
+  await s.say(2, "y", 1, 1);
+  is(s.heard("Y").flat(), [], "which can no longer be answered");
 }
 
 {

@@ -4,6 +4,7 @@ import { flagsOverride } from "./flagsOverride.ts";
 import { pagePolicy } from "./pagePolicy.ts";
 import { placeId, placeJson as place, root } from "./placeConfig.ts";
 import { placePack } from "./placePack.ts";
+import { releaseTag } from "./releaseTag.ts";
 
 const eager = eagerModules();
 const only = (re: RegExp) => (id: string) => eager.isEager(id) && re.test(id);
@@ -15,6 +16,7 @@ export default defineConfig({
     placePack(root, placeId),
     flagsOverride(),
     eager.plugin,
+    releaseTag(),
     pagePolicy(),
     { name: "place-title", transformIndexHtml: (html: string) => html.replace(/<title>[^<]*<\/title>/, `<title>${place.title}</title>`) },
   ],

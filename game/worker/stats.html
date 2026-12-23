@@ -47,6 +47,9 @@
   .err { color: #eb6263; padding: 0 16px; }
   .hidden { display: none !important; }
   .scroll { overflow-x: auto; }
+  table .msg { text-align: left; min-width: 220px; overflow-wrap: anywhere; }
+  td.at { font: 11px/1.4 ui-monospace, monospace; color: var(--text2); white-space: nowrap; }
+  .new { color: var(--warn); }
 </style>
 </head>
 <body>
@@ -73,12 +76,12 @@
     <section class="card"><h2>Sessions by hour of day · last 14 days</h2><div class="sub">Your local time</div><div id="c-hod"></div></section>
     <section class="card"><h2>Device · last 30 days</h2><div class="sub">Share of new sessions</div><div id="c-dev"></div></section>
     <section class="card"><h2>Graphics tier · last 30 days</h2><div class="sub">Share of new sessions (client setting or auto result)</div><div id="c-gfx"></div></section>
-    <section class="card"><h2>Client build · last 7 days</h2><div class="sub">Share of new sessions by build id</div><div id="c-ver"></div></section>
+    <section class="card wide"><h2>Releases · last 7 days</h2><div class="sub">Newest first, at most 20. A fault is something the player may notice; a caught one the game carried on from. Compare a new release with the ones before it.</div><div class="scroll" id="rels"></div></section>
     <section class="card"><h2>Rooms now</h2><div id="rooms"></div></section>
     <section class="card"><h2>Voice usage vs caps</h2><div id="voice"></div></section>
     <section class="card"><h2>Stats cost (free plan)</h2><div id="cost"></div></section>
     <section class="card wide"><h2>New players and returns</h2><div class="scroll" id="eng"></div></section>
-    <section class="card wide"><h2>Client errors, last 7 days</h2><div class="sub">Script errors, rejected promises, WebGL context loss and reload loops, grouped by hash of message and first stack frame</div><div class="scroll" id="errs"></div></section>
+    <section class="card wide"><h2>Client errors, last 7 days</h2><div class="sub">What the game reported, faults first, then what it caught and carried on from. To find the line, run in the game folder: node ../tools/where.mjs RELEASE WHERE</div><div class="scroll" id="errs"></div></section>
     <section class="card wide"><h2>Player feedback</h2><div class="sub">Anonymous, newest first, last 50 of 500 kept. Rating 1 to 5 and free text; no names or addresses are stored.</div><div class="scroll" id="fb"></div></section>
     <section class="card wide"><h2>Feature use and errors</h2><div class="sub">Server-seen events (relayed messages), counts</div><div class="scroll" id="feat"></div></section>
   </main>
@@ -221,6 +224,22 @@ function sumMaps(rows, key) {
   rows.forEach(function (r) { var s = r[key] || {}; Object.keys(s).forEach(function (k) { m[k] = (m[k] || 0) + s[k]; }); });
   return m;
 }
+var parts = function (v) { return (v.match(/\d+/g) || []).map(Number); };
+function newestFirst(a, b) {
+  var va = /^v\d/.test(a), vb = /^v\d/.test(b);
+  if (va !== vb) return va ? -1 : 1;
+  var x = parts(a), y = parts(b);
+  for (var i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (y[i] || 0) - (x[i] || 0);
+  return a < b ? -1 : 1;
+}
+function releases(visits, errors) {
+  var names = Object.keys(Object.assign({}, visits, errors)).sort(newestFirst).slice(0, 20);
+  if (!names.length) return '<p class="sub">No data yet.</p>';
+  return "<table><tr><th>Release</th><th>Visits</th><th>Faults</th><th>Faults per 100 visits</th><th>Caught</th></tr>" + names.map(function (n) {
+    var v = visits[n] || 0, e = errors[n] || { hard: 0, caught: 0 };
+    return "<tr><td>" + esc(n) + "</td><td>" + fmt(v) + "</td><td>" + fmt(e.hard) + "</td><td>" + (v ? fmt((100 * e.hard) / v) : "–") + "</td><td>" + fmt(e.caught) + "</td></tr>";
+  }).join("") + "</table>";
+}
 var dayTick = function (k, i, n) { var d = new Date(k + "T12:00:00"); return (n <= 31 ? i % 7 === 0 : d.getDate() === 1) ? d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) : ""; };
 var dur = function (s) { return s >= 3600 ? (s / 3600).toFixed(1) + " h" : Math.round(s / 60) + " min"; };
 var gb = function (b) { return (b / 1e9).toFixed(b < 1e10 ? 2 : 0) + " GB"; };
@@ -236,6 +255,7 @@ function render(j) {
     ["Unique players, 7 days", u ? "~" + fmt(u.d7) : "–"],
     ["Unique players, all time" + (u ? " (since " + u.since + ")" : ""), u ? "~" + fmt(u.all) : "–"],
     ["Online now", fmt(j.online || 0)],
+    ["Faults today", fmt(j.faultsToday || 0)],
     ["Peak today", fmt(today.pk || 0)],
     ["Sessions today", fmt(sess(today))],
     ["Avg session today", fin ? dur(today.sec / fin) : "–"],
@@ -255,7 +275,7 @@ function render(j) {
   bars($("c-hod"), hod.map(function (v, i) { return { label: i + ":00", value: v, tick: i % 3 === 0 ? String(i) : "", tip: i + ":00–" + (i + 1) + ":00 · " + fmt(v) + " sessions" }; }), { x: "hour of day", y: "sessions", thin: true });
   shares($("c-dev"), sumMaps(d30, "dev"));
   shares($("c-gfx"), sumMaps(d30, "gfx"));
-  shares($("c-ver"), sumMaps(d7, "ver"));
+  $("rels").innerHTML = releases(sumMaps(d7, "ver"), j.releaseErrors || {});
 
   $("rooms").innerHTML = (j.rooms && j.rooms.length)
     ? "<table><tr><th>Room</th><th>Players</th><th>Last report</th></tr>" + j.rooms.map(function (r) { return "<tr><td>" + esc(r.room) + "</td><td>" + fmt(r.on) + "</td><td>" + (r.ago < 90 ? r.ago + " s" : Math.round(r.ago / 60) + " min") + " ago</td></tr>"; }).join("") + "</table>"
@@ -288,10 +308,10 @@ function render(j) {
     var rows = ["ski", "lift", "inside", "drink", "drive", "crash", "min5", "min15"].map(function (s) { return "<tr><td>" + esc(label("s:" + s)) + "</td><td>" + fmt(m["s:" + s] || 0) + "</td><td>" + pc(m["s:" + s] || 0, nw) + "</td></tr>"; }).join("");
     return '<p class="sub">New browsers: <b style="color:var(--text)">' + fmt(nw) + "</b> · day-1 visits: " + fmt(m["v:d1"] || 0) + " (" + pc(m["v:d1"] || 0, nw) + " of new) · visits from returning browsers: " + pc(ret, all) + "</p><table><tr><th>First step (first day only)</th><th>Browsers</th><th>Of new</th></tr>" + rows + "</table>";
   };
-  var KIND = { error: "Error", reject: "Rejected promise", gl: "WebGL lost", loop: "Reload loop" };
+  var KIND = { error: "Error", reject: "Rejected promise", gl: "Graphics lost", loop: "Reload loop", start: "Never started", shader: "Broken shader", room: "No room", died: "Page died", caught: "Caught" };
   var top = function (m) { return Object.keys(m || {}).sort(function (a, b) { return m[b] - m[a]; }).map(function (k) { return esc(k) + " " + fmt(m[k]); }).join(", "); };
   $("errs").innerHTML = (j.errors && j.errors.length)
-    ? "<table><tr><th>Kind</th><th>Message</th><th>Today</th><th>7 days</th><th>Builds</th><th>Devices</th><th>Hash</th></tr>" + j.errors.map(function (e) { return "<tr><td>" + esc(KIND[e.k] || e.k) + "</td><td>" + esc(e.m || "") + "</td><td>" + fmt(e.today || 0) + "</td><td>" + fmt(e.n || 0) + "</td><td>" + top(e.b) + "</td><td>" + top(e.d) + "</td><td>" + esc(e.h) + "</td></tr>"; }).join("") + "</table>"
+    ? "<table><tr><th>Kind</th><th class=\"msg\">Message</th><th>First seen</th><th>Today</th><th>7 days</th><th>Releases</th><th>Devices</th><th>Where</th></tr>" + j.errors.map(function (e) { return "<tr><td>" + esc(KIND[e.k] || e.k) + "</td><td class=\"msg\">" + esc(e.m || "") + "</td><td>" + (e.first === today.day ? "<b class=\"new\">today</b>" : esc(e.first || "")) + "</td><td>" + fmt(e.today || 0) + "</td><td>" + fmt(e.n || 0) + "</td><td>" + top(e.b) + "</td><td>" + top(e.d) + "</td><td class=\"at\">" + (e.p ? esc(e.pb || "") + "<br>" + esc(e.p).replace(/&#60;/g, "<br>") : "–") + "</td></tr>"; }).join("") + "</table>"
     : '<p class="sub">No errors reported.</p>';
   $("fb").innerHTML = (j.feedback && j.feedback.length)
     ? "<table><tr><th>When</th><th>Rating</th><th>Feedback</th><th>Build</th></tr>" + j.feedback.map(function (f) { return "<tr><td>" + esc(new Date(f.t).toLocaleString()) + "</td><td>" + esc("★".repeat(f.r) + "☆".repeat(5 - f.r)) + "</td><td>" + esc(f.x || "") + "</td><td>" + esc(f.v || "") + "</td></tr>"; }).join("") + "</table>"

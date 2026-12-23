@@ -69,15 +69,13 @@ noisy() { echo 'a note' >&2; echo answer; }
 [ "$(cat "$tmp/err")" = 'a note' ]
 
 mkdir "$tmp/stopped"
-for signal in HUP:129 INT:130 TERM:143; do
-  status=0
-  # job control gives the script a process group of its own, so "kill 0" stops it and its subshells as Ctrl-C would
-  set -m
-  TMPDIR=$tmp/stopped sh -c '. "$1"; answer=$(github_retry ask kill -"$2" 0)' \
-    sh "$root/tools/gh-list.sh" "${signal%:*}" >/dev/null 2>&1 &
-  wait $! 2>/dev/null || status=$?
-  set +m
-  [ "$status" = "${signal#*:}" ] || { echo "FAIL ${signal%:*} ended with $status" >&2; exit 1; }
-  [ -z "$(ls -A "$tmp/stopped")" ] || { echo "FAIL ${signal%:*} left $(ls -A "$tmp/stopped")" >&2; exit 1; }
-done
+status=0
+# job control gives the script a process group of its own, so "kill 0" stops it and its subshells as Ctrl-C would.
+# TERM, since nohup and background jobs start a test with HUP or INT ignored.
+set -m
+TMPDIR=$tmp/stopped sh -c '. "$1"; answer=$(github_retry ask kill -TERM 0)' sh "$root/tools/gh-list.sh" >/dev/null 2>&1 &
+wait $! 2>/dev/null || status=$?
+set +m
+[ "$status" = 143 ] || { echo "FAIL TERM ended with $status" >&2; exit 1; }
+[ -z "$(ls -A "$tmp/stopped")" ] || { echo "FAIL TERM left $(ls -A "$tmp/stopped")" >&2; exit 1; }
 printf '%s\n' 'PASS github_retry tells an outage from a refusal, retries only the outage and names the failed call last'

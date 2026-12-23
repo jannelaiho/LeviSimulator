@@ -1,6 +1,7 @@
 import { keyText, withKeyLayout } from "./keyLayout";
 import { TOUCH } from "./device";
 import { helpCard } from "./helpCard";
+import { setShown } from "./shown";
 
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");
@@ -65,7 +66,8 @@ export class LoadingScreen {
     again.focus();
   }
   hide(): void {
-    this.o.remove();
+    this.o.classList.replace("show", "gone");
+    this.o.animate({ opacity: [1, 0] }, { duration: 350, fill: "forwards" }).onfinish = () => this.o.remove();
   }
 }
 
@@ -132,6 +134,6 @@ export class HelpScreen {
   }
   toggle(on = !this.isOpen): void {
     this.isOpen = on;
-    this.o.classList.toggle("show", on);
+    setShown(this.o, on);
   }
 }

@@ -1,4 +1,5 @@
 import { keyText, withKeyLayout } from "../ui/keyLayout";
+import { setShown } from "../ui/shown";
 import { defineFeature } from "../features/context";
 import { MENU } from "./names";
 
@@ -81,7 +82,7 @@ export default defineFeature("gameMenu", {
     function close(): void {
       if (!open) return;
       open = false;
-      root.classList.remove("show");
+      setShown(root, false);
       ctx.controls.enabled = true;
     }
     function show(): boolean {
@@ -89,7 +90,7 @@ export default defineFeature("gameMenu", {
       open = true;
       sel = 0;
       mark();
-      root.classList.add("show");
+      setShown(root, true);
       ctx.controls.enabled = false;
       // the mouse can still be captured when a menu opens by key
       ctx.controls.unlock();

@@ -6,6 +6,7 @@ import { clearSpot, type Spot } from "../ui/clearSpot";
 import { PlateBoxes } from "../ui/plateBoxes";
 import { mmToClock, weekdayName, type Happening } from "./schedule";
 import { onTouch } from "../ui/touchTexts";
+import { setShown } from "../ui/shown";
 
 const CSS = `
 .ev-panel{position:absolute;z-index:5;left:16px;top:150px;width:300px;max-height:56vh;overflow:auto;font:400 12.5px/1.35 var(--f-body);padding:10px 12px;display:none}
@@ -103,7 +104,7 @@ export class EventsUi {
 
   toggle(): void {
     this.open = !this.open;
-    this.panel.classList.toggle("show", this.open);
+    setShown(this.panel, this.open);
   }
 
   close(): boolean {

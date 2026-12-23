@@ -905,7 +905,7 @@ export class GunGlue {
     this.flash.material.rotation = Math.random() * Math.PI;
     this.flash.visible = true;
     this.flashT = 0.055;
-    this.puffs.spawn(at.x, at.z, 0.12, 0, 0, at.y);
+    this.puffs.smoke(at.x, at.y, at.z, 0.12);
   }
 
   place(x: number, z: number): string {

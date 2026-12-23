@@ -50,7 +50,7 @@ if ( wild ) {
   vec2 cell = floor( wp / 2.7 );
   // seen flat they would pile up into a grey band
   float near = ( 1.0 - smoothstep( 25.0, 60.0, dist ) ) * ( 1.0 - smoothstep( 0.03, 0.09, max( length( kpX ), length( kpY ) ) ) );
-  if ( near > 0.0 && rock < 0.0 && hsh( cell + 3.1 ) > 0.62 ) {
+  if ( near > 0.0 && rock < 0.0 && hsh( cell + 3.1 ) > 0.86 && yard < 0.08 ) {
     vec2 lie = normalize( vec2( -vWN.z, vWN.x ) + vec2( 0.032, 0.024 ) ), over = vec2( -lie.y, lie.x );
     vec2 p = wp - ( cell + 0.3 + 0.4 * vec2( hsh( cell ), hsh( cell + 7.7 ) ) ) * 2.7;
     float along = dot( p, lie ), across = dot( p, over ), len = 0.16 + 0.22 * hsh( cell + 1.9 );
@@ -72,7 +72,7 @@ if ( road < 0.5 && lake < 0.5 && ( run || rock < 0.0 ) ) {
   vec2 cell = floor( wp / 4.4 ), mid = ( cell + 0.36 + 0.28 * vec2( hsh( cell + 2.3 ), hsh( cell + 8.9 ) ) ) * 4.4;
   vec3 hill = hillAt( mid );
   float climb = length( hill.xy );
-  float share = clamp( ( climb - ( run ? 0.1 : 0.05 ) ) * 3.8, run ? 0.0 : 0.12, 0.88 ) * ( 1.0 - 0.45 * smoothstep( 40.0, 160.0, dist ) );
+  float share = clamp( ( climb - ( run ? 0.1 : 0.14 ) ) * 3.8, 0.0, 0.88 ) * ( 1.0 - 0.45 * smoothstep( 40.0, 160.0, dist ) );
   float ink = step( hsh( cell + 5.7 ), share ) * ( 1.0 - smoothstep( 0.05, 0.13, px ) ) * ( 1.0 - smoothstep( 110.0, 200.0, dist ) );
   if ( ink > 0.0 ) {
     vec2 down = hill.xy / max( climb, 1e-3 ), over = vec2( -down.y, down.x ), p = wp - mid;

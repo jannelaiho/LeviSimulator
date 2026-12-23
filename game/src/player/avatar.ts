@@ -1,3 +1,5 @@
+import { holdLoad, loadPose } from "./loadPose";
+import type { Load } from "../npc/loads";
 import { localFightPose } from "../combat/localPose";
 import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
@@ -70,6 +72,9 @@ export class Avatar {
   private fallKey = "";
   private fallT = 0;
   private prevDownT = 0;
+  private loadCode = 0;
+  /** A blow, a guard, a gun or a throw has the arms this frame: no pose of work may cover that. */
+  armsUsed = false;
   private lastYaw = 0;
   private airVy = 0;
   private wasGrounded = true;
@@ -103,6 +108,7 @@ export class Avatar {
     twist: 0,
     legYaw: 0,
     pitchAdj: 0,
+    load: null as Load | null,
   };
 
   constructor(features?: WorldFeatures) {
@@ -177,10 +183,18 @@ export class Avatar {
     this.tows.platter.visible = tow === "platter";
     if (mode !== "walk") gaitReset(this.gt);
     let rate = this.modePose(t, p, st, mode, liftType, drunk, fallen, slopePitch, dt, time);
+    this.loadCode = 0;
     const h = this.hold;
     rate = this.holdPose(t, p, mode, time, rate);
     const fr = this.fight;
-    if (fr && (mode === "walk" || mode === "ski") && !fallen) rate = this.fightPose(t, fr, time, rate);
+    this.armsUsed = fallen || !!h.gun || h.throwAt >= 0;
+    if (fr && (mode === "walk" || mode === "ski") && !fallen) {
+      const fought = localFightPose(t, fr, time);
+      if (fought != null) {
+        rate = fought;
+        this.armsUsed = true;
+      }
+    }
     if (fallen && this.fall) {
       const skis = mode === "crashed" ? (this.gearOff || !st.hasSkis || !p.fallWearingSkis || this.board ? 0 : 3) : t.skis === 1 ? 3 : t.skis;
       this.fall.apply(t, p.yaw, 1, time);
@@ -193,7 +207,10 @@ export class Avatar {
     if (!fallen && (mode === "walk" || mode === "ski")) rate = this.landingAndWobble(t, p, mode, time, rate);
     if (!fallen) {
       const tr = this.toss?.(t, mode);
-      if (tr != null) rate = tr;
+      if (tr != null) {
+        rate = tr;
+        this.armsUsed = true;
+      }
     }
     const em = this.emote?.(t, mode, time);
     if (em != null) rate = em;
@@ -205,6 +222,7 @@ export class Avatar {
       if (hr != null) rate = Math.max(rate, hr);
     }
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t);
+    if (em == null && !this.armsUsed && !p.pee) holdLoad(t, this.loadCode);
     const equipmentActive = this.equipmentT < 1;
     if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
       equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);
@@ -240,6 +258,8 @@ export class Avatar {
     this.chair.rotation.y = this.gondola.rotation.y = yaw;
     this.tows.tbar.rotation.y = this.tows.platter.rotation.y = p.yaw;
     this.chair.position.set(0, 0.0, 0);
+    this.batch.groundAt = mode === "drive" ? null : (this.heightAt ?? null);
+    this.batch.origin.copy(this.root.position);
     this.batch.begin();
     this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();
@@ -442,6 +462,7 @@ export class Avatar {
     if (h.busk > 0 && mode === "walk") {
       buskPose(t, time);
     }
+    if (h.load && mode === "walk" && !p.bench && !p.clm && !h.gun && !h.busk && h.throwAt < 0) this.loadCode = loadPose(t, h.load, this.look.bulk);
     return rate;
   }
 
@@ -524,16 +545,24 @@ export class Avatar {
     return true;
   }
 
+  get stepPhase(): number {
+    return this.gt.phase;
+  }
+
   private gait(p: PlayerState, dt: number): void {
     if (dt <= 0) return;
     // 120 / 144 Hz display the sim steps 0 or 1 times per frame, which made the stride phase stutter and feet slide
     const soft = Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5, p.wade ?? 0);
-    gaitTrack(this.gt, this.root.position.x, this.root.position.z, p.yaw, dt, soft, Number.isFinite(p.speed) ? p.speed + 0.5 : 0);
-  }
-
-  private fightPose(t: Pose, b: BrawlState, time: number, rate: number): number {
-    if (b.downT > 0) return rate;
-    return localFightPose(t, b, time) ?? rate;
+    gaitTrack(
+      this.gt,
+      this.root.position.x,
+      this.root.position.z,
+      p.yaw + this.turnLag,
+      dt,
+      soft,
+      Number.isFinite(p.speed) ? p.speed + 0.5 : 0,
+      this.root.position.y,
+    );
   }
 }
 

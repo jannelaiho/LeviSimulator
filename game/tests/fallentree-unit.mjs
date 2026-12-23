@@ -166,7 +166,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
 {
   const G = await import(`data:text/javascript;base64,${Buffer.from(glue.outputFiles[0].text).toString("base64")}`);
   const mk = (players = new Map()) => {
-    const rec = { fixed: [], sent: [], paid: [], said: 0, ok: true };
+    const rec = { fixed: [], sent: [], paid: [], moved: [], said: 0, ok: true };
     const scene = { add() {}, remove() {} };
     const tree = new G.FallenTree({
       scene,
@@ -177,6 +177,8 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
       send: (op, d) => (rec.sent.push([op, ...d]), rec.ok),
       say: () => rec.said++,
       pay: (e) => rec.paid.push(e),
+      move: (...to) => rec.moved.push(to),
+      free: () => true,
     });
     return { tree, rec };
   };
@@ -331,6 +333,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
       onFrame: (_when, f) => (frame = f),
       debug() {},
       onDispose() {},
+      avatar: { look: { scale: 1, bulk: 1 } },
     };
     const tree = G.feature.mount(ctx);
     new G.KnockNet(net);
@@ -424,9 +427,14 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   let clock = 0;
   performance.now = () => clock;
   const ours = { ...h, id: "620000:tree:0" };
+  const grip = (tree) => {
+    tree.o.move = (x, z) => Object.assign(s.player, { x, z });
+    tree.saw(s);
+  };
   const visit = (strokes) => {
     const v = mk();
     v.tree.update(1, ours, 610);
+    if (strokes) grip(v.tree);
     for (let i = 0; i < strokes; i++) {
       clock += STROKE * 1000;
       v.tree.saw(s);
@@ -434,9 +442,69 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     return v.tree.job.work;
   };
   ok(visit(5) === 5 && visit(3) === 8 && visit(0) === 8, "strokes add up over two reloads");
+  {
+    const walk = (x, z) => ({ interior: null, player: { mode: "walk", x, z } });
+    const me = walk(99, 48);
+    const friends = new Map();
+    const g = mk(friends);
+    g.tree.o.move = (x, z) => Object.assign(me.player, { x, z });
+    g.tree.update(1, h, 610, me);
+    clock += STROKE * 1500;
+    ok(g.tree.emote(me) === 0, "nobody saws before the first press");
+    g.tree.saw(me);
+    ok(g.tree.sawing(me) && g.tree.job.work === 0 && g.tree.job.jamLeft(clock / 1000) === 0, "the first press takes hold of the saw, and never jams it");
+    const mine = { ...me.player };
+    const first = g.tree.emote(me);
+    friends.set(7, { cur: { x: mine.x, z: mine.z } });
+    const you = walk(mine.x, mine.z);
+    const f = mk(friends);
+    f.tree.o.move = (x, z) => Object.assign(you.player, { x, z });
+    f.tree.update(1, h, 610, you);
+    f.tree.saw(you);
+    ok(Math.hypot(you.player.x - mine.x, you.player.z - mine.z) > 2 && f.tree.emote(you) !== first && f.tree.emote(you) > 0, "a friend gets the other end");
+    friends.set(8, { cur: { x: you.player.x, z: you.player.z } });
+    const third = walk(mine.x + 0.5, mine.z);
+    const x = mk(friends);
+    x.tree.o.move = () => ok(false, "a third player is not moved");
+    x.tree.update(1, h, 610, third);
+    clock = Math.ceil(clock / 1000 / STROKE) * STROKE * 1000;
+    x.tree.saw(third);
+    ok(x.tree.job.work === 1 && !x.tree.sawing(third), "with both ends taken a third player still counts, standing where they are");
+    {
+      const stuck = walk(99, 48);
+      const c = mk();
+      let steps = 0;
+      c.tree.o.free = () => false;
+      c.tree.o.move = () => steps++;
+      c.tree.update(1, h, 610, stuck);
+      const had = c.tree.job.work;
+      c.tree.saw(stuck);
+      ok(steps === 0 && c.tree.job.work === had + 1, "with a car parked over both ends the press counts where the player stands");
+      const shoved = mk();
+      shoved.tree.o.move = () => steps++;
+      shoved.tree.update(1, h, 610, stuck);
+      shoved.tree.saw(stuck);
+      clock += STROKE * 1000;
+      const held = shoved.tree.job.work;
+      shoved.tree.saw(stuck);
+      ok(steps === 1 && shoved.tree.job.work === held + 1, "somebody pushed off their end still saws with the next press");
+    }
+    {
+      const gone = mk(new Map([[7, { cur: { x: h.x, z: h.z, mode: "ski" } }]]));
+      gone.tree.update(1, h, 610, walk(300, 300));
+      ok(!gone.tree.othersSawing(), "a friend on skis moves no saw");
+    }
+    const before = clock;
+    clock += 60_000;
+    ok(!g.tree.sawing(me), "somebody who stops sawing lets go after a while");
+    clock = before;
+    me.player.x += 1;
+    ok(!g.tree.sawing(me) && g.tree.emote(me) === 0, "stepping away lets go");
+  }
   const other = { ...h, id: "3:tree:0", start: 700, end: 880 };
   const off = mk();
   off.tree.update(1, other, 710);
+  grip(off.tree);
   clock += STROKE * 1000;
   off.tree.saw(s);
   ok(off.tree.job.work === 1 && visit(0) === 8, "sawing the offline tree during a lost connection does not lose the saved strokes");

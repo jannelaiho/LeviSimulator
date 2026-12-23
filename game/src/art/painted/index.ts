@@ -167,6 +167,7 @@ export default {
     vehiclePart,
     parkedPart,
     sunLift: () => 0,
+    lampsByDay: () => ({ ground: 0.13, near: 0.2 }),
     groundNoiseAniso: (today) => Math.min(today, 2),
     flakeCount: () => (amount, most) => amount ** 0.7 * Math.min(16000, most),
     signLightWarmth: () => 0.88,

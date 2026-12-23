@@ -350,7 +350,7 @@ export function mountJoin(o: JoinOpts) {
     local: () => bus.riding ?? ev.local(),
     pinLight: (l) => o.world.pinLight?.(l),
   });
-  const api = {
+  return {
     bus,
     ev,
     view,
@@ -376,8 +376,6 @@ export function mountJoin(o: JoinOpts) {
       view.frame(dt, { x: pos.x, y: pos.y, z: pos.z, yaw, pose: a.pose ?? null, look: a.look ?? null });
     },
   };
-  (globalThis as { __join?: unknown }).__join = api;
-  return api;
 }
 export type JoinApi = ReturnType<typeof mountJoin>;
 export type { Command };

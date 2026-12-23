@@ -2044,6 +2044,7 @@ export class CharacterBatch {
       pose.underRoof,
       fist(pose, true),
       fist(pose, false),
+      m,
     );
     if (pose.badge) {
       loc(Xm, Tm, 0, 0, -0.012, 0, 0, 0, "XYZ");

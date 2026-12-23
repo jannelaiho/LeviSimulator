@@ -188,6 +188,7 @@ export class CloudSync {
       this.host.store.update(c.id, { cloud: { ...link, rev: 0, sum: "", full: "" } });
       return;
     }
+    const was = this.host.store.readSave(c.id);
     const now = await this.payload(c.id);
     if (!now) return;
     if (this.mine(link, head.v, now.sum)) return this.adoptHead(c, link, head.v);
@@ -195,10 +196,19 @@ export class CloudSync {
     const full = await this.call<GetReply>("GET", link.key, GET_TIMEOUT_MS);
     if (!full.ok || !full.v.data || c.cloud?.key !== link.key) return;
     try {
-      await this.apply(c, link.key, full.v, await unpackBody(full.v.data));
+      const d = await unpackBody(full.v.data);
+      if (await this.host.store.isPlayed(c.id)) return this.fork(c);
+      if (!this.untouched(c, link, was)) return;
+      await this.apply(c, link.key, full.v, d);
     } catch (e) {
       console.warn("[cloudsave] the backup could not be read", e);
     }
+  }
+
+  /** Another tab may have saved, backed up or split this character while this one waited. */
+  private untouched(c: CharMeta, link: CloudLink, save: string | null): boolean {
+    this.host.store.refresh();
+    return c.cloud?.key === link.key && c.cloud.rev === link.rev && this.host.store.readSave(c.id) === save;
   }
 
   private async apply(c: CharMeta, key: string, head: GetReply, d: Packed): Promise<void> {
@@ -221,9 +231,18 @@ export class CloudSync {
     if (!r.v.rev || !r.v.data) throw new Error("No backup found for that code. Check it for typos.");
     const d = await unpackBody(r.v.data);
     const store = this.host.store;
+    store.refresh();
     const have = store.list.find((c) => c.cloud?.key === key);
     if (have && this.busy.has(have.id)) throw new Error(`${have.name} is still being backed up. Try again in a moment.`);
+    let played = false;
     if (have?.cloud) {
+      if (have.cloud.rev > r.v.rev) {
+        // another tab backed up while the reply was on its way
+        store.setActive(have.id);
+        return have;
+      }
+      const link = have.cloud;
+      const was = store.readSave(have.id);
       const now = await this.payload(have.id);
       if (have.cloud.rev === r.v.rev || (now && this.mine(have.cloud, r.v, now.sum))) {
         if (have.cloud.rev !== r.v.rev) this.adoptHead(have, have.cloud, r.v);
@@ -231,14 +250,20 @@ export class CloudSync {
         return have;
       }
       // a trip that is being played would save itself over the newer one
-      if (now && now.sum === have.cloud.sum && have.id !== store.playing) {
+      played = await store.isPlayed(have.id);
+      if (now && now.sum === have.cloud.sum && !played) {
+        if (!this.untouched(have, link, was)) throw new Error(`${have.name} was just saved in another tab. Try again in a moment.`);
         await this.apply(have, key, r.v, d);
         store.setActive(have.id);
         return have;
       }
     }
-    store.refresh();
-    if (store.full) throw new Error("All character slots are taken. Delete one first.");
+    if (store.full)
+      throw new Error(
+        played
+          ? `${have?.name} is being played in another tab, so this trip needs a slot of its own, and all are taken.`
+          : "All character slots are taken. Delete one first.",
+      );
     if (have) {
       this.fork(have);
       void this.push(have);

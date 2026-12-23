@@ -85,6 +85,7 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # a
   fix it before the review. A thing that looks wrong on both sides is an older fault: file it.
 - Under about 1 %, scattered snowflakes, or a chair, a skier or a villager a step further on is no change of looks:
   the clocks of two builds can be a frame apart. More than that has a reason; find it.
+- A row that says it was taken some seconds apart compares two moments, not two looks: run the command again.
 - It exits 1 when a pair is missing. A commit from before 23 December 2026 lacks `L.setup.row` and `L.setup.chaser`, so `people` and `night` fail on it.
 - A new thing that no stop shows gets its own pair with `look.mjs --seed 1` as well. When a fault in looks slips through, move or add a stop
   (`STOPS`), and keep the whole run near two minutes.
@@ -179,7 +180,7 @@ differs is the change. The random numbers come from the seed and every frame is 
 ## Output
 
 One line of JSON per stop (per picture with several `--shot`): `stop`, `x`, `z`, `low`, `phone`, `cam` (the camera's real distance from the player
-in metres), `rig` (the distance asked for), `shot` (the path, with the `calls` and `triangles` of that picture) and, with `--perf`, `frames`, `medianMs`, `p90Ms`,
+in metres), `rig` (the distance asked for), `clock` (with `--seed`: the page's time in ms), `shot` (the path, with the `calls` and `triangles` of that picture) and, with `--perf`, `frames`, `medianMs`, `p90Ms`,
 `worstMs`, `calls` and `triangles` (medians per frame), `textures` and `geometries` (the renderer's counts).
 On stderr, a run that spends over a minute on one step says which step, and how much memory the browser holds. In the cloud a
 run stops with an `error` that names the step and the memory when under 1.5 GB is left on the machine, instead of hanging or crashing the page.

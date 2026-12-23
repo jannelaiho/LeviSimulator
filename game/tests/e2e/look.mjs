@@ -666,6 +666,7 @@ try {
         z: +target.z.toFixed(1),
         low: opt.low,
         phone: opt.phone,
+        ...(SEED === null ? {} : { clock: Math.round(await page.evaluate(() => performance.now())) }),
         ...taken?.line,
       };
     }

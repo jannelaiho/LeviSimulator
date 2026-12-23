@@ -116,6 +116,7 @@ export function installSeed(win, { seed, stepMs, date }) {
     // of its own: how much was drawn from Math.random before the skiers are made changes with the build
     skiers: seed >>> 0,
     realNow,
+    reseed,
     run,
     pause,
     // frames run only while the promise is pending

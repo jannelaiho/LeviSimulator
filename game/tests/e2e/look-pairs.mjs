@@ -21,6 +21,8 @@ const setup = (call) => ["--do", `Promise.resolve(L.setup.${call}).then((r)=>{if
 
 const AURORA = `(()=>{for(let d=0;d<30;d++)for(const h of L.events.rules.plan(d))if(h.kind==="aurora")return void (L.state.time=(h.start+h.end)/2);throw new Error("no northern lights in 30 days")})()`;
 
+// outfits and the like come from one row of random numbers: how many were drawn before must not decide them
+const RESEED = ["--do", "window.__seed.reseed()"];
 const ROW = [...go(-1351.2, -1651.2, 0.8), ...setup("row(5, 0.7)")];
 
 /** Each stop stands for something that changed unseen before. They are taken in this order, and each works without the others. */
@@ -29,7 +31,7 @@ export const STOPS = {
   street: ["--time", "12:00", ...go(-1345, -1645), ...setup("traffic(-1352, -1657, 2.4)"), "--cam", "-1349.5,205.2,-1651.5,-1358,205.8,-1660"],
   chairs: ["--time", "12:00", ...go(-100, 1280), "--cam", "-70,303,1262,-110,286,1290", "--crop", "240,190,240,135"],
   track: ["--time", "12:00", ...go(-2538, 158), "--cam", "-2540,201.5,156,-2547,197.4,153"],
-  night: ["--time", "21:00", ...ROW, ...setup("traffic(null)"), ...setup("chaser(4.9, 2.8)"), "--cam", "-1352.1,204.8,-1652.1,-1355,204.2,-1655"],
+  night: ["--time", "21:00", ...ROW, ...setup("traffic(null)"), ...RESEED, ...setup("chaser(4.9, 2.8)"), "--cam", "-1352.1,204.8,-1652.1,-1355,204.2,-1655"],
   sky: ["--time", "21:00", ...go(-1336, -1648), "--do", AURORA, "--do", "frames:120", "--cam", "-1336,206,-1648,-1336,205,-1680"],
   room: ["--time", "21:00", ...setup('interior("v12", "bar")'), "--cam", "2,1.9,4,-1,1.2,-3"],
 };
@@ -117,49 +119,59 @@ async function serve(root, name) {
   });
 }
 
-/** Takes the pictures of one build in one style. A stop that fails is left out and the rest still taken; returns why, by stop, and for each stop the failed one that its browser was started after. */
+/** Takes the pictures of one build in one style. A stop that fails is left out and the rest still taken; returns why, by stop, for each stop the failed one that its browser was started after, and the page's clock at each picture. */
 async function shoot(base, style, dir) {
   mkdirSync(dir, { recursive: true });
   for (const s of stops) rmSync(path.join(dir, `${s}.png`), { force: true });
   const failed = {};
   const since = {};
+  const clocks = {};
   let left = stops;
   while (left.length) {
-    const args = left.flatMap((s) => [...STOPS[s], "--shot", s]);
+    const args = left.flatMap((s) => [...RESEED, ...STOPS[s], "--shot", s]);
     const { status, text } = await run(
       process.execPath,
       ["tests/e2e/look.mjs", base, dir, "--style", style, "--seed", "1", "--size", SIZE, "--freeze", "--no-hud", "--settle", "30", "--at", "square", ...args],
       GAME,
     );
-    if (status === 0) return { failed, since };
+    for (const [, clock, shot] of text.matchAll(/"clock":(\d+),"shot":"([^"]+)"/g)) clocks[path.basename(shot, ".png")] = Number(clock);
+    if (status === 0) return { failed, since, clocks };
     const why = /"errors?":\s*(\[?".*)/.exec(text)?.[1] ?? text.slice(-500);
     const at = left.findIndex((s) => !existsSync(path.join(dir, `${s}.png`)));
     // every picture is there, so the page itself reported a fault such as a broken shader
-    if (at < 0) return { failed: { ...failed, page: why }, since };
+    if (at < 0) return { failed: { ...failed, page: why }, since, clocks };
     const failedStop = left[at];
     failed[failedStop] = why;
     left = left.slice(at + 1);
     for (const s of left) since[s] = failedStop;
   }
-  return { failed, since };
+  return { failed, since, clocks };
 }
 
 const data = (file) => `data:image/png;base64,${readFileSync(file).toString("base64")}`;
 const esc = (x) => String(x).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Before, after and what moved between them, one row a stop. */
+/** Before, after and what moved between them, one row a stop. Says whether a pair was taken at two different moments. */
 async function sheet(browser, style, faults) {
   const [width] = SIZE.split("x").map(Number);
   const page = await browser.newPage({ viewport: { width: width * 3 + 16, height: 400 } });
   const rows = [];
+  let apart = false;
   for (const s of stops) {
     const files = ["before", "after"].map((side) => path.join(folder(side), style, `${s}.png`));
     const [before, after] = files.map((f) => (existsSync(f) ? data(f) : null));
     const pair = before && after ? await page.evaluate(comparePictures, { before, after }) : null;
     const share = pair ? inWords(pair) : "no pair";
     if (!pair) unpaired++;
-    const apart = pair && faults.before.since[s] !== faults.after.since[s];
-    const says = apart ? `${share}, but one side was started again after a stop that failed, so people and clouds stand elsewhere` : share;
+    const restarted = pair && faults.before.since[s] !== faults.after.since[s];
+    const late = Math.abs(faults.before.clocks[s] - faults.after.clocks[s]) / 1000;
+    let says = share;
+    if (restarted) says += ", but one side was started again after a stop that failed, so people and clouds stand elsewhere";
+    // a frame or two is normal between two builds
+    else if (pair && !(late < 0.1)) {
+      says += `, but taken ${late.toFixed(1)} s apart, so what moves stands elsewhere: take them again`;
+      apart = true;
+    }
     console.log(`look-pairs: ${style} ${s}: ${says}`);
     const cell = (url, side) => (url ? `<img src="${url}">` : `<p class="none">no picture: ${esc(faults[side].failed[s] ?? "see the log")}</p>`);
     rows.push(`<h2>${s}: ${says}</h2><div>${cell(before, "before")}${cell(after, "after")}${pair ? `<img src="${pair.marked}">` : ""}</div>`);
@@ -171,6 +183,7 @@ async function sheet(browser, style, faults) {
   await page.screenshot({ path: file, type: "jpeg", quality: 88, fullPage: true });
   await page.close();
   console.log(`look-pairs: sheet ${file}`);
+  return { apart };
 }
 
 /** A commit, built from a tree of its own. */
@@ -201,16 +214,19 @@ try {
   for (const f of ["look-pairs.mjs", "look.mjs", "lib.mjs", "look-pictures.mjs", "helpers/pictureView.mjs", "helpers/seededPage.mjs"])
     tools.update(readFileSync(path.join(import.meta.dirname, f)));
   const key = `${commit} ${tools.digest("hex")}`;
-  const has = (style) => stops.every((s) => existsSync(path.join(folder("before"), style, `${s}.png`)));
-  const fresh = existsSync(noteFile) && readFileSync(noteFile, "utf8") === key;
+  let note = existsSync(noteFile) ? JSON.parse(readFileSync(noteFile, "utf8")) : {};
+  const fresh = note.key === key;
   if (!fresh) rmSync(path.join(out, "before"), { recursive: true, force: true });
-  const missing = styles.filter((s) => !has(s));
+  if (!fresh) note = { key, clocks: {} };
+  const slot = (style) => path.relative(out, path.join(folder("before"), style));
+  const missing = styles.filter((style) => !(note.clocks[slot(style)] && stops.every((s) => existsSync(path.join(folder("before"), style, `${s}.png`)))));
   const [after, before] = await Promise.all([
     newer ? serveCommit(newer, "after") : serve(GAME, "after"),
     missing.length ? serveCommit(commit, "before") : null,
   ]);
-  const faults = Object.fromEntries(styles.map((s) => [s, { before: { failed: {}, since: {} }, after: { failed: {}, since: {} } }]));
-  let keepBefore = true;
+  const faults = Object.fromEntries(
+    styles.map((s) => [s, { before: { failed: {}, since: {}, clocks: note.clocks[slot(s)] ?? {} }, after: { failed: {}, since: {}, clocks: {} } }]),
+  );
   const jobs = [...styles.map((s) => ["after", s, after]), ...missing.map((s) => ["before", s, before])];
   const worker = async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
@@ -221,13 +237,18 @@ try {
       const broken = Object.entries(faults[style][side].failed);
       for (const [stop, why] of broken) console.log(`look-pairs: ${side} ${style} ${stop} FAILED: ${why}`);
       if (broken.length) failed = true;
-      if (side === "before" && broken.length) keepBefore = false;
     }
   };
   await Promise.all(Array.from({ length: BROWSERS }, worker));
-  if (missing.length && keepBefore) writeFileSync(noteFile, key);
   const browser = await chromium.launch();
-  for (const style of styles) await sheet(browser, style, faults[style]);
+  for (const style of styles) {
+    const { apart } = await sheet(browser, style, faults[style]);
+    const { failed: broken, clocks } = faults[style].before;
+    // the next run takes a side again that may be the odd one out
+    if (apart || Object.keys(broken).length) delete note.clocks[slot(style)];
+    else note.clocks[slot(style)] = clocks;
+  }
+  writeFileSync(noteFile, JSON.stringify(note));
   await browser.close();
   if (unpaired) console.log(`look-pairs: ${unpaired} of ${styles.length * stops.length} pairs are missing`);
 } catch (e) {

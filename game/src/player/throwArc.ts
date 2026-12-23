@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { WeaponId } from "../combat/weapons";
 import type { World } from "../types";
 import { landingY, thrownIntoSide } from "../world/landing";
+import { aimDots, aimRing } from "./aimDots";
 import { LOOT_THROW_DRAG, LOOT_THROW_SPEED } from "../loot/defs";
 
 export const PROJ_G = 9.81;
@@ -36,13 +37,8 @@ export class ThrowArc {
     scene: THREE.Scene,
     private world: World,
   ) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false });
-    this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 6, 4), mat, DOTS);
-    this.dots.frustumCulled = false;
-    this.dots.renderOrder = 5;
-    const rm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 24).rotateX(-Math.PI / 2), rm);
-    this.ring.renderOrder = 5;
+    this.dots = aimDots(DOTS, 0.045);
+    this.ring = aimRing();
     this.group.add(this.dots, this.ring);
     this.group.visible = false;
     scene.add(this.group);

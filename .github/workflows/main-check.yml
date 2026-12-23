@@ -198,8 +198,8 @@ jobs:
             "[Run log]($RUN_URL) for $GITHUB_SHA" '' '## Spec' '' \
             '- **Goal:** `main` is checked and released again.' \
             '- Read in the log which job broke. If a test failed, fix `main`.' \
-            "- Else run the failed jobs again once downloads work: \`gh api -X POST repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/rerun-failed-jobs\`." \
-            '- This issue closes itself when a check of `main` has a result.')
+            "- Else run the failed jobs again once downloads work, unless a newer check of main is running or waiting: \`gh api -X POST repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/rerun-failed-jobs\`." \
+            '- This issue closes itself after the next whole check with a result. If running the failed jobs again released `main`, close it by hand.')
           open_issue() {
             gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
               --jq "[.[] | select((.body // \"\") | startswith(\"$marker\")) | .number][0] // empty"

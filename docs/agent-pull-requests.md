@@ -126,7 +126,7 @@ with its own data; run it again with `-f action=delete` to remove it. Its last j
   passed alone fail together (the `Check main` workflow files it and closes it). A red T0 with the same failure is not
   your branch's fault: fix that issue first, or wait for its fix and merge `main` in again.
 - "main was not released" means that `Check main` had no result three times in a row, mostly because downloads failed, or that the job that
-  reports its result or starts the release broke. The issue says what to do, and closes itself.
+  reports its result or starts the release broke. The issue says what to do and when it closes itself.
 - Code is reviewed by someone who did not write it, with the `review` skill, before it is merged. An authoring
   agent delegates to an independent review agent and never reviews its own work. Fix blocking findings and review
   the fix. A review counts only once it is posted with `tools/review-pr.sh post` (it must carry the lines

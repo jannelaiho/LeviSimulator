@@ -33,7 +33,9 @@ A branch rewritten since its last push (a rebase) is pushed with --force-with-le
 Nothing is pushed while a commit on the branch has an agent as author or committer, or carries a Co-authored-by or
   Claude-Session trailer or a "generated with" line; tools/agent-commits.sh fix rewrites them. Nothing is pushed either
   while a line the branch adds is a leftover conflict marker (<<<<<<<, ||||||| or >>>>>>>).
-After a push, one line names each open pull request that changes a source file this branch changes too (tools/shared-files.sh).
+After opening, or after a push of new commits of the branch's own, one line names each open pull request that changes a source
+  file this branch changes too (tools/shared-files.sh), and a warning names the reviewed ones that conflict with it and merge
+  first (tools/merge-order.sh). A change that can break an art style's shaders gets a reminder to compile them before the review.
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
 your GitHub login). Keep the body file outside the repository so the worktree stays clean. Only REST calls are
@@ -46,8 +48,9 @@ fail() {
   exit 2
 }
 
+tools=$(CDPATH= cd -- "$(dirname "$0")" && pwd -P)
 GH_LIST_WHO=open-pr
-. "$(dirname "$0")/gh-list.sh"
+. "$tools/gh-list.sh"
 
 warn() {
   printf 'open-pr: warning: %s\n' "$*" >&2
@@ -105,7 +108,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 [ "$confirm" = true ] || fail "pushing and opening a pull request requires --confirm"
-[ -n "$repo" ] || repo=$(sh "$(dirname "$0")/role.sh" --print-repo) ||
+[ -n "$repo" ] || repo=$(sh "$tools/role.sh" --print-repo) ||
   fail "the canonical repository could not be read (see above); pass --repo OWNER/REPO, or run this again if GitHub was down"
 case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
 case "$relation" in closes|related) ;; *) fail "--relation must be closes or related" ;; esac
@@ -161,7 +164,7 @@ git -C "$root" update-ref "refs/remotes/origin/$base" "$base_sha" 2>/dev/null ||
 # A cloud session that started outside the repository folder missed the SessionStart hook, so its identity is still
 # the agent's: set the person's now (the script changes nothing outside a cloud session).
 case "$(git -C "$root" config user.email 2>/dev/null || true)" in
-  ''|*@anthropic.com) sh "$(dirname "$0")/set-git-identity.sh" >&2 || true ;;
+  ''|*@anthropic.com) sh "$tools/set-git-identity.sh" >&2 || true ;;
 esac
 start_head=$(git -C "$root" rev-parse HEAD)
 if [ -n "$existing" ] && [ -n "$title$body_file" ] && [ "$merge_asked" = false ] &&
@@ -196,7 +199,7 @@ fi
 # An agent is never a commit's author or committer: a cloud session starts as Claude <noreply@anthropic.com>
 # until tools/set-git-identity.sh has run, and a rebase or amend recommits under whatever is configured.
 status=0
-agent_commits=$(sh "$(dirname "$0")/agent-commits.sh" check "$base_sha") || status=$?
+agent_commits=$(sh "$tools/agent-commits.sh" check "$base_sha") || status=$?
 if [ "$status" -eq 1 ] && [ -n "$agent_commits" ]; then
   printf '%s\n' "$agent_commits" >&2
   fail "nothing was pushed: these commits credit an agent. Run tools/agent-commits.sh fix $base_sha, then run this again"
@@ -306,8 +309,21 @@ else
     printf '%s\n' "$existing" | jq -r .html_url
   fi
 fi
-if [ "$base" = main ] && [ "$remote_sha" != "$(git rev-parse HEAD)" ]; then
-  sh "$(dirname "$0")/shared-files.sh" --repo "$repo" >&2 || warn "could not tell which open pull requests change the same files"
+if [ "$base" = main ] && { [ -z "$existing" ] || [ "$remote_sha" != "$start_head" ]; }; then
+  sh "$tools/shared-files.sh" --repo "$repo" >&2 || warn "could not tell which open pull requests change the same files"
+  status=0
+  sh "$tools/merge-order.sh" --repo "$repo" >&2 || status=$?
+  case "$status" in
+    0) ;;
+    3) warn "settle this before the review: npm run test:pr stops at it, and resolving the conflict later needs another review" ;;
+    *) warn "could not tell whether another pull request goes first" ;;
+  esac
+  if shaders=$(node "$tools/../game/tests/helpers/artShaders.mjs" "$root" "$base_sha"); then
+    [ -z "$shaders" ] ||
+      warn "$shaders can change an art style's shaders, which no unit test compiles: run node tests/e2e/art-shaders.mjs from game/ (about 45 seconds) before the review"
+  else
+    warn "could not tell whether the change can break an art style's shaders"
+  fi
 fi
 exit 0
 }

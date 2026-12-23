@@ -1,6 +1,6 @@
 import { keyCodeOf } from "../social/keyHint";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
-import { skisPillLabel, skisPillShown } from "./skisPill";
+import { skisPillLabel, skisPillShown, stowLabel } from "./skisPill";
 import { equipShown } from "../equip/slot";
 import { PromptHider } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
@@ -20,6 +20,7 @@ import { audio } from "../audio";
 import { runTimedHold } from "./holdLoop";
 import { pinchNotch } from "./pinch";
 import type { TouchCtx } from "./touchTypes";
+import type { Stow } from "../player/stow";
 export type { TouchCtx } from "./touchTypes";
 
 export interface PadKey {
@@ -318,6 +319,7 @@ export class TouchControls {
   private jumpBtn: HTMLDivElement;
   private fBtn: HTMLDivElement;
   private cBtn: HTMLDivElement;
+  private stowBtn: HTMLDivElement;
   private menuBtn: HTMLDivElement;
   private bailEntry: HTMLDivElement;
   private radioEntry: HTMLDivElement;
@@ -357,6 +359,7 @@ export class TouchControls {
       toTitle?: () => void;
       qIdle?: () => boolean;
       holdOnly?: (send: () => void) => boolean;
+      stow?: () => void;
     },
   ) {
     const st = document.createElement("style");
@@ -402,6 +405,7 @@ export class TouchControls {
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
     this.fBtn = this.button(this.act, "tc-f round sm", "", "KeyF", "hold");
     this.cBtn = this.button(this.act, "tc-c sm", "", "KeyC", "hold");
+    this.stowBtn = this.button(this.act, "tc-s round sm", "", STOW, "tap");
     this.gBtn = this.button(this.act, "tc-g round sm", "", "KeyG", "hold");
     setPicture(this.fBtn, "punch", "Punch");
     setPicture(this.gBtn, "aim", "Aim");
@@ -539,7 +543,9 @@ export class TouchControls {
       if (cKind === "skisOff") this.lastOff = this.cLabel;
       const skis = skisPillLabel(c.skisWorn ?? false, this.cLabel, this.lastOff);
       const eSame = !!cKind && !this.cHold && c.eKind === cKind;
-      show(this.cBtn, skisPillShown(c.mode, skis, cKind, eSame, mode));
+      const skisShown = skisPillShown(c.mode, skis, cKind, eSame, mode);
+      show(this.cBtn, skisShown);
+      this.setStow(c.stow ?? null, stowLabel(c.stow ?? null, this.cHold, skisShown, !!c.fighting, mode));
       // worn skis keep the button, and its last words, while they are too fast to take off
       const picture = cKind === "getUp" ? "getUp" : cKind === "skisOn" ? "skisOn" : "skisOff";
       if (skis) setPicture(this.cBtn, picture, skis);
@@ -626,6 +632,7 @@ export class TouchControls {
         return this.cancelConfirm();
       }
       if (kind === "hold") sendKey(code, false);
+      else if (code === STOW) e.type === "touchend" && this.o.stow?.();
       else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code);
       else this.wheel(code);
     };
@@ -799,6 +806,29 @@ export class TouchControls {
     this.eBtn.classList.toggle("xlong", len > 36);
     this.eReadAt = performance.now() + CAPTION_MS;
     this.eBtn.classList.remove("read");
+  }
+
+  private stowSig = "";
+  private stowReadAt = 0;
+  private stowRead = new Set<string>();
+  private setStow(what: Stow | null, label: string): void {
+    if (label && this.stowReadAt && performance.now() > this.stowReadAt) {
+      this.stowReadAt = 0;
+      this.stowRead.add(label);
+      this.stowBtn.classList.add("read");
+    }
+    if (label === this.stowSig) return;
+    this.stowSig = label;
+    show(this.stowBtn, !!label);
+    if (!label) return;
+    const name = label.charAt(0).toUpperCase() + label.slice(1);
+    if (this.stowBtn.ariaLabel !== name) {
+      setPicture(this.stowBtn, what === "skis" ? "stow" : "putDown", name);
+      div("cap", this.stowBtn).textContent = name;
+    }
+    const read = this.stowRead.has(label);
+    this.stowBtn.classList.toggle("read", read);
+    this.stowReadAt = read ? 0 : performance.now() + CAPTION_MS;
   }
 
   private hSig = "";
@@ -1233,6 +1263,7 @@ export class TouchControls {
 }
 
 const CAPTION_MS = 6000;
+const STOW = "stow";
 /** How far past its drawn edge the jump button takes a finger (its ::after in touchArc.ts). */
 const JUMP_REACH = 16;
 const LOOK = 2.4;

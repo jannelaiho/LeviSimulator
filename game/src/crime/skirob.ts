@@ -402,6 +402,8 @@ function wrapFence(fence: ContextAction): void {
   };
 }
 
+const ditchLabel = (s: SimState): string => (!TOUCH ? "" : carriedOf(s)?.kind === "board" ? "put snowboard down" : "put skis down");
+
 function wrapSkisHold(r: Rob, skisQ: ContextAction): void {
   let hold0 = skisQ.hold,
     holdLabel0 = skisQ.holdLabel;
@@ -409,7 +411,7 @@ function wrapSkisHold(r: Rob, skisQ: ContextAction): void {
   Object.defineProperty(skisQ, "hold", { configurable: true, get: () => (canDitch(r.getState()) ? hold : hold0), set: (v) => (hold0 = v) });
   Object.defineProperty(skisQ, "holdLabel", {
     configurable: true,
-    get: () => (canDitch(r.getState()) ? () => "" : holdLabel0),
+    get: () => (canDitch(r.getState()) ? ditchLabel : holdLabel0),
     set: (v) => (holdLabel0 = v),
   });
 }

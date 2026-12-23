@@ -11,6 +11,8 @@ const OFF = '<path d="M3.5 3.5l17 17"/>';
 export const BTN_ICON = {
   skisOn: svg(`${SMALL_SKI}<path d="M19.5 22v-7.5M16.5 17.5l3-3 3 3"/>`),
   skisOff: svg(`${SMALL_SKI}<path d="M19.5 14v7.5M16.5 18.5l3 3 3-3"/>`),
+  stow: svg('<path d="M15.5 9L19 1.8M19 10.5L22.5 3.5"/><rect x="3" y="8" width="14.5" height="14" rx="4"/><path d="M7 8V6.5a3.2 3.2 0 0 1 6.4 0V8M6.5 15H14v3.5H6.5z"/>'),
+  putDown: svg('<path d="M12 3v13M6.5 10.5L12 16l5.5-5.5M4 21h16"/>'),
   getUp: svg('<path d="M12 16V4M6.5 9.5L12 4l5.5 5.5M4 21h16"/>'),
   punch: svg(PUNCH),
   kick: svg('<path d="M8 3v9.5l-3 3V20h15v-1.5c0-2-1.5-3-3.5-3.5L13 13.5V3zM5 17h15"/>'),

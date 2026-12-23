@@ -14,6 +14,7 @@ import { TREE_QID, validTree } from "./proto";
 import { blockers, bonus, fee, REACH, sawPhase, trunkDistance, trunkEnds } from "./rules";
 import { artMaterial } from "../art/hooks";
 import { crownPieces, logGeometry, trunkGeometry } from "./model";
+import { worldShift } from "../net/worldClock";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -249,7 +250,8 @@ export class FallenTree {
 
   force(x: number, z: number, now: number): Happening {
     this.forced = {
-      id: `debug:tree:${Math.round(now)}`,
+      id: `debug:tree:${Math.round(now + worldShift())}`,
+      wofs: worldShift(),
       kind: "tree",
       icon: "🌲",
       title: "",

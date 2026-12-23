@@ -8,6 +8,10 @@ export { WORLD_EPOCH_MIN, worldMinutes } from "./worldMinutes";
 const MAX_BACK = 60;
 const SKY_TAU = 1.2;
 
+let shift = 0;
+/** Game minutes between this player's clock and the room's, in whole days: an event made by hand is named and seeded by it. */
+export const worldShift = (): number => shift;
+
 const wrap = (m: number, span: number) => ((m % span) + span) % span;
 
 export class WorldClock {
@@ -35,7 +39,7 @@ export class WorldClock {
       if (wanted && s === this.trip) return;
       this.trip = null;
       s.clockShared = false;
-      this.dayShift = 0;
+      this.dayShift = shift = 0;
       return;
     }
     let d = wrap(w, 1440) - wrap(s.time, 1440);
@@ -61,6 +65,7 @@ export class WorldClock {
     this.shared = true;
     this.trip = s;
     this.dayShift = Math.round((w - s.time) / 1440);
+    shift = this.dayShift * 1440;
   }
 
   skyHour(hour: number, dt: number): number {

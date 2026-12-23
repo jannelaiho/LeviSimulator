@@ -5,7 +5,8 @@ import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { idlePose, stridePhase, walkPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
-import { bustle, dancePose, sitPose } from "../interiors/life";
+import { dancePose, SILENT_BPM } from "../interiors/dance";
+import { bustle, sitPose } from "../interiors/life";
 import { gigOn } from "../../../places/levi/content/interiors/band";
 import type { InteriorLayout } from "../interiors/layout";
 import type { RemoteLike } from "../interiors";
@@ -515,7 +516,7 @@ void main() {
         const dance = (w.kind === "club" && (nightlife || occ > 0.5)) || (w.kind === "bar" && nightlife && sl.th < 0.45);
         if (dance) sit = false;
         if (sit) sitPose(p, t, sl.seed, w.kind === "bar" ? 0.76 : 0.46, true);
-        else if (dance) dancePose(p, t, sl.seed, Math.floor(sl.seed) % 3, 0);
+        else if (dance) dancePose(p, (t * SILENT_BPM) / 60, sl.seed, Math.floor(sl.seed) % 3);
         else idlePose(p, t, sl.th < occ * 0.4 ? 1 : 0, sl.seed);
         const s = sl.s + (sit ? 0 : Math.sin(t * 0.07 + sl.seed) * 0.25);
         const x = w.ax + w.ux * s - w.nx * sl.d,
@@ -551,7 +552,7 @@ void main() {
         const dep = Math.max(0.5, Math.min(w.depth - 0.4, 0.5 + (front - c.z) * 0.12));
         const p = rp.pose;
         const seated = (c.flags & NF.seated) !== 0;
-        if (c.flags & NF.dance) dancePose(p, t, r.id * 0.37, Math.floor(t / 3) % 3, 0);
+        if (c.flags & NF.dance) dancePose(p, (t * SILENT_BPM) / 60, r.id * 0.37, Math.floor(t / 3) % 3);
         else if (seated) sitPose(p, t, r.id, 0.46, (c.flags & NF.cup) !== 0);
         else if (c.speed > 0.25) {
           rp.phase = (rp.phase + stridePhase(fdt * c.speed, c.speed)) % (Math.PI * 200);

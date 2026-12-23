@@ -1,0 +1,138 @@
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { bundleWorld, buildWorld } from "./helpers/world.mjs";
+
+installBrowserStubs();
+const M = await bundleWorld(`
+export { crimeSpots } from "./src/player/crimeSpots.ts";
+export { liftEntrySpot } from "./src/world/spots.ts";
+export { MARKET_R } from "./src/world/marketArea.ts";
+export { distToWalkway, walkways, walkwayLines, WALKWAY_HALF_W } from "./src/world/walkways.ts";
+export { treesShown } from "./src/season/mount.ts";
+export { signSpot, signViewLast, showSites } from "./src/season/newYear.ts";
+export { thinPoles } from "./src/world/thinSolids.ts";
+export { findPitch } from "./src/minigames/molkkyPitch.ts";
+export { pitchGround } from "./src/minigames/molkkyGround.ts";
+`);
+const { f, q, props, places, season, world, keepClear } = buildWorld(M);
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const nearest = (p, list) => Math.min(...list.map((o) => far(p, o)));
+const atSquare = (p) => far(p, places.square) < 32;
+
+const TREE_R = 1.3;
+const STALL_R = 1.7;
+const SCULPTURE_R = 2.6;
+const { trees, stalls, stand } = season;
+const near = trees.filter(atSquare);
+ok(near.length >= 3 && near.length <= 6, `a few trees frame the market (${near.length})`);
+ok(
+  near.every((t) => far(t, places.santa) > 6 + TREE_R),
+  "no tree in Santa's sleigh or its reindeer",
+);
+ok(stalls.length >= 5, `the market has its stalls (${stalls.length})`);
+ok(places.sculptures.length >= 3, `the sculptures stand (${places.sculptures.length})`);
+ok(
+  places.sculptures.every(([x, z]) => !q.collide(new M.WorldVector3(x, 0, z), 3.4)),
+  "no sculpture stands in the ice bar or against anything else",
+);
+const torch = places.torch.path;
+const [top, base] = [torch.at(0), places.torch.base];
+const up = world.heightAt(top[0], top[1]) > world.heightAt(base[0], base[1]);
+const SIGN = M.signSpot(
+  places.square,
+  M.showSites(places.square, (along) => torch.at(torch.total * (up ? along : 1 - along))),
+);
+for (const [when, xmas] of [
+  ["advent", 0.75],
+  ["Christmas", 1],
+  ["New Year", 0.6],
+]) {
+  const drawn = M.signViewLast(trees, places.square, SIGN).slice(0, M.treesShown(trees.length, xmas)).filter(atSquare).length;
+  ok(drawn >= (xmas === 0.6 ? 2 : near.length), `the trees frame the market in ${when} (${drawn})`);
+}
+ok(M.treesShown(trees.length, 0) === 0, "no Christmas trees out of season");
+for (const [name, list, r] of [
+  ["tree", trees, TREE_R],
+  ["stall", stalls, STALL_R],
+])
+  ok(
+    list.every((p) => nearest(p, places.sculptures) > SCULPTURE_R + r),
+    `no ${name} touches a sculpture`,
+  );
+ok(
+  near.every((t) => nearest(t, [...stalls, stand]) > STALL_R + TREE_R),
+  "no tree touches a stall",
+);
+ok(
+  trees.every(([x, z]) => !q.collide(new M.WorldVector3(x, 0, z), TREE_R + 0.5)),
+  "no tree stands against a lamp, a wall or a car",
+);
+
+const cars = props.takeables().filter((t) => ["car", "van", "pickup", "mound"].includes(t.kind) && far([t.x, t.z], places.square) < M.MARKET_R);
+ok(cars.length === 0, `no car is parked in the market${cars.length ? `: ids ${cars.map((c) => c.id).join(", ")}` : ""}`);
+ok(!props.parkingBays.some((b) => far([b.x, b.z], places.square) < M.MARKET_R), "no parking bay is drawn in the market");
+
+const ways = M.walkways(f);
+const clearOfWays = ([x, z], r) => M.distToWalkway(ways, x, z) > M.WALKWAY_HALF_W + r;
+ok(ways.length === 3, "the walkway runs along the shops and on to both lifts");
+ok(
+  [...trees, ...stalls, ...places.sculptures, stand].every((p) => clearOfWays(p, 1.3)),
+  "no tree, stall or sculpture on the walkway",
+);
+const blocked = [];
+for (const line of ways)
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]];
+    const n = Math.ceil(far(a, b));
+    for (let k = 0; k <= n; k++) {
+      const x = a[0] + ((b[0] - a[0]) * k) / n,
+        z = a[1] + ((b[1] - a[1]) * k) / n;
+      if (q.obstacleNear(x, z, 1) || q.nearBuilding(x, z, 1)) blocked.push([x.toFixed(1), z.toFixed(1)]);
+    }
+  }
+const posts = props.knockables().map((k) => [k.x, k.z]);
+for (let i = 0; i + 2 < M.thinPoles.length; i += 3) posts.push([M.thinPoles[i], M.thinPoles[i + 1]]);
+const onWay = posts.filter((p) => !clearOfWays(p, 0));
+ok(onWay.length === 0, `no post or sign on the walkway ${onWay.map((p) => p.map((n) => n.toFixed(1))).join(" ")}`);
+const own = f.roads.findIndex((r) => r.id === "r27702751");
+ok(
+  props.walkwayLanterns.length >= 10 && props.walkwayLanterns.every(([x, z]) => (q.nearestRoad(x, z, own)?.edge ?? 1) > 0.5),
+  `the lanterns stand beside the walkway, never on a street or another path (${props.walkwayLanterns.length})`,
+);
+ok(blocked.length === 0, `nothing solid on the walkway ${blocked.join(" ")}`);
+ok(
+  M.walkwayLines.slice(0, 2).every((line) => nearest(line[0], ways[0].concat(M.walkwayLines[0])) < 0.1),
+  "each part starts where another ends",
+);
+const queues = f.lifts.filter((l) => l.type === "gondola" || l.type === "chair_lift").map((l) => M.liftEntrySpot(l));
+for (const line of M.walkwayLines) {
+  const d = nearest(
+    line.at(-1),
+    queues.map((s) => [s.x, s.z]),
+  );
+  ok(d < 18, `a walkway ends at a lift's queue (${d.toFixed(1)} m)`);
+}
+
+const jobs = M.crimeSpots(world).driveways;
+ok(jobs.length >= 10, `there is snow to shovel (${jobs.length})`);
+ok(
+  jobs.every((d) => !keepClear.hit(d.x, d.z, 1.7) && !q.isOnRoad(d.x, d.z) && clearOfWays([d.x, d.z], 1.7)),
+  "no heap to shovel in front of a door, on a road or on the walkway",
+);
+
+const { crowd, door } = places.karaoke;
+ok(
+  !q.isOnRoad(...crowd) && f.venues.every((v) => far(crowd, v.door) > 5) && far(crowd, door) < 11,
+  "the karaoke crowd stands beside the bar, off every doorway and the lane",
+);
+ok(nearest(crowd, trees) > 3.5, "no tree in the karaoke crowd");
+
+const pitch = M.findPitch(M.pitchGround(world, false), ...places.square);
+ok(pitch && far([pitch.x, pitch.z], places.square) > M.MARKET_R, "the mölkky pitch stays out of the market");
+
+process.exit(bad ? 1 : 0);

@@ -57,6 +57,10 @@ import { LOW_END } from "../ui/device";
 import { addThinPole, thinPoles } from "./thinSolids";
 import { addSeat } from "./seats";
 import { dressOpenYards, type YardKit } from "./openYards/dress";
+import { lanternLiteProto } from "./openYards/protos";
+import { inMarket } from "./marketArea";
+import { yardProtoKit } from "./yards";
+import { distToWalkway, isWalkwayRoad, WALKWAY_HALF_W, WALKWAY_SIGN, walkways } from "./walkways";
 import { registerHeat } from "./heat";
 import { xcNet } from "../sim/xcTrack";
 import { onTowLine } from "./liftShapes";
@@ -87,6 +91,7 @@ const METAL = C("#3a3f46");
 const STEEL = C("#9aa1a8");
 const BLACK = C("#16181b");
 
+const WALKWAY_LANTERN_M = 7;
 const CAR_COLORS = [
   "#ececec",
   "#f2f2ee",
@@ -952,7 +957,53 @@ export class Props {
     this.placeFellSkiRacks();
     for (const settle of this.afterDressing) settle();
     this.afterDressing.length = 0;
+    this.clearMarketBays();
+    this.lightWalkways();
     this.build(g);
+  }
+
+  private clearMarketBays(): void {
+    const kept = this.parkingBays.filter((b) => !inMarket(this.square, b.x, b.z));
+    this.parkingBays.length = 0;
+    this.parkingBays.push(...kept);
+  }
+
+  readonly walkwayLanterns: [number, number][] = [];
+  /** Nothing here gets an id of its own, so it comes after everything that is numbered. */
+  private lightWalkways(): void {
+    const all = walkways(this.f);
+    const own = this.f.roads.findIndex((r) => isWalkwayRoad(r.id));
+    const kit = this.yardKit(true);
+    const stand = lanternLiteProto(),
+      glow = yardProtoKit.snowLanternGlow();
+    for (const line of all)
+      for (const side of [-1, 1])
+        walkPolyline(line, WALKWAY_LANTERN_M, 3, (x, z, dx, dz) => {
+          const off = side * (WALKWAY_HALF_W + 1.2);
+          const px = x - dz * off,
+            pz = z + dx * off;
+          if (this.q.obstacleNear(px, pz, 0.7) || this.q.nearBuilding(px, pz, 0.7) || this.keep.hit(px, pz, 0.3)) return;
+          if (distToWalkway(all, px, pz) < WALKWAY_HALF_W + 0.6 || (this.q.nearestRoad(px, pz, own)?.edge ?? 1) < 0.6) return;
+          this.walkwayLanterns.push([px, pz]);
+          kit.put(stand, px, pz, 0);
+          kit.put(glow, px, pz, 0, { layer: "candle" });
+          this.glow.add(px, pz, 2.2, 0.3, { ownPower: true });
+          this.count("walkwayLanterns");
+        });
+    const [start] = all;
+    if (!start) return;
+    const [tx, tz] = start[start.length - 1];
+    let placed = false;
+    walkPolyline(start, 4, 10, (x, z, dx, dz) => {
+      const px = x + dz * (WALKWAY_HALF_W + 2.2),
+        pz = z - dx * (WALKWAY_HALF_W + 2.2);
+      if (placed || !this.free(px, pz, 0.4, 0.4)) return;
+      placed = true;
+      this.put(P.pole(3.0, 0.045), px, pz, 0);
+      thinPoles.push(px, pz, 0.05);
+      this.fingerBoard(WALKWAY_SIGN, false, px, pz, this.y(px, pz) + 2.75, px + tx - x, pz + tz - z);
+      this.count("walkwaySigns");
+    });
   }
 
   private yardKit(dressing = false): YardKit {
@@ -2261,7 +2312,7 @@ export class Props {
     const nearHotel = (x: number, z: number) => hotels.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 70 * 70);
     const nearHub = (x: number, z: number) => hubs.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 75 * 75);
     const post = heaterPostProto();
-    const moved: { car: ParkedCar; bay: Bay; id: number; onLane: boolean }[] = [];
+    const moved: { car: ParkedCar; bay: Bay; id: number; onLane: boolean; market: boolean }[] = [];
     const spare: Bay[] = [];
     const parked: number[] = [];
     const fits = (x: number, z: number, yaw: number): boolean => {
@@ -2360,18 +2411,20 @@ export class Props {
               const yawJitter = (r() - 0.5) * 0.12;
               car = { kind, pc, yawJitter, cable: r() < 0.45 };
             }
-            if (onLane || this.carBlocksDoor(car, bay)) {
+            const blocks = onLane || this.carBlocksDoor(car, bay);
+            const market = !blocks && inMarket(this.square, cx, cz);
+            if (blocks || market) {
               const id = this.takeRecs.length;
               this.takeRecs.length = id + 1;
-              moved.push({ car, bay, id, onLane });
+              moved.push({ car, bay, id, onLane, market });
             } else this.parkCar(car, bay, -1, true);
-          } else if (!onLane && !this.keep.hitBox(cx, cz, yaw, SPARE_HW, SPARE_HL)) spare.push(bay);
+          } else if (!onLane && !this.keep.hitBox(cx, cz, yaw, SPARE_HW, SPARE_HL) && !inMarket(this.square, cx, cz)) spare.push(bay);
           this.occ.add(cx, cz, 1.5);
         });
       }
     });
     const used = new Set<Bay>();
-    for (const m of moved) {
+    for (const m of [...moved.filter((c) => !c.market), ...moved.filter((c) => c.market)]) {
       let best: Bay | null = null,
         bd = Infinity;
       for (const b of spare) {
@@ -2387,13 +2440,14 @@ export class Props {
         parked.push(best.cx, best.cz, Math.atan2(best.nx, best.nz));
       }
       this.parkCar(m.car, best ?? m.bay, m.id, !best);
-      if (best && m.onLane) {
+      if (m.market) this.avoid.splice(-3, 3, m.bay.cx, m.bay.cz, 3);
+      if (best && (m.onLane || m.market)) {
         const box = this.q.obstacleCount - 1;
         const { x, z } = this.q.obstacleAt(box)!;
         this.q.moveObstacle(box, m.bay.cx, m.bay.cz);
         this.afterDressing.push(() => this.q.moveObstacle(box, x, z));
       }
-      this.count("carsMovedFromDoors");
+      this.count(m.market ? "carsMovedFromMarket" : "carsMovedFromDoors");
     }
   }
 

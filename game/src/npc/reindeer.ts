@@ -27,6 +27,11 @@ const FALL = { time: 0, seed: 0, flail: 0, head: 0, foldF: 0, foldH: 0, slack: f
 const TAU = Math.PI * 2;
 const HERDS = 4;
 const HERDER = 4;
+const ASIDE_V = 4;
+const ASIDE_KEEP_S = 0.4;
+const ASIDE_WAIT_S = 2;
+const ASIDE_WAIT_M = 5;
+const ASIDE_STUCK_S = 0.8;
 const CALL_MAX_M = 550;
 const CALL_FAR_M = 512;
 const CALL_CHECK_S = 0.25;
@@ -53,6 +58,11 @@ interface Deer extends Body {
   dead?: boolean;
   ridden?: boolean;
   spookT?: number;
+  asideT?: number;
+  asideStuck?: number;
+  asideWait?: number;
+  asideX?: number;
+  asideZ?: number;
 }
 
 export interface MountableDeer {
@@ -240,6 +250,7 @@ export class Reindeer {
       d.active = true;
       d.dead = false;
       d.spookT = 0;
+      d.asideT = d.asideWait = 0;
       d.herd = herd;
       d.x = cx + r.range(-7, 7);
       d.z = cz + r.range(-7, 7);
@@ -508,7 +519,10 @@ export class Reindeer {
       d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 4);
       d.t = 2;
     }
+    if (d.asideWait! > 0) this.stepAside(d, dt);
     if (!d.walking) d.v = Math.max(0, d.v - dt);
+    const x0 = d.x,
+      z0 = d.z;
     if (d.v > 0.01 && animalMove(this.world, d, -Math.sin(d.yaw) * d.v * dt, -Math.cos(d.yaw) * d.v * dt, 0.5 * d.scale, null, dt)) {
       const s = Math.sin(d.yaw) * NAV.nz - Math.cos(d.yaw) * NAV.nx >= 0 ? 1 : -1;
       d.yaw += angDiff(d.yaw, Math.atan2(NAV.nz * s, -NAV.nx * s)) * Math.min(1, dt * 3);
@@ -523,10 +537,30 @@ export class Reindeer {
         this.herdZ[d.herd] = WALL.z;
       }
     }
+    if (d.asideT! > 0) d.asideStuck = (d.x - x0) * d.asideX! + (d.z - z0) * d.asideZ! < 0.2 * d.v * dt ? d.asideStuck! + dt : 0;
     d.y = this.world.heightAt(d.x, d.z);
     d.phase += strideHz(d.v) * TAU * dt;
     d.graze += ((d.walking ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);
     c.bodies.push(d);
+  }
+
+  /** Runs off the strip it was sent from, then stands beside it until the bus has passed. */
+  private stepAside(d: Deer, dt: number): void {
+    d.asideWait! -= dt;
+    d.asideT! -= dt;
+    d.t = 1;
+    d.walking = d.asideT! > 0;
+    if (!d.walking) {
+      d.v = 0;
+      return;
+    }
+    if (d.asideStuck! > ASIDE_STUCK_S) {
+      d.asideStuck = 0;
+      d.asideX = -d.asideX!;
+      d.asideZ = -d.asideZ!;
+    }
+    d.v = ASIDE_V;
+    d.yaw += angDiff(d.yaw, Math.atan2(-d.asideX!, -d.asideZ!)) * Math.min(1, dt * 8);
   }
 
   owns(b: object): boolean {
@@ -679,6 +713,7 @@ export class Reindeer {
     d.crash = null;
     d.fight = null;
     d.spookT = spook;
+    d.asideT = d.asideWait = 0;
     if (!Number.isFinite(this.herdX[d.herd]) || !Number.isFinite(this.herdZ[d.herd])) {
       this.herdX[d.herd] = x;
       this.herdZ[d.herd] = z;
@@ -700,6 +735,37 @@ export class Reindeer {
     d.ridden = true;
     this.release(d, x, z, yaw, 0, spook);
     return true;
+  }
+
+  anyNear(x: number, z: number, r: number): boolean {
+    for (const d of this.deer) if (d.active && dist2(d.x - x, d.z - z) < r) return true;
+    return false;
+  }
+
+  /** Sends reindeer off a strip that runs `length` m from x, z along the unit vector fx, fz. True when one has only now noticed. */
+  makeWay(x: number, z: number, fx: number, fz: number, length: number, half: number): boolean {
+    let noticed = false;
+    for (const d of this.deer) {
+      if (!d.active || d.crash || d.fight || d.dead) continue;
+      const dx = d.x - x,
+        dz = d.z - z;
+      const along = dx * fx + dz * fz;
+      if (along < 0 || along > length) continue;
+      const out = dz * fx - dx * fz;
+      if (Math.abs(out) > half) {
+        if (d.asideWait! > 0 && Math.abs(out) < half + ASIDE_WAIT_M) d.asideWait = ASIDE_WAIT_S;
+        continue;
+      }
+      if (!(d.asideT! > 0)) {
+        if (!(d.asideWait! > 0)) noticed = true;
+        d.asideStuck = 0;
+        d.asideX = out < 0 ? fz : -fz;
+        d.asideZ = out < 0 ? -fx : fx;
+      }
+      d.asideT = ASIDE_KEEP_S;
+      d.asideWait = ASIDE_WAIT_S;
+    }
+    return noticed;
   }
 
   spook(ref: object, secs: number): void {

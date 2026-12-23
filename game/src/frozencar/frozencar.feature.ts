@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ease } from "../comfort/timing";
 import { defineFeature } from "../features/context";
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
@@ -87,7 +88,7 @@ export class FrozenCar {
       label: (s) => {
         if (!this.near(s)) return null;
         if (!this.cables(s)) return PUSH_LABEL[Math.min(this.pushes, PUSHES - 1)];
-        return this.clamps < CLAMPS.length ? CLAMPS[this.clamps] : GAUGE[gaugeCell(this.clock)];
+        return this.clamps < CLAMPS.length ? CLAMPS[this.clamps] : GAUGE[gaugeCell(this.clock / ease())];
       },
       run: (s) => this.help(s),
       aim: (s) => (this.car && this.near(s) ? aimAt(s.player.x, s.player.z, s.player.yaw, this.car.x, this.car.z) : 0),
@@ -144,7 +145,7 @@ export class FrozenCar {
   }
 
   private clampLast(s: SimState, c: StallCar): boolean {
-    const hit = clampAt(gaugeCell(this.clock));
+    const hit = clampAt(gaugeCell(this.clock / ease()));
     if (hit === "bolt") return true;
     if (hit === "slip") {
       this.sound("scrape", c, 0.4, 1.3);

@@ -30,7 +30,6 @@ src/avanto/dare.ts exports: CUE_STEPS
 src/avanto/dare.ts exports: RIVALS
 src/avanto/dare.ts exports: RIVAL_MIN
 src/avanto/dare.ts exports: RIVAL_SPAN
-src/avanto/dare.ts exports: WINDOW
 src/avanto/dare.ts exports: breathPeriod
 src/avanto/dare.ts exports: coldRate
 src/avanto/dare.ts exports: cueFill

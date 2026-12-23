@@ -4,6 +4,8 @@ import type { World } from "../types";
 import { fellY } from "../world/fell";
 import { weather } from "../render/weather";
 import { wx as air } from "../weather/state";
+import { season as seasonNow } from "../season";
+import { marketNews, marketStands } from "../season/market";
 import { wantedOf } from "../sim/wanted";
 import { mmToClock, auroraForecast, type Happening } from "../events/schedule";
 import { COMPANY, COMPANY_SLOGAN, TOURS, hoursText } from "../../../places/levi/content/tours/defs";
@@ -228,6 +230,7 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
     closingIn: wx?.closingInMin ?? null,
     liftHold: !!w.events?.liftHold?.(s),
     season: wx?.season.id === "xmas" || wx?.season.id === "nye" ? wx.season.id : season,
+    market: marketStands(seasonNow()) ? marketNews(seasonNow(), hour) : "",
     lifts: lifts.length ? [...new Set(lifts)] : ["Gondoli 2000", "Levi Six"],
     events,
     surprises: surpriseNews([...yesterday, ...plan], now, doneEncounters),

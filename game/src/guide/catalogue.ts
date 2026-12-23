@@ -159,6 +159,8 @@ const tour = (id: TourId, icon: string, pitch: string): GuideEntry =>
         tip: (c, d) => `${TOURS[id].name} runs until ${String(TOURS[id].to).padStart(2, "0")}:00. The base is ${d}.`,
       };
 
+const exceptChristmasEve = (when: string): string => (season().christmasEve ? "Not on Christmas Eve" : when);
+
 export const ENTRIES: GuideEntry[] = [
   {
     id: "ski",
@@ -212,7 +214,9 @@ export const ENTRIES: GuideEntry[] = [
     name: "Big air contest",
     pitch: "Three jumps, three judges, one kicker. Land upright for €200.",
     where: "Judges' table at the Fun Park kicker.",
-    when: "Daily 15:30–17:00",
+    get when() {
+      return exceptChristmasEve("Daily 15:30–17:00");
+    },
     price: "Free · prize €200",
     how: "E at the judges' table · in the air: S/W flip, A/D spin",
     at: (c) => pt(c.places?.kicker.table),
@@ -664,9 +668,11 @@ export const ENTRIES: GuideEntry[] = [
     group: "night",
     icon: "🎸",
     name: "Live at the Areena",
-    pitch: "Tonight's band at the concert hall. Mosh responsibly.",
+    pitch: "A band at the concert hall. Mosh responsibly.",
     where: "Hullu Porsas Areena.",
-    when: "Nightly 21:00–01:00",
+    get when() {
+      return exceptChristmasEve("Nightly 21:00–01:00");
+    },
     price: "Free",
     how: "E at the door",
     night: true,

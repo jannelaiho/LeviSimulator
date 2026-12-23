@@ -347,4 +347,24 @@ const DAY3 = 2 * 1440;
   ok(g.grazing(0) === 0 && g.grazing(1.2) === 1 && g.grazing(0.1) < 0.5 && g.grazing(2.45) < 0.5, "the reindeer lowers its head to eat and lifts it again");
 }
 
+{
+  const liesAfter = (dx) => {
+    const lie = { t: 0, x: 10, z: 20, yaw: 0, fun: 0, best: 0, shot: null, said: false };
+    const join = Object.assign(Object.create(g.EventJoin.prototype), {
+      time: 0,
+      sparkUntil: 0,
+      lie,
+      bus: {},
+      o: { rules: { active: (_t, kind) => kind === "aurora" }, lastShot: () => null, toast() {} },
+    });
+    const s = { time: 0, stats: { fun: 0 }, player: { mode: "walk", x: 10 + dx, z: 20 } };
+    join.tick(s, 0.02);
+    return { lying: !!join.lie, x: s.player.x };
+  };
+  const still = liesAfter(0.3);
+  ok(still.lying && still.x === 10, "somebody watching the lights stays on their spot");
+  const gone = liesAfter(9);
+  ok(!gone.lying && gone.x === 19, "somebody moved elsewhere gets up there and is not pulled back");
+}
+
 if (bad) process.exit(1);

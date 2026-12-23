@@ -7,9 +7,10 @@ import { deed } from "../sim/deeds";
 import { TIME_SCALE } from "../sim/timeScale";
 import type { NpcSystem } from "../npc";
 import type { World } from "../types";
+import type { WorldInternals } from "../world";
 import { audio } from "../audio";
 import { notify } from "../ui/notif";
-import { Actors, type Act } from "./actors";
+import { Actors, type Act, type Actor } from "./actors";
 import { Beacons } from "./beacons";
 import { TourBus } from "./bus";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
@@ -81,6 +82,7 @@ import { escapeHtml } from "../ui/hud";
 import { raceActions } from "./raceActions";
 import { nightNow } from "../render/weather";
 import { smooth01 } from "../math.ts";
+import { type WatcherPlace, watcherPlaces } from "./watchers";
 
 export { eventMarkers, drawEventMarkers } from "./markers";
 
@@ -112,7 +114,7 @@ export interface EventsNet {
 
 export interface EventOptions {
   scene: THREE.Scene;
-  world: World;
+  world: World & Pick<WorldInternals, "placement">;
   npcs: NpcSystem;
   hudRoot: HTMLElement;
   net?: EventsNet | null;
@@ -171,6 +173,8 @@ const LEAVE_MAX = 120;
 const ENGAGE = 16;
 const ACTORS_ONLY = new Set(["live", "polttarit", "celeb", "karaoke"]);
 const TORCH_AT = { x: 0, y: 0, z: 0 };
+const watchers: Actor[] = [];
+const watchersAt: WatcherPlace[] = [];
 const _frustum = new THREE.Frustum();
 const _pv = new THREE.Matrix4();
 const _sph = new THREE.Sphere();
@@ -1041,6 +1045,8 @@ export class EventSystem {
     this.say(onTouch(lines[Math.abs(h + k) % lines.length]), x, y, z);
   }
 
+  private readonly inTheWay = (x: number, z: number, r: number): boolean => this.o.world.placement?.obstacleNear(x, z, r) ?? false;
+
   private spectators(
     key: string,
     n: number,
@@ -1057,12 +1063,11 @@ export class EventSystem {
   ): void {
     const w = this.o.world;
     const k = Math.round(n * (0.6 + 0.4 * Math.min(1, (this.o.npcs as { stats(): { budget: number } }).stats?.().budget ?? 1)));
+    for (let i = 0; i < k; i++) watchers[i] = this.actors.get(`${key}:c${i}`, i % 5 === 4 ? "ski" : outfit, role, tweak);
+    watcherPlaces(watchers, k, cx, cz, rIn, this.inTheWay, watchersAt);
     for (let i = 0; i < k; i++) {
-      const a = this.actors.get(`${key}:c${i}`, i % 5 === 4 ? "ski" : outfit, role, tweak);
-      const ang = (i / k) * Math.PI * 2 + a.seed;
-      const ri = rIn + ((a.seed * 7.3) % 1) * (rIn * 0.5);
-      const tx = cx + Math.cos(ang) * ri,
-        tz = cz + Math.sin(ang) * ri;
+      const a = watchers[i];
+      const { ang, x: tx, z: tz } = watchersAt[i];
       const sx = cx + Math.cos(ang + 0.3) * rOut,
         sz = cz + Math.sin(ang + 0.3) * rOut;
       const arrive = 2 + (i % 7) * 0.8;

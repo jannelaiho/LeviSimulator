@@ -23,6 +23,7 @@ export default {
   acts: {
     stand: deer(0),
     graze: deer(0, 1),
+    rest: (at) => deerPose(newBeastPose(), { phase: 0, v: 0, time: at * 10, seed: 0.3, graze: 0, rest: at }),
     walk: deer(1.4),
     turn: (at) => bendInto(deer(1.4)(at), 1),
     trot: deer(4.5),

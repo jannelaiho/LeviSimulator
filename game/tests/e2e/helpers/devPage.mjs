@@ -1,0 +1,76 @@
+// The debug pages (rooms.html, movement.html), served from a game tree without building it.
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createServer } from "vite";
+
+export const GAME = path.resolve(import.meta.dirname, "../../..");
+const git = (...args) => execFileSync("git", ["-C", GAME, ...args], { encoding: "utf8" }).trim();
+
+/** The game folder of a commit in a temporary checkout, with this tree's dependencies. `bring` lists files taken from this tree. */
+export function checkOut(ref, bring = []) {
+  const commit = git("rev-parse", "--verify", `${ref}^{commit}`);
+  const temp = mkdtempSync(path.join(tmpdir(), "levi-before-"));
+  const remove = () => {
+    rmSync(temp, { recursive: true, force: true });
+    git("worktree", "prune");
+  };
+  const stopped = () => {
+    remove();
+    process.exit(130);
+  };
+  for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, stopped);
+  try {
+    const tree = path.join(temp, "tree");
+    git("worktree", "add", "--quiet", "--detach", tree, commit);
+    const root = path.join(tree, path.relative(git("rev-parse", "--show-toplevel"), GAME));
+    symlinkSync(path.join(GAME, "node_modules"), path.join(root, "node_modules"));
+    for (const file of bring) copyFileSync(path.join(GAME, file), path.join(root, file));
+    return { root, cacheDir: path.join(temp, "vite"), remove };
+  } catch (e) {
+    remove();
+    throw e;
+  }
+}
+
+/** Opens a debug page of the tree at `root`, runs `use(page)` and returns its answer with the errors the page logged. */
+export async function withDevPage({ browser, root = GAME, cacheDir, url, viewport }, use) {
+  const errors = [];
+  // the commit before may not know a flag that this tree adds
+  const fault = (m) => m.type() === "error" || (root === GAME && m.text().startsWith("[flags] unknown"));
+  const server = await createServer({
+    root,
+    configFile: path.join(root, "vite.config.ts"),
+    cacheDir,
+    logLevel: "error",
+    server: { host: "127.0.0.1", port: 0, hmr: false },
+  });
+  await server.listen();
+  const page = await browser.newPage({ viewport });
+  try {
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => fault(m) && errors.push(m.text().slice(0, 600)));
+    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/${url}`);
+    await Promise.race([
+      page.waitForSelector("body[data-ready]", { state: "attached", timeout: 60000 }),
+      page.waitForEvent("pageerror", { timeout: 60000 }).then((e) => Promise.reject(e)),
+    ]);
+    return { answer: await use(page), errors };
+  } finally {
+    await page.close();
+    await server.close();
+  }
+}
+
+export const imageTag = (file) =>
+  `<img src="data:image/${path.extname(file).slice(1).replace("jpg", "jpeg")};base64,${readFileSync(file).toString("base64")}">`;
+
+/** Saves a page of pictures; `css` is added to a dark sheet with white text. */
+export async function saveSheet(browser, file, { width, css, body }) {
+  const page = await browser.newPage({ viewport: { width, height: 400 } });
+  await page.setContent(`<style>body{margin:0;background:#111;color:#fff;font:16px sans-serif}${css}</style>${body}`);
+  await page.screenshot({ path: file, fullPage: true });
+  await page.close();
+  console.log(JSON.stringify({ sheet: file }));
+}

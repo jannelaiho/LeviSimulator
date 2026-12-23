@@ -204,6 +204,13 @@ function saunaPose(p: Pose, t: number, seed: number, stoop: number, way: number)
   p.armOutR = 0.3;
 }
 
+function throwLoyly(p: Pose, at: number, lean: number): void {
+  p.shR = 1.0 + Math.sin(Math.min(Math.PI, at * 4)) * 0.8;
+  p.elbowR = 0.4;
+  p.cup = false;
+  if (lean) p.torsoPitch = lean * Math.min(1, at * 2);
+}
+
 /** Sits somebody on a seat of a room; draw them `seat.feet` over the floor and `sitForward` in front of it. */
 export function sitOn(p: Pose, t: number, seed: number, seat: Seat | null | undefined, drink: boolean, look: Look): Pose {
   const h = (seat?.y ?? 0.46) - (seat?.feet ?? 0);
@@ -1172,18 +1179,16 @@ export class InteriorLife {
       ry = this.gd.y;
       rz = this.gd.z;
       ryaw = this.gd.yaw;
-    } else if (anim === "loyly") {
-      idlePose(p, t, 0, 1);
-      const k = Math.min(1, at * 2);
-      p.shR = 1.0 + Math.sin(Math.min(Math.PI, at * 4)) * 0.8;
-      p.elbowR = 0.4;
-      p.torsoPitch = 0.2 * k;
     } else if (seat) {
       sitOn(p, t, 0.3, seat, hasCup, this.pLook);
       const forward = sitForward(seat.type);
       rx -= Math.sin(yaw) * forward;
       rz -= Math.cos(yaw) * forward;
       ry = y - seat.y + (seat.feet ?? 0);
+      if (anim === "loyly") throwLoyly(p, at, 0);
+    } else if (anim === "loyly") {
+      idlePose(p, t, 0, 1);
+      throwLoyly(p, at, 0.2);
     } else if (speed > 0.25) {
       walkPose(p, walkPhase, speed);
       if (hasCup) {

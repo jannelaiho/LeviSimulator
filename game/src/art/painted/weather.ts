@@ -291,18 +291,20 @@ const puffShader: THREE.Material["onBeforeCompile"] = (shader) => {
   );
 };
 
-const looseShader: THREE.Material["onBeforeCompile"] = (shader) => {
-  Object.assign(shader.uniforms, airLight, flood);
-  shader.vertexShader = vertexDab(shader.vertexShader);
-  shader.fragmentShader = swap(
-    swap(shader.fragmentShader, "void main() {", `${DAB_F}\nvoid main() {`),
-    "#include <map_particle_fragment>",
-    `
+const looseDabs =
+  (color: string): THREE.Material["onBeforeCompile"] =>
+  (shader) => {
+    Object.assign(shader.uniforms, airLight, flood);
+    shader.vertexShader = vertexDab(shader.vertexShader);
+    shader.fragmentShader = swap(
+      swap(shader.fragmentShader, "void main() {", `${DAB_F}\nvoid main() {`),
+      "#include <map_particle_fragment>",
+      `
   float a = dab(turned((gl_PointCoord - 0.5) * 2.0, (vId - 0.5) * 2.4), 0.5);
   if (a < 0.22) discard;
-  diffuseColor = vec4(mix(uAirShade * 1.3, uFlake, step(0.35, vId)) + vFlood, a);`,
-  );
-};
+  diffuseColor = vec4(${color} + vFlood, a);`,
+    );
+  };
 
 /** Three strokes of gouache, one inside the other, redrawn ten times a second as in a drawn film. */
 const PAINTED_FLAME: FlamePaint = {
@@ -336,7 +338,12 @@ export const weather = {
     hangs(m);
   },
   looseSnow(m) {
-    m.onBeforeCompile = looseShader;
+    m.onBeforeCompile = looseDabs("mix(uAirShade * 1.3, uFlake, step(0.35, vId))");
+    hangs(m);
+  },
+  waterDrops(m) {
+    m.onBeforeCompile = looseDabs("mix(uAirShade * vec3(0.4, 0.55, 0.65), uFlake, step(0.75, vId))");
+    m.customProgramCacheKey = () => "painted-drops";
     hangs(m);
   },
   spindrift(m) {

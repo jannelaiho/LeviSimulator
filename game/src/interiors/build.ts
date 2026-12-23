@@ -1118,19 +1118,21 @@ const PROPS: Record<string, PropFn> = {
   },
   kiuas(c, p) {
     const b = c.b;
-    b.box(p.x, 0, p.z, 0.65, 0.75, 0.65, "#2a2a2c");
-    b.box(p.x, 0.15, p.z - 0.33, 0.3, 0.2, 0.02, "#ff6a1a", "glow");
-    b.box(p.x, 0.75, p.z, 0.75, 0.25, 0.75, "#3a3a3c");
+    b.push(p.x, 0, p.z, p.yaw);
+    b.box(0, 0, 0, 0.65, 0.75, 0.65, "#2a2a2c");
+    b.box(0, 0.15, -0.33, 0.3, 0.2, 0.02, "#ff6a1a", "glow");
+    b.box(0, 0.75, 0, 0.75, 0.25, 0.75, "#3a3a3c");
     for (let i = 0; i < 40; i++)
       b.sphere(
-        p.x + c.r.range(-0.3, 0.3),
+        c.r.range(-0.3, 0.3),
         0.9 + c.r.range(0, 0.25),
-        p.z + c.r.range(-0.3, 0.3),
+        c.r.range(-0.3, 0.3),
         0.07 + c.r.next() * 0.04,
         c.r.pick(["#5a5a5a", "#6e6a66", "#4a4846", "#7a7470"]),
         5,
       );
-    b.box(p.x, 0, p.z + 0.5, 0.9, 1.0, 0.05, "#3a3a3c");
+    b.box(0, 0, 0.5, 0.9, 1.0, 0.05, "#3a3a3c");
+    b.pop();
   },
   bucket(c, p) {
     const b = c.b;

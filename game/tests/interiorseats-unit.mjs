@@ -15,20 +15,29 @@ const ok = (c, m) => {
 
 const lay = cabinLayout("cabin1", "Kelo cabin", []);
 const col = makeCollider(lay);
-const benches = lay.seats.flatMap((q, i) => (q.type === "bench" ? [i] : [])).sort((a, b) => lay.seats[a].x - lay.seats[b].x);
+const benches = lay.seats.flatMap((q, i) => (q.type === "bench" && q.y > 0.8 ? [i] : [])).sort((a, b) => lay.seats[a].x - lay.seats[b].x);
 const playerSeats = new Set();
 const room = Object.create(InteriorSystem.prototype, {
   entry: { value: () => ({ lay, col }) },
   life: { value: { playerSeats, seatsTaken: new Set(), nearest: () => null } },
 });
+const SAUNA_FLOOR_Z = Math.max(...lay.seats.filter((q) => q.lauteet !== undefined).map((q) => q.z)) + 0.35;
 const left = lay.seats[benches[0]];
-const s = { interior: { id: "cabin1", x: left.x, z: left.z + 1, yaw: 0, seat: -1 } };
+const s = { interior: { id: "cabin1", x: left.x, z: left.z + 1.2, yaw: 0, seat: -1 } };
 const offered = () => room.rawTarget(s)?.t.i;
 
-ok(offered() === benches[0], "the nearest place on the bench is offered");
+ok(offered() === benches[0], "the place on the upper bench straight ahead is offered");
 playerSeats.add(benches[0]);
-ok(offered() === benches[1], "a friend sitting there makes it the next one");
+const next = offered();
+ok(next !== undefined && next !== benches[0] && lay.seats[next].lauteet !== undefined, "a friend sitting there makes it another one");
 ok(room.rescore(s, { kind: "seat", i: benches[0] }) === null, "and an offer already on screen for that place goes away");
+
+playerSeats.clear();
+for (const [i, q] of lay.seats.entries()) {
+  if (q.lauteet === undefined) continue;
+  Object.assign(s.interior, { x: q.x, z: SAUNA_FLOOR_Z });
+  ok(offered() === i, `the place ${q.x.toFixed(1)} m along on the ${q.y > 0.8 ? "upper" : "lower"} bench can be chosen from the floor in front of it`);
+}
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

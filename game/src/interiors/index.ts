@@ -23,7 +23,7 @@ import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SONG_TIP } from "../sim/party";
 import { SIPS } from "../sim/carry";
-import { type CameraRig, overHead } from "../player/cameraRig";
+import { type CameraRig, overHead, pastHead } from "../player/cameraRig";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { remoteHands, type RemoteHandGate } from "../net/remotes";
 import { clearHeld } from "../hands/pose";
@@ -241,6 +241,7 @@ export class InteriorSystem {
   private camPos = new THREE.Vector3();
   private camTgt = new THREE.Vector3();
   private snapCam = true;
+  private camPast = 0;
   private anim = { kind: "", t: 0, dur: 0 };
   private hasCup = 0;
   private bandMode = "";
@@ -755,7 +756,7 @@ export class InteriorSystem {
       if (st.type !== "bed" && d < 3) freeNear = true;
       if (order && d > 0.45) return; // …unless you're standing right at the stool
       if (d > r) return;
-      const sc = (d / r) * 0.5 * fac(st.x, st.z);
+      const sc = (d / r) * 0.5 * (st.pull ?? 1) * fac(st.x, st.z);
       if (sc < bs) {
         bs = sc;
         best = { kind: "seat", i };
@@ -801,7 +802,7 @@ export class InteriorSystem {
       if (!st || this.life.playerSeats.has(t.i) || (this.life.seatsTaken.has(t.i) && !(t.budge && this.life.canMakeRoom(t.i)))) return null;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
-      return d > r ? null : (d / r) * 0.5 * fac(st.x, st.z);
+      return d > r ? null : (d / r) * 0.5 * (st.pull ?? 1) * fac(st.x, st.z);
     }
     if (!this.life.activeSpots.some((q) => q.x === t.x && q.z === t.z)) return null;
     const d = Math.hypot(t.x - it.x, t.z - it.z);
@@ -1510,12 +1511,14 @@ export class InteriorSystem {
       sz = Math.cos(rig.yaw) * Math.cos(pitch),
       sy = Math.sin(pitch);
     if (sy > 0.01 && Number.isFinite(ceil)) dist = Math.min(dist, Math.max(0.6, (ceil - 0.25 - eyeY) / sy));
+    let past = 0;
     for (let i = 1; i <= 12; i++) {
       const d = (dist * i) / 12;
       const x = tgt.x + sx * d,
         z = tgt.z + sz * d;
       if (!e.col.open(x, z, 0.16)) {
         dist = Math.max(0.35, d - dist / 12);
+        past = pastHead(dist) * Math.cos(pitch);
         break;
       }
     }
@@ -1533,14 +1536,18 @@ export class InteriorSystem {
     }
     if (this.snapCam) {
       this.camPos.set(cx, cy, cz);
+      this.camPast = past;
       this.snapCam = false;
     } else {
       const k = 1 - Math.exp(-14 * dt);
       this.camPos.x += (cx - this.camPos.x) * k;
       this.camPos.y += (cy - this.camPos.y) * k;
       this.camPos.z += (cz - this.camPos.z) * k;
+      this.camPast += (past - this.camPast) * k;
     }
     camera.position.copy(this.camPos);
+    tgt.x -= Math.sin(rig.yaw) * this.camPast;
+    tgt.z -= Math.cos(rig.yaw) * this.camPast;
     camera.lookAt(tgt);
     if (dr > 0.1) camera.rotateZ((Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4) * (dr - 0.1) * 0.25);
   }
@@ -1675,7 +1682,7 @@ export class InteriorSystem {
           }
         }
         sitOn(p, time, r.id, on, (c.flags & NF.cup) !== 0, r.look);
-        y = c.y - (on?.y ?? 0.46) + (on?.feet ?? 0);
+        y = on ? (on.feet ?? 0) : c.y - 0.46;
         forward = sitForward(on?.type);
       } else if (c.speed > 0.25) {
         rp.phase = (rp.phase + stridePhase(dt * c.speed, c.speed)) % (Math.PI * 200);

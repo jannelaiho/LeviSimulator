@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import type { WorldFeatures } from "../types";
+import { drawInCells } from "../render/cells";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
@@ -122,13 +123,13 @@ export class WallDrifts {
         flush();
       }
     }
-    const bank = new Map([...set.map].map(([k, bld]) => [k, bld.indices]));
+    const bank = new Map([...set.map].map(([k, bld]) => [k, bld.count]));
     if (snowy) this.feet(set, hf, q, feet);
     for (const [k, bld] of set.map) {
       if (bld.empty) continue;
       const geometry = bld.geometry();
-      geometry.userData.bankIndices = bank.get(k) ?? 0;
-      const mesh = new THREE.Mesh(geometry, this.material);
+      geometry.userData.bankVertices = bank.get(k) ?? 0;
+      const mesh = drawInCells(new THREE.Mesh(geometry, this.material));
       mesh.name = "wall-drifts";
       mesh.matrixAutoUpdate = false;
       mesh.receiveShadow = true;

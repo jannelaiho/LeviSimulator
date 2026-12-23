@@ -97,6 +97,8 @@ import {
   FX_NPCS,
   npcKindOk,
   NPC_MSG_MAX,
+  PAIR,
+  PAIR_MSG_MAX,
   NPC_RELAY_CM,
   npcInRange,
   NPC_RATE,
@@ -224,6 +226,12 @@ const DRIVE_MODE = MODES.indexOf("drive");
 const INSIDE_MODE = MODES.indexOf("inside");
 const INDOOR_HIT_RANGE_CM = 400;
 const BRAWL_MODES = new Set([MODES.indexOf("walk"), MODES.indexOf("ski"), MODES.indexOf("crashed")]);
+
+function sizeAllowed(msg: string): number {
+  if (msg.startsWith('["d",')) return VOICE_MSG_MAX;
+  if (msg.startsWith('["l",')) return NPC_MSG_MAX;
+  return msg.startsWith(`["${PAIR}",`) ? PAIR_MSG_MAX : MAX_MSG_BYTES;
+}
 
 const newConn = (a: Attachment): Conn => ({
   a,
@@ -373,7 +381,7 @@ export class Room extends DurableObject<Env> {
     const c = this.conn(ws);
     if (!c) return;
     if (typeof msg !== "string") return this.strike(ws, c, 5);
-    if (msg.length > MAX_MSG_BYTES && !(msg.length <= VOICE_MSG_MAX && msg.startsWith('["d",')) && !(msg.length <= NPC_MSG_MAX && msg.startsWith('["l",'))) {
+    if (msg.length > sizeAllowed(msg)) {
       if (msg.length > MAX_MSG_BYTES * 8) ws.close(1009, "Message too big");
       return this.strike(ws, c, 5);
     }
@@ -429,6 +437,8 @@ export class Room extends DurableObject<Env> {
         return this.dropMessage(ws, c, m, now);
       case "l":
         return this.onNpcs(ws, c, m, now);
+      case PAIR:
+        return this.onPair(ws, c, m, now);
       case "a":
       case "i":
       case "d":
@@ -468,6 +478,13 @@ export class Room extends DurableObject<Env> {
       else this.flush();
     }
     return;
+  }
+
+  private onPair(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    const [, state, npcs] = m;
+    if (m.length !== 3 || !Array.isArray(state) || state[0] !== "s" || !Array.isArray(npcs) || npcs[0] !== "l") return this.strike(ws, c, 2);
+    this.onState(ws, c, state, now);
+    this.onNpcs(ws, c, npcs, now);
   }
 
   private onNick(ws: WebSocket, c: Conn, m: unknown[], now: number): void {

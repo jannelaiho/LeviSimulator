@@ -559,7 +559,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   root.add(terrain.mesh, terrain.detail);
 
   const queries = new WorldQueries(features, half);
-  queries.groundAt = (x, z) => hf.heightAt(x, z);
+  const bareGround = (x: number, z: number): number => hf.heightAt(x, z);
+  queries.groundAt = bareGround;
   setSolidSink((x, z, r) => queries.addCircle(x, z, r));
   const hotel = features.spawns.find((spawn) => spawn.id === "village");
   const slopeBase = features.spawns.find((spawn) => spawn.id === "frontslope");
@@ -663,7 +664,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       return d > 0 ? Math.max(0, d - roads.deck.at(x, z)) : 0;
     },
     climbShapes: (x, z, r, out) => {
-      let n = dynClimbShapes(x, z, r, out, queries.climbShapes(x, z, r, out), (a, b) => hf.heightAt(a, b));
+      let n = dynClimbShapes(x, z, r, out, queries.climbShapes(x, z, r, out), bareGround);
       for (let i = 0; i < extras.length; i++) n = extras[i].climbShapes(x, z, r, out, n);
       return n;
     },

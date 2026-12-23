@@ -1,8 +1,7 @@
 import { freeAfterUpload } from "../render/freeAfterUpload";
-import { hiDetail, quality, smallMaps } from "../render/quality";
+import { hiDetail, quality } from "../render/quality";
 import { LOW_END } from "../ui/device";
 import { FLOOD_TINT_GLSL } from "./floodTint";
-import { halved } from "./halved";
 import { paintBands } from "./paintBands";
 import { VILLAGE_LIGHT_GLSL, type VillageLightMap, type VillageLightUniforms } from "./villageLight";
 import * as THREE from "three";
@@ -146,20 +145,16 @@ export class GlowMap {
     }
   }
   build(): THREE.DataTexture {
-    const small = !!this.ownPower && smallMaps();
-    const size = small ? this.res / 2 : this.res;
-    const px = new Uint16Array(size * size);
+    const px = new Uint16Array(this.res * this.res);
     paintBands(
       this.res,
       (g, top, bottom) => this.paint(g, top, bottom),
       (d, first) => {
-        const from = small ? halved(d, this.res) : d;
-        const at = small ? first / 4 : first;
-        for (let i = 0; i < from.length; i++) px[at + i] = from[i];
+        for (let i = 0; i < d.length; i++) px[first + i] = d[i];
       },
     );
     this.pools.length = 0;
-    const t = new THREE.DataTexture(new Uint8Array(px.buffer), size, size, THREE.RGFormat, THREE.UnsignedByteType);
+    const t = new THREE.DataTexture(new Uint8Array(px.buffer), this.res, this.res, THREE.RGFormat, THREE.UnsignedByteType);
     t.magFilter = THREE.LinearFilter;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.generateMipmaps = true;

@@ -11,6 +11,7 @@ export { dayPlan } from "./src/events/schedule.ts";
 export * from "./src/lastParcels/rules.ts";
 export * from "./src/lastParcels/spots.ts";
 export { LastParcels } from "./src/lastParcels/lastParcels.feature.ts";
+export { SledSolid } from "./src/lastParcels/sledSolid.ts";
 export { wx } from "./src/weather/state.ts";
 export { worldMinutes } from "./src/net/worldMinutes.ts";
 export * from "./src/season/market.ts";
@@ -175,7 +176,7 @@ const parcels = new M.LastParcels({
   get: () => events,
   npcs: { extras: [] },
   scene: { add() {}, remove() {} },
-  world: { doors, heightAt: () => 0, collide: () => false },
+  world: { doors, heightAt: () => 0, collide: () => false, addSolids() {} },
 });
 const saved = { day: sharedDay, delivered: 0b0011, unseen: 1, paid: false };
 const trip = (clockShared) => ({ time: 900, clockShared, interior: "bar", player: { mode: "walk", x: from.x, z: from.z }, lastParcels: { ...saved } });
@@ -217,6 +218,28 @@ const c = { ...trip(true), interior: null, lastParcels: { ...saved, delivered: 0
 frame(c, sharedNow);
 frame(c, sharedNow);
 ok(c.deeds?.parcels === 1 && c.lastParcels.paid && pushed.length === 1, "an emptied sack pays once and counts towards the achievement once");
+
+const sled = new M.SledSolid();
+const inSled = () => ({ x: 10, z: 20.5 });
+sled.place(10, 0, 20, 0, 10, 20.5);
+ok(!sled.collide(inSled(), 0.35, 0), "a player the sled arrives on top of is not moved");
+sled.place(10, 0, 20, 0, 13, 20);
+for (const [x, z] of [
+  [10.5, 20.2],
+  [9.5, 20.2],
+  [10, 21.5],
+  [10, 18.9],
+  [10.1, 20.2],
+]) {
+  const p = { x, z };
+  ok(sled.collide(p, 0.35, 0) && !sled.collide(p, 0.349, 0), `the sled stops a walker at ${x}, ${z} and puts them outside it`);
+}
+ok(sled.collide(inSled(), 0.35, 1) && !sled.collide(inSled(), 0.35, 1.5), "solid for a hop, not for something flying over it");
+const turned = { x: 10.2, z: 20.2 };
+sled.place(10, 0, 20, Math.PI / 2, 13, 25);
+ok(sled.collide(turned, 0.35, 0) && Math.abs(turned.x - 10.2) < 1e-9 && Math.abs(Math.abs(turned.z - 20) - 0.75) < 1e-9, "it turns with the drawn sled");
+sled.remove();
+ok(!sled.collide(inSled(), 0.35, 0) && !sled.near(10, 20, 1), "a sled that has left stops nobody");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

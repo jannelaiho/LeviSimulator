@@ -17,6 +17,7 @@ import type { SimState } from "../sim/types";
 import { wx } from "../weather/state";
 import { dressJoulupukki, freeKicksled, freeMeshes, type Kicksled, kicksledWithSack, parcelMesh, SEAT_AHEAD_M, SEAT_Y } from "./joulupukki";
 import { Lanterns } from "./lanterns";
+import { SledSolid } from "./sledSolid";
 import {
   deliveredCount,
   gotAway,
@@ -67,6 +68,7 @@ export class LastParcels {
   lanterns: Lanterns | null = null;
   private readonly actors = new Actors();
   private sled: Kicksled | null = null;
+  private readonly solid = new SledSolid();
   private parcel: THREE.Group | null = null;
   private readonly events;
   private readonly target = { x: 0, z: 0, label: "", icon: "🎁" };
@@ -84,6 +86,7 @@ export class LastParcels {
   constructor(private readonly ctx: AppContext) {
     this.events = ctx.get("events");
     ctx.npcs.extras.push(this.actors.draw as (c: Ctx) => void);
+    ctx.world.addSolids(this.solid);
   }
 
   private get carrying(): boolean {
@@ -178,7 +181,10 @@ export class LastParcels {
     this.actors.begin();
     if (h) this.buildModels();
     const sled = this.sled;
-    if (sled && !h && Math.hypot(s.player.x - sled.group.position.x, s.player.z - sled.group.position.z) > SLED_GONE_M) sled.group.visible = false;
+    if (sled && !h && Math.hypot(s.player.x - sled.group.position.x, s.player.z - sled.group.position.z) > SLED_GONE_M) {
+      sled.group.visible = false;
+      this.solid.remove();
+    }
     if (h && sled && !s.interior) {
       const W = this.ctx.world;
       const [sx, sz] = this.events.places.square;
@@ -187,6 +193,7 @@ export class LastParcels {
       sled.group.visible = true;
       sled.group.position.set(h.x, y, h.z);
       sled.group.rotation.y = yaw;
+      this.solid.place(h.x, y, h.z, yaw, s.player.x, s.player.z);
       sled.sack.visible = !this.waiting && !this.carrying && !this.finished;
       const a = this.actors.get("joulupukki", "local", "local", dressJoulupukki);
       this.actors.set(a, h.x - Math.sin(yaw) * SEAT_AHEAD_M, y + SEAT_Y, h.z - Math.cos(yaw) * SEAT_AHEAD_M, yaw, "sit");
@@ -330,6 +337,7 @@ export class LastParcels {
 
   dispose(): void {
     this.events.setErrand(OWNER, null);
+    this.solid.remove();
     if (this.sled) {
       this.ctx.scene.remove(this.sled.group);
       freeKicksled(this.sled);

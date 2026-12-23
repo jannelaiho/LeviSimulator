@@ -192,7 +192,7 @@ export class SnowballGlue {
       online: () => o.net.client.isOnline,
       others: () => o.net.remotes.map,
       send: (op, data) => this.send(op, FIGHT_QID, data, 1),
-      sent: () => !this.queue.length,
+      tell: (op, data) => !this.queue.length && o.net.sendCatchUp(op, FIGHT_QID, data),
     });
     this.fight.onResult = (m, won, draw, hits) => this.result(m, won, draw, hits);
     this.fight.onLine = (text, kind) => o.toast(text, kind);

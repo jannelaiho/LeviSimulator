@@ -97,8 +97,8 @@ export interface SyncOptions {
   /** Everybody else in the room; a player who left and came back is a new object, even under the same id. */
   others: () => ReadonlyMap<number, unknown>;
   send: (op: string, data: (number | string)[]) => boolean;
-  /** Nothing of ours is still waiting to be sent. */
-  sent: () => boolean;
+  /** For asking and for telling a match to who asks: may be refused, to leave room for what the player does. */
+  tell: (op: string, data: (number | string)[]) => boolean;
 }
 
 interface Reply {
@@ -151,6 +151,7 @@ export class FightSync {
   private saw = new Set<number>();
   private asks = 0;
   private askT = 0;
+  private askRefused = false;
   private askedAt = -Infinity;
   private answeredAt = -Infinity;
   private lookT = 0;
@@ -194,14 +195,16 @@ export class FightSync {
     this.noteDepartures();
     this.asks = ASKS;
     this.askT = ASK_EVERY_S;
+    this.askRefused = false;
     if (this.o.others().size) this.ask();
   }
 
   private ask(): void {
+    this.askRefused = !this.o.tell("prog", [0]);
+    if (this.askRefused) return;
     this.asks--;
     this.askT = ASK_EVERY_S;
     this.askedAt = this.o.now();
-    this.o.send("prog", [0]);
   }
 
   private turn(asker = 0): number {
@@ -363,13 +366,11 @@ export class FightSync {
   private answer(key: number, r: Reply, dt: number): void {
     const m = this.o.fight.matches.get(key);
     if (!m) return void this.replies.delete(key);
-    if (r.told && !this.o.sent()) return;
     r.wait -= dt;
     if (r.wait > 0) return;
     if (!r.told) {
-      r.told = true;
-      r.wait = SETTLE_S;
-      this.o.send("roster", [modT(key), m.spot.id, m.seed, m.rounds, m.roundS, (m.sched ? 1 : 0) | (this.knows(m) ? 0 : PARTIAL)]);
+      r.told = this.o.tell("roster", [modT(key), m.spot.id, m.seed, m.rounds, m.roundS, (m.sched ? 1 : 0) | (this.knows(m) ? 0 : PARTIAL)]);
+      if (r.told) r.wait = SETTLE_S;
       return;
     }
     if (!r.rest) {
@@ -378,7 +379,8 @@ export class FightSync {
       r.rest = historyMessages(m);
       r.rest.push([modT(key), 0, r.rest.length]);
     }
-    this.o.send("pass", r.rest.shift()!);
+    if (!this.o.tell("pass", r.rest[0])) return;
+    r.rest.shift();
     r.wait = PACE_S;
     if (r.rest.length) return;
     if (r.again) this.replies.set(key, { askers: r.askers, wait: REPLY_S, told: false, again: false, rest: null });
@@ -417,7 +419,9 @@ export class FightSync {
     }
     this.tellGone(dt);
     this.askT -= dt;
-    if (this.askT > 0 || this.streams.size) return;
+    if (this.streams.size) return;
+    if (this.askRefused && this.o.others().size) return this.ask();
+    if (this.askT > 0) return;
     this.askT = ASK_EVERY_S;
     let missing = false;
     for (const m of f.matches.values()) missing ||= !this.knows(m);

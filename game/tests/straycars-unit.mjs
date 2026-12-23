@@ -1,0 +1,110 @@
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { buildWorld, bundleWorld } from "./helpers/world.mjs";
+
+installBrowserStubs({ noisyPixels: true });
+const M = await bundleWorld(`
+export { friendMaySee, outOfPlace, strayToClear } from "./src/drive/strayCars.ts";
+export { applyDriveCommand, driveOf, makeVehicle } from "./src/sim/vehicle.ts";
+export { newState } from "./src/sim/state.ts";
+`);
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const { q, props } = buildWorld(M);
+const CAR_ROADS = new Set(["main", "street", "service", "track"]);
+const place = {
+  carRoadEdge: (x, z) => q.nearestRoad(x, z, -1, CAR_ROADS)?.edge ?? Infinity,
+  pathEdge: (x, z) => q.nearestRoad(x, z, -1, new Set(["path"]))?.edge ?? Infinity,
+  nearBuilding: (x, z, m) => q.nearBuilding(x, z, m),
+};
+const homes = props.takeables();
+const flat = { heightAt: () => 7, features: { spawns: [], lakes: [] } };
+const WALKWAY = { x: -1376.5, z: -1741 };
+
+const parked = homes.filter((t) => ["car", "van", "pickup"].includes(t.kind));
+ok(parked.length > 400 && !parked.some((t) => M.outOfPlace({ ...t, yaw: t.yaw + Math.PI }, [], place)), "no car the village parks is out of place");
+ok(M.outOfPlace({ ...WALKWAY, yaw: 1, kind: "car" }, homes, place), "a car on the walkway by the restaurant is out of place");
+ok(M.outOfPlace({ x: -1382, z: -1741, yaw: -1, kind: "car" }, homes, place), "so is one with its nose in the porch beside it");
+ok(
+  !M.outOfPlace({ x: 0, z: 0, yaw: 0, kind: "car" }, homes, { ...place, pathEdge: () => Infinity, carRoadEdge: () => Infinity, nearBuilding: () => false }),
+  "one out on the open snow is not",
+);
+
+function game(propId, at = WALKWAY) {
+  const s = M.newState();
+  const d = M.driveOf(s);
+  d.seeded = true;
+  const v = M.makeVehicle(s, "car", at.x, at.z, 1, "#1f2c44", flat, propId);
+  v.entered = true;
+  return { s, d, v };
+}
+const home = parked.map((t) => ({ t, d: Math.hypot(t.x - WALKWAY.x, t.z - WALKWAY.z) })).sort((a, b) => a.d - b.d)[0].t;
+const far = { x: 0, z: 0 };
+const nearHome = { x: home.x + 150, z: home.z + 150 };
+const player = (x, z, interior) => ({ cur: { x, z, interior } });
+const next = (g, me, { friends = [], hidden = () => true, heardAt = () => false } = {}) =>
+  M.strayToClear(g.d, me, homes, place, {
+    hidden,
+    heardAt,
+    friendMaySee: (x, z, shared) => M.friendMaySee(new Map(friends.map((f, i) => [i, f])), x, z, shared),
+  });
+
+{
+  const g = game(-1);
+  ok(!next(g, { x: WALKWAY.x + 60, z: WALKWAY.z }), "a car I can see stays");
+  ok(!next(g, far, { hidden: () => false }), "also from afar while it is in my view");
+  ok(!next(g, far, { friends: [player(WALKWAY.x + 200, WALKWAY.z)] }), "a car a friend can see stays");
+  ok(next(g, far, { friends: [player(0, 0, "v28"), player(500, 0)] }), "friends indoors or far away do not keep my car there");
+  g.v.leftBy = { key: "2:1", said: "" };
+  ok(!next(g, far), "a friend's car is left to the friend's game");
+  g.v.leftBy = undefined;
+  g.d.current = g.v.id;
+  ok(!next(g, far), "the car I drive stays");
+  g.d.current = -1;
+  g.v.kind = "snowmobile";
+  ok(!next(g, far), "a snowmobile stays");
+  g.v.kind = "car";
+  const cmd = next(g, far);
+  ok(cmd?.id === g.v.id && !cmd.home, "a car from traffic is cleared when nobody is near");
+  M.applyDriveCommand(g.s, cmd, flat);
+  ok(!g.d.vehicles.length, "and is gone");
+}
+{
+  const road = q.roads.find((r) => r.kind === "street").points[0];
+  ok(!next(game(-1, { x: road[0], z: road[1] }), { x: road[0] + 500, z: road[1] }), "a car left on a street stays");
+}
+{
+  const g = game(home.id);
+  g.d.taken.push(home.id);
+  ok(!next(g, far), "a village car waits until its own place is near enough for the room to hear of it");
+  ok(!next(g, { x: home.x + 60, z: home.z }), "a village car does not appear at its own place in my sight");
+  ok(!next(g, nearHome, { friends: [player(home.x + 380, home.z)] }), "nor in a friend's sight");
+  ok(!next(g, nearHome, { friends: [player(0, 0, "v28")] }), "a friend indoors may have just left the village car there");
+  ok(!next(g, nearHome, { friends: [{ cur: null }] }), "and so may one whose place is not known yet");
+  ok(!next(g, nearHome, { heardAt: (x) => x === home.x }), "it waits while a car I only heard of stands in its place");
+  const pair = parked.flatMap((a) => parked.filter((b) => b !== a && Math.hypot(b.x - a.x, b.z - a.z) < 4).map((b) => [a, b]))[0];
+  const n = game(pair[0].id);
+  const beside = M.makeVehicle(n.s, "car", pair[1].x, pair[1].z, 0, "#ffffff", flat, pair[1].id);
+  const nearPair = { x: pair[0].x + 150, z: pair[0].z + 150 };
+  ok(next(n, nearPair), "a car standing in the next bay, its own, is not in the way");
+  beside.x = pair[0].x + Math.sin(pair[0].yaw) * 3;
+  beside.z = pair[0].z + Math.cos(pair[0].yaw) * 3;
+  ok(!next(n, nearPair), "but one that sticks half out of the free bay is");
+  const other = M.makeVehicle(g.s, "car", home.x, home.z, 0, "#ffffff", flat);
+  ok(!next(g, nearHome), "it waits while another car stands in its place");
+  g.d.vehicles.splice(g.d.vehicles.indexOf(other), 1);
+  const cmd = next(g, nearHome);
+  g.d.current = g.v.id;
+  M.applyDriveCommand(g.s, cmd, flat);
+  ok(g.v.x === WALKWAY.x, "a car that somebody got into meanwhile is not moved");
+  g.d.current = -1;
+  g.v.sink = 0.4;
+  M.applyDriveCommand(g.s, cmd, flat);
+  ok(g.v.x === home.x && !g.v.sink && g.v.z === home.z && g.v.y === 7 && g.d.taken.includes(home.id), "it stands in its own place again");
+  ok(!next(g, nearHome), "and stays there");
+}
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

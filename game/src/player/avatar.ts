@@ -35,6 +35,7 @@ import {
 } from "../npc/anim";
 import { snowSoftness } from "../fx/snowDepth";
 import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim";
+import { SkiSlope } from "../npc/skiSlope";
 import { bareLook, playerLook } from "../npc/look";
 import { playerShirt, shirtLook } from "../npc/shirt";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
@@ -92,6 +93,8 @@ export class Avatar {
   private skid = 0;
   /** the rise of the snow to the right, radians */
   across = 0;
+  /** what the skis are laid on, which in a jump is not the snow below */
+  readonly slope = new SkiSlope();
   rollFor = 0.45;
   private chair = seatedChair();
   private tows = { tbar: heldTow("tbar"), platter: heldTow("platter") };
@@ -201,6 +204,8 @@ export class Avatar {
     this.trackMotion(p, st, mode, previousMode, dt);
     const fallen = this.fallFrame(p, dt, trickQ);
     if (!fallen) this.lastYaw = p.yaw;
+    if (mode === "ski" && !p.grounded && this.heightAt) this.slope.inAir(this.heightAt, p, dt);
+    else this.slope.onSnow(slopePitch, this.across);
 
     const t = this.target;
     this.chair.visible = liftType === "chair_lift";
@@ -209,7 +214,7 @@ export class Avatar {
     this.tows.tbar.visible = tow === "tbar";
     this.tows.platter.visible = tow === "platter";
     if (mode !== "walk") gaitReset(this.gt);
-    let rate = this.modePose(t, p, st, mode, liftType, drunk, fallen, slopePitch, dt, time);
+    let rate = this.modePose(t, p, st, mode, liftType, drunk, fallen, this.slope.ahead, dt, time);
     this.loadCode = 0;
     const h = this.hold;
     rate = this.holdPose(t, p, mode, time, rate);
@@ -367,10 +372,10 @@ export class Avatar {
           0.3,
           this.tuckAmt,
           p.speed,
-          this.across,
+          this.slope.across,
           this.skid * BOARD_SKID_YAW,
         );
-      else skiPose(t, -this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3, p.speed, this.across);
+      else skiPose(t, -this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3, p.speed, this.slope.across);
       if (!this.board && p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
       if (!p.grounded) airPose(t, p.airTime, time, p.vy);
       this.grabAmt += ((p.trick?.grabbing && !p.grounded ? 1 : 0) - this.grabAmt) * (1 - Math.exp(-14 * dt));

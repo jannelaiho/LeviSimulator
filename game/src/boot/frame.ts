@@ -364,7 +364,7 @@ export class FrameLoop {
         this.camBlocked,
         p.yaw + this.turnLag,
       );
-    eyes.look(avatar, p.mode === "ski" ? this.pitch : null, dt);
+    eyes.look(avatar, p.mode === "ski" ? avatar.slope.ahead : null, dt);
     setNear(this.g.camera, avatar.headless);
     host.frame("camera", fi);
   }

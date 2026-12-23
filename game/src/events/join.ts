@@ -245,7 +245,8 @@ export class EventJoin {
     if (this.time < this.sparkUntil && (s.interior || p.mode === "crashed" || p.mode === "drive" || this.bus.ride)) this.sparkUntil = 0;
     const L = this.lie;
     if (L) {
-      if (p.mode !== "walk" || s.interior || s.blackout || this.bus.ride || (!this.auroraOn(s) && L.t > 5)) {
+      const moved = Math.hypot(p.x - L.x, p.z - L.z) > 1;
+      if (moved || p.mode !== "walk" || s.interior || s.blackout || this.bus.ride || (!this.auroraOn(s) && L.t > 5)) {
         if (!this.auroraOn(s) && p.mode === "walk") this.o.toast("The sky goes back to plain dark. You get up, slowly, like a pensioner.", "info");
         this.lie = null;
       } else {

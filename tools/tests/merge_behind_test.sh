@@ -127,8 +127,17 @@ status=$(run_merge)
 
 setup feature_file
 status=$(HEAD_REPO=Upstream/Project run_merge)
-[[ $status == 0 ]] && ! git --git-dir="$tmp/origin.git" rev-parse --verify -q refs/heads/feature >/dev/null || {
+[[ $status == 0 ]] && ! git --git-dir="$tmp/origin.git" rev-parse --verify -q refs/heads/feature >/dev/null &&
+  ! git -C "$tmp/repo" rev-parse --verify -q refs/heads/feature >/dev/null || {
   cat "$tmp/output" >&2; echo 'FAIL a branch was taken for a fork because of the letter case of the repository name' >&2; exit 1; }
+
+setup feature_file
+git --git-dir="$tmp/origin.git" update-ref refs/pull/42/head refs/heads/feature
+status=$(HEAD_REPO=stranger/project run_merge)
+[[ $status == 0 ]] && grep -Fq 'left fork branch stranger/project/feature' "$tmp/output" &&
+  git --git-dir="$tmp/origin.git" rev-parse --verify -q refs/heads/feature >/dev/null &&
+  git -C "$tmp/repo" rev-parse --verify -q refs/heads/feature >/dev/null || {
+  cat "$tmp/output" >&2; echo "FAIL merging a fork deleted the repository's own branch of the same name" >&2; exit 1; }
 
 setup feature_file
 rm -f "$TEST_MERGED.retargeted"

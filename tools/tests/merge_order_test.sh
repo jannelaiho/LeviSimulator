@@ -126,6 +126,7 @@ git -c push.negotiate=false push -q -f "$hub" "mine:refs/pull/9/head"
 git checkout -q --detach "$base"
 PR=9 order 3 'pull/1 goes first'
 PR=3 order 0 ''
+MINE_REPO=stranger/project PR=9 order 0 'pull request 9 is not an open one on main from a branch of up/project, so it waits for nobody'
 PR=8 order 0 'pull request 8 is not an open one on main from a branch of up/project, so it waits for nobody'
 handoff() { "$root/tools/review-pr.sh" handoff 9 --repo up/project >"$tmp/handoff" 2>"$tmp/output"; }
 handoff

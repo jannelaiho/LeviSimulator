@@ -21,7 +21,7 @@ case "$*" in
     count=$(($(cat "$DOWN_COUNT") + 1))
     if [ "$count" -le "$DOWN" ]; then echo "$count" >"$DOWN_COUNT"; echo "gh: ${DOWN_WITH:-Service Unavailable (HTTP 503)}" >&2; exit 1; fi ;;
 esac
-case "$*" in
+case "$(printf '%s\n' "$*" | sed 's|repos/O/R|repos/o/r|')" in
   'api user --jq .login') echo me ;;
   'api repos/o/r/pulls?state=open&head=me:feature') if [ -n "${EXISTING:-}" ]; then printf '[%s]\n' "$EXISTING" | sed "s/HEADSHA/$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)/" | jq --arg base "${PR_BASE:-main}" 'map(.base = {ref: $base})'; else echo '[]'; fi ;;
   'api repos/{owner}/{repo} --jq '*) echo o/r ;;
@@ -82,10 +82,12 @@ down; DOWN=2 DOWN_AT=issues/7 run 0 --title 'feat: a change' --body-file "$tmp/b
 # The remote is found whatever the letter case of its address, not guessed as the first one.
 mkdir -p "$tmp/case/O" && ln -s "$tmp/o/r.git" "$tmp/case/O/R.git"
 g init -q --bare "$tmp/decoy.git" && g remote add a-decoy "$tmp/decoy.git" && g remote set-url origin "$tmp/case/O/R.git"
-g --git-dir="$REMOTE" update-ref -d refs/heads/feature
-run 0 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
-[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) && -z $(git ls-remote "$tmp/decoy.git") ]] ||
-  { cat "$tmp/out" >&2; echo 'FAIL pushed to another remote because of the letter case' >&2; exit 1; }
+for name in o/r O/R; do
+  g --git-dir="$REMOTE" update-ref -d refs/heads/feature
+  run 0 --repo "$name" --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
+  [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) && -z $(git ls-remote "$tmp/decoy.git") ]] ||
+    { cat "$tmp/out" >&2; echo "FAIL pushed to another remote because of the letter case of $name" >&2; exit 1; }
+done
 g remote remove a-decoy && g remote set-url origin "$REMOTE"
 
 # Another open pull request that closes the same issue is named, and this one still opens. A slice on either side, or another issue, is not.

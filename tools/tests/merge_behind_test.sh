@@ -150,6 +150,12 @@ status=$(HEAD_REPO=stranger/project TEST_HEAD_REF=refs/pull/42/head run_merge)
   cat "$tmp/output" >&2; echo "FAIL the local branch made for the fork's pull request was not deleted" >&2; exit 1; }
 
 setup feature_file
+git --git-dir="$tmp/origin.git" update-ref refs/pull/42/head "$TEST_REVIEWED"
+status=$(HEAD_REPO=stranger/project TEST_HEAD_REF=refs/pull/42/head run_merge)
+[[ $status == 0 && $(git -C "$tmp/repo" rev-parse --verify -q refs/heads/feature) == "$TEST_REVIEWED" ]] || {
+  cat "$tmp/output" >&2; echo "FAIL merging a fork deleted a local branch that was not made for it" >&2; exit 1; }
+
+setup feature_file
 rm -f "$TEST_MERGED.retargeted"
 status=$(TEST_STACKED=43 run_merge)
 [[ $status == 0 && -f $TEST_MERGED.retargeted ]] || { cat "$tmp/output" >&2; echo 'FAIL a stacked pull request was not moved to main while its base branch still existed' >&2; exit 1; }

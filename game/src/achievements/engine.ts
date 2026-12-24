@@ -1,6 +1,7 @@
 import type { Command, SimState } from "../sim/types";
 import { levelOf, SKILLS } from "../sim/progress";
 import type { DeedState } from "../sim/deeds";
+import { stampCount } from "../coffeecard/rules";
 import { boardOf } from "../scores/boards";
 import { ACHIEVEMENTS, need, type AchDef, type Reward, type Targets } from "./catalogue";
 
@@ -233,6 +234,7 @@ export class AchEngine {
     if (st.money < 1) this.flag("broke");
     this.max("day", Math.floor(s.time / 1440) + 1);
     if (a.style) this.max("combo", a.style.best);
+    this.max("stamps", stampCount(s));
     if (a.prog?.xp) {
       let lo = Infinity;
       for (const k of SKILLS) lo = Math.min(lo, levelOf(a.prog.xp[k.id] ?? 0));

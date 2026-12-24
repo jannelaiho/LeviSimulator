@@ -48,9 +48,10 @@ feature_conflict() {
 cat >"$tmp/bin/gh" <<'EOF2'
 #!/bin/sh
 origin="git --git-dir=$TEST_ORIGIN"
+pr_head=${TEST_HEAD_REF:-refs/heads/feature}
 case "$*" in
   'api repos/upstream/project/pulls/42')
-    head=$($origin rev-parse --verify -q feature || echo "$TEST_REVIEWED")
+    head=$($origin rev-parse --verify -q "$pr_head" || echo "$TEST_REVIEWED")
     jq -n --arg sha "$head" \
       '{state:"open",title:"fix: add the feature",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:(env.HEAD_REPO // "upstream/project")}},user:{login:"author"},body:""}' ;;
   'api -X PUT repos/upstream/project/pulls/42/merge -f merge_method=squash -f sha='*' -f commit_title=fix: add the feature (#42) -f commit_message=')
@@ -74,9 +75,9 @@ case "$*" in
         $origin update-ref refs/heads/feature "$moved"
         outage ;;
     esac
-    [ "$8" = "sha=$($origin rev-parse feature)" ] || { echo 'gh: Head branch was modified (HTTP 409)' >&2; exit 1; }
+    [ "$8" = "sha=$($origin rev-parse "$pr_head")" ] || { echo 'gh: Head branch was modified (HTTP 409)' >&2; exit 1; }
     [ ! -f "$TEST_MERGED" ] || { echo 'gh: Pull Request is not mergeable (HTTP 405)' >&2; exit 1; }
-    tree=$($origin merge-tree --write-tree main feature) || { echo "gh: Merge conflict (HTTP 405)" >&2; exit 1; }
+    tree=$($origin merge-tree --write-tree main "$pr_head") || { echo "gh: Merge conflict (HTTP 405)" >&2; exit 1; }
     commit=$(GIT_AUTHOR_NAME=Person GIT_AUTHOR_EMAIL=1+person@users.noreply.github.com \
       GIT_COMMITTER_NAME=Web GIT_COMMITTER_EMAIL=noreply@github.com \
       $origin commit-tree "$tree" -p main -m 'fix: add the feature (#42)')
@@ -93,7 +94,7 @@ case "$*" in
     if [ -e "${LAND_LATE:-/nonexistent}" ]; then bash "$LAND_LATE" >&2 && rm "$LAND_LATE"; fi
     jq -n --arg sha "$TEST_REVIEWED" \
       '[[{commit_id:$sha,state:"COMMENTED",user:{login:"reviewer"},body:"Verdict: no blocking findings",author_association:"OWNER"}]]' ;;
-  'api repos/upstream/project/pulls/42 --jq .head.sha') $origin rev-parse feature ;;
+  'api repos/upstream/project/pulls/42 --jq .head.sha') $origin rev-parse "$pr_head" ;;
   'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end')
     if [ "${TEST_OUTAGE:-}" = stale ] && [ "$(echo read >>"$TEST_PUTS.reads"; wc -l <"$TEST_PUTS.reads")" -le 3 ]; then echo open; exit 0; fi
     if [ -f "$TEST_MERGED" ]; then echo merged; elif [ -f "$TEST_MERGED.closed" ]; then echo closed; else echo open; fi ;;
@@ -132,12 +133,21 @@ status=$(HEAD_REPO=Upstream/Project run_merge)
   cat "$tmp/output" >&2; echo 'FAIL a branch was taken for a fork because of the letter case of the repository name' >&2; exit 1; }
 
 setup feature_file
-git --git-dir="$tmp/origin.git" update-ref refs/pull/42/head refs/heads/feature
-status=$(HEAD_REPO=stranger/project run_merge)
-[[ $status == 0 ]] && grep -Fq 'left fork branch stranger/project/feature' "$tmp/output" &&
-  git --git-dir="$tmp/origin.git" rev-parse --verify -q refs/heads/feature >/dev/null &&
-  git -C "$tmp/repo" rev-parse --verify -q refs/heads/feature >/dev/null || {
-  cat "$tmp/output" >&2; echo "FAIL merging a fork deleted the repository's own branch of the same name" >&2; exit 1; }
+git --git-dir="$tmp/origin.git" update-ref refs/pull/42/head "$TEST_REVIEWED"
+git -C "$tmp/merge-pr-42" checkout -q -b fork-pr-42
+own_feature=$(as_person -C "$tmp/repo" commit-tree 'origin/main^{tree}' -p origin/main -m 'own feature')
+git -C "$tmp/repo" push -q --force origin "$own_feature:refs/heads/feature"
+git -C "$tmp/repo" update-ref refs/heads/feature "$own_feature"
+status=$(HEAD_REPO=stranger/project TEST_HEAD_REF=refs/pull/42/head run_merge)
+[[ $status == 0 ]] && grep -Fq 'left fork branch stranger/project/feature' "$tmp/output" || {
+  cat "$tmp/output" >&2; echo "FAIL a fork's pull request was not merged from its own head" >&2; exit 1; }
+[[ $(git --git-dir="$tmp/origin.git" show main:feature.ts) == feature ]] || {
+  echo "FAIL main did not get the fork's change" >&2; exit 1; }
+[[ $(git --git-dir="$tmp/origin.git" rev-parse --verify -q refs/heads/feature) == "$own_feature" &&
+  $(git -C "$tmp/repo" rev-parse --verify -q refs/heads/feature) == "$own_feature" ]] || {
+  cat "$tmp/output" >&2; echo "FAIL merging a fork changed the repository's own branch of the same name" >&2; exit 1; }
+! git -C "$tmp/repo" rev-parse --verify -q refs/heads/fork-pr-42 >/dev/null || {
+  cat "$tmp/output" >&2; echo "FAIL the local branch made for the fork's pull request was not deleted" >&2; exit 1; }
 
 setup feature_file
 rm -f "$TEST_MERGED.retargeted"

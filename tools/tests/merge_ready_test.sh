@@ -96,6 +96,7 @@ RECORD=$'<!-- test:pr record -->\n- Tested: `'$tested'`' expect 0 "--tested-sha 
 RECORD='- Tested: `'$tested'`' expect 0 '--tested-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 DRAFT=true expect 3 'is a draft'
 # A fork's head is never merged by the label or workflow path; a maintainer takes it with tools/fork-pr.sh.
+HEAD_REPO=Upstream/Project expect 0 '--reviewed-sha head'
 HEAD_REPO=stranger/project expect 3 'only branches of upstream/project can be merged here'
 MERGED=true expect 0 'already merged; nothing to do'
 MERGED=true DRAFT=true expect 0 'already merged; nothing to do'

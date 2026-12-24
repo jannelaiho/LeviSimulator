@@ -38,7 +38,7 @@ case "$*" in *"${DOWN_AT:-no such call}"*) echo 'gh: Service Unavailable (HTTP 5
 case "$*" in
   'api --paginate --slurp repos/up/project/pulls?state=open&base=main&per_page=100')
     jq -n --arg other "${OTHER_REPO:-up/project}" --argjson age "${AGE:-60}" --argjson mine "${MINE:-9}" '
-      [[{number: $mine, head: {ref: (env.MINE_REF // "mine"), repo: {full_name: "up/project"}}, updated_at: (now | todate)}],
+      [[{number: $mine, head: {ref: (env.MINE_REF // "mine"), repo: {full_name: (env.MINE_REPO // "up/project")}}, updated_at: (now | todate)}],
        [(1, 2, 3) | {number: ., draft: (env.DRAFT == "\(.)"), head: {ref: "branch-\(.)", repo: {full_name: $other}}, updated_at: (now - $age | todate)}]]' ;;
   'api --paginate --slurp repos/up/project/pulls/'*'/reviews?per_page=100')
     n=${4#*pulls/}
@@ -91,6 +91,7 @@ grep -Fxq '  list.ts' "$tmp/output"
 [ "$(grep -c 'goes first' "$tmp/output")" = 1 ]
 AGE=9000 order 0 ''
 OTHER_REPO=stranger/project order 0 ''
+OTHER_REPO=Up/Project MINE_REPO=Up/Project order 3 'pull/1 goes first'
 
 # A draft without a record whose last commit and review are both old holds nobody up; it is still named.
 at() { jq -nr --argjson ago "$1" 'now - $ago | todate[11:16]'; }
@@ -125,6 +126,7 @@ git -c push.negotiate=false push -q -f "$hub" "mine:refs/pull/9/head"
 git checkout -q --detach "$base"
 PR=9 order 3 'pull/1 goes first'
 PR=3 order 0 ''
+MINE_REPO=stranger/project PR=9 order 0 'pull request 9 is not an open one on main from a branch of up/project, so it waits for nobody'
 PR=8 order 0 'pull request 8 is not an open one on main from a branch of up/project, so it waits for nobody'
 handoff() { "$root/tools/review-pr.sh" handoff 9 --repo up/project >"$tmp/handoff" 2>"$tmp/output"; }
 handoff

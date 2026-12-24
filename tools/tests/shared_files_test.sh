@@ -38,7 +38,7 @@ cat >"$tmp/bin/gh" <<'MOCK'
 [ -z "${DOWN:-}" ] || { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
 [ "$*" = 'api --paginate --slurp repos/up/project/pulls?state=open&base=main&per_page=100' ] || { echo "unexpected gh command: $*" >&2; exit 1; }
 jq -n '[[{number: 9, title: "mine", head: {ref: "mine", repo: {full_name: "up/project"}}}],
-  [(1, 2, 4) | {number: ., title: "fix: \(.)", head: {ref: "branch-\(.)", repo: {full_name: "up/project"}}}],
+  [(1, 2, 4) | {number: ., title: "fix: \(.)", head: {ref: "branch-\(.)", repo: {full_name: (env.OTHER_REPO // "up/project")}}}],
   [{number: 3, title: "from a fork", head: {ref: "branch-3", repo: {full_name: "stranger/project"}}}]]'
 MOCK
 chmod +x "$tmp/bin/gh"
@@ -52,6 +52,7 @@ pull request 1 (fix: 1) also changes: one.ts, sp ace.ts
 pull request 4 (fix: 4) also changes: a.ts, b.ts, c.ts, d.ts, one.ts and 1 more
 EXPECTED
 [ -z "$(git for-each-ref refs/shared-files)" ]
+OTHER_REPO=Up/Project "$root/tools/shared-files.sh" --repo up/project | diff "$tmp/output" -
 git -C "$hub" update-ref -d refs/pull/2/head
 "$root/tools/shared-files.sh" --repo up/project 2>"$tmp/err" | diff "$tmp/output" -
 grep -Fq 'no head for pull request 2, so it is left out' "$tmp/err"

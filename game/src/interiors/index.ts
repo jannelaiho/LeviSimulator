@@ -1,8 +1,9 @@
 import { boardGeometry } from "../world/signFace";
+import { stageOffer } from "./arena";
 import { keepTrying } from "./keepTrying";
 import { addRoomDoor } from "../world/wayFree";
 import * as THREE from "three";
-import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "../net/nameCrowd";
+import { NAME_FADE, type NameBox, nameHeight, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "../net/nameCrowd";
 import type { ActionKind } from "../player/actionKind";
 import type { World } from "../types";
 import type { Command, InteriorWorld, SimState, ToastKind } from "../sim/types";
@@ -910,6 +911,7 @@ export class InteriorSystem {
     if (p.kind === "bed" && s.clockShared) return "Have a power nap";
     if (p.kind === "coat" && this.coatHook) return this.coatHook.label(s);
     if (p.kind === "knots" && this.knotsHook) return this.knotsHook.label();
+    if (p.kind === "band") return stageOffer(gigOn(hourOfDay(s)));
     return p.label;
   }
 
@@ -1441,7 +1443,8 @@ export class InteriorSystem {
     const bar = calm ? clock / CALM_BAR_S : songBar;
     const beat = calm ? CALM_PULSE : kick;
     const pace = calm ? CALM_PACE : 1;
-    for (const a of b.anims) a({ t, lampT: t * pace, dt, beat, bar, songBar });
+    const gig = gigOn(hourOfDay(s));
+    for (const a of b.anims) a({ t, lampT: t * pace, dt, beat, bar, songBar, gig });
     if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440));
     const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1;
     lampFrame(b.lights, t, dt, beat, bar, house, pace);
@@ -1801,7 +1804,7 @@ export class InteriorSystem {
       rp.yaw = yaw;
       rp.look = look;
       rp.flags = c.flags;
-      const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));
+      const h = nameHeight(this.camPos.distanceTo(rp.tag.position), 0.13, 0.045, 0.45);
       rp.tag.scale.set(h * 4, h, 1);
       rp.tag.visible = !hidden && !r.muted;
       rp.hidden = hidden || !!r.muted;

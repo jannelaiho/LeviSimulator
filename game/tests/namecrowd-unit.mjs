@@ -1,4 +1,4 @@
-import { nameRank, newNameBox, placeName, thinNames } from "../src/net/nameCrowd.ts";
+import { nameHeight, nameRank, newNameBox, placeName, thinNames } from "../src/net/nameCrowd.ts";
 
 let bad = 0;
 const ok = (condition, message) => {
@@ -41,6 +41,16 @@ ok(shown.length > 2 && !clash, "in a full room the names that are shown stand cl
 ok(
   crowd.every((b, i) => i === 0 || crowd[i - 1].rank <= b.rank),
   "the names end up in order of rank",
+);
+
+const onScreen = (d) => nameHeight(d, 0.4, 0.055, 14) / d;
+ok(
+  [0.3, 1, 2, 4].every((d) => onScreen(d) <= onScreen(4.4) + 0.001),
+  "a name right by the camera is no larger on the screen than one a few metres away",
+);
+ok(
+  nameHeight(6, 0.4, 0.055, 14) === 0.4 && Math.abs(nameHeight(100, 0.4, 0.055, 14) - 5.5) < 1e-9 && nameHeight(900, 0.4, 0.055, 14) === 14,
+  "farther off, names keep their size",
 );
 
 const eye = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };

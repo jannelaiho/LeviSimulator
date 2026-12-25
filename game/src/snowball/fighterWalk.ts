@@ -131,6 +131,8 @@ export interface Walker extends Mover {
   seenAt: number;
   arriving: boolean;
   there: boolean;
+  /** seconds they have got nowhere on their way */
+  stuck: number;
 }
 
 export const newWalker = (): Walker => ({
@@ -146,6 +148,7 @@ export const newWalker = (): Walker => ({
   seenAt: Number.NEGATIVE_INFINITY,
   arriving: false,
   there: false,
+  stuck: 0,
 });
 
 const APART_M = 0.62;
@@ -154,6 +157,8 @@ const THERE_M = 0.12;
 const CORNER_M = 0.35;
 
 const NEAR_ENOUGH_M = 1;
+const SLOW_MPS = 1;
+const STUCK_S = 0.3;
 /** The ground of an arena is clear; further out there are trees and benches to go round. */
 const ARENA_U = 16;
 const ARENA_W = 7;
@@ -175,6 +180,12 @@ export function sendTo(a: Walker, s: FortSite, x: number, z: number): void {
   a.there = false;
 }
 
+/** Takes them out of the picture, to be put where the plan has them. */
+export function forget(a: Walker): void {
+  a.x = a.toX = Number.NaN;
+  a.arriving = false;
+}
+
 export function putAt(a: Walker, x: number, z: number): void {
   a.x = x;
   a.z = z;
@@ -188,7 +199,7 @@ function push(a: Walker, x: number, z: number, share: number): boolean {
   const dx = a.x - x,
     dz = a.z - z,
     d = Math.hypot(dx, dz);
-  if (d >= APART_M) return false;
+  if (!(d < APART_M)) return false;
   const k = ((APART_M - d) * share) / (d || 1);
   const nx = a.x + (d ? dx * k : k),
     nz = a.z + dz * k;
@@ -269,4 +280,9 @@ export function stepWalker(c: Ctx, a: Walker, all: readonly Walker[], s: FortSit
   if (left > NEAR_ENOUGH_M) a.there = false;
   else if (met) a.there = true;
   a.speed = Math.hypot(a.x - x, a.z - z) / c.dt;
+  a.stuck = a.there || a.speed > SLOW_MPS ? 0 : a.stuck + c.dt;
+  if (a.stuck < STUCK_S) return;
+  a.stuck = 0;
+  a.way = wayRound(s, a.x, a.z, a.way[a.way.length - 1]);
+  a.next = 0;
 }

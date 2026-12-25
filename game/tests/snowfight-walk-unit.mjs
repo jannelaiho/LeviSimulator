@@ -84,6 +84,7 @@ for (const seed of [3, 11, 42]) {
   const touching = new Map();
   let was = null;
   let late = 0;
+  const away = m.bodies.map(() => 0);
   for (let t = 0; t < secs; t += DT) {
     thrown.length = 0;
     const before = m.bodies.map((b) => ({ x: b.x, z: b.z }));
@@ -106,15 +107,16 @@ for (const seed of [3, 11, 42]) {
     const pos = [0, 0];
     m.bodies.forEach((b, i) => {
       const { walking, seg } = fight.planPos(m, i, now, pos);
-      if (seg && !walking && m.walkers[i].there && Math.hypot(b.x - pos[0], b.z - pos[1]) > 2) late++;
+      away[i] = seg && !walking && !fight.isOut(m, `n${i}`, now) && Math.hypot(b.x - pos[0], b.z - pos[1]) > 1.1 ? away[i] + DT : 0;
+      late = Math.max(late, away[i]);
     });
   }
   ok(walls === 0, `seed ${seed}: nobody walks through a fort (${walls} of ${steps} steps)`);
   ok(pairs < steps * 0.001 && longest <= 6, `nor stands in somebody else (${pairs} steps, at most ${longest} in a row)`);
   ok(onPlayer === 0, `nor in the player (${onPlayer})`);
-  ok(fastest < 6, `nobody jumps (${fastest.toFixed(1)} m/s at most)`);
+  ok(fastest < 8, `nobody jumps (${fastest.toFixed(1)} m/s at most)`);
   ok(thrownAway === 0, "balls come from the hands that throw them");
-  ok(late === 0, "everybody gets to where the plan has them");
+  ok(late < 4, `everybody gets to where the plan has them (${late.toFixed(1)} s late at most)`);
   let gone = 0;
   for (let t = 0; t < 12; t += DT) {
     frame();
@@ -122,5 +124,58 @@ for (const seed of [3, 11, 42]) {
   }
   ok(fight.leavers.length === m.bodies.length && gone === 0, `they leave round the forts (${gone})`);
   fight.leavers.length = 0;
+}
+
+/** Fighters at the start of the first round who are not on their own side of the arena. */
+function outside(m) {
+  return m.walkers.filter((a) => {
+    const u = (a.x - spot.x) * spot.ax + (a.z - spot.z) * spot.az;
+    const w = (a.z - spot.z) * spot.ax - (a.x - spot.x) * spot.az;
+    return !(Math.abs(u) < 18 && Math.abs(w) < 8);
+  }).length;
+}
+const camAt = (d) => Object.assign(c.cam, { x: spot.x + spot.az * d, z: spot.z - spot.ax * d });
+const cases = {
+  "after a hidden tab": { hiddenAt: 4 },
+  "seen late": { seenAt: 5 },
+  "watched from 40 m": { cam: 40 },
+  "with a house in the way": { house: true },
+};
+const collide = world.collide;
+for (const [name, { hiddenAt = -1, seenAt = 0, cam = 9, house }] of Object.entries(cases)) {
+  camAt(cam);
+  if (house)
+    world.collide = (p, r) =>
+      collide(p, r) ||
+      (Math.abs((p.x - spot.x) * spot.az - (p.z - spot.z) * spot.ax - 14) < 1 + r && Math.abs((p.x - spot.x) * spot.ax + (p.z - spot.z) * spot.az) < 40);
+  const m = fight.ensure(0, now + M.GATHER_S * 1000, 7, M.ROUNDS, M.ROUND_S, true);
+  now += seenAt * 1000;
+  for (let t = seenAt; t < M.GATHER_S + 0.1; t += DT) {
+    if (Math.abs(t - hiddenAt) < DT / 2) {
+      now += 2000;
+      t += 2;
+    }
+    frame();
+  }
+  ok(outside(m) === 0, `${name}: everybody is in the arena when the round starts (${outside(m)} are not)`);
+  let jumps = 0;
+  for (let t = 0; t < 8; t += DT) {
+    const was = m.bodies.map((b) => ({ x: b.x, z: b.z }));
+    if (Math.abs(t - 4) < DT / 2) {
+      now += 2000;
+      frame();
+      const pos = [0, 0];
+      m.bodies.forEach((b, i) => {
+        const { seg } = fight.planPos(m, i, now, pos);
+        if (seg && Math.hypot(b.x - seg.x, b.z - seg.z) > 1.1) jumps++;
+      });
+    } else {
+      frame();
+      if (m.bodies.some((b, i) => far(b, was[i]) > 0.3)) jumps++;
+    }
+  }
+  ok(jumps === 0, `${name}: nobody jumps away, and whoever was not drawn is where the plan has them (${jumps})`);
+  world.collide = collide;
+  fight.matches.clear();
 }
 process.exit(bad ? 1 : 0);

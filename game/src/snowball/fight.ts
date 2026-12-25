@@ -11,7 +11,7 @@ import { IDLE_CHAT, crashPose, idlePose, stridePhase, walkPose } from "../npc/an
 import { tossPose } from "../player/throwables";
 import type { Places } from "../events/places";
 import { FORT_D, type Forts } from "./forts";
-import { arrivalSpot, newWalker, putAt, sendTo, stepWalker, type Walker } from "./fighterWalk";
+import { arrivalSpot, forget, newWalker, putAt, sendTo, stepWalker, type Walker } from "./fighterWalk";
 import { isPresent, setOff, stepClear } from "../events/steer";
 import { H, SMALL, stepBall } from "./balls";
 
@@ -137,8 +137,9 @@ const _o = [0, 0];
 const _to = [0, 0];
 const STANDS = { seg: null, rt: 0 };
 const RUN_MPS = 3.6;
-/** From further away nobody sees them come. */
-const COMES_M = 45;
+const SPRINT_MPS = 6;
+/** They come from this far on the other side of the camera, where there is time enough. */
+const COMES_FROM_M = 30;
 const LEAVE_MPS = 1.35;
 const TURN_RATE = 12;
 /** Somebody who was not drawn for this long is put where the plan has them. */
@@ -852,13 +853,15 @@ export class Fight {
       _to[0] = seg.x;
       _to[1] = seg.z;
     }
-    const isNew = Number.isNaN(a.x) || now - a.seenAt > UNSEEN_MS;
-    if (isNew) a.x = Number.NaN;
+    const isFirst = a.seenAt === Number.NEGATIVE_INFINITY;
+    const isNew = now - a.seenAt > UNSEEN_MS || (a.arriving && !gathers);
+    if (isNew) forget(a);
     a.seenAt = now;
+    const left = (m.key - now) / 1000;
     const dx = s.x - c.cam.x,
       dz = s.z - c.cam.z,
       d = Math.hypot(dx, dz) || 1;
-    if (isNew && playing && gathers && d < COMES_M) {
+    if (isFirst && gathers && d + COMES_FROM_M < left * SPRINT_MPS) {
       const side = (slot % 2 ? 1 : -1) * (6 + (slot % SIDE) * 2);
       const at = arrivalSpot(c, c.cam.x - (dx / d) * 18 + (-dz / d) * side, c.cam.z - (dz / d) * 18 + (dx / d) * side);
       putAt(a, at[0], at[1]);
@@ -869,7 +872,9 @@ export class Fight {
     if (Number.isNaN(a.x)) putAt(a, a.way[0][0], a.way[0][1]);
     const x = a.x,
       z = a.z;
-    stepWalker(c, a, m.walkers, s, RUN_MPS, playing && this.isOut(m, "n" + slot, now));
+    const hurry = gathers ? Math.hypot(a.toX - a.x, a.toZ - a.z) / Math.max(0.5, left - 1.5) : 0;
+    const mps = Math.min(SPRINT_MPS, Math.max(RUN_MPS, hurry));
+    stepWalker(c, a, m.walkers, s, mps, playing && this.isOut(m, "n" + slot, now));
     const dir = team === 0 ? 1 : -1;
     const faces = a.speed > 0.4 ? Math.atan2(x - a.x, z - a.z) : Math.atan2(a.x - (s.x + s.ax * FORT_D * dir), a.z - (s.z + s.az * FORT_D * dir));
     const b = m.bodies[slot];

@@ -314,9 +314,9 @@ sh tests/e2e/gate.sh node tests/e2e/film.mjs /tmp/film --case villager --case "m
 sh tests/e2e/gate.sh node tests/e2e/film.mjs /tmp/film --case footprints --before origin/main                         # the strip of that commit above the one of this tree
 ```
 
-- Cases (`CASES` in `game/tests/e2e/helpers/filmCase.mjs`; add one there): `me`, `villager`, `villagerfront`, `footprints`, `stairs`, `deck`, and `road` (a fixed camera).
+- Cases (`CASES` in `game/tests/e2e/helpers/filmCase.mjs`; add one there): `me`, `villager`, `villagerfront`, `footprints`, `stairs`, `deck`, and the fixed cameras `road` and `derby` (the start and finish line).
 - After `@`, any of: `at` (`x,z` or `x,z,yaw`; several parted by `;`, and the first where the person can be seen is used), `time` (`12:00`), `do` (a setup
-  such as `L.setup.ski()`, run at each place tried, with a fresh game for the next case; write `&` in it as `%26`), `who` (`me`, or `villager`: the nearest one walking in the clear), `keys`, `from`, `every`,
+  such as `L.setup.ski()`, run at each place tried, with a fresh game for the next case; a text answer is a refusal and fails the case; write `&` in it as `%26`), `who` (`me`, or `villager`: the nearest one walking in the clear), `keys`, `from`, `every`,
   `frames`, `angle`, `dist` (as in `movement.mjs`), `up` (camera height over the feet, in metres), `clear=0` (film although something seems to hide the person).
 - It looks for trees, walls, snowbanks and other villagers between the camera and the person when the film starts, not along the player's whole way. A sign or an awning over a
   high camera is not noticed.
@@ -325,6 +325,9 @@ sh tests/e2e/gate.sh node tests/e2e/film.mjs /tmp/film --case footprints --befor
   `look`, and a camera under the ground is refused with the height there. `do` runs just before `from` is counted, so a forced happening is filmed from
   its start: `--case "road@cam=-1545,212,-1880&look=-1531,208,-1889&do=L.huskyrun.force(L.state.time)&from=1&every=20"`. Without `at` the player stands
   a few metres behind the camera; give `at` if they are in the way of traffic there, or if what is filmed needs them near.
+- **A moment of a derby heat:** `derby` starts heat 1 as it begins. Name another heat and second with `do`:
+  `--case "derby@do=L.setup.derby(3, 40)&frames=12"`. With a fixed camera the first picture is `from` frames after that second; a camera that follows
+  also lets 150 frames (2.5 s) pass first. A `--before` commit without `L.setup.derby` gives no derby strip.
 - The game's own camera does the filming, because villagers only move their legs where it sees them.
 - The same command films the same people, so `--before` compares like with like; how a step falls can still differ by a frame. Each style has its own villagers.
 
@@ -422,6 +425,7 @@ check never has to play its way there. Each returns `true` or a short reason. Ot
 | Call | State |
 |---|---|
 | `L.setup.app("feed")` | A phone app by id: home, feed, quests, friends, selfie, taxi, ski, scores, tours, achv, guide, cabins, extra |
+| `L.setup.derby(3, 40)` | The clock that the reindeer derby and its friends' news share is put 40 s after the start of heat 3 (below 0: the line-up; a heat is 100 s), and runs on from there. Answers a reason unless the derby is on (10:30 to 12:00) |
 | `L.setup.postSheet()` | The Frostagram post sheet over the game with a test photo (needs the online room) |
 | `L.setup.post("caption")` | Posts that photo to the feed (local worker only) |
 | `L.setup.hold("beer", 5)` | A drink in the hand, with that many sips |

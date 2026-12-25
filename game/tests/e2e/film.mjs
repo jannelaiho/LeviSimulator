@@ -7,7 +7,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { checkOut, imageTag, saveSheet, serveTree } from "./helpers/devPage.mjs";
-import { CASES, CELL, readCase } from "./helpers/filmCase.mjs";
+import { CASES, CELL, checkSetup, readCase } from "./helpers/filmCase.mjs";
 import { installFilm } from "./helpers/filmPage.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { enterSeeded, seedPage } from "./helpers/seededTrip.mjs";
@@ -60,7 +60,7 @@ async function hold(page, held, wanted) {
 
 async function setUp(page, ask) {
   if (!ask.do) return;
-  await page.evaluate((code) => window.__seed.during(new Function("L", `return (${code});`)(window.__levi)), ask.do);
+  checkSetup(await page.evaluate((code) => window.__seed.during(new Function("L", `return (${code});`)(window.__levi)), ask.do));
 }
 
 /** Goes from place to place until one shows the person. */

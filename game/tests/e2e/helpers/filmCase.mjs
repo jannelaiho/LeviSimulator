@@ -44,6 +44,7 @@ export const CASES = {
   stairs: { at: "-1785,-2291.7,1.56;-1640.9,-2122.3,1.61;-1724.4,-2176.3,1.77", keys: "0:W", from: "30", every: "8", angle: "-90", up: "1.6" },
   deck: { at: "-1362,-1618,3.14", keys: "0:W", from: "0", every: "10", angle: "90", up: "1.6" },
   road: { cam: "-1549,216,-1848", look: "-1533,207,-1885", every: "12", frames: "6" },
+  derby: { cam: "-1222,208,-1648", look: "-1213,202,-1664", time: "11:00", do: "L.setup.derby(1, 0)", from: "1", every: "20", frames: "6" },
 };
 
 const CODES = { Shift: "ShiftLeft", Space: "Space" };
@@ -81,6 +82,10 @@ function readPlaces(text) {
     const [x, z, yaw = 0] = numbers;
     return { x, z, yaw };
   });
+}
+
+export function checkSetup(answer) {
+  if (typeof answer === "string") throw new Error(`setup refused: ${answer}`);
 }
 
 export function readCase(spec) {

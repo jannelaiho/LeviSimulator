@@ -73,6 +73,7 @@ same(ps.relabel("W kick · A/D steer · S brake."), "R2 kick · stick ←→ ste
 same(ps.relabel("Plan C fails. A tourist gets Vitamin C, Erkki E."), "Plan C fails. A tourist gets Vitamin C, Erkki E.", "letters that are no keys stay");
 same(ps.relabel('<b data-code="KeyQ">Space</b>'), '<b data-code="KeyQ">✕</b>', "the code behind a key cap stays");
 same(ps.relabel("Stuck! <b>S</b> reverse"), "Stuck! <b>L2</b> reverse", "reversing is a trigger");
+same(ps.relabel("POLIISI! Pull over: stop the vehicle (<b>S</b>)"), "POLIISI! Pull over: stop the vehicle (<b>L2</b>)", "and so is stopping for the police");
 same(M.padKind("DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)"), "playstation", "a PS5 controller");
 same(M.padKind("Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)"), "xbox", "an Xbox controller");
 

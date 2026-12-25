@@ -39,7 +39,7 @@ Object.assign(document, {
   createTextNode: (t) => ({ text: t }),
   getElementById: () => null,
   querySelector: (q) => (q === ".drv-panel" ? drvPanel : q.includes('data-m="drive"') && mode === "drive" ? {} : null),
-  querySelectorAll: () => obstacles.map((r) => ({ getBoundingClientRect: () => r })),
+  querySelectorAll: (q) => obstacles.filter((r) => !r.plate || q.includes(r.plate)).map((r) => ({ getBoundingClientRect: () => r })),
   documentElement: { classList: { contains: (c) => c === "touch" || c === "phone" } },
   head: makeEl(),
   body: { append: (el) => (root = el) },
@@ -123,7 +123,7 @@ assert.notEqual(place(), narrow, "each caption in a car is placed afresh");
 
 globalThis.innerWidth = 568;
 globalThis.innerHeight = 320;
-const map = rect(16, 8, 98, 98);
+const map = { ...rect(16, 8, 98, 98), plate: ".minimap" };
 const menu = rect(468, 8, 88, 44);
 obstacles = [map, menu, rect(142, 270, 72, 40), rect(346, 250, 200, 60)];
 run();
@@ -134,7 +134,7 @@ const right = left + parseFloat(root.style.width);
 assert.ok(top + 24 < innerHeight * 0.5, "a caption in the sky ends above the car");
 assert.ok(left >= map.right && (right <= menu.left || top >= menu.bottom), "it keeps off the map and the menu buttons");
 
-const message = rect(366, 64, 190, 41);
+const message = { ...rect(366, 24, 190, 41), plate: ".toast" };
 obstacles.push(message);
 clock += 300;
 later();

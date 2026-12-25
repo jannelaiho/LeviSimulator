@@ -39,6 +39,8 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **The wire protocol** is in `game/src/net/protocol.ts` and validated in `game/worker/room.ts`. Old clients
   stay connected for minutes after a deploy: a protocol change must keep working with the previous client and
   the previous server. Add capability bits or optional trailing fields; never renumber or reuse.
+- **The Worker type-checks some of `src/` without the page's types.** Declare shared types in `game/src/types.ts` itself, not as imports
+  from files that use the page (such as `world/lifts.ts`), and check with `npm run typecheck`: `tsc --noEmit` alone misses it.
 - **A pose friends see** takes the next free emote id (31, then 32 and up) and one line in `POSES` (`game/src/player/emotes.ts`); type checking refuses an id
   used twice there. Give `emoteToBits(id)` to `net.emoteBits` unchanged: `|` loses an id above 31. Older versions show a plain player.
 - **Quest messages** (`net.sendQuest(op, id, data)`) carry what a feature shares online. Listen with `net.listenQuest(id, handler)`; it

@@ -986,7 +986,7 @@ for (const n of [3, 4, 5]) {
   ok(b.calls.st === "in", "the phone rings");
   press("Enter", { click: () => b.calls.hangup() });
   ok(b.calls.st === "idle" && a.calls.st === "idle", "Enter on Decline declines the call, it does not answer it");
-  v.run(12);
+  v.run(60);
   a.calls.dial(b.id);
   press("Escape");
   ok(closed === 1 && b.calls.st === "in", "Esc puts the phone away and the call rings on");

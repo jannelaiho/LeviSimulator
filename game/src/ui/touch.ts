@@ -12,6 +12,7 @@ import { touchFullscreenEntry } from "./pwa";
 import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
 import { setHTML, setText } from "./setHtml";
+import { type LeftPills, placePills } from "./leftPills";
 import { ICON, type IconName, handsIcon, iconFor, setPicture } from "./touchIcons";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
@@ -285,6 +286,13 @@ function moveTo(el: HTMLElement, x: number | null, y: number | null): void {
   const top = y === null ? "" : `${Math.round(y)}px`;
   if (el.style.left !== left) el.style.left = left;
   if (el.style.top !== top) el.style.top = top;
+}
+
+/** The right edge of the contest panel, which has the chase plate's usual place at the top; 0 without one. */
+function contestRight(ui: HTMLElement): number {
+  let right = 0;
+  if (ui.classList.contains("racing")) for (const p of ui.querySelectorAll(".ev-race")) right = Math.max(right, p.getBoundingClientRect().right);
+  return right;
 }
 
 const sndOpen = (): boolean => !!document.querySelector(".snd-panel.show");
@@ -608,7 +616,8 @@ export class TouchControls {
     // a race clock has the place at the top, so the chase plate joins the column beside the map
     const clock = !!document.querySelector(".clock-plate.on:not(.off)");
     if (wanted) {
-      moveTo(wanted, clock ? x / PLATE_ZOOM : null, clock ? y / PLATE_ZOOM : null);
+      const contest = clock ? 0 : contestRight(ui);
+      moveTo(wanted, clock ? x / PLATE_ZOOM : contest ? (contest - o.left + COLUMN_GAP) / PLATE_ZOOM : null, clock ? y / PLATE_ZOOM : null);
       if (clock && wanted.offsetWidth) y = wanted.getBoundingClientRect().bottom - o.top + COLUMN_GAP;
     }
     const police = document.querySelector<HTMLElement>(".drv-police");
@@ -965,15 +974,22 @@ export class TouchControls {
     const root = this.el.getBoundingClientRect();
     if (!r || !r.height) return;
     const warns = map && document.querySelector<HTMLElement>(".ui.racing .hud-tl:has(.hud-warns)")?.getBoundingClientRect();
-    const bottom = warns && warns.top >= r.bottom && warns.left < r.right ? warns.bottom : r.bottom;
-    const beside = bottom - root.top > root.height * 0.5;
-    const v = `${beside ? BESIDE_TOP : Math.round(bottom - root.top + 8)}px`;
-    const x = `${beside ? Math.round(r.right - root.left + 8) : 16}px`;
+    const at = placePills(root, r, warns || null);
+    this.placeChip(root, at);
+    const v = `${at.y}px`;
+    const x = `${at.x}px`;
     if (v === this.tlB && x === this.tlX) return;
     this.tlB = v;
     this.tlX = x;
     this.el.style.setProperty("--tl-x", x);
     this.el.style.setProperty("--tl-b", v);
+  }
+
+  private placeChip(root: DOMRect, at: LeftPills): void {
+    const chip = document.querySelector<HTMLElement>(".vc-chip");
+    if (!chip) return;
+    moveTo(chip, at.chip && root.left + at.chip.x, at.chip && root.top + at.chip.y);
+    chip.classList.toggle("dot", !!at.chip && at.beside);
   }
 
   private chatAt = "";
@@ -1284,7 +1300,6 @@ const GAME_AIM = 1.2;
 const R = 46;
 const DEAD = 0.14;
 const PALM_R = 38;
-const BESIDE_TOP = 134;
 const CHAT_X = 105;
 const CHAT_UP = 217;
 

@@ -22,6 +22,7 @@ const CSS = `
 .vc-chip{position:fixed;left:54px;bottom:164px;z-index:60;height:34px;padding:0 9px;border-radius:var(--r);display:none;align-items:center;gap:6px;background:var(--plate);
   color:var(--paper);font:600 13px/1 var(--f-display);opacity:.35;pointer-events:none;transition:opacity .15s}
 .vc-chip.show{display:flex}
+.vc-chip.dot span{display:none}
 .vc-hint{position:fixed;left:54px;bottom:204px;z-index:60;max-width:300px;padding:7px 10px;border-radius:var(--r);background:var(--plate);color:var(--paper);
   font:400 13px/1.3 var(--f-body);opacity:0;transition:opacity .25s;pointer-events:none}
 .vc-hint.show{opacity:1}

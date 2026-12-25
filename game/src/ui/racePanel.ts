@@ -12,6 +12,7 @@ html.phone .ev-race{left:calc(env(safe-area-inset-left) + 116px);max-width:calc(
 html.phone .ui.racing .hud-tl:not(:has(.hud-warns)){visibility:hidden}
 html.phone .ui.racing .hud-tl.hud-tl{top:calc((env(safe-area-inset-top) + 116px)/.66);left:calc((env(safe-area-inset-left) + 16px)/.66)}
 html.phone .ui.racing .hud-tl .qt{display:none!important}
+html.phone .ui.racing .wanted{min-width:0;padding:6px 8px}
 html.phone .ui.racing .toasts{width:auto;left:calc(env(safe-area-inset-left) + 208px);right:calc(env(safe-area-inset-right) + 80px)}}
 `;
 

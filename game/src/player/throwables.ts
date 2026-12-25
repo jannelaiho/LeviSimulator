@@ -62,6 +62,8 @@ export const ARC_AFTER_S = 0.15;
 const FOLLOW_T = 0.5;
 const MAX_AGE = 9;
 const GHOST_KEEP = 25;
+/** Nothing comes to rest on a friend's roof, which drives away: what lands there falls through, and only what comes from the side bounces. */
+const FROM_THE_SIDE_M = 0.45;
 
 interface Env {
   indoor: boolean;
@@ -143,7 +145,8 @@ export function outdoorEnv(world: World, parent: THREE.Object3D, getState: () =>
         const [a, c] = local(v, pos.x, pos.z);
         const ha = sp.len / 2 + r * 0.5,
           hc = sp.wid / 2 + r * 0.5;
-        if (Math.abs(a) >= ha || Math.abs(c) >= hc) continue;
+        const deep = Math.min(ha - Math.abs(a), hc - Math.abs(c));
+        if (deep <= 0 || (i >= mine.length && deep > FROM_THE_SIDE_M)) continue;
         const fx = -Math.sin(v.yaw),
           fz = -Math.cos(v.yaw);
         if (ha - Math.abs(a) < hc - Math.abs(c)) {

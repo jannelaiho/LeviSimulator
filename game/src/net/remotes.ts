@@ -3,6 +3,7 @@ import { ServerWall } from "../daily/clock";
 import { CLOCKS_AGREE_MS } from "./client";
 import { NUM_KEYS, REST_KEYS, ROOT_KEYS, STEP_KEYS } from "../player/poseKeys";
 import * as THREE from "three";
+import { VEHICLE_SPECS } from "../sim/vehicleBase";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
 import { CharacterBatch, newPose, type HandPose, type RestPose, type Look, type Pose } from "../npc/rig";
@@ -113,8 +114,10 @@ const CAR_DETAIL_M = 150;
 const CLIMB_SEEN_M = 60;
 const taxiSeat = (cab: Seated, p: { x: number; z: number }): number => (onRight(cab, p) ? 3 : 2);
 const CLIMB_ROOM_M = 0.25;
-const GUESS_CAR_R = 0.9;
 const GUESS_BODY_R = 0.3;
+/** a car that scrapes along a wall is not stopped by it */
+const GUESS_SCRAPE_M = 0.15;
+const OFF_LIFT_EASE = 4;
 const GUESS_STEP_M = 0.4;
 const CLIMB_RATE = 40;
 const CLEAR = new THREE.Vector3();
@@ -694,7 +697,8 @@ export class RemotePlayer {
     if (!from || s.mode === "lift") return;
     const dx = s.x - from.x;
     const dz = s.z - from.z;
-    const r = s.mode === "drive" ? GUESS_CAR_R : GUESS_BODY_R;
+    const r = s.mode === "drive" ? VEHICLE_SPECS[VEHICLES[s.veh - 1] ?? "car"].wid / 2 - GUESS_SCRAPE_M : GUESS_BODY_R;
+    if (world.collide(CLEAR.set(from.x, from.y, from.z), r, from.y)) return;
     const n = Math.ceil(Math.hypot(dx, dz) / GUESS_STEP_M);
     for (let i = 1; i <= n; i++) {
       const y = from.y + ((s.y - from.y) * i) / n;
@@ -823,14 +827,29 @@ export class RemotePlayer {
     return ON_THE_WAY;
   }
 
+  /** from their own place on the lift to where they were drawn on it, let go of gently once they are off */
+  private readonly offLift = new THREE.Vector3();
+
   private shareLift(fr: UpdFrame, lift: SharedLift): void {
     const { s, world } = fr;
     fr.chairSide = 0;
-    if (s.mode !== "lift") return;
+    const off = this.offLift;
+    if (s.mode !== "lift") {
+      if (off.lengthSq() < 1e-4) return;
+      off.multiplyScalar(Math.exp(-OFF_LIFT_EASE * fr.dt));
+      Object.assign(ON_THE_LIFT, s);
+      ON_THE_LIFT.x += off.x;
+      ON_THE_LIFT.z += off.z;
+      const rise = world.heightAt(ON_THE_LIFT.x, ON_THE_LIFT.z) - world.heightAt(s.x, s.z);
+      fr.y += fr.grounded ? rise : Math.max(rise, off.y);
+      fr.s = ON_THE_LIFT;
+      return;
+    }
     const kind = s.flags & F.seated ? (s.flags & F.gondola ? "cabin" : "chair") : "tow";
     Object.assign(ON_THE_LIFT, s);
     ON_THE_LIFT.y = fr.y;
     const at = lift.place(this.id, kind, ON_THE_LIFT, fr.dt, world.heightAt);
+    off.set(at.x - s.x, at.y - fr.y, at.z - s.z);
     ON_THE_LIFT.x = at.x;
     ON_THE_LIFT.z = at.z;
     ON_THE_LIFT.yaw = at.yaw;
@@ -1511,8 +1530,6 @@ export class RemotePlayer {
     const fr = FRAME;
     const drawn = this.onTheWay(s, dt);
     fr.s = drawn;
-    this.held.x = drawn.x;
-    this.held.z = drawn.z;
     fr.time = time;
     fr.dt = dt;
     fr.world = world;
@@ -1523,10 +1540,13 @@ export class RemotePlayer {
     fr.y = this.groundY(drawn, world, fr.grounded);
     if (lift) this.shareLift(fr, lift);
     else fr.chairSide = 0;
-    fr.dist = cam.distanceTo(this.head.set(drawn.x, fr.y, drawn.z));
+    const { x, z } = fr.s;
+    this.held.x = x;
+    this.held.z = z;
+    fr.dist = cam.distanceTo(this.head.set(x, fr.y, z));
     fr.far = hidden || fr.dist > 2500;
     fr.frustum = frustum;
-    fr.offscreen = !!frustum && outOfSight(frustum, drawn.x, fr.y + 1, drawn.z, BODY_SEEN_M, fr.dist);
+    fr.offscreen = !!frustum && outOfSight(frustum, x, fr.y + 1, z, BODY_SEEN_M, fr.dist);
     if (fr.far) {
       this.group.visible = false;
       this.cabT = 0;

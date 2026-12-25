@@ -118,8 +118,9 @@ export class SharedLift {
   /** Riders placed this frame come first in the list, in the order they came. */
   private take(id: number): LiftRider {
     const { riders } = this;
-    let i = riders.findIndex((o) => o.id === id);
-    if (i < 0) i = riders.push(new LiftRider(id)) - 1;
+    let i = 0;
+    while (i < riders.length && riders[i].id !== id) i++;
+    if (i === riders.length) riders.push(new LiftRider(id));
     const r = riders[i];
     riders[i] = riders[this.placed];
     riders[this.placed++] = r;

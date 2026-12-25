@@ -64,6 +64,8 @@ export interface BallHit {
   leaves?: boolean;
 }
 
+export const leavesMark = (h: Pick<BallHit, "kind" | "leaves">): boolean => h.kind !== "prop" && !h.leaves;
+
 export interface Ball {
   owner: number;
   npc: number;

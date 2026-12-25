@@ -37,6 +37,17 @@ const PENNANT_L = 3.2;
 const PENNANT_Y = 8.75;
 
 const CHUNK = 150;
+/** Round the footprint of a thing, as parts of half its width and half its depth. */
+const RIM = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [0.7, 0.7],
+  [0.7, -0.7],
+  [-0.7, 0.7],
+  [-0.7, -0.7],
+] as const;
 const NEAR_RANGE = 280;
 const FAR_RANGE = 750;
 const GLOW_RANGE = 450;
@@ -1329,16 +1340,31 @@ export class Yards {
       if (this.blocksDoor(x, z, item.r)) continue;
       if (!this.flatEnough(x, z, Math.max(0.5, item.r))) continue;
       const yaw = item.align ? yawOut + Math.round(jitter * 3) * (Math.PI / 2) + (r() - 0.5) * 0.15 : jitter * Math.PI * 2;
-      this.put(item, proto, x, z, yaw, paint, gi);
-      if (typeof item.solid === "number") this.q.addCircle(x, z, item.solid, item.ch);
-      else if (item.solid) this.q.addBox(x, z, item.solid[0], item.solid[1], yaw, item.ch);
-      yardSeats(item.name, x, z, this.hf.heightAt(x, z), yaw);
-      yardPosts(item.name, proto, x, z, yaw);
+      if (!this.reachesInto(proto, x, z, yaw)) {
+        this.put(item, proto, x, z, yaw, paint, gi);
+        if (typeof item.solid === "number") this.q.addCircle(x, z, item.solid, item.ch);
+        else if (item.solid) this.q.addBox(x, z, item.solid[0], item.solid[1], yaw, item.ch);
+        yardSeats(item.name, x, z, this.hf.heightAt(x, z), yaw);
+        yardPosts(item.name, proto, x, z, yaw);
+      }
       this.occ.add(x, z, item.r);
       this.avoid.push(x, z, item.r + 0.8);
       this.count(item.name);
       break;
     }
+  }
+
+  /** Whether a yard thing, wider than the round it was dealt by, would stand in a car or something else solid. */
+  private reachesInto(p: Proto, x: number, z: number, yaw: number): boolean {
+    let hx = 0,
+      hz = 0;
+    for (let i = 0; i < p.pos.length; i += 3) {
+      hx = Math.max(hx, Math.abs(p.pos[i]));
+      hz = Math.max(hz, Math.abs(p.pos[i + 2]));
+    }
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    return RIM.some(([a, b]) => this.q.obstacleNear(x + a * hx * c + b * hz * s, z - a * hx * s + b * hz * c, 0));
   }
 
   private put(item: Item, p: Proto, x: number, z: number, yaw: number, paint: THREE.Color | null, gi: number, y?: number): void {

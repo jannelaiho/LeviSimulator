@@ -139,6 +139,8 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
     M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
     const onTrack = signs.filter(([x, z]) => net.at(x, z, {}, 0)).length;
     ok(signs.length > 500 && onTrack === 0, `no trail sign stands on a ski track (${onTrack} of ${signs.length})`);
+    const onRoad = signs.filter(([x, z]) => q.isOnRoad(x, z)).length;
+    ok(onRoad === 0, `no trail sign stands on a road (${onRoad})`);
     let bushes = 0;
     for (const t of net.trails) for (let i = 0; i < t.xs.length; i += 5) if (dressing.ok(t.xs[i], t.zs[i], 0.2)) bushes++;
     ok(bushes === 0, `no bush or sapling grows on a ski track (${bushes} open spots)`);
@@ -297,6 +299,34 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
   const raised = porches.filter(({ x, z, nx, nz, porch }) => roads.deck.at(x + nx * (porch.out - 0.8), z + nz * (porch.out - 0.8)) > onRoadDeck);
   ok(raised.length <= 1, `the ground under a porch is not raised to a road, but for one at a road's round end${say(raised.map((d) => [d.x, d.z]))}`);
   ok(porchesInRoad.length === 0, `no porch stands more than 0.3 m in a road${say(porchesInRoad.map((d) => [d.x, d.z]))}`);
+  const facing = town.doors.filter((d) => !d.venue && [0.1, 0.6].every((o) => q.nearBuilding(d.x + d.nx * o, d.z + d.nz * o, 0)));
+  ok(facing.length === 0, `no door opens onto another house's wall${say(facing.map((d) => [d.x, d.z]))}`);
+  const thin = roads.group.children
+    .filter((mesh) => mesh.name === "roads")
+    .flatMap((mesh) => {
+      const { array: at } = mesh.geometry.getAttribute("position"),
+        { array: road } = mesh.geometry.getAttribute("aR");
+      return Array.from({ length: at.length / 3 }, (_, i) => i)
+        .filter((i) => road[i * 4 + 2] < 2.95 && road[i * 4 + 3] < 0.45)
+        .map((i) => [at[i * 3], at[i * 3 + 2]]);
+    });
+  ok(thin.length === 0, `no road is drawn as a strip under 0.9 m wide${say(thin)}`);
+  const half = { car: [1, 2.5], van: [1, 2.5], pickup: [1, 2.5], mound: [1, 2.5], snowmobile: [0.55, 1.5] };
+  const vehicles = tk.filter((t) => half[t.kind]);
+  const inVehicle = (x, z) =>
+    vehicles.some((t) => {
+      const dx = x - t.x,
+        dz = z - t.z,
+        c = Math.cos(t.yaw),
+        s = Math.sin(t.yaw);
+      return Math.abs(dx * c - dz * s) < half[t.kind][0] && Math.abs(dx * s + dz * c) < half[t.kind][1];
+    });
+  const along = (k, reach) => [-reach, 0, reach].map((o) => [k.x + Math.cos(k.yaw) * o, k.z - Math.sin(k.yaw) * o]);
+  const standing = (kind) => kn.filter((k) => k.kind === kind && Math.abs(k.x) < 9000);
+  const parkedInto = [...standing("heater").map((k) => [k.x, k.z]), ...standing("fence").flatMap((k) => along(k, 1.2))].filter(([x, z]) => inVehicle(x, z));
+  ok(standing("fence").length > 300 && parkedInto.length === 0, `no fence or heater post stands in a parked car or snowmobile${say(parkedInto)}`);
+  const racksInWall = standing("rack").filter((k) => along(k, 1.6).some(([x, z]) => q.nearBuilding(x, z, 0)));
+  ok(standing("rack").length > 30 && racksInWall.length === 0, `no ski rack reaches into a wall${say(racksInWall.map((k) => [k.x, k.z]))}`);
   const waved = M.poleFlags.filter((d) => d.kind === "pennant" && q.nearBuilding(d.x, d.z, d.L));
   ok(M.poleFlags.length > 0 && waved.length === 0, `no pennant waves through a wall${say(waved.map((d) => [d.x, d.z]))}`);
   const lanterns = lanternsAt(q);
@@ -323,6 +353,8 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
   ok(season.trees.length >= 8, `Christmas trees placed (${season.trees.length})`);
   ok(inZone(season.trees, 1.5).length === 0, "no Christmas tree in front of a door or a counter");
   ok(inZone(season.trees, 1.5, own).length === 0, "no Christmas tree at a rental hut's counter");
+  const underTree = season.chairs.filter(([x, z]) => season.trees.some((t) => Math.hypot(t[0] - x, t[1] - z) < 1.9));
+  ok(season.chairs.length > 5 && underTree.length === 0, `no deckchair stands in a Christmas tree (${season.chairs.length})${say(underTree)}`);
   ok(inZone(season.chairs, 0.6).length === 0, "no deckchair in front of a door or a counter");
   ok(inZone(season.stalls, 1.7, own).length === 0, "no market stall in front of a door or a rental hut");
   ok(!own.hit(season.stand[0], season.stand[1], 1.4), "the fireworks stand is not in front of a door or a rental hut");

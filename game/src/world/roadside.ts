@@ -10,6 +10,8 @@ import { ParkingGroup } from "../render/parking";
 
 const CHUNK = 450;
 const RANGE = 900;
+/** The skirt of a spruce may hang over the edge of a boulder. */
+const TREE_ROOM = 0.6;
 const POLE_TOP_M = 2.1;
 
 function poleProto(): Proto {
@@ -40,13 +42,14 @@ export class Roadside {
   readonly material = new THREE.MeshLambertMaterial({ vertexColors: true });
   private chunks: { mesh: THREE.Mesh; cx: number; cz: number }[] = [];
 
-  constructor(hf: Heightfield, f: WorldFeatures, q: WorldQueries) {
+  constructor(hf: Heightfield, f: WorldFeatures, q: WorldQueries, nearTree: (x: number, z: number, r: number) => boolean) {
     this.group.name = "roadside";
     const set = new Chunked(CHUNK, hf.half, false, false, true);
     const pole = poleProto();
     const rocks = [boulderProto(3), boulderProto(7), boulderProto(11)];
     const m = new THREE.Matrix4();
     const r = rng(616);
+    const boulders: number[] = [];
     for (const road of f.roads) {
       if (road.kind !== "main" && road.kind !== "street" && road.kind !== "service") continue;
       const Wd = road.kind === "main" ? 1.1 : road.kind === "street" ? 0.95 : 0.7;
@@ -78,7 +81,13 @@ export class Roadside {
             pz = z + nz * d;
           if (q.nearBuilding(px, pz, 6) || q.isOnRoad(px, pz) || q.pisteAt(px, pz) || q.obstacleNear(px, pz, 1.2)) return;
           const s = 0.35 + r() * 0.55;
-          set.at(px, pz).add(rocks[Math.floor(r() * 3)], place(px, hf.heightAt(px, pz), pz, r() * 6.28, s * (1 + r() * 0.4), s, s));
+          const rock = rocks[Math.floor(r() * 3)],
+            yaw = r() * 6.28,
+            wide = s * (1 + r() * 0.4);
+          if (nearTree(px, pz, wide * TREE_ROOM)) return;
+          for (let i = 0; i < boulders.length; i += 3) if (Math.hypot(boulders[i] - px, boulders[i + 1] - pz) < boulders[i + 2] + wide) return;
+          boulders.push(px, pz, wide);
+          set.at(px, pz).add(rock, place(px, hf.heightAt(px, pz), pz, yaw, wide, s, s));
           this.counts.roadsideBoulders++;
         });
       }

@@ -17,6 +17,7 @@ const MEANT = [
   ["roof: town.addRoofDecor", "chimneys"],
   ["roof: view.ladder", "a ladder leans on the snow at the eave"],
   ["roof: view.post", "the landing's rail stands in the roof snow"],
+  ["roof: view.railing", "the stair rail beside a roof that Comic strip bends"],
   ["roof: view.stairs", "a stair post beside the eave"],
   ["wall: town.Town", "sign holders in the wall"],
   ["roof: town.Town", "sign holders in the eave"],
@@ -24,6 +25,8 @@ const MEANT = [
   ["roof: looks.myllyn", "the mill on the hotel's roof"],
   ["nature.placeForestFloor  ><  nature.placeForestFloor", "fallen logs across each other"],
   ["nature.placeTreeline  ><  nature.placeTreeline", "scrub"],
+  ["nature.placeFellRocks  ><  nature.placeTreeline", "scrub against a rock"],
+  ['"ground-plants"  ><  yards.dressEdge', "grass beside a bush or a rock"],
   ["under a roof: yards.dressEdge", "lights under the eave"],
 ];
 

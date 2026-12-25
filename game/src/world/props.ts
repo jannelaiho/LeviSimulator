@@ -100,6 +100,20 @@ const WALKWAY_LANTERN_M = 7;
 const CAR_KINDS: ReadonlySet<TakeableKind> = new Set(["car", "van", "pickup", "mound"]);
 const CAR_IN_BAY_M = 1.5;
 const POST_TO_BAY_M = 3.6;
+/** Half the width and half the length of what a thing beside it must keep clear of. */
+const VEHICLE_HALF_M: Partial<Record<TakeableKind, readonly [number, number]>> = {
+  car: [1, 2.5],
+  van: [1, 2.5],
+  pickup: [1, 2.5],
+  mound: [1, 2.5],
+  snowmobile: [0.55, 1.5],
+};
+const FENCE_HALF_M = 1.3;
+const RACK_HALF_M = 1.6;
+const RACK_MOVES_M = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5];
+const PORCH_POST_M = 1.6;
+const BASKET_HALF_M = 0.45;
+const TORCH_HALF_M = 0.4;
 const CAR_COLORS = [
   "#ececec",
   "#f2f2ee",
@@ -843,6 +857,9 @@ export class Props {
   readonly group = new ParkingGroup();
   readonly counts: PropStats = {};
   readonly avoid: number[] = [];
+  /** Points along the yard fences. */
+  readonly fences: number[] = [];
+  readonly slowBanners: number[] = [];
   readonly parkingBays: { x: number; z: number; dx: number; dz: number; nx: number; nz: number }[] = [];
   readonly sprays: number[] = [];
   /** x, z and yaw of each snow cannon and lance. */
@@ -1000,13 +1017,25 @@ export class Props {
   }
   private standHeaterPosts(): void {
     for (const { id, x, z, yaw } of this.heaterPosts) {
-      if (!this.parkingBays.some((b) => Math.hypot(b.x - x, b.z - z) < POST_TO_BAY_M)) continue;
+      if (!this.parkingBays.some((b) => Math.hypot(b.x - x, b.z - z) < POST_TO_BAY_M) || this.inVehicle(x, z, 0.1)) continue;
       this.kBegin(x, z);
       this.put(P.heaterPost, x, z, yaw);
       this.kEnd("heater", 0.15);
       this.knockRecs[id] = { ...this.knockRecs.pop()!, id };
       this.count("heaterPosts");
     }
+  }
+
+  private inVehicle(x: number, z: number, gap: number): boolean {
+    return this.takeRecs.some((t) => {
+      const half = VEHICLE_HALF_M[t.kind];
+      const dx = x - t.x,
+        dz = z - t.z;
+      if (!half || Math.abs(dx) > 4 || Math.abs(dz) > 4) return false;
+      const c = Math.cos(t.yaw),
+        s = Math.sin(t.yaw);
+      return Math.abs(dx * c - dz * s) < half[0] + gap && Math.abs(dx * s + dz * c) < half[1] + gap;
+    });
   }
 
   readonly walkwayLanterns: [number, number][] = [];
@@ -2226,6 +2255,7 @@ export class Props {
           for (const s of [-1.6, 1.6]) thinPoles.push(ox + Math.cos(yaw) * s, oz - Math.sin(yaw) * s, 0.05);
           this.signQuad("slow", 3.2, 0.8, ox, oz, gy + 1.65, yaw);
           this.occ.add(ox, oz, 1.8);
+          this.slowBanners.push(ox, oz);
           this.count("slowBanners");
         }
       });
@@ -2311,12 +2341,19 @@ export class Props {
           }
         return false;
       };
+      const besidePorch = (x: number, z: number, half: number): number =>
+        d.porch ? Math.max(0, PORCH_POST_M + half - Math.abs((x - d.x) * tx + (z - d.z) * tz)) : 0;
       const drinks = v.kind === "bar" || v.kind === "club" || v.kind === "restaurant";
       if (drinks || v.kind === "hotel" || v.kind === "rental") {
         const nr = v.kind === "club" || v.kind === "hotel" || v.kind === "rental" ? 2 : 1;
         for (let k = 0; k < nr; k++) {
           const side = k === 0 ? 1 : -1;
-          tryPut(side * 4.2, 0.9, 1.7, (x, z) => {
+          tryPut(side * 4.2, 0.9, 1.7, (dealtX, dealtZ) => {
+            const inWall = (m: number) =>
+              [-RACK_HALF_M, RACK_HALF_M].some((e) => this.q.nearBuilding(dealtX + tx * (m + e) + d.nx * 0.3, dealtZ + tz * (m + e) + d.nz * 0.3, 0.1));
+            const move = RACK_MOVES_M.find((m) => !inWall(m)) ?? 0;
+            const x = dealtX + tx * move,
+              z = dealtZ + tz * move;
             this.kBegin(x, z);
             this.put(P.skiRack[Math.floor(r() * P.skiRack.length)], x, z, yawOut);
             this.takeRack();
@@ -2329,9 +2366,17 @@ export class Props {
         }
       }
       if (drinks) {
-        for (const side of [-1, 1]) tryPut(side * 2.4, 1.6, 0.5, (x, z) => this.fire(x, z, "basket", r(), side > 0));
+        for (const side of [-1, 1])
+          tryPut(side * 2.4, 1.6, 0.5, (x, z) => {
+            const move = side * besidePorch(x, z, BASKET_HALF_M);
+            this.fire(x + tx * move, z + tz * move, "basket", r(), side > 0);
+          });
       } else if (v.kind === "hotel" || v.kind === "cafe" || v.kind === "sauna") {
-        for (const side of [-1, 1]) tryPut(side * 1.6, 1.3, 0.3, (x, z) => this.fire(x, z, v.kind === "hotel" ? "torch" : "candle", r()));
+        for (const side of [-1, 1])
+          tryPut(side * 1.6, 1.3, 0.3, (x, z) => {
+            const move = side * besidePorch(x, z, TORCH_HALF_M);
+            this.fire(x + tx * move, z + tz * move, v.kind === "hotel" ? "torch" : "candle", r());
+          });
       }
       if (v.kind === "cafe" || v.kind === "restaurant" || v.kind === "hotel") {
         tryPut(-4.6, 1.2, 1.0, (x, z) => {
@@ -2841,10 +2886,16 @@ export class Props {
             if (Math.abs(s) < 2) continue;
             const [x, z] = at(s, fo);
             if (!this.free(x, z, 1.0, 0.6)) continue;
+            const inVehicle = [-1, -0.5, 0, 0.5, 1].some((k) => this.inVehicle(x + tx * k * FENCE_HALF_M, z + tz * k * FENCE_HALF_M, 0.1));
+            this.leaveOut = inVehicle;
             this.kBegin(x, z);
             this.put(P.fence, x, z, yawOut + Math.PI);
-            this.q.addBox(x, z, 1.05, 0.1, yawOut + Math.PI, 1.1);
+            if (!inVehicle) {
+              this.q.addBox(x, z, 1.05, 0.1, yawOut + Math.PI, 1.1);
+              for (const k of [-1, 0, 1]) this.fences.push(x + tx * k, z + tz * k);
+            }
             this.kEnd("fence", 0.3, yawOut + Math.PI, 1.0);
+            this.leaveOut = false;
             this.occ.add(x, z, 0.9);
             this.count("fenceSegments");
           }

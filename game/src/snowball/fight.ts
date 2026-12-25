@@ -848,7 +848,7 @@ export class Fight {
       s = m.spot;
     const team = slot < SIDE ? 0 : 1;
     const seg = playing ? this.planPos(m, slot, now, _to).seg : null;
-    if (!playing) this.P(m, team, -4.5, 6.5 + (slot % SIDE) * 0.9, _to);
+    if (!playing) this.P(m, team, -3 + (slot % 3) * 1.1, slot % SIDE < 3 ? 5.3 : 6.4, _to);
     else if (seg) {
       _to[0] = seg.x;
       _to[1] = seg.z;
@@ -868,7 +868,7 @@ export class Fight {
       a.arriving = true;
       a.goes = undefined;
     }
-    sendTo(c, a, s, _to[0], _to[1]);
+    sendTo(a, s, _to[0], _to[1]);
     if (Number.isNaN(a.x)) putAt(a, a.way[0][0], a.way[0][1]);
     const x = a.x,
       z = a.z;

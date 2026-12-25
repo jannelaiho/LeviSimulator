@@ -165,13 +165,6 @@ const STUCK_S = 0.3;
 /** The ground of an arena is clear; further out there are trees and benches to go round. */
 const ARENA_U = 16;
 const ARENA_W = 7;
-const BESIDE_M = 1.5;
-
-/** They have walked in once only open ground is before them, or when they are almost where they wait. */
-const isIn = (a: Walker, s: FortSite): boolean => {
-  const [x, z] = a.way[a.way.length - 1];
-  return (inArena(s, a.x, a.z) && inArena(s, x, z)) || Math.hypot(x - a.x, z - a.z) < BESIDE_M;
-};
 
 const inArena = (s: FortSite, x: number, z: number): boolean => {
   const dx = x - s.x,
@@ -180,11 +173,11 @@ const inArena = (s: FortSite, x: number, z: number): boolean => {
 };
 
 /** Takes a new goal: the nearest spot to it with room. */
-export function sendTo(c: Ctx, a: Walker, s: FortSite, x: number, z: number): void {
+export function sendTo(a: Walker, s: FortSite, x: number, z: number): void {
   if (a.toX === x && a.toZ === z) return;
   a.toX = x;
   a.toZ = z;
-  const to = nearestSpot(x, z, (px, pz) => !inFort(s, px, pz, ROOM_M) && (inArena(s, px, pz) || !touchesSolid(c.world, px, pz, ROOM_M)));
+  const to = nearestSpot(x, z, (px, pz) => !inFort(s, px, pz, ROOM_M));
   a.way = Number.isNaN(a.x) ? [to] : wayRound(s, a.x, a.z, to);
   a.next = 0;
   a.there = false;
@@ -244,7 +237,7 @@ function walkIn(c: Ctx, a: Walker, s: FortSite, mps: number): void {
   if (a.goes === undefined) setOff(a, wants);
   a.wants = wants;
   stepClear(c, a, mps, 0.9);
-  if (!isIn(a, s)) return;
+  if (!inArena(s, a.x, a.z)) return;
   a.way = wayRound(s, a.x, a.z, to);
   a.next = 0;
 }
@@ -276,7 +269,7 @@ export function stepWalker(c: Ctx, a: Walker, all: readonly Walker[], s: FortSit
     return;
   }
   if (a.arriving) {
-    if (!isIn(a, s)) return walkIn(c, a, s, mps);
+    if (!inArena(s, a.x, a.z)) return walkIn(c, a, s, mps);
     a.arriving = false;
   }
   const x = a.x,

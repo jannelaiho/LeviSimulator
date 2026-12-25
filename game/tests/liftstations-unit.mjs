@@ -134,16 +134,19 @@ ok(away, "a metre past a deck's edge the ground is the snow's own");
     }
     return off;
   };
-  for (const { data, spec, up, down } of lifts.byId.values()) {
+  for (const { data, spec, up, down, towers } of lifts.byId.values()) {
     if (spec.surface || !spec.carrier) continue;
     let most = 0;
+    let atTower = 0;
     for (const line of [up, down])
-      for (let s = 0; s < 40; s++)
-        for (const from of [s, line.length - s]) {
-          line.at(from, v);
-          most = Math.max(most, offRope());
-        }
-    ok(most < 0.4, `the drawn rope of ${data.name} runs where its carriers hang at both stations (${most.toFixed(2)} m off at most)`);
+      for (let s = 0; s < line.length; s++) {
+        line.at(s, v);
+        const off = offRope();
+        most = Math.max(most, off);
+        if (towers.some((t) => Math.hypot(t.x - v.x, t.z - v.z) < 8)) atTower = Math.max(atTower, off);
+      }
+    ok(most < 0.4, `the drawn rope of ${data.name} runs where its carriers hang all the way (${most.toFixed(2)} m off at most)`);
+    ok(atTower < 0.15, `the drawn rope of ${data.name} passes over its towers where the carriers do (${atTower.toFixed(2)} m off at most)`);
   }
 }
 

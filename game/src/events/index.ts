@@ -20,6 +20,7 @@ import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/l
 import { doneEncounters } from "./done";
 import { Errands, type ErrandMark } from "./errands";
 import { NewsMarks, eventMarkers } from "./markers";
+import { AIR_LIP_T, AirRider } from "./airRider";
 import { airStand, raceStands, slalomStand, standHeight, standYaw, type BannerStand } from "./bannerStand";
 import { bannerSpot, buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps } from "./props";
@@ -1700,58 +1701,21 @@ export class EventSystem {
     const t = (now - h.start) % cyc;
     const rider = field[((n % field.length) + field.length) % field.length];
     const a = this.actors.get(`${h.id}:rider${n % 5}`, "ski", "skier", (l) => (l.hatType = 1));
-    const v = 14,
-      acc = (v * v) / (2 * 50),
-      tIn = v / acc;
-    const P = K.path;
-    if (t < tIn) {
-      const sIn = 0.5 * acc * t * t;
-      o4[0] = K.start[0] + dx * sIn;
-      o4[1] = K.start[1] + dz * sIn;
-      o4[2] = dx;
-      o4[3] = dz;
-      let y = this.y(o4[0], o4[1]);
-      const d = (o4[0] - lx) * dx + (o4[1] - lz) * dz;
-      if (d > -RAMP_L && d < 0) y += RAMP_H * Math.pow((d + RAMP_L) / RAMP_L, 1.6);
-      this.actors.set(a, o4[0], y, o4[1], yawOf(o4[2], o4[3]), "ski", v);
-    } else {
-      const vy = Math.min(13, 2.8 + 0.62 * v);
-      const y0 = ly + RAMP_H;
-      let tl = 0.2;
-      while (tl < 5 && y0 + vy * tl - 4.9 * tl * tl > this.y(lx + dx * v * tl, lz + dz * v * tl)) tl += 0.05;
-      const ta = t - tIn;
-      if (ta < tl) {
-        const x = lx + dx * v * ta,
-          z = lz + dz * v * ta;
-        const spin = rider.spin * Math.PI * Math.min(1, ta / (tl * 0.85));
-        this.actors.set(a, x, y0 + vy * ta - 4.9 * ta * ta, z, yaw + spin, "ski", v);
-      } else {
-        const ro = ta - tl;
-        const sOut = K.s + v * tl + Math.min(v * ro - 1.2 * ro * ro, (v * v) / 2.4);
-        P.at(Math.min(P.total - 1, sOut), o4);
-        const stopped = ro > v / 1.2;
-        this.actors.set(
-          a,
-          o4[0],
-          this.y(o4[0], o4[1]),
-          o4[1],
-          yawOf(o4[2], o4[3]) + (rider.spin % 2 ? Math.PI : 0),
-          stopped ? "cheer" : "ski",
-          stopped ? 0 : v - 1.2 * ro,
-        );
-        if (ro < 0.1) {
-          this.say(`${rider.name.split(" ")[0]}: ${rider.trick}!`, o4[0], this.y(o4[0], o4[1]) + 2.4, o4[1], false);
-          audio.play("cheer", { x: ax, y: this.y(ax, az) + 1.5, z: az }, { gain: 0.6, ref: 15 });
-        }
-        if (ro > 1 && ro < 1.2)
-          JUDGES.forEach((_, i) => {
-            const lat = (i - 1) * 1.1;
-            const jx = tx - fx * 0.9 - fz * lat,
-              jz = tz - fz * 0.9 + fx * lat;
-            this.say((Math.round((rider.score / 3 + (hash01(n, i) - 0.5) * 1.5) * 2) / 2).toFixed(1), jx, this.y(jx, jz) + 2.3, jz);
-          });
-      }
+    const way = (this.airRider ??= new AirRider(K, (x, z) => this.y(x, z)));
+    const { x, y, z, yaw: facing, speed } = way.at(t, rider.spin, this.airPlace);
+    this.actors.set(a, x, y, z, facing, speed > 0 ? "ski" : "cheer", speed);
+    const ro = t - AIR_LIP_T - way.flight;
+    if (ro >= 0 && ro < 0.1) {
+      this.say(`${rider.name.split(" ")[0]}: ${rider.trick}!`, x, y + 2.4, z, false);
+      audio.play("cheer", { x: ax, y: this.y(ax, az) + 1.5, z: az }, { gain: 0.6, ref: 15 });
     }
+    if (ro > 1 && ro < 1.2)
+      JUDGES.forEach((_, i) => {
+        const lat = (i - 1) * 1.1;
+        const jx = tx - fx * 0.9 - fz * lat,
+          jz = tz - fz * 0.9 + fx * lat;
+        this.say((Math.round((rider.score / 3 + (hash01(n, i) - 0.5) * 1.5) * 2) / 2).toFixed(1), jx, this.y(jx, jz) + 2.3, jz);
+      });
     this.chant(
       `${h.id}:fans`,
       ["SEND IT!", "Hyvä!", "Was that a 720 or a fall?", "Do a backflip! (S)", "Land it, land it!"],
@@ -1762,6 +1726,8 @@ export class EventSystem {
     );
   }
   private airCardT = -99;
+  private airRider: AirRider | null = null;
+  private readonly airPlace = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
 
   private readonly rival = { x: 0, z: 0, yaw: 0 };
   private derby(h: Happening, now: number, live: boolean): void {

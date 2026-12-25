@@ -29,7 +29,7 @@ export function slalomStand({ path, finish }: Places["slalom"]): BannerStand {
   return { use: "slalom", x: finish[0], z: finish[1], dx, dz };
 }
 
-/** Players go straight on from the kicker while the piste bends away under the other riders: the banner hangs between the two ways. */
+/** Players go straight on from the kicker while the piste bends away: the banner hangs between the two ways. */
 export function airStand({ path, s, lip, dir }: Places["kicker"]): BannerStand {
   const [dx, dz] = dir;
   const [px, pz] = path.at(s + AIR_BANNER_M);

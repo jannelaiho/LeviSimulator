@@ -2,6 +2,7 @@
 export const CELL = { width: 220, height: 290 };
 const WIDE_CELL = { width: 440, height: 290 };
 const BEHIND_M = 6;
+const TAP_STEPS = 4;
 
 const DEFAULTS = {
   /** Where the player stands: x,z or x,z,yaw. With several, parted by `;`, the first where nothing hides the person is used. */
@@ -9,6 +10,8 @@ const DEFAULTS = {
   time: "12:00",
   /** Run in the page with the debug handle `L`, once the player stands there. */
   do: "",
+  /** Keys as in `keys`, pressed after `do` and before the film, which starts at the last step named. A name without a step, first, is tapped. */
+  before: "",
   /** `me`, or `villager`: the nearest one who walks where nothing hides them. */
   who: "me",
   /** Real keys by step, 60 a second: `0:W+Shift,60:` runs and lets go after a second. */
@@ -23,7 +26,7 @@ const DEFAULTS = {
   up: "1",
   /** 0 films also when something seems to hide the person. */
   clear: "1",
-  /** x,y,z in the world, as `look.mjs --cam`: the camera stands there and follows nobody. */
+  /** x,y,z in the world, as `look.mjs --cam`: the camera stands there and follows nobody. A y of `+3` is 3 m above the ground there. */
   cam: "",
   /** x,y,z that a camera at `cam` looks at. */
   look: "",
@@ -49,13 +52,13 @@ export const CASES = {
 
 const CODES = { Shift: "ShiftLeft", Space: "Space" };
 
-function readKeys(text) {
+function readKeys(option, text) {
   const script = new Map();
   for (const part of text.split(",").filter(Boolean)) {
     const [at, held, ...rest] = part.split(":");
     const names = (held ?? "").split("+").filter(Boolean);
     if (!/^\d+$/.test(at) || held === undefined || rest.length || names.some((k) => !(Object.hasOwn(CODES, k) || /^[A-Z]$/.test(k))))
-      throw new Error(`keys=${text} should look like 0:W+Shift,60: with letters, Shift and Space`);
+      throw new Error(`${option}=${text} should look like 0:W+Shift,60: with letters, Shift and Space`);
     script.set(
       Number(at),
       names.map((k) => CODES[k] ?? `Key${k}`),
@@ -64,13 +67,23 @@ function readKeys(text) {
   return script;
 }
 
-function readPoint(key, text) {
-  const numbers = text.split(",").map((n) => (n.trim() ? Number(n) : Number.NaN));
-  if (numbers.length !== 3 || !numbers.every(Number.isFinite)) throw new Error(`${key}=${text} should be x,y,z`);
-  return numbers;
+function readBefore(text) {
+  const [first, ...rest] = text.split(",");
+  if (!first || first.includes(":")) return readKeys("before", text);
+  const script = readKeys("before", [`0:${first}`, `${TAP_STEPS}:`, ...rest].join(","));
+  if (rest.some((part) => Number.parseInt(part, 10) <= TAP_STEPS))
+    throw new Error(`before=${text} should go on after step ${TAP_STEPS}, where ${first} is let go`);
+  return script;
 }
 
-function behindCamera([x, , z], [lx, , lz]) {
+function readPoint(key, text) {
+  const written = text.split(",").map((n) => n.trim());
+  const numbers = written.map((n) => (n ? Number(n) : Number.NaN));
+  if (numbers.length !== 3 || !numbers.every(Number.isFinite)) throw new Error(`${key}=${text} should be x,y,z`);
+  return { at: numbers, overGround: written[1].startsWith("+") };
+}
+
+function behindCamera({ at: [x, , z] }, { at: [lx, , lz] }) {
   const yaw = Math.atan2(x - lx, z - lz);
   return [{ x: x + Math.sin(yaw) * BEHIND_M, z: z + Math.cos(yaw) * BEHIND_M, yaw }];
 }
@@ -114,10 +127,10 @@ export function readCase(spec) {
   }
   if (!["me", "villager"].includes(ask.who)) throw new Error(`who=${ask.who} should be me or villager`);
   if (!/^\d\d:\d\d$/.test(ask.time)) throw new Error(`time=${ask.time} should be HH:MM`);
-  if (ask.who === "villager" && ask.keys) throw new Error("keys move the player: leave them out with who=villager");
+  if (ask.who === "villager" && (ask.keys || ask.before)) throw new Error("keys move the player: leave out keys and before with who=villager");
   const cam = fixed ? readPoint("cam", ask.cam) : null;
   const look = fixed ? readPoint("look", ask.look) : null;
-  if (fixed && cam.every((n, i) => n === look[i])) throw new Error("cam and look are the same place");
+  if (fixed && cam.overGround === look.overGround && cam.at.every((n, i) => n === look.at[i])) throw new Error("cam and look are the same place");
   return {
     spec,
     name,
@@ -129,7 +142,8 @@ export function readCase(spec) {
     look,
     fov: ask.fov ? number("fov", 1, 120) : fixed ? 45 : 20,
     cell: fixed ? WIDE_CELL : CELL,
-    keys: readKeys(ask.keys),
+    keys: readKeys("keys", ask.keys),
+    before: readBefore(ask.before),
     from: number("from", 0, 3600, true),
     every: number("every", 1, 600, true),
     frames: number("frames", 1, 24, true),

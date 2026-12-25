@@ -334,6 +334,10 @@ sh tests/e2e/gate.sh node tests/e2e/film.mjs /tmp/film --case footprints --befor
 - **A moment of a derby heat:** `derby` starts heat 1 as it begins. Name another heat and second with `do`:
   `--case "derby@do=L.setup.derby(3, 40)&frames=12"`. With a fixed camera the first picture is `from` frames after that second; a camera that follows
   also lets 150 frames (2.5 s) pass first. A `--before` commit without `L.setup.derby` gives no derby strip.
+- **The computer's slalom racers and Big Air riders:** the contests follow the game's clock, so set it to just after the contest opens (13:00 and
+  15:30). The first racer leaves at once, the next 34 s later (Big Air 36 s). The slalom past its first gate, and a rider over the kicker's lip (7.1 s after the start):
+  `--case "road@do=void(L.state.time=780.01)&from=60&every=30&frames=9&cam=-1090.5,+3,-1434.5&look=-1087,+1,-1417"` and
+  `--case "road@do=void(L.state.time=930.01)&from=390&every=20&frames=9&cam=-1224.7,+3,-1364.5&look=-1250.7,+6,-1349.6"`.
 - The game's own camera does the filming, because villagers only move their legs where it sees them.
 - The same command films the same people, so `--before` compares like with like; how a step falls can still differ by a frame. Each style has its own villagers.
 

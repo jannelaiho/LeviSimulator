@@ -292,7 +292,7 @@ export class EventSystem {
     (o.npcs as { extras?: ((c: unknown) => void)[] }).extras?.push(this.actors.draw as (c: unknown) => void);
     this.ui = new EventsUi(o.hudRoot);
     const sl = this.P.slalom;
-    this.slalomRacer = new SlalomRacer(slalomLine(sl, this.solid), sl.office);
+    this.slalomRacer = new SlalomRacer(slalomLine(sl), sl.office);
     if (o.net) o.net.onPing = (id, nick, x, z, label) => this.receivePing(id, nick, x, z, label);
     this.rules.heightAt = (x, z) => o.world.heightAt(x, z);
     this.karaoke = new KaraokeGame(o.hudRoot);

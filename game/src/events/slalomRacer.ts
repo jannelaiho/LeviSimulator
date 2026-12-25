@@ -2,7 +2,6 @@ import type { Pt } from "../types";
 import { Path } from "./path";
 import { turnedTo } from "../math";
 import type { Places } from "./places";
-import type { Solid } from "./watchers";
 
 export interface SlalomPlace {
   x: number;
@@ -26,8 +25,7 @@ const WALK_MPS = 1.3;
 const CLEAR_M = 14;
 /** The line is a chain of straight pieces from gate to gate: its corners are rounded over this far to each side. */
 const BEND_M = 5;
-const SKIER_ROOM_M = 0.6;
-const GATE_WIDTHS_M = [1.2, 1.7, 2.2, 2.7, 3.2, 3.7];
+const PAST_GATE_M = 1.2;
 
 const yawOf = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 
@@ -45,23 +43,13 @@ function walk(ax: number, az: number, bx: number, bz: number, gone: number, was:
   return true;
 }
 
-const freeWay = ([ax, az]: Pt, [bx, bz]: Pt, solid: Solid): boolean => {
-  const n = Math.ceil(Math.hypot(bx - ax, bz - az));
-  for (let i = 0; i <= n; i++) if (solid(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, SKIER_ROOM_M)) return false;
-  return true;
-};
-
-/** From the start past the inner side of every gate to the finish, wider past a gate with something solid beside it. */
-export function slalomLine({ start, gates, finish }: Pick<Places["slalom"], "start" | "gates" | "finish">, solid: Solid): Path {
-  const pts: Pt[] = [start];
-  gates.forEach((g, i) => {
-    const side = i % 2 ? 1 : -1;
-    const past = (m: number): Pt => [g.x - g.ox * side * m, g.z - g.oz * side * m];
-    const before = pts[pts.length - 1];
-    const free = GATE_WIDTHS_M.find((m) => freeWay(before, past(m), solid));
-    pts.push(past(free ?? GATE_WIDTHS_M[0]));
+/** From the start past the inner side of every gate to the finish. */
+export function slalomLine({ start, gates, finish }: Pick<Places["slalom"], "start" | "gates" | "finish">): Path {
+  const past = gates.map((g, i): Pt => {
+    const inwards = i % 2 ? -PAST_GATE_M : PAST_GATE_M;
+    return [g.x + g.ox * inwards, g.z + g.oz * inwards];
   });
-  return new Path([...pts, finish]);
+  return new Path([start, ...past, finish]);
 }
 
 /** The way of the computer's slalom racers: down past the gates in the time of the results, to a halt behind the finish, then on foot to the office. */

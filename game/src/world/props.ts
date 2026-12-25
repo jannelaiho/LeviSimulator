@@ -62,6 +62,8 @@ import { addSeat } from "./seats";
 import { dressOpenYards, type YardKit } from "./openYards/dress";
 import { lanternLiteProto } from "./openYards/protos";
 import { inMarket } from "./marketArea";
+import { distToPolyline, nearestDir } from "./polyline";
+import { featureAnchor } from "../place/anchors";
 import { yardProtoKit } from "./yards";
 import { distToWalkway, isWalkwayRoad, WALKWAY_HALF_W, WALKWAY_SIGN, walkways } from "./walkways";
 import { registerHeat } from "./heat";
@@ -853,6 +855,9 @@ const LOW_CABINS_M = 40;
 const LANCE_TIP_M = 2.4;
 const CANNON_LIFT_CLEAR_M = 4.8;
 const CANNON_ASIDE_M = [2, 4, 6, 8, -2, -4];
+const CANNON_OFF_COURSE_M = [2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12, 14, -14];
+/** From the middle of the slalom to the middle of a cannon: past the outer poles of the gates, with room to miss one. */
+const CANNON_COURSE_CLEAR_M = 9;
 
 export class Props {
   readonly group = new ParkingGroup();
@@ -2960,6 +2965,9 @@ export class Props {
 
   private placeSnowCannons(): void {
     const r = rng(81);
+    const course = this.f.pistes.find((p) => p.id === featureAnchor("event.piste.start"))?.points ?? [];
+    const onCourse = (x: number, z: number) => course.length > 1 && distToPolyline(course, x, z) < CANNON_COURSE_CLEAR_M;
+    const isFree = (x: number, z: number) => !this.occ.hit(x, z, 2) && !this.q.nearBuilding(x, z, 2) && !this.q.isOnRoad(x, z);
     this.f.pistes.forEach((p: PisteData, pi) => {
       if (p.type !== "downhill" || p.area || p.points.length < 2) return;
       if (p.difficulty !== "easy" && p.difficulty !== "intermediate" && p.difficulty !== "novice") return;
@@ -2971,7 +2979,7 @@ export class Props {
           outZ = dx * side;
         let cx = x + outX * off,
           cz = z + outZ * off;
-        if (this.occ.hit(cx, cz, 2) || this.q.nearBuilding(cx, cz, 2) || this.q.isOnRoad(cx, cz)) return;
+        if (!isFree(cx, cz)) return;
         const yaw = Math.atan2(dz * side, -dx * side) + (r() - 0.5) * 0.5;
         const lance = r() < 0.3;
         if (onTowLine(this.f.lifts, cx, cz, 4)) {
@@ -2982,7 +2990,7 @@ export class Props {
           const aside = CANNON_ASIDE_M.find((m) => {
             const ax = cx + outX * m,
               az = cz + outZ * m;
-            return !this.cannonUnderLift(ax, az, yaw, lance) && !this.occ.hit(ax, az, 2) && !this.q.nearBuilding(ax, az, 2) && !this.q.isOnRoad(ax, az);
+            return !this.cannonUnderLift(ax, az, yaw, lance) && isFree(ax, az);
           });
           if (aside === undefined) {
             this.occ.add(cx, cz, 2);
@@ -2992,6 +3000,20 @@ export class Props {
           }
           cx += outX * aside;
           cz += outZ * aside;
+        }
+        if (onCourse(cx, cz)) {
+          this.occ.add(cx, cz, 2);
+          this.avoid.push(cx, cz, 4);
+          const { dx: alongX, dz: alongZ } = nearestDir(course, cx, cz);
+          const aside = CANNON_OFF_COURSE_M.find((m) => {
+            const ax = cx - alongZ * m,
+              az = cz + alongX * m;
+            return !onCourse(ax, az) && isFree(ax, az) && !onTowLine(this.f.lifts, ax, az, 4) && !this.cannonUnderLift(ax, az, yaw, lance);
+          });
+          if (aside !== undefined) {
+            cx -= alongZ * aside;
+            cz += alongX * aside;
+          }
         }
         this.put(lance ? P.lance : P.cannon, cx, cz, yaw, { builder: this.far });
         if (!lance) {

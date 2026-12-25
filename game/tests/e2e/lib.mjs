@@ -39,15 +39,20 @@ export async function shot(page, label, timeout = 30000) {
   const file = shotFile(label);
   // a logic test on software WebGL draws only on request (preload.mjs): draw the frame this screenshot shows
   await page
-    .evaluate(() => {
+    .evaluate((seeded) => {
       if (!("__e2eDraw" in window)) return;
+      if (seeded) {
+        // an open menu halves the game's frame rate, so one seeded frame may be skipped
+        window.__e2eDraw = 2;
+        return window.__seed.run(2);
+      }
       window.__e2eDraw = 1;
       return new Promise((res) => {
         const t0 = performance.now();
         const f = () => (window.__e2eDraw === 0 || performance.now() - t0 > 60000 ? res() : setTimeout(f, 50));
         f();
       });
-    })
+    }, standing.has(page))
     .catch(() => {});
   const sheet = (off) =>
     page.evaluate((off) => void (document.getElementById("e2e-no-shadows") && (document.getElementById("e2e-no-shadows").disabled = off)), off).catch(() => {});
@@ -231,12 +236,27 @@ export async function needRealTime(browser, pages, what) {
     );
 }
 
-/** Polls `fn(arg)` in the page until truthy; null after `timeout` ms. Never throws. */
+/** Pages whose own timers stand still unless frames are run: `waitForFunction` polls with them, so it would look only once. */
+export const standing = new WeakSet();
+
+/** Polls `fn(arg)` in the page until truthy; null after `timeout` ms. Never throws, except on a seeded page, where nothing runs the frames it may be waiting for. */
 export const until = (page, fn, arg, timeout = 15000) =>
-  page.waitForFunction(fn, arg, { timeout: timeout * SLACK, polling: 50 }).then(
-    (h) => h.jsonValue(),
-    () => null,
-  );
+  standing.has(page)
+    ? untilStanding(page, fn, arg, timeout)
+    : page.waitForFunction(fn, arg, { timeout: timeout * SLACK, polling: 50 }).then(
+        (h) => h.jsonValue(),
+        () => null,
+      );
+async function untilStanding(page, fn, arg, timeout) {
+  const look = () =>
+    page.evaluate(fn, arg).then(
+      (value) => value && { value },
+      (fault) => ({ fault }),
+    );
+  const seen = await untilNode(look, timeout, 50);
+  if (seen && !seen.fault) return seen.value;
+  throw new Error(`until: no answer on a seeded page, whose frames only untilSeeded runs${seen ? ` (${seen.fault.message})` : ""}`);
+}
 /** Waits for `seconds` of sim time, not wall time, so a busy machine waits longer. Throws when the sim stalls. */
 export async function simWait(page, seconds) {
   const [t0, target] = await page.evaluate(
@@ -666,6 +686,7 @@ export async function worldTo(page, minutes) {
       c = window.__leviClock;
     c.debugOffsetMs += (((((m - (s.time % 1440)) % 1440) + 1440) % 1440) * 1000) / c.timeScale;
   }, minutes);
+  if (standing.has(page)) await page.evaluate(() => window.__seed.run(2));
   return until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
 }
 

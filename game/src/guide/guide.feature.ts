@@ -66,6 +66,7 @@ export default defineFeature("guide", {
         const ch = profiles.playing;
         return !!(ch && scores.store.of(ch.id).pb[b]);
       },
+      picture: (id) => ctx.maybe(id)?.leaves() ?? null,
       live: (k) => !!events.rules.active(ctx.state().time, k as never),
     });
     phone.guideApp = guide.phoneApp();

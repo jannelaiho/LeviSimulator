@@ -14,7 +14,7 @@ import { drawnPeople, drawnPeopleVertex } from "./people";
 import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
 import { lights, lightsFromEvent, moveLights, PAINTED_SKY_MAIN, paintSky } from "./sky";
 import { paintedSnow, PAINTED_SNOW_NORMAL_F, paintedGround } from "./snow";
-import { paintedScenery, sceneryDay } from "./scenery";
+import { paintedHeaps, paintedScenery, sceneryDay } from "./scenery";
 import { closeTree } from "./closeTrees";
 import { brownBark, cardAlpha, farCard, forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
 import { edit, repaint, TAG_TREE, tagged } from "./tag";
@@ -112,7 +112,7 @@ export default {
     },
     ground: paintedGround,
     scenery: paintedScenery,
-    snowPiles: paintedScenery,
+    snowPiles: paintedHeaps,
     walls: paintedWalls(false),
     logs: paintedWalls(true),
     roofs: paintedRoofs,

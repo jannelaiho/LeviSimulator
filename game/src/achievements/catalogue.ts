@@ -1,3 +1,4 @@
+import { PLACES as CARD_PLACES } from "../coffeecard/rules";
 import { FOREST_LIFE } from "../npc/forestLife";
 
 export type Group =
@@ -329,6 +330,18 @@ const DEFS: AchDef[] = [
   },
 
   { id: "venues", group: "Village life", name: "Door to Door", desc: "Step inside {n} different venues.", m: "venues", n: [5, 15, "venues"], pts: T3, rw: R3 },
+  {
+    id: "coffeecard",
+    group: "Village life",
+    name: "Kahvikortti",
+    desc: "Collect {n} on the coffee card.",
+    m: "stamps",
+    n: [9, 18],
+    unit: "stamps",
+    on: CARD_PLACES.length > 0,
+    pts: [10, 25],
+    rw: [M, H],
+  },
   { id: "sauna", group: "Village life", name: "Löyly Initiate", desc: "Take a sauna. Top bench, if you dare.", m: "sauna", n: [1], pts: [5], rw: [E] },
   {
     id: "avanto",

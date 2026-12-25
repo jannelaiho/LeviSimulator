@@ -485,7 +485,11 @@ export async function enter(page, venue) {
   const to = { x: door[0], z: door[1] };
   const here = await place(page);
   if (Math.hypot(here.x - to.x, here.z - to.z) > 60) await goNear(page, to);
-  await walk(page, to, { stop: 1.4 });
+  await walk(page, to, { stop: 1.4 }).catch(async (e) => {
+    // the game offers a door from 4 m, and somebody on the step can keep the walk from getting closer
+    const now = await place(page);
+    if (Math.hypot(now.x - to.x, now.z - to.z) > 3.5) throw e;
+  });
   await face(page, to);
   await pressAction(page, "door");
   if (!(await until(page, (id) => window.__levi.state.interior?.id === id && window.__levi.state.player.mode === "inside", venue, 8000)))
@@ -682,8 +686,8 @@ export async function stand(page) {
   await simWait(page, 1);
 }
 
-// not "€15 + tips" (a bar shift) or "2 × €20" (selling pelts), which bring money in
-const PRICE = /^€[\d.,]+( · .*)?$/;
+// not "€15 + tips" (a bar shift) or "2 × €20" (selling pelts), which bring money in, or "€0" (a full coffee card)
+const PRICE = /^€(?!0( |$))[\d.,]+( · .*)?$/;
 
 /** Buys something from the open wheel, looking in its groups too. Throws when it has a price and no money was paid. */
 export async function buy(page, id) {

@@ -173,6 +173,8 @@ interface Linger {
 }
 const HOLD_MAX = 180;
 const LEAVE_MAX = 120;
+/** game minutes for Joulupukki's sleigh to fly out of sight before he sits down on the same spot with the last parcels */
+const SLEIGH_AWAY_MIN = 12;
 const ENGAGE = 16;
 const ACTORS_ONLY = new Set(["live", "polttarit", "celeb", "karaoke"]);
 const TORCH_AT = { x: 0, y: 0, z: 0 };
@@ -961,7 +963,7 @@ export class EventSystem {
       const pos = [L.x, L.z, 0, 0];
       const herd = L.h.kind === "herd";
       if (herd) L.t += this.dt * TIME_SCALE;
-      if (!herd && L.leave === 0 && engaged && L.hold < HOLD_MAX) {
+      if (!herd && L.leave === 0 && engaged && L.hold < HOLD_MAX && !this.sackIsDue(L, now)) {
         L.hold += dt;
         this.scene(L.h, L.t, L.t < L.h.end, pos, 0, false);
         continue;
@@ -995,6 +997,12 @@ export class EventSystem {
       }
       if (!kept) this.linger.delete(id);
     }
+  }
+
+  private sackIsDue(L: Linger, now: number): boolean {
+    if (L.h.kind !== "santa") return false;
+    for (const h of this.rules.around(now)) if (h.kind === "lastparcels" && now >= h.start - SLEIGH_AWAY_MIN && now < h.end) return true;
+    return false;
   }
 
   private santaLeave(L: Linger): void {

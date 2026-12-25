@@ -135,7 +135,7 @@ const FROM = [
   "Lyon",
   "a village you've never heard of",
   "Rovaniemi, but don't tell",
-  "Kemi. We have a snow castle too.",
+  "Kemi. We have a snow castle too",
 ];
 export interface TalkCtx {
   role: string;

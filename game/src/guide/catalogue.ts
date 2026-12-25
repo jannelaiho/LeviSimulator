@@ -17,6 +17,7 @@ import { FORT_SLOTS } from "../snowman/fortKeep";
 import { workedBar } from "../sim/crime";
 import { atNight } from "./tipRules";
 import { crawlAim, CRAWL_MOST, type EveningAim, nextPlace } from "./evening";
+import { cardFull, nextStamp, PLACES, stampCount } from "../coffeecard/rules";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
 export const GROUPS: { id: GroupId; name: string }[] = [
@@ -99,9 +100,13 @@ export interface GuideEntry {
   open?: (c: GuideCtx) => boolean;
   done?: (c: GuideCtx) => boolean;
   app?: { id: GuideApp; label: string };
+  /** shown on its page above everything else */
+  picture?: "coffeecard";
   tip?: (c: GuideCtx, dist: string) => string | null;
   /** what the Today card asks for tonight, or null when it cannot be done before the night is over */
   evening?: (c: GuideCtx) => EveningAim | null;
+  /** a goal that takes its turn among the evenings only once the player has begun it */
+  begun?: (c: GuideCtx) => boolean;
 }
 
 const venue = (w: World, re: RegExp, kind?: string): Pos | null => {
@@ -515,6 +520,27 @@ export const ENTRIES: GuideEntry[] = [
     name: "Tuikkuu on the fell",
     pitch: "Food, a bar, a DJ corner and the whole valley below.",
     at: (c) => venue(c.world, /tuikku/i),
+  },
+  {
+    id: "coffee",
+    on: PLACES.length > 0,
+    group: "village",
+    icon: "☕",
+    name: "Coffee card",
+    pitch: `${PLACES.length} bars, cafés and hotels. Each has a stamp of its own.`,
+    how: "Order anything at the counter",
+    daily: true,
+    at: (c) => {
+      const v = nextStamp(c.s, c.world.features.venues);
+      return v && { x: v.door[0], z: v.door[1] };
+    },
+    done: (c) => cardFull(c.s),
+    picture: "coffeecard",
+    begun: (c) => stampCount(c.s) > 0,
+    evening: (c) =>
+      !cardFull(c.s)
+        ? { title: "Fill the coffee card", line: "The nearest place without a stamp. Order anything.", v: stampCount(c.s), n: PLACES.length }
+        : null,
   },
   {
     id: "transport",

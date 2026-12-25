@@ -11,6 +11,10 @@ export interface Sub {
 }
 
 const MAX = 3;
+const DRIVE_LOW_MINW = 240;
+const DRIVE_SKY_MINW = 200;
+const LOW_PLATES = ".tc.on .b, .tc.on .tc-e .tx, .tc.on .tc-stick, .hud-bl, .drv-panel, .hud-prompt, .q-tracker, .ph.show, .net-chat .ln:not(.gone)";
+const TOP_PLATES = ".minimap, .hud-tl, .hud-tr, .drv-heat, .drv-police, .wanted, .so-line, .vc-chip, .net-chat-in, .toast, .nt-ban, .clock-plate, .ev-race";
 const NAME_COLORS = ["#ff8a78", "#7fd3ff", "#ff9ec7", "#9be38a", "#ffb070", "#c79bff"];
 const CSS = `
 .subs{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(820px,70vw,calc(100vw - 2*max(env(safe-area-inset-left),env(safe-area-inset-right)) - 24px));display:flex;flex-direction:column;align-items:center;
@@ -25,6 +29,7 @@ html.touch .subs{transform:none}
 html.touch .sub-line{font-size:15px;padding:1px 8px 2px}
 html.phone .sub-line{font-size:14px}
 html.touch .subs .sub-line:nth-last-child(n+3){display:none}
+html.touch .subs .sub-line.waits,html.phone .drv-panel.captioned .drv-name{display:none}
 .sub-cue{position:absolute;left:0;top:0;transform-origin:50% 100%;padding:0 5px 3px;background:var(--plate,rgba(35,42,51,.9));border-radius:var(--r-sm);
  font:700 14px/10px var(--f-body,sans-serif);transition:opacity .25s}
 .chat-bubble{position:absolute;left:0;top:0;max-width:min(260px,42vw);box-sizing:border-box;transform-origin:50% 100%;padding:7px 10px 8px;
@@ -56,6 +61,9 @@ class Strip {
   private placedAt = -1e9;
   private placedW = 0;
   private placedH = 0;
+  private placedFor: Sub | null = null;
+  private driving = false;
+  private overCar = false;
   private phone: HTMLElement | null = null;
   private beside = false;
   private alone = false;
@@ -134,6 +142,7 @@ class Strip {
     const sub: Sub = { el, key, prio, ttl, life: ttl, color, dying: false };
     this.live.push(sub);
     this.veiledAt = -1e9;
+    if (this.driving) this.showOne();
     return sub;
   }
 
@@ -146,6 +155,15 @@ class Strip {
     s.el.remove();
     const i = this.live.indexOf(s);
     if (i >= 0) this.live.splice(i, 1);
+    if (this.driving) this.showOne();
+  }
+
+  /** On a phone two captions reach up over the player's own vehicle, so only the newest of the most important ones shows. */
+  private showOne(): Sub | null {
+    let one: Sub | null = null;
+    if (this.driving) for (const s of this.live) if (!one || s.prio >= one.prio) one = s;
+    for (const s of this.live) s.el.classList.toggle("waits", !!one && s !== one);
+    return one;
   }
 
   tick(): void {
@@ -209,26 +227,30 @@ class Strip {
       H = innerHeight;
     const MINW = Math.min(190, W * 0.28),
       PAD = 10;
+    const drove = this.driving;
+    this.driving = document.documentElement.classList.contains("phone") && !!document.querySelector('.tc.on[data-m="drive"]');
+    const one = this.showOne();
+    document.querySelector(".drv-panel")?.classList.toggle("captioned", !!one);
     const obs: DOMRect[] = [];
-    for (const el of document.querySelectorAll<HTMLElement>(
-      ".tc.on .b, .tc.on .tc-e .tx, .tc.on .tc-stick, .hud-bl, .drv-panel, .hud-prompt, .q-tracker, .ph.show, .net-chat .ln:not(.gone)",
-    )) {
+    for (const el of document.querySelectorAll<HTMLElement>(this.driving ? `${LOW_PLATES}, ${TOP_PLATES}` : LOW_PLATES)) {
       const r = el.getBoundingClientRect();
-      if (r.width < 1 || r.height < 1 || r.bottom < H * 0.5 || getComputedStyle(el).visibility === "hidden") continue;
+      if (r.width < 1 || r.height < 1 || (!this.driving && r.bottom < H * 0.5)) continue;
+      const css = getComputedStyle(el);
+      if (css.visibility === "hidden" || (this.driving && Number(css.opacity) < 0.05)) continue;
       obs.push(r);
     }
     const covered = this.live.some((s) => {
       const l = s.el.getBoundingClientRect();
       return obs.some((r) => r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top);
     });
-    if (!covered && this.live.length && this.placedW === W && this.placedH === H) return;
+    const fresh = one !== null && one !== this.placedFor;
+    this.placedFor = one;
+    if (!covered && !fresh && !this.overCar && this.driving === drove && this.live.length && this.placedW === W && this.placedH === H) return;
     this.placedW = W;
     this.placedH = H;
     const band = Math.max(44, Math.min(110, root.offsetHeight || 0));
     const score = (g: [number, number]): number => g[1] - g[0] - Math.abs((g[0] + g[1]) / 2 - W / 2) * 0.8;
-    for (let bottom = 12; bottom <= H * 0.45; bottom += 14) {
-      const lo = H - bottom - band,
-        hi = H - bottom;
+    const widest = (lo: number, hi: number, min: number): [number, number] | null => {
       const cuts = obs
         .filter((r) => r.bottom > lo && r.top < hi)
         .map((r) => [r.left - PAD, r.right + PAD] as const)
@@ -241,17 +263,34 @@ class Strip {
         x = Math.max(x, b);
       }
       gaps.push([x, W - 8]);
-      for (const g of gaps) if (g[1] - g[0] >= MINW && (!best || score(g) > score(best))) best = g;
-      if (!best) continue;
-      const w = Math.min(560, best[1] - best[0]);
-      const st = root.style;
-      st.left = ((best[0] + best[1]) / 2 - w / 2).toFixed(0) + "px";
-      st.width = w.toFixed(0) + "px";
-      st.bottom = bottom === 12 ? "calc(12px + env(safe-area-inset-bottom))" : bottom + "px";
-      return;
+      for (const g of gaps) if (g[1] - g[0] >= min && (!best || score(g) > score(best))) best = g;
+      return best;
+    };
+    const put = (g: [number, number], top: string, bottom: string): void => {
+      const w = Math.min(560, g[1] - g[0]);
+      Object.assign(root.style, { left: `${((g[0] + g[1]) / 2 - w / 2).toFixed(0)}px`, width: `${w.toFixed(0)}px`, top, bottom });
+    };
+    const LOWEST = "calc(12px + env(safe-area-inset-bottom))";
+    this.overCar = false;
+    if (this.driving) {
+      const low = widest(H - 12 - band, H - 12, DRIVE_LOW_MINW);
+      if (low) return put(low, "", LOWEST);
+      for (let top = 8; top <= H * 0.4; top += 7) {
+        const high = widest(top, top + 24, DRIVE_SKY_MINW);
+        if (!high) continue;
+        put(high, `${top}px`, "auto");
+        const end = top + root.offsetHeight;
+        const whole = end <= H * 0.5 ? widest(top, end, DRIVE_SKY_MINW) : null;
+        if (whole && whole[0] === high[0] && whole[1] === high[1]) return;
+      }
+      this.overCar = this.live.length > 0;
+    }
+    for (let bottom = 12; bottom <= H * 0.45; bottom += 14) {
+      const best = widest(H - bottom - band, H - bottom, MINW);
+      if (best) return put(best, "", bottom === 12 ? LOWEST : `${bottom}px`);
     }
     const w = Math.min(560, W * 0.6);
-    Object.assign(root.style, { left: (W / 2 - w / 2).toFixed(0) + "px", width: w.toFixed(0) + "px", bottom: (H * 0.45).toFixed(0) + "px" });
+    Object.assign(root.style, { left: (W / 2 - w / 2).toFixed(0) + "px", width: w.toFixed(0) + "px", top: "", bottom: (H * 0.45).toFixed(0) + "px" });
   }
 }
 

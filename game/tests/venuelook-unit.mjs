@@ -118,7 +118,7 @@ for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
         if ((q.t === "tv" || q.t === "menuBoard" || q.t === "neon" || q.t === "sign") && onScreen(q, at)) hit.add(`the ${q.t} ${q.s ?? ""}`);
     };
     for (const t of anims.length ? [0, 3.1, 7.7, 12.4, 19] : [0]) {
-      for (const a of anims) a({ t, dt: 0.016, beat: t * 2, bar: t / 2 });
+      for (const a of anims) a({ t, dt: 0.016, beat: t * 2, bar: t / 2, gig: true });
       eachCorner(root, see);
     }
     ok(!out, `${v.name}: ${p.t} stays within the walls`);

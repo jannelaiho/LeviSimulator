@@ -7,6 +7,7 @@ import { mmToClock } from "../events/schedule";
 import { liveChain, styleOf } from "../sim/tricks";
 import type { World } from "../types";
 import { SKIS_KEY } from "../sim/keyNames";
+import { shortLabel } from "../ui/choiceLayout";
 
 export type GiverId = "bartender" | "tourist" | "teemu" | "instructor" | "sculptor" | "herder" | "reception" | "guide";
 
@@ -157,6 +158,8 @@ export interface QuestDef {
   id: string;
   giver: GiverId;
   title: string;
+  /** For the wheel, where a longer title would be cut. */
+  short?: string;
   pitch: string;
   steps: string[];
   reward: { money: number; fun: number };
@@ -177,6 +180,8 @@ export interface QuestDef {
   story?: true;
   done: string;
 }
+
+export const wheelTitle = (def: QuestDef): string => def.short ?? shortLabel(def.title);
 
 const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
 export const handsFull = (c: QCtx): string => (c.s.carry?.hand?.sips ? "your hands are full: finish that drink first" : "");
@@ -407,6 +412,7 @@ export const QUESTS: QuestDef[] = [
     id: "reindeer",
     giver: "herder",
     title: "The great reindeer escape",
+    short: "Reindeer escape",
     pitch: '"Rudolf-Pekka jumped the fence again. He likes tourists and hates me. Bring him back. Don\'t run at him."',
     steps: ["Find Rudolf-Pekka, the escaped reindeer", "Catch him (keep trying)", "Lead him back to Jouni"],
     reward: { money: 50, fun: 20 },
@@ -490,6 +496,7 @@ export const QUESTS: QuestDef[] = [
     id: "group_photo",
     giver: "tourist",
     title: "Group photo at the summit",
+    short: "Summit photo",
     pitch: '"My wife wants a photo of me with FRIENDS at the summit. I have no friends here. Can you bring two more people?"',
     steps: ["All members at the summit at the same time"],
     reward: { money: 35, fun: 30 },
@@ -520,6 +527,7 @@ export const QUESTS: QuestDef[] = [
     id: "conga",
     giver: "sculptor",
     title: "Conga through the village",
+    short: "Conga line",
     pitch: '"Living art. A conga line! Three people or more, close behind the leader, 150 metres through the village."',
     steps: ["Walk in a tight line (≤ 8 m apart) behind the leader for 150 m"],
     reward: { money: 30, fun: 35 },
@@ -660,6 +668,7 @@ export const QUESTS: QuestDef[] = [
     id: "aurora_photo",
     giver: "tourist",
     title: "Aurora or it didn't happen",
+    short: "Aurora photo",
     pitch: '"I paid for the Northern Lights Guarantee™ package. The guarantee is: no refunds. Please, get me ONE photo, away from the village lights."',
     steps: ["When the northern lights are out, stand still for 6 s, 250 m from the village"],
     reward: { money: 40, fun: 25 },

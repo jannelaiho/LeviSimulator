@@ -32,9 +32,9 @@ ok(heavier(draws, grown, grown).length === 0, "and not against one that leaves m
 ok(heavier(draws, grown, {}).join() === draws.join(), "a count that main did not give is held against the change");
 const objects = ["phone, slope: objects"];
 ok(
-  heavier(objects, { "phone, slope: objects": 1110 }, { "phone, slope: objects": 1000 }).length === 0 &&
-    heavier(objects, { "phone, slope: objects": 1130 }, { "phone, slope: objects": 1000 }).length === 1,
-  "new objects may differ by an eighth between two equal runs, and no more",
+  heavier(objects, { "phone, slope: objects": 1070 }, { "phone, slope: objects": 1000 }).length === 0 &&
+    heavier(objects, { "phone, slope: objects": 1090 }, { "phone, slope: objects": 1000 }).length === 1,
+  "new objects may differ by a twelfth between two equal runs, and no more",
 );
 const driving = ["phone, driving: draws"];
 ok(

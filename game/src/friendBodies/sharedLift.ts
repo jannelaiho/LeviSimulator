@@ -14,6 +14,8 @@ const SEAT_APART_M = 1.9 / 3;
 const JOIN_M = 6;
 /** the clocks of two riders drift a little, so a shared chair holds on for longer than it takes to share one */
 const PART_M = 8;
+/** on a hurried lift the same delay on the line is five times as many metres */
+const HURRIED_PART_M = 20;
 /** from one chair, cabin or towed rider to the next on the line */
 const GAPS: Record<LiftKind, number> = { chair: 3.5, cabin: 3.5, tow: 2 };
 const LINE_M = 1.2;
@@ -84,9 +86,22 @@ export class SharedLift {
   /** the chairs, cabins and tows drawn this frame; one that is gone stays a frame longer */
   readonly chairs: RiddenChair[] = [];
   private listed = 0;
+  /** whether my own ride hurries, or did a moment ago */
+  hurried = false;
 
   /** `seatAt`: how high a chair or cabin hangs at a place on the line, or null off every line */
   constructor(public seatAt: ((x: number, z: number) => number | null) | null = null) {}
+
+  /** Whether two riders sit in one chair or cabin. */
+  together(a: number, b: number): boolean {
+    let host = -1;
+    let other = -1;
+    for (const r of this.riders) {
+      if (r.id === a) host = r.host;
+      else if (r.id === b) other = r.host;
+    }
+    return host >= 0 && host === other;
+  }
 
   /** Starts a frame: the seats on each bench go by id, so that everybody sees the same order. */
   begin(dt: number): void {
@@ -174,7 +189,7 @@ export class SharedLift {
       const o = this.riders[i];
       if (o.host !== o.id || o.kind !== r.kind || Math.cos(o.yaw - r.yaw) < 0.5) continue;
       const d = Math.hypot(o.ownX - r.ownX, o.ownY - r.ownY, o.ownZ - r.ownZ);
-      if (o.id === r.host && d < PART_M) {
+      if (o.id === r.host && d < (this.hurried ? HURRIED_PART_M : PART_M)) {
         host = o;
         break;
       }

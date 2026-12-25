@@ -68,6 +68,10 @@ export interface PlayerState {
   liftId: string | null;
   liftS: number;
   fastForward: boolean;
+  /** seconds for which a friend in the same chair has hurried my ride too */
+  hurriedFor?: number;
+  /** I have said no to that, for the rest of this ride or until I hurry myself */
+  keepsPace?: boolean;
   crashT: number;
   venueId: string | null;
   speed: number;

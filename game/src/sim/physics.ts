@@ -605,7 +605,20 @@ const LIFT_HURRY = 5;
 /** How many times its usual pace the player's lift ride goes. */
 export function liftPace(s: SimState): number {
   const p = s.player;
-  return p.mode === "lift" && p.fastForward && !s.liftStall ? LIFT_HURRY : 1;
+  return p.mode === "lift" && (p.fastForward || p.hurriedFor !== undefined) && !s.liftStall ? LIFT_HURRY : 1;
+}
+
+/** a tap this soon after a friend's is a wish to hurry too, not an answer to theirs */
+const TOO_SOON_TO_REFUSE_S = 0.6;
+
+export function setLiftHurry(p: SimState["player"], on: boolean): void {
+  if (on && p.hurriedFor !== undefined && p.hurriedFor > TOO_SOON_TO_REFUSE_S) {
+    p.hurriedFor = undefined;
+    p.keepsPace = true;
+    return;
+  }
+  p.fastForward = on;
+  if (on) p.keepsPace = false;
 }
 
 export function isSurfaceLift(type: string): boolean {
@@ -669,6 +682,7 @@ export function stepLift(s: SimState, w: SimWorld, dt: number): void {
     p.grounded = true;
     p.liftId = null;
     p.fastForward = false;
+    p.hurriedFor = undefined;
     p.mode = s.stats.hasSkis ? "ski" : "walk";
 
     return;

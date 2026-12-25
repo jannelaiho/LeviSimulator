@@ -916,6 +916,7 @@ export class Net {
       const lt = this.liftTypes.get(p.liftId) ?? "chair_lift";
       if (lt === "chair_lift" || lt === "gondola" || lt === "other") flags |= F.seated;
       if (lt === "gondola") flags |= F.gondola;
+      if (p.fastForward && !s.liftStall) flags |= F.hurriesLift;
     }
     if (p.mode === "crashed" && (p.fall ? p.fall.phase === 2 : p.crashT < 0.9)) flags |= F.gettingUp;
     if (p.mode === "crashed" && p.fall && !p.fall.back) flags |= F.tuck;

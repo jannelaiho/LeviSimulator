@@ -128,7 +128,8 @@ export class Hud {
 
     setText(
       this.mode,
-      (p.butt && p.mode === "ski" ? (sledSim.label ?? "Butt-sliding") : MODE_LABEL[p.mode]) + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""),
+      (p.butt && p.mode === "ski" ? (sledSim.label ?? "Butt-sliding") : MODE_LABEL[p.mode]) +
+        (p.mode === "lift" && (p.fastForward || p.hurriedFor !== undefined) ? " ▶▶" : ""),
     );
     if (p.mode === "ski" && !p.butt) this.runTop = Math.max(this.runTop, p.speed * 3.6);
     else if (p.mode !== "crashed") this.runTop = 0;

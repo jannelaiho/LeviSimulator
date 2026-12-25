@@ -4,6 +4,7 @@ import { seatUnderRope } from "../sim/physics";
 const BESIDE_ROPE_M = 2;
 /** a chair may be drawn a little past either end of the line */
 const PAST_END_M = 12;
+const OFF_LINE_M = 10;
 
 /**
  * How high riders sit at a place on the nearest of these lifts, or null when none runs there.
@@ -31,4 +32,21 @@ export function seatOnLine(paths: readonly LiftPath[], x: number, z: number, hei
     }
   }
   return nearest === Infinity ? null : seatUnderRope(rope, Math.max(endGround, heightAt(x, z)));
+}
+
+/** How far up its line a place beside the rope is, or -1 for one that is not beside it. */
+export function alongRope({ points, cum }: LiftPath, x: number, z: number): number {
+  let nearest = OFF_LINE_M;
+  let along = -1;
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const dx = points[i + 1].x - a.x;
+    const dz = points[i + 1].z - a.z;
+    const on = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    const off = Math.hypot(a.x + dx * on - x, a.z + dz * on - z);
+    if (off >= nearest) continue;
+    nearest = off;
+    along = cum[i] + (cum[i + 1] - cum[i]) * on;
+  }
+  return along;
 }

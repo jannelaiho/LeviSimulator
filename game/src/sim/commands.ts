@@ -13,6 +13,7 @@ import { applyPikeCommand } from "../pikefrenzy/sim";
 import { applyThingsCommand } from "../things/sim";
 import { wx } from "../weather/state";
 import { applyClimbCommand } from "./climb";
+import { setLiftHurry } from "./physics";
 import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_LINES, VENUE_GREETING } from "./items";
 import { clamp, day, pick, toast, quip, skipTime } from "./state";
 import { sleep } from "./stats";
@@ -198,6 +199,8 @@ function rideLift(s: SimState, cmd: Extract<Command, { type: "rideLift" }>, w: S
   p.liftId = cmd.liftId;
   p.liftS = 0;
   p.fastForward = false;
+  p.hurriedFor = undefined;
+  p.keepsPace = false;
   p.vx = p.vy = p.vz = 0;
   return;
 }
@@ -245,7 +248,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       break;
 
     case "fastForward":
-      p.fastForward = cmd.on;
+      setLiftHurry(p, cmd.on);
       break;
 
     case "act":

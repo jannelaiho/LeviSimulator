@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { looksMark, noteShadersPassed, shadersMark, shadersPassed, sheetName, sheetsMissing } from "./helpers/doneFor.mjs";
+import { looksMark, noSheetsExplained, noteShadersPassed, shadersMark, shadersPassed, sheetName, sheetsMissing } from "./helpers/doneFor.mjs";
 
 const repo = mkdtempSync(path.join(tmpdir(), "donefor-"));
 const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.name=T", "-c", "user.email=t@example.invalid", ...args], { encoding: "utf8" }).trim();
@@ -132,5 +132,15 @@ assert.equal(sheetsMissing(link("painted", M) + link("kunta", "ba9876543210"), M
 assert.equal(sheetsMissing(link("painted", "") + link("kunta", ""), M), "old", "sheets that do not say what they show");
 assert.equal(sheetsMissing(`<!-- ${link("painted", M)}${link("kunta", M)} -->`, M), "none", "hidden in a comment");
 assert.equal(sheetsMissing(`sheet-painted-of-${M}-1.jpg sheet-kunta-of-${M}-1.jpg`, M), "none", "names without pictures");
+
+assert(noSheetsExplained(`## Screenshots\n\nNo sheets of ${M}: only the frame rate changes.\n`, M));
+for (const line of [`- No sheets of ${M}: why`, `> **No sheets of ${M}:** why`, `\`No sheets of ${M}: why\``]) assert(noSheetsExplained(line, M), line);
+assert(!noSheetsExplained(`**No sheets of ${M}:**`, M), "bold and no reason");
+assert(!noSheetsExplained(`\`No sheets of ${M}: <why>\``, M), "the reminder's line in backticks, not filled in");
+assert(!noSheetsExplained(`No sheets of ba9876543210: only the frame rate changes.`, M), "said of the change as it was before");
+assert(!noSheetsExplained("No sheets: only the frame rate changes.", M), "does not say which state it is about");
+assert(!noSheetsExplained(`No sheets of ${M}:\n\nNothing else.`, M), "no reason on the line");
+assert(!noSheetsExplained(`No sheets of ${M}: <why>`, M), "the reminder's own line, not filled in");
+assert(!noSheetsExplained(`<!--\nNo sheets of ${M}: hidden\n-->`, M), "hidden in a comment");
 
 console.log("donefor-unit: OK");

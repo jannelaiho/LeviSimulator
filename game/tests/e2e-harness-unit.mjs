@@ -182,8 +182,13 @@ const entered = fake(
   `import { standing } from ${JSON.stringify(lib)};
 import { enterSeeded } from ${JSON.stringify(new URL("e2e/helpers/seededTrip.mjs", import.meta.url).href)};
 const nothing = async () => {};
+let loaded = false;
 const page = {
-  evaluate: async () => true,
+  waitForSelector: async () => { loaded = true; },
+  evaluate: async () => {
+    if (!loaded) throw new Error("asked a page that has not loaded");
+    return true;
+  },
   $: async () => null,
   click: nothing,
   waitForTimeout: nothing,
@@ -194,7 +199,7 @@ console.log("E", await enterSeeded(page), standing.has(page));`,
   [],
   { E2E_RENDER: "software" },
 );
-ok(has(entered, /^E true true$/), "enterSeeded leaves its page known as standing");
+ok(has(entered, /^E true true$/), "enterSeeded waits for the title screen and leaves its page known as standing");
 
 const preload = new URL("e2e/preload.mjs", import.meta.url).href;
 const stamped = fake("stamped", `check(true, "before");\nthrow new Error("boom");`, ["--import", preload]);

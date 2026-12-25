@@ -14,6 +14,7 @@ import { climbCrashed, climbGround, climbLand, climbStep } from "./climb";
 import { sledSim } from "../sledhill/simHook";
 import { JUMP_CAP_SKI, JUMP_CAP_WALK, jumpSpeedMul, tickJumpCharge } from "./jumpCharge";
 import { blockLedge, fallFromAir, fallOffLedge } from "./ledge";
+import { keepSkisOut } from "./skiReach";
 import { skiCrestLaunch, skiCrestPop } from "./slopeLaunch";
 import { angleDiff } from "../math.ts";
 
@@ -61,12 +62,16 @@ function sampleSurface(s: SimState, w: SimWorld): void {
   p.onPath = p.onRoad && !!w.isOnPath?.(p.x, p.z);
 }
 
+/** Where the feet stand when what is below them does not stop them; on snow skis are stopped by everything. */
+const solidsUnder = (p: SimState["player"]): number | undefined =>
+  p.mode === "walk" || (p.mode === "ski" && p.perch && p.perch.air === undefined) ? p.y : undefined;
+
 function collide(s: SimState, w: SimWorld, r: number): boolean {
   const p = s.player;
   POS.x = p.x;
   POS.y = p.y;
   POS.z = p.z;
-  const feet = p.mode === "walk" || (p.mode === "ski" && p.perch && p.perch.air === undefined) ? p.y : undefined;
+  const feet = solidsUnder(p);
   let hit = w.collide(POS, r, feet);
   if (p.mode === "walk" && w.collideThin?.(POS, r)) {
     hit = true;
@@ -494,7 +499,8 @@ function skiWallHit(s: SimState, w: SimWorld, dt: number): void {
   const p = s.player;
   const bx = p.x;
   const bz = p.z;
-  if (collide(s, w, 0.4) && p.mode === "ski") {
+  const ends = !p.butt && p.grounded && keepSkisOut(w, p, solidsUnder(p));
+  if ((collide(s, w, 0.4) || ends) && p.mode === "ski") {
     const nx = p.x - bx;
     const nz = p.z - bz;
     const nl = Math.hypot(nx, nz);

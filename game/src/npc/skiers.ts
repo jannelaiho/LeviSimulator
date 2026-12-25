@@ -14,6 +14,7 @@ import type { Role } from "./talk";
 import { spotFree } from "./walls";
 import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // run-out glide / walk-off never enters a building
 import { forestRegistry } from "../world/trees";
+import { bendyPoles } from "../world/bendyPoles";
 import { liftTowers } from "../world/lifts";
 import { wx, wxCrowd } from "../weather/runtime";
 import { dist2 } from "../sim/dist";
@@ -61,6 +62,8 @@ const SKICOL_CRASH = 7;
 const AV_MAX = 9;
 const GRID = 1024;
 const CELL = 6;
+const POLES_SEEN_M = 80;
+const POLES_BODY_M = 0.4;
 const cellOf = (x: number, z: number) => ((Math.floor(x / CELL) * 73856093) ^ (Math.floor(z / CELL) * 19349663)) & (GRID - 1);
 
 const STEP = 4;
@@ -522,6 +525,8 @@ export class Skiers {
     if (this.waiting.length && dt > 0) this.bringRacers(c, dt);
     this.colPrep(c, dt);
     for (const sk of this.skiers) if (sk.active && this.stepSkier(sk, c, dt, active, target)) active--;
+    if (dt > 0)
+      for (const sk of this.skiers) if (sk.active && Math.abs(sk.x - c.px) < POLES_SEEN_M && Math.abs(sk.z - c.pz) < POLES_SEEN_M) this.bendPoles(sk, dt);
     this.updateQueues(c, life);
   }
 
@@ -922,6 +927,11 @@ export class Skiers {
   private aZ = 0;
   private aR = 0;
   private treeFn = (tx: number, tz: number, tr: number): void => this.obst(tx, tz, tr, false);
+
+  private bendPoles(sk: Skier, dt: number): void {
+    const step = sk.v * dt;
+    bendyPoles.pass(sk.x + Math.sin(sk.yaw) * step, sk.z + Math.cos(sk.yaw) * step, sk.x, sk.z, sk.y, POLES_BODY_M, dt);
+  }
 
   private colPrep(c: Ctx, dt: number): void {
     this.gHead.fill(-1);

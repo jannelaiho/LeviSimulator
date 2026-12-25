@@ -1,4 +1,5 @@
 import { lapTime as fmtTime } from "./lapTime";
+import { keepSkisOut } from "./skiReach";
 import { blockLedge, fallOffLedge } from "./ledge";
 import { crash } from "./crashState";
 import { climbGround, climbLand } from "./climb";
@@ -380,9 +381,10 @@ function moveAndLand(s: SimState, w: SimWorld, v: number, dt: number): boolean {
 
   const bx = p.x,
     bz = p.z;
-  const pos = { x: p.x, y: p.y, z: p.z };
   const feet = p.perch && p.perch.air === undefined ? p.y : undefined;
-  if (w.collide(pos, 0.4, feet)) {
+  const ends = p.grounded && keepSkisOut(w, p, feet);
+  const pos = { x: p.x, y: p.y, z: p.z };
+  if (w.collide(pos, 0.4, feet) || ends) {
     p.x = pos.x;
     p.z = pos.z;
     const nx = p.x - bx,

@@ -333,7 +333,7 @@ export class HillView {
       const ug = tubeGeo();
       for (let i = 0; i < 4; i++) {
         const t = new THREE.Mesh(ug, lam(TUBE_COLORS[i % TUBE_COLORS.length]));
-        t.position.set(2.4, i * 0.38, 0.1);
+        t.position.set(TUBES_ASIDE_M, i * 0.38, 0.1);
         t.rotation.y = i;
         rack.add(t);
       }
@@ -593,6 +593,8 @@ export class HillView {
   }
 }
 
+const TUBES_ASIDE_M = 2.4;
+
 export function hillSolids(): { x: number; z: number; hw: number; hd: number; yaw: number }[] {
   const out: { x: number; z: number; hw: number; hd: number; yaw: number }[] = [];
   const yawAlong = Math.atan2(-D.z, D.x);
@@ -618,5 +620,17 @@ export function hillSolids(): { x: number; z: number; hw: number; hd: number; ya
     const p = toWorld(TRAP_S, u);
     out.push({ x: p.x, z: p.z, hw: 0.12, hd: 0.12, yaw: 0 });
   }
+  const post = (s: number, u: number, r: number): void => {
+    out.push({ ...toWorld(s, u), hw: r, hd: r, yaw: YAW_DOWN });
+  };
+  for (const l of LANES) for (const side of [-1, 1]) post(GATE_S, l.u + side * 1.9, 0.05);
+  post(TRAP_S + 2.5, FENCE_W - 2.4, 0.06);
+  for (let d = 10; d <= 50; d += 10) post(TRAP_S + d, RUNOUT_U1 + 1.2, 0.04);
+  for (const f of floods()) out.push({ x: f.x, z: f.z, hw: 0.12, hd: 0.12, yaw: 0 });
+  post(FIRE.s, FIRE.u, 0.55);
+  const a = YAW_DOWN + Math.PI / 2;
+  out.push({ x: rack.x + Math.cos(a) * TUBES_ASIDE_M, z: rack.z - Math.sin(a) * TUBES_ASIDE_M, hw: 0.5, hd: 0.5, yaw: a });
+  const bank = toWorld(BANK_S + 2.2, (RUNOUT_U0 + RUNOUT_U1) / 2);
+  out.push({ x: bank.x, z: bank.z, hw: (RUNOUT_U1 - RUNOUT_U0) / 2 + 1.5, hd: 2.2, yaw: YAW_DOWN });
   return out;
 }

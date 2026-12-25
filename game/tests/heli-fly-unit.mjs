@@ -144,9 +144,13 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
 
   // props only the last check knows, in the way of the slide
   const props = { ...line, blocked: (x) => x < -9.3 && x > -30 };
-  const wedged = Object.assign(at(-9, 107, 0), { x: -9 });
-  fly(wedged, { fwd: 1, turn: 0, lift: 0 }, props, 5);
-  check(wedged.z < -60 && wedged.x > -9.4, `wedged between a prop and the ropes it still flies along them (${wedged.z.toFixed(0)} m)`);
+  let slowest = Infinity;
+  for (const yaw of [0, -0.02, -0.4]) {
+    const wedged = at(-9, 107, yaw);
+    fly(wedged, { fwd: 1, turn: 0, lift: 0 }, props, 5);
+    slowest = Math.min(slowest, wedged.x > -9.4 && wedged.x < -8.5 ? -wedged.z : 0);
+  }
+  check(slowest > 60, `wedged between a prop and the ropes it still flies along them, also headed into them (${slowest.toFixed(0)} m)`);
 
   const twice = m.newFlight(0, 100, 0, 0);
   const hits = [];

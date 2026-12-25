@@ -7,6 +7,7 @@ import type { CallVideo } from "./video";
 import { VIDEO_H, VIDEO_W } from "./selfie";
 import { CallKeep, KEEP_MS } from "./callKeep";
 import { escapeHtml } from "../ui/escapeHtml.ts";
+import { keyText } from "../ui/keyLayout";
 
 export interface PhoneLike {
   open(): void;
@@ -193,7 +194,7 @@ export class CallManager {
     addEventListener(
       "keydown",
       (e) => {
-        if (!(this.screenUp() || (this.ringsInTile && !this.v.covered)) || e.repeat) return;
+        if (!(this.screenUp() || this.ringsBeside) || e.repeat) return;
         const t = e.target as HTMLElement | null;
         if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
         let used = true;
@@ -661,7 +662,7 @@ export class CallManager {
     pip.style.right = beside ? `${Math.round(innerWidth - beside.left) + 12}px` : "";
     const ring = this.st === "in";
     pip.classList.toggle("ring", ring);
-    if (this.pipHint) this.pipHint.textContent = ring ? "Enter answer · Backspace decline" : this.aside ? "Click: call screen" : "P call screen";
+    if (this.pipHint) this.pipHint.textContent = keyText(ring ? "Enter answer · Backspace decline" : this.aside ? "Click: call screen" : "P call screen");
     const age = Math.floor((performance.now() - this.t0) / 1000);
     const buttons = `<button data-c="answer" aria-label="Answer">✓</button><button data-c="hangup" aria-label="Decline">✕</button>`;
     const clock = `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`;
@@ -671,8 +672,8 @@ export class CallManager {
     setStatus(line.querySelector("span")!, status);
   }
 
-  private get ringsInTile(): boolean {
-    return this.st === "in" && !!this.pip?.classList.contains("show");
+  get ringsBeside(): boolean {
+    return this.st === "in" && !!this.pip?.classList.contains("show") && !this.v.covered;
   }
 
   private screenUp(): boolean {

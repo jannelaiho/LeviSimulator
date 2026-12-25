@@ -1,7 +1,21 @@
 import type { Controls } from "../player/controls";
 import { padClose, padLeave, padMove, padPanels, padPress, padReached, padScroll } from "../ui/panelKeys";
 import { isTextField } from "../ui/typing";
-import { BTN, BUTTONS, directionOf, keyFor, lookCurve, movesBody, type PadMode, Repeater, shapeStick, stepsByStick, stickKeysOf, trigger } from "./layout";
+import {
+  BTN,
+  BUTTONS,
+  directionOf,
+  gameAimSpeed,
+  keyFor,
+  lookCurve,
+  movesBody,
+  type PadMode,
+  Repeater,
+  shapeStick,
+  stepsByStick,
+  stickKeysOf,
+  trigger,
+} from "./layout";
 
 const LOOK_PX_S = 1150;
 const AIM_LOOK = 0.55;
@@ -26,11 +40,13 @@ export interface PadGame {
   /** `front`: the panel of the page that is in front */
   mode(front: Element | undefined): PadMode;
   askedCard(): boolean;
-  /** what waits for an answer: a place to meet can also be beamed to */
-  invite(): "meet" | "other" | null;
+  /** what waits for an answer: a place to meet can also be beamed to, a call is picked up */
+  invite(): "meet" | "other" | "call" | null;
   talk(on: boolean): void;
   aimWheel(x: number, y: number): void;
   aimChoice(x: number, y: number): void;
+  /** moves the aim of a game in a room, in pixels of mouse */
+  aimGame(dx: number, dy: number): void;
   panMap(dx: number, dy: number): void;
   zoomMap(f: number): void;
   pickOnMap(): void;
@@ -41,6 +57,9 @@ export interface PadGame {
 
 const HOLD_TALK = "talk";
 
+/** A quick flick from side to side rests in the middle for a frame: a trick in the air starts only once the stick was let go. */
+const throughCentre = (was: number, now: number): number => (was * now < 0 ? 0 : now);
+
 /** Turns a controller into what the game already takes: the touch stick, the mouse's movement and key presses. */
 export class Pad {
   private readonly was = new Uint8Array(BUTTONS);
@@ -48,6 +67,8 @@ export class Pad {
   private readonly held: (string | null)[] = new Array(BUTTONS).fill(null);
   private readonly move = { x: 0, y: 0 };
   private readonly look = { x: 0, y: 0 };
+  private pushedX = 0;
+  private pushedY = 0;
   private readonly stick = { x: 0, y: 0, run: false };
   private readonly steps = new Repeater();
   private readonly stickKeys: (string | null)[] = [null, null];
@@ -135,8 +156,11 @@ export class Pad {
       if (b === BTN.l3) g.guns.setBreath(true);
     }
     if (movesBody(mode) && mode !== "camera") {
-      const answer = b === BTN.right ? "KeyU" : b === BTN.left ? "KeyK" : b === BTN.up && g.invite() === "meet" ? "KeyB" : null;
-      if (answer && g.invite()) return this.hold(b, answer);
+      const invite = g.invite();
+      const call = invite === "call";
+      const answer =
+        b === BTN.right ? (call ? "Enter" : "KeyU") : b === BTN.left ? (call ? "Backspace" : "KeyK") : b === BTN.up && invite === "meet" ? "KeyB" : null;
+      if (answer && invite) return this.hold(b, answer);
       if (b === BTN.right) {
         this.held[b] = HOLD_TALK;
         return g.talk(true);
@@ -167,8 +191,10 @@ export class Pad {
     this.steer(0, keys && Math.abs(move.x) > STICK_KEY ? (keys[move.x > 0 ? BTN.right : BTN.left] ?? null) : null);
     this.steer(1, keys && Math.abs(move.y) > STICK_KEY ? (keys[move.y > 0 ? BTN.down : BTN.up] ?? null) : null);
     if (!pushed) this.running &&= !!this.was[BTN.l3];
-    stick.x = move.x;
-    stick.y = mode === "drive" ? gas - brake : -move.y;
+    stick.x = throughCentre(this.pushedX, move.x);
+    stick.y = mode === "drive" ? gas - brake : -throughCentre(this.pushedY, move.y);
+    this.pushedX = move.x;
+    this.pushedY = move.y;
     stick.run = this.running || (mode === "mount" && gas > PRESSED);
     if (mode === "mount" && stick.run && !stick.y) stick.y = 1;
     const active = movesBody(mode) && (stick.x !== 0 || stick.y !== 0 || stick.run);
@@ -210,6 +236,9 @@ export class Pad {
       way = moved ? directionOf(move.x, move.y) : -1;
       if (way < 0) way = this.crossWay();
       if (mode === "panel" && look.y) padScroll(this.panels, look.y * SCROLL_PX_S * dt);
+    } else if (gameAimSpeed(mode)) {
+      const px = gameAimSpeed(mode) * lookCurve(far) * dt;
+      if (far) g.aimGame(by.x * px, by.y * px);
     } else if (looked) {
       const px = LOOK_PX_S * lookCurve(looked) * dt * (mode === "gun" && g.guns.aim > PRESSED ? AIM_LOOK : 1);
       g.controls.mouseDX += look.x * px;

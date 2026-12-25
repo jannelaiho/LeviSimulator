@@ -129,7 +129,7 @@ function installPlay() {
   const aim = () => {
     const p = mover();
     const speed = Math.abs(p === L.state.player ? Math.hypot(p.vx, p.vz) : p.speed);
-    if (ski.ahead) ski.to = onLine(p);
+    if (ski.ahead && ski.line.length > 1) ski.to = onLine(p);
     else {
       while (ski.next < ski.line.length && Math.hypot(ski.line[ski.next][0] - p.x, ski.line[ski.next][1] - p.z) < 6 + speed * 0.9) ski.next++;
       ski.to = ski.line[ski.next];

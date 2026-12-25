@@ -9,7 +9,9 @@ html.phone .ev-race:not(.help) .more{display:none}
 html.phone .ui.racing .toasts{width:min(480px,56vw)}
 @media (max-width:759px){
 html.phone .ev-race{left:calc(env(safe-area-inset-left) + 116px);max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 329px)}
-html.phone .ui.racing .hud-tl{visibility:hidden}
+html.phone .ui.racing .hud-tl:not(:has(.hud-warns)){visibility:hidden}
+html.phone .ui.racing .hud-tl.hud-tl{top:calc((env(safe-area-inset-top) + 116px)/.66);left:calc((env(safe-area-inset-left) + 16px)/.66)}
+html.phone .ui.racing .hud-tl .qt{display:none!important}
 html.phone .ui.racing .toasts{width:auto;left:calc(env(safe-area-inset-left) + 208px);right:calc(env(safe-area-inset-right) + 80px)}}
 `;
 

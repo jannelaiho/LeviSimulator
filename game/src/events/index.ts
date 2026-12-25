@@ -80,7 +80,7 @@ import type { Rng } from "../npc/rng";
 import { onTouch } from "../ui/touchTexts";
 import { PING_HERE, pingPlace } from "../social/pingPlace";
 import { racePanel } from "../ui/racePanel";
-import { ShownFor } from "./shownFor";
+import { byKicker, ShownFor } from "./shownFor";
 import { escapeHtml } from "../ui/hud";
 import { raceActions } from "./raceActions";
 import { nightNow } from "../render/weather";
@@ -905,11 +905,11 @@ export class EventSystem {
 
   private airSeen(s: SimState, a: AirRun | null): boolean {
     const p = s.player;
-    const { lip, land, table } = this.P.kicker;
-    const onFoot = !s.interior && (p.mode === "walk" || p.mode === "ski" || p.mode === "crashed");
-    const away = onFoot ? Math.min(Math.hypot(p.x - land[0], p.z - land[1]), Math.hypot(p.x - table[0], p.z - table[1])) : Infinity;
-    const fresh = this.airResult.shows(this.time, a?.phase === "result" ? `${a.id}:${a.tries}` : null, away);
-    return !!a && onFoot && Math.hypot(p.x - lip[0], p.z - lip[1]) < 250 && (a.phase !== "result" || fresh);
+    const { land, table } = this.P.kicker;
+    const about = byKicker(s, this.P.kicker);
+    const away = about ? Math.min(Math.hypot(p.x - land[0], p.z - land[1]), Math.hypot(p.x - table[0], p.z - table[1])) : Infinity;
+    const fresh = this.airResult.shows(this.time, a?.phase === "result" ? a.tries : null, away);
+    return !!a && about && (a.phase !== "result" || fresh);
   }
 
   private pickTarget(px: number, pz: number): ArrowTarget | null {

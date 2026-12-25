@@ -8,7 +8,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { ShownFor, RESULT_SHOWN_S } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { byKicker, ShownFor, RESULT_SHOWN_S } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -40,5 +40,12 @@ ok(p.shows(21, "a:1", 10), "the same number of jumps counts as new after another
 
 p = jump();
 ok(p.shows(0, "a:1", 500) && !p.shows(AFTER, "a:1", 500), "a result far from the judges is shown once");
+
+const kicker = { lip: [1000, -500] };
+const at = (mode, dx = 20, interior = null) => byKicker({ interior, player: { mode, x: 1000 + dx, z: -500 } }, kicker);
+ok(at("ski") && at("walk") && at("crashed"), "the panel belongs to a skier, a walker and a fallen player at the kicker");
+ok(!at("drive") && !at("lift"), "it is not shown in a vehicle or on a lift");
+ok(!at("inside", 20, { id: "v12" }) && !at("walk", 20, { id: "v12" }), "it is not shown indoors");
+ok(at("ski", 249) && !at("ski", 251), "it is not shown more than 250 m away");
 
 if (bad) process.exit(1);

@@ -1,5 +1,5 @@
 import { setHTML } from "../ui/setHtml";
-import { keyText } from "../ui/keyLayout";
+import { keyText, pickName } from "../ui/keyLayout";
 import { lookDelta } from "../ui/prefs";
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";
@@ -72,7 +72,7 @@ export class BarUi {
     this.picking = { opts, cb };
     this.show(
       title,
-      line + opts.map((o, i) => `<span class="opt"><b>${i + 1}</b> ${o.label}</span>`).join(""),
+      line + opts.map((o, i) => `<span class="opt"><b>${pickName(i)}</b> ${o.label}</span>`).join(""),
       `<b>1</b>${opts.length > 1 ? `–<b>${opts.length}</b>` : ""} choose · <b>Esc</b> never mind`,
     );
   }

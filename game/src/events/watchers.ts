@@ -1,5 +1,5 @@
-const ROOM_M = 0.45;
-const APART_M = 0.8;
+export const ROOM_M = 0.45;
+export const APART_M = 0.8;
 const STEP_M = 0.5;
 const WALK_ROOM_M = 0.35;
 const WALK_STEP_M = 0.3;
@@ -44,11 +44,29 @@ function moveRound(p: Stand, cx: number, cz: number, far: number, fits: (x: numb
 
 export function standClear(places: readonly Stand[], cx: number, cz: number, solid: Solid, fixed: ReadonlySet<Stand> = new Set()): void {
   const inFixed = (p: Stand): boolean => places.some((o) => fixed.has(o) && isNear(o, p.x, p.z));
-  const moving = new Set(places.filter((p) => !fixed.has(p) && (solid(p.x, p.z, ROOM_M) || inFixed(p))));
+  const tooNear = (p: Stand, i: number): boolean => places.some((o, j) => j < i && isNear(o, p.x, p.z));
+  const moving = new Set(places.filter((p, i) => !fixed.has(p) && (solid(p.x, p.z, ROOM_M) || inFixed(p) || tooNear(p, i))));
   for (const p of moving) {
     moveRound(p, cx, cz, Infinity, (x, z) => !solid(x, z, ROOM_M) && !places.some((o) => !moving.has(o) && isNear(o, x, z)));
     moving.delete(p);
   }
+}
+
+const LOOK_FAR_M = 4;
+
+/** The nearest spot to `x`, `z` that `fits`, or `x`, `z` when none does within a few metres. */
+export function nearestSpot(x: number, z: number, fits: (x: number, z: number) => boolean): [number, number] {
+  if (fits(x, z)) return [x, z];
+  for (let r = STEP_M; r <= LOOK_FAR_M; r += STEP_M) {
+    const n = Math.ceil((2 * Math.PI * r) / STEP_M);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const sx = x + Math.cos(a) * r,
+        sz = z + Math.sin(a) * r;
+      if (fits(sx, sz)) return [sx, sz];
+    }
+  }
+  return [x, z];
 }
 
 function solidOnTheWay(x0: number, z0: number, x1: number, z1: number, most: number, solid: Solid): number {

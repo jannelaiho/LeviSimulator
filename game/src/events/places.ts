@@ -431,3 +431,30 @@ export function buildPlaces(w: World): Places {
     karaoke: kBar ? { id: kBar.id, name: kBar.name, door: outside(kBar, 3), crowd: besideDoors(w, outside(kBar, 3)), venue: kBar } : null,
   };
 }
+
+const BANNER_OUT_M = [6, 5, 4, 3, 2.2];
+const BANNER_ASIDE_M = [0, 1, -1, 2, -2, 3, -3, 4, -4];
+const BANNER_POSTS_M = [-3, 3];
+const BANNER_LINE_M = [-3, -2, -1, 0, 1, 2, 3];
+const BANNER_ROOM_M = 0.4;
+
+/** Where a 6 m banner that points out from a door hangs with its posts off the road: clear of everything solid when it can. */
+export function bannerSpot(
+  v: VenueData,
+  onRoad: (x: number, z: number) => boolean,
+  solid: (x: number, z: number, r: number) => boolean,
+): [number, number] | null {
+  const [ox, oz] = outside(v, 1);
+  const nx = ox - v.door[0],
+    nz = oz - v.door[1];
+  let straight: [number, number] | null = null;
+  for (const aside of BANNER_ASIDE_M)
+    for (const out of BANNER_OUT_M) {
+      const x = v.door[0] + nx * out - nz * aside,
+        z = v.door[1] + nz * out + nx * aside;
+      if (BANNER_POSTS_M.some((o) => onRoad(x + nx * o, z + nz * o))) continue;
+      if (!BANNER_LINE_M.some((o) => solid(x + nx * o, z + nz * o, BANNER_ROOM_M))) return [x, z];
+      if (aside === 0) straight ??= [x, z];
+    }
+  return straight;
+}

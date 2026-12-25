@@ -206,6 +206,23 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
   ok(done.join() === "3,2,1", "dispose runs newest first");
 }
 
+const unlistedGets = (src) => {
+  const defineAt = src.indexOf("defineFeature(");
+  if (defineAt < 0) return [];
+  const own = src.slice(defineAt);
+  const mountAt = own.search(/\bmount\s*[(:]/);
+  if (mountAt < 0) return [];
+  const spec = /after:\s*\[([^\]]*)\]/.exec(own.slice(0, mountAt));
+  const listed = new Set(spec ? [...spec[1].matchAll(/"(\w+)"/g)].map((m) => m[1]) : []);
+  const thenAt = own.indexOf(".then(", mountAt);
+  const body = own.slice(mountAt, thenAt < 0 ? own.length : thenAt);
+  return [...body.matchAll(/ctx\.get\(\s*"(\w+)"\s*\)/g)].map((m) => m[1]).filter((name) => !listed.has(name));
+};
+const sample = (after) =>
+  `const show = (air) => air.mount(air.scene);\nexport default defineFeature("sample", { after: [${after}], mount(ctx) { ctx.get("net"); ctx.get("phone"); } });`;
+ok(unlistedGets(sample('"net", "phone"')).join() === "", "a helper's mount() call above the feature does not hide its `after` list");
+ok(unlistedGets(sample('"net"')).join() === "phone", "a name really missing from `after` is reported");
+
 const files = [];
 const walk = (d) => {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -245,17 +262,7 @@ const read = nodes.reduce((sum, { after }) => sum + after.length, 0);
 ok(read > 100, `the \`after\` lists of ${nodes.length} features were read (${read} names)`);
 ok(!order, `no loop between the features' \`after\` lists${order}`);
 for (const id of ids.keys()) ok(!published.has(id), `main.ts does not also publish feature id "${id}"`);
-const unlisted = [];
-for (const f of files) {
-  const src = fs.readFileSync(f, "utf8");
-  const mountAt = src.indexOf("mount(");
-  if (mountAt < 0) continue;
-  const spec = /after:\s*\[([^\]]*)\]/.exec(src.slice(0, mountAt));
-  const listed = new Set(spec ? [...spec[1].matchAll(/"(\w+)"/g)].map((m) => m[1]) : []);
-  const thenAt = src.indexOf(".then(", mountAt);
-  const body = src.slice(mountAt, thenAt < 0 ? src.length : thenAt);
-  for (const m of body.matchAll(/ctx\.get\(\s*"(\w+)"\s*\)/g)) if (!listed.has(m[1])) unlisted.push(`${path.relative(ROOT, f)} → ${m[1]}`);
-}
+const unlisted = files.flatMap((f) => unlistedGets(fs.readFileSync(f, "utf8")).map((name) => `${path.relative(ROOT, f)} → ${name}`));
 ok(unlisted.length === 0, `every ctx.get() at mount time names something in the feature's \`after\`${unlisted.length ? ": " + unlisted.join(", ") : ""}`);
 const unknown = afters.filter(([, a]) => !ids.has(a) && !published.has(a));
 ok(

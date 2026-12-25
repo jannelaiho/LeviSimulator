@@ -1,3 +1,4 @@
+import { keyText } from "../../../../game/src/ui/keyLayout";
 // DOM layer over the intro: thin letterbox bars, one small skip hint, a couple of dry lower-third cards and
 
 const CSS = `
@@ -71,7 +72,7 @@ export class Overlay {
     r.appendChild(this.title);
     this.hint = document.createElement("div");
     this.hint.className = "i2-hint";
-    this.hint.textContent = touch ? "Hold to skip" : "Hold Space to skip";
+    this.hint.textContent = touch ? "Hold to skip" : keyText("Hold Space to skip");
     r.appendChild(this.hint);
     this.tintEl = document.createElement("div");
     this.tintEl.className = "i2-tint";

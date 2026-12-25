@@ -5,6 +5,7 @@ import type { MenuEntry } from "../sim/items";
 import type { Command, SimInput, SimState, SimWorld, ToastKind } from "../sim";
 import type { Hud } from "../ui/hud";
 import type { ChoiceWheel } from "../ui/choiceWheel";
+import type { BigMap } from "../maps/bigMap";
 import type { Controls } from "../player/controls";
 import type { Avatar } from "../player/avatar";
 import type { NpcSystem } from "../npc";
@@ -90,6 +91,7 @@ export interface FrameHookOptions {
 export interface UiServices {
   overlayOpen(): boolean;
   readonly choice: ChoiceWheel;
+  readonly map: BigMap;
   toggleMap(on: boolean): void;
   /** Runs `go`, which moves the player far away, behind a loading screen that stays until the new place is drawn. */
   jump(message: string, go: () => void): void;

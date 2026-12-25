@@ -16,4 +16,19 @@ grep -q 'Try: Tow friends on a sled.' <<<"$out" || { echo "missing try: $out" >&
 if grep -q 'fix: bullets' <<<"$out" || grep -q 'second' <<<"$out"; then echo "leaked: $out" >&2; exit 1; fi
 if grep -q 'fix: tidy' <<<"$out"; then echo "listed a verified PR: $out" >&2; exit 1; fi
 sh "$root/tools/playtest-list.sh" --help | grep -q '^Usage:' || { echo 'sh could not run it' >&2; exit 1; }
+mkdir "$tmp/bin"
+cat >"$tmp/bin/gh" <<'SH'
+#!/bin/sh
+printf '%s\n' "$@" >>"$GH_LOG"
+SH
+chmod +x "$tmp/bin/gh"
+asked() {
+  : >"$tmp/gh.log"
+  GH_LOG="$tmp/gh.log" PATH="$tmp/bin:$PATH" bash "$root/tools/playtest-list.sh" --repo o/r --since "$1" >/dev/null
+  grep '^q=' "$tmp/gh.log"
+}
+got=$(asked 2026-12-23)
+[[ $got == *' merged:>=2026-12-23' ]] || { echo "a date skipped its own day: $got" >&2; exit 1; }
+got=$(asked 2026-12-23T14:30:00Z)
+[[ $got == *' merged:>2026-12-23T14:30:00Z' ]] || { echo "a time changed: $got" >&2; exit 1; }
 echo ok

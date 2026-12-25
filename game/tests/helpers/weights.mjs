@@ -2,7 +2,7 @@
 export const KINDS = {
   draws: { says: "draw calls a frame", room: 0.06, noise: 0.002 },
   triangles: { says: "triangles a frame", room: 0.06, noise: 0.002 },
-  objects: { says: "KB of new objects a frame", room: 0.15, noise: 0.12 },
+  objects: { says: "KB of new objects a frame", room: 0.15, noise: 0.08 },
   textures: { says: "MB of textures held", room: 0.06, noise: 0.005 },
   shapes: { says: "MB of shapes held", room: 0.06, noise: 0.005 },
   download: { says: "KB downloaded", room: 0.03, noise: 0.002 },

@@ -158,7 +158,8 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # a
   `Math.random` more or less often does not, so exhaust, sparks and the like may differ in it without a fault.
 - Seeded pictures and films run without sound (`--perf` and `--profile` keep it) and stop trying to reach the server; no seeded page backs up the save, and timers left from the title screen start again on the page's clock: all of these follow real time, and moved smoke between runs of one build.
 - A row that says it was taken some seconds apart compares two moments, not two looks: run the command again.
-- It exits 1 when a pair is missing. A commit from before 23 December 2026 lacks `L.setup.row` and `L.setup.chaser`, so `people` and `night` fail on it.
+- It exits 1 when a pair is missing. A commit from before 23 December 2026 lacks `L.setup.row` and `L.setup.chaser`, so `people` and `night` fail on it, and one from before 25 December lacks
+  `L.setup.wheelSnow`, so `street` and `low` do.
 - A new thing that no stop shows gets its own pair with `look.mjs --seed 1` as well. When a fault in looks slips through, move or add a stop
   (`STOPS`, or `PHONES` for the phone), and keep the whole run under five minutes. Each change of `--time` between two stops costs ten seconds or more, so the night stops
   stand together, then the day ones.

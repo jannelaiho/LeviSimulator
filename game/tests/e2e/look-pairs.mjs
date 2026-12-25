@@ -38,6 +38,7 @@ const STREET = [
   "12:00",
   ...go(-1345, -1645),
   ...setup(`traffic(${CAR})`),
+  ...RESEED,
   ...setup(`wheelSnow(${CAR})`),
   "--cam",
   "-1349.5,205.2,-1651.5,-1358,205.8,-1660",

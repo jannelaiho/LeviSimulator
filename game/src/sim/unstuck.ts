@@ -20,13 +20,18 @@ const POS: Vec3 = { x: 0, y: 0, z: 0 };
 
 const NO_VEHICLES: readonly VehicleState[] = [];
 
+function walls(w: SimWorld, y: number): void {
+  w.collide(POS, BODY_R, y);
+  if (w.collideThin?.(POS, BODY_R)) w.collide(POS, BODY_R, y);
+}
+
 /** False when a vehicle and a wall leave no room for a person there. */
 function settle(w: SimWorld, cars: readonly VehicleState[], y: number): boolean {
-  w.collide(POS, BODY_R, y);
+  walls(w, y);
   let pushed = false;
   for (const q of cars) if (pushOffVehicle(q, POS, VEHICLE_PAD_M)) pushed = true;
   if (!pushed) return true;
-  w.collide(POS, BODY_R, y);
+  walls(w, y);
   const x = POS.x;
   const z = POS.z;
   for (const q of cars) if (pushOffVehicle(q, POS, VEHICLE_PAD_M - 0.02)) return false;

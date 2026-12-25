@@ -4,7 +4,7 @@ import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 installBrowserStubs();
 const g = await bundleWorld(`
 export { HurryTogether } from "./src/friendBodies/hurryTogether.ts";
-export { SharedLift } from "./src/friendBodies/sharedLift.ts";
+export { SharedLift, riddenSince } from "./src/friendBodies/sharedLift.ts";
 export { Lifts } from "./src/world/lifts.ts";
 export { makeSimWorld } from "./src/player/worldAdapter.ts";
 export { applyCommand } from "./src/sim/commands.ts";
@@ -74,7 +74,7 @@ function ride(type, starts, { delay = 100, keys = {}, secs = 40, deaf = [], mute
       if (p.mode === "lift") me.shared.place(me.id, kind, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }, DT, world.heightAt);
       for (const o of me.others) {
         const seen = o.samples.findLast((c) => c.t <= now - delay - DRAWN_LATE_MS);
-        if (seen?.mode === "lift") me.shared.place(o.id, kind, seen, DT, world.heightAt, (seen.speed * (delay + DRAWN_LATE_MS)) / 1000);
+        if (seen?.mode === "lift") me.shared.place(o.id, kind, seen, DT, world.heightAt, g.riddenSince(o.samples, delay + DRAWN_LATE_MS));
       }
       me.with = me.others.map((o) => me.shared.together(me.id, o.id));
     }
@@ -222,6 +222,10 @@ for (const [delay, behind] of [30, 100, 250].flatMap((ms) => [2, 4, 5.5].map((m)
 {
   const [a, b] = ride("chair_lift", [10, 8.5], { keys: { [at(5)]: press(0, true) }, secs: 20, quiet: (i, sec) => i === 0 && sec > 3 && sec < 9 });
   ok(b.paces.at(-1) === 5 && a.apart.at(-1) < 3, `nor does it part us when they start to hurry on a dead line (${a.apart.at(-1).toFixed(2)} m)`);
+}
+{
+  const [a, b] = ride("chair_lift", [10, 8.5], { delay: 200, keys: { [at(3)]: press(0, true) }, secs: 25, quiet: (i, sec) => i === 1 && sec > 5 && sec < 9 });
+  ok(share(a.shares, 20, 25) && share(b.shares, 20, 25), "on a slow line too, who comes back is beside the other again while they hurry");
 }
 {
   const [a] = ride("chair_lift", [10, 40], { keys: { [at(1)]: press(0, true) }, secs: 8 });

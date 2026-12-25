@@ -27,6 +27,17 @@ const CATCH_UP_EASE = 1.5;
 const SEATED_M = 1;
 const PLACES: Record<LiftKind, number> = { chair: 4, cabin: 3, tow: 1 };
 
+const FASTEST_MPS = 30;
+
+/** How far a friend on a lift has ridden on in `delayMs`, at the pace their last two messages show. */
+export function riddenSince(samples: readonly { t: number; x: number; z: number }[], delayMs: number): number {
+  if (samples.length < 2) return 0;
+  const a = samples[samples.length - 2];
+  const b = samples[samples.length - 1];
+  const mps = (Math.hypot(b.x - a.x, b.z - a.z) / Math.max(1, b.t - a.t)) * 1000;
+  return (Math.min(FASTEST_MPS, mps) * delayMs) / 1000;
+}
+
 class LiftRider implements LiftPlace, RiddenChair {
   x = 0;
   y = 0;
@@ -35,8 +46,8 @@ class LiftRider implements LiftPlace, RiddenChair {
   kind: LiftKind = "chair";
   /** whose chair this rider sits in */
   host = -1;
-  /** took that chair on the way past, while I hurried */
-  passing = false;
+  /** has shared a chair at the usual pace on this ride, so was not only passed */
+  rodeAlong = false;
   /** riders in this rider's own chair */
   aboard = 1;
   /** where on the bench, to the right of its middle */
@@ -194,7 +205,7 @@ export class SharedLift {
       const o = this.riders[i];
       if (o.host !== o.id || o.kind !== r.kind || Math.cos(o.yaw - r.yaw) < 0.5) continue;
       const d = Math.hypot(o.ownX - r.ownX, o.ownY - r.ownY, o.ownZ - r.ownZ);
-      if (o.id === r.host && d < (this.hurried && !r.passing ? HURRIED_PART_M : PART_M)) {
+      if (o.id === r.host && d < (this.hurried && r.rodeAlong ? HURRIED_PART_M : PART_M)) {
         host = o;
         break;
       }
@@ -208,10 +219,8 @@ export class SharedLift {
       r.host = r.id;
       return false;
     }
-    if (r.host !== host.id) {
-      host.aboard++;
-      r.passing = this.hurried;
-    } else if (!this.hurried) r.passing = false;
+    if (r.host !== host.id) host.aboard++;
+    if (!this.hurried) r.rodeAlong = true;
     r.host = host.id;
     r.ahead = r.moves = 0;
     const side = r.bench - host.bench;

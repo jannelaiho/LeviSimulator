@@ -314,8 +314,9 @@ export class WorldQueries {
     this.obstacleFine.insertBox(id, x - r, z - r, x + r, z + r);
   }
 
-  lengthenBox(id: number, hd: number): void {
+  growBox(id: number, hw: number, hd: number): void {
     const o = this.obstacles[id];
+    o.hw = Math.max(o.hw, hw);
     o.hd = Math.max(o.hd, hd);
     this.moveObstacle(id, o.x, o.z);
     this.reaches[id * 3 + 2] = o.hw + o.hd + ROUNDING_M;

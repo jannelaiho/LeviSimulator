@@ -327,6 +327,17 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
   ok(standing("fence").length > 300 && parkedInto.length === 0, `no fence or heater post stands in a parked car or snowmobile${say(parkedInto)}`);
   const racksInWall = standing("rack").filter((k) => along(k, 1.6).some(([x, z]) => q.nearBuilding(x, z, 0)));
   ok(standing("rack").length > 30 && racksInWall.length === 0, `no ski rack reaches into a wall${say(racksInWall.map((k) => [k.x, k.z]))}`);
+  const inBox = (x, z) =>
+    q.obstacles.some((o) => {
+      const dx = x - o.x,
+        dz = z - o.z;
+      return !o.circle && Math.abs(dx * o.c - dz * o.s) < o.hw && Math.abs(dx * o.s + dz * o.c) < o.hd;
+    });
+  const onRacks = tk.filter((t) => (t.kind === "skis" || t.kind === "board") && t.rack >= 0 && Math.abs(t.x) < 9000);
+  const loose = onRacks.filter((t) => !inBox(t.x, t.z)).map((t) => [t.x, t.z]);
+  ok(onRacks.length > 300 && loose.length === 0, `a ski rack is solid from end to end (${onRacks.length} skis and boards)${say(loose)}`);
+  const racksCut = standing("rack").filter((k) => !along(k, 1.55).every(([x, z]) => inBox(x, z)));
+  ok(racksCut.length === 0, `and so is every rack that can be knocked down${say(racksCut.map((k) => [k.x, k.z]))}`);
   const waved = M.poleFlags.filter((d) => d.kind === "pennant" && q.nearBuilding(d.x, d.z, d.L));
   ok(M.poleFlags.length > 0 && waved.length === 0, `no pennant waves through a wall${say(waved.map((d) => [d.x, d.z]))}`);
   const lanterns = lanternsAt(q);

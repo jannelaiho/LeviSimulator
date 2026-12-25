@@ -33,8 +33,14 @@ are the independent review, and do not add a second review pass on top:
   (multiplayer or server, save data, workflows, merge or release tooling). Do not run them on every PR, and
   do not run the other specialists, to keep token cost flat.
 
-On a risky PR, run those two first, in one parallel batch, and put their findings word for word in the code reviewer's
-brief. The code reviewer checks each against the diff, dedupes, drops anything that is style or unverifiable, adds its
+On a risky PR, run those two first, in one parallel batch. Their replies reach the thread only as messages, so each
+writes its report to a file: make one folder with `mktemp -d`, outside the checkout so no report can be committed, and
+give each its own full path in it (`<folder>/silent-failure-hunter.md`, `<folder>/pr-test-analyzer.md`): "Write your
+whole report to this file before you reply, also when you found nothing." Put the paths, not the findings, in the code
+reviewer's brief, and have it read both files in full. The thread never edits or shortens them. If a file is missing or
+empty, put that agent's reply word for word in the brief instead.
+
+The code reviewer checks each finding against the diff, dedupes, drops anything that is style or unverifiable, adds its
 own, and posts the single review described under "The verdict", naming the agents used. The thread does not choose
 which findings stand or write the `Verdict:` line. The gate reads only that posted review.
 

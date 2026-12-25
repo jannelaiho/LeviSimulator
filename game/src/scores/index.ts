@@ -58,6 +58,10 @@ export class Scores {
     nick: () => this.o.net.id.nick,
     uploads: this.uploads,
   };
+  /** scores wait while the player's old places are being asked for: a new result would move them */
+  holdBack: () => boolean = () => false;
+  /** what was beaten while the player was away, until the phone has shown it */
+  awayNews: () => { board?: string; text: string }[] = () => [];
   readonly log: string[] = [];
   lastReply: SubmitReply | null = null;
   lastError = "";
@@ -86,6 +90,14 @@ export class Scores {
 
   report(board: string, value: number, detail?: string): void {
     reportScore(board, value, detail);
+  }
+
+  /** The player's new place on another table, so that only a worse one is news. */
+  notePlace(key: string, rank: number): void {
+    const ch = this.o.char();
+    if (!ch || !(rank > 0)) return;
+    (this.store.of(ch.id).seen[key] ??= {}).a = rank;
+    this.store.touch(ch.id);
   }
 
   private mine(): CharScores | null {
@@ -162,7 +174,7 @@ export class Scores {
     const now = this.now();
     const items = owedNow(this.store.of(ch.id), now);
     if (!items.length) return;
-    if (this.busy || !this.o.net.client.isOnline) {
+    if (this.busy || !this.o.net.client.isOnline || this.holdBack()) {
       this.flushT = 5;
       return;
     }
@@ -265,12 +277,13 @@ export class Scores {
     if (!ch) return [];
     const c = this.store.of(ch.id);
     const wk = periodsAt(this.now()).w;
-    const out: string[] = [];
+    const away = this.awayNews();
+    const out = away.map((n) => n.text);
     for (const def of BOARDS) {
       const b = s.boards[def.id];
       if (!b) continue;
       const seen = (c.seen[def.id] ??= {});
-      let told = false;
+      let told = away.some((n) => n.board === def.id);
       for (const p of ["a", "w"] as const) {
         const was = p === "a" ? seen.a : seen.wk === wk ? seen.w : undefined;
         const now = b.me[p]?.[0];

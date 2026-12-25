@@ -103,4 +103,24 @@ check(
   "the evening goal takes the place of a new quest, not of one to report",
 );
 check(!html.includes("Tonight"), "no evening goal, no section");
+const beaten = {
+  id: "ghost:p1",
+  nick: "Ma<tti",
+  title: "Etelä",
+  value: "1:02.3",
+  mine: "1:05.1",
+  spot: { x: 9, z: 0 },
+  how: "Their ghost races you.",
+  more: 0,
+};
+const lost = renderToday({ ...model, beaten, quest: { ...model.quest, ready: false } }, acts);
+check(lost.includes("Ma&lt;tti beat you") && lost.includes("1:02.3, yours 1:05.1"), "a beaten time names who did it, with both results");
+check(/data-a="taxi" data-id="ghost:p1"/.test(lost) && !lost.includes("more on your phone"), "a piste can be found");
+check(!lost.includes("Nearest quest"), "it takes the place of a new quest");
+const board = renderToday({ ...model, beaten: { ...beaten, id: "ski.speed", spot: null, more: 2 } }, acts);
+check(
+  /data-a="board" data-id="ski.speed"/.test(board) && board.includes("2 more on your phone") && board.includes("Nearest quest"),
+  "a board opens, and the rest are counted",
+);
+check(!html.includes("beat you"), "nothing beaten, no section");
 process.exit(failures ? 1 : 0);

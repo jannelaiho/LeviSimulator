@@ -80,6 +80,19 @@ export interface SummaryReply {
   boards: Record<string, { top: Partial<Record<Period, [string, number]>>; me: Partial<Record<Period, [number, number]>> }>;
 }
 
+/** The player's all-time place on a table and best result, and the last few who have done better since, newest first. */
+export interface BeatenOf {
+  r: number;
+  v: number;
+  by: [nick: string, value: number, run?: string][];
+}
+export const BEATEN_BY = 3;
+
+export interface BeatenReply {
+  boards: Record<string, BeatenOf>;
+  pistes: Record<string, BeatenOf>;
+}
+
 export interface SubmitResult {
   b: string;
   ok: boolean;

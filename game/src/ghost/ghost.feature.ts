@@ -23,6 +23,7 @@ import {
 } from "./model";
 import { packRun, unpackRun, type GhostPutReply, type GhostRow, type GhostRun } from "./proto";
 import { PerPiste } from "./perPiste";
+import { pisteKey } from "../scores/beaten";
 import { RivalsView } from "./rivals";
 import { soupSim } from "../peasoup/sim";
 import { escapeHtml as esc } from "../ui/escapeHtml";
@@ -35,6 +36,10 @@ declare module "../features/context" {
       active: () => { id: string; t: number } | null;
       rival: (piste: string) => { id: string; nick: string; time: number } | null;
       sync: (piste: string) => Promise<void>;
+      /** the saved best of the character being played */
+      own: (piste: string) => Run | null;
+      /** the next start on that piste races this run; false when it could not be fetched */
+      race: (piste: string, run: string) => Promise<boolean>;
     };
   }
 }
@@ -142,6 +147,7 @@ function createStore(scores: Scores) {
       if (r && (r.status === 200 || r.status === 400)) {
         sent.set(k, mine.time);
         sent.write();
+        if (r.status === 200) scores.notePlace(pisteKey(id), r.rank);
       }
     } finally {
       syncing.delete(id);
@@ -173,7 +179,11 @@ function createStore(scores: Scores) {
     }
     void sync(id);
   };
-  return { book, refresh, ghostFor, rivalOf, versusOf, sync, choose, keepBest };
+  const own = (id: string): Run | null => {
+    const who = ownerOf(id);
+    return who === undefined || who === scores.link.char()?.id ? (book.get(id) ?? null) : null;
+  };
+  return { book, refresh, ghostFor, rivalOf, versusOf, sync, choose, keepBest, own };
 }
 type Store = ReturnType<typeof createStore>;
 
@@ -427,6 +437,8 @@ export default defineFeature("ghost", {
         return r ? { id: r.id, nick: r.nick, time: r.time } : null;
       },
       sync: store.sync,
+      own: store.own,
+      race: (id: string, run: string) => store.choose(id, [0, "", 0, run, 0]),
     };
     ctx.debug("ghost", handle);
     ctx.onDispose(() => {

@@ -49,6 +49,18 @@ export interface TodayEvening extends Spot {
   n?: number;
 }
 
+export interface TodayBeaten {
+  id: string;
+  nick: string;
+  title: string;
+  value: string;
+  mine: string;
+  /** the top of the piste, where their ghost can be raced; a board has none */
+  spot: Spot | null;
+  how: string;
+  more: number;
+}
+
 export interface TodayModel {
   goals: GoalIn[];
   haveGoals: boolean;
@@ -58,6 +70,7 @@ export interface TodayModel {
   quest: TodayQuest | null;
   run: TodayRun | null;
   evening: TodayEvening | null;
+  beaten: TodayBeaten | null;
 }
 
 const clock = (m: number): string => {
@@ -122,6 +135,13 @@ export function renderToday(m: TodayModel, a: Acts): string {
         ? `<p class="at">${esc(r.result)}</p><span class="td-acts"><button type="button" data-a="run">See the result</button></span></section>`
         : `<p class="at">${esc(r.rule)} Your first finished run counts.</p>${acts(r.id, r, a)}</section>`)
     : "";
+  const b = m.beaten;
+  const beaten = b
+    ? `<section><h3>${esc(b.nick)} beat you</h3><p><b>${esc(b.title)}</b> <span>${esc(b.value)}, yours ${esc(b.mine)}</span></p>` +
+      `<p class="at">${esc(b.how)}${b.more ? ` ${b.more} more on your phone.` : ""}</p>` +
+      (b.spot ? acts(b.id, b.spot, a) : `<span class="td-acts"><button type="button" data-a="board" data-id="${esc(b.id)}">See the board</button></span>`) +
+      "</section>"
+    : "";
   const e = m.evening;
   const evening = e
     ? `<section><h3>Tonight</h3><p><b>${esc(e.title)}</b>${progress(e.v, e.n)}</p><p class="at">${esc(e.line)}</p>${acts(e.id, e, a)}</section>`
@@ -130,11 +150,11 @@ export function renderToday(m: TodayModel, a: Acts): string {
     ? `<section><h3>Next happening</h3><p><b>${esc(m.happening.title)}</b> <span>${esc(m.happening.when)}</span></p><p class="at">${esc(m.happening.place)}</p>${acts(m.happening.id, m.happening, a)}</section>`
     : "";
   const q =
-    m.quest && (!m.evening || m.quest.ready)
+    m.quest && ((!m.evening && !b) || m.quest.ready)
       ? `<section><h3>Nearest quest</h3><p><b>${esc(m.quest.name)}</b> <span>${m.quest.ready ? "is waiting for your report" : "has a job for you"}</span></p>${acts(m.quest.id, m.quest, a)}</section>`
       : "";
   return (
     `<header><h2>Today</h2><span>${m.haveGoals ? `new three in ${esc(m.left)}${m.streak ? ` · ${esc(m.streak)}` : ""}` : ""}</span></header>` +
-    `<ul class="td-goals">${goals}</ul>${evening}${run}${hap}${q}<footer>${closeButton()}</footer>`
+    `<ul class="td-goals">${goals}</ul>${beaten}${evening}${run}${hap}${q}<footer>${closeButton()}</footer>`
   );
 }

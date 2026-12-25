@@ -193,7 +193,7 @@ const openTab = (id) => {
   const call = async (method, path, body) => (method === "POST" ? (sent.push(`${body.p} ${body.t.toFixed(1)}`), { status: 200 }) : served[path]);
   const link = { uploads: true, online: () => true, char: () => ({ id }), nick: () => id, call };
   const extras = [];
-  const t = mountFeature(F.ghost, { player }, { own: { world: hills }, handles: { scores: { link, extras } } });
+  const t = mountFeature(F.ghost, { player }, { own: { world: hills }, handles: { scores: { link, extras, notePlace() {} } } });
   const ski = (i, step) => {
     Object.assign(player, { x: i * 1000, mode: "ski" });
     t.run(0.1);

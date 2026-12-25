@@ -268,13 +268,14 @@ export default defineFeature("setups", {
         return true;
       },
       async interior(venueId: string, pointKind = ""): Promise<Result> {
-        const door = ctx.simWorld.features.venues.find((v) => v.id === venueId)?.door ?? null;
-        if (!door) return `unknown venue ${venueId}`;
+        const door = interiors.interiorWorld(venueId)?.door;
+        if (!door) return `unknown room ${venueId}`;
         const inside = ctx.state().interior?.id;
         if (inside && inside !== venueId) return `already inside ${inside}; leave first`;
         if (!inside) {
-          ctx.push({ type: "teleport", x: door[0], z: door[1] });
-          if (!(await until(() => Math.hypot(ctx.state().player.x - door[0], ctx.state().player.z - door[1]) < 3, 10000))) return "never reached the door";
+          if (ctx.state().player.mode === "ski") ctx.push({ type: "toggleSkis" });
+          ctx.push({ type: "teleport", x: door.x, z: door.z });
+          if (!(await until(() => Math.hypot(ctx.state().player.x - door.x, ctx.state().player.z - door.z) < 3, 10000))) return "never reached the door";
           interiors.requestEnter(venueId);
           if (!(await until(() => ctx.state().interior?.id === venueId, 15000))) return "the door would not open (thrown out, or the room never built)";
         }

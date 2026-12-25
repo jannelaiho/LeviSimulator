@@ -14,6 +14,9 @@ const out = await build({
     contents: `
       import "./src/audio/encounterSfx.ts";
       import "./src/season/fireworksAudio.ts";
+      import "../places/levi/content/streetlife/sound.ts";
+      export { audio } from "./src/audio/index.ts";
+      export { Bank } from "./src/audio/bank.ts";
       export { SFX_NAMES, hasSfx, playRecipe } from "./src/audio/sfx.ts";
       export { Engine, noiseBuffer } from "./src/audio/engine.ts";`,
     resolveDir: GAME,
@@ -53,6 +56,7 @@ function render(name, variant) {
     Object.assign(e, { claimed: n, claimedFor: dur });
     return true;
   };
+  M.audio.bank = new M.Bank(e.ctx);
   seed(77);
   M.playRecipe(e, name, START, e.ctx.destination, { variant });
   // the noise and the tones run on a little after the sound has faded, so give the page what they need and no more
@@ -73,7 +77,21 @@ function render(name, variant) {
   };
 }
 
-const VARIANTS = { step: 5, horn: 3, toast: 4, beep: 2, gunshot: 4, gunAction: 3, crunch: 3, fwBoom: 3, toot: 3, bleat: 4, wingWhirr: 3, dogBark: 5 };
+const VARIANTS = {
+  step: 5,
+  horn: 3,
+  toast: 4,
+  beep: 2,
+  gunshot: 4,
+  gunAction: 3,
+  crunch: 3,
+  fwBoom: 3,
+  toot: 3,
+  bleat: 4,
+  wingWhirr: 3,
+  dogBark: 5,
+  bandNote: 3,
+};
 const TWO = ["breath", "door", "glass", "grunt", "hoho", "foxBark", "jayCall"];
 const rows = M.SFX_NAMES().flatMap((name) => Array.from({ length: VARIANTS[name] ?? (TWO.includes(name) ? 2 : 1) }, (_, v) => render(name, v)));
 rows.sort((a, b) => b.loud - a.loud);

@@ -63,6 +63,7 @@ audio.play(name, pos?, opts?);   // returns false if skipped (unknown name, voic
 | `dogTeam`, `pant` | sled runners and paws at a run (takes `opts.speed`), dogs out of breath | |
 | `cannonHum`, `cannonKnock` | a snow cannon running well (overlap with a `Repeat`), and one with ice in its fan | |
 | `hoof`, `snort` | a reindeer's step in snow with its tendon click, a reindeer blowing | |
+| `bandNote` | one note of the street band (`places/levi/content/streetlife`), from the instrument bank; `opts.pitch` is the rate, `opts.speed` the seconds | `0` tuba, `1` accordion, `2` clarinet |
 | `sledDistant` | a snowmobile far away on the fell (positional, use a large `ref`) | |
 
 `step` also takes `opts.speed` (m/s): slow steps roll heel-to-toe and crunch longer, running steps are sharper.

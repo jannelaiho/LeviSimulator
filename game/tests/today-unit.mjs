@@ -1,5 +1,5 @@
 import { build } from "./helpers/build.mjs";
-import { anything, loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
+import { loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
 
 const out = await build({
   stdin: {
@@ -155,8 +155,6 @@ check(
 check(!html.includes("beat you"), "nothing beaten, no section");
 {
   const { M } = await loadFeature(`export { default as feature } from "./src/today/today.feature.ts";`);
-  document.createElement = () => anything();
-  document.head = anything();
   const state = { player: { x: 0, z: 0, mode: "ski" }, time: 600, interior: null };
   const open = () => {
     let told = 0;

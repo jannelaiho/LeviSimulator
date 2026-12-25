@@ -143,7 +143,6 @@ document.createElement = () => {
   plates.push(el);
   return el;
 };
-document.head = document.body = { append() {}, appendChild() {} };
 const line = (id, from, to) => ({
   id,
   type: "downhill",

@@ -2,9 +2,9 @@
 import { readFileSync } from "node:fs";
 import { installBeasts } from "./beasts.mjs";
 import { installBody } from "./body.mjs";
-import { ctx2d, installBrowserStubs, memStorage, noop } from "./browser.mjs";
+import { installBrowserStubs, memStorage, noop } from "./browser.mjs";
 import { build } from "./build.mjs";
-import { anything } from "./featureCtx.mjs";
+import { anything, element } from "./featureCtx.mjs";
 import { globs } from "./globs.mjs";
 import { ROOT, WORLD_DIR } from "./world.mjs";
 
@@ -72,24 +72,6 @@ const sourceFinder = (lines) => (error) => {
   while (i > 0 && !/^\/\/ (src|\.\.|node_modules)\//.test(lines[i])) i--;
   return `${lines[i].slice(3)}: ${code}`;
 };
-
-const element = (tag) =>
-  anything({
-    tagName: tag.toUpperCase(),
-    children: [],
-    childNodes: [],
-    textContent: "",
-    innerHTML: "",
-    className: "",
-    value: "",
-    width: 1,
-    height: 1,
-    querySelectorAll: () => [],
-    contains: () => false,
-    getContext: () => ctx2d(),
-    toDataURL: () => "",
-    getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }),
-  });
 
 /** A page whose clock and timers move only with `pass`. As in a browser, only an animation frame's callback gets the clock. The network never answers. */
 export function installPage() {

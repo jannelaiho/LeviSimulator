@@ -723,6 +723,26 @@ for (const [what, state, half, front] of [
       );
     }
 
+  for (const [kind, ids, behind] of [
+    ["tow", [2, 3], 1.5],
+    ["cabin", [2, 3, 4, 5], 3],
+    ["chair", [2, 3, 4, 5, 6], 3],
+  ]) {
+    const lift = new g.SharedLift();
+    const was = new Map();
+    let most = 0;
+    for (let t = 0; t < 8; t += DT) {
+      lift.begin(DT);
+      const seen = t < 4 ? ids : [1, ...ids];
+      for (const id of seen) {
+        const r = lift.place(id, kind, { x: 0, y: 0, z: id === 1 ? behind : -0.02 * id, yaw: 0 }, DT, level);
+        if (was.has(id)) most = Math.max(most, Math.hypot(r.x - was.get(id).x, r.z - was.get(id).z));
+        was.set(id, { x: r.x, z: r.z });
+      }
+    }
+    ok(most < 0.25, `when I get on a ${kind} just behind a group, they glide to their new places (${most.toFixed(2)} m a frame at most)`);
+  }
+
   const { seatAt } = meet({}).remotes.lift;
   for (const { id, name, type } of f.lifts.filter((l) => !g.isSurfaceLift(l.type))) {
     const kind = type === "gondola" ? "cabin" : "chair";

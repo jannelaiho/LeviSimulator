@@ -17,7 +17,7 @@ const GAPS: Record<LiftKind, number> = { chair: 3.5, cabin: 3.5, tow: 2 };
 const LINE_M = 1.2;
 /** a place further along the line holds until it is this much too close, or a chair would swing between two of them */
 const HOLDS = 0.9;
-const JUMP_M = 0.5;
+const JUMP_M = 0.05;
 const SHIFT_EASE = 4;
 const CATCH_UP_EASE = 1.5;
 const SEATED_M = 1;
@@ -39,6 +39,8 @@ class LiftRider implements LiftPlace {
   ahead = 0;
   /** the one they were moved clear of first */
   clearOf = -1;
+  /** and the one they were moved clear of last */
+  nextTo = -1;
   /** how many times they were moved on to clear the others */
   moves = 0;
   /** the rider's own place, wherever they are drawn */
@@ -102,7 +104,7 @@ export class SharedLift {
   /** Each rider once a frame, me first. The answer holds where to draw them. */
   place(id: number, kind: LiftKind, at: Readonly<LiftPlace>, dt: number, heightAt: (x: number, z: number) => number): LiftRider {
     const r = this.take(id);
-    const { host, ahead, moves } = r;
+    const { host, ahead, moves, nextTo } = r;
     if (r.kind !== kind) r.host = -1;
     r.kind = kind;
     r.x = at.x;
@@ -118,7 +120,7 @@ export class SharedLift {
     const dy = r.y - at.y;
     const dz = r.z - at.z;
     // a rider's own place jumps when a game stutters: whoever keeps their seat does not follow it
-    const reseated = r.host !== host || r.ahead !== ahead || r.moves !== moves;
+    const reseated = r.host !== host || r.ahead !== ahead || r.moves !== moves || r.nextTo !== nextTo;
     if (reseated && Math.hypot(dx - r.dx, dy - r.dy, dz - r.dz) > JUMP_M) {
       r.restX += r.dx - dx;
       r.restY += r.dy - dy;
@@ -202,6 +204,7 @@ export class SharedLift {
         const by = r.ahead * gap - along;
         r.x += fx * by;
         r.z += fz * by;
+        r.nextTo = o.id;
         moves++;
         clear = false;
       }

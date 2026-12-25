@@ -1,45 +1,16 @@
-import { installBrowserStubs, noop } from "./helpers/browser.mjs";
-import { build } from "./helpers/build.mjs";
-import { readFileSync } from "node:fs";
-
-const ROOT = new URL("..", import.meta.url).pathname;
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { bundleWorld, buildWorld } from "./helpers/world.mjs";
 
 installBrowserStubs();
 
-const out = await build({
-  stdin: {
-    contents: `
-export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
-export { WorldQueries } from "./src/world/queries.ts";
-export { GlowMap } from "./src/world/lights.ts";
-export { Town } from "./src/world/town.ts";
-export { XcTracks, LIFT as XC_LIFT } from "./src/world/xcTracks.ts";
-export { Yards } from "./src/world/yards.ts";
-export { RoadSurface } from "./src/world/roads.ts";
-export { SlopeJumps } from "./src/world/slopeJumps.ts";
-export { Props } from "./src/world/props.ts";
-export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
-export { KeepClear } from "./src/world/keepClear.ts";
-export { buildPlaces } from "./src/events/places.ts";
+const M = await bundleWorld(`
 export { barWalk, barMember, barExit, exitTime, planExits, roundTime, STAG, ENTOURAGE } from "../places/levi/content/events/barWalk.ts";
 export { livePos, polttaritAt, entourageAt } from "./src/events/rules.ts";
 export { herdAt } from "./src/events/herd.ts";
 export { dayPlan, blackoutLevel } from "./src/events/schedule.ts";
 export { Walls } from "./src/npc/walls.ts";
 export { dogAt, realSecs, TEAM_SIZE } from "./src/huskyrun/sim.ts";
-
-`,
-    resolveDir: ROOT,
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
-  define: { "import.meta.env": '{"DEV":false}' },
-});
-const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+`);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -161,58 +132,7 @@ const where = (l) =>
 }
 
 {
-  const W = ROOT + "public/world/";
-  const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
-  const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
-  const hb = readFileSync(W + meta.heightFile);
-  const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
-  const terrain = M.buildTerrain(hf, { image: {} }, 2);
-  const q = new M.WorldQueries(f, meta.size / 2);
-  q.groundAt = (x, z) => hf.heightAt(x, z);
-  M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
-  const glow = new M.GlowMap(meta.size / 2, 8);
-  const lights = [];
-  const info = console.info;
-  console.info = noop;
-  const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-  const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
-    l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
-  const keepClear = new M.KeepClear();
-  keepClear.doors(town.doors, f.venues);
-  const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
-  new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
-  props.finishOpenYards();
-  const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
-  const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
-  const world = {
-    meta,
-    features: f,
-    stats: { square: props.square },
-    heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z),
-    normalAt: (x, z, o) => hf.normalAt(x, z, o),
-    pisteAt: (x, z) => q.pisteAt(x, z),
-    isOnRoad: (x, z) => q.isOnRoad(x, z),
-    collide: (p, r, fy) => {
-      let hit = q.collide(p, r, fy);
-      if (r <= 3 && M.collideDyn(p, r, fy)) {
-        q.collide(p, r, fy);
-        hit = true;
-      }
-      return hit;
-    },
-    placement: {
-      occHit: (x, z, r) => props.occ.hit(x, z, r),
-      obstacleNear: (x, z, r) => q.obstacleNear(x, z, r),
-      nearBuilding: (x, z, m) => q.nearBuilding(x, z, m),
-      roadEdge: (x, z) => q.nearestRoad(x, z)?.edge ?? Number.POSITIVE_INFINITY,
-      addBox: (x, z, hw, hd, yaw, h, ck) => q.addBox(x, z, hw, hd, yaw, h, ck),
-    },
-    keepClear,
-  };
-  const places = M.buildPlaces(world);
-  console.info = info;
+  const { f, world, places } = buildWorld(M);
   const airportDoorGap = Math.min(...world.features.venues.map((v) => Math.hypot(v.door[0] - places.airport[0], v.door[1] - places.airport[1])));
   ok(airportDoorGap > 6, `no venue door takes E from the airport errands (nearest ${airportDoorGap.toFixed(1)} m away)`);
   const B = places.barWalk;

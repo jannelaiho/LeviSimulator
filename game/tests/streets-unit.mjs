@@ -15,8 +15,8 @@ import {
   streetWeather,
   wearPixel,
 } from "../src/world/streetWear.ts";
-import { build } from "./helpers/build.mjs";
-import { readFileSync } from "node:fs";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { bundleWorld, buildWorld } from "./helpers/world.mjs";
 
 let bad = 0;
 const ok = (c, m) => {
@@ -91,76 +91,8 @@ ok(
 const forced = streetWeather({ season: "powder", forced: true, slush: 1, ice: 1, powder: 0, kind: "blizzard", k: 1, tempC: -40, snowfall: 1 }, [0, 0, 0, 0]);
 ok(near(forced[1], 0.85) && near(forced[2], 0.25) && forced[3] === 0, "?streets=powder ignores the live weather");
 
-const noop = () => {};
-const ctx2d = () =>
-  new Proxy(
-    {},
-    {
-      get(t, k) {
-        if (k in t) return t[k];
-        if (k === "getImageData") return (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
-        if (k === "measureText") return (s) => ({ width: String(s).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
-        if (k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern") return () => ({ addColorStop() {} });
-        return () => {};
-      },
-      set(t, k, v) {
-        t[k] = v;
-        return true;
-      },
-    },
-  );
-globalThis.document = {
-  createElement: (n) =>
-    n === "canvas"
-      ? { width: 1, height: 1, style: {}, getContext: ctx2d, toDataURL: () => "", addEventListener: noop }
-      : { style: {}, appendChild: noop, addEventListener: noop },
-  querySelector: () => null,
-  body: { appendChild: noop },
-  addEventListener: noop,
-};
-globalThis.window = globalThis;
-globalThis.addEventListener = noop;
-globalThis.removeEventListener = noop;
-globalThis.requestAnimationFrame = () => 0;
-Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
-globalThis.location = { search: "", href: "http://localhost/" };
-globalThis.screen = { width: 1920, height: 1080 };
-globalThis.localStorage = { getItem: () => null, setItem: noop };
-globalThis.matchMedia = () => ({ matches: false });
-globalThis.Image = class {};
-globalThis.Path2D = class {};
-
-const ROOT = new URL("..", import.meta.url).pathname;
-const out = await build({
-  stdin: {
-    contents: `
-export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
-export { WorldQueries } from "./src/world/queries.ts";
-export { GlowMap } from "./src/world/lights.ts";
-export { Town } from "./src/world/town.ts";
-export { XcTracks, LIFT as XC_LIFT } from "./src/world/xcTracks.ts";
-export { Yards } from "./src/world/yards.ts";
-export { RoadSurface } from "./src/world/roads.ts";
-export { SlopeJumps } from "./src/world/slopeJumps.ts";
-export { Props } from "./src/world/props.ts";
-export { setSolidSink } from "./src/world/thinSolids.ts";
-export { KeepClear } from "./src/world/keepClear.ts";
-export { decodeGrayPng } from "./src/world/grayPng.ts";
-export { setOpenYardForest } from "./src/world/openYards/dress.ts";
-export { TuikkuSite } from "./src/world/tuikku.ts";
-export { streetUniforms } from "./src/world/streets.ts";
-
-`,
-    resolveDir: ROOT,
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
-});
-const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+installBrowserStubs();
+const M = await bundleWorld(`export { streetUniforms } from "./src/world/streets.ts";`);
 
 /** The two points on the fell are drawn taller by the steeper fell (fell.ts). */
 const GOLDEN = {
@@ -173,35 +105,7 @@ const GOLDEN = {
   "hotel square": [-1412.8, -1827.5, 206.98546285603004, 0],
 };
 
-const WD = `${ROOT}public/world/`;
-const meta = JSON.parse(readFileSync(`${WD}meta.json`, "utf8"));
-const f = JSON.parse(readFileSync(`${WD}features.json`, "utf8"));
-const hb = readFileSync(WD + meta.heightFile);
-const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
-M.setOpenYardForest(await M.decodeGrayPng(new Uint8Array(readFileSync(WD + meta.forestMask))), meta.size / 2);
-const terrain = M.buildTerrain(hf, { image: {} }, 2);
-const q = new M.WorldQueries(f, meta.size / 2);
-q.groundAt = (x, z) => hf.heightAt(x, z);
-M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
-const glow = new M.GlowMap(meta.size / 2, 8);
-const lights = [];
-const info = console.info;
-console.info = noop;
-const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
-const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
-  l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
-const keepClear = new M.KeepClear();
-keepClear.doors(town.doors, f.venues);
-const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
-new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
-props.finishOpenYards();
-const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
-const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
-console.info = info;
-const heightAt = (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z);
+const { roads, heightAt } = buildWorld(M);
 
 const st = roads.streets;
 ok(!!M.streetUniforms.uStreetWear.value && M.streetUniforms.uStreetBox.value.w === 1, "the wear map is built and the layer is on");

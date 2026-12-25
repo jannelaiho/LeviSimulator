@@ -1,26 +1,9 @@
-import { installBrowserStubs, noop } from "./helpers/browser.mjs";
-import { build } from "./helpers/build.mjs";
-import { readFileSync } from "node:fs";
-
-const ROOT = new URL("..", import.meta.url).pathname;
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { bundleWorld, buildWorld } from "./helpers/world.mjs";
 
 installBrowserStubs();
 
-const out = await build({
-  stdin: {
-    contents: `
-export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
-export { WorldQueries } from "./src/world/queries.ts";
-export { GlowMap } from "./src/world/lights.ts";
-export { Town } from "./src/world/town.ts";
-export { XcTracks, LIFT as XC_LIFT } from "./src/world/xcTracks.ts";
-export { Yards } from "./src/world/yards.ts";
-export { RoadSurface } from "./src/world/roads.ts";
-export { SlopeJumps } from "./src/world/slopeJumps.ts";
-export { Props } from "./src/world/props.ts";
-export { setSolidSink } from "./src/world/thinSolids.ts";
-export { KeepClear } from "./src/world/keepClear.ts";
-
+const M = await bundleWorld(`
 export * as P from "./src/roofstairs/plan.ts";
 export { RoofSolids } from "./src/roofstairs/solids.ts";
 export { RoofStairsView, RANGE, RANGE_LOW } from "./src/roofstairs/view.ts";
@@ -29,17 +12,7 @@ export { climbStep, climbGround, CA } from "./src/sim/climb.ts";
 export { step } from "./src/sim/index.ts";
 export { slideBody } from "./src/sim/fall.ts";
 export { newState } from "./src/sim/state.ts";
-`,
-    resolveDir: ROOT,
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
-});
-const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+`);
 const { P } = M;
 
 let bad = 0;
@@ -65,44 +38,8 @@ const ok = (c, m) => {
   }
 }
 
-const W = ROOT + "public/world/";
-const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
-const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
-const hb = readFileSync(W + meta.heightFile);
-const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
-const terrain = M.buildTerrain(hf, { image: {} }, 2);
-const q = new M.WorldQueries(f, meta.size / 2);
-q.groundAt = (x, z) => hf.heightAt(x, z);
-M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
-const glow = new M.GlowMap(meta.size / 2, 8);
-const lights = [];
-const info = console.info;
-console.info = noop;
-const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
-  l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
-const keepClear = new M.KeepClear();
-keepClear.doors(town.doors, f.venues);
-const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
-new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
-props.finishOpenYards();
-const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
-const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
-console.info = info;
-const world = {
-  heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z),
-  roadDeckAt: (x, z) => roads.deck.at(x, z),
-  isOnRoad: (x, z) => q.isOnRoad(x, z),
-  ground: { hf },
-  placement: {
-    occHit: (x, z, r) => props.occ.hit(x, z, r),
-    obstacleNear: (x, z, r) => q.obstacleNear(x, z, r),
-    roadEdge: (x, z) => q.nearestRoad(x, z)?.edge ?? Number.POSITIVE_INFINITY,
-  },
-  keepClear,
-};
+const { meta, f, hf, q, town, props, roads, keepClear, world: village } = buildWorld(M);
+const world = { ...village, ground: { hf } };
 
 const t0 = performance.now();
 const plan = P.planRoofAccess(f.buildings, f.venues, town.roofInfo, P.worldProbes(world), town.windows);

@@ -1,32 +1,14 @@
-import { installBrowserStubs, noop } from "./helpers/browser.mjs";
-import { buildArt } from "./helpers/art.mjs";
-import { readFileSync } from "node:fs";
-
-const ROOT = new URL("..", import.meta.url).pathname;
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { bundleWorld, buildWorld } from "./helpers/world.mjs";
 
 installBrowserStubs();
 
-const out = await buildArt({
-  contents: `
+const M = await bundleWorld(`
 export * from "./src/world/spots.ts";
 export { pointSpot, pointReach } from "./src/interiors/counterFaces.ts";
 export { makeLayout, makeCollider } from "./src/interiors/layout.ts";
 export { ROOM_LIGHTS } from "./src/interiors/layoutTypes.ts";
-export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
-export { WorldQueries } from "./src/world/queries.ts";
-export { GlowMap } from "./src/world/lights.ts";
-export { Town } from "./src/world/town.ts";
-export { XcTracks } from "./src/world/xcTracks.ts";
-export { Yards } from "./src/world/yards.ts";
-export { Props } from "./src/world/props.ts";
-export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
-export { KeepClear } from "./src/world/keepClear.ts";
-export { placeHuts } from "./src/player/skiHire.ts";
-export { TuikkuSite } from "./src/world/tuikku.ts";
-
-`,
-});
-const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+`);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -127,51 +109,8 @@ const ok = (c, m) => {
 }
 
 {
-  const W = ROOT + "public/world/";
-  const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
-  const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
-  const hb = readFileSync(W + meta.heightFile);
-  const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
-  const terrain = M.buildTerrain(hf, { image: {} }, 2);
-  const q = new M.WorldQueries(f, meta.size / 2);
-  q.groundAt = (x, z) => hf.heightAt(x, z);
-  M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
-  const glow = new M.GlowMap(meta.size / 2, 8);
-  const lights = [];
-  const info = console.info;
-  console.info = noop;
-  const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-  // the panorama restaurant's deck, stairs and racks are solids the lift and hut spots must stay clear of
-  const tuikku = M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
-  const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
-    l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
+  const { f, hf, q, town, tuikku } = buildWorld(M);
   for (const l of f.lifts) if (l.points.length >= 2) M.interactionSpots.add(M.liftEntrySpot(l, (x, z) => q.nearBuilding(x, z, 0.3)));
-  const keepClear = new M.KeepClear();
-  keepClear.doors(town.doors, f.venues);
-  const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
-  new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
-  props.finishOpenYards();
-  if (tuikku) props.avoid.push(...tuikku.clear);
-  const world = {
-    meta,
-    features: f,
-    stats: { square: props.square },
-    heightAt: (x, z) => hf.heightAt(x, z),
-    isOnRoad: (x, z) => q.isOnRoad(x, z),
-    pisteAt: (x, z) => q.pisteAt(x, z),
-    collide: (p, r, fy) => q.collide(p, r, fy),
-    placement: {
-      occHit: (x, z, r) => props.occ.hit(x, z, r),
-      obstacleNear: (x, z, r) => q.obstacleNear(x, z, r),
-      nearBuilding: (x, z, m) => q.nearBuilding(x, z, m),
-      roadEdge: (x, z) => q.nearestRoad(x, z)?.edge ?? Number.POSITIVE_INFINITY,
-      addBox: (x, z, hw, hd, yaw, h, ck) => q.addBox(x, z, hw, hd, yaw, h, ck),
-    },
-    keepClear,
-  };
-  M.placeHuts(world);
-  console.info = info;
 
   const standable = (x, z) => {
     if (q.nearBuilding(x, z, 0.05)) return false;

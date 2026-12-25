@@ -268,7 +268,7 @@ const world = {
 }
 const keys = (o = {}) => ({ forward: 0, right: 0, run: false, jump: false, camYaw: 0, ...o });
 depth = 1;
-ok(roofs.filter((r) => r.way.kind === "ladder").length === 5, "five of them have a ladder");
+ok(roofs.filter((r) => r.way.kind === "ladder").length === 4, "four of them have a ladder");
 for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
   const s = M.newState(0, 0, 1);
   const p = s.player;

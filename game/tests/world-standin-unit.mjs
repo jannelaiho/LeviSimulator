@@ -8,7 +8,7 @@ import { parseSync } from "vite";
 
 // Add a function to the stand-in rather than here, unless a test cannot use it.
 const LEFT_OUT = {
-  "lifts are not built": ["liftDeckAt", "slopeUnderCover", "liftPath", "setLiftClock", "stallLift", "liftStands", "hurryLift", "setRiddenChairs"],
+  "the lifts stand still": ["setLiftClock"],
   "no forest or snow banks": ["forestDensityAt", "snowBankAt"],
   "nothing is drawn": ["addLight", "pinLight", "setTimeOfDay", "update", "updateIndoors", "cullTerrain"],
   "private to src/world/index.ts": ["venueNear", "liftNear"],

@@ -1,41 +1,18 @@
-import { installBrowserStubs, noop } from "./helpers/browser.mjs";
-import { build } from "./helpers/build.mjs";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { WORLD_DIR, bundleWorld, buildWorld } from "./helpers/world.mjs";
 import { readFileSync } from "node:fs";
-
-const ROOT = new URL("..", import.meta.url).pathname;
 
 installBrowserStubs();
 
-const out = await build({
-  stdin: {
-    contents: `
-export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
-export { WorldQueries } from "./src/world/queries.ts";
-export { GlowMap } from "./src/world/lights.ts";
-export { Town } from "./src/world/town.ts";
-export { XcTracks } from "./src/world/xcTracks.ts";
-export { Yards } from "./src/world/yards.ts";
+const M = await bundleWorld(`
 export { Props } from "./src/world/props.ts";
-export { setSolidSink } from "./src/world/thinSolids.ts";
-export { KeepClear } from "./src/world/keepClear.ts";
 export { TuikkuSite } from "./src/world/tuikku.ts";
 export { tuikkuLayout, tuikkuMenu } from "./src/interiors/tuikku.ts";
 export { Rand, hashStr, makeCollider, makeLayout } from "./src/interiors/layout.ts";
 export { roomGroups } from "./src/interiors/life.ts";
 export { ITEMS } from "./src/sim/items.ts";
 export { counterChoices, COUNTER_GROUPS } from "./src/ui/counterChoices.ts";
-
-`,
-    resolveDir: ROOT,
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
-});
-const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+`);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -43,9 +20,7 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const W = ROOT + "public/world/";
-const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
-const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
+const f = JSON.parse(readFileSync(`${WORLD_DIR}features.json`, "utf8"));
 const venue = f.venues.find((v) => v.name === "Tuikkuu");
 ok(!!venue && venue.id === "v22" && venue.kind === "restaurant", `the venue keeps its id and kind (${venue?.id} ${venue?.kind})`);
 
@@ -137,39 +112,27 @@ ok(!!venue && venue.id === "v22" && venue.kind === "restaurant", `the venue keep
 }
 
 {
-  const hb = readFileSync(W + meta.heightFile);
-  const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
-  const terrain = M.buildTerrain(hf, { image: {} }, 2);
-  const info = console.info;
-  console.info = noop;
-  const propsOf = (withSite) => {
-    const q = new M.WorldQueries(f, meta.size / 2);
-    q.groundAt = (x, z) => hf.heightAt(x, z);
-    M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
-    const glow = new M.GlowMap(meta.size / 2, 8);
-    const town = new M.Town(hf, f, q, glow, [], terrain.uniforms);
-    const site = withSite ? M.TuikkuSite.create(hf, f, q, glow, [], terrain.uniforms, town.group) : null;
-    const xc = new M.XcTracks(hf, f, glow, [], terrain.uniforms, terrain.heightTex, terrain.detailTex);
-    for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
-      l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
-    const keepClear = new M.KeepClear();
-    keepClear.doors(town.doors, f.venues);
-    const props = new M.Props(hf, f, q, town, glow, [], terrain.uniforms, keepClear);
-    new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
-    // already build the site, so only the ones placed before it must agree
-    const streetProps = props.knockRecs.length;
-    props.finishOpenYards();
+  const { create } = M.TuikkuSite;
+  const { finishOpenYards } = M.Props.prototype;
+  // the areas dressed after the streets are planned round the site, so only what is placed before them must agree
+  let streetProps = 0;
+  M.Props.prototype.finishOpenYards = function () {
+    streetProps = this.knockRecs.length;
+    finishOpenYards.call(this);
+  };
+  const propsOf = (makeSite) => {
+    M.TuikkuSite.create = makeSite;
+    const { tuikku, props } = buildWorld(M);
     return {
-      site,
+      site: tuikku,
       list: props
         .knockables()
         .slice(0, streetProps)
         .map((k) => `${k.id}:${k.kind}:${k.x.toFixed(2)}:${k.z.toFixed(2)}`),
     };
   };
-  const off = propsOf(false);
-  const on = propsOf(true);
-  console.info = info;
+  const off = propsOf(() => null);
+  const on = propsOf(create);
   ok(!!on.site, "the site builds from the map (the OSM octagon and its venue are there)");
   const diff = on.list.filter((k, i) => k !== off.list[i]);
   ok(on.list.length === off.list.length && diff.length === 0, `the same ${off.list.length} knockable props with and without the site (${diff.length} differ)`);

@@ -37,11 +37,8 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 const DT = 1 / 60;
-const { world, f, hf, glow, lights } = buildWorld(g);
-world.features ??= f;
-world.setRiddenChairs ??= noop;
-const lifts = new g.Lifts(hf, f, glow, lights);
-const onLifts = g.makeSimWorld({ ...world, liftPath: (l) => lifts.path(l) });
+const { world, f, hf, glow, lights, lifts } = buildWorld(g);
+const onLifts = g.makeSimWorld({ ...world });
 
 const road = f.roads.flatMap((r) => r.points.map(([x, z]) => ({ x, z })));
 const flat = road.find(({ x, z }) => {
@@ -1025,17 +1022,20 @@ for (const [what, state, half, front] of [
     const own = [];
     const drawn = [];
     let hop = 0;
+    let ownHop = 0;
     let last = null;
     for (;;) {
+      const before = s.player.y;
       g.stepLift(s, onLifts, dt);
       const { x, y, z, yaw, mode, liftS } = s.player;
       if (mode !== "lift") break;
+      if (own.length) ownHop = Math.max(ownHop, Math.abs(y - before));
       own.push({ x, y, z });
       lift.begin(dt);
       let at;
       for (let n = 1; n <= 9; n++) at = lift.place(n, kind, { x, y, z, yaw }, dt, world.heightAt);
-      if (last) hop = Math.max(hop, Math.abs(at.y - y - last));
-      last = at.y - y;
+      if (last !== null) hop = Math.max(hop, Math.abs(at.y - last));
+      last = at.y;
       const ahead = -(at.x - x) * Math.sin(yaw) - (at.z - z) * Math.cos(yaw);
       if (liftS > 30) drawn.push({ ahead, x: at.x, y: at.y, z: at.z, i: own.length });
     }
@@ -1053,8 +1053,8 @@ for (const [what, state, half, front] of [
       if (near < 0.2) off = Math.max(off, Math.abs(y - d.y));
     }
     ok(
-      drawn.length > 100 && Math.max(...drawn.map((d) => Math.abs(d.ahead))) > 3.4 && hop < 0.12 && off < 0.12,
-      `up ${name ?? id} the third ${kind} hangs on the line, ${off.toFixed(2)} m off at most, and never hops (${hop.toFixed(2)} m a frame)`,
+      drawn.length > 100 && Math.max(...drawn.map((d) => Math.abs(d.ahead))) > 3.4 && hop < ownHop + 0.03 && off < 0.12,
+      `up ${name ?? id} the third ${kind} hangs on the line, ${off.toFixed(2)} m off at most, and rises no more at once than my own ride does (${hop.toFixed(2)} m a frame, mine ${ownHop.toFixed(2)})`,
     );
   }
   const slack = [

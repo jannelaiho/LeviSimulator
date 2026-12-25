@@ -21,7 +21,8 @@ const LEN = 360,
   FROM_M = 110,
   SPEED = 12,
   NEAR_TURN_M = 45,
-  HALF_BUS = 1.28;
+  HALF_BUS = 1.28,
+  SIDE_ROADS_M = [20, 70];
 const { path: road, stop } = places.bus;
 const traffic = new M.Vehicles({ features: f, heightAt: () => 0, isOnRoad: () => true, collide: () => false }, 1);
 const { net } = traffic;
@@ -118,6 +119,70 @@ for (const [type, name] of [
   ok(hit === 0 && stuck === 0, `nor does one of ${cars} ${name} of the ordinary traffic (${hit})`);
 }
 ok(meet(false, 0).hit > 5, "which some would, did they not wait");
+
+const meetTurning = (waits) => {
+  const r = { cars: 0, hit: 0, waited: 0, stuck: 0 };
+  for (const corner of SIDE_ROADS_M)
+    for (const way of [1, -1])
+      for (let seed = 1; seed <= 6; seed++)
+        for (let t0 = 0; t0 < 240; t0 += 3) {
+          const s = stop + corner - way * 60;
+          const met = M.placeOf(road, stop, M.runDistance(t0 + 6, LEN)).s;
+          if (Math.abs(met - stop - corner) > 40) continue;
+          const v = carAt(s, way, 0);
+          v.turns = new M.Rng(seed);
+          let deep = 0,
+            stood = 0,
+            turned = false;
+          for (let t = t0; t < t0 + 30; t += DT) {
+            const dist = M.runDistance(t, LEN);
+            traffic.team.clear();
+            if (waits) M.fillWay(road, stop, dist, M.runSpeed(t, LEN) * M.paceAt(road, stop, dist), 0, traffic.team);
+            traffic.drive(v, { dt: DT, px: 1e6, pz: 1e6, pmode: "walk", obstacles: [], bodies: [], hour: 12 }, 1e6, SPEED);
+            if (v.v < 0.5) stood += DT;
+            M.dogAtDist(road, stop, dist, 0, at);
+            if (Math.hypot(at[0] - v.x, at[1] - v.z) > 25) continue;
+            for (let i = 0; i <= M.TEAM_SIZE; i++) {
+              if (i < M.TEAM_SIZE) M.dogAtDist(road, stop, dist, i, at);
+              else M.sledAt(road, stop, dist, at);
+              if (Math.hypot(at[0] - v.x, at[1] - v.z) < 8 && Math.abs(at[2] * Math.sin(v.yaw) + at[3] * Math.cos(v.yaw)) < 0.8) turned = true;
+              deep = Math.max(deep, depthIn(v, at[0], at[1]));
+            }
+          }
+          if (!turned && deep <= 0 && stood === 0) continue;
+          r.cars++;
+          if (deep > 0) r.hit++;
+          r.waited = Math.max(r.waited, stood);
+          if (v.v < 2) r.stuck++;
+        }
+  traffic.team.clear();
+  return r;
+};
+
+{
+  const before = meetTurning(false),
+    { cars, hit, waited, stuck } = meetTurning(true);
+  ok(before.hit > 10, `of the cars that turn off at a side road, ${before.hit} would cut through the team`);
+  ok(hit === 0, `but they let it by first (${hit} of ${cars} touch it)`);
+  ok(waited > 1 && waited < 12 && stuck === 0, `and drive on when it has passed (${waited.toFixed(0)} s at most, ${stuck} still wait)`);
+}
+
+{
+  const drives = (way, t0, team) => {
+    const from = M.placeOf(road, stop, M.runDistance(t0, LEN)).s;
+    const v = carAt(from - way * 30, way, 0);
+    for (let t = t0; t < t0 + 4; t += DT) {
+      traffic.team.clear();
+      if (team) M.fillWay(road, stop, M.runDistance(t, LEN), 9, 0, traffic.team);
+      traffic.drive(v, { dt: DT, px: 1e6, pz: 1e6, pmode: "walk", obstacles: [], bodies: [], hour: 12 }, 1e6, SPEED);
+    }
+    traffic.team.clear();
+    return `${v.x} ${v.z}`;
+  };
+  let slowed = 0;
+  for (const way of [1, -1]) for (const t0 of [40, 44, 78, 82]) if (drives(way, t0, true) !== drives(way, t0, false)) slowed++;
+  ok(slowed === 0, `a car that keeps to its own lane passes the team at full speed (${slowed} do not)`);
+}
 
 {
   const half = 0.93,

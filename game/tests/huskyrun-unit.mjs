@@ -6,7 +6,7 @@ globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/huskyrun/sim.ts"; export { Path } from "./src/events/path.ts"; export * from "./src/huskyrun/proto.ts"; export * from "./src/huskyrun/share.ts"; export * from "./src/net/witness.ts"; export { HuskyRunGlue, freeHands } from "./src/huskyrun/husky.feature.ts"; export { validQuest } from "./src/net/protocol.ts";`,
+    contents: `export * from "./src/huskyrun/sim.ts"; export { Path } from "./src/events/path.ts"; export * from "./src/huskyrun/proto.ts"; export * from "./src/huskyrun/share.ts"; export * from "./src/net/witness.ts"; export { HuskyRunGlue, freeHands } from "./src/huskyrun/husky.feature.ts"; export { TeamWay } from "./src/npc/teamWay.ts"; export { validQuest } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -280,7 +280,7 @@ ok(!M.validHusky("done", M.validQuest("done", M.HUSKY_QID, [898_974_459, 1]).dat
   const held = (secs) => {
     seen.c.time = seen.c.h.start + secs * 0.5;
     seen.glue.update(seen.c.time, 0, 0);
-    const traffic = { herd: [], gates: [] };
+    const traffic = { herd: [], gates: [], team: new M.TeamWay() };
     seen.glue.holdTraffic(traffic);
     return traffic.herd.length + traffic.gates.length;
   };

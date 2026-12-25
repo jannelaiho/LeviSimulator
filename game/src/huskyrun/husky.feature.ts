@@ -10,6 +10,7 @@ import {
   dogAtDist,
   driveAway,
   helperPay,
+  fillWay,
   type Held,
   holdTraffic,
   MUSHER_ARRIVE_SECS,
@@ -32,6 +33,7 @@ import { CatchNews, listenForCatches } from "./share";
 import { HuskyRunView } from "./view";
 import { Witness } from "../net/witness";
 import { worldShift } from "../net/worldClock";
+import type { TeamWay } from "../npc/teamWay";
 
 declare module "../features/context" {
   interface Handles {
@@ -161,8 +163,14 @@ export class HuskyRunGlue {
     m.act = drive > 0 ? "ski" : c < MUSHER_ARRIVE_SECS ? "walk" : "wave";
   }
 
-  holdTraffic(traffic: Held): void {
-    if (this.view.group.visible) holdTraffic(this.o.road(), this.o.stop(), this.view.dist, this.view.lean, traffic);
+  holdTraffic(traffic: Held & { readonly team: TeamWay }): void {
+    traffic.team.clear();
+    if (!this.view.group.visible) return;
+    const road = this.o.road(),
+      stop = this.o.stop(),
+      { dist, lean, lead } = this.view;
+    holdTraffic(road, stop, dist, lean, traffic);
+    fillWay(road, stop, dist, lead.speed, lean, traffic.team);
   }
 
   private track(time: number, x: number, z: number, onFoot: boolean): void {
@@ -278,7 +286,7 @@ export default defineFeature("huskyrun", {
     const bus = events.places.bus;
     const view = new HuskyRunView(
       (x, z) => ctx.world.heightAt(x, z),
-      () => join.bus.coaches,
+      () => ctx.npcs.traffic.props,
     );
     ctx.scene.add(view.group);
     const noise = new HuskyNoise((x, z) => ctx.world.heightAt(x, z));

@@ -170,6 +170,23 @@ const scene = () => {
 }
 
 {
+  const S = scene();
+  S.traffic.fixed.push(1.875, -260);
+  const v = S.car(-200, 1);
+  for (const x of [60, 62]) S.traffic.team.add(x, -400);
+  for (let t = 0; t < 30; t += DT) S.step(false);
+  ok(v.stopT > M.CAR_STANDS_S, "the village bus still drives round a parked car while the runaway team is somewhere else");
+}
+
+{
+  const S = scene();
+  const v = S.car(-200, 1);
+  for (let x = -6; x <= 6; x += 1.5) S.traffic.team.add(x, -260);
+  for (let t = 0; t < 30; t += DT) S.step(false);
+  ok(v.v < 0.1 && v.z > -260 && v.stopT < M.CAR_STANDS_S, "but does not take one that waits for the team for parked");
+}
+
+{
   const traffic = { solids: [], fixed: [], herd: [1.25, -30, 1.25, -33.5], gates: [] };
   const bus = Object.assign(Object.create(M.TourBus.prototype), {
     o: { npcs: { bodies: [], bodiesNear: bodiesNear([]), traffic } },

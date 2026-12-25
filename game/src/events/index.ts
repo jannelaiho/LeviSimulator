@@ -13,6 +13,7 @@ import { notify } from "../ui/notif";
 import { Actors, type Act, type Actor, type Clearing } from "./actors";
 import { Beacons } from "./beacons";
 import { TourBus } from "./bus";
+import type { TeamWay } from "../npc/teamWay";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 import { Aurora, Sprites, Storm } from "./fx";
 import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/levi/content/events/barWalk";
@@ -196,7 +197,7 @@ export class EventSystem {
   private herdWalk = new HerdWalk();
   private herdFrame = -2;
   /** Each adds what traffic has to wait for this frame. */
-  readonly holdsTraffic: ((traffic: { herd: number[]; gates: number[] }) => void)[] = [];
+  readonly holdsTraffic: ((traffic: { herd: number[]; gates: number[]; readonly team: TeamWay }) => void)[] = [];
   private flames = new Sprites(160, true, "ev-flames");
   private puffs = new Sprites(220, false, "ev-puffs");
   private aurora = new Aurora();

@@ -35,7 +35,7 @@ const ok = (c, m) => {
 const { places, world } = await readVillage();
 const { slalom } = places;
 const solid = (x, z, r) => M.touchesSolid(world, x, z, r);
-const racer = new M.SlalomRacer(M.slalomLine(slalom, solid), slalom.office);
+const racer = new M.SlalomRacer(M.slalomLine(slalom), slalom.office);
 const STEP = 1 / 60;
 const CONTEST_S = 240;
 const [fx, fz] = slalom.finish;
@@ -77,6 +77,22 @@ for (const time of runs) {
     Math.min(...poles) > 0.8 && Math.max(...poles) < 5.5,
     `past every gate (${Math.min(...poles).toFixed(2)} to ${Math.max(...poles).toFixed(2)} m from its pole)`,
   );
+}
+
+const COURSE_HALF_M = 7;
+const { kicker, derby } = places;
+for (const [what, path, from, to] of [
+  ["slalom", slalom.path, 0, slalom.path.total],
+  ["Big Air", kicker.path, kicker.s - 50, kicker.s + 80],
+  ["reindeer derby", derby.loop, 0, derby.loop.total],
+]) {
+  const inWay = new Set();
+  for (let s = from; s <= to; s += 0.5) {
+    const [x, z, dx, dz] = path.at(s);
+    for (let side = -COURSE_HALF_M; side <= COURSE_HALF_M; side += 0.5)
+      if (solid(x - dz * side, z + dx * side, 0.1)) inWay.add(`${Math.round(x - dz * side)}, ${Math.round(z + dx * side)}`);
+  }
+  ok(inWay.size === 0, `nothing solid stands on the course of the ${what} (${[...inWay].join("; ") || "clear"})`);
 }
 
 const crossed = [];

@@ -835,7 +835,6 @@ export class Vehicles {
         wayZ = -Math.cos(g.yaw);
       let free = freeOnLine(c.obstacles, standing, g.x, g.z, wayX, wayZ, GROOM_NOSE_M, GROOM_HALF_M, 40);
       free = freeOnLine(this.fixed, this.fixed.length, g.x, g.z, wayX, wayZ, GROOM_NOSE_M, GROOM_HALF_M, free);
-      free = freeAt(c.px, c.pz, g.x, g.z, wayX, wayZ, GROOM_NOSE_M, GROOM_HALF_M, free);
       for (const o of this.groomers)
         if (o !== g && o.active && !this.goesFirst(g, o)) free = freeAt(o.x, o.z, g.x, g.z, wayX, wayZ, GROOM_NOSE_M * 2, GROOM_HALF_M * 2, free);
       g.v += clamp(clamp(free - 2, 0, g.vmax) - g.v, -4 * dt, dt);

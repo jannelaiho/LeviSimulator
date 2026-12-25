@@ -83,6 +83,8 @@ export interface PoliceState {
   lastCar?: number;
   waitT?: number;
   stuckT?: number;
+  wasX?: number;
+  wasZ?: number;
   revT?: number;
   x: number;
   z: number;
@@ -118,6 +120,8 @@ export interface TaxiState {
   arrive?: boolean;
   stuck?: number;
   stop?: boolean;
+  wasX?: number;
+  wasZ?: number;
   /** the side its passenger got in by: 1 is the right */
   side?: number;
 }

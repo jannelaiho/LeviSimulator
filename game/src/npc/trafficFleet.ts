@@ -220,6 +220,7 @@ export class Fleet {
     const cum: number[] = [],
       mainCum: number[] = [];
     for (let s = 0; s < net.segR.length; s++) {
+      if (net.shutPiece(s)) continue;
       const main = net.roads[net.segR[s]].kind === "main";
       len += net.segL[s] * (main ? 2 : 1);
       cum.push(len);
@@ -234,7 +235,7 @@ export class Fleet {
     this.mainCum = Float64Array.from(mainCum);
     let snowLen = 0;
     const snowCum: number[] = [];
-    for (let s = 0; s < snowNet.segR.length; s++) snowCum.push((snowLen += snowNet.segL[s]));
+    for (let s = 0; s < snowNet.segR.length; s++) snowCum.push((snowLen += snowNet.shutPiece(s) ? 0 : snowNet.segL[s]));
     this.snowCum = Float64Array.from(snowCum);
     let roadKm = 0;
     for (let s = 0; s < net.segL.length; s++) roadKm += net.segL[s] / 1000;

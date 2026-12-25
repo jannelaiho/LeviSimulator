@@ -25,7 +25,7 @@ import { carProfile, type CarProxy } from "../npc/deerTumble";
 import { crash } from "../sim/physics";
 import { currentVehicle, driveOf, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
 import { type Outline, outlineOf, type Pushed, pushOutline, roundsOf, type Standing } from "../sim/vehicleOutline";
-import { carHex } from "../net/remotes";
+import { remoteOutline } from "../net/remotes";
 import { brawlState } from "../sim/brawl";
 import type { SkierHit } from "../npc/skiers";
 import { toast } from "../sim/state";
@@ -791,7 +791,7 @@ export class Impacts {
       st.z = car.z;
       if (Math.abs(car.x - p.x) > 120 || Math.abs(car.z - p.z) > 120) continue;
       const spd = Math.hypot(st.vx, st.vz);
-      const outline = mt ? null : outlineOf(car.kind, carHex(rc?.vcol ?? 0));
+      const outline = mt ? null : remoteOutline(car.kind, rc?.vcol ?? 0);
       const half = outline ? outline[0] : 0.375 * mt!.scale,
         front = outline ? outline[1] : 0.85 * mt!.scale,
         back = outline ? outline[2] : front;
@@ -981,7 +981,8 @@ export class Impacts {
         return;
       }
       const [half, front, back] = this.d.npcs.traffic.footprint(c);
-      if (along > front + 0.35 || along < -back - 0.35 || Math.abs(side) > half + 0.35) continue;
+      // wider than pushPlayer's 0.4 m, which has already moved them off the nose this frame
+      if (along > front + 0.55 || along < -back - 0.35 || Math.abs(side) > half + 0.35) continue;
       this.flattenedByTraffic(s, c, cfx, cfz, side);
       return;
     }

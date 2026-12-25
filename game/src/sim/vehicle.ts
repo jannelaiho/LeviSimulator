@@ -1475,7 +1475,10 @@ function stepPoliceLeave(s: SimState, w: SimWorld, dt: number): void {
     const ox = c.x,
       oz = c.z;
     movePolice(s, c, w, ty, dt);
-    c.stuckT = Math.hypot(c.x - ox, c.z - oz) < 0.4 * dt ? (c.stuckT ?? 0) + dt : 0;
+    const slow = Math.hypot(c.x - ox, c.z - oz) < 0.4 * dt || Math.hypot(ox - (c.wasX ?? Infinity), oz - (c.wasZ ?? 0)) < 0.4 * dt;
+    c.wasX = ox;
+    c.wasZ = oz;
+    c.stuckT = slow ? (c.stuckT ?? 0) + dt : 0;
     if (c.stuckT > 1.5) {
       c.stuckT = 0;
       c.revT = 2.2;
@@ -2064,12 +2067,15 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
       let da = ty - t.yaw;
       da = Math.atan2(Math.sin(da), Math.cos(da));
       t.yaw += da * Math.min(1, 3 * dt);
-      const held = !taxiSlides(d, t, w, dt);
+      // from step to step, as trees push it back outside the simulation
+      const pushedBack = t.speed > 1 && Math.hypot(t.x - (t.wasX ?? Infinity), t.z - (t.wasZ ?? 0)) < t.speed * dt * 0.4;
+      t.wasX = t.x;
+      t.wasZ = t.z;
+      const held = !taxiSlides(d, t, w, dt) || pushedBack;
       t.stuck = held ? (t.stuck ?? 0) + dt : 0;
       if (t.stuck > TAXI_STUCK_S && dist < TAXI_NEAR_M) t.stop = true;
       else if (t.stuck > TAXI_LOST_S || t.t > 60) {
-        const at = freeSpot(w, p.x, p.z, 2.6, 4, 40);
-        if (at) [t.x, t.z] = at;
+        [t.x, t.z] = freeSpot(w, p.x, p.z, 2.6, 4, 40) ?? [p.x + 5, p.z];
         t.stop = true;
       }
       break;

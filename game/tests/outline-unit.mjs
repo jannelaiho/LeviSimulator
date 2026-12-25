@@ -116,7 +116,11 @@ for (const kind of ["car", "van", "snowmobile", "snowcat"]) {
 {
   let worst = 0,
     came = 0,
-    left = 0;
+    left = 0,
+    close = 0,
+    jump = 0,
+    lastX = 0,
+    lastZ = 0;
   const foot = g.shapeFoot("taxi", ""),
     calls = 25;
   for (let k = 0; k < calls; k++) {
@@ -137,7 +141,13 @@ for (const kind of ["car", "van", "snowmobile", "snowcat"]) {
     let was = "";
     for (let i = 0; i < 30 * 75 && d.taxi; i++) {
       const t = d.taxi;
-      if (t.phase !== was && t.phase === "waiting") came++;
+      if (t.phase !== was && t.phase === "waiting") {
+        came++;
+        if (Math.hypot(t.x - x, t.z - z) < 32) close++;
+      }
+      if (was === "coming") jump = Math.max(jump, Math.hypot(t.x - lastX, t.z - lastZ));
+      lastX = t.x;
+      lastZ = t.z;
       was = t.phase;
       if (t.phase === "waiting" && t.t > 1) (t.phase = "leaving"), (t.t = 0);
       g.tickDrive(s, { forward: 0, right: 0 }, sim, 1 / 30);
@@ -147,6 +157,66 @@ for (const kind of ["car", "van", "snowmobile", "snowcat"]) {
   }
   check(worst < 0.15, `a called taxi drives through no house, coming or leaving (${worst.toFixed(2)} m)`);
   check(came === calls && left === calls, `and always comes and goes (${came} and ${left} of ${calls})`);
+  check(close === calls && jump < 4, `it drives up to its passenger (${close} of ${calls} within 32 m, longest step ${jump.toFixed(1)} m)`);
+}
+
+{
+  // open ground with one wall or one parked car in the way of a vehicle that comes from z = 60
+  const wall = {
+    ...sim,
+    collide: (p, r) => p.z < 30 + r && p.z > 30 - r - 1 && Math.abs(p.x) < 200 && ((p.z = 30 + r), true),
+    heightAt: () => 0,
+    isOnRoad: () => true,
+  };
+  const open = { ...wall, collide: () => false };
+  const drive = (w, parked, set) => {
+    const s = g.newState();
+    const d = g.driveOf(s);
+    d.seeded = true;
+    if (parked) g.makeVehicle(s, "car", 0, 30, Math.PI / 2, "#b03020", open);
+    Object.assign(s.player, { x: 0, z: 0, mode: "walk" });
+    set(s, d);
+    let least = 99;
+    for (let i = 0; i < 30 * 12 && (d.taxi || d.police); i++) {
+      g.tickDrive(s, { forward: 0, right: 0 }, w, 1 / 30);
+      const c = d.taxi ?? d.police;
+      if (c && Math.abs(c.x) < 2 && c.z > 28) least = Math.min(least, c.z - g.outlineOf(d.taxi ? "taxi" : "police", "")[1] * Math.cos(c.yaw) - 30);
+    }
+    return least;
+  };
+  const taxi = (phase) => (s, d) => {
+    d.taxi = { phase, x: 0, z: 60, yaw: 0, speed: 8, t: 0, arrive: phase === "riding", dest: { name: "Here", x: 0, z: 0 }, fee: 0 };
+    if (phase === "riding") s.player.mode = "drive";
+  };
+  for (const phase of ["coming", "riding", "leaving"]) {
+    const w = drive(wall, false, taxi(phase)),
+      c = drive(open, true, taxi(phase));
+    check(w > -0.15 && w < 12 && c > 0.75, `a taxi ${phase} stops at a wall (${w.toFixed(2)} m) and at a parked car (${c.toFixed(2)} m from its middle)`);
+  }
+}
+
+{
+  // trees push the taxi back outside its own step: it must still notice that it is held
+  const s = g.newState();
+  const d = g.driveOf(s);
+  d.seeded = true;
+  Object.assign(s.player, { x: 0, z: 0, mode: "walk" });
+  d.taxi = { phase: "coming", x: 0, z: 28, yaw: 0, speed: 8, t: 0, dest: { name: "Here", x: 0, z: 0 }, fee: 0 };
+  let t = 0;
+  for (; t < 60 && d.taxi.phase === "coming"; t += 1 / 30) {
+    g.tickDrive(s, { forward: 0, right: 0 }, { ...sim, collide: () => false, heightAt: () => 0 }, 1 / 30);
+    if (d.taxi.z < 20) d.taxi.z = 20;
+  }
+  check(t < 6, `a taxi held by trees near its passenger stops there (after ${t.toFixed(1)} s)`);
+}
+
+{
+  let n = 0;
+  for (const b of W.f.buildings.slice(0, 60)) {
+    const [ax, az] = b.points[0];
+    if (W.q.collideBuildings({ x: ax, y: 0, z: az }, 1.3)) n++;
+  }
+  check(n > 50, `the helicopter's rotor finds the walls of real houses (${n} of 60)`);
 }
 
 {

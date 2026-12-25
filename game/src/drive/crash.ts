@@ -7,7 +7,7 @@ import { crashEvents, npcCarCrash, type CrashEvent } from "../sim/carCrash";
 import { bodyOf, currentVehicle, driveOf, registerImpact, setBody, VEHICLE_SPECS } from "../sim/vehicle";
 import { bodyFills, bodyStands, MASS, NPC_MASS, obbContact, resolve, type Body } from "../sim/carPhysics";
 import { outlineOf } from "../sim/vehicleOutline";
-import { carHex } from "../net/remotes";
+import { remoteOutline } from "../net/remotes";
 
 const TA: Body = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
 const TB: Body = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
@@ -721,7 +721,7 @@ export class CrashFx {
       B.vz = -Math.cos(car.yaw) * car.speed;
       B.w = 0;
       B.m = MASS[car.kind] ?? 1400;
-      bodyFills(B, car.x, car.z, outlineOf(car.kind, carHex(rp.cur?.vcol ?? 0)));
+      bodyFills(B, car.x, car.z, remoteOutline(car.kind, rp.cur?.vcol ?? 0));
       const ct = obbContact(A, B);
       if (!ct) continue;
       const ax = A.vx,

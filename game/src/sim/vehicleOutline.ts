@@ -71,6 +71,8 @@ export interface Standing {
 export type Pushed = (nx: number, nz: number, by: number, along: number, right: number) => void;
 
 const AT: Vec3 = { x: 0, y: 0, z: 0 };
+/** `World.collide` leaves out snow forts, stalls and parked sleds for a wider circle. */
+const WIDEST_ASK_M = 3;
 export type Solid = (pos: Vec3, r: number) => boolean;
 
 /** Moves a vehicle out of everything `solid` knows, by its whole outline. */
@@ -78,11 +80,13 @@ export function pushOutline(v: Standing, o: Outline, solid: Solid, pushed?: Push
   const [half, front, back] = o;
   const fx = -Math.sin(v.yaw),
     fz = -Math.cos(v.yaw);
-  const quarter = (front + back) / 4,
-    reach = Math.hypot(quarter, half);
+  let parts = 2;
+  while (Math.hypot((front + back) / (2 * parts), half) > WIDEST_ASK_M) parts++;
+  const piece = (front + back) / (2 * parts),
+    reach = Math.hypot(piece, half);
   let near = false;
-  for (let i = 0; i < 2 && !near; i++) {
-    const along = i ? quarter - back : front - quarter;
+  for (let i = 0; i < parts && !near; i++) {
+    const along = front - piece * (2 * i + 1);
     AT.x = v.x + fx * along;
     AT.z = v.z + fz * along;
     near = solid(AT, reach);

@@ -102,6 +102,10 @@ export class RoadNet {
   }
 
   /** The piece from point i to i + 1 of a road runs through a building: nobody walks it. Looked up once, when first needed. */
+  shutPiece(s: number): boolean {
+    return this.isShut(this.segR[s], this.segI[s]);
+  }
+
   isShut(r: number, i: number): boolean {
     if (!this.wallAcross) return false;
     const k = r * 4096 + i;

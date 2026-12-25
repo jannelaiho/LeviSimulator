@@ -17,7 +17,8 @@ export { newState } from "./src/sim/state.ts";
   const lift = f.lifts.find((l) => l.id === id);
   if (!lift) throw new Error(`no lift ${id}: ${f.lifts.map((l) => l.id).join(" ")}`);
   const lifts = new g.Lifts(hf, f, glow, lights);
-  const sim = g.makeSimWorld({ ...world, features: f, liftPath: (l) => lifts.path(l) });
+  const heightAt = (x, z) => Math.max(world.heightAt(x, z), lifts.deckAt(x, z));
+  const sim = g.makeSimWorld({ ...world, heightAt, features: f, liftPath: (l) => lifts.path(l) });
   const s = g.newState(...lift.points[0]);
   Object.assign(s.player, { mode: "lift", liftId: id, liftS: 0 });
   const places = [];
@@ -27,7 +28,7 @@ export { newState } from "./src/sim/state.ts";
     places.push([x, y, z, yaw].map((v) => +v.toFixed(3)));
   }
   const [x, z] = lift.points[0];
-  const foot = [x, world.heightAt(x, z), z, places[0][3]];
+  const foot = [x, heightAt(x, z), z, places[0][3]];
   return { type: lift.type, speed: g.liftSpeed(lift.type), foot, places };
 }
 

@@ -5,6 +5,7 @@ let offsetMs = 0;
 let fromUrl = false;
 let neutral = false;
 let cur: Season = seasonAt(Date.now());
+let told = cur;
 let lastWall = Date.now();
 let checkT = 99;
 const listeners: ((s: Season, prev: Season) => void)[] = [];
@@ -50,6 +51,7 @@ function urlDate(wallMs: number): void {
     offsetMs = t - wallMs;
     cur = seasonAt(wallMs + offsetMs);
   }
+  told = neutral ? DEFAULT : cur;
   tellSunDay();
   if (typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug")))
     Object.assign(window, {
@@ -109,10 +111,11 @@ export function seasonFrame(wallMs: number, dt: number): Season {
   if (checkT < 0.5) return season();
   checkT = 0;
   const next = seasonAt(wallMs + offsetMs);
-  const prev = season();
   cur = next;
   tellSunDay();
   const now = season();
+  const prev = told;
+  told = now;
   if (prev.id !== now.id || prev.dateKey !== now.dateKey) for (const f of listeners) f(now, prev);
   return season();
 }

@@ -1,5 +1,7 @@
 import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./townTypes";
+import type { Pt } from "../types";
+import { polylineLength } from "./util";
 
 const GAP_M = 0.15;
 const STEP_M = 0.2;
@@ -13,6 +15,10 @@ const ROUND_RAD = [-0.2, -0.1, 0, 0.1, 0.2];
 const PORCH_REACH_M = 7.5;
 /** From a door to the farthest corner of its porch. */
 const PORCH_SIZE_M = 2.5;
+/** A road with less room than this beside a house stops there. */
+const LEAST_ROOM_M = 1;
+const LEAST_PART_M = 6;
+const CUT_STEP_M = 0.5;
 const NONE: readonly DoorInfo[] = [];
 const DOOR_OUT_M = 0.4;
 const CELL_M = 8;
@@ -89,6 +95,55 @@ export class RoadRoom {
       }
     }
     return { left, right };
+  }
+
+  /**
+   * The parts of a road that are wide enough to draw. It stops on both sides of a place with next to no room beside a
+   * house, and at a bend round a house corner where the room is on one side before it and on the other after it.
+   */
+  parts(points: readonly Pt[], hw: number): Pt[][] {
+    const parts: Pt[][] = [];
+    let part: Pt[] = [],
+      cut = false;
+    const stop = () => {
+      if (part.length > 1) parts.push(part);
+      part = [];
+    };
+    for (let i = 1; i < points.length; i++) {
+      const [ax, az] = points[i - 1],
+        [bx, bz] = points[i];
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 0.05) continue;
+      if (i > 1 && this.changesSide(points[i - 2], points[i - 1], points[i], hw)) stop();
+      const steps = Math.ceil(len / CUT_STEP_M);
+      for (let k = 0; k <= steps; k++) {
+        const at: Pt = [ax + ((bx - ax) * k) / steps, az + ((bz - az) * k) / steps];
+        if (!this.empty(at[0], at[1], ALONG_REACH_M + 0.7 * LEAST_ROOM_M) && this.thin(this.roomAt(points[i - 1], points[i], at, hw))) {
+          cut = true;
+          if (part.length && k > 1) part.push([ax + ((bx - ax) * (k - 1)) / steps, az + ((bz - az) * (k - 1)) / steps]);
+          stop();
+        } else if (!part.length) part = [at];
+      }
+      if (part.length) part.push([bx, bz]);
+    }
+    stop();
+    return cut ? parts.filter((p) => polylineLength(p) > LEAST_PART_M) : parts;
+  }
+
+  private thin([from, to]: readonly [number, number]): boolean {
+    return to - from < LEAST_ROOM_M;
+  }
+
+  private changesSide(a: Pt, corner: Pt, b: Pt, hw: number): boolean {
+    const before = this.roomAt(a, corner, corner, hw),
+      after = this.roomAt(corner, b, corner, hw);
+    return !this.thin(before) && !this.thin(after) && (before[0] >= after[1] || after[0] >= before[1]);
+  }
+
+  private roomAt([ax, az]: Pt, [bx, bz]: Pt, [x, z]: Pt, hw: number): readonly [number, number] {
+    if (this.empty(x, z, hw + ALONG_REACH_M)) return [-hw, hw];
+    const len = Math.hypot(bx - ax, bz - az) || 1;
+    return this.widest(x, z, (bx - ax) / len, (bz - az) / len, hw);
   }
 
   private widest(x: number, z: number, tx: number, tz: number, hw: number): [number, number] {

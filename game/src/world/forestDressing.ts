@@ -408,7 +408,7 @@ export class ForestDressing {
           nz = (x1 - x0) / l;
         const x = x1 + nx * (rd.width / 2 + 1.2),
           z = z1 + nz * (rd.width / 2 + 1.2);
-        if (this.skiTracks.at(x, z, SKI_TRACK, 0.3)) continue;
+        if (this.skiTracks.at(x, z, SKI_TRACK, 0.3) || q.isOnRoad(x, z)) continue;
         acc = 0;
         if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r + 150) continue;
         this.signs.push(x, z, Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2);

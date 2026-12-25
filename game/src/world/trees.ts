@@ -476,7 +476,7 @@ function avoidMask(f: WorldFeatures, half: number, res: number, circles: number[
     else line(p.points, p.type === "nordic" ? 8 : p.type === "downhill" ? 45 : 14);
   }
   for (const r of f.roads) line(r.points, r.width + (r.kind === "path" || r.kind === "track" ? 3 : r.kind === "service" ? 6 : 9));
-  for (const b of f.buildings) poly(b.points, 3.5);
+  for (const b of f.buildings) poly(b.points, FOREST_OFF_WALL_M);
   for (const l of f.lifts) line(l.points, l.type === "gondola" || l.type === "chair_lift" ? 24 : 12);
   for (let i = 0; i < circles.length; i += 3) {
     ctx.beginPath();
@@ -528,6 +528,10 @@ function baseHit(a: ArrayLike<number>, x: number, z: number, r: number): boolean
   }
   return false;
 }
+
+export const FOREST_OFF_WALL_M = 3.5;
+/** Half the width of the branches of a tree near the ground, as a part of its width. */
+export const BRANCH_SHARE = 0.26;
 
 const MERGE_MIN_SEEN = 6;
 const HD_NEAR = 90;
@@ -670,7 +674,14 @@ export class Forest {
       }
   }
 
-  constructor(hf: Heightfield, f: WorldFeatures, forestImg: HTMLImageElement, avoidCircles: number[] = [], target = 240000) {
+  constructor(
+    hf: Heightfield,
+    f: WorldFeatures,
+    forestImg: HTMLImageElement,
+    avoidCircles: number[] = [],
+    crowded: (x: number, z: number, w: number, h: number) => boolean = () => false,
+    target = 240000,
+  ) {
     this.group.name = "forest";
     const half = hf.half;
     const { density, maskGain } = forestDensity(forestImg, half);
@@ -751,6 +762,7 @@ export class Forest {
         w *= 0.6;
         h *= 1.12;
       }
+      if (crowded(x, z, w, h)) continue;
       const cx = Math.min(sdim - 1, Math.floor((x + half) / SMALL));
       const cz = Math.min(sdim - 1, Math.floor((z + half) / SMALL));
       buckets[cz * sdim + cx][type].push(x, z, hf.heightAt(x, z) - 0.35, roll() * Math.PI * 2, w, h, 0.8 + roll() * 0.32);

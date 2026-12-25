@@ -165,6 +165,15 @@ ok(
   `two who start on the same place part at once (${sum(twins, "friends").toFixed(2)} s in each other in three heats)`,
 );
 
+const tight = race(3, [
+  { line: 0, slot: 1, gas: 1 },
+  { line: 0, slot: 1, gas: 1 },
+]);
+ok(
+  tight.friends < 7 && tight.times.every((t) => t < 55),
+  `between a post and a rival, where there is room for one, two let each other through and lose little (${tight.friends.toFixed(1)} s, ${tight.times.map((t) => t.toFixed(1)).join(" and ")} s)`,
+);
+
 /** Steers at a friend all the time. */
 const ram = (d, friends) => {
   const to = friends[0].sled;

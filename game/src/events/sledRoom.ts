@@ -57,7 +57,7 @@ const LEAN_M = 0.1;
 /** Whoever wants to get on and is kept below this speed by others for this long is let through them. */
 const SLOW_MPS = 3;
 const HELD_S = 2;
-const LET_GO_S = 0.5;
+const LET_GO_S = 2;
 const GLANCING = 0.7;
 const RIVALS = 3;
 
@@ -86,7 +86,7 @@ class HeldUp {
   step(slowed: boolean, dt: number): void {
     this.apart += dt;
     if (this.apart > LET_GO_S) {
-      this.met.clear();
+      if (this.met.size) this.met.clear();
       this.seconds = 0;
     } else if (slowed) this.seconds += dt;
     if (this.seconds < HELD_S) return;

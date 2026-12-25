@@ -109,6 +109,13 @@ export interface LakeData {
   inlets: Pt[];
 }
 
+/** A chair, cabin or tow a player rides in, where it was last drawn. */
+export interface RiddenChair {
+  chairX: number;
+  chairZ: number;
+  y: number;
+}
+
 export interface World {
   meta: WorldMeta;
   features: WorldFeatures;
@@ -137,6 +144,8 @@ export interface World {
   liftPath(lift: LiftData): THREE.Vector3[];
   setLiftClock(sec: number | null): void;
   stallLift(id: string, stopped: boolean): void;
+  /** the chairs players ride in: the lifts draw none of their own there */
+  setRiddenChairs(chairs: readonly RiddenChair[]): void;
   /** A lamp that shines while it is one of the nearest. Never add a light to the scene itself: a new number of lights rebuilds every shader. */
   addLight?(light: { x: number; y: number; z: number; color: THREE.Color; intensity: number; distance: number; flicker?: boolean }): void;
   pinLight?(light: { x: number; y: number; z: number; color: THREE.Color; intensity: number; distance: number } | null, behind?: boolean): void;

@@ -98,6 +98,7 @@ const chairs = (alongs, side = 3) => {
   mesh.instanceMatrix.setUsage(M.DynamicDrawUsage);
   alongs.forEach((z, i) => mesh.setMatrixAt(i, new M.Matrix4().makeTranslation(side, 10, z)));
   mesh.userData.up = new Uint8Array(alongs.length).fill(1);
+  mesh.userData.taken = new Uint8Array(alongs.length);
   const lifts = new M.Group();
   lifts.name = "lifts";
   lifts.add(mesh);
@@ -138,5 +139,19 @@ ok(drawnAt(fromAfar.riders) === rows, "riders of a chair that turns round at the
 drawnAt(line.riders, 900);
 line.mesh.userData.up.fill(0);
 ok(drawnAt(line.riders) === 0, "nobody gets off a chair that was far away a moment ago");
+
+const shared = chairs([-20, 2, 24, 46]);
+const everybody = drawnAt(shared.riders);
+shared.mesh.userData.taken[2] = 1;
+const others = drawnAt(shared.riders);
+ok(others > 0 && others < everybody, "nobody sits in a chair that a player's own stands in for");
+ok(shared.riders.takeSeat(0, 0, 0, 1, 60).z > 45, "and the frightened rider gets another");
+shared.mesh.userData.up.fill(0);
+ok(drawnAt(shared.riders) === others - 1, "nor does anybody get off it at the top");
+const boarded = chairs([0]);
+boarded.mesh.userData.taken[0] = 1;
+drawnAt(boarded.riders);
+boarded.mesh.userData.taken[0] = 0;
+ok(drawnAt(boarded.riders) === 0, "one that a player takes at the bottom comes up empty");
 
 process.exit(bad ? 1 : 0);

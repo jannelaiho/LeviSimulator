@@ -148,7 +148,9 @@ export default defineFeature("friendBodies", {
       ME.yaw = p.yaw;
       avatar.chairSide = lift.place(id, kind, ME, dt, ctx.world.heightAt).chairSide;
     };
+    ctx.world.setRiddenChairs(net.remotes.lift.chairs);
     ctx.onDispose(() => {
+      ctx.world.setRiddenChairs([]);
       net.remotes.placeMe = null;
       net.remotes.lift.seatAt = null;
       friendCars.length = 0;

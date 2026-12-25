@@ -133,12 +133,13 @@ export class LiftRiders {
       const a = arr(set);
       const n = set.mesh.count;
       const up = set.mesh.userData.up as Uint8Array;
+      const taken = set.mesh.userData.taken as Uint8Array;
       for (let i = 0; i < n; i++) {
         const x = a[i * 16 + 12],
           y = a[i * 16 + 13],
           z = a[i * 16 + 14];
         if (up[i] !== 1) {
-          if (set.load[i] > 0) this.dismount(c, set, i);
+          if (set.load[i] > 0 && !taken[i]) this.dismount(c, set, i);
           set.load[i] = -1;
           set.own[i] = null;
           set.away[i] = 0;
@@ -151,8 +152,9 @@ export class LiftRiders {
         if (kept) fwd.set(a[i * 16 + 8], 0, a[i * 16 + 10]).normalize();
         if (set.load[i] < 0) {
           const h = hash01(i, set.kind.length, 31);
-          const boarded = set.kind === "chair" && this.boarding ? this.boarding.claim(x, y, z) : null;
-          if (boarded) {
+          const boarded = set.kind === "chair" && !taken[i] && this.boarding ? this.boarding.claim(x, y, z) : null;
+          if (taken[i]) set.load[i] = 0;
+          else if (boarded) {
             set.load[i] = boarded.length;
             set.own[i] = boarded;
           } else if (life <= 0 || npcLiftClosedAt(x, z)) set.load[i] = 0;
@@ -170,7 +172,7 @@ export class LiftRiders {
         }
         this.remember(set, a, i);
         const riders = set.load[i];
-        if (riders <= 0 || away2 > FAR * FAR) continue;
+        if (riders <= 0 || taken[i] || away2 > FAR * FAR) continue;
         m.fromArray(a, i * 16);
         const yaw = Math.atan2(fwd.x, fwd.z) + Math.PI;
         if (set.kind === "chair") {
@@ -224,8 +226,9 @@ export class LiftRiders {
       if (set.kind !== "chair") continue;
       const a = set.mesh.instanceMatrix.array;
       const up = set.mesh.userData.up as Uint8Array;
+      const taken = set.mesh.userData.taken as Uint8Array;
       for (let i = 0; i < set.mesh.count; i++) {
-        if (up[i] !== 1) continue;
+        if (up[i] !== 1 || taken[i]) continue;
         const dx = a[i * 16 + 12] - x;
         const dz = a[i * 16 + 14] - z;
         const along = dx * fx + dz * fz;

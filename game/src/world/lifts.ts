@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import type { DrawnViews } from "../render/drawnViews";
 import { SeenInstances, seesInstance, shapeSphere } from "../render/seenInstances";
-import type { LiftData, LiftType, WorldFeatures } from "../types";
+import type { LiftData, LiftType, RiddenChair, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { GlowMap, LightSource } from "./lights";
+import { liftSpeed } from "../sim/physics";
 import { liftStation } from "./spots";
 import { addThinPole } from "./thinSolids";
 import { rng } from "./util";
@@ -16,9 +17,17 @@ import type { StationCover } from "./stationCover";
 
 const STEP = 2;
 
+/** The lift's own carriers are not drawn this near a player's, and come back a little further off. */
+const TAKEN_M = 3;
+const FREE_M = 3.5;
+/** A rope hangs 2.5 m or more over its riders, give or take the slope; outside this it belongs to a lift that crosses theirs. */
+const ROPE_LOW_M = -1.5;
+const ROPE_HIGH_M = 7;
+
 interface LiftSpec {
   cable: number;
   gap: number;
+  /** riders go as fast as the carriers, or they would pass through them */
   speed: number;
   spacing: number;
   carrier: "chair" | "gondola" | "tbar" | "platter" | "bubble" | null;
@@ -26,20 +35,21 @@ interface LiftSpec {
 }
 
 function specFor(t: LiftType): LiftSpec {
+  const speed = liftSpeed(t);
   switch (t) {
     case "gondola":
-      return { cable: 11, gap: 3.2, speed: 5, spacing: 45, carrier: "gondola", surface: false };
+      return { cable: 11, gap: 3.2, speed, spacing: 45, carrier: "gondola", surface: false };
     case "chair_lift":
-      return { cable: 9, gap: 3.0, speed: 4.5, spacing: 22, carrier: "chair", surface: false };
+      return { cable: 9, gap: 3.0, speed, spacing: 22, carrier: "chair", surface: false };
     case "t-bar":
     case "drag_lift":
-      return { cable: TOW_ROPE.tbar, gap: 1.6, speed: 3, spacing: 16, carrier: "tbar", surface: true };
+      return { cable: TOW_ROPE.tbar, gap: 1.6, speed, spacing: 16, carrier: "tbar", surface: true };
     case "platter":
-      return { cable: TOW_ROPE.platter, gap: 1.2, speed: 2.5, spacing: 14, carrier: "platter", surface: true };
+      return { cable: TOW_ROPE.platter, gap: 1.2, speed, spacing: 14, carrier: "platter", surface: true };
     case "magic_carpet":
-      return { cable: 0.3, gap: 0, speed: 1, spacing: 0, carrier: null, surface: true };
+      return { cable: 0.3, gap: 0, speed, spacing: 0, carrier: null, surface: true };
     default:
-      return { cable: 6, gap: 2, speed: 3, spacing: 20, carrier: "chair", surface: false };
+      return { cable: 6, gap: 2, speed, spacing: 20, carrier: "chair", surface: false };
   }
 }
 
@@ -52,17 +62,33 @@ const LIFT_LOOKS: Record<string, { bubble?: string; groups?: [number, number]; t
 };
 
 class Line {
-  constructor(
-    readonly p: Float32Array,
-    readonly length: number,
-  ) {}
+  /** along the rope itself, which on a slope is longer than on the map */
+  readonly length: number;
+  /** the line again, in equal steps along the rope */
+  private readonly even: Float32Array;
+  private readonly step: number;
+
+  constructor(readonly p: Float32Array) {
+    const last = p.length / 3 - 1;
+    const along = [0];
+    for (let i = 1; i <= last; i++) along.push(along[i - 1] + Math.hypot(p[i * 3] - p[i * 3 - 3], p[i * 3 + 1] - p[i * 3 - 2], p[i * 3 + 2] - p[i * 3 - 1]));
+    this.length = along[last];
+    const steps = Math.max(1, Math.round(this.length / STEP));
+    this.step = this.length / steps || 1;
+    this.even = new Float32Array((steps + 1) * 3);
+    for (let k = 0, i = 0; k <= steps; k++) {
+      while (i < last - 1 && along[i + 1] < k * this.step) i++;
+      const f = Math.min(1, (k * this.step - along[i]) / (along[i + 1] - along[i] || 1));
+      for (let c = 0; c < 3; c++) this.even[k * 3 + c] = p[i * 3 + c] + (p[i * 3 + 3 + c] - p[i * 3 + c]) * f;
+    }
+  }
   at(s: number, out: THREE.Vector3): THREE.Vector3 {
-    const n = this.p.length / 3;
-    let f = s / STEP;
+    const p = this.even;
+    const n = p.length / 3;
+    let f = s / this.step;
     f = f < 0 ? 0 : f > n - 1 ? n - 1 : f;
     const i = Math.min(n - 2, Math.floor(f)),
       t = f - i;
-    const p = this.p;
     return out.set(
       p[i * 3] + (p[i * 3 + 3] - p[i * 3]) * t,
       p[i * 3 + 1] + (p[i * 3 + 4] - p[i * 3 + 1]) * t,
@@ -128,6 +154,8 @@ interface LiftRuntime {
   carrierCount: number;
   offset: number;
   lag: number;
+  /** a player is on it, so it keeps its pace: catching up would push its carriers through theirs */
+  ridden: boolean;
   groups?: [number, number];
   tint?: string;
   topTurn?: Turn;
@@ -277,7 +305,7 @@ function makeLine(track: number[], y: Float32Array, reverse: boolean): Line {
     p[i * 3 + 1] = y[j];
     p[i * 3 + 2] = track[j * 3 + 1];
   }
-  return new Line(p, (n - 1) * STEP);
+  return new Line(p);
 }
 
 function gondolaGeo(high = hiDetail()): THREE.BufferGeometry {
@@ -706,6 +734,7 @@ export class Lifts {
         carrierCount: 0,
         offset: idOffset(data.id),
         lag: 0,
+        ridden: false,
         groups: look?.groups,
         tint: look?.bubble,
       };
@@ -886,6 +915,7 @@ export class Lifts {
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.visible = false;
       im.userData.up = new Uint8Array(counts[k]);
+      im.userData.taken = new Uint8Array(counts[k]);
       im.name = `lift-carrier-${k}`;
       this.carriers.set(k, im);
       const seen = new SeenInstances(im.geometry, lambertVC, counts[k], `lift-drawn-${k}`);
@@ -974,6 +1004,7 @@ export class Lifts {
 
   /** Picks the carriers for the picture about to be drawn. */
   pick(views: DrawnViews): void {
+    this.takeChairs();
     for (const { from, seen } of this.drawn) this.pickFrom(from, seen, null, views.picture, views.shade);
     const bubbles = this.carriers.get("bubble");
     if (this.shell && bubbles) this.pickFrom(bubbles, this.shell.seen, this.shell.tints, views.picture, null);
@@ -981,10 +1012,11 @@ export class Lifts {
 
   private pickFrom(from: THREE.InstancedMesh, seen: SeenInstances, tints: Float32Array | null, picture: THREE.Frustum, shade: THREE.Frustum | null): void {
     const places = from.instanceMatrix.array;
+    const taken = from.userData.taken as Uint8Array;
     const shape = shapeSphere(seen.mesh.geometry);
     seen.clear();
     for (let i = 0; i < from.count; i++)
-      if (seesInstance(picture, places, i * 16, shape) || (shade && seesInstance(shade, places, i * 16, shape))) seen.add(places, tints, i);
+      if (!taken[i] && (seesInstance(picture, places, i * 16, shape) || (shade && seesInstance(shade, places, i * 16, shape)))) seen.add(places, tints, i);
     seen.send();
   }
 
@@ -1054,11 +1086,41 @@ export class Lifts {
       const loop = this.loopLength(rt);
       const moved = passed * rt.spec.speed;
       if (this.stalled.has(rt.data.id)) rt.lag = (((rt.lag + moved) % loop) + loop) % loop;
-      else if (rt.lag > 0 && moved > 0) {
+      else if (rt.lag > 0 && moved > 0 && !rt.ridden) {
         const step = moved * CATCH_UP;
         const left = Math.min(rt.lag, loop - rt.lag);
         rt.lag = left <= step ? 0 : rt.lag * 2 > loop ? rt.lag + step : rt.lag - step;
       }
+    }
+  }
+
+  /** Kept as given: whoever fills it goes on changing it. */
+  riddenChairs: readonly RiddenChair[] = [];
+
+  /** Marks the carriers that players' own chairs stand in for. */
+  private takeChairs(): void {
+    for (const rt of this.lifts) {
+      rt.ridden = false;
+      if (!rt.carrierCount || !rt.spec.carrier) continue;
+      const im = this.carriers.get(rt.spec.carrier)!;
+      for (let i = rt.carrierStart; i < rt.carrierStart + rt.carrierCount; i++) this.take(rt, im, i);
+    }
+  }
+
+  private take(rt: LiftRuntime, im: THREE.InstancedMesh, i: number): void {
+    const { array } = im.instanceMatrix;
+    const { surface, spacing } = rt.spec;
+    const taken = im.userData.taken as Uint8Array;
+    const reach = taken[i] ? FREE_M : TAKEN_M;
+    taken[i] = 0;
+    // the two ropes of a drag lift are closer together than a carrier has to keep off
+    if (surface && !(im.userData.up as Uint8Array)[i]) return;
+    for (const c of this.riddenChairs) {
+      const over = array[i * 16 + 13] - c.y;
+      if (over < ROPE_LOW_M || (!surface && over > ROPE_HIGH_M)) continue;
+      const d = Math.hypot(array[i * 16 + 12] - c.chairX, array[i * 16 + 14] - c.chairZ);
+      if (d < spacing) rt.ridden = true;
+      if (d < reach) taken[i] = 1;
     }
   }
 

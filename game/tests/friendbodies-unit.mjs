@@ -361,6 +361,23 @@ for (const [what, state, half, front] of [
       ok(Math.hypot(at.x - (a.held.x + b.held.x) / 2, at.z - (a.held.z + b.held.z) / 2) < 0.02, "and both evenly in it");
     }
 
+  for (const [what, flags, prop, n] of [
+    ["chair", seated, "chair", 5],
+    ["cabin", seated | g.F.gondola, "gondola", 4],
+  ]) {
+    const ids = Array.from({ length: n }, (_, i) => i + 2);
+    const { remotes, screen } = screenOf(ids);
+    const on = ids.map((id) => ({ id, mode: "lift", x: 0, y: world.heightAt(0, 0) + 8, z: 0, yaw: 0, flags }));
+    screen.arrive(on);
+    screen.keep(on, 6);
+    const all = ids.map((id) => remotes.map.get(id));
+    const shown = all.filter((r) => r[prop].visible).map((r) => r[prop].position);
+    const apart = shown.length === 2 ? Math.hypot(shown[0].x - shown[1].x, shown[0].z - shown[1].z) : 0;
+    let least = Infinity;
+    for (const a of all) for (const b of all) if (a !== b) least = Math.min(least, Math.hypot(a.held.x - b.held.x, a.held.z - b.held.z));
+    ok(apart > 3.4 && least > 0.6, `${n} friends at once are drawn in two ${what}s, ${apart.toFixed(1)} m apart, and in nobody (${least.toFixed(2)} m)`);
+  }
+
   const { remotes, camera, screen } = screenOf([2]);
   const m = meet({ me: { mode: "lift", liftId: f.lifts.find((l) => l.type === "chair_lift").id, yaw: 0 } });
   Object.assign(m.avatar.root.position, { x: 0, y: 5, z: 0 });
@@ -526,31 +543,75 @@ for (const [what, state, half, front] of [
     3,
   );
   ok(apart(watched.drawn) > 0.6 && chairs(watched.drawn) === 1, "two friends seen from the snow share a chair too");
-  const five = ride(
-    null,
-    [
-      [1, 0],
-      [2, 0.1],
-      [3, 0.2],
-      [4, 0.3],
-      [5, 0.4],
-    ],
+  const atOnce = (n, from = 1) => Array.from({ length: n }, (_, i) => [from + i, 0.01 * i]);
+  /** The middle of each drawn chair, along the line. */
+  const line = (drawn) =>
+    [...drawn.values()]
+      .filter((d) => d.chair)
+      .map((d) => d.z)
+      .sort((p, q) => p - q);
+  const chairGap = (drawn) => {
+    const at = line(drawn);
+    return at.length < 2 ? 0 : Math.min(...at.slice(1).map((z, i) => z - at[i]));
+  };
+  for (const [kind, seats] of [
+    ["chair", 4],
+    ["cabin", 3],
+  ])
+    for (const n of [seats + 1, seats * 2, seats * 2 + 1, seats * 3]) {
+      for (const [who, seen] of [
+        ["seen from the snow", ride(null, atOnce(n), kind, 6)],
+        ["as the first of them sees it", ride(1, atOnce(n - 1, 2), kind, 6)],
+        ["as the last of them sees it", ride(n, atOnce(n - 1), kind, 6)],
+      ])
+        ok(
+          chairs(seen.drawn) === Math.ceil(n / seats) && chairGap(seen.drawn) > 3.45 && apart(seen.drawn) > 0.6,
+          `${n} at once in a ${kind} for ${seats}, ${who}: ${chairs(seen.drawn)} of them ${chairGap(seen.drawn).toFixed(1)} m apart, nobody in anybody (${apart(seen.drawn).toFixed(2)} m)`,
+        );
+    }
+  const spread = ride(
+    1,
+    [2, 3, 4, 5, 6].map((id, i) => [id, 1.1 * (i - 2)]),
     "chair",
-    4,
+    6,
   );
-  ok(chairs(five.drawn) === 2, "a fifth does not squeeze onto a chair for four");
-  const fourth = ride(
-    null,
-    [
-      [1, 0],
-      [2, 0.1],
-      [3, 0.2],
-      [4, 0.3],
-    ],
-    "cabin",
-    4,
+  ok(
+    chairs(spread.drawn) === 2 && chairGap(spread.drawn) > 3.45 && spread.worst < 14,
+    `six who board within a few seconds fill two chairs (${spread.worst.toFixed(1)} m/s at most)`,
   );
-  ok(chairs(fourth.drawn) === 2, "nor a fourth into a cabin for three");
+  const onTheirWay = ride(null, atOnce(4), "chair", 4);
+  const joined = ride(9, atOnce(4), "chair", 4, onTheirWay.lift, 4);
+  ok(
+    [1, 2, 3, 4].every((id) => Math.abs(joined.drawn.get(id).z - joined.drawn.get(1).z) < 0.05) && joined.drawn.get(9).z === 0 && chairGap(joined.drawn) > 3.45,
+    "a full chair stays together when I get on at the same place",
+  );
+  const roomAgain = ride(1, atOnce(3, 2), "chair", 4, ride(1, atOnce(4, 2), "chair", 4).lift, 4);
+  ok(chairs(roomAgain.drawn) === 1, "when one of five gets off, the four left share a chair again");
+
+  for (const steep of [0.6, -0.3]) {
+    const lift = new g.SharedLift();
+    const over = (z) => 5 - z * steep;
+    let worst = 0;
+    let shifted = 0;
+    for (let t = 0; t < 8; t += DT) {
+      const z = -4.5 * t;
+      lift.begin(DT);
+      for (let id = 1; id <= 9; id++) {
+        const at = lift.place(id, "chair", { x: 0, y: over(z), z, yaw: 0 }, DT, () => -100);
+        if (t < 4) continue;
+        worst = Math.max(worst, Math.abs(at.y - over(at.z)));
+        shifted = Math.max(shifted, Math.abs(at.z - z));
+      }
+    }
+    ok(shifted > 3.4 && worst < 0.05, `the next chairs hang on the line where it climbs ${steep} (${worst.toFixed(2)} m off it at most)`);
+  }
+  const low = new g.SharedLift();
+  let least = Infinity;
+  for (let t = 0; t < 4; t += DT) {
+    low.begin(DT);
+    for (let id = 1; id <= 5; id++) least = Math.min(least, low.place(id, "chair", { x: 0, y: 0.5, z: -4.5 * t, yaw: 0 }, DT, level).y);
+  }
+  ok(least >= 0.49, "and never in the snow");
   const passing = new g.SharedLift();
   let down = 0;
   for (let i = 0; i < 60; i++) {

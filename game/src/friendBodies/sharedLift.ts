@@ -12,8 +12,13 @@ const SEAT_APART_M = 1.9 / 3;
 const JOIN_M = 6;
 /** the clocks of two riders drift a little, so a shared chair holds on for longer than it takes to share one */
 const PART_M = 8;
-const TOW_GAP_M = 2;
-const TOW_LINE_M = 1.2;
+/** from one chair, cabin or towed rider to the next on the line */
+const GAPS: Record<LiftKind, number> = { chair: 3.5, cabin: 3.5, tow: 2 };
+const LINE_M = 1.2;
+const CLIMB_OVER_M = 1;
+const TELEPORT_M = 20;
+/** the lowest a chair hangs over the snow, as in `stepLift` */
+const LEAST_UP_M = 0.5;
 const JUMP_M = 0.5;
 const SHIFT_EASE = 4;
 const CATCH_UP_EASE = 1.5;
@@ -29,11 +34,20 @@ class LiftRider implements LiftPlace {
   /** whose chair this rider sits in */
   host = -1;
   /** riders in this rider's own chair */
-  aboard = 0;
+  aboard = 1;
   /** where on the bench, to the right of its middle */
   bench = 0;
-  /** ahead of or behind the one towed at the same place */
+  /** ahead of or behind the one at the same place on the line */
   ahead = 0;
+  /** the rider's own place, wherever they are drawn */
+  ownX = 0;
+  ownY = 0;
+  ownZ = 0;
+  /** how steeply the line rises here, told by the rider's own way up it */
+  climb = 0;
+  fromX = NaN;
+  fromY = 0;
+  fromZ = 0;
   seen = false;
   /** from where the rider is to where they are drawn */
   dx = 0;
@@ -58,6 +72,7 @@ class LiftRider implements LiftPlace {
 
 /**
  * Friends who get on a lift together ride in one chair, side by side, and one behind the other on a drag lift.
+ * Those who do not fit get the next chair on the line.
  * Only the drawing: everybody's own ride goes on as it is, and my own place never moves.
  */
 export class SharedLift {
@@ -78,11 +93,9 @@ export class SharedLift {
         if (o.id < r.id) slot++;
       }
       r.bench += ((slot - (size - 1) / 2) * SEAT_APART_M - r.bench) * k;
+      if (r.host === r.id) r.aboard = size;
     }
-    for (const r of riders) {
-      r.seen = false;
-      r.aboard = 0;
-    }
+    for (const r of riders) r.seen = false;
     this.placed = 0;
   }
 
@@ -95,8 +108,9 @@ export class SharedLift {
     r.y = at.y;
     r.z = at.z;
     r.yaw = at.yaw;
-    if (kind === "tow") this.lineUp(r, heightAt);
-    else this.sitDown(r);
+    this.follow(r, at);
+    if (kind === "tow") r.host = r.id;
+    if (kind === "tow" || !this.sitDown(r)) this.lineUp(r, heightAt);
     const dx = r.x - at.x;
     const dy = r.y - at.y;
     const dz = r.z - at.z;
@@ -128,38 +142,54 @@ export class SharedLift {
     return r;
   }
 
-  private sitDown(r: LiftRider): void {
+  private follow(r: LiftRider, at: Readonly<LiftPlace>): void {
+    r.ownX = at.x;
+    r.ownY = at.y;
+    r.ownZ = at.z;
+    const run = Math.hypot(at.x - r.fromX, at.z - r.fromZ);
+    if (run < CLIMB_OVER_M) return;
+    if (run < TELEPORT_M) r.climb += ((at.y - r.fromY) / run - r.climb) * 0.5;
+    r.fromX = at.x;
+    r.fromY = at.y;
+    r.fromZ = at.z;
+  }
+
+  /** Whether there is a friend's chair to sit in. Those who share a chair already move to another only if all of them fit. */
+  private sitDown(r: LiftRider): boolean {
+    const party = r.host === r.id ? r.aboard : 1;
     let host: LiftRider | null = null;
     let best = JOIN_M;
     for (let i = 0; i < this.placed - 1; i++) {
       const o = this.riders[i];
-      if (o.host !== o.id || o.kind !== r.kind || o.aboard >= PLACES[r.kind] || Math.cos(o.yaw - r.yaw) < 0.5) continue;
-      const d = Math.hypot(o.x - r.x, o.y - r.y, o.z - r.z);
+      if (o.host !== o.id || o.kind !== r.kind || Math.cos(o.yaw - r.yaw) < 0.5) continue;
+      const d = Math.hypot(o.ownX - r.ownX, o.ownY - r.ownY, o.ownZ - r.ownZ);
       if (o.id === r.host && d < PART_M) {
         host = o;
         break;
       }
-      if (d < best) {
+      if (d < best && o.aboard + party <= PLACES[r.kind]) {
         best = d;
         host = o;
       }
     }
     if (!host) {
+      if (r.host !== r.id) r.aboard = 1;
       r.host = r.id;
-      r.aboard = 1;
-      return;
+      return false;
     }
-    host.aboard++;
+    if (r.host !== host.id) host.aboard++;
     r.host = host.id;
+    r.ahead = 0;
     const side = r.bench - host.bench;
     r.yaw = host.yaw;
     r.x = host.x + Math.cos(host.yaw) * side;
     r.y = host.y;
     r.z = host.z - Math.sin(host.yaw) * side;
+    return true;
   }
 
   private lineUp(r: LiftRider, heightAt: (x: number, z: number) => number): void {
-    r.host = r.id;
+    const gap = GAPS[r.kind];
     const fx = -Math.sin(r.yaw);
     const fz = -Math.cos(r.yaw);
     let moved = false;
@@ -167,13 +197,13 @@ export class SharedLift {
       let clear = true;
       for (let i = 0; i < this.placed - 1; i++) {
         const o = this.riders[i];
-        if (o.kind !== "tow") continue;
+        if (o.kind !== r.kind || o.host !== o.id || Math.cos(o.yaw - r.yaw) < 0.5) continue;
         const dx = r.x - o.x;
         const dz = r.z - o.z;
         const along = dx * fx + dz * fz;
-        if (Math.abs(along) > TOW_GAP_M - 0.01 || Math.abs(dx * fz - dz * fx) > TOW_LINE_M) continue;
-        r.ahead ||= along < 0 ? -1 : 1;
-        const by = r.ahead * TOW_GAP_M - along;
+        if (Math.abs(along) > gap - 0.01 || Math.abs(dx * fz - dz * fx) > LINE_M) continue;
+        r.ahead ||= along < (r.kind === "tow" ? 0 : 0.01) ? -1 : 1;
+        const by = r.ahead * gap - along;
         r.x += fx * by;
         r.z += fz * by;
         moved = true;
@@ -181,7 +211,11 @@ export class SharedLift {
       }
       if (clear) break;
     }
-    if (moved) r.y = heightAt(r.x, r.z);
-    else r.ahead = 0;
+    if (!moved) r.ahead = 0;
+    else if (r.kind === "tow") r.y = heightAt(r.x, r.z);
+    else {
+      const on = (r.x - r.ownX) * fx + (r.z - r.ownZ) * fz;
+      r.y = Math.max(heightAt(r.x, r.z) + LEAST_UP_M, r.y + on * r.climb);
+    }
   }
 }

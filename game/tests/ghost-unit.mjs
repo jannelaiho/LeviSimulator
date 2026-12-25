@@ -190,10 +190,11 @@ const openTab = (id) => {
     "/ghost": { rows: [[1, "Rival", best.time, "r1", 0]] },
     "/ghost/run": { nick: "Rival", time: best.time, run: m.packRun(best) },
   };
-  const call = async (method, path, body) => (method === "POST" ? (sent.push(`${body.p} ${body.t.toFixed(1)}`), { status: 200 }) : served[path]);
+  const call = async (method, path, body) => (method === "POST" ? (sent.push(`${body.p} ${body.t.toFixed(1)}`), { status: 200, ok: true }) : served[path]);
   const link = { uploads: true, online: () => true, char: () => ({ id }), nick: () => id, call };
   const extras = [];
-  const t = mountFeature(F.ghost, { player }, { own: { world: hills }, handles: { scores: { link, extras, notePlace() {} } } });
+  const placed = [];
+  const t = mountFeature(F.ghost, { player }, { own: { world: hills }, handles: { scores: { link, extras, placed: (key) => placed.push(key) } } });
   const ski = (i, step) => {
     Object.assign(player, { x: i * 1000, mode: "ski" });
     t.run(0.1);
@@ -220,7 +221,7 @@ const openTab = (id) => {
     await press(label);
   };
   const plateText = plates.findLast((e) => e.className?.includes("ghost-plate"));
-  return { ski, sent, race, plate: () => plateText.shows(), handle: t.handle };
+  return { ski, sent, placed, race, plate: () => plateText.shows(), handle: t.handle };
 };
 const settle = () => new Promise((done) => setTimeout(done, 0));
 const fresh = () => ["v1", "rival.v1", "sent.v1", "owner.v1"].forEach((k) => storage.removeItem(`levisim.ghost.${k}`));
@@ -237,6 +238,8 @@ for (const [first, second] of [
   await settle();
   check(same(Object.keys(times()).sort(), ["p0", "p1", `p${first + 2}`].sort()), `both tabs keep their runs, tab ${first} first`);
   check(stored("owner.v1").p0 === "aino" && stored("owner.v1").p1 === "bertta", "and each run its character");
+  check(same(tabs[first].placed, [`ghost:p${first}`, `ghost:p${first + 2}`]), "and those ahead there are looked at again");
+  check(tabs[0].handle.own("p0") && !tabs[1].handle.own("p0"), "and only that character calls it their own");
   check(same(Object.keys(stored("sent.v1")).sort(), ["aino/p0", "bertta/p1", `${first ? "bertta" : "aino"}/p${first + 2}`].sort()), "and what was sent");
 }
 

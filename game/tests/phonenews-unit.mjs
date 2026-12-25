@@ -5,7 +5,7 @@ installBrowserStubs();
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
 const out = await build({
   stdin: {
-    contents: `export { Phone } from "./src/player/phone.ts"; export { Notifier } from "./src/ui/notif.ts"; export { ScoresApp } from "./src/scores/app.ts";`,
+    contents: `export { Phone } from "./src/player/phone.ts"; export { Notifier } from "./src/ui/notif.ts"; export { allTimeOf, ScoresApp } from "./src/scores/app.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -17,7 +17,7 @@ const out = await build({
   loader: { ".css": "empty" },
   define: { "import.meta.env.DEV": "false" },
 });
-const { Phone, Notifier, ScoresApp } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { allTimeOf, Phone, Notifier, ScoresApp } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (c, m) => {
@@ -70,7 +70,7 @@ app.focus("no such board");
 app.render(body);
 ok(opened.join() === "ski.jump,home,home,home", "a board opened from news goes back to the list, and only opens once");
 scores.sum = { boards: { "ski.jump": { top: { w: ["A", 9] } } } };
-app.focus("ski.jump|a");
+app.focus(allTimeOf("ski.jump"));
 app.render(body);
 ok(scores.view.board === "ski.jump" && scores.period === "a", "news of an all-time result opens the all-time table");
 app.focus("ski.jump");

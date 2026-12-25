@@ -1,6 +1,6 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { build } from "./helpers/build.mjs";
-import { mountFeature } from "./helpers/featureCtx.mjs";
+import { anything, mountFeature } from "./helpers/featureCtx.mjs";
 import { clock, loadWorker, surroundings } from "./helpers/worker.mjs";
 
 let bad = 0;
@@ -11,7 +11,6 @@ const ok = (c, m) => {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const PISTE = "piste33513164";
-let answer;
 {
   const W = await loadWorker(
     `export { Scores } from "./worker/scores.ts"; export { packRun } from "./src/ghost/proto.ts"; export { default as pistes } from "./worker/ghost-pistes.json";`,
@@ -20,10 +19,10 @@ let answer;
   const at = surroundings();
   const server = new W.Scores(at.ctx, at.env);
   let nets = 0;
-  const call = async (method, path, k, body) => {
+  const call = async (method, path, k, body, q = "") => {
     time.pass(31_000);
     const headers = { ...(k ? { "x-score-key": `k${String(k).padStart(31, "0")}` } : {}), "cf-connecting-ip": `198.51.100.${nets++}` };
-    const res = await server.fetch(new Request(`https://x/api/scores${path}?c=c1`, { method, headers, body: body && JSON.stringify(body) }));
+    const res = await server.fetch(new Request(`https://x/api/scores${path}?c=c1${q}`, { method, headers, body: body && JSON.stringify(body) }));
     return { status: res.status, ...(await res.json()) };
   };
   const send = (k, v, board = "ski.speed") => call("POST", "", k, { nick: `P${k}`, c: "c1", s: [[board, v, ""]] });
@@ -35,49 +34,60 @@ let answer;
     return call("POST", "/ghost", k, { p: PISTE, nick: `P${k}`, t: seconds, r });
   };
   const beaten = (k) => call("GET", "/beaten", k);
+  const speed = async (k) => (await beaten(k)).boards["ski.speed"];
 
   await send(9, 120);
   await send(1, 90);
   await send(1, 30, "ski.slalom");
-  let r = await beaten(1);
-  ok(same(r.boards["ski.speed"], { r: 2, v: 90, by: [] }), "somebody who was ahead already has not beaten the player");
+  ok(same(await speed(1), { r: 2, v: 90, by: [["P9", 120, 0]] }), "somebody who was ahead already is marked as such");
   await send(2, 100);
   await send(3, 80);
   await send(4, 95);
   await send(5, 25, "ski.slalom");
-  r = await beaten(1);
-  ok(
-    same(r.boards["ski.speed"], {
-      r: 4,
-      v: 90,
-      by: [
-        ["P4", 95],
-        ["P2", 100],
-      ],
-    }),
-    "those who did better since are named, the newest first",
-  );
-  ok(same(r.boards["ski.slalom"], { r: 2, v: 30, by: [["P5", 25]] }), "where less is better, a faster time counts");
+  const by = [
+    ["P4", 95, 1],
+    ["P2", 100, 1],
+    ["P9", 120, 0],
+  ];
+  ok(same(await speed(1), { r: 4, v: 90, by }), "those ahead come the nearest first, the newer ones marked");
+  ok(same((await beaten(1)).boards["ski.slalom"], { r: 2, v: 30, by: [["P5", 25, 1]] }), "where less is better, a faster time is ahead");
   await send(1, 98);
-  ok(same((await beaten(1)).boards["ski.speed"], { r: 3, v: 98, by: [] }), "a better result of one's own starts over");
-  for (const k of [11, 12, 13, 14]) await send(k, 100 + k);
-  ok((await beaten(1)).boards["ski.speed"].by.length === 3, "three names are enough");
+  ok(
+    (await speed(1)).by.every((x) => !x[2]),
+    "after a better result of one's own nobody is newer",
+  );
+  for (let k = 11; k < 45; k++) await send(k, 100 + k);
+  ok((await speed(1)).by.length === 30 && (await speed(1)).r === 37, "thirty names are enough");
 
+  await ride(3, 60);
   await ride(1, 80);
   await ride(2, 70);
-  r = await beaten(1);
+  const r = await beaten(1);
   const g = r.pistes[PISTE];
-  ok(g.r === 2 && g.v === 80 && g.by[0][0] === "P2" && g.by[0][1] === 70 && /^[0-9a-f]{24}$/.test(g.by[0][2]), "a faster ghost comes with its run");
-  ok(!JSON.stringify(r).includes(at.db.prepare("SELECT who FROM ghosts WHERE nick = 'P2'").get().who), "the answer does not give away who a player is");
+  ok(
+    g.r === 3 &&
+      g.v === 80 &&
+      same(
+        g.by.map((x) => x.slice(0, 3)),
+        [
+          ["P2", 70, 1],
+          ["P3", 60, 0],
+        ],
+      ),
+    "a piste has its rivals the same way",
+  );
+  const run = await call("GET", "/ghost/run", 1, null, `&p=${PISTE}&id=${g.by[0][3]}`);
+  ok(run.nick === "P2" && run.time === 70, "and the run to race");
+  const { who } = at.db.prepare("SELECT who FROM ghosts WHERE nick = 'P2'").get();
+  ok(!JSON.stringify(r).includes(who), "the answer does not give away who a player is");
   ok(same(await beaten(77), { status: 200, boards: {}, pistes: {} }) && same((await beaten(0)).boards, {}), "a new player and one without a key get nothing");
-  answer = r;
   time.stop();
 }
 
 installBrowserStubs();
 const out = await build({
   stdin: {
-    contents: `export * from "./src/scores/beaten.ts"; export { default as feature } from "./src/scores/beaten.feature.ts"; export { BOARDS } from "./src/scores/boards.ts";`,
+    contents: `export * from "./src/scores/beaten.ts"; export { default as feature } from "./src/scores/beaten.feature.ts"; export { Scores } from "./src/scores/index.ts"; export { default as today } from "./src/today/today.feature.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -93,34 +103,55 @@ const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFile
 
 const host = (over = {}) => ({ skip: () => false, retaken: () => false, hasPiste: () => true, ...over });
 const reply = (boards, pistes = {}) => ({ boards, pistes });
-const told = (r, seen = {}, over) => M.findBeaten(r, seen, host(over));
+const names = (r, last = {}, over) =>
+  M.findBeaten(r, last, host(over))
+    .tell.map((b) => b.nick)
+    .join();
 {
-  const r = reply({
-    "ski.speed": {
-      r: 3,
-      v: 90,
-      by: [
-        ["New", 95],
-        ["Old", 130],
-      ],
-    },
-  });
-  const one = told(r, { "ski.speed": { a: 2 } });
-  ok(one.tell.length === 1 && one.tell[0].nick === "New" && one.tell[0].value === 95, "one place lost names the newest");
-  ok(told(r, { "ski.speed": { a: 1 } }).tell[0].nick === "New", "of several, the one easiest to catch");
-  ok(same(told(r, { "ski.speed": { a: 3 } }), { tell: [], quiet: [["ski.speed", 3]] }), "the same place as last time is not news");
-  ok(told(r).tell.length === 1, "a place never told before is");
-  ok(told(r, { "ski.speed": { a: 1 } }, { skip: (n) => n === "New" }).tell[0].nick === "Old", "a muted player is not named");
-  ok(told(r, {}, { skip: () => true }).tell.length === 0, "and with nobody left there is no news");
-  ok(told(r, {}, { retaken: () => true }).quiet.length === 1, "one taken back already is not told");
+  const table = (by, v = 90) => reply({ "ski.speed": { r: by.length + 1, v, by } });
+  const leader = ["P9", 97, 1];
+  const last = { "ski.speed": { v: 90, by: ["P9"] } };
+  ok(names(table([["P4", 92, 1], leader]), last) === "P4", "the one who passed is named, not a leader who did better still");
+  ok(
+    names(
+      table([
+        ["P9", 91, 1],
+        ["P4", 120, 1],
+      ]),
+      last,
+    ) === "P4",
+    "also when the leader is nearer",
+  );
+  ok(names(table([leader]), last) === "", "a leader who did better still is not news");
+  ok(names(table([["P4", 92, 0], leader]), last) === "", "nor is an older result that has only now come into view");
+  ok(names(table([["P4", 95, 0], leader], 93), last) === "P4", "unless the player has sent a better one since, and is still behind");
+  ok(
+    names(
+      table([
+        ["Old", 99, 0],
+        ["New", 98, 1],
+      ]),
+    ) === "New",
+    "with nothing kept from last time, a newer result counts",
+  );
+  const two = table([
+    ["Near", 92, 1],
+    ["Far", 99, 1],
+  ]);
+  ok(names(two, last) === "Near", "of several, the one easiest to catch");
+  ok(names(two, last, { skip: (n) => n === "Near" }) === "Far", "a muted player is not named");
+  ok(names(two, last, { retaken: () => true }) === "", "one taken back already is not told");
 }
 {
-  const by = [["X", 1]];
-  const r = reply(
-    { "achv.points": { r: 2, v: 5, by }, "gone.board": { r: 2, v: 5, by }, "ski.jump": { r: 2, v: 5, by }, "ski.trick": { r: 5, v: 5, by } },
-    { p1: { r: 4, v: 9, by: [["X", 8, "run"]] }, p2: { r: 2, v: 9, by: [["X", 8, "run"]] } },
+  const by = [["X", 1, 1]];
+  const { tell, ahead } = M.findBeaten(
+    reply(
+      { "achv.points": { r: 2, v: 5, by }, "gone.board": { r: 2, v: 5, by }, "ski.jump": { r: 2, v: 5, by }, "ski.trick": { r: 5, v: 5, by } },
+      { p1: { r: 4, v: 9, by: [["X", 8, 1, "run"]] }, p2: { r: 2, v: 9, by: [["X", 8, 1, "run"]] } },
+    ),
+    { "ski.trick": { v: 5, by: [] } },
+    host({ hasPiste: (p) => p === "p1" }),
   );
-  const { tell, quiet } = told(r, { "ski.trick": { a: 1 } }, { hasPiste: (p) => p === "p1" });
   ok(
     same(
       tell.map((b) => b.key),
@@ -128,41 +159,41 @@ const told = (r, seen = {}, over) => M.findBeaten(r, seen, host(over));
     ),
     "a lost first place comes first, then a piste, then the best place",
   );
-  ok(
-    same(
-      quiet.map((q) => q[0]),
-      ["achv.points", "ghost:p2"],
-    ),
-    "quiet boards and unknown pistes are only remembered",
-  );
-  const seen = { "ski.trick": { a: 1, w: 4 }, "ski.jump": { a: 1 } };
-  M.markTold(seen, tell);
-  ok(seen["ski.trick"].a === 5 && seen["ski.trick"].w === 4 && seen["ghost:p1"].a === 4, "what was told is remembered");
-  ok(seen["ski.jump"].a === 1, "except where the player moved in the meantime");
+  ok(tell[1].run === "run", "a piste keeps the run to race");
+  ok(same(Object.keys(ahead), ["achv.points", "ski.jump", "ski.trick", "ghost:p1", "ghost:p2"]), "quiet boards and unknown pistes are only remembered");
 }
 
+const listeners = {};
+document.addEventListener = (type, fn) => (listeners[type] = fn);
 const wait = () => new Promise((done) => setTimeout(done, 0));
-const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [] } = {}) => {
-  const chars = { c1: { pb, seen: {} } };
+const answer = reply(
+  { "ski.speed": { r: 2, v: 90, by: [["P5", 100, 1]] }, "ski.slalom": { r: 2, v: 30, by: [["P5", 25, 1]] } },
+  { [PISTE]: { r: 2, v: 80, by: [["P2", 70, 1, "run2"]] } },
+);
+const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [], nick = "Me", ahead = {} } = {}) => {
+  const chars = { c1: { pb, ahead }, c2: { pb: {}, ahead: {} } };
   const asked = [];
+  const touched = [];
+  const t = { online, due, char: "c1", over: false, chars, asked, touched, served };
   const scores = {
     uploads: true,
-    store: { of: (id) => chars[id], touch() {} },
+    store: { of: (id) => chars[id], touch: (id) => touched.push(id) },
     link: {
       online: () => t.online,
-      char: () => ({ id: "c1", name: "Me" }),
-      nick: () => "Me",
-      call: async (_m, path) => (asked.push(path), served()),
+      char: () => ({ id: t.char, name: "Me" }),
+      nick: () => nick,
+      call: async (_m, path, _b, q) => (asked.push(`${path} ${q.c}`), t.served()),
     },
   };
-  const t = { online, due, seen: chars.c1.seen, asked, scores };
+  t.scores = scores;
   const m = mountFeature(
     M.feature,
     { player: { x: 0, z: 0, mode: "walk" } },
     {
+      own: { ui: { overlayOpen: () => t.over } },
       handles: {
         scores,
-        ghost: { courses: [{ id: PISTE, name: "Etelä", pts: [[5, 6]] }], own: (id) => own[id] ?? null },
+        ghost: { courses: [{ id: PISTE, name: "7.3", pts: [[5, 6]] }], own: (id) => own[id] ?? null },
         today: { due: () => t.due },
         net: { mutes: { hasName: (n) => muted.includes(n) } },
         notifier: {},
@@ -172,9 +203,9 @@ const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [
   return Object.assign(t, {
     news: m.handle,
     toasts: m.toasts,
-    async play(s) {
+    async play(s, over) {
       for (let i = 0; i < s; i++) {
-        m.run(1);
+        m.run(1, 1, over);
         await wait();
       }
     },
@@ -182,39 +213,175 @@ const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [
 };
 {
   const t = open(() => answer, { due: true });
-  ok(t.scores.holdBack(), "new results wait for the answer");
   await t.play(3);
-  ok(same(t.asked, ["/beaten"]) && !t.scores.holdBack(), "it asks once");
-  ok(t.news.list().length === 3 && !t.toasts.length && !t.seen["ski.slalom"], "while the Today card is on its way nothing is said or remembered");
-  ok(same(t.scores.awayNews(), []), "nor on the phone");
+  ok(same(t.asked, ["/beaten c1"]), "it asks once, for the character");
+  ok(
+    t.news.list().length === 3 && !t.toasts.length && !Object.keys(t.chars.c1.ahead).length,
+    "while the Today card is on its way nothing is said or remembered",
+  );
   t.news.told();
   t.due = false;
   await t.play(3);
-  ok(!t.toasts.length && t.seen["ski.slalom"].a === 2, "the card has told it, so there is no second message");
+  ok(
+    !t.toasts.length && same(t.chars.c1.ahead["ski.slalom"], { v: 30, by: ["P5"] }) && t.touched.includes("c1"),
+    "the card has told it, so there is no second message",
+  );
   const lines = t.scores.awayNews();
-  ok(lines.length === 3 && lines[0].text === "P2 beat you on Etelä: 1:10.0, yours 1:20.0.", `the phone has them all (${lines[0]?.text})`);
-  ok(same(t.scores.awayNews(), []), "once");
+  ok(lines.length === 3 && lines[0].text === "P2 beat you on Piste 7.3: 1:10.0, yours 1:20.0.", `the phone has them all (${lines[0]?.text})`);
+  ok(lines[1].board === "ski.speed" && same(t.scores.awayNews(), []), "once");
+  t.char = "c2";
+  await t.play(1);
+  ok(t.asked.at(-1) === "/beaten c2", "another character is asked for too");
 }
 {
-  const t = open(() => answer, { pb: { "ski.slalom": { v: 24 } }, own: { [PISTE]: { time: 60 } }, muted: ["P11", "P12", "P13", "P14"] });
+  const t = open(() => answer, { due: true });
+  await t.play(1);
+  ok(t.scores.awayNews().length === 3 && t.chars.c1.ahead["ski.speed"], "a phone opened before the card tells it");
+  t.due = false;
   await t.play(2);
-  ok(t.news.list().length === 0 && !t.toasts.length, "nothing is said about results taken back or muted players");
+  ok(!t.toasts.length, "and no message repeats it");
+}
+{
+  const t = open(() => new Promise((done) => (t.answer = done)));
+  await t.play(1);
+  t.char = "c2";
+  await t.play(1);
+  t.answer(answer);
+  await wait();
+  ok(!t.news.list().length && !Object.keys(t.chars.c2.ahead).length, "a late answer about one character says nothing to the next");
+}
+{
+  const t = open(() => answer, { pb: { "ski.slalom": { v: 24 }, "ski.speed": { v: 90 } }, own: { [PISTE]: { time: 60 } }, muted: ["P5"] });
+  await t.play(2);
+  ok(t.news.list().length === 0 && !t.toasts.length && t.chars.c1.ahead["ski.speed"], "nothing is said about results taken back or muted players");
+  const me = open(() => reply({ "ski.speed": { r: 2, v: 90, by: [["Me", 100, 1]] } }), {});
+  await me.play(2);
+  ok(!me.toasts.length, "nor about the player's own name");
 }
 {
   const t = open(() => answer);
+  t.over = true;
   await t.play(2);
-  ok(t.toasts.length === 1 && /^P2 beat you on Etelä, and 2 more/.test(t.toasts[0]?.text ?? t.toasts[0]), "without the card one message says it");
+  ok(!t.toasts.length, "nothing is said behind a menu");
+  t.over = false;
+  await t.play(2);
+  ok(t.toasts.length === 1 && t.toasts[0] === "P2 beat you on Piste 7.3, and 2 more.", "without the card one message says it");
+}
+{
+  const t = open(() => reply({ "ski.speed": { r: 1, v: 90, by: [] } }), { ahead: { "ski.speed": { v: 80, by: ["X"] } } });
+  await t.play(2);
+  delete t.chars.c1.ahead["ski.speed"];
+  t.scores.onPlaced("ski.speed");
+  await t.play(5);
+  ok(t.asked.length === 1, "a better result does not ask at once");
+  await t.play(7);
+  ok(t.asked.length === 2 && same(t.chars.c1.ahead["ski.speed"], { v: 90, by: [] }), "but soon, so that whoever was passed is news again when they come back");
+  t.served = () => reply({ "ski.speed": { r: 2, v: 90, by: [["X", 95, 1]] } });
+  const real = Date.now;
+  document.hidden = true;
+  listeners.visibilitychange();
+  Date.now = () => real() + 2 * 3600_000;
+  document.hidden = false;
+  listeners.visibilitychange();
+  Date.now = real;
+  await t.play(2);
+  ok(t.toasts[0] === "X beat you on Top speed on skis.", "a page left open and come back to asks again");
+}
+{
+  const t = open(() => answer, { due: true });
+  await t.play(1);
+  delete t.chars.c1.ahead["ski.speed"];
+  t.scores.onPlaced("ski.speed");
+  t.news.told();
+  ok(!t.chars.c1.ahead["ski.speed"] && t.chars.c1.ahead["ski.slalom"], "an answer from before a better result is not remembered");
 }
 {
   const t = open(() => ({ error: "Not found", status: 404 }));
   await t.play(100);
-  ok(t.asked.length === 1 && !t.toasts.length && !t.scores.holdBack(), "an older server is asked once");
+  ok(t.asked.length === 1 && !t.toasts.length, "an older server is asked once");
   const down = open(() => null, { online: false });
   await down.play(20);
-  ok(!down.asked.length && !down.scores.holdBack(), "offline nothing is asked and results are not held for long");
+  ok(!down.asked.length, "offline nothing is asked");
   down.online = true;
+  await down.play(20);
+  ok(down.asked.length === 1, "a server that does not answer is given time");
   await down.play(200);
-  ok(down.asked.length === 3 && !down.toasts.length, "a server that does not answer is asked three times");
+  ok(down.asked.length === 3 && !down.toasts.length, "and is asked three times");
+}
+
+{
+  location.search = "?debug&scoretest";
+  location.hostname = "localhost";
+  const seen = { "ski.jump": { a: 1 }, "ski.speed": { a: 1 } };
+  const told = [];
+  const o = {
+    net: { client: { isOnline: true, room: "r" }, id: { nick: "Me" }, remotes: { serverDate: () => Date.now() } },
+    toast() {},
+    char: () => ({ id: "c1", name: "Me" }),
+  };
+  const s = new M.Scores(o);
+  const c = s.store.of("c1");
+  Object.assign(c.seen, seen);
+  c.ahead["ski.speed"] = { v: 1, by: ["X"] };
+  c.ahead["ski.jump"] = { v: 1, by: ["X"] };
+  s.onPlaced = (key) => told.push(key);
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      res: [
+        { b: "ski.speed", ok: true, r: { a: 2 }, up: ["d", "a"], took: {} },
+        { b: "ski.jump", ok: true, r: { a: 2 }, up: ["d"], took: {} },
+      ],
+    }),
+  });
+  s.report("ski.speed", 90);
+  s.report("ski.jump", 20);
+  await s.flush();
+  ok(
+    same(told, ["ski.speed"]) && !c.ahead["ski.speed"] && c.ahead["ski.jump"],
+    "an all-time best makes the game look anew at who is ahead, another result does not",
+  );
+  Object.assign(c.seen, { "ski.jump": { a: 1 }, "ski.speed": { a: 1 } });
+  s.awayNews = () => [{ board: "ski.jump", text: "X beat you" }];
+  const me = { top: { a: ["X", 50] }, me: { a: [2, 20] } };
+  const lines = s.news({ boards: { "ski.jump": me, "ski.speed": me } });
+  ok(lines.length === 2 && lines[0] === "X beat you" && /Top speed/.test(lines[1]), "the phone puts it first and says it once");
+}
+
+{
+  const b = { key: `ghost:${PISTE}`, piste: PISTE, run: "run2" };
+  const board = { key: "ski.speed", def: { how: "Fast." } };
+  const did = [];
+  let list = [b, board];
+  const root = [];
+  document.head = { append() {} };
+  document.createElement = () => anything({ innerHTML: "", replaceChildren() {} });
+  const m = mountFeature(
+    M.today,
+    { time: 600, player: { x: 0, z: 0, mode: "walk" } },
+    {
+      own: { hud: { root: { append: (el) => root.push(el) } }, ui: { overlayOpen: () => false } },
+      handles: {
+        beaten: { list: () => list, line: () => ({ nick: "P2", title: "T", value: "1", mine: "2" }), told: () => did.push("told") },
+        ghost: { courses: [{ id: PISTE, pts: [[50, 60]] }], race: async (piste, run) => (did.push(`race ${piste} ${run}`), true) },
+        guide: { isMarked: () => false, setWaypoint: (e, p) => did.push(`mark ${e.id} ${p.x} ${p.z}`), taxi() {} },
+        quests: { nearestGiver: () => null, sections: [] },
+        events: { rules: { around: () => [], plan: () => [] } },
+        phone: { openAt: (app, item) => did.push(`open ${app} ${item}`) },
+      },
+    },
+  );
+  const [card] = root;
+  const press = (a, id) => card.onclick({ target: { closest: () => ({ dataset: { a, id } }) } });
+  m.handle.show(false);
+  ok(/P2 beat you/.test(card.innerHTML) && /1 more on your phone/.test(card.innerHTML) && did.join() === "told", "the card says it, and that it has");
+  press("map", b.key);
+  ok(same(did.slice(1), [`race ${PISTE} run2`, `mark ${b.key} 50 60`]), "its button marks the top and picks their ghost");
+  list = [board];
+  m.handle.show(false);
+  press("board", "ski.speed");
+  ok(did.at(-1) === "open scores ski.speed|a", "a board opens at its all-time table");
 }
 
 console.log(bad ? `${bad} FAILED` : "all passed");

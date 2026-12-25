@@ -58,8 +58,8 @@ export class Scores {
     nick: () => this.o.net.id.nick,
     uploads: this.uploads,
   };
-  /** scores wait while the player's old places are being asked for: a new result would move them */
-  holdBack: () => boolean = () => false;
+  /** the player has done better on a board or piste, and the server has taken it */
+  onPlaced: (key: string) => void = () => {};
   /** what was beaten while the player was away, until the phone has shown it */
   awayNews: () => { board?: string; text: string }[] = () => [];
   readonly log: string[] = [];
@@ -92,12 +92,13 @@ export class Scores {
     reportScore(board, value, detail);
   }
 
-  /** The player's new place on another table, so that only a worse one is news. */
-  notePlace(key: string, rank: number): void {
+  /** Who is ahead there has to be looked at anew. */
+  placed(key: string): void {
     const ch = this.o.char();
-    if (!ch || !(rank > 0)) return;
-    (this.store.of(ch.id).seen[key] ??= {}).a = rank;
+    if (!ch) return;
+    delete this.store.of(ch.id).ahead[key];
     this.store.touch(ch.id);
+    this.onPlaced(key);
   }
 
   private mine(): CharScores | null {
@@ -174,7 +175,7 @@ export class Scores {
     const now = this.now();
     const items = owedNow(this.store.of(ch.id), now);
     if (!items.length) return;
-    if (this.busy || !this.o.net.client.isOnline || this.holdBack()) {
+    if (this.busy || !this.o.net.client.isOnline) {
       this.flushT = 5;
       return;
     }
@@ -210,6 +211,7 @@ export class Scores {
       const seen = (c.seen[def.id] ??= {});
       const was = seen.a;
       if (res.r?.a) seen.a = res.r.a;
+      if (res.up?.includes("a")) this.placed(def.id);
       if (res.r?.w && day.w === today.w) (seen.w = res.r.w), (seen.wk = day.w);
       // news worth telling: a #1 (the widest period; today's only if it was taken from somebody), or a better top-10 all-time rank
       const p = (["a", "w", "d"] as Period[]).find((x) => res.took && x in res.took && day[x] === today[x] && (x !== "d" || res.took[x]));
@@ -278,7 +280,7 @@ export class Scores {
     const c = this.store.of(ch.id);
     const wk = periodsAt(this.now()).w;
     const away = this.awayNews();
-    const out = away.map((n) => n.text);
+    const out: string[] = [];
     for (const def of BOARDS) {
       const b = s.boards[def.id];
       if (!b) continue;
@@ -302,7 +304,7 @@ export class Scores {
       }
     }
     this.store.touch(ch.id);
-    return out.slice(0, 4);
+    return [...away.map((n) => n.text), ...out.slice(0, 4)];
   }
 
   private onPush(m: unknown[]): void {

@@ -3,8 +3,9 @@ import { defineFeature } from "../features/context";
 import { fmtTime } from "../ghost/model";
 import { notify } from "../ui/notif";
 import { allTimeOf } from "./app";
-import { type Beaten, findBeaten, markTold } from "./beaten";
+import { type Beaten, findBeaten } from "./beaten";
 import { better, fmtScore, type BeatenReply } from "./proto";
+import type { Ahead } from "./store";
 
 declare module "../features/context" {
   interface Handles {
@@ -28,9 +29,10 @@ export interface BeatenNews {
 
 const ASK_AGAIN_S = 30;
 const TRIES = 3;
-const HOLD_S = 15;
 const LOOK_S = 0.5;
-const PHONE_LINES = 4;
+const PLACED_S = 10;
+const PHONE_LINES = 8;
+const AWAY_MS = 3_600_000;
 
 export default defineFeature("beaten", {
   after: ["net", "scores", "ghost", "today", "notifier"],
@@ -42,13 +44,19 @@ export default defineFeature("beaten", {
     const { link, store } = scores;
 
     let char = "";
+    // who was ahead when the player left: results of this visit must not change what is compared
+    let last: Record<string, Ahead> = {};
+    let next: Record<string, Ahead> = {};
+    // where the player has done better in this visit: the answer to `ask` may be from before that
+    const moved = new Set<string>();
     let found: Beaten[] = [];
     let news = false;
     let onPhone = false;
     let asking = false;
     let tries = 0;
     let waitS = 0;
-    let playedS = 0;
+    let placedS = 0;
+    let placeDue = false;
     let lookS = 0;
     let answered = false;
 
@@ -76,39 +84,70 @@ export default defineFeature("beaten", {
 
     const list = (): readonly Beaten[] => found.filter((b) => !retaken(b));
 
-    const told = (): void => {
-      if (!news) return;
-      news = false;
-      onPhone = true;
-      markTold(store.of(char).seen, found);
+    const remember = (keys: Iterable<string>): void => {
+      const { ahead } = store.of(char);
+      for (const key of keys) if (!moved.has(key)) ahead[key] = next[key];
       store.touch(char);
     };
 
-    const ask = async (): Promise<void> => {
+    const told = (): void => {
+      if (!news) return;
+      news = false;
+      remember(found.map((b) => b.key));
+    };
+
+    const start = (id: string): void => {
+      char = id;
+      last = id ? { ...store.of(id).ahead } : {};
+      next = {};
+      moved.clear();
+      found = [];
+      news = onPhone = answered = placeDue = false;
+      tries = waitS = placedS = 0;
+    };
+
+    const fetchAhead = async (): Promise<BeatenReply | null> => {
       const who = char;
       asking = true;
-      tries++;
       const r = await link.call<BeatenReply>("GET", "/beaten", undefined, { c: who });
       asking = false;
-      if (who !== char) return;
-      if (!r?.boards || !r.pistes) {
-        // a server from before this answers 404, and will go on doing so
-        if (r?.status === 404) answered = true;
-        else waitS = ASK_AGAIN_S;
-        return;
-      }
+      if (who !== char) return null;
+      if (r?.boards && r.pistes) return r;
+      // a server from before this answers 404, and will go on doing so
+      if (r?.status === 404) answered = true;
+      else if (r && tries >= TRIES) console.warn("[scores] who beat the player:", r.status, r.error);
+      return null;
+    };
+
+    const ask = async (): Promise<void> => {
+      tries++;
+      waitS = ASK_AGAIN_S;
+      const r = await fetchAhead();
+      if (!r) return;
       answered = true;
-      const { seen } = store.of(who);
       const own = link.nick();
-      const { tell, quiet } = findBeaten(r, seen, {
+      const { tell, ahead } = findBeaten(r, last, {
         skip: (nick) => nick === own || net.mutes.hasName(nick),
         retaken,
         hasPiste: (piste) => !!courseOf(piste),
       });
-      for (const [key, rank] of quiet) (seen[key] ??= {}).a = rank;
-      store.touch(who);
+      next = ahead;
       found = tell;
-      news = tell.length > 0;
+      news = onPhone = tell.length > 0;
+      const waiting = new Set(tell.map((b) => b.key));
+      remember(Object.keys(ahead).filter((key) => !waiting.has(key)));
+    };
+
+    /** After a better result, those still ahead are not news later, and those now behind may be again. */
+    const askPlace = async (): Promise<void> => {
+      placeDue = false;
+      const r = await fetchAhead();
+      // a still better result came meanwhile, and asks again
+      if (!r || placedS > 0 || placeDue) return;
+      moved.clear();
+      const { ahead } = store.of(char);
+      for (const [key, a] of Object.entries(findBeaten(r, {}, { skip: () => true, retaken, hasPiste: () => false }).ahead)) ahead[key] ??= a;
+      store.touch(char);
     };
 
     const tellPhone = (): void => {
@@ -118,36 +157,51 @@ export default defineFeature("beaten", {
       const [first] = open;
       const { nick, title } = line(first);
       const text = `${nick} beat you on ${title}${open.length > 1 ? `, and ${open.length - 1} more` : ""}`;
-      if (!notify({ app: "scores", key: "scores.away", text, item: open.length === 1 && first.def ? allTimeOf(first.def.id) : undefined }))
-        ctx.toast(`${text}.`, "info");
+      const item = open.length === 1 && first.def ? allTimeOf(first.def.id) : undefined;
+      if (!notify({ app: "scores", key: "scores.away", text, item })) ctx.toast(`${text}.`, "info");
     };
 
-    scores.holdBack = () => scores.uploads && !answered && tries < 2 && playedS < HOLD_S;
+    scores.onPlaced = (key) => {
+      moved.add(key);
+      placedS = PLACED_S;
+    };
     scores.awayNews = () => {
-      const open = onPhone ? list().slice(0, PHONE_LINES) : [];
+      if (!onPhone) return [];
       onPhone = false;
-      return open.map((b) => {
+      const open = list();
+      told();
+      const lines = open.slice(0, PHONE_LINES).map((b): { board?: string; text: string } => {
         const l = line(b);
         return { board: b.def?.id, text: `${l.nick} beat you on ${l.title}: ${l.value}, yours ${l.mine}.` };
       });
+      if (open.length > PHONE_LINES) lines.push({ text: `And ${open.length - PHONE_LINES} more.` });
+      return lines;
     };
+
+    // a phone keeps the page for days: coming back to it is a return too
+    let hiddenAt = 0;
+    const onHidden = (): void => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > AWAY_MS) start(char);
+    };
+    document.addEventListener("visibilitychange", onHidden);
+    ctx.onDispose(() => document.removeEventListener("visibilitychange", onHidden));
 
     ctx.onFrame("afterNpcs", (f) => {
       if (!f.active || !scores.uploads || (lookS += f.dt) < LOOK_S) return;
       const dt = lookS;
       lookS = 0;
       const id = link.char()?.id ?? "";
-      if (id !== char) {
-        char = id;
-        found = [];
-        news = onPhone = answered = false;
-        tries = waitS = playedS = 0;
-      }
+      if (id !== char) start(id);
       if (!char) return;
-      playedS += dt;
       waitS -= dt;
-      if (!answered && !asking && tries < TRIES && waitS <= 0 && link.online()) void ask();
-      if (news && !today.due() && !inAirport(f.state)) tellPhone();
+      if (placedS > 0 && (placedS -= dt) <= 0) placeDue = true;
+      if (!asking && link.online()) {
+        if (!answered && tries < TRIES) {
+          if (waitS <= 0) void ask();
+        } else if (placeDue) void askPlace();
+      }
+      if (news && !today.due() && !inAirport(f.state) && !ctx.ui.overlayOpen()) tellPhone();
     });
 
     const handle: BeatenNews = { list, line, told };

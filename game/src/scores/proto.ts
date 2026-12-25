@@ -80,13 +80,13 @@ export interface SummaryReply {
   boards: Record<string, { top: Partial<Record<Period, [string, number]>>; me: Partial<Record<Period, [number, number]>> }>;
 }
 
-/** The player's all-time place on a table and best result, and the last few who have done better since, newest first. */
+/** The player's all-time place on a table and best result, and those ahead, the nearest first; `newer` when they did it after the player's own. */
 export interface BeatenOf {
   r: number;
   v: number;
-  by: [nick: string, value: number, run?: string][];
+  by: [nick: string, value: number, newer: 0 | 1, run?: string][];
 }
-export const BEATEN_BY = 3;
+export const BEATEN_BY = 30;
 
 export interface BeatenReply {
   boards: Record<string, BeatenOf>;

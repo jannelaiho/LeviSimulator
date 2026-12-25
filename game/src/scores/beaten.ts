@@ -1,17 +1,15 @@
 import type { BoardDef } from "./boards";
 import { boardOf } from "./boards";
 import type { BeatenOf, BeatenReply } from "./proto";
-import type { CharScores } from "./store";
+import type { Ahead } from "./store";
 
-export type Seen = CharScores["seen"];
+type By = BeatenOf["by"][number];
 
 export interface Beaten {
-  /** where the last known place is kept, in `seen` */
+  /** the board's id, or `pisteKey` */
   key: string;
   def?: BoardDef;
   piste?: string;
-  /** the last place the player was told, if any */
-  was?: number;
   rank: number;
   nick: string;
   value: number;
@@ -28,36 +26,35 @@ export interface BeatenHost {
   hasPiste: (piste: string) => boolean;
 }
 
-function closest(o: BeatenOf, newer: number, skip: BeatenHost["skip"]): BeatenOf["by"][number] | null {
-  let best: BeatenOf["by"][number] | null = null;
-  for (const b of o.by.slice(0, newer)) if (!skip(b[0]) && (!best || Math.abs(b[1] - o.v) < Math.abs(best[1] - o.v))) best = b;
-  return best;
+/**
+ * Who has passed the player. The server only knows when each made their best, so somebody who was ahead already and did
+ * better still is told apart by the names kept from last time; without those, a newer result has to do.
+ */
+function passed(o: BeatenOf, last: Ahead | undefined): By[] {
+  if (!last) return o.by.filter((b) => b[2]);
+  const known = new Set(last.by);
+  return o.by.filter((b) => !known.has(b[0]) && (b[2] || last.v !== o.v));
 }
 
-/** Sorts the server's answer into what to tell, the most painful first, and places to remember without a word. */
-export function findBeaten(r: BeatenReply, seen: Seen, h: BeatenHost): { tell: Beaten[]; quiet: [key: string, rank: number][] } {
+const now = (o: BeatenOf): Ahead => ({ v: o.v, by: o.by.map((b) => b[0]) });
+
+/** What to tell, the most painful first, and who is ahead on each table now. */
+export function findBeaten(r: BeatenReply, last: Record<string, Ahead>, h: BeatenHost): { tell: Beaten[]; ahead: Record<string, Ahead> } {
   const tell: Beaten[] = [];
-  const quiet: [string, number][] = [];
+  const ahead: Record<string, Ahead> = {};
   const look = (key: string, o: BeatenOf, what: Pick<Beaten, "def" | "piste">, may: boolean): void => {
-    const was = seen[key]?.a;
-    const by = may ? closest(o, was ? Math.max(0, o.r - was) : o.by.length, h.skip) : null;
-    const b = by && { key, ...what, was, rank: o.r, nick: by[0], value: by[1], mine: o.v, run: by[2] };
+    ahead[key] = now(o);
+    // the nearest comes first: the one easiest to catch
+    const by = may ? passed(o, last[key]).find((b) => !h.skip(b[0])) : undefined;
+    const b = by && { key, ...what, rank: o.r, nick: by[0], value: by[1], mine: o.v, run: by[3] };
     if (b && !h.retaken(b)) tell.push(b);
-    else quiet.push([key, o.r]);
   };
   for (const [id, o] of Object.entries(r.boards)) {
     const def = boardOf(id);
     if (def) look(id, o, { def }, !def.quiet);
   }
   for (const [piste, o] of Object.entries(r.pistes)) look(pisteKey(piste), o, { piste }, h.hasPiste(piste));
-  tell.sort((a, b) => Number(b.was === 1) - Number(a.was === 1) || Number(!!b.piste) - Number(!!a.piste) || a.rank - b.rank);
-  return { tell, quiet };
-}
-
-/** Remembers the places just told, except where the player has moved since they were asked for. */
-export function markTold(seen: Seen, told: readonly Beaten[]): void {
-  for (const b of told) {
-    const at = (seen[b.key] ??= {});
-    if (at.a === b.was) at.a = b.rank;
-  }
+  const wasFirst = (b: Beaten): number => Number(last[b.key]?.by.length === 0);
+  tell.sort((a, b) => wasFirst(b) - wasFirst(a) || Number(!!b.piste) - Number(!!a.piste) || a.rank - b.rank);
+  return { tell, ahead };
 }

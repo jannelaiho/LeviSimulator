@@ -180,14 +180,28 @@ export class BendyPoles {
     free.lean = free.speed = 0;
     pole.mesh.getMatrixAt(pole.index, free.rest);
     free.plate = pole.plate?.(pole.index) ?? null;
-    free.plate?.mesh.getMatrixAt(free.plate.index, free.plateRest);
+    if (!free.plate) return free;
+    const other = this.sharing(free);
+    if (other) free.plateRest.copy(other.plateRest);
+    else free.plate.mesh.getMatrixAt(free.plate.index, free.plateRest);
     return free;
+  }
+
+  /** The bent pole that holds the same plate as `s`. */
+  private sharing(s: Slot): Slot | null {
+    for (let i = 0; i < SLOTS; i++) {
+      const o = this.slots[i];
+      if (o !== s && o.pole && o.plate && o.plate.mesh === s.plate!.mesh && o.plate.index === s.plate!.index) return o;
+    }
+    return null;
   }
 
   private draw(s: Slot): void {
     turn.makeRotationAxis(axis.set(s.dz, 0, -s.dx), s.lean);
     write(s.pole!, s.rest);
-    if (s.plate) write(s.plate, s.plateRest);
+    if (!s.plate) return;
+    const other = this.sharing(s);
+    if (!other || Math.abs(s.lean) >= Math.abs(other.lean)) write(s.plate, s.plateRest);
   }
 }
 

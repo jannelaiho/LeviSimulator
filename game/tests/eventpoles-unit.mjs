@@ -60,6 +60,15 @@ frame(10, 0);
 ok(Math.abs(leans(props.poles, 0) - lying) < 0.01, "it lies as it was while the game is paused");
 for (let i = 0; i < 300; i++) frame(10);
 ok(leans(props.poles, 0) < 0.01 && leans(props.flags, 0) < 0.01, "and rises again");
+ski(10);
+for (let i = 0; i < 4; i++) frame(10);
+ski(11);
+let above = 0;
+for (let i = 0; i < 300; i++) {
+  frame(10);
+  above = Math.max(above, leans(props.flags, 0) - Math.max(leans(props.poles, 0), leans(props.poles, 1)));
+}
+ok(above < 0.01 && leans(props.flags, 0) < 0.01, "a flag never lies flatter than its poles when both are clipped");
 
 frame(40);
 ski(10);

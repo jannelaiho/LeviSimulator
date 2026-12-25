@@ -16,7 +16,7 @@ export const newNameBox = (): NameBox => ({ x: 0, y: 0, halfW: 0, halfH: 0, rank
 const PLATE_TOP = 10 / 64;
 export const PLATE_ROWS = 44 / 64;
 
-const NAME_MAX_OF_DIST = 0.09;
+const NAME_MAX_OF_DIST = 0.075;
 
 /** The height in metres of a name sprite `dist` from the camera. Close by it shrinks with the distance, so on the screen it has a largest size. */
 export const nameHeight = (dist: number, least: number, perM: number, most: number): number =>

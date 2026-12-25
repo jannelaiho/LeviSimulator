@@ -1447,7 +1447,8 @@ export class InteriorSystem {
     for (const a of b.anims) a({ t, lampT: t * pace, dt, beat, bar, songBar, gig });
     if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440));
     const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1;
-    lampFrame(b.lights, t, dt, beat, bar, house, pace);
+    const still = e.lay.music === "arena" && !gig;
+    lampFrame(b.lights, t, dt, still ? CALM_PULSE : beat, bar, house, still ? 0 : pace);
     this.swingDoors(dt, b, e.lay);
     this.inSauna = inSaunaRoom(e.lay, fp.x, fp.z);
     this.updateSteam(dt);

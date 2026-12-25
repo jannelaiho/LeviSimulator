@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { touchesSolid } from "../world/standingRoom";
 import type { SimState, Command } from "../sim";
 import { inTheWay, type WayWorld } from "../world/wayFree";
 import { registerAction } from "../player/actions";
@@ -227,7 +228,7 @@ export class BuiltForts {
       z = p.z - Math.cos(p.yaw) * FIRST_AHEAD;
     for (let c = 0; c < FORT_COLS; c++) {
       slotPose(x, z, p.yaw, c, _pose);
-      if (!this.spotFree(_pose[0], _pose[1])) return false;
+      if (!this.spotFree(_pose[0], _pose[1]) || touchesSolid(this.o.world, _pose[0], _pose[1], BLOCK_R)) return false;
     }
     return true;
   }

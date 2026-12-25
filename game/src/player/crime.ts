@@ -38,6 +38,7 @@ import { ThrowArc, faceThrow } from "./throwArc";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Avatar } from "./avatar";
 import type { StrikeHooks, StrikeInfo } from "./brawl";
+import { DrivewayHeap } from "./drivewayHeap";
 import { crimeSpots, type CrimeSpots, type Spot, type WeaponSpot } from "./crimeSpots";
 import { BIN_UP_M, MoneyPopups, WeaponView, restAt, weaponModel } from "./weaponView";
 import { THROW_AIM, placeThrown } from "./throwProps";
@@ -173,7 +174,7 @@ export class CrimeGlue implements StrikeHooks {
   private readonly lifting = new Lifting();
   private putting: { id: number; w: WeaponId; reached: Reached } | null = null;
   private litterObjs = new Map<string, THREE.Object3D>();
-  private driveObjs = new Map<string, { root: THREE.Group; pile: THREE.Mesh }>();
+  private driveObjs = new Map<string, DrivewayHeap>();
   private buskObjs = new Map<string, THREE.Object3D>();
   private progress = new Map<string, number>();
   private robbed = new WeakSet<Body>();
@@ -1370,34 +1371,11 @@ export class CrimeGlue implements StrikeHooks {
       let o = this.driveObjs.get(d.key);
       const show = near(d.x, d.z) && !spawnTaken(s, d.key);
       if (!o && show) {
-        const root = new THREE.Group();
-        root.position.set(d.x, w.heightAt(d.x, d.z), d.z);
-        root.rotation.y = d.yaw;
-        const stake = new THREE.CylinderGeometry(0.025, 0.025, 1.1, 5);
-        const sm = new THREE.MeshLambertMaterial({ color: "#ff6a00", emissive: "#5a2000" });
-        for (const [x, z] of [
-          [-1.8, -1.8],
-          [1.8, -1.8],
-          [-1.8, 1.8],
-          [1.8, 1.8],
-        ]) {
-          const st = new THREE.Mesh(stake, sm);
-          st.position.set(x, 0.55, z);
-          root.add(st);
-        }
-        fuse(root);
-        const pile = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#f2f6fb" }));
-        pile.scale.set(1.7, 0.5, 1.7);
-        root.add(pile);
-        o = { root, pile };
+        o = new DrivewayHeap(d.x, w.heightAt(d.x, d.z), d.z, d.yaw);
         this.driveObjs.set(d.key, o);
-        this.group.add(root);
+        this.group.add(o.root);
       }
-      if (o) {
-        o.root.visible = show;
-        const left = 1 - (this.progress.get(d.key) ?? 0);
-        o.pile.scale.set(1.7 * (0.5 + 0.5 * left), 0.5 * left + 0.02, 1.7 * (0.5 + 0.5 * left));
-      }
+      o?.show(show, 1 - (this.progress.get(d.key) ?? 0), p);
     }
     for (const b of this.spots.busk) {
       if (this.buskObjs.has(b.key) || !near(b.x, b.z)) continue;

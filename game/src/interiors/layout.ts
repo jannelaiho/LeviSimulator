@@ -5,9 +5,12 @@ const H_PI = PI / 2;
 /** Short enough that a lamp over the bar hangs clear of the name behind it, in metres. */
 const BAR_CORD = 0.35;
 const PUB_SHADE = "#2c5a40";
+/** The widest boughs of a spruce, as a share of its height. */
+const SPRUCE_REACH = 0.22;
 import { faceCounters } from "./counterFaces";
 import { arena } from "./arena";
 import { giveElbowRoom } from "./elbowRoom";
+import { chairsOf, OFF_CHAIR_M, standFurniture } from "./furniture";
 import { dressVenue } from "./venueLook";
 import { ADMIRE, BENCH_BUILDER } from "./knots";
 import { venueStyle } from "../sim/venueStyle";
@@ -42,6 +45,7 @@ export function makeLayout(inp: LayoutInput): InteriorLayout {
   faceCounters(lay);
   giveElbowRoom(lay);
   dressVenue(lay);
+  standFurniture(lay);
   return lay;
 }
 
@@ -194,7 +198,7 @@ function barCounter(c: BarCtx): void {
   l.point("bar", (cx0 + cx1) / 2, cz + 0.85, Math.max(1.6, L_ / 2), "Order at the bar");
   l.spot((cx0 + cx1) / 2 - 0.8, -D / 2 + 1.15, PI, "staff", 0, "bartender", { outfit: "staff" });
   l.spot(cx0 + 1.2, -D / 2 + 1.15, PI, "staff", 0.55, "bartender", { outfit: "staff" });
-  l.spot(cx1 + 0.6, cz + 0.3, H_PI + 0.4, "drink", 0.3, pub ? "local" : "skier", { outfit: pub ? "local" : "ski" });
+  l.spot(cx1 + 0.7, cz + 0.3, H_PI + 0.4, "drink", 0.3, pub ? "local" : "skier", { outfit: pub ? "local" : "ski" });
   l.spot(cx1 + 0.9, cz + 1.2, PI * 0.8, "talk", 0.45, "skier", { outfit: "ski" });
 }
 
@@ -462,7 +466,7 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
   l.spot((cx0 + cx1) / 2, -D / 2 + 1.1, PI, "staff", 0, cafe ? "barista" : "waiter", { outfit: "staff" });
   l.spot(cx0 + 0.6, cz + 1.0, 0, "phone", 0.6, "hungry skier", { outfit: "ski" });
 
-  const rows = cafe ? [D / 2 - 2.0, -0.2] : [D / 2 - 2.0, 0.2];
+  const rows = cafe ? (D < 9 ? [D / 2 - 1.6, -0.2] : [D / 2 - 2.0, -0.2]) : [D / 2 - 2.0, 0.2];
   if (!cafe) {
     for (const z of rows) {
       const bx = -W / 2 + 0.75;
@@ -594,7 +598,7 @@ function fastfood(inp: LayoutInput, r: Rand, seed: number, W: number, D: number,
     l.solid((lx0 + lx1) / 2, D / 2 - 0.3, lx1 - lx0, 0.45);
     const ns = Math.max(1, Math.floor((lx1 - lx0) / 0.8));
     for (let i = 0; i < ns; i++) {
-      const sx = lx0 + 0.4 + i * ((lx1 - lx0 - 0.8) / Math.max(1, ns - 1));
+      const sx = lx0 + 0.7 + i * ((lx1 - lx0 - 1.1) / Math.max(1, ns - 1));
       l.prop("stool", sx, D / 2 - 0.85, { c: main });
       l.seatNpc(sx, D / 2 - 0.85, PI, STOOL_Y, "stool", 0.25 + r.next() * 0.7, "patron");
     }
@@ -825,12 +829,16 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.prop("iceHole", hx, hz, { w: 2.2, d: 1.6 });
   l.solid(hx, hz, 1.9, 1.3);
   l.point("avanto", hx + 1.5, hz, 1.4, "Dip into the avanto (ice hole)");
-  l.prop("fence", (ox0 + ox1) / 2, 0, { w: ox1 - ox0, d: oz1 - oz0 });
+  l.prop("fence", (ox0 + ox1) / 2, (oz0 + oz1) / 2, { w: ox1 - ox0, d: oz1 - oz0 });
   l.prop("lantern", hx + 1.3, hz - 1.0, {});
   l.prop("lantern", -W / 2 - 3.0, -0.4, {});
+  /** The boughs of a tall one reach further out than it was asked to stand. */
+  const spruce = (x: number, edge: number, out: number, h: number): void => {
+    l.prop("spruce", x, edge + Math.sign(out) * Math.max(Math.abs(out), h * SPRUCE_REACH + 0.3), { h });
+  };
   for (let i = 0; i < 7; i++) l.prop("birch", ox0 - 0.8 - r.range(0, 4), oz0 + r.range(0, oz1 - oz0), { h: r.range(5, 9) });
-  for (let i = 0; i < 6; i++) l.prop("spruce", ox0 + r.range(0, ox1 - ox0 - 3), oz0 - 1 - r.range(0, 3), { h: r.range(5, 11) });
-  for (let i = 0; i < 4; i++) l.prop("spruce", ox0 + r.range(0, ox1 - ox0 - 2), oz1 + 1 + r.range(0, 3), { h: r.range(5, 10) });
+  for (let i = 0; i < 6; i++) spruce(ox0 + r.range(0, ox1 - ox0 - 3), oz0, -1 - r.range(0, 3), r.range(5, 11));
+  for (let i = 0; i < 4; i++) spruce(ox0 + r.range(0, ox1 - ox0 - 2), oz1, 1 + r.range(0, 3), r.range(5, 10));
   l.prop("stars", (ox0 + ox1) / 2, 0, {});
   l.spot(hx + 0.6, hz - 1.3, PI * 0.2, "steam", 0.2, "steaming Finn", { outfit: "towel" });
   l.spot(hx - 0.5, hz + 1.3, PI * 0.9, "steam", 0.6, "steaming Finn", { outfit: "towel" });
@@ -1023,11 +1031,23 @@ export function makeCollider(lay: InteriorLayout): Collider {
   }
   const solids = lay.solids;
   const plats = lay.platforms;
+  const chairs = chairsOf(lay);
   return {
     walk,
     exitZones,
     collide(pos, r) {
       let hit = false;
+      for (const c of chairs) {
+        const dx = pos.x - c.x,
+          dz = pos.z - c.z,
+          d2 = dx * dx + dz * dz,
+          room = r + c.r;
+        if (d2 >= room * room || d2 < OFF_CHAIR_M * OFF_CHAIR_M) continue;
+        const d = Math.sqrt(d2);
+        pos.x = c.x + (dx / d) * room;
+        pos.z = c.z + (dz / d) * room;
+        hit = true;
+      }
       for (const b of solids) {
         const cx = Math.max(b.x0, Math.min(pos.x, b.x1));
         const cz = Math.max(b.z0, Math.min(pos.z, b.z1));

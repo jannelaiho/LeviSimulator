@@ -25,6 +25,7 @@ import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SONG_TIP } from "../sim/party";
 import { SIPS } from "../sim/carry";
+import { CameraRoom } from "./cameraRoom";
 import { type CameraRig, overHead, pastHead } from "../player/cameraRig";
 import { Settle } from "../player/settle";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
@@ -92,6 +93,10 @@ type ITarget =
   | { kind: "npc"; label: string; say: (r: () => number) => string; x: number; z: number; aim: number }
   | { kind: "stand" };
 
+const CAMERA_STEP_M = 0.28;
+const CAMERA_NEAREST_M = 0.35;
+/** It comes closer at once and goes back slowly, or it pumps in a full room. */
+const CAMERA_BACK_RATE = 6;
 interface Entry {
   lay: InteriorLayout;
   col: Collider;
@@ -479,6 +484,7 @@ export class InteriorSystem {
     const nb = this.ensureBuilt(id);
     if (!e || !nb) return;
     nb.root.visible = true;
+    this.camRoom = new CameraRoom(e.lay, nb);
     this.fight.reset(e.lay, e.col);
   }
 
@@ -662,6 +668,7 @@ export class InteriorSystem {
     this.fog.color.set(e.lay.background);
     this.fog.near = 500;
     this.fog.far = 1000;
+    this.camRoom = new CameraRoom(e.lay, b);
     this.life.setLayout(e.lay);
     this.syncPlayers(s, e.lay);
     this.life.setHour(hourOfDay(s));
@@ -791,7 +798,7 @@ export class InteriorSystem {
         return;
       }
       if (st.type !== "bed" && d < 3) freeNear = true;
-      if (order && d > 0.45) return; // …unless you're standing right at the stool
+      if (order && d > 0.6) return; // …unless you're standing right at the stool
       if (d > r) return;
       const sc = (d / r) * 0.5 * (st.pull ?? 1) * fac(st.x, st.z);
       if (sc < bs) {
@@ -1463,6 +1470,8 @@ export class InteriorSystem {
       if (!this.fightErr) console.error("[barfight]", err);
       this.fightErr = true;
     }
+    if (!seat && !this.settle.active) this.life.passBy(fp.x, fp.z);
+    for (const rp of this.remotePoses.values()) if (rp.tag.visible) this.life.passBy(rp.x, rp.z);
     const steps = this.danceClock.tick(songBar, dt, (live && audio.musicBpm()) || SILENT_BPM, live ? handsUp(songBar) : 0);
     this.life.update(t, beat, steps, this.danceClock.up);
     const p = s.player;
@@ -1564,6 +1573,21 @@ export class InteriorSystem {
     return this.fp.y + (seat.type === "bed" ? 0.6 : 0.85);
   }
 
+  private camRoom: CameraRoom | null = null;
+
+  private cameraIn(e: Entry, x: number, y: number, z: number): boolean {
+    return y > e.col.ceilingAt(x, z) - 0.2 || !!this.camRoom?.taken(x, y, z) || this.life.inGuest(x, y, z);
+  }
+
+  /** Whether the camera would be in something at `d` metres from the player. */
+  private cameraTaken(e: Entry, d: number, sx: number, sy: number, sz: number, ceil: number): boolean {
+    const x = this.camTgt.x + sx * d,
+      z = this.camTgt.z + sz * d;
+    return this.cameraIn(e, x, Math.max(overHead(this.camTgt.y, sy, d, ceil), e.col.floorAt(x, z) + 0.35), z);
+  }
+
+  private camDist = 0;
+
   private placeCamera(dt: number, rig: CameraRig, camera: THREE.PerspectiveCamera, e: Entry, eyeY: number, intox: number, time: number): void {
     const fp = this.fp;
     const tgt = this.camTgt.set(fp.x, eyeY, fp.z);
@@ -1574,17 +1598,31 @@ export class InteriorSystem {
       sz = Math.cos(rig.yaw) * Math.cos(pitch),
       sy = Math.sin(pitch);
     if (sy > 0.01 && Number.isFinite(ceil)) dist = Math.min(dist, Math.max(0.6, (ceil - 0.25 - eyeY) / sy));
+    const full = dist;
     let past = 0;
     for (let i = 1; i <= 12; i++) {
       const d = (dist * i) / 12;
       const x = tgt.x + sx * d,
         z = tgt.z + sz * d;
       if (!e.col.open(x, z, 0.16)) {
-        dist = Math.max(0.35, d - dist / 12);
-        past = pastHead(dist) * Math.cos(pitch);
+        dist = Math.max(CAMERA_NEAREST_M, d - dist / 12);
         break;
       }
     }
+    if (this.camRoom) dist = this.camRoom.sightTo(tgt.x, tgt.y, tgt.z, sx, sy, sz, dist);
+    let clear = false;
+    for (let i = 0, d = dist; !clear && i < 14 && d >= CAMERA_NEAREST_M; i++, d -= CAMERA_STEP_M) {
+      clear = !this.cameraTaken(e, d, sx, sy, sz, ceil);
+      if (clear) dist = d;
+    }
+    if (!clear) dist = Math.min(dist, CAMERA_NEAREST_M);
+    if (!this.snapCam && dist > this.camDist) {
+      let d = this.camDist + (dist - this.camDist) * (1 - Math.exp(-CAMERA_BACK_RATE * dt));
+      while (d < dist && this.cameraTaken(e, d, sx, sy, sz, ceil)) d += 0.1;
+      dist = Math.min(d, dist);
+    }
+    this.camDist = dist;
+    if (dist < full) past = pastHead(dist) * Math.cos(pitch);
     let cx = tgt.x + sx * dist,
       cy = overHead(tgt.y, sy, dist, ceil),
       cz = tgt.z + sz * dist;
@@ -1602,7 +1640,7 @@ export class InteriorSystem {
       this.camPast = past;
       this.snapCam = false;
     } else {
-      const k = 1 - Math.exp(-14 * dt);
+      const k = 1 - Math.exp(-(this.camPos.distanceTo(tgt) > Math.max(dist, 1) + 0.1 ? 30 : 14) * dt);
       this.camPos.x += (cx - this.camPos.x) * k;
       this.camPos.y += (cy - this.camPos.y) * k;
       this.camPos.z += (cz - this.camPos.z) * k;

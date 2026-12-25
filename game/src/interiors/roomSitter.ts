@@ -49,7 +49,7 @@ export class RoomSitter {
     if (!settle.active && !seated) return false;
     const k = settle.active ? settle.k : 1;
     const floor = settle.active ? col.floorAt(c.x, c.z) : 0;
-    const forward = sitForward(this.seat?.type) * k;
+    const forward = sitForward(this.seat) * k;
     at.x -= Math.sin(at.yaw) * forward;
     at.z -= Math.cos(at.yaw) * forward;
     at.y = floor * (1 - k) + this.seatY * k;

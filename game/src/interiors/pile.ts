@@ -62,6 +62,10 @@ export class Pile {
     this.indices += index.length;
   }
 
+  get length(): number {
+    return this.indices;
+  }
+
   /** Everything added so far as one mesh, or null when that is nothing. */
   geometry(): THREE.BufferGeometry | null {
     const n = this.corners;

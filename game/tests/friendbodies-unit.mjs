@@ -1023,6 +1023,7 @@ for (const [what, state, half, front] of [
     const drawn = [];
     let hop = 0;
     let ownHop = 0;
+    let least = Infinity;
     let last = null;
     for (;;) {
       const before = s.player.y;
@@ -1031,6 +1032,7 @@ for (const [what, state, half, front] of [
       if (mode !== "lift") break;
       if (own.length) ownHop = Math.max(ownHop, Math.abs(y - before));
       own.push({ x, y, z });
+      if (liftS > 20) least = Math.min(least, y - world.heightAt(x, z));
       lift.begin(dt);
       let at;
       for (let n = 1; n <= 9; n++) at = lift.place(n, kind, { x, y, z, yaw }, dt, world.heightAt);
@@ -1039,6 +1041,10 @@ for (const [what, state, half, front] of [
       const ahead = -(at.x - x) * Math.sin(yaw) - (at.z - z) * Math.cos(yaw);
       if (liftS > 30) drawn.push({ ahead, x: at.x, y: at.y, z: at.z, i: own.length });
     }
+    ok(
+      ownHop < 0.09 && least > 0.54,
+      `up ${name ?? id} my own seat comes over the deck without being lifted (${least.toFixed(2)} m over it, ${ownHop.toFixed(2)} m a frame at most)`,
+    );
     let off = 0;
     for (const d of drawn) {
       let near = Infinity;

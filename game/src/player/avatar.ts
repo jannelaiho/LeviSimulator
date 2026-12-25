@@ -5,7 +5,7 @@ import { gunNeedsBothArms, gunPose, throwPose, type GunId } from "../combat/weap
 import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
-import { CharacterBatch, newPose, type HandPose, type Pose, type RestPose } from "../npc/rig";
+import { CharacterBatch, newPose, type HandPose, type Pose } from "../npc/rig";
 import {
   buttPose,
   crashPose,
@@ -48,7 +48,8 @@ import { downGetUp } from "../sim/fall";
 import { jumpLevel } from "../sim/jumpCharge";
 import { buskPose, peePose } from "./emotes";
 import { benchPose, cabinRidePose } from "./sit";
-import { NUM_KEYS, REST_KEYS, ROOT_KEYS, STEP_KEYS } from "./poseKeys";
+import { ROOT_KEYS } from "./poseKeys";
+import { easeBody } from "../npc/mixPose";
 import { ridePose, towPose } from "./ridePose";
 import type { VehicleKind } from "../sim/driveTypes";
 import { climbPoseLocal } from "./climbPose";
@@ -311,11 +312,7 @@ export class Avatar {
     const cur = this.pose;
     const tgt = t;
     const a = snap && !this.climbing?.moving ? 1 : 1 - Math.exp(-rate * dt);
-    for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
-    for (const key of STEP_KEYS) cur[key] = tgt[key];
-    const free = cur as RestPose;
-    const freeTarget = tgt as RestPose;
-    for (const key of REST_KEYS) free[key] = (free[key] ?? 0) + ((freeTarget[key] ?? 0) - (free[key] ?? 0)) * a;
+    easeBody(cur, tgt, a);
     if (fallen) for (const key of ROOT_KEYS) cur[key] = tgt[key];
     swapFooting(cur, tgt);
     this.pose.skis = t.skis;

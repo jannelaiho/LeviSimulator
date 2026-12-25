@@ -1,12 +1,13 @@
 import { derbyFromWire, JK, joinKindOf } from "../bus/wire";
 import { ServerWall } from "../daily/clock";
 import { CLOCKS_AGREE_MS } from "./client";
-import { NUM_KEYS, REST_KEYS, ROOT_KEYS, STEP_KEYS } from "../player/poseKeys";
+import { ROOT_KEYS } from "../player/poseKeys";
+import { easeBody } from "../npc/mixPose";
 import * as THREE from "three";
 import { VEHICLE_SPECS } from "../sim/vehicleBase";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
-import { CharacterBatch, newPose, type HandPose, type RestPose, type Look, type Pose } from "../npc/rig";
+import { CharacterBatch, newPose, type HandPose, type Look, type Pose } from "../npc/rig";
 import type { GateIn } from "../hands/timing";
 import {
   BOARD_SKID_EDGE,
@@ -1327,8 +1328,7 @@ export class RemotePlayer {
     const tph = tp as HandPose;
     const cur = this.pose;
     const a = fr.snap ? 1 : 1 - Math.exp(-fr.rate * fr.dt);
-    for (const key of NUM_KEYS) cur[key] += (tp[key] - cur[key]) * a;
-    for (const key of STEP_KEYS) cur[key] = tp[key];
+    easeBody(cur, tp, a);
     if (fr.fallen) for (const key of ROOT_KEYS) cur[key] = tp[key];
     swapFooting(cur, tp);
     this.pose.skis = tp.skis;
@@ -1341,9 +1341,6 @@ export class RemotePlayer {
     this.pose.cup = tp.cup;
     this.pose.expr = tp.expr;
     this.pose.xc = tp.xc;
-    const rest = this.pose as RestPose,
-      restTarget = tp as RestPose;
-    for (const key of REST_KEYS) rest[key] = (rest[key] ?? 0) + ((restTarget[key] ?? 0) - (rest[key] ?? 0)) * a;
     const ph = this.pose as HandPose;
     ph.held = tph.held;
     ph.heldL = tph.heldL;

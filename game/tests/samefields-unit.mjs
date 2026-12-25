@@ -1,3 +1,4 @@
+import { setFlagsFromString } from "node:v8";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { readVillage } from "./helpers/village.mjs";
 import { bundleWorld } from "./helpers/world.mjs";
@@ -5,6 +6,8 @@ import { bundleWorld } from "./helpers/world.mjs";
 // A field that some of a crowd get later than others makes them different kinds of object to the browser. Past four kinds
 // every number read from them is a new object, in every frame. So all fields are there from the start.
 installBrowserStubs();
+setFlagsFromString("--allow-natives-syntax");
+const sameKind = new Function("a", "b", "return %HaveSameMap(a, b)");
 const M = await bundleWorld(`
 export { Pedestrians } from "./src/npc/pedestrians.ts";
 export { Skiers } from "./src/npc/skiers.ts";
@@ -23,6 +26,10 @@ const crowds = {
   cars: [new M.Vehicles(world, 1), (s) => [...s.list, ...s.groomers]],
 };
 const fieldsOf = Object.fromEntries(Object.entries(crowds).map(([name, [system, all]]) => [name, Object.keys(all(system)[0])]));
+
+// never moved, so they stay the kind they began as
+const untouched = { walkers: "blank", skiers: "blank", reindeer: "blank", cars: "blankV" };
+for (const [name, make] of Object.entries(untouched)) untouched[name] = crowds[name][0][make]();
 
 const DT = 1 / 20;
 const [x, z] = world.stats.square;
@@ -52,6 +59,7 @@ for (let t = 0; t < 20; t += DT) {
 }
 
 const atHappenings = new M.Actors();
+const newcomer = atHappenings.make("newcomer", "street", "tourist");
 const people = ["walk", "cheer", "torch", "sit"].map((act, i) => {
   const a = atHappenings.get(act, "street", "tourist");
   a.watched = true;
@@ -71,9 +79,11 @@ for (let i = 0; i < 40; i++) {
   atHappenings.draw(draw);
 }
 const sameFields = new Set([...fieldsOfPeople, ...people.map((a) => Object.keys(a).join())]).size === 1;
+const sameKindOfPeople = people.every((a) => sameKind(a, newcomer));
 const wentAway = people.every((a) => a.leaving > 0);
 console.log(`${sameFields && wentAway ? "PASS" : "FAIL"} people of happenings: all with the fields they began with, also when they leave`);
-if (!sameFields || !wentAway) failures++;
+console.log(`${sameKindOfPeople ? "PASS" : "FAIL"} people of happenings: still the kind of object they began as`);
+if (!sameFields || !wentAway || !sameKindOfPeople) failures++;
 
 for (const [name, [system, all]] of Object.entries(crowds)) {
   const list = all(system);
@@ -83,6 +93,10 @@ for (const [name, [system, all]] of Object.entries(crowds)) {
   console.log(
     `${good ? "PASS" : "FAIL"} ${name}: ${out} of ${list.length} out, ${late.length ? `and got later: ${late.join(", ")}` : "all with the fields they began with"}`,
   );
-  if (!good) failures++;
+  const changed = list.filter((b) => b.active && !sameKind(b, untouched[name])).length;
+  console.log(
+    `${changed ? "FAIL" : "PASS"} ${name}: ${changed ? `${changed} became another kind of object: a field that began whole got decimals` : "still the kind of object they began as"}`,
+  );
+  if (!good || changed) failures++;
 }
 process.exit(failures ? 1 : 0);

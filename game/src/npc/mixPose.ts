@@ -1,4 +1,4 @@
-import type { BlendPose, Pose } from "./rig";
+import type { AnimatedPose, BlendPose, Pose } from "./rig";
 
 /** Moves every number of `a` the share `w` of the way to `b`. Written out field by field for the same reason as `copyPose`. */
 export function mixPose(a: Pose, b: Readonly<Pose>, w: number): Pose {
@@ -60,4 +60,17 @@ export function mixPose(a: Pose, b: Readonly<Pose>, w: number): Pose {
   if (to.rest !== undefined && from.rest !== undefined) to.rest += (from.rest - to.rest) * w;
   if (to.restArms !== undefined && from.restArms !== undefined) to.restArms += (from.restArms - to.restArms) * w;
   return a;
+}
+
+/** Eases a player's drawn body the share `w` of the way to `target`; where a foot is in its step goes over as it is, and a cigarette is left alone. */
+export function easeBody(body: Pose, target: Readonly<Pose>, w: number): void {
+  const drawn: AnimatedPose = body;
+  const { cig, cigPuff } = drawn;
+  mixPose(body, target, w);
+  drawn.cig = cig;
+  drawn.cigPuff = cigPuff;
+  body.swingL = target.swingL;
+  body.swingR = target.swingR;
+  body.plantL = target.plantL;
+  body.plantR = target.plantR;
 }

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import { seatedPose } from "./anim";
-import { type AllFields, lodFor, spawnHidden, unseenR, type Body, type Ctx } from "./common";
+import { type AllFields, withDecimals, lodFor, spawnHidden, unseenR, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { Vehicles, type TrafficCar } from "./vehicles";
@@ -180,8 +180,12 @@ export class Reindeer {
     this.net = new RoadNet(world.features.roads, ["main", "street", "track", "service"]);
     this.batch = new BeastBatch("reindeer", MAX_DEER, "reindeer-herd");
     this.group.add(this.batch.group);
-    for (let i = 0; i < MAX_DEER; i++)
-      this.deer.push({
+    for (let i = 0; i < MAX_DEER; i++) this.deer.push(this.blank());
+  }
+
+  private blank(): Deer {
+    return withDecimals(
+      {
         active: false,
         x: 0,
         y: 0,
@@ -230,7 +234,9 @@ export class Reindeer {
         holdTalk: undefined,
         react: undefined,
         adopt: undefined,
-      } satisfies AllFields<Deer>);
+      } satisfies AllFields<Deer>,
+      ["herd"],
+    );
   }
 
   get activeCount(): number {

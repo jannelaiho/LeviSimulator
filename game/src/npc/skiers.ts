@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { World } from "../types";
+import type { Pt, World } from "../types";
 import type { Brawl } from "./fight";
 import { BOARD_STANCE_YAW, boardUnderArm, boardPose, crashPose, idlePose, skiPose, skisOnShoulder, stridePhase, walkPose } from "./anim";
 import { riseAcross } from "./skiFeet";
@@ -18,6 +18,7 @@ import { bendyPoles } from "../world/bendyPoles";
 import { liftTowers } from "../world/lifts";
 import { wx, wxCrowd } from "../weather/runtime";
 import { dist2 } from "../sim/dist";
+import type { SkiCourse } from "./skiCourse";
 
 export interface SkierHit {
   b: Body;
@@ -93,6 +94,16 @@ const RACE_BODY_M = 0.35;
 const RACE_HEAR_M = 60;
 const PISTE_MU = 0.035;
 
+const COURSE_SEEN_M = 32;
+const COURSE_ROOM_M = 2;
+const PAST_AMP_M = 2.5;
+const PAST_BASE = 4;
+const PAST_GLIDE = 0.5;
+const OFF_COURSE_M = 3;
+const EDGE_M = 0.05;
+const WALK_TRIES = 8;
+const WALK_LEGS = 4;
+
 interface Run {
   id: string;
   pts: Float32Array;
@@ -102,6 +113,23 @@ interface Run {
   cx: number;
   cz: number;
   rad: number;
+}
+
+function resample(points: readonly Pt[]): number[] {
+  const raw: number[] = [];
+  let carry = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, az] = points[i - 1];
+    const [bx, bz] = points[i];
+    const L = dist2(bx - ax, bz - az);
+    if (L < 1e-3) continue;
+    for (let s = carry; s < L; s += STEP) raw.push(ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L);
+    carry = STEP - ((L - carry) % STEP);
+    if (carry >= STEP) carry -= STEP;
+  }
+  const last = points[points.length - 1];
+  raw.push(last[0], last[1]);
+  return raw;
 }
 
 interface Skier extends Body, WallMem {
@@ -195,6 +223,9 @@ export function victimPose(pose: Pose, time: number): void {
 export class Skiers {
   suppress: ((x: number, z: number) => boolean) | null = null;
   private runs: Run[] = [];
+  /** the runs, then the ways past the courses */
+  private lines: Run[] = [];
+  private readonly courses: { course: SkiCourse; left: number; right: number }[] = [];
   private skiers: Skier[] = [];
   private rng: Rng;
   private pose = newPose();
@@ -214,19 +245,7 @@ export class Skiers {
     const f = world.features;
     for (const p of f.pistes) {
       if (p.type !== "downhill" || p.area || p.points.length < 2) continue;
-      const raw: number[] = [];
-      let carry = 0;
-      for (let i = 1; i < p.points.length; i++) {
-        const [ax, az] = p.points[i - 1];
-        const [bx, bz] = p.points[i];
-        const L = dist2(bx - ax, bz - az);
-        if (L < 1e-3) continue;
-        for (let s = carry; s < L; s += STEP) raw.push(ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L);
-        carry = STEP - ((L - carry) % STEP);
-        if (carry >= STEP) carry -= STEP;
-      }
-      const last = p.points[p.points.length - 1];
-      raw.push(last[0], last[1]);
+      const raw = resample(p.points);
       const n = raw.length / 2;
       if (n < 6) continue;
       const h0 = world.heightAt(raw[0], raw[1]);
@@ -276,6 +295,7 @@ export class Skiers {
         A.next.push(b, bj);
       }
     }
+    this.lines = [...this.runs];
     for (let i = 0; i < MAX_SKIERS; i++) {
       const sk = this.blank();
       sk.stepAcc = ((i * 0.381966) % 1) * 0.1;
@@ -303,6 +323,107 @@ export class Skiers {
   get runLines(): Run[] {
     return this.runs;
   }
+
+  addCourse(course: SkiCourse): void {
+    const past = ({ pts: points, rejoins }: SkiCourse["left"]): number => {
+      const raw = resample(points);
+      const n = raw.length / 2;
+      const next = rejoins ? this.runFrom(raw[raw.length - 2], raw[raw.length - 1]) : [];
+      return this.lines.push({ id: "", pts: new Float32Array(raw), n, diff: "easy", next, cx: 0, cz: 0, rad: 0 }) - 1;
+    };
+    const left = past(course.left);
+    this.courses.push({ course, left, right: course.right ? past(course.right) : left });
+  }
+
+  private runFrom(x: number, z: number): number[] {
+    let best = ADOPT_R,
+      next: number[] = [];
+    this.runs.forEach((run, i) => {
+      for (let j = 0; j < run.n - 6; j++) {
+        const d = dist2(run.pts[j * 2] - x, run.pts[j * 2 + 1] - z);
+        if (d >= best) continue;
+        best = d;
+        next = [i, j];
+      }
+    });
+    return next;
+  }
+
+  private closedAt(x: number, z: number, room = 0): SkiCourse | null {
+    for (const { course } of this.courses) if (course.closed && course.inside(x, z, room)) return course;
+    return null;
+  }
+
+  private barred(ax: number, az: number, bx: number, bz: number): boolean {
+    for (const { course } of this.courses) if (course.closed && course.crosses(ax, az, bx, bz)) return true;
+    return false;
+  }
+
+  /** a skier on a closed course, or about to come onto it, takes the way past it */
+  private turnPast(sk: Skier): void {
+    if (sk.run >= this.runs.length) return;
+    for (const c of this.courses) {
+      if (!c.course.closed || !this.comesOnto(sk, c.course)) continue;
+      const lead = sk.leader?.run;
+      c.course.near(sk.x, sk.z);
+      this.takeWay(sk, lead === c.left || lead === c.right ? lead : c.course.side < 0 ? c.left : c.right);
+      return;
+    }
+  }
+
+  private comesOnto(sk: Skier, course: SkiCourse): boolean {
+    if (course.inside(sk.x, sk.z, COURSE_ROOM_M)) return true;
+    const run = this.runs[sk.run];
+    const end = Math.min(sk.s + COURSE_SEEN_M, (run.n - 1) * STEP);
+    for (let s = sk.s; s <= end; s += STEP) {
+      this.at(run, s, pt);
+      if (course.inside(pt[0], pt[1], COURSE_ROOM_M)) return true;
+    }
+    return false;
+  }
+
+  private takeWay(sk: Skier, line: number): void {
+    const way = this.lines[line];
+    let best = Infinity;
+    for (let s = 0; s < (way.n - 1) * STEP; s++) {
+      this.at(way, s, pt);
+      const d = dist2(pt[0] - sk.x, pt[1] - sk.z);
+      if (d >= best) continue;
+      best = d;
+      sk.s = s;
+    }
+    sk.run = line;
+    sk.amp = Math.min(sk.amp, PAST_AMP_M);
+    sk.base = clamp(sk.base, -PAST_BASE, PAST_BASE);
+    sk.av = 0;
+    sk.restT = 0;
+    this.at(way, sk.s, pt);
+    const lat = sk.base * 0.4 + sk.amp * Math.sin(sk.phase);
+    sk.jx = sk.x - (pt[0] - pt[3] * lat);
+    sk.jz = sk.z - (pt[1] + pt[2] * lat);
+  }
+
+  /** puts a skier who was beside a closed course back at its edge; true when that was needed */
+  private stayBeside(sk: Skier): boolean {
+    const course = this.closedAt(sk.x, sk.z);
+    if (!course) return false;
+    const over = course.half - course.d + EDGE_M;
+    sk.x += course.ox * over;
+    sk.z += course.oz * over;
+    sk.y = this.world.heightAt(sk.x, sk.z);
+    return true;
+  }
+
+  private walkOffCourse(sk: Skier, course: SkiCourse): void {
+    const far = course.half - course.d + OFF_COURSE_M;
+    sk.out = 3;
+    sk.dest = 0;
+    sk.legs = WALK_LEGS;
+    sk.outT = Math.max(sk.outT, 10);
+    sk.gx = sk.x + course.ox * far;
+    sk.gz = sk.z + course.oz * far;
+  }
+
   get queueCount(): number {
     let n = 0;
     for (const q of this.queues.values()) n += q.length;
@@ -449,7 +570,7 @@ export class Skiers {
       const s = r.next() * (run.n - 2) * STEP * (initial ? 1 : 0.4);
       this.at(run, s, pt);
       const d = dist2(pt[0] - c.px, pt[1] - c.pz);
-      if (this.suppress?.(pt[0], pt[1])) continue;
+      if (this.suppress?.(pt[0], pt[1]) || this.closedAt(pt[0], pt[1], COURSE_ROOM_M)) continue;
       if (d > SPAWN_R || (!initial && (d < 120 || !spawnHidden(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760, 120)))) continue;
       let hot = 0;
       for (let h = 0; h < this.hot.length; h += 2) hot = Math.max(hot, Math.exp(-dist2(pt[0] - this.hot[h], pt[1] - this.hot[h + 1]) / 380));
@@ -567,7 +688,7 @@ export class Skiers {
       this.stepRacer(sk, sk.racer, c, tierDt(sk, dPl, dt, 0.1), dPl);
       return false;
     }
-    const atEnd = !sk.leader && sk.s >= (this.runs[sk.run].n - 1) * STEP - 0.05 && !this.runs[sk.run].next.length;
+    const atEnd = !sk.leader && sk.s >= (this.lines[sk.run].n - 1) * STEP - 0.05 && !this.lines[sk.run].next.length;
     const ceded = !sk.leader && !sk.fight && !!this.suppress?.(sk.x, sk.z);
     if (dPl > DESPAWN_R || ((ceded || atEnd || sk.out > 0 || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
       this.kill(sk, c);
@@ -582,7 +703,9 @@ export class Skiers {
       this.runOut(sk, c, dt);
       return false;
     }
-    const run = this.runs[sk.run];
+    const wasOn = !!this.closedAt(sk.x, sk.z);
+    this.turnPast(sk);
+    const run = this.lines[sk.run];
     this.followLeader(sk, run);
     this.pace(sk, run, dt);
     sk.s += sk.v * dt;
@@ -600,10 +723,11 @@ export class Skiers {
     if (sk.s >= (run.n - 1) * STEP - 0.01) {
       if (run.next.length && !sk.leader) {
         const k = this.rng.int(run.next.length / 2) * 2;
+        const drags = sk.run < this.runs.length;
         sk.run = run.next[k];
         sk.s = run.next[k + 1] * STEP;
         for (const f of this.skiers)
-          if (f.active && f.leader === sk) {
+          if (drags && f.active && f.leader === sk) {
             f.run = sk.run;
             f.s = Math.max(0, sk.s - f.lag);
           }
@@ -617,6 +741,7 @@ export class Skiers {
       }
     }
     this.followTrack(sk, c, dt);
+    if (!wasOn) this.stayBeside(sk);
     return false;
   }
 
@@ -872,7 +997,7 @@ export class Skiers {
   }
 
   private followTrack(sk: Skier, c: Ctx, dt: number): void {
-    const R = this.runs[sk.run];
+    const R = this.lines[sk.run];
     this.at(R, sk.s, pt);
     const nx = -pt[3],
       nz = pt[2];
@@ -886,7 +1011,8 @@ export class Skiers {
       sk.jx += ox;
       sk.jz += oz;
     }
-    const ek = Math.exp(-2.5 * dt);
+    let ek = Math.exp(-2.5 * dt);
+    if (sk.run >= this.runs.length) ek = Math.max(ek, 1 - (PAST_GLIDE * sk.v * dt) / (dist2(sk.jx, sk.jz) || 1));
     sk.jx *= ek;
     sk.jz *= ek;
     if (Math.abs(sk.jx) + Math.abs(sk.jz) < 0.01) sk.jx = sk.jz = 0;
@@ -1234,7 +1360,7 @@ export class Skiers {
         sa = Math.sin(ang);
       const gx = ex + (dx * ca - dz * sa) * dist,
         gz = ez + (dz * ca + dx * sa) * dist;
-      if (this.walls.blocked(gx, gz, 0.9) >= 0) continue;
+      if (this.walls.blocked(gx, gz, 0.9) >= 0 || this.barred(sk.x, sk.z, gx, gz)) continue;
       let near = Infinity;
       for (const o of this.skiers) if (o.active && o !== sk && o.out > 0) near = Math.min(near, dist2(o.gx - gx, o.gz - gz), dist2(o.x - gx, o.z - gz));
       for (const q of this.queues.values()) for (const m of q) near = Math.min(near, dist2(m.x - gx, m.z - gz) + 0.4);
@@ -1267,6 +1393,8 @@ export class Skiers {
     this.roX = 0;
     this.roZ = 0;
     this.roLean = 0;
+    const on = sk.racer ? null : this.closedAt(sk.x, sk.z);
+    if (on && sk.out > 1) this.walkOffCourse(sk, on);
     const yaw0 = sk.yaw;
     if (sk.out === 1) this.brakeToStop(sk, c, dt);
     else if (sk.out === 2 || sk.out === 4) this.waitAtStop(sk, dt);
@@ -1285,6 +1413,11 @@ export class Skiers {
     }
     const wall = slideMove(this.walls, sk, mx + px, mz + pz, 0.4, sk.out === 3 ? sk : null, dt);
     if (wall && sk.out === 1) sk.v = Math.max(0, sk.v - 8 * dt);
+    if (!on && !sk.racer && this.stayBeside(sk)) {
+      sk.gx = sk.x;
+      sk.gz = sk.z;
+      if (sk.out === 3) this.pickWalk(sk);
+    }
     if (sk.out === 1 && pl > 0.3) {
       sk.gx += px;
       sk.gz += pz;
@@ -1380,7 +1513,7 @@ export class Skiers {
         this.kill(sk, c);
         return true;
       }
-      if (sk.dest === 0 && sk.outT > 0 && sk.legs < 4) {
+      if (sk.dest === 0 && sk.outT > 0 && sk.legs < WALK_LEGS) {
         sk.legs++;
         const m = dist2(sk.gx - sk.wx, sk.gz - sk.wz) || 1;
         const ux = (sk.gx - sk.wx) / m,
@@ -1393,6 +1526,7 @@ export class Skiers {
         sk.gx = sk.x + (ux * ca - uz * sa) * 45;
         sk.gz = sk.z + (uz * ca + ux * sa) * 45;
         sk.outT = 60;
+        if (!sk.racer && this.barred(sk.x, sk.z, sk.gx, sk.gz)) this.pickWalk(sk);
         return true;
       }
       sk.out = 4;
@@ -1536,7 +1670,7 @@ export class Skiers {
       back += waiting * 1.3;
       const gx = bx - ux * back,
         gz = bz - uz * back;
-      if (waiting < 6 && this.walls.blocked(gx, gz, 0.5) < 0) {
+      if (waiting < 6 && this.walls.blocked(gx, gz, 0.5) < 0 && !this.barred(sk.x, sk.z, gx, gz)) {
         sk.gx = gx;
         sk.gz = gz;
         sk.dest = 2;
@@ -1544,16 +1678,22 @@ export class Skiers {
       }
     }
     const v = roll < 0.8 ? w.venueNear(sk.x, sk.z, 120) : null;
-    if (v) {
+    if (v && !this.barred(sk.x, sk.z, v.door[0], v.door[1])) {
       sk.gx = v.door[0];
       sk.gz = v.door[1];
       sk.dest = 1;
       return;
     }
-    const a = sk.yaw + r.range(-0.8, 0.8);
-    sk.gx = sk.x - Math.sin(a) * 45;
-    sk.gz = sk.z - Math.cos(a) * 45;
     sk.dest = 0;
+    for (let i = 0; i < WALK_TRIES; i++) {
+      const a = sk.yaw + r.range(-0.8, 0.8) * (1 + i / 2);
+      sk.gx = sk.x - Math.sin(a) * 45;
+      sk.gz = sk.z - Math.cos(a) * 45;
+      if (!this.barred(sk.x, sk.z, sk.gx, sk.gz)) return;
+    }
+    sk.gx = sk.x;
+    sk.gz = sk.z;
+    sk.legs = WALK_LEGS;
   }
 
   private kill(sk: Skier, c: Ctx): void {

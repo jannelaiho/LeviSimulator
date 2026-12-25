@@ -74,6 +74,9 @@ export class DetourPlanner {
   private readonly flags = new Uint8Array(MAX);
   /** What `free` met first: one that stands. */
   metStanding = false;
+  /** The middle of what `free` met first. */
+  metX = 0;
+  metZ = 0;
 
   constructor(
     private route: BusLineRoute,
@@ -189,6 +192,8 @@ export class DetourPlanner {
       const i = this.hit(d.off !== 0, d.off ? DRIVE_MARGIN : MARGIN, q - s);
       if (i < 0) continue;
       this.metStanding = !!(this.flags[i] & STANDS);
+      this.metX = this.x[i];
+      this.metZ = this.z[i];
       return Math.max(0, q - 1 - s);
     }
     return reach;

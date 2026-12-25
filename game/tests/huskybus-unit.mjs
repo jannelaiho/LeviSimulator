@@ -148,8 +148,16 @@ ok(loose.idle === 0, `and between its turns is in the middle of the road again w
   run(31, 45);
   ok(lean.now === 0, "nor does a car");
   c.type = 2;
-  c.active = false;
+  const other = { ...c, x: 566, z: -1.5, yaw: ALONG };
+  only.push(other);
   run(46, 60);
+  ok(lean.now === 0, "between two buses that pass it at once it stays in the middle");
+  other.x = 700;
+  run(61, 75);
+  ok(lean.now === -M.LEAN_M, "it moves over again when only one is near");
+  only.pop();
+  c.active = false;
+  run(76, 95);
   ok(lean.now === 0, "nor does one that is not there");
 }
 

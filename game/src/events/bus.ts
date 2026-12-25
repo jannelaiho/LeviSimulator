@@ -152,7 +152,22 @@ export class TourBus {
   readonly stats = { released: 0, arrived: 0, placed: 0, snaps: 0, hits: 0, honks: 0 };
 
   constructor(private o: TourBusOptions) {
-    this.prop = { active: false, type: 2, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, v: 0, r: 2.5, color: COACH, honkT: 0, fixed: true, box: this.box };
+    this.prop = {
+      active: false,
+      type: 2,
+      x: 0,
+      y: 0,
+      z: 0,
+      yaw: 0,
+      pitch: 0,
+      v: 0,
+      r: 2.5,
+      color: COACH,
+      honkT: 0,
+      fixed: true,
+      box: this.box,
+      heldBy: { x: 0, z: 0, for: 0 },
+    };
     o.npcs.traffic.props.push(this.prop);
   }
 
@@ -439,6 +454,10 @@ export class TourBus {
           want = 0;
         }
         const stopped = c.v < 0.3 && want < 0.3;
+        const held = prop.heldBy!;
+        held.for = stopped && c.blocker === "v" ? held.for + dt : 0;
+        held.x = c.bx ?? 0;
+        held.z = c.bz ?? 0;
         if (stopped && c.hold <= 0) {
           c.blockedT += dt;
           if (c.blockedT > 3 && prop.honkT <= 0) {

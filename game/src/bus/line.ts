@@ -102,8 +102,13 @@ const SEATS = 14;
 const SEAT_SNAP = 25;
 const GAP = 1;
 const LATE_M = 400;
+/** What is this near stops a coach that stands from pulling away. */
+const HELD_M = 6;
 const STUCK_S = 90;
 const NEAR_M = 250;
+/** It does not swing round anything while a runaway husky team is this near, unless it has waited long. */
+const TEAM_NEAR_M = 120;
+const TEAM_WAIT_S = 20;
 const MIN_JUMP_M = 100;
 const SHORT_GAP_S = 30;
 const COACH_LOOK_M = 80;
@@ -179,6 +184,7 @@ export class BusLine {
         honkT: 0,
         fixed: true,
         box: this.box,
+        heldBy: { x: 0, z: 0, for: 0 },
       };
       o.npcs.traffic.props.push(prop);
       this.coaches.push({
@@ -463,6 +469,7 @@ export class BusLine {
   private roadTaken(c: Coach, s: SimState, reach: number): boolean {
     const T = this.o.npcs.traffic,
       p = s.player;
+    if (c.blockedT < TEAM_WAIT_S && T.team && !T.team.empty && T.team.near(ahead.x, ahead.z, TEAM_NEAR_M) < Infinity) return true;
     for (const b of this.o.npcs.bodies as readonly RoadBody[]) if (T.carFoot(b) && this.meets(c, b.x, b.z, b.yaw, b.v ?? 0, reach)) return true;
     for (const q of this.coaches) if (q !== c && q.prop.active && this.meets(c, q.x, q.z, q.yaw, 1, reach)) return true;
     if (p.mode === "drive" && (this.meets(c, p.x, p.z, p.yaw, p.speed, reach) || this.overtakes(c, p.x, p.z, p.speed))) return true;
@@ -480,6 +487,10 @@ export class BusLine {
     if (c.detour.off && c.s - AXLE_R > c.detour.back + c.detour.rampOut) this.endDetour(c);
     const free = D.free(c.s, c.detour, LOOK_M);
     c.standing = D.metStanding ? free : Infinity;
+    const held = c.prop.heldBy!;
+    held.for = free < HELD_M && c.v < 0.3 && c.door < 0 ? held.for + el : 0;
+    held.x = D.metX;
+    held.z = D.metZ;
     c.planT -= el;
     if (!D.metStanding) return free;
     if (c.detour.off || free > rampFor(c.v) + c.v * 1.5 + ROOM_M) return free;

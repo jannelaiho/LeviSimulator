@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import { TOUCH } from "../ui/device";
 import { subtitles, type Sub } from "../ui/subtitles";
 
@@ -84,7 +85,7 @@ export class FilmFrame {
     const el = document.createElement("div");
     el.className = "cs";
     el.innerHTML = '<i class="cs-t"></i><i class="cs-b"></i><small></small>';
-    el.querySelector("small")!.textContent = TOUCH ? "Hold to skip" : "Hold any key to skip";
+    el.querySelector("small")!.textContent = TOUCH ? "Hold to skip" : keyText("Hold any key to skip");
     this.app.append(el);
     return el;
   }

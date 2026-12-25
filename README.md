@@ -24,7 +24,7 @@ characters, music and trouble are fictional.
   Race ghost runs, including your friends' ghosts.
 - **Your character follows you.** Cloud save backs the character up under a short recovery code, so you can
   continue on another device.
-- **Desktop and touch.** Play with a keyboard and mouse, a touchpad, or touch controls on phones and tablets
+- **Desktop and touch.** Play with a keyboard and mouse, a touchpad, a game controller, or touch controls on phones and tablets
   (reworked controls, wheel menus and a redesigned HUD and menus).
 
 Open the game menu in the game to see the controls (**H** on desktop).

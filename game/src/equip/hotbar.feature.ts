@@ -1,4 +1,4 @@
-import { keyLayout, keyText } from "../ui/keyLayout";
+import { keyLayout, keyText, withKeyLayout } from "../ui/keyLayout";
 import { defineFeature } from "../features/context";
 import { WEAPONS, type WeaponId } from "../combat/weapons";
 import { current } from "../player/actions";
@@ -52,6 +52,14 @@ export default defineFeature("equipHotbar", {
       nm = root.querySelector(".nm");
       ck = root.querySelector(".hk .c");
       cl = root.querySelector(".hk .cl");
+      const inventoryKey = root.querySelector("kbd")!;
+      const skisKey = root.querySelector(".c kbd")!;
+      ctx.onDispose(
+        withKeyLayout(() => {
+          inventoryKey.textContent = keyText("Tab");
+          skisKey.textContent = keyText("C");
+        }),
+      );
       ctx.onDispose(() => {
         root!.remove();
         style.remove();

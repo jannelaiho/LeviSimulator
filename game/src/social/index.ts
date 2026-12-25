@@ -431,6 +431,12 @@ export class SocialSystem {
     return this.context(s, true) ?? { act: "meet", ...this.here(s), need: 0 };
   }
 
+  /** an invitation or a suggestion waits for a yes or a no */
+  get asking(): "meet" | "other" | null {
+    if (!this.line || this.blocked) return null;
+    return this.line.kind === "meet" ? "meet" : "other";
+  }
+
   onKey(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     const l = this.line;
     if (!l || blocked || this.blocked || (code !== "KeyU" && code !== "KeyK" && !(code === "KeyB" && l.kind === "meet"))) return false;

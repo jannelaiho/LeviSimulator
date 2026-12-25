@@ -565,6 +565,17 @@ export class BigMap {
     this.move((v) => panBy(v, dx, dy), settleS);
   }
 
+  /** For a controller: picks the place in the middle of the map, and a second time marks the way to it. */
+  pickMiddle(): void {
+    const was = this.picked;
+    this.tap(this.view.w / 2, this.view.h / 2);
+    if (was && this.picked && was.x === this.picked.x && was.z === this.picked.z) this.wpBtn.click();
+  }
+
+  teleportPicked(): void {
+    if (this.picked && this.tpBtn.style.display !== "none" && !this.tpBtn.disabled) this.tpBtn.click();
+  }
+
   private step(f: number): void {
     this.zoomBy(f, this.view.w / 2, this.view.h / 2, STEP_S);
   }

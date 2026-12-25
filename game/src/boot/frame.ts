@@ -506,7 +506,7 @@ export class FrameLoop {
         state,
         piste,
         this.prompt.text(),
-        !controls.locked && !choice.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen && !host.maybe("gameMenu")?.isOpen,
+        !controls.locked && !controls.byPad && !choice.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen && !host.maybe("gameMenu")?.isOpen,
       );
       if (map.isOpen) map.setPlayer(p.x, p.z, p.yaw);
       touch?.update();

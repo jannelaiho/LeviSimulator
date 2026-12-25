@@ -1,6 +1,7 @@
 import { deed } from "../sim/deeds";
 import * as THREE from "three";
-import { hitsTallSolid } from "../world/tallSolids";
+import { hitsTallSolid, offTallSolids } from "../world/tallSolids";
+import { inTreeAt } from "../world/trunks";
 import { defineFeature, type AppContext, type FrameInfo, type Handles, type TickInfo } from "../features/context";
 import { remoteMount } from "../net/remotes";
 import { freezeInput } from "../player/freezeInput";
@@ -411,13 +412,16 @@ function createProbes(ctx: Ctx, heliPad: Handles["heli"], ground: Fly["ground"])
     heightAt: rest,
     edge: ctx.world.meta.size / 2 - EDGE_IN,
     blocked: (x, y, z) => {
-      if (y - ground(x, z) > CLEAR_ABOVE_M) return hitsTallSolid(x, y, z, BODY_R);
+      if (hitsTallSolid(x, y, z, BODY_R)) return true;
+      if (y - ground(x, z) > CLEAR_ABOVE_M) return false;
       _probe.set(x, y + 1.5, z);
-      return world.collide(_probe, BODY_R, y);
+      return world.collide(_probe, BODY_R, y) || inTreeAt(_probe, BODY_R, y, ground);
     },
     offWalls: (at, y, r) => {
       _probe.set(at.x, y, at.z);
-      const hit = ctx.world.collideBuildings(_probe, r, y);
+      const wall = ctx.world.collideBuildings(_probe, r, y);
+      const tree = inTreeAt(_probe, r, y, ground);
+      const hit = offTallSolids(_probe, y, r) || tree || wall;
       at.x = _probe.x;
       at.z = _probe.z;
       return hit;

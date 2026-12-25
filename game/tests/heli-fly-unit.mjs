@@ -6,7 +6,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export * from "./src/heli/proto.ts"; export { validQuest } from "./src/net/protocol.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, filmStart } from "./src/heli/flight.ts"; export { Euler, Matrix4, PerspectiveCamera, Vector3 } from "three"; export * from "./src/world/tallSolids.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export * from "./src/heli/proto.ts"; export { validQuest } from "./src/net/protocol.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, filmStart } from "./src/heli/flight.ts"; export { Euler, Matrix4, PerspectiveCamera, Vector3 } from "three"; export * from "./src/world/tallSolids.ts"; export { inTreeAt } from "./src/world/trunks.ts"; export { forestRegistry } from "./src/world/trees.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -53,6 +53,48 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   const g = Object.assign(m.newFlight(8, 104, 0, 0), { rpm: 1, landed: false });
   fly(g, STILL, beside, 2);
   check(g.x < 5 && g.x > 4, "hovering with the rotor in a wall, it slides clear");
+}
+
+{
+  // two houses with 8 m between them, north of z = -30: the body fits in, the rotor does not
+  const gap = {
+    ...flat(),
+    offWalls: (at, _y, r) => {
+      if (at.z - r > -30 || Math.abs(at.x) + r <= 4) return false;
+      at.x = Math.sign(at.x) * (4 - r);
+      return true;
+    },
+  };
+  const f = Object.assign(m.newFlight(0, 104, 0, 0), { rpm: 1, landed: false });
+  fly(f, { fwd: 1, turn: 0, lift: 0 }, gap, 6);
+  const corner = Math.hypot(4, f.z + 30);
+  check(corner > m.ROTOR_R - 0.2 && f.z < -20, `it stops before a gap narrower than its rotor (${(m.ROTOR_R - corner).toFixed(2)} m into the corners)`);
+  fly(f, { fwd: -1, turn: 0, lift: 0 }, gap, 4);
+  check(f.z > -20, "and backs away from it");
+  const inside = Object.assign(m.newFlight(0, 104, -50, 0), { rpm: 1, landed: false });
+  fly(inside, UP, gap, 3);
+  check(inside.y > 110, "one that is in the gap already still climbs out");
+}
+
+{
+  // a post that would fit between the big circles at the rotor's rim
+  const a = Math.PI / 8;
+  const post = [Math.cos(a) * 4.9, Math.sin(a) * 4.9];
+  const beside = {
+    ...flat(),
+    offWalls: (at, _y, r) => {
+      const dx = at.x - post[0],
+        dz = at.z - post[1],
+        d = Math.hypot(dx, dz);
+      if (d >= r) return false;
+      at.x = post[0] + (dx / d) * r;
+      at.z = post[1] + (dz / d) * r;
+      return true;
+    },
+  };
+  const f = Object.assign(m.newFlight(0, 104, 0, 0), { rpm: 1, landed: false });
+  fly(f, STILL, beside, 2);
+  check(Math.hypot(f.x - post[0], f.z - post[1]) > m.ROTOR_R - 0.15, "a corner cannot poke in between the circles that stand for the rotor");
 }
 
 {
@@ -286,6 +328,19 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(m.hitsTallSolid(10, 60, 20, 2.4), "a mast blocks the helicopter at 60 m");
   check(!m.hitsTallSolid(10, 105, 20, 2.4), "the helicopter clears the mast top");
   check(!m.hitsTallSolid(30, 60, 20, 2.4), "the helicopter passes beside a mast");
+  const rim = { x: 12, z: 20 };
+  check(m.offTallSolids(rim, 60, 1.3) && Math.abs(rim.x - 12.5) < 1e-9 && rim.z === 20, "a rotor in a mast is moved out of it");
+  check(!m.offTallSolids({ x: 12, z: 20 }, 105, 1.3), "over its top it is not");
+}
+
+{
+  const forest = m.forestRegistry.current;
+  m.forestRegistry.current = { eachTrunk: (x, z, r, fn) => Math.hypot(x, z) < r + 0.2 && fn(0, 0, 0.2, 10) };
+  const ground = () => 100;
+  const at = { x: 1, z: 0 };
+  check(m.inTreeAt(at, 2, 103, ground) && Math.abs(at.x - 2.2) < 1e-9, "a tree moves the helicopter aside");
+  check(!m.inTreeAt({ x: 1, z: 0 }, 2, 109.5, ground), "over the treetop it flies free");
+  m.forestRegistry.current = forest;
 }
 
 {

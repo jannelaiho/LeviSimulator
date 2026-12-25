@@ -19,6 +19,7 @@ import {
   watchErrors,
   checkNoErrors,
   teleport,
+  enterRoom,
   until,
   sleep,
   simWait,
@@ -245,14 +246,10 @@ try {
       K = L.events.P.karaoke;
     const v = K && L.world.features.venues.find((q) => q.id === K.id);
     if (!v) return null;
-    return { id: v.id, x: v.door[0] + 0.5, z: v.door[1] + 0.5 };
+    return v.id;
   });
   if (kv) {
-    await teleport(page, kv, { within: 3 });
-    await simWait(page, 0.3);
-    await page.evaluate((id) => window.__levi.interiors.requestEnter(id), kv.id);
-    await until(page, () => !!window.__levi.state.interior, null, 8000);
-    await sleep(500);
+    await enterRoom(page, kv);
   }
   const sing =
     kv &&

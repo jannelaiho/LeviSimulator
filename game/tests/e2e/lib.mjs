@@ -515,6 +515,13 @@ export async function teleport(page, { x, z, yaw }, { within = 1, timeout = 5000
   );
 }
 
+/** Teleports to the door of any room (a venue, a cabin, the meeting room) and goes in. Throws, saying why, when the player did not get in. */
+export async function enterRoom(page, id) {
+  const result = await page.evaluate((id) => window.__levi.setup.interior(id), id);
+  if (result !== true) throw new Error(`enterRoom ${id}: ${result}`);
+  await sleep(600);
+}
+
 /**
  * Presses E and returns the id of the action that ran, also when the prompt has faded. With `want`, waits for that
  * action to be the one E would run and throws, without pressing, naming the one offered instead.

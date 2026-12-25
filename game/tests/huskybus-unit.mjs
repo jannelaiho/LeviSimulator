@@ -36,11 +36,11 @@ const stops = f.busStops.flatMap((b) => {
 const line = M.buildLine(f.roads, stops);
 const planner = new M.DetourPlanner(line, [HALF_WIDTH, NOSE, TAIL], () => true);
 const onLine = M.noDetour();
-const coaches = Array.from({ length: COACHES }, () => ({ x: 0, z: 0, fx: 0, fz: 0, prop: { active: true } }));
+const coaches = Array.from({ length: COACHES }, () => ({ x: 0, z: 0, fx: 0, fz: 0, yaw: 0, prop: { active: true } }));
 const drive = (clock) =>
   coaches.forEach((c, i) => {
     const p = planner.pose(M.timetable(line, clock + (i * line.cycle) / COACHES).s, onLine);
-    Object.assign(c, { x: p.x, z: p.z, fx: p.fx, fz: p.fz });
+    Object.assign(c, { x: p.x, z: p.z, fx: p.fx, fz: p.fz, yaw: Math.atan2(-p.fx, -p.fz) });
   });
 const gap = (c, x, z) => {
   const dx = x - c.x,
@@ -51,46 +51,62 @@ const gap = (c, x, z) => {
 
 const at = [0, 0, 0, 0],
   mid = [0, 0, 0, 0];
-let met = 0,
-  nearest = Infinity,
-  nearestBefore = Infinity,
-  furthest = 0,
-  fastest = 0;
-for (let start = 0; start < line.cycle; start += STEP) {
+const seen = () => ({ met: 0, nearest: Infinity, nearestBefore: Infinity, furthest: 0, fastest: 0, idle: 0 });
+
+const pass = (start, from, len, distOf, r) => {
   const lean = new M.Lean();
   let was = null,
     meets = false;
-  for (let t = 0, dt = 0; t < LEN; t += dt) {
+  for (let t = 0, dt = 0; t < len; t += dt) {
     drive(start + t);
-    const dist = M.runDistance(t, LEN);
-    const now = lean.follow(road, stop, dist, coaches);
-    furthest = Math.max(furthest, Math.abs(now));
-    if (was) fastest = Math.max(fastest, Math.abs(now - was.now) - (dist - was.dist) * 0.05);
+    const dist = distOf(t);
+    const now = lean.follow(road, stop, dist, coaches, t);
+    if (was) r.fastest = Math.max(r.fastest, Math.abs(now - was.now) - Math.max((dist - was.dist) * 0.1, dt * 0.25));
     was = { now, dist };
+    r.furthest = Math.max(r.furthest, Math.abs(now));
     M.dogAtDist(road, stop, dist, 0, at, now);
-    const close = coaches.filter((c) => Math.hypot(c.x - at[0], c.z - at[1]) < 30);
-    dt = close.length ? NEAR_S : FAR_S;
-    if (!close.length) continue;
+    const far = Math.min(...coaches.map((c) => Math.hypot(c.x - at[0], c.z - at[1])));
+    dt = far < 30 ? NEAR_S : FAR_S;
+    if (far > 90 && Math.abs(now) > 0.01) r.idle += dt;
+    if (t < from || far >= 30) continue;
     // the team turns back in the mouth of the roundabout, where a bus sweeps the whole road (#3697)
     if (M.placeOf(road, stop, dist).s < stop - M.RUN_REACH + ROUNDABOUT_M) continue;
     for (let i = 0; i < M.TEAM_SIZE; i++) {
       M.dogAtDist(road, stop, dist, i, at, now);
       M.dogAtDist(road, stop, dist, i, mid);
-      for (const c of close) {
+      for (const c of coaches) {
         const g = gap(c, at[0], at[1]);
         if (g < 3) meets = true;
-        nearest = Math.min(nearest, g);
-        nearestBefore = Math.min(nearestBefore, gap(c, mid[0], mid[1]));
+        r.nearest = Math.min(r.nearest, g);
+        r.nearestBefore = Math.min(r.nearestBefore, gap(c, mid[0], mid[1]));
       }
     }
   }
-  if (meets) met++;
+  if (meets) r.met++;
+};
+
+const loose = seen();
+for (let start = 0; start < line.cycle; start += STEP) pass(start, 0, LEN, (t) => M.runDistance(t, LEN), loose);
+ok(loose.met > 20, `buses pass the team at many times of the timetable (${loose.met} runs)`);
+ok(loose.nearestBefore < 1.2, `in the middle of the road a dog would be in the bus's flank (${loose.nearestBefore.toFixed(2)} m)`);
+ok(loose.nearest >= ROOM, `no dog's middle comes nearer than ${ROOM} m to the middle line of a bus (${loose.nearest.toFixed(2)} m)`);
+ok(loose.furthest <= M.LEAN_MOST_M && M.LEAN_MOST_M < 1, "the team stays within a metre of where the version before shows it");
+ok(loose.fastest < 1e-9, "it moves over little by little");
+ok(loose.idle === 0, `and is in the middle of the road again when no bus is near (${loose.idle.toFixed(1)} s)`);
+
+{
+  const calmed = seen();
+  const stands = M.MUSHER_ARRIVE_SECS + M.MUSHER_GREET_SECS;
+  for (const at of [15, 50, 120])
+    for (let start = 0; start < line.cycle; start += STEP) {
+      const dist = M.runDistance(at, LEN);
+      pass(start, at, at + M.MUSHER_TOTAL_SECS, (t) => (t < at ? M.runDistance(t, LEN) : dist + M.driveAway(t - at - stands).dist), calmed);
+    }
+  ok(
+    calmed.met > 20 && calmed.nearest >= HALF_WIDTH,
+    `nor is a team in the bus when it is calmed and led away (${calmed.nearest.toFixed(2)} m, ${calmed.met} runs)`,
+  );
 }
-ok(met > 20, `buses pass the team at many times of the timetable (${met} runs)`);
-ok(nearestBefore < 1.2, `in the middle of the road a dog would be in the bus's flank (${nearestBefore.toFixed(2)} m)`);
-ok(nearest >= ROOM, `no dog's middle comes nearer than ${ROOM} m to the middle line of a bus (${nearest.toFixed(2)} m)`);
-ok(furthest <= M.LEAN_MOST_M && M.LEAN_MOST_M < 1, "the team stays within a metre of where the version before shows it");
-ok(fastest < 1e-9, "it moves over little by little");
 
 {
   const lean = new M.Lean();
@@ -100,22 +116,35 @@ ok(fastest < 1e-9, "it moves over little by little");
   ]);
   const [c] = coaches;
   const only = [c];
-  const place = (x, z) => Object.assign(c, { x, z });
+  let secs = 0;
+  const follow = (d, passed = 0) => lean.follow(straight, 500, d, only, (secs += passed));
   const run = (from, to) => {
-    for (let d = from; d <= to; d++) lean.follow(straight, 500, d, only);
+    for (let d = from; d <= to; d++) follow(d);
   };
-  place(560, 1.5);
-  ok(lean.follow(straight, 500, 0, only) === -M.LEAN_M, "a team first seen near a bus is out of its lane at once");
-  place(560, -1.5);
-  ok(lean.follow(straight, 500, 0, only) === -M.LEAN_M, "a team that sits does not slide aside");
-  run(1, 20);
-  ok(lean.now === M.LEAN_M, "once it runs it goes to the other side");
-  place(560, 40);
-  run(21, 40);
-  ok(lean.now === 0, "a bus on another road does not matter, so it runs in the middle again");
-  place(560, 1.5);
+  const place = (x, z, yaw) => Object.assign(c, { x, z, yaw });
+  const TOWARDS = Math.PI / 2,
+    ALONG = -Math.PI / 2;
+  place(550, -1.5, TOWARDS);
+  ok(follow(0) === M.LEAN_M, "a team first seen near a bus is out of its lane at once");
+  place(550, 1.5, TOWARDS);
+  follow(0, 0.2);
+  ok(lean.now > 0.3 && lean.now < M.LEAN_M, "a team that stands only shuffles aside");
+  for (let i = 0; i < 40; i++) follow(0, 0.2);
+  ok(lean.now === -M.LEAN_M, "until it is clear of the bus");
+  place(400, 1.5, TOWARDS);
+  for (let i = 0; i < 40; i++) follow(0, 0.2);
+  ok(lean.now === -M.LEAN_M, "and then it stays where it stands");
+  run(1, 10);
+  ok(lean.now === 0, "once it runs on it is in the middle again");
+  place(530, 1.5, ALONG);
+  run(11, 15);
+  ok(lean.now === -M.LEAN_M, "it makes room for a bus that goes its way too");
+  place(550, 40, TOWARDS);
+  run(16, 30);
+  ok(lean.now === 0, "a bus on another road does not matter");
+  place(560, 1.5, TOWARDS);
   c.prop.active = false;
-  run(41, 60);
+  run(31, 45);
   ok(lean.now === 0, "nor does one that is not there");
 }
 

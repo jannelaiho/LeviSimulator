@@ -4,6 +4,7 @@ import { placeOf } from "./sim";
 export interface Wide {
   readonly x: number;
   readonly z: number;
+  readonly yaw: number;
   readonly prop: { readonly active: boolean };
 }
 
@@ -13,9 +14,13 @@ export const LEAN_M = 0.4;
 export const LEAN_MOST_M = 0.98;
 const PER_BEND = 1.7;
 const BEND_M = 24;
-const LOOK_M = 130;
+/** How far from the leader a bus counts: one that comes towards the team, one that goes its way, one that has met it. */
+const COMES_M = 65;
+const ALONG_M = 35;
+const MET_M = 20;
 const ON_ROAD_M = 4;
-const LEAN_PER_M = 0.05;
+const LEAN_PER_M = 0.1;
+const SHUFFLE_MPS = 0.25;
 const JUMP_M = 5;
 
 const lead = [0, 0, 0, 0];
@@ -57,36 +62,44 @@ function bendNear(road: Path, s: number): number {
 
 /** How far the team runs to the right of the middle of the road, seen along the road, to let the nearest bus by. */
 export function leanWanted(road: Path, stop: number, dist: number, buses: readonly Wide[]): number {
-  const { s } = placeOf(road, stop, dist);
+  const { s, dir } = placeOf(road, stop, dist);
   road.at(s, lead);
-  let near = LOOK_M,
+  let near = COMES_M,
     side = 0;
   for (const b of buses) {
     if (!b.prop.active || Math.hypot(b.x - lead[0], b.z - lead[1]) > near) continue;
     project(road, b.x, b.z);
     const far = Math.abs(on.s - s);
     if (on.away > ON_ROAD_M || far >= near) continue;
+    const alike = (-Math.sin(b.yaw) * lead[2] - Math.cos(b.yaw) * lead[3]) * dir;
+    if (far > (alike > 0 ? ALONG_M : (on.s - s) * dir < 0 ? MET_M : COMES_M)) continue;
     near = far;
     side = -on.side;
   }
   return side && side * Math.min(LEAN_MOST_M, LEAN_M + PER_BEND * bendNear(road, s));
 }
 
-/** Changes only as the dogs run, so a team that sits does not slide. */
+/** Changes as the dogs run. A team that stands only shuffles out of the way, and then stays there. */
 export class Lean {
   now = 0;
   private last = NaN;
+  private lastSecs = 0;
 
   forget(): void {
     this.last = NaN;
   }
 
-  follow(road: Path, stop: number, dist: number, buses: readonly Wide[]): number {
+  follow(road: Path, stop: number, dist: number, buses: readonly Wide[], secs: number): number {
     const want = leanWanted(road, stop, dist, buses);
     const ran = Math.abs(dist - this.last);
+    const passed = Math.max(0, secs - this.lastSecs);
     this.last = dist;
+    this.lastSecs = secs;
     if (!(ran < JUMP_M)) this.now = want;
-    else this.now += Math.max(-ran * LEAN_PER_M, Math.min(ran * LEAN_PER_M, want - this.now));
+    else {
+      const most = Math.max(ran * LEAN_PER_M, want ? Math.min(passed, 0.25) * SHUFFLE_MPS : 0);
+      this.now += Math.max(-most, Math.min(most, want - this.now));
+    }
     return this.now;
   }
 }

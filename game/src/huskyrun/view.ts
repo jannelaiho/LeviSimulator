@@ -45,7 +45,7 @@ export class HuskyRunView {
 
   show(road: Path, stop: number, dist: number, speed: number, sit: number, camX: number, camZ: number, secs: number, fade = 1): void {
     const a = this.at;
-    const lean = this.leaning.follow(road, stop, dist, this.buses());
+    const lean = this.leaning.follow(road, stop, dist, this.buses(), secs);
     dogAtDist(road, stop, dist, 0, a, lean);
     this.fade(fade);
     this.lead.x = a[0];

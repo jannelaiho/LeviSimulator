@@ -7,7 +7,6 @@ import { TIME_SCALE } from "../sim/timeScale";
 import { Actors } from "../events/actors";
 import type { Act } from "../events/actors";
 import {
-  dogAt,
   dogAtDist,
   driveAway,
   helperPay,
@@ -178,9 +177,9 @@ export class HuskyRunGlue {
   canCalm(px: number, pz: number): boolean {
     const h = this.live;
     if (!h || this.calmedAt >= 0 || !this.view.group.visible) return false;
-    const t = realSecs(this.o.time() - h.start);
+    const dist = runDistance(realSecs(this.o.time() - h.start), realSecs(h.end - h.start));
     for (let i = 0; i < TEAM_SIZE; i++) {
-      dogAt(this.o.road(), this.o.stop(), t, realSecs(h.end - h.start), i, this.a);
+      dogAtDist(this.o.road(), this.o.stop(), dist, i, this.a, this.view.lean);
       if (Math.hypot(this.a[0] - px, this.a[1] - pz) < CALM_R) return true;
     }
     return false;

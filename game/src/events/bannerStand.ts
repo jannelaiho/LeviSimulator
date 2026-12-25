@@ -44,3 +44,6 @@ export function standHeight({ use, x, z, dx, dz }: BannerStand, heightAt: (x: nu
   const half = bannerHalf(use);
   return Math.max(heightAt(x, z), heightAt(x - dz * half, z + dx * half), heightAt(x + dz * half, z - dx * half));
 }
+
+/** The turn that puts a banner's width across the way. */
+export const standYaw = ({ dx, dz }: BannerStand): number => Math.atan2(-dx, -dz);

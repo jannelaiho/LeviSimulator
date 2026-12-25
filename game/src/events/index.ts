@@ -20,7 +20,7 @@ import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/l
 import { doneEncounters } from "./done";
 import { Errands, type ErrandMark } from "./errands";
 import { NewsMarks, eventMarkers } from "./markers";
-import { airStand, raceStands, slalomStand, standHeight, type BannerStand } from "./bannerStand";
+import { airStand, raceStands, slalomStand, standHeight, standYaw, type BannerStand } from "./bannerStand";
 import { bannerSpot, buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps } from "./props";
 import { RACE_DEER_M, RACE_SLEIGH_M, raceLane, raceWay } from "./raceRun";
@@ -1181,7 +1181,7 @@ export class EventSystem {
   }
 
   private hang(stand: BannerStand): void {
-    this.props.banners[stand.use].add(stand.x, standHeight(stand, this.y), stand.z, yawOf(stand.dx, stand.dz));
+    this.props.banners[stand.use].add(stand.x, standHeight(stand, this.y), stand.z, standYaw(stand));
   }
 
   private race(h: Happening, now: number): void {

@@ -9,8 +9,8 @@ const out = await build({
   stdin: {
     contents: `
       import "./src/render/flagSim.ts";
-      export { bannerFooting, bannerHalf } from "./src/events/banner.ts";
-      export { airStand, raceStands, slalomStand, standHeight } from "./src/events/bannerStand.ts";
+      export { bannerFooting, bannerGeo, bannerHalf } from "./src/events/banner.ts";
+      export { airStand, raceStands, slalomStand, standHeight, standYaw } from "./src/events/bannerStand.ts";
       export { DEER_SIZE, sleigh } from "./src/events/props.ts";
       export { RACE_DEER_M, RACE_SLEIGH_M, raceLane, raceWay } from "./src/events/raceRun.ts";
       export { RACE_BETS, RACE_END } from "./src/events/rules.ts";
@@ -116,6 +116,14 @@ for (let s = kicker.s + 30; s < kicker.s + 80; s += 0.25) {
   if (Math.abs(at.on) < 1) nearest = Math.min(nearest, room(air, at.side, SKIER_M));
 }
 ok(nearest > 0.3 && nearest < Infinity, `so do the riders who follow the piste (${nearest.toFixed(2)} m to spare)`);
+
+for (const stand of [start, finish, gate, air]) {
+  const cloth = M.bannerGeo(stand.use).rotateY(M.standYaw(stand)).translate(stand.x, 0, stand.z).getAttribute("position");
+  const all = Array.from({ length: cloth.count }, (_, i) => seen(stand, cloth.getX(i), cloth.getZ(i)));
+  const along = Math.max(...all.map((p) => Math.abs(p.on))),
+    across = Math.max(...all.map((p) => Math.abs(p.side)));
+  ok(along < 0.1 && across > M.bannerHalf(stand.use), `the ${stand.use} banner as drawn hangs across the course (${across.toFixed(2)} m to each side)`);
+}
 
 const CLOTH_M = 3.05;
 const TALL_M = 2.4;

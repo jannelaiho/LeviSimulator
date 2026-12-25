@@ -749,11 +749,11 @@ export class Lifts {
         addTallSolid(x, z, r, cu.y[cu.towers[t]]);
       }
 
+      const drawnAt = Array.from({ length: n }, (_, i) => i).filter((i) => i % CABLE_STEPS === 0 || i === n - 1 || bends.includes(i));
       if (spec.carrier) {
         const ropes: number[] = [];
         const point = (i: number) => ropes.push(centre[i * 3], cu.y[i], centre[i * 3 + 1]);
-        for (let i = 0; i < n - 1; i += CABLE_STEPS) point(i);
-        point(n - 1);
+        for (const i of drawnAt) point(i);
         if (spec.surface) addLiftLine(ropes, spec.gap + TOW_SIDE_M, CHAIR_ROOM.over, spec.cable + 1);
         else addLiftLine(ropes, spec.gap + CHAIR_ROOM.side, CHAIR_ROOM.over, CHAIR_ROOM.under);
       }
@@ -812,13 +812,10 @@ export class Lifts {
         barMats.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, top + 0.5, p.z), rot, new THREE.Vector3(spec.gap * 2 + 1, 1, 1)));
         if (!spec.surface) padMats.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y - 0.3, p.z), rot, new THREE.Vector3(1, 1, 1)));
       }
-      for (const line of [up, down]) {
-        const k = CABLE_STEPS;
-        let i = 0;
-        for (; i + k < n; i += k)
-          cablePts.push(line.p[i * 3], line.p[i * 3 + 1], line.p[i * 3 + 2], line.p[(i + k) * 3], line.p[(i + k) * 3 + 1], line.p[(i + k) * 3 + 2]);
-        if (i < n - 1)
-          cablePts.push(line.p[i * 3], line.p[i * 3 + 1], line.p[i * 3 + 2], line.p[(n - 1) * 3], line.p[(n - 1) * 3 + 1], line.p[(n - 1) * 3 + 2]);
+      for (const { p } of [up, down]) {
+        // makeLine turned the way down round
+        const at = p === up.p ? drawnAt : drawnAt.map((i) => n - 1 - i).reverse();
+        for (let k = 1; k < at.length; k++) for (const i of [at[k - 1], at[k]]) cablePts.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
       }
       for (const turn of [rt.topTurn, rt.bottomTurn]) {
         if (!turn) continue;

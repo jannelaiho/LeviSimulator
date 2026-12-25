@@ -573,15 +573,16 @@ export class Pedestrians {
       f.phase = this.rng.next() * 6;
       group.push(f);
     }
-    for (const g of group) g.friends = group;
+    const out = group.filter((g) => !g.indoors);
+    for (const g of out) g.friends = out;
   }
 
   private deactivate(p: Ped): void {
-    p.active = false;
+    p.active = p.indoors = false;
     p.fight = null;
     for (const q of this.peds)
       if (q.leader === p) {
-        q.active = false;
+        q.active = q.indoors = false;
         q.fight = null;
       }
   }
@@ -865,13 +866,15 @@ export class Pedestrians {
 
   private stepFollower(c: Ctx, p: Ped, L: Ped, dt: number): void {
     if (!L.active) {
-      p.active = false;
+      p.active = p.indoors = false;
       return;
     }
     p.talkT -= dt;
     if (p.indoors) {
       if (L.trailN * TRAIL_STEP < p.trailD) return;
       p.indoors = false;
+      p.friends = L.friends;
+      p.friends?.push(p);
     }
     let tx: number,
       tz: number,
@@ -946,7 +949,7 @@ export class Pedestrians {
           }
         }
       for (const p of this.peds) {
-        if (!p.active) continue;
+        if (!p.active || p.indoors) continue;
         const d = dist2(p.x - c.px, p.z - c.pz);
         if (d < bd && d > 2.5 && this.rng.chance(p.conga ? 0.8 : 0.3)) {
           bd = d;
@@ -1553,6 +1556,7 @@ export class Pedestrians {
       f.lifeT = 0;
       f.fight = null;
       f.friends = null;
+      f.aside = 0;
       f.onTalk = f.holdTalk = undefined;
       f.active = true;
       p = f;

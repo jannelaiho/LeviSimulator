@@ -327,6 +327,33 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
 }
 
 {
+  const p = new Pedestrians(makeWorld({ roads: [street], venues: [bar] }), 9);
+  const c = ctx({ px: X + 40, pz: Z, hour: 1 });
+  p.lastCtx = c;
+  p.startTrain(c, "conga");
+  const line = p.peds.filter((q) => q.active && q.conga);
+  const L = line.find((q) => !q.leader);
+  check(line.length > 8 && L.friends.length === 1, "only the first of a conga line is out of the door at the start");
+  let unseen = false,
+    least = Infinity;
+  for (let i = 0; i < 700; i++) {
+    p.stepWalker(c, L, 60, false, 0.05, 1);
+    for (const q of line) if (q !== L) p.stepFollower(c, q, L, 0.05);
+    const out = line.filter((q) => !q.indoors);
+    unseen ||= L.friends.length !== out.length || L.friends.some((q) => q.indoors);
+    for (const q of out) if (q !== L) for (const w of out) if (w !== q) least = Math.min(least, Math.hypot(w.x - q.x, w.z - q.z));
+  }
+  check(!unseen, "nobody still inside is one of the company, who fight for each other");
+  check(L.friends.length === line.length && line.every((q) => q.friends === L.friends), `all ${line.length} have come out`);
+  check(least > 0.3, `one by one (${least.toFixed(2)} m apart)`);
+  p.deactivate(L);
+  check(
+    line.every((q) => !q.active && !q.indoors),
+    "a line that ends leaves nobody indoors",
+  );
+}
+
+{
   const rng = new Rng(4);
   const f = new FreshPick(60);
   const lines = ["a", "b", "c", "d"];

@@ -133,8 +133,8 @@ ok(g.tipBeats(work, far) && !g.tipBeats(far, work) && g.tipBeats({ ...work, d: 9
 ok(
   g.ENTRIES.filter((e) => e.job)
     .map((e) => e.id)
-    .join() === "lesson,shift",
-  "the two jobs nobody finds are the ones pushed",
+    .join() === "lesson,press,shift",
+  "the three jobs nobody finds are the ones pushed",
 );
 {
   const at = (hour, bars = [], over = {}) => {

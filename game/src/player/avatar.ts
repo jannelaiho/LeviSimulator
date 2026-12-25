@@ -112,6 +112,8 @@ export class Avatar {
   private tows = { tbar: heldTow("tbar"), platter: heldTow("platter") };
   private gondola = seatedCabin();
   private liftTypes = new Map<string, string>();
+  /** to the right: a chair shared with friends is not centred on me */
+  chairSide = 0;
   fight: BrawlState | null = null;
   emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
   toss: ((t: Pose, mode: string) => number | null) | null = null;
@@ -341,7 +343,8 @@ export class Avatar {
     this.drawYaw = yaw;
     this.chair.rotation.y = this.gondola.rotation.y = yaw;
     this.tows.tbar.rotation.y = this.tows.platter.rotation.y = p.yaw;
-    this.chair.position.set(0, 0.0, 0);
+    this.chair.position.set(Math.cos(yaw) * this.chairSide, 0, -Math.sin(yaw) * this.chairSide);
+    this.gondola.position.copy(this.chair.position);
     this.batch.groundAt = mode === "drive" || this.climbing?.moving ? null : (this.heightAt ?? null);
     this.batch.origin.copy(this.root.position);
     if (this.headless) this.pose.headYaw = 0;

@@ -691,7 +691,7 @@ export class SnowballGlue {
       case "police":
       case "prop":
         this.puffs.spawn(h.x, h.z, b.big ? 0.6 : 0.4, h.nx * 2, h.nz * 2, h.y);
-        if (h.kind !== "prop") this.splats.surface(h.x, h.y, h.z, _v.set(h.nx, h.ny, h.nz), size, h.kind === "wall" ? "wall" : "car");
+        if (h.kind !== "prop" && !h.leaves) this.splats.surface(h.x, h.y, h.z, _v.set(h.nx, h.ny, h.nz), size, h.kind === "wall" ? "wall" : "car");
         soft(h.kind === "wall" ? 0.45 : 0.5);
         if (h.kind === "car" || h.kind === "police") audio.play("clunk", at, { gain: 0.18, pitch: 0.7 });
         if (h.kind === "police") this.reactions.policeCar(h.x, h.y, h.z, b.mine);

@@ -67,6 +67,7 @@ import { benchPose, cabinRidePose } from "../player/sit";
 import { Settle } from "../player/settle";
 import { remoteFightPose } from "../combat/remotePose";
 import { feetDrop } from "../world/drawnRoofs";
+import { SharedLift } from "../friendBodies/sharedLift";
 import { heldTow, seatedCabin, seatedChair, towAt, type TowKind } from "../world/liftShapes";
 import { seatHeightAt } from "../world/seats";
 import { climbFromWire, onTopOfSomething, remoteClimbPose } from "../player/climbPose";
@@ -112,6 +113,9 @@ const CAR_DETAIL_M = 150;
 const CLIMB_SEEN_M = 60;
 const taxiSeat = (cab: Seated, p: { x: number; z: number }): number => (onRight(cab, p) ? 3 : 2);
 const CLIMB_ROOM_M = 0.25;
+const GUESS_CAR_R = 0.9;
+const GUESS_BODY_R = 0.3;
+const GUESS_STEP_M = 0.4;
 const CLIMB_RATE = 40;
 const CLEAR = new THREE.Vector3();
 const carHex = (color: number): string => `#${(color & 0xffffff).toString(16).padStart(6, "0")}`;
@@ -436,11 +440,14 @@ class UpdFrame {
   armsUsed = false;
   onSled = false;
   equipmentActive = false;
+  /** to the right, how far a lift chair is drawn from its rider; NaN: they sit in somebody else's */
+  chairSide = 0;
 }
 
 const FRAME = new UpdFrame();
 const SAT = newPose();
 const ON_THE_WAY = {} as Sample;
+const ON_THE_LIFT = {} as Sample;
 const BODY_SEEN_M = 4;
 
 const isAboard = (m: string): boolean => m === "drive" || m === "ride";
@@ -678,7 +685,30 @@ export class RemotePlayer {
     });
   }
 
+  /** The last place that was sent, while the shown one is a guess past it. */
+  private guessedFrom: Sample | null = null;
+
+  /** A guess goes no further than the first wall: they may well have stopped there. */
+  private stopAtWall(s: Sample, world: World): void {
+    const from = this.guessedFrom;
+    if (!from || s.mode === "lift") return;
+    const dx = s.x - from.x;
+    const dz = s.z - from.z;
+    const r = s.mode === "drive" ? GUESS_CAR_R : GUESS_BODY_R;
+    const n = Math.ceil(Math.hypot(dx, dz) / GUESS_STEP_M);
+    for (let i = 1; i <= n; i++) {
+      const y = from.y + ((s.y - from.y) * i) / n;
+      if (!world.collide(CLEAR.set(from.x + (dx * i) / n, y, from.z + (dz * i) / n), r, y)) continue;
+      const k = (i - 1) / n;
+      s.x = from.x + dx * k;
+      s.y = from.y + (s.y - from.y) * k;
+      s.z = from.z + dz * k;
+      return;
+    }
+  }
+
   private sampleAt(t: number): Sample | null {
+    this.guessedFrom = null;
     const S = this.samples;
     if (!S.length) return null;
     while (S.length > 2 && S[1].t < t - 1000) S.shift();
@@ -707,6 +737,7 @@ export class RemotePlayer {
         out.x += (a.x - p.x) * e;
         out.y += (a.y - p.y) * e;
         out.z += (a.z - p.z) * e;
+        this.guessedFrom = a;
       }
     }
     return out;
@@ -790,6 +821,22 @@ export class RemotePlayer {
     ON_THE_WAY.z = at.z;
     ON_THE_WAY.yaw = at.yaw;
     return ON_THE_WAY;
+  }
+
+  private shareLift(fr: UpdFrame, lift: SharedLift): void {
+    const { s, world } = fr;
+    fr.chairSide = 0;
+    if (s.mode !== "lift") return;
+    const kind = s.flags & F.seated ? (s.flags & F.gondola ? "cabin" : "chair") : "tow";
+    Object.assign(ON_THE_LIFT, s);
+    ON_THE_LIFT.y = fr.y;
+    const at = lift.place(this.id, kind, ON_THE_LIFT, fr.dt, world.heightAt);
+    ON_THE_LIFT.x = at.x;
+    ON_THE_LIFT.z = at.z;
+    ON_THE_LIFT.yaw = at.yaw;
+    fr.s = ON_THE_LIFT;
+    fr.y = at.y;
+    fr.chairSide = at.hasChair ? at.chairSide : NaN;
   }
 
   private trackMotion(fr: UpdFrame): void {
@@ -1277,12 +1324,13 @@ export class RemotePlayer {
   }
 
   private syncProps(fr: UpdFrame): RemoteCarView | null {
-    const { s, mode, dt, y, dist, seated, gondola } = fr;
+    const { s, mode, dt, y, dist, seated, gondola, chairSide } = fr;
+    const ownChair = !Number.isNaN(chairSide);
     if (seated && !gondola && !this.chair) this.group.add((this.chair = seatedChair()));
     if (gondola && !this.gondola) this.group.add((this.gondola = seatedCabin()));
-    if (this.chair) this.chair.visible = seated && !gondola;
+    if (this.chair) this.chair.visible = seated && !gondola && ownChair;
     this.syncTow(fr);
-    if (this.gondola) this.gondola.visible = gondola;
+    if (this.gondola) this.gondola.visible = gondola && ownChair;
     let det: RemoteCarView | null = null;
     if (mode === "drive" && s.veh > 0 && remoteCarModel.fn && dist < (this.detailed ? CAR_DETAIL_M + 20 : CAR_DETAIL_M))
       det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt, dist, fr.frustum);
@@ -1301,6 +1349,7 @@ export class RemotePlayer {
       if (!prop) continue;
       prop.position.set(s.x, y, s.z);
       prop.rotation.set(0, s.yaw, 0);
+      if (chairSide && (prop === this.chair || prop === this.gondola)) prop.translateX(chairSide);
     }
     if (this.vehicle) remoteCarLook.fn?.(this.id, this.vehicle, mode === "drive" ? s.flags : 0, dt);
     return det;
@@ -1433,9 +1482,11 @@ export class RemotePlayer {
     batch: CharacterBatch,
     hideAll: boolean,
     frustum: THREE.Frustum | null,
+    lift: SharedLift | null = null,
     carOf?: (id: number) => CarPose | null,
   ): void {
     const s = this.sampleAt(t);
+    if (s) this.stopAtWall(s, world);
     this.car = null;
     const rideKind = this.seatInHost(s, carOf);
     if (s && s.mode === "walk" && s.veh === 0 && !s.interior) {
@@ -1470,6 +1521,8 @@ export class RemotePlayer {
     fr.flags = s.flags;
     fr.grounded = (s.flags & F.grounded) !== 0;
     fr.y = this.groundY(drawn, world, fr.grounded);
+    if (lift) this.shareLift(fr, lift);
+    else fr.chairSide = 0;
     fr.dist = cam.distanceTo(this.head.set(drawn.x, fr.y, drawn.z));
     fr.far = hidden || fr.dist > 2500;
     fr.frustum = frustum;
@@ -1505,6 +1558,9 @@ export class RemotePlayers {
   readonly map = new Map<number, RemotePlayer>();
   readonly list: RemotePlayer[] = [];
   readonly seats = new SeatRuns();
+  private readonly lift = new SharedLift();
+  /** puts my own ride on the lift before the friends' */
+  placeMe: ((lift: SharedLift, selfId: number, dt: number) => void) | null = null;
   private batch = new CharacterBatch(ROOM_CAP + 4, "remote-players");
   private offset: number | null = null;
   private readonly wall = new ServerWall();
@@ -1609,13 +1665,15 @@ export class RemotePlayers {
     this.batch.liteR2 = LOD.full ** 2;
     this.batch.begin();
     FRAME.nameScale = Math.min(1, 1 / (camera.projectionMatrix.elements[5] * Math.tan((prefs.fov * Math.PI) / 360)));
+    this.lift.begin(dt);
+    this.placeMe?.(this.lift, this.selfId, dt);
     const riders: RemotePlayer[] = [];
     for (const r of this.map.values()) {
       const last = r.samples[r.samples.length - 1];
       if (last?.mode === "ride" || (last && remoteAboard.rides?.(last.vcol))) riders.push(r);
-      else r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll, this.frustum);
+      else r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll, this.frustum, this.lift);
     }
-    for (const r of riders) r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll, this.frustum, this.carOf);
+    for (const r of riders) r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll, this.frustum, this.lift, this.carOf);
     this.batch.end();
     let named = 0;
     for (const r of this.list)

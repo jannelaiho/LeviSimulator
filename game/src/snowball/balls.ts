@@ -3,6 +3,8 @@ import { flightDrop } from "../world/drawnRoofs";
 import type { World } from "../types";
 import type { Body, NpcSystem } from "../npc";
 import type { SimState } from "../sim";
+import type { VehicleState } from "../sim/driveTypes";
+import { anyCar, friendCars } from "../friendBodies/rules";
 import { VEHICLE_SPECS } from "../sim/vehicle";
 import { landingNormal, landingY, landsInSnow, thrownIntoSide } from "../world/landing";
 import { propPhysicsRegistry } from "../world/propPhysics";
@@ -58,6 +60,8 @@ export interface BallHit {
   slot?: number;
   block?: number;
   speed: number;
+  /** what was hit may drive on, and snow left there would hang in the air */
+  leaves?: boolean;
 }
 
 export interface Ball {
@@ -109,6 +113,7 @@ const _n = new THREE.Vector3(),
   _q = new THREE.Quaternion(),
   _s = new THREE.Vector3();
 const NEAR: Knockable[] = [];
+const NO_CARS: readonly VehicleState[] = [];
 const roofH = (k: string): number =>
   k === "van" || k === "police" ? 1.95 : k === "snowcat" ? 2.8 : k === "snowmobile" ? 0.95 : k === "kicksled" ? 0.85 : k === "pickup" ? 1.7 : 1.45;
 
@@ -253,25 +258,32 @@ export class Balls {
       return h;
     }
     const g = this.o.world.heightAt(x, z);
-    const cars = s.drive?.vehicles;
-    if (cars)
-      for (const v of cars) {
-        if (Math.abs(v.x - x) > 4 || Math.abs(v.z - z) > 4) continue;
-        const spc = VEHICLE_SPECS[v.kind];
-        if (!spc || y > v.y + roofH(v.kind) + r) continue;
-        const dx = x - v.x,
-          dz = z - v.z;
-        const fx = -Math.sin(v.yaw),
-          fz = -Math.cos(v.yaw);
-        const a = dx * fx + dz * fz,
-          c = dx * -fz + dz * fx;
-        const ha = spc.len / 2 + r,
-          hc = spc.wid / 2 + r;
-        if (Math.abs(a) >= ha || Math.abs(c) >= hc) continue;
-        if (y > v.y + roofH(v.kind) - 0.2 && b.vy < 0) return mk(v.kind === "police" ? "police" : "car", 0, 1, 0);
-        if (ha - Math.abs(a) < hc - Math.abs(c)) return mk(v.kind === "police" ? "police" : "car", fx * Math.sign(a || 1), 0, fz * Math.sign(a || 1));
-        return mk(v.kind === "police" ? "police" : "car", -fz * Math.sign(c || 1), 0, fx * Math.sign(c || 1));
-      }
+    const cars = s.drive?.vehicles ?? NO_CARS;
+    for (let i = 0; i < cars.length + friendCars.length; i++) {
+      const v = anyCar(cars, i);
+      if (Math.abs(v.x - x) > 4 || Math.abs(v.z - z) > 4) continue;
+      const spc = VEHICLE_SPECS[v.kind];
+      if (!spc || y > v.y + roofH(v.kind) + r) continue;
+      const dx = x - v.x,
+        dz = z - v.z;
+      const fx = -Math.sin(v.yaw),
+        fz = -Math.cos(v.yaw);
+      const a = dx * fx + dz * fz,
+        c = dx * -fz + dz * fx;
+      const ha = spc.len / 2 + r,
+        hc = spc.wid / 2 + r;
+      if (Math.abs(a) >= ha || Math.abs(c) >= hc) continue;
+      const kind = v.kind === "police" ? "police" : "car";
+      const onTop = y > v.y + roofH(v.kind) - 0.2 && b.vy < 0;
+      const atEnd = ha - Math.abs(a) < hc - Math.abs(c);
+      const h = onTop
+        ? mk(kind, 0, 1, 0)
+        : atEnd
+          ? mk(kind, fx * Math.sign(a || 1), 0, fz * Math.sign(a || 1))
+          : mk(kind, -fz * Math.sign(c || 1), 0, fx * Math.sign(c || 1));
+      h.leaves = i >= cars.length;
+      return h;
+    }
     for (const v of this.vans) {
       if (Math.abs(v.x - x) > 3 || Math.abs(v.z - z) > 3) continue;
       if (Math.hypot(v.x - x, v.z - z) < 1.6 && y < this.o.world.heightAt(v.x, v.z) + 2.1) {

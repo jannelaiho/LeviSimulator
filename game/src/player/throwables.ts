@@ -14,6 +14,7 @@ import type { InteriorSystem } from "../interiors";
 import type { Collider, InteriorLayout } from "../interiors/layout";
 import type { AttackMod } from "../combat/weapons";
 import { remoteToss } from "../net/remotes";
+import { anyCar, friendCars } from "../friendBodies/rules";
 import { SnowPuffs } from "../fx/snowPuff";
 import { landingNormal, landingY, landsInSnow, thrownIntoSide } from "../world/landing";
 import { propPhysicsRegistry } from "../world/propPhysics";
@@ -133,7 +134,9 @@ export function outdoorEnv(world: World, parent: THREE.Object3D, getState: () =>
           return { car: false };
         }
       }
-      for (const v of cars()) {
+      const mine = cars();
+      for (let i = 0; i < mine.length + friendCars.length; i++) {
+        const v = anyCar(mine, i);
         if (Math.abs(v.x - pos.x) > 4 || Math.abs(v.z - pos.z) > 4) continue;
         const sp = VEHICLE_SPECS[v.kind];
         if (!sp || pos.y > v.y + roofH(v.kind) - 0.1) continue;

@@ -55,7 +55,8 @@ const post = box(0.14, 3, 0.14),
   ok(row(1.8, 0).length === 1, "so are two with the same skis");
   ok(row(3.3).length === 0, "3.3 m apart, end to end, they are not");
   ok(row(1.55, 2).length === 0, "a rack and its own post are parts of one thing");
-  ok(row(0).length === 0, "as are two meshes about one point, such as a car's paint and its glass");
+  ok(row(0, 0).length === 1, "the same rack put twice on one spot is found");
+  ok(row(0).length === 0, "two meshes about one point, such as a car's paint and its glass, are not");
 }
 {
   const outline = [

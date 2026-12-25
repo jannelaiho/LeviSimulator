@@ -276,7 +276,7 @@ const sizeOf = (m) => (m.size ??= K.map((k) => m.hi[k] - m.lo[k]));
 const alike = (a, b) => a === b || K.every((k) => Math.abs(sizeOf(a)[k] - sizeOf(b)[k]) < 0.1 * Math.max(sizeOf(a)[k], sizeOf(b)[k]) + 0.02);
 
 /** A car's paint, glass and lamps are meshes of their own about one point. */
-const sameSpot = (a, b) => [12, 13, 14].every((i) => Math.abs(a.at[i] - b.at[i]) < 0.01);
+const sameSpot = (a, b) => a.shape !== b.shape && [12, 13, 14].every((i) => Math.abs(a.at[i] - b.at[i]) < 0.01);
 
 /** A row of equal things made in one go, which `insideEachOther` takes for parts of one thing. Touching is enough: their parts are often thin. */
 export function rowsInsideThemselves(pieces, least = 0.1, touch = 0.02) {

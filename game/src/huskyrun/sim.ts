@@ -9,7 +9,7 @@ export const V_TIRED = 3.2;
 export const TIRE_SECS = 110;
 export const SETTLE_SECS = 10;
 const ROW_GAP = 2.3;
-/** Close enough together that a bus or a plough in its own lane passes beside them. */
+/** Close enough together that a wide vehicle in the ordinary traffic lane passes beside them. */
 const ROW_SIDE = 0.4;
 
 export const realSecs = (gameMinutes: number): number => gameMinutes / TIME_SCALE;

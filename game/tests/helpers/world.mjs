@@ -92,6 +92,8 @@ export const buildWorld = (M, { forest = null } = {}) => {
     normalAt,
     pisteAt: (x, z) => q.pisteAt(x, z),
     isOnRoad: (x, z) => q.isOnRoad(x, z),
+    isOnPath: (x, z) => q.isOnPath(x, z),
+    roadDeckAt: (x, z) => roads.deck.at(x, z),
     collideBuildings: (p, r, y) => q.collideBuildings(p, r, y),
     climbShapes: (x, z, r, out) => q.climbShapes(x, z, r, out),
     collide: (p, r, fy, minPost, thrown) => {

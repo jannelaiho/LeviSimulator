@@ -4,6 +4,7 @@ import type { InteriorLayout, LayoutInput } from "./layoutTypes";
 
 const PI = Math.PI;
 export const STAGE_H = 1.1;
+export const stageOffer = (gig: boolean): string => (gig ? "Request a song (€20 tip)" : "Check when the band plays");
 
 export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   const l = new L(r);
@@ -38,7 +39,7 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.spot(0, -D / 2 + 1.25, PI, "drums", 0, "drummer", { y: y + 0.05, outfit: "street" });
   l.prop("keyboard", -6.0, sz1 - 2.6, { y, yaw: PI + 0.35 });
   l.spot(-6.0, sz1 - 2.6, PI + 0.35, "keys", 0, "keyboardist", { y, outfit: "street" });
-  l.point("band", 5.6, sz1 + 0.9, 1.3, "Request a song (€20 tip)");
+  l.point("band", 5.6, sz1 + 0.9, 1.3, stageOffer(true));
 
   l.point("mosh", 0, sz1 + 1.8, 2.6, "Mosh (crowd-surf when drunk enough)");
   for (let i = 0; i < 34; i++) {

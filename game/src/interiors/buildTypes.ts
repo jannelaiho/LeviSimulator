@@ -33,4 +33,6 @@ export interface AnimCtx {
   /** The bar of the song; `bar` is the light show's and leaves it with calmer motion. */
   songBar: number;
   bar: number;
+  /** The band has its evening: the lights and the screen of the stage are on. */
+  gig: boolean;
 }

@@ -19,6 +19,7 @@ export { EMPTY_WORLD, scriptFor } from "./src/radio/scripts.ts";
 export { bustle, occupancy } from "./src/interiors/life.ts";
 export { EventSystem } from "./src/events/index.ts";
 export { PerspectiveCamera } from "three";
+export { stageOffer } from "./src/interiors/arena.ts";
 export { gigOn } from "../places/levi/content/interiors/band.ts";
 export { Vector3 } from "three";
 `);
@@ -166,8 +167,10 @@ ok(M.newRound(5).delivered === 0 && !M.newRound(5).paid, "a new round starts emp
 
 M.seasonFrame(helsinki(12, 24, 12), 1);
 ok(![21, 23, 0.5].some(M.gigOn), "no gig in the arena on the 24th");
+ok(!/song|€/.test(M.stageOffer(M.gigOn(22))), "so its stage sells no song");
 M.seasonFrame(helsinki(12, 25, 12), 1);
 ok([21, 23, 0.5].every(M.gigOn) && !M.gigOn(15), "the band is back on the 25th");
+ok(M.stageOffer(M.gigOn(22)).includes("€20") && !/song|€/.test(M.stageOffer(M.gigOn(15))), "and takes requests while it plays, not by day");
 
 const sharedDay = Math.floor(M.worldMinutes(Date.now()) / 1440) + 1;
 const happening = (day) => ({ id: `${day}:lastparcels:0`, kind: "lastparcels", start: 14 * 60, shift: day - 1, x: from.x, z: from.z });

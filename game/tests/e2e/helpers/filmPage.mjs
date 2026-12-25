@@ -1,6 +1,5 @@
 // Runs in the page of the game. Playwright sends it as source, so it may use nothing from this module's scope.
-export function installFilm(win, cell) {
-  const FOV = 20;
+export function installFilm(win) {
   const LABEL = 20;
   const LOOK_AT = 0.98;
   const CHEST = 1;
@@ -15,6 +14,8 @@ export function installFilm(win, cell) {
   const probe = camera.position.clone();
   let person = null;
   let view = null;
+  let aiming = false;
+  let cell = null;
   let sheet = null;
   let paper = null;
   let pictures = 0;
@@ -29,17 +30,22 @@ export function installFilm(win, cell) {
     return out.set(x, Math.max(at.y + up, groundAt(x, z) + 0.4), z);
   };
   const aim = () => {
-    const at = person.at();
-    eyeOf(at, view, camera.position);
-    camera.lookAt(at.x, at.y + LOOK_AT, at.z);
-    camera.fov = FOV;
+    if (person) {
+      const at = person.at();
+      eyeOf(at, view, camera.position);
+      camera.lookAt(at.x, at.y + LOOK_AT, at.z);
+    } else {
+      camera.position.set(...view.cam);
+      camera.lookAt(...view.look);
+    }
+    camera.fov = view.fov;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   };
   // villagers move their legs only where the game's own camera sees them, so that camera is the one that films
   rig.update = (...args) => {
     update(...args);
-    if (person) aim();
+    if (aiming) aim();
   };
 
   const trees = [];
@@ -78,6 +84,20 @@ export function installFilm(win, cell) {
       .sort((a, b) => a.far - b.far);
   };
 
+  const newSheet = (frames) => {
+    last = null;
+    pictures = 0;
+    speeds.length = 0;
+    sheet = document.createElement("canvas");
+    sheet.width = cell.width * frames;
+    sheet.height = cell.height + LABEL;
+    paper = sheet.getContext("2d");
+    paper.fillStyle = "#111";
+    paper.fillRect(0, 0, sheet.width, sheet.height);
+    paper.font = "13px sans-serif";
+    paper.fillStyle = "#fff";
+  };
+
   win.__film = {
     async go({ x, z, yaw }) {
       L.commands.push({ type: "teleport", x, z, yaw });
@@ -86,11 +106,22 @@ export function installFilm(win, cell) {
       await win.__seed.run(30);
       rig.snap();
     },
-    /** Chooses whom to film; the answer is what hides them, if anything does. */
-    async pick({ who, angle, dist, up, clear, from, every, frames }) {
+    /** Chooses what to film; the answer is what hides the person, if anything does. */
+    async pick(ask) {
+      const { who, angle, dist, up, clear, from, every, frames, cam, look, fov } = ask;
+      cell = ask.cell;
+      if (cam) {
+        const ground = groundAt(cam[0], cam[2]);
+        if (cam[1] <= ground) return `cam is under the ground, which is at y ${ground.toFixed(1)} there`;
+        view = { cam, look, fov };
+        person = null;
+        aiming = true;
+        newSheet(frames);
+        return null;
+      }
       treesNear(L.state.player);
       if (who === "me") {
-        view = { yaw: L.state.player.yaw, angle, dist, up };
+        view = { yaw: L.state.player.yaw, angle, dist, up, fov };
         const thing = clear && hidden(me.at(), view);
         if (thing) return `${thing} hides the player`;
         person = me;
@@ -98,7 +129,7 @@ export function installFilm(win, cell) {
         const people = await walking();
         const strides = (from + every * (frames - 1)) / STRIDE_FRAMES;
         const found = people.find(({ ped, dx, dz }) => {
-          view = { yaw: Math.atan2(-dx, -dz), angle, dist, up };
+          view = { yaw: Math.atan2(-dx, -dz), angle, dist, up, fov };
           const later = (k) => {
             const x = ped.x + dx * strides * k;
             const z = ped.z + dz * strides * k;
@@ -109,24 +140,15 @@ export function installFilm(win, cell) {
         if (!found) return `none of the ${people.length} villagers walking within ${NEAR_M} m is in the clear`;
         person = { at: () => found.ped };
       }
-      last = null;
-      pictures = 0;
-      speeds.length = 0;
-      sheet = document.createElement("canvas");
-      sheet.width = cell.width * frames;
-      sheet.height = cell.height + LABEL;
-      paper = sheet.getContext("2d");
-      paper.fillStyle = "#111";
-      paper.fillRect(0, 0, sheet.width, sheet.height);
-      paper.font = "13px sans-serif";
-      paper.fillStyle = "#fff";
+      aiming = true;
+      newSheet(frames);
       return null;
     },
     draw(seconds) {
       aim();
-      const at = person.at();
-      const speed = last ? Math.hypot(at.x - last.x, at.z - last.z) / (seconds - last.seconds) : null;
-      last = { x: at.x, z: at.z, seconds };
+      const at = person?.at();
+      const speed = at && last ? Math.hypot(at.x - last.x, at.z - last.z) / (seconds - last.seconds) : null;
+      if (at) last = { x: at.x, z: at.z, seconds };
       L.world.update(0, camera);
       L.world.cullTerrain(camera);
       win.__e2eDraw = (win.__e2eDraw ?? 0) + 1;
@@ -140,8 +162,14 @@ export function installFilm(win, cell) {
       paper.fillText(`${seconds.toFixed(2)} s${speed === null ? "" : `  ${speed.toFixed(1)} m/s`}`, left + 4, 14);
       if (speed !== null) speeds.push(+speed.toFixed(2));
     },
-    strip: () => ({ speeds: [...speeds], jpg: sheet.toDataURL("image/jpeg", 0.9) }),
+    strip() {
+      const jpg = sheet.toDataURL("image/jpeg", 0.9);
+      if (person) return { speeds: [...speeds], jpg };
+      const ground = [view.cam, view.look].map(([x, , z]) => +groundAt(x, z).toFixed(1));
+      return { ground, jpg };
+    },
     stop() {
+      aiming = false;
       person = null;
       camera.fov = wide;
       camera.updateProjectionMatrix();

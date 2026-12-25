@@ -143,22 +143,22 @@ ok(has(seeded, /^T until: .*untilSeeded/), "and one that never comes true throws
 const framed = fake(
   "framed",
   `import { shot, standing, worldTo } from ${JSON.stringify(lib)};
-let frames = 0;
+let frames = 0, asked = 0;
 globalThis.window = {
   __e2eDraw: 0,
-  __seed: { run: async (n) => { frames += n; window.__e2eDraw = 0; window.__levi.state.time += window.__leviClock.debugOffsetMs && 700 - window.__levi.state.time; } },
+  __seed: { run: async (n) => { frames += n; asked = window.__e2eDraw || asked; window.__e2eDraw = 0; window.__levi.state.time += window.__leviClock.debugOffsetMs && 700 - window.__levi.state.time; } },
   __levi: { state: { time: 100 } },
   __leviClock: { debugOffsetMs: 0, timeScale: 0.5 },
 };
 globalThis.document = { getElementById: () => null };
 const page = { evaluate: async (fn, arg) => fn(arg), screenshot: async () => "picture" };
 standing.add(page);
-console.log("P", await shot(page, "standing"), frames);
+console.log("P", await shot(page, "standing"), frames, asked);
 console.log("W", await worldTo(page, 700), frames);`,
   [],
   { E2E_SLACK: "1" },
 );
-ok(has(framed, /^P picture 2$/), "a screenshot of a standing seeded page runs the frames it draws");
+ok(has(framed, /^P picture 2 2$/), "a screenshot of a standing seeded page asks for a draw and runs the frames for it");
 ok(has(framed, /^W true 4$/), "and worldTo runs frames there, so that the game reads the new time");
 
 const entered = fake(

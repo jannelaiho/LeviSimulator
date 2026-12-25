@@ -27,11 +27,13 @@ const { values: opt } = parseArgs({ options: { since: { type: "string" }, main: 
 const GAME = path.resolve(import.meta.dirname, "../..");
 const REPO = path.dirname(GAME);
 const FILE = "game/tests/weight-limits.json";
-const SETTLE_FRAMES = 120;
+const SETTLE_FRAMES = 240;
+const COMPILE_MS = 500;
 const FRAMES = 60;
 const TURNS = 4;
 const LEAST_SPEED = 5;
 const SAMPLE_BYTES = 4096;
+const SOUND_MS = 30_000;
 const LONGEST_MS = 240_000;
 // each look and each graphics level once: a browser for every pair of them would take twice as long
 const DEVICES = {
@@ -198,12 +200,32 @@ async function visit(page, { at, room, road, time, turns = TURNS }) {
   await doorFadeOver(page, untilSeeded);
   // round once first, so that nothing is built or sent for the first time while it is counted
   await page.evaluate(lookRound, { frames: SETTLE_FRAMES, turns });
+  // the browser compiles busy code in real time on another thread, and until that code is in use it makes a new object for many a number it reads
+  await page.waitForTimeout(COMPILE_MS);
+  await page.evaluate(() => window.__seed.run(4));
   if (!road) return;
   const speed = await page.evaluate(() => {
     const { vehicles, current } = window.__levi.state.drive;
     return vehicles.find((v) => v.id === current)?.speed ?? 0;
   });
   if (!(Math.abs(speed) > LEAST_SPEED)) throw new Error(`${road}: the car goes only ${speed.toFixed(1)} m/s`);
+}
+
+/** Left alone, the game builds one sound every eighth of a second, from when the browser lets sound begin until after the first scene is counted. */
+async function buildSounds(page) {
+  const sound = () => page.evaluate(() => (window.__leviAudio.ready ? window.__leviAudio.state : "not built"));
+  // asked from here, as the page's own timers stand still between frames
+  const giveUp = Date.now() + SOUND_MS;
+  let state = await sound();
+  while (state !== "running") {
+    if (Date.now() > giveUp) throw new Error(`the sound never began: ${state}`);
+    await page.waitForTimeout(50);
+    state = await sound();
+  }
+  await page.evaluate(() => {
+    const { bank } = window.__leviAudio;
+    while (bank.warm());
+  });
 }
 
 async function countOn(device, url, dist) {
@@ -232,6 +254,7 @@ async function countOn(device, url, dist) {
     await page.goto(`${url}/?debug${query}${neutralQuery(query)}&style=${style}`);
     await waitTitle(page);
     if (!(await enterSeeded(page, { phone: device === "phone" }))) throw new Error("the game never began");
+    await buildSounds(page);
     await page.evaluate(() => {
       window.__e2eDraw = Number.POSITIVE_INFINITY;
       window.__leviWeather.force = { snow: 0, cloud: 0 };

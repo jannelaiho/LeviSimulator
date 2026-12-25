@@ -8,10 +8,11 @@ usage() {
 Gather the "Not verified" sections of pull requests merged since the last published release.
 
 Usage:
-  tools/playtest-list.sh [--repo OWNER/REPO] [--since ISO_TIME] [--json FILE]
+  tools/playtest-list.sh [--repo OWNER/REPO] [--since DATE_OR_TIME] [--json FILE]
 
 Prints Markdown: one block per pull request that left something untested, with what it changed and what
-nobody checked. The coordinator posts it once a day, with --since a day ago. --since overrides the last release time;
+nobody checked. The coordinator posts it once a day, with --since a day ago. --since overrides the last release time
+and takes a date (2026-12-23, everything from the start of that day, UTC) or a time (2026-12-23T14:30:00Z, after it);
 --json reads a list of {number,title,body,url} objects instead of asking GitHub (used by the tests).
 EOF2
 }
@@ -36,10 +37,13 @@ if [ -z "$json" ]; then
       --jq '[.[] | select(.draft == false and .prerelease == false)] | sort_by(.published_at) | last | .published_at')
   fi
   [ -n "$since" ] && [ "$since" != null ] || { echo "playtest-list: no published release found" >&2; exit 1; }
+  after='>'
+  # GitHub reads "merged:>DATE" as after that whole day.
+  [[ ! $since =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || after='>='
   json=$(mktemp)
   trap 'rm -f "$json"' EXIT
   gh api -X GET search/issues --paginate -f per_page=100 \
-    -f q="repo:$repo is:pr is:merged merged:>$since" \
+    -f q="repo:$repo is:pr is:merged merged:$after$since" \
     --jq '.items[] | {number, title, body, url: .html_url}' | jq -s 'sort_by(.number)' >"$json"
   echo "# Playtest checklist: merged since $since"
 else

@@ -79,6 +79,12 @@ export function sheetsMissing(description, looks) {
   return lacks("") ? "none" : "old";
 }
 
+const noSheetsLine = (looks) => `No sheets of ${looks}:`;
+
+export function noSheetsExplained(description, looks) {
+  return new RegExp(`^[ \\t>*_\`-]*${noSheetsLine(looks)}[ \\t*_\`]*[^\\s<*_\`]`, "m").test(description.replace(/<!--[\s\S]*?-->/g, ""));
+}
+
 const passedFile = (repo) => path.join(gitIn(repo)("rev-parse", "--path-format=absolute", "--git-common-dir").trim(), "art-shaders-passed");
 
 export const noteShadersPassed = (repo, shaders) => appendFileSync(passedFile(repo), `${shaders}\n`);
@@ -97,13 +103,16 @@ const TO_DO = {
   },
   looks(repo, base, descriptionFile) {
     const file = changedLooks(repo, base);
-    const missing = file && sheetsMissing(readFileSync(descriptionFile, "utf8"), looksMark(repo, base, "HEAD"));
+    if (!file) return "";
+    const description = readFileSync(descriptionFile, "utf8");
+    const looks = looksMark(repo, base, "HEAD");
+    const missing = !noSheetsExplained(description, looks) && sheetsMissing(description, looks);
     if (!missing) return "";
     const why =
       missing === "old"
         ? ", and the sheets in the description are not of the change as it is now, or their link texts do not say so (keep the text that tools/pr-assets.sh prints)"
         : "";
-    return `${file} changes how the game looks${why}: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 4.5 minutes), look at both sheets and put them in the description with the links that tools/pr-assets.sh prints, text and all`;
+    return `${file} changes how the game looks${why}: before the review run node tests/e2e/look-pairs.mjs /tmp/pairs from game/ (about 4.5 minutes), look at both sheets and put them in the description with the links that tools/pr-assets.sh prints, text and all. If nothing drawn changes, write this line under Screenshots instead: ${noSheetsLine(looks)} <why>`;
   },
 };
 

@@ -1,4 +1,6 @@
+import { EventEmitter } from "node:events";
 import { flickering, insideEachOther, piecesPlaced, rowsInsideThemselves, throughHouses } from "./helpers/placedOverlaps.mjs";
+import { startedOrCrashed } from "./helpers/startedOrCrashed.mjs";
 
 let bad = 0;
 const ok = (c, m) => {
@@ -75,6 +77,25 @@ const post = box(0.14, 3, 0.14),
   const barSeen = (z) => flickering({ models: [wall, bar], placed: [at(0, 100, 0, 100, "a.wall"), at(1, 100, 0, 100 + z, "a.bar")], own: [] }).length;
   ok(barSeen(0) === 0, "a narrow bar 4 cm before the far end of a long wall does not, though its rounded corners tilt it");
   ok(barSeen(-0.04) === 1, "the same bar in the wall's plane does");
+}
+
+{
+  const pageWith = (waitForSelector) => Object.assign(new EventEmitter(), { waitForSelector });
+  const crashing = pageWith(() => new Promise(() => {}));
+  const stopped = startedOrCrashed(crashing, ".title.show", 0).then(
+    () => "started",
+    (e) => e.message,
+  );
+  crashing.emit("pageerror", new Error("roofs is not defined"));
+  ok((await stopped).includes("roofs is not defined"), "a crash at the start ends the wait with the error's text");
+  ok(
+    (await startedOrCrashed(
+      pageWith(async () => "title"),
+      ".title.show",
+      0,
+    )) === "title",
+    "a game that starts ends it too",
+  );
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

@@ -15,9 +15,8 @@ case "$*" in
 esac
 case "$*" in
   'api --paginate --slurp repos/up/project/issues?state=open&per_page=100')
-    if [ -s "$FILED" ]; then
-      jq -n --rawfile b "$FILED" --arg who "${WHO:-github-actions[bot]}" '[[{number:3,user:{login:"me"},body:"other"}],[{number:9,user:{login:$who},body:$b}]]'
-    else echo '[[]]'; fi ;;
+    jq -n --rawfile b "$FILED" --rawfile u "$UNRELEASED" --arg who "${WHO:-github-actions[bot]}" \
+      '[[{number:3,user:{login:"me"},body:"other"}],[{number:9,user:{login:$who},body:$b},{number:8,user:{login:$who},body:$u}]]' ;;
   'api repos/up/project/actions/workflows/main-check.yml/runs?branch=main&status=success&per_page=1 --jq '*) echo "${GOOD-aaa}" ;;
   'api repos/up/project/compare/aaa...bbb --jq '*) printf '%s\n' '- feat: two (#2)' '- feat: one (#1)' ;;
   'api repos/up/project/issues -f title='*)
@@ -29,13 +28,15 @@ case "$*" in
     echo 9 ;;
   'api repos/up/project/issues/9/comments -f body='*) echo comment >>"$CALLS" ;;
   'api -X PATCH repos/up/project/issues/9 -f state=closed '*) echo close >>"$CALLS"; : >"$FILED" ;;
+  'api repos/up/project/issues/8/comments -f body='*) echo 'comment 8' >>"$CALLS" ;;
+  'api -X PATCH repos/up/project/issues/8 -f state=closed '*) echo 'close 8' >>"$CALLS"; : >"$UNRELEASED" ;;
   'api -X POST repos/{owner}/{repo}/issues/9/issue-field-values '*) echo "priority on $GH_REPO" >>"$CALLS"; echo Urgent ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" FILED="$tmp/filed" TITLE="$tmp/title" DOWN_COUNT="$tmp/down" GH_RETRY_SECONDS=0 PRIORITY_FIELD_ID=1
-: >"$FILED"
+export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" FILED="$tmp/filed" UNRELEASED="$tmp/unreleased" TITLE="$tmp/title" DOWN_COUNT="$tmp/down" GH_RETRY_SECONDS=0 PRIORITY_FIELD_ID=1
+: >"$FILED"; : >"$UNRELEASED"
 
 report() {
   local expected=$1 status=0
@@ -81,4 +82,14 @@ DOWN=99 DOWN_AT='-f title=' EXPECT=2 report '' fail
 printf '<!-- main check -->' >"$FILED"
 # A person's issue that quotes the marker is neither counted nor closed.
 WHO=someone report '' pass
-printf '%s\n' 'PASS main-check files one issue when main breaks, names the check and the merges, and closes it when main passes'
+# The workflow files the issue about a run without a result; any result closes it, and one that stays open turns the run red.
+: >"$FILED"
+unreleased() { printf '%s\n## Problem' "$(sed -n "s/^ *marker='\(.*\)'$/\1/p" "$root/.github/workflows/main-check.yml")" >"$UNRELEASED"; }
+unreleased
+DOWN=99 DOWN_AT='issues/8 ' EXPECT=2 report 'comment 8' pass
+DOWN=99 DOWN_AT='issues/8 ' EXPECT=2 report 'comment 8 file priority on up/project' fail
+DOWN=99 DOWN_AT='issues/8 ' EXPECT=2 report 'comment 8' fail
+report 'comment 8 close 8' fail
+unreleased
+report 'comment 8 close 8 comment close' pass
+printf '%s\n' 'PASS main-check files one issue when main breaks, names the check and the merges, and closes it when main passes, and closes the one about a run without a result'

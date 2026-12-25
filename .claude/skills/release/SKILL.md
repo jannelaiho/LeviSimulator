@@ -14,6 +14,8 @@ them. If anything below fails, stop and report: do not improvise around it.
 1. After a merge the `Check main` workflow runs T0 on `main`, compiles every art style's shaders and starts the built game in a
    browser (`game/tests/e2e/start-check.mjs`: a new player walks, sees a picture, and goes on after a reload). When it passes it starts the `Release` workflow
    (`.github/workflows/auto-release.yml`) for that commit.
+   When a download fails and there is no verdict, it checks the newest `main` again by itself after 1 and then 5 minutes; after the third
+   time it files the urgent issue "main was not released". A failed test is never tried again.
 2. `tools/auto-release.sh` makes the draft release point at that commit, publishes it, starts the deploy workflow on its tag
    and waits until it is live, then looks at the live page: its scripts and styles arrive, they name the
    right release, the server answers. A page that stays broken counts as a failed deploy. It makes no release when only docs, tools or tests changed since the last one. While releases

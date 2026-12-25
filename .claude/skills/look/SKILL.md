@@ -95,6 +95,9 @@ On software WebGL (cloud containers) it draws only the frames a picture needs (a
 `--roots` need every frame and are slow there. Normal or `--gfx high` pictures: use `--size 640x360` (or smaller), one `--at` stop and `--freeze` or a small `--settle`; a normal run on the fell takes minutes and a lot of memory in the cloud, so try low first. Don't write a `run.sh --one` script just to get past the character
 creator: look.mjs does it. Needs a built `dist` served on a free port. For a quick offline look: `sh tests/e2e/look-serve.sh [--dist DIR] [port]` from `game/` builds into a private temp directory, serves it with `vite preview` and prints vite's "Local:" URL line when ready (`--dist DIR` serves a build you already have instead, and `VITE_FLAGS=<name>` in front goes into the build it makes); stop it by its process id, and its server stops with it. A port that is already in use is refused before the build, so an old server cannot answer in place of yours. A second serve is refused by vite's command lock unless `--bypass-lock` is passed; the script passes it, as each serve has its own directory and port.
 
+**The ground picture** (aerial photo) shows only beyond 450 to 950 m, and never in Comic strip, so close views compare equal whatever you
+change: use far views in Painted (`--freeze --cam 100,720,100,-2204,194,-806`), with a control pair that is meant to look different.
+
 **The sky** (clouds, moon, stars, northern lights, snowfall): `--at "-905,-1939@yaw=-1.0,pitch=-0.02,dist=8"` is open. At `frontslope` and
 the ski rental the slope pushes the camera up, so the picture is mostly ground. Snowfall in motion is several pictures of one run:
 `--seed 1 --settle 0 --weather heavysnow --do frames:6 --shot a --do frames:6 --shot b`.

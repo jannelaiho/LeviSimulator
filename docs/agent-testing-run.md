@@ -106,6 +106,7 @@ export default async ({ A, lib }) => {
 **Things that appear only out of view.** A waiting ski class, or a skier or walker of the other player, never appears while the player looks at the spot, so a step that teleports there sees nothing. Teleport to 12 to 40 m from it, face it, then call `await lib.lookAway(page)`: it turns the camera round for 1.5 s and back.
 
 **Seeded pages** (`seedPage`) stand still until frames are run: run them with `__seed.run(frames)`, or wait for a page promise inside `__seed.during(promise)`; `simWait` and `window.__levi.setup` waits throw on a page that stands still.
+`__seed.run` returns a promise, so always `await` it: without that the script measures a page that has not moved, finds nothing and reads as a pass.
 
 **After a reload** use `resumeGame(page, { online })`, not `enterGame`, which looks for the new-character button.
 

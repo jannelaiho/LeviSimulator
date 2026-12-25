@@ -7,6 +7,7 @@ import type { ActionKind } from "../player/actionKind";
 import { theftIsMeant } from "../player/actions";
 import type { Avatar } from "../player/avatar";
 import type { CameraRig } from "../player/cameraRig";
+import { OffEaves } from "../player/offEaves";
 import { swayRoom } from "../player/swayRoom";
 import { hourOfDay, type Command, type SimState } from "../sim";
 import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes";
@@ -212,6 +213,7 @@ export class DriveSystem {
   private camPos = new THREE.Vector3();
   private camInit = false;
   private boom = new ChaseBoom();
+  private readonly offEaves = new OffEaves();
   private sirenT = 0;
   private readonly nearCars: NpcCar[] = [];
   private readonly blockCars: NpcCar[] = [];
@@ -1477,7 +1479,8 @@ export class DriveSystem {
       }
       const ground = this.d.world.heightAt(cx, cz) + 0.8;
       if (cyy < ground) cyy = ground;
-      if (!this.camInit) {
+      const fresh = !this.camInit;
+      if (fresh) {
         this.camPos.set(cx, cyy, cz);
         this.camInit = true;
       } else {
@@ -1489,6 +1492,7 @@ export class DriveSystem {
         if (blocked) keepOutside(this.camPos, V3b.set(cx, cyy, cz), blocked);
       }
       cam.position.copy(this.camPos);
+      this.offEaves.move(cam.position, this.d.world.clearEaves, fresh, dt);
       this.d.world.clearLogEnds(cam.position);
       const fx = -Math.sin(yaw),
         fz = -Math.cos(yaw);

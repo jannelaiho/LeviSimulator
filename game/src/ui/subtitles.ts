@@ -67,6 +67,8 @@ class Strip {
   private phone: HTMLElement | null = null;
   private beside = false;
   private alone = false;
+  private veiledAt = -1e9;
+  private veiled = false;
 
   private mount(): HTMLDivElement {
     if (this.root) return this.root;
@@ -138,8 +140,14 @@ class Strip {
     const ttl = Math.min(8, Math.max(seconds, Math.min(7, 2 + text.length * 0.06)));
     const sub: Sub = { el, key, prio, ttl, life: ttl, color, dying: false };
     this.live.push(sub);
+    this.veiledAt = -1e9;
     if (this.driving) this.showOne();
     return sub;
+  }
+
+  recheck(): void {
+    this.placedAt = -1e9;
+    this.veiledAt = -1e9;
   }
 
   drop(s: Sub): void {
@@ -172,6 +180,32 @@ class Strip {
         this.placeTouch(root);
       }
     } else this.placeBesidePhone(root);
+    this.hideUnderWheel();
+  }
+
+  /** A caption half under a wheel reads as broken text: it shows whole or not at all. */
+  private hideUnderWheel(): void {
+    const html = document.documentElement.classList;
+    const open = html.contains("choice-open") || html.contains("wheel-open");
+    if (!open && !this.veiled) return;
+    const now = performance.now();
+    if (open && now - this.veiledAt < 250) return;
+    this.veiledAt = now;
+    const w = open ? document.querySelector<HTMLElement>(".rwheel.show")?.getBoundingClientRect() : null;
+    this.veiled = false;
+    for (const s of this.live) {
+      let under = false;
+      if (w?.width) {
+        const l = s.el.getBoundingClientRect();
+        const cx = (w.left + w.right) / 2,
+          cy = (w.top + w.bottom) / 2;
+        const dx = (Math.max(l.left, Math.min(cx, l.right)) - cx) / (w.width / 2),
+          dy = (Math.max(l.top, Math.min(cy, l.bottom)) - cy) / (w.height / 2);
+        under = dx * dx + dy * dy < 1;
+      }
+      s.el.style.visibility = under ? "hidden" : "";
+      this.veiled ||= under;
+    }
   }
 
   private placeBesidePhone(root: HTMLDivElement): void {

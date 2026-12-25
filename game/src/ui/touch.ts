@@ -21,6 +21,7 @@ import { audio } from "../audio";
 import { runTimedHold } from "./holdLoop";
 import { pinchNotch } from "./pinch";
 import type { TouchCtx } from "./touchTypes";
+import { subtitles } from "./subtitles";
 import type { Stow } from "../player/stow";
 export type { TouchCtx } from "./touchTypes";
 
@@ -798,6 +799,7 @@ export class TouchControls {
     const { label, hold } = parsePrompt(html);
     this.eHold = hold;
     show(this.eBtn, !!(label || hold));
+    subtitles.recheck();
     if (!label && !hold) return;
     setHTML(this.eBtn.querySelector(".ic")!, ICON[iconFor(label || hold)]);
     setText(this.eBtn.querySelector(".t")!, label || hold.charAt(0).toUpperCase() + hold.slice(1));

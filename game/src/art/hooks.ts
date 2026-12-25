@@ -29,7 +29,7 @@ export interface ArtMaterials {
   /** Ski, tyre and foot marks, multiplied onto the snow. */
   tracks: THREE.ShaderMaterial;
   skiSpray: THREE.ShaderMaterial;
-  /** Snow thrown up by falls and wheels; one material per puff, its `opacity` falls as it ages. */
+  /** Snow thrown up by falls and wheels; one material per puff, its `opacity` falls as it ages. `userData.spray`: off a vehicle, seen in front of it. */
   snowPuffs: THREE.SpriteMaterial;
   pisteMarkers: THREE.MeshLambertMaterial;
   lampHalos: THREE.PointsMaterial;

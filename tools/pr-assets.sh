@@ -78,7 +78,7 @@ while :; do
     break
   fi
   head=$(assets commit-tree "$tree" -p "$tip" -m "docs: add screenshots for $branch")
-  assets push -q origin "$head:refs/heads/pr-assets" && break
+  assets push -q origin "$head:refs/heads/pr-assets" >&2 && break
   if [ "$attempt" -gt 3 ]; then
     echo "pr-assets: push failed $attempt times, giving up" >&2
     exit 1

@@ -27,6 +27,7 @@ git -C "$tmp/mine" config core.hooksPath "$tmp/hooks"
 mkdir "$tmp/hooks"
 cat >"$tmp/hooks/pre-push" <<'EOF2'
 #!/bin/sh
+echo 'from the pre-push hook'
 git cat-file --batch-all-objects --batch-check='%(objectname)' >"$TEST_TMP/held"
 cd "$TEST_TMP"
 left=$(cat races)

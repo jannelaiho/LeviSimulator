@@ -21,13 +21,14 @@ import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { enterSeeded, seedPage, untilSeeded } from "./helpers/seededTrip.mjs";
 import { leaveOutDraws } from "./helpers/shaderWatch.mjs";
 import { doorFadeOver, enterVenue, leaveVenue } from "./helpers/venueStop.mjs";
-import { GPU_ARGS, neutralQuery, setClock, suppressDraws, waitTitle } from "./lib.mjs";
+import { GPU_ARGS, neutralQuery, setClock, suppressDraws, until, waitTitle } from "./lib.mjs";
 
 const { values: opt } = parseArgs({ options: { since: { type: "string" }, main: { type: "string" }, "not-mine": { type: "string" } } });
 const GAME = path.resolve(import.meta.dirname, "../..");
 const REPO = path.dirname(GAME);
 const FILE = "game/tests/weight-limits.json";
-const SETTLE_FRAMES = 120;
+const SETTLE_FRAMES = 240;
+const COMPILE_MS = 500;
 const FRAMES = 60;
 const TURNS = 4;
 const LEAST_SPEED = 5;
@@ -198,12 +199,25 @@ async function visit(page, { at, room, road, time, turns = TURNS }) {
   await doorFadeOver(page, untilSeeded);
   // round once first, so that nothing is built or sent for the first time while it is counted
   await page.evaluate(lookRound, { frames: SETTLE_FRAMES, turns });
+  // the browser compiles busy code in real time on another thread, and until that code is in use it makes a new object for many a number it reads
+  await page.waitForTimeout(COMPILE_MS);
+  await page.evaluate(() => window.__seed.run(4));
   if (!road) return;
   const speed = await page.evaluate(() => {
     const { vehicles, current } = window.__levi.state.drive;
     return vehicles.find((v) => v.id === current)?.speed ?? 0;
   });
   if (!(Math.abs(speed) > LEAST_SPEED)) throw new Error(`${road}: the car goes only ${speed.toFixed(1)} m/s`);
+}
+
+/** Left alone, the game builds one sound every eighth of a second, from when the browser lets sound begin until after the first scene is counted. */
+async function buildSounds(page) {
+  const playing = await until(page, () => window.__leviAudio.ready && window.__leviAudio.state === "running", null, 30_000);
+  if (!playing) throw new Error("the sound never began");
+  await page.evaluate(() => {
+    const { bank } = window.__leviAudio;
+    while (bank.warm());
+  });
 }
 
 async function countOn(device, url, dist) {
@@ -232,6 +246,7 @@ async function countOn(device, url, dist) {
     await page.goto(`${url}/?debug${query}${neutralQuery(query)}&style=${style}`);
     await waitTitle(page);
     if (!(await enterSeeded(page, { phone: device === "phone" }))) throw new Error("the game never began");
+    await buildSounds(page);
     await page.evaluate(() => {
       window.__e2eDraw = Number.POSITIVE_INFINITY;
       window.__leviWeather.force = { snow: 0, cloud: 0 };

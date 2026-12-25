@@ -436,6 +436,10 @@ const THREAD_CLOSER_M = 1.7;
 const BACK_V = 1.4;
 const BEHIND_M = 1;
 const SAME_CAR_M = 1;
+/** Radians: a bus behind the car that heads this much the same way is not let by when the car backs off. */
+const SAME_WAY = 1;
+/** A friend may be driving: only the middle of their vehicle is known. */
+const FRIEND_HALF_M = 3;
 /** How long a car that has backed off waits for the bus to pull away. */
 const LET_BY_S = 7;
 const ASKED_S = 0.3;
@@ -1153,8 +1157,12 @@ export class Vehicles {
   }
 
   private holdsBus(v: Vehicle): boolean {
-    for (const { active, heldBy } of this.props)
-      if (active && heldBy && heldBy.for > JAMMED_S && dist2(heldBy.x - v.x, heldBy.z - v.z) < SAME_CAR_M) return true;
+    for (const o of this.props) {
+      const by = o.heldBy;
+      if (!o.active || !by || by.for <= JAMMED_S || dist2(by.x - v.x, by.z - v.z) >= SAME_CAR_M) continue;
+      const behind = (o.x - v.x) * Math.sin(v.yaw) + (o.z - v.z) * Math.cos(v.yaw) > 0;
+      if (!behind || Math.abs(angDiff(v.yaw, o.yaw)) > SAME_WAY) return true;
+    }
     return false;
   }
 
@@ -1210,7 +1218,7 @@ export class Vehicles {
       tail = foot[2];
     let people = freeAt(c.px, c.pz, v.x, v.z, fx, fz, tail, 1.8, 40);
     people = freeOnLine(c.obstacles, c.obstacles.length, v.x, v.z, fx, fz, tail, 1.5, people);
-    people = freeOnLine(this.others, this.others.length, v.x, v.z, fx, fz, tail, 1.8, people);
+    people = freeOnLine(this.others, this.others.length, v.x, v.z, fx, fz, tail + FRIEND_HALF_M, 1.8, people);
     people = freeOnLine(this.fixed, this.fixed.length, v.x, v.z, fx, fz, tail, 1.8, people);
     people = freeOnLine(this.herd, this.herd.length, v.x, v.z, fx, fz, tail, 1.8, people);
     let free = this.vehicleOnWay(foot, 40);

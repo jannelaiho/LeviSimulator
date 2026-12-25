@@ -169,8 +169,8 @@ for (const [type, name] of [
 
 {
   // the order of a frame: people are pushed off vehicles, then hits are counted, then the traffic moves on
-  const runOver = (type, hz, v) => {
-    const car = { active: true, type, style: 0, x: 0, z: 12, y: 0, yaw: 0, v, vmax: v, slot: 0, r: 1.6, role: "driver" };
+  const runOver = (type, hz, v, z = 12) => {
+    const car = { active: true, type, style: 0, x: 0, z, y: 0, yaw: 0, v, vmax: v, slot: 0, r: 1.6, role: "driver" };
     const traffic = Object.assign(Object.create(M.Vehicles.prototype), {
       list: type === 5 ? [] : [car],
       groomers: type === 5 ? [car] : [],
@@ -200,7 +200,7 @@ for (const [type, name] of [
     });
     let hit = false;
     impacts.flattenedByTraffic = () => (hit = true);
-    for (let t = 0; t < 14 / v && !hit; t += 1 / hz) {
+    for (let t = 0; t < 14 / Math.abs(v) && !hit; t += 1 / hz) {
       M.NpcSystem.prototype.pushPlayer.call(npcs, s.player, 1 / hz);
       impacts.traffic(s);
       car.z -= v / hz;
@@ -218,6 +218,7 @@ for (const [type, name] of [
     for (const hz of [30, 60, 120]) if (!runOver(type, hz, v)) missed.push(`${type}@${hz}`);
   ok(!missed.length, `whoever stands in front of traffic is run over at every frame rate (missed: ${missed.join() || "none"})`);
   ok(!runOver(0, 60, 1), "but not by a car that only rolls");
+  ok(!runOver(0, 60, -1.4, 2.6), "nor by a car that backs off from somebody at its nose");
 }
 
 {

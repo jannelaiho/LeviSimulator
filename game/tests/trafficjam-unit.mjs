@@ -30,7 +30,7 @@ const DT = 1 / 20;
 {
   const road = { id: "r1", kind: "main", width: 7.5, points: Array.from({ length: 21 }, (_, i) => [0, -i * 20]) };
   const world = { features: { roads: [road], buildings: [] }, heightAt: (_x, z) => -z / 10, isOnRoad: () => true, collide: () => false };
-  const meet = (behind = []) => {
+  const meet = (behind = [], friends = [], busBehind = false) => {
     const traffic = new M.Vehicles(world, 1);
     const c = { dt: DT, px: 1e6, pz: 1e6, pmode: "walk", obstacles: [], bodies: [] };
     const cars = [-60, -45].map((z, i) => {
@@ -39,19 +39,24 @@ const DT = 1 / 20;
     });
     const bus = { active: true, type: 2, x: 1.875, y: 0, z: -120, yaw: Math.PI, v: 0, box: [1.28, 6.5, 6.1], honkT: 0, heldBy: { x: 0, z: 0, for: 0 } };
     traffic.props.push(bus);
+    if (busBehind) Object.assign(bus, { z: -30, yaw: 0 });
     const [first, second] = cars;
     const [, nose, tail] = traffic.footprint(first);
     const run = (secs) => {
       for (let t = 0; t < secs; t += DT) {
         for (const v of cars) traffic.drive(v, c, 1e6, v.vmax);
-        const near = first.z - nose - bus.z - bus.box[1] < 6;
-        Object.assign(bus.heldBy, { x: first.x, z: first.z - (nose - tail) / 2, for: waits && near ? 10 : 0 });
+        const by = busBehind ? second : first;
+        const near = busBehind || first.z - nose - bus.z - bus.box[1] < 6;
+        Object.assign(bus.heldBy, { x: by.x, z: by.z - (nose - tail) / 2, for: waits && near ? 10 : 0 });
       }
     };
     let waits = false;
+    if (busBehind) traffic.solids = [{ x: 1.875, z: -120, yaw: 0, kind: "car", color: "" }];
     run(60);
+    if (busBehind) bus.z = second.z + tail + 9;
     const stood = cars.map((v) => ({ z: v.z, cur: { ...v.cur } }));
     c.obstacles.push(...behind.flatMap(([x, z]) => [x, second.z + z]));
+    traffic.others.push(...friends.flatMap(([x, z]) => [x, second.z + tail + z]));
     waits = true;
     run(5);
     return { traffic, cars, stood, run, room: first.z - stood[0].z, gap: second.z - first.z - nose - tail };
@@ -72,6 +77,13 @@ const DT = 1 / 20;
   );
   const watched = meet([[1.875, 4.5]]);
   ok(watched.cars[1].z - watched.stood[1].z < 1.5, `nobody is backed into (${(watched.cars[1].z - watched.stood[1].z).toFixed(1)} m)`);
+  const followed = meet([], [[1.875, 2.4 + 2]]);
+  const [, , back] = followed.traffic.footprint(followed.cars[1]);
+  const left = followed.traffic.others[1] - 2.4 - followed.cars[1].z - back;
+  ok(left > 0, `nor is a friend's car right behind (${left.toFixed(1)} m left)`);
+  const overtaken = meet([], [], true);
+  const moved = Math.max(...overtaken.cars.map((v, i) => v.z - overtaken.stood[i].z));
+  ok(moved < 0.1 && overtaken.cars[1].stopT > 4, `a bus behind a queue is not backed towards (${moved.toFixed(1)} m)`);
 }
 
 {

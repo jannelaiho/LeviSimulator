@@ -987,6 +987,7 @@ export class Impacts {
         return;
       }
       const [half, front, back] = this.d.npcs.traffic.footprint(c);
+      if (c.v < 0 && along > 0) continue;
       // wider than pushPlayer's 0.4 m, which has already moved them off the nose this frame
       if (along > front + 0.55 || along < -back - 0.35 || Math.abs(side) > half + 0.35) continue;
       this.flattenedByTraffic(s, c, cfx, cfz, side);

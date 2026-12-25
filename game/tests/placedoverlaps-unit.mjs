@@ -50,6 +50,12 @@ const post = box(0.14, 3, 0.14),
   const seen = (z) => flickering({ models: [board, picture], placed: [at(0, 100, 1, 100, "a.board"), at(1, 100, 1.1, 100 + z, "a.picture")], own: [] }).length;
   ok(seen(0.002) > 0 && seen(0) > 0, "a picture 2 mm before its board flickers");
   ok(seen(0.012) === 0, "at 12 mm it does not");
+
+  const wall = box(50, 9, 0.1);
+  const bar = { pos: [20, 1, 0.09, 20.07, 1, 0.09014, 20.07, 3, 0.09014, 20, 3, 0.09], idx: [0, 1, 2, 0, 2, 3], col: [250, 250, 250] };
+  const barSeen = (z) => flickering({ models: [wall, bar], placed: [at(0, 100, 0, 100, "a.wall"), at(1, 100, 0, 100 + z, "a.bar")], own: [] }).length;
+  ok(barSeen(0) === 0, "a narrow bar 4 cm before the far end of a long wall does not, though its rounded corners tilt it");
+  ok(barSeen(-0.04) === 1, "the same bar in the wall's plane does");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

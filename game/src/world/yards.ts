@@ -590,6 +590,8 @@ function satDishProto(): Proto {
 function thermometerProto(): Proto {
   return new Proto([pt(bx(0.13, 0.4, 0.02, 0, 0, 0.012), C("#f4f4f4")), pt(bx(0.02, 0.26, 0.012, 0, -0.03, 0.026), C("#c8231c"))]);
 }
+/** The lowest an art style's roof reaches below the top of the wall. */
+const EAVES_ROOM_M = 0.3;
 function antlersProto(): Proto {
   const bone = C("#d9ccb0");
   const p: Part[] = [pt(bx(0.3, 0.22, 0.04, 0, 0, 0.02), WOOD_D)];
@@ -690,6 +692,8 @@ interface Item {
   ch?: number;
   /** Half width, half depth, underside and top of a roof that stands out over the walls. */
   eave?: [number, number, number, number];
+  /** How far a thing on a wall reaches above the point it hangs at. */
+  up?: number;
   align?: boolean;
   light?: [number, number];
   glowMatch?: boolean;
@@ -740,7 +744,7 @@ function fixtureItems(it: (o: Item) => Item) {
     hideBench: it({ name: "hideBenches", mode: "wall", r: 0.85, d: 0.5, protos: [hideBenchProto()], solid: [0.8, 0.22], ch: 0.85 }),
     skis: it({ name: "leaningSkis", mode: "wall", r: 0.6, d: 0.4, protos: [standsSolid(skisProto())] }),
     thermo: it({ name: "thermometers", mode: "onwall", r: 0.2, d: 1.6, protos: [thermometerProto()] }),
-    antlers: it({ name: "antlers", mode: "onwall", r: 0.6, d: 2.4, protos: [antlersProto()] }),
+    antlers: it({ name: "antlers", mode: "onwall", r: 0.6, d: 2.4, up: 0.76, protos: [antlersProto()] }),
     dish: it({ name: "satDishes", mode: "onwall", r: 0.5, d: -1, protos: [satDishProto()] }),
     firepit: it({
       name: "firePits",
@@ -1325,8 +1329,10 @@ export class Yards {
           yardSeats(item.name, x, z, this.hf.heightAt(x, z), yawOut);
           this.occ.add(x, z, item.r * 0.8);
         } else {
-          const y = item.d! > 0 ? this.hf.heightAt(x, z) + item.d! : ground + Math.min(height - 0.7, 2.6 + jitter * 3);
-          if (y < this.hf.heightAt(x, z) + 1.2) continue;
+          const low = this.hf.heightAt(x, z) + 1.2;
+          const hung = item.d! > 0 ? this.hf.heightAt(x, z) + item.d! : ground + Math.min(height - 0.7, 2.6 + jitter * 3);
+          if (hung < low) continue;
+          const y = item.up ? Math.max(low, Math.min(hung, ground + height - EAVES_ROOM_M - item.up)) : hung;
           this.put(item, proto, x + e.nx * 0.01, z + e.nz * 0.01, yawOut, paint, gi, y);
         }
         this.count(item.name);

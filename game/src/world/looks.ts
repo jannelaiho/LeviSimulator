@@ -927,7 +927,7 @@ export function iihku(c: LookCtx): void {
     steel = C("#b9bec4");
   const parts: { geo: THREE.BufferGeometry; color: THREE.Color }[] = [];
   parts.push({ geo: box(2.6, 0.45, 1.02, 0, 0.225, 0.49), color: LOOK.render });
-  parts.push({ geo: box(2.62, 0.05, 1.02, 0, 0.47, 0.5), color: SNOW });
+  parts.push({ geo: box(2.62, 0.05, 0.99, 0, 0.47, 0.5), color: SNOW });
   for (let k = 0; k < 3; k++) {
     const h = 0.15 * (k + 1),
       dz = 1.0 + (2 - k) * 0.32;

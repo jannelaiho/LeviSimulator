@@ -1,6 +1,7 @@
 import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { onStanding } from "./standing";
+import { offLiftLines, type Push } from "../world/liftLines";
 import { hitsTallSolid, offTallSolids } from "../world/tallSolids";
 import { inTreeAt } from "../world/trunks";
 import { defineFeature, type AppContext, type FrameInfo, type Handles, type TickInfo } from "../features/context";
@@ -14,7 +15,7 @@ import { TOUCH } from "../ui/device";
 import { touchPad } from "../ui/touch";
 import { FLY_FARE } from "./fares";
 import { buildHelicopter, SKID_Y } from "./model";
-import { type Flight, LIFT_RPM, newFlight, type Probes, type Stick, SPOOL_DOWN_S, stepFlight } from "./pilot";
+import { type Flight, LIFT_RPM, newFlight, type Probes, ROTOR_R, type Stick, TALL_M, SPOOL_DOWN_S, stepFlight } from "./pilot";
 import { SEAT_LIFT } from "./seats";
 import { PAD_R } from "./site";
 import { CROWD_S, goesHome, HOME_M, nearPad, padTaken } from "./padShare";
@@ -403,7 +404,7 @@ function mountRemotes(ctx: Ctx, remote: RemoteHelis, heliPad: Handles["heli"], o
   return prevPose;
 }
 
-function createProbes(ctx: Ctx, heliPad: Handles["heli"], ground: Fly["ground"]) {
+function createProbes(ctx: Ctx, heliPad: Handles["heli"], ground: Fly["ground"], others: (x: number, y: number, z: number, push: Push) => void) {
   const world = ctx.simWorld;
   const deck = heliPad.padPose;
   const rest = (x: number, z: number): number => {
@@ -427,6 +428,10 @@ function createProbes(ctx: Ctx, heliPad: Handles["heli"], ground: Fly["ground"])
       at.x = _probe.x;
       at.z = _probe.z;
       return hit;
+    },
+    offAir: (x, y, z, push) => {
+      offLiftLines(x, y, z, ROTOR_R, TALL_M, push);
+      others(x, y, z, push);
     },
   };
   return { rest, probes };
@@ -474,7 +479,7 @@ export default defineFeature("heliFly", {
     model.group.visible = false;
     ctx.world.root.add(model.group);
     const prevBits = net.mountBits;
-    const { rest, probes } = createProbes(ctx, heliPad, ground);
+    const { rest, probes } = createProbes(ctx, heliPad, ground, (x, y, z, push) => remote.offFlying(x, y, z, net.selfId, push));
     const k: Fly = {
       ctx,
       heliPad,

@@ -28,6 +28,15 @@ const TILT_K = 2.5;
 /** how quickly skids on snow stop a landed helicopter sliding, per second */
 const SKID_K = 4;
 
+/** metres from the skids to the top of the rotor */
+export const TALL_M = 3.6;
+/** seconds a climb waits while the helicopter slides out from under something, before it goes up regardless */
+const UNDER_S = 4;
+/** metres still to slide for the climb to wait: one that only presses against the side goes up along it */
+const UNDER_M = 1;
+/** metres a rotor may be pressed at a wall or a tree by a lift line on its other side */
+const BACK_M = 0.15;
+
 export interface Flight {
   x: number;
   /** the skids' height */
@@ -44,6 +53,8 @@ export interface Flight {
   roll: number;
   rpm: number;
   landed: boolean;
+  /** seconds the climb has been held under something */
+  held: number;
 }
 
 /** what the pilot asks for, each -1..1: forward, turn right, climb */
@@ -58,13 +69,15 @@ export interface Probes {
   blocked(x: number, y: number, z: number): boolean;
   /** moves a circle at height y out of house walls, trees and pylons */
   offWalls?(at: { x: number; z: number }, y: number, r: number): boolean;
+  /** tells how far each lift line and flying helicopter moves the whole helicopter, at height y, out of its way */
+  offAir?(x: number, y: number, z: number, push: (dx: number, dz: number) => void): void;
   edge: number;
 }
 
 export type StepResult = "flying" | "landed" | "touchdown" | "crash" | "bump";
 
 export function newFlight(x: number, y: number, z: number, yaw: number): Flight {
-  return { x, y, z, yaw, vx: 0, vy: 0, vz: 0, yawRate: 0, pitch: 0, roll: 0, rpm: 0, landed: true };
+  return { x, y, z, yaw, vx: 0, vy: 0, vz: 0, yawRate: 0, pitch: 0, roll: 0, rpm: 0, landed: true, held: 0 };
 }
 
 const ease = (k: number, dt: number): number => 1 - Math.exp(-k * dt);
@@ -93,10 +106,28 @@ let x0 = 0,
   z0 = 0,
   z1 = 0;
 
-/** Finds how far the houses on each side push the rotors, and answers by how much the gap between them is too narrow. */
-function pushRotors(f: Flight, y: number, p: Probes): number {
-  x0 = x1 = z0 = z1 = 0;
-  if (!p.offWalls) return 0;
+const push = (dx: number, dz: number): void => {
+  x0 = Math.min(x0, dx);
+  x1 = Math.max(x1, dx);
+  z0 = Math.min(z0, dz);
+  z1 = Math.max(z1, dz);
+};
+let airHit = false;
+/** Something this little inside is where a slide ends: rounding leaves it on either side. */
+const TOUCH_M = 1e-3;
+const hitAir = (dx: number, dz: number): void => {
+  airHit ||= Math.hypot(dx, dz) > TOUCH_M;
+};
+
+function inAir(f: Flight, y: number, p: Probes): boolean {
+  airHit = false;
+  p.offAir?.(f.x, y, f.z, hitAir);
+  return airHit;
+}
+
+/** Finds how far the houses, trees and pylons on each side push the rotors. */
+function pushRotors(f: Flight, y: number, p: Probes): void {
+  if (!p.offWalls) return;
   const s = Math.sin(f.yaw),
     c = Math.cos(f.yaw);
   for (const [right, back, up, r] of SPINNING) {
@@ -104,44 +135,104 @@ function pushRotors(f: Flight, y: number, p: Probes): number {
       z = f.z - s * right + c * back;
     clearAt.x = x;
     clearAt.z = z;
-    if (!p.offWalls(clearAt, y + up, r)) continue;
-    x0 = Math.min(x0, clearAt.x - x);
-    x1 = Math.max(x1, clearAt.x - x);
-    z0 = Math.min(z0, clearAt.z - z);
-    z1 = Math.max(z1, clearAt.z - z);
+    if (p.offWalls(clearAt, y + up, r)) push(clearAt.x - x, clearAt.z - z);
   }
+}
+
+function pushAir(f: Flight, y: number, p: Probes): void {
+  p.offAir?.(f.x, y, f.z, push);
+}
+
+/** Answers by how much the gap between the things that push is too narrow. */
+function measure(f: Flight, y: number, p: Probes, by: typeof pushRotors): number {
+  x0 = x1 = z0 = z1 = 0;
+  by(f, y, p);
   return Math.max(Math.min(-x0, x1), Math.min(-z0, z1));
 }
 
-/** Eases the helicopter sideways until its rotors are clear of the houses beside it, and stops it before a gap too narrow for them. */
-function rotorsOffWalls(f: Flight, ox: number, oz: number, y: number, p: Probes, dt: number): void {
-  const squeeze = pushRotors(f, y, p);
+/** Eases the helicopter sideways until it is clear of what is beside it, stops it before a gap too narrow for it, and answers how far it had to go. */
+function slideOff(f: Flight, ox: number, oz: number, y: number, p: Probes, dt: number, by: typeof pushRotors): number {
+  const squeeze = measure(f, y, p, by);
   if (squeeze > SQUEEZE_M) {
     const nx = f.x,
       nz = f.z;
     f.x = ox;
     f.z = oz;
-    if (pushRotors(f, y, p) < squeeze) {
+    if (measure(f, y, p, by) < squeeze) {
       f.vx = f.vz = 0;
-      return;
+      return 0;
     }
     f.x = nx;
     f.z = nz;
-    pushRotors(f, y, p);
+    measure(f, y, p, by);
   }
   // pushed from both sides it goes to the middle, where a full step would swing it to and fro
   const share = squeeze > 0 ? 0.5 : 1;
   const dx = (x0 + x1) * share,
     dz = (z0 + z1) * share,
     far = Math.hypot(dx, dz);
-  if (far < 1e-4) return;
+  if (far < 1e-4) return 0;
   const k = Math.min(1, ((Math.hypot(f.vx, f.vz) + WALL_SLIDE) * dt) / far);
   f.x += dx * k;
   f.z += dz * k;
   const into = (f.vx * dx + f.vz * dz) / far;
-  if (into >= 0) return;
-  f.vx -= (dx / far) * into;
-  f.vz -= (dz / far) * into;
+  if (into < 0) {
+    f.vx -= (dx / far) * into;
+    f.vz -= (dz / far) * into;
+  }
+  return far;
+}
+
+/** How far the houses, trees and pylons push the rotors back against the way ux, uz. */
+function pushedBack(f: Flight, y: number, p: Probes, ux: number, uz: number): number {
+  measure(f, y, p, pushRotors);
+  return -Math.min(ux * x0, ux * x1) - Math.min(uz * z0, uz * z1);
+}
+
+/** Keeps the helicopter out of the lift lines and the others in the air, but never by pushing it into a wall or a tree. Says whether it is on its way out from deep in one. */
+function slideOffAir(f: Flight, ox: number, oz: number, y: number, p: Probes, dt: number): boolean {
+  if (!p.offAir) return false;
+  const x = f.x,
+    z = f.z;
+  const far = slideOff(f, ox, oz, y, p, dt, pushAir);
+  const dx = f.x - x,
+    dz = f.z - z,
+    step = Math.hypot(dx, dz);
+  if (step < 1e-6) return false;
+  const nx = f.x,
+    nz = f.z,
+    back = pushedBack(f, y, p, dx / step, dz / step),
+    solid = p.blocked(nx, y, nz);
+  if (back <= BACK_M && !solid) return far > UNDER_M;
+  f.x = x;
+  f.z = z;
+  const worse = (back > BACK_M && back > pushedBack(f, y, p, dx / step, dz / step)) || (solid && !p.blocked(x, y, z));
+  if (!worse) {
+    f.x = nx;
+    f.z = nz;
+    return far > UNDER_M;
+  }
+  const deeper = Math.min(0, ((x - ox) * dx + (z - oz) * dz) / (step * step));
+  f.x -= dx * deeper;
+  f.z -= dz * deeper;
+  if (deeper < 0 && pushedBack(f, y, p, dx / step, dz / step) > BACK_M) {
+    f.x = ox;
+    f.z = oz;
+  }
+  return false;
+}
+
+/** Sinking stops on top of what hangs or flies below; a climb waits under it while the helicopter slides out, and never for long. */
+function heldInAir(f: Flight, ny: number, sliding: boolean, p: Probes, dt: number): boolean {
+  if (!inAir(f, ny, p)) {
+    f.held = 0;
+    return false;
+  }
+  if (f.vy <= 0) return f.vy < 0 && !inAir(f, f.y, p);
+  const nearTop = !inAir(f, ny + TALL_M, p);
+  if (nearTop || !sliding || f.held >= UNDER_S || p.blocked(f.x, f.y, f.z)) return false;
+  f.held += dt;
+  return true;
 }
 
 export function stepFlight(f: Flight, stick: Stick, p: Probes, dt: number, engine = true): StepResult {
@@ -198,7 +289,12 @@ export function stepFlight(f: Flight, stick: Stick, p: Probes, dt: number, engin
     ny = Math.max(f.y, top);
     f.vy = Math.min(f.vy, 0);
   }
-  rotorsOffWalls(f, ox, oz, ny, p, dt);
+  slideOff(f, ox, oz, ny, p, dt, pushRotors);
+  const sliding = slideOffAir(f, ox, oz, ny, p, dt);
+  if (heldInAir(f, ny, sliding, p, dt)) {
+    ny = f.y;
+    f.vy = 0;
+  }
   if (p.blocked(f.x, ny, f.z)) {
     const nx = f.x;
     const nz = f.z;

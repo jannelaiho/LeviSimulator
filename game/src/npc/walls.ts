@@ -251,6 +251,7 @@ export interface WallMem {
   wallNx?: number;
   wallNz?: number;
 }
+export const noWall = (): Required<WallMem> => ({ wallT: 0, wallS: 1, wallNx: 0, wallNz: 0 });
 
 export function slideMove(walls: Walls, b: { x: number; z: number }, mx: number, mz: number, r: number, mem: WallMem | null, dt: number): boolean {
   const len = Math.sqrt(mx * mx + mz * mz);

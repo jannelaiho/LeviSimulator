@@ -563,13 +563,15 @@ export class CrimeGlue implements StrikeHooks {
     return m.t;
   }
 
+  private readonly nearBodies: Body[] = [];
   private target(s: SimState): Target | null {
     const p = s.player;
     if ((p.mode !== "walk" && p.mode !== "ski") || s.interior || (s.brawl?.downT ?? 0) > 0) return null;
     const npcs = this.o.npcs;
     let best: Body | null = null,
       bd = 2.2;
-    for (const b of npcs.bodies) {
+    const near = npcs.bodiesNear(p.x, p.z, bd, this.nearBodies);
+    for (const b of near) {
       if (b.fight?.mode !== "down") continue;
       if (!b.role || b.role === "driver" || b.role === "reindeer" || b.kind === "deer" || b.kind === "bear" || b.kind === "moose" || this.robbed.has(b))
         continue;
@@ -628,7 +630,7 @@ export class CrimeGlue implements StrikeHooks {
       fz = -Math.cos(p.yaw);
     let pb: Body | null = null,
       pd = p.mode === "walk" && dist2(p.vx, p.vz) < 2.2 ? 1.8 : 0;
-    for (const b of npcs.bodies) {
+    for (const b of near) {
       const dx = b.x - p.x,
         dz = b.z - p.z;
       const d = dist2(dx, dz);

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import { seatedPose } from "./anim";
-import { lodFor, spawnHidden, unseenR, type Body, type Ctx } from "./common";
+import { type AllFields, lodFor, spawnHidden, unseenR, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { Vehicles, type TrafficCar } from "./vehicles";
@@ -210,7 +210,27 @@ export class Reindeer {
         fight: null,
         friends: null,
         crash: null,
-      });
+        heldT: 0,
+        dead: false,
+        ridden: false,
+        spookT: 0,
+        asideT: 0,
+        asideStuck: 0,
+        asideWait: 0,
+        asideX: 0,
+        asideZ: 0,
+        bend: 0,
+        faced: undefined,
+        drunk: undefined,
+        gait: undefined,
+        look: undefined,
+        gaitUnit: undefined,
+        noTalk: undefined,
+        onTalk: undefined,
+        holdTalk: undefined,
+        react: undefined,
+        adopt: undefined,
+      } satisfies AllFields<Deer>);
   }
 
   get activeCount(): number {

@@ -4,7 +4,7 @@ import type { Brawl } from "./fight";
 import { BOARD_STANCE_YAW, boardUnderArm, boardPose, crashPose, idlePose, skiPose, skisOnShoulder, stridePhase, walkPose } from "./anim";
 import { riseAcross } from "./skiFeet";
 import type { QueueLeaver } from "./boarding";
-import { lodFor, slopeLife, spawnHidden, tierDt, unseen, type Body, type Ctx } from "./common";
+import { type AllFields, lodFor, slopeLife, spawnHidden, tierDt, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look, type Pose } from "./rig";
 import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
@@ -12,7 +12,7 @@ import { angDiff, clamp, hash01, Rng } from "./rng";
 import { alongShare, laneAt, raceAmp, raceSpeed, type SkiRacer } from "./skiRace";
 import type { Role } from "./talk";
 import { spotFree } from "./walls";
-import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // run-out glide / walk-off never enters a building
+import { noWall, OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // run-out glide / walk-off never enters a building
 import { forestRegistry } from "../world/trees";
 import { bendyPoles } from "../world/bendyPoles";
 import { liftTowers } from "../world/lifts";
@@ -364,7 +364,17 @@ export class Skiers {
       legs: 0,
       wx: 0,
       wz: 0,
-    };
+      fa: null,
+      onTalk: undefined,
+      holdTalk: undefined,
+      ...noWall(),
+      drunk: undefined,
+      gait: undefined,
+      gaitUnit: undefined,
+      noTalk: undefined,
+      react: undefined,
+      adopt: undefined,
+    } satisfies AllFields<Skier>;
   }
 
   private at(run: Run, s: number, out: number[]): void {

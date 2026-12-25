@@ -27,9 +27,9 @@ import { LAMP_ID, lampStateMaterial } from "../drive/lampState";
 import type { BuildingData, World } from "../types";
 import { pointInPolygon } from "../world/util";
 import { carRidePose, sledRidePose, SLED_ANCHOR } from "../player/ridePose";
-import { boxPush } from "./boxPush";
+import { boxPush, PUSH_REACH_M } from "./boxPush";
 import type { CarFoot, CarSpot } from "./steerClear";
-import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
+import { type AllFields, lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { copyCursor, RoadNet, type Cursor } from "./roads";
@@ -116,10 +116,9 @@ function sweep(
     bhw = fb[0];
   let lo = -1e9,
     hi = 1e9;
-  const axes = [afx, afz, -afz, afx, bfx, bfz, -bfz, bfx];
-  for (let i = 0; i < 8; i += 2) {
-    const nx = axes[i],
-      nz = axes[i + 1];
+  for (let i = 0; i < 4; i++) {
+    const nx = i === 0 ? afx : i === 1 ? -afz : i === 2 ? bfx : -bfz,
+      nz = i === 0 ? afz : i === 1 ? afx : i === 2 ? bfz : bfx;
     const R =
       ahl * Math.abs(afx * nx + afz * nz) + ahw * Math.abs(-afz * nx + afx * nz) + bhl * Math.abs(bfx * nx + bfz * nz) + bhw * Math.abs(-bfz * nx + bfx * nz);
     const d0 = (cbx - cax) * nx + (cbz - caz) * nz;
@@ -136,6 +135,16 @@ function sweep(
   }
   if (hi < 0) return 40;
   return Math.min(40, Math.max(0, lo));
+}
+interface Placed {
+  x: number;
+  z: number;
+  yaw: number;
+}
+const SWEEP_FAR_M = 50;
+function freeBefore(v: Placed, foot: [number, number, number], o: Placed, other: [number, number, number], free: number): number {
+  if (Math.abs(o.x - v.x) > SWEEP_FAR_M || Math.abs(o.z - v.z) > SWEEP_FAR_M) return free;
+  return Math.min(free, sweep(v.x, v.z, v.yaw, foot, o.x, o.z, o.yaw, other, 0.3));
 }
 export interface PropVehicle {
   active: boolean;
@@ -670,7 +679,32 @@ export class Vehicles {
       slot: -1,
       own,
       turns: new Rng(1),
-    };
+      style: undefined,
+      empty: false,
+      wreck: null,
+      motion: undefined,
+      braking: false,
+      blink: 0,
+      cornerM: 0,
+      cornerV: undefined,
+      lookT: 0,
+      aside: 0,
+      asideTo: 0,
+      clearT: 0,
+      fight: undefined,
+      friends: undefined,
+      drunk: undefined,
+      gait: undefined,
+      gaitUnit: undefined,
+      noTalk: undefined,
+      onTalk: undefined,
+      holdTalk: undefined,
+      react: undefined,
+      adopt: undefined,
+      fixed: undefined,
+      box: undefined,
+      kind: undefined,
+    } satisfies AllFields<Vehicle>;
   }
 
   pose(spot: { x: number; z: number; yaw: number } | null): void {
@@ -928,7 +962,8 @@ export class Vehicles {
 
   /** Out of the way of a vehicle that stands; one that moves hits. */
   keepOut(p: { x: number; z: number }, r: number): void {
-    for (const v of this.list) if (v.active && v.v < 1) boxPush(p, v.x, v.z, v.yaw, footOf(v), r);
+    for (const v of this.list)
+      if (v.active && v.v < 1 && Math.abs(v.x - p.x) <= PUSH_REACH_M && Math.abs(v.z - p.z) <= PUSH_REACH_M) boxPush(p, v.x, v.z, v.yaw, footOf(v), r);
     for (const v of this.props) if (v.active && v.v < 1) boxPush(p, v.x, v.z, v.yaw, v.box, r);
   }
 
@@ -998,7 +1033,7 @@ export class Vehicles {
     let free = 40;
     const kv = this.keyOf(v);
     for (const o of this.list) {
-      if (o === v || !o.active || Math.abs(o.x - v.x) > 50 || Math.abs(o.z - v.z) > 50) continue;
+      if (o === v || !o.active || Math.abs(o.x - v.x) > SWEEP_FAR_M || Math.abs(o.z - v.z) > SWEEP_FAR_M) continue;
       const moving = !o.wreck && o.v > 0.3;
       if (moving && Math.abs(angDiff(v.yaw, o.yaw)) > 2.4) continue;
       const g = sweep(v.x, v.z, v.yaw, F, o.x, o.z, o.yaw, footOf(o), 0.3);
@@ -1012,18 +1047,15 @@ export class Vehicles {
       }
       free = g;
     }
-    const obstacle = (x: number, z: number, yaw: number, f: [number, number, number]) => {
-      if (Math.abs(x - v.x) > 50 || Math.abs(z - v.z) > 50) return;
-      free = Math.min(free, sweep(v.x, v.z, v.yaw, F, x, z, yaw, f, 0.3));
-    };
-    for (const o of this.groomers) if (o.active) obstacle(o.x, o.z, o.yaw, FOOT[5]);
-    if (this.police) obstacle(this.police.x, this.police.z, this.police.yaw, FOOT[6]);
-    for (const o of this.solids) if (Math.abs(o.x - v.x) < 50 && Math.abs(o.z - v.z) < 50) obstacle(o.x, o.z, o.yaw, shapeFoot(o.kind, o.color));
+    for (const o of this.groomers) if (o.active) free = freeBefore(v, F, o, FOOT[5], free);
+    if (this.police) free = freeBefore(v, F, this.police, FOOT[6], free);
+    for (const o of this.solids)
+      if (Math.abs(o.x - v.x) < SWEEP_FAR_M && Math.abs(o.z - v.z) < SWEEP_FAR_M) free = freeBefore(v, F, o, shapeFoot(o.kind, o.color), free);
     for (const o of this.props) {
       if (!o.active) continue;
       const q = o.passing;
-      if (q || o.v < 0.3 || Math.abs(angDiff(v.yaw, o.yaw)) <= 2.4) obstacle(o.x, o.z, o.yaw, o.box);
-      if (q && Math.abs(angDiff(v.yaw, q.yaw)) > 1.8) obstacle(q.x, q.z, q.yaw, q.box);
+      if (q || o.v < 0.3 || Math.abs(angDiff(v.yaw, o.yaw)) <= 2.4) free = freeBefore(v, F, o, o.box, free);
+      if (q && Math.abs(angDiff(v.yaw, q.yaw)) > 1.8) free = freeBefore(v, F, q, q.box, free);
     }
     return free;
   }

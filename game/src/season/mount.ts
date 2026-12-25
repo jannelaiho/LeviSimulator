@@ -121,13 +121,25 @@ export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): Sea
     clearOfShow(x, z, r) &&
     (!P.karaoke || Math.hypot(P.karaoke.crowd[0] - x, P.karaoke.crowd[1] - z) > CROWD_R + r) &&
     distToWalkway(ways, x, z) > WALKWAY_HALF_W + r;
-  const ring = (cx: number, cz: number, r0: number, r1: number, n: number, rad: number, salt: number, out: [number, number, number][], max: number) => {
+  const ring = (
+    cx: number,
+    cz: number,
+    r0: number,
+    r1: number,
+    n: number,
+    rad: number,
+    salt: number,
+    out: [number, number, number][],
+    max: number,
+    clearOf: readonly [number, number, number][] = [],
+  ) => {
     for (let i = 0; i < n && out.length < max; i++) {
       const a = hash01(i, salt, 7) * Math.PI * 2,
         r = r0 + (r1 - r0) * hash01(i, salt, 8);
       const x = cx + Math.cos(a) * r,
         z = cz + Math.sin(a) * r;
       if (!uncrowded(x, z, rad) || out.some((p) => Math.hypot(p[0] - x, p[1] - z) < rad * 2.6)) continue;
+      if (clearOf.some((p) => Math.hypot(p[0] - x, p[1] - z) < SPRUCE_R + rad)) continue;
       out.push([x, z, Math.atan2(cx - x, cz - z) + Math.PI]);
     }
   };
@@ -176,7 +188,7 @@ export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): Sea
       framing.push([x, z, Math.atan2(sx - x, sz - z) + Math.PI]);
     }
   trees.unshift(...framing);
-  for (const d of P.barRoute) ring(d[0], d[1], 3, 8, 14, 0.9, 40 + Math.round(d[1]), chairs, 24);
+  for (const d of P.barRoute) ring(d[0], d[1], 3, 8, 14, 0.9, 40 + Math.round(d[1]), chairs, 24, trees);
   const things = [...stalls.map((p) => [p, STALL_R] as const), ...trees.map((p) => [p, SPRUCE_R] as const), [stand, STAND_R] as const];
   const elfLoop = marketLoop(P.square, (x, z) => {
     _free.set(x, 0, z);

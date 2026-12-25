@@ -70,6 +70,7 @@ export const buildWorld = (M, { forest = null } = {}) => {
   if (tuikku) for (let i = 0, c = tuikku.seatsClear; i + 2 < c.length; i += 3) props.occ.add(c[i], c[i + 1], c[i + 2]);
   const yards = new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
   props.finishOpenYards();
+  for (const d of town.settleDoors()) keepClear.door(d);
   const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
   const megas = M.findMegaJumps(hf, f, (x, z) => !q.obstacleNear(x, z, 1.5) && !q.isOnRoad(x, z) && !q.isOnPath(x, z));
@@ -91,6 +92,7 @@ export const buildWorld = (M, { forest = null } = {}) => {
     normalAt,
     pisteAt: (x, z) => q.pisteAt(x, z),
     isOnRoad: (x, z) => q.isOnRoad(x, z),
+    collideBuildings: (p, r, y) => q.collideBuildings(p, r, y),
     climbShapes: (x, z, r, out) => q.climbShapes(x, z, r, out),
     collide: (p, r, fy, minPost, thrown) => {
       let hit = q.collide(p, r, fy, thrown);

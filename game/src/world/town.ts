@@ -348,6 +348,11 @@ const CARRIAGEWAYS: ReadonlySet<string> = new Set(["main", "street", "service"])
 const LAMP_MOVES_M = [0, 4, -4, 8, -8, 12, -12, 16, -16];
 const LAMP_APART_M = 8;
 const PORCH_SIZES = [1, 0.85, 0.7, 0.55];
+const DOOR_ROOM_M = [0.5, 1];
+const EAVE_STEP_M = 0.4;
+/** From a balcony's middle past its side, and past the eave of a house that stands against the end of the wall. */
+const BALCONY_SIDE_M = 1.95;
+const DOOR_IN_M = 1.5;
 
 /** How much of a porch fits before a door that has another wall beside it or in front. */
 function porchRoom(q: WorldQueries, x: number, z: number, nx: number, nz: number, half: number, deep: number): { across: number; out: number } | null {
@@ -358,6 +363,39 @@ function porchRoom(q: WorldQueries, x: number, z: number, nx: number, nz: number
     );
   for (const out of PORCH_SIZES) for (const across of PORCH_SIZES) if (fits(across, out)) return { across, out };
   return null;
+}
+
+/** A low roof reaches out over the door where the porch roof would be. */
+function underOwnEave(eaves: readonly number[][], x: number, z: number, nx: number, nz: number, half: number, deep: number, y: number): boolean {
+  return eaves.some(([ax, ay, az, bx, by, bz]) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / EAVE_STEP_M));
+    for (let i = 0; i <= n; i++) {
+      const dx = ax + ((bx - ax) * i) / n - x,
+        dz = az + ((bz - az) * i) / n - z;
+      const out = dx * nx + dz * nz;
+      if (out > 0 && out < deep && Math.abs(dz * nx - dx * nz) < half && ay + ((by - ay) * i) / n < y) return true;
+    }
+    return false;
+  });
+}
+
+/** A wall to put the door in when the one nearest the road has another house right before it. */
+function doorOffWall(bd: BuildingData, q: WorldQueries): [number, number] | null {
+  const pts = signedArea(bd.points) > 0 ? bd.points.slice().reverse() : bd.points;
+  const walls = pts.map(([ax, az], i) => {
+    const [bx, bz] = pts[(i + 1) % pts.length];
+    const len = Math.hypot(bx - ax, bz - az);
+    const nx = -(bz - az) / len,
+      nz = (bx - ax) / len;
+    const mx = (ax + bx) / 2,
+      mz = (az + bz) / 2;
+    const walled = DOOR_ROOM_M.some((d) => q.nearBuilding(mx + nx * d, mz + nz * d, 0));
+    return { i, len, walled, edge: q.nearestRoad(mx + nx * 3, mz + nz * 3)?.edge ?? 20 };
+  });
+  const dealt = pickDoorEdge(pts, undefined, q, () => 0.5).best;
+  if (dealt < 0 || !walls[dealt].walled) return null;
+  const best = walls.filter((w) => !w.walled && w.len > 4).sort((a, b) => a.edge - b.edge)[0];
+  return best ? [best.i, Math.max(best.len / 2, best.len - DOOR_IN_M)] : null;
 }
 
 function lampSpot(
@@ -428,8 +466,12 @@ function edgeBalconies(
     if ((k + i) % 2 || (i === doorEdge && Math.abs((k + 0.5) * CELL_M - doorS) < 3)) continue;
     const s = (k + 0.5) * CELL_M;
     const walled = [-1.3, 0, 1.3].some((o) => q.nearBuilding(ax + ux * (s + o) + nx * 1.3, az + uz * (s + o) + nz * 1.3, 0));
+    const besideHouse = [-BALCONY_SIDE_M, BALCONY_SIDE_M].some((o) => {
+      const at = s + o;
+      return (at < 0 || at > len) && q.nearBuilding(ax + ux * at - nx * 0.3, az + uz * at - nz * 0.3, 0);
+    });
     for (let lv = 1; lv < bd.levels && ground + lv * CELL_M < top - 1; lv++) {
-      if (r() < 0.12 || walled) continue;
+      if (r() < 0.12 || walled || besideHouse) continue;
       D.add(bp, place(ax + ux * s, ground + lv * CELL_M + 0.05, az + uz * s, yaw, 1, 1, 1, m));
       if (!solid) continue;
       LK.balconyEave(q, m);
@@ -555,6 +597,13 @@ export class Town {
   /** Where the lamps stood before any was moved off a road; numbered things are placed around these, so their ids stay. */
   readonly dealtLamps: number[] = [];
   readonly balconies: number[] = [];
+  private readonly offWall: [number, DoorInfo][] = [];
+
+  /** Called once the yards are dealt: a door that faced a wall is in the list where it was dealt until then, so that no id in the yards moves. */
+  settleDoors(): readonly DoorInfo[] {
+    for (const [i, door] of this.offWall) this.doors[i] = door;
+    return this.offWall.map(([, door]) => door);
+  }
   readonly roofInfo = new Map<string, RoofInfo>();
   readonly windows = new Map<string, number[]>();
   private details: DetailChunk[] = [];
@@ -597,8 +646,9 @@ export class Town {
     this.lightsRef = lights;
     this.hotel = hotelBuilding(f.buildings, f.venues);
     for (const bd of f.buildings) {
-      if (bd.was && !tuikkuSink(bd.id, hf.half)) {
-        this.addRebuilt(bd, hf, q, walls, logs, roofs, det, glo, glow, col, r, P, tex.lit, trim, venueByBuilding.get(bd.id));
+      const doorTo = venueByBuilding.has(bd.id) || bd.landmark ? null : doorOffWall(bd, q);
+      if ((bd.was || doorTo) && !tuikkuSink(bd.id, hf.half)) {
+        this.addRebuilt(bd, hf, q, walls, logs, roofs, det, glo, glow, col, r, P, tex.lit, trim, venueByBuilding.get(bd.id), doorTo);
         continue;
       }
       const tk = tuikkuSink(bd.id, hf.half),
@@ -834,7 +884,8 @@ export class Town {
     P: ReturnType<typeof protos>,
     lit: boolean[],
     trim: TrimCtx,
-    venue?: VenueData,
+    venue: VenueData | undefined,
+    doorTo: [number, number] | null,
   ): void {
     const old = { ...bd, ...bd.was, landmark: bd.was?.landmark ?? undefined, was: undefined } as BuildingData;
     // never built: deferred chunk builders only record what the old building would have added
@@ -854,7 +905,7 @@ export class Town {
     this.sinking = true;
     this.addBuilding(old, hf, q, sink.walls, sink.roofs, sink.det, sink.glo, glow, col, r, P, lit, { ...trim, fine: sink.fine }, venue, undefined, false);
     this.sinking = false;
-    const door = this.lastDoor;
+    const door = doorTo ?? this.lastDoor;
     this.chimneys.length = n0;
     this.venueFronts.length = f0;
     this.eaves.length = e0;
@@ -880,6 +931,7 @@ export class Town {
       door ?? undefined,
       true,
     );
+    if (doorTo) this.offWall.push([d1 - 1, this.doors[d1]]);
     this.doors.length = d1;
   }
   private sinking = false;
@@ -1024,7 +1076,7 @@ export class Town {
 
     let { best, bestT } = forceDoor ? { best: -1, bestT: 0.5 } : pickDoorEdge(pts, venue, q, r);
     if (forceDoor) best = forceDoor[0];
-    const { doorS, doorEdge, doorY } = this.placeDoor(bd, pts, best, bestT, venue, forceDoor, hf, q, ground, top, D, G, glow, P, m, r);
+    const { doorS, doorEdge, doorY } = this.placeDoor(bd, pts, best, bestT, venue, forceDoor, hf, q, ground, top, D, G, glow, P, m, r, info.eaves);
 
     const glaze = new Map<number, [number, number]>();
     if (bd.landmark === "glass" || bd.landmark === "station") this.glaze(bd, pts, ground, top, doorEdge, !!venue, D, G, glow, roofCol, glaze);
@@ -1131,6 +1183,7 @@ export class Town {
     P: ReturnType<typeof protos>,
     m: THREE.Matrix4,
     r: () => number,
+    eaves: readonly number[][],
   ): { doorS: number; doorEdge: number; doorY: number } {
     let doorS = -1,
       doorEdge = -1,
@@ -1161,6 +1214,7 @@ export class Town {
         if (!room) return;
         const sx = wide * room.across,
           sz = deep * room.out;
+        if (underOwnEave(eaves, x, z, nx, nz, 1.45 * sx, 1.87 * sz, y + CANOPY_FROM_M)) return;
         porch = { half: 1.3 * sx, out: 1.72 * sz };
         D.add(P.canopy, place(x, y, z, yaw, sx, 1, sz, m));
         solidToWalkers(P.canopy, m, groundAt);

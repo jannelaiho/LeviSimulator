@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { WeaponId } from "../combat/weapons";
 import { iceField } from "../sim/iceField";
+import { STAKE_AT_M } from "./drivewayHeap";
 import type { VenueData, World } from "../types";
 import { distToWalkway, WALKWAY_HALF_W, walkways } from "../world/walkways";
 
@@ -35,6 +36,7 @@ export interface CrimeSpots {
 const RANGE = 1400;
 const HEAP_R = 1.8;
 const HEAP_NUDGE_M = 0.5;
+const HEAP_CORNERS = [-1, 1].flatMap((a) => [-1, 1].map((b) => [a * STAKE_AT_M, b * STAKE_AT_M] as const));
 /** Metres along the wall and out from the door: beside the way in, never on it. */
 const HEAP_BESIDE: readonly (readonly [number, number])[] = [4.5, 6, 7.5, 9].flatMap((side) =>
   [3, 4.5].flatMap((out) => [[side, out] as const, [-side, out] as const]),
@@ -56,6 +58,7 @@ export function crimeSpots(world: World): CrimeSpots {
     if (Math.hypot(probe.x - x, probe.z - z) > 3) return null;
     return [probe.x, probe.z];
   };
+  const inWall = (x: number, z: number): boolean => world.collideBuildings(probe.set(x, 0, z), 0.1);
   const near = (v: { x: number; z: number }) => Math.hypot(v.x - sp.x, v.z - sp.z) < RANGE;
   const frame = (v: VenueData) => {
     let ox = v.door[0] - v.x,
@@ -151,6 +154,7 @@ export function crimeSpots(world: World): CrimeSpots {
       if (!q || Math.hypot(q[0] - x, q[1] - z) > HEAP_NUDGE_M) continue;
       if (world.isOnRoad(q[0], q[1]) || world.keepClear?.hit(q[0], q[1], HEAP_R)) continue;
       if (distToWalkway(ways, q[0], q[1]) < WALKWAY_HALF_W + HEAP_R) continue;
+      if (HEAP_CORNERS.some(([a, b]) => inWall(q[0] + fr.sx * a + fr.ox * b, q[1] + fr.sz * a + fr.oz * b))) continue;
       return q;
     }
     return null;

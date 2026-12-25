@@ -78,10 +78,12 @@ export class RoadSurface {
     this.group.name = "roads";
     this.deck = new RoadDeck(hf.half);
     this.room = new RoadRoom(q, doors);
+    const parts = f.roads.map((r) => (drawnKind(r) <= 2 && r.points.length > 1 ? this.room.parts(r.points, r.width / 2 + 0.25) : [r.points]));
+    const lines = parts.map((p) => (p.length === 1 ? p[0] : p.flat()));
     this.overlap = new RoadOverlap(
       f.roads.map((r, i) => {
         const rank = drawnKind(r);
-        return rank <= 2 && r.points.length > 1 ? { points: r.points, hw: r.width / 2 + 0.25, rank, lift: liftOf(rank, i) } : null;
+        return rank <= 2 && lines[i].length > 1 ? { points: lines[i], hw: r.width / 2 + 0.25, rank, lift: liftOf(rank, i) } : null;
       }),
     );
     const trackEnds = new Map<string, Pt[]>();
@@ -91,17 +93,20 @@ export class RoadSurface {
       trackEnds.set(way, [...(trackEnds.get(way) ?? []), [t.xs[0], t.zs[0]], [t.xs[last], t.zs[last]]]);
     }
     f.roads.forEach((r, i) => {
-      if (r.points.length < 2) return;
+      if (lines[i].length < 2) return;
       const k = drawnKind(r);
       const wide = k === 3 && r.name !== undefined && WIDE_STREETS.has(r.name) && Math.hypot(r.points[0][0] + 1460, r.points[0][1] + 1770) < 330;
       const hw = (wide ? Math.max(r.width, 8) : r.width) / 2 + (k <= 2 ? 0.25 : 0);
-      this.self = k <= 2 && this.overlap.touches(i, r.points, hw) ? i : -1;
+      this.self = k <= 2 && this.overlap.touches(i, lines[i], hw) ? i : -1;
       const ends = k > 2 ? trackEnds.get(r.id.slice(1)) : undefined;
-      const points = ends ? pathAtTrackEnds(r.points, ends) : r.points;
+      const points = ends ? pathAtTrackEnds(r.points, ends) : lines[i];
       if (points.length < 2) return;
-      const km = this.ribbon(points, k, hw, i, true, k <= 2 ? [this.endsOpen(i, points, hw), this.endsOpen(i, [...points].reverse(), hw)] : undefined) / 1000;
-      if (k <= 2) this.counts.roadKm += km;
-      else this.counts.pathKm += km;
+      if (k > 2) this.counts.pathKm += this.ribbon(points, k, hw, i) / 1000;
+      else
+        for (const piece of parts[i]) {
+          const open = [this.endsOpen(i, piece, r.points, hw), this.endsOpen(i, [...piece].reverse(), [...r.points].reverse(), hw)] as const;
+          this.counts.roadKm += this.ribbon(piece, k, hw, i, true, open) / 1000;
+        }
     });
     this.self = -1;
     walkwayLines.forEach((line, i) => {
@@ -559,9 +564,10 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     return total;
   }
 
-  private endsOpen(road: number, points: readonly Pt[], hw: number): boolean {
+  private endsOpen(road: number, points: readonly Pt[], whole: readonly Pt[], hw: number): boolean {
     const [x, z] = points[0];
-    if (startsInItself(points, hw)) return false;
+    const uncut = x === whole[0][0] && z === whole[0][1];
+    if (startsInItself(uncut ? whole : points, hw)) return false;
     return Math.max(Math.abs(x), Math.abs(z)) < this.hf.half - END_MARKS_M && this.overlap.probe(road, x, z).any < 0;
   }
 

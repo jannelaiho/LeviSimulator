@@ -6,7 +6,7 @@ const WIDTH_M = 1.7;
 const HEIGHT_M = 0.5;
 /** Snow higher than this over the ground stops a walker; what is left when most is shovelled is stepped over. */
 const SHIN_M = 0.28;
-const STAKE_AT_M = 1.8;
+export const STAKE_AT_M = 1.8;
 const STAKE_R = 0.025;
 const STAKE_H = 1.1;
 /** A heap that comes back round somebody lets them out first. */

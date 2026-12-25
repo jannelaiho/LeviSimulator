@@ -4,6 +4,7 @@ import { wallsOf } from "../npc/walls";
 import type { SimState } from "../sim";
 import { CK, type ClimbShape } from "../sim/climbShape";
 import { TIME_SCALE } from "../sim/timeScale";
+import { forestRegistry } from "../world/trees";
 import { type PlanResult, planRoofAccess, worldProbes } from "./plan";
 import { RoofSolids } from "./solids";
 import { RoofStairsView } from "./view";
@@ -28,7 +29,9 @@ export default defineFeature("roofStairs", {
   after: ["net"],
   mount(ctx) {
     const w = ctx.world;
-    const plan = planRoofAccess(w.features.buildings, w.features.venues, w.roofs, worldProbes(w), w.windows);
+    const probes = worldProbes(w);
+    const taken = (x: number, z: number, r: number) => probes.taken(x, z, r) || !!forestRegistry.current?.treeBaseNear(x, z, r, true);
+    const plan = planRoofAccess(w.features.buildings, w.features.venues, w.roofs, { ...probes, taken }, w.windows);
     const solids = new RoofSolids(plan.list);
     w.addSolids(solids);
     const walls = wallsOf(w);

@@ -26,7 +26,7 @@ import { Roadside } from "./roadside";
 import { WallDrifts } from "./wallDrifts";
 import { SnowBankField } from "./snowBanks";
 import { Sky } from "./sky";
-import { Forest, setForestNight } from "./trees";
+import { BRANCH_SHARE, FOREST_OFF_WALL_M, Forest, setForestNight } from "./trees";
 import { ForestDressing } from "./forestDressing";
 import { applyTimberGlass } from "./timberGlass";
 import { applyRoofSnow } from "./roofSnow";
@@ -328,7 +328,12 @@ function buildSlopeFeatures(
   glow: GlowMap,
   lightSources: LightSource[],
   lifts: Lifts,
+  slowBanners: readonly number[],
 ) {
+  const nearBanner = (x: number, z: number) => {
+    for (let i = 0; i < slowBanners.length; i += 2) if (Math.hypot(slowBanners[i] - x, slowBanners[i + 1] - z) < BANNER_ROOM_M) return true;
+    return false;
+  };
   const megas = findMegaJumps(hf, features, (x, z) => !queries.obstacleNear(x, z, 1.5) && !queries.isOnRoad(x, z) && !queries.isOnPath(x, z));
   const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r), megas);
   root.add(jumps.group);
@@ -341,7 +346,7 @@ function buildSlopeFeatures(
     glow,
     lightSources,
     (x, z, r) => lifts.nearDeck(x, z, r),
-    (x, z, r) => queries.nearBuilding(x, z, r),
+    (x, z, r) => queries.nearBuilding(x, z, r) || nearBanner(x, z),
     (x, z) => queries.isOnRoad(x, z) || queries.isOnPath(x, z),
   );
   return { jumps, shapes, pistes };
@@ -484,6 +489,20 @@ function addSiteAvoidance(root: THREE.Group, features: WorldFeatures, props: Pro
   props.avoid.push(...sledClear(), ...hutClear());
 }
 
+const EAVE_M = 3;
+const BANNER_ROOM_M = 2;
+const EAVE_OUT_M = 0.85;
+/** Whether the branches of a tree would reach through a roof or a yard fence. */
+function treeInThings(queries: WorldQueries, fences: readonly number[]): (x: number, z: number, w: number, h: number) => boolean {
+  return (x, z, w, h) => {
+    const reach = BRANCH_SHARE * w;
+    const atEave = reach * Math.max(0, 1 - EAVE_M / h) + EAVE_OUT_M;
+    if (atEave > FOREST_OFF_WALL_M && queries.nearBuilding(x, z, atEave)) return true;
+    for (let i = 0; i < fences.length; i += 2) if (Math.abs(fences[i] - x) < reach && Math.hypot(fences[i] - x, fences[i + 1] - z) < reach) return true;
+    return false;
+  };
+}
+
 function buildForestLayer(
   root: THREE.Group,
   hf: Heightfield,
@@ -495,14 +514,14 @@ function buildForestLayer(
   tuikku: ReturnType<typeof TuikkuSite.create>,
   terrain: ReturnType<typeof buildGround>,
 ) {
-  const forest = new Forest(hf, features, forestImg, props.avoid);
+  const forest = new Forest(hf, features, forestImg, props.avoid, treeInThings(queries, props.fences));
   props.drawSlopeMap(forest.densityAt);
   tuikku?.setForest(forest.densityAt, hf, features);
   terrain.uniforms.uForestGain.value = forest.maskGain;
   const nature = new Nature(hf, features, queries, forest, terrain.uniforms);
   const dressing = new ForestDressing(hf, queries, forest, features);
   root.add(dressing.group);
-  const roadside = new Roadside(hf, features, queries);
+  const roadside = new Roadside(hf, features, queries, (x, z, r) => forest.treeBaseNear(x, z, r, true));
   const wallDrifts = new WallDrifts(hf, features, queries, town.doors, town.snowFeet, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms, place.snow);
   root.add(wallDrifts.group);
   const bankField = scheduleSnowBanks(hf, [props.group, wallDrifts.group]);
@@ -529,6 +548,7 @@ function buildVillageLayer(
   if (tuikku) for (let i = 0, c = tuikku.seatsClear; i + 2 < c.length; i += 3) props.occ.add(c[i], c[i + 1], c[i + 2]);
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
   props.finishOpenYards();
+  for (const d of town.settleDoors()) keepClear.door(d);
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT);
   return { props, yards, roads };
@@ -585,7 +605,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   await reportLoad("Placing village details…", onProgress);
   const { props, yards, roads } = buildVillageLayer(hf, features, queries, town, glow, lightSources, terrain, keepClear, tuikku, xcTracks);
   const venueWindows = new VenueWindows(town, features.venues);
-  const { jumps, shapes, pistes } = buildSlopeFeatures(root, hf, features, queries, glow, lightSources, lifts);
+  const { jumps, shapes, pistes } = buildSlopeFeatures(root, hf, features, queries, glow, lightSources, lifts, props.slowBanners);
   root.add(venueWindows.group);
   addSiteAvoidance(root, features, props, tuikku);
   addSledLighting(hf, glow, lightSources);

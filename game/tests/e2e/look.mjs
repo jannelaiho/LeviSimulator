@@ -34,7 +34,7 @@ import {
   watchErrors,
 } from "./lib.mjs";
 import { watchRun } from "./look-memory.mjs";
-import { checkScenes, readCrop, readFilm, readPictures } from "./look-pictures.mjs";
+import { checkScenes, readCrop, readFilm, readPictures, savesNothing } from "./look-pictures.mjs";
 import { titlePictures } from "./look-title.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
@@ -265,6 +265,7 @@ if (
 )
   throw new Error("--against and --switch only measure: leave out --shot, --title, --freeze, --perf, --profile, --ski, --roots, --draws and --print");
 if (COMPARES && !(Number.isInteger(TURNS) && TURNS >= 2)) throw new Error("--turns is how often each side has its turn in a round, 2 or more");
+if (savesNothing(pictures, opt)) throw new Error("no picture was saved: add --shot NAME");
 fs.mkdirSync(outDir, { recursive: true });
 
 const PLACES = {
@@ -1034,8 +1035,6 @@ try {
     console.log(JSON.stringify(line));
     if (CROWD !== null) await crowdStillMoving(page);
   }
-  if (!pictures.some((p) => p.shot || p.do.length) && !Number(opt.perf) && !Number(opt.profile) && !opt.roots && !opt.draws && !COMPARES)
-    console.error("no picture was saved: add --shot NAME");
 } catch (e) {
   failed = true;
   console.log(JSON.stringify({ error: String(e.message ?? e) }));

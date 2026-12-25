@@ -4,11 +4,6 @@ const { M } = await loadFeature(
   `export { GunGlue } from "./src/player/guns.ts"; export { CrimeGlue } from "./src/player/crime.ts"; export { weaponFromBits } from "./src/combat/weapons.ts"; export { newState } from "./src/sim/state.ts";`,
 );
 
-const canvas = document.createElement;
-document.createElement = (name) => (name === "canvas" ? canvas(name) : anything());
-document.createElementNS = () => anything();
-document.head = anything();
-
 let bad = 0;
 const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"} ${m}`);

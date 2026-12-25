@@ -1,6 +1,6 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { build } from "./helpers/build.mjs";
-import { anything, mountFeature } from "./helpers/featureCtx.mjs";
+import { anything, installPanelPage, mountFeature } from "./helpers/featureCtx.mjs";
 import { clock, loadWorker, surroundings } from "./helpers/worker.mjs";
 
 let bad = 0;
@@ -412,8 +412,7 @@ const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [
   let here = true;
   let phoneHas = true;
   const root = [];
-  document.head = { append() {} };
-  document.createElement = () => anything({ innerHTML: "", replaceChildren() {} });
+  installPanelPage();
   const m = mountFeature(
     M.today,
     { time: 600, player: { x: 0, z: 0, mode: "walk" } },

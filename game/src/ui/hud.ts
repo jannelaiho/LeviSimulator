@@ -395,7 +395,7 @@ export class Hud {
 
 /** a message a card or a film covers sooner than this comes back when it has gone */
 const UNREAD_MS = 1500;
-const INVITE_MOST_W = 760;
+const INVITE_MOST_W = 780;
 const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
 const cardUp = (): boolean => sceneTaken() || !!document.querySelector(".pop-card.show");
 const lesserWait = (): boolean => choiceUp() || document.documentElement.classList.contains("drive-moving") || !!document.querySelector(".ph.show");

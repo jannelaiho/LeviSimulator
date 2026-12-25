@@ -9,6 +9,7 @@ export { newState } from "./src/sim/state.ts";
 export { applyCrimeCommand } from "./src/sim/crime.ts";
 export { POLICE_BLIPS } from "./src/npc/police.ts";
 export { DriveSystem } from "./src/drive/index.ts";
+export { NearList } from "./src/drive/nearList.ts";
 export { applyBrawlCommand } from "./src/sim/brawl.ts";
 export { applyDriveCommand } from "./src/sim/vehicle.ts";
 export { wantedStars } from "./src/sim/wanted.ts";
@@ -184,6 +185,7 @@ const DRAWN = /^(sync|update.|placeAvatar)/;
       roost: { update() {} },
       puffs: { update() {} },
       nearCars: [],
+      nearTakeables: new M.NearList(6),
       netTaken: new Set(),
       time: 1,
       lastTargetT: 0,

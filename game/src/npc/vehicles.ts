@@ -54,6 +54,7 @@ import { dist2 } from "../sim/dist";
 import { pushOutline, type Solid } from "../sim/vehicleOutline";
 import { bodyFills, obbContact, type Body as CarBody } from "../sim/carPhysics";
 import { inTree } from "../world/trunks";
+import { Crossings, WAY_STEP_M, WAY_STEPS } from "./crossings";
 import { TeamWay } from "./teamWay";
 import { Trail } from "./trail";
 import { groomLine, type GroomLine } from "./groomLine";
@@ -170,6 +171,8 @@ export interface PropVehicle {
   passing?: Pick<PropVehicle, "x" | "z" | "yaw" | "box"> | null;
   /** Where the vehicle is that a bus stands nose to nose with, and for how many seconds: that one backs off. */
   readonly heldBy?: { x: number; z: number; for: number };
+  /** Puts `out` where it will be that many metres on: cars let it cross their way. */
+  readonly wayAt?: (metres: number, out: { x: number; z: number; yaw: number }) => void;
 }
 const lampState = new THREE.Color();
 /** What the lamp material reads from an instance's colour: brake lamps, left and right blinker. */
@@ -335,6 +338,18 @@ interface Vehicle extends Body, NpcTrafficCar {
   letByT?: number;
   /** Seconds left of being asked for room by a car that has to back off in front of it. */
   askedT?: number;
+  stoodT?: number;
+  /** Metres it may drive before the way of a car that goes first, and which car that is: its place in the list, -1 for none. */
+  crossM?: number;
+  crossBy?: number;
+  /** Metres to what is ahead in its own lane, more when that drives on. */
+  roomM?: number;
+  /** The car it waits for, as `crossBy`. */
+  by?: number;
+  /** Seconds left in which it goes past cars that wait for it. */
+  pastT?: number;
+  /** The car that goes past it to undo a ring of cars that wait for each other. */
+  passedBy?: Vehicle | null;
   /** Seconds until it may back off again: until then the bus may steer round it. */
   restT?: number;
 }
@@ -447,6 +462,11 @@ const ASKED_S = 0.3;
 /** It backs on for this long once the bus is free, to leave it some room. */
 const BACK_ON_S = 2;
 const BACK_AGAIN_S = 30;
+const MAX_COACHES = 4;
+const CROSS_EVERY_S = 0.2;
+const WAY_V = 4;
+const RING_AFTER_S = 3;
+const GO_PAST_S = 4;
 const WAY: Placed[] = Array.from({ length: THREAD_LOOK_M + 1 }, () => ({ x: 0, z: 0, yaw: 0 }));
 const CAR_BOX: CarBody = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
 const COACH_BOX: CarBody = { ...CAR_BOX };
@@ -625,6 +645,9 @@ export class Vehicles {
   readonly team = new TeamWay();
   /** x, z pairs: places drivers have been warned about, where they slow down */
   readonly warned: number[] = [];
+  private readonly crossings = new Crossings(MAX_VEHICLES + MAX_COACHES);
+  private crossT = 0;
+  private gapBy = -1;
   private fleet: Fleet | null = null;
   private fleetT = 0;
   private readonly nearPlayer: Near = { x: 0, z: 0, reach: SPAWN_R };
@@ -744,6 +767,13 @@ export class Vehicles {
       letByT: 0,
       askedT: 0,
       restT: 0,
+      stoodT: 0,
+      crossM: Infinity,
+      crossBy: -1,
+      roomM: 40,
+      pastT: 0,
+      by: -1,
+      passedBy: null,
       style: undefined,
       empty: false,
       wreck: null,
@@ -1002,9 +1032,11 @@ export class Vehicles {
     return [LEN[type] ?? 4.4, TRAFFIC_WID[type] ?? 1.8];
   }
 
-  private lane(v: Vehicle, r = v.cur.r): number {
-    const road = (v.type === 3 ? this.snowNet : this.net).roads[r];
-    return v.type === 3 ? 0.8 : Math.max(1.4, road.width / 4, footOf(v)[0] + 0.5);
+  private lane(v: Vehicle, at = v.cur): number {
+    if (v.type === 3) return 0.8;
+    const least = footOf(v)[0] + 0.5,
+      beside = this.net.beside(at) / 4;
+    return beside < Infinity ? Math.max(footOf(v)[0] + 0.12, beside) : Math.max(1.4, least, this.net.roads[at.r].width / 4);
   }
 
   footprint(c: NpcTrafficCar): [number, number, number] {
@@ -1066,7 +1098,7 @@ export class Vehicles {
     for (let d = HERD_STEP_M; d - half < free && d <= HERD_LOOK_M; d += HERD_STEP_M) {
       net.advance(scout, HERD_STEP_M, scoutRng, waysFor(v.type));
       net.sample(scout, tmp);
-      const lane = this.lane(v, scout.r);
+      const lane = this.lane(v, scout);
       // a car cuts its corners
       const side = tmp[3] * Math.cos(v.yaw) + tmp[2] * Math.sin(v.yaw) > -0.95 ? HERD_TURN_M : HERD_SIDE_M;
       if (this.herdWithin(tmp[0] - tmp[3] * lane, tmp[1] + tmp[2] * lane, side)) return d - half;
@@ -1082,7 +1114,7 @@ export class Vehicles {
     for (let d = HERD_STEP_M; d - half < free && d <= HERD_LOOK_M; d += HERD_STEP_M) {
       net.advance(scout, HERD_STEP_M, scoutRng, waysFor(v.type));
       net.sample(scout, tmp);
-      const lane = this.lane(v, scout.r);
+      const lane = this.lane(v, scout);
       const away = this.team.near(tmp[0] - tmp[3] * lane, tmp[1] + tmp[2] * lane, CROSS_ASLANT_M);
       if (away === Infinity) continue;
       const { alongX, alongZ } = this.team.out;
@@ -1115,7 +1147,9 @@ export class Vehicles {
     const F = footOf(v);
     let free = 40;
     const kv = this.keyOf(v);
-    for (const o of this.list) {
+    this.gapBy = -1;
+    for (let k = 0; k < this.list.length; k++) {
+      const o = this.list[k];
       if (o === v || !o.active || Math.abs(o.x - v.x) > SWEEP_FAR_M || Math.abs(o.z - v.z) > SWEEP_FAR_M) continue;
       const moving = !o.wreck && o.v > 0.3;
       if (moving && Math.abs(angDiff(v.yaw, o.yaw)) > 2.4) continue;
@@ -1129,7 +1163,9 @@ export class Vehicles {
         }
       }
       free = g;
+      this.gapBy = k;
     }
+    const cars = free;
     for (const o of this.groomers) if (o.active) free = freeBefore(v, F, o, FOOT[5], free);
     if (this.police) free = freeBefore(v, F, this.police, FOOT[6], free);
     for (const o of this.solids)
@@ -1140,6 +1176,7 @@ export class Vehicles {
       if (q || o.v < 0.3 || Math.abs(angDiff(v.yaw, o.yaw)) <= 2.4) free = freeBefore(v, F, o, o.box, free);
       if (q && Math.abs(angDiff(v.yaw, q.yaw)) > 1.8) free = freeBefore(v, F, q, q.box, free);
     }
+    if (free < cars) this.gapBy = -1;
     return free;
   }
 
@@ -1190,6 +1227,7 @@ export class Vehicles {
     v.v = room > 0.05 ? -Math.min(BACK_V, room * 2) : 0;
     v.braking = v.v === 0;
     v.stopT = v.queueT = 0;
+    v.by = -1;
     this.followTrail(v, dt);
     c.bodies.push(v);
     return true;
@@ -1215,7 +1253,12 @@ export class Vehicles {
   /** It has been put somewhere else: it cannot back off the way it came. */
   private forgetTrail(v: Vehicle): void {
     v.trail?.clear();
-    v.backed = v.queueT = v.threadT = v.letByT = v.askedT = v.restT = 0;
+    v.backed = v.queueT = v.threadT = v.letByT = v.askedT = v.restT = v.stoodT = 0;
+    v.crossM = Infinity;
+    v.roomM = 40;
+    v.pastT = 0;
+    v.by = -1;
+    v.passedBy = null;
   }
 
   /** Metres it can back along its trail. A car that stands in the way there backs off too. */
@@ -1246,7 +1289,7 @@ export class Vehicles {
   }
 
   /** Metres to the first vehicle that stands in the car's own way, round the bend it is about to take. */
-  private gapOnWay(v: Vehicle): number {
+  private gapOnWay(v: Vehicle, past = false): number {
     const patient = v.queueT! > PART_AFTER_S;
     WAY[0].x = v.x;
     WAY[0].z = v.z;
@@ -1257,14 +1300,14 @@ export class Vehicles {
         continue;
       }
       this.scoutTo(v, this.net, m - v.backed!);
-      const lane = this.lane(v, scout.r) + (v.aside ?? 0);
+      const lane = this.lane(v, scout) + (v.aside ?? 0);
       WAY[m].x = tmp[0] - tmp[3] * lane;
       WAY[m].z = tmp[1] + tmp[2] * lane;
       WAY[m].yaw = Math.atan2(WAY[m - 1].x - WAY[m].x, WAY[m - 1].z - WAY[m].z);
     }
     const foot = footOf(v);
     let free = 40;
-    for (const o of this.list) if (o !== v && o.active) free = this.freeOnWay(foot, o, footOf(o), free, patient);
+    for (const o of this.list) if (o !== v && o.active && !(past && o.passedBy === v)) free = this.freeOnWay(foot, o, footOf(o), free, patient);
     return this.vehicleOnWay(foot, free, patient);
   }
 
@@ -1380,6 +1423,7 @@ export class Vehicles {
     const roadDensity = clamp(this.near.length / 60, 0, 1);
     const target = Math.min(MAX_VEHICLES, Math.round(MAX_VEHICLES * traffic * roadDensity * c.budget * wxCrowd("traffic")));
     this.updateGroomers(c);
+    this.lookAcross(c.dt);
     if (this.clock) {
       this.updateShared(c, this.clock());
       return;
@@ -1429,12 +1473,22 @@ export class Vehicles {
     );
     free = Math.min(free, herd);
     free = freeAt(c.px, c.pz, v.x, v.z, fx, fz, half, 1.8, free);
+    const besidesCars = free;
     const gap = this.gapAhead(v);
     const threads = this.threads(v, gap, dt);
     free = Math.min(free, threads ? this.gapOnWay(v) : gap);
     if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && dist2(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
+    v.roomM = free + v.v * 2;
+    const past = this.goesPast(v, dt);
+    if (past) free = Math.min(besidesCars, this.gapOnWay(v, true));
+    else {
+      v.by = (v.crossM ?? Infinity) < free ? v.crossBy : this.gapBy;
+      free = Math.min(free, v.crossM ?? Infinity);
+    }
+    v.crossM = Math.max(0, (v.crossM ?? Infinity) - v.v * dt);
+    v.stoodT = v.v < 0.3 ? (v.stoodT ?? 0) + dt : 0;
     let want = Math.min(cap, Math.max(0, (free - 2.2) * 0.9));
-    if (threads) want = Math.min(want, THREAD_V);
+    if (threads || past) want = Math.min(want, THREAD_V);
     if (herd < 40) want = Math.min(want, Math.sqrt(2 * HERD_BRAKE * Math.max(0, herd - 2.2)));
     if (this.warnedAt(v.x, v.z)) want = Math.min(want, WARNED_V);
     if (v.type === 3) want = Math.min(want, this.sledBendV(net, v));
@@ -1497,6 +1551,98 @@ export class Vehicles {
     c.bodies.push(v);
   }
 
+  /** Cars that all wait for each other in a ring would stand for ever: one of them goes, past the car in its way. */
+  private goesPast(v: Vehicle, dt: number): boolean {
+    if (v.pastT! > 0) {
+      v.pastT = v.pastT! - dt;
+      return v.pastT > 0;
+    }
+    if (v.stoodT! < RING_AFTER_S) return false;
+    let best = v,
+      most = -1,
+      o = v;
+    for (let n = 0; n < MAX_VEHICLES; n++) {
+      const by = o.by! < 0 ? null : this.list[o.by!];
+      if (!by || !by.active || by.stoodT! < RING_AFTER_S || by.pastT! > 0) return false;
+      const turned = Math.abs(angDiff(o.yaw, by.yaw));
+      if (turned > most) (best = o), (most = turned);
+      o = by;
+      if (o === v) break;
+    }
+    if (o !== v || best !== v) return false;
+    v.pastT = GO_PAST_S;
+    for (const q of this.list) if (q.passedBy === v) q.passedBy = null;
+    for (o = this.list[v.by!]; o !== v; o = this.list[o.by!]) o.passedBy = v;
+    return true;
+  }
+
+  /** Cars whose ways cross agree on who goes first. */
+  private lookAcross(dt: number): void {
+    this.crossT -= dt;
+    if (this.crossT > 0) return;
+    this.crossT = CROSS_EVERY_S;
+    const { crossings, list } = this;
+    for (let k = 0; k < list.length; k++) {
+      const v = list[k];
+      if (!v.active || v.type === 3) {
+        crossings.leave(k);
+        continue;
+      }
+      const foot = footOf(v);
+      crossings.enter(k, foot, v.v, v.stoodT!, v.roomM!, false);
+      this.markWay(v, k, foot);
+    }
+    this.markCoaches();
+    crossings.settle();
+    for (let k = 0; k < list.length; k++) {
+      list[k].crossM = crossings.free[k];
+      list[k].crossBy = crossings.by[k];
+    }
+  }
+
+  private markCoaches(): void {
+    const { crossings, props } = this;
+    let k = MAX_VEHICLES;
+    for (const q of props) {
+      if (!q.wayAt || k === MAX_VEHICLES + MAX_COACHES) continue;
+      if (!q.active) {
+        crossings.leave(k++);
+        continue;
+      }
+      crossings.enter(k, q.box, q.v, q.v < 0.3 ? Infinity : 0, Infinity, true);
+      crossings.mark(k, 0, q.x, q.z, q.yaw, q.box);
+      for (let step = 1; step < WAY_STEPS; step++) {
+        q.wayAt(step * WAY_STEP_M, PROBE);
+        crossings.mark(k, step, PROBE.x, PROBE.z, PROBE.yaw, q.box);
+      }
+      k++;
+    }
+  }
+
+  private markWay(v: Vehicle, k: number, foot: [number, number, number]): void {
+    let { x, z, yaw } = v;
+    this.crossings.mark(k, 0, x, z, yaw, foot);
+    const stays = !!v.wreck || v.backed! > 0 || v.letByT! > 0;
+    const follow = 1 - Math.exp((-6 * WAY_STEP_M) / Math.max(WAY_V, v.v));
+    if (!stays) {
+      copyCursor(scout, v.cur);
+      scoutRng.copy(this.turnsOf(v));
+    }
+    for (let step = 1; step < WAY_STEPS; step++) {
+      if (!stays) {
+        this.net.advance(scout, WAY_STEP_M, scoutRng, waysFor(v.type));
+        this.net.sample(scout, tmp);
+        const lane = this.lane(v, scout) + (v.aside ?? 0);
+        const mx = (tmp[0] - tmp[3] * lane - x) * follow,
+          mz = (tmp[1] + tmp[2] * lane - z) * follow;
+        x += mx;
+        z += mz;
+        if (dist2(mx, mz) > 0.3) yaw = Math.atan2(-mx, -mz);
+      }
+      this.crossings.mark(k, step, x, z, yaw, foot);
+    }
+  }
+
   /** Where the road goes `m` metres on, in `scout` and `tmp`. */
   private scoutTo(v: Vehicle, net: RoadNet, m: number): void {
     copyCursor(scout, v.cur);
@@ -1510,7 +1656,7 @@ export class Vehicles {
     const nose = footOf(v)[1];
     if (nose < LONG_NOSE_M) return null;
     this.scoutTo(v, net, nose);
-    const lane = this.lane(v, scout.r) + (v.aside ?? 0);
+    const lane = this.lane(v, scout) + (v.aside ?? 0);
     const dx = tmp[0] - tmp[3] * lane - v.x,
       dz = tmp[1] + tmp[2] * lane - v.z;
     return dist2(dx, dz) > nose * 0.6 ? Math.atan2(-dx, -dz) : null;
@@ -1541,13 +1687,13 @@ export class Vehicles {
     const long = foot[1] > LONG_NOSE_M;
     for (let i = 0; i < CLEAR_AT_M.length; i++) {
       this.scoutTo(v, net, CLEAR_AT_M[i]);
-      let lane = this.lane(v, scout.r) + aside;
+      let lane = this.lane(v, scout) + aside;
       PROBE.x = tmp[0] - tmp[3] * lane;
       PROBE.z = tmp[1] + tmp[2] * lane;
       PROBE.yaw = Math.atan2(-tmp[2], -tmp[3]);
       if (long) {
         this.scoutTo(v, net, CLEAR_AT_M[i] + foot[1]);
-        lane = this.lane(v, scout.r) + aside;
+        lane = this.lane(v, scout) + aside;
         PROBE.yaw = Math.atan2(PROBE.x - tmp[0] + tmp[3] * lane, PROBE.z - tmp[1] - tmp[2] * lane);
       }
       if (pushOutline(PROBE, foot, v.type === 3 ? offRoad : inSolid)) return i;

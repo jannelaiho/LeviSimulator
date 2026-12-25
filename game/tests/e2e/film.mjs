@@ -1,4 +1,5 @@
-// Film strips of people in the running game: the player on real keys or a villager, followed by the camera; see the look skill.
+// Film strips of the running game: the player on real keys or a villager, followed by the camera, or a place from a fixed one;
+// see the look skill.
 //   node tests/e2e/film.mjs <out dir> [--case villager --case "me@at=-1345,-1645,0&keys=0:W&angle=90"]... [--style kunta]... [--flags a,b]
 //                           [--before <commit>]: the same strips from that commit too, above them in sheet-<style>.jpg
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -47,7 +48,7 @@ async function start(browser, { url, before }, style) {
   });
   if (styles.active !== style) throw new Error(`no art style "${style}": ${styles.all.join(", ")} or today`);
   if (!(await enterSeeded(page))) throw new Error("the game never began");
-  await page.evaluate(`(${installFilm})(window, ${JSON.stringify(CELL)})`);
+  await page.evaluate(`(${installFilm})(window)`);
   return page;
 }
 
@@ -57,26 +58,37 @@ async function hold(page, held, wanted) {
   return wanted;
 }
 
+async function setUp(page, ask) {
+  if (!ask.do) return;
+  await page.evaluate((code) => window.__seed.during(new Function("L", `return (${code});`)(window.__levi)), ask.do);
+}
+
 /** Goes from place to place until one shows the person. */
 async function findPlace(page, ask) {
   const why = [];
   for (const place of ask.places) {
     await page.evaluate((p) => window.__film.go(p), place);
     await run(page, SETTLE_FRAMES);
-    if (ask.do) {
-      await page.evaluate((code) => window.__seed.during(new Function("L", `return (${code});`)(window.__levi)), ask.do);
-      await run(page, SETTLE_FRAMES);
+    // a fixed camera counts its frames from `do`, so that a happening forced there is filmed from its start
+    if (!ask.cam) {
+      await setUp(page, ask);
+      if (ask.do) await run(page, SETTLE_FRAMES);
     }
     const hides = await page.evaluate((a) => window.__film.pick(a), ask);
-    if (!hides) return;
+    if (!hides) {
+      if (ask.cam) await setUp(page, ask);
+      return;
+    }
     why.push(`${place.x},${place.z}: ${hides}`);
   }
-  throw new Error(`${why.join("; ")}. Try another place, angle or time, or clear=0`);
+  const hint = ask.cam ? "" : ". Try another place, angle or time, or clear=0";
+  throw new Error(`${why.join("; ")}${hint}`);
 }
 
 async function shoot(page, ask) {
   await page.evaluate(() => window.__seed.reseed());
   await setClock(page, ask.time);
+  await page.setViewportSize({ width: ask.cell.width * 2, height: ask.cell.height * 2 });
   await findPlace(page, ask);
   let held = [];
   let at = 0;
@@ -151,7 +163,7 @@ try {
       return `<p>${title}</p>${taken[i].map((strips) => (strips[k] ? imageTag(strips[k]) : "<p>no strip: see the log</p>")).join("")}`;
     });
     await saveSheet(browser, path.join(out, `sheet-${style}.jpg`), {
-      width: CELL.width * Math.max(...cases.map((c) => c.frames)),
+      width: Math.max(...cases.map((c) => c.cell.width * c.frames)),
       css: "p{margin:8px}img{display:block;margin-bottom:4px}",
       rows,
     });

@@ -153,5 +153,14 @@ boarded.mesh.userData.taken[0] = 1;
 drawnAt(boarded.riders);
 boarded.mesh.userData.taken[0] = 0;
 ok(drawnAt(boarded.riders) === 0, "one that a player takes at the bottom comes up empty");
+const passed = chairs([-20, 2, 24, 46]);
+passed.mesh.userData.taken[2] = 1;
+drawnAt(passed.riders);
+passed.mesh.userData.taken[2] = 0;
+ok(drawnAt(passed.riders) === everybody, "a chair I only hurry past still has its riders");
+passed.mesh.userData.taken[2] = 200;
+drawnAt(passed.riders);
+passed.mesh.userData.taken[2] = 0;
+ok(drawnAt(passed.riders) < everybody, "one I rode in place of stays empty when I get off");
 
 process.exit(bad ? 1 : 0);

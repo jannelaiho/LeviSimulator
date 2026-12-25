@@ -144,6 +144,7 @@ export interface World {
   liftPath(lift: LiftData): THREE.Vector3[];
   setLiftClock(sec: number | null): void;
   stallLift(id: string, stopped: boolean): void;
+  liftStands(id: string): boolean;
   /** the chairs players ride in: the lifts draw none of their own there */
   setRiddenChairs(chairs: readonly RiddenChair[]): void;
   /** A lamp that shines while it is one of the nearest. Never add a light to the scene itself: a new number of lights rebuilds every shader. */

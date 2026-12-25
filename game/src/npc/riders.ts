@@ -37,6 +37,8 @@ export interface TakenSeat {
 
 const SEAT_Y = -2.52;
 const SEAT_Z = -0.02;
+/** a chair a player only passes keeps its riders; one left out for this many frames comes back empty */
+const EMPTY_AFTER = 90;
 const NEXT_CHAIR_M = 5;
 const BESIDE_LINE_M = 8;
 const BEHIND_COST = 4;
@@ -171,6 +173,7 @@ export class LiftRiders {
           continue;
         }
         this.remember(set, a, i);
+        if (taken[i] > EMPTY_AFTER) set.load[i] = 0;
         const riders = set.load[i];
         if (riders <= 0 || taken[i] || away2 > FAR * FAR) continue;
         m.fromArray(a, i * 16);

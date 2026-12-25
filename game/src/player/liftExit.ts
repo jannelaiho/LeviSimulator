@@ -14,13 +14,14 @@ function emptyChair(): THREE.Object3D {
 }
 
 export class LiftExitGlue {
-  private chair: THREE.Object3D | null = null;
+  /** the chair I jumped off, which goes on up the line without me */
+  chair: THREE.Object3D | null = null;
   private chairS = 0;
   private chairLift = "";
   private seen: object | null = null;
   private landedSeen: object | null = null;
 
-  constructor(private o: { scene: THREE.Scene; simWorld: SimWorld; npcs: NpcSystem; getState: () => SimState }) {
+  constructor(private o: { scene: THREE.Scene; stands: (lift: string) => boolean; simWorld: SimWorld; npcs: NpcSystem; getState: () => SimState }) {
     registerAction({
       id: "liftexit",
       standing: true,
@@ -48,7 +49,9 @@ export class LiftExitGlue {
       this.o.npcs.snowPuff(p.x, p.z, d.deep ? amt * 1.5 : amt, p.vx * 0.3, p.vz * 0.3);
       audio.play("thump", null, { gain: d.kind === 0 ? 0.5 : 0.9 });
     }
-    if (!paused) this.moveChair(dt);
+    // friends who stay on ride in my chair, and the next one is mine again
+    if (this.chair && s.player.mode === "lift") this.chair.visible = false;
+    this.moveChair(paused || this.o.stands(this.chairLift) ? 0 : dt);
   }
 
   private spawnChair(liftId: string, s0: number): void {

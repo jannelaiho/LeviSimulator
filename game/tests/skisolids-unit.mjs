@@ -4,7 +4,7 @@ const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
     contents: `
-export { BendyPoles } from "./src/world/bendyPoles.ts";
+export { BendyPoles, instancePart } from "./src/world/bendyPoles.ts";
 export { keepSkisOut, nearestOnSkis, SKI_END_R } from "./src/sim/skiReach.ts";
 export { WorldQueries } from "./src/world/queries.ts";
 export * as THREE from "three";
@@ -18,7 +18,7 @@ export * as THREE from "three";
   write: false,
   logLevel: "silent",
 });
-const { BendyPoles, keepSkisOut, nearestOnSkis, SKI_END_R, THREE, WorldQueries } = await import(
+const { BendyPoles, instancePart, keepSkisOut, nearestOnSkis, SKI_END_R, THREE, WorldQueries } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 
@@ -141,6 +141,44 @@ const cross = (f, speed, y = 2, r = 0.4) => {
   };
   ok(!free(1.2, 0, 10) && !free(-1.2, 0.3, 10) && free(0, 1, 10) && free(1.8, 0, 10), "a log stops a skier along its whole length and nowhere else");
   ok(free(0, 0, 12), "and nobody who jumps over it");
+  const slope = new WorldQueries({ buildings: [], roads: [], pistes: [], lifts: [], venues: [], lakes: [], spawns: [] }, 200);
+  slope.groundAt = (x) => 10 + x * 0.6;
+  slope.addBox(0, 0, 1.25, 0.2, 0, 0.36);
+  slope.lastIsLow();
+  ok(slope.collide(new THREE.Vector3(1.2, 10.72, 0), 0.35), "on a steep slope its upper end stops skiers too");
+}
+{
+  const f = field();
+  const plates = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 40);
+  const many = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 40);
+  for (let i = 0; i < 40; i++) for (const m of [plates, many]) m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(100 + i * 5, 2, 0));
+  f.poles.add(many, (i) => instancePart(plates, i));
+  let bent = 0;
+  for (let i = 0; i < 40; i++) {
+    f.poles.pass(100 + i * 5, 0.1, 100 + i * 5, -0.1, 2, 0.4, DT);
+    f.poles.step(DT);
+    if (many.instanceMatrix.array[i * 16 + 5] < 1) bent++;
+    many.instanceMatrix.clearUpdateRanges();
+    for (let k = 0; k < 200; k++) f.poles.step(DT);
+  }
+  ok(bent === 40, `poles go on bending while their plates are hidden (${bent} of 40)`);
+}
+{
+  const R = 0.2;
+  const trunk = {
+    collide(p, r) {
+      const dx = p.x - 0.3,
+        dz = p.z + 0.65;
+      const d = Math.hypot(dx, dz);
+      if (d >= R + r) return false;
+      p.x = 0.3 + (dx / d) * (R + r);
+      p.z = -0.65 + (dz / d) * (R + r);
+      return true;
+    },
+  };
+  const p = skier(0, 0);
+  keepSkisOut(trunk, p);
+  ok(p.x < -0.05, "a trunk beside the tip pushes the ski sideways");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

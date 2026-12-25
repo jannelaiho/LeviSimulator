@@ -949,7 +949,7 @@ export class Lifts {
         const aside = h.gap + HUT_ASIDE_M + out;
         return { x: h.x + h.dx * along + h.sx * aside, z: h.z + h.dz * along + h.sz * aside };
       }).filter(({ x, z }) => !underLift(lifts, x, z, HUT_LINE_CLEAR_M) && !taken(x, z, HUT_M * 0.75));
-      const spot = free.find(({ x, z }) => !onRun(x, z, HUT_RUN_CLEAR_M)) ?? free[0];
+      const spot = free.find(({ x, z }) => !onRun(x, z, HUT_RUN_CLEAR_M));
       if (!spot) continue;
       const { x, z } = spot;
       const yaw = Math.atan2(h.dx, h.dz);

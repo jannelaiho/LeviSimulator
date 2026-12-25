@@ -14,16 +14,23 @@ const SPRING = 90;
 const DAMPING = 7;
 const AT_REST = 0.004;
 
-interface InstancePart {
+interface UploadRange {
+  start: number;
+  count: number;
+}
+
+/** One instance and its own part of the upload, which may wait long for a mesh that is not in the picture. */
+export interface InstancePart {
   mesh: THREE.InstancedMesh;
   index: number;
+  range: UploadRange;
 }
+
+export const instancePart = (mesh: THREE.InstancedMesh, index: number): InstancePart => ({ mesh, index, range: { start: index * 16, count: 16 } });
 
 type PartOf = (index: number) => InstancePart | null;
 
-interface Pole {
-  mesh: THREE.InstancedMesh;
-  index: number;
+interface Pole extends InstancePart {
   x: number;
   y: number;
   z: number;
@@ -35,16 +42,12 @@ interface Slot {
   plate: InstancePart | null;
   rest: THREE.Matrix4;
   plateRest: THREE.Matrix4;
-  range: { start: number; count: number };
-  plateRange: { start: number; count: number };
   dx: number;
   dz: number;
   lean: number;
   speed: number;
   want: number;
   pushed: boolean;
-  /** Upright again; the slot is free once that has been drawn. */
-  done: boolean;
 }
 
 const newSlot = (): Slot => ({
@@ -52,15 +55,12 @@ const newSlot = (): Slot => ({
   plate: null,
   rest: new THREE.Matrix4(),
   plateRest: new THREE.Matrix4(),
-  range: { start: 0, count: 16 },
-  plateRange: { start: 0, count: 16 },
   dx: 0,
   dz: 1,
   lean: 0,
   speed: 0,
   want: 0,
   pushed: false,
-  done: false,
 });
 
 const key = (cx: number, cz: number): number => (cx + 4096) * 8192 + (cz + 4096);
@@ -79,7 +79,7 @@ export class BendyPoles {
   add(mesh: THREE.InstancedMesh, plate?: PartOf): void {
     const at = mesh.instanceMatrix.array;
     for (let index = 0; index < mesh.count; index++) {
-      const pole: Pole = { mesh, index, x: at[index * 16 + 12], y: at[index * 16 + 13], z: at[index * 16 + 14], plate };
+      const pole: Pole = { ...instancePart(mesh, index), x: at[index * 16 + 12], y: at[index * 16 + 13], z: at[index * 16 + 14], plate };
       const k = key(cellOf(pole.x), cellOf(pole.z));
       const cell = this.cells.get(k);
       if (cell) cell.push(pole);
@@ -116,10 +116,6 @@ export class BendyPoles {
     for (let i = 0; i < SLOTS; i++) {
       const s = this.slots[i];
       if (!s.pole) continue;
-      if (s.done) {
-        if (!waits(s.pole.mesh, s.range) && !(s.plate && waits(s.plate.mesh, s.plateRange))) s.pole = null;
-        continue;
-      }
       if (s.pushed) {
         s.lean += (s.want - s.lean) * (1 - Math.exp(-PUSH_RATE * dt));
         s.speed = 0;
@@ -130,7 +126,7 @@ export class BendyPoles {
         if (Math.abs(s.lean) < AT_REST && Math.abs(s.speed) < AT_REST * 10) s.lean = 0;
       }
       this.draw(s);
-      s.done = s.lean === 0;
+      if (s.lean === 0) s.pole = null;
     }
   }
 
@@ -141,7 +137,6 @@ export class BendyPoles {
     s.dz = dz;
     s.want = want;
     s.pushed = true;
-    s.done = false;
   }
 
   private slotOf(pole: Pole): Slot | null {
@@ -154,7 +149,6 @@ export class BendyPoles {
     if (!free) return null;
     free.pole = pole;
     free.lean = free.speed = 0;
-    free.done = false;
     pole.mesh.getMatrixAt(pole.index, free.rest);
     free.plate = pole.plate?.(pole.index) ?? null;
     free.plate?.mesh.getMatrixAt(free.plate.index, free.plateRest);
@@ -162,16 +156,13 @@ export class BendyPoles {
   }
 
   private draw(s: Slot): void {
-    const pole = s.pole!;
     turn.makeRotationAxis(axis.set(s.dz, 0, -s.dx), s.lean);
-    write(pole.mesh, pole.index, s.rest, s.range);
-    if (s.plate) write(s.plate.mesh, s.plate.index, s.plateRest, s.plateRange);
+    write(s.pole!, s.rest);
+    if (s.plate) write(s.plate, s.plateRest);
   }
 }
 
-const waits = (mesh: THREE.InstancedMesh, range: Slot["range"]): boolean => mesh.instanceMatrix.updateRanges.includes(range);
-
-function write(mesh: THREE.InstancedMesh, index: number, rest: THREE.Matrix4, range: { start: number; count: number }): void {
+function write({ mesh, index, range }: InstancePart, rest: THREE.Matrix4): void {
   bent.multiplyMatrices(turn, rest);
   const from = rest.elements,
     to = bent.elements;

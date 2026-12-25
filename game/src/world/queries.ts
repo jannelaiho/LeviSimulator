@@ -321,7 +321,7 @@ export class WorldQueries {
     this.obstacleFine.insertBox(id, x - r, z - r, x + r, z + r);
   }
 
-  /** The thing put up last lies on the ground: skiers and vehicles fly over it too. */
+  /** The thing put up last lies on the ground, and a skier in the air passes over it. */
   lastIsLow(): void {
     this.obstacles[this.obstacles.length - 1].low = true;
   }
@@ -375,6 +375,10 @@ export class WorldQueries {
     const i = this.buildings.findIndex((b) => b.id === building);
     if (i >= 0) this.gables.set(i, gable);
   }
+  private isOver(o: Obstacle, pos: THREE.Vector3): boolean {
+    return pos.y > Math.max(this.obsBase(o), this.groundAt?.(pos.x, pos.z) ?? 0) + o.h!;
+  }
+
   private obsBase(o: Obstacle): number {
     return (o.base ??= this.groundAt ? this.groundAt(o.x, o.z) : 0);
   }
@@ -527,11 +531,12 @@ export class WorldQueries {
       const far = near[at + 2] + wide;
       if (Math.abs(pos.x - near[at]) >= far || Math.abs(pos.z - near[at + 1]) >= far) continue;
       const o = this.obstacles[id];
-      if (o.hw < 0 || (o.low && feetY === undefined && pos.y > this.obsBase(o) + o.h!)) continue;
+      if (o.hw < 0) continue;
       const rx = pos.x - o.x,
         rz = pos.z - o.z;
       const reach = o.circle ? o.hw + radius : o.hw + o.hd + 2 * radius;
       if (rx >= reach || rx <= -reach || rz >= reach || rz <= -reach) continue;
+      if (o.low && feetY === undefined && this.isOver(o, pos)) continue;
       if (
         feetY !== undefined &&
         o.h !== undefined &&

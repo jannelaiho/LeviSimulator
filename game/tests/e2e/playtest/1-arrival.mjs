@@ -1,4 +1,3 @@
-import { devices } from "playwright";
 import { shiftedClock } from "../helpers/shiftedClock.mjs";
 
 const AIRPORT_WALK = [
@@ -49,7 +48,7 @@ async function arrive(page, address, lib, seen) {
 
 /** A new player from the title screen to the hotel reception, on a page of their own in a room of their own: with friends online the bus stops beside them. */
 export default async ({ A, browser, lib }) => {
-  const context = await browser.newContext(devices["iPhone 13 landscape"]);
+  const context = await browser.newContext(lib.phoneContext("webkit"));
   if (process.env.LEVI_CLOCK_FILE) await shiftedClock(process.env.LEVI_CLOCK_FILE).install(context);
   const page = lib.watchErrors(await context.newPage());
   await lib.suppressDraws(page);

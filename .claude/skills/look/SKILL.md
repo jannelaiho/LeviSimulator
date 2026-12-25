@@ -425,7 +425,7 @@ check never has to play its way there. Each returns `true` or a short reason. Ot
 | Call | State |
 |---|---|
 | `L.setup.app("feed")` | A phone app by id: home, feed, quests, friends, selfie, taxi, ski, scores, tours, achv, guide, cabins, extra |
-| `L.setup.derby(3, 40)` | The clock that the reindeer derby and its friends' news share is put 40 s after the start of heat 3 (below 0: the line-up; a heat is 100 s), and runs on from there. Throws unless the derby is on (10:30 to 12:00) |
+| `L.setup.derby(3, 40)` | The clock that the reindeer derby and its friends' news share is put 40 s after the start of heat 3 (below 0: the line-up; a heat is 100 s), and runs on from there. Answers a reason unless the derby is on (10:30 to 12:00) |
 | `L.setup.postSheet()` | The Frostagram post sheet over the game with a test photo (needs the online room) |
 | `L.setup.post("caption")` | Posts that photo to the feed (local worker only) |
 | `L.setup.hold("beer", 5)` | A drink in the hand, with that many sips |

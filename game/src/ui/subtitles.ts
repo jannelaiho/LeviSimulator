@@ -67,7 +67,6 @@ class Strip {
   private phone: HTMLElement | null = null;
   private beside = false;
   private alone = false;
-  private wheel: HTMLElement | null = null;
   private veiledAt = -1e9;
   private veiled = false;
 
@@ -184,15 +183,15 @@ class Strip {
     this.hideUnderWheel();
   }
 
-  /** A caption half under the choice wheel reads as broken text: it shows whole or not at all. */
+  /** A caption half under a wheel reads as broken text: it shows whole or not at all. */
   private hideUnderWheel(): void {
-    const open = document.documentElement.classList.contains("choice-open");
+    const html = document.documentElement.classList;
+    const open = html.contains("choice-open") || html.contains("wheel-open");
     if (!open && !this.veiled) return;
     const now = performance.now();
     if (open && now - this.veiledAt < 250) return;
     this.veiledAt = now;
-    if (!this.wheel || !this.wheel.isConnected) this.wheel = document.querySelector<HTMLElement>(".rwheel.choice");
-    const w = open ? this.wheel?.getBoundingClientRect() : null;
+    const w = open ? document.querySelector<HTMLElement>(".rwheel.show")?.getBoundingClientRect() : null;
     this.veiled = false;
     for (const s of this.live) {
       let under = false;

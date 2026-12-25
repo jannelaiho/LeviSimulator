@@ -296,7 +296,7 @@ const puffShader =
   float a = 0.88 * smoothstep(0.0, 0.07, 1.0 - length(c) + (n2(lump * 2.4) * 0.65 + n2(lump * 5.5) * 0.35 - 0.5) * 0.7 - mix(0.24, 0.86, worn));
   if (a < 0.22) discard;
   vec3 lump3 = mix(mix(uAirShade, uAirLit, 0.6) * 1.2, uAirLit * 1.4, smoothstep(-0.5, -0.4, turned(c, -vLump).y + (n2(c * 3.0) - 0.5) * 0.7));
-  diffuseColor = vec4(mix(lump3, max(lump3, uFlake) * 1.55, uSpray) + vFlood, a * mix(1.0, min(opacity * 1.1, 0.55), uSpray));`,
+  diffuseColor = vec4(mix(lump3, max(lump3, uFlake) * 1.55, uSpray) + vFlood, mix(a, max(a * min(opacity * 1.1, 0.55), 0.22), uSpray));`,
     );
   };
 

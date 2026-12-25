@@ -113,9 +113,6 @@ function pushRotors(f: Flight, y: number, p: Probes): number {
   return Math.max(Math.min(-x0, x1), Math.min(-z0, z1));
 }
 
-/** Pushed from both sides it goes to the middle, where the full push would swing it to and fro. */
-const netPush = (low: number, high: number): number => (low + high) * (low < 0 && high > 0 ? 0.5 : 1);
-
 /** Eases the helicopter sideways until its rotors are clear of the houses beside it, and stops it before a gap too narrow for them. */
 function rotorsOffWalls(f: Flight, ox: number, oz: number, y: number, p: Probes, dt: number): void {
   const squeeze = pushRotors(f, y, p);
@@ -132,8 +129,10 @@ function rotorsOffWalls(f: Flight, ox: number, oz: number, y: number, p: Probes,
     f.z = nz;
     pushRotors(f, y, p);
   }
-  const dx = netPush(x0, x1),
-    dz = netPush(z0, z1),
+  // pushed from both sides it goes to the middle, where a full step would swing it to and fro
+  const share = squeeze > 0 ? 0.5 : 1;
+  const dx = (x0 + x1) * share,
+    dz = (z0 + z1) * share,
     far = Math.hypot(dx, dz);
   if (far < 1e-4) return;
   const k = Math.min(1, ((Math.hypot(f.vx, f.vz) + WALL_SLIDE) * dt) / far);

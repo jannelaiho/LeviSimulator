@@ -1,0 +1,108 @@
+import { build } from "./helpers/build.mjs";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const out = await build({
+  stdin: {
+    contents: `
+export { BendyPoles } from "./src/world/bendyPoles.ts";
+export { keepSkisOut, nearestOnSkis, SKI_END_R } from "./src/sim/skiReach.ts";
+export * as THREE from "three";
+`,
+    resolveDir: ROOT,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const { BendyPoles, keepSkisOut, nearestOnSkis, SKI_END_R, THREE } = await import(
+  "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
+);
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const WALL_Z = -5;
+const wall = {
+  collide(p, r) {
+    if (p.z >= WALL_Z + r) return false;
+    p.z = WALL_Z + r;
+    return true;
+  },
+};
+const skier = (z, yaw) => ({ x: 0, y: 0, z, yaw, butt: false });
+{
+  const p = skier(-4.5, 0);
+  ok(keepSkisOut(wall, p) && Math.abs(p.z - 1 - WALL_Z) < 1e-6, `skis pointing at a wall stop with the tips at it (${p.z.toFixed(2)})`);
+  const back = skier(-4.5, Math.PI);
+  ok(keepSkisOut(wall, back) && Math.abs(back.z - 0.82 - WALL_Z) < 1e-6, "and the tails of a skier who backs into it");
+  const along = skier(-4.5, Math.PI / 2);
+  ok(!keepSkisOut(wall, along) && along.z === -4.5, "a skier alongside the wall is left alone");
+}
+{
+  const at = { x: 0, z: 0 };
+  ok(Math.abs(nearestOnSkis(skier(0, 0), 0, -2, at) - 1.25) < 1e-6 && at.z === -0.75, "a pole ahead is measured from the tips");
+  ok(Math.abs(nearestOnSkis(skier(0, 0), 0.6, -0.4, at) - 0.6) < 1e-6, "a pole beside is measured from the ski next to it");
+  ok(SKI_END_R + 0.75 === 1, "and the tips reach a metre ahead of the foot");
+}
+
+const DT = 1 / 60;
+const field = () => {
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 3);
+  [0, 4, 40].forEach((x, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 2, 0)));
+  const poles = new BendyPoles();
+  poles.add(mesh);
+  return { mesh, poles, up: (i) => mesh.instanceMatrix.array[i * 16 + 5], m: mesh.instanceMatrix };
+};
+const cross = (f, speed, y = 2, r = 0.4) => {
+  let low = 1;
+  let lean = 0;
+  for (let z = 6; z > -6; z -= speed * DT) {
+    f.poles.pass(0.1, z, 0.1, z - speed * DT, y, r, DT);
+    f.poles.step(DT);
+    if (f.up(0) < low) {
+      low = f.up(0);
+      lean = f.m.array[6];
+    }
+  }
+  return { low, lean };
+};
+{
+  const f = field();
+  const before = f.m.array.slice();
+  const { low, lean } = cross(f, 12);
+  ok(low < 0.45, `a skier at 12 m/s lays the pole down (${low.toFixed(2)})`);
+  ok(f.m.array[14] === 0 && f.m.array[12] === 0 && lean < 0, "which turns round its foot, the way the skier goes");
+  ok(f.up(1) === 1 && f.up(2) === 1, "the poles beside stay up");
+  for (let i = 0; i < 240; i++) f.poles.step(DT);
+  ok(
+    f.m.array.every((v, i) => v === before[i]),
+    "and four seconds later it stands exactly as before",
+  );
+}
+{
+  const f = field();
+  const { low } = cross(f, 1.2);
+  ok(low < 0.99 && low > 0.6, `somebody walking only leans it aside (${low.toFixed(2)})`);
+  ok(cross(field(), 12, 6).low === 1, "nobody in the air above it touches it");
+  const g = field();
+  g.poles.pass(0, 30, 0, -30, 2, 0.4, DT);
+  g.poles.step(DT);
+  ok(g.up(0) === 1, "nor somebody who was moved across the map");
+}
+{
+  const f = field();
+  for (let i = 0; i < 200; i++) {
+    f.poles.pass(0, 0.1, 0, -0.1, 2, 0.4, DT);
+    f.poles.step(DT);
+  }
+  ok(f.m.updateRanges.length === 1, `an undrawn pole asks for one upload, not one a frame (${f.m.updateRanges.length})`);
+}
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

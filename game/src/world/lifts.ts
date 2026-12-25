@@ -11,7 +11,7 @@ import { hiDetail, quality } from "../render/quality";
 import { featureAnchor } from "../place/anchors.ts";
 import { artMaterial, artValue } from "../art/hooks";
 import { cableMesh } from "./cableLines";
-import { chairGeo, mergeParts, painted, TOW_LEAN, TOW_REELED_IN, TOW_ROPE, towGeo } from "./liftShapes";
+import { chairGeo, mergeParts, painted, TOW_LEAN, TOW_REELED_IN, TOW_ROPE, towGeo, underLift } from "./liftShapes";
 import type { StationCover } from "./stationCover";
 
 const STEP = 2;
@@ -458,20 +458,85 @@ function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeomet
   return mergeParts(parts);
 }
 
-function gateGeo(): THREE.BufferGeometry {
+/** Half the opening that passengers, a chair or a cabin come through. */
+const GATE_WAY_M = 0.75;
+const GATE_POST_R = 0.07;
+const GATE_RAIL_POST_M = 0.4;
+
+/** Posts of the gate across the platform, by their distance from the middle: an opening round each line, one more between them. */
+export function gatePosts(gap: number): number[] {
+  return [-gap - GATE_WAY_M, -gap + GATE_WAY_M, 0, gap - GATE_WAY_M, gap + GATE_WAY_M];
+}
+
+function gateGeo(gap: number, width: number): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  for (const x of [-3, -1.5, 0, 1.5, 3]) {
-    parts.push(painted(new THREE.BoxGeometry(0.14, 1.0, 0.14).translate(x, 0.5, 0), "#2a2c30"));
-    if (x < 3) parts.push(painted(new THREE.BoxGeometry(0.55, 0.05, 0.05).translate(x + 0.4, 0.88, 0), "#c8ccd2"));
+  for (const x of gatePosts(gap)) {
+    parts.push(painted(new THREE.BoxGeometry(GATE_POST_R * 2, 1.0, GATE_POST_R * 2).translate(x, 0.5, 0), "#2a2c30"));
+    // swung open along the way in
+    if (x < gap) parts.push(painted(new THREE.BoxGeometry(0.05, 0.05, 0.32).translate(x, 0.88, 0.22), "#c8ccd2"));
   }
-  for (const side of [-1, 1]) {
-    parts.push(
-      painted(new THREE.BoxGeometry(2.7, 0.07, 0.07).translate(side * 4.35, 0.95, 0), "#e0a020"),
-      painted(new THREE.BoxGeometry(2.7, 0.07, 0.07).translate(side * 4.35, 0.5, 0), "#e0a020"),
-    );
-  }
+  const from = gap + GATE_WAY_M,
+    to = width / 2 - 0.3;
+  for (const side of [-1, 1])
+    for (const y of [0.95, 0.5]) parts.push(painted(new THREE.BoxGeometry(to - from, 0.07, 0.07).translate((side * (from + to)) / 2, y, 0), "#e0a020"));
   return mergeParts(parts);
 }
+
+function standGate(x: number, z: number, dx: number, dz: number, gap: number, width: number): void {
+  const post = (side: number): void => {
+    const px = x + dz * side,
+      pz = z - dx * side;
+    addThinPole(px, pz, GATE_POST_R, "liftGate");
+    liftTowers.push(px, pz, GATE_POST_R);
+  };
+  gatePosts(gap).forEach(post);
+  for (let b = gap + GATE_WAY_M + GATE_RAIL_POST_M; b < width / 2 - 0.4; b += GATE_RAIL_POST_M) {
+    post(b);
+    post(-b);
+  }
+}
+
+const HUT_M = 3;
+const HUT_H = 2.6;
+/** From the rope that comes down to the middle of the hut: nobody rides on that side. */
+const HUT_ASIDE_M = 2.3;
+const HUT_ALONG_M = [0, 3, 6, 9, 12];
+/** A rider's way, half a rider and half a hut. */
+const HUT_LINE_CLEAR_M = 3.45;
+
+interface HutPlace {
+  x: number;
+  z: number;
+  /** towards the lift's middle */
+  dx: number;
+  dz: number;
+  /** across, on the side of the empty rope */
+  sx: number;
+  sz: number;
+  gap: number;
+}
+
+function hutGeo(): THREE.BufferGeometry {
+  return mergeParts([
+    painted(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), "#7a5a40"),
+    painted(new THREE.BoxGeometry(1.08, 0.06, 1.08).translate(0, 1.03, 0), "#eef3fa"),
+    painted(new THREE.BoxGeometry(1.01, 0.12, 0.6).translate(0, 0.55, 0), "#ffcf80"),
+  ]);
+}
+
+/** The mast and the wheel a drag lift's rope turns round at each end. */
+function towWheelGeo(gap: number, rope: number): THREE.BufferGeometry {
+  const parts = [
+    painted(new THREE.CylinderGeometry(0.17, TOW_MAST_R, rope + 1.5, 8, 1, true).translate(0, (rope + 1.5) / 2 - 1, 0), "#7d8288"),
+    painted(new THREE.CylinderGeometry(0.24, 0.24, 0.3, 8).translate(0, rope + 0.35, 0), "#2a2c30"),
+    painted(new THREE.CylinderGeometry(gap, gap, 0.16, 20, 1, true), "#c0392b").translate(0, rope, 0),
+    painted(new THREE.RingGeometry(gap - 0.16, gap, 20).rotateX(-Math.PI / 2), "#9aa1a9").translate(0, rope + 0.08, 0),
+    painted(new THREE.RingGeometry(gap - 0.16, gap, 20).rotateX(Math.PI / 2), "#9aa1a9").translate(0, rope - 0.08, 0),
+  ];
+  for (let i = 0; i < 3; i++) parts.push(painted(new THREE.BoxGeometry(gap * 2 - 0.1, 0.08, 0.1).rotateY((i * Math.PI) / 3), "#414a50").translate(0, rope, 0));
+  return mergeParts(parts);
+}
+const TOW_MAST_R = 0.25;
 
 function insidePoly(x: number, z: number, poly: readonly (readonly number[])[]): boolean {
   let c = false;
@@ -527,6 +592,11 @@ export function stationBuildingIds(f: WorldFeatures): Set<string> {
 
 export const liftTowers: number[] = [];
 
+export function nearTower(x: number, z: number, r: number): boolean {
+  for (let i = 0; i < liftTowers.length; i += 3) if (Math.hypot(liftTowers[i] - x, liftTowers[i + 1] - z) < r + liftTowers[i + 2]) return true;
+  return false;
+}
+
 export class Lifts {
   readonly group = new THREE.Group();
   private lifts: LiftRuntime[] = [];
@@ -552,8 +622,8 @@ export class Lifts {
     const cablePts: number[] = [];
     const stationKinds = new Map<string, { shape: StationShape; gondoliDetail: boolean; mats: THREE.Matrix4[] }>();
     const stationLods: { mesh: THREE.InstancedMesh; low: THREE.BufferGeometry; high: THREE.BufferGeometry }[] = [];
-    const gateMats: THREE.Matrix4[] = [];
-    const huts: THREE.Matrix4[] = [];
+    const gates = new Map<string, { shape: StationShape; mats: THREE.Matrix4[] }>();
+    const wheels = new Map<number, { gap: number; mats: THREE.Matrix4[] }>();
     const carpetPts: number[] = [];
 
     for (const data of f.lifts) {
@@ -684,7 +754,12 @@ export class Lifts {
           g = decks ? decks[end === 0 ? 0 : 1] : centre[end * 3 + 2];
         const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dir.x, dir.z));
         if (!shape) {
-          huts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, g, z), rot, new THREE.Vector3(3, 2.6, 3)));
+          const inward = end === 0 ? 1 : -1;
+          this.hutPlaces.push({ x, z, dx: dir.x * inward, dz: dir.z * inward, sx: dir.z, sz: -dir.x, gap: spec.gap });
+          let ends = wheels.get(spec.cable);
+          if (!ends) wheels.set(spec.cable, (ends = { gap: spec.gap, mats: [] }));
+          ends.mats.push(new THREE.Matrix4().compose(new THREE.Vector3(x, cu.y[end] - spec.cable, z), rot, this.one));
+          liftTowers.push(x, z, TOW_MAST_R);
           continue;
         }
         const gondoliDetail = data.id === featureAnchor("lift.gondola2000") && spec.carrier === "gondola";
@@ -692,7 +767,14 @@ export class Lifts {
         let kind = stationKinds.get(key);
         if (!kind) stationKinds.set(key, (kind = { shape, gondoliDetail, mats: [] }));
         kind.mats.push(new THREE.Matrix4().compose(new THREE.Vector3(x, g, z), rot, this.one));
-        if (end === 0) gateMats.push(new THREE.Matrix4().compose(new THREE.Vector3(x - dir.x * shape.half, g, z - dir.z * shape.half), rot, this.one));
+        if (end === 0) {
+          const gx = x - dir.x * shape.half,
+            gz = z - dir.z * shape.half;
+          let gate = gates.get(key);
+          if (!gate) gates.set(key, (gate = { shape, mats: [] }));
+          gate.mats.push(new THREE.Matrix4().compose(new THREE.Vector3(gx, g, gz), rot, this.one));
+          standGate(gx, gz, dir.x, dir.z, shape.gap, shape.width);
+        }
         // the roof's posts stand beside the queue maze's outer ropes; people and cars go round them
         for (const side of [-1, 1])
           for (const along of [-1, 0, 1]) {
@@ -736,7 +818,7 @@ export class Lifts {
 
     const stationMat = artMaterial("scenery", new THREE.MeshLambertMaterial({ vertexColors: true, emissive: "#ffb050", emissiveIntensity: 0 }));
     this.stationMat = stationMat;
-    const instanced = (geo: THREE.BufferGeometry, mats: THREE.Matrix4[], name: string): THREE.InstancedMesh | undefined => {
+    this.instanced = (geo: THREE.BufferGeometry, mats: THREE.Matrix4[], name: string): THREE.InstancedMesh | undefined => {
       if (!mats.length) return undefined;
       const im = new THREE.InstancedMesh(geo, stationMat, mats.length);
       mats.forEach((mm, i) => im.setMatrixAt(i, mm));
@@ -745,22 +827,14 @@ export class Lifts {
       this.group.add(im);
       return im;
     };
-    instanced(
-      mergeParts([
-        painted(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), "#7a5a40"),
-        painted(new THREE.BoxGeometry(1.08, 0.06, 1.08).translate(0, 1.03, 0), "#eef3fa"),
-        painted(new THREE.BoxGeometry(1.01, 0.12, 0.6).translate(0, 0.55, 0), "#ffcf80"),
-      ]),
-      huts,
-      "lift-huts",
-    );
+    for (const [rope, { gap, mats }] of wheels) this.instanced(towWheelGeo(gap, rope), mats, "tow-wheels");
     for (const { shape, gondoliDetail, mats } of stationKinds.values()) {
       const low = stationGeo(shape);
       const high = gondoliDetail ? stationGeo(shape, true) : low;
-      const mesh = instanced(hiDetail() && gondoliDetail ? high : low, mats, gondoliDetail ? "gondoli-stations" : "lift-stations");
+      const mesh = this.instanced(hiDetail() && gondoliDetail ? high : low, mats, gondoliDetail ? "gondoli-stations" : "lift-stations");
       if (mesh && gondoliDetail) stationLods.push({ mesh, low, high });
     }
-    instanced(gateGeo(), gateMats, "lift-gates");
+    for (const { shape, mats } of gates.values()) this.instanced(gateGeo(shape.gap, shape.width), mats, "lift-gates");
 
     this.group.add(cableMesh(cablePts, "#1d1f24"));
 
@@ -850,6 +924,46 @@ export class Lifts {
   }
 
   private stationMat: THREE.MeshLambertMaterial;
+  private instanced: (geo: THREE.BufferGeometry, mats: THREE.Matrix4[], name: string) => THREE.InstancedMesh | undefined;
+  private hutPlaces: HutPlace[] = [];
+
+  /** The attendants' huts of the drag lifts, beside the empty rope. They go up last, where nothing else was put. */
+  placeHuts(
+    lifts: readonly LiftData[],
+    ground: (x: number, z: number) => number,
+    taken: (x: number, z: number, r: number) => boolean,
+    solid: (x: number, z: number, half: number, yaw: number) => void,
+  ): void {
+    const mats: THREE.Matrix4[] = [];
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const h of this.hutPlaces) {
+      const aside = h.gap + HUT_ASIDE_M;
+      const along = HUT_ALONG_M.find((a) => {
+        const x = h.x + h.dx * a + h.sx * aside,
+          z = h.z + h.dz * a + h.sz * aside;
+        return !underLift(lifts, x, z, HUT_LINE_CLEAR_M) && !taken(x, z, HUT_M * 0.75);
+      });
+      if (along === undefined) continue;
+      const x = h.x + h.dx * along + h.sx * aside,
+        z = h.z + h.dz * along + h.sz * aside;
+      const yaw = Math.atan2(h.dx, h.dz);
+      const half = HUT_M / 2;
+      let low = Infinity,
+        high = -Infinity;
+      for (const a of [-half, half])
+        for (const b of [-half, half]) {
+          const y = ground(x + h.dx * a + h.sx * b, z + h.dz * a + h.sz * b);
+          low = Math.min(low, y);
+          high = Math.max(high, y);
+        }
+      const height = HUT_H + (high - low) / 2;
+      mats.push(
+        new THREE.Matrix4().compose(new THREE.Vector3(x, low, z), new THREE.Quaternion().setFromAxisAngle(up, yaw), new THREE.Vector3(HUT_M, height, HUT_M)),
+      );
+      solid(x, z, half, yaw);
+    }
+    this.instanced(hutGeo(), mats, "lift-huts");
+  }
   private shell: { seen: SeenInstances; tints: Float32Array } | null = null;
 
   /** Picks the carriers for the picture about to be drawn. */

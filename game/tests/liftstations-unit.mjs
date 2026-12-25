@@ -37,7 +37,8 @@ const out = await build({
     contents: `
 export { Heightfield } from "./src/world/terrain.ts";
 export { GlowMap } from "./src/world/lights.ts";
-export { Lifts, stationBuildingIds } from "./src/world/lifts.ts";
+export { Lifts, liftTowers, stationBuildingIds } from "./src/world/lifts.ts";
+export { PisteExtras } from "./src/world/pistes.ts";
 export { TOW_LEAN, TOW_LENGTH, TOW_ROPE, chairGeo, heldTow, onTowLine, towAt, towGeo, towKind } from "./src/world/liftShapes.ts";
 export { liftStation } from "./src/world/spots.ts";
 export { DrawnViews } from "./src/render/drawnViews.ts";
@@ -323,6 +324,55 @@ ok(stop(10, { from: 0, shared: false }).after === 0, "offline the chairs catch u
   const full = M.chairGeo(true).getAttribute("position").count / 3,
     simple = M.chairGeo(false).getAttribute("position").count / 3;
   ok(simple < full && full <= 280, `a chair is ${full} triangles, ${simple} on low graphics`);
+}
+
+{
+  M.liftTowers.length = 0;
+  const mine = freshLifts();
+  const ground = (x, z) => hf.heightAt(x, z);
+  const extras = new M.PisteExtras(ground, f, new M.GlowMap(meta.size / 2, 8), [], (x, z, r) => mine.nearDeck(x, z, r));
+  const huts = [];
+  mine.placeHuts(
+    f.lifts,
+    ground,
+    () => false,
+    (x, z, half) => huts.push([x, z, half]),
+  );
+  const RIDER_M = 0.35;
+  const SEAT_M = { chair_lift: 1.1, gondola: 1 };
+  const ways = [];
+  for (const l of f.lifts) {
+    if (l.points.length < 2) continue;
+    const gap = mine.byId.get(l.id).spec.gap;
+    const drag = M.towKind(l.type);
+    const line = mine.path(l);
+    for (const aside of drag ? [0] : [0, -2 * gap])
+      for (let i = 1; i < line.length; i++) {
+        const [a, b] = [line[i - 1], line[i]];
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        const [ux, uz] = [(b.x - a.x) / len, (b.z - a.z) / len];
+        ways.push({ name: l.name ?? l.id, x: a.x - uz * aside, z: a.z + ux * aside, ux, uz, len, half: drag ? RIDER_M : SEAT_M[l.type] });
+      }
+  }
+  const inWay = (x, z, r, half) =>
+    ways.filter((w) => {
+      const along = (x - w.x) * w.ux + (z - w.z) * w.uz;
+      const across = Math.abs((z - w.z) * w.ux - (x - w.x) * w.uz);
+      return along > -r && along < w.len + r && across < r + (half ?? w.half);
+    });
+  const hits = [];
+  for (let i = 0; i < M.liftTowers.length; i += 3) {
+    const [x, z, r] = M.liftTowers.slice(i, i + 3);
+    const gatePost = r < 0.08;
+    for (const w of inWay(x, z, r, gatePost ? RIDER_M : undefined)) hits.push(`${w.name} at ${x.toFixed(1)}, ${z.toFixed(1)} (${r} m wide)`);
+  }
+  ok(!hits.length, `no pylon, lamp pole, mast or gate post stands in a passenger's way${hits.length ? `: ${hits.slice(0, 6).join("; ")}` : ""}`);
+  const crossed = huts.filter(([x, z, half]) => inWay(x, z, half).length);
+  ok(huts.length > 20 && !crossed.length, `nobody is pulled through any of the ${huts.length} attendants' huts (${crossed.length})`);
+  const at = extras.group.getObjectByName("piste-markers").instanceMatrix.array;
+  let marked = 0;
+  for (let i = 0; i < at.length; i += 16) if (M.onTowLine(f.lifts, at[i + 12], at[i + 14], RIDER_M)) marked++;
+  ok(at.length > 16000 && !marked, `no marker pole stands in a drag lift's track (${marked})`);
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

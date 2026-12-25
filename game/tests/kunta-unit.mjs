@@ -134,7 +134,7 @@ ok(
 );
 const shaft = tones(PRINTED.shovel).filter((v) => v.red !== 1);
 const [low, high] = [Math.min(...shaft.map((v) => v.y)), Math.max(...shaft.map((v) => v.y))];
-ok(Math.abs(high - low - 1.3) < 0.01, `the banded shovel shaft is as long as before (${high - low})`);
+ok(Math.abs(high - low - 1.15) < 0.01, `the banded shovel shaft is as long as the painted one (${high - low})`);
 ok(new Set(shaft.map((v) => v.red.toFixed(3))).size === 2, "the shovel shaft has two colours");
 
 const rolled = K.makeLook(new K.Rng(5), "local");

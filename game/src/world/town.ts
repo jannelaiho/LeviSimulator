@@ -338,6 +338,8 @@ const HANG_OWN_M = 4;
 const POST_SIGN_UP_M = 1.55;
 const CANOPY_FROM_M = 2.68;
 const CANOPY_TO_M = 3.2;
+/** A roof's edge with the snow on it. */
+const ROOF_EDGE_M = 0.5;
 /** How far below the top of the wall a roof edge can hang, and how far out it reaches past a sign on the wall. */
 const EAVE_M = 0.5,
   EAVE_OUT_M = 0.9;
@@ -400,7 +402,6 @@ function edgeBalconies(
   bd: BuildingData,
   i: number,
   e: EdgeFrame,
-  q: WorldQueries,
   ground: number,
   top: number,
   color: THREE.Color,
@@ -412,6 +413,8 @@ function edgeBalconies(
   m: THREE.Matrix4,
   r: () => number,
   groundAt: (x: number, z: number) => number,
+  q: WorldQueries,
+  solid: boolean,
   balconies: number[],
 ): void {
   const lm = bd.landmark;
@@ -428,6 +431,8 @@ function edgeBalconies(
     for (let lv = 1; lv < bd.levels && ground + lv * CELL_M < top - 1; lv++) {
       if (r() < 0.12 || walled) continue;
       D.add(bp, place(ax + ux * s, ground + lv * CELL_M + 0.05, az + uz * s, yaw, 1, 1, 1, m));
+      if (!solid) continue;
+      LK.balconyEave(q, m);
       if (lv === 1) {
         solidToWalkers(bp, m, groundAt);
         balconies.push(ax + ux * s + nx * 0.65, az + uz * s + nz * 0.65);
@@ -1015,7 +1020,7 @@ export class Town {
     const m = new THREE.Matrix4();
     const centreDist = Math.hypot(cx - VILLAGE[0], cz - VILLAGE[1]);
 
-    this.addRoofDecor(bd, infos, isLog, D, P, m, centreDist, r);
+    this.addRoofDecor(bd, infos, isLog, D, P, m, centreDist, r, q);
 
     let { best, bestT } = forceDoor ? { best: -1, bestT: 0.5 } : pickDoorEdge(pts, venue, q, r);
     if (forceDoor) best = forceDoor[0];
@@ -1082,6 +1087,7 @@ export class Town {
     m: THREE.Matrix4,
     centreDist: number,
     r: () => number,
+    q: WorldQueries,
   ): void {
     for (const info of infos) {
       for (const ch of info.chimneys.slice(0, 1)) {
@@ -1090,16 +1096,20 @@ export class Town {
         D.add(P.chimney, place(x, y - CHIMNEY_SUNK_M, z, 0, 1, ty - y + CHIMNEY_SUNK_M, 1, m));
         this.chimneys.push(x, ty + 0.25, z);
       }
+      let longest = 0;
       if (r() < 0.45)
         for (const e of info.eaves) {
           const len = Math.hypot(e[3] - e[0], e[5] - e[2]);
           for (let s = 0.3; s < len - 0.3; s += 0.35 + r() * 0.9) {
             const t = s / len;
             const L = 0.08 + r() * r() * 0.7;
+            if (BUILDING_ART.trinkets) longest = Math.max(longest, L);
             if (BUILDING_ART.trinkets)
               D.add(P.icicle, place(e[0] + (e[3] - e[0]) * t, e[1] + (e[4] - e[1]) * t + 0.02, e[2] + (e[5] - e[2]) * t, 0, 1, L, 1, m));
           }
         }
+      if (!this.sinking)
+        for (const [ax, ay, az, bx, by, bz] of info.eaves) q.addRoofEdge(ax, az, bx, bz, Math.min(ay, by) - longest, Math.max(ay, by) + ROOF_EDGE_M);
       if (centreDist < 420 && r() < 0.55) this.eaves.push(...info.eaves);
     }
   }
@@ -1253,7 +1263,8 @@ export class Town {
       const e: EdgeFrame = { ax, az, ux, uz, nx, nz, len };
       const balconyEdge =
         (bd.kind === "apartments" || bd.kind === "hotel" || (rebuilt && lm === "levintori")) && bd.levels >= 2 && len >= 7 && len >= longest * 0.6;
-      if (balconyEdge) edgeBalconies(bd, i, e, q, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r, (x, z) => hf.heightAt(x, z), this.balconies);
+      if (balconyEdge)
+        edgeBalconies(bd, i, e, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r, (x, z) => hf.heightAt(x, z), q, !this.sinking, this.balconies);
       if (bd.kind !== "industrial") edgeGlow(e, u0, lit, glow);
     }
   }

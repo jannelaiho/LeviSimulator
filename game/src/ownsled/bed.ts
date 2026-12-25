@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import type { World } from "../types";
+import { meshSolidToWalkers } from "../world/walkerSolids";
 import { box, merged, rod, tinted } from "./geo";
 import { SLED_PRICE } from "./rules";
 import type { SledSpot } from "./spot";
@@ -109,6 +110,8 @@ export class SledBed {
     this.sign.position.set(-fx * 1.2, world.heightAt(at.x - fx * 1.2, at.z - fz * 1.2) - y, -fz * 1.2);
     this.root.add(bed, this.sign);
     scene.add(this.root);
+    meshSolidToWalkers(this.sign, (x, z) => world.heightAt(x, z));
+    this.root.visible = false;
   }
 
   show(mine: boolean, forSale: boolean, px: number, pz: number): void {

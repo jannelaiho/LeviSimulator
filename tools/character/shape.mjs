@@ -470,7 +470,15 @@ const ponyKnot = ell([0, 0.12, 0.118], [0.023, 0.026, 0.026]);
 const ponyTop = cone([0, 0.112, 0.128], [0, 0.03, 0.146], 0.023, 0.027);
 const ponyEnd = cone([0, 0.03, 0.146], [0, -0.05, 0.13], 0.026, 0.006);
 const ponytail = (x, y, z) => smin(ponyKnot(x, y, z), smin(ponyTop(x, y, z), ponyEnd(x, y, z), 0.02), 0.012) - strands(x, y, z);
-headPiece(ponytail, [-0.05, -0.075, 0.07], [0.05, 0.16, 0.19], 0.0058, 220, MAT.hair, SHOW.ponytail);
+// The end stays lying on the back when the head tips back.
+const ponyWeights = (p) => {
+  const lies = 0.75 * ss(0.1, -0.03, (p[1] - neckY) / S.head);
+  const w = {};
+  put(w, B.head, 1 - lies);
+  put(w, B.torso, lies);
+  return w;
+};
+headPiece(ponytail, [-0.05, -0.075, 0.07], [0.05, 0.16, 0.19], 0.0058, 220, MAT.hair, SHOW.ponytail, {}, ponyWeights);
 const plaits = [0, 1, 2, 3, 4, 5].map((i) =>
   ell([Math.sin(i * 2.2) * 0.003, 0.082 - i * 0.028, 0.012 - i * 0.004], [0.0165 - i * 0.0012, 0.02, 0.0165 - i * 0.0012]),
 );

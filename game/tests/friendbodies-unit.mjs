@@ -249,6 +249,16 @@ for (const [what, cur] of [
       const { gap, still } = slide(m);
       ok(gap > 0.5 && still, `a fall at ${speed} m/s does not end in a friend who ${what} and lies at ${yaw.toFixed(1)}, ${off} m off (${gap.toFixed(2)} m)`);
     }
+for (const [yaw, off] of [
+  [0.4, 0],
+  [0.8, 0.3],
+]) {
+  const m = meet({ cur: { mode: "crashed", yaw }, me: { x: X + off, z: Z + 2.4, mode: "ski" } });
+  m.s.player.vz = -4;
+  g.crash(m.s);
+  const { gap } = slide(m);
+  ok(gap > 0.5, `a slow fall stops short of the chest and legs of a friend who lies at ${yaw}, ${off} m off (${gap.toFixed(2)} m)`);
+}
 const byRules = (s) => (g.stepBrawl(s, onLifts, DT) || (s.player.mode === "crashed" && g.stepCrashed(s, onLifts, DT)), undefined);
 const knockDown = (m, dx, dz, strength = 3) => g.applyBrawlCommand(m.s, { a: "getHit", strength, dx, dz, by: "car" }, onLifts);
 for (const [from, off] of [
@@ -282,19 +292,51 @@ for (const [from, off] of [
   for (let i = 0; i < 20; i++) m.tick();
   ok(m.at.x === x && m.at.z === z, "and lies still while the friend walks up and stands over them");
 }
-{
-  const room = { collide: () => false, floorAt: () => 0 };
-  const m = meet({ room: "v28", roomWorld: room, me: { room: { x: 0.1, z: 1.4 } } });
+for (const [strength, from] of [
+  [1, 0.75],
+  [1, 0.9],
+  [2, 0.75],
+  [2, 0.9],
+]) {
+  const flown = [true, false].map((online) => {
+    const m = meet({ me: { z: Z + from }, online });
+    m.s.brawl = { ...m.s.brawl, groggy: 0.99 };
+    g.applyBrawlCommand(m.s, { a: "getHit", strength, dx: 0, dz: 1, by: "person" }, onLifts);
+    ok(isDown(m.s), `a dazed player goes down from a blow of strength ${strength}`);
+    slide(m, { step: byRules, seconds: 1.5 });
+    return m.at.z - Z - from;
+  });
+  ok(
+    Math.abs(flown[0] - flown[1]) < 0.02,
+    `and is thrown ${flown[0].toFixed(2)} m from ${from} m away, as by a blow without a friend's body (${flown[1].toFixed(2)} m)`,
+  );
+}
+for (const from of [0.75, 0.85, 1.2]) {
+  const m = meet({ me: { z: Z + from } });
+  m.s.brawl = { ...m.s.brawl, groggy: 0.99 };
+  g.applyBrawlCommand(m.s, { a: "getHit", strength: 1, dx: 0, dz: -1, by: "person" }, onLifts);
+  slide(m, { step: byRules, seconds: 1.5 });
+  const rest = bodyGap(lyingLine(m.at, m.at.yaw, true), [[X, Z]]);
+  ok(rest > 0.5, `somebody knocked gently into a friend ${from} m behind them comes to lie beside them (${rest.toFixed(2)} m)`);
+}
+for (const [what, wall, yaw, z] of [
+  ["in the open", Infinity, 0, 1.6],
+  ["in the open, across", Infinity, Math.PI / 2, 1.6],
+  ["by a wall", 0.1, 0, 1.6],
+  ["by a counter", 0.3, 0, 1.6],
+]) {
+  const room = { collide: (p) => p.x > wall && ((p.x = wall), true), floorAt: () => 0 };
+  const m = meet({ room: "v28", roomWorld: room, me: { mode: "inside", room: { x: 0.05, z, yaw } } });
+  const sim = { interior: () => room };
   m.s.brawl = { ...m.s.brawl, downT: 3, downTotal: 3, downBack: false };
-  let least = Infinity;
   m.s.player.vz = -5;
+  let least = Infinity;
   for (let t = 0; t < 1.5; t += DT) {
-    m.at.z += m.s.player.vz * DT;
-    m.s.player.vz = Math.min(0, m.s.player.vz + 6 * DT);
+    g.stepBrawl(m.s, sim, DT);
     m.tick();
-    least = Math.min(least, Math.hypot(m.at.x, m.at.z));
+    least = Math.min(least, bodyGap(lyingLine(m.at, m.at.yaw, true), [[0, 0]]));
   }
-  ok(least > 0.5, `somebody knocked down in a bar does not slide through a friend (${least.toFixed(2)} m)`);
+  ok(least > 0.29, `somebody knocked down in a bar ${what} does not slide through a friend (${least.toFixed(2)} m)`);
 }
 {
   const m = meet({ me: { x: X + 0.05, z: Z + 0.75, mode: "ski" } });

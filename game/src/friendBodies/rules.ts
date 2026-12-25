@@ -43,6 +43,8 @@ const LET_GO_S = 0.3;
 const MOST_MPS = 9;
 /** above this a skier is turned aside, not braked: the friend is drawn a moment late */
 const GLIDE_MPS = 3;
+/** a slow fall rolls off a friend this fast */
+const ROLL_MPS = 4;
 /** a fallen body cannot steer, so it is led round a friend from this many seconds away */
 const LEAD_S = 0.25;
 /** hips to chest, or to knees, of somebody who lies */
@@ -57,7 +59,16 @@ const SLOPE = 0.5;
 const near = (a: number, b: number, gap: number): boolean => a - b < gap && b - a < gap;
 
 /** Moves `p` out of a friend's body and takes the speed towards it away. Returns whether they touched. */
-export function pushFromBody(p: Mover, v: { vx: number; vz: number }, x: number, z: number, gap: number, skiing: boolean, dt: number): boolean {
+export function pushFromBody(
+  p: Mover,
+  v: { vx: number; vz: number },
+  x: number,
+  z: number,
+  gap: number,
+  skiing: boolean,
+  dt: number,
+  most = MOST_MPS,
+): boolean {
   if (!near(p.x, x, gap) || !near(p.z, z, gap)) return false;
   let nx = p.x - x;
   let nz = p.z - z;
@@ -71,7 +82,7 @@ export function pushFromBody(p: Mover, v: { vx: number; vz: number }, x: number,
     nx = speed > 0.1 ? -v.vx / speed : 1;
     nz = speed > 0.1 ? -v.vz / speed : 0;
   }
-  const step = Math.min(gap - d, MOST_MPS * dt);
+  const step = Math.min(gap - d, most * dt);
   if (skiing && speed > GLIDE_MPS) {
     const sx = -v.vz / speed;
     const sz = v.vx / speed;
@@ -142,7 +153,9 @@ function pushLying(p: Mover, v: { vx: number; vz: number }, yaw: number, x: numb
       nx = (dz / apart) * CROSSED_M;
       nz = (-dx / apart) * CROSSED_M;
     }
-    return pushFromBody(p, v, p.x + nx, p.z + nz, BODY_GAP_M, false, dt);
+    // somebody a friend has knocked down flies off by the blow alone
+    if (friendYaw === null && dx * v.vx + dz * v.vz < 0) return false;
+    return pushFromBody(p, v, p.x + nx, p.z + nz, BODY_GAP_M, false, dt, ROLL_MPS);
   }
   const ux = v.vx / speed;
   const uz = v.vz / speed;

@@ -35,6 +35,8 @@ const CAR_PUSH_MPS = 9;
 const GLIDING_MPS = 0.5;
 /** seconds it takes to push a falling body off a friend's head */
 const DODGE_S = 0.1;
+/** seconds in which whoever was stopped by a friend still rolls off them */
+const ROLL_OFF_S = 0.3;
 const NOT_STANDING = F.down | F.sleep | F.plunge;
 
 const AT: Vec3 = { x: 0, y: 0, z: 0 };
@@ -51,6 +53,22 @@ export default defineFeature("friendBodies", {
     const touching: number[] = [];
     let place: string | null = null;
     let atCar = false;
+    let rollOff = 0;
+
+    /** Keeps my falling body out of a friend's, and remembers when that stopped it. */
+    const fallAgainst = (
+      body: { x: number; z: number; yaw: number },
+      v: SimState["player"],
+      x: number,
+      z: number,
+      dt: number,
+      friend: Fallen | null,
+    ): boolean => {
+      const towards = v.vx * (x - body.x) + v.vz * (z - body.z) > 0;
+      const touched = pushFallen(body, v, body.yaw, x, z, dt, friend);
+      if (touched && towards) rollOff = ROLL_OFF_S;
+      return touched;
+    };
 
     const indoors = (s: SimState, dt: number, wants: boolean): number => {
       const it = s.interior!;
@@ -60,6 +78,8 @@ export default defineFeature("friendBodies", {
       const down = knockedDown(s);
       let n = 0;
       let moved = false;
+      let nearest: { readonly x: number; readonly z: number } | null = null;
+      let apart = Infinity;
       for (let i = 0; i < list.length; i++) {
         const r = list[i];
         const c = r.cur;
@@ -69,12 +89,17 @@ export default defineFeature("friendBodies", {
         const gap = c.flags & F.seated ? SEATED_GAP_M : ROOM_GAP_M;
         if (through.lets(r.id)) {
           if (Math.hypot(at.x - it.x, at.z - it.z) > gap) through.clear(r.id);
-        } else if (down ? pushFallen(it, s.player, it.yaw, at.x, at.z, dt) : pushFromBody(it, s.player, at.x, at.z, gap, false, dt)) {
+        } else if (down ? fallAgainst(it, s.player, at.x, at.z, dt, null) : pushFromBody(it, s.player, at.x, at.z, gap, false, dt)) {
           touching[n++] = r.id;
           moved = true;
+          const d = Math.hypot(at.x - it.x, at.z - it.z);
+          if (d < apart) {
+            apart = d;
+            nearest = at;
+          }
         }
       }
-      if (moved) room.collide(it, ROOM_BODY_R);
+      if (moved && room.collide(it, ROOM_BODY_R) && down && nearest) brakeFall(it, s.player, nearest.x, nearest.z, dt);
       return n;
     };
 
@@ -115,7 +140,7 @@ export default defineFeature("friendBodies", {
           if (Math.hypot(r.held.x - p.x, r.held.z - p.z) > BODY_GAP_M) through.clear(r.id);
         } else if (
           falling
-            ? pushFallen(p, p, p.yaw, r.held.x, r.held.z, dt, lies ? fallen(r) : null)
+            ? fallAgainst(p, p, r.held.x, r.held.z, dt, lies ? fallen(r) : null)
             : pushFromBody(p, p, r.held.x, r.held.z, BODY_GAP_M, p.mode === "ski", dt)
         ) {
           touching[n++] = r.id;
@@ -146,9 +171,11 @@ export default defineFeature("friendBodies", {
       if (now !== place || !net.client.isOnline || !free(ctx, s)) {
         place = now;
         through.reset();
+        rollOff = 0;
         return;
       }
-      const wants = moving(t);
+      const wants = moving(t) || (rollOff > 0 && knockedDown(s));
+      rollOff = Math.max(0, rollOff - t.dt);
       atCar = false;
       const n = s.interior ? indoors(s, t.dt, wants) : outdoors(s, t.dt, wants);
       through.step(touching, wants ? n : 0, s.interior ?? s.player, t.dt, atCar ? CAR_LETS_THROUGH_S : LET_THROUGH_S);

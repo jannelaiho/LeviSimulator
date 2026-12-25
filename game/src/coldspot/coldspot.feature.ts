@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import type * as THREE from "three";
 import { audio } from "../audio";
 import { type AppContext, defineFeature } from "../features/context";
 import { runIdle } from "../idle";
@@ -10,6 +10,7 @@ import type { SimState } from "../sim/types";
 import { type Equipped, inHand } from "../sim/equipped";
 import { TOUCH } from "../ui/device";
 import { wx } from "../weather/state";
+import { standPlace } from "../world/standPlace";
 import { setThinSolids } from "../world/thinSolids";
 import { ColdField } from "./field";
 import { outlook } from "./outlook";
@@ -253,32 +254,9 @@ function update(st: ColdSt, dt: number, s: SimState): void {
   showFriends(st);
 }
 
-const RINGS_M = [16, 20, 24, 29, 34, 40, 47];
-const TURNS = 24;
-
-export function postPlace(world: AppContext["world"]): { x: number; z: number; yaw: number } | null {
-  const [sx, sz] = world.stats.square;
-  const probe = new THREE.Vector3();
-  const free = (x: number, z: number, r: number): boolean => {
-    probe.set(x, 0, z);
-    return !world.collide(probe, r) && !world.isOnRoad(x, z) && !world.keepClear.hit(x, z, r) && !world.placement?.occHit(x, z, r);
-  };
-  for (const r of RINGS_M)
-    for (let i = 0; i < TURNS; i++) {
-      const a = (i / TURNS) * Math.PI * 2;
-      const x = sx + Math.sin(a) * r,
-        z = sz + Math.cos(a) * r;
-      const fx = -Math.sin(a),
-        fz = -Math.cos(a);
-      if (world.isOnPath?.(x, z) || !free(x, z, 1.1) || !free(x + fx * 1.8, z + fz * 1.8, 0.8) || !free(x + fx * 3.4, z + fz * 3.4, 0.6)) continue;
-      return { x, z, yaw: Math.atan2(fx, fz) };
-    }
-  return null;
-}
-
 function buildPost(st: ColdSt): void {
   const { world, scene } = st.ctx;
-  const at = postPlace(world);
+  const at = standPlace(world);
   if (!at) return;
   st.at.x = at.x;
   st.at.z = at.z;

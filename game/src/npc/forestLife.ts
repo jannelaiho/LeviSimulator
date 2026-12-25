@@ -3324,6 +3324,11 @@ export class ForestLife {
     }
     return best;
   }
+  /** Tells `see` of every living animal drawn out here, with the height of its middle. */
+  eachAnimal(see: (kind: AnimalKind | "reindeer", x: number, y: number, z: number) => void): void {
+    for (const a of this.drawn) if (a.active && a.state !== "dead") see(a.kind, a.x, a.y + a.alt + 0.2, a.z);
+    for (const d of this.deer) if (d.active) see("reindeer", d.x, d.y + 1, d.z);
+  }
   get sceneFocus(): { x: number; z: number; kind: string } | null {
     let best: Scene | null = null;
     for (const q of this.scenes) if (q.active && q.kind !== "laavu" && (!best || q.st < best.st)) best = q;

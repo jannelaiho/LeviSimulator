@@ -170,6 +170,7 @@ export interface SimState {
   soup?: import("../peasoup/simTypes").SoupState;
   /** venue ids stamped on the coffee card, oldest first */
   coffeeCard?: string[];
+  press?: import("../pressphoto/types").PressState;
   ice?: import("./iceTypes").IceState;
   dips?: number;
   greeted?: { day: number; lines: Record<string, string> };

@@ -189,25 +189,46 @@ ok(!NEVER_BUILT.some(([x, z]) => inOverhang(x, z)), "and does not keep out of on
 q.addEave(FAR, FAR, 0, 2, 0.6, 103, 104);
 ok(q.inEave(FAR, 102.8, FAR) && !q.inEave(FAR, 102, FAR), "a camera does not go into a balcony");
 const eaves = [...town.roofInfo.values()].flatMap((info) => info.eaves);
-const atEdge = new THREE.Vector3();
-const touchesEdge = ([ax, ay, az, bx, by, bz]) => {
-  const x = (ax + bx) / 2,
-    y = (ay + by) / 2,
-    z = (az + bz) / 2 + 0.05;
-  q.clearEaves(atEdge.set(x, y - 0.1, z));
-  return atEdge.distanceTo(new THREE.Vector3(x, y - 0.1, z)) < 0.1;
-};
-const cut = eaves.filter(touchesEdge).length;
-ok(eaves.length > 1000 && cut < eaves.length / 50, `nor right at the edge of a roof (${cut} of ${eaves.length} are)`);
-q.addRoofEdge(FAR + 30, FAR, FAR + 30, FAR + 10, 102.5, 103.5);
 const cam = new THREE.Vector3();
-const cleared = (x, y, z) => {
+const moved = (x, y, z) => {
   q.clearEaves(cam.set(x, y, z));
-  return [cam.x - FAR - 30, cam.y, cam.z - FAR].map((n) => +n.toFixed(2)).join();
+  return Math.hypot(cam.x - x, cam.y - y, cam.z - z);
 };
-ok(!q.inEave(FAR + 30.1, 103, FAR + 5), "the edge of a roof does not pull the camera in");
-ok(cleared(FAR + 30.1, 103, FAR + 5) === "0.4,103,5" && cleared(FAR + 29.9, 103, FAR + 5) === "-0.4,103,5", "but its icicles stay off the picture's near edge");
-ok(cleared(FAR + 30, 102.3, FAR + 5) === "0,102.1,5", "also from below");
-ok(cleared(FAR + 30.5, 103, FAR + 5) === "0.5,103,5" && cleared(FAR + 30.1, 103, FAR + 11) === "0.1,103,11", "and nothing moves a camera that is clear of it");
+const atEdge = ([ax, ay, az, bx, by, bz]) => moved((ax + bx) / 2, (ay + by) / 2 - 0.1, (az + bz) / 2 + 0.05);
+const cut = eaves.filter((e) => atEdge(e) < 0.1).length;
+ok(eaves.length > 1000 && cut < eaves.length / 50, `nor right at the edge of a roof (${cut} of ${eaves.length} are)`);
+
+const roofAt = (n, slope, icicle = 0) => {
+  const x = FAR + 30 * n;
+  q.overhangs.add({ edge: [x, 103, FAR, x, 103 + 10 * slope, FAR + 10], inX: -0.8, inZ: 0, thick: 1, icicles: icicle > 0 }, icicle);
+  return (out, y, along = 5) => {
+    q.clearEaves(cam.set(x + out, y, FAR + along));
+    return [cam.x - x, cam.y, cam.z - FAR].map((v) => +v.toFixed(2)).join();
+  };
+};
+const level = roofAt(1, 0);
+ok(!q.inEave(FAR + 30.1, 103.5, FAR + 5), "the edge of a roof does not pull the camera in");
+ok(level(0.1, 103.5) === "0.4,103.5,5" && level(-0.1, 103.5) === "0.4,103.5,5", "but the picture's near edge stays outside it");
+ok(level(-0.4, 103.2) === "-0.4,102.6,5" && level(-0.4, 102.8) === "-0.4,102.6,5", "a camera close to the wall goes down from under the roof, not up into it");
+ok(level(-0.7, 103.9) === "-0.7,104.4,5", "and one that is nearly over it goes up");
+ok(
+  level(0.5, 103.5) === "0.5,103.5,5" && level(-0.4, 102.5) === "-0.4,102.5,5" && level(0.1, 103.5, 11) === "0.1,103.5,11",
+  "nothing moves a camera that is clear of it",
+);
+const iced = roofAt(2, 0, 0.6);
+ok(iced(0.1, 102.5) === "0.4,102.5,5" && iced(-0.1, 102.5) === "-0.4,102.5,5", "it stays off the icicles from both sides");
+
+const gable = roofAt(3, 1);
+const offLine = (y, up) => Math.abs(y - 108 - up) / Math.SQRT2;
+const below = Number(gable(-0.4, 107.8).split(",")[1]);
+ok(offLine(below + (5 - (cam.z - FAR)), 0).toFixed(1) === "0.4", `under a gable's sloping edge it goes as far as under a level one (${below})`);
+ok(gable(0.1, 108.5) === "0.4,108.5,5" && gable(0.1, 103.5) === "0.1,103.5,5" && gable(0.1, 103.5, 0) === "0.4,103.5,0", "and follows its slope");
+const gables = [...town.roofInfo.values()].flatMap((info) => info.gables).filter((g) => !g.dormer && Math.hypot(g.x + 1400, g.z + 1900) < 900);
+const bareGables = gables.filter((g) => {
+  const y = g.y + g.rise / 2;
+  const spots = [0.3, 0.45, 0.6].map((out) => moved(g.x + (g.ux * g.half) / 2 + g.nx * out, y, g.z + (g.uz * g.half) / 2 + g.nz * out));
+  return Math.max(...spots) < 0.1;
+}).length;
+ok(gables.length > 300 && bareGables < gables.length / 10, `the village's gables keep it off as well (${bareGables} of ${gables.length} do not)`);
 
 process.exit(bad ? 1 : 0);

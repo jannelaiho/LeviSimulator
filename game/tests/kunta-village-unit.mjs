@@ -220,6 +220,35 @@ ok(meshes.length === 2, "all signs together are two draws");
   ok(!queue.visible, "a queue the nightmare has hidden stays hidden in the next frame");
 }
 
+{
+  const at = new M.THREE.Vector3();
+  const moved = (g, out, y) => {
+    const x = g.x + g.nx * out,
+      z = g.z + g.nz * out;
+    q.clearEaves(at.set(x, y, z));
+    return Math.hypot(at.x - x, at.y - y, at.z - z) > 0.05;
+  };
+  const gablesOf = (climbed) =>
+    [...town.roofInfo]
+      .filter(([id]) => M.picked(id) === climbed)
+      .flatMap(([, info]) => info.gables.filter((g) => !g.dormer && g.rise > 1.5 && g.rise < 3).map((g) => ({ ...g, info })));
+  const gables = gablesOf(false);
+  const drawn = gables.filter((g) => moved(g, 0.5, g.y + 0.1)).length;
+  const planned = gables.filter((g) => moved(g, 0.5, g.y + g.rise)).length;
+  ok(gables.length > 200 && drawn > gables.length * 0.9, `the camera keeps off the flat roofs that are drawn (${drawn} of ${gables.length})`);
+  ok(planned < gables.length * 0.1, `and not off the gables they replaced (${planned} of ${gables.length})`);
+
+  const climbed = gablesOf(true);
+  const lowered = climbed.filter((g) => {
+    const top = [g.x, g.y + g.rise, g.z];
+    g.info.bend(top, 0);
+    return moved(g, 0.5, top[1]);
+  }).length;
+  const unlowered = climbed.filter((g) => moved(g, 0.5, g.y + g.rise + 0.1)).length;
+  ok(climbed.length > 100 && lowered > climbed.length * 0.9, `the camera keeps off the lowered roofs that people climb (${lowered} of ${climbed.length})`);
+  ok(unlowered < climbed.length * 0.1, `and not off where those were planned (${unlowered} of ${climbed.length})`);
+}
+
 if (bad) {
   console.log(`${bad} failed`);
   process.exit(1);

@@ -5,6 +5,7 @@ import { BeastBatch } from "../npc/beast/batch";
 import { bendInto, teamBend } from "../npc/beast/bend";
 import { newDogPose, solveDog } from "../npc/beast/dogSolve";
 import { huskyCoat, huskyPose, huskySize, huskyStride, huskyWears, newDogMood } from "../npc/beast/husky";
+import { Lean, type Wide } from "./lean";
 import { dogAtDist, dogTurn, TEAM_SIZE } from "./sim";
 
 const DOG_POSE = newDogPose();
@@ -26,7 +27,12 @@ export class HuskyRunView {
   private readonly mats: THREE.Material[];
   readonly lead = { x: 0, z: 0, near: Infinity, on: false, speed: 0 };
 
-  constructor(private heightAt: (x: number, z: number) => number) {
+  private readonly leaning = new Lean();
+
+  constructor(
+    private heightAt: (x: number, z: number) => number,
+    private readonly buses: () => readonly Wide[] = () => [],
+  ) {
     this.group.name = "husky-run";
     const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.sled = new THREE.Mesh(dogSledGeo(), lit);
@@ -39,7 +45,8 @@ export class HuskyRunView {
 
   show(road: Path, stop: number, dist: number, speed: number, sit: number, camX: number, camZ: number, secs: number, fade = 1): void {
     const a = this.at;
-    dogAtDist(road, stop, dist, 0, a);
+    const lean = this.leaning.follow(road, stop, dist, this.buses(), secs);
+    dogAtDist(road, stop, dist, 0, a, lean);
     this.fade(fade);
     this.lead.x = a[0];
     this.lead.z = a[1];
@@ -57,7 +64,7 @@ export class HuskyRunView {
     const level = BeastBatch.level(this.lead.near);
     this.dogs.begin();
     for (let i = 0; i < TEAM_SIZE; i++) {
-      dogAtDist(road, stop, dist, i, a);
+      dogAtDist(road, stop, dist, i, a, lean);
       const seed = i * 1.37;
       mood.seed = seed;
       mood.sit = i % 3 === 1 ? sit : 0;
@@ -71,8 +78,8 @@ export class HuskyRunView {
     }
     this.dogs.end();
     const b = this.tail;
-    dogAtDist(road, stop, dist, TEAM_SIZE, b);
-    dogAtDist(road, stop, dist, TEAM_SIZE + 1, a);
+    dogAtDist(road, stop, dist, TEAM_SIZE, b, lean);
+    dogAtDist(road, stop, dist, TEAM_SIZE + 1, a, lean);
     const sx = (a[0] + b[0]) / 2,
       sz = (a[1] + b[1]) / 2;
     this.sled.position.set(sx, this.heightAt(sx, sz), sz);
@@ -92,7 +99,12 @@ export class HuskyRunView {
     }
   }
 
+  get lean(): number {
+    return this.leaning.now;
+  }
+
   hide(): void {
+    this.leaning.forget();
     this.fade(1);
     this.lead.on = this.group.visible = false;
     this.lead.near = Infinity;

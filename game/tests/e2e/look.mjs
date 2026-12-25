@@ -34,7 +34,7 @@ import {
   watchErrors,
 } from "./lib.mjs";
 import { watchRun } from "./look-memory.mjs";
-import { checkScenes, readCrop, readFilm, readPictures, savesNothing } from "./look-pictures.mjs";
+import { checkScenes, farCamWarning, readCrop, readFilm, readPictures, savesNothing } from "./look-pictures.mjs";
 import { titlePictures } from "./look-title.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
@@ -713,6 +713,9 @@ async function drawPicture(page, { shot, crop, film, cam = null, last = null }, 
     );
   }
   if (SEED !== null) await page.evaluate(() => window.__seed.settleHud());
+  const player = await page.evaluate(() => (({ player: { x, z }, interior }) => ({ x, z, indoors: !!interior }))(window.__levi.state));
+  const warning = farCamWarning(name, cam, player);
+  if (warning) console.error(warning);
   const file = path.join(outDir, `${name}.png`);
   const hidden = await meshesLeftOut(page, stop);
   const png = await page.screenshot({ path: file, timeout: 30000 * SLACK, ...(crop ? { clip: crop.clip } : {}) });

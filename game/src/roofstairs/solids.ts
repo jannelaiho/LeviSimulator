@@ -1,10 +1,12 @@
 import { CK, type ClimbShape, STAIR_ID, type TopGrid } from "../sim/climbShape";
 import { type Flight, stepsIn } from "../npc/body/steps";
+import { NEAR_EDGE_M } from "../world/grid";
 import { LADDER, type LadderPlan, OVER_EAVE_SNOW_M, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
 
 const KNEE = 0.45;
 const HEAD = 1.75;
 const RAIL_T = 0.06;
+const LADDER_FREE_M = 0.5;
 const RAIL_SKIRT = 1;
 const CELL = 8;
 const APPROACH = 1;
@@ -22,6 +24,8 @@ const key = (cx: number, cz: number) => (cx + 32768) * 65536 + (cz + 32768);
 export class RoofSolids {
   private readonly layers: number[] = [];
   private readonly feet: number[] = [];
+  /** How far a ladder stands up over the part of it that stops a walker. */
+  private readonly ladderTops = new Map<number, number>();
   readonly shapes: ClimbShape[] = [];
   readonly flights: Flight[] = [];
   private readonly flightCells = new Map<number, number[]>();
@@ -66,6 +70,31 @@ export class RoofSolids {
       hit = true;
     }
     return hit;
+  }
+
+  /** Moves a camera so far from the rails, the landings and the ladders that the picture's near edge cuts none of them open. */
+  clearCamera(pos: { x: number; y: number; z: number }): void {
+    const l = this.cells.get(key(Math.floor(pos.x / CELL), Math.floor(pos.z / CELL)));
+    if (!l) return;
+    const a = this.layers;
+    for (let j = 0; j < l.length; j++) {
+      const i = l[j];
+      const rx = pos.x - a[i],
+        rz = pos.z - a[i + 1];
+      const lx = rx * a[i + 2] - rz * a[i + 3],
+        lz = rx * a[i + 3] + rz * a[i + 2];
+      const outX = lx - Math.max(-a[i + 4], Math.min(a[i + 4], lx)),
+        atZ = Math.max(-a[i + 5], Math.min(a[i + 5], lz));
+      const lift = a[i + 8] * atZ;
+      const outZ = lz - atZ,
+        outY = pos.y - Math.max(a[i + 6] + lift, Math.min(a[i + 7] + lift + (this.ladderTops.get(i) ?? 0), pos.y));
+      const d = Math.hypot(outX, outY, outZ);
+      if (d >= NEAR_EDGE_M || d < 1e-3) continue;
+      const push = (NEAR_EDGE_M - d) / d;
+      pos.x += (outX * a[i + 2] + outZ * a[i + 3]) * push;
+      pos.y += outY * push;
+      pos.z += (outZ * a[i + 2] - outX * a[i + 3]) * push;
+    }
   }
 
   near(x: number, z: number, r: number): boolean {
@@ -198,7 +227,8 @@ export class RoofSolids {
       this.walkway(l, (l.eave - l.ridge) / 2, (l.eave + l.ridge) / 2, l.ridgeY, onSnow, l.foot);
     } else this.walkway(l, (out - PLAIN_IN) / 2, (out + PLAIN_IN) / 2, l.step, l.step, l.foot);
     const hn = l.off / 2 + 0.04;
-    this.layer(l, 0, hn, LADDER.half + 0.08, hn, l.foot - 1, l.step - 0.5, 0);
+    this.ladderTops.set(this.layers.length, LADDER_FREE_M + LADDER.above);
+    this.layer(l, 0, hn, LADDER.half + 0.08, hn, l.foot - 1, l.step - LADDER_FREE_M, 0);
     this.footprint(l, 0, hn, LADDER.half + 0.08, hn);
     const [fx, fz] = toWorld(l, 0, l.off + APPROACH);
     this.approaches.push(fx, fz, APPROACH);

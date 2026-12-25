@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { SimInput, SimState } from "../sim";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
-import type { PropVehicle } from "../npc/vehicles";
+import { propVehicle, type PropVehicle } from "../npc/vehicles";
 import type { Body } from "../npc/common";
 import type { Net } from "../net";
 import { PEOPLE, registerAction, PRIORITY } from "../player/actions";
@@ -170,23 +170,10 @@ export class BusLine {
 
   constructor(private o: BusLineOpts) {
     for (let i = 0; i < COACHES; i++) {
-      const prop: PropVehicle = {
-        active: false,
-        type: 2,
-        x: 0,
-        y: 0,
-        z: 0,
-        yaw: 0,
-        pitch: 0,
-        v: 0,
-        r: 2.5,
-        color: COLOR,
-        honkT: 0,
-        fixed: true,
-        box: this.box,
+      const prop = propVehicle(2, COLOR, this.box, {
         heldBy: { x: 0, z: 0, for: 0 },
         wayAt: (metres, out) => this.wayAt(coach, metres, out),
-      };
+      });
       const coach: Coach = {
         prop,
         s: 0,
@@ -650,7 +637,7 @@ export class BusLine {
       prop.braking = c.v < 0.3 || (c.onTime && r.v < c.v);
       prop.hazard = door >= 0 || c.hit > 0;
       const ns = this.nextStop(c.s);
-      (prop as PropVehicle & { willStop?: boolean }).willStop = door >= 0 || ns.at - c.s < 50;
+      prop.willStop = door >= 0 || ns.at - c.s < 50;
       if (prop.honkT > 0) prop.honkT = Math.max(0, prop.honkT - dt);
     }
   }

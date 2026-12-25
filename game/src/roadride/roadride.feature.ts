@@ -4,7 +4,7 @@ import { FilmFrame } from "../cutscene/film";
 import { bindHoldSkip } from "../cutscene/holdSkip";
 import { busDrive } from "../events/busRoute";
 import type { SimState } from "../sim";
-import type { PropVehicle } from "../npc/vehicles";
+import { propVehicle } from "../npc/vehicles";
 import { advance, approach, FILM, type Going, type Kind, Lanes, rounded, shutFor, type Spot, Track, watch } from "./route";
 import { freezeInput } from "../player/freezeInput";
 
@@ -61,21 +61,7 @@ export default defineFeature("roadride", {
       taxi: new Track(rounded(approach(drive.pts, drive.stop, FILM.taxi.meters), ROUND_M)),
     };
     // drawn as one of the village's own vehicles, which the traffic keeps clear of
-    const car: PropVehicle = {
-      active: false,
-      type: 0,
-      x: 0,
-      y: 0,
-      z: 0,
-      yaw: 0,
-      pitch: 0,
-      v: 0,
-      r: 2.5,
-      color: new THREE.Color(),
-      honkT: 0,
-      fixed: true,
-      box: [1, 2, 2],
-    };
+    const car = propVehicle(0, new THREE.Color(), [1, 2, 2]);
     ctx.npcs.traffic.props.push(car);
     ctx.onDispose(() => ctx.npcs.traffic.props.splice(ctx.npcs.traffic.props.indexOf(car), 1));
 

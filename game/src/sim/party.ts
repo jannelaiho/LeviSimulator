@@ -3,6 +3,7 @@ import { noteHand, SIPS } from "./carry";
 import { venueStyle } from "./venueStyle";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import type { ItemId, SimState, SimWorld, Toast } from "./types";
+import { cupOnTheCard, stampCard } from "../coffeecard/rules";
 import { staffPriceIn } from "../legend/staff";
 import type { PartyAction, PartyState } from "./partyTypes";
 export type { PartyAction, PartyState } from "./partyTypes";
@@ -29,6 +30,7 @@ const venueOf = (s: SimState, w: SimWorld) => (s.player.venueId ? w.features.ven
 
 export function priceOf(s: SimState, id: ItemId, w: SimWorld): number {
   const def = ITEMS[id];
+  if (cupOnTheCard(s, id)) return 0;
   if ((def.intox ?? 0) <= 0) return def.price;
   const v = venueOf(s, w);
   let k = 1;
@@ -75,6 +77,7 @@ export function countDrink(s: SimState, shot: boolean, venueId: string | null, v
 }
 
 export function onBought(s: SimState, id: ItemId, w: SimWorld): void {
+  stampCard(s, id);
   const def = ITEMS[id];
   if ((def.intox ?? 0) <= 0) return;
   const v = venueOf(s, w);

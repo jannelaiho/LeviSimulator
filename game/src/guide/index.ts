@@ -56,6 +56,7 @@ export interface GuideOptions {
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
   live: (kind: string) => boolean;
+  picture: (id: NonNullable<GuideEntry["picture"]>) => HTMLElement | null;
 }
 
 type GuideTarget = { x: number; z: number; label: string; icon: string };
@@ -334,6 +335,8 @@ export class Guide {
       `<div class="ph-card">${esc(onTouch(e.pitch))}</div>` +
       (facts || how ? `<div class="gd-facts">${facts ? `<b>${esc(facts)}</b>` : ""}${how}</div>` : "") +
       `<div class="gd-acts">${acts}</div>`;
+    const picture = e.picture && this.o.picture(e.picture);
+    if (picture) body.querySelector(".gd-hero")?.after(picture);
     const btn = (a: string) => body.querySelector<HTMLButtonElement>(`[data-a="${a}"]`);
     const bm = btn("map");
     if (bm && p) bm.onclick = () => (marked ? this.clearWaypoint() : this.setWaypoint(e, p));
@@ -341,7 +344,7 @@ export class Guide {
     if (bt && p) bt.onclick = () => this.taxi(e, p);
     const ba = btn("app");
     if (ba && e.app) ba.onclick = () => this.o.openApp(e.app!.id);
-    body.querySelector<HTMLButtonElement>(".gd-acts button:not([disabled])")?.focus();
+    body.querySelector<HTMLButtonElement>(".gd-acts button:not([disabled])")?.focus({ preventScroll: !!picture });
   }
 
   tonight(): Tonight | null {

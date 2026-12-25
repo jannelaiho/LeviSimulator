@@ -15,7 +15,10 @@ case "$*" in
   'api repos/upstream/project/compare/parent-branch...abcdef1234567 --jq .merge_base_commit.sha') echo "${COMPARED:-}" ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') echo '[[]]' ;;
   'api repos/upstream/project/pulls/42')
-    printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
+    sha=abcdef1234567
+    [ -z "${LAG:-}" ] || [ "$(grep -cx 'api repos/upstream/project/pulls/42' "$GH_CALLS")" -gt "$LAG" ] || sha=0ld0000
+    printf '{"html_url":"u","state":"%s","base":{"ref":"main"},"head":{"ref":"claude/a#b","sha":"%s","repo":{"full_name":"fork/project"}}}\n' "${STATE:-open}" "$sha" ;;
+  'api repos/fork/project/git/ref/heads/claude/a%23b --jq .object.sha') [ -z "${NO_REF:-}" ] || exit 1; echo abcdef1234567 ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     [ -z "${REVIEWS:-}" ] || { printf '%s\n' "$REVIEWS"; exit; }
     printf '[[{"state":"COMMENTED","commit_id":"%s","author_association":"OWNER","body":"Verdict: blocking findings"}]]\n' "${REVIEWED_SHA:-old}" ;;
@@ -36,6 +39,21 @@ grep -Fq 'Follow-up review after old' <<<"$handoff"
 grep -Fq 'git diff old abcdef1234567' <<<"$handoff"
 grep -Fq '"## Independent review of abcdef1234567"' <<<"$handoff"
 grep -Fq 'Verdict: no blocking findings' <<<"$handoff"
+# Right after a push the pull request can still show the head before it.
+: >"$GH_CALLS"
+caught=$(LAG=2 "$root/tools/review-pr.sh" handoff 42 --repo upstream/project)
+grep -Fq '"## Independent review of abcdef1234567"' <<<"$caught"
+: >"$GH_CALLS"
+if LAG=9 REVIEWED_SHA=0ld0000 "$root/tools/review-pr.sh" handoff 42 --repo upstream/project >"$tmp/lag.out" 2>"$tmp/lag.err"; then
+  echo 'FAIL a handoff was given for a head older than the push' >&2; exit 1
+fi
+[[ ! -s $tmp/lag.out ]]
+grep -Fq 'the branch is at abcdef1234567 but the pull request still shows 0ld0000' "$tmp/lag.err"
+NO_REF=1 "$root/tools/review-pr.sh" handoff 42 --repo upstream/project >/dev/null 2>"$tmp/lag.err"
+grep -Fq 'could not check' "$tmp/lag.err"
+: >"$GH_CALLS"
+STATE=closed "$root/tools/review-pr.sh" handoff 42 --repo upstream/project >/dev/null
+! grep -Fq 'git/ref' "$GH_CALLS" || exit 1
 re=$("$root/tools/review-pr.sh" handoff 42 --repo upstream/project --re-review)
 grep -Fq 'Follow-up review after old' <<<"$re"
 stranger=$(REVIEWS='[[{"state":"COMMENTED","commit_id":"old","author_association":"OWNER","body":"Verdict: blocking findings"},

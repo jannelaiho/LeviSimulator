@@ -181,7 +181,7 @@ for (const w of [4, 5, 6.3, 7.5, 9]) {
   });
   const mouth = w / 2 - 0.69;
   const at = (t) => {
-    for (const a of anims) a({ t, lampT: t, dt: 0.05, beat: 0, bar: 0, songBar: 0 });
+    for (const a of anims) a({ t, lampT: t, dt: 0.05, beat: 0, bar: 0, songBar: 0, gig: true });
   };
   at(0);
   const start = root.children.map((o) => o.position.x);

@@ -26,6 +26,7 @@ import {
   type QuestPlaces,
   type QuestRun,
   type Target,
+  wheelTitle,
 } from "./defs";
 import { RudolfView } from "./rudolf";
 import { PHONE, TOUCH } from "../ui/device";
@@ -741,20 +742,18 @@ export class QuestSystem {
       if (def.giver !== id) continue;
       if (def.coop) {
         if (def.story && !this.story?.open(s, def)) continue;
-        if (mine?.qid === def.id)
-          entries.push({ id: `leave:${def.id}`, label: "Leave the co-op", full: `Leave co-op: ${def.title}`, sub: shortLabel(def.title) });
+        if (mine?.qid === def.id) entries.push({ id: `leave:${def.id}`, label: "Leave the co-op", full: `Leave co-op: ${def.title}`, sub: wheelTitle(def) });
         else if (!this.coop.joinable(id).some((g) => g.qid === def.id))
-          entries.push({ id: `ask:${def.id}`, label: shortLabel(def.title), full: def.title, sub: this.tagged(s, def, `co-op · ${def.coop.min}+ players`) });
+          entries.push({ id: `ask:${def.id}`, label: wheelTitle(def), full: def.title, sub: this.tagged(s, def, `co-op · ${def.coop.min}+ players`) });
         continue;
       }
-      if (q.active.some((r) => r.id === def.id))
-        entries.push({ id: `drop:${def.id}`, label: "Give up", full: `Give up: ${def.title}`, sub: shortLabel(def.title) });
+      if (q.active.some((r) => r.id === def.id)) entries.push({ id: `drop:${def.id}`, label: "Give up", full: `Give up: ${def.title}`, sub: wheelTitle(def) });
       else if (this.available(s, def)) {
         const repeat = q.done[def.id] !== undefined;
         const money = Math.round(def.reward.money * (repeat ? 0.5 : 1));
         entries.push({
           id: `ask:${def.id}`,
-          label: shortLabel(def.title),
+          label: wheelTitle(def),
           full: def.title,
           sub: this.tagged(s, def, `reward €${money}${repeat ? " · again" : ""}`),
         });

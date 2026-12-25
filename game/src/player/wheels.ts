@@ -1,3 +1,4 @@
+import { roleName } from "../npc/talk";
 import { canPutAway, skisAwayPref } from "../sim/skiStash";
 import { stashCommand } from "./skiStash";
 import * as THREE from "three";
@@ -436,7 +437,7 @@ export class Wheels {
       () => {
         const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);
         this.o.npcs.bubbles.say(pick(lines), pos, {
-          who: n.label,
+          who: roleName(n.role),
           seconds: 2.4,
           small: true,
           speaker: b,

@@ -3,14 +3,25 @@ import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
 
-const out = await buildArt({ contents: `export { NpcSocial } from "./src/social/npcs.ts";` });
-const { NpcSocial } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const out = await buildArt({ contents: `export { NpcSocial } from "./src/social/npcs.ts"; export { smallTalk } from "./src/social/rules.ts";` });
+const { NpcSocial, smallTalk } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let bad = 0;
 const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"} ${m}`);
   if (!c) bad++;
 };
+
+const talk = [];
+for (const role of ["tourist", "local"])
+  for (const hour of [3, 8, 12, 17, 22])
+    for (const tempC of [-30, -18, -8, 1])
+      for (let roll = 0; roll < 1; roll += 0.1)
+        for (let roll2 = 0; roll2 < 1; roll2 += 0.05) talk.push(smallTalk({ role, hour, tempC, wxName: "Snowfall", next: "Darts", roll, roll2 }));
+ok(
+  talk.some((t) => t.includes("Kemi")) && talk.every((t) => /[^.][.?!]$/.test(t) && !/(?<!\.)\.\.(?!\.)/.test(t)),
+  "every line of small talk ends its sentences with one full stop",
+);
 
 const said = [];
 let claimable = true;

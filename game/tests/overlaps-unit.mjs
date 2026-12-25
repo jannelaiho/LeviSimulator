@@ -53,7 +53,7 @@ for (const [look, plan] of Object.entries(LOOKS)) {
   const clashes = rooms.flatMap((lay) => {
     const drawn = plan(lay);
     const { root, anims, dispose } = M.buildInterior(drawn);
-    for (const move of anims) move({ t: 1.2, lampT: 1.2, dt: 1 / 60, beat: 0.5, bar: 4.1, songBar: 4.1 });
+    for (const move of anims) move({ t: 1.2, lampT: 1.2, dt: 1 / 60, beat: 0.5, bar: 4.1, songBar: 4.1, gig: true });
     const found = overlaps(M.THREE, root, drawn.rooms).filter((o) => o.cm2 >= LIMIT_CM2);
     dispose();
     return found.map((o) => `${lay.id} ${lay.name}: ${show(o)}`);

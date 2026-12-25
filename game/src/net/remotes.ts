@@ -42,7 +42,7 @@ import { bathingOnWire, xcFromWire } from "./protocol";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
 import { prefs } from "../ui/prefs";
-import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "./nameCrowd";
+import { NAME_FADE, type NameBox, nameHeight, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "./nameCrowd";
 import { titleOfLook } from "../titles/ladder";
 import { COLD_EMOTE } from "../coldspot/pose";
 import { sledFromWire } from "../sledhill/wire";
@@ -1391,7 +1391,7 @@ export class RemotePlayer {
 
     const sp = this.tag.sprite;
     sp.position.copy(this.head);
-    const h = Math.max(0.4, Math.min(14, dist * 0.055)) * fr.nameScale;
+    const h = nameHeight(dist, 0.4, 0.055, 14) * fr.nameScale;
     sp.scale.set(h * 4, h, 1);
     const op = dist < 90 ? 1 : Math.max(0, 1 - (dist - 90) / 260);
     this.tagOpacity = op;

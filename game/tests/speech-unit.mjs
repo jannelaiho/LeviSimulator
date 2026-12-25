@@ -121,6 +121,7 @@ for (const [name, p] of [
   ["a message", plate(".toast", 560, 300, 940, 380)],
   ["an alert", plate(".nt-ban", 560, 300, 940, 380)],
   ["the small map", plate(".minimap", 600, 310, 700, 410)],
+  ["a chat line", plate(".net-chat:not(.open) .ln", 560, 300, 940, 380)],
   ["a friend's question", plate(".so-line", 560, 300, 940, 380)],
 ]) {
   friend(4, 0, `Look at ${name}`);

@@ -81,7 +81,7 @@ const mk = (debugOn) => ({
   push: (c) => {
     pushed.push(c);
     if (c.type === "teleport") Object.assign(state.player, { x: c.x, z: c.z });
-    if (c.type === "interiorWarp") Object.assign(state.interior, { x: c.x, z: c.z });
+    if (c.type === "interiorWarp") handles.warp ? handles.warp() : Object.assign(state.interior, { x: c.x, z: c.z });
   },
   get: (k) => handles[k],
   onFrame() {},
@@ -179,18 +179,17 @@ ok((await S.interior("cabin")) === true && state.player.x === 30, "interior: a r
 delete state.interior;
 state.player.mode = "ski";
 ok((await S.interior("v1")) === true && pushed.some((c) => c.type === "toggleSkis"), "interior: takes the skis off first");
-delete state.interior;
-state.player.mode = "walk";
-let open;
-handles.interiors.requestEnter = (id) => (open = () => (state.interior = { id, x: 0, z: 0 }));
+state.interior = { id: "v1", x: 9, z: 9 };
 let frames = false;
 globalThis.__seed = { standsStill: () => !frames };
-const refused = await S.interior("v1").catch((e) => e.message);
+handles.warp = () => {};
+const refused = await S.interior("v1", "bar").catch((e) => e.message);
 ok(/__seed\.during/.test(refused), "a setup that has to wait on a standing seeded page throws");
-const entering = S.interior("v1");
+const waiting = S.interior("v1", "bar");
 // as `__seed.during(setup.x())` does: the frames start only once the setup has been called
 frames = true;
-setTimeout(() => open(), 60);
-ok((await entering) === true, "and waits when frames start right after the call");
+setTimeout(() => Object.assign(state.interior, { x: 3, z: 4 }), 60);
+ok((await waiting) === true, "and waits when frames start right after the call");
+delete handles.warp;
 delete globalThis.__seed;
 process.exit(bad ? 1 : 0);

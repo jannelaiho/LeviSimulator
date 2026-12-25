@@ -19,7 +19,7 @@ From the repository root, on the newest `main` (the build and the five parts tak
 ```sh
 D=$(mktemp -d) && ln -s "$PWD"/game/tests/e2e/playtest/*.mjs "$D" && echo "$D"
 setsid nohup tools/run-e2e.sh --players 2 --webkit --gfx full --as "phone+painted,phone+kunta" \
-  --query "&notices&scoretest" --steps "$D" --out "$D/out" > "$D/run.log" 2>&1 &
+  --query "&notices&scoretest&season=on&wx=on" --steps "$D" --out "$D/out" > "$D/run.log" 2>&1 &
 ```
 
 | Part | Plays | Gives |
@@ -32,8 +32,11 @@ setsid nohup tools/run-e2e.sh --players 2 --webkit --gfx full --as "phone+painte
 
 Each result lands in `$D/NAME.out`, films and recordings in `$D/out/playtest`, pictures in `$D/out/shots`. A part that
 breaks off says `failed` and keeps what it had. `touch "$D/3-street.mjs"` plays that part
-again. A changed helper needs a new run (the results say so), a changed step file does not. For a special day add
-`--clock 2026-12-31T21:50:00Z`.
+again. A changed helper needs a new run (the results say so), a changed step file does not.
+
+`season=on&wx=on` in the query gives the day's season and weather, as a player meets them; without them the run has
+neither, also on Christmas Eve. So a part may break off in a storm that holds the lifts. For another day or hour add
+`--clock 2026-12-31T21:50:00Z`, which moves the server too.
 
 ## 3. Look and listen
 

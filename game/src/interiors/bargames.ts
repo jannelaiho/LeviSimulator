@@ -89,6 +89,10 @@ export class BarGames {
     return !!this.core?.darts.running;
   }
 
+  aim(dx: number, dy: number): void {
+    this.core?.darts.mouse(dx, dy);
+  }
+
   frame(dt: number, s: SimState, camera: THREE.PerspectiveCamera, rig: CameraRig): void {
     this.core?.frame(dt, s, camera, rig);
   }

@@ -1877,7 +1877,7 @@ export class Pedestrians {
       pose.flag = true;
       pose.shR = 2.9 + (p.pauseT > 0 ? Math.sin(c.time * 4) * 0.25 : 0);
       pose.elbowR = 0.15;
-      pose.armOutR = 0.1;
+      pose.armOutR = 0.36;
     } else if (p.carry) {
       skisOnShoulder(pose);
     } else if (p.sled) {

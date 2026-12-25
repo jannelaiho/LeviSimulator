@@ -1989,6 +1989,7 @@ export class Skiers {
           pose.shR = 1.5 + Math.sin(c.time * 0.7 + m.seed) * 0.2;
           pose.elbowR = 1.6;
           pose.armOutR = 0.5;
+          pose.fistR = 0;
           pose.headYaw = 0.3;
           pose.torsoRoll = -0.1;
           c.batch.add(m.x, m.y, m.z, m.yaw, pose, m.look, lod);

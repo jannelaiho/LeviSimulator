@@ -458,7 +458,7 @@ export function tossPose(p: Pose, big: boolean, wind: number, rel: number): void
       p.elbowL = p.elbowR = 0.2;
       p.torsoPitch = 0.45;
     }
-    p.armOutL = p.armOutR = 0.18;
+    p.armOutL = p.armOutR = Math.max(0.18, raiseOut(p.shL) - 0.02);
     p.twistL = p.twistR = 0;
     p.torsoYaw = 0;
     p.kneeL += 0.2;

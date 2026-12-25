@@ -28,6 +28,9 @@ const out = await build({
       `export { applyEmote } from "./src/player/emotes.ts";`,
       `export { guardArms, movePose } from "./src/combat/poses.ts";`,
       `export { MOVES } from "./src/combat/moves.ts";`,
+      `export { speak } from "./src/npc/converse.ts";`,
+      `export { tossPose } from "./src/player/throwables.ts";`,
+      `export { placeArm, newArmFrame, newBodyFrame, placeBody } from "./src/npc/skeleton.ts";`,
       `export { gunPose } from "./src/combat/weapons.ts";`,
       `export { WeaponView } from "./src/player/weaponView.ts";`,
       `export { handPose } from "./src/hands/pose.ts";`,
@@ -145,6 +148,35 @@ for (const tech of [1, 3, 5, 7])
   clear(`cross-country style ${tech}`, spread(0, 0.95, 9), (p, t) =>
     M.xcPose(p, M.newXcAnim(), { tech, phase: t, lean: 0, slopePitch: 0, across: 0, speed: 3, time: 1, seed: 1, sink: 0, tired: 0 }, 1),
   );
+
+let clenched = 0;
+let talking = 0;
+for (let t = 0; t < 60; t += 0.2) {
+  const p = M.idlePose(M.newPose(), t, 3, 1.3);
+  const before = [p.elbowL, p.elbowR];
+  M.speak(p, t, 1.3);
+  if (Math.abs(p.elbowL - before[0]) > 0.4) talking++;
+  if (Math.abs(p.elbowL - before[0]) > 0.4 && p.fistL > 0.75) clenched++;
+}
+ok(talking > 5 && !clenched, `hands that leave the hips to talk open (${talking} frames, ${clenched} clenched)`);
+
+const handsOf = (wind, rel) => {
+  const p = stand(M.newPose());
+  M.tossPose(p, true, wind, rel);
+  const body = M.newBodyFrame();
+  body.root.identity();
+  M.placeBody(body, p, 0);
+  return [true, false].map((left) => {
+    const arm = M.newArmFrame();
+    M.placeArm(arm, body.torso, p, left, 1);
+    return new M.Vector3().setFromMatrixPosition(arm.fore);
+  });
+};
+const [wound, loosed] = [handsOf(1, -1), handsOf(-1, 0)];
+ok(
+  wound.every((at, i) => at.distanceTo(loosed[i]) < 0.06),
+  "a two-handed throw lets go from where it was wound up",
+);
 
 console.log(bad ? `SOME FAILED (${bad})` : "ALL OK");
 if (bad) process.exit(1);

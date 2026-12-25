@@ -955,9 +955,10 @@ export async function sledRun(page, { tube = false, lane = "family" } = {}) {
 
 /**
  * Walks into a lift's entrance, boards with E (buying a pass from the wheel when the player has none) and rides to the
- * top with Space held. `cond` as in walk, checked during the ride. Returns { seconds, bought }.
+ * top with Space held. `fast: false` rides at the lift's own speed, as friends ride together; `max` is the longest ride in
+ * seconds. `cond` as in walk, checked during the ride. Returns { seconds, bought }.
  */
-export async function rideLift(page, id, { max = 240, cond = null } = {}) {
+export async function rideLift(page, id, { fast = true, max = fast ? 240 : 900, cond = null } = {}) {
   await outdoors(page, "rideLift");
   const stand = await page.evaluate((id) => window.__levi.spots.stand(`lift:${id}`, 2), id);
   if (!stand) throw new Error(`rideLift: ${id} has no entrance`);
@@ -977,7 +978,7 @@ export async function rideLift(page, id, { max = 240, cond = null } = {}) {
   }
   if (!(await until(page, () => window.__levi.state.player.mode === "lift", null, 6000))) throw new Error(`rideLift: not on ${id}: ${at(await place(page))}`);
   const t0 = Date.now();
-  await page.keyboard.down("Space");
+  if (fast) await page.keyboard.down("Space");
   try {
     while ((await place(page)).mode === "lift") {
       if (cond && (await page.evaluate(cond))) break;
@@ -985,7 +986,7 @@ export async function rideLift(page, id, { max = 240, cond = null } = {}) {
       await sleep(200);
     }
   } finally {
-    await page.keyboard.up("Space");
+    if (fast) await page.keyboard.up("Space");
   }
   return { seconds: Math.round((Date.now() - t0) / 1000), bought };
 }

@@ -68,7 +68,7 @@ export default async ({ A, lib }) => {
   await play.buy(A, "lonkero");
   await play.leave(A);
   const pay = await play.handIn(A, "teemu", "lonkero");
-  await play.rideLift(A, "lift23483657"); // buys a pass when there is none, holds Space on the way
+  await play.rideLift(A, "lift23483657"); // buys a pass when there is none, holds Space; { fast: false } rides unhurried
   const line = await play.startRun(A, "piste33513164"); // skis on at the top of the piste
   return { pay, run: await play.ski(A, line, { top: 12 }) };
 };

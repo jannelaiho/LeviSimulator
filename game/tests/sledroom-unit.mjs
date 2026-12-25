@@ -22,6 +22,7 @@ class Driver {
     this.rules.heightAt = () => 0;
     const h = { id: "derby", kind: "derby", start: 0, end: 10 };
     this.rules.around = () => [h];
+    this.rules.sledRoom.me = id;
     if (!room) this.rules.sledRoom.keep = () => {};
     this.s = M.newState();
     Object.assign(this.s, { time: 5, interior: null });
@@ -145,8 +146,24 @@ const park = (across) => (d) => {
   d.sled.vx = d.sled.vz = 0;
   return { f: -1, r: 0 };
 };
-const wall = race(3, [{ line: 0, slot: 4 }, ...[-3, 0, 3].map((line, i) => ({ line, slot: i, gas: 1, drive: park(Math.PI / 2) }))]);
-ok(wall.times[0] < 75, `three friends parked across the course do not keep a player from the finish (${wall.times[0].toFixed(1)} s)`);
+const walls = [0, 1].flatMap((gas) =>
+  HEATS.slice(0, 3).map((heat) =>
+    race(heat, [{ line: 0, slot: 4, gas }, ...[-5, 0, 5].map((line, i) => ({ line, slot: i, gas: 1, drive: park(Math.PI / 2) }))]),
+  ),
+);
+const slowest = Math.max(...walls.map((r) => r.times[0]));
+ok(slowest < 75, `three friends parked across the course from edge to edge do not keep a player from the finish (${slowest.toFixed(1)} s)`);
+
+const twins = [0, 1, 1].map((gas, i) =>
+  race(HEATS[i], [
+    { line: 0, slot: 0, gas },
+    { line: 0, slot: 0, gas },
+  ]),
+);
+ok(
+  sum(twins, "friends") < 4 && twins.every((r) => r.times.every(Number.isFinite)),
+  `two who start on the same place part at once (${sum(twins, "friends").toFixed(2)} s in each other in three heats)`,
+);
 
 /** Steers at a friend all the time. */
 const ram = (d, friends) => {
@@ -157,19 +174,71 @@ const ram = (d, friends) => {
 const rammed = race(7922, [{ line: 0 }, { line: 0, drive: ram }, { line: 0, drive: ram }]);
 ok(rammed.times[0] < 75, `two friends who drive at a player cannot stop them (${rammed.times[0].toFixed(1)} s)`);
 
+/** One player on the course, `drive` steps at a time, with a friend at `friend` if there is one. */
+const alongside = ({ clock = 3 * M.DERBY_HEAT + M.DERBY_LINEUP + 60, time = 5, friend = null, sled = {} }) => {
+  const d = new Driver(1, 3, { slot: 0, line: 0, drive: () => ({ f: 0, r: 0 }) });
+  Object.assign(d.sled, sled);
+  Object.assign(d.s.player, { x: d.sled.x, z: d.sled.z });
+  d.s.time = time;
+  d.see = () => {
+    d.rules.sledRoom.friendCount = friend ? 1 : 0;
+    if (friend) d.rules.sledRoom.friends[0] = { ...M.newRig(9), yields: true, ...friend };
+  };
+  d.step(clock, []);
+  return d;
+};
+/** How far one step moves a sleigh that stands at `place`. */
+const nudge = (place, more = {}) => {
+  const d = alongside({ sled: { ...place, yaw: 0, vx: 0, vz: 0 }, ...more });
+  return Math.hypot(d.sled.x - place.x, d.sled.z - place.z);
+};
+
 {
-  const [a] = race(3, [{ line: 0 }, { line: 0, gas: 1 }]).all;
-  const before = { ...a.sled };
-  a.see([]);
-  a.rules.sledRoom.friends[0] = { ...M.newRig(9), ...sleighOf(a.sled), yields: true };
-  a.rules.sledRoom.friendCount = 1;
-  Object.assign(a.sled, { done: false, next: 11 });
-  const waiting = a.sled.heat + 1;
-  a.sled.heat = waiting;
-  a.rules.clock = () => waiting * M.DERBY_HEAT - 20;
-  a.rules.stepSled(a.s, DT);
-  const [x, z] = a.rules.derbyGrid(a.sled.slot, -60);
-  ok(before.done && a.sled.x === x && a.sled.z === z, "whoever waits for the start is not pushed off their place");
+  const d = new Driver(1, 4, { slot: 0, line: 0 });
+  const [x, z] = d.rules.derbyGrid(0, -60);
+  const friend = { x, z, yaw: d.sled.yaw };
+  const w = alongside({ clock: 4 * M.DERBY_HEAT - 20, friend, sled: { heat: 4 } });
+  ok(w.sled.x === x && w.sled.z === z, "whoever waits for the start is not pushed off their place");
+}
+{
+  const [tx, tz] = course.tent;
+  const pushed = [0.1, 0.6, 1.2].map((off) => nudge({ x: tx + off, z: tz }));
+  ok(
+    pushed.every((m) => m > 0.02 && m < 0.35),
+    `whoever is in the tent is led out, not thrown (${pushed.map((m) => m.toFixed(2)).join(", ")} m in a step)`,
+  );
+}
+{
+  const t = 20;
+  const clock = 3 * M.DERBY_HEAT + M.DERBY_LINEUP + t;
+  const rival = M.rivalPlace(course, M.rivalWay(M.derbyHeat(3, lap)[0], t, total), 0, { x: 0, z: 0, yaw: 0 });
+  const place = { x: rival.x + 0.3, z: rival.z };
+  ok(nudge(place, { clock }) > 0.05 && nudge(place, { clock, time: 9.999 }) > 0.05, "a rival pushes while the derby is open");
+  ok(nudge(place, { clock, time: 10 }) < 0.01, "once it has closed the rivals are gone, and nobody is pushed by them");
+}
+{
+  const room = new Driver(1, 3, { slot: 0, line: 0 }).rules.sledRoom;
+  const rules = new M.Rules(places);
+  const at = [0, 0, 0, 0];
+  course.loop.at(lap / 4, at);
+  const out = (m) => ({ x: at[0] - at[3] * m, z: at[1] + at[2] * m, yaw: Math.atan2(-at[2], -at[3]), vx: 0, vz: 0 });
+  const push = (m, steps) => {
+    const me = out(m);
+    room.reset();
+    room.friends[0] = { ...M.newRig(9), ...sleighOf(out(m - 0.9)), yields: true };
+    room.friendCount = 1;
+    for (let i = 0; i < steps; i++) {
+      Object.assign(room.friends[0], sleighOf(out(Math.max(m, rules.offCourse(me.x, me.z)) - 0.9)));
+      room.keep(me, 0, false, false, DT);
+    }
+    return { off: rules.offCourse(me.x, me.z), pardon: room.pushedOut };
+  };
+  const over = push(7.9, 90);
+  ok(
+    over.off > 8 && over.off <= 11.01 && over.pardon > 0.3,
+    `a friend can push a player ${(over.off - 8).toFixed(1)} m over the edge at most, and they are not slowed for it`,
+  );
+  ok(push(4, 20).pardon === 0, "a push on the course itself gives no leave to cut the corner");
 }
 
 process.exit(bad ? 1 : 0);

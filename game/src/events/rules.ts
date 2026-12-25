@@ -123,6 +123,7 @@ const LICHEN_S = 2.5;
 /** How far down the head of a tired reindeer is, 0 to 1, with `left` seconds of its meal to go. */
 export const grazing = (left: number): number => (left > 0 ? Math.min(1, (LICHEN_S - left) * 2.5, left * 2.5) : 0);
 const ON_PLACE_M = 1.2;
+const SEEN_LATE_S = [0, 0.2, 0.4, 0.6, 0.8];
 
 /** Friends at one sign-up point, which reaches 12 m to each side. */
 const SIGN_UP_M = 25;
@@ -272,8 +273,8 @@ export class Rules {
   private lastNow = -1;
 
   sledIn = { f: 0, r: 0 };
-  /** Which of the start places this player takes. */
-  startSlot: (places: readonly (readonly number[])[], sleighs?: boolean) => number = () => 0;
+  /** Which of the start places this player takes. `placeOf`: the place of a sleigh, for a contest with sleighs. */
+  startSlot: (places: readonly (readonly number[])[], placeOf?: (sleigh: Spot) => number) => number = () => 0;
   clock: () => number = () => Date.now() / 1000;
 
   /** What friends do in the same contests. */
@@ -888,6 +889,12 @@ export class Rules {
       l = DERBY_PADDOCK[slot][1] + (DERBY_GRID[slot][1] - DERBY_PADDOCK[slot][1]) * up;
     return [D.start[0] - D.dir[0] * back - D.dir[1] * l, D.start[1] - D.dir[1] * back + D.dir[0] * l];
   }
+  /** The start place of a friend's sleigh, which is seen a moment late while it drives up, or -1. */
+  derbyPlaceOf(sleigh: Spot, wait: number): number {
+    const on = ([x, z]: readonly number[]): boolean => apart(sleigh, { x, z }) < ON_PLACE_M;
+    const driving = DERBY_GRID.findIndex((_, slot) => SEEN_LATE_S.some((late) => on(this.derbyGrid(slot, wait - late))));
+    return driving >= 0 ? driving : DERBY_GRID.findIndex((_, slot) => on(this.derbyGrid(slot)));
+  }
   derbyCp(k: number, out: number[] = [0, 0, 0, 0]): number[] {
     const L = this.P.derby.loop;
     return L.at((((k % DERBY_CPS) + 1) / DERBY_CPS) * L.total - (k % DERBY_CPS === DERBY_CPS - 1 ? 0.5 : 0), out);
@@ -1295,7 +1302,7 @@ export class Rules {
     const wait = now - heat * DERBY_HEAT - DERBY_LINEUP;
     const slot = this.startSlot(
       DERBY_GRID.map((_, i) => this.derbyGrid(i, wait)),
-      true,
+      (sleigh) => this.derbyPlaceOf(sleigh, wait),
     );
     const [gx, gz] = this.derbyGrid(slot, wait);
     hs.sled = {

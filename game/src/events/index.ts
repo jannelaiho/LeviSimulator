@@ -268,7 +268,7 @@ export class EventSystem {
     this.rules.starAt = (h, out) => this.starAt(h, out);
     const net = o.net;
     if (net) this.rules.clock = () => (net.client.isOnline && net.remotes.clockKnown() ? net.remotes.serverNow() : Date.now()) / 1000;
-    if (net) this.rules.startSlot = (places, sleighs) => this.startSlot(net, places, sleighs);
+    if (net) this.rules.startSlot = (places, placeOf) => this.startSlot(net, places, placeOf);
     this.storm = new Storm(o.scene);
     const g = new THREE.Group();
     g.name = "events";
@@ -326,11 +326,16 @@ export class EventSystem {
     addEventListener("blur", () => this.held.clear());
   }
 
-  private startSlot(net: EventsNet, places: readonly (readonly number[])[], sleighs = false): number {
+  private startSlot(net: EventsNet, places: readonly (readonly number[])[], placeOf?: (sleigh: { x: number; z: number }) => number): number {
     const me = this.lastState?.player;
     if (!me || !net.client.isOnline) return 0;
     const outside: { id: number; x: number; z: number; ready: boolean }[] = [];
-    for (const [id, { cur }] of net.remotes.map) if (cur && !cur.interior) outside.push({ id, x: cur.x, z: cur.z, ready: !sleighs || derbyOf(cur) >= 0 });
+    for (const [id, { cur }] of net.remotes.map) {
+      if (!cur || cur.interior) continue;
+      const ready = !placeOf || derbyOf(cur) >= 0;
+      const [x, z] = (placeOf && ready && places[placeOf(cur)]) || [cur.x, cur.z];
+      outside.push({ id, x, z, ready });
+    }
     return startPlace(places, { id: net.selfId, x: me.x, z: me.z }, outside);
   }
 
@@ -1837,6 +1842,7 @@ export class EventSystem {
   private meetFriendSleds(): void {
     const friends = this.o.net?.remotes.list ?? NOBODY;
     const room = this.rules.sledRoom;
+    room.me = this.o.net?.selfId ?? 0;
     let n = 0;
     for (let i = 0; i < friends.length; i++) {
       const f = friends[i],

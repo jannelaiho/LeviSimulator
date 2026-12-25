@@ -1,4 +1,3 @@
-import { LetThrough, LET_THROUGH_S } from "../friendBodies/rules";
 import { clamp } from "../sim/state";
 import { bannerHalf } from "./banner";
 import { DERBY_HEAT, DERBY_HERDER, DERBY_LAPS, DERBY_LINEUP, type DerbyCourse, derbyHeat, rivalPlace, rivalWay } from "./derbyRun";
@@ -43,54 +42,81 @@ const HALF_WIDE_M = 0.64,
   POST_R_M = 0.1,
   HERDER_R_M = 0.4,
   TENT_R_M = 1.4;
-/** A sleigh starts to give way this many seconds before it would touch. */
-const LEAD_S = 1;
-const LEAST_S = 0.25;
-/** Whoever is still ahead is given this much more room, so that nobody aims for a gap that is only just wide enough. */
-const SPARE_ROOM_M = 0.2;
-/** The reindeer steps aside at most this fast. */
-const ASIDE_MPS = 3.5;
-const EASE = 9;
 /** An overlap opens at most this fast, so that nobody is thrown by a sleigh that is suddenly there. */
-const OPEN_MPS = 9;
+const OPEN_MPS = 5;
 /** Whoever is pushed off one may be pushed into the next. */
 const ROUNDS = 3;
-/** Metres by which the other way round has to be shorter before a sleigh changes its mind. */
-const CHANGE_M = 0.6;
 /** Others may push a sleigh this far over the edge of the course, and it is not slowed there for that. */
 const SPARE_M = 3;
 const FORGET_MPS = 0.75;
 /** Whoever goes slower than this can be squeezed past, so that nobody waits behind sleighs that have stopped. */
 const PASS_MPS = 2;
+/** Things do not move, so a shallow touch with one is undone at once. */
+const SHALLOW_M = 0.2;
+const LEAN_M = 0.1;
+/** Whoever wants to get on and is kept below this speed by others for this long is let through them. */
+const SLOW_MPS = 3;
+const HELD_S = 2;
+const LET_GO_S = 0.5;
 const GLANCING = 0.7;
-const STILL_MPS = 0.3;
 const RIVALS = 3;
 
-/** Keeps my sleigh out of the rivals', the friends' the posts of the finish banner, the herder and the tent. Only mine is moved. */
+/** Counts how long others hold a player up, and remembers who then lets them through until they are apart. */
+class HeldUp {
+  private readonly open = new Set<number>();
+  private readonly met = new Set<number>();
+  private seconds = 0;
+  private apart = 0;
+
+  lets(id: number): boolean {
+    return this.open.has(id);
+  }
+  clear(id: number): void {
+    this.open.delete(id);
+  }
+  reset(): void {
+    this.open.clear();
+    this.met.clear();
+    this.seconds = this.apart = 0;
+  }
+  touch(id: number): void {
+    this.met.add(id);
+    this.apart = 0;
+  }
+  step(slowed: boolean, dt: number): void {
+    this.apart += dt;
+    if (this.apart > LET_GO_S) {
+      this.met.clear();
+      this.seconds = 0;
+    } else if (slowed) this.seconds += dt;
+    if (this.seconds < HELD_S) return;
+    for (const id of this.met) this.open.add(id);
+    this.met.clear();
+    this.seconds = 0;
+  }
+}
+
+/** Keeps my sleigh out of the rivals', the friends', the posts of the finish banner, the herder and the tent. Only mine is moved. */
 export class SledRoom {
+  /** my id among the players */
+  me = 0;
   readonly friends: Rig[] = [];
   friendCount = 0;
-  /** How far others have pushed me away from the course, in metres; forgotten bit by bit. */
+  /** How far others have pushed me over the edge of the course, in metres; forgotten bit by bit. */
   pushedOut = 0;
   private readonly things: Rig[];
   private readonly rivals: Rig[] = [];
   private field: ReturnType<typeof derbyHeat> = [];
   private fieldOf = NaN;
-  private readonly through = new LetThrough();
-  private readonly touching: number[] = [];
+  private readonly held = new HeldUp();
   private readonly near: Rig[] = [];
-  private drift = 0;
   private outX = 0;
   private outZ = 0;
   /** where on my own line we touch */
   private spot = 0;
-  private pressing = false;
   /** which way the last one I touched pushed me, more than 0 to my right */
   private side = 0;
   private gap = 0;
-  private low = 0;
-  private high = 0;
-  private left = 0;
 
   constructor(
     private readonly course: DerbyCourse,
@@ -112,26 +138,23 @@ export class SledRoom {
   }
 
   reset(): void {
-    this.drift = this.pushedOut = 0;
-    this.through.reset();
+    this.pushedOut = 0;
+    this.held.reset();
   }
 
   /** `clock`: the race clock; `pressing`: whether the driver wants to get on. */
   keep(r: Driven, clock: number, raceOn: boolean, pressing: boolean, dt: number): void {
-    this.pressing = pressing;
     this.pushedOut = Math.max(0, this.pushedOut - FORGET_MPS * dt);
     this.gather(clock, raceOn);
-    this.giveWay(r, dt);
-    let n = 0;
-    for (const o of this.near) if (this.through.lets(o.id) && !this.inside(r, o)) this.through.clear(o.id);
+    for (const o of this.near) if (this.held.lets(o.id) && !this.inside(r, o)) this.held.clear(o.id);
     this.side = 0;
     for (let round = 0; round < ROUNDS; round++)
       for (const o of this.near) {
-        if (this.through.lets(o.id) || !this.inside(r, o)) continue;
+        if (this.held.lets(o.id) || !this.inside(r, o)) continue;
         this.pushOff(r, o, dt / ROUNDS);
-        if (round === 0) this.touching[n++] = o.id;
+        if (!o.round) this.held.touch(o.id);
       }
-    this.through.step(this.touching, pressing ? n : 0, r, dt, LET_THROUGH_S);
+    this.held.step(pressing && Math.hypot(r.vx, r.vz) < SLOW_MPS, dt);
   }
 
   private gather(clock: number, raceOn: boolean): void {
@@ -159,78 +182,9 @@ export class SledRoom {
     }
   }
 
-  /** Steps aside in good time for whoever is ahead, or comes from behind and cannot. */
-  private giveWay(r: Driven, dt: number): void {
-    let want = 0;
-    if (this.blocks(r, 0)) {
-      const { left } = this;
-      const more = this.wayRound(r, 1);
-      const less = this.wayRound(r, -1);
-      const bias = this.drift === 0 ? 0 : Math.sign(this.drift) * CHANGE_M;
-      const pick = more - bias <= -less + bias ? more : less;
-      const other = pick === more ? less : more;
-      want = this.offAt(r, pick) > this.limit && this.offAt(r, other) < this.offAt(r, pick) ? other : pick;
-      want = clamp(want / left, -ASIDE_MPS, ASIDE_MPS);
-    }
-    this.drift += (want - this.drift) * (1 - Math.exp(-EASE * dt));
-    if (Math.abs(this.drift) < 0.01) this.drift = 0;
-    else this.shift(r, Math.cos(r.yaw) * this.drift * dt, -Math.sin(r.yaw) * this.drift * dt);
-  }
-
-  private offAt(r: Driven, aside: number): number {
-    return this.offCourse(r.x + Math.cos(r.yaw) * aside, r.z - Math.sin(r.yaw) * aside);
-  }
-
-  /** How far to one side the way ahead is free of everybody. */
-  private wayRound(r: Driven, side: 1 | -1): number {
-    let aside = 0;
-    for (let k = 0; k < this.near.length && this.blocks(r, aside); k++) aside = side > 0 ? this.high : this.low;
-    return aside;
-  }
-
-  /** Whether anybody is in the way `aside` metres to my right; notes how far they reach, and the seconds that are left. */
-  private blocks(r: Driven, aside: number): boolean {
-    const fx = -Math.sin(r.yaw),
-      fz = -Math.cos(r.yaw);
-    let found = false;
-    this.left = LEAD_S;
-    for (const o of this.near) {
-      if (this.through.lets(o.id)) continue;
-      const wide = HALF_WIDE_M + (o.round || HALF_WIDE_M);
-      const closing = (r.vx - o.vx) * fx + (r.vz - o.vz) * fz;
-      if (!this.pressing && Math.abs(closing) < STILL_MPS) continue;
-      const front = NOSE_M + wide + Math.max(0, closing) * LEAD_S;
-      const back = REAR_M - wide + (o.yields ? 0 : Math.min(0, closing) * LEAD_S);
-      const dx = o.x - r.x - fx * SLED_AHEAD_M,
-        dz = o.z - r.z - fz * SLED_AHEAD_M;
-      const u = dx * fx + dz * fz,
-        v = -dx * fz + dz * fx;
-      const gx = o.round ? 0 : -Math.sin(o.yaw),
-        gz = o.round ? 0 : -Math.cos(o.yaw);
-      const du = gx * fx + gz * fz,
-        dv = -gx * fz + gz * fx;
-      let from = REAR_M,
-        to = NOSE_M;
-      if (Math.abs(du) > 1e-3) {
-        const a = (back - u) / du,
-          b = (front - u) / du;
-        from = Math.max(from, Math.min(a, b));
-        to = Math.min(to, Math.max(a, b));
-        if (from > to) continue;
-      } else if (u < back || u > front) continue;
-      const ahead = Math.min(u + du * from, u + du * to) - NOSE_M - wide;
-      const berth = wide + (ahead > 0 ? SPARE_ROOM_M : 0);
-      const low = Math.min(v + dv * from, v + dv * to) - berth,
-        high = Math.max(v + dv * from, v + dv * to) + berth;
-      if (aside <= low + 1e-3 || aside >= high - 1e-3) continue;
-      const behind = REAR_M - wide - Math.max(u + du * from, u + du * to);
-      const room = Math.max(0, closing > 0 ? ahead : behind);
-      this.left = clamp(room / Math.max(0.1, Math.abs(closing)), LEAST_S, this.left);
-      this.low = found ? Math.min(this.low, low) : low;
-      this.high = found ? Math.max(this.high, high) : high;
-      found = true;
-    }
-    return found;
+  /** Two who are in the very same place part: each game sends its own player to another side. */
+  private sideOf(o: Rig, sameWay: boolean): 1 | -1 {
+    return sameWay && o.yields && o.id < this.me ? -1 : 1;
   }
 
   /** Whether my sleigh is in theirs. Leaves the shortest way out in `outX`, `outZ` and `gap`. */
@@ -276,7 +230,8 @@ export class SledRoom {
       nz /= best;
     } else {
       // one across the other: out sideways, on the side where most of me is
-      const side = (fx * MIDDLE_M - dx - gx * MIDDLE_M) * -fz + (fz * MIDDLE_M - dz - gz * MIDDLE_M) * fx < 0 ? -1 : 1;
+      const across = (fx * MIDDLE_M - dx - gx * MIDDLE_M) * -fz + (fz * MIDDLE_M - dz - gz * MIDDLE_M) * fx;
+      const side = Math.abs(across) < LEAN_M ? this.sideOf(o, fx * gx + fz * gz > 0) : Math.sign(across);
       nx = -fz * side;
       nz = fx * side;
     }
@@ -287,7 +242,7 @@ export class SledRoom {
 
   private pushOff(r: Driven, o: Rig, dt: number): void {
     const { outX: nx, outZ: nz } = this;
-    const step = o.round ? this.gap : Math.min(this.gap, OPEN_MPS * dt);
+    const step = o.round && this.gap < SHALLOW_M ? this.gap : Math.min(this.gap, OPEN_MPS * dt);
     if (!this.shift(r, nx * step, nz * step)) return;
     const right = nx * Math.cos(r.yaw) - nz * Math.sin(r.yaw);
     const squeezed = right * this.side < 0;
@@ -318,7 +273,7 @@ export class SledRoom {
   private fallBehind(r: Driven, o: Rig): void {
     const fx = -Math.sin(r.yaw),
       fz = -Math.cos(r.yaw);
-    if ((o.x - r.x) * fx + (o.z - r.z) * fz < SLED_AHEAD_M) return;
+    if ((o.x - r.x) * fx + (o.z - r.z) * fz < 0) return;
     const mine = r.vx * fx + r.vz * fz,
       theirs = o.vx * fx + o.vz * fz;
     if (theirs >= mine || theirs < PASS_MPS) return;
@@ -332,7 +287,7 @@ export class SledRoom {
     const off = this.offCourse(r.x + dx, r.z + dz);
     if (off > was) {
       if (off > this.limit + SPARE_M) return false;
-      this.pushedOut = Math.min(SPARE_M, this.pushedOut + off - was);
+      this.pushedOut = Math.min(SPARE_M, this.pushedOut + Math.max(0, off - Math.max(was, this.limit)));
     }
     r.x += dx;
     r.z += dz;

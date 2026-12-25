@@ -1,10 +1,10 @@
 import { solids } from "../../../tools/character/shape.mjs";
 
 const GLOVE = 2;
-const TROUSERS = 1;
 const SHOW = { mitten: 15, glove: 22, jacket: 44 };
 const FEAT_PACK = 1 << 13;
 const BONE = { pelvis: 0, torso: 1, head: 2, upperArm: [3, 5], foreArm: [4, 6], thigh: [7, 10], shin: [8, 11], hand: [23, 24], spine: 22 };
+const TROUSERS = 1;
 const LIMB = {
   4: "forearm",
   6: "forearm",

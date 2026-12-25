@@ -45,6 +45,7 @@ class El {
   focus() {
     focus(this);
   }
+  scrollIntoView() {}
 }
 class Input extends El {
   checked = false;

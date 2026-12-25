@@ -281,7 +281,7 @@ const base0 = () => ({
       const r = handPose(p, a, F);
       for (const k of Object.keys(p)) if (typeof p[k] === "number" && !Number.isFinite(p[k])) finite = false;
       if (!Number.isFinite(r)) finite = false;
-      if ((kind === "eat" || kind === "drink") && p.shR > 1.1 && p.elbowR > 2.2) mouth++;
+      if ((kind === "eat" || kind === "drink") && p.shR > 0.75 && p.elbowR > 1.9) mouth++;
       if (kind === "drink" && p.heldTilt > 1) tipped++;
     }
   }

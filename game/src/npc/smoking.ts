@@ -106,10 +106,10 @@ export function smokeOverlay(b: Body, pose: Pose, c: Ctx, lod: number): boolean 
     }
   }
   const busyR = pose.cup || pose.phone;
-  pose.shL = 0.18 + (0.86 - 0.18) * k;
-  pose.elbowL = 1.3 + (2.45 - 1.3) * k - flick * 0.25;
-  pose.armOutL = 0.14 + (-0.4 - 0.14) * k;
-  pose.twistL = 0.15 + 0.45 * k;
+  pose.shL = 0.18 + (0.99 - 0.18) * k;
+  pose.elbowL = 1.3 + (2.02 - 1.3) * k - flick * 0.25;
+  pose.armOutL = 0.14 + (-0.55 - 0.14) * k;
+  pose.twistL = 0.15 + 0.62 * k;
   pose.headPitch -= 0.06 * k;
   if (!busyR) pose.headYaw *= 1 - 0.5 * k;
   (pose as SmokePose).cig = level;

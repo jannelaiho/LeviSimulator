@@ -1,6 +1,14 @@
 import type { Pose } from "../npc/rig";
+import { type Arms, setArms } from "../npc/arms";
 import { MOVES, type MoveId, type Zone } from "./moves";
 import { smooth01 } from "../math.ts";
+
+const GUARD: Arms = [
+  [1.16, 2.13, 0.08, 0.49],
+  [1.04, 2.42, -0.03, 0.42],
+];
+const GUARD_LEFT: Arms = [[1.11, 2.21, 0.11, 0.34], null];
+const GUARD_RIGHT: Arms = [null, [1.18, 2.16, 0.18, 0.33]];
 
 function phases(m: MoveId, t: number, slow = 1): { w: number; s: number; r: number } {
   const d = MOVES[m];
@@ -14,14 +22,7 @@ function phases(m: MoveId, t: number, slow = 1): { w: number; s: number; r: numb
 }
 
 export function guardArms(p: Pose, k: number): void {
-  p.shL += (1.35 - p.shL) * k;
-  p.elbowL += (2.35 - p.elbowL) * k;
-  p.armOutL += (0.12 - p.armOutL) * k;
-  p.shR += (1.3 - p.shR) * k;
-  p.elbowR += (2.4 - p.elbowR) * k;
-  p.armOutR += (0.12 - p.armOutR) * k;
-  p.twistL = (p.twistL ?? 0) + 0.3 * k;
-  p.twistR = (p.twistR ?? 0) + 0.3 * k;
+  setArms(p, GUARD, k);
   p.fistL += (1 - p.fistL) * k;
   p.fistR += (1 - p.fistR) * k;
   p.headPitch += 0.18 * k;
@@ -42,13 +43,9 @@ function punchPose(p: Pose, m: MoveId, r: number, ext: number, back: number): nu
   const L = m !== "cross";
   p.fistL = p.fistR = 1;
   if (L) {
-    p.shR = 1.3;
-    p.elbowR = 2.4;
-    p.armOutR = 0.12;
+    setArms(p, GUARD_RIGHT, 1);
   } else {
-    p.shL = 1.35;
-    p.elbowL = 2.35;
-    p.armOutL = 0.12;
+    setArms(p, GUARD_LEFT, 1);
   }
   const sg = L ? -1 : 1;
   if (m === "hook") {
@@ -69,17 +66,20 @@ function punchPose(p: Pose, m: MoveId, r: number, ext: number, back: number): nu
     p.torsoYaw = sg * (-0.55 * back + 0.75 * ext);
     p.pelvisYaw = sg * 0.25 * ext;
   } else {
-    const sh = 1.3 + 0.27 * ext - 0.2 * back,
-      el = 2.3 - 2.18 * ext + 0.1 * back,
-      out = 0.12 - 0.22 * ext;
+    const sh = 1.15 + 0.42 * ext - 0.05 * back,
+      el = 2.2 - 2.08 * ext + 0.1 * back,
+      out = 0.12 - 0.22 * ext,
+      twist = 0.4 * (1 - ext);
     if (L) {
       p.shL = sh;
       p.elbowL = el;
       p.armOutL = out;
+      p.twistL = twist;
     } else {
       p.shR = sh;
       p.elbowR = el;
       p.armOutR = out;
+      p.twistR = twist;
     }
     p.torsoYaw = sg * (-0.2 * back + (m === "cross" ? 0.55 : 0.3) * ext);
     p.hipL += 0.15 * ext;

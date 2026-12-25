@@ -76,7 +76,7 @@ for (const scale of [0.9, 1, 1.1]) {
 const [left, right] = driver(seat, 1, 1).hands;
 ok(g.wheelTurn(1) < 0 && left.y > right.y + 0.1, "steering right lifts the left hand and lowers the right");
 
-const joints = { shoulder: [0, 0], wrist: [0, 0], ankle: [0], eye: [0, 0, 0], fingers: {} };
+const joints = { shoulder: [0, 0], wrist: [0, 0], ankle: [0], hipAt: [0, 1], knee: [0, 0], eye: [0, 0, 0], fingers: {} };
 const numbers = new Proxy(joints, { get: (o, k) => (k in o ? o[k] : 1) });
 numbers.fingers = { knuckle: 1, middle: 1, thumb: 1 };
 const patched = (patch) => {

@@ -11,6 +11,7 @@ printf '%s\n' "$*" >>"$GH_CALLS"
 case "$*" in
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo "${HEAD_SHA:-abcdef1234567}" ;;
   'api repos/upstream/project/pulls/42 --jq .head.ref') echo some-branch ;;
+  'api --paginate --slurp repos/upstream/project/pulls?state=open&base=main&per_page=100') echo '[[]]' ;;
   'api repos/upstream/project/pulls/42 --jq .base.ref') echo "${BASE_REF:-main}" ;;
   'api repos/upstream/project/compare/parent-branch...abcdef1234567 --jq .merge_base_commit.sha') echo "${COMPARED:-}" ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') echo '[[]]' ;;

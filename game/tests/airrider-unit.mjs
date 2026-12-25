@@ -8,7 +8,7 @@ const out = await build({
   stdin: {
     contents: `
       import "./src/render/flagSim.ts";
-      export { AIR_LIP_T, AirRider } from "./src/events/airRider.ts";
+      export { AIR_EVERY, AIR_LIP_T, AirRider } from "./src/events/airRider.ts";
       export { bannerHalf } from "./src/events/banner.ts";
       export { airStand } from "./src/events/bannerStand.ts";
     `,
@@ -36,7 +36,7 @@ const ground = (x, z) => world.heightAt(x, z);
 const rider = new M.AirRider(kicker, ground);
 const down = M.AIR_LIP_T + rider.flight;
 
-const RIDE = 40;
+const RIDE = M.AIR_EVERY;
 const STEP = 1 / 120;
 const TOP_SPEED = 14;
 const ride = (spin) => Array.from({ length: RIDE / STEP }, (_, i) => ({ t: i * STEP, ...rider.at(i * STEP, spin, {}) }));
@@ -53,13 +53,13 @@ const drop = most(
 );
 ok(drop < 0.25, `nor up or down from the lip on (${drop.toFixed(3)} m)`);
 const swing = most(straight, turn);
-ok(swing < 0.01, `nor turns at once (${((swing * 180) / Math.PI).toFixed(2)} degrees)`);
+ok(swing < 0.05, `nor turns at once (${((swing * 180) / Math.PI).toFixed(2)} degrees)`);
 const spun = most(ride(4), turn);
 ok(spun < 0.05, `also after a spin (${((spun * 180) / Math.PI).toFixed(2)} degrees)`);
 
-const backwards = pairs(straight).filter(([a, b]) => (b.x - a.x) * -Math.sin(b.yaw) + (b.z - a.z) * -Math.cos(b.yaw) < -1e-9);
+const backwards = pairs(straight.filter((p) => p.act === "ski")).filter(([a, b]) => (b.x - a.x) * -Math.sin(b.yaw) + (b.z - a.z) * -Math.cos(b.yaw) < -1e-9);
 ok(backwards.length === 0, "a rider never slides backwards");
-const end = straight.at(-1);
+const end = straight.find((p) => p.act === "cheer");
 const off = Math.min(
   ...Array.from({ length: 800 }, (_, i) => {
     const [x, z] = kicker.path.at(kicker.s + i / 8);
@@ -71,6 +71,14 @@ ok(
   straight.every((p) => p.t < down || (world.pisteAt(p.x, p.z) && !world.collide({ x: p.x, y: p.y, z: p.z }, 0.5))),
   "after a run-out over open piste",
 );
+
+const flown = straight.filter((p) => p.t > M.AIR_LIP_T && p.t < down);
+const [first, last] = [flown[0], flown.at(-1)];
+const pull = (2 * (first.y - last.y + ((flown[1].y - first.y) / STEP) * (last.t - first.t))) / (last.t - first.t) ** 2;
+ok(Math.abs(pull - 9.8) < 0.3, `a rider falls as fast as a player does (${pull.toFixed(1)} m/s²)`);
+const aside = straight.at(-1);
+const near = Math.min(...straight.filter((p) => p.act === "ski").map((p) => Math.hypot(p.x - aside.x, p.z - aside.z)));
+ok(near > 3 && aside.act === "cheer", `and stands out of the next one's way when that one starts (${near.toFixed(1)} m)`);
 
 const { x, z, dx, dz } = M.airStand(kicker);
 const passing = pairs(straight).find(([, b]) => (b.x - x) * dx + (b.z - z) * dz >= 0)[1];

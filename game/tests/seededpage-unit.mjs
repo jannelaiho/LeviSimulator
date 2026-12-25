@@ -70,10 +70,13 @@ a.win.__levi = {};
 a.tick(5);
 ok(seen.length === 3, "and stop once it has loaded");
 
+ok(a.win.__seed.standsStill(), "a loaded page says that it stands still");
 let done = false;
 const run = a.win.__seed.run(4).then(() => (done = true));
+ok(!a.win.__seed.standsStill(), "and that it runs while frames are asked for");
 a.tick(10);
 await run;
+ok(a.win.__seed.standsStill(), "and that it stands again after them");
 ok(done && seen.length === 7, `run(4) gives four frames however many the browser draws (${seen.length - 3})`);
 ok(
   seen.every((t, i) => Math.abs(t - (i + 1) * STEP) < 1e-6),

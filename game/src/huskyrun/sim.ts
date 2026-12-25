@@ -86,7 +86,6 @@ export function trackOf(road: Path, stop: number, dist: number): number {
   return Math.floor(d / span) * half + at;
 }
 
-/** The part of its speed the team keeps there. */
 export function paceAt(road: Path, stop: number, dist: number): number {
   const { span, slow } = loopOf(road, stop);
   const near = Math.min(slow, fromEnd(dist + startOf(stop), span));
@@ -203,37 +202,41 @@ export function sledAt(road: Path, stop: number, dist: number, out: number[], le
   return out;
 }
 
-const HOLD_AHEAD_M = 10;
-/** Beside the lane: near enough for a car in it to wait there, too far for the village bus, which the team lets by. */
-const GATE_SIDE = 3.5;
+/** Who overtakes the team just before has to be out of the way too. */
+const HOLD_AHEAD_M = 24;
+const LANE_SIDE = 1.875;
 const GATE_BEYOND_M = 5;
-const GATE_M = TURN_HALF_M + SWING_M;
+const SWINGS_M = TURN_HALF_M + SWING_M;
+const GATE_M = SWINGS_M + 8;
 /** Told this much further from the bus than it is, the team does not stop it. */
 const CLEAR_OF_BUS_M = 0.35;
 const HOLD = [0, 0, 0, 0];
+export interface Held {
+  readonly herd: number[];
+  readonly gates: number[];
+}
 /** Adds, as x and z, the places where traffic has to wait while the team turns. */
-export function holdTraffic(road: Path, stop: number, dist: number, lean: number, out: number[]): void {
+export function holdTraffic(road: Path, stop: number, dist: number, lean: number, traffic: Held): void {
   const turn = turnNear(road, stop, dist);
-  if (turn < -GATE_M - HOLD_AHEAD_M || turn > GATE_M + TEAM_LONG) return;
+  if (turn < -SWINGS_M - HOLD_AHEAD_M || turn > GATE_M + TEAM_LONG) return;
   const { lo, hi } = loopOf(road, stop);
   const s = placeOn(road, stop, trackOf(road, stop, dist) - turn).s;
   const outward = s < (lo + hi) / 2 ? -1 : 1;
-  gate(road, s - outward * GATE_M, outward, out);
-  gate(road, s + outward * GATE_BEYOND_M, -outward, out);
-  if (turn < -GATE_M) return;
+  gate(road, s - outward * GATE_M, outward, traffic.gates);
+  gate(road, s + outward * GATE_BEYOND_M, -outward, traffic.gates);
+  if (turn < -SWINGS_M || turn > SWINGS_M + TEAM_LONG) return;
   const past = lean + Math.sign(lean) * CLEAR_OF_BUS_M;
   for (let i = 0; i < TEAM_SIZE; i++) {
     dogAtDist(road, stop, dist, i, HOLD, past);
-    out.push(HOLD[0], HOLD[1]);
+    traffic.herd.push(HOLD[0], HOLD[1]);
   }
   sledAt(road, stop, dist, HOLD, past);
-  out.push(HOLD[0], HOLD[1]);
+  traffic.herd.push(HOLD[0], HOLD[1]);
 }
 
-/** Stops who drives along the road that way. */
 function gate(road: Path, s: number, way: number, out: number[]): void {
   road.at(s, HOLD);
-  out.push(HOLD[0] - HOLD[3] * way * GATE_SIDE, HOLD[1] + HOLD[2] * way * GATE_SIDE);
+  out.push(HOLD[0] - HOLD[3] * way * LANE_SIDE, HOLD[1] + HOLD[2] * way * LANE_SIDE);
 }
 
 const TURN_SPAN = 2.5;

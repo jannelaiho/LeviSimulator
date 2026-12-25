@@ -10,6 +10,7 @@ import {
   dogAtDist,
   driveAway,
   helperPay,
+  type Held,
   holdTraffic,
   MUSHER_ARRIVE_SECS,
   MUSHER_FADE_SECS,
@@ -160,8 +161,8 @@ export class HuskyRunGlue {
     m.act = drive > 0 ? "ski" : c < MUSHER_ARRIVE_SECS ? "walk" : "wave";
   }
 
-  holdTraffic(out: number[]): void {
-    if (this.view.group.visible) holdTraffic(this.o.road(), this.o.stop(), this.view.dist, this.view.lean, out);
+  holdTraffic(traffic: Held): void {
+    if (this.view.group.visible) holdTraffic(this.o.road(), this.o.stop(), this.view.dist, this.view.lean, traffic);
   }
 
   private track(time: number, x: number, z: number, onFoot: boolean): void {
@@ -295,7 +296,7 @@ export default defineFeature("huskyrun", {
           if (p.cur) seen(id, p.cur.x, p.cur.z);
         }),
     });
-    events.herdAdders.push((herd) => glue.holdTraffic(herd));
+    events.holdsTraffic.push((traffic) => glue.holdTraffic(traffic));
     const gain = (amount: number, text: string): void => ctx.push({ type: "crime", cmd: { a: "gain", amount, text, kind: "good" } });
     const stopListening = listenForCatches(net, (id, nick, day, centisecs) => {
       const eur = glue.heard(id, day, centisecs);

@@ -46,8 +46,8 @@ const cursorAt = (s, way) => {
   return dir > 0 ? { r: best.r, i: best.i, dir, t: best.t } : { r: best.r, i: best.i + 1, dir, t: best.len - best.t };
 };
 
-const carAt = (s, way) => {
-  const v = Object.assign(traffic.blankV(), { type: 0, style: 0, active: true, slot: -1, v: SPEED, vmax: SPEED });
+const carAt = (s, way, type) => {
+  const v = Object.assign(traffic.blankV(), { type, style: 0, active: true, slot: -1, v: SPEED, vmax: SPEED });
   v.cur = v.own = cursorAt(s, way);
   v.turns = new M.Rng(7);
   net.sample(v.cur, at);
@@ -74,19 +74,19 @@ const depthIn = (v, x, z) => {
   return Math.min(half - side, along > 0 ? nose - along : tail + along);
 };
 
-const meet = (holds, lean) => {
+const meet = (holds, lean, type = 0) => {
   const r = { cars: 0, hit: 0, waited: 0, stuck: 0 };
   for (const turn of turns)
     for (const way of [1, -1])
       for (let late = -14; late <= 14; late++) {
         const s = M.placeOf(road, stop, M.runDistance(turn, LEN)).s;
-        const v = carAt(s - way * FROM_M, way);
+        const v = carAt(s - way * FROM_M, way, type);
         let deep = 0,
           stood = 0;
         for (let t = turn - FROM_M / SPEED + late; t < Math.min(LEN, turn + 45); t += DT) {
           const dist = M.runDistance(Math.max(0, t), LEN);
-          traffic.herd.length = 0;
-          if (holds) M.holdTraffic(road, stop, dist, lean, traffic.herd);
+          traffic.herd.length = traffic.gates.length = 0;
+          if (holds) M.holdTraffic(road, stop, dist, lean, traffic);
           traffic.drive(v, { dt: DT, px: 1e6, pz: 1e6, pmode: "walk", obstacles: [], bodies: [], hour: 12 }, 1e6, SPEED);
           v.road = v.cur.r;
           if (v.v < 0.5) stood += DT;
@@ -108,7 +108,14 @@ const meet = (holds, lean) => {
 for (const lean of [0, M.LEAN_TURN_M, -M.LEAN_TURN_M]) {
   const { cars, hit, waited, stuck } = meet(true, lean);
   ok(hit === 0, `with the turn moved over by ${lean} m, none of ${cars} cars drives into the team (${hit})`);
-  ok(waited > 1 && waited < 30 && stuck === 0, `they wait for it and drive on (${waited.toFixed(0)} s at most, ${stuck} still wait)`);
+  ok(waited > 1 && waited < 35 && stuck === 0, `they wait for it and drive on (${waited.toFixed(0)} s at most, ${stuck} still wait)`);
+}
+for (const [type, name] of [
+  [2, "buses"],
+  [4, "snow ploughs"],
+]) {
+  const { cars, hit, stuck } = meet(true, 0, type);
+  ok(hit === 0 && stuck === 0, `nor does one of ${cars} ${name} of the ordinary traffic (${hit})`);
 }
 ok(meet(false, 0).hit > 5, "which some would, did they not wait");
 
@@ -133,8 +140,8 @@ ok(meet(false, 0).hit > 5, "which some would, did they not wait");
   for (const lean of [M.LEAN_TURN_M, -M.LEAN_TURN_M])
     for (let d = 0; d < 1400; d += 0.5) {
       const held = [];
-      M.holdTraffic(road, stop, d, lean, held);
-      for (let i = 4; i < held.length; i += 2) {
+      M.holdTraffic(road, stop, d, lean, { herd: held, gates: [] });
+      for (let i = 0; i < held.length; i += 2) {
         const mid = road.at(M.placeOf(road, stop, d - M.turnNear(road, stop, d)).s, [0, 0, 0, 0]);
         const side = ((held[i + 1] - mid[1]) * mid[2] - (held[i] - mid[0]) * mid[3]) * Math.sign(lean);
         const along = Math.abs((held[i] - mid[0]) * mid[2] + (held[i + 1] - mid[1]) * mid[3]);

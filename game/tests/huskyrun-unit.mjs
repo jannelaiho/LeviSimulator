@@ -280,9 +280,9 @@ ok(!M.validHusky("done", M.validQuest("done", M.HUSKY_QID, [898_974_459, 1]).dat
   const held = (secs) => {
     seen.c.time = seen.c.h.start + secs * 0.5;
     seen.glue.update(seen.c.time, 0, 0);
-    const out = [];
-    seen.glue.holdTraffic(out);
-    return out.length;
+    const traffic = { herd: [], gates: [] };
+    seen.glue.holdTraffic(traffic);
+    return traffic.herd.length + traffic.gates.length;
   };
   ok(held(5) === 0 && held(19) > 4, "traffic waits for a team that turns, not for one that runs along the road");
   seen.view.group.visible = false;

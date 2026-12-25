@@ -200,7 +200,7 @@ export class Pad {
   /** A quick flick from side to side rests in the middle until the game has read it: a trick in the air starts only once the stick was let go. */
   private throughCentre(axis: 0 | 1, now: number): number {
     const { sampled } = this.g.controls;
-    if (this.pushedTo[axis] * now < 0) this.crossedAt[axis] = sampled;
+    if (this.pushedTo[axis] && this.pushedTo[axis] * now <= 0) this.crossedAt[axis] = sampled;
     this.pushedTo[axis] = now;
     return this.crossedAt[axis] === sampled ? 0 : now;
   }

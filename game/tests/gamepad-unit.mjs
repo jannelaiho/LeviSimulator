@@ -200,6 +200,14 @@ ok(controls.stick === null, "and stays so until a step of the game has read it, 
 controls.sampled++;
 frame([], [-1, -1, 0, 0]);
 ok(controls.stick.x < 0 && controls.stick.y > 0, "and then goes the other way", controls.stick);
+controls.sampled++;
+frame([], [1, 0, 0, 0]);
+controls.sampled++;
+frame([], [1, 0, 0, 0]);
+frame([], [0.05, 0, 0, 0]);
+frame([], [-1, 0, 0, 0]);
+ok(controls.stick === null, "a flick seen halfway is not lost either", controls.stick);
+controls.sampled++;
 mode = "mount";
 frame([], [0, -1, 0, 0], { [BTN.r2]: 1 });
 frame([], [0, 1, 0, 0], { [BTN.r2]: 1 });

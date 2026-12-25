@@ -20,7 +20,8 @@ const me = readCase("me");
 ok(me.cam === null && me.fov === 20 && me.cell === CELL, "a case without cam follows a person");
 
 const fixed = readCase("road@cam=10,220,20&look=10,210,0");
-ok(fixed.cam.join() === "10,220,20" && fixed.look.join() === "10,210,0", "cam and look are read");
+ok(fixed.cam.at.join() === "10,220,20" && fixed.look.at.join() === "10,210,0", "cam and look are read");
+ok(!fixed.cam.overGround && !fixed.look.overGround, "a plain y is a height in the world");
 ok(fixed.fov === 45 && fixed.cell.width > CELL.width, "a fixed camera sees wider");
 const [place] = fixed.places;
 ok(place.x === 10 && place.z === 26 && place.yaw === 0, "the player stands behind the camera, facing its way");
@@ -33,6 +34,20 @@ ok(refusal("road@cam=1,2").includes("x,y,z"), "a short point is refused");
 ok(refusal("road@cam=1,2,3&look=1,2,3").includes("same place"), "a camera that looks at itself is refused");
 ok(refusal("road@angle=90").includes("angle"), "angle is refused with a fixed camera");
 ok(refusal("villager@cam=1,2,3&look=4,5,6").includes("who=villager"), "a villager case is refused with a fixed camera");
+
+const over = readCase("road@cam=10,+3,20&look=10,+0,0");
+ok(over.cam.overGround && over.look.overGround && over.cam.at.join() === "10,3,20" && over.look.at[1] === 0, "a y with + is above the ground");
+ok(refusal("road@cam=1,+3,2&look=1,3,2") === "", "the same number above the ground and above the sea are two places");
+ok(refusal("road@cam=1,+3,2&look=1,+3,2").includes("same place"), "a camera that looks at itself above the ground is refused");
+
+const steps = (script) => [...script].map(([at, codes]) => `${at}:${codes.join("+")}`).join();
+ok(me.before.size === 0, "nothing is pressed before the film unless asked");
+ok(steps(readCase("me@before=E,60:W,520:").before) === "0:KeyE,4:,60:KeyW,520:", "a key without a step is tapped, then the steps follow");
+ok(steps(readCase("me@before=0:W+Shift,60:").before) === "0:KeyW+ShiftLeft,60:", "before is written as keys are");
+ok(steps(readCase("road@before=E").before) === "0:KeyE,4:", "a lone tap lasts until the key is let go");
+ok(refusal("me@before=E,3:W").includes("after step 4"), "a step inside the tap is refused");
+ok(refusal("me@before=60:W,E").includes("before="), "a key without a step comes first");
+ok(refusal("villager@before=E").includes("who=villager"), "a villager case takes no keys before the film");
 
 const refused = (answer) => {
   try {

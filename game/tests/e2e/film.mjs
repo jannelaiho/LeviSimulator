@@ -58,6 +58,18 @@ async function hold(page, held, wanted) {
   return wanted;
 }
 
+async function play(page, script, held, stops = [], each = undefined) {
+  const last = stops.at(-1) ?? Math.max(0, ...script.keys());
+  let at = 0;
+  for (const next of [...new Set([...script.keys(), ...stops])].filter((n) => n <= last).sort((a, b) => a - b)) {
+    if (next > at) await run(page, next - at);
+    at = next;
+    if (stops.includes(at)) await each(at);
+    if (script.has(at)) held = await hold(page, held, script.get(at));
+  }
+  return held;
+}
+
 async function setUp(page, ask) {
   if (!ask.do) return;
   checkSetup(await page.evaluate((code) => window.__seed.during(new Function("L", `return (${code});`)(window.__levi)), ask.do));
@@ -69,16 +81,22 @@ async function findPlace(page, ask) {
   for (const place of ask.places) {
     await page.evaluate((p) => window.__film.go(p), place);
     await run(page, SETTLE_FRAMES);
+    let held = [];
     // a fixed camera counts its frames from `do`, so that a happening forced there is filmed from its start
     if (!ask.cam) {
       await setUp(page, ask);
       if (ask.do) await run(page, SETTLE_FRAMES);
+      held = await play(page, ask.before, held);
     }
     const hides = await page.evaluate((a) => window.__film.pick(a), ask);
     if (!hides) {
-      if (ask.cam) await setUp(page, ask);
-      return;
+      if (ask.cam) {
+        await setUp(page, ask);
+        held = await play(page, ask.before, held);
+      }
+      return held;
     }
+    await hold(page, held, []);
     why.push(`${place.x},${place.z}: ${hides}`);
   }
   const hint = ask.cam ? "" : ". Try another place, angle or time, or clear=0";
@@ -89,18 +107,10 @@ async function shoot(page, ask) {
   await page.evaluate(() => window.__seed.reseed());
   await setClock(page, ask.time);
   await page.setViewportSize({ width: ask.cell.width * 2, height: ask.cell.height * 2 });
-  await findPlace(page, ask);
-  let held = [];
-  let at = 0;
-  const last = ask.from + ask.every * (ask.frames - 1);
+  let held = await findPlace(page, ask);
   const shots = Array.from({ length: ask.frames }, (_, i) => ask.from + ask.every * i);
   try {
-    for (const next of [...new Set([...ask.keys.keys(), ...shots])].filter((n) => n <= last).sort((a, b) => a - b)) {
-      if (next > at) await run(page, next - at);
-      at = next;
-      if (shots.includes(at)) await page.evaluate((s) => window.__film.draw(s), at / 60);
-      if (ask.keys.has(at)) held = await hold(page, held, ask.keys.get(at));
-    }
+    held = await play(page, ask.keys, held, shots, (at) => page.evaluate((s) => window.__film.draw(s), at / 60));
     return await page.evaluate(() => window.__film.strip());
   } finally {
     await hold(page, held, []);
@@ -131,8 +141,8 @@ async function film(side, style, dir) {
       } catch (e) {
         fail({ case: ask.spec, style, dir, error: e.message.split("\n")[0] });
       }
-      // a setup leaves its mark, such as skis on the feet
-      if (ask.do) await finish();
+      // a setup or keys before the film leave their mark, such as skis on the feet or a contest entered
+      if (ask.do || ask.before.size) await finish();
     }
     if (page) await finish();
   } finally {

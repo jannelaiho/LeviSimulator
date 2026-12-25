@@ -25,6 +25,8 @@ export interface BeatenNews {
   list: () => readonly Beaten[];
   line: (b: Beaten) => BeatenLine;
   told: () => void;
+  /** the phone still has the whole list to show */
+  onPhone: () => boolean;
 }
 
 const ASK_AGAIN_S = 30;
@@ -207,7 +209,7 @@ export default defineFeature("beaten", {
       if (news && !today.due() && !inAirport(f.state) && !ctx.ui.overlayOpen()) tellPhone();
     });
 
-    const handle: BeatenNews = { list, line, told };
+    const handle: BeatenNews = { list, line, told, onPhone: () => onPhone };
     ctx.debug("beaten", handle);
     return handle;
   },

@@ -229,7 +229,10 @@ const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [
   );
   const lines = t.scores.awayNews();
   ok(lines.length === 3 && lines[0].text === "P2 beat you on Piste 7.3: 1:10.0, yours 1:20.0.", `the phone has them all (${lines[0]?.text})`);
-  ok(lines[1].board === "ski.speed" && same(t.scores.awayNews(), []), "once");
+  ok(
+    lines[1].board === "ski.speed" && same(t.scores.awayNews(), []) && !t.news.onPhone() && t.news.list().length === 3,
+    "once, and the card can still be opened",
+  );
   t.char = "c2";
   await t.play(1);
   ok(t.asked.at(-1) === "/beaten c2", "another character is asked for too");
@@ -275,8 +278,12 @@ const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [
   t.scores.onPlaced("ski.speed", "c1");
   await t.play(5);
   ok(t.asked.length === 1, "a better result does not ask at once");
+  const saves = t.touched.length;
   await t.play(7);
-  ok(t.asked.length === 2 && same(t.chars.c1.ahead["ski.speed"], { v: 90, by: [] }), "but soon, so that whoever was passed is news again when they come back");
+  ok(
+    t.asked.length === 2 && t.touched.length > saves && same(t.chars.c1.ahead["ski.speed"], { v: 90, by: [] }),
+    "but soon, so that whoever was passed is news again when they come back",
+  );
   t.served = () => reply({ "ski.speed": { r: 2, v: 90, by: [["X", 95, 1]] } });
   const real = Date.now;
   document.hidden = true;
@@ -359,8 +366,9 @@ const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [
   const o = {
     net: { client: { isOnline: true, room: "r" }, id: { nick: "Me" }, remotes: { serverDate: () => Date.now() } },
     toast() {},
-    char: () => ({ id: "c1", name: "Me" }),
+    char: () => ({ id: played, name: "Me" }),
   };
+  let played = "c1";
   const s = new M.Scores(o);
   const c = s.store.of("c1");
   Object.assign(c.seen, seen);
@@ -370,17 +378,19 @@ const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [
   globalThis.fetch = async () => ({
     ok: true,
     status: 200,
-    json: async () => ({
-      res: [
-        { b: "ski.speed", ok: true, r: { a: 2 }, up: ["d", "a"], took: {} },
-        { b: "ski.jump", ok: true, r: { a: 2 }, up: ["d"], took: {} },
-      ],
-    }),
+    json: async () =>
+      (played = "c2") && {
+        res: [
+          { b: "ski.speed", ok: true, r: { a: 2 }, up: ["d", "a"], took: {} },
+          { b: "ski.jump", ok: true, r: { a: 2 }, up: ["d"], took: {} },
+        ],
+      },
   });
   s.report("ski.speed", 90);
   s.report("ski.jump", 20);
   c.ahead = JSON.parse(JSON.stringify(c.ahead));
   await s.flush();
+  played = "c1";
   ok(
     same(told, ["c1 ski.speed"]) && !c.ahead["ski.speed"] && c.ahead["ski.jump"],
     "an all-time best makes the game look anew at who is ahead, another result does not",
@@ -400,6 +410,7 @@ const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [
   const did = [];
   let list = [b, board];
   let here = true;
+  let phoneHas = true;
   const root = [];
   document.head = { append() {} };
   document.createElement = () => anything({ innerHTML: "", replaceChildren() {} });
@@ -409,7 +420,7 @@ const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [
     {
       own: { hud: { root: { append: (el) => root.push(el) } }, ui: { overlayOpen: () => false } },
       handles: {
-        beaten: { list: () => list, line: () => ({ nick: "P2", title: "T", value: "1", mine: "2" }), told: () => did.push("told") },
+        beaten: { list: () => list, line: () => ({ nick: "P2", title: "T", value: "1", mine: "2" }), told: () => did.push("told"), onPhone: () => phoneHas },
         ghost: { courses: [{ id: PISTE, pts: [[50, 60]] }], race: async (piste, run) => (did.push(`race ${piste} ${run}`), here) },
         guide: { isMarked: () => false, setWaypoint: (e, p) => did.push(`mark ${e.id} ${p.x} ${p.z}`), taxi() {} },
         quests: { nearestGiver: () => null, sections: [] },
@@ -427,7 +438,9 @@ const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [
   await wait();
   ok(!m.toasts.length, "which came");
   here = false;
+  phoneHas = false;
   m.handle.show(false);
+  ok(/P2 beat you/.test(card.innerHTML) && !/more on your phone/.test(card.innerHTML), "what the phone has shown already is not promised there again");
   press("taxi", b.key);
   await wait();
   ok(/ghost did not come/.test(m.toasts[0]), "a ghost that does not come is said");
@@ -446,7 +459,7 @@ const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [
     !one.toasts.length && items[0].text === "P5 beat you on Top speed on skis" && items[0].item === "ski.speed|a",
     "the phone's message opens the board at its all-time table",
   );
-  await open(() => answer).play(2);
+  await open(() => reply({ "ski.speed": answer.boards["ski.speed"], "ski.slalom": answer.boards["ski.slalom"] })).play(2);
   ok(items[1].item === undefined, "one about several opens the list");
 }
 

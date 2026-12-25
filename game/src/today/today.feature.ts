@@ -114,7 +114,7 @@ export default defineFeature("today", {
         ...news.line(b),
         spot: top ? { x: top[0], z: top[1] } : null,
         how: b.def ? keyText(onTouch(b.def.how ?? "")) : "Their ghost races you from the top.",
-        more: list.length - 1,
+        more: news.onPhone() ? list.length - 1 : 0,
       };
     }
 

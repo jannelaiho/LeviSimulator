@@ -7,7 +7,6 @@ import { TIME_SCALE } from "../sim/timeScale";
 import { Actors } from "../events/actors";
 import type { Act } from "../events/actors";
 import {
-  dogAt,
   dogAtDist,
   driveAway,
   helperPay,
@@ -148,7 +147,7 @@ export class HuskyRunGlue {
       fade = Math.min(1, (MUSHER_TOTAL_SECS - c) / MUSHER_FADE_SECS);
     }
     this.view.show(road, stop, dist, speed, drive > 0 ? 0 : 1, camX, camZ, realSecs(time), fade);
-    dogAtDist(road, stop, dist - (drive > 0 ? MUSHER_HOLD : musherGap(c)), 0, this.a);
+    dogAtDist(road, stop, dist - (drive > 0 ? MUSHER_HOLD : musherGap(c)), 0, this.a, this.view.lean);
     m.on = this.view.group.visible && fade > 0.2;
     m.x = this.a[0];
     m.z = this.a[1];
@@ -178,9 +177,9 @@ export class HuskyRunGlue {
   canCalm(px: number, pz: number): boolean {
     const h = this.live;
     if (!h || this.calmedAt >= 0 || !this.view.group.visible) return false;
-    const t = realSecs(this.o.time() - h.start);
+    const dist = runDistance(realSecs(this.o.time() - h.start), realSecs(h.end - h.start));
     for (let i = 0; i < TEAM_SIZE; i++) {
-      dogAt(this.o.road(), this.o.stop(), t, realSecs(h.end - h.start), i, this.a);
+      dogAtDist(this.o.road(), this.o.stop(), dist, i, this.a, this.view.lean);
       if (Math.hypot(this.a[0] - px, this.a[1] - pz) < CALM_R) return true;
     }
     return false;
@@ -268,7 +267,10 @@ export default defineFeature("huskyrun", {
     const net = ctx.get("net");
     const join = ctx.get("join");
     const bus = events.places.bus;
-    const view = new HuskyRunView((x, z) => ctx.world.heightAt(x, z));
+    const view = new HuskyRunView(
+      (x, z) => ctx.world.heightAt(x, z),
+      () => join.bus.coaches,
+    );
     ctx.scene.add(view.group);
     const noise = new HuskyNoise((x, z) => ctx.world.heightAt(x, z));
     const actors = new Actors();

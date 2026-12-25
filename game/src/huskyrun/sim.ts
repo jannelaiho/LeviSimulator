@@ -42,19 +42,27 @@ export function dogAt(road: Path, stop: number, t: number, len: number, i: numbe
   return dogAtDist(road, stop, runDistance(t, len), i, out);
 }
 
-export function dogAtDist(road: Path, stop: number, dist: number, i: number, out: number[]): number[] {
+const PLACE = { s: 0, dir: 1 };
+/** Where along the road the leader is after `dist` metres, and which way it runs there. */
+export function placeOf(road: Path, stop: number, dist: number): Readonly<typeof PLACE> {
   const lo = Math.max(0, stop - RUN_REACH);
   const hi = Math.min(road.total, stop + RUN_REACH);
   const span = Math.max(1, hi - lo);
-  const row = Math.floor(i / 2);
-  const d = Math.max(0, dist - row * ROW_GAP) + (stop - lo);
+  const d = dist + (stop - lo);
   const m = ((d % (2 * span)) + 2 * span) % (2 * span);
   const fwd = m < span;
-  road.at(lo + (fwd ? m : 2 * span - m), out);
-  const dir = fwd ? 1 : -1;
+  PLACE.s = lo + (fwd ? m : 2 * span - m);
+  PLACE.dir = fwd ? 1 : -1;
+  return PLACE;
+}
+
+/** `lean` is how far the whole team runs to the right of the middle of the road, seen along the road. */
+export function dogAtDist(road: Path, stop: number, dist: number, i: number, out: number[], lean = 0): number[] {
+  const { s, dir } = placeOf(road, stop, Math.max(0, dist - Math.floor(i / 2) * ROW_GAP));
+  road.at(s, out);
   out[2] *= dir;
   out[3] *= dir;
-  const side = (i % 2 ? 1 : -1) * ROW_SIDE;
+  const side = (i % 2 ? 1 : -1) * ROW_SIDE + lean * dir;
   out[0] += -out[3] * side;
   out[1] += out[2] * side;
   return out;

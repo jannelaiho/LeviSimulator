@@ -774,7 +774,7 @@ const PROPS: Record<string, PropFn> = {
     b.as(PLAIN, () => {
       for (const x of [-1, 1]) for (const z of [-0.3, 0.32]) b.cyl(x * (w / 2 - 0.12), 0, z, 0.03, 0.1, "#2c2019", 6);
     });
-    b.box(0, 0.09, 0.02, inside, 0.23, 0.74, shade(cloth, 0.7));
+    b.box(0, 0.09, 0.02, inside, 0.16, 0.74, shade(cloth, 0.7));
     b.box(0, 0.09, 0.34, inside, 0.7, 0.12, shade(cloth, 0.8));
     for (const s of [-1, 1]) {
       const x = s * (w / 2 - 0.09);
@@ -784,12 +784,12 @@ const PROPS: Record<string, PropFn> = {
     for (let i = 0; i < n; i++) {
       const x = -inside / 2 + (i + 0.5) * each;
       const half = each / 2 - 0.015;
-      b.box(x, 0.325, -0.05, half * 2, 0.2, 0.5, cloth);
-      b.rod([x - half, 0.425, -0.31], [x + half, 0.425, -0.31], 0.1, cloth, 10);
-      b.box(x, 0.525, 0.22, half * 2, 0.3, 0.13, shade(cloth, 1.12), "solid", 0.12);
+      b.box(x, 0.255, -0.05, half * 2, 0.2, 0.5, cloth);
+      b.rod([x - half, 0.355, -0.31], [x + half, 0.355, -0.31], 0.1, cloth, 10);
+      b.box(x, 0.455, 0.22, half * 2, 0.37, 0.13, shade(cloth, 1.12), "solid", 0.12);
       b.rod([x - half, 0.83, 0.25], [x + half, 0.83, 0.25], 0.068, shade(cloth, 1.12), 8);
     }
-    b.box(-w / 2 + 0.42, 0.53, 0.06, 0.35, 0.33, 0.1, c.r.pick(["#e8c27a", "#c83a3a", "#f0f0f0"]), "solid", 0.3);
+    b.box(-w / 2 + 0.42, 0.46, 0.06, 0.35, 0.33, 0.1, c.r.pick(["#e8c27a", "#c83a3a", "#f0f0f0"]), "solid", 0.3);
     b.pop();
   }),
   stall(c, p) {
@@ -828,7 +828,7 @@ const PROPS: Record<string, PropFn> = {
     b.box(p.x, 0, p.z - 0.8, w - 0.4, 0.9, 0.65, "#b8bcc0");
     b.box(p.x, 0.9, p.z - 0.8, w - 0.4, 0.04, 0.7, "#d8dcdf");
     for (let i = 0; i < 3; i++) b.cyl(p.x - 1 + i * 0.9, 0.94, p.z - 0.8, 0.16, 0.14, "#555", 10);
-    b.box(p.x, 1.8, p.z - 0.85, w - 0.4, 0.5, 0.6, "#c8ccd0");
+    b.box(p.x, 1.95, p.z - 0.85, w - 0.4, 0.35, 0.6, "#c8ccd0");
     b.box(p.x, 1.5, p.z - 1.1, w - 0.6, 0.04, 0.2, "#8a8e92");
   },
   menuBoard(c, p) {
@@ -1429,8 +1429,8 @@ const VENUE_PROPS: Record<string, PropFn> = {
     b.box(0, 0.72, 0, w - 0.1, 0.05, 0.7, shade(wood, 1.15));
     b.box(0, 0, 0, 0.12, 0.72, 0.12, shade(wood, 0.6));
     for (const s of [-1, 1]) {
-      b.box(0, 0, s * 0.62, w, 0.4, 0.45, shade(wood, 0.85));
-      b.box(0, 0.4, s * 0.62, w - 0.06, 0.06, 0.42, cush);
+      b.box(0, 0, s * 0.62, w, 0.35, 0.45, shade(wood, 0.85));
+      b.box(0, 0.35, s * 0.62, w - 0.06, 0.06, 0.42, cush);
       b.box(0, 0, s * 0.93, w, 1.25, 0.1, wood);
       b.box(0, 1.25, s * 0.93, w + 0.04, 0.05, 0.14, shade(wood, 0.7));
     }
@@ -1708,12 +1708,15 @@ export function buildInterior(plan: InteriorLayout): BuiltInterior {
     for (const s of [-1, 1]) c.b.box(cx + s * w * 0.25, top + 0.2 + w * 0.12, (z0 + z1) / 2, w * 0.58, 0.18, d + 0.3, "#f4f8ff", "solid", 0, 0, -s * 0.45);
   }
   contactShade(c);
+  const thingsFrom = c.b.solidSoFar;
   for (const p of lay.props) {
     const fn =
       PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t] ?? MEET_PROPS[p.t] ?? AIRPORT_PROPS[p.t] ?? HUT_PROPS[p.t] ?? KEEPSAKES[p.t];
     if (fn) fn(c, p);
   }
-  root.add(c.b.build(mats()));
+  const still = c.b.build(mats());
+  root.add(still);
+  const solid = (still.getObjectByName("interior-solid") as THREE.Mesh | undefined)?.geometry ?? null;
   const doors = swingDoors(c);
 
   const lights = lamps(root, lay.lights);
@@ -1721,6 +1724,8 @@ export function buildInterior(plan: InteriorLayout): BuiltInterior {
   root.add(hemi);
   return {
     root,
+    solid,
+    thingsFrom,
     background: lay.background,
     anims: c.anims,
     doors,

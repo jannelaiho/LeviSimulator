@@ -36,7 +36,7 @@ const TIME_SCALE = 0.5;
 const WALKS = 24;
 const DT = 1 / 30;
 const road = { id: "r1", kind: "main", width: 7.5, points: Array.from({ length: 41 }, (_, i) => [0, -i * 20]) };
-const world = { features: { roads: [road], lifts: [], pistes: [], venues: [], buildings: [] }, heightAt: () => 0, isOnRoad: () => true };
+const world = { features: { roads: [road], lifts: [], pistes: [], venues: [], buildings: [] }, heightAt: () => 0, isOnRoad: () => true, collide: () => false };
 const places = { bus: { path: new M.Path(road.points), stop: 300, wid: [] } };
 const h = { id: "h", kind: "herd", start: 720, end: 765 };
 
@@ -292,7 +292,7 @@ const scene = () => {
 
 {
   const long = { ...road, points: Array.from({ length: 101 }, (_, i) => [0, -i * 20]) };
-  const land = (herdAt) => {
+  const land = (herdAt, coachAt = () => []) => {
     const traffic = new M.Vehicles({ ...world, features: { ...world.features, roads: [long] } }, 1);
     let t = 1_765_000_000;
     traffic.clock = () => t;
@@ -317,12 +317,18 @@ const scene = () => {
     const out = [0, 0, 0, 0];
     traffic.fleet.landing(sl, 400, out);
     traffic.herd.push(...herdAt(out));
+    traffic.props.push(...coachAt(out));
     // 400 m behind its timetable
     sl.s = traffic.fleet.due(sl, t) - 400;
     traffic.update(c);
     return Math.hypot(sl.x - out[0], sl.z - out[1]) < 3;
   };
   ok(!land((o) => [o[0], o[1] + 5]) && land(() => [5000, 5000]), "a car that is late does not jump to where the herd is");
+  const coach = (dz) => (o) => [{ active: true, x: o[0], z: o[1] + dz, yaw: 0, v: 0, box: [1.28, 6.5, 6.1] }];
+  ok(!land(() => [5000, 5000], coach(4)) && land(() => [5000, 5000], coach(200)), "nor into a bus that stands at its stop");
+  const parked = { active: true, x: 0, z: 0, yaw: 0, v: 0, box: [1.28, 6.5, 6.1] };
+  const inside = (x, z) => M.Vehicles.prototype.inCoach.call({ props: [parked] }, { type: 0, style: 0, x, z, yaw: 0 });
+  ok(inside(0.5, 7) && !inside(3, 0) && !inside(0, 9.5), "a car on which a bus has been put is found, one beside or behind it is not");
 }
 
 process.exit(bad ? 1 : 0);

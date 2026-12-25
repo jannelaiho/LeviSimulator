@@ -41,6 +41,15 @@ const PALETTES: Record<string, string[]> = {
   warm: ["#ffb040", "#ff6a2a", "#ffd27a", "#ff3a2a"],
 };
 
+const DOOR_H = 2.15;
+/** The doorways in a wall of the room, as stretches along it: `at` is where the wall is across it. */
+function doorwaysIn(c: Ctx, along: "x" | "z", at: number): { from: number; to: number }[] {
+  const across = along === "x" ? "z" : "x";
+  return c.lay.openings
+    .filter((o) => o.walk && o.axis === along && Math.abs(o[across] - at) < 0.2)
+    .map((o) => ({ from: o[along] - o.w / 2, to: o[along] + o.w / 2 }));
+}
+
 export const CLUB_PROPS: Record<string, PropFn> = {
   discoFloor(c, p) {
     const w = Math.round(p.w ?? 8),
@@ -301,19 +310,23 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       [-D / 2, 1],
       [D / 2, -1],
     ] as const) {
+      const doors = doorwaysIn(c, "x", z);
       b.box(0, y, z + sgn * 0.04, W - 0.2, 0.05, 0.05, ca, "glow");
       b.box(0, y + 0.22, z + sgn * 0.04, W - 0.2, 0.05, 0.05, cb, "glow");
       for (let x = -W / 2; x < W / 2 - 0.01; x += 0.3)
-        b.box(x + 0.15, 0, z + sgn * 0.0185, 0.3, 0.5, 0.02, Math.round((x + W / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
+        if (!doors.some((d) => x + 0.3 > d.from && x < d.to))
+          b.box(x + 0.15, 0, z + sgn * 0.0185, 0.3, 0.5, 0.02, Math.round((x + W / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
     }
     for (const [x, sgn] of [
       [-W / 2, 1],
       [W / 2, -1],
     ] as const) {
+      const doors = doorwaysIn(c, "z", x);
       b.box(x + sgn * 0.04, y, 0, 0.05, 0.05, D - 0.2, ca, "glow");
       b.box(x + sgn * 0.04, y + 0.22, 0, 0.05, 0.05, D - 0.2, cb, "glow");
       for (let z = -D / 2; z < D / 2 - 0.01; z += 0.3)
-        b.box(x + sgn * 0.0185, 0, z + 0.15, 0.02, 0.5, 0.3, Math.round((z + D / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
+        if (!doors.some((d) => z + 0.3 > d.from && z < d.to))
+          b.box(x + sgn * 0.0185, 0, z + 0.15, 0.02, 0.5, 0.3, Math.round((z + D / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
     }
   },
   pigNeon(c, p) {
@@ -367,8 +380,8 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       const a = PI * 0.55 + (i / 8) * PI * 0.9;
       const x = cx + Math.cos(a) * 1.05,
         z = cz + Math.sin(a) * 1.05;
-      b.boxC(x, 0.22, z, 0.5, 0.44, 0.42, shade(col, 0.8), "solid", 0, -a);
-      b.boxC(x + Math.cos(a) * 0.22, 0.75, z + Math.sin(a) * 0.22, 0.4, 1.0, 0.16, col, "solid", 0, -a);
+      b.boxC(x, 0.2, z, 0.5, 0.4, 0.42, shade(col, 0.8), "solid", 0, -a);
+      b.boxC(x + Math.cos(a) * 0.28, 0.75, z + Math.sin(a) * 0.28, 0.4, 1.0, 0.16, col, "solid", 0, -a);
     }
     b.cyl(cx, 0, cz, 0.08, 0.72, "#c0c0c8", 8);
     b.cyl(cx, 0.72, cz, 0.55, 0.05, "#f2f2f2", 18);
@@ -408,12 +421,23 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     const seam = "#2a2a2c",
       hole = "#1c1c1e";
     const wall = (along: "x" | "z", at: number, sgn: number, len: number) => {
-      for (let s = -len / 2 + 2.4; s < len / 2; s += 2.4)
-        along === "x" ? b.box(s, 0, at + sgn * 0.015, 0.03, H, 0.02, seam) : b.box(at + sgn * 0.015, 0, s, 0.02, H, 0.03, seam);
+      const doors = doorwaysIn(c, along, at);
+      const open = (s: number, y: number) => y < DOOR_H && doors.some((d) => s > d.from && s < d.to);
+      for (let s = -len / 2 + 2.4; s < len / 2; s += 2.4) {
+        const y = open(s, 0) ? DOOR_H : 0;
+        along === "x" ? b.box(s, y, at + sgn * 0.015, 0.03, H - y, 0.02, seam) : b.box(at + sgn * 0.015, y, s, 0.02, H - y, 0.03, seam);
+      }
       for (let y = 1.2; y < H; y += 1.2) {
-        along === "x" ? b.box(0, y, at + sgn * 0.015, len, 0.025, 0.02, seam) : b.box(at + sgn * 0.015, y, 0, 0.02, 0.025, len, seam);
+        let from = -len / 2;
+        for (const to of [...(y < DOOR_H ? doors : []), { from: len / 2, to: len / 2 }].sort((p, q) => p.from - q.from)) {
+          const mid = (from + to.from) / 2,
+            long = to.from - from;
+          if (long > 0) along === "x" ? b.box(mid, y, at + sgn * 0.015, long, 0.025, 0.02, seam) : b.box(at + sgn * 0.015, y, mid, 0.02, 0.025, long, seam);
+          from = to.to;
+        }
         for (let s = -len / 2 + 0.6; s < len / 2; s += 1.2)
-          along === "x" ? b.box(s, y - 0.6, at + sgn * 0.02, 0.05, 0.05, 0.02, hole) : b.box(at + sgn * 0.02, y - 0.6, s, 0.02, 0.05, 0.05, hole);
+          if (!open(s, y - 0.6))
+            along === "x" ? b.box(s, y - 0.6, at + sgn * 0.02, 0.05, 0.05, 0.02, hole) : b.box(at + sgn * 0.02, y - 0.6, s, 0.02, 0.05, 0.05, hole);
       }
     };
     wall("x", -D / 2, 1, W);
@@ -809,9 +833,9 @@ export const CLUB_PROPS: Record<string, PropFn> = {
         b.box(x1 - 0.14, y, z + bw / 2, 0.24, bh - 0.02, bw, "#bfe6ff", "glass");
       }
     }
-    b.box(x0 + 0.5, 0, z0 + 0.9, 0.5, 0.9, 0.5, "#cfeeff", "glass");
-    b.box(x0 + 0.5, 0.9, z0 + 0.9, 0.35, 0.55, 0.35, "#cfeeff", "glass", 0, 0.4);
-    b.box(x0 + 0.5, 0.2, z0 + 0.9, 0.16, 1.1, 0.16, "#6ad8ff", "glow");
+    b.box(x0 + 0.4, 0, z1 - 0.55, 0.5, 0.9, 0.5, "#cfeeff", "glass");
+    b.box(x0 + 0.4, 0.9, z1 - 0.55, 0.35, 0.55, 0.35, "#cfeeff", "glass", 0, 0.4);
+    b.box(x0 + 0.4, 0.2, z1 - 0.55, 0.16, 1.1, 0.16, "#6ad8ff", "glow");
     b.box(p.x, 0.003, p.z, w - 0.6, 0.004, d - 0.6, "#e8f4ff");
   },
   iceCounter(c, p) {

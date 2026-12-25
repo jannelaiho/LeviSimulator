@@ -76,6 +76,21 @@ export interface Body {
  */
 export type AllFields<T> = T & Record<keyof T, unknown>;
 
+/**
+ * Gives every number of a new object the kind that holds decimals, but for those in `whole`. A field that begins at 0 is taken
+ * for a whole number, and the first decimal in it makes a new kind of object of the whole crowd: code that has read more than
+ * four of them makes a new object of each number it reads from then on.
+ */
+export function withDecimals<T extends object>(o: T, whole: readonly (keyof T)[]): T {
+  for (const key of Object.keys(o) as (keyof T)[]) {
+    const v: unknown = o[key];
+    if (typeof v !== "number" || whole.includes(key)) continue;
+    Object.assign(o, { [key]: 0.5 });
+    Object.assign(o, { [key]: v });
+  }
+  return o;
+}
+
 export interface BodyReact {
   strike(dmg: number, fx: number, fz: number, weapon: boolean): void;
   launch(vx: number, vy: number, vz: number): boolean;

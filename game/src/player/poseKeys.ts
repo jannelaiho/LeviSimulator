@@ -45,5 +45,4 @@ export const NUM_KEYS = [
 ] as const;
 /** Where a foot is in its step starts over at every landing, so it goes over as it is and is never eased. */
 export const STEP_KEYS = ["swingL", "swingR", "plantL", "plantR"] as const;
-export const REST_KEYS = ["rest", "restArms"] as const;
 export const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;

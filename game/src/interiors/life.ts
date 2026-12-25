@@ -3,6 +3,7 @@ import { wx } from "../weather/state";
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, NUMERIC_POSE_KEYS, type BlendPose, type Look, type Pose } from "../npc/rig";
 import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "../npc/skeleton";
+import { mixPose } from "../npc/mixPose";
 import { STEP_KEYS } from "../player/poseKeys";
 import { benchLegs, SEAT_FRONT, SEAT_HIP } from "../player/sit";
 import { SEAT_H_MAX } from "../world/seats";
@@ -1232,12 +1233,13 @@ export class InteriorLife {
     const cur = this.pPose;
     const curPose = cur as BlendPose,
       targetPose = tgt as BlendPose;
-    for (const k of NUMERIC_POSE_KEYS) {
-      const v = targetPose[k];
-      const current = curPose[k];
-      // held = which thing is in the hand (a code, not a quantity): never blended
-      if (typeof v === "number" && typeof current === "number" && k !== "held") curPose[k] = snap ? v : current + (v - current) * POSE_EASE;
-    }
+    if (!snap) mixPose(cur, tgt, POSE_EASE);
+    else
+      for (const k of NUMERIC_POSE_KEYS) {
+        const v = targetPose[k];
+        if (v !== undefined) curPose[k] = v;
+      }
+    // which thing is in the hand (a code, not a quantity): never blended
     curPose.held = targetPose.held;
     cur.poles = tgt.poles;
     cur.board = tgt.board;

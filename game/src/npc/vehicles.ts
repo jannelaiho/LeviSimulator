@@ -29,7 +29,7 @@ import { pointInPolygon } from "../world/util";
 import { carRidePose, sledRidePose, SLED_ANCHOR } from "../player/ridePose";
 import { boxPush, PUSH_REACH_M } from "./boxPush";
 import type { CarFoot, CarSpot } from "./steerClear";
-import { type AllFields, lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
+import { type AllFields, withDecimals, lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { copyCursor, RoadNet, type Cursor } from "./roads";
@@ -169,10 +169,39 @@ export interface PropVehicle {
   box: [number, number, number];
   /** A stretch of the other lane it needs to get past something: oncoming cars wait before it. */
   passing?: Pick<PropVehicle, "x" | "z" | "yaw" | "box"> | null;
+  /** A bus that is about to stop, though it still rolls. */
+  willStop?: boolean;
   /** Where the vehicle is that a bus stands nose to nose with, and for how many seconds: that one backs off. */
   readonly heldBy?: { x: number; z: number; for: number };
   /** Puts `out` where it will be that many metres on: cars let it cross their way. */
   readonly wayAt?: (metres: number, out: { x: number; z: number; yaw: number }) => void;
+}
+/** Every vehicle that is not one of the traffic is made here, so that all are the same kind of object to the browser: see `AllFields`. */
+export function propVehicle(type: number, color: THREE.Color, box: [number, number, number], own: Partial<PropVehicle> = {}): PropVehicle {
+  const prop: Required<{ [K in keyof PropVehicle]: unknown }> & PropVehicle = {
+    active: false,
+    type,
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    pitch: 0,
+    v: 0,
+    r: 2.5,
+    color,
+    box,
+    honkT: 0,
+    fixed: true,
+    braking: false,
+    hazard: false,
+    motion: undefined,
+    passing: undefined,
+    heldBy: undefined,
+    wayAt: undefined,
+    willStop: undefined,
+    ...own,
+  };
+  return withDecimals(prop, ["type"]);
 }
 const lampState = new THREE.Color();
 /** What the lamp material reads from an instance's colour: brake lamps, left and right blinker. */
@@ -507,6 +536,9 @@ const PASS_M = 0.65;
 const BODY_M = 0.3;
 const LONG_PASS_M = 0.95;
 const LONG_NOSE_M = 5;
+/** No vehicle further off than this is any reason to step aside. */
+const REACH_FAR_M = 56;
+const tooFarToReach = (v: { x: number; z: number }, px: number, pz: number): boolean => Math.abs(v.x - px) > REACH_FAR_M || Math.abs(v.z - pz) > REACH_FAR_M;
 /** How far out from the middle of their road, `room` at most, a walker steps for a car: 0 when that would put them in its way. */
 function sideReach(
   v: { x: number; z: number; yaw: number; v: number },
@@ -524,7 +556,6 @@ function sideReach(
 ): number {
   const ax = v.x - px,
     az = v.z - pz;
-  if (Math.abs(ax) > 56 || Math.abs(az) > 56) return 0;
   const long = foot[1] > LONG_NOSE_M;
   const pass = long ? LONG_PASS_M : PASS_M;
   const along = ax * dx + az * dz;
@@ -623,6 +654,8 @@ export class Vehicles {
   private runs: RunLine[] = [];
   private beacons: THREE.InstancedMesh;
   private readonly wheels: THREE.InstancedMesh[] = [];
+  private readonly rowCount = new Int32Array(NROWS);
+  private readonly all: Vehicle[] = [];
   private readonly wheelCount = RIMS.map(() => 0);
   private readonly driverPose = newPose();
   private extras: { t: VType; m: THREE.Matrix4; color: THREE.Color; prop?: PropVehicle }[] = [];
@@ -737,69 +770,72 @@ export class Vehicles {
 
   private blankV(): Vehicle {
     const own: Cursor = { r: 0, i: 0, dir: 1, t: 0 };
-    return {
-      active: false,
-      x: 0,
-      y: 0,
-      z: 0,
-      r: 1.6,
-      h: 1.8,
-      role: "driver",
-      type: 0,
-      cur: own,
-      v: 0,
-      vmax: 10,
-      yaw: 0,
-      pitch: 0,
-      color: PAINTS[0],
-      look: null,
-      honkT: 0,
-      stopT: 0,
-      run: 0,
-      s: 0,
-      slot: -1,
-      own,
-      turns: new Rng(1),
-      queueT: 0,
-      threadT: 0,
-      trail: new Trail(),
-      backed: 0,
-      letByT: 0,
-      askedT: 0,
-      restT: 0,
-      stoodT: 0,
-      crossM: Infinity,
-      crossBy: -1,
-      roomM: 40,
-      pastT: 0,
-      by: -1,
-      passedBy: null,
-      style: undefined,
-      empty: false,
-      wreck: null,
-      motion: undefined,
-      braking: false,
-      blink: 0,
-      cornerM: 0,
-      cornerV: undefined,
-      lookT: 0,
-      aside: 0,
-      asideTo: 0,
-      clearT: 0,
-      fight: undefined,
-      friends: undefined,
-      drunk: undefined,
-      gait: undefined,
-      gaitUnit: undefined,
-      noTalk: undefined,
-      onTalk: undefined,
-      holdTalk: undefined,
-      react: undefined,
-      adopt: undefined,
-      fixed: undefined,
-      box: undefined,
-      kind: undefined,
-    } satisfies AllFields<Vehicle>;
+    return withDecimals(
+      {
+        active: false,
+        x: 0,
+        y: 0,
+        z: 0,
+        r: 1.6,
+        h: 1.8,
+        role: "driver",
+        type: 0,
+        cur: own,
+        v: 0,
+        vmax: 10,
+        yaw: 0,
+        pitch: 0,
+        color: PAINTS[0],
+        look: null,
+        honkT: 0,
+        stopT: 0,
+        run: 0,
+        s: 0,
+        slot: -1,
+        own,
+        turns: new Rng(1),
+        queueT: 0,
+        threadT: 0,
+        trail: new Trail(),
+        backed: 0,
+        letByT: 0,
+        askedT: 0,
+        restT: 0,
+        stoodT: 0,
+        crossM: Infinity,
+        crossBy: -1,
+        roomM: 40,
+        pastT: 0,
+        by: -1,
+        passedBy: null,
+        style: undefined,
+        empty: false,
+        wreck: null,
+        motion: undefined,
+        braking: false,
+        blink: 0,
+        cornerM: 0,
+        cornerV: undefined,
+        lookT: 0,
+        aside: 0,
+        asideTo: 0,
+        clearT: 0,
+        fight: undefined,
+        friends: undefined,
+        drunk: undefined,
+        gait: undefined,
+        gaitUnit: undefined,
+        noTalk: undefined,
+        onTalk: undefined,
+        holdTalk: undefined,
+        react: undefined,
+        adopt: undefined,
+        fixed: undefined,
+        box: undefined,
+        kind: undefined,
+      } satisfies AllFields<Vehicle>,
+      ["type", "run", "slot", "crossBy", "by", "blink"],
+    );
   }
 
   pose(spot: { x: number; z: number; yaw: number } | null): void {
@@ -1074,8 +1110,10 @@ export class Vehicles {
 
   reachPast(side: number, room: number, x: number, z: number, nx: number, nz: number, px: number, pz: number, dx: number, dz: number): number {
     let reach = 0;
-    for (const v of this.list) if (v.active && v.type !== 3) reach = Math.max(reach, sideReach(v, footOf(v), side, room, x, z, nx, nz, px, pz, dx, dz));
-    for (const v of this.props) if (v.active) reach = Math.max(reach, sideReach(v, v.box, side, room, x, z, nx, nz, px, pz, dx, dz));
+    for (const v of this.list)
+      if (v.active && v.type !== 3 && !tooFarToReach(v, px, pz)) reach = Math.max(reach, sideReach(v, footOf(v), side, room, x, z, nx, nz, px, pz, dx, dz));
+    for (const v of this.props)
+      if (v.active && !tooFarToReach(v, px, pz)) reach = Math.max(reach, sideReach(v, v.box, side, room, x, z, nx, nz, px, pz, dx, dz));
     return reach;
   }
 
@@ -1939,7 +1977,7 @@ export class Vehicles {
     this.wheelCount.fill(0);
     this.lampMat.color.copy(VMAT.light.color);
     const blinkOn = (c.time * BLINKS_PER_S) % 1 < 0.5;
-    const counts = new Array<number>(NROWS).fill(0);
+    const counts = this.rowCount.fill(0);
     let nb = 0;
     let nbc = 0;
     const flash = Math.floor(c.time * (calmMotion() ? 1 : 5)) % 2;
@@ -1957,8 +1995,13 @@ export class Vehicles {
     vehicleLighting(dark);
     this.beamMat.opacity = 0.55 * dark;
     lampGlow.on = !quality.spec.bloom && dark > 0.2;
-    const all = this.police ? [...this.list, ...this.groomers, this.police] : [...this.list, ...this.groomers];
-    if (this.posed) all.push(this.posed);
+    const { all } = this;
+    let among = 0;
+    for (const v of this.list) all[among++] = v;
+    for (const v of this.groomers) all[among++] = v;
+    if (this.police) all[among++] = this.police;
+    if (this.posed) all[among++] = this.posed;
+    all.length = among;
     for (const v of all) {
       if (!v.active) continue;
       if (lodFor(c, v.x, v.y, v.z, v.type === 5 ? 900 : 600) < 0 && dist2(v.x - c.cam.x, v.z - c.cam.z) > 40) continue;

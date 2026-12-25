@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { nightNow } from "../render/weather";
 import { hourOfDay, type SimState } from "../sim";
 import type { Body, NpcSystem } from "../npc";
-import type { PropVehicle } from "../npc/vehicles";
+import { propVehicle, type PropVehicle } from "../npc/vehicles";
 import type { Pt, World } from "../types";
 import { hash01 } from "../npc/rng";
 import type { Actor, Actors } from "./actors";
@@ -152,22 +152,7 @@ export class TourBus {
   readonly stats = { released: 0, arrived: 0, placed: 0, snaps: 0, hits: 0, honks: 0 };
 
   constructor(private o: TourBusOptions) {
-    this.prop = {
-      active: false,
-      type: 2,
-      x: 0,
-      y: 0,
-      z: 0,
-      yaw: 0,
-      pitch: 0,
-      v: 0,
-      r: 2.5,
-      color: COACH,
-      honkT: 0,
-      fixed: true,
-      box: this.box,
-      heldBy: { x: 0, z: 0, for: 0 },
-    };
+    this.prop = propVehicle(2, COACH, this.box, { heldBy: { x: 0, z: 0, for: 0 } });
     o.npcs.traffic.props.push(this.prop);
   }
 

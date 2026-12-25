@@ -19,7 +19,8 @@ export const CLOSEST = 2.5;
 
 const _eye = new THREE.Vector3();
 const _off = new THREE.Vector3();
-const OFF_EAVE_RATE = 7;
+const _pull = new THREE.Vector3();
+const OFF_EAVE_RATE = 13;
 
 const TIGHT_FREE = 1.8;
 const TIGHT_PITCH = 0.6;
@@ -121,6 +122,7 @@ export class CameraRig {
   private aside = 0;
   private readonly glideFrom = new THREE.Vector3();
   private readonly off = new THREE.Vector3();
+  private readonly offSpeed = new THREE.Vector3();
   private readonly anchor = new THREE.Vector3();
 
   constructor(private camera: THREE.PerspectiveCamera) {}
@@ -263,14 +265,22 @@ export class CameraRig {
     if (this.tipsy !== 0) this.camera.rotateZ(this.tipsy);
   }
 
-  /** Eased, because the way off a roof's edge turns round as the camera passes it. */
+  /** Eased at both ends, because the way off a roof's edge turns round as the camera passes it. */
   private easeOffEaves(clearEaves: (pos: THREE.Vector3) => void, fresh: boolean, dt: number): void {
     const at = this.camera.position;
     _off.copy(at);
     clearEaves(_off);
     _off.sub(at).multiplyScalar(1 - this.aim);
-    if (fresh) this.off.copy(_off);
-    else this.off.lerp(_off, 1 - Math.exp(-OFF_EAVE_RATE * dt));
+    if (fresh) {
+      this.off.copy(_off);
+      this.offSpeed.set(0, 0, 0);
+    } else {
+      const left = Math.exp(-OFF_EAVE_RATE * dt);
+      this.off.sub(_off);
+      _pull.copy(this.offSpeed).addScaledVector(this.off, OFF_EAVE_RATE).multiplyScalar(dt);
+      this.offSpeed.addScaledVector(_pull, -OFF_EAVE_RATE).multiplyScalar(left);
+      this.off.add(_pull).multiplyScalar(left).add(_off);
+    }
     at.add(this.off);
   }
 

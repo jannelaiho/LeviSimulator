@@ -457,23 +457,29 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     const room = wide ? this.room.sides(xs, zs, vs, tx, tz, hw) : null;
     const halfAt = (i: number) => (room ? (room.left[i] + room.right[i]) / 2 : hw);
     const offAt = (i: number, s: number) => (halfAt(i) * s + (room ? (room.right[i] - room.left[i]) / 2 : 0)) * mit[i];
-    const H = (i: number, s: number) => hf.heightAt(xs[i] - tz[i] * offAt(i, s), zs[i] + tx[i] * offAt(i, s));
-    const probes = wide
-      ? [
-          [-1, -0.5, 0],
-          [0, 0.5, 1],
-        ]
-      : [[-1, 0, 1]];
+    const spots = wide ? [-1, -0.5, 0, 0.5, 1] : [-1, 0, 1];
+    const heights = spots.map((s) => {
+      const at = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        const o = offAt(i, s);
+        at[i] = hf.heightAt(xs[i] - tz[i] * o, zs[i] + tx[i] * o);
+      }
+      return at;
+    });
     let curved = false;
-    for (let i = 0; i < n && !curved; i++) for (const [lo, mid, hi] of probes) if (Math.abs(H(i, mid) - (H(i, lo) + H(i, hi)) / 2) > 0.05) curved = true;
+    for (let c = 1; c < spots.length; c += 2) {
+      const [lo, mid, hi] = heights.slice(c - 1, c + 2);
+      for (let i = 0; i < n && !curved; i++) curved = Math.abs(mid[i] - (lo[i] + hi[i]) / 2) > 0.05;
+    }
     const joins = this.self >= 0,
       broad = joins && hw > 3;
     const bends = wide ? vs.filter((_, i) => sharp[i]) : [];
     const toEnd = (v: number) => Math.min(dead[0] ? v : Number.POSITIVE_INFINITY, dead[1] ? total - v : Number.POSITIVE_INFINITY);
     const toBend = (v: number) => bends.reduce((d, at) => Math.min(d, Math.abs(at - v)), Number.POSITIVE_INFINITY);
     if (dead[0] || dead[1] || bends.length) this.wornAt = (v) => Math.max(endShare(toEnd(v), hw), bendShare(toBend(v)));
-    const zone = (i: number) => (toEnd(vs[i]) < END_SNOW_M ? 2 : toEnd(vs[i]) < END_MARKS_M ? 1 : toBend(vs[i]) < BEND_M ? 3 : 0);
+    const zones = vs.map((v) => (toEnd(v) < END_SNOW_M ? 2 : toEnd(v) < END_MARKS_M ? 1 : toBend(v) < BEND_M ? 3 : 0));
     const across = wide ? (curved || broad ? [-1, -0.5, 0, 0.5, 1] : [-1, 0, 1]) : curved ? [-1, 0, 1] : [-1, 1];
+    const lines = across.map((s) => heights[spots.indexOf(s)]);
     const fields: number[][] = [];
     if (joins)
       for (const s of across) {
@@ -496,7 +502,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       for (let j = k + 2; j < n && vs[j] - vs[k] < 30; j++) {
         let ok = true;
         for (let m = k + 1; m < j && ok; m++) {
-          if (zone(m) !== zone(m + 1)) {
+          if (zones[m] !== zones[m + 1]) {
             ok = false;
             break;
           }
@@ -505,15 +511,15 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
             break;
           }
           const t = (vs[m] - vs[k]) / (vs[j] - vs[k]);
-          for (const s of across) {
-            const e = H(m, s) - (H(k, s) + (H(j, s) - H(k, s)) * t);
+          for (const h of lines) {
+            const e = h[m] - (h[k] + (h[j] - h[k]) * t);
             if (Math.abs(e) > 0.03) {
               ok = false;
               break;
             }
           }
-          for (const f of fields) if (!linear(f, j, m, t, 0.3)) ok = false;
-          if (room && !(linear(room.left, j, m, t, 0.05) && linear(room.right, j, m, t, 0.05))) ok = false;
+          if (ok && !fields.every((f) => linear(f, j, m, t, 0.3))) ok = false;
+          if (ok && room && !(linear(room.left, j, m, t, 0.05) && linear(room.right, j, m, t, 0.05))) ok = false;
         }
         if (!ok) break;
         best = j;

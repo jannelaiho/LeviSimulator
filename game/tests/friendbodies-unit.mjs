@@ -194,6 +194,14 @@ for (const [speed, from] of [
     if (speed >= 10) ok(p.z < Z - 1, "and slides on behind them");
   }
 {
+  const down = meet({ cur: { y: Y - 1.6 }, me: { z: Z + 4.5, mode: "crashed", vz: -20, speed: 20 } });
+  down.tick();
+  down.tick();
+  ok(down.at.x !== X, "on a steep slope a fall is led round a friend further down in good time");
+  const below = meet({ cur: { y: Y - 1.6 }, me: { z: Z + 0.6, mode: "crashed", vz: -20, speed: 20 } });
+  below.tick();
+  below.tick();
+  ok(below.at.x === X, "but not round one who stands under a ledge");
   const far = meet({ me: { x: X + 0.9, z: Z + 6, mode: "ski" } });
   far.s.player.vz = -20;
   g.crash(far.s);
@@ -265,7 +273,7 @@ for (const [what, cur] of [
 for (const [what, me] of [
   ["on a bench", { bench: { key: "b" } }],
   ["riding a lift", { mode: "lift" }],
-  ["lying after a fall", { fall: { phase: 1 } }],
+  ["lying after a fall", { mode: "crashed", fall: { phase: 1 } }],
   ["at the wheel", { mode: "drive" }],
 ]) {
   const m = meet({ cur: { mode: "drive", vehicle: "van" }, car: { kind: "van", x: X, y: Y, z: Z, yaw: 0, speed: 0 }, me: { x: X + 0.5, z: Z, ...me } });

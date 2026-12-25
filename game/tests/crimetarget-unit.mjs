@@ -4,6 +4,7 @@ import { bundleWorld } from "./helpers/world.mjs";
 installBrowserStubs();
 const M = await bundleWorld(`
 export { CrimeGlue } from "./src/player/crime.ts";
+export { BodyIndex } from "./src/npc/bodyIndex.ts";
 export { newState } from "./src/sim/state.ts";
 export { actionById } from "./src/player/actions.ts";
 `);
@@ -14,7 +15,7 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const person = (dz, more = {}) => ({ x: 0, y: 0, z: dz, yaw: 0, role: "ped", kind: "adult", ...more });
+const person = (dz, more = {}) => ({ x: 0, y: 0, z: dz, yaw: 0, r: 0.35, role: "ped", kind: "adult", ...more });
 const DOWN = { fight: { mode: "down" } };
 function look(bodies, { mode = "walk", drawn = true, robbed = [] } = {}) {
   const s = M.newState();
@@ -23,11 +24,12 @@ function look(bodies, { mode = "walk", drawn = true, robbed = [] } = {}) {
   s.crime = { ...s.crime, ground: [] };
   const glue = Object.create(M.CrimeGlue.prototype);
   Object.assign(glue, {
-    o: { npcs: { bodies, drawnNear: () => drawn } },
+    o: { npcs: { bodiesNear: (x, z, reach, out) => new M.BodyIndex().near(bodies, x, z, reach, out), drawnNear: () => drawn } },
     robbed: new Set(robbed),
     spots: { weapons: [], litter: [], busk: [] },
     net: null,
     fence: null,
+    nearBodies: [],
   });
   const t = glue.target(s);
   return t && { k: t.k, b: t.b };

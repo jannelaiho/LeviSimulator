@@ -19,7 +19,7 @@ const flagged = new Set(["--all", "--diff", "--engines"]);
 const valued = new Set(["--ignore", "--style", "--tier"]);
 const pos = a.filter((x, i) => !flagged.has(x) && !valued.has(x) && !valued.has(a[i - 1]));
 const engines = a.includes("--engines");
-const style = opt("style", "");
+const style = opt("style", "painted");
 if (pos.length !== (engines ? 1 : 2) || (a.includes("--style") && !STYLES.includes(style))) {
   console.error(
     "usage: node tests/e2e/world-hash.mjs <base url> <out.json> | <base url A> <base url B> | --diff <a.json> <b.json> | --engines <base url>  [--all] [--ignore regex] [--style painted|kunta] [--tier t]",
@@ -58,7 +58,7 @@ async function record(base, tag, engine = chromium) {
   try {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     await ctx.addInitScript((t) => localStorage.setItem("levisim.gfx", t), tier);
-    if (style) await ctx.addInitScript((s) => localStorage.setItem("levisim.gfx.style", s), style);
+    await ctx.addInitScript((s) => localStorage.setItem("levisim.gfx.style", s), style);
     await ctx.addInitScript(stopBeforeFirstFrame);
     const page = await ctx.newPage();
     page.setDefaultTimeout(180000);
@@ -66,7 +66,7 @@ async function record(base, tag, engine = chromium) {
     await page.waitForFunction(() => window.__levi?.world);
     // A style that fails to load leaves a plain world, which two builds would share and pass.
     const shown = await page.evaluate(() => document.documentElement.dataset.art);
-    if (style && shown !== style) throw new Error(`${tag}: asked for the ${style} style, the page shows ${shown ?? "a plain look"}`);
+    if (shown !== style) throw new Error(`${tag}: asked for the ${style} style, the page shows ${shown ?? "a plain look"}`);
     const result = await page.evaluate((loose) => {
       const world = window.__levi.world;
       world.buildDeferred();

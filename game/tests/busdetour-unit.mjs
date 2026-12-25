@@ -92,7 +92,7 @@ let T = 1_000_000;
 const state = { player: { x: 1e6, y: 0, z: 1e6, mode: "walk", speed: 0 }, interior: null, stats: {} };
 const rig = () => {
   const bodies = [];
-  const traffic = { props: [], solids: [], herd: [], fixed: [], carFoot: (b) => b.foot ?? null, kindFootprint: (k) => (k === "bus" ? BUS : CAR) };
+  const traffic = { props: [], solids: [], herd: [], gates: [], fixed: [], carFoot: (b) => b.foot ?? null, kindFootprint: (k) => (k === "bus" ? BUS : CAR) };
   const npcs = { traffic, bodies, bodiesNear: bodiesNear(bodies), bubbles: { say() {} }, rideDeer: { anyNear: () => false, makeWay: () => false } };
   const bus = new BusLine({ world: { features, heightAt: () => 0, isOnRoad }, npcs, net: null, getState: () => state, toast() {}, tour: null });
   bus.clock = () => T;
@@ -201,6 +201,14 @@ for (const [name, thing] of [
   ok(r.c.s < s0 - 8 && r.c.v < 0.1 && !r.c.detour.off, "it stops behind a car that has only just stopped");
   const close = s0 - r.c.s - BUS[1] - CAR[2];
   r.bodies[0].stopT = 20;
+  const shut = spot(r.bus, s0 + 5);
+  r.traffic.gates.push(shut.x, shut.z);
+  for (let t = 0; t < 30; t += DT) {
+    T += DT;
+    r.step();
+  }
+  ok(r.c.s < s0 - 8 && !r.c.detour.off, "and behind one that waits where the lane is shut for a while, however long");
+  r.traffic.gates.length = 0;
   const b = r.bodies[0];
   let hit = false,
     back = r.c.s;

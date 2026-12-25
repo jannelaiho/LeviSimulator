@@ -154,7 +154,20 @@ const scene = () => {
 }
 
 {
-  const traffic = { solids: [], fixed: [], herd: [1.25, -30, 1.25, -33.5] };
+  const S = scene();
+  S.traffic.gates.push(1.875, -260);
+  const v = S.car(-200, 1),
+    other = S.car(-300, -1);
+  for (let t = 0; t < 20; t += DT) S.step(false);
+  ok(v.v < 0.1 && v.z > -260, "a gate in its lane stops the car");
+  ok(other.z > -200, "but not the one in the other lane");
+  S.traffic.gates.length = 0;
+  for (let t = 0; t < 8; t += DT) S.step(false);
+  ok(v.v > 9, "and once it opens the car drives on");
+}
+
+{
+  const traffic = { solids: [], fixed: [], herd: [1.25, -30, 1.25, -33.5], gates: [] };
   const bus = Object.assign(Object.create(M.TourBus.prototype), {
     o: { npcs: { bodies: [], bodiesNear: bodiesNear([]), traffic } },
     around: [],
@@ -167,6 +180,9 @@ const scene = () => {
   ok(bus.freeAhead({ x: -1.475, z: -60, yaw: Math.PI }, s) === 60, "and not from the oncoming lane");
   traffic.herd.length = 0;
   ok(bus.freeAhead(coach, s) === 60, "and drives on without one");
+  traffic.gates.push(1.875, -30);
+  ok(bus.freeAhead(coach, s) < 24, "it waits where its lane is shut for a while");
+  ok(bus.freeAhead({ x: -1.475, z: -60, yaw: Math.PI }, s) === 60, "which does not stop who comes the other way");
 }
 
 {

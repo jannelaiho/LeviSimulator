@@ -135,7 +135,14 @@ interface RoadBody extends Body {
   crash?: { phase: string } | null;
 }
 const lies = (b: RoadBody) => !!b.dead || b.crash?.phase === "stun";
-const standsCar = (b: RoadBody) => (b.wreck ? Math.hypot(b.wreck.vx, b.wreck.vz) < 0.3 : (b.stopT ?? 0) > CAR_STANDS_S);
+const QUEUE_M = 60;
+const queues = (b: RoadBody, gates: readonly number[]) => {
+  for (let i = 0; i < gates.length; i += 2) if (Math.hypot(gates[i] - b.x, gates[i + 1] - b.z) < QUEUE_M) return true;
+  return false;
+};
+/** A car that waits at a gate drives on soon, so nobody goes round it. */
+const standsCar = (b: RoadBody, gates: readonly number[]) =>
+  b.wreck ? Math.hypot(b.wreck.vx, b.wreck.vz) < 0.3 : (b.stopT ?? 0) > CAR_STANDS_S && !queues(b, gates);
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const oncoming = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 2.2;
@@ -420,7 +427,7 @@ export class BusLine {
       const foot = T.carFoot(b);
       if (foot) {
         if (!swerving && (b.v ?? 0) > 0.3 && oncoming(b.yaw, c.yaw)) continue;
-        this.note(b.x, b.z, b.yaw, foot, standsCar(b) ? STANDS : 0, b.v);
+        this.note(b.x, b.z, b.yaw, foot, standsCar(b, T.gates) ? STANDS : 0, b.v);
       } else if (lies(b)) this.note(b.x, b.z, b.yaw, LYING_FOOT, STANDS);
     }
     for (const q of T.solids) {

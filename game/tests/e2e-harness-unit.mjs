@@ -124,6 +124,41 @@ ok(
 );
 ok(has(held, /^DRAWN camera 1 0$/) && has(held, /^DRAWN offered 1 0$/), "and the frame that a phone photo is read from");
 
+const seeded = fake(
+  "standing",
+  `import { standing, until } from ${JSON.stringify(lib)};
+let looks = 0;
+const page = { evaluate: async (fn) => fn(), waitForFunction: async () => ({ jsonValue: async () => "polled by the page" }) };
+console.log("U", await until(page, () => 1));
+standing.add(page);
+console.log("S", await until(page, () => ++looks > 2 && "seen", null, 2000), looks);
+await until(page, () => false, null, 50).catch((e) => console.log("T", e.message));`,
+  [],
+  { E2E_SLACK: "1" },
+);
+ok(has(seeded, /^U polled by the page$/), "a wait in a page without a seed is left to the page");
+ok(has(seeded, /^S seen 3$/), "a wait in a standing seeded page looks again until the condition is true");
+ok(has(seeded, /^T until: .*untilSeeded/), "and one that never comes true throws, naming untilSeeded");
+
+const entered = fake(
+  "entered",
+  `import { standing } from ${JSON.stringify(lib)};
+import { enterSeeded } from ${JSON.stringify(new URL("e2e/helpers/seededTrip.mjs", import.meta.url).href)};
+const nothing = async () => {};
+const page = {
+  evaluate: async () => true,
+  $: async () => null,
+  click: nothing,
+  waitForTimeout: nothing,
+  keyboard: { down: nothing, up: nothing },
+  waitForFunction: async () => ({ jsonValue: async () => true }),
+};
+console.log("E", await enterSeeded(page), standing.has(page));`,
+  [],
+  { E2E_RENDER: "software" },
+);
+ok(has(entered, /^E true true$/), "enterSeeded leaves its page known as standing");
+
 const preload = new URL("e2e/preload.mjs", import.meta.url).href;
 const stamped = fake("stamped", `check(true, "before");\nthrow new Error("boom");`, ["--import", preload]);
 const T = "^(\\[\\d+\\.\\d+s\\] )?";

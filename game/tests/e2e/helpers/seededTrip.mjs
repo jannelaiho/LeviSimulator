@@ -1,4 +1,4 @@
-import { hudLive, SLACK, SOFTWARE, startNew, until } from "../lib.mjs";
+import { hudLive, SLACK, SOFTWARE, standing, startNew, until } from "../lib.mjs";
 import { installSeed, separateIds } from "./seededPage.mjs";
 
 export const SEED_STEP_MS = 1000 / 60;
@@ -67,6 +67,7 @@ export async function enterSeeded(page, { phone = false } = {}) {
   await space("keyup");
   if (!begun) return false;
   await page.evaluate(() => window.__seed.pause());
+  standing.add(page);
   // jobs the game starts 1.5 to 4 s after loading go on in real time once begun: a GPU gets here before them
   if (!SOFTWARE) await page.waitForTimeout(5000);
   await page.evaluate((ms) => {

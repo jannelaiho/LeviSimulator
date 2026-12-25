@@ -1,6 +1,7 @@
 export const STILL_MS = 3000;
 const MOVED_M = 0.01;
 const TURNED = 0.0005;
+const FIGHT_OVER_S = 8;
 
 interface Place {
   x: number;
@@ -17,6 +18,7 @@ interface View {
 export class Stillness {
   private since = performance.now();
   private fingers = 0;
+  private readonly keys = new Set<string>();
   private readonly at = { x: 0, y: 0, z: 0 };
   private readonly eye = { x: 0, y: 0, z: 0 };
   private readonly look = { x: 0, y: 0, z: 0, w: 1 };
@@ -28,7 +30,13 @@ export class Stillness {
       this.wake();
     };
     for (const type of ["touchstart", "touchend", "touchcancel"] as const) window.addEventListener(type, fingers, listen);
-    for (const type of ["pointerdown", "keydown", "wheel"] as const) window.addEventListener(type, () => this.wake(), listen);
+    for (const type of ["pointerdown", "wheel"] as const) window.addEventListener(type, () => this.wake(), listen);
+    window.addEventListener("keydown", (e) => (this.keys.add(e.code), this.wake()), listen);
+    window.addEventListener("keyup", (e) => (this.keys.delete(e.code), this.wake()), listen);
+    window.addEventListener("blur", () => {
+      this.fingers = 0;
+      this.keys.clear();
+    });
   }
 
   watch(at: Place, camera: View, busy: boolean): void {
@@ -44,12 +52,23 @@ export class Stillness {
   }
 
   resting(): boolean {
-    return this.fingers === 0 && performance.now() - this.since >= STILL_MS;
+    return this.fingers === 0 && this.keys.size === 0 && performance.now() - this.since >= STILL_MS;
   }
 
   private wake(): void {
     this.since = performance.now();
   }
+}
+
+/** The player's body or hands are doing something, though it stands in one place. `calm` is the seconds since the last blow. */
+export function occupied(
+  body: { acting: boolean },
+  wheels: { emote: number },
+  room: { playerAnim: string; bar: { busy: boolean } },
+  brawl: { guardKept: boolean },
+  calm = FIGHT_OVER_S,
+): boolean {
+  return body.acting || wheels.emote > 0 || room.playerAnim !== "" || room.bar.busy || brawl.guardKept || calm < FIGHT_OVER_S;
 }
 
 function far(a: Place, b: Place): boolean {

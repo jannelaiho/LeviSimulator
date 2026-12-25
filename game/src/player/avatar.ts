@@ -269,7 +269,7 @@ export class Avatar {
     h.tool = 0;
     const em = this.emote?.(t, mode, time);
     if (em != null) rate = em;
-    this.acting = em != null || h.busk > 0;
+    this.acting = em != null || h.busk > 0 || !!p.pee;
     const ht = t as HandPose;
     ht.held = 0;
     ht.heldTilt = 0;

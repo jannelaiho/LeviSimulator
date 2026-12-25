@@ -182,6 +182,11 @@ const LEAVE_MAX = 120;
 const SLEIGH_AWAY_MIN = 12;
 const ENGAGE = 16;
 const ACTORS_ONLY = new Set(["live", "polttarit", "celeb", "karaoke"]);
+const STAGE_FAR = 160;
+const SCULPTURE_R = 1.6;
+const BURST_UP = 70;
+const BURST_R = 60;
+const BURST_FAR = 2500;
 const TORCH_AT = { x: 0, y: 0, z: 0 };
 const watchers: Actor[] = [];
 const _frustum = new THREE.Frustum();
@@ -950,6 +955,22 @@ export class EventSystem {
         return this.sculptures(h, now, this.camPos);
     }
     return false;
+  }
+
+  /** Tells `see` of everything that shows a happening is on now, with the middle of it, its half height and how far away it is seen: its people, the sculptures, the bursts. */
+  eachOnStage(now: number, see: (h: Happening, x: number, y: number, z: number, r: number, far: number) => void): void {
+    const { world } = this.o;
+    const on = [...this.drawnPrev.values()].map((d) => d.h);
+    const torch = this.rules.active(now, "torch");
+    if (torch) on.push(torch);
+    this.actors.each((key, a) => {
+      const h = on.find((o) => key.startsWith(`${o.id}:`));
+      if (h) see(h, a.x, a.y + a.h / 2, a.z, a.h / 2, STAGE_FAR);
+    });
+    const contest = on.find((h) => h.kind === "sculpture");
+    if (contest) for (const [x, z] of this.P.sculptures) see(contest, x, world.heightAt(x, z) + SCULPTURE_R, z, SCULPTURE_R, STAGE_FAR);
+    const show = this.rules.active(now, "fireworks");
+    if (show && this.showAt) see(show, this.showAt[0], world.heightAt(...this.showAt) + BURST_UP, this.showAt[1], BURST_R, BURST_FAR);
   }
 
   private windDown(s: SimState, now: number, camera: THREE.Camera, dt: number): void {

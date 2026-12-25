@@ -16,6 +16,7 @@ export function turnClockBack(s: SimState, minutes: number): void {
   earlier(crime?.taken, minutes);
   earlier(things?.fed, minutes);
   earlier(things?.lit, minutes);
+  earlier(s.press?.sold, minutes);
   earlier(carry?.bum?.asked, minutes);
   if (carry?.bum) carry.bum.moochT -= minutes;
   for (const g of carry?.ground ?? []) g.t -= minutes;

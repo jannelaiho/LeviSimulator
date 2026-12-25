@@ -237,6 +237,11 @@ export class Actors {
     return a;
   }
 
+  /** Everybody on stage now. */
+  each(see: (key: string, a: Actor) => void): void {
+    for (const [key, a] of this.map) if (a.live) see(key, a);
+  }
+
   private make(key: string, outfit: Outfit, role: Role, tweak?: (l: Look, r: Rng) => void): Actor {
     let h = 2166136261;
     for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);

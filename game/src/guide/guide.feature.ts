@@ -48,6 +48,7 @@ export default defineFeature("guide", {
       hut: () => ctx.maybe("hut")?.at ?? null,
       dayRun: () => ctx.maybe("dayrun")?.today() ?? null,
       coldPost: () => ctx.maybe("coldspot")?.post() ?? null,
+      newsStand: () => ctx.maybe("pressphoto")?.stand() ?? null,
       coldNight: () => ctx.maybe("coldspot")?.night() ?? false,
       ach: (id) => {
         const ch = profiles.playing;

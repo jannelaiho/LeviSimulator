@@ -251,6 +251,9 @@ export class Phone {
   newsItem?: (app: string) => number | string | undefined;
   inFrame?: () => string | null;
   momentsInFrame?: () => readonly string[];
+  /** What the message after a snap says about it, or null for the usual one. */
+  aboutShot?: (gl: HTMLCanvasElement) => string | null;
+  private shotLine: string | null = null;
   readonly feed: FrostaFeed;
   private opening = false;
   lastFeedShot: string | null = null;
@@ -310,12 +313,16 @@ export class Phone {
       toast: o.toast,
       overlay: this.sf,
       onSheetClosed: () => {
-        if (!this.sf.classList.contains("sheetonly")) return;
+        const told = this.shotLine;
+        if (told) this.o.toast(`📸 ${told}`, "good");
+        this.shotLine = null;
+        if (!this.sf.classList.contains("sheetonly")) return !!told;
         this.sf.classList.remove("sheetonly");
         if (this.app !== "selfie") {
           this.sf.classList.remove("show");
           if (!this.opening) this.o.controls.lock();
         }
+        return !!told;
       },
     });
 
@@ -1117,7 +1124,13 @@ export class Phone {
         this.momentsInFrame?.() ?? [],
       );
     }
-    this.o.toast(`📸 ${IOS ? "Tap the small postcard to keep it" : "Saved as a postcard"}. 47 photos of a snowman and now this.`, "good");
+    const about = this.aboutShot?.(gl);
+    // the post sheet covers the message line, so what the picture is worth waits until it closes
+    if (about && this.feed.sheetOpen) this.shotLine = about;
+    else {
+      const keep = IOS ? "Tap the small postcard to keep it" : "Saved as a postcard";
+      this.o.toast(`📸 ${about ?? `${keep}. 47 photos of a snowman and now this.`}`, "good");
+    }
   }
 
   private developed(shot: string, photo: Blob): void {

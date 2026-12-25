@@ -216,7 +216,8 @@ export class FrostaFeed {
       toast: (text: string, kind?: "info" | "good" | "bad") => void;
       overlay: HTMLElement;
       onPosted?: () => void;
-      onSheetClosed?: () => void;
+      /** Answers whether it has told the player something, so that the feed adds nothing. */
+      onSheetClosed?: () => boolean;
     },
   ) {
     if (!document.getElementById("feed-css")) {
@@ -307,11 +308,11 @@ export class FrostaFeed {
   closeSheet(kept: boolean): void {
     if (!this.sheetOpen) return;
     this.sheet.classList.remove("show");
-    this.o.onSheetClosed?.();
+    const told = this.o.onSheetClosed?.();
     this.sheetIn.blur();
     this.sheetImg.removeAttribute("src");
     this.pending = null;
-    if (kept) this.o.toast("Kept private. Your secret is safe with the reindeer.", "info");
+    if (kept && !told) this.o.toast("Kept private. Your secret is safe with the reindeer.", "info");
   }
 
   private recordPost(id: number, subject: string | null, moments: readonly string[] = []): void {

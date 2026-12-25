@@ -1,0 +1,143 @@
+// Pictures sold to the village paper: what the camera finds, what it pays, and that nobody can sell the same thing twice a day.
+import { installBrowserStubs } from "./helpers/browser.mjs";
+installBrowserStubs();
+const { bundleWorld } = await import("./helpers/world.mjs");
+const M = await bundleWorld(`
+export * from "./src/pressphoto/rules.ts";
+export { inPicture } from "./src/pressphoto/frame.ts";
+export { weather } from "./src/render/weather.ts";
+export { newState, day } from "./src/sim/state.ts";
+export { turnClockBack } from "./src/net/clockBack.ts";
+export * as THREE from "three";
+`);
+const { THREE } = M;
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+ok(M.quality(0.4, 0, 0) === 1, "a close picture in the middle is as good as it gets");
+ok(M.quality(0.1, 0, 0) < 0.5 && M.quality(0.1, 0, 0) > 0, "a small one is worse");
+ok(M.quality(0.3, 0.8, 0) < 1, "so is one near the edge");
+ok(M.quality(0.8, 0, -1) > 0.8, "something big that fills the picture may have its middle outside it");
+ok(M.quality(0.01, 0, 0) === 0 && M.quality(0.1, 1, 0) === 0, "a speck or something cut off is nothing");
+
+const plain = [1, 2, 3, 4, 5].find((d) => M.wantedOn(d) !== "reindeer");
+const wish = [1, 2, 3, 4, 5].find((d) => M.wantedOn(d) === "reindeer");
+ok(M.priceOf("reindeer", "", 1, wish) === 3 * M.priceOf("reindeer", "", 1, plain), "the picture wanted today pays three times as much");
+ok(M.priceOf("bear", "", 0.1, plain) < M.priceOf("bear", "", 0.9, plain), "a better picture pays more");
+ok(new Set([1, 2, 3, 4, 5].map(M.wantedOn)).size === M.WANTED.length, "every wish gets its day");
+ok(
+  [1, 2, 3, 4, 5, 6].every((d) => M.wantedOn(d) !== M.wantedOn(d + 1)),
+  "and never two days running",
+);
+
+{
+  const s = M.newState();
+  const m0 = s.stats.money;
+  ok(M.keepShot(s, { key: "hare", title: "", pay: 20 }) === "new", "a first picture is kept");
+  ok(M.keepShot(s, { key: "hare", title: "", pay: 15 }) === "worse" && M.rollPay(s) === 20, "a worse one of the same is not");
+  ok(M.keepShot(s, { key: "hare", title: "", pay: 30 }) === "better" && s.press.roll.length === 1 && M.rollPay(s) === 30, "a better one takes its place");
+  M.keepShot(s, { key: "bear", title: "", pay: 100 });
+  const sold = M.sellRoll(s);
+  ok(sold[0].key === "bear" && s.stats.money === m0 + 130 && !s.press.roll.length, "all are sold at once, the dearest first");
+  ok(!M.sellRoll(s).length && s.stats.money === m0 + 130, "selling again pays nothing");
+  ok(M.keepShot(s, { key: "hare", title: "", pay: 35 }) === "sold" && !s.press.roll.length, "the paper takes no second hare today");
+  s.time += 600;
+  M.turnClockBack(s, 500);
+  ok(M.soldToday(s, "hare"), "joining a room does not let it be sold again");
+  s.time += 1440 - 600 - 1;
+  ok(M.soldToday(s, "hare"), "nor does it before a whole day has gone");
+  s.time += 2;
+  ok(!M.soldToday(s, "hare") && M.keepShot(s, { key: "hare", title: "", pay: 35 }) === "new", "a day later it does");
+}
+{
+  const s = M.newState();
+  s.time = 1440 * (plain - 1) + 600;
+  const both = [
+    { key: "bear", title: "", good: 1 },
+    { key: "fox", title: "", good: 1 },
+  ];
+  ok(M.bestShot(s, both).key === "bear" && M.bestShot(s, []) === null, "of two animals in a picture the dearer counts");
+  M.keepShot(s, M.bestShot(s, both));
+  ok(M.bestShot(s, both).key === "fox", "but not when it waits to be sold already");
+  M.sellRoll(s);
+  ok(M.bestShot(s, both).key === "fox", "nor when the paper has it");
+}
+{
+  const s = M.newState();
+  M.keepShot(s, { key: "event:slalom", title: "Slalom race", pay: 60 });
+  const back = JSON.parse(JSON.stringify(s));
+  M.cleanPress(back);
+  ok(M.rollPay(back) === 60, "unsold pictures survive a reload");
+  back.press = {
+    roll: [null, { key: "hare", title: "", pay: 1e9 }, { key: "x", title: "", pay: 5 }, { key: "fox", title: "", pay: 9 }, { key: "fox", title: "", pay: 9 }],
+    sold: { hare: "x", bear: 1e9 },
+    sales: "a",
+  };
+  M.cleanPress(back);
+  ok(M.rollPay(back) === 9 && back.press.sold.bear === back.time && !("hare" in back.press.sold) && back.press.sales === 0, "a broken save is put right");
+  back.press = 5;
+  M.cleanPress(back);
+  ok(M.rollPay(back) === 0, "even one that is no list at all");
+}
+
+const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 4000);
+camera.position.set(0, 1.6, 0);
+let bodies = [];
+let animals = [];
+let stage = [];
+let wall = () => false;
+const ctx = {
+  camera,
+  scene: { fog: null },
+  world: { heightAt: () => 0, shotBlocked: (x, z) => wall(x, z) },
+  npcs: { shootable: () => bodies, forest: { eachAnimal: (see) => animals.forEach((a) => see(...a)) } },
+  get: (n) => (n === "net" ? { remotes: { map: new Map() } } : { eachOnStage: (_t, see) => stage.forEach((e) => see(...e)) }),
+  maybe: () => undefined,
+};
+const s = M.newState();
+s.interior = null;
+const keys = () =>
+  M.inPicture(ctx, s)
+    .map((f) => f.key)
+    .sort()
+    .join();
+M.weather.aurora = 0;
+const deer = { kind: "deer", x: 0, y: 0, z: -6, r: 0.6, h: 1.5 };
+const skier = (o) => ({ kind: "person", x: 1, y: 0, z: -7, r: 0.4, h: 1.8, v: 8, fallT: 0, plough: false, ...o });
+ok(keys() === "", "an empty picture sells nothing");
+bodies = [deer];
+ok(keys() === "reindeer", "a reindeer ahead is in the picture");
+bodies = [{ ...deer, z: 6 }];
+ok(keys() === "", "one behind the camera is not");
+bodies = [deer];
+wall = (_x, z) => z < -2 && z > -3;
+ok(keys() === "", "nor one behind a wall");
+wall = () => false;
+bodies = [skier({}), skier({ x: -1, v: 0, fallT: 3 }), skier({ x: 0, v: 0 }), { kind: "person", x: 0, y: 0, z: -4, r: 0.4, h: 1.8 }];
+ok(keys() === "crash,skier", "a skier at speed and one in the snow count, somebody standing about does not");
+bodies = [{ kind: "person", x: 0, y: 0, z: -4, r: 0.4, h: 1.8, fight: { mode: "angry" } }];
+ok(keys() === "fight", "a fight counts");
+bodies = [];
+animals = [["hare", 0, 0.3, -30]];
+const far = M.inPicture(ctx, s)[0]?.good ?? 0;
+camera.fov = 15;
+camera.updateProjectionMatrix();
+ok((M.inPicture(ctx, s)[0]?.good ?? 0) > far * 2, "zooming in makes a better picture");
+camera.fov = 60;
+camera.updateProjectionMatrix();
+animals = [];
+stage = [[{ id: "3:slalom:0", kind: "slalom", title: "Slalom race" }, 0, 1.5, -40, 3, 90]];
+ok(keys() === "event:slalom", "a happening on stage counts");
+M.weather.aurora = 0.9;
+stage = [];
+ok(keys() === "", "northern lights need the camera pointed up");
+camera.rotation.x = 0.5;
+ok(keys() === "aurora", "and then they count");
+s.interior = { id: "v12", x: 0, z: 0, yaw: 0 };
+ok(keys() === "", "not from inside a room");
+
+process.exit(bad ? 1 : 0);

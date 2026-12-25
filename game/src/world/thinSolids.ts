@@ -4,21 +4,37 @@ import { CK, type ClimbShape } from "../sim/climbShape";
 import { dist2 } from "../sim/dist";
 
 export const thinPoles: number[] = [];
+/** x, z, radius, top and owner of each walker-only spot that ends at a height or goes away with a movable thing. */
+const lowSpots: number[] = [];
+const ITEM = 5;
+
+export const NO_OWNER = -1;
+/** Owners from 0 up are things that can be knocked down, those from -2 down things that can be taken. */
+export const takenOwner = (id: number): number => -2 - id;
 
 const FOOT = 0.24;
+const STEP_M = 0.45;
 const CELL = 6;
 const key = (cx: number, cz: number) => (cx + 32768) * 65536 + (cz + 32768);
 
 const TAGGED: { tag: string; x: number; z: number; r: number }[] = [];
-export const THIN_DEBUG = { off: false, hits: 0, poles: 0, list: thinPoles, tagged: TAGGED, dyn: () => dynOwners.map((o, i) => [o, dynLists[i]] as const) };
+export const THIN_DEBUG = {
+  off: false,
+  hits: 0,
+  poles: 0,
+  list: thinPoles,
+  tagged: TAGGED,
+  dyn: () => dynOwners.map((o, i) => [o, dynLists[i]] as const),
+  blocks: (x: number, z: number, r: number) => collideThin({ x, z }, r, r),
+};
 (globalThis as { __thinSolids?: typeof THIN_DEBUG }).__thinSolids = THIN_DEBUG;
 
 let cells: Map<number, number[]> | null = null;
 const items: number[] = [];
 
-function add(x: number, z: number, r: number, id: number): void {
+function add(x: number, z: number, r: number, id: number, top = Infinity): void {
   const i = items.length;
-  items.push(x, z, r, id);
+  items.push(x, z, r, id, top);
   const k = key(Math.floor(x / CELL), Math.floor(z / CELL));
   const l = cells!.get(k);
   if (l) l.push(i);
@@ -27,22 +43,24 @@ function add(x: number, z: number, r: number, id: number): void {
 function build(): void {
   cells = new Map();
   items.length = 0;
-  for (let i = 0; i + 2 < thinPoles.length; i += 3) add(thinPoles[i], thinPoles[i + 1], thinPoles[i + 2], -1);
+  for (let i = 0; i + 2 < thinPoles.length; i += 3) add(thinPoles[i], thinPoles[i + 1], thinPoles[i + 2], NO_OWNER);
+  for (let i = 0; i < lowSpots.length; i += ITEM) add(lowSpots[i], lowSpots[i + 1], lowSpots[i + 2], lowSpots[i + 4], lowSpots[i + 3]);
   for (const k of propsRegistry.current?.knockables() ?? []) {
     if (isLeftOut(k)) continue;
     if (k.kind === "lamp") add(k.x, k.z, 0.1, k.id);
     else if (k.kind === "sign") add(k.x, k.z, 0.06, k.id);
     else if (k.kind === "heater") add(k.x, k.z, 0.07, k.id);
   }
-  THIN_DEBUG.poles = items.length / 4;
+  THIN_DEBUG.poles = items.length / ITEM;
 }
 
-export function addThinPole(x: number, z: number, r: number, tag?: string, all = false): void {
+export function addThinPole(x: number, z: number, r: number, tag?: string, all = false, top = Infinity, owner = NO_OWNER): void {
   if (!Number.isFinite(x + z + r)) return;
   if (tag) TAGGED.push({ tag, x, z, r });
   if (all && solidSink) return solidSink(x, z, r);
-  thinPoles.push(x, z, r);
-  if (cells) add(x, z, r, -1);
+  if (top < Infinity || owner !== NO_OWNER) lowSpots.push(x, z, r, top, owner);
+  else thinPoles.push(x, z, r);
+  if (cells) add(x, z, r, owner, top);
 }
 let solidSink: ((x: number, z: number, r: number) => void) | null = null;
 export function setSolidSink(f: ((x: number, z: number, r: number) => void) | null): void {
@@ -235,7 +253,8 @@ const trunkCb = (tx: number, tz: number, tr: number): void => {
   phit = true;
 };
 
-export function collideThin(pos: { x: number; z: number }, r: number): boolean {
+/** With `y`, the feet, a person who stands on or steps over a low thing is not in its way. A walker brushes past with at most `widest` of the radius. */
+export function collideThin(pos: { x: number; y?: number; z: number }, r: number, widest = FOOT): boolean {
   if (THIN_DEBUG.off) return false;
   if (!cells) {
     if (!propsRegistry.current) return false;
@@ -243,7 +262,7 @@ export function collideThin(pos: { x: number; z: number }, r: number): boolean {
   }
   pv[0] = pos.x;
   pv[1] = pos.z;
-  pv[2] = Math.min(r, FOOT);
+  pv[2] = Math.min(r, widest);
   phit = false;
   const props = propsRegistry.current;
   const cx0 = Math.floor((pv[0] - 1) / CELL),
@@ -260,7 +279,9 @@ export function collideThin(pos: { x: number; z: number }, r: number): boolean {
           dz = pv[1] - items[i + 1],
           m = items[i + 2] + pv[2];
         if (dx * dx + dz * dz >= m * m) continue;
-        if (items[i + 3] >= 0 && props?.knockedDown(items[i + 3])) continue;
+        const owner = items[i + 3];
+        if (owner !== NO_OWNER && (owner >= 0 ? props?.knockedDown(owner) : props?.takeableHidden(-2 - owner))) continue;
+        if (pos.y !== undefined && pos.y >= items[i + 4] - STEP_M) continue;
         trunkCb(items[i], items[i + 1], items[i + 2]);
       }
     }

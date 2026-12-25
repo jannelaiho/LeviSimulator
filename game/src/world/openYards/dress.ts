@@ -11,6 +11,7 @@ import { sledClear } from "../../sledhill/site";
 import { tourSites } from "../../../../places/levi/content/tours/sites";
 import { addSeat } from "../seats";
 import { addThinPole } from "../thinSolids";
+import { standsSolid } from "../walkerSolids";
 import { yardProtoKit as Y } from "../yards";
 import { carVariant, N_CAR_STYLES, paintForVariant, vehicleShape } from "../../drive/vehicleLook";
 import { Calm } from "./calm";
@@ -317,8 +318,8 @@ class Dresser {
       wall: N.snowWallProto(4),
       rink: N.rinkProto(RINK_W, RINK_D, RINK_GATE),
       picnic: Y.picnic(),
-      swing: Y.swing(),
-      fort: Y.snowFort(),
+      swing: standsSolid(Y.swing()),
+      fort: standsSolid(Y.snowFort()),
       pulkka: Y.pulkka(),
       woodpile: Y.woodpile(true),
       waste: Y.wasteShelter(),
@@ -1187,7 +1188,7 @@ class Dresser {
       }
       case "heap": {
         k.put(P.snowPile, x, z, r() * 6, { s: 0.8 + r() * 0.3, dy: -0.25, layer: "bank" });
-        if (r() < 0.4) k.put(N.shovelProto(Math.floor(r() * 4)), ...this.at(x, z, yaw, 0.3, 0.9), yaw + Math.PI);
+        if (r() < 0.4) k.put(standsSolid(N.shovelProto(Math.floor(r() * 4))), ...this.at(x, z, yaw, 0.3, 0.9), yaw + Math.PI);
         this.mark(x, z, 1.3);
         this.count("heaps");
         return true;
@@ -1226,7 +1227,7 @@ class Dresser {
       P = this.k.P;
     k.put(P.snowPile, x, z, r() * 6, { s: 1.0, dy: -0.1, layer: "bank" });
     const [sx, sz] = this.at(x, z, yaw, 0.2, 1.3);
-    k.put(N.shovelProto(Math.floor(r() * 4)), sx, sz, yaw + Math.PI + (r() - 0.5) * 0.5);
+    k.put(standsSolid(N.shovelProto(Math.floor(r() * 4))), sx, sz, yaw + Math.PI + (r() - 0.5) * 0.5);
     this.mark(x, z, 1.9);
     const d = this.nearestDoor(x, z, 18);
     if (d) {
@@ -1945,6 +1946,7 @@ class Dresser {
     const parkH = kind === "van" ? 2.0 : kind === "pickup" ? 1.85 : 1.45;
     const parkCk = kind === "van" ? 2 : kind === "pickup" ? 3 : 1;
     k.q.addBox(px, pz, 0.95, 2.3, yaw, parkH, parkCk);
+    k.fitCar((sh.foot![1] + sh.foot![2]) / 2);
     k.avoid.push(c.x, c.z, 3);
     k.count(kind === "van" ? "vans" : kind === "pickup" ? "pickups" : "cars");
   }

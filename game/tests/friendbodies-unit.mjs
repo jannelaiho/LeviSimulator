@@ -1,0 +1,609 @@
+import { installBody } from "./helpers/body.mjs";
+import { installBrowserStubs, noop } from "./helpers/browser.mjs";
+import { FriendScreen, friendClock, friendState } from "./helpers/friend.mjs";
+import { buildWorld, bundleWorld } from "./helpers/world.mjs";
+
+installBrowserStubs();
+const g = await bundleWorld(`
+export { default as friendBodies } from "./src/friendBodies/friendBodies.feature.ts";
+export { friendCars, BODY_GAP_M, ROOM_GAP_M, LET_THROUGH_S } from "./src/friendBodies/rules.ts";
+export { RemotePlayers, sampleFrom } from "./src/net/remotes.ts";
+export { setShadowReach } from "./src/render/outOfSight.ts";
+export { Avatar } from "./src/player/avatar.ts";
+export { SharedLift } from "./src/friendBodies/sharedLift.ts";
+export { installBody } from "./src/npc/body/mesh.ts";
+export { newState } from "./src/sim/state.ts";
+export { F } from "./src/net/protocol.ts";
+export { joinToWire, JK } from "./src/bus/wire.ts";
+export { Balls, leavesMark } from "./src/snowball/balls.ts";
+export { outdoorEnv } from "./src/player/throwables.ts";
+export { VEHICLE_SPECS } from "./src/sim/vehicleBase.ts";
+export * as THREE from "three";
+`);
+installBody(g);
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+const DT = 1 / 60;
+const { world, f } = buildWorld(g);
+world.features ??= f;
+
+const road = f.roads.flatMap((r) => r.points.map(([x, z]) => ({ x, z })));
+const flat = road.find(({ x, z }) => {
+  for (let dx = -8; dx <= 8; dx += 2)
+    for (let dz = -8; dz <= 8; dz += 2) {
+      const at = new g.THREE.Vector3(x + dx, world.heightAt(x + dx, z + dz), z + dz);
+      if (world.collide(at, 1) || Math.abs(world.heightAt(x + dx, z + dz) - world.heightAt(x, z)) > 0.6) return false;
+    }
+  return true;
+});
+ok(!!flat, "there is open, level road to try it on");
+const { x: X, z: Z } = flat;
+const Y = world.heightAt(X, Z);
+
+/** One player with real rules and one friend, whose drawn state is `cur`. */
+function meet({ cur = {}, car = null, me = {}, room = null, roomWorld = null, handles = {}, online = true, muted = false }) {
+  const s = g.newState(X, Z);
+  Object.assign(s.player, { x: X, y: Y, z: Z + 2, mode: "walk", grounded: true, vx: 0, vz: 0, ...me });
+  if (room) s.interior = { id: room, x: 0, y: 0, z: 2, yaw: 0, seat: -1, ...me.room };
+  const c = g.sampleFrom(
+    0,
+    friendState({ mode: room ? "inside" : "walk", x: room ? 0 : X, y: room ? 0 : Y, z: room ? 0 : Z, interior: room ?? "", flags: g.F.grounded, ...cur }),
+  );
+  const friend = { id: 7, cur: c, visible: !room, muted, held: { x: c.x, y: c.y, z: c.z }, car };
+  const ticks = [];
+  const all = {
+    net: { client: { isOnline: online }, remotes: { list: [friend] } },
+    interiors: { remoteAt: () => friend.held },
+    ...handles,
+  };
+  const avatar = { root: { position: { x: X, y: Y, z: Z } }, chairSide: 0 };
+  g.friendBodies.mount({
+    world,
+    avatar,
+    state: () => s,
+    simWorld: new Proxy(world, { get: (w, k) => (k === "interior" ? () => roomWorld : typeof w[k] === "function" ? w[k].bind(w) : w[k]) }),
+    get: (n) => all[n],
+    maybe: (n) => all[n],
+    onTick: (_phase, fn) => ticks.push(fn),
+    onDispose: noop,
+  });
+  const at = room ? s.interior : s.player;
+  const input = { forward: 0, right: 0 };
+  let closest = Infinity;
+  const tick = () => {
+    for (const fn of ticks) fn({ state: s, dt: DT, input });
+  };
+  return {
+    tick,
+    s,
+    friend,
+    at,
+    avatar,
+    remotes: all.net.remotes,
+    /** walks with a wished speed for some seconds, as physics.ts does: the speed eases to it */
+    go(vx, vz, seconds) {
+      input.forward = vx || vz ? 1 : 0;
+      for (let t = 0; t < seconds; t += DT) {
+        s.player.vx += (vx - s.player.vx) * 0.2;
+        s.player.vz += (vz - s.player.vz) * 0.2;
+        s.player.speed = Math.hypot(s.player.vx, s.player.vz);
+        at.x += s.player.vx * DT;
+        at.z += s.player.vz * DT;
+        tick();
+        closest = Math.min(closest, Math.hypot(at.x - friend.held.x, at.z - friend.held.z));
+      }
+      return closest;
+    },
+  };
+}
+
+{
+  const m = meet({ me: { x: X + 0.1 } });
+  const closest = m.go(0, -3, 1.6);
+  ok(closest > 0.6, `walking at a friend a little off centre goes round them (closest ${closest.toFixed(2)} m)`);
+  ok(m.at.z < Z - 0.5, "and carries on behind them");
+}
+{
+  const m = meet({});
+  const closest = m.go(0, -3, 1.4);
+  ok(closest > 0.6 && m.at.z > Z, `walking dead straight at a friend stops in front of them (${closest.toFixed(2)} m)`);
+  m.go(0, -3, 0.7);
+  ok(m.at.z > Z, "and still after 1.5 s of pushing");
+  m.go(0, -3, 1.8);
+  ok(m.at.z < Z - 1, "and whoever keeps pushing gets through, so nobody can be shut in");
+  m.go(0, 0, 0.3);
+  m.at.z = Z - 2;
+  m.at.x = X;
+  m.go(0, 0, 0.1);
+  const back = m.go(0, 3, 0.8);
+  ok(m.at.z < Z && back < 1, "once apart, the friend stops them again");
+}
+{
+  const m = meet({ me: { z: Z + 0.2 } });
+  m.go(0, 0, 1);
+  ok(Math.abs(m.at.z - Z - 0.2) < 1e-6, "whoever stands still is not moved by a friend who walks into them");
+}
+{
+  const m = meet({ me: { z: Z + 2.5, mode: "ski" } });
+  m.s.player.vz = -12;
+  m.go(0, -12, 0.4);
+  ok(m.at.z < Z - 1.5 && Math.abs(m.s.player.vz + 12) < 1, "a skier who brushes a friend at speed is turned aside, not stopped");
+}
+for (const [what, o] of [
+  ["a muted player", { muted: true }],
+  ["a friend who lies on the ground", { cur: { flags: g.F.grounded | g.F.down } }],
+  ["a friend in the bus", { cur: { vcol: g.joinToWire(g.JK.bus) } }],
+  ["a friend on a roof above", { cur: { y: Y + 3 } }],
+  ["a friend who bathes", { cur: { flags: g.F.grounded | g.F.seated | g.F.bathing } }],
+  ["friends who dance the conga together", { handles: { conga: { active: true } } }],
+  ["a friend in the same minigame", { handles: { minigames: { current: {} } } }],
+  ["somebody left on the screen without a connection", { online: false }],
+]) {
+  const m = meet(o);
+  m.go(0, -3, 1.4);
+  ok(m.at.z < Z - 1, `${what} is no obstacle`);
+}
+for (const [what, cur] of [
+  ["on skis", { mode: "ski" }],
+  ["with a torch", { vcol: g.joinToWire(g.JK.torch) }],
+]) {
+  const m = meet({ cur });
+  m.go(0, -3, 1.4);
+  ok(m.at.z > Z, `a friend ${what} stops a walker too`);
+}
+{
+  const m = meet({});
+  for (let t = 0; t < 4; t += DT) {
+    m.at.z = Z + 0.6;
+    m.friend.held.x = m.friend.cur.x = X + t * 1.2;
+    m.at.x = m.friend.held.x;
+    m.go(0, -1, DT / 2);
+  }
+  ok(m.at.z > Z + 0.62, "walking along beside a friend for four seconds does not open a way through them");
+}
+for (const [what, me] of [
+  ["on a bench", { bench: { key: "b" } }],
+  ["riding a lift", { mode: "lift" }],
+  ["lying after a fall", { fall: { phase: 1 } }],
+  ["at the wheel", { mode: "drive" }],
+]) {
+  const m = meet({ cur: { mode: "drive", vehicle: "van" }, car: { kind: "van", x: X, y: Y, z: Z, yaw: 0, speed: 0 }, me: { x: X + 0.5, z: Z, ...me } });
+  for (let i = 0; i < 30; i++) m.tick();
+  ok(m.at.x === X + 0.5, `a friend's van does not shove somebody ${what}`);
+}
+{
+  const m = meet({ room: "v28", roomWorld: { collide: () => false, floorAt: () => 0 }, me: { room: { seat: 2, z: 0.2 } } });
+  m.go(0, -0.001, 0.5);
+  ok(Math.abs(m.at.z - 0.2) < 0.01, "nor does a friend push somebody off their seat in a bar");
+}
+{
+  const m = meet({ me: { x: X + 0.1 } });
+  const real = world.collide;
+  world.collide = (p) => p.x > X + 0.3 && ((p.x = X + 0.3), true);
+  m.go(0, -3, 1.2);
+  world.collide = real;
+  ok(m.at.x <= X + 0.3, "going round a friend beside a house never leads into its wall");
+}
+for (const kind of ["car", "van", "snowmobile", "snowcat"]) {
+  const car = { kind, x: X, y: Y, z: Z, yaw: Math.PI / 2, speed: 0 };
+  const half = g.VEHICLE_SPECS[kind].wid / 2;
+  const m = meet({ cur: { mode: "drive", vehicle: kind }, car, me: { z: Z + 4 } });
+  m.go(0, -3, 1.6);
+  ok(m.at.z - Z > half + 0.3, `a friend's ${kind} stops a walker at its side (${(m.at.z - Z - half).toFixed(2)} m from it)`);
+  m.go(0, -3, 2);
+  ok(m.at.z - Z > half + 0.3, "and holds longer than a person does");
+  m.go(0, -3, 5);
+  ok(m.at.z < Z - half, "but lets through whoever keeps pushing");
+  m.go(0, 0, 0.3);
+  m.at.z = Z + 4;
+  m.go(0, 0, 0.1);
+  m.go(0, -3, 1.6);
+  ok(m.at.z - Z > half + 0.3, "and is solid again once they are apart");
+}
+{
+  const car = { kind: "van", x: X, y: Y, z: Z, yaw: 0, speed: 0 };
+  const m = meet({ cur: { mode: "drive", vehicle: "van" }, car, me: { z: Z + 0.5, x: X + 0.5 } });
+  let most = 0;
+  for (let i = 0; i < 60; i++) {
+    const { x, z } = m.at;
+    m.go(0, 0, DT / 2);
+    most = Math.max(most, Math.hypot(m.at.x - x, m.at.z - z));
+  }
+  ok(Math.abs(m.at.x - X) > g.VEHICLE_SPECS.van.wid / 2 + 0.3, "whoever stands where a friend's van arrives is moved out of it");
+  ok(most < 0.2, `and not in one jump (${most.toFixed(2)} m a tick at most)`);
+}
+{
+  const roomWorld = { collide: () => false, floorAt: () => 0 };
+  const m = meet({ room: "v28", roomWorld });
+  const closest = m.go(0, -3, 1.4);
+  ok(closest > 0.5, `a friend in a room stops a walker (${closest.toFixed(2)} m)`);
+  m.go(0, -3, 2.5);
+  ok(m.at.z < -1, "but shuts nobody in");
+  m.go(0, 0, 0.3);
+  m.at.x = 0;
+  m.at.z = 2;
+  m.go(0, 0, 0.1);
+  m.go(0, -3, 1.4);
+  ok(m.at.z > 0, "and stops them again once they are apart");
+  const quiet = meet({ room: "v28", roomWorld, muted: true });
+  quiet.go(0, -3, 1.4);
+  ok(quiet.at.z < -1, "a muted player in a room is no obstacle");
+  const wall = { floorAt: () => 0, collide: (p) => p.x > 0.3 && ((p.x = 0.3), true) };
+  const n = meet({ room: "v28", roomWorld: wall, me: { room: { x: 0.25 } } });
+  n.go(0, -3, 1.4);
+  ok(n.at.x <= 0.3, "and never pushes them into a wall");
+}
+
+const state = { player: { x: X, y: Y, z: Z }, drive: { vehicles: [] } };
+const drives = { cur: { mode: "drive", vehicle: "van" }, car: { kind: "van", x: X, y: Y + 0.3, z: Z, yaw: Math.PI / 2, seatUp: 0.3 }, me: { z: Z + 30 } };
+meet({ ...drives, muted: true }).tick();
+ok(g.friendCars.length === 0, "a muted player's van stops no throw");
+const driver = meet(drives);
+driver.tick();
+ok(g.friendCars.length === 1 && Math.abs(g.friendCars[0].y - Y) < 1e-9, "a friend's van stands on its wheels, not on its seat");
+const env = g.outdoorEnv(world, new g.THREE.Group(), () => state);
+const n = new g.THREE.Vector3();
+const bottle = new g.THREE.Vector3(X, Y + 1, Z + 0.85);
+ok(env.wall(bottle, 0.1, n, Y + 1)?.car && bottle.z > Z + 0.9, "a thrown bottle bounces off a friend's van");
+for (const aside of [0, 0.4, 0.7]) {
+  const dropped = new g.THREE.Vector3(X, Y + 1.8, Z + aside);
+  ok(
+    !env.wall(dropped, 0.1, n, Y + 2.1) && dropped.x === X && dropped.z === Z + aside,
+    `one that lands on its roof ${aside} m from the middle does not pop out at the side`,
+  );
+}
+const hits = [];
+const balls = new g.Balls({
+  scene: new g.THREE.Scene(),
+  world,
+  npcs: { hittables: (out) => void (out.length = 0), bodies: [], police: { debug: () => ({ vans: [] }) } },
+  getState: () => state,
+  self: () => null,
+  others: () => [],
+  selfId: () => 1,
+  targets: null,
+});
+balls.onHit = (_b, h) => hits.push(h);
+balls.launch({
+  owner: 1,
+  npc: -1,
+  big: false,
+  t0: 0,
+  x: X,
+  y: Y + 1.2,
+  z: Z + 6,
+  vx: 0,
+  vy: 1,
+  vz: -14,
+  wx: 0,
+  wz: 0,
+  mine: true,
+  lob: false,
+  aim: -1,
+  match: 0,
+  from: null,
+});
+for (let t = 0; t <= 3000 && !hits.length; t += 20) balls.update(t);
+ok(hits[0]?.kind === "car" && hits[0].z > Z && !g.leavesMark(hits[0]), `a snowball hits a friend's van and leaves no mark in the air (${hits[0]?.kind})`);
+ok(g.leavesMark({ kind: "car" }) && g.leavesMark({ kind: "wall" }) && !g.leavesMark({ kind: "prop" }), "my own car and a wall still get one");
+driver.friend.car = null;
+driver.tick();
+ok(g.friendCars.length === 0, "nothing is left in the air once the van has gone");
+
+const clock = friendClock();
+const LOOK = { jacket: 1, pants: 1, hat: 1, skin: 1, gear: 1, scale: 1 };
+/** Friends as the game itself draws them, from what their games send. */
+function screenOf(ids, over = {}) {
+  const camera = new g.THREE.PerspectiveCamera(60, 1.6, 0.1, 3000);
+  camera.position.set(0, 8, 20);
+  camera.lookAt(0, 5, 0);
+  camera.updateMatrixWorld(true);
+  const remotes = new g.RemotePlayers(new g.THREE.Scene(), { heightAt: () => 0, collide: () => false, features: { lifts: [] }, ...over });
+  for (const id of ids) remotes.add(id, "x", LOOK);
+  return { remotes, camera, screen: new FriendScreen(remotes, camera, clock) };
+}
+
+for (const [what, state, half, front] of [
+  ["car", { mode: "drive", vehicle: "car" }, 0.9, g.VEHICLE_SPECS.car.len / 2 - 0.2],
+  ["skier", { mode: "ski" }, 0.3, 0.3],
+]) {
+  const wall = 20;
+  const gap = Math.min(half, 0.7);
+  const collide = (p, r) => p.x > wall - r && ((p.x = wall - r), true);
+  const drive = (over, side = 0) => {
+    const { remotes, screen } = screenOf([2], over);
+    const r = remotes.map.get(2);
+    for (let t = 0; t <= 1; t += 0.1) {
+      screen.hear([{ id: 2, ...state, x: wall - 3 - (1 - t) * 14 + side, y: 0, z: 0, speed: 14, flags: g.F.grounded }]);
+      for (let i = 0; i < 6; i++) screen.frame(1 / 60);
+    }
+    let most = -Infinity;
+    for (let i = 0; i < 60; i++) {
+      screen.frame(1 / 60);
+      most = Math.max(most, r.held.x);
+    }
+    return most;
+  };
+  const free = drive({});
+  ok(free > wall - gap + 0.1, `a stalled ${what} is guessed on for a moment, here to ${(free - wall).toFixed(1)} m past a wall`);
+  const stopped = drive({ collide });
+  ok(stopped <= wall - front && stopped > wall - 3.2, `and is drawn no further than the wall (${(wall - stopped).toFixed(1)} m before it)`);
+  const scrape = drive({ collide: (p, r) => p.x > wall - 2.8 && r > gap + 0.1 });
+  ok(Math.abs(scrape - free) < 0.01, "one that passes close by a wall is not held back");
+}
+
+{
+  const seated = g.F.seated | g.F.hasSkis;
+  for (const [what, flags, prop] of [
+    ["chair", seated, "chair"],
+    ["cabin", seated | g.F.gondola, "gondola"],
+  ])
+    for (const yaw of [0, 0.8]) {
+      const { remotes, screen } = screenOf([2, 3]);
+      const on = [2, 3].map((id) => ({ id, mode: "lift", x: 0, y: 5, z: id === 3 ? 0.2 : 0, yaw, flags }));
+      screen.arrive(on);
+      screen.keep(on, 4);
+      const [a, b] = [2, 3].map((id) => remotes.map.get(id));
+      const dx = b.held.x - a.held.x;
+      const dz = b.held.z - a.held.z;
+      const across = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+      const along = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+      ok(
+        Math.abs(across - 0.633) < 0.02 && Math.abs(along) < 0.02,
+        `two friends in one ${what} are drawn side by side on its bench (${across.toFixed(2)} m, line at ${yaw})`,
+      );
+      const seen = [a, b].filter((r) => r[prop].visible);
+      ok(seen.length === 1, "with one of it drawn");
+      const at = seen[0][prop].position;
+      ok(Math.hypot(at.x - (a.held.x + b.held.x) / 2, at.z - (a.held.z + b.held.z) / 2) < 0.02, "and both evenly in it");
+    }
+
+  const { remotes, camera, screen } = screenOf([2]);
+  const m = meet({ me: { mode: "lift", liftId: f.lifts.find((l) => l.type === "chair_lift").id, yaw: 0 } });
+  Object.assign(m.avatar.root.position, { x: 0, y: 5, z: 0 });
+  remotes.placeMe = m.remotes.placeMe;
+  const behind = [{ id: 2, mode: "lift", x: 0, y: 5, z: 5, flags: seated }];
+  camera.position.set(0, 5.6, 0);
+  camera.lookAt(5, 5.6, 0.5);
+  camera.updateMatrixWorld(true);
+  screen.arrive(behind);
+  screen.keep(behind, 6);
+  const r = remotes.map.get(2);
+  ok(
+    Math.abs(r.held.x - 0.633) < 0.02 && Math.abs(r.held.z) < 0.02 && !r.chair.visible,
+    "a friend who boarded a second after me is drawn beside me in my chair",
+  );
+  let drawn = 0;
+  const { add } = remotes.batch;
+  remotes.batch.add = (...a) => {
+    drawn++;
+    add.apply(remotes.batch, a);
+  };
+  camera.position.set(0, 5.6, 0);
+  camera.lookAt(5, 5.6, -4);
+  camera.updateMatrixWorld(true);
+  g.setShadowReach(0);
+  screen.keep(behind, 0.2);
+  ok(drawn > 0, "and is drawn when I look at them, though their own place on the line is out of view");
+  const off = [{ id: 2, mode: "walk", x: 0, y: 0, z: 5, flags: g.F.grounded }];
+  let last = null;
+  let most = 0;
+  screen.keep(off, 3, 1 / 60, () => {
+    if (last !== null) most = Math.max(most, Math.abs(r.held.z - last));
+    last = r.held.z;
+  });
+  ok(most < 0.5 && Math.abs(r.held.z - 5) < 0.02, `one who gets off glides back to their own place (${most.toFixed(2)} m a frame at most)`);
+
+  const place = (at) => {
+    screen.arrive(behind);
+    screen.keep(behind, 4);
+    at();
+    let least = Infinity;
+    const there = [{ id: 2, mode: "walk", x: 900, y: 0, z: 0, flags: g.F.grounded }];
+    screen.hear(there);
+    screen.keep(there, 1, 1 / 60, () => {
+      if (r.held.x > 450) least = Math.min(least, 5 - Math.hypot(r.held.x - 900, r.held.z));
+    });
+    return least;
+  };
+  ok(place(() => {}) > 4.99, "one who is somewhere else at once is drawn right there");
+  ok(
+    place(() => {
+      for (let i = 0; i < 60; i++) {
+        if (i % 6 === 0) screen.hear([{ ...off[0], x: 0 }]);
+        clock.pass(1000 / 60);
+        remotes.update(1 / 60, 1, camera, 12, true);
+      }
+      screen.frame(1 / 60);
+      ok(Math.abs(r.held.z - 5) < 0.01, "after I have been indoors, one who got off meanwhile stands in their own place");
+    }) > 4.99,
+    "and wherever they go next",
+  );
+
+  const avatar = new g.Avatar({ lifts: f.lifts });
+  avatar.chairSide = 0.3;
+  const p = { ...m.s.player, yaw: 0.8 };
+  avatar.update(p, m.s.stats, DT, 0, 1);
+  ok(
+    avatar.chair.visible && Math.abs(avatar.chair.position.x - 0.3 * Math.cos(0.8)) < 1e-6 && Math.abs(avatar.chair.position.z + 0.3 * Math.sin(0.8)) < 1e-6,
+    "my own chair stands to the side of me, along its bench",
+  );
+}
+
+{
+  const level = () => 0;
+  for (const [type, kind] of [
+    ["chair_lift", "chair"],
+    ["gondola", "cabin"],
+    ["t-bar", "tow"],
+  ]) {
+    const liftId = f.lifts.find((l) => l.type === type).id;
+    const m = meet({ me: { mode: "lift", liftId } });
+    const lift = new g.SharedLift();
+    let theirs;
+    for (let i = 0; i < 120; i++) {
+      lift.begin(DT);
+      m.remotes.placeMe(lift, 1, DT);
+      theirs = lift.place(7, kind, { x: X, y: Y, z: Z, yaw: 0 }, DT, level);
+    }
+    ok(
+      kind === "tow" ? theirs.hasChair && m.avatar.chairSide === 0 : !theirs.hasChair && m.avatar.chairSide > 0.3,
+      `on a ${type} my own ride makes room for a friend's`,
+    );
+    m.s.player.mode = "ski";
+    m.remotes.placeMe(lift, 1, DT);
+    ok(m.avatar.chairSide === 0, "and is put back once off it");
+  }
+  /** One screen: me at `z` 0 of the line, friends by how far ahead of me they are; everybody rides towards -z. */
+  const ride = (me, friends, kind, seconds, lift = new g.SharedLift(), from = 0) => {
+    const drawn = new Map();
+    let worst = 0;
+    for (let t = from; t < from + seconds; t += DT) {
+      const z = -4.5 * t;
+      lift.begin(DT);
+      const mine = me === null ? null : lift.place(me, kind, { x: 0, y: 5, z, yaw: 0 }, DT, level);
+      if (mine) drawn.set(me, { x: mine.x, z: mine.z - z, y: mine.y, chair: mine.hasChair, side: mine.chairSide });
+      for (const [id, ahead] of friends) {
+        const a = typeof ahead === "function" ? ahead(t) : ahead;
+        const r = lift.place(id, kind, { x: 0, y: 5, z: z - a, yaw: 0 }, DT, level);
+        const was = drawn.get(id);
+        if (was) worst = Math.max(worst, Math.hypot(r.x - was.x, r.z - z - was.z) / DT);
+        drawn.set(id, { x: r.x, z: r.z - z, y: r.y, chair: r.hasChair, side: r.chairSide });
+      }
+    }
+    return { drawn, worst, lift };
+  };
+  const apart = (drawn) => {
+    const all = [...drawn.values()];
+    let least = Infinity;
+    for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) least = Math.min(least, Math.hypot(all[i].x - all[j].x, all[i].z - all[j].z));
+    return least;
+  };
+  const chairs = (drawn) => [...drawn.values()].filter((d) => d.chair).length;
+
+  const two = ride(1, [[2, 0.2]], "chair", 3);
+  ok(apart(two.drawn) > 0.6 && chairs(two.drawn) === 1, `two who board together sit side by side in one chair (${apart(two.drawn).toFixed(2)} m)`);
+  ok(two.drawn.get(1).x === 0 && two.drawn.get(1).z === 0, "and my own place does not move");
+  const later = ride(1, [[2, -5.7]], "chair", 4);
+  ok(
+    chairs(later.drawn) === 1 && apart(later.drawn) < 0.7 && later.worst < 14,
+    `one who boards a second later comes up to the same chair (${later.worst.toFixed(1)} m/s at most)`,
+  );
+  const other = ride(2, [[1, -0.2]], "chair", 3);
+  ok(two.drawn.get(2).x > 0 && other.drawn.get(1).x < 0, "both see the same one on the right");
+  ok(Math.abs(two.drawn.get(1).side - 0.317) < 0.02, "the chair is drawn with me on the left half of its bench");
+  const four = ride(
+    3,
+    [
+      [1, 0.5],
+      [2, -1],
+      [9, 1.5],
+    ],
+    "chair",
+    4,
+  );
+  ok(apart(four.drawn) > 0.6 && chairs(four.drawn) === 1, `four fill one chair (${apart(four.drawn).toFixed(2)} m apart)`);
+  const cabin = ride(
+    3,
+    [
+      [1, 0.5],
+      [2, -1],
+    ],
+    "cabin",
+    4,
+  );
+  ok(apart(cabin.drawn) > 0.6 && chairs(cabin.drawn) === 1, "three share a cabin");
+  const watched = ride(
+    null,
+    [
+      [1, 0],
+      [2, 0.4],
+    ],
+    "chair",
+    3,
+  );
+  ok(apart(watched.drawn) > 0.6 && chairs(watched.drawn) === 1, "two friends seen from the snow share a chair too");
+  const five = ride(
+    null,
+    [
+      [1, 0],
+      [2, 0.1],
+      [3, 0.2],
+      [4, 0.3],
+      [5, 0.4],
+    ],
+    "chair",
+    4,
+  );
+  ok(chairs(five.drawn) === 2, "a fifth does not squeeze onto a chair for four");
+  const fourth = ride(
+    null,
+    [
+      [1, 0],
+      [2, 0.1],
+      [3, 0.2],
+      [4, 0.3],
+    ],
+    "cabin",
+    4,
+  );
+  ok(chairs(fourth.drawn) === 2, "nor a fourth into a cabin for three");
+  const passing = new g.SharedLift();
+  let down = 0;
+  for (let i = 0; i < 60; i++) {
+    passing.begin(DT);
+    passing.place(1, "chair", { x: 0, y: 5, z: 0, yaw: 0 }, DT, level);
+    down = passing.place(2, "chair", { x: 2, y: 5, z: 0, yaw: Math.PI }, DT, level).x;
+  }
+  ok(down === 2, "riders going the other way keep their own chair");
+  const far = ride(1, [[2, 9]], "chair", 2);
+  ok(chairs(far.drawn) === 2 && far.drawn.get(2).z === -9, "somebody further up the line keeps their own chair");
+  const alone = ride(1, [], "chair", 2);
+  ok(alone.drawn.get(1).side === 0, "alone, the chair is where it always was");
+  const pass = ride(1, [[2, (t) => 3 * t - 12]], "chair", 9);
+  ok(pass.worst < 16 && chairs(pass.drawn) === 2, `one who fast-forwards past slides over and on without a jump (${pass.worst.toFixed(1)} m/s at most)`);
+  const left = ride(
+    null,
+    [
+      [2, 0.4],
+      [3, 0.8],
+    ],
+    "chair",
+    2,
+    ride(
+      1,
+      [
+        [2, 0.4],
+        [3, 0.8],
+      ],
+      "chair",
+      3,
+    ).lift,
+    3,
+  );
+  ok(chairs(left.drawn) === 1 && apart(left.drawn) > 0.6, "when the first gets off, the others go on in one chair");
+  for (const at of [0, 0.3, -0.3, 1.5]) {
+    const tow = ride(1, [[2, at]], "tow", 9);
+    ok(
+      apart(tow.drawn) >= 1.98 && tow.drawn.get(2).x === 0 && tow.drawn.get(2).y < 0.02,
+      `on a drag lift one boarding ${at} m ahead is towed clear of me, on the snow (${apart(tow.drawn).toFixed(2)} m)`,
+    );
+  }
+  const queue = ride(
+    1,
+    [
+      [2, 0.2],
+      [3, 0.4],
+      [4, -0.2],
+    ],
+    "tow",
+    9,
+  );
+  ok(apart(queue.drawn) >= 1.98, `four at once on a drag lift are all clear of each other (${apart(queue.drawn).toFixed(2)} m)`);
+}
+
+console.log(bad ? `${bad} FAILED` : "ALL OK");
+process.exit(bad ? 1 : 0);

@@ -4,6 +4,7 @@ import { boardGeometry } from "../world/signFace";
 import * as THREE from "three";
 import { flightDrop, lyingAt } from "../world/drawnRoofs";
 import { landingY } from "../world/landing";
+import { meshSolidToWalkers } from "../world/walkerSolids";
 import type { World } from "../types";
 import type { NpcSystem, Body } from "../npc";
 import type { Command, SimState, SimInput } from "../sim";
@@ -35,7 +36,7 @@ import { WORLD_EPOCH_MIN } from "../net/worldClock";
 import { TIME_SCALE } from "../sim/state";
 import { seedT, type Happening } from "../events/schedule";
 import { hash01 } from "../npc/rng";
-import { BIG, Balls, H, SMALL, qPos, qVel, stepBall, type Ball, type BallHit } from "./balls";
+import { BIG, Balls, H, leavesMark, SMALL, qPos, qVel, stepBall, type Ball, type BallHit } from "./balls";
 import { CamSnow, Splats } from "./splats";
 import type { Wearer } from "./stuckSnow";
 import { Reactions } from "./reactions";
@@ -691,7 +692,7 @@ export class SnowballGlue {
       case "police":
       case "prop":
         this.puffs.spawn(h.x, h.z, b.big ? 0.6 : 0.4, h.nx * 2, h.nz * 2, h.y);
-        if (h.kind !== "prop") this.splats.surface(h.x, h.y, h.z, _v.set(h.nx, h.ny, h.nz), size, h.kind === "wall" ? "wall" : "car");
+        if (leavesMark(h)) this.splats.surface(h.x, h.y, h.z, _v.set(h.nx, h.ny, h.nz), size, h.kind === "wall" ? "wall" : "car");
         soft(h.kind === "wall" ? 0.45 : 0.5);
         if (h.kind === "car" || h.kind === "police") audio.play("clunk", at, { gain: 0.18, pitch: 0.7 });
         if (h.kind === "police") this.reactions.policeCar(h.x, h.y, h.z, b.mine);
@@ -1216,6 +1217,7 @@ export class SnowballGlue {
       b.position.y = 1.55;
       s.add(post, b);
       g.add(s);
+      meshSolidToWalkers(s, (x, z) => this.o.world.heightAt(x, z));
     }
     return g;
   }

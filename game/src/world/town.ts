@@ -22,6 +22,7 @@ import { WallFrame, board, ledge, logEnd, quadCols, quadN, windowKit } from "./b
 import type { SnowFoot } from "./wallFoot";
 import { type VenueFront, baseAround, shopOpening } from "./shopOpening";
 import { ATLAS, deeperSnow, Builder, CELL_M, type RoofInfo, SNOW, SNOW_SHADE, buildRoof } from "./roofs";
+import { solidToWalkers } from "./walkerSolids";
 import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
@@ -335,6 +336,8 @@ const HANG_UNDER_BOARD_M = 3.05;
 const HANG_OWN_M = 4;
 /** A venue the map puts out in the open, with no house, has its sign on two posts. */
 const POST_SIGN_UP_M = 1.55;
+const CANOPY_FROM_M = 2.68;
+const CANOPY_TO_M = 3.2;
 /** How far below the top of the wall a roof edge can hang, and how far out it reaches past a sign on the wall. */
 const EAVE_M = 0.5,
   EAVE_OUT_M = 0.9;
@@ -408,6 +411,7 @@ function edgeBalconies(
   P: ReturnType<typeof protos>,
   m: THREE.Matrix4,
   r: () => number,
+  groundAt: (x: number, z: number) => number,
 ): void {
   const lm = bd.landmark;
   const { ax, az, ux, uz, nx, nz, len } = e;
@@ -423,6 +427,7 @@ function edgeBalconies(
     for (let lv = 1; lv < bd.levels && ground + lv * CELL_M < top - 1; lv++) {
       if (r() < 0.12 || walled) continue;
       D.add(bp, place(ax + ux * s, ground + lv * CELL_M + 0.05, az + uz * s, yaw, 1, 1, 1, m));
+      if (lv === 1) solidToWalkers(bp, m, groundAt);
     }
   }
 }
@@ -640,8 +645,10 @@ export class Town {
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     const m4 = new THREE.Matrix4();
     for (const v of f.venues)
-      if (!this.doors.some((d) => d.venue?.id === v.id))
+      if (!this.doors.some((d) => d.venue?.id === v.id)) {
         det.at(v.door[0], v.door[1]).add(P.signPosts, place(v.door[0], hf.heightAt(v.door[0], v.door[1]), v.door[1], 0, 1, 1, 1, m4));
+        solidToWalkers(P.signPosts, m4, (x, z) => hf.heightAt(x, z));
+      }
     this.lampMat = glowMat;
     const signs = this.venueSignsAt;
     signs.push(...this.placeVenueSigns(f.venues, hf, q));
@@ -1130,15 +1137,23 @@ export class Town {
         nz = ux;
       const x = ax + ux * s,
         z = az + uz * s;
-      const y = hf.heightAt(x + nx * 0.8, z + nz * 0.8);
+      const groundAt = (gx: number, gz: number): number => hf.heightAt(gx, gz);
+      const y = groundAt(x + nx * 0.8, z + nz * 0.8);
       doorY = y;
       const yaw = Math.atan2(nx, nz);
       const leaf = new THREE.Color(["#3a2618", "#5a2a20", "#2f3a2c", "#4a3a2a", "#20262e"][Math.floor(r() * 5)]);
+      const canopy = (wide: number, deep: number, room: ReturnType<typeof porchRoom>): void => {
+        if (!room) return;
+        const sx = wide * room.across,
+          sz = deep * room.out;
+        D.add(P.canopy, place(x, y, z, yaw, sx, 1, sz, m));
+        solidToWalkers(P.canopy, m, groundAt);
+        q.addEave(x + nx * 0.93 * sz, z + nz * 0.93 * sz, yaw, 1.45 * sx, 0.95 * sz, y + CANOPY_FROM_M, y + CANOPY_TO_M);
+      };
       if (venue) {
         D.add(P.door(new THREE.Color("#2a1e16")), place(x, y, z, yaw, 1.7, 1.1, 1, m));
         G.add(P.glassDoor, place(x, y, z, yaw, 1, 1, 1, m));
-        const room = porchRoom(q, x, z, nx, nz, 1.75, 1.98);
-        if (room) D.add(P.canopy, place(x, y, z, yaw, 1.25 * room.across, 1, 1.1 * room.out, m));
+        canopy(1.25, 1.1, porchRoom(q, x, z, nx, nz, 1.75, 1.98));
         G.add(P.lampBox, place(x - ux * 1.2, y + 2.55, z - uz * 1.2, yaw, 1, 1, 1, m));
         G.add(P.lampBox, place(x + ux * 1.2, y + 2.55, z + uz * 1.2, yaw, 1, 1, 1, m));
         glow.add(x + nx * 2.5, z + nz * 2.5, 6, 0.35);
@@ -1148,10 +1163,7 @@ export class Town {
         if (bd.kind === "cabin" || bd.kind === "house") {
           const room = porchRoom(q, x, z, nx, nz, 1.2, 2.1);
           if (room) D.add(P.porch, place(x, y, z, yaw, room.across, 1, room.out, m));
-        } else if (bd.kind !== "industrial") {
-          const room = porchRoom(q, x, z, nx, nz, 1.26, 1.62);
-          if (room) D.add(P.canopy, place(x, y, z, yaw, 0.9 * room.across, 1, 0.9 * room.out, m));
-        }
+        } else if (bd.kind !== "industrial") canopy(0.9, 0.9, porchRoom(q, x, z, nx, nz, 1.26, 1.62));
         G.add(P.lampBox, place(x + ux * 0.85, y + 2.3, z + uz * 0.85, yaw, 1, 1, 1, m));
         glow.add(x + nx * 1.6, z + nz * 1.6, 4.5, 0.42);
       }
@@ -1232,7 +1244,7 @@ export class Town {
       const e: EdgeFrame = { ax, az, ux, uz, nx, nz, len };
       const balconyEdge =
         (bd.kind === "apartments" || bd.kind === "hotel" || (rebuilt && lm === "levintori")) && bd.levels >= 2 && len >= 7 && len >= longest * 0.6;
-      if (balconyEdge) edgeBalconies(bd, i, e, q, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r);
+      if (balconyEdge) edgeBalconies(bd, i, e, q, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r, (x, z) => hf.heightAt(x, z));
       if (bd.kind !== "industrial") edgeGlow(e, u0, lit, glow);
     }
   }

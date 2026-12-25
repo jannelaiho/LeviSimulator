@@ -135,7 +135,7 @@ function seen(gear, ticks, steer = 0, vcol = 0) {
   let feet = NaN;
   batch.add = (_x, y) => (feet = y);
   const eye = new M.THREE.Vector3(5, 0, -LIP);
-  const world = { heightAt, features: { lifts: [] } };
+  const world = { heightAt, collide: () => false, features: { lifts: [] } };
   const mail = [];
   const drawn = [];
   let sent = -SEND_MS;

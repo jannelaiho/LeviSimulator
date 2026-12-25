@@ -16,6 +16,7 @@ import type { Group } from "../quests/coop";
 import type { VehicleKind } from "../sim/driveTypes";
 import { currentVehicle } from "../sim/vehicle";
 import { sampleFrom, type RemotePlayer } from "../net/remotes";
+import { frozenSnow } from "./frozenSnow";
 import { yawToWire } from "../net/protocol";
 
 type Result = true | string;
@@ -73,6 +74,7 @@ export default defineFeature("setups", {
     const interiors = ctx.get("interiors");
     const fakes = new Map<number, { x: number; z: number; yaw: number }>();
     let drawRow: AppContext["npcs"]["extras"][number] | null = null;
+    let snow: THREE.Group | null = null;
     const fakeId = (n: number) => 9000 + n;
 
     // a lone sample is enough for a remote to stand where it was put, but it is re-sent so it never goes stale
@@ -254,6 +256,12 @@ export default defineFeature("setups", {
       },
       traffic(x: number | null, z = 0, yaw = 0): Result {
         ctx.npcs.traffic.pose(x === null ? null : { x, z, yaw });
+        return true;
+      },
+      wheelSnow(x: number | null, z = 0, yaw = 0): Result {
+        snow?.removeFromParent();
+        snow = x === null ? null : frozenSnow(ctx, x, z, yaw);
+        if (snow) ctx.scene.add(snow);
         return true;
       },
       async interior(venueId: string, pointKind = ""): Promise<Result> {

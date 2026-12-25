@@ -9,6 +9,7 @@ import { type GlowMap, type GlowUniforms, applyGlow, DEAD_LIGHT } from "./lights
 import { C, Chunked, deferredMeshes, PAINT, Proto, deform, place, rod, sphere, type Part } from "./mesh";
 import { rng, signedArea } from "./util";
 import { addThinPole } from "./thinSolids";
+import { isSolid, solidToWalkers, standsSolid } from "./walkerSolids";
 import { addSeat } from "./seats";
 import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
 import { pennantTexture, registerPoleFlag, setFlagSimMaterial } from "../render/flagSim";
@@ -676,6 +677,8 @@ interface Item {
   far?: boolean;
   solid?: number | [number, number];
   ch?: number;
+  /** Half width, half depth, underside and top of a roof that stands out over the walls. */
+  eave?: [number, number, number, number];
   align?: boolean;
   light?: [number, number];
   glowMatch?: boolean;
@@ -718,13 +721,13 @@ function fixtureItems(it: (o: Item) => Item) {
       mode: "wall",
       r: 1.25,
       d: 0.55,
-      protos: [woodpileProto(true), woodpileProto(false)],
+      protos: [standsSolid(woodpileProto(true)), standsSolid(woodpileProto(false))],
       solid: [1.25, 0.32],
       ch: 1.2,
       far: true,
     }),
     hideBench: it({ name: "hideBenches", mode: "wall", r: 0.85, d: 0.5, protos: [hideBenchProto()], solid: [0.8, 0.22], ch: 0.85 }),
-    skis: it({ name: "leaningSkis", mode: "wall", r: 0.6, d: 0.4, protos: [skisProto()] }),
+    skis: it({ name: "leaningSkis", mode: "wall", r: 0.6, d: 0.4, protos: [standsSolid(skisProto())] }),
     thermo: it({ name: "thermometers", mode: "onwall", r: 0.2, d: 1.6, protos: [thermometerProto()] }),
     antlers: it({ name: "antlers", mode: "onwall", r: 0.6, d: 2.4, protos: [antlersProto()] }),
     dish: it({ name: "satDishes", mode: "onwall", r: 0.5, d: -1, protos: [satDishProto()] }),
@@ -732,7 +735,7 @@ function fixtureItems(it: (o: Item) => Item) {
       name: "firePits",
       mode: "back",
       r: 2.6,
-      protos: [firepitProto(false), firepitProto(true), firepitProto(true)],
+      protos: [standsSolid(firepitProto(false)), standsSolid(firepitProto(true)), standsSolid(firepitProto(true))],
       glow: [embersProto()],
       glowOnly: 0,
       solid: 0.85,
@@ -758,6 +761,7 @@ function fixtureItems(it: (o: Item) => Item) {
       paints: SHED_PAINT,
       solid: [1.32, 1.02],
       ch: 2.6,
+      eave: [1.5, 1.3, 2, 3.05],
       align: true,
       far: true,
     }),
@@ -787,12 +791,12 @@ function freeItems(it: (o: Item) => Item) {
     }),
     ahkio: it({ name: "ahkios", mode: "free", r: 1.1, protos: [ahkioProto()] }),
     pulkka: it({ name: "toboggans", mode: "free", r: 0.6, protos: [pulkkaProto()], paints: BRIGHT }),
-    bush: it({ name: "bushes", mode: "free", r: 1.0, protos: [1, 2, 3, 4].map((s) => bushProto(s)) }),
+    bush: it({ name: "bushes", mode: "free", r: 1.0, protos: [1, 2, 3, 4].map((s) => standsSolid(bushProto(s))) }),
     bushLit: it({
       name: "litBushes",
       mode: "free",
       r: 1.0,
-      protos: [1, 2, 3, 4].map((s) => bushProto(s)),
+      protos: [1, 2, 3, 4].map((s) => standsSolid(bushProto(s))),
       glow: bushLights,
       wired: true,
       glowMatch: true,
@@ -802,7 +806,7 @@ function freeItems(it: (o: Item) => Item) {
       name: "litSpruces",
       mode: "free",
       r: 1.1,
-      protos: [spruceProto()],
+      protos: [standsSolid(spruceProto())],
       glow: [spruceLightsProto(false), spruceLightsProto(true)],
       wired: true,
       solid: 0.35,
@@ -819,16 +823,27 @@ function freeItems(it: (o: Item) => Item) {
       light: [2.2, 0.3],
     }),
     snowman: it({ name: "snowmen", mode: "free", r: 0.8, protos: [snowmanProto()], paints: BRIGHT, solid: 0.45, ch: 1.6 }),
-    snowFort: it({ name: "snowForts", mode: "free", r: 1.6, protos: [snowFortProto()] }),
+    snowFort: it({ name: "snowForts", mode: "free", r: 1.6, protos: [standsSolid(snowFortProto())] }),
     grill: it({ name: "grills", mode: "free", r: 0.6, protos: [grillProto()], solid: 0.35 }),
   };
 }
 
 function streetItems(it: (o: Item) => Item) {
   return {
-    mailbox: it({ name: "mailboxes", mode: "road", r: 0.4, protos: [mailboxProto(1)], paints: ["#2f6b3a", "#a32a22", "#8a9096", "#1f3f6e"] }),
-    mailboxes: it({ name: "mailboxRacks", mode: "road", r: 1.2, protos: [mailboxProto(3), mailboxProto(4), mailboxProto(5)] }),
-    laundry: it({ name: "clotheslines", mode: "back", r: 2.3, protos: [laundryProto(1), laundryProto(2), laundryProto(3)], align: true }),
+    mailbox: it({ name: "mailboxes", mode: "road", r: 0.4, protos: [standsSolid(mailboxProto(1))], paints: ["#2f6b3a", "#a32a22", "#8a9096", "#1f3f6e"] }),
+    mailboxes: it({
+      name: "mailboxRacks",
+      mode: "road",
+      r: 1.2,
+      protos: [standsSolid(mailboxProto(3)), standsSolid(mailboxProto(4)), standsSolid(mailboxProto(5))],
+    }),
+    laundry: it({
+      name: "clotheslines",
+      mode: "back",
+      r: 2.3,
+      protos: [standsSolid(laundryProto(1)), standsSolid(laundryProto(2)), standsSolid(laundryProto(3))],
+      align: true,
+    }),
     flag: it({ name: "flagpoles", mode: "free", r: 0.6, protos: [flagpoleProto()], cloth: { proto: pennantProto(), y: PENNANT_Y }, solid: 0.15, far: true }),
     picnic: it({ name: "picnicTables", mode: "free", r: 1.4, protos: [picnicProto()], solid: [0.95, 0.85], ch: 0.75, align: true }),
     swing: it({
@@ -1331,6 +1346,8 @@ export class Yards {
     const b = (item.far ? this.far : this.near).at(x, z);
     b.add(p, place(x, gy, z, yaw, 1, 1, 1, this.m), null, paint);
     placedYard(item.name, x, gy, z, yaw, item.protos.indexOf(p));
+    if (isSolid(p)) solidToWalkers(p, this.m, this.groundAt);
+    if (item.eave) this.q.addEave(x, z, yaw, item.eave[0], item.eave[1], gy + item.eave[2], gy + item.eave[3]);
     if (item.glow && gi >= 0) {
       (item.wired ? this.wiredB : this.glowB).at(x, z).add(item.glow[gi], this.m);
       if (item.light) this.glow.add(x, z, item.light[0], item.light[1], { ownPower: !item.wired });
@@ -1340,6 +1357,7 @@ export class Yards {
     registerPoleFlag({ kind: "pennant", x, y: gy + item.cloth.y, z, yaw, L: PENNANT_L, H: 0.42, u0: 0.05, poleR: 0.045, top: gy + 9.05, base: gy });
   }
 
+  private readonly groundAt = (x: number, z: number): number => this.hf.heightAt(x, z);
   private count(name: string, n = 1): void {
     this.counts[name] = (this.counts[name] ?? 0) + n;
   }

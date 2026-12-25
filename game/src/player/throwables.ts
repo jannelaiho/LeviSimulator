@@ -15,6 +15,7 @@ import type { InteriorSystem } from "../interiors";
 import type { Collider, InteriorLayout } from "../interiors/layout";
 import type { AttackMod } from "../combat/weapons";
 import { remoteToss } from "../net/remotes";
+import { anyCar, friendCars } from "../friendBodies/rules";
 import { SnowPuffs } from "../fx/snowPuff";
 import { landingNormal, landingY, landsInSnow, thrownIntoSide } from "../world/landing";
 import { propPhysicsRegistry } from "../world/propPhysics";
@@ -62,6 +63,8 @@ export const ARC_AFTER_S = 0.15;
 const FOLLOW_T = 0.5;
 const MAX_AGE = 9;
 const GHOST_KEEP = 25;
+/** Nothing comes to rest on a friend's roof, which drives away: what lands there falls through, and only what comes from the side bounces. */
+const FROM_THE_SIDE_M = 0.25;
 
 interface Env {
   indoor: boolean;
@@ -134,14 +137,17 @@ export function outdoorEnv(world: World, parent: THREE.Object3D, getState: () =>
           return { car: false };
         }
       }
-      for (const v of cars()) {
+      const mine = cars();
+      for (let i = 0; i < mine.length + friendCars.length; i++) {
+        const v = anyCar(mine, i);
         if (Math.abs(v.x - pos.x) > 4 || Math.abs(v.z - pos.z) > 4) continue;
         const sp = VEHICLE_SPECS[v.kind];
         if (!sp || pos.y > v.y + roofH(v.kind) - 0.1) continue;
         const [a, c] = local(v, pos.x, pos.z);
         const ha = sp.len / 2 + r * 0.5,
           hc = sp.wid / 2 + r * 0.5;
-        if (Math.abs(a) >= ha || Math.abs(c) >= hc) continue;
+        const deep = Math.min(ha - Math.abs(a), hc - Math.abs(c));
+        if (deep <= 0 || (i >= mine.length && deep > FROM_THE_SIDE_M)) continue;
         const fx = -Math.sin(v.yaw),
           fz = -Math.cos(v.yaw);
         if (ha - Math.abs(a) < hc - Math.abs(c)) {

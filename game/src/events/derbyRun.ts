@@ -1,5 +1,5 @@
 import type { Path } from "./path";
-import { derbyNpcS } from "./rules";
+import { hash01 } from "../npc/rng";
 import type { Pt } from "../types";
 
 type Loop = Pick<Path, "at" | "total">;
@@ -12,6 +12,34 @@ export interface SledPlace {
   x: number;
   z: number;
   yaw: number;
+}
+
+export const DERBY_HEAT = 100,
+  DERBY_LINEUP = 12,
+  DERBY_LAPS = 2,
+  DERBY_CPS = 6;
+export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-Tonttu", "Elle & Pertti", "Niilo & Lumipallo", "Sanna & Rudolfin Serkku"] as const;
+
+export function derbyHeat(heat: number, lapLen: number): { name: string; T: number; stopAt: number }[] {
+  const out: { name: string; T: number; stopAt: number }[] = [];
+  const off = Math.floor(hash01(heat, 91) * DERBY_NPCS.length);
+  for (let i = 0; i < 3; i++) {
+    const T = ((lapLen * DERBY_LAPS) / 8.6) * (0.92 + hash01(heat, 92 + i) * 0.38);
+    out.push({ name: DERBY_NPCS[(off + i * 2) % DERBY_NPCS.length], T, stopAt: hash01(heat, 95 + i) < 0.3 ? 0.3 + hash01(heat, 98 + i) * 0.5 : -1 });
+  }
+  return out;
+}
+export function derbyNpcS(n: { T: number; stopAt: number }, t: number, total: number): number {
+  if (t <= 0) return 0;
+  const stop = n.stopAt > 0 ? 3 : 0;
+  const T = n.T;
+  const run = (tt: number) => {
+    const k = Math.min(1, tt / (T - stop));
+    return (k < 0.08 ? (k * k) / 0.16 : k - 0.04) / 0.96;
+  };
+  let tt = t;
+  if (stop && t > n.stopAt * T) tt = Math.max(n.stopAt * T, t - stop);
+  return Math.min(1, run(tt)) * total;
 }
 
 /** From a rival's sleigh to its reindeer, in metres. */

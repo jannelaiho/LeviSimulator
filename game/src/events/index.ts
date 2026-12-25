@@ -24,14 +24,8 @@ import { bannerSpot, buildPlaces, doorFront, Path, type Places } from "./places"
 import { EventProps } from "./props";
 import {
   AIR_TRIES,
-  DERBY_CPS,
-  DERBY_HEAT,
   DERBY_HERDER,
   grazing,
-  DERBY_LAPS,
-  DERBY_LINEUP,
-  derbyHeat,
-  derbyNpcS,
   JUDGES,
   entourageAt,
   livePos,
@@ -49,7 +43,8 @@ import {
   STAR_HERE,
   torchS,
 } from "./rules";
-import { RIVAL_DEER_M, rivalPlace, rivalWay } from "./derbyRun";
+import { DERBY_CPS, DERBY_HEAT, DERBY_LAPS, DERBY_LINEUP, derbyHeat, derbyNpcS, RIVAL_DEER_M, rivalPlace, rivalWay } from "./derbyRun";
+import { newRig, SLED_AHEAD_M } from "./sledRoom";
 import {
   auroraForecast,
   isDestination,
@@ -103,7 +98,9 @@ export interface EventsNet {
   readonly remotes: {
     readonly map: Map<number, { nick: string; cur: { x: number; z: number; interior: string; mode: string; vcol: number } | null }>;
     readonly list: readonly {
+      readonly id: number;
       readonly visible: boolean;
+      readonly muted: boolean;
       readonly velocityX: number;
       readonly velocityZ: number;
       cur: { x: number; z: number; yaw: number; vcol: number; interior: string; mode: string } | null;
@@ -352,6 +349,7 @@ export class EventSystem {
     const k = this.held;
     this.rules.sledIn.f = (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0);
     this.rules.sledIn.r = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
+    if (this.rules.state(s).sled) this.meetFriendSleds();
     this.rules.stepSled(s, dt);
     this.rules.shareRace(s);
     this.rules.friends?.tick(dt);
@@ -1840,11 +1838,32 @@ export class EventSystem {
     }
   }
 
+  private meetFriendSleds(): void {
+    const friends = this.o.net?.remotes.list ?? NOBODY;
+    const room = this.rules.sledRoom;
+    let n = 0;
+    for (let i = 0; i < friends.length; i++) {
+      const f = friends[i],
+        c = f.cur;
+      if (!c || !f.visible || f.muted || derbyOf(c) < 0) continue;
+      if (n === room.friends.length) room.friends.push(newRig());
+      const rig = room.friends[n++];
+      rig.id = f.id;
+      rig.yaw = c.yaw;
+      rig.x = c.x - Math.sin(c.yaw) * SLED_AHEAD_M;
+      rig.z = c.z - Math.cos(c.yaw) * SLED_AHEAD_M;
+      rig.vx = f.velocityX;
+      rig.vz = f.velocityZ;
+      rig.yields = true;
+    }
+    room.friendCount = n;
+  }
+
   private playerSled(x: number, z: number, yaw: number, graze: number, who: number): void {
     const y = this.y(x, z);
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
-    this.props.sleighs.add(x + fx * 0.5, y, z + fz * 0.5, yaw);
+    this.props.sleighs.add(x + fx * SLED_AHEAD_M, y, z + fz * SLED_AHEAD_M, yaw);
     this.props.reindeer(x + fx * 3.3, y, z + fz * 3.3, yaw, who, graze);
   }
 

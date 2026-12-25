@@ -5,7 +5,8 @@ const out = await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { Rules, DERBY_HEAT, DERBY_LINEUP, derbyHeat, DERBY_LAPS, DERBY_CPS } from "./src/events/rules.ts";`,
+      `export { Rules } from "./src/events/rules.ts";`,
+      `export { DERBY_HEAT, DERBY_LINEUP, derbyHeat, DERBY_LAPS, DERBY_CPS } from "./src/events/derbyRun.ts";`,
       `export { slalomField, bigairField } from "./src/events/schedule.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
       `export { Contests } from "./src/events/contest.ts";`,

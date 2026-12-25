@@ -55,8 +55,8 @@ function word(use: BannerUse): THREE.BufferGeometry {
 }
 
 const HALF_WIDTH_M = 3;
-/** The derby's stands across the course, and three sleighs drive under it side by side. */
-const WIDER: Partial<Record<BannerUse, number>> = { derby: 5 };
+/** The derby's stands across the course, and three sleighs drive under it side by side with room for a fourth. */
+const WIDER: Partial<Record<BannerUse, number>> = { derby: 6.6 };
 /** Metres from the middle of a banner to each of its posts. */
 export const bannerHalf = (use: BannerUse): number => WIDER[use] ?? HALF_WIDTH_M;
 

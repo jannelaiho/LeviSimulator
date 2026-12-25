@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { helperWatch } from "./e2e/helpers/helperWatch.mjs";
-import { looksOf, pausedLine } from "./e2e/helpers/playerLooks.mjs";
+import { looksOf, pausedLine, phoneContext } from "./e2e/helpers/playerLooks.mjs";
 import { runGroup } from "./e2e/helpers/runGroup.mjs";
 import { shiftedClock } from "./e2e/helpers/shiftedClock.mjs";
 import { dateTogether } from "./e2e/lib.mjs";
@@ -102,6 +102,11 @@ assert.deepEqual(looksOf("desktop,", 2, "phone"), [
   { screen: "phone", style: null },
 ]);
 assert.equal(looksOf("", 3, "phone").length, 3);
+assert.deepEqual(looksOf("phone-small+kunta", 1), [{ screen: "phone-small", style: "kunta" }]);
+assert.deepEqual(phoneContext("webkit").viewport, { width: 844, height: 390 });
+assert.deepEqual(phoneContext("webkit").screen, { width: 844, height: 390 });
+assert.deepEqual(phoneContext("chromium", "phone-small").viewport, { width: 667, height: 375 });
+assert.equal(phoneContext("firefox").isMobile, undefined);
 assert.throws(() => looksOf("phone", 2), /names 1 players, the run has 2/);
 assert.throws(() => looksOf("kunta&x=1", 1), /not a screen or a style/);
 

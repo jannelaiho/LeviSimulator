@@ -2,7 +2,7 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { chromium, devices, firefox, webkit } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 // the runner starts a copy of this file from a folder beside helpers/, hence "../helpers/"
 import { helperWatch } from "../helpers/helperWatch.mjs";
 
@@ -11,7 +11,7 @@ const helpers = helperWatch();
 const lib = await import("../lib.mjs");
 const { firefoxOptions } = await import("../helpers/firefox.mjs");
 const { shiftedClock } = await import("../helpers/shiftedClock.mjs");
-const { looksOf, pausedLine } = await import("../helpers/playerLooks.mjs");
+const { looksOf, pausedLine, phoneContext } = await import("../helpers/playerLooks.mjs");
 const { pageFaults, RunStopped, stepLimit, stepRunner, stopWatch } = await import("../helpers/stepResult.mjs");
 const { runGroup } = await import("../helpers/runGroup.mjs");
 const { openVersions } = await import("../helpers/versions.mjs");
@@ -24,10 +24,6 @@ const dir = path.resolve(process.env.E2E_STEPS);
 const versions = process.env.E2E_VERSIONS ? process.env.E2E_VERSIONS.split(",") : [];
 const count = versions.length || Number(process.env.E2E_PLAYERS ?? 2);
 const engine = { webkit, firefox }[process.env.E2E_ENGINE] ?? chromium;
-const PHONE =
-  engine === webkit
-    ? devices["iPhone 13 landscape"]
-    : { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, ...(engine === chromium ? { isMobile: true } : {}) };
 const DESKTOP = { viewport: { width: 1280, height: 720 } };
 const looks = looksOf(process.env.E2E_AS, count, process.env.E2E_PHONE ? "phone" : "desktop");
 // with --clock the season follows that clock, where a test run would otherwise switch it off
@@ -110,7 +106,7 @@ const browser = await engine.launch(await LAUNCH[engine.name()]());
 try {
   const players = [];
   const join = async ({ screen, style }, version = versions.at(-1)) => {
-    const context = await browser.newContext(screen === "phone" ? PHONE : DESKTOP);
+    const context = await browser.newContext(screen === "desktop" ? DESKTOP : phoneContext(engine.name(), screen));
     await shifted?.install(context);
     const page = lib.watchErrors(await context.newPage());
     if (mix) await mix.front(page, version);
@@ -122,9 +118,9 @@ try {
     if (style && shown !== style) throw new Error(`--as: asked for the style ${style}, the game shows ${shown}`);
     return page;
   };
-  const openPhone = async (version, style) => {
+  const openPhone = async (version, style, screen = "phone") => {
     const others = players.some((page) => !page.isClosed());
-    const page = await join({ screen: "phone", style }, version);
+    const page = await join({ screen, style }, version);
     // whoever joins far from the others is driven to them by taxi, which would undo a step's teleport
     if (
       others &&
@@ -197,13 +193,15 @@ try {
       const name = path.basename(file, ".mjs");
       rmSync(outFile(name), { force: true });
       let before = null;
+      let left = null;
       await runStep(
         name,
         () => {
           before = faults.take();
           const play = async () => {
             helpers.reload();
-            const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
+            const { default: step, keep } = await import(`${pathToFileURL(full).href}?at=${at}`);
+            if (!keep) left = await lib.play.clearAll(players);
             const [A, B, C, D] = players;
             return limit.run(name, step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
           };
@@ -211,7 +209,7 @@ try {
         },
         async () => {
           const pages = stopping.signal.aborted ? [] : [await pausedLine(players), limit.line()];
-          return [...pages, helpers.line(), before && `LOGGED BEFORE THIS STEP:\n${before}`, faults.take()].filter(Boolean).join("\n") || null;
+          return [left, ...pages, helpers.line(), before && `LOGGED BEFORE THIS STEP:\n${before}`, faults.take()].filter(Boolean).join("\n") || null;
         },
       );
       lastStep = Date.now();

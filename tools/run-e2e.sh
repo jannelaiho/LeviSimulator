@@ -30,7 +30,7 @@ Usage:
 --phone opens every --players player as a phone (844x390, touch).
 --webkit opens the --players players in WebKit, Safari's engine; with --phone, as an iPhone.
 --firefox opens them in Firefox. Once per machine, from game/: npx playwright install firefox
---as gives each --players or --versions player a screen (phone, desktop) and an art style: one entry a player, words joined
+--as gives each --players or --versions player a screen (phone 844x390, phone-small 667x375, desktop) and an art style: one entry a player, words joined
   by "+", such as "phone+kunta,painted,desktop".
 --query adds to every --players page address, such as "&date=2026-12-24".
 --clock starts the --players Worker and pages at that time, such as 2026-12-31T21:59:00Z, and lets a step move them on with

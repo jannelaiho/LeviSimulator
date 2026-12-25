@@ -32,7 +32,16 @@ const AURORA = `(()=>{for(let d=0;d<30;d++)for(const h of L.events.rules.plan(d)
 const RESEED = ["--do", "window.__seed.reseed()"];
 const LOW = `(()=>{const s=document.querySelector(".gfx-q select");s.value="low";s.dispatchEvent(new Event("change"))})()`;
 const row = (carriers) => [...go(-1351.2, -1651.2, 0.8), ...setup(`row(5, 0.7, ${carriers})`)];
-const STREET = ["--time", "12:00", ...go(-1345, -1645), ...setup("traffic(-1352, -1657, 2.4)"), "--cam", "-1349.5,205.2,-1651.5,-1358,205.8,-1660"];
+const CAR = "-1352, -1657, 2.4";
+const STREET = [
+  "--time",
+  "12:00",
+  ...go(-1345, -1645),
+  ...setup(`traffic(${CAR})`),
+  ...setup(`wheelSnow(${CAR})`),
+  "--cam",
+  "-1349.5,205.2,-1651.5,-1358,205.8,-1660",
+];
 
 /** Each stop stands for something that changed unseen before. They are taken in this order, night before day because each change of the hour costs ten seconds, and each works without the others. All are on high graphics but `low`, a computer switched to low, which stays last because nothing switches back. */
 export const STOPS = {

@@ -75,6 +75,8 @@ import { FAR_PROPS, type FarTier } from "./farTris";
 import { OFF_MAP, type KnockKind, type TakeableKind } from "./propsTypes";
 export type { KnockKind, TakeableKind } from "./propsTypes";
 const PAD_DECK = 0.075;
+/** Off the board's own face (0.05): less than a centimetre between them flickers from far away. */
+const SIGN_FACE_M = 0.062;
 const BOOTH_HALF_M = 1.25;
 
 const CHUNK = 300;
@@ -1057,6 +1059,7 @@ export class Props {
       glow: this.glow,
       chimneys: this.town.chimneys,
       lamps: this.town.lamps,
+      balconies: this.town.balconies,
       afterDressing: (settle) => this.afterDressing.push(settle),
       fitCar: (halfLength) => this.fitCar(halfLength),
       heaterPost: (x, z, yaw) => this.dealHeaterPost(x, z, yaw),
@@ -1439,8 +1442,9 @@ export class Props {
     const b = (into?.sign ?? this.signB).at(x, z);
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
-    b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, 0.052), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
-    if (doubleSided) b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, -0.052, Math.PI), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
+    b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, SIGN_FACE_M), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
+    if (doubleSided)
+      b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, -SIGN_FACE_M, Math.PI), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
     (into?.solid ?? this.solid).at(x, z).add(new Proto([{ geo: box(w + 0.06, h + 0.06, 0.1), color: C("#2a2e33") }]), place(x, y, z, yaw, 1, 1, 1, this.m));
     void c;
     void s;

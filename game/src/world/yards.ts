@@ -121,7 +121,7 @@ function woodpileProto(roofed: boolean): Proto {
   } else {
     p.push(
       pt(
-        deform(bx(2.4, 0.22, 0.56, 0, 1.3, 0, 0, 0, 0, [4, 1, 1]), (v) => (v.y += 0.06 * Math.sin(v.x * 4))),
+        deform(bx(2.46, 0.22, 0.56, 0, 1.3, 0, 0, 0, 0, [4, 1, 1]), (v) => (v.y += 0.06 * Math.sin(v.x * 4))),
         SNOW,
       ),
     );
@@ -390,7 +390,7 @@ function laundryProto(seed: number): Proto {
         x += w + 0.15;
       } else if (kind < 0.75) {
         p.push(pt(bx(0.5, 0.62, 0.04, x + 0.35, 1.6, z), col));
-        p.push(pt(bx(0.92, 0.16, 0.04, x + 0.35, 1.82, z, 0, 0, (r() - 0.5) * 0.2), col));
+        p.push(pt(bx(0.8, 0.16, 0.04, x + 0.35, 1.82, z, 0, 0, (r() - 0.5) * 0.2), col));
         x += 0.85;
       } else {
         const w = 1.0 + r() * 0.3;
@@ -1352,10 +1352,9 @@ export class Yards {
       (item.wired ? this.wiredB : this.glowB).at(x, z).add(item.glow[gi], this.m);
       if (item.light) this.glow.add(x, z, item.light[0], item.light[1], { ownPower: !item.wired });
     }
-    if (item.cloth)
-      this.clothB.at(x, z).add(item.cloth.proto, place(x, gy + item.cloth.y, z, yaw, 1, 1, 1, this.m), null, null, [x, gy + item.cloth.y, z, yaw]);
-    if (item.cloth)
-      registerPoleFlag({ kind: "pennant", x, y: gy + item.cloth.y, z, yaw, L: PENNANT_L, H: 0.42, u0: 0.05, poleR: 0.045, top: gy + 9.05, base: gy });
+    if (!item.cloth || this.q.nearBuilding(x, z, PENNANT_L)) return;
+    this.clothB.at(x, z).add(item.cloth.proto, place(x, gy + item.cloth.y, z, yaw, 1, 1, 1, this.m), null, null, [x, gy + item.cloth.y, z, yaw]);
+    registerPoleFlag({ kind: "pennant", x, y: gy + item.cloth.y, z, yaw, L: PENNANT_L, H: 0.42, u0: 0.05, poleR: 0.045, top: gy + 9.05, base: gy });
   }
 
   private readonly groundAt = (x: number, z: number): number => this.hf.heightAt(x, z);

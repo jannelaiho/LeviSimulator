@@ -18,6 +18,7 @@ export interface YardKit {
   glow: Pick<GlowMap, "add">;
   chimneys: number[];
   lamps: readonly number[];
+  balconies: readonly number[];
   afterDressing(settle: () => void): void;
   fitCar(halfLength: number): void;
   /** What is put down until this is called with false keeps its number, but is neither drawn nor in reach. */

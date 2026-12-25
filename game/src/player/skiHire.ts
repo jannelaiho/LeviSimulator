@@ -135,11 +135,11 @@ function hutGeometry(): THREE.BufferGeometry {
     SNOW = "#eef3fa";
   const g: THREE.BufferGeometry[] = [];
   g.push(part(6.0, 3.9, 2.44, 0, 0.65, 0, T));
-  g.push(part(6.04, 0.28, 2.48, 0, 2.2, 0, W));
+  g.push(part(6.04, 0.28, 2.46, 0, 2.2, 0, W));
   for (let i = -5; i <= 5; i++) g.push(part(0.06, 2.3, 0.04, i * 0.55, 1.25, -1.24, "#0f8aa8"));
   for (const i of [-5, -4, -3, 3, 4, 5]) g.push(part(0.06, 2.3, 0.04, i * 0.55, 1.25, 1.24, "#0f8aa8"));
-  g.push(part(0.08, 2.6, 2.5, -3.0, 1.3, 0, "#0f8aa8"));
-  g.push(part(0.08, 2.6, 2.5, 3.0, 1.3, 0, "#0f8aa8"));
+  g.push(part(0.08, 2.58, 2.5, -3.0, 1.29, 0, "#0f8aa8"));
+  g.push(part(0.08, 2.58, 2.5, 3.0, 1.29, 0, "#0f8aa8"));
   g.push(part(3.1, 1.15, 0.06, 0, 1.6, 1.21, D));
   g.push(part(3.4, 0.1, 0.55, 0, 1.02, 1.45, WOOD));
   g.push(part(3.7, 0.07, 1.15, 0, 2.38, 1.72, W, 0.32));

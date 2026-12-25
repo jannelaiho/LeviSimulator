@@ -1813,7 +1813,7 @@ function busShape(): { b: B; L: number; W: number } {
       [h - 0.08, 0.45],
     ] as P2[],
   };
-  b.add("paint", extrude([...s.top, ...bottomWithArches(s)], W, 0.16, [], 2), "body");
+  b.add("paint", extrude([...s.top, ...bottomWithArches(s).slice(1, -1)], W, 0.16, [], 2), "body");
   b.add("black", bx(W - 0.5, 0.4, L - 1, 0, 0.55, 0));
   for (const z of [wzF, wzR])
     for (const sx of [-1, 1]) {
@@ -1873,7 +1873,7 @@ function busShape(): { b: B; L: number; W: number } {
     b.add("black", rod(sx * 0.55, 2.55, -h - 0.075, sx * 0.55, 1.25, -h - 0.075, 0.012));
   }
   for (let i = 0; i < 5; i++) b.add("black", new THREE.BoxGeometry(1.0, 0.03, 0.02).translate(0, 0.95 + i * 0.07, -h - 0.05));
-  b.add("blue", new THREE.BoxGeometry(W - 0.04, 0.1, 0.02).translate(0, 1.0, h + 0.03));
+  b.add("blue", new THREE.BoxGeometry(W - 0.04, 0.1, 0.02).translate(0, 1.0, h + 0.02));
   b.add("snow", bevelBox(2.2, 0.08, 10.5, 0.04).translate(0, 3.4, 0));
   return { b, L, W };
 }

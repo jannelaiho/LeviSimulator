@@ -181,7 +181,8 @@ export class CallManager {
     this.pickEl = document.createElement("div");
     this.pickEl.className = "pick";
     this.el.append(this.info, this.pickEl);
-    for (const t of ["click", "mousedown", "keydown"]) this.el.addEventListener(t, (e) => e.stopPropagation());
+    for (const t of ["click", "mousedown"]) this.el.addEventListener(t, (e) => e.stopPropagation());
+    this.el.addEventListener("keydown", (e) => e.code !== "Escape" && e.stopPropagation());
     this.el.addEventListener("click", (e) => {
       const a = (e.target as HTMLElement).closest<HTMLElement>("[data-c]")?.dataset.c;
       if (a === "answer") this.answer();
@@ -686,6 +687,7 @@ export class CallManager {
     if ((this.st !== "live" && this.st !== "back") || !this.phone()?.isOpen) this.aside = false;
     const show = !this.aside && (this.st !== "idle" || !!this.line);
     this.el.classList.toggle("show", show);
+    this.el.classList.toggle("busy", show && this.st !== "idle");
     this.el.classList.toggle("vid", !!this.vid && this.st === "live");
     this.renderPip();
     this.renderPick();

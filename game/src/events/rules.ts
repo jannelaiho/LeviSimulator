@@ -6,6 +6,8 @@ import { reportScore } from "../scores/report";
 import { herdAt } from "./herd";
 import type { Contests } from "./contest";
 import { Path, type Places } from "./places";
+import { DERBY_CPS, DERBY_HEAT, DERBY_LAPS, DERBY_LINEUP, derbyHeat } from "./derbyRun";
+import { SledRoom } from "./sledRoom";
 import { barFirst, barMember, ENTOURAGE, STAG } from "../../../places/levi/content/events/barWalk";
 import {
   bigairField,
@@ -96,27 +98,32 @@ export const rampH = (d: number) => (d <= -RAMP_L || d >= 0 ? 0 : RAMP_H * Math.
 export const JUDGES = ["Kaarina (FIN)", "Hansi (AUT)", "Ludvig (SWE)"] as const;
 const TAU = Math.PI * 2;
 
-export const DERBY_HEAT = 100,
-  DERBY_LINEUP = 12,
-  DERBY_LAPS = 2,
-  DERBY_CPS = 6;
 /** Sideways steps, in metres, that keep players who start together off each other's skis. */
 const START_SIDE = [0, 1.4, -1.4, 2.8, -2.8];
 /** Metres behind the start line and to its side, clear of the herder and within the course limit. */
 export const DERBY_GRID = [
   [4, -4],
-  [4, 6],
+  [4, 5.7],
   [10, -2],
-  [10, 6],
+  [10.2, 5.7],
   [10, 2],
 ] as const;
-/** How far the herder stands from the tent towards the start line, 0 to 1. */
-export const DERBY_HERDER = 0.25;
+/** Where whoever takes one of those places waits while the heat before is run, clear of the rivals' way. */
+export const DERBY_PADDOCK = [
+  [4, -4],
+  [15.5, 5.5],
+  [10, -2],
+  [14, 2.5],
+  [13, 0.5],
+] as const;
+/** Seconds in which they drive up to the start, the second row once the first is there. */
+const DRIVE_UP_S = 3;
 const COURSE_LIMIT_M = 8;
 const LICHEN_S = 2.5;
 /** How far down the head of a tired reindeer is, 0 to 1, with `left` seconds of its meal to go. */
 export const grazing = (left: number): number => (left > 0 ? Math.min(1, (LICHEN_S - left) * 2.5, left * 2.5) : 0);
 const ON_PLACE_M = 1.2;
+const SEEN_LATE_S = [0, 0.2, 0.4, 0.6, 0.8];
 
 /** Friends at one sign-up point, which reaches 12 m to each side. */
 const SIGN_UP_M = 25;
@@ -135,33 +142,10 @@ export function startPlace(places: readonly (readonly number[])[], me: Spot & { 
   const turn = others.filter((o) => o.id < me.id && !holds.includes(o) && apart(o, me) < SIGN_UP_M).length;
   return free.length ? free[turn % free.length] : turn % places.length;
 }
-export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-Tonttu", "Elle & Pertti", "Niilo & Lumipallo", "Sanna & Rudolfin Serkku"] as const;
 
 /** How long the news of a friend who finished just before me may take, in real seconds. */
 const NEWS_S = 1.5;
 const hundredths = (seconds: number): number => Math.round(seconds * 100);
-
-export function derbyHeat(heat: number, lapLen: number): { name: string; T: number; stopAt: number }[] {
-  const out: { name: string; T: number; stopAt: number }[] = [];
-  const off = Math.floor(hash01(heat, 91) * DERBY_NPCS.length);
-  for (let i = 0; i < 3; i++) {
-    const T = ((lapLen * DERBY_LAPS) / 8.6) * (0.92 + hash01(heat, 92 + i) * 0.38);
-    out.push({ name: DERBY_NPCS[(off + i * 2) % DERBY_NPCS.length], T, stopAt: hash01(heat, 95 + i) < 0.3 ? 0.3 + hash01(heat, 98 + i) * 0.5 : -1 });
-  }
-  return out;
-}
-export function derbyNpcS(n: { T: number; stopAt: number }, t: number, total: number): number {
-  if (t <= 0) return 0;
-  const stop = n.stopAt > 0 ? 3 : 0;
-  const T = n.T;
-  const run = (tt: number) => {
-    const k = Math.min(1, tt / (T - stop));
-    return (k < 0.08 ? (k * k) / 0.16 : k - 0.04) / 0.96;
-  };
-  let tt = t;
-  if (stop && t > n.stopAt * T) tt = Math.max(n.stopAt * T, t - stop);
-  return Math.min(1, run(tt)) * total;
-}
 
 function airName(flips: number, dir: number, halfSpins: number): string {
   const deg = halfSpins * 180;
@@ -289,14 +273,21 @@ export class Rules {
   private lastNow = -1;
 
   sledIn = { f: 0, r: 0 };
-  /** Which of the start places this player takes. */
-  startSlot: (places: readonly (readonly number[])[], sleighs?: boolean) => number = () => 0;
+  /** Which of the start places this player takes. `placeOf`: the place of a sleigh, for a contest with sleighs. */
+  startSlot: (places: readonly (readonly number[])[], placeOf?: (sleigh: Spot) => number) => number = () => 0;
   clock: () => number = () => Date.now() / 1000;
 
   /** What friends do in the same contests. */
   friends: Contests | null = null;
 
   starAt: (h: Happening, out: number[]) => number = () => STAR_FAR;
+
+  /** Keeps my sleigh out of everybody else's. */
+  get sledRoom(): SledRoom {
+    this.room ??= new SledRoom(this.P.derby, (x, z) => this.offCourse(x, z), COURSE_LIMIT_M);
+    return this.room;
+  }
+  private room: SledRoom | null = null;
 
   constructor(readonly P: Places) {}
 
@@ -889,10 +880,20 @@ export class Rules {
   }
   heightAt: ((x: number, z: number) => number) | null = null;
 
-  derbyGrid(slot = 0): [number, number] {
+  /** Where start place `slot` is `t` seconds after the start of its heat, so before it when negative. */
+  derbyGrid(slot = 0, t = 0): [number, number] {
     const D = this.P.derby;
-    const [back, l] = DERBY_GRID[slot];
+    const u = clamp((t + DERBY_LINEUP) / DRIVE_UP_S - (slot > 1 ? 1 : 0), 0, 1);
+    const up = u * u * (3 - 2 * u);
+    const back = DERBY_PADDOCK[slot][0] + (DERBY_GRID[slot][0] - DERBY_PADDOCK[slot][0]) * up,
+      l = DERBY_PADDOCK[slot][1] + (DERBY_GRID[slot][1] - DERBY_PADDOCK[slot][1]) * up;
     return [D.start[0] - D.dir[0] * back - D.dir[1] * l, D.start[1] - D.dir[1] * back + D.dir[0] * l];
+  }
+  /** The start place of a friend's sleigh, which is seen a moment late while it drives up, or -1. */
+  derbyPlaceOf(sleigh: Spot, wait: number): number {
+    const on = ([x, z]: readonly number[]): boolean => apart(sleigh, { x, z }) < ON_PLACE_M;
+    const driving = DERBY_GRID.findIndex((_, slot) => SEEN_LATE_S.some((late) => on(this.derbyGrid(slot, wait - late))));
+    return driving >= 0 ? driving : DERBY_GRID.findIndex((_, slot) => on(this.derbyGrid(slot)));
   }
   derbyCp(k: number, out: number[] = [0, 0, 0, 0]): number[] {
     const L = this.P.derby.loop;
@@ -945,9 +946,10 @@ export class Rules {
       }
     }
     if (t < 0 && !r.done) {
-      [r.x, r.z] = this.derbyGrid(r.slot);
+      [r.x, r.z] = this.derbyGrid(r.slot, t);
       r.yaw = Math.atan2(-D.dir[0], -D.dir[1]);
       r.vx = r.vz = 0;
+      this.sledRoom.reset();
     } else {
       const inp = r.done ? { f: -1, r: 0 } : this.sledIn;
       if (!r.done) r.t = t;
@@ -963,7 +965,7 @@ export class Rules {
           this.toast(s, "Your reindeer stops to eat lichen. Ease off the W!", "bad");
         }
       } else r.stam = Math.min(100, r.stam + 9 * dt);
-      if (this.offCourse(r.x, r.z) > COURSE_LIMIT_M) target *= 0.45;
+      if (this.offCourse(r.x, r.z) > COURSE_LIMIT_M + this.sledRoom.pushedOut) target *= 0.45;
       const sp = Math.hypot(r.vx, r.vz);
       const ns = sp + (target - sp) * (1 - Math.exp(-(target > sp ? 0.8 : 1.6) * dt));
       r.yaw -= inp.r * 1.6 * dt * Math.min(1, 0.35 + sp / 6);
@@ -979,6 +981,7 @@ export class Rules {
       r.vz = (uz / ul) * ns;
       r.x += r.vx * dt;
       r.z += r.vz * dt;
+      this.sledRoom.keep(r, this.clock(), s.time < h.end, !r.done && r.stop <= 0 && inp.f >= 0, dt);
       if (!r.done) {
         const total = DERBY_LAPS * DERBY_CPS;
         while (r.next < total) {
@@ -1296,11 +1299,12 @@ export class Rules {
     const now = this.clock();
     let heat = Math.floor(now / DERBY_HEAT);
     if (now - heat * DERBY_HEAT > DERBY_LINEUP - 4) heat++;
+    const wait = now - heat * DERBY_HEAT - DERBY_LINEUP;
     const slot = this.startSlot(
-      DERBY_GRID.map((_, i) => this.derbyGrid(i)),
-      true,
+      DERBY_GRID.map((_, i) => this.derbyGrid(i, wait)),
+      (sleigh) => this.derbyPlaceOf(sleigh, wait),
     );
-    const [gx, gz] = this.derbyGrid(slot);
+    const [gx, gz] = this.derbyGrid(slot, wait);
     hs.sled = {
       id: h.id,
       heat,
@@ -1322,8 +1326,7 @@ export class Rules {
     s.player.x = gx;
     s.player.z = gz;
     if (s.player.mode === "ski") commands.push({ type: "toggleSkis" });
-    const wait = Math.max(0, Math.round(heat * DERBY_HEAT + DERBY_LINEUP - now));
-    this.toast(s, `🛷 A herder hands you the reins. Heat starts in ${wait} s.`, "good");
+    this.toast(s, `🛷 A herder hands you the reins. Heat starts in ${Math.max(0, Math.round(-wait))} s.`, "good");
     return true;
   }
 

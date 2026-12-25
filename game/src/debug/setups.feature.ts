@@ -18,7 +18,7 @@ import { currentVehicle } from "../sim/vehicle";
 import { sampleFrom, type RemotePlayer } from "../net/remotes";
 import { frozenSnow } from "./frozenSnow";
 import { yawToWire } from "../net/protocol";
-import { DERBY_HEAT, DERBY_LINEUP } from "../events/rules";
+import { DERBY_HEAT, DERBY_LINEUP } from "../events/derbyRun";
 
 type Result = true | string;
 

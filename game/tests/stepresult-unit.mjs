@@ -27,9 +27,11 @@ const imports = [...players.matchAll(/(?: from |import\()"(\.[^"]+)"/g)];
 assert.ok(imports.length > 5, "the imports are found");
 for (const [, from] of imports) assert.ok(existsSync(new URL(from, new URL("./e2e/copy/", import.meta.url))), from);
 const reports = [];
-// from here on the runner takes every uncaught error, a failed check of this test included, as a report
+// from here on the runner takes every uncaught error, a failed check of this test included, and may keep it to itself
 process.exitCode = 1;
-process.on("exit", (code) => code && console.log("FAIL the test did not reach its end; reports left:", reports));
+const uncaught = [];
+process.on("uncaughtExceptionMonitor", (e) => uncaught.push(e));
+process.on("exit", (code) => code && console.log("FAIL the test did not reach its end; uncaught:", uncaught, "reports left:", reports));
 const runStep = stepRunner((name, text) => reports.push([name, text]), pictures);
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 await runStep("good", async () => 7);

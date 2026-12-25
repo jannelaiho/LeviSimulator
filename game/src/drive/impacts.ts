@@ -25,6 +25,8 @@ import { carProfile, type CarProxy } from "../npc/deerTumble";
 import { segDist } from "../sim/dist";
 import { crash } from "../sim/physics";
 import { currentVehicle, driveOf, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
+import { type Outline, outlineOf, type Pushed, pushOutline, roundsOf, type Standing } from "../sim/vehicleOutline";
+import { remoteOutline } from "../net/remotes";
 import { brawlState } from "../sim/brawl";
 import type { SkierHit } from "../npc/skiers";
 import { toast } from "../sim/state";
@@ -37,6 +39,7 @@ import { YardSale } from "../player/yardSale";
 import { KNOCK_SPEC, knockDist, PropPhysics } from "../world/propPhysics";
 import type { Knockable, KnockKind } from "../world/props";
 import { forestRegistry } from "../world/trees";
+import { inTree } from "../world/trunks";
 import { liftTowers } from "../world/lifts";
 import { nearestOnSkis, SKI_END_R } from "../sim/skiReach";
 import type { DriveSystem } from ".";
@@ -236,6 +239,9 @@ export class Impacts {
     this.yard.update(s, dt, paused);
     this.crash.update(s, dt, paused);
     this.loneCars(s, dt);
+    const { police, taxi } = driveOf(s);
+    if (police) this.clearOfTrees(police, outlineOf("police", ""));
+    if (taxi) this.clearOfTrees(taxi, outlineOf("taxi", ""));
     if (s.blackout || s.interior) return;
     this.remoteDeer();
     this.remotePeople(s, dt);
@@ -383,22 +389,25 @@ export class Impacts {
       if (Math.abs(q.x - p.x) > LONE_M || Math.abs(q.z - p.z) > LONE_M) continue;
       const ours = this.shovedByUs.has(q.id);
       if (ours && q.loose) this.carProps(s, q);
-      const sp = VEHICLE_SPECS[q.kind];
+      if (q.loose || q.rolling || q.air) this.clearOfTrees(q, outlineOf(q.kind, q.color));
+      const [half, front, back] = outlineOf(q.kind, q.color);
+      const mid = (front - back) / 2,
+        long = (front + back) / 2;
       const fx = -Math.sin(q.yaw),
         fz = -Math.cos(q.yaw),
         rx = Math.cos(q.yaw),
         rz = -Math.sin(q.yaw);
-      const reach = sp.len / 2 + 1.3;
+      const reach = Math.max(front, back) + 1.3;
       bodies ??= keepWithin(this.d.npcs.hittables(this.bodies), p.x, p.z, LONE_M + REACH_ROOM_M);
       for (const b of bodies) {
         const dx = b.x - q.x,
           dz = b.z - q.z;
         if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
         if (b.fight?.mode === "air") continue;
-        const lf = dx * fx + dz * fz,
+        const lf = dx * fx + dz * fz - mid,
           lr = dx * rx + dz * rz;
-        const hl = sp.len / 2 + b.r,
-          hw = sp.wid / 2 + b.r;
+        const hl = long + b.r,
+          hw = half + b.r;
         if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) continue;
         let nx: number, nz: number, k: number, tx: number, tz: number, tk: number;
         if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
@@ -436,10 +445,10 @@ export class Impacts {
       ) {
         const dx = p.x - q.x,
           dz = p.z - q.z;
-        const lf = dx * fx + dz * fz,
+        const lf = dx * fx + dz * fz - mid,
           lr = dx * rx + dz * rz;
-        const hl = sp.len / 2 + 0.6,
-          hw = sp.wid / 2 + 0.6;
+        const hl = long + 0.6,
+          hw = half + 0.6;
         if (Math.abs(lf) < hl && Math.abs(lr) < hw) {
           const pen = hl - Math.abs(lf) < hw - Math.abs(lr);
           const nx = pen ? fx * (Math.sign(lf) || 1) : rx * (Math.sign(lr) || 1);
@@ -488,7 +497,7 @@ export class Impacts {
   }
 
   private carPeople(s: SimState, v: VehicleState, dt: number): void {
-    const sp = VEHICLE_SPECS[v.kind];
+    const [half, front, back] = outlineOf(v.kind, v.color);
     const fx = -Math.sin(v.yaw),
       fz = -Math.cos(v.yaw);
     const spd = v.speed,
@@ -501,8 +510,8 @@ export class Impacts {
       if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue;
       const along = dx * fx + dz * fz;
       const side = dx * -fz + dz * fx;
-      const halfW = sp.wid / 2 + b.r;
-      const inBox = Math.abs(along) < sp.len / 2 + b.r && Math.abs(side) < halfW;
+      const halfW = half + b.r;
+      const inBox = along < front + b.r && along > -back - b.r && Math.abs(side) < halfW;
       if (inBox) {
         if (seriousCollision("vehicle", aspd) && !this.recently(b, 1.5)) {
           if (b.kind === "deer") this.carDeer(s, v, b);
@@ -524,7 +533,7 @@ export class Impacts {
         continue;
       }
       const ahead = Math.max(1.5, aspd * 0.9);
-      const inPath = (spd > 2 && along > 0 && along < sp.len / 2 + ahead) || (spd < -1 && along < 0 && along > -sp.len / 2 - 2);
+      const inPath = (spd > 2 && along > 0 && along < front + ahead) || (spd < -1 && along < 0 && along > -back - 2);
       if (!inPath || Math.abs(side) > halfW + 0.3) continue;
       this.pathDodge(b, aspd, side, halfW, fx, fz, dt);
     }
@@ -788,7 +797,10 @@ export class Impacts {
       st.z = car.z;
       if (Math.abs(car.x - p.x) > 120 || Math.abs(car.z - p.z) > 120) continue;
       const spd = Math.hypot(st.vx, st.vz);
-      const sp = mt ? { len: 1.7 * mt.scale, wid: 0.75 * mt.scale } : (VEHICLE_SPECS[car.kind] ?? VEHICLE_SPECS.car);
+      const outline = mt ? null : remoteOutline(car.kind, rc?.vcol ?? 0);
+      const half = outline ? outline[0] : 0.375 * mt!.scale,
+        front = outline ? outline[1] : 0.85 * mt!.scale,
+        back = outline ? outline[2] : front;
       if (mt && mt.hop) continue;
       const fx = -Math.sin(car.yaw),
         fz = -Math.cos(car.yaw);
@@ -803,8 +815,8 @@ export class Impacts {
         if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue;
         const along = dx * fx + dz * fz;
         const side = dx * -fz + dz * fx;
-        const halfW = sp.wid / 2 + b.r;
-        if (Math.abs(along) < sp.len / 2 + b.r && Math.abs(side) < halfW) {
+        const halfW = half + b.r;
+        if (along < front + b.r && along > -back - b.r && Math.abs(side) < halfW) {
           if (mt) {
             if (!DEER_SKIP(b) && !this.recently(b, 1.5) && this.rideHitNpc(s, b, car.x, car.z, st.vx, st.vz, spd, -fz, fx, false) >= 0) continue;
           } else if (spd >= CAR_HIT && !this.recently(b, 1.5)) {
@@ -818,7 +830,7 @@ export class Impacts {
           continue;
         }
         const ahead = Math.max(1.5, spd * 0.9);
-        const inPath = (along0 > 2 && along > 0 && along < sp.len / 2 + ahead) || (along0 < -1 && along < 0 && along > -sp.len / 2 - 2);
+        const inPath = (along0 > 2 && along > 0 && along < front + ahead) || (along0 < -1 && along < 0 && along > -back - 2);
         if (!inPath || Math.abs(side) > halfW + 0.3) continue;
         this.pathDodge(b, spd, side, halfW, fx, fz, dt);
       }
@@ -826,26 +838,13 @@ export class Impacts {
     for (const id of this.remoteCarPose.keys()) if (!seen.has(id)) this.remoteCarPose.delete(id);
   }
 
-  private carPoints(v: VehicleState, look: number): number[] {
-    const sp = VEHICLE_SPECS[v.kind];
-    const fx = -Math.sin(v.yaw),
-      fz = -Math.cos(v.yaw);
-    const r = sp.wid / 2;
-    const half = Math.max(0, sp.len / 2 - r);
-    const dir = v.speed >= 0 ? 1 : -1;
-    const out = [-half, 0, half].flatMap((o) => [v.x + fx * o, v.z + fz * o]);
-    out.push(v.x + fx * dir * (half + look), v.z + fz * dir * (half + look));
-    return out;
-  }
-
   private carProps(s: SimState, v: VehicleState): void {
     const aspd = Math.abs(v.speed);
     if (aspd < 0.8) return;
-    const sp = VEHICLE_SPECS[v.kind];
-    const look = Math.max(0.3, aspd * 0.12);
-    const pts = this.carPoints(v, look);
-    const r = sp.wid / 2;
-    this.props.near(v.x, v.z, sp.len / 2 + look + 3, this.near);
+    const outline = outlineOf(v.kind, v.color);
+    const rounds = roundsOf(outline);
+    const look = Math.max(0.3, aspd * 0.12) * (v.speed < 0 ? -1 : 1);
+    this.props.near(v.x, v.z, Math.max(outline[1], outline[2]) + Math.abs(look) + 3, this.near);
     if (!this.near.length) return;
     const fx = -Math.sin(v.yaw),
       fz = -Math.cos(v.yaw);
@@ -854,7 +853,13 @@ export class Impacts {
       uz = vl > 0.3 ? v.vz / vl : fz;
     for (const k of this.near) {
       let hit = false;
-      for (let i = 0; i < pts.length && !hit; i += 2) hit = knockDist(k, pts[i], pts[i + 1]) < r;
+      for (let i = 0; i < rounds.length && !hit; i += 3) {
+        const along = rounds[i],
+          right = rounds[i + 1];
+        // the end that leads reaches as far as it goes before the next look
+        const on = along * look > 0 ? along + look : along;
+        hit = knockDist(k, v.x + fx * on - fz * right, v.z + fz * on + fx * right) < rounds[i + 2];
+      }
       if (!hit) continue;
       if (!this.props.knock(k, ux, uz, aspd)) continue;
       const mass = KNOCK_SPEC[k.kind].mass * (v.kind === "snowcat" ? 0.1 : v.kind === "kicksled" ? 3 : 1);
@@ -875,52 +880,35 @@ export class Impacts {
     }
   }
 
+  /** Moves a vehicle out of tree trunks and lift pylons, which the walls of the world leave out. */
+  private clearOfTrees(v: Standing, outline: Outline, pushed?: Pushed): void {
+    pushOutline(v, outline, inTree, pushed);
+  }
+
+  private readonly trunkHit = { v: null as VehicleState | null, worst: 0, nx: 0, nz: 0 };
+  private readonly onTrunk: Pushed = (nx, nz) => {
+    const h = this.trunkHit,
+      v = h.v!;
+    const vn = v.vx * nx + v.vz * nz;
+    if (vn >= 0) return;
+    if (-vn > h.worst) {
+      h.worst = -vn;
+      h.nx = nx;
+      h.nz = nz;
+    }
+    v.vx = (v.vx - 1.3 * vn * nx) * 0.7;
+    v.vz = (v.vz - 1.3 * vn * nz) * 0.7;
+  };
+
   private carSolid(s: SimState, v: VehicleState): void {
     const sp = VEHICLE_SPECS[v.kind];
-    const r = sp.wid / 2;
+    const h = this.trunkHit;
+    h.v = v;
+    h.worst = 0;
+    this.clearOfTrees(v, outlineOf(v.kind, v.color), this.onTrunk);
+    const { worst, nx: wnx, nz: wnz } = h;
     const fx = -Math.sin(v.yaw),
       fz = -Math.cos(v.yaw);
-    const pts = this.carPoints(v, 0);
-    pts.length = 6;
-    let worst = 0,
-      wnx = 0,
-      wnz = 0;
-    const push = (tx: number, tz: number, tr: number) => {
-      for (let i = 0; i < pts.length; i += 2) {
-        const dx = pts[i] - tx,
-          dz = pts[i + 1] - tz;
-        const min = r + tr;
-        const d2 = dx * dx + dz * dz;
-        if (d2 >= min * min || d2 < 1e-6) continue;
-        const dd = Math.sqrt(d2);
-        const nx = dx / dd,
-          nz = dz / dd;
-        v.x += nx * (min - dd);
-        v.z += nz * (min - dd);
-        for (let j = 0; j < pts.length; j += 2) {
-          pts[j] += nx * (min - dd);
-          pts[j + 1] += nz * (min - dd);
-        }
-        const vn = v.vx * nx + v.vz * nz;
-        if (vn < 0) {
-          if (-vn > worst) {
-            wnx = nx;
-            wnz = nz;
-          }
-          worst = Math.max(worst, -vn);
-          v.vx -= 1.3 * vn * nx;
-          v.vz -= 1.3 * vn * nz;
-          v.vx *= 0.7;
-          v.vz *= 0.7;
-        }
-      }
-    };
-    const f = forestRegistry.current;
-    if (f) f.eachTrunk(v.x, v.z, sp.len / 2 + 0.5, push);
-    for (let i = 0; i < liftTowers.length; i += 3) {
-      if (Math.abs(liftTowers[i] - v.x) > 8 || Math.abs(liftTowers[i + 1] - v.z) > 8) continue;
-      push(liftTowers[i], liftTowers[i + 1], liftTowers[i + 2]);
-    }
     if (worst > 0) {
       v.speed = v.vx * fx + v.vz * fz;
       registerImpact(s, v, worst, wnx, wnz);
@@ -998,9 +986,9 @@ export class Impacts {
         this.flattenedByTraffic(s, c, cfx, cfz, side);
         return;
       }
-      const len = c.r * 2.6,
-        wid = c.r * 1.15;
-      if (Math.abs(along) > len / 2 + 0.35 || Math.abs(side) > wid / 2 + 0.35) continue;
+      const [half, front, back] = this.d.npcs.traffic.footprint(c);
+      // wider than pushPlayer's 0.4 m, which has already moved them off the nose this frame
+      if (along > front + 0.55 || along < -back - 0.35 || Math.abs(side) > half + 0.35) continue;
       this.flattenedByTraffic(s, c, cfx, cfz, side);
       return;
     }

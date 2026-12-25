@@ -10,7 +10,12 @@ const PLOW_SLOTS = 2;
 /** No car on its timetable goes faster than this. */
 const FASTEST_V = 20;
 
-export const junctionWeight = (k: RoadKind): number => (k === "main" ? 2 : k === "street" ? 0.8 : 1);
+type Weigh = (k: RoadKind) => number;
+const junctionWeight: Weigh = (k) => (k === "main" ? 2 : k === "street" ? 0.8 : 1);
+/** A bus or a plough cannot turn round in a narrow street between houses: it takes one only where nothing else goes on. */
+const longWeight: Weigh = (k) => (k === "main" ? 2 : 0.001);
+const isLong = (type: number): boolean => type === 2 || type === 4;
+export const waysFor = (type: number): Weigh => (isLong(type) ? longWeight : junctionWeight);
 
 export const LOOK_STEP_M = 5;
 const CORNER_ANGLE = 0.45;
@@ -34,10 +39,10 @@ function yawAt(net: RoadNet, c: Cursor): number {
 }
 
 /** Moves the cursor just past the next corner, at most `far` metres on. `out.m` is up to one step short of the corner. */
-export function nextCorner(net: RoadNet, c: Cursor, rng: Rng, far: number, out: Corner): boolean {
+export function nextCorner(net: RoadNet, c: Cursor, rng: Rng, far: number, out: Corner, ways: Weigh): boolean {
   let yaw = yawAt(net, c);
   for (let m = 0; m + LOOK_STEP_M <= far; m += LOOK_STEP_M) {
-    net.advance(c, LOOK_STEP_M, rng, junctionWeight);
+    net.advance(c, LOOK_STEP_M, rng, ways);
     const next = yawAt(net, c);
     const turn = angDiff(yaw, next);
     yaw = next;
@@ -110,6 +115,7 @@ class Timetable {
   private readonly rng = new Rng(1);
   private net!: RoadNet;
   private corners = false;
+  private ways = junctionWeight;
   private vs = 0;
   private scanned = 0;
 
@@ -118,6 +124,7 @@ class Timetable {
     copyCursor(this.cur, sl.cur);
     this.rng.copy(sl.rng);
     this.corners = !sl.snow;
+    this.ways = waysFor(sl.type);
     this.vs = sl.vs;
     this.scanned = 0;
     this.toNext(sl.t0, 0, sl.vs, 0);
@@ -130,7 +137,7 @@ class Timetable {
 
   private toNext(t: number, s: number, from: number, roundS: number): void {
     const far = this.corners ? this.vs * TRIP - this.scanned : 0;
-    if (nextCorner(this.net, this.cur, this.rng, far, found)) {
+    if (nextCorner(this.net, this.cur, this.rng, far, found, this.ways)) {
       const end = this.scanned + found.m;
       this.scanned = end + LOOK_STEP_M;
       this.leg.set(t, s, end, from, Math.min(this.vs, found.v), this.vs, roundS);
@@ -213,6 +220,7 @@ export class Fleet {
     const cum: number[] = [],
       mainCum: number[] = [];
     for (let s = 0; s < net.segR.length; s++) {
+      if (net.shutPiece(s)) continue;
       const main = net.roads[net.segR[s]].kind === "main";
       len += net.segL[s] * (main ? 2 : 1);
       cum.push(len);
@@ -227,7 +235,7 @@ export class Fleet {
     this.mainCum = Float64Array.from(mainCum);
     let snowLen = 0;
     const snowCum: number[] = [];
-    for (let s = 0; s < snowNet.segR.length; s++) snowCum.push((snowLen += snowNet.segL[s]));
+    for (let s = 0; s < snowNet.segR.length; s++) snowCum.push((snowLen += snowNet.shutPiece(s) ? 0 : snowNet.segL[s]));
     this.snowCum = Float64Array.from(snowCum);
     let roadKm = 0;
     for (let s = 0; s < net.segL.length; s++) roadKm += net.segL[s] / 1000;
@@ -274,13 +282,15 @@ export class Fleet {
   }
 
   move(sl: Slot, d: number): void {
-    this.drive(this.netOf(sl), sl.cur, d, sl.rng);
+    this.drive(sl, sl.cur, d, sl.rng);
     sl.s += d;
   }
 
-  private drive(net: RoadNet, c: Cursor, d: number, rng: Rng): void {
-    net.advance(c, d, rng, junctionWeight);
-    for (let g = 0; g < 4096 && c.t >= net.segLen(c); g++) net.advance(c, 0, rng, junctionWeight);
+  private drive(sl: Slot, c: Cursor, d: number, rng: Rng): void {
+    const net = this.netOf(sl),
+      ways = waysFor(sl.type);
+    net.advance(c, d, rng, ways);
+    for (let g = 0; g < 4096 && c.t >= net.segLen(c); g++) net.advance(c, 0, rng, ways);
   }
 
   private readonly scout: Cursor = { r: 0, i: 0, dir: 1, t: 0 };
@@ -288,11 +298,10 @@ export class Fleet {
 
   /** Where `move` would take it, as x, z and direction. */
   landing(sl: Slot, d: number, out: number[]): void {
-    const net = this.netOf(sl);
     copyCursor(this.scout, sl.cur);
     this.scoutRng.copy(sl.rng);
-    this.drive(net, this.scout, d, this.scoutRng);
-    net.sample(this.scout, out);
+    this.drive(sl, this.scout, d, this.scoutRng);
+    this.netOf(sl).sample(this.scout, out);
   }
 
   place(sl: Slot): void {
@@ -318,7 +327,7 @@ export class Fleet {
     sl.look2 = r.next();
     const plow = !sl.snow && sl.k < PLOW_SLOTS;
     sl.type = sl.snow ? 3 : plow ? 4 : roll < 0.02 ? 2 : roll < 0.16 ? 1 : 0;
-    const cum = sl.snow ? this.snowCum : plow ? this.mainCum : this.cum;
+    const cum = sl.snow ? this.snowCum : isLong(sl.type) ? this.mainCum : this.cum;
     if (!cum.length) return;
     const x = r.next() * cum[cum.length - 1];
     let lo = 0,
@@ -328,7 +337,7 @@ export class Fleet {
       if (cum[m] < x) lo = m + 1;
       else hi = m;
     }
-    const seg = sl.snow ? lo : plow ? this.mainSegs[lo] : this.segs[lo];
+    const seg = sl.snow ? lo : isLong(sl.type) ? this.mainSegs[lo] : this.segs[lo];
     const net = this.netOf(sl);
     const c = net.cursorAt(seg, r);
     sl.cur.r = c.r;

@@ -635,6 +635,9 @@ const downToTwo = (p, x) => {
     face ||= head.visible && head.children.some((o) => o.name && o.visible);
   }
   ok(Math.min(...seen) > 10 && Math.max(...hidden) === 0 && !face, `each ball can be seen while it is rolled, without a face yet (${seen} | ${hidden})`);
+  d.men.o.getState = () => s;
+  d.men.frame(0.05);
+  ok(!d.forts.canPack(at(60, ball)), "and no fort is started over a finished snowman");
 }
 
 if (fails) {

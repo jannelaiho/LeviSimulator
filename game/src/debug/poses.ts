@@ -1,0 +1,148 @@
+// A row of people, each at another moment of one pose, for tests/e2e/pose-pairs.mjs.
+// Modules are imported whole: the commit before may lack a pose's function, and then only that pose fails.
+import * as THREE from "three";
+import * as anim from "../npc/anim";
+import { loadBeasts } from "../npc/beast/data";
+import { loadBody } from "../npc/body/mesh";
+import { TOOL } from "../npc/loads";
+import { playerLook } from "../npc/look";
+import { CharacterBatch, FEAT, type Look, newPose } from "../npc/rig";
+import * as xc from "../npc/xcAnim";
+import * as minigames from "../minigames/poses";
+import * as emotes from "../player/emotes";
+import * as load from "../player/loadPose";
+import * as deer from "../player/reindeerRidePose";
+import * as shotSki from "../player/shotski";
+import * as ski from "../player/shotskiPose";
+import * as shovel from "../player/shovelPose";
+import { addSnow, lightStill, renderStill } from "./still";
+
+interface Moment {
+  /** 0 to just under 1 along the row */
+  at: number;
+  i: number;
+  look: Look;
+  scene: THREE.Scene;
+  x: number;
+  yaw: number;
+  /** what follows `:` in the pose's name */
+  arg?: string;
+}
+interface Row {
+  gap?: number;
+  /** every person faces this way, whatever `--yaw` says */
+  faces?: number;
+  /** takes `:<number>` after its name */
+  timed?: boolean;
+}
+type Shown = ((p: ReturnType<typeof newPose>, m: Moment) => void) & Row;
+const row = (settings: Row, pose: Shown): Shown => Object.assign(pose, settings);
+
+// A new pose is one line here.
+const POSES: Record<string, Shown> = {
+  idle: (p, { at, i }) => anim.idlePose(p, at * 12, 5, i),
+  walk: (p, { at }) => anim.walkPose(p, at * Math.PI * 2, 1.5),
+  run: (p, { at }) => anim.walkPose(p, at * Math.PI * 2, 5),
+  ski: (p, { at, i }) => anim.skiPose(p, 0, at, 0, -0.2, i, 1, 18),
+  xc: (p, { at }) => xc.xcPose(p, xc.newXcAnim(), { tech: 2, phase: at, lean: 0, slopePitch: 0, across: 0, speed: 3, time: 1, seed: 1, sink: 0, tired: 0 }, 1),
+  drill: (p, { at, i, look }) => (minigames.drillPose(p, 1, at * minigames.DRILL_DEEP, i * 1.05, 1, look.bulk), load.holdTool(p, TOOL.auger)),
+  shovel: (p, { at, look }) => shovel.shovelPose(p, at, 1, look.bulk),
+  pizzas: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "pizzas", look.bulk))),
+  groceries: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "groceries", look.bulk))),
+  skibag: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "skiBag", look.bulk))),
+  shotski: row({ gap: 0.55, faces: Math.PI, timed: true }, (p, m) => shotSkiMoment(p, m)),
+  reindeer: row({ gap: 1.9 }, (p, m) => reindeerMoment(p, m)),
+};
+
+/** One ski, so the whole row is at one moment of the count: `shotski:<seconds>`, else as they drink. */
+function shotSkiMoment(p: ReturnType<typeof newPose>, { i, look, scene, yaw, arg }: Moment): void {
+  const count = (t: number) => ({ phase: "count" as const, t, out: 1, off: 0, seed: i });
+  const t = arg ? Number(arg) : 5.9;
+  ski.shotSkiPose(p, count(t), 1, look.scale ?? 1, look.bulk);
+  if (i) return;
+  const place = ski.skiAt("count", t, ski.newSkiPlace());
+  const held = new shotSki.SkiMesh(6);
+  held.tilt.rotation.x = place.tilt;
+  held.group.position.set(0, place.up, -place.ahead);
+  const turned = new THREE.Group();
+  turned.rotation.y = yaw;
+  turned.add(held.group);
+  scene.add(turned);
+}
+
+function reindeerMoment(p: ReturnType<typeof newPose>, { at, i, look, scene, x, yaw }: Moment): void {
+  const fig = new deer.DeerFigure(1, 0);
+  const gait = { ...deer.newGait(), phase: at, v: i * 1.8 };
+  scene.add(fig.group);
+  fig.place(x, 0, 0, yaw, 0, gait, 1, true);
+  deer.astridePose(p, { sc: 1, bulk: look.bulk, ds: 1, x, y: 0, z: 0, yaw, fig, gait, time: 1, seed: 0.3 });
+}
+
+/** `emote:<id>` needs no line: at = seconds into the pose. */
+function shown(name: string): Shown {
+  const [kind, id] = name.split(":");
+  if (kind === "emote") {
+    const n = Number(id);
+    const tool = emotes.POSES[n]?.tool;
+    if (emotes.POSES[n] || emotes.emoteDef(n))
+      return (p, { at }) => {
+        emotes.applyEmote(p, n, at * 3);
+        if (tool) load.holdTool(p, tool);
+      };
+  }
+  const found = POSES[kind ?? ""];
+  if (!found || (id !== undefined && !(found.timed && Number.isFinite(Number(id)))))
+    throw new Error(`no pose "${name}": ${Object.keys(POSES).join(", ")} or emote:<id>`);
+  return found;
+}
+
+await Promise.all([loadBody(), loadBeasts(["reindeer"])]);
+const PEOPLE = 6;
+const canvas = document.getElementById("c") as HTMLCanvasElement;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x9fb4cc);
+const clock = performance.now;
+
+/** `pose=drill&yaw=2.4,0.5` draws the row and returns it as a PNG. */
+function draw(query: string): string {
+  performance.now = clock;
+  const q = new URLSearchParams(query);
+  const name = q.get("pose") ?? "idle";
+  const pose = shown(name);
+  const arg = name.split(":")[1];
+  const yaws = pose.faces === undefined ? (q.get("yaw") ?? "2.4").split(",").map(Number) : [pose.faces];
+  const gap = Number(q.get("gap")) || (pose.gap ?? 1.15);
+  const scene = new THREE.Scene();
+  const sun = lightStill(scene, 2);
+  addSnow(scene);
+  const batch = new CharacterBatch(PEOPLE, "poses");
+  const base = playerLook();
+  const look: Look = { ...base, hatType: 0, feat: (base.feat ?? 0) | FEAT.HAIR | FEAT.PONYTAIL };
+  const figures: (() => void)[] = [];
+  for (let i = 0; i < PEOPLE; i++) {
+    const p = newPose();
+    const x = (i - (PEOPLE - 1) / 2) * gap;
+    const yaw = yaws[i % yaws.length] ?? 0;
+    pose(p, { at: i / PEOPLE, i, look, scene, x, yaw, arg });
+    figures.push(() => batch.add(x, 0, 0, yaw, p, look));
+  }
+  // bodies ease towards their pose as time passes
+  for (let k = 0; k < 20; k++) {
+    performance.now = () => k * 60;
+    batch.begin();
+    for (const figure of figures) figure();
+    batch.end();
+  }
+  scene.add(batch.group);
+  const camera = new THREE.PerspectiveCamera(20, innerWidth / innerHeight, 0.1, 80);
+  // room at both ends for what reaches past its person, and never so near that heads or feet are cut off
+  const wide = (PEOPLE - 1) * gap + Math.max(1.4, 1.6 * gap);
+  camera.position.set(0, 1.7, Math.max(7, wide / (2 * Math.tan(THREE.MathUtils.degToRad(10)) * camera.aspect)));
+  camera.lookAt(0, 1.05, 0);
+  renderStill(renderer, scene, camera, sun, { width: innerWidth, height: innerHeight });
+  return canvas.toDataURL("image/png");
+}
+
+Object.assign(window, { __poses: { draw } });
+document.body.dataset.ready = "1";

@@ -31,6 +31,8 @@ export const BODY_GAP_M = 0.72;
 export const ROOM_GAP_M = 0.58;
 export const SEATED_GAP_M = 0.45;
 export const SAME_LEVEL_M = 1.2;
+/** feet this far over a friend's come down on their head: whoever is in the air is turned aside before that */
+export const OVER_HEAD_M = 1.9;
 /** seconds of pushing on the spot after which a friend, or their vehicle, lets the pusher through, so that nobody can shut anybody in */
 export const LET_THROUGH_S = 2;
 export const CAR_LETS_THROUGH_S = 5;
@@ -41,6 +43,14 @@ const LET_GO_S = 0.3;
 const MOST_MPS = 9;
 /** above this a skier is turned aside, not braked: the friend is drawn a moment late */
 const GLIDE_MPS = 3;
+/** a fallen body cannot steer, so it is led round a friend from this many seconds away */
+const LEAD_S = 0.25;
+/** hips to chest, or to knees, of somebody who lies */
+const LYING_HALF_M = 0.55;
+/** a fall that brushes a friend by no more than this slides on */
+const BRUSH_M = 0.1;
+/** height a slope gains or loses per metre on the way to a friend */
+const SLOPE = 0.5;
 
 const near = (a: number, b: number, gap: number): boolean => a - b < gap && b - a < gap;
 
@@ -77,6 +87,45 @@ export function pushFromBody(p: Mover, v: { vx: number; vz: number }, x: number,
   }
   return true;
 }
+
+/** Keeps a falling player, who lies along `yaw`, out of a friend's body: led round them at speed, stopped against them when slow. */
+export function pushFallen(p: Mover, v: { vx: number; vz: number }, yaw: number, x: number, z: number, dt: number): boolean {
+  const dx = x - p.x;
+  const dz = z - p.z;
+  const speed = Math.hypot(v.vx, v.vz);
+  if (speed <= GLIDE_MPS) {
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    const along = Math.max(-LYING_HALF_M, Math.min(LYING_HALF_M, dx * fx + dz * fz));
+    return pushFromBody(p, v, x - fx * along, z - fz * along, BODY_GAP_M, false, dt);
+  }
+  const ux = v.vx / speed;
+  const uz = v.vz / speed;
+  const ahead = dx * ux + dz * uz;
+  if (ahead < -BODY_GAP_M || ahead > speed * LEAD_S + BODY_GAP_M) return false;
+  const aside = dx * uz - dz * ux;
+  const short = BODY_GAP_M - Math.abs(aside);
+  if (short <= 0) return false;
+  const left = Math.max(dt, (ahead - LYING_HALF_M) / speed);
+  const step = Math.min((short * dt) / left, MOST_MPS * dt) * (aside < 0 ? -1 : 1);
+  p.x -= uz * step;
+  p.z += ux * step;
+  return true;
+}
+
+/** Slows a falling player whom a wall keeps from getting round a friend at `x`, `z`, so that they stop against them. */
+export function brakeFall(p: Mover, v: { vx: number; vz: number }, x: number, z: number, dt: number): void {
+  const speed = Math.hypot(v.vx, v.vz);
+  const dx = x - p.x;
+  const dz = z - p.z;
+  if (speed <= GLIDE_MPS || Math.hypot(dx, dz) > BODY_GAP_M + LYING_HALF_M + speed * dt) return;
+  if (Math.abs(dx * v.vz - dz * v.vx) / speed > BODY_GAP_M - BRUSH_M) return;
+  v.vx *= GLIDE_MPS / speed;
+  v.vz *= GLIDE_MPS / speed;
+}
+
+/** How much higher or lower than level ground a friend may stand and still be in the way of somebody sliding towards them. */
+export const slopeRoom = (p: Mover, x: number, z: number): number => SLOPE * Math.hypot(x - p.x, z - p.z);
 
 /** Remembers how long the player has pushed on the spot, and which friends let them through until the two are apart. */
 export class LetThrough {

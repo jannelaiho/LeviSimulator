@@ -9,10 +9,16 @@ export { default as friendBodies } from "./src/friendBodies/friendBodies.feature
 export { friendCars, BODY_GAP_M, ROOM_GAP_M, LET_THROUGH_S } from "./src/friendBodies/rules.ts";
 export { RemotePlayers, sampleFrom } from "./src/net/remotes.ts";
 export { setShadowReach } from "./src/render/outOfSight.ts";
+export { Lifts } from "./src/world/lifts.ts";
+export { makeSimWorld } from "./src/player/worldAdapter.ts";
+export { stepLift, stepCrashed, isSurfaceLift } from "./src/sim/physics.ts";
 export { Avatar } from "./src/player/avatar.ts";
+export { seatOnLine } from "./src/friendBodies/rope.ts";
 export { SharedLift } from "./src/friendBodies/sharedLift.ts";
 export { installBody } from "./src/npc/body/mesh.ts";
 export { newState } from "./src/sim/state.ts";
+export { crash } from "./src/sim/crashState.ts";
+export { stepLiftDrop } from "./src/sim/liftExit.ts";
 export { F } from "./src/net/protocol.ts";
 export { joinToWire, JK } from "./src/bus/wire.ts";
 export { Balls, leavesMark } from "./src/snowball/balls.ts";
@@ -27,8 +33,10 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 const DT = 1 / 60;
-const { world, f } = buildWorld(g);
+const { world, f, hf, glow, lights } = buildWorld(g);
 world.features ??= f;
+const lifts = new g.Lifts(hf, f, glow, lights);
+const onLifts = g.makeSimWorld({ ...world, liftPath: (l) => lifts.path(l) });
 
 const road = f.roads.flatMap((r) => r.points.map(([x, z]) => ({ x, z })));
 const flat = road.find(({ x, z }) => {
@@ -55,7 +63,7 @@ function meet({ cur = {}, car = null, me = {}, room = null, roomWorld = null, ha
   const friend = { id: 7, cur: c, visible: !room, muted, held: { x: c.x, y: c.y, z: c.z }, car };
   const ticks = [];
   const all = {
-    net: { client: { isOnline: online }, remotes: { list: [friend] } },
+    net: { client: { isOnline: online }, remotes: { list: [friend], lift: new g.SharedLift() } },
     interiors: { remoteAt: () => friend.held },
     ...handles,
   };
@@ -64,7 +72,9 @@ function meet({ cur = {}, car = null, me = {}, room = null, roomWorld = null, ha
     world,
     avatar,
     state: () => s,
-    simWorld: new Proxy(world, { get: (w, k) => (k === "interior" ? () => roomWorld : typeof w[k] === "function" ? w[k].bind(w) : w[k]) }),
+    simWorld: new Proxy(world, {
+      get: (w, k) => (k === "interior" ? () => roomWorld : k === "liftPath" ? onLifts.liftPath : typeof w[k] === "function" ? w[k].bind(w) : w[k]),
+    }),
     get: (n) => all[n],
     maybe: (n) => all[n],
     onTick: (_phase, fn) => ticks.push(fn),
@@ -132,6 +142,118 @@ function meet({ cur = {}, car = null, me = {}, room = null, roomWorld = null, ha
   m.go(0, -12, 0.4);
   ok(m.at.z < Z - 1.5 && Math.abs(m.s.player.vz + 12) < 1, "a skier who brushes a friend at speed is turned aside, not stopped");
 }
+for (const [mode, x] of [
+  ["ski", 0.05],
+  ["walk", 0.05],
+  ["ski", 0.4],
+]) {
+  const m = meet({ me: { x: X + x, y: Y + 3, z: Z, mode, grounded: false } });
+  let inHead = 0;
+  for (let vy = 0; m.at.y > Y; vy += 9.81 * DT) {
+    m.at.y -= vy * DT;
+    m.s.player.speed = vy;
+    m.tick();
+    if (m.at.y < Y + 1.6 && Math.hypot(m.at.x - X, m.at.z - Z) < 0.5) inHead++;
+  }
+  ok(inHead === 0 && Math.hypot(m.at.x - X, m.at.z - Z) > 0.7, `falling on a friend's head in mode ${mode}, ${x} m off, ends beside them and not in them`);
+}
+/** Lets a crashed player slide by the game's own rules until they lie; `gap` is the least distance from the friend to the lying body. */
+function slide(m, { seconds = 4, step = (s) => g.stepCrashed(s, onLifts, DT) } = {}) {
+  const p = m.s.player;
+  const friend = { ...m.friend.held };
+  let gap = Infinity;
+  let jump = 0;
+  for (let t = 0; t < seconds; t += DT) {
+    step(m.s);
+    const { x, z } = p;
+    m.tick();
+    jump = Math.max(jump, Math.hypot(p.x - x, p.z - z));
+    if (p.y > Y + 1.6) continue;
+    const [fx, fz] = p.mode === "crashed" && p.fall ? [-Math.sin(p.yaw), -Math.cos(p.yaw)] : [0, 0];
+    const along = Math.max(-0.55, Math.min(0.55, (friend.x - p.x) * fx + (friend.z - p.z) * fz));
+    gap = Math.min(gap, Math.hypot(p.x + fx * along - friend.x, p.z + fz * along - friend.z));
+  }
+  const still = m.friend.held.x === friend.x && m.friend.held.z === friend.z;
+  return { gap, jump, still };
+}
+for (const [speed, from] of [
+  [20, 6],
+  [20, 2.5],
+  [10, 4],
+  [6, 3],
+  [3.5, 1.7],
+])
+  for (const off of [0, 0.3, -0.3]) {
+    const m = meet({ me: { x: X + off, z: Z + from, mode: "ski" } });
+    const p = m.s.player;
+    p.vz = -speed;
+    g.crash(m.s);
+    const { gap, jump, still } = slide(m);
+    ok(gap > 0.55 && still, `a fall at ${speed} m/s from ${from} m, ${off} m off a friend's middle, does not go through them (${gap.toFixed(2)} m)`);
+    ok(jump < 0.16, `and is led aside without a leap (${jump.toFixed(2)} m a tick at most)`);
+    if (speed >= 10) ok(p.z < Z - 1, "and slides on behind them");
+  }
+{
+  const down = meet({ cur: { y: Y - 1.6 }, me: { z: Z + 4.5, mode: "crashed", vz: -20, speed: 20 } });
+  down.tick();
+  down.tick();
+  ok(down.at.x !== X, "on a steep slope a fall is led round a friend further down in good time");
+  const below = meet({ cur: { y: Y - 1.6 }, me: { z: Z + 0.6, mode: "crashed", vz: -20, speed: 20 } });
+  below.tick();
+  below.tick();
+  ok(below.at.x === X, "but not round one who stands under a ledge");
+  const real = world.collide;
+  for (const [speed, from, room] of [
+    [20, 5, 0.3],
+    [10, 5, 0.3],
+    [5, 2, 0.3],
+    [20, 5, 0.68],
+  ]) {
+    const m = meet({ me: { x: X + 0.1, z: Z + from, mode: "ski" } });
+    m.s.player.vz = -speed;
+    g.crash(m.s);
+    world.collide = (p) => p.x > X + room && ((p.x = X + room), true);
+    const { gap } = slide(m);
+    world.collide = real;
+    if (room < 0.5) ok(gap > 0.5 && m.at.z > Z, `a fall at ${speed} m/s between a friend and a wall stops against the friend (${gap.toFixed(2)} m)`);
+    else ok(gap > 0.6 && m.at.z < Z - 1, `and slides on where the wall leaves ${room} m (${gap.toFixed(2)} m)`);
+  }
+  const far = meet({ me: { x: X + 0.9, z: Z + 6, mode: "ski" } });
+  far.s.player.vz = -20;
+  g.crash(far.s);
+  ok(slide(far).jump === 0, "a fall that passes beside a friend is left alone");
+  const m = meet({ me: { x: X, z: Z + 0.5, mode: "crashed", crashT: 1, fall: { t: 1, pt: 0, phase: 1, lie: 1, up: 1, h: 0, ct: 1 } } });
+  ok(slide(m, { seconds: 0.5 }).jump === 0, "nobody who has come to lie is pushed about");
+}
+for (const kind of ["car", "van"]) {
+  const car = { kind, x: X, y: Y, z: Z, yaw: Math.PI / 2, speed: 0 };
+  const m = meet({ cur: { mode: "drive", vehicle: kind }, car, me: { z: Z + 6, mode: "ski" } });
+  m.s.player.vz = -20;
+  g.crash(m.s);
+  slide(m);
+  ok(m.at.z > Z + g.VEHICLE_SPECS[kind].wid / 2, `a fall ends against a friend's ${kind} (${(m.at.z - Z).toFixed(2)} m)`);
+}
+for (const [h, vx, off] of [
+  [4, 0, 0.1],
+  [4, 5, -2],
+  [9, 5, -5],
+  [9, 0, 0],
+]) {
+  const m = meet({ me: { x: X + off, y: Y + h, z: Z, vx, mode: "crashed", grounded: false, crashT: 9 } });
+  m.s.player.liftDrop = { h, kind: 1, t: 0, landed: false, lt: 0, impact: 0, deep: false, liftId: "", liftType: "chair_lift", liftS: 0 };
+  const { gap, still } = slide(m, { step: (s) => g.stepLiftDrop(s, onLifts, DT) || g.stepCrashed(s, onLifts, DT) });
+  ok(gap > 0.5 && still, `a jump off a chair ${h} m up at ${vx} m/s comes down beside a friend and not in them (${gap.toFixed(2)} m)`);
+}
+{
+  const m = meet({ me: { x: X, y: Y + 2, z: Z + 3, mode: "ski", grounded: false } });
+  m.go(0, -12, 0.4);
+  ok(m.at.x === X && m.at.z < Z - 0.5, "a jump clear over a friend is not turned aside");
+}
+{
+  const m = meet({ me: { x: X, y: Y + 1.5, z: Z + 2 } });
+  m.go(0, -3, 1.4);
+  ok(m.at.z < Z - 1, "nor is somebody who walks along a ledge over a friend");
+}
 for (const [what, o] of [
   ["a muted player", { muted: true }],
   ["a friend who lies on the ground", { cur: { flags: g.F.grounded | g.F.down } }],
@@ -167,7 +289,7 @@ for (const [what, cur] of [
 for (const [what, me] of [
   ["on a bench", { bench: { key: "b" } }],
   ["riding a lift", { mode: "lift" }],
-  ["lying after a fall", { fall: { phase: 1 } }],
+  ["lying after a fall", { mode: "crashed", fall: { phase: 1 } }],
   ["at the wheel", { mode: "drive" }],
 ]) {
   const m = meet({ cur: { mode: "drive", vehicle: "van" }, car: { kind: "van", x: X, y: Y, z: Z, yaw: 0, speed: 0 }, me: { x: X + 0.5, z: Z, ...me } });
@@ -361,6 +483,23 @@ for (const [what, state, half, front] of [
       ok(Math.hypot(at.x - (a.held.x + b.held.x) / 2, at.z - (a.held.z + b.held.z) / 2) < 0.02, "and both evenly in it");
     }
 
+  for (const [what, flags, prop, n] of [
+    ["chair", seated, "chair", 5],
+    ["cabin", seated | g.F.gondola, "gondola", 4],
+  ]) {
+    const ids = Array.from({ length: n }, (_, i) => i + 2);
+    const { remotes, screen } = screenOf(ids);
+    const on = ids.map((id) => ({ id, mode: "lift", x: 0, y: world.heightAt(0, 0) + 8, z: 0, yaw: 0, flags }));
+    screen.arrive(on);
+    screen.keep(on, 6);
+    const all = ids.map((id) => remotes.map.get(id));
+    const shown = all.filter((r) => r[prop].visible).map((r) => r[prop].position);
+    const apart = shown.length === 2 ? Math.hypot(shown[0].x - shown[1].x, shown[0].z - shown[1].z) : 0;
+    let least = Infinity;
+    for (const a of all) for (const b of all) if (a !== b) least = Math.min(least, Math.hypot(a.held.x - b.held.x, a.held.z - b.held.z));
+    ok(apart > 3.4 && least > 0.6, `${n} friends at once are drawn in two ${what}s, ${apart.toFixed(1)} m apart, and in nobody (${least.toFixed(2)} m)`);
+  }
+
   const { remotes, camera, screen } = screenOf([2]);
   const m = meet({ me: { mode: "lift", liftId: f.lifts.find((l) => l.type === "chair_lift").id, yaw: 0 } });
   Object.assign(m.avatar.root.position, { x: 0, y: 5, z: 0 });
@@ -526,31 +665,233 @@ for (const [what, state, half, front] of [
     3,
   );
   ok(apart(watched.drawn) > 0.6 && chairs(watched.drawn) === 1, "two friends seen from the snow share a chair too");
-  const five = ride(
-    null,
-    [
-      [1, 0],
-      [2, 0.1],
-      [3, 0.2],
-      [4, 0.3],
-      [5, 0.4],
-    ],
+  const atOnce = (n, from = 1) => Array.from({ length: n }, (_, i) => [from + i, 0.01 * i]);
+  /** The middle of each drawn chair, along the line. */
+  const line = (drawn) =>
+    [...drawn.values()]
+      .filter((d) => d.chair)
+      .map((d) => d.z)
+      .sort((p, q) => p - q);
+  const chairGap = (drawn) => {
+    const at = line(drawn);
+    return at.length < 2 ? 0 : Math.min(...at.slice(1).map((z, i) => z - at[i]));
+  };
+  for (const [kind, seats] of [
+    ["chair", 4],
+    ["cabin", 3],
+  ])
+    for (const n of [seats + 1, seats * 2, seats * 2 + 1, seats * 3]) {
+      for (const [who, seen] of [
+        ["seen from the snow", ride(null, atOnce(n), kind, 6)],
+        ["as the first of them sees it", ride(1, atOnce(n - 1, 2), kind, 6)],
+        ["as the last of them sees it", ride(n, atOnce(n - 1), kind, 6)],
+      ])
+        ok(
+          chairs(seen.drawn) === Math.ceil(n / seats) && chairGap(seen.drawn) > 3.45 && apart(seen.drawn) > 0.6,
+          `${n} at once in a ${kind} for ${seats}, ${who}: ${chairs(seen.drawn)} of them ${chairGap(seen.drawn).toFixed(1)} m apart, nobody in anybody (${apart(seen.drawn).toFixed(2)} m)`,
+        );
+    }
+  const spread = ride(
+    1,
+    [2, 3, 4, 5, 6].map((id, i) => [id, 1.1 * (i - 2)]),
     "chair",
-    4,
+    6,
   );
-  ok(chairs(five.drawn) === 2, "a fifth does not squeeze onto a chair for four");
-  const fourth = ride(
+  ok(
+    chairs(spread.drawn) === 2 && chairGap(spread.drawn) > 3.45 && spread.worst < 14,
+    `six who board within a few seconds fill two chairs (${spread.worst.toFixed(1)} m/s at most)`,
+  );
+  const onTheirWay = ride(null, atOnce(4), "chair", 4);
+  const joined = ride(9, atOnce(4), "chair", 4, onTheirWay.lift, 4);
+  ok(
+    [1, 2, 3, 4].every((id) => Math.abs(joined.drawn.get(id).z - joined.drawn.get(1).z) < 0.05) && joined.drawn.get(9).z === 0 && chairGap(joined.drawn) > 3.45,
+    "a full chair stays together when I get on at the same place",
+  );
+  const without = (gone) => atOnce(4, 2).filter(([id]) => id !== gone);
+  for (const gone of [2, 3, 4]) {
+    const after = ride(1, without(gone), "chair", 4, ride(1, atOnce(4, 2), "chair", 4).lift, 4);
+    ok(chairs(after.drawn) === 1 && apart(after.drawn) > 0.6, `when number ${gone} of five gets off, the one left out moves over to the others`);
+  }
+  const late = ride(1, atOnce(3, 2), "chair", 4, ride(1, atOnce(2, 2), "chair", 4).lift, 4);
+  ok(chairs(late.drawn) === 1, "a fourth who gets on later fills the last place");
+  const behindUs = [...atOnce(4, 2), [6, -5]];
+  ok(chairs(ride(1, behindUs, "chair", 5).drawn) === 2, "a sixth who boards a second later joins the fifth");
+  const strung = ride(
     null,
-    [
-      [1, 0],
-      [2, 0.1],
-      [3, 0.2],
-      [4, 0.3],
-    ],
+    [0, 0.1, 0.2, 3.4, 3.5, 3.6, 6.9, 7, 7.1, 0.3, 3.7].map((at, i) => [i + 1, at]),
     "cabin",
-    4,
+    8,
   );
-  ok(chairs(fourth.drawn) === 2, "nor a fourth into a cabin for three");
+  ok(
+    chairGap(strung.drawn) > 3.1 && apart(strung.drawn) > 0.6,
+    `eleven strung out along the line hang clear of each other (${chairGap(strung.drawn).toFixed(1)} m)`,
+  );
+
+  for (const [name, neighbour] of [
+    ["just clear", 7],
+    ["a little too near", 6.85],
+  ]) {
+    const lift = new g.SharedLift();
+    let sway = 0;
+    let least = Infinity;
+    let was = null;
+    for (let i = 0; i < 600; i++) {
+      const at = (id, z) => lift.place(id, "tow", { x: 0, y: 0, z: -z, yaw: 0 }, DT, level).z;
+      lift.begin(DT);
+      const shake = i % 2 ? 0.05 : -0.05;
+      const others = [at(1, 0), at(2, (neighbour * 4) / 7 + shake)];
+      const mine = at(3, 0.1);
+      if (i > 400) {
+        sway = Math.max(sway, Math.abs(mine - was));
+        for (const z of others) least = Math.min(least, Math.abs(mine - z));
+      }
+      was = mine;
+    }
+    ok(sway < 0.2 && least > 1.75, `with the next one ${name}, a place between two holds still (${sway.toFixed(2)} m a frame, ${least.toFixed(2)} m off)`);
+  }
+
+  const between = ride(
+    1,
+    [
+      [2, 0],
+      [3, 0.1],
+    ].map(([id, at]) => [id, at - 2.1]),
+    "tow",
+    9,
+  );
+  ok(apart(between.drawn) >= 1.75, `one moved on into another is moved on again (${apart(between.drawn).toFixed(2)} m)`);
+
+  for (const [kind, n] of [
+    ["chair", 5],
+    ["cabin", 4],
+    ["tow", 2],
+  ])
+    for (const lag of [2.8, -2.8, 5, -5]) {
+      const lift = new g.SharedLift();
+      const gap = kind === "tow" ? 2 : 3.5;
+      let least = Infinity;
+      for (let t = 0; t < 12; t += DT) {
+        const mine = t < 4 || t > 4 + Math.PI ? 0 : lag * Math.sin(t - 4);
+        lift.begin(DT);
+        const at = [];
+        for (let id = 1; id <= n; id++) {
+          const r = lift.place(id, kind, { x: 0, y: 0, z: (id === 1 ? mine : 0) - 0.02 * id, yaw: 0 }, DT, level);
+          if (r.host === id) at.push(r.z);
+        }
+        if (t > 3) least = Math.min(least, Math.abs(at[0] - at[1]));
+      }
+      ok(least > gap * 0.8, `when my game slips ${lag} m along the line and back, no other ${kind} goes through mine (${least.toFixed(1)} m)`);
+    }
+
+  for (const [kind, n] of [
+    ["chair", 5],
+    ["cabin", 4],
+  ])
+    for (const slip of [4.5, -4.5]) {
+      const lift = new g.SharedLift();
+      let seats = Infinity;
+      let gap = Infinity;
+      for (let t = 0; t < 10; t += DT) {
+        lift.begin(DT);
+        const all = [];
+        for (let id = 1; id <= n; id++) {
+          const r = lift.place(id, kind, { x: 0, y: 0, z: (id === 1 && t > 5 ? slip : 0) - 0.02 * id, yaw: 0 }, DT, level);
+          all.push({ x: r.x, z: r.z, chair: r.hasChair });
+        }
+        if (t < 4) continue;
+        for (const a of all)
+          for (const b of all) {
+            if (a === b) continue;
+            seats = Math.min(seats, Math.hypot(a.x - b.x, a.z - b.z));
+            if (a.chair && b.chair) gap = Math.min(gap, Math.abs(a.z - b.z));
+          }
+      }
+      ok(
+        seats > 0.6 && gap > 3.1,
+        `when my game jumps ${slip} m at once, everybody keeps their seat in the ${kind}s (${seats.toFixed(2)} m, ${gap.toFixed(1)} m)`,
+      );
+    }
+
+  for (const [kind, ids, behind] of [
+    ["tow", [2, 3], 1.5],
+    ["cabin", [2, 3, 4, 5], 3],
+    ["chair", [2, 3, 4, 5, 6], 3],
+  ]) {
+    const lift = new g.SharedLift();
+    const was = new Map();
+    let most = 0;
+    for (let t = 0; t < 8; t += DT) {
+      lift.begin(DT);
+      const seen = t < 4 ? ids : [1, ...ids];
+      for (const id of seen) {
+        const r = lift.place(id, kind, { x: 0, y: 0, z: id === 1 ? behind : 0.02 * id, yaw: 0 }, DT, level);
+        if (was.has(id)) most = Math.max(most, Math.hypot(r.x - was.get(id).x, r.z - was.get(id).z));
+        was.set(id, { x: r.x, z: r.z });
+      }
+    }
+    ok(most < 0.25, `when I get on a ${kind} just behind a group, they glide to their new places (${most.toFixed(2)} m a frame at most)`);
+  }
+
+  const { seatAt } = meet({}).remotes.lift;
+  for (const { id, name, type } of f.lifts.filter((l) => !g.isSurfaceLift(l.type))) {
+    const kind = type === "gondola" ? "cabin" : "chair";
+    const lift = new g.SharedLift(seatAt);
+    const s = g.newState(0, 0);
+    Object.assign(s.player, { mode: "lift", liftId: id, liftS: 0 });
+    const dt = 1 / 30;
+    const own = [];
+    const drawn = [];
+    let hop = 0;
+    let last = null;
+    for (;;) {
+      g.stepLift(s, onLifts, dt);
+      const { x, y, z, yaw, mode, liftS } = s.player;
+      if (mode !== "lift") break;
+      own.push({ x, y, z });
+      lift.begin(dt);
+      let at;
+      for (let n = 1; n <= 9; n++) at = lift.place(n, kind, { x, y, z, yaw }, dt, world.heightAt);
+      if (last) hop = Math.max(hop, Math.abs(at.y - y - last));
+      last = at.y - y;
+      const ahead = -(at.x - x) * Math.sin(yaw) - (at.z - z) * Math.cos(yaw);
+      if (liftS > 30) drawn.push({ ahead, x: at.x, y: at.y, z: at.z, i: own.length });
+    }
+    let off = 0;
+    for (const d of drawn) {
+      let near = Infinity;
+      let y = 0;
+      for (const o of own.slice(Math.max(0, d.i - 80), d.i + 80)) {
+        const by = Math.hypot(o.x - d.x, o.z - d.z);
+        if (by < near) {
+          near = by;
+          y = o.y;
+        }
+      }
+      if (near < 0.2) off = Math.max(off, Math.abs(y - d.y));
+    }
+    ok(
+      drawn.length > 100 && Math.max(...drawn.map((d) => Math.abs(d.ahead))) > 3.4 && hop < 0.12 && off < 0.12,
+      `up ${name ?? id} the third ${kind} hangs on the line, ${off.toFixed(2)} m off at most, and never hops (${hop.toFixed(2)} m a frame)`,
+    );
+  }
+  const slack = [
+    {
+      points: [
+        { x: 0, y: 4, z: 0 },
+        { x: 0, y: 4, z: -50 },
+      ],
+    },
+  ];
+  ok(g.seatOnLine(slack, 0, -20, (x, z) => -z / 5) === 4.5, "a chair moved along the line is lifted over the snow there");
+  ok(g.seatOnLine(slack, 0, -57, level) === 1.5 && g.seatOnLine(slack, 5, -20, level) === null, "and hangs level past the end, but on no line beside it");
+  const beside = new g.SharedLift();
+  let cabined;
+  for (let i = 0; i < 60; i++) {
+    beside.begin(DT);
+    beside.place(1, "chair", { x: 0, y: 5, z: 0, yaw: 0 }, DT, level);
+    cabined = beside.place(2, "cabin", { x: 2, y: 5, z: 0, yaw: 0 }, DT, level);
+  }
+  ok(cabined.host === 2 && cabined.x === 2, "somebody in a cabin is never seated in a chair that passes beside it");
   const passing = new g.SharedLift();
   let down = 0;
   for (let i = 0; i < 60; i++) {

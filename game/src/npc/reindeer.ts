@@ -9,6 +9,7 @@ import { BeastBatch } from "./beast/batch";
 import { REINDEER_COATS, reindeerCoat } from "./beast/coats";
 import { reindeerTintOf } from "./beast/tints";
 import { antlersOf, deerPose, fallenDeerPose } from "./beast/deer";
+import { deerOverlap, giveWay, PUSH } from "./beast/apart";
 import { newBeastPose } from "./beast/pose";
 import { bendInto, followBend, type Bend } from "./beast/bend";
 import { followRest, LIE_CHANCE, LIE_S, RISEN, type Resting } from "./beast/rest";
@@ -18,7 +19,7 @@ import type { FightState } from "./common";
 import { RoadNet } from "./roads";
 import { angDiff, clamp, Rng } from "./rng";
 import { animalMove, NAV } from "./animalNav";
-import { OUT as WALL, wallsOf } from "./walls";
+import { OUT as WALL, slideSolidMove, wallsOf, type WallMem } from "./walls";
 import { place } from "../place/index.ts";
 import { dist2 } from "../sim/dist";
 import { smoothstep } from "../math.ts";
@@ -33,6 +34,9 @@ const HERDER = 4;
 const WAKE_M = 9;
 const STEP_OFF_V = 1.2;
 const HURRY_V = 1.5;
+const HERDER_V = 3;
+const GIVE_V = 2;
+const HELD_S = 3;
 const HURRY_ACCEL = 9;
 const CALM_ACCEL = 0.9;
 const HURRY_TURN = 7;
@@ -66,6 +70,7 @@ interface Deer extends Body, Bend, Resting {
   bx: number;
   bz: number;
   blockT: number;
+  heldT?: number;
   scale: number;
   crash: DeerCrash | null;
   dead?: boolean;
@@ -217,7 +222,18 @@ export class Reindeer {
   onSound: ((name: string, x: number, y: number, z: number, gain: number, pitch: number) => void) | null = null;
   onSay: ((text: string, x: number, y: number, z: number) => void) | null = null;
   readonly crashStats = { hits: 0, tumbles: 0, traffic: 0, last: null as null | { phase: string; x: number; y: number; z: number; up: number; v: number } };
-  private herder: { active: boolean; x: number; y: number; z: number; yaw: number; ang: number; cx: number; cz: number; look: Look; color: THREE.Color } = {
+  private herder: WallMem & {
+    active: boolean;
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    ang: number;
+    cx: number;
+    cz: number;
+    look: Look;
+    color: THREE.Color;
+  } = {
     active: false,
     x: 0,
     y: 0,
@@ -389,6 +405,36 @@ export class Reindeer {
     this.stepHerderGroup(c, herds);
     this.stepBlockers(c);
     for (const d of this.deer) if (d.active) this.stepDeer(c, d);
+    if (c.dt > 0) this.keepApart(GIVE_V * c.dt);
+  }
+
+  /** The one that walks goes round; two that stand in each other set off. */
+  private keepApart(most: number): void {
+    const all = this.deer;
+    for (let i = 0; i < all.length; i++) {
+      const a = all[i];
+      if (!a.active || a.crash || a.ridden || a.dead) continue;
+      for (let j = i + 1; j < all.length; j++) {
+        const b = all[j];
+        if (!b.active || b.crash || b.ridden || b.dead || Math.abs(a.x - b.x) > 2 || Math.abs(a.z - b.z) > 2) continue;
+        this.part(a, b, most);
+      }
+    }
+  }
+
+  private part(a: Deer, b: Deer, most: number): void {
+    if (!deerOverlap(a, b)) return;
+    const aw = a.v > 0.02,
+      bw = b.v > 0.02;
+    const { x, z } = PUSH;
+    if (aw) giveWay(this.world, a, bw ? -x / 2 : -x, bw ? -z / 2 : -z, most);
+    if (bw) giveWay(this.world, b, aw ? x / 2 : x, aw ? z / 2 : z, most);
+    if (aw || bw || a.fight) return;
+    a.lying = false;
+    a.walking = true;
+    a.pace = 0.7;
+    a.t = 2;
+    a.face = Math.atan2(x, z);
   }
 
   private cullDeer(c: Ctx, herds: Set<number>): void {
@@ -416,8 +462,8 @@ export class Reindeer {
         const mx = tx - H.x,
           mz = tz - H.z;
         if (dist2(mx, mz) > 0.01) H.yaw += angDiff(H.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 2);
-        H.x += mx * Math.min(1, dt * 0.8);
-        H.z += mz * Math.min(1, dt * 0.8);
+        const pace = Math.min(0.8, HERDER_V / (dist2(mx, mz) || 1)) * dt;
+        slideSolidMove(this.world, wallsOf(this.world), H, mx * pace, mz * pace, 0.8, H.y, H, dt);
         H.y = this.world.heightAt(H.x, H.z);
         this.herdX[HERDER] = H.x + Math.sin(H.yaw) * 9;
         this.herdZ[HERDER] = H.z + Math.cos(H.yaw) * 9;
@@ -563,7 +609,9 @@ export class Reindeer {
         this.herdZ[d.herd] = WALL.z;
       }
     }
+    if (d.v > 0.01) this.vehicles?.keepOut(d, 0.45 * d.scale);
     if (d.asideT! > 0) d.asideStuck = (d.x - x0) * d.asideX! + (d.z - z0) * d.asideZ! < 0.2 * d.v * dt ? d.asideStuck! + dt : 0;
+    if (d.walking) this.turnBack(d, dist2(d.x - x0, d.z - z0) < 0.2 * d.v * dt, dt);
     d.y = this.world.heightAt(d.x, d.z);
     d.phase += strideRad(d.v / d.scale) * dt;
     d.graze += ((d.walking || d.rest > 0 ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);
@@ -584,6 +632,19 @@ export class Reindeer {
     }
     d.pace = ASIDE_V;
     d.face = Math.atan2(-d.asideX!, -d.asideZ!);
+  }
+
+  private turnBack(d: Deer, held: boolean, dt: number): void {
+    d.heldT = held ? (d.heldT ?? 0) + dt : 0;
+    if (d.heldT < HELD_S) return;
+    d.heldT = 0;
+    if (d.blocker) {
+      d.blocker = false;
+      this.herdX[d.herd] = d.x + Math.sin(d.yaw) * 20;
+      this.herdZ[d.herd] = d.z + Math.cos(d.yaw) * 20;
+    }
+    d.face = d.yaw + Math.PI + this.rng.range(-0.8, 0.8);
+    d.t = 4;
   }
 
   private steer(d: Deer, dt: number): void {

@@ -21,6 +21,7 @@ import { antlersOf, deerPose } from "./beast/deer";
 import { strideRad } from "./deerGait";
 import { airborne } from "./beast/birdPose";
 import { FOREST_BEASTS } from "./beast/forest";
+import { deerOverlap, giveWay, PUSH } from "./beast/apart";
 import { newBeastPose, resetBeastPose } from "./beast/pose";
 import { bendInto, followBend, type Bend } from "./beast/bend";
 import * as M from "./forestModels";
@@ -329,6 +330,10 @@ const NAV_R: Record<AnimalKind, number> = {
   capercaillie: 0.2,
   dog: 0.32,
 };
+const DOG_ROOM_M = 0.65;
+const HERD_GIVE_V = 3;
+const WING_ROOM_M = 0.25;
+const WALL_CLIMB_V = 6;
 const MAX_PERCHES = 6;
 const SNAG_COL = new THREE.Color(0x4a3a2c);
 const BIRD = new Set<AnimalKind>(["ptarmigan", "jay", "raven", "capercaillie", "owl"]);
@@ -2014,6 +2019,8 @@ export class ForestLife {
     a.st += dt;
     a.life += dt;
     a.cool -= dt;
+    const x0 = a.x,
+      z0 = a.z;
     const dx = c.px - a.x,
       dz = c.pz - a.z;
     const d = Math.hypot(dx, dz) || 1e-3;
@@ -2042,6 +2049,45 @@ export class ForestLife {
       return;
     }
     this.applyIntent(c, a, mv);
+    if (BIRD.has(a.kind) && a.alt > 0.02) this.roundWalls(a, x0, z0, dt);
+    else if (a.kind === "dog") this.roundPeople(a);
+  }
+
+  /** A bird at a wall rises along it until it is over the roof; one that was coming in to land goes elsewhere. */
+  private roundWalls(a: Animal, x0: number, z0: number, dt: number): void {
+    if (a.x === x0 && a.z === z0) return;
+    _V.set(a.x, 0, a.z);
+    if (!this.world.collide(_V, WING_ROOM_M, a.y + a.alt) || !Number.isFinite(_V.x + _V.z)) return;
+    if (Math.hypot(_V.x - a.x, _V.z - a.z) < 1) {
+      a.x = _V.x;
+      a.z = _V.z;
+      a.y = this.world.heightAt(a.x, a.z);
+    }
+    if (a.state === "glide") this.leave(a);
+    a.alt += WALL_CLIMB_V * dt;
+    a.vy = Math.max(a.vy, 2);
+    a.flap = 1;
+  }
+
+  /** Aims a hop at open ground `near` to `far` metres from (x, z), with nothing in between; false where there is none. */
+  private hopFrom(a: Animal, x: number, z: number, near: number, far: number): boolean {
+    for (let tries = 0; tries < 6; tries++) {
+      const ang = this.rng.next() * 6.28,
+        r = this.rng.range(near, far);
+      const tx = x + Math.cos(ang) * r,
+        tz = z + Math.sin(ang) * r;
+      const steps = Math.max(1, Math.ceil(Math.hypot(tx - a.x, tz - a.z) / 0.7));
+      let open = true;
+      for (let i = 1; i <= steps && open; i++) {
+        _V.set(a.x + ((tx - a.x) * i) / steps, 0, a.z + ((tz - a.z) * i) / steps);
+        open = !this.world.collide(_V, WING_ROOM_M);
+      }
+      if (!open) continue;
+      a.tx = tx;
+      a.tz = tz;
+      return true;
+    }
+    return false;
   }
 
   private stepDead(c: Ctx, a: Animal, mv: Intent): void {
@@ -2511,12 +2557,8 @@ export class ForestLife {
         const still = Math.hypot(this.sense0.vx, this.sense0.vz) < 0.8;
         const cx = camp ? a.ax : still && d < 40 ? c.px : a.x;
         const cz = camp ? a.az : still && d < 40 ? c.pz : a.z;
-        const ang = r.next() * 6.28,
-          dd = camp ? r.range(2, 4) : r.range(2.5, 5);
-        a.tx = cx + Math.cos(ang) * dd;
-        a.tz = cz + Math.sin(ang) * dd;
         a.st = 0;
-        a.vy = 2.2;
+        if (this.hopFrom(a, cx, cz, camp ? 2 : 2.5, camp ? 4 : 5) || this.hopFrom(a, a.x, a.z, 1, 3)) a.vy = 2.2;
         if (a.cool <= 0 && d < 30) audio.play("jayCall", a, { gain: 0.5, ref: 8 }), (a.cool = r.range(4, 9));
         audio.play("wingWhirr", a, { gain: 0.25, ref: 5, variant: 2 });
       }
@@ -2924,7 +2966,37 @@ export class ForestLife {
       if (this.onPrint && Math.sin(dr.phase) > 0.98 && Math.hypot(dr.x - c.px, dr.z - c.pz) < 80)
         this.onPrint(dr.x, dr.z, -Math.sin(dr.yaw), -Math.cos(dr.yaw), 1.6);
     }
+    this.spreadHerd(HERD_GIVE_V * dt);
     return;
+  }
+
+  private spreadHerd(most: number): void {
+    for (let i = 0; i < this.deer.length; i++) {
+      const a = this.deer[i];
+      if (!a.active || a.ridden) continue;
+      for (let j = i + 1; j < this.deer.length; j++) {
+        const b = this.deer[j];
+        if (!b.active || b.ridden || !deerOverlap(a, b)) continue;
+        const x = PUSH.x / 2,
+          z = PUSH.z / 2;
+        giveWay(this.world, a, -x, -z, most);
+        giveWay(this.world, b, x, z, most);
+      }
+    }
+  }
+
+  private roundPeople(dog: Animal): void {
+    for (const p of this.people) {
+      if (!p.active) continue;
+      const x = dog.x - p.x,
+        z = dog.z - p.z,
+        d = Math.hypot(x, z);
+      if (d >= DOG_ROOM_M || d < 1e-4) continue;
+      _V.set(p.x + (x / d) * DOG_ROOM_M, 0, p.z + (z / d) * DOG_ROOM_M);
+      if (this.world.collide(_V, NAV_R.dog)) continue;
+      dog.x = _V.x;
+      dog.z = _V.z;
+    }
   }
 
   private stepLostScene(c: Ctx, s: Scene): void {

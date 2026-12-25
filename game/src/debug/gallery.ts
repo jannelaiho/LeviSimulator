@@ -1,6 +1,5 @@
-import { artOnSky, artScreen, artValue } from "../art/hooks";
+import { artScreen, artValue } from "../art/hooks";
 import * as THREE from "three";
-import { STYLE_L } from "../render/style";
 import { sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
@@ -30,7 +29,7 @@ import { gunPose, isGun, type WeaponId } from "../combat/weapons";
 import { WeaponView } from "../player/weaponView";
 import { benchPose } from "../player/sit";
 import { sitOn } from "../interiors/life";
-import { Heavens } from "../world/heavens";
+import { addSnow, lightStill, renderStill } from "./still";
 const q = new URLSearchParams(location.search);
 await loadBody();
 const canvas = document.getElementById("c") as HTMLCanvasElement;
@@ -40,10 +39,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setSize(width, height);
 renderer.setClearColor(0x9fb4cc);
 const scene = new THREE.Scene();
-scene.add(new THREE.HemisphereLight(0xdfeaff, 0x6a6f88, 1.5));
-const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
-sun.position.set(-3, 4, Number(q.get("sunz")) || -2);
-scene.add(sun);
+const sun = lightStill(scene, Number(q.get("sunz")) || -2);
 const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 const pick = (key: string, i: number): string | undefined => q.get(key)?.split(",")[i % q.get(key)!.split(",").length];
@@ -190,47 +186,8 @@ const camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 80);
 const eye = Number(q.get("eye")) || 1.6;
 camera.position.set(0, eye, Number(q.get("dist")) || 12);
 camera.lookAt(0, Number(q.get("look")) || 1.3, 0);
-const screen = artScreen();
-if (screen) {
-  const outdoor = !q.has("in");
-  if (outdoor) scene.add(new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#f4f6f8" })));
-  const day = {
-    twilight: 0,
-    sunDeg: 20,
-    sun: 1 - (Number(q.get("night")) || 0),
-    sunClear: 1,
-    cloud: 0,
-    snow: 0,
-    aurora: 0,
-    wind: 0,
-    blizzard: 0,
-    haze: new Float32Array(4),
-    uniforms: {},
-    stars: {},
-    heavens: new Heavens(),
-    hemi: new THREE.HemisphereLight(),
-    light: sun,
-    fog: new THREE.Fog(0),
-    group: new THREE.Group(),
-  };
-  artOnSky()?.({ hours: Number(q.get("hour")) || 12, ...day });
-  camera.updateMatrixWorld();
-  screen.setSize(width, height, 4);
-  const none = new Float32Array(4);
-  const night = Number(q.get("night")) || 0;
-  screen.render(renderer, {
-    scene,
-    camera,
-    outdoor,
-    night,
-    time: 1,
-    dt: 0,
-    focus: new THREE.Vector3(),
-    lightSteps: STYLE_L,
-    rim: none,
-    bloom: null,
-    picture: null,
-  });
-} else renderer.render(scene, camera);
+const outdoor = !q.has("in");
+if (artScreen() && outdoor) addSnow(scene);
+renderStill(renderer, scene, camera, sun, { width, height, outdoor, night: Number(q.get("night")) || 0, hour: Number(q.get("hour")) || 12 });
 document.body.dataset.tris = String(renderer.info.render.triangles);
 document.body.dataset.ready = "1";

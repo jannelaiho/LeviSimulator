@@ -1,10 +1,12 @@
 // Fills a room on a LOCAL server with simulated players and counts its messages by kind (docs/agent-testing-run.md).
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs, promisify } from "node:util";
 import { DEFAULT_ROOM, F, MODES, PROTO, ROOM_CAP, SERVER_FX, VEHICLES, yawToWire } from "../../../src/net/protocol.ts";
 import { SendClock, sendGap } from "../../../src/net/sendRule.ts";
 import { fellY } from "../../../src/world/fell.ts";
+import { EVERY_S } from "./lift-ride.mjs";
 
 const SEND_MS = 100;
 const PING_MS = 4000;
@@ -19,6 +21,21 @@ export function localServer(server) {
   const url = new URL(server);
   if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) throw new Error(`crowd: only a local server is allowed, not ${url.hostname}`);
   return `${url.protocol === "https:" || url.protocol === "wss:" ? "wss" : "ws"}://${url.host}/api/ws`;
+}
+
+const rides = new Map();
+
+/** Where a rider of this lift is every half second, from the bottom until they have got off. */
+export function liftRide(id) {
+  if (!rides.has(id)) {
+    const script = fileURLToPath(new URL("lift-ride.mjs", import.meta.url));
+    const run = promisify(execFile)(process.execPath, [script, id], { maxBuffer: 1 << 24 });
+    rides.set(
+      id,
+      run.then(({ stdout }) => JSON.parse(stdout.slice(stdout.lastIndexOf("\n") + 1))),
+    );
+  }
+  return rides.get(id);
 }
 
 export function kindOf(data) {
@@ -136,7 +153,7 @@ export function along(points, metres, side = 0) {
 const COLOURS = [0xe8412c, 0xff7a1a, 0xffd23a, 0x2fb3e8, 0x1d5fd6, 0x3ac46a, 0xc42a7a, 0x7a3ad6, 0xf2f2f2, 0x16a6a0];
 const CARS = ["car", "van", "snowmobile", "pickup"];
 const PACE = { walk: 1.5, ski: 9, drive: 8 };
-const NAMES = { walk: "Walker", ski: "Skier", drive: "Driver" };
+const NAMES = { walk: "Walker", ski: "Skier", drive: "Driver", lift: "Rider" };
 export const mixJobs = (mix) =>
   Object.entries(mix)
     .flatMap(([job, n]) => Array.from({ length: n }, (_, i) => ({ job, at: (i + 0.5) / n })))
@@ -163,7 +180,40 @@ export class CrowdPlayer {
     this.nick = `${NAMES[job]}${i + 1}`;
     this.look = [pick(COLOURS, i), 0x20242c, pick(COLOURS, i + 3), pick(COLOURS, i + 5), 0x111111, i % 7, i % 3];
     this.from = i * 17;
+    if (job === "lift" && !this.wait) this.board();
     this.side = job === "drive" ? 1.8 : ((i * 7) % 5) - 2;
+  }
+
+  /** Gets on at the bottom now; with `wait: true` a lift rider stands there until this is called. */
+  board() {
+    this.boarded = performance.now();
+  }
+
+  liftState() {
+    const { type, speed, foot, places } = this.ride;
+    const k = this.boarded === undefined ? 0 : Math.min((performance.now() - this.boarded) / 1000 / EVERY_S, places.length - 1);
+    const i = Math.floor(k);
+    const [a, b] = [places[i], places[Math.min(i + 1, places.length - 1)]];
+    // the last place is beside the top station, where the rider got off
+    const off = i >= places.length - 2 && k > 0;
+    const riding = this.boarded !== undefined && !off;
+    const along = () => a.map((v, n) => (n < 3 ? v + (b[n] - v) * (k - i) : v));
+    const [x, y, z, yaw] = riding ? along() : off ? places.at(-1) : foot;
+    const seated = riding && (type === "chair_lift" || type === "gondola" || type === "other");
+    return [
+      Math.round(x * 100),
+      Math.round(y * 100),
+      Math.round(z * 100),
+      yawToWire(yaw),
+      MODES.indexOf(riding ? "lift" : off ? "ski" : "walk"),
+      riding ? speed * 100 : 0,
+      0,
+      F.grounded | F.hasSkis | (seated ? F.seated : 0) | (seated && type === "gondola" ? F.gondola : 0),
+      0,
+      0,
+      0,
+      "",
+    ];
   }
 
   join(room) {
@@ -242,6 +292,7 @@ export class CrowdPlayer {
       return [this.x, this.y ?? 0, this.z]
         .map((v) => Math.round(v * 100))
         .concat(yawToWire(this.yaw ?? 0), MODES.indexOf("inside"), 0, 0, F.grounded, 0, 0, 0, this.interior);
+    if (this.job === "lift") return this.liftState();
     const speed = this.moving ? PACE[this.job] : 0;
     const at = along(this.path, this.from + seconds * speed, this.side);
     const driving = this.job === "drive";
@@ -316,11 +367,15 @@ export async function fillRoom({
     players,
     tally,
     add({ room: into = room, ...spec } = {}) {
-      const i = players.length;
-      const job = spec.job ?? pick(jobs, i);
-      const p = new CrowdPlayer(i, job, pick(paths[job], i), { url, heightAt, tally, t0, moving, fullRate, ...spec });
-      players.push(p);
-      return p.join(into);
+      const join = (ride) => {
+        const i = players.length;
+        const job = spec.job ?? pick(jobs, i);
+        const path = ride ? null : pick(paths[job], i);
+        const p = new CrowdPlayer(i, job, path, { url, heightAt, tally, t0, moving, fullRate, ride, ...spec });
+        players.push(p);
+        return p.join(into);
+      };
+      return spec.job === "lift" ? liftRide(spec.lift).then(join) : join();
     },
     stop() {
       for (const p of players) p.leave();

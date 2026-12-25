@@ -72,6 +72,16 @@ same(
 same(ps.relabel("W kick · A/D steer · S brake."), "R2 kick · stick ←→ steer · L2 brake.", "a kick sled goes by the triggers");
 same(ps.relabel("Plan C fails. A tourist gets Vitamin C, Erkki E."), "Plan C fails. A tourist gets Vitamin C, Erkki E.", "letters that are no keys stay");
 same(ps.relabel('<b data-code="KeyQ">Space</b>'), '<b data-code="KeyQ">✕</b>', "the code behind a key cap stays");
+same(ps.relabel("<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse"), "<b>✕</b> on the pulse", "arm wrestling names one button");
+same(
+  ps.relabel("<b>Space</b> on the kick · <b>E</b> stop"),
+  "<b>✕</b> on the kick · <b>○</b> stop",
+  "the conga stops with the button no table or door beside it takes",
+);
+same(ps.relabel("<kbd>Space</kbd>Climb<kbd>Shift</kbd>Sink"), "<kbd>R2</kbd>Climb<kbd>L2</kbd>Sink", "a helicopter climbs and sinks with the triggers");
+same(ps.relabel("<kbd>E</kbd> or <kbd>Esc</kbd> to close"), "<kbd>○</kbd> to close", "a notice board is closed as every panel");
+same(ps.relabel("Enter answer · Backspace decline"), "D-pad → answer · D-pad ← decline", "a call that rings");
+same(ps.relabel("P call screen"), "D-pad ↑ call screen", "a call that goes on");
 same(ps.relabel("Stuck! <b>S</b> reverse"), "Stuck! <b>L2</b> reverse", "reversing is a trigger");
 same(ps.relabel("POLIISI! Pull over: stop the vehicle (<b>S</b>)"), "POLIISI! Pull over: stop the vehicle (<b>L2</b>)", "and so is stopping for the police");
 same(M.padKind("DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)"), "playstation", "a PS5 controller");
@@ -101,9 +111,10 @@ same(M.nextInDirection(grid, box(0, 0), 0, 1), 1, "down goes to the one below, n
 same(M.nextInDirection(grid, box(0, 0), 0, -1), -1, "nothing above");
 
 const calls = [];
+const aimed = [];
 let mode = "foot";
 let invite = null;
-const controls = { stick: null, mouseDX: 0, mouseDY: 0 };
+const controls = { stick: null, mouseDX: 0, mouseDY: 0, sampled: 0 };
 const pad = new Pad({
   controls,
   mode: () => mode,
@@ -114,6 +125,7 @@ const pad = new Pad({
   aimChoice: () => calls.push("choice"),
   panMap: () => calls.push("pan"),
   zoomMap: () => calls.push("zoom"),
+  aimGame: (x, y) => aimed.push([x, y]),
   pickOnMap: () => calls.push("pick"),
   teleportOnMap() {},
   guns: { aim: 0, aimButton: (d) => calls.push(`aim ${d}`), fireOnce: () => calls.push("fire"), setBreath() {}, secondary() {} },
@@ -144,6 +156,7 @@ frame([], [0, -1, 0, 0]);
 ok(controls.stick.run, "a click on the stick runs");
 frame();
 same(controls.stick, null, "until the stick is let go");
+controls.sampled++;
 frame([], [0, -1, 0, 0]);
 ok(!controls.stick.run, "and the next step is a walk again");
 frame([], [0, 0, 1, 0]);
@@ -172,7 +185,60 @@ invite = "other";
 frame([BTN.right]);
 same(sent, ["+KeyU"], "but says yes while an invitation waits");
 frame();
+invite = "call";
+frame([BTN.right]);
+same(sent, ["+Enter"], "and picks up a call that rings");
+frame([BTN.left]);
+same(sent, ["+Backspace", "-Enter"], "left on the cross declines it");
+frame();
 invite = null;
+
+frame([], [1, 1, 0, 0]);
+frame([], [-1, -1, 0, 0]);
+ok(controls.stick === null, "a flick from side to side lets go, or no trick starts in the air", controls.stick);
+frame([], [-1, -1, 0, 0]);
+ok(controls.stick === null, "and stays so until a step of the game has read it, on a fast screen too", controls.stick);
+controls.sampled++;
+frame([], [-1, -1, 0, 0]);
+ok(controls.stick.x < 0 && controls.stick.y > 0, "and then goes the other way", controls.stick);
+controls.sampled++;
+frame([], [1, 0, 0, 0]);
+controls.sampled++;
+frame([], [1, 0, 0, 0]);
+frame([], [0.05, 0, 0, 0]);
+frame([], [-1, 0, 0, 0]);
+ok(controls.stick === null, "a flick seen halfway is not lost either", controls.stick);
+controls.sampled++;
+mode = "mount";
+frame([], [0, -1, 0, 0], { [BTN.r2]: 1 });
+frame([], [0, 1, 0, 0], { [BTN.r2]: 1 });
+controls.sampled++;
+frame([], [0, 1, 0, 0], { [BTN.r2]: 1 });
+same(controls.stick.y, -1, "a galloping reindeer can still be stopped");
+frame();
+
+mode = "darts";
+frame();
+for (const axes of [
+  [0.4, 0, 0, 0],
+  [0, 0, 0.4, 0],
+]) {
+  aimed.length = 0;
+  frame([], axes);
+  ok(aimed.length === 1 && aimed[0][0] > 0 && aimed[0][1] === 0 && !sent.length, "either stick, pushed a little, aims a dart", [aimed, sent]);
+}
+const [slow] = aimed;
+aimed.length = 0;
+frame([], [0, 0, 1, 0]);
+ok(aimed[0][0] > 5 * slow[0], "and further pushed, faster", [slow, aimed]);
+mode = "molkky";
+frame();
+aimed.length = 0;
+frame([], [1, 0, 0, 0]);
+ok(aimed.length === 1 && !sent.length, "the stick turns a mölkky throw", [aimed, sent]);
+frame([], [0, -1, 0, 0]);
+same(sent, ["+KeyW"], "and pushed up adds power");
+frame();
 
 mode = "derby";
 frame([], [1, 0, 0, 0]);

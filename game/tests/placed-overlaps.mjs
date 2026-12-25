@@ -1,5 +1,7 @@
 // Lists things that stand inside each other, reach through a wall or roof, or flicker because they share a plane.
 // Things thinner than 10 cm are only looked for in walls and roofs.
+// Snow and ice may hold anything, and are known by their colours (SNOW in helpers/placedOverlaps.mjs): give a fault planted
+// to try the scan another colour. White things that are not snow are looked at like any other.
 //   node tests/placed-overlaps.mjs [--style painted|kunta] [--all]
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -20,6 +22,7 @@ const MEANT = [
   ["roof: view.post", "the landing's rail stands in the roof snow"],
   ["roof: view.railing", "the stair rail beside a roof that Comic strip bends"],
   ["roof: view.stairs", "a stair post beside the eave"],
+  ["wall: view.stairs", "the top landing reaches in over the eave"],
   ["wall: town.Town", "sign holders in the wall"],
   ["roof: town.Town", "sign holders in the eave"],
   ["roof: looks.oldPals", "the sign pole through the bar's roof"],

@@ -20,13 +20,20 @@ const inside = (models, placed) => insideEachOther(piecesPlaced({ models, placed
 
 const post = box(0.14, 3, 0.14),
   crate = box(1, 1, 1),
-  snow = box(1, 1, 1, [220, 230, 240]);
+  snow = box(1, 1, 1, [218, 229, 244]);
 {
   const through = inside([post, crate], [at(0, 100, 0, 100, "a.post"), at(1, 100.2, 0, 100, "b.crate")]);
   ok(through.length === 1 && through[0].depth > 0.09, "a post through a crate is found");
   ok(inside([post, crate], [at(0, 100, 0, 100, "a.post"), at(1, 100.56, 0, 100, "b.crate")]).length === 0, "a post beside a crate is not");
   ok(inside([box(0.3, 0.3, 0.3), crate], [at(0, 100, 0.3, 100, "a.lost"), at(1, 100, 0, 100, "b.crate")]).length === 1, "a thing shut up in a crate is found");
   ok(inside([post, snow], [at(0, 100, 0, 100, "a.post"), at(1, 100, 0, 100, "b.heap")]).length === 0, "a post in a heap of snow is as it should be");
+  const inHeap = (heap, extra) => inside([post, heap], [at(0, 100, 0, 100, "a.post"), { ...at(1, 100, 0, 100, "b.heap"), ...extra }]).length;
+  ok(inHeap(box(1, 1, 1, [255, 255, 255])) === 1, "a post in a white crate is found: white is not always snow");
+  const brown = [120, 80, 40];
+  ok(inHeap(box(1, 1, 1, [255, 255, 255]), { colours: [brown, null] }) === 1, "so is one in a white model tinted brown");
+  ok(inHeap(box(1, 1, 1, [255, 255, 255]), { colours: [[218, 229, 244], null] }) === 0, "one tinted as snow is a heap of snow");
+  ok(inHeap(box(1, 1, 1, [255, 0, 255]), { colours: [null, [218, 229, 244]] }) === 0, "as is one painted as snow");
+  ok(inHeap(box(1, 1, 1, [170, 182, 195]), { by: ["nature.placeRime"] }) === 0, "rime is snow in any shade");
   const near = [at(0, 100, 0, 100, "a.post"), { ...at(1, 100, 0, 100, "a.post"), order: order - 999 }];
   ok(inside([post, crate], near).length === 0, "parts of one thing may touch");
 }
@@ -48,6 +55,8 @@ const post = box(0.14, 3, 0.14),
   ok(row(1.8, 0).length === 1, "so are two with the same skis");
   ok(row(3.3).length === 0, "3.3 m apart, end to end, they are not");
   ok(row(1.55, 2).length === 0, "a rack and its own post are parts of one thing");
+  ok(row(0, 0).length === 1, "the same rack put twice on one spot is found");
+  ok(row(0).length === 0, "two meshes about one point, such as a car's paint and its glass, are not");
 }
 {
   const outline = [

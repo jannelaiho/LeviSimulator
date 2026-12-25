@@ -1,0 +1,56 @@
+import { flickering, insideEachOther, piecesPlaced, throughHouses } from "./helpers/placedOverlaps.mjs";
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const FACES = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3];
+const box = (w, h, d, colour = [60, 40, 20]) => ({
+  pos: Array.from({ length: 8 }, (_, c) => [(c & 4 ? w : -w) / 2, c & 2 ? h : 0, (c & 1 ? d : -d) / 2]).flat(),
+  idx: FACES,
+  col: colour,
+});
+let order = 0;
+const at = (shape, x, y, z, by) => ({ shape, at: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1], by: [by, `${by}2`], order: (order += 1000) });
+const inside = (models, placed) => insideEachOther(piecesPlaced({ models, placed, own: [] }));
+
+const post = box(0.14, 3, 0.14),
+  crate = box(1, 1, 1),
+  snow = box(1, 1, 1, [220, 230, 240]);
+{
+  const through = inside([post, crate], [at(0, 100, 0, 100, "a.post"), at(1, 100.2, 0, 100, "b.crate")]);
+  ok(through.length === 1 && through[0].depth > 0.09, "a post through a crate is found");
+  ok(inside([post, crate], [at(0, 100, 0, 100, "a.post"), at(1, 100.56, 0, 100, "b.crate")]).length === 0, "a post beside a crate is not");
+  ok(inside([box(0.3, 0.3, 0.3), crate], [at(0, 100, 0.3, 100, "a.lost"), at(1, 100, 0, 100, "b.crate")]).length === 1, "a thing shut up in a crate is found");
+  ok(inside([post, snow], [at(0, 100, 0, 100, "a.post"), at(1, 100, 0, 100, "b.heap")]).length === 0, "a post in a heap of snow is as it should be");
+  const near = [at(0, 100, 0, 100, "a.post"), { ...at(1, 100, 0, 100, "a.post"), order: order - 999 }];
+  ok(inside([post, crate], near).length === 0, "parts of one thing may touch");
+}
+{
+  const outline = [
+    [98, 98],
+    [102, 98],
+    [102, 102],
+    [98, 102],
+  ];
+  const shell = (name, shape, y) => ({ ...at(shape, 100, y, 100, `"${name}"`), order: undefined, own: 1 });
+  const own = [shell("buildings", 0, 0), shell("roofs", 1, 3)];
+  const models = [box(4, 3, 4), box(5, 0.2, 5), box(0.3, 9, 0.3), box(0.4, 0.4, 0.4)];
+  const houses = (placed) => throughHouses(piecesPlaced({ models, placed, own }), { own, models }, [{ points: outline }]);
+  const mast = houses([at(2, 101, 0, 101, "a.mast")]);
+  ok(mast.length === 1 && mast[0].kind.includes("roof"), `a mast through a roof is found (${mast.map((m) => m.kind)})`);
+  ok(houses([at(3, 100, 1, 100, "a.lamp")])[0]?.kind.includes("shut in"), "a lamp inside a house is found");
+  ok(houses([at(2, 105, 0, 100, "a.mast"), at(3, 102.21, 1, 100, "a.lamp")]).length === 0, "a mast beside the house and a lamp on its wall are not");
+}
+{
+  const board = box(2, 1, 0.1),
+    picture = box(1.8, 0.8, 0.1, [250, 250, 250]);
+  const seen = (z) => flickering({ models: [board, picture], placed: [at(0, 100, 1, 100, "a.board"), at(1, 100, 1.1, 100 + z, "a.picture")], own: [] }).length;
+  ok(seen(0.002) > 0 && seen(0) > 0, "a picture 2 mm before its board flickers");
+  ok(seen(0.012) === 0, "at 12 mm it does not");
+}
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

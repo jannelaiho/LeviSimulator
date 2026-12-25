@@ -70,6 +70,12 @@ export interface Body {
   adopt?: () => Body | null;
 }
 
+/**
+ * For the first object of a crowd: every field is named, also those not in use yet. A field that some get later than others
+ * makes them different kinds of object to the browser, and past four kinds each number read from them is a new object.
+ */
+export type AllFields<T> = T & Record<keyof T, unknown>;
+
 export interface BodyReact {
   strike(dmg: number, fx: number, fz: number, weapon: boolean): void;
   launch(vx: number, vy: number, vz: number): boolean;

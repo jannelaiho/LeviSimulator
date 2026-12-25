@@ -1,3 +1,5 @@
+export const PUSH_REACH_M = 9;
+
 export function boxPush(
   p: { x: number; z: number; vx?: number; vz?: number },
   x: number,
@@ -6,7 +8,7 @@ export function boxPush(
   f: readonly [number, number, number],
   r: number,
   v = 0,
-  reach = 9,
+  reach = PUSH_REACH_M,
 ): boolean {
   const dx = p.x - x,
     dz = p.z - z;

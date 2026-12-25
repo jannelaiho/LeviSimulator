@@ -173,4 +173,27 @@ ok(!walls.length, `guests on their way to the door walk round the furniture (${f
   ok(seated > 100 && !astray.length, `${seated} guests who walk in end up on their own seats (${first(astray)})`);
 }
 
+{
+  const lay = rooms.find((r) => r.name === "Taiga");
+  const life = new M.InteriorLife();
+  life.setLayout(lay);
+  life.setHour(12);
+  const balcony = lay.spots.find((s) => (s.y ?? 0) > 0.35);
+  const eye = new M.THREE.PerspectiveCamera(60, 1.7, 0.1, 100);
+  eye.position.set(lay.spawn.x, 1.7, lay.spawn.z);
+  eye.lookAt(balcony.x, balcony.y + 1, balcony.z);
+  eye.updateMatrixWorld();
+  const col = M.makeCollider(lay);
+  life.see(eye, col);
+  life.update(40, 0);
+  life.setHour(23.5);
+  const came = new Set();
+  for (let t = 40; t < 70; t += 1 / 10) {
+    life.update(t, 0);
+    life.see(eye, col);
+    for (const n of life.active) if (n.walk) came.add(n);
+  }
+  ok(came.size > 15, `guests come and go while somebody looks at the balcony (${came.size})`);
+}
+
 if (bad) process.exit(1);

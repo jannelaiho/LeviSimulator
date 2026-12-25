@@ -480,6 +480,8 @@ const movingNow = (w: CrowdWalk | undefined, t: number): Moving => (!w ? "still"
 
 const doorTime = (w: CrowdWalk): number => (w.out ? w.t0 + WAVE_T + w.len / WALK_V : w.t0);
 
+/** On a stage or balcony: nobody walks there from the door. */
+const raised = (s: Spot): boolean => (s.y ?? 0) > 0.35;
 const TURN_RPS = 7;
 const BODY_LENS_M = 0.32;
 /** How far down their way somebody walking looks, so that they round its corners. */
@@ -818,8 +820,9 @@ export class InteriorLife {
         y = isOn && n.dy !== undefined ? n.dy : (s.y ?? 0),
         z = isOn && n.dz !== undefined ? n.dz : s.z;
       if (isOn && Math.hypot(x - s.x, z - s.z) > 1.2) continue;
-      if (started || (searched && !this.wayOf.has(s))) continue;
-      searched ||= !this.wayOf.has(s);
+      const search = !raised(s) && !this.wayOf.has(s);
+      if (started || (searched && search)) continue;
+      searched ||= search;
       const way = this.wayOut(s);
       if (way) {
         const len = way[way.length - 1].at;
@@ -869,7 +872,7 @@ export class InteriorLife {
   }
 
   private wayOut(s: Spot): Way | null {
-    if (!this.col || !this.lay || (s.y ?? 0) > 0.35) return null;
+    if (!this.col || !this.lay || raised(s)) return null;
     let way = this.wayOf.get(s);
     if (way === undefined) {
       this.ways ??= new WaysOut(this.lay, this.col);

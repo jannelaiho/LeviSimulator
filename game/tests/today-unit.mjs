@@ -1,4 +1,5 @@
 import { build } from "./helpers/build.mjs";
+import { anything, loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
 
 const out = await build({
   stdin: {
@@ -152,4 +153,38 @@ check(
   "a board opens, and the rest are counted",
 );
 check(!html.includes("beat you"), "nothing beaten, no section");
+{
+  const { M } = await loadFeature(`export { default as feature } from "./src/today/today.feature.ts";`);
+  document.createElement = () => anything();
+  document.head = anything();
+  const state = { player: { x: 0, z: 0, mode: "ski" }, time: 600, interior: null };
+  const open = () => {
+    let told = 0;
+    const m = mountFeature(M.feature, state, {
+      own: { debugOn: false, ui: { overlayOpen: () => false } },
+      handles: {
+        guide: { isMarked: () => false, tonight: () => null },
+        quests: { sections: [], nearestGiver: () => null },
+        events: { rules: { around: () => [], plan: () => [] } },
+        beaten: { list: () => [{ key: "k" }], line: () => ({ nick: "", title: "", value: "", mine: "" }), told: () => told++, onPhone: () => false },
+      },
+    });
+    const at = (speed) => ({ pos: { x: (state.player.x += speed * 0.1), z: 0 }, state: { ...state, airport: null } });
+    return {
+      today: m.handle,
+      told: () => told,
+      ride: (seconds, speed) => {
+        for (let t = 0; t < seconds; t += 0.1) m.run(0.05, 0.1, at(speed));
+      },
+    };
+  };
+  const first = open();
+  first.ride(12, 10);
+  check(first.told() === 0 && first.today.due(), "a card that waits for a skier to stop is still on its way");
+  const again = open();
+  check(again.today.due(), "a player who leaves before it opened gets it on the next visit");
+  first.ride(2, 0);
+  check(first.told() === 1 && !first.today.due(), "standing still opens it, and it has told its news");
+  check(!open().today.due(), "a card that was shown does not come again that day");
+}
 process.exit(failures ? 1 : 0);

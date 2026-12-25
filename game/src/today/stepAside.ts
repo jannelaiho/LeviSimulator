@@ -36,12 +36,10 @@ export class StepAside {
     this.byItself = byItself;
   }
 
-  /** The open card has to go now. */
   gives(): boolean {
     return this.byItself && this.fast;
   }
 
-  /** True the first time only. */
   mayReturn(): boolean {
     if (this.returned) return false;
     return (this.returned = true);

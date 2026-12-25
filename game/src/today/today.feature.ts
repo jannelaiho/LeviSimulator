@@ -165,10 +165,10 @@ export default defineFeature("today", {
 
     function show(auto: boolean): void {
       arrived = true;
-      markSeen();
       waiting = ctx.ui.overlayOpen() || (auto && aside.fast) ? { auto } : null;
       aside.opened(auto);
       if (waiting) return;
+      markSeen();
       const m = model();
       const spots = new Map<string, { s: Spot; name: string; icon: string }>();
       if (m.happening)
@@ -209,7 +209,7 @@ export default defineFeature("today", {
 
     let activeS = 0;
     const asPlayer = !ctx.debugOn || /[?&](today=1|notices)\b/.test(location.search);
-    const due = (): boolean => !arrived && asPlayer && !seenToday();
+    const due = (): boolean => (!arrived || !!waiting) && asPlayer && !seenToday();
     ctx.onFrame("afterNpcs", (f) => {
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
       if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt);

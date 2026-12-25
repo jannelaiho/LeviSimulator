@@ -294,7 +294,6 @@ export function driveAway(u: number, out = { dist: 0, speed: 0 }): { dist: numbe
 /** 0 while the musher is still on the snow, 1 on the runners. */
 export const musherAboard = (c: number): number => clamp((c - MUSHER_ARRIVE_SECS - MUSHER_GREET_SECS) / MUSHER_STEP_SECS + 1, 0, 1);
 
-/** How far a sled at speed swings to the side. */
 export const sledSway = (dist: number, speed: number): number => Math.sin(dist * 0.35) * 0.18 * clamp((speed - 3.8) / 1.6, 0, 1);
 
 export function musherGap(c: number): number {

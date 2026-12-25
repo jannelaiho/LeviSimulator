@@ -273,5 +273,29 @@ const mouse = { dx: 0, dy: 0, wheel: 0 };
 check(pastHead(1) === 0 && pastHead(3) === 0, "with room behind the player a room's camera looks at them");
 check(pastHead(0.35) > 1.5 && pastHead(0.35) > pastHead(0.7), "the closer the wall behind, the further past them it looks");
 
+{
+  const EDGE_Z = 3;
+  const offEdge = (q) => {
+    const d = q.z - EDGE_Z;
+    if (Math.abs(d) < 0.4) q.z = EDGE_Z + (d < 0 ? -0.4 : 0.4);
+  };
+  const cam = new THREE.PerspectiveCamera(65);
+  const rig = new CameraRig(cam);
+  rig.autoFollow = false;
+  const at = (z, i) => rig.update(0, 0, z, p, { dx: 0, dy: 0, wheel: 0 }, 1 / 60, i / 60, 0, heightAt, () => false, 0, undefined, undefined, offEdge);
+  at(-4, 0);
+  let last = cam.position.z,
+    most = 0;
+  for (let i = 1; i <= 240; i++) {
+    at(-4 + i * 0.025, i);
+    most = Math.max(most, Math.abs(cam.position.z - last));
+    last = cam.position.z;
+  }
+  check(most < 0.12, `the camera passes a roof's edge without a jump (${most.toFixed(2)} m in a frame)`);
+  rig.snap();
+  at(EDGE_Z - 5.6, 0);
+  check(Math.abs(cam.position.z - EDGE_Z) > 0.39, "and starts clear of it");
+}
+
 if (bad) process.exit(1);
 console.log("camerarig-unit ok");

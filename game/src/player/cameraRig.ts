@@ -18,6 +18,8 @@ const BIG_AIR_BACK = 0.35;
 export const CLOSEST = 2.5;
 
 const _eye = new THREE.Vector3();
+const _off = new THREE.Vector3();
+const OFF_EAVE_RATE = 7;
 
 const TIGHT_FREE = 1.8;
 const TIGHT_PITCH = 0.6;
@@ -118,6 +120,7 @@ export class CameraRig {
   private glide = 0;
   private aside = 0;
   private readonly glideFrom = new THREE.Vector3();
+  private readonly off = new THREE.Vector3();
   private readonly anchor = new THREE.Vector3();
 
   constructor(private camera: THREE.PerspectiveCamera) {}
@@ -202,6 +205,7 @@ export class CameraRig {
     heading = p.yaw,
     clearLogEnds?: (pos: THREE.Vector3) => void,
     slopeUnderCover?: (x: number, y: number, z: number, ux: number, uz: number, reach: number, slope: number) => number,
+    clearEaves?: (pos: THREE.Vector3) => void,
   ): void {
     const aim = this.aim;
     this.glideAfter(px, py, pz, p.mode === "lift", dt);
@@ -236,11 +240,13 @@ export class CameraRig {
     const fk = this.aimTarget(px, py, pz, ox, oz, p, heading, sk, skiing, dt);
     if (fk && this.focus) dist += (3.2 - dist) * fk;
     const sh = 1.1 * fk;
+    const fresh = !this.initialised;
     this.settleCamera(ox, oz, py, pitch, oy, dist, fk, heightAt, intox, time, dt, blocked);
     if (clearLogEnds && aim < 1) {
       clearLogEnds(this.camera.position);
       this.camera.position.lerp(this.pos, aim);
     }
+    if (clearEaves) this.easeOffEaves(clearEaves, fresh, dt);
     if (!this.selfie) this.lookPast(oy);
     this.selfie = false;
     this.airDip(p, skiing, dt);
@@ -255,6 +261,17 @@ export class CameraRig {
     const d = intox / 100;
     this.tipsy = d > 0.1 && swayOn() ? (Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4) * (d - 0.1) * 0.25 : 0;
     if (this.tipsy !== 0) this.camera.rotateZ(this.tipsy);
+  }
+
+  /** Eased, because the way off a roof's edge turns round as the camera passes it. */
+  private easeOffEaves(clearEaves: (pos: THREE.Vector3) => void, fresh: boolean, dt: number): void {
+    const at = this.camera.position;
+    _off.copy(at);
+    clearEaves(_off);
+    _off.sub(at).multiplyScalar(1 - this.aim);
+    if (fresh) this.off.copy(_off);
+    else this.off.lerp(_off, 1 - Math.exp(-OFF_EAVE_RATE * dt));
+    at.add(this.off);
   }
 
   private glideAfter(px: number, py: number, pz: number, onLift: boolean, dt: number): void {

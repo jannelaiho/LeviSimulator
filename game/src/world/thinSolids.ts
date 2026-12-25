@@ -12,6 +12,15 @@ export const NO_OWNER = -1;
 /** Owners from 0 up are things that can be knocked down, those from -2 down things that can be taken. */
 export const takenOwner = (id: number): number => -2 - id;
 
+/** How much of a thing is there now, from 0 (gone) to 1 (whole). Asked only when somebody touches it. */
+export type Share = () => number;
+const FIRST_SHARE = -1e6;
+const shares: Share[] = [];
+export function shareOwner(share: Share): number {
+  shares.push(share);
+  return FIRST_SHARE - shares.length + 1;
+}
+
 const FOOT = 0.24;
 const STEP_M = 0.45;
 const CELL = 6;
@@ -35,10 +44,13 @@ const items: number[] = [];
 function add(x: number, z: number, r: number, id: number, top = Infinity): void {
   const i = items.length;
   items.push(x, z, r, id, top);
-  const k = key(Math.floor(x / CELL), Math.floor(z / CELL));
-  const l = cells!.get(k);
-  if (l) l.push(i);
-  else cells!.set(k, [i]);
+  for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++)
+    for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++) {
+      const k = key(cx, cz);
+      const l = cells!.get(k);
+      if (l) l.push(i);
+      else cells!.set(k, [i]);
+    }
 }
 function build(): void {
   cells = new Map();
@@ -280,9 +292,14 @@ export function collideThin(pos: { x: number; y?: number; z: number }, r: number
           m = items[i + 2] + pv[2];
         if (dx * dx + dz * dz >= m * m) continue;
         const owner = items[i + 3];
-        if (owner !== NO_OWNER && (owner >= 0 ? props?.knockedDown(owner) : props?.takeableHidden(-2 - owner))) continue;
+        let hw = items[i + 2];
+        if (owner <= FIRST_SHARE) {
+          const share = shares[FIRST_SHARE - owner]();
+          if (share <= 0) continue;
+          hw *= share;
+        } else if (owner !== NO_OWNER && (owner >= 0 ? props?.knockedDown(owner) : props?.takeableHidden(-2 - owner))) continue;
         if (pos.y !== undefined && pos.y >= items[i + 4] - STEP_M) continue;
-        trunkCb(items[i], items[i + 1], items[i + 2]);
+        trunkCb(items[i], items[i + 1], hw);
       }
     }
   if (!phit || !Number.isFinite(pv[0] + pv[1])) return false;

@@ -32,11 +32,6 @@ const PICTURE_EDGE = 0.45;
 const SLED = [5, 2.1];
 const CAR = [7, 2.6];
 const VAN = [8.5, 3.2];
-const scene = {
-  ...world,
-  clearLogEnds: (pos) => q.clearLogEnds(pos),
-  clearEaves: (pos) => q.clearEaves(pos),
-};
 const s = M.newState();
 s.player.mode = "drive";
 s.drive = { current: 1, vehicles: [{ id: 1, kind: "car", yaw: 0, speed: 0 }] };
@@ -48,7 +43,7 @@ function parked(x, z, yaw, cam, { zoom = 1, intox = 0, solid = blocked } = {}) {
   const camera = new THREE.PerspectiveCamera(65);
   const at = new THREE.Vector3(x, world.heightAt(x, z), z);
   const drive = Object.assign(Object.create(M.DriveSystem.prototype), {
-    d: { camera, world: scene },
+    d: { camera, world },
     models: new Map([[1, { cam, root: { position: at } }]]),
     camPos: new THREE.Vector3(),
     camInit: false,
@@ -155,7 +150,7 @@ for (const b of logs)
 
 {
   const y = world.heightAt(0, 0);
-  const flat = { ...scene, heightAt: () => y };
+  const flat = { ...world, heightAt: () => y };
   /** The longest way the camera goes in one frame while `drives` moves the vehicle. */
   const roughest = (solid, drives, cam = SLED) => {
     const { camera, frame, drive } = parked(0, 0, 0, cam, { solid });
@@ -235,7 +230,7 @@ for (const b of logs)
   const [lo, thick] = [y + 3.7, 0.3];
   roof.add({ edge: [-3, lo, EDGE_Z, 3, lo, EDGE_Z], inX: 0, inZ: 1, thick, icicles: false }, 0);
   const wall = (x, z) => Math.abs(x) < 3 && z > EDGE_Z + 1;
-  const yard = { ...scene, heightAt: () => y, clearLogEnds: () => {}, clearEaves: (pos) => roof.clear(pos) };
+  const yard = { ...world, heightAt: () => y, clearLogEnds: () => {}, clearEaves: (pos) => roof.clear(pos) };
   const toRoof = (p) => Math.hypot(Math.max(0, Math.abs(p.x) - 3), Math.max(0, lo - p.y, p.y - lo - thick), Math.max(0, EDGE_Z - p.z, p.z - EDGE_Z - 1));
   let nearest = 9;
   for (const z of [-3, -2.5, -2, -1.5, -1])

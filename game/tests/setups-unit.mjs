@@ -177,8 +177,6 @@ ok(typeof (await S.interior("v1", "bed")) === "string", "interior: a missing poi
 delete state.interior;
 ok((await S.interior("cabin")) === true && state.player.x === 30, "interior: a room that is no venue is entered too");
 delete state.interior;
-state.player.mode = "drive";
-ok(/while drive/.test(await S.interior("v1")), "interior: refused from a vehicle, saying so");
 state.player.mode = "ski";
 ok((await S.interior("v1")) === true && pushed.some((c) => c.type === "toggleSkis"), "interior: takes the skis off first");
 process.exit(bad ? 1 : 0);

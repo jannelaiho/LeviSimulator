@@ -138,7 +138,7 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --only night --style painted      # som
 node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # any two commits, such as another pull request
 ```
 
-- The rows, not in the order of the sheet: `people` (seven outfits from close by, someone with skis on the shoulder, someone with a snowboard and a backpack), `street` (a car, a sign, houses), `yard` (a village yard
+- The rows, not in the order of the sheet: `people` (seven outfits from close by, someone with skis on the shoulder, someone with a snowboard and a backpack), `street` (a car at speed with wheel snow, exhaust and wreck smoke frozen behind it, a sign, houses), `yard` (a village yard
   from above), `chairs` (a chairlift with hoods),
   `track` (snow, forest, the start of a ski track), `night` (the same people, lamp light, an owner who chases a thief),
   `sky` (the square under northern lights), `room` (a bar with guests), `low` (the street again, on low graphics), `phone-cars` (parked cars) and

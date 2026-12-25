@@ -20,3 +20,6 @@ export const angleDiff = (from: number, to: number): number => {
 };
 
 export const wrapAngle = (a: number): number => angleDiff(0, a);
+
+/** The angle `k` of the way from one heading to another, the short way round. */
+export const turnedTo = (from: number, to: number, k: number): number => from + angleDiff(from, to) * Math.max(0, Math.min(1, k));

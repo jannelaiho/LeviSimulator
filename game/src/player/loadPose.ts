@@ -16,7 +16,7 @@ const MALLET_LOW = 1.45;
 const MALLET_HIGH = 2.65;
 const BAG_FIST = 0.9;
 const PALM_FIST = 0.25;
-const UNDER_BOXES = { x: 0.13, y: CHEST_LOAD.y - 0.05, z: CHEST_LOAD.z + 0.07 };
+const UNDER_BOXES = { x: 0.13, y: CHEST_LOAD.y - 0.11, z: CHEST_LOAD.z + 0.07 };
 
 export const rightTaken = (p: Pose): boolean => p.cup || p.phone || p.skis === 2 || p.boardCarry || p.fistR > 0.8;
 

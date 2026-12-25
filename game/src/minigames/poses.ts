@@ -83,9 +83,9 @@ function stance(p: Pose, time: number, seed: number): void {
   rideLegIK(p, -1, -0.12, 0.085 - hip, -0.26);
   rideLegIK(p, 1, 0.14, 0.1 - hip, 0.3);
   p.footR = -0.3;
-  p.shL = 0.35;
-  p.elbowL = 0.5;
-  p.armOutL = 0.32;
+  p.shL = 0.52;
+  p.elbowL = 0.58;
+  p.armOutL = 0.2;
 }
 
 /** The arm goes further back the harder the throw will be. */

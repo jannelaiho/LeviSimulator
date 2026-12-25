@@ -90,6 +90,8 @@ interface Obstacle {
   s: number;
   circle: boolean;
   h?: number;
+  /** So low that it stops nobody who is in the air above it, whoever asks. */
+  low?: boolean;
   ck?: number;
   base?: number;
   grid?: TopGrid;
@@ -319,6 +321,11 @@ export class WorldQueries {
     this.obstacleFine.insertBox(id, x - r, z - r, x + r, z + r);
   }
 
+  /** The thing put up last lies on the ground, and a skier in the air passes over it. */
+  lastIsLow(): void {
+    this.obstacles[this.obstacles.length - 1].low = true;
+  }
+
   moveObstacle(id: number, x: number, z: number): void {
     const o: { -readonly [K in keyof Obstacle]: Obstacle[K] } = this.obstacles[id];
     o.x = x;
@@ -368,6 +375,10 @@ export class WorldQueries {
     const i = this.buildings.findIndex((b) => b.id === building);
     if (i >= 0) this.gables.set(i, gable);
   }
+  private isOver(o: Obstacle, pos: THREE.Vector3): boolean {
+    return pos.y > Math.max(this.obsBase(o), this.groundAt?.(pos.x, pos.z) ?? 0) + o.h!;
+  }
+
   private obsBase(o: Obstacle): number {
     return (o.base ??= this.groundAt ? this.groundAt(o.x, o.z) : 0);
   }
@@ -525,6 +536,7 @@ export class WorldQueries {
         rz = pos.z - o.z;
       const reach = o.circle ? o.hw + radius : o.hw + o.hd + 2 * radius;
       if (rx >= reach || rx <= -reach || rz >= reach || rz <= -reach) continue;
+      if (o.low && feetY === undefined && this.isOver(o, pos)) continue;
       if (
         feetY !== undefined &&
         o.h !== undefined &&

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { artMaterial } from "../art/hooks";
+import { type InstancePart, instancePart } from "./bendyPoles";
 import { RUN_SHAPE, type Shape, traceShape } from "../comfort/shapes";
 import type { Difficulty } from "../types";
 import { onPrefs, prefs } from "../ui/prefs";
@@ -63,17 +64,19 @@ export function plateGeometry(shape: Shape, color: string): THREE.BufferGeometry
 }
 
 /** Plates on the slope poles with the shape the map has for each grade, shown with "Shapes beside colours". */
-export function mountPoleShapes(group: THREE.Group, marks: readonly PoleMark[]): void {
+export function mountPoleShapes(group: THREE.Group, marks: readonly PoleMark[]): (mark: number) => InstancePart | null {
   let plates: THREE.Group | null = null;
+  const where: InstancePart[] = [];
   const show = () => {
-    if (prefs.shapes && !plates) group.add((plates = build(marks)));
+    if (prefs.shapes && !plates) group.add((plates = build(marks, where)));
     if (plates) plates.visible = prefs.shapes;
   };
   show();
   onPrefs(show);
+  return (mark) => where[mark] ?? null;
 }
 
-function build(marks: readonly PoleMark[]): THREE.Group {
+function build(marks: readonly PoleMark[], where: InstancePart[]): THREE.Group {
   const out = new THREE.Group();
   out.name = "piste-shapes";
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: "#222222" });
@@ -83,7 +86,10 @@ function build(marks: readonly PoleMark[]): THREE.Group {
     const mine = marks.filter((k) => k.difficulty === d);
     const mesh = new THREE.InstancedMesh(plateGeometry(RUN_SHAPE[d].shape, mine[0].color), mat, mine.length);
     mesh.name = `piste-shapes-${d}`;
-    mine.forEach((k, i) => mesh.setMatrixAt(i, m.makeRotationY(k.yaw).setPosition(k.x, k.y, k.z)));
+    mine.forEach((k, i) => {
+      mesh.setMatrixAt(i, m.makeRotationY(k.yaw).setPosition(k.x, k.y, k.z));
+      where[marks.indexOf(k)] = instancePart(mesh, i);
+    });
     mesh.computeBoundingSphere();
     out.add(mesh);
   }

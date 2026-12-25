@@ -6,7 +6,6 @@ import type { VehicleState } from "../sim/driveTypes";
 import { crashEvents, npcCarCrash, type CrashEvent } from "../sim/carCrash";
 import { bodyOf, currentVehicle, driveOf, registerImpact, setBody, VEHICLE_SPECS } from "../sim/vehicle";
 import { bodyFills, bodyStands, MASS, NPC_MASS, obbContact, resolve, type Body } from "../sim/carPhysics";
-import { outlineOf } from "../sim/vehicleOutline";
 import { remoteOutline } from "../net/remotes";
 
 const TA: Body = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };

@@ -1,4 +1,4 @@
-import { outlineOf } from "./vehicleOutline";
+import { type Outline, outlineOf } from "./vehicleOutline";
 import type { DriveState, VehicleKind, VehicleState } from "./driveTypes";
 import type { SimState } from "./types";
 
@@ -174,8 +174,13 @@ export function driveOf(s: SimState): DriveState {
 /** Still sliding or tumbling. A vehicle that came to rest on its side can keep `loose`, so that alone says nothing. */
 export const isMoving = (v: VehicleState): boolean => !v.flip?.rest && (Math.abs(v.speed) > 0.1 || !!v.loose || !!v.rolling || !!v.air || !!v.flip);
 
-export function pushOffVehicle(q: VehicleState, pos: { x: number; z: number }, pad: number): boolean {
-  const [half, nose, tail] = outlineOf(q.kind, q.color);
+export function pushOffVehicle(
+  q: Pick<VehicleState, "kind" | "x" | "z" | "yaw"> & { color?: string },
+  pos: { x: number; z: number },
+  pad: number,
+  outline: Outline = outlineOf(q.kind, q.color ?? ""),
+): boolean {
+  const [half, nose, tail] = outline;
   const dx = pos.x - q.x,
     dz = pos.z - q.z;
   const fx = -Math.sin(q.yaw),

@@ -1,3 +1,4 @@
+import { addTallSolid } from "./tallSolids";
 import * as THREE from "three";
 import type { DrawnViews } from "../render/drawnViews";
 import { SeenInstances, seesInstance, shapeSphere } from "../render/seenInstances";
@@ -721,7 +722,12 @@ export class Lifts {
         path.unshift(new THREE.Vector3(up.p[0] - u0.x * shape.half, deckY, up.p[2] - u0.z * shape.half));
       }
       const towers = cu.towers.map((i) => new THREE.Vector3(centre[i * 3], centre[i * 3 + 2], centre[i * 3 + 1]));
-      for (let t = 1; t < towers.length - 1; t++) liftTowers.push(towers[t].x, towers[t].z, spec.surface ? 0.25 : 0.45);
+      for (let t = 1; t < towers.length - 1; t++) {
+        const { x, z } = towers[t],
+          r = spec.surface ? 0.25 : 0.45;
+        liftTowers.push(x, z, r);
+        addTallSolid(x, z, r, cu.y[cu.towers[t]]);
+      }
 
       const rt: LiftRuntime = {
         data,

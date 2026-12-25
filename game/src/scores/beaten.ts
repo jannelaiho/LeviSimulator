@@ -38,16 +38,18 @@ function passed(o: BeatenOf, last: Ahead | undefined): By[] {
 
 const now = (o: BeatenOf): Ahead => ({ v: o.v, by: o.by.map((b) => b[0]) });
 
-/** What to tell, the most painful first, and who is ahead on each table now. */
-export function findBeaten(r: BeatenReply, last: Record<string, Ahead>, h: BeatenHost): { tell: Beaten[]; ahead: Record<string, Ahead> } {
-  const tell: Beaten[] = [];
+/** What to tell, a list for each table and the most painful table first, and who is ahead on each now. In a list the nearest comes first: the one easiest to catch. */
+export function findBeaten(r: BeatenReply, last: Record<string, Ahead>, h: BeatenHost): { tell: Beaten[][]; ahead: Record<string, Ahead> } {
+  const tell: Beaten[][] = [];
   const ahead: Record<string, Ahead> = {};
   const look = (key: string, o: BeatenOf, what: Pick<Beaten, "def" | "piste">, may: boolean): void => {
     ahead[key] = now(o);
-    // the nearest comes first: the one easiest to catch
-    const by = may ? passed(o, last[key]).find((b) => !h.skip(b[0])) : undefined;
-    const b = by && { key, ...what, rank: o.r, nick: by[0], value: by[1], mine: o.v, run: by[3] };
-    if (b && !h.retaken(b)) tell.push(b);
+    if (!may) return;
+    const by = passed(o, last[key])
+      .filter((b) => !h.skip(b[0]))
+      .map((b): Beaten => ({ key, ...what, rank: o.r, nick: b[0], value: b[1], mine: o.v, run: b[3] }))
+      .filter((b) => !h.retaken(b));
+    if (by.length) tell.push(by);
   };
   for (const [id, o] of Object.entries(r.boards)) {
     const def = boardOf(id);
@@ -55,6 +57,6 @@ export function findBeaten(r: BeatenReply, last: Record<string, Ahead>, h: Beate
   }
   for (const [piste, o] of Object.entries(r.pistes)) look(pisteKey(piste), o, { piste }, h.hasPiste(piste));
   const wasFirst = (b: Beaten): number => Number(last[b.key]?.by.length === 0);
-  tell.sort((a, b) => wasFirst(b) - wasFirst(a) || Number(!!b.piste) - Number(!!a.piste) || a.rank - b.rank);
+  tell.sort(([a], [b]) => wasFirst(b) - wasFirst(a) || Number(!!b.piste) - Number(!!a.piste) || a.rank - b.rank);
   return { tell, ahead };
 }

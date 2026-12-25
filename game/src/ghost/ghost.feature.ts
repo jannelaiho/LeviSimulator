@@ -147,7 +147,7 @@ function createStore(scores: Scores) {
       if (r && (r.status === 200 || r.status === 400)) {
         sent.set(k, mine.time);
         sent.write();
-        if (r.ok) scores.placed(pisteKey(id));
+        if (r.ok) scores.placed(pisteKey(id), ch.id);
       }
     } finally {
       syncing.delete(id);

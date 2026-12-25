@@ -59,7 +59,7 @@ export class Scores {
     uploads: this.uploads,
   };
   /** the player has done better on a board or piste, and the server has taken it */
-  onPlaced: (key: string) => void = () => {};
+  onPlaced: (key: string, char: string) => void = () => {};
   /** what was beaten while the player was away, until the phone has shown it */
   awayNews: () => { board?: string; text: string }[] = () => [];
   readonly log: string[] = [];
@@ -93,12 +93,10 @@ export class Scores {
   }
 
   /** Who is ahead there has to be looked at anew. */
-  placed(key: string): void {
-    const ch = this.o.char();
-    if (!ch) return;
-    delete this.store.of(ch.id).ahead[key];
-    this.store.touch(ch.id);
-    this.onPlaced(key);
+  placed(key: string, char: string): void {
+    delete this.store.of(char).ahead[key];
+    this.store.touch(char);
+    this.onPlaced(key, char);
   }
 
   private mine(): CharScores | null {
@@ -211,7 +209,7 @@ export class Scores {
       const seen = (c.seen[def.id] ??= {});
       const was = seen.a;
       if (res.r?.a) seen.a = res.r.a;
-      if (res.up?.includes("a")) this.placed(def.id);
+      if (res.up?.includes("a")) this.placed(def.id, ch.id);
       if (res.r?.w && day.w === today.w) (seen.w = res.r.w), (seen.wk = day.w);
       // news worth telling: a #1 (the widest period; today's only if it was taken from somebody), or a better top-10 all-time rank
       const p = (["a", "w", "d"] as Period[]).find((x) => res.took && x in res.took && day[x] === today[x] && (x !== "d" || res.took[x]));

@@ -49,7 +49,7 @@ export default defineFeature("beaten", {
     let next: Record<string, Ahead> = {};
     // where the player has done better in this visit: the answer to `ask` may be from before that
     const moved = new Set<string>();
-    let found: Beaten[] = [];
+    let found: Beaten[][] = [];
     let news = false;
     let onPhone = false;
     let asking = false;
@@ -82,7 +82,7 @@ export default defineFeature("beaten", {
       mine: b.def ? fmtScore(b.def, b.mine) : fmtTime(b.mine),
     });
 
-    const list = (): readonly Beaten[] => found.filter((b) => !retaken(b));
+    const list = (): readonly Beaten[] => found.flatMap((by) => by.find((b) => !retaken(b)) ?? []);
 
     const remember = (keys: Iterable<string>): void => {
       const { ahead } = store.of(char);
@@ -93,7 +93,7 @@ export default defineFeature("beaten", {
     const told = (): void => {
       if (!news) return;
       news = false;
-      remember(found.map((b) => b.key));
+      remember(found.map(([b]) => b.key));
     };
 
     const start = (id: string): void => {
@@ -134,7 +134,7 @@ export default defineFeature("beaten", {
       next = ahead;
       found = tell;
       news = onPhone = tell.length > 0;
-      const waiting = new Set(tell.map((b) => b.key));
+      const waiting = new Set(tell.map(([b]) => b.key));
       remember(Object.keys(ahead).filter((key) => !waiting.has(key)));
     };
 
@@ -144,9 +144,10 @@ export default defineFeature("beaten", {
       const r = await fetchAhead();
       // a still better result came meanwhile, and asks again
       if (!r || placedS > 0 || placeDue) return;
-      moved.clear();
       const { ahead } = store.of(char);
-      for (const [key, a] of Object.entries(findBeaten(r, {}, { skip: () => true, retaken, hasPiste: () => false }).ahead)) ahead[key] ??= a;
+      const { ahead: fresh } = findBeaten(r, {}, { skip: () => true, retaken, hasPiste: () => false });
+      for (const key of moved) if (fresh[key]) ahead[key] = next[key] = fresh[key];
+      moved.clear();
       store.touch(char);
     };
 
@@ -161,7 +162,8 @@ export default defineFeature("beaten", {
       if (!notify({ app: "scores", key: "scores.away", text, item })) ctx.toast(`${text}.`, "info");
     };
 
-    scores.onPlaced = (key) => {
+    scores.onPlaced = (key, who) => {
+      if (who !== char) return;
       moved.add(key);
       placedS = PLACED_S;
     };
@@ -169,7 +171,8 @@ export default defineFeature("beaten", {
       if (!onPhone) return [];
       onPhone = false;
       const open = list();
-      told();
+      // told here before the Today card came: the card need not say it again
+      if (news) told(), (found = []);
       const lines = open.slice(0, PHONE_LINES).map((b): { board?: string; text: string } => {
         const l = line(b);
         return { board: b.def?.id, text: `${l.nick} beat you on ${l.title}: ${l.value}, yours ${l.mine}.` };

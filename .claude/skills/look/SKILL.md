@@ -329,7 +329,8 @@ sh tests/e2e/gate.sh node tests/e2e/film.mjs /tmp/film --case footprints --befor
   still held then stay held until `keys` names a step. A first key without a step is tapped: `before=E,60:W,580:W` presses E, holds W from step 60 and starts
   the film at step 580. A Big Air jump of your own, from the judges' table (E registers and takes you up):
   `--case "road@time=15:46&at=-1245.6,-1370.5,0&do=L.setup.ski()&before=E,60:W,580:W&from=20&every=20&frames=9&cam=-1274.3,+3,-1394.9&look=-1265.7,+2.5,-1369.8"`.
-  Nothing says whether the contest took you in, so look for yourself in the pictures.
+  Nothing says whether the contest took you in, so look for yourself in the pictures. A following camera
+  presses `before` again at each place it tries, in the same game, so give `at` one place.
 - **A moment of a derby heat:** `derby` starts heat 1 as it begins. Name another heat and second with `do`:
   `--case "derby@do=L.setup.derby(3, 40)&frames=12"`. With a fixed camera the first picture is `from` frames after that second; a camera that follows
   also lets 150 frames (2.5 s) pass first. A `--before` commit without `L.setup.derby` gives no derby strip.

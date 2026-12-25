@@ -51,6 +51,19 @@ export class CameraRoom {
     );
   }
 
+  /** How far a camera may go back from `x`, `y`, `z` before the wall round a doorway comes in between. */
+  sightTo(x: number, y: number, z: number, sx: number, sy: number, sz: number, dist: number): number {
+    for (const o of this.lay.openings) {
+      if (!o.walk || o.exit) continue;
+      const alongX = o.axis === "x";
+      const d = alongX ? (o.z - z) / sz : (o.x - x) / sx;
+      if (!(d > 0.1 && d < dist)) continue;
+      const along = Math.abs(alongX ? x + sx * d - o.x : z + sz * d - o.z);
+      if (along < o.w / 2 + 0.6 && (along > o.w / 2 - 0.1 || y + sy * d > DOOR_TOP)) dist = Math.max(0.35, d - 0.25);
+    }
+    return dist;
+  }
+
   private overDoor(x: number, y: number, z: number): boolean {
     if (y < DOOR_TOP) return false;
     for (const o of this.lay.openings) {

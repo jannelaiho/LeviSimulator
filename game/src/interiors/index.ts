@@ -93,6 +93,8 @@ type ITarget =
   | { kind: "stand" };
 
 const CAMERA_STEP_M = 0.28;
+/** It comes closer at once and goes back slowly, or it pumps in a full room. */
+const CAMERA_BACK_RATE = 6;
 interface Entry {
   lay: InteriorLayout;
   col: Collider;
@@ -1574,6 +1576,15 @@ export class InteriorSystem {
     return y > e.col.ceilingAt(x, z) - 0.2 || !!this.camRoom?.taken(x, y, z) || this.life.inGuest(x, y, z);
   }
 
+  /** Whether the camera would be in something at `d` metres from the player. */
+  private cameraTaken(e: Entry, d: number, sx: number, sy: number, sz: number, ceil: number): boolean {
+    const x = this.camTgt.x + sx * d,
+      z = this.camTgt.z + sz * d;
+    return this.cameraIn(e, x, Math.max(overHead(this.camTgt.y, sy, d, ceil), e.col.floorAt(x, z) + 0.35), z);
+  }
+
+  private camDist = 0;
+
   private placeCamera(dt: number, rig: CameraRig, camera: THREE.PerspectiveCamera, e: Entry, eyeY: number, intox: number, time: number): void {
     const fp = this.fp;
     const tgt = this.camTgt.set(fp.x, eyeY, fp.z);
@@ -1595,12 +1606,18 @@ export class InteriorSystem {
         break;
       }
     }
+    if (this.camRoom) dist = this.camRoom.sightTo(tgt.x, tgt.y, tgt.z, sx, sy, sz, dist);
     for (let i = 0, d = dist; i < 14 && d >= 0.35; i++, d -= CAMERA_STEP_M) {
-      const y = Math.max(overHead(tgt.y, sy, d, ceil), e.col.floorAt(tgt.x + sx * d, tgt.z + sz * d) + 0.35);
-      if (this.cameraIn(e, tgt.x + sx * d, y, tgt.z + sz * d)) continue;
+      if (this.cameraTaken(e, d, sx, sy, sz, ceil)) continue;
       dist = d;
       break;
     }
+    if (!this.snapCam && dist > this.camDist) {
+      let d = this.camDist + (dist - this.camDist) * (1 - Math.exp(-CAMERA_BACK_RATE * dt));
+      while (d < dist && this.cameraTaken(e, d, sx, sy, sz, ceil)) d += 0.1;
+      dist = Math.min(d, dist);
+    }
+    this.camDist = dist;
     if (dist < full) past = pastHead(dist) * Math.cos(pitch);
     let cx = tgt.x + sx * dist,
       cy = overHead(tgt.y, sy, dist, ceil),
@@ -1619,7 +1636,7 @@ export class InteriorSystem {
       this.camPast = past;
       this.snapCam = false;
     } else {
-      const k = 1 - Math.exp(-14 * dt);
+      const k = 1 - Math.exp(-(this.camPos.distanceTo(tgt) > Math.max(dist, 1) + 0.1 ? 30 : 14) * dt);
       this.camPos.x += (cx - this.camPos.x) * k;
       this.camPos.y += (cy - this.camPos.y) * k;
       this.camPos.z += (cz - this.camPos.z) * k;

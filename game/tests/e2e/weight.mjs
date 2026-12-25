@@ -21,7 +21,7 @@ import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { enterSeeded, seedPage, untilSeeded } from "./helpers/seededTrip.mjs";
 import { leaveOutDraws } from "./helpers/shaderWatch.mjs";
 import { doorFadeOver, enterVenue, leaveVenue } from "./helpers/venueStop.mjs";
-import { GPU_ARGS, neutralQuery, setClock, suppressDraws, until, waitTitle } from "./lib.mjs";
+import { GPU_ARGS, neutralQuery, setClock, suppressDraws, waitTitle } from "./lib.mjs";
 
 const { values: opt } = parseArgs({ options: { since: { type: "string" }, main: { type: "string" }, "not-mine": { type: "string" } } });
 const GAME = path.resolve(import.meta.dirname, "../..");
@@ -33,6 +33,7 @@ const FRAMES = 60;
 const TURNS = 4;
 const LEAST_SPEED = 5;
 const SAMPLE_BYTES = 4096;
+const SOUND_MS = 30_000;
 const LONGEST_MS = 240_000;
 // each look and each graphics level once: a browser for every pair of them would take twice as long
 const DEVICES = {
@@ -212,8 +213,15 @@ async function visit(page, { at, room, road, time, turns = TURNS }) {
 
 /** Left alone, the game builds one sound every eighth of a second, from when the browser lets sound begin until after the first scene is counted. */
 async function buildSounds(page) {
-  const playing = await until(page, () => window.__leviAudio.ready && window.__leviAudio.state === "running", null, 30_000);
-  if (!playing) throw new Error("the sound never began");
+  const sound = () => page.evaluate(() => (window.__leviAudio.ready ? window.__leviAudio.state : "not built"));
+  // asked from here, as the page's own timers stand still between frames
+  const giveUp = Date.now() + SOUND_MS;
+  let state = await sound();
+  while (state !== "running") {
+    if (Date.now() > giveUp) throw new Error(`the sound never began: ${state}`);
+    await page.waitForTimeout(50);
+    state = await sound();
+  }
   await page.evaluate(() => {
     const { bank } = window.__leviAudio;
     while (bank.warm());

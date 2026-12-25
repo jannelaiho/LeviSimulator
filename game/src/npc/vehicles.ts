@@ -335,6 +335,8 @@ interface Vehicle extends Body, NpcTrafficCar {
   letByT?: number;
   /** Seconds left of being asked for room by a car that has to back off in front of it. */
   askedT?: number;
+  /** Seconds until it may back off again: until then the bus may steer round it. */
+  restT?: number;
 }
 function isNpcVehicle(car: NpcTrafficCar): car is Vehicle {
   return "cur" in car;
@@ -436,9 +438,7 @@ const THREAD_CLOSER_M = 1.7;
 const BACK_V = 1.4;
 const BEHIND_M = 1;
 const SAME_CAR_M = 1;
-const FOLLOWS_M = 1.5;
-const FOLLOWS_RAD = 1;
-const onTrail = { x: 0, z: 0, yaw: 0 };
+const FOLLOWS_RAD = 1.3;
 /** A friend may be driving: only the middle of their vehicle is known. */
 const FRIEND_HALF_M = 3;
 /** How long a car that has backed off waits for the bus to pull away. */
@@ -446,6 +446,7 @@ const LET_BY_S = 7;
 const ASKED_S = 0.3;
 /** It backs on for this long once the bus is free, to leave it some room. */
 const BACK_ON_S = 2;
+const BACK_AGAIN_S = 30;
 const WAY: Placed[] = Array.from({ length: THREAD_LOOK_M + 1 }, () => ({ x: 0, z: 0, yaw: 0 }));
 const CAR_BOX: CarBody = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
 const COACH_BOX: CarBody = { ...CAR_BOX };
@@ -742,6 +743,7 @@ export class Vehicles {
       backed: 0,
       letByT: 0,
       askedT: 0,
+      restT: 0,
       style: undefined,
       empty: false,
       wreck: null,
@@ -1165,25 +1167,22 @@ export class Vehicles {
     return false;
   }
 
-  /** Whether the bus has its nose on the car's own trail and heads along it: backing off would not let it by. */
+  /** Backing off would not let such a bus by. On a bend it is turned well away from the car and off its trail. */
   private isFollowedBy(v: Vehicle, bus: PropVehicle): boolean {
-    const x = bus.x - Math.sin(bus.yaw) * bus.box[1],
-      z = bus.z - Math.cos(bus.yaw) * bus.box[1];
-    for (let m = v.backed!; m <= v.trail!.long; m++) {
-      v.trail!.at(m, onTrail);
-      if (dist2(onTrail.x - x, onTrail.z - z) < FOLLOWS_M && Math.abs(angDiff(onTrail.yaw, bus.yaw)) < FOLLOWS_RAD) return true;
-    }
-    return false;
+    const behind = (bus.x - v.x) * Math.sin(v.yaw) + (bus.z - v.z) * Math.cos(v.yaw);
+    return behind > 0 && Math.abs(angDiff(v.yaw, bus.yaw)) < FOLLOWS_RAD;
   }
 
   /** Who stands nose to nose with a bus backs off along its own trail and lets it by. True while it does. */
   private backsOff(v: Vehicle, c: Ctx, dt: number): boolean {
     const trail = v.trail!;
+    v.restT = Math.max(0, v.restT! - dt);
+    if (v.letByT! > 0 && v.letByT! <= dt) v.restT = BACK_AGAIN_S;
     v.letByT = Math.max(0, v.letByT! - dt);
     v.askedT = Math.max(0, v.askedT! - dt);
     let room = 0;
     if (v.v < 0.3 && v.threadT! <= 0) {
-      const held = this.holdsBus(v) && this.gapOnWay(v) < THREAD_MIN_M;
+      const held = v.restT === 0 && this.holdsBus(v) && this.gapOnWay(v) < THREAD_MIN_M;
       if (held || v.askedT > 0 || v.letByT > LET_BY_S - BACK_ON_S) room = Math.min(this.roomBehind(v, c), trail.long - v.backed!);
       if (room > 0.05) v.letByT = held ? LET_BY_S : Math.max(v.letByT, LET_BY_S / 2);
     }
@@ -1216,7 +1215,7 @@ export class Vehicles {
   /** It has been put somewhere else: it cannot back off the way it came. */
   private forgetTrail(v: Vehicle): void {
     v.trail?.clear();
-    v.backed = v.queueT = v.threadT = v.letByT = v.askedT = 0;
+    v.backed = v.queueT = v.threadT = v.letByT = v.askedT = v.restT = 0;
   }
 
   /** Metres it can back along its trail. A car that stands in the way there backs off too. */

@@ -75,6 +75,13 @@ const DT = 1 / 20;
     cars.every((v, i) => v.z < stood[i].z - 40 && v.v > 5),
     "both drive on when the bus is by",
   );
+  const stubborn = meet();
+  let still = 0;
+  for (let t = 0; t < 40; t += DT) {
+    stubborn.run(DT);
+    still = Math.max(still, stubborn.cars[0].stopT);
+  }
+  ok(still > 15, `a car that cannot make enough room stands still long enough for the bus to go round it (${still.toFixed(0)} s)`);
   const watched = meet([[1.875, 4.5]]);
   ok(watched.cars[1].z - watched.stood[1].z < 1.5, `nobody is backed into (${(watched.cars[1].z - watched.stood[1].z).toFixed(1)} m)`);
   const followed = meet([], [[1.875, 2.4 + 2]]);
@@ -97,7 +104,7 @@ const DT = 1 / 20;
     isOnRoad: () => true,
     collide: () => false,
   };
-  const wait = () => {
+  const wait = (side) => {
     const traffic = new M.Vehicles(world, 1);
     const c = { dt: DT, px: 1e6, pz: 1e6, pmode: "walk", obstacles: [], bodies: [] };
     const car = Object.assign(traffic.list[0], {
@@ -131,9 +138,9 @@ const DT = 1 / 20;
     traffic.props.push({
       active: true,
       type: 2,
-      x: at.x + Math.sin(yaw) * 6.5,
+      x: at.x + Math.sin(yaw) * 6.5 + Math.cos(yaw) * side,
       y: 0,
-      z: at.z + Math.cos(yaw) * 6.5,
+      z: at.z + Math.cos(yaw) * 6.5 - Math.sin(yaw) * side,
       yaw,
       v: 0,
       box: [1.28, 6.5, 6.1],
@@ -146,8 +153,14 @@ const DT = 1 / 20;
       moved: Math.hypot(car.x - stood.x, car.z - stood.z),
     };
   };
-  const bus = wait();
-  ok(bus.turned > 0.5 && bus.moved < 0.1, `nor is a bus behind it in a bend (turned ${bus.turned.toFixed(2)}, ${bus.moved.toFixed(1)} m)`);
+  for (const [side, where] of [
+    [0, "in its lane"],
+    [2.7, "with its nose to the right"],
+    [-2.7, "with its nose to the left"],
+  ]) {
+    const bus = wait(side);
+    ok(bus.turned > 1 && bus.moved < 0.1, `nor is a bus behind it in a bend, ${where} (turned ${bus.turned.toFixed(2)}, ${bus.moved.toFixed(1)} m)`);
+  }
 }
 
 {

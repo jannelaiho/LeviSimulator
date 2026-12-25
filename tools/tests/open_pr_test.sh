@@ -423,6 +423,32 @@ printf '%s\n' 'Text.' >"$tmp/body.md"
 EXISTING= run 0 --title 'feat: next' --body-file "$tmp/body.md" --issue 7
 [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]] || { cat "$tmp/out" >&2; echo 'FAIL a restarted branch was not pushed' >&2; exit 1; }
 
+# GitHub can report the old head for a while after a push by hand: that is not someone else's move.
+lagging() { printf '{"number":5,"html_url":"u","head":{"sha":"%s"},"body":"Closes #7"}' "$1"; }
+seen=$(git rev-parse HEAD)
+printf 'hand\n' >>next.txt && g commit -qam 'fix: by hand' && g push -q origin feature
+EXISTING=$(lagging "$seen") run 0 --no-rebase
+printf 'after\n' >>next.txt && g commit -qam 'fix: and one more'
+EXISTING=$(lagging "$seen") run 0 --no-rebase
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]]
+seen=$(git rev-parse HEAD)
+g commit -q --amend -m 'fix: amended by hand' && g push -q -f origin feature
+EXISTING=$(lagging "$seen") run 0 --no-rebase
+# A head that someone else moved, forward or back, still stops it.
+seen=$(git rev-parse HEAD)
+(cd "$tmp/other" && g fetch -q origin feature && g checkout -q -B theirs FETCH_HEAD && printf 't\n' >theirs.txt && g add theirs.txt && g commit -qm 'fix: theirs' && g push -q origin theirs:feature)
+moved=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
+g fetch -q origin feature
+EXISTING=$(lagging "$seen") run 2 --no-rebase
+grep -Fq 'the remote branch moved' "$tmp/out"
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$moved" ]] || { echo "FAIL someone else's commit was overwritten" >&2; exit 1; }
+git -C "$REMOTE" update-ref refs/heads/feature "$(git rev-parse HEAD~1)"
+printf 'mine\n' >>next.txt && g commit -qam 'fix: mine'
+EXISTING=$(lagging "$seen") run 2 --no-rebase
+grep -Fq 'the remote branch moved' "$tmp/out"
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD~2) ]] || { echo 'FAIL a commit taken off the branch was put back' >&2; exit 1; }
+g push -q -f origin feature
+
 # A shallow clone in which the branch and a newer main share no commit gets the full history, whether main is merged in or rebased onto.
 (cd "$tmp/other" && g fetch -q origin main && g checkout -q -B m FETCH_HEAD && printf 'moved\n' >moved.txt && g add moved.txt && g commit -qm 'chore: moved' && g push -q origin m:main)
 main_sha=$(git ls-remote "$REMOTE" refs/heads/main | cut -f1)

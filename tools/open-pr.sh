@@ -328,7 +328,12 @@ remote_sha=$(github_retry 'read the remote branch' git -C "$root" ls-remote "$re
 remote_sha=${remote_sha%%[[:space:]]*}
 if [ -n "$existing" ]; then
   pr_head=$(printf '%s\n' "$existing" | jq -r .head.sha)
-  [ -z "$remote_sha" ] || [ "$remote_sha" = "$pr_head" ] || fail "the remote branch moved since GitHub last saw it; fetch it and look before pushing"
+  # GitHub can report the old head for a while after a push, so a newer remote head also passes when it was this
+  # checkout's own. A head moved back stays refused: pushing would restore the dropped commits.
+  [ -z "$remote_sha" ] || [ "$remote_sha" = "$pr_head" ] || [ "$remote_sha" = "$start_head" ] ||
+    { git -C "$root" merge-base --is-ancestor "$pr_head" "$remote_sha" 2>/dev/null &&
+      git -C "$root" merge-base --is-ancestor "$remote_sha" "$start_head" 2>/dev/null; } ||
+    fail "the remote branch moved since GitHub last saw it; fetch it and look before pushing"
 fi
 if [ "$remote_sha" = "$(git -C "$root" rev-parse HEAD)" ]; then
   :

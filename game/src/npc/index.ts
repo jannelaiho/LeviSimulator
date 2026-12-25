@@ -292,6 +292,7 @@ export class NpcSystem {
     this.vehicles.render(c);
     for (const f of this.extras) f(c);
     if (c.dt > 0) this.brawl.update(c);
+    this.peds.meet(c.bodies);
     this.batch.end();
     this.index.stale();
     this.bubbles.update(dt, camera, innerWidth, innerHeight);

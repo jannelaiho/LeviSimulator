@@ -202,6 +202,7 @@ try {
         () => {
           before = faults.take();
           const play = async () => {
+            helpers.reload();
             const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
             const [A, B, C, D] = players;
             return limit.run(name, step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));

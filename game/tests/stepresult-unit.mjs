@@ -178,15 +178,21 @@ writeFileSync(inHelpers("step.mjs"), 'export { n } from "./outer.mjs";\n');
 writeFileSync(inHelpers("node_modules/package.mjs"), "export const n = 1;\n");
 const helpers = helperWatch();
 const load = (file, query = "") => import(pathToFileURL(inHelpers(file)).href + query);
-await load("step.mjs", "?at=1");
+const step = async (at) => {
+  helpers.reload();
+  return (await load("step.mjs", `?at=${at}`)).n;
+};
+assert.equal(await step(1), 1);
 await load("node_modules/package.mjs");
+writeFileSync(inHelpers("kept.mjs"), "export const n = 1;\n");
+await load("kept.mjs");
 assert.equal(helpers.line(), null);
-for (const file of ["inner.mjs", "step.mjs", "node_modules/package.mjs"]) writeFileSync(inHelpers(file), "export const n = 2;\n");
-writeFileSync(inHelpers("step.mjs"), 'export { n } from "./inner.mjs";\n');
-assert.equal((await load("step.mjs", "?at=2")).n, 1, "a step run again gets the helper as it was first loaded");
-assert.match(helpers.line(), /since this run loaded it: \S*inner\.mjs\. The run keeps/);
-writeFileSync(inHelpers("inner.mjs"), "export const n = 1;\n");
-assert.equal(helpers.line(), null, "a helper put back as it was is no trouble");
+writeFileSync(inHelpers("inner.mjs"), "export const n = 2;\n");
+assert.equal(await step(2), 2, "a step run again gets a helper changed below the one it imports");
+for (const file of ["kept.mjs", "node_modules/package.mjs"]) writeFileSync(inHelpers(file), "export const n = 2;\n");
+assert.match(helpers.line(), /since this run loaded it: \S*kept\.mjs\. The run keeps/);
+writeFileSync(inHelpers("kept.mjs"), "export const n = 1;\n");
+assert.equal(helpers.line(), null, "a module put back as it was is no trouble");
 
 const clockDir = mkdtempSync(path.join(tmpdir(), "levi-clock-"));
 process.on("exit", () => {

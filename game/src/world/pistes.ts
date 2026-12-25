@@ -22,6 +22,7 @@ export class PisteExtras {
     glow: GlowMap,
     lights: LightSource[],
     keepOff: (x: number, z: number, r: number) => boolean = () => false,
+    inHouse: (x: number, z: number, r: number) => boolean = () => false,
   ) {
     this.group.name = "piste-extras";
     const markers: PoleMark[] = [];
@@ -43,7 +44,9 @@ export class PisteExtras {
       if (p.lit && len < 60) continue;
       const bright = !!p.ref && BRIGHT_REFS.has(p.ref);
       walkPolyline(p.points, bright ? 50 : 85, bright ? 15 : 30, (x, z, dx, dz, i) => {
-        const side = i % 2 ? 19 : -19;
+        const dealt = i % 2 ? 19 : -19;
+        const side = [dealt, -dealt].find((s) => !inHouse(x - dz * s, z + dx * s, 1.5));
+        if (!side) return;
         const fx = x - dz * side,
           fz = z + dx * side;
         if (keepOff(fx, fz, 1.5)) return;

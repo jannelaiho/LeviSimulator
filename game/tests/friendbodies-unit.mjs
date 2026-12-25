@@ -987,8 +987,11 @@ for (const [what, state, half, front] of [
       mine.update(DT_RIDE, (clock += DT_RIDE));
       const { x, y, z, yaw } = s.player;
       shared.begin(DT_RIDE);
-      for (let k = 0; k <= friends; k++)
-        shared.place(k + 1, kind, { x: x + Math.sin(yaw) * k * 0.7, y, z: z + Math.cos(yaw) * k * 0.7, yaw }, DT_RIDE, world.heightAt);
+      const seats = [];
+      for (let k = 0; k <= friends; k++) {
+        const r = shared.place(k + 1, kind, { x: x + Math.sin(yaw) * k * 0.7, y, z: z + Math.cos(yaw) * k * 0.7, yaw }, DT_RIDE, world.heightAt);
+        if (r.hasChair) seats.push({ x: r.x + Math.cos(r.yaw) * r.chairSide, z: r.z - Math.sin(r.yaw) * r.chairSide });
+      }
       mine.pick(EVERYTHING);
       const a = im.instanceMatrix.array;
       const hidden = [];
@@ -996,8 +999,7 @@ for (const [what, state, half, front] of [
       if (drawn !== taken.length - taken.reduce((sum, t) => sum + t, 0)) nearest = 0;
       for (let i = rt.carrierStart; i < rt.carrierStart + rt.carrierCount; i++) {
         if (taken[i]) hidden.push(i);
-        else if (up[i] || kind !== "tow")
-          for (const c of shared.chairs) nearest = Math.min(nearest, Math.hypot(a[i * 16 + 12] - c.chairX, a[i * 16 + 14] - c.chairZ));
+        else if (up[i] || kind !== "tow") for (const c of seats) nearest = Math.min(nearest, Math.hypot(a[i * 16 + 12] - c.x, a[i * 16 + 14] - c.z));
       }
       if (was !== null && was !== hidden.join()) changes++;
       was = hidden.join();
@@ -1021,8 +1023,8 @@ for (const [what, state, half, front] of [
     );
     const whole = rideUp(l);
     ok(whole.nearest >= NEAR_M && whole.changes <= 3, `and none passes through me on the way up (${whole.nearest.toFixed(2)} m, ${whole.changes} changes)`);
-    const party = rideUp(l, { friends: 6, until: 300 });
-    ok(party.nearest >= NEAR_M, `nor through any of seven who ride together (${party.nearest.toFixed(2)} m)`);
+    const party = Math.min(...Array.from({ length: 12 }, (_, i) => rideUp(l, { friends: 6, wait: i / 12, until: 30 }).nearest));
+    ok(party >= NEAR_M, `nor through any of seven who ride together (${party.toFixed(2)} m)`);
     const hurried = rideUp(l, { eachFrame: (t) => ({ hurry: t % 10 < 5 ? 5 : 1 }) });
     ok(hurried.nearest >= NEAR_M, `nor when I hurry (${hurried.nearest.toFixed(2)} m)`);
   }

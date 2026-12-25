@@ -42,10 +42,11 @@ export interface Actor extends Body {
   looks?: number;
   /** the way somebody who leaves turns to */
   goes?: number;
-  /** the way they want to go */
   wants?: number;
   /** seconds until they turn back to it after going round something */
   round?: number;
+  /** how many times they have had to go round something */
+  detours?: number;
   /** where the torch burns, from the feet */
   flame?: { x: number; y: number; z: number };
 }
@@ -70,6 +71,8 @@ const LEAVE_FAR_LOOKS_M = [0.45, 0.9, 1.6, 2.4, 3.2, 4];
 const LEAVE_LOOK_S = 0.15;
 const LEAVE_ROUND_S = 1.5;
 const LEAVE_GIVES_IN = 0.1;
+const LEAVE_PATIENCE = 5;
+const LEAVE_GIVES_UP = 0.6;
 const LEAVE_TURN = 7;
 const LEAVE_TURNS = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, Math.PI];
 const ASIDE_MPS = 1.2;
@@ -132,7 +135,7 @@ const outOfTime = (c: Ctx, a: Actor): boolean =>
 function walkAway(c: Ctx, a: Actor): void {
   if (a.leaving === 0) {
     a.goes = a.wants = a.yaw + Math.PI * (0.6 + (a.seed % 0.8));
-    a.looks = a.round = 0;
+    a.looks = a.round = a.detours = 0;
     a.soft = false;
   }
   a.leaving! += c.dt;
@@ -148,7 +151,8 @@ function walkAway(c: Ctx, a: Actor): void {
         a.goes! += turn;
         if (turn) {
           a.round = LEAVE_ROUND_S;
-          a.wants! += Math.atan2(Math.sin(a.goes! - a.wants!), Math.cos(a.goes! - a.wants!)) * LEAVE_GIVES_IN;
+          a.detours!++;
+          a.wants! += Math.atan2(Math.sin(a.goes! - a.wants!), Math.cos(a.goes! - a.wants!)) * (a.detours! > LEAVE_PATIENCE ? LEAVE_GIVES_UP : LEAVE_GIVES_IN);
         }
         break;
       }

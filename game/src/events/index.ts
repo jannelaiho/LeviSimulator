@@ -1328,9 +1328,10 @@ export class EventSystem {
     }
     const by = yawOf(v.door[0] - v.x, v.door[1] - v.z) + Math.PI / 2;
     const market = solidsOf(MARKET_SOLIDS);
-    if (!this.foamBanner || this.foamBanner.market !== market)
-      this.foamBanner = { market, at: bannerSpot(v, (x, z) => this.o.world.isOnRoad(x, z), this.solid) };
-    const at = this.foamBanner.at;
+    // Its own posts are solid until the frame after it is taken down, so it is placed again only then.
+    if (this.foamBanner && this.foamBanner.market !== market) this.foamBanner = undefined;
+    else this.foamBanner ??= { market, at: bannerSpot(v, (x, z) => this.o.world.isOnRoad(x, z), this.solid) };
+    const at = this.foamBanner?.at;
     if (at) this.props.banners.foam.add(at[0], this.y(at[0], at[1]), at[1], by);
     for (let i = 0; i < 16; i++) {
       const a = this.actors.get(`${h.id}:d${i}`, i % 2 ? "ski" : "street", "partier");

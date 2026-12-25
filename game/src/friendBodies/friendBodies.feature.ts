@@ -13,6 +13,7 @@ import {
   BODY_GAP_M,
   brakeFall,
   CAR_LETS_THROUGH_S,
+  type Fallen,
   friendCars,
   LET_THROUGH_S,
   LetThrough,
@@ -37,6 +38,7 @@ const DODGE_S = 0.1;
 const NOT_STANDING = F.down | F.sleep | F.plunge;
 
 const AT: Vec3 = { x: 0, y: 0, z: 0 };
+const FALLEN: Fallen = { yaw: 0, vx: 0, vz: 0 };
 const ME = { x: 0, y: 0, z: 0, yaw: 0 };
 
 type Drawn = NonNullable<RemotePlayer["cur"]>;
@@ -55,6 +57,7 @@ export default defineFeature("friendBodies", {
       const room = ctx.simWorld.interior?.(it.id);
       if (!room || !wants) return 0;
       const { list } = net.remotes;
+      const down = knockedDown(s);
       let n = 0;
       let moved = false;
       for (let i = 0; i < list.length; i++) {
@@ -66,7 +69,7 @@ export default defineFeature("friendBodies", {
         const gap = c.flags & F.seated ? SEATED_GAP_M : ROOM_GAP_M;
         if (through.lets(r.id)) {
           if (Math.hypot(at.x - it.x, at.z - it.z) > gap) through.clear(r.id);
-        } else if (pushFromBody(it, s.player, at.x, at.z, gap, false, dt)) {
+        } else if (down ? pushFallen(it, s.player, it.yaw, at.x, at.z, dt) : pushFromBody(it, s.player, at.x, at.z, gap, false, dt)) {
           touching[n++] = r.id;
           moved = true;
         }
@@ -78,7 +81,7 @@ export default defineFeature("friendBodies", {
     const outdoors = (s: SimState, dt: number, wants: boolean): number => {
       const p = s.player;
       const { list } = net.remotes;
-      const falling = p.mode === "crashed";
+      const falling = p.mode === "crashed" || knockedDown(s);
       const reach = p.grounded ? SAME_LEVEL_M : OVER_HEAD_M + (falling ? Math.max(0, -p.vy) * DODGE_S : 0);
       let n = 0;
       let moved = false;
@@ -103,12 +106,18 @@ export default defineFeature("friendBodies", {
           }
           continue;
         }
-        if (!wants || !onOwnFeet(c)) continue;
+        if (!wants) continue;
+        const lies = falling && lying(c);
+        if (!lies && !onOwnFeet(c)) continue;
         const room = falling && p.grounded ? slopeRoom(p, r.held.x, r.held.z) : 0;
         if (c.y - p.y > SAME_LEVEL_M + room || p.y - c.y > reach + room) continue;
         if (through.lets(r.id)) {
           if (Math.hypot(r.held.x - p.x, r.held.z - p.z) > BODY_GAP_M) through.clear(r.id);
-        } else if (falling ? pushFallen(p, p, p.yaw, r.held.x, r.held.z, dt) : pushFromBody(p, p, r.held.x, r.held.z, BODY_GAP_M, p.mode === "ski", dt)) {
+        } else if (
+          falling
+            ? pushFallen(p, p, p.yaw, r.held.x, r.held.z, dt, lies ? fallen(r) : null)
+            : pushFromBody(p, p, r.held.x, r.held.z, BODY_GAP_M, p.mode === "ski", dt)
+        ) {
           touching[n++] = r.id;
           moved = true;
           const d = Math.hypot(r.held.x - p.x, r.held.z - p.z);
@@ -199,6 +208,7 @@ function moving(t: TickInfo): boolean {
   const { input, state } = t;
   const { player } = state;
   if (!state.interior && !player.grounded) return true;
+  if (knockedDown(state)) return Math.hypot(player.vx, player.vz) > GLIDING_MPS;
   if (player.mode === "crashed") return player.speed > GLIDING_MPS;
   return Math.abs(input.forward) + Math.abs(input.right) > 0.05 || (player.mode === "ski" && player.speed > GLIDING_MPS);
 }
@@ -208,10 +218,13 @@ function tumbling(p: SimState["player"]): boolean {
   return p.mode === "crashed" && !p.fall?.phase && (!p.perch || p.perch.air !== undefined);
 }
 
+/** Whether a blow or a stumble has put me on the ground, where I slide and then lie. */
+const knockedDown = (s: SimState): boolean => (s.brawl?.downT ?? 0) > 0;
+
 /** Whether my own feet or skis carry me, or a fall does, and nothing else moves me. */
 function free(ctx: AppContext, s: SimState): boolean {
   const p = s.player;
-  if (s.blackout || (s.brawl?.downT ?? 0) > 0 || s.brawl?.eject || ctx.maybe("conga")?.active || ctx.maybe("minigames")?.current) return false;
+  if (s.blackout || s.brawl?.eject || ctx.maybe("conga")?.active || ctx.maybe("minigames")?.current) return false;
   if (s.interior) return s.interior.seat < 0;
   if (((p.mode !== "walk" && p.mode !== "ski") || p.fall) && !tumbling(p)) return false;
   if (p.bench || sledSim.riding || climbBusy(s) || isHeliPassenger(s)) return false;
@@ -230,4 +243,17 @@ function onOwnFeet(c: Drawn): boolean {
   if (c.mode !== "walk") return false;
   const held = joinKindOf(c);
   return c.vcol === 0 || held === JK.torch || held === JK.sparkler;
+}
+
+/** Whether a friend has fallen or been knocked down in the open. */
+function lying(c: Drawn): boolean {
+  if (c.veh !== 0 || c.flags & F.carried || aboardBus(c)) return false;
+  return c.mode === "crashed" || ((c.mode === "walk" || c.mode === "ski") && (c.flags & F.down) !== 0);
+}
+
+function fallen(r: RemotePlayer): Fallen {
+  FALLEN.yaw = r.held.yaw;
+  FALLEN.vx = r.velocityX;
+  FALLEN.vz = r.velocityZ;
+  return FALLEN;
 }

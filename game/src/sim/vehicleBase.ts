@@ -173,7 +173,7 @@ export function driveOf(s: SimState): DriveState {
 /** Still sliding or tumbling. A vehicle that came to rest on its side can keep `loose`, so that alone says nothing. */
 export const isMoving = (v: VehicleState): boolean => !v.flip?.rest && (Math.abs(v.speed) > 0.1 || !!v.loose || !!v.rolling || !!v.air || !!v.flip);
 
-export function pushOffVehicle(q: VehicleState, pos: { x: number; z: number }, pad: number): boolean {
+export function pushOffVehicle(q: Pick<VehicleState, "kind" | "x" | "z" | "yaw">, pos: { x: number; z: number }, pad: number): boolean {
   const sp = VEHICLE_SPECS[q.kind];
   const dx = pos.x - q.x,
     dz = pos.z - q.z;

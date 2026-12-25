@@ -99,17 +99,18 @@ function plantPole(p: Pose, sh: number, elbow: number, plant: number, lift: numb
   const clr = 0.02 + Math.min(0.35, Math.max(0, lift) * 0.5) * (1 - plant);
   return -Math.acos(clamp((hy - clr) / POLE, -1, 1)) - af;
 }
+const THIGH_ROOM = 0.06;
 function arm(p: Pose, left: boolean, sh: number, elbow: number, out: number, plant: number, lift: number): void {
   const pole = plantPole(p, sh, elbow, plant, lift);
   if (left) {
     p.shL = sh;
     p.elbowL = elbow;
-    p.armOutL = out;
+    p.armOutL = out + THIGH_ROOM;
     p.poleL = pole;
   } else {
     p.shR = sh;
     p.elbowR = elbow;
-    p.armOutR = out;
+    p.armOutR = out + THIGH_ROOM;
     p.poleR = pole;
   }
 }
@@ -298,8 +299,8 @@ function tuck(p: Pose, a: XcPoseIn): void {
   leg(p, false, 0.1, 0, 0, 0.05, 0);
   for (const left of [true, false]) {
     arm(p, left, 0.95, 1.65, 0.12, 1, 0);
-    if (left) p.poleL = -Math.PI / 2 - (0.95 - 1.12 + 1.65);
-    else p.poleR = -Math.PI / 2 - (0.95 - 1.12 + 1.65);
+    if (left) p.poleL = -1.2 - (0.95 - 1.12 + 1.65);
+    else p.poleR = -1.2 - (0.95 - 1.12 + 1.65);
   }
   p.headYaw = 0.03 * Math.sin(a.time * 1.3 + a.seed);
 }

@@ -98,8 +98,13 @@ function moveArm(p: Pose, left: boolean, to: Arm, k: number, beat: number): void
   SIDES[0] = left ? to : null;
   SIDES[1] = left ? null : to;
   setArms(p, SIDES, k);
-  if (left) p.elbowL += beat;
-  else p.elbowR += beat;
+  if (left) {
+    p.elbowL += beat;
+    p.fistL *= 1 - k;
+  } else {
+    p.elbowR += beat;
+    p.fistR *= 1 - k;
+  }
 }
 
 const SEATED_LIFT = 0.35;

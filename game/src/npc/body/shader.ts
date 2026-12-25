@@ -17,6 +17,11 @@ const vertexHead = (j: Joints): string => `
 #define TORSO_Y ${f(j.torsoY)}
 #define HIP_Y ${f(j.hipY)}
 #define HEAD ${f(j.head)}
+#define HIP_X ${f(j.hipAt[0])}
+#define THIGH ${f(Math.hypot(j.knee[0] - j.hipAt[0], j.knee[1] - j.hipAt[1]))}
+const vec2 KNEE = vec2(${f(j.knee[0])}, ${f(j.knee[1])});
+#define COAT_ON_HIP 0.106
+#define COAT_ON_KNEE 0.082
 #define SHORTEST_COAT ${f(SHORTEST_COAT)}
 #define SAT_ON_HEM ${f(SAT_ON_HEM)}
 #define SEAT_DEPTH ${f(SEAT_DEPTH)}
@@ -112,6 +117,23 @@ void skiBoot(inout vec3 p, int m) {
   p.x = side * ANKLE_X + (p.x - side * ANKLE_X) * 1.17;
   p.z *= 1.05;
   p.y += upper * (0.016 + 0.014 * smoothstep(-0.03, -0.1, p.z));
+}
+/** Moves the cloth of a coat along its own normal until it is clear of a leg that has swung into it. */
+vec3 clearOfLeg(vec3 at, vec3 facing, mat4 leg, float side) {
+  mat4 toLeg = inverse(leg);
+  vec3 hip = vec3(side * HIP_X, HIP_Y, 0.0);
+  vec3 along = (vec3(side * KNEE.x, KNEE.y, 0.0) - hip) / THIGH;
+  vec3 p = (toLeg * vec4(at, 1.0)).xyz - hip;
+  vec3 n = normalize(mat3(toLeg) * facing);
+  float s = dot(p, along);
+  float r = mix(COAT_ON_HIP, COAT_ON_KNEE, clamp(s / THIGH, 0.0, 1.0)) * smoothstep(0.0, 0.06, s) * smoothstep(THIGH + 0.12, THIGH, s);
+  vec3 u = p - along * s;
+  vec3 m = n - along * dot(n, along);
+  float mm = dot(m, m);
+  float inside = r * r - dot(u, u);
+  if (inside <= 0.0 || mm < 0.05) return at;
+  float um = dot(u, m);
+  return at + mat3(leg) * (m * min(0.16, (sqrt(um * um + inside * mm) - um) / mm));
 }
 float satOn(float hem) { return clamp((SHORTEST_COAT - hem) / (SHORTEST_COAT - SAT_ON_HEM), 0.0, 1.0); }
 void shapeTrunk(inout vec3 p, int mat, int show, vec4 build, int cloth) {
@@ -244,6 +266,11 @@ bool ownEyes = false;
 bool ownEyes = onHead && bit(extras, 2);
 #endif
 vec3 transformed = !pomless && !ownEyes && shown(show, bits, hat, outfit, extras) ? (skin * vec4(rest, 1.0)).xyz : vec3(0.0);
+if (show == 44 && rest.y < HIP_Y && satOn(build.y) == 0.0) {
+  vec3 facing = mat3(skin) * normal;
+  transformed = clearOfLeg(transformed, facing, boneAt(7.0), -1.0);
+  transformed = clearOfLeg(transformed, facing, boneAt(10.0), 1.0);
+}
 if (mat == 1 || show == 44 || show == 45) {
   mat4 hips = boneAt(0.0);
   vec3 up = hips[1].xyz;

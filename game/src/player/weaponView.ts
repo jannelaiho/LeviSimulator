@@ -120,8 +120,8 @@ function chairModel(g: THREE.Group): WeaponModel {
 function rifleModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
   const wood = "#6b4423",
     steel = "#2b2d31";
-  const stock = mesh(new THREE.BoxGeometry(0.045, 0.36, 0.1), wood, 0, -0.2, 0.025);
-  const butt = mesh(new THREE.BoxGeometry(0.05, 0.04, 0.13), "#1c1c1c", 0, -0.39, 0.03);
+  const stock = mesh(new THREE.BoxGeometry(0.045, 0.3, 0.1), wood, 0, -0.17, 0.025);
+  const butt = mesh(new THREE.BoxGeometry(0.05, 0.04, 0.13), "#1c1c1c", 0, -0.33, 0.03);
   const grip = mesh(new THREE.BoxGeometry(0.04, 0.08, 0.06), wood, 0, -0.03, 0.06);
   const fore = mesh(new THREE.BoxGeometry(0.045, 0.42, 0.05), wood, 0, 0.24, 0.012);
   const recv = mesh(new THREE.BoxGeometry(0.04, 0.22, 0.045), steel, 0, 0.08, -0.02);
@@ -145,7 +145,7 @@ function rifleModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
 function shotgunModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
   const wood = "#4a3020",
     steel = "#232427";
-  const stock = mesh(new THREE.BoxGeometry(0.045, 0.34, 0.1), wood, 0, -0.19, 0.03);
+  const stock = mesh(new THREE.BoxGeometry(0.045, 0.28, 0.1), wood, 0, -0.16, 0.03);
   const grip = mesh(new THREE.BoxGeometry(0.04, 0.08, 0.06), wood, 0, -0.03, 0.06);
   const recv = mesh(new THREE.BoxGeometry(0.045, 0.2, 0.06), steel, 0, 0.08, -0.005);
   const barrel = mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 8), steel, 0, 0.44, -0.02);

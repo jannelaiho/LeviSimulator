@@ -171,10 +171,26 @@ for (const [id, s] of scenes) {
   const heard = said.length;
   const label = life.nearest(state)?.scene.ask;
   const right = g.on && label === s.ask && life.ask(state);
-  const waits = life.nearest(state) === null;
+  const waits = life.nearest(state) === null && life.resting(state);
   run(s.answers[0].length * 2.3);
   const answer = said.length >= heard + s.answers[0].length;
   if (!(right && waits && answer && state.stats.fun >= fun + 4)) silent.push(id);
+}
+{
+  const before = state.time;
+  run(12);
+  const g = goTo("nuottitie");
+  const free = !life.resting(state);
+  life.ask(state);
+  state.player.pee = {};
+  const peeing = life.resting(state);
+  state.player.pee = null;
+  state.player.x += 6;
+  ok(free && !peeing && !life.resting(state) && g.on, "E is quiet only beside them, only after a question, and never for one who has to zip up");
+  state.player.x -= 6;
+  run(12);
+  ok(!life.resting(state) && life.nearest(state) === g, "and they can be asked again");
+  state.time = before;
 }
 ok(!silent.length, `each one answers when asked, and cheers you up the first time (${silent.join() || "all"})`);
 ok(

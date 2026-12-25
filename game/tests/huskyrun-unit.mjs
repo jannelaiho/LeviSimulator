@@ -243,6 +243,7 @@ ok(!M.validHusky("done", M.validQuest("done", M.HUSKY_QID, [898_974_459, 1]).dat
       lead,
       dist: 0,
       lean: 0,
+      sled: { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } },
       group: { visible: true },
       hide() {
         c.hidden = true;
@@ -254,6 +255,9 @@ ok(!M.validHusky("done", M.validQuest("done", M.HUSKY_QID, [898_974_459, 1]).dat
         M.dogAtDist(r, stop, dist, 0, o);
         lead.x = o[0];
         lead.z = o[1];
+        M.sledAt(r, stop, dist, o);
+        Object.assign(view.sled.position, { x: o[0], z: o[1] });
+        view.sled.rotation.y = Math.atan2(-o[2], -o[3]) + M.sledSway(dist, speed);
       },
     };
     const glue = new M.HuskyRunGlue(view, {
@@ -311,6 +315,31 @@ ok(!M.validHusky("done", M.validQuest("done", M.HUSKY_QID, [898_974_459, 1]).dat
   b.run(M.MUSHER_TOTAL_SECS + 1, () => 0);
   ok(b.c.hidden && b.glue.live === null, "the friend sees the musher take the team away");
   ok([...saved.values()].includes(b.c.h.id), "a reload keeps the friend's team gone");
+
+  {
+    const w = mk();
+    w.run(40, chaser(w.lead));
+    w.glue.calm();
+    const m = w.glue.musher;
+    const acts = [];
+    let [off, leap, was] = [0, 0, null];
+    for (let t = 0; t < M.MUSHER_TOTAL_SECS - M.MUSHER_FADE_SECS; t += 0.1) {
+      w.run(0.1, () => 0);
+      if (acts.at(-1) !== m.act) acts.push(m.act);
+      const { position: p, rotation: r } = w.view.sled;
+      if (m.act === "ride") {
+        const [dx, dz] = [m.x - p.x, m.z - p.z];
+        const back = dx * Math.sin(r.y) + dz * Math.cos(r.y);
+        const side = dx * Math.cos(r.y) - dz * Math.sin(r.y);
+        off = Math.max(off, Math.abs(back - 0.95), Math.abs(side), Math.abs(m.yaw - r.y), 1 - m.aboard);
+      }
+      if (was) leap = Math.max(leap, Math.hypot(m.x - was[0], m.z - was[1]));
+      was = [m.x, m.z];
+    }
+    ok(acts.join() === "walk,wave,walk,ride", `the musher comes, waves, steps up and rides (${acts})`);
+    ok(off < 1e-6, `on the runners all the way, also when the sled swings (${off.toFixed(3)} m off)`);
+    ok(leap < 1, `without a leap (${leap.toFixed(2)} m in a tenth of a second)`);
+  }
 
   const far = mk();
   far.run(40, chaser(far.lead));

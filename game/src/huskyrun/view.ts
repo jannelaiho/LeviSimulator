@@ -6,7 +6,7 @@ import { bendInto, teamBend } from "../npc/beast/bend";
 import { newDogPose, solveDog } from "../npc/beast/dogSolve";
 import { huskyCoat, huskyPose, huskySize, huskyStride, huskyWears, newDogMood } from "../npc/beast/husky";
 import { Lean, type Wide } from "./lean";
-import { dogAtDist, dogTurn, paceAt, sledAt, TEAM_SIZE, trackOf } from "./sim";
+import { dogAtDist, dogTurn, paceAt, sledAt, sledSway, TEAM_SIZE, trackOf } from "./sim";
 
 const DOG_POSE = newDogPose();
 const DOG_MOOD = newDogMood();
@@ -17,7 +17,7 @@ const BEND_M = 1.2;
 export class HuskyRunView {
   readonly group = new THREE.Group();
   private readonly dogs = new BeastBatch("husky", TEAM_SIZE, "husky-run-dogs", solveDog);
-  private readonly sled: THREE.Mesh;
+  readonly sled: THREE.Mesh;
   private readonly o = new THREE.Object3D();
   private strides = 0;
   private lastTrack = 0;
@@ -83,7 +83,7 @@ export class HuskyRunView {
     this.dogs.end();
     sledAt(road, stop, dist, a, lean);
     this.sled.position.set(a[0], this.heightAt(a[0], a[1]), a[1]);
-    this.sled.rotation.y = Math.atan2(-a[2], -a[3]) + Math.sin(dist * 0.35) * 0.18 * Math.min(1, Math.max(0, (speed - 3.8) / 1.6));
+    this.sled.rotation.y = Math.atan2(-a[2], -a[3]) + sledSway(dist, speed);
     this.sled.visible = true;
   }
 

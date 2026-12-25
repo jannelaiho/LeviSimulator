@@ -273,6 +273,8 @@ export const MUSHER_TOTAL_SECS = MUSHER_ARRIVE_SECS + MUSHER_GREET_SECS + MUSHER
 /** Behind the middle of the sled. */
 export const MUSHER_HOLD = 2.6;
 export const MUSHER_START = 35;
+/** The last of the greeting goes to stepping up on the runners. */
+export const MUSHER_STEP_SECS = 0.9;
 const DRIVE_ACCEL = 1.4;
 const DRIVE_TOP = 8;
 
@@ -288,6 +290,11 @@ export function driveAway(u: number, out = { dist: 0, speed: 0 }): { dist: numbe
   }
   return out;
 }
+
+/** 0 while the musher is still on the snow, 1 on the runners. */
+export const musherAboard = (c: number): number => clamp((c - MUSHER_ARRIVE_SECS - MUSHER_GREET_SECS) / MUSHER_STEP_SECS + 1, 0, 1);
+
+export const sledSway = (dist: number, speed: number): number => Math.sin(dist * 0.35) * 0.18 * clamp((speed - 3.8) / 1.6, 0, 1);
 
 export function musherGap(c: number): number {
   const k = Math.min(1, Math.max(0, c / MUSHER_ARRIVE_SECS));

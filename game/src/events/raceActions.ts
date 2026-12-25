@@ -1,7 +1,7 @@
 import { type ContextAction, PRIORITY } from "../player/actions";
 import type { Rules } from "./rules";
 
-export const raceActions = (rules: Pick<Rules, "giveUpLabel" | "giveUp" | "sledding">): ContextAction[] => [
+export const raceActions = (rules: Pick<Rules, "giveUpLabel" | "giveUp" | "inSleigh">): ContextAction[] => [
   {
     id: "event:giveup",
     standing: true,
@@ -13,11 +13,18 @@ export const raceActions = (rules: Pick<Rules, "giveUpLabel" | "giveUp" | "sledd
     hold: (s) => void rules.giveUp(s),
   },
   {
+    id: "event:in-sleigh",
+    priority: PRIORITY.event + 4,
+    blocks: true,
+    label: (s) => (rules.inSleigh(s) ? "" : null),
+    run: () => false,
+  },
+  {
     id: "event:no-skis",
     key: "C",
     priority: PRIORITY.event,
     blocks: true,
-    label: (s) => (rules.sledding(s) ? "" : null),
+    label: (s) => (rules.inSleigh(s) ? "" : null),
     run: () => false,
   },
 ];

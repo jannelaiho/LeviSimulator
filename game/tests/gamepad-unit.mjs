@@ -81,6 +81,15 @@ same(
 same(ps.relabel("<kbd>Space</kbd>Climb<kbd>Shift</kbd>Sink"), "<kbd>R2</kbd>Climb<kbd>L2</kbd>Sink", "a helicopter climbs and sinks with the triggers");
 same(ps.relabel("<kbd>E</kbd> or <kbd>Esc</kbd> to close"), "<kbd>○</kbd> to close", "a notice board is closed as every panel");
 same(ps.relabel("Enter answer · Backspace decline"), "D-pad → answer · D-pad ← decline", "a call that rings");
+same(
+  ["Mic · hold T", "Hold T", "T", "Hold T to talk", "Mic live · T mutes", "Room mic muted · T", "You're still muted; T unmutes."]
+    .map((t) => ps.relabel(t))
+    .join("|"),
+  "Mic · hold D-pad →|Hold D-pad →|D-pad →|Hold D-pad → to talk|Mic live · D-pad → mutes|Room mic muted · D-pad →|You're still muted; D-pad → unmutes.",
+  "the microphone goes by the D-pad",
+);
+same(xbox.relabel("Mic · hold T"), "Mic · hold D-pad →", "on Xbox too");
+same(ps.relabel("Model T. A T-shirt"), "Model T. A T-shirt", "no other T is a key");
 same(ps.relabel("P call screen"), "D-pad ↑ call screen", "a call that goes on");
 same(ps.relabel("Stuck! <b>S</b> reverse"), "Stuck! <b>L2</b> reverse", "reversing is a trigger");
 same(ps.relabel("POLIISI! Pull over: stop the vehicle (<b>S</b>)"), "POLIISI! Pull over: stop the vehicle (<b>L2</b>)", "and so is stopping for the police");

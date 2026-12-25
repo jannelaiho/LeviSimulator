@@ -2079,7 +2079,6 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
       let da = ty - t.yaw;
       da = Math.atan2(Math.sin(da), Math.cos(da));
       t.yaw += da * Math.min(1, 3 * dt);
-      // from step to step, as trees push it back outside the simulation
       const held = !taxiSlides(d, t, w, dt);
       const pushedBack = heldBack(t, t.speed > 1 ? t.speed * 0.4 : 0, dt);
       t.stuck = held || pushedBack ? (t.stuck ?? 0) + dt : 0;

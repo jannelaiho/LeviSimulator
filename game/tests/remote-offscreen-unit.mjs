@@ -39,7 +39,7 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const world = { heightAt: () => 0 };
+const world = { heightAt: () => 0, collide: () => false };
 const scene = new THREE.Scene();
 const remotes = new M.RemotePlayers(scene, world);
 const look = { jacket: 0xff0000, pants: 0x0000ff, hat: 0, skin: 0xffccaa, gear: 0xffffff, scale: 1 };
@@ -279,7 +279,7 @@ for (const mode of ["ski", "walk"]) {
   );
 }
 {
-  const crowd = new M.RemotePlayers(new THREE.Scene(), { heightAt: () => 0 });
+  const crowd = new M.RemotePlayers(new THREE.Scene(), { heightAt: () => 0, collide: () => false });
   const from = new THREE.PerspectiveCamera(60, 1.6, 0.1, 3000);
   from.position.set(500, 2, 500);
   from.lookAt(500, 2, 499);

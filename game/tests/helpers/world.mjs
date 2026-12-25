@@ -85,6 +85,7 @@ export const buildWorld = (M, { forest = null } = {}) => {
   const world = {
     meta,
     features: f,
+    doors: town.doors,
     stats: { square: props.square },
     heightAt,
     normalAt,

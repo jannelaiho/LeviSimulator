@@ -1,4 +1,4 @@
-import { hudLive, SLACK, SOFTWARE, standing, startNew, until } from "../lib.mjs";
+import { hudLive, SLACK, SOFTWARE, standing, startNew, until, waitTitle } from "../lib.mjs";
 import { installSeed, separateIds } from "./seededPage.mjs";
 
 export const SEED_STEP_MS = 1000 / 60;
@@ -39,6 +39,7 @@ export async function untilSeeded(page, fn, arg, timeout) {
 
 /** From the title screen into the game, which then stands still until frames are run. False when the HUD never came up. */
 export async function enterSeeded(page, { phone = false } = {}) {
+  await waitTitle(page);
   await page.evaluate(() => {
     if (!window.__seed.idsDrawn()) throw new Error("three.js makes its ids in a new way, which separateIds in seededPage.mjs does not find");
     const title = window.__levi.state;

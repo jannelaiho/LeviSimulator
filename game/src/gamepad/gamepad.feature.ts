@@ -39,6 +39,8 @@ export default defineFeature("gamepad", {
     const inGame = (s: SimState): PadMode | null => {
       if (events.karaoke.active) return "karaoke";
       if (interiors.bar.picking || (minigames.current && minigames.molkky?.phase === "pick")) return "pick";
+      if (interiors.bar.dartsRunning) return "darts";
+      if (minigames.current && minigames.current === minigames.molkky) return "molkky";
       if (interiors.bar.busy || minigames.current || interiors.plungeHold) return "game";
       return (s as SimState & { happenings?: { sled?: unknown } }).happenings?.sled ? "derby" : null;
     };
@@ -68,10 +70,11 @@ export default defineFeature("gamepad", {
       controls,
       mode,
       askedCard: askedCardOpen,
-      invite: () => social.asking,
+      invite: () => (voiceApi.ringing?.() ? "call" : social.asking),
       talk: (on) => voiceApi.setTalking?.(on),
       aimWheel: (x, y) => wheels.aim(x, y),
       aimChoice: (x, y) => ui.choice.aim(x, y),
+      aimGame: (dx, dy) => (interiors.bar.dartsRunning ? interiors.bar.aim(dx, dy) : minigames.current?.look?.(dx, dy)),
       panMap: (dx, dy) => ui.map.pan(dx, dy),
       zoomMap: (f) => ui.map.zoomBy(f),
       pickOnMap: () => ui.map.pickMiddle(),

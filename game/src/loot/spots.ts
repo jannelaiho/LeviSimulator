@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { hashStr } from "../seeded";
 import type { World } from "../types";
 import { iceField } from "../sim/iceField";
+import type { DoorInfo } from "../world/townTypes";
 import { heatSources } from "../world/heat";
 import { hasTours, tourSites } from "../../../places/levi/content/tours/sites";
 import { xcNet } from "../sim/xcTrack";
@@ -236,13 +237,33 @@ function clearSpot(world: World, x: number, z: number): [number, number] | null 
   return null;
 }
 
+/** Steps up from a cabin's door cover what lies this near it: metres to each side, and out from the wall. */
+const STEP_HALF_M = 1.45;
+const STEP_OUT_M = 2.4;
+/** A door's place is this far out from its wall. */
+const DOOR_OUT_M = 0.4;
+
+/** In front of the steps, for a place that would be inside them. */
+function offSteps(world: World & { doors?: readonly DoorInfo[] }, x: number, z: number): [number, number] {
+  for (const d of world.doors ?? []) {
+    if (d.venue || (d.kind !== "cabin" && d.kind !== "house")) continue;
+    const dx = x - d.x,
+      dz = z - d.z;
+    const out = dx * d.nx + dz * d.nz + DOOR_OUT_M,
+      side = dx * d.nz - dz * d.nx;
+    if (out < 0 || out > STEP_OUT_M || Math.abs(side) > STEP_HALF_M) continue;
+    return [x + d.nx * (STEP_OUT_M - out), z + d.nz * (STEP_OUT_M - out)];
+  }
+  return [x, z];
+}
+
 function placeSpot(world: World, i: number, { cat, x, z, yaw }: PlannedSpot): LootSpot {
   if (cat === "roof") {
     const y = roofTop(world, x, z);
     if (y === null) audit.dead++;
     return { i, cat, x, y: y ?? world.heightAt(x, z), z, yaw, roof: true, ...(y === null ? { dead: true } : {}) };
   }
-  const free = clearSpot(world, x, z);
+  const free = clearSpot(world, ...offSteps(world, x, z));
   if (!free) audit.dead++;
   else if (free[0] !== x || free[1] !== z) audit.moved++;
   const [nx, nz] = free ?? [x, z];

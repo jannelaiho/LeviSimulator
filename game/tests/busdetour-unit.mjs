@@ -193,6 +193,27 @@ for (const [name, thing] of [
   const r = rig();
   ready(r);
   const s0 = r.c.s + 80;
+  r.bodies.push(wreck(spot(r.bus, s0)));
+  const dogs = spot(r.bus, s0 + 60);
+  r.traffic.team = { empty: false, near: (x, z, reach) => (Math.hypot(x - dogs.x, z - dogs.z) < reach ? 1 : Infinity) };
+  const run = (secs, until = () => false) => {
+    let t = 0;
+    for (; t < secs && !until(); t += DT) {
+      T += DT;
+      r.step();
+    }
+    return t;
+  };
+  run(18);
+  ok(r.c.s < s0 - 8 && r.c.v < 0.1 && !r.c.detour.off, "it stays in its lane while a runaway husky team is about to come by");
+  run(60, () => r.c.s > s0 + 20);
+  ok(r.c.s > s0 + 20, "but does not wait for ever");
+}
+
+{
+  const r = rig();
+  ready(r);
+  const s0 = r.c.s + 80;
   r.bodies.push(car(spot(r.bus, s0), { v: 0, stopT: 2 }));
   for (let t = 0; t < 30; t += DT) {
     T += DT;

@@ -23,6 +23,8 @@ const ALONG_M = 35;
 const MET_M = 20;
 /** The team is slow when it turns, and a bus from either side passes all of it. */
 const TURNING_M = 120;
+/** With a bus this near on either side the team stays in the middle. */
+const BETWEEN_M = 30;
 const ON_ROAD_M = 4;
 const LEAN_PER_M = 0.1;
 const SHUFFLE_MPS = 0.25;
@@ -73,18 +75,25 @@ export function leanWanted(road: Path, stop: number, dist: number, buses: readon
   road.at(s, lead);
   const turn = turnNear(road, stop, dist);
   const turns = turn > -TURN_AHEAD_M && turn < TEAM_LONG + TURN_OUT_M;
-  let near = turns ? TURNING_M : COMES_M,
+  const reach = turns ? TURNING_M : COMES_M;
+  let near = reach,
+    right = reach,
+    left = reach,
     side = 0;
   for (const b of buses) {
-    if (!b.active || b.type !== BUS || Math.hypot(b.x - lead[0], b.z - lead[1]) > near) continue;
+    if (!b.active || b.type !== BUS || Math.hypot(b.x - lead[0], b.z - lead[1]) > reach) continue;
     project(road, b.x, b.z);
     const far = Math.abs(on.s - s);
-    if (on.away > ON_ROAD_M || far >= near) continue;
+    if (on.away > ON_ROAD_M || far >= reach) continue;
     const alike = (-Math.sin(b.yaw) * lead[2] - Math.cos(b.yaw) * lead[3]) * dir;
     if (!turns && far > (alike > 0 ? ALONG_M : (on.s - s) * dir < 0 ? MET_M : COMES_M)) continue;
+    if (on.side > 0) right = Math.min(right, far);
+    else left = Math.min(left, far);
+    if (far >= near) continue;
     near = far;
     side = -on.side;
   }
+  if (Math.max(left, right) < BETWEEN_M) return 0;
   if (turns) return side * LEAN_TURN_M;
   return side && side * Math.min(LEAN_MOST_M, LEAN_M + PER_BEND * bendNear(road, s));
 }

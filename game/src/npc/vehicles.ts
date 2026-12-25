@@ -55,6 +55,7 @@ import { pushOutline, type Solid } from "../sim/vehicleOutline";
 import { bodyFills, obbContact, type Body as CarBody } from "../sim/carPhysics";
 import { inTree } from "../world/trunks";
 import { TeamWay } from "./teamWay";
+import { Trail } from "./trail";
 import { groomLine, type GroomLine } from "./groomLine";
 import { artMaterial } from "../art/hooks";
 
@@ -167,6 +168,8 @@ export interface PropVehicle {
   box: [number, number, number];
   /** A stretch of the other lane it needs to get past something: oncoming cars wait before it. */
   passing?: Pick<PropVehicle, "x" | "z" | "yaw" | "box"> | null;
+  /** Where the vehicle is that a bus stands nose to nose with, and for how many seconds: that one backs off. */
+  readonly heldBy?: { x: number; z: number; for: number };
 }
 const lampState = new THREE.Color();
 /** What the lamp material reads from an instance's colour: brake lamps, left and right blinker. */
@@ -321,6 +324,17 @@ interface Vehicle extends Body, NpcTrafficCar {
   own?: Cursor;
   /** Decides where it turns while it has no slot in the shared fleet. */
   turns?: Rng;
+  /** Seconds it has stood behind other vehicles. */
+  queueT?: number;
+  /** Seconds left in which it threads its way out of a jam. */
+  threadT?: number;
+  trail?: Trail;
+  /** Metres it has backed along its trail. */
+  backed?: number;
+  /** Seconds left in which it stays back and lets a bus by. */
+  letByT?: number;
+  /** Seconds left of being asked for room by a car that has to back off in front of it. */
+  askedT?: number;
 }
 function isNpcVehicle(car: NpcTrafficCar): car is Vehicle {
   return "cur" in car;
@@ -403,6 +417,27 @@ const ASIDE_STEP_M = 0.3;
 const TRACK_ASIDE_M = 4;
 const ASIDE_MS = 2;
 const PROBE = { x: 0, z: 0, yaw: 0 };
+/** Who has stood this long behind other vehicles looks along its own bend instead of straight ahead. */
+const JAMMED_S = 4;
+const THREAD_S = 6;
+const THREAD_V = 3;
+/** Two that have stood inside each other this long may drive apart within so many metres. */
+const PART_AFTER_S = 12;
+const PART_M = 7;
+const THREAD_MIN_M = 5;
+/** Only one car at a time threads its way out within this far. */
+const THREAD_ALONE_M = 25;
+const THREAD_LOOK_M = 10;
+const THREAD_SIDE_M = 0.35;
+/** `drive` stops a car 2.2 m short of what is ahead, one that threads its way stops 0.5 m short. */
+const THREAD_CLOSER_M = 1.7;
+const BACK_V = 1.4;
+const BEHIND_M = 1;
+const SAME_CAR_M = 1;
+/** How long a car that has backed off waits for the bus to pull away. */
+const LET_BY_S = 7;
+const ASKED_S = 0.3;
+const WAY: Placed[] = Array.from({ length: THREAD_LOOK_M + 1 }, () => ({ x: 0, z: 0, yaw: 0 }));
 const CAR_BOX: CarBody = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
 const COACH_BOX: CarBody = { ...CAR_BOX };
 let SOLID_WORLD: World;
@@ -692,6 +727,12 @@ export class Vehicles {
       slot: -1,
       own,
       turns: new Rng(1),
+      queueT: 0,
+      threadT: 0,
+      trail: new Trail(),
+      backed: 0,
+      letByT: 0,
+      askedT: 0,
       style: undefined,
       empty: false,
       wreck: null,
@@ -757,6 +798,7 @@ export class Vehicles {
       sl.held = false;
       this.detach(v);
     }
+    this.forgetTrail(v);
     const w = v.wreck;
     if (w) {
       w.vx += vx;
@@ -1090,6 +1132,141 @@ export class Vehicles {
     return free;
   }
 
+  /** Whether a car that has stood for a while may leave its place in the jam, one at a time. */
+  private threads(v: Vehicle, gap: number, dt: number): boolean {
+    if (v.threadT! > 0) {
+      v.threadT = gap > THREAD_LOOK_M ? 0 : v.threadT! - dt;
+      if (v.v > 0.5) v.threadT = Math.max(v.threadT, THREAD_S / 2);
+      if (v.threadT <= 0) v.queueT = 0;
+      return v.threadT > 0;
+    }
+    v.queueT = v.v < 0.3 && gap < 2.5 ? v.queueT! + dt : 0;
+    if (v.queueT < JAMMED_S || v.type === 3) return false;
+    for (const o of this.list) if (o !== v && o.active && o.threadT! > 0 && dist2(o.x - v.x, o.z - v.z) < THREAD_ALONE_M) return false;
+    if (this.gapOnWay(v) < THREAD_MIN_M) return false;
+    v.threadT = THREAD_S;
+    return true;
+  }
+
+  private holdsBus(v: Vehicle): boolean {
+    for (const { active, heldBy } of this.props)
+      if (active && heldBy && heldBy.for > JAMMED_S && dist2(heldBy.x - v.x, heldBy.z - v.z) < SAME_CAR_M) return true;
+    return false;
+  }
+
+  /** Who stands nose to nose with a bus backs off along its own trail and lets it by. True while it does. */
+  private backsOff(v: Vehicle, c: Ctx, dt: number): boolean {
+    const trail = v.trail!;
+    v.letByT = Math.max(0, v.letByT! - dt);
+    v.askedT = Math.max(0, v.askedT! - dt);
+    let room = 0;
+    if (v.v < 0.3 && v.threadT! <= 0) {
+      const held = this.holdsBus(v) && this.gapOnWay(v) < THREAD_MIN_M;
+      if (held || v.askedT > 0) room = Math.min(this.roomBehind(v, c), trail.long - v.backed!);
+      if (room > 0.05) v.letByT = held ? LET_BY_S : Math.max(v.letByT, LET_BY_S / 2);
+    }
+    if (v.letByT <= 0) return false;
+    v.v = room > 0.05 ? -Math.min(BACK_V, room * 2) : 0;
+    v.braking = v.v === 0;
+    v.stopT = v.queueT = 0;
+    this.followTrail(v, dt);
+    c.bodies.push(v);
+    return true;
+  }
+
+  private followTrail(v: Vehicle, dt: number): void {
+    v.backed = Math.max(0, v.backed! - v.v * dt);
+    if (v.v) v.trail!.at(v.backed, v);
+    this.stand(v);
+  }
+
+  /** Puts it on the ground, nose and tail. */
+  private stand(v: Vehicle): void {
+    const half = LEN[v.type] / 2,
+      fx = -Math.sin(v.yaw) * half,
+      fz = -Math.cos(v.yaw) * half;
+    const fy = this.world.heightAt(v.x + fx, v.z + fz),
+      by = this.world.heightAt(v.x - fx, v.z - fz);
+    v.y = (fy + by) / 2;
+    v.pitch = Math.atan2(fy - by, half * 2);
+  }
+
+  /** It has been put somewhere else: it cannot back off the way it came. */
+  private forgetTrail(v: Vehicle): void {
+    v.trail?.clear();
+    v.backed = v.queueT = v.threadT = v.letByT = v.askedT = 0;
+  }
+
+  /** Metres it can back along its trail. A car that stands in the way there backs off too. */
+  private roomBehind(v: Vehicle, c: Ctx): number {
+    const foot = footOf(v);
+    for (let m = 0; m <= THREAD_LOOK_M; m++) v.trail!.at(v.backed! + m, WAY[m]);
+    const fx = Math.sin(v.yaw),
+      fz = Math.cos(v.yaw),
+      tail = foot[2];
+    let people = freeAt(c.px, c.pz, v.x, v.z, fx, fz, tail, 1.8, 40);
+    people = freeOnLine(c.obstacles, c.obstacles.length, v.x, v.z, fx, fz, tail, 1.5, people);
+    people = freeOnLine(this.others, this.others.length, v.x, v.z, fx, fz, tail, 1.8, people);
+    people = freeOnLine(this.fixed, this.fixed.length, v.x, v.z, fx, fz, tail, 1.8, people);
+    people = freeOnLine(this.herd, this.herd.length, v.x, v.z, fx, fz, tail, 1.8, people);
+    let free = this.vehicleOnWay(foot, 40);
+    for (const o of this.list) {
+      if (o === v || !o.active || o.type === 3) continue;
+      const to = this.freeOnWay(foot, o, footOf(o), 40);
+      if (to < BEHIND_M + THREAD_CLOSER_M && (o.x - v.x) * fx + (o.z - v.z) * fz > 0) o.askedT = ASKED_S;
+      free = Math.min(free, to);
+    }
+    return Math.min(free - THREAD_CLOSER_M, people - BEHIND_M);
+  }
+
+  /** Metres to the first vehicle that stands in the car's own way, round the bend it is about to take. */
+  private gapOnWay(v: Vehicle): number {
+    const patient = v.queueT! > PART_AFTER_S;
+    WAY[0].x = v.x;
+    WAY[0].z = v.z;
+    WAY[0].yaw = v.yaw;
+    for (let m = 1; m <= THREAD_LOOK_M; m++) {
+      this.scoutTo(v, this.net, m);
+      const lane = this.lane(v, scout.r) + (v.aside ?? 0);
+      WAY[m].x = tmp[0] - tmp[3] * lane;
+      WAY[m].z = tmp[1] + tmp[2] * lane;
+      WAY[m].yaw = Math.atan2(WAY[m - 1].x - WAY[m].x, WAY[m - 1].z - WAY[m].z);
+    }
+    const foot = footOf(v);
+    let free = 40;
+    for (const o of this.list) if (o !== v && o.active) free = this.freeOnWay(foot, o, footOf(o), free, patient);
+    return this.vehicleOnWay(foot, free, patient);
+  }
+
+  private vehicleOnWay(foot: [number, number, number], free: number, patient = false): number {
+    for (const o of this.groomers) if (o.active) free = this.freeOnWay(foot, o, FOOT[5], free);
+    if (this.police) free = this.freeOnWay(foot, this.police, FOOT[6], free);
+    for (const o of this.solids) free = this.freeOnWay(foot, o, shapeFoot(o.kind, o.color), free);
+    for (const o of this.props) {
+      if (!o.active) continue;
+      free = this.freeOnWay(foot, o, o.box, free, patient);
+      if (o.passing) free = this.freeOnWay(foot, o.passing, o.passing.box, free);
+    }
+    return free;
+  }
+
+  private freeOnWay(foot: [number, number, number], o: Placed, other: [number, number, number], free: number, patient = false): number {
+    if (Math.abs(o.x - WAY[0].x) > THREAD_LOOK_M * 2 || Math.abs(o.z - WAY[0].z) > THREAD_LOOK_M * 2) return free;
+    let away = 0;
+    for (let m = 0; m <= THREAD_LOOK_M && m < free; m++) {
+      const { x, z, yaw } = WAY[m];
+      if (sweep(x, z, yaw, foot, o.x, o.z, o.yaw, other, THREAD_SIDE_M) > 0) {
+        away = Infinity;
+        continue;
+      }
+      const d = dist2(o.x - x, o.z - z);
+      // those that touch already may still part
+      if (away === Infinity || (d < away && (!patient || m > PART_M))) return Math.max(0, m - 1) + THREAD_CLOSER_M;
+      away = d;
+    }
+    return free;
+  }
+
   private sledBendV(net: RoadNet, v: Vehicle): number {
     const c = v.cur,
       road = net.roads[c.r],
@@ -1154,6 +1331,7 @@ export class Vehicles {
       v.r = type === 2 || type === 4 ? 2.5 : type === 3 ? 1.0 : 1.6;
       v.honkT = 0;
       v.stopT = 0;
+      this.forgetTrail(v);
       v.active = true;
       return true;
     }
@@ -1206,6 +1384,7 @@ export class Vehicles {
     const fx = -Math.sin(v.yaw),
       fz = -Math.cos(v.yaw);
     const half = LEN[v.type] / 2;
+    if (v.type !== 3 && this.backsOff(v, c, dt)) return;
     let free = 40;
     free = freeOnLine(obs, obs.length, v.x, v.z, fx, fz, half, 1.5, free);
     free = freeOnLine(this.others, this.others.length, v.x, v.z, fx, fz, half, 1.8, free);
@@ -1219,9 +1398,12 @@ export class Vehicles {
     );
     free = Math.min(free, herd);
     free = freeAt(c.px, c.pz, v.x, v.z, fx, fz, half, 1.8, free);
-    free = Math.min(free, this.gapAhead(v));
+    const gap = this.gapAhead(v);
+    const threads = this.threads(v, gap, dt);
+    free = Math.min(free, threads ? this.gapOnWay(v) : gap);
     if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && dist2(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
     let want = Math.min(cap, Math.max(0, (free - 2.2) * 0.9));
+    if (threads) want = Math.min(want, THREAD_V);
     if (herd < 40) want = Math.min(want, Math.sqrt(2 * HERD_BRAKE * Math.max(0, herd - 2.2)));
     if (this.warnedAt(v.x, v.z)) want = Math.min(want, WARNED_V);
     if (v.type === 3) want = Math.min(want, this.sledBendV(net, v));
@@ -1248,6 +1430,11 @@ export class Vehicles {
       }
     } else v.stopT = 0;
     v.honkT -= dt;
+    if (v.backed! > 0) {
+      this.followTrail(v, dt);
+      c.bodies.push(v);
+      return;
+    }
     if (v.slot! >= 0 && this.fleet) this.fleet.move(this.fleet.slots[v.slot!], v.v * dt);
     else net.advance(v.cur, v.v * dt, this.turnsOf(v), waysFor(v.type));
     net.sample(v.cur, tmp);
@@ -1273,10 +1460,8 @@ export class Vehicles {
       const dy = angDiff(v.yaw, this.noseAt(v, net) ?? Math.atan2(-mx, -mz)) * Math.min(1, dt * 5);
       v.yaw += v.type === 3 ? clamp(dy, -SLED_YAW * dt, SLED_YAW * dt) : dy;
     }
-    const fy = this.world.heightAt(v.x + fx * half, v.z + fz * half);
-    const by = this.world.heightAt(v.x - fx * half, v.z - fz * half);
-    v.y = (fy + by) / 2;
-    v.pitch = Math.atan2(fy - by, half * 2);
+    if (v.type !== 3) v.trail!.add(v);
+    this.stand(v);
     this.lookAhead(v, net, dt);
     c.bodies.push(v);
   }
@@ -1473,6 +1658,7 @@ export class Vehicles {
   }
 
   private putOn(v: Vehicle, sl: Slot): void {
+    this.forgetTrail(v);
     this.fleet!.place(sl);
     const lane = this.lane(v);
     v.x = sl.x - sl.dz * lane;

@@ -18,6 +18,9 @@ export interface Cursor {
   t: number;
 }
 
+/** How likely a way out of a junction is, by its kind and the cosine of the turn onto it (1 straight on, -1 back). */
+export type Weigh = (kind: RoadKind, turnCos: number) => number;
+
 const CELL = 100;
 
 export function copyCursor(to: Cursor, from: Cursor): void {
@@ -179,9 +182,21 @@ export class RoadNet {
     return (i > 0 && !this.isShut(r, i - 1) ? 1 : 0) + (i < this.roads[r].n - 1 && !this.isShut(r, i) ? 1 : 0);
   }
 
+  /** From the piece i to v of road r onto the piece i2 to j of road r2. */
+  private turnCos(r: number, i: number, v: number, r2: number, i2: number, j: number): number {
+    const p = this.roads[r].pts,
+      q = this.roads[r2].pts;
+    const ax = p[v * 2] - p[i * 2],
+      az = p[v * 2 + 1] - p[i * 2 + 1],
+      bx = q[j * 2] - q[i2 * 2],
+      bz = q[j * 2 + 1] - q[i2 * 2 + 1];
+    const long = Math.sqrt((ax * ax + az * az) * (bx * bx + bz * bz));
+    return long > 0 ? (ax * bx + az * bz) / long : 1;
+  }
+
   private readonly cands: number[] = [];
 
-  advance(c: Cursor, dist: number, rng: Rng, weight?: (k: RoadKind) => number): boolean {
+  advance(c: Cursor, dist: number, rng: Rng, weight?: Weigh): boolean {
     let ok = true;
     let guard = 0;
     c.t += dist;
@@ -203,12 +218,12 @@ export class RoadNet {
           const r2 = ln[k],
             i2 = ln[k + 1];
           const rr = this.roads[r2];
-          const w = weight ? weight(rr.kind) : 1;
-          if (w <= 0) continue;
           for (let d = 1; d >= -1; d -= 2) {
             const j = i2 + d;
             if (j < 0 || j >= rr.n) continue;
             if ((r2 === r && j === i) || this.isShut(r2, Math.min(i2, j))) continue;
+            const w = weight ? weight(rr.kind, this.turnCos(r, i, v, r2, i2, j)) : 1;
+            if (w <= 0) continue;
             const straight = r2 === r ? 2.5 : 1;
             cands.push(r2, i2, d, w * straight);
             total += w * straight;

@@ -1,5 +1,4 @@
-import type { RoadKind } from "../types";
-import { copyCursor, type Cursor, type RoadNet } from "./roads";
+import { copyCursor, type Cursor, type RoadNet, type Weigh } from "./roads";
 import { dist2 } from "../sim/dist";
 import { angDiff, clamp, hash01, Rng } from "./rng";
 
@@ -10,10 +9,10 @@ const PLOW_SLOTS = 2;
 /** No car on its timetable goes faster than this. */
 const FASTEST_V = 20;
 
-type Weigh = (k: RoadKind) => number;
 const junctionWeight: Weigh = (k) => (k === "main" ? 2 : k === "street" ? 0.8 : 1);
-/** A bus or a plough cannot turn round in a narrow street between houses: it takes one only where nothing else goes on. */
-const longWeight: Weigh = (k) => (k === "main" ? 2 : 0.001);
+const HAIRPIN_COS = -0.75;
+/** A bus or a plough takes a narrow street between houses, or a hairpin its tail does not get round, only where nothing else goes on. */
+const longWeight: Weigh = (k, turnCos) => (k === "main" ? 2 : 0.00001) * (turnCos < HAIRPIN_COS ? 0.001 : 1);
 const isLong = (type: number): boolean => type === 2 || type === 4;
 export const waysFor = (type: number): Weigh => (isLong(type) ? longWeight : junctionWeight);
 

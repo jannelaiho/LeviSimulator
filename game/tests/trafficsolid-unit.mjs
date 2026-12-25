@@ -10,6 +10,7 @@ const out = await buildArt({
     export { NpcSystem } from "./src/npc/index.ts";
     export { Fleet, waysFor } from "./src/npc/trafficFleet.ts";
     export { RoadNet } from "./src/npc/roads.ts";
+    export { Rng } from "./src/npc/rng.ts";
     export { Impacts } from "./src/drive/impacts.ts";
     export { forestRegistry } from "./src/world/trees.ts";
     export { liftTowers } from "./src/world/lifts.ts";
@@ -66,6 +67,27 @@ const main = (id, points, kind = "main", width = 7.5) => ({ id, kind, width, poi
     seen > 1000 && off.long === 0 && off.car > 100,
     `buses and ploughs start and stay on the main road, cars do not (${off.long} of ${seen}, cars ${off.car} times)`,
   );
+}
+
+{
+  const [toFork, back, on, street] = [line(0, 0, 0, -100, 5), line(0, -100, 20, 0, 5), line(0, -100, 10, -200, 5), line(0, -100, 60, -150, 5)];
+  const taken = (type, roads) => {
+    const net = new M.RoadNet(roads, ["main", "street"]);
+    const ways = [0, 0, 0];
+    for (let seed = 1; seed <= 400; seed++) {
+      const c = { r: 0, i: 0, dir: 1, t: 0 };
+      net.advance(c, 110, new M.Rng(seed), M.waysFor(type));
+      ways[c.r]++;
+    }
+    return ways;
+  };
+  const fork = [main("in", toFork), main("back", back), main("on", on)];
+  const [bus, plough, car] = [2, 4, 0].map((type) => taken(type, fork));
+  ok(bus[2] === 400 && plough[2] === 400, `buses and ploughs do not take a hairpin at a fork (${bus[1]} and ${plough[1]} of 400)`);
+  ok(car[1] > 50 && car[2] > 50, `cars do (${car[1]} of 400)`);
+  ok(taken(2, fork.slice(0, 2))[1] === 400, "where nothing else goes on, a bus takes the hairpin");
+  const rather = taken(2, [...fork.slice(0, 2), main("side", street, "street", 6)])[1];
+  ok(rather > 390, `and rather than a narrow street (${rather} of 400)`);
 }
 
 const ctx = (more) => ({

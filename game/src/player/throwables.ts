@@ -63,7 +63,7 @@ const FOLLOW_T = 0.5;
 const MAX_AGE = 9;
 const GHOST_KEEP = 25;
 /** Nothing comes to rest on a friend's roof, which drives away: what lands there falls through, and only what comes from the side bounces. */
-const FROM_THE_SIDE_M = 0.45;
+const FROM_THE_SIDE_M = 0.25;
 
 interface Env {
   indoor: boolean;

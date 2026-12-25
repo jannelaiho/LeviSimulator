@@ -246,10 +246,15 @@ driver.tick();
 ok(g.friendCars.length === 1 && Math.abs(g.friendCars[0].y - Y) < 1e-9, "a friend's van stands on its wheels, not on its seat");
 const env = g.outdoorEnv(world, new g.THREE.Group(), () => state);
 const n = new g.THREE.Vector3();
-const bottle = new g.THREE.Vector3(X, Y + 1, Z + 0.7);
+const bottle = new g.THREE.Vector3(X, Y + 1, Z + 0.85);
 ok(env.wall(bottle, 0.1, n, Y + 1)?.car && bottle.z > Z + 0.9, "a thrown bottle bounces off a friend's van");
-const dropped = new g.THREE.Vector3(X, Y + 1.8, Z);
-ok(!env.wall(dropped, 0.1, n, Y + 2.1) && dropped.x === X && dropped.z === Z, "one that lands on its roof does not pop out at the side");
+for (const aside of [0, 0.4, 0.7]) {
+  const dropped = new g.THREE.Vector3(X, Y + 1.8, Z + aside);
+  ok(
+    !env.wall(dropped, 0.1, n, Y + 2.1) && dropped.x === X && dropped.z === Z + aside,
+    `one that lands on its roof ${aside} m from the middle does not pop out at the side`,
+  );
+}
 const hits = [];
 const balls = new g.Balls({
   scene: new g.THREE.Scene(),
@@ -301,9 +306,9 @@ function screenOf(ids, over = {}) {
   return { remotes, camera, screen: new FriendScreen(remotes, camera, clock) };
 }
 
-for (const [what, state, half] of [
-  ["car", { mode: "drive", vehicle: "car" }, 0.9],
-  ["skier", { mode: "ski" }, 0.3],
+for (const [what, state, half, front] of [
+  ["car", { mode: "drive", vehicle: "car" }, 0.9, g.VEHICLE_SPECS.car.len / 2 - 0.2],
+  ["skier", { mode: "ski" }, 0.3, 0.3],
 ]) {
   const wall = 20;
   const gap = Math.min(half, 0.7);
@@ -325,7 +330,7 @@ for (const [what, state, half] of [
   const free = drive({});
   ok(free > wall - gap + 0.1, `a stalled ${what} is guessed on for a moment, here to ${(free - wall).toFixed(1)} m past a wall`);
   const stopped = drive({ collide });
-  ok(stopped <= wall - gap + 0.3 && stopped > wall - 3.2, `and is drawn no further than the wall (${(wall - stopped).toFixed(1)} m before it)`);
+  ok(stopped <= wall - front && stopped > wall - 3.2, `and is drawn no further than the wall (${(wall - stopped).toFixed(1)} m before it)`);
   const scrape = drive({ collide: (p, r) => p.x > wall - 2.8 && r > gap + 0.1 });
   ok(Math.abs(scrape - free) < 0.01, "one that passes close by a wall is not held back");
 }
@@ -391,6 +396,32 @@ for (const [what, state, half] of [
     last = r.held.z;
   });
   ok(most < 0.5 && Math.abs(r.held.z - 5) < 0.02, `one who gets off glides back to their own place (${most.toFixed(2)} m a frame at most)`);
+
+  const place = (at) => {
+    screen.arrive(behind);
+    screen.keep(behind, 4);
+    at();
+    let least = Infinity;
+    const there = [{ id: 2, mode: "walk", x: 900, y: 0, z: 0, flags: g.F.grounded }];
+    screen.hear(there);
+    screen.keep(there, 1, 1 / 60, () => {
+      if (r.held.x > 450) least = Math.min(least, 5 - Math.hypot(r.held.x - 900, r.held.z));
+    });
+    return least;
+  };
+  ok(place(() => {}) > 4.99, "one who is somewhere else at once is drawn right there");
+  ok(
+    place(() => {
+      for (let i = 0; i < 60; i++) {
+        if (i % 6 === 0) screen.hear([{ ...off[0], x: 0 }]);
+        clock.pass(1000 / 60);
+        remotes.update(1 / 60, 1, camera, 12, true);
+      }
+      screen.frame(1 / 60);
+      ok(Math.abs(r.held.z - 5) < 0.01, "after I have been indoors, one who got off meanwhile stands in their own place");
+    }) > 4.99,
+    "and wherever they go next",
+  );
 
   const avatar = new g.Avatar({ lifts: f.lifts });
   avatar.chairSide = 0.3;
@@ -521,11 +552,13 @@ for (const [what, state, half] of [
   );
   ok(chairs(fourth.drawn) === 2, "nor a fourth into a cabin for three");
   const passing = new g.SharedLift();
+  let down = 0;
   for (let i = 0; i < 60; i++) {
     passing.begin(DT);
     passing.place(1, "chair", { x: 0, y: 5, z: 0, yaw: 0 }, DT, level);
-    ok(i < 59 || passing.place(2, "chair", { x: 2, y: 5, z: 0, yaw: Math.PI }, DT, level).x === 2, "riders going the other way keep their own chair");
+    down = passing.place(2, "chair", { x: 2, y: 5, z: 0, yaw: Math.PI }, DT, level).x;
   }
+  ok(down === 2, "riders going the other way keep their own chair");
   const far = ride(1, [[2, 9]], "chair", 2);
   ok(chairs(far.drawn) === 2 && far.drawn.get(2).z === -9, "somebody further up the line keeps their own chair");
   const alone = ride(1, [], "chair", 2);

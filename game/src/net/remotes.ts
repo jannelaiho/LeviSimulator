@@ -118,6 +118,9 @@ const GUESS_BODY_R = 0.3;
 /** a car that scrapes along a wall is not stopped by it */
 const GUESS_SCRAPE_M = 0.15;
 const OFF_LIFT_EASE = 4;
+const OFF_LIFT_JUMP_M = 15;
+const bumps = (world: World, r: number, x: number, y: number, z: number): boolean => world.collide(CLEAR.set(x, y, z), r, y);
+const onOwnFeet = (mode: string): boolean => mode === "walk" || mode === "ski" || mode === "crashed";
 const GUESS_STEP_M = 0.4;
 const CLIMB_RATE = 40;
 const CLEAR = new THREE.Vector3();
@@ -697,12 +700,18 @@ export class RemotePlayer {
     if (!from || s.mode === "lift") return;
     const dx = s.x - from.x;
     const dz = s.z - from.z;
-    const r = s.mode === "drive" ? VEHICLE_SPECS[VEHICLES[s.veh - 1] ?? "car"].wid / 2 - GUESS_SCRAPE_M : GUESS_BODY_R;
-    if (world.collide(CLEAR.set(from.x, from.y, from.z), r, from.y)) return;
-    const n = Math.ceil(Math.hypot(dx, dz) / GUESS_STEP_M);
+    const d = Math.hypot(dx, dz);
+    if (d < 1e-3) return;
+    const spec = s.mode === "drive" ? VEHICLE_SPECS[VEHICLES[s.veh - 1] ?? "car"] : null;
+    const r = spec ? spec.wid / 2 - GUESS_SCRAPE_M : GUESS_BODY_R;
+    const nose = spec ? Math.max(0, spec.len - spec.wid) / 2 / d : 0;
+    if (bumps(world, r, from.x, from.y, from.z)) return;
+    const ahead = nose > 0 && !bumps(world, r, from.x + dx * nose, from.y, from.z + dz * nose);
+    const n = Math.ceil(d / GUESS_STEP_M);
     for (let i = 1; i <= n; i++) {
-      const y = from.y + ((s.y - from.y) * i) / n;
-      if (!world.collide(CLEAR.set(from.x + (dx * i) / n, y, from.z + (dz * i) / n), r, y)) continue;
+      const f = i / n;
+      const y = from.y + (s.y - from.y) * f;
+      if (!bumps(world, r, from.x + dx * f, y, from.z + dz * f) && !(ahead && bumps(world, r, from.x + dx * (f + nose), y, from.z + dz * (f + nose)))) continue;
       const k = (i - 1) / n;
       s.x = from.x + dx * k;
       s.y = from.y + (s.y - from.y) * k;
@@ -827,6 +836,7 @@ export class RemotePlayer {
     return ON_THE_WAY;
   }
 
+  private readonly liftedAt = new THREE.Vector3();
   /** from their own place on the lift to where they were drawn on it, let go of gently once they are off */
   private readonly offLift = new THREE.Vector3();
 
@@ -834,7 +844,10 @@ export class RemotePlayer {
     const { s, world } = fr;
     fr.chairSide = 0;
     const off = this.offLift;
+    const moved = Math.hypot(s.x - this.liftedAt.x, s.z - this.liftedAt.z);
+    this.liftedAt.set(s.x, 0, s.z);
     if (s.mode !== "lift") {
+      if (moved > OFF_LIFT_JUMP_M || !onOwnFeet(s.mode)) off.set(0, 0, 0);
       if (off.lengthSq() < 1e-4) return;
       off.multiplyScalar(Math.exp(-OFF_LIFT_EASE * fr.dt));
       Object.assign(ON_THE_LIFT, s);
@@ -1523,6 +1536,7 @@ export class RemotePlayer {
     this.group.visible = !hidden;
     if (!s || s.mode === "inside" || s.interior || (hidden && !this.keepPosed)) {
       this.sitting.reset();
+      this.offLift.set(0, 0, 0);
       this.cabT = 0;
       return;
     }

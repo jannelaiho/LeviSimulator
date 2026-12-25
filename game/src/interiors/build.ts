@@ -371,8 +371,8 @@ const PROPS: Record<string, PropFn> = {
     b.cyl(0, 0.36, -0.22, 0.34, 0.45, red, 16, "solid", 1, Math.PI / 2);
     b.cyl(0, 0.36, -0.24, 0.31, 0.02, "#f2f2f2", 16, "solid", 1, Math.PI / 2);
     for (const sx of [-0.2, 0.2]) b.cyl(sx, 0.69, 0.14, 0.13, 0.17, red, 12, "solid", 1, 0.25);
-    b.cyl(-0.21, 0.06, 0.45, 0.015, 0.52, chrome, 5);
-    b.cyl(-0.21, 0.56, 0.45, 0.17, 0.13, "#e8e8e8", 12);
+    b.cyl(-0.21, 0.06, 0.42, 0.015, 0.61, chrome, 5);
+    b.cyl(-0.21, 0.66, 0.42, 0.17, 0.1, "#e8e8e8", 12);
     b.cyl(0.52, 0.1, 0.62, 0.2, 0.55, red, 14);
     for (const [cx, cz, ch, tip] of [
       [0.56, 0.36, 0.89, 0.12],
@@ -383,7 +383,7 @@ const PROPS: Record<string, PropFn> = {
       b.cyl(cx, 0.06, cz, 0.015, ch, chrome, 5);
       b.cyl(cx, ch + 0.06, cz, tip ? 0.24 : 0.18, 0.012, brass, 14, "solid", 0.2, tip);
     }
-    b.cyl(0, 0.06, 0.88, 0.17, 0.44, "#1a1a1a", 10);
+    b.cyl(0, 0.06, 0.88, 0.17, 0.47, "#1a1a1a", 10);
     b.pop();
   },
   keyboard(c, p) {

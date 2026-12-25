@@ -1,17 +1,19 @@
 import { installBody } from "./helpers/body.mjs";
 import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
+import { ClipMeter, Solid } from "./helpers/clip.mjs";
 
 installBrowserStubs();
 const out = await buildArt({
   define: { "import.meta.env": '{"DEV":false}' },
   contents: `
-export { installBody } from "./src/npc/body/mesh.ts";
+export { installBody, bodyData, TEXELS } from "./src/npc/body/mesh.ts";
+export { SAT_ON_HEM, SEAT_DEPTH } from "./src/npc/body/shader.ts";
 export * from "./src/interiors/band.ts";
 export { buildInterior } from "./src/interiors/build.ts";
 export { makeLayout } from "./src/interiors/layout.ts";
 export { InteriorLife } from "./src/interiors/life.ts";
-export { NUMERIC_POSE_KEYS, HELD_MIC, HELD_STICKS } from "./src/npc/rig.ts";
+export { CharacterBatch, NUMERIC_POSE_KEYS, HELD_MIC, HELD_STICKS } from "./src/npc/rig.ts";
 export { LOADS } from "./src/npc/loads.ts";
 export * as K from "./src/npc/skeleton.ts";
 export * as THREE from "three";`,
@@ -181,6 +183,46 @@ for (const [id, name, kind] of [
     const ahead = (v.x - spot.x) * toDecks.x + (v.z - spot.z) * toDecks.z;
     ok(Math.abs(ahead - spot.deck.ahead) < 0.1, `${name}: the records are drawn where the DJ reaches for them (${cm(ahead)} cm ahead)`);
   }
+}
+
+const TOUCH_M = 0.03;
+const THRONE_R = 0.2;
+const meter = new ClipMeter({ ...THREE, ...M });
+for (const [id, name, kind, ...gear] of [
+  ["v40", "Hullu Porsas Areena", "club", "drumKit", "keyboard"],
+  ["v3", "Hullu Porsas", "club", "retroDj"],
+  ["v18", "Taiga", "club", "scaffold"],
+  ["v34", "Hissi", "club", "gondola"],
+  ["v22", "Tuikku", "restaurant", "djBooth"],
+]) {
+  const room = M.makeLayout({ id, kind, name, area: 0 });
+  const things = gear.map((t) => {
+    const { root } = M.buildInterior({ ...room, rooms: [], platforms: [], solids: [], props: [room.props.find((p) => p.t === t)] });
+    root.updateMatrixWorld(true);
+    return new Solid(THREE, root);
+  });
+  const crew = new M.InteriorLife();
+  crew.batch.liteR2 = 0;
+  crew.setLayout(room);
+  crew.setHour(23);
+  crew.active = crew.npcs.filter((n) => ["dj", "drums", "keys"].includes(n.spot.act));
+  ok(crew.active.length === gear.length, `${name}: everybody is at their gear`);
+  const deepest = new Map();
+  for (const playing of [true, false]) {
+    crew.bandPlaying = playing;
+    for (let f = 0; f < 40; f++) {
+      const t = 40 + f * 0.37;
+      crew.update(t, 0, t * STEPS_S, (f % 3) / 2);
+      for (const [i, n] of crew.active.entries())
+        for (const { part, at } of meter.limbs(crew.batch.body.array, i, 3)) {
+          if (n.spot.act === "drums" && part === "thigh" && Math.hypot(at.x - n.dx, at.z - n.dz) < THRONE_R) continue;
+          const deep = Math.max(...things.map((thing) => thing.depth(at)));
+          const what = `${n.spot.role}'s ${part}`;
+          if (deep > (deepest.get(what) ?? TOUCH_M)) deepest.set(what, deep);
+        }
+    }
+  }
+  for (const [what, deep] of deepest) ok(false, `${name}: the ${what} is ${cm(deep)} cm inside the gear`);
 }
 
 console.log(bad ? `band: ${bad} FAILED` : "band: ok");

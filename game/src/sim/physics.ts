@@ -604,6 +604,9 @@ export function isSurfaceLift(type: string): boolean {
   return type === "t-bar" || type === "platter" || type === "drag_lift" || type === "magic_carpet";
 }
 
+/** How high a rider sits in a chair or cabin under the rope. */
+export const seatUnderRope = (ropeY: number, ground: number): number => Math.max(ground + 0.5, ropeY - 2.5);
+
 export function stepLift(s: SimState, w: SimWorld, dt: number): void {
   const p = s.player;
   const path = p.liftId ? w.liftPath(p.liftId) : null;
@@ -672,7 +675,7 @@ export function stepLift(s: SimState, w: SimWorld, dt: number): void {
   p.z = a.z + (b.z - a.z) * f;
   const ground = w.heightAt(p.x, p.z);
   if (isSurfaceLift(path.type)) p.y = ground;
-  else p.y = Math.max(ground + 0.5, a.y + (b.y - a.y) * f - 2.5);
+  else p.y = seatUnderRope(a.y + (b.y - a.y) * f, ground);
   p.yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z));
   p.speed = spd;
   p.vx = p.vy = p.vz = 0;

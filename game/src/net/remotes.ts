@@ -1592,7 +1592,7 @@ export class RemotePlayers {
   readonly map = new Map<number, RemotePlayer>();
   readonly list: RemotePlayer[] = [];
   readonly seats = new SeatRuns();
-  private readonly lift = new SharedLift();
+  readonly lift = new SharedLift();
   /** puts my own ride on the lift before the friends' */
   placeMe: ((lift: SharedLift, selfId: number, dt: number) => void) | null = null;
   private batch = new CharacterBatch(ROOM_CAP + 4, "remote-players");

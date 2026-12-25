@@ -15,10 +15,8 @@ const PART_M = 8;
 /** from one chair, cabin or towed rider to the next on the line */
 const GAPS: Record<LiftKind, number> = { chair: 3.5, cabin: 3.5, tow: 2 };
 const LINE_M = 1.2;
-const CLIMB_OVER_M = 1;
-const TELEPORT_M = 20;
-/** the lowest a chair hangs over the snow, as in `stepLift` */
-const LEAST_UP_M = 0.5;
+/** a place further along the line holds until it is this much too close, or a chair would swing between two of them */
+const HOLDS = 0.9;
 const JUMP_M = 0.5;
 const SHIFT_EASE = 4;
 const CATCH_UP_EASE = 1.5;
@@ -39,15 +37,12 @@ class LiftRider implements LiftPlace {
   bench = 0;
   /** ahead of or behind the one at the same place on the line */
   ahead = 0;
+  /** how many times they were moved on to clear the others */
+  moves = 0;
   /** the rider's own place, wherever they are drawn */
   ownX = 0;
   ownY = 0;
   ownZ = 0;
-  /** how steeply the line rises here, told by the rider's own way up it */
-  climb = 0;
-  fromX = NaN;
-  fromY = 0;
-  fromZ = 0;
   seen = false;
   /** from where the rider is to where they are drawn */
   dx = 0;
@@ -79,6 +74,9 @@ export class SharedLift {
   private readonly riders: LiftRider[] = [];
   private placed = 0;
 
+  /** `seatAt`: how high a chair or cabin hangs at a place on the line, or null off every line */
+  constructor(public seatAt: ((x: number, z: number) => number | null) | null = null) {}
+
   /** Starts a frame: the seats on each bench go by id, so that everybody sees the same order. */
   begin(dt: number): void {
     const { riders } = this;
@@ -108,7 +106,9 @@ export class SharedLift {
     r.y = at.y;
     r.z = at.z;
     r.yaw = at.yaw;
-    this.follow(r, at);
+    r.ownX = at.x;
+    r.ownY = at.y;
+    r.ownZ = at.z;
     if (kind === "tow") r.host = r.id;
     if (kind === "tow" || !this.sitDown(r)) this.lineUp(r, heightAt);
     const dx = r.x - at.x;
@@ -142,18 +142,6 @@ export class SharedLift {
     return r;
   }
 
-  private follow(r: LiftRider, at: Readonly<LiftPlace>): void {
-    r.ownX = at.x;
-    r.ownY = at.y;
-    r.ownZ = at.z;
-    const run = Math.hypot(at.x - r.fromX, at.z - r.fromZ);
-    if (run < CLIMB_OVER_M) return;
-    if (run < TELEPORT_M) r.climb += ((at.y - r.fromY) / run - r.climb) * 0.5;
-    r.fromX = at.x;
-    r.fromY = at.y;
-    r.fromZ = at.z;
-  }
-
   /** Whether there is a friend's chair to sit in. Those who share a chair already move to another only if all of them fit. */
   private sitDown(r: LiftRider): boolean {
     const party = r.host === r.id ? r.aboard : 1;
@@ -179,7 +167,7 @@ export class SharedLift {
     }
     if (r.host !== host.id) host.aboard++;
     r.host = host.id;
-    r.ahead = 0;
+    r.ahead = r.moves = 0;
     const side = r.bench - host.bench;
     r.yaw = host.yaw;
     r.x = host.x + Math.cos(host.yaw) * side;
@@ -192,7 +180,7 @@ export class SharedLift {
     const gap = GAPS[r.kind];
     const fx = -Math.sin(r.yaw);
     const fz = -Math.cos(r.yaw);
-    let moved = false;
+    let moves = 0;
     for (let round = 0; round < this.placed; round++) {
       let clear = true;
       for (let i = 0; i < this.placed - 1; i++) {
@@ -201,21 +189,18 @@ export class SharedLift {
         const dx = r.x - o.x;
         const dz = r.z - o.z;
         const along = dx * fx + dz * fz;
-        if (Math.abs(along) > gap - 0.01 || Math.abs(dx * fz - dz * fx) > LINE_M) continue;
+        if (Math.abs(along) > (moves && moves === r.moves ? gap * HOLDS : gap - 0.01) || Math.abs(dx * fz - dz * fx) > LINE_M) continue;
         r.ahead ||= along < (r.kind === "tow" ? 0 : 0.01) ? -1 : 1;
         const by = r.ahead * gap - along;
         r.x += fx * by;
         r.z += fz * by;
-        moved = true;
+        moves++;
         clear = false;
       }
       if (clear) break;
     }
-    if (!moved) r.ahead = 0;
-    else if (r.kind === "tow") r.y = heightAt(r.x, r.z);
-    else {
-      const on = (r.x - r.ownX) * fx + (r.z - r.ownZ) * fz;
-      r.y = Math.max(heightAt(r.x, r.z) + LEAST_UP_M, r.y + on * r.climb);
-    }
+    r.moves = moves;
+    if (!moves) r.ahead = 0;
+    else r.y = r.kind === "tow" ? heightAt(r.x, r.z) : (this.seatAt?.(r.x, r.z) ?? r.y);
   }
 }

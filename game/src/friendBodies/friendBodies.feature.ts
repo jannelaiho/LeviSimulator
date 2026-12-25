@@ -5,8 +5,10 @@ import { bathingOnWire, F, xcFromWire } from "../net/protocol";
 import type { RemotePlayer } from "../net/remotes";
 import type { SimState, Vec3 } from "../sim";
 import { aboveVehicle, climbBusy } from "../sim/climb";
+import { isSurfaceLift } from "../sim/physics";
 import { pushOffVehicle, VEHICLE_PAD_M } from "../sim/vehicleBase";
 import { sledSim } from "../sledhill/simHook";
+import { seatOnLine } from "./rope";
 import {
   BODY_GAP_M,
   CAR_LETS_THROUGH_S,
@@ -127,6 +129,11 @@ export default defineFeature("friendBodies", {
       through.step(touching, wants ? n : 0, s.interior ?? s.player, t.dt, atCar ? CAR_LETS_THROUGH_S : LET_THROUGH_S);
     });
     const types = new Map(ctx.world.features.lifts.map((l) => [l.id, l.type]));
+    const ropes = ctx.world.features.lifts
+      .filter((l) => !isSurfaceLift(l.type))
+      .map((l) => ctx.simWorld.liftPath(l.id))
+      .filter((path) => path !== null);
+    net.remotes.lift.seatAt = (x, z) => seatOnLine(ropes, x, z, ctx.world.heightAt);
     net.remotes.placeMe = (lift, id, dt) => {
       const { avatar } = ctx;
       const p = ctx.state().player;
@@ -143,6 +150,7 @@ export default defineFeature("friendBodies", {
     };
     ctx.onDispose(() => {
       net.remotes.placeMe = null;
+      net.remotes.lift.seatAt = null;
       friendCars.length = 0;
     });
   },

@@ -36,7 +36,7 @@ const STEP_OFF_V = 1.2;
 const HURRY_V = 1.5;
 const HERDER_V = 3;
 const GIVE_V = 2;
-const BLOCK_HELD_S = 3;
+const HELD_S = 3;
 const HURRY_ACCEL = 9;
 const CALM_ACCEL = 0.9;
 const HURRY_TURN = 7;
@@ -611,7 +611,7 @@ export class Reindeer {
     }
     if (d.v > 0.01) this.vehicles?.keepOut(d, 0.45 * d.scale);
     if (d.asideT! > 0) d.asideStuck = (d.x - x0) * d.asideX! + (d.z - z0) * d.asideZ! < 0.2 * d.v * dt ? d.asideStuck! + dt : 0;
-    if (d.blocker && d.walking) this.giveUpBlock(d, dist2(d.x - x0, d.z - z0) < 0.2 * d.v * dt, dt);
+    if (d.walking) this.turnBack(d, dist2(d.x - x0, d.z - z0) < 0.2 * d.v * dt, dt);
     d.y = this.world.heightAt(d.x, d.z);
     d.phase += strideRad(d.v / d.scale) * dt;
     d.graze += ((d.walking || d.rest > 0 ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);
@@ -634,14 +634,17 @@ export class Reindeer {
     d.face = Math.atan2(-d.asideX!, -d.asideZ!);
   }
 
-  private giveUpBlock(d: Deer, held: boolean, dt: number): void {
+  private turnBack(d: Deer, held: boolean, dt: number): void {
     d.heldT = held ? (d.heldT ?? 0) + dt : 0;
-    if (d.heldT < BLOCK_HELD_S) return;
+    if (d.heldT < HELD_S) return;
     d.heldT = 0;
-    d.blocker = false;
-    this.herdX[d.herd] = d.x + Math.sin(d.yaw) * 20;
-    this.herdZ[d.herd] = d.z + Math.cos(d.yaw) * 20;
-    d.t = 0;
+    if (d.blocker) {
+      d.blocker = false;
+      this.herdX[d.herd] = d.x + Math.sin(d.yaw) * 20;
+      this.herdZ[d.herd] = d.z + Math.cos(d.yaw) * 20;
+    }
+    d.face = d.yaw + Math.PI + this.rng.range(-0.8, 0.8);
+    d.t = 4;
   }
 
   private steer(d: Deer, dt: number): void {

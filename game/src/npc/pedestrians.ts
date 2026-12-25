@@ -1895,7 +1895,11 @@ export class Pedestrians {
     POS.set(p.x, 0, p.z);
     if (!collideThin(POS, 0.2)) return;
     const out = Math.min(1, 0.12 / (dist2(POS.x - p.x, POS.z - p.z) || 1));
-    this.nudge(p, (POS.x - p.x) * out, (POS.z - p.z) * out);
+    const mx = (POS.x - p.x) * out,
+      mz = (POS.z - p.z) * out;
+    // slides round: pushed straight back, somebody who walks at a post would stay there
+    const side = mz * Math.sin(p.yaw) - mx * Math.cos(p.yaw) >= 0 ? 0.8 : -0.8;
+    this.nudge(p, mx - mz * side, mz + mx * side);
   }
 
   private nudge(p: Ped, mx: number, mz: number): void {

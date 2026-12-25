@@ -196,18 +196,38 @@ for (const kind of ["car", "van", "snowmobile", "snowcat"]) {
 }
 
 {
-  // trees push the taxi back outside its own step: it must still notice that it is held
-  const s = g.newState();
-  const d = g.driveOf(s);
-  d.seeded = true;
-  Object.assign(s.player, { x: 0, z: 0, mode: "walk" });
-  d.taxi = { phase: "coming", x: 0, z: 28, yaw: 0, speed: 8, t: 0, dest: { name: "Here", x: 0, z: 0 }, fee: 0 };
-  let t = 0;
-  for (; t < 60 && d.taxi.phase === "coming"; t += 1 / 30) {
-    g.tickDrive(s, { forward: 0, right: 0 }, { ...sim, collide: () => false, heightAt: () => 0 }, 1 / 30);
-    if (d.taxi.z < 20) d.taxi.z = 20;
+  // trees push once a frame, after one or more steps: a held taxi and a leaving police car must notice at any frame rate
+  const open = { ...sim, collide: () => false, heightAt: () => 0 };
+  const held = (steps, set, done) => {
+    const s = g.newState();
+    const d = g.driveOf(s);
+    d.seeded = true;
+    Object.assign(s.player, { x: 0, z: 0, mode: "walk" });
+    set(d);
+    let t = 0;
+    for (; t < 60 && !done(d); ) {
+      for (let i = 0; i < steps; i++, t += 1 / 60) g.tickDrive(s, { forward: 0, right: 0 }, open, 1 / 60);
+      const c = d.taxi ?? d.police;
+      if (c && c.z < 20) c.z = 20;
+    }
+    return t;
+  };
+  for (const steps of [1, 2, 3]) {
+    const taxi = held(
+      steps,
+      (d) => (d.taxi = { phase: "coming", x: 0, z: 28, yaw: 0, speed: 8, t: 0, dest: { name: "Here", x: 0, z: 0 }, fee: 0 }),
+      (d) => d.taxi.phase === "waiting",
+    );
+    const police = held(
+      steps,
+      (d) => (d.police = { phase: "leave", x: 40, z: 28, yaw: 0, speed: 8, t: 0 }),
+      (d) => d.police.revT > 0,
+    );
+    check(
+      taxi < 6 && police < 8,
+      `held by trees at ${60 / steps} frames a second, a taxi stops (${taxi.toFixed(1)} s) and a police car backs out (${police.toFixed(1)} s)`,
+    );
   }
-  check(t < 6, `a taxi held by trees near its passenger stops there (after ${t.toFixed(1)} s)`);
 }
 
 {

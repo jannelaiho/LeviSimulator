@@ -1433,6 +1433,19 @@ function maybeSpawnPolice(s: SimState, v: VehicleState, dt: number): void {
   toast(s, "POLIISI! Pull over: stop the vehicle (S).", intox > 15 ? "bad" : "info");
 }
 
+const LOOK_BACK_S = 0.5;
+/** Slower than `least` m/s over the last half second. Trees push once a frame, after any number of steps, so one step alone does not show it. */
+function heldBack(c: { x: number; z: number; back?: { x: number; z: number; t: number; slow: boolean } }, least: number, dt: number): boolean {
+  const b = (c.back ??= { x: c.x, z: c.z, t: 0, slow: false });
+  b.t += dt;
+  if (b.t < LOOK_BACK_S) return b.slow;
+  b.slow = Math.hypot(c.x - b.x, c.z - b.z) < least * b.t;
+  b.x = c.x;
+  b.z = c.z;
+  b.t = 0;
+  return b.slow;
+}
+
 function stepPoliceLeave(s: SimState, w: SimWorld, dt: number): void {
   const d = driveOf(s);
   const c = d.police!;
@@ -1475,12 +1488,11 @@ function stepPoliceLeave(s: SimState, w: SimWorld, dt: number): void {
     const ox = c.x,
       oz = c.z;
     movePolice(s, c, w, ty, dt);
-    const slow = Math.hypot(c.x - ox, c.z - oz) < 0.4 * dt || Math.hypot(ox - (c.wasX ?? Infinity), oz - (c.wasZ ?? 0)) < 0.4 * dt;
-    c.wasX = ox;
-    c.wasZ = oz;
+    const slow = heldBack(c, Math.max(0.4, c.speed * 0.4), dt) || Math.hypot(c.x - ox, c.z - oz) < 0.4 * dt;
     c.stuckT = slow ? (c.stuckT ?? 0) + dt : 0;
     if (c.stuckT > 1.5) {
       c.stuckT = 0;
+      c.back = undefined;
       c.revT = 2.2;
     }
     ty = NaN;
@@ -2068,11 +2080,9 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
       da = Math.atan2(Math.sin(da), Math.cos(da));
       t.yaw += da * Math.min(1, 3 * dt);
       // from step to step, as trees push it back outside the simulation
-      const pushedBack = t.speed > 1 && Math.hypot(t.x - (t.wasX ?? Infinity), t.z - (t.wasZ ?? 0)) < t.speed * dt * 0.4;
-      t.wasX = t.x;
-      t.wasZ = t.z;
-      const held = !taxiSlides(d, t, w, dt) || pushedBack;
-      t.stuck = held ? (t.stuck ?? 0) + dt : 0;
+      const held = !taxiSlides(d, t, w, dt);
+      const pushedBack = heldBack(t, t.speed > 1 ? t.speed * 0.4 : 0, dt);
+      t.stuck = held || pushedBack ? (t.stuck ?? 0) + dt : 0;
       if (t.stuck > TAXI_STUCK_S && dist < TAXI_NEAR_M) t.stop = true;
       else if (t.stuck > TAXI_LOST_S || t.t > 60) {
         [t.x, t.z] = freeSpot(w, p.x, p.z, 2.6, 4, 40) ?? [p.x + 5, p.z];

@@ -694,6 +694,35 @@ for (const [what, state, half, front] of [
       ok(least > gap * 0.8, `when my game slips ${lag} m along the line and back, no other ${kind} goes through mine (${least.toFixed(1)} m)`);
     }
 
+  for (const [kind, n] of [
+    ["chair", 5],
+    ["cabin", 4],
+  ])
+    for (const slip of [4.5, -4.5]) {
+      const lift = new g.SharedLift();
+      let seats = Infinity;
+      let gap = Infinity;
+      for (let t = 0; t < 10; t += DT) {
+        lift.begin(DT);
+        const all = [];
+        for (let id = 1; id <= n; id++) {
+          const r = lift.place(id, kind, { x: 0, y: 0, z: (id === 1 && t > 5 ? slip : 0) - 0.02 * id, yaw: 0 }, DT, level);
+          all.push({ x: r.x, z: r.z, chair: r.hasChair });
+        }
+        if (t < 4) continue;
+        for (const a of all)
+          for (const b of all) {
+            if (a === b) continue;
+            seats = Math.min(seats, Math.hypot(a.x - b.x, a.z - b.z));
+            if (a.chair && b.chair) gap = Math.min(gap, Math.abs(a.z - b.z));
+          }
+      }
+      ok(
+        seats > 0.6 && gap > 3.1,
+        `when my game jumps ${slip} m at once, everybody keeps their seat in the ${kind}s (${seats.toFixed(2)} m, ${gap.toFixed(1)} m)`,
+      );
+    }
+
   const { seatAt } = meet({}).remotes.lift;
   for (const { id, name, type } of f.lifts.filter((l) => !g.isSurfaceLift(l.type))) {
     const kind = type === "gondola" ? "cabin" : "chair";

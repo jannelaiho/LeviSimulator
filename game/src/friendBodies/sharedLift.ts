@@ -102,6 +102,7 @@ export class SharedLift {
   /** Each rider once a frame, me first. The answer holds where to draw them. */
   place(id: number, kind: LiftKind, at: Readonly<LiftPlace>, dt: number, heightAt: (x: number, z: number) => number): LiftRider {
     const r = this.take(id);
+    const { host, ahead, moves } = r;
     if (r.kind !== kind) r.host = -1;
     r.kind = kind;
     r.x = at.x;
@@ -116,7 +117,9 @@ export class SharedLift {
     const dx = r.x - at.x;
     const dy = r.y - at.y;
     const dz = r.z - at.z;
-    if (Math.hypot(dx - r.dx, dy - r.dy, dz - r.dz) > JUMP_M) {
+    // a rider's own place jumps when a game stutters: whoever keeps their seat does not follow it
+    const reseated = r.host !== host || r.ahead !== ahead || r.moves !== moves;
+    if (reseated && Math.hypot(dx - r.dx, dy - r.dy, dz - r.dz) > JUMP_M) {
       r.restX += r.dx - dx;
       r.restY += r.dy - dy;
       r.restZ += r.dz - dz;

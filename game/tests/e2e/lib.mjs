@@ -257,12 +257,17 @@ async function untilStanding(page, fn, arg, timeout) {
   if (seen && !seen.fault) return seen.value;
   throw new Error(`until: no answer on a seeded page, whose frames only untilSeeded runs${seen ? ` (${seen.fault.message})` : ""}`);
 }
+async function refuseStill(page, what) {
+  if (await page.evaluate(() => window.__seed?.standsStill()))
+    throw new Error(`${what}: this seeded page stands still, so no sim time passes: run frames with __seed.run(frames) or __seed.during(promise) in the page`);
+}
 /** Waits for `seconds` of sim time, not wall time, so a busy machine waits longer. Throws when the sim stalls. */
 export async function simWait(page, seconds) {
   const [t0, target] = await page.evaluate(
     (s) => [window.__levi.simClock.ticks, window.__levi.simClock.ticks + Math.ceil(s / window.__levi.simClock.dt - 1e-9)],
     seconds,
   );
+  await refuseStill(page, "simWait");
   if (!(await until(page, (t) => window.__levi.simClock.ticks >= t, target, 5000 + seconds * 2000))) throw new Error(await stalled(page, t0, seconds));
   return true;
 }
@@ -273,6 +278,7 @@ const stalled = async (page, t0, seconds) => {
 /** until() with its limit in sim time; the wall-clock limit is only a backstop and throws. */
 export const untilSim = async (page, fn, arg, seconds) => {
   const t0 = await page.evaluate(() => window.__levi.simClock.ticks);
+  await refuseStill(page, "untilSim");
   // Put together here, not in the page: the page's content security policy allows no eval.
   const poll = new Function(`return ({ arg, t0, n }) => {
       let v;

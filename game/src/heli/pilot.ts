@@ -56,6 +56,8 @@ export interface Stick {
 export interface Probes {
   heightAt(x: number, z: number): number;
   blocked(x: number, y: number, z: number): boolean;
+  /** moves a circle at height y out of house walls */
+  offWalls?(at: { x: number; z: number }, y: number, r: number): boolean;
   edge: number;
 }
 
@@ -69,6 +71,52 @@ const ease = (k: number, dt: number): number => 1 - Math.exp(-k * dt);
 
 /** forward speed along the heading (negative when backing), metres per second */
 export const forwardSpeed = (f: Flight): number => -Math.sin(f.yaw) * f.vx - Math.cos(f.yaw) * f.vz;
+
+export const ROTOR_R = 5.2;
+const RIM = 1.3;
+/** Circles round the rotor's rim, and one for the tail rotor: metres right of the mast, behind it, up, and radius. */
+const SPINNING: readonly (readonly [number, number, number, number])[] = [
+  ...Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * Math.PI * 2;
+    return [Math.cos(a) * (ROTOR_R - RIM), Math.sin(a) * (ROTOR_R - RIM), 3.3, RIM] as const;
+  }),
+  [0, 6.2, 1.9, 0.9],
+];
+const WALL_SLIDE = 3;
+const clearAt = { x: 0, z: 0 };
+
+/** Eases the helicopter sideways until its rotors are clear of the houses beside it. */
+function rotorsOffWalls(f: Flight, y: number, p: Probes, dt: number): void {
+  if (!p.offWalls) return;
+  const s = Math.sin(f.yaw),
+    c = Math.cos(f.yaw);
+  let x0 = 0,
+    x1 = 0,
+    z0 = 0,
+    z1 = 0;
+  for (const [right, back, up, r] of SPINNING) {
+    const x = f.x + c * right + s * back,
+      z = f.z - s * right + c * back;
+    clearAt.x = x;
+    clearAt.z = z;
+    if (!p.offWalls(clearAt, y + up, r)) continue;
+    x0 = Math.min(x0, clearAt.x - x);
+    x1 = Math.max(x1, clearAt.x - x);
+    z0 = Math.min(z0, clearAt.z - z);
+    z1 = Math.max(z1, clearAt.z - z);
+  }
+  const dx = x0 + x1,
+    dz = z0 + z1,
+    far = Math.hypot(dx, dz);
+  if (far < 1e-4) return;
+  const k = Math.min(1, ((Math.hypot(f.vx, f.vz) + WALL_SLIDE) * dt) / far);
+  f.x += dx * k;
+  f.z += dz * k;
+  const into = (f.vx * dx + f.vz * dz) / far;
+  if (into >= 0) return;
+  f.vx -= (dx / far) * into;
+  f.vz -= (dz / far) * into;
+}
 
 export function stepFlight(f: Flight, stick: Stick, p: Probes, dt: number, engine = true): StepResult {
   f.rpm = engine ? Math.min(1, f.rpm + dt / SPOOL_S) : Math.max(0, f.rpm - dt / SPOOL_DOWN_S);
@@ -124,6 +172,7 @@ export function stepFlight(f: Flight, stick: Stick, p: Probes, dt: number, engin
     ny = Math.max(f.y, top);
     f.vy = Math.min(f.vy, 0);
   }
+  rotorsOffWalls(f, ny, p, dt);
   if (p.blocked(f.x, ny, f.z)) {
     const nx = f.x;
     const nz = f.z;

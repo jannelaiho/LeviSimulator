@@ -34,6 +34,28 @@ const STILL = { fwd: 0, turn: 0, lift: 0 };
 const UP = { fwd: 0, turn: 0, lift: 1 };
 
 {
+  // a house wall along x = 10, with the house on its far side
+  const beside = {
+    ...flat(),
+    offWalls: (at, y, r) => {
+      if (y > 112 || at.x + r <= 10) return false;
+      at.x = 10 - r;
+      return true;
+    },
+  };
+  const f = Object.assign(m.newFlight(0, 104, 0, 0), { rpm: 1, landed: false });
+  let most = 0;
+  for (let t = 0; t < 8; t += DT) {
+    m.stepFlight(f, { fwd: 0.4, turn: t < 2 ? 1 : 0, lift: 0 }, beside, DT);
+    most = Math.max(most, f.x);
+  }
+  check(most > 3 && most + m.ROTOR_R < 10.7, `flown at a house, the rotor stays out of its wall (${(most + m.ROTOR_R - 10).toFixed(2)} m in)`);
+  const g = Object.assign(m.newFlight(8, 104, 0, 0), { rpm: 1, landed: false });
+  fly(g, STILL, beside, 2);
+  check(g.x < 5 && g.x > 4, "hovering with the rotor in a wall, it slides clear");
+}
+
+{
   const f = m.newFlight(0, 100, 0, 0);
   fly(f, UP, flat(), 2);
   check(f.landed && f.y === 100, "it stays on the ground while the rotors wind up");

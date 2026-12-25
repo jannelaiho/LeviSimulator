@@ -31,7 +31,7 @@ const ok = (c, m) => {
 };
 
 const npcs = (body, sled) => {
-  const traffic = { list: sled ? [{ active: true, type: 3, yaw: 0, ...sled }] : [], props: [] };
+  const traffic = { list: sled ? [{ active: true, type: 3, yaw: 0, ...sled }] : [], groomers: [], props: [] };
   const bodies = body ? [{ r: 0.3, yaw: 0, ...body }] : [];
   return {
     enabled: true,
@@ -39,7 +39,7 @@ const npcs = (body, sled) => {
     close: [],
     bodiesNear: bodiesNear(bodies),
     police: { pushOut: () => false },
-    vehicles: { pushOut: (p) => M.Vehicles.prototype.pushOut.call(traffic, p) },
+    vehicles: { pushOut: (p) => M.Vehicles.prototype.pushOut.call(traffic, p), carFoot: () => null },
   };
 };
 const push = (sys, bodies) => {

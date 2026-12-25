@@ -51,7 +51,12 @@ const DT = 1 / 60;
 {
   const straight = { id: "a", kind: "main", width: 7.5, points: Array.from({ length: 11 }, (_, i) => [0, -i * 20]) };
   const side = { id: "b", kind: "main", width: 7.5, points: Array.from({ length: 11 }, (_, i) => [i * 20, -200]) };
-  const world = { features: { roads: [straight, side], lifts: [], pistes: [], venues: [], buildings: [] }, heightAt: () => 0, isOnRoad: () => true };
+  const world = {
+    features: { roads: [straight, side], lifts: [], pistes: [], venues: [], buildings: [] },
+    heightAt: () => 0,
+    isOnRoad: () => true,
+    collide: () => false,
+  };
   const traffic = new g.Vehicles(world, 1);
   const v = traffic.list[0];
   Object.assign(v, { active: true, type: 0, style: 0, slot: -1, v: 13, vmax: 13, x: 1.9, z: -100, yaw: 0, honkT: 0, stopT: 0 });
@@ -82,7 +87,7 @@ const DT = 1 / 60;
 }
 
 {
-  const world = { features: { roads: [], lifts: [], pistes: [], venues: [], buildings: [] }, heightAt: () => 0, isOnRoad: () => true };
+  const world = { features: { roads: [], lifts: [], pistes: [], venues: [], buildings: [] }, heightAt: () => 0, isOnRoad: () => true, collide: () => false };
   const { meshes } = new g.Vehicles(world, 1);
   const rows = { car: 0, taxi: 1, bus: 2, plough: 4, pickup: 14, van: 15 };
   for (const [name, row] of Object.entries(rows)) {

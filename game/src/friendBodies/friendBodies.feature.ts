@@ -16,11 +16,13 @@ import {
   LET_THROUGH_S,
   LetThrough,
   OVER_HEAD_M,
+  pushFallen,
   pushFromBody,
   ROOM_GAP_M,
   SAME_LEVEL_M,
   SEATED_GAP_M,
   setFriendCar,
+  slopeRoom,
 } from "./rules";
 
 const BODY_R = 0.4;
@@ -29,6 +31,8 @@ const CAR_NEAR_M = 6;
 /** a friend's car pushes this fast at the most, so that one drawn late does not throw anybody aside */
 const CAR_PUSH_MPS = 9;
 const GLIDING_MPS = 0.5;
+/** seconds it takes to push a falling body off a friend's head */
+const DODGE_S = 0.1;
 const NOT_STANDING = F.down | F.sleep | F.plunge;
 
 const AT: Vec3 = { x: 0, y: 0, z: 0 };
@@ -73,7 +77,8 @@ export default defineFeature("friendBodies", {
     const outdoors = (s: SimState, dt: number, wants: boolean): number => {
       const p = s.player;
       const { list } = net.remotes;
-      const reach = p.grounded ? SAME_LEVEL_M : OVER_HEAD_M;
+      const falling = p.mode === "crashed";
+      const reach = p.grounded ? SAME_LEVEL_M : OVER_HEAD_M + (falling ? Math.max(0, -p.vy) * DODGE_S : 0);
       let n = 0;
       let moved = false;
       for (let i = 0; i < list.length; i++) {
@@ -95,10 +100,12 @@ export default defineFeature("friendBodies", {
           }
           continue;
         }
-        if (!wants || !onOwnFeet(c) || c.y - p.y > SAME_LEVEL_M || p.y - c.y > reach) continue;
+        if (!wants || !onOwnFeet(c)) continue;
+        const room = falling && p.grounded ? slopeRoom(p, r.held.x, r.held.z) : 0;
+        if (c.y - p.y > SAME_LEVEL_M + room || p.y - c.y > reach + room) continue;
         if (through.lets(r.id)) {
           if (Math.hypot(r.held.x - p.x, r.held.z - p.z) > BODY_GAP_M) through.clear(r.id);
-        } else if (pushFromBody(p, p, r.held.x, r.held.z, BODY_GAP_M, p.mode === "ski", dt)) {
+        } else if (falling ? pushFallen(p, p, p.yaw, r.held.x, r.held.z, dt) : pushFromBody(p, p, r.held.x, r.held.z, BODY_GAP_M, p.mode === "ski", dt)) {
           touching[n++] = r.id;
           moved = true;
         }
@@ -107,7 +114,7 @@ export default defineFeature("friendBodies", {
         AT.x = p.x;
         AT.y = p.y;
         AT.z = p.z;
-        ctx.simWorld.collide(AT, BODY_R, p.mode === "walk" ? p.y : undefined);
+        ctx.simWorld.collide(AT, BODY_R, p.mode === "ski" ? undefined : p.y);
         p.x = AT.x;
         p.z = AT.z;
       }
@@ -183,15 +190,22 @@ function moving(t: TickInfo): boolean {
   const { input, state } = t;
   const { player } = state;
   if (!state.interior && !player.grounded) return true;
+  if (player.mode === "crashed") return player.speed > GLIDING_MPS;
   return Math.abs(input.forward) + Math.abs(input.right) > 0.05 || (player.mode === "ski" && player.speed > GLIDING_MPS);
 }
 
-/** Whether my own feet or skis carry me, and nothing else moves me. */
+/** Whether a crashed player still falls or slides, on the ground or through the air, and has not come to lie. */
+function tumbling(p: SimState["player"]): boolean {
+  return p.mode === "crashed" && !p.fall?.phase && (!p.perch || p.perch.air !== undefined);
+}
+
+/** Whether my own feet or skis carry me, or a fall does, and nothing else moves me. */
 function free(ctx: AppContext, s: SimState): boolean {
   const p = s.player;
   if (s.blackout || (s.brawl?.downT ?? 0) > 0 || s.brawl?.eject || ctx.maybe("conga")?.active || ctx.maybe("minigames")?.current) return false;
   if (s.interior) return s.interior.seat < 0;
-  if ((p.mode !== "walk" && p.mode !== "ski") || p.bench || p.fall || p.liftDrop || sledSim.riding || climbBusy(s) || isHeliPassenger(s)) return false;
+  if (((p.mode !== "walk" && p.mode !== "ski") || p.fall) && !tumbling(p)) return false;
+  if (p.bench || sledSim.riding || climbBusy(s) || isHeliPassenger(s)) return false;
   return (
     !ctx.maybe("ride")?.riding &&
     !ctx.maybe("join")?.busy &&

@@ -43,6 +43,12 @@ const LET_GO_S = 0.3;
 const MOST_MPS = 9;
 /** above this a skier is turned aside, not braked: the friend is drawn a moment late */
 const GLIDE_MPS = 3;
+/** a fallen body cannot steer, so it is led round a friend from this many seconds away */
+const LEAD_S = 0.25;
+/** hips to chest, or to knees, of somebody who lies */
+const LYING_HALF_M = 0.55;
+/** height a slope gains or loses per metre on the way to a friend */
+const SLOPE = 0.5;
 
 const near = (a: number, b: number, gap: number): boolean => a - b < gap && b - a < gap;
 
@@ -79,6 +85,34 @@ export function pushFromBody(p: Mover, v: { vx: number; vz: number }, x: number,
   }
   return true;
 }
+
+/** Keeps a falling player, who lies along `yaw`, out of a friend's body: led round them at speed, stopped against them when slow. */
+export function pushFallen(p: Mover, v: { vx: number; vz: number }, yaw: number, x: number, z: number, dt: number): boolean {
+  const dx = x - p.x;
+  const dz = z - p.z;
+  const speed = Math.hypot(v.vx, v.vz);
+  if (speed <= GLIDE_MPS) {
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    const along = Math.max(-LYING_HALF_M, Math.min(LYING_HALF_M, dx * fx + dz * fz));
+    return pushFromBody(p, v, x - fx * along, z - fz * along, BODY_GAP_M, false, dt);
+  }
+  const ux = v.vx / speed;
+  const uz = v.vz / speed;
+  const ahead = dx * ux + dz * uz;
+  if (ahead < -BODY_GAP_M || ahead > speed * LEAD_S + BODY_GAP_M) return false;
+  const aside = dx * uz - dz * ux;
+  const short = BODY_GAP_M - Math.abs(aside);
+  if (short <= 0) return false;
+  const left = Math.max(dt, (ahead - LYING_HALF_M) / speed);
+  const step = Math.min((short * dt) / left, MOST_MPS * dt) * (aside < 0 ? -1 : 1);
+  p.x -= uz * step;
+  p.z += ux * step;
+  return true;
+}
+
+/** How much higher or lower than level ground a friend may stand and still be in the way of somebody sliding towards them. */
+export const slopeRoom = (p: Mover, x: number, z: number): number => SLOPE * Math.hypot(x - p.x, z - p.z);
 
 /** Remembers how long the player has pushed on the spot, and which friends let them through until the two are apart. */
 export class LetThrough {

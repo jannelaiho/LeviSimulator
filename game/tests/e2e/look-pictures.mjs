@@ -60,6 +60,12 @@ export function readCrop(text, view) {
   };
 }
 
+/** A run with these pictures and options would neither save a picture nor print anything that was measured or asked for. */
+export function savesNothing(pictures, opt) {
+  if (opt.title || opt.roots || opt.draws || opt.against !== null || opt.switch !== null) return false;
+  return !pictures.some((p) => p.shot || p.do.length) && !Number(opt.perf) && !Number(opt.profile);
+}
+
 const FEWEST_EVERY = 2;
 
 /** `--film 15` or `--film 15x20`: a picture every so many frames, and how many of them. */

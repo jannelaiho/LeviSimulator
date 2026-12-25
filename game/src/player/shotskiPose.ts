@@ -101,7 +101,7 @@ export function shotSkiPose(p: Pose, s: SkiPoseState, time: number, scale: numbe
 }
 
 /** How fast a drawn body follows the pose, per second: the hands may not trail the ski as it swings. */
-export const skiRate = (s: SkiPoseState): number => (s.phase === "count" ? 40 : 14);
+export const skiRate = (s: SkiPoseState): number => (s.phase === "count" ? 400 : 14);
 
 export const remoteSki = new Map<number, SkiPoseState>();
 

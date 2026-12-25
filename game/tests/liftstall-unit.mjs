@@ -154,6 +154,7 @@ drawnAt(boarded.riders);
 boarded.mesh.userData.taken[0] = 0;
 ok(drawnAt(boarded.riders) === 0, "one that a player takes at the bottom comes up empty");
 const passed = chairs([-20, 2, 24, 46]);
+drawnAt(passed.riders);
 passed.mesh.userData.taken[2] = 1;
 drawnAt(passed.riders);
 passed.mesh.userData.taken[2] = 0;

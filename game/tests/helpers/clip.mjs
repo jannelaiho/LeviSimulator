@@ -1,7 +1,7 @@
 import { solids } from "../../../tools/character/shape.mjs";
 
 const GLOVE = 2;
-const SHOW = { mitten: 15, glove: 22, jacket: 44 };
+const SHOW = { ponytail: 4, mitten: 15, glove: 22, jacket: 44 };
 const FEAT_PACK = 1 << 13;
 const BONE = { pelvis: 0, torso: 1, head: 2, upperArm: [3, 5], foreArm: [4, 6], thigh: [7, 10], shin: [8, 11], hand: [23, 24], spine: 22 };
 const smoothstep = (a, b, v) => {
@@ -18,12 +18,16 @@ export class ClipMeter {
     this.j = joints;
     const { position, aMeta, aBone, aWeight } = levels[0].attributes;
     this.probes = { hand: [[], []], foreArm: [[], []] };
+    this.ponytail = [];
     for (let v = 0; v < position.count; v += 1) {
       const mat = aMeta.getX(v);
       const show = aMeta.getY(v);
       const side = position.getX(v) < 0 ? 0 : 1;
       const probe = { v, show, p: [position.getX(v), position.getY(v), position.getZ(v)] };
-      if (mat === GLOVE) this.probes.hand[side].push(probe);
+      if (show === SHOW.ponytail) {
+        const bones = [0, 1, 2, 3].map((k) => [aBone.getComponent(v, k), aWeight.getComponent(v, k)]).filter(([, w]) => w > 0);
+        this.ponytail.push({ p: probe.p, bones });
+      } else if (mat === GLOVE) this.probes.hand[side].push(probe);
       else if (show === SHOW.jacket) {
         let w = 0;
         for (let k = 0; k < 4; k++) if (aBone.getComponent(v, k) === BONE.foreArm[side]) w = aWeight.getComponent(v, k);
@@ -211,6 +215,12 @@ export class ClipMeter {
         note(`${own} forearm in ${other} arm`, this.inArm(w, 1 - side));
       }
     }
+    if (this.bits & (1 << SHOW.ponytail))
+      for (const { p, bones } of this.ponytail) {
+        w.set(0, 0, 0);
+        for (const [bone, k] of bones) w.addScaledVector(this.v.set(...p).applyMatrix4(this.bone[bone]), k);
+        note("ponytail in trunk", this.inTrunk(w));
+      }
     for (const { name, points } of this.gear)
       for (const p of points) {
         note(`${name} in trunk`, this.inTrunk(p));

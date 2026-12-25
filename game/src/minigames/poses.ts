@@ -1,4 +1,5 @@
 import { idlePose, seatedPose } from "../npc/anim";
+import { BRACE } from "../npc/loads";
 import { HIP_H, type Pose } from "../npc/rig";
 import { rideArmIK, rideLegIK } from "../player/ridePose";
 import { clamp, smooth } from "../math.ts";
@@ -12,28 +13,26 @@ export const DRILL_DEEP = 0.38;
 /** radians a second: a little over one turn, about what an arm can keep up */
 export const DRILL_TURN = 8;
 /** metres from the feet to the hole while drilling */
-export const DRILL_STAND = 0.5;
-/** metres above the ice: the pad the left hand leans on, and the crank's knob in the right */
+export const DRILL_STAND = 0.61;
+/** metres above the ice: the pad the left hand leans on */
 export const DRILL_PAD = 1.2;
-const DRILL_KNOB = 1.12;
-export const DRILL_CRANK = 0.17;
 
 /** `deep` is how far the drill has gone into the ice in metres, `turn` the crank's angle seen from the body: 0 towards it. */
 export function drillPose(p: Pose, time: number, deep: number, turn: number, scale: number, bulk: number): number {
   const s = scale > 0.2 ? scale : 1;
   const k = clamp(deep / DRILL_DEEP, 0, 1);
   idlePose(p, time, 5, 0);
-  p.crouch = 0.05 + 0.16 * k;
-  p.torsoPitch = 0.3 + 0.4 * k;
+  p.crouch = 0.2 + 0.2 * k;
+  p.torsoPitch = 0.5 + 0.23 * k;
   p.torsoYaw = 0.07 * Math.sin(turn);
   p.torsoRoll = 0.03 * Math.cos(turn);
   p.headPitch = 0.25 - 0.1 * k;
   p.headYaw = 0;
   const hip = HIP_H - p.crouch;
-  rideLegIK(p, -1, -0.17, 0.085 - hip, -0.12);
-  rideLegIK(p, 1, 0.18, 0.085 - hip, 0.2);
-  rideArmIK(p, -1, 0, (DRILL_PAD - deep) / s - hip, -DRILL_STAND / s, bulk);
-  rideArmIK(p, 1, (DRILL_CRANK * Math.sin(turn)) / s, (DRILL_KNOB - deep) / s - hip, (DRILL_CRANK * Math.cos(turn) - DRILL_STAND) / s, bulk);
+  rideLegIK(p, -1, -0.24, 0.085 - hip, -0.08);
+  rideLegIK(p, 1, 0.25, 0.085 - hip, 0.2);
+  rideArmIK(p, -1, 0, (DRILL_PAD - deep) / s - hip, -DRILL_STAND / s, bulk, 0.55);
+  rideArmIK(p, 1, (BRACE.r * Math.sin(turn)) / s, (DRILL_PAD - BRACE.grip - deep) / s - hip, (BRACE.r * Math.cos(turn) - DRILL_STAND) / s, bulk, -0.45);
   p.fistL = 0.6;
   p.fistR = 0.9;
   p.skis = 0;

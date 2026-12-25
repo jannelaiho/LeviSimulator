@@ -43,7 +43,7 @@ export function frozenSnow(ctx: AppContext, x: number, z: number, yaw: number): 
     wheel.set(car.x - fx * 1.4, y + 0.3, car.z - fz * 1.4);
     roost.emit(car, SNOW_DT, world, false, false);
     if (i % 6 === 0) puffs.blownOff(wheel, car.vx, car.vz);
-    if (i % 15 === 0) puffs.smoke(hood, 0x2a2b2e);
+    if (i % 4 === 0) puffs.smoke(hood, 0x2a2b2e);
     air.run("car", car.x, y, car.z, yaw, 1, false, SNOW_DT);
     air.run("snowmobile", car.x, y, car.z, yaw, speed, true, SNOW_DT);
     air.run("bus", car.x, y, car.z, yaw, speed, false, SNOW_DT);

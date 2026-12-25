@@ -732,7 +732,7 @@ export class Lifts {
       const path: THREE.Vector3[] = [];
       const drop = spec.surface ? spec.cable - 1 : 0;
       const pushPath = (i: number) => path.push(new THREE.Vector3(up.p[i * 3], up.p[i * 3 + 1] - drop, up.p[i * 3 + 2]));
-      const bends = shape ? [stepsOverDeck(centre, 0, shape), last - stepsOverDeck(centre, last, shape)] : [];
+      const bends = [...cu.towers, ...(shape ? [stepsOverDeck(centre, 0, shape), last - stepsOverDeck(centre, last, shape)] : [])];
       for (let i = 0; i < n; i++) if (i % 2 === 0 || i === n - 1 || bends.includes(i)) pushPath(i);
       const u0 = this.dirAt(centre, 0),
         u1 = this.dirAt(centre, n - 1);

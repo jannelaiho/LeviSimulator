@@ -4,6 +4,8 @@
 // With --since it runs only when a file that can change a count differs from that commit; test:pr runs it so.
 // Over a limit, it counts main too (--main, else where the branch left it): what main already had is told, not failed,
 // and --not-mine writes it to a file, one count to a line, for the summary of test:pr.
+//   node tests/e2e/weight.mjs --against <git ref> [--scene "computer, square"]
+// tells which functions make more new objects than in that version, and checks no limit.
 import "./helpers/softwareOnly.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -14,7 +16,8 @@ import { parseArgs } from "node:util";
 import { chromium, devices } from "playwright";
 import { preview } from "vite";
 import { filesOf, pack } from "../helpers/packed.mjs";
-import { canWeigh, explain, heavier, limitFor, loose, measured, over, table, unwatched, whyBroken } from "../helpers/weights.mjs";
+import { functionNames } from "../helpers/functionNames.mjs";
+import { canWeigh, explain, growth, heavier, limitFor, loose, measured, over, table, unwatched, whatGrew, whyBroken } from "../helpers/weights.mjs";
 import { countGpu } from "./helpers/gpuHeld.mjs";
 import { leftMainAt } from "./helpers/leftMain.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
@@ -23,7 +26,15 @@ import { leaveOutDraws } from "./helpers/shaderWatch.mjs";
 import { doorFadeOver, enterVenue, leaveVenue } from "./helpers/venueStop.mjs";
 import { GPU_ARGS, neutralQuery, setClock, suppressDraws, waitTitle } from "./lib.mjs";
 
-const { values: opt } = parseArgs({ options: { since: { type: "string" }, main: { type: "string" }, "not-mine": { type: "string" } } });
+const { values: opt } = parseArgs({
+  options: {
+    since: { type: "string" },
+    main: { type: "string" },
+    "not-mine": { type: "string" },
+    against: { type: "string" },
+    scene: { type: "string" },
+  },
+});
 const GAME = path.resolve(import.meta.dirname, "../..");
 const REPO = path.dirname(GAME);
 const FILE = "game/tests/weight-limits.json";
@@ -31,6 +42,8 @@ const SETTLE_FRAMES = 240;
 const COMPILE_MS = 500;
 const FRAMES = 60;
 const TURNS = 4;
+// what one function makes differs more between equal runs than the total does
+const COMPARE_RUNS = 3;
 const LEAST_SPEED = 5;
 const SAMPLE_BYTES = 4096;
 const SOUND_MS = 30_000;
@@ -58,6 +71,21 @@ const DEVICES = {
     ],
   },
 };
+
+const refuse = (why) => {
+  console.error(`weight: ${why}`);
+  process.exit(2);
+};
+if (opt.scene !== undefined) {
+  const names = Object.entries(DEVICES).flatMap(([device, { scenes }]) => scenes.map((s) => `${device}, ${s.name}`));
+  if (opt.against === undefined) refuse("--scene goes with --against: the limits are for all scenes");
+  if (!names.includes(opt.scene)) refuse(`no scene "${opt.scene}", only ${names.map((s) => `"${s}"`).join(", ")}`);
+  for (const [device, plan] of Object.entries(DEVICES)) {
+    plan.scenes = plan.scenes.filter((s) => `${device}, ${s.name}` === opt.scene);
+    if (!plan.scenes.length) delete DEVICES[device];
+  }
+}
+if (opt.against !== undefined && (opt.since ?? opt.main ?? opt["not-mine"]) !== undefined) refuse("--against goes only with --scene");
 
 const git = (...args) => execFileSync("git", ["-C", REPO, "-c", "core.quotePath=false", ...args], { encoding: "utf8" }).trim();
 
@@ -309,60 +337,120 @@ async function countDevice(device, url, dist) {
   }
 }
 
-async function countBuild(root, name) {
+async function countBuild(root, name, runs = 1) {
   const dist = path.join(temp, name);
   await build(root, dist);
   const server = await preview({ root, configFile: false, logLevel: "silent", build: { outDir: dist }, preview: { host: "127.0.0.1", port: 0 } });
   try {
     const url = `http://127.0.0.1:${server.httpServer.address().port}`;
-    const each = await Promise.all(Object.keys(DEVICES).map((device) => countDevice(device, url, dist)));
-    const counts = Object.assign({}, ...each.map((e) => e.counts));
+    const taken = [];
+    for (let run = 0; run < runs; run++) {
+      const each = await Promise.all(Object.keys(DEVICES).map((device) => countDevice(device, url, dist)));
+      taken.push({ counts: Object.assign({}, ...each.map((e) => e.counts)), lines: Object.assign({}, ...each.map((e) => e.lines)) });
+    }
+    const { counts, lines } = taken.at(-1);
     counts["whole build: download"] = Math.round(filesOf(dist).reduce((sum, f) => sum + pack(f).length, 0) / 1000);
-    return { dist, counts, lines: Object.assign({}, ...each.map((e) => e.lines)) };
+    const names = namer(dist);
+    return {
+      counts,
+      scenes: Object.keys(lines),
+      made: (scene) => taken.map((run) => summed(run.lines[scene], names.byFunction)),
+      busiest: (scene) => listed(summed(lines[scene], names.byLine)),
+    };
   } finally {
     await server.close();
   }
 }
 
-async function countMain() {
-  const sha = git("rev-parse", "--verify", `${opt.main ?? leftMainAt(REPO, "HEAD", null)}^{commit}`);
-  const tree = path.join(temp, "main-tree");
+async function countVersion(ref, name, runs) {
+  const sha = git("rev-parse", "--verify", `${ref}^{commit}`);
+  const tree = path.join(temp, `${name}-tree`);
   git("worktree", "add", "--quiet", "--detach", tree, sha);
   const root = path.join(tree, "game");
-  // With the packages of this change, main would hold what an upgrade adds. Vite's preview has set NODE_ENV to production by now,
+  // With the packages of this change, the other version would hold what an upgrade adds. Vite's preview has set NODE_ENV to production by now,
   // and npm then leaves out Vite itself unless told.
   const lock = (dir) => readFileSync(path.join(dir, "package-lock.json"), "utf8");
   if (lock(root) === lock(GAME)) symlinkSync(path.join(GAME, "node_modules"), path.join(root, "node_modules"));
-  else await run("npm", ["ci", "--include=dev", "--ignore-scripts", "--no-audit", "--no-fund"], root, "npm ci for main");
-  return countBuild(root, "main");
+  else await run("npm", ["ci", "--include=dev", "--ignore-scripts", "--no-audit", "--no-fund"], root, `npm ci for ${name}`);
+  return countBuild(root, name, runs);
 }
 
-/** The lines of the game that make the most new objects, by file and line of the source. */
-function busiest(dist, by, top = 5) {
+/** Says where in the source a place of a built script comes from: by file and line, or by file and the function that begins there. */
+function namer(dist) {
   const maps = new Map();
-  const source = (at) => {
+  const functions = new Map();
+  const origin = (at) => {
     const [chunk, line, column] = at.split(":");
     const file = path.join(dist, "assets", `${chunk}.map`);
     if (!maps.has(chunk)) maps.set(chunk, existsSync(file) ? new SourceMap(JSON.parse(readFileSync(file, "utf8"))) : null);
-    const from = maps.get(chunk)?.findEntry(Number(line), Number(column));
-    return from?.originalSource
-      ? `${from.originalSource.replace(/^.*?(?=(game|places)\/)/, "").replace(/^.*node_modules\//, "")}:${from.originalLine + 1}`
-      : at || "the browser itself";
+    const map = maps.get(chunk);
+    const from = map?.findEntry(Number(line), Number(column));
+    if (!from?.originalSource) return null;
+    const name = from.originalSource.replace(/^.*?(?=(game|places)\/)/, "").replace(/^.*node_modules\//, "");
+    return { map, source: from.originalSource, file: name, line: from.originalLine, column: from.originalColumn };
   };
+  // the hash in the name of a built script differs between two versions
+  const unknown = (at) => at.replace(/-[\w-]{8}\.js:.*/, ".js") || "the browser itself";
+  return {
+    byLine: (at) => {
+      const from = origin(at);
+      return from ? `${from.file}:${from.line + 1}` : unknown(at);
+    },
+    byFunction: (at) => {
+      const from = origin(at);
+      if (!from) return unknown(at);
+      if (!functions.has(from.source)) {
+        const { sources, sourcesContent } = from.map.payload;
+        functions.set(from.source, functionNames(from.file, sourcesContent[sources.indexOf(from.source)]));
+      }
+      const name = functions.get(from.source)(from.line, from.column);
+      return name ? `${from.file}: ${name}` : from.file;
+    },
+  };
+}
+
+/** The bytes of a count as KB a frame, added up under the names that `nameOf` gives. */
+function summed(by, nameOf) {
   const sums = new Map();
-  for (const [at, bytes] of by) sums.set(source(at), (sums.get(source(at)) ?? 0) + bytes);
-  return [...sums]
+  for (const [at, bytes] of by) {
+    const name = nameOf(at);
+    sums.set(name, (sums.get(name) ?? 0) + bytes / FRAMES / 1024);
+  }
+  return sums;
+}
+
+const listed = (sums, top = 5) =>
+  [...sums]
     .sort((a, b) => b[1] - a[1])
     .slice(0, top)
-    .map(([where, bytes]) => `${where} ${Math.round(bytes / FRAMES / 1024)} KB`)
+    .map(([where, kb]) => `${where} ${Math.round(kb)} KB`)
     .join(", ");
+
+async function compare(ref) {
+  const before = await countVersion(ref, "before", COMPARE_RUNS);
+  const now = await countBuild(GAME, "now", COMPARE_RUNS);
+  for (const scene of now.scenes) console.log(`\n${growth(scene.replace(/: objects$/, ""), before.made(scene), now.made(scene), ref)}`);
+  console.log(`\nweight: means of ${COMPARE_RUNS} runs; "?" marks a growth no larger than the difference between runs`);
+}
+
+if (opt.against !== undefined) {
+  let compared = false;
+  try {
+    await compare(opt.against);
+    compared = true;
+  } catch (e) {
+    console.log(`weight: FAILED: the two versions could not be compared: ${e.stack}`);
+  } finally {
+    cleanUp();
+  }
+  process.exit(compared ? 0 : 1);
 }
 
 let failed = true;
 try {
   const text = readFileSync(path.join(REPO, FILE), "utf8");
   const limits = JSON.parse(text);
-  const { counts, dist, lines } = await countBuild(GAME, "branch");
+  const { counts, scenes, made, busiest } = await countBuild(GAME, "branch");
   console.log(table(limits, counts));
   const missing = unwatched(limits, counts);
   for (const m of missing) console.log(`weight: FAILED: ${m}; in ${FILE} a line reads  "<name>": <limit>`);
@@ -370,10 +458,11 @@ try {
   const high = over(limits, counts);
   let mine = high;
   let main;
+  let mainMade;
   if (high.length) {
     console.log(`weight: ${high.length} over the limit; counting main as well, to see what this change adds`);
     try {
-      main = (await countMain()).counts;
+      ({ counts: main, made: mainMade } = await countVersion(opt.main ?? leftMainAt(REPO, "HEAD", null), "main"));
       mine = heavier(high, counts, main);
     } catch (e) {
       console.log(`weight: main could not be counted, so every count over its limit is held against this change: ${e.message}`);
@@ -384,7 +473,11 @@ try {
   for (const name of high) {
     const own = mine.includes(name);
     console.log(`weight: ${own ? "FAILED" : "main is over this limit already, not this change"}: ${explain(name, { limits, counts, main, text, file: FILE })}`);
-    if (own && lines[name]) console.log(`  most come from ${busiest(dist, lines[name])}`);
+    if (!own || !scenes.includes(name)) continue;
+    console.log(`  most come from ${busiest(name)}`);
+    if (!mainMade) continue;
+    const more = whatGrew(mainMade(name), made(name), 5).map((g) => `${g.name} +${Math.round(g.more)} KB`);
+    console.log(`  what grew most since main: ${more.join(", ")}`);
   }
   failed = missing.length > 0 || mine.length > 0;
   if (!failed) {

@@ -299,5 +299,6 @@ test("a --cam more than 60 m from the player is warned about, outdoors only", ()
   assert.equal(farCamWarning("a", null, player), null);
   assert.equal(farCamWarning("a", at(70, 20), player), null);
   assert.equal(farCamWarning("a", at(200, 20), { ...player, indoors: true }), null);
-  assert.match(farCamWarning("roof", at(10, 100), player), /^look: picture roof: the camera is 80 m from the player.*--at 11,102 .*x:11,z:102/);
+  assert.match(farCamWarning("roof", at(10, 100), player), /^look: picture roof: the camera is 80 m from the player.*--at 10,100 .*x:10,z:100/);
+  assert.equal(farCamWarning("roof", at(10, 100), { x: 10, z: 100, indoors: false }), null);
 });

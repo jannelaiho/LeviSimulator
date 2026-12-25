@@ -84,11 +84,10 @@ export function checkScenes(pictures, stopCount) {
 
 const FAR_CAM_M = 60;
 
-/** The line that warns about a --cam far from the player, or null. Indoors the two are not measured against each other. */
 export function farCamWarning(shot, cam, player) {
   if (!cam || player.indoors) return null;
   const away = Math.hypot(cam[0] - player.x, cam[2] - player.z);
   if (away <= FAR_CAM_M) return null;
-  const [x, z] = [Math.round(cam[3]), Math.round(cam[5])];
+  const [x, z] = [Math.round(cam[0]), Math.round(cam[2])];
   return `look: picture ${shot}: the camera is ${Math.round(away)} m from the player, so ladders and yard things may be missing from it: bring the player near with --at ${x},${z} or --do 'L.commands.push({type:"teleport",x:${x},z:${z}})'`;
 }

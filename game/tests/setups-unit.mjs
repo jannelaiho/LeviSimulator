@@ -97,14 +97,7 @@ const S = debug.setup;
 ok(S && typeof S.gun === "function", "published as setup");
 
 {
-  const thrown = (() => {
-    try {
-      S.derby(1);
-    } catch (e) {
-      return e.message;
-    }
-  })();
-  ok(/derby is not on/.test(thrown ?? ""), "derby: refused while there is none");
+  ok(/derby is not on/.test(S.derby(1)), "derby: refused while there is none");
   rules.active = () => ({});
   S.derby(3, 40);
   ok(Math.abs(rules.clock() - (3 * 100 + 12 + 40)) < 1, "derby: the shared clock is that second of that heat");

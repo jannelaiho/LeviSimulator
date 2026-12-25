@@ -26,3 +26,20 @@ export const inTree = (pos: { x: number; z: number }, r: number): boolean => {
     if (Math.abs(liftTowers[i] - pos.x) < 4 && Math.abs(liftTowers[i + 1] - pos.z) < 4) outOf(liftTowers[i], liftTowers[i + 1], liftTowers[i + 2]);
   return hit;
 };
+
+const TREE_TIP = 0.9;
+let feet = 0;
+let groundAt: (x: number, z: number) => number;
+const lowerThanTree = (tx: number, tz: number, tr: number, h: number): void => {
+  if (feet < groundAt(tx, tz) + h * TREE_TIP) outOf(tx, tz, tr);
+};
+/** Moves a circle whose underside is at height y out of the trees that reach up to it. */
+export const inTreeAt = (pos: { x: number; z: number }, r: number, y: number, ground: (x: number, z: number) => number): boolean => {
+  at = pos;
+  room = r;
+  hit = false;
+  feet = y;
+  groundAt = ground;
+  forestRegistry.current?.eachTrunk(pos.x, pos.z, r, lowerThanTree);
+  return hit;
+};

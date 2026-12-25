@@ -5,6 +5,7 @@ installBrowserStubs();
 const M = await bundleWorld(`
 export { Actors } from "./src/events/actors.ts";
 export { crowdPlaces } from "./src/season/newYear.ts";
+export { bannerSpot, doorFront } from "./src/events/places.ts";
 export { MARKET_SOLIDS, marketSolids } from "./src/season/marketSolids.ts";
 export { setThinSolids } from "./src/world/thinSolids.ts";
 export { touchesSolid } from "./src/world/standingRoom.ts";
@@ -68,6 +69,53 @@ const frame = (actors) => {
   ok(touching < steps * 0.001, `nor through each other (${touching})`);
   ok(onPlayer === 0, `nor through the player (${onPlayer})`);
   ok(went > crowd.length * 0.8, `and they do get away (${went} of ${crowd.length})`);
+
+  const [one] = actors.map.values();
+  let reads = 0;
+  let { x } = one;
+  Object.defineProperty(one, "x", { get: () => (reads++, x), set: (v) => (x = v), configurable: true });
+  const readsOf = (frames) => {
+    reads = 0;
+    for (let i = 0; i < frames; i++) frame(actors);
+    return reads;
+  };
+  const usual = readsOf(12);
+  ctx.dt = 0;
+  for (let i = 0; i < 500; i++) {
+    ctx.bodies.length = drawn.length = 0;
+    actors.draw(ctx);
+  }
+  ctx.dt = DT;
+  const after = readsOf(12);
+  Object.defineProperty(one, "x", { value: x, writable: true, configurable: true });
+  ok(after < usual * 2, `a paused game piles nobody up (${usual} looks at one person before, ${after} after)`);
+
+  for (let t = 0; t < 70; t += DT) {
+    frame(actors);
+    ctx.px = one.x + 6;
+    ctx.pz = one.z;
+  }
+  ok(drawn.length > 0 && drawn.every((p) => far(p, { x: ctx.px, z: ctx.pz }) < 47), `nobody vanishes beside the player after a minute (${drawn.length})`);
+  ctx.px = cx + 200;
+  for (let t = 0; t < 60; t += DT) frame(actors);
+  ok(drawn.length === 0, `and they too are gone in time (${drawn.length})`);
+}
+
+{
+  const v = places.foam;
+  const at = M.bannerSpot(v, (x, z) => world.isOnRoad(x, z), solid);
+  const [ox, oz] = M.doorFront(v, 1);
+  const line = [-3, -2, -1, 0, 1, 2, 3].map((o) => [at[0] + (ox - v.door[0]) * o, at[1] + (oz - v.door[1]) * o]);
+  ok(!line.some(([x, z]) => solid(x, z, 0.4)), "the foam party's banner hangs clear of the season's trees");
+  ok(!world.isOnRoad(...line[0]) && !world.isOnRoad(...line[6]), "with its posts off the road");
+  ok(
+    M.bannerSpot(
+      v,
+      () => false,
+      () => true,
+    ) !== null,
+    "and it hangs even when nowhere is clear",
+  );
 }
 
 {
@@ -92,6 +140,12 @@ const frame = (actors) => {
     all.every((a) => far(a, { x, z }) < 4.1),
     "close to it",
   );
+  all[0].fight = {};
+  const y = all[0].y;
+  actors.begin();
+  for (let i = 0; i < 5; i++) actors.setClear(all[0], x, z, 0, "dance", 0, by, 0.35);
+  ok(all[0].y === y, "somebody in a fight does not sink into the foam");
+  all[0].fight = null;
   const before = all.map((a) => ({ x: a.x, z: a.z }));
   show("dance");
   ok(
@@ -105,6 +159,13 @@ const frame = (actors) => {
     step = Math.max(step, ...all.map((a, k) => far(a, was[k])));
   }
   ok(step < 0.05 && all.every((a) => far(a, { x, z }) < 1e-6), `they walk back to their way without a jump (${step.toFixed(3)} m a frame)`);
+  let slid = 0;
+  for (let i = 0; i < 150; i++) {
+    const was = all.map((a) => ({ x: a.x, z: a.z }));
+    show("dance");
+    slid += all.filter((a, k) => a.act !== "walk" && far(a, was[k]) > 0.045).length;
+  }
+  ok(slid === 0 && all.every((a) => a.act === "dance" && !solid(a.x, a.z, 0.4)), `they walk to their spot and then dance (${slid} slides)`);
 }
 
 process.exit(bad ? 1 : 0);

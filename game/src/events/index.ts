@@ -19,7 +19,7 @@ import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/l
 import { doneEncounters } from "./done";
 import { Errands, type ErrandMark } from "./errands";
 import { NewsMarks, eventMarkers } from "./markers";
-import { buildPlaces, doorFront, Path, type Places } from "./places";
+import { bannerSpot, buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps } from "./props";
 import {
   AIR_TRIES,
@@ -1056,8 +1056,8 @@ export class EventSystem {
   private readonly solid = (x: number, z: number, r: number): boolean => touchesSolid(this.o.world, x, z, r);
   private readonly clearing: Clearing = { solid: this.solid, heightAt: (x, z) => this.y(x, z), market: undefined, dt: 0 };
 
-  private setClear(a: Actor, x: number, z: number, yaw: number, act: Act, speed = 0): void {
-    this.actors.setClear(a, x, z, yaw, act, speed, this.clearing);
+  private setClear(a: Actor, x: number, z: number, yaw: number, act: Act, speed = 0, sunk = 0): void {
+    this.actors.setClear(a, x, z, yaw, act, speed, this.clearing, sunk);
   }
 
   private spectators(
@@ -1306,7 +1306,7 @@ export class EventSystem {
     this.chant(`${h.id}:fans`, ["Hop hop hop!", "Kovaa! Kovaa!", "Gate! GATE!", "Faster than my ex!"], fx, this.y(fx, fz) + 2.4, fz, 4);
   }
 
-  private foamBanner: number | undefined;
+  private foamBanner: { market: readonly number[] | undefined; at: [number, number] | null } | undefined;
   private foam(h: Happening, now: number): void {
     const v = this.P.foam!;
     const [cx, cz] = doorFront(v, 6);
@@ -1327,19 +1327,11 @@ export class EventSystem {
       this.puffs.add(cx + Math.cos(a) * 4 * k, y0 + 1 + k * 6, cz + Math.sin(a) * 4 * k, 0.35, 1, 1, 1, 0.8 * (1 - k));
     }
     const by = yawOf(v.door[0] - v.x, v.door[1] - v.z) + Math.PI / 2;
-    const bd = (this.foamBanner ??= (() => {
-      for (const d of [6, 5, 4, 3, 2.2]) {
-        const [x, z] = doorFront(v, d);
-        if ([-3, 3].some((o) => this.o.world.isOnRoad(x + Math.cos(by) * o, z - Math.sin(by) * o))) continue;
-        if ([-3, -2, -1, 0, 1, 2, 3].some((o) => this.solid(x + Math.cos(by) * o, z - Math.sin(by) * o, 0.4))) continue;
-        return d;
-      }
-      return -1;
-    })());
-    if (bd > 0) {
-      const [bx, bz] = doorFront(v, bd);
-      this.props.banners.foam.add(bx, this.y(bx, bz), bz, by);
-    }
+    const market = solidsOf(MARKET_SOLIDS);
+    if (!this.foamBanner || this.foamBanner.market !== market)
+      this.foamBanner = { market, at: bannerSpot(v, (x, z) => this.o.world.isOnRoad(x, z), this.solid) };
+    const at = this.foamBanner.at;
+    if (at) this.props.banners.foam.add(at[0], this.y(at[0], at[1]), at[1], by);
     for (let i = 0; i < 16; i++) {
       const a = this.actors.get(`${h.id}:d${i}`, i % 2 ? "ski" : "street", "partier");
       a.drunk = (i % 3) * 0.3;
@@ -1347,8 +1339,7 @@ export class EventSystem {
         r = 1.5 + (i % 4) * 1.3;
       const x = cx + Math.cos(ang) * r,
         z = cz + Math.sin(ang) * r;
-      this.setClear(a, x, z, ang + this.time * 0.2, "dance");
-      a.y -= 0.35 * grow;
+      this.setClear(a, x, z, ang + this.time * 0.2, "dance", 0, 0.35 * grow);
     }
     this.chant(`${h.id}:d`, ["VAAHTOA!", "I lost a boot!", "Best. Day. Ever.", "It's in my ears!", "Ski boots are dance shoes now"], cx, y0 + 2.4, cz, 3.5);
   }

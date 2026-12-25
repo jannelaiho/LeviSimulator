@@ -42,6 +42,10 @@ export interface Actor extends Body {
   looks?: number;
   /** the way somebody who leaves turns to */
   goes?: number;
+  /** the way they want to go */
+  wants?: number;
+  /** seconds until they turn back to it after going round something */
+  round?: number;
   /** where the torch burns, from the feet */
   flame?: { x: number; y: number; z: number };
 }
@@ -63,6 +67,8 @@ const LEAVE_MPS = 1.3;
 const LEAVE_ROOM_M = 0.35;
 const LEAVE_LOOKS_M = [0.45, 0.9];
 const LEAVE_LOOK_S = 0.15;
+const LEAVE_ROUND_S = 1.5;
+const LEAVE_GIVES_IN = 0.1;
 const LEAVE_TURN = 7;
 const LEAVE_TURNS = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, Math.PI];
 const ASIDE_MPS = 1.2;
@@ -75,6 +81,7 @@ let presentBefore: Actor[] = [];
 let presentAt = Number.NaN;
 
 function isPresent(c: Ctx, a: Actor): void {
+  if (c.dt === 0) return;
   if (presentAt !== c.time) {
     [present, presentBefore] = [presentBefore, present];
     present.length = 0;
@@ -85,7 +92,6 @@ function isPresent(c: Ctx, a: Actor): void {
 
 const TOUCHING_M = 0.6;
 
-/** Turns `a` away from whoever it has walked into. */
 function leaveOther(a: Actor, others: readonly { x: number; z: number }[]): boolean {
   for (const b of others) {
     if (b === a || (b.x - a.x) ** 2 + (b.z - a.z) ** 2 > TOUCHING_M ** 2) continue;
@@ -115,10 +121,17 @@ function wayIsFree(c: Ctx, a: Actor, yaw: number): boolean {
   return true;
 }
 
+const LEAVE_S = 60;
+const LEAVE_MOST_S = 240;
+const LEAVE_NEAR_M = 45;
+
+const outOfTime = (c: Ctx, a: Actor): boolean =>
+  a.leaving! > LEAVE_MOST_S || (a.leaving! > LEAVE_S && (a.x - c.px) ** 2 + (a.z - c.pz) ** 2 > LEAVE_NEAR_M ** 2);
+
 function walkAway(c: Ctx, a: Actor): void {
   if (a.leaving === 0) {
-    a.goes = a.yaw + Math.PI * (0.6 + (a.seed % 0.8));
-    a.looks = 0;
+    a.goes = a.wants = a.yaw + Math.PI * (0.6 + (a.seed % 0.8));
+    a.looks = a.round = 0;
     a.soft = false;
   }
   a.leaving! += c.dt;
@@ -126,10 +139,16 @@ function walkAway(c: Ctx, a: Actor): void {
   a.looks! -= c.dt;
   if (a.looks! <= 0) {
     a.looks = LEAVE_LOOK_S;
+    a.round! -= LEAVE_LOOK_S;
+    if (a.round! <= 0 && wayIsFree(c, a, a.wants!)) a.goes = a.wants;
     if (!leaveOther(a, presentBefore)) leaveOther(a, c.bodies);
     for (const turn of LEAVE_TURNS)
       if (wayIsFree(c, a, a.goes! + turn)) {
         a.goes! += turn;
+        if (turn) {
+          a.round = LEAVE_ROUND_S;
+          a.wants! += Math.atan2(Math.sin(a.goes! - a.wants!), Math.cos(a.goes! - a.wants!)) * LEAVE_GIVES_IN;
+        }
         break;
       }
   }
@@ -273,7 +292,6 @@ function actPose(pose: Pose, a: Actor, t: number, gsp: number): void {
   }
 }
 
-/** What `setClear` asks about the ground. */
 export interface Clearing {
   solid: Solid;
   heightAt: (x: number, z: number) => number;
@@ -345,7 +363,7 @@ export class Actors {
    * Like `set`, for somebody who must not end up inside a thing or another one: who stands gets the nearest spot with
    * room, and who walks comes back to the given way.
    */
-  setClear(a: Actor, x: number, z: number, yaw: number, act: Act, speed: number, by: Clearing): void {
+  setClear(a: Actor, x: number, z: number, yaw: number, act: Act, speed: number, by: Clearing, sunk = 0): void {
     if (a.fight || this.ghost) return;
     const stands = act !== "walk";
     const s = (a.aside ??= { x: 0, z: 0, forX: Number.NaN, forZ: 0, toX: 0, toZ: 0, market: undefined, frames: 0 });
@@ -367,13 +385,16 @@ export class Actors {
     const k = settling || d < 1e-3 ? 1 : Math.min(1, (ASIDE_MPS * by.dt) / d);
     s.x += dx * k;
     s.z += dz * k;
-    this.set(a, x + s.x, by.heightAt(x + s.x, z + s.z), z + s.z, yaw, act, speed);
+    const y = by.heightAt(x + s.x, z + s.z) - sunk;
+    if (stands && k < 1) this.set(a, x + s.x, y, z + s.z, Math.atan2(-dx, -dz), "walk", ASIDE_MPS);
+    else this.set(a, x + s.x, y, z + s.z, yaw, act, speed);
   }
 
   private standsNear(a: Actor, x: number, z: number): boolean {
     for (const o of this.map.values()) {
-      if (o === a || !o.live || o.act === "walk") continue;
       const s = o.aside;
+      const steps = s !== undefined && !Number.isNaN(s.forX);
+      if (o === a || !o.live || (o.act === "walk" && !steps)) continue;
       const ox = s ? s.forX + s.toX : o.x,
         oz = s ? s.forZ + s.toZ : o.z;
       if ((ox - x) ** 2 + (oz - z) ** 2 < APART_M ** 2) return true;
@@ -411,7 +432,7 @@ export class Actors {
     for (const [k, a] of this.map) {
       if (!a.live && !a.fight && a.leaving !== undefined) {
         // its happening ended (or moved on): never pop out in view, walk away and vanish once unseen
-        if (a.leaving > 60 || (!a.watched && unseen(c, a.x, a.y, a.z))) {
+        if (outOfTime(c, a) || (!a.watched && unseen(c, a.x, a.y, a.z))) {
           this.map.delete(k);
           continue;
         }

@@ -135,7 +135,6 @@ export function startPlace(places: readonly (readonly number[])[], me: Spot & { 
   const turn = others.filter((o) => o.id < me.id && !holds.includes(o) && apart(o, me) < SIGN_UP_M).length;
   return free.length ? free[turn % free.length] : turn % places.length;
 }
-export const DERBY_LANES = [-4, -1.4, 1.4, 4];
 export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-Tonttu", "Elle & Pertti", "Niilo & Lumipallo", "Sanna & Rudolfin Serkku"] as const;
 
 /** How long the news of a friend who finished just before me may take, in real seconds. */

@@ -288,7 +288,7 @@ function kicker(len = 7, H = 1.9, W = 4.6): THREE.BufferGeometry {
 }
 
 const MAX_DEER = 20;
-const DEER_SIZE = 1.12;
+export const DEER_SIZE = 1.12;
 const BIG_ANTLERS = 0b0011;
 const COW_ANTLERS = 0b1100;
 const POSE = newBeastPose();

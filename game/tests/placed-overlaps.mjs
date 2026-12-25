@@ -32,7 +32,6 @@ const MEANT = [
   ["row of nature.placeCairn", "the stones of a cairn"],
   ["row of dress.sledgePile", "toboggans stacked in each other"],
   ["row of yards.dressEdge", "bushes"],
-  ['row of "ev-sleigh"', "derby sleds that drive past each other"],
 ];
 
 async function readVillage() {

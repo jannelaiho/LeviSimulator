@@ -26,7 +26,6 @@ import {
   DERBY_CPS,
   DERBY_HEAT,
   DERBY_HERDER,
-  DERBY_LANES,
   grazing,
   DERBY_LAPS,
   DERBY_LINEUP,
@@ -49,6 +48,7 @@ import {
   STAR_HERE,
   torchS,
 } from "./rules";
+import { rivalPlace, rivalWay } from "./derbyRun";
 import {
   auroraForecast,
   isDestination,
@@ -1765,6 +1765,7 @@ export class EventSystem {
   }
   private airCardT = -99;
 
+  private readonly rival = { x: 0, z: 0, yaw: 0 };
   private derby(h: Happening, now: number, live: boolean): void {
     const D = this.P.derby;
     const L = D.loop;
@@ -1783,7 +1784,7 @@ export class EventSystem {
     }
     const [sx, sz] = D.start,
       [dx, dz] = D.dir;
-    this.props.banners.derby.add(sx, this.y(sx, sz), sz, yawOf(dx, dz) + Math.PI / 2);
+    this.props.banners.derby.add(sx, this.y(sx, sz), sz, yawOf(dx, dz));
     const [tx, tz] = D.tent;
     this.props.stalls.add(tx, this.y(tx, tz), tz, yawOf(sx - tx, sz - tz));
     const herder = this.actors.get(`${h.id}:herder`, "local", "local", (l) => {
@@ -1812,24 +1813,9 @@ export class EventSystem {
     const t = clock - heat * DERBY_HEAT - DERBY_LINEUP;
     const total = lap * DERBY_LAPS;
     derbyHeat(heat, lap).forEach((nn, i) => {
-      const lane = DERBY_LANES[i + 1];
-      let x: number, z: number, yaw: number;
-      if (t <= 0) {
-        x = sx - dx * 4 - dz * lane;
-        z = sz - dz * 4 + dx * lane;
-        yaw = yawOf(dx, dz);
-      } else {
-        const sd = derbyNpcS(nn, t, total);
-        const fin = sd >= total - 0.01;
-        const ss = fin ? Math.min(lap, (sd % lap) + 6 + i * 3) : sd % lap;
-        L.at(ss, o4);
-        const ll = lane * (sd < 25 ? 1 - sd / 50 : 0.5);
-        x = o4[0] - o4[3] * ll;
-        z = o4[1] + o4[2] * ll;
-        yaw = yawOf(o4[2], o4[3]);
-        const eats = !fin && nn.stopAt > 0 && t > nn.stopAt * nn.T && t < nn.stopAt * nn.T + 3;
-        if (eats) this.chant(`${h.id}:lichen${i}`, ["…munch…", "LICHEN!", "Not now!!"], x, this.y(x, z) + 2.3, z, 2);
-      }
+      const { x, z, yaw } = rivalPlace(D, rivalWay(nn, t, total), i, this.rival);
+      const eats = nn.stopAt > 0 && t > nn.stopAt * nn.T && t < nn.stopAt * nn.T + 3;
+      if (eats) this.chant(`${h.id}:lichen${i}`, ["…munch…", "LICHEN!", "Not now!!"], x, this.y(x, z) + 2.3, z, 2);
       this.sled(`${h.id}:npc${i}`, x, z, yaw, i);
     });
     const r = this.rules.sledStatus(this.lastState!);

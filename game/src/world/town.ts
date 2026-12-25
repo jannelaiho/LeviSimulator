@@ -338,7 +338,6 @@ const HANG_OWN_M = 4;
 const POST_SIGN_UP_M = 1.55;
 const CANOPY_FROM_M = 2.68;
 const CANOPY_TO_M = 3.2;
-/** A roof's edge with the snow on it. */
 /** How far below the top of the wall a roof edge can hang, and how far out it reaches past a sign on the wall. */
 const EAVE_M = 0.5,
   EAVE_OUT_M = 0.9;

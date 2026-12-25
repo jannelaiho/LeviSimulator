@@ -210,6 +210,7 @@ if [ -n "$players" ]; then
   script=$(cd "$(dirname "$0")/.." && pwd)/game/tests/e2e/helpers/players.mjs
   steps=${steps:-$(mktemp -d "${TMPDIR:-/tmp}/levi-steps.XXXXXX")}
   case "$steps" in /*) ;; *) steps="$start_dir/$steps" ;; esac
+  [ ! -e "$steps" ] || [ -d "$steps" ] || fail "--steps takes a folder, not a file: $steps"
   # another run may still be using that folder, or its old ready.out would be taken for this run's
   for used in "$steps/ready.out" "$steps/stop"; do
     [ ! -e "$used" ] || fail "--steps: $used is left from another run; choose a new folder"

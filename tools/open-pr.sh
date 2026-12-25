@@ -185,9 +185,39 @@ git -C "$root" update-ref "refs/remotes/origin/$base" "$base_sha" 2>/dev/null ||
 case "$(git -C "$root" config user.email 2>/dev/null || true)" in
   ''|*@anthropic.com) sh "$tools/set-git-identity.sh" >&2 || true ;;
 esac
+# The remote the branch is pushed to: the one that holds head_owner's copy of the repository (a fork's own
+# remote when contributing from a fork), else the one that holds the target repository, whatever it is named.
+remote=
+for want in $(printf '%s\n' "$head_owner/${repo#*/}" "$repo" | tr A-Z a-z); do
+  for r in $(git -C "$root" remote); do
+    case $(git -C "$root" remote get-url --push "$r" | tr A-Z a-z) in
+      *"$want"|*"$want".git) remote=$r; break ;;
+    esac
+  done
+  [ -z "$remote" ] || break
+done
+[ -n "$remote" ] || remote=$(git -C "$root" remote | head -n 1)
+[ -n "$remote" ] || fail "no git remote to push to"
+
+remote_sha=$(github_retry 'read the remote branch' git -C "$root" ls-remote "$remote" "refs/heads/$branch") || exit 2
+remote_sha=${remote_sha%%[[:space:]]*}
+# A push by hand may go through another remote of the same repository, and only that one's tracking ref records it.
+repository_of() {
+  git -C "$root" remote get-url --push "$1" | tr A-Z a-z | sed 's|/*$||; s|\.git$||'
+}
+pushed_here() {
+  for r in $(git -C "$root" remote); do
+    [ "$(repository_of "$r")" = "$(repository_of "$remote")" ] || continue
+    [ "$(git -C "$root" log -g -1 --format='%H %gs' "refs/remotes/$r/$branch" -- 2>/dev/null)" != "$1 update by push" ] || return 0
+  done
+  return 1
+}
+
 start_head=$(git -C "$root" rev-parse HEAD)
+pr_head=
+[ -z "$existing" ] || pr_head=$(printf '%s\n' "$existing" | jq -r .head.sha)
 if [ -n "$existing" ] && [ -n "$title$body_file" ] && [ "$merge_asked" = false ] &&
-  [ "$start_head" = "$(printf '%s\n' "$existing" | jq -r .head.sha)" ] &&
+  { [ "$start_head" = "$pr_head" ] || [ "$start_head" = "$remote_sha" ]; } &&
   git -C "$root" merge-tree --write-tree "$base_sha" HEAD >/dev/null 2>&1; then
   rebase=false
   git -C "$root" merge-base --is-ancestor "$base_sha" HEAD ||
@@ -310,25 +340,9 @@ if [ -n "$body_file" ]; then
   ' >"$body_with_issue"
 fi
 
-# The remote the branch is pushed to: the one that holds head_owner's copy of the repository (a fork's own
-# remote when contributing from a fork), else the one that holds the target repository, whatever it is named.
-remote=
-for want in $(printf '%s\n' "$head_owner/${repo#*/}" "$repo" | tr A-Z a-z); do
-  for r in $(git -C "$root" remote); do
-    case $(git -C "$root" remote get-url --push "$r" | tr A-Z a-z) in
-      *"$want"|*"$want".git) remote=$r; break ;;
-    esac
-  done
-  [ -z "$remote" ] || break
-done
-[ -n "$remote" ] || remote=$(git -C "$root" remote | head -n 1)
-[ -n "$remote" ] || fail "no git remote to push to"
-
-remote_sha=$(github_retry 'read the remote branch' git -C "$root" ls-remote "$remote" "refs/heads/$branch") || exit 2
-remote_sha=${remote_sha%%[[:space:]]*}
-if [ -n "$existing" ]; then
-  pr_head=$(printf '%s\n' "$existing" | jq -r .head.sha)
-  [ -z "$remote_sha" ] || [ "$remote_sha" = "$pr_head" ] || fail "the remote branch moved since GitHub last saw it; fetch it and look before pushing"
+# GitHub's API can report the old head for a while after a push, so a head this checkout itself pushed last passes too.
+if [ -n "$existing" ] && [ -n "$remote_sha" ] && [ "$remote_sha" != "$pr_head" ] && ! pushed_here "$remote_sha"; then
+  fail "the remote branch moved since GitHub last saw it; fetch it and look before pushing"
 fi
 if [ "$remote_sha" = "$(git -C "$root" rev-parse HEAD)" ]; then
   :

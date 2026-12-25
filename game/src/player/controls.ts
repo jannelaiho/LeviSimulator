@@ -39,6 +39,8 @@ export class Controls {
   private touchLock = false;
 
   escAt = -Infinity;
+  /** how many steps of the game have read the controls */
+  sampled = 0;
   /** true while a blur event sent by the game itself, not by the window, is handled */
   lettingGo = false;
 
@@ -194,6 +196,7 @@ export class Controls {
   }
 
   sample(camYaw: number, out: SimInput): SimInput {
+    this.sampled++;
     const ar = !this.arrowLook;
     out.forward =
       (this.onward.on || this.goingOn("KeyW") || (ar && this.down("ArrowUp")) ? 1 : 0) - (this.goingOn("KeyS") || (ar && this.down("ArrowDown")) ? 1 : 0);

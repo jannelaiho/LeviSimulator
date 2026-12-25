@@ -1188,6 +1188,7 @@ export function installVoice(o: VoiceOptions): VoiceSystem {
   voiceApi.heard = () => v.heard;
   voiceApi.talkPill = () => v.talkPill;
   voiceApi.micMuted = () => v.micMuted;
+  voiceApi.ringing = () => v.calls.ringsBeside;
   voiceApi.touchTalking = () => v.touchHeld;
   voiceApi.inOpenMeeting = () => v.meetOpenHere;
   voiceApi.roomOpenMic = { get: () => v.settings.meetOpen, set: (on) => v.setMeetOpen(on) };

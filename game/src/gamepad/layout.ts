@@ -32,6 +32,8 @@ export type PadMode =
   | "pick"
   | "karaoke"
   | "game"
+  | "darts"
+  | "molkky"
   | "conga"
   | "derby"
   | "drive"
@@ -44,6 +46,8 @@ type Keys = Partial<Record<number, string>>;
 
 const ARROWS: Keys = { [BTN.up]: "ArrowUp", [BTN.down]: "ArrowDown", [BTN.left]: "ArrowLeft", [BTN.right]: "ArrowRight" };
 const STEER: Keys = { [BTN.up]: "KeyW", [BTN.down]: "KeyS", [BTN.left]: "KeyA", [BTN.right]: "KeyD" };
+const POWER: Keys = { [BTN.up]: "KeyW", [BTN.down]: "KeyS" };
+const GAME: Keys = { ...STEER, [BTN.south]: "Space", [BTN.r2]: "Space", [BTN.west]: "KeyE", [BTN.east]: "Escape", [BTN.menu]: "Escape" };
 const LIST: Keys = { ...ARROWS, [BTN.south]: "Enter", [BTN.east]: "Escape", [BTN.menu]: "Escape" };
 const FOOT: Keys = {
   [BTN.south]: "Space",
@@ -102,7 +106,9 @@ const KEYS: Record<PadMode, Keys> = {
     [BTN.east]: "ArrowRight",
     [BTN.menu]: "Escape",
   },
-  game: { ...STEER, [BTN.south]: "Space", [BTN.r2]: "Space", [BTN.west]: "KeyE", [BTN.east]: "Escape", [BTN.menu]: "Escape" },
+  game: GAME,
+  darts: GAME,
+  molkky: GAME,
   conga: { [BTN.south]: "Space", [BTN.west]: "KeyE", [BTN.east]: "Escape", [BTN.menu]: "Escape" },
   derby: { ...STEER, [BTN.r2]: "KeyW", [BTN.l2]: "KeyS", [BTN.west]: "KeyE", [BTN.menu]: "Escape" },
   drive: { ...without(FOOT, BTN.l2, BTN.r2), [BTN.north]: "KeyV", [BTN.left]: "KeyK" },
@@ -118,7 +124,10 @@ export const keyFor = (mode: PadMode, button: number): string | null => KEYS[mod
 export const PICK_ORDER = ["south", "west", "north", "r1", "l1"] as const;
 
 /** The stick stands in for these keys, one per direction, in rooms that only listen to keys. */
-export const stickKeysOf = (mode: PadMode): Keys | null => (mode === "game" || mode === "derby" ? STEER : null);
+export const stickKeysOf = (mode: PadMode): Keys | null => (mode === "game" || mode === "derby" ? STEER : mode === "molkky" ? POWER : null);
+
+/** How fast a stick pushed all the way moves the aim of a game, in pixels of mouse a second; 0 where nothing is aimed. */
+export const gameAimSpeed = (mode: PadMode): number => (mode === "darts" ? 1300 : mode === "molkky" ? 450 : 0);
 
 /** Modes where the stick moves a mark one step at a time. */
 export const stepsByStick = (mode: PadMode): boolean => mode === "panel" || mode === "keys";

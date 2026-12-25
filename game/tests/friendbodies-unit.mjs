@@ -11,12 +11,14 @@ export { RemotePlayers, sampleFrom } from "./src/net/remotes.ts";
 export { setShadowReach } from "./src/render/outOfSight.ts";
 export { Lifts } from "./src/world/lifts.ts";
 export { makeSimWorld } from "./src/player/worldAdapter.ts";
-export { stepLift, isSurfaceLift } from "./src/sim/physics.ts";
+export { stepLift, stepCrashed, isSurfaceLift } from "./src/sim/physics.ts";
 export { Avatar } from "./src/player/avatar.ts";
 export { seatOnLine } from "./src/friendBodies/rope.ts";
 export { SharedLift } from "./src/friendBodies/sharedLift.ts";
 export { installBody } from "./src/npc/body/mesh.ts";
 export { newState } from "./src/sim/state.ts";
+export { crash } from "./src/sim/crashState.ts";
+export { stepLiftDrop } from "./src/sim/liftExit.ts";
 export { F } from "./src/net/protocol.ts";
 export { joinToWire, JK } from "./src/bus/wire.ts";
 export { Balls, leavesMark } from "./src/snowball/balls.ts";
@@ -156,6 +158,93 @@ for (const [mode, x] of [
   }
   ok(inHead === 0 && Math.hypot(m.at.x - X, m.at.z - Z) > 0.7, `falling on a friend's head in mode ${mode}, ${x} m off, ends beside them and not in them`);
 }
+/** Lets a crashed player slide by the game's own rules until they lie; `gap` is the least distance from the friend to the lying body. */
+function slide(m, { seconds = 4, step = (s) => g.stepCrashed(s, onLifts, DT) } = {}) {
+  const p = m.s.player;
+  const friend = { ...m.friend.held };
+  let gap = Infinity;
+  let jump = 0;
+  for (let t = 0; t < seconds; t += DT) {
+    step(m.s);
+    const { x, z } = p;
+    m.tick();
+    jump = Math.max(jump, Math.hypot(p.x - x, p.z - z));
+    if (p.y > Y + 1.6) continue;
+    const [fx, fz] = p.mode === "crashed" && p.fall ? [-Math.sin(p.yaw), -Math.cos(p.yaw)] : [0, 0];
+    const along = Math.max(-0.55, Math.min(0.55, (friend.x - p.x) * fx + (friend.z - p.z) * fz));
+    gap = Math.min(gap, Math.hypot(p.x + fx * along - friend.x, p.z + fz * along - friend.z));
+  }
+  const still = m.friend.held.x === friend.x && m.friend.held.z === friend.z;
+  return { gap, jump, still };
+}
+for (const [speed, from] of [
+  [20, 6],
+  [20, 2.5],
+  [10, 4],
+  [6, 3],
+  [3.5, 1.7],
+])
+  for (const off of [0, 0.3, -0.3]) {
+    const m = meet({ me: { x: X + off, z: Z + from, mode: "ski" } });
+    const p = m.s.player;
+    p.vz = -speed;
+    g.crash(m.s);
+    const { gap, jump, still } = slide(m);
+    ok(gap > 0.55 && still, `a fall at ${speed} m/s from ${from} m, ${off} m off a friend's middle, does not go through them (${gap.toFixed(2)} m)`);
+    ok(jump < 0.16, `and is led aside without a leap (${jump.toFixed(2)} m a tick at most)`);
+    if (speed >= 10) ok(p.z < Z - 1, "and slides on behind them");
+  }
+{
+  const down = meet({ cur: { y: Y - 1.6 }, me: { z: Z + 4.5, mode: "crashed", vz: -20, speed: 20 } });
+  down.tick();
+  down.tick();
+  ok(down.at.x !== X, "on a steep slope a fall is led round a friend further down in good time");
+  const below = meet({ cur: { y: Y - 1.6 }, me: { z: Z + 0.6, mode: "crashed", vz: -20, speed: 20 } });
+  below.tick();
+  below.tick();
+  ok(below.at.x === X, "but not round one who stands under a ledge");
+  const real = world.collide;
+  for (const [speed, from, room] of [
+    [20, 5, 0.3],
+    [10, 5, 0.3],
+    [5, 2, 0.3],
+    [20, 5, 0.68],
+  ]) {
+    const m = meet({ me: { x: X + 0.1, z: Z + from, mode: "ski" } });
+    m.s.player.vz = -speed;
+    g.crash(m.s);
+    world.collide = (p) => p.x > X + room && ((p.x = X + room), true);
+    const { gap } = slide(m);
+    world.collide = real;
+    if (room < 0.5) ok(gap > 0.5 && m.at.z > Z, `a fall at ${speed} m/s between a friend and a wall stops against the friend (${gap.toFixed(2)} m)`);
+    else ok(gap > 0.6 && m.at.z < Z - 1, `and slides on where the wall leaves ${room} m (${gap.toFixed(2)} m)`);
+  }
+  const far = meet({ me: { x: X + 0.9, z: Z + 6, mode: "ski" } });
+  far.s.player.vz = -20;
+  g.crash(far.s);
+  ok(slide(far).jump === 0, "a fall that passes beside a friend is left alone");
+  const m = meet({ me: { x: X, z: Z + 0.5, mode: "crashed", crashT: 1, fall: { t: 1, pt: 0, phase: 1, lie: 1, up: 1, h: 0, ct: 1 } } });
+  ok(slide(m, { seconds: 0.5 }).jump === 0, "nobody who has come to lie is pushed about");
+}
+for (const kind of ["car", "van"]) {
+  const car = { kind, x: X, y: Y, z: Z, yaw: Math.PI / 2, speed: 0 };
+  const m = meet({ cur: { mode: "drive", vehicle: kind }, car, me: { z: Z + 6, mode: "ski" } });
+  m.s.player.vz = -20;
+  g.crash(m.s);
+  slide(m);
+  ok(m.at.z > Z + g.VEHICLE_SPECS[kind].wid / 2, `a fall ends against a friend's ${kind} (${(m.at.z - Z).toFixed(2)} m)`);
+}
+for (const [h, vx, off] of [
+  [4, 0, 0.1],
+  [4, 5, -2],
+  [9, 5, -5],
+  [9, 0, 0],
+]) {
+  const m = meet({ me: { x: X + off, y: Y + h, z: Z, vx, mode: "crashed", grounded: false, crashT: 9 } });
+  m.s.player.liftDrop = { h, kind: 1, t: 0, landed: false, lt: 0, impact: 0, deep: false, liftId: "", liftType: "chair_lift", liftS: 0 };
+  const { gap, still } = slide(m, { step: (s) => g.stepLiftDrop(s, onLifts, DT) || g.stepCrashed(s, onLifts, DT) });
+  ok(gap > 0.5 && still, `a jump off a chair ${h} m up at ${vx} m/s comes down beside a friend and not in them (${gap.toFixed(2)} m)`);
+}
 {
   const m = meet({ me: { x: X, y: Y + 2, z: Z + 3, mode: "ski", grounded: false } });
   m.go(0, -12, 0.4);
@@ -201,7 +290,7 @@ for (const [what, cur] of [
 for (const [what, me] of [
   ["on a bench", { bench: { key: "b" } }],
   ["riding a lift", { mode: "lift" }],
-  ["lying after a fall", { fall: { phase: 1 } }],
+  ["lying after a fall", { mode: "crashed", fall: { phase: 1 } }],
   ["at the wheel", { mode: "drive" }],
 ]) {
   const m = meet({ cur: { mode: "drive", vehicle: "van" }, car: { kind: "van", x: X, y: Y, z: Z, yaw: 0, speed: 0 }, me: { x: X + 0.5, z: Z, ...me } });

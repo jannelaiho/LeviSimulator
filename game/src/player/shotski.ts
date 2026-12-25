@@ -1325,7 +1325,7 @@ const MATS = (() => {
   return { top, side, stripe, band, edge, plate, glass, base, drink };
 })();
 
-class SkiMesh {
+export class SkiMesh {
   readonly group = new THREE.Group();
   readonly tilt = new THREE.Group();
   private drinks: THREE.Mesh[] = [];

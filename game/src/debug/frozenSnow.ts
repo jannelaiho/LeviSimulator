@@ -27,7 +27,8 @@ export function frozenSnow(ctx: AppContext, x: number, z: number, yaw: number): 
   air.spray = spray;
   air.mount(scene);
   const wheel = new THREE.Vector3();
-  const hood = new THREE.Vector3();
+  // smoke is of a wreck at rest, so it stays over the hood
+  const hood = new THREE.Vector3(x + fx * 1.6, y + 1.2, z + fz * 1.6);
   const height = ctx.renderer.domElement.height;
   const step = () => {
     spray.update(SNOW_DT, ctx.state(), ctx.camera, height);
@@ -40,7 +41,6 @@ export function frozenSnow(ctx: AppContext, x: number, z: number, yaw: number): 
     car.x = x - fx * back;
     car.z = z - fz * back;
     wheel.set(car.x - fx * 1.4, y + 0.3, car.z - fz * 1.4);
-    hood.set(car.x + fx * 1.6, y + 1.2, car.z + fz * 1.6);
     roost.emit(car, SNOW_DT, world, false, false);
     if (i % 6 === 0) puffs.blownOff(wheel, car.vx, car.vz);
     if (i % 15 === 0) puffs.smoke(hood, 0x2a2b2e);

@@ -1,5 +1,5 @@
 import type { Controls } from "../player/controls";
-import { padClose, padMove, padPanels, padPress, padScroll } from "../ui/panelKeys";
+import { padClose, padLeave, padMove, padPanels, padPress, padReached, padScroll } from "../ui/panelKeys";
 import { isTextField } from "../ui/typing";
 import { BTN, BUTTONS, directionOf, keyFor, lookCurve, movesBody, type PadMode, Repeater, shapeStick, stepsByStick, stickKeysOf, trigger } from "./layout";
 
@@ -23,8 +23,8 @@ export interface PadGuns {
 
 export interface PadGame {
   controls: Controls;
-  /** `panels`: a panel of the page is in front */
-  mode(panels: boolean): PadMode;
+  /** `front`: the panel of the page that is in front */
+  mode(front: Element | undefined): PadMode;
   askedCard(): boolean;
   /** what waits for an answer: a place to meet can also be beamed to */
   invite(): "meet" | "other" | null;
@@ -54,6 +54,8 @@ export class Pad {
   private panels: Element[] = [];
   private panelsAge = Infinity;
   private running = false;
+  /** A stick still pushed from walking picks nothing in what has just opened. */
+  private centred = false;
   private mode: PadMode = "foot";
 
   constructor(private readonly g: PadGame) {}
@@ -103,11 +105,13 @@ export class Pad {
       this.panels = padPanels(this.g.askedCard());
       this.panelsAge = 0;
     }
-    const mode = this.g.mode(this.panels.length > 0);
+    const mode = this.g.mode(this.panels[0]);
     if (mode === this.mode) return;
     if (this.mode === "gun") this.g.guns.setBreath(false), this.held[BTN.l2] === "aim" && this.release(BTN.l2);
     this.running = false;
+    this.centred = false;
     this.mode = mode;
+    if (mode === "map") padLeave(this.panels);
   }
 
   private press(b: number): void {
@@ -117,7 +121,7 @@ export class Pad {
       else if (b === BTN.east || b === BTN.menu) padClose(this.panels);
       return;
     }
-    if (mode === "map" && b === BTN.south) return g.pickOnMap();
+    if (mode === "map" && b === BTN.south) return padReached(this.panels) ? padPress(this.panels) : g.pickOnMap();
     if (mode === "map" && b === BTN.west) return g.teleportOnMap();
     if (mode === "gun") {
       if (b === BTN.r2) return void g.guns.fireOnce();
@@ -178,19 +182,30 @@ export class Pad {
     if (code) send(code, true);
   }
 
+  private crossWay(): number {
+    for (let b: number = BTN.up; b <= BTN.right; b++) if (this.was[b]) return b;
+    return -1;
+  }
+
   private point(pushed: number, looked: number, dt: number, zoom: number): void {
     const { mode, g, move, look } = this;
     let way = -1;
+    if (!pushed) this.centred = true;
+    const moved = this.centred ? pushed : 0;
+    const by = looked > STICK_KEY || looked > moved ? look : move;
+    const far = by === look ? looked : moved;
     if (mode === "wheel" || mode === "choice") {
-      const by = looked > pushed ? look : move;
-      if (Math.max(looked, pushed) > STICK_KEY) mode === "wheel" ? g.aimWheel(by.x, by.y) : g.aimChoice(by.x, by.y);
+      if (far > STICK_KEY) mode === "wheel" ? g.aimWheel(by.x, by.y) : g.aimChoice(by.x, by.y);
     } else if (mode === "map") {
-      const by = looked > pushed ? look : move;
-      if (by.x || by.y) g.panMap(-by.x * MAP_PX_S * dt, -by.y * MAP_PX_S * dt);
+      if (far) {
+        padLeave(this.panels);
+        g.panMap(-by.x * MAP_PX_S * dt, -by.y * MAP_PX_S * dt);
+      }
       if (zoom) g.zoomMap(Math.exp(-zoom * MAP_ZOOM_S * dt));
+      way = this.crossWay();
     } else if (stepsByStick(mode)) {
-      way = directionOf(move.x, move.y);
-      if (way < 0) for (let b: number = BTN.up; b <= BTN.right; b++) if (this.was[b]) way = b;
+      way = moved ? directionOf(move.x, move.y) : -1;
+      if (way < 0) way = this.crossWay();
       if (mode === "panel" && look.y) padScroll(this.panels, look.y * SCROLL_PX_S * dt);
     } else if (looked) {
       const px = LOOK_PX_S * lookCurve(looked) * dt * (mode === "gun" && g.guns.aim > PRESSED ? AIM_LOOK : 1);
@@ -198,7 +213,8 @@ export class Pad {
       g.controls.mouseDY += look.y * px;
     }
     if (!this.steps.step(way, dt)) return;
-    if (mode === "panel") padMove(this.panels, way === BTN.right ? 1 : way === BTN.left ? -1 : 0, way === BTN.down ? 1 : way === BTN.up ? -1 : 0);
+    if (mode === "panel" || mode === "map")
+      padMove(this.panels, way === BTN.right ? 1 : way === BTN.left ? -1 : 0, way === BTN.down ? 1 : way === BTN.up ? -1 : 0);
     else if (!this.held[way]) {
       const code = keyFor(mode, way);
       if (code) send(code, true), send(code, false);

@@ -91,8 +91,15 @@ const keyNames = (n: PadButtons): Record<string, string> => ({
 const phrases = (n: PadButtons): [RegExp, string][] => [
   [
     /Drag · <kbd>\+<\/kbd><kbd>−<\/kbd> zoom · <kbd>M<\/kbd> close/g,
-    `Stick moves · ${n.l2} ${n.r2} zoom · ${n.south} pick, again to go · ${n.west} teleport · ${n.east} close`,
+    `Stick moves · ${n.l2} ${n.r2} zoom · ${n.south} pick, again to go · ${n.west} teleport · D-pad: buttons · ${n.east} close`,
   ],
+  [/W kick · A\/D steer · S brake/g, `${n.r2} kick · stick ←→ steer · ${n.l2} brake`],
+  [/(?<=^|[ :(])W(?=: walk| (?:pole|push|walk|kick|pull|to ski|in rhythm)\b)/g, "stick ↑"],
+  [/(?<=[ :(])S(?=: whoa| (?:plough|brake|whoa|let go|heels)\b)/g, "stick ↓"],
+  [/<b>Esc<\/b>: flee/g, `<b>${n.menu}</b>: flee`],
+  [/<b>← ↓ ↑ →<\/b> \(or <b>D F J K<\/b>\)/g, `<b>${n.west} ${n.south} ${n.north} ${n.east}</b> or the <b>D-pad</b>`],
+  [/Leaderboard · Esc \/ E/g, `Leaderboard · ${n.menu}`],
+  [/(?<=\bhold )I\b/gi, n.l1],
   [/H help · M map/g, `${n.menu} menu · ${n.view} map`],
   [/<b>S<\/b> reverse|<b>S<\/b>(?=\)$)/g, `<b>${n.l2}</b> reverse`],
   [/<b>\d<\/b>(?:–<b>\d+<\/b>)? choose · <b>Esc<\/b>/g, `<b>${n.east}</b>`],
@@ -116,12 +123,13 @@ const phrases = (n: PadButtons): [RegExp, string][] => [
   [/\bW\/Space\b/g, n.south],
 ];
 
-const LETTER = "E|Q|C|R|F|G|V|M|P|J|Y|I|H";
-const WORD = "WASD|Space|SPACE|Shift|Esc|Tab|RMB|LMB|A/D|W/S|S/W";
+const LETTER = "E|Q|C|R|F|G|V|M|P|J|Y|H";
+const WORD = "WASD|Space|SPACE|Esc|RMB|LMB|A/D|W/S|S/W";
+const PROSE_TOO = "Shift(?! over)|Tab";
 const ALONE = /^(\s*)(Hold |Press )?(.+?)(\s*)$/su;
 // a lone letter in running text is a key only where a key is named, never in "Plan C" or "Vitamin C"
 const RUNNING = new RegExp(
-  String.raw`(?<![\p{L}\p{N}_'’.&+-])(?:(${WORD})|(?<=^|[·:(,] ?|\b(?:[Hh]old|[Pp]ress|[Tt]ap|[Ww]ith|or) |/ )(${LETTER})(?=$|[ :,.)]))(?![\p{L}\p{N}_'’&+-])`,
+  String.raw`(?<![\p{L}\p{N}_'’.&+-])(?:(${WORD})|(?<=^|[·:(,] ?|\b(?:[Hh]old|[Pp]ress|[Tt]ap|[Ww]ith|or) |/ )(?:${LETTER}|${PROSE_TOO})(?=$|[ :,.)]))(?![\p{L}\p{N}_'’&+-])`,
   "gu",
 );
 

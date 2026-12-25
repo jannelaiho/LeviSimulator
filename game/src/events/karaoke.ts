@@ -5,6 +5,7 @@ import { hash01 } from "../npc/rng";
 import { makeLayout } from "../interiors/layout";
 import type { VenueData, World } from "../types";
 import type { Song } from "./schedule";
+import { keyText } from "../ui/keyLayout";
 import { onTouch } from "../ui/touchTexts";
 import { ease } from "../comfort/timing";
 import { escapeHtml } from "../ui/escapeHtml.ts";
@@ -201,7 +202,7 @@ export class KaraokeGame {
     this.active = true;
     this.titleEl.textContent = song.title;
     this.byEl.textContent = `originally by ${song.by} · ${song.bpm} bpm`;
-    this.helpEl.innerHTML = onTouch("Press <b>← ↓ ↑ →</b> (or <b>D F J K</b>) as each note hits the line · <b>Esc</b>: flee the stage");
+    this.helpEl.innerHTML = keyText(onTouch("Press <b>← ↓ ↑ →</b> (or <b>D F J K</b>) as each note hits the line · <b>Esc</b>: flee the stage"));
     this.boardEl.innerHTML = "";
     this.el.classList.remove("board");
     this.el.classList.add("show");
@@ -211,7 +212,7 @@ export class KaraokeGame {
   showBoard(rows: { name: string; score: number; me: boolean }[]): void {
     this.boardEl.innerHTML = `<table>${rows.map((r, i) => `<tr class="${r.me ? "me" : ""}"><td>${i + 1}.</td><td>${r.name}</td><td>${r.score}</td></tr>`).join("")}</table>`;
     this.el.classList.add("board");
-    this.helpEl.textContent = onTouch("Leaderboard · Esc / E to close");
+    this.helpEl.textContent = keyText(onTouch("Leaderboard · Esc / E to close"));
     this.closeAt = performance.now() / 1000 + 9;
   }
 

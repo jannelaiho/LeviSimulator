@@ -74,7 +74,7 @@ export function namePadButtons(kind: PadKind | null): void {
 export const padButtons = (): PadButtons | null => pad?.buttons ?? null;
 
 /** What picks the entry at `i` (from 0) of a short numbered list. */
-export const pickName = (i: number): string => pad?.pick(i) ?? String(i + 1);
+export const pickName = (i: number): string => (TOUCH ? undefined : pad?.pick(i)) ?? String(i + 1);
 
 /** Key names in a text or in HTML, as printed on the player's own keyboard. Touch texts are left alone: there Q and E become the names of buttons. */
 export const keyText = (text: string): string => (TOUCH ? text : pad ? pad.relabel(text) : relabel(text, layout));

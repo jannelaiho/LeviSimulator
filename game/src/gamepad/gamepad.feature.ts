@@ -42,15 +42,14 @@ export default defineFeature("gamepad", {
       if (interiors.bar.busy || minigames.current || interiors.plungeHold) return "game";
       return (s as SimState & { happenings?: { sled?: unknown } }).happenings?.sled ? "derby" : null;
     };
-    const mode = (panels: boolean): PadMode => {
+    const mode = (front: Element | undefined): PadMode => {
       if (filmPlaying()) return "film";
       if (document.querySelector(".webcam.show")) return "webcams";
       if (wheels.isOpen) return "wheel";
       if (menu.isOpen) return "keys";
       if (phone.selfie) return phone.feed.sheetOpen ? "keys" : "camera";
-      if (panels) return "panel";
+      if (front) return front.classList.contains("map2") ? "map" : "panel";
       if (ui.choice.isOpen) return "choice";
-      if (ui.map.isOpen) return "map";
       if (!ctx.active()) return "panel";
       if (ui.overlayOpen() || isTextField(document.activeElement)) return "keys";
       const s = ctx.state();

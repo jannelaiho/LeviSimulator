@@ -11,11 +11,11 @@ globalThis.KeyboardEvent = class {
     Object.assign(this, { type }, init);
   }
 };
-globalThis.document = { body, activeElement: null, querySelector: () => null, querySelectorAll: () => [] };
+globalThis.document = { body, activeElement: null, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/gamepad/layout.ts"; export { Pad } from "./src/gamepad/pad.ts"; export { PadNames, padKind } from "./src/ui/padNames.ts";
+    contents: `export * from "./src/gamepad/layout.ts"; export { Pad } from "./src/gamepad/pad.ts"; export { default as feature } from "./src/gamepad/gamepad.feature.ts"; export { PadNames, padKind } from "./src/ui/padNames.ts";
       export { keyText, namePadButtons, pickName } from "./src/ui/keyLayout.ts"; export { promptHtml } from "./src/ui/promptHtml.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
@@ -53,6 +53,11 @@ same(M.keyFor("drive", BTN.left), "KeyK", "the radio in a car");
 same(ps.relabel("<b>Hold E</b> Pack a big one · <b>Q</b> Sip"), "<b>Hold □</b> Pack a big one · <b>○</b> Sip", "a prompt on PlayStation");
 same(xbox.relabel("<b>E</b> Talk · <b>Q</b> Sip · <b>C</b> Skis"), "<b>X</b> Talk · <b>B</b> Sip · <b>Y</b> Skis", "a prompt on Xbox, no name read twice");
 same(ps.relabel("Hold Q: throw it. Press E to sit"), "Hold ○: throw it. Press □ to sit", "keys inside a message");
+same(ps.relabel("I lost a boot! Sorry, I can't"), "I lost a boot! Sorry, I can't", "a person saying I is not a key");
+same(ps.relabel("Shift over at Bar. ★ Night Shift"), "Shift over at Bar. ★ Night Shift", "nor is a night shift");
+same(ps.relabel("A pistol. (Hold I to use it.) W kick, Shift run"), "A pistol. (Hold L1 to use it.) stick ↑ kick, L3 run", "but both are where a key is named");
+same(ps.relabel("W pole · A/D carve · S plough · Space jump"), "stick ↑ pole · stick ←→ carve · stick ↓ plough · ✕ jump", "the skiing hint names no key");
+same(ps.relabel("W kick · A/D steer · S brake."), "R2 kick · stick ←→ steer · L2 brake.", "a kick sled goes by the triggers");
 same(ps.relabel("Plan C fails. A tourist gets Vitamin C, Erkki E."), "Plan C fails. A tourist gets Vitamin C, Erkki E.", "letters that are no keys stay");
 same(ps.relabel('<b data-code="KeyQ">Space</b>'), '<b data-code="KeyQ">✕</b>', "the code behind a key cap stays");
 same(ps.relabel("Stuck! <b>S</b> reverse"), "Stuck! <b>L2</b> reverse", "reversing is a trigger");
@@ -167,8 +172,95 @@ sent.length = 0;
 pad.letGo();
 same([sent, controls.stick], [["-Space"], null], "a held button too");
 
+frame();
+mode = "wheel";
+frame([], [0, -1, 0, 0]);
+same(calls, ["used"], "a stick still pushed from walking picks nothing on a wheel that opens");
+frame([], [0, -1, 1, 0]);
+same(calls, ["used", "wheel"], "but the other stick does");
+frame();
+frame([], [0, -1, 0, 0]);
+same(calls, ["used", "wheel"], "and so does the first, once it was let go");
+frame();
+
+mode = "conga";
+frame([BTN.west]);
+same(sent, ["+KeyE"], "square leaves the conga, as the text says");
+frame();
+
 mode = "map";
+frame();
 frame([BTN.south], [1, 0, 0, 0], { [BTN.r2]: 1 });
 same(calls, ["used", "pick", "pan", "zoom"], "on the map: pick, move and zoom");
+
+frame();
+
+const page = { listeners: {}, loop: null, pad: { id: "DualSense", index: 0, connected: true, mapping: "standard", axes: [0, 0, 0, 0], buttons: [] } };
+const press = (down = [], axes = [0, 0, 0, 0]) => {
+  page.pad.axes = axes;
+  page.pad.buttons = Array.from({ length: 18 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 }));
+  sent.length = calls.length = 0;
+  page.loop((page.now = (page.now ?? 0) + 200));
+};
+const shown = new Set();
+class Panel extends HTMLElement {
+  constructor(name) {
+    super();
+    this.classList = { contains: (c) => c === name };
+  }
+  checkVisibility = () => true;
+  querySelectorAll = () => [];
+  contains = () => false;
+  dispatchEvent = (e) => sent.push(`panel ${e.type} ${e.code}`);
+}
+const panels = { ".map2.show": new Panel("map2"), ".snd-panel.show": new Panel("snd-panel") };
+Object.assign(document, {
+  querySelector: (s) => (shown.has(s) ? panels[s] : null),
+  hasFocus: () => true,
+  hidden: false,
+  createElement: () => ({ remove() {} }),
+  head: { append() {} },
+  documentElement: { classList: { add() {}, remove() {}, contains: () => false } },
+});
+window.addEventListener = (type, f) => (page.listeners[type] = f);
+globalThis.requestAnimationFrame = (f) => ((page.loop = f), 1);
+globalThis.cancelAnimationFrame = () => {};
+Object.defineProperty(globalThis, "navigator", { value: { getGamepads: () => [page.pad] }, configurable: true });
+const quiet = new Proxy(() => undefined, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : undefined) });
+const map = {
+  isOpen: false,
+  pan: () => calls.push("pan"),
+  zoomBy: () => calls.push("zoom"),
+  pickMiddle: () => calls.push("pick"),
+  teleportPicked: () => calls.push("teleport"),
+};
+const parts = { events: { karaoke: {} }, interiors: { bar: {} }, minigames: {}, crime: { guns: { drawn: () => null, setBreath() {} } } };
+const played = { stick: null, mouseDX: 0, mouseDY: 0, byPad: true };
+M.feature.mount({
+  controls: played,
+  ui: { map, choice: {}, overlayOpen: () => map.isOpen },
+  get: (name) => parts[name] ?? quiet,
+  active: () => true,
+  state: () => ({ player: { mode: "walk" } }),
+  onDispose() {},
+  toast() {},
+});
+page.listeners.gamepadconnected({ gamepad: page.pad });
+press();
+press([BTN.view]);
+same(sent, ["+KeyM"], "in the game itself: Create opens the map");
+map.isOpen = true;
+shown.add(".map2.show");
+press();
+press();
+press([BTN.south], [1, 0, 0, 0]);
+same(calls, ["pick", "pan"], "and there the stick moves the map and the cross picks a place");
+press();
+press([BTN.west]);
+same(calls, ["teleport"], "square teleports");
+shown.add(".snd-panel.show");
+press();
+press([BTN.east], [1, 0, 0, 0]);
+same([calls, sent], [[], ["panel keydown Escape", "panel keyup Escape"]], "settings over the map come first");
 
 process.exit(failed ? 1 : 0);

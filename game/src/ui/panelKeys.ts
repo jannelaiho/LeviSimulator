@@ -2,18 +2,9 @@ import { nextInDirection } from "../gamepad/layout";
 import { TOUCH } from "./device";
 import { isTextField } from "./typing";
 
+const MAP = ".map2.show";
 /** In front first. A panel that takes every key itself (webcams, the pause menu, the camera and its post sheet) is not listed. */
-const MODAL = [
-  ".loading.failed",
-  ".snd-panel.show",
-  ".pf-code.show",
-  ".pf-creator.show",
-  ".overlay.help.show",
-  ".gift-screen",
-  ".air-invite",
-  ".map2.show",
-  ".ph.show",
-];
+const MODAL = [".loading.failed", ".snd-panel.show", ".pf-code.show", ".pf-creator.show", ".overlay.help.show", ".gift-screen", ".air-invite", MAP, ".ph.show"];
 const TITLE = ".title.show";
 const CARD = ".pop-card.show";
 const SETTINGS_BUTTON = ".snd-btn";
@@ -88,7 +79,15 @@ function turn(el: HTMLElement, dx: number): boolean {
   if (el instanceof HTMLInputElement && el.type === "range") {
     if (dx > 0) el.stepUp();
     else el.stepDown();
+  } else if (el instanceof HTMLInputElement && el.type === "radio") {
+    const group = [...document.querySelectorAll<HTMLInputElement>(`input[type=radio][name="${el.name}"]`)].filter((o) => !o.disabled);
+    const next = group[group.indexOf(el) + dx];
+    if (!next) return false;
+    next.click();
+    reach(next);
+    return true;
   } else if (el instanceof HTMLSelectElement) el.selectedIndex = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + dx));
+  else if (el.closest(MAP)) return false;
   else {
     const code = dx > 0 ? "ArrowRight" : "ArrowLeft";
     return !el.dispatchEvent(new KeyboardEvent("keydown", { code, key: code, bubbles: true, cancelable: true }));
@@ -119,6 +118,10 @@ export function padMove(roots: Element[], dx: number, dy: number): void {
   if (i >= 0) reach(others[i]);
 }
 
+export const padReached = (roots: readonly Element[]): boolean => focused(roots) !== null;
+
+export const padLeave = (roots: readonly Element[]): void => focused(roots)?.blur();
+
 export function padPress(roots: Element[]): void {
   const at = focused(roots);
   if (at) at.click();
@@ -131,12 +134,28 @@ export function padClose(roots: readonly Element[]): void {
   for (const type of ["keydown", "keyup"]) at.dispatchEvent(new KeyboardEvent(type, { code: "Escape", key: "Escape", bubbles: true, cancelable: true }));
 }
 
-export function padScroll(roots: readonly Element[], px: number): void {
-  let el: Element | null = focused(roots) ?? roots[0] ?? null;
+const SCROLLER_AGE_MS = 250;
+let scroller: Element | null = null;
+let scrollerFrom: Element | null = null;
+let scrollerAt = -Infinity;
+
+function findScroller(roots: readonly Element[], from: Element | null): Element | null {
+  let el = from;
   while (el && el.scrollHeight <= el.clientHeight + 1) el = el.parentElement;
-  (
-    el ?? [...(roots[0]?.querySelectorAll("*") ?? [])].find((q) => q.scrollHeight > q.clientHeight + 1 && getComputedStyle(q).overflowY !== "visible")
-  )?.scrollBy(0, px);
+  if (el) return el;
+  for (const q of roots[0]?.querySelectorAll("*") ?? []) if (q.scrollHeight > q.clientHeight + 1 && getComputedStyle(q).overflowY !== "visible") return q;
+  return null;
+}
+
+export function padScroll(roots: readonly Element[], px: number): void {
+  const from = focused(roots) ?? roots[0] ?? null;
+  const now = performance.now();
+  if (from !== scrollerFrom || now - scrollerAt > SCROLLER_AGE_MS) {
+    scroller = findScroller(roots, from);
+    scrollerFrom = from;
+    scrollerAt = now;
+  }
+  scroller?.scrollBy(0, px);
 }
 
 export const usingKeys = (): boolean => byKey;

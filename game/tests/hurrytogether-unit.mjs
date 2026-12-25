@@ -1,5 +1,4 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { friendState } from "./helpers/friend.mjs";
 import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 
 installBrowserStubs();
@@ -11,7 +10,8 @@ export { makeSimWorld } from "./src/player/worldAdapter.ts";
 export { stepLift, liftPace, setLiftHurry } from "./src/sim/physics.ts";
 export { newState } from "./src/sim/state.ts";
 export { sampleFrom } from "./src/net/remotes.ts";
-export { F } from "./src/net/protocol.ts";
+export { Net } from "./src/net/index.ts";
+export { F, SERVER_FX, validState } from "./src/net/protocol.ts";
 export * as THREE from "three";
 `);
 let bad = 0;
@@ -19,11 +19,13 @@ const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"} ${m}`);
   if (!c) bad++;
 };
+const liftTypes = new Map();
 const DT = 1 / 60;
 const SEND_MS = 100;
 const DRAWN_LATE_MS = 120;
 const { world, f } = buildWorld(g);
 const w = g.makeSimWorld({ ...world });
+for (const l of f.lifts) liftTypes.set(l.id, l.type);
 const liftOf = (type) => f.lifts.filter((l) => l.type === type).sort((a, b) => w.liftPath(b.id).total - w.liftPath(a.id).total)[0];
 
 /** Riders with a game each. `delay` is how old a message is when it arrives; `keys` maps seconds to what somebody does then. */
@@ -44,8 +46,8 @@ function ride(type, starts, { delay = 100, keys = {}, secs = 40, deaf = [], mute
     for (const me of games) {
       const p = me.s.player;
       if (n % Math.round(SEND_MS / (DT * 1000)) === me.id && !quiet(me.id - 1, n * DT)) {
-        const flags = p.mode === "lift" ? g.F.seated | (p.fastForward && !me.s.liftStall && !deaf.includes(me.id - 1) ? g.F.hurriesLift : 0) : g.F.grounded;
-        const wire = friendState({ mode: p.mode, x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: p.speed, flags });
+        const wire = g.validState(g.Net.prototype.localWire.call({ serverFx: g.SERVER_FX, liftTypes }, me.s));
+        if (deaf.includes(me.id - 1)) wire[7] &= ~g.F.hurriesLift;
         post.push({ due: now + delay, id: me.id, sample: g.sampleFrom(now, wire) });
       }
     }

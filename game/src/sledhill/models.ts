@@ -209,9 +209,9 @@ export function hutWallGeo(): THREE.BufferGeometry {
 }
 
 export function hutRoofGeos(): { boards: THREE.BufferGeometry[]; snow: THREE.BufferGeometry[] } {
-  const slab = (side: -1 | 1, thick: number, y: number) =>
-    new THREE.BoxGeometry(HUT.w + 0.5, thick, HUT.d * 0.62).rotateX(side * HUT_PITCH).translate(0, y, side * HUT.d * 0.24);
-  return { boards: [slab(-1, 0.12, 2.75), slab(1, 0.12, 2.75)], snow: [slab(-1, 0.1, 2.84), slab(1, 0.1, 2.84)] };
+  const slab = (side: -1 | 1, thick: number, y: number, past = 0.5) =>
+    new THREE.BoxGeometry(HUT.w + past, thick, HUT.d * 0.62).rotateX(side * HUT_PITCH).translate(0, y, side * HUT.d * 0.24);
+  return { boards: [slab(-1, 0.12, 2.75), slab(1, 0.12, 2.75)], snow: [slab(-1, 0.1, 2.84, 0.54), slab(1, 0.1, 2.84, 0.54)] };
 }
 
 export class HillView {

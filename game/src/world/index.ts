@@ -341,6 +341,8 @@ function buildSlopeFeatures(
     glow,
     lightSources,
     (x, z, r) => lifts.nearDeck(x, z, r),
+    (x, z, r) => queries.nearBuilding(x, z, r),
+    (x, z) => queries.isOnRoad(x, z) || queries.isOnPath(x, z),
   );
   return { jumps, shapes, pistes };
 }

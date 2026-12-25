@@ -11,6 +11,7 @@ import { STREET_GLSL, buildStreetWear, streetUniforms, updateStreets, type Stree
 import { RoadDeck } from "./roadDeck";
 import { BEND_M, bendShare, END_MARKS_M, END_SNOW_M, endShare, ROAD_GONE, startsInItself } from "./roadEnd";
 import { RoadOverlap, TUCK } from "./roadOverlap";
+import { RoadRoom } from "./roadRoom";
 import { xcNet } from "../sim/xcTrack";
 import { pathAtTrackEnds } from "./pathAtTrackEnds";
 import { isWalkwayRoad, WALKWAY_HALF_W, walkwayLines } from "./walkways";
@@ -61,6 +62,7 @@ export class RoadSurface {
   streets: StreetStats | null = null;
   readonly deck: RoadDeck;
   private overlap: RoadOverlap;
+  private room: RoadRoom;
   private self = -1;
 
   constructor(
@@ -75,6 +77,7 @@ export class RoadSurface {
   ) {
     this.group.name = "roads";
     this.deck = new RoadDeck(hf.half);
+    this.room = new RoadRoom(q, doors);
     this.overlap = new RoadOverlap(
       f.roads.map((r, i) => {
         const rank = drawnKind(r);
@@ -352,6 +355,13 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     const nx = -tz,
       nz = tx;
     const c = this.vert(b, x, z, lift, 0, v0, kind, hw, tx, tz, !full);
+    const open = kind > 2 || this.room.empty(x, z, hw);
+    const rim = (ca: number, sa: number, u: number, v: number) => {
+      const dx = tx * ca + nx * sa,
+        dz = tz * ca + nz * sa;
+      const far = open ? hw : this.room.round(x, z, dx, dz, hw);
+      return this.vert(b, x + far * dx, z + far * dz, lift, u, v, kind, hw, tx, tz, !full);
+    };
     const segs = full ? 14 : 8;
     const a0 = full ? -Math.PI : -Math.PI / 2,
       a1 = Math.PI / 2;
@@ -360,7 +370,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       const a = a0 + ((a1 - a0) * i) / segs;
       const ca = Math.cos(a),
         sa = Math.sin(a);
-      const r = this.vert(b, x + hw * (tx * ca + nx * sa), z + hw * (tz * ca + nz * sa), lift, sa * along, v0 + hw * ca * along, kind, hw, tx, tz, !full);
+      const r = rim(ca, sa, sa * along, v0 + hw * ca * along);
       if (prev >= 0) this.tri(b, c, r, prev);
       prev = r;
     }
@@ -369,7 +379,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
         const a = Math.PI / 2 + (Math.PI / 2) * (i / 4);
         const ca = Math.cos(a),
           sa = Math.sin(a);
-        const r = this.vert(b, x + hw * (tx * ca + nx * sa), z + hw * (tz * ca + nz * sa), lift, sa, v0 + hw * ca, kind, hw, tx, tz, !full);
+        const r = rim(ca, sa, sa, v0 + hw * ca);
         this.tri(b, c, r, prev);
         prev = r;
       }
@@ -438,8 +448,11 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       mit[i] = 1 / cosHalf;
       sharp.push(i > 0 && i < n - 1 && a[0] * c[0] + a[1] * c[1] < 0.8);
     }
-    const H = (i: number, s: number) => hf.heightAt(xs[i] - tz[i] * hw * mit[i] * s, zs[i] + tx[i] * hw * mit[i] * s);
     const wide = kind <= 2;
+    const room = wide ? this.room.sides(xs, zs, vs, tx, tz, hw) : null;
+    const halfAt = (i: number) => (room ? (room.left[i] + room.right[i]) / 2 : hw);
+    const offAt = (i: number, s: number) => (halfAt(i) * s + (room ? (room.right[i] - room.left[i]) / 2 : 0)) * mit[i];
+    const H = (i: number, s: number) => hf.heightAt(xs[i] - tz[i] * offAt(i, s), zs[i] + tx[i] * offAt(i, s));
     const probes = wide
       ? [
           [-1, -0.5, 0],
@@ -462,16 +475,17 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
         const any: number[] = [],
           over: number[] = [];
         for (let i = 0; i < n; i++) {
-          const x = xs[i] - tz[i] * hw * mit[i] * s,
-            z = zs[i] + tx[i] * hw * mit[i] * s;
+          const x = xs[i] - tz[i] * offAt(i, s),
+            z = zs[i] + tx[i] * offAt(i, s);
           const p = this.overlap.probe(this.self, x, z);
           any.push(Math.min(1, Math.max(-0.5, p.any)));
           over.push(Math.min(1, Math.max(-0.5, p.over)));
         }
         fields.push(any, over);
       }
-    const keep: number[] = [0];
     let k = 0;
+    const linear = (f: ArrayLike<number>, j: number, m: number, t: number, slack: number) => Math.abs(f[m] - f[k] - (f[j] - f[k]) * t) <= slack;
+    const keep: number[] = [0];
     while (k < n - 1) {
       let best = k + 1;
       for (let j = k + 2; j < n && vs[j] - vs[k] < 30; j++) {
@@ -493,7 +507,8 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
               break;
             }
           }
-          for (const f of fields) if (Math.abs(f[m] - f[k] - (f[j] - f[k]) * t) > 0.3) ok = false;
+          for (const f of fields) if (!linear(f, j, m, t, 0.3)) ok = false;
+          if (room && !(linear(room.left, j, m, t, 0.05) && linear(room.right, j, m, t, 0.05))) ok = false;
         }
         if (!ok) break;
         best = j;
@@ -502,7 +517,13 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       k = best;
     }
     const lift0 = liftOf(kind, seed);
-    this.deck.polyline(pts, hw, lift0, closed ? 0 : 8, 0.015);
+    if (room)
+      for (let i = 1; i < n; i++) {
+        const [ax, az, bx, bz] = [i - 1, i].flatMap((j) => [xs[j] - tz[j] * offAt(j, 0), zs[j] + tx[j] * offAt(j, 0)]);
+        const nearEnd = !closed && Math.min(vs[i - 1], total - vs[i]) < 8;
+        this.deck.segment(ax, az, bx, bz, Math.min(halfAt(i - 1), halfAt(i)), lift0 - (nearEnd ? 0.015 : 0));
+      }
+    else this.deck.polyline(pts, hw, lift0, closed ? 0 : 8, 0.015);
     const mid = keep[Math.floor(keep.length / 2)];
     const b = this.buf(kind, xs[mid], zs[mid]);
     const cols = across.length;
@@ -514,8 +535,8 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
         nz = tx[i];
       const row = b.verts;
       for (const s of across) {
-        const o = hw * mit[i] * s;
-        this.vert(b, xs[i] + nx * o, zs[i] + nz * o, lift, s, vs[i], kind, hw, tx[i], tz[i]);
+        const o = offAt(i, s);
+        this.vert(b, xs[i] + nx * o, zs[i] + nz * o, lift, s, vs[i], kind, halfAt(i), tx[i], tz[i]);
       }
       if (prevRow >= 0)
         for (let c = 0; c < cols - 1; c++) {

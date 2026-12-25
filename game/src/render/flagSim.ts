@@ -19,7 +19,7 @@ export interface PoleFlagDef {
   base: number;
   rect?: number[];
 }
-const poleFlags: PoleFlagDef[] = [];
+export const poleFlags: PoleFlagDef[] = [];
 export function registerPoleFlag(d: PoleFlagDef): void {
   poleFlags.push(d);
 }

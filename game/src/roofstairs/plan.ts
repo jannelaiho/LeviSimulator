@@ -31,6 +31,10 @@ const DOOR_CLEAR = 3;
 const LADDER_DOOR_CLEAR = 1.5;
 const LADDER_STEP = 0.5;
 const WINDOW_CLEAR = 0.2;
+const OWN_EAVES_M = 1;
+/** A roof ladder lies this much above the eave, for the snow is thicker there than at the ridge. */
+export const OVER_EAVE_SNOW_M = 0.12;
+const CHIMNEY_CLEAR = 0.8;
 const LADDER_RIDGE_MAX = 9;
 const LADDER_PLAIN_MAX = 20;
 
@@ -71,6 +75,7 @@ export type RoofAccess = StairPlan | LadderPlan;
 
 export interface RoofLines {
   eaves: number[][];
+  chimneys?: number[][];
   ridge?: number[];
   ridgeY: number;
 }
@@ -229,6 +234,12 @@ function edgesOf(pts: readonly (readonly number[])[]): Edge[] {
   return out;
 }
 
+function underEaves(e: Edge, x: number, z: number): boolean {
+  const s = (x - e.ax) * e.ux + (z - e.az) * e.uz,
+    d = (x - e.ax) * e.nx + (z - e.az) * e.nz;
+  return s > 0 && s < e.len && d > 0 && d < OWN_EAVES_M;
+}
+
 function eaveOf(e: Edge, roof: RoofLines): { off: number; y: number; s0: number; s1: number } | null {
   let best: { off: number; y: number; s0: number; s1: number } | null = null;
   for (const l of roof.eaves) {
@@ -343,6 +354,7 @@ function fitsGround(
       zs.push(z);
     }
   }
+  const wings = doorClear === DOOR_CLEAR ? edgesOf(b.points).filter((w) => w.nx * f.nx + w.nz * f.nz < 0.99) : [];
   const near = nb.around(xs, zs, OTHER_CLEAR + 1, bi);
   let lo = foot,
     hi = foot;
@@ -351,7 +363,7 @@ function fitsGround(
       z = zs[k];
     if (pr.taken(x, z, 0.35) || pr.nearDoor(x, z, doorClear)) return false;
     if (!nb.clear(x, z, near, OTHER_CLEAR)) return false;
-    if (pip(x, z, b.points)) return false;
+    if (pip(x, z, b.points) || wings.some((w) => underEaves(w, x, z))) return false;
     const g = pr.ground(x, z);
     lo = Math.min(lo, g);
     hi = Math.max(hi, g);
@@ -389,7 +401,7 @@ function fitLadder(
   const eaveY = eave.y + 0.2;
   const slope = (r[1] - eaveY) / (ridge + eave.off);
   if (slope <= 0.05 || slope > 1.05 || Math.abs(slope - Math.tan((pitchDeg * Math.PI) / 180)) > 0.2) return null;
-  return ladderAt(b, bi, e, eave.off, eaveY + T, lo, hi, LADDER_RIDGE_MAX, pr, nb, wins, ridge, r[1] + T);
+  return ladderAt(b, bi, e, eave.off, eaveY + T, lo, hi, LADDER_RIDGE_MAX, pr, nb, wins, ridge, r[1] + T, roof.chimneys);
 }
 
 function fitPlainLadder(
@@ -424,6 +436,7 @@ function ladderAt(
   wins: readonly number[] | undefined,
   ridge: number,
   ridgeY: number,
+  chimneys: readonly (readonly number[])[] = [],
 ): LadderPlan | null {
   if (hi < lo) return null;
   const off = eaveOff + LADDER.clear;
@@ -433,6 +446,12 @@ function ladderAt(
   for (let k = 0; k < n; k++) {
     const s = mid + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * LADDER_STEP;
     if (s < lo || s > hi) continue;
+    if (
+      chimneys.some(
+        (c) => Math.abs((c[0] - e.ax) * e.ux + (c[2] - e.az) * e.uz - s) < CHIMNEY_CLEAR && (c[0] - e.ax) * e.nx + (c[2] - e.az) * e.nz > -ridge - 0.5,
+      )
+    )
+      continue;
     const [fx, fz] = toWorld(f, s, off + 0.45);
     const foot = pr.ground(fx, fz);
     if (step - foot < 1.8 || step - foot > maxClimb) continue;

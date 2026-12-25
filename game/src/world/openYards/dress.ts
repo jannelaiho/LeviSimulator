@@ -1525,7 +1525,8 @@ class Dresser {
           const yaw = Math.atan2(nx, nz);
           const at = (lx: number, off: number): [number, number] => [wx + ux * lx + nx * off, wz + uz * lx + nz * off];
           const okRow = (half: number, off: number, rr = 0.35) => [-half, 0, half].every((lx) => this.wallOk(...at(lx, off), rr));
-          const there = this.calm.wallClear(wx, wz);
+          const pastCorner = (half: number, off: number) => [-half, half].some((lx) => k.q.nearBuilding(...at(lx, off), 0.15));
+          const there = this.calm.wallClear(wx, wz) && b.landmark !== "chapel" && !(u < 0.5 ? pastCorner(1.6, 0.75) : u < 0.72 && pastCorner(1.9, 0.6));
           const what = this.stand(there, () => {
             let kind = "";
             if (u < 0.5 && okRow(0.9, 0.75)) {

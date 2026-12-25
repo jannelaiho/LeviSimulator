@@ -194,6 +194,7 @@ export interface LookCtx {
   balcony: (rail: THREE.Color) => Proto;
   addSign: (o: THREE.Object3D) => void;
   lights: LightSource[];
+  balconies: number[];
   core: Set<number>;
 }
 
@@ -365,6 +366,7 @@ export function coreBalconies(c: LookCtx, edge: number): void {
     const s = (k + 0.5) * CELL_M;
     if (!full && (k % 3 === 1 || c.r() < 0.3)) continue;
     if (edge === c.doorEdge && Math.abs(s - c.doorS) < 2.2 && c.bd.levels < 2) continue;
+    c.balconies.push(F.ax + F.ux * s + F.nx * 0.65, F.az + F.uz * s + F.nz * 0.65);
     for (let lv = 1; lv < c.bd.levels && c.ground + lv * CELL_M < c.top - 1; lv++) {
       c.D.add(bp, place(F.ax + F.ux * s, c.ground + lv * CELL_M + 0.05, F.az + F.uz * s, yawOf(F), 1.2, 1, 1, m4));
       balconyEave(c.q, m4);
@@ -924,7 +926,7 @@ export function iihku(c: LookCtx): void {
   const wood = C("#7a5a3a"),
     steel = C("#b9bec4");
   const parts: { geo: THREE.BufferGeometry; color: THREE.Color }[] = [];
-  parts.push({ geo: box(2.6, 0.45, 1.0, 0, 0.225, 0.5), color: LOOK.render });
+  parts.push({ geo: box(2.6, 0.45, 1.02, 0, 0.225, 0.49), color: LOOK.render });
   parts.push({ geo: box(2.62, 0.05, 1.02, 0, 0.47, 0.5), color: SNOW });
   for (let k = 0; k < 3; k++) {
     const h = 0.15 * (k + 1),

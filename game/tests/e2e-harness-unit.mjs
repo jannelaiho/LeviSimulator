@@ -140,6 +140,25 @@ ok(has(seeded, /^U polled by the page$/), "a wait in a page without a seed is le
 ok(has(seeded, /^S seen 3$/), "a wait in a standing seeded page looks again until the condition is true");
 ok(has(seeded, /^T until: .*untilSeeded/), "and one that never comes true throws, naming untilSeeded");
 
+const entered = fake(
+  "entered",
+  `import { standing } from ${JSON.stringify(lib)};
+import { enterSeeded } from ${JSON.stringify(new URL("e2e/helpers/seededTrip.mjs", import.meta.url).href)};
+const nothing = async () => {};
+const page = {
+  evaluate: async () => true,
+  $: async () => null,
+  click: nothing,
+  waitForTimeout: nothing,
+  keyboard: { down: nothing, up: nothing },
+  waitForFunction: async () => ({ jsonValue: async () => true }),
+};
+console.log("E", await enterSeeded(page), standing.has(page));`,
+  [],
+  { E2E_RENDER: "software" },
+);
+ok(has(entered, /^E true true$/), "enterSeeded leaves its page known as standing");
+
 const preload = new URL("e2e/preload.mjs", import.meta.url).href;
 const stamped = fake("stamped", `check(true, "before");\nthrow new Error("boom");`, ["--import", preload]);
 const T = "^(\\[\\d+\\.\\d+s\\] )?";

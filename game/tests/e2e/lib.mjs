@@ -243,10 +243,14 @@ export const until = (page, fn, arg, timeout = 15000) =>
         () => null,
       );
 async function untilStanding(page, fn, arg, timeout) {
-  let fault = null;
-  const v = await untilNode(() => page.evaluate(fn, arg).catch((e) => void (fault = e)), timeout, 50);
-  if (v) return v;
-  throw new Error(`until: still false on a seeded page, whose frames only untilSeeded runs${fault ? ` (${fault.message})` : ""}`);
+  const look = () =>
+    page.evaluate(fn, arg).then(
+      (value) => value && { value },
+      (fault) => ({ fault }),
+    );
+  const seen = await untilNode(look, timeout, 50);
+  if (seen && !seen.fault) return seen.value;
+  throw new Error(`until: no answer on a seeded page, whose frames only untilSeeded runs${seen ? ` (${seen.fault.message})` : ""}`);
 }
 /** Waits for `seconds` of sim time, not wall time, so a busy machine waits longer. Throws when the sim stalls. */
 export async function simWait(page, seconds) {

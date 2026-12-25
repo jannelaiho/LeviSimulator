@@ -415,6 +415,13 @@ function createProbes(ctx: Ctx, heliPad: Handles["heli"], ground: Fly["ground"])
       _probe.set(x, y + 1.5, z);
       return world.collide(_probe, BODY_R, y);
     },
+    offWalls: (at, y, r) => {
+      _probe.set(at.x, y, at.z);
+      const hit = ctx.world.collideBuildings(_probe, r, y);
+      at.x = _probe.x;
+      at.z = _probe.z;
+      return hit;
+    },
   };
   return { rest, probes };
 }

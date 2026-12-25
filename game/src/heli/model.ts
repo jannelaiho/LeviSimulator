@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { artMaterial } from "../art/hooks";
+import { ROTOR_R } from "./pilot";
 
 /** metres: the main rotor's radius, and the skids' height off the ground */
-export const ROTOR_R = 5.2;
+export { ROTOR_R };
 export const SKID_Y = 0.05;
 
 export interface Helicopter {

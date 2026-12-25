@@ -6,6 +6,8 @@ import type { Pt, RoofShape } from "../types";
 import { pointInPolygon, signedArea } from "./util";
 
 export const CELL_M = 3;
+/** Each further part of a roof ends this much earlier, or eaves that line up would share a plane and flicker. */
+const PART_TUCK_M = 0.01;
 export const ATLAS = 8;
 export const PLAIN_UV = 0.5 / ATLAS;
 
@@ -341,7 +343,7 @@ function pitched(
   y: number,
   rise: number,
   ends: [End, End],
-  opts: { o?: number; bare?: number; gableWall?: boolean; dormer?: boolean } = {},
+  opts: { o?: number; bare?: number; gableWall?: boolean; dormer?: boolean; tuck?: number } = {},
 ): void {
   const { roof, walls, st } = c;
   const T = c.snowT;
@@ -352,7 +354,11 @@ function pitched(
     oe = o * 0.75;
   const eaveY = y - o * k,
     ridgeY = y + rise;
-  const ea = [ends[0] === "gable" ? a0 - oe : ends[0] === "hip" ? a0 - o : a0, ends[1] === "gable" ? a1 + oe : ends[1] === "hip" ? a1 + o : a1];
+  const tuck = opts.tuck ?? 0;
+  const reach = (end: End): number => (end === "gable" ? oe : end === "hip" ? o : 0);
+  const eaves = [a0 - reach(ends[0]), a1 + reach(ends[1])];
+  const ea = [eaves[0]! + (ends[0] === "open" ? 0 : tuck), eaves[1]! - (ends[1] === "open" ? 0 : tuck)];
+  const drawnO = o - tuck;
   let ra0 = ends[0] === "hip" ? a0 + halfW : ea[0];
   let ra1 = ends[1] === "hip" ? a1 - halfW : ea[1];
   if (ra0 > ra1) ra0 = ra1 = (a0 + a1) / 2;
@@ -365,7 +371,7 @@ function pitched(
     Aout1 = [f.ax, 0, f.az];
 
   for (const side of [-1, 1]) {
-    const be = side < 0 ? b0 - o : b1 + o;
+    const be = side < 0 ? b0 - drawnO : b1 + drawnO;
     const outB = [side * f.bx, 0, side * f.bz];
     const E0 = P(f, ea[0], be, eaveY),
       E1 = P(f, ea[1], be, eaveY);
@@ -399,7 +405,10 @@ function pitched(
         r1 = ends[1] === "gable" ? 0.04 : 0;
       roof.quadFacing(D0, D1, P(f, ra1 + r1, bm, ridgeY + T), P(f, ra0 + r0, bm, ridgeY + T), SNOW, up);
     }
-    if (!opts.dormer) c.info.eaves.push([...P(f, ea[0], be - side * 0.02, eaveY - fasciaH), ...P(f, ea[1], be - side * 0.02, eaveY - fasciaH)]);
+    if (!opts.dormer) {
+      const edge = be + side * (tuck - 0.02);
+      c.info.eaves.push([...P(f, eaves[0]!, edge, eaveY - fasciaH), ...P(f, eaves[1]!, edge, eaveY - fasciaH)]);
+    }
   }
 
   for (let e = 0; e < 2; e++) {
@@ -408,27 +417,33 @@ function pitched(
       aWall = e ? a1 : a0;
     const out = e ? Aout1 : Aout0;
     if (end === "hip") {
-      const Ea = P(f, aEdge, b0 - o, eaveY),
-        Eb = P(f, aEdge, b1 + o, eaveY),
+      const Ea = P(f, aEdge, b0 - drawnO, eaveY),
+        Eb = P(f, aEdge, b1 + drawnO, eaveY),
         R = P(f, e ? ra1 : ra0, bm, ridgeY);
       roof.triFacing(Ea, Eb, R, UNDERSIDE, down);
       roof.quadFacing(lift(Ea, -fasciaH), lift(Eb, -fasciaH), Eb, Ea, st.trim, out);
       roof.quadFacing(
         lift(Ea, 0.05),
         lift(Eb, 0.05),
-        P(f, aEdge + (e ? 0.14 : -0.14), b1 + o, eaveY + T * 0.45),
-        P(f, aEdge + (e ? 0.14 : -0.14), b0 - o, eaveY + T * 0.45),
+        P(f, aEdge + (e ? 0.14 : -0.14), b1 + drawnO, eaveY + T * 0.45),
+        P(f, aEdge + (e ? 0.14 : -0.14), b0 - drawnO, eaveY + T * 0.45),
         SNOW_SHADE,
         out,
       );
-      roof.triFacing(P(f, aEdge + (e ? 0.14 : -0.14), b0 - o, eaveY + T * 0.45), P(f, aEdge + (e ? 0.14 : -0.14), b1 + o, eaveY + T * 0.45), lift(R), SNOW, up);
-      if (!opts.dormer) c.info.eaves.push([...P(f, aEdge, b0 - o, eaveY - fasciaH), ...P(f, aEdge, b1 + o, eaveY - fasciaH)]);
+      roof.triFacing(
+        P(f, aEdge + (e ? 0.14 : -0.14), b0 - drawnO, eaveY + T * 0.45),
+        P(f, aEdge + (e ? 0.14 : -0.14), b1 + drawnO, eaveY + T * 0.45),
+        lift(R),
+        SNOW,
+        up,
+      );
+      if (!opts.dormer) c.info.eaves.push([...P(f, eaves[e]!, b0 - o, eaveY - fasciaH), ...P(f, eaves[e]!, b1 + o, eaveY - fasciaH)]);
       continue;
     }
     if (end === "open") continue;
     const d = e ? 0.04 : -0.04;
     for (const side of [-1, 1]) {
-      const be = side < 0 ? b0 - o : b1 + o;
+      const be = side < 0 ? b0 - drawnO : b1 + drawnO;
       const vt = be + side * 0.08;
       roof.quadFacing(P(f, aEdge, be, eaveY - fasciaH), P(f, aEdge, bm, ridgeY - fasciaH), P(f, aEdge, bm, ridgeY), P(f, aEdge, be, eaveY), st.trim, out);
       roof.quadFacing(
@@ -464,19 +479,31 @@ function pitched(
     const low = eaveY - fasciaH;
     for (const side of [-1, 1]) {
       const be = side < 0 ? b0 - o : b1 + o;
-      const edge = [...P(f, ea[0], be, low), ...P(f, ea[1], be, low)];
+      const edge = [...P(f, eaves[0]!, be, low), ...P(f, eaves[1]!, be, low)];
       c.info.overhangs.push({ edge, inX: -side * o * f.bx, inZ: -side * o * f.bz, thick: fasciaH + T + o * k, icicles: true });
     }
     for (let e = 0; e < 2; e++) {
       if (ends[e] === "open") continue;
-      const back = (e ? -1 : 1) * Math.abs(ea[e] - (e ? a1 : a0));
+      const back = (e ? -1 : 1) * Math.abs(eaves[e]! - (e ? a1 : a0));
       const inX = back * f.ax,
         inZ = back * f.az;
       if (ends[e] === "hip")
-        c.info.overhangs.push({ edge: [...P(f, ea[e], b0 - o, low), ...P(f, ea[e], b1 + o, low)], inX, inZ, thick: fasciaH + T + o * k, icicles: true });
+        c.info.overhangs.push({
+          edge: [...P(f, eaves[e]!, b0 - o, low), ...P(f, eaves[e]!, b1 + o, low)],
+          inX,
+          inZ,
+          thick: fasciaH + T + o * k,
+          icicles: true,
+        });
       else
         for (const be of [b0 - o, b1 + o])
-          c.info.overhangs.push({ edge: [...P(f, ea[e], be, low), ...P(f, ea[e], bm, ridgeY - fasciaH)], inX, inZ, thick: fasciaH + T, icicles: false });
+          c.info.overhangs.push({
+            edge: [...P(f, eaves[e]!, be, low), ...P(f, eaves[e]!, bm, ridgeY - fasciaH)],
+            inX,
+            inZ,
+            thick: fasciaH + T,
+            icicles: false,
+          });
     }
   }
   c.info.ridgeY = Math.max(c.info.ridgeY, ridgeY + T);
@@ -827,7 +854,7 @@ export function buildRoof(roofB: Builder, wallsB: Builder, pts: Pt[], y: number,
     if (rise < 0.4) rise = 0.4;
     const ends: [End, End] = [e0Internal ? "open" : shape, e1Internal ? "open" : shape];
     const bare = st.bare > 0 && ri === 0 ? st.bare : 0;
-    pitched(c, f, a0, a1, b0, b1, y, rise, ends, { bare });
+    pitched(c, f, a0, a1, b0, b1, y, rise, ends, { bare, tuck: ri * PART_TUCK_M });
     if (ri === 0) {
       mainRidge = y + rise;
       const am = (a0 + a1) / 2,

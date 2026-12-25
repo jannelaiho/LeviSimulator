@@ -9,6 +9,7 @@ const M = await bundleWorld(`
 export { Pedestrians } from "./src/npc/pedestrians.ts";
 export { Skiers } from "./src/npc/skiers.ts";
 export { Reindeer } from "./src/npc/reindeer.ts";
+export { Actors } from "./src/events/actors.ts";
 export { Vehicles } from "./src/npc/vehicles.ts";
 export { Frustum, Vector3 } from "three";
 `);
@@ -49,6 +50,30 @@ for (let t = 0; t < 20; t += DT) {
   for (const [system] of Object.values(crowds)) system.update(c);
   c.fill = false;
 }
+
+const atHappenings = new M.Actors();
+const people = ["walk", "cheer", "torch", "sit"].map((act, i) => {
+  const a = atHappenings.get(act, "street", "tourist");
+  a.watched = true;
+  if (i % 2) atHappenings.set(a, x + i * 2, world.heightAt(x + i * 2, z + 6), z + 6, 0, act, 1);
+  else atHappenings.setClear(a, x + i * 2, z + 6, 0, act, 1, { solid: () => false, heightAt: world.heightAt, market: undefined, dt: DT });
+  return a;
+});
+const fieldsOfPeople = people.map((a) => Object.keys(a).join());
+const draw = { ...c, time: 0, frustum: { intersectsSphere: () => true }, batch: { add() {} } };
+for (let i = 0; i < 40; i++) {
+  if (i === 20) {
+    atHappenings.begin();
+    atHappenings.end();
+  }
+  draw.time = i * DT;
+  draw.bodies.length = 0;
+  atHappenings.draw(draw);
+}
+const sameFields = new Set([...fieldsOfPeople, ...people.map((a) => Object.keys(a).join())]).size === 1;
+const wentAway = people.every((a) => a.leaving > 0);
+console.log(`${sameFields && wentAway ? "PASS" : "FAIL"} people of happenings: all with the fields they began with, also when they leave`);
+if (!sameFields || !wentAway) failures++;
 
 for (const [name, [system, all]] of Object.entries(crowds)) {
   const list = all(system);

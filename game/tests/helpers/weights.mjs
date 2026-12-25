@@ -83,6 +83,38 @@ export function table(limits, counts) {
   return all.map((r) => r.map((cell, i) => (i ? cell.padStart(wide[i]) : cell.padEnd(wide[i]))).join("  ")).join("\n");
 }
 
+const mean = (values) => values.reduce((sum, v) => sum + v, 0) / values.length;
+const spread = (values) => `${n(Math.round(Math.min(...values)))} to ${n(Math.round(Math.max(...values)))}`;
+
+/**
+ * The functions that make more new objects than before, most added first. `before` and `after` hold a Map(function -> KB a frame) for
+ * every run of a build. `steady` says that every run after was above every run before, so equal builds would hardly give it.
+ */
+export function whatGrew(before, after, top = 20) {
+  const names = new Set([...before, ...after].flatMap((run) => [...run.keys()]));
+  return [...names]
+    .map((name) => {
+      const was = before.map((run) => run.get(name) ?? 0);
+      const is = after.map((run) => run.get(name) ?? 0);
+      return { name, before: mean(was), after: mean(is), more: mean(is) - mean(was), steady: Math.min(...is) > Math.max(...was) };
+    })
+    .filter(({ more }) => more > 0)
+    .sort((a, b) => b.more - a.more)
+    .slice(0, top);
+}
+
+/** What grew in one scene, as text: the totals of both builds, then a line for each function. */
+export function growth(scene, before, after, against) {
+  const totals = (runs) => runs.map((run) => [...run.values()].reduce((sum, kb) => sum + kb, 0));
+  const rows = whatGrew(before, after).map((g) => [g.before.toFixed(1), g.after.toFixed(1), `+${g.more.toFixed(1)}`, g.steady ? " " : "?", g.name]);
+  const all = [["before", "now", "more", " ", "function"], ...rows];
+  const wide = all[0].map((_, i) => Math.max(...all.map((r) => r[i].length)));
+  return [
+    `${scene}, KB of new objects a frame: ${spread(totals(before))} in ${against}, ${spread(totals(after))} now`,
+    ...(rows.length ? all.map((r) => `  ${r.map((cell, i) => (i === 4 ? cell : cell.padStart(wide[i]))).join("  ")}`) : ["  no function makes more"]),
+  ].join("\n");
+}
+
 const COUNTED =
   /^(game\/(src|public)\/|game\/(index\.html|package-lock\.json|[^/]+\.ts)$|places\/levi\/|game\/tests\/weight-limits\.json$|game\/tests\/e2e\/weight\.mjs$|game\/tests\/helpers\/(weights|packed)\.mjs$|game\/tests\/e2e\/helpers\/(gpuHeld|holdDraws|seededPage|seededTrip|shaderWatch|softwareOnly|venueStop)\.mjs$)/;
 

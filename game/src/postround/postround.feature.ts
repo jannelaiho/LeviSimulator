@@ -39,7 +39,7 @@ export class PostRound {
     const { world, npcs } = ctx;
     this.actors.brawl = npcs.brawl;
     this.actors.onDrawn = (_key, a, pose) => {
-      this.things.carry(a, pose, a.look, a.gsp ?? 0);
+      this.things.carry(a, pose, a.look, a.gsp);
     };
     npcs.root.add(this.things.group);
     npcs.extras.push(this.draw);

@@ -42,7 +42,7 @@ After opening, or after a push of new commits of the branch's own, one line name
   first (tools/merge-order.sh). A change that can break an art style's shaders gets a reminder to compile them before the review,
   and one that changes looks a reminder to take the fixed set of pictures (game/tests/e2e/look-pairs.mjs). Neither comes when it
   is done for the change as it is now: the check passed in this checkout, or both sheets are in the description under the link
-  texts that tools/pr-assets.sh prints. Commits to tests, tools or documents leave both valid, and so does taking main in, unless
+  texts that tools/pr-assets.sh prints, or the description says why there are none on the line the reminder gives. Commits to tests, tools or documents leave both valid, and so does taking main in, unless
   main changed lines right beside the branch's own or the heading of the same function.
 A run on an open pull request warns when .claude/, CLAUDE.md or AGENTS.md changed since its clean review, which then no longer counts.
 After the description is sent, a warning names each picture whose link GitHub did not store as it was written.

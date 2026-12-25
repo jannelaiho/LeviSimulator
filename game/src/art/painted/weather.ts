@@ -276,26 +276,29 @@ void main() {
 }
 
 /** One program serves every puff, so all of them share these functions. */
-const puffShader: THREE.Material["onBeforeCompile"] = (shader) => {
-  Object.assign(shader.uniforms, airLight, flood);
-  const end = shader.vertexShader.lastIndexOf("}");
-  shader.vertexShader = `${FLOOD_V}varying float vLump;\n${shader.vertexShader.slice(0, end)}  vFlood = floodAt(${NEAR_EYE});\n  vLump = rotation;\n}`;
-  shader.fragmentShader = swap(
-    swap(
-      shader.fragmentShader,
-      "void main() {",
-      `#define vPx 1.0\n#define vId 0.5\n${DAB_F.replace("varying float vPx, vId;", "")}varying float vLump;\nvoid main() {`,
-    ),
-    "#include <map_fragment>",
-    `
+const puffShader =
+  (spray: boolean): THREE.Material["onBeforeCompile"] =>
+  (shader) => {
+    Object.assign(shader.uniforms, airLight, flood, { uSpray: { value: spray ? 1 : 0 } });
+    const end = shader.vertexShader.lastIndexOf("}");
+    shader.vertexShader = `${FLOOD_V}varying float vLump;\n${shader.vertexShader.slice(0, end)}  vFlood = floodAt(${NEAR_EYE});\n  vLump = rotation;\n}`;
+    shader.fragmentShader = swap(
+      swap(
+        shader.fragmentShader,
+        "void main() {",
+        `#define vPx 1.0\n#define vId 0.5\n${DAB_F.replace("varying float vPx, vId;", "")}varying float vLump;\nuniform float uSpray;\nvoid main() {`,
+      ),
+      "#include <map_fragment>",
+      `
   vec2 c = (vMapUv - 0.5) * 2.0;
   vec2 lump = turned(c, vLump * 9.0) + vLump * 5.0;
   float worn = clamp(1.0 - opacity * 1.9, 0.0, 1.0);
   float a = 0.88 * smoothstep(0.0, 0.07, 1.0 - length(c) + (n2(lump * 2.4) * 0.65 + n2(lump * 5.5) * 0.35 - 0.5) * 0.7 - mix(0.24, 0.86, worn));
   if (a < 0.22) discard;
-  diffuseColor = vec4(mix(mix(uAirShade, uAirLit, 0.6) * 1.2, uAirLit * 1.4, smoothstep(-0.5, -0.4, turned(c, -vLump).y + (n2(c * 3.0) - 0.5) * 0.7)) + vFlood, a);`,
-  );
-};
+  vec3 lump3 = mix(mix(uAirShade, uAirLit, 0.6) * 1.2, uAirLit * 1.4, smoothstep(-0.5, -0.4, turned(c, -vLump).y + (n2(c * 3.0) - 0.5) * 0.7));
+  diffuseColor = vec4(mix(lump3, max(lump3, uFlake) * 1.55, uSpray) + vFlood, mix(a, max(a * min(opacity * 1.1, 0.55), 0.22), uSpray));`,
+    );
+  };
 
 const looseDabs =
   (color: string): THREE.Material["onBeforeCompile"] =>
@@ -340,7 +343,7 @@ export const weather = {
   },
   skiSpray: paintSkiSpray,
   snowPuffs(m) {
-    m.onBeforeCompile = puffShader;
+    m.onBeforeCompile = puffShader(!!m.userData.spray);
     hangs(m);
   },
   looseSnow(m) {

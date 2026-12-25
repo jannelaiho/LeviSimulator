@@ -52,4 +52,36 @@ ok(hit("walk", player(HIT_SKI)) === "{}", "another player skiing into you is not
 ok(hit("lift", traffic(GROOMER)) === "{}", "nobody is run over on a lift");
 ok(hit("walk", traffic(SKI_BUS), (s) => (s.brawl = { ...(s.brawl ?? {}), downT: 2 })) === "{}", "a player already lying down is not run over again");
 
+const said = (mode, by, friend = "walk") => {
+  let state;
+  hit(mode, (impacts, s) => {
+    state = s;
+    const cur = { mode: friend, x: 0.5, y: 0, z: 0, vcol: 0 };
+    impacts.net = {
+      remotes: { map: new Map([[2, { nick: "Friend", visible: true, cur, head: { y: 1.6 }, velocityX: 0, velocityZ: 0 }]]), selfId: 1 },
+      sendImpact: noop,
+      strikeId: noop,
+    };
+    impacts.remoteHitT = new Map();
+    impacts.stats.remote = 0;
+    s.player.x = s.player.z = 0;
+    by(impacts, s);
+  });
+  return state.events.map((m) => m.text).join(" | ");
+};
+const bumps = (impacts, s) => {
+  s.player.vx = 8;
+  impacts.skiRemotes(s);
+};
+const bumped = (impacts) => impacts.hitByPlayer(HIT_SKI, "Friend", 1, 0, 26);
+for (const [mode, verb, wrong] of [
+  ["walk", "ran into", "skied into"],
+  ["ski", "skied into", "ran into"],
+]) {
+  const mine = said(mode, bumps);
+  ok(mine.includes(`You ${verb} Friend`) && !mine.includes(wrong), `running into a friend ${mode === "ski" ? "on skis" : "on foot"} says so: ${mine}`);
+  const theirs = said("walk", bumped, mode);
+  ok(theirs.includes(`Friend ${verb} you`) && !theirs.includes(wrong), `and the friend reads the same: ${theirs}`);
+}
+
 process.exit(bad ? 1 : 0);

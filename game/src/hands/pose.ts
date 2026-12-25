@@ -12,7 +12,16 @@ interface Arm {
 const REACH: Arm = { sh: 1.15, el: 0.45, out: 0.1, tw: 0.15 };
 const CHEST: Arm = { sh: 0.55, el: 1.6, out: 0.18, tw: 0.3 };
 const POCKET: Arm = { sh: -0.15, el: 0.75, out: 0.3, tw: -0.25 };
-const MOUTH: Arm = { sh: 1.18, el: 2.35, out: 0.05, tw: 0.42 };
+const BITE: Arm = { sh: 1.22, el: 2.02, out: 0.08, tw: 0.5 };
+const CUP_UP: Arm = { sh: 1.14, el: 2.03, out: 0.13, tw: 0.4 };
+/** Where the hand is when the rim of what it holds is at the lips: the taller the thing, the lower the hand. */
+const SIP: Partial<Record<number, Arm>> = {
+  [VESSEL.can]: { sh: 1.24, el: 1.97, out: 0, tw: 0.49 },
+  [VESSEL.thermos]: { sh: 0.89, el: 1.77, out: -0.19, tw: 0.66 },
+  [VESSEL.shot]: { sh: 1.5, el: 1.9, out: 0.06, tw: 0.56 },
+  [VESSEL.bottle]: { sh: 1.38, el: 1.54, out: 0.05, tw: 0.51 },
+  [VESSEL.sparkling]: { sh: 1.21, el: 2.07, out: -0.25, tw: 0.65 },
+};
 const READY: Arm = { sh: 0.6, el: 1.75, out: 0.15, tw: 0.35 };
 const DOWN: Arm = { sh: 1.12, el: 0.12, out: 0.02, tw: 0 };
 /** Keeps what the hand holds level with the ground. */
@@ -131,6 +140,8 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       const k = fetchAt(a, BEND_GRIP_S);
       bend(p, k, L);
       arm = mix(_a, _rest, armsHand(a) ? DOWN_ARMED : DOWN, k);
+      if (L) p.armOutR += 0.1 * k;
+      else p.armOutL += 0.1 * k;
       head = 0.1 * k;
       break;
     }
@@ -153,7 +164,7 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       else if (u < b1) {
         const c = ((u - b0) / (b1 - b0)) * n;
         const up = Math.sin(Math.PI * clamp((c - Math.floor(c)) * 1.25, 0, 1));
-        arm = mix(_a, READY, MOUTH, up * up * (3 - 2 * up));
+        arm = mix(_a, READY, BITE, up * up * (3 - 2 * up));
         head = 0.14 * up + 0.04 * Math.sin(a.t * 14) * (1 - up);
         if (up > 0.85) p.expr = 1;
       } else arm = mix(_a, READY, _rest, smooth((u - b1) / (1 - b1)));
@@ -163,7 +174,7 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       const { tilt: tmax, head: hmax } = drinkTilt(a.style, _tilt);
       const up = u < 0.3 ? smooth(u / 0.3) : u < 0.72 ? 1 : 1 - smooth((u - 0.72) / 0.28);
       const tip = smooth((u - 0.22) / 0.18) * (1 - smooth((u - 0.62) / 0.16));
-      arm = mix(_a, _rest, MOUTH, up);
+      arm = mix(_a, _rest, SIP[a.style] ?? CUP_UP, up);
       tilt = tmax * tip + 0.25 * up;
       head = -hmax * tip;
       arm.sh += 0.12 * tip;

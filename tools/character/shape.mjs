@@ -703,6 +703,20 @@ const packStraps = (x, y, z) => {
 piece(packStraps, [-0.2, t(0), -0.27], [0.2, t(0.56), 0.24], 0.0058, 760, MAT.dark, SHOW.pack, torsoWeights, { small: true, err: 0.015 });
 
 export { pieces };
+/** The parts a hand or a carried thing must stay out of, each by the bone it moves with. */
+export const solids = {
+  chest: (x, y, z) => smin(smin(trunk(x, y, z), slope(Math.abs(x), y, z), 0.05), smin(hoodTop(x, y, z), hoodTail(x, y, z), 0.06), 0.022),
+  slimChest: slimTrunk,
+  pack: (x, y, z) => Math.min(packBody(x, y, z), packPocket(x, y, z)),
+  skull: inHead(skull),
+  beanie: inHead((x, y, z) => Math.min(tilted(ell([0, BRIM, 0.012], [HW, 0.142, HD]))(x, y, z), beanieHem(x, y + z * 0.16, z))),
+  helmet: inHead(shell),
+  furHat: inHead(tilted((x, y, z) => Math.min(furCrown(x, y, z), furBand(x, y, z), earFlap(Math.abs(x), y, z)))),
+  upperArm: upperSleeve,
+  foreArm: lowerSleeve,
+  thigh: thighCloth,
+  shin: (x, y, z) => Math.min(shinUpper(x, y, z), shinLower(x, y, z)),
+};
 export const joints = {
   ...SKELETON,
   arm: ARM,

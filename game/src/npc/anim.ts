@@ -1,7 +1,7 @@
 import { mixPose } from "./mixPose";
 import { newPose, resetPose, type Pose, type RestPose } from "./rig";
 import { FARM, SHOULDER_Y, TORSO_Y, UARM } from "./skeleton";
-import { armsAt, CROSSED, setArms } from "./arms";
+import { armsAt, CROSSED, handOnHip, setArms } from "./arms";
 import { HEEL, SOLE, TOE } from "./body/steps";
 import { chat } from "./converse";
 import { HIP_H, HIP_X, LEG, legIK } from "./legs";
@@ -598,10 +598,8 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.crouch += Math.sin(t * 9 + seed) * 0.004;
       break;
     case 3:
-      p.shL = p.shR = -0.3;
-      p.armOutL = p.armOutR = 0.6;
-      p.elbowL = p.elbowR = 1.7;
-      p.twistL = p.twistR = 1.3;
+      handOnHip(p, true);
+      handOnHip(p, false);
       break;
     case IDLE_WARM_HANDS: {
       const rub = Math.sin(t * 7.5 + seed * 4) * 0.15;
@@ -716,7 +714,7 @@ export function skiPose(p: Pose, lean: number, tuck: number, plough: number, slo
   p.elbowL = p.elbowR = fore - upper;
   p.armOutL = between(0.3, 0.46, glide) - tuck * 0.36 + plough * 0.1 - lean * 0.2;
   p.armOutR = between(0.3, 0.46, glide) - tuck * 0.36 + plough * 0.1 + lean * 0.2;
-  p.poleL = p.poleR = between(poleBehind(p.crouch, fold, upper, fore, between(0.02, 0.3, glide)), -1.5 - fore, tuck);
+  p.poleL = p.poleR = between(poleBehind(p.crouch, fold, upper, fore, between(0.02, 0.3, glide)), -1.12 - fore, tuck);
   (p as RestPose).restArms = armsAt(p);
   return p;
 }

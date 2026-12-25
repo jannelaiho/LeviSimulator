@@ -4,13 +4,16 @@ import { HIP_H } from "./legs";
 import { loc } from "./localMatrix";
 import type { Pose } from "./rig";
 import type { Look } from "./rigTypes";
+import { clamp01, smooth } from "../math.ts";
 
 export { HIP_H, HIP_X, LEG, SHIN, THIGH } from "./legs";
 export const TORSO_Y = 0.05;
 export const SHOULDER_X = 0.165;
 export const SHOULDER_Y = 0.43;
-/** A raised arm swings this far out to clear the bigger head; a hand that grips something overhead adds it to `armOut` to stay on it. */
-export const RAISE_OUT = 0.24;
+const RAISE_OUT = 0.24;
+const OVERHEAD_OUT = 0.26;
+/** How far an arm swings out to clear the head, for a shoulder angle and how far its collarbone is lifted; a hand that grips something overhead adds it to `armOut` to stay on it. */
+export const raiseOut = (shoulder: number, raise = 1): number => raise * (RAISE_OUT + OVERHEAD_OUT * smooth(clamp01((shoulder - 2) / 0.4)));
 export const UARM = 0.29;
 export const FARM = 0.27;
 export const NECK_Y = 0.56;
@@ -68,7 +71,7 @@ export function placeArm(a: ArmFrame, torso: THREE.Matrix4, pose: Pose, left: bo
     0,
     left ? pose.shL : pose.shR,
     side * (left ? pose.twistL : pose.twistR),
-    side * ((left ? pose.armOutL : pose.armOutR) + (m?.armOut ?? 0) * (1 - raise) - raise * RAISE_OUT),
+    side * ((left ? pose.armOutL : pose.armOutR) + (m?.armOut ?? 0) * (1 - raise) - raiseOut(left ? pose.shL : pose.shR, raise)),
     "ZXY",
   );
   loc(a.fore, a.upper, 0, -UARM, 0, left ? pose.elbowL : pose.elbowR, 0, 0, "XYZ");

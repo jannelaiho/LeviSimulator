@@ -65,7 +65,7 @@ import { yardProtoKit } from "./yards";
 import { distToWalkway, isWalkwayRoad, WALKWAY_HALF_W, WALKWAY_SIGN, walkways } from "./walkways";
 import { registerHeat } from "./heat";
 import { xcNet } from "../sim/xcTrack";
-import { onTowLine } from "./liftShapes";
+import { onTowLine, nearLiftEnd, underLift } from "./liftShapes";
 import { SNOWMAN } from "../sim/climbShape";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING, liftStation } from "./spots";
@@ -830,6 +830,13 @@ function liftFrame(lift: LiftData): LiftFrame {
     q0: halfL + 1.5,
   };
 }
+
+/** Another lift's riders may pass where a sign would stand. */
+const SIGN_TOW_CLEAR_M = 1.1;
+const LOW_CABINS_M = 40;
+const LANCE_TIP_M = 2.4;
+const CANNON_LIFT_CLEAR_M = 4.8;
+const CANNON_ASIDE_M = [2, 4, 6, 8, -2, -4];
 
 export class Props {
   readonly group = new ParkingGroup();
@@ -2202,6 +2209,10 @@ export class Props {
           const ox = x - dz * side * 12,
             oz = z + dx * side * 12;
           if (!this.free(ox, oz, 1.8, 0.5, true)) continue;
+          if ([-1.6, 0, 1.6].some((s) => onTowLine(this.f.lifts, ox + Math.cos(yaw) * s, oz - Math.sin(yaw) * s, SIGN_TOW_CLEAR_M))) {
+            this.occ.add(ox, oz, 1.8);
+            continue;
+          }
           const gy = this.y(ox, oz);
           for (const s of [-1.6, 1.6]) this.put(P.pole(2.2, 0.04, C("#222")), ox + Math.cos(yaw) * s, oz - Math.sin(yaw) * s, 0);
           for (const s of [-1.6, 1.6]) thinPoles.push(ox + Math.cos(yaw) * s, oz - Math.sin(yaw) * s, 0.05);
@@ -2867,6 +2878,14 @@ export class Props {
     }
   }
 
+  /** A lance reaches the height of any passing chair or cabin, a fan only that of the low ones near a station. */
+  private cannonUnderLift(x: number, z: number, yaw: number, lance: boolean): boolean {
+    const lifts = this.f.lifts;
+    const under =
+      underLift(lifts, x, z, CANNON_LIFT_CLEAR_M) || underLift(lifts, x + Math.sin(yaw) * LANCE_TIP_M, z + Math.cos(yaw) * LANCE_TIP_M, CANNON_LIFT_CLEAR_M);
+    return under && (lance || nearLiftEnd(lifts, x, z, LOW_CABINS_M));
+  }
+
   private placeSnowCannons(): void {
     const r = rng(81);
     this.f.pistes.forEach((p: PisteData, pi) => {
@@ -2876,14 +2895,31 @@ export class Props {
       walkPolyline(p.points, 75, 20 + r() * 30, (x, z, dx, dz, i) => {
         const side = i % 2 ? 1 : -1;
         const off = 16 + r() * 3;
-        const cx = x - dz * side * off,
-          cz = z + dx * side * off;
+        const outX = -dz * side,
+          outZ = dx * side;
+        let cx = x + outX * off,
+          cz = z + outZ * off;
         if (this.occ.hit(cx, cz, 2) || this.q.nearBuilding(cx, cz, 2) || this.q.isOnRoad(cx, cz)) return;
         const yaw = Math.atan2(dz * side, -dx * side) + (r() - 0.5) * 0.5;
         const lance = r() < 0.3;
         if (onTowLine(this.f.lifts, cx, cz, 4)) {
           r();
           return;
+        }
+        if (this.cannonUnderLift(cx, cz, yaw, lance)) {
+          const aside = CANNON_ASIDE_M.find((m) => {
+            const ax = cx + outX * m,
+              az = cz + outZ * m;
+            return !this.cannonUnderLift(ax, az, yaw, lance) && !this.occ.hit(ax, az, 2) && !this.q.nearBuilding(ax, az, 2) && !this.q.isOnRoad(ax, az);
+          });
+          if (aside === undefined) {
+            this.occ.add(cx, cz, 2);
+            this.avoid.push(cx, cz, 4);
+            r();
+            return;
+          }
+          cx += outX * aside;
+          cz += outZ * aside;
         }
         this.put(lance ? P.lance : P.cannon, cx, cz, yaw, { builder: this.far });
         if (!lance) {

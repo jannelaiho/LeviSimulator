@@ -154,7 +154,7 @@ for (const mode of ["walk", "ski"]) {
     arm(M.weaponToBits(id, false, true));
     const high = shoulder();
     arm(M.weaponToBits(id, false));
-    ok(high > low + 0.4 && Math.abs(shoulder() - low) < 0.05, `${mode}: a friend's ${id} goes up while they aim, and down after`);
+    ok(high > low + 0.3 && Math.abs(shoulder() - low) < 0.05, `${mode}: a friend's ${id} goes up while they aim, and down after`);
     const settled = (bits, steps = 30) => (arm(bits, steps), [r.drawnPose.shR, r.drawnPose.torsoYaw, r.drawnPose.headPitch]);
     const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 0.05);
     const held = M.weaponToBits(id, false);

@@ -22,6 +22,7 @@ import {
 } from "../sim/impacts";
 import { VEHICLE_MASS } from "../sim/carCrash";
 import { carProfile, type CarProxy } from "../npc/deerTumble";
+import { segDist } from "../sim/dist";
 import { crash } from "../sim/physics";
 import { currentVehicle, driveOf, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
 import { brawlState } from "../sim/brawl";
@@ -37,6 +38,7 @@ import { KNOCK_SPEC, knockDist, PropPhysics } from "../world/propPhysics";
 import type { Knockable, KnockKind } from "../world/props";
 import { forestRegistry } from "../world/trees";
 import { liftTowers } from "../world/lifts";
+import { nearestOnSkis, SKI_END_R } from "../sim/skiReach";
 import type { DriveSystem } from ".";
 import { npcCars, type NpcCar } from "./npcBridge";
 import { CrashFx } from "./crash";
@@ -145,6 +147,8 @@ const HIT_BY_SKIER = [
   "A snowboarder cleans you up like a bowling pin.",
 ];
 const PEOPLE_SKI = 7;
+const SKI_POLE_REACH_M = 1.1;
+const FALLEN_R_M = 0.55;
 const SKI_HIT_M = 4;
 const CAR_HIT = 5;
 
@@ -262,6 +266,8 @@ export class Impacts {
       if (p.mode === "ski") this.skiSolid(s);
       if (p.mode === "ski") this.skiRemotes(s);
       if (p.mode === "ski") this.edges(s, dt);
+    } else if (p.mode === "crashed") {
+      this.fallSolid(s);
     } else if (p.mode === "walk" && !riding) {
       this.skiPeople(s);
       this.skiRemotes(s);
@@ -1221,7 +1227,10 @@ export class Impacts {
       test(liftTowers[i], liftTowers[i + 1], liftTowers[i + 2]);
       tower = !!box.hit;
     }
-    if (!box.hit) return;
+    if (!box.hit) {
+      if (spd < PEOPLE_SKI) this.skiEnds(s);
+      return;
+    }
     const [tx, tz, tr] = box.hit;
     const R = tr + 0.35;
     const rx = p.x - tx,
@@ -1267,8 +1276,68 @@ export class Impacts {
       this.skiCrash(s, tower ? "tower" : "tree", -ux * 1.2, -uz * 1.2, false);
       this.stats.trees++;
       this.stats.skiCrashes++;
-    } else this.pushOut(s, tx, tz, tr + 0.4);
+    } else {
+      this.pushOut(s, tx, tz, tr + 0.4);
+      this.skiEnds(s);
+    }
   }
+
+  /** Every trunk, pylon and lamp pole within `r`, for whoever is pushed off all of them. */
+  private eachPole(x: number, z: number, r: number, fn: (tx: number, tz: number, tr: number) => void): void {
+    forestRegistry.current?.eachTrunk(x, z, r, fn);
+    for (let i = 0; i < liftTowers.length; i += 3) {
+      const far = r + liftTowers[i + 2];
+      if (Math.abs(liftTowers[i] - x) < far && Math.abs(liftTowers[i + 1] - z) < far) fn(liftTowers[i], liftTowers[i + 1], liftTowers[i + 2]);
+    }
+  }
+
+  private solidFor: SimState | null = null;
+  private onSkis = { x: 0, z: 0 };
+
+  private skiEnds(s: SimState): void {
+    if (!s.player.grounded) return;
+    this.solidFor = s;
+    this.eachPole(s.player.x, s.player.z, SKI_POLE_REACH_M, this.offSkis);
+  }
+
+  private offSkis = (x: number, z: number, r: number): void => {
+    const p = this.solidFor!.player;
+    const d = nearestOnSkis(p, x, z, this.onSkis);
+    const min = r + SKI_END_R;
+    if (d >= min || d < 1e-4) return;
+    const nx = (this.onSkis.x - x) / d,
+      nz = (this.onSkis.z - z) / d;
+    p.x += nx * (min - d);
+    p.z += nz * (min - d);
+    this.stopInto(p, nx, nz);
+  };
+
+  private fellFrom = { x: 0, z: 0, t: -9 };
+
+  /** Whoever lies and slides ends at a tree. A long frame is walked through in short steps, so nobody slips past one. */
+  private fallSolid(s: SimState): void {
+    const p = s.player,
+      from = this.fellFrom;
+    const x = p.x,
+      z = p.z;
+    const moved = Math.hypot(x - from.x, z - from.z);
+    const steps = this.time - from.t < 0.5 && moved < 12 ? Math.max(1, Math.ceil(moved / 0.4)) : 1;
+    this.solidFor = s;
+    for (let i = 1; i <= steps; i++) {
+      const at = i / steps;
+      const ax = steps > 1 ? from.x + (x - from.x) * at : x,
+        az = steps > 1 ? from.z + (z - from.z) * at : z;
+      p.x = ax;
+      p.z = az;
+      this.eachPole(ax, az, FALLEN_R_M, this.offFallen);
+      if (p.x !== ax || p.z !== az) break;
+    }
+    from.x = p.x;
+    from.z = p.z;
+    from.t = this.time;
+  }
+
+  private offFallen = (x: number, z: number, r: number): void => this.pushOut(this.solidFor!, x, z, r + FALLEN_R_M);
 
   private skiRemotes(s: SimState): void {
     const net = this.net;
@@ -1301,7 +1370,9 @@ export class Impacts {
         this.d.npcs.pow(pick(SKI_POW), c.x, r.head.y, c.z, true);
         audio.play("thump", p, { gain: 0.9 });
         const fell = this.skiCrash(s, "person", p.vx * 0.4, p.vz * 0.4, true);
-        toast(s, fell ? `You skied into ${r.nick}. Yard sale for two!` : `You skied into ${r.nick}.`, "bad");
+        const skis = p.mode === "ski" || p.mode === "crashed";
+        const [did, both] = skis ? ["You skied into", "Yard sale for two!"] : ["You ran into", "You both go flying!"];
+        toast(s, fell ? `${did} ${r.nick}. ${both}` : `${did} ${r.nick}.`, "bad");
         this.stats.remote++;
       }
       return;
@@ -1333,12 +1404,11 @@ export class Impacts {
 
   private walkSolid(s: SimState): void {
     const p = s.player;
-    forestRegistry.current?.eachTrunk(p.x, p.z, 0.35, (tx, tz, tr) => this.pushOut(s, tx, tz, tr + 0.35));
-    for (let i = 0; i < liftTowers.length; i += 3) {
-      if (Math.abs(liftTowers[i] - p.x) > 2 || Math.abs(liftTowers[i + 1] - p.z) > 2) continue;
-      this.pushOut(s, liftTowers[i], liftTowers[i + 1], liftTowers[i + 2] + 0.35);
-    }
+    this.solidFor = s;
+    this.eachPole(p.x, p.z, 0.35, this.offFeet);
   }
+
+  private offFeet = (x: number, z: number, r: number): void => this.pushOut(this.solidFor!, x, z, r + 0.35);
 
   private pushOut(s: SimState, x: number, z: number, min: number): void {
     const p = s.player;
@@ -1350,6 +1420,10 @@ export class Impacts {
       nz = d > 1e-4 ? dz / d : 0;
     p.x = x + nx * min;
     p.z = z + nz * min;
+    this.stopInto(p, nx, nz);
+  }
+
+  private stopInto(p: SimState["player"], nx: number, nz: number): void {
     const vn = p.vx * nx + p.vz * nz;
     if (vn < 0) {
       p.vx -= vn * nx;
@@ -1359,6 +1433,11 @@ export class Impacts {
 
   private ridingNick(nick: string): boolean {
     for (const r of this.net?.remotes.map.values() ?? []) if (r.nick === nick && r.cur?.mode === "walk" && mountFromWire(r.cur.vcol)) return true;
+    return false;
+  }
+
+  private afoot(nick: string): boolean {
+    for (const r of this.net?.remotes.map.values() ?? []) if (r.nick === nick && r.cur?.mode === "walk" && !mountFromWire(r.cur.vcol)) return true;
     return false;
   }
 
@@ -1372,11 +1451,13 @@ export class Impacts {
     dx /= d;
     dz /= d;
     const v = Math.max(3, kmh / 3.6);
+    const afoot = kind === HIT_SKI && this.afoot(nick);
+    const did = afoot ? "ran into you" : "skied into you";
     if (kind === HIT_SKI && (p.mode === "ski" || p.mode === "walk") && !this.ridingNick(nick) && !selfFalls(v, s.stats.intox / 100)) {
       p.vx += dx * (1 + v * 0.15);
       p.vz += dz * (1 + v * 0.15);
       staggerFromBump(s, dx, dz, v);
-      toast(s, `${nick} skied into you.`, "info");
+      toast(s, `${nick} ${did}.`, "info");
       audio.play("thump", null, { gain: 0.6 });
       this.stats.staggered++;
       return;
@@ -1385,19 +1466,10 @@ export class Impacts {
       const line = `${nick} ran you over!`;
       if (this.flattened(s, this.d.simWorld, dx * (4 + v * 0.6), dz * (4 + v * 0.6), line)) deed(s, "runover");
     } else if (this.ridingNick(nick)) this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} rode you down on a reindeer.`);
-    else this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} skied into you. Yard sale for two!`);
+    else this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} ${did}. ${afoot ? "Down you both go!" : "Yard sale for two!"}`);
     this.d.npcs.pow(kind === HIT_CAR ? pick(CAR_POW) : pick(SKI_POW), p.x, p.y + 1.4, p.z, true);
     audio.play("thump", null, { gain: 1 });
     audio.play("tumble", null, { gain: 0.7, delay: 0.15 });
     this.stats.flattened++;
   }
-}
-
-function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
-  const dx = bx - ax,
-    dz = bz - az;
-  const l2 = dx * dx + dz * dz;
-  let t = l2 > 1e-9 ? ((px - ax) * dx + (pz - az) * dz) / l2 : 0;
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 }

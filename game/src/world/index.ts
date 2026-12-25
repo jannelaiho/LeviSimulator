@@ -32,9 +32,9 @@ import { applyTimberGlass } from "./timberGlass";
 import { applyRoofSnow } from "./roofSnow";
 import { Town, type DoorInfo } from "./town";
 import { DrawnViews } from "../render/drawnViews";
-import { Lifts, stationBuildingIds } from "./lifts";
+import { Lifts, nearTower, stationBuildingIds } from "./lifts";
 import { slopeUnderCover } from "./stationCover";
-import { PisteExtras } from "./pistes";
+import { onRunLine, PisteExtras } from "./pistes";
 import { XcTracks } from "./xcTracks";
 import { tourSites } from "../../../places/levi/content/tours/sites";
 import { tourLights } from "../../../places/levi/content/tours/lights";
@@ -590,6 +590,18 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   addSledLighting(hf, glow, lightSources);
   await reportLoad("Planting the forest…", onProgress);
   const { forest, nature, dressing, roadside, wallDrifts, bankField } = buildForestLayer(root, hf, features, queries, forestImg, town, props, tuikku, terrain);
+  lifts.placeHuts(
+    features.lifts,
+    bareGround,
+    (x, z, r) => {
+      let tree = false;
+      forest.eachTrunk(x, z, r, () => (tree = true));
+      return tree || queries.nearBuilding(x, z, r) || queries.obstacleNear(x, z, r) || nearTower(x, z, r) || (queries.nearestRoad(x, z)?.edge ?? Infinity) < r;
+    },
+    (x, z, r) => onRunLine(features.pistes, x, z, r),
+    (x, z, half, yaw) => queries.addBox(x, z, half, half, yaw),
+  );
+  nature.addLateSolids();
   const snowfall = new Snowfall();
   const plumes = new Plumes(town.chimneys, props.sprays);
   root.add(town.group, lifts.group, pistes.group, props.group, yards.group, forest.group, nature.group, roads.group, plumes.group);

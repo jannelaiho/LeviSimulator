@@ -411,31 +411,28 @@ interface GunPose {
 }
 type ArmRow = readonly [number, number, number, number, number, number, number, number];
 const GUN_PITCH = [-0.7, -0.35, 0, 0.45, 0.9] as const;
-const GUN_ARMS: Record<"rifle" | "shotgun" | "pistol", { low: ArmRow | null; aim: readonly ArmRow[]; yaw: number; lean: readonly [number, number] }> = {
-  rifle: {
-    low: [0.604, 1.459, 0.467, 0.908, 0.77, 0.727, 0.149, 1.083],
-    aim: [
-      [0.837, 1.364, 0.198, 0.945, 0.978, 0.586, 0.052, 0.683],
-      [0.904, 1.366, 0.097, 0.885, 1.111, 0.533, -0.048, 0.529],
-      [1.075, 1.375, 0.136, 0.873, 1.31, 0.435, -0.204, 0.618],
-      [1.236, 1.428, 0.07, 0.787, 1.603, 0.505, 0.016, 0.664],
-      [1.386, 1.511, -0.024, 0.724, 1.936, 0.464, 0.114, 0.76],
-    ],
-    yaw: -0.5,
-    lean: [0.5, 0.35],
-  },
-  shotgun: {
-    low: [0.608, 1.465, 0.477, 0.91, 0.804, 0.374, 0.06, 0.974],
-    aim: [
-      [0.711, 1.515, 0.197, 0.836, 1.056, 0.35, -0.001, 0.605],
-      [0.948, 1.518, 0.327, 0.84, 1.316, 0.087, -0.331, 0.345],
-      [0.921, 1.534, 0.089, 0.774, 1.456, 0.054, -0.921, 0.308],
-      [1.132, 1.577, 0.093, 0.708, 1.769, 0.135, 0.222, 0.528],
-      [1.289, 1.654, 0.03, 0.635, 2.016, 0.281, 0.062, 0.9],
-    ],
-    yaw: -0.5,
-    lean: [0.5, 0.35],
-  },
+interface GunHold {
+  low: ArmRow | null;
+  aim: readonly ArmRow[];
+  yaw: number;
+  lean: readonly [number, number];
+}
+/** The hands lie on the line of the barrel, so moving one turns the gun; the stock ends at the shoulder, not in the chest. */
+const LONG_GUN: GunHold = {
+  low: [0.334, 2.296, 0.559, 0.298, 0.688, 1.141, 0.219, 0.698],
+  aim: [
+    [0.581, 2.216, -0.013, 0.464, 1.091, 0.588, -0.307, 0.87],
+    [0.655, 2.417, 0.282, 0.363, 1.164, 0.732, -0.27, 0.814],
+    [0.727, 2.49, 0.24, 0.457, 1.317, 0.786, -0.074, 0.663],
+    [0.939, 2.256, 0.348, 0.342, 1.611, 0.724, 0.169, 0.713],
+    [0.791, 2.364, 0.289, 0.353, 1.742, 0.786, 0.458, 0.5],
+  ],
+  yaw: -0.5,
+  lean: [0.5, 0.35],
+};
+const GUN_ARMS: Record<"rifle" | "shotgun" | "pistol", GunHold> = {
+  rifle: LONG_GUN,
+  shotgun: LONG_GUN,
   pistol: {
     low: null,
     aim: [

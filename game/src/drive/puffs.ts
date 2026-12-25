@@ -44,6 +44,7 @@ export class CarPuffs {
     const add = (list: Puff[], n: number, size: typeof SNOW_M, snow: boolean) => {
       for (let i = 0; i < n; i++) {
         const m = new THREE.SpriteMaterial({ map, color: snow ? 0xf4f8ff : 0x55585e, transparent: true, depthWrite: false, opacity: 0 });
+        m.userData.spray = snow;
         if (snow) artMaterial("snowPuffs", m);
         const s = new THREE.Sprite(m);
         s.visible = false;

@@ -62,7 +62,7 @@ export function joinPose(t: Pose, kind: number, lift: number, time: number, seed
     case JK.torch:
       t.shR = 2.75;
       t.elbowR = 0.2;
-      t.armOutR = 0.15;
+      t.armOutR = 0.41;
       t.cup = false;
       boardUnderLeftArm(t);
       return null;

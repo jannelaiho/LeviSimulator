@@ -1,4 +1,6 @@
 export const STILL_MS = 3000;
+/** The end of a touch or key can get lost, so one that long without any other sign of life no longer counts. The longest timed hold is 12 s (ui/holdLoop.ts). */
+export const HELD_MS = 15_000;
 const MOVED_M = 0.01;
 const TURNED = 0.0005;
 const FIGHT_OVER_S = 8;
@@ -52,7 +54,8 @@ export class Stillness {
   }
 
   resting(): boolean {
-    return this.fingers === 0 && this.keys.size === 0 && performance.now() - this.since >= STILL_MS;
+    const held = this.fingers > 0 || this.keys.size > 0;
+    return performance.now() - this.since >= (held ? HELD_MS : STILL_MS);
   }
 
   private wake(): void {

@@ -9,7 +9,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { occupied, Stillness, STILL_MS } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { HELD_MS, occupied, Stillness, STILL_MS } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 
 let now = 1000;
 globalThis.performance = { now: () => now };
@@ -66,6 +66,11 @@ stand(STILL_MS * 3);
 assert.equal(still.resting(), false, "no rest while a key is held, by a finger or for one");
 heard.keyup({ code: "KeyE" });
 settle();
+heard.keydown({ code: "KeyE" });
+stand(12_100);
+assert.equal(still.resting(), false, "the longest hold in the game keeps the full pace to its end");
+stand(HELD_MS);
+assert.equal(still.resting(), true, "a key whose release got lost does not keep the phone awake for good");
 heard.keydown({ code: "KeyE" });
 heard.blur();
 settle();

@@ -1,14 +1,11 @@
 import { CHEST_LOAD, LOAD, type Load, TOOL } from "../npc/loads";
 import type { HandPose, Pose } from "../npc/rig";
-import { TORSO_Y } from "../npc/skeleton";
-import { rideArmIK } from "./ridePose";
+import { chestArmIK } from "./ridePose";
 
 /** Second-page emote ids: what a friend is seen carrying on foot. */
 export const LOAD_EMOTE: Readonly<Record<Load, number>> = { pizzas: 24, groceries: 25, skiBag: 26 };
 export const loadOfEmote = (id: number): Load | null => (id === 24 ? "pizzas" : id === 25 ? "groceries" : id === 26 ? "skiBag" : null);
 
-/** the bent elbow's twist would lean the drill away from the body */
-const AUGER_UPRIGHT = -0.17;
 /** the mallet lies forward from a low hand and tips back over the shoulder with a raised one */
 const MALLET_AHEAD = -1.35;
 const MALLET_BACK = 0.6;
@@ -16,15 +13,16 @@ const MALLET_LOW = 1.45;
 const MALLET_HIGH = 2.65;
 const BAG_FIST = 0.9;
 const PALM_FIST = 0.25;
-const UNDER_BOXES = { x: 0.13, y: CHEST_LOAD.y - 0.11, z: CHEST_LOAD.z + 0.07 };
+/** how far out an arm with a cup is held to pass beside the boxes */
+const CUP_BESIDE_BOXES = 0.5;
+/** where a palm carries the boxes: out from the middle, up and forward from the waist */
+const TWO_PALMS = { x: 0.16, y: CHEST_LOAD.y - 0.1, z: CHEST_LOAD.z + 0.11 };
+const ONE_PALM = { x: 0.08, y: CHEST_LOAD.y - 0.09, z: CHEST_LOAD.z + 0.12 };
 
 export const rightTaken = (p: Pose): boolean => p.cup || p.phone || p.skis === 2 || p.boardCarry || p.fistR > 0.8;
 
-function underBoxes(p: Pose, side: number, x: number, bulk: number): void {
-  const { y, z } = UNDER_BOXES;
-  const c = Math.cos(p.torsoPitch);
-  const s = Math.sin(p.torsoPitch);
-  rideArmIK(p, side, side * x, TORSO_Y + y * c + z * s, z * c - y * s, bulk);
+function underBoxes(p: Pose, side: number, at: typeof TWO_PALMS, bulk: number): void {
+  chestArmIK(p, side, side * at.x, at.y, at.z, bulk);
 }
 
 function hang(p: Pose, left: boolean, out: number): void {
@@ -48,12 +46,12 @@ export function loadPose(p: Pose, load: Load, bulk: number): number {
   const alone = rightTaken(p);
   if (load === "pizzas") {
     p.torsoPitch -= 0.06;
-    underBoxes(p, -1, alone ? 0.02 : UNDER_BOXES.x, bulk);
+    underBoxes(p, -1, alone ? ONE_PALM : TWO_PALMS, bulk);
     p.fistL = PALM_FIST;
     if (!alone) {
-      underBoxes(p, 1, UNDER_BOXES.x, bulk);
+      underBoxes(p, 1, TWO_PALMS, bulk);
       p.fistR = PALM_FIST;
-    }
+    } else if (p.cup) p.armOutR = Math.max(p.armOutR, CUP_BESIDE_BOXES);
     return LOAD.pizzas;
   }
   if (load === "skiBag") {
@@ -80,8 +78,8 @@ export function holdLoad(p: Pose, code: number): void {
 export function holdTool(p: Pose, code: number): void {
   const h = p as HandPose;
   h.held = code;
-  h.heldL = code === TOOL.auger;
-  h.heldTilt = h.heldL ? AUGER_UPRIGHT : 0;
+  h.heldL = false;
+  h.heldTilt = 0;
   if (code !== TOOL.mallet) return;
   const up = Math.min(1, Math.max(0, (p.shR - MALLET_LOW) / (MALLET_HIGH - MALLET_LOW)));
   h.heldTilt = MALLET_AHEAD + (MALLET_BACK - MALLET_AHEAD) * up;

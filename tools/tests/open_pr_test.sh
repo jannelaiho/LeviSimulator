@@ -425,29 +425,50 @@ EXISTING= run 0 --title 'feat: next' --body-file "$tmp/body.md" --issue 7
 
 # GitHub can report the old head for a while after a push by hand: that is not someone else's move.
 lagging() { printf '{"number":5,"html_url":"u","head":{"sha":"%s"},"body":"Closes #7"}' "$1"; }
+remote_head() { git ls-remote "$REMOTE" refs/heads/feature | cut -f1; }
+by_hand() { printf '%s\n' "$1" >>next.txt && g commit -qam "fix: $1" && g push -q origin feature; }
+refused() {
+  local head
+  head=$(remote_head)
+  EXISTING=$(lagging "$seen") run 2 --no-rebase
+  grep -Fq 'the remote branch moved' "$tmp/out" && [[ $(remote_head) = "$head" ]] || { cat "$tmp/out" >&2; echo "FAIL pushed over $1" >&2; exit 1; }
+}
 seen=$(git rev-parse HEAD)
-printf 'hand\n' >>next.txt && g commit -qam 'fix: by hand' && g push -q origin feature
+by_hand hand
 EXISTING=$(lagging "$seen") run 0 --no-rebase
 printf 'after\n' >>next.txt && g commit -qam 'fix: and one more'
 EXISTING=$(lagging "$seen") run 0 --no-rebase
-[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]]
+[[ $(remote_head) = $(git rev-parse HEAD) ]]
+# Through another remote of the same repository, as in a checkout that has two.
+g remote add a-twin "$REMOTE"
+seen=$(git rev-parse HEAD)
+printf 'twin\n' >>next.txt && g commit -qam 'fix: twin' && g push -q origin feature
+EXISTING=$(lagging "$seen") run 0 --no-rebase
+g remote remove a-twin
 seen=$(git rev-parse HEAD)
 g commit -q --amend -m 'fix: amended by hand' && g push -q -f origin feature
+printf 'on top\n' >>next.txt && g commit -qam 'fix: on top'
 EXISTING=$(lagging "$seen") run 0 --no-rebase
-# A head that someone else moved, forward or back, still stops it.
+# A new description right after it still leaves the branch alone, though main has moved on.
 seen=$(git rev-parse HEAD)
-(cd "$tmp/other" && g fetch -q origin feature && g checkout -q -B theirs FETCH_HEAD && printf 't\n' >theirs.txt && g add theirs.txt && g commit -qm 'fix: theirs' && g push -q origin theirs:feature)
-moved=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
-g fetch -q origin feature
-EXISTING=$(lagging "$seen") run 2 --no-rebase
-grep -Fq 'the remote branch moved' "$tmp/out"
-[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$moved" ]] || { echo "FAIL someone else's commit was overwritten" >&2; exit 1; }
+by_hand described
+(cd "$tmp/other" && g fetch -q origin main && g checkout -q -B m FETCH_HEAD && printf 'ahead\n' >ahead.txt && g add ahead.txt && g commit -qm 'chore: ahead' && g push -q origin m:main)
+before=$(git rev-parse HEAD)
+EXISTING=$(lagging "$seen") run 0 --body-file "$tmp/body.md"
+[[ $(git rev-parse HEAD) = "$before" && $(remote_head) = "$before" ]] || { cat "$tmp/out" >&2; echo 'FAIL a new description rewrote a branch pushed by hand' >&2; exit 1; }
+# A head that someone else moved, back or forward, still stops it.
+seen=$(git rev-parse HEAD)
+by_hand one && by_hand two
 git -C "$REMOTE" update-ref refs/heads/feature "$(git rev-parse HEAD~1)"
-printf 'mine\n' >>next.txt && g commit -qam 'fix: mine'
-EXISTING=$(lagging "$seen") run 2 --no-rebase
-grep -Fq 'the remote branch moved' "$tmp/out"
-[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD~2) ]] || { echo 'FAIL a commit taken off the branch was put back' >&2; exit 1; }
+refused 'a commit taken off the branch'
 g push -q -f origin feature
+(cd "$tmp/other" && g fetch -q origin feature && g checkout -q -B theirs FETCH_HEAD && printf 't\n' >theirs.txt && g add theirs.txt && g commit -qm 'fix: theirs' && g push -q origin theirs:feature)
+g fetch -q origin feature
+refused "someone else's commit"
+g merge -q --ff-only origin/feature
+printf 'mine\n' >>next.txt && g commit -qam 'fix: mine'
+refused "a commit that was fetched but not pushed from here"
+g push -q origin feature
 
 # A shallow clone in which the branch and a newer main share no commit gets the full history, whether main is merged in or rebased onto.
 (cd "$tmp/other" && g fetch -q origin main && g checkout -q -B m FETCH_HEAD && printf 'moved\n' >moved.txt && g add moved.txt && g commit -qm 'chore: moved' && g push -q origin m:main)

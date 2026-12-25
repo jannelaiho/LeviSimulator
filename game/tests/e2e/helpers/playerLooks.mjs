@@ -1,4 +1,8 @@
-const SCREENS = ["phone", "desktop"];
+import { devices } from "playwright";
+
+// an iPhone 13 to 16 and an iPhone SE, on their sides, with the whole screen as the game asks for it
+const PHONES = { phone: { width: 844, height: 390, dpr: 3 }, "phone-small": { width: 667, height: 375, dpr: 2 } };
+const SCREENS = [...Object.keys(PHONES), "desktop"];
 const PAUSED_MS = 3000;
 
 /**
@@ -11,12 +15,21 @@ export function looksOf(text, count, screen = "desktop") {
   return Array.from({ length: count }, (_, i) => {
     const look = { screen, style: null };
     for (const word of (entries[i] ?? "").split("+").filter(Boolean)) {
-      if (!/^[a-z]+$/.test(word)) throw new Error(`--as: not a screen or a style: ${word}`);
       if (SCREENS.includes(word)) look.screen = word;
-      else look.style = word;
+      else if (/^[a-z]+$/.test(word)) look.style = word;
+      else throw new Error(`--as: not a screen or a style: ${word}`);
     }
     return look;
   });
+}
+
+/** What `browser.newContext` takes for a "phone" or "phone-small" screen in an engine ("webkit", "chromium" or "firefox"). */
+export function phoneContext(engine, screen = "phone") {
+  const { width, height, dpr } = PHONES[screen];
+  const size = { viewport: { width, height }, hasTouch: true };
+  // Playwright's iPhones leave room for Safari's bars and the notch, which a page with viewport-fit=cover gets as well
+  if (engine === "webkit") return { ...devices["iPhone 13 landscape"], ...size, screen: { width, height }, deviceScaleFactor: dpr };
+  return { ...size, deviceScaleFactor: 2, ...(engine === "chromium" ? { isMobile: true } : {}) };
 }
 
 const isPaused = async (page) => {

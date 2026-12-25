@@ -1028,3 +1028,107 @@ export async function rideLift(page, id, { fast = true, max = fast ? 240 : 900, 
   }
   return { seconds: Math.round((Date.now() - t0) / 1000), bought };
 }
+
+// each closes on Esc
+const PANELS = {
+  "the pause menu": ".gm.show",
+  "the big map": ".map2.show",
+  "the help": ".overlay.help.show",
+  "the settings": ".snd-panel.show",
+  "the recovery code": ".pf-code.show",
+  "the character creator": ".pf-creator.show",
+  "a gift": ".gift-screen",
+  "the airport invitation": ".air-invite",
+  "a webcam": ".webcam.show",
+  "a card": ".pop-card.show",
+};
+
+const openPanel = (page) =>
+  page.evaluate(
+    (panels) =>
+      Object.keys(panels).find((name) => {
+        const el = document.querySelector(panels[name]);
+        return el?.getClientRects().length && getComputedStyle(el).visibility === "visible";
+      }) ?? null,
+    PANELS,
+  );
+
+async function closePanels(page) {
+  await closeWheel(page);
+  await page.evaluate(() => {
+    document.querySelector(".net-chat-in.show input")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    const { phone, events } = window.__levi;
+    phone.feed.closeSheet(false);
+    phone.close();
+    events.closeToday();
+  });
+  for (let i = 0; i < 6 && (await openPanel(page)); i++) {
+    await page.keyboard.press("Escape");
+    await sleep(400);
+  }
+  const still = await openPanel(page);
+  if (still) throw new Error(`${still} stays open`);
+}
+
+async function getOut(page) {
+  if ((await page.evaluate(() => window.__levi.state.player.mode)) !== "drive") return;
+  await page.keyboard.press("KeyE", { delay: 90 });
+  // bailing out of a moving one ends on the ground
+  if (!(await until(page, () => !["drive", "crashed"].includes(window.__levi.state.player.mode), null, 8000)))
+    throw new Error("E did not get the player out of the vehicle");
+}
+
+/**
+ * Leaves a player on foot with nothing open: ends a scene, closes wheels, panels, cards and the phone, gets up, leaves the
+ * room or the vehicle and takes the skis off. Returns what it could not end, as a list of texts. The players tool calls it
+ * before each step.
+ */
+export async function clear(page) {
+  if (!(await page.evaluate(() => !!window.__levi && !document.querySelector(".title.show")).catch(() => false))) return [];
+  const left = [];
+  const attempt = (what) => what().catch((e) => left.push(e.message.split("\n")[0]));
+  await attempt(async () => {
+    await ready(page);
+    await page.evaluate(() => {
+      window.__thumbs?.done("cleared");
+      window.__play.walk.on = false;
+      window.__play.ski.end();
+    });
+    await skipScene(page);
+  });
+  await attempt(() => closePanels(page));
+  await attempt(async () => {
+    if (await page.evaluate(seated)) await stand(page);
+  });
+  await attempt(async () => {
+    if (await inside(page)) await leave(page);
+  });
+  await attempt(() => getOut(page));
+  await attempt(() => wearSkis(page, false));
+  const mode = await page.evaluate(() => window.__levi.state.player.mode).catch(() => "gone");
+  if (!left.length && mode !== "walk") left.push(`the player is still in mode "${mode}"`);
+  return left;
+}
+
+const CLEAR_MS = 90_000;
+
+// a page that stops answering would otherwise hold the run for ever
+const inTime = (work) => {
+  let timer;
+  const late = new Promise((_, no) => {
+    timer = setTimeout(no, CLEAR_MS, new Error("the page did not answer in time"));
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+};
+
+/** `clear` on every open page of a run: one line that names what stayed, by player, or null. */
+export async function clearAll(players) {
+  const left = await Promise.all(
+    players.map(async (page, i) => {
+      if (page.isClosed()) return [];
+      const stayed = await inTime(clear(page)).catch((e) => [e.message.split("\n")[0]]);
+      return stayed.map((text) => `${String.fromCharCode(65 + i)}: ${text}`);
+    }),
+  );
+  return left.flat().length ? `WARNING not cleared before this step: ${left.flat().join("; ")}` : null;
+}

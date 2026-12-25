@@ -125,8 +125,11 @@ export class SharedLift {
     this.listed = 0;
   }
 
-  /** Each rider once a frame, me first. The answer holds where to draw them. */
-  place(id: number, kind: LiftKind, at: Readonly<LiftPlace>, dt: number, heightAt: (x: number, z: number) => number): LiftRider {
+  /**
+   * Each rider once a frame, me first. The answer holds where to draw them. `lateM`: how far they have ridden on since they
+   * were at that place, so that two games agree on who sits with whom.
+   */
+  place(id: number, kind: LiftKind, at: Readonly<LiftPlace>, dt: number, heightAt: (x: number, z: number) => number, lateM = 0): LiftRider {
     const r = this.take(id);
     const { host, ahead, moves, nextTo } = r;
     if (r.kind !== kind) r.host = -1;
@@ -135,9 +138,9 @@ export class SharedLift {
     r.y = at.y;
     r.z = at.z;
     r.yaw = at.yaw;
-    r.ownX = at.x;
+    r.ownX = at.x - Math.sin(at.yaw) * lateM;
     r.ownY = at.y;
-    r.ownZ = at.z;
+    r.ownZ = at.z - Math.cos(at.yaw) * lateM;
     if (kind === "tow") r.host = r.id;
     if (kind === "tow" || !this.sitDown(r)) this.lineUp(r, heightAt);
     const dx = r.x - at.x;

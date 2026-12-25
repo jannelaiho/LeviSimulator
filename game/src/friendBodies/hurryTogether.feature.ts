@@ -8,15 +8,15 @@ const TOLD_S = 5;
 export default defineFeature("hurryTogether", {
   after: ["net", "friendBodies"],
   mount(ctx) {
-    const { remotes, client } = ctx.get("net");
     const net = ctx.get("net");
+    const { remotes, client } = net;
     const together = new HurryTogether();
     let leader = -1;
     let note = "";
     ctx.onTick("beforeStep", ({ state, dt }) => {
       const { liftId } = state.player;
-      const path = client.isOnline && liftId ? ctx.simWorld.liftPath(liftId) : null;
-      const moved = together.step(state, path, remotes.list, remotes.lift, net.selfId, remotes.serverNow(), dt);
+      const path = liftId ? ctx.simWorld.liftPath(liftId) : null;
+      const moved = together.step(state, path, client.isOnline, remotes.list, remotes.lift, net.selfId, remotes.serverNow(), dt);
       if (moved && path && liftId) ctx.world.hurryLift(liftId, moved / liftSpeed(path.type));
       if (together.leader === leader) return;
       leader = together.leader;

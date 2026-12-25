@@ -30,13 +30,22 @@ export class HurryTogether {
   private clock = 0;
   private settling = 0;
   private silent = 0;
+  private offline = 0;
   private wide = 0;
   private readonly satWith = new Map<number, number>();
 
   /** Before a step of the rules. Returns by how many metres it moved my ride along the line. */
-  step(s: SimState, path: LiftPath | null, others: readonly RemotePlayer[], shared: SharedLift, selfId: number, serverNow: number, dt: number): number {
+  step(
+    s: SimState,
+    path: LiftPath | null,
+    online: boolean,
+    others: readonly RemotePlayer[],
+    shared: SharedLift,
+    selfId: number,
+    serverNow: number,
+    dt: number,
+  ): number {
     const p = s.player;
-    this.clock += dt;
     this.wide = liftPace(s) > 1 ? STILL_WIDE_S : Math.max(0, this.wide - dt);
     shared.hurried = this.wide > 0;
     if (p.mode !== "lift" || !path) {
@@ -44,6 +53,17 @@ export class HurryTogether {
       this.satWith.clear();
       return 0;
     }
+    if (!online) {
+      p.hurriedFor = undefined;
+      this.offline += dt;
+      if (this.offline < LOST_S) return 0;
+      this.leave(p);
+      this.satWith.clear();
+      return 0;
+    }
+    this.offline = 0;
+    // nobody on a standing lift sends anything new, so their silence says nothing
+    if (!s.liftStall) this.clock += dt;
     for (let i = 0; i < others.length; i++) {
       const o = others[i];
       const ride = rideOf(o, serverNow);
@@ -52,6 +72,10 @@ export class HurryTogether {
     }
     if (p.fastForward || p.keepsPace) {
       this.leave(p);
+      return 0;
+    }
+    if (s.liftStall) {
+      p.hurriedFor = undefined;
       return 0;
     }
     const before = this.leader;
@@ -68,7 +92,7 @@ export class HurryTogether {
       return 0;
     }
     p.hurriedFor = hurry || along - p.liftS > BEHIND_M ? (p.hurriedFor ?? 0) + dt : undefined;
-    const pace = s.liftStall ? 0 : liftSpeed(path.type) * liftPace(s);
+    const pace = liftSpeed(path.type) * liftPace(s);
     const age = Math.min(MAX_AHEAD_S, Math.max(0, (serverNow - lead.t) / 1000));
     const gap = along + pace * age - p.liftS;
     if (Math.abs(gap) < LEVEL_M) {

@@ -436,8 +436,9 @@ const THREAD_CLOSER_M = 1.7;
 const BACK_V = 1.4;
 const BEHIND_M = 1;
 const SAME_CAR_M = 1;
-/** Radians: a bus behind the car that heads this much the same way is not let by when the car backs off. */
-const SAME_WAY = 1;
+const FOLLOWS_M = 1.5;
+const FOLLOWS_RAD = 1;
+const onTrail = { x: 0, z: 0, yaw: 0 };
 /** A friend may be driving: only the middle of their vehicle is known. */
 const FRIEND_HALF_M = 3;
 /** How long a car that has backed off waits for the bus to pull away. */
@@ -1159,9 +1160,18 @@ export class Vehicles {
   private holdsBus(v: Vehicle): boolean {
     for (const o of this.props) {
       const by = o.heldBy;
-      if (!o.active || !by || by.for <= JAMMED_S || dist2(by.x - v.x, by.z - v.z) >= SAME_CAR_M) continue;
-      const behind = (o.x - v.x) * Math.sin(v.yaw) + (o.z - v.z) * Math.cos(v.yaw) > 0;
-      if (!behind || Math.abs(angDiff(v.yaw, o.yaw)) > SAME_WAY) return true;
+      if (o.active && by && by.for > JAMMED_S && dist2(by.x - v.x, by.z - v.z) < SAME_CAR_M && !this.isFollowedBy(v, o)) return true;
+    }
+    return false;
+  }
+
+  /** Whether the bus has its nose on the car's own trail and heads along it: backing off would not let it by. */
+  private isFollowedBy(v: Vehicle, bus: PropVehicle): boolean {
+    const x = bus.x - Math.sin(bus.yaw) * bus.box[1],
+      z = bus.z - Math.cos(bus.yaw) * bus.box[1];
+    for (let m = v.backed!; m <= v.trail!.long; m++) {
+      v.trail!.at(m, onTrail);
+      if (dist2(onTrail.x - x, onTrail.z - z) < FOLLOWS_M && Math.abs(angDiff(onTrail.yaw, bus.yaw)) < FOLLOWS_RAD) return true;
     }
     return false;
   }
@@ -1213,19 +1223,24 @@ export class Vehicles {
   private roomBehind(v: Vehicle, c: Ctx): number {
     const foot = footOf(v);
     for (let m = 0; m <= THREAD_LOOK_M; m++) v.trail!.at(v.backed! + m, WAY[m]);
-    const fx = Math.sin(v.yaw),
-      fz = Math.cos(v.yaw),
-      tail = foot[2];
-    let people = freeAt(c.px, c.pz, v.x, v.z, fx, fz, tail, 1.8, 40);
-    people = freeOnLine(c.obstacles, c.obstacles.length, v.x, v.z, fx, fz, tail, 1.5, people);
-    people = freeOnLine(this.others, this.others.length, v.x, v.z, fx, fz, tail + FRIEND_HALF_M, 1.8, people);
-    people = freeOnLine(this.fixed, this.fixed.length, v.x, v.z, fx, fz, tail, 1.8, people);
-    people = freeOnLine(this.herd, this.herd.length, v.x, v.z, fx, fz, tail, 1.8, people);
+    const tail = foot[2];
+    let people = 40;
+    for (let m = 0; m <= THREAD_LOOK_M; m++) {
+      const { x, z, yaw } = WAY[m];
+      const bx = Math.sin(yaw),
+        bz = Math.cos(yaw);
+      let near = freeAt(c.px, c.pz, x, z, bx, bz, tail, 1.8, 40);
+      near = freeOnLine(c.obstacles, c.obstacles.length, x, z, bx, bz, tail, 1.5, near);
+      near = freeOnLine(this.others, this.others.length, x, z, bx, bz, tail + FRIEND_HALF_M, 1.8, near);
+      near = freeOnLine(this.fixed, this.fixed.length, x, z, bx, bz, tail, 1.8, near);
+      near = freeOnLine(this.herd, this.herd.length, x, z, bx, bz, tail, 1.8, near);
+      people = Math.min(people, m + near);
+    }
     let free = this.vehicleOnWay(foot, 40);
     for (const o of this.list) {
       if (o === v || !o.active || o.type === 3) continue;
       const to = this.freeOnWay(foot, o, footOf(o), 40);
-      if (to < BEHIND_M + THREAD_CLOSER_M && (o.x - v.x) * fx + (o.z - v.z) * fz > 0) o.askedT = ASKED_S;
+      if (to < BEHIND_M + THREAD_CLOSER_M && (o.x - v.x) * Math.sin(v.yaw) + (o.z - v.z) * Math.cos(v.yaw) > 0) o.askedT = ASKED_S;
       free = Math.min(free, to);
     }
     return Math.min(free - THREAD_CLOSER_M, people - BEHIND_M);

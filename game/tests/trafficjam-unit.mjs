@@ -87,6 +87,70 @@ const DT = 1 / 20;
 }
 
 {
+  // a bend of 90 degrees with a radius of 11 m, and a parked car just after it
+  const R = 11;
+  const bend = Array.from({ length: 19 }, (_, i) => [R - R * Math.cos((i * Math.PI) / 36), -60 - R * Math.sin((i * Math.PI) / 36)]);
+  const points = [[0, 0], [0, -20], [0, -40], ...bend, [40, -60 - R], [80, -60 - R]];
+  const world = {
+    features: { roads: [{ id: "b", kind: "main", width: 7.5, points }], buildings: [] },
+    heightAt: () => 0,
+    isOnRoad: () => true,
+    collide: () => false,
+  };
+  const wait = () => {
+    const traffic = new M.Vehicles(world, 1);
+    const c = { dt: DT, px: 1e6, pz: 1e6, pmode: "walk", obstacles: [], bodies: [] };
+    const car = Object.assign(traffic.list[0], {
+      active: true,
+      type: 0,
+      style: 0,
+      slot: -1,
+      v: 9,
+      vmax: 9,
+      x: 1.875,
+      z: -10,
+      yaw: 0,
+      cur: { r: 0, i: 0, dir: 1, t: 10 },
+    });
+    traffic.solids = [{ x: 17, z: -60 - R + 1.875, yaw: -Math.PI / 2, kind: "car", color: "" }];
+    const path = [];
+    const drive = (secs) => {
+      for (let t = 0; t < secs; t += DT) {
+        traffic.drive(car, c, 1e6, car.vmax);
+        path.push({ x: car.x, z: car.z, yaw: car.yaw });
+      }
+    };
+    drive(60);
+    const stood = { x: car.x, z: car.z, yaw: car.yaw };
+    const behind = (m) => path.findLast((p) => Math.hypot(p.x - stood.x, p.z - stood.z) > m);
+    const [, nose, tail] = traffic.footprint(car);
+    const heldBy = { x: car.x - (Math.sin(car.yaw) * (nose - tail)) / 2, z: car.z - (Math.cos(car.yaw) * (nose - tail)) / 2, for: 10 };
+    const at = behind(8);
+    const end = behind(17);
+    const yaw = Math.atan2(end.x - at.x, end.z - at.z);
+    traffic.props.push({
+      active: true,
+      type: 2,
+      x: at.x + Math.sin(yaw) * 6.5,
+      y: 0,
+      z: at.z + Math.cos(yaw) * 6.5,
+      yaw,
+      v: 0,
+      box: [1.28, 6.5, 6.1],
+      honkT: 0,
+      heldBy,
+    });
+    drive(5);
+    return {
+      turned: Math.abs(yaw - stood.yaw),
+      moved: Math.hypot(car.x - stood.x, car.z - stood.z),
+    };
+  };
+  const bus = wait();
+  ok(bus.turned > 0.5 && bus.moved < 0.1, `nor is a bus behind it in a bend (turned ${bus.turned.toFixed(2)}, ${bus.moved.toFixed(1)} m)`);
+}
+
+{
   const { places, f } = buildWorld(M);
   const { path, stop } = places.bus;
   const at = path.at(stop, [0, 0, 0, 0]);

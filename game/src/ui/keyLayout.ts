@@ -1,4 +1,5 @@
 import { TOUCH } from "./device";
+import { type PadButtons, type PadKind, PadNames } from "./padNames";
 
 export type KeyLayout = "" | "azerty" | "qwertz";
 
@@ -40,6 +41,7 @@ function stored(): KeyLayout {
 }
 
 let layout: KeyLayout = stored();
+let pad: PadNames | null = null;
 const listeners = new Set<() => void>();
 
 if (typeof window !== "undefined")
@@ -58,10 +60,24 @@ if (typeof window !== "undefined")
     true,
   );
 
-export const keyLayout = (): KeyLayout => layout;
+/** Changes whenever the key names do. */
+export const keyLayout = (): KeyLayout | PadKind => pad?.kind ?? layout;
+
+/** Texts name the controller's buttons from now on, or the keys again with null. */
+export function namePadButtons(kind: PadKind | null): void {
+  if ((pad?.kind ?? null) === kind) return;
+  pad = kind && new PadNames(kind);
+  for (const f of listeners) f();
+}
+
+/** The buttons of the controller in use, or null while the keys are. */
+export const padButtons = (): PadButtons | null => pad?.buttons ?? null;
+
+/** What picks the entry at `i` (from 0) of a short numbered list. */
+export const pickName = (i: number): string => (TOUCH ? undefined : pad?.pick(i)) ?? String(i + 1);
 
 /** Key names in a text or in HTML, as printed on the player's own keyboard. Touch texts are left alone: there Q and E become the names of buttons. */
-export const keyText = (text: string): string => (TOUCH ? text : relabel(text, layout));
+export const keyText = (text: string): string => (TOUCH ? text : pad ? pad.relabel(text) : relabel(text, layout));
 
 /** Runs now and again whenever the keyboard turns out to have another layout. */
 export function withKeyLayout(draw: () => void): () => void {

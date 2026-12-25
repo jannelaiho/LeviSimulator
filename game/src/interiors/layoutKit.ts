@@ -31,6 +31,9 @@ export const PAINTED_ROOM: RoomBuild = { floor: "paintedBoards", wall: "plaster"
 export const CLUB_ROOM: RoomBuild = { floor: "smooth", wall: "plaster", ceil: "plaster" };
 export const YARD: RoomBuild = { floor: "snow", wall: "none", ceil: "none" };
 
+/** Metres people sit in front of the middle of their seat, to have the back behind them and not in them. */
+const AHEAD_OF_BACK: Record<string, number> = { booth: 0.05, sofa: 0.05, retroBooth: 0.04, vipBooth: 0.03 };
+
 export class L {
   rooms: Room[] = [];
   openings: Opening[] = [];
@@ -124,6 +127,11 @@ export class L {
       this.seatNpc(cx, cz, yaw, 0.47, "chair", (opts.pBase ?? 0.15) + this.r.next() * 0.8, opts.role ?? "patron");
     }
   }
+  private aheadOfBack(s: Seat): number | undefined {
+    if (s.type !== "bench" && s.type !== "sofa") return undefined;
+    const p = this.props.find((q) => q.t in AHEAD_OF_BACK && Math.hypot(q.x - s.x, q.z - s.z) < 1.4);
+    return p && AHEAD_OF_BACK[p.t];
+  }
   build(
     kind: InteriorKind,
     id: string,
@@ -132,6 +140,7 @@ export class L {
     seed: number,
     extra: Pick<InteriorLayout, "hemi" | "background" | "spawn" | "music">,
   ): InteriorLayout {
+    for (const s of this.seats) s.ahead ??= this.aheadOfBack(s);
     for (const s of this.seats) s.feet ??= this.platforms.find((p) => s.x > p.x0 && s.x < p.x1 && s.z > p.z0 && s.z < p.z1)?.h;
     return {
       id,

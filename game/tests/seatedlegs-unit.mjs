@@ -40,7 +40,7 @@ const arm = M.newArmFrame();
 /** Hip, knee and ankle of one leg, and the wrist of the arm on that side, of somebody sitting on a seat. */
 function limbs(seat, i, scale, t, left) {
   M.sitOn(pose, t, i, seat, false, { scale, stoop: 0 });
-  const forward = M.sitForward(seat.type);
+  const forward = M.sitForward(seat);
   M.placeRoot(body.root, seat.x - Math.sin(seat.yaw) * forward, seat.feet ?? 0, seat.z - Math.cos(seat.yaw) * forward, seat.yaw, pose, scale);
   M.placeBody(body, pose, 0);
   M.placeArm(arm, body.torso, pose, left, 1);

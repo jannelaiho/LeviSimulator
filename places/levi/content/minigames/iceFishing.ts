@@ -29,6 +29,7 @@ import { prefs } from "../../../../game/src/ui/prefs";
 import { EASIER, ease } from "../../../../game/src/comfort/timing";
 import { setHTML, setText } from "../../../../game/src/ui/setHtml";
 import { onTouch } from "../../../../game/src/ui/touchTexts";
+import { keyText } from "../../../../game/src/ui/keyLayout";
 import { newFight, stepFight } from "./lineFight";
 
 const HOLE_LIFE = 900;
@@ -645,10 +646,12 @@ export class IceFishing implements Minigame {
     this.ui.el.classList.add("show");
     setHTML(
       this.ui.help,
-      onTouch(
-        "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · " +
-          (prefs.holdToggle ? "press to reel, press again when it strains" : "hold to reel, release when it strains") +
-          " · <b>Esc</b> stand up",
+      keyText(
+        onTouch(
+          "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · " +
+            (prefs.holdToggle ? "press to reel, press again when it strains" : "hold to reel, release when it strains") +
+            " · <b>Esc</b> stand up",
+        ),
       ),
     );
     this.c.rig.dist = 3.4;

@@ -40,6 +40,9 @@ const CAM_MIN_POST = 0.15;
 const TURN_SNAP = 0.3;
 const RADIUS_NEAR_PLAYER = 60;
 const TAXI_MIN_DISTANCE = 120;
+const NEAR_OUTSIDE = 0.3;
+/** In a room the camera comes close to tables and people, and what is nearer than this is cut open. */
+const NEAR_IN_ROOM = 0.1;
 
 export class FrameLoop {
   private hudT = 0;
@@ -462,6 +465,11 @@ export class FrameLoop {
     host.frame("afterRemotes", fi);
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
     this.indoors = interiors.frame(paused && !live ? 0 : dt, state, rig, this.clock, camera);
+    const near = this.indoors ? NEAR_IN_ROOM : NEAR_OUTSIDE;
+    if (camera.near !== near) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
     host.frame("late", fi);
   }
 
@@ -506,7 +514,7 @@ export class FrameLoop {
         state,
         piste,
         this.prompt.text(),
-        !controls.locked && !choice.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen && !host.maybe("gameMenu")?.isOpen,
+        !controls.locked && !controls.byPad && !choice.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen && !host.maybe("gameMenu")?.isOpen,
       );
       if (map.isOpen) map.setPlayer(p.x, p.z, p.yaw);
       touch?.update();

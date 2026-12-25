@@ -34,6 +34,8 @@ export class Controls {
   jumpBlocked: () => boolean = () => false;
   onMouse: (button: number, e: MouseEvent) => void = () => {};
   stick: { x: number; y: number; run: boolean } | null = null;
+  /** a game controller is what the player used last, and it needs no mouse */
+  byPad = false;
   private touchLock = false;
 
   escAt = -Infinity;

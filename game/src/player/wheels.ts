@@ -351,6 +351,10 @@ export class Wheels {
     return m;
   }
 
+  aim(x: number, y: number): void {
+    if (this.one.isOpen) this.one.aim(x, y);
+  }
+
   private canGear(s: SimState): boolean {
     if (s.blackout) return false;
     const m = s.player.mode;

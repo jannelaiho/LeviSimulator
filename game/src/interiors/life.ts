@@ -27,6 +27,8 @@ import { BAND_ROLES, gigOn } from "../../../places/levi/content/interiors/band";
 import { FEAT } from "../npc/rig";
 import type { ClubConcept } from "../sim/clubs";
 import { smooth01 } from "../math.ts";
+import { alongWay, type Way, wayBack, WaysOut } from "./wayOut";
+import { comeBack, GUEST_M, PASS_M, Passers, sidewaysSteps, stepAside, walkRound } from "./stepAside";
 
 function clubOccupancy(c: ClubConcept, hour: number, o: number): number {
   const h = ((hour % 24) + 24) % 24;
@@ -221,7 +223,7 @@ function throwLoyly(p: Pose, at: number, lean: number): void {
 export function sitOn(p: Pose, t: number, seed: number, seat: Seat | null | undefined, drink: boolean, look: Look): Pose {
   const h = (seat?.y ?? 0.46) - (seat?.feet ?? 0);
   sitPose(p, t, seed, h, drink);
-  const forward = sitForward(seat?.type);
+  const forward = sitForward(seat);
   const room = (seat?.legroom ?? Infinity) - forward;
   const swayL = 0.5 + 0.5 * Math.sin(t * 0.9 + seed);
   const swayR = 0.5 + 0.5 * Math.sin(t * 0.9 + seed + 1.3);
@@ -254,7 +256,8 @@ function sitWay(p: Pose, t: number, stoop: number, seed: number, room: number): 
 }
 
 /** Metres in front of the middle of the seat: a chair has a back, and a padded jacket needs room before it. */
-export const sitForward = (type: string | null | undefined): number => (type === "chair" || type === "armchair" ? 0.05 : -0.08);
+export const sitForward = (seat: Pick<Seat, "type" | "ahead"> | null | undefined): number =>
+  seat?.ahead ?? (seat?.type === "chair" || seat?.type === "armchair" ? 0.05 : -0.08);
 
 export function sitPose(p: Pose, t: number, seed: number, seatY: number, drink: boolean): Pose {
   seatedPose(p, t, seed, false);
@@ -303,6 +306,10 @@ interface Npc {
   place: number;
   readonly x: number;
   readonly z: number;
+  /** metres they stepped out of somebody's way */
+  asideX: number;
+  asideZ: number;
+  asideStep: number;
   /** until when they listen to the player who spoke to them */
   heedT: number;
 }
@@ -312,6 +319,7 @@ interface CrowdWalk {
   z0: number;
   x1: number;
   z1: number;
+  way: Way;
   len: number;
   t0: number;
   out: boolean;
@@ -472,6 +480,19 @@ const movingNow = (w: CrowdWalk | undefined, t: number): Moving => (!w ? "still"
 
 const doorTime = (w: CrowdWalk): number => (w.out ? w.t0 + WAVE_T + w.len / WALK_V : w.t0);
 
+/** On a stage or balcony: nobody walks there from the door. */
+const raised = (s: Spot): boolean => (s.y ?? 0) > 0.35;
+const TURN_RPS = 7;
+const BODY_LENS_M = 0.32;
+/** How far down their way somebody walking looks, so that they round its corners. */
+const AHEAD_M = 0.5;
+const goneOf = (w: CrowdWalk, t: number): number => Math.min(w.len, Math.max(0, t - w.t0 - (w.out ? WAVE_T : 0)) * WALK_V);
+function crowdWalk(way: Way, t0: number, out: boolean): CrowdWalk {
+  const from = way[0],
+    to = way[way.length - 1];
+  return { x0: from.x, z0: from.z, x1: to.x, z1: to.z, way, len: to.at, t0, out };
+}
+
 const ROOM_TOUCH = 0.5;
 export function roomGroups(rooms: readonly Rect[]): number[] {
   const g = rooms.map((_, i) => i);
@@ -487,6 +508,7 @@ export function roomGroups(rooms: readonly Rect[]): number[] {
 }
 
 const TALKING = new Set<SpotAct>(["sit", "drink", "talk", "queue", "phone", "stand"]);
+const MAKES_WAY = new Set<SpotAct>(["dance", "drink", "talk", "phone", "queue", "stand"]);
 const COMPANY = new Set<SpotAct>(["sit", "drink", "talk"]);
 const QUEUEING = [5, 2, 5, 4] as const;
 const COMPANY_M = 1.8;
@@ -527,7 +549,13 @@ export class InteriorLife {
   private viewOk = false;
   private readonly viewPos = new THREE.Vector3();
   private col: Collider | null = null;
-  private readonly colTmp = { x: 0, z: 0 };
+  private ways: WaysOut | null = null;
+  private readonly wayOf = new Map<Spot, Way | null>();
+  private readonly passers = new Passers();
+  /** the passers, the guests who walk and those who step aside */
+  private readonly inMotion = new Passers();
+  private readonly ahead = { x: 0, z: 0 };
+  private readonly here = { x: 0, z: 0 };
   private roomGroup: number[] = [];
   private playerGroup = -1;
   private want: Set<Npc> | null = null;
@@ -599,6 +627,9 @@ export class InteriorLife {
       place: 0,
       x: spot.x,
       z: spot.z,
+      asideX: 0,
+      asideZ: 0,
+      asideStep: 0,
       heedT: -Infinity,
     }));
     for (const g of this.guitars) g.dispose();
@@ -615,6 +646,23 @@ export class InteriorLife {
     this.evicted.clear();
     this.want = null;
     this.viewOk = false;
+    this.ways = null;
+    this.wayOf.clear();
+  }
+
+  /** Whether a camera here would be in somebody's head or body. */
+  inGuest(x: number, y: number, z: number): boolean {
+    for (const n of this.active) {
+      if (n.dx === undefined || n.dz === undefined) continue;
+      const up = y - (n.dy ?? 0);
+      if (up < 1.9 && up > 0 && Math.abs(n.dx - x) < BODY_LENS_M && Math.abs(n.dz - z) < BODY_LENS_M) return true;
+    }
+    return false;
+  }
+
+  /** Somebody on their feet here this frame: guests who stand in the way step aside. */
+  passBy(x: number, z: number): void {
+    this.passers.add(x, z, PASS_M);
   }
 
   setHour(hour: number): void {
@@ -730,14 +778,8 @@ export class InteriorLife {
     if (!n || n.spot.p <= 0 || !this.lay) return null;
     this.evicted.add(n);
     const s = n.spot;
-    let door: { x: number; z: number } | null = null,
-      bd = Infinity;
-    for (const o of this.lay.openings) {
-      if (!o.walk) continue;
-      const d = Math.hypot(o.x - s.x, o.z - s.z);
-      if (d < bd) (bd = d), (door = { x: o.x, z: o.z });
-    }
-    if (door && bd < 12) n.walk = { x0: s.x, z0: s.z, x1: door.x, z1: door.z, len: bd, t0: t, out: true };
+    const way = this.wayOut(s);
+    if (way) n.walk = crowdWalk(way, t, true);
     else this.active = this.active.filter((q) => q !== n);
     if (this.want) this.want.delete(n);
     this.takeSeats();
@@ -760,22 +802,14 @@ export class InteriorLife {
     let pick: Npc | null = null,
       best = -Infinity,
       left = 0,
+      searched = false,
       started = false;
     for (const n of this.npcs) {
       const isOn = on.has(n);
       if (n.walk) {
         if (n.walk.out && want.has(n)) {
           this.keepPose(n, t);
-          n.walk = {
-            ...n.walk,
-            out: false,
-            x0: n.dx ?? n.walk.x0,
-            z0: n.dz ?? n.walk.z0,
-            x1: n.spot.x,
-            z1: n.spot.z,
-            len: Math.hypot(n.spot.x - (n.dx ?? n.walk.x0), n.spot.z - (n.dz ?? n.walk.z0)),
-            t0: t,
-          };
+          n.walk = crowdWalk(wayBack(n.walk.way, goneOf(n.walk, t)), t, false);
         }
         continue;
       }
@@ -786,12 +820,16 @@ export class InteriorLife {
         y = isOn && n.dy !== undefined ? n.dy : (s.y ?? 0),
         z = isOn && n.dz !== undefined ? n.dz : s.z;
       if (isOn && Math.hypot(x - s.x, z - s.z) > 1.2) continue;
-      const door = this.doorFor(x, y, z);
-      if (door) {
-        if (started || !this.doorFree(t + (isOn ? WAVE_T + Math.hypot(door.x - x, door.z - z) / WALK_V : 0))) continue;
-        if (isOn) n.walk = { x0: x, z0: z, x1: door.x, z1: door.z, len: Math.hypot(door.x - x, door.z - z), t0: t, out: true };
+      const search = !raised(s) && !this.wayOf.has(s);
+      if (started || (searched && search)) continue;
+      searched ||= search;
+      const way = this.wayOut(s);
+      if (way) {
+        const len = way[way.length - 1].at;
+        if (!this.doorFree(t + (isOn ? WAVE_T + len / WALK_V : 0))) continue;
+        if (isOn) n.walk = crowdWalk(way, t, true);
         else {
-          n.walk = { x0: door.x, z0: door.z, x1: s.x, z1: s.z, len: Math.hypot(s.x - door.x, s.z - door.z), t0: t, out: false };
+          n.walk = crowdWalk(wayBack(way, len), t, false);
           n.dx = n.dy = n.dz = undefined;
           on.add(n);
           this.active = this.npcs.filter((q) => on.has(q));
@@ -808,7 +846,7 @@ export class InteriorLife {
         seen = this.frus.intersectsSphere(this.frusS);
         d = this.viewPos.distanceTo(this.frusS.center);
       }
-      if (seen && (!force || door)) continue;
+      if (seen && !force) continue;
       const sc = (seen ? 0 : 1000) + d;
       if (sc > best) (best = sc), (pick = n);
     }
@@ -833,62 +871,47 @@ export class InteriorLife {
     return true;
   }
 
-  private doorFor(x: number, y: number, z: number): { x: number; z: number } | null {
-    const col = this.col,
-      lay = this.lay;
-    if (!col || !lay || y > 0.35) return null;
-    let door: { x: number; z: number } | null = null,
-      bd = Infinity;
-    for (const q of lay.points) {
-      if (q.kind !== "exit") continue;
-      const d = Math.hypot(q.x - x, q.z - z);
-      if (d < bd) (bd = d), (door = q);
+  private wayOut(s: Spot): Way | null {
+    if (!this.col || !this.lay || raised(s)) return null;
+    let way = this.wayOf.get(s);
+    if (way === undefined) {
+      this.ways ??= new WaysOut(this.lay, this.col);
+      way = this.ways.from(s.x, s.z);
+      this.wayOf.set(s, way);
     }
-    if (!door || bd > 40) return null;
-    const n = Math.ceil(bd / 0.3);
-    for (let i = 1; i < n; i++) {
-      const u = i / n,
-        along = u * bd;
-      if (along < 0.6 || along > bd - 0.6) continue;
-      const px = x + (door.x - x) * u,
-        pz = z + (door.z - z) * u;
-      if (!col.open(px, pz, 0.1)) return null;
-      const c = this.colTmp;
-      c.x = px;
-      c.z = pz;
-      if (col.collide(c, 0.22)) return null;
-    }
-    return { x: door.x, z: door.z };
+    return way;
   }
 
   private walkAt(n: Npc, t: number, p: Pose): { x: number; z: number; yaw: number } | null {
     const w = n.walk!;
-    let a = t - w.t0;
-    const dx = w.x1 - w.x0,
-      dz = w.z1 - w.z0;
-    const yawTo = w.len > 0.05 ? Math.atan2(-dx, -dz) : n.spot.yaw;
-    if (w.out && a < WAVE_T) {
+    const { ahead, here: at } = this;
+    alongWay(w.way, AHEAD_M, ahead);
+    if (w.out && t - w.t0 < WAVE_T) {
+      const a = t - w.t0;
+      const turn = Math.atan2(w.x0 - ahead.x, w.z0 - ahead.z) - n.spot.yaw;
       idlePose(p, t, 0, n.seed);
       p.shR = 2.7;
       p.elbowR = 0.5 + Math.sin(a * 14) * 0.35;
       p.armOutR = 0.35;
       p.expr = 1;
-      return { x: w.x0, z: w.z0, yaw: n.spot.yaw + (yawTo - n.spot.yaw) * (a / WAVE_T) * 0.5 };
+      return { x: w.x0, z: w.z0, yaw: n.spot.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * (a / WAVE_T) * 0.5 };
     }
-    if (w.out) a -= WAVE_T;
-    const d = Math.min(w.len, Math.max(0, a) * WALK_V);
+    const d = goneOf(w, t);
     if (d >= w.len) {
       if (w.out) w.done = true;
       else {
         n.walk = undefined;
         this.arrived = true;
       }
-      return w.out ? { x: w.x1, z: w.z1, yaw: yawTo } : null;
+      return w.out ? { x: w.x1, z: w.z1, yaw: n.dyaw } : null;
     }
     walkPose(p, stridePhase(d, WALK_V) + n.seed, WALK_V);
     if (w.out && n.spot.act !== "staff") p.cup = false;
-    const u = w.len > 0 ? d / w.len : 1;
-    return { x: w.x0 + dx * u, z: w.z0 + dz * u, yaw: yawTo };
+    alongWay(w.way, Math.min(w.len, d + AHEAD_M), ahead);
+    alongWay(w.way, d - AHEAD_M / 2, at);
+    const yaw = Math.atan2(at.x - ahead.x, at.z - ahead.z);
+    alongWay(w.way, d, at);
+    return { x: at.x, z: at.z, yaw };
   }
 
   get count(): number {
@@ -937,7 +960,10 @@ export class InteriorLife {
   }
 
   update(t: number, beat: number, steps = (t * SILENT_BPM) / 60, up = 0): void {
+    const dt = Math.max(0, Math.min(0.1, t - this.lastT));
     this.churn(t);
+    this.lastT = t;
+    this.seeMotion();
     const b = this.batch;
     b.begin();
     for (let i = 0; i < this.guitars.length; i++) this.guitars[i].group.visible = false;
@@ -955,6 +981,7 @@ export class InteriorLife {
         n.heedT = -Infinity;
       }
       const wk = n.walk ? this.walkAt(n, t, p) : null;
+      const wasYaw = n.dx === undefined ? undefined : n.dyaw;
       if (!wk && n.moving !== "still") this.keepPose(n, t);
       n.moving = movingNow(n.walk, t);
       if (wk) {
@@ -969,7 +996,7 @@ export class InteriorLife {
             const seat = s.seat !== undefined ? this.lay!.seats[s.seat] : undefined;
             sitOn(p, t, n.seed, seat, s.act === "sit" && n.style !== 2, n.look);
             y = seat?.feet ?? 0;
-            const forward = sitForward(seat?.type);
+            const forward = sitForward(seat);
             x -= Math.sin(yaw) * forward;
             z -= Math.cos(yaw) * forward;
             break;
@@ -1042,7 +1069,18 @@ export class InteriorLife {
         yaw = n.wasYaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
         for (const key of BLENDED) pose[key] = mix(n.was[key] ?? 0, pose[key] ?? 0, k);
       }
+      if (wk && wasYaw !== undefined) {
+        const turn = Math.atan2(Math.sin(wk.yaw - wasYaw), Math.cos(wk.yaw - wasYaw));
+        yaw = wasYaw + Math.max(-TURN_RPS * dt, Math.min(TURN_RPS * dt, turn));
+      }
       n.dyaw = yaw;
+      if (!n.walk && MAKES_WAY.has(s.act) && !s.y) {
+        stepAside(n, x, z, this.inMotion, this.col, dt);
+        sidewaysSteps(p, n, t, n.seed);
+      } else if (n.walk) walkRound(n, x, z, yaw, this.passers, this.col, dt);
+      else comeBack(n, dt);
+      x += n.asideX;
+      z += n.asideZ;
       if (this.npcGame) {
         const d = this.gd;
         d.x = x;
@@ -1083,6 +1121,18 @@ export class InteriorLife {
     }
     if (gone.length || this.arrived) this.takeSeats();
     this.arrived = false;
+    this.passers.n = 0;
+  }
+
+  private seeMotion(): void {
+    const { inMotion, passers } = this;
+    inMotion.n = 0;
+    for (let i = 0; i < passers.n; i++) inMotion.add(passers.at[i * 2], passers.at[i * 2 + 1], PASS_M);
+    for (const n of this.active) {
+      if (n.dx === undefined || n.dz === undefined) continue;
+      if (n.walk) inMotion.add(n.dx, n.dz, PASS_M, n);
+      else if (Math.abs(n.asideX) + Math.abs(n.asideZ) > 0.05) inMotion.add(n.dx, n.dz, GUEST_M, n);
+    }
   }
 
   private converse(n: Npc, t: number): void {
@@ -1106,9 +1156,9 @@ export class InteriorLife {
   private keepPose(n: Npc, t: number): void {
     if (n.dx === undefined) return;
     Object.assign(n.was, n.pose);
-    n.wasX = n.dx;
+    n.wasX = n.dx - n.asideX;
     n.wasY = n.dy ?? 0;
-    n.wasZ = n.dz ?? 0;
+    n.wasZ = (n.dz ?? 0) - n.asideZ;
     n.wasYaw = n.dyaw;
     n.wasT = t;
   }
@@ -1259,14 +1309,14 @@ export class InteriorLife {
       const to = this.pSettleSeat;
       idlePose(p, t, hasCup ? 1 : 0, 1.3);
       this.pSettle.pose(p, sitOn(this.satPose, t, 0.3, to, hasCup, this.pLook));
-      const forward = sitForward(to.type) * k;
+      const forward = sitForward(to) * k;
       rx -= Math.sin(yaw) * forward;
       rz -= Math.cos(yaw) * forward;
       ry = y + ((to.feet ?? 0) - to.y) * k;
       if (anim === "loyly") throwLoyly(p, at, 0);
     } else if (seat) {
       sitOn(p, t, 0.3, seat, hasCup, this.pLook);
-      const forward = sitForward(seat.type);
+      const forward = sitForward(seat);
       rx -= Math.sin(yaw) * forward;
       rz -= Math.cos(yaw) * forward;
       ry = y - seat.y + (seat.feet ?? 0);

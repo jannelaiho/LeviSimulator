@@ -2,6 +2,7 @@ import { build } from "./helpers/build.mjs";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
 installBrowserStubs();
+Object.assign(globalThis, { location: { search: "?touch" }, screen: { width: 844, height: 390 } });
 const WIDTH = 200,
   HEIGHT = 40;
 const makeEl = () => ({
@@ -23,13 +24,18 @@ Object.assign(document, {
   createElement: makeEl,
   createTextNode: (t) => ({ text: t }),
   getElementById: () => null,
-  querySelectorAll: () => [],
+  querySelectorAll: (selector) => {
+    asked++;
+    return plates.filter((p) => selector.split(", ").includes(p.selector));
+  },
   documentElement: makeEl(),
   head: makeEl(),
   body: Object.assign(makeEl(), { appendChild: noop }),
 });
-globalThis.getComputedStyle = () => ({});
+globalThis.getComputedStyle = () => ({ visibility: "visible", opacity: "1" });
 let clock = 1000;
+let asked = 0;
+let plates = [];
 performance.now = () => clock;
 
 const out = await build({
@@ -100,4 +106,50 @@ bubbles.say("Terve!", spot, { who: "Aino", follow: () => spot });
 run(1);
 ok(words().join("|") === "Terve!", "a speaker without an id still says one thing at a time");
 ok(captions.join("|") === "Moi!|Terve!", "and what is only heard gets a caption");
+run(9);
+
+const plate = (selector, left, top, right, bottom) => ({
+  selector,
+  left,
+  top,
+  right,
+  bottom,
+  getBoundingClientRect: () => ({ left, top, right, bottom, width: right - left, height: bottom - top }),
+});
+for (const [name, p] of [
+  ["a message", plate(".toast", 560, 300, 940, 380)],
+  ["an alert", plate(".nt-ban", 560, 300, 940, 380)],
+  ["the small map", plate(".minimap", 600, 310, 700, 410)],
+]) {
+  friend(4, 0, `Look at ${name}`);
+  run(0.5);
+  ok(!apart(box(shown()[0]), p), `without ${name} the bubble stands in its place`);
+  plates = [p];
+  run(0.5);
+  ok(shown().length === 1 && apart(box(shown()[0]), p), `on a phone a bubble moves off ${name} that comes up under it`);
+  plates = [];
+  run(9);
+}
+
+const mumble = new THREE.Vector3(0, 0, -6);
+const cue = () => shown()[0]?.style.opacity;
+bubbles.say("Brrr…", mumble, { who: "Kaisa", seconds: 5 });
+run(0.5);
+ok(Number(cue()) > 0, "the dots over a speaker show");
+plates = [plate(".toast", 560, 300, 940, 380)];
+run(0.5);
+ok(cue() === "0", "and hide while a message lies there");
+plates = [];
+run(0.5);
+ok(Number(cue()) > 0, "and come back after it");
+run(9);
+
+asked = 0;
+friend(5, 0, "How long is this?");
+run(2);
+ok(asked > 0 && asked <= 9, `the page is measured four times a second at most (${asked} in 2 s)`);
+run(9);
+asked = 0;
+run(2);
+ok(asked === 0, "and not at all while nobody speaks");
 process.exit(failed ? 1 : 0);

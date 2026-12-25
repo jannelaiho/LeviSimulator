@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import type { Rng } from "./rng";
-import { Boxes, clearSpot, type Spot } from "../ui/clearSpot";
-import { TOUCH } from "../ui/device";
+import { clearSpot, type Spot } from "../ui/clearSpot";
 import { PlateBoxes } from "../ui/plateBoxes";
 import { soupServed } from "../peasoup/rules";
 import { EVE_PEACE_H } from "../season/christmasEve";
@@ -433,7 +432,6 @@ export class Bubbles {
   private viewportH = 0;
   private mutedUntil = 0;
   private plates = new PlateBoxes();
-  private taken = new Boxes();
   private spot: Spot = { x: 0, y: 0 };
 
   constructor(parent: HTMLElement = speechLayer()) {
@@ -500,8 +498,8 @@ export class Bubbles {
     this.root.append(el);
     this.list.push({
       el,
-      width: worldBubble ? el.offsetWidth : 0,
-      height: worldBubble ? el.offsetHeight : 0,
+      width: el.offsetWidth,
+      height: el.offsetHeight,
       world: worldBubble,
       measure: false,
       sub,
@@ -546,11 +544,10 @@ export class Bubbles {
       this.viewportW = w;
       this.viewportH = h;
       this.readInsets();
-      for (const b of this.list) b.measure = b.world;
+      for (const b of this.list) b.measure = true;
     }
-    const boxes = TOUCH ? this.taken : this.plates.boxes;
-    if (TOUCH) boxes.clear();
-    else if (this.list.length) this.plates.update(this.root);
+    if (this.list.length) this.plates.update(this.root);
+    const boxes = this.plates.boxes;
     const plates = boxes.n;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const b = this.list[i];
@@ -603,9 +600,11 @@ export class Bubbles {
       let x = (v.x * 0.5 + 0.5) * w;
       let y = (-v.y * 0.5 + 0.5) * h;
       const k = Math.max(0.6, Math.min(1, 14 / Math.max(1, dist)));
-      if (b.width) {
-        const half = (b.width * k) / 2;
-        const height = b.height * k;
+      const half = (b.width * k) / 2;
+      const height = b.height * k;
+      let covers = false;
+      if (!b.world) covers = boxes.hits(x - half, y - height, half * 2, height);
+      else if (b.width) {
         x = Math.max(this.insetL + 8 + half, Math.min(w - this.insetR - 8 - half, x));
         y = Math.max(8 + height, Math.min(h - 8, y));
         const spot = this.spot;
@@ -620,7 +619,7 @@ export class Bubbles {
         boxes.add(spot.x, spot.y, spot.x + half * 2, spot.y + height);
       }
       b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
-      b.el.style.opacity = String(a);
+      b.el.style.opacity = covers ? "0" : String(a);
     }
     boxes.n = plates;
   }

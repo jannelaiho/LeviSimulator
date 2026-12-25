@@ -11,6 +11,8 @@ import { IDLE_CHAT, crashPose, idlePose, stridePhase, walkPose } from "../npc/an
 import { tossPose } from "../player/throwables";
 import type { Places } from "../events/places";
 import { FORT_D, type Forts } from "./forts";
+import { arrivalSpot, newWalker, putAt, sendTo, stepWalker, type Walker } from "./fighterWalk";
+import { isPresent, setOff, stepClear } from "../events/steer";
 import { H, SMALL, stepBall } from "./balls";
 
 export const TEAM_NAMES = ["Red", "Blue"] as const;
@@ -98,8 +100,8 @@ export interface Match {
   looks: Look[];
   poses: Pose[];
   bodies: (Body & { slot: number })[];
-  arrive: ([number, number] | null)[];
-  lastPos: [number, number][];
+  /** Where each is drawn. The plan and the score are the same for everybody and never look at this. */
+  walkers: Walker[];
   announced: Set<string>;
 }
 
@@ -132,6 +134,15 @@ const LINES_THROW = ["Take that!", "Incoming!", "Hah!", "Lumisota!", "Eat snow!"
 const NAMES_SPOT = ["the village square", "the hotel yard", "the front slope bottom"];
 
 const _o = [0, 0];
+const _to = [0, 0];
+const STANDS = { seg: null, rt: 0 };
+const RUN_MPS = 3.6;
+/** From further away nobody sees them come. */
+const COMES_M = 45;
+const LEAVE_MPS = 1.35;
+const TURN_RATE = 12;
+/** Somebody who was not drawn for this long is put where the plan has them. */
+const UNSEEN_MS = 1500;
 
 export class Fight {
   readonly spots: Spot[] = [];
@@ -140,7 +151,7 @@ export class Fight {
   readonly stats = { opened: 0, npcThrows: 0, npcHits: 0, playerHits: 0, caps: 0, ended: 0 };
   debugRoundS = 0;
   debugRounds = 0;
-  readonly leavers: { b: Body & { slot: number }; dx: number; dz: number; look: Look; pose: Pose; t: number; won: number }[] = [];
+  readonly leavers: { b: Body & { slot: number }; a: Walker; look: Look; pose: Pose; t: number; won: number }[] = [];
   onResult: ((m: Match, won: boolean, draw: boolean, myHits: number) => void) | null = null;
   onLine: ((text: string, kind: "good" | "info") => void) | null = null;
 
@@ -286,8 +297,7 @@ export class Fight {
       looks,
       poses: looks.map(() => newPose()),
       bodies: looks.map((_, i) => ({ x: 0, y: 0, z: 0, yaw: 0, r: 0.34, h: 1.7, role: null, kind: "person" as const, fight: null, drunk: 0, slot: i })),
-      arrive: looks.map(() => null),
-      lastPos: looks.map(() => [NaN, NaN] as [number, number]),
+      walkers: looks.map(newWalker),
       announced: new Set(),
     };
     for (const b of m.bodies) b.react = { strike: () => this.o.say("Hey! Snowballs only!", b.x, b.y + 2, b.z), launch: () => false };
@@ -708,7 +718,7 @@ export class Fight {
         if (!opp.length) continue;
         const tgt = opp[Math.floor(hash01(m.seed, slot * 977 + r * 131 + k * 7, 23) * opp.length)];
         const from = [0, 0];
-        this.planPos(m, slot, tw, from);
+        if (!this.drawnAt(m, slot, now, 0, from)) this.planPos(m, slot, tw, from);
         const fy = this.o.world.heightAt(from[0], from[1]) + 1.55;
         let tx: number,
           ty: number,
@@ -731,9 +741,11 @@ export class Fight {
           if (this.isOut(m, "n" + ts, tw)) continue;
           const hit = hash01(m.seed, slot * 977 + r * 131 + k * 7, 29) < this.npcHitP(m, slot, ts, tw);
           const b = [0, 0];
-          this.planPos(m, ts, tw, b);
-          const d0 = Math.hypot(b[0] - from[0], b[1] - from[1]);
-          this.planPos(m, ts, tw + (d0 / 14 + 0.15) * 1000, b);
+          const drawn = this.drawnAt(m, ts, now, 0, b);
+          if (!drawn) this.planPos(m, ts, tw, b);
+          const flight = Math.hypot(b[0] - from[0], b[1] - from[1]) / 14 + 0.15;
+          if (!drawn) this.planPos(m, ts, tw + flight * 1000, b);
+          else this.drawnAt(m, ts, now, flight, b);
           const off = hit ? 0 : 1.4 + hash01(m.seed, slot, k * 17) * 1.5;
           const side = hash01(m.seed, k, slot * 5) < 0.5 ? -1 : 1;
           const dx = b[0] - from[0],
@@ -814,36 +826,60 @@ export class Fight {
     return best;
   }
 
-  fighterPos(m: Match, slot: number, now: number, out: number[]): { walking: boolean; cover: boolean; outT: number; rt: number; seg: Seg | null } {
-    const key = "n" + slot;
-    const o = this.isOut(m, key, now);
-    const res = this.planPos(m, slot, now, out);
-    let outT = -1;
-    if (o) {
-      const from = m.outFrom.get(key) ?? now;
-      this.planPos(m, slot, from, out);
-      outT = (now - from) / 1000;
-    } else {
-      const lp = m.lastPos[slot];
-      if (Number.isFinite(lp[0])) {
-        const d = Math.hypot(lp[0] - out[0], lp[1] - out[1]);
-        if (d > 0.05 && d < 8) {
-          const k = Math.min(1, (3.5 * (1 / 60)) / Math.max(0.05, d));
-          out[0] = lp[0] + (out[0] - lp[0]) * Math.max(k, 0.06);
-          out[1] = lp[1] + (out[1] - lp[1]) * Math.max(k, 0.06);
-        }
-      }
+  /** Where somebody is drawn, `secs` seconds further on their way. False when they are not on the screen. */
+  private drawnAt(m: Match, slot: number, now: number, secs: number, out: number[]): boolean {
+    const a = m.walkers[slot];
+    if (Number.isNaN(a.x) || now - a.seenAt > UNSEEN_MS) return false;
+    out[0] = a.x;
+    out[1] = a.z;
+    if (a.there || a.next >= a.way.length) return true;
+    const [tx, tz] = a.way[a.next];
+    const d = Math.hypot(tx - a.x, tz - a.z) || 1;
+    const k = Math.min(1, (a.speed * secs) / d);
+    out[0] += (tx - a.x) * k;
+    out[1] += (tz - a.z) * k;
+    return true;
+  }
+
+  /** One step of a fighter on the screen towards where the plan has them. */
+  private walkFighter(c: Ctx, m: Match, slot: number, now: number, playing: boolean, gathers: boolean): void {
+    const a = m.walkers[slot],
+      s = m.spot;
+    const team = slot < SIDE ? 0 : 1;
+    const seg = playing ? this.planPos(m, slot, now, _to).seg : null;
+    if (!playing) this.P(m, team, -4.5, 6.5 + (slot % SIDE) * 0.9, _to);
+    else if (seg) {
+      _to[0] = seg.x;
+      _to[1] = seg.z;
     }
-    if (now < m.key) {
-      const a = m.arrive[slot];
-      if (a) {
-        const u = Math.max(0, Math.min(1, 1 - (m.key - now) / 1000 / (GATHER_S * 0.8)));
-        out[0] = a[0] + (out[0] - a[0]) * u;
-        out[1] = a[1] + (out[1] - a[1]) * u;
-        return { walking: u < 1, cover: false, outT: -1, rt: 0, seg: null };
-      }
+    const isNew = Number.isNaN(a.x) || now - a.seenAt > UNSEEN_MS;
+    if (isNew) a.x = Number.NaN;
+    a.seenAt = now;
+    const dx = s.x - c.cam.x,
+      dz = s.z - c.cam.z,
+      d = Math.hypot(dx, dz) || 1;
+    if (isNew && playing && gathers && d < COMES_M) {
+      const side = (slot % 2 ? 1 : -1) * (6 + (slot % SIDE) * 2);
+      const at = arrivalSpot(c, c.cam.x - (dx / d) * 18 + (-dz / d) * side, c.cam.z - (dz / d) * 18 + (dx / d) * side);
+      putAt(a, at[0], at[1]);
+      a.arriving = true;
+      a.goes = undefined;
     }
-    return { walking: res.walking, cover: !!res.seg?.cover && !res.walking, outT, rt: res.rt, seg: res.seg };
+    sendTo(a, s, _to[0], _to[1]);
+    if (Number.isNaN(a.x)) putAt(a, a.way[0][0], a.way[0][1]);
+    const x = a.x,
+      z = a.z;
+    stepWalker(c, a, m.walkers, s, RUN_MPS, playing && this.isOut(m, "n" + slot, now));
+    const dir = team === 0 ? 1 : -1;
+    const faces = a.speed > 0.4 ? Math.atan2(x - a.x, z - a.z) : Math.atan2(a.x - (s.x + s.ax * FORT_D * dir), a.z - (s.z + s.az * FORT_D * dir));
+    const b = m.bodies[slot];
+    const off = Math.atan2(Math.sin(faces - b.yaw), Math.cos(faces - b.yaw));
+    b.yaw = isNew ? faces : b.yaw + off * Math.min(1, c.dt * TURN_RATE);
+    if (!a.arriving) a.yaw = b.yaw;
+    b.x = a.x;
+    b.z = a.z;
+    b.y = c.world.heightAt(b.x, b.z);
+    isPresent(c, a);
   }
 
   fighterHit(x: number, y: number, z: number, r: number, skip: number, only: number, out: { head: boolean }): number {
@@ -869,10 +905,10 @@ export class Fight {
   }
 
   private walkOff(m: Match): void {
-    const [a, b] = m.score;
+    const [red, blue] = m.score;
     for (let slot = 0; slot < SIDE * 2; slot++) {
-      const lp = m.lastPos[slot];
-      if (!Number.isFinite(lp[0])) continue; // never drawn here
+      const a = m.walkers[slot];
+      if (Number.isNaN(a.x)) continue; // never drawn here
       const body = m.bodies[slot];
       let dx = body.x - m.spot.x,
         dz = body.z - m.spot.z;
@@ -883,14 +919,15 @@ export class Fight {
       const c = Math.cos(turn),
         s = Math.sin(turn);
       const team = slot < SIDE ? 0 : 1;
+      a.yaw = body.yaw;
+      setOff(a, Math.atan2(-(dx * c - dz * s), -(dx * s + dz * c)));
       this.leavers.push({
         b: body,
-        dx: dx * c - dz * s,
-        dz: dx * s + dz * c,
+        a,
         look: m.looks[slot],
         pose: m.poses[slot],
         t: -hash01(m.seed, slot, 92) * 1.5,
-        won: a === b ? 0 : (a > b ? 0 : 1) === team ? 1 : -1,
+        won: red === blue ? 0 : (red > blue ? 0 : 1) === team ? 1 : -1,
       });
     }
   }
@@ -902,22 +939,24 @@ export class Fight {
       L.t += c.dt;
       const walking = L.t > 0;
       if (walking) {
-        b.x += L.dx * 1.35 * c.dt;
-        b.z += L.dz * 1.35 * c.dt;
+        stepClear(c, L.a, LEAVE_MPS, b.slot % 2 ? 0.9 : -0.9);
+        b.x = L.a.x;
+        b.z = L.a.z;
         b.y = c.world.heightAt(b.x, b.z);
-        b.yaw = Math.atan2(-L.dx, -L.dz);
+        b.yaw = L.a.yaw;
       }
       const far = Math.hypot(b.x - c.cam.x, b.z - c.cam.z);
       if ((L.t > 0.5 && unseen(c, b.x, b.y, b.z)) || far > 160) {
         this.leavers.splice(i, 1);
         continue;
       }
+      isPresent(c, L.a);
       c.bodies.push(b);
       const lod = lodFor(c, b.x, b.y, b.z);
       if (lod < 0) continue;
       const p = L.pose,
         t = c.time + b.slot * 1.7;
-      if (walking) walkPose(p, stridePhase(t * 3.2, 1.35), 1.35);
+      if (walking) walkPose(p, stridePhase(t * 3.2, LEAVE_MPS), LEAVE_MPS);
       else {
         idlePose(p, t, 1, b.slot);
         if (L.won > 0) {
@@ -941,38 +980,20 @@ export class Fight {
       for (let slot = 0; slot < SIDE * 2; slot++) {
         const playing = this.active(m, slot, now, teams);
         const b = m.bodies[slot];
+        const a = m.walkers[slot];
         const team = slot < SIDE ? 0 : 1;
-        if (!playing) {
-          this.P(m, team, -4.5, 6.5 + (slot % SIDE) * 0.9, pos);
-        } else {
-          if (ph === "gather" && !m.arrive[slot]) {
-            const dx = m.spot.x - c.cam.x,
-              dz = m.spot.z - c.cam.z,
-              d = Math.hypot(dx, dz) || 1;
-            const side = (slot % 2 ? 1 : -1) * (6 + (slot % SIDE) * 2);
-            m.arrive[slot] = [c.cam.x - (dx / d) * 18 + (-dz / d) * side, c.cam.z - (dz / d) * 18 + (dx / d) * side];
-          }
-        }
-        const st = playing ? this.fighterPos(m, slot, now, pos) : { walking: false, cover: false, outT: -1, rt: 0, seg: null };
-        const lp = m.lastPos[slot];
-        const moved = Number.isFinite(lp[0]) ? Math.hypot(pos[0] - lp[0], pos[1] - lp[1]) : 0;
-        const dirX = moved > 0.002 ? pos[0] - lp[0] : 0,
-          dirZ = moved > 0.002 ? pos[1] - lp[1] : 0;
-        lp[0] = pos[0];
-        lp[1] = pos[1];
-        b.x = pos[0];
-        b.z = pos[1];
-        b.y = c.world.heightAt(b.x, b.z);
-        const ex = m.spot.x + m.spot.ax * FORT_D * (team === 0 ? 1 : -1),
-          ez = m.spot.z + m.spot.az * FORT_D * (team === 0 ? 1 : -1);
-        b.yaw = moved > 0.002 ? Math.atan2(-dirX, -dirZ) : Math.atan2(-(ex - b.x), -(ez - b.z));
-        (b as Body & { crouchH?: number }).crouchH = st.cover ? 1.15 : b.h;
+        this.walkFighter(c, m, slot, now, playing, ph === "gather");
+        const { seg, rt } = playing ? this.planPos(m, slot, now, pos) : STANDS;
+        const walking = a.speed > 0.4;
+        const cover = !!seg?.cover && !walking;
+        const outT = playing && this.isOut(m, "n" + slot, now) ? (now - (m.outFrom.get("n" + slot) ?? now)) / 1000 : -1;
+        (b as Body & { crouchH?: number }).crouchH = cover ? 1.15 : b.h;
         c.bodies.push(b);
         const lod = lodFor(c, b.x, b.y, b.z);
         if (lod < 0) continue;
         const p = m.poses[slot];
         const t = c.time + slot * 1.7;
-        if (st.outT >= 0) {
+        if (outT >= 0) {
           crashPose(p, 2, t, 0);
         } else if (ph === "result") {
           idlePose(p, t, 1, slot);
@@ -982,12 +1003,12 @@ export class Fight {
             p.elbowL = p.elbowR = 0.3;
             p.expr = 2;
           } else p.headPitch = 0.35;
-        } else if (st.walking) {
-          const sp = moved / Math.max(1e-3, c.dt);
-          walkPose(p, stridePhase(t * 3.2, Math.min(3.5, sp || 3)), Math.min(3.5, sp || 3));
+        } else if (walking) {
+          const sp = Math.min(3.5, a.speed);
+          walkPose(p, stridePhase(t * 3.2, sp), sp);
         } else {
           idlePose(p, t, slot % 4 || IDLE_CHAT, slot);
-          if (st.cover) {
+          if (cover) {
             p.crouch = 0.32;
             p.hipL = p.hipR = 1.0;
             p.kneeL = p.kneeR = 1.6;
@@ -995,8 +1016,8 @@ export class Fight {
             p.footPitch = -0.2;
           }
         }
-        if (playing && st.seg && st.seg.tw >= 0 && st.outT < 0 && ph === "round") {
-          const dtw = st.rt - st.seg.tw;
+        if (playing && seg && seg.tw >= 0 && outT < 0 && ph === "round") {
+          const dtw = rt - seg.tw;
           if (dtw > -0.45 && dtw < 0) tossPose(p, false, Math.min(1, (dtw + 0.45) / 0.45), -1);
           else if (dtw >= 0 && dtw < 0.5) tossPose(p, false, -1, dtw);
           else if (dtw >= 0.6 && dtw < 1.4) {

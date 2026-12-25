@@ -6,13 +6,13 @@ import { makeLook, type Outfit } from "../npc/look";
 import { HELD_TORCH, newPose, torchTip, type HandPose, type Look, type Pose } from "../npc/rig";
 import { Rng } from "../npc/rng";
 import type { Role } from "../npc/talk";
-import { touchesSolid } from "../world/standingRoom";
+import { isPresent, type Mover, setOff, stepClear } from "./steer";
 import { APART_M, nearestSpot, ROOM_M, type Solid, type Watcher } from "./watchers";
 import { OUT as WALL, wallsOf } from "../npc/walls"; // actors never stand / walk inside a building
 
 export type Act = "idle" | "walk" | "ski" | "sit" | "cheer" | "point" | "dance" | "shovel" | "torch" | "phone" | "wave" | "lie" | "hurt" | "kneel" | "ride";
 
-export interface Actor extends Body {
+export interface Actor extends Body, Mover {
   look: Look;
   act: Act;
   seed: number;
@@ -38,15 +38,6 @@ export interface Actor extends Body {
   pitch?: number;
   /** where it stands instead of the place it was given, when that is taken */
   aside?: Aside;
-  /** seconds until somebody who leaves looks again where to go */
-  looks?: number;
-  /** the way somebody who leaves turns to */
-  goes?: number;
-  wants?: number;
-  /** seconds until they turn back to it after going round something */
-  round?: number;
-  /** how many times they have had to go round something */
-  detours?: number;
   /** where the torch burns, from the feet */
   flame?: { x: number; y: number; z: number };
 }
@@ -65,65 +56,9 @@ interface Aside {
 }
 
 const LEAVE_MPS = 1.3;
-const LEAVE_ROOM_M = 0.35;
-const LEAVE_LOOKS_M = [0.45, 0.9];
-const LEAVE_FAR_LOOKS_M = [0.45, 0.9, 1.6, 2.4, 3.2, 4];
-const LEAVE_LOOK_S = 0.15;
-const LEAVE_ROUND_S = 1.5;
-const LEAVE_GIVES_IN = 0.1;
-const LEAVE_PATIENCE = 5;
-const LEAVE_GIVES_UP = 0.6;
-const LEAVE_TURN = 7;
-const LEAVE_TURNS = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, Math.PI];
 const ASIDE_MPS = 1.2;
 /** A happening's own props are solid from the end of its first frame. */
 const SETTLED_FRAMES = 3;
-
-/** Everybody of a happening who was drawn in this frame and in the last one. */
-let present: Actor[] = [];
-let presentBefore: Actor[] = [];
-let presentAt = Number.NaN;
-
-function isPresent(c: Ctx, a: Actor): void {
-  if (c.dt === 0) return;
-  if (presentAt !== c.time) {
-    [present, presentBefore] = [presentBefore, present];
-    present.length = 0;
-    presentAt = c.time;
-  }
-  present.push(a);
-}
-
-const TOUCHING_M = 0.6;
-
-function leaveOther(a: Actor, others: readonly { x: number; z: number }[]): boolean {
-  for (const b of others) {
-    if (b === a || (b.x - a.x) ** 2 + (b.z - a.z) ** 2 > TOUCHING_M ** 2) continue;
-    a.goes = Math.atan2(b.x - a.x, b.z - a.z);
-    return true;
-  }
-  return false;
-}
-
-const nears = (bx: number, bz: number, room: number, a: Actor, x: number, z: number): boolean => {
-  const d2 = (bx - x) ** 2 + (bz - z) ** 2;
-  return d2 < room * room && d2 < (bx - a.x) ** 2 + (bz - a.z) ** 2;
-};
-
-const meets = (a: Actor, others: readonly Body[], x: number, z: number): boolean => {
-  for (const b of others) if (b !== a && nears(b.x, b.z, b.r + LEAVE_ROOM_M, a, x, z)) return true;
-  return false;
-};
-
-function wayIsFree(c: Ctx, a: Actor, yaw: number, looks = LEAVE_LOOKS_M): boolean {
-  for (const far of looks) {
-    const x = a.x - Math.sin(yaw) * far,
-      z = a.z - Math.cos(yaw) * far;
-    if (touchesSolid(c.world, x, z, LEAVE_ROOM_M) || nears(c.px, c.pz, APART_M, a, x, z)) return false;
-    if (meets(a, c.bodies, x, z) || meets(a, presentBefore, x, z)) return false;
-  }
-  return true;
-}
 
 const LEAVE_S = 60;
 const LEAVE_MOST_S = 75;
@@ -134,40 +69,12 @@ const outOfTime = (c: Ctx, a: Actor): boolean =>
 
 function walkAway(c: Ctx, a: Actor): void {
   if (a.leaving === 0) {
-    a.goes = a.wants = a.yaw + Math.PI * (0.6 + (a.seed % 0.8));
-    a.looks = a.round = a.detours = 0;
+    setOff(a, a.yaw + Math.PI * (0.6 + (a.seed % 0.8)));
     a.soft = false;
   }
   a.leaving! += c.dt;
   a.act = "walk";
-  a.looks! -= c.dt;
-  if (a.looks! <= 0) {
-    a.looks = LEAVE_LOOK_S;
-    a.round! -= LEAVE_LOOK_S;
-    if (a.round! <= 0 && wayIsFree(c, a, a.wants!, LEAVE_FAR_LOOKS_M)) a.goes = a.wants;
-    if (!leaveOther(a, presentBefore)) leaveOther(a, c.bodies);
-    for (const turn of LEAVE_TURNS)
-      if (wayIsFree(c, a, a.goes! + turn)) {
-        a.goes! += turn;
-        if (turn) {
-          a.round = LEAVE_ROUND_S;
-          a.detours!++;
-          a.wants! += Math.atan2(Math.sin(a.goes! - a.wants!), Math.cos(a.goes! - a.wants!)) * (a.detours! > LEAVE_PATIENCE ? LEAVE_GIVES_UP : LEAVE_GIVES_IN);
-        }
-        break;
-      }
-  }
-  const off = Math.atan2(Math.sin(a.goes! - a.yaw), Math.cos(a.goes! - a.yaw));
-  const most = LEAVE_TURN * c.dt;
-  a.yaw += Math.max(-most, Math.min(most, off));
-  a.speed = LEAVE_MPS * Math.max(0, Math.cos(off));
-  a.x -= Math.sin(a.yaw) * a.speed * c.dt;
-  a.z -= Math.cos(a.yaw) * a.speed * c.dt;
-  if (wallsOf(c.world).pushOut(a.x, a.z, 0.35)) {
-    a.x = WALL.x;
-    a.z = WALL.z;
-    a.goes = a.wants = Math.atan2(-WALL.nx, -WALL.nz) + ((a.look.seed ?? 0) < 0.5 ? 0.9 : -0.9);
-  }
+  stepClear(c, a, LEAVE_MPS, (a.look.seed ?? 0) < 0.5 ? 0.9 : -0.9);
   a.y = c.world.heightAt(a.x, a.z);
 }
 

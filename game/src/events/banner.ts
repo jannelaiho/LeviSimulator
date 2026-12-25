@@ -54,23 +54,32 @@ function word(use: BannerUse): THREE.BufferGeometry {
   return geo;
 }
 
-const HALF_WIDTH_M = 3;
-/** The derby's stands across the course, and three sleighs drive under it side by side. */
-const WIDER: Partial<Record<BannerUse, number>> = { derby: 5 };
-/** Metres from the middle of a banner to each of its posts. */
-export const bannerHalf = (use: BannerUse): number => WIDER[use] ?? HALF_WIDTH_M;
+/** Metres from the middle to each post: the race has six sleighs side by side, the derby three. */
+const HALF_M: Record<BannerUse, number> = { race: 10, slalom: 5, foam: 3, air: 7, derby: 5 };
+export const bannerHalf = (use: BannerUse): number => HALF_M[use];
+/** Metres that the posts go on below the foot, for banners on sloping ground. */
+const FOOTING_M: Partial<Record<BannerUse, number>> = { race: 1, slalom: 1, air: 3 };
+export const bannerFooting = (use: BannerUse): number => FOOTING_M[use] ?? 0;
+const POST_H = 4;
+const WORD_EVERY_M = 6.5;
 
 export function bannerGeo(use: BannerUse): THREE.BufferGeometry {
   const half = bannerHalf(use);
+  const footing = bannerFooting(use);
   const pole = C("#333333"),
     white = C("#ffffff");
+  const post = (x: number) => ({ geo: plain(cyl(0.06, 0.06, POST_H + footing, 6)).translate(x, (POST_H - footing) / 2, 0), color: pole });
+  const words = Math.max(1, Math.floor((half * 2) / WORD_EVERY_M));
+  const wordAt = Array.from({ length: words }, (_, i) => (i - (words - 1) / 2) * WORD_EVERY_M);
   const p = new Proto(
     [
-      { geo: plain(cyl(0.06, 0.06, 4, 6)).translate(-half, 2, 0), color: pole },
-      { geo: plain(cyl(0.06, 0.06, 4, 6)).translate(half, 2, 0), color: pole },
+      post(-half),
+      post(half),
       { geo: plain(box(half * 2, 0.9, 0.05)).translate(0, 3.5, 0), color: C(RED) },
-      { geo: word(use).translate(0, 3.5, 0.035), color: white },
-      { geo: word(use).rotateY(Math.PI).translate(0, 3.5, -0.035), color: white },
+      ...wordAt.flatMap((x) => [
+        { geo: word(use).translate(x, 3.5, 0.035), color: white },
+        { geo: word(use).rotateY(Math.PI).translate(x, 3.5, -0.035), color: white },
+      ]),
     ],
     true,
   );

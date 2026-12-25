@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { installPictureView } from "./e2e/helpers/pictureView.mjs";
 import { installCameraTrace } from "./e2e/helpers/cameraTrace.mjs";
-import { checkScenes, readCrop, readFilm, readPictures, savesNothing } from "./e2e/look-pictures.mjs";
+import { checkScenes, farCamWarning, readCrop, readFilm, readPictures, savesNothing } from "./e2e/look-pictures.mjs";
 
 const test = (name, f) => {
   f();
@@ -293,3 +293,11 @@ function ride({ act = () => {}, draws = () => true } = {}) {
   await assert.rejects(ride({ draws: () => false }).film.draw(), /no frame was drawn/);
   console.log("PASS a film goes on to the next frame where the game leaves one out, as with a menu open");
 }
+test("a --cam more than 60 m from the player is warned about, outdoors only", () => {
+  const player = { x: 10, z: 20, indoors: false };
+  const at = (x, z) => [x, 100, z, x + 1, 0, z + 2];
+  assert.equal(farCamWarning("a", null, player), null);
+  assert.equal(farCamWarning("a", at(70, 20), player), null);
+  assert.equal(farCamWarning("a", at(200, 20), { ...player, indoors: true }), null);
+  assert.match(farCamWarning("roof", at(10, 100), player), /^look: picture roof: the camera is 80 m from the player.*--at 11,102 .*x:11,z:102/);
+});

@@ -397,6 +397,14 @@ printf 'more\n' >>file.txt && g commit -qam 'fix: more text'
 EXISTING=$(described) run 0 --no-rebase
 grep -Fq 'changes how the game looks: before the review' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL one sheet passed for both' >&2; exit 1; }
 ! grep -Fq 'shaders' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL a passed shader check is asked for again' >&2; exit 1; }
+why=$(grep -o 'No sheets of [0-9a-f]*:' "$tmp/out")
+{ echo '## Screenshots'; echo; echo "$why nothing drawn changes."; } >"$tmp/body.md"
+printf 'more\n' >>file.txt && g commit -qam 'fix: more again'
+EXISTING=$(described) run 0 --no-rebase
+silent 'the description says why there are no sheets'
+printf 'z;\n' >>game/src/art/sky.ts && g commit -qam 'fix: sky again'
+EXISTING=$(described) run 0 --no-rebase
+grep -Fq 'changes how the game looks' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL an old reason passed for a new change' >&2; exit 1; }
 printf 'more\n' >>file.txt && g commit -qam 'fix: still more'
 down; DOWN=99 DOWN_AT='pulls?state=open&base=main' run 0 --no-rebase
 grep -Fq 'could not tell which open pull requests change the same files' "$tmp/out"

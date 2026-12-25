@@ -180,6 +180,26 @@ ok(footOfArc > 0.1 && footOfArc < topOfLevelView - 0.05, "the northern light sta
     sideTone(s, "solid") < sideTone(piled.fragmentShader, "lay") - 0.15,
     "the snowy side of a thing is darker than the side of a heap, so that it shows in flat light",
   );
+  const rule = s.match(/float snowWhite = ([^;]+);/)[1];
+  const clamp01 = (x) => Math.min(1, Math.max(0, x));
+  const smoothstep = (a, b, x) => clamp01((x - a) / (b - a)) ** 2 * (3 - 2 * clamp01((x - a) / (b - a)));
+  const snowWhite = (hex, night) => {
+    const boost = 1 + 0.25 * night;
+    const c = new T.Color(hex).multiplyScalar(boost);
+    return new Function("smoothstep", "max", "lo", "diffuseColor", "diffuse", `return ${rule};`)(smoothstep, Math.max, Math.min(c.r, c.g, c.b), c, {
+      r: boost,
+    });
+  };
+  for (const night of [0, 0.5, 1]) {
+    ok(
+      ["#eef3fa", "#dde5ef", "#dfe7f1"].every((snow) => snowWhite(snow, night) > 0.9),
+      `snow on things is known as snow (night ${night})`,
+    );
+    ok(
+      ["#ececec", "#f2f2ee", "#c9ccd1", "#b0b4ba"].every((paint) => snowWhite(paint, night) < 0.05),
+      `white and silver cars are not taken for snow (night ${night})`,
+    );
+  }
   ok(!piled.fragmentShader.includes("vec3 solid"), "heaps keep the tones of the ground");
   ok(m.customProgramCacheKey() !== heap.customProgramCacheKey(), "things and heaps do not share a program");
 }

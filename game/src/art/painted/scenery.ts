@@ -21,7 +21,8 @@ const HEAPED = `
  * the level snow around it, and darker still turned from the south. White and silver car paint, less blue or less bright than snow, stays as it was.
  */
 const ON_THINGS = `${HEAPED}
-  float snowWhite = smoothstep( 0.62, 0.7, lo ) * smoothstep( 1.06, 1.09, diffuseColor.b / max( diffuseColor.r, 0.01 ) );
+  // the game brightens things up to 1.25 times at night through the material's colour
+  float snowWhite = smoothstep( 0.62, 0.7, lo / max( diffuse.r, 0.01 ) ) * smoothstep( 1.06, 1.09, diffuseColor.b / max( diffuseColor.r, 0.01 ) );
   vec3 solid = mix( vec3( 0.36, 0.45, 0.55 ), vec3( 0.50, 0.585, 0.665 ), smoothstep( -0.25, 0.1, upright.y ) );
   solid *= 1.0 + 0.14 * dot( upright.xz, vec2( -0.33, 0.94 ) );
   solid = mix( solid, vec3( 0.98, 0.945, 0.873 ), smoothstep( 0.52, 0.66, upright.y ) );

@@ -113,8 +113,10 @@ const push = (dx: number, dz: number): void => {
   z1 = Math.max(z1, dz);
 };
 let airHit = false;
-const hitAir = (): void => {
-  airHit = true;
+/** Something this little inside is where a slide ends: rounding leaves it on either side. */
+const TOUCH_M = 1e-3;
+const hitAir = (dx: number, dz: number): void => {
+  airHit ||= Math.hypot(dx, dz) > TOUCH_M;
 };
 
 function inAir(f: Flight, y: number, p: Probes): boolean {
@@ -197,23 +199,25 @@ function slideOffAir(f: Flight, ox: number, oz: number, y: number, p: Probes, dt
     dz = f.z - z,
     step = Math.hypot(dx, dz);
   if (step < 1e-6) return false;
-  const back = pushedBack(f, y, p, dx / step, dz / step);
-  if (back <= BACK_M) return far > UNDER_M;
   const nx = f.x,
-    nz = f.z;
+    nz = f.z,
+    back = pushedBack(f, y, p, dx / step, dz / step),
+    solid = p.blocked(nx, y, nz);
+  if (back <= BACK_M && !solid) return far > UNDER_M;
   f.x = x;
   f.z = z;
-  if (back > pushedBack(f, y, p, dx / step, dz / step)) {
-    const deeper = (x - ox) * dx + (z - oz) * dz < 0;
-    if (deeper) {
-      f.x = ox;
-      f.z = oz;
-    }
-    return false;
+  const worse = (back > BACK_M && back > pushedBack(f, y, p, dx / step, dz / step)) || (solid && !p.blocked(x, y, z));
+  if (!worse) {
+    f.x = nx;
+    f.z = nz;
+    return far > UNDER_M;
   }
-  f.x = nx;
-  f.z = nz;
-  return far > UNDER_M;
+  const deeper = (x - ox) * dx + (z - oz) * dz < 0;
+  if (deeper) {
+    f.x = ox;
+    f.z = oz;
+  }
+  return false;
 }
 
 /** Sinking stops on top of what hangs or flies below; a climb waits under it while the helicopter slides out, and never for long. */

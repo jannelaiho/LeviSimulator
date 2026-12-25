@@ -141,7 +141,47 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(tight.x < -7, `with no room between trees and ropes it still does not go through them (${tight.x.toFixed(1)} m)`);
   fly(tight, UP, edge, 4);
   check(tight.y > 113, "and climbs away");
+
+  // props only the last check knows, in the way of the slide
+  const props = { ...line, blocked: (x) => x < -9.3 && x > -30 };
+  const wedged = Object.assign(at(-9, 107, 0), { x: -9 });
+  fly(wedged, { fwd: 1, turn: 0, lift: 0 }, props, 5);
+  check(wedged.z < -60 && wedged.x > -9.4, `wedged between a prop and the ropes it still flies along them (${wedged.z.toFixed(0)} m)`);
+
+  const twice = m.newFlight(0, 100, 0, 0);
+  const hits = [];
+  for (let n = 0; n < 2; n++) {
+    Object.assign(twice, { x: 0, y: 100, vy: 0, rpm: 1, landed: true });
+    let held = 0;
+    for (let t = 0; t < 7; t += DT) {
+      m.stepFlight(twice, UP, line, DT);
+      held = Math.max(held, twice.held);
+    }
+    hits.push(held);
+  }
+  check(twice.held === 0 && Math.abs(hits[0] - hits[1]) < 0.1, "each climb from under waits afresh");
   m.liftLines.length = 0;
+
+  // a line that runs aslant, where rounding leaves a slide's end on either side of its edge
+  m.addLiftLine([-300, 109, -210, 300, 109, 210], 4.5, 0.7, 3.7);
+  let hung = 0;
+  for (let i = 0; i < 200; i++) {
+    const s = Object.assign(m.newFlight(Math.sin(i) * 8, 122, Math.cos(i * 1.7) * 8, i), { rpm: 1, landed: false });
+    fly(s, { fwd: 0, turn: 0, lift: -1 }, line, 12);
+    if (!s.landed) hung++;
+  }
+  check(hung === 0, `sinking beside a lift always reaches the ground (${hung} of 200 hang)`);
+  m.liftLines.length = 0;
+
+  const friend = new m.RemoteHelis(() => 100);
+  friend.see(4, 0, 110, 0, 0, { pitch: 0, roll: 0, rpm: 1, landed: false }, DT);
+  const air = { ...flat(), offAir: (x, y, z, push) => friend.offFlying(x, y, z, 3, push) };
+  for (let i = 0; i < 200; i++) {
+    const s = Object.assign(m.newFlight(Math.sin(i) * 5, 122, Math.cos(i * 1.7) * 5, i), { rpm: 1, landed: false });
+    fly(s, { fwd: 0, turn: 0, lift: -1 }, air, 12);
+    if (!s.landed) hung++;
+  }
+  check(hung === 0, "and so does sinking onto a friend who hovers");
 }
 
 {
@@ -181,9 +221,9 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   const FWD = { fwd: 1, turn: 0, lift: 0 };
   const DOWN = { fwd: 0, turn: 0, lift: -1 };
   const chase = both(pilot(3, 0, 0, 150, 0), pilot(4, 0.5, -60, 150, 0), FWD, STILL, 6);
-  check(chase.longest < 1, `flown at a friend who hovers, the two are never in each other for long (${chase.longest.toFixed(2)} s)`);
+  check(chase.longest < 0.1 && chase.far > 10, `flown at a friend who hovers, it goes round them (${chase.longest.toFixed(2)} s)`);
   const meet = both(pilot(3, 0, 0, 150, 0), pilot(4, 1, -150, 150, Math.PI), FWD, FWD, 6);
-  check(meet.longest < 1, `nor when both fly at each other (${meet.longest.toFixed(2)} s)`);
+  check(meet.longest < 1 && meet.far > 100, `two that fly at each other at full speed get past and do not hang together (${meet.longest.toFixed(2)} s)`);
   const same = both(pilot(3, 0, 0, 150, 0), pilot(4, 0, 0, 150, 0), STILL, STILL, 4);
   check(same.far > m.ROTOR_R * 2 - 0.5, "two in the very same place part");
   const drop = both(pilot(3, 0, 0, 160, 0), pilot(4, 1, 0, 150, 0), DOWN, STILL, 5);

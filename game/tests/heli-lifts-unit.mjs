@@ -7,7 +7,6 @@ export { Lifts } from "./src/world/lifts.ts";
 export { liftLines, offLiftLines } from "./src/world/liftLines.ts";
 export { hitsTallSolid, offTallSolids, tallSolids } from "./src/world/tallSolids.ts";
 export { newFlight, stepFlight, ROTOR_R, TALL_M } from "./src/heli/pilot.ts";
-export { padSite } from "./src/heli/site.ts";
 export * as THREE from "three";
 `);
 let bad = 0;
@@ -72,6 +71,8 @@ const inLine = (h) => {
   return hit;
 };
 const byPylon = (h) => g.tallSolids.some((x, i) => i % 4 === 0 && Math.hypot(x - h.x, g.tallSolids[i + 1] - h.z) < g.ROTOR_R + 0.6);
+let early = 0;
+let roofs = 0;
 const all = { level: [], sinking: [], climbing: [] };
 let stuck = 0;
 let pressed = 0;
@@ -105,6 +106,10 @@ for (const l of roped)
         const h = start(x - mid.x, z - mid.z, y, yaw);
         all.level.push([fly(h, { fwd: 1, turn: 0, lift: 0 }, 6, true), name]);
       }
+    const over = along + Math.PI / 2;
+    const above = start(Math.sin(over) * 25, Math.cos(over) * 25, mid.y + 4, over);
+    fly(above, { fwd: 1, turn: 0, lift: 0 }, 4);
+    if (Math.hypot(above.x - mid.x, above.z - mid.z) < 12) early++;
     const top = start(0, 0, mid.y + 12, along);
     all.sinking.push([fly(top, { fwd: 0, turn: 0, lift: -1 }, 5, true), name]);
     const ground = world.heightAt(mid.x, mid.z);
@@ -115,7 +120,24 @@ for (const l of roped)
     } else fly(low, { fwd: 0, turn: 0, lift: 1 }, 8);
     if (low.y < mid.y + 8) stuck++;
   }
+for (const c of lifts.covers) {
+  const yaw = Math.atan2(c.dz, -c.dx);
+  const h = Object.assign(g.newFlight(c.x + Math.sin(yaw) * 45, c.roof, c.z + Math.cos(yaw) * 45, yaw), { rpm: 1, landed: false });
+  let least = Infinity;
+  for (let t = 0; t < 5; t += DT) {
+    g.stepFlight(h, { fwd: 1, turn: 0, lift: 0 }, { ...probes, heightAt: () => 0 }, DT);
+    const dx = h.x - c.x,
+      dz = h.z - c.z;
+    const past = Math.max(0, Math.abs(dx * c.dx + dz * c.dz) - c.half);
+    const beside = Math.max(0, Math.abs(dx * c.dz - dz * c.dx) - c.side);
+    least = Math.min(least, Math.hypot(past, beside));
+  }
+  if (least < g.ROTOR_R) roofs++;
+}
+ok(lifts.covers.length > 10 && roofs === 0, `it stays out of the roofs of all ${lifts.covers.length} stations (${roofs} do not)`);
+ok(early === 0, `and flies on over every lift from 4 m above the ropes (${early} stopped)`);
 for (const [how, list] of Object.entries(all)) {
+  if (!list.length) list.push([Infinity, "none flown"]);
   list.sort((p, q) => q[0] - p[0]);
   ok(
     list.length > 10 && list[0][0] < 0.3,

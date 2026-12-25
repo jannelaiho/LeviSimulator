@@ -186,7 +186,7 @@ export class LastParcels {
     this.actors.begin();
     if (h) this.buildModels();
     const sled = this.sled;
-    if (sled && !h && Math.hypot(s.player.x - sled.group.position.x, s.player.z - sled.group.position.z) > SLED_GONE_M) {
+    if (sled && !h && this.mayClear(s, sled)) {
       sled.group.visible = false;
       this.solids.update(NO_SLED, s, false);
     }
@@ -215,6 +215,11 @@ export class LastParcels {
     }
     if (sled?.group.visible && !s.interior) this.solids.update(this.stands, s, false);
     this.actors.end();
+  }
+
+  private mayClear(s: SimState, sled: Kicksled): boolean {
+    const { x, z } = sled.group.position;
+    return Math.hypot(s.player.x - x, s.player.z - z) > SLED_GONE_M || !!this.events.rules.active(s.time, "santa");
   }
 
   private buildModels(): void {

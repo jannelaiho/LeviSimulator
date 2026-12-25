@@ -87,6 +87,7 @@ export class Avatar {
   private loadCode = 0;
   /** A blow, a guard, a gun or a throw has the arms this frame: no pose of work may cover that. */
   armsUsed = false;
+  acting = false;
   private lastYaw = 0;
   private airVy = 0;
   private wasGrounded = true;
@@ -268,6 +269,7 @@ export class Avatar {
     h.tool = 0;
     const em = this.emote?.(t, mode, time);
     if (em != null) rate = em;
+    this.acting = em != null || h.busk > 0 || !!p.pee;
     const ht = t as HandPose;
     ht.held = 0;
     ht.heldTilt = 0;

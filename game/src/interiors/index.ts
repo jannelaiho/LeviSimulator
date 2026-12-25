@@ -694,6 +694,7 @@ export class InteriorSystem {
       if (b) b.root.visible = false;
     }
     this.cur = null;
+    this.anim.kind = "";
     this.inDoorway = false;
     this.roomGeneration++;
     this.bar.abort();

@@ -45,6 +45,7 @@ const TOW_M = 2.6;
 const TURN_RATE = 6;
 const STEP_M = 0.4;
 const COUNT_EVERY_S = 3;
+const REUNION: Said = [0, '"Listen. Three streets, one polka."'];
 const DOG_AT = [0.75, -0.1] as const;
 const DOG_R = 0.4;
 /** `headAt` is this far over a hat. */
@@ -254,19 +255,15 @@ export class StreetLife {
       const yaw = walking ? g.yaw : g.yaw + Math.atan2(lx - m.who.looksAt[0], lz - m.who.looksAt[1]);
       this.actors.set(a, x, y, z, yaw, walking ? "walk" : "idle");
     }
-    if (g.scene.props === "sawing") {
-      const saw = this.hold(g, "saw", c);
-      if (saw) {
-        _p.set(0, sawnAt(g.seconds), sawSlide(g.seconds));
-        g.props!.updateMatrixWorld();
-        put(saw, _m.makeTranslation(_p).premultiply(g.props!.matrixWorld));
-      }
+    if (g.scene.props === "sawing" && Math.hypot(g.x - c.cam.x, g.z - c.cam.z) < HELD_M) {
+      _p.set(0, sawnAt(g.seconds), sawSlide(g.seconds));
+      g.props!.updateMatrixWorld();
+      put(this.hold(g, "saw"), _m.makeTranslation(_p).premultiply(g.props!.matrixWorld));
     }
   }
 
   /** The mesh of something carried, made when somebody first comes close enough to see it. */
-  private hold(g: Stage, name: Parameters<typeof buildHeld>[0], c: Ctx): HeldMesh | null {
-    if (Math.hypot(g.x - c.cam.x, g.z - c.cam.z) > HELD_M) return null;
+  private hold(g: Stage, name: Parameters<typeof buildHeld>[0]): HeldMesh {
     let m = g.held.get(name);
     if (!m) {
       m = buildHeld(name);
@@ -286,20 +283,20 @@ export class StreetLife {
     const held = m.who.held;
     if (held === "letter" || held === "cork") {
       handOf(_hand, motion.pose, a.look, false, motion);
-      put(this.hold(g, held, c)!, _m.compose(_hand, _q.setFromAxisAngle(UP, a.yaw), ONE));
-    } else if (held) this.play(g, held, c);
+      put(this.hold(g, held), _m.compose(_hand, _q.setFromAxisAngle(UP, a.yaw), ONE));
+    } else if (held) this.play(g, held);
     if (g.id === "sieppuratie") this.feed(g, a, motion, near);
     else if (g.id === "konttisenkuja") this.leash(g, a, motion, near);
     else if (g.id === "ylalevintie") this.tow(g, y);
   };
 
-  private play(g: Stage, held: "tuba" | "clarinet" | "accordion", c: Ctx): void {
-    if (held !== "accordion") return put(this.hold(g, held, c)!, BODY.torso);
+  private play(g: Stage, held: "tuba" | "clarinet" | "accordion"): void {
+    if (held !== "accordion") return put(this.hold(g, held), BODY.torso);
     const pull = squeeze(g.cue.beat);
-    put(this.hold(g, held, c)!, _m.makeTranslation(pull * 0.3, 0, 0).premultiply(BODY.torso));
-    put(this.hold(g, "accordionLeft", c)!, _m.makeTranslation(-pull, 0, 0).premultiply(BODY.torso));
+    put(this.hold(g, held), _m.makeTranslation(pull * 0.3, 0, 0).premultiply(BODY.torso));
+    put(this.hold(g, "accordionLeft"), _m.makeTranslation(-pull, 0, 0).premultiply(BODY.torso));
     _p.set((0.09 + pull * 0.3 - 0.11 - pull) / 2, 0.22, -0.28);
-    put(this.hold(g, "bellows", c)!, _m.compose(_p, _q.identity(), _s.set(0.2 + pull * 1.3, 1, 1)).premultiply(BODY.torso));
+    put(this.hold(g, "bellows"), _m.compose(_p, _q.identity(), _s.set(0.2 + pull * 1.3, 1, 1)).premultiply(BODY.torso));
   }
 
   private feed(g: Stage, a: Actor, motion: ReturnType<typeof placeFigure>, near: number): void {
@@ -314,11 +311,10 @@ export class StreetLife {
     const z = g.worldZ(...DOG_AT);
     handOf(_hand, motion.pose, a.look, false, motion);
     this.dog.draw(g.seconds, c.dt, g.cue.since, x, this.floor(x, z) - DOG_SINKS_M, z, g.yaw - 0.9, near);
-    this.rope(this.hold(g, "line", c)!, _hand, this.dog.neck);
+    this.rope(this.hold(g, "line"), _hand, this.dog.neck);
   }
 
   private tow(g: Stage, y: number): void {
-    const c = this.c!;
     const t = g.tyre;
     if (Number.isNaN(t.x) || Math.hypot(t.x - g.x, t.z - g.z) > TOW_M * 3) {
       t.x = g.x + Math.sin(g.yaw) * TOW_M;
@@ -332,10 +328,10 @@ export class StreetLife {
       t.z = g.z + (dz / long) * TOW_M;
     }
     const ground = this.floor(t.x, t.z);
-    put(this.hold(g, "tyre", c)!, _m.makeRotationY(Math.atan2(dx, dz)).setPosition(t.x, ground, t.z));
+    put(this.hold(g, "tyre"), _m.makeRotationY(Math.atan2(dx, dz)).setPosition(t.x, ground, t.z));
     _way.set(t.x - (dx / long) * 0.33, ground + 0.09, t.z - (dz / long) * 0.33);
     _hand.set(g.x + (dx / long) * 0.16, y + 1, g.z + (dz / long) * 0.16);
-    this.rope(this.hold(g, "line", c)!, _hand, _way);
+    this.rope(this.hold(g, "line"), _hand, _way);
   }
 
   private rope(m: HeldMesh, from: THREE.Vector3, to: THREE.Vector3): void {
@@ -387,7 +383,6 @@ export class StreetLife {
   }
 
   private say(g: Stage, [who, text]: Said): void {
-    if (who === null) return this.ctx.toast(text, "info");
     const p = g.scene.people[who];
     const x = g.worldX(...p.at);
     const z = g.worldZ(...p.at);
@@ -429,16 +424,16 @@ export class StreetLife {
       g.met = true;
       s.stats.fun = Math.min(100, s.stats.fun + FUN);
     }
-    if (g.player) this.join(s);
+    if (g.player) this.join(g, s);
     return true;
   }
 
   /** Once all three have been asked, they play the same tune at the same time, each in their own street. */
-  private join(s: SimState): void {
-    if (this.together || !this.stages.every((g) => !g.player || g.cue.asked)) return;
+  private join(g: Stage, s: SimState): void {
+    if (this.together || !this.stages.every((o) => !o.player || o.cue.asked)) return;
     this.together = true;
     s.stats.fun = Math.min(100, s.stats.fun + BAND_FUN);
-    this.ctx.toast("Three streets, one polka. The band is back together, at a distance.", "good");
+    g.said = [...g.said, REUNION];
   }
 
   dispose(): void {

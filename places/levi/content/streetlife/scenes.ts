@@ -19,8 +19,8 @@ export interface Person {
   held?: HeldName;
 }
 
-/** Somebody by their place in `people`, or null for what the player notices. */
-export type Said = readonly [who: number | null, text: string];
+/** Somebody by their place in `people`. */
+export type Said = readonly [who: number, text: string];
 
 export interface Beat {
   street: string;
@@ -79,10 +79,10 @@ export const SCENES = {
     ],
     ask: "Look in a mailbox",
     answers: [
-      [[null, "A water bill for number 9. There is no number 9."]],
-      [[null, '"Welcome to your new home!" The stamp is from 1987.']],
+      [[0, '"That is a water bill for number 9. There is no number 9."']],
+      [[0, '"That one says welcome to your new home. The stamp is from 1987."']],
       [
-        [null, "A pizza menu. They deliver to houses only."],
+        [0, '"A pizza menu. They deliver to houses only."'],
         [0, '"That one is mine."'],
       ],
     ],
@@ -104,12 +104,12 @@ export const SCENES = {
     ],
     ask: "Help look for the cache",
     answers: [
-      [[null, "You find it at once: it is the green box on the post."]],
+      [[1, '"Please do not say it is the green box on the post."']],
       [
         [0, '"We saw it. We wanted to find it."'],
         [1, '"Now we have to log it."'],
       ],
-      [[null, "The logbook has two names in it. Both are theirs."]],
+      [[1, '"There are two names in the logbook. Both are ours."']],
     ],
   },
   katkanlenkki: {
@@ -164,7 +164,7 @@ export const SCENES = {
     ],
     ask: "Count the rings",
     answers: [
-      [[null, "You lose count at 340. The last hundred are very thin."]],
+      [[1, '"Lost count at 340? The last hundred are very thin."']],
       [
         [0, '"It was a small tree when they built the church."'],
         [1, '"It was in the way then too."'],
@@ -183,7 +183,7 @@ export const SCENES = {
       [0, '"It takes the sausage and leaves the mustard."'],
     ],
     ask: "Hold still for the jay",
-    answers: [[[0, '"It likes hats."']], [[null, "It has gone through your hood. It found nothing it wanted."]], [[0, '"Now it knows where you live."']]],
+    answers: [[[0, '"It likes hats."']], [[0, '"It has gone through your hood. It found nothing it wanted."']], [[0, '"Now it knows where you live."']]],
   },
   nuottitie: {
     street: "Nuottitie",
@@ -251,7 +251,7 @@ export const SCENES = {
     ],
     ask: "Read the address",
     answers: [
-      [[null, "Rikinänmukka 12. The delivery date is next summer."]],
+      [[0, '"Rikinänmukka 12. The delivery date is next summer."']],
       [
         [0, '"Then we wait."'],
         [1, '"I have a lecture tomorrow."'],

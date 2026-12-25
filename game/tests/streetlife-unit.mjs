@@ -119,7 +119,6 @@ ok(
 );
 
 const said = [];
-const toasts = [];
 const played = [];
 M.audio.playOutdoors = (name) => played.push(name);
 const state = { time: 1440 + 14.5 * 60, interior: null, player: { x: 0, z: 0, mode: "walk" }, stats: { fun: 0 } };
@@ -129,7 +128,6 @@ const ctx = {
   npcs: { extras: [], bubbles: { say: (text, _at, o) => said.push(`${o.who}: ${text}`) } },
   avatar: { headAt: (v) => v.set(state.player.x, 195, state.player.z) },
   state: () => state,
-  toast: (text) => toasts.push(text),
 };
 const life = new M.StreetLife(ctx);
 const c = {
@@ -170,20 +168,64 @@ const silent = [];
 for (const [id, s] of scenes) {
   const g = goTo(id);
   const fun = state.stats.fun;
-  const heard = said.length + toasts.length;
+  const heard = said.length;
   const label = life.nearest(state)?.scene.ask;
   const right = g.on && label === s.ask && life.ask(state);
   const waits = life.nearest(state) === null;
   run(s.answers[0].length * 2.3);
-  const answer = [...said, ...toasts].slice(-1).length && said.length + toasts.length >= heard + s.answers[0].length;
+  const answer = said.length >= heard + s.answers[0].length;
   if (!(right && waits && answer && state.stats.fun >= fun + 4)) silent.push(id);
 }
 ok(!silent.length, `each one answers when asked, and cheers you up the first time (${silent.join() || "all"})`);
 ok(
-  toasts.filter((t) => t.includes("one polka")).length === 1 && life.stages.filter((g) => g.player).every((g) => g.cue.asked),
+  said.filter((t) => t.includes("one polka")).length === 1 && life.stages.filter((g) => g.player).every((g) => g.cue.asked),
   "the band is together again once all three have been asked",
 );
 ok(played.includes("bandNote") && played.includes("saw"), "the band and the saw are heard");
+
+const afternoon = state.time;
+const thrown = [];
+for (const [id] of scenes) {
+  state.time = afternoon;
+  const g = goTo(id);
+  if (!g.on) thrown.push(`${id} is not there`);
+  for (let side = 0; side < 8; side++)
+    for (let m = 88; m < 93; m += 0.25) {
+      state.player.x = g.x + Math.cos((side * Math.PI) / 4) * m;
+      state.player.z = g.z + Math.sin((side * Math.PI) / 4) * m;
+      try {
+        run(c.dt / 2);
+      } catch (e) {
+        thrown.push(`${id} at ${m} m: ${e.message}`);
+      }
+    }
+}
+ok(
+  !thrown.length,
+  `what they hold comes and goes with the distance from every side${thrown
+    .slice(0, 5)
+    .map((t) => `\n     ${t}`)
+    .join("")}`,
+);
+
+state.time = afternoon;
+const carry = life.actors.onDrawn;
+for (const id of ["portaat", "ylalevintie"]) {
+  const g = goTo(id);
+  const hips = [];
+  let walked = 0;
+  life.actors.onDrawn = (key, a, pose, ...rest) => {
+    if (key.startsWith(id)) hips.push(pose.hipL);
+    carry(key, a, pose, ...rest);
+  };
+  for (let i = 0; i < 40; i++) {
+    const { x, z } = g;
+    run(c.dt / 2);
+    walked += Math.hypot(g.x - x, g.z - z);
+  }
+  ok(walked > 1 && Math.max(...hips) - Math.min(...hips) > 0.4, `${id} moves the legs while walking`);
+}
+life.actors.onDrawn = carry;
 
 const fun = state.stats.fun;
 const g = goTo("immeltie");

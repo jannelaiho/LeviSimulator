@@ -53,7 +53,7 @@ const hands = (p: Pose, a: Actor, lx: number, ly: number, lz: number, rx: number
   p.fistL = p.fistR = 0.7;
 };
 
-const stand: Strike = (p, t, a) => void idlePose(p, t, IDLE_CHAT, a.seed);
+const stand: Strike = (p, t, a, _cue, v) => void (v > 0.2 ? walkPose(p, a.phase, v) : idlePose(p, t, IDLE_CHAT, a.seed));
 
 export const POSES = {
   stand,

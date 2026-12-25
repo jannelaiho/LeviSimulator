@@ -116,6 +116,6 @@ export function seasonFrame(wallMs: number, dt: number): Season {
   const now = season();
   const prev = told;
   told = now;
-  if (prev.id !== now.id || prev.dateKey !== now.dateKey) for (const f of listeners) f(now, prev);
+  if (prev.id !== now.id || prev.dateKey !== now.dateKey || (prev === DEFAULT) !== (now === DEFAULT)) for (const f of listeners) f(now, prev);
   return season();
 }

@@ -27,8 +27,9 @@ const KEEP = /terrain|sky|snowfall|plumes|aurora|water|lake|^lifts$/i;
 const TREE_REACH = 0.55;
 const tmpS = new THREE.Sphere();
 const hidden: THREE.Object3D[] = [];
-let list: THREE.Mesh[] = [];
-let reach: number[] = [];
+let hiddenNow = 0;
+const list: THREE.Mesh[] = [];
+const reach: number[] = [];
 let listT = 0;
 
 const FILL_MS = 1200;
@@ -112,8 +113,7 @@ function cullSphere(m: THREE.Mesh): THREE.Sphere | null {
 }
 
 function collect(scene: THREE.Scene): void {
-  list = [];
-  reach = [];
+  let n = 0;
   const found: Grove[] = [];
   for (const root of scene.children) {
     if (!ROOTS.has(root.name)) continue;
@@ -122,9 +122,9 @@ function collect(scene: THREE.Scene): void {
       if (!m.isMesh || !m.geometry || KEEP.test(m.name) || KEEP.test(m.parent?.name ?? "")) return;
       if (!m.frustumCulled) return;
       if (!cullSphere(m) || cullSphere(m)!.radius > 1500) return;
-      list.push(m);
       const tree = m.name.startsWith("trees-");
-      reach.push(tree ? BUDGET.range * TREE_REACH : BUDGET.range);
+      list[n] = m;
+      reach[n++] = tree ? BUDGET.range * TREE_REACH : BUDGET.range;
       const im = m as THREE.InstancedMesh;
       if (!tree || !im.isInstancedMesh || groves.has(im.instanceMatrix)) return;
       const { whole, start = 0 } = im.userData;
@@ -133,6 +133,8 @@ function collect(scene: THREE.Scene): void {
       found.push(grove);
     });
   }
+  // cut only at the end: lists of 23,000 meshes that start empty make a megabyte of new objects as they grow
+  list.length = reach.length = n;
   for (const g of found) if (g.whole) groves.get(g.whole.instanceMatrix)?.parts.push(g);
 }
 
@@ -157,17 +159,19 @@ export function distanceCull(scene: THREE.Scene, camera: THREE.Camera, now = per
     const near = d <= reach[i] * reachScale;
     if (grove ? !thinOut(m as THREE.InstancedMesh, grove, near, step) : !near) {
       m.visible = false;
-      hidden.push(m);
+      hidden[hiddenNow++] = m;
     }
   }
+  hidden.length = hiddenNow;
 }
 
 export function restoreCull(): void {
-  for (const m of hidden) {
+  for (let i = 0; i < hiddenNow; i++) {
+    const m = hidden[i];
     m.visible = true;
     m.updateWorldMatrix(true, false);
   }
-  hidden.length = 0;
+  hiddenNow = 0;
   for (const m of standIns) setShown(m, false);
   standIns.length = 0;
 }

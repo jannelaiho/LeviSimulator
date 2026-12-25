@@ -133,6 +133,68 @@ for (const [name, course, c, piste] of COURSES) {
   const leap = Math.max(...runs.map((r) => r.leap));
   ok(leap > 0 && leap < LEAP_M, `${name}: nobody leaps aside (${leap.toFixed(2)} m a frame at most)`);
 }
+/** A ski class comes down `piste` towards the closed course; a child falls just as the teacher turns off. */
+const classRun = (seed, course, c, piste, fallen) => {
+  const npcs = new M.Skiers(world, seed);
+  npcs.addCourse(course);
+  course.closed = true;
+  c.time = 0;
+  c.fill = false;
+  npcs.update(c);
+  for (const sk of npcs.skiers) sk.active = false;
+  const run = npcs.runLines.findIndex((r) => r.id === piste);
+  const { pts, n } = npcs.runLines[run];
+  let first = 0;
+  while (first < n && !course.inside(pts[first * 2], pts[first * 2 + 1], 2)) first++;
+  const from = Math.max(6, first - 20);
+  const [teacher, ...kids] = npcs.skiers.slice(0, 5);
+  [teacher, ...kids].forEach((sk, k) => {
+    const i = from - k;
+    npcs.setup(sk, "easy");
+    npcs.setPace(sk, 3.5, 1.5, 14);
+    Object.assign(sk, { active: true, run, s: i * 4, x: pts[i * 2], z: pts[i * 2 + 1], v: 3, plough: k > 0, board: false, base: 0, patrol: false });
+    Object.assign(sk, k ? { role: "kid", kind: "kid", leader: teacher, lag: k * 3.2 } : { role: "instructor" });
+  });
+  let fell = false,
+    stood = 0,
+    leap = 0;
+  const still = new Map();
+  const seen = new Set();
+  const was = new Map();
+  for (let t = 0; t < CLASS_S && teacher.active && teacher.out === 0; t += DT) {
+    c.time = t;
+    npcs.update({ ...c, budget: 0 });
+    teacher.fallT = teacher.restT = 0;
+    if (!fell && teacher.run !== run) {
+      fell = true;
+      kids[fallen].fallT = 4;
+    }
+    for (const k of kids) {
+      if (k.run >= npcs.runLines.length) seen.add(k);
+      const old = was.get(k);
+      if (old && t > 1) leap = Math.max(leap, Math.hypot(k.x - old[0], k.z - old[1]));
+      was.set(k, [k.x, k.z]);
+      const wait = k.active && k.out === 0 && k.fallT <= 0 && k.v < 0.3 ? (still.get(k) ?? 0) + DT : 0;
+      still.set(k, wait);
+      stood = Math.max(stood, wait);
+    }
+  }
+  return { fell, seen: seen.size, stood, leap };
+};
+const CLASS_S = 150;
+for (const [name, course, c, piste] of [
+  ["slalom", M.slalomCourse(slalom), ctxAt(slalom.finish, slalom.start), "piste33513160"],
+  ["Big Air", M.airCourse(kicker), ctxAt(kicker.table, kicker.lip), COURSES[2][3]],
+]) {
+  const runs = [0, 1, 3].map((fallen) => classRun(5 + fallen, course, c, piste, fallen));
+  const most = (k) => Math.max(...runs.map((r) => r[k]));
+  ok(
+    runs.every((r) => r.fell && r.seen === 4),
+    `${name}: a ski class goes past with its teacher (${runs.map((r) => r.seen).join(", ")} of 4 children)`,
+  );
+  ok(most("stood") < 3, `${name}: a child who falls there is not left standing (${most("stood").toFixed(1)} s at most)`);
+  ok(most("leap") < LEAP_M, `${name}: and no child leaps after the class (${most("leap").toFixed(2)} m a frame at most)`);
+}
 {
   const course = M.slalomCourse(slalom);
   const line = M.slalomLine(slalom);

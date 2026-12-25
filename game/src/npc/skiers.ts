@@ -99,6 +99,7 @@ const COURSE_ROOM_M = 2;
 const PAST_AMP_M = 2.5;
 const PAST_BASE = 4;
 const PAST_GLIDE = 0.5;
+const PUPIL_ALONE_V = 4;
 const OFF_COURSE_M = 3;
 const EDGE_M = 0.05;
 const WALK_TRIES = 8;
@@ -706,7 +707,7 @@ export class Skiers {
     const wasOn = !!this.closedAt(sk.x, sk.z);
     this.turnPast(sk);
     const run = this.lines[sk.run];
-    this.followLeader(sk, run);
+    this.followLeader(sk, run, dt);
     this.pace(sk, run, dt);
     sk.s += sk.v * dt;
     if (sk.v > 0.3) sk.phase += ((sk.v * dt) / sk.wave) * Math.PI * 2;
@@ -958,7 +959,7 @@ export class Skiers {
     }
   }
 
-  private followLeader(sk: Skier, run: Run): void {
+  private followLeader(sk: Skier, run: Run, dt: number): void {
     if (sk.leader) {
       if (!sk.leader.active || sk.leader.out > 0) {
         sk.leader = null;
@@ -970,9 +971,10 @@ export class Skiers {
         sk.amp = sk.leader.amp;
         sk.base = sk.leader.base;
       } else if (sk.s >= (run.n - 2) * STEP) {
-        sk.run = sk.leader.run;
-        sk.s = Math.max(0, sk.leader.s - sk.lag);
-      }
+        const past = sk.run >= this.runs.length && run.next.length > 0;
+        sk.run = past ? run.next[0] : sk.leader.run;
+        sk.s = past ? run.next[1] * STEP : Math.max(0, sk.leader.s - sk.lag);
+      } else if (sk.fallT <= 0 && sk.talkT <= 0) sk.v += (PUPIL_ALONE_V - sk.v) * Math.min(1, dt * 0.8);
     }
   }
 

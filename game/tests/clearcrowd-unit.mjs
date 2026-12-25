@@ -76,6 +76,7 @@ const frame = (actors) => {
   Object.defineProperty(one, "x", { get: () => (reads++, x), set: (v) => (x = v), configurable: true });
   const readsOf = (frames) => {
     reads = 0;
+    for (const a of actors.map.values()) a.looks = 0;
     for (let i = 0; i < frames; i++) frame(actors);
     return reads;
   };

@@ -220,6 +220,15 @@ for (const [delay, behind] of [30, 100, 250].flatMap((ms) => [2, 4, 5.5].map((m)
   ok(b.paces[at(7)] === 1 && b.paces.at(-1) === 5 && a.apart.at(-1) < 3, `my own lost connection only makes me wait (${a.apart.at(-1).toFixed(2)} m)`);
 }
 {
+  const [a, b] = ride("chair_lift", [10, 8.5], { keys: { [at(5)]: press(0, true) }, secs: 20, quiet: (i, sec) => i === 0 && sec > 3 && sec < 9 });
+  ok(b.paces.at(-1) === 5 && a.apart.at(-1) < 3, `nor does it part us when they start to hurry on a dead line (${a.apart.at(-1).toFixed(2)} m)`);
+}
+{
+  const [a] = ride("chair_lift", [10, 40], { keys: { [at(1)]: press(0, true) }, secs: 8 });
+  const beside = a.shares.filter(Boolean).length * DT;
+  ok(beside < 0.8, `whoever I hurry past is in my chair only in passing (${beside.toFixed(2)} s)`);
+}
+{
   const [a, b, c] = ride("chair_lift", [10, 9, 8], {
     keys: { [at(3)]: press(0, true), [at(3.3)]: press(2, true), [at(8)]: press(0, false), [at(12)]: press(2, false) },
     secs: 18,

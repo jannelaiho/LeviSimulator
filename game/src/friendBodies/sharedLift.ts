@@ -35,6 +35,8 @@ class LiftRider implements LiftPlace, RiddenChair {
   kind: LiftKind = "chair";
   /** whose chair this rider sits in */
   host = -1;
+  /** took that chair on the way past, while I hurried */
+  passing = false;
   /** riders in this rider's own chair */
   aboard = 1;
   /** where on the bench, to the right of its middle */
@@ -192,7 +194,7 @@ export class SharedLift {
       const o = this.riders[i];
       if (o.host !== o.id || o.kind !== r.kind || Math.cos(o.yaw - r.yaw) < 0.5) continue;
       const d = Math.hypot(o.ownX - r.ownX, o.ownY - r.ownY, o.ownZ - r.ownZ);
-      if (o.id === r.host && d < (this.hurried ? HURRIED_PART_M : PART_M)) {
+      if (o.id === r.host && d < (this.hurried && !r.passing ? HURRIED_PART_M : PART_M)) {
         host = o;
         break;
       }
@@ -206,7 +208,10 @@ export class SharedLift {
       r.host = r.id;
       return false;
     }
-    if (r.host !== host.id) host.aboard++;
+    if (r.host !== host.id) {
+      host.aboard++;
+      r.passing = this.hurried;
+    } else if (!this.hurried) r.passing = false;
     r.host = host.id;
     r.ahead = r.moves = 0;
     const side = r.bench - host.bench;

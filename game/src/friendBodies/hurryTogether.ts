@@ -67,6 +67,7 @@ export class HurryTogether {
     for (let i = 0; i < others.length; i++) {
       const o = others[i];
       const ride = rideOf(o, serverNow);
+      if (!ride && this.quiet(o, serverNow) && this.clock - (this.satWith.get(o.id) ?? -Infinity) < MATE_S) this.satWith.set(o.id, this.clock);
       if (!ride || !shared.together(selfId, o.id)) continue;
       if (!hurries(ride) || liftPace(s) > 1) this.satWith.set(o.id, this.clock);
     }
@@ -103,6 +104,12 @@ export class HurryTogether {
     const by = Math.max(-most, Math.min(most, gap * PULL)) * dt;
     p.liftS += by;
     return by;
+  }
+
+  /** Whether their line has gone dead on the lift, not long ago. */
+  private quiet(o: RemotePlayer, serverNow: number): boolean {
+    const last = o.samples[o.samples.length - 1];
+    return !o.muted && last?.mode === "lift" && serverNow - last.t < LOST_S * 1000;
   }
 
   /** The one whose hurry I share: the same as before while they ride, or whoever sat with me and hurries now. */

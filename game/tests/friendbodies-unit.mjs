@@ -663,6 +663,24 @@ for (const [what, state, half, front] of [
       ok(Math.hypot(at.x - (a.held.x + b.held.x) / 2, at.z - (a.held.z + b.held.z) / 2) < 0.02, "and both evenly in it");
     }
 
+  {
+    const { remotes, screen } = screenOf([2]);
+    const from = clock.now;
+    let gap = 9;
+    const mine = () => -((clock.now - from) / 1000) * 5;
+    remotes.placeMe = (lift, id, dt) => lift.place(id, "chair", { x: 0, y: 8, z: mine(), yaw: 0 }, dt, () => 0);
+    const ride = (secs) => {
+      for (let n = 0; n < secs * 60; n++) {
+        if (n % 6 === 0) screen.hear([{ id: 2, mode: "lift", x: 0, y: 8, z: mine() + gap, yaw: 0, speed: 5, flags: seated }]);
+        screen.frame(1 / 60);
+      }
+      return remotes.lift.together(1, 2);
+    };
+    ok(!ride(3), "a friend 9 m behind me is in a chair of their own");
+    gap = 5.7;
+    ok(ride(3), "and one 5.7 m behind is in mine, though the news of where they are is late");
+  }
+
   for (const [what, flags, prop, n] of [
     ["chair", seated, "chair", 5],
     ["cabin", seated | g.F.gondola, "gondola", 4],

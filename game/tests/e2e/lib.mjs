@@ -231,12 +231,23 @@ export async function needRealTime(browser, pages, what) {
     );
 }
 
-/** Polls `fn(arg)` in the page until truthy; null after `timeout` ms. Never throws. */
+/** Pages whose own timers stand still unless frames are run: `waitForFunction` polls with them, so it would look only once. */
+export const standing = new WeakSet();
+
+/** Polls `fn(arg)` in the page until truthy; null after `timeout` ms. Never throws, except on a seeded page, where nothing runs the frames it may be waiting for. */
 export const until = (page, fn, arg, timeout = 15000) =>
-  page.waitForFunction(fn, arg, { timeout: timeout * SLACK, polling: 50 }).then(
-    (h) => h.jsonValue(),
-    () => null,
-  );
+  standing.has(page)
+    ? untilStanding(page, fn, arg, timeout)
+    : page.waitForFunction(fn, arg, { timeout: timeout * SLACK, polling: 50 }).then(
+        (h) => h.jsonValue(),
+        () => null,
+      );
+async function untilStanding(page, fn, arg, timeout) {
+  let fault = null;
+  const v = await untilNode(() => page.evaluate(fn, arg).catch((e) => void (fault = e)), timeout, 50);
+  if (v) return v;
+  throw new Error(`until: still false on a seeded page, whose frames only untilSeeded runs${fault ? ` (${fault.message})` : ""}`);
+}
 /** Waits for `seconds` of sim time, not wall time, so a busy machine waits longer. Throws when the sim stalls. */
 export async function simWait(page, seconds) {
   const [t0, target] = await page.evaluate(

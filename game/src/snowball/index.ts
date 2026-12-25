@@ -4,6 +4,7 @@ import { boardGeometry } from "../world/signFace";
 import * as THREE from "three";
 import { flightDrop, lyingAt } from "../world/drawnRoofs";
 import { landingY } from "../world/landing";
+import { meshSolidToWalkers } from "../world/walkerSolids";
 import type { World } from "../types";
 import type { NpcSystem, Body } from "../npc";
 import type { Command, SimState, SimInput } from "../sim";
@@ -1216,6 +1217,7 @@ export class SnowballGlue {
       b.position.y = 1.55;
       s.add(post, b);
       g.add(s);
+      meshSolidToWalkers(s, (x, z) => this.o.world.heightAt(x, z));
     }
     return g;
   }

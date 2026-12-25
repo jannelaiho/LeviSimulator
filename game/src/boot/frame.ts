@@ -90,6 +90,7 @@ export class FrameLoop {
     const g = this.g;
     const sp = g.run.state.player;
     if (sp.bench && Math.abs(x - sp.x) < 1 && Math.abs(z - sp.z) < 1) return false;
+    if (y !== undefined && g.world.inEave(x, y, z)) return true;
     this.camProbe.set(x, 0, z);
     return g.world.collide(this.camProbe, 0.3, y === undefined ? undefined : y - 0.75, CAM_MIN_POST);
   };

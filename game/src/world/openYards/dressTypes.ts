@@ -19,6 +19,7 @@ export interface YardKit {
   chimneys: number[];
   lamps: readonly number[];
   afterDressing(settle: () => void): void;
+  fitCar(halfLength: number): void;
   /** What is put down until this is called with false keeps its number, but is neither drawn nor in reach. */
   leaveOut(on: boolean): void;
   parkingBays: { x: number; z: number; dx: number; dz: number; nx: number; nz: number }[];

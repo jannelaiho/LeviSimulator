@@ -1,6 +1,7 @@
 import { artMaterial } from "../art/hooks";
 import * as THREE from "three";
 import { boardGeometry, paintLines } from "../world/signFace";
+import { meshSolidToWalkers } from "../world/walkerSolids";
 
 export class JobBoards {
   readonly signs: THREE.Group[] = [];
@@ -22,6 +23,7 @@ export class JobBoards {
     group.position.set(x, y, z);
     group.rotation.y = yaw;
     this.scene.add(group);
+    meshSolidToWalkers(group, () => y);
     this.signs.push(group);
   }
 

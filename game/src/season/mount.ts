@@ -1,4 +1,5 @@
 import { boardGeometry } from "../world/signFace";
+import { meshSolidToWalkers } from "../world/walkerSolids";
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import { cueHand } from "../hands/cue";
@@ -454,6 +455,7 @@ export class SeasonWx {
       g.rotation.y = Math.atan2(ax - px, az - pz) + Math.PI;
       g.name = "season-board";
       o.scene.add(g);
+      meshSolidToWalkers(g, (x, z) => W.heightAt(x, z));
       this.boards.push({ mesh: panel, ctx: cv.getContext("2d")!, tex, liftId: l.id, name: l.name || "Lift", x: px, z: pz, text: "" });
     }
 

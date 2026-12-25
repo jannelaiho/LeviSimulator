@@ -56,7 +56,8 @@ import { BUDGET } from "../render/budget";
 import { SM_BOARD_H, SM_H, SM_PIN, SM_W, drawSlopeMapSliced, slopeMapTexture, slopeMapView, type SlopeMapView } from "./slopeMap";
 import { onPrefs, prefs } from "../ui/prefs";
 import { LOW_END } from "../ui/device";
-import { addThinPole, thinPoles } from "./thinSolids";
+import { addThinPole, NO_OWNER, takenOwner, thinPoles } from "./thinSolids";
+import { isSolid, solidToWalkers, standsSolid } from "./walkerSolids";
 import { addSeat } from "./seats";
 import { dressOpenYards, type YardKit } from "./openYards/dress";
 import { lanternLiteProto } from "./openYards/protos";
@@ -1012,7 +1013,7 @@ export class Props {
     const all = walkways(this.f);
     const own = this.f.roads.findIndex((r) => isWalkwayRoad(r.id));
     const kit = this.yardKit(true);
-    const stand = lanternLiteProto(),
+    const stand = standsSolid(lanternLiteProto()),
       glow = yardProtoKit.snowLanternGlow();
     for (const line of all)
       for (const side of [-1, 1])
@@ -1057,6 +1058,7 @@ export class Props {
       chimneys: this.town.chimneys,
       lamps: this.town.lamps,
       afterDressing: (settle) => this.afterDressing.push(settle),
+      fitCar: (halfLength) => this.fitCar(halfLength),
       heaterPost: (x, z, yaw) => this.dealHeaterPost(x, z, yaw),
       leaveOut: (on) => {
         this.leaveOut = on;
@@ -1129,6 +1131,7 @@ export class Props {
       saved: null,
     };
     this.takeRecs[rec.id] = rec;
+    if (kind === "kicksled" && !lp.out) solidToWalkers(lp.p, this.m, this.groundAt, takenOwner(rec.id));
     return rec;
   }
   private takeRack(): void {
@@ -1157,6 +1160,9 @@ export class Props {
         saved: null,
       });
     }
+  }
+  takeableHidden(id: number): boolean {
+    return !!this.takeRecs[id]?.hidden;
   }
   takeables(): readonly Takeable[] {
     return (this.takePublic ??= this.takeRecs.map(({ id, kind, x, z, yaw, color, rack }) => ({ id, kind, x, z, yaw, color, rack })));
@@ -1391,6 +1397,7 @@ export class Props {
   private count(name: string, n = 1): void {
     this.counts[name] = (this.counts[name] ?? 0) + n;
   }
+  private readonly groundAt = (x: number, z: number): number => this.hf.heightAt(x, z);
   private y(x: number, z: number): number {
     return this.hf.heightAt(x, z);
   }
@@ -1414,6 +1421,7 @@ export class Props {
     this.lastPut = { b, v0: b.count, p, x, z, yaw, paint: opts.paint ?? null, out: this.leaveOut };
     if (this.leaveOut) return;
     b.add(p, place(x, this.y(x, z) + (opts.dy ?? 0), z, yaw, s, s, s, this.m), null, opts.paint ?? null, opts.extra);
+    if (isSolid(p)) solidToWalkers(p, this.m, this.groundAt, this.kSnap ? this.knockRecs.length : NO_OWNER);
   }
   private signQuad(
     name: string,
@@ -1656,7 +1664,7 @@ export class Props {
     this.occ.add(x, z, h * 0.22);
     this.avoid.push(x, z, h * 0.3);
     this.glow.add(x, z, h * 0.8, 0.25);
-    thinPoles.push(x, z, 0.12 + h * 0.02);
+    thinPoles.push(x, z, h * SPRUCE_SKIRT);
     this.count("decoratedTrees");
   }
 
@@ -2507,17 +2515,23 @@ export class Props {
     }
   }
 
-  private carFoot(car: ParkedCar): { back: number; front: number; reach: number; hw: number } {
-    if (car.kind === "mound") return { back: 0, front: 2.35, reach: 2.4, hw: 1.0 };
+  private carFoot(car: ParkedCar): { back: number; front: number; reach: number; half: number; hw: number } {
+    if (car.kind === "mound") return { back: 0, front: 2.35, reach: 2.4, half: 2.3, hw: 1.0 };
     const sh = car.kind === "car" ? vehicleShape("car", carVariant("#" + car.pc.getHexString())) : vehicleShape(car.kind, 1);
     const [hw, f1, f2] = sh.foot!;
     const back = Math.max(0, f2 - 2.35);
-    return { back, front: f1 - back, reach: Math.max(f1, f2), hw };
+    return { back, front: f1 - back, reach: Math.max(f1, f2), half: (f1 + f2) / 2, hw };
   }
 
   private carBlocksDoor(car: ParkedCar, bay: Bay): boolean {
     const ft = this.carFoot(car);
     return this.keep.hitBox(bay.cx + bay.nx * ft.back, bay.cz + bay.nz * ft.back, Math.atan2(bay.nx, bay.nz), ft.hw + 0.1, ft.reach + 0.15);
+  }
+
+  /** The car just parked gets its own length once everything is numbered: what is dealt out later keeps clear of the common length. */
+  private fitCar(halfLength: number): void {
+    const box = this.q.obstacleCount - 1;
+    this.afterDressing.push(() => this.q.lengthenBox(box, halfLength));
   }
 
   private parkCar(car: ParkedCar, bay: Bay, id: number, cable: boolean): void {
@@ -2558,6 +2572,7 @@ export class Props {
     const parkH = kind === "van" ? 2.0 : kind === "pickup" ? 1.85 : 1.45;
     const parkCk = kind === "van" ? 2 : kind === "pickup" ? 3 : 1;
     this.q.addBox(px0, pz0, 0.95, 2.3, yaw, parkH, parkCk);
+    this.fitCar(ft.half);
     this.avoid.push(cx, cz, 3);
   }
 
@@ -3148,6 +3163,9 @@ float bankNoise(vec2 p) {
 const WARM = [C("#ffd890"), C("#ffe2a8"), C("#ffc870")].map((c) => c.multiplyScalar(1.6));
 const MULTI = [C("#ff3030"), C("#30ff60"), C("#3a7bff"), C("#ffd030"), C("#ff60d0")].map((c) => c.multiplyScalar(1.5));
 
+/** The radius of a village spruce at chest height, for each metre it is tall. */
+const SPRUCE_SKIRT = 0.1;
+
 const P = {
   benchFur: benchProto(true),
   benchSnow: benchProto(false),
@@ -3156,18 +3174,18 @@ const P = {
   molok: molokProto(),
   busShelter: busShelterProto(),
   bikeRack: bikeRackProto(),
-  skiRack: [skiRackProto(1), skiRackProto(2), skiRackProto(3), skiRackProto(4), skiRackProto(5)],
+  skiRack: [1, 2, 3, 4, 5].map((seed) => standsSolid(skiRackProto(seed))),
   basket: (() => {
     let p: Proto | null = null;
     return () => (p ??= fireBasketProto());
   })(),
   candle: (() => {
     let p: Proto | null = null;
-    return () => (p ??= logCandleProto());
+    return () => (p ??= standsSolid(logCandleProto()));
   })(),
   torch: (() => {
     let p: Proto | null = null;
-    return () => (p ??= torchProto());
+    return () => (p ??= standsSolid(torchProto()));
   })(),
   kickSled: kickSledProto(),
   snowmobile: snowmobileProto(),
@@ -3179,7 +3197,7 @@ const P = {
   stanchion: stanchionProto(),
   schoolFence: schoolFenceProto(),
   cannon: cannonProto(),
-  snowPile: snowPileProto(),
+  snowPile: standsSolid(snowPileProto()),
   lance: lanceProto(),
   spruce: (() => {
     const cache = new Map<number, Proto>();

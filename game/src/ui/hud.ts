@@ -212,6 +212,9 @@ export class Hud {
       let tb = Math.max(128, pb + 44);
       if (this.prompt.style.display === "block") tb = Math.max(tb, Math.round(gapTo(this.prompt) + 6));
       const so = document.querySelector<HTMLElement>(".so-line");
+      const most = Math.min(INVITE_MOST_W, innerWidth * 0.9);
+      const soWidth = slot?.width ? `${widthBeside(most, innerWidth / 2, slot.left)}px` : "";
+      if (so && so.style.maxWidth !== soWidth) so.style.maxWidth = soWidth;
       if (vis(so)) tb = Math.max(tb, Math.round(gapTo(so!) + 6));
       const below = this.prompt.style.display === "block" ? this.prompt.getBoundingClientRect().bottom : 0;
       const tts = wheel ? `${Math.round(below + 6)}px` : "";
@@ -392,6 +395,7 @@ export class Hud {
 
 /** a message a card or a film covers sooner than this comes back when it has gone */
 const UNREAD_MS = 1500;
+const INVITE_MOST_W = 780;
 const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
 const cardUp = (): boolean => sceneTaken() || !!document.querySelector(".pop-card.show");
 const lesserWait = (): boolean => choiceUp() || document.documentElement.classList.contains("drive-moving") || !!document.querySelector(".ph.show");

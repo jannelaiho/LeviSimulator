@@ -3,6 +3,7 @@ import type { VoiceMode } from "./indexTypes";
 import { TOUCH } from "../ui/device";
 import { settingGroup } from "../ui/settingToggle";
 import { mountZoom, ZOOM_CSS } from "./zoom";
+import { keyText, withKeyLayout } from "../ui/keyLayout";
 import { micChip, micChipMuted, micChipText, micChipToggles, type MicChip } from "./proto";
 import { escapeHtml as esc } from "../ui/escapeHtml";
 
@@ -101,10 +102,10 @@ function settingsHtml(v: VoiceSystem, devs: MediaDeviceInfo[], on: boolean): str
   const s = v.settings;
   const st = STATUS[v.status] ?? "";
   let html = `<label class="vc-row">Voice chat<input type="checkbox" data-vc="on" ${on ? "checked" : ""}></label>`;
-  html += `<div class="vc-st">Players near you can talk to you. ${TOUCH ? "Hold Talk" : "Hold T"} to speak (your browser asks for the microphone the first time). Voices go through a relay: nobody sees your IP address and nothing is recorded. You may be talking with strangers: never share personal details, and mute anyone who bothers you.</div>`;
+  html += `<div class="vc-st">Players near you can talk to you. ${TOUCH ? "Hold Talk" : keyText("Hold T")} to speak (your browser asks for the microphone the first time). Voices go through a relay: nobody sees your IP address and nothing is recorded. You may be talking with strangers: never share personal details, and mute anyone who bothers you.</div>`;
   if (on) {
     html += `<label class="vc-row">Mode<select data-vc="mode">
-        <option value="ptt" ${s.mode === "ptt" ? "selected" : ""}>Push to talk (hold ${TOUCH ? "Talk" : "T"})</option>
+        <option value="ptt" ${s.mode === "ptt" ? "selected" : ""}>Push to talk (hold ${TOUCH ? "Talk" : keyText("T")})</option>
         <option value="open" ${s.mode === "open" ? "selected" : ""}>Open mic</option>
         <option value="listen" ${s.mode === "listen" ? "selected" : ""}>Listen only</option></select></label>`;
     if (s.mode !== "listen" && devs.length > 1)
@@ -191,7 +192,7 @@ function mountSettingsBox(v: VoiceSystem): { box: HTMLDivElement; render: (fetch
 }
 
 function applyChipKind(chip: HTMLElement, chipText: HTMLElement, kind: MicChip): void {
-  chipText.textContent = micChipText(kind, TOUCH);
+  chipText.textContent = keyText(micChipText(kind, TOUCH));
   const tog = micChipToggles(kind);
   chip.classList.toggle("tog", tog);
   chip.classList.toggle("muted", micChipMuted(kind));
@@ -264,5 +265,8 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       applyChipKind(chip, chipText, kind);
     },
   };
+  withKeyLayout(() => {
+    if (kindNow) applyChipKind(chip, chipText, kindNow);
+  });
   return api;
 }

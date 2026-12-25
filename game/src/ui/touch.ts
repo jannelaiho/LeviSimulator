@@ -527,7 +527,7 @@ export class TouchControls {
     this.quietHud(c, mode);
     show(this.top, !covered && !game && !c.camera);
     show(this.act, !covered && !game && !c.camera);
-    show(this.pad, !covered && game && !this.m3.padOwned);
+    show(this.pad, !covered && game && !c.camera && !this.m3.padOwned);
     show(this.xBtn, covered && !card);
     document.documentElement.classList.toggle("tc-cov", covered); // the (small, centred) minimap sits on menus otherwise
     show(this.stickEl, !covered);

@@ -7,6 +7,8 @@ const M = await bundleWorld(`
 export * from "./src/drive/chaseCamera.ts";
 export { DriveSystem } from "./src/drive/index.ts";
 export { newState } from "./src/sim/state.ts";
+export { OffEaves } from "./src/player/offEaves.ts";
+export { Overhangs } from "./src/world/overhangs.ts";
 export { swayRoom } from "./src/player/swayRoom.ts";
 export { buildingClimb } from "./src/sim/climbShape.ts";
 export { pointInPolygon } from "./src/world/util.ts";
@@ -33,6 +35,7 @@ const VAN = [8.5, 3.2];
 const scene = {
   ...world,
   clearLogEnds: (pos) => q.clearLogEnds(pos),
+  clearEaves: (pos) => q.clearEaves(pos),
 };
 const s = M.newState();
 s.player.mode = "drive";
@@ -50,6 +53,7 @@ function parked(x, z, yaw, cam, { zoom = 1, intox = 0, solid = blocked } = {}) {
     camPos: new THREE.Vector3(),
     camInit: false,
     boom: new M.ChaseBoom(),
+    offEaves: new M.OffEaves(),
     camPitch: 0.18,
     zoom,
     idle: 0,
@@ -222,6 +226,45 @@ for (const b of logs)
     Math.abs(camera.position.x) < 0.01,
     `after leaping out of a sliding car the next one starts with the camera straight behind (${camera.position.x.toFixed(2)} m aside)`,
   );
+}
+
+{
+  const y = world.heightAt(0, 0);
+  const EDGE_Z = 6;
+  const roof = new M.Overhangs(200, 16);
+  const [lo, thick] = [y + 3.7, 0.3];
+  roof.add({ edge: [-3, lo, EDGE_Z, 3, lo, EDGE_Z], inX: 0, inZ: 1, thick, icicles: false }, 0);
+  const wall = (x, z) => Math.abs(x) < 3 && z > EDGE_Z + 1;
+  const yard = { ...scene, heightAt: () => y, clearLogEnds: () => {}, clearEaves: (pos) => roof.clear(pos) };
+  const toRoof = (p) => Math.hypot(Math.max(0, Math.abs(p.x) - 3), Math.max(0, lo - p.y, p.y - lo - thick), Math.max(0, EDGE_Z - p.z, p.z - EDGE_Z - 1));
+  let nearest = 9;
+  for (const z of [-3, -2.5, -2, -1.5, -1])
+    for (const cam of [CAR, VAN]) {
+      const { camera, frame, drive } = parked(0, z, 0, cam, { solid: wall });
+      drive.d.world = yard;
+      drive.models.get(1).root.position.y = y;
+      frame(0);
+      nearest = Math.min(nearest, toRoof(camera.position));
+    }
+  ok(nearest > 0.39, `with its back to a house a vehicle's camera keeps off the roof's edge (${nearest.toFixed(2)} m)`);
+  const { camera, frame, drive } = parked(-9, -2, 0, VAN, { solid: () => false });
+  drive.d.world = yard;
+  const at = drive.models.get(1).root.position.setY(y);
+  const last = new THREE.Vector3();
+  const was = new THREE.Vector3();
+  const step = new THREE.Vector3();
+  let [jerk, pushed] = [0, 0];
+  for (let i = 0; i < 240; i++) {
+    at.x = -9 + i * 0.08;
+    frame(i / 60, 1 / 60);
+    step.subVectors(camera.position, last);
+    if (i > 1) jerk = Math.max(jerk, step.distanceTo(was));
+    was.copy(step);
+    last.copy(camera.position);
+    pushed = Math.max(pushed, camera.position.distanceTo(drive.camPos));
+  }
+  ok(pushed > 0.2, `driving past a roof's edge moves the camera off it (${pushed.toFixed(2)} m)`);
+  ok(jerk < 0.05, `driving past a roof's edge the camera moves evenly (${jerk.toFixed(3)} m a frame)`);
 }
 
 let swayed = 0;

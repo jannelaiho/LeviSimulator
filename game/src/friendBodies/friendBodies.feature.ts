@@ -46,7 +46,7 @@ const ME = { x: 0, y: 0, z: 0, yaw: 0 };
 type Drawn = NonNullable<RemotePlayer["cur"]>;
 
 export default defineFeature("friendBodies", {
-  after: ["net", "interiors", "ride", "join", "tours", "conga", "minigames", "sledHill", "tow"],
+  after: ["net", "interiors", "ride", "join", "tours", "conga", "minigames", "sledHill", "tow", "liftExit"],
   mount(ctx) {
     const net = ctx.get("net");
     const through = new LetThrough();
@@ -190,7 +190,15 @@ export default defineFeature("friendBodies", {
       const { avatar } = ctx;
       const p = ctx.state().player;
       avatar.chairSide = 0;
-      if (p.mode !== "lift" || !p.liftId) return;
+      if (p.mode !== "lift" || !p.liftId) {
+        const left = ctx.maybe("liftExit");
+        if (!left?.chair?.visible) return;
+        const { place, chair } = left;
+        const { chairSide } = lift.place(id, "chair", place, dt, ctx.world.heightAt);
+        chair.position.x = place.x + Math.cos(place.yaw) * chairSide;
+        chair.position.z = place.z - Math.sin(place.yaw) * chairSide;
+        return;
+      }
       const type = types.get(p.liftId) ?? "chair_lift";
       const kind = type === "gondola" ? "cabin" : type === "chair_lift" || type === "other" ? "chair" : "tow";
       const { x, y, z } = avatar.root.position;
@@ -200,7 +208,9 @@ export default defineFeature("friendBodies", {
       ME.yaw = p.yaw;
       avatar.chairSide = lift.place(id, kind, ME, dt, ctx.world.heightAt).chairSide;
     };
+    ctx.world.setRiddenChairs(net.remotes.lift.chairs);
     ctx.onDispose(() => {
+      ctx.world.setRiddenChairs([]);
       net.remotes.placeMe = null;
       net.remotes.lift.seatAt = null;
       friendCars.length = 0;

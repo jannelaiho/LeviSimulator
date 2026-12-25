@@ -12,6 +12,8 @@ export { setShadowReach } from "./src/render/outOfSight.ts";
 export { Lifts } from "./src/world/lifts.ts";
 export { makeSimWorld } from "./src/player/worldAdapter.ts";
 export { stepLift, stepCrashed, isSurfaceLift } from "./src/sim/physics.ts";
+export { LiftExitGlue } from "./src/player/liftExit.ts";
+export { exitLift } from "./src/sim/liftExit.ts";
 export { Avatar } from "./src/player/avatar.ts";
 export { seatOnLine } from "./src/friendBodies/rope.ts";
 export { SharedLift } from "./src/friendBodies/sharedLift.ts";
@@ -36,6 +38,7 @@ const ok = (c, m) => {
 const DT = 1 / 60;
 const { world, f, hf, glow, lights } = buildWorld(g);
 world.features ??= f;
+world.setRiddenChairs ??= noop;
 const lifts = new g.Lifts(hf, f, glow, lights);
 const onLifts = g.makeSimWorld({ ...world, liftPath: (l) => lifts.path(l) });
 
@@ -1123,6 +1126,167 @@ for (const [what, state, half, front] of [
     9,
   );
   ok(apart(queue.drawn) >= 1.98, `four at once on a drag lift are all clear of each other (${apart(queue.drawn).toFixed(2)} m)`);
+}
+
+{
+  const DT_RIDE = 1 / 15;
+  const SWEEP = !!process.env.EVERY_LIFT;
+  const NEAR_M = 3;
+  const kindOf = (type) => (type === "gondola" ? "cabin" : g.isSurfaceLift(type) ? "tow" : "chair");
+  const paths = f.lifts.filter((l) => !g.isSurfaceLift(l.type)).map((l) => onLifts.liftPath(l.id));
+  const seat = (x, z) => g.seatOnLine(paths, x, z, world.heightAt);
+
+  const kinds = SWEEP
+    ? f.lifts.filter((l) => lifts.byId.get(l.id)?.carrierCount)
+    : ["chair_lift", "gondola", "t-bar", "platter"].map((t) => f.lifts.find((l) => l.type === t));
+  const mine = new g.Lifts(hf, { ...f, lifts: kinds }, glow, lights);
+  let clock = 1.8e9;
+  const everywhere = new g.THREE.Frustum(...Array.from({ length: 6 }, () => new g.THREE.Plane(new g.THREE.Vector3(1, 0, 0), 1e6)));
+  const EVERYTHING = { picture: everywhere, shade: everywhere };
+  /** Rides with `friends` more on the same lift; `eachFrame` may stop the lift or hurry the riders. */
+  const rideUp = ({ id, type }, { friends = 0, wait = 0, until = Infinity, eachFrame = () => ({}) } = {}) => {
+    const kind = kindOf(type);
+    const shared = new g.SharedLift(seat);
+    mine.riddenChairs = shared.chairs;
+    const rt = mine.byId.get(id);
+    const im = mine.carriers.get(rt.spec.carrier);
+    const { taken, up } = im.userData;
+    const s = g.newState(0, 0);
+    Object.assign(s.player, { mode: "lift", liftId: id, liftS: 0 });
+    let nearest = Infinity;
+    let changes = 0;
+    let was = null;
+    const lap = (rt.groups ? mine.loopLength(rt) / rt.groups[0] : rt.spec.spacing) / rt.spec.speed;
+    clock = Math.ceil(clock / lap) * lap + wait * lap;
+    mine.update(0, clock);
+    for (let n = 0; s.player.liftS < until; n++) {
+      const { stopped = false, hurry = 1 } = eachFrame(n * DT_RIDE);
+      mine.stall(id, stopped);
+      s.liftStall = stopped;
+      for (let k = 0; k < hurry && s.player.mode === "lift"; k++) g.stepLift(s, onLifts, DT_RIDE);
+      if (s.player.mode !== "lift") break;
+      mine.update(DT_RIDE, (clock += DT_RIDE));
+      const { x, y, z, yaw } = s.player;
+      shared.begin(DT_RIDE);
+      const seats = [];
+      for (let k = 0; k <= friends; k++) {
+        const r = shared.place(k + 1, kind, { x: x + Math.sin(yaw) * k * 0.7, y, z: z + Math.cos(yaw) * k * 0.7, yaw }, DT_RIDE, world.heightAt);
+        if (r.hasChair) seats.push({ x: r.x + Math.cos(r.yaw) * r.chairSide, z: r.z - Math.sin(r.yaw) * r.chairSide });
+      }
+      mine.pick(EVERYTHING);
+      const a = im.instanceMatrix.array;
+      const hidden = [];
+      const drawn = mine.group.getObjectByName(`lift-drawn-${rt.spec.carrier}`).count;
+      if (drawn !== taken.length - taken.filter((t) => t).length) nearest = 0;
+      for (let i = rt.carrierStart; i < rt.carrierStart + rt.carrierCount; i++) {
+        if (taken[i]) hidden.push(i);
+        else if (up[i] || kind !== "tow") for (const c of seats) nearest = Math.min(nearest, Math.hypot(a[i * 16 + 12] - c.x, a[i * 16 + 14] - c.z));
+      }
+      if (was !== null && was !== hidden.join()) changes++;
+      was = hidden.join();
+    }
+    mine.riddenChairs = [];
+    return { nearest, changes, hidden: !!was, rt };
+  };
+
+  let met = 0;
+  for (const l of kinds) {
+    const what = `${l.type} ${l.name ?? l.id}`;
+    let least = Infinity;
+    for (let i = 0; i < 12; i++) {
+      const r = rideUp(l, { wait: i / 12, until: 40 });
+      if (r.hidden) met++;
+      least = Math.min(least, r.nearest);
+    }
+    ok(least >= NEAR_M, `getting on the ${what} at 12 moments, none of its own is within 3 m (${least.toFixed(2)} m)`);
+    const whole = rideUp(l);
+    ok(whole.nearest >= NEAR_M && whole.changes <= 3, `and none passes through me on the way up (${whole.nearest.toFixed(2)} m, ${whole.changes} changes)`);
+    const party = Math.min(...Array.from({ length: 12 }, (_, i) => rideUp(l, { friends: 6, wait: i / 12, until: 30 }).nearest));
+    ok(party >= NEAR_M, `nor through any of seven who ride together (${party.toFixed(2)} m)`);
+    const hurried = rideUp(l, { eachFrame: (t) => ({ hurry: t % 10 < 5 ? 5 : 1 }) });
+    ok(hurried.nearest >= NEAR_M, `nor when I hurry (${hurried.nearest.toFixed(2)} m)`);
+  }
+
+  ok(met >= kinds.length, `and mine took the place of one ${met} times`);
+
+  const chairLift = f.lifts.find((l) => l.type === "chair_lift");
+  const stood = rideUp(chairLift, { eachFrame: (t) => ({ stopped: t > 40 && t < 85 }) });
+  ok(stood.nearest >= NEAR_M && stood.changes <= 3, `nor after the lift stood still (${stood.nearest.toFixed(2)} m, ${stood.changes} changes)`);
+  ok(stood.rt.lag > 0, "the chairs do not hurry to catch up with the room's clock while I ride");
+
+  const jumpOff = (wait, stopped) => {
+    const { id } = chairLift;
+    const rt = mine.byId.get(id);
+    const lap = rt.spec.spacing / rt.spec.speed;
+    clock = Math.ceil(clock / lap) * lap + wait * lap;
+    const scene = new g.THREE.Scene();
+    const glue = new g.LiftExitGlue({ scene, simWorld: onLifts, npcs: {}, stands: (l) => mine.stands(l), getState: () => m.s });
+    const m = meet({ me: { mode: "lift", liftId: id, liftS: 40 }, handles: { liftExit: glue } });
+    const shared = new g.SharedLift(seat);
+    mine.riddenChairs = shared.chairs;
+    const im = mine.carriers.get(rt.spec.carrier);
+    const friend = g.newState(0, 0);
+    Object.assign(friend.player, { mode: "lift", liftId: id, liftS: 39 });
+    const p = m.s.player;
+    let nearest = Infinity;
+    let hidden = false;
+    let left = 0;
+    let own = 0;
+    let shift = 0;
+    let before = null;
+    const FRAME = 1 / 30;
+    mine.update(0, clock);
+    for (let n = 0; n < 900; n++) {
+      mine.stall(id, stopped && n > 150 && n < 450);
+      const stands = mine.stands(id);
+      friend.liftStall = m.s.liftStall = stands;
+      if (n === 200) g.exitLift(m.s, onLifts);
+      if (p.mode === "lift") g.stepLift(m.s, onLifts, FRAME);
+      g.stepLift(friend, onLifts, FRAME);
+      mine.update(FRAME, (clock += FRAME));
+      m.avatar.root.position = { x: p.x, y: p.y, z: p.z };
+      const mapOpen = n > 500 && n < 540;
+      if (!mapOpen) glue.update(FRAME, false);
+      shared.begin(FRAME);
+      m.remotes.placeMe(shared, 1, FRAME);
+      const { x, y, z, yaw } = friend.player;
+      own += shared.place(2, "chair", { x, y, z, yaw }, FRAME, world.heightAt).hasChair;
+      mine.pick(EVERYTHING);
+      const chair =
+        p.mode === "lift"
+          ? { x: p.x + Math.cos(p.yaw) * m.avatar.chairSide, z: p.z - Math.sin(p.yaw) * m.avatar.chairSide }
+          : { x: glue.chair.position.x, z: glue.chair.position.z };
+      left += !!glue.chair?.visible;
+      if (n > 150 && n !== 540 && before) shift = Math.max(shift, Math.hypot(chair.x - before.x, chair.z - before.z));
+      before = chair;
+      const a = im.instanceMatrix.array;
+      for (let i = rt.carrierStart; i < rt.carrierStart + rt.carrierCount; i++) {
+        if (im.userData.taken[i]) hidden = true;
+        else nearest = Math.min(nearest, Math.hypot(a[i * 16 + 12] - chair.x, a[i * 16 + 14] - chair.z));
+      }
+    }
+    return { nearest, hidden, left, own, shift };
+  };
+  for (const stopped of [false, true]) {
+    const all = Array.from({ length: 8 }, (_, i) => jumpOff(i / 8, stopped));
+    const nearest = Math.min(...all.map((r) => r.nearest));
+    const when = stopped ? "while the lift stands still" : "on the way";
+    ok(all.some((r) => r.hidden) && nearest >= NEAR_M, `the chair I jump off ${when} stays clear of the lift's own (${nearest.toFixed(2)} m)`);
+    ok(
+      all.every((r) => r.left === 700 && r.own === 0 && r.shift < 0.25),
+      `and carries on, with the friend who stayed in it and no second one (${Math.max(...all.map((r) => r.shift)).toFixed(2)} m a frame)`,
+    );
+  }
+  mine.riddenChairs = [];
+  for (let i = 0; i < 600; i++) {
+    mine.pick(EVERYTHING);
+    mine.update(1, ++clock);
+  }
+  ok(stood.rt.lag === 0, "and do once nobody rides");
+  ok(
+    [...mine.carriers.values()].every((m) => m.userData.taken.every((t) => t === 0)),
+    "with nobody on the lifts every chair is drawn",
+  );
 }
 
 console.log(bad ? `${bad} FAILED` : "ALL OK");

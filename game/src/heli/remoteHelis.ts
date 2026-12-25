@@ -105,6 +105,10 @@ export class RemoteHelis {
     for (const s of this.shown.values()) if (s.landed && Math.hypot(s.x - x, s.z - z) < r) out.push({ x: s.x, z: s.z });
   }
 
+  eachLanded(fn: (at: Pose) => void): void {
+    for (const s of this.shown.values()) if (s.landed && s.air <= AIR_GONE_M) fn(s);
+  }
+
   /** the pilot id of the nearest flown helicopter standing on its skids within `r` metres of x, z, or -1 */
   nearestLanded(x: number, z: number, r: number): number {
     let best = -1;

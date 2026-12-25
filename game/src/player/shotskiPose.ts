@@ -10,12 +10,17 @@ export interface SkiPoseState {
   out: number;
   off: number;
   seed: number;
+  /** seconds after the call that the head goes back; without it the drinker's own mark */
+  nod?: number;
 }
 
 function skiTip(phase: SkiPoseState["phase"], t: number): number {
   if (phase !== "count") return 0;
   return smoothstep(GO_T - 0.25, GO_T + 0.12, t) * (1 - smoothstep(SKI_TIP_END - 0.55, SKI_TIP_END, t));
 }
+
+/** When a drinker's head goes back, in seconds after the call. */
+export const headBack = (out: number, off: number): number => (out === 1 ? 0 : off);
 
 const SKI_LIFT = 0.38;
 const SKI_TILT = 1.05;
@@ -77,7 +82,7 @@ export function shotSkiPose(p: Pose, s: SkiPoseState, time: number, scale: numbe
   p.headPitch = 0.18 * grip;
   p.headYaw *= 0.3;
   if (s.phase === "count") {
-    const at = GO_T + (s.out === 1 ? 0 : s.off);
+    const at = GO_T + (s.nod ?? headBack(s.out, s.off));
     const head = smoothstep(at - 0.15, at + 0.15, s.t) * (1 - smoothstep(at + 0.75, at + 1.1, s.t));
     p.headPitch = p.headPitch * (1 - head) - 0.5 * head;
     p.crouch = Math.max(p.crouch, 0.02);
@@ -101,7 +106,7 @@ export function shotSkiPose(p: Pose, s: SkiPoseState, time: number, scale: numbe
 }
 
 /** How fast a drawn body follows the pose, per second: the hands may not trail the ski as it swings. */
-export const skiRate = (s: SkiPoseState): number => (s.phase === "count" ? 400 : 14);
+export const skiRate = (s: SkiPoseState): number => (s.phase === "count" ? 40 : 14);
 
 export const remoteSki = new Map<number, SkiPoseState>();
 

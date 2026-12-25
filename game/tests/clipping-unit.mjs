@@ -201,9 +201,7 @@ clear("a ponytail in a tuck", [0, 1, 2], (p, t) => M.skiPose(p, 0, 1, 0, -0.2, t
     const state = { phase: "count", t: 0, out: 1, off: 0, seed: 1 };
     M.shotSkiPose(p, state, 0, scale, look.bulk);
     for (let frame = 1; frame / 60 < M.GO_T + 1.3; frame++) {
-      const t = frame / 60;
-      // the own body is posed before the ski moves on
-      state.t = t - 1 / 60;
+      const t = (state.t = frame / 60);
       const wanted = M.shotSkiPose(M.newPose(), state, t, scale, look.bulk);
       for (const k of Object.keys(p)) if (typeof p[k] === "number") p[k] += (wanted[k] - p[k]) * (1 - Math.exp(-M.skiRate(state) / 60));
       if (frame % (t > M.GO_T - 0.3 ? 2 : 24)) continue;

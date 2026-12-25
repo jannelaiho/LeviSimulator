@@ -42,7 +42,7 @@ import type { InteriorSystem } from "../interiors";
 import type { Avatar } from "./avatar";
 import { available, PRIORITY, registerAction } from "./actions";
 import { inSpot, outdoorCounter, scratchSpot, SPOT_SLACK, spotDistance } from "../world/spots";
-import { remoteSki, newSkiPlace, shotSkiPose, SKI_SHORTEST, skiAt, skiRate, type SkiPoseState } from "./shotskiPose";
+import { headBack, remoteSki, newSkiPlace, shotSkiPose, SKI_SHORTEST, skiAt, skiRate, type SkiPoseState } from "./shotskiPose";
 import { SHOTSKI_QID, wireToYaw, yawToWire } from "../net/protocol";
 import type { ListenQuest } from "../net/questListeners";
 import { smoothstep, wrapAngle } from "../math.ts";
@@ -102,6 +102,9 @@ interface RemoteRun {
   prog: number;
   npc: number;
 }
+
+/** the press moves the moment the head goes back; the head follows at this rate per second */
+const NOD_EASE = 12;
 
 interface Walker {
   sx: number;
@@ -173,6 +176,7 @@ export class ShotSkiGlue {
   private batchIn: THREE.Scene | null = null;
   private pose = newPose();
   private local: SkiPoseState | null = null;
+  private nod = 0;
   private clock = 0;
   private bubblesWhere = "";
   onOpenSlots: ((x: number, z: number, interior: string | null, free: number) => void) | null = null;
@@ -192,6 +196,7 @@ export class ShotSkiGlue {
       const L = this.local;
       if (L && !this.o.getState().interior && (mode === "walk" || mode === "ski")) {
         const skis = t.skis;
+        L.t = this.o.getState().shotski?.run?.t ?? L.t;
         shotSkiPose(t, L, time, o.avatar.look.scale, o.avatar.look.bulk);
         t.skis = skis === 1 ? 1 : 0;
         return skiRate(L);
@@ -684,7 +689,13 @@ export class ShotSkiGlue {
     this.local = null;
     remoteSki.clear();
     const lv = run ? views[0] : null;
-    if (lv && run) this.local = { phase: run.phase, t: run.t, out: run.res[run.me] || (run.phase === "after" ? 3 : 0), off: run.off ?? 0.5, seed: 0.7 };
+    if (lv && run) {
+      const out = run.res[run.me] || (run.phase === "after" ? 3 : 0);
+      const off = run.off ?? 0.5;
+      const nod = headBack(out, off);
+      this.nod = run.phase === "count" ? this.nod + (nod - this.nod) * (1 - Math.exp(-NOD_EASE * dt)) : nod;
+      this.local = { phase: run.phase, t: run.t, out, off, seed: 0.7, nod: this.nod };
+    }
     for (const v of views)
       for (let i = 0; i < v.slots; i++)
         if (v.who[i] > 0) remoteSki.set(v.who[i], { phase: v.phase, t: v.t, out: v.res[i], off: v.offs[i], seed: i * 1.7 + 0.3 });

@@ -168,6 +168,8 @@ export interface SimState {
   sunSeen?: string;
   twig?: string;
   soup?: import("../peasoup/simTypes").SoupState;
+  /** venue ids stamped on the coffee card, oldest first */
+  coffeeCard?: string[];
   ice?: import("./iceTypes").IceState;
   dips?: number;
   greeted?: { day: number; lines: Record<string, string> };

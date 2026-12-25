@@ -60,7 +60,7 @@ export type Tonight = EveningAim & Pos & Pick<GuideEntry, "id" | "name" | "icon"
 /** One thing that can still be done tonight, or null by day: what the player never did first, and another one first each night. */
 export function pickTonight(entries: readonly GuideEntry[], c: GuideCtx, posOf: (e: GuideEntry) => Pos | null): Tonight | null {
   if (!atNight(c.hour)) return null;
-  const all = entries.filter((e) => e.evening);
+  const all = entries.filter((e) => e.evening && e.begun?.(c) !== false);
   const first = nightOf(c.s.time) % all.length || 0;
   const turned = [...all.slice(first), ...all.slice(0, first)];
   const did = (e: GuideEntry): boolean => !!e.done?.(c);

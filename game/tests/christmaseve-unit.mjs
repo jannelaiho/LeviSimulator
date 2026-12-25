@@ -7,7 +7,7 @@ const M = await bundleWorld(`
 export * from "./src/season/christmasEve.ts";
 export { seasonAt } from "./src/season/calendar.ts";
 export { seasonFrame } from "./src/season/index.ts";
-export { dayPlan } from "./src/events/schedule.ts";
+export { dayPlan, mmToClock } from "./src/events/schedule.ts";
 export * from "./src/lastParcels/rules.ts";
 export * from "./src/lastParcels/spots.ts";
 export { LastParcels } from "./src/lastParcels/lastParcels.feature.ts";
@@ -17,6 +17,8 @@ export * from "./src/season/market.ts";
 export { ENTRIES } from "./src/guide/catalogue.ts";
 export { EMPTY_WORLD, scriptFor } from "./src/radio/scripts.ts";
 export { bustle, occupancy } from "./src/interiors/life.ts";
+export { EventSystem } from "./src/events/index.ts";
+export { PerspectiveCamera } from "three";
 export { gigOn } from "../places/levi/content/interiors/band.ts";
 export { Vector3 } from "three";
 `);
@@ -238,6 +240,39 @@ tick({ ...out(from.x + 6), time: 901 });
 ok(stops(), "and closes when that has gone");
 tick({ ...out(from.x + 200), time: 901 });
 ok(!stops(), "a sled that has left stops nobody");
+
+const visit = { id: "9:santa:0", kind: "santa", x: 0, z: 0, start: 720, end: 810 };
+const sack = { id: "9:lastparcels:0", kind: "lastparcels", x: 0, z: 0, start: 840, end: 1440 };
+/** Game minute at which a visitor who stays beside a finished scene sees it start to leave. */
+const leavesAt = (scene, plan) => {
+  const held = { h: scene, t: 809.9, x: 0, z: 0, hold: 0, leave: 0, gone: new Set() };
+  const camera = new M.PerspectiveCamera();
+  const events = Object.assign(Object.create(M.EventSystem.prototype), {
+    camPos: new M.Vector3(0, 2, 8),
+    drawn: new Map(),
+    drawnPrev: new Map(),
+    linger: new Map([[scene.id, held]]),
+    rules: { around: () => plan },
+    actors: {},
+    props: { setGate() {} },
+    scene: () => true,
+    santaLeave() {},
+  });
+  const state = { interior: null, player: { x: 0, z: 8 } };
+  for (let now = 810; now < 1000; now += 0.5) {
+    events.windDown(state, now, camera, 1);
+    if (held.leave > 0) return now;
+  }
+  return Infinity;
+};
+const goes = leavesAt(visit, [visit, sack]);
+ok(
+  goes > 820 && goes <= sack.start - 10,
+  `Joulupukki waves goodbye to those who wait, and his sleigh leaves before he sits there with the sack (${M.mmToClock(goes)})`,
+);
+ok(leavesAt(visit, [visit]) >= 899, "on other days he stays for them as long as before");
+const foam = { ...visit, id: "9:foam:0", kind: "foam" };
+ok(leavesAt(foam, [foam, sack]) >= 899, "and so do other happenings on Christmas Eve");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

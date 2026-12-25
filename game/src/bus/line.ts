@@ -185,9 +185,9 @@ export class BusLine {
         fixed: true,
         box: this.box,
         heldBy: { x: 0, z: 0, for: 0 },
+        wayAt: (metres, out) => this.wayAt(coach, metres, out),
       };
-      o.npcs.traffic.props.push(prop);
-      this.coaches.push({
+      const coach: Coach = {
         prop,
         s: 0,
         v: 0,
@@ -209,7 +209,9 @@ export class BusLine {
         y: 0,
         z: 0,
         yaw: 0,
-      });
+      };
+      this.coaches.push(coach);
+      o.npcs.traffic.props.push(prop);
     }
     this.actions();
     remoteSeat.at = (id, s) => this.seatRemote(id, s);
@@ -325,6 +327,14 @@ export class BusLine {
   private at(s: number): void {
     const L = this.route!;
     pathAt(L.pts, L.cum, ((s % L.total) + L.total) % L.total, o4);
+  }
+
+  private wayAt(c: Coach, metres: number, out: { x: number; z: number; yaw: number }): void {
+    const p = this.planner?.pose(c.s + metres, c.detour);
+    if (!p) return;
+    out.x = p.x;
+    out.z = p.z;
+    out.yaw = yawOf(p.fx, p.fz);
   }
 
   private pose(c: Coach): void {

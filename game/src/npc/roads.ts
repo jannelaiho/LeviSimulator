@@ -22,6 +22,9 @@ export interface Cursor {
 export type Weigh = (kind: RoadKind, turnCos: number) => number;
 
 const CELL = 100;
+const ALONGSIDE_COS = 0.95;
+const ALONGSIDE_MIN_M = 3;
+const ALONGSIDE_MAX_M = 9;
 
 export function copyCursor(to: Cursor, from: Cursor): void {
   to.r = from.r;
@@ -39,6 +42,8 @@ export class RoadNet {
   readonly segZ: number[] = [];
   readonly segL: number[] = [];
   private grid = new Map<number, number[]>();
+  /** Metres to a road alongside each piece, as where a street has a road for each direction: NaN until looked up. */
+  private readonly gaps: Float32Array[] = [];
   private readonly shut = new Map<number, boolean>();
   private crossed = new Map<number, number[]>();
 
@@ -75,6 +80,7 @@ export class RoadNet {
         }
       });
       this.roads.push({ kind: rd.kind, width: rd.width, pts, n, node, len: lens });
+      this.gaps.push(new Float32Array(n - 1).fill(NaN));
       for (let i = 0; i < n - 1; i++) {
         const ax = pts[i * 2],
           az = pts[i * 2 + 1],
@@ -115,6 +121,39 @@ export class RoadNet {
       this.shut.set(k, s);
     }
     return s;
+  }
+
+  /** Metres to the road that runs alongside, Infinity where none does. */
+  beside(c: Cursor): number {
+    const i = c.dir === 1 ? c.i : c.i - 1,
+      gaps = this.gaps[c.r];
+    if (Number.isNaN(gaps[i])) gaps[i] = this.gapBeside(c.r, i);
+    return gaps[i];
+  }
+
+  private gapBeside(r: number, i: number): number {
+    const p = this.roads[r].pts,
+      long = this.roads[r].len[i] || 1;
+    const x = (p[i * 2] + p[i * 2 + 2]) / 2,
+      z = (p[i * 2 + 1] + p[i * 2 + 3]) / 2,
+      dx = (p[i * 2 + 2] - p[i * 2]) / long,
+      dz = (p[i * 2 + 3] - p[i * 2 + 1]) / long;
+    let gap = Infinity;
+    for (const cx of [x - ALONGSIDE_MAX_M, x + ALONGSIDE_MAX_M])
+      for (const cz of [z - ALONGSIDE_MAX_M, z + ALONGSIDE_MAX_M])
+        for (const s of this.crossed.get(this.cellKey(cx, cz)) ?? []) {
+          const i2 = this.segI[s] * 2,
+            q = this.roads[this.segR[s]].pts,
+            l2 = this.segL[s];
+          if (this.segR[s] === r) continue;
+          const ex = (q[i2 + 2] - q[i2]) / l2,
+            ez = (q[i2 + 3] - q[i2 + 1]) / l2;
+          if (Math.abs(dx * ex + dz * ez) < ALONGSIDE_COS) continue;
+          const along = (x - q[i2]) * ex + (z - q[i2 + 1]) * ez,
+            away = Math.abs((x - q[i2]) * ez - (z - q[i2 + 1]) * ex);
+          if (along > 0 && along < l2 && away > ALONGSIDE_MIN_M && away < ALONGSIDE_MAX_M) gap = Math.min(gap, away);
+        }
+    return gap;
   }
 
   shutPiece(s: number): boolean {

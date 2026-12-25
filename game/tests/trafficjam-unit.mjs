@@ -202,6 +202,7 @@ const DT = 1 / 20;
     [1168, "cars that block each other at the roundabout"],
     [320, "cars that block each other at a junction"],
     [424, "cars and the village bus"],
+    [592, "cars that all wait for each other at the roundabout"],
   ]) {
     const secs = longest(start);
     ok(secs < 60, `${what} get going again (${secs.toFixed(0)} s at most)`);

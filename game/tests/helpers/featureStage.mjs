@@ -4,7 +4,7 @@ import { installBeasts } from "./beasts.mjs";
 import { installBody } from "./body.mjs";
 import { installBrowserStubs, memStorage, noop } from "./browser.mjs";
 import { build } from "./build.mjs";
-import { anything, element } from "./featureCtx.mjs";
+import { anything, element, installPanelPage } from "./featureCtx.mjs";
 import { globs } from "./globs.mjs";
 import { ROOT, WORLD_DIR } from "./world.mjs";
 
@@ -76,18 +76,14 @@ const sourceFinder = (lines) => (error) => {
 /** A page whose clock and timers move only with `pass`. As in a browser, only an animation frame's callback gets the clock. The network never answers. */
 export function installPage() {
   installBrowserStubs({ storage: memStorage() });
+  installPanelPage();
   Object.assign(document, {
-    createElement: element,
-    createElementNS: (_ns, tag) => element(tag),
-    createTextNode: () => element("text"),
     getElementById: () => element("div"),
     querySelector: () => element("div"),
     querySelectorAll: () => [],
     createTreeWalker: () => ({ nextNode: () => null }),
     hasFocus: () => true,
     removeEventListener: noop,
-    body: element("body"),
-    head: element("head"),
     documentElement: element("html"),
   });
   const observer = class {

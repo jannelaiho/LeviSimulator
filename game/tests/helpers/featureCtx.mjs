@@ -18,7 +18,6 @@ export const anything = (own = {}) =>
     set: (_t, k, v) => ((own[k] = v), true),
   });
 
-/** An element or canvas that takes whatever a card or panel does to it and holds nothing. */
 export const element = (tag) =>
   anything({
     tagName: tag.toUpperCase(),

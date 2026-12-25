@@ -1,7 +1,7 @@
 // The cases of film.mjs and how one is written: `name@key=value&key=value`.
 export const CELL = { width: 220, height: 290 };
 const WIDE_CELL = { width: 440, height: 290 };
-const ASIDE_M = 6;
+const BEHIND_M = 6;
 
 const DEFAULTS = {
   /** Where the player stands: x,z or x,z,yaw. With several, parted by `;`, the first where nothing hides the person is used. */
@@ -69,10 +69,9 @@ function readPoint(key, text) {
   return numbers;
 }
 
-/** Where the player stands for a fixed camera that names no place: beside its line of sight, behind it, facing the same way. */
-function besideCamera([x, , z], [lx, , lz]) {
+function behindCamera([x, , z], [lx, , lz]) {
   const yaw = Math.atan2(x - lx, z - lz);
-  return [{ x: x + Math.sin(yaw) * ASIDE_M, z: z + Math.cos(yaw) * ASIDE_M, yaw }];
+  return [{ x: x + Math.sin(yaw) * BEHIND_M, z: z + Math.cos(yaw) * BEHIND_M, yaw }];
 }
 
 function readPlaces(text) {
@@ -120,7 +119,7 @@ export function readCase(spec) {
     who: ask.who,
     time: ask.time,
     do: ask.do,
-    places: fixed && given.at === undefined ? besideCamera(cam, look) : readPlaces(ask.at),
+    places: fixed && given.at === undefined ? behindCamera(cam, look) : readPlaces(ask.at),
     cam,
     look,
     fov: ask.fov ? number("fov", 1, 120) : fixed ? 45 : 20,

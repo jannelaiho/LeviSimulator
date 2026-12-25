@@ -62,6 +62,7 @@ async function readVillage() {
     const counts = await page.evaluate(() => {
       const world = window.__levi.world;
       world.buildDeferred();
+      window.__levi.streetlife?.buildAll();
       let scene = world.root;
       while (scene.parent) scene = scene.parent;
       const { placed, models, ownMeshes } = window.placements;

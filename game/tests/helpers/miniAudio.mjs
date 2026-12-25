@@ -198,12 +198,21 @@ class BufferSource extends Source {
   constructor(ctx) {
     super(ctx);
     this.buffer = null;
+    this.playbackRate = new Param(ctx, 1);
     this.loop = false;
+    this.loopStart = this.loopEnd = 0;
   }
   process() {
     const d = this.buffer.getChannelData(0);
     const first = Math.ceil(this.from * this.ctx.sampleRate) - Math.round(this.offset * this.ctx.sampleRate);
-    return this.each((i) => (this.loop ? d[(i - first) % d.length] : (d[i - first] ?? 0)));
+    const speed = (this.playbackRate.first * this.buffer.sampleRate) / this.ctx.sampleRate;
+    const loopFrom = Math.round(this.loopStart * this.buffer.sampleRate);
+    const loopTo = Math.round(this.loopEnd * this.buffer.sampleRate) || d.length;
+    return this.each((i) => {
+      let at = Math.floor((i - first) * speed);
+      if (this.loop && at >= loopTo) at = loopFrom + ((at - loopFrom) % (loopTo - loopFrom));
+      return d[at] ?? 0;
+    });
   }
 }
 
@@ -230,7 +239,7 @@ export class MiniContext {
   }
   createBuffer(_channels, length, sampleRate) {
     const data = new Float32Array(length);
-    return { length, sampleRate, duration: length / sampleRate, getChannelData: () => data };
+    return { length, sampleRate, duration: length / sampleRate, getChannelData: () => data, copyToChannel: (from) => data.set(from) };
   }
   render() {
     return this.destination.render();

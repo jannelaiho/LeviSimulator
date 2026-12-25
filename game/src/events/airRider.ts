@@ -117,7 +117,7 @@ export class AirRider {
     return out;
   }
 
-  /** To the side without spectators; there they face the piste, as whoever leaves turns round first. */
+  /** Out of the next one's way. There they face the piste, as whoever leaves turns round first. */
   private stepAside(t: number, out: AirPlace): void {
     const [, , ex, ez] = this.end;
     const gone = Math.max(0, t - CHEER_S);

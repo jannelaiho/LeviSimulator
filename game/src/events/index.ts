@@ -70,6 +70,7 @@ import {
   type Happening,
 } from "./schedule";
 import { SLALOM_EVERY, SLALOM_OUT, slalomLine, SlalomRacer, type SlalomPlace } from "./slalomRacer";
+import { turnAt, type Turn } from "./turns";
 import { kindDef } from "./kinds/registry";
 import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
 import { registerAction, PRIORITY } from "../player/actions";
@@ -1253,6 +1254,7 @@ export class EventSystem {
     }
   }
 
+  private readonly turn: Turn = { n: 0, t: 0 };
   private slalomTimes: { id: string; field: { t: number }[] } | null = null;
   private readonly racerPlace: SlalomPlace = { x: 0, z: 0, yaw: 0, speed: 0, act: "ski" };
   private slalom(h: Happening, now: number, live: boolean): void {
@@ -1276,12 +1278,11 @@ export class EventSystem {
     if (!live) return;
     if (this.slalomTimes?.id !== h.id) this.slalomTimes = { id: h.id, field: slalomField(h, sl.path.total) };
     const { field } = this.slalomTimes;
-    const t = (now - h.start) / TIME_SCALE;
-    const last = Math.floor(t / SLALOM_EVERY);
+    const { n, t } = turnAt(now, h.start, SLALOM_EVERY, this.turn);
     const at = this.racerPlace;
-    for (let k = Math.max(0, last - SLALOM_OUT + 1); k <= last; k++) {
-      if (!this.slalomRacer.at(k, t - k * SLALOM_EVERY, field[k % field.length].t, at)) continue;
-      const a = this.actors.get(`${h.id}:racer${k % field.length}`, "ski", "skier", (l) => (l.hatType = 1));
+    for (let k = Math.max(0, n - SLALOM_OUT + 1); k <= n && k < field.length; k++) {
+      if (!this.slalomRacer.at(k, t + (n - k) * SLALOM_EVERY, field[k].t, at)) continue;
+      const a = this.actors.get(`${h.id}:racer${k}`, "ski", "skier", (l) => (l.hatType = 1));
       const y = this.y(at.x, at.z);
       if (at.act === "ski") bendyPoles.pass(a.x, a.z, at.x, at.z, y, SKIER_M, this.dt);
       this.actors.set(a, at.x, y, at.z, at.yaw, at.act, at.speed);
@@ -1669,9 +1670,7 @@ export class EventSystem {
     this.spectators(`${h.id}:fans`, 14, ax - dz * 13, az + dx * 13, 6, 25, now - h.start, "cheer", [ax, az], "ski", "skier");
     if (!live) return;
     const field = bigairField(h);
-    const since = (now - h.start) / TIME_SCALE;
-    const n = Math.floor(since / AIR_EVERY);
-    const t = since % AIR_EVERY;
+    const { n, t } = turnAt(now, h.start, AIR_EVERY, this.turn);
     const rider = field[((n % field.length) + field.length) % field.length];
     const a = this.actors.get(`${h.id}:rider${n % 5}`, "ski", "skier", (l) => (l.hatType = 1));
     const way = (this.airRider ??= new AirRider(K, (x, z) => this.y(x, z)));

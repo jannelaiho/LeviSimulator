@@ -9,6 +9,7 @@ const out = await build({
     contents: `
       import "./src/render/flagSim.ts";
       export { AIR_EVERY, AIR_LIP_T, AirRider } from "./src/events/airRider.ts";
+      export { turnAt } from "./src/events/turns.ts";
       export { bannerHalf } from "./src/events/banner.ts";
       export { airStand } from "./src/events/bannerStand.ts";
     `,
@@ -39,7 +40,14 @@ const down = M.AIR_LIP_T + rider.flight;
 const RIDE = M.AIR_EVERY;
 const STEP = 1 / 120;
 const TOP_SPEED = 14;
-const ride = (spin) => Array.from({ length: RIDE / STEP }, (_, i) => ({ t: i * STEP, ...rider.at(i * STEP, spin, {}) }));
+/** Game minutes that the shared clock moves on in a real second. */
+const CLOCK_RATE = 0.5;
+const START = 930;
+const ride = (spin) =>
+  Array.from({ length: RIDE / STEP }, (_, i) => {
+    const t = i * STEP;
+    return { t, ...rider.at(M.turnAt(START + t * CLOCK_RATE, START, M.AIR_EVERY, {}).t, spin, {}) };
+  });
 const turn = (a, b) => Math.abs(Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)));
 const pairs = (all) => all.slice(1).map((b, i) => [all[i], b]);
 const most = (all, of) => Math.max(...pairs(all).map(([a, b]) => of(a, b)));
@@ -84,5 +92,8 @@ const { x, z, dx, dz } = M.airStand(kicker);
 const passing = pairs(straight).find(([, b]) => (b.x - x) * dx + (b.z - z) * dz >= 0)[1];
 const spare = M.bannerHalf("air") - 0.57 - Math.abs((passing.z - z) * dx - (passing.x - x) * dz);
 ok(spare > 0.3 && passing.t >= down, `riders have landed when they pass between the banner's posts (${spare.toFixed(2)} m to spare)`);
+
+const CONTEST_MIN = 90;
+ok(M.turnAt(START + CONTEST_MIN - 0.01, START, M.AIR_EVERY, {}).n === 4, "all five riders have their turn in the contest, and nobody a second one");
 
 process.exit(bad ? 1 : 0);

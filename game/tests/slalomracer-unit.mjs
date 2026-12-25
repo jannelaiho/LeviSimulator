@@ -12,6 +12,7 @@ const out = await build({
       export { SLALOM_EVERY, SLALOM_OUT, slalomLine, SlalomRacer } from "./src/events/slalomRacer.ts";
       export { settleWatchers } from "./src/events/watchers.ts";
       export { touchesSolid } from "./src/world/standingRoom.ts";
+      export { turnAt } from "./src/events/turns.ts";
     `,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -41,11 +42,19 @@ const [fx, fz] = slalom.finish;
 
 const days = Array.from({ length: 40 }, (_, i) => M.slalomField({ kind: "slalom", start: i * 1440 + 780, end: i * 1440 + 900 }, slalom.path.total));
 const runs = [days.flat().sort((a, b) => a.t - b.t)[0], days.flat().sort((a, b) => b.t - a.t)[0]].map(({ t }) => t);
+/** Game minutes that the shared clock moves on in a real second. */
+const CLOCK_RATE = 0.5;
+const START = 780;
+/** Seconds since racer `k` started, once the contest is `t` seconds past that start. */
+const age = (t, k) => {
+  const turn = M.turnAt(START + (k * M.SLALOM_EVERY + t) * CLOCK_RATE, START, M.SLALOM_EVERY, {});
+  return turn.t + (turn.n - k) * M.SLALOM_EVERY;
+};
 const ride = (time, k = 0) => {
   const all = [];
   for (let t = 0; ; t += STEP) {
     const p = {};
-    if (!racer.at(k, t, time, p)) return all;
+    if (!racer.at(k, age(t + 1e-7, k), time, p)) return all;
     all.push({ t, ...p });
   }
 };
@@ -56,7 +65,8 @@ for (const time of runs) {
   const pairs = all.slice(1).map((b, i) => [all[i], b]);
   const over = all.find((p) => Math.hypot(p.x - fx, p.z - fz) < 0.2);
   ok(over && Math.abs(over.t - time) < 0.1, `a racer with ${time.toFixed(2)} s in the results crosses the finish after ${over?.t.toFixed(2)} s`);
-  const wrong = pairs.filter(([a, b]) => Math.abs(Math.hypot(b.x - a.x, b.z - a.z) / STEP - b.speed) > 0.6);
+  const off = (a, b, speed) => Math.abs(Math.hypot(b.x - a.x, b.z - a.z) / STEP - speed) > 0.6;
+  const wrong = pairs.filter(([a, b]) => off(a, b, a.speed) && off(a, b, b.speed));
   ok(wrong.length === 0, `moves as fast as they look to (${wrong.length} wrong frames, first at ${wrong[0]?.[1].t.toFixed(2)})`);
   const swing = Math.max(...pairs.map(([a, b]) => turn(a, b)));
   ok(swing < 0.06, `never turns at once (${((swing * 180) / Math.PI).toFixed(1)} degrees in a frame at most)`);

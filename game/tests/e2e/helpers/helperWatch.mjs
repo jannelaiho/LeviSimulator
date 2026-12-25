@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
+import { createRequire, registerHooks } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,6 +14,7 @@ const read = (file) => {
 // the run holds these itself, so a second copy loaded for a step would not share their state
 const SHARED = ["./", "../lib.mjs", "../../../src/"].map((p) => path.resolve(import.meta.dirname, p));
 const shared = (file) => SHARED.some((root) => file === root || file.startsWith(`${root}${path.sep}`));
+const { cache } = createRequire(import.meta.url);
 const changedIn = (files) => [...files].filter(([file, text]) => read(file) !== text).map(([file]) => file);
 
 /**
@@ -42,6 +43,8 @@ export function helperWatch() {
       // all of them: one that did not change may import one that did
       if (changedIn(own).length) {
         version += 1;
+        // CommonJS is cached by file name, which the version is not part of
+        for (const file of own.keys()) delete cache[file];
         own.clear();
       }
     },

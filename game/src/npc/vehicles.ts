@@ -24,7 +24,8 @@ import {
 import { newMotion, stepMotion, type BodyMotion } from "../drive/bodyMotion";
 import { vehicleAir } from "../fx/vehicleAir";
 import { LAMP_ID, lampStateMaterial } from "../drive/lampState";
-import type { World } from "../types";
+import type { BuildingData, World } from "../types";
+import { pointInPolygon } from "../world/util";
 import { carRidePose, sledRidePose, SLED_ANCHOR } from "../player/ridePose";
 import { boxPush } from "./boxPush";
 import type { CarFoot, CarSpot } from "./steerClear";
@@ -37,10 +38,10 @@ import {
   CORNER_BRAKE,
   Fleet,
   hourTraffic,
-  junctionWeight,
   nextCorner,
   LOOK_STEP_M,
   PULL_AWAY,
+  waysFor,
   type Corner,
   type FleetEnv,
   type Near,
@@ -50,6 +51,10 @@ import { trafficCrowdAt, trafficSpeedAt, wxCrowd } from "../weather/runtime";
 import { wx } from "../weather/state";
 import { TIME_SCALE } from "../sim/state";
 import { dist2 } from "../sim/dist";
+import { pushOutline, type Solid } from "../sim/vehicleOutline";
+import { bodyFills, obbContact, type Body as CarBody } from "../sim/carPhysics";
+import { inTree } from "../world/trunks";
+import { groomLine, type GroomLine } from "./groomLine";
 import { artMaterial } from "../art/hooks";
 
 type VType = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -57,6 +62,8 @@ const CAP = [34, 8, 4, 10, 2, 6, 2];
 const MAX_VEHICLES = 36;
 const DRAWN_CAP = [34, 8, 1, 10, 1, 6, 2];
 const MAX_GROOMERS = 5;
+const GROOM_NOSE_M = 4;
+const GROOM_HALF_M = 2.4;
 /** seed of the shared traffic fleet: the same on every client */
 const FLEET_SEED = 0x7eaf1c;
 const SPAWN_R = 500;
@@ -297,6 +304,10 @@ interface Vehicle extends Body, NpcTrafficCar {
   cornerM?: number;
   cornerV?: number;
   lookT?: number;
+  /** Metres to the right of its lane, to get past something that stands in it, and when to look again. */
+  aside?: number;
+  asideTo?: number;
+  clearT?: number;
   own?: Cursor;
   /** Decides where it turns while it has no slot in the shared fleet. */
   turns?: Rng;
@@ -367,6 +378,21 @@ function besideOrAhead(ox: number, oz: number, half: number, x: number, z: numbe
   return right > 0.3 && right < 3.6 && along > -half - 0.6 && along < half + 3.5;
 }
 const SLED_YAW = 2.2;
+const CLEAR_EVERY_S = 0.25;
+const CLEAR_AT_M = [0, 3, 6, 10];
+const ASIDE_M = 1.8;
+const ASIDE_STEP_M = 0.3;
+const TRACK_ASIDE_M = 4;
+const ASIDE_MS = 2;
+const PROBE = { x: 0, z: 0, yaw: 0 };
+const CAR_BOX: CarBody = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
+const COACH_BOX: CarBody = { ...CAR_BOX };
+let SOLID_WORLD: World;
+const inSolid = (pos: { x: number; y: number; z: number }, r: number): boolean => SOLID_WORLD.collide(pos as THREE.Vector3, r);
+const offRoad: Solid = (pos, r) => {
+  const tree = inTree(pos, r);
+  return inSolid(pos, r) || tree;
+};
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
 const E = new THREE.Euler();
@@ -428,6 +454,21 @@ function sideReach(
   if (out <= 0 || out - foot[0] - pass >= side) return 0;
   const clears = out + foot[0] + BODY_M <= room;
   return clears || side >= out ? Math.min(out + foot[0] + pass, room) : 0;
+}
+
+const CROSSING_STEP_M = 0.5;
+/** Whether a piece of road runs through a house. It asks the map alone, which is the same for every player. */
+function houseCrossings(houses: readonly BuildingData[]): (ax: number, az: number, bx: number, bz: number) => boolean {
+  const boxes = houses.map(({ points }) => new THREE.Box2().setFromPoints(points.map(([x, z]) => new THREE.Vector2(x, z))));
+  return (ax, az, bx, bz) => {
+    const n = Math.ceil(dist2(bx - ax, bz - az) / CROSSING_STEP_M);
+    for (let h = 0; h < boxes.length; h++) {
+      const { min, max } = boxes[h];
+      if (Math.max(ax, bx) < min.x || Math.min(ax, bx) > max.x || Math.max(az, bz) < min.y || Math.min(az, bz) > max.y) continue;
+      for (let i = 0; i <= n; i++) if (pointInPolygon(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, houses[h].points)) return true;
+    }
+    return false;
+  };
 }
 
 export type RoadShut = (x: number, z: number, yaw: number) => boolean;
@@ -548,8 +589,9 @@ export class Vehicles {
   ) {
     this.rng = new Rng(seed);
     this.group.name = "vehicles";
-    this.net = new RoadNet(world.features.roads, ["main", "street"]);
-    this.snowNet = new RoadNet(world.features.roads, ["track"]);
+    const throughHouse = houseCrossings(world.features.buildings ?? []);
+    this.net = new RoadNet(world.features.roads, ["main", "street"], throughHouse);
+    this.snowNet = new RoadNet(world.features.roads, ["track"], throughHouse);
     const geos = vehicleGeos();
     this.lampMat = lampStateMaterial(VMAT.light);
     const mats = [paintMaterial(0xffffff, true), VMAT_ROWS.matte, this.lampMat, VMAT_ROWS.glass];
@@ -730,10 +772,27 @@ export class Vehicles {
     return this.groomers.filter((g) => g.active).length;
   }
 
+  private readonly groomLines = new Map<number, GroomLine>();
+  private groomLineOf(run: number): GroomLine {
+    let line = this.groomLines.get(run);
+    if (!line) {
+      SOLID_WORLD = this.world;
+      this.groomLines.set(run, (line = groomLine(this.runs[run], Math.cos(run) * 4, offRoad)));
+    }
+    return line;
+  }
+
+  /** Of two piste machines that have each other ahead, one goes first. */
+  private goesFirst(g: Vehicle, o: Vehicle): boolean {
+    const metAhead = (g.x - o.x) * -Math.sin(o.yaw) + (g.z - o.z) * -Math.cos(o.yaw) > 0;
+    return metAhead && this.groomers.indexOf(g) < this.groomers.indexOf(o);
+  }
+
   private updateGroomers(c: Ctx): void {
     const h = ((c.hour % 24) + 24) % 24;
     const on = (h >= 17 || h < 8 || wx.kind === "powder") && this.runs.length > 0;
     const target = on ? Math.round(MAX_GROOMERS * c.budget) : 0;
+    const standing = c.obstacles.length;
     let n = 0;
     for (const g of this.groomers) if (g.active) n++;
     const dt = c.dt;
@@ -744,12 +803,14 @@ export class Vehicles {
           const ri = this.rng.int(this.runs.length);
           const run = this.runs[ri];
           if (dist2(run.cx - c.px, run.cz - c.pz) > 700 + run.rad) continue;
-          const gs = (run.n - 1) * 4 * this.rng.range(0.3, 1);
+          const line = this.groomLineOf(ri);
+          if (line.to - line.from < 40) continue;
+          const gs = line.from + (line.to - line.from) * this.rng.range(0.3, 1);
           const gf = clamp(gs / 4, 0, run.n - 1.001),
             gi = Math.floor(gf),
             gt = gf - gi,
-            rp = run.pts;
-          const sx = rp[gi * 2] + (rp[gi * 2 + 2] - rp[gi * 2]) * gt + Math.cos(ri) * 4,
+            rp = line.pts;
+          const sx = rp[gi * 2] + (rp[gi * 2 + 2] - rp[gi * 2]) * gt,
             sz = rp[gi * 2 + 1] + (rp[gi * 2 + 3] - rp[gi * 2 + 1]) * gt;
           if (!c.fill && !spawnHidden(c, sx, this.world.heightAt(sx, sz), sz, 900, 150, 4)) continue;
           g.run = ri;
@@ -757,7 +818,8 @@ export class Vehicles {
           g.type = 5;
           g.color = new THREE.Color(this.rng.chance(0.7) ? "#c8141e" : "#f0f0f0");
           g.active = true;
-          g.v = this.rng.range(2, 3.2);
+          g.vmax = g.v = this.rng.range(2, 3.2);
+          g.yaw = Math.atan2(rp[gi * 2 + 2] - rp[gi * 2], rp[gi * 2 + 3] - rp[gi * 2 + 1]);
           g.role = null;
           g.r = 3;
           g.x = sx;
@@ -769,8 +831,16 @@ export class Vehicles {
         continue;
       }
       const run = this.runs[g.run];
-      g.s -= g.v * dt;
-      const gone = g.s <= 0 || n > target;
+      const line = this.groomLineOf(g.run);
+      const wayX = -Math.sin(g.yaw),
+        wayZ = -Math.cos(g.yaw);
+      let free = freeOnLine(c.obstacles, standing, g.x, g.z, wayX, wayZ, GROOM_NOSE_M, GROOM_HALF_M, 40);
+      free = freeOnLine(this.fixed, this.fixed.length, g.x, g.z, wayX, wayZ, GROOM_NOSE_M, GROOM_HALF_M, free);
+      for (const o of this.groomers)
+        if (o !== g && o.active && !this.goesFirst(g, o)) free = freeAt(o.x, o.z, g.x, g.z, wayX, wayZ, GROOM_NOSE_M * 2, GROOM_HALF_M * 2, free);
+      g.v += clamp(clamp(free - 2, 0, g.vmax) - g.v, -4 * dt, dt);
+      g.s = Math.max(line.from, g.s - g.v * dt);
+      const gone = g.s <= line.from || n > target;
       if ((gone && (c.fill || unseen(c, g.x, g.y, g.z, 900))) || dist2(run.cx - c.px, run.cz - c.pz) > 800 + run.rad) {
         g.active = false;
         n--;
@@ -780,11 +850,11 @@ export class Vehicles {
       f = clamp(f, 0, run.n - 1.001);
       const i = Math.floor(f),
         t = f - i;
-      const p = run.pts;
+      const p = line.pts;
       const x = p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * t,
         z = p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * t;
       const yaw = Math.atan2(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]);
-      g.x = x + Math.cos(g.run) * 4;
+      g.x = x;
       g.z = z;
       g.yaw += angDiff(g.yaw, yaw) * Math.min(1, dt * 1.5);
       const fx = -Math.sin(g.yaw),
@@ -837,8 +907,8 @@ export class Vehicles {
     return v.type === 3 ? 0.8 : Math.max(1.4, road.width / 4, footOf(v)[0] + 0.5);
   }
 
-  footprint(v: Vehicle): [number, number, number] {
-    return footOf(v);
+  footprint(c: NpcTrafficCar): [number, number, number] {
+    return c.box ?? footOf(c as Vehicle);
   }
   /** The shape of a body that is a vehicle in traffic or a groomer, null for anything else. */
   carFoot(b: Body): [number, number, number] | null {
@@ -850,9 +920,8 @@ export class Vehicles {
 
   pushOut(p: { x: number; z: number; vx?: number; vz?: number }, r = 0.4): boolean {
     let pushed = false;
-    for (const v of this.list) {
-      if (v.active && v.type === 3 && boxPush(p, v.x, v.z, v.yaw, footOf(v), r, 0, 4)) pushed = true;
-    }
+    for (const v of this.list) if (v.active && boxPush(p, v.x, v.z, v.yaw, footOf(v), r, v.type === 3 ? 0 : v.v)) pushed = true;
+    for (const v of this.groomers) if (v.active && boxPush(p, v.x, v.z, v.yaw, footOf(v), r, v.v)) pushed = true;
     for (const q of this.props) if (q.active && boxPush(p, q.x, q.z, q.yaw, q.box, r, q.v)) pushed = true;
     return pushed;
   }
@@ -894,7 +963,7 @@ export class Vehicles {
     copyCursor(scout, v.cur);
     scoutRng.copy(this.turnsOf(v));
     for (let d = HERD_STEP_M; d - half < free && d <= HERD_LOOK_M; d += HERD_STEP_M) {
-      net.advance(scout, HERD_STEP_M, scoutRng, junctionWeight);
+      net.advance(scout, HERD_STEP_M, scoutRng, waysFor(v.type));
       net.sample(scout, tmp);
       const lane = this.lane(v, scout.r);
       // a car cuts its corners
@@ -908,9 +977,9 @@ export class Vehicles {
     return v.slot! >= 0 && this.fleet ? this.fleet.slots[v.slot!].rng : (v.turns ?? this.rng);
   }
 
-  private clearAt(x: number, z: number, r: number): boolean {
+  private clearAt(x: number, z: number, r: number, but?: Vehicle): boolean {
     if (this.herdWithin(x, z, r + 6)) return false;
-    for (const o of this.list) if (o.active && dist2(o.x - x, o.z - z) < r + footOf(o)[1] + 3) return false;
+    for (const o of this.list) if (o !== but && o.active && dist2(o.x - x, o.z - z) < r + footOf(o)[1] + 3) return false;
     if (this.police && dist2(this.police.x - x, this.police.z - z) < r + 6) return false;
     for (const o of this.solids) if (dist2(o.x - x, o.z - z) < r + 6) return false;
     for (const o of this.props) if (o.active && dist2(o.x - x, o.z - z) < r + o.box[1] + 3) return false;
@@ -1112,9 +1181,11 @@ export class Vehicles {
     } else v.stopT = 0;
     v.honkT -= dt;
     if (v.slot! >= 0 && this.fleet) this.fleet.move(this.fleet.slots[v.slot!], v.v * dt);
-    else net.advance(v.cur, v.v * dt, this.turnsOf(v), junctionWeight);
+    else net.advance(v.cur, v.v * dt, this.turnsOf(v), waysFor(v.type));
     net.sample(v.cur, tmp);
-    const lane = this.lane(v);
+    this.keepClear(v, net, dt);
+    net.sampleShort(v.cur, footOf(v)[1] + (v.type === 3 ? 1.5 : 0), tmp);
+    const lane = this.lane(v) + (v.aside ?? 0);
     const tx = tmp[0] - tmp[3] * lane,
       tz = tmp[1] + tmp[2] * lane;
     const k = 1 - Math.exp(-(v.type === 3 ? 3.5 : 6) * dt);
@@ -1131,7 +1202,7 @@ export class Vehicles {
     v.x += mx;
     v.z += mz;
     if (dist2(mx, mz) > 0.001) {
-      const dy = angDiff(v.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 5);
+      const dy = angDiff(v.yaw, this.noseAt(v, net) ?? Math.atan2(-mx, -mz)) * Math.min(1, dt * 5);
       v.yaw += v.type === 3 ? clamp(dy, -SLED_YAW * dt, SLED_YAW * dt) : dy;
     }
     const fy = this.world.heightAt(v.x + fx * half, v.z + fz * half);
@@ -1140,6 +1211,64 @@ export class Vehicles {
     v.pitch = Math.atan2(fy - by, half * 2);
     this.lookAhead(v, net, dt);
     c.bodies.push(v);
+  }
+
+  /** Where the road goes `m` metres on, in `scout` and `tmp`. */
+  private scoutTo(v: Vehicle, net: RoadNet, m: number): void {
+    copyCursor(scout, v.cur);
+    scoutRng.copy(this.turnsOf(v));
+    net.advance(scout, m, scoutRng, waysFor(v.type));
+    net.sample(scout, tmp);
+  }
+
+  /** Which way a long vehicle points to keep its nose on the road round a corner; null for a short one, which follows its middle. */
+  private noseAt(v: Vehicle, net: RoadNet): number | null {
+    const nose = footOf(v)[1];
+    if (nose < LONG_NOSE_M) return null;
+    this.scoutTo(v, net, nose);
+    const lane = this.lane(v, scout.r) + (v.aside ?? 0);
+    const dx = tmp[0] - tmp[3] * lane - v.x,
+      dz = tmp[1] + tmp[2] * lane - v.z;
+    return dist2(dx, dz) > nose * 0.6 ? Math.atan2(-dx, -dz) : null;
+  }
+
+  /** Steers past a wall, a post or a badly parked car that reaches into its lane. */
+  private keepClear(v: Vehicle, net: RoadNet, dt: number): void {
+    v.clearT = (v.clearT ?? 0) - dt;
+    if (v.clearT <= 0) {
+      v.clearT = CLEAR_EVERY_S;
+      SOLID_WORLD = this.world;
+      const most = v.type === 3 ? TRACK_ASIDE_M : ASIDE_M;
+      let best = 0,
+        bestM = this.clearFor(v, net, 0);
+      for (let by = ASIDE_STEP_M; bestM < CLEAR_AT_M.length && by <= most; by += ASIDE_STEP_M)
+        for (const side of [-by, by]) {
+          const m = this.clearFor(v, net, side);
+          if (m > bestM) (bestM = m), (best = side);
+        }
+      v.asideTo = best;
+    }
+    v.aside = (v.aside ?? 0) + clamp((v.asideTo ?? 0) - (v.aside ?? 0), -ASIDE_MS * dt, ASIDE_MS * dt);
+  }
+
+  /** How many of the places ahead it fits in, nearest first, `aside` metres to the right of its lane. */
+  private clearFor(v: Vehicle, net: RoadNet, aside: number): number {
+    const foot = footOf(v);
+    const long = foot[1] > LONG_NOSE_M;
+    for (let i = 0; i < CLEAR_AT_M.length; i++) {
+      this.scoutTo(v, net, CLEAR_AT_M[i]);
+      let lane = this.lane(v, scout.r) + aside;
+      PROBE.x = tmp[0] - tmp[3] * lane;
+      PROBE.z = tmp[1] + tmp[2] * lane;
+      PROBE.yaw = Math.atan2(-tmp[2], -tmp[3]);
+      if (long) {
+        this.scoutTo(v, net, CLEAR_AT_M[i] + foot[1]);
+        lane = this.lane(v, scout.r) + aside;
+        PROBE.yaw = Math.atan2(PROBE.x - tmp[0] + tmp[3] * lane, PROBE.z - tmp[1] - tmp[2] * lane);
+      }
+      if (pushOutline(PROBE, foot, v.type === 3 ? offRoad : inSolid)) return i;
+    }
+    return CLEAR_AT_M.length;
   }
 
   /** Slows down for the next corner, and blinks when it leaves its road there, until it has come round. */
@@ -1154,7 +1283,7 @@ export class Vehicles {
     v.cornerV = undefined;
     copyCursor(scout, v.cur);
     scoutRng.copy(this.turnsOf(v));
-    if (!nextCorner(net, scout, scoutRng, LOOK_FAR_M, corner)) return;
+    if (!nextCorner(net, scout, scoutRng, LOOK_FAR_M, corner, waysFor(v.type))) return;
     // a look finds the corner to within one step only: counting down from the first find brakes evenly
     v.cornerM = expected !== null && Math.abs(corner.m - expected) <= LOOK_STEP_M ? expected : corner.m;
     v.cornerV = corner.v;
@@ -1177,7 +1306,7 @@ export class Vehicles {
       }
       const d = dist2(v.x - c.px, v.z - c.pz);
       if (v.slot! >= 0) {
-        if (d > DESPAWN_R || (d > SPAWN_R && unseen(c, v.x, v.y, v.z, 600))) {
+        if (d > DESPAWN_R || ((d > SPAWN_R || this.inCoach(v)) && unseen(c, v.x, v.y, v.z, 600))) {
           f.slots[v.slot!].held = false;
           this.detach(v);
           v.active = false;
@@ -1199,7 +1328,7 @@ export class Vehicles {
       if (v.slot! >= 0) {
         const sl = f.slots[v.slot!];
         const late = f.due(sl, t) - sl.s;
-        if (late > 12 && !this.herdWithin(v.x, v.z, 300) && unseen(c, v.x, v.y, v.z, 600) && !this.landsAtHerd(sl, late)) {
+        if (late > 12 && !this.herdWithin(v.x, v.z, 300) && unseen(c, v.x, v.y, v.z, 600) && !this.landsAtHerd(sl, late) && this.landsClear(v, sl, late)) {
           f.move(sl, late);
           this.putOn(v, sl);
         }
@@ -1233,6 +1362,22 @@ export class Vehicles {
           break;
         }
     }
+  }
+
+  private landsClear(v: Vehicle, sl: Slot, late: number): boolean {
+    this.fleet!.landing(sl, late, tmp);
+    return this.clearAt(tmp[0], tmp[1], footOf(v)[1], v);
+  }
+
+  /** A ski bus put on its timetable's place can land on a car. */
+  private inCoach(v: Vehicle): boolean {
+    for (const q of this.props) {
+      if (!q.active || Math.abs(q.x - v.x) > 12 || Math.abs(q.z - v.z) > 12) continue;
+      CAR_BOX.yaw = v.yaw;
+      COACH_BOX.yaw = q.yaw;
+      if (obbContact(bodyFills(CAR_BOX, v.x, v.z, footOf(v)), bodyFills(COACH_BOX, q.x, q.z, q.box))) return true;
+    }
+    return false;
   }
 
   private landsAtHerd(sl: Slot, late: number): boolean {
@@ -1312,6 +1457,7 @@ export class Vehicles {
     v.blink = 0;
     v.lookT = 0;
     v.cornerV = undefined;
+    v.aside = v.asideTo = v.clearT = 0;
   }
 
   /** Moves the body on its springs and turns the wheels; answers where the body is drawn. `at` is where the vehicle stands. */

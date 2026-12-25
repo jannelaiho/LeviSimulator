@@ -1,5 +1,6 @@
 import { aboveVehicle } from "./climb";
 import { driveOf, isMoving, newDriveState, pushOffVehicle, VEHICLE_PAD_M, VEHICLE_SPECS } from "./vehicleBase";
+import { outlineOf, pushOutline } from "./vehicleOutline";
 export { driveOf, newDriveState, VEHICLE_SPECS };
 export type { VehicleSpec } from "./vehicleBase";
 import { wx } from "../weather/state";
@@ -8,10 +9,11 @@ import { bankAt, vehicleBankDrag } from "./snowBank";
 import { crash } from "./crashState";
 import type { DriveCommand, DriveState, PoliceState, TaxiState, VehicleKind, VehicleState } from "./driveTypes";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
+import type { Outline, Pushed, Standing } from "./vehicleOutline";
 import { POLICE_HEAT } from "./brawlState";
 import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, intelOf, policeSee, pursuitActive, seen, wantedOf, wantedStars } from "./wanted";
 import { CONE_VAN, SEARCH_R, VIEW_BASE, canSeeFrom, roadCheckRate, searchPoints } from "./policeIntel";
-import { MASS, obbContact, resolve, type Body } from "./carPhysics";
+import { bodyFills, bodyStands, MASS, obbContact, resolve, type Body } from "./carPhysics";
 import { vehicleHooks } from "./vehicleHooks";
 import { towAccelScale, towLoad, towSpeedScale } from "./towLoad";
 import { blockLedge } from "./ledge";
@@ -973,47 +975,44 @@ const CRASH_LINES = [
   "That's going to buff out. (It is not going to buff out.)",
 ];
 
-export function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
-  const sp = VEHICLE_SPECS[v.kind];
+let SOLID_W: SimWorld | null = null;
+const inWall = (pos: Vec3, r: number): boolean => SOLID_W!.collide(pos, r);
+/** Moves a vehicle out of every wall that its drawn outline reaches into. */
+function outOfWalls(v: Standing, o: Outline, w: SimWorld, pushed?: Pushed): boolean {
+  SOLID_W = w;
+  return pushOutline(v, o, inWall, pushed);
+}
+
+const KNOCK = { v: null as VehicleState | null, worst: 0, nx: 0, nz: 0 };
+const knock: Pushed = (nx, nz, _by, along, right) => {
+  const v = KNOCK.v!;
+  const vn = v.vx * nx + v.vz * nz;
+  if (vn >= 0) return;
+  if (-vn > KNOCK.worst) {
+    KNOCK.worst = -vn;
+    KNOCK.nx = nx;
+    KNOCK.nz = nz;
+  }
+  v.vx -= 1.3 * vn * nx;
+  v.vz -= 1.3 * vn * nz;
+  v.vx *= 0.75;
+  v.vz *= 0.75;
   const fx = -Math.sin(v.yaw),
     fz = -Math.cos(v.yaw);
-  const r = sp.wid / 2;
-  const off = Math.max(0, sp.len / 2 - r);
-  const n = off > 0.2 ? 3 : 1;
-  let worst = 0,
-    wnx = 0,
-    wnz = 0,
+  v.yaw += (along * (fx * nz - fz * nx) - right * (fz * nz + fx * nx)) * -vn * 0.01;
+};
+
+export function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
+  KNOCK.v = v;
+  KNOCK.worst = KNOCK.nx = KNOCK.nz = 0;
+  const outline = outlineOf(v.kind, v.color);
+  // the knock turns the vehicle, which can turn a corner back into the wall
+  if (outOfWalls(v, outline, w, knock)) outOfWalls(v, outline, w);
+  let worst = KNOCK.worst,
+    wnx = KNOCK.nx,
+    wnz = KNOCK.nz,
     wcx: number | undefined,
     wcz: number | undefined;
-  for (let i = 0; i < n; i++) {
-    const o = n === 1 ? 0 : -off + (2 * off * i) / (n - 1);
-    POS.x = v.x + fx * o;
-    POS.z = v.z + fz * o;
-    const bx = POS.x,
-      bz = POS.z;
-    if (!w.collide(POS, r)) continue;
-    const dx = POS.x - bx,
-      dz = POS.z - bz;
-    const dl = Math.hypot(dx, dz);
-    if (dl < 1e-6) continue;
-    v.x += dx;
-    v.z += dz;
-    const nx = dx / dl,
-      nz = dz / dl;
-    const vn = v.vx * nx + v.vz * nz;
-    if (vn < 0) {
-      if (-vn > worst) {
-        wnx = nx;
-        wnz = nz;
-      }
-      worst = Math.max(worst, -vn);
-      v.vx -= 1.3 * vn * nx;
-      v.vz -= 1.3 * vn * nz;
-      v.vx *= 0.75;
-      v.vz *= 0.75;
-      v.yaw += o * (fx * nz - fz * nx) * -vn * 0.01;
-    }
-  }
   const d = driveOf(s);
   const A = bodyOf(v, BA);
   let hit = false;
@@ -1076,21 +1075,15 @@ const BB: Body = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 
 const BP: Body = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
 
 export function bodyOf(v: VehicleState, b: Body): Body {
-  const sp = VEHICLE_SPECS[v.kind];
-  b.x = v.x;
-  b.z = v.z;
   b.yaw = v.yaw;
   b.vx = v.vx;
   b.vz = v.vz;
   b.w = v.spinV ?? 0;
   b.m = MASS[v.kind] ?? 1400;
-  b.len = sp.len;
-  b.wid = sp.wid;
-  return b;
+  return bodyFills(b, v.x, v.z, outlineOf(v.kind, v.color));
 }
-function setBody(v: VehicleState, b: Body): void {
-  v.x = b.x;
-  v.z = b.z;
+export function setBody(v: VehicleState, b: Body): void {
+  bodyStands(b, outlineOf(v.kind, v.color), v);
   v.vx = b.vx;
   v.vz = b.vz;
   v.spinV = b.w;
@@ -1099,22 +1092,17 @@ function setBody(v: VehicleState, b: Body): void {
 function policeBody(c: PoliceState, b: Body): Body {
   const fx = -Math.sin(c.yaw),
     fz = -Math.cos(c.yaw);
-  b.x = c.x;
-  b.z = c.z;
   b.yaw = c.yaw;
   b.vx = fx * c.speed + (c.svx ?? 0);
   b.vz = fz * c.speed + (c.svz ?? 0);
   b.w = c.w ?? 0;
   b.m = MASS.police;
-  b.len = VEHICLE_SPECS.police.len;
-  b.wid = VEHICLE_SPECS.police.wid;
-  return b;
+  return bodyFills(b, c.x, c.z, outlineOf("police", ""));
 }
 function setPolice(c: PoliceState, b: Body): void {
   const fx = -Math.sin(c.yaw),
     fz = -Math.cos(c.yaw);
-  c.x = b.x;
-  c.z = b.z;
+  bodyStands(b, outlineOf("police", ""), c);
   const vl = b.vx * fx + b.vz * fz;
   c.speed = Math.max(0, vl);
   c.svx = b.vx - fx * c.speed;
@@ -1445,6 +1433,19 @@ function maybeSpawnPolice(s: SimState, v: VehicleState, dt: number): void {
   toast(s, "POLIISI! Pull over: stop the vehicle (S).", intox > 15 ? "bad" : "info");
 }
 
+const LOOK_BACK_S = 0.5;
+/** Slower than `least` m/s over the last half second. Trees push once a frame, after any number of steps, so one step alone does not show it. */
+function heldBack(c: { x: number; z: number; back?: { x: number; z: number; t: number; slow: boolean } }, least: number, dt: number): boolean {
+  const b = (c.back ??= { x: c.x, z: c.z, t: 0, slow: false });
+  b.t += dt;
+  if (b.t < LOOK_BACK_S) return b.slow;
+  b.slow = Math.hypot(c.x - b.x, c.z - b.z) < least * b.t;
+  b.x = c.x;
+  b.z = c.z;
+  b.t = 0;
+  return b.slow;
+}
+
 function stepPoliceLeave(s: SimState, w: SimWorld, dt: number): void {
   const d = driveOf(s);
   const c = d.police!;
@@ -1487,9 +1488,11 @@ function stepPoliceLeave(s: SimState, w: SimWorld, dt: number): void {
     const ox = c.x,
       oz = c.z;
     movePolice(s, c, w, ty, dt);
-    c.stuckT = Math.hypot(c.x - ox, c.z - oz) < 0.4 * dt ? (c.stuckT ?? 0) + dt : 0;
+    const slow = heldBack(c, Math.max(0.4, c.speed * 0.4), dt) || Math.hypot(c.x - ox, c.z - oz) < 0.4 * dt;
+    c.stuckT = slow ? (c.stuckT ?? 0) + dt : 0;
     if (c.stuckT > 1.5) {
       c.stuckT = 0;
+      c.back = undefined;
       c.revT = 2.2;
     }
     ty = NaN;
@@ -1728,18 +1731,7 @@ function movePolice(s: SimState, c: PoliceState, w: SimWorld, ty: number, dt: nu
     oz = c.z;
   c.x += -Math.sin(c.yaw) * c.speed * dt + svx * dt;
   c.z += -Math.cos(c.yaw) * c.speed * dt + svz * dt;
-  const fx = -Math.sin(c.yaw),
-    fz = -Math.cos(c.yaw);
-  for (const o of [1.6, -1.6, 0]) {
-    POS.x = c.x + fx * o;
-    POS.z = c.z + fz * o;
-    const px = POS.x,
-      pz = POS.z;
-    if (w.collide(POS, 1.1)) {
-      c.x += POS.x - px;
-      c.z += POS.z - pz;
-    }
-  }
+  outOfWalls(c, outlineOf("police", ""), w);
   const moved = Math.hypot(c.x - ox, c.z - oz);
   if (c.speed * dt > 0.01 && moved < c.speed * dt * 0.4) c.speed *= 0.9;
   for (const q of d.vehicles) {
@@ -1963,7 +1955,7 @@ function callTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld):
       break;
     }
   }
-  const at = best ?? [p.x + 8, p.z + 8];
+  const at = best ?? freeSpot(w, p.x, p.z, 2.6, 8, 40) ?? [p.x + 8, p.z + 8];
   d.taxi = { phase: "coming", x: at[0], z: at[1], yaw: Math.atan2(-(p.x - at[0]), -(p.z - at[1])), speed: 9, t: 0, dest: { name, x, z }, fee };
   toast(s, `Taxi to ${name} ordered (about €${fee}). "Five minutes." It takes 20 seconds.`, "good");
 }
@@ -1995,7 +1987,7 @@ function arriveTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld
       break;
     }
   }
-  const at = best ?? [dest[0] + 20, dest[1]];
+  const at = best ?? freeSpot(w, dest[0], dest[1], 2.6, 0, 40) ?? [dest[0] + 20, dest[1]];
   d.taxi = {
     phase: "riding",
     arrive: true,
@@ -2015,19 +2007,66 @@ function arriveTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld
   toast(s, `Your taxi pulls up next to ${name}. The ride is on the house.${s.stats.hasSkis ? "" : ` No skis? Phone → SkiBuddy brings them.`}`, "good");
 }
 
+const TAXI = outlineOf("taxi", "");
+const TAXI_STUCK_S = 1.2;
+const TAXI_LOST_S = 6;
+const TAXI_NEAR_M = 30;
+const TAXI_AT = { x: 0, z: 0, yaw: 0 };
+
+function taxiOffCars(d: DriveState, t: Standing): boolean {
+  let hit = false;
+  for (const q of d.vehicles) {
+    if (Math.abs(q.x - t.x) > 8 || Math.abs(q.z - t.z) > 8) continue;
+    BP.yaw = t.yaw;
+    const c = obbContact(bodyFills(BP, t.x, t.z, TAXI), bodyOf(q, BB));
+    if (!c) continue;
+    t.x += c.nx * c.depth;
+    t.z += c.nz * c.depth;
+    hit = true;
+  }
+  return hit;
+}
+
+/** Drives the taxi on in the way it is given, unless something solid is there. */
+function taxiMoves(d: DriveState, t: TaxiState, w: SimWorld, yaw: number, dt: number): boolean {
+  TAXI_AT.yaw = yaw;
+  const x = (TAXI_AT.x = t.x - Math.sin(yaw) * t.speed * dt),
+    z = (TAXI_AT.z = t.z - Math.cos(yaw) * t.speed * dt);
+  if (outOfWalls(TAXI_AT, TAXI, w) || taxiOffCars(d, TAXI_AT)) return false;
+  t.x = x;
+  t.z = z;
+  t.yaw = yaw;
+  return true;
+}
+
+/** Drives the taxi on along whatever it touches; false when that holds it up. */
+function taxiSlides(d: DriveState, t: TaxiState, w: SimWorld, dt: number): boolean {
+  const ox = t.x,
+    oz = t.z,
+    step = t.speed * dt;
+  t.x -= Math.sin(t.yaw) * step;
+  t.z -= Math.cos(t.yaw) * step;
+  const hit = outOfWalls(t, TAXI, w);
+  if (hit) {
+    t.speed = Math.min(t.speed, 4);
+    for (let i = 0; i < 3 && outOfWalls(t, TAXI, w); i++);
+  }
+  return !(taxiOffCars(d, t) || hit) || Math.hypot(t.x - ox, t.z - oz) > step * 0.4;
+}
+
 function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
   const d = driveOf(s);
   const t = d.taxi!;
   const p = s.player;
   t.t += dt;
-  const fx = -Math.sin(t.yaw),
-    fz = -Math.cos(t.yaw);
   switch (t.phase) {
     case "coming": {
       const dx = p.x - t.x,
         dz = p.z - t.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 6) {
+      if (dist < 6 || t.stop) {
+        t.stop = false;
+        t.stuck = 0;
         t.phase = "waiting";
         t.t = 0;
         t.speed = 0;
@@ -2040,16 +2079,13 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
       let da = ty - t.yaw;
       da = Math.atan2(Math.sin(da), Math.cos(da));
       t.yaw += da * Math.min(1, 3 * dt);
-      t.x += -Math.sin(t.yaw) * t.speed * dt;
-      t.z += -Math.cos(t.yaw) * t.speed * dt;
-      POS.x = t.x;
-      POS.z = t.z;
-      w.collide(POS, 1.1);
-      t.x = POS.x;
-      t.z = POS.z;
-      if (t.t > 60) {
-        t.x = p.x + 5;
-        t.z = p.z;
+      const held = !taxiSlides(d, t, w, dt);
+      const pushedBack = heldBack(t, t.speed > 1 ? t.speed * 0.4 : 0, dt);
+      t.stuck = held || pushedBack ? (t.stuck ?? 0) + dt : 0;
+      if (t.stuck > TAXI_STUCK_S && dist < TAXI_NEAR_M) t.stop = true;
+      else if (t.stuck > TAXI_LOST_S || t.t > 60) {
+        [t.x, t.z] = freeSpot(w, p.x, p.z, 2.6, 4, 40) ?? [p.x + 5, p.z];
+        t.stop = true;
       }
       break;
     }
@@ -2074,13 +2110,8 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
           da = Math.atan2(Math.sin(da), Math.cos(da));
           t.yaw += da * Math.min(1, 2.5 * dt);
         }
-        POS.x = t.x - Math.sin(t.yaw) * t.speed * dt;
-        POS.z = t.z - Math.cos(t.yaw) * t.speed * dt;
-        if (!w.collide(POS, 1.1)) {
-          t.x = POS.x;
-          t.z = POS.z;
-          t.stuck = 0;
-        } else {
+        if (taxiMoves(d, t, w, t.yaw, dt)) t.stuck = 0;
+        else {
           t.speed *= 0.5;
           t.stuck = (t.stuck ?? 0) + dt;
         }
@@ -2102,12 +2133,7 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
         const da = Math.atan2(-(t.dest.x - t.x), -(t.dest.z - t.z)) - t.yaw;
         t.yaw += Math.atan2(Math.sin(da), Math.cos(da)) * Math.min(1, 1.2 * dt);
         t.speed = Math.min(t.speed + 4 * dt, 12);
-        POS.x = t.x + fx * t.speed * dt;
-        POS.z = t.z + fz * t.speed * dt;
-        if (!w.collide(POS, 1.1)) {
-          t.x = POS.x;
-          t.z = POS.z;
-        } else t.speed = 0;
+        if (!taxiMoves(d, t, w, t.yaw, dt)) t.speed = 0;
       } else if (t.dest.x !== t.x || t.dest.z !== t.z) {
         const at = freeSpot(w, t.dest.x, t.dest.z, 2.6, 4, 60) ?? [t.dest.x, t.dest.z];
         const km = Math.hypot(at[0] - t.x, at[1] - t.z) / 1000;
@@ -2149,12 +2175,8 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
     case "leaving":
       if (t.t < 0) break;
       t.speed = Math.min(t.speed + 3 * dt, 12);
-      POS.x = t.x + fx * t.speed * dt;
-      POS.z = t.z + fz * t.speed * dt;
-      if (!w.collide(POS, 1.1)) {
-        t.x = POS.x;
-        t.z = POS.z;
-      } else t.yaw += dt * 1.5;
+      if (t.stuck) t.yaw += dt * 1.5;
+      t.stuck = taxiSlides(d, t, w, dt) ? 0 : 1;
       if (t.t > 6) d.taxi = null;
       break;
   }

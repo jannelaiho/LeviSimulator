@@ -48,6 +48,8 @@ const ELBOWS = -1;
 /** the size whose mouth the lifted ski comes to, and how far the taller bend their knees, for each part of extra size */
 const FITS = 0.97;
 const KNEES = 1.6;
+/** a shorter adult cannot reach the glass */
+export const SKI_SHORTEST = 0.95;
 
 /** Both hands under the ski, let go by `grip` below 1. */
 function holdSki(p: Pose, s: SkiPoseState, grip: number, scale: number, bulk: number): void {
@@ -98,13 +100,16 @@ export function shotSkiPose(p: Pose, s: SkiPoseState, time: number, scale: numbe
   return p;
 }
 
+/** How fast a drawn body follows the pose, per second: the hands may not trail the ski as it swings. */
+export const skiRate = (s: SkiPoseState): number => (s.phase === "count" ? 40 : 14);
+
 export const remoteSki = new Map<number, SkiPoseState>();
 
-export function remoteSkiPose(id: number, p: Pose, time: number, scale: number, bulk: number): boolean {
+export function remoteSkiPose(id: number, p: Pose, time: number, scale: number, bulk: number): number | null {
   const s = remoteSki.get(id);
-  if (!s) return false;
+  if (!s) return null;
   const skis = p.skis;
   shotSkiPose(p, s, time, scale, bulk);
   p.skis = skis === 1 ? 1 : 0;
-  return true;
+  return skiRate(s);
 }

@@ -41,7 +41,7 @@ const out = await build({
       `export { holdLoad, holdTool, loadPose } from "./src/player/loadPose.ts";`,
       `export { TOOL } from "./src/npc/loads.ts";`,
       `export { shovelPose } from "./src/player/shovelPose.ts";`,
-      `export { newSkiPlace, shotSkiPose, skiAt } from "./src/player/shotskiPose.ts";`,
+      `export { newSkiPlace, shotSkiPose, SKI_SHORTEST, skiAt, skiRate } from "./src/player/shotskiPose.ts";`,
       `export { GO_T } from "./src/sim/shotski.ts";`,
       `export { FEAT } from "./src/npc/rig.ts";`,
       `export { Matrix4, Scene, Vector3 } from "three";`,
@@ -195,11 +195,16 @@ clear("a ponytail in a tuck", [0, 1, 2], (p, t) => M.skiPose(p, 0, 1, 0, -0.2, t
   let off = 0;
   let deep = 0;
   let glass = 0;
-  for (const scale of [0.95, 1, 1.1])
-    for (const t of spread(0, M.GO_T + 1.3, 24)) {
-      const look = { ...looks.player, scale };
-      const p = M.newPose();
-      M.shotSkiPose(p, { phase: "count", t, out: 1, off: 0, seed: 1 }, t, scale, look.bulk);
+  for (const scale of [M.SKI_SHORTEST, 1, 1.1]) {
+    const look = { ...looks.player, scale };
+    const p = M.newPose();
+    const state = { phase: "count", t: 0, out: 1, off: 0, seed: 1 };
+    M.shotSkiPose(p, state, 0, scale, look.bulk);
+    for (let frame = 1; frame / 60 < M.GO_T + 1.3; frame++) {
+      const t = (state.t = frame / 60);
+      const wanted = M.shotSkiPose(M.newPose(), state, t, scale, look.bulk);
+      for (const k of Object.keys(p)) if (typeof p[k] === "number") p[k] += (wanted[k] - p[k]) * (1 - Math.exp(-M.skiRate(state) / 60));
+      if (frame % (t > M.GO_T - 0.3 ? 2 : 24)) continue;
       faultsOf(p, look, null);
       M.skiAt("count", t, at);
       ski.makeRotationX(at.tilt).setPosition(0, at.up, -at.ahead);
@@ -221,6 +226,7 @@ clear("a ponytail in a tuck", [0, 1, 2], (p, t) => M.skiPose(p, 0, 1, 0, -0.2, t
         off = Math.max(off, Math.hypot(v.y, v.z));
       }
     }
+  }
   ok(off < 0.09, `both hands stay on the shot ski (${(off * 100).toFixed(1)} cm)`);
   ok(deep < 0.02, `the shot ski goes through nobody (${(deep * 100).toFixed(1)} cm)`);
   ok(glass < 0.1, `the glass comes to the mouth (${(glass * 100).toFixed(1)} cm)`);

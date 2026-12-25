@@ -42,7 +42,7 @@ import type { InteriorSystem } from "../interiors";
 import type { Avatar } from "./avatar";
 import { available, PRIORITY, registerAction } from "./actions";
 import { inSpot, outdoorCounter, scratchSpot, SPOT_SLACK, spotDistance } from "../world/spots";
-import { remoteSki, newSkiPlace, shotSkiPose, skiAt, type SkiPoseState } from "./shotskiPose";
+import { remoteSki, newSkiPlace, shotSkiPose, SKI_SHORTEST, skiAt, skiRate, type SkiPoseState } from "./shotskiPose";
 import { SHOTSKI_QID, wireToYaw, yawToWire } from "../net/protocol";
 import type { ListenQuest } from "../net/questListeners";
 import { smoothstep, wrapAngle } from "../math.ts";
@@ -194,7 +194,7 @@ export class ShotSkiGlue {
         const skis = t.skis;
         shotSkiPose(t, L, time, o.avatar.look.scale, o.avatar.look.bulk);
         t.skis = skis === 1 ? 1 : 0;
-        return 14;
+        return skiRate(L);
       }
       return prevEmote ? prevEmote(t, mode, time) : null;
     };
@@ -202,13 +202,14 @@ export class ShotSkiGlue {
     const prevP = life.pFight;
     life.pFight = (p, d, t, look) => {
       const snap = prevP ? prevP(p, d, t, look) : false;
-      if (!snap && this.local && this.o.getState().interior) shotSkiPose(p, this.local, this.clock, look.scale, look.bulk);
-      return snap;
+      if (snap || !this.local || !this.o.getState().interior) return snap;
+      shotSkiPose(p, this.local, this.clock, look.scale, look.bulk);
+      return this.local.phase === "count";
     };
     const prevN = life.npcFight;
     life.npcFight = (spot, p, d, t, look) => {
       prevN?.(spot, p, d, t, look);
-      this.npcHook(spot, p, d);
+      this.npcHook(spot, p, d, look);
     };
 
     o.npcs.extras.push((c) => this.drawOutdoor(c));
@@ -830,6 +831,7 @@ export class ShotSkiGlue {
       }
       const look = makeLook(r, r.chance(0.55) ? "ski" : "street");
       if (look.hatType === 1 && v.inside) look.hatType = 0;
+      look.scale = Math.max(SKI_SHORTEST, look.scale);
       d.walkers.set(i, { sx, sz, t0: t, look, seed: r.next() * 10, phase: r.next() * 6, spot });
     }
   }
@@ -865,10 +867,20 @@ export class ShotSkiGlue {
   }
 
   private eligible(q: Spot): boolean {
+    if ((this.o.interiors.lifeView.lookAt(q)?.scale ?? 1) < SKI_SHORTEST) return false;
     return q.outfit !== "staff" && q.outfit !== "towel" && !STAFF_ROLE.test(q.role) && ["sit", "stand", "drink", "talk", "dance", "phone"].includes(q.act);
   }
 
-  private walkerPose(v: View | null, i: number, w: Walker, p: Pose, out: { x: number; z: number; yaw: number }, time: number, dt: number): boolean {
+  private walkerPose(
+    v: View | null,
+    i: number,
+    w: Walker,
+    p: Pose,
+    out: { x: number; z: number; yaw: number },
+    time: number,
+    dt: number,
+    look = w.look,
+  ): boolean {
     const t = now();
     if (w.back || !v) {
       const b = w.back!;
@@ -898,7 +910,7 @@ export class ShotSkiGlue {
       return true;
     }
     out.yaw = v.yaw;
-    shotSkiPose(p, { phase: v.phase, t: v.t, out: v.res[i], off: v.offs[i], seed: w.seed }, time, w.look.scale, w.look.bulk);
+    shotSkiPose(p, { phase: v.phase, t: v.t, out: v.res[i], off: v.offs[i], seed: w.seed }, time, look.scale, look.bulk);
     return true;
   }
 
@@ -933,7 +945,7 @@ export class ShotSkiGlue {
     return { x: lp.lx ?? w.sx, z: lp.lz ?? w.sz, t0: now(), yaw: lp.lyaw ?? 0 };
   }
 
-  private npcHook(spot: Spot, p: Pose, d: { x: number; y: number; z: number; yaw: number }): void {
+  private npcHook(spot: Spot, p: Pose, d: { x: number; y: number; z: number; yaw: number }, look: Look): void {
     const s = this.o.getState();
     const inside = s.interior?.id;
     if (!inside) return;
@@ -950,7 +962,7 @@ export class ShotSkiGlue {
       if (!dd) continue;
       for (const [i, w] of dd.walkers) {
         if (w.spot !== spot) continue;
-        this.walkerPose(v, i, w, p, o, this.clock, 1 / 60);
+        this.walkerPose(v, i, w, p, o, this.clock, 1 / 60, look);
         (w as Walker & { lx?: number; lz?: number; lyaw?: number }).lx = o.x;
         (w as Walker & { lz?: number }).lz = o.z;
         (w as Walker & { lyaw?: number }).lyaw = o.yaw;

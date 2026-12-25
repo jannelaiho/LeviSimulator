@@ -5,14 +5,17 @@ import { bathingOnWire, F, xcFromWire } from "../net/protocol";
 import { remoteOutline, type RemotePlayer } from "../net/remotes";
 import type { SimState, Vec3 } from "../sim";
 import { aboveVehicle, climbBusy } from "../sim/climb";
+import { isSurfaceLift } from "../sim/physics";
 import { pushOffVehicle, VEHICLE_PAD_M } from "../sim/vehicleBase";
 import { sledSim } from "../sledhill/simHook";
+import { seatOnLine } from "./rope";
 import {
   BODY_GAP_M,
   CAR_LETS_THROUGH_S,
   friendCars,
   LET_THROUGH_S,
   LetThrough,
+  OVER_HEAD_M,
   pushFromBody,
   ROOM_GAP_M,
   SAME_LEVEL_M,
@@ -70,6 +73,7 @@ export default defineFeature("friendBodies", {
     const outdoors = (s: SimState, dt: number, wants: boolean): number => {
       const p = s.player;
       const { list } = net.remotes;
+      const reach = p.grounded ? SAME_LEVEL_M : OVER_HEAD_M;
       let n = 0;
       let moved = false;
       for (let i = 0; i < list.length; i++) {
@@ -91,7 +95,7 @@ export default defineFeature("friendBodies", {
           }
           continue;
         }
-        if (!wants || !onOwnFeet(c) || Math.abs(c.y - p.y) > SAME_LEVEL_M) continue;
+        if (!wants || !onOwnFeet(c) || c.y - p.y > SAME_LEVEL_M || p.y - c.y > reach) continue;
         if (through.lets(r.id)) {
           if (Math.hypot(r.held.x - p.x, r.held.z - p.z) > BODY_GAP_M) through.clear(r.id);
         } else if (pushFromBody(p, p, r.held.x, r.held.z, BODY_GAP_M, p.mode === "ski", dt)) {
@@ -125,6 +129,11 @@ export default defineFeature("friendBodies", {
       through.step(touching, wants ? n : 0, s.interior ?? s.player, t.dt, atCar ? CAR_LETS_THROUGH_S : LET_THROUGH_S);
     });
     const types = new Map(ctx.world.features.lifts.map((l) => [l.id, l.type]));
+    const ropes = ctx.world.features.lifts
+      .filter((l) => !isSurfaceLift(l.type))
+      .map((l) => ctx.simWorld.liftPath(l.id))
+      .filter((path) => path !== null);
+    net.remotes.lift.seatAt = (x, z) => seatOnLine(ropes, x, z, ctx.world.heightAt);
     net.remotes.placeMe = (lift, id, dt) => {
       const { avatar } = ctx;
       const p = ctx.state().player;
@@ -141,6 +150,7 @@ export default defineFeature("friendBodies", {
     };
     ctx.onDispose(() => {
       net.remotes.placeMe = null;
+      net.remotes.lift.seatAt = null;
       friendCars.length = 0;
     });
   },
@@ -171,7 +181,9 @@ function stepTowards(p: { x: number; z: number; vx: number; vz: number }, to: { 
 
 function moving(t: TickInfo): boolean {
   const { input, state } = t;
-  return Math.abs(input.forward) + Math.abs(input.right) > 0.05 || (state.player.mode === "ski" && state.player.speed > GLIDING_MPS);
+  const { player } = state;
+  if (!state.interior && !player.grounded) return true;
+  return Math.abs(input.forward) + Math.abs(input.right) > 0.05 || (player.mode === "ski" && player.speed > GLIDING_MPS);
 }
 
 /** Whether my own feet or skis carry me, and nothing else moves me. */

@@ -10,6 +10,9 @@ const BUS_M = 30;
 const DOOR_REACH_M = 60;
 const WALK_MAX_M = 900;
 const ARC_M = 2.3;
+/** closer than this they would stand in the way of whoever comes out */
+const ARC_LEAST_M = 1.6;
+const ARC_STEP_M = 0.1;
 /** where each goat stands at a door, as an angle from straight out */
 const ARC = [-0.95, -0.3, 0.35, 1.0];
 
@@ -32,6 +35,8 @@ interface Stop {
   x: number;
   z: number;
   yaw: number;
+  /** how far from the door they stand */
+  arc: number;
 }
 
 interface Leg {
@@ -67,7 +72,7 @@ function legOf(pts: Pt[]): Leg {
   return { xs, zs, at, length, secs: (length + GAP_M * (GOATS - 1)) / PACE };
 }
 
-const outside = (s: Stop, m: number): Pt => [s.x - Math.sin(s.yaw) * m, s.z - Math.cos(s.yaw) * m];
+const outside = (s: Stop, m = s.arc): Pt => [s.x - Math.sin(s.yaw) * m, s.z - Math.cos(s.yaw) * m];
 
 function backwards(l: Leg): Leg {
   const pts = l.xs.map((x, i): Pt => [x, l.zs[i]]);
@@ -137,6 +142,25 @@ function roundHouses(pts: Pt[], clear: Clear): Pt[] {
   return out;
 }
 
+function standAt(s: Stop, goat: number, out: { x: number; z: number }): void {
+  const a = s.yaw + ARC[goat % ARC.length];
+  out.x = s.x - Math.sin(a) * s.arc;
+  out.z = s.z - Math.cos(a) * s.arc;
+}
+
+/** Across a narrow yard they stand closer to the door, so that nobody is in the neighbour's wall. */
+function arcAt(s: Stop, clear: Clear): number {
+  const at = { x: 0, z: 0 };
+  for (let arc = ARC_M; arc >= ARC_LEAST_M; arc -= ARC_STEP_M) {
+    const fits = ARC.every((_, goat) => {
+      standAt({ ...s, arc }, goat, at);
+      return clear(at.x, at.z);
+    });
+    if (fits) return arc;
+  }
+  return ARC_M;
+}
+
 function shortestRound(legs: Leg[][]): number[] {
   const n = legs.length;
   let best: number[] = [];
@@ -156,12 +180,12 @@ function shortestRound(legs: Leg[][]): number[] {
 
 /** The bus lets them off a little way up the road they will leave by. */
 function offTheBus(first: Stop, way: Leg | undefined): { stop: Stop; leg: Leg } {
-  const pts: Pt[] = [outside(first, ARC_M)];
+  const pts: Pt[] = [outside(first)];
   if (way) for (let i = 1; i < way.xs.length && way.at[i - 1] < BUS_M; i++) pts.push([way.xs[i], way.zs[i]]);
   else pts.push(outside(first, BUS_M));
   const [x, z] = pts[pts.length - 1];
   const [px, pz] = pts[pts.length - 2];
-  return { stop: { cabin: -1, x, z, yaw: Math.atan2(x - px, z - pz) }, leg: legOf(pts.reverse()) };
+  return { stop: { cabin: -1, x, z, yaw: Math.atan2(x - px, z - pz), arc: ARC_M }, leg: legOf(pts.reverse()) };
 }
 
 const PORCH_MAX_M = 60;
@@ -200,7 +224,7 @@ function outOfAPorch(first: Stop, bus: Leg, porches: readonly Porch[], clear: Cl
     const rest = bus.xs.slice(i + 1).map((x, k): Pt => [x, bus.zs[i + 1 + k]]);
     const x = p.x - p.nx * BEHIND_DOOR_M;
     const z = p.z - p.nz * BEHIND_DOOR_M;
-    return { stop: { cabin: -1, x, z, yaw: Math.atan2(-p.nx, -p.nz) }, leg: legOf([[x, z], ...way, ...rest]) };
+    return { stop: { cabin: -1, x, z, yaw: Math.atan2(-p.nx, -p.nz), arc: ARC_M }, leg: legOf([[x, z], ...way, ...rest]) };
   }
   return null;
 }
@@ -218,7 +242,10 @@ export class RoutePlan {
     private readonly clear: Clear,
     private readonly porches: readonly Porch[] = [],
   ) {
-    this.stops = cabins.map((c, i) => ({ cabin: i, x: c.door[0], z: c.door[1], yaw: c.yaw }));
+    this.stops = cabins.map((c, i) => {
+      const stop = { cabin: i, x: c.door[0], z: c.door[1], yaw: c.yaw, arc: ARC_M };
+      return { ...stop, arc: arcAt(stop, clear) };
+    });
     this.legs = cabins.map(() => []);
   }
 
@@ -255,19 +282,19 @@ export class RoutePlan {
   private walkFrom(i: number): void {
     const { stops, legs } = this;
     const from = stops[i];
-    const a = outside(from, ARC_M);
+    const a = outside(from);
     const rest = stops.slice(i + 1);
     const ways = walkRoutes(
       this.roads,
       a,
       [-Math.sin(from.yaw), -Math.cos(from.yaw)],
-      rest.map((to) => ({ front: outside(to, ARC_M), door: outside(to, ARC_M) })),
+      rest.map((to) => ({ front: outside(to), door: outside(to) })),
       WALK_MAX_M,
       DOOR_REACH_M,
     );
     rest.forEach((to, k) => {
       const way = ways[k];
-      const leg = legOf(roundHouses(way ? [a, ...way.pts] : [a, outside(to, ARC_M)], this.clear));
+      const leg = legOf(roundHouses(way ? [a, ...way.pts] : [a, outside(to)], this.clear));
       legs[i][i + 1 + k] = leg;
       legs[i + 1 + k][i] = backwards(leg);
     });
@@ -300,12 +327,6 @@ export function phaseAt(r: GoatRoute, secs: number, out: Phase): Phase {
 
 const _a = { x: 0, z: 0 };
 const _b = { x: 0, z: 0 };
-
-function standAt(s: Stop, goat: number, out: { x: number; z: number }): void {
-  const a = s.yaw + ARC[goat % ARC.length];
-  out.x = s.x - Math.sin(a) * ARC_M;
-  out.z = s.z - Math.cos(a) * ARC_M;
-}
 
 export function goatAt(r: GoatRoute, p: Phase, goat: number, out: Spot): Spot {
   const leg = r.legs[p.leg];

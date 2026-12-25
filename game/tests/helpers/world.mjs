@@ -96,6 +96,10 @@ export const buildWorld = (M, { forest = null } = {}) => {
     roadDeckAt: (x, z) => roads.deck.at(x, z),
     collideBuildings: (p, r, y) => q.collideBuildings(p, r, y),
     climbShapes: (x, z, r, out) => q.climbShapes(x, z, r, out),
+    shotBlocked: (x, z, h) => q.shotBlocked(x, z, h),
+    clearLogEnds: (pos) => q.clearLogEnds(pos),
+    clearEaves: (pos) => q.clearEaves(pos),
+    inEave: (x, y, z) => q.inEave(x, y, z),
     collide: (p, r, fy, minPost, thrown) => {
       let hit = q.collide(p, r, fy, thrown);
       if (r <= 3 && M.collideDyn(p, r, fy, minPost, thrown)) {

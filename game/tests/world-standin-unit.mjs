@@ -1,16 +1,17 @@
 // The stand-in world of helpers/world.mjs against the World interface of the game: a function it lacks
 // crashes a test on code that is right in the game, or is silently skipped by `world.name?.()`.
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { bundleWorld, buildWorld, ROOT } from "./helpers/world.mjs";
+import { ROOT } from "./helpers/world.mjs";
+import { readVillage } from "./helpers/village.mjs";
 import { readFileSync } from "node:fs";
 import { parseSync } from "vite";
 
 // Add a function to the stand-in rather than here, unless a test cannot use it.
 const LEFT_OUT = {
-  "lifts are not built": ["liftDeckAt", "liftPath", "setLiftClock", "stallLift", "liftStands", "hurryLift", "setRiddenChairs"],
+  "lifts are not built": ["liftDeckAt", "slopeUnderCover", "liftPath", "setLiftClock", "stallLift", "liftStands", "hurryLift", "setRiddenChairs"],
   "no forest or snow banks": ["forestDensityAt", "snowBankAt"],
   "nothing is drawn": ["addLight", "pinLight", "setTimeOfDay", "update", "updateIndoors", "cullTerrain"],
-  "no test has needed it": ["clearLogEnds", "clearEaves", "inEave", "slopeUnderCover", "shotBlocked", "venueNear", "liftNear"],
+  "private to src/world/index.ts": ["venueNear", "liftNear"],
 };
 
 const source = readFileSync(`${ROOT}src/types.ts`, "utf8");
@@ -22,7 +23,7 @@ const functions = (declared?.body.body ?? [])
   .map((m) => m.key.name);
 
 installBrowserStubs();
-const { world } = buildWorld(await bundleWorld());
+const { world } = await readVillage();
 
 let bad = 0;
 const ok = (c, m) => {

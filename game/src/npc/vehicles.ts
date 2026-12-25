@@ -428,6 +428,8 @@ const THREAD_MIN_M = 5;
 /** Only one car at a time threads its way out within this far. */
 const THREAD_ALONE_M = 25;
 const THREAD_LOOK_M = 10;
+/** The road straight ahead is open this far: it drives on as usual. */
+const THREADED_M = 5;
 const THREAD_SIDE_M = 0.35;
 /** `drive` stops a car 2.2 m short of what is ahead, one that threads its way stops 0.5 m short. */
 const THREAD_CLOSER_M = 1.7;
@@ -437,6 +439,8 @@ const SAME_CAR_M = 1;
 /** How long a car that has backed off waits for the bus to pull away. */
 const LET_BY_S = 7;
 const ASKED_S = 0.3;
+/** It backs on for this long once the bus is free, to leave it some room. */
+const BACK_ON_S = 2;
 const WAY: Placed[] = Array.from({ length: THREAD_LOOK_M + 1 }, () => ({ x: 0, z: 0, yaw: 0 }));
 const CAR_BOX: CarBody = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
 const COACH_BOX: CarBody = { ...CAR_BOX };
@@ -1135,7 +1139,7 @@ export class Vehicles {
   /** Whether a car that has stood for a while may leave its place in the jam, one at a time. */
   private threads(v: Vehicle, gap: number, dt: number): boolean {
     if (v.threadT! > 0) {
-      v.threadT = gap > THREAD_LOOK_M ? 0 : v.threadT! - dt;
+      v.threadT = gap > THREADED_M ? 0 : v.threadT! - dt;
       if (v.v > 0.5) v.threadT = Math.max(v.threadT, THREAD_S / 2);
       if (v.threadT <= 0) v.queueT = 0;
       return v.threadT > 0;
@@ -1162,7 +1166,7 @@ export class Vehicles {
     let room = 0;
     if (v.v < 0.3 && v.threadT! <= 0) {
       const held = this.holdsBus(v) && this.gapOnWay(v) < THREAD_MIN_M;
-      if (held || v.askedT > 0) room = Math.min(this.roomBehind(v, c), trail.long - v.backed!);
+      if (held || v.askedT > 0 || v.letByT > LET_BY_S - BACK_ON_S) room = Math.min(this.roomBehind(v, c), trail.long - v.backed!);
       if (room > 0.05) v.letByT = held ? LET_BY_S : Math.max(v.letByT, LET_BY_S / 2);
     }
     if (v.letByT <= 0) return false;
@@ -1226,7 +1230,11 @@ export class Vehicles {
     WAY[0].z = v.z;
     WAY[0].yaw = v.yaw;
     for (let m = 1; m <= THREAD_LOOK_M; m++) {
-      this.scoutTo(v, this.net, m);
+      if (m <= v.backed!) {
+        v.trail!.at(v.backed! - m, WAY[m]);
+        continue;
+      }
+      this.scoutTo(v, this.net, m - v.backed!);
       const lane = this.lane(v, scout.r) + (v.aside ?? 0);
       WAY[m].x = tmp[0] - tmp[3] * lane;
       WAY[m].z = tmp[1] + tmp[2] * lane;
@@ -1390,11 +1398,12 @@ export class Vehicles {
     free = freeOnLine(this.others, this.others.length, v.x, v.z, fx, fz, half, 1.8, free);
     free = freeOnLine(this.fixed, this.fixed.length, v.x, v.z, fx, fz, half, 1.8, free);
     const inFront = freeOnLine(this.herd, this.herd.length, v.x, v.z, fx, fz, half, 1.8, 40);
+    const noseOnRoute = half - v.backed!;
     const herd = this.teamOnRoute(
       v,
       net,
-      half,
-      this.herdOnRoute(v, net, half, freeOnLine(this.gates, this.gates.length, v.x, v.z, fx, fz, half, 1.8, inFront)),
+      noseOnRoute,
+      this.herdOnRoute(v, net, noseOnRoute, freeOnLine(this.gates, this.gates.length, v.x, v.z, fx, fz, half, 1.8, inFront)),
     );
     free = Math.min(free, herd);
     free = freeAt(c.px, c.pz, v.x, v.z, fx, fz, half, 1.8, free);

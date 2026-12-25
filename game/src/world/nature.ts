@@ -9,6 +9,7 @@ import { artMaterial } from "../art/hooks";
 import { type GlowUniforms, applyGlow } from "./lights";
 import { C, Chunked, deferredMeshes, Proto, box, cyl, deform, place, rod, sphere, type Part } from "./mesh";
 import { distSqToSegment, rng } from "./util";
+import { tourKeepClear } from "../../../places/levi/content/tours/sites";
 import { addThinPole } from "./thinSolids";
 import { ParkingGroup } from "../render/parking";
 import { BUDGET } from "../render/budget";
@@ -293,8 +294,16 @@ export class Nature {
 
   /** What was drawn but let everybody through. Added after the whole world is placed, so that nothing else moves for it. */
   addLateSolids(): void {
-    for (const s of this.lateSolids) this.q.addCircle(s.x, s.z, s.r, s.h);
-    for (const l of this.lateLogs) this.q.addBox(l.x, l.z, l.half, l.rad, l.yaw, l.rad * 1.8);
+    for (const s of this.lateSolids) {
+      if (s.h !== undefined && tourKeepClear(s.x, s.z, s.r)) continue;
+      this.q.addCircle(s.x, s.z, s.r, s.h);
+      if (s.h !== undefined) this.q.lastIsLow();
+    }
+    for (const l of this.lateLogs) {
+      if (tourKeepClear(l.x, l.z, l.half)) continue;
+      this.q.addBox(l.x, l.z, l.half, l.rad, l.yaw, l.rad * 1.8);
+      this.q.lastIsLow();
+    }
     this.lateSolids.length = this.lateLogs.length = 0;
   }
 

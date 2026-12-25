@@ -459,7 +459,7 @@ function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeomet
 }
 
 /** Half the opening that passengers, a chair or a cabin come through. */
-const GATE_WAY_M = 0.75;
+const GATE_WAY_M = 1.25;
 const GATE_POST_R = 0.07;
 const GATE_RAIL_POST_M = 0.4;
 
@@ -500,7 +500,10 @@ const HUT_M = 3;
 const HUT_H = 2.6;
 /** From the rope that comes down to the middle of the hut: nobody rides on that side. */
 const HUT_ASIDE_M = 2.3;
-const HUT_ALONG_M = [0, 3, 6, 9, 12];
+/** Along the lift, and further from it. */
+const HUT_PLACES = [0, 3, 6].flatMap((out) => [0, 3, 6, 9, 12].map((along) => [along, out]));
+/** From the middle of a slope's own line. */
+const HUT_RUN_CLEAR_M = 4;
 /** A rider's way, half a rider and half a hut. */
 const HUT_LINE_CLEAR_M = 3.45;
 
@@ -524,16 +527,20 @@ function hutGeo(): THREE.BufferGeometry {
   ]);
 }
 
+/** The camera behind a rider follows the rope: a wheel as wide as the ropes would go through it. */
+const WHEEL_INSIDE_M = 0.55;
+
 /** The mast and the wheel a drag lift's rope turns round at each end. */
 function towWheelGeo(gap: number, rope: number): THREE.BufferGeometry {
+  const rim = gap - WHEEL_INSIDE_M;
   const parts = [
     painted(new THREE.CylinderGeometry(0.17, TOW_MAST_R, rope + 1.5, 8, 1, true).translate(0, (rope + 1.5) / 2 - 1, 0), "#7d8288"),
     painted(new THREE.CylinderGeometry(0.24, 0.24, 0.3, 8).translate(0, rope + 0.35, 0), "#2a2c30"),
-    painted(new THREE.CylinderGeometry(gap, gap, 0.16, 20, 1, true), "#c0392b").translate(0, rope, 0),
-    painted(new THREE.RingGeometry(gap - 0.16, gap, 20).rotateX(-Math.PI / 2), "#9aa1a9").translate(0, rope + 0.08, 0),
-    painted(new THREE.RingGeometry(gap - 0.16, gap, 20).rotateX(Math.PI / 2), "#9aa1a9").translate(0, rope - 0.08, 0),
+    painted(new THREE.CylinderGeometry(rim, rim, 0.16, 20, 1, true), "#c0392b").translate(0, rope, 0),
+    painted(new THREE.RingGeometry(rim - 0.16, rim, 20).rotateX(-Math.PI / 2), "#9aa1a9").translate(0, rope + 0.08, 0),
+    painted(new THREE.RingGeometry(rim - 0.16, rim, 20).rotateX(Math.PI / 2), "#9aa1a9").translate(0, rope - 0.08, 0),
   ];
-  for (let i = 0; i < 3; i++) parts.push(painted(new THREE.BoxGeometry(gap * 2 - 0.1, 0.08, 0.1).rotateY((i * Math.PI) / 3), "#414a50").translate(0, rope, 0));
+  for (let i = 0; i < 3; i++) parts.push(painted(new THREE.BoxGeometry(rim * 2 - 0.1, 0.08, 0.1).rotateY((i * Math.PI) / 3), "#414a50").translate(0, rope, 0));
   return mergeParts(parts);
 }
 const TOW_MAST_R = 0.25;
@@ -932,20 +939,19 @@ export class Lifts {
     lifts: readonly LiftData[],
     ground: (x: number, z: number) => number,
     taken: (x: number, z: number, r: number) => boolean,
+    onRun: (x: number, z: number, r: number) => boolean,
     solid: (x: number, z: number, half: number, yaw: number) => void,
   ): void {
     const mats: THREE.Matrix4[] = [];
     const up = new THREE.Vector3(0, 1, 0);
     for (const h of this.hutPlaces) {
-      const aside = h.gap + HUT_ASIDE_M;
-      const along = HUT_ALONG_M.find((a) => {
-        const x = h.x + h.dx * a + h.sx * aside,
-          z = h.z + h.dz * a + h.sz * aside;
-        return !underLift(lifts, x, z, HUT_LINE_CLEAR_M) && !taken(x, z, HUT_M * 0.75);
-      });
-      if (along === undefined) continue;
-      const x = h.x + h.dx * along + h.sx * aside,
-        z = h.z + h.dz * along + h.sz * aside;
+      const free = HUT_PLACES.map(([along, out]) => {
+        const aside = h.gap + HUT_ASIDE_M + out;
+        return { x: h.x + h.dx * along + h.sx * aside, z: h.z + h.dz * along + h.sz * aside };
+      }).filter(({ x, z }) => !underLift(lifts, x, z, HUT_LINE_CLEAR_M) && !taken(x, z, HUT_M * 0.75));
+      const spot = free.find(({ x, z }) => !onRun(x, z, HUT_RUN_CLEAR_M)) ?? free[0];
+      if (!spot) continue;
+      const { x, z } = spot;
       const yaw = Math.atan2(h.dx, h.dz);
       const half = HUT_M / 2;
       let low = Infinity,

@@ -43,6 +43,8 @@ interface Slot {
   speed: number;
   want: number;
   pushed: boolean;
+  /** Upright again; the slot is free once that has been drawn. */
+  done: boolean;
 }
 
 const newSlot = (): Slot => ({
@@ -58,6 +60,7 @@ const newSlot = (): Slot => ({
   speed: 0,
   want: 0,
   pushed: false,
+  done: false,
 });
 
 const key = (cx: number, cz: number): number => (cx + 4096) * 8192 + (cz + 4096);
@@ -113,6 +116,10 @@ export class BendyPoles {
     for (let i = 0; i < SLOTS; i++) {
       const s = this.slots[i];
       if (!s.pole) continue;
+      if (s.done) {
+        if (!waits(s.pole.mesh, s.range) && !(s.plate && waits(s.plate.mesh, s.plateRange))) s.pole = null;
+        continue;
+      }
       if (s.pushed) {
         s.lean += (s.want - s.lean) * (1 - Math.exp(-PUSH_RATE * dt));
         s.speed = 0;
@@ -123,7 +130,7 @@ export class BendyPoles {
         if (Math.abs(s.lean) < AT_REST && Math.abs(s.speed) < AT_REST * 10) s.lean = 0;
       }
       this.draw(s);
-      if (s.lean === 0) s.pole = null;
+      s.done = s.lean === 0;
     }
   }
 
@@ -134,6 +141,7 @@ export class BendyPoles {
     s.dz = dz;
     s.want = want;
     s.pushed = true;
+    s.done = false;
   }
 
   private slotOf(pole: Pole): Slot | null {
@@ -146,6 +154,7 @@ export class BendyPoles {
     if (!free) return null;
     free.pole = pole;
     free.lean = free.speed = 0;
+    free.done = false;
     pole.mesh.getMatrixAt(pole.index, free.rest);
     free.plate = pole.plate?.(pole.index) ?? null;
     free.plate?.mesh.getMatrixAt(free.plate.index, free.plateRest);
@@ -159,6 +168,8 @@ export class BendyPoles {
     if (s.plate) write(s.plate.mesh, s.plate.index, s.plateRest, s.plateRange);
   }
 }
+
+const waits = (mesh: THREE.InstancedMesh, range: Slot["range"]): boolean => mesh.instanceMatrix.updateRanges.includes(range);
 
 function write(mesh: THREE.InstancedMesh, index: number, rest: THREE.Matrix4, range: { start: number; count: number }): void {
   bent.multiplyMatrices(turn, rest);

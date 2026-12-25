@@ -16,6 +16,8 @@ function clearEnd(w: SimWorld, p: PlayerState, along: number, feet?: number): bo
   AT.y = p.y;
   AT.z = z;
   if (!w.collide(AT, END_R, feet) || !Number.isFinite(AT.x + AT.z)) return false;
+  const outwards = (AT.x - x) * (x - p.x) + (AT.z - z) * (z - p.z);
+  if (outwards > 0) return false;
   p.x += AT.x - x;
   p.z += AT.z - z;
   return true;

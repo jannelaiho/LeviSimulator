@@ -1,7 +1,8 @@
 // Piste extras: coloured marker poles and evening-skiing floodlights.
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
-import { DIFFICULTY_COLOR, type WorldFeatures } from "../types";
+import { segDist } from "../sim/dist";
+import { DIFFICULTY_COLOR, type PisteData, type WorldFeatures } from "../types";
 import { type GlowMap, type LightSource, haloPoints } from "./lights";
 import { mountPoleShapes, type PoleMark } from "./pisteShapes";
 import { polylineLength, walkPolyline } from "./util";
@@ -17,6 +18,11 @@ const FLOOD_SIDES_M = [19, 16, 22];
 const FLOOD_FOOT_M = 0.2;
 
 const BRIGHT_REFS = new Set(["G.2", "W.2", "W.3", "ICE.1", "ICE.2", "N.1", "E.1"]);
+
+/** Whether the middle line of a run passes within `r` metres. */
+export function onRunLine(pistes: readonly PisteData[], x: number, z: number, r: number): boolean {
+  return pistes.some((p) => !p.area && p.points.some(([bx, bz], i) => i > 0 && segDist(x, z, p.points[i - 1][0], p.points[i - 1][1], bx, bz) < r));
+}
 
 export class PisteExtras {
   readonly group = new THREE.Group();

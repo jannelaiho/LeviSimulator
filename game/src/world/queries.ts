@@ -90,6 +90,8 @@ interface Obstacle {
   s: number;
   circle: boolean;
   h?: number;
+  /** So low that it stops nobody who is in the air above it, whoever asks. */
+  low?: boolean;
   ck?: number;
   base?: number;
   grid?: TopGrid;
@@ -319,6 +321,11 @@ export class WorldQueries {
     this.obstacleFine.insertBox(id, x - r, z - r, x + r, z + r);
   }
 
+  /** The thing put up last lies on the ground: skiers and vehicles fly over it too. */
+  lastIsLow(): void {
+    this.obstacles[this.obstacles.length - 1].low = true;
+  }
+
   moveObstacle(id: number, x: number, z: number): void {
     const o: { -readonly [K in keyof Obstacle]: Obstacle[K] } = this.obstacles[id];
     o.x = x;
@@ -520,7 +527,7 @@ export class WorldQueries {
       const far = near[at + 2] + wide;
       if (Math.abs(pos.x - near[at]) >= far || Math.abs(pos.z - near[at + 1]) >= far) continue;
       const o = this.obstacles[id];
-      if (o.hw < 0) continue;
+      if (o.hw < 0 || (o.low && feetY === undefined && pos.y > this.obsBase(o) + o.h!)) continue;
       const rx = pos.x - o.x,
         rz = pos.z - o.z;
       const reach = o.circle ? o.hw + radius : o.hw + o.hd + 2 * radius;

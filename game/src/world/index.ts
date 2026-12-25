@@ -34,7 +34,7 @@ import { Town, type DoorInfo } from "./town";
 import { DrawnViews } from "../render/drawnViews";
 import { Lifts, nearTower, stationBuildingIds } from "./lifts";
 import { slopeUnderCover } from "./stationCover";
-import { PisteExtras } from "./pistes";
+import { onRunLine, PisteExtras } from "./pistes";
 import { XcTracks } from "./xcTracks";
 import { tourSites } from "../../../places/levi/content/tours/sites";
 import { tourLights } from "../../../places/levi/content/tours/lights";
@@ -597,6 +597,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       forest.eachTrunk(x, z, r, () => (tree = true));
       return tree || queries.nearBuilding(x, z, r) || queries.obstacleNear(x, z, r) || nearTower(x, z, r) || (queries.nearestRoad(x, z)?.edge ?? Infinity) < r;
     },
+    (x, z, r) => onRunLine(features.pistes, x, z, r),
     (x, z, half, yaw) => queries.addBox(x, z, half, half, yaw),
   );
   nature.addLateSolids();

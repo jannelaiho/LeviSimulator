@@ -6,6 +6,7 @@ const out = await build({
     contents: `
 export { BendyPoles } from "./src/world/bendyPoles.ts";
 export { keepSkisOut, nearestOnSkis, SKI_END_R } from "./src/sim/skiReach.ts";
+export { WorldQueries } from "./src/world/queries.ts";
 export * as THREE from "three";
 `,
     resolveDir: ROOT,
@@ -17,7 +18,7 @@ export * as THREE from "three";
   write: false,
   logLevel: "silent",
 });
-const { BendyPoles, keepSkisOut, nearestOnSkis, SKI_END_R, THREE } = await import(
+const { BendyPoles, keepSkisOut, nearestOnSkis, SKI_END_R, THREE, WorldQueries } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 
@@ -102,6 +103,44 @@ const cross = (f, speed, y = 2, r = 0.4) => {
     f.poles.step(DT);
   }
   ok(f.m.updateRanges.length === 1, `an undrawn pole asks for one upload, not one a frame (${f.m.updateRanges.length})`);
+}
+
+{
+  const f = field();
+  const seen = f.m.array.slice();
+  const upload = () => {
+    for (const { start, count } of f.m.updateRanges) seen.set(f.m.array.subarray(start, start + count), start);
+    f.m.clearUpdateRanges();
+  };
+  f.poles.pass(0.1, 0.1, 0.1, -0.1, 2, 0.4, DT);
+  for (let i = 0; i < 6; i++) f.poles.step(DT);
+  upload();
+  const bent = seen[5];
+  for (let i = 0; i < 300; i++) f.poles.step(DT);
+  f.poles.pass(4.1, 0.1, 4.1, -0.1, 2, 0.4, DT);
+  for (let i = 0; i < 6; i++) f.poles.step(DT);
+  upload();
+  ok(bent < 1 && seen[5] === 1 && seen[21] < 1, "a pole that rose unseen is drawn upright, whatever was bent meanwhile");
+}
+{
+  const fence = { collide: (p, r) => (Math.abs(p.z) < r ? ((p.z = p.z < 0 ? -r : r), true) : false) };
+  const p = skier(0.6, 0);
+  keepSkisOut(fence, p);
+  ok(p.z >= 0.6, "a ski that is through a thin fence does not pull the skier after it");
+}
+{
+  const q = new WorldQueries({ buildings: [], roads: [], pistes: [], lifts: [], venues: [], lakes: [], spawns: [] }, 200);
+  q.groundAt = () => 10;
+  const a = 0.6;
+  q.addBox(0, 0, 1.25, 0.2, -a, 0.36);
+  q.lastIsLow();
+  const free = (along, across, y) => {
+    const x = Math.cos(a) * along - Math.sin(a) * across,
+      z = Math.sin(a) * along + Math.cos(a) * across;
+    return !q.collide(new THREE.Vector3(x, y, z), 0.35);
+  };
+  ok(!free(1.2, 0, 10) && !free(-1.2, 0.3, 10) && free(0, 1, 10) && free(1.8, 0, 10), "a log stops a skier along its whole length and nowhere else");
+  ok(free(0, 0, 12), "and nobody who jumps over it");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

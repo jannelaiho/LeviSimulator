@@ -220,6 +220,11 @@ export class GeoBag {
     this.add(g, l, color, mat, [sx, sy, sz], BARE);
   }
 
+  /** How far the index of the solid mesh goes with what was added so far. */
+  get solidSoFar(): number {
+    return this.piles.solid.length;
+  }
+
   build(mats: Record<MatClass, THREE.Material>): THREE.Group {
     const out = new THREE.Group();
     for (const k of Object.keys(this.piles) as MatClass[]) {

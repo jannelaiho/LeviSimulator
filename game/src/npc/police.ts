@@ -1,3 +1,4 @@
+import { outlineOf, pushOutline } from "../sim/vehicleOutline";
 import * as THREE from "three";
 import type { World } from "../types";
 import { crashPose, idlePose, walkPose, stridePhase } from "./anim";
@@ -99,7 +100,7 @@ interface Officer extends Body {
 
 export const POLICE_BLIPS: { x: number; z: number; car: boolean }[] = [];
 
-const VAN_BOX: [number, number, number] = [1.0, 2.5, 2.5];
+const VAN = outlineOf("police", "");
 const RUN = 4.6;
 const BUST_TALK_S = 5;
 const SEE_R = 120;
@@ -445,12 +446,14 @@ export class PoliceForce {
     return true;
   }
 
+  private readonly inWall = (pos: { x: number; y: number; z: number }, r: number): boolean => this.world.collide(pos as THREE.Vector3, r);
+
   pushOut(p: { x: number; z: number; vx?: number; vz?: number }, r = 0.35): boolean {
     let pushed = false;
     for (const van of this.vans) {
       if (van.state === "stolen") continue;
       const v = van.v;
-      if (boxPush(p, v.x, v.z, v.yaw, VAN_BOX, r, 0, 5)) pushed = true;
+      if (boxPush(p, v.x, v.z, v.yaw, VAN, r, 0, 5)) pushed = true;
     }
     return pushed;
   }
@@ -934,12 +937,7 @@ export class PoliceForce {
     v.yaw += angDiff(v.yaw, pickYaw) * Math.min(1, dt * 2.5);
     v.x += -Math.sin(v.yaw) * v.v * dt;
     v.z += -Math.cos(v.yaw) * v.v * dt;
-    this.probe.set(v.x, 0, v.z);
-    if (this.world.collide(this.probe, onRoad ? 1.0 : 1.6)) {
-      v.x = this.probe.x;
-      v.z = this.probe.z;
-      v.v *= 0.9;
-    }
+    if (pushOutline(v, VAN, this.inWall)) v.v *= 0.9;
     const fx = -Math.sin(v.yaw),
       fz = -Math.cos(v.yaw);
     const fy = this.world.heightAt(v.x + fx * 2.5, v.z + fz * 2.5),

@@ -1,4 +1,4 @@
-import { keyText, withKeyLayout } from "./keyLayout";
+import { keyText, padButtons, withKeyLayout } from "./keyLayout";
 import { TOUCH } from "./device";
 import { helpCard } from "./helpCard";
 import { setShown } from "./shown";
@@ -129,7 +129,10 @@ export class HelpScreen {
   isOpen = false;
   constructor(parent: HTMLElement) {
     this.o = overlay(parent, "help", "");
-    withKeyLayout(() => (this.o.innerHTML = keyText(helpCard(TOUCH))));
+    withKeyLayout(() => {
+      const pad = TOUCH ? null : padButtons();
+      this.o.innerHTML = pad ? helpCard(false, pad) : keyText(helpCard(TOUCH));
+    });
     this.o.addEventListener("click", () => this.toggle(false));
   }
   toggle(on = !this.isOpen): void {

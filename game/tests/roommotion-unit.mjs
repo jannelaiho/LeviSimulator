@@ -162,7 +162,19 @@ ok(walked > 0, "people came and went while this was watched");
   const friend = life.active.find((n) => n.circle);
   const size = friend.circle.length;
   const { x, z } = friend.spot;
-  friend.walk = { out: false, t0: 100, x0: x + 1, z0: z, x1: x, z1: z, len: 1 };
+  friend.walk = {
+    out: false,
+    t0: 100,
+    x0: x + 1,
+    z0: z,
+    x1: x,
+    z1: z,
+    len: 1,
+    way: [
+      { x: x + 1, z, at: 0 },
+      { x, z, at: 1 },
+    ],
+  };
   life.takeSeats();
   ok(!friend.circle, "somebody on the way in is not in the talk yet");
   for (let t = 100; t < 104; t += 0.1) life.update(t, 0);

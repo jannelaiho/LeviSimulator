@@ -5,6 +5,7 @@ import { stepFall } from "./fall";
 import { clamp, rand } from "./state";
 import { trickAir, trickLand } from "./tricks";
 import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank";
+import { standBeside } from "./standBeside";
 import { stepXc } from "./xc";
 import { BOARD_POWDER_MU, BOARD_PUSH, BOARD_SKID_MU, onBoard } from "./board";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
@@ -697,9 +698,8 @@ export function stepInside(s: SimState, inp: SimInput, w: SimWorld, dt: number):
       p.vx = p.vz = p.speed = 0;
       return;
     }
+    standBeside(it, w);
     it.seat = -1;
-    it.x -= Math.sin(seat.yaw) * 0.55;
-    it.z -= Math.cos(seat.yaw) * 0.55;
   } else it.seat = -1;
 
   let tvx = 0;

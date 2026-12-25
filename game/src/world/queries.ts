@@ -674,6 +674,11 @@ export class WorldQueries {
       hit = true;
     }
     if (this.collideObstacles(pos, radius, feetY, thrown)) hit = true;
+    return this.collideBuildings(pos, radius, feetY, thrown) || hit;
+  }
+
+  collideBuildings(pos: THREE.Vector3, radius: number, feetY?: number, thrown = false): boolean {
+    let hit = false;
     const list = this.buildingGrid.at(pos.x, pos.z);
     if (!list) return hit;
     for (const i of list) {

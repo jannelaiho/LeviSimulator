@@ -1166,7 +1166,7 @@ export class RemotePlayer {
     fr.onSled = false;
     tp.shovel = false;
     if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
-    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) {
+    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time, this.look.scale, this.look.bulk)) {
       fr.rate = 14;
       fr.armsUsed = true;
     }

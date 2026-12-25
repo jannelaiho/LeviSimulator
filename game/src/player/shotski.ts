@@ -42,7 +42,7 @@ import type { InteriorSystem } from "../interiors";
 import type { Avatar } from "./avatar";
 import { available, PRIORITY, registerAction } from "./actions";
 import { inSpot, outdoorCounter, scratchSpot, SPOT_SLACK, spotDistance } from "../world/spots";
-import { remoteSki, shotSkiPose, skiTip, type SkiPoseState } from "./shotskiPose";
+import { remoteSki, newSkiPlace, shotSkiPose, skiAt, type SkiPoseState } from "./shotskiPose";
 import { SHOTSKI_QID, wireToYaw, yawToWire } from "../net/protocol";
 import type { ListenQuest } from "../net/questListeners";
 import { smoothstep, wrapAngle } from "../math.ts";
@@ -127,8 +127,7 @@ const _barSpot = scratchSpot("counter");
 const now = () => performance.now() / 1000;
 const JOIN_ON = true;
 const WALK = 1.35;
-const SKI_FWD = 0.32;
-const SKI_Y = 1.2;
+const PLACE = newSkiPlace();
 const STAFF_ROLE = /bartender|DJ|bouncer|singer|guitar|bass|drum|keyboard|chef|waiter|barista|reception|cashier|clerk|arm wrestler|darts|band|toilet/i;
 
 export class ShotSkiGlue {
@@ -193,7 +192,7 @@ export class ShotSkiGlue {
       const L = this.local;
       if (L && !this.o.getState().interior && (mode === "walk" || mode === "ski")) {
         const skis = t.skis;
-        shotSkiPose(t, L, time);
+        shotSkiPose(t, L, time, o.avatar.look.scale, o.avatar.look.bulk);
         t.skis = skis === 1 ? 1 : 0;
         return 14;
       }
@@ -203,7 +202,7 @@ export class ShotSkiGlue {
     const prevP = life.pFight;
     life.pFight = (p, d, t, look) => {
       const snap = prevP ? prevP(p, d, t, look) : false;
-      if (!snap && this.local && this.o.getState().interior) shotSkiPose(p, this.local, this.clock);
+      if (!snap && this.local && this.o.getState().interior) shotSkiPose(p, this.local, this.clock, look.scale, look.bulk);
       return snap;
     };
     const prevN = life.npcFight;
@@ -791,16 +790,15 @@ export class ShotSkiGlue {
     const k = smoothstep(0.2, 1.3, age);
     const fx = -Math.sin(v.yaw),
       fz = -Math.cos(v.yaw);
-    const ex = v.x + fx * SKI_FWD,
-      ez = v.z + fz * SKI_FWD;
+    const { up, ahead, tilt } = skiAt(v.phase, v.t, PLACE);
+    const ex = v.x + fx * ahead,
+      ez = v.z + fz * ahead;
     const from = d.from ?? { x: v.x + fx * 1.6, z: v.z + fz * 1.6 };
     const cx = from.x + (ex - from.x) * k,
       cz = from.z + (ez - from.z) * k;
-    const tip = skiTip(v.phase, v.t);
-    const lower = v.phase === "after" ? smoothstep(0.9, 1.8, v.t) : 0;
-    m.group.position.set(cx - fx * 0.1 * tip, this.floorY(v) + SKI_Y - 0.12 * (1 - k) + 0.26 * tip - 0.18 * lower, cz - fz * 0.1 * tip);
+    m.group.position.set(cx, this.floorY(v) + up - 0.12 * (1 - k), cz);
     m.group.rotation.set(0, v.yaw, 0);
-    m.tilt.rotation.x = 1.05 * tip;
+    m.tilt.rotation.x = tilt;
     m.group.visible = show && age > 0.15 && !(v.phase === "after" && v.t > SKI_AFTER - 0.3);
     for (let i = 0; i < v.slots; i++) {
       const at = GO_T + (v.res[i] === 1 || v.res[i] === 0 ? 0.15 : v.offs[i]);
@@ -900,7 +898,7 @@ export class ShotSkiGlue {
       return true;
     }
     out.yaw = v.yaw;
-    shotSkiPose(p, { phase: v.phase, t: v.t, out: v.res[i], off: v.offs[i], seed: w.seed }, time);
+    shotSkiPose(p, { phase: v.phase, t: v.t, out: v.res[i], off: v.offs[i], seed: w.seed }, time, w.look.scale, w.look.bulk);
     return true;
   }
 
@@ -1357,7 +1355,7 @@ class SkiMesh {
     const dg = new THREE.CylinderGeometry(0.0235, 0.0205, 0.045, 16);
     this.geos.push(pg, gg, bg, dg);
     for (let i = 0; i < slots; i++) {
-      const x = (i - (slots - 1) / 2) * SKI_SPACING - 0.06;
+      const x = (i - (slots - 1) / 2) * SKI_SPACING;
       const y0 = T + 0.002;
       const plate = new THREE.Mesh(pg, MATS.plate);
       plate.position.set(x, y0, 0);

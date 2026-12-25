@@ -11,8 +11,8 @@ export interface LoadPiece {
   at: readonly [number, number, number];
   turn: number;
   col: THREE.Color;
-  /** hanging upright from the hand, in front of the chest or standing at the feet */
-  on: "hand" | "chest" | "feet";
+  /** hanging upright from the hand, in front of the chest, standing at the feet, or upright under the left palm and turned to the right hand */
+  on: "hand" | "chest" | "feet" | "brace";
 }
 export interface LoadLook {
   both: boolean;
@@ -26,6 +26,12 @@ const piece = (col: number, size: LoadPiece["size"], at: LoadPiece["at"], turn =
   on,
   col: new THREE.Color(col),
 });
+
+/** An ice drill's crank, a bend in the shaft: metres from the shaft to the grip, and from the pad down to the bend's top, the grip and the bend's foot. The gap beside the shaft lets the forearm through. */
+export const BRACE = { r: 0.17, top: 0.12, grip: 0.31, foot: 0.42 } as const;
+const STEEL = 0x9aa4ae;
+const RED = 0xc8281e;
+const brace = (col: number, size: LoadPiece["size"], at: LoadPiece["at"], turn = 0): LoadPiece => piece(col, size, at, turn, "brace");
 
 const BUCKET = 0xc23a2a;
 const MESH = 0x52736a;
@@ -72,10 +78,14 @@ export const LOADS: Readonly<Record<number, LoadLook>> = {
   [TOOL.auger]: {
     both: false,
     pieces: [
-      piece(0xc8281e, [0.07, 0.04, 0.07], [0, -0.01, 0]),
-      piece(0x9aa4ae, [0.026, 1.0, 0.026], [0, -0.53, 0], 0.6),
-      piece(0x9aa4ae, [0.09, 0.22, 0.02], [0, -1.02, 0], 0.4),
-      piece(0x9aa4ae, [0.09, 0.22, 0.02], [0, -1.02, 0], 1.97),
+      brace(RED, [0.07, 0.04, 0.07], [0, -0.03, 0]),
+      brace(STEEL, [0.026, BRACE.top, 0.026], [0, -BRACE.top / 2, 0]),
+      brace(STEEL, [0.026, 0.026, BRACE.r + 0.026], [0, -BRACE.top, BRACE.r / 2]),
+      brace(RED, [0.036, BRACE.foot - BRACE.top, 0.036], [0, -(BRACE.top + BRACE.foot) / 2, BRACE.r]),
+      brace(STEEL, [0.026, 0.026, BRACE.r + 0.026], [0, -BRACE.foot, BRACE.r / 2]),
+      brace(STEEL, [0.026, 1.05 - BRACE.foot, 0.026], [0, -(1.05 + BRACE.foot) / 2, 0]),
+      brace(STEEL, [0.09, 0.22, 0.02], [0, -1.04, 0], 0.4),
+      brace(STEEL, [0.09, 0.22, 0.02], [0, -1.04, 0], 1.97),
     ],
   },
   [TOOL.molkkyStick]: { both: false, pieces: [piece(0xd8b878, [0.24, 0.055, 0.055], [0, 0, 0])] },

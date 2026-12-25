@@ -510,7 +510,7 @@ function akjaGeo(): THREE.BufferGeometry {
   return merge(hull, nose, rimL, rimR, shaftL, shaftR);
 }
 function shovelGeo(): THREE.BufferGeometry {
-  const shaft = prep(new THREE.CylinderGeometry(0.018, 0.018, 1.3, 5), 0x7a5a3a).translate(0, -0.45, 0);
+  const shaft = prep(new THREE.CylinderGeometry(0.018, 0.018, 1.15, 5), 0x7a5a3a).translate(0, -0.525, 0);
   const blade = prep(roundBox(0.42, 0.36, 0.03))
     .rotateX(0.3)
     .translate(0, -1.15, -0.04);
@@ -773,6 +773,7 @@ function blendTo(out: THREE.Matrix4, goal: THREE.Matrix4, k: number): void {
   out.compose(_p1.lerp(_p2, k), _q1.slerp(_q2, k), _s2);
 }
 const Ym = new THREE.Matrix4();
+const leftPalm = new THREE.Vector3();
 
 interface HeldLook {
   part: number;
@@ -1123,6 +1124,7 @@ export class CharacterBatch {
     this.body.set(BONE.foreArm[i], Em, look.limb);
     loc(Xm, Em, 0, -FARM, 0, m ? (L ? m.wristL : m.wristR) : 0, 0, 0, "XYZ");
     this.body.set(BONE.hand[i], Xm);
+    if (L) leftPalm.set(0, -BODY_GRIP, 0).applyMatrix4(Em);
     this.addHandGear(x, y, z, pose, look, L, BODY_GRIP);
   }
 
@@ -1305,11 +1307,21 @@ export class CharacterBatch {
     for (const { size, at, turn, col, on } of l.pieces) {
       if (on === "chest") loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
       else if (on === "feet") Ym.copy(R);
+      else if (on === "brace") this.brace(hand);
       else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
       loc(Xm, Ym, at[0], at[1], at[2], 0, turn, 0, "XYZ");
       Xm.scale(_s.set(size[0], size[1], size[2]));
       this.put(PART.Small, Xm, col);
     }
+  }
+
+  /** Upright from the left palm, its crank towards the right hand. */
+  private brace(hand: number): void {
+    _held.set(0, -hand, 0).applyMatrix4(Em).sub(leftPalm);
+    const across = _side.setFromMatrixColumn(R, 0).dot(_held);
+    const back = _side.setFromMatrixColumn(R, 2).dot(_held);
+    loc(Ym, R, 0, 0, 0, 0, Math.atan2(across, back), 0, "XYZ");
+    Ym.setPosition(leftPalm);
   }
 
   private cloth(pitch: number, hand: number): void {

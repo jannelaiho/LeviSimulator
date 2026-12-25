@@ -37,6 +37,13 @@ const out = await build({
       `export { newAct } from "./src/hands/timing.ts";`,
       `export { VESSEL } from "./src/hands/proto.ts";`,
       `export { boardUnderArm, skisOnShoulder } from "./src/npc/equipment.ts";`,
+      `export { DRILL_DEEP, drillPose } from "./src/minigames/poses.ts";`,
+      `export { holdLoad, holdTool, loadPose } from "./src/player/loadPose.ts";`,
+      `export { TOOL } from "./src/npc/loads.ts";`,
+      `export { shovelPose } from "./src/player/shovelPose.ts";`,
+      `export { newSkiPlace, shotSkiPose, skiAt } from "./src/player/shotskiPose.ts";`,
+      `export { GO_T } from "./src/sim/shotski.ts";`,
+      `export { FEAT } from "./src/npc/rig.ts";`,
       `export { Matrix4, Scene, Vector3 } from "three";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -68,7 +75,7 @@ const stand = (p) => M.idlePose(p, 2, 5, 1);
 
 /** Metres a coat gives way before it looks like a hole. */
 const LIMIT = { head: 0.04, trunk: 0.055, legs: 0.05, arm: 0.06 };
-const faultsOf = (p, look, gun) => {
+const faultsOf = (p, look, gun, limit = LIMIT) => {
   now += 5000;
   for (let i = 0; i < 12; i++) {
     now += 60;
@@ -83,15 +90,15 @@ const faultsOf = (p, look, gun) => {
       if (o.isMesh) meter.addGear(gun, o.geometry, o.matrixWorld);
     });
   }
-  return meter.faults(0.02).filter(([what, deep]) => deep > (LIMIT[what.split(" ").at(-1)] ?? Infinity));
+  return meter.faults(0.02).filter(([what, deep]) => deep > (limit[what.split(" ").at(-1)] ?? Infinity));
 };
-const clear = (name, times, pose, gun = null) => {
+const clear = (name, times, pose, { gun = null, limit = LIMIT, who: people = looks } = {}) => {
   const found = [];
-  for (const [who, look] of Object.entries(looks))
+  for (const [who, look] of Object.entries(people))
     for (const t of times) {
       const p = M.newPose();
       pose(p, t, look);
-      for (const [what, deep] of faultsOf(p, look, gun)) found.push(`${who} at ${t.toFixed(2)}: ${what} ${(deep * 100).toFixed(1)} cm`);
+      for (const [what, deep] of faultsOf(p, look, gun, limit)) found.push(`${who} at ${t.toFixed(2)}: ${what} ${(deep * 100).toFixed(1)} cm`);
     }
   ok(!found.length, `${name}${found.length ? `: ${found.slice(0, 3).join(", ")}` : ""}`);
 };
@@ -134,8 +141,8 @@ for (const kind of ["eat", "drink", "pickup", "putdown"])
 clear("the guard", [1], (p) => M.guardArms(stand(p), 1));
 for (const move of ["jab", "cross", "hook"]) clear(`a ${move}`, spread(0.1, 1, 9), (p, t) => M.movePose(stand(p), move, t * M.MOVES[move].dur));
 for (const gun of ["rifle", "shotgun"]) {
-  clear(`raising a ${gun}`, [0, 0.5, 1], (p, t) => M.gunPose(stand(p), gun, t), gun);
-  clear(`aiming a ${gun} up and down`, spread(-0.7, 0.9, 7), (p, t) => M.gunPose(stand(p), gun, 1, t), gun);
+  clear(`raising a ${gun}`, [0, 0.5, 1], (p, t) => M.gunPose(stand(p), gun, t), { gun });
+  clear(`aiming a ${gun} up and down`, spread(-0.7, 0.9, 7), (p, t) => M.gunPose(stand(p), gun, 1, t), { gun });
 }
 for (const [name, lean, tuck] of [
   ["skiing", 0, 0],
@@ -148,6 +155,76 @@ for (const tech of [1, 3, 5, 7])
   clear(`cross-country style ${tech}`, spread(0, 0.95, 9), (p, t) =>
     M.xcPose(p, M.newXcAnim(), { tech, phase: t, lean: 0, slopePitch: 0, across: 0, speed: 3, time: 1, seed: 1, sink: 0, tired: 0 }, 1),
   );
+
+const HELD = { ...LIMIT, arm: 0.04 };
+const player = { player: looks.player };
+for (const deep of [0, 0.5, 1])
+  clear(
+    `turning the ice drill, ${deep * 100}% down`,
+    spread(0, 5.9, 16),
+    (p, t, look) => {
+      M.drillPose(p, 1, deep * M.DRILL_DEEP, t, look.scale, look.bulk);
+      M.holdTool(p, M.TOOL.auger);
+    },
+    { limit: HELD, who: player },
+  );
+clear("shovelling", spread(0, 0.95, 16), (p, t, look) => M.shovelPose(p, t, look.scale, look.bulk), { limit: HELD, who: player });
+for (const [name, cup] of [
+  ["pizza boxes on both hands", false],
+  ["pizza boxes on one hand", true],
+])
+  for (const speed of [0, 1.5, 4])
+    clear(
+      `${name} at ${speed} m/s`,
+      spread(0, 6.28, 9),
+      (p, t, look) => {
+        if (speed) M.walkPose(p, t, speed);
+        else stand(p);
+        if (cup) Object.assign(p, { cup, shR: 0.35, elbowR: 1.5, armOutR: 0.22 });
+        M.holdLoad(p, M.loadPose(p, "pizzas", look.bulk));
+      },
+      { limit: HELD, who: player },
+    );
+const ponytail = { ...looks.player, feat: (looks.player.feat ?? 0) | M.FEAT.HAIR | M.FEAT.PONYTAIL };
+clear("a ponytail in a tuck", [0, 1, 2], (p, t) => M.skiPose(p, 0, 1, 0, -0.2, t, 1, 18), { limit: { trunk: 0.03 }, who: { ponytail } });
+{
+  const at = M.newSkiPlace();
+  const ski = new M.Matrix4();
+  const v = new M.Vector3();
+  const { wrist, arm } = meter.j;
+  let off = 0;
+  let deep = 0;
+  let glass = 0;
+  for (const scale of [0.95, 1, 1.1])
+    for (const t of spread(0, M.GO_T + 1.3, 24)) {
+      const look = { ...looks.player, scale };
+      const p = M.newPose();
+      M.shotSkiPose(p, { phase: "count", t, out: 1, off: 0, seed: 1 }, t, scale, look.bulk);
+      faultsOf(p, look, null);
+      M.skiAt("count", t, at);
+      ski.makeRotationX(at.tilt).setPosition(0, at.up, -at.ahead);
+      for (const x of spread(-0.27, 0.27, 19))
+        for (const z of [-0.037, 0, 0.037]) {
+          v.set(x, 0.009, z).applyMatrix4(ski);
+          deep = Math.max(deep, meter.inHead(v), meter.inTrunk(v));
+          for (const side of [0, 1]) if (meter.aboveWrist(v, side)) deep = Math.max(deep, meter.inArm(v, side));
+        }
+      if (t > M.GO_T + 0.2 && t < M.GO_T + 0.7) {
+        const mouth = new M.Vector3(0, meter.j.neckY + 0.08, -0.15).applyMatrix4(meter.bone[2]);
+        glass = Math.max(glass, mouth.distanceTo(v.set(0, 0.09, 0).applyMatrix4(ski)));
+      }
+      ski.invert();
+      for (const side of [0, 1]) {
+        const s = side ? 1 : -1;
+        v.set(s * (wrist[0] + 0.05 * Math.sin(arm)), wrist[1] - 0.05 * Math.cos(arm), 0);
+        v.applyMatrix4(meter.bone[23 + side]).applyMatrix4(ski);
+        off = Math.max(off, Math.hypot(v.y, v.z));
+      }
+    }
+  ok(off < 0.09, `both hands stay on the shot ski (${(off * 100).toFixed(1)} cm)`);
+  ok(deep < 0.02, `the shot ski goes through nobody (${(deep * 100).toFixed(1)} cm)`);
+  ok(glass < 0.1, `the glass comes to the mouth (${(glass * 100).toFixed(1)} cm)`);
+}
 
 let clenched = 0;
 let talking = 0;

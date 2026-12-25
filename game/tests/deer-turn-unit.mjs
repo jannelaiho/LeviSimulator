@@ -14,7 +14,7 @@ export { bendInto, followBend, teamBend } from "./src/npc/beast/bend.ts";
 export { newBeastPose } from "./src/npc/beast/pose.ts";
 export { ToursGlue } from "../places/levi/content/tours/index.ts";
 export { ReindeerRide } from "./src/player/reindeerRide.ts";
-export { dogTurn } from "./src/huskyrun/sim.ts";
+export { dogTurn, turnNear } from "./src/huskyrun/sim.ts";
 export { Path } from "./src/events/path.ts";
 export { BEASTS } from "./src/npc/beast/list.ts";
 export { installBeast } from "./src/npc/beast/data.ts";
@@ -210,9 +210,10 @@ const round = (side) =>
     return [side * 15 * (Math.cos(a) - 1), -15 * Math.sin(a)];
   });
 assert.ok(Math.abs(bendOf(straight, 50)) < 1e-6, "a dog team on a straight road is straight");
-assert.ok(bendOf(round(1), 20) > 0.2 && bendOf(round(-1), 20) < -0.2, "and bends to the side the road turns to");
-assert.equal(Math.abs(bendOf(round(1), 20, 0)), 0, "but not while it stands");
-assert.equal(bendOf(straight, 169), 0, "without a twist where it turns back");
+assert.ok(bendOf(round(1), 60) > 0.2 && bendOf(round(-1), 60) < -0.2, "and bends to the side the road turns to");
+assert.equal(Math.abs(bendOf(round(1), 60, 0)), 0, "but not while it stands");
+const turnsAt = Array.from({ length: 340 }, (_, d) => d).find((d) => Math.abs(M.turnNear(new M.Path(straight), 0, d)) < 0.5);
+assert.equal(bendOf(straight, turnsAt), 1, "it bends to the left round the curve where it turns back");
 
 const p = M.bendInto(M.newBeastPose(), 1);
 assert.ok(p.neckYaw > p.chestYaw && p.chestYaw > 0, "the neck leads and the chest follows");

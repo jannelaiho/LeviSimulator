@@ -1,5 +1,5 @@
 import type { Path } from "../events/path";
-import { placeOf } from "./sim";
+import { LEAN_MOST_M, placeOf, TEAM_LONG, turnNear } from "./sim";
 
 export interface Wide {
   readonly x: number;
@@ -10,14 +10,18 @@ export interface Wide {
 
 /** Leaves the team clear of a village bus in its lane, and of a car that meets them both. */
 export const LEAN_M = 0.4;
-/** A long bus cuts the corners of the road, so the team moves further over where it bends. */
-export const LEAN_MOST_M = 0.98;
-const PER_BEND = 1.7;
+/** A long bus cuts the corners of the road, so the team moves further over where it bends: LEAN_MOST_M, in a file. Turning, it needs the whole other half of the road. */
+export const LEAN_TURN_M = 1.95;
+const TURN_AHEAD_M = 45;
+const TURN_OUT_M = 6;
+const PER_BEND = 0.85;
 const BEND_M = 24;
 /** How far from the leader a bus counts: one that comes towards the team, one that goes its way, one that has met it. */
 const COMES_M = 65;
 const ALONG_M = 35;
 const MET_M = 20;
+/** The team is slow when it turns, and a bus from either side passes all of it. */
+const TURNING_M = 120;
 const ON_ROAD_M = 4;
 const LEAN_PER_M = 0.1;
 const SHUFFLE_MPS = 0.25;
@@ -64,7 +68,9 @@ function bendNear(road: Path, s: number): number {
 export function leanWanted(road: Path, stop: number, dist: number, buses: readonly Wide[]): number {
   const { s, dir } = placeOf(road, stop, dist);
   road.at(s, lead);
-  let near = COMES_M,
+  const turn = turnNear(road, stop, dist);
+  const turns = turn > -TURN_AHEAD_M && turn < TEAM_LONG + TURN_OUT_M;
+  let near = turns ? TURNING_M : COMES_M,
     side = 0;
   for (const b of buses) {
     if (!b.prop.active || Math.hypot(b.x - lead[0], b.z - lead[1]) > near) continue;
@@ -72,10 +78,11 @@ export function leanWanted(road: Path, stop: number, dist: number, buses: readon
     const far = Math.abs(on.s - s);
     if (on.away > ON_ROAD_M || far >= near) continue;
     const alike = (-Math.sin(b.yaw) * lead[2] - Math.cos(b.yaw) * lead[3]) * dir;
-    if (far > (alike > 0 ? ALONG_M : (on.s - s) * dir < 0 ? MET_M : COMES_M)) continue;
+    if (!turns && far > (alike > 0 ? ALONG_M : (on.s - s) * dir < 0 ? MET_M : COMES_M)) continue;
     near = far;
     side = -on.side;
   }
+  if (turns) return side * LEAN_TURN_M;
   return side && side * Math.min(LEAN_MOST_M, LEAN_M + PER_BEND * bendNear(road, s));
 }
 

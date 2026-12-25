@@ -61,17 +61,72 @@ for (let t = 0; t <= LEN; t += 0.25) {
     M.dogAt(road, 500, t, LEN, i, o);
     if (Math.abs(Math.hypot(o[2], o[3]) - 1) > 1e-9) headOk = false;
     if (o[0] < 500 - M.RUN_REACH - 1e-6 || o[0] > 500 + M.RUN_REACH + 1e-6) bounds = false;
-    if (Math.abs(o[1]) > 0.6) inside = false;
+    if (Math.abs(M.turnNear(road, 500, M.runDistance(t, LEN))) > 40 && Math.abs(o[1]) > 0.6) inside = false;
   }
   M.dogAt(road, 500, t, LEN, 0, o);
-  if (o[2] !== lastDir) turns = true;
-  lastDir = o[2];
+  if (Math.sign(o[2]) !== lastDir) turns = true;
+  lastDir = Math.sign(o[2]);
 }
 ok(startOk, "the leader starts at the stop heading up the road");
 ok(headOk, "every dog has a unit heading");
 ok(bounds, `the team stays within ${M.RUN_REACH} m of the stop`);
 ok(inside, "the dogs run side by side within about half a metre of the road line");
 ok(turns, "the team turns round at the end of its stretch");
+
+for (const lean of [0, -M.LEAN_MOST_M, 1.95]) {
+  const team = Array.from({ length: M.TEAM_SIZE }, () => [0, 0, 0, 0]);
+  const sled = [0, 0, 0, 0];
+  const SLED = { nose: 1.42, rear: 1.17, half: 0.28 };
+  let dogs = Infinity,
+    bySled = Infinity,
+    leap = 0,
+    astray = 0,
+    off = 0,
+    was = null;
+  for (let d = 0; d < 1400; d += 0.1) {
+    team.forEach((at, i) => M.dogAtDist(road, 500, d, i, at, lean));
+    M.sledAt(road, 500, d, sled, lean);
+    team.forEach((a, i) => {
+      for (const b of team.slice(0, i)) dogs = Math.min(dogs, Math.hypot(a[0] - b[0], a[1] - b[1]));
+      for (const e of [-0.55, 0, 0.45]) {
+        const x = a[0] + a[2] * e - sled[0],
+          z = a[1] + a[3] * e - sled[1];
+        const along = x * sled[2] + z * sled[3],
+          side = Math.abs(z * sled[2] - x * sled[3]);
+        bySled = Math.min(bySled, Math.hypot(Math.max(0, along - SLED.nose, -SLED.rear - along), Math.max(0, side - SLED.half)));
+      }
+      off = Math.max(off, Math.abs(a[1]));
+      if (!was) return;
+      const dx = a[0] - was[i][0],
+        dz = a[1] - was[i][1],
+        step = Math.hypot(dx, dz);
+      leap = Math.max(leap, step);
+      astray = Math.max(astray, 1 - (dx * a[2] + dz * a[3]) / step);
+    });
+    was = team.map((a) => [...a]);
+  }
+  ok(dogs > 0.7, `moved over by ${lean} m, no dog runs through another, turning or not (${dogs.toFixed(2)} m apart)`);
+  ok(bySled > 0.1, `nor does the sled go through a dog (${bySled.toFixed(2)} m)`);
+  ok(leap < 0.11 && astray < 0.02, "every dog runs the way it looks, without a leap");
+  ok(off < 3.8, `and stays on the road (${off.toFixed(2)} m from its middle)`);
+}
+
+{
+  let apart = 0,
+    slowest = 1,
+    even = true;
+  for (let d = 0; d < 1400; d += 0.5) {
+    const m = (d + M.RUN_REACH) % (4 * M.RUN_REACH);
+    const before = 500 - M.RUN_REACH + Math.min(m, 4 * M.RUN_REACH - m);
+    M.dogAtDist(road, 500, d, 0, o);
+    apart = Math.max(apart, Math.abs(o[0] - before));
+    const pace = (M.trackOf(road, 500, d + 0.01) - M.trackOf(road, 500, d - 0.01)) / 0.02;
+    if (Math.abs(pace - M.paceAt(road, 500, d)) > 1e-3) even = false;
+    slowest = Math.min(slowest, pace);
+  }
+  ok(apart < 21, `a friend whose version turns on the spot sees the leader at most ${apart.toFixed(1)} m away`);
+  ok(even && slowest > 0.5, "the team slows down for a turn, and the legs know how much");
+}
 
 // a short road clamps the stretch instead of running off it
 const short = new M.Path([
@@ -186,6 +241,8 @@ ok(!M.validHusky("done", M.validQuest("done", M.HUSKY_QID, [898_974_459, 1]).dat
     const lead = { x: 0, z: 0 };
     const view = {
       lead,
+      dist: 0,
+      lean: 0,
       group: { visible: true },
       hide() {
         c.hidden = true;
@@ -193,6 +250,7 @@ ok(!M.validHusky("done", M.validQuest("done", M.HUSKY_QID, [898_974_459, 1]).dat
       show(r, stop, dist, speed) {
         c.hidden = false;
         c.shown = { dist, speed };
+        view.dist = dist;
         M.dogAtDist(r, stop, dist, 0, o);
         lead.x = o[0];
         lead.z = o[1];
@@ -211,12 +269,24 @@ ok(!M.validHusky("done", M.validQuest("done", M.HUSKY_QID, [898_974_459, 1]).dat
         glue.update(c.time, x(c.time), z ?? 0);
       }
     };
-    return { glue, c, run, lead };
+    return { glue, c, run, lead, view };
   };
   const chaser = (lead) => {
     let x = 500;
     return () => (x += Math.sign(lead.x - x) * 0.4);
   };
+
+  const seen = mk();
+  const held = (secs) => {
+    seen.c.time = seen.c.h.start + secs * 0.5;
+    seen.glue.update(seen.c.time, 0, 0);
+    const traffic = { herd: [], gates: [] };
+    seen.glue.holdTraffic(traffic);
+    return traffic.herd.length + traffic.gates.length;
+  };
+  ok(held(5) === 0 && held(19) > 4, "traffic waits for a team that turns, not for one that runs along the road");
+  seen.view.group.visible = false;
+  ok(held(19) === 0, "nor for one that nobody sees");
 
   const a = mk();
   a.run(40, chaser(a.lead));

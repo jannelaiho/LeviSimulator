@@ -5,7 +5,7 @@ installBrowserStubs();
 const M = await bundleWorld(`
 export * from "./src/huskyrun/sim.ts";
 export { Path } from "./src/events/path.ts";
-export { Lean, LEAN_M, LEAN_MOST_M } from "./src/huskyrun/lean.ts";
+export { Lean, LEAN_M, LEAN_TURN_M } from "./src/huskyrun/lean.ts";
 export { buildLine, timetable } from "./src/bus/route.ts";
 export { DetourPlanner, noDetour } from "./src/bus/detour.ts";
 export { isVirtualStop, stopKerb } from "./src/world/busStopKerb.ts";
@@ -26,8 +26,7 @@ const HALF_WIDTH = 1.28,
   LEN = 360,
   NEAR_S = 1 / 20,
   FAR_S = 1 / 4,
-  STEP = 4,
-  ROUNDABOUT_M = 20;
+  STEP = 4;
 const { path: road, stop } = places.bus;
 const stops = f.busStops.flatMap((b) => {
   const k = M.isVirtualStop(b.name) ? null : M.stopKerb(f.roads, b.x, b.z);
@@ -51,7 +50,7 @@ const gap = (c, x, z) => {
 
 const at = [0, 0, 0, 0],
   mid = [0, 0, 0, 0];
-const seen = () => ({ met: 0, nearest: Infinity, nearestBefore: Infinity, furthest: 0, fastest: 0, idle: 0 });
+const seen = () => ({ met: 0, nearest: Infinity, nearestBefore: Infinity, furthest: 0, onRoad: 0, fastest: 0, idle: 0 });
 
 const pass = (start, from, len, distOf, r) => {
   const lean = new M.Lean();
@@ -67,10 +66,11 @@ const pass = (start, from, len, distOf, r) => {
     M.dogAtDist(road, stop, dist, 0, at, now);
     const far = Math.min(...coaches.map((c) => Math.hypot(c.x - at[0], c.z - at[1])));
     dt = far < 30 ? NEAR_S : FAR_S;
-    if (far > 90 && Math.abs(now) > 0.01) r.idle += dt;
+    const turn = M.turnNear(road, stop, dist);
+    const turns = turn > -60 && turn < 40;
+    if (!turns) r.onRoad = Math.max(r.onRoad, Math.abs(now));
+    if (!turns && far > 90 && Math.abs(now) > 0.01) r.idle += dt;
     if (t < from || far >= 30) continue;
-    // the team turns back in the mouth of the roundabout, where a bus sweeps the whole road (#3697)
-    if (M.placeOf(road, stop, dist).s < stop - M.RUN_REACH + ROUNDABOUT_M) continue;
     for (let i = 0; i < M.TEAM_SIZE; i++) {
       M.dogAtDist(road, stop, dist, i, at, now);
       M.dogAtDist(road, stop, dist, i, mid);
@@ -90,9 +90,10 @@ for (let start = 0; start < line.cycle; start += STEP) pass(start, 0, LEN, (t) =
 ok(loose.met > 20, `buses pass the team at many times of the timetable (${loose.met} runs)`);
 ok(loose.nearestBefore < 1.2, `in the middle of the road a dog would be in the bus's flank (${loose.nearestBefore.toFixed(2)} m)`);
 ok(loose.nearest >= ROOM, `no dog's middle comes nearer than ${ROOM} m to the middle line of a bus (${loose.nearest.toFixed(2)} m)`);
-ok(loose.furthest <= M.LEAN_MOST_M && M.LEAN_MOST_M < 1, "the team stays within a metre of where the version before shows it");
+ok(loose.onRoad <= M.LEAN_MOST_M, `between its turns the team moves over by at most ${M.LEAN_MOST_M} m (${loose.onRoad.toFixed(2)} m)`);
+ok(loose.furthest === M.LEAN_TURN_M, "for a turn it takes the half of the road that the bus leaves");
 ok(loose.fastest < 1e-9, "it moves over little by little");
-ok(loose.idle === 0, `and is in the middle of the road again when no bus is near (${loose.idle.toFixed(1)} s)`);
+ok(loose.idle === 0, `and between its turns is in the middle of the road again when no bus is near (${loose.idle.toFixed(1)} s)`);
 
 {
   const calmed = seen();

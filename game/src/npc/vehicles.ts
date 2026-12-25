@@ -363,6 +363,8 @@ const HERD_TURN_M = 3;
 /** Slowing for the herd starts early enough for this, in m/s²; a car can brake at 6. */
 const HERD_BRAKE = 4.5;
 const HERD_LAND_M = 40;
+/** Who waits at a gate never counts as standing for the village bus, which would swing round it. */
+const GATE_STOP_S = 10;
 const WARNED_M = 70;
 const WARNED_V = 6;
 
@@ -565,6 +567,8 @@ export class Vehicles {
   readonly others: number[] = [];
   readonly fixed: number[] = [];
   readonly herd: number[] = [];
+  /** Where a lane is shut for a while, as x and z: the village buses, which others make room for, drive on. */
+  readonly gates: number[] = [];
   /** x, z pairs: places drivers have been warned about, where they slow down */
   readonly warned: number[] = [];
   private fleet: Fleet | null = null;
@@ -983,6 +987,7 @@ export class Vehicles {
 
   private herdWithin(x: number, z: number, r: number): boolean {
     for (let i = 0; i < this.herd.length; i += 2) if (dist2(this.herd[i] - x, this.herd[i + 1] - z) < r) return true;
+    for (let i = 0; i < this.gates.length; i += 2) if (dist2(this.gates[i] - x, this.gates[i + 1] - z) < r) return true;
     return false;
   }
 
@@ -993,8 +998,7 @@ export class Vehicles {
 
   /** Looks for the herd along the way the car is about to take, around corners too. */
   private herdOnRoute(v: Vehicle, net: RoadNet, half: number, free: number): number {
-    const herd = this.herd;
-    if (!herd.length || !this.herdWithin(v.x, v.z, HERD_LOOK_M + 10)) return free;
+    if (!this.herdWithin(v.x, v.z, HERD_LOOK_M + 10)) return free;
     copyCursor(scout, v.cur);
     scoutRng.copy(this.turnsOf(v));
     for (let d = HERD_STEP_M; d - half < free && d <= HERD_LOOK_M; d += HERD_STEP_M) {
@@ -1180,7 +1184,8 @@ export class Vehicles {
     free = freeOnLine(obs, obs.length, v.x, v.z, fx, fz, half, 1.5, free);
     free = freeOnLine(this.others, this.others.length, v.x, v.z, fx, fz, half, 1.8, free);
     free = freeOnLine(this.fixed, this.fixed.length, v.x, v.z, fx, fz, half, 1.8, free);
-    const herd = this.herdOnRoute(v, net, half, freeOnLine(this.herd, this.herd.length, v.x, v.z, fx, fz, half, 1.8, 40));
+    const inFront = freeOnLine(this.herd, this.herd.length, v.x, v.z, fx, fz, half, 1.8, 40);
+    const herd = this.herdOnRoute(v, net, half, freeOnLine(this.gates, this.gates.length, v.x, v.z, fx, fz, half, 1.8, inFront));
     free = Math.min(free, herd);
     free = freeAt(c.px, c.pz, v.x, v.z, fx, fz, half, 1.8, free);
     free = Math.min(free, this.gapAhead(v));
@@ -1200,7 +1205,7 @@ export class Vehicles {
     v.braking = easing || want < v.v - 0.4 || (v.v < 0.3 && want < 0.3);
     v.v += clamp(want - v.v, -acc * dt, acc * dt);
     if (v.v < 0.3 && free < 10) {
-      v.stopT += dt;
+      v.stopT = this.gates.length ? Math.min(v.stopT + dt, GATE_STOP_S) : v.stopT + dt;
       if (v.stopT > 6 && v.honkT <= 0 && this.onHonk && d < 60) {
         v.honkT = 12;
         this.onHonk(
@@ -1413,7 +1418,7 @@ export class Vehicles {
   }
 
   private landsAtHerd(sl: Slot, late: number): boolean {
-    if (!this.herd.length) return false;
+    if (!this.herd.length && !this.gates.length) return false;
     this.fleet!.landing(sl, late, tmp);
     return this.herdWithin(tmp[0], tmp[1], HERD_LAND_M);
   }

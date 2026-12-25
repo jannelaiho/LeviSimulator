@@ -26,6 +26,7 @@ import { Roadside } from "./roadside";
 import { WallDrifts } from "./wallDrifts";
 import { SnowBankField } from "./snowBanks";
 import { Sky } from "./sky";
+import { Grid } from "./grid";
 import { BRANCH_SHARE, FOREST_OFF_WALL_M, Forest, setForestNight } from "./trees";
 import { ForestDressing } from "./forestDressing";
 import { applyTimberGlass } from "./timberGlass";
@@ -493,13 +494,20 @@ function addSiteAvoidance(root: THREE.Group, features: WorldFeatures, props: Pro
 const EAVE_M = 3;
 const BANNER_ROOM_M = 2;
 const EAVE_OUT_M = 0.85;
+const FENCE_CELL_M = 16;
+/** More than the widest tree's branches reach. */
+const MOST_REACH_M = 9;
 /** Whether the branches of a tree would reach through a roof or a yard fence. */
-function treeInThings(queries: WorldQueries, fences: readonly number[]): (x: number, z: number, w: number, h: number) => boolean {
+function treeInThings(queries: WorldQueries, fences: readonly number[], half: number): (x: number, z: number, w: number, h: number) => boolean {
+  const near = new Grid(half, FENCE_CELL_M);
+  for (let i = 0; i < fences.length; i += 2)
+    near.insertBox(i, fences[i] - MOST_REACH_M, fences[i + 1] - MOST_REACH_M, fences[i] + MOST_REACH_M, fences[i + 1] + MOST_REACH_M);
   return (x, z, w, h) => {
     const reach = BRANCH_SHARE * w;
     const atEave = reach * Math.max(0, 1 - EAVE_M / h) + EAVE_OUT_M;
     if (atEave > FOREST_OFF_WALL_M && queries.nearBuilding(x, z, atEave)) return true;
-    for (let i = 0; i < fences.length; i += 2) if (Math.abs(fences[i] - x) < reach && Math.hypot(fences[i] - x, fences[i + 1] - z) < reach) return true;
+    const list = near.at(x, z);
+    if (list) for (const i of list) if (Math.hypot(fences[i] - x, fences[i + 1] - z) < reach) return true;
     return false;
   };
 }
@@ -515,7 +523,7 @@ function buildForestLayer(
   tuikku: ReturnType<typeof TuikkuSite.create>,
   terrain: ReturnType<typeof buildGround>,
 ) {
-  const forest = new Forest(hf, features, forestImg, props.avoid, treeInThings(queries, props.fences));
+  const forest = new Forest(hf, features, forestImg, props.avoid, treeInThings(queries, props.fences, hf.half));
   props.drawSlopeMap(forest.densityAt);
   tuikku?.setForest(forest.densityAt, hf, features);
   terrain.uniforms.uForestGain.value = forest.maskGain;

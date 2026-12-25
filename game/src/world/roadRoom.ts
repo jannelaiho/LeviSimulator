@@ -118,7 +118,7 @@ export class RoadRoom {
       const steps = Math.ceil(len / CUT_STEP_M);
       for (let k = 0; k <= steps; k++) {
         const at: Pt = [ax + ((bx - ax) * k) / steps, az + ((bz - az) * k) / steps];
-        if (this.thin(this.roomAt(points[i - 1], points[i], at, hw))) {
+        if (!this.empty(at[0], at[1], ALONG_REACH_M + 0.7 * LEAST_ROOM_M) && this.thin(this.roomAt(points[i - 1], points[i], at, hw))) {
           cut = true;
           if (part.length && k > 1) part.push([ax + ((bx - ax) * (k - 1)) / steps, az + ((bz - az) * (k - 1)) / steps]);
           stop();

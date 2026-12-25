@@ -254,6 +254,11 @@ export class RadialWheel {
     this.pickFromStick();
   }
 
+  /** Picks the slot a controller's stick points at (y down). */
+  aim(x: number, y: number): void {
+    this.move(x * 2 * STICK, y * 2 * STICK);
+  }
+
   get keyHighlighted(): boolean {
     return this.keyed && this.sel >= 0;
   }

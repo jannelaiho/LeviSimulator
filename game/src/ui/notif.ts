@@ -1,5 +1,6 @@
 import type { SimState } from "../sim/types";
 import { audio } from "../audio";
+import { keyText } from "./keyLayout";
 import { addSettingSelect } from "./audioSettings";
 import { iconHtml } from "../player/phoneIcons";
 import { enqueue, type NotifAlert, type NotifItem, pickBanner, takeBanner } from "./notifQueue";
@@ -328,7 +329,7 @@ export class Notifier {
           ? "Tap to see the search area"
           : "Tap to open the map"
         : "Tap to open"
-      : `${it.app === "maps" ? "" : "Phone "}<kbd>P</kbd> to ${it.app === "maps" ? (area ? "see the search area" : "open the map") : "see it"}`;
+      : `${it.app === "maps" ? "" : "Phone "}<kbd>${keyText("P")}</kbd> to ${it.app === "maps" ? (area ? "see the search area" : "open the map") : "see it"}`;
     const icon = iconHtml(it.icon ?? APP_ICON[it.app] ?? "selfie", "ic");
     if (alert) {
       this.ban.innerHTML = `${icon}<span class="tx"><b></b><span class="ln"></span><small>${hint}</small></span>`;
@@ -385,7 +386,7 @@ export class Notifier {
     if (show) {
       const tl = this.o.hudRoot.querySelector(".hud-tl");
       if (tl && this.chip.parentElement !== tl) tl.append(this.chip);
-      const html = `Phone <b>${n > 9 ? "9+" : n}</b> · <kbd>P</kbd>`;
+      const html = `Phone <b>${n > 9 ? "9+" : n}</b> · <kbd>${keyText("P")}</kbd>`;
       if (this.chip.innerHTML !== html) this.chip.innerHTML = html;
     }
     const ph = document.querySelector<HTMLElement>(".tc-ph");

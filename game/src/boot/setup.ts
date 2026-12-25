@@ -208,6 +208,7 @@ export async function bootCore(g: Game): Promise<void> {
     ui: {
       overlayOpen: () => overlayOpen(g),
       choice: g.choice,
+      map: g.map,
       toggleMap: (on) => toggleMap(g, on),
       jump: (message, go) => g.cover.jump(message, go),
       openCounter: (title, idle, line, rows, keep) => openCounter(g, title, idle, line, rows, { keep }),

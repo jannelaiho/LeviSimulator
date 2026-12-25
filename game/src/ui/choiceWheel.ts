@@ -1,6 +1,7 @@
 import { RadialWheel, type WheelGeometry, type WheelSlot } from "./radialWheel";
 import { choiceKey, layoutChoices, refusal, stepSlot } from "./choiceLayout";
 import { keysHint, type WheelNode } from "./wheelKeys";
+import { padButtons } from "./keyLayout";
 import { stripEmoji } from "./theme";
 
 export interface Choice {
@@ -183,6 +184,12 @@ export class ChoiceWheel {
     }
   }
 
+  aim(x: number, y: number): void {
+    if (!this.spec) return;
+    this.w.aim(x, y);
+    this.keyed = this.w.selected >= 0;
+  }
+
   key(code: string): boolean {
     const s = this.spec;
     if (!s) return false;
@@ -305,7 +312,14 @@ export class ChoiceWheel {
     const g = this.grp ? this.groupNode(this.grp) : null;
     const canBack = !!g || !!s.onBack;
     const n = this.ring.length;
-    const hint = touch ? (canBack ? "Tap here to go back" : "Tap to choose") : `${keysHint(n)}${canBack ? " · Esc back" : " · E leave"}`;
+    const pad = padButtons();
+    const hint = touch
+      ? canBack
+        ? "Tap here to go back"
+        : "Tap to choose"
+      : pad
+        ? `${pad.south} choose · ${pad.east} ${canBack ? "back" : "leave"}`
+        : `${keysHint(n)}${canBack ? " · Esc back" : " · E leave"}`;
     this.w.retitle(g ? `${stripEmoji(s.title)} › ${g.label}` : stripEmoji(s.title), hint, why || (s.idle ?? ""));
     if (this.keyed && this.w.selected < 0) this.keyed = false;
   }

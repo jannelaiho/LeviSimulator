@@ -1,3 +1,5 @@
+import type { PadButtons } from "./padNames";
+
 function keycaps(k: string): string {
   return k.replace(/\b([A-Z]|[1-8]–[1-8]|Space|Shift|Esc|Backspace|Tab|Enter)\b/g, "<kbd>$1</kbd>");
 }
@@ -37,10 +39,36 @@ const TOUCHES: [string, string][] = [
   ["Menu", "Map, chat, settings, back to the title"],
 ];
 
+const padRows = (b: PadButtons): [string, string][] => [
+  ["Left stick", `Move, ski, steer. Press ${b.l3} to run`],
+  ["Right stick", "Look around"],
+  [b.south, "Jump, hold for higher. Handbrake in a car"],
+  [b.west, "Talk, sit, open, ride, get off. Hold to grab, dig or pick up"],
+  [b.east, "Use what you hold. Empty hands punch. Hold to throw it"],
+  [b.north, "Skis on and off. Hold to put them away"],
+  [`${b.r2} / ${b.l2}`, "Punch and shove, fire and aim, gas and brake"],
+  [b.r3, "Kick. Hood view in a car"],
+  [b.r1, "Snowball, or reload a gun"],
+  [b.l1, "Hold for your stuff and emotes"],
+  ["D-pad ↑ ↓", "Phone, emotes"],
+  ["D-pad ←", "Today's list. Radio in a car. No to an invitation"],
+  ["D-pad →", "Hold to talk. Yes to an invitation"],
+  [b.view, "Map"],
+  [b.menu, "Menu"],
+];
+
 const card = (body: string, foot: string, close: string): string =>
   `<div class="card"><h2>Controls</h2>${body}<div class="menu-foot"><span>${foot}</span><span>${close}</span></div></div>`;
 
-export function helpCard(touch: boolean): string {
+export function helpCard(touch: boolean, pad: PadButtons | null = null): string {
+  if (pad)
+    return card(
+      `<ul class="help-keys">${padRows(pad)
+        .map(([k, v]) => `<li><span class="k"><kbd>${k}</kbd></span><span>${v}</span></li>`)
+        .join("")}</ul>`,
+      "The prompt at the bottom says what to press.",
+      `${pad.east} closes`,
+    );
   if (touch) return card(`<ul class="help-keys">${TOUCHES.map(([k, v]) => `<li><b>${k}</b><span>${v}</span></li>`).join("")}</ul>`, "", "Tap to close");
   return card(
     `<div class="help-rules">${RULES.map(([k, t, d]) => `<div class="help-rule"><kbd>${k}</kbd><b>${t}</b><span>${d}</span></div>`).join("")}</div>

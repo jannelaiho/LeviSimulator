@@ -97,9 +97,11 @@ export class TabWheel {
     const el = this.w.element;
     this.tabsEl = document.createElement("div");
     this.tabsEl.className = "tabbar";
-    this.tabsEl.innerHTML = `<b data-tab="gear"><span class="k">I</span>Gear</b><b data-tab="emotes"><span class="k">Y</span>Emotes</b>`;
+    this.tabsEl.innerHTML = `<b data-tab="gear"><span class="k"></span>Gear</b><b data-tab="emotes"><span class="k"></span>Emotes</b>`;
+    const gearKey = this.tabsEl.querySelector("[data-tab=gear] .k")!;
     const emotesKey = this.tabsEl.querySelector("[data-tab=emotes] .k")!;
     withKeyLayout(() => {
+      gearKey.textContent = keyText("I");
       emotesKey.textContent = keyText("Y");
     });
     el.append(this.tabsEl);
@@ -243,6 +245,10 @@ export class TabWheel {
 
   move(dx: number, dy: number): void {
     this.w.move(dx, dy);
+  }
+
+  aim(x: number, y: number): void {
+    this.w.aim(x, y);
   }
 
   click(): void {
@@ -441,7 +447,7 @@ export class TabWheel {
         disabled: e.disabled,
         held: e.held,
         stack: n > 1 && st ? { at: st.at + 1, of: n } : undefined,
-        alt: gear && e.alt ? (touch ? { key: "Press & hold", text: e.alt.text } : e.alt) : undefined,
+        alt: gear && e.alt ? (touch ? { key: "Press & hold", text: e.alt.text } : { key: keyText(e.alt.key), text: e.alt.text }) : undefined,
       };
     });
   }

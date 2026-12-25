@@ -65,7 +65,7 @@ export function inPicture(ctx: AppContext, s: SimState): Found[] {
     if (AT.z >= 0) return;
     AT.applyMatrix4(cam.projectionMatrix);
     const good = quality(r / d / half, AT.x, AT.y);
-    if (good <= (out.get(key)?.good ?? 0) || hidden(world, AT.set(x, y, z), r)) return;
+    if (!(good > (out.get(key)?.good ?? 0)) || hidden(world, AT.set(x, y, z), r)) return;
     out.set(key, { key, title, good });
   };
 

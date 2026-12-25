@@ -5,6 +5,7 @@ installBrowserStubs({ noisyPixels: true });
 const M = await bundleWorld(`
 export { collideThin } from "./src/world/thinSolids.ts";
 export { solidToWalkers, meshSolidToWalkers } from "./src/world/walkerSolids.ts";
+export { DrivewayHeap, heapReach } from "./src/player/drivewayHeap.ts";
 export { Proto } from "./src/world/mesh.ts";
 export { onPlaced } from "./src/world/placed.ts";
 export { seatsNear } from "./src/world/seats.ts";
@@ -57,6 +58,38 @@ sign.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 0.1).translate(0, 0.8, 0
 sign.add(new THREE.Mesh(new THREE.SphereGeometry(0.9).translate(0, 1.2, 0), new THREE.MeshBasicMaterial({ transparent: true })));
 M.meshSolidToWalkers(sign, flat);
 ok(blocks(FAR + 60, FAR) && !blocks(FAR + 60.8, FAR), "a signboard's post stops a walker, but not the glow of its lamp");
+
+sign.visible = false;
+ok(!blocks(FAR + 60, FAR), "and lets everybody through while it is hidden");
+sign.visible = true;
+const season = new THREE.Group();
+season.add(sign);
+season.visible = false;
+ok(!blocks(FAR + 60, FAR), "or while what it belongs to is hidden");
+season.visible = true;
+ok(blocks(FAR + 60, FAR), "and stops them again once it is back");
+
+const HEAP = { x: FAR + 80, z: FAR };
+const away = { x: HEAP.x + 10, z: HEAP.z };
+const heap = new M.DrivewayHeap(HEAP.x, GROUND, HEAP.z, 0.6);
+const stake = [HEAP.x + 1.8 * Math.cos(0.6) + 1.8 * Math.sin(0.6), HEAP.z - 1.8 * Math.sin(0.6) + 1.8 * Math.cos(0.6)];
+const around = [0, 1, 2, 3, 4, 5].map((a) => [HEAP.x + 1.4 * Math.cos(a), HEAP.z + 1.4 * Math.sin(a)]);
+const heapStops = () => blocks(HEAP.x, HEAP.z) && around.every(([x, z]) => blocks(x, z)) && blocks(...stake);
+const heapFree = () => !blocks(HEAP.x, HEAP.z) && !around.some(([x, z]) => blocks(x, z)) && !blocks(...stake);
+heap.show(true, 1, away);
+ok(heapStops(), "a heap to shovel and its stakes stop a walker from every side");
+const reach = M.heapReach(1) + 0.4;
+ok(reach < 2.4, `who stands against the heap still reaches it with the shovel (${reach.toFixed(2)} m)`);
+heap.show(true, 0.7, away);
+ok(blocks(HEAP.x, HEAP.z) && !around.some(([x, z]) => blocks(x, z)), "it stops less as it gets smaller");
+heap.show(true, 0.2, away);
+ok(!blocks(HEAP.x, HEAP.z) && blocks(...stake), "what is left when most is shovelled is stepped over");
+heap.show(false, 1, HEAP);
+ok(heapFree(), "a shovelled driveway is free to walk");
+heap.show(true, 1, HEAP);
+ok(heapFree(), "a heap that comes back round somebody lets them out");
+heap.show(true, 1, away);
+ok(heapStops(), "and is solid once they have left");
 
 const sleds = props.takeables().filter((t) => t.kind === "kicksled");
 const sled = sleds.find((t) => sleds.every((o) => o === t || Math.hypot(o.x - t.x, o.z - t.z) > 3) && !world.collide(new THREE.Vector3(t.x, 0, t.z), 0.6));
@@ -134,5 +167,47 @@ ok(!sheds.some(alongWall), "but follows somebody who walks along its wall");
 const inRoof = (out, up) => q.inEave(under.x + under.nx * out, under.y + up, under.z + under.nz * out);
 ok(inRoof(1, 3), "a camera does not go into a door's canopy");
 ok(!inRoof(1, 2) && !inRoof(1, 4) && !inRoof(6, 3), "but under it, over it and past it");
+
+const inOverhang = (x, z) => [3, 3.5, 4].some((up) => q.inEave(x, world.heightAt(x, z) + up, z));
+const BALCONIES = [
+  [-1435.8, -1823.4],
+  [-1768.3, -1755.6],
+  [-1517.3, -2259.8],
+];
+ok(
+  BALCONIES.every(([x, z]) => inOverhang(x, z)),
+  "a camera stays out of the village's balconies",
+);
+const NEVER_BUILT = [
+  [-1272.3, -2126.8],
+  [-1257.9, -2098.5],
+  [-1405.6, -1797.6],
+  [-1422.2, -1818.3],
+  [-1438.5, -1818],
+];
+ok(!NEVER_BUILT.some(([x, z]) => inOverhang(x, z)), "and does not keep out of one that only the older shape of a house had");
+q.addEave(FAR, FAR, 0, 2, 0.6, 103, 104);
+ok(q.inEave(FAR, 102.8, FAR) && !q.inEave(FAR, 102, FAR), "a camera does not go into a balcony");
+const eaves = [...town.roofInfo.values()].flatMap((info) => info.eaves);
+const atEdge = new THREE.Vector3();
+const touchesEdge = ([ax, ay, az, bx, by, bz]) => {
+  const x = (ax + bx) / 2,
+    y = (ay + by) / 2,
+    z = (az + bz) / 2 + 0.05;
+  q.clearEaves(atEdge.set(x, y - 0.1, z));
+  return atEdge.distanceTo(new THREE.Vector3(x, y - 0.1, z)) < 0.1;
+};
+const cut = eaves.filter(touchesEdge).length;
+ok(eaves.length > 1000 && cut < eaves.length / 50, `nor right at the edge of a roof (${cut} of ${eaves.length} are)`);
+q.addRoofEdge(FAR + 30, FAR, FAR + 30, FAR + 10, 102.5, 103.5);
+const cam = new THREE.Vector3();
+const cleared = (x, y, z) => {
+  q.clearEaves(cam.set(x, y, z));
+  return [cam.x - FAR - 30, cam.y, cam.z - FAR].map((n) => +n.toFixed(2)).join();
+};
+ok(!q.inEave(FAR + 30.1, 103, FAR + 5), "the edge of a roof does not pull the camera in");
+ok(cleared(FAR + 30.1, 103, FAR + 5) === "0.4,103,5" && cleared(FAR + 29.9, 103, FAR + 5) === "-0.4,103,5", "but its icicles stay off the picture's near edge");
+ok(cleared(FAR + 30, 102.3, FAR + 5) === "0,102.1,5", "also from below");
+ok(cleared(FAR + 30.5, 103, FAR + 5) === "0.5,103,5" && cleared(FAR + 30.1, 103, FAR + 11) === "0.1,103,11", "and nothing moves a camera that is clear of it");
 
 process.exit(bad ? 1 : 0);

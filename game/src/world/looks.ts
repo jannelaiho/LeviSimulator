@@ -342,6 +342,20 @@ function lettering(text: string, fg: string, bg: string | null, glow: string | n
   };
 }
 
+/** Keeps a camera out of a balcony of `protos().balcony` that stands at `m`. */
+export function balconyEave(q: WorldQueries, m: THREE.Matrix4): void {
+  const e = m.elements;
+  q.addEave(
+    e[12] + e[8] * 0.65,
+    e[14] + e[10] * 0.65,
+    Math.atan2(e[8], e[10]),
+    1.28 * Math.hypot(e[0], e[2]),
+    0.67 * Math.hypot(e[8], e[10]),
+    e[13] - 0.07,
+    e[13] + 1.05,
+  );
+}
+
 export function coreBalconies(c: LookCtx, edge: number): void {
   const F = frameOf(c.pts, edge);
   if (F.len < 7 || c.bd.levels < 2) return;
@@ -353,6 +367,7 @@ export function coreBalconies(c: LookCtx, edge: number): void {
     if (edge === c.doorEdge && Math.abs(s - c.doorS) < 2.2 && c.bd.levels < 2) continue;
     for (let lv = 1; lv < c.bd.levels && c.ground + lv * CELL_M < c.top - 1; lv++) {
       c.D.add(bp, place(F.ax + F.ux * s, c.ground + lv * CELL_M + 0.05, F.az + F.uz * s, yawOf(F), 1.2, 1, 1, m4));
+      balconyEave(c.q, m4);
       if (lv === 1) solidToWalkers(bp, m4, c.heightAt);
     }
   }
@@ -523,6 +538,7 @@ export function zeroPoint(c: LookCtx): void {
   }
   const bs2 = 2.5 * w;
   c.D.add(c.balcony(LOOK.white), place(F.ax + F.ux * bs2, c.ground + 3.45, F.az + F.uz * bs2, yawOf(F), 2.2, 1, 1.1, m4));
+  balconyEave(c.q, m4);
   const sx = F.ax + F.ux * 1.5 * w + F.nx * 0.2,
     sz = F.az + F.uz * 1.5 * w + F.nz * 0.2;
   c.addSign(
@@ -870,8 +886,10 @@ export function oldPals(c: LookCtx): void {
     const G = frameOf(pts, gi);
     const s = G.len * 0.35;
     for (const lv of [1, 2])
-      if (c.ground + lv * CELL_M < c.top + 2.5)
+      if (c.ground + lv * CELL_M < c.top + 2.5) {
         c.D.add(c.balcony(white), place(G.ax + G.ux * s, c.ground + lv * CELL_M + 0.4, G.az + G.uz * s, yawOf(G), 1.4, 1, 0.9, m4));
+        balconyEave(c.q, m4);
+      }
     const ls = s + 2.1;
     c.D.add(
       new Proto([
@@ -892,6 +910,7 @@ export function oldPals(c: LookCtx): void {
     place(D0.ax + D0.ux * s2, c.ground + CELL_M + 0.4, D0.az + D0.uz * s2, yawOf(D0), 1, 1, 1, m4),
   );
   c.D.add(c.balcony(white), place(D0.ax + D0.ux * s2, c.ground + CELL_M + 0.45, D0.az + D0.uz * s2, yawOf(D0), 1.75, 1, 1.15, m4));
+  balconyEave(c.q, m4);
 }
 
 export function iihku(c: LookCtx): void {

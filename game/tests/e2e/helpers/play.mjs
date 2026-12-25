@@ -79,6 +79,8 @@ function installPlay() {
   const mover = () => L.state.drive?.vehicles.find((v) => v.id === L.state.drive.current) ?? L.state.player;
   ski.start = (line, top, push, ahead) => {
     Object.assign(back, { until: 0, since: performance.now() });
+    // the time trial's line holds its turn twice
+    line = line.filter(([x, z], i) => !i || x !== line[i - 1][0] || z !== line[i - 1][1]);
     const p = mover();
     const away = line.map(([x, z]) => Math.hypot(x - p.x, z - p.z));
     const closest = Math.min(...away);
@@ -93,6 +95,11 @@ function installPlay() {
     ski.on = false;
     letGo();
   };
+  const HAIRPIN_M = 3;
+  const turnsBack = (i) => {
+    const [a, b, c] = [ski.line[i - 1], ski.line[i], ski.line[i + 1]];
+    return !!c && (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) < 0;
+  };
   // `ski.next` becomes the end of the stretch the player is abreast of; null once they are past the whole line
   const onLine = (p) => {
     const { line, ahead } = ski;
@@ -100,8 +107,9 @@ function installPlay() {
     let t;
     for (; ; i++) {
       const [[ax, az], [bx, bz]] = [line[i - 1], line[i]];
-      t = ((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1);
-      if (t < 1) break;
+      t = ((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2);
+      // somebody heading for a hairpin never gets past its end, only near it
+      if (t < 1 && !(turnsBack(i) && Math.hypot(bx - p.x, bz - p.z) < HAIRPIN_M)) break;
       if (i === line.length - 1) return null;
     }
     ski.next = i;
@@ -113,6 +121,8 @@ function installPlay() {
       if (d > left) return [x + ((bx - x) * left) / d, z + ((bz - z) * left) / d];
       left -= d;
       [x, z] = line[i];
+      // aiming round a hairpin would turn the skier before they reach it
+      if (turnsBack(i)) break;
     }
     return [x, z];
   };

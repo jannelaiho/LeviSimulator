@@ -28,6 +28,7 @@ import type { BuildingData, World } from "../types";
 import { pointInPolygon } from "../world/util";
 import { carRidePose, sledRidePose, SLED_ANCHOR } from "../player/ridePose";
 import { boxPush } from "./boxPush";
+import type { CarFoot, CarSpot } from "./steerClear";
 import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
@@ -923,6 +924,19 @@ export class Vehicles {
     for (const v of this.groomers) if (v.active && boxPush(p, v.x, v.z, v.yaw, footOf(v), r, v.v)) pushed = true;
     for (const q of this.props) if (q.active && boxPush(p, q.x, q.z, q.yaw, q.box, r, q.v)) pushed = true;
     return pushed;
+  }
+
+  /** Out of the way of a vehicle that stands; one that moves hits. */
+  keepOut(p: { x: number; z: number }, r: number): void {
+    for (const v of this.list) if (v.active && v.v < 1) boxPush(p, v.x, v.z, v.yaw, footOf(v), r);
+    for (const v of this.props) if (v.active && v.v < 1) boxPush(p, v.x, v.z, v.yaw, v.box, r);
+  }
+
+  around(x: number, z: number, r: number, cars: CarSpot[], feet: CarFoot[]): void {
+    let n = 0;
+    for (const v of this.list) if (v.active && Math.abs(v.x - x) < r && Math.abs(v.z - z) < r) (cars[n] = v), (feet[n++] = footOf(v));
+    for (const v of this.props) if (v.active && Math.abs(v.x - x) < r && Math.abs(v.z - z) < r) (cars[n] = v), (feet[n++] = v.box);
+    cars.length = feet.length = n;
   }
 
   reachPast(side: number, room: number, x: number, z: number, nx: number, nz: number, px: number, pz: number, dx: number, dz: number): number {

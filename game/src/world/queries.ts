@@ -19,6 +19,8 @@ const LOG_WALL_LEAST_M = 1.5;
 const EAVE_ROOM_M = 0.35;
 /** Less than a walker leaves who slides along the wall below, or the camera behind them would count as in the roof. */
 const EAVE_SIDE_M = 0.1;
+/** The corner of the picture's near edge is this far from the camera. */
+const NEAR_EDGE_M = 0.4;
 
 const hasLogEnds = (b: BuildingData): boolean => b.logs ?? b.kind === "cabin";
 
@@ -160,7 +162,7 @@ export class WorldQueries {
     this.roadGrid = new Grid(half);
     this.pisteGrid = new Grid(half);
     this.areaGrid = new Grid(half);
-    this.eaveGrid = new Grid(half);
+    this.eaveGrid = new Grid(half, FINE);
 
     f.buildings.forEach((b, i) => {
       let x0 = Infinity,
@@ -383,7 +385,7 @@ export class WorldQueries {
     return Math.min(base + h, gable.eaveY) - WALL_TOP_M;
   }
   private gables = new Map<number, GableTop>();
-  private eaves: { x: number; z: number; c: number; s: number; hw: number; hd: number; lo: number; hi: number }[] = [];
+  private eaves: { x: number; z: number; c: number; s: number; hw: number; hd: number; lo: number; hi: number; open: boolean }[] = [];
   shapeRoof(building: string, gable: GableTop): void {
     const i = this.buildings.findIndex((b) => b.id === building);
     if (i >= 0) this.gables.set(i, gable);
@@ -510,19 +512,46 @@ export class WorldQueries {
   }
 
   /** A small roof that stands out where nothing solid is, from `lo` to `hi` in world height. */
-  addEave(x: number, z: number, yaw: number, hw: number, hd: number, lo: number, hi: number): void {
-    this.eaves.push({ x, z, c: Math.cos(yaw), s: Math.sin(yaw), hw, hd, lo, hi });
-    const reach = Math.hypot(hw, hd) + EAVE_SIDE_M;
+  addEave(x: number, z: number, yaw: number, hw: number, hd: number, lo: number, hi: number, open = false): void {
+    this.eaves.push({ x, z, c: Math.cos(yaw), s: Math.sin(yaw), hw, hd, lo, hi, open });
+    const reach = Math.hypot(hw, hd) + NEAR_EDGE_M;
     this.eaveGrid.insertBox(this.eaves.length - 1, x - reach, z - reach, x + reach, z + reach);
   }
 
-  /** Whether a camera here would be in a door's canopy or a shed's roof. */
+  /** The edge of a house's roof with its icicles: a camera keeps its near edge off them, and may well look out from under them. */
+  addRoofEdge(ax: number, az: number, bx: number, bz: number, lo: number, hi: number): void {
+    this.addEave((ax + bx) / 2, (az + bz) / 2, Math.atan2(az - bz, bx - ax), Math.hypot(bx - ax, bz - az) / 2, 0, lo, hi, true);
+  }
+
+  /** Moves a camera so far from what stands out over it that none of it is cut open by the picture's near edge. */
+  clearEaves(pos: THREE.Vector3): void {
+    const near = this.eaveGrid.at(pos.x, pos.z);
+    if (!near) return;
+    for (const i of near) {
+      const e = this.eaves[i];
+      const dx = pos.x - e.x,
+        dz = pos.z - e.z;
+      const u = dx * e.c - dz * e.s,
+        v = dx * e.s + dz * e.c;
+      const outU = u - Math.max(-e.hw, Math.min(e.hw, u)),
+        outV = v - Math.max(-e.hd, Math.min(e.hd, v)),
+        outY = pos.y - Math.max(e.lo, Math.min(e.hi, pos.y));
+      const d = Math.hypot(outU, outV, outY);
+      if (d >= NEAR_EDGE_M || d < 1e-3) continue;
+      const push = (NEAR_EDGE_M - d) / d;
+      pos.x += (outU * e.c + outV * e.s) * push;
+      pos.y += outY * push;
+      pos.z += (outV * e.c - outU * e.s) * push;
+    }
+  }
+
+  /** Whether a camera here would be in a door's canopy, a balcony or a shed's roof. */
   inEave(x: number, y: number, z: number): boolean {
     const near = this.eaveGrid.at(x, z);
     if (!near) return false;
     for (const i of near) {
       const e = this.eaves[i];
-      if (y <= e.lo - EAVE_ROOM_M || y >= e.hi + EAVE_ROOM_M) continue;
+      if (e.open || y <= e.lo - EAVE_ROOM_M || y >= e.hi + EAVE_ROOM_M) continue;
       const dx = x - e.x,
         dz = z - e.z;
       if (Math.abs(dx * e.c - dz * e.s) < e.hw + EAVE_SIDE_M && Math.abs(dx * e.s + dz * e.c) < e.hd + EAVE_SIDE_M) return true;

@@ -6,20 +6,10 @@ import type { SimState } from "../../../../game/src/sim";
 import { currentViewYaw, PRIORITY, registerAction } from "../../../../game/src/player/actions";
 import { type CharacterBatch, newPose, type Look, type Pose } from "../../../../game/src/npc/rig";
 import { idlePose } from "../../../../game/src/npc/anim";
+import { BRACE } from "../../../../game/src/npc/loads";
 import { makeLook } from "../../../../game/src/npc/look";
 import { Rng } from "../../../../game/src/npc/rng";
-import {
-  DRILL_CRANK,
-  DRILL_DEEP,
-  DRILL_EMOTE,
-  DRILL_PAD,
-  DRILL_S,
-  DRILL_STAND,
-  DRILL_TURN,
-  drillPose,
-  fishPose,
-  ROD_AT,
-} from "../../../../game/src/minigames/poses";
+import { DRILL_DEEP, DRILL_EMOTE, DRILL_PAD, DRILL_S, DRILL_STAND, DRILL_TURN, drillPose, fishPose, ROD_AT } from "../../../../game/src/minigames/poses";
 import { GAME_EMOTE } from "../../../../game/src/player/emotes";
 import { CANVAS_TEXT_PX, clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "../../../../game/src/minigames/common";
 import { biteMul } from "../../../../game/src/sim/progress";
@@ -415,12 +405,20 @@ export class IceFishing implements Minigame {
     const g = new THREE.Group();
     const steel = new THREE.MeshLambertMaterial({ color: 0x9aa4ae });
     const red = new THREE.MeshLambertMaterial({ color: 0xc8281e });
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, DRILL_PAD, 6), steel);
-    shaft.position.y = DRILL_PAD / 2;
-    const crank = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, DRILL_CRANK + 0.03), red);
-    crank.position.set(0, 1.05, DRILL_CRANK / 2);
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.12, 6), red);
-    knob.position.set(0, 1.11, DRILL_CRANK);
+    const rod = (r: number, from: number, to: number, z: number, mat: THREE.Material): THREE.Mesh => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, to - from, 6), mat);
+      m.position.set(0, (from + to) / 2, z);
+      return m;
+    };
+    const [bendTop, bendFoot] = [DRILL_PAD - BRACE.top, DRILL_PAD - BRACE.foot];
+    const arms = [bendTop, bendFoot].map((y) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, BRACE.r + 0.03), steel);
+      m.position.set(0, y, BRACE.r / 2);
+      return m;
+    });
+    const shaft = rod(0.016, 0, bendFoot, 0, steel);
+    const neck = rod(0.016, bendTop, DRILL_PAD, 0, steel);
+    const grip = rod(0.02, bendFoot, bendTop, BRACE.r, red);
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.04, 10), red);
     top.position.set(0, DRILL_PAD - 0.02, 0);
     const spiral = new THREE.Group();
@@ -430,7 +428,7 @@ export class IceFishing implements Minigame {
       b.rotation.y = i * 0.7;
       spiral.add(b);
     }
-    g.add(shaft, crank, knob, top, spiral);
+    g.add(shaft, neck, ...arms, grip, top, spiral);
     return g;
   }
 

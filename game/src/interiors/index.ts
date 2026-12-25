@@ -1804,7 +1804,7 @@ export class InteriorSystem {
       const busy = (c.flags & (NF.seated | NF.dance | NF.sing | NF.sleep | NF.plunge)) !== 0;
       if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);
       if (!busy) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);
-      if (!busy) remoteSkiPose(r.id, p, time);
+      if (!busy) remoteSkiPose(r.id, p, time, look.scale, look.bulk);
       if (!(c.flags & NF.sing)) clearHeld(p);
       if (remoteHands.pose) {
         const g = INDOOR_GATE;

@@ -53,7 +53,13 @@ const CARRIER_GAP = 1.15;
 const CARRIER_TURN = 1.2;
 
 async function until(ok: () => boolean, ms: number): Promise<boolean> {
-  for (const t0 = performance.now(); !ok(); await new Promise((r) => setTimeout(r, 50))) if (performance.now() - t0 > ms) return false;
+  for (const t0 = performance.now(); !ok(); await new Promise((r) => setTimeout(r, 50))) {
+    if (performance.now() - t0 > ms) return false;
+    // a microtask later, so that `__seed.during(setup.x())` has started the frames
+    await null;
+    if ((globalThis as { __seed?: { standsStill(): boolean } }).__seed?.standsStill())
+      throw new Error("this seeded page stands still: run the setup inside window.__seed.during(...)");
+  }
   return true;
 }
 
@@ -115,12 +121,9 @@ export default defineFeature("setups", {
         if (offered !== true) return offered;
         const sheet = document.querySelector(".fg-sheet")!;
         sheet.querySelector<HTMLButtonElement>("[data-a=post]")!.click();
-        for (let i = 0; i < 100 && sheet.classList.contains("show"); i++) {
-          const refused = sheet.querySelector(".st.bad")?.textContent;
-          if (refused) return refused;
-          await new Promise((r) => setTimeout(r, 100));
-        }
-        return sheet.classList.contains("show") ? "the server did not answer in 10 s" : true;
+        const refused = () => sheet.querySelector(".st.bad")?.textContent;
+        await until(() => !sheet.classList.contains("show") || !!refused(), 10000);
+        return refused() || !sheet.classList.contains("show") || "the server did not answer in 10 s";
       },
       gun(id: GunId = "rifle", draw = true): Result {
         if (!GUN_IDS.includes(id)) return `unknown gun ${id}`;
@@ -265,13 +268,14 @@ export default defineFeature("setups", {
         return true;
       },
       async interior(venueId: string, pointKind = ""): Promise<Result> {
-        const door = ctx.simWorld.features.venues.find((v) => v.id === venueId)?.door ?? null;
-        if (!door) return `unknown venue ${venueId}`;
+        const door = interiors.interiorWorld(venueId)?.door;
+        if (!door) return `unknown room ${venueId}`;
         const inside = ctx.state().interior?.id;
         if (inside && inside !== venueId) return `already inside ${inside}; leave first`;
         if (!inside) {
-          ctx.push({ type: "teleport", x: door[0], z: door[1] });
-          if (!(await until(() => Math.hypot(ctx.state().player.x - door[0], ctx.state().player.z - door[1]) < 3, 10000))) return "never reached the door";
+          if (ctx.state().player.mode === "ski") ctx.push({ type: "toggleSkis" });
+          ctx.push({ type: "teleport", x: door.x, z: door.z });
+          if (!(await until(() => Math.hypot(ctx.state().player.x - door.x, ctx.state().player.z - door.z) < 3, 10000))) return "never reached the door";
           interiors.requestEnter(venueId);
           if (!(await until(() => ctx.state().interior?.id === venueId, 15000))) return "the door would not open (thrown out, or the room never built)";
         }

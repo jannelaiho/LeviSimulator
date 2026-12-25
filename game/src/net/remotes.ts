@@ -1175,8 +1175,9 @@ export class RemotePlayer {
     fr.onSled = false;
     tp.shovel = false;
     if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
-    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) {
-      fr.rate = 14;
+    const skiRate = (mode === "walk" || mode === "ski") && !(flags & F.down) ? remoteSkiPose(this.id, tp, time, this.look.scale, this.look.bulk) : null;
+    if (skiRate !== null) {
+      fr.rate = skiRate;
       fr.armsUsed = true;
     }
     const mounted = remoteMount.pose?.(this.id, s, mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down), tp, this.look, y, time, dt) ?? null;
@@ -1601,7 +1602,7 @@ export class RemotePlayers {
   readonly map = new Map<number, RemotePlayer>();
   readonly list: RemotePlayer[] = [];
   readonly seats = new SeatRuns();
-  private readonly lift = new SharedLift();
+  readonly lift = new SharedLift();
   /** puts my own ride on the lift before the friends' */
   placeMe: ((lift: SharedLift, selfId: number, dt: number) => void) | null = null;
   private batch = new CharacterBatch(ROOM_CAP + 4, "remote-players");

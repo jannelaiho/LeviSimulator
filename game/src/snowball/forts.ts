@@ -8,9 +8,12 @@ export const BW = 0.72,
   BH = 0.36,
   BD = 0.55;
 export const FORT_D = 12;
-const WALL_U = 1.6;
+export const WALL_U = 1.6;
+export const POLE_U = -1.8;
+export const PILE_U = -0.6;
+export const PILE_W = 2.4;
 const ROWS = 3;
-const COLS = 8;
+export const COLS = 8;
 
 export interface Block {
   fort: number;
@@ -123,10 +126,10 @@ export class Forts {
   }
 
   flagAt(t: number, out: number[] = [0, 0]): number[] {
-    return this.local(t, -1.8, 0, out);
+    return this.local(t, POLE_U, 0, out);
   }
   pileAt(t: number, out: number[] = [0, 0]): number[] {
-    return this.local(t, -0.6, 2.4, out);
+    return this.local(t, PILE_U, PILE_W, out);
   }
 
   get active(): FortSite | null {

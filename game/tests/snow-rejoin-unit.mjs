@@ -8,6 +8,7 @@ const out = await build({
       export * as THREE from "three";
       export { BuiltForts } from "./src/snowfort/builtForts.ts";
       export { Snowmen } from "./src/snowman/snowmen.ts";
+      export { collideDyn, setThinSolids } from "./src/world/thinSolids.ts";
       export { KnockNet } from "./src/props/knockNet.ts";
       export { SnowKeep, SNOW_ROOM_ID } from "./src/snowman/keep.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -599,13 +600,23 @@ const downToTwo = (p, x) => {
     messages: [],
     events: [],
   });
-  Object.assign(d.forts.o.world, { isOnRoad: () => false, pisteAt: () => null, normalAt: (_x, _z, n) => Object.assign(n, { x: 0, y: 1, z: 0 }) });
+  Object.assign(d.forts.o.world, {
+    isOnRoad: () => false,
+    collide: (p, r) => M.collideDyn(p, r),
+    pisteAt: () => null,
+    normalAt: (_x, _z, n) => Object.assign(n, { x: 0, y: 1, z: 0 }),
+  });
   const ball = { id: "snowball" };
   ok(!d.forts.canPack(at(doorAt, ball)) && d.forts.canPack(at(60, ball)), "no fort is started in front of a door");
   d.men.start(at(doorAt));
   const refused = d.men.list.length;
   d.men.start(at(60));
   ok(refused === 0 && d.men.list.length === 1, "and no snowman");
+  M.setThinSolids("stall", [100, -1.6, 1.2, 1, 0]);
+  d.men.start(at(100));
+  ok(d.men.list.length === 1 && !d.forts.canPack(at(100, ball)), "nor either of them inside a market stall");
+  M.setThinSolids("stall", []);
+  ok(d.forts.canPack(at(100, ball)), "but there once the stall is gone");
 
   const s = at(60);
   const c = d.men.list[0];
@@ -624,6 +635,9 @@ const downToTwo = (p, x) => {
     face ||= head.visible && head.children.some((o) => o.name && o.visible);
   }
   ok(Math.min(...seen) > 10 && Math.max(...hidden) === 0 && !face, `each ball can be seen while it is rolled, without a face yet (${seen} | ${hidden})`);
+  d.men.o.getState = () => s;
+  d.men.frame(0.05);
+  ok(!d.forts.canPack(at(60, ball)), "and no fort is started over a finished snowman");
 }
 
 if (fails) {

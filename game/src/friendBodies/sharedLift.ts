@@ -12,9 +12,12 @@ const SEAT_APART_M = 1.9 / 3;
 const JOIN_M = 6;
 /** the clocks of two riders drift a little, so a shared chair holds on for longer than it takes to share one */
 const PART_M = 8;
-const TOW_GAP_M = 2;
-const TOW_LINE_M = 1.2;
-const JUMP_M = 0.5;
+/** from one chair, cabin or towed rider to the next on the line */
+const GAPS: Record<LiftKind, number> = { chair: 3.5, cabin: 3.5, tow: 2 };
+const LINE_M = 1.2;
+/** a place further along the line holds until it is this much too close, or a chair would swing between two of them */
+const HOLDS = 0.9;
+const JUMP_M = 0.05;
 const SHIFT_EASE = 4;
 const CATCH_UP_EASE = 1.5;
 const SEATED_M = 1;
@@ -29,11 +32,21 @@ class LiftRider implements LiftPlace {
   /** whose chair this rider sits in */
   host = -1;
   /** riders in this rider's own chair */
-  aboard = 0;
+  aboard = 1;
   /** where on the bench, to the right of its middle */
   bench = 0;
-  /** ahead of or behind the one towed at the same place */
+  /** ahead of or behind the one at the same place on the line */
   ahead = 0;
+  /** the one they were moved clear of first */
+  clearOf = -1;
+  /** and the one they were moved clear of last */
+  nextTo = -1;
+  /** how many times they were moved on to clear the others */
+  moves = 0;
+  /** the rider's own place, wherever they are drawn */
+  ownX = 0;
+  ownY = 0;
+  ownZ = 0;
   seen = false;
   /** from where the rider is to where they are drawn */
   dx = 0;
@@ -58,11 +71,15 @@ class LiftRider implements LiftPlace {
 
 /**
  * Friends who get on a lift together ride in one chair, side by side, and one behind the other on a drag lift.
+ * Those who do not fit get the next chair on the line.
  * Only the drawing: everybody's own ride goes on as it is, and my own place never moves.
  */
 export class SharedLift {
   private readonly riders: LiftRider[] = [];
   private placed = 0;
+
+  /** `seatAt`: how high a chair or cabin hangs at a place on the line, or null off every line */
+  constructor(public seatAt: ((x: number, z: number) => number | null) | null = null) {}
 
   /** Starts a frame: the seats on each bench go by id, so that everybody sees the same order. */
   begin(dt: number): void {
@@ -78,29 +95,33 @@ export class SharedLift {
         if (o.id < r.id) slot++;
       }
       r.bench += ((slot - (size - 1) / 2) * SEAT_APART_M - r.bench) * k;
+      if (r.host === r.id) r.aboard = size;
     }
-    for (const r of riders) {
-      r.seen = false;
-      r.aboard = 0;
-    }
+    for (const r of riders) r.seen = false;
     this.placed = 0;
   }
 
   /** Each rider once a frame, me first. The answer holds where to draw them. */
   place(id: number, kind: LiftKind, at: Readonly<LiftPlace>, dt: number, heightAt: (x: number, z: number) => number): LiftRider {
     const r = this.take(id);
+    const { host, ahead, moves, nextTo } = r;
     if (r.kind !== kind) r.host = -1;
     r.kind = kind;
     r.x = at.x;
     r.y = at.y;
     r.z = at.z;
     r.yaw = at.yaw;
-    if (kind === "tow") this.lineUp(r, heightAt);
-    else this.sitDown(r);
+    r.ownX = at.x;
+    r.ownY = at.y;
+    r.ownZ = at.z;
+    if (kind === "tow") r.host = r.id;
+    if (kind === "tow" || !this.sitDown(r)) this.lineUp(r, heightAt);
     const dx = r.x - at.x;
     const dy = r.y - at.y;
     const dz = r.z - at.z;
-    if (Math.hypot(dx - r.dx, dy - r.dy, dz - r.dz) > JUMP_M) {
+    // a rider's own place jumps when a game stutters: whoever keeps their seat does not follow it
+    const reseated = r.host !== host || r.ahead !== ahead || r.moves !== moves || r.nextTo !== nextTo;
+    if (reseated && Math.hypot(dx - r.dx, dy - r.dy, dz - r.dz) > JUMP_M) {
       r.restX += r.dx - dx;
       r.restY += r.dy - dy;
       r.restZ += r.dz - dz;
@@ -128,60 +149,69 @@ export class SharedLift {
     return r;
   }
 
-  private sitDown(r: LiftRider): void {
+  /** Whether there is a friend's chair to sit in. Those who share a chair already move to another only if all of them fit. */
+  private sitDown(r: LiftRider): boolean {
+    const party = r.host === r.id ? r.aboard : 1;
     let host: LiftRider | null = null;
     let best = JOIN_M;
     for (let i = 0; i < this.placed - 1; i++) {
       const o = this.riders[i];
-      if (o.host !== o.id || o.kind !== r.kind || o.aboard >= PLACES[r.kind] || Math.cos(o.yaw - r.yaw) < 0.5) continue;
-      const d = Math.hypot(o.x - r.x, o.y - r.y, o.z - r.z);
+      if (o.host !== o.id || o.kind !== r.kind || Math.cos(o.yaw - r.yaw) < 0.5) continue;
+      const d = Math.hypot(o.ownX - r.ownX, o.ownY - r.ownY, o.ownZ - r.ownZ);
       if (o.id === r.host && d < PART_M) {
         host = o;
         break;
       }
-      if (d < best) {
+      if (d < best && o.aboard + party <= PLACES[r.kind]) {
         best = d;
         host = o;
       }
     }
     if (!host) {
+      if (r.host !== r.id) r.aboard = 1;
       r.host = r.id;
-      r.aboard = 1;
-      return;
+      return false;
     }
-    host.aboard++;
+    if (r.host !== host.id) host.aboard++;
     r.host = host.id;
+    r.ahead = r.moves = 0;
     const side = r.bench - host.bench;
     r.yaw = host.yaw;
     r.x = host.x + Math.cos(host.yaw) * side;
     r.y = host.y;
     r.z = host.z - Math.sin(host.yaw) * side;
+    return true;
   }
 
   private lineUp(r: LiftRider, heightAt: (x: number, z: number) => number): void {
-    r.host = r.id;
+    const gap = GAPS[r.kind];
     const fx = -Math.sin(r.yaw);
     const fz = -Math.cos(r.yaw);
-    let moved = false;
+    let moves = 0;
     for (let round = 0; round < this.placed; round++) {
       let clear = true;
       for (let i = 0; i < this.placed - 1; i++) {
         const o = this.riders[i];
-        if (o.kind !== "tow") continue;
+        if (o.kind !== r.kind || o.host !== o.id || Math.cos(o.yaw - r.yaw) < 0.5) continue;
         const dx = r.x - o.x;
         const dz = r.z - o.z;
         const along = dx * fx + dz * fz;
-        if (Math.abs(along) > TOW_GAP_M - 0.01 || Math.abs(dx * fz - dz * fx) > TOW_LINE_M) continue;
-        r.ahead ||= along < 0 ? -1 : 1;
-        const by = r.ahead * TOW_GAP_M - along;
+        // somebody whose game stutters falls back for a moment: the others stay on their side of them meanwhile
+        const crossed = o.id === r.clearOf && r.ahead * along < 0;
+        if (Math.abs(along) > (crossed ? JOIN_M : moves && moves === r.moves ? gap * HOLDS : gap - 0.01) || Math.abs(dx * fz - dz * fx) > LINE_M) continue;
+        if (!r.ahead) r.clearOf = o.id;
+        r.ahead ||= along < (r.kind === "tow" ? 0 : 0.01) ? -1 : 1;
+        const by = r.ahead * gap - along;
         r.x += fx * by;
         r.z += fz * by;
-        moved = true;
+        r.nextTo = o.id;
+        moves++;
         clear = false;
       }
       if (clear) break;
     }
-    if (moved) r.y = heightAt(r.x, r.z);
-    else r.ahead = 0;
+    r.moves = moves;
+    if (!moves) r.ahead = 0;
+    else r.y = r.kind === "tow" ? heightAt(r.x, r.z) : (this.seatAt?.(r.x, r.z) ?? r.y);
   }
 }

@@ -70,17 +70,18 @@ handles.interiors = {
     entered.push(id);
     state.interior = { id, x: 0, z: 0 };
   },
+  interiorWorld: (id) => ({ v1: { door: { x: 10, z: 20 } }, cabin: { door: { x: 30, z: 40 } } })[id] ?? null,
   layout: () => ({ points: [{ kind: "bar", x: 3, z: 4 }] }),
 };
 const mk = (debugOn) => ({
   debugOn,
   state: () => state,
-  simWorld: { heightAt: () => 0, features: { venues: [{ id: "v1", door: [10, 20] }] } },
+  simWorld: { heightAt: () => 0 },
   npcs: { extras, spawnBear: () => ({}), spawnMoose: () => null, traffic: { pose: (spot) => posed.push(spot) } },
   push: (c) => {
     pushed.push(c);
     if (c.type === "teleport") Object.assign(state.player, { x: c.x, z: c.z });
-    if (c.type === "interiorWarp") Object.assign(state.interior, { x: c.x, z: c.z });
+    if (c.type === "interiorWarp") handles.warp ? handles.warp() : Object.assign(state.interior, { x: c.x, z: c.z });
   },
   get: (k) => handles[k],
   onFrame() {},
@@ -169,8 +170,26 @@ shown = true;
 refusal = "One post every 30 s";
 ok((await S.post("hei")) === refusal, "post hands back why the server refused");
 pushed.length = 0;
-ok(typeof (await S.interior("nope")) === "string", "interior: an unknown venue is refused");
+ok(typeof (await S.interior("nope")) === "string", "interior: an unknown room is refused");
 ok((await S.interior("v1", "bar")) === true && entered[0] === "v1", "interior: walks in and stands on the point");
 ok(pushed[0].type === "teleport" && pushed.at(-1).type === "interiorWarp" && pushed.at(-1).x === 3, "interior: teleports to the door, then warps to the point");
 ok(typeof (await S.interior("v1", "bed")) === "string", "interior: a missing point kind is refused");
+delete state.interior;
+ok((await S.interior("cabin")) === true && state.player.x === 30, "interior: a room that is no venue is entered too");
+delete state.interior;
+state.player.mode = "ski";
+ok((await S.interior("v1")) === true && pushed.some((c) => c.type === "toggleSkis"), "interior: takes the skis off first");
+state.interior = { id: "v1", x: 9, z: 9 };
+let frames = false;
+globalThis.__seed = { standsStill: () => !frames };
+handles.warp = () => {};
+const refused = await S.interior("v1", "bar").catch((e) => e.message);
+ok(/__seed\.during/.test(refused), "a setup that has to wait on a standing seeded page throws");
+const waiting = S.interior("v1", "bar");
+// as `__seed.during(setup.x())` does: the frames start only once the setup has been called
+frames = true;
+setTimeout(() => Object.assign(state.interior, { x: 3, z: 4 }), 60);
+ok((await waiting) === true, "and waits when frames start right after the call");
+delete handles.warp;
+delete globalThis.__seed;
 process.exit(bad ? 1 : 0);

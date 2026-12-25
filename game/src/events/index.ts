@@ -1,4 +1,4 @@
-import { keyText } from "../ui/keyLayout";
+import { keyLayout, keyText } from "../ui/keyLayout";
 import { wxPanelLines } from "../weather/runtime";
 import { stripEmoji } from "../ui/theme";
 import * as THREE from "three";
@@ -85,6 +85,7 @@ import { smooth01 } from "../math.ts";
 import { settleWatchers } from "./watchers";
 import { MARKET_SOLIDS } from "../season/marketSolids";
 import { touchesSolid } from "../world/standingRoom";
+import { bendyPoles } from "../world/bendyPoles";
 import { solidsOf } from "../world/thinSolids";
 
 export { eventMarkers, drawEventMarkers } from "./markers";
@@ -148,6 +149,7 @@ export interface LiveEncounter {
   z: number;
   left: number;
 }
+const SKIER_M = 0.4;
 const o4 = [0, 0, 0, 0];
 const o6 = [0, 0, 0, 0, 0, 0];
 const HERD_CHANT = ["Poro! Poro on the road!", "Honk if you must", "They have right of way. Always.", "Mind the antlers"];
@@ -760,6 +762,8 @@ export class EventSystem {
   }
 
   private raceEl: HTMLDivElement | null = null;
+  private raceHtml = "";
+  private raceKeys = keyLayout();
   /** `board`: a list of results that stands there for a while, not a run to steer by, so news may show. */
   private hudPanel(html: string | null, board = false): void {
     if (html === null || this.karaoke.visible) {
@@ -772,9 +776,10 @@ export class EventSystem {
     this.raceEl ??= racePanel(this.o.hudRoot);
     this.raceEl.style.display = "";
     this.raceEl.classList.toggle("board", board);
-    if ((this.raceEl as HTMLDivElement & { _h?: string })._h !== html) {
+    if (this.raceHtml !== html || this.raceKeys !== keyLayout()) {
       this.raceEl.innerHTML = keyText(onTouch(stripEmoji(html)));
-      (this.raceEl as HTMLDivElement & { _h?: string })._h = html;
+      this.raceHtml = html;
+      this.raceKeys = keyLayout();
     }
   }
 
@@ -1281,7 +1286,10 @@ export class EventSystem {
     const runT = L.total / 11;
     if (cyc < runT) {
       L.at(cyc * 11, o4);
-      this.actors.set(racer(n), o4[0], this.y(o4[0], o4[1]), o4[1], yawOf(o4[2], o4[3]), "ski", 11);
+      const a = racer(n);
+      const y = this.y(o4[0], o4[1]);
+      bendyPoles.pass(a.x, a.z, o4[0], o4[1], y, SKIER_M, this.dt);
+      this.actors.set(a, o4[0], y, o4[1], yawOf(o4[2], o4[3]), "ski", 11);
     } else {
       const [px, pz] = slot(n);
       const k = Math.min(1, (cyc - runT) / 2.4);

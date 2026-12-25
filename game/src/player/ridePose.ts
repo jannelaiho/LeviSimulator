@@ -58,10 +58,17 @@ function legIK(t: Pose, s: number, ax: number, ay: number, az: number): void {
   }
 }
 
-function armIK(t: Pose, s: number, tx: number, ty: number, tz: number, bulk: number): void {
+/** Puts a hand at a place measured from the hips. `flare` turns the elbow, in radians, up and away from the body round the line from shoulder to hand. */
+function armIK(t: Pose, s: number, tx: number, ty: number, tz: number, bulk: number, flare = 0): void {
   EU.set(-t.torsoPitch, t.torsoYaw, t.torsoRoll, "XZY");
   M.makeRotationFromEuler(EU).transpose();
-  D.set(tx, ty - TORSO_Y, tz).applyMatrix4(M);
+  V.set(tx, ty - TORSO_Y, tz).applyMatrix4(M);
+  chestArmIK(t, s, V.x, V.y, V.z, bulk, flare);
+}
+
+/** The same for a place that turns and leans with the chest, measured from the waist. */
+export function chestArmIK(t: Pose, s: number, x: number, y: number, z: number, bulk: number, flare = 0): void {
+  D.set(x, y, z);
   D.x -= s * SHOULDER_X * bulk;
   D.y -= SHOULDER_Y;
   const L = clamp(D.length(), 0.05, UARM + HAND - 0.002);
@@ -70,6 +77,7 @@ function armIK(t: Pose, s: number, tx: number, ty: number, tz: number, bulk: num
   const al = Math.acos(clamp((UARM * UARM + L * L - HAND * HAND) / (2 * UARM * L), -1, 1));
   POLE.set(s * 0.55, -0.7, 0.45);
   Q.copy(POLE).addScaledVector(D, -POLE.dot(D)).normalize();
+  if (flare) Q.applyAxisAngle(D, -s * flare);
   U.copy(D).multiplyScalar(Math.cos(al)).addScaledVector(Q, Math.sin(al));
   const sh = Math.asin(clamp(-U.z, -1, 1));
   const a = Math.atan2(U.x, -U.y);

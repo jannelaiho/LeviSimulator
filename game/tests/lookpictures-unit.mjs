@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { installPictureView } from "./e2e/helpers/pictureView.mjs";
 import { installCameraTrace } from "./e2e/helpers/cameraTrace.mjs";
-import { checkScenes, readCrop, readFilm, readPictures } from "./e2e/look-pictures.mjs";
+import { checkScenes, readCrop, readFilm, readPictures, savesNothing } from "./e2e/look-pictures.mjs";
 
 const test = (name, f) => {
   f();
@@ -10,6 +10,14 @@ const test = (name, f) => {
 };
 
 test("no --shot is one stop without a picture", () => assert.deepEqual(readPictures([["do", "a"]]), [{ do: ["a"] }]));
+test("only a run with no picture, step or measurement saves nothing", () => {
+  const none = { title: false, roots: false, draws: false, against: null, switch: null, perf: 0, profile: 0 };
+  assert.equal(savesNothing(readPictures([]), none), true);
+  assert.equal(savesNothing(readPictures([["time", "12:00"]]), none), true);
+  for (const step of ["shot", "do", "print"]) assert.equal(savesNothing(readPictures([[step, "a"]]), none), false, step);
+  const measures = { title: true, roots: true, draws: true, against: "http://x", switch: "a", perf: "5", profile: "5" };
+  for (const [option, value] of Object.entries(measures)) assert.equal(savesNothing(readPictures([]), { ...none, [option]: value }), false, option);
+});
 test("the order does not matter with one --shot", () =>
   assert.deepEqual(
     readPictures([

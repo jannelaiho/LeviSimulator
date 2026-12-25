@@ -140,6 +140,22 @@ ok(has(seeded, /^U polled by the page$/), "a wait in a page without a seed is le
 ok(has(seeded, /^S seen 3$/), "a wait in a standing seeded page looks again until the condition is true");
 ok(has(seeded, /^T until: .*untilSeeded/), "and one that never comes true throws, naming untilSeeded");
 
+const still = fake(
+  "still",
+  `import { simWait, untilSim } from ${JSON.stringify(lib)};
+let stands = true;
+globalThis.window = { __seed: { standsStill: () => stands }, __levi: { simClock: { ticks: 0, dt: 0.1 } } };
+const page = { evaluate: async (fn, arg) => fn(arg), waitForFunction: async (fn, arg) => { window.__levi.simClock.ticks = arg; return { jsonValue: async () => true }; } };
+await simWait(page, 1).catch((e) => console.log("S", e.message));
+await untilSim(page, () => true, null, 1).catch((e) => console.log("U", e.message));
+stands = false;
+console.log("R", await simWait(page, 1));`,
+  [],
+  { E2E_SLACK: "1" },
+);
+ok(has(still, /^S simWait: .*__seed\.run/) && has(still, /^U untilSim: .*__seed\.run/), "a sim-time wait on a seeded page that stands still throws at once");
+ok(has(still, /^R true$/), "and waits as usual while the page runs frames");
+
 const framed = fake(
   "framed",
   `import { shot, standing, worldTo } from ${JSON.stringify(lib)};
@@ -166,8 +182,13 @@ const entered = fake(
   `import { standing } from ${JSON.stringify(lib)};
 import { enterSeeded } from ${JSON.stringify(new URL("e2e/helpers/seededTrip.mjs", import.meta.url).href)};
 const nothing = async () => {};
+let loaded = false;
 const page = {
-  evaluate: async () => true,
+  waitForSelector: async () => { loaded = true; },
+  evaluate: async () => {
+    if (!loaded) throw new Error("asked a page that has not loaded");
+    return true;
+  },
   $: async () => null,
   click: nothing,
   waitForTimeout: nothing,
@@ -178,7 +199,7 @@ console.log("E", await enterSeeded(page), standing.has(page));`,
   [],
   { E2E_RENDER: "software" },
 );
-ok(has(entered, /^E true true$/), "enterSeeded leaves its page known as standing");
+ok(has(entered, /^E true true$/), "enterSeeded waits for the title screen and leaves its page known as standing");
 
 const preload = new URL("e2e/preload.mjs", import.meta.url).href;
 const stamped = fake("stamped", `check(true, "before");\nthrow new Error("boom");`, ["--import", preload]);

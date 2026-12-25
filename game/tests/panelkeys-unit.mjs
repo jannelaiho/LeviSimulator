@@ -215,4 +215,14 @@ ok(!controls.held("KeyG") && lost === 2, "leaving the window lets go of held key
 send("blur");
 ok(lost === 2, "with nothing held there is nothing to let go of");
 
+const appIcon = new El("button");
+const answer = new El("button");
+const call = new El("div", [answer]);
+boxes = { ".ph.show": new El("div", [appIcon, call]), ".ph.show .vc-call.busy": call };
+active = null;
+key("Tab");
+ok(active === answer, "with a call on the open phone Tab goes to its buttons, not to the apps behind it");
+key("Tab");
+ok(active === answer, "and stays there");
+
 process.exit(failed ? 1 : 0);

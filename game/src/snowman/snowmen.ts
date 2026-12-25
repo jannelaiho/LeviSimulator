@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import type { World } from "../types";
+import { touchesSolid } from "../world/standingRoom";
 import { inTheWay, type WayWorld } from "../world/wayFree";
 import type { Pose } from "../npc/rig";
 import { rollPose } from "./pose";
@@ -240,7 +241,7 @@ export class Snowmen {
     let c = this.near(s);
     if (!c) {
       const [x, z] = this.front(s, 0.95);
-      if (!this.spotFree(x, z, 0.5, null)) {
+      if (!this.spotFree(x, z, 0.5, null) || touchesSolid(this.o.world, x, z, 0.5)) {
         toast(s, "No room for a snowman.", "info");
         return;
       }

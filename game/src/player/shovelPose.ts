@@ -53,7 +53,7 @@ export function shovelPose(p: Pose, at: number, scale: number, bulk: number): nu
   rideLegIK(p, -1, -0.16, 0.085 - hip, -0.26);
   rideLegIK(p, 1, 0.16, 0.085 - hip, 0.2);
   const y = mix(0.92, 1, lift);
-  const z = mix(-0.2, -0.09, lift) - push;
+  const z = mix(-0.2, -0.11, lift) - push - 0.15 * Math.max(0, bulk - 1);
   const cos = Math.cos(turn);
   const sin = Math.sin(turn);
   rideArmIK(p, 1, (0.2 * cos + z * sin) / s, y / s - hip, (z * cos - 0.2 * sin) / s, bulk);

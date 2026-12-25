@@ -425,7 +425,7 @@ export class TuikkuSite {
           const [fx, , fz] = at(s, 0, 0.05);
           det.box(fx, wy0 - 0.1, fz, ww + 0.2, 0.1, 0.2, yaw, WOOD_D);
           det.box(fx, wy1, fz, ww + 0.2, 0.12, 0.16, yaw, WOOD_D);
-          det.box(fx, wy0 - 0.06, fz + nz * 0.02, ww + 0.16, 0.06, 0.24, yaw, SNOW);
+          det.box(fx + nx * 0.03, wy0 - 0.06, fz + nz * 0.03, ww + 0.16, 0.08, 0.24, yaw, SNOW);
           for (const sg of [-1, 1]) det.box(fx + ux * sg * (ww / 2 + 0.04), wy0, fz + uz * sg * (ww / 2 + 0.04), 0.1, wy1 - wy0, 0.14, yaw, WOOD_D);
         }
       }

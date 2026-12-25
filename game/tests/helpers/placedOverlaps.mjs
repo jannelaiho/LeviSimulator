@@ -356,7 +356,7 @@ export function flickering({ placed, own, models }, gap = 0.003, leastArea = 0.0
         const a = faces[cell[i]],
           b = faces[cell[j]];
         if (b.n[0] - a.n[0] > 0.003) break;
-        if (Math.abs(a.n[1] - b.n[1]) > 0.003 || Math.abs(a.n[2] - b.n[2]) > 0.003 || Math.abs(dot(a.n, b.t[0]) - a.d) > gap) continue;
+        if (Math.abs(a.n[1] - b.n[1]) > 0.003 || Math.abs(a.n[2] - b.n[2]) > 0.003 || Math.abs(dot(a.n, b.t[0]) - a.d) > 0.3) continue;
         if (Math.max(...K.map((k) => Math.abs(a.colour[k] - b.colour[k]))) < 12) continue;
         const pair = Math.min(cell[i], cell[j]) * 1e8 + Math.max(cell[i], cell[j]);
         if (seen.has(pair)) continue;
@@ -369,11 +369,14 @@ export function flickering({ placed, own, models }, gap = 0.003, leastArea = 0.0
         const { area, poly } = sharedArea(flat(a), flat(b));
         if (area < leastArea / 2) continue;
         const [x, y] = [0, 1].map((k) => poly.reduce((s, p) => s + p[k], 0) / poly.length);
+        const at = K.map((k) => a.t[0][k] + x * u[k] + y * v[k]);
+        // measured where they meet: a small face's own tilt is rounded, and far from it that adds up to centimetres
+        if (Math.abs(dot(b.n, minus(at, b.t[0]))) > gap) continue;
         const key = a.thing === b.thing ? `within ${a.thing.kind}` : [a.thing.kind, b.thing.kind].sort().join("  ><  ");
         const old = found.get(a.thing)?.get(b.thing);
         if (old && old.depth >= area) continue;
         if (!found.has(a.thing)) found.set(a.thing, new Map());
-        found.get(a.thing).set(b.thing, { kind: key, depth: area, at: K.map((k) => a.t[0][k] + x * u[k] + y * v[k]) });
+        found.get(a.thing).set(b.thing, { kind: key, depth: area, at });
       }
   }
   return [...found.values()].flatMap((m) => [...m.values()]);

@@ -307,6 +307,13 @@ export class Nature {
     this.lateSolids.length = this.lateLogs.length = 0;
   }
 
+  readonly logNear = (x: number, z: number, r: number): boolean =>
+    this.lateLogs.some((l) => {
+      const ux = Math.cos(l.yaw) * l.half,
+        uz = -Math.sin(l.yaw) * l.half;
+      return distSqToSegment(x, z, l.x - ux, l.z - uz, l.x + ux, l.z + uz) < (r + l.rad) ** 2;
+    });
+
   private count(k: string, n = 1): void {
     this.counts[k] = (this.counts[k] ?? 0) + n;
   }

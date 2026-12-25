@@ -1719,16 +1719,19 @@ class Dresser {
             ? "bench"
             : "wood";
     if (kind === "rackRow") {
-      for (const s of [-0.9, 0.9]) {
-        const px = cx + tx * s,
-          pz = cz + tz * s;
-        k.kBegin(px, pz);
-        k.put(P.skiRack[Math.floor(r() * P.skiRack.length)], px, pz, yaw);
-        k.takeRack();
-        this.box(px, pz, 0.85, 0.35, yaw, 1.25);
-        k.kEnd("rack", 0.4, yaw, 0.8);
-      }
-      this.count("skiRacks", 2);
+      const there = !this.absent;
+      // a wall has room for one: the second only keeps the numbers of its skis
+      for (const second of [false, true])
+        this.stand(there && !second, () => {
+          const px = second ? cx + tx * 0.9 : cx,
+            pz = second ? cz + tz * 0.9 : cz;
+          k.kBegin(px, pz);
+          k.put(P.skiRack[Math.floor(r() * P.skiRack.length)], px, pz, yaw);
+          k.takeRack();
+          this.box(px, pz, second ? 0.85 : 1.6, 0.35, yaw, 1.25);
+          k.kEnd("rack", 0.4, yaw, second ? 0.8 : 1.5);
+        });
+      this.count("skiRacks");
     } else if (kind === "sleds") {
       for (const s of [-1.35, -0.45, 0.45, 1.35]) {
         if (r() < 0.15) continue;

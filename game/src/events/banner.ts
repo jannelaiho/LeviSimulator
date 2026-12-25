@@ -54,14 +54,21 @@ function word(use: BannerUse): THREE.BufferGeometry {
   return geo;
 }
 
+const HALF_WIDTH_M = 3;
+/** The derby's stands across the course, and three sleighs drive under it side by side. */
+const WIDER: Partial<Record<BannerUse, number>> = { derby: 5 };
+/** Metres from the middle of a banner to each of its posts. */
+export const bannerHalf = (use: BannerUse): number => WIDER[use] ?? HALF_WIDTH_M;
+
 export function bannerGeo(use: BannerUse): THREE.BufferGeometry {
+  const half = bannerHalf(use);
   const pole = C("#333333"),
     white = C("#ffffff");
   const p = new Proto(
     [
-      { geo: plain(cyl(0.06, 0.06, 4, 6)).translate(-3, 2, 0), color: pole },
-      { geo: plain(cyl(0.06, 0.06, 4, 6)).translate(3, 2, 0), color: pole },
-      { geo: plain(box(6, 0.9, 0.05)).translate(0, 3.5, 0), color: C(RED) },
+      { geo: plain(cyl(0.06, 0.06, 4, 6)).translate(-half, 2, 0), color: pole },
+      { geo: plain(cyl(0.06, 0.06, 4, 6)).translate(half, 2, 0), color: pole },
+      { geo: plain(box(half * 2, 0.9, 0.05)).translate(0, 3.5, 0), color: C(RED) },
       { geo: word(use).translate(0, 3.5, 0.035), color: white },
       { geo: word(use).rotateY(Math.PI).translate(0, 3.5, -0.035), color: white },
     ],

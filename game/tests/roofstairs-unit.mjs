@@ -159,6 +159,25 @@ ok(
 );
 const roofLadders = ladders.filter((a) => a.ridge > 0);
 const plain = ladders.filter((a) => a.ridge === 0);
+{
+  const cameras = new M.RoofSolids(plan.list);
+  const pushed = (f, side, out, y) => {
+    const [x, z] = P.toWorld(f, side, out);
+    const at = { x, y, z };
+    cameras.clearCamera(at);
+    return Math.hypot(at.x - x, at.y - y, at.z - z);
+  };
+  const beside = (l, side) => pushed(l, side, l.off, l.step + 0.5);
+  ok(
+    ladders.every((l) => beside(l, 0.45) > 0.1 && beside(l, 1) === 0),
+    "a camera keeps off the top of a ladder, and only when it is right beside it",
+  );
+  const rail = (t, out) => pushed(t, P.STAIR.land / 2, t.gap + 2 * t.lane + out, t.foot + P.STAIR.rail);
+  ok(
+    stairs.every((t) => rail({ ...t, foot: t.foot + 2 * t.rise }, 0.15) > 0.1 || t.flights < 2),
+    "and off the rail of a landing",
+  );
+}
 console.log(`     ${roofLadders.length} ladders with a roof ladder, ${plain.length} plain ones where nothing else fits`);
 ok(
   roofLadders.every((a) => ["cabin", "house"].includes(byId.get(a.building).kind)),

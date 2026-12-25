@@ -2,6 +2,8 @@
 import type * as THREE from "three";
 import type { BuildingData, PisteData, Pt, RoadData, WorldFeatures } from "../types";
 import { distSqToSegment, pointInPolygon } from "./util";
+import { Grid, NEAR_EDGE_M } from "./grid";
+import { Overhangs } from "./overhangs";
 import { xcNet, type XcHit, type XcNet } from "../sim/xcTrack";
 import { bareGableTop, buildingClimb, profileTop, type ClimbShape, type GableTop, type TopGrid } from "../sim/climbShape";
 
@@ -19,8 +21,6 @@ const LOG_WALL_LEAST_M = 1.5;
 const EAVE_ROOM_M = 0.35;
 /** Less than a walker leaves who slides along the wall below, or the camera behind them would count as in the roof. */
 const EAVE_SIDE_M = 0.1;
-/** The corner of the picture's near edge is this far from the camera. */
-const NEAR_EDGE_M = 0.4;
 
 const hasLogEnds = (b: BuildingData): boolean => b.logs ?? b.kind === "cabin";
 
@@ -40,38 +40,6 @@ function outerCorner(pts: Pt[], k: number): boolean {
     inZ = (pz - z) / (a || 1) + (qz - z) / (b || 1);
   const l = Math.hypot(inX, inZ);
   return l > 0.3 && pointInPolygon(x + (inX / l) * 0.05, z + (inZ / l) * 0.05, pts);
-}
-
-class Grid {
-  readonly cells: (number[] | undefined)[];
-  readonly dim: number;
-  constructor(
-    private half: number,
-    private cell = CELL,
-  ) {
-    this.dim = Math.ceil((half * 2) / cell);
-    this.cells = new Array(this.dim * this.dim);
-  }
-  private ci(v: number): number {
-    const c = Math.floor((v + this.half) / this.cell);
-    return c < 0 ? 0 : c >= this.dim ? this.dim - 1 : c;
-  }
-  insertBox(id: number, x0: number, z0: number, x1: number, z1: number): void {
-    const cx0 = this.ci(x0),
-      cx1 = this.ci(x1),
-      cz0 = this.ci(z0),
-      cz1 = this.ci(z1);
-    for (let cz = cz0; cz <= cz1; cz++)
-      for (let cx = cx0; cx <= cx1; cx++) {
-        const k = cz * this.dim + cx;
-        const list = this.cells[k];
-        if (!list) this.cells[k] = [id];
-        else if (list[list.length - 1] !== id) list.push(id);
-      }
-  }
-  at(x: number, z: number): number[] | undefined {
-    return this.cells[this.ci(z) * this.dim + this.ci(x)];
-  }
 }
 
 interface Seg {
@@ -129,6 +97,7 @@ export class WorldQueries {
   private pisteGrid: Grid;
   private areaGrid: Grid;
   private eaveGrid: Grid;
+  readonly overhangs: Overhangs;
   private roadSegs: Seg[] = [];
   private pisteSegs: Seg[] = [];
   private buildings: BuildingData[];
@@ -151,18 +120,19 @@ export class WorldQueries {
 
   constructor(f: WorldFeatures, half: number) {
     this.f = f;
-    this.obstacleGrid = new Grid(half);
+    this.obstacleGrid = new Grid(half, CELL);
     this.obstacleFine = new Grid(half, FINE);
-    this.nearRoadGrid = new Grid(half);
+    this.nearRoadGrid = new Grid(half, CELL);
     this.roads = f.roads;
     this.edge = half - 25;
     this.buildings = f.buildings;
     this.pistes = f.pistes;
-    this.buildingGrid = new Grid(half);
-    this.roadGrid = new Grid(half);
-    this.pisteGrid = new Grid(half);
-    this.areaGrid = new Grid(half);
+    this.buildingGrid = new Grid(half, CELL);
+    this.roadGrid = new Grid(half, CELL);
+    this.pisteGrid = new Grid(half, CELL);
+    this.areaGrid = new Grid(half, CELL);
     this.eaveGrid = new Grid(half, FINE);
+    this.overhangs = new Overhangs(half, FINE);
 
     f.buildings.forEach((b, i) => {
       let x0 = Infinity,
@@ -385,7 +355,7 @@ export class WorldQueries {
     return Math.min(base + h, gable.eaveY) - WALL_TOP_M;
   }
   private gables = new Map<number, GableTop>();
-  private eaves: { x: number; z: number; c: number; s: number; hw: number; hd: number; lo: number; hi: number; open: boolean }[] = [];
+  private eaves: { x: number; z: number; c: number; s: number; hw: number; hd: number; lo: number; hi: number }[] = [];
   shapeRoof(building: string, gable: GableTop): void {
     const i = this.buildings.findIndex((b) => b.id === building);
     if (i >= 0) this.gables.set(i, gable);
@@ -403,7 +373,7 @@ export class WorldQueries {
     const id = this.tops.length;
     this.tops.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false, h, ck });
     const r = Math.hypot(hw, hd) + 2;
-    (this.topGrid ??= new Grid(this.edge + 25)).insertBox(id, x - r, z - r, x + r, z + r);
+    (this.topGrid ??= new Grid(this.edge + 25, CELL)).insertBox(id, x - r, z - r, x + r, z + r);
   }
   private putShape(o: Obstacle, x: number, z: number, r: number, out: ClimbShape[], n: number): number {
     if (o.hw <= 0) return n;
@@ -512,19 +482,15 @@ export class WorldQueries {
   }
 
   /** A small roof that stands out where nothing solid is, from `lo` to `hi` in world height. */
-  addEave(x: number, z: number, yaw: number, hw: number, hd: number, lo: number, hi: number, open = false): void {
-    this.eaves.push({ x, z, c: Math.cos(yaw), s: Math.sin(yaw), hw, hd, lo, hi, open });
+  addEave(x: number, z: number, yaw: number, hw: number, hd: number, lo: number, hi: number): void {
+    this.eaves.push({ x, z, c: Math.cos(yaw), s: Math.sin(yaw), hw, hd, lo, hi });
     const reach = Math.hypot(hw, hd) + NEAR_EDGE_M;
     this.eaveGrid.insertBox(this.eaves.length - 1, x - reach, z - reach, x + reach, z + reach);
   }
 
-  /** The edge of a house's roof with its icicles: a camera keeps its near edge off them, and may well look out from under them. */
-  addRoofEdge(ax: number, az: number, bx: number, bz: number, lo: number, hi: number): void {
-    this.addEave((ax + bx) / 2, (az + bz) / 2, Math.atan2(az - bz, bx - ax), Math.hypot(bx - ax, bz - az) / 2, 0, lo, hi, true);
-  }
-
   /** Moves a camera so far from what stands out over it that none of it is cut open by the picture's near edge. */
   clearEaves(pos: THREE.Vector3): void {
+    this.overhangs.clear(pos);
     const near = this.eaveGrid.at(pos.x, pos.z);
     if (!near) return;
     for (const i of near) {
@@ -551,7 +517,7 @@ export class WorldQueries {
     if (!near) return false;
     for (const i of near) {
       const e = this.eaves[i];
-      if (e.open || y <= e.lo - EAVE_ROOM_M || y >= e.hi + EAVE_ROOM_M) continue;
+      if (y <= e.lo - EAVE_ROOM_M || y >= e.hi + EAVE_ROOM_M) continue;
       const dx = x - e.x,
         dz = z - e.z;
       if (Math.abs(dx * e.c - dz * e.s) < e.hw + EAVE_SIDE_M && Math.abs(dx * e.s + dz * e.c) < e.hd + EAVE_SIDE_M) return true;

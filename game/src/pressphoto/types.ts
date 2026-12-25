@@ -3,8 +3,8 @@ export interface Shot {
   key: string;
   title: string;
   pay: number;
-  /** it was taken on the day the paper wanted it, so `pay` has the triple price in it */
-  wished?: boolean;
+  /** the day it was taken, when the paper wanted it that day and `pay` has the triple price in it */
+  wished?: number;
 }
 
 export interface PressState {

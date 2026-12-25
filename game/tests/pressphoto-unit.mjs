@@ -130,6 +130,23 @@ for (let d = 1; d <= 5; d++) {
 }
 {
   const s = M.newState();
+  const wish = (key) => M.bestShot(s, [{ key, title: "", good: 1 }]);
+  const [first, second] = [M.wantedOn(8), M.wantedOn(9)];
+  s.time = 1440 * 8 - 60;
+  M.keepShot(s, wish(first));
+  M.sellRoll(s);
+  s.time += 70;
+  M.keepShot(s, wish(second));
+  M.turnClockBack(s, 40);
+  M.sellRoll(s);
+  ok(M.soldToday(s, first), "set back over midnight, the day before does not buy its picture twice");
+  s.time += 40;
+  ok(M.soldToday(s, second), "nor does the new day, whose picture was sold before midnight");
+  s.time += 1440;
+  ok(!M.soldToday(s, M.wantedOn(10)), "the day after has its own");
+}
+{
+  const s = M.newState();
   M.sellRoll(s);
   ok(!s.press.sales, "nothing sold is no sale");
   M.keepShot(s, { key: "hare", title: "", pay: 20 });

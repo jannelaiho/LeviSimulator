@@ -269,7 +269,7 @@ function cableHeights(
       y[i] = Math.max(ya + (yb - ya) * f - Math.sin(f * Math.PI) * 0.6, g(i) + 2);
     }
   }
-  if (station && decks) lowerAtStations(y, g, towers, station, decks);
+  if (station && decks) lowerAtStations(y, track, towers, station, decks);
   return { y, towers };
 }
 
@@ -287,12 +287,22 @@ function stationGround(hf: Heightfield, x: number, z: number, dx: number, dz: nu
   return top + DECK_CLEAR;
 }
 
-function lowerAtStations(y: Float32Array, g: (i: number) => number, towers: number[], st: StationShape, decks: readonly [number, number]): void {
+/** Steps from this end of the line to the deck's edge; the line's last step can be a short one. */
+function stepsOverDeck(track: number[], end: number, st: StationShape): number {
+  const last = track.length / 3 - 1;
+  const dir = end === 0 ? 1 : -1;
+  let k = 1;
+  while (k < last && Math.hypot(track[(end + dir * k) * 3] - track[end * 3], track[(end + dir * k) * 3 + 1] - track[end * 3 + 1]) < st.half + DECK_SKIRT) k++;
+  return k;
+}
+
+function lowerAtStations(y: Float32Array, track: number[], towers: number[], st: StationShape, decks: readonly [number, number]): void {
   const n = y.length;
-  const hs = Math.round(st.half / STEP);
-  if (n < 2 * hs + 4) return;
+  const over = [0, n - 1].map((end) => stepsOverDeck(track, end, st));
+  if (n < over[0] + over[1] + 4) return;
   for (const end of [0, n - 1]) {
     const dir = end === 0 ? 1 : -1;
+    const hs = over[end === 0 ? 0 : 1];
     const level = decks[end === 0 ? 0 : 1] + st.low;
     const inner = towers.length > 2 ? (end === 0 ? towers[1] : towers[towers.length - 2]) : (n - 1) >> 1;
     const reach = Math.abs(inner - end);
@@ -302,7 +312,7 @@ function lowerAtStations(y: Float32Array, g: (i: number) => number, towers: numb
     for (let k = hs + 1; k < reach; k++) {
       const i = end + dir * k;
       const f = (k - hs) / (reach - hs);
-      y[i] = Math.max(level + (top - level) * f - Math.sin(f * Math.PI) * 0.4, g(i) + st.low);
+      y[i] = Math.max(level + (top - level) * f - Math.sin(f * Math.PI) * 0.4, track[i * 3 + 2] + st.low);
     }
   }
 }
@@ -722,8 +732,8 @@ export class Lifts {
       const path: THREE.Vector3[] = [];
       const drop = spec.surface ? spec.cable - 1 : 0;
       const pushPath = (i: number) => path.push(new THREE.Vector3(up.p[i * 3], up.p[i * 3 + 1] - drop, up.p[i * 3 + 2]));
-      for (let i = 0; i < n; i += 2) pushPath(i);
-      if ((n - 1) % 2) pushPath(n - 1);
+      const bends = shape ? [stepsOverDeck(centre, 0, shape), last - stepsOverDeck(centre, last, shape)] : [];
+      for (let i = 0; i < n; i++) if (i % 2 === 0 || i === n - 1 || bends.includes(i)) pushPath(i);
       const u0 = this.dirAt(centre, 0),
         u1 = this.dirAt(centre, n - 1);
       if (shape) {
@@ -739,11 +749,11 @@ export class Lifts {
         addTallSolid(x, z, r, cu.y[cu.towers[t]]);
       }
 
+      const drawnAt = Array.from({ length: n }, (_, i) => i).filter((i) => i % CABLE_STEPS === 0 || i === n - 1 || bends.includes(i));
       if (spec.carrier) {
         const ropes: number[] = [];
         const point = (i: number) => ropes.push(centre[i * 3], cu.y[i], centre[i * 3 + 1]);
-        for (let i = 0; i < n - 1; i += CABLE_STEPS) point(i);
-        point(n - 1);
+        for (const i of drawnAt) point(i);
         if (spec.surface) addLiftLine(ropes, spec.gap + TOW_SIDE_M, CHAIR_ROOM.over, spec.cable + 1);
         else addLiftLine(ropes, spec.gap + CHAIR_ROOM.side, CHAIR_ROOM.over, CHAIR_ROOM.under);
       }
@@ -802,13 +812,10 @@ export class Lifts {
         barMats.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, top + 0.5, p.z), rot, new THREE.Vector3(spec.gap * 2 + 1, 1, 1)));
         if (!spec.surface) padMats.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y - 0.3, p.z), rot, new THREE.Vector3(1, 1, 1)));
       }
-      for (const line of [up, down]) {
-        const k = CABLE_STEPS;
-        let i = 0;
-        for (; i + k < n; i += k)
-          cablePts.push(line.p[i * 3], line.p[i * 3 + 1], line.p[i * 3 + 2], line.p[(i + k) * 3], line.p[(i + k) * 3 + 1], line.p[(i + k) * 3 + 2]);
-        if (i < n - 1)
-          cablePts.push(line.p[i * 3], line.p[i * 3 + 1], line.p[i * 3 + 2], line.p[(n - 1) * 3], line.p[(n - 1) * 3 + 1], line.p[(n - 1) * 3 + 2]);
+      for (const { p } of [up, down]) {
+        // makeLine turned the way down round
+        const at = p === up.p ? drawnAt : drawnAt.map((i) => n - 1 - i).reverse();
+        for (let k = 1; k < at.length; k++) for (const i of [at[k - 1], at[k]]) cablePts.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
       }
       for (const turn of [rt.topTurn, rt.bottomTurn]) {
         if (!turn) continue;

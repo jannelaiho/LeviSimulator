@@ -48,7 +48,8 @@ neither, also on Christmas Eve. So a part may break off in a storm that holds th
 
 ## 4. Play freely
 
-Then play for half an hour with step files of your own in the same folder. Go where the changes were, and somewhere no
+Then play for half an hour with step files of your own in the same folder. The round's two players are `phone` (844x390);
+look once at a small phone too, with `await openPhone(undefined, "painted", "phone-small")` (667x375). Go where the changes were, and somewhere no
 play-test went before. `await lib.thumbs(A)` gives the thumbs (docs/agent-testing-run.md). Write down everything that
 feels wrong, however small. Two traps that look like faults: something your own script did to the save, and a goal reached
 by teleport.

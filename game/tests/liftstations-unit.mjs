@@ -114,6 +114,39 @@ for (const s of stations) {
 ok(skirt, "just past a deck's edge its surface slopes down to the snow");
 ok(away, "a metre past a deck's edge the ground is the snow's own");
 
+{
+  const ropes = [];
+  lifts.group.traverse(({ geometry: g }) => {
+    if (!g?.attributes?.run) return;
+    const { position, run } = g.attributes;
+    for (let i = 0; i < position.count; i += 4) ropes.push([position.getX(i), position.getY(i), position.getZ(i), run.getX(i), run.getY(i), run.getZ(i)]);
+  });
+  const v = new M.THREE.Vector3();
+  const offRope = () => {
+    let nearest = Infinity;
+    let off = 0;
+    for (const [x, y, z, dx, dy, dz] of ropes) {
+      const l = dx * dx + dz * dz;
+      if (!l) continue;
+      const t = Math.min(1, Math.max(0, ((v.x - x) * dx + (v.z - z) * dz) / l));
+      const d = Math.hypot(x + dx * t - v.x, z + dz * t - v.z);
+      if (d < nearest - 1e-6) [nearest, off] = [d, Math.abs(v.y - y - dy * t)];
+    }
+    return off;
+  };
+  for (const { data, spec, up, down } of lifts.byId.values()) {
+    if (spec.surface || !spec.carrier) continue;
+    let most = 0;
+    for (const line of [up, down])
+      for (let s = 0; s < 40; s++)
+        for (const from of [s, line.length - s]) {
+          line.at(from, v);
+          most = Math.max(most, offRope());
+        }
+    ok(most < 0.4, `the drawn rope of ${data.name} runs where its carriers hang at both stations (${most.toFixed(2)} m off at most)`);
+  }
+}
+
 const crowded = [];
 for (const b of f.buildings) {
   if (b.venueId) continue;

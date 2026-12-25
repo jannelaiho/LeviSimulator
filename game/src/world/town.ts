@@ -281,7 +281,7 @@ function protos() {
       ]),
     signPosts: new Proto([-0.6, 0.6].map((x) => ({ geo: cyl(0.06, 0.06, POST_SIGN_UP_M, 6, x, POST_SIGN_UP_M / 2, 0), color: c("#3a2a1e") }))),
     porch: new Proto([
-      { geo: box(2.4, 0.8, 1.7, 0, -0.25, 0.85), color: c("#4a3626") },
+      { geo: box(2.4, 0.8, 1.72, 0, -0.25, 0.84), color: c("#4a3626") },
       ...snowPillow(2.42, 1.72, 0.18, 0, 0.15, 0.85),
       { geo: box(2.0, 0.6, 0.4, 0, -0.26, 1.9), color: c("#4a3626") },
     ]),
@@ -296,7 +296,7 @@ function protos() {
         { geo: box(2.5, 0.14, 1.3, 0, 0, 0.65), color: c("#8a8580") },
         ...snowPillow(2.4, 1.2, 0.16, 0, 0.07, 0.62),
         { geo: box(2.5, 0.12, 0.04, 0, 0.5, 1.28), color: rail },
-        ...[-1.22, 1.22].map((x) => ({ geo: box(0.06, 1.0, 1.3, x, 0.5, 0.65), color: rail })),
+        ...[-1.24, 1.24].map((x) => ({ geo: box(0.06, 1.0, 1.3, x, 0.5, 0.66), color: rail })),
         { geo: box(2.56, 0.1, 0.12, 0, 1.0, 1.28), color: SNOW },
       ]),
     icicle: new Proto([{ geo: new THREE.ConeGeometry(0.045, 1, 3, 1, true).rotateX(Math.PI).translate(0, -0.5, 0), color: ICE }]),
@@ -345,6 +345,18 @@ const EAVE_M = 0.5,
 const CARRIAGEWAYS: ReadonlySet<string> = new Set(["main", "street", "service"]);
 const LAMP_MOVES_M = [0, 4, -4, 8, -8, 12, -12, 16, -16];
 const LAMP_APART_M = 8;
+const PORCH_SIZES = [1, 0.85, 0.7, 0.55];
+
+/** How much of a porch fits before a door that has another wall beside it or in front. */
+function porchRoom(q: WorldQueries, x: number, z: number, nx: number, nz: number, half: number, deep: number): { across: number; out: number } | null {
+  const free = (s: number, d: number) => !q.nearBuilding(x - nz * s + nx * d, z + nx * s + nz * d, 0);
+  const fits = (across: number, out: number) =>
+    [0.35, 0.7, 1].every(
+      (k) => free(-half * across, Math.max(0.2, deep * out * k)) && free(half * across, Math.max(0.2, deep * out * k)) && free(0, deep * out * k),
+    );
+  for (const out of PORCH_SIZES) for (const across of PORCH_SIZES) if (fits(across, out)) return { across, out };
+  return null;
+}
 
 function lampSpot(
   q: WorldQueries,
@@ -399,7 +411,9 @@ function edgeBalconies(
   m: THREE.Matrix4,
   r: () => number,
   groundAt: (x: number, z: number) => number,
-  q: WorldQueries | null,
+  q: WorldQueries,
+  solid: boolean,
+  balconies: number[],
 ): void {
   const lm = bd.landmark;
   const { ax, az, ux, uz, nx, nz, len } = e;
@@ -411,12 +425,16 @@ function edgeBalconies(
   for (let k = 0; (k + 1) * CELL_M <= len; k++) {
     if ((k + i) % 2 || (i === doorEdge && Math.abs((k + 0.5) * CELL_M - doorS) < 3)) continue;
     const s = (k + 0.5) * CELL_M;
+    const walled = [-1.3, 0, 1.3].some((o) => q.nearBuilding(ax + ux * (s + o) + nx * 1.3, az + uz * (s + o) + nz * 1.3, 0));
     for (let lv = 1; lv < bd.levels && ground + lv * CELL_M < top - 1; lv++) {
-      if (r() < 0.12) continue;
+      if (r() < 0.12 || walled) continue;
       D.add(bp, place(ax + ux * s, ground + lv * CELL_M + 0.05, az + uz * s, yaw, 1, 1, 1, m));
-      if (!q) continue;
+      if (!solid) continue;
       LK.balconyEave(q, m);
-      if (lv === 1) solidToWalkers(bp, m, groundAt);
+      if (lv === 1) {
+        solidToWalkers(bp, m, groundAt);
+        balconies.push(ax + ux * s + nx * 0.65, az + uz * s + nz * 0.65);
+      }
     }
   }
 }
@@ -534,6 +552,7 @@ export class Town {
   readonly lamps: number[] = [];
   /** Where the lamps stood before any was moved off a road; numbered things are placed around these, so their ids stay. */
   readonly dealtLamps: number[] = [];
+  readonly balconies: number[] = [];
   readonly roofInfo = new Map<string, RoofInfo>();
   readonly windows = new Map<string, number[]>();
   private details: DetailChunk[] = [];
@@ -1060,6 +1079,7 @@ export class Town {
       r: style.r,
       balcony: P.balcony,
       lights: this.lightsRef,
+      balconies: this.balconies,
       core: style.core,
       addSign: (o) => {
         this.group.add(o);
@@ -1071,7 +1091,7 @@ export class Town {
     this.addFacade(bd, pts, hf, ground, top, color, D, trim, doorEdge, doorS, doorY, !!venue, { info, walls, glaze });
 
     if (!this.sinking) this.snowFeet.push({ pts, doorEdge, doorS });
-    this.addEdgeDetails(bd, pts, hf, ground, top, color, rebuilt, coreAll, doorEdge, doorS, D, glow, P, m, lit, r, q);
+    this.addEdgeDetails(bd, pts, hf, q, ground, top, color, rebuilt, coreAll, doorEdge, doorS, D, glow, P, m, lit, r);
   }
 
   private addRoofDecor(
@@ -1150,7 +1170,12 @@ export class Town {
       doorY = y;
       const yaw = Math.atan2(nx, nz);
       const leaf = new THREE.Color(["#3a2618", "#5a2a20", "#2f3a2c", "#4a3a2a", "#20262e"][Math.floor(r() * 5)]);
-      const canopy = (sx: number, sz: number): void => {
+      let porch: DoorInfo["porch"];
+      const canopy = (wide: number, deep: number, room: ReturnType<typeof porchRoom>): void => {
+        if (!room) return;
+        const sx = wide * room.across,
+          sz = deep * room.out;
+        porch = { half: 1.3 * sx, out: 1.72 * sz };
         D.add(P.canopy, place(x, y, z, yaw, sx, 1, sz, m));
         solidToWalkers(P.canopy, m, groundAt);
         q.addEave(x + nx * 0.93 * sz, z + nz * 0.93 * sz, yaw, 1.45 * sx, 0.95 * sz, y + CANOPY_FROM_M, y + CANOPY_TO_M);
@@ -1158,19 +1183,24 @@ export class Town {
       if (venue) {
         D.add(P.door(new THREE.Color("#2a1e16")), place(x, y, z, yaw, 1.7, 1.1, 1, m));
         G.add(P.glassDoor, place(x, y, z, yaw, 1, 1, 1, m));
-        canopy(1.25, 1.1);
+        canopy(1.25, 1.1, porchRoom(q, x, z, nx, nz, 1.75, 1.98));
         G.add(P.lampBox, place(x - ux * 1.2, y + 2.55, z - uz * 1.2, yaw, 1, 1, 1, m));
         G.add(P.lampBox, place(x + ux * 1.2, y + 2.55, z + uz * 1.2, yaw, 1, 1, 1, m));
         glow.add(x + nx * 2.5, z + nz * 2.5, 6, 0.35);
         glow.village?.add(x, z, nx, nz, 7.5, 3.2, 0.68);
       } else {
         D.add(P.door(leaf), place(x, y, z, yaw, 1, 1, 1, m));
-        if (bd.kind === "cabin" || bd.kind === "house") D.add(P.porch, place(x, y, z, yaw, 1, 1, 1, m));
-        else if (bd.kind !== "industrial") canopy(0.9, 0.9);
+        if (bd.kind === "cabin" || bd.kind === "house") {
+          const room = porchRoom(q, x, z, nx, nz, 1.2, 2.1);
+          if (room) {
+            D.add(P.porch, place(x, y, z, yaw, room.across, 1, room.out, m));
+            porch = { half: 1.2 * room.across, out: 2.1 * room.out };
+          }
+        } else if (bd.kind !== "industrial") canopy(0.9, 0.9, porchRoom(q, x, z, nx, nz, 1.26, 1.62));
         G.add(P.lampBox, place(x + ux * 0.85, y + 2.3, z + uz * 0.85, yaw, 1, 1, 1, m));
         glow.add(x + nx * 1.6, z + nz * 1.6, 4.5, 0.42);
       }
-      this.doors.push({ x: x + nx * 0.4, z: z + nz * 0.4, y, nx, nz, kind: bd.kind, venue });
+      this.doors.push({ x: x + nx * 0.4, z: z + nz * 0.4, y, nx, nz, kind: bd.kind, venue, porch });
       if (venue) this.venueFronts.push({ venue, pts, edge: best, doorS: s, base: y, top, kind: bd.kind });
     }
     return { doorS, doorEdge, doorY };
@@ -1212,6 +1242,7 @@ export class Town {
     bd: BuildingData,
     pts: Pt[],
     hf: Heightfield,
+    q: WorldQueries,
     ground: number,
     top: number,
     color: THREE.Color,
@@ -1225,7 +1256,6 @@ export class Town {
     m: THREE.Matrix4,
     lit: boolean[],
     r: () => number,
-    q: WorldQueries,
   ): void {
     const lm = bd.landmark;
     const vs = CELL_M;
@@ -1247,7 +1277,8 @@ export class Town {
       const e: EdgeFrame = { ax, az, ux, uz, nx, nz, len };
       const balconyEdge =
         (bd.kind === "apartments" || bd.kind === "hotel" || (rebuilt && lm === "levintori")) && bd.levels >= 2 && len >= 7 && len >= longest * 0.6;
-      if (balconyEdge) edgeBalconies(bd, i, e, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r, (x, z) => hf.heightAt(x, z), this.sinking ? null : q);
+      if (balconyEdge)
+        edgeBalconies(bd, i, e, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r, (x, z) => hf.heightAt(x, z), q, !this.sinking, this.balconies);
       if (bd.kind !== "industrial") edgeGlow(e, u0, lit, glow);
     }
   }

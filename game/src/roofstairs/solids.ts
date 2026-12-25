@@ -1,7 +1,7 @@
 import { CK, type ClimbShape, STAIR_ID, type TopGrid } from "../sim/climbShape";
 import { type Flight, stepsIn } from "../npc/body/steps";
 import { NEAR_EDGE_M } from "../world/grid";
-import { LADDER, type LadderPlan, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
+import { LADDER, type LadderPlan, OVER_EAVE_SNOW_M, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
 
 const KNEE = 0.45;
 const HEAD = 1.75;
@@ -222,8 +222,9 @@ export class RoofSolids {
     this.put({ id: STAIR_ID, x, z, c: l.nz, s: l.nx, hw: 0.4, hd: 0.06, circle: false, base: l.foot, h: l.step - l.foot, ck: CK.ladder, slick: 0, grid: null });
     const out = l.off + 0.1;
     if (l.ridge > 0) {
-      this.walkway(l, (out + l.eave) / 2, (out - l.eave) / 2 + 0.05, l.step, l.step, l.foot);
-      this.walkway(l, (l.eave - l.ridge) / 2, (l.eave + l.ridge) / 2, l.ridgeY, l.step, l.foot);
+      const onSnow = l.step + OVER_EAVE_SNOW_M;
+      this.walkway(l, (out + l.eave) / 2, (out - l.eave) / 2 + 0.05, onSnow, onSnow, l.foot);
+      this.walkway(l, (l.eave - l.ridge) / 2, (l.eave + l.ridge) / 2, l.ridgeY, onSnow, l.foot);
     } else this.walkway(l, (out - PLAIN_IN) / 2, (out + PLAIN_IN) / 2, l.step, l.step, l.foot);
     const hn = l.off / 2 + 0.04;
     this.ladderTops.set(this.layers.length, LADDER_FREE_M + LADDER.above);

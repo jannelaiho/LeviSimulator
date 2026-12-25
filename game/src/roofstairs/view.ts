@@ -4,11 +4,12 @@ import { LOW_END } from "../ui/device";
 import { drawInCells } from "../render/cells";
 import { Chunked, type MeshBuilder, Proto } from "../world/mesh";
 import type { RoofInfo } from "../world/roofs";
-import { LADDER, type LadderPlan, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
+import { LADDER, type LadderPlan, OVER_EAVE_SNOW_M, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
 
 const CHUNK = 250;
 export const RANGE = 650;
 export const RANGE_LOW = 280;
+const LANDING_ON_SNOW_M = 0.2;
 const RUNG = 0.3;
 const ROOF_RUNG = 0.4;
 
@@ -169,13 +170,15 @@ export class RoofStairsView {
     const yTop = l.step + LADDER.above;
     for (const s of [-h, h]) {
       this.bar(mb, this.steel, l, s, l.off, l.foot - 0.1, s, l.off, yTop, 0.05, 0.05);
-      for (const y of [l.foot + 0.8, (l.foot + l.step) / 2, l.step - 0.4]) this.bar(mb, this.dark, l, s, 0, y, s, l.off, y, 0.04, 0.04);
+      for (const y of [l.foot + 0.8, (l.foot + l.step) / 2, l.step - 0.75]) this.bar(mb, this.dark, l, s, 0, y, s, l.off, y, 0.04, 0.04);
     }
     for (let y = l.foot + RUNG; y < yTop - 0.05; y += RUNG) this.bar(mb, this.steel, l, -h, l.off, y, h, l.off, y, 0.03, 0.03);
     if (l.ridge <= 0) {
-      this.bar(mb, this.grating, l, 0, l.off + 0.1, l.step - 0.03, 0, -0.6, l.step - 0.03, 2 * h + 0.1, 0.04);
+      const inner = l.eave > 0 ? Math.max(-0.6, l.eave - LANDING_ON_SNOW_M) : -0.6;
+      this.bar(mb, this.grating, l, 0, l.off + 0.1, l.step - 0.03, 0, inner, l.step - 0.03, 2 * h + 0.1, 0.04);
       return;
     }
+    l.step += OVER_EAVE_SNOW_M;
     const slope = (l.ridgeY - l.step) / (l.ridge + l.eave);
     const dEnd = -l.ridge + 0.3,
       yEnd = l.ridgeY - 0.3 * slope;

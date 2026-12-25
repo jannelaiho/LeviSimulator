@@ -54,8 +54,8 @@ function word(use: BannerUse): THREE.BufferGeometry {
   return geo;
 }
 
-/** Metres from the middle to each post: the race has six sleighs side by side, the derby three. */
-const HALF_M: Record<BannerUse, number> = { race: 10, slalom: 5, foam: 3, air: 7, derby: 5 };
+/** Metres from the middle to each post: the race has six sleighs side by side, the derby three with room for a fourth. */
+const HALF_M: Record<BannerUse, number> = { race: 10, slalom: 5, foam: 3, air: 7, derby: 6.6 };
 export const bannerHalf = (use: BannerUse): number => HALF_M[use];
 /** Metres that the posts go on below the foot, for banners on sloping ground. */
 const FOOTING_M: Partial<Record<BannerUse, number>> = { race: 1, slalom: 1, air: 3 };

@@ -77,15 +77,17 @@ function installPlay() {
   // a vehicle is steered as skis are, and backs off for a moment when it stands against something
   const back = { until: 0, x: 0, z: 0, since: 0 };
   const mover = () => L.state.drive?.vehicles.find((v) => v.id === L.state.drive.current) ?? L.state.player;
-  ski.start = (line, top, push) => {
+  ski.start = (line, top, push, ahead) => {
     Object.assign(back, { until: 0, since: performance.now() });
+    // the time trial's line holds its turn twice
+    line = line.filter(([x, z], i) => !i || x !== line[i - 1][0] || z !== line[i - 1][1]);
     const p = mover();
     const away = line.map(([x, z]) => Math.hypot(x - p.x, z - p.z));
     const closest = Math.min(...away);
     // the first near stretch: on a course out and back the way home runs beside the way out
     let next = away.findIndex((d) => d < closest + 8);
     while (away[next + 1] <= away[next]) next++;
-    Object.assign(ski, { on: true, line, top, push, next, wheel: L.state.drive?.current ?? -1, lost: false });
+    Object.assign(ski, { on: true, line, top, push, ahead, next, wheel: L.state.drive?.current ?? -1, lost: false });
     aim();
     return ski.on;
   };
@@ -93,11 +95,46 @@ function installPlay() {
     ski.on = false;
     letGo();
   };
+  const HAIRPIN_M = 3;
+  const turnsBack = (i) => {
+    const [a, b, c] = [ski.line[i - 1], ski.line[i], ski.line[i + 1]];
+    return !!c && (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) < 0;
+  };
+  // `ski.next` becomes the end of the stretch the player is abreast of; null once they are past the whole line
+  const onLine = (p) => {
+    const { line, ahead } = ski;
+    let i = Math.max(1, ski.next);
+    let t;
+    for (; ; i++) {
+      const [[ax, az], [bx, bz]] = [line[i - 1], line[i]];
+      t = ((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2);
+      // somebody heading for a hairpin never gets past its end, only near it
+      if (t < 1 && !(turnsBack(i) && Math.hypot(bx - p.x, bz - p.z) < HAIRPIN_M)) break;
+      if (i === line.length - 1) return null;
+    }
+    ski.next = i;
+    let [x, z] = line[i - 1].map((from, k) => from + (line[i][k] - from) * Math.max(0, t));
+    let left = ahead;
+    for (; i < line.length; i++) {
+      const [bx, bz] = line[i];
+      const d = Math.hypot(bx - x, bz - z);
+      if (d > left) return [x + ((bx - x) * left) / d, z + ((bz - z) * left) / d];
+      left -= d;
+      [x, z] = line[i];
+      // aiming round a hairpin would turn the skier before they reach it
+      if (turnsBack(i)) break;
+    }
+    return [x, z];
+  };
   const aim = () => {
     const p = mover();
     const speed = Math.abs(p === L.state.player ? Math.hypot(p.vx, p.vz) : p.speed);
-    while (ski.next < ski.line.length && Math.hypot(ski.line[ski.next][0] - p.x, ski.line[ski.next][1] - p.z) < 6 + speed * 0.9) ski.next++;
-    if (ski.next >= ski.line.length) ski.end();
+    if (ski.ahead && ski.line.length > 1) ski.to = onLine(p);
+    else {
+      while (ski.next < ski.line.length && Math.hypot(ski.line[ski.next][0] - p.x, ski.line[ski.next][1] - p.z) < 6 + speed * 0.9) ski.next++;
+      ski.to = ski.line[ski.next];
+    }
+    if (!ski.to) ski.end();
     return speed;
   };
   const carve = () => {
@@ -111,7 +148,7 @@ function installPlay() {
     const p = mover();
     const speed = aim();
     if (!ski.on) return;
-    const [tx, tz] = ski.line[ski.next];
+    const [tx, tz] = ski.to;
     const off = angle(Math.atan2(-(tx - p.x), -(tz - p.z)) - p.yaw);
     const wheels = p !== L.state.player;
     const now = performance.now();
@@ -780,10 +817,10 @@ export const pisteLine = (page, id, step = 6) =>
     [id, step],
   );
 
-async function follow(page, line, { top, push, max, cond, what }) {
+async function follow(page, line, { top, push, ahead, max, cond, what }) {
   const t0 = Date.now();
   const seconds = () => Math.round((Date.now() - t0) / 1000);
-  if (!(await page.evaluate(([line, top, push]) => window.__play.ski.start(line, top, push), [line, top, push])))
+  if (!(await page.evaluate(([line, top, push, ahead]) => window.__play.ski.start(line, top, push, ahead), [line, top, push, ahead])))
     throw new Error(`${what}: the player is already at the end of the line, at ${at(await place(page))}`);
   try {
     let last = null;
@@ -809,14 +846,15 @@ async function follow(page, line, { top, push, max, cond, what }) {
 
 /**
  * Skis along a line with W, A, S and D, from the first point near the player to its end: brakes above `top` m/s and pushes
- * below `push` (use 8 on cross-country skis). `cond` as in walk. Returns { end: "end" | "cond", seconds, falls }; throws
+ * below `push` (use 8 on cross-country skis). It aims 6 m plus 0.9 s of travel on, which cuts corners; with `ahead` it
+ * aims that many metres along the line from where the player is abreast of it (6 takes slalom gates at 12 m/s). `cond` as in walk. Returns { end: "end" | "cond", seconds, falls }; throws
  * when the player is stuck, takes the skis off or `max` seconds have passed.
  */
-export async function ski(page, line, { top = 13, push = 6, max = 120, cond = null } = {}) {
+export async function ski(page, line, { top = 13, push = 6, ahead = 0, max = 120, cond = null } = {}) {
   await ready(page);
   if (!(await page.evaluate(() => window.__levi.state.player.mode === "ski" && !window.__levi.state.player.butt && !window.__levi.sled?.riding)))
     throw new Error("ski: the skis are not on; wearSkis(page) first");
-  return follow(page, line, { top, push, max, cond, what: "ski" });
+  return follow(page, line, { top, push, ahead, max, cond, what: "ski" });
 }
 
 /** The cross-country time trial's course, out and back, as [x, z] points. It starts with E at the first one, on cross-country skis. */

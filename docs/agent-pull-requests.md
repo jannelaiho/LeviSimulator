@@ -137,8 +137,9 @@ with its own data; run it again with `-f action=delete` to remove it. Its last j
   agent delegates to an independent review agent and never reviews its own work. Fix blocking findings and review
   the fix. A review counts only once it is posted with `tools/review-pr.sh post` (it must carry the lines
   `Verdict: no blocking findings` and `Independent agent review: …`); `ship-pr.sh` refuses without it, and `post`
-  refuses a review whose `## Independent review of <hash>` heading is not the current head, unless only `main` was merged in since. The reviewer writes the
-  review but does not post it: the author posts it. Documentation-only and agent-rules pull requests are exempt.
+  refuses a review whose `## Independent review of <hash>` heading is not the current head, unless only `main` was merged in since. The reviewer posts its own
+  review, briefed to do so, and the fixes are reviewed and get their own posted verdict on the new head: the author
+  never writes one (the `review` skill). Documentation-only and agent-rules pull requests are exempt.
 - Anything a pull request did not try by hand goes in its "Not verified" section, one bullet per item, in words a
   player can act on (device, input, second player); `tools/playtest-list.sh` gathers those from the pull requests
   merged since the last published release, or since a time with `--since`. The coordinator posts the day's list to the owner once a day.

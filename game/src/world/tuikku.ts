@@ -651,7 +651,7 @@ export class TuikkuSite {
           side = Math.floor(r() * 3);
         const x = side === 0 ? D.x0 + 0.5 : D.x0 + 0.5 + along * (D.x1 - D.x0 - 1);
         const z = side === 0 ? D.z0 + 0.5 + along * (D.z1 - D.z0 - 1) : side === 1 ? D.z0 + 0.45 : D.z1 - 0.45;
-        det.box(x, D.top - 0.03, z, side === 0 ? 0.6 : 1.2 + r(), 0.07, side === 0 ? 1.2 + r() : 0.6, 0, SNOW);
+        det.box(x, D.top - 0.02, z, side === 0 ? 0.6 : 1.2 + r(), 0.07, side === 0 ? 1.2 + r() : 0.6, 0, SNOW);
       }
       const railH = 1.05;
       const rail = (x0: number, z0: number, x1: number, z1: number) => {

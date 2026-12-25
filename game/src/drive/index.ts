@@ -25,6 +25,7 @@ import {
 } from "../sim/vehicle";
 import { NO_OFFERS, type Net, type RideOffer } from "../net";
 import { remoteCarModel, remoteDoors, type CarPose } from "../net/remotes";
+import { NearList } from "./nearList";
 import { PROP_KIND } from "./propKinds";
 import { followRide, SEAT_WAIT_S, SeatPatience } from "../net/resume";
 import { drawnWhole, RemoteCars, viewZoom } from "./remoteCars";
@@ -271,6 +272,7 @@ export class DriveSystem {
     remoteDoors.swing = (c, door, open) => this.swingDoor(c, door, open);
   }
 
+  private readonly nearTakeables = new NearList<Takeable>(6);
   private takeables(): readonly Takeable[] {
     return propsRegistry.current?.takeables() ?? [];
   }
@@ -298,7 +300,7 @@ export class DriveSystem {
     let br = 1.4;
     let bestVeh: Target | null = null;
     let bv = 1.7;
-    for (const it of this.takeables()) {
+    for (const it of this.nearTakeables.about(this.takeables(), p.x, p.z)) {
       if (Math.abs(it.x - p.x) > 6 || Math.abs(it.z - p.z) > 6) continue;
       if (it.kind === "skis" || it.kind === "board") {
         const dist = dist2(it.x - p.x, it.z - p.z);

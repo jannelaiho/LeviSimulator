@@ -8,7 +8,7 @@ installBrowserStubs();
 const out = await build({
   stdin: {
     contents:
-      'export { default as feature } from "./src/heli/fly.feature.ts"; export { actionById } from "./src/player/actions.ts"; export { Group, PerspectiveCamera } from "three";',
+      'export { default as feature } from "./src/heli/fly.feature.ts"; export { addLiftLine } from "./src/world/liftLines.ts"; export { actionById } from "./src/player/actions.ts"; export { Group, PerspectiveCamera } from "three";',
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -62,15 +62,15 @@ function open(state) {
     sendQuest: (op, _qid, d) => !!sent.push([op, ...d]),
   };
   const g = { state };
-  m.feature.mount(
+  const handle = m.feature.mount(
     fakeContext({
       get: (id) => ({ heli, net })[id],
       simWorld: { heightAt: () => 100, collide: () => false, pisteAt: () => null, features: { venues: [], roads: [], lifts: [], pistes: [] } },
-      world: { root: new m.Group(), meta: { size: 5000 } },
+      world: { root: new m.Group(), meta: { size: 5000 }, collideBuildings: () => false },
       camera,
       rig: { dist: 6, snap: noop, follow: noop },
       avatar: { root: { visible: true } },
-      controls: { down: () => false },
+      controls: { down: () => false, goingOn: () => false, latches: {} },
       state: () => g.state,
       toast: noop,
       onTick: (at, fn) => (ticks[at] ??= []).push(fn),
@@ -83,6 +83,7 @@ function open(state) {
   );
   const run = (s, each) => {
     for (let t = 0; t < s; t += DT) {
+      for (const f of ticks.steer) f({ state: g.state, dt: DT, input: { forward: 0, right: 0 } });
       for (const f of ticks.afterStep) f({ state: g.state, dt: DT });
       each?.();
       const f = { state: g.state, dt: DT, paused: false, pos: g.state.player };
@@ -90,7 +91,7 @@ function open(state) {
     }
   };
   const press = (id) => m.actionById(id).run(g.state, []);
-  return { g, net, press, sent, run, heli: () => debug, lent: () => lent };
+  return { g, net, press, sent, run, remotes: handle.remotes, heli: () => debug, lent: () => lent };
 }
 
 const a = open(newState());
@@ -180,5 +181,25 @@ r.heli().out();
 r.net.hearQuest(7, "Friend", "mark", "heli", [0, 0, 0]);
 r.run(1.5);
 check(r.heli().parked.x === 0, "nor does one flown again after the reload");
+
+const w = open(newState());
+w.run(0.1);
+w.heli().start();
+w.heli().hold({ fwd: 0, turn: 0, lift: 1 });
+w.run(9);
+w.heli().hold({ fwd: 0, turn: 0, lift: 0 });
+w.run(2);
+const { flight } = w.heli();
+const { x: x0, y: y0, z: z0 } = flight;
+const friendAt = (y) => () => w.remotes.see(7, x0 + 1, y, z0 + 2, 0, { pitch: 0, roll: 0, rpm: 1, landed: false }, DT);
+w.run(4, friendAt(y0 + 100));
+check(y0 > 110 && Math.hypot(flight.x - x0, flight.z - z0) < 0.5, "a friend's helicopter far above leaves it alone");
+w.run(5, friendAt(y0));
+check(Math.hypot(flight.x - x0 - 1, flight.z - z0 - 2) > 10 && flight.z < z0 - 3, "one in the same place moves it aside, away from the friend");
+const wall = flight.z - 80;
+m.addLiftLine([-500, flight.y + 3, wall, 500, flight.y + 3, wall], 4.5, 0.7, 3.7);
+w.heli().hold({ fwd: 1, turn: 0, lift: 0 });
+w.run(8);
+check(Math.abs(flight.z - wall - 9.7) < 0.5, `a lift's ropes stop it (${(flight.z - wall).toFixed(1)} m before them)`);
 
 process.exit(failures ? 1 : 0);

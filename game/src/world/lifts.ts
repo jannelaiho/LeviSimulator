@@ -1,3 +1,4 @@
+import { addLiftLine } from "./liftLines";
 import { addTallSolid } from "./tallSolids";
 import * as THREE from "three";
 import type { DrawnViews } from "../render/drawnViews";
@@ -17,10 +18,19 @@ import { chairGeo, mergeParts, painted, TOW_LEAN, TOW_REELED_IN, TOW_ROPE, towGe
 import type { StationCover } from "./stationCover";
 
 const STEP = 2;
+/** The ropes are drawn straight over this many steps. */
+const CABLE_STEPS = 5;
 
 /** The lift's own carriers are not drawn this near a player's, and come back a little further off. */
 const TAKEN_M = 3;
 const FREE_M = 3.5;
+
+/** What a helicopter keeps clear of: past the rope to the side, over it and under it. */
+const CHAIR_ROOM = { side: 1.5, over: 0.7, under: 3.7 };
+const TOW_SIDE_M = 0.6;
+/** From the rope at a station up to the top of the winch house on its roof, and past the platform to the eaves. */
+const STATION_TOP_M = 4.6;
+const STATION_EAVES_M = 0.6;
 /** A rope hangs 2.5 m or more over its riders, give or take the slope; outside this it belongs to a lift that crosses theirs. */
 const ROPE_LOW_M = -1.5;
 const ROPE_HIGH_M = 7;
@@ -729,6 +739,26 @@ export class Lifts {
         addTallSolid(x, z, r, cu.y[cu.towers[t]]);
       }
 
+      if (spec.carrier) {
+        const ropes: number[] = [];
+        const point = (i: number) => ropes.push(centre[i * 3], cu.y[i], centre[i * 3 + 1]);
+        for (let i = 0; i < n - 1; i += CABLE_STEPS) point(i);
+        point(n - 1);
+        if (spec.surface) addLiftLine(ropes, spec.gap + TOW_SIDE_M, CHAIR_ROOM.over, spec.cable + 1);
+        else addLiftLine(ropes, spec.gap + CHAIR_ROOM.side, CHAIR_ROOM.over, CHAIR_ROOM.under);
+      }
+      if (shape)
+        for (const [end, u] of [
+          [0, u0],
+          [n - 1, u1],
+        ] as const) {
+          const x = centre[end * 3],
+            z = centre[end * 3 + 1],
+            y = cu.y[end],
+            h = shape.half;
+          addLiftLine([x - u.x * h, y, z - u.z * h, x + u.x * h, y, z + u.z * h], shape.width / 2 + STATION_EAVES_M, STATION_TOP_M, shape.low + 1);
+        }
+
       const rt: LiftRuntime = {
         data,
         spec,
@@ -773,7 +803,7 @@ export class Lifts {
         if (!spec.surface) padMats.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y - 0.3, p.z), rot, new THREE.Vector3(1, 1, 1)));
       }
       for (const line of [up, down]) {
-        const k = 5;
+        const k = CABLE_STEPS;
         let i = 0;
         for (; i + k < n; i += k)
           cablePts.push(line.p[i * 3], line.p[i * 3 + 1], line.p[i * 3 + 2], line.p[(i + k) * 3], line.p[(i + k) * 3 + 1], line.p[(i + k) * 3 + 2]);

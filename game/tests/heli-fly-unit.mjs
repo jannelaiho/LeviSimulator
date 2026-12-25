@@ -6,7 +6,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export * from "./src/heli/proto.ts"; export { validQuest } from "./src/net/protocol.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, filmStart } from "./src/heli/flight.ts"; export { Euler, Matrix4, PerspectiveCamera, Vector3 } from "three"; export * from "./src/world/tallSolids.ts"; export { inTreeAt } from "./src/world/trunks.ts"; export { forestRegistry } from "./src/world/trees.ts"; export * from "./src/heli/standing.ts"; export { default as standingFeature } from "./src/heli/standing.feature.ts"; export { collideDyn } from "./src/world/thinSolids.ts"; export { outlineOf, pushOutline } from "./src/sim/vehicleOutline.ts"; export { buildHelicopter } from "./src/heli/model.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export * from "./src/heli/proto.ts"; export { validQuest } from "./src/net/protocol.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, filmStart } from "./src/heli/flight.ts"; export { Euler, Matrix4, PerspectiveCamera, Vector3 } from "three"; export * from "./src/world/tallSolids.ts"; export * from "./src/world/liftLines.ts"; export { inTreeAt } from "./src/world/trunks.ts"; export { forestRegistry } from "./src/world/trees.ts"; export * from "./src/heli/standing.ts"; export { default as standingFeature } from "./src/heli/standing.feature.ts"; export { collideDyn } from "./src/world/thinSolids.ts"; export { outlineOf, pushOutline } from "./src/sim/vehicleOutline.ts"; export { buildHelicopter } from "./src/heli/model.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -74,6 +74,199 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   const inside = Object.assign(m.newFlight(0, 104, -50, 0), { rpm: 1, landed: false });
   fly(inside, UP, gap, 3);
   check(inside.y > 110, "one that is in the gap already still climbs out");
+}
+
+{
+  // a lift line along z, its ropes 9 m up
+  m.addLiftLine([0, 109, -300, 0, 109, 300], 4.5, 0.7, 3.7);
+  const line = { ...flat(), offAir: (x, y, z, push) => m.offLiftLines(x, y, z, m.ROTOR_R, m.TALL_M, push) };
+  const at = (x, y, yaw = Math.PI / 2) => Object.assign(m.newFlight(x, y, 0, yaw), { rpm: 1, landed: false });
+  const EAST = -Math.PI / 2;
+  const f = at(-60, 107, EAST);
+  fly(f, { fwd: 1, turn: 0, lift: 0 }, line, 10);
+  check(f.x < -9 && f.x > -11, `flown level at a lift's ropes it stops beside them (${f.x.toFixed(1)} m)`);
+  fly(f, { fwd: 1, turn: 0, lift: 1 }, line, 4);
+  check(f.x > 20, "climbing at them it goes over");
+  const over = at(-60, 111, EAST);
+  fly(over, { fwd: 1, turn: 0, lift: 0 }, line, 6);
+  check(over.x > 60, "one above them flies on");
+  const down = at(0, 116);
+  let onTop = -Infinity;
+  for (let t = 0; t < 8; t += DT) {
+    m.stepFlight(down, { fwd: 0, turn: 0, lift: -1 }, line, DT);
+    if (Math.abs(down.x) < 9.6) onTop = Math.max(onTop, 109 - down.y);
+  }
+  check(onTop < 0 && down.landed && Math.abs(down.x) > 9, "sinking onto them it slides off to the side and lands there");
+  const under = m.newFlight(0, 100, 0, 0);
+  under.rpm = 1;
+  let low = Infinity;
+  for (let t = 0; t < 7; t += DT) {
+    m.stepFlight(under, UP, line, DT);
+    if (Math.abs(under.x) < 8.7) low = Math.min(low, 109 - 3.7 - m.TALL_M - under.y);
+  }
+  check(low > -0.1 && under.y > 112, "climbing from under them it slides out before it goes up");
+
+  // trees close by on both sides, higher than the ropes
+  const wood = {
+    ...line,
+    offWalls: (p, y, r) => {
+      if (y > 118 || Math.abs(p.x) + r <= 6) return false;
+      p.x = Math.sign(p.x) * (6 - r);
+      return true;
+    },
+  };
+  const deep = m.newFlight(0, 100, 0, 0);
+  deep.rpm = 1;
+  let most = 0;
+  for (let t = 0; t < 8; t += DT) {
+    m.stepFlight(deep, UP, wood, DT);
+    most = Math.max(most, Math.abs(deep.x));
+  }
+  check(
+    deep.y > 118 && most + m.ROTOR_R < 6.3,
+    `between trees it climbs out and is not pushed into them (${deep.y.toFixed(0)} m up, ${(most + m.ROTOR_R - 6).toFixed(2)} m)`,
+  );
+
+  // a wood that leaves 2 m between its edge and the rotor of one beside the ropes
+  const edge = {
+    ...line,
+    offWalls: (p, y, r) => {
+      if (y > 118 || p.x - r >= -13) return false;
+      p.x = -13 + r;
+      return true;
+    },
+  };
+  const tight = at(-7.8, 107, EAST);
+  fly(tight, { fwd: 1, turn: 0, lift: 0 }, edge, 10);
+  check(tight.x < -7, `with no room between trees and ropes it still does not go through them (${tight.x.toFixed(1)} m)`);
+  fly(tight, UP, edge, 4);
+  check(tight.y > 113, "and climbs away");
+
+  // props only the last check knows, in the way of the slide
+  const props = { ...line, blocked: (x) => x < -9.3 && x > -30 };
+  let slowest = Infinity;
+  for (const yaw of [0, -0.02, -0.4]) {
+    const wedged = at(-9, 107, yaw);
+    fly(wedged, { fwd: 1, turn: 0, lift: 0 }, props, 5);
+    slowest = Math.min(slowest, wedged.x > -9.4 && wedged.x < -8.5 ? -wedged.z : 0);
+  }
+  check(slowest > 60, `wedged between a prop and the ropes it still flies along them, also headed into them (${slowest.toFixed(0)} m)`);
+
+  // a house wall that runs slantwise towards the ropes, so that the gap between them closes
+  let inWall = 0;
+  for (const slant of [0.03, 0.08, 0.2])
+    for (const yaw of [0, -0.1, -0.4]) {
+      const c = Math.cos(slant),
+        n = Math.sin(slant);
+      const depth = (x, z, r) => r - ((x + 17) * c + z * n);
+      const narrowing = {
+        ...line,
+        offWalls: (p, _y, r) => {
+          const d = depth(p.x, p.z, r);
+          if (d <= 0) return false;
+          p.x += c * d;
+          p.z += n * d;
+          return true;
+        },
+      };
+      const h = Object.assign(at(-10, 107, yaw), { z: 20 });
+      for (let t = 0; t < 10; t += DT) {
+        m.stepFlight(h, { fwd: 1, turn: 0, lift: 0 }, narrowing, DT);
+        inWall = Math.max(inWall, depth(h.x, h.z, m.ROTOR_R));
+      }
+    }
+  check(inWall < 0.4, `flown into a gap that narrows between a house and the ropes, the rotor stays out of the house (${inWall.toFixed(2)} m)`);
+
+  const twice = m.newFlight(0, 100, 0, 0);
+  const hits = [];
+  for (let n = 0; n < 2; n++) {
+    Object.assign(twice, { x: 0, y: 100, vy: 0, rpm: 1, landed: true });
+    let held = 0;
+    for (let t = 0; t < 7; t += DT) {
+      m.stepFlight(twice, UP, line, DT);
+      held = Math.max(held, twice.held);
+    }
+    hits.push(held);
+  }
+  check(twice.held === 0 && Math.abs(hits[0] - hits[1]) < 0.1, "each climb from under waits afresh");
+  m.liftLines.length = 0;
+
+  // a line that runs aslant, where rounding leaves a slide's end on either side of its edge
+  m.addLiftLine([-300, 109, -210, 300, 109, 210], 4.5, 0.7, 3.7);
+  let hung = 0;
+  for (let i = 0; i < 200; i++) {
+    const s = Object.assign(m.newFlight(Math.sin(i) * 8, 122, Math.cos(i * 1.7) * 8, i), { rpm: 1, landed: false });
+    fly(s, { fwd: 0, turn: 0, lift: -1 }, line, 12);
+    if (!s.landed) hung++;
+  }
+  check(hung === 0, `sinking beside a lift always reaches the ground (${hung} of 200 hang)`);
+  m.liftLines.length = 0;
+
+  const friend = new m.RemoteHelis(() => 100);
+  friend.see(4, 0, 110, 0, 0, { pitch: 0, roll: 0, rpm: 1, landed: false }, DT);
+  const air = { ...flat(), offAir: (x, y, z, push) => friend.offFlying(x, y, z, 3, push) };
+  for (let i = 0; i < 200; i++) {
+    const s = Object.assign(m.newFlight(Math.sin(i) * 5, 122, Math.cos(i * 1.7) * 5, i), { rpm: 1, landed: false });
+    fly(s, { fwd: 0, turn: 0, lift: -1 }, air, 12);
+    if (!s.landed) hung++;
+  }
+  check(hung === 0, "and so does sinking onto a friend who hovers");
+}
+
+{
+  const cam = new m.PerspectiveCamera();
+  const w = { pitch: 0, roll: 0, rpm: 1, landed: false };
+  const LAG = 12;
+  const pilot = (id, x, z, y, yaw) => {
+    const f = Object.assign(m.newFlight(x, y, z, yaw), { rpm: 1, landed: false });
+    const seen = new m.RemoteHelis(() => 100);
+    return { id, f, seen, past: [], air: { ...flat(), offAir: (px, py, pz, push) => seen.offFlying(px, py, pz, id, push) } };
+  };
+  const both = (a, b, sa, sb, s) => {
+    let over = 0,
+      longest = 0,
+      far = 0;
+    for (let t = 0; t < s; t += DT) {
+      for (const [me, o] of [
+        [a, b],
+        [b, a],
+      ]) {
+        me.past.push([me.f.x, me.f.y, me.f.z, me.f.yaw]);
+        const [x, y, z, yaw] = o.past.at(-LAG) ?? [o.f.x, o.f.y, o.f.z, o.f.yaw];
+        me.seen.see(o.id, x, y, z, yaw, w, DT);
+        cam.position.set(me.f.x, me.f.y, me.f.z);
+        me.seen.frame(cam, DT, null, null);
+      }
+      m.stepFlight(a.f, sa, a.air, DT);
+      m.stepFlight(b.f, sb, b.air, DT);
+      const d = Math.hypot(a.f.x - b.f.x, a.f.z - b.f.z);
+      const deep = Math.abs(a.f.y - b.f.y) < m.TALL_M - 0.3 && d < m.ROTOR_R * 2 - 0.5;
+      over = deep ? over + DT : 0;
+      longest = Math.max(longest, over);
+      far = d;
+    }
+    return { longest, far };
+  };
+  const FWD = { fwd: 1, turn: 0, lift: 0 };
+  const DOWN = { fwd: 0, turn: 0, lift: -1 };
+  const chase = both(pilot(3, 0, 0, 150, 0), pilot(4, 0.5, -60, 150, 0), FWD, STILL, 6);
+  check(chase.longest < 0.1 && chase.far > 10, `flown at a friend who hovers, it goes round them (${chase.longest.toFixed(2)} s)`);
+  const meet = both(pilot(3, 0, 0, 150, 0), pilot(4, 1, -150, 150, Math.PI), FWD, FWD, 6);
+  check(meet.longest < 1 && meet.far > 100, `two that fly at each other at full speed get past and do not hang together (${meet.longest.toFixed(2)} s)`);
+  const same = both(pilot(3, 0, 0, 150, 0), pilot(4, 0, 0, 150, 0), STILL, STILL, 4);
+  check(same.far > m.ROTOR_R * 2 - 0.5, "two in the very same place part");
+  const drop = both(pilot(3, 0, 0, 160, 0), pilot(4, 1, 0, 150, 0), DOWN, STILL, 5);
+  check(drop.longest < 0.5, `one that sinks onto another slides off it (${drop.longest.toFixed(2)} s)`);
+  const rise = both(pilot(3, 0, 0, 140, 0), pilot(4, 1, 0, 150, 0), UP, STILL, 5);
+  check(rise.longest < 0.5, `and one that climbs from below comes up beside it (${rise.longest.toFixed(2)} s)`);
+
+  const me = pilot(3, 0, 0, 120, 0);
+  for (let t = 0; t < 8; t += DT) {
+    me.seen.see(4, me.f.x, Math.max(130, me.f.y), me.f.z, 0, w, DT);
+    me.seen.frame(cam, DT, null, null);
+    m.stepFlight(me.f, UP, me.air, DT);
+  }
+  check(me.f.y > 135, "a friend who keeps right above cannot hold it down");
 }
 
 {

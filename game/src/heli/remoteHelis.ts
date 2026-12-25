@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { buildHelicopter, type Helicopter } from "./model";
-import { SPOOL_DOWN_S } from "./pilot";
+import { ROTOR_R, SPOOL_DOWN_S, TALL_M } from "./pilot";
 import { RotorVoice, rotorEngine } from "./rotorSound";
 import type { Pose } from "./flight";
 import { parkedFromWire } from "./proto";
 import type { Tilted } from "./seats";
 import type { HeliWire } from "./wire";
+import type { Push } from "../world/liftLines";
 import { CROWD_S, nearPad, onPad, type Spot3 } from "./padShare";
 
 /** metres from the camera beyond which a parked helicopter is taken away */
@@ -107,6 +108,20 @@ export class RemoteHelis {
 
   eachLanded(fn: (at: Pose) => void): void {
     for (const s of this.shown.values()) if (s.landed && s.air <= AIR_GONE_M) fn(s);
+  }
+
+  /** tells `push` how far each one in the air moves the player's own at x, y, z out of its rotors */
+  offFlying(x: number, y: number, z: number, selfId: number, push: Push): void {
+    for (const s of this.shown.values()) {
+      if (s.landed || s.frame < this.frameNo - 1 || Math.abs(y - s.y) >= TALL_M) continue;
+      const dx = x - s.x,
+        dz = z - s.z,
+        d = Math.hypot(dx, dz);
+      if (d >= ROTOR_R * 2) continue;
+      // two in the very same place part ways by their ids
+      if (d < 0.01) push(selfId < s.id ? ROTOR_R * 2 : -ROTOR_R * 2, 0);
+      else push((dx / d) * (ROTOR_R * 2 - d), (dz / d) * (ROTOR_R * 2 - d));
+    }
   }
 
   /** the pilot id of the nearest flown helicopter standing on its skids within `r` metres of x, z, or -1 */

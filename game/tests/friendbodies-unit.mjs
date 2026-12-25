@@ -10,8 +10,9 @@ export { friendCars, BODY_GAP_M, ROOM_GAP_M, LET_THROUGH_S } from "./src/friendB
 export { RemotePlayers, sampleFrom } from "./src/net/remotes.ts";
 export { setShadowReach } from "./src/render/outOfSight.ts";
 export { Lifts } from "./src/world/lifts.ts";
+export { default as liftClock } from "./src/world/liftClock.feature.ts";
 export { makeSimWorld } from "./src/player/worldAdapter.ts";
-export { stepLift, stepCrashed, isSurfaceLift } from "./src/sim/physics.ts";
+export { stepLift, stepCrashed, isSurfaceLift, liftPace } from "./src/sim/physics.ts";
 export { LiftExitGlue } from "./src/player/liftExit.ts";
 export { exitLift } from "./src/sim/liftExit.ts";
 export { Avatar } from "./src/player/avatar.ts";
@@ -1160,10 +1161,13 @@ for (const [what, state, half, front] of [
     clock = Math.ceil(clock / lap) * lap + wait * lap;
     mine.update(0, clock);
     for (let n = 0; s.player.liftS < until; n++) {
-      const { stopped = false, hurry = 1 } = eachFrame(n * DT_RIDE);
+      const { stopped = false, hurry = false } = eachFrame(n * DT_RIDE);
       mine.stall(id, stopped);
       s.liftStall = stopped;
-      for (let k = 0; k < hurry && s.player.mode === "lift"; k++) g.stepLift(s, onLifts, DT_RIDE);
+      s.player.fastForward = hurry;
+      const pace = g.liftPace(s);
+      for (let k = 0; k < pace && s.player.mode === "lift"; k++) g.stepLift(s, onLifts, DT_RIDE);
+      if (pace > 1) mine.hurry(id, (pace - 1) * DT_RIDE);
       if (s.player.mode !== "lift") break;
       mine.update(DT_RIDE, (clock += DT_RIDE));
       const { x, y, z, yaw } = s.player;
@@ -1203,8 +1207,11 @@ for (const [what, state, half, front] of [
     ok(whole.nearest >= NEAR_M && whole.changes <= 3, `and none passes through me on the way up (${whole.nearest.toFixed(2)} m, ${whole.changes} changes)`);
     const party = Math.min(...Array.from({ length: 12 }, (_, i) => rideUp(l, { friends: 6, wait: i / 12, until: 30 }).nearest));
     ok(party >= NEAR_M, `nor through any of seven who ride together (${party.toFixed(2)} m)`);
-    const hurried = rideUp(l, { eachFrame: (t) => ({ hurry: t % 10 < 5 ? 5 : 1 }) });
-    ok(hurried.nearest >= NEAR_M, `nor when I hurry (${hurried.nearest.toFixed(2)} m)`);
+    const hurried = rideUp(l, { eachFrame: (t) => ({ hurry: t % 10 < 5 }) });
+    ok(
+      hurried.nearest >= NEAR_M && hurried.changes <= 3,
+      `nor when I hurry, and I overtake none (${hurried.nearest.toFixed(2)} m, ${hurried.changes} changes)`,
+    );
   }
 
   ok(met >= kinds.length, `and mine took the place of one ${met} times`);
@@ -1287,6 +1294,28 @@ for (const [what, state, half, front] of [
     [...mine.carriers.values()].every((m) => m.userData.taken.every((t) => t === 0)),
     "with nobody on the lifts every chair is drawn",
   );
+}
+
+{
+  const s = g.newState(0, 0);
+  const frames = {};
+  const hurried = [];
+  g.liftClock.mount({
+    get: () => ({ client: { isOnline: false } }),
+    onFrame: (phase, fn) => (frames[phase] = fn),
+    world: { hurryLift: (id, sec) => hurried.push([id, sec]) },
+  });
+  const frame = (player, { paused = false, stalled = false } = {}) => {
+    Object.assign(s.player, { mode: "lift", liftId: "a", fastForward: true }, player);
+    s.liftStall = stalled;
+    hurried.length = 0;
+    frames.afterVehicles({ state: s, dt: 0.1, paused });
+    return hurried.map(([id, sec]) => `${id} ${sec.toFixed(2)}`).join();
+  };
+  ok(frame({}) === "a 0.40", "the lift hurries with me, by as much as my ride is faster");
+  ok(frame({ fastForward: false }) === "", "and not when I sit still");
+  ok(frame({ mode: "walk", liftId: null }) === "", "nor when I am off it");
+  ok(frame({}, { paused: true }) === "" && frame({}, { stalled: true }) === "", "nor in a pause, nor while it stands still");
 }
 
 console.log(bad ? `${bad} FAILED` : "ALL OK");

@@ -10,6 +10,8 @@ Usage:
 
 The "Check main" workflow runs it after the checks. fail files one urgent bug that names the failing checks (TEXT, the failure
 lines of tools/check.sh) and the merges since main last passed; while that issue is open it files no other. pass closes it.
+Both close the issue "main was not released", which the workflow files itself when a run
+ends without a result, or when the job that reports it or starts the release broke.
 EOF
 }
 
@@ -50,22 +52,31 @@ case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
 marker='<!-- main check -->'
 open_reports() {
   reports=$(gh_list_once "repos/$repo/issues?state=open&per_page=100") || return 1
-  printf '%s\n' "$reports" | jq -r --arg m "$marker" \
+  printf '%s\n' "$reports" | jq -r --arg m "$1" \
     '.[][] | select(.pull_request == null and .user.login == "github-actions[bot]") | select((.body // "") | startswith($m)) | .number'
 }
-known=$(github_retry 'read the open issues' open_reports) || exit 2
+known=$(github_retry 'read the open issues' open_reports "$marker") || exit 2
 
-if [ "$result" = pass ]; then
-  for issue in $known; do
-    github_retry "comment on issue #$issue" gh api "repos/$repo/issues/$issue/comments" -f body="main passes again at $sha." >/dev/null || true
-    github_retry "close issue #$issue" gh api -X PATCH "repos/$repo/issues/$issue" -f state=closed -f state_reason=completed >/dev/null || exit 2
-    printf 'main-check: main passes again; closed issue #%s\n' "$issue"
+close_reports() {
+  for issue in $1; do
+    github_retry "comment on issue #$issue" gh api "repos/$repo/issues/$issue/comments" -f body="$2" >/dev/null || true
+    github_retry "close issue #$issue" gh api -X PATCH "repos/$repo/issues/$issue" -f state=closed -f state_reason=completed >/dev/null || return 1
+    printf 'main-check: %s Closed issue #%s\n' "$2" "$issue"
   done
+}
+
+unclosed=
+unreleased=$(github_retry 'read the open issues' open_reports '<!-- main not released -->') &&
+  close_reports "$unreleased" "main was checked again at $sha: $result." || unclosed=true
+if [ "$result" = pass ]; then
+  close_reports "$known" "main passes again at $sha." || exit 2
+  [ -z "$unclosed" ] || exit 2
   exit 0
 fi
 
 if [ -n "$known" ]; then
   printf 'main-check: main is still broken; issue #%s is already open\n' "$(printf '%s' "$known" | tr '\n' ' ')"
+  [ -z "$unclosed" ] || exit 2
   exit 0
 fi
 
@@ -90,7 +101,7 @@ body=$(printf '%s\n## Problem\n\nThe checks fail on `main`, so every branch that
 # One attempt, for github_retry: an attempt whose answer was lost may have filed the issue.
 file_report() {
   if [ "$GITHUB_TRY" -gt 1 ]; then
-    filed=$(open_reports) || return 1
+    filed=$(open_reports "$marker") || return 1
     [ -z "$filed" ] || { printf '%s\n' "$filed"; return 0; }
   fi
   gh api "repos/$repo/issues" -f title="$title" -f type=Bug -f body="$body" --jq .number 2>"$refused" && return 0
@@ -104,3 +115,4 @@ issue=$(github_retry 'file the issue' file_report) || exit 2
 printf 'main-check: filed issue #%s\n' "$issue"
 GH_REPO=$repo bash "$(dirname "$0")/set_priority.sh" --confirm "$issue" urgent ||
   printf 'main-check: could not set the priority of issue #%s\n' "$issue" >&2
+[ -z "$unclosed" ] || exit 2

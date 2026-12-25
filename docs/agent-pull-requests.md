@@ -59,7 +59,7 @@ to one decision a day and keep code moving:
   merges with the label as usual. The code pull request names the workflow one under **Not verified**.
 - Before opening one, list the open pull requests that touch workflows; if one is yours, add a commit to it instead.
   Write in the new one which other workflow pull requests are open.
-- Review it as a risky change (the code-reviewer plus the silent-failure-hunter and pr-test-analyzer in one batch, as the `review` skill says) and check the YAML with `actionlint` when it is available
+- Review it as a risky change (the silent-failure-hunter and pr-test-analyzer first, then the code-reviewer, which posts, as the `review` skill says) and check the YAML with `actionlint` when it is available
   (a release binary from `github.com/rhysd/actionlint`). Workflow changes cannot be run before they merge, so the
   pull request says how the first run after merging will be checked.
 - Do not ask the owner per pull request. Write `Waiting for: owner merge (workflow batch)` in its description

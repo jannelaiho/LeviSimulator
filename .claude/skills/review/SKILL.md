@@ -51,7 +51,8 @@ to post it itself with `tools/review-pr.sh post`, as "How to post it" says.
 A verdict is about the commit it names. When the patch changes after a review, a reviewer (not the author) reviews the
 delta and posts a new verdict on the new head, briefed to post it itself as above. The author never writes or edits a
 verdict, and never carries one over to commits the reviewer has not seen. A head that needs no new review (see "Ground
-rules", and docs/agent-pull-requests.md) keeps the verdict already posted; nothing is posted again.
+rules", docs/agent-pull-requests.md, and the flag flip in docs/agent-workflow.md) keeps the verdict already posted;
+nothing is posted again.
 
 ## Start only on a green T0 check
 
@@ -195,9 +196,10 @@ code, never a bare `path:line`:
 ### How to post it
 
 The reviewer posts its own review: the text on the pull request is the reviewer's words about the head it read. The
-author does not write it, reword it or merge findings into it. Only when the reviewer's post fails (no GitHub access,
-or the call is refused) does it return the file to the author, who posts that file unchanged; if the head has moved
-since, the reviewer reviews the delta first.
+author does not write it, reword it or merge findings into it. If `post` refuses the file (a missing line, an older
+head), the reviewer corrects it and posts again. Only when the reviewer has no GitHub access does it return the file to
+the author, who posts it unchanged; if the head has moved since, the reviewer reviews the delta first. If a permission
+check denies the reviewer's post, do not post it in its place: tell the person you work for.
 
 Write the review to a file in your own private folder (`dir=$(mktemp -d)`, never a shared `/tmp/review.json`:
 two reviewers on one machine overwrote each other's body) with a quoted heredoc (`<<'EOF'`), so backticks in it are

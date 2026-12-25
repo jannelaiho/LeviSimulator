@@ -10,8 +10,20 @@ const swap = (glsl: string, from: string, to: string): string => {
   return glsl.replace(from, () => to);
 };
 
-/** Snow lying on stones, bushes, benches and banks is mixed from the ground's own tones: cream on top, cool on the sides. Everything else keeps its colour. */
-const SNOW_ON_THINGS = `#include <color_fragment>
+/** Heaps are part of the ground and mixed from its own tones: cream on top, cool on the sides. */
+const HEAPED = `
+  vec3 lay = mix( vec3( 0.60, 0.67, 0.73 ), vec3( 0.76, 0.795, 0.81 ), smoothstep( -0.25, 0.0, upright.y ) );
+  lay = mix( lay, vec3( 0.83, 0.85, 0.85 ), smoothstep( 0.15, 0.3, upright.y ) );
+  lay = mix( lay, vec3( 0.95, 0.92, 0.85 ), smoothstep( 0.45, 0.65, upright.y ) );`;
+
+/** Under a grey sky all sides get the same light, so a solid thing must show its shape by its paint alone: sides darker than the level snow around it, and darker still turned from the south. */
+const ON_THINGS = `
+  vec3 lay = mix( vec3( 0.36, 0.45, 0.55 ), vec3( 0.50, 0.585, 0.665 ), smoothstep( -0.25, 0.1, upright.y ) );
+  lay *= 1.0 + 0.14 * dot( upright.xz, vec2( -0.33, 0.94 ) );
+  lay = mix( lay, vec3( 0.98, 0.945, 0.873 ), smoothstep( 0.52, 0.66, upright.y ) );`;
+
+/** White is snow and takes the tones; everything else keeps its colour. */
+const snowPaint = (tones: string): string => `#include <color_fragment>
 #ifdef FLAT_SHADED
 vec3 facing = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
 #else
@@ -23,10 +35,7 @@ float snowy;
   float hi = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), lo = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
   snowy = smoothstep( 0.42, 0.6, lo ) * ( 1.0 - smoothstep( 0.12, 0.24, hi - lo ) );
   float rime = smoothstep( 0.26, 0.36, lo ) * smoothstep( 1.04, 1.1, diffuseColor.b / max( diffuseColor.r, 0.01 ) ) * ( 1.0 - smoothstep( 0.12, 0.24, hi - lo ) );
-  snowy = max( snowy, rime * 0.7 );
-  vec3 lay = mix( vec3( 0.60, 0.67, 0.73 ), vec3( 0.76, 0.795, 0.81 ), smoothstep( -0.25, 0.0, upright.y ) );
-  lay = mix( lay, vec3( 0.83, 0.85, 0.85 ), smoothstep( 0.15, 0.3, upright.y ) );
-  lay = mix( lay, vec3( 0.95, 0.92, 0.85 ), smoothstep( 0.45, 0.65, upright.y ) );
+  snowy = max( snowy, rime * 0.7 );${tones}
   diffuseColor.rgb = mix( diffuseColor.rgb, lay, snowy );
 }`;
 
@@ -46,17 +55,21 @@ const BOUNCE = `#include <lights_fragment_end>
 reflectedLight.directDiffuse = max( reflectedLight.directDiffuse, diffuseColor.rgb * directionalLights[ 0 ].color * RECIPROCAL_PI * 0.42 * snowy * smoothstep( -0.4, 0.4, upright.y ) );
 #endif`;
 
-export function paintedScenery(m: THREE.Material): void {
-  repaint(
-    m,
-    (sh) => {
-      sh.uniforms.uSceneryDay = sceneryDay;
-      let f = swap(sh.fragmentShader, "void main() {", "uniform float uSceneryDay;\nvoid main() {");
-      f = swap(f, "#include <color_fragment>", SNOW_ON_THINGS);
-      f = swap(f, "#include <normal_fragment_maps>", LEAN);
-      f = swap(f, "#include <lights_fragment_end>", BOUNCE);
-      sh.fragmentShader = swap(f, "#include <opaque_fragment>", lampShoulder("reflectedLight.directDiffuse", "snowy"));
-    },
-    "scenery",
-  );
-}
+const snowy =
+  (tones: string, key: string) =>
+  (m: THREE.Material): void =>
+    repaint(
+      m,
+      (sh) => {
+        sh.uniforms.uSceneryDay = sceneryDay;
+        let f = swap(sh.fragmentShader, "void main() {", "uniform float uSceneryDay;\nvoid main() {");
+        f = swap(f, "#include <color_fragment>", snowPaint(tones));
+        f = swap(f, "#include <normal_fragment_maps>", LEAN);
+        f = swap(f, "#include <lights_fragment_end>", BOUNCE);
+        sh.fragmentShader = swap(f, "#include <opaque_fragment>", lampShoulder("reflectedLight.directDiffuse", "snowy"));
+      },
+      key,
+    );
+
+export const paintedScenery = snowy(ON_THINGS, "scenery");
+export const paintedHeaps = snowy(HEAPED, "heaps");

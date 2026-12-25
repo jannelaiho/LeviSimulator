@@ -168,6 +168,16 @@ ok(footOfArc > 0.1 && footOfArc < topOfLevelView - 0.05, "the northern light sta
     "snow on stones, bushes and banks is painted with the tones of the ground, and lamps do not burn it out",
   );
   ok(m.customProgramCacheKey() !== new T.MeshLambertMaterial().customProgramCacheKey(), "scenery has its own program");
+
+  const heap = painted.artMaterial("snowPiles", new T.MeshLambertMaterial({ vertexColors: true }));
+  const piled = { uniforms: {}, vertexShader, fragmentShader };
+  heap.onBeforeCompile(piled);
+  const sideTone = (glsl) => {
+    const [, r, g, b] = glsl.match(/vec3 lay = mix\(\s*vec3\(.*?\),\s*vec3\(\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)/).map(Number);
+    return (r + g + b) / 3;
+  };
+  ok(sideTone(s) < sideTone(piled.fragmentShader) - 0.15, "the snowy side of a thing is darker than the side of a heap, so that it shows in flat light");
+  ok(m.customProgramCacheKey() !== heap.customProgramCacheKey(), "things and heaps do not share a program");
 }
 
 const flat = { n: 3, half: 1, cell: 1, h: new Float32Array(9), at: () => 0, normalAt: (_x, _z, out) => out.set(0, 1, 0) };

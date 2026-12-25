@@ -18,9 +18,13 @@ const lineRect = () => {
   const bottom = innerHeight - (parseFloat(root.style.bottom.replace("calc(", "")) || 12);
   return rect(parseFloat(root.style.left) + (width - lineWidth(width)) / 2, bottom - 24, lineWidth(width), 24);
 };
+const classes = () => {
+  const has = new Set();
+  return { add: (c) => has.add(c), remove: (c) => has.delete(c), toggle: (c, on) => (on ? has.add(c) : has.delete(c)), contains: (c) => has.has(c) };
+};
 const makeEl = () => ({
   style: {},
-  classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
+  classList: classes(),
   offsetHeight: 24,
   isConnected: true,
   append: noop,
@@ -28,13 +32,15 @@ const makeEl = () => ({
   getBoundingClientRect: lineRect,
 });
 let obstacles = [];
+let mode = "foot";
+const drvPanel = { classList: classes() };
 Object.assign(document, {
   createElement: makeEl,
   createTextNode: (t) => ({ text: t }),
   getElementById: () => null,
-  querySelector: () => null,
+  querySelector: (q) => (q === ".drv-panel" ? drvPanel : q.includes('data-m="drive"') && mode === "drive" ? {} : null),
   querySelectorAll: () => obstacles.map((r) => ({ getBoundingClientRect: () => r })),
-  documentElement: { classList: { contains: (c) => c === "touch" } },
+  documentElement: { classList: { contains: (c) => c === "touch" || c === "phone" } },
   head: makeEl(),
   body: { append: (el) => (root = el) },
 });
@@ -77,10 +83,81 @@ assert.notEqual(place(), free, "a turned or resized screen places the line again
 lineWidth = (column) => column;
 obstacles = [rect(0, 300, 260.3, 90), panel(600, 67)];
 subtitles.drop(second);
-subtitles.offer("A line long enough to wrap and fill its whole gap", "Aino", 2, 5);
+const third = subtitles.offer("A line long enough to wrap and fill its whole gap", "Aino", 2, 5);
 subtitles.tick();
 const full = place();
 obstacles = [obstacles[0]];
 run();
 assert.equal(place(), full, "a line filling its gap to a fraction of a pixel is not covered");
+subtitles.drop(third);
+
+const shown = (...subs) => subs.map((s) => !s.el.classList.contains("waits"));
+const talk = subtitles.offer("Mind the reindeer", "Aino", 2, 5);
+const later = () => (clock += 1000);
+later();
+const newsA = subtitles.offer("Traffic: two reindeer collisions today", "Unto", 1, 5);
+run();
+assert.deepEqual(shown(talk, newsA), [true, true], "on foot captions stack as before");
+assert.equal(drvPanel.classList.contains("captioned"), false, "on foot the speed panel is left alone");
+
+mode = "drive";
+run();
+assert.deepEqual(shown(talk, newsA), [true, false], "in a car on a phone the more important caption shows alone");
+assert.equal(drvPanel.classList.contains("captioned"), true, "the car's name makes room for a caption");
+subtitles.drop(talk);
+assert.deepEqual(shown(newsA), [true], "the waiting caption shows once the other has gone");
+
+lineWidth = () => 150;
+obstacles = [panel(0, 250)];
+run();
+const narrow = place();
+obstacles = [];
+later();
+run();
+assert.equal(place(), narrow, "a running caption stays where it is in a car too");
+later();
+const newsB = subtitles.offer("Poliisi notice: a quiet day", "Unto", 1, 5);
+assert.deepEqual(shown(newsA, newsB), [false, true], "the next line takes over at once, not a quarter of a second later");
+run();
+assert.notEqual(place(), narrow, "each caption in a car is placed afresh");
+
+globalThis.innerWidth = 568;
+globalThis.innerHeight = 320;
+const map = rect(16, 8, 98, 98);
+const menu = rect(468, 8, 88, 44);
+obstacles = [map, menu, rect(142, 270, 72, 40), rect(346, 250, 200, 60)];
+run();
+assert.equal(root.style.bottom, "auto", "with no room below the car the caption goes to the sky");
+const top = parseFloat(root.style.top);
+const left = parseFloat(root.style.left);
+const right = left + parseFloat(root.style.width);
+assert.ok(top + 24 < innerHeight * 0.5, "a caption in the sky ends above the car");
+assert.ok(left >= map.right && (right <= menu.left || top >= menu.bottom), "it keeps off the map and the menu buttons");
+
+const message = rect(366, 64, 190, 41);
+obstacles.push(message);
+clock += 300;
+later();
+subtitles.tick();
+assert.equal(root.style.bottom, "auto", "a message at the top does not push the caption down over the car");
+const skyTop = parseFloat(root.style.top);
+const skyRight = parseFloat(root.style.left) + parseFloat(root.style.width);
+assert.ok(skyRight <= message.left || skyTop >= message.bottom || skyTop + 24 <= message.top, "and the message stays readable");
+
+const open = [...obstacles];
+obstacles = [...open, rect(116, 8, 440, 130)];
+run();
+assert.notEqual(root.style.bottom, "auto", "with the sky full too the caption has to go over the car");
+obstacles = open;
+run();
+assert.equal(root.style.bottom, "auto", "and leaves it as soon as the sky is free");
+
+mode = "foot";
+globalThis.innerWidth = 667;
+run();
+assert.equal(root.style.top, "", "out of the car the caption is back at the bottom");
+assert.deepEqual(shown(newsA, newsB), [true, true], "out of the car captions stack again");
+assert.equal(drvPanel.classList.contains("captioned"), false, "the speed panel is let go");
+subtitles.drop(newsA);
+subtitles.drop(newsB);
 console.log("subtitles: PASS");

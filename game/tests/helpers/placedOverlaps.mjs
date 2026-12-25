@@ -10,6 +10,31 @@ const AXES = [
 ];
 const K = [0, 1, 2];
 const BOX_FACES = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3];
+const linear = (c) => Math.round(255 * ((c / 255 + 0.055) / 1.055) ** 2.4);
+/** The colours of the village's snow and ice as written in the code. White alone says nothing: signs, poles and cars are white too. */
+const SNOW = [
+  "#eef3fa",
+  "#dde5ef",
+  "#f1f0ed",
+  "#cbd4da",
+  "#f2f6fc",
+  "#d1dad8",
+  "#cfd8d7",
+  "#cfe6f5",
+  "#e8eef6",
+  "#e9eff5",
+  "#f4f7fb",
+  "#f4f8ff",
+  "#f8f7f1",
+].map((hex) => [1, 3, 5].map((i) => linear(Number.parseInt(hex.slice(i, i + 2), 16))));
+/** Rime comes in a shade of its own for every bush. */
+const RIMED = "nature.placeRime";
+const isSnow = (colour) => SNOW.some((snow) => K.every((k) => Math.abs(snow[k] - colour[k]) <= 3));
+/** The colour a placed piece is drawn in: the builder fills in its paint where the model is magenta, then tints it. */
+function drawnColour(colour, [tint, paint] = []) {
+  const painted = paint && colour[0] === 255 && colour[1] === 0 && colour[2] === 255 ? paint : colour;
+  return tint ? K.map((k) => (painted[k] * tint[k]) / 255) : painted;
+}
 const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 function* cellsOver(lo, hi, size = CELL) {
@@ -61,7 +86,7 @@ function piecesOf(m) {
     const pos = corners.flatMap((c) => K.map((k) => m.pos[c * 3 + k]));
     const colours = corners.map((c) => colourAt(m, c));
     const colour = K.map((k) => Math.round(colours.reduce((t, c) => t + c[k], 0) / colours.length));
-    return { pos, idx: tris.flat().map((c) => place.get(c)), snow: Math.min(...colour) > 125, ...boxOf(pos) };
+    return { pos, idx: tris.flat().map((c) => place.get(c)), colour, ...boxOf(pos) };
   });
 }
 
@@ -70,6 +95,7 @@ class Piece {
   constructor(thing, shape) {
     this.thing = thing;
     this.shape = shape;
+    this.snow = !!shape.colour && (thing.by.includes(RIMED) || isSnow(drawnColour(shape.colour, thing.colours)));
     const corners = [];
     for (let c = 0; c < 8; c++) corners.push(...K.map((k) => (c & (1 << k) ? shape.hi[k] : shape.lo[k])));
     Object.assign(this, boxOf(movedInto(thing.at, corners)));
@@ -220,7 +246,7 @@ export function insideEachOther(pieces, least = 0.1) {
   const grid = new Map(),
     found = new Map();
   for (const p of pieces) {
-    if (p.shape.snow) continue;
+    if (p.snow) continue;
     const tree = p.thing.kind.includes(TREES);
     const seen = new Set();
     for (const c of cellsOver(p.lo, p.hi)) {
@@ -249,12 +275,15 @@ const sizeOf = (m) => (m.size ??= K.map((k) => m.hi[k] - m.lo[k]));
 /** The same model, or one made like it: the ski racks in a row differ only in their skis. */
 const alike = (a, b) => a === b || K.every((k) => Math.abs(sizeOf(a)[k] - sizeOf(b)[k]) < 0.1 * Math.max(sizeOf(a)[k], sizeOf(b)[k]) + 0.02);
 
+/** A car's paint, glass and lamps are meshes of their own about one point. */
+const sameSpot = (a, b) => [12, 13, 14].every((i) => Math.abs(a.at[i] - b.at[i]) < 0.01);
+
 /** A row of equal things made in one go, which `insideEachOther` takes for parts of one thing. Touching is enough: their parts are often thin. */
 export function rowsInsideThemselves(pieces, least = 0.1, touch = 0.02) {
   const whole = new Map(),
     grid = new Map(),
     found = [];
-  for (const p of pieces) if (!p.shape.snow && !p.thing.kind.includes(TREES)) push(whole, p.thing, p);
+  for (const p of pieces) if (!p.snow && !p.thing.kind.includes(TREES)) push(whole, p.thing, p);
   for (const [thing, parts] of whole) {
     const shape = { ...boxOf(parts.flatMap((p) => [...p.shape.lo, ...p.shape.hi])), idx: BOX_FACES };
     shape.pos = Array.from({ length: 8 }, (_, c) => K.map((k) => (c & (1 << k) ? shape.hi[k] : shape.lo[k]))).flat();
@@ -264,7 +293,7 @@ export function rowsInsideThemselves(pieces, least = 0.1, touch = 0.02) {
       for (const o of grid.get(c) ?? []) {
         if (seen.has(o)) continue;
         seen.add(o);
-        if (!alike(shape, o.shape) || !madeTogether(thing, o.thing)) continue;
+        if (!alike(shape, o.shape) || !madeTogether(thing, o.thing) || sameSpot(thing, o.thing)) continue;
         const depth = depthOf(box, o, least);
         if (!depth || !parts.some((p) => whole.get(o.thing).some((q) => depthOf(p, q, touch)))) continue;
         const at = middle(
@@ -311,7 +340,7 @@ export function throughHouses(pieces, { own, models }, buildings, least = 0.15) 
 
   const worst = new Map();
   for (const p of pieces) {
-    if (p.shape.snow || p.shape.idx.length > 6000) continue;
+    if (p.snow || p.shape.idx.length > 6000) continue;
     let best = null;
     const faces = new Set([...cellsOver(p.lo, p.hi)].flatMap((c) => grid.get(c) ?? []));
     for (const f of faces) {

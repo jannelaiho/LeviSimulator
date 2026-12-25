@@ -42,7 +42,7 @@ for (let x = FAR - 2; x <= FAR + 2; x += 0.05) {
     p.z -= 0.05;
     M.collideThin(p, 0.4);
   }
-  if (p.z < FAR) through = Math.abs(p.x - FAR) < 2;
+  if (p.z < FAR && Math.abs(p.x - FAR) < 2) through = true;
 }
 ok(!through, "walking straight at it leads round it or nowhere");
 
@@ -54,8 +54,9 @@ ok(!blocks(FAR + 40, FAR), "what hangs over the head is walked under");
 const sign = new THREE.Group();
 sign.position.set(FAR + 60, GROUND, FAR);
 sign.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 0.1).translate(0, 0.8, 0)));
+sign.add(new THREE.Mesh(new THREE.SphereGeometry(0.9).translate(0, 1.2, 0), new THREE.MeshBasicMaterial({ transparent: true })));
 M.meshSolidToWalkers(sign, flat);
-ok(blocks(FAR + 60, FAR), "a signboard's post stops a walker");
+ok(blocks(FAR + 60, FAR) && !blocks(FAR + 60.8, FAR), "a signboard's post stops a walker, but not the glow of its lamp");
 
 const sleds = props.takeables().filter((t) => t.kind === "kicksled");
 const sled = sleds.find((t) => sleds.every((o) => o === t || Math.hypot(o.x - t.x, o.z - t.z) > 3) && !world.collide(new THREE.Vector3(t.x, 0, t.z), 0.6));
@@ -115,6 +116,21 @@ const unseated = seats.filter((o) => cutOff(o, 1.4));
 ok(seats.length > 100 && !unseated.length, `so does every seat (${unseated.length} of ${seats.length} out of reach)`);
 
 const under = town.doors.find((d) => d.venue);
+const sheds = [];
+M.onPlaced((o) => o.name === "sheds" && sheds.push(o));
+const alongWall = (o) =>
+  [
+    [1.72, 0],
+    [0, 1.42],
+  ].some(([lx, lz]) => {
+    const c = Math.cos(o.yaw),
+      s = Math.sin(o.yaw);
+    const x = o.x + lx * c + lz * s,
+      z = o.z - lx * s + lz * c;
+    return [1.6, 2, 2.4, 2.8, 3.2].some((up) => q.inEave(x, o.y + up, z));
+  });
+ok(sheds.length > 20 && sheds.every((o) => q.inEave(o.x, o.y + 2.5, o.z)), "a camera does not go into a shed's roof");
+ok(!sheds.some(alongWall), "but follows somebody who walks along its wall");
 const inRoof = (out, up) => q.inEave(under.x + under.nx * out, under.y + up, under.z + under.nz * out);
 ok(inRoof(1, 3), "a camera does not go into a door's canopy");
 ok(!inRoof(1, 2) && !inRoof(1, 4) && !inRoof(6, 3), "but under it, over it and past it");

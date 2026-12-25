@@ -85,11 +85,11 @@ export function solidToWalkers(p: Proto, m: THREE.Matrix4, groundAt: GroundAt, o
   fill(points, e, groundAt, owner);
 }
 
-/** The same for a thing drawn on its own, such as a signboard, once it stands in its place. */
+/** The same for a thing drawn on its own, such as a signboard, once it stands in its place. A see-through part, such as the glow of its lamp, stops nobody. */
 export function meshSolidToWalkers(root: THREE.Object3D, groundAt: GroundAt): void {
   root.updateWorldMatrix(true, true);
   root.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
+    if (!(o instanceof THREE.Mesh) || (o.material as THREE.Material).transparent) return;
     const geo = o.geometry as THREE.BufferGeometry;
     const pos = geo.getAttribute("position");
     const idx = geo.index?.array ?? Array.from({ length: pos.count }, (_, i) => i);

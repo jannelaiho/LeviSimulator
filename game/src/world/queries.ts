@@ -17,6 +17,8 @@ const THROWN_SINK_M = 0.3;
 const LOG_END_ROOM_M = 0.85;
 const LOG_WALL_LEAST_M = 1.5;
 const EAVE_ROOM_M = 0.35;
+/** Less than a walker leaves who slides along the wall below, or the camera behind them would count as in the roof. */
+const EAVE_SIDE_M = 0.1;
 
 const hasLogEnds = (b: BuildingData): boolean => b.logs ?? b.kind === "cabin";
 
@@ -499,7 +501,7 @@ export class WorldQueries {
   /** A small roof that stands out where nothing solid is, from `lo` to `hi` in world height. */
   addEave(x: number, z: number, yaw: number, hw: number, hd: number, lo: number, hi: number): void {
     this.eaves.push({ x, z, c: Math.cos(yaw), s: Math.sin(yaw), hw, hd, lo, hi });
-    const reach = Math.hypot(hw, hd) + EAVE_ROOM_M;
+    const reach = Math.hypot(hw, hd) + EAVE_SIDE_M;
     this.eaveGrid.insertBox(this.eaves.length - 1, x - reach, z - reach, x + reach, z + reach);
   }
 
@@ -512,7 +514,7 @@ export class WorldQueries {
       if (y <= e.lo - EAVE_ROOM_M || y >= e.hi + EAVE_ROOM_M) continue;
       const dx = x - e.x,
         dz = z - e.z;
-      if (Math.abs(dx * e.c - dz * e.s) < e.hw + EAVE_ROOM_M && Math.abs(dx * e.s + dz * e.c) < e.hd + EAVE_ROOM_M) return true;
+      if (Math.abs(dx * e.c - dz * e.s) < e.hw + EAVE_SIDE_M && Math.abs(dx * e.s + dz * e.c) < e.hd + EAVE_SIDE_M) return true;
     }
     return false;
   }

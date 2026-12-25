@@ -1,4 +1,5 @@
 import { boardGeometry } from "../world/signFace";
+import { meshSolidToWalkers } from "../world/walkerSolids";
 import { stageOffer } from "./arena";
 import { keepTrying } from "./keepTrying";
 import { addRoomDoor } from "../world/wayFree";
@@ -545,6 +546,7 @@ export class InteriorSystem {
     g.rotation.y = yaw + Math.PI;
     g.name = "mokki-marker";
     this.o.outdoor.add(g);
+    meshSolidToWalkers(g, (x, z) => this.o.world.heightAt(x, z));
   }
 
   private fade(mid: () => void, holdMs = 80, onDone?: () => void): void {

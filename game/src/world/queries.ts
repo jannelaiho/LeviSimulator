@@ -16,6 +16,7 @@ const THROWN_SINK_M = 0.3;
 /** The ends stand out 0.3 m, and the picture's near edge reaches half a metre from the camera. */
 const LOG_END_ROOM_M = 0.85;
 const LOG_WALL_LEAST_M = 1.5;
+const EAVE_ROOM_M = 0.35;
 
 const hasLogEnds = (b: BuildingData): boolean => b.logs ?? b.kind === "cabin";
 
@@ -121,6 +122,7 @@ export class WorldQueries {
   private roadGrid: Grid;
   private pisteGrid: Grid;
   private areaGrid: Grid;
+  private eaveGrid: Grid;
   private roadSegs: Seg[] = [];
   private pisteSegs: Seg[] = [];
   private buildings: BuildingData[];
@@ -154,6 +156,7 @@ export class WorldQueries {
     this.roadGrid = new Grid(half);
     this.pisteGrid = new Grid(half);
     this.areaGrid = new Grid(half);
+    this.eaveGrid = new Grid(half);
 
     f.buildings.forEach((b, i) => {
       let x0 = Infinity,
@@ -330,6 +333,13 @@ export class WorldQueries {
     this.obstacleFine.insertBox(id, x - r, z - r, x + r, z + r);
   }
 
+  lengthenBox(id: number, hd: number): void {
+    const o = this.obstacles[id];
+    o.hd = Math.max(o.hd, hd);
+    this.moveObstacle(id, o.x, o.z);
+    this.reaches[id * 3 + 2] = o.hw + o.hd + ROUNDING_M;
+  }
+
   dropObstacle(id: number): void {
     this.obstacles[id].hw = -1;
   }
@@ -364,6 +374,7 @@ export class WorldQueries {
     return Math.min(base + h, gable.eaveY) - WALL_TOP_M;
   }
   private gables = new Map<number, GableTop>();
+  private eaves: { x: number; z: number; c: number; s: number; hw: number; hd: number; lo: number; hi: number }[] = [];
   shapeRoof(building: string, gable: GableTop): void {
     const i = this.buildings.findIndex((b) => b.id === building);
     if (i >= 0) this.gables.set(i, gable);
@@ -483,6 +494,27 @@ export class WorldQueries {
         pos.z += dz * push;
       }
     }
+  }
+
+  /** A small roof that stands out where nothing solid is, from `lo` to `hi` in world height. */
+  addEave(x: number, z: number, yaw: number, hw: number, hd: number, lo: number, hi: number): void {
+    this.eaves.push({ x, z, c: Math.cos(yaw), s: Math.sin(yaw), hw, hd, lo, hi });
+    const reach = Math.hypot(hw, hd) + EAVE_ROOM_M;
+    this.eaveGrid.insertBox(this.eaves.length - 1, x - reach, z - reach, x + reach, z + reach);
+  }
+
+  /** Whether a camera here would be in a door's canopy or a shed's roof. */
+  inEave(x: number, y: number, z: number): boolean {
+    const near = this.eaveGrid.at(x, z);
+    if (!near) return false;
+    for (const i of near) {
+      const e = this.eaves[i];
+      if (y <= e.lo - EAVE_ROOM_M || y >= e.hi + EAVE_ROOM_M) continue;
+      const dx = x - e.x,
+        dz = z - e.z;
+      if (Math.abs(dx * e.c - dz * e.s) < e.hw + EAVE_ROOM_M && Math.abs(dx * e.s + dz * e.c) < e.hd + EAVE_ROOM_M) return true;
+    }
+    return false;
   }
 
   shotBlocked(x: number, z: number, h: number): boolean {

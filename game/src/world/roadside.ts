@@ -5,10 +5,12 @@ import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import { C, Chunked, deferredMeshes, Proto, cyl, deform, place, sphere } from "./mesh";
 import { rng, walkPolyline } from "./util";
+import { addThinPole } from "./thinSolids";
 import { ParkingGroup } from "../render/parking";
 
 const CHUNK = 450;
 const RANGE = 900;
+const POLE_TOP_M = 2.1;
 
 function poleProto(): Proto {
   return new Proto([
@@ -64,6 +66,7 @@ export class Roadside {
             new THREE.Vector3(1, 0.9 + r() * 0.2, 1),
           );
           set.at(px, pz).add(pole, m);
+          addThinPole(px, pz, 0.03, undefined, false, y + POLE_TOP_M);
           this.counts.plowPoles++;
         });
         walkPolyline(road.points, 37, 11 + side * 5, (x, z, dx, dz) => {

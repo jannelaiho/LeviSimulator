@@ -35,7 +35,7 @@ function installPlay() {
       return Math.hypot(at.x - x, at.z - z) < 0.05;
     }
     probe.set(x, L.world.heightAt(x, z), z);
-    return !L.world.collide(probe, 0.55);
+    return !L.world.collide(probe, 0.55) && !window.__thinSolids.blocks(x, z, 0.35);
   };
 
   const walk = { on: false, points: [], to: null, stop: 0, short: 0, checked: 0 };

@@ -1,3 +1,5 @@
+import { addThinPole } from "./thinSolids";
+import { solidToWalkers } from "./walkerSolids";
 import { freeAfterUpload } from "../render/freeAfterUpload";
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
@@ -349,8 +351,10 @@ export function coreBalconies(c: LookCtx, edge: number): void {
     const s = (k + 0.5) * CELL_M;
     if (!full && (k % 3 === 1 || c.r() < 0.3)) continue;
     if (edge === c.doorEdge && Math.abs(s - c.doorS) < 2.2 && c.bd.levels < 2) continue;
-    for (let lv = 1; lv < c.bd.levels && c.ground + lv * CELL_M < c.top - 1; lv++)
+    for (let lv = 1; lv < c.bd.levels && c.ground + lv * CELL_M < c.top - 1; lv++) {
       c.D.add(bp, place(F.ax + F.ux * s, c.ground + lv * CELL_M + 0.05, F.az + F.uz * s, yawOf(F), 1.2, 1, 1, m4));
+      if (lv === 1) solidToWalkers(bp, m4, c.heightAt);
+    }
   }
 }
 
@@ -735,6 +739,7 @@ export function myllyn(c: LookCtx): void {
         ]),
         place(x, c.doorY, z, 0, 1, 1, 1, m4),
       );
+      addThinPole(x, z, 0.16);
     }
   }
 }

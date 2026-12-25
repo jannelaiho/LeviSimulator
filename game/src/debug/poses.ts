@@ -32,6 +32,8 @@ interface Row {
   gap?: number;
   /** every person faces this way, whatever `--yaw` says */
   faces?: number;
+  /** takes `:<number>` after its name */
+  timed?: boolean;
 }
 type Shown = ((p: ReturnType<typeof newPose>, m: Moment) => void) & Row;
 const row = (settings: Row, pose: Shown): Shown => Object.assign(pose, settings);
@@ -48,7 +50,7 @@ const POSES: Record<string, Shown> = {
   pizzas: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "pizzas", look.bulk))),
   groceries: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "groceries", look.bulk))),
   skibag: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "skiBag", look.bulk))),
-  shotski: row({ gap: 0.55, faces: Math.PI }, (p, m) => shotSkiMoment(p, m)),
+  shotski: row({ gap: 0.55, faces: Math.PI, timed: true }, (p, m) => shotSkiMoment(p, m)),
   reindeer: row({ gap: 1.9 }, (p, m) => reindeerMoment(p, m)),
 };
 
@@ -89,7 +91,8 @@ function shown(name: string): Shown {
       };
   }
   const found = POSES[kind ?? ""];
-  if (!found) throw new Error(`no pose "${name}": ${Object.keys(POSES).join(", ")} or emote:<id>`);
+  if (!found || (id !== undefined && !(found.timed && Number.isFinite(Number(id)))))
+    throw new Error(`no pose "${name}": ${Object.keys(POSES).join(", ")} or emote:<id>`);
   return found;
 }
 

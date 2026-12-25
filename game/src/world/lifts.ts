@@ -1088,6 +1088,13 @@ export class Lifts {
     return this.stalled.has(id);
   }
 
+  hurry(id: string, sec: number): void {
+    const rt = this.byId.get(id);
+    if (!rt) return;
+    const loop = this.loopLength(rt);
+    rt.lag = (((rt.lag - sec * rt.spec.speed) % loop) + loop) % loop;
+  }
+
   advance(dt: number, sharedSec: number | null = null): void {
     const next = sharedSec ?? this.time + dt;
     const passed = next - this.time;

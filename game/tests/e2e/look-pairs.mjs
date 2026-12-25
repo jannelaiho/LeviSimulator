@@ -13,7 +13,7 @@ import { touchesRooms } from "../helpers/changesLooks.mjs";
 import { looksMark, STYLES, sheetName } from "../helpers/doneFor.mjs";
 import { comparePictures, inWords } from "./helpers/comparePictures.mjs";
 import { withDevPage } from "./helpers/devPage.mjs";
-import { leftMainAt } from "./helpers/leftMain.mjs";
+import { canonicalRepo, leftMainAt } from "./helpers/leftMain.mjs";
 import { GPU_ARGS } from "./lib.mjs";
 
 const SIZE = "640x360";
@@ -137,23 +137,11 @@ if (!process.env.LOOK_PAIRS_GATED) {
   process.exit(await new Promise((resolve) => gated.on("close", (status) => resolve(status ?? 1))));
 }
 const commitOf = (ref) => git("rev-parse", "--verify", `${ref}^{commit}`);
-const canonical = () => {
-  try {
-    return execFileSync("sh", [path.resolve(GAME, "../tools/role.sh"), "--print-repo"], {
-      cwd: GAME,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    console.log("look-pairs: GitHub did not say which repository is the canonical one, so the main of every remote counts");
-    return null;
-  }
-};
 let newer;
 let commit;
 try {
   newer = opt.after && commitOf(opt.after);
-  commit = opt.before ? commitOf(opt.before) : leftMainAt(GAME, newer ?? "HEAD", canonical());
+  commit = opt.before ? commitOf(opt.before) : leftMainAt(GAME, newer ?? "HEAD", canonicalRepo(GAME));
 } catch (e) {
   console.error(`look-pairs: FAILED: ${e.message}`);
   process.exit(2);

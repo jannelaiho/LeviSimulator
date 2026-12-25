@@ -1,5 +1,6 @@
 import { artMaterial } from "../art/hooks";
 import { boardGeometry, paintLines } from "../world/signFace";
+import { meshSolidToWalkers } from "../world/walkerSolids";
 import * as THREE from "three";
 import { audio } from "../audio";
 import { type AppContext, defineFeature } from "../features/context";
@@ -162,6 +163,7 @@ function placeCabins(ctx: AppContext) {
     sign.group.position.set(sx, ctx.world.heightAt(sx, sz), sz);
     sign.group.rotation.y = yaw + Math.PI;
     ctx.scene.add(sign.group);
+    meshSolidToWalkers(sign.group, (x, z) => ctx.world.heightAt(x, z));
     const at = { x: door[0], z: door[1], need: 0 };
     placed.push({
       def,

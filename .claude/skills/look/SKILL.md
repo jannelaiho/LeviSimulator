@@ -177,6 +177,7 @@ the commit it left `main` at, in Painted and Comic strip, on one sheet (`sheet.p
 sh tests/e2e/gate.sh node tests/e2e/pose-pairs.mjs /tmp/poses --pose drill --pose shovel   # from game/
 ```
 
+- The shot ski row holds one ski, so it is one moment: `--pose shotski:<seconds of the count>`, 5.9 without it.
 - A wrong name prints the poses it knows. `emote:<id>` draws any emote or shared pose by its id (`player/emotes.ts`).
 - A new pose is one line in `POSES` in `game/src/debug/poses.ts`.
 - `--before <commit>`, `--yaw 2.4,0.5` (the turns along the row), `--gap <m>` (between people), `--style <id>`.

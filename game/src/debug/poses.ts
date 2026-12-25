@@ -25,9 +25,16 @@ interface Moment {
   scene: THREE.Scene;
   x: number;
   yaw: number;
+  /** what follows `:` in the pose's name */
+  arg?: string;
 }
-type Shown = ((p: ReturnType<typeof newPose>, m: Moment) => void) & { gap?: number; yaw?: number };
-const row = (settings: { gap?: number; yaw?: number }, pose: Shown): Shown => Object.assign(pose, settings);
+interface Row {
+  gap?: number;
+  /** every person faces this way, whatever `--yaw` says */
+  faces?: number;
+}
+type Shown = ((p: ReturnType<typeof newPose>, m: Moment) => void) & Row;
+const row = (settings: Row, pose: Shown): Shown => Object.assign(pose, settings);
 
 // A new pose is one line here.
 const POSES: Record<string, Shown> = {
@@ -41,15 +48,15 @@ const POSES: Record<string, Shown> = {
   pizzas: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "pizzas", look.bulk))),
   groceries: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "groceries", look.bulk))),
   skibag: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "skiBag", look.bulk))),
-  shotski: row({ gap: 0.55 }, (p, m) => shotSkiMoment(p, m)),
+  shotski: row({ gap: 0.55, faces: Math.PI }, (p, m) => shotSkiMoment(p, m)),
   reindeer: row({ gap: 1.9 }, (p, m) => reindeerMoment(p, m)),
 };
 
-/** The ski counts down once along the row; the whole row holds one ski, at the fourth person's moment. */
-function shotSkiMoment(p: ReturnType<typeof newPose>, { at, i, look, scene, yaw }: Moment): void {
+/** One ski, so the whole row is at one moment of the count: `shotski:<seconds>`, else as they drink. */
+function shotSkiMoment(p: ReturnType<typeof newPose>, { i, look, scene, yaw, arg }: Moment): void {
   const count = (t: number) => ({ phase: "count" as const, t, out: 1, off: 0, seed: i });
-  const t = 5.9;
-  ski.shotSkiPose(p, count(t), 1 + at, look.scale ?? 1, look.bulk);
+  const t = arg ? Number(arg) : 5.9;
+  ski.shotSkiPose(p, count(t), 1, look.scale ?? 1, look.bulk);
   if (i) return;
   const place = ski.skiAt("count", t, ski.newSkiPlace());
   const held = new shotSki.SkiMesh(6);
@@ -81,7 +88,7 @@ function shown(name: string): Shown {
         if (tool) load.holdTool(p, tool);
       };
   }
-  const found = POSES[name];
+  const found = POSES[kind ?? ""];
   if (!found) throw new Error(`no pose "${name}": ${Object.keys(POSES).join(", ")} or emote:<id>`);
   return found;
 }
@@ -98,8 +105,10 @@ const clock = performance.now;
 function draw(query: string): string {
   performance.now = clock;
   const q = new URLSearchParams(query);
-  const pose = shown(q.get("pose") ?? "idle");
-  const yaws = (q.get("yaw") ?? String(pose.yaw ?? 2.4)).split(",").map(Number);
+  const name = q.get("pose") ?? "idle";
+  const pose = shown(name);
+  const arg = name.split(":")[1];
+  const yaws = pose.faces === undefined ? (q.get("yaw") ?? "2.4").split(",").map(Number) : [pose.faces];
   const gap = Number(q.get("gap")) || (pose.gap ?? 1.15);
   const scene = new THREE.Scene();
   const sun = lightStill(scene, 2);
@@ -112,7 +121,7 @@ function draw(query: string): string {
     const p = newPose();
     const x = (i - (PEOPLE - 1) / 2) * gap;
     const yaw = yaws[i % yaws.length] ?? 0;
-    pose(p, { at: i / PEOPLE, i, look, scene, x, yaw });
+    pose(p, { at: i / PEOPLE, i, look, scene, x, yaw, arg });
     figures.push(() => batch.add(x, 0, 0, yaw, p, look));
   }
   // bodies ease towards their pose as time passes

@@ -1,5 +1,6 @@
 // A row of people at six moments of a pose, this tree beside the commit it left main at, in every art style; see the look skill.
 //   node tests/e2e/pose-pairs.mjs <out dir> --pose drill [--pose shovel]... [--before <commit>] [--yaw 2.4,0.5] [--gap 1.15] [--style kunta]...
+import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -51,7 +52,8 @@ async function shoot(tree, style) {
 const esc = (x) => String(x).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const cell = (side, { url, why }) => (url ? `<p>${side}</p><img src="${url}">` : `<p>${side}: no picture: ${esc(why)}</p>`);
 
-const commit = opt.before ?? leftMainAt(GAME, "HEAD", canonicalRepo(GAME));
+const ref = opt.before ?? leftMainAt(GAME, "HEAD", canonicalRepo(GAME));
+const commit = execFileSync("git", ["-C", GAME, "rev-parse", "--verify", `${ref}^{commit}`], { encoding: "utf8" }).trim();
 const browser = await chromium.launch({ args: GPU_ARGS });
 let old;
 try {

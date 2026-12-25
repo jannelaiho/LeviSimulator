@@ -355,10 +355,11 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     const nx = -tz,
       nz = tx;
     const c = this.vert(b, x, z, lift, 0, v0, kind, hw, tx, tz, !full);
+    const open = kind > 2 || this.room.empty(x, z, hw);
     const rim = (ca: number, sa: number, u: number, v: number) => {
       const dx = tx * ca + nx * sa,
         dz = tz * ca + nz * sa;
-      const far = kind <= 2 ? this.room.round(x, z, dx, dz, hw) : hw;
+      const far = open ? hw : this.room.round(x, z, dx, dz, hw);
       return this.vert(b, x + far * dx, z + far * dz, lift, u, v, kind, hw, tx, tz, !full);
     };
     const segs = full ? 14 : 8;

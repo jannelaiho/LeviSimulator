@@ -2,12 +2,18 @@ import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./townTypes";
 
 const GAP_M = 0.15;
-const STEP_M = 0.1;
+const STEP_M = 0.2;
 const LEAST_M = 0.1;
 const TAPER = 0.35;
-const ALONG_M = [-1, -0.5, 0, 0.5, 1];
+const ALONG_REACH_M = 1;
+const ALONG_M = [-ALONG_REACH_M, -0.5, 0, 0.5, ALONG_REACH_M];
+const STRIDE = 4;
 const ROUND_RAD = [-0.2, -0.1, 0, 0.1, 0.2];
-const PORCH_REACH_M = 4;
+/** From a door to the farthest spot whose road can meet its porch. */
+const PORCH_REACH_M = 7.5;
+/** From a door to the farthest corner of its porch. */
+const PORCH_SIZE_M = 2.5;
+const NONE: readonly DoorInfo[] = [];
 const DOOR_OUT_M = 0.4;
 const CELL_M = 8;
 
@@ -36,9 +42,16 @@ export class RoadRoom {
     }
   }
 
+  empty(x: number, z: number, reach: number): boolean {
+    if (this.q.nearBuilding(x, z, reach + GAP_M)) return false;
+    const far = reach + GAP_M + PORCH_SIZE_M;
+    for (const d of this.porches.get(cellKey(x, z)) ?? NONE) if (Math.abs(x - d.x) < far && Math.abs(z - d.z) < far) return false;
+    return true;
+  }
+
   taken(x: number, z: number, gap: number): boolean {
     if (this.q.nearBuilding(x, z, gap)) return true;
-    for (const d of this.porches.get(cellKey(x, z)) ?? []) {
+    for (const d of this.porches.get(cellKey(x, z)) ?? NONE) {
       const dx = x - d.x,
         dz = z - d.z;
       const out = dx * d.nx + dz * d.nz;
@@ -57,7 +70,7 @@ export class RoadRoom {
       right = new Float32Array(n).fill(hw);
     let any = false;
     for (let i = 0; i < n; i++) {
-      if (!this.q.nearBuilding(xs[i], zs[i], hw + PORCH_REACH_M)) continue;
+      if (this.empty(xs[i], zs[i], hw + ALONG_REACH_M)) continue;
       const [from, to] = this.widest(xs[i], zs[i], tx[i], tz[i], hw);
       left[i] = -from;
       right[i] = to;
@@ -82,9 +95,11 @@ export class RoadRoom {
     const steps = Math.round((2 * hw) / STEP_M);
     let best: [number, number] = [0, 0],
       from = -1;
+    let emptyTo = -1;
     for (let k = 0; k <= steps + 1; k++) {
       const o = -hw + (2 * hw * k) / steps;
-      const free = k <= steps && !ALONG_M.some((a) => this.taken(x + tx * a - tz * o, z + tz * a + tx * o, GAP_M));
+      if (k > emptyTo && k <= steps && this.empty(x - tz * o, z + tx * o, ALONG_REACH_M + STRIDE * STEP_M)) emptyTo = k + STRIDE;
+      const free = k <= steps && (k <= emptyTo || !ALONG_M.some((a) => this.taken(x + tx * a - tz * o, z + tz * a + tx * o, GAP_M)));
       if (free && from < 0) from = k;
       if (free || from < 0) continue;
       const run: [number, number] = [-hw + (2 * hw * from) / steps, -hw + (2 * hw * (k - 1)) / steps];
@@ -96,7 +111,6 @@ export class RoadRoom {
 
   /** How far the round end of a road, or the round of a sharp bend, can reach towards a direction. */
   round(x: number, z: number, dx: number, dz: number, hw: number): number {
-    if (!this.q.nearBuilding(x, z, hw + PORCH_REACH_M)) return hw;
     return ROUND_RAD.reduce((least, a) => Math.min(least, this.reach(x, z, dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a), hw)), hw);
   }
 

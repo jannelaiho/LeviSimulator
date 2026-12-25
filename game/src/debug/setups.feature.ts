@@ -100,8 +100,7 @@ export default defineFeature("setups", {
     const setup = {
       derby(heat: number, seconds = 0): Result {
         const { rules } = events;
-        // thrown, because film.mjs drops what a `do` returns
-        if (!rules.active(ctx.state().time, "derby")) throw new Error("the derby is not on: set the time to 11:00");
+        if (!rules.active(ctx.state().time, "derby")) return "the derby is not on: set the time to 11:00";
         const zero = Date.now() / 1000 - (heat * DERBY_HEAT + DERBY_LINEUP + seconds);
         rules.clock = () => Date.now() / 1000 - zero;
         return true;

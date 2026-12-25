@@ -84,6 +84,10 @@ function readPlaces(text) {
   });
 }
 
+export function checkSetup(answer) {
+  if (typeof answer === "string") throw new Error(`setup refused: ${answer}`);
+}
+
 export function readCase(spec) {
   const cut = spec.indexOf("@");
   const name = cut < 0 ? spec : spec.slice(0, cut);

@@ -195,6 +195,8 @@ export class EventSystem {
   private props = new EventProps();
   private herdWalk = new HerdWalk();
   private herdFrame = -2;
+  /** Each adds, as x and z, what traffic has to wait for this frame. */
+  readonly herdAdders: ((herd: number[]) => void)[] = [];
   private flames = new Sprites(160, true, "ev-flames");
   private puffs = new Sprites(220, false, "ev-puffs");
   private aurora = new Aurora();
@@ -541,6 +543,7 @@ export class EventSystem {
     this.targets.length = 0;
     this.encounterN = 0;
     this.o.npcs.traffic.herd.length = 0;
+    for (const add of this.herdAdders) add(this.o.npcs.traffic.herd);
 
     const race = this.rules.slalomStatus(s);
     this.raceHud(race);

@@ -10,6 +10,7 @@ import {
   dogAtDist,
   driveAway,
   helperPay,
+  holdTraffic,
   MUSHER_ARRIVE_SECS,
   MUSHER_FADE_SECS,
   MUSHER_GREET_SECS,
@@ -20,7 +21,9 @@ import {
   runDistance,
   calmPay,
   runSpeed,
+  sledLag,
   TEAM_SIZE,
+  wayAt,
 } from "./sim";
 import { HuskyNoise } from "./noise";
 import { HUSKY_QID } from "./proto";
@@ -147,13 +150,18 @@ export class HuskyRunGlue {
       fade = Math.min(1, (MUSHER_TOTAL_SECS - c) / MUSHER_FADE_SECS);
     }
     this.view.show(road, stop, dist, speed, drive > 0 ? 0 : 1, camX, camZ, realSecs(time), fade);
-    dogAtDist(road, stop, dist - (drive > 0 ? MUSHER_HOLD : musherGap(c)), 0, this.a, this.view.lean);
+    const gap = drive > 0 ? MUSHER_HOLD : musherGap(c);
+    wayAt(road, stop, dist, sledLag(road, stop, dist, this.view.lean) + gap, this.a, this.view.lean);
     m.on = this.view.group.visible && fade > 0.2;
     m.x = this.a[0];
     m.z = this.a[1];
     m.yaw = Math.atan2(-this.a[2], -this.a[3]);
     m.speed = drive > 0 ? speed : c < MUSHER_ARRIVE_SECS ? 4.8 : 0;
     m.act = drive > 0 ? "ski" : c < MUSHER_ARRIVE_SECS ? "walk" : "wave";
+  }
+
+  holdTraffic(out: number[]): void {
+    if (this.view.group.visible) holdTraffic(this.o.road(), this.o.stop(), this.view.dist, this.view.lean, out);
   }
 
   private track(time: number, x: number, z: number, onFoot: boolean): void {
@@ -287,6 +295,7 @@ export default defineFeature("huskyrun", {
           if (p.cur) seen(id, p.cur.x, p.cur.z);
         }),
     });
+    events.herdAdders.push((herd) => glue.holdTraffic(herd));
     const gain = (amount: number, text: string): void => ctx.push({ type: "crime", cmd: { a: "gain", amount, text, kind: "good" } });
     const stopListening = listenForCatches(net, (id, nick, day, centisecs) => {
       const eur = glue.heard(id, day, centisecs);

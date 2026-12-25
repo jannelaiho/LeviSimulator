@@ -4,7 +4,7 @@ import type { Brawl } from "./fight";
 import { BOARD_STANCE_YAW, boardUnderArm, boardPose, crashPose, idlePose, skiPose, skisOnShoulder, stridePhase, walkPose } from "./anim";
 import { riseAcross } from "./skiFeet";
 import type { QueueLeaver } from "./boarding";
-import { lodFor, slopeLife, spawnHidden, tierDt, unseen, type Body, type Ctx } from "./common";
+import { type AllFields, lodFor, slopeLife, spawnHidden, tierDt, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look, type Pose } from "./rig";
 import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
@@ -368,7 +368,13 @@ export class Skiers {
       onTalk: undefined,
       holdTalk: undefined,
       ...noWall(),
-    };
+      drunk: undefined,
+      gait: undefined,
+      gaitUnit: undefined,
+      noTalk: undefined,
+      react: undefined,
+      adopt: undefined,
+    } satisfies AllFields<Skier>;
   }
 
   private at(run: Run, s: number, out: number[]): void {

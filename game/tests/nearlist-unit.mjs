@@ -16,7 +16,7 @@ for (let x = -160; x < 160; x += 0.4) {
 }
 assert.ok(looks < steps / 4, `all of them are gone through only now and then: ${looks} times in ${steps} steps`);
 
-assert.deepEqual(within(list.about(things, 100, 100), 100, 100), within(things, 100, 100), "after a jump across the map the new place is searched");
+assert.deepEqual(within(list.about(counted, 100, 100), 100, 100), within(things, 100, 100), "after a jump across the map the new place is searched");
 const [first] = list.about(things, things[0].x, things[0].z);
 assert.ok(first);
 assert.deepEqual(list.about([], things[0].x, things[0].z), [], "another list is searched at once");

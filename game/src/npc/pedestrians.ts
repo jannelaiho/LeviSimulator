@@ -6,7 +6,7 @@ import type { RoadKind, VenueData, World } from "../types";
 import { wadeAt } from "../fx/snowDepth";
 import { IDLE_WARM_HANDS, crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim";
 import { shovelPose } from "../player/shovelPose";
-import { isApres, isNightlife, lodFor, spawnHidden, streetLife, tierDt, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common";
+import { type AllFields, isApres, isNightlife, lodFor, spawnHidden, streetLife, tierDt, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common";
 import { skisOnShoulder } from "./equipment";
 import type { Brawl } from "./fight";
 import { bareLook, makeLook, type Outfit } from "./look";
@@ -292,7 +292,11 @@ export class Pedestrians {
       cgHZ: undefined,
       cgR: undefined,
       ...noWall(),
-    };
+      gaitUnit: undefined,
+      noTalk: undefined,
+      react: undefined,
+      adopt: undefined,
+    } satisfies AllFields<Ped>;
   }
 
   get activeCount(): number {

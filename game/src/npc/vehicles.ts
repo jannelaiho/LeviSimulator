@@ -29,7 +29,7 @@ import { pointInPolygon } from "../world/util";
 import { carRidePose, sledRidePose, SLED_ANCHOR } from "../player/ridePose";
 import { boxPush, PUSH_REACH_M } from "./boxPush";
 import type { CarFoot, CarSpot } from "./steerClear";
-import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
+import { type AllFields, lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { copyCursor, RoadNet, type Cursor } from "./roads";
@@ -691,7 +691,20 @@ export class Vehicles {
       aside: 0,
       asideTo: 0,
       clearT: 0,
-    };
+      fight: undefined,
+      friends: undefined,
+      drunk: undefined,
+      gait: undefined,
+      gaitUnit: undefined,
+      noTalk: undefined,
+      onTalk: undefined,
+      holdTalk: undefined,
+      react: undefined,
+      adopt: undefined,
+      fixed: undefined,
+      box: undefined,
+      kind: undefined,
+    } satisfies AllFields<Vehicle>;
   }
 
   pose(spot: { x: number; z: number; yaw: number } | null): void {

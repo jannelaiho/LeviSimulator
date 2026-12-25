@@ -129,8 +129,10 @@ function rotorsOffWalls(f: Flight, ox: number, oz: number, y: number, p: Probes,
     f.z = nz;
     pushRotors(f, y, p);
   }
-  const dx = x0 + x1,
-    dz = z0 + z1,
+  // pushed from both sides it goes to the middle, where a full step would swing it to and fro
+  const share = squeeze > 0 ? 0.5 : 1;
+  const dx = (x0 + x1) * share,
+    dz = (z0 + z1) * share,
     far = Math.hypot(dx, dz);
   if (far < 1e-4) return;
   const k = Math.min(1, ((Math.hypot(f.vx, f.vz) + WALL_SLIDE) * dt) / far);

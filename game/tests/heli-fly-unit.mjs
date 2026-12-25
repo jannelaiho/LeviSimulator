@@ -6,7 +6,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export * from "./src/heli/proto.ts"; export { validQuest } from "./src/net/protocol.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, filmStart } from "./src/heli/flight.ts"; export { Euler, Matrix4, PerspectiveCamera, Vector3 } from "three"; export * from "./src/world/tallSolids.ts"; export { inTreeAt } from "./src/world/trunks.ts"; export { forestRegistry } from "./src/world/trees.ts"; export * from "./src/heli/standing.ts"; export { collideDyn } from "./src/world/thinSolids.ts"; export { outlineOf, pushOutline } from "./src/sim/vehicleOutline.ts"; export { buildHelicopter } from "./src/heli/model.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export * from "./src/heli/proto.ts"; export { validQuest } from "./src/net/protocol.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, filmStart } from "./src/heli/flight.ts"; export { Euler, Matrix4, PerspectiveCamera, Vector3 } from "three"; export * from "./src/world/tallSolids.ts"; export { inTreeAt } from "./src/world/trunks.ts"; export { forestRegistry } from "./src/world/trees.ts"; export * from "./src/heli/standing.ts"; export { default as standingFeature } from "./src/heli/standing.feature.ts"; export { collideDyn } from "./src/world/thinSolids.ts"; export { outlineOf, pushOutline } from "./src/sim/vehicleOutline.ts"; export { buildHelicopter } from "./src/heli/model.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -634,6 +634,70 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   m.clearStanding();
   m.publishStanding(true);
   check(!m.collideDyn(pilotSeat, 0.35, stand.y), "once it has flown off its place is free");
+}
+
+{
+  // hovering between trees that all reach under the rotor
+  let swing = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    let n = seed * 7919;
+    const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+    const trees = Array.from({ length: 25 }, (_, i) => [((i % 5) - 2) * 7 + rnd() * 6 - 3, (Math.floor(i / 5) - 2) * 7 + rnd() * 6 - 3]);
+    const wood = {
+      ...flat(),
+      offWalls: (at, _y, r) => {
+        let hit = false;
+        for (const [x, z] of trees) {
+          const d = Math.hypot(at.x - x, at.z - z);
+          if (d >= r + 0.2 || d < 1e-6) continue;
+          at.x = x + ((at.x - x) / d) * (r + 0.2);
+          at.z = z + ((at.z - z) / d) * (r + 0.2);
+          hit = true;
+        }
+        return hit;
+      },
+    };
+    const f = Object.assign(m.newFlight(rnd() * 8 - 4, 104, rnd() * 8 - 4, rnd() * 6), { rpm: 1, landed: false });
+    fly(f, STILL, wood, 20);
+    for (let i = 0; i < 30; i++) {
+      const { x, z } = f;
+      m.stepFlight(f, STILL, wood, DT);
+      swing = Math.max(swing, Math.hypot(f.x - x, f.z - z));
+    }
+  }
+  check(swing < 0.01, `wedged between trees it hangs still (${(swing * 100).toFixed(1)} cm a step)`);
+}
+
+{
+  const r = new m.RemoteHelis(() => 200);
+  const w = { pitch: 0, roll: 0, rpm: 1, landed: true };
+  const camera = new m.PerspectiveCamera();
+  camera.position.set(20, 202, 20);
+  camera.updateMatrixWorld(true);
+  r.see(1, 22, 200, 20, 0, w, DT);
+  r.see(2, 40, 215, 20, 0, { ...w, landed: false }, DT);
+  const solid = [];
+  r.eachLanded((p) => solid.push(p.x));
+  check(solid.join() === "22", `a friend's helicopter is solid on the ground and not in the air (${solid.join()})`);
+
+  const frames = [];
+  const parts = { heli: { standing: null }, heliFly: { flight: null, parked: null, remotes: r } };
+  let dispose = () => {};
+  m.standingFeature.mount({ get: (id) => parts[id], onFrame: (_phase, fn) => frames.push(fn), onDispose: (fn) => (dispose = fn) });
+  const stopped = (x, state = {}) => {
+    for (const fn of frames) fn({ state });
+    return m.collideDyn({ x, z: 20 }, 0.35, 200);
+  };
+  check(stopped(22.1) && !stopped(40.1), "a friend's landed helicopter stops the player");
+  check(!stopped(22.1, { heliRide: 1 }), "but not a passenger");
+  parts.heliFly.flight = {};
+  check(!stopped(22.1), "nor a pilot");
+  parts.heliFly.flight = null;
+  parts.heliFly.parked = { x: 60, y: 200, z: 20, yaw: 0 };
+  parts.heli.standing = { x: 80, y: 200, z: 20, yaw: 0 };
+  check(stopped(60.1) && stopped(80.1), "the player's own parked one and the pad's stop them too");
+  dispose();
+  check(!m.collideDyn({ x: 60.1, z: 20 }, 0.35, 200), "and none is left behind when the game ends");
 }
 
 console.log(failures ? "SOME FAILED" : "ALL OK");

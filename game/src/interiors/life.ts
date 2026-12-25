@@ -918,6 +918,10 @@ export class InteriorLife {
     return this.active.length;
   }
 
+  lookAt(spot: Spot): Look | null {
+    return this.active.find((n) => n.spot === spot)?.look ?? null;
+  }
+
   get activeSpots(): Spot[] {
     return this.active.filter((n) => !n.walk).map((n) => n.spot);
   }

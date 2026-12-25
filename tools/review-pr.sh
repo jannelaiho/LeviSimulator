@@ -29,6 +29,7 @@ Reviews are always posted as COMMENT events. This tool does not make review judg
 commits since it. Without the flag a follow-up is detected the same way.
 A review whose heading names a commit other than the head is rechecked up to 3 times, REVIEW_PR_RETRY_DELAY seconds
 (default 4) apart, in case a push has not shown yet, before it is refused.
+handoff rechecks the same way while the pull request's head differs from the tip of its branch, and fails if it stays so.
 For a follow-up, the handoff identifies the previous reviewed commit and limits
 the review scope to that delta while requiring the old blocking findings to be rechecked.
 The handoff warns when the pull request conflicts with main or with a reviewed one that merges first (tools/merge-order.sh):
@@ -99,11 +100,28 @@ case "$mode" in
       esac
     done
     default_repo
+    tries=0
+    delay=${REVIEW_PR_RETRY_DELAY:-4}
+    while :; do
+      pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || exit 2
+      # The head of a pull request can trail a push for minutes; the branch's own ref does not.
+      ref=$(printf '%s\n' "$pr_json" | jq -r 'select(.state == "open" and .head.repo != null)
+        | "repos/\(.head.repo.full_name)/git/ref/heads/\(.head.ref | @uri | gsub("%2F"; "/"))"')
+      [ -n "$ref" ] || break
+      tip=$(github_retry 'read the branch' gh api "$ref" --jq .object.sha) || {
+        echo 'review-pr: warning: could not check that the pull request head is the newest push' >&2
+        break
+      }
+      head_sha=$(printf '%s\n' "$pr_json" | jq -r .head.sha)
+      [ "$tip" != "$head_sha" ] || break
+      [ "$tries" -lt 3 ] || fail "the branch is at $tip but the pull request still shows $head_sha as its head; run this again when GitHub has caught up"
+      tries=$((tries + 1))
+      sleep "$delay"
+    done
     # The file list of a large pull request overflows the argument limit, so jq reads it from a file.
     files_file=$(mktemp)
     trap 'rm -f "$files_file"' EXIT
     gh_list "repos/$repo/pulls/$pr/files?per_page=100" >"$files_file" || exit 2
-    pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || exit 2
     pr_json=$(printf '%s\n' "$pr_json" | jq --slurpfile files "$files_file" \
       '{title, url: .html_url, state, baseRefName: .base.ref, headRefName: .head.ref, headRefOid: .head.sha,
         files: [$files[0][][] | {path: .filename, additions, deletions}]}')

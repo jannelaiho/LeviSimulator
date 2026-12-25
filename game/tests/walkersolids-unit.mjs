@@ -1,0 +1,122 @@
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { bundleWorld, buildWorld } from "./helpers/world.mjs";
+
+installBrowserStubs({ noisyPixels: true });
+const M = await bundleWorld(`
+export { collideThin } from "./src/world/thinSolids.ts";
+export { solidToWalkers, meshSolidToWalkers } from "./src/world/walkerSolids.ts";
+export { Proto } from "./src/world/mesh.ts";
+export { onPlaced } from "./src/world/placed.ts";
+export { seatsNear } from "./src/world/seats.ts";
+export * as THREE from "three";
+`);
+const { THREE } = M;
+const { q, props, world, town } = buildWorld(M);
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const FAR = 9000;
+const GROUND = 100;
+const flat = () => GROUND;
+const blocks = (x, z, y = GROUND) => M.collideThin({ x, y, z }, 0.4);
+const box = (w, h, d, y) => new M.Proto([{ geo: new THREE.BoxGeometry(w, h, d).translate(0, y, 0), color: new THREE.Color(1, 1, 1) }]);
+const put = (p, x, yaw = 0) => M.solidToWalkers(p, new THREE.Matrix4().makeRotationY(yaw).setPosition(x, GROUND, FAR), flat);
+
+put(box(4, 1.2, 1, 0.6), FAR);
+const cells = [];
+for (let x = -2; x <= 2; x += 0.1) for (let z = -0.5; z <= 0.5; z += 0.1) cells.push([FAR + x, FAR + z]);
+ok(
+  cells.every(([x, z]) => blocks(x, z)),
+  "nobody stands anywhere inside a heap, not even in its middle",
+);
+ok(!blocks(FAR, FAR + 1.2) && !blocks(FAR + 2.7, FAR), "there is room beside it");
+ok(!blocks(FAR, FAR, GROUND + 0.8), "who stands nearly as high as its top steps on it");
+let through = false;
+for (let x = FAR - 2; x <= FAR + 2; x += 0.05) {
+  const p = { x, y: GROUND, z: FAR + 2 };
+  for (let i = 0; i < 80; i++) {
+    p.z -= 0.05;
+    M.collideThin(p, 0.4);
+  }
+  if (p.z < FAR) through = Math.abs(p.x - FAR) < 2;
+}
+ok(!through, "walking straight at it leads round it or nowhere");
+
+put(box(2, 0.4, 2, 0.2), FAR + 20);
+ok(!blocks(FAR + 20, FAR), "what is lower than a knee is stepped over");
+put(box(2, 0.2, 2, 2.4), FAR + 40);
+ok(!blocks(FAR + 40, FAR), "what hangs over the head is walked under");
+
+const sign = new THREE.Group();
+sign.position.set(FAR + 60, GROUND, FAR);
+sign.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 0.1).translate(0, 0.8, 0)));
+M.meshSolidToWalkers(sign, flat);
+ok(blocks(FAR + 60, FAR), "a signboard's post stops a walker");
+
+const sleds = props.takeables().filter((t) => t.kind === "kicksled");
+const sled = sleds.find((t) => sleds.every((o) => o === t || Math.hypot(o.x - t.x, o.z - t.z) > 3) && !world.collide(new THREE.Vector3(t.x, 0, t.z), 0.6));
+const at = (t) => [t.x, t.z, world.heightAt(t.x, t.z)];
+ok(sled && blocks(...at(sled)), "a parked kick sled stops a walker, and no vehicle or camera");
+props.setTakeableHidden(sled.id, true);
+ok(!blocks(...at(sled)), "and is gone when somebody has taken it");
+props.setTakeableHidden(sled.id, false);
+
+const walk = new THREE.Vector3();
+const leaves = (d) =>
+  [0, 0.5, -0.5, 1, -1].some((turn) => {
+    const c = Math.cos(turn),
+      s = Math.sin(turn);
+    const dx = d.nx * c - d.nz * s,
+      dz = d.nx * s + d.nz * c;
+    walk.set(d.x, d.y, d.z);
+    for (let i = 0; i < 80; i++) {
+      walk.x += dx * 0.06;
+      walk.z += dz * 0.06;
+      const feet = world.heightAt(walk.x, walk.z);
+      walk.y = feet;
+      world.collide(walk, 0.4, feet);
+      if (M.collideThin(walk, 0.4)) world.collide(walk, 0.4, feet);
+    }
+    return Math.hypot(walk.x - d.x, walk.z - d.z) > 2.5;
+  });
+const shut = town.doors.filter((d) => !leaves(d));
+ok(town.doors.length > 300 && !shut.length, `everybody gets out of every door (${shut.length} of ${town.doors.length} shut)`);
+if (shut.length) console.log(shut.slice(0, 5).map((d) => [d.x, d.z, d.kind]));
+
+const room = (x, z) => {
+  const feet = world.heightAt(x, z);
+  const p = new THREE.Vector3(x, feet, z);
+  world.collide(p, 0.4, feet);
+  M.collideThin(p, 0.4);
+  return Math.hypot(p.x - x, p.z - z) < 0.02;
+};
+const inReach = (o, reach) => {
+  for (let r = 0; r < reach; r += 0.2) for (let a = 0; a < 6.28; a += 0.4) if (room(o.x + Math.cos(a) * r, o.z + Math.sin(a) * r)) return true;
+  return false;
+};
+const bare = (o, reach) => {
+  globalThis.__thinSolids.off = true;
+  const yes = inReach(o, reach);
+  globalThis.__thinSolids.off = false;
+  return yes;
+};
+const cutOff = (o, reach) => !inReach(o, reach) && bare(o, reach);
+const USED = { woodpiles: 2.5, leaningSkis: 1.9, shovelPiles: 2.3, mailboxes: 1.7, mailboxRacks: 1.7, grills: 2.5, firePits: 1.9, snowLanterns: 1.7 };
+const used = [];
+M.onPlaced((o) => USED[o.name] && used.push(o));
+const lost = used.filter((o) => cutOff(o, USED[o.name] - 0.2));
+ok(used.length > 500 && !lost.length, `what is used in the yards stays in reach (${lost.length} of ${used.length} out of reach)`);
+const seats = M.seatsNear(-1400, -1900, 1500);
+const unseated = seats.filter((o) => cutOff(o, 1.4));
+ok(seats.length > 100 && !unseated.length, `so does every seat (${unseated.length} of ${seats.length} out of reach)`);
+
+const under = town.doors.find((d) => d.venue);
+const inRoof = (out, up) => q.inEave(under.x + under.nx * out, under.y + up, under.z + under.nz * out);
+ok(inRoof(1, 3), "a camera does not go into a door's canopy");
+ok(!inRoof(1, 2) && !inRoof(1, 4) && !inRoof(6, 3), "but under it, over it and past it");
+
+process.exit(bad ? 1 : 0);

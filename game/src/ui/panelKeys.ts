@@ -1,3 +1,4 @@
+import { nextInDirection } from "../gamepad/layout";
 import { TOUCH } from "./device";
 import { isTextField } from "./typing";
 
@@ -67,6 +68,75 @@ export function pressesControl(e: KeyboardEvent): boolean {
   if (e.defaultPrevented || e.target !== reached || (e.code !== "Enter" && e.code !== "NumpadEnter" && e.code !== "Space")) return false;
   const t = e.target;
   return t instanceof HTMLElement && !isTextField(t) && t.matches(STOPS) && seen(t);
+}
+
+/** The panels a controller works in, in front first; empty while the game itself has the controls. */
+export function padPanels(askedCard: boolean): Element[] {
+  const roots = rootsInFront();
+  if (roots.length || !askedCard) return roots;
+  const card = document.querySelector(CARD);
+  return card && seen(card) ? [card] : [];
+}
+
+const focused = (roots: readonly Element[]): HTMLElement | null => {
+  const el = document.activeElement;
+  return el instanceof HTMLElement && roots.some((r) => r !== el && r.contains(el)) ? el : null;
+};
+
+/** Moves a slider or a list by one step; anything else gets the arrow key, for the rows that take it. */
+function turn(el: HTMLElement, dx: number): boolean {
+  if (el instanceof HTMLInputElement && el.type === "range") {
+    if (dx > 0) el.stepUp();
+    else el.stepDown();
+  } else if (el instanceof HTMLSelectElement) el.selectedIndex = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + dx));
+  else {
+    const code = dx > 0 ? "ArrowRight" : "ArrowLeft";
+    return !el.dispatchEvent(new KeyboardEvent("keydown", { code, key: code, bubbles: true, cancelable: true }));
+  }
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}
+
+function reach(el: HTMLElement | undefined): void {
+  byKey = true;
+  el?.focus();
+  el?.scrollIntoView({ block: "nearest" });
+}
+
+export function padMove(roots: Element[], dx: number, dy: number): void {
+  const at = focused(roots);
+  if (at && dx && turn(at, dx)) return;
+  const stops = stopsIn(roots);
+  if (!at) return reach(stops.find((el) => el.matches(".primary")) ?? stops[0]);
+  const others = stops.filter((el) => el !== at);
+  const i = nextInDirection(
+    others.map((el) => el.getBoundingClientRect()),
+    at.getBoundingClientRect(),
+    dx,
+    dy,
+  );
+  if (i >= 0) reach(others[i]);
+}
+
+export function padPress(roots: Element[]): void {
+  const at = focused(roots);
+  if (at) at.click();
+  else if (stopsIn(roots).length) padMove(roots, 0, 1);
+  else padClose(roots);
+}
+
+export function padClose(roots: readonly Element[]): void {
+  const at = focused(roots) ?? roots[0] ?? document.body;
+  for (const type of ["keydown", "keyup"]) at.dispatchEvent(new KeyboardEvent(type, { code: "Escape", key: "Escape", bubbles: true, cancelable: true }));
+}
+
+export function padScroll(roots: readonly Element[], px: number): void {
+  let el: Element | null = focused(roots) ?? roots[0] ?? null;
+  while (el && el.scrollHeight <= el.clientHeight + 1) el = el.parentElement;
+  (
+    el ?? [...(roots[0]?.querySelectorAll("*") ?? [])].find((q) => q.scrollHeight > q.clientHeight + 1 && getComputedStyle(q).overflowY !== "visible")
+  )?.scrollBy(0, px);
 }
 
 export const usingKeys = (): boolean => byKey;

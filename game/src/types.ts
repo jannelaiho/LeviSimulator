@@ -145,6 +145,8 @@ export interface World {
   setLiftClock(sec: number | null): void;
   stallLift(id: string, stopped: boolean): void;
   liftStands(id: string): boolean;
+  /** Moves a lift's carriers on by so many seconds of its own pace, ahead of the room's clock. */
+  hurryLift(id: string, sec: number): void;
   /** the chairs players ride in: the lifts draw none of their own there */
   setRiddenChairs(chairs: readonly RiddenChair[]): void;
   /** A lamp that shines while it is one of the nearest. Never add a light to the scene itself: a new number of lights rebuilds every shader. */

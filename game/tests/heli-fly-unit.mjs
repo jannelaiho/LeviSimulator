@@ -6,7 +6,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export * from "./src/heli/proto.ts"; export { validQuest } from "./src/net/protocol.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, filmStart } from "./src/heli/flight.ts"; export { Euler, Matrix4, PerspectiveCamera, Vector3 } from "three"; export * from "./src/world/tallSolids.ts"; export { inTreeAt } from "./src/world/trunks.ts"; export { forestRegistry } from "./src/world/trees.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export * from "./src/heli/proto.ts"; export { validQuest } from "./src/net/protocol.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, filmStart } from "./src/heli/flight.ts"; export { Euler, Matrix4, PerspectiveCamera, Vector3 } from "three"; export * from "./src/world/tallSolids.ts"; export { inTreeAt } from "./src/world/trunks.ts"; export { forestRegistry } from "./src/world/trees.ts"; export * from "./src/heli/standing.ts"; export { collideDyn } from "./src/world/thinSolids.ts"; export { outlineOf, pushOutline } from "./src/sim/vehicleOutline.ts"; export { buildHelicopter } from "./src/heli/model.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -593,6 +593,47 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   r.keepReports(new Map([[8, 1]]));
   away();
   check(r.pose(8) && !r.pose(11), "what a player who left the room reported is forgotten");
+}
+
+{
+  const stand = { x: 50, y: 100, z: -20, yaw: 0.7 };
+  const s = Math.sin(stand.yaw),
+    c = Math.cos(stand.yaw);
+  const show = (solid) => {
+    m.clearStanding();
+    m.addStanding(stand);
+    m.publishStanding(solid);
+  };
+  show(true);
+  const model = m.buildHelicopter().group;
+  model.position.set(stand.x, stand.y, stand.z);
+  model.rotation.y = stand.yaw;
+  model.updateMatrixWorld(true);
+  const v = new m.Vector3();
+  let poke = 0;
+  for (const mesh of model.children) {
+    const pos = mesh.geometry?.getAttribute("position");
+    for (let i = 0; pos && i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      if (v.y < 0.9 || v.y > 2 || Math.abs(v.x) > 1.3) continue;
+      mesh.localToWorld(v);
+      const at = { x: v.x, z: v.z };
+      if (!m.collideDyn(at, 0.35, stand.y)) poke = Math.max(poke, 1);
+    }
+  }
+  check(!poke, "somebody on foot is stopped by the whole cabin and tail as drawn");
+  const van = { x: stand.x - s * 1, z: stand.z - c * 1 - 3, yaw: 0 };
+  check(
+    m.pushOutline(van, m.outlineOf("van", ""), (p, r) => m.collideDyn(p, r, stand.y)),
+    "and so is a van",
+  );
+  const pilotSeat = { x: stand.x, z: stand.z };
+  show(false);
+  check(!m.collideDyn(pilotSeat, 0.35, stand.y), "whoever sits in one is not pushed out of it");
+  check(m.onStanding(51, 102, -20, 2.4) && !m.onStanding(51, 104, -20, 2.4), "another helicopter flies over it, not into it");
+  m.clearStanding();
+  m.publishStanding(true);
+  check(!m.collideDyn(pilotSeat, 0.35, stand.y), "once it has flown off its place is free");
 }
 
 console.log(failures ? "SOME FAILED" : "ALL OK");

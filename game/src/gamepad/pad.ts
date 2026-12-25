@@ -56,6 +56,8 @@ export class Pad {
   private running = false;
   /** A stick still pushed from walking picks nothing in what has just opened. */
   private centred = false;
+  /** The same for the cross. */
+  private crossFree = false;
   private mode: PadMode = "foot";
 
   constructor(private readonly g: PadGame) {}
@@ -109,7 +111,7 @@ export class Pad {
     if (mode === this.mode) return;
     if (this.mode === "gun") this.g.guns.setBreath(false), this.held[BTN.l2] === "aim" && this.release(BTN.l2);
     this.running = false;
-    this.centred = false;
+    this.centred = this.crossFree = false;
     this.mode = mode;
     if (mode === "map") padLeave(this.panels);
   }
@@ -183,7 +185,8 @@ export class Pad {
   }
 
   private crossWay(): number {
-    for (let b: number = BTN.up; b <= BTN.right; b++) if (this.was[b]) return b;
+    for (let b: number = BTN.up; b <= BTN.right; b++) if (this.was[b]) return this.crossFree ? b : -1;
+    this.crossFree = true;
     return -1;
   }
 

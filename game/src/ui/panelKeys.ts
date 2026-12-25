@@ -71,7 +71,8 @@ export function padPanels(askedCard: boolean): Element[] {
 
 const focused = (roots: readonly Element[]): HTMLElement | null => {
   const el = document.activeElement;
-  return el instanceof HTMLElement && roots.some((r) => r !== el && r.contains(el)) ? el : null;
+  if (el instanceof HTMLElement) for (const r of roots) if (r !== el && r.contains(el)) return el;
+  return null;
 };
 
 /** Moves a slider or a list by one step; anything else gets the arrow key, for the rows that take it. */

@@ -6,6 +6,8 @@ globalThis.window = { addEventListener() {} };
 globalThis.location = { search: "" };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.HTMLElement = class {};
+globalThis.HTMLInputElement = class {};
+globalThis.HTMLSelectElement = class {};
 globalThis.KeyboardEvent = class {
   constructor(type, init) {
     Object.assign(this, { type }, init);
@@ -57,6 +59,16 @@ same(ps.relabel("I lost a boot! Sorry, I can't"), "I lost a boot! Sorry, I can't
 same(ps.relabel("Shift over at Bar. ★ Night Shift"), "Shift over at Bar. ★ Night Shift", "nor is a night shift");
 same(ps.relabel("A pistol. (Hold I to use it.) W kick, Shift run"), "A pistol. (Hold L1 to use it.) stick ↑ kick, L3 run", "but both are where a key is named");
 same(ps.relabel("W pole · A/D carve · S plough · Space jump"), "stick ↑ pole · stick ←→ carve · stick ↓ plough · ✕ jump", "the skiing hint names no key");
+same(
+  xbox.relabel("hold <b>S</b> backflip · <b>A</b>/<b>D</b> spin. Alternate <b>A</b> / <b>D</b>"),
+  "hold <b>stick ↓</b> backflip · <b>stick ←→</b> spin. Alternate <b>stick ←→</b>",
+  "no A is left that an Xbox player would press",
+);
+same(
+  ps.relabel("Rock it free: W, S, W, S… stop the vehicle (S). Do a backflip! (S)"),
+  "Rock it free: R2, L2, R2, L2… stop the vehicle (L2). Do a backflip! (stick ↓)",
+  "S is the brake in a car and the stick in the air",
+);
 same(ps.relabel("W kick · A/D steer · S brake."), "R2 kick · stick ←→ steer · L2 brake.", "a kick sled goes by the triggers");
 same(ps.relabel("Plan C fails. A tourist gets Vitamin C, Erkki E."), "Plan C fails. A tourist gets Vitamin C, Erkki E.", "letters that are no keys stay");
 same(ps.relabel('<b data-code="KeyQ">Space</b>'), '<b data-code="KeyQ">✕</b>', "the code behind a key cap stays");
@@ -258,6 +270,27 @@ same(calls, ["pick", "pan"], "and there the stick moves the map and the cross pi
 press();
 press([BTN.west]);
 same(calls, ["teleport"], "square teleports");
+const focusable = new Panel("map-btn");
+focusable.tabIndex = 0;
+focusable.matches = () => false;
+focusable.focus = () => (document.activeElement = focusable);
+focusable.scrollIntoView = () => {};
+panels[".map2.show"].querySelectorAll = () => [focusable];
+map.isOpen = false;
+shown.clear();
+press();
+press();
+press([BTN.up]);
+map.isOpen = true;
+shown.add(".map2.show");
+press([BTN.up]);
+press([BTN.up]);
+press([BTN.up]);
+same(document.activeElement, null, "the cross that opened the map does not also go to its buttons");
+press();
+press([BTN.up]);
+ok(document.activeElement === focusable, "the next press does");
+document.activeElement = null;
 shown.add(".snd-panel.show");
 press();
 press([BTN.east], [1, 0, 0, 0]);

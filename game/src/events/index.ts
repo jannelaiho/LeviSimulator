@@ -6,6 +6,7 @@ import type { Command, SimState } from "../sim";
 import { deed } from "../sim/deeds";
 import { TIME_SCALE } from "../sim/timeScale";
 import type { NpcSystem } from "../npc";
+import type { SkiCourse } from "../npc/skiCourse";
 import type { World } from "../types";
 import type { WorldInternals } from "../world";
 import { audio } from "../audio";
@@ -64,6 +65,7 @@ import {
   SONGS,
   type Happening,
 } from "./schedule";
+import { airCourse, slalomCourse } from "./closedCourses";
 import { SLALOM_EVERY, SLALOM_OUT, slalomLine, SlalomRacer, type SlalomPlace } from "./slalomRacer";
 import { turnAt, type Turn } from "./turns";
 import { kindDef } from "./kinds/registry";
@@ -138,6 +140,8 @@ interface Ping {
   until: number;
 }
 
+/** Game minutes before the start when the gates, the kicker and the tables stand. */
+const SET_UP_MIN = 60;
 const NEAR = 600;
 /** game minutes a held-back surprise must have left to be worth telling */
 const LATE_ALERT_MIN = 20;
@@ -230,6 +234,7 @@ export class EventSystem {
   private alerted = new Set<string>();
   private night = 1;
   private readonly slalomRacer: SlalomRacer;
+  private readonly courses: Record<"slalom" | "bigair", SkiCourse>;
   private readonly stands: { race: BannerStand[]; slalom: BannerStand; air: BannerStand };
   private lastState: SimState | null = null;
   private at: { x: number; z: number } | null = null;
@@ -302,6 +307,9 @@ export class EventSystem {
     });
     (o.npcs as { extras?: ((c: unknown) => void)[] }).extras?.push(this.actors.draw as (c: unknown) => void);
     this.ui = new EventsUi(o.hudRoot);
+    this.courses = { slalom: slalomCourse(this.P.slalom), bigair: airCourse(this.P.kicker) };
+    o.npcs.pisteSkiers.addCourse(this.courses.slalom);
+    o.npcs.pisteSkiers.addCourse(this.courses.bigair);
     const sl = this.P.slalom;
     this.slalomRacer = new SlalomRacer(slalomLine(sl), sl.office);
     if (o.net) o.net.onPing = (id, nick, x, z, label) => this.receivePing(id, nick, x, z, label);
@@ -572,6 +580,7 @@ export class EventSystem {
     this.markRace(race, cam);
     if (this.questTarget) this.pinTarget(this.questTarget, this.questTarget.key, "quest", false);
     const list = this.rules.around(now);
+    this.closeCourses(list, now);
     this.scanHappenings(list, s, camera, now, indoors);
     if (!indoors) this.friendSleds(dt);
     this.windDown(s, now, camera, dt);
@@ -613,6 +622,12 @@ export class EventSystem {
     else this.targets.push(arrow);
   }
 
+  private closeCourses(list: readonly Happening[], now: number): void {
+    const { slalom, bigair } = this.courses;
+    slalom.closed = bigair.closed = false;
+    for (const h of list) if ((h.kind === "slalom" || h.kind === "bigair") && now >= h.start - SET_UP_MIN && now < h.end) this.courses[h.kind].closed = true;
+  }
+
   private scanHappenings(list: readonly Happening[], s: SimState, camera: THREE.Camera, now: number, indoors: boolean): void {
     const cam = this.camPos;
     const w = this.o.world;
@@ -650,7 +665,7 @@ export class EventSystem {
       const held = hold && !!alert && !alert.own;
       const news = live && alertOn && !held && !doneEncounters.has(h.id);
       if (news) this.addEncounter(h.id, alert.title, h.icon, alert.at ? pos[0] : NaN, alert.at ? pos[1] : h.z, h.end - now);
-      const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
+      const soon = !live && now < h.start && now >= h.start - SET_UP_MIN && !h.surprise;
       if (news && alert.at && !isDestination(h.kind)) eventMarkers.push(this.news.at(h.id, "event", h.icon, alert.title, pos[0], pos[1], h.end));
       const star = h.kind === "celeb" && live ? this.starAt(h, o2) : STAR_FAR;
       const drawnStar = star === STAR_COMING || star === STAR_HERE;

@@ -122,7 +122,10 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
     m.stepFlight(deep, UP, wood, DT);
     most = Math.max(most, Math.abs(deep.x));
   }
-  check(deep.y > 118 && most + m.ROTOR_R < 6.3, `between trees it climbs out and is not pushed into them (${deep.y.toFixed(0)} m up, ${(most + m.ROTOR_R - 6).toFixed(2)} m)`);
+  check(
+    deep.y > 118 && most + m.ROTOR_R < 6.3,
+    `between trees it climbs out and is not pushed into them (${deep.y.toFixed(0)} m up, ${(most + m.ROTOR_R - 6).toFixed(2)} m)`,
+  );
 
   // a wood that leaves 2 m between its edge and the rotor of one beside the ropes
   const edge = {

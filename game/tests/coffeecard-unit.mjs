@@ -9,6 +9,9 @@ const out = await build({
       `export * from "./src/coffeecard/rules.ts";`,
       `export { LEAVES } from "../places/levi/content/coffeecard/places.ts";`,
       `export { ENTRIES } from "./src/guide/catalogue.ts";`,
+      `export { pickTonight } from "./src/guide/evening.ts";`,
+      `export { styleMenu } from "./src/sim/items.ts";`,
+      `export { venueStyle } from "./src/sim/venueStyle.ts";`,
       `export { priceOf } from "./src/sim/party.ts";`,
       `export { applyCommand } from "./src/sim/commands.ts";`,
       `export { newState, serialize, deserialize } from "./src/sim/state.ts";`,
@@ -87,11 +90,23 @@ const ctx = (state) => ({ s: state, world: { features } });
 ok(!!row.at(ctx(near)) && !row.done(ctx(near)), "the phone's guide leads there");
 ok(!row.begun(ctx(M.newState())) && row.begun(ctx(near)) && row.evening(ctx(near)).n === 18, "a started card can be the evening's goal");
 
+const tonight = (state) => M.pickTonight([row], { s: state, world: { features }, hour: 22 }, () => ({ x: 0, z: 0 }));
+ok(tonight(M.newState()) === null && tonight(near)?.id === "coffee", "and is never tonight's goal before the first stamp");
+
 const full = M.newState();
-for (const p of M.PLACES) full.player.venueId = buy(at(p.venue, full), "water").player.venueId;
+for (const p of M.PLACES.slice(1)) buy(at(p.venue, full), "water");
+ok(!M.cardFull(full) && M.priceOf(at("v25", full), "coffee", world) > 0, "seventeen stamps are not a full card");
+const older = M.deserialize(M.serialize(full));
+older.coffeeCard.push("v999");
+ok(M.stampCount(older) === 17 && !M.cardFull(older), "a stamp from a place no longer on the card does not count");
+buy(at(M.PLACES[0].venue, full), "water");
 ok(M.cardFull(full) && row.done(ctx(full)) && row.at(ctx(full)) === null && row.evening(ctx(full)) === null, "a full card is done");
 ok(M.priceOf(at("v25", full), "coffee", world) === 0 && M.priceOf(full, "korvapuusti", world) > 0, "then coffee is free, the bun is not");
 ok(M.priceOf(at("v39", full), "coffee", world) > 0 && M.priceOf(near, "coffee", world) > 0, "but not in the shop, nor before the card is full");
+ok(
+  M.PLACES.every((p) => [12, 22].every((h) => M.styleMenu(M.venueStyle(venue(p.venue).kind, venue(p.venue).name), h).some((m) => m.id === "coffee"))),
+  "every place on the card sells coffee, by day and by night",
+);
 full.stats.money = 0;
 full.player.venueId = "v25";
 full.carry = undefined;

@@ -7,8 +7,14 @@ export const PLACES: readonly CardPlace[] = LEAVES.flat();
 const ON_CARD = new Set(PLACES.map((p) => p.venue));
 const NOT_SERVED = new Set(["shop", "skis"]);
 
-export const stampCount = (s: SimState): number => s.coffeeCard?.length ?? 0;
 export const hasStamp = (s: SimState, venue: string): boolean => !!s.coffeeCard?.includes(venue);
+
+export function stampCount(s: SimState): number {
+  let n = 0;
+  if (s.coffeeCard) for (const p of PLACES) if (hasStamp(s, p.venue)) n++;
+  return n;
+}
+
 export const cardFull = (s: SimState): boolean => PLACES.length > 0 && stampCount(s) >= PLACES.length;
 
 export function stampCard(s: SimState, id: ItemId): void {

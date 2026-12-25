@@ -68,7 +68,7 @@ export default defineFeature(
         const i = at % PER_LEAF;
         const calm = calmMotion();
         const paper = drawLeaf(leaf, new Set(s.coffeeCard!.slice(0, calm ? seen : seen - 1)), sharp());
-        card.setAttribute("aria-label", `Coffee card: ${PLACES[at].name} stamped, ${seen} of ${PLACES.length}`);
+        card.setAttribute("aria-label", `Coffee card: ${PLACES[at].name} stamped, ${stampCount(s)} of ${PLACES.length}`);
         card.replaceChildren(paper);
         pop.show(true);
         mark(true);
@@ -110,11 +110,11 @@ export default defineFeature(
         if (up && !pop.isOpen()) mark(false);
         if (s !== state) {
           state = s;
-          seen = stampCount(s);
+          seen = s.coffeeCard?.length ?? 0;
           turn++;
           return;
         }
-        if (stampCount(s) <= seen || !f.playing || f.paused || pop.isOpen() || ctx.ui.choice.isOpen || phone.isOpen || sceneTaken()) return;
+        if ((s.coffeeCard?.length ?? 0) <= seen || !f.playing || f.paused || pop.isOpen() || ctx.ui.choice.isOpen || phone.isOpen || sceneTaken()) return;
         show(s);
       });
 

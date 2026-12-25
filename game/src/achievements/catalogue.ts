@@ -1,3 +1,4 @@
+import { PLACES as CARD_PLACES } from "../coffeecard/rules";
 import { FOREST_LIFE } from "../npc/forestLife";
 
 export type Group =
@@ -337,6 +338,7 @@ const DEFS: AchDef[] = [
     m: "stamps",
     n: [9, 18],
     unit: "stamps",
+    on: CARD_PLACES.length > 0,
     pts: [10, 25],
     rw: [M, H],
   },

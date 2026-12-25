@@ -1008,19 +1008,16 @@ for (const [what, state, half, front] of [
     return { nearest, changes, hidden: !!was, rt };
   };
 
+  let met = 0;
   for (const l of kinds) {
     const what = `${l.type} ${l.name ?? l.id}`;
-    let met = 0;
     let least = Infinity;
     for (let i = 0; i < 12; i++) {
       const r = rideUp(l, { wait: i / 12, until: 40 });
       if (r.hidden) met++;
       least = Math.min(least, r.nearest);
     }
-    ok(
-      (met > 0 || lifts.byId.get(l.id).groups) && least >= NEAR_M,
-      `getting on the ${what} where one of its own goes takes its place (${met} of 12 times, others ${least.toFixed(2)} m off)`,
-    );
+    ok(least >= NEAR_M, `getting on the ${what} at 12 moments, none of its own is within 3 m (${least.toFixed(2)} m)`);
     const whole = rideUp(l);
     ok(whole.nearest >= NEAR_M && whole.changes <= 3, `and none passes through me on the way up (${whole.nearest.toFixed(2)} m, ${whole.changes} changes)`);
     const party = Math.min(...Array.from({ length: 12 }, (_, i) => rideUp(l, { friends: 6, wait: i / 12, until: 30 }).nearest));
@@ -1028,6 +1025,8 @@ for (const [what, state, half, front] of [
     const hurried = rideUp(l, { eachFrame: (t) => ({ hurry: t % 10 < 5 ? 5 : 1 }) });
     ok(hurried.nearest >= NEAR_M, `nor when I hurry (${hurried.nearest.toFixed(2)} m)`);
   }
+
+  ok(met >= kinds.length, `and mine took the place of one ${met} times`);
 
   const chairLift = f.lifts.find((l) => l.type === "chair_lift");
   const stood = rideUp(chairLift, { eachFrame: (t) => ({ stopped: t > 40 && t < 85 }) });

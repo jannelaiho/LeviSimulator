@@ -111,6 +111,14 @@ export function pushFallen(p: Mover, v: { vx: number; vz: number }, yaw: number,
   return true;
 }
 
+/** Slows a falling player whom a wall keeps from getting round the friend `apart` metres away, so that they stop against them. */
+export function brakeFall(v: { vx: number; vz: number }, apart: number, dt: number): void {
+  const speed = Math.hypot(v.vx, v.vz);
+  if (speed <= GLIDE_MPS || apart > BODY_GAP_M + LYING_HALF_M + speed * dt) return;
+  v.vx *= GLIDE_MPS / speed;
+  v.vz *= GLIDE_MPS / speed;
+}
+
 /** How much higher or lower than level ground a friend may stand and still be in the way of somebody sliding towards them. */
 export const slopeRoom = (p: Mover, x: number, z: number): number => SLOPE * Math.hypot(x - p.x, z - p.z);
 

@@ -202,6 +202,16 @@ for (const [speed, from] of [
   below.tick();
   below.tick();
   ok(below.at.x === X, "but not round one who stands under a ledge");
+  const real = world.collide;
+  for (const speed of [20, 10, 5]) {
+    const m = meet({ me: { x: X + 0.1, z: Z + 5, mode: "ski" } });
+    m.s.player.vz = -speed;
+    g.crash(m.s);
+    world.collide = (p) => p.x > X + 0.3 && ((p.x = X + 0.3), true);
+    const { gap } = slide(m);
+    world.collide = real;
+    ok(gap > 0.5 && m.at.z > Z, `a fall at ${speed} m/s between a friend and a wall stops against the friend (${gap.toFixed(2)} m)`);
+  }
   const far = meet({ me: { x: X + 0.9, z: Z + 6, mode: "ski" } });
   far.s.player.vz = -20;
   g.crash(far.s);

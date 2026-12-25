@@ -1,11 +1,12 @@
 import { IDLE_CHAT, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, stridePhase, walkPose } from "../npc/anim";
 import { shovelPose } from "../player/shovelPose";
-import { lodFor, unseen, type Body, type Ctx } from "../npc/common";
+import { type AllFields, lodFor, unseen, type Body, type Ctx } from "../npc/common";
 import type { Brawl } from "../npc/fight";
 import { makeLook, type Outfit } from "../npc/look";
 import { HELD_TORCH, newPose, torchTip, type HandPose, type Look, type Pose } from "../npc/rig";
 import { Rng } from "../npc/rng";
 import type { Role } from "../npc/talk";
+import { dist2 } from "../sim/dist";
 import { isPresent, type Mover, setOff, stepClear } from "./steer";
 import { APART_M, nearestSpot, ROOM_M, type Solid, type Watcher } from "./watchers";
 import { OUT as WALL, wallsOf } from "../npc/walls"; // actors never stand / walk inside a building
@@ -30,9 +31,10 @@ export interface Actor extends Body, Mover {
   watched?: boolean;
   /** Poses this one in its own way instead of by `act`. */
   own?: (pose: Pose, a: Actor, time: number, speed: number) => void;
-  lx?: number;
-  lz?: number;
-  gsp?: number;
+  /** where it was drawn last, NaN before the first time */
+  lx: number;
+  lz: number;
+  gsp: number;
   watching?: Watcher["watching"];
   /** how far the vehicle under a rider points up the slope */
   pitch?: number;
@@ -78,10 +80,13 @@ function walkAway(c: Ctx, a: Actor): void {
   a.y = c.world.heightAt(a.x, a.z);
 }
 
+const groundSpeed = (a: Actor): number => (Number.isNaN(a.lx) ? a.speed : a.gsp);
+
 function trackGroundSpeed(c: Ctx, a: Actor): void {
-  const moved = a.lx === undefined ? 0 : Math.hypot(a.x - a.lx, a.z - (a.lz ?? a.z));
+  const moved = Number.isNaN(a.lx) ? 0 : dist2(a.x - a.lx, a.z - a.lz);
   const v = Number.isFinite(moved) && moved < 15 * c.dt + 0.5 ? moved / c.dt : a.speed;
-  a.gsp = Math.min(8, (a.gsp ?? a.speed) + (v - (a.gsp ?? a.speed)) * Math.min(1, c.dt * 4));
+  const was = groundSpeed(a);
+  a.gsp = Math.min(8, was + (v - was) * Math.min(1, c.dt * 4));
   a.lx = a.x;
   a.lz = a.z;
 }
@@ -93,10 +98,10 @@ function actPose(pose: Pose, a: Actor, t: number, gsp: number): void {
       walkPose(pose, a.phase, gsp);
       break;
     case "ski":
-      skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.35 * Math.min(1, Math.max(0, ((a.gsp ?? a.speed) - 1.5) / 4)), 0.1, a.plough ?? 0, -0.25, t, a.seed);
+      skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.35 * Math.min(1, Math.max(0, (groundSpeed(a) - 1.5) / 4)), 0.1, a.plough ?? 0, -0.25, t, a.seed);
       break;
     case "torch":
-      skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.3 * Math.min(1, Math.max(0, ((a.gsp ?? a.speed) - 1.5) / 4)), 0, 0.2, -0.25, t, a.seed);
+      skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.3 * Math.min(1, Math.max(0, (groundSpeed(a) - 1.5) / 4)), 0, 0.2, -0.25, t, a.seed);
       pose.shR = 2.7;
       pose.elbowR = 0.2;
       pose.armOutR = 0.15;
@@ -258,7 +263,32 @@ export class Actors {
       fight: null,
       friends: null,
       drunk: 0,
-    };
+      soft: false,
+      pinned: false,
+      plough: 0,
+      leaving: undefined,
+      watched: false,
+      own: undefined,
+      lx: Number.NaN,
+      lz: Number.NaN,
+      gsp: 0,
+      watching: undefined,
+      pitch: 0,
+      aside: undefined,
+      flame: undefined,
+      looks: 0,
+      goes: 0,
+      wants: 0,
+      round: 0,
+      detours: 0,
+      gait: undefined,
+      gaitUnit: undefined,
+      noTalk: undefined,
+      onTalk: undefined,
+      holdTalk: undefined,
+      react: undefined,
+      adopt: undefined,
+    } satisfies AllFields<Actor>;
   }
 
   set(a: Actor, x: number, y: number, z: number, yaw: number, act: Act, speed = 0): void {
@@ -366,7 +396,7 @@ export class Actors {
       const t = c.time;
       const sc = a.look.scale || 1;
       if (c.dt > 0) trackGroundSpeed(c, a);
-      const gsp = (a.gsp ?? 0) / sc;
+      const gsp = a.gsp / sc;
       if (a.act === "walk") a.phase = (a.phase + stridePhase(gsp * c.dt, Math.max(0.3, gsp))) % (Math.PI * 200);
       actPose(pose, a, t, gsp);
       if ((a.drunk ?? 0) > 0) drunkOverlay(pose, a.drunk!, t, a.seed);

@@ -44,7 +44,7 @@ export class StandIn {
     a.pinned = true;
     a.own = pose;
     const { x, y, z } = this.at.position;
-    const v = a.gsp ?? 0;
+    const v = a.gsp;
     const sink = onTop ? (c.batch.sinkAt?.(x, y, z) ?? 0) : 0;
     this.raised = Math.max(0, -sink);
     this.actors.set(a, x, y + Math.max(0, sink), z, this.at.rotation.y + turn, v > WALKS_FROM ? "walk" : "idle", Math.min(v, RUNS_FROM));

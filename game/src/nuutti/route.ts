@@ -161,12 +161,15 @@ function arcAt(s: Stop, clear: Clear): number {
   return ARC_M;
 }
 
+/** A round is as long backwards, and browsers round its length differently: they must all choose the same way round. */
+const SAME_ROUND_M = 0.001;
+
 function shortestRound(legs: Leg[][]): number[] {
   const n = legs.length;
   let best: number[] = [];
   let least = Number.POSITIVE_INFINITY;
   const go = (order: number[], length: number) => {
-    if (length >= least) return;
+    if (length > least - SAME_ROUND_M) return;
     if (order.length === n) {
       least = length;
       best = order;

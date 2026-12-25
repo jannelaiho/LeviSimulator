@@ -72,6 +72,20 @@ ok(
     .join() === "-1,0,1,2,3",
   "it calls at every cabin once",
 );
+const { hypot } = Math;
+const rounds = [(...d) => hypot(...d), (...d) => Math.sqrt(d.reduce((t, v) => t + v * v, 0)), (...d) => hypot(...d) * (1 + 1e-12 * Math.sin(d[0] * 1e4))].map(
+  (measure) => {
+    Math.hypot = measure;
+    return planned()
+      .stops.map((s) => s.cabin)
+      .join();
+  },
+);
+Math.hypot = hypot;
+ok(
+  rounds.every((r) => r === "-1,0,1,2,3"),
+  `and goes the same way round in browsers that round numbers differently (${rounds.join(" / ")})`,
+);
 const walked = route.legs.reduce((t, l) => t + l.secs, 0);
 ok(
   route.staySecs > 45 && Math.abs(walked + route.staySecs * 4 - EVENING) < 1,

@@ -81,10 +81,8 @@ const G = {
         "shelf",
         ["--time", "18:00"],
         [
-          `(()=>{L.state.cabins={...(L.state.cabins??{}),owned:["cabin1"]};L.state.fishnet={v:1,set:null,left:null,last:null,pulls:9,lifted:9,dry:0,finds:["boot","phone","ring","skate","denture"]};const d=L.cabins.doors()[0].door;__go(d[0],d[1],0)})()`,
-          "frames:40",
-          `L.interiors.requestEnter(L.cabins.room("cabin1"))`,
-          "wait:4000",
+          `(()=>{L.state.cabins={...(L.state.cabins??{}),owned:["cabin1"]};L.state.fishnet={v:1,set:null,left:null,last:null,pulls:9,lifted:9,dry:0,finds:["boot","phone","ring","skate","denture"]}})()`,
+          `L.setup.interior(L.cabins.room("cabin1")).then(__ok)`,
           "frames:30",
           `L.rig.yaw+=2.7`,
           "frames:50",

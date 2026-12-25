@@ -15,6 +15,8 @@ let lineWidth = () => 200;
 const lineRect = () => {
   if (!root.style.width) return rect(0, 0, 0, 0);
   const width = parseFloat(root.style.width);
+  const top = parseFloat(root.style.top);
+  if (top >= 0) return rect(parseFloat(root.style.left) + (width - lineWidth(width)) / 2, top, lineWidth(width), 24);
   const bottom = innerHeight - (parseFloat(root.style.bottom.replace("calc(", "")) || 12);
   return rect(parseFloat(root.style.left) + (width - lineWidth(width)) / 2, bottom - 24, lineWidth(width), 24);
 };
@@ -121,6 +123,7 @@ assert.deepEqual(shown(newsA, newsB), [false, true], "the next line takes over a
 run();
 assert.notEqual(place(), narrow, "each caption in a car is placed afresh");
 
+lineWidth = (column) => column;
 globalThis.innerWidth = 568;
 globalThis.innerHeight = 320;
 const map = { ...rect(16, 8, 98, 98), plate: ".minimap" };
@@ -152,8 +155,16 @@ obstacles = open;
 run();
 assert.equal(root.style.bottom, "auto", "and leaves it as soon as the sky is free");
 
+const stars = { ...rect(312, 11, 140, 26), plate: ".wanted" };
+obstacles = [map, menu, ...open.slice(2, 4), stars];
+later();
+run();
+const starsLeft = parseFloat(root.style.left);
+const starsTop = parseFloat(root.style.top);
+assert.equal(root.style.bottom, "auto", "the caption stays in the sky beside the police stars");
+assert.ok(starsLeft + parseFloat(root.style.width) <= stars.left || starsTop >= stars.bottom, "and does not cover them");
+
 mode = "foot";
-globalThis.innerWidth = 667;
 run();
 assert.equal(root.style.top, "", "out of the car the caption is back at the bottom");
 assert.deepEqual(shown(newsA, newsB), [true, true], "out of the car captions stack again");

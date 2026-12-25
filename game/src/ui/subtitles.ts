@@ -14,7 +14,7 @@ const MAX = 3;
 const DRIVE_LOW_MINW = 240;
 const DRIVE_SKY_MINW = 200;
 const LOW_PLATES = ".tc.on .b, .tc.on .tc-e .tx, .tc.on .tc-stick, .hud-bl, .drv-panel, .hud-prompt, .q-tracker, .ph.show, .net-chat .ln:not(.gone)";
-const TOP_PLATES = ".minimap, .hud-tl, .hud-tr, .drv-heat, .drv-police, .toast, .nt-ban, .clock-plate, .ev-race";
+const TOP_PLATES = ".minimap, .hud-tl, .hud-tr, .drv-heat, .drv-police, .wanted, .so-line, .vc-chip, .net-chat-in, .toast, .nt-ban, .clock-plate, .ev-race";
 const NAME_COLORS = ["#ff8a78", "#7fd3ff", "#ff9ec7", "#9be38a", "#ffb070", "#c79bff"];
 const CSS = `
 .subs{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(820px,70vw,calc(100vw - 2*max(env(safe-area-inset-left),env(safe-area-inset-right)) - 24px));display:flex;flex-direction:column;align-items:center;
@@ -192,6 +192,7 @@ class Strip {
       H = innerHeight;
     const MINW = Math.min(190, W * 0.28),
       PAD = 10;
+    const drove = this.driving;
     this.driving = document.documentElement.classList.contains("phone") && !!document.querySelector('.tc.on[data-m="drive"]');
     const one = this.showOne();
     document.querySelector(".drv-panel")?.classList.toggle("captioned", !!one);
@@ -209,7 +210,7 @@ class Strip {
     });
     const fresh = one !== null && one !== this.placedFor;
     this.placedFor = one;
-    if (!covered && !fresh && !this.overCar && this.live.length && this.placedW === W && this.placedH === H) return;
+    if (!covered && !fresh && !this.overCar && this.driving === drove && this.live.length && this.placedW === W && this.placedH === H) return;
     this.placedW = W;
     this.placedH = H;
     const band = Math.max(44, Math.min(110, root.offsetHeight || 0));

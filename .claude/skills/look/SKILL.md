@@ -317,14 +317,19 @@ sh tests/e2e/gate.sh node tests/e2e/film.mjs /tmp/film --case footprints --befor
 - Cases (`CASES` in `game/tests/e2e/helpers/filmCase.mjs`; add one there): `me`, `villager`, `villagerfront`, `footprints`, `stairs`, `deck`, and the fixed cameras `road` and `derby` (the start and finish line).
 - After `@`, any of: `at` (`x,z` or `x,z,yaw`; several parted by `;`, and the first where the person can be seen is used), `time` (`12:00`), `do` (a setup
   such as `L.setup.ski()`, run at each place tried, with a fresh game for the next case; a text answer is a refusal and fails the case; write `&` in it as `%26`), `who` (`me`, or `villager`: the nearest one walking in the clear), `keys`, `from`, `every`,
-  `frames`, `angle`, `dist` (as in `movement.mjs`), `up` (camera height over the feet, in metres), `clear=0` (film although something seems to hide the person).
+  `frames`, `angle`, `dist` (as in `movement.mjs`), `up` (camera height over the feet, in metres), `clear=0` (film although something seems to hide the person), `before` (below).
 - It looks for trees, walls, snowbanks and other villagers between the camera and the person when the film starts, not along the player's whole way. A sign or an awning over a
   high camera is not noticed.
 - **A fixed camera:** `cam=x,y,z&look=x,y,z` (as `look.mjs --cam`, `y` is the height in the world, about 207 on the village streets) with any
-  case that names no `who`, `angle`, `dist`, `up` or `clear`; `fov` is 45. Pictures are twice as wide. The line gives the `ground` height under `cam` and
+  case that names no `who`, `angle`, `dist`, `up` or `clear`; a `y` of `+3` is 3 m above the ground there; `fov` is 45. Pictures are twice as wide. The line gives the `ground` height under `cam` and
   `look`, and a camera under the ground is refused with the height there. `do` runs just before `from` is counted, so a forced happening is filmed from
   its start: `--case "road@cam=-1545,212,-1880&look=-1531,208,-1889&do=L.huskyrun.force(L.state.time)&from=1&every=20"`. Without `at` the player stands
   a few metres behind the camera; give `at` if they are in the way of traffic there, or if what is filmed needs them near.
+- **Keys before the film:** `before` is written as `keys`, and is pressed after `do`; the film's steps are counted from the last step it names, and keys
+  still held then stay held until `keys` names a step. A first key without a step is tapped: `before=E,60:W,580:W` presses E, holds W from step 60 and starts
+  the film at step 580. A Big Air jump of your own, from the judges' table (E registers and takes you up):
+  `--case "road@time=15:46&at=-1245.6,-1370.5,0&do=L.setup.ski()&before=E,60:W,580:W&from=20&every=20&frames=9&cam=-1274.3,+3,-1394.9&look=-1265.7,+2.5,-1369.8"`.
+  Nothing says whether the contest took you in, so look for yourself in the pictures.
 - **A moment of a derby heat:** `derby` starts heat 1 as it begins. Name another heat and second with `do`:
   `--case "derby@do=L.setup.derby(3, 40)&frames=12"`. With a fixed camera the first picture is `from` frames after that second; a camera that follows
   also lets 150 frames (2.5 s) pass first. A `--before` commit without `L.setup.derby` gives no derby strip.

@@ -193,13 +193,15 @@ try {
       const name = path.basename(file, ".mjs");
       rmSync(outFile(name), { force: true });
       let before = null;
+      let left = null;
       await runStep(
         name,
         () => {
           before = faults.take();
           const play = async () => {
             helpers.reload();
-            const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
+            const { default: step, keep } = await import(`${pathToFileURL(full).href}?at=${at}`);
+            if (!keep) left = await lib.play.clearAll(players);
             const [A, B, C, D] = players;
             return limit.run(name, step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
           };
@@ -207,7 +209,7 @@ try {
         },
         async () => {
           const pages = stopping.signal.aborted ? [] : [await pausedLine(players), limit.line()];
-          return [...pages, helpers.line(), before && `LOGGED BEFORE THIS STEP:\n${before}`, faults.take()].filter(Boolean).join("\n") || null;
+          return [left, ...pages, helpers.line(), before && `LOGGED BEFORE THIS STEP:\n${before}`, faults.take()].filter(Boolean).join("\n") || null;
         },
       );
       lastStep = Date.now();

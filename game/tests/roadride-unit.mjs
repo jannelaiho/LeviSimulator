@@ -248,7 +248,7 @@ for (const [kind, foot] of [
 const middle = roads.filter((r) => r.kind === "main").flatMap((r) => r.points)[40];
 const near = (v) => Math.hypot(v.x - middle[0], v.z - middle[1]) < 200;
 const villageCars = (shared) => {
-  const traffic = new m.Vehicles({ features: { roads }, heightAt: () => 0 }, 7);
+  const traffic = new m.Vehicles({ features: { roads }, heightAt: () => 0, collide: () => false }, 7);
   if (shared) traffic.clock = () => 1_765_000_000;
   const cam = new m.Vector3(middle[0], 2, middle[1]);
   const see = { cam, frustum: new m.Frustum(), budget: 1, fill: true, bodies: [], obstacles: [] };

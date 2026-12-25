@@ -114,7 +114,7 @@ const taxiSeat = (cab: Seated, p: { x: number; z: number }): number => (onRight(
 const CLIMB_ROOM_M = 0.25;
 const CLIMB_RATE = 40;
 const CLEAR = new THREE.Vector3();
-const carHex = (color: number): string => `#${(color & 0xffffff).toString(16).padStart(6, "0")}`;
+export const carHex = (color: number): string => `#${(color & 0xffffff).toString(16).padStart(6, "0")}`;
 
 export const remoteCarLook: {
   fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null;

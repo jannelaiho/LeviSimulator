@@ -43,7 +43,12 @@ const T0 = 1_765_000_000;
 M.wx.season = M.seasonAt(T0 * 1000);
 M.sunDay.sun = null;
 const env = { level: () => 1, speed: () => 1 };
-const worldOf = (roads) => ({ features: { roads, lifts: [], pistes: [], venues: [], buildings: [] }, heightAt: () => 0, isOnRoad: () => true });
+const worldOf = (roads) => ({
+  features: { roads, lifts: [], pistes: [], venues: [], buildings: [] },
+  heightAt: () => 0,
+  isOnRoad: () => true,
+  collide: () => false,
+});
 
 const player = (world, px, pz, clock) => {
   const traffic = new M.Vehicles(world, 1);

@@ -36,7 +36,7 @@ const TIME_SCALE = 0.5;
 const WALKS = 24;
 const DT = 1 / 30;
 const road = { id: "r1", kind: "main", width: 7.5, points: Array.from({ length: 41 }, (_, i) => [0, -i * 20]) };
-const world = { features: { roads: [road], lifts: [], pistes: [], venues: [], buildings: [] }, heightAt: () => 0, isOnRoad: () => true };
+const world = { features: { roads: [road], lifts: [], pistes: [], venues: [], buildings: [] }, heightAt: () => 0, isOnRoad: () => true, collide: () => false };
 const places = { bus: { path: new M.Path(road.points), stop: 300, wid: [] } };
 const h = { id: "h", kind: "herd", start: 720, end: 765 };
 

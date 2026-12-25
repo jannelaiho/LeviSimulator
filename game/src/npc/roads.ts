@@ -152,6 +152,29 @@ export class RoadNet {
     out[3] = dz / l;
   }
 
+  /** Where a car stands that turns round `room` metres before a dead end, not at it. */
+  sampleShort(c: Cursor, room: number, out: Float64Array | number[]): void {
+    this.sample(c, out);
+    const long = this.segLen(c);
+    let by = 0;
+    if (c.t < room && this.endsAt(c.r, c.i)) by = Math.min(room, long) - c.t;
+    if (long - c.t < room && this.endsAt(c.r, c.i + c.dir)) by = Math.max(0, long - room) - c.t;
+    out[0] += out[2] * by;
+    out[1] += out[3] * by;
+  }
+
+  /** Whether only one open piece of road meets this point. */
+  private endsAt(r: number, i: number): boolean {
+    const node = this.roads[r].node[i];
+    let open = 0;
+    if (node < 0) open = this.openAt(r, i);
+    else for (let k = 0, ln = this.links[node]; k < ln.length; k += 2) open += this.openAt(ln[k], ln[k + 1]);
+    return open < 2;
+  }
+  private openAt(r: number, i: number): number {
+    return (i > 0 && !this.isShut(r, i - 1) ? 1 : 0) + (i < this.roads[r].n - 1 && !this.isShut(r, i) ? 1 : 0);
+  }
+
   private readonly cands: number[] = [];
 
   advance(c: Cursor, dist: number, rng: Rng, weight?: (k: RoadKind) => number): boolean {

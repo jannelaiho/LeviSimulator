@@ -3,6 +3,8 @@ import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/Buff
 import { bevelBox } from "../world/mesh";
 import { artMaterial, artValue } from "../art/hooks";
 import { smoothstep } from "../math.ts";
+import { carVariant } from "../sim/vehicleOutline";
+export { carVariant };
 import { STEERING_WHEEL } from "./steeringWheel";
 
 export type Role =
@@ -1981,12 +1983,6 @@ export function paintForVariant(hex: string, want: number): string {
   }
   return hex;
 }
-export function carVariant(color: string): number {
-  let h = 7;
-  for (const ch of (color || "").toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return h % 1000;
-}
-
 const shapeCache = new Map<string, VShape>();
 export function vehicleShape(kind: ShapeKind, variant = 1, low = false): VShape {
   const v = kind === "car" ? variant % N_CAR_VARIANTS : 1;

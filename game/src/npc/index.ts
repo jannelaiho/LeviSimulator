@@ -586,7 +586,7 @@ export class NpcSystem {
     const x0 = p.x,
       z0 = p.z;
     for (const b of bodies ? this.bodiesNear(p.x, p.z, R, this.close) : NO_BODIES) {
-      if (b.fight?.mode === "down") continue;
+      if (b.fight?.mode === "down" || this.vehicles.carFoot(b)) continue;
       if (!Number.isFinite(b.x + b.z + b.r)) continue; // a broken body must never poison the player
       let dx = p.x - b.x,
         dz = p.z - b.z;

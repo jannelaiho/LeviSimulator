@@ -26,19 +26,19 @@ export { interactionSpots, liftEntrySpot } from "./src/world/spots.ts";
 `);
 const { KeepClear } = M;
 
-const TAKEABLES = 1152;
-const TAKEABLE_FP = "efab6b6d";
-const KNOCKABLES = 3837;
-const KNOCKABLE_FP = "1aff761a";
+const TAKEABLES = 1135;
+const TAKEABLE_FP = "27147dc1";
+const KNOCKABLES = 3745;
+const KNOCKABLE_FP = "e1f90d76";
 /** Saves and the room's parked-car memory name these ids, so a change that renumbers them must update these. */
-const YARD_TAKEABLES = 2719;
-const YARD_TAKEABLE_FP = "ab606658";
-const YARD_KNOCKABLES = 1173;
-const YARD_KNOCKABLE_FP = "02536c0e";
+const YARD_TAKEABLES = 2774;
+const YARD_TAKEABLE_FP = "c81bb437";
+const YARD_KNOCKABLES = 1219;
+const YARD_KNOCKABLE_FP = "4b631616";
 const FELL_TAKEABLES = 265;
-const FELL_TAKEABLE_FP = "217428f9";
-const FELL_KNOCKABLES = 28;
-const FELL_KNOCKABLE_FP = "b289ee3b";
+const FELL_TAKEABLE_FP = "6ae0ed3b";
+const FELL_KNOCKABLES = 30;
+const FELL_KNOCKABLE_FP = "fd5c1166";
 const fnv = (str) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) {
@@ -129,7 +129,7 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
 const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
 
 {
-  const { hf, f, q, town, props, roads, keepClear, doorZones, huts, season, world } = buildWorld(M, { forest });
+  const { hf, f, q, town, props, roads, pistes, keepClear, doorZones, huts, season, world } = buildWorld(M);
 
   {
     const net = M.xcNet(f);
@@ -257,7 +257,7 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
         return [at.elements[12], at.elements[14]];
       });
     };
-    const extrasOf = (inside) => {
+    const mastsOf = (inside) => {
       const extras = new M.PisteExtras(
         (x, z) => hf.heightAt(x, z),
         f,
@@ -267,18 +267,17 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
         inside,
         onWay,
       );
-      return extras;
-    };
-    const mastsOf = (inside) => {
-      const extras = extrasOf(inside);
       return placedIn(extras, 1, extras.floodCount);
     };
-    const drawnExtras = extrasOf(inHouse);
-    const masts = placedIn(drawnExtras, 1, drawnExtras.floodCount);
+    const masts = placedIn(pistes, 1, pistes.floodCount);
     const doubled = masts.filter(([x, z], i) => masts.slice(i + 1).some(([a, b]) => Math.hypot(a - x, b - z) < 2.5));
     ok(doubled.length === 0, `no two floodlight masts stand in each other${say(doubled)}`);
-    const indoors = placedIn(drawnExtras, 0, drawnExtras.markerCount).filter(([x, z]) => inHouse(x, z, 0));
-    ok(drawnExtras.markerCount > 1000 && indoors.length === 0, `no slope pole stands in a house (${drawnExtras.markerCount})${say(indoors)}`);
+    const poles = placedIn(pistes, 0, pistes.markerCount);
+    const indoors = poles.filter(([x, z]) => inHouse(x, z, 0));
+    ok(poles.length > 1000 && indoors.length === 0, `no slope pole stands in a house (${poles.length})${say(indoors)}`);
+    const banners = pairs(props.slowBanners);
+    const atBanner = poles.filter(([x, z]) => banners.some(([a, b]) => Math.hypot(a - x, b - z) < 2));
+    ok(banners.length > 10 && atBanner.length === 0, `or beside a slow-zone banner (${banners.length})${say(atBanner)}`);
     const bad = masts.filter(([x, z]) => inHouse(x, z, 1.4));
     const unmoved = mastsOf(() => false);
     const dealt = unmoved.filter(([x, z]) => inHouse(x, z, 0));
@@ -457,7 +456,7 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
 }
 
 {
-  const { f, keepClear } = buildWorld(M, {});
+  const { f, keepClear } = buildWorld(M);
   const world = { keepClear };
   const spots = f.lifts.filter((l) => l.points.length >= 2).map((l) => M.liftEntrySpot(l));
   const inQueue = (sp) => [sp.x + sp.nx * 2, sp.z + sp.nz * 2];

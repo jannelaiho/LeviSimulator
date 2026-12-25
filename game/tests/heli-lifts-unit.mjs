@@ -3,7 +3,6 @@ import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 
 installBrowserStubs();
 const g = await bundleWorld(`
-export { Lifts } from "./src/world/lifts.ts";
 export { liftLines, offLiftLines } from "./src/world/liftLines.ts";
 export { hitsTallSolid, offTallSolids, tallSolids } from "./src/world/tallSolids.ts";
 export { newFlight, stepFlight, ROTOR_R, TALL_M } from "./src/heli/pilot.ts";
@@ -15,8 +14,7 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 const DT = 1 / 60;
-const { world, f, hf, glow, lights } = buildWorld(g);
-const lifts = new g.Lifts(hf, f, glow, lights);
+const { world, lifts } = buildWorld(g);
 const probes = {
   heightAt: (x, z) => world.heightAt(x, z),
   edge: 1e6,

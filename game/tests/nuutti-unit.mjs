@@ -72,6 +72,20 @@ ok(
     .join() === "-1,0,1,2,3",
   "it calls at every cabin once",
 );
+const { hypot } = Math;
+const rounds = [(...d) => hypot(...d), (...d) => Math.sqrt(d.reduce((t, v) => t + v * v, 0)), (...d) => hypot(...d) * (1 + 1e-12 * Math.sin(d[0] * 1e4))].map(
+  (measure) => {
+    Math.hypot = measure;
+    return planned()
+      .stops.map((s) => s.cabin)
+      .join();
+  },
+);
+Math.hypot = hypot;
+ok(
+  rounds.every((r) => r === "-1,0,1,2,3"),
+  `and goes the same way round in browsers that round numbers differently (${rounds.join(" / ")})`,
+);
 const walked = route.legs.reduce((t, l) => t + l.secs, 0);
 ok(
   route.staySecs > 45 && Math.abs(walked + route.staySecs * 4 - EVENING) < 1,
@@ -85,6 +99,7 @@ let longest = 0;
 let inWall = 0;
 let samples = 0;
 const doorsSeen = new Set();
+let doorInWall = 0;
 for (let t = 0; t < EVENING; t += 0.25) {
   M.phaseAt(route, t, phase);
   if (phase.atDoor) doorsSeen.add(route.stops[phase.leg + 1].cabin);
@@ -93,11 +108,14 @@ for (let t = 0; t < EVENING; t += 0.25) {
     if (last[i]) longest = Math.max(longest, Math.hypot(spot.x - last[i][0], spot.z - last[i][1]));
     last[i] = [spot.x, spot.z];
     samples++;
-    if (M.wallsOf(W).pushOut(spot.x, spot.z, 0.3)) inWall++;
+    if (!M.wallsOf(W).pushOut(spot.x, spot.z, 0.3)) continue;
+    inWall++;
+    if (phase.atDoor && !spot.walking) doorInWall++;
   }
 }
 ok(longest < 1.2, `nobody jumps: ${longest.toFixed(2)} m is the most in a quarter of a second`);
 ok(inWall / samples < 0.02, `they keep out of houses (${inWall} of ${samples} spots touch a wall)`);
+ok(doorInWall === 0, `and nobody waits at a door in a neighbour's wall (${doorInWall})`);
 ok(doorsSeen.size === 4, "the evening is long enough for every door");
 M.phaseAt(route, route.legs[0].secs + 5, phase);
 const atDoor = Array.from({ length: M.GOATS }, (_, i) => ({ ...M.goatAt(route, phase, i, {}) }));

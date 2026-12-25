@@ -14,7 +14,7 @@ export function recordPlacements({ MeshBuilder, Object3D }) {
       frames
         .slice(2)
         .map((f) => ({ fn: f.getFunctionName()?.split(".").pop(), file: f.getFileName()?.split("?")[0].split("/").pop() }))
-        .filter(({ fn, file }) => file && !/^(three|chunk|mesh\.ts|staticGroups)/.test(file) && fn !== "buildWorld" && fn !== "loadWorld")
+        .filter(({ fn, file }) => file && !/^(three|chunk|mesh\.ts|staticGroups|village\.ts)/.test(file) && fn !== "buildWorld" && fn !== "loadWorld")
         .map(({ fn, file }) => `${file.replace(/\.ts$/, "")}.${fn ?? "?"}`);
     const names = new Error().stack;
     [Error.prepareStackTrace, Error.stackTraceLimit] = [format, limit];

@@ -1,6 +1,7 @@
-// Builds the real world from public/world in the game's order. Install the browser stubs (helpers/browser.mjs) first.
-// It has no forest: the game plants from a mask drawn on a browser canvas, and one pixel drawn differently can plant
-// other trees. Ground that is clear here can still be full of trees, so look at a picture of it too (the `look` skill).
+// Builds the game's own village from public/world, with the functions the game builds it with (src/world/village.ts):
+// every house, car, sign and pole stands where players see it. Install the browser stubs (helpers/browser.mjs) first.
+// What the game adds afterwards is missing: the trees and what is laid between them, the lift attendants' huts and
+// the snowbanks. Ground that is clear here can still be full of trees, so look at a picture of it too (the `look` skill).
 import { build } from "./build.mjs";
 import { readFileSync } from "node:fs";
 import { noop } from "./browser.mjs";
@@ -8,25 +9,22 @@ import { noop } from "./browser.mjs";
 export const ROOT = new URL("../..", import.meta.url).pathname;
 export const WORLD_DIR = `${ROOT}public/world/`;
 
+const FOREST_FILE = WORLD_DIR + JSON.parse(readFileSync(`${WORLD_DIR}meta.json`, "utf8")).forestMask;
+
 const WORLD_EXPORTS = `
+import { readFileSync } from "node:fs";
+import { decodeGrayPng as decodeForest } from "./src/world/grayPng.ts";
+export const forestMask = await decodeForest(new Uint8Array(readFileSync(${JSON.stringify(FOREST_FILE)})));
 export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
-export { WorldQueries } from "./src/world/queries.ts";
 export { GlowMap } from "./src/world/lights.ts";
-export { Town } from "./src/world/town.ts";
-export { XcTracks, LIFT as XC_LIFT } from "./src/world/xcTracks.ts";
-export { Yards } from "./src/world/yards.ts";
-export { RoadSurface } from "./src/world/roads.ts";
-export { SlopeJumps } from "./src/world/slopeJumps.ts";
-export { SlopeShapes } from "./src/world/slopeShapes.ts";
-export { findMegaJumps } from "./src/world/megaJumps.ts";
+export { buildDetails, buildHouses, buildSlopes, dropStationBuildings, groundQueries } from "./src/world/village.ts";
+export { slopeUnderCover } from "./src/world/stationCover.ts";
 export { Vector3 as WorldVector3 } from "three";
-export { Props } from "./src/world/props.ts";
-export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
+export { collideDyn, setSolidSink } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
 export { placeHuts } from "./src/player/skiHire.ts";
 export { seasonSpots } from "./src/season/mount.ts";
-export { TuikkuSite } from "./src/world/tuikku.ts";
 `;
 
 /** `style` is a file that puts an art style in place, which has to happen before the game's modules load. */
@@ -43,42 +41,28 @@ export const bundleWorld = async (extraExports = "", style = "") => {
   return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 };
 
-/** `forest` is a decoded forest mask for the open-area dressing (M.setOpenYardForest). */
-export const buildWorld = (M, { forest = null } = {}) => {
+export const buildWorld = (M) => {
   const meta = JSON.parse(readFileSync(`${WORLD_DIR}meta.json`, "utf8"));
   const f = JSON.parse(readFileSync(`${WORLD_DIR}features.json`, "utf8"));
+  M.dropStationBuildings(f);
   const hb = readFileSync(WORLD_DIR + meta.heightFile);
   const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
-  if (forest) M.setOpenYardForest(forest, meta.size / 2);
   const terrain = M.buildTerrain(hf, { image: {} }, 2);
-  const q = new M.WorldQueries(f, meta.size / 2);
-  q.groundAt = (x, z) => hf.heightAt(x, z);
-  M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
+  const q = M.groundQueries(hf, f);
   const glow = new M.GlowMap(meta.size / 2, 8);
   const lights = [];
   const info = console.info;
   console.info = noop;
-  const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-  const tuikku = M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
-  const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
-    l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
-  const keepClear = new M.KeepClear();
-  keepClear.doors(town.doors, f.venues);
+  const houses = M.buildHouses(hf, f, q, glow, lights, terrain, M.forestMask);
+  const { town, tuikku, lifts, xcTracks: xc, keepClear } = houses;
   const doorZones = keepClear.count;
-  const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
-  if (tuikku) for (let i = 0, c = tuikku.seatsClear; i + 2 < c.length; i += 3) props.occ.add(c[i], c[i + 1], c[i + 2]);
-  const yards = new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
-  props.finishOpenYards();
-  for (const d of town.settleDoors()) keepClear.door(d);
-  const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
-  const megas = M.findMegaJumps(hf, f, (x, z) => !q.obstacleNear(x, z, 1.5) && !q.isOnRoad(x, z) && !q.isOnPath(x, z));
-  const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r), megas);
-  const shapes = new M.SlopeShapes(hf, f, jumps, (x, z, r) => q.obstacleNear(x, z, r) || q.isOnRoad(x, z) || q.isOnPath(x, z));
-  const heightAt = (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + shapes.bump(x, z) + roads.deck.at(x, z);
+  const { props, yards, roads } = M.buildDetails(hf, f, q, glow, lights, terrain, houses);
+  const { megas, jumps, shapes, pistes } = M.buildSlopes(hf, f, q, glow, lights, lifts, props.slowBanners);
+  const heightAt = (x, z) => Math.max(hf.heightAt(x, z) + jumps.bump(x, z) + shapes.bump(x, z) + roads.deck.at(x, z), lifts.deckAt(x, z));
   const smoothAt = (x, z) => hf.heightAt(x, z) + jumps.bump(x, z, true) + shapes.bump(x, z);
   const normalAt = (x, z, out = new M.WorldVector3()) => {
+    const deck = lifts.deckAt(x, z);
+    if (deck > -Infinity && deck >= hf.heightAt(x, z)) return out.set(0, 1, 0);
     if (!jumps.near(x, z) && !shapes.near(x, z)) return hf.normalAt(x, z, out);
     const e = 0.35;
     return out.set(smoothAt(x - e, z) - smoothAt(x + e, z), 2 * e, smoothAt(x, z - e) - smoothAt(x, z + e)).normalize();
@@ -94,6 +78,15 @@ export const buildWorld = (M, { forest = null } = {}) => {
     isOnRoad: (x, z) => q.isOnRoad(x, z),
     isOnPath: (x, z) => q.isOnPath(x, z),
     roadDeckAt: (x, z) => roads.deck.at(x, z),
+    liftDeckAt: (x, z) => lifts.deckAt(x, z),
+    liftPath: (lift) => lifts.path(lift),
+    stallLift: (id, stopped) => lifts.stall(id, stopped),
+    liftStands: (id) => lifts.stands(id),
+    hurryLift: (id, sec) => lifts.hurry(id, sec),
+    setRiddenChairs: (chairs) => {
+      lifts.riddenChairs = chairs;
+    },
+    slopeUnderCover: (x, y, z, ux, uz, reach, slope) => M.slopeUnderCover(lifts.covers, x, y, z, ux, uz, reach, slope),
     collideBuildings: (p, r, y) => q.collideBuildings(p, r, y),
     climbShapes: (x, z, r, out) => q.climbShapes(x, z, r, out),
     shotBlocked: (x, z, h) => q.shotBlocked(x, z, h),
@@ -131,6 +124,7 @@ export const buildWorld = (M, { forest = null } = {}) => {
     lights,
     town,
     tuikku,
+    lifts,
     xc,
     keepClear,
     doorZones,
@@ -140,6 +134,7 @@ export const buildWorld = (M, { forest = null } = {}) => {
     megas,
     jumps,
     shapes,
+    pistes,
     heightAt,
     world,
     places,

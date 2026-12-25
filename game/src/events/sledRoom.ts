@@ -41,8 +41,10 @@ const ALONG_RPS = 2.5;
 const HALF_WIDE_M = 0.64,
   POST_R_M = 0.1;
 /** A sleigh starts to give way this many seconds before it would touch. */
-const LEAD_S = 0.7;
+const LEAD_S = 1;
 const LEAST_S = 0.25;
+/** Whoever is still ahead is given this much more room, so that nobody aims for a gap that is only just wide enough. */
+const SPARE_ROOM_M = 0.2;
 /** The reindeer steps aside at most this fast. */
 const ASIDE_MPS = 3.5;
 const EASE = 9;
@@ -55,6 +57,8 @@ const CHANGE_M = 0.6;
 /** Others may push a sleigh this far over the edge of the course, and it is not slowed there for that. */
 const SPARE_M = 3;
 const FORGET_MPS = 0.75;
+/** Whoever goes slower than this can be squeezed past, so that nobody waits behind sleighs that have stopped. */
+const PASS_MPS = 2;
 const GLANCING = 0.7;
 const STILL_MPS = 0.3;
 const RIVALS = 3;
@@ -208,11 +212,12 @@ export class SledRoom {
         to = Math.min(to, Math.max(a, b));
         if (from > to) continue;
       } else if (u < back || u > front) continue;
-      const low = Math.min(v + dv * from, v + dv * to) - wide,
-        high = Math.max(v + dv * from, v + dv * to) + wide;
+      const ahead = Math.min(u + du * from, u + du * to) - NOSE_M - wide;
+      const berth = wide + (ahead > 0 ? SPARE_ROOM_M : 0);
+      const low = Math.min(v + dv * from, v + dv * to) - berth,
+        high = Math.max(v + dv * from, v + dv * to) + berth;
       if (aside <= low + 1e-3 || aside >= high - 1e-3) continue;
-      const ahead = Math.min(u + du * from, u + du * to) - NOSE_M - wide,
-        behind = REAR_M - wide - Math.max(u + du * from, u + du * to);
+      const behind = REAR_M - wide - Math.max(u + du * from, u + du * to);
       const room = Math.max(0, closing > 0 ? ahead : behind);
       this.left = clamp(room / Math.max(0.1, Math.abs(closing)), LEAST_S, this.left);
       this.low = found ? Math.min(this.low, low) : low;
@@ -309,8 +314,8 @@ export class SledRoom {
       fz = -Math.cos(r.yaw);
     if ((o.x - r.x) * fx + (o.z - r.z) * fz < SLED_AHEAD_M) return;
     const mine = r.vx * fx + r.vz * fz,
-      theirs = Math.max(0, o.vx * fx + o.vz * fz);
-    if (theirs >= mine) return;
+      theirs = o.vx * fx + o.vz * fz;
+    if (theirs >= mine || theirs < PASS_MPS) return;
     r.vx *= theirs / mine;
     r.vz *= theirs / mine;
   }

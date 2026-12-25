@@ -124,6 +124,13 @@ ok(posts > -0.06, `nobody drives through a post of the banner (${posts.toFixed(2
 const fastest = Math.max(...[...alone, ...four].map((r) => r.fastest));
 ok(fastest < 20, `nobody is thrown (${fastest.toFixed(1)} m/s)`);
 
+const dawdle = (d) => (d.sled.t < 20 ? { ...d.steer(), f: -1 } : null);
+const late = race(3, [{ line: 0, drive: dawdle }]);
+ok(
+  share([late], "rivals") < 0.5 && late.times[0] < 80,
+  `a late player gets past the rivals who have stopped after the finish (${share([late], "rivals").toFixed(2)} %, ${late.times[0].toFixed(1)} s)`,
+);
+
 /** Parks across the course and stays there. */
 const park = (across) => (d) => {
   if (!d.sled.next) return null;

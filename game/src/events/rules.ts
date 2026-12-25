@@ -105,7 +105,7 @@ export const DERBY_GRID = [
   [4, -4],
   [4, 5.7],
   [10, -2],
-  [10, 5.7],
+  [10.2, 5.7],
   [10, 2],
 ] as const;
 /** Where whoever takes one of those places waits while the heat before is run, clear of the rivals' way. */

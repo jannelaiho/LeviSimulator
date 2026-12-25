@@ -530,7 +530,7 @@ function buildForestLayer(
   const nature = new Nature(hf, features, queries, forest, terrain.uniforms);
   const dressing = new ForestDressing(hf, queries, forest, features);
   root.add(dressing.group);
-  const roadside = new Roadside(hf, features, queries, (x, z, r) => forest.treeBaseNear(x, z, r, true));
+  const roadside = new Roadside(hf, features, queries, (x, z, r) => forest.treeBaseNear(x, z, r, true), nature.logNear);
   const wallDrifts = new WallDrifts(hf, features, queries, town.doors, town.snowFeet, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms, place.snow);
   root.add(wallDrifts.group);
   const bankField = scheduleSnowBanks(hf, [props.group, wallDrifts.group]);

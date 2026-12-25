@@ -42,7 +42,7 @@ export class Roadside {
   readonly material = new THREE.MeshLambertMaterial({ vertexColors: true });
   private chunks: { mesh: THREE.Mesh; cx: number; cz: number }[] = [];
 
-  constructor(hf: Heightfield, f: WorldFeatures, q: WorldQueries, nearTree: (x: number, z: number, r: number) => boolean) {
+  constructor(hf: Heightfield, f: WorldFeatures, q: WorldQueries, nearTree: (x: number, z: number, r: number) => boolean, nearLog: typeof nearTree) {
     this.group.name = "roadside";
     const set = new Chunked(CHUNK, hf.half, false, false, true);
     const pole = poleProto();
@@ -84,7 +84,7 @@ export class Roadside {
           const rock = rocks[Math.floor(r() * 3)],
             yaw = r() * 6.28,
             wide = s * (1 + r() * 0.4);
-          if (nearTree(px, pz, wide * TREE_ROOM)) return;
+          if (nearTree(px, pz, wide * TREE_ROOM) || nearLog(px, pz, wide)) return;
           for (let i = 0; i < boulders.length; i += 3) if (Math.hypot(boulders[i] - px, boulders[i + 1] - pz) < boulders[i + 2] + wide) return;
           boulders.push(px, pz, wide);
           set.at(px, pz).add(rock, place(px, hf.heightAt(px, pz), pz, yaw, wide, s, s));

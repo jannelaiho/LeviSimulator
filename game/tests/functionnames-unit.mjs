@@ -20,6 +20,8 @@ export class Crowd {
   }
 }
 export const feature = { id: "sled", start(ctx: unknown) { return () => ctx; } };
+net.listen(QUEST, (id) => id);
+both(() => "first", () => "second");
 handlers.wave = function (x) { return x; };
 `;
 /** The name of the function that begins where `text` stands, `skip` characters into it. */
@@ -43,9 +45,14 @@ is("update(dt", 0, "Crowd > update");
 is("({ x })", 0, "Crowd > update > forEach(...)");
 is("start(ctx", 5, "feature > start");
 is("() => ctx", 0, "feature > start > (unnamed)");
+is("(id) => id", 0, "listen(...)");
+is("QUEST", 0, "listen(...)");
+is('() => "first"', 0, "both(...)");
 is("function (x)", 9, "wave");
 is("handlers", 0, "wave");
 is("const ä", 0, "");
+const pair = "run(function a() {}, function b() {});";
+ok(named(pair, "function a") === "run(...) > a" && named(pair, "function b") === "run(...) > b", "of two functions given to one call each keeps its own name");
 const moved = `import "./other";\n\n${source.replace("const twice", "const more = 3;\n\n  const twice")}`;
 ok(
   ["(v: number) => v * 2", "(v) => twice", "({ x })"].every((text) => named(moved, text) === named(source, text)),

@@ -53,7 +53,8 @@ function scopesOf(file, source) {
     for (const [key, child] of Object.entries(node)) {
       if (!child || typeof child !== "object") continue;
       if (call && key !== "arguments") visit(child, names, null);
-      else if (call) for (const given of child) visit(given, inside, { start: given.start });
+      // a minified build's source map often has no entry at a callback, so its place is found at the argument before it
+      else if (call) child.forEach((given, i) => visit(given, inside, { start: (child[i - 1] ?? given).start }));
       else visit(child, inside, giver);
     }
   };
@@ -72,7 +73,10 @@ export function functionNames(file, source) {
   return (line, column) => {
     const at = lines[line] + column;
     let best = null;
-    for (const scope of scopes) if (scope.start <= at && at < scope.end && !(best?.start > scope.start)) best = scope;
+    for (const scope of scopes) {
+      if (at < scope.start || at >= scope.end) continue;
+      if (!best || scope.start > best.start || (scope.start === best.start && scope.end <= best.end)) best = scope;
+    }
     return best?.name ?? "";
   };
 }

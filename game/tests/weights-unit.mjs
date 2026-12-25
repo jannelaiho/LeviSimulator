@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { canWeigh, explain, heavier, limitFor, loose, measured, over, table, unwatched, whyBroken } from "./helpers/weights.mjs";
+import { canWeigh, explain, growth, heavier, limitFor, loose, measured, over, table, unwatched, whatGrew, whyBroken } from "./helpers/weights.mjs";
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -91,6 +91,21 @@ ok(
 );
 ok(whyBroken({ errors: [], late: "phone: not done after 240 s" }) === "phone: not done after 240 s", "and only the time when there were none");
 ok(whyBroken({ errors: [], late: false }) === "", "a count that broke for another reason keeps its own message");
+const runs = (...each) => each.map((run) => new Map(Object.entries(run)));
+const before = runs({ walk: 10, ski: 5, gone: 9 }, { walk: 12, ski: 5, gone: 9 });
+const after = runs({ walk: 12, ski: 9, fresh: 1 }, { walk: 14, ski: 7, fresh: 2 });
+const more = whatGrew(before, after);
+ok(
+  more.map((g) => `${g.name} ${g.before} ${g.after} ${g.more}`).join() === "ski 5 8 3,walk 11 13 2,fresh 0 1.5 1.5",
+  "functions are compared by name over the mean of the runs, most added first, and one that shrank or went is left out",
+);
+ok(more.map((g) => g.steady).join() === "true,false,true", "a growth is steady only when every run after is above every run before");
+ok(whatGrew(before, after, 1).length === 1 && whatGrew(before, before).length === 0, "only as many as asked for, and none between equal builds");
+const compared = growth("computer, square", before, after, "v1.0.285");
+ok(compared.startsWith("computer, square, KB of new objects a frame: 24 to 26 in v1.0.285, 22 to 23 now\n"), "the totals of both builds come first");
+ok(/\n +5\.0 +8\.0 +\+3\.0 +ski\n +11\.0 +13\.0 +\+2\.0 +\? +walk\n/.test(compared), "then a line for each function, unsure ones marked");
+ok(growth("phone, bar", before, before, "main").endsWith("no function makes more"), "equal builds say so");
+
 const imported = (path) => [...readFileSync(new URL(path, import.meta.url), "utf8").matchAll(/from "(\.\.?\/[^"]*helpers\/[^"]+)"/g)].map((m) => m[1]);
 ok(
   ["packed", "weights", "gpuHeld", "seededTrip", "shaderWatch", "venueStop"].every((name) =>

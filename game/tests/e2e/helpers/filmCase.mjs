@@ -1,5 +1,7 @@
 // The cases of film.mjs and how one is written: `name@key=value&key=value`.
 export const CELL = { width: 220, height: 290 };
+const WIDE_CELL = { width: 440, height: 290 };
+const BEHIND_M = 6;
 
 const DEFAULTS = {
   /** Where the player stands: x,z or x,z,yaw. With several, parted by `;`, the first where nothing hides the person is used. */
@@ -21,7 +23,16 @@ const DEFAULTS = {
   up: "1",
   /** 0 films also when something seems to hide the person. */
   clear: "1",
+  /** x,y,z in the world, as `look.mjs --cam`: the camera stands there and follows nobody. */
+  cam: "",
+  /** x,y,z that a camera at `cam` looks at. */
+  look: "",
+  /** The camera's height of view in degrees; a fixed camera has 45 without it. */
+  fov: "",
 };
+
+/** Say how a camera follows a person, so a fixed one takes none of them. */
+const FOLLOWING = ["who", "angle", "dist", "up", "clear"];
 
 const STREETS = "-1560,-1845,0;-1595,-1705,0;-1460,-1930,0;-1690,-1692,0";
 
@@ -32,6 +43,7 @@ export const CASES = {
   footprints: { at: "-1560,-1845,0;-1500,-1500,0", keys: "0:W", from: "150", every: "10", angle: "20", dist: "9", up: "8" },
   stairs: { at: "-1785,-2291.7,1.56;-1640.9,-2122.3,1.61;-1724.4,-2176.3,1.77", keys: "0:W", from: "30", every: "8", angle: "-90", up: "1.6" },
   deck: { at: "-1362,-1618,3.14", keys: "0:W", from: "0", every: "10", angle: "90", up: "1.6" },
+  road: { cam: "-1549,216,-1848", look: "-1533,207,-1885", every: "12", frames: "6" },
 };
 
 const CODES = { Shift: "ShiftLeft", Space: "Space" };
@@ -51,6 +63,17 @@ function readKeys(text) {
   return script;
 }
 
+function readPoint(key, text) {
+  const numbers = text.split(",").map((n) => (n.trim() ? Number(n) : Number.NaN));
+  if (numbers.length !== 3 || !numbers.every(Number.isFinite)) throw new Error(`${key}=${text} should be x,y,z`);
+  return numbers;
+}
+
+function behindCamera([x, , z], [lx, , lz]) {
+  const yaw = Math.atan2(x - lx, z - lz);
+  return [{ x: x + Math.sin(yaw) * BEHIND_M, z: z + Math.cos(yaw) * BEHIND_M, yaw }];
+}
+
 function readPlaces(text) {
   return text.split(";").map((one) => {
     const numbers = one.split(",").map((n) => (n.trim() ? Number(n) : Number.NaN));
@@ -64,27 +87,43 @@ export function readCase(spec) {
   const cut = spec.indexOf("@");
   const name = cut < 0 ? spec : spec.slice(0, cut);
   if (!Object.hasOwn(CASES, name)) throw new Error(`no case "${name}": ${Object.keys(CASES).join(", ")}`);
-  const ask = { ...DEFAULTS, ...CASES[name] };
-  for (const [key, value] of new URLSearchParams(cut < 0 ? "" : spec.slice(cut + 1).replaceAll("+", "%2B"))) {
+  const given = { ...CASES[name] };
+  const written = [...new URLSearchParams(cut < 0 ? "" : spec.slice(cut + 1).replaceAll("+", "%2B"))];
+  for (const [key, value] of written) {
     if (!Object.hasOwn(DEFAULTS, key)) throw new Error(`no option "${key}": ${Object.keys(DEFAULTS).join(", ")}`);
-    ask[key] = value;
+    given[key] = value;
   }
+  const ask = { ...DEFAULTS, ...given };
   const number = (key, least, most, whole = false) => {
     const n = Number(ask[key]);
     if (!ask[key].trim() || !(n >= least && n <= most) || (whole && !Number.isInteger(n)))
       throw new Error(`${key}=${ask[key]} should be a ${whole ? "whole " : ""}number from ${least} to ${most}`);
     return n;
   };
+  const fixed = ask.cam !== "" || ask.look !== "";
+  if (fixed && !(ask.cam && ask.look)) throw new Error("cam and look go together: cam=x,y,z&look=x,y,z");
+  if (fixed) {
+    const follows = written.map(([key]) => key).filter((key) => FOLLOWING.includes(key));
+    if (ask.who !== "me") follows.push("who=villager");
+    if (follows.length) throw new Error(`a camera at cam follows nobody: leave out ${follows.join(", ")}`);
+  }
   if (!["me", "villager"].includes(ask.who)) throw new Error(`who=${ask.who} should be me or villager`);
   if (!/^\d\d:\d\d$/.test(ask.time)) throw new Error(`time=${ask.time} should be HH:MM`);
   if (ask.who === "villager" && ask.keys) throw new Error("keys move the player: leave them out with who=villager");
+  const cam = fixed ? readPoint("cam", ask.cam) : null;
+  const look = fixed ? readPoint("look", ask.look) : null;
+  if (fixed && cam.every((n, i) => n === look[i])) throw new Error("cam and look are the same place");
   return {
     spec,
     name,
     who: ask.who,
     time: ask.time,
     do: ask.do,
-    places: readPlaces(ask.at),
+    places: fixed && given.at === undefined ? behindCamera(cam, look) : readPlaces(ask.at),
+    cam,
+    look,
+    fov: ask.fov ? number("fov", 1, 120) : fixed ? 45 : 20,
+    cell: fixed ? WIDE_CELL : CELL,
     keys: readKeys(ask.keys),
     from: number("from", 0, 3600, true),
     every: number("every", 1, 600, true),

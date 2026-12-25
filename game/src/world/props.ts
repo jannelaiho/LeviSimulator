@@ -71,6 +71,7 @@ import { SNOWMAN } from "../sim/climbShape";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING, liftStation } from "./spots";
 import { ParkingGroup } from "../render/parking";
+import { dist2 } from "../sim/dist";
 import { FAR_PROPS, type FarTier } from "./farTris";
 import { OFF_MAP, type KnockKind, type TakeableKind } from "./propsTypes";
 export type { KnockKind, TakeableKind } from "./propsTypes";
@@ -3213,8 +3214,7 @@ float bankNoise(vec2 p) {
   update(camera: THREE.Camera): void {
     const p = camera.position;
     for (const c of this.chunks) {
-      const d = Math.hypot(c.cx - p.x, c.cz - p.z);
-      const vis = d < c.range;
+      const vis = dist2(c.cx - p.x, c.cz - p.z) < c.range;
       for (const m of c.meshes) deferredMeshes.show(m, vis);
     }
   }

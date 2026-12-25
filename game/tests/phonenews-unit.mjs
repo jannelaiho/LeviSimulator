@@ -69,5 +69,12 @@ app.render(body);
 app.focus("no such board");
 app.render(body);
 ok(opened.join() === "ski.jump,home,home,home", "a board opened from news goes back to the list, and only opens once");
+scores.sum = { boards: { "ski.jump": { top: { w: ["A", 9] } } } };
+app.focus("ski.jump|a");
+app.render(body);
+ok(scores.view.board === "ski.jump" && scores.period === "a", "news of an all-time result opens the all-time table");
+app.focus("ski.jump");
+app.render(body);
+ok(scores.period === "w", "other news this week's");
 
 process.exit(failed ? 1 : 0);

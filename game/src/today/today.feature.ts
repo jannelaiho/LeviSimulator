@@ -4,6 +4,7 @@ import { descOf, TPL_BY_ID } from "../daily/templates";
 import { streakTag } from "../daily/streak";
 import { driveOf, taxiFee } from "../sim/vehicle";
 import { keyText } from "../ui/keyLayout";
+import { allTimeOf } from "../scores/app";
 import { popCard } from "../ui/popCard";
 import { onTouch } from "../ui/touchTexts";
 import { inAirport } from "../airport/model";
@@ -191,7 +192,7 @@ export default defineFeature("today", {
         const spot = spots.get(b.dataset.id ?? "");
         if (a === "close") return hide();
         if (a === "run") return (hide(), ctx.maybe("dayrun")?.showResult());
-        if (a === "board") return (hide(), ctx.get("phone").openAt("scores", b.dataset.id));
+        if (a === "board") return (hide(), ctx.get("phone").openAt("scores", allTimeOf(b.dataset.id ?? "")));
         if (!spot) return;
         hide();
         if (rival?.piste && rival.run && b.dataset.id === rival.key) void ctx.maybe("ghost")?.race(rival.piste, rival.run).then(raced);

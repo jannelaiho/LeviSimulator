@@ -2,6 +2,7 @@ import { inAirport } from "../airport/model";
 import { defineFeature } from "../features/context";
 import { fmtTime } from "../ghost/model";
 import { notify } from "../ui/notif";
+import { allTimeOf } from "./app";
 import { type Beaten, findBeaten, markTold } from "./beaten";
 import { better, fmtScore, type BeatenReply } from "./proto";
 
@@ -52,6 +53,10 @@ export default defineFeature("beaten", {
     let answered = false;
 
     const courseOf = (piste?: string) => ghost.courses.find((c) => c.id === piste);
+    const nameOf = (piste?: string): string => {
+      const name = courseOf(piste)?.name ?? "";
+      return /^\d/.test(name) ? `Piste ${name}` : name;
+    };
 
     const retaken = (b: Beaten): boolean => {
       if (b.def) {
@@ -64,7 +69,7 @@ export default defineFeature("beaten", {
 
     const line = (b: Beaten): BeatenLine => ({
       nick: b.nick,
-      title: b.def ? b.def.title : (courseOf(b.piste)?.name ?? ""),
+      title: b.def ? b.def.title : nameOf(b.piste),
       value: b.def ? fmtScore(b.def, b.value) : fmtTime(b.value),
       mine: b.def ? fmtScore(b.def, b.mine) : fmtTime(b.mine),
     });
@@ -113,7 +118,8 @@ export default defineFeature("beaten", {
       const [first] = open;
       const { nick, title } = line(first);
       const text = `${nick} beat you on ${title}${open.length > 1 ? `, and ${open.length - 1} more` : ""}`;
-      if (!notify({ app: "scores", key: "scores.away", text, item: open.length === 1 ? first.def?.id : undefined })) ctx.toast(`${text}.`, "info");
+      if (!notify({ app: "scores", key: "scores.away", text, item: open.length === 1 && first.def ? allTimeOf(first.def.id) : undefined }))
+        ctx.toast(`${text}.`, "info");
     };
 
     scores.holdBack = () => scores.uploads && !answered && tries < 2 && playedS < HOLD_S;

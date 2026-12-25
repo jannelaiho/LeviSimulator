@@ -3,9 +3,12 @@ import { dayOf, fmtLeft, msToReset } from "../daily/clock";
 import { descOf, TPL_BY_ID } from "../daily/templates";
 import { streakTag } from "../daily/streak";
 import { driveOf, taxiFee } from "../sim/vehicle";
+import { keyText } from "../ui/keyLayout";
+import { allTimeOf } from "../scores/app";
 import { popCard } from "../ui/popCard";
+import { onTouch } from "../ui/touchTexts";
 import { inAirport } from "../airport/model";
-import { nextHappening, renderToday, type Spot, type TodayModel } from "./model";
+import { nextHappening, renderToday, type Spot, type TodayBeaten, type TodayModel } from "./model";
 import { escapeHtml } from "../ui/escapeHtml.ts";
 
 declare module "../features/context" {
@@ -39,7 +42,7 @@ const CSS = `
 `;
 
 export default defineFeature("today", {
-  after: ["guide", "quests", "events"],
+  after: ["guide", "quests", "events", "phone"],
   mount(ctx) {
     const guide = ctx.get("guide");
     const quests = ctx.get("quests");
@@ -96,6 +99,22 @@ export default defineFeature("today", {
         quest: q,
         run: ctx.maybe("dayrun")?.today() ?? null,
         evening: st?.all ? guide.tonight() : null,
+        beaten: beaten(),
+      };
+    }
+
+    function beaten(): TodayBeaten | null {
+      const news = ctx.maybe("beaten");
+      const list = news?.list() ?? [];
+      if (!news || !list.length) return null;
+      const [b] = list;
+      const top = ctx.maybe("ghost")?.courses.find((c) => c.id === b.piste)?.pts[0];
+      return {
+        id: b.key,
+        ...news.line(b),
+        spot: top ? { x: top[0], z: top[1] } : null,
+        how: b.def ? keyText(onTouch(b.def.how ?? "")) : "Their ghost races you from the top.",
+        more: news.onPhone() ? list.length - 1 : 0,
       };
     }
 
@@ -135,6 +154,10 @@ export default defineFeature("today", {
       } catch {}
     };
 
+    const raced = (ok: boolean): void => {
+      if (!ok) ctx.toast("Their ghost did not come. Pick one under Piste ghosts on the phone.", "bad");
+    };
+
     let arrived = false;
     let waiting: { auto: boolean } | null = null;
 
@@ -153,6 +176,9 @@ export default defineFeature("today", {
         });
       if (m.quest) spots.set(m.quest.id, { s: m.quest, name: m.quest.name, icon: "!" });
       if (m.evening) spots.set(m.evening.id, { s: m.evening, name: m.evening.name, icon: m.evening.icon });
+      if (m.beaten?.spot) spots.set(m.beaten.id, { s: m.beaten.spot, name: m.beaten.title, icon: "🏁" });
+      if (m.beaten) ctx.maybe("beaten")?.told();
+      const rival = ctx.maybe("beaten")?.list()[0];
       if (m.run) spots.set(m.run.id, { s: m.run, name: m.run.title, icon: "🏁" });
       card.innerHTML = renderToday(m, {
         fare,
@@ -166,8 +192,10 @@ export default defineFeature("today", {
         const spot = spots.get(b.dataset.id ?? "");
         if (a === "close") return hide();
         if (a === "run") return (hide(), ctx.maybe("dayrun")?.showResult());
+        if (a === "board") return (hide(), ctx.get("phone").openAt("scores", allTimeOf(b.dataset.id ?? "")));
         if (!spot) return;
         hide();
+        if (rival?.piste && rival.run && b.dataset.id === rival.key) void ctx.maybe("ghost")?.race(rival.piste, rival.run).then(raced);
         if (a === "map") {
           if (guide.isMarked(b.dataset.id!)) guide.clearWaypoint();
           else guide.setWaypoint({ id: b.dataset.id!, name: spot.name, icon: spot.icon }, spot.s);

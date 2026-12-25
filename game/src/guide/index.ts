@@ -50,6 +50,7 @@ export interface GuideOptions {
   hut: () => Pos | null;
   dayRun: () => GuideRun | null;
   coldPost: () => Pos | null;
+  newsStand: () => Pos | null;
   coldNight: () => boolean;
   downhillM: () => number;
   crawlBest: () => number;
@@ -156,6 +157,7 @@ export class Guide {
       hut: o.hut,
       dayRun: o.dayRun,
       coldPost: o.coldPost,
+      newsStand: o.newsStand,
       coldNight: o.coldNight,
       downhillM: o.downhillM,
       crawlBest: o.crawlBest,

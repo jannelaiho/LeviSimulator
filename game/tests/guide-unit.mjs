@@ -73,12 +73,13 @@ ok(
   "every row is in a group",
 );
 
-for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery", "cabin", "hut", "crawl", "shift"]) {
+for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery", "cabin", "hut", "crawl", "shift", "press"]) {
   const e = row(id);
   ok(!!e, `${id} is in the guide`);
   if (!e) continue;
   if (e.done) ok(e.done(ctx()) === false, "  and is not done by a new player");
 }
+ok(row("press").done({ ...ctx(), s: { ...ctx().s, press: { roll: [], sold: {}, sales: 1 } } }), "selling a picture to the paper counts as done");
 const onPage = (e) => [e.pitch, e.where, e.when, e.price, e.how].filter(Boolean);
 const keyed = g.ENTRIES.map((e) => g.touchText(e.how ?? "")).filter(g.namesKey);
 ok(!keyed.length, `no row names a keyboard key on a touch screen${keyed.length ? `: ${keyed}` : ""}`);
@@ -133,8 +134,8 @@ ok(g.tipBeats(work, far) && !g.tipBeats(far, work) && g.tipBeats({ ...work, d: 9
 ok(
   g.ENTRIES.filter((e) => e.job)
     .map((e) => e.id)
-    .join() === "lesson,shift",
-  "the two jobs nobody finds are the ones pushed",
+    .join() === "lesson,press,shift",
+  "the three jobs nobody finds are the ones pushed",
 );
 {
   const at = (hour, bars = [], over = {}) => {

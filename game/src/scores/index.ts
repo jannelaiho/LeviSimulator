@@ -58,6 +58,10 @@ export class Scores {
     nick: () => this.o.net.id.nick,
     uploads: this.uploads,
   };
+  /** the player has done better on a board or piste, and the server has taken it */
+  onPlaced: (key: string, char: string) => void = () => {};
+  /** what was beaten while the player was away, until the phone has shown it */
+  awayNews: () => { board?: string; text: string }[] = () => [];
   readonly log: string[] = [];
   lastReply: SubmitReply | null = null;
   lastError = "";
@@ -86,6 +90,13 @@ export class Scores {
 
   report(board: string, value: number, detail?: string): void {
     reportScore(board, value, detail);
+  }
+
+  /** Who is ahead there has to be looked at anew. */
+  placed(key: string, char: string): void {
+    delete this.store.of(char).ahead[key];
+    this.store.touch(char);
+    this.onPlaced(key, char);
   }
 
   private mine(): CharScores | null {
@@ -198,6 +209,7 @@ export class Scores {
       const seen = (c.seen[def.id] ??= {});
       const was = seen.a;
       if (res.r?.a) seen.a = res.r.a;
+      if (res.up?.includes("a")) this.placed(def.id, ch.id);
       if (res.r?.w && day.w === today.w) (seen.w = res.r.w), (seen.wk = day.w);
       // news worth telling: a #1 (the widest period; today's only if it was taken from somebody), or a better top-10 all-time rank
       const p = (["a", "w", "d"] as Period[]).find((x) => res.took && x in res.took && day[x] === today[x] && (x !== "d" || res.took[x]));
@@ -265,12 +277,13 @@ export class Scores {
     if (!ch) return [];
     const c = this.store.of(ch.id);
     const wk = periodsAt(this.now()).w;
+    const away = this.awayNews();
     const out: string[] = [];
     for (const def of BOARDS) {
       const b = s.boards[def.id];
       if (!b) continue;
       const seen = (c.seen[def.id] ??= {});
-      let told = false;
+      let told = away.some((n) => n.board === def.id);
       for (const p of ["a", "w"] as const) {
         const was = p === "a" ? seen.a : seen.wk === wk ? seen.w : undefined;
         const now = b.me[p]?.[0];
@@ -289,7 +302,7 @@ export class Scores {
       }
     }
     this.store.touch(ch.id);
-    return out.slice(0, 4);
+    return [...away.map((n) => n.text), ...out.slice(0, 4)];
   }
 
   private onPush(m: unknown[]): void {

@@ -65,6 +65,7 @@ export interface GuideCtx {
   hut: () => Pos | null;
   dayRun: () => GuideRun | null;
   coldPost: () => Pos | null;
+  newsStand: () => Pos | null;
   coldNight: () => boolean;
   downhillM: () => number;
   crawlBest: () => number;
@@ -592,6 +593,19 @@ export const ENTRIES: GuideEntry[] = [
       return n ? `The locals say nobody manages a drink in ${n} places in one night. The nearest is ${d}.` : null;
     },
     evening: crawlAim,
+  },
+  {
+    id: "press",
+    job: true,
+    group: "village",
+    icon: "📰",
+    name: "Pictures for the paper",
+    pitch: "Sirkan Sanomat has a front page and no photographer.",
+    price: "Up to €180 a picture",
+    how: "Photograph animals, falls, fights and events with the phone · E at the newspaper case",
+    at: (c) => c.newsStand(),
+    done: (c) => !!c.s.press?.sales,
+    tip: (_c, d) => `The paper buys pictures. Today's wish is in its case, ${d}.`,
   },
   {
     id: "shift",

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { installBrowserStubs } from "./helpers/browser.mjs";
+import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { build } from "./helpers/build.mjs";
 import { mountFeature } from "./helpers/featureCtx.mjs";
 
@@ -163,7 +163,7 @@ const player = (world, px, pz, clock) => {
     let t = T0 + run * 1777;
     const join = () => {
       const p = player(world, px, pz, () => t);
-      if (!queues) p.traffic.gapAhead = () => 40;
+      if (!queues) Object.assign(p.traffic, { gapAhead: () => 40, lookAcross: noop });
       return p;
     };
     const watching = join();

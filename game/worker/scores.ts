@@ -20,6 +20,7 @@ import {
 } from "../src/ghost/proto";
 import { BOARDS, boardOf, type BoardDef } from "../src/scores/boards";
 import {
+  BEATEN_BY,
   cleanDetail,
   cleanNick,
   lateBy,
@@ -34,6 +35,8 @@ import {
   SCORES_REFILL_MS,
   SCORES_TOP,
   validScore,
+  type BeatenOf,
+  type BeatenReply,
   type BoardReply,
   type Period,
   type PeriodInfo,
@@ -159,6 +162,7 @@ export class Scores extends DurableObject<Env> {
       const who = keyOk && SCORE_CHAR_RE.test(char) ? await hashWho(key, char) : "";
       if (path === "/board") return this.board(url.searchParams.get("b"), url.searchParams.get("p"), who, now);
       if (path === "/summary") return this.summary(who, now);
+      if (path === "/beaten") return await this.beaten(who);
       if (path === "/ghost/index") return this.ghostIndex();
       if (path === "/ghost") return await this.ghostList(url.searchParams.get("p"), who);
       if (path === "/ghost/run") return await this.ghostRun(url.searchParams.get("p"), url.searchParams.get("id"));
@@ -372,6 +376,31 @@ export class Scores extends DurableObject<Env> {
       }
     }
     return json({ left: { d: P.dLeft, w: P.wLeft }, boards } satisfies SummaryReply);
+  }
+
+  private async beaten(who: string): Promise<Response> {
+    const out: BeatenReply = { boards: {}, pistes: {} };
+    if (!who) return json(out);
+    const newer = (b: Row, ts: number): 0 | 1 => (Number(b.ts) > ts ? 1 : 0);
+    for (const m of this.exec(`SELECT board, rv, value, ts FROM scores WHERE who = ? AND period = 'a'`, who)) {
+      const [board, rv, ts] = [String(m.board), Number(m.rv), Number(m.ts)];
+      const by = this.exec(
+        `SELECT nick, value, ts FROM scores WHERE board = ? AND period = 'a' AND rv < ? ORDER BY rv DESC, ts DESC LIMIT ?`,
+        board,
+        rv,
+        BEATEN_BY,
+      );
+      out.boards[board] = { r: this.rank(board, "a", rv, ts), v: Number(m.value), by: by.map((b) => [String(b.nick), Number(b.value), newer(b as Row, ts)]) };
+    }
+    for (const m of this.exec(`SELECT piste, time, ts FROM ghosts WHERE who = ?`, who)) {
+      const [piste, time, ts] = [String(m.piste), Number(m.time), Number(m.ts)];
+      const ahead = this.exec(`SELECT who, nick, time, ts FROM ghosts WHERE piste = ? AND time < ? ORDER BY time DESC, ts DESC`, piste, time);
+      const by = ahead.map(
+        async (b): Promise<BeatenOf["by"][number]> => [String(b.nick), Number(b.time), newer(b as Row, ts), await runId(String(b.who), piste)],
+      );
+      out.pistes[piste] = { r: 1 + ahead.length, v: time, by: await Promise.all(by) };
+    }
+    return json(out);
   }
 
   private async ghostPut(req: Request, key: string, char: string, now: number): Promise<Response> {

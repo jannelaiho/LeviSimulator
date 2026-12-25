@@ -9,7 +9,7 @@ import { newBeastPose } from "../npc/beast/pose";
 import { bendyPoles, type InstancePart } from "../world/bendyPoles";
 import { setThinSolids } from "../world/thinSolids";
 import { artMaterial } from "../art/hooks";
-import { bannerGeo, bannerTexture, type BannerUse } from "./banner";
+import { bannerGeo, bannerHalf, bannerTexture, type BannerUse } from "./banner";
 
 export function protoGeo(parts: Part[]): THREE.BufferGeometry {
   const p = new Proto(parts);
@@ -345,7 +345,10 @@ export class EventProps {
     this.kickers = new InstBatch(kicker(), snow, 1, "ev-kicker");
     this.stalls.solid = [0, 0, 1.3, 0.45, -1.25, 0.4, 0.06, 0, 1.25, 0.4, 0.06, 0];
     this.huts.solid = [0, 0, 1.5, 1.2, 0, -1.4, 1.55, 0.25];
-    for (const b of Object.values(this.banners)) b.solid = [-3, 0, 0.07, 0, 3, 0, 0.07, 0];
+    for (const use of Object.keys(this.banners) as BannerUse[]) {
+      const half = bannerHalf(use);
+      this.banners[use].solid = [-half, 0, 0.07, 0, half, 0, 0.07, 0];
+    }
     this.blocks.solid = [0, 0, 0.5, 0.5];
     this.stalls.solidH = [1.0, 0, 0];
     this.huts.solidH = [2.6, 1.0];

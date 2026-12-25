@@ -81,4 +81,13 @@ frame(null);
 frame(10);
 ok(leans(props.poles, 0) === 0 && leans(props.poles, 1) === 0, "a new event's gates stand upright");
 
+const outer = (mesh) => {
+  const p = mesh.geometry.getAttribute("position");
+  return Math.max(...Array.from({ length: p.count }, (_, i) => Math.abs(p.getX(i))));
+};
+for (const [use, { mesh, solid }] of Object.entries(props.banners)) {
+  const drawn = outer(mesh);
+  ok(Math.abs(drawn - solid[4]) < 0.07 && solid[0] === -solid[4], `the ${use} banner is solid where its posts are drawn (${drawn.toFixed(2)} m)`);
+}
+
 process.exit(bad ? 1 : 0);

@@ -49,7 +49,7 @@ import {
   STAR_HERE,
   torchS,
 } from "./rules";
-import { rivalPlace, rivalWay } from "./derbyRun";
+import { RIVAL_DEER_M, rivalPlace, rivalWay } from "./derbyRun";
 import {
   auroraForecast,
   isDestination,
@@ -1853,7 +1853,7 @@ export class EventSystem {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
     this.props.sleighs.add(x, y, z, yaw);
-    this.props.reindeer(x + fx * 3.0, y, z + fz * 3.0, yaw, i);
+    this.props.reindeer(x + fx * RIVAL_DEER_M, y, z + fz * RIVAL_DEER_M, yaw, i);
     const drv = this.actors.get(key, "local", "local", (l) => (l.hat = C(["#e0302a", "#2a62e0", "#29a84a"][i % 3])));
     this.actors.set(drv, x - fx * 0.3, y + 0.45, z - fz * 0.3, yaw, "sit");
   }

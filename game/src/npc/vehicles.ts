@@ -354,6 +354,8 @@ const HERD_TURN_M = 3;
 /** Slowing for the herd starts early enough for this, in m/s²; a car can brake at 6. */
 const HERD_BRAKE = 4.5;
 const HERD_LAND_M = 40;
+/** Who waits at a gate never counts as standing for the village bus, which would swing round it. */
+const GATE_STOP_S = 10;
 const WARNED_M = 70;
 const WARNED_V = 6;
 
@@ -1171,7 +1173,7 @@ export class Vehicles {
     v.braking = easing || want < v.v - 0.4 || (v.v < 0.3 && want < 0.3);
     v.v += clamp(want - v.v, -acc * dt, acc * dt);
     if (v.v < 0.3 && free < 10) {
-      v.stopT += dt;
+      v.stopT = this.gates.length ? Math.min(v.stopT + dt, GATE_STOP_S) : v.stopT + dt;
       if (v.stopT > 6 && v.honkT <= 0 && this.onHonk && d < 60) {
         v.honkT = 12;
         this.onHonk(

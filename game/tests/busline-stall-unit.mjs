@@ -43,7 +43,7 @@ const f = JSON.parse(fs.readFileSync(root + "public/world/features.json", "utf8"
 const world = { features: f, heightAt: () => 0, isOnRoad: () => true };
 const bodies = [];
 const npcs = {
-  traffic: { props: [], solids: [], herd: [], gates: [], fixed: [], carFoot: () => null, kindFootprint: () => [1.28, 6.5, 6.1] },
+  traffic: { props: [], solids: [], herd: [], fixed: [], carFoot: () => null, kindFootprint: () => [1.28, 6.5, 6.1] },
   bodies,
   bodiesNear: bodiesNear(bodies),
   bubbles: { say() {} },

@@ -13,6 +13,7 @@ export { HerdWalk, herdAt } from "./src/events/herd.ts";
 export { HERD_SIZE } from "./src/events/schedule.ts";
 export { Path } from "./src/events/path.ts";
 export { TourBus } from "./src/events/bus.ts";
+export { CAR_STANDS_S } from "./src/bus/line.ts";
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -161,6 +162,8 @@ const scene = () => {
   for (let t = 0; t < 20; t += DT) S.step(false);
   ok(v.v < 0.1 && v.z > -260, "a gate in its lane stops the car");
   ok(other.z > -200, "but not the one in the other lane");
+  for (let t = 0; t < 30; t += DT) S.step(false);
+  ok(v.stopT > 6 && v.stopT < M.CAR_STANDS_S, "however long it waits, the village bus does not take it for a parked one");
   S.traffic.gates.length = 0;
   for (let t = 0; t < 8; t += DT) S.step(false);
   ok(v.v > 9, "and once it opens the car drives on");

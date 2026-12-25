@@ -1124,6 +1124,11 @@ export class Props {
         this.takeable(kind, obs);
       },
       takeRack: () => this.takeRack(),
+      widenRack: () => {
+        if (this.leaveOut) return;
+        const box = this.q.obstacleCount - 1;
+        this.afterDressing.push(() => this.q.growBox(box, RACK_HALF_M, 0));
+      },
       fire: (x, z, seed) => this.fire(x, z, "basket", seed, false),
       lights: (a, b, warm) => this.xmasString(a, b, 0.38, warm ? WARM : MULTI, 0.22, dressing),
       count: (name, n) => this.count(name, n),
@@ -2581,7 +2586,7 @@ export class Props {
   /** The car just parked gets its own length once everything is numbered: what is dealt out later keeps clear of the common length. */
   private fitCar(halfLength: number): void {
     const box = this.q.obstacleCount - 1;
-    this.afterDressing.push(() => this.q.lengthenBox(box, halfLength));
+    this.afterDressing.push(() => this.q.growBox(box, 0, halfLength));
   }
 
   private parkCar(car: ParkedCar, bay: Bay, id: number, cable: boolean): void {

@@ -1,4 +1,4 @@
-import { flickering, insideEachOther, piecesPlaced, throughHouses } from "./helpers/placedOverlaps.mjs";
+import { flickering, insideEachOther, piecesPlaced, rowsInsideThemselves, throughHouses } from "./helpers/placedOverlaps.mjs";
 
 let bad = 0;
 const ok = (c, m) => {
@@ -27,6 +27,25 @@ const post = box(0.14, 3, 0.14),
   ok(inside([post, snow], [at(0, 100, 0, 100, "a.post"), at(1, 100, 0, 100, "b.heap")]).length === 0, "a post in a heap of snow is as it should be");
   const near = [at(0, 100, 0, 100, "a.post"), { ...at(1, 100, 0, 100, "a.post"), order: order - 999 }];
   ok(inside([post, crate], near).length === 0, "parts of one thing may touch");
+}
+{
+  const joined = (...parts) => ({
+    pos: parts.flatMap(([m, x, y, z]) => m.pos.map((v, i) => v + [x, y, z][i % 3])),
+    idx: parts.flatMap(([m], n) => m.idx.map((i) => i + n * 8)),
+    col: [60, 40, 20],
+  });
+  const rack = (ski) =>
+    joined([box(0.08, 1.4, 0.08), -1.55, 0, 0], [box(0.08, 1.4, 0.08), 1.55, 0, 0], [box(3.2, 0.07, 0.09), 0, 1.3, 0], [box(0.07, 1.7, 0.025), ski, 0, 0.2]);
+  const models = [rack(-1), rack(0.4), post];
+  const row = (gap, shape = 1) => {
+    const placed = [at(0, 100, 0, 100, "a.racks"), { ...at(shape, 100 + gap, 0, 100, "a.racks"), order: order - 999 }];
+    return rowsInsideThemselves(piecesPlaced({ models, placed, own: [] }));
+  };
+  const close = row(1.8);
+  ok(close.length === 1 && close[0].kind.startsWith("row of a.racks") && close[0].depth > 0.2, "two ski racks of one row that stand 1.8 m apart are found");
+  ok(row(1.8, 0).length === 1, "so are two with the same skis");
+  ok(row(3.3).length === 0, "3.3 m apart, end to end, they are not");
+  ok(row(1.55, 2).length === 0, "a rack and its own post are parts of one thing");
 }
 {
   const outline = [

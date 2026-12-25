@@ -37,6 +37,8 @@ export interface YardKit {
   kEnd(kind: KnockKind, r: number, yaw?: number, hw?: number): void;
   takeable(kind: TakeableKind, obstacle: boolean): void;
   takeRack(): void;
+  /** Makes the box put up last as wide as a ski rack, once everything is numbered. */
+  widenRack(): void;
   heaterPost(x: number, z: number, yaw: number): void;
   fire(x: number, z: number, seed: number): void;
   lights(a: THREE.Vector3, b: THREE.Vector3, warm: boolean): void;

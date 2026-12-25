@@ -1535,10 +1535,11 @@ class Dresser {
               k.put(P.skiRack[Math.floor(r() * P.skiRack.length)], px, pz, yaw);
               k.takeRack();
               this.box(px, pz, 0.85, 0.35, yaw, 1.25);
-              k.kEnd("rack", 0.4, yaw, 0.8);
+              k.widenRack();
+              k.kEnd("rack", 0.4, yaw, 1.5);
               kind = "wallRack";
             } else if (u < 0.72 && okRow(1.5, 0.6, 0.3)) {
-              for (const lx of [-0.9, 0.9]) {
+              for (const lx of [-0.9, 1.26]) {
                 const [px, pz] = at(lx, 0.6);
                 k.put(P.kickSled, px, pz, Math.atan2(ux, uz) + (r() - 0.5) * 0.1);
                 k.takeable("kicksled", false);

@@ -9,6 +9,7 @@ const AXES = [
   [0, 0, 1],
 ];
 const K = [0, 1, 2];
+const BOX_FACES = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3];
 const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 function* cellsOver(lo, hi, size = CELL) {
@@ -242,6 +243,40 @@ export function insideEachOther(pieces, least = 0.1) {
     }
   }
   return [...found.values()].flatMap((m) => [...m.values()]);
+}
+
+const sizeOf = (m) => (m.size ??= K.map((k) => m.hi[k] - m.lo[k]));
+/** The same model, or one made like it: the ski racks in a row differ only in their skis. */
+const alike = (a, b) => a === b || K.every((k) => Math.abs(sizeOf(a)[k] - sizeOf(b)[k]) < 0.1 * Math.max(sizeOf(a)[k], sizeOf(b)[k]) + 0.02);
+
+/** A row of equal things made in one go, which `insideEachOther` takes for parts of one thing. Touching is enough: their parts are often thin. */
+export function rowsInsideThemselves(pieces, least = 0.1, touch = 0.02) {
+  const whole = new Map(),
+    grid = new Map(),
+    found = [];
+  for (const p of pieces) if (!p.shape.snow && !p.thing.kind.includes(TREES)) push(whole, p.thing, p);
+  for (const [thing, parts] of whole) {
+    const shape = { ...boxOf(parts.flatMap((p) => [...p.shape.lo, ...p.shape.hi])), idx: BOX_FACES };
+    shape.pos = Array.from({ length: 8 }, (_, c) => K.map((k) => (c & (1 << k) ? shape.hi[k] : shape.lo[k]))).flat();
+    const box = new Piece(thing, shape);
+    const seen = new Set();
+    for (const c of cellsOver(box.lo, box.hi)) {
+      for (const o of grid.get(c) ?? []) {
+        if (seen.has(o)) continue;
+        seen.add(o);
+        if (!alike(shape, o.shape) || !madeTogether(thing, o.thing)) continue;
+        const depth = depthOf(box, o, least);
+        if (!depth || !parts.some((p) => whole.get(o.thing).some((q) => depthOf(p, q, touch)))) continue;
+        const at = middle(
+          K.map((k) => Math.max(box.lo[k], o.lo[k])),
+          K.map((k) => Math.min(box.hi[k], o.hi[k])),
+        );
+        found.push({ kind: `row of ${[...new Set([thing.kind, o.thing.kind])].sort().join("  ><  ")}`, depth, at });
+      }
+      push(grid, c, box);
+    }
+  }
+  return found;
 }
 
 function pointIn(x, z, pts) {

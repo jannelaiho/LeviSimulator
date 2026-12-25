@@ -529,6 +529,7 @@ function core(k: YardKit, x: LooksExtra): void {
         k.put(k.P.skiRack[h % k.P.skiRack.length], px, pz, yaw);
         k.takeRack();
         k.q.addBox(px, pz, 0.9, 0.25, yaw, 1.1);
+        k.widenRack();
       });
     // The hotel door is where every player spawns; a table there only blocks the way out.
     if (h % 4 === 1 && !venueHasTag(d.venue.id, "playerHotel"))

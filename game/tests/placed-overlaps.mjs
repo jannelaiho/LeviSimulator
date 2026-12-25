@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { GPU_ARGS } from "./e2e/lib.mjs";
-import { flickering, insideEachOther, piecesPlaced, throughHouses } from "./helpers/placedOverlaps.mjs";
+import { flickering, insideEachOther, piecesPlaced, rowsInsideThemselves, throughHouses } from "./helpers/placedOverlaps.mjs";
 import { WORLD_DIR } from "./helpers/world.mjs";
 
 const args = process.argv.slice(2);
@@ -28,6 +28,11 @@ const MEANT = [
   ["nature.placeFellRocks  ><  nature.placeTreeline", "scrub against a rock"],
   ['"ground-plants"  ><  yards.dressEdge', "grass beside a bush or a rock"],
   ["under a roof: yards.dressEdge", "lights under the eave"],
+  ["row of nature.placeFellRocks", "boulders against each other"],
+  ["row of nature.placeCairn", "the stones of a cairn"],
+  ["row of dress.sledgePile", "toboggans stacked in each other"],
+  ["row of yards.dressEdge", "bushes"],
+  ['row of "ev-sleigh"', "derby sleds that drive past each other"],
 ];
 
 async function readVillage() {
@@ -93,5 +98,6 @@ const { buildings } = JSON.parse(readFileSync(`${WORLD_DIR}features.json`, "utf8
 const pieces = piecesPlaced(village);
 console.log(`${style}: ${village.placed.length + village.own.length} things, ${pieces.length} pieces`);
 print("Inside each other", insideEachOther(pieces), "m");
+print("Equal things in a row, inside each other", rowsInsideThemselves(pieces), "m");
 print("Through a wall or roof", throughHouses(pieces, village, buildings), "m");
 print("Flickering", flickering(village), "square m");

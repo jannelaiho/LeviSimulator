@@ -57,9 +57,6 @@ export interface PadGame {
 
 const HOLD_TALK = "talk";
 
-/** A quick flick from side to side rests in the middle for a frame: a trick in the air starts only once the stick was let go. */
-const throughCentre = (was: number, now: number): number => (was * now < 0 ? 0 : now);
-
 /** Turns a controller into what the game already takes: the touch stick, the mouse's movement and key presses. */
 export class Pad {
   private readonly was = new Uint8Array(BUTTONS);
@@ -67,8 +64,8 @@ export class Pad {
   private readonly held: (string | null)[] = new Array(BUTTONS).fill(null);
   private readonly move = { x: 0, y: 0 };
   private readonly look = { x: 0, y: 0 };
-  private pushedX = 0;
-  private pushedY = 0;
+  private readonly pushedTo = [0, 0];
+  private readonly crossedAt = [-1, -1];
   private readonly stick = { x: 0, y: 0, run: false };
   private readonly steps = new Repeater();
   private readonly stickKeys: (string | null)[] = [null, null];
@@ -191,15 +188,21 @@ export class Pad {
     this.steer(0, keys && Math.abs(move.x) > STICK_KEY ? (keys[move.x > 0 ? BTN.right : BTN.left] ?? null) : null);
     this.steer(1, keys && Math.abs(move.y) > STICK_KEY ? (keys[move.y > 0 ? BTN.down : BTN.up] ?? null) : null);
     if (!pushed) this.running &&= !!this.was[BTN.l3];
-    stick.x = throughCentre(this.pushedX, move.x);
-    stick.y = mode === "drive" ? gas - brake : -throughCentre(this.pushedY, move.y);
-    this.pushedX = move.x;
-    this.pushedY = move.y;
+    stick.x = this.throughCentre(0, move.x);
+    stick.y = mode === "drive" ? gas - brake : -this.throughCentre(1, move.y);
     stick.run = this.running || (mode === "mount" && gas > PRESSED);
     if (mode === "mount" && stick.run && !stick.y) stick.y = 1;
     const active = movesBody(mode) && (stick.x !== 0 || stick.y !== 0 || stick.run);
     if (active) g.controls.stick = stick;
     else if (g.controls.stick === stick) g.controls.stick = null;
+  }
+
+  /** A quick flick from side to side rests in the middle until the game has read it: a trick in the air starts only once the stick was let go. */
+  private throughCentre(axis: 0 | 1, now: number): number {
+    const { sampled } = this.g.controls;
+    if (this.pushedTo[axis] * now < 0) this.crossedAt[axis] = sampled;
+    this.pushedTo[axis] = now;
+    return this.crossedAt[axis] === sampled ? 0 : now;
   }
 
   private steer(axis: 0 | 1, code: string | null): void {

@@ -135,7 +135,7 @@ const phrases = (n: PadButtons): [RegExp, string][] => [
   [/<kbd>Shift<\/kbd>(?=Sink)/g, `<kbd>${n.l2}</kbd>`],
   [/<kbd>E<\/kbd> or <kbd>Esc<\/kbd>/g, `<kbd>${n.east}</kbd>`],
   [/Enter answer · Backspace decline/g, "D-pad → answer · D-pad ← decline"],
-  [/Click: call screen/g, ""],
+  [/Click: call screen/g, "Close the phone, then D-pad ↑: call screen"],
   [/Hold any key/g, "Hold any button"],
   [/\bShift\+C\b/g, `Slide, under ${n.l1}`],
   [/\bW\/Space\b/g, n.south],

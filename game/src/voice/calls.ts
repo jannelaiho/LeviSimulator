@@ -8,6 +8,7 @@ import { VIDEO_H, VIDEO_W } from "./selfie";
 import { CallKeep, KEEP_MS } from "./callKeep";
 import { escapeHtml } from "../ui/escapeHtml.ts";
 import { keyText } from "../ui/keyLayout";
+import { usingKeys } from "../ui/panelKeys";
 
 export interface PhoneLike {
   open(): void;
@@ -182,7 +183,7 @@ export class CallManager {
     this.pickEl.className = "pick";
     this.el.append(this.info, this.pickEl);
     for (const t of ["click", "mousedown"]) this.el.addEventListener(t, (e) => e.stopPropagation());
-    this.el.addEventListener("keydown", (e) => e.code !== "Escape" && e.stopPropagation());
+    this.el.addEventListener("keydown", (e) => e.code !== "KeyP" && e.code !== "KeyO" && e.stopPropagation());
     this.el.addEventListener("click", (e) => {
       const a = (e.target as HTMLElement).closest<HTMLElement>("[data-c]")?.dataset.c;
       if (a === "answer") this.answer();
@@ -199,7 +200,11 @@ export class CallManager {
         const t = e.target as HTMLElement | null;
         if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
         let used = true;
-        if ((e.code === "Enter" || e.code === "NumpadEnter") && this.st === "in") this.answer();
+        const button = t?.closest<HTMLElement>(".vc-call button");
+        const enter = e.code === "Enter" || e.code === "NumpadEnter";
+        if (enter && button) button.click();
+        else if (enter && this.st === "in") this.answer();
+        else if (e.code === "Escape" && this.screenUp()) this.phone()?.close();
         else if (e.code === "Backspace") this.hangup();
         else if (e.code === "KeyM" && this.going) this.v.toggleMic();
         else if (e.code === "KeyA" && this.going) this.stepAside();
@@ -711,7 +716,11 @@ export class CallManager {
     const group = this.st === "live" && this.members.size > 1;
     const note = this.st === "live" && this.note ? `<div class="note">${escapeHtml(this.note)}</div>` : "";
     const html = `<div class="who">${escapeHtml(group ? this.names() : this.nick)}</div><div class="st"></div>${warn}${note}<div class="btns${this.st === "live" || this.st === "back" ? " live" : ""}">${btns}</div>`;
-    if (html !== this.infoHtml) this.info.innerHTML = this.infoHtml = html;
+    if (html !== this.infoHtml) {
+      const at = usingKeys() && this.info.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.c : undefined;
+      this.info.innerHTML = this.infoHtml = html;
+      if (at) this.info.querySelector<HTMLElement>(`[data-c="${at}"]`)?.focus();
+    }
     setStatus(this.info.querySelector(".st")!, st);
   }
 

@@ -114,7 +114,7 @@ const calls = [];
 const aimed = [];
 let mode = "foot";
 let invite = null;
-const controls = { stick: null, mouseDX: 0, mouseDY: 0 };
+const controls = { stick: null, mouseDX: 0, mouseDY: 0, sampled: 0 };
 const pad = new Pad({
   controls,
   mode: () => mode,
@@ -194,12 +194,16 @@ invite = null;
 
 frame([], [1, 1, 0, 0]);
 frame([], [-1, -1, 0, 0]);
-ok(controls.stick === null, "a flick from side to side lets go for a frame, or no trick starts in the air", controls.stick);
+ok(controls.stick === null, "a flick from side to side lets go, or no trick starts in the air", controls.stick);
+frame([], [-1, -1, 0, 0]);
+ok(controls.stick === null, "and stays so until a step of the game has read it, on a fast screen too", controls.stick);
+controls.sampled++;
 frame([], [-1, -1, 0, 0]);
 ok(controls.stick.x < 0 && controls.stick.y > 0, "and then goes the other way", controls.stick);
 mode = "mount";
 frame([], [0, -1, 0, 0], { [BTN.r2]: 1 });
 frame([], [0, 1, 0, 0], { [BTN.r2]: 1 });
+controls.sampled++;
 frame([], [0, 1, 0, 0], { [BTN.r2]: 1 });
 same(controls.stick.y, -1, "a galloping reindeer can still be stopped");
 frame();

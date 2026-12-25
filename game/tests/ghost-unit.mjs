@@ -190,10 +190,15 @@ const openTab = (id) => {
     "/ghost": { rows: [[1, "Rival", best.time, "r1", 0]] },
     "/ghost/run": { nick: "Rival", time: best.time, run: m.packRun(best) },
   };
-  const call = async (method, path, body) => (method === "POST" ? (sent.push(`${body.p} ${body.t.toFixed(1)}`), { status: 200 }) : served[path]);
+  const call = async (method, path, body) => (method === "POST" ? (sent.push(`${body.p} ${body.t.toFixed(1)}`), { status: 200, ok: true }) : served[path]);
   const link = { uploads: true, online: () => true, char: () => ({ id }), nick: () => id, call };
   const extras = [];
-  const t = mountFeature(F.ghost, { player }, { own: { world: hills }, handles: { scores: { link, extras } } });
+  const placed = [];
+  const t = mountFeature(
+    F.ghost,
+    { player },
+    { own: { world: hills }, handles: { scores: { link, extras, placed: (key, who) => placed.push(`${who} ${key}`) } } },
+  );
   const ski = (i, step) => {
     Object.assign(player, { x: i * 1000, mode: "ski" });
     t.run(0.1);
@@ -220,7 +225,7 @@ const openTab = (id) => {
     await press(label);
   };
   const plateText = plates.findLast((e) => e.className?.includes("ghost-plate"));
-  return { ski, sent, race, plate: () => plateText.shows(), handle: t.handle };
+  return { ski, sent, placed, race, plate: () => plateText.shows(), handle: t.handle };
 };
 const settle = () => new Promise((done) => setTimeout(done, 0));
 const fresh = () => ["v1", "rival.v1", "sent.v1", "owner.v1"].forEach((k) => storage.removeItem(`levisim.ghost.${k}`));
@@ -237,6 +242,14 @@ for (const [first, second] of [
   await settle();
   check(same(Object.keys(times()).sort(), ["p0", "p1", `p${first + 2}`].sort()), `both tabs keep their runs, tab ${first} first`);
   check(stored("owner.v1").p0 === "aino" && stored("owner.v1").p1 === "bertta", "and each run its character");
+  check(
+    same(
+      tabs[first].placed,
+      [first, first + 2].map((i) => `${first ? "bertta" : "aino"} ghost:p${i}`),
+    ),
+    "and those ahead there are looked at again",
+  );
+  check(tabs[0].handle.own("p0") && !tabs[1].handle.own("p0"), "and only that character calls it their own");
   check(same(Object.keys(stored("sent.v1")).sort(), ["aino/p0", "bertta/p1", `${first ? "bertta" : "aino"}/p${first + 2}`].sort()), "and what was sent");
 }
 
@@ -365,6 +378,8 @@ check(same(m.parseBook(storage.getItem("levisim.ghost.v1")).p5, old.p5) && Objec
 a.ski(5, 0.5);
 await settle();
 check(stored("owner.v1").p5 === "aino" && a.sent.some((x) => x.startsWith("p5 ")), "the first character to start there claims the run and sends it");
+
+check((await a.handle.race("p2", "r1")) && a.handle.rival("p2")?.id === "r1", "a rival's run named by its id is the one raced");
 
 const rivalsTab = () => new F.PerPiste({ key: "rivals", read: JSON.parse, text: JSON.stringify, max: 3 });
 storage.setItem("rivals", JSON.stringify({ x: "old", y: "old" }));

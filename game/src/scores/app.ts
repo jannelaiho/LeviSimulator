@@ -89,6 +89,10 @@ function left(ms: number): string {
   return h < 48 ? `${h} h ${m % 60} min` : `${Math.floor(h / 24)} d ${h % 24} h`;
 }
 
+const ALL_TIME = "|a";
+/** What opens a board at its all-time table. */
+export const allTimeOf = (board: string): string => board + ALL_TIME;
+
 type View = "home" | "all" | "extra" | { board: string; from: "home" | "all" };
 
 export class ScoresApp {
@@ -99,6 +103,7 @@ export class ScoresApp {
   private scroll: Record<"home" | "all", number> = { home: 0, all: 0 };
   private focusBoard = "";
   private want = "";
+  private wantAll = false;
   private extraAt = 0;
   private sum: SummaryReply | null = null;
 
@@ -107,7 +112,9 @@ export class ScoresApp {
   phoneApp(): PhoneScoresApp & { focus: (board?: string | number) => void } {
     return {
       focus: (board) => {
-        this.want = typeof board === "string" && boardOf(board) ? board : "";
+        const [id, all] = typeof board === "string" ? board.split(ALL_TIME) : [];
+        this.want = id && boardOf(id) ? id : "";
+        this.wantAll = all !== undefined;
       },
       name: "Kunniataulu",
       sub: "records · rivals",
@@ -126,7 +133,7 @@ export class ScoresApp {
         this.focusBoard = "";
         const want = this.want;
         this.want = "";
-        if (want) this.open(want);
+        if (want) this.open(want, this.wantAll);
         else this.draw();
       },
       back: () => {
@@ -158,11 +165,11 @@ export class ScoresApp {
     this.draw();
   }
 
-  private open(id: string): void {
+  private open(id: string, allTime = false): void {
     if (!this.body || typeof this.view === "object" || this.view === "extra") return;
     this.scroll[this.view] = this.body.scrollTop;
     const top = this.sum?.boards[id]?.top;
-    this.period = !top || top.w ? "w" : top.a ? "a" : top.d ? "d" : "w";
+    this.period = allTime ? "a" : !top || top.w ? "w" : top.a ? "a" : top.d ? "d" : "w";
     this.view = { board: id, from: this.view };
     this.draw();
   }

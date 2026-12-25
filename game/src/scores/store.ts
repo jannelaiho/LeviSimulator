@@ -17,9 +17,16 @@ export interface CharScores {
   pb: Record<string, Pb>;
   sent: Record<string, [string, number]>;
   seen: Record<string, { a?: number; w?: number; wk?: string }>;
+  /** who was ahead of the player when that was last looked at, by board or piste */
+  ahead: Record<string, Ahead>;
   night?: Night;
   /** Scores the server has not taken yet, by `board|day`: value, detail, when it was made. */
   owed: Record<string, Owed>;
+}
+export interface Ahead {
+  /** the player's own result then */
+  v: number;
+  by: string[];
 }
 export type Owed = [v: number, d: string, t: number];
 interface Data {
@@ -49,11 +56,12 @@ export class ScoreStore extends KeptChars<CharScores, Data> {
   }
 
   of(char: string): CharScores {
-    const c = (this.d.chars[char] ??= { pb: {}, sent: {}, seen: {}, owed: {} });
+    const c = (this.d.chars[char] ??= { pb: {}, sent: {}, seen: {}, ahead: {}, owed: {} });
     c.pb ??= {};
     c.sent ??= {};
     c.seen ??= {};
     c.owed ??= {};
+    c.ahead ??= {};
     return c;
   }
 

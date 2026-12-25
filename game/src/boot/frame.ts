@@ -12,8 +12,9 @@ import { prefs } from "../ui/prefs";
 import { closeAudioSettings } from "../ui/audioSettings";
 import { markerCtx } from "../ui/markers";
 import { adaptiveQuiet } from "../render/adaptiveQuiet";
-import { heldUpright } from "../ui/device";
+import { heldUpright, PHONE } from "../ui/device";
 import { COVERED_MS, frameCap } from "../render/frameCap";
+import { Stillness } from "../render/stillness";
 import { quality } from "../render/quality";
 import { runFrameTasks } from "../render/frameTasks";
 import { weatherFrame } from "../render/weather";
@@ -39,6 +40,7 @@ const CAM_MIN_POST = 0.15;
 const TURN_SNAP = 0.3;
 const RADIUS_NEAR_PLAYER = 60;
 const TAXI_MIN_DISTANCE = 120;
+const FIGHT_OVER_S = 8;
 
 export class FrameLoop {
   private hudT = 0;
@@ -62,6 +64,7 @@ export class FrameLoop {
     this.g.world.collide(this.pushProbe, 0.4);
     return this.pushProbe;
   };
+  private readonly stillness = PHONE ? new Stillness() : null;
   private readonly settle = new Settle();
   private readonly playerSink = new SinkSmoother();
   private readonly frameInfo: FrameInfo;
@@ -102,7 +105,7 @@ export class FrameLoop {
       requestAnimationFrame(this.frame);
       if (document.hidden) return;
       runFrameTasks(now);
-      if (!frameCap.due(now, frameCap.limit(jumpBlocked(g) || heldUpright() || !document.hasFocus()))) return;
+      if (!frameCap.due(now, frameCap.limit(jumpBlocked(g) || heldUpright() || !document.hasFocus() || this.resting()))) return;
       workStart = performance.now();
       this.judgePace(now);
       g.cover.frame(workStart);
@@ -161,6 +164,7 @@ export class FrameLoop {
     this.updateWorld(dt, paused, live, scaled, p);
     this.render(dt, bg);
     if (!bg) this.updateHud(dt, p);
+    if (!bg) this.stillness?.watch(this.pos, g.camera, paused || this.handsFull());
     if (workStart > 0) {
       const end = performance.now();
       this.frameMs = end - this.frameEnd;
@@ -169,6 +173,10 @@ export class FrameLoop {
       this.paceActive = run.playing && !paused && !g.cover.active && run.timeScale <= 1 && !jumpBlocked(g) && !heldUpright() && document.hasFocus();
     }
   };
+
+  private resting(): boolean {
+    return this.stillness?.resting() ?? false;
+  }
 
   private hiddenDt = 0;
   private frameEnd = 0;
@@ -186,7 +194,7 @@ export class FrameLoop {
     const ms = this.frameMs;
     this.paceActive = false;
     this.frameMs = 0;
-    quality.watchPace(now - this.shownAt, active, frameCap.limit(false));
+    quality.watchPace(now - this.shownAt, active, frameCap.limit(this.resting()));
     this.shownAt = now;
     if (ms === 0) return;
     if (!active || ms > 250) return adaptiveQuiet.pause();
@@ -261,6 +269,11 @@ export class FrameLoop {
       choice.isOpen ||
       host.get("events").karaoke.active
     );
+  }
+
+  private handsFull(): boolean {
+    const { avatar, run } = this.g;
+    return this.eyesBusy() || avatar.acting || this.interiors.bar.busy || this.brawl.guardKept || (run.state.brawl?.calm ?? FIGHT_OVER_S) < FIGHT_OVER_S;
   }
 
   private brushHeld(): boolean {

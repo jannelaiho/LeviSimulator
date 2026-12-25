@@ -32,7 +32,8 @@ Object.assign(document, {
   head: makeEl(),
   body: Object.assign(makeEl(), { appendChild: noop }),
 });
-globalThis.getComputedStyle = () => ({ visibility: "visible", opacity: "1" });
+globalThis.getComputedStyle = () => ({ visibility: "visible", opacity: "1", paddingLeft: `${notch}px`, paddingRight: `${notch}px` });
+let notch = 0;
 let clock = 1000;
 let asked = 0;
 let plates = [];
@@ -68,10 +69,10 @@ const friend = (speaker, x, text) => {
   const pos = new THREE.Vector3(x, 0, -6);
   bubbles.say(text, pos, { who: `P${speaker}`, seconds: 5, worldBubble: true, caption: false, speaker, follow: () => pos });
 };
-const run = (seconds) => {
+const run = (seconds, width = 1280) => {
   for (let t = 0; t < seconds; t += 0.05) {
     clock += 50;
-    bubbles.update(0.05, camera, 1280, 720);
+    bubbles.update(0.05, camera, width, 720);
   }
 };
 const shown = () => bubbles.root.children.filter((e) => !e.removed);
@@ -120,6 +121,7 @@ for (const [name, p] of [
   ["a message", plate(".toast", 560, 300, 940, 380)],
   ["an alert", plate(".nt-ban", 560, 300, 940, 380)],
   ["the small map", plate(".minimap", 600, 310, 700, 410)],
+  ["a friend's question", plate(".so-line", 560, 300, 940, 380)],
 ]) {
   friend(4, 0, `Look at ${name}`);
   run(0.5);
@@ -130,6 +132,22 @@ for (const [name, p] of [
   plates = [];
   run(9);
 }
+
+notch = 60;
+for (const [name, x, p] of [
+  ["left", -8, plate(".minimap", 250, 0, 330, 720)],
+  ["right", 8, plate(".minimap", 950, 0, 1030, 720)],
+]) {
+  plates = [p];
+  friend(6, x, `By the ${name} edge`);
+  run(1, 1279);
+  const b = box(shown()[0]);
+  ok(apart(b, p) && b.left >= 68 && b.right <= 1279 - 68, `a bubble moved near the ${name} edge keeps out of the notch (${b.left} to ${b.right})`);
+  run(9, 1279);
+}
+notch = 0;
+plates = [];
+run(0.1);
 
 const mumble = new THREE.Vector3(0, 0, -6);
 const cue = () => shown()[0]?.style.opacity;

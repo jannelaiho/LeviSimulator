@@ -32,7 +32,7 @@ export class Boxes {
 }
 
 /** Moves a w by h label the shortest way out of the boxes. `last` is where it was, so near ties do not flicker. */
-export function clearSpot(spot: Spot, w: number, h: number, boxes: Boxes, maxX: number, maxY: number, last: Spot | null): void {
+export function clearSpot(spot: Spot, w: number, h: number, boxes: Boxes, maxX: number, maxY: number, last: Spot | null, minX = 0): void {
   if (!boxes.hits(spot.x, spot.y, w, h)) return;
   const { x: x0, y: y0 } = spot;
   const a = boxes.at;
@@ -41,7 +41,7 @@ export function clearSpot(spot: Spot, w: number, h: number, boxes: Boxes, maxX: 
   for (let i = 0; i < sides; i++) {
     const bx = (i >> 1) * 4;
     const x = i === sides - 1 ? x0 : i & 1 ? a[bx + 2] + GAP : a[bx] - w - GAP;
-    if (x < 0 || x > maxX) continue;
+    if (x < minX || x > maxX) continue;
     for (let j = 0; j < sides; j++) {
       const by = (j >> 1) * 4;
       const y = j === sides - 1 ? y0 : j & 1 ? a[by + 3] + GAP : a[by + 1] - h - GAP;

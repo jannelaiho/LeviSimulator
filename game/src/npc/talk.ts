@@ -605,12 +605,14 @@ export class Bubbles {
       let covers = false;
       if (!b.world) covers = boxes.hits(x - half, y - height, half * 2, height);
       else if (b.width) {
-        x = Math.max(this.insetL + 8 + half, Math.min(w - this.insetR - 8 - half, x));
+        const minX = this.insetL + 8;
+        const maxX = w - this.insetR - 8 - half * 2;
+        x = Math.max(minX, Math.min(maxX, x - half)) + half;
         y = Math.max(8 + height, Math.min(h - 8, y));
         const spot = this.spot;
         spot.x = x - half;
         spot.y = y - height;
-        clearSpot(spot, half * 2, height, boxes, w - 8 - half * 2, h - 8 - height, b.spot);
+        clearSpot(spot, half * 2, height, boxes, maxX, h - 8 - height, b.spot, minX);
         x = spot.x + half;
         y = spot.y + height;
         b.spot ??= { x: 0, y: 0 };

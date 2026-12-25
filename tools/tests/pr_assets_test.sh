@@ -68,7 +68,7 @@ upload feat/retried || fail "uploading the same file again failed"
 git -C "$tmp/mine" config url."$tmp/origin.git".insteadOf https://github.com/someone/game.git
 git -C "$tmp/mine" config remote.origin.url https://github.com/someone/game.git
 cp "$tmp/shots/mine.png" "$tmp/shots/bar at night.png"
-link=$(cd "$tmp/mine" && sh "$root/tools/pr-assets.sh" --confirm feat/retried "$tmp/shots/mine.png" "$tmp/shots/bar at night.png" 2>"$tmp/out" | grep '^!')
+link=$(cd "$tmp/mine" && sh "$root/tools/pr-assets.sh" --confirm feat/retried "$tmp/shots/mine.png" "$tmp/shots/bar at night.png" 2>"$tmp/out")
 at=https://github.com/someone/game/blob/pr-assets/pr/feat/retried
 [[ $link == "![mine]($at/mine-$hash.png?raw=true)"$'\n'"![bar at night]($at/bar%20at%20night-$hash.png?raw=true)" ]] || fail "wrong image links: $link"
 

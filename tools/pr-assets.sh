@@ -6,7 +6,7 @@
 # merge, and the pictures of the merged pull request must stay as they were.
 # A look-pairs sheet (sheet-painted-of-<mark>.jpg) is stored without its mark, which stays in the link's text: a cloud
 # session's way to GitHub breaks some image links whose address holds long hex strings.
-# Prints a ready Markdown image link for each file at the end, also for one that was already there.
+# Standard output holds only a ready Markdown image link for each file, also for one that was already there.
 set -e
 usage() {
   echo "usage: $0 --confirm <branch> <file>..." >&2
@@ -88,7 +88,7 @@ while :; do
   attempt=$((attempt + 1))
   latest
 done
-assets log -1 --format='%h %ae %s' "$head"
+assets log -1 --format='%h %ae %s' "$head" >&2
 repo=$(git -C "$root" config remote.origin.url | sed -E 's#\.git/*$##; s#.*[/:]([^/:]+/[^/]+)$#\1#')
 for f in "$@"; do
   stored "$f"

@@ -91,7 +91,7 @@ const frame = (actors) => {
   Object.defineProperty(one, "x", { value: x, writable: true, configurable: true });
   ok(after < usual * 2, `a paused game piles nobody up (${usual} looks at one person before, ${after} after)`);
 
-  for (let t = 0; t < 70; t += DT) {
+  for (let t = 0; t < 45; t += DT) {
     frame(actors);
     ctx.px = one.x + 6;
     ctx.pz = one.z;

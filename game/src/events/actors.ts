@@ -66,6 +66,7 @@ interface Aside {
 const LEAVE_MPS = 1.3;
 const LEAVE_ROOM_M = 0.35;
 const LEAVE_LOOKS_M = [0.45, 0.9];
+const LEAVE_FAR_LOOKS_M = [0.45, 0.9, 1.6, 2.4, 3.2, 4];
 const LEAVE_LOOK_S = 0.15;
 const LEAVE_ROUND_S = 1.5;
 const LEAVE_GIVES_IN = 0.1;
@@ -111,8 +112,8 @@ const meets = (a: Actor, others: readonly Body[], x: number, z: number): boolean
   return false;
 };
 
-function wayIsFree(c: Ctx, a: Actor, yaw: number): boolean {
-  for (const far of LEAVE_LOOKS_M) {
+function wayIsFree(c: Ctx, a: Actor, yaw: number, looks = LEAVE_LOOKS_M): boolean {
+  for (const far of looks) {
     const x = a.x - Math.sin(yaw) * far,
       z = a.z - Math.cos(yaw) * far;
     if (touchesSolid(c.world, x, z, LEAVE_ROOM_M) || nears(c.px, c.pz, APART_M, a, x, z)) return false;
@@ -122,7 +123,7 @@ function wayIsFree(c: Ctx, a: Actor, yaw: number): boolean {
 }
 
 const LEAVE_S = 60;
-const LEAVE_MOST_S = 240;
+const LEAVE_MOST_S = 75;
 const LEAVE_NEAR_M = 45;
 
 const outOfTime = (c: Ctx, a: Actor): boolean =>
@@ -140,7 +141,7 @@ function walkAway(c: Ctx, a: Actor): void {
   if (a.looks! <= 0) {
     a.looks = LEAVE_LOOK_S;
     a.round! -= LEAVE_LOOK_S;
-    if (a.round! <= 0 && wayIsFree(c, a, a.wants!)) a.goes = a.wants;
+    if (a.round! <= 0 && wayIsFree(c, a, a.wants!, LEAVE_FAR_LOOKS_M)) a.goes = a.wants;
     if (!leaveOther(a, presentBefore)) leaveOther(a, c.bodies);
     for (const turn of LEAVE_TURNS)
       if (wayIsFree(c, a, a.goes! + turn)) {
@@ -161,7 +162,7 @@ function walkAway(c: Ctx, a: Actor): void {
   if (wallsOf(c.world).pushOut(a.x, a.z, 0.35)) {
     a.x = WALL.x;
     a.z = WALL.z;
-    a.goes = Math.atan2(-WALL.nx, -WALL.nz) + ((a.look.seed ?? 0) < 0.5 ? 0.9 : -0.9);
+    a.goes = a.wants = Math.atan2(-WALL.nx, -WALL.nz) + ((a.look.seed ?? 0) < 0.5 ? 0.9 : -0.9);
   }
   a.y = c.world.heightAt(a.x, a.z);
 }

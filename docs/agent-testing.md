@@ -31,6 +31,7 @@ their data. Everything else is checked by unit tests, or not at all. The critica
   them into the test. A test that only reads the built village takes it from `readVillage()` (`game/tests/helpers/village.mjs`):
   `unit.mjs` builds it once for all of them (about 6 s) and fails a test that changes it. `buildWorld` is for a test that
   changes the village or calls game functions that keep what the build told them (seats, taken spots, thin solids, heat).
+  Both run the game's own steps (`game/src/world/village.ts`): a new step that places something goes there, and a test never builds a village of its own.
 - **A useful test has been seen to fail.** When a change adds or alters a rule, break it before the review (turn a
   condition round, or return at once), see a unit test fail, and write what you broke and what failed under Checks.
   Check what the player or the other player gets, not how the code is written. Extend a test before adding a file.

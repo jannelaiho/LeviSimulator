@@ -60,7 +60,7 @@ const people = ["walk", "cheer", "torch", "sit"].map((act, i) => {
   return a;
 });
 const fieldsOfPeople = people.map((a) => Object.keys(a).join());
-const draw = { ...c, time: 0, batch: { add() {} } };
+const draw = { ...c, time: 0, frustum: { intersectsSphere: () => true }, batch: { add() {} } };
 for (let i = 0; i < 40; i++) {
   if (i === 20) {
     atHappenings.begin();

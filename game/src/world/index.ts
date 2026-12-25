@@ -6,21 +6,19 @@ import { quality } from "../render/quality";
 import { VillageLightMap } from "./villageLight";
 import { power } from "./power";
 import { CameraGate } from "./cameraGate";
-import { SlopeJumps } from "./slopeJumps";
+import type { SlopeJumps } from "./slopeJumps";
 import { SnowHeaps } from "./snowHeaps";
-import { SlopeShapes } from "./slopeShapes";
-import { findMegaJumps } from "./megaJumps";
+import type { SlopeShapes } from "./slopeShapes";
 import * as THREE from "three";
 import { artMaterial, artValue } from "../art/hooks";
 import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../types";
 import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
 import { fellY } from "./fell";
 import { buildLakeMask, buildSurfaceMask, buildYardMask } from "./surface";
-import { RoadSurface } from "./roads";
+import type { RoadSurface } from "./roads";
 import { streetUniforms } from "./streets";
 import { deferredMeshes } from "./mesh";
 import { flushIdle, runIdle } from "../idle";
-import { LIFT as XC_LIFT } from "./xcTracks";
 import { Nature } from "./nature";
 import { Roadside } from "./roadside";
 import { WallDrifts } from "./wallDrifts";
@@ -31,25 +29,25 @@ import { BRANCH_SHARE, FOREST_OFF_WALL_M, Forest, setForestNight } from "./trees
 import { ForestDressing } from "./forestDressing";
 import { applyTimberGlass } from "./timberGlass";
 import { applyRoofSnow } from "./roofSnow";
-import { Town, type DoorInfo } from "./town";
+import type { Town, DoorInfo } from "./town";
 import { DrawnViews } from "../render/drawnViews";
-import { Lifts, nearTower, stationBuildingIds } from "./lifts";
+import { buildDetails, buildHouses, buildSlopes, dropStationBuildings, groundQueries } from "./village";
+import { type Lifts, nearTower } from "./lifts";
 import { slopeUnderCover } from "./stationCover";
-import { onRunLine, PisteExtras } from "./pistes";
-import { XcTracks } from "./xcTracks";
+import { onRunLine, type PisteExtras } from "./pistes";
+import type { XcTracks } from "./xcTracks";
 import { tourSites } from "../../../places/levi/content/tours/sites";
 import { tourLights } from "../../../places/levi/content/tours/lights";
 import { hutClear } from "../hut/place";
 import { sledClear, sledLights, toWorld as sledAt, FIRE as SLED_FIRE } from "../sledhill/site";
-import { WorldQueries } from "./queries";
-import { KeepClear } from "./keepClear";
+import type { WorldQueries } from "./queries";
+import type { KeepClear } from "./keepClear";
 import { GlowMap, LightPool, type LightSource } from "./lights";
-import { Props, type PropStats, type SnowCannon } from "./props";
-import { Yards } from "./yards";
-import { setOpenYardForest } from "./openYards/dress";
+import type { Props, PropStats, SnowCannon } from "./props";
+import type { Yards } from "./yards";
 import { readGrayPng } from "./grayPng";
 import { VenueWindows } from "./venueWindows";
-import { TuikkuSite } from "./tuikku";
+import type { TuikkuSite } from "./tuikku";
 import { place } from "../place";
 import { type PlumeLight, Plumes } from "./plumes";
 import { Snowfall } from "./snowfall";
@@ -60,7 +58,7 @@ import { PACKED_HEIGHTS } from "./packedHeights";
 import { imagePixels, loadImage } from "./util";
 import { TOUCH } from "../ui/device";
 import { BUDGET } from "../render/budget";
-import { collideDyn, dynClimbShapes, setSolidSink } from "./thinSolids";
+import { collideDyn, dynClimbShapes } from "./thinSolids";
 import type { ClimbShape } from "../sim/climbShape";
 import type { RoofInfo } from "./roofs";
 import type { GableTop } from "../sim/climbShape";
@@ -322,43 +320,6 @@ function buildGround(
   return { ...terrain, pistesAndRoads: surface.mask };
 }
 
-function buildSlopeFeatures(
-  root: THREE.Group,
-  hf: Heightfield,
-  features: WorldFeatures,
-  queries: WorldQueries,
-  glow: GlowMap,
-  lightSources: LightSource[],
-  lifts: Lifts,
-  slowBanners: readonly number[],
-) {
-  const nearBanner = (x: number, z: number) => {
-    for (let i = 0; i < slowBanners.length; i += 2) if (Math.hypot(slowBanners[i] - x, slowBanners[i + 1] - z) < BANNER_ROOM_M) return true;
-    return false;
-  };
-  const megas = findMegaJumps(hf, features, (x, z) => !queries.obstacleNear(x, z, 1.5) && !queries.isOnRoad(x, z) && !queries.isOnPath(x, z));
-  const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r), megas);
-  root.add(jumps.group);
-  const shapes = new SlopeShapes(hf, features, jumps, (x, z, r) => queries.obstacleNear(x, z, r) || queries.isOnRoad(x, z) || queries.isOnPath(x, z));
-  root.add(shapes.group);
-  // after the shapes: a pole on a banked turn stands on the bank, not buried in it
-  const pistes = new PisteExtras(
-    (x, z) => hf.heightAt(x, z) + shapes.bump(x, z),
-    features,
-    glow,
-    lightSources,
-    (x, z, r) => lifts.nearDeck(x, z, r),
-    (x, z, r) => queries.nearBuilding(x, z, r) || nearBanner(x, z),
-    (x, z) => queries.isOnRoad(x, z) || queries.isOnPath(x, z),
-  );
-  return { jumps, shapes, pistes };
-}
-
-function addXcSolids(l: ArrayLike<number>, queries: WorldQueries): void {
-  for (let i = 0; i + 4 < l.length; i += 5)
-    l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]);
-}
-
 interface TimeOfDayParts {
   sky: Sky;
   pistes: PisteExtras;
@@ -492,7 +453,6 @@ function addSiteAvoidance(root: THREE.Group, features: WorldFeatures, props: Pro
 }
 
 const EAVE_M = 3;
-const BANNER_ROOM_M = 2;
 const EAVE_OUT_M = 0.85;
 const FENCE_CELL_M = 16;
 /** More than the widest tree's branches reach. */
@@ -539,30 +499,6 @@ function buildForestLayer(
   return { forest, nature, dressing, roadside, wallDrifts, bankField };
 }
 
-function buildVillageLayer(
-  hf: Heightfield,
-  features: WorldFeatures,
-  queries: WorldQueries,
-  town: Town,
-  glow: GlowMap,
-  lightSources: LightSource[],
-  terrain: ReturnType<typeof buildGround>,
-  keepClear: KeepClear,
-  tuikku: ReturnType<typeof TuikkuSite.create>,
-  xcTracks: XcTracks,
-) {
-  const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms, keepClear);
-  terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26);
-  // the cabin yards are dressed first: without this a prop can land on a terrace chair at the Tuikku site
-  if (tuikku) for (let i = 0, c = tuikku.seatsClear; i + 2 < c.length; i += 3) props.occ.add(c[i], c[i + 1], c[i + 2]);
-  const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
-  props.finishOpenYards();
-  for (const d of town.settleDoors()) keepClear.door(d);
-  const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT);
-  return { props, yards, roads };
-}
-
 export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, onProgress?: WorldLoadProgress): Promise<World & WorldInternals> {
   const t0 = performance.now();
   deferredMeshes.drawRange = BUDGET.on ? BUDGET.range : Infinity;
@@ -572,8 +508,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     fetchWorldAssets((amount) => onProgress?.(downloading, amount)),
     loadBody(),
   ]);
-  const stationBuildings = stationBuildingIds(features);
-  features.buildings = features.buildings.filter((b) => !stationBuildings.has(b.id));
+  dropStationBuildings(features);
   await reportLoad("Preparing the forest…", onProgress);
   const { forestImg, forestGray } = await decodeForest(forestBuf);
 
@@ -590,31 +525,25 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const terrain = buildGround(hf, features, renderer, terrainImg, forestImg, half);
   root.add(terrain.mesh, terrain.detail);
 
-  const queries = new WorldQueries(features, half);
   const bareGround = (x: number, z: number): number => hf.heightAt(x, z);
-  queries.groundAt = bareGround;
-  setSolidSink((x, z, r) => queries.addCircle(x, z, r));
+  const queries = groundQueries(hf, features);
   const hotel = features.spawns.find((spawn) => spawn.id === "village");
   const slopeBase = features.spawns.find((spawn) => spawn.id === "frontslope");
   const villageLight = !TOUCH && hotel && slopeBase ? new VillageLightMap((hotel.x + slopeBase.x) / 2, (hotel.z + slopeBase.z) / 2) : undefined;
   const glow = new GlowMap(half, undefined, villageLight);
   const lightSources: LightSource[] = [];
   await reportLoad("Building Sirkka…", onProgress);
-  const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
+  const houses = buildHouses(hf, features, queries, glow, lightSources, terrain, forestGray);
+  const { town, tuikku, lifts, xcTracks, keepClear } = houses;
   if (place.snow) applyRoofSnow(town.roofMat, terrain.detailTex);
-  const tuikku = TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group);
   let liftClock: number | null = null;
-  const lifts = new Lifts(hf, features, glow, lightSources);
-  const xcTracks = new XcTracks(hf, features, glow, lightSources, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   root.add(xcTracks.group);
-  addXcSolids(xcTracks.solids, queries);
-  setOpenYardForest(forestGray, half);
-  const keepClear = new KeepClear();
-  keepClear.doors(town.doors, features.venues);
   await reportLoad("Placing village details…", onProgress);
-  const { props, yards, roads } = buildVillageLayer(hf, features, queries, town, glow, lightSources, terrain, keepClear, tuikku, xcTracks);
+  const { props, yards, roads } = buildDetails(hf, features, queries, glow, lightSources, terrain, houses);
+  terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26);
   const venueWindows = new VenueWindows(town, features.venues);
-  const { jumps, shapes, pistes } = buildSlopeFeatures(root, hf, features, queries, glow, lightSources, lifts, props.slowBanners);
+  const { jumps, shapes, pistes } = buildSlopes(hf, features, queries, glow, lightSources, lifts, props.slowBanners);
+  root.add(jumps.group, shapes.group);
   root.add(venueWindows.group);
   addSiteAvoidance(root, features, props, tuikku);
   addSledLighting(hf, glow, lightSources);

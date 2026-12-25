@@ -389,12 +389,16 @@ export class StreetLife {
     this.ctx.npcs.bubbles.say(text, this.at.set(x, this.ctx.world.heightAt(x, z) + 1.9, z), { who: p.who, range: HEARD_M * 1.5 });
   }
 
+  private answering(g: Stage): boolean {
+    return g.next < g.said.length || g.cue.since < ASK_AGAIN_S || (g.id === "sieppuratie" && g.cue.since < JAY_BACK_S + 1);
+  }
+
   nearest(s: SimState): Stage | null {
     if (!onFoot(s)) return null;
     let best: Stage | null = null;
     let bd = REACH_M;
     for (const g of this.stages) {
-      if (!g.on || g.next < g.said.length || g.cue.since < ASK_AGAIN_S || (g.id === "sieppuratie" && g.cue.since < JAY_BACK_S + 1)) continue;
+      if (!g.on || this.answering(g)) continue;
       const d = Math.hypot(g.x - s.player.x, g.z - s.player.z);
       if (d < bd) {
         bd = d;
@@ -408,6 +412,11 @@ export class StreetLife {
   busy(s: SimState): boolean {
     const { x, z } = s.player;
     return onFoot(s) && this.stages.some((g) => g.on && Math.hypot(g.x - x, g.z - z) < REACH_M);
+  }
+
+  /** Just asked: a second tap must not set off whatever else E has here. */
+  resting(s: SimState): boolean {
+    return this.busy(s) && !s.player.pee && !this.nearest(s);
   }
 
   ask(s: SimState): boolean {
@@ -469,6 +478,16 @@ export default defineFeature("streetlife", {
         run: (s) => life.ask(s),
         at: (s) => life.nearest(s),
         mutesPeople: (s) => life.busy(s),
+      }),
+    );
+    ctx.onDispose(
+      registerAction({
+        id: "streetlife.rest",
+        key: "E",
+        priority: PRIORITY.event - 14,
+        blocks: true,
+        label: (s) => (life.resting(s) ? "" : null),
+        run: () => false,
       }),
     );
     ctx.onDispose(() => life.dispose());

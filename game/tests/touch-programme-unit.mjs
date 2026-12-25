@@ -52,7 +52,7 @@ ok(!on("<b>Hold E</b>: Host a car race · Stuck! <b>S</b> reverse", "<b>Hold E</
 {
   const rules = new g.Rules({});
   const s = g.newState();
-  ok(!rules.sledding(s), "nobody is in a sleigh at first");
+  ok(!rules.inSleigh(s), "nobody is in a sleigh at first");
   rules.state(s).sled = { done: false };
   const offs = [
     ...g.raceActions(rules),
@@ -65,10 +65,15 @@ ok(!on("<b>Hold E</b>: Host a car race · Stuck! <b>S</b> reverse", "<b>Hold E</
       .map((e) => e.a.id)
       .join();
   ok(ids("E") === "event:giveup" && ids("C") === "event:no-skis", "in the sleigh only giving up is offered, no race to host and no skis");
-  ok(rules.sledding(s) && rules.giveUpLabel(s) === "give up the heat", "in a derby heat the sleigh has the player");
+  ok(rules.inSleigh(s) && rules.giveUpLabel(s) === "give up the heat", "in a derby heat the sleigh has the player");
   rules.state(s).sled.done = true;
-  ok(!rules.sledding(s) && rules.giveUpLabel(s) === null, "after the finish the player is free");
-  ok(ids("E") === "host" && ids("C") === "skis", "after the finish the other actions are back");
+  ok(rules.giveUpLabel(s) === null, "after the finish there is nothing to give up");
+  ok(
+    ids("E") === "event:in-sleigh" && ids("C") === "event:no-skis" && g.available("E", s)[0].label === "",
+    "still seated after the finish, nothing is offered",
+  );
+  rules.state(s).sled = null;
+  ok(ids("E") === "host" && ids("C") === "skis", "out of the sleigh the other actions are back");
   for (const off of offs) off();
 }
 {

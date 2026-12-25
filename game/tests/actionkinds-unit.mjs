@@ -77,7 +77,7 @@ ok(
   "what cannot be undone asks for a held button on touch",
 );
 
-const giveUp = M.raceActions({ giveUpLabel: () => "anything", giveUp: () => {}, sledding: () => true });
+const giveUp = M.raceActions({ giveUpLabel: () => "anything", giveUp: () => {}, inSleigh: () => true });
 ok(M.isStanding(giveUp[0], s) && !M.isStanding(giveUp[1], s) && !M.isStanding(null, s), "giving up a race stands on the prompt line, whatever its words");
 
 const bus = (ride, door = -1) => as(M.BusLine, { ride, coaches: [{ door }] }).canGetOff();

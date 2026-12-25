@@ -131,6 +131,8 @@ const CSS = `
 .so-line .t em{font-style:normal;color:var(--muted)}
 .so-line .k{flex:none;font:600 12px/1 var(--f-display);color:var(--muted)}
 .so-line .k b{display:inline-block;min-width:16px;margin-right:4px;padding:2px 4px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:600 13px/14px var(--f-display);text-align:center}
+html:not(.touch) .so-line{width:max-content}
+html:not(.touch) .so-line .t{white-space:normal}
 html.touch .so-line{gap:12px;padding:6px 8px 6px 10px}
 html.touch .so-line .k b{pointer-events:auto;min-width:52px;padding:10px 8px 8px;font-size:18px;line-height:20px;margin-right:0;position:relative}
 html.touch .so-line .k b::first-letter{text-transform:uppercase}

@@ -37,8 +37,9 @@ export class HuskyNoise {
     }
     const act = musher.on ? musher.act : "idle";
     if (act === this.called) return;
+    const comes = act === "walk" && this.called === "idle";
     this.called = act;
-    if (act === "walk" || act === "ski") this.at("hail", musher.x, musher.z, 8, 0.9, act === "ski" ? 1.5 : 1.35);
+    if (comes || act === "ride") this.at("hail", musher.x, musher.z, 8, 0.9, comes ? 1.35 : 1.5);
   }
 
   private at(name: string, x: number, z: number, ref: number, gain: number, pitch: number, speed?: number): void {

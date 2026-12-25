@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/today/model.ts";`,
+    contents: `export * from "./src/today/model.ts"; export * from "./src/today/stepAside.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -12,7 +12,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { nextHappening, renderToday } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { nextHappening, renderToday, StepAside } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 let failures = 0;
 const check = (c, name) => {
   console.log(`${c ? "PASS" : "FAIL"} ${name}`);
@@ -49,6 +49,35 @@ check(nextHappening([H("w", 900, 1500, { kind: "storm" }), H("a", 950, 1500, { k
 check(nextHappening([H("secret", 1030, 1100, { surprise: true, announce: -1 })], now) === null, "a surprise stays secret until it runs");
 check(nextHappening([H("secret", 950, 1100, { surprise: true, announce: -1 })], now)?.live === true, "a surprise that is running shows");
 check(nextHappening([H("unannounced", 1500, 1600, { announce: 1400 })], now) === null, "one not announced yet is not shown");
+
+{
+  const DT = 1 / 60;
+  const a = new StepAside();
+  let x = 0;
+  const go = (mps, secs) => {
+    for (let t = 0; t < secs; t += DT) a.moved((x += mps * DT), 0, DT);
+  };
+  a.opened(true);
+  go(0, 2);
+  check(a.still && !a.gives(), "the card stays up for a player who stands");
+  go(3, 3);
+  check(!a.gives() && !a.still, "and for one who walks");
+  go(18, 1);
+  check(a.gives() && a.mayReturn(), "it goes when the player skis off");
+  go(3, 2);
+  check(!a.still, "it does not come back to one who still walks");
+  go(0, 0.5);
+  check(!a.still, "nor at the very moment they stop");
+  go(0, 3);
+  check(a.still, "it may come back to one who stands");
+  go(18, 1);
+  check(a.gives() && !a.mayReturn(), "the second time it goes for good");
+  a.opened(false);
+  check(!a.gives(), "a card the player asked for stays");
+  go(0, 3);
+  a.moved((x += 4000), 0, DT);
+  check(!a.fast, "a jump to another place is no speed");
+}
 
 const acts = {
   fare: (p) => (p.x > 5 ? 12 : null),

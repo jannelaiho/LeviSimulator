@@ -716,9 +716,9 @@ export class Rules {
     return null;
   }
 
-  sledding(s: S): boolean {
-    const r = this.state(s).sled;
-    return !!r && !r.done;
+  /** Also for the seconds after the finish, until the sleigh lets go. */
+  inSleigh(s: S): boolean {
+    return !!this.state(s).sled;
   }
 
   giveUp(s: S): boolean {

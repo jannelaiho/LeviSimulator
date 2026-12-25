@@ -5,7 +5,9 @@ import { seedDay, type Happening } from "../events/schedule";
 import type { SimState } from "../sim";
 import { TIME_SCALE } from "../sim/timeScale";
 import { Actors } from "../events/actors";
-import type { Act } from "../events/actors";
+import type { Act, Actor } from "../events/actors";
+import { type MushOpts, mushPose } from "../../../places/levi/content/tours/pose";
+import { SLED } from "../../../places/levi/content/tours/dims";
 import {
   dogAtDist,
   driveAway,
@@ -18,6 +20,7 @@ import {
   MUSHER_GREET_SECS,
   MUSHER_HOLD,
   MUSHER_TOTAL_SECS,
+  musherAboard,
   musherGap,
   realSecs,
   runDistance,
@@ -55,8 +58,15 @@ const CLOCK_SLACK_SECS = 5;
 export const freeHands = (s: SimState): boolean =>
   !s.interior && !s.blackout && (s.player.mode === "walk" || s.player.mode === "ski") && !s.player.bench && !(s.brawl?.downT ?? 0);
 
-const FUR_HAT = (l: { hatType: number }): void => {
+const MUSHER_LOOK = (l: { hatType: number; scale: number }): void => {
   l.hatType = 2;
+  l.scale = 1;
+};
+const MUSH: MushOpts = { lean: 0, brake: 0, kick: -1, running: false, speed: 0, dist: 0, time: 0 };
+const onRunners: NonNullable<Actor["own"]> = (pose, a, time) => {
+  MUSH.speed = a.speed;
+  MUSH.time = time;
+  mushPose(pose, MUSH);
 };
 
 /** Who first sees the team later than this after it got loose may have missed who was near it. */
@@ -82,7 +92,7 @@ export class HuskyRunGlue {
   readonly witness = new Witness();
   private sightAt = 0;
   private readonly sight = (id: number, x: number, z: number): void => this.witness.sample(id, this.sightAt, x, z, this.view.lead.x, this.view.lead.z);
-  readonly musher = { on: false, x: 0, z: 0, yaw: 0, act: "idle" as Act, speed: 0 };
+  readonly musher = { on: false, x: 0, z: 0, yaw: 0, act: "idle" as Act, speed: 0, aboard: 0 };
 
   constructor(
     readonly view: HuskyRunView,
@@ -160,7 +170,13 @@ export class HuskyRunGlue {
     m.z = this.a[1];
     m.yaw = Math.atan2(-this.a[2], -this.a[3]);
     m.speed = drive > 0 ? speed : c < MUSHER_ARRIVE_SECS ? 4.8 : 0;
-    m.act = drive > 0 ? "ski" : c < MUSHER_ARRIVE_SECS ? "walk" : "wave";
+    m.aboard = musherAboard(c);
+    m.act = drive > 0 ? "ride" : c < MUSHER_ARRIVE_SECS || m.aboard > 0 ? "walk" : "wave";
+    if (!m.aboard) return;
+    const { position, rotation } = this.view.sled;
+    m.x += (position.x + Math.sin(rotation.y) * SLED.footZ - m.x) * m.aboard;
+    m.z += (position.z + Math.cos(rotation.y) * SLED.footZ - m.z) * m.aboard;
+    if (drive > 0) m.yaw = rotation.y;
   }
 
   holdTraffic(traffic: Held & { readonly team: TeamWay }): void {
@@ -320,8 +336,11 @@ export default defineFeature("huskyrun", {
       actors.begin();
       const m = glue.musher;
       if (m.on) {
-        const a = actors.get("husky:musher", "local", "local", FUR_HAT);
-        actors.set(a, m.x, ctx.world.heightAt(m.x, m.z), m.z, m.yaw, m.act, m.speed);
+        const a = actors.get("husky:musher", "local", "local", MUSHER_LOOK);
+        const ground = ctx.world.heightAt(m.x, m.z);
+        a.own = m.act === "ride" ? onRunners : undefined;
+        a.pinned = m.act === "ride";
+        actors.set(a, m.x, ground + (view.sled.position.y + SLED.footY - ground) * m.aboard, m.z, m.yaw, m.act, m.speed);
       } else actors.remove("husky:musher");
       actors.end();
     });

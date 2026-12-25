@@ -8,6 +8,7 @@ import { allTimeOf } from "../scores/app";
 import { popCard } from "../ui/popCard";
 import { onTouch } from "../ui/touchTexts";
 import { inAirport } from "../airport/model";
+import { StepAside } from "./stepAside";
 import { nextHappening, renderToday, type Spot, type TodayBeaten, type TodayModel } from "./model";
 import { escapeHtml } from "../ui/escapeHtml.ts";
 
@@ -160,11 +161,13 @@ export default defineFeature("today", {
 
     let arrived = false;
     let waiting: { auto: boolean } | null = null;
+    const aside = new StepAside();
 
     function show(auto: boolean): void {
       arrived = true;
       markSeen();
-      waiting = ctx.ui.overlayOpen() ? { auto } : null;
+      waiting = ctx.ui.overlayOpen() || (auto && aside.fast) ? { auto } : null;
+      aside.opened(auto);
       if (waiting) return;
       const m = model();
       const spots = new Map<string, { s: Spot; name: string; icon: string }>();
@@ -209,7 +212,12 @@ export default defineFeature("today", {
     const due = (): boolean => !arrived && asPlayer && !seenToday();
     ctx.onFrame("afterNpcs", (f) => {
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
-      if (waiting && f.active && !ctx.ui.overlayOpen()) return show(waiting.auto);
+      if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt);
+      if (pop.isOpen() && aside.gives()) {
+        hide();
+        if (aside.mayReturn()) waiting = { auto: true };
+      }
+      if (waiting && f.active && !ctx.ui.overlayOpen() && (!waiting.auto || aside.still)) return show(waiting.auto);
       if (arrived || !f.active || inAirport(f.state)) return;
       activeS += f.dt;
       if (activeS < ARRIVE_DELAY_S || ctx.ui.overlayOpen()) return;

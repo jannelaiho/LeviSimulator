@@ -1236,7 +1236,7 @@ export class Vehicles {
     v.braking = easing || want < v.v - 0.4 || (v.v < 0.3 && want < 0.3);
     v.v += clamp(want - v.v, -acc * dt, acc * dt);
     if (v.v < 0.3 && free < 10) {
-      v.stopT = this.gates.length || !this.team.empty ? Math.min(v.stopT + dt, GATE_STOP_S) : v.stopT + dt;
+      v.stopT = this.gates.length || herd < HERD_LOOK_M ? Math.min(v.stopT + dt, GATE_STOP_S) : v.stopT + dt;
       if (v.stopT > 6 && v.honkT <= 0 && this.onHonk && d < 60) {
         v.honkT = 12;
         this.onHonk(

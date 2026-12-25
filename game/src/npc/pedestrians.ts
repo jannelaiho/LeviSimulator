@@ -58,8 +58,9 @@ const STAND_ROOM_M = 0.38;
 const CHAT_GAP_M = 3.6;
 /** neighbours in a queue who talk with each other */
 const QUEUE_TALK = 3;
-/** How far from the middle of a runaway team's way walkers step, and how much further out they wait until it has passed. */
-const TEAM_CLEAR_M = 1.7;
+/** Who is this near the middle of a runaway team's way goes out to the second distance, past the lane where cars go by, and waits there. */
+const TEAM_NEAR_M = 2.1;
+const TEAM_CLEAR_M = 3.4;
 const TEAM_WAIT_M = 0.4;
 /** m/s under which a walker counts as standing */
 const STOOD = 0.1;
@@ -94,6 +95,8 @@ export interface Ped extends Body, WallMem {
   talkT: number;
   lastVenue: number;
   moving: number;
+  /** on the way out of a runaway team's way, or waiting for it to pass */
+  yields: boolean;
   conga: boolean;
   guide: boolean;
   lifeT: number;
@@ -282,6 +285,7 @@ export class Pedestrians {
       heldT: 0,
       heldN: 0,
       aside: 0,
+      yields: false,
       indoors: false,
       friends: null,
       fight: null,
@@ -455,6 +459,7 @@ export class Pedestrians {
     p.heldT = 0;
     p.heldN = 0;
     p.aside = 0;
+    p.yields = false;
     p.indoors = false;
     p.fight = null;
     p.friends = null;
@@ -700,17 +705,21 @@ export class Pedestrians {
   /** Backs out of the way of a runaway team, facing it, and stands there until it has passed. */
   private letTeamBy(p: Ped, dt: number): boolean {
     const { team } = this;
-    if (!team || team.empty || p.fight || p.st || p.indoors) return false;
-    const away = team.near(p.x, p.z, TEAM_CLEAR_M + TEAM_WAIT_M);
-    if (away === Infinity) return false;
+    const near = team && !team.empty && !p.fight && !p.st && !p.indoors;
+    const away = near ? team.near(p.x, p.z, p.yields ? TEAM_CLEAR_M + TEAM_WAIT_M : TEAM_NEAR_M) : Infinity;
+    p.yields = away < Infinity;
+    if (!team || !p.yields) return false;
     const { x, z } = team.out;
     const step = clamp(TEAM_CLEAR_M - away, 0, CATCH_UP * dt);
+    const x0 = p.x,
+      z0 = p.z;
     if (step > 0) slideSolidMove(this.world, this.walls, p, x * step, z * step, 0.3, p.y, p, dt);
     p.y = this.world.heightAt(p.x, p.z);
-    p.moving = step / dt;
+    const moved = dist2(p.x - x0, p.z - z0);
+    p.moving = moved / dt;
     p.yaw += angDiff(p.yaw, Math.atan2(x, z)) * Math.min(1, dt * 8);
     const size = p.look?.scale ?? 1;
-    p.phase -= stridePhase(step / size, p.moving / size);
+    p.phase -= stridePhase(moved / size, p.moving / size);
     return true;
   }
 

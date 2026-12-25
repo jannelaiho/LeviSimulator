@@ -123,8 +123,8 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
   };
   const mid = scene((p, ped) => p.headFor(ped, 2, X + 30, Z));
   check(
-    mid.nearest > 1.4 && mid.nearest < 5,
-    `somebody in the middle of the road steps aside for the runaway team (${mid.nearest.toFixed(2)} m from its middle)`,
+    mid.nearest > 1.4 && mid.beside > 3 && mid.beside < 5,
+    `somebody in the middle of the road steps aside for the runaway team, past the lane where cars go by (waits ${mid.beside.toFixed(2)} m from its middle)`,
   );
   check(mid.fastest < 2.5, `at a walk or a trot (${mid.fastest.toFixed(1)} m/s)`);
   const crossing = scene((p, ped) => {

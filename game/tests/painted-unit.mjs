@@ -172,11 +172,15 @@ ok(footOfArc > 0.1 && footOfArc < topOfLevelView - 0.05, "the northern light sta
   const heap = painted.artMaterial("snowPiles", new T.MeshLambertMaterial({ vertexColors: true }));
   const piled = { uniforms: {}, vertexShader, fragmentShader };
   heap.onBeforeCompile(piled);
-  const sideTone = (glsl) => {
-    const [, r, g, b] = glsl.match(/vec3 lay = mix\(\s*vec3\(.*?\),\s*vec3\(\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)/).map(Number);
+  const sideTone = (glsl, name) => {
+    const [r, g, b] = glsl.split(`vec3 ${name} = mix(`)[1].split("vec3(")[2].split(",").map(Number.parseFloat);
     return (r + g + b) / 3;
   };
-  ok(sideTone(s) < sideTone(piled.fragmentShader) - 0.15, "the snowy side of a thing is darker than the side of a heap, so that it shows in flat light");
+  ok(
+    sideTone(s, "solid") < sideTone(piled.fragmentShader, "lay") - 0.15,
+    "the snowy side of a thing is darker than the side of a heap, so that it shows in flat light",
+  );
+  ok(!piled.fragmentShader.includes("vec3 solid"), "heaps keep the tones of the ground");
   ok(m.customProgramCacheKey() !== heap.customProgramCacheKey(), "things and heaps do not share a program");
 }
 

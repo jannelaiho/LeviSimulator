@@ -16,11 +16,16 @@ const HEAPED = `
   lay = mix( lay, vec3( 0.83, 0.85, 0.85 ), smoothstep( 0.15, 0.3, upright.y ) );
   lay = mix( lay, vec3( 0.95, 0.92, 0.85 ), smoothstep( 0.45, 0.65, upright.y ) );`;
 
-/** Under a grey sky all sides get the same light, so a solid thing must show its shape by its paint alone: sides darker than the level snow around it, and darker still turned from the south. */
-const ON_THINGS = `
-  vec3 lay = mix( vec3( 0.36, 0.45, 0.55 ), vec3( 0.50, 0.585, 0.665 ), smoothstep( -0.25, 0.1, upright.y ) );
-  lay *= 1.0 + 0.14 * dot( upright.xz, vec2( -0.33, 0.94 ) );
-  lay = mix( lay, vec3( 0.98, 0.945, 0.873 ), smoothstep( 0.52, 0.66, upright.y ) );`;
+/**
+ * Under a grey sky all sides get the same light, so a solid thing must show its shape by its paint alone: sides darker than
+ * the level snow around it, and darker still turned from the south. White and silver car paint, less blue or less bright than snow, stays as it was.
+ */
+const ON_THINGS = `${HEAPED}
+  float snowWhite = smoothstep( 0.62, 0.7, lo ) * smoothstep( 1.06, 1.09, diffuseColor.b / max( diffuseColor.r, 0.01 ) );
+  vec3 solid = mix( vec3( 0.36, 0.45, 0.55 ), vec3( 0.50, 0.585, 0.665 ), smoothstep( -0.25, 0.1, upright.y ) );
+  solid *= 1.0 + 0.14 * dot( upright.xz, vec2( -0.33, 0.94 ) );
+  solid = mix( solid, vec3( 0.98, 0.945, 0.873 ), smoothstep( 0.52, 0.66, upright.y ) );
+  lay = mix( lay, solid, snowWhite );`;
 
 /** White is snow and takes the tones; everything else keeps its colour. */
 const snowPaint = (tones: string): string => `#include <color_fragment>

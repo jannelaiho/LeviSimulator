@@ -28,7 +28,7 @@ import { FEAT } from "../npc/rig";
 import type { ClubConcept } from "../sim/clubs";
 import { smooth01 } from "../math.ts";
 import { alongWay, type Way, wayBack, WaysOut } from "./wayOut";
-import { GUEST_M, PASS_M, Passers, sidewaysSteps, stepAside, walkRound } from "./stepAside";
+import { comeBack, GUEST_M, PASS_M, Passers, sidewaysSteps, stepAside, walkRound } from "./stepAside";
 
 function clubOccupancy(c: ClubConcept, hour: number, o: number): number {
   const h = ((hour % 24) + 24) % 24;
@@ -548,6 +548,7 @@ export class InteriorLife {
   private readonly viewPos = new THREE.Vector3();
   private col: Collider | null = null;
   private ways: WaysOut | null = null;
+  private readonly wayOf = new Map<Spot, Way | null>();
   private readonly passers = new Passers();
   /** the passers, the guests who walk and those who step aside */
   private readonly inMotion = new Passers();
@@ -644,6 +645,7 @@ export class InteriorLife {
     this.want = null;
     this.viewOk = false;
     this.ways = null;
+    this.wayOf.clear();
   }
 
   /** Whether a camera here would be in somebody's head or body. */
@@ -774,7 +776,7 @@ export class InteriorLife {
     if (!n || n.spot.p <= 0 || !this.lay) return null;
     this.evicted.add(n);
     const s = n.spot;
-    const way = this.wayOut(s.x, s.y ?? 0, s.z);
+    const way = this.wayOut(s);
     if (way) n.walk = crowdWalk(way, t, true);
     else this.active = this.active.filter((q) => q !== n);
     if (this.want) this.want.delete(n);
@@ -798,6 +800,7 @@ export class InteriorLife {
     let pick: Npc | null = null,
       best = -Infinity,
       left = 0,
+      searched = false,
       started = false;
     for (const n of this.npcs) {
       const isOn = on.has(n);
@@ -815,8 +818,9 @@ export class InteriorLife {
         y = isOn && n.dy !== undefined ? n.dy : (s.y ?? 0),
         z = isOn && n.dz !== undefined ? n.dz : s.z;
       if (isOn && Math.hypot(x - s.x, z - s.z) > 1.2) continue;
-      if (started) continue;
-      const way = this.wayOut(s.x, s.y ?? 0, s.z);
+      if (started || (searched && !this.wayOf.has(s))) continue;
+      searched ||= !this.wayOf.has(s);
+      const way = this.wayOut(s);
       if (way) {
         const len = way[way.length - 1].at;
         if (!this.doorFree(t + (isOn ? WAVE_T + len / WALK_V : 0))) continue;
@@ -864,10 +868,15 @@ export class InteriorLife {
     return true;
   }
 
-  private wayOut(x: number, y: number, z: number): Way | null {
-    if (!this.col || !this.lay || y > 0.35) return null;
-    this.ways ??= new WaysOut(this.lay, this.col);
-    return this.ways.from(x, z);
+  private wayOut(s: Spot): Way | null {
+    if (!this.col || !this.lay || (s.y ?? 0) > 0.35) return null;
+    let way = this.wayOf.get(s);
+    if (way === undefined) {
+      this.ways ??= new WaysOut(this.lay, this.col);
+      way = this.ways.from(s.x, s.z);
+      this.wayOf.set(s, way);
+    }
+    return way;
   }
 
   private walkAt(n: Npc, t: number, p: Pose): { x: number; z: number; yaw: number } | null {
@@ -1065,7 +1074,8 @@ export class InteriorLife {
       if (!n.walk && MAKES_WAY.has(s.act) && !s.y) {
         stepAside(n, x, z, this.inMotion, this.col, dt);
         sidewaysSteps(p, n, t, n.seed);
-      } else if (n.walk || n.asideX || n.asideZ) walkRound(n, x, z, yaw, this.passers, this.col, dt);
+      } else if (n.walk) walkRound(n, x, z, yaw, this.passers, this.col, dt);
+      else comeBack(n, dt);
       x += n.asideX;
       z += n.asideZ;
       if (this.npcGame) {

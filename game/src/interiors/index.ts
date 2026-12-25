@@ -93,6 +93,7 @@ type ITarget =
   | { kind: "stand" };
 
 const CAMERA_STEP_M = 0.28;
+const CAMERA_NEAREST_M = 0.35;
 /** It comes closer at once and goes back slowly, or it pumps in a full room. */
 const CAMERA_BACK_RATE = 6;
 interface Entry {
@@ -1602,16 +1603,17 @@ export class InteriorSystem {
       const x = tgt.x + sx * d,
         z = tgt.z + sz * d;
       if (!e.col.open(x, z, 0.16)) {
-        dist = Math.max(0.35, d - dist / 12);
+        dist = Math.max(CAMERA_NEAREST_M, d - dist / 12);
         break;
       }
     }
     if (this.camRoom) dist = this.camRoom.sightTo(tgt.x, tgt.y, tgt.z, sx, sy, sz, dist);
-    for (let i = 0, d = dist; i < 14 && d >= 0.35; i++, d -= CAMERA_STEP_M) {
-      if (this.cameraTaken(e, d, sx, sy, sz, ceil)) continue;
-      dist = d;
-      break;
+    let clear = false;
+    for (let i = 0, d = dist; !clear && i < 14 && d >= CAMERA_NEAREST_M; i++, d -= CAMERA_STEP_M) {
+      clear = !this.cameraTaken(e, d, sx, sy, sz, ceil);
+      if (clear) dist = d;
     }
+    if (!clear) dist = Math.min(dist, CAMERA_NEAREST_M);
     if (!this.snapCam && dist > this.camDist) {
       let d = this.camDist + (dist - this.camDist) * (1 - Math.exp(-CAMERA_BACK_RATE * dt));
       while (d < dist && this.cameraTaken(e, d, sx, sy, sz, ceil)) d += 0.1;

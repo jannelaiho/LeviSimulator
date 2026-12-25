@@ -104,7 +104,17 @@ export function walkRound(n: Aside, x: number, z: number, yaw: number, by: Passe
     const room = PASS_M * near - Math.abs(side);
     if (room > 0 && room > Math.abs(want)) want = side > 0 ? -room : room;
   }
+  if (!want) return comeBack(n, dt);
   settleAt(n, x, z, -fz * want, fx * want, ROUND_MPS * dt, walls);
+  n.asideStep = 0;
+}
+
+/** Back to their own way or seat, also through the chair they are about to sit on. */
+export function comeBack(n: Aside, dt: number): void {
+  const off = Math.hypot(n.asideX, n.asideZ),
+    left = off > 0 ? Math.max(0, 1 - (ROUND_MPS * dt) / off) : 0;
+  n.asideX *= left;
+  n.asideZ *= left;
   n.asideStep = 0;
 }
 

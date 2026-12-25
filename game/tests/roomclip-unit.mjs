@@ -143,4 +143,34 @@ ok(!walls.length, `guests on their way to the door walk round the furniture (${f
   ok(back < 0.1, `and comes back when the player has passed (${back.toFixed(2)} m off)`);
 }
 
+{
+  const astray = [];
+  let seated = 0;
+  for (const lay of rooms) {
+    const life = new M.InteriorLife();
+    life.setLayout(lay);
+    life.setHour(21);
+    const eye = new M.THREE.PerspectiveCamera(60, 1.7, 0.1, 100);
+    eye.position.set(lay.spawn.x, 1.7, lay.spawn.z);
+    life.see(eye, M.makeCollider(lay));
+    life.setHour(9);
+    const arrived = new Set();
+    let t = 40;
+    for (; t < 60; t += 1 / 10) life.update(t, 0);
+    life.setHour(21);
+    for (; t < 110; t += 1 / 10) {
+      life.passBy(lay.spawn.x, lay.spawn.z);
+      life.update(t, 0);
+      for (const n of life.active) if (n.walk && !n.walk.out) arrived.add(n);
+    }
+    for (const n of arrived) {
+      if (n.walk || n.spot.seat === undefined || n.dx === undefined || t - n.wasT < 2 || !life.active.includes(n)) continue;
+      seated++;
+      const off = Math.hypot(n.dx - n.spot.x, n.dz - n.spot.z);
+      if (off > 0.12) astray.push(`${lay.name}: ${n.spot.role} ${off.toFixed(2)} m off`);
+    }
+  }
+  ok(seated > 100 && !astray.length, `${seated} guests who walk in end up on their own seats (${first(astray)})`);
+}
+
 if (bad) process.exit(1);

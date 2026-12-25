@@ -134,6 +134,9 @@ assert.equal(sheetsMissing(`<!-- ${link("painted", M)}${link("kunta", M)} -->`, 
 assert.equal(sheetsMissing(`sheet-painted-of-${M}-1.jpg sheet-kunta-of-${M}-1.jpg`, M), "none", "names without pictures");
 
 assert(noSheetsExplained(`## Screenshots\n\nNo sheets of ${M}: only the frame rate changes.\n`, M));
+for (const line of [`- No sheets of ${M}: why`, `> **No sheets of ${M}:** why`, `\`No sheets of ${M}: why\``]) assert(noSheetsExplained(line, M), line);
+assert(!noSheetsExplained(`**No sheets of ${M}:**`, M), "bold and no reason");
+assert(!noSheetsExplained(`\`No sheets of ${M}: <why>\``, M), "the reminder's line in backticks, not filled in");
 assert(!noSheetsExplained(`No sheets of ba9876543210: only the frame rate changes.`, M), "said of the change as it was before");
 assert(!noSheetsExplained("No sheets: only the frame rate changes.", M), "does not say which state it is about");
 assert(!noSheetsExplained(`No sheets of ${M}:\n\nNothing else.`, M), "no reason on the line");

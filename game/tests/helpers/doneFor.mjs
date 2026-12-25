@@ -81,9 +81,8 @@ export function sheetsMissing(description, looks) {
 
 const noSheetsLine = (looks) => `No sheets of ${looks}:`;
 
-/** Whether a description says, with a reason, why the change marked `looks` needs no sheets. */
 export function noSheetsExplained(description, looks) {
-  return new RegExp(`^${noSheetsLine(looks)}[ \\t]*[^\\s<]`, "m").test(description.replace(/<!--[\s\S]*?-->/g, ""));
+  return new RegExp(`^[ \\t>*_\`-]*${noSheetsLine(looks)}[ \\t*_\`]*[^\\s<*_\`]`, "m").test(description.replace(/<!--[\s\S]*?-->/g, ""));
 }
 
 const passedFile = (repo) => path.join(gitIn(repo)("rev-parse", "--path-format=absolute", "--git-common-dir").trim(), "art-shaders-passed");

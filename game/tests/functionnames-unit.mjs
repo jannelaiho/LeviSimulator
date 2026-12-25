@@ -36,6 +36,8 @@ const is = (text, skip, name) => {
 is("walk(list", 4, "walk");
 is("(v: number) => v * 2", 0, "walk > twice");
 is("(v) => twice", 0, "walk > map(...)");
+is("map((v)", 0, "walk > map(...)");
+is("filter(", 0, "walk > filter(...)");
 is("(v) => v > 0", 0, "walk > filter(...)");
 is("() => 1", 0, "Crowd > near");
 is("constructor(", 11, "Crowd > constructor");
@@ -51,8 +53,8 @@ is('() => "first"', 0, "both(...)");
 is("function (x)", 9, "wave");
 is("handlers", 0, "wave");
 is("const ä", 0, "");
-const pair = "run(function a() {}, function b() {});";
-ok(named(pair, "function a") === "run(...) > a" && named(pair, "function b") === "run(...) > b", "of two functions given to one call each keeps its own name");
+const pair = "run(x, function a() {}, function b() {});";
+ok(named(pair, "function a") === "run(...) > a" && named(pair, "function b") === "run(...) > b", "two functions given to one call each keep their own name");
 const moved = `import "./other";\n\n${source.replace("const twice", "const more = 3;\n\n  const twice")}`;
 ok(
   ["(v: number) => v * 2", "(v) => twice", "({ x })"].every((text) => named(moved, text) === named(source, text)),

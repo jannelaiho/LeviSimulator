@@ -4,6 +4,8 @@ const isFunction = (node) => /^(FunctionDeclaration|FunctionExpression|ArrowFunc
 const isClass = (node) => /^Class(Declaration|Expression)$/.test(node.type);
 const ownName = (key) => key.name ?? (key.value === undefined ? "[...]" : String(key.value));
 
+const startAfter = (before) => (isFunction(before) || isClass(before) ? before.end : before.start);
+
 /** What a node calls the function, class or object written in it, or null when it gives no name. */
 function nameFrom(node) {
   switch (node.type) {
@@ -53,8 +55,8 @@ function scopesOf(file, source) {
     for (const [key, child] of Object.entries(node)) {
       if (!child || typeof child !== "object") continue;
       if (call && key !== "arguments") visit(child, names, null);
-      // a minified build's source map often has no entry at a callback, so its place is found at the argument before it
-      else if (call) child.forEach((given, i) => visit(given, inside, { start: (child[i - 1] ?? given).start }));
+      // a minified build's source map often has no entry at a callback, so its place is found at the word or the argument before it
+      else if (call) child.forEach((given, i) => visit(given, inside, { start: startAfter(child[i - 1] ?? node.callee.property ?? node.callee) }));
       else visit(child, inside, giver);
     }
   };
@@ -73,10 +75,7 @@ export function functionNames(file, source) {
   return (line, column) => {
     const at = lines[line] + column;
     let best = null;
-    for (const scope of scopes) {
-      if (at < scope.start || at >= scope.end) continue;
-      if (!best || scope.start > best.start || (scope.start === best.start && scope.end <= best.end)) best = scope;
-    }
+    for (const scope of scopes) if (scope.start <= at && at < scope.end && !(best?.start > scope.start)) best = scope;
     return best?.name ?? "";
   };
 }

@@ -29,6 +29,8 @@ export interface Heli {
   /** ground beside the pad for a second rented helicopter, or null when there is none */
   standBeside(occupied: (at: Spot3) => boolean): { x: number; z: number } | null;
   readonly riding: boolean;
+  /** where the pad's helicopter stands, on the pad or by the landing, or null while it is away or flies */
+  readonly standing: Pose | null;
   selfFly: { label: string; price: number; start(s: SimState): boolean } | null;
 }
 
@@ -109,6 +111,7 @@ interface Hs {
   hold: ReturnType<typeof bindHoldSkip>["hold"];
   film: FilmFrame;
   pose: Pose;
+  at: Pose;
   eye: Spot;
   look: Spot;
   look3: THREE.Vector3;
@@ -177,6 +180,7 @@ function buildPad(site: Site, heli: THREE.Object3D): THREE.Group {
 const ground = (k: Hs, x: number, z: number): number => k.world.heightAt(x, z);
 
 const put = (k: Hs, p: Pose): void => {
+  Object.assign(k.at, p);
   k.heli.group.position.set(p.x, p.y, p.z);
   k.heli.group.rotation.y = p.yaw;
 };
@@ -335,7 +339,7 @@ export default defineFeature("heli", {
     const profiles = ctx.get("profiles");
     const top0 = ((p) => (p ? { x: p[0], z: p[1] } : null))(heliLanding(ctx.world.features.lifts));
     const place = ctx.world.placement;
-    const handle: Heli = { pad: null, padPose: null, lend: () => {}, giveWay: () => {}, standBeside: () => null, riding: false, selfFly: null };
+    const handle: Heli = { pad: null, padPose: null, lend: () => {}, giveWay: () => {}, standBeside: () => null, riding: false, standing: null, selfFly: null };
     if (!top0 || !place) return handle;
     const probes = padProbes(ctx, place);
     const site = findSite(PAD_NEAR, probes);
@@ -364,6 +368,7 @@ export default defineFeature("heli", {
       hold: bound.hold,
       film: new FilmFrame(ctx.app),
       pose: { x: 0, y: 0, z: 0, yaw: 0 },
+      at: { x: 0, y: 0, z: 0, yaw: 0 },
       eye: { x: 0, y: 0, z: 0 },
       look: { x: 0, y: 0, z: 0 },
       look3: new THREE.Vector3(),
@@ -391,6 +396,7 @@ export default defineFeature("heli", {
     };
     handle.standBeside = (occupied) => findStand(padPose, probes, occupied);
     Object.defineProperty(handle, "riding", { get: () => !!k.run });
+    Object.defineProperty(handle, "standing", { get: () => (k.run || !heli.group.visible ? null : k.at) });
     ctx.world.root.add(group);
     ctx.onDispose(() => {
       group.removeFromParent();

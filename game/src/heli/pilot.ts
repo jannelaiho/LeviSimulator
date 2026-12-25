@@ -56,7 +56,7 @@ export interface Stick {
 export interface Probes {
   heightAt(x: number, z: number): number;
   blocked(x: number, y: number, z: number): boolean;
-  /** moves a circle at height y out of house walls */
+  /** moves a circle at height y out of house walls, trees and pylons */
   offWalls?(at: { x: number; z: number }, y: number, r: number): boolean;
   edge: number;
 }
@@ -74,26 +74,31 @@ export const forwardSpeed = (f: Flight): number => -Math.sin(f.yaw) * f.vx - Mat
 
 export const ROTOR_R = 5.2;
 const RIM = 1.3;
+const RIM_GAP = 0.6;
 /** Circles round the rotor's rim, and one for the tail rotor: metres right of the mast, behind it, up, and radius. */
 const SPINNING: readonly (readonly [number, number, number, number])[] = [
-  ...Array.from({ length: 8 }, (_, i) => {
-    const a = (i / 8) * Math.PI * 2;
-    return [Math.cos(a) * (ROTOR_R - RIM), Math.sin(a) * (ROTOR_R - RIM), 3.3, RIM] as const;
+  ...Array.from({ length: 16 }, (_, i) => {
+    const a = (i / 16) * Math.PI * 2,
+      r = i % 2 ? RIM_GAP : RIM;
+    return [Math.cos(a) * (ROTOR_R - r), Math.sin(a) * (ROTOR_R - r), 3.3, r] as const;
   }),
   [0, 6.2, 1.9, 0.9],
 ];
 const WALL_SLIDE = 3;
+const SQUEEZE_M = 0.05;
 const clearAt = { x: 0, z: 0 };
 
-/** Eases the helicopter sideways until its rotors are clear of the houses beside it. */
-function rotorsOffWalls(f: Flight, y: number, p: Probes, dt: number): void {
-  if (!p.offWalls) return;
+let x0 = 0,
+  x1 = 0,
+  z0 = 0,
+  z1 = 0;
+
+/** Finds how far the houses on each side push the rotors, and answers by how much the gap between them is too narrow. */
+function pushRotors(f: Flight, y: number, p: Probes): number {
+  x0 = x1 = z0 = z1 = 0;
+  if (!p.offWalls) return 0;
   const s = Math.sin(f.yaw),
     c = Math.cos(f.yaw);
-  let x0 = 0,
-    x1 = 0,
-    z0 = 0,
-    z1 = 0;
   for (const [right, back, up, r] of SPINNING) {
     const x = f.x + c * right + s * back,
       z = f.z - s * right + c * back;
@@ -105,8 +110,29 @@ function rotorsOffWalls(f: Flight, y: number, p: Probes, dt: number): void {
     z0 = Math.min(z0, clearAt.z - z);
     z1 = Math.max(z1, clearAt.z - z);
   }
-  const dx = x0 + x1,
-    dz = z0 + z1,
+  return Math.max(Math.min(-x0, x1), Math.min(-z0, z1));
+}
+
+/** Eases the helicopter sideways until its rotors are clear of the houses beside it, and stops it before a gap too narrow for them. */
+function rotorsOffWalls(f: Flight, ox: number, oz: number, y: number, p: Probes, dt: number): void {
+  const squeeze = pushRotors(f, y, p);
+  if (squeeze > SQUEEZE_M) {
+    const nx = f.x,
+      nz = f.z;
+    f.x = ox;
+    f.z = oz;
+    if (pushRotors(f, y, p) < squeeze) {
+      f.vx = f.vz = 0;
+      return;
+    }
+    f.x = nx;
+    f.z = nz;
+    pushRotors(f, y, p);
+  }
+  // pushed from both sides it goes to the middle, where a full step would swing it to and fro
+  const share = squeeze > 0 ? 0.5 : 1;
+  const dx = (x0 + x1) * share,
+    dz = (z0 + z1) * share,
     far = Math.hypot(dx, dz);
   if (far < 1e-4) return;
   const k = Math.min(1, ((Math.hypot(f.vx, f.vz) + WALL_SLIDE) * dt) / far);
@@ -172,7 +198,7 @@ export function stepFlight(f: Flight, stick: Stick, p: Probes, dt: number, engin
     ny = Math.max(f.y, top);
     f.vy = Math.min(f.vy, 0);
   }
-  rotorsOffWalls(f, ny, p, dt);
+  rotorsOffWalls(f, ox, oz, ny, p, dt);
   if (p.blocked(f.x, ny, f.z)) {
     const nx = f.x;
     const nz = f.z;

@@ -1,3 +1,5 @@
+import type { RiddenChair } from "../types";
+
 export type LiftKind = "chair" | "cabin" | "tow";
 
 export interface LiftPlace {
@@ -23,7 +25,7 @@ const CATCH_UP_EASE = 1.5;
 const SEATED_M = 1;
 const PLACES: Record<LiftKind, number> = { chair: 4, cabin: 3, tow: 1 };
 
-class LiftRider implements LiftPlace {
+class LiftRider implements LiftPlace, RiddenChair {
   x = 0;
   y = 0;
   z = 0;
@@ -55,6 +57,8 @@ class LiftRider implements LiftPlace {
   restX = 0;
   restY = 0;
   restZ = 0;
+  chairX = 0;
+  chairZ = 0;
 
   constructor(readonly id: number) {}
 
@@ -77,6 +81,9 @@ class LiftRider implements LiftPlace {
 export class SharedLift {
   private readonly riders: LiftRider[] = [];
   private placed = 0;
+  /** the chairs, cabins and tows drawn this frame; one that is gone stays a frame longer */
+  readonly chairs: RiddenChair[] = [];
+  private listed = 0;
 
   /** `seatAt`: how high a chair or cabin hangs at a place on the line, or null off every line */
   constructor(public seatAt: ((x: number, z: number) => number | null) | null = null) {}
@@ -99,6 +106,8 @@ export class SharedLift {
     }
     for (const r of riders) r.seen = false;
     this.placed = 0;
+    this.chairs.length = this.listed;
+    this.listed = 0;
   }
 
   /** Each rider once a frame, me first. The answer holds where to draw them. */
@@ -133,7 +142,14 @@ export class SharedLift {
     r.x += r.restX *= k;
     r.y += r.restY *= k;
     r.z += r.restZ *= k;
+    if (r.hasChair) this.listChair(r);
     return r;
+  }
+
+  private listChair(r: LiftRider): void {
+    r.chairX = r.x + Math.cos(r.yaw) * r.chairSide;
+    r.chairZ = r.z - Math.sin(r.yaw) * r.chairSide;
+    this.chairs[this.listed++] = r;
   }
 
   /** Riders placed this frame come first in the list, in the order they came. */

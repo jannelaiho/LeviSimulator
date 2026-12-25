@@ -24,7 +24,7 @@ Merge only when all of these hold:
 
 1. **An independent review is posted** on the pull request for the head commit with `tools/review-pr.sh post`
    (the `review` skill; `ship-pr.sh` refuses until a review with the lines `Verdict:` and `Independent agent review:` is
-   there, and a reviewer subagent only writes the file, so you post it), with the verdict **no blocking findings** (the
+   there, and the reviewer posts it itself: never write a verdict for your own change), with the verdict **no blocking findings** (the
    `review` skill). A new head caused only by commit metadata or ancestry changing, including a base-only
    rebase with the same patch, keeps the existing review; verify that the patch is unchanged and do not launch
    another reviewer. A fix after the review that only adds, removes or rewords whole-line comments or blank lines

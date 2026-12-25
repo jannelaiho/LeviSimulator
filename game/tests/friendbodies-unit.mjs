@@ -132,6 +132,26 @@ function meet({ cur = {}, car = null, me = {}, room = null, roomWorld = null, ha
   m.go(0, -12, 0.4);
   ok(m.at.z < Z - 1.5 && Math.abs(m.s.player.vz + 12) < 1, "a skier who brushes a friend at speed is turned aside, not stopped");
 }
+for (const [mode, x] of [
+  ["ski", 0.05],
+  ["walk", 0.05],
+  ["ski", 0.4],
+]) {
+  const m = meet({ me: { x: X + x, y: Y + 3, z: Z, mode, grounded: false } });
+  let inHead = 0;
+  for (let vy = 0; m.at.y > Y; vy += 9.81 * DT) {
+    m.at.y -= vy * DT;
+    m.s.player.speed = vy;
+    m.tick();
+    if (m.at.y < Y + 1.45 && Math.hypot(m.at.x - X, m.at.z - Z) < 0.5) inHead++;
+  }
+  ok(inHead === 0 && Math.hypot(m.at.x - X, m.at.z - Z) > 0.7, `falling on a friend's head in mode ${mode}, ${x} m off, ends beside them and not in them`);
+}
+{
+  const m = meet({ me: { x: X, y: Y + 2, z: Z + 3, mode: "ski", grounded: false } });
+  m.go(0, -12, 0.4);
+  ok(m.at.x === X && m.at.z < Z - 0.5, "a jump clear over a friend is not turned aside");
+}
 for (const [what, o] of [
   ["a muted player", { muted: true }],
   ["a friend who lies on the ground", { cur: { flags: g.F.grounded | g.F.down } }],

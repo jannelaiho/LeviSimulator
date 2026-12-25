@@ -13,6 +13,7 @@ import {
   friendCars,
   LET_THROUGH_S,
   LetThrough,
+  OVER_HEAD_M,
   pushFromBody,
   ROOM_GAP_M,
   SAME_LEVEL_M,
@@ -70,6 +71,7 @@ export default defineFeature("friendBodies", {
     const outdoors = (s: SimState, dt: number, wants: boolean): number => {
       const p = s.player;
       const { list } = net.remotes;
+      const reach = p.grounded ? SAME_LEVEL_M : OVER_HEAD_M;
       let n = 0;
       let moved = false;
       for (let i = 0; i < list.length; i++) {
@@ -91,7 +93,7 @@ export default defineFeature("friendBodies", {
           }
           continue;
         }
-        if (!wants || !onOwnFeet(c) || Math.abs(c.y - p.y) > SAME_LEVEL_M) continue;
+        if (!wants || !onOwnFeet(c) || c.y - p.y > SAME_LEVEL_M || p.y - c.y > reach) continue;
         if (through.lets(r.id)) {
           if (Math.hypot(r.held.x - p.x, r.held.z - p.z) > BODY_GAP_M) through.clear(r.id);
         } else if (pushFromBody(p, p, r.held.x, r.held.z, BODY_GAP_M, p.mode === "ski", dt)) {
@@ -171,7 +173,9 @@ function stepTowards(p: { x: number; z: number; vx: number; vz: number }, to: { 
 
 function moving(t: TickInfo): boolean {
   const { input, state } = t;
-  return Math.abs(input.forward) + Math.abs(input.right) > 0.05 || (state.player.mode === "ski" && state.player.speed > GLIDING_MPS);
+  const { player } = state;
+  if (!state.interior && !player.grounded) return true;
+  return Math.abs(input.forward) + Math.abs(input.right) > 0.05 || (player.mode === "ski" && player.speed > GLIDING_MPS);
 }
 
 /** Whether my own feet or skis carry me, and nothing else moves me. */

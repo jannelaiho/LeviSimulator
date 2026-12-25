@@ -1,4 +1,4 @@
-import { keyText } from "../ui/keyLayout";
+import { keyLayout, keyText } from "../ui/keyLayout";
 import { wxPanelLines } from "../weather/runtime";
 import { stripEmoji } from "../ui/theme";
 import * as THREE from "three";
@@ -762,6 +762,8 @@ export class EventSystem {
   }
 
   private raceEl: HTMLDivElement | null = null;
+  private raceHtml = "";
+  private raceKeys = keyLayout();
   /** `board`: a list of results that stands there for a while, not a run to steer by, so news may show. */
   private hudPanel(html: string | null, board = false): void {
     if (html === null || this.karaoke.visible) {
@@ -774,9 +776,10 @@ export class EventSystem {
     this.raceEl ??= racePanel(this.o.hudRoot);
     this.raceEl.style.display = "";
     this.raceEl.classList.toggle("board", board);
-    if ((this.raceEl as HTMLDivElement & { _h?: string })._h !== html) {
+    if (this.raceHtml !== html || this.raceKeys !== keyLayout()) {
       this.raceEl.innerHTML = keyText(onTouch(stripEmoji(html)));
-      (this.raceEl as HTMLDivElement & { _h?: string })._h = html;
+      this.raceHtml = html;
+      this.raceKeys = keyLayout();
     }
   }
 

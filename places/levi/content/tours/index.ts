@@ -9,6 +9,7 @@ import { driveOf } from "../../../../game/src/sim/vehicle";
 import { crash } from "../../../../game/src/sim/physics";
 import type { loadWorld } from "../../../../game/src/world";
 import type { NpcSystem } from "../../../../game/src/npc";
+import { deerOverlap, giveWay, PUSH } from "../../../../game/src/npc/beast/apart";
 import { strideRad } from "../../../../game/src/npc/deerGait";
 import { followBend, type Bend } from "../../../../game/src/npc/beast/bend";
 import { followRest, LIE_S, RISEN, type Resting } from "../../../../game/src/npc/beast/rest";
@@ -93,6 +94,7 @@ const START_AGAIN_R = 6;
 const WAKE_M = 6;
 const LICHEN_M = 16;
 const ELBOW_ROOM_M = 1.8;
+const GIVE_V = 1;
 const FARM_LIE_CHANCE = 0.15;
 const MOST_LYING = 0.6;
 export const TOUR_SLED_NAME = "Overpromise rental snowmobile";
@@ -1457,6 +1459,26 @@ export class ToursGlue {
     if (Math.hypot(p.x - pd.x, p.z - pd.z) > 160 && !this.herd.some((d) => d.out) && !this.boarders.some((d) => d.out)) return;
     this.moveDeer(this.herd, dt, s, a);
     this.moveDeer(this.boarders, dt, s, a);
+    this.keepApart(GIVE_V * dt);
+  }
+
+  private keepApart(most: number): void {
+    const own = this.herd.length,
+      all = own + this.boarders.length;
+    for (let i = 0; i < all; i++) {
+      const d = i < own ? this.herd[i] : this.boarders[i - own];
+      if (d.ridden) continue;
+      for (let j = i + 1; j < all; j++) {
+        const q = j < own ? this.herd[j] : this.boarders[j - own];
+        if (q.ridden || !deerOverlap(d, q)) continue;
+        const dw = d.v > 0.02,
+          qw = q.v > 0.02;
+        const { x, z } = PUSH;
+        if (dw) giveWay(this.o.world, d, -x, -z, most);
+        if (qw) giveWay(this.o.world, q, x, z, most);
+        if (!dw && !qw && !(d.eatT > 0)) d.t = 0;
+      }
+    }
   }
 
   private mayLie(herd: readonly Deer[], d: Deer): boolean {

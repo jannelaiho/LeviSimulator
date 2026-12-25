@@ -1,5 +1,6 @@
 import { TOUCH } from "../ui/device";
 import { escapeHtml as esc } from "../ui/escapeHtml";
+import { keyText } from "../ui/keyLayout";
 
 export interface BoardNotice {
   title: string;
@@ -45,7 +46,7 @@ export class BoardOverlay {
       .join("");
     this.el.innerHTML =
       `<div style="font:bold 20px/1.2 system-ui,sans-serif;border-bottom:2px solid #6b4a30;padding-bottom:6px;margin-bottom:6px">${esc(n.title)}</div>${rows}` +
-      `<div style="margin-top:10px;font-size:12px;opacity:.7">${esc(n.foot ?? "")} · ${TOUCH ? "Tap to close" : "<kbd>E</kbd> or <kbd>Esc</kbd> to close"}</div>`;
+      `<div style="margin-top:10px;font-size:12px;opacity:.7">${esc(n.foot ?? "")} · ${TOUCH ? "Tap to close" : keyText("<kbd>E</kbd> or <kbd>Esc</kbd> to close")}</div>`;
     this.el.style.display = "block";
     this.isOpen = true;
     this.at = performance.now();

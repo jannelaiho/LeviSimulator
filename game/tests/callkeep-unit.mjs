@@ -29,6 +29,8 @@ const element = () => {
 document.createElement = element;
 document.head = element();
 globalThis.setInterval = () => 0;
+const onKey = [];
+globalThis.addEventListener = (type, fn) => type === "keydown" && onKey.push(fn);
 let now = 100_000;
 performance.now = () => now;
 Date.now = () => now;
@@ -969,6 +971,27 @@ for (const n of [3, 4, 5]) {
   c.calls.answer();
   opens();
   ok(listed && b.calls.livePeers.has(3) && !box.innerHTML.includes("vc-miss"), "and by a friend who joins the group call");
+}
+
+{
+  onKey.length = 0;
+  const v = village("Aino", "Bertta");
+  const [a, b] = v.players;
+  const press = (code, button) => onKey[1]({ code, target: { closest: () => button ?? null }, preventDefault() {}, stopPropagation() {} });
+  let closed = 0;
+  b.phone.close = () => closed++;
+  v.join(a);
+  v.join(b);
+  a.calls.dial(b.id);
+  ok(b.calls.st === "in", "the phone rings");
+  press("Enter", { click: () => b.calls.hangup() });
+  ok(b.calls.st === "idle" && a.calls.st === "idle", "Enter on Decline declines the call, it does not answer it");
+  v.run(60);
+  a.calls.dial(b.id);
+  press("Escape");
+  ok(closed === 1 && b.calls.st === "in", "Esc puts the phone away and the call rings on");
+  press("Enter");
+  ok(b.calls.st === "live", "Enter with no button chosen answers");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

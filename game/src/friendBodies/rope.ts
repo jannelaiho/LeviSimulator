@@ -1,0 +1,29 @@
+import type { LiftPath } from "../sim";
+import { seatUnderRope } from "../sim/physics";
+
+const BESIDE_ROPE_M = 2;
+/** a chair may be drawn a little past either end of the line */
+const PAST_END_M = 12;
+
+/** How high riders sit at a place on the nearest of these lifts, or null when none runs there. */
+export function seatOnLine(paths: readonly LiftPath[], x: number, z: number, heightAt: (x: number, z: number) => number): number | null {
+  let nearest = Infinity;
+  let rope = 0;
+  for (const { points } of paths) {
+    const last = points.length - 2;
+    for (let i = 0; i <= last; i++) {
+      const a = points[i];
+      const b = points[i + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const f = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1);
+      const on = Math.min(1, Math.max(0, f));
+      const off = Math.hypot(a.x + dx * on - x, a.z + dz * on - z);
+      const isEnd = (i === 0 && f < 0) || (i === last && f > 1);
+      if (off >= nearest || off > (isEnd ? PAST_END_M : BESIDE_ROPE_M)) continue;
+      nearest = off;
+      rope = a.y + (b.y - a.y) * on;
+    }
+  }
+  return nearest === Infinity ? null : seatUnderRope(rope, heightAt(x, z));
+}

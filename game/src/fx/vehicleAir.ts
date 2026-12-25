@@ -38,7 +38,7 @@ const TRACK_PER_S = 240 * SPARSE;
 const TRACK_BACK_M = 1.25;
 
 /** The exhaust of vehicles in frost, in one draw call, and the snow they throw up, in the draw call of the skis' spray. */
-class VehicleAir {
+export class VehicleAir {
   points: THREE.Points | null = null;
   spray: SkiSpray | null = null;
   private pos = new Float32Array(N * 3);

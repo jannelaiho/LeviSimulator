@@ -138,7 +138,7 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --only night --style painted      # som
 node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # any two commits, such as another pull request
 ```
 
-- The rows, not in the order of the sheet: `people` (seven outfits from close by, someone with skis on the shoulder, someone with a snowboard and a backpack), `street` (a car, a sign, houses), `yard` (a village yard
+- The rows, not in the order of the sheet: `people` (seven outfits from close by, someone with skis on the shoulder, someone with a snowboard and a backpack), `street` (a car at speed with wheel snow, exhaust and wreck smoke frozen behind it, a sign, houses), `yard` (a village yard
   from above), `chairs` (a chairlift with hoods),
   `track` (snow, forest, the start of a ski track), `night` (the same people, lamp light, an owner who chases a thief),
   `sky` (the square under northern lights), `room` (a bar with guests), `low` (the street again, on low graphics), `phone-cars` (parked cars) and
@@ -158,7 +158,8 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # a
   `Math.random` more or less often does not, so exhaust, sparks and the like may differ in it without a fault.
 - Seeded pictures and films run without sound (`--perf` and `--profile` keep it) and stop trying to reach the server; no seeded page backs up the save, and timers left from the title screen start again on the page's clock: all of these follow real time, and moved smoke between runs of one build.
 - A row that says it was taken some seconds apart compares two moments, not two looks: run the command again.
-- It exits 1 when a pair is missing. A commit from before 23 December 2026 lacks `L.setup.row` and `L.setup.chaser`, so `people` and `night` fail on it.
+- It exits 1 when a pair is missing. A commit from before 23 December 2026 lacks `L.setup.row` and `L.setup.chaser`, so `people` and `night` fail on it, and one from before 25 December lacks
+  `L.setup.wheelSnow`, so `street` and `low` do.
 - A new thing that no stop shows gets its own pair with `look.mjs --seed 1` as well. When a fault in looks slips through, move or add a stop
   (`STOPS`, or `PHONES` for the phone), and keep the whole run under five minutes. Each change of `--time` between two stops costs ten seconds or more, so the night stops
   stand together, then the day ones.

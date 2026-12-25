@@ -10,7 +10,7 @@ import type { World } from "../types";
 import type { WorldInternals } from "../world";
 import { audio } from "../audio";
 import { notify } from "../ui/notif";
-import { Actors, type Act, type Actor } from "./actors";
+import { Actors, type Act, type Actor, type Clearing } from "./actors";
 import { Beacons } from "./beacons";
 import { TourBus } from "./bus";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
@@ -528,6 +528,8 @@ export class EventSystem {
     }
 
     this.actors.begin();
+    this.clearing.dt = this.dt;
+    this.clearing.market = solidsOf(MARKET_SOLIDS);
     this.props.setViewer(cam);
     this.props.begin(this.dt);
     this.flames.begin();
@@ -1052,6 +1054,11 @@ export class EventSystem {
   }
 
   private readonly solid = (x: number, z: number, r: number): boolean => touchesSolid(this.o.world, x, z, r);
+  private readonly clearing: Clearing = { solid: this.solid, heightAt: (x, z) => this.y(x, z), market: undefined, dt: 0 };
+
+  private setClear(a: Actor, x: number, z: number, yaw: number, act: Act, speed = 0): void {
+    this.actors.setClear(a, x, z, yaw, act, speed, this.clearing);
+  }
 
   private spectators(
     key: string,
@@ -1221,7 +1228,7 @@ export class EventSystem {
         z = a[1] + uz * L * f + lz * side * (13 + (i % 3));
       const act: Act = t >= RACE_BETS && t < RACE_END + 4 ? "cheer" : "idle";
       const sp = this.actors.get(`${h.id}:s${i}`, i % 4 ? "street" : "kid", i % 4 ? "tourist" : "kid");
-      this.actors.set(sp, x, this.y(x, z), z, yawOf(-lx * side, -lz * side), act);
+      this.setClear(sp, x, z, yawOf(-lx * side, -lz * side), act);
     }
     if (t >= RACE_BETS && t < RACE_END) {
       this.chant(
@@ -1323,7 +1330,9 @@ export class EventSystem {
     const bd = (this.foamBanner ??= (() => {
       for (const d of [6, 5, 4, 3, 2.2]) {
         const [x, z] = doorFront(v, d);
-        if (![-3, 3].some((o) => this.o.world.isOnRoad(x + Math.cos(by) * o, z - Math.sin(by) * o))) return d;
+        if ([-3, 3].some((o) => this.o.world.isOnRoad(x + Math.cos(by) * o, z - Math.sin(by) * o))) continue;
+        if ([-3, -2, -1, 0, 1, 2, 3].some((o) => this.solid(x + Math.cos(by) * o, z - Math.sin(by) * o, 0.4))) continue;
+        return d;
       }
       return -1;
     })());
@@ -1338,7 +1347,8 @@ export class EventSystem {
         r = 1.5 + (i % 4) * 1.3;
       const x = cx + Math.cos(ang) * r,
         z = cz + Math.sin(ang) * r;
-      this.actors.set(a, x, this.y(x, z) - 0.35 * grow, z, ang + this.time * 0.2, "dance");
+      this.setClear(a, x, z, ang + this.time * 0.2, "dance");
+      a.y -= 0.35 * grow;
     }
     this.chant(`${h.id}:d`, ["VAAHTOA!", "I lost a boot!", "Best. Day. Ever.", "It's in my ears!", "Ski boots are dance shoes now"], cx, y0 + 2.4, cz, 3.5);
   }
@@ -1355,7 +1365,7 @@ export class EventSystem {
       a.drunk = i % 3 ? 0.1 : 0.6;
       const qx = x + tx * (2 + i * 0.8),
         qz = z + tz * (2 + i * 0.8);
-      this.actors.set(a, qx + (i % 2) * 0.4, this.y(qx, qz), qz, yawOf(-tx, -tz) + Math.sin(i) * 0.4, i % 4 === 0 ? "phone" : "idle");
+      this.setClear(a, qx + (i % 2) * 0.4, qz, yawOf(-tx, -tz) + Math.sin(i) * 0.4, i % 4 === 0 ? "phone" : "idle");
     }
     this.chant(
       `${h.id}:q`,
@@ -1433,8 +1443,8 @@ export class EventSystem {
       const m = polttaritAt(this.P, h, now, i, o6);
       const px = m[0],
         pz = m[1];
-      if (m[2] !== 0 || m[3] !== 0) this.actors.set(a, px, this.y(px, pz), pz, yawOf(m[2], m[3]), "walk", 1.3);
-      else this.actors.set(a, px, this.y(px, pz), pz, groom ? this.time * 0.5 : yawOf(m[4] - px, m[5] - pz), groom ? "dance" : i % 2 ? "cheer" : "dance");
+      if (m[2] !== 0 || m[3] !== 0) this.setClear(a, px, pz, yawOf(m[2], m[3]), "walk", 1.3);
+      else this.setClear(a, px, pz, groom ? this.time * 0.5 : yawOf(m[4] - px, m[5] - pz), groom ? "dance" : i % 2 ? "cheer" : "dance");
     }
     this.chant(
       h.id,
@@ -1550,11 +1560,12 @@ export class EventSystem {
         S.z = pz;
         S.frame = this.frame;
       }
-      if (m[2] !== 0 || m[3] !== 0) this.actors.set(a, px, this.y(px, pz), pz, yawOf(m[2], m[3]), "walk", 1.2);
+      if (!star && (m[2] !== 0 || m[3] !== 0)) this.setClear(a, px, pz, yawOf(m[2], m[3]), "walk", 1.2);
+      else if (m[2] !== 0 || m[3] !== 0) this.actors.set(a, px, this.y(px, pz), pz, yawOf(m[2], m[3]), "walk", 1.2);
       else if (star) this.actors.set(a, px, this.y(px, pz), pz, this.time * 0.3, "wave", 1.2);
       else {
-        this.actors.set(a, px, this.y(px, pz), pz, yawOf(m[4] - px, m[5] - pz), "phone", 1.2);
-        if (Math.sin(this.time * 3.1 + k * 2.7) > 0.97) this.flames.add(px, this.y(px, pz) + 1.9, pz, 1.6, 1, 1, 1, 1);
+        this.setClear(a, px, pz, yawOf(m[4] - px, m[5] - pz), "phone", 1.2);
+        if (Math.sin(this.time * 3.1 + k * 2.7) > 0.97) this.flames.add(a.x, a.y + 1.9, a.z, 1.6, 1, 1, 1, 1);
       }
     }
     if (S.door >= 0 && !coming) S.door = -1;
@@ -1604,7 +1615,7 @@ export class EventSystem {
       const a = this.actors.get(`${h.id}:k${i}`, kid ? "kid" : "street", kid ? "kid" : "tourist");
       const px = x + qx * (2.5 + i * 0.9) + (i % 2) * 0.3,
         pz = z + qz * (2.5 + i * 0.9);
-      this.actors.set(a, px, this.y(px, pz), pz, yawOf(x - px, z - pz), i === 0 ? "wave" : "idle");
+      this.setClear(a, px, pz, yawOf(x - px, z - pz), i === 0 ? "wave" : "idle");
     }
     this.chant(h.id, ["HO HO HOO!", "Have you been nice this year?", "Joulupukki has seen your bar tab", "Next! No pushing, Elias."], x, y + 2.6, z, 5);
   }
@@ -1634,7 +1645,7 @@ export class EventSystem {
           const ang = i * 1.3 + v * 0.9;
           const ax = x + Math.cos(ang) * 4.2,
             az = z + Math.sin(ang) * 4.2;
-          this.actors.set(a, ax, this.y(ax, az), az, yawOf(x - ax, z - az), v ? "point" : "phone");
+          this.setClear(a, ax, az, yawOf(x - ax, z - az), v ? "point" : "phone");
         }
       }
       if (live && Math.hypot(x - cam.x, z - cam.z) < 25)
@@ -1865,7 +1876,7 @@ export class EventSystem {
         r = 1.8 + (i % 2);
       const px = x + Math.cos(ang) * r,
         pz = z + Math.sin(ang) * r;
-      this.actors.set(a, px, this.y(px, pz), pz, yawOf(x - px, z - pz), i % 2 ? "dance" : "phone");
+      this.setClear(a, px, pz, yawOf(x - px, z - pz), i % 2 ? "dance" : "phone");
     }
     this.chant(
       `${h.id}:door`,

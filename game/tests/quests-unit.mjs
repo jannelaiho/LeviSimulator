@@ -4,7 +4,7 @@ import { build } from "./helpers/build.mjs";
 const out = await build({
   stdin: {
     contents: `
-      export { QUESTS, QUEST_BY_ID } from "./src/quests/defs.ts";
+      export { QUESTS, QUEST_BY_ID, wheelTitle } from "./src/quests/defs.ts";
       export { STEP_QUESTS } from "./src/legend/steps.ts";
       export { touchText } from "./src/ui/touchTexts.ts";
       export { FINALES } from "./src/legend/finales.ts";
@@ -22,7 +22,7 @@ const out = await build({
 });
 installStorageStub();
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { QUESTS, QUEST_BY_ID, STEP_QUESTS, touchText, FINALES, FINALES_MORE, applyCommand, newState } = M;
+const { QUESTS, QUEST_BY_ID, wheelTitle, STEP_QUESTS, touchText, FINALES, FINALES_MORE, applyCommand, newState } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -68,6 +68,9 @@ for (const [id, step, name] of [
     `${id} step ${step + 1}: the tracker says so`,
   );
 }
+
+const cut = [...QUESTS, ...STEP_QUESTS, ...FINALES, ...FINALES_MORE].map(wheelTitle).filter((t) => t.length > 22 || t.endsWith("…"));
+ok(!cut.length, `no quest's name is cut on the wheel ${cut.join(", ")}`);
 
 const NAMES_KEY = /(?<![\p{L}\p{N}.'’])(?:[B-HJ-Z]|Shift|Space)(?![\p{L}\p{N}'’])/u;
 for (const q of [...QUESTS, ...STEP_QUESTS, ...FINALES, ...FINALES_MORE])

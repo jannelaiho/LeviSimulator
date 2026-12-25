@@ -428,6 +428,7 @@ export class LedWall {
   private g: CanvasRenderingContext2D;
   private acc = 0;
   private t = 0;
+  private dark = false;
   constructor() {
     const [c, g] = canvas(128, 64);
     this.g = g;
@@ -439,6 +440,7 @@ export class LedWall {
     this.acc += dt;
     if (this.acc < 1 / 15) return;
     this.acc = 0;
+    this.dark = false;
     const g = this.g;
     g.fillStyle = "#000";
     g.fillRect(0, 0, 128, 64);
@@ -447,6 +449,13 @@ export class LedWall {
       g.fillStyle = `hsl(${(i * 22 + this.t * 60) % 360},100%,55%)`;
       for (let y = 0; y < h; y += 4) g.fillRect(i * 8 + 1, 62 - y, 6, 3);
     }
+    this.texture.needsUpdate = true;
+  }
+  off(): void {
+    if (this.dark) return;
+    this.dark = true;
+    this.g.fillStyle = "#000";
+    this.g.fillRect(0, 0, 128, 64);
     this.texture.needsUpdate = true;
   }
 }

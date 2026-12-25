@@ -729,13 +729,13 @@ const PROPS: Record<string, PropFn> = {
     }
     const atBack = groups.map((g) => Math.max(0, (p.z - g.position.z) / 2.6));
     c.geos.push(cone);
-    c.anims.push(({ lampT: t, bar }) => {
+    c.anims.push(({ lampT: t, bar, gig }) => {
       const beat = Math.floor(bar * 2);
       for (let i = 0; i < groups.length; i++) {
         const g = groups[i];
         g.rotation.x = Math.sin(t * (0.7 + i * 0.13) + i) * (0.5 - 0.15 * atBack[i]) - 0.25 * atBack[i];
         g.rotation.z = Math.cos(t * (0.9 + i * 0.11) + i * 2) * 0.5;
-        g.visible = (beat + i) % 4 !== 0;
+        g.visible = gig && (beat + i) % 4 !== 0;
       }
     });
   },
@@ -761,7 +761,7 @@ const PROPS: Record<string, PropFn> = {
     const w = p.w ?? 6,
       h = p.h ?? 2.5;
     plane(c, lw.texture, p.x, (p.y ?? 1) + h / 2, p.z, Math.PI, w, h);
-    c.anims.push(({ dt, lampT, beat }) => lw.update(dt, lampT, beat));
+    c.anims.push(({ dt, lampT, beat, gig }) => (gig ? lw.update(dt, lampT, beat) : lw.off()));
   },
   sofa: clad(WOOL, (c, p) => {
     const b = c.b;

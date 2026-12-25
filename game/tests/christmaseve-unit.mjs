@@ -172,7 +172,12 @@ ok([21, 23, 0.5].every(M.gigOn) && !M.gigOn(15), "the band is back on the 25th")
 const sharedDay = Math.floor(M.worldMinutes(Date.now()) / 1440) + 1;
 const happening = (day) => ({ id: `${day}:lastparcels:0`, kind: "lastparcels", start: 14 * 60, shift: day - 1, x: from.x, z: from.z });
 let today = happening(sharedDay);
-const events = { rules: { active: () => today }, places: { santa: [from.x, from.z], square: [from.x, from.z - 5] }, setErrand() {} };
+let noonVisit = null;
+const events = {
+  rules: { active: (_, kind) => (kind === "santa" ? noonVisit : today) },
+  places: { santa: [from.x, from.z], square: [from.x, from.z - 5] },
+  setErrand() {},
+};
 const parcels = new M.LastParcels({
   get: () => events,
   npcs: { extras: [], bubbles: { say() {} } },
@@ -240,6 +245,15 @@ tick({ ...out(from.x + 6), time: 901 });
 ok(stops(), "and closes when that has gone");
 tick({ ...out(from.x + 200), time: 901 });
 ok(!stops(), "a sled that has left stops nobody");
+today = happening(sharedDay);
+tick({ ...out(from.x + 6), time: 901 });
+today = null;
+tick({ ...out(from.x + 6), time: 901 });
+ok(stops(), "beside someone who waits past midnight it is still there");
+noonVisit = { id: "9:santa:0", kind: "santa" };
+tick({ ...out(from.x + 6), time: 901 });
+ok(!stops(), "and it is gone once the sleigh comes at noon");
+noonVisit = null;
 
 const visit = { id: "9:santa:0", kind: "santa", x: 0, z: 0, start: 720, end: 810 };
 const sack = { id: "9:lastparcels:0", kind: "lastparcels", x: 0, z: 0, start: 840, end: 1440 };

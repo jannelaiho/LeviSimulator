@@ -19,7 +19,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 const out = await build({
   stdin: {
     contents: [
-      `export { installBody, bodyData } from "./src/npc/body/mesh.ts";`,
+      `export { installBody, bodyData, TEXELS } from "./src/npc/body/mesh.ts";`,
       `export { CharacterBatch, newPose } from "./src/npc/rig.ts";`,
       `export { boardPose, idlePose, skiPose, walkPose } from "./src/npc/anim.ts";`,
       `export { newXcAnim, xcPose } from "./src/npc/xcAnim.ts";`,

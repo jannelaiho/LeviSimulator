@@ -4,6 +4,21 @@ const GLOVE = 2;
 const SHOW = { ponytail: 4, mitten: 15, glove: 22, jacket: 44 };
 const FEAT_PACK = 1 << 13;
 const BONE = { pelvis: 0, torso: 1, head: 2, upperArm: [3, 5], foreArm: [4, 6], thigh: [7, 10], shin: [8, 11], hand: [23, 24], spine: 22 };
+const TROUSERS = 1;
+const LIMB = {
+  4: "forearm",
+  6: "forearm",
+  7: "thigh",
+  8: "shin",
+  9: "foot",
+  10: "thigh",
+  11: "shin",
+  12: "foot",
+  19: "knee",
+  20: "knee",
+  23: "hand",
+  24: "hand",
+};
 const smoothstep = (a, b, v) => {
   const k = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return k * k * (3 - 2 * k);
@@ -38,6 +53,7 @@ export class ClipMeter {
     this.inverse = Array.from({ length: 25 }, () => new M.Matrix4());
     this.bone = Array.from({ length: 25 }, () => new M.Matrix4());
     this.v = new M.Vector3();
+    this.w = new M.Vector3();
   }
 
   /** Draws the pose, then reads back the bones and the gear. */
@@ -47,17 +63,8 @@ export class ClipMeter {
       batch.begin();
       batch.add(0, 0, 0, 0, pose, look);
     }
-    const a = batch.body.array;
-    for (let b = 0; b < 25; b++) {
-      const o = b * 12;
-      this.bone[b].set(a[o], a[o + 1], a[o + 2], a[o + 3], a[o + 4], a[o + 5], a[o + 6], a[o + 7], a[o + 8], a[o + 9], a[o + 10], a[o + 11], 0, 0, 0, 1);
-      this.inverse[b].copy(this.bone[b]).invert();
-    }
-    const at = (t) => a.slice(t * 4, t * 4 + 4);
-    this.fists = [at(75 + 3)[3], at(75 + 4)[3]];
-    const [bits, hat, outfit] = at(75 + 10);
-    const [belly, hem] = at(75 + 11);
-    Object.assign(this, { bits, hat, outfit, belly, hem, scale: look.scale });
+    this.read(batch.body.array, 0);
+    this.scale = look.scale;
     this.gear = [];
     batch.meshes.forEach((im, slot) => {
       const n = batch.counts[slot];
@@ -83,6 +90,67 @@ export class ClipMeter {
       }
     });
     return this;
+  }
+
+  /** Takes the bones and clothes of person `row` from what a batch sends to the shader. */
+  read(array, row) {
+    const from = row * this.M.TEXELS * 4;
+    const a = array.subarray(from, from + this.M.TEXELS * 4);
+    for (let b = 0; b < 25; b++) {
+      const o = b * 12;
+      this.bone[b].set(...a.subarray(o, o + 12), 0, 0, 0, 1);
+      this.inverse[b].copy(this.bone[b]).invert();
+    }
+    const at = (t) => a.slice(t * 4, t * 4 + 4);
+    this.fists = [at(75 + 3)[3], at(75 + 4)[3]];
+    const [bits, hat, outfit] = at(75 + 10);
+    const [belly, hem] = at(75 + 11);
+    Object.assign(this, { bits, hat, outfit, belly, hem });
+  }
+
+  /** The legs, forearms and hands of person `row` where a batch draws them, as `{ part, at }` in the room. */
+  limbs(array, row, every = 2) {
+    this.read(array, row);
+    const { position, aMeta, aBone, aWeight } = this.M.bodyData().levels[0].attributes;
+    const out = [];
+    for (let v = 0; v < position.count; v += every) {
+      const show = aMeta.getY(v);
+      if (!this.shownLimb(show)) continue;
+      let most = 0;
+      for (let k = 1; k < 4; k++) if (aWeight.getComponent(v, k) > aWeight.getComponent(v, most)) most = k;
+      const part = LIMB[aBone.getComponent(v, most)];
+      if (!part) continue;
+      const rest = [position.getX(v), position.getY(v), position.getZ(v)];
+      this.v.set(...(aMeta.getX(v) === GLOVE ? this.bent(rest, rest[0] < 0 ? 0 : 1, show) : rest));
+      const at = new this.M.Vector3();
+      for (let k = 0; k < 4; k++) {
+        const w = aWeight.getComponent(v, k);
+        if (w > 0) at.addScaledVector(this.w.copy(this.v).applyMatrix4(this.bone[aBone.getComponent(v, k)]), w);
+      }
+      if (aMeta.getX(v) === TROUSERS) this.sit(at, rest[1]);
+      out.push({ part, at });
+    }
+    return out;
+  }
+
+  /** What is sat on presses the trousers flat, as body/shader.ts does it; `y` is the height at rest. */
+  sit(at, y) {
+    const { hipY } = this.j;
+    const up = this.w.setFromMatrixColumn(this.bone[BONE.pelvis], 1);
+    const hips = new this.M.Vector3(0, hipY, 0).applyMatrix4(this.bone[BONE.pelvis]);
+    const under = -this.M.SEAT_DEPTH - hips.sub(at).negate().dot(up) / up.lengthSq();
+    const sat = Math.min(1, Math.max(0, (0.6 - this.hem) / (0.6 - this.M.SAT_ON_HEM)));
+    at.addScaledVector(up, Math.max(0, under) * sat * smoothstep(hipY - 0.3, hipY - 0.18, y));
+  }
+
+  /** `shown` of body/shader.ts, for what is drawn on arms and legs. */
+  shownLimb(show) {
+    if (show === SHOW.mitten || show === SHOW.glove) return this.shownHand(show);
+    if (show === 43 || show === SHOW.jacket) return this.outfit === 0;
+    if (show === 45) return this.outfit > 0;
+    if (show === 46) return this.outfit < 2;
+    if (show === 47) return this.outfit === 2;
+    return show === 0;
   }
 
   /** Counts a mesh drawn elsewhere, such as a weapon, as gear. */
@@ -231,5 +299,90 @@ export class ClipMeter {
         note(`${name} under ground`, -p.y);
       }
     return [...found].sort((a, b) => b[1] - a[1]);
+  }
+}
+
+const WAYS = [
+  [1, 0.03, 0.05],
+  [-1, 0.04, -0.03],
+  [0.02, 1, 0.03],
+  [0.03, -1, -0.04],
+  [-0.04, 0.02, 1],
+  [0.05, -0.03, -1],
+];
+
+/** Drawn things made of closed shapes, to measure how deep a point lies in them. */
+export class Solid {
+  /** `root`: an object with its matrices up to date */
+  constructor(M, root) {
+    const v = new M.Vector3();
+    const corners = [];
+    root.traverseVisible((o) => {
+      const at = o.geometry?.getAttribute("position");
+      if (!at || o.material.transparent) return;
+      const { index } = o.geometry;
+      for (let i = 0; i < (index?.count ?? at.count); i++) corners.push(...v.fromBufferAttribute(at, index ? index.getX(i) : i).applyMatrix4(o.matrixWorld));
+    });
+    this.corners = Float64Array.from(corners);
+    this.box = new M.Box3().setFromArray(corners);
+  }
+
+  /** Metres to the way out of the overlapping shapes, or 0 outside them. */
+  depth(p) {
+    if (!this.box.containsPoint(p)) return 0;
+    let least = Infinity;
+    for (const way of WAYS) {
+      const out = this.wayOut(p, way);
+      if (!out) return 0;
+      least = Math.min(least, out);
+    }
+    return least;
+  }
+
+  /** How many closed shapes a point lies in at once. */
+  layers(p) {
+    return this.walls(p, WAYS[0]).reduce((n, [, leaves]) => n + leaves, 0);
+  }
+
+  wayOut(p, way) {
+    const walls = this.walls(p, way);
+    let inside = walls.reduce((n, [, leaves]) => n + leaves, 0);
+    if (inside <= 0) return 0;
+    walls.sort((a, b) => a[0] - b[0]);
+    for (const [far, leaves] of walls) if ((inside -= leaves) <= 0) return far;
+    return 0;
+  }
+
+  /** `[metres, 1 out of a shape or -1 into one]` for every wall that way. */
+  walls(p, [dx, dy, dz]) {
+    const t = this.corners;
+    const walls = [];
+    for (let o = 0; o < t.length; o += 9) {
+      const e1x = t[o + 3] - t[o],
+        e1y = t[o + 4] - t[o + 1],
+        e1z = t[o + 5] - t[o + 2],
+        e2x = t[o + 6] - t[o],
+        e2y = t[o + 7] - t[o + 1],
+        e2z = t[o + 8] - t[o + 2];
+      const px = dy * e2z - dz * e2y,
+        py = dz * e2x - dx * e2z,
+        pz = dx * e2y - dy * e2x;
+      const det = e1x * px + e1y * py + e1z * pz;
+      if (Math.abs(det) < 1e-12) continue;
+      const qx = p.x - t[o],
+        qy = p.y - t[o + 1],
+        qz = p.z - t[o + 2];
+      const u = (qx * px + qy * py + qz * pz) / det;
+      if (u < 0 || u > 1) continue;
+      const rx = qy * e1z - qz * e1y,
+        ry = qz * e1x - qx * e1z,
+        rz = qx * e1y - qy * e1x;
+      const w = (dx * rx + dy * ry + dz * rz) / det;
+      if (w < 0 || u + w > 1) continue;
+      const far = (e2x * rx + e2y * ry + e2z * rz) / det;
+      if (far <= 0) continue;
+      walls.push([far, det < 0 ? 1 : -1]);
+    }
+    return walls;
   }
 }

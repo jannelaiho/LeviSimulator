@@ -452,13 +452,17 @@ function core(k: YardKit, x: LooksExtra): void {
     for (let j = 0; j < k.lamps.length; j += 2) if (Math.hypot(k.lamps[j] - px, k.lamps[j + 1] - pz) < d) return true;
     return false;
   };
+  const underBalcony = (px: number, pz: number) => {
+    for (let j = 0; j < k.balconies.length; j += 2) if (Math.hypot(k.balconies[j] - px, k.balconies[j + 1] - pz) < 1.9) return true;
+    return false;
+  };
   const lanternSpot = (cx: number, cz: number, nx: number, nz: number, kerb: number, px: number, pz: number): Pt | null => {
     if (lampNear(px, pz, 7)) return null;
-    if (!k.q.onCarriageway(px, pz)) return [px, pz];
+    if (!k.q.onCarriageway(px, pz) && !underBalcony(px, pz)) return [px, pz];
     for (const out of [0.5, 0.9, 1.4]) {
       const x = cx + nx * (kerb + out),
         z = cz + nz * (kerb + out);
-      if (!k.q.onCarriageway(x, z) && !k.q.nearBuilding(x, z, 0.5) && !k.occ.hit(x, z, 0.3) && !doorNear(x, z, 2)) return [x, z];
+      if (!k.q.onCarriageway(x, z) && !k.q.nearBuilding(x, z, 0.5) && !k.occ.hit(x, z, 0.3) && !doorNear(x, z, 2) && !underBalcony(x, z)) return [x, z];
     }
     return null;
   };

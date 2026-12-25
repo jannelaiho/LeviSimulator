@@ -6,6 +6,8 @@ import { inflateSync } from "node:zlib";
 installBrowserStubs({ noisyPixels: true });
 
 const M = await bundleWorld(`
+export { PisteExtras } from "./src/world/pistes.ts";
+export { Matrix4 } from "three";
 export { YARD_CHUNK, YARD_RANGE_LOW, YARD_SHOW_LOW } from "./src/world/props.ts";
 export { Chunked } from "./src/world/mesh.ts";
 export { default as seasonFeature } from "./src/season/season.feature.ts";
@@ -121,6 +123,8 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   for (let i = 0; same && i < px.length; i++) same = forest.px[i] === px[i];
   ok(same && w === 1024 && h === 1024, `the forest mask decodes to the file's own pixels (${w} x ${h})`);
 }
+
+const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
 
 {
   const { hf, f, q, town, props, keepClear, doorZones, huts, season, world } = buildWorld(M, { forest });
@@ -239,7 +243,24 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   ok(lampsAtDoor.length === 0, `no moved lamp stands in front of a door${say(lampsAtDoor)}`);
   const crowded = shifted.filter(([x, z]) => pairs(town.lamps).filter(([a, b]) => Math.hypot(a - x, b - z) < 4).length > 1);
   ok(crowded.length === 0, `no moved lamp stands beside another (${shifted.length} moved)${say(crowded)}`);
-  const lanterns = q.obstacles.filter((o) => o.circle && o.hw === 0.12);
+  {
+    const inHouse = (x, z, r) => q.nearBuilding(x, z, r);
+    const mastsOf = (...clear) => {
+      const extras = new M.PisteExtras((x, z) => hf.heightAt(x, z), f, new M.GlowMap(3000, 8), [], undefined, ...clear);
+      const at = new M.Matrix4();
+      return Array.from({ length: extras.floodCount }, (_, i) => {
+        extras.group.children[1].getMatrixAt(i, at);
+        return [at.elements[12], at.elements[14]];
+      });
+    };
+    const masts = mastsOf(inHouse);
+    const bad = masts.filter(([x, z]) => inHouse(x, z, 1.4));
+    const dealt = mastsOf().filter(([x, z]) => inHouse(x, z, 0));
+    ok(bad.length === 0 && dealt.length > 0 && masts.length > 100, `no floodlight mast stands in a house (${masts.length}; ${dealt.length} would)${say(bad)}`);
+  }
+  const under = pairs(town.balconies).filter(([x, z]) => lanternsAt(q).some((o) => Math.hypot(o.x - x, o.z - z) < 1.5));
+  ok(town.balconies.length > 0 && under.length === 0, `no lantern stands up through a balcony${say(under)}`);
+  const lanterns = lanternsAt(q);
   const badLanterns = lanterns.filter((o) => inRoad(o.x, o.z)).map((o) => [o.x, o.z]);
   ok(lanterns.length >= 10 && badLanterns.length === 0, `no lantern or thin post stands in a road (${lanterns.length})${say(badLanterns)}`);
   const villageCars = cars.filter((t) => t.id < TAKEABLES);

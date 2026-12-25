@@ -1,13 +1,28 @@
 // Piste extras: coloured marker poles and evening-skiing floodlights.
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
-import { DIFFICULTY_COLOR, type WorldFeatures } from "../types";
+import { segDist } from "../sim/dist";
+import { DIFFICULTY_COLOR, type PisteData, type WorldFeatures } from "../types";
 import { type GlowMap, type LightSource, haloPoints } from "./lights";
 import { mountPoleShapes, type PoleMark } from "./pisteShapes";
 import { polylineLength, walkPolyline } from "./util";
 import { stormVisual } from "./stormVisual";
+import { bendyPoles } from "./bendyPoles";
+import { liftTowers } from "./lifts";
+import { onTowLine, underLift } from "./liftShapes";
+
+const MARKER_TOW_CLEAR_M = 2.6;
+/** The outer side of a passing cabin, and the lamp heads. */
+const FLOOD_LIFT_CLEAR_M = 5.6;
+const FLOOD_SIDES_M = [19, 16, 22];
+const FLOOD_FOOT_M = 0.2;
 
 const BRIGHT_REFS = new Set(["G.2", "W.2", "W.3", "ICE.1", "ICE.2", "N.1", "E.1"]);
+
+/** Whether the middle line of a run passes within `r` metres. */
+export function onRunLine(pistes: readonly PisteData[], x: number, z: number, r: number): boolean {
+  return pistes.some((p) => !p.area && p.points.some(([bx, bz], i) => i > 0 && segDist(x, z, p.points[i - 1][0], p.points[i - 1][1], bx, bz) < r));
+}
 
 export class PisteExtras {
   readonly group = new THREE.Group();
@@ -36,19 +51,24 @@ export class PisteExtras {
         const side = i % 2 ? 13 : -13;
         const mx = x - dz * side,
           mz = z + dx * side;
-        if (!keepOff(mx, mz, 1)) markers.push({ x: mx, y: ground(mx, mz), z: mz, yaw: Math.atan2(dx, dz), difficulty: p.difficulty, color });
+        if (!keepOff(mx, mz, 1) && !onTowLine(f.lifts, mx, mz, MARKER_TOW_CLEAR_M))
+          markers.push({ x: mx, y: ground(mx, mz), z: mz, yaw: Math.atan2(dx, dz), difficulty: p.difficulty, color });
       });
       if (p.lit === false) continue;
       if (p.lit === undefined && (len < 200 || p.difficulty === "advanced" || p.difficulty === "expert" || p.difficulty === "freeride")) continue;
       if (p.lit && len < 60) continue;
       const bright = !!p.ref && BRIGHT_REFS.has(p.ref);
       walkPolyline(p.points, bright ? 50 : 85, bright ? 15 : 30, (x, z, dx, dz, i) => {
-        const side = i % 2 ? 19 : -19;
+        const way = i % 2 ? 1 : -1;
+        const out = FLOOD_SIDES_M.find((m) => !underLift(f.lifts, x - dz * way * m, z + dx * way * m, FLOOD_LIFT_CLEAR_M));
+        if (out === undefined) return;
+        const side = way * out;
         const fx = x - dz * side,
           fz = z + dx * side;
         if (keepOff(fx, fz, 1.5)) return;
         const y = ground(fx, fz);
         floods.push({ x: fx, y, z: fz, yaw: Math.atan2(x - fx, z - fz) });
+        liftTowers.push(fx, fz, FLOOD_FOOT_M);
         glow.add(x - dz * side * 0.3, z + dx * side * 0.3, 42, 0.85, { flood: true });
       });
     }
@@ -86,7 +106,7 @@ totalEmissiveRadiance += mix(vec3(0.74), diffuseColor.rgb, 0.44) * smoothstep(1.
     });
     mMesh.computeBoundingSphere();
     this.markerCount = markers.length;
-    mountPoleShapes(this.group, markers);
+    bendyPoles.add(mMesh, mountPoleShapes(this.group, markers));
 
     const poleGeo = new THREE.CylinderGeometry(0.12, 0.2, 13, 6, 1, true).translate(0, 6.5, 0);
     const headGeo = new THREE.BoxGeometry(2.0, 0.6, 0.4).rotateX(-0.6).translate(0, 13, 0.3);

@@ -1,4 +1,6 @@
 import { freeAfterUpload } from "../render/freeAfterUpload";
+import { bendyPoles } from "./bendyPoles";
+import { liftTowers } from "./lifts";
 import { addThinPole, thinPoles } from "./thinSolids";
 import { addSeat } from "./seats";
 import * as THREE from "three";
@@ -217,6 +219,7 @@ export class XcTracks {
       });
       sm.computeBoundingSphere();
       sm.name = "xc-stakes";
+      bendyPoles.add(sm);
       this.group.add(sm);
       this.props.push(sm);
       this.counts.stakes = stakes.length;
@@ -429,6 +432,7 @@ export class XcTracks {
     lamps.forEach((l, i) => {
       wood.add(LPOLE, place(l.x, l.y + 3, l.z, 0));
       thinPoles.push(l.x, l.z, 0.09);
+      liftTowers.push(l.x, l.z, 0.09);
       const yawIn = Math.atan2(-Math.sin(l.yaw), -Math.cos(l.yaw));
       wood.add(ARM, place(l.x + Math.sin(l.yaw) * 0.55, l.y + 6.02, l.z + Math.cos(l.yaw) * 0.55, yawIn));
       heads.setMatrixAt(i, place(l.x, l.y, l.z, yawIn));

@@ -9,6 +9,7 @@ import { artMaterial } from "../art/hooks";
 import { type GlowUniforms, applyGlow } from "./lights";
 import { C, Chunked, deferredMeshes, Proto, box, cyl, deform, place, rod, sphere, type Part } from "./mesh";
 import { distSqToSegment, rng } from "./util";
+import { tourKeepClear } from "../../../places/levi/content/tours/sites";
 import { addThinPole } from "./thinSolids";
 import { ParkingGroup } from "../render/parking";
 import { BUDGET } from "../render/budget";
@@ -18,6 +19,14 @@ import { dist2 } from "../sim/dist";
 const CHUNK = 300;
 const NEAR = 480;
 const FAR = 1600;
+/** Lower stones than this are stepped over. */
+const KNEE_ROCK_M = 0.45;
+const RIME_SKIRT = 0.95;
+const HUMP_CORE = 0.85;
+const STUMP_R_M = 0.28;
+const STUMP_H_M = 0.5;
+/** Short enough to follow the ground. */
+const LOG_PIECE_M = 2.5;
 const WIND = new THREE.Vector2(0.8, 0.6);
 
 const SNOW = C("#eef3fa");
@@ -233,6 +242,8 @@ export class Nature {
   private m = new THREE.Matrix4();
   private liftSegs: number[] = [];
   private placed: number[] = [];
+  private lateSolids: { x: number; z: number; r: number; h?: number }[] = [];
+  private lateLogs: { x: number; z: number; half: number; rad: number; yaw: number }[] = [];
 
   constructor(
     private hf: Heightfield,
@@ -275,6 +286,25 @@ export class Nature {
         this.group.add(mesh);
       }
     console.info("[world] nature", Math.round(performance.now() - t0), "ms", this.counts);
+  }
+
+  private late(x: number, z: number, r: number, h?: number): void {
+    this.lateSolids.push({ x, z, r, h });
+  }
+
+  /** What was drawn but let everybody through. Added after the whole world is placed, so that nothing else moves for it. */
+  addLateSolids(): void {
+    for (const s of this.lateSolids) {
+      if (s.h !== undefined && tourKeepClear(s.x, s.z, s.r)) continue;
+      this.q.addCircle(s.x, s.z, s.r, s.h);
+      if (s.h !== undefined) this.q.lastIsLow();
+    }
+    for (const l of this.lateLogs) {
+      if (tourKeepClear(l.x, l.z, l.half)) continue;
+      this.q.addBox(l.x, l.z, l.half, l.rad, l.yaw, l.rad * 1.8);
+      this.q.lastIsLow();
+    }
+    this.lateSolids.length = this.lateLogs.length = 0;
   }
 
   private count(k: string, n = 1): void {
@@ -406,6 +436,7 @@ export class Nature {
           ay = this.y(x + ax, z + az) - g;
         for (const f of [0.45, 0.85]) parts.push({ geo: rod(new THREE.Vector3(ax, ay, az), leg(k, f), 0.015, 3), color: C("#6b7075") });
         parts.push({ geo: box(0.5, 0.4, 0.5, ax, ay + 0.1, az), color: C("#8a8d90") });
+        this.late(x + ax, z + az, 0.3);
       }
       if (hut) {
         parts.push({ geo: box(3.2, 2.4, 3.0, 3.6, 1.2, 0.5), color: C("#3b2c22") });
@@ -451,6 +482,7 @@ export class Nature {
         const s = 1.2 + r() * 1.8;
         this.putTilted(this.far, protos[Math.floor(r() * protos.length)], px, pz, r() * 6.28, s, s * (0.6 + r() * 0.5));
         if (s > 1.5) this.q.addCircle(px, pz, s * 0.75);
+        else this.late(px, pz, s * 0.75);
       }
       this.placed.push(x, z, 8);
       outcrops++;
@@ -469,7 +501,7 @@ export class Nature {
       if (s > 0.8) {
         this.q.addCircle(x, z, s * 0.75);
         this.placed.push(x, z, s);
-      }
+      } else if (s > KNEE_ROCK_M) this.late(x, z, s * 0.7);
       n++;
     }
     this.count("boulders", n);
@@ -554,10 +586,12 @@ export class Nature {
       if (tree) {
         this.far.at(x, z).add(trees[Math.floor(r() * trees.length)], place(x, this.y(x, z) - 0.1, z, yaw, s, s * (0.85 + r() * 0.5), s, this.m));
         this.q.addCircle(x, z, s * 0.55);
+        this.late(x, z, s * RIME_SKIRT);
         nt++;
       } else {
         this.putTilted(this.far, humps[Math.floor(r() * humps.length)], x, z, yaw, s, s * (0.7 + r() * 0.5), -0.15 * s);
         if (s > 2) this.q.addCircle(x, z, s * 0.5);
+        this.late(x, z, s * HUMP_CORE);
         nh++;
       }
       this.placed.push(x, z, rad);
@@ -608,6 +642,7 @@ export class Nature {
       if (r() < 0.68) {
         if (this.q.pisteAt(x, z)) continue;
         this.near.at(x, z).add(stumps[Math.floor(r() * 3)], place(x, this.y(x, z), z, r() * 6.28, 0.8 + r() * 0.6, 1, 0.8 + r() * 0.6, this.m));
+        this.late(x, z, STUMP_R_M, STUMP_H_M);
         ns++;
       } else {
         const L = 4 + r() * 6,
@@ -628,6 +663,10 @@ export class Nature {
           parts.push({ geo: rod(P, P.clone().add(new THREE.Vector3((r() - 0.5) * 0.8, 0.4 + r() * 0.4, (r() - 0.5) * 0.8)), 0.035, 3), color: BARK });
         }
         this.near.at(x, z).add(new Proto(parts), this.m.identity());
+        const n = Math.ceil(L / LOG_PIECE_M),
+          half = L / n / 2;
+        for (let i = 0; i < n; i++)
+          this.lateLogs.push({ x: x + Math.cos(a) * half * (2 * i + 1), z: z + Math.sin(a) * half * (2 * i + 1), half, rad, yaw: -a });
         nl++;
       }
     }

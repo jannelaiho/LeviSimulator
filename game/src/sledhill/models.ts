@@ -327,7 +327,7 @@ export class HillView {
       for (let i = 0; i < 5; i++) {
         const s = new THREE.Mesh(tg, lam(TOBOGGAN_COLORS[i % TOBOGGAN_COLORS.length]));
         s.rotation.set(-1.35, 0, 0);
-        s.position.set(-1.35 + i * 0.36, 0.55, -0.02);
+        s.position.set((i - 2) * 0.66, 0.55, -0.02);
         rack.add(s);
       }
       const ug = tubeGeo();

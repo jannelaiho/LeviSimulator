@@ -45,6 +45,7 @@ class El {
   focus() {
     focus(this);
   }
+  scrollIntoView() {}
 }
 class Input extends El {
   checked = false;
@@ -67,7 +68,7 @@ globalThis.document = {
 
 const out = await build({
   stdin: {
-    contents: `export { Controls } from "./src/player/controls.ts"; export { focusFirst } from "./src/ui/panelKeys.ts";`,
+    contents: `export { Controls } from "./src/player/controls.ts"; export { focusFirst, padMove } from "./src/ui/panelKeys.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -77,7 +78,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { Controls, focusFirst } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { Controls, focusFirst, padMove } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (c, m) => {
@@ -122,6 +123,23 @@ key("Tab");
 ok(active === play, "Tab goes round instead of leaving for the address bar");
 key("Tab", { shiftKey: true });
 ok(active === settings, "Shift+Tab goes back round");
+
+const allInputs = document.querySelectorAll;
+document.querySelectorAll = (s) => (s.startsWith("input[type=radio]") ? [online, near] : allInputs(s));
+near.click = () => {
+  online.checked = false;
+  near.checked = true;
+};
+online.contains = near.contains = () => false;
+const title = boxes[".title.show"];
+title.contains = (el) => title.children.includes(el);
+active = online;
+padMove([title], 1, 0);
+ok(near.checked && active === near, "a controller changes the choice in a group of radio buttons");
+document.querySelectorAll = allInputs;
+near.checked = false;
+online.checked = true;
+active = settings;
 
 const name = new Input("text");
 const create = new El("button");

@@ -90,7 +90,7 @@ export class SledBed {
     tinted(rod([0.2, -0.3, 0], [0.2, 0.95, 0], 0.03, 0.028), "#8a7f70"),
     tinted(box(0.78, 0.5, 0.025, 0, 0.8, 0.04), "#9a7448"),
   ]);
-  private readonly board = new THREE.PlaneGeometry(0.76, 0.475).translate(0, 0.8, 0.055);
+  private readonly board = new THREE.PlaneGeometry(0.76, 0.475).translate(0, 0.8, 0.065);
   private readonly boardMat = new THREE.MeshLambertMaterial({ map: signTexture() });
 
   constructor(

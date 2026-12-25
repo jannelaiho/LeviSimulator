@@ -268,7 +268,7 @@ export function dryerProto(seed: number): Proto {
     const yaw = Math.atan2(B.x - A.x, B.z - A.z) + Math.PI / 2;
     const w = 0.3 + r() * 0.35,
       h = 0.35 + r() * 0.4;
-    p.push(pt(bx(w, h, 0.03, P.x, P.y - h / 2, P.z, 0, yaw, (r() - 0.5) * 0.15), cols[Math.floor(r() * cols.length)]));
+    p.push(pt(bx(w, h, 0.03 + i * 0.012, P.x, P.y - h / 2, P.z, 0, yaw, (r() - 0.5) * 0.15), cols[Math.floor(r() * cols.length)]));
     p.push(pt(bx(w, 0.03, 0.05, P.x, P.y + 0.01, P.z, 0, yaw), SNOW));
   }
   p.push(

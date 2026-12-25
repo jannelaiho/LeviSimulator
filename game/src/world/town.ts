@@ -401,7 +401,7 @@ function edgeBalconies(
   m: THREE.Matrix4,
   r: () => number,
   groundAt: (x: number, z: number) => number,
-  q: WorldQueries,
+  q: WorldQueries | null,
 ): void {
   const lm = bd.landmark;
   const { ax, az, ux, uz, nx, nz, len } = e;
@@ -416,6 +416,7 @@ function edgeBalconies(
     for (let lv = 1; lv < bd.levels && ground + lv * CELL_M < top - 1; lv++) {
       if (r() < 0.12) continue;
       D.add(bp, place(ax + ux * s, ground + lv * CELL_M + 0.05, az + uz * s, yaw, 1, 1, 1, m));
+      if (!q) continue;
       LK.balconyEave(q, m);
       if (lv === 1) solidToWalkers(bp, m, groundAt);
     }
@@ -1087,7 +1088,8 @@ export class Town {
               D.add(P.icicle, place(e[0] + (e[3] - e[0]) * t, e[1] + (e[4] - e[1]) * t + 0.02, e[2] + (e[5] - e[2]) * t, 0, 1, L, 1, m));
           }
         }
-      for (const [ax, ay, az, bx, by, bz] of info.eaves) q.addRoofEdge(ax, az, bx, bz, Math.min(ay, by) - longest, Math.max(ay, by) + ROOF_EDGE_M);
+      if (!this.sinking)
+        for (const [ax, ay, az, bx, by, bz] of info.eaves) q.addRoofEdge(ax, az, bx, bz, Math.min(ay, by) - longest, Math.max(ay, by) + ROOF_EDGE_M);
       if (centreDist < 420 && r() < 0.55) this.eaves.push(...info.eaves);
     }
   }
@@ -1231,7 +1233,7 @@ export class Town {
       const e: EdgeFrame = { ax, az, ux, uz, nx, nz, len };
       const balconyEdge =
         (bd.kind === "apartments" || bd.kind === "hotel" || (rebuilt && lm === "levintori")) && bd.levels >= 2 && len >= 7 && len >= longest * 0.6;
-      if (balconyEdge) edgeBalconies(bd, i, e, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r, (x, z) => hf.heightAt(x, z), q);
+      if (balconyEdge) edgeBalconies(bd, i, e, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r, (x, z) => hf.heightAt(x, z), this.sinking ? null : q);
       if (bd.kind !== "industrial") edgeGlow(e, u0, lit, glow);
     }
   }

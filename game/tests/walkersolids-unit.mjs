@@ -168,8 +168,37 @@ const inRoof = (out, up) => q.inEave(under.x + under.nx * out, under.y + up, und
 ok(inRoof(1, 3), "a camera does not go into a door's canopy");
 ok(!inRoof(1, 2) && !inRoof(1, 4) && !inRoof(6, 3), "but under it, over it and past it");
 
+const inOverhang = (x, z) => [3, 3.5, 4].some((up) => q.inEave(x, world.heightAt(x, z) + up, z));
+const BALCONIES = [
+  [-1435.8, -1823.4],
+  [-1768.3, -1755.6],
+  [-1517.3, -2259.8],
+];
+ok(
+  BALCONIES.every(([x, z]) => inOverhang(x, z)),
+  "a camera stays out of the village's balconies",
+);
+const NEVER_BUILT = [
+  [-1272.3, -2126.8],
+  [-1257.9, -2098.5],
+  [-1405.6, -1797.6],
+  [-1422.2, -1818.3],
+  [-1438.5, -1818],
+];
+ok(!NEVER_BUILT.some(([x, z]) => inOverhang(x, z)), "and does not keep out of one that only the older shape of a house had");
 q.addEave(FAR, FAR, 0, 2, 0.6, 103, 104);
 ok(q.inEave(FAR, 102.8, FAR) && !q.inEave(FAR, 102, FAR), "a camera does not go into a balcony");
+const eaves = [...town.roofInfo.values()].flatMap((info) => info.eaves);
+const atEdge = new THREE.Vector3();
+const touchesEdge = ([ax, ay, az, bx, by, bz]) => {
+  const x = (ax + bx) / 2,
+    y = (ay + by) / 2,
+    z = (az + bz) / 2 + 0.05;
+  q.clearEaves(atEdge.set(x, y - 0.1, z));
+  return atEdge.distanceTo(new THREE.Vector3(x, y - 0.1, z)) < 0.1;
+};
+const cut = eaves.filter(touchesEdge).length;
+ok(eaves.length > 1000 && cut < eaves.length / 50, `nor right at the edge of a roof (${cut} of ${eaves.length} are)`);
 q.addRoofEdge(FAR + 30, FAR, FAR + 30, FAR + 10, 102.5, 103.5);
 const cam = new THREE.Vector3();
 const cleared = (x, y, z) => {

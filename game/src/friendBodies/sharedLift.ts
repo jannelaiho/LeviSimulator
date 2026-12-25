@@ -14,6 +14,8 @@ const SEAT_APART_M = 1.9 / 3;
 const JOIN_M = 6;
 /** the clocks of two riders drift a little, so a shared chair holds on for longer than it takes to share one */
 const PART_M = 8;
+/** on a hurried lift the same delay on the line is five times as many metres */
+const HURRIED_PART_M = 20;
 /** from one chair, cabin or towed rider to the next on the line */
 const GAPS: Record<LiftKind, number> = { chair: 3.5, cabin: 3.5, tow: 2 };
 const LINE_M = 1.2;
@@ -25,6 +27,18 @@ const CATCH_UP_EASE = 1.5;
 const SEATED_M = 1;
 const PLACES: Record<LiftKind, number> = { chair: 4, cabin: 3, tow: 1 };
 
+const FASTEST_MPS = 30;
+
+/** How far a friend on a lift has ridden on in `delayMs`, at the pace their last two messages show. */
+export function riddenSince(samples: readonly { t: number; x: number; z: number; speed: number }[], delayMs: number): number {
+  if (samples.length < 2) return 0;
+  const a = samples[samples.length - 2];
+  const b = samples[samples.length - 1];
+  if (!b.speed) return 0;
+  const mps = (Math.hypot(b.x - a.x, b.z - a.z) / Math.max(1, b.t - a.t)) * 1000;
+  return (Math.min(FASTEST_MPS, mps) * delayMs) / 1000;
+}
+
 class LiftRider implements LiftPlace, RiddenChair {
   x = 0;
   y = 0;
@@ -33,6 +47,8 @@ class LiftRider implements LiftPlace, RiddenChair {
   kind: LiftKind = "chair";
   /** whose chair this rider sits in */
   host = -1;
+  /** has shared a chair at the usual pace on this ride, so was not only passed */
+  rodeAlong = false;
   /** riders in this rider's own chair */
   aboard = 1;
   /** where on the bench, to the right of its middle */
@@ -84,9 +100,22 @@ export class SharedLift {
   /** the chairs, cabins and tows drawn this frame; one that is gone stays a frame longer */
   readonly chairs: RiddenChair[] = [];
   private listed = 0;
+  /** whether my own ride hurries, or did a moment ago */
+  hurried = false;
 
   /** `seatAt`: how high a chair or cabin hangs at a place on the line, or null off every line */
   constructor(public seatAt: ((x: number, z: number) => number | null) | null = null) {}
+
+  /** Whether two riders sit in one chair or cabin. */
+  together(a: number, b: number): boolean {
+    let host = -1;
+    let other = -1;
+    for (const r of this.riders) {
+      if (r.id === a) host = r.host;
+      else if (r.id === b) other = r.host;
+    }
+    return host >= 0 && host === other;
+  }
 
   /** Starts a frame: the seats on each bench go by id, so that everybody sees the same order. */
   begin(dt: number): void {
@@ -110,8 +139,11 @@ export class SharedLift {
     this.listed = 0;
   }
 
-  /** Each rider once a frame, me first. The answer holds where to draw them. */
-  place(id: number, kind: LiftKind, at: Readonly<LiftPlace>, dt: number, heightAt: (x: number, z: number) => number): LiftRider {
+  /**
+   * Each rider once a frame, me first. The answer holds where to draw them. `lateM`: how far they have ridden on since they
+   * were at that place, so that two games agree on who sits with whom.
+   */
+  place(id: number, kind: LiftKind, at: Readonly<LiftPlace>, dt: number, heightAt: (x: number, z: number) => number, lateM = 0): LiftRider {
     const r = this.take(id);
     const { host, ahead, moves, nextTo } = r;
     if (r.kind !== kind) r.host = -1;
@@ -120,9 +152,9 @@ export class SharedLift {
     r.y = at.y;
     r.z = at.z;
     r.yaw = at.yaw;
-    r.ownX = at.x;
+    r.ownX = at.x - Math.sin(at.yaw) * lateM;
     r.ownY = at.y;
-    r.ownZ = at.z;
+    r.ownZ = at.z - Math.cos(at.yaw) * lateM;
     if (kind === "tow") r.host = r.id;
     if (kind === "tow" || !this.sitDown(r)) this.lineUp(r, heightAt);
     const dx = r.x - at.x;
@@ -174,7 +206,7 @@ export class SharedLift {
       const o = this.riders[i];
       if (o.host !== o.id || o.kind !== r.kind || Math.cos(o.yaw - r.yaw) < 0.5) continue;
       const d = Math.hypot(o.ownX - r.ownX, o.ownY - r.ownY, o.ownZ - r.ownZ);
-      if (o.id === r.host && d < PART_M) {
+      if (o.id === r.host && d < (this.hurried && r.rodeAlong ? HURRIED_PART_M : PART_M)) {
         host = o;
         break;
       }
@@ -189,6 +221,7 @@ export class SharedLift {
       return false;
     }
     if (r.host !== host.id) host.aboard++;
+    if (!this.hurried) r.rodeAlong = true;
     r.host = host.id;
     r.ahead = r.moves = 0;
     const side = r.bench - host.bench;

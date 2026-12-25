@@ -115,6 +115,8 @@ export const F = {
   down: 32768,
   /** Drive-only AI taxi marker; reuses the ski-plough bit, which old clients do not read in drive mode. */
   taxiRide: 4,
+  /** Lift-only: this rider hurries the lift by their own key; reuses the tuck bit, which old clients do not read on a lift. */
+  hurriesLift: 2,
 } as const;
 
 /**

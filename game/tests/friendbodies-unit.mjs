@@ -735,7 +735,7 @@ for (const [what, state, half, front] of [
       lift.begin(DT);
       const seen = t < 4 ? ids : [1, ...ids];
       for (const id of seen) {
-        const r = lift.place(id, kind, { x: 0, y: 0, z: id === 1 ? behind : -0.02 * id, yaw: 0 }, DT, level);
+        const r = lift.place(id, kind, { x: 0, y: 0, z: id === 1 ? behind : 0.02 * id, yaw: 0 }, DT, level);
         if (was.has(id)) most = Math.max(most, Math.hypot(r.x - was.get(id).x, r.z - was.get(id).z));
         was.set(id, { x: r.x, z: r.z });
       }

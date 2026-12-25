@@ -139,6 +139,8 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
     M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
     const onTrack = signs.filter(([x, z]) => net.at(x, z, {}, 0)).length;
     ok(signs.length > 500 && onTrack === 0, `no trail sign stands on a ski track (${onTrack} of ${signs.length})`);
+    const onRoad = signs.filter(([x, z]) => q.isOnRoad(x, z)).length;
+    ok(onRoad === 0, `no trail sign stands on a road (${onRoad})`);
     let bushes = 0;
     for (const t of net.trails) for (let i = 0; i < t.xs.length; i += 5) if (dressing.ok(t.xs[i], t.zs[i], 0.2)) bushes++;
     ok(bushes === 0, `no bush or sapling grows on a ski track (${bushes} open spots)`);

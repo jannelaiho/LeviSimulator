@@ -358,7 +358,7 @@ export class Notifier {
   /** On a touch screen a banner would lie over the score panel of a race or match. */
   private racing(): boolean {
     if (!this.o.hudRoot.classList.contains("racing")) return false;
-    for (const p of this.o.hudRoot.querySelectorAll<HTMLElement>(".ev-race:not(.board)")) if (p.style.display !== "none") return true;
+    for (const p of this.o.hudRoot.querySelectorAll<HTMLElement>(".ev-race")) if (p.style.display !== "none") return true;
     return false;
   }
 

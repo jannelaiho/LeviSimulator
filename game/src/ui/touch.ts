@@ -964,8 +964,10 @@ export class TouchControls {
     const r = under?.getBoundingClientRect();
     const root = this.el.getBoundingClientRect();
     if (!r || !r.height) return;
-    const beside = r.bottom - root.top > root.height * 0.5;
-    const v = `${beside ? BESIDE_TOP : Math.round(r.bottom - root.top + 8)}px`;
+    const warns = map && document.querySelector<HTMLElement>(".ui.racing .hud-tl:has(.hud-warns)")?.getBoundingClientRect();
+    const bottom = warns && warns.top >= r.bottom && warns.left < r.right ? warns.bottom : r.bottom;
+    const beside = bottom - root.top > root.height * 0.5;
+    const v = `${beside ? BESIDE_TOP : Math.round(bottom - root.top + 8)}px`;
     const x = `${beside ? Math.round(r.right - root.left + 8) : 16}px`;
     if (v === this.tlB && x === this.tlX) return;
     this.tlB = v;

@@ -44,6 +44,7 @@ import {
   STAR_FAR,
   STAR_HERE,
   torchS,
+  type AirRun,
 } from "./rules";
 import { DERBY_CPS, DERBY_HEAT, DERBY_HERDER, DERBY_LAPS, DERBY_LINEUP, derbyHeat, derbyNpcS, RIVAL_DEER_M, rivalPlace, rivalWay } from "./derbyRun";
 import { newRig, SLED_AHEAD_M } from "./sledRoom";
@@ -79,6 +80,7 @@ import type { Rng } from "../npc/rng";
 import { onTouch } from "../ui/touchTexts";
 import { PING_HERE, pingPlace } from "../social/pingPlace";
 import { racePanel } from "../ui/racePanel";
+import { byKicker, ShownFor } from "./shownFor";
 import { escapeHtml } from "../ui/hud";
 import { raceActions } from "./raceActions";
 import { nightNow } from "../render/weather";
@@ -192,6 +194,10 @@ const watchers: Actor[] = [];
 const _frustum = new THREE.Frustum();
 const _pv = new THREE.Matrix4();
 const _sph = new THREE.Sphere();
+
+/** The slope moves the skier off by itself, so the help stays by the clock. */
+const AIR_HELP_S = 4;
+const titleHtml = (h: string): string => `<div style="font-size:18px;font-weight:700">${h}</div>`;
 
 export class EventSystem {
   readonly rules: Rules;
@@ -780,18 +786,17 @@ export class EventSystem {
   private raceEl: HTMLDivElement | null = null;
   private raceHtml = "";
   private raceKeys = keyLayout();
-  /** `board`: a list of results that stands there for a while, not a run to steer by, so news may show. */
-  private hudPanel(html: string | null, board = false): void {
+  private readonly airResult = new ShownFor(30, 60);
+  private readonly karaokeRows = new ShownFor(3, 6);
+  /** `help`: a phone shows the small print too. */
+  private hudPanel(html: string | null, help = false): void {
     if (html === null || this.karaoke.visible) {
-      if (this.raceEl) {
-        this.raceEl.style.display = "none";
-        this.raceEl.classList.remove("board");
-      }
+      if (this.raceEl) this.raceEl.style.display = "none";
       return;
     }
     this.raceEl ??= racePanel(this.o.hudRoot);
     this.raceEl.style.display = "";
-    this.raceEl.classList.toggle("board", board);
+    this.raceEl.classList.toggle("help", help);
     if (this.raceHtml !== html || this.raceKeys !== keyLayout()) {
       this.raceEl.innerHTML = keyText(onTouch(stripEmoji(html)));
       this.raceHtml = html;
@@ -810,8 +815,8 @@ export class EventSystem {
 
   private contestHud(s: SimState, cam: THREE.Vector3): void {
     const w = this.o.world;
-    const T = (h: string) => `<div style="font-size:18px;font-weight:700">${h}</div>`;
     const a = this.rules.airStatus(s);
+    const airSeen = this.airSeen(s, a);
     if (a) {
       const K = this.P.kicker;
       const h = this.rules.active(s.time, "bigair");
@@ -821,44 +826,31 @@ export class EventSystem {
         this.beacons.add(K.lip[0], gy + RAMP_H, K.lip[1], "🎿", "quest", cam, true);
         this.targets.push({ key: "race", x: K.lip[0], y: gy, z: K.lip[1], label: "🎿 Kicker", kind: "quest" });
         const kmh = Math.round(Math.hypot(s.player.vx, s.player.vz) * 3.6);
-        html = `${T(`🎿 BIG AIR · jump ${a.tries + 1}/${AIR_TRIES} · ${kmh} km/h`)}<div>Push off (<b>W</b>), straight over the kicker at the <b>green pillar</b>.<br>In the air: let go of W, then hold <b>S</b> backflip · <b>W</b> frontflip · <b>A</b>/<b>D</b> spin</div>`;
+        html = `${titleHtml(`🎿 BIG AIR · jump ${a.tries + 1}/${AIR_TRIES} · ${kmh} km/h`)}<div class="more">Push off (<b>W</b>), straight over the kicker at the <b>green pillar</b>.<br>In the air: let go of W, then hold <b>S</b> backflip · <b>W</b> frontflip · <b>A</b>/<b>D</b> spin</div>`;
       } else if (a.phase === "air") {
         const t = s.player.trick;
         const deg = (v: number) => Math.round((Math.abs(v) * 180) / Math.PI);
         html = `<div style="font-size:24px;font-weight:800;color:#7dff9a">AIR ${a.airT.toFixed(1)} s</div><div>flip ${deg(t?.flip ?? a.flip)}° · spin ${deg(t?.spin ?? a.spin)}°</div>`;
       } else {
-        const L = a.last;
-        html = L
-          ? `${T(`${L.landed ? "🎿" : "💥"} ${L.name} · ${L.air.toFixed(1)} s air`)}<div>${JUDGES.map((j, i) => `${j} <b>${L.judges[i].toFixed(1)}</b>`).join(" · ")}<br>= <b style="font-size:18px">${L.total.toFixed(1)}</b> / 30</div>`
-          : T("🎿 BIG AIR");
-        if (h) {
-          const rows = [
-            ...this.rules.bigairScores(h).map((f) => ({ n: escapeHtml(f.name), v: f.score, me: false })),
-            ...(a.best > 0 ? [{ n: "YOU", v: a.best, me: true }] : []),
-          ]
-            .sort((x, y) => y.v - x.v)
-            .slice(0, 5);
-          html += `<div style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v.toFixed(1)}</span>`).join(" · ")}</div>`;
-        }
+        html = airSeen ? this.airResultHtml(a, h) : "";
         if (a.tries < AIR_TRIES) {
-          html += `<div style="margin-top:4px"><b>E</b> at the landing or the judges' table: tow back up (${AIR_TRIES - a.tries} jump${AIR_TRIES - a.tries > 1 ? "s" : ""} left)</div>`;
           const near = Math.hypot(s.player.x - K.land[0], s.player.z - K.land[1]) < 250 || Math.hypot(s.player.x - K.table[0], s.player.z - K.table[1]) < 30;
           if (!near) {
             const gy = w.heightAt(K.table[0], K.table[1]);
             this.beacons.add(K.table[0], gy, K.table[1], "🎿", "quest", cam, true);
             this.targets.push({ key: "race", x: K.table[0], y: gy, z: K.table[1], label: "🎿 Judges' table", kind: "quest" });
           }
-        } else if (h) html += `<div style="margin-top:4px">No jumps left · final results at ${mmToClock(h.end)}</div>`;
+        }
       }
-      return this.hudPanel(html, a.phase === "result");
+      if (airSeen) return this.hudPanel(html, a.phase === "ready" && a.t < AIR_HELP_S);
     }
     const r = this.rules.sledStatus(s);
     if (r) {
       let html: string;
       if (r.done) {
-        html = `${T(`🏁 ${r.t.toFixed(2)} s${r.place ? ` · place ${r.place}/${r.of ?? 4}` : ""}`)}<div>${!r.place ? "The herder looks at the watch…" : r.place === 1 ? "Heat winner! Your reindeer demands lichen." : "Your reindeer is proud of you anyway. Probably."}</div>`;
+        html = `${titleHtml(`🏁 ${r.t.toFixed(2)} s${r.place ? ` · place ${r.place}/${r.of ?? 4}` : ""}`)}<div>${!r.place ? "The herder looks at the watch…" : r.place === 1 ? "Heat winner! Your reindeer demands lichen." : "Your reindeer is proud of you anyway. Probably."}</div>`;
       } else if (r.wait > 0) {
-        html = `${T(`🛷 REINDEER DERBY · heat starts in ${Math.ceil(r.wait)} s`)}<div><b>W</b> = "Hyvä poro!" (faster, tires it) · <b>S</b> = brake · <b>A</b>/<b>D</b> = steer<br>${r.laps} laps through the <b>green pillars</b>. It's ice, steer early!</div>`;
+        html = `${titleHtml(`🛷 REINDEER DERBY · heat starts in ${Math.ceil(r.wait)} s`)}<div><b>W</b> = "Hyvä poro!" (faster, tires it) · <b>S</b> = brake · <b>A</b>/<b>D</b> = steer<br>${r.laps} laps through the <b>green pillars</b>. It's ice, steer early!</div>`;
       } else {
         const c = this.rules.derbyCp(r.next);
         const gy = w.heightAt(c[0], c[1]);
@@ -875,18 +867,49 @@ export class EventSystem {
       return this.hudPanel(html);
     }
     const kh = this.rules.karaokeHere(s);
-    if (kh && this.P.karaoke) {
+    const stageAway = s.interior && this.stage ? Math.hypot(s.interior.x - this.stage.x, s.interior.z - this.stage.z) : Infinity;
+    const karaokeSeen = this.karaokeRows.shows(this.time, kh && !this.karaoke.visible ? kh.id : null, stageAway);
+    if (kh && this.P.karaoke && karaokeSeen) {
       const hs = (s as SimState & { happenings?: { kara?: { id: string; best: number } | null } }).happenings?.kara;
       const best = hs && hs.id === kh.id && hs.best > 0 ? hs.best : 0;
       const rows = [...karaokeField(kh).map((f) => ({ n: f.name, v: f.score, me: false })), ...(best ? [{ n: "YOU", v: best, me: true }] : [])]
         .sort((x, y) => y.v - x.v)
         .slice(0, 4);
       return this.hudPanel(
-        `${T(`🎤 KARAOKE NIGHT at ${this.P.karaoke.name}`)}<div>Press <b>E</b> at the <b>KARAOKE</b> sign on the stage to sing.</div><div style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v}</span>`).join(" · ")}</div>`,
-        true,
+        `${titleHtml(`🎤 KARAOKE NIGHT at ${this.P.karaoke.name}`)}<div>Press <b>E</b> at the <b>KARAOKE</b> sign on the stage to sing.</div><div class="more" style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v}</span>`).join(" · ")}</div>`,
       );
     }
     this.hudPanel(null);
+  }
+
+  private airResultHtml(a: AirRun, h: Happening | null): string {
+    const L = a.last;
+    let html = L
+      ? `${titleHtml(`${L.landed ? "🎿" : "💥"} ${L.name} · ${L.air.toFixed(1)} s air`)}<div>${JUDGES.map((j, i) => `${j} <b>${L.judges[i].toFixed(1)}</b>`).join(" · ")}<br>= <b style="font-size:18px">${L.total.toFixed(1)}</b> / 30</div>`
+      : titleHtml("🎿 BIG AIR");
+    if (h) {
+      const rows = [
+        ...this.rules.bigairScores(h).map((f) => ({ n: escapeHtml(f.name), v: f.score, me: false })),
+        ...(a.best > 0 ? [{ n: "YOU", v: a.best, me: true }] : []),
+      ]
+        .sort((x, y) => y.v - x.v)
+        .slice(0, 5);
+      html += `<div class="more" style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v.toFixed(1)}</span>`).join(" · ")}</div>`;
+    }
+    const left = AIR_TRIES - a.tries;
+    if (left > 0)
+      html += `<div${L ? ' class="more"' : ""} style="margin-top:4px"><b>E</b> at the landing or the judges' table: tow back up (${left} jump${left > 1 ? "s" : ""} left)</div>`;
+    else if (h) html += `<div class="more" style="margin-top:4px">No jumps left · final results at ${mmToClock(h.end)}</div>`;
+    return html;
+  }
+
+  private airSeen(s: SimState, a: AirRun | null): boolean {
+    const p = s.player;
+    const { land, table } = this.P.kicker;
+    const about = byKicker(s, this.P.kicker);
+    const away = about ? Math.min(Math.hypot(p.x - land[0], p.z - land[1]), Math.hypot(p.x - table[0], p.z - table[1])) : Infinity;
+    const fresh = this.airResult.shows(this.time, a?.phase === "result" ? a.tries : null, away);
+    return !!a && about && (a.phase !== "result" || fresh);
   }
 
   private pickTarget(px: number, pz: number): ArrowTarget | null {

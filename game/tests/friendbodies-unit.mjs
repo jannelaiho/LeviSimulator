@@ -665,20 +665,38 @@ for (const [what, state, half, front] of [
 
   {
     const { remotes, screen } = screenOf([2]);
-    const from = clock.now;
     let gap = 9;
-    const mine = () => -((clock.now - from) / 1000) * 5;
+    let pace = 5;
+    let z = 0;
+    const mine = () => z;
     remotes.placeMe = (lift, id, dt) => lift.place(id, "chair", { x: 0, y: 8, z: mine(), yaw: 0 }, dt, () => 0);
     const ride = (secs) => {
       for (let n = 0; n < secs * 60; n++) {
-        if (n % 6 === 0) screen.hear([{ id: 2, mode: "lift", x: 0, y: 8, z: mine() + gap, yaw: 0, speed: 5, flags: seated }]);
+        if (n % 6 === 0) screen.hear([{ id: 2, mode: "lift", x: 0, y: 8, z: mine() + gap, yaw: 0, speed: pace ? 5 : 0, flags: seated }]);
         screen.frame(1 / 60);
+        z -= pace / 60;
       }
       return remotes.lift.together(1, 2);
     };
     ok(!ride(3), "a friend 9 m behind me is in a chair of their own");
     gap = 5.7;
     ok(ride(3), "and one 5.7 m behind is in mine, though the news of where they are is late");
+    gap = 9;
+    ride(3);
+    pace = 25;
+    gap = 4.5;
+    ok(ride(3), "on a hurried lift too, where late news is five times as many metres");
+    gap = -5.4;
+    const hurried = ride(3);
+    pace = 0;
+    ride(0.1);
+    clock.pass(DT * 1000);
+    let apart = 0;
+    for (let n = 0; n < 120; n++) {
+      screen.frame(1 / 60);
+      if (!remotes.lift.together(1, 2)) apart++;
+    }
+    ok(hurried && !apart, `and who sat ahead of me stays when it stops and no more news comes (${apart} frames apart)`);
   }
 
   for (const [what, flags, prop, n] of [

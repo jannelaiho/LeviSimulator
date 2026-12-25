@@ -30,10 +30,11 @@ const PLACES: Record<LiftKind, number> = { chair: 4, cabin: 3, tow: 1 };
 const FASTEST_MPS = 30;
 
 /** How far a friend on a lift has ridden on in `delayMs`, at the pace their last two messages show. */
-export function riddenSince(samples: readonly { t: number; x: number; z: number }[], delayMs: number): number {
+export function riddenSince(samples: readonly { t: number; x: number; z: number; speed: number }[], delayMs: number): number {
   if (samples.length < 2) return 0;
   const a = samples[samples.length - 2];
   const b = samples[samples.length - 1];
+  if (!b.speed) return 0;
   const mps = (Math.hypot(b.x - a.x, b.z - a.z) / Math.max(1, b.t - a.t)) * 1000;
   return (Math.min(FASTEST_MPS, mps) * delayMs) / 1000;
 }

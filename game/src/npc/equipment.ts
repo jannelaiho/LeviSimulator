@@ -1,4 +1,4 @@
-import { HIP_FIST } from "./arms";
+import { HIP_FIST } from "./arms.ts";
 import type { Pose } from "./rig";
 import { clamp01, smooth } from "../math.ts";
 

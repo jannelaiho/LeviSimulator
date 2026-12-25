@@ -71,9 +71,14 @@ export function priceOf(key: string, title: string, good: number, day: number): 
 const DAY_MIN = 1440;
 export const pressOf = (s: SimState): PressState => (s.press ??= { roll: [], sold: {}, sales: 0 });
 
+const dayOf = (time: number): number => Math.floor(time / DAY_MIN) + 1;
+
+/** Whether the paper has enough of a subject: for a whole day after a sale, or until midnight when it is what the new day wants. */
 export function soldToday(s: SimState, key: string): boolean {
   const t = s.press?.sold[key];
-  return t !== undefined && s.time - t < DAY_MIN;
+  if (t === undefined || s.time - t >= DAY_MIN) return false;
+  const today = dayOf(s.time);
+  return dayOf(t) >= today || key !== wantedOn(today);
 }
 
 export interface Found {
@@ -87,7 +92,7 @@ export function bestShot(s: SimState, found: readonly Found[]): (Found & { pay: 
   let top: (Found & { pay: number }) | null = null;
   let most = -1;
   for (const f of found) {
-    const pay = priceOf(f.key, f.title, f.good, Math.floor(s.time / DAY_MIN) + 1);
+    const pay = priceOf(f.key, f.title, f.good, dayOf(s.time));
     const have = s.press?.roll.find((r) => r.key === f.key)?.pay ?? 0;
     const gain = soldToday(s, f.key) ? 0 : Math.max(0, pay - have);
     if (gain > most) (most = gain), (top = { ...f, pay });

@@ -68,6 +68,47 @@ ok(
 }
 {
   const s = M.newState();
+  s.time = 1440 * (plain - 1) + 600;
+  const poor = M.bestShot(s, [{ key: "bear", title: "", good: 0.1 }]);
+  M.keepShot(s, poor);
+  const next = M.bestShot(s, [
+    { key: "bear", title: "", good: 1 },
+    { key: "fox", title: "", good: 1 },
+  ]);
+  ok(next.key === "bear" && next.pay > poor.pay, "a much better bear beats a first fox");
+}
+for (let d = 1; d <= 5; d++) {
+  const s = M.newState();
+  s.time = 1440 * (d - 1) + 600;
+  const key = M.wantedOn(M.day(s));
+  ok(M.bestShot(s, [{ key, title: "", good: 1 }]).pay === 3 * M.subjectOf(key, "").pay, `day ${d} pays three times for what the case asks for`);
+}
+{
+  const s = M.newState();
+  const eve = [5, 6, 7, 8, 9].find((d) => M.wantedOn(d + 1) === "hare");
+  s.time = 1440 * eve - 60;
+  for (const key of ["hare", "bear"]) M.keepShot(s, { key, title: "", pay: 20 });
+  M.sellRoll(s);
+  ok(M.soldToday(s, "hare") && M.soldToday(s, "bear"), "both are sold for the evening");
+  s.time += 120;
+  ok(!M.soldToday(s, "hare") && M.soldToday(s, "bear"), "after midnight the paper takes what the new day wants, and nothing else");
+  M.keepShot(s, { key: "hare", title: "", pay: 60 });
+  M.sellRoll(s);
+  s.time += 1200;
+  ok(M.soldToday(s, "hare"), "but once that day");
+}
+{
+  const s = M.newState();
+  M.sellRoll(s);
+  ok(!s.press.sales, "nothing sold is no sale");
+  M.keepShot(s, { key: "hare", title: "", pay: 20 });
+  M.sellRoll(s);
+  const back = JSON.parse(JSON.stringify(s));
+  M.cleanPress(back);
+  ok(s.press.sales === 1 && back.press.sales === 1, "a sale is counted, also after a reload");
+}
+{
+  const s = M.newState();
   M.keepShot(s, { key: "event:slalom", title: "Slalom race", pay: 60 });
   const back = JSON.parse(JSON.stringify(s));
   M.cleanPress(back);
@@ -90,12 +131,14 @@ let bodies = [];
 let animals = [];
 let stage = [];
 let wall = () => false;
+let ground = () => 0;
+let friends = [];
 const ctx = {
   camera,
   scene: { fog: null },
-  world: { heightAt: () => 0, shotBlocked: (x, z) => wall(x, z) },
+  world: { heightAt: (x, z) => ground(x, z), shotBlocked: (x, z, h) => wall(x, z, h) },
   npcs: { shootable: () => bodies, forest: { eachAnimal: (see) => animals.forEach((a) => see(...a)) } },
-  get: (n) => (n === "net" ? { remotes: { map: new Map() } } : { eachOnStage: (_t, see) => stage.forEach((e) => see(...e)) }),
+  get: (n) => (n === "net" ? { remotes: { map: new Map(friends.map((f, i) => [i, f])) } } : { eachOnStage: (_t, see) => stage.forEach((e) => see(...e)) }),
   maybe: () => undefined,
 };
 const s = M.newState();
@@ -116,7 +159,27 @@ ok(keys() === "", "one behind the camera is not");
 bodies = [deer];
 wall = (_x, z) => z < -2 && z > -3;
 ok(keys() === "", "nor one behind a wall");
+wall = (_x, z, h) => z < -2 && z > -3 && h < 1;
+ok(keys() === "reindeer", "a low fence does not hide it");
+wall = (_x, z) => z < -5.6;
+ok(keys() === "reindeer", "nor does the room it takes itself");
 wall = () => false;
+ground = (_x, z) => (z < -2 && z > -3 ? 5 : 0);
+ok(keys() === "", "a hill does");
+ground = () => 0;
+bodies = [{ ...deer, kind: "bear" }];
+ok(keys() === "bear", "a bear counts");
+bodies = [
+  { ...deer, kind: "person", role: "dog" },
+  { kind: "person", x: 0, y: 0, z: -4, r: 0.4, h: 1.8, fight: { mode: "stagger" } },
+];
+ok(keys() === "", "a dog of the village and somebody who only staggers do not");
+bodies = [];
+friends = [{ visible: true, head: { x: 0, y: 1.7, z: -5 } }];
+ok(keys() === "friend", "another player counts");
+friends = [{ visible: false, head: { x: 0, y: 1.7, z: -5 } }];
+ok(keys() === "", "but not one that is not drawn");
+friends = [];
 bodies = [skier({}), skier({ x: -1, v: 0, fallT: 3 }), skier({ x: 0, v: 0 }), { kind: "person", x: 0, y: 0, z: -4, r: 0.4, h: 1.8 }];
 ok(keys() === "crash,skier", "a skier at speed and one in the snow count, somebody standing about does not");
 bodies = [{ kind: "person", x: 0, y: 0, z: -4, r: 0.4, h: 1.8, fight: { mode: "angry" } }];
@@ -132,10 +195,18 @@ camera.updateProjectionMatrix();
 animals = [];
 stage = [[{ id: "3:slalom:0", kind: "slalom", title: "Slalom race" }, 0, 1.5, -40, 3, 90]];
 ok(keys() === "event:slalom", "a happening on stage counts");
+ctx.scene.fog = new THREE.Fog(0, 1, 30);
+ok(keys() === "", "not in a fog that hides it");
+stage = [[{ id: "3:fireworks:0", kind: "fireworks", title: "Fireworks" }, 0, 1.5, -400, 30, 2000]];
+ok(keys() === "event:fireworks", "fireworks shine through");
+ctx.scene.fog = null;
 M.weather.aurora = 0.9;
 stage = [];
 ok(keys() === "", "northern lights need the camera pointed up");
 camera.rotation.x = 0.5;
+M.weather.aurora = 0.05;
+ok(keys() === "", "a faint glow is nothing");
+M.weather.aurora = 0.9;
 ok(keys() === "aurora", "and then they count");
 s.interior = { id: "v12", x: 0, z: 0, yaw: 0 };
 ok(keys() === "", "not from inside a room");

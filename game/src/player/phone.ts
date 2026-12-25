@@ -47,6 +47,7 @@ export interface PhoneOptions {
 type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores" | "tours" | "achv" | "guide" | "cabins" | "quests";
 
 /** Long enough for a browser to have saved the photo. */
+const KEEP_IOS = "Tap the small postcard to keep it";
 const DOWNLOAD_MS = 60_000;
 
 const CSS = `
@@ -1124,11 +1125,12 @@ export class Phone {
         this.momentsInFrame?.() ?? [],
       );
     }
-    const about = this.aboutShot?.(gl);
+    const worth = this.aboutShot?.(gl);
+    const about = worth && IOS ? `${worth} ${KEEP_IOS}.` : worth;
     // the post sheet covers the message line, so what the picture is worth waits until it closes
     if (about && this.feed.sheetOpen) this.shotLine = about;
     else {
-      const keep = IOS ? "Tap the small postcard to keep it" : "Saved as a postcard";
+      const keep = IOS ? KEEP_IOS : "Saved as a postcard";
       this.o.toast(`📸 ${about ?? `${keep}. 47 photos of a snowman and now this.`}`, "good");
     }
   }

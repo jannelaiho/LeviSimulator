@@ -42,7 +42,7 @@ function about(st: PressSt, gl: HTMLCanvasElement): string | null {
   const { name } = subjectOf(key, title);
   const first = !s.press?.sales && !s.press?.roll.length;
   const kept = keepShot(s, { key, title, pay: top.pay });
-  if (kept === "sold") return `The paper has ${name} already today.`;
+  if (kept === "sold") return `The paper bought ${name} less than a day ago.`;
   if (kept === "worse") return `The last one of ${name} was better.`;
   st.prints.set(key, newsPrint(gl));
   st.ctx.get("profiles").save(s);

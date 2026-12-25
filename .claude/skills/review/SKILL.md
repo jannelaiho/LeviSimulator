@@ -196,8 +196,9 @@ code, never a bare `path:line`:
 ### How to post it
 
 The reviewer posts its own review: the text on the pull request is the reviewer's words about the head it read. The
-author does not write it, reword it or merge findings into it. If `post` refuses the file (a missing line, an older
-head), the reviewer corrects it and posts again. Only when the reviewer has no GitHub access does it return the file to
+author does not write it, reword it or merge findings into it. If `post` refuses the file, the reviewer corrects what it
+names and posts again; when the head has moved, that means reviewing the delta first, never just changing the hash in
+the heading. Only when the reviewer has no GitHub access does it return the file to
 the author, who posts it unchanged; if the head has moved since, the reviewer reviews the delta first. If a permission
 check denies the reviewer's post, do not post it in its place: tell the person you work for.
 

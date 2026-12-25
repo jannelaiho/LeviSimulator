@@ -165,6 +165,17 @@ ok(
   "ladders with a roof ladder go on cabins and houses",
 );
 
+{
+  const near = ladders.filter((a) =>
+    town.roofInfo.get(a.building).chimneys.some((c) => {
+      const s = (c[0] - a.ox) * a.ux + (c[2] - a.oz) * a.uz,
+        d = (c[0] - a.ox) * a.nx + (c[2] - a.oz) * a.nz;
+      return a.ridge > 0 && Math.abs(s) < 0.6 && d > -a.ridge - 0.35;
+    }),
+  );
+  ok(near.length === 0, `no roof ladder runs into a chimney ${near.map((a) => a.building).join(" ")}`);
+}
+
 const footprintPts = (a) => {
   const pts = [];
   if (a.kind === "stairs") {

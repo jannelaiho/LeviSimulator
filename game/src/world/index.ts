@@ -700,6 +700,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     placement: makePlacement(props, queries, extras),
     shotBlocked: (x, z, h) => queries.shotBlocked(x, z, h),
     clearLogEnds: (pos) => queries.clearLogEnds(pos),
+    clearEaves: (pos) => queries.clearEaves(pos),
     inEave: (x, y, z) => queries.inEave(x, y, z),
     slopeUnderCover: (x, y, z, ux, uz, reach, slope) => slopeUnderCover(lifts.covers, x, y, z, ux, uz, reach, slope),
     venueNear: (x, z, maxDist) => venueNear(features, x, z, maxDist),

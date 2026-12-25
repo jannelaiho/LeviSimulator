@@ -18,10 +18,10 @@ const RISER = 0.05;
 export const DRUM_BACK = 0.08;
 /** Where the sticks land, in metres to the right of the drummer's spot, over the floor of the stage and ahead of the spot. */
 export const DRUMS = {
-  snare: [-0.2, 0.7, 0.4],
+  snare: [-0.2, 0.77, 0.43],
   ride: [0.52, 0.98, 0.45],
-  tomR: [0.2, 0.88, 0.66],
-  tomL: [-0.28, 0.86, 0.68],
+  tomR: [0.2, 0.88, 0.72],
+  tomL: [-0.28, 0.86, 0.74],
   floor: [0.52, 0.68, 0.24],
 } as const;
 export const KEYS_UP = 0.92;
@@ -102,7 +102,10 @@ function drumPose(p: Pose, steps: number, playing: boolean): void {
   const hand = p as HandPose;
   hand.held = HELD_STICKS;
   p.fistL = p.fistR = 0.9;
-  p.legOutL = p.legOutR = 0.28;
+  p.legOutL = 0.36;
+  p.legOutR = 0.24;
+  p.hipL = p.hipR = 1.36;
+  p.kneeL = p.kneeR = 1.4;
   p.headYaw *= 0.4;
   if (!playing) {
     p.torsoPitch = 0.05;
@@ -143,8 +146,8 @@ function keysPose(p: Pose, steps: number, seed: number, playing: boolean): void 
   for (const left of HANDS) {
     const at = mix(chance(seed, chord * 2 - (left ? 2 : 1)), chance(seed, chord * 2 + (left ? 0 : 1)), move);
     const press = playing ? 0.035 * (1 - onStep(steps * (left ? 1 : 2))) : 0.02;
-    const lifted = 0.05 * Math.sin(move * Math.PI);
-    reachFloor(p, left, (left ? -1 : 1) * (0.14 + at * 0.2), KEYS_UP + 0.045 + press + lifted, 0.02 - KEYS_AHEAD, 0.25);
+    const lifted = 0.03 * Math.sin(move * Math.PI);
+    reachFloor(p, left, (left ? -1 : 1) * (0.14 + at * 0.2), KEYS_UP + 0.085 + press + lifted, 0.02 - KEYS_AHEAD, 0.25);
   }
   p.fistL = p.fistR = 0.3;
 }
@@ -177,8 +180,12 @@ export interface Deck {
   up: number;
 }
 const DECK: Deck = { ahead: 0.6, up: 1.03 };
+/** Metres from the DJ to the middle of the records: as far as the arms reach, so that the knees stay out of the desk. */
+const DECK_REACH = 0.61;
+/** Metres from the middle of a hand to the record its fingers rest on. */
+const HAND_OVER = 0.1;
 /** Metres a DJ stands ahead of their spot to reach the records. */
-export const djStep = (deck: Deck = DECK): number => Math.max(0, deck.ahead - 0.56);
+export const djStep = (deck: Deck = DECK): number => Math.max(0, deck.ahead - DECK_REACH);
 
 /** Works the decks: a hand on a record and one on the mixer, then the headphone, then an arm for the crowd. */
 export function djPose(p: Pose, steps: number, seed: number, up: number, deck: Deck = DECK): Pose {
@@ -197,11 +204,11 @@ export function djPose(p: Pose, steps: number, seed: number, up: number, deck: D
   const z = djStep(deck) - deck.ahead + 0.1;
   const turn = Math.sin(steps * Math.PI) * 0.03;
   const reach = mix(was, now, into);
-  floorToChest(p, hand.set(mix(0.05, 0.4, reach) + turn, deck.up + 0.05 + 0.02 * onStep(steps), z + turn));
+  floorToChest(p, hand.set(mix(0.05, 0.4, reach) + turn, deck.up + HAND_OVER + 0.02 * onStep(steps), z + turn));
   const wide = mix(hand.x, RAISED.x, smooth01(up * 2.5)) + round(up);
   hand.lerp(RAISED, up).x = wide;
-  reachChest(p, false, hand.x, hand.y + up * onStep(steps) * 0.08, hand.z, mix(0.3, 0, up) - Math.sin(up * Math.PI) * 1.0);
-  floorToChest(p, hand.set(-0.34 - turn, deck.up + 0.05, z));
+  reachChest(p, false, hand.x, hand.y + up * onStep(steps) * 0.08, hand.z, mix(0.3, 0, up) - Math.sin(up * Math.PI) * 1.05);
+  floorToChest(p, hand.set(-0.34 - turn, deck.up + HAND_OVER, z));
   hand.lerp(EAR, listens).x -= round(listens);
   reachChest(p, true, hand.x, hand.y, hand.z, mix(0.3, 0.4, listens));
   p.fistL = 0.25 + listens * 0.3;

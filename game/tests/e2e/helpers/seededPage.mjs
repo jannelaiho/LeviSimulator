@@ -174,6 +174,7 @@ export function installSeed(win, { seed, stepMs, date, silent = false }) {
     idsDrawn: () => idsDrawn,
     run,
     pause,
+    standsStill: () => !running,
     // frames run only while the promise is pending
     async during(promise) {
       void run(Number.POSITIVE_INFINITY);

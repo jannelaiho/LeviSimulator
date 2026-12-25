@@ -232,8 +232,8 @@ export const SCENES = {
   },
   rikinanmukka: {
     street: "Rikinänmukka",
-    at: [-1747.3, -2678.2],
-    yaw: 2.14,
+    at: [-1716.3, -2612],
+    yaw: 2.07,
     hours: [9, 18],
     people: [
       { who: "Mover", outfit: "local", cast: "liftMechanic", at: [-1.1, 0.1], looksAt: [0.6, -0.4], pose: "address", held: "letter" },

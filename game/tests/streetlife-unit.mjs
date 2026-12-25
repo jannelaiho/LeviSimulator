@@ -22,7 +22,7 @@ const ok = (c, m) => {
 
 const STREETS =
   "Kätkäntie,Kätkänraitti,Kätkänlenkki,Kelorakka,Sieppuratie,Nuottitie,Sävelpolku,Sointutie,Rikinänmukka,Mäkitalontie,Ylä-Levin tie,Immeltie,Valaistu kuntorata,Levin portaat,Konttisentie,Konttisenkuja";
-const { q, f, world } = await readVillage();
+const { q, f, meta, world } = await readVillage();
 const scenes = Object.entries(M.SCENES);
 ok(
   scenes
@@ -47,11 +47,14 @@ const wayTo = (street, x, z) => {
       }
   return best;
 };
+/** nobody gets closer to the edge of the map than this */
+const EDGE_M = 25;
 const wrong = [];
 for (const [id, s] of scenes) {
   if (M.walks(s)) continue;
   const [x, z] = s.at;
   const at = ([lx, lz]) => [x + lx * Math.cos(s.yaw) + lz * Math.sin(s.yaw), z - lx * Math.sin(s.yaw) + lz * Math.cos(s.yaw)];
+  if (Math.max(Math.abs(x), Math.abs(z)) > meta.size / 2 - EDGE_M - 5) wrong.push(`${id} is where nobody can walk, at the edge of the map`);
   const road = wayTo(s.street, x, z);
   if (road.d > 15) wrong.push(`${id} is ${road.d.toFixed(0)} m from its street`);
   const facing = (-Math.sin(s.yaw) * (road.px - x) - Math.cos(s.yaw) * (road.pz - z)) / road.d;

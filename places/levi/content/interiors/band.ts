@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { findTagged } from "../../../../game/src/place/venues";
 import { onSeasonChange, season } from "../../../../game/src/season";
 import type { World } from "../../../../game/src/types";
+import { meshSolidToWalkers } from "../../../../game/src/world/walkerSolids";
 
 export const BAND_NAME = "Pertti Pontikka & the Lumihanki Express";
 export const BAND_ROLES = new Set(["band singer", "guitarist", "bassist", "drummer", "keyboardist"]);
@@ -108,4 +109,5 @@ export function addBandPoster(world: World, outdoor: THREE.Scene): void {
   hangOut();
   onSeasonChange(hangOut);
   outdoor.add(grp);
+  meshSolidToWalkers(grp, (x, z) => world.heightAt(x, z));
 }

@@ -127,6 +127,7 @@ export interface World {
   snowBankAt?(x: number, z: number): number;
   snowBanks?: { depthAt(x: number, z: number): number; tileCount: number; tris: number; buildMs: number };
   clearLogEnds(pos: THREE.Vector3): void;
+  clearEaves(pos: THREE.Vector3): void;
   inEave(x: number, y: number, z: number): boolean;
   slopeUnderCover?(x: number, y: number, z: number, ux: number, uz: number, reach: number, slope: number): number;
   shotBlocked?(x: number, z: number, h: number): boolean;

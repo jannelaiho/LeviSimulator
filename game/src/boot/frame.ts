@@ -382,6 +382,7 @@ export class FrameLoop {
         p.yaw + this.turnLag,
         world.clearLogEnds,
         world.slopeUnderCover,
+        world.clearEaves,
       );
     eyes.look(avatar, p.mode === "ski" ? avatar.slope.ahead : null, dt);
     setNear(this.g.camera, avatar.headless);

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Proto } from "./mesh";
-import { addThinPole, NO_OWNER } from "./thinSolids";
+import { addThinPole, NO_OWNER, shareOwner } from "./thinSolids";
 
 /** What reaches between these heights over the ground is in the way of a person's body; anything lower is stepped over. */
 const KNEE_M = 0.45;
@@ -85,14 +85,23 @@ export function solidToWalkers(p: Proto, m: THREE.Matrix4, groundAt: GroundAt, o
   fill(points, e, groundAt, owner);
 }
 
-/** The same for a thing drawn on its own, such as a signboard, once it stands in its place. A see-through part, such as the glow of its lamp, stops nobody. */
+function isShown(o: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
+}
+
+/**
+ * The same for a thing drawn on its own, such as a signboard, once it stands in its place. It stops nobody while it is hidden, and
+ * a see-through part, such as the glow of its lamp, never does.
+ */
 export function meshSolidToWalkers(root: THREE.Object3D, groundAt: GroundAt): void {
+  const owner = shareOwner(() => (isShown(root) ? 1 : 0));
   root.updateWorldMatrix(true, true);
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh) || (o.material as THREE.Material).transparent) return;
     const geo = o.geometry as THREE.BufferGeometry;
     const pos = geo.getAttribute("position");
     const idx = geo.index?.array ?? Array.from({ length: pos.count }, (_, i) => i);
-    fill(surfaceOf(pos.array, idx), o.matrixWorld.elements, groundAt, NO_OWNER);
+    fill(surfaceOf(pos.array, idx), o.matrixWorld.elements, groundAt, owner);
   });
 }

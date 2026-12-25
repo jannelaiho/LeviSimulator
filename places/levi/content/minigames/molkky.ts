@@ -14,6 +14,7 @@ import { TOOL } from "../../../../game/src/npc/loads";
 import { CANVAS_TEXT_PX, clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "../../../../game/src/minigames/common";
 import { aimMul } from "../../../../game/src/sim/progress";
 import { addThinPole } from "../../../../game/src/world/thinSolids";
+import { meshSolidToWalkers } from "../../../../game/src/world/walkerSolids";
 import { pitchGround } from "../../../../game/src/minigames/molkkyGround";
 import {
   clearOfPins,
@@ -297,6 +298,7 @@ export class Molkky implements Minigame {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1, 0.07), new THREE.MeshLambertMaterial({ color: 0x4a3020 }));
     post.position.set(bx, gy + 0.5, bz);
     this.group.add(sign);
+    meshSolidToWalkers(sign, (x, z) => w.heightAt(x, z));
     still.add(post);
     addThinPole(bx, bz, 0.06, "molkkySign", true);
     this.signAt = { x: bx, z: bz };

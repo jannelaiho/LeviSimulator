@@ -1370,7 +1370,9 @@ export class Impacts {
         this.d.npcs.pow(pick(SKI_POW), c.x, r.head.y, c.z, true);
         audio.play("thump", p, { gain: 0.9 });
         const fell = this.skiCrash(s, "person", p.vx * 0.4, p.vz * 0.4, true);
-        toast(s, fell ? `You skied into ${r.nick}. Yard sale for two!` : `You skied into ${r.nick}.`, "bad");
+        const skis = p.mode === "ski" || p.mode === "crashed";
+        const [did, both] = skis ? ["You skied into", "Yard sale for two!"] : ["You ran into", "You both go flying!"];
+        toast(s, fell ? `${did} ${r.nick}. ${both}` : `${did} ${r.nick}.`, "bad");
         this.stats.remote++;
       }
       return;
@@ -1434,6 +1436,11 @@ export class Impacts {
     return false;
   }
 
+  private afoot(nick: string): boolean {
+    for (const r of this.net?.remotes.map.values() ?? []) if (r.nick === nick && r.cur?.mode === "walk" && !mountFromWire(r.cur.vcol)) return true;
+    return false;
+  }
+
   private hitByPlayer(kind: typeof HIT_CAR | typeof HIT_SKI, nick: string, ax: number, az: number, kmh: number): void {
     const s = this.d.getState();
     if (!s) return;
@@ -1444,11 +1451,13 @@ export class Impacts {
     dx /= d;
     dz /= d;
     const v = Math.max(3, kmh / 3.6);
+    const afoot = kind === HIT_SKI && this.afoot(nick);
+    const did = afoot ? "ran into you" : "skied into you";
     if (kind === HIT_SKI && (p.mode === "ski" || p.mode === "walk") && !this.ridingNick(nick) && !selfFalls(v, s.stats.intox / 100)) {
       p.vx += dx * (1 + v * 0.15);
       p.vz += dz * (1 + v * 0.15);
       staggerFromBump(s, dx, dz, v);
-      toast(s, `${nick} skied into you.`, "info");
+      toast(s, `${nick} ${did}.`, "info");
       audio.play("thump", null, { gain: 0.6 });
       this.stats.staggered++;
       return;
@@ -1457,7 +1466,7 @@ export class Impacts {
       const line = `${nick} ran you over!`;
       if (this.flattened(s, this.d.simWorld, dx * (4 + v * 0.6), dz * (4 + v * 0.6), line)) deed(s, "runover");
     } else if (this.ridingNick(nick)) this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} rode you down on a reindeer.`);
-    else this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} skied into you. Yard sale for two!`);
+    else this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} ${did}. ${afoot ? "Down you both go!" : "Yard sale for two!"}`);
     this.d.npcs.pow(kind === HIT_CAR ? pick(CAR_POW) : pick(SKI_POW), p.x, p.y + 1.4, p.z, true);
     audio.play("thump", null, { gain: 1 });
     audio.play("tumble", null, { gain: 0.7, delay: 0.15 });

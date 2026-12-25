@@ -4,6 +4,9 @@ export type Animator = (c: AnimCtx) => void;
 
 export interface BuiltInterior {
   root: THREE.Group;
+  /** The solid mesh of the room, and where in its index the furniture starts after the floors and walls. */
+  solid: THREE.BufferGeometry | null;
+  thingsFrom: number;
   /** What shows where the room has no wall. */
   background: string;
   anims: Animator[];

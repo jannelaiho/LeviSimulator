@@ -1,4 +1,5 @@
 import { FACE, hashStr, L, PAINTED_ROOM, Rand, type InteriorLayout } from "../interiors/layout";
+import { standFurniture } from "../interiors/furniture";
 import { AIRPORT_ID, LINES } from "./model";
 
 /** hall, metres: x runs east, z south; the doors out are on the south wall */
@@ -112,10 +113,12 @@ export function airportLayout(): InteriorLayout {
   l.light(-5, H - 0.6, 4, "#fff2dc", 2.4, 16);
   l.light(6, H - 0.6, 4, "#fff2dc", 2.4, 16);
 
-  return l.build("hotel", AIRPORT_ID, "Kittilä Airport", LINES.arrive, seed, {
+  const lay = l.build("hotel", AIRPORT_ID, "Kittilä Airport", LINES.arrive, seed, {
     hemi: { sky: "#f2f6ff", ground: "#8a8480", i: 1.25 },
     background: "#04070d",
     spawn: { x: -8.6, z: -5.4, yaw: -1.85 },
     music: "",
   });
+  standFurniture(lay);
+  return lay;
 }

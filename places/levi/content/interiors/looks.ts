@@ -401,7 +401,7 @@ const hotels: Record<string, VenueLook> = {
     counter: ["#33512a", "#e6dfcd"],
     seats: "#33512a",
     cloth: ["#4f6b3a", "#e2d3a0"],
-    things: (room) => [onWall(room, "north", byTheReception(room).x, "cricket", { y: 1.95 })],
+    things: (room) => [onWall(room, "north", byTheReception(room).x, "cricket", { y: 2.05 })],
   },
   v15: {
     paint: "frost",
@@ -485,7 +485,7 @@ const services: Record<string, VenueLook> = {
     without: ["towels"],
     things: (room) => [
       ...room.usual("towels").map((towels): Prop => ({ ...onWall(room, "south", room.x0 + 1.05, "towels", { y: towels.y, n: towels.n }) })),
-      onWall(room, "north", (room.x0 - 0.95) / 2, "whisks", { y: 2.25, w: 2.3 }),
+      onWall(room, "north", (room.x0 - 0.95) / 2, "whisks", { y: 2.5, w: 2.3 }),
       onWall(room, "north", 1.5, "saunaHats", { y: 1.85, w: 2.5 }),
     ],
   },

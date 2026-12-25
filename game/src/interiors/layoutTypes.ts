@@ -63,6 +63,8 @@ export interface Seat {
   pull?: number;
   /** Metres from the seat to a low table in front of it, when the feet of tall people would reach into it. */
   legroom?: number;
+  /** Metres in front of the middle of the seat they sit, when the back behind them needs it. */
+  ahead?: number;
 }
 
 export type PointKind =

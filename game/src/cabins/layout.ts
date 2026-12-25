@@ -1,5 +1,6 @@
 import { exitDoor, FACE, hashStr, L, LOG_ROOM, Rand, type InteriorLayout } from "../interiors/layout";
 import { ADMIRE } from "../interiors/knots";
+import { standFurniture } from "../interiors/furniture";
 import type { FindId } from "../fishnet/finds";
 import type { DecorId } from "./catalogue";
 
@@ -67,7 +68,7 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
     kz = SZ0 + 0.7;
   l.prop("kiuas", kx, kz, { yaw: PI });
   l.solid(kx, kz - 0.1, 0.9, 1.0);
-  l.prop("bucket", kx - 0.1, kz + 0.75, {});
+  l.prop("bucket", kx + 0.3, kz + 0.75, {});
   l.point("kiuas", kx - 0.23, kz + 0.9, 1.6, "Heat the sauna and throw löyly");
   l.light(kx - 0.1, 1.5, kz + 0.7, "#ff7a2a", 4, 6, "flicker");
 
@@ -105,10 +106,12 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
   l.point("knots", knotsX, SZ0 + 2.05, 0.65, ADMIRE);
   l.points[l.points.length - 1].along = { x0: SX0 + 0.6, x1: SX0 + 2.5, r: 0.8, once: true };
 
-  return l.build("hotel", id, name, `${guest ? "Your friend's" : "Your"} cabin. It smells of pine and old sauna.`, seed, {
+  const lay = l.build("hotel", id, name, `${guest ? "Your friend's" : "Your"} cabin. It smells of pine and old sauna.`, seed, {
     hemi: { sky: "#ffd6a8", ground: "#3a2416", i: 0.85 },
     background: "#0e0804",
     spawn: { x: -2.5, z: D / 2 - 1.2, yaw: 0 },
     music: "",
   });
+  standFurniture(lay);
+  return lay;
 }

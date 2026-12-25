@@ -165,7 +165,7 @@ const disco: Builder = (inp, r, seed) => {
       const a = PI * 0.7 + k * PI * 0.3;
       const sx = x + 0.15 + Math.cos(a) * 0.95,
         sz = bz + Math.sin(a) * 0.95;
-      l.seatNpc(sx, sz, Math.atan2(Math.cos(a), Math.sin(a)), 0.45, "sofa", 0.15 + r.next() * 0.7, "clubber", "sit", crowd());
+      l.seats[l.seatNpc(sx, sz, Math.atan2(Math.cos(a), Math.sin(a)), 0.45, "sofa", 0.15 + r.next() * 0.7, "clubber", "sit", crowd())].legroom = 0.87;
     }
   }
 

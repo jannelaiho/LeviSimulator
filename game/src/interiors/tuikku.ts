@@ -135,7 +135,7 @@ function windowBars(c: TuikkuLayoutCtx): void {
     l.prop("stool", ebx - 0.62, z, { c: "#3a2416" });
     l.seatNpc(ebx - 0.62, z, FACE.east, STOOL_Y, "stool", 0.15 + r.next() * 0.7, "skier", "sit", "ski");
   }
-  for (const z of [-5.6, -2.4]) l.table(-W / 2 + 1.5, z, 2, { round: false, top: "#6b4428", chair: "#4a2e1a", pBase: 0.1 });
+  for (const z of [-5.6, -2.4]) l.table(-W / 2 + (z < -5 ? 1.05 : 1.5), z, 2, { round: false, top: "#6b4428", chair: "#4a2e1a", pBase: 0.1 });
 }
 
 function fireplaceCorner(c: TuikkuLayoutCtx): void {

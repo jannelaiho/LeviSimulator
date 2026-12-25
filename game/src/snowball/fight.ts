@@ -868,7 +868,7 @@ export class Fight {
       a.arriving = true;
       a.goes = undefined;
     }
-    sendTo(a, s, _to[0], _to[1]);
+    sendTo(c, a, s, _to[0], _to[1]);
     if (Number.isNaN(a.x)) putAt(a, a.way[0][0], a.way[0][1]);
     const x = a.x,
       z = a.z;

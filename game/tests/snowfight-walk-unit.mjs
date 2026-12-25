@@ -194,5 +194,36 @@ for (let k = 0; k < starts; k++) {
   }
   fight.matches.clear();
 }
+
+let circling = 0;
+let through = 0;
+let tree = null;
+world.collide = (p, r) => collide(p, r) || (!!tree && Math.hypot(p.x - tree.x, p.z - tree.z) < 0.3 + r);
+for (let k = 0; k < starts; k++) {
+  const turn = (k / starts) * 2 * Math.PI;
+  Object.assign(c.cam, { x: spot.x + Math.sin(turn) * 12, z: spot.z + Math.cos(turn) * 12 });
+  const m = fight.ensure(0, now + M.GATHER_S * 1000, 300 + k, M.ROUNDS, M.ROUND_S, true);
+  tree = null;
+  let turned = 0;
+  let was = null;
+  for (let t = 0; t < M.GATHER_S - 0.1; t += DT) {
+    if (t < DT) fight.join(m);
+    frame();
+    const a = m.walkers[5];
+    if (t > 0.2 && !tree) {
+      const l = Math.hypot(a.x - a.toX, a.z - a.toZ);
+      tree = { x: a.toX + ((a.x - a.toX) / l) * 2.5, z: a.toZ + ((a.z - a.toZ) / l) * 2.5 };
+    }
+    if (tree && Math.hypot(a.x - tree.x, a.z - tree.z) < 0.35) through++;
+    const yaw = m.bodies[5].yaw;
+    if (was !== null && Math.hypot(a.toX - a.x, a.toZ - a.z) < 7) turned += Math.atan2(Math.sin(yaw - was), Math.cos(yaw - was));
+    was = yaw;
+  }
+  if (Math.abs(turned) > 2 * Math.PI) circling++;
+  fight.matches.clear();
+  fight.joined = 0;
+}
+ok(circling === 0, `whoever gave a player their place walks straight to where they wait (${circling} go in circles)`);
+ok(through === 0, `and round a tree before it (${through} steps through it)`);
 ok(put <= 2, `those who walk in are in time on open ground (${put} of ${starts * 12} are put in their place at the start)`);
 process.exit(bad ? 1 : 0);

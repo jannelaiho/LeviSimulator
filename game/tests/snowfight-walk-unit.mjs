@@ -178,4 +178,21 @@ for (const [name, { hiddenAt = -1, seenAt = 0, cam = 9, house }] of Object.entri
   world.collide = collide;
   fight.matches.clear();
 }
+
+let put = 0;
+const starts = 40;
+for (let k = 0; k < starts; k++) {
+  const turn = (k / starts) * 2 * Math.PI;
+  const d = 8 + (k % 5) * 3;
+  Object.assign(c.cam, { x: spot.x + Math.sin(turn) * d, z: spot.z + Math.cos(turn) * d });
+  const m = fight.ensure(0, now + M.GATHER_S * 1000, 100 + k, M.ROUNDS, M.ROUND_S, true);
+  let was = null;
+  for (let t = 0; t < M.GATHER_S + 0.5; t += DT) {
+    frame();
+    if (was) m.bodies.forEach((b, i) => far(b, was[i]) > 1 && put++);
+    was = m.bodies.map((b) => ({ x: b.x, z: b.z }));
+  }
+  fight.matches.clear();
+}
+ok(put <= 2, `those who walk in are in time on open ground (${put} of ${starts * 12} are put in their place at the start)`);
 process.exit(bad ? 1 : 0);

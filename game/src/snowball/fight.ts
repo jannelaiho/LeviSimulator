@@ -139,7 +139,7 @@ const STANDS = { seg: null, rt: 0 };
 const RUN_MPS = 3.6;
 const SPRINT_MPS = 6;
 /** They come from this far on the other side of the camera, where there is time enough. */
-const COMES_FROM_M = 30;
+const COMES_FROM_M = 25;
 const LEAVE_MPS = 1.35;
 const TURN_RATE = 12;
 /** Somebody who was not drawn for this long is put where the plan has them. */
@@ -863,7 +863,7 @@ export class Fight {
       d = Math.hypot(dx, dz) || 1;
     if (isFirst && gathers && d + COMES_FROM_M < left * SPRINT_MPS) {
       const side = (slot % 2 ? 1 : -1) * (6 + (slot % SIDE) * 2);
-      const at = arrivalSpot(c, c.cam.x - (dx / d) * 18 + (-dz / d) * side, c.cam.z - (dz / d) * 18 + (dx / d) * side);
+      const at = arrivalSpot(c, c.cam.x - (dx / d) * 12 + (-dz / d) * side, c.cam.z - (dz / d) * 12 + (dx / d) * side);
       putAt(a, at[0], at[1]);
       a.arriving = true;
       a.goes = undefined;
@@ -872,9 +872,10 @@ export class Fight {
     if (Number.isNaN(a.x)) putAt(a, a.way[0][0], a.way[0][1]);
     const x = a.x,
       z = a.z;
-    const hurry = gathers ? Math.hypot(a.toX - a.x, a.toZ - a.z) / Math.max(0.5, left - 1.5) : 0;
+    const hurry = gathers ? Math.hypot(a.toX - a.x, a.toZ - a.z) / Math.max(0.5, left - 3) : 0;
     const mps = Math.min(SPRINT_MPS, Math.max(RUN_MPS, hurry));
     stepWalker(c, a, m.walkers, s, mps, playing && this.isOut(m, "n" + slot, now));
+    a.stride = (a.stride + stridePhase(a.speed * c.dt, Math.max(0.3, a.speed))) % (Math.PI * 200);
     const dir = team === 0 ? 1 : -1;
     const faces = a.speed > 0.4 ? Math.atan2(x - a.x, z - a.z) : Math.atan2(a.x - (s.x + s.ax * FORT_D * dir), a.z - (s.z + s.az * FORT_D * dir));
     const b = m.bodies[slot];
@@ -1009,8 +1010,7 @@ export class Fight {
             p.expr = 2;
           } else p.headPitch = 0.35;
         } else if (walking) {
-          const sp = Math.min(3.5, a.speed);
-          walkPose(p, stridePhase(t * 3.2, sp), sp);
+          walkPose(p, a.stride, a.speed);
         } else {
           idlePose(p, t, slot % 4 || IDLE_CHAT, slot);
           if (cover) {

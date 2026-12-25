@@ -133,6 +133,8 @@ export interface Walker extends Mover {
   there: boolean;
   /** seconds they have got nowhere on their way */
   stuck: number;
+  /** how far on in their steps */
+  stride: number;
 }
 
 export const newWalker = (): Walker => ({
@@ -149,6 +151,7 @@ export const newWalker = (): Walker => ({
   arriving: false,
   there: false,
   stuck: 0,
+  stride: 0,
 });
 
 const APART_M = 0.62;
@@ -162,6 +165,10 @@ const STUCK_S = 0.3;
 /** The ground of an arena is clear; further out there are trees and benches to go round. */
 const ARENA_U = 16;
 const ARENA_W = 7;
+const BESIDE_M = 5;
+
+/** They have walked in once they are on the open ground or almost where they wait. */
+const isIn = (a: Walker, s: FortSite): boolean => inArena(s, a.x, a.z) || Math.hypot(a.toX - a.x, a.toZ - a.z) < BESIDE_M;
 
 const inArena = (s: FortSite, x: number, z: number): boolean => {
   const dx = x - s.x,
@@ -234,7 +241,7 @@ function walkIn(c: Ctx, a: Walker, s: FortSite, mps: number): void {
   if (a.goes === undefined) setOff(a, wants);
   a.wants = wants;
   stepClear(c, a, mps, 0.9);
-  if (!inArena(s, a.x, a.z)) return;
+  if (!isIn(a, s)) return;
   a.way = wayRound(s, a.x, a.z, to);
   a.next = 0;
 }
@@ -266,7 +273,7 @@ export function stepWalker(c: Ctx, a: Walker, all: readonly Walker[], s: FortSit
     return;
   }
   if (a.arriving) {
-    if (!inArena(s, a.x, a.z)) return walkIn(c, a, s, mps);
+    if (!isIn(a, s)) return walkIn(c, a, s, mps);
     a.arriving = false;
   }
   const x = a.x,

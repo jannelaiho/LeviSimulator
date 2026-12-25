@@ -111,9 +111,11 @@ export function installFilm(win) {
       const { who, angle, dist, up, clear, from, every, frames, cam, look, fov } = ask;
       cell = ask.cell;
       if (cam) {
-        const ground = groundAt(cam[0], cam[2]);
-        if (cam[1] <= ground) return `cam is under the ground, which is at y ${ground.toFixed(1)} there`;
-        view = { cam, look, fov };
+        const inWorld = ({ at: [x, y, z], overGround }) => [x, overGround ? groundAt(x, z) + y : y, z];
+        const eye = inWorld(cam);
+        const ground = groundAt(eye[0], eye[2]);
+        if (eye[1] <= ground) return `cam is under the ground, which is at y ${ground.toFixed(1)} there`;
+        view = { cam: eye, look: inWorld(look), fov };
         person = null;
         aiming = true;
         newSheet(frames);

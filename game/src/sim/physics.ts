@@ -600,6 +600,14 @@ export function liftSpeed(type: string): number {
   return 3;
 }
 
+const LIFT_HURRY = 5;
+
+/** How many times its usual pace the player's lift ride goes. */
+export function liftPace(s: SimState): number {
+  const p = s.player;
+  return p.mode === "lift" && p.fastForward && !s.liftStall ? LIFT_HURRY : 1;
+}
+
 export function isSurfaceLift(type: string): boolean {
   return type === "t-bar" || type === "platter" || type === "drag_lift" || type === "magic_carpet";
 }

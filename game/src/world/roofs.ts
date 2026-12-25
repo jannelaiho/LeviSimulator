@@ -1,6 +1,7 @@
 // Roofs for town buildings, shaped from the real OSM footprints:
 import * as THREE from "three";
 import { artValue } from "../art/hooks";
+import type { Overhang } from "./overhangs";
 import type { Pt, RoofShape } from "../types";
 import { pointInPolygon, signedArea } from "./util";
 
@@ -91,6 +92,9 @@ export interface GableInfo {
 
 export interface RoofInfo {
   eaves: number[][];
+  overhangs: Overhang[];
+  /** The longest of the icicles on its eaves. */
+  icicle?: number;
   chimneys: number[][];
   gables: GableInfo[];
   ridgeY: number;
@@ -456,6 +460,25 @@ function pitched(
       c.info.gables.push({ x: cx, z: cz, y, rise, half: halfW, ux, uz, nx: uz * turn, nz: -ux * turn, dormer: !!opts.dormer });
     }
   }
+  if (!opts.dormer) {
+    const low = eaveY - fasciaH;
+    for (const side of [-1, 1]) {
+      const be = side < 0 ? b0 - o : b1 + o;
+      const edge = [...P(f, ea[0], be, low), ...P(f, ea[1], be, low)];
+      c.info.overhangs.push({ edge, inX: -side * o * f.bx, inZ: -side * o * f.bz, thick: fasciaH + T + o * k, icicles: true });
+    }
+    for (let e = 0; e < 2; e++) {
+      if (ends[e] === "open") continue;
+      const back = (e ? -1 : 1) * Math.abs(ea[e] - (e ? a1 : a0));
+      const inX = back * f.ax,
+        inZ = back * f.az;
+      if (ends[e] === "hip")
+        c.info.overhangs.push({ edge: [...P(f, ea[e], b0 - o, low), ...P(f, ea[e], b1 + o, low)], inX, inZ, thick: fasciaH + T + o * k, icicles: true });
+      else
+        for (const be of [b0 - o, b1 + o])
+          c.info.overhangs.push({ edge: [...P(f, ea[e], be, low), ...P(f, ea[e], bm, ridgeY - fasciaH)], inX, inZ, thick: fasciaH + T, icicles: false });
+    }
+  }
   c.info.ridgeY = Math.max(c.info.ridgeY, ridgeY + T);
 }
 
@@ -529,6 +552,18 @@ function skillion(c: Ctx, f: Frame, a0: number, a1: number, b0: number, b1: numb
   }
   walls.quadFacing(P(f, a0, b1, y), P(f, a1, b1, y), P(f, a1, b1, y + rise), P(f, a0, b1, y + rise), st.wall, outHigh);
   c.info.eaves.push([...P(f, aA, b0 - o + 0.02, h(b0 - o) - 0.18), ...P(f, aB, b0 - o + 0.02, h(b0 - o) - 0.18)]);
+  const over = (from: number[], to: number[], back: number, ix: number, iz: number, icicles = false) =>
+    c.info.overhangs.push({
+      edge: [...lift(from, -0.18), ...lift(to, -0.18)],
+      inX: back * ix,
+      inZ: back * iz,
+      thick: 0.18 + T + (icicles ? o * k : 0),
+      icicles,
+    });
+  over(L0, L1, o, f.bx, f.bz, true);
+  over(H0, H1, oh, -f.bx, -f.bz);
+  over(L0, H0, oe, f.ax, f.az);
+  over(L1, H1, oe, -f.ax, -f.az);
   c.info.ridgeY = Math.max(c.info.ridgeY, y + rise + T);
 }
 
@@ -559,6 +594,13 @@ function flatRoof(c: Ctx, pts: Pt[], y: number): void {
       st.trim,
       out,
     );
+    c.info.overhangs.push({
+      edge: [A[0] + out[0] * 0.07, y + ph - 0.15, A[2] + out[2] * 0.07, B[0] + out[0] * 0.07, y + ph - 0.15, B[2] + out[2] * 0.07],
+      inX: -out[0] * 0.07,
+      inZ: -out[2] * 0.07,
+      thick: 0.16,
+      icicles: el > 2,
+    });
     if (el > 2) c.info.eaves.push([A[0] + out[0] * 0.07, y + ph - 0.15, A[2] + out[2] * 0.07, B[0] + out[0] * 0.07, y + ph - 0.15, B[2] + out[2] * 0.07]);
   }
   fillPolygon(roof, inner, y + 0.25 + c.snowT, SNOW);
@@ -649,6 +691,13 @@ function insetHip(c: Ctx, pts: Pt[], y: number, inset: number, rise: number): bo
     roof.quadFacing([O0[0], eave + 0.05, O0[2]], [O1[0], eave + 0.05, O1[2]], ob(O1, 0.12, eave + T * 0.45), ob(O0, 0.12, eave + T * 0.45), SNOW_SHADE, outV);
     roof.quadFacing(O0, O1, [O1[0], eave + 0.05, O1[2]], [O0[0], eave + 0.05, O0[2]], st.roof, outV);
     roof.quadFacing(ob(O0, 0.12, eave + T * 0.45), ob(O1, 0.12, eave + T * 0.45), [I1[0], top + T, I1[2]], [I0[0], top + T, I0[2]], SNOW, [0, 1, 0]);
+    c.info.overhangs.push({
+      edge: [O0[0], eave - 0.2, O0[2], O1[0], eave - 0.2, O1[2]],
+      inX: -outV[0] * o,
+      inZ: -outV[2] * o,
+      thick: 0.2 + T + o * k,
+      icicles: el > 2,
+    });
     if (el > 2) c.info.eaves.push([O0[0] - outV[0] * 0.02, eave - 0.2, O0[2] - outV[2] * 0.02, O1[0] - outV[0] * 0.02, eave - 0.2, O1[2] - outV[2] * 0.02]);
   }
   fillPolygon(roof, inner, top + T + 0.02, SNOW);
@@ -657,7 +706,7 @@ function insetHip(c: Ctx, pts: Pt[], y: number, inset: number, rise: number): bo
 }
 
 export function buildRoof(roofB: Builder, wallsB: Builder, pts: Pt[], y: number, st: RoofStyle): RoofInfo {
-  const info: RoofInfo = { eaves: [], chimneys: [], gables: [], ridgeY: y };
+  const info: RoofInfo = { eaves: [], overhangs: [], chimneys: [], gables: [], ridgeY: y };
   const tan = Math.tan((Math.max(0, Math.min(60, st.pitch)) * Math.PI) / 180);
   const snowT = snowDepth(st.pitch);
   const c: Ctx = { roof: roofB, walls: wallsB, st, info, snowT, corners: pts };

@@ -6,6 +6,7 @@ import type { SlimBloomPass } from "../render/bloom";
 import type { MapLook } from "../maps/mapPaint";
 import type { Heavens } from "../world/heavens";
 import type { Part } from "../world/mesh";
+import type { Overhang } from "../world/overhangs";
 import type { Builder } from "../world/roofs";
 import type { SignPaint } from "../world/venueSign/paint";
 import type { PisteData, Pt } from "../types";
@@ -175,6 +176,8 @@ export interface ArtBend {
   move(pos: number[], i: number): void;
   /** Set by `split` where the finished roof is lower than the one people stand on: the height to draw their feet at. */
   feet?: number;
+  /** Set by `split` where it puts another roof in place of the planned one. */
+  overhangs?: Overhang[];
 }
 
 /** Things standing on the village square, each as [x, z]. */

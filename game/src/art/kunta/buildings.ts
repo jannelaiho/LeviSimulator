@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Pt } from "../../types";
+import type { Overhang } from "../../world/overhangs";
 import type { Builder } from "../../world/roofs";
 import type { ArtBend } from "../hooks";
 import { INKS } from "./inks";
@@ -43,7 +44,8 @@ function grown(pts: Pt[], d: number): Pt[] {
   });
 }
 
-function slab(mesh: Builder, plan: Pt[], top: number, board: THREE.Color): void {
+function slab(mesh: Builder, plan: Pt[], top: number, board: THREE.Color): Overhang[] {
+  const overhangs: Overhang[] = [];
   const n = plan.length;
   const tris = THREE.ShapeUtils.triangulateShape(
     plan.map(([x, z]) => new THREE.Vector2(x, z)),
@@ -59,6 +61,9 @@ function slab(mesh: Builder, plan: Pt[], top: number, board: THREE.Color): void 
     const [ax, az] = plan[i]!,
       [bx, bz] = plan[(i + 1) % n]!;
     const out = [-(bz - az), 0, bx - ax];
+    const back = -EAVES_M / (Math.hypot(bx - ax, bz - az) || 1);
+    const low = top + BOARD_LOW_M;
+    overhangs.push({ edge: [ax, low, az, bx, low, bz], inX: out[0]! * back, inZ: out[2]! * back, thick: BOARD_HIGH_M + SNOW_M - BOARD_LOW_M, icicles: false });
     const band = (lo: number, hi: number, color: THREE.Color) =>
       mesh.quadFacing([ax, top + lo, az], [bx, top + lo, bz], [bx, top + hi, bz], [ax, top + hi, az], color, out);
     band(BOARD_LOW_M, BOARD_HIGH_M, board);
@@ -66,6 +71,7 @@ function slab(mesh: Builder, plan: Pt[], top: number, board: THREE.Color): void 
   }
   level(BOARD_LOW_M, SOFFIT, -1);
   level(BOARD_HIGH_M + SNOW_M, SNOW, 1);
+  return overhangs;
 }
 
 /** Roofs are taken off and replaced with the flat one the municipality approved in 1974, except where people climb: those only sink as far as the snow allows. */
@@ -96,7 +102,7 @@ export function flattenBuilding(points: Pt[], ground: number, top: number, climb
       mesh.gnd.length = from;
       mesh.uv.length = from * 2;
       const plan = THREE.ShapeUtils.area(points.map(([px, pz]) => new THREE.Vector2(px, pz))) > 0 ? points.slice().reverse() : points;
-      slab(mesh, grown(plan, EAVES_M), top, board);
+      bend.overhangs = slab(mesh, grown(plan, EAVES_M), top, board);
       bend.feet = top + BOARD_HIGH_M + SNOW_M - TRODDEN_M;
     },
     move(pos, i) {

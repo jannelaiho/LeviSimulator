@@ -316,7 +316,7 @@ sh tests/e2e/gate.sh node tests/e2e/film.mjs /tmp/film --case footprints --befor
 
 - Cases (`CASES` in `game/tests/e2e/helpers/filmCase.mjs`; add one there): `me`, `villager`, `villagerfront`, `footprints`, `stairs`, `deck`, and the fixed cameras `road` and `derby` (the start and finish line).
 - After `@`, any of: `at` (`x,z` or `x,z,yaw`; several parted by `;`, and the first where the person can be seen is used), `time` (`12:00`), `do` (a setup
-  such as `L.setup.ski()`, run at each place tried, with a fresh game for the next case; write `&` in it as `%26`), `who` (`me`, or `villager`: the nearest one walking in the clear), `keys`, `from`, `every`,
+  such as `L.setup.ski()`, run at each place tried, with a fresh game for the next case; a text answer is a refusal and fails the case; write `&` in it as `%26`), `who` (`me`, or `villager`: the nearest one walking in the clear), `keys`, `from`, `every`,
   `frames`, `angle`, `dist` (as in `movement.mjs`), `up` (camera height over the feet, in metres), `clear=0` (film although something seems to hide the person).
 - It looks for trees, walls, snowbanks and other villagers between the camera and the person when the film starts, not along the player's whole way. A sign or an awning over a
   high camera is not noticed.

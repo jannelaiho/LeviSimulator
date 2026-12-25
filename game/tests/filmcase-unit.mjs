@@ -1,4 +1,4 @@
-import { CASES, CELL, readCase } from "./e2e/helpers/filmCase.mjs";
+import { CASES, CELL, checkSetup, readCase } from "./e2e/helpers/filmCase.mjs";
 
 let bad = 0;
 const ok = (c, m) => {
@@ -33,5 +33,19 @@ ok(refusal("road@cam=1,2").includes("x,y,z"), "a short point is refused");
 ok(refusal("road@cam=1,2,3&look=1,2,3").includes("same place"), "a camera that looks at itself is refused");
 ok(refusal("road@angle=90").includes("angle"), "angle is refused with a fixed camera");
 ok(refusal("villager@cam=1,2,3&look=4,5,6").includes("who=villager"), "a villager case is refused with a fixed camera");
+
+const refused = (answer) => {
+  try {
+    checkSetup(answer);
+    return "";
+  } catch (e) {
+    return e.message;
+  }
+};
+ok(refused("skis go on while walking").includes("skis go on while walking"), "a refused setup fails with its reason");
+ok(
+  [true, undefined, null, 3, {}].every((answer) => refused(answer) === ""),
+  "any other answer of do passes",
+);
 
 process.exit(bad ? 1 : 0);

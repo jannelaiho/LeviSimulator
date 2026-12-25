@@ -21,6 +21,8 @@ interface CarrierSet {
   own: (Look[] | null)[];
   /** whose first rider is drawn by somebody else, or has jumped */
   away: Uint8Array;
+  /** for how many seconds a player's own has stood in for it */
+  gone: Float32Array;
 }
 
 /** The first seat of a chair, whose rider somebody else draws for a while. */
@@ -37,8 +39,8 @@ export interface TakenSeat {
 
 const SEAT_Y = -2.52;
 const SEAT_Z = -0.02;
-/** a chair a player only passes keeps its riders; one left out for this many frames comes back empty */
-const EMPTY_AFTER = 90;
+/** a chair a player only passes keeps its riders; one left out this long comes back empty */
+const EMPTY_AFTER_S = 4;
 const NEXT_CHAIR_M = 5;
 const BESIDE_LINE_M = 8;
 const BEHIND_COST = 4;
@@ -112,6 +114,7 @@ export class LiftRiders {
           last: new Float32Array(im.count * 7),
           own: new Array<Look[] | null>(im.count).fill(null),
           away: new Uint8Array(im.count),
+          gone: new Float32Array(im.count),
         });
     });
   }
@@ -173,7 +176,8 @@ export class LiftRiders {
           continue;
         }
         this.remember(set, a, i);
-        if (taken[i] > EMPTY_AFTER) set.load[i] = 0;
+        set.gone[i] = taken[i] ? set.gone[i] + c.dt : 0;
+        if (set.gone[i] > EMPTY_AFTER_S) set.load[i] = 0;
         const riders = set.load[i];
         if (riders <= 0 || taken[i] || away2 > FAR * FAR) continue;
         m.fromArray(a, i * 16);

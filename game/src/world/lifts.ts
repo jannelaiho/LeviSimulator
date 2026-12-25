@@ -915,7 +915,6 @@ export class Lifts {
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.visible = false;
       im.userData.up = new Uint8Array(counts[k]);
-      // for how many frames a player's own chair has stood in for each
       im.userData.taken = new Uint8Array(counts[k]);
       im.name = `lift-carrier-${k}`;
       this.carriers.set(k, im);
@@ -1116,8 +1115,7 @@ export class Lifts {
     const { array } = im.instanceMatrix;
     const { surface, spacing } = rt.spec;
     const taken = im.userData.taken as Uint8Array;
-    const frames = taken[i];
-    const reach = frames ? FREE_M : TAKEN_M;
+    const reach = taken[i] ? FREE_M : TAKEN_M;
     taken[i] = 0;
     // the two ropes of a drag lift are closer together than a carrier has to keep off
     if (surface && !(im.userData.up as Uint8Array)[i]) return;
@@ -1126,7 +1124,7 @@ export class Lifts {
       if (over < ROPE_LOW_M || (!surface && over > ROPE_HIGH_M)) continue;
       const d = Math.hypot(array[i * 16 + 12] - c.chairX, array[i * 16 + 14] - c.chairZ);
       if (d < spacing) rt.ridden = true;
-      if (d < reach) taken[i] = Math.min(255, frames + 1);
+      if (d < reach) taken[i] = 1;
     }
   }
 

@@ -16,6 +16,8 @@ function emptyChair(): THREE.Object3D {
 export class LiftExitGlue {
   /** the chair I jumped off, which goes on up the line without me */
   chair: THREE.Object3D | null = null;
+  /** its place on the line, before friends in it move it sideways */
+  readonly place = { x: 0, y: 0, z: 0, yaw: 0 };
   private chairS = 0;
   private chairLift = "";
   private seen: object | null = null;
@@ -89,7 +91,12 @@ export class LiftExitGlue {
     const x = a.x + (b.x - a.x) * f,
       z = a.z + (b.z - a.z) * f;
     const y = Math.max(this.o.simWorld.heightAt(x, z) + 0.5, a.y + (b.y - a.y) * f - 2.5);
+    const { place } = this;
+    place.x = x;
+    place.y = y;
+    place.z = z;
+    place.yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z));
     c.position.set(x, y, z);
-    c.rotation.y = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+    c.rotation.y = place.yaw;
   }
 }

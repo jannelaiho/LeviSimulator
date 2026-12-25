@@ -1066,7 +1066,8 @@ for (const [what, state, half, front] of [
       g.stepLift(friend, onLifts, FRAME);
       mine.update(FRAME, (clock += FRAME));
       m.avatar.root.position = { x: p.x, y: p.y, z: p.z };
-      glue.update(FRAME, false);
+      const mapOpen = n > 500 && n < 540;
+      if (!mapOpen) glue.update(FRAME, false);
       shared.begin(FRAME);
       m.remotes.placeMe(shared, 1, FRAME);
       const { x, y, z, yaw } = friend.player;
@@ -1077,7 +1078,7 @@ for (const [what, state, half, front] of [
           ? { x: p.x + Math.cos(p.yaw) * m.avatar.chairSide, z: p.z - Math.sin(p.yaw) * m.avatar.chairSide }
           : { x: glue.chair.position.x, z: glue.chair.position.z };
       left += !!glue.chair?.visible;
-      if (n > 150 && before) shift = Math.max(shift, Math.hypot(chair.x - before.x, chair.z - before.z));
+      if (n > 150 && n !== 540 && before) shift = Math.max(shift, Math.hypot(chair.x - before.x, chair.z - before.z));
       before = chair;
       const a = im.instanceMatrix.array;
       for (let i = rt.carrierStart; i < rt.carrierStart + rt.carrierCount; i++) {

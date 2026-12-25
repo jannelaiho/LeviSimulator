@@ -155,14 +155,12 @@ export default defineFeature("friendBodies", {
       const p = ctx.state().player;
       avatar.chairSide = 0;
       if (p.mode !== "lift" || !p.liftId) {
-        const left = ctx.maybe("liftExit")?.chair;
-        if (!left?.visible) return;
-        const { position, rotation } = left;
-        ME.x = position.x;
-        ME.y = position.y;
-        ME.z = position.z;
-        ME.yaw = rotation.y;
-        left.translateX(lift.place(id, "chair", ME, dt, ctx.world.heightAt).chairSide);
+        const left = ctx.maybe("liftExit");
+        if (!left?.chair?.visible) return;
+        const { place, chair } = left;
+        const { chairSide } = lift.place(id, "chair", place, dt, ctx.world.heightAt);
+        chair.position.x = place.x + Math.cos(place.yaw) * chairSide;
+        chair.position.z = place.z - Math.sin(place.yaw) * chairSide;
         return;
       }
       const type = types.get(p.liftId) ?? "chair_lift";

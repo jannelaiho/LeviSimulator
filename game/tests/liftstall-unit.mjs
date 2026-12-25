@@ -105,13 +105,13 @@ const chairs = (alongs, side = 3) => {
   const scene = new M.Group().add(lifts);
   return { mesh, riders: new M.LiftRiders(scene, { heightAt: () => 0 }, 1) };
 };
-const drawnAt = (riders, camZ = 0) => {
+const drawnAt = (riders, camZ = 0, dt = 0) => {
   const seats = [];
   riders.render({
     cam: { x: 0, y: 5, z: camZ },
     hour: 12,
     time: 0,
-    dt: 0,
+    dt,
     budget: 1,
     frustum: { intersectsSphere: () => true },
     batch: { add: (x, y, z) => seats.push(z) },
@@ -155,13 +155,13 @@ boarded.mesh.userData.taken[0] = 0;
 ok(drawnAt(boarded.riders) === 0, "one that a player takes at the bottom comes up empty");
 const passed = chairs([-20, 2, 24, 46]);
 drawnAt(passed.riders);
-passed.mesh.userData.taken[2] = 1;
-drawnAt(passed.riders);
-passed.mesh.userData.taken[2] = 0;
-ok(drawnAt(passed.riders) === everybody, "a chair I only hurry past still has its riders");
-passed.mesh.userData.taken[2] = 200;
-drawnAt(passed.riders);
-passed.mesh.userData.taken[2] = 0;
-ok(drawnAt(passed.riders) < everybody, "one I rode in place of stays empty when I get off");
+const leftOutFor = (seconds) => {
+  passed.mesh.userData.taken[2] = 1;
+  for (let at = 0; at < seconds; at += 0.05) drawnAt(passed.riders, 0, 0.05);
+  passed.mesh.userData.taken[2] = 0;
+  return drawnAt(passed.riders);
+};
+ok(leftOutFor(2.5) === everybody && leftOutFor(2.5) === everybody, "a chair that only passes a player still has its riders");
+ok(leftOutFor(10) < everybody, "one a player rode in place of stays empty when they get off");
 
 process.exit(bad ? 1 : 0);

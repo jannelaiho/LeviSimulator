@@ -55,6 +55,19 @@ ok(
   "things lie on the ground, or up on a roof",
 );
 
+const STEPS = { half: 1.2, out: 2.1 };
+const inSteps = spots.filter((s) =>
+  world.doors.some((d) => {
+    const dx = s.x - d.x,
+      dz = s.z - d.z;
+    const out = dx * d.nx + dz * d.nz + 0.4;
+    return (
+      !s.dead && !s.roof && !d.venue && (d.kind === "cabin" || d.kind === "house") && out > 0 && out < STEPS.out && Math.abs(dx * d.nz - dz * d.nx) < STEPS.half
+    );
+  }),
+);
+ok(!inSteps.length, `nothing lies inside the steps of a cabin (${inSteps.map((s) => s.i).join(", ") || "none"})`);
+
 const baskets = M.heatSources().filter((h) => h.kind === "basket").length;
 M.heatSources().length = 0;
 const f = world.features;

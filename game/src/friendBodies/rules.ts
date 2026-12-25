@@ -31,6 +31,8 @@ export const BODY_GAP_M = 0.72;
 export const ROOM_GAP_M = 0.58;
 export const SEATED_GAP_M = 0.45;
 export const SAME_LEVEL_M = 1.2;
+/** feet this far over a friend's come down on their head: whoever is in the air is turned aside before that */
+export const OVER_HEAD_M = 1.9;
 /** seconds of pushing on the spot after which a friend, or their vehicle, lets the pusher through, so that nobody can shut anybody in */
 export const LET_THROUGH_S = 2;
 export const CAR_LETS_THROUGH_S = 5;

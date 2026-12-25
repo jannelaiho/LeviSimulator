@@ -4,7 +4,18 @@ import { isTextField } from "./typing";
 
 const MAP = ".map2.show";
 /** In front first. A panel that takes every key itself (webcams, the pause menu, the camera and its post sheet) is not listed. */
-const MODAL = [".loading.failed", ".snd-panel.show", ".pf-code.show", ".pf-creator.show", ".overlay.help.show", ".gift-screen", ".air-invite", MAP, ".ph.show"];
+const MODAL = [
+  ".loading.failed",
+  ".snd-panel.show",
+  ".pf-code.show",
+  ".pf-creator.show",
+  ".overlay.help.show",
+  ".gift-screen",
+  ".air-invite",
+  MAP,
+  ".ph.show .vc-call.busy",
+  ".ph.show",
+];
 const TITLE = ".title.show";
 const CARD = ".pop-card.show";
 const SETTINGS_BUTTON = ".snd-btn";

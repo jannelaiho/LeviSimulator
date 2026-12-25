@@ -20,9 +20,9 @@ import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/l
 import { doneEncounters } from "./done";
 import { Errands, type ErrandMark } from "./errands";
 import { NewsMarks, eventMarkers } from "./markers";
-import { AIR_LIP_T, AirRider } from "./airRider";
+import { AIR_EVERY, AIR_LIP_T, AirRider, type AirPlace } from "./airRider";
 import { airStand, raceStands, slalomStand, standHeight, standYaw, type BannerStand } from "./bannerStand";
-import { bannerSpot, buildPlaces, doorFront, Path, type Places } from "./places";
+import { bannerSpot, buildPlaces, doorFront, type Places } from "./places";
 import { EventProps } from "./props";
 import { RACE_DEER_M, RACE_SLEIGH_M, raceLane, raceWay } from "./raceRun";
 import {
@@ -51,6 +51,7 @@ import {
   auroraForecast,
   isDestination,
   bigairField,
+  slalomField,
   celebOf,
   karaokeField,
   mmToClock,
@@ -62,6 +63,8 @@ import {
   SONGS,
   type Happening,
 } from "./schedule";
+import { SLALOM_EVERY, SLALOM_OUT, slalomLine, SlalomRacer, type SlalomPlace } from "./slalomRacer";
+import { turnAt, type Turn } from "./turns";
 import { kindDef } from "./kinds/registry";
 import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
 import { registerAction, PRIORITY } from "../player/actions";
@@ -215,7 +218,7 @@ export class EventSystem {
   private hooted = new Set<string>();
   private alerted = new Set<string>();
   private night = 1;
-  private slalomLine: Path;
+  private readonly slalomRacer: SlalomRacer;
   private readonly stands: { race: BannerStand[]; slalom: BannerStand; air: BannerStand };
   private lastState: SimState | null = null;
   private at: { x: number; z: number } | null = null;
@@ -289,11 +292,7 @@ export class EventSystem {
     (o.npcs as { extras?: ((c: unknown) => void)[] }).extras?.push(this.actors.draw as (c: unknown) => void);
     this.ui = new EventsUi(o.hudRoot);
     const sl = this.P.slalom;
-    this.slalomLine = new Path([
-      sl.start,
-      ...sl.gates.map((q, i) => [q.x - q.ox * (i % 2 ? 1 : -1) * 1.2, q.z - q.oz * (i % 2 ? 1 : -1) * 1.2] as [number, number]),
-      sl.finish,
-    ]);
+    this.slalomRacer = new SlalomRacer(slalomLine(sl), sl.office);
     if (o.net) o.net.onPing = (id, nick, x, z, label) => this.receivePing(id, nick, x, z, label);
     this.rules.heightAt = (x, z) => o.world.heightAt(x, z);
     this.karaoke = new KaraokeGame(o.hudRoot);
@@ -1069,6 +1068,7 @@ export class EventSystem {
   }
 
   private readonly solid = (x: number, z: number, r: number): boolean => touchesSolid(this.o.world, x, z, r);
+  private readonly offCourse = (x: number, z: number, r: number): boolean => this.slalomRacer.inWay(x, z) || this.solid(x, z, r);
   private readonly clearing: Clearing = { solid: this.solid, heightAt: this.y, market: undefined, dt: 0 };
 
   private setClear(a: Actor, x: number, z: number, yaw: number, act: Act, speed = 0, sunk = 0): void {
@@ -1088,12 +1088,13 @@ export class EventSystem {
     outfit: Outfit = "street",
     role: Role = "tourist",
     tweak?: (l: Look, r: Rng) => void,
+    solid = this.solid,
   ): void {
     if (this.actors.ghost) return;
     const w = this.o.world;
     const k = Math.round(n * (0.6 + 0.4 * Math.min(1, (this.o.npcs as { stats(): { budget: number } }).stats?.().budget ?? 1)));
     for (let i = 0; i < k; i++) watchers[i] = this.actors.get(`${key}:c${i}`, i % 5 === 4 ? "ski" : outfit, role, tweak);
-    settleWatchers(watchers, k, n, cx, cz, rIn, rOut, solidsOf(MARKET_SOLIDS), this.solid);
+    settleWatchers(watchers, k, n, cx, cz, rIn, rOut, solidsOf(MARKET_SOLIDS), solid);
     for (let i = 0; i < k; i++) {
       const a = watchers[i];
       const { x: tx, z: tz, fromX: sx, fromZ: sz } = a.watching!.place;
@@ -1255,6 +1256,9 @@ export class EventSystem {
     }
   }
 
+  private readonly turn: Turn = { n: 0, t: 0 };
+  private slalomTimes: { id: string; field: { t: number }[] } | null = null;
+  private readonly racerPlace: SlalomPlace = { x: 0, z: 0, yaw: 0, speed: 0, act: "ski" };
   private slalom(h: Happening, now: number, live: boolean): void {
     const sl = this.P.slalom;
     sl.gates.forEach((g, i) => {
@@ -1274,48 +1278,18 @@ export class EventSystem {
     this.props.huts.add(sl.office[0], this.y(sl.office[0], sl.office[1]), sl.office[1], yawOf(fx - sl.office[0], fz - sl.office[1]));
     this.hang(this.stands.slalom);
     if (!live) return;
-    const L = this.slalomLine;
-    const n = Math.floor((now - h.start) / 50);
-    const cyc = (now - h.start) % 50;
-    L.at(L.total, o4);
-    const ex = o4[2],
-      ez = o4[3];
-    const [ofx, ofz] = sl.finish;
-    const slot = (k: number): [number, number] => {
-      const j = ((k % 3) + 3) % 3;
-      const fwd = 9 + j * 1.2,
-        lat = (j - 1) * 2.4;
-      return [ofx + ex * fwd - ez * lat, ofz + ez * fwd + ex * lat];
-    };
-    const racer = (k: number) => this.actors.get(`${h.id}:racer${((k % 6) + 6) % 6}`, "ski", "skier", (l) => (l.hatType = 1));
-    const runT = L.total / 11;
-    if (cyc < runT) {
-      L.at(cyc * 11, o4);
-      const a = racer(n);
-      const y = this.y(o4[0], o4[1]);
-      bendyPoles.pass(a.x, a.z, o4[0], o4[1], y, SKIER_M, this.dt);
-      this.actors.set(a, o4[0], y, o4[1], yawOf(o4[2], o4[3]), "ski", 11);
-    } else {
-      const [px, pz] = slot(n);
-      const k = Math.min(1, (cyc - runT) / 2.4);
-      const e = 1 - (1 - k) * (1 - k);
-      const x = ofx + (px - ofx) * e,
-        z = ofz + (pz - ofz) * e;
-      this.actors.set(racer(n), x, this.y(x, z), z, yawOf(ex, ez), k < 1 ? "ski" : "cheer", k < 1 ? 11 * (1 - k) : 0);
+    if (this.slalomTimes?.id !== h.id) this.slalomTimes = { id: h.id, field: slalomField(h, sl.path.total) };
+    const { field } = this.slalomTimes;
+    const { n, t } = turnAt(now, h.start, SLALOM_EVERY, this.turn);
+    const at = this.racerPlace;
+    for (let k = Math.max(0, n - SLALOM_OUT + 1); k <= n && k < field.length; k++) {
+      if (!this.slalomRacer.at(k, t + (n - k) * SLALOM_EVERY, field[k].t, at)) continue;
+      const a = this.actors.get(`${h.id}:racer${k}`, "ski", "skier", (l) => (l.hatType = 1));
+      const y = this.y(at.x, at.z);
+      if (at.act === "ski") bendyPoles.pass(a.x, a.z, at.x, at.z, y, SKIER_M, this.dt);
+      this.actors.set(a, at.x, y, at.z, at.yaw, at.act, at.speed);
     }
-    if (n >= 1) {
-      const [px, pz] = slot(n - 1);
-      this.actors.set(racer(n - 1), px, this.y(px, pz), pz, yawOf(-ex, -ez) + 0.6, cyc < 8 ? "cheer" : "idle");
-    }
-    if (n >= 2 && cyc < 30) {
-      const [px, pz] = slot(n - 2);
-      const [qx, qz] = sl.office;
-      const k = cyc / 30;
-      const x = px + (qx - px) * k,
-        z = pz + (qz - pz) * k;
-      this.actors.set(racer(n - 2), x, this.y(x, z), z, yawOf(qx - px, qz - pz), "walk", 1.3);
-    }
-    this.spectators(`${h.id}:fans`, 12, fx, fz, 12, 30, now - h.start, "cheer", null, "ski", "skier");
+    this.spectators(`${h.id}:fans`, 12, fx, fz, 12, 30, now - h.start, "cheer", null, "ski", "skier", undefined, this.offCourse);
     this.chant(`${h.id}:fans`, ["Hop hop hop!", "Kovaa! Kovaa!", "Gate! GATE!", "Faster than my ex!"], fx, this.y(fx, fz) + 2.4, fz, 4);
   }
 
@@ -1698,20 +1672,18 @@ export class EventSystem {
     this.spectators(`${h.id}:fans`, 14, ax - dz * 13, az + dx * 13, 6, 25, now - h.start, "cheer", [ax, az], "ski", "skier");
     if (!live) return;
     const field = bigairField(h);
-    const cyc = 40;
-    const n = Math.floor((now - h.start) / cyc);
-    const t = (now - h.start) % cyc;
+    const { n, t } = turnAt(now, h.start, AIR_EVERY, this.turn);
     const rider = field[((n % field.length) + field.length) % field.length];
     const a = this.actors.get(`${h.id}:rider${n % 5}`, "ski", "skier", (l) => (l.hatType = 1));
     const way = (this.airRider ??= new AirRider(K, (x, z) => this.y(x, z)));
-    const { x, y, z, yaw: facing, speed } = way.at(t, rider.spin, this.airPlace);
-    this.actors.set(a, x, y, z, facing, speed > 0 ? "ski" : "cheer", speed);
+    const { x, y, z, yaw: facing, speed, act } = way.at(t, rider.spin, this.airPlace);
+    this.actors.set(a, x, y, z, facing, act, speed);
     const ro = t - AIR_LIP_T - way.flight;
-    if (ro >= 0 && ro < 0.1) {
+    if (ro >= 0 && ro < 0.2) {
       this.say(`${rider.name.split(" ")[0]}: ${rider.trick}!`, x, y + 2.4, z, false);
       audio.play("cheer", { x: ax, y: this.y(ax, az) + 1.5, z: az }, { gain: 0.6, ref: 15 });
     }
-    if (ro > 1 && ro < 1.2)
+    if (ro > 2 && ro < 2.4)
       JUDGES.forEach((_, i) => {
         const lat = (i - 1) * 1.1;
         const jx = tx - fx * 0.9 - fz * lat,
@@ -1729,7 +1701,7 @@ export class EventSystem {
   }
   private airCardT = -99;
   private airRider: AirRider | null = null;
-  private readonly airPlace = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
+  private readonly airPlace: AirPlace = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, act: "ski" };
 
   private readonly rival = { x: 0, z: 0, yaw: 0 };
   private derby(h: Happening, now: number, live: boolean): void {

@@ -152,6 +152,31 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   }
   check(slowest > 60, `wedged between a prop and the ropes it still flies along them, also headed into them (${slowest.toFixed(0)} m)`);
 
+  // a house wall that runs slantwise towards the ropes, so that the gap between them closes
+  let inWall = 0;
+  for (const slant of [0.03, 0.08, 0.2])
+    for (const yaw of [0, -0.1, -0.4]) {
+      const c = Math.cos(slant),
+        n = Math.sin(slant);
+      const depth = (x, z, r) => r - ((x + 17) * c + z * n);
+      const narrowing = {
+        ...line,
+        offWalls: (p, _y, r) => {
+          const d = depth(p.x, p.z, r);
+          if (d <= 0) return false;
+          p.x += c * d;
+          p.z += n * d;
+          return true;
+        },
+      };
+      const h = Object.assign(at(-10, 107, yaw), { z: 20 });
+      for (let t = 0; t < 10; t += DT) {
+        m.stepFlight(h, { fwd: 1, turn: 0, lift: 0 }, narrowing, DT);
+        inWall = Math.max(inWall, depth(h.x, h.z, m.ROTOR_R));
+      }
+    }
+  check(inWall < 0.4, `flown into a gap that narrows between a house and the ropes, the rotor stays out of the house (${inWall.toFixed(2)} m)`);
+
   const twice = m.newFlight(0, 100, 0, 0);
   const hits = [];
   for (let n = 0; n < 2; n++) {

@@ -215,6 +215,10 @@ function slideOffAir(f: Flight, ox: number, oz: number, y: number, p: Probes, dt
   const deeper = Math.min(0, ((x - ox) * dx + (z - oz) * dz) / (step * step));
   f.x -= dx * deeper;
   f.z -= dz * deeper;
+  if (deeper < 0 && pushedBack(f, y, p, dx / step, dz / step) > BACK_M) {
+    f.x = ox;
+    f.z = oz;
+  }
   return false;
 }
 

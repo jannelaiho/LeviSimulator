@@ -1,12 +1,12 @@
 import { LetThrough, LET_THROUGH_S } from "../friendBodies/rules";
 import { clamp } from "../sim/state";
 import { bannerHalf } from "./banner";
-import { DERBY_HEAT, DERBY_LAPS, DERBY_LINEUP, type DerbyCourse, derbyHeat, rivalPlace, rivalWay } from "./derbyRun";
+import { DERBY_HEAT, DERBY_HERDER, DERBY_LAPS, DERBY_LINEUP, type DerbyCourse, derbyHeat, rivalPlace, rivalWay } from "./derbyRun";
 
 /** From a player to the sleigh drawn around them, in metres ahead. */
 export const SLED_AHEAD_M = 0.5;
 
-/** A sleigh with its reindeer, or a post: a line along the ground with room around it. */
+/** A sleigh with its reindeer, or a thing that stands there: a line along the ground with room around it. */
 export interface Rig {
   id: number;
   /** the middle of the sleigh */
@@ -15,11 +15,12 @@ export interface Rig {
   yaw: number;
   vx: number;
   vz: number;
-  /** a friend's own game keeps their sleigh out of mine, a rival or a post does not move for anybody */
+  /** a friend's own game keeps their sleigh out of mine, a rival or a thing does not move for anybody */
   yields: boolean;
-  post: boolean;
+  /** the radius of a thing that stands there, 0 for a sleigh */
+  round: number;
 }
-export const newRig = (id = 0): Rig => ({ id, x: 0, z: 0, yaw: 0, vx: 0, vz: 0, yields: false, post: false });
+export const newRig = (id = 0): Rig => ({ id, x: 0, z: 0, yaw: 0, vx: 0, vz: 0, yields: false, round: 0 });
 
 interface Driven {
   x: number;
@@ -39,7 +40,9 @@ const TURN_M2 = 5;
 const ALONG_RAD = 1;
 const ALONG_RPS = 2.5;
 const HALF_WIDE_M = 0.64,
-  POST_R_M = 0.1;
+  POST_R_M = 0.1,
+  HERDER_R_M = 0.4,
+  TENT_R_M = 1.4;
 /** A sleigh starts to give way this many seconds before it would touch. */
 const LEAD_S = 1;
 const LEAST_S = 0.25;
@@ -63,13 +66,13 @@ const GLANCING = 0.7;
 const STILL_MPS = 0.3;
 const RIVALS = 3;
 
-/** Keeps my sleigh out of the rivals', the friends' and the posts of the finish banner. Only mine is moved. */
+/** Keeps my sleigh out of the rivals', the friends' the posts of the finish banner, the herder and the tent. Only mine is moved. */
 export class SledRoom {
   readonly friends: Rig[] = [];
   friendCount = 0;
   /** How far others have pushed me away from the course, in metres; forgotten bit by bit. */
   pushedOut = 0;
-  private readonly posts: Rig[];
+  private readonly things: Rig[];
   private readonly rivals: Rig[] = [];
   private field: ReturnType<typeof derbyHeat> = [];
   private fieldOf = NaN;
@@ -96,12 +99,15 @@ export class SledRoom {
   ) {
     const half = bannerHalf("derby");
     const [ux, uz] = course.dir;
-    this.posts = [-half, half].map((side, i) => ({
-      ...newRig(-10 - i),
-      x: course.start[0] - uz * side,
-      z: course.start[1] + ux * side,
-      post: true,
-    }));
+    const [sx, sz] = course.start;
+    const [tx, tz] = course.tent;
+    const thing = (i: number, x: number, z: number, round: number): Rig => ({ ...newRig(-10 - i), x, z, round });
+    this.things = [
+      thing(0, sx + uz * half, sz - ux * half, POST_R_M),
+      thing(1, sx - uz * half, sz + ux * half, POST_R_M),
+      thing(2, tx + (sx - tx) * DERBY_HERDER, tz + (sz - tz) * DERBY_HERDER, HERDER_R_M),
+      thing(3, tx, tz, TENT_R_M),
+    ];
     for (let i = 0; i < RIVALS; i++) this.rivals.push(newRig(-1 - i));
   }
 
@@ -131,7 +137,7 @@ export class SledRoom {
   private gather(clock: number, raceOn: boolean): void {
     const { near } = this;
     near.length = 0;
-    for (const p of this.posts) near.push(p);
+    for (const p of this.things) near.push(p);
     for (let i = 0; i < this.friendCount; i++) near.push(this.friends[i]);
     if (!raceOn) return;
     const { loop } = this.course;
@@ -190,7 +196,7 @@ export class SledRoom {
     this.left = LEAD_S;
     for (const o of this.near) {
       if (this.through.lets(o.id)) continue;
-      const wide = HALF_WIDE_M + (o.post ? POST_R_M : HALF_WIDE_M);
+      const wide = HALF_WIDE_M + (o.round || HALF_WIDE_M);
       const closing = (r.vx - o.vx) * fx + (r.vz - o.vz) * fz;
       if (!this.pressing && Math.abs(closing) < STILL_MPS) continue;
       const front = NOSE_M + wide + Math.max(0, closing) * LEAD_S;
@@ -199,8 +205,8 @@ export class SledRoom {
         dz = o.z - r.z - fz * SLED_AHEAD_M;
       const u = dx * fx + dz * fz,
         v = -dx * fz + dz * fx;
-      const gx = o.post ? 0 : -Math.sin(o.yaw),
-        gz = o.post ? 0 : -Math.cos(o.yaw);
+      const gx = o.round ? 0 : -Math.sin(o.yaw),
+        gz = o.round ? 0 : -Math.cos(o.yaw);
       const du = gx * fx + gz * fz,
         dv = -gx * fz + gz * fx;
       let from = REAR_M,
@@ -229,14 +235,14 @@ export class SledRoom {
 
   /** Whether my sleigh is in theirs. Leaves the shortest way out in `outX`, `outZ` and `gap`. */
   private inside(r: Driven, o: Rig): boolean {
-    const reach = HALF_WIDE_M + (o.post ? POST_R_M : HALF_WIDE_M);
+    const reach = HALF_WIDE_M + (o.round || HALF_WIDE_M);
     const fx = -Math.sin(r.yaw),
       fz = -Math.cos(r.yaw);
     const dx = o.x - r.x - fx * SLED_AHEAD_M,
       dz = o.z - r.z - fz * SLED_AHEAD_M;
     if (Math.hypot(dx, dz) > (NOSE_M + reach) * 2) return false;
-    const gx = o.post ? 0 : -Math.sin(o.yaw),
-      gz = o.post ? 0 : -Math.cos(o.yaw);
+    const gx = o.round ? 0 : -Math.sin(o.yaw),
+      gz = o.round ? 0 : -Math.cos(o.yaw);
     let mine = 0,
       theirs = 0;
     let best = Infinity;
@@ -281,15 +287,15 @@ export class SledRoom {
 
   private pushOff(r: Driven, o: Rig, dt: number): void {
     const { outX: nx, outZ: nz } = this;
-    const step = o.post ? this.gap : Math.min(this.gap, OPEN_MPS * dt);
+    const step = o.round ? this.gap : Math.min(this.gap, OPEN_MPS * dt);
     if (!this.shift(r, nx * step, nz * step)) return;
     const right = nx * Math.cos(r.yaw) - nz * Math.sin(r.yaw);
     const squeezed = right * this.side < 0;
     this.side = right;
     const turned = Math.atan2(Math.sin(o.yaw - r.yaw), Math.cos(o.yaw - r.yaw));
-    if (o.post || Math.abs(turned) > ALONG_RAD) r.yaw -= (right * step * Math.max(0, this.spot - MIDDLE_M)) / TURN_M2;
+    if (o.round || Math.abs(turned) > ALONG_RAD) r.yaw -= (right * step * Math.max(0, this.spot - MIDDLE_M)) / TURN_M2;
     else if (squeezed || turned * right < 0) r.yaw += clamp(turned, -ALONG_RPS * dt, ALONG_RPS * dt);
-    if (squeezed && !o.post) this.fallBehind(r, o);
+    if (squeezed && !o.round) this.fallBehind(r, o);
     const into = (r.vx - o.vx) * nx + (r.vz - o.vz) * nz;
     if (into >= 0) return;
     const was = Math.hypot(r.vx, r.vz);

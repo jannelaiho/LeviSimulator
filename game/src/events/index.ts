@@ -24,7 +24,6 @@ import { bannerSpot, buildPlaces, doorFront, Path, type Places } from "./places"
 import { EventProps } from "./props";
 import {
   AIR_TRIES,
-  DERBY_HERDER,
   grazing,
   JUDGES,
   entourageAt,
@@ -43,7 +42,7 @@ import {
   STAR_HERE,
   torchS,
 } from "./rules";
-import { DERBY_CPS, DERBY_HEAT, DERBY_LAPS, DERBY_LINEUP, derbyHeat, derbyNpcS, RIVAL_DEER_M, rivalPlace, rivalWay } from "./derbyRun";
+import { DERBY_CPS, DERBY_HEAT, DERBY_HERDER, DERBY_LAPS, DERBY_LINEUP, derbyHeat, derbyNpcS, RIVAL_DEER_M, rivalPlace, rivalWay } from "./derbyRun";
 import { newRig, SLED_AHEAD_M } from "./sledRoom";
 import {
   auroraForecast,

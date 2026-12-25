@@ -118,8 +118,6 @@ export const DERBY_PADDOCK = [
 ] as const;
 /** Seconds in which they drive up to the start, the second row once the first is there. */
 const DRIVE_UP_S = 3;
-/** How far the herder stands from the tent towards the start line, 0 to 1. */
-export const DERBY_HERDER = 0.25;
 const COURSE_LIMIT_M = 8;
 const LICHEN_S = 2.5;
 /** How far down the head of a tired reindeer is, 0 to 1, with `left` seconds of its meal to go. */

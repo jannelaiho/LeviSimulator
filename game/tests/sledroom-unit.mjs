@@ -1,4 +1,4 @@
-import { course, lap, M, places, PLAYER_PLATES, postGap, sledGap, sleighOf, total } from "./helpers/derby.mjs";
+import { course, gap, lap, lying, M, places, PLAYER_PLATES, postGap, sledGap, sleighOf, total } from "./helpers/derby.mjs";
 
 let bad = 0;
 const ok = (c, m) => {
@@ -11,6 +11,7 @@ const DT = 1 / 60;
 const LATE = 8;
 /** A touch lighter than this does not show. */
 const SEEN_M = 0.1;
+const herder = course.tent.map((v, i) => v + (course.start[i] - v) * M.DERBY_HERDER);
 const turnTo = (to, from) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 class Driver {
@@ -69,7 +70,7 @@ class Driver {
 function race(heat, drivers) {
   const field = M.derbyHeat(heat, lap);
   const all = drivers.map((d, i) => new Driver(i + 1, heat, { slot: i, ...d }));
-  const seen = { rivals: 0, friends: 0, posts: Infinity, driven: 0, fastest: 0 };
+  const seen = { rivals: 0, friends: 0, posts: Infinity, herder: Infinity, driven: 0, fastest: 0 };
   for (let t = -DT; t < M.DERBY_HEAT - M.DERBY_LINEUP && all.some((d) => d.racing && !d.sled.done); t += DT) {
     for (const d of all) {
       if (!d.racing) continue;
@@ -89,6 +90,9 @@ function race(heat, drivers) {
       if (rivals.some((r) => Math.hypot(r.x - me.x, r.z - me.z) < 9 && sledGap(me, r, PLAYER_PLATES) < -SEEN_M)) seen.rivals += DT * 3;
       for (const o of all)
         if (o !== d && o.racing && o.past[0] && sledGap(me, sleighOf(o.past[0]), PLAYER_PLATES, PLAYER_PLATES) < -SEEN_M) seen.friends += DT * 3;
+      const [hx, hz] = herder;
+      const body = { x: hx, z: hz, fx: 1, fz: 0, long: 0.25, wide: 0.25 };
+      seen.herder = Math.min(seen.herder, ...PLAYER_PLATES.map((p) => gap(lying(me, p), body)));
       seen.posts = Math.min(seen.posts, postGap(me, PLAYER_PLATES));
     }
   }
@@ -121,6 +125,8 @@ ok(
 );
 const posts = Math.min(...[...alone, ...four].map((r) => r.posts));
 ok(posts > -0.06, `nobody drives through a post of the banner (${posts.toFixed(2)} m)`);
+const nearHerder = Math.min(...[...alone, ...four].map((r) => r.herder));
+ok(nearHerder > -0.06, `nor over the herder (${nearHerder.toFixed(2)} m)`);
 const fastest = Math.max(...[...alone, ...four].map((r) => r.fastest));
 ok(fastest < 20, `nobody is thrown (${fastest.toFixed(1)} m/s)`);
 

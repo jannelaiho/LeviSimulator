@@ -6,6 +6,7 @@ type Loop = Pick<Path, "at" | "total">;
 export interface DerbyCourse {
   loop: Loop;
   start: Pt;
+  tent: Pt;
   dir: Pt;
 }
 export interface SledPlace {
@@ -41,6 +42,9 @@ export function derbyNpcS(n: { T: number; stopAt: number }, t: number, total: nu
   if (stop && t > n.stopAt * T) tt = Math.max(n.stopAt * T, t - stop);
   return Math.min(1, run(tt)) * total;
 }
+
+/** How far the herder stands from the tent towards the start line, 0 to 1. */
+export const DERBY_HERDER = 0.25;
 
 /** From a rival's sleigh to its reindeer, in metres. */
 export const RIVAL_DEER_M = 3;

@@ -10,7 +10,7 @@ const out = await build({
   stdin: {
     contents: `
       import "./src/render/flagSim.ts";
-      export { rivalPlace, rivalWay, RIVAL_DEER_M, derbyHeat, DERBY_HEAT, DERBY_LAPS, DERBY_LINEUP, DERBY_CPS } from "./src/events/derbyRun.ts";
+      export { rivalPlace, rivalWay, RIVAL_DEER_M, derbyHeat, DERBY_HEAT, DERBY_LAPS, DERBY_LINEUP, DERBY_HERDER, DERBY_CPS } from "./src/events/derbyRun.ts";
       export { DERBY_GRID, DERBY_PADDOCK, Rules } from "./src/events/rules.ts";
       export { newRig, SLED_AHEAD_M } from "./src/events/sledRoom.ts";
       export { newState } from "./src/sim/state.ts";

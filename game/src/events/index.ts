@@ -20,8 +20,10 @@ import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/l
 import { doneEncounters } from "./done";
 import { Errands, type ErrandMark } from "./errands";
 import { NewsMarks, eventMarkers } from "./markers";
+import { airStand, raceStands, slalomStand, standHeight, type BannerStand } from "./bannerStand";
 import { bannerSpot, buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps } from "./props";
+import { RACE_DEER_M, RACE_SLEIGH_M, raceLane, raceWay } from "./raceRun";
 import {
   AIR_TRIES,
   DERBY_CPS,
@@ -217,6 +219,7 @@ export class EventSystem {
   private alerted = new Set<string>();
   private night = 1;
   private slalomLine: Path;
+  private readonly stands: { race: BannerStand[]; slalom: BannerStand; air: BannerStand };
   private lastState: SimState | null = null;
   private at: { x: number; z: number } | null = null;
   private hidden = false;
@@ -261,6 +264,7 @@ export class EventSystem {
 
   constructor(private o: EventOptions) {
     this.P = this.places = buildPlaces(o.world);
+    this.stands = { race: raceStands(this.P.field), slalom: slalomStand(this.P.slalom), air: airStand(this.P.kicker) };
     planExits(this.P.barWalk, ENTOURAGE);
     this.rules = new Rules(this.P);
     const slope = this.P.torch.path.at(this.P.torch.path.total / 2);
@@ -1042,9 +1046,7 @@ export class EventSystem {
     this.quiet = true;
   }
 
-  private y(x: number, z: number): number {
-    return this.o.world.heightAt(x, z);
-  }
+  private readonly y = (x: number, z: number): number => this.o.world.heightAt(x, z);
 
   private say(text: string, x: number, y: number, z: number, small = true): void {
     if (this.quiet) return;
@@ -1064,7 +1066,7 @@ export class EventSystem {
   }
 
   private readonly solid = (x: number, z: number, r: number): boolean => touchesSolid(this.o.world, x, z, r);
-  private readonly clearing: Clearing = { solid: this.solid, heightAt: (x, z) => this.y(x, z), market: undefined, dt: 0 };
+  private readonly clearing: Clearing = { solid: this.solid, heightAt: this.y, market: undefined, dt: 0 };
 
   private setClear(a: Actor, x: number, z: number, yaw: number, act: Act, speed = 0, sunk = 0): void {
     this.actors.setClear(a, x, z, yaw, act, speed, this.clearing, sunk);
@@ -1178,6 +1180,10 @@ export class EventSystem {
     }
   }
 
+  private hang(stand: BannerStand): void {
+    this.props.banners[stand.use].add(stand.x, standHeight(stand, this.y), stand.z, yawOf(stand.dx, stand.dz));
+  }
+
   private race(h: Happening, now: number): void {
     const { a, b, stand } = this.P.field;
     const dx = b[0] - a[0],
@@ -1193,25 +1199,17 @@ export class EventSystem {
     const rank = new Array(REINDEER.length);
     order.forEach((d, i) => (rank[d] = i));
     for (let i = 0; i < REINDEER.length; i++) {
-      const lane = (i - 2.5) * 3.4;
-      let s = 0;
-      if (t >= RACE_BETS) {
-        const T = 10 + rank[i] * 1.4 + (i % 2) * 0.3;
-        const k = (t - RACE_BETS) / T;
-        s = Math.min(1, k * k * (1.6 - 0.6 * k) + Math.sin(k * 9 + i) * 0.015 * (1 - k)) * (L - 8);
-        if (t >= RACE_END) s = L - 8;
-      }
-      s = Math.max(0, s);
+      const lane = raceLane(i),
+        s = raceWay(i, rank[i], t, L);
       const x = a[0] + ux * s + lx * lane,
         z = a[1] + uz * s + lz * lane;
       const y = this.y(x, z);
-      this.props.reindeer(x + ux * 2.2, y, z + uz * 2.2, yaw, i);
-      this.props.sleighs.add(x - ux * 0.8, y, z - uz * 0.8, yaw);
+      this.props.reindeer(x + ux * RACE_DEER_M, y, z + uz * RACE_DEER_M, yaw, i);
+      this.props.sleighs.add(x + ux * RACE_SLEIGH_M, y, z + uz * RACE_SLEIGH_M, yaw);
       const drv = this.actors.get(`${h.id}:d${i}`, "local", "local", (l) => (l.hat = C(["#e0302a", "#2a62e0", "#ffd21a", "#29a84a", "#9a3ae0", "#ff8a1a"][i])));
       this.actors.set(drv, x - ux * 0.6, y + 0.45, z - uz * 0.6, yaw, "sit");
     }
-    this.props.banners.race.add(a[0], this.y(a[0], a[1]), a[1], yaw + Math.PI / 2);
-    this.props.banners.race.add(b[0], this.y(b[0], b[1]), b[1], yaw + Math.PI / 2);
+    for (const stand of this.stands.race) this.hang(stand);
     this.props.stalls.add(stand[0], this.y(stand[0], stand[1]), stand[1], yawOf(a[0] - stand[0], a[1] - stand[1]));
     const bk = this.actors.get(`${h.id}:bookie`, "local", "local", (l) => {
       l.hatType = 2;
@@ -1271,8 +1269,7 @@ export class EventSystem {
     const sp = sl.path.at(1);
     this.props.huts.add(sx - sp[3] * 6, this.y(sx - sp[3] * 6, sz + sp[2] * 6), sz + sp[2] * 6, yawOf(sp[2], sp[3]));
     this.props.huts.add(sl.office[0], this.y(sl.office[0], sl.office[1]), sl.office[1], yawOf(fx - sl.office[0], fz - sl.office[1]));
-    const fp = sl.path.at(sl.path.total - 2);
-    this.props.banners.slalom.add(fx, this.y(fx, fz), fz, yawOf(fp[2], fp[3]) + Math.PI / 2);
+    this.hang(this.stands.slalom);
     if (!live) return;
     const L = this.slalomLine;
     const n = Math.floor((now - h.start) / 50);
@@ -1672,7 +1669,7 @@ export class EventSystem {
     const [tx, tz] = K.table,
       [ax, az] = K.land;
     this.props.stalls.add(tx, this.y(tx, tz), tz, yawOf(ax - tx, az - tz) + Math.PI);
-    this.props.banners.air.add(ax + dx * 18, this.y(ax + dx * 18, az + dz * 18), az + dz * 18, yaw + Math.PI / 2);
+    this.hang(this.stands.air);
     const fx = (ax - tx) / 16,
       fz = (az - tz) / 16;
     const rs = this.rules.airStatus(this.lastState!);

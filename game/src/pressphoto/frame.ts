@@ -16,6 +16,7 @@ const SKY_UP = 0.12;
 const AT = new THREE.Vector3();
 const LOOK = new THREE.Vector3();
 const EYE = new THREE.Vector3();
+const SPOT = new THREE.Vector3();
 const BODIES: Body[] = [];
 
 const isSkier = (b: Body): b is SharedSkier => "fallT" in b && "plough" in b;
@@ -39,7 +40,9 @@ function hidden(world: AppContext["world"], to: THREE.Vector3, near: number): bo
       y = EYE.y + LOOK.y * t,
       z = EYE.z + LOOK.z * t;
     const h = y - world.heightAt(x, z);
-    if (h < 0 || world.shotBlocked?.(x, z, h)) return true;
+    if (h < 0) return true;
+    // shotBlocked takes a bench for a wall; a thrown thing's collision knows how high each solid really is
+    if (world.shotBlocked?.(x, z, h) && world.collide(SPOT.set(x, y, z), 0.05, y, undefined, true)) return true;
   }
   return false;
 }

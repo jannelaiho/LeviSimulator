@@ -73,13 +73,16 @@ export const pressOf = (s: SimState): PressState => (s.press ??= { roll: [], sol
 
 const dayOf = (time: number): number => Math.floor(time / DAY_MIN) + 1;
 
-/** Whether the paper has enough of a subject: for a whole day after a sale, or until midnight when it is what the new day wants. */
+/** Whether the paper has enough of a subject: for a whole day after a sale, but the picture a day wants is bought once that day. */
 export function soldToday(s: SimState, key: string): boolean {
-  const t = s.press?.sold[key];
-  if (t === undefined || s.time - t >= DAY_MIN) return false;
   const today = dayOf(s.time);
-  return dayOf(t) >= today || key !== wantedOn(today);
+  if (key === wantedOn(today)) return s.press?.wishDay === today;
+  const t = s.press?.sold[key];
+  return t !== undefined && s.time - t < DAY_MIN;
 }
+
+/** What a kept picture pays now: one taken before its day came pays the triple price on that day. */
+export const payNow = (s: SimState, r: Shot): number => (!r.wished && r.key === wantedOn(dayOf(s.time)) ? r.pay * WANTED_TIMES : r.pay);
 
 export interface Found {
   key: string;
@@ -88,14 +91,16 @@ export interface Found {
 }
 
 /** What in the picture brings the player most: what the paper lacks and the unsold pictures do not show as well comes first. */
-export function bestShot(s: SimState, found: readonly Found[]): (Found & { pay: number }) | null {
-  let top: (Found & { pay: number }) | null = null;
+export function bestShot(s: SimState, found: readonly Found[]): (Found & Shot) | null {
+  let top: (Found & Shot) | null = null;
   let most = -1;
   for (const f of found) {
-    const pay = priceOf(f.key, f.title, f.good, dayOf(s.time));
-    const have = s.press?.roll.find((r) => r.key === f.key)?.pay ?? 0;
+    const today = dayOf(s.time);
+    const pay = priceOf(f.key, f.title, f.good, today);
+    const waiting = s.press?.roll.find((r) => r.key === f.key);
+    const have = waiting ? payNow(s, waiting) : 0;
     const gain = soldToday(s, f.key) ? 0 : Math.max(0, pay - have);
-    if (gain > most) (most = gain), (top = { ...f, pay });
+    if (gain > most) (most = gain), (top = { ...f, pay, wished: f.key === wantedOn(today) });
   }
   return top;
 }
@@ -108,22 +113,28 @@ export function keepShot(s: SimState, shot: Shot): Kept {
   const { roll } = pressOf(s);
   const i = roll.findIndex((r) => r.key === shot.key);
   if (i < 0) return (roll.push(shot), "new");
-  if (roll[i].pay >= shot.pay) return "worse";
+  const pay = payNow(s, roll[i]);
+  if (pay >= shot.pay) {
+    if (shot.wished) roll[i] = { ...roll[i], pay, wished: true };
+    return "worse";
+  }
   roll[i] = shot;
   return "better";
 }
 
-export const rollPay = (s: SimState): number => (s.press?.roll ?? []).reduce((sum, r) => sum + r.pay, 0);
+export const rollPay = (s: SimState): number => (s.press?.roll ?? []).reduce((sum, r) => sum + payNow(s, r), 0);
 
 /** Sells every picture and gives them back, the dearest first. */
 export function sellRoll(s: SimState): Shot[] {
   const press = pressOf(s);
-  const out = press.roll.sort((a, b) => b.pay - a.pay);
+  const out = press.roll.map((r) => ({ ...r, pay: payNow(s, r) })).sort((a, b) => b.pay - a.pay);
+  const today = dayOf(s.time);
   press.roll = [];
   for (const key in press.sold) if (s.time - press.sold[key] >= DAY_MIN) delete press.sold[key];
   for (const r of out) {
     s.stats.money += r.pay;
     press.sold[r.key] = s.time;
+    if (r.key === wantedOn(today)) press.wishDay = today;
   }
   if (out.length) press.sales++;
   return out;
@@ -146,4 +157,5 @@ export function cleanPress(s: SimState): void {
     return good && (isSubject(r.key!) || r.key!.startsWith(EVENT));
   });
   s.press = { roll: roll.slice(0, ROLL_MOST), sold, sales: typeof raw.sales === "number" && raw.sales > 0 ? raw.sales : 0 };
+  if (typeof raw.wishDay === "number") s.press.wishDay = raw.wishDay;
 }

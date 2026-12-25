@@ -38,17 +38,17 @@ function about(st: PressSt, gl: HTMLCanvasElement): string | null {
   const s = st.ctx.state();
   const top = bestShot(s, inPicture(st.ctx, s));
   if (!top) return null;
-  const { key, title, good } = top;
+  const { key, title, good, pay, wished } = top;
   const { name } = subjectOf(key, title);
   const first = !s.press?.sales && !s.press?.roll.length;
-  const kept = keepShot(s, { key, title, pay: top.pay });
-  if (kept === "sold") return `The paper bought ${name} less than a day ago.`;
+  const kept = keepShot(s, { key, title, pay, wished });
+  if (kept === "sold") return key === wantedOn(day(s)) ? `The paper has today's picture of ${name}.` : `The paper bought ${name} less than a day ago.`;
   if (kept === "worse") return `The last one of ${name} was better.`;
   st.prints.set(key, newsPrint(gl));
   st.ctx.get("profiles").save(s);
   const named = name[0].toUpperCase() + name.slice(1);
-  const more = key === wantedOn(day(s)) ? " It is the picture they want today." : good < SMALL ? " Closer pays more." : "";
-  return `${named}: €${top.pay} at the newspaper case${first ? " by the village square" : ""}.${more}`;
+  const more = wished ? " It is the picture they want today." : good < SMALL ? " Closer pays more." : "";
+  return `${named}: €${pay} at the newspaper case${first ? " by the village square" : ""}.${more}`;
 }
 
 const atStand = (st: PressSt, s: SimState): boolean =>

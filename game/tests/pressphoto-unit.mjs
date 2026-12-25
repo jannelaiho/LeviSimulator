@@ -99,6 +99,37 @@ for (let d = 1; d <= 5; d++) {
 }
 {
   const s = M.newState();
+  const eve = [5, 6, 7, 8, 9].find((d) => M.wantedOn(d + 1) === "hare");
+  const hare = { key: "hare", title: "", good: 1 };
+  const plainPay = M.subjectOf("hare", "").pay;
+  s.time = 1440 * eve - 60;
+  M.keepShot(s, M.bestShot(s, [hare]));
+  ok(M.rollPay(s) === plainPay, "the evening before, a hare pays the usual");
+  s.time += 120;
+  const back = JSON.parse(JSON.stringify(s));
+  M.cleanPress(back);
+  const m0 = back.stats.money;
+  ok(M.rollPay(back) === 3 * plainPay, "kept until its day, it pays three times, also after a reload");
+  M.sellRoll(back);
+  ok(back.stats.money === m0 + 3 * plainPay && M.soldToday(back, "hare"), "and that is the day's hare");
+  M.keepShot(s, M.bestShot(s, [hare]));
+  s.time += 1440;
+  ok(M.rollPay(s) === 3 * plainPay, "nothing promised is taken back the day after");
+}
+{
+  const s = M.newState();
+  const d = [5, 6, 7, 8, 9].find((d) => M.wantedOn(d) === "hare");
+  s.time = 1440 * (d - 1) + 30;
+  M.keepShot(s, M.bestShot(s, [{ key: "hare", title: "", good: 1 }]));
+  M.sellRoll(s);
+  s.time += 270;
+  M.turnClockBack(s, 120);
+  const back = JSON.parse(JSON.stringify(s));
+  M.cleanPress(back);
+  ok(M.soldToday(s, "hare") && M.soldToday(back, "hare"), "a clock set back does not open the day's offer again, nor does a reload");
+}
+{
+  const s = M.newState();
   M.sellRoll(s);
   ok(!s.press.sales, "nothing sold is no sale");
   M.keepShot(s, { key: "hare", title: "", pay: 20 });
@@ -136,7 +167,7 @@ let friends = [];
 const ctx = {
   camera,
   scene: { fog: null },
-  world: { heightAt: (x, z) => ground(x, z), shotBlocked: (x, z, h) => wall(x, z, h) },
+  world: { heightAt: (x, z) => ground(x, z), shotBlocked: (x, z, h) => h < 2.2 && wall(x, z, 0), collide: (p, _r, y) => wall(p.x, p.z, y) },
   npcs: { shootable: () => bodies, forest: { eachAnimal: (see) => animals.forEach((a) => see(...a)) } },
   get: (n) => (n === "net" ? { remotes: { map: new Map(friends.map((f, i) => [i, f])) } } : { eachOnStage: (_t, see) => stage.forEach((e) => see(...e)) }),
   maybe: () => undefined,

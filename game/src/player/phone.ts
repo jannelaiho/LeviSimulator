@@ -46,8 +46,8 @@ export interface PhoneOptions {
 
 type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores" | "tours" | "achv" | "guide" | "cabins" | "quests";
 
-/** Long enough for a browser to have saved the photo. */
 const KEEP_IOS = "Tap the small postcard to keep it";
+/** Long enough for a browser to have saved the photo. */
 const DOWNLOAD_MS = 60_000;
 
 const CSS = `

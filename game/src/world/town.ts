@@ -338,8 +338,6 @@ const HANG_OWN_M = 4;
 const POST_SIGN_UP_M = 1.55;
 const CANOPY_FROM_M = 2.68;
 const CANOPY_TO_M = 3.2;
-/** A roof's edge with the snow on it. */
-const ROOF_EDGE_M = 0.5;
 /** How far below the top of the wall a roof edge can hang, and how far out it reaches past a sign on the wall. */
 const EAVE_M = 0.5,
   EAVE_OUT_M = 0.9;
@@ -886,8 +884,11 @@ export class Town {
 
   private addBuilding(...args: Parameters<Town["buildOne"]>): void {
     const bend = artModel("bendBuilding");
-    if (!bend || args[0].points.length < 3) return this.buildOne(...args);
-    const [bd, hf, , walls, roofs, det, glo] = args;
+    if (!bend || args[0].points.length < 3) {
+      this.buildOne(...args);
+      return this.addOverhangs(args[0], args[2]);
+    }
+    const [bd, hf, q, walls, roofs, det, glo] = args;
     const fine = args[12].fine;
     const { low, high } = footprintRange(bd.points, hf);
     const ground = Math.min(high, low + 2.5) + FLOOR_RAISE;
@@ -927,6 +928,21 @@ export class Town {
     }
     for (const o of this.signs.slice(signs)) this.bendSign(o.position, w, o.userData.foot);
     for (const o of this.hanging.slice(hanging)) this.bendSign(o, w);
+    this.addOverhangs(bd, q, w);
+  }
+
+  private addOverhangs(bd: BuildingData, q: WorldQueries, bend?: ArtBend): void {
+    const roof = this.sinking ? undefined : this.roofInfo.get(bd.id);
+    if (!roof) return;
+    for (const o of bend?.overhangs ?? roof.overhangs) {
+      const edge = o.edge.slice();
+      if (!bend?.overhangs) {
+        bend?.move(edge, 0);
+        bend?.move(edge, 3);
+      }
+      q.overhangs.add({ ...o, edge }, o.icicles ? (roof.icicle ?? 0) : 0);
+    }
+    roof.overhangs.length = 0;
   }
 
   private bendSign(at: { x: number; y: number; z: number }, w: ArtBend, foot = at.y): void {
@@ -1020,7 +1036,7 @@ export class Town {
     const m = new THREE.Matrix4();
     const centreDist = Math.hypot(cx - VILLAGE[0], cz - VILLAGE[1]);
 
-    this.addRoofDecor(bd, infos, isLog, D, P, m, centreDist, r, q);
+    this.addRoofDecor(bd, infos, isLog, D, P, m, centreDist, r);
 
     let { best, bestT } = forceDoor ? { best: -1, bestT: 0.5 } : pickDoorEdge(pts, venue, q, r);
     if (forceDoor) best = forceDoor[0];
@@ -1087,7 +1103,6 @@ export class Town {
     m: THREE.Matrix4,
     centreDist: number,
     r: () => number,
-    q: WorldQueries,
   ): void {
     for (const info of infos) {
       for (const ch of info.chimneys.slice(0, 1)) {
@@ -1108,8 +1123,7 @@ export class Town {
               D.add(P.icicle, place(e[0] + (e[3] - e[0]) * t, e[1] + (e[4] - e[1]) * t + 0.02, e[2] + (e[5] - e[2]) * t, 0, 1, L, 1, m));
           }
         }
-      if (!this.sinking)
-        for (const [ax, ay, az, bx, by, bz] of info.eaves) q.addRoofEdge(ax, az, bx, bz, Math.min(ay, by) - longest, Math.max(ay, by) + ROOF_EDGE_M);
+      info.icicle = longest;
       if (centreDist < 420 && r() < 0.55) this.eaves.push(...info.eaves);
     }
   }

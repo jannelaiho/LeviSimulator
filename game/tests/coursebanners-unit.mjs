@@ -115,7 +115,7 @@ for (let s = kicker.s + 30; s < kicker.s + 80; s += 0.25) {
   const at = seen(air, x, z);
   if (Math.abs(at.on) < 1) nearest = Math.min(nearest, room(air, at.side, SKIER_M));
 }
-ok(nearest > 0.3 && nearest < Infinity, `so do the riders who follow the piste (${nearest.toFixed(2)} m to spare)`);
+ok(nearest > 0.3 && nearest < Infinity, `so does whoever follows the piste (${nearest.toFixed(2)} m to spare)`);
 
 for (const stand of [start, finish, gate, air]) {
   const cloth = M.bannerGeo(stand.use).rotateY(M.standYaw(stand)).translate(stand.x, 0, stand.z).getAttribute("position");

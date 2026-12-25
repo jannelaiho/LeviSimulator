@@ -250,7 +250,14 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
   {
     const inHouse = (x, z, r) => q.nearBuilding(x, z, r);
     const onWay = (x, z) => q.isOnRoad(x, z) || q.isOnPath(x, z);
-    const mastsOf = (inside) => {
+    const placedIn = (extras, child, count) => {
+      const at = new M.Matrix4();
+      return Array.from({ length: count }, (_, i) => {
+        extras.group.children[child].getMatrixAt(i, at);
+        return [at.elements[12], at.elements[14]];
+      });
+    };
+    const extrasOf = (inside) => {
       const extras = new M.PisteExtras(
         (x, z) => hf.heightAt(x, z),
         f,
@@ -260,13 +267,18 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
         inside,
         onWay,
       );
-      const at = new M.Matrix4();
-      return Array.from({ length: extras.floodCount }, (_, i) => {
-        extras.group.children[1].getMatrixAt(i, at);
-        return [at.elements[12], at.elements[14]];
-      });
+      return extras;
     };
-    const masts = mastsOf(inHouse);
+    const mastsOf = (inside) => {
+      const extras = extrasOf(inside);
+      return placedIn(extras, 1, extras.floodCount);
+    };
+    const drawnExtras = extrasOf(inHouse);
+    const masts = placedIn(drawnExtras, 1, drawnExtras.floodCount);
+    const doubled = masts.filter(([x, z], i) => masts.slice(i + 1).some(([a, b]) => Math.hypot(a - x, b - z) < 2.5));
+    ok(doubled.length === 0, `no two floodlight masts stand in each other${say(doubled)}`);
+    const indoors = placedIn(drawnExtras, 0, drawnExtras.markerCount).filter(([x, z]) => inHouse(x, z, 0));
+    ok(drawnExtras.markerCount > 1000 && indoors.length === 0, `no slope pole stands in a house (${drawnExtras.markerCount})${say(indoors)}`);
     const bad = masts.filter(([x, z]) => inHouse(x, z, 1.4));
     const unmoved = mastsOf(() => false);
     const dealt = unmoved.filter(([x, z]) => inHouse(x, z, 0));

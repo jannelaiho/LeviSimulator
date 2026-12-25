@@ -18,6 +18,8 @@ const FLOOD_SIDES_M = [19, 16, 22];
 const FLOOD_FOOT_M = 0.2;
 const FLOOD_HOUSE_CLEAR_M = 1.5;
 const FLOOD_RUN_CLEAR_M = 12;
+const FLOOD_APART_M = 2.5;
+const MARKER_HOUSE_CLEAR_M = 0.2;
 
 const BRIGHT_REFS = new Set(["G.2", "W.2", "W.3", "ICE.1", "ICE.2", "N.1", "E.1"]);
 
@@ -55,7 +57,7 @@ export class PisteExtras {
         const side = i % 2 ? 13 : -13;
         const mx = x - dz * side,
           mz = z + dx * side;
-        if (!keepOff(mx, mz, 1) && !onTowLine(f.lifts, mx, mz, MARKER_TOW_CLEAR_M))
+        if (!keepOff(mx, mz, 1) && !inHouse(mx, mz, MARKER_HOUSE_CLEAR_M) && !onTowLine(f.lifts, mx, mz, MARKER_TOW_CLEAR_M))
           markers.push({ x: mx, y: ground(mx, mz), z: mz, yaw: Math.atan2(dx, dz), difficulty: p.difficulty, color });
       });
       if (p.lit === false) continue;
@@ -75,7 +77,7 @@ export class PisteExtras {
         if (side === undefined) return;
         const fx = x - dz * side,
           fz = z + dx * side;
-        if (keepOff(fx, fz, 1.5)) return;
+        if (keepOff(fx, fz, 1.5) || floods.some((o) => Math.hypot(o.x - fx, o.z - fz) < FLOOD_APART_M)) return;
         const y = ground(fx, fz);
         floods.push({ x: fx, y, z: fz, yaw: Math.atan2(x - fx, z - fz) });
         liftTowers.push(fx, fz, FLOOD_FOOT_M);

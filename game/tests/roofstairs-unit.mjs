@@ -257,6 +257,17 @@ ok(
 
 {
   const solids = new M.RoofSolids(plan.list);
+  const roofLadders = ladders.filter((a) => a.ridge > 0);
+  const eaveOff = roofLadders.filter((a) => {
+    const [x, z] = P.toWorld(a, 0, a.eave);
+    const planks = solids.shapes.filter((s) => s.grid && s.base === a.foot && Math.hypot(s.x - x, s.z - z) < 12 && s.c === a.nz && s.s === a.nx);
+    const top = Math.max(...planks.map((s) => s.base + s.grid.h[2]));
+    return Math.abs(top - a.step - P.OVER_EAVE_SNOW_M) > 1e-3;
+  });
+  ok(
+    roofLadders.length > 50 && eaveOff.length === 0,
+    `feet stand on the roof ladders as they are drawn (${roofLadders.length}) ${eaveOff.map((a) => a.building).join(" ")}`,
+  );
   const hot = stairs.reduce((m, a) => (a.top - a.foot > m.top - m.foot ? a : m), stairs[0]);
   {
     const [hx, hz] = P.toWorld(hot, P.towerLength(hot) / 2, hot.gap + hot.lane / 2);

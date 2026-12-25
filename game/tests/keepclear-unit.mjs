@@ -1,4 +1,5 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
+import { edgePoints, porchPoints, roadCover } from "./helpers/roadCover.mjs";
 import { WORLD_DIR, bundleWorld, buildWorld } from "./helpers/world.mjs";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
@@ -128,7 +129,7 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
 const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
 
 {
-  const { hf, f, q, town, props, keepClear, doorZones, huts, season, world } = buildWorld(M, { forest });
+  const { hf, f, q, town, props, roads, keepClear, doorZones, huts, season, world } = buildWorld(M, { forest });
 
   {
     const net = M.xcNet(f);
@@ -276,7 +277,7 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
     );
   }
   const under = pairs(town.balconies).filter(([x, z]) => lanternsAt(q).some((o) => Math.hypot(o.x - x, o.z - z) < 1.5));
-  ok(town.balconies.length > 0 && under.length === 0, `no lantern stands up through a balcony${say(under)}`);
+  ok(town.balconies.length > 1000 && under.length === 0, `no lantern stands up through a balcony${say(under)}`);
   // the wall a balcony hangs on fills 10 or 11 of 32 directions at this distance from its middle; more is a second wall
   const wallsRound = (x, z) =>
     Array.from({ length: 32 }, (_, k) => (k * Math.PI) / 16).filter((t) => q.nearBuilding(x + Math.cos(t) * 1.2, z + Math.sin(t) * 1.2, 0)).length;
@@ -287,6 +288,15 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
     [-half, 0, half].some((s) => [0.5, 1].some((k) => q.nearBuilding(x - nz * s + nx * (out * k - 0.4), z + nx * s + nz * (out * k - 0.4), 0))),
   );
   ok(porches.length > 600 && pressed.length === 0, `no porch reaches into another wall (${porches.length})${say(pressed.map((d) => [d.x, d.z]))}`);
+  const drawn = roadCover(roads.group);
+  const inDrawnRoad = (points) => points.some(([x, z]) => drawn.depth(x, z) > 0.3);
+  const housesInRoad = f.buildings.filter((b) => inDrawnRoad(edgePoints(b.points)));
+  ok(drawn.triangles > 10000 && housesInRoad.length === 0, `no house stands more than 0.3 m in a road${say(housesInRoad.map((b) => b.points[0]))}`);
+  const porchesInRoad = porches.filter((d) => inDrawnRoad(porchPoints(d)));
+  const onRoadDeck = 0.065;
+  const raised = porches.filter(({ x, z, nx, nz, porch }) => roads.deck.at(x + nx * (porch.out - 0.8), z + nz * (porch.out - 0.8)) > onRoadDeck);
+  ok(raised.length <= 1, `the ground under a porch is not raised to a road, but for one at a road's round end${say(raised.map((d) => [d.x, d.z]))}`);
+  ok(porchesInRoad.length === 0, `no porch stands more than 0.3 m in a road${say(porchesInRoad.map((d) => [d.x, d.z]))}`);
   const waved = M.poleFlags.filter((d) => d.kind === "pennant" && q.nearBuilding(d.x, d.z, d.L));
   ok(M.poleFlags.length > 0 && waved.length === 0, `no pennant waves through a wall${say(waved.map((d) => [d.x, d.z]))}`);
   const lanterns = lanternsAt(q);

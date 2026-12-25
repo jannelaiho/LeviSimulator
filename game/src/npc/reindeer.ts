@@ -210,6 +210,17 @@ export class Reindeer {
         fight: null,
         friends: null,
         crash: null,
+        heldT: 0,
+        dead: false,
+        ridden: false,
+        spookT: 0,
+        asideT: 0,
+        asideStuck: 0,
+        asideWait: 0,
+        asideX: 0,
+        asideZ: 0,
+        bend: 0,
+        faced: undefined,
       });
   }
 

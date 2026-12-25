@@ -17,7 +17,7 @@ import { angDiff, clamp, hash01, Rng } from "./rng";
 import { CLUB_DOOR, clubConcept } from "../sim/clubs";
 import { CONGA_NPC_MAX } from "../sim/conga";
 import type { Role } from "./talk";
-import { OUT as WALL, slideSolidMove, wallsOf, type WallMem, type Walls } from "./walls";
+import { noWall, OUT as WALL, slideSolidMove, wallsOf, type WallMem, type Walls } from "./walls";
 import { Sitters, type SitState } from "./sitters";
 import type { Visit } from "./sitSchedule";
 import { smokeOverlay } from "./smoking";
@@ -280,6 +280,18 @@ export class Pedestrians {
       indoors: false,
       friends: null,
       fight: null,
+      gait: undefined,
+      onTalk: undefined,
+      holdTalk: undefined,
+      st: null,
+      sitT: undefined,
+      stUp: null,
+      soc: null,
+      rejoinT: 0,
+      cgHX: undefined,
+      cgHZ: undefined,
+      cgR: undefined,
+      ...noWall(),
     };
   }
 

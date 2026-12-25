@@ -12,7 +12,7 @@ import { angDiff, clamp, hash01, Rng } from "./rng";
 import { alongShare, laneAt, raceAmp, raceSpeed, type SkiRacer } from "./skiRace";
 import type { Role } from "./talk";
 import { spotFree } from "./walls";
-import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // run-out glide / walk-off never enters a building
+import { noWall, OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // run-out glide / walk-off never enters a building
 import { forestRegistry } from "../world/trees";
 import { bendyPoles } from "../world/bendyPoles";
 import { liftTowers } from "../world/lifts";
@@ -364,6 +364,10 @@ export class Skiers {
       legs: 0,
       wx: 0,
       wz: 0,
+      fa: null,
+      onTalk: undefined,
+      holdTalk: undefined,
+      ...noWall(),
     };
   }
 

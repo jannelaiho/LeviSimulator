@@ -25,6 +25,9 @@ import { clearHeld, npcHandPose } from "../hands/npcActs";
 import { isHotTubSeat } from "../world/seats";
 import { place } from "../place/index.ts";
 import { dist2 } from "../sim/dist";
+import { collideThin } from "../world/thinSolids";
+import { boxPush } from "./boxPush";
+import { CELL_M, Surroundings, type CarFoot, type CarSpot } from "./steerClear";
 
 const MAX_PEDS = 260;
 const SPAWN_R = 340;
@@ -46,6 +49,11 @@ const STEP_FAR = 0.2;
 /** real seconds: out of sight, a walker this old goes home and one who suits the hour takes the place */
 const OUTING_S = 240;
 const SHARED_DOOR_M = 9;
+/** metres from the player within which walkers keep out of each other and of cars */
+const APART_R = 90;
+const BESIDE_CAR_M = 0.28;
+const ASIDE_V = 1.5;
+const STAND_ROOM_M = 0.38;
 const CHAT_GAP_M = 3.6;
 /** neighbours in a queue who talk with each other */
 const QUEUE_TALK = 3;
@@ -98,6 +106,10 @@ export interface Ped extends Body, WallMem {
   carLat: number;
   heldT: number;
   heldN: number;
+  /** metres to the right of their way, to miss who or what is on it */
+  aside: number;
+  /** in the conga, but not out of the door yet */
+  indoors: boolean;
 }
 
 type StandKind = "chat" | "bouncer" | "bartender" | "queue" | "shovel" | "angel" | "hug";
@@ -125,6 +137,8 @@ const BLACK = C("#121316"),
   FLAGS = [C("#ffd400"), C("#e01e1e"), C("#1e6fe0"), C("#20c060")];
 
 export interface PassingCars {
+  /** Every vehicle in traffic within `r` metres, with its half width, front and back. */
+  around(x: number, z: number, r: number, cars: CarSpot[], feet: CarFoot[]): void;
   /** How far out along (nx, nz) from (x, z) the side of a car reaches that is about to pass (px, pz) on the way (dx, dz); 0 when none comes as close as `side`. */
   reachPast(side: number, room: number, x: number, z: number, nx: number, nz: number, px: number, pz: number, dx: number, dz: number): number;
 }
@@ -262,6 +276,8 @@ export class Pedestrians {
       carLat: 0,
       heldT: 0,
       heldN: 0,
+      aside: 0,
+      indoors: false,
       friends: null,
       fight: null,
     };
@@ -417,6 +433,8 @@ export class Pedestrians {
     p.carLat = 0;
     p.heldT = 0;
     p.heldN = 0;
+    p.aside = 0;
+    p.indoors = false;
     p.fight = null;
     p.friends = null;
     if (p.st || p.stUp) this.sit.forget(p);
@@ -545,6 +563,7 @@ export class Pedestrians {
         f.drunk = this.rng.range(0.3, 0.9);
         f.trailD = (k + 1) * 0.72;
         f.offLat = 0;
+        f.indoors = true;
       } else {
         f.role = "tourist";
         f.look = makeLook(this.rng, this.rng.chance(0.4) ? "ski" : "street");
@@ -587,6 +606,7 @@ export class Pedestrians {
     this.startEvents(c, hour);
 
     const dt = c.dt;
+    this.lookRound(c);
     for (const p of this.peds) {
       if (!p.active) continue;
       const dPl = dist2(p.x - c.px, p.z - c.pz);
@@ -619,7 +639,7 @@ export class Pedestrians {
       if (sdt > 0) this.stepFollower(c, p, p.leader, sdt);
     }
 
-    this.separate(c);
+    this.keepApart(c);
     this.updateGroups(c);
 
     this.ambientChatter(c, dt);
@@ -646,6 +666,13 @@ export class Pedestrians {
       this.guideT = 45;
       this.startTrain(c, "guide");
     }
+  }
+
+  /** `far`: metres of their way still to go, 0 for someone who stands. */
+  private stepAside(p: Ped, x: number, z: number, fx: number, fz: number, wide: number, far: number, dt: number): void {
+    const want = far > 0 && this.apart(p) ? this.round.aside(p, x, z, fx, fz, wide, p.aside, far) : 0;
+    const most = ASIDE_V * dt;
+    p.aside += clamp(want - p.aside, -most, most);
   }
 
   private stepWalker(c: Ctx, p: Ped, dPl: number, special: boolean, dt: number, hour: number): void {
@@ -764,8 +791,11 @@ export class Pedestrians {
     let wob = 0;
     const dr = p.drunk ?? 0;
     if (dr > 0 && !p.conga) wob = Math.sin(c.time * 0.9 + p.seed) * 0.9 * dr + Math.sin(c.time * 2.3 + p.seed) * 0.25 * dr;
-    const tx = tmp[0] - tmp[3] * (lat + wob);
-    const tz = tmp[1] + tmp[2] * (lat + wob);
+    const laneX = tmp[0] - tmp[3] * (lat + wob),
+      laneZ = tmp[1] + tmp[2] * (lat + wob);
+    this.stepAside(p, laneX, laneZ, tmp[2], tmp[3], p.guide ? 0.6 : p.conga ? 0.25 : 0, spd > 0 ? Infinity : 0, dt);
+    const tx = laneX - tmp[3] * p.aside;
+    const tz = laneZ + tmp[2] * p.aside;
     const k = 1 - Math.exp(-5 * dt);
     this.mvec.x = (tx - p.x) * k;
     this.mvec.z = (tz - p.z) * k;
@@ -813,8 +843,13 @@ export class Pedestrians {
       p.wayX = NaN;
     } else {
       const st = Math.min(d, spd * dt);
-      this.mvec.x = (dx / d) * st;
-      this.mvec.z = (dz / d) * st;
+      const fx = dx / d,
+        fz = dz / d;
+      p.aside = 0;
+      this.stepAside(p, p.x, p.z, fx, fz, 0, spd > 0 ? d - 0.5 : 0, Infinity);
+      const l = dist2(1, p.aside);
+      this.mvec.x = ((fx - fz * p.aside) / l) * st;
+      this.mvec.z = ((fz + fx * p.aside) / l) * st;
     }
     return true;
   }
@@ -834,6 +869,10 @@ export class Pedestrians {
       return;
     }
     p.talkT -= dt;
+    if (p.indoors) {
+      if (L.trailN * TRAIL_STEP < p.trailD) return;
+      p.indoors = false;
+    }
     let tx: number,
       tz: number,
       fy = L.yaw;
@@ -851,6 +890,7 @@ export class Pedestrians {
         tx += (-dz / dl) * p.offLat;
         tz += (dx / dl) * p.offLat;
       }
+      p.aside = 0;
     } else {
       const fx = -Math.sin(L.yaw),
         fz = -Math.cos(L.yaw);
@@ -861,6 +901,9 @@ export class Pedestrians {
         back = file > 0 ? p.offBack + (0.9 * Math.max(1, L.friends?.indexOf(p) ?? 1) - p.offBack) * file : p.offBack;
       tx = L.x + rx * lat - fx * back;
       tz = L.z + rz * lat - fz * back;
+      this.stepAside(p, tx, tz, fx, fz, 0, L.moving > STOOD ? Infinity : 0, dt);
+      tx -= fz * p.aside;
+      tz += fx * p.aside;
     }
     const k = 1 - Math.exp(-(p.conga ? 8 : 4) * dt);
     let mx = (tx - p.x) * k,
@@ -1011,7 +1054,7 @@ export class Pedestrians {
       if (want.has(k) || g.some((s) => s.fight)) continue;
       if (c.fill || g.every((s) => dist2(s.x - c.cam.x, s.z - c.cam.z) > 390 || unseen(c, s.x, s.y, s.z))) this.groups.delete(k);
     }
-    for (const k of want) if (!this.groups.has(k) && (c.fill || this.groupSpotHidden(c, k))) this.groups.set(k, this.makeGroup(k, hour));
+    for (const k of want) if (!this.groups.has(k) && (c.fill || this.groupSpotHidden(c, k))) this.groups.set(k, this.settle(this.makeGroup(k, hour)));
     for (const g of this.groups.values())
       for (const s of g) {
         s.talkT -= c.dt;
@@ -1149,6 +1192,25 @@ export class Pedestrians {
     return out;
   }
 
+  /** Nobody of a crowd stands in a wall, a thing in the yard or the road. */
+  private settle(group: Stander[]): Stander[] {
+    let n = 0;
+    for (const s of group) {
+      if (s.sk !== "hug") {
+        POS.set(s.x, 0, s.z);
+        this.world.collide(POS, STAND_ROOM_M);
+        if (collideThin(POS, STAND_ROOM_M)) this.world.collide(POS, STAND_ROOM_M);
+        s.x = s.hx = POS.x;
+        s.z = s.hz = POS.z;
+        s.y = this.world.heightAt(s.x, s.z);
+        if (this.onCarRoad(s.x, s.z)) continue;
+      }
+      group[n++] = s;
+    }
+    group.length = n;
+    return group;
+  }
+
   private makeGroup(key: string, hour: number): Stander[] {
     const [kind, vis, gs, hs] = key.split(":");
     const vi = Number(vis),
@@ -1230,7 +1292,9 @@ export class Pedestrians {
       case "shovel": {
         const chats = this.chatSpots(vi, 1, h);
         let p = place(4.5, r.range(-5, 5), 0.8);
-        for (let k = 0; k < 6 && !chats.every((x, i) => i % 2 || !(dist2(x - p.x, chats[i + 1] - p.z) < 2.6)); k++) p = place(5.5 + k, r.range(-6, 6), 0.8);
+        const inWay = () => this.onCarRoad(p.x, p.z) || chats.some((x, i) => !(i % 2) && dist2(x - p.x, chats[i + 1] - p.z) < 2.6);
+        for (let k = 0; k < 12 && inWay(); k++) p = place(k < 6 ? 5.5 + k : 1.5 + (k - 6) * 0.5, r.range(-6, 6), 0.8);
+        if (this.onCarRoad(p.x, p.z)) return out;
         const look = makeLook(r, "local");
         look.jacket = HIVIS;
         look.gear = C("#2a5aa8");
@@ -1739,56 +1803,101 @@ export class Pedestrians {
     return p.st?.phase === 2 && isHotTubSeat(p.st.seat) ? bareLook(p.look) : p.look;
   }
 
-  private separate(c: Ctx): void {
-    const dt = c.dt;
-    if (dt <= 0) return;
-    const cell = 1;
-    const grid = this.sepGrid;
-    grid.clear();
-    for (const p of this.peds) {
-      if (!p.active || p.fight) continue;
-      if (Math.abs(p.x - c.px) > 90 || Math.abs(p.z - c.pz) > 90) continue;
-      const key = Math.floor(p.x / cell) * 65536 + Math.floor(p.z / cell);
-      let a = grid.get(key);
-      if (!a) grid.set(key, (a = []));
-      a.push(p);
+  private readonly round = new Surroundings();
+  private readonly strangers: Body[] = [];
+  private readonly me: Body = { x: 0, y: 0, z: 0, yaw: 0, r: 0.35, h: 1.9, role: null };
+  private aroundX = 0;
+  private aroundZ = 0;
+  private listed = 0;
+
+  private apart(p: Body): boolean {
+    return Math.abs(p.x - this.aroundX) <= APART_R && Math.abs(p.z - this.aroundZ) <= APART_R;
+  }
+
+  private lookRound(c: Ctx): void {
+    this.aroundX = c.px;
+    this.aroundZ = c.pz;
+    const round = this.round;
+    round.clear();
+    for (const p of this.peds) if (p.active && !p.fight && !p.indoors && this.apart(p)) round.add(p, true);
+    for (const p of this.peds) if (p.active && p.fight && p.fight.mode !== "air" && this.apart(p)) round.add(p, false);
+    for (const g of this.groups.values()) for (const s of g) if (s.fight?.mode !== "air" && this.apart(s)) round.add(s, false);
+    for (const b of this.strangers) if (this.apart(b)) round.add(b, false);
+    if (c.pmode === "walk") {
+      this.me.x = c.px;
+      this.me.y = c.py;
+      this.me.z = c.pz;
+      round.add(this.me, false);
     }
-    const k = 1 - Math.exp(-8 * dt);
-    for (const p of this.peds) {
-      if (!p.active || p.fight) continue;
-      if (Math.abs(p.x - c.px) > 90 || Math.abs(p.z - c.pz) > 90) continue;
-      const gx = Math.floor(p.x / cell),
-        gz = Math.floor(p.z / cell);
+    round.done();
+    this.cars?.around(c.px, c.pz, APART_R, round.cars, round.feet);
+  }
+
+  /** Notes who else is out, once all have moved: everybody in `bodies` but the walkers and the crowds. */
+  meet(bodies: readonly Body[]): void {
+    let n = 0;
+    for (let i = this.listed; i < bodies.length; i++) {
+      const b = bodies[i];
+      if (b.role !== "driver" && !("vmax" in b)) this.strangers[n++] = b;
+    }
+    this.strangers.length = n;
+  }
+
+  private keepApart(c: Ctx): void {
+    if (c.dt <= 0) return;
+    const round = this.round;
+    const k = 1 - Math.exp(-14 * c.dt);
+    for (let i = 0; i < round.movable; i++) {
+      const p = round.bodies[i] as Ped;
+      if (!p.active) continue;
+      const gx = Math.floor(p.x / CELL_M),
+        gz = Math.floor(p.z / CELL_M);
       for (let ix = gx - 1; ix <= gx + 1; ix++)
-        for (let iz = gz - 1; iz <= gz + 1; iz++) {
-          const a = grid.get(ix * 65536 + iz);
-          if (!a) continue;
-          for (const q of a) {
-            if (q === p || q.seed < p.seed || (q.seed === p.seed && q.x <= p.x)) continue;
-            const dx = q.x - p.x,
-              dz = q.z - p.z;
-            const min = (p.r + q.r) * (p.conga && q.conga ? 0.7 : 0.9);
-            const d2 = dx * dx + dz * dz;
-            if (d2 >= min * min) continue;
-            let d = Math.sqrt(d2),
-              nx: number,
-              nz: number;
-            if (d < 1e-4) {
-              nx = Math.cos(p.seed);
-              nz = Math.sin(p.seed);
-              d = 0;
-            } else {
-              nx = dx / d;
-              nz = dz / d;
-            }
-            const m = ((min - d) * k) / 2;
-            this.nudge(p, -nx * m, -nz * m);
-            this.nudge(q, nx * m, nz * m);
-          }
-        }
+        for (let iz = gz - 1; iz <= gz + 1; iz++)
+          for (let j = round.first(ix, iz); j >= 0; j = round.after(j, ix, iz)) if (j > i) this.part(p, round.bodies[j], j < round.movable, k);
+      this.leaveCars(p);
+      this.leavePosts(p);
     }
   }
-  private sepGrid = new Map<number, Ped[]>();
+
+  private part(p: Ped, b: Body, walks: boolean, k: number): void {
+    if (Math.abs(p.y - b.y) > 1.5) return;
+    const q = b as Ped;
+    if (walks && !q.active) return;
+    const min = (p.r + Math.min(b.r, 0.9)) * (walks && p.conga && q.conga ? 0.7 : 0.9);
+    const dx = b.x - p.x,
+      dz = b.z - p.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= min * min) return;
+    const d = Math.sqrt(d2);
+    const nx = d < 1e-4 ? Math.cos(p.seed) : dx / d,
+      nz = d < 1e-4 ? Math.sin(p.seed) : dz / d;
+    const gives = walks && !(q.st && q.st.phase > 0);
+    const m = (min - d) * k * (gives ? 0.5 : 1);
+    this.nudge(p, -nx * m, -nz * m);
+    if (gives) this.nudge(q, nx * m, nz * m);
+  }
+
+  private leaveCars(p: Ped): void {
+    if (p.st && p.st.phase > 0) return;
+    const { cars, feet } = this.round;
+    for (let i = 0; i < cars.length; i++) {
+      const v = cars[i];
+      if (Math.abs(p.x - v.x) > 8 || Math.abs(p.z - v.z) > 8) continue;
+      POS.set(p.x, 0, p.z);
+      if (!boxPush(POS, v.x, v.z, v.yaw, feet[i], BESIDE_CAR_M, v.v)) continue;
+      const out = Math.min(1, 0.12 / dist2(POS.x - p.x, POS.z - p.z));
+      this.nudge(p, (POS.x - p.x) * out, (POS.z - p.z) * out);
+    }
+  }
+
+  private leavePosts(p: Ped): void {
+    POS.set(p.x, 0, p.z);
+    if (!collideThin(POS, 0.2)) return;
+    const out = Math.min(1, 0.12 / (dist2(POS.x - p.x, POS.z - p.z) || 1));
+    this.nudge(p, (POS.x - p.x) * out, (POS.z - p.z) * out);
+  }
+
   private nudge(p: Ped, mx: number, mz: number): void {
     if (!Number.isFinite(mx + mz)) return;
     if (p.st && p.st.phase > 0) return;
@@ -1801,8 +1910,9 @@ export class Pedestrians {
   }
 
   render(c: Ctx): void {
-    for (const p of this.peds) if (p.active) this.renderPed(c, p);
+    for (const p of this.peds) if (p.active && !p.indoors) this.renderPed(c, p);
     for (const g of this.groups.values()) for (const s of g) this.renderGroupMember(c, s);
+    this.listed = c.bodies.length;
   }
 
   private bindTalk(p: Ped): void {

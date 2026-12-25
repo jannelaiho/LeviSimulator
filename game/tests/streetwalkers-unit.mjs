@@ -282,6 +282,51 @@ const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z
 }
 
 {
+  const nearest = (setUp) => {
+    const p = new Pedestrians(makeWorld({ roads: [street], venues: [] }), 9);
+    const c = ctx({ px: X, pz: Z + 30 });
+    p.lastCtx = c;
+    const ped = p.adopt(X, Z + 2, Math.atan2(-1, 0), p.peds[0].look);
+    ped.edge = ped.inset = 1;
+    const at = setUp(p, c);
+    let least = Infinity;
+    for (let i = 0; i < 500; i++) {
+      p.lookRound(c);
+      p.stepWalker(c, ped, 60, false, 0.05, 12);
+      p.keepApart(c);
+      least = Math.min(least, at(ped));
+    }
+    return { least, gone: Math.abs(ped.x - X) };
+  };
+  const stranger = (x, z) => ({ x, z, y: 0, r: 0.35, yaw: 0, look: {} });
+  const guests = [stranger(X + 6, Z + 2), stranger(X + 6, Z + 1.4), stranger(X - 6, Z + 2), stranger(X - 6, Z + 1.4)];
+  const crowd = nearest((p) => {
+    p.meet(guests);
+    return (w) => Math.min(...guests.map((g) => Math.hypot(w.x - g.x, w.z - g.z)));
+  });
+  check(crowd.least > 0.45 && crowd.gone > 10, `a walker goes round people who stand in the way (${crowd.least.toFixed(2)} m from them)`);
+  const parked = [stranger(X + 6, Z + 2), stranger(X - 6, Z + 2)].map((v) => ({ ...v, yaw: Math.atan2(-1, 0), v: 0 }));
+  const car = nearest((p) => {
+    p.cars = {
+      reachPast: () => 0,
+      around: (_x, _z, _r, cars, feet) => {
+        cars.splice(0, cars.length, ...parked);
+        feet.splice(0, feet.length, [0.9, 2.2, 2.2], [0.9, 2.2, 2.2]);
+      },
+    };
+    return (w) => Math.min(...parked.map((v) => Math.max(Math.abs(w.x - v.x) - 2.2, Math.abs(w.z - v.z) - 0.9)));
+  });
+  check(car.least > 0.1 && car.gone > 12, `and round a stopped car (${car.least.toFixed(2)} m from it)`);
+  const p = new Pedestrians(makeWorld({ roads: [street], venues: [], boxes: [[X - 5, Z + 10, X + 5, Z + 14]] }), 9);
+  const kept = p.settle([
+    { x: X, z: Z + 10.1 },
+    { x: X, z: Z + 0.5 },
+    { x: X + 9, z: Z + 9 },
+  ]);
+  check(kept.length === 2 && kept[0].z < Z + 9.7 && kept[1].x === X + 9, "a crowd stands neither in a wall nor on a street with cars");
+}
+
+{
   const rng = new Rng(4);
   const f = new FreshPick(60);
   const lines = ["a", "b", "c", "d"];

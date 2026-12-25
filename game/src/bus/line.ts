@@ -135,7 +135,7 @@ interface RoadBody extends Body {
   crash?: { phase: string } | null;
 }
 const lies = (b: RoadBody) => !!b.dead || b.crash?.phase === "stun";
-const standsCar = (b: RoadBody) => (b.wreck ? Math.hypot(b.wreck.vx, b.wreck.vz) < 0.3 : (b.stopT ?? 0) > CAR_STANDS_S && !queues(b, gates));
+const standsCar = (b: RoadBody) => (b.wreck ? Math.hypot(b.wreck.vx, b.wreck.vz) < 0.3 : (b.stopT ?? 0) > CAR_STANDS_S);
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const oncoming = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 2.2;

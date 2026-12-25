@@ -156,6 +156,7 @@ frame([], [0, -1, 0, 0]);
 ok(controls.stick.run, "a click on the stick runs");
 frame();
 same(controls.stick, null, "until the stick is let go");
+controls.sampled++;
 frame([], [0, -1, 0, 0]);
 ok(!controls.stick.run, "and the next step is a walk again");
 frame([], [0, 0, 1, 0]);

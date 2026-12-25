@@ -9,4 +9,5 @@ export interface DoorInfo {
   nz: number;
   kind: BuildingKind;
   venue?: VenueData;
+  porch?: { half: number; out: number };
 }

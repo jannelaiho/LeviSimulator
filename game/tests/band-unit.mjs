@@ -92,7 +92,7 @@ let mouth = 0,
   below = 9,
   keys = -9,
   neck = 0;
-const hits = { snare: 9, ride: 9, floor: 9 };
+const hits = { snare: 9, ride: 9, tomL: 9, tomR: 9, floor: 9 };
 const back = new THREE.Matrix4();
 life.bandPlaying = true;
 watch(life, 20, (t, steps) => {
@@ -201,6 +201,17 @@ for (const [id, name, kind, ...gear] of [
     root.updateMatrixWorld(true);
     return new Solid(THREE, root);
   });
+  if (gear[0] === "drumKit") {
+    const side = new THREE.Vector3();
+    let crossed = 0;
+    for (let turn = 0; turn < Math.PI * 2; turn += 0.1)
+      for (const r of [0.08, 0.12, 0.16])
+        for (const down of [0.02, 0.05, 0.08]) {
+          side.copy(drums.snare).add({ x: Math.cos(turn) * r, y: -down, z: Math.sin(turn) * r });
+          if (things[0].layers(side) > 1) crossed++;
+        }
+    ok(!crossed, `the snare stands clear of the other drums (${crossed} places inside both)`);
+  }
   const crew = new M.InteriorLife();
   crew.batch.liteR2 = 0;
   crew.setLayout(room);

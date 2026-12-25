@@ -20,8 +20,8 @@ export const DRUM_BACK = 0.08;
 export const DRUMS = {
   snare: [-0.2, 0.77, 0.43],
   ride: [0.52, 0.98, 0.45],
-  tomR: [0.2, 0.88, 0.66],
-  tomL: [-0.28, 0.86, 0.68],
+  tomR: [0.2, 0.88, 0.72],
+  tomL: [-0.28, 0.86, 0.74],
   floor: [0.52, 0.68, 0.24],
 } as const;
 export const KEYS_UP = 0.92;

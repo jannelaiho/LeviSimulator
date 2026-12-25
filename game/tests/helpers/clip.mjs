@@ -329,10 +329,24 @@ export class Solid {
     return least;
   }
 
-  wayOut(p, [dx, dy, dz]) {
+  /** How many closed shapes a point lies in at once. */
+  layers(p) {
+    return this.walls(p, WAYS[0]).reduce((n, [, leaves]) => n + leaves, 0);
+  }
+
+  wayOut(p, way) {
+    const walls = this.walls(p, way);
+    let inside = walls.reduce((n, [, leaves]) => n + leaves, 0);
+    if (inside <= 0) return 0;
+    walls.sort((a, b) => a[0] - b[0]);
+    for (const [far, leaves] of walls) if ((inside -= leaves) <= 0) return far;
+    return 0;
+  }
+
+  /** `[metres, 1 out of a shape or -1 into one]` for every wall that way. */
+  walls(p, [dx, dy, dz]) {
     const t = this.corners;
     const walls = [];
-    let inside = 0;
     for (let o = 0; o < t.length; o += 9) {
       const e1x = t[o + 3] - t[o],
         e1y = t[o + 4] - t[o + 1],
@@ -357,13 +371,8 @@ export class Solid {
       if (w < 0 || u + w > 1) continue;
       const far = (e2x * rx + e2y * ry + e2z * rz) / det;
       if (far <= 0) continue;
-      const leaves = det < 0 ? 1 : -1;
-      inside += leaves;
-      walls.push([far, leaves]);
+      walls.push([far, det < 0 ? 1 : -1]);
     }
-    if (inside <= 0) return 0;
-    walls.sort((a, b) => a[0] - b[0]);
-    for (const [far, leaves] of walls) if ((inside -= leaves) <= 0) return far;
-    return 0;
+    return walls;
   }
 }

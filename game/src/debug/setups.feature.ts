@@ -18,6 +18,7 @@ import { currentVehicle } from "../sim/vehicle";
 import { sampleFrom, type RemotePlayer } from "../net/remotes";
 import { frozenSnow } from "./frozenSnow";
 import { yawToWire } from "../net/protocol";
+import { DERBY_HEAT, DERBY_LINEUP } from "../events/rules";
 
 type Result = true | string;
 
@@ -71,13 +72,14 @@ function ahead(ctx: AppContext, dist: number, side = 0): { x: number; z: number;
 }
 
 export default defineFeature("setups", {
-  after: ["net", "phone", "quests", "interiors"],
+  after: ["net", "phone", "quests", "interiors", "events"],
   mount(ctx) {
     if (!ctx.debugOn) return;
     const net = ctx.get("net");
     const phone = ctx.get("phone");
     const quests = ctx.get("quests");
     const interiors = ctx.get("interiors");
+    const events = ctx.get("events");
     const fakes = new Map<number, { x: number; z: number; yaw: number }>();
     let drawRow: AppContext["npcs"]["extras"][number] | null = null;
     let snow: THREE.Group | null = null;
@@ -96,6 +98,14 @@ export default defineFeature("setups", {
     });
 
     const setup = {
+      derby(heat: number, seconds = 0): Result {
+        const { rules } = events;
+        // thrown, because film.mjs drops what a `do` returns
+        if (!rules.active(ctx.state().time, "derby")) throw new Error("the derby is not on: set the time to 11:00");
+        const zero = Date.now() / 1000 - (heat * DERBY_HEAT + DERBY_LINEUP + seconds);
+        rules.clock = () => Date.now() / 1000 - zero;
+        return true;
+      },
       app(id = "home"): Result {
         phone.open(id as never);
         return phone.isOpen || "the phone would not open";

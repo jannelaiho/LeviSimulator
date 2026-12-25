@@ -64,6 +64,8 @@ const handles = {
     },
   },
 };
+const rules = { active: () => null, clock: () => 0 };
+handles.events = { rules };
 const entered = [];
 handles.interiors = {
   requestEnter: (id) => {
@@ -93,6 +95,20 @@ ok(!debug.setup, "nothing is published without debug");
 feature.mount(mk(true));
 const S = debug.setup;
 ok(S && typeof S.gun === "function", "published as setup");
+
+{
+  const thrown = (() => {
+    try {
+      S.derby(1);
+    } catch (e) {
+      return e.message;
+    }
+  })();
+  ok(/derby is not on/.test(thrown ?? ""), "derby: refused while there is none");
+  rules.active = () => ({});
+  S.derby(3, 40);
+  ok(Math.abs(rules.clock() - (3 * 100 + 12 + 40)) < 1, "derby: the shared clock is that second of that heat");
+}
 
 S.gun("rifle");
 ok(state.crime.guns.rifle > 0, "gun: the player owns it");

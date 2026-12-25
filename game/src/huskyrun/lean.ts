@@ -5,7 +5,8 @@ export interface Wide {
   readonly x: number;
   readonly z: number;
   readonly yaw: number;
-  readonly prop: { readonly active: boolean };
+  readonly active: boolean;
+  readonly type: number;
 }
 
 /** Leaves the team clear of a village bus in its lane, and of a car that meets them both. */
@@ -26,6 +27,8 @@ const ON_ROAD_M = 4;
 const LEAN_PER_M = 0.1;
 const SHUFFLE_MPS = 0.25;
 const JUMP_M = 5;
+
+const BUS = 2;
 
 const lead = [0, 0, 0, 0];
 const on = { s: 0, side: 0, away: 0 };
@@ -73,7 +76,7 @@ export function leanWanted(road: Path, stop: number, dist: number, buses: readon
   let near = turns ? TURNING_M : COMES_M,
     side = 0;
   for (const b of buses) {
-    if (!b.prop.active || Math.hypot(b.x - lead[0], b.z - lead[1]) > near) continue;
+    if (!b.active || b.type !== BUS || Math.hypot(b.x - lead[0], b.z - lead[1]) > near) continue;
     project(road, b.x, b.z);
     const far = Math.abs(on.s - s);
     if (on.away > ON_ROAD_M || far >= near) continue;

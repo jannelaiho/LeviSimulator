@@ -1,6 +1,7 @@
 import type { Path } from "../events/path";
 import { TIME_SCALE } from "../sim/timeScale";
 import { clamp } from "../math.ts";
+import type { TeamWay } from "../npc/teamWay";
 
 export const TEAM_SIZE = 6;
 export const RUN_REACH = 170;
@@ -237,6 +238,20 @@ export function holdTraffic(road: Path, stop: number, dist: number, lean: number
 function gate(road: Path, s: number, way: number, out: number[]): void {
   road.at(s, HOLD);
   out.push(HOLD[0] - HOLD[3] * way * LANE_SIDE, HOLD[1] + HOLD[2] * way * LANE_SIDE);
+}
+
+const WAY_STEP_M = 1.5;
+/** Who is in the way sees the team coming this long before, and who stands beside a team that waits keeps this far from its nose. */
+const WARN_S = 3.5;
+const WARN_LEAST_M = 3;
+/** Fills in the strip of road from behind the sled to where the team will soon be, at `speed` metres a second. */
+export function fillWay(road: Path, stop: number, dist: number, speed: number, lean: number, way: TeamWay): void {
+  const back = sledLag(road, stop, dist, lean) + SLED_HALF;
+  const ahead = WARN_LEAST_M + speed * WARN_S;
+  for (let lag = back; lag > -ahead; lag -= WAY_STEP_M) {
+    wayAt(road, stop, dist, lag, HOLD, lean);
+    way.add(HOLD[0], HOLD[1]);
+  }
 }
 
 const TURN_SPAN = 2.5;

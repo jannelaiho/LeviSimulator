@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { Pedestrians } from "./src/npc/pedestrians.ts"; export { Vehicles } from "./src/npc/vehicles.ts"; export { RoadNet } from "./src/npc/roads.ts"; export { Rng } from "./src/npc/rng.ts"; export { FreshPick, ambientLine } from "./src/npc/talk.ts"; export * as THREE from "three";`,
+    contents: `export { Pedestrians } from "./src/npc/pedestrians.ts"; export { Vehicles } from "./src/npc/vehicles.ts"; export { RoadNet } from "./src/npc/roads.ts"; export { TeamWay } from "./src/npc/teamWay.ts"; export { Rng } from "./src/npc/rng.ts"; export { FreshPick, ambientLine } from "./src/npc/talk.ts"; export * as THREE from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -23,7 +23,7 @@ globalThis.matchMedia = () => ({ matches: false });
 Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
 globalThis.screen = { width: 1920, height: 1080 };
 
-const { Pedestrians, Vehicles, RoadNet, Rng, FreshPick, ambientLine, THREE } = await import(
+const { Pedestrians, Vehicles, RoadNet, Rng, TeamWay, FreshPick, ambientLine, THREE } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -89,6 +89,51 @@ const street = {
   ],
 };
 const bar = { id: "v900", name: "Bar", kind: "bar", x: X, z: Z + 30, door: [X, Z + 14] };
+
+{
+  const DT = 0.05;
+  const scene = (put) => {
+    const p = new Pedestrians(makeWorld({ roads: [street], venues: [] }), 3);
+    p.team = new TeamWay();
+    const c = ctx({ budget: 0, px: X + 60, cam: new THREE.Vector3(X + 60, 2, Z) });
+    p.update(c);
+    const ped = p.adopt(X, Z, 0, p.peds[0].look);
+    put(p, ped);
+    let nearest = Infinity,
+      fastest = 0,
+      beside = 0,
+      furthest = -Infinity;
+    const step = (lead) => {
+      p.team.clear();
+      if (lead !== null) for (let x = lead - 14; x <= lead + 20; x += 1.5) p.team.add(x, Z);
+      const was = [ped.x, ped.z];
+      p.update(c);
+      fastest = Math.max(fastest, Math.hypot(ped.x - was[0], ped.z - was[1]) / DT);
+      if (lead !== null && ped.x < lead && ped.x > lead - 14) {
+        beside = ped.z - Z;
+        nearest = Math.min(nearest, Math.abs(beside));
+      }
+      furthest = Math.max(furthest, ped.z - Z);
+    };
+    step(null);
+    fastest = 0;
+    for (let x = X - 30; x < X + 40; x += 8 * DT) step(x);
+    for (let t = 0; t < 12; t += DT) step(null);
+    return { nearest, fastest, beside, furthest };
+  };
+  const mid = scene((p, ped) => p.headFor(ped, 2, X + 30, Z));
+  check(
+    mid.nearest > 1.4 && mid.nearest < 5,
+    `somebody in the middle of the road steps aside for the runaway team (${mid.nearest.toFixed(2)} m from its middle)`,
+  );
+  check(mid.fastest < 2.5, `at a walk or a trot (${mid.fastest.toFixed(1)} m/s)`);
+  const crossing = scene((p, ped) => {
+    ped.z = Z - 3.5;
+    p.headFor(ped, 2, X, Z + 9);
+  });
+  check(crossing.nearest > 1.4 && crossing.beside < 0, `somebody about to cross waits for it (${crossing.nearest.toFixed(2)} m)`);
+  check(crossing.furthest > 5, "and crosses once it has passed");
+}
 
 {
   const world = makeWorld({ roads: [street], venues: [bar], boxes: [[X - 30, Z + 6, X + 30, Z + 8]] });

@@ -54,6 +54,7 @@ import { dist2 } from "../sim/dist";
 import { pushOutline, type Solid } from "../sim/vehicleOutline";
 import { bodyFills, obbContact, type Body as CarBody } from "../sim/carPhysics";
 import { inTree } from "../world/trunks";
+import { TeamWay } from "./teamWay";
 import { groomLine, type GroomLine } from "./groomLine";
 import { artMaterial } from "../art/hooks";
 
@@ -365,6 +366,12 @@ const HERD_BRAKE = 4.5;
 const HERD_LAND_M = 40;
 /** Who waits at a gate never counts as standing for the village bus, which would swing round it. */
 const GATE_STOP_S = 10;
+/** A car's lane this near the middle of the team's way crosses it, or, where it lies aslant to it, this near. */
+const CROSS_M = 1.1;
+const CROSS_ASLANT_M = 2.2;
+const ASLANT_COS = 0.9;
+/** With its nose this near, a car clears the way sooner by driving on. */
+const CROSSING_M = 0.5;
 const WARNED_M = 70;
 const WARNED_V = 6;
 
@@ -569,6 +576,8 @@ export class Vehicles {
   readonly herd: number[] = [];
   /** Where a lane is shut for a while, as x and z: the village buses, which others make room for, drive on. */
   readonly gates: number[] = [];
+  /** Who drives across it waits; a car in its own lane passes beside it. */
+  readonly team = new TeamWay();
   /** x, z pairs: places drivers have been warned about, where they slow down */
   readonly warned: number[] = [];
   private fleet: Fleet | null = null;
@@ -1012,6 +1021,23 @@ export class Vehicles {
     return free;
   }
 
+  /** Metres to where the car's way crosses that of the runaway team. */
+  private teamOnRoute(v: Vehicle, net: RoadNet, half: number, free: number): number {
+    if (this.team.empty || this.team.near(v.x, v.z, HERD_LOOK_M + 10) === Infinity) return free;
+    copyCursor(scout, v.cur);
+    scoutRng.copy(this.turnsOf(v));
+    for (let d = HERD_STEP_M; d - half < free && d <= HERD_LOOK_M; d += HERD_STEP_M) {
+      net.advance(scout, HERD_STEP_M, scoutRng, waysFor(v.type));
+      net.sample(scout, tmp);
+      const lane = this.lane(v, scout.r);
+      const away = this.team.near(tmp[0] - tmp[3] * lane, tmp[1] + tmp[2] * lane, CROSS_ASLANT_M);
+      if (away === Infinity) continue;
+      const { alongX, alongZ } = this.team.out;
+      if (away < CROSS_M || Math.abs(tmp[2] * alongX + tmp[3] * alongZ) < ASLANT_COS) return d - half < CROSSING_M ? free : d - half;
+    }
+    return free;
+  }
+
   private turnsOf(v: Vehicle): Rng {
     return v.slot! >= 0 && this.fleet ? this.fleet.slots[v.slot!].rng : (v.turns ?? this.rng);
   }
@@ -1185,7 +1211,12 @@ export class Vehicles {
     free = freeOnLine(this.others, this.others.length, v.x, v.z, fx, fz, half, 1.8, free);
     free = freeOnLine(this.fixed, this.fixed.length, v.x, v.z, fx, fz, half, 1.8, free);
     const inFront = freeOnLine(this.herd, this.herd.length, v.x, v.z, fx, fz, half, 1.8, 40);
-    const herd = this.herdOnRoute(v, net, half, freeOnLine(this.gates, this.gates.length, v.x, v.z, fx, fz, half, 1.8, inFront));
+    const herd = this.teamOnRoute(
+      v,
+      net,
+      half,
+      this.herdOnRoute(v, net, half, freeOnLine(this.gates, this.gates.length, v.x, v.z, fx, fz, half, 1.8, inFront)),
+    );
     free = Math.min(free, herd);
     free = freeAt(c.px, c.pz, v.x, v.z, fx, fz, half, 1.8, free);
     free = Math.min(free, this.gapAhead(v));
@@ -1205,7 +1236,7 @@ export class Vehicles {
     v.braking = easing || want < v.v - 0.4 || (v.v < 0.3 && want < 0.3);
     v.v += clamp(want - v.v, -acc * dt, acc * dt);
     if (v.v < 0.3 && free < 10) {
-      v.stopT = this.gates.length ? Math.min(v.stopT + dt, GATE_STOP_S) : v.stopT + dt;
+      v.stopT = this.gates.length || !this.team.empty ? Math.min(v.stopT + dt, GATE_STOP_S) : v.stopT + dt;
       if (v.stopT > 6 && v.honkT <= 0 && this.onHonk && d < 60) {
         v.honkT = 12;
         this.onHonk(

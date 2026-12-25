@@ -35,7 +35,7 @@ const stops = f.busStops.flatMap((b) => {
 const line = M.buildLine(f.roads, stops);
 const planner = new M.DetourPlanner(line, [HALF_WIDTH, NOSE, TAIL], () => true);
 const onLine = M.noDetour();
-const coaches = Array.from({ length: COACHES }, () => ({ x: 0, z: 0, fx: 0, fz: 0, yaw: 0, prop: { active: true } }));
+const coaches = Array.from({ length: COACHES }, () => ({ x: 0, z: 0, fx: 0, fz: 0, yaw: 0, active: true, type: 2 }));
 const drive = (clock) =>
   coaches.forEach((c, i) => {
     const p = planner.pose(M.timetable(line, clock + (i * line.cycle) / COACHES).s, onLine);
@@ -144,8 +144,12 @@ ok(loose.idle === 0, `and between its turns is in the middle of the road again w
   run(16, 30);
   ok(lean.now === 0, "a bus on another road does not matter");
   place(560, 1.5, TOWARDS);
-  c.prop.active = false;
+  c.type = 0;
   run(31, 45);
+  ok(lean.now === 0, "nor does a car");
+  c.type = 2;
+  c.active = false;
+  run(46, 60);
   ok(lean.now === 0, "nor does one that is not there");
 }
 

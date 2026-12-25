@@ -27,6 +27,7 @@ import { place } from "../place/index.ts";
 import { dist2 } from "../sim/dist";
 import { collideThin } from "../world/thinSolids";
 import { boxPush } from "./boxPush";
+import type { TeamWay } from "./teamWay";
 import { CELL_M, Surroundings, type CarFoot, type CarSpot } from "./steerClear";
 
 const MAX_PEDS = 260;
@@ -57,6 +58,9 @@ const STAND_ROOM_M = 0.38;
 const CHAT_GAP_M = 3.6;
 /** neighbours in a queue who talk with each other */
 const QUEUE_TALK = 3;
+/** How far from the middle of a runaway team's way walkers step, and how much further out they wait until it has passed. */
+const TEAM_CLEAR_M = 1.7;
+const TEAM_WAIT_M = 0.4;
 /** m/s under which a walker counts as standing */
 const STOOD = 0.1;
 
@@ -148,6 +152,7 @@ export class Pedestrians {
   private peds: Ped[] = [];
   suppress: ((x: number, z: number) => boolean) | null = null;
   cars: PassingCars | null = null;
+  team: TeamWay | null = null;
   private segW: Float32Array;
   private venueCur: (Cursor | null)[];
   private sharesDoor: boolean[];
@@ -647,13 +652,13 @@ export class Pedestrians {
       }
       if (p.leader) continue;
       const sdt = this.stepDt(p, dPl, !!special, dt);
-      if (sdt > 0) this.stepWalker(c, p, dPl, !!special, sdt, hour);
+      if (sdt > 0 && !this.letTeamBy(p, sdt)) this.stepWalker(c, p, dPl, !!special, sdt, hour);
     }
     if (this.pcOn) this.updatePlayerConga(c);
     for (const p of this.peds) {
       if (!p.active || !p.leader || p.fight || p.st) continue;
       const sdt = this.stepDt(p, dist2(p.x - c.px, p.z - c.pz), !!(p.conga || p.guide), dt);
-      if (sdt > 0) this.stepFollower(c, p, p.leader, sdt);
+      if (sdt > 0 && !this.letTeamBy(p, sdt)) this.stepFollower(c, p, p.leader, sdt);
     }
 
     this.keepApart(c);
@@ -690,6 +695,23 @@ export class Pedestrians {
     const want = far > 0 && this.apart(p) ? this.round.aside(p, x, z, fx, fz, wide, p.aside, far) : 0;
     const most = ASIDE_V * dt;
     p.aside += clamp(want - p.aside, -most, most);
+  }
+
+  /** Backs out of the way of a runaway team, facing it, and stands there until it has passed. */
+  private letTeamBy(p: Ped, dt: number): boolean {
+    const { team } = this;
+    if (!team || team.empty || p.fight || p.st || p.indoors) return false;
+    const away = team.near(p.x, p.z, TEAM_CLEAR_M + TEAM_WAIT_M);
+    if (away === Infinity) return false;
+    const { x, z } = team.out;
+    const step = clamp(TEAM_CLEAR_M - away, 0, CATCH_UP * dt);
+    if (step > 0) slideSolidMove(this.world, this.walls, p, x * step, z * step, 0.3, p.y, p, dt);
+    p.y = this.world.heightAt(p.x, p.z);
+    p.moving = step / dt;
+    p.yaw += angDiff(p.yaw, Math.atan2(x, z)) * Math.min(1, dt * 8);
+    const size = p.look?.scale ?? 1;
+    p.phase -= stridePhase(step / size, p.moving / size);
+    return true;
   }
 
   private stepWalker(c: Ctx, p: Ped, dPl: number, special: boolean, dt: number, hour: number): void {

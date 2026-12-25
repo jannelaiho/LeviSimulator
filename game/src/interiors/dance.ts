@@ -1,4 +1,5 @@
 import { smooth01 } from "../math.ts";
+import { HIP_FIST, ON_HIP } from "../npc/arms";
 import { resetPose, type Pose } from "../npc/rig";
 import { HIP_X, LEG } from "../npc/skeleton";
 
@@ -184,7 +185,7 @@ function carryArms(a: Arms, move: number, s: number, seed: number, lefty: boolea
     case POINT: {
       const up = smooth01((onStep(s / 2) - 0.25) / 0.5);
       arm(a, lefty, mix(0.55, 2.55, up), mix(0.5, 0.08, up), mix(-0.3, 0.45, up), 0, 0.35);
-      arm(a, !lefty, -0.3, 1.65, 0.72, 1.15, 0.2);
+      arm(a, !lefty, ON_HIP[0], ON_HIP[1], ON_HIP[2], ON_HIP[3], HIP_FIST);
       break;
     }
     case PUNCH:

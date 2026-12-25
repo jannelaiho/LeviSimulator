@@ -1,3 +1,4 @@
+import { HIP_FIST } from "./arms";
 import type { Pose } from "./rig";
 import { clamp01, smooth } from "../math.ts";
 
@@ -46,6 +47,7 @@ export function skisOnShoulder(p: Pose): void {
   p.elbowL = Math.min(p.elbowL, 0.6);
   p.armOutL = Math.min(p.armOutL, 0.22);
   p.twistL = Math.min(p.twistL, 0.15);
+  if (p.fistL === HIP_FIST) p.fistL = 0;
 }
 
 const BUSY_FIST = 0.1;
@@ -61,7 +63,7 @@ export function boardUnderArm(p: Pose): void {
   p.boardLeft = false;
   p.shR = -0.04;
   p.elbowR = 0.16;
-  p.armOutR = 0.2;
+  p.armOutR = 0.33;
   p.twistR = 0;
   p.fistR = CARRY_FIST;
 }
@@ -72,7 +74,7 @@ export function boardUnderLeftArm(p: Pose): void {
   p.boardLeft = true;
   p.shL = -0.04;
   p.elbowL = 0.16;
-  p.armOutL = 0.2;
+  p.armOutL = 0.33;
   p.twistL = 0;
   p.fistL = CARRY_FIST;
 }
@@ -100,6 +102,8 @@ export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: nu
   p.torsoPitch += 0.42 * bend;
   p.headPitch += 0.12 * bend;
   p.shL += 0.16 * bend;
+  p.armOutL += 0.1 * bend;
+  p.armOutR += 0.1 * bend;
   p.kneeL += 0.18 * bend;
   p.kneeR += 0.18 * bend;
   if (inHand(puttingOn, u)) {

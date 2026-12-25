@@ -1,8 +1,8 @@
 import type { HandPose, Pose, RestPose, SmokePose } from "../rig";
-import { type Arm, type Arms, armsAt, CROSSED, setArms } from "../arms";
+import { type Arm, type Arms, armsAt, CROSSED, HIP_FIST, ON_HIP, setArms } from "../arms";
 import { offSnow, overSnow } from "./ride";
 import { copyPose } from "../copyPose";
-import { castOf, type Cast } from "./cast";
+import { castOf, STANCE, type Cast } from "./cast";
 import type { Look } from "../rigTypes";
 import { spring, type Spring } from "./spring";
 import { clamp, smooth } from "../../math.ts";
@@ -145,7 +145,13 @@ export function moved(states: Motions, src: Pose, look: Look, time: number, spot
   s.wristR = WRIST_REST - lag;
   const c = castOf(look);
   if (!skiing) bear(s, p, c, standing, walking);
-  if (c.stance && s.rest > 0) setArms(p, STANCES[c.stance], s.rest);
+  if (c.stance && s.rest > 0) {
+    setArms(p, STANCES[c.stance], s.rest);
+    if (c.stance === STANCE.hips) {
+      p.fistL = Math.max(p.fistL, HIP_FIST * s.rest);
+      p.fistR = Math.max(p.fistR, HIP_FIST * s.rest);
+    }
+  }
   if (walking > 0) walk(s, p, walking, 1 - armsBusy);
   if (standing > 0) stand(s, p, standing, time, seed);
   if (src.boardCarry && src.boardLeft) {
@@ -187,7 +193,7 @@ function bear(s: State, p: Pose, c: Cast, standing: number, walking: number): vo
   p.torsoPitch += c.slump * 0.16 - c.leanBack * 0.11;
   p.headPitch -= c.slump * 0.1 - c.leanBack * 0.05;
   s.shrug -= c.slump * 0.022;
-  s.armOut += c.wide * 0.15 + Math.max(0, c.belly) * 0.1;
+  s.armOut += c.wide * 0.15 + Math.max(0, c.belly) * 0.1 + Math.max(0, c.slump) * 0.1;
   const folded = clamp((Math.min(p.twistL, p.twistR) - 1) * 3, 0, 1) * Math.max(0, c.belly);
   p.shL += folded * 0.22;
   p.shR += folded * 0.22;
@@ -237,11 +243,10 @@ function resting(p: RestPose & HandPose & SmokePose): number {
 }
 
 const POCKET: Arm = [-0.42, 1.0, 0.24, 0.95];
-const HIP: Arm = [-0.35, 1.65, 0.72, 1.15];
 const STANCES: readonly Arms[] = [
   [null, null],
   [POCKET, POCKET],
-  [HIP, HIP],
+  [ON_HIP, ON_HIP],
   [
     [0.3, 0.75, 0.02, 1.05],
     [0.34, 0.72, 0.02, 1.0],

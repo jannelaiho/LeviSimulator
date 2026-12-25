@@ -1,7 +1,7 @@
 import type { Pose } from "../npc/rig";
 import type { PlayerState } from "../sim";
 import { freeHandBusy } from "../npc/equipment";
-import { RAISE_OUT } from "../npc/skeleton";
+import { raiseOut } from "../npc/skeleton";
 import { CA, type ClimbAct } from "../sim/climb";
 import { CK, feetOn, type ClimbShape } from "../sim/climbShape";
 import { smooth, clamp01 } from "../math.ts";
@@ -153,7 +153,8 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
       t.shR = 2.35 - 0.35 * c;
       t.elbowL = 0.55 - 0.3 * c;
       t.elbowR = 0.55 + 0.3 * c;
-      t.armOutL = t.armOutR = 0.15 + RAISE_OUT;
+      t.armOutL = 0.15 + raiseOut(t.shL);
+      t.armOutR = 0.15 + raiseOut(t.shR);
       t.hipL = 0.6 - 0.45 * c;
       t.hipR = 0.6 + 0.45 * c;
       t.kneeL = 0.8 - 0.6 * c;

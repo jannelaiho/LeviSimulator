@@ -4,6 +4,7 @@ import { WEAPONS, isGun, type WeaponId } from "../combat/weapons";
 import type { Body, NpcSystem } from "../npc";
 import { boardUnderLeftArm } from "../npc/equipment";
 import type { Pose } from "../npc/rig";
+import { raiseOut } from "../npc/skeleton";
 import { audio } from "../audio";
 import type { Command, SimState, ToastKind } from "../sim";
 import { ladderClimbing } from "../sim/climb";
@@ -423,7 +424,7 @@ export function tossPose(p: Pose, big: boolean, wind: number, rel: number): void
     if (big) {
       p.shL = p.shR = 2.75 + 0.35 * c;
       p.elbowL = p.elbowR = 0.7 + 0.8 * c;
-      p.armOutL = p.armOutR = 0.22;
+      p.armOutL = p.armOutR = raiseOut(p.shL) - 0.02;
       p.twistL = p.twistR = 0;
       p.torsoPitch = -0.12 - 0.24 * c;
       p.torsoYaw = 0;

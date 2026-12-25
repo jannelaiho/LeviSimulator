@@ -1,4 +1,5 @@
 import { boardUnderLeftArm, CARRY_FIST } from "../npc/equipment";
+import { handOnHip } from "../npc/arms";
 import type { Pose } from "../npc/rig";
 import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT, POSE_FIRST, poseOf, withPose } from "../net/protocol";
 import { CUT_TOP, GRIP_UP, SAW_EMOTE, SAW_FAR_EMOTE, sawPose, sawSlide } from "../fallentree/pose";
@@ -141,10 +142,10 @@ export function peePose(p: Pose, at: number): number {
   p.torsoRoll = 0;
   p.torsoYaw = 0;
   p.pelvisYaw = 0;
-  p.shL = p.shR = 0.18 * k;
-  p.armOutL = p.armOutR = 0.04;
-  p.elbowL = p.elbowR = 0.15 + 0.6 * k;
-  p.twistL = p.twistR = 0.9 * k;
+  p.shL = p.shR = 0.42 * k;
+  p.armOutL = p.armOutR = 0.04 - 0.08 * k;
+  p.elbowL = p.elbowR = 0.15 + 0.67 * k;
+  p.twistL = p.twistR = 0.84 * k;
   p.cup = false;
   p.headPitch = at < 2.2 ? 0.3 * k : -0.25;
   p.headYaw = at < 2.2 ? 0 : 0.2 * Math.sin(at * 0.7);
@@ -206,7 +207,7 @@ function wavePose(p: Pose, at: number): number {
   p.shR = 2.55;
   p.armOutR = 0.45 + 0.18 * Math.sin(at * 9);
   p.elbowR = 0.55 + 0.4 * Math.sin(at * 9 + 0.6);
-  p.twistR = 0.2;
+  p.twistR = -0.4;
   p.headYaw = 0;
   p.headPitch = -0.08;
   p.torsoRoll = -0.06;
@@ -225,10 +226,7 @@ function pointPose(p: Pose, at: number, aimPitch: number): number {
   p.torsoPitch = 0.06;
   p.headPitch = clamp(aimPitch * 0.4, -0.3, 0.4);
   p.headYaw = 0;
-  p.shL = -0.3;
-  p.armOutL = 0.6;
-  p.elbowL = 1.7;
-  p.twistL = 1.3;
+  handOnHip(p, true);
   p.expr = 1;
   boardUnderLeftArm(p);
   return 14;
@@ -267,8 +265,9 @@ function cheerPose(p: Pose, at: number): number {
   if (at < 1.5) {
     const pump = Math.max(0, Math.sin(at * Math.PI * 4));
     p.shR = 1.7 + pump * 1.0;
-    p.elbowR = 2.0 - pump * 1.6;
-    p.armOutR = 0.25;
+    p.elbowR = 1.9 - pump * 1.5;
+    p.armOutR = 0.1;
+    p.twistR = -0.1;
     p.shL = 0.4;
     p.elbowL = 1.6;
     p.crouch = 0.04 + (1 - pump) * 0.06;
@@ -286,16 +285,16 @@ function cheerPose(p: Pose, at: number): number {
 
 function facepalmPose(p: Pose, at: number): number {
   const k = smooth(clamp(at * 3, 0, 1));
-  p.shR = 1.45 * k;
-  p.elbowR = 0.2 + 2.15 * k;
-  p.armOutR = 0.12;
-  p.twistR = 0.35 * k;
+  p.shR = 1.3 * k;
+  p.elbowR = 0.2 + 1.54 * k;
+  p.armOutR = 0.12 - 0.27 * k;
+  p.twistR = 0.52 * k;
   p.headPitch = 0.35 * k;
   p.headYaw = Math.sin(at * 5) * 0.18 * k;
   p.torsoPitch = 0.18 * k;
-  p.shL = 0.02;
-  p.armOutL = 0.06;
-  p.elbowL = 0.1;
+  p.shL = 0.11;
+  p.armOutL = 0.13;
+  p.elbowL = 0.2;
   p.crouch = 0.03;
   boardUnderLeftArm(p);
   return 12;
@@ -327,16 +326,14 @@ function toastPose(p: Pose, at: number, cup: boolean): number {
     p.headPitch = -0.2 * k;
     p.expr = at > 0.3 && at < 1.2 ? 1 : 2;
   } else {
-    p.shR = 1.3;
-    p.elbowR = 2.3;
-    p.armOutR = 0.1;
+    p.shR = 1.46;
+    p.elbowR = 2.11;
+    p.armOutR = 0.5;
+    p.twistR = 0.15;
     p.headPitch = -0.45;
     p.expr = 0;
   }
-  p.shL = -0.3;
-  p.armOutL = 0.6;
-  p.elbowL = 1.7;
-  p.twistL = 1.3;
+  handOnHip(p, true);
   boardUnderLeftArm(p);
   return 14;
 }
@@ -347,7 +344,7 @@ function sixSevenPose(p: Pose, at: number): number {
   p.shL = 1.0 + 0.32 * w;
   p.shR = 1.0 - 0.32 * w;
   p.elbowL = p.elbowR = 1.15;
-  p.armOutL = p.armOutR = 0.3;
+  p.armOutL = p.armOutR = 0.36;
   p.twistL = p.twistR = 1.35 * k;
   p.torsoPitch = 0.04;
   p.torsoRoll = 0.04 * w;

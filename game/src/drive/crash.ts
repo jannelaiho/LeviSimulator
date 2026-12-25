@@ -4,8 +4,9 @@ import type { NpcSystem } from "../npc";
 import type { SimState } from "../sim";
 import type { VehicleState } from "../sim/driveTypes";
 import { crashEvents, npcCarCrash, type CrashEvent } from "../sim/carCrash";
-import { bodyOf, currentVehicle, driveOf, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
-import { MASS, NPC_LEN, NPC_MASS, NPC_WID, obbContact, resolve, type Body } from "../sim/carPhysics";
+import { bodyOf, currentVehicle, driveOf, registerImpact, setBody, VEHICLE_SPECS } from "../sim/vehicle";
+import { bodyFills, bodyStands, MASS, NPC_MASS, obbContact, resolve, type Body } from "../sim/carPhysics";
+import { remoteOutline } from "../net/remotes";
 
 const TA: Body = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
 const TB: Body = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
@@ -546,15 +547,13 @@ export class CrashFx {
       const cfx = -Math.sin(c.yaw),
         cfz = -Math.cos(c.yaw);
       const B = TB;
-      B.x = c.x;
-      B.z = c.z;
       B.yaw = c.yaw;
       B.vx = w0 ? w0.vx : cfx * (Number.isFinite(c.v) ? c.v : 0);
       B.vz = w0 ? w0.vz : cfz * (Number.isFinite(c.v) ? c.v : 0);
       B.w = w0 ? w0.spin : 0;
       B.m = solid ? Infinity : (NPC_MASS[c.type] ?? 1500);
-      B.len = NPC_LEN[c.type] ?? c.r * 2.6;
-      B.wid = NPC_WID[c.type] ?? c.r * 1.15;
+      const foot = this.d.npcs.traffic.footprint(c);
+      bodyFills(B, c.x, c.z, foot);
       const ct = obbContact(A, B);
       if (!ct) continue;
       const ax = A.vx,
@@ -563,16 +562,8 @@ export class CrashFx {
         bvz = B.vz,
         bw = B.w;
       const imp = resolve(A, B, ct, 0.2, 0.35);
-      v.x = A.x;
-      v.z = A.z;
-      v.vx = A.vx;
-      v.vz = A.vz;
-      v.spinV = A.w;
-      v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
-      if (!solid) {
-        c.x = B.x;
-        c.z = B.z;
-      }
+      setBody(v, A);
+      if (!solid) bodyStands(B, foot, c);
       const bnx = ct.nx,
         bnz = ct.nz,
         cx = ct.cx,
@@ -722,29 +713,20 @@ export class CrashFx {
     for (const [id, rp] of net.remotes.map) {
       const car = rp.car;
       if (rp.muted || !rp.visible || !car) continue;
-      const qs = VEHICLE_SPECS[car.kind] ?? VEHICLE_SPECS.car;
       if (Math.abs(car.x - v.x) > 14 || Math.abs(car.z - v.z) > 14) continue;
       const B = TB;
-      B.x = car.x;
-      B.z = car.z;
       B.yaw = car.yaw;
       B.vx = -Math.sin(car.yaw) * car.speed;
       B.vz = -Math.cos(car.yaw) * car.speed;
       B.w = 0;
       B.m = MASS[car.kind] ?? 1400;
-      B.len = qs.len;
-      B.wid = qs.wid;
+      bodyFills(B, car.x, car.z, remoteOutline(car.kind, rp.cur?.vcol ?? 0));
       const ct = obbContact(A, B);
       if (!ct) continue;
       const ax = A.vx,
         az = A.vz;
       const imp = resolve(A, B, ct, 0.2, 0.35);
-      v.x = A.x;
-      v.z = A.z;
-      v.vx = A.vx;
-      v.vz = A.vz;
-      v.spinV = A.w;
-      v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
+      setBody(v, A);
       const bnx = ct.nx,
         bnz = ct.nz;
       const dv = Math.hypot(A.vx - ax, A.vz - az);

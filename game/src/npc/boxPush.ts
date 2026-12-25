@@ -3,7 +3,7 @@ export function boxPush(
   x: number,
   z: number,
   yaw: number,
-  f: [number, number, number],
+  f: readonly [number, number, number],
   r: number,
   v = 0,
   reach = 9,

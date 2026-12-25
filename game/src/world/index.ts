@@ -672,6 +672,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     normalAt: (x, z, out) => worldNormalAt(hf, lifts, jumps, shapes, heaps, x, z, out),
     pisteAt: (x, z) => queries.pisteAt(x, z),
     isOnRoad: (x, z) => queries.isOnRoad(x, z),
+    collideBuildings: (pos, radius, feetY) => queries.collideBuildings(pos, radius, feetY),
     isOnPath: (x, z) => queries.isOnPath(x, z),
     collide: (pos, radius, feetY, minPost, thrown) => worldCollide(queries, extras, pos, radius, feetY, minPost, thrown),
     snowBankAt: (x, z) => {

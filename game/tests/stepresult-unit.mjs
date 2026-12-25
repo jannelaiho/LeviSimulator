@@ -27,9 +27,11 @@ const imports = [...players.matchAll(/(?: from |import\()"(\.[^"]+)"/g)];
 assert.ok(imports.length > 5, "the imports are found");
 for (const [, from] of imports) assert.ok(existsSync(new URL(from, new URL("./e2e/copy/", import.meta.url))), from);
 const reports = [];
-// from here on the runner takes every uncaught error, a failed check of this test included, as a report
+// from here on the runner takes every uncaught error, a failed check of this test included, and may keep it to itself
 process.exitCode = 1;
-process.on("exit", (code) => code && console.log("FAIL the test did not reach its end; reports left:", reports));
+const uncaught = [];
+process.on("uncaughtExceptionMonitor", (e) => uncaught.push(e));
+process.on("exit", (code) => code && console.log("FAIL the test did not reach its end; uncaught:", uncaught, "reports left:", reports));
 const runStep = stepRunner((name, text) => reports.push([name, text]), pictures);
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 await runStep("good", async () => 7);
@@ -76,6 +78,7 @@ const [name, text] = reports.pop();
 assert.equal(name, "timer", "a late error goes to the step that caused it");
 assert.match(text, /^ERROR in the background: Error: too late[\s\S]*\n"done early"$/);
 assert.deepEqual(reports, []);
+uncaught.length = 0;
 
 await runStep(
   "paused",
@@ -178,15 +181,30 @@ writeFileSync(inHelpers("step.mjs"), 'export { n } from "./outer.mjs";\n');
 writeFileSync(inHelpers("node_modules/package.mjs"), "export const n = 1;\n");
 const helpers = helperWatch();
 const load = (file, query = "") => import(pathToFileURL(inHelpers(file)).href + query);
-await load("step.mjs", "?at=1");
+const step = async (at) => {
+  helpers.reload();
+  return (await load("step.mjs", `?at=${at}`)).n;
+};
+assert.equal(await step(1), 1);
+writeFileSync(inHelpers("old.cjs"), "exports.n = 1;\n");
+writeFileSync(inHelpers("common.mjs"), 'import old from "./old.cjs";\nexport const n = old.n;\n');
+const shared = new URL("./e2e/helpers/part.mjs", import.meta.url).href;
+writeFileSync(inHelpers("borrow.mjs"), `export * as part from "${shared}";\n`);
+assert.equal((await load("borrow.mjs", "?at=1")).part, await import(shared), "a step gets the run's own copy of a shared helper");
+assert.equal((await load("common.mjs", "?at=1")).n, 1);
 await load("node_modules/package.mjs");
+writeFileSync(inHelpers("kept.mjs"), "export const n = 1;\n");
+await load("kept.mjs");
 assert.equal(helpers.line(), null);
-for (const file of ["inner.mjs", "step.mjs", "node_modules/package.mjs"]) writeFileSync(inHelpers(file), "export const n = 2;\n");
-writeFileSync(inHelpers("step.mjs"), 'export { n } from "./inner.mjs";\n');
-assert.equal((await load("step.mjs", "?at=2")).n, 1, "a step run again gets the helper as it was first loaded");
-assert.match(helpers.line(), /since this run loaded it: \S*inner\.mjs\. The run keeps/);
-writeFileSync(inHelpers("inner.mjs"), "export const n = 1;\n");
-assert.equal(helpers.line(), null, "a helper put back as it was is no trouble");
+writeFileSync(inHelpers("inner.mjs"), "export const n = 2;\n");
+assert.equal(await step(2), 2, "a step run again gets a helper changed below the one it imports");
+writeFileSync(inHelpers("old.cjs"), "exports.n = 2;\n");
+helpers.reload();
+assert.equal((await load("common.mjs", "?at=2")).n, 2, "a CommonJS helper is loaded again too");
+for (const file of ["kept.mjs", "node_modules/package.mjs"]) writeFileSync(inHelpers(file), "export const n = 2;\n");
+assert.match(helpers.line(), /since this run loaded it: \S*kept\.mjs\. The run keeps/);
+writeFileSync(inHelpers("kept.mjs"), "export const n = 1;\n");
+assert.equal(helpers.line(), null, "a module put back as it was is no trouble");
 
 const clockDir = mkdtempSync(path.join(tmpdir(), "levi-clock-"));
 process.on("exit", () => {

@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import path from "node:path";
 
 const repoOf = (url) => /([^/:]+\/[^/]+?)(?:\.git)?\/?$/.exec(url)?.[1].toLowerCase();
 
@@ -17,4 +18,18 @@ export function leftMainAt(dir, ref, canonical) {
   const own = mains.filter(({ repo }) => canonical && repo === canonical.toLowerCase());
   // with several commits after the first, git answers for their union, which is the newest of the points
   return git("merge-base", ref, ...(own.length ? own : mains).map(({ name }) => name));
+}
+
+/** "owner/name" of the canonical repository as tools/role.sh gives it, or null when GitHub did not say. */
+export function canonicalRepo(game) {
+  try {
+    return execFileSync("sh", [path.resolve(game, "../tools/role.sh"), "--print-repo"], {
+      cwd: game,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    console.log("GitHub did not say which repository is the canonical one, so the main of every remote counts");
+    return null;
+  }
 }

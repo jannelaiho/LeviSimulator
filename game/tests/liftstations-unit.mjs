@@ -330,7 +330,15 @@ ok(stop(10, { from: 0, shared: false }).after === 0, "offline the chairs catch u
   M.liftTowers.length = 0;
   const mine = freshLifts();
   const ground = (x, z) => hf.heightAt(x, z);
-  const extras = new M.PisteExtras(ground, f, new M.GlowMap(meta.size / 2, 8), [], (x, z, r) => mine.nearDeck(x, z, r));
+  const extras = new M.PisteExtras(
+    ground,
+    f,
+    new M.GlowMap(meta.size / 2, 8),
+    [],
+    (x, z, r) => mine.nearDeck(x, z, r),
+    () => false,
+    () => false,
+  );
   const huts = [];
   mine.placeHuts(
     f.lifts,

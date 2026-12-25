@@ -44,7 +44,6 @@ function ride(type, starts, { delay = 100, keys = {}, secs = 40, deaf = [], mute
     const now = 1e6 + n * DT * 1000;
     keys[n]?.(games);
     for (const me of games) {
-      const p = me.s.player;
       if (n % Math.round(SEND_MS / (DT * 1000)) === me.id && !quiet(me.id - 1, n * DT)) {
         const wire = g.validState(g.Net.prototype.localWire.call({ serverFx: g.SERVER_FX, liftTypes }, me.s));
         if (deaf.includes(me.id - 1)) wire[7] &= ~g.F.hurriesLift;

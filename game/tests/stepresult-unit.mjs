@@ -78,6 +78,7 @@ const [name, text] = reports.pop();
 assert.equal(name, "timer", "a late error goes to the step that caused it");
 assert.match(text, /^ERROR in the background: Error: too late[\s\S]*\n"done early"$/);
 assert.deepEqual(reports, []);
+uncaught.length = 0;
 
 await runStep(
   "paused",

@@ -18,7 +18,6 @@ import {
   skipIntro,
   watchErrors,
   checkNoErrors,
-  teleport,
   enterRoom,
   until,
   sleep,

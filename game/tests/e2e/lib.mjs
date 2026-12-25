@@ -517,7 +517,12 @@ export async function teleport(page, { x, z, yaw }, { within = 1, timeout = 5000
 
 /** Teleports to the door of any room (a venue, a cabin, the meeting room) and goes in. Throws, saying why, when the player did not get in. */
 export async function enterRoom(page, id) {
-  const result = await page.evaluate((id) => window.__levi.setup.interior(id), id);
+  let result;
+  // the game gives up on a door after 450 ms, which one slow software-WebGL frame can use up, so a shut door gets a second try
+  for (let i = 0; i < 2; i++) {
+    result = await page.evaluate((id) => window.__levi.setup.interior(id), id);
+    if (result === true || !/door would not open/.test(result)) break;
+  }
   if (result !== true) throw new Error(`enterRoom ${id}: ${result}`);
   await sleep(600);
 }

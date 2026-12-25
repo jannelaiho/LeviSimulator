@@ -270,6 +270,9 @@ export default defineFeature("setups", {
         const inside = ctx.state().interior?.id;
         if (inside && inside !== venueId) return `already inside ${inside}; leave first`;
         if (!inside) {
+          const mode = ctx.state().player.mode;
+          if (mode === "ski") ctx.push({ type: "toggleSkis" });
+          else if (mode && mode !== "walk") return `cannot go in while ${mode}`;
           ctx.push({ type: "teleport", x: door.x, z: door.z });
           if (!(await until(() => Math.hypot(ctx.state().player.x - door.x, ctx.state().player.z - door.z) < 3, 10000))) return "never reached the door";
           interiors.requestEnter(venueId);

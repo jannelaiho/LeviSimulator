@@ -8,6 +8,7 @@ const g = await bundleWorld(`
 export { default as friendBodies } from "./src/friendBodies/friendBodies.feature.ts";
 export { friendCars, BODY_GAP_M, ROOM_GAP_M, LET_THROUGH_S } from "./src/friendBodies/rules.ts";
 export { RemotePlayers, sampleFrom } from "./src/net/remotes.ts";
+export { setShadowReach } from "./src/render/outOfSight.ts";
 export { Avatar } from "./src/player/avatar.ts";
 export { SharedLift } from "./src/friendBodies/sharedLift.ts";
 export { installBody } from "./src/npc/body/mesh.ts";
@@ -161,7 +162,7 @@ for (const [what, cur] of [
     m.at.x = m.friend.held.x;
     m.go(0, -1, DT / 2);
   }
-  ok(m.at.z > Z + 0.5, "walking along beside a friend for four seconds does not open a way through them");
+  ok(m.at.z > Z + 0.62, "walking along beside a friend for four seconds does not open a way through them");
 }
 for (const [what, me] of [
   ["on a bench", { bench: { key: "b" } }],
@@ -325,7 +326,7 @@ for (const [what, state, half] of [
   ok(free > wall - gap + 0.1, `a stalled ${what} is guessed on for a moment, here to ${(free - wall).toFixed(1)} m past a wall`);
   const stopped = drive({ collide });
   ok(stopped <= wall - gap + 0.3 && stopped > wall - 3.2, `and is drawn no further than the wall (${(wall - stopped).toFixed(1)} m before it)`);
-  const scrape = drive({ collide: (p, r) => r > half - 0.1 });
+  const scrape = drive({ collide: (p, r) => p.x > wall - 2.8 && r > gap + 0.1 });
   ok(Math.abs(scrape - free) < 0.01, "one that passes close by a wall is not held back");
 }
 
@@ -372,10 +373,14 @@ for (const [what, state, half] of [
   );
   let drawn = 0;
   const { add } = remotes.batch;
-  remotes.batch.add = (...a) => (drawn++, add.apply(remotes.batch, a));
-  camera.position.set(-3, 5.6, 0);
-  camera.lookAt(5, 5.6, -0.5);
+  remotes.batch.add = (...a) => {
+    drawn++;
+    add.apply(remotes.batch, a);
+  };
+  camera.position.set(0, 5.6, 0);
+  camera.lookAt(5, 5.6, -4);
   camera.updateMatrixWorld(true);
+  g.setShadowReach(0);
   screen.keep(behind, 0.2);
   ok(drawn > 0, "and is drawn when I look at them, though their own place on the line is out of view");
   const off = [{ id: 2, mode: "walk", x: 0, y: 0, z: 5, flags: g.F.grounded }];

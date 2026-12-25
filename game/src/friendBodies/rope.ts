@@ -5,10 +5,14 @@ const BESIDE_ROPE_M = 2;
 /** a chair may be drawn a little past either end of the line */
 const PAST_END_M = 12;
 
-/** How high riders sit at a place on the nearest of these lifts, or null when none runs there. */
+/**
+ * How high riders sit at a place on the nearest of these lifts, or null when none runs there.
+ * Past an end they hang as high as over the station's deck, or they would jump at its edge.
+ */
 export function seatOnLine(paths: readonly LiftPath[], x: number, z: number, heightAt: (x: number, z: number) => number): number | null {
   let nearest = Infinity;
   let rope = 0;
+  let endGround = -Infinity;
   for (const { points } of paths) {
     const last = points.length - 2;
     for (let i = 0; i <= last; i++) {
@@ -23,7 +27,8 @@ export function seatOnLine(paths: readonly LiftPath[], x: number, z: number, hei
       if (off >= nearest || off > (isEnd ? PAST_END_M : BESIDE_ROPE_M)) continue;
       nearest = off;
       rope = a.y + (b.y - a.y) * on;
+      endGround = isEnd ? heightAt(a.x + dx * on, a.z + dz * on) : -Infinity;
     }
   }
-  return nearest === Infinity ? null : seatUnderRope(rope, heightAt(x, z));
+  return nearest === Infinity ? null : seatUnderRope(rope, Math.max(endGround, heightAt(x, z)));
 }

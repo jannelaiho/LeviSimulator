@@ -682,8 +682,8 @@ export async function stand(page) {
   await simWait(page, 1);
 }
 
-// not "€15 + tips" (a bar shift) or "2 × €20" (selling pelts), which bring money in
-const PRICE = /^€[\d.,]+( · .*)?$/;
+// not "€15 + tips" (a bar shift) or "2 × €20" (selling pelts), which bring money in, or "€0" (a full coffee card)
+const PRICE = /^€(?!0( |$))[\d.,]+( · .*)?$/;
 
 /** Buys something from the open wheel, looking in its groups too. Throws when it has a price and no money was paid. */
 export async function buy(page, id) {

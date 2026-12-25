@@ -43,7 +43,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
 - `net.client.start()` without a room name joins the default room, not the run's: pass `new URLSearchParams(location.search).get("room")`.
 - A `debug` page earns no achievements unless its address also has `&achvtest` (`--query "&achvtest"`).
 - Give `page.waitForFunction` a function, not a string: the page's content security policy refuses a string (`EvalError: unsafe-eval`).
-- `page.setViewportSize` fails; send `Emulation.setDeviceMetricsOverride` over CDP instead.
+- `page.setViewportSize` changes the screen size in Chromium and WebKit. In Chromium a tap puts a phone page in full screen, where the call throws and screenshots keep the old size: run `await page.evaluate(() => document.exitFullscreen())` first.
 
 A step file:
 

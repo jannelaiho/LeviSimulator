@@ -2,7 +2,7 @@ import { aboardBus, joinKindOf, JK } from "../bus/wire";
 import { type AppContext, defineFeature, type TickInfo } from "../features/context";
 import { isHeliPassenger } from "../heli/seats";
 import { bathingOnWire, F, xcFromWire } from "../net/protocol";
-import type { RemotePlayer } from "../net/remotes";
+import { remoteOutline, type RemotePlayer } from "../net/remotes";
 import type { SimState, Vec3 } from "../sim";
 import { aboveVehicle, climbBusy } from "../sim/climb";
 import { isSurfaceLift } from "../sim/physics";
@@ -85,7 +85,7 @@ export default defineFeature("friendBodies", {
           if (Math.abs(car.x - p.x) > CAR_NEAR_M || Math.abs(car.z - p.z) > CAR_NEAR_M || aboveVehicle(s, car.y - (car.seatUp ?? 0), car.kind)) continue;
           AT.x = p.x;
           AT.z = p.z;
-          const inside = pushOffVehicle(car, AT, VEHICLE_PAD_M);
+          const inside = pushOffVehicle(car, AT, VEHICLE_PAD_M, remoteOutline(car.kind, c.vcol ?? 0));
           if (through.lets(r.id)) {
             if (!inside) through.clear(r.id);
           } else if (inside) {

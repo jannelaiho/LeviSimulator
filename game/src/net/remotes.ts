@@ -62,6 +62,7 @@ import { CAR_STAYS_S, carAt } from "../drive/carSeat";
 import { ClimbIn, onRight } from "../player/climbIn";
 import { CAR_LIFT, copySeated, leanWith, newSeated, seatAt, type Seated, seatUpOf } from "../player/vehicleSeat";
 import type { VehicleKind } from "../sim/driveTypes";
+import { type Outline, outlineOf } from "../sim/vehicleOutline";
 import type { FlightAt } from "../npc/body/steps";
 import { SinkSmoother, skiSinkAt, snowSinkAt, wadeAt } from "../fx/snowDepth";
 import { benchPose, cabinRidePose } from "../player/sit";
@@ -124,7 +125,15 @@ const onOwnFeet = (mode: string): boolean => mode === "walk" || mode === "ski" |
 const GUESS_STEP_M = 0.4;
 const CLIMB_RATE = 40;
 const CLEAR = new THREE.Vector3();
-const carHex = (color: number): string => `#${(color & 0xffffff).toString(16).padStart(6, "0")}`;
+export const carHex = (color: number): string => `#${(color & 0xffffff).toString(16).padStart(6, "0")}`;
+
+const outlines = new Map<number, Outline>();
+export function remoteOutline(kind: VehicleKind, color: number): Outline {
+  if (kind !== "car") return outlineOf(kind, "");
+  let o = outlines.get(color);
+  if (!o) outlines.set(color, (o = outlineOf(kind, carHex(color))));
+  return o;
+}
 
 export const remoteCarLook: {
   fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null;

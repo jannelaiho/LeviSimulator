@@ -118,6 +118,7 @@ export interface World {
   liftDeckAt?(x: number, z: number): number;
   pisteAt(x: number, z: number): PisteData | null;
   isOnRoad(x: number, z: number): boolean;
+  collideBuildings(pos: THREE.Vector3, radius: number, feetY?: number): boolean;
   isOnPath?(x: number, z: number): boolean;
   keepClear?: { hit(x: number, z: number, r: number): boolean };
   /** `thrown`: `feetY` is the height of a flying thing, which has no step to climb. */

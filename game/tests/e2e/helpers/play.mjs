@@ -1056,6 +1056,7 @@ const openPanel = (page) =>
 async function closePanels(page) {
   await closeWheel(page);
   await page.evaluate(() => {
+    document.querySelector(".net-chat-in.show input")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     const { phone, events } = window.__levi;
     phone.feed.closeSheet(false);
     phone.close();
@@ -1089,6 +1090,7 @@ export async function clear(page) {
   await attempt(async () => {
     await ready(page);
     await page.evaluate(() => {
+      window.__thumbs?.done("cleared");
       window.__play.walk.on = false;
       window.__play.ski.end();
     });
@@ -1108,12 +1110,23 @@ export async function clear(page) {
   return left;
 }
 
+const CLEAR_MS = 90_000;
+
+// a page that stops answering would otherwise hold the run for ever
+const inTime = (work) => {
+  let timer;
+  const late = new Promise((_, no) => {
+    timer = setTimeout(no, CLEAR_MS, new Error("the page did not answer in time"));
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+};
+
 /** `clear` on every open page of a run: one line that names what stayed, by player, or null. */
 export async function clearAll(players) {
   const left = await Promise.all(
     players.map(async (page, i) => {
       if (page.isClosed()) return [];
-      const stayed = await clear(page).catch((e) => [e.message.split("\n")[0]]);
+      const stayed = await inTime(clear(page)).catch((e) => [e.message.split("\n")[0]]);
       return stayed.map((text) => `${String.fromCharCode(65 + i)}: ${text}`);
     }),
   );

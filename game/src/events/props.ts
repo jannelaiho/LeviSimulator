@@ -6,6 +6,7 @@ import { RED_NOSED_COATS } from "../npc/beast/coats";
 import { deerPose } from "../npc/beast/deer";
 import { DeerTracks } from "../npc/deerTracks";
 import { newBeastPose } from "../npc/beast/pose";
+import { bendyPoles, type InstancePart } from "../world/bendyPoles";
 import { setThinSolids } from "../world/thinSolids";
 import { artMaterial } from "../art/hooks";
 import { bannerGeo, bannerTexture, type BannerUse } from "./banner";
@@ -92,6 +93,8 @@ export class InstBatch {
 
 const lambert = () => artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true }));
 const snowMat = () => new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#2a3550") });
+
+const FLAG_ON_M = 1;
 
 const UP = new THREE.Vector3(0, 1, 0);
 function fullTaper(a: [number, number, number], b: [number, number, number], ra: number, rb: number, seg = 6): THREE.BufferGeometry {
@@ -384,6 +387,15 @@ export class EventProps {
     for (const b of this.all) b.begin();
     this.deer.begin();
   }
+  /** The flag between or on the poles of a gate: there is one for every two poles. */
+  private readonly flagOf = (pole: number): InstancePart | null => {
+    const index = pole >> 1;
+    if (index >= this.flags.mesh.count) return null;
+    const p = this.poles.mesh.instanceMatrix.array,
+      f = this.flags.mesh.instanceMatrix.array;
+    const far = Math.hypot(p[pole * 16 + 12] - f[index * 16 + 12], p[pole * 16 + 14] - f[index * 16 + 14]);
+    return far < FLAG_ON_M ? { mesh: this.flags.mesh, index, range: null } : null;
+  };
   setGate(g: InstBatch["gate"]): void {
     this.gate = g;
     for (const b of this.all) b.gate = g;
@@ -391,6 +403,7 @@ export class EventProps {
   end(): void {
     for (const b of this.all) b.end();
     this.deer.end();
+    bendyPoles.follow(this.poles.mesh, this.flagOf);
   }
   tint(b: InstBatch, c: THREE.Color): void {
     const idx = b.n - 1;

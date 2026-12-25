@@ -199,10 +199,16 @@ const seg = (x, z, a, b) => {
 };
 const nearOther = (x, z, self) =>
   f.buildings.some((b) => b.id !== self && (pip(x, z, b.points) || b.points.some((p, i) => seg(x, z, p, b.points[(i + 1) % b.points.length]) < 0.5)));
-const fails = { door: [], road: [], prop: [], other: [], steep: [] };
+const wingsOf = (a) => {
+  const p = f.buildings.find((b) => b.id === a.building).points;
+  const before = ([x, z]) => Math.abs((x - a.ox) * a.nx + (z - a.oz) * a.nz) > 0.5;
+  return p.map((c, i) => [c, p[(i + 1) % p.length]]).filter(([c, d]) => before(c) && before(d));
+};
+const fails = { door: [], road: [], prop: [], other: [], steep: [], wing: [] };
 for (const a of plan.list) {
   const pts = footprintPts(a);
   const gs = pts.map(([x, z]) => world.heightAt(x, z));
+  if (a.kind === "stairs" && pts.some(([x, z]) => wingsOf(a).some(([c, d]) => seg(x, z, c, d) < 1.4))) fails.wing.push(a.building);
   if (pts.some(([x, z]) => keepClear.hit(x, z, 0.3))) fails.door.push(a.building);
   if (pts.some(([x, z]) => q.isOnRoad(x, z) || roads.deck.at(x, z) > 0.02)) fails.road.push(a.building);
   if (pts.some(([x, z]) => q.obstacleNear(x, z, 0.3) || props.occ.hit(x, z, 0.3))) {
@@ -222,6 +228,7 @@ ok(fails.door.length === 0, `none in front of a door or a counter ${fails.door.j
 ok(fails.road.length === 0, `none on a road, path or parking bay ${fails.road.join(" ")}`);
 ok(fails.prop.length === 0, `none on a parked car, prop or other solid ${fails.prop.join(" ")}`);
 ok(fails.other.length === 0, `none against another building ${fails.other.join(" ")}`);
+ok(fails.wing.length === 0, `no stairs stand under the eaves of a wing of their own house ${fails.wing.join(" ")}`);
 ok(fails.steep.length === 0, `none on steep ground ${fails.steep.join(" ")}`);
 ok(
   stairs.every((a) => Math.abs(a.foot + a.flights * a.rise - a.top) < 1e-6 && a.top - a.foot >= 2),

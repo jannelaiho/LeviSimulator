@@ -6,7 +6,8 @@ import { inflateSync } from "node:zlib";
 installBrowserStubs({ noisyPixels: true });
 
 const M = await bundleWorld(`
-export { PisteExtras } from "./src/world/pistes.ts";
+export { PisteExtras, onRunLine } from "./src/world/pistes.ts";
+export { poleFlags } from "./src/render/flagSim.ts";
 export { Matrix4 } from "three";
 export { YARD_CHUNK, YARD_RANGE_LOW, YARD_SHOW_LOW } from "./src/world/props.ts";
 export { Chunked } from "./src/world/mesh.ts";
@@ -245,8 +246,17 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
   ok(crowded.length === 0, `no moved lamp stands beside another (${shifted.length} moved)${say(crowded)}`);
   {
     const inHouse = (x, z, r) => q.nearBuilding(x, z, r);
-    const mastsOf = (...clear) => {
-      const extras = new M.PisteExtras((x, z) => hf.heightAt(x, z), f, new M.GlowMap(3000, 8), [], undefined, ...clear);
+    const onWay = (x, z) => q.isOnRoad(x, z) || q.isOnPath(x, z);
+    const mastsOf = (inside) => {
+      const extras = new M.PisteExtras(
+        (x, z) => hf.heightAt(x, z),
+        f,
+        new M.GlowMap(3000, 8),
+        [],
+        () => false,
+        inside,
+        onWay,
+      );
       const at = new M.Matrix4();
       return Array.from({ length: extras.floodCount }, (_, i) => {
         extras.group.children[1].getMatrixAt(i, at);
@@ -255,11 +265,30 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
     };
     const masts = mastsOf(inHouse);
     const bad = masts.filter(([x, z]) => inHouse(x, z, 1.4));
-    const dealt = mastsOf().filter(([x, z]) => inHouse(x, z, 0));
+    const unmoved = mastsOf(() => false);
+    const dealt = unmoved.filter(([x, z]) => inHouse(x, z, 0));
     ok(bad.length === 0 && dealt.length > 0 && masts.length > 100, `no floodlight mast stands in a house (${masts.length}; ${dealt.length} would)${say(bad)}`);
+    const moved = masts.filter(([x, z]) => !unmoved.some(([a, b]) => a === x && b === z));
+    const inTheRun = moved.filter(([x, z]) => onWay(x, z) || M.onRunLine(f.pistes, x, z, 12));
+    ok(
+      moved.length > 0 && masts.length <= unmoved.length && inTheRun.length === 0,
+      `only masts dealt a place in a house move, and none into a run or a way (${moved.length} moved)${say(inTheRun)}`,
+    );
   }
   const under = pairs(town.balconies).filter(([x, z]) => lanternsAt(q).some((o) => Math.hypot(o.x - x, o.z - z) < 1.5));
   ok(town.balconies.length > 0 && under.length === 0, `no lantern stands up through a balcony${say(under)}`);
+  // the wall a balcony hangs on fills 10 or 11 of 32 directions at this distance from its middle; more is a second wall
+  const wallsRound = (x, z) =>
+    Array.from({ length: 32 }, (_, k) => (k * Math.PI) / 16).filter((t) => q.nearBuilding(x + Math.cos(t) * 1.2, z + Math.sin(t) * 1.2, 0)).length;
+  const walled = pairs(town.balconies).filter(([x, z]) => wallsRound(x, z) > 12);
+  ok(walled.length === 0, `no balcony goes into another wall${say(walled)}`);
+  const porches = town.doors.filter((d) => d.porch);
+  const pressed = porches.filter(({ x, z, nx, nz, porch: { half, out } }) =>
+    [-half, 0, half].some((s) => [0.5, 1].some((k) => q.nearBuilding(x - nz * s + nx * (out * k - 0.4), z + nx * s + nz * (out * k - 0.4), 0))),
+  );
+  ok(porches.length > 600 && pressed.length === 0, `no porch reaches into another wall (${porches.length})${say(pressed.map((d) => [d.x, d.z]))}`);
+  const waved = M.poleFlags.filter((d) => d.kind === "pennant" && q.nearBuilding(d.x, d.z, d.L));
+  ok(M.poleFlags.length > 0 && waved.length === 0, `no pennant waves through a wall${say(waved.map((d) => [d.x, d.z]))}`);
   const lanterns = lanternsAt(q);
   const badLanterns = lanterns.filter((o) => inRoad(o.x, o.z)).map((o) => [o.x, o.z]);
   ok(lanterns.length >= 10 && badLanterns.length === 0, `no lantern or thin post stands in a road (${lanterns.length})${say(badLanterns)}`);

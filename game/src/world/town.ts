@@ -412,6 +412,7 @@ function edgeBalconies(
   m: THREE.Matrix4,
   r: () => number,
   groundAt: (x: number, z: number) => number,
+  balconies: number[],
 ): void {
   const lm = bd.landmark;
   const { ax, az, ux, uz, nx, nz, len } = e;
@@ -427,7 +428,10 @@ function edgeBalconies(
     for (let lv = 1; lv < bd.levels && ground + lv * CELL_M < top - 1; lv++) {
       if (r() < 0.12 || walled) continue;
       D.add(bp, place(ax + ux * s, ground + lv * CELL_M + 0.05, az + uz * s, yaw, 1, 1, 1, m));
-      if (lv === 1) solidToWalkers(bp, m, groundAt);
+      if (lv === 1) {
+        solidToWalkers(bp, m, groundAt);
+        balconies.push(ax + ux * s + nx * 0.65, az + uz * s + nz * 0.65);
+      }
     }
   }
 }
@@ -1142,10 +1146,12 @@ export class Town {
       doorY = y;
       const yaw = Math.atan2(nx, nz);
       const leaf = new THREE.Color(["#3a2618", "#5a2a20", "#2f3a2c", "#4a3a2a", "#20262e"][Math.floor(r() * 5)]);
+      let porch: DoorInfo["porch"];
       const canopy = (wide: number, deep: number, room: ReturnType<typeof porchRoom>): void => {
         if (!room) return;
         const sx = wide * room.across,
           sz = deep * room.out;
+        porch = { half: 1.3 * sx, out: 1.72 * sz };
         D.add(P.canopy, place(x, y, z, yaw, sx, 1, sz, m));
         solidToWalkers(P.canopy, m, groundAt);
         q.addEave(x + nx * 0.93 * sz, z + nz * 0.93 * sz, yaw, 1.45 * sx, 0.95 * sz, y + CANOPY_FROM_M, y + CANOPY_TO_M);
@@ -1162,12 +1168,15 @@ export class Town {
         D.add(P.door(leaf), place(x, y, z, yaw, 1, 1, 1, m));
         if (bd.kind === "cabin" || bd.kind === "house") {
           const room = porchRoom(q, x, z, nx, nz, 1.2, 2.1);
-          if (room) D.add(P.porch, place(x, y, z, yaw, room.across, 1, room.out, m));
+          if (room) {
+            D.add(P.porch, place(x, y, z, yaw, room.across, 1, room.out, m));
+            porch = { half: 1.2 * room.across, out: 2.1 * room.out };
+          }
         } else if (bd.kind !== "industrial") canopy(0.9, 0.9, porchRoom(q, x, z, nx, nz, 1.26, 1.62));
         G.add(P.lampBox, place(x + ux * 0.85, y + 2.3, z + uz * 0.85, yaw, 1, 1, 1, m));
         glow.add(x + nx * 1.6, z + nz * 1.6, 4.5, 0.42);
       }
-      this.doors.push({ x: x + nx * 0.4, z: z + nz * 0.4, y, nx, nz, kind: bd.kind, venue });
+      this.doors.push({ x: x + nx * 0.4, z: z + nz * 0.4, y, nx, nz, kind: bd.kind, venue, porch });
       if (venue) this.venueFronts.push({ venue, pts, edge: best, doorS: s, base: y, top, kind: bd.kind });
     }
     return { doorS, doorEdge, doorY };
@@ -1244,7 +1253,7 @@ export class Town {
       const e: EdgeFrame = { ax, az, ux, uz, nx, nz, len };
       const balconyEdge =
         (bd.kind === "apartments" || bd.kind === "hotel" || (rebuilt && lm === "levintori")) && bd.levels >= 2 && len >= 7 && len >= longest * 0.6;
-      if (balconyEdge) edgeBalconies(bd, i, e, q, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r, (x, z) => hf.heightAt(x, z));
+      if (balconyEdge) edgeBalconies(bd, i, e, q, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r, (x, z) => hf.heightAt(x, z), this.balconies);
       if (bd.kind !== "industrial") edgeGlow(e, u0, lit, glow);
     }
   }

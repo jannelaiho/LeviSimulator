@@ -4,13 +4,11 @@ import { LOW_END } from "../ui/device";
 import { drawInCells } from "../render/cells";
 import { Chunked, type MeshBuilder, Proto } from "../world/mesh";
 import type { RoofInfo } from "../world/roofs";
-import { LADDER, type LadderPlan, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
+import { LADDER, type LadderPlan, OVER_EAVE_SNOW_M, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
 
 const CHUNK = 250;
 export const RANGE = 650;
 export const RANGE_LOW = 280;
-/** The snow is thicker at the eave than at the ridge. */
-const OVER_EAVE_SNOW_M = 0.12;
 const LANDING_ON_SNOW_M = 0.2;
 const RUNG = 0.3;
 const ROOF_RUNG = 0.4;

@@ -16,6 +16,8 @@ const MARKER_TOW_CLEAR_M = 2.6;
 const FLOOD_LIFT_CLEAR_M = 5.6;
 const FLOOD_SIDES_M = [19, 16, 22];
 const FLOOD_FOOT_M = 0.2;
+const FLOOD_HOUSE_CLEAR_M = 1.5;
+const FLOOD_RUN_CLEAR_M = 12;
 
 const BRIGHT_REFS = new Set(["G.2", "W.2", "W.3", "ICE.1", "ICE.2", "N.1", "E.1"]);
 
@@ -36,8 +38,9 @@ export class PisteExtras {
     f: WorldFeatures,
     glow: GlowMap,
     lights: LightSource[],
-    keepOff: (x: number, z: number, r: number) => boolean = () => false,
-    inHouse: (x: number, z: number, r: number) => boolean = () => false,
+    keepOff: (x: number, z: number, r: number) => boolean,
+    inHouse: (x: number, z: number, r: number) => boolean,
+    onWay: (x: number, z: number) => boolean,
   ) {
     this.group.name = "piste-extras";
     const markers: PoleMark[] = [];
@@ -61,12 +64,14 @@ export class PisteExtras {
       const bright = !!p.ref && BRIGHT_REFS.has(p.ref);
       walkPolyline(p.points, bright ? 50 : 85, bright ? 15 : 30, (x, z, dx, dz, i) => {
         const way = i % 2 ? 1 : -1;
-        const free = (s: number) => {
-          const px = x - dz * s,
-            pz = z + dx * s;
-          return !underLift(f.lifts, px, pz, FLOOD_LIFT_CLEAR_M) && !inHouse(px, pz, 1.5);
-        };
-        const side = [way, -way].flatMap((w) => FLOOD_SIDES_M.map((m) => w * m)).find(free);
+        const at = (s: number): [number, number] => [x - dz * s, z + dx * s];
+        const clearOfLifts = (s: number) => !underLift(f.lifts, ...at(s), FLOOD_LIFT_CLEAR_M);
+        const out = FLOOD_SIDES_M.map((m) => way * m);
+        let side = out.find(clearOfLifts);
+        if (side !== undefined && inHouse(...at(side), FLOOD_HOUSE_CLEAR_M))
+          side = [...out, ...out.map((s) => -s)].find(
+            (s) => clearOfLifts(s) && !inHouse(...at(s), FLOOD_HOUSE_CLEAR_M) && !onWay(...at(s)) && !onRunLine(f.pistes, ...at(s), FLOOD_RUN_CLEAR_M),
+          );
         if (side === undefined) return;
         const fx = x - dz * side,
           fz = z + dx * side;

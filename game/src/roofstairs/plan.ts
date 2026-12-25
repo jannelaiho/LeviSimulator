@@ -32,6 +32,8 @@ const LADDER_DOOR_CLEAR = 1.5;
 const LADDER_STEP = 0.5;
 const WINDOW_CLEAR = 0.2;
 const OWN_EAVES_M = 1;
+/** A roof ladder lies this much above the eave, for the snow is thicker there than at the ridge. */
+export const OVER_EAVE_SNOW_M = 0.12;
 const CHIMNEY_CLEAR = 0.8;
 const LADDER_RIDGE_MAX = 9;
 const LADDER_PLAIN_MAX = 20;

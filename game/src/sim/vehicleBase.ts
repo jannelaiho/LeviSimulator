@@ -1,3 +1,4 @@
+import { type Outline, outlineOf } from "./vehicleOutline";
 import type { DriveState, VehicleKind, VehicleState } from "./driveTypes";
 import type { SimState } from "./types";
 
@@ -173,16 +174,21 @@ export function driveOf(s: SimState): DriveState {
 /** Still sliding or tumbling. A vehicle that came to rest on its side can keep `loose`, so that alone says nothing. */
 export const isMoving = (v: VehicleState): boolean => !v.flip?.rest && (Math.abs(v.speed) > 0.1 || !!v.loose || !!v.rolling || !!v.air || !!v.flip);
 
-export function pushOffVehicle(q: Pick<VehicleState, "kind" | "x" | "z" | "yaw">, pos: { x: number; z: number }, pad: number): boolean {
-  const sp = VEHICLE_SPECS[q.kind];
+export function pushOffVehicle(
+  q: Pick<VehicleState, "kind" | "x" | "z" | "yaw"> & { color?: string },
+  pos: { x: number; z: number },
+  pad: number,
+  outline: Outline = outlineOf(q.kind, q.color ?? ""),
+): boolean {
+  const [half, nose, tail] = outline;
   const dx = pos.x - q.x,
     dz = pos.z - q.z;
   const fx = -Math.sin(q.yaw),
     fz = -Math.cos(q.yaw);
-  const lf = dx * fx + dz * fz;
+  const lf = dx * fx + dz * fz - (nose - tail) / 2;
   const lr = dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw);
-  const front = sp.len / 2 + pad - Math.abs(lf),
-    side = sp.wid / 2 + pad - Math.abs(lr);
+  const front = (nose + tail) / 2 + pad - Math.abs(lf),
+    side = half + pad - Math.abs(lr);
   if (front <= 0 || side <= 0) return false;
   if (front < side) {
     const push = front * Math.sign(lf || 1);

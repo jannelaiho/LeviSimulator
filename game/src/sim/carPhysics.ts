@@ -1,3 +1,5 @@
+import type { Outline } from "./vehicleOutline";
+
 export interface Body {
   x: number;
   z: number;
@@ -20,8 +22,21 @@ export interface Contact {
 
 export const MASS: Record<string, number> = { car: 1400, van: 2000, taxi: 1600, pickup: 1900, police: 2300, snowmobile: 320, kicksled: 90, snowcat: 8500 };
 export const NPC_MASS = [1400, 1600, 12000, 320, 15000, 8500, 2300];
-export const NPC_LEN = [4.4, 4.6, 12, 2.9, 8, 6.5, 5.2];
-export const NPC_WID = [1.8, 1.85, 2.55, 1.1, 2.5, 4.2, 2.0];
+
+/** Gives the body the drawn outline of what stands at x, z, whose middle need not be there: a piste machine's tail is long. */
+export function bodyFills(b: Body, x: number, z: number, [half, front, back]: Outline): Body {
+  const mid = (front - back) / 2;
+  b.x = x - Math.sin(b.yaw) * mid;
+  b.z = z - Math.cos(b.yaw) * mid;
+  b.len = front + back;
+  b.wid = half * 2;
+  return b;
+}
+export function bodyStands(b: Body, [, front, back]: Outline, out: { x: number; z: number }): void {
+  const mid = (front - back) / 2;
+  out.x = b.x + Math.sin(b.yaw) * mid;
+  out.z = b.z + Math.cos(b.yaw) * mid;
+}
 
 export const inertia = (b: Body) => (b.m * (b.len * b.len + b.wid * b.wid)) / 12;
 

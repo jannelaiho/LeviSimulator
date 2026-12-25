@@ -6,7 +6,8 @@ const out = await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { Rules, DERBY_GRID, DERBY_HEAT, DERBY_HERDER, DERBY_LINEUP, grazing, startPlace } from "./src/events/rules.ts";`,
+      `export { Rules, DERBY_GRID, grazing, startPlace } from "./src/events/rules.ts";`,
+      `export { DERBY_HEAT, DERBY_HERDER, DERBY_LINEUP } from "./src/events/derbyRun.ts";`,
       `export { slalomField, bigairField, raceOrder, raceOrderOn, REINDEER_ODDS } from "./src/events/schedule.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
       `export { EventJoin } from "./src/events/join.ts";`,
@@ -197,11 +198,11 @@ const DAY3 = 2 * 1440;
   const s = g.newState();
   s.time = h.end - 1;
   s.player.mode = "walk";
-  let sleighs = null;
-  rules.startSlot = (_places, only) => ((sleighs = only), 1);
+  let placeOf = null;
+  rules.startSlot = (_places, of) => ((placeOf = of), 1);
   s.player.x = 14;
   rules.actDerby(s, h, rules.state(s), []);
-  ok(sleighs === true, "the derby asks for a place no sleigh holds");
+  ok(typeof placeOf === "function", "the derby asks for a place no sleigh holds");
   rules.stepSled(s, 0.1);
   ok(!!rules.state(s).sled, "signing up far from the start line does not let go of the reins");
   s.time = h.end + 20;
@@ -233,16 +234,67 @@ const DAY3 = 2 * 1440;
     "one who stands on a place, but signs up only now, and a friend part",
   );
   const friend = (vcol) => new Map([[9, { cur: { x: 0, z: 0, interior: "", mode: "walk", vcol } }]]);
-  const slot = (vcol, sleighs) =>
+  const slot = (vcol, placeOf) =>
     g.EventSystem.prototype.startSlot.call(
       { lastState: { player: { x: 5, z: 0 } } },
       { selfId: 1, client: { isOnline: true }, remotes: { map: friend(vcol) } },
       places,
-      sleighs,
+      placeOf,
     );
   const reins = g.joinToWire(g.JK.derby);
-  ok(slot(0, true) === 0 && slot(reins, true) === 1 && slot(0, false) === 1, "only a sleigh holds a place in the derby, a skier holds one elsewhere");
+  ok(slot(0, () => -1) === 0 && slot(reins, () => -1) === 1 && slot(0) === 1, "only a sleigh holds a place in the derby, a skier holds one elsewhere");
+  ok(slot(reins, () => 2) === 0, "a sleigh that is still on its way holds the place it drives to");
   ok(place([{ ...early, ready: true }], { id: 7, x: 5, z: 0 }) === 1, "a sleigh on a place holds it");
+}
+
+{
+  const reins = g.joinToWire(g.JK.derby);
+  const friend = (id, more = {}, cur = {}) => ({
+    id,
+    visible: true,
+    muted: false,
+    velocityX: 3,
+    velocityZ: -4,
+    ...more,
+    cur: { x: id, z: 2, yaw: 0, mode: "walk", interior: "", vcol: reins, ...cur },
+  });
+  const room = { me: 0, friends: [], friendCount: 0 };
+  const meet = (list) => {
+    g.EventSystem.prototype.meetFriendSleds.call({ o: { net: { selfId: 4, remotes: { list } } }, rules: { sledRoom: room } });
+    return room.friends.slice(0, room.friendCount).map((f) => f.id);
+  };
+  const seen = meet([
+    friend(7),
+    friend(8, { visible: false }),
+    friend(9, { muted: true }),
+    friend(10, {}, { vcol: 0 }),
+    { ...friend(11), cur: null },
+    friend(12),
+  ]);
+  ok(seen.join() === "7,12" && room.me === 4, "my sleigh makes room for the friends in the derby whom I see, and for nobody else");
+  const [f] = room.friends;
+  ok(f.x === 7 && f.z < 2 && f.vx === 3 && f.vz === -4 && f.yields, "a friend's sleigh is where it is drawn, a little ahead of them, with their speed");
+  ok(meet([friend(12)]).join() === "12" && meet([]).length === 0, "a friend who lets go of the reins is no longer in the way");
+}
+
+{
+  const { places } = await readVillage();
+  const rules = new g.Rules(places);
+  const from = -g.DERBY_LINEUP - 1;
+  const wrong = [];
+  for (let wait = from; wait < 0; wait += 0.05)
+    for (const late of [0, 0.1, 0.25, 0.5, 0.75])
+      g.DERBY_GRID.forEach((_, slot) => {
+        const [x, z] = rules.derbyGrid(slot, wait - late);
+        const taken = rules.derbyPlaceOf({ x, z }, wait);
+        if (taken !== slot) wrong.push(`${slot} as ${taken} at ${wait.toFixed(1)} s, ${late} s late`);
+      });
+  ok(!wrong.length, `a sleigh that drives up is known by its place, also when it is seen late (${wrong.length} wrong: ${wrong.slice(0, 3).join("; ")})`);
+  const [x, z] = rules.derbyGrid(1);
+  ok(
+    rules.derbyPlaceOf({ x, z }, -60) === 1 && rules.derbyPlaceOf({ x: x + 40, z }, -60) === -1,
+    "one who already stands at the line holds that place, one far off none",
+  );
 }
 
 {

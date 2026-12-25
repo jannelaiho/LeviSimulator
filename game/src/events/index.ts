@@ -27,14 +27,7 @@ import { EventProps } from "./props";
 import { RACE_DEER_M, RACE_SLEIGH_M, raceLane, raceWay } from "./raceRun";
 import {
   AIR_TRIES,
-  DERBY_CPS,
-  DERBY_HEAT,
-  DERBY_HERDER,
   grazing,
-  DERBY_LAPS,
-  DERBY_LINEUP,
-  derbyHeat,
-  derbyNpcS,
   JUDGES,
   entourageAt,
   livePos,
@@ -52,7 +45,8 @@ import {
   STAR_HERE,
   torchS,
 } from "./rules";
-import { RIVAL_DEER_M, rivalPlace, rivalWay } from "./derbyRun";
+import { DERBY_CPS, DERBY_HEAT, DERBY_HERDER, DERBY_LAPS, DERBY_LINEUP, derbyHeat, derbyNpcS, RIVAL_DEER_M, rivalPlace, rivalWay } from "./derbyRun";
+import { newRig, SLED_AHEAD_M } from "./sledRoom";
 import {
   auroraForecast,
   isDestination,
@@ -106,7 +100,9 @@ export interface EventsNet {
   readonly remotes: {
     readonly map: Map<number, { nick: string; cur: { x: number; z: number; interior: string; mode: string; vcol: number } | null }>;
     readonly list: readonly {
+      readonly id: number;
       readonly visible: boolean;
+      readonly muted: boolean;
       readonly velocityX: number;
       readonly velocityZ: number;
       cur: { x: number; z: number; yaw: number; vcol: number; interior: string; mode: string } | null;
@@ -273,7 +269,7 @@ export class EventSystem {
     this.rules.starAt = (h, out) => this.starAt(h, out);
     const net = o.net;
     if (net) this.rules.clock = () => (net.client.isOnline && net.remotes.clockKnown() ? net.remotes.serverNow() : Date.now()) / 1000;
-    if (net) this.rules.startSlot = (places, sleighs) => this.startSlot(net, places, sleighs);
+    if (net) this.rules.startSlot = (places, placeOf) => this.startSlot(net, places, placeOf);
     this.storm = new Storm(o.scene);
     const g = new THREE.Group();
     g.name = "events";
@@ -331,11 +327,16 @@ export class EventSystem {
     addEventListener("blur", () => this.held.clear());
   }
 
-  private startSlot(net: EventsNet, places: readonly (readonly number[])[], sleighs = false): number {
+  private startSlot(net: EventsNet, places: readonly (readonly number[])[], placeOf?: (sleigh: { x: number; z: number }) => number): number {
     const me = this.lastState?.player;
     if (!me || !net.client.isOnline) return 0;
     const outside: { id: number; x: number; z: number; ready: boolean }[] = [];
-    for (const [id, { cur }] of net.remotes.map) if (cur && !cur.interior) outside.push({ id, x: cur.x, z: cur.z, ready: !sleighs || derbyOf(cur) >= 0 });
+    for (const [id, { cur }] of net.remotes.map) {
+      if (!cur || cur.interior) continue;
+      const ready = !placeOf || derbyOf(cur) >= 0;
+      const [x, z] = (placeOf && ready && places[placeOf(cur)]) || [cur.x, cur.z];
+      outside.push({ id, x, z, ready });
+    }
     return startPlace(places, { id: net.selfId, x: me.x, z: me.z }, outside);
   }
 
@@ -357,6 +358,7 @@ export class EventSystem {
     const k = this.held;
     this.rules.sledIn.f = (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0);
     this.rules.sledIn.r = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
+    if (this.rules.state(s).sled) this.meetFriendSleds();
     this.rules.stepSled(s, dt);
     this.rules.shareRace(s);
     this.rules.friends?.tick(dt);
@@ -1803,11 +1805,33 @@ export class EventSystem {
     }
   }
 
+  private meetFriendSleds(): void {
+    const friends = this.o.net?.remotes.list ?? NOBODY;
+    const room = this.rules.sledRoom;
+    room.me = this.o.net?.selfId ?? 0;
+    let n = 0;
+    for (let i = 0; i < friends.length; i++) {
+      const f = friends[i],
+        c = f.cur;
+      if (!c || !f.visible || f.muted || derbyOf(c) < 0) continue;
+      if (n === room.friends.length) room.friends.push(newRig());
+      const rig = room.friends[n++];
+      rig.id = f.id;
+      rig.yaw = c.yaw;
+      rig.x = c.x - Math.sin(c.yaw) * SLED_AHEAD_M;
+      rig.z = c.z - Math.cos(c.yaw) * SLED_AHEAD_M;
+      rig.vx = f.velocityX;
+      rig.vz = f.velocityZ;
+      rig.yields = true;
+    }
+    room.friendCount = n;
+  }
+
   private playerSled(x: number, z: number, yaw: number, graze: number, who: number): void {
     const y = this.y(x, z);
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
-    this.props.sleighs.add(x + fx * 0.5, y, z + fz * 0.5, yaw);
+    this.props.sleighs.add(x + fx * SLED_AHEAD_M, y, z + fz * SLED_AHEAD_M, yaw);
     this.props.reindeer(x + fx * 3.3, y, z + fz * 3.3, yaw, who, graze);
   }
 

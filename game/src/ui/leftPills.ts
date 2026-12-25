@@ -15,6 +15,7 @@ export interface LeftPills {
 
 const EDGE = 16;
 const GAP = 8;
+const PLATE_GAP = 6;
 const BESIDE_TOP = 134;
 const BUTTON = 44;
 const CHIP_H = 34;
@@ -22,7 +23,6 @@ const CHIP_LEFT = 54;
 const CHIP_UP = 164;
 const CHIP_GAP = 2;
 
-/** Where the voice button goes: below the plate at the top left and any warnings under it, or beside them when they reach past half the screen. */
 export function placePills(root: Box, plate: Box, warnings: Box | null): LeftPills {
   const under = warnings && warnings.top >= plate.bottom && warnings.left < plate.right ? warnings : null;
   const bottom = under ? under.bottom : plate.bottom;
@@ -35,4 +35,10 @@ export function placePills(root: Box, plate: Box, warnings: Box | null): LeftPil
   const onButton = x + BUTTON > CHIP_LEFT && x < CHIP_LEFT && chipTop < y + BUTTON && chipTop + CHIP_H > y;
   const chip = onWarnings || onButton ? { x: x + BUTTON + CHIP_GAP, y: y + (BUTTON - CHIP_H) / 2 } : null;
   return { x, y, beside, chip };
+}
+
+export function besideContest(contestRight: number, width: number, money: Box | null): { x: number; y: number | null } {
+  const x = contestRight + PLATE_GAP;
+  const meets = money && x < money.right && money.left < x + width + PLATE_GAP;
+  return { x, y: meets ? money.bottom + PLATE_GAP : null };
 }

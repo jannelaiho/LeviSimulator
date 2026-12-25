@@ -12,7 +12,7 @@ import { touchFullscreenEntry } from "./pwa";
 import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
 import { setHTML, setText } from "./setHtml";
-import { type LeftPills, placePills } from "./leftPills";
+import { besideContest, type LeftPills, placePills } from "./leftPills";
 import { ICON, type IconName, handsIcon, iconFor, setPicture } from "./touchIcons";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
@@ -617,7 +617,11 @@ export class TouchControls {
     const clock = !!document.querySelector(".clock-plate.on:not(.off)");
     if (wanted) {
       const contest = clock ? 0 : contestRight(ui);
-      moveTo(wanted, clock ? x / PLATE_ZOOM : contest ? (contest - o.left + COLUMN_GAP) / PLATE_ZOOM : null, clock ? y / PLATE_ZOOM : null);
+      if (contest) {
+        const money = ui.querySelector<HTMLElement>(".hud-tr:not(.idle)")?.getBoundingClientRect();
+        const at = besideContest(contest, wanted.getBoundingClientRect().width, money?.width ? money : null);
+        moveTo(wanted, (at.x - o.left) / PLATE_ZOOM, at.y === null ? null : (at.y - o.top) / PLATE_ZOOM);
+      } else moveTo(wanted, clock ? x / PLATE_ZOOM : null, clock ? y / PLATE_ZOOM : null);
       if (clock && wanted.offsetWidth) y = wanted.getBoundingClientRect().bottom - o.top + COLUMN_GAP;
     }
     const police = document.querySelector<HTMLElement>(".drv-police");

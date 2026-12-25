@@ -1,7 +1,7 @@
 import { build } from "./helpers/build.mjs";
 
 const out = await build({ entryPoints: ["src/ui/leftPills.ts"], bundle: true, format: "esm", platform: "node", write: false, logLevel: "silent" });
-const { placePills } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { besideContest, placePills } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (good, what) => {
@@ -47,6 +47,12 @@ ok(beside.beside && beside.x === two.right + 8, "two warnings on the smallest ph
 ok(placePills(small, map, box(16, 116, 90, 172)).x === map.right + 8, "warnings narrower than the map leave the button beside the map");
 ok(placePills(middle, map, one).chip && !placePills(middle, map, null).chip, "a chip clear of the button and the warnings is not moved");
 ok(!placePills(small, map, box(116, 8, 284, 56)).beside, "warnings beside the map do not move the button");
+
+const money = box(400, 9, 460, 40);
+const quiet = besideContest(355, 64, null);
+ok(quiet.x > 355 && quiet.y === null, "the police stars stand right of the contest panel, at their usual height");
+ok(besideContest(355, 64, money).y > money.bottom, "while the money plate shows there they stand below it");
+ok(besideContest(280, 64, money).y === null, "a money plate further right does not move them");
 
 if (failed) process.exit(1);
 console.log("ALL OK");

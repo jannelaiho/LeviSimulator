@@ -82,7 +82,8 @@ export default defineFeature("friendBodies", {
       const reach = p.grounded ? SAME_LEVEL_M : OVER_HEAD_M + (falling ? Math.max(0, -p.vy) * DODGE_S : 0);
       let n = 0;
       let moved = false;
-      let nearest = Infinity;
+      let nearest: RemotePlayer | null = null;
+      let apart = Infinity;
       for (let i = 0; i < list.length; i++) {
         const r = list[i];
         const c = r.cur;
@@ -110,7 +111,11 @@ export default defineFeature("friendBodies", {
         } else if (falling ? pushFallen(p, p, p.yaw, r.held.x, r.held.z, dt) : pushFromBody(p, p, r.held.x, r.held.z, BODY_GAP_M, p.mode === "ski", dt)) {
           touching[n++] = r.id;
           moved = true;
-          nearest = Math.min(nearest, Math.hypot(r.held.x - p.x, r.held.z - p.z));
+          const d = Math.hypot(r.held.x - p.x, r.held.z - p.z);
+          if (d < apart) {
+            apart = d;
+            nearest = r;
+          }
         }
       }
       if (moved) {
@@ -118,7 +123,7 @@ export default defineFeature("friendBodies", {
         AT.y = p.y;
         AT.z = p.z;
         const walled = ctx.simWorld.collide(AT, BODY_R, p.mode === "ski" ? undefined : p.y);
-        if (walled && falling) brakeFall(p, nearest, dt);
+        if (walled && falling && nearest) brakeFall(AT, p, nearest.held.x, nearest.held.z, dt);
         p.x = AT.x;
         p.z = AT.z;
       }

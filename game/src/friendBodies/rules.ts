@@ -47,6 +47,8 @@ const GLIDE_MPS = 3;
 const LEAD_S = 0.25;
 /** hips to chest, or to knees, of somebody who lies */
 const LYING_HALF_M = 0.55;
+/** a fall that brushes a friend by no more than this slides on */
+const BRUSH_M = 0.1;
 /** height a slope gains or loses per metre on the way to a friend */
 const SLOPE = 0.5;
 
@@ -111,10 +113,13 @@ export function pushFallen(p: Mover, v: { vx: number; vz: number }, yaw: number,
   return true;
 }
 
-/** Slows a falling player whom a wall keeps from getting round the friend `apart` metres away, so that they stop against them. */
-export function brakeFall(v: { vx: number; vz: number }, apart: number, dt: number): void {
+/** Slows a falling player whom a wall keeps from getting round a friend at `x`, `z`, so that they stop against them. */
+export function brakeFall(p: Mover, v: { vx: number; vz: number }, x: number, z: number, dt: number): void {
   const speed = Math.hypot(v.vx, v.vz);
-  if (speed <= GLIDE_MPS || apart > BODY_GAP_M + LYING_HALF_M + speed * dt) return;
+  const dx = x - p.x;
+  const dz = z - p.z;
+  if (speed <= GLIDE_MPS || Math.hypot(dx, dz) > BODY_GAP_M + LYING_HALF_M + speed * dt) return;
+  if (Math.abs(dx * v.vz - dz * v.vx) / speed > BODY_GAP_M - BRUSH_M) return;
   v.vx *= GLIDE_MPS / speed;
   v.vz *= GLIDE_MPS / speed;
 }

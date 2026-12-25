@@ -36,6 +36,21 @@ function nearestDrag(lifts: readonly LiftData[], x: number, z: number): { type: 
   return best;
 }
 
+/** Whether any lift line, high or low, passes within `clear` metres of the point. */
+export function underLift(lifts: readonly LiftData[], x: number, z: number, clear: number): boolean {
+  for (const l of lifts)
+    for (let i = 1; i < l.points.length; i++) {
+      const [ax, az] = l.points[i - 1],
+        [bx, bz] = l.points[i];
+      if (distSqToSegment(x, z, ax, az, bx, bz) < clear * clear) return true;
+    }
+  return false;
+}
+
+export function nearLiftEnd(lifts: readonly LiftData[], x: number, z: number, r: number): boolean {
+  return lifts.some((l) => [l.points[0], l.points[l.points.length - 1]].some(([ax, az]) => Math.hypot(ax - x, az - z) < r));
+}
+
 export function towAt(lifts: readonly LiftData[], x: number, z: number): TowKind | null {
   return towKind(nearestDrag(lifts, x, z).type);
 }

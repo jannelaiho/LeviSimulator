@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { bendyPoles } from "../../../../game/src/world/bendyPoles";
 import { flameMesh } from "../../../../game/src/world/flame";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { SimState } from "../../../../game/src/sim";
@@ -595,6 +596,7 @@ export class ToursView {
       im.name = name;
       im.frustumCulled = false;
       this.group.add(im);
+      bendyPoles.add(im);
     };
     put(
       MD.trailStakeGeo("#e8701a", true),

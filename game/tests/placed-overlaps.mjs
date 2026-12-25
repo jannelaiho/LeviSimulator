@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 import { GPU_ARGS } from "./e2e/lib.mjs";
 import { flickering, insideEachOther, piecesPlaced, rowsInsideThemselves, throughHouses } from "./helpers/placedOverlaps.mjs";
+import { startedOrCrashed } from "./helpers/startedOrCrashed.mjs";
 import { WORLD_DIR } from "./helpers/world.mjs";
 
 const args = process.argv.slice(2);
@@ -55,8 +56,10 @@ async function readVillage() {
         await route.fulfill({ response, body: html.replace(entry, () => `<script type="module">${recorder}\n${first}</script>`) });
       },
     );
+    const started = startedOrCrashed(page, ".title.show", 300_000);
+    started.catch(() => {});
     await page.goto(`${root}?debug&noairport&style=${style}&wx=clear`);
-    await page.waitForSelector(".title.show", { timeout: 300_000 });
+    await started;
     const counts = await page.evaluate(() => {
       const world = window.__levi.world;
       world.buildDeferred();

@@ -37,6 +37,8 @@ class LiftRider implements LiftPlace {
   bench = 0;
   /** ahead of or behind the one at the same place on the line */
   ahead = 0;
+  /** the one they were moved clear of first */
+  clearOf = -1;
   /** how many times they were moved on to clear the others */
   moves = 0;
   /** the rider's own place, wherever they are drawn */
@@ -189,7 +191,10 @@ export class SharedLift {
         const dx = r.x - o.x;
         const dz = r.z - o.z;
         const along = dx * fx + dz * fz;
-        if (Math.abs(along) > (moves && moves === r.moves ? gap * HOLDS : gap - 0.01) || Math.abs(dx * fz - dz * fx) > LINE_M) continue;
+        // somebody whose game stutters falls back for a moment: the others stay on their side of them meanwhile
+        const crossed = o.id === r.clearOf && r.ahead * along < 0;
+        if (Math.abs(along) > (crossed ? JOIN_M : moves && moves === r.moves ? gap * HOLDS : gap - 0.01) || Math.abs(dx * fz - dz * fx) > LINE_M) continue;
+        if (!r.ahead) r.clearOf = o.id;
         r.ahead ||= along < (r.kind === "tow" ? 0 : 0.01) ? -1 : 1;
         const by = r.ahead * gap - along;
         r.x += fx * by;

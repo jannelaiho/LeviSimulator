@@ -672,6 +672,28 @@ for (const [what, state, half, front] of [
   );
   ok(apart(between.drawn) >= 1.75, `one moved on into another is moved on again (${apart(between.drawn).toFixed(2)} m)`);
 
+  for (const [kind, n] of [
+    ["chair", 5],
+    ["cabin", 4],
+    ["tow", 2],
+  ])
+    for (const lag of [2.8, -2.8, 5, -5]) {
+      const lift = new g.SharedLift();
+      const gap = kind === "tow" ? 2 : 3.5;
+      let least = Infinity;
+      for (let t = 0; t < 12; t += DT) {
+        const mine = t < 4 || t > 4 + Math.PI ? 0 : lag * Math.sin(t - 4);
+        lift.begin(DT);
+        const at = [];
+        for (let id = 1; id <= n; id++) {
+          const r = lift.place(id, kind, { x: 0, y: 0, z: (id === 1 ? mine : 0) - 0.02 * id, yaw: 0 }, DT, level);
+          if (r.host === id) at.push(r.z);
+        }
+        if (t > 3) least = Math.min(least, Math.abs(at[0] - at[1]));
+      }
+      ok(least > gap * 0.8, `when my game slips ${lag} m along the line and back, no other ${kind} goes through mine (${least.toFixed(1)} m)`);
+    }
+
   const { seatAt } = meet({}).remotes.lift;
   for (const { id, name, type } of f.lifts.filter((l) => !g.isSurfaceLift(l.type))) {
     const kind = type === "gondola" ? "cabin" : "chair";

@@ -162,7 +162,6 @@ export class Crossings {
     return this.stood[k] < STAYS_ANYWAY_S && last < WAY_STEPS - 1 && this.room[k] < (last + 1) * WAY_STEP_M;
   }
 
-  /** In how many seconds it is there. */
   private arrives(k: number, steps: number): number {
     return (steps * WAY_STEP_M) / Math.max(SLOWEST_V, this.speed[k]);
   }

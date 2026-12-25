@@ -5,6 +5,7 @@ import { bundleWorld } from "./helpers/world.mjs";
 installBrowserStubs();
 const M = await bundleWorld(`
 export { Vehicles } from "./src/npc/vehicles.ts";
+export { Crossings, WAY_STEPS, WAY_STEP_M } from "./src/npc/crossings.ts";
 export { obbContact, bodyFills } from "./src/sim/carPhysics.ts";
 `);
 
@@ -99,7 +100,7 @@ for (const [ma, mb] of [
     main("s", line([200, 6], [-200, 6], 20)),
     main("w", line([-6, 200], [-6, -200], 20)),
   ]);
-  for (let r = 0; r < 4; r++) add(r, ...before(-3), 1, 0);
+  for (let r = 0; r < 4; r++) add(r, ...before(3), 1, 0);
   run(40);
   ok(
     cars.every((v) => Math.hypot(v.x, v.z) > 40),
@@ -115,6 +116,41 @@ for (const gap of [6, 4.6]) {
   add(1, ...before(60), 1).cur = { r: 1, i: 19 - before(60)[0], dir: -1, t: before(60)[1] };
   const deepest = run(20);
   ok(deepest === 0, `cars on two roads ${gap} m apart meet without touching (${deepest.toFixed(2)} m)`);
+}
+
+{
+  // two short cars on a cross: one drives north from `south` metres, one east from `west` metres
+  const FOOT = [0.9, 2.2, 2.2];
+  const meet = () => {
+    const crossings = new M.Crossings(2);
+    const way = (k, metres, { v = 0, stood = 0, room = 40 }) => {
+      crossings.enter(k, FOOT, v, stood, room, false);
+      for (let i = 0; i < M.WAY_STEPS; i++) {
+        const at = i * M.WAY_STEP_M - metres;
+        crossings.mark(k, i, k ? at : 0, k ? 0 : -at, k ? -Math.PI / 2 : 0, FOOT);
+      }
+    };
+    return (south, west) => {
+      way(0, ...south);
+      way(1, ...west);
+      crossings.settle();
+      return crossings.free[1] < Infinity ? "south" : crossings.free[0] < Infinity ? "west" : "both";
+    };
+  };
+  ok(meet()([8, { v: 6 }], [14, { v: 6 }]) === "south", "who is there first goes first");
+  ok(meet()([8, { v: 6, room: 9 }], [14, { v: 6 }]) === "west", "but not where it would have to stop in the other one's way");
+  ok(meet()([8, { stood: 20, room: 9 }], [14, { v: 6 }]) === "west", "nor when it has only stood and is slower");
+  ok(meet()([8, { stood: 20, room: 9 }], [14, { stood: 5 }]) === "south", "unless it has waited long for that");
+  ok(meet()([6, { v: 3.4 }], [13, { v: 11 }]) === "west", "who cannot stop any more goes first");
+  const late = meet();
+  late([8, { v: 6 }], [12, { v: 4 }]);
+  ok(late([8, { v: 1 }], [12, { v: 9 }]) === "south", "whose turn it is keeps it");
+  ok(late([8, { stood: 5 }], [6, { stood: 0.5 }]) === "south", "also while the other one has only just stopped");
+  ok(late([8, { stood: 5 }], [6, { stood: 2 }]) === "west", "but loses it by standing there");
+  const early = meet();
+  early([20, { v: 9 }], [20, { v: 5 }]);
+  ok(early([24, { v: 3 }], [4, { stood: 0.5 }]) === "south", "a car that has just stopped waits on");
+  ok(early([24, { v: 3 }], [4, { stood: 2 }]) === "west", "until it fits in before the other one");
 }
 
 process.exit(bad ? 1 : 0);

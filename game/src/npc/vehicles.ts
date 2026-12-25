@@ -1299,7 +1299,7 @@ export class Vehicles {
         v.trail!.at(v.backed! - m, WAY[m]);
         continue;
       }
-      this.scoutTo(v, this.net, m - v.backed!);
+      this.scoutTo(v, v.type === 3 ? this.snowNet : this.net, m - v.backed!);
       const lane = this.lane(v, scout) + (v.aside ?? 0);
       WAY[m].x = tmp[0] - tmp[3] * lane;
       WAY[m].z = tmp[1] + tmp[2] * lane;
@@ -1576,7 +1576,6 @@ export class Vehicles {
     return true;
   }
 
-  /** Cars whose ways cross agree on who goes first. */
   private lookAcross(dt: number): void {
     this.crossT -= dt;
     if (this.crossT > 0) return;

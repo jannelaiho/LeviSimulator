@@ -991,9 +991,11 @@ export async function sledRun(page, { tube = false, lane = "family" } = {}) {
   return run;
 }
 
+const liftEntrance = (page, id) => page.evaluate((id) => window.__levi.spots.stand(`lift:${id}`, 2), id);
+
 async function board(page, id, what) {
   await outdoors(page, what);
-  const stand = await page.evaluate((id) => window.__levi.spots.stand(`lift:${id}`, 2), id);
+  const stand = await liftEntrance(page, id);
   if (!stand) throw new Error(`${what}: ${id} has no entrance`);
   const ahead = { x: stand.x - Math.sin(stand.yaw) * 5, z: stand.z - Math.cos(stand.yaw) * 5 };
   const here = await place(page);
@@ -1078,7 +1080,7 @@ export async function boardTogether(players, id, { apart = 0, from = 40, within 
       continue;
     }
     try {
-      if (rider.lift) await teleport(page, await page.evaluate((id) => window.__levi.spots.stand(`lift:${id}`, 2), id));
+      if (rider.lift) await getOffLift(page);
       await board(page, id, "boardTogether");
     } catch (e) {
       const riders = await Promise.all(players.map(ridingAt));
@@ -1134,6 +1136,15 @@ async function closePanels(page) {
   if (still) throw new Error(`${still} stays open`);
 }
 
+// by teleport: E on a lift jumps off a chair, which ends in a fall, and a gondola's doors stay shut
+async function getOffLift(page) {
+  const id = await page.evaluate(() => {
+    const p = window.__levi.state.player;
+    return p.mode === "lift" ? p.liftId : null;
+  });
+  if (id) await teleport(page, await liftEntrance(page, id));
+}
+
 async function getOut(page) {
   if ((await page.evaluate(() => window.__levi.state.player.mode)) !== "drive") return;
   await page.keyboard.press("KeyE", { delay: 90 });
@@ -1144,7 +1155,7 @@ async function getOut(page) {
 
 /**
  * Leaves a player on foot with nothing open: ends a scene, closes wheels, panels, cards and the phone, gets up, leaves the
- * room or the vehicle and takes the skis off. Returns what it could not end, as a list of texts. The players tool calls it
+ * room, the vehicle or the lift and takes the skis off. Returns what it could not end, as a list of texts. The players tool calls it
  * before each step.
  */
 export async function clear(page) {
@@ -1168,6 +1179,7 @@ export async function clear(page) {
     if (await inside(page)) await leave(page);
   });
   await attempt(() => getOut(page));
+  await attempt(() => getOffLift(page));
   await attempt(() => wearSkis(page, false));
   const mode = await page.evaluate(() => window.__levi.state.player.mode).catch(() => "gone");
   if (!left.length && mode !== "walk") left.push(`the player is still in mode "${mode}"`);

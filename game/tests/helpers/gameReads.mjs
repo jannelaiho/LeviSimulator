@@ -7,7 +7,7 @@ import { API, isTypeParameter, NodeBuilderFlags } from "typescript/unstable/sync
 const GAME = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const REPO = path.join(GAME, "..");
 const GAME_CODE = [path.join(GAME, "src"), path.join(REPO, "places", "levi", "content")];
-const SCRIPTS = [path.join(GAME, "tests", "e2e"), path.join(GAME, "tools"), path.join(REPO, "tools")];
+const SCRIPTS = [path.join(GAME, "tests"), path.join(GAME, "tools"), path.join(REPO, "tools")];
 // these three are only ever in memory
 const CONFIG = path.join(GAME, "tsconfig.game-reads.json");
 const HANDLES = path.join(GAME, "tests", "game-reads-handles.d.ts");
@@ -30,7 +30,7 @@ const walk = (node, see) => {
 const configOf = (files) =>
   JSON.stringify({
     extends: "./tsconfig.json",
-    compilerOptions: { allowJs: true, checkJs: true, strict: false, types: ["vite/client", "node"] },
+    compilerOptions: { allowJs: true, checkJs: true, strict: false, skipLibCheck: false, types: ["vite/client", "node"] },
     files,
   });
 
@@ -68,7 +68,14 @@ function handleTypes(project, files, text) {
   const { checker, program } = project;
   const outside = program.getSourceFile(OUTSIDE);
   const written = (type) => checker.typeToString(isTypeParameter(type) ? checker.getBaseConstraintOfType(type) : type, outside, WRITE_IN_FULL);
-  const typeOf = (node) => written(checker.getTypeAtLocation(node));
+  const typeOf = (node) => {
+    const type = written(checker.getTypeAtLocation(node));
+    if (!/: this\b/.test(type)) return type;
+    let around = node;
+    while (around.kind !== SyntaxKind.ClassDeclaration) around = around.parent;
+    const self = written(checker.getDeclaredTypeOfSymbol(checker.getSymbolAtLocation(around.name)));
+    return type.replace(/: this\b/g, () => `: ${self}`);
+  };
   const nameOf = (node) =>
     node.kind === SyntaxKind.Identifier && node.parent.kind === SyntaxKind.CallExpression ? checker.getTypeAtLocation(node).value : node.text;
   const parts = [];
@@ -121,6 +128,12 @@ function codeInStrings(sourceFile) {
   return found;
 }
 
+/** Whether a script puts this name on `window` itself, for its own use. */
+const setBy = (texts, name) => {
+  const set = new RegExp(`\\b${name}(?: (?:=|\\?\\?=|\\|\\|=) |=(?!=)|\\+\\+|: )|(?:exposeFunction|exposeBinding)\\("${name}"`);
+  return texts.some((t) => set.test(t));
+};
+
 const lineOf = (sourceFile, pos) => sourceFile.text.slice(0, pos).split("\n").length;
 
 const nodeAt = (sourceFile, { pos, end }) => {
@@ -138,16 +151,21 @@ const ownerOf = (name) => {
   return n.kind === SyntaxKind.PropertyAccessExpression && n.name === name ? n.expression : null;
 };
 
-/** `a.b` in `a.b ?? a.c`: a script that also runs older builds asks for both names. */
+/** `c` in `a.b ?? a.c` for the name `b`: a script that also runs older builds asks for both. */
 const otherNames = (name) => {
   let n = name.parent;
   const names = [];
+  const collect = (m) => {
+    if (m.kind === SyntaxKind.PropertyAccessExpression) names.push(m.name);
+    else if (m.kind === SyntaxKind.ParenthesizedExpression) collect(m.expression);
+    else if (m.operatorToken?.kind === SyntaxKind.QuestionQuestionToken) {
+      collect(m.left);
+      collect(m.right);
+    }
+  };
   for (; n.parent && [SyntaxKind.BinaryExpression, SyntaxKind.ParenthesizedExpression].includes(n.parent.kind); n = n.parent) {
     if (n.parent.operatorToken?.kind !== SyntaxKind.QuestionQuestionToken) continue;
-    const other = n.parent.left === n ? n.parent.right : n.parent.left;
-    walk(other, (m) => {
-      if (m.kind === SyntaxKind.PropertyAccessExpression) names.push(m.name);
-    });
+    collect(n.parent.left === n ? n.parent.right : n.parent.left);
   }
   return names;
 };
@@ -168,10 +186,11 @@ export function strayReads(changed = new Map()) {
     const open = kept.replace(/^(?=(?:declare |abstract )*(?:interface|type|class|enum|const enum) \w)/gm, "export ");
     if (open !== kept) memory.set(f, open);
   }
-  const scripts = SCRIPTS.flatMap((dir) => filesIn(dir, (f) => f.endsWith(".mjs") && !path.basename(f).startsWith("zz-"))).filter((f) =>
-    /\b__levi|\bL\.\w/.test(text(f)),
-  );
-  for (const f of scripts) memory.set(f, text(f).replace(/\(L(?=(?:, [^()]*)?\) =>)|(?<=\bfunction \w*\()L(?=[,)])/g, "$& = window.__levi"));
+  const allScripts = SCRIPTS.flatMap((dir) => filesIn(dir, (f) => f.endsWith(".mjs") && !f.endsWith("-unit.mjs") && !path.basename(f).startsWith("zz-")));
+  const scripts = allScripts.filter((f) => /\bwindow\.__\w|\b__levi|\bL\.\w/.test(text(f)));
+  const scriptTexts = allScripts.map(text);
+  for (const f of scripts)
+    memory.set(f, text(f).replace(/(?<=\((?:[^()]*, )?)\bL(?=(?:, [^()]*)?\) =>)|(?<=\bfunction \w*\((?:[^()]*, )?)\bL(?=[,)])/g, "$& = window.__levi"));
   memory.set(OUTSIDE, "export {};\n");
   memory.set(CONFIG, configOf([OUTSIDE, ...scripts]));
 
@@ -211,7 +230,7 @@ export function strayReads(changed = new Map()) {
         const from = ownerOf(n);
         const type = from && checker.getTypeAtLocation(from);
         const owner = type ? checker.typeToString(type).slice(0, 80) : "window";
-        const ofGame = !type || owner.startsWith("Window") ? n.text.startsWith("__levi") : fromGame(type) && !has(type, n.text);
+        const ofGame = !type || owner.startsWith("Window") ? n.text.startsWith("__") && !setBy(scriptTexts, n.text) : fromGame(type) && !has(type, n.text);
         if (!ofGame || otherNames(n).some((o) => !missingAt.has(o.pos))) continue;
         stray.push({ file: path.relative(REPO, script), line: above + lineOf(sourceFile, n.getStart()), name: n.text, owner });
       }

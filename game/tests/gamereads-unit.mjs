@@ -28,6 +28,9 @@ change("game/src/snowcannon/snowcannon.feature.ts", 'ctx.debug("snowcannon"', 'c
 change("places/levi/content/ufo.feature.ts", 'ctx.debug("ufo"', 'ctx.debug("saucer"');
 change("game/src/net/index.ts", "__leviNet: this", "__leviLine: this");
 change("game/src/airport/model.ts", "airport?: AirportState", "terminal?: AirportState");
+change("game/src/world/seats.ts", "__seats", "__chairs");
+change("game/tests/e2e/look.mjs", "L.world.stats?.square ?? L.world.square", "L.world.plaza ?? L.world.piazza");
+change("game/tests/e2e/look-growth.mjs", "async function throwThings(page) {", "async function throwThings(page) { ((p, L) => L.gone)();");
 const found = strayReads(changed);
 const names = (name, file = "") => found.some((s) => s.name === name && s.file.includes(file));
 ok(names("wantShot", HOLD) && names("sceneCap", HOLD), "a private field that moved from the phone to its camera is found in the helper that read it");
@@ -35,6 +38,9 @@ ok(names("autoFollow"), "a renamed field of a class is found");
 ok(names("ufo", "tests/touch.mjs"), "a renamed part of window.__levi is found");
 ok(names("snowcannon", "style-day.mjs"), "code handed to the page as text is looked at too");
 ok(names("__leviNet"), "a renamed debug handle on window is found");
+ok(names("__seats", "helpers/play.mjs"), "so is one whose name does not begin with __levi");
+ok(names("plaza") && names("piazza"), "a place asked for under two names is found when neither is there");
+ok(names("gone"), "a function that is handed window.__levi as L is looked at, wherever L stands");
 ok(names("airport"), "a renamed field that a feature adds to the state is found");
 
 process.exit(failed ? 1 : 0);

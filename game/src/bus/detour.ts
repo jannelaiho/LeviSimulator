@@ -47,6 +47,11 @@ const BESIDE_M = 8;
 const NORMAL_M = 3;
 /** In a bend the way back into the lane may have to start before the tail is past. */
 const BACK_EARLY = [0, 4, 8];
+/** A detour is tried every so many metres. First only at every `ROUGH`th place: the coach is long, so what blocks it shows at once. */
+const TRY_M = 0.5;
+const ROUGH = 8;
+/** More than the coach moves within half a rough step, also on the outside of a bend. */
+const NEAR_M = 4;
 const SIDES = [0.4, -0.4, 0.7, -0.8, -1.2, -1.6, -2, -2.4, -2.8, -3.2, -3.6, -4, -4.4, -4.8];
 
 export const rampFor = (v: number) => Math.min(RAMP_MAX, Math.max(RAMP_EASY, v * RAMP_S));
@@ -72,6 +77,10 @@ export class DetourPlanner {
   private readonly hl = new Float64Array(MAX);
   private readonly pace = new Float64Array(MAX);
   private readonly flags = new Uint8Array(MAX);
+  private readonly near = new Uint16Array(MAX);
+  private nearN = 0;
+  /** Per side, where along the line the last try met something. */
+  private readonly shutAt = new Float64Array(SIDES.length);
   /** What `free` met first: one that stands. */
   metStanding = false;
   /** The middle of what `free` met first. */
@@ -241,11 +250,15 @@ export class DetourPlanner {
     out.rampIn = rampIn;
     out.rampOut = Math.max(RAMP_EASY, rampIn);
     this.noteTouched(s, plain);
+    this.shutAt.fill(Infinity);
     for (const early of BACK_EARLY) {
       out.back = Math.max(first, last - early) + AXLE_F;
-      for (const side of SIDES) {
-        out.off = side;
-        if (this.open(s, out)) return true;
+      for (let i = 0; i < SIDES.length; i++) {
+        const sameWayThere = this.shutAt[i] + AXLE_F <= out.back;
+        if (sameWayThere) continue;
+        out.off = SIDES[i];
+        this.shutAt[i] = this.shutPlace(s, out);
+        if (this.shutAt[i] === Infinity) return true;
       }
     }
     out.off = 0;
@@ -265,18 +278,52 @@ export class DetourPlanner {
     out.box[1] = out.box[2] = Math.hypot(p4[0] - x, p4[1] - z) / 2 + 2;
   }
 
-  private open(s: number, d: Detour): boolean {
-    const hw = this.box[0] - EDGE;
-    for (let q = s; q < d.back + d.rampOut + AXLE_R; q += 0.5) {
-      const p = this.pose(q, d);
-      if (this.hit(true, MARGIN, q - s) >= 0) return false;
-      const side = sideAt(d, q + AXLE_F);
-      if (Math.abs(side) < 0.3) continue;
-      const out = Math.sign(side) * hw,
-        x = p.x - p.fz * out,
-        z = p.z + p.fx * out;
-      if (!this.drivable(x + p.fx * this.box[1], z + p.fz * this.box[1]) || !this.drivable(x, z)) return false;
+  /** A place along the detour where the coach meets something or leaves the road, Infinity when it is open. */
+  private shutPlace(s: number, d: Detour): number {
+    const n = Math.ceil((d.back + d.rampOut + AXLE_R - s) / TRY_M);
+    for (let k = 0; k < n; k += ROUGH) {
+      const q = s + k * TRY_M;
+      this.pose(q, d);
+      if (this.leavesRoad(q, d) || this.hit(true, MARGIN, q - s) >= 0) return q;
     }
-    return true;
+    for (let k = 0; k < n; k += ROUGH) {
+      const middle = s + (k + ROUGH / 2) * TRY_M;
+      this.pose(middle, d);
+      this.noteNear(middle - s);
+      for (let j = k + 1; j < k + ROUGH && j < n; j++) {
+        const q = s + j * TRY_M;
+        this.pose(q, d);
+        if (this.leavesRoad(q, d) || this.hitsNear(q - s)) return q;
+      }
+    }
+    return Infinity;
+  }
+
+  /** Whether the coach, at the pose last asked for, is off the road with its outer side. */
+  private leavesRoad(q: number, d: Detour): boolean {
+    const side = sideAt(d, q + AXLE_F);
+    if (Math.abs(side) < 0.3) return false;
+    const out = Math.sign(side) * (this.box[0] - EDGE),
+      x = at.x - at.fz * out,
+      z = at.z + at.fx * out;
+    return !this.drivable(x + at.fx * this.box[1], z + at.fz * this.box[1]) || !this.drivable(x, z);
+  }
+
+  /** Keeps what the coach could touch within half a rough step of the pose last asked for. */
+  private noteNear(driven: number): void {
+    const coach = this.box[0] + Math.max(this.box[1], this.box[2]) + MARGIN + NEAR_M;
+    this.nearN = 0;
+    for (let i = 0; i < this.n; i++) {
+      if (this.flags[i] & TOUCHED) continue;
+      const pace = this.pace[i],
+        run = driven * pace,
+        reach = coach + this.hl[i] + this.hw[i] + Math.abs(pace) * NEAR_M;
+      if (Math.abs(this.x[i] + this.fx[i] * run - at.x) < reach && Math.abs(this.z[i] + this.fz[i] * run - at.z) < reach) this.near[this.nearN++] = i;
+    }
+  }
+
+  private hitsNear(driven: number): boolean {
+    for (let k = 0; k < this.nearN; k++) if (this.touches(this.near[k], MARGIN, driven)) return true;
+    return false;
   }
 }

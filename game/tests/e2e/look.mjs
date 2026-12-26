@@ -35,6 +35,7 @@ import {
 } from "./lib.mjs";
 import { watchRun } from "./look-memory.mjs";
 import { checkScenes, farCamWarning, readCrop, readFilm, readPictures, savesNothing } from "./look-pictures.mjs";
+import { checkStyle } from "./look-styles.mjs";
 import { titlePictures } from "./look-title.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
@@ -105,7 +106,7 @@ const opt = {
   tree: null,
   flags: "",
   query: "",
-  style: "",
+  style: null,
   weather: null,
   time: null,
   yaw: null,
@@ -230,6 +231,8 @@ if (!base || !outDir) {
 if (!stops.length) stops.push(parseStop("square"));
 const pictures = readPictures(steps);
 checkScenes(pictures, stops.length);
+const asked = new URLSearchParams(debugQuery(opt.query)).get("style");
+for (const style of [opt.style, asked]) if (style !== null) checkStyle(style);
 if (pictures.some((p) => p.weather && !Object.hasOwn(WEATHER, p.weather))) throw new Error(`--weather is one of ${Object.keys(WEATHER).join(", ")}`);
 if (opt.uncapped && !(Number(opt.perf) > 0)) throw new Error("--uncapped is for --perf: give its seconds too");
 if (stops.some((s) => s.tree) && (opt.ski || opt.front || ["yaw", "dist", "pitch"].some((k) => opt[k] !== null)))

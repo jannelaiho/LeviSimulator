@@ -454,7 +454,6 @@ export class BusLine {
     return Math.abs(v) >= 0.3 && this.planner!.meets(c.s + ahead.nose, x, z, yaw, reach);
   }
 
-  /** Somebody drives up beside the coach to overtake it. */
   private overtakes(c: Coach, x: number, z: number, v: number): boolean {
     const dx = x - ahead.x,
       dz = z - ahead.z,

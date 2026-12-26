@@ -507,7 +507,8 @@ export class FrameLoop {
     const { phone } = this;
     const { state } = run;
     this.hudT += dt;
-    if (this.hudT > 0.1 && run.playing) {
+    if (!run.playing) touch?.hide();
+    else if (this.hudT > 0.1) {
       this.hudT = 0;
       const piste = p.pisteId ? (pisteById.get(p.pisteId) ?? null) : host.pisteName(state);
       choice.tick(state.stats.money);

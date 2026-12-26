@@ -3,6 +3,7 @@ import type { InteriorLayout, Room } from "../../interiors/layoutTypes";
 import type { RoomPaint } from "../../interiors/roomPaint";
 import type { ArtFrame, ArtMaterials } from "../hooks";
 import { OUTSIDE } from "../../world/outside";
+import { power } from "../../world/power";
 import { Backdrop } from "./hour";
 import { glsl, INK_GLSL, INKS, vec } from "./inks";
 
@@ -234,7 +235,7 @@ export function clothOutside({ dt, night, outdoor }: ArtFrame): void {
   fell.setFromVector3(cloth.hill);
   snow.setFromVector3(_ink.lerpVectors(PAPER, NIGHT_PAPER, cloth.night));
   spruce.setFromVector3(_ink.lerpVectors(SPRUCE, NIGHT_SPRUCE, cloth.night));
-  air.set(cloth.night * (1 - cloth.lid), cloth.lights.uniforms.uLights.value.x, cloth.night, cloth.veil);
+  air.set(cloth.night * (1 - cloth.lid), cloth.lights.uniforms.uLights.value.x, cloth.night * (1 - power.cut), cloth.veil);
 }
 
 const FLAT_VIEW = `

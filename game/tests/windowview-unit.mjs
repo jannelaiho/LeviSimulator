@@ -19,6 +19,7 @@ export { snowVisibility, weather } from "./src/render/weather.ts";
 export { seasonAt } from "./src/season/calendar.ts";
 export { readSky } from "./src/art/kunta/air.ts";
 export { clothOutside } from "./src/art/kunta/rooms.ts";
+export { power } from "./src/world/power.ts";
 export { Scene } from "three";
 `,
     resolveDir: game,
@@ -72,6 +73,10 @@ for (const [name, v] of Object.entries({ "midwinter noon": noon, "March afternoo
   ok(v.stars < 0.01 && v.lights < 0.01, `no stars and no northern lights at ${name}`);
 ok(night.stars > 0.9 && night.lights > 0.9 && night.lamps > 0.9, "stars, northern lights and village lamps show on a clear night");
 ok(outside("2026-12-23", 22).lights === 0, "a clear night without northern lights shows none");
+M.power.cut = 1;
+const blackout = outside("2026-12-23", 22, { activity: 1 });
+M.power.cut = 0;
+ok(blackout.lamps === 0 && blackout.stars > 0.9, "a power cut puts out the lamps of the village, not the stars");
 const lid = outside("2026-12-23", 22, { cloud: 1, activity: 1 });
 ok(lid.stars === 0 && lid.lights === 0, "clouds hide the stars and the northern lights");
 ok(outside("2026-12-23", 12, { snow: 0.9, cloud: 1 }).haze > 0.6 && noon.haze === 0, "falling snow hides the fell");

@@ -35,8 +35,9 @@ import type { BuiltInterior, SwingDoor } from "./buildTypes";
 export type { AnimCtx, Animator, BuiltInterior, SwingDoor } from "./buildTypes";
 export { mats, plane, shade, wpos };
 export type { Ctx };
-/** How strong the northern lights must be before they hang over a yard. */
-const LIGHTS_SEEN = 0.15;
+/** Weaker northern lights than this hang over a yard as a lower band. */
+const LIGHTS_FULL = 0.3;
+const LIGHTS_Y = 38;
 const RAG: Finish = { surface: "weave" };
 const WOOL: Finish = { surface: "wool" };
 const TILE_SHEEN = 0.5;
@@ -1232,7 +1233,7 @@ const PROPS: Record<string, PropFn> = {
         const a = -1.2 + i * 0.09 + k * 0.2;
         const x = p.x - 40 + Math.cos(a) * 30 - 30;
         const z = p.z + Math.sin(a) * 60 - 20;
-        bag.boxC(x, 38 + Math.sin(i * 0.5 + k) * 4, z, 2, 16 + k * 4, 6, k === 1 ? "#6a3aff" : "#2aff8a", "additive", 0, a);
+        bag.boxC(x, LIGHTS_Y + Math.sin(i * 0.5 + k) * 4, z, 2, 16 + k * 4, 6, k === 1 ? "#6a3aff" : "#2aff8a", "additive", 0, a);
       }
     }
     const aur = bag.build(mats());
@@ -1241,8 +1242,9 @@ const PROPS: Record<string, PropFn> = {
       const { x: starlight, y: lights } = OUTSIDE.air;
       m.opacity = starlight;
       stars.visible = starlight > 0.01;
-      aur.visible = lights > LIGHTS_SEEN;
-      aur.position.x = Math.sin(t * 0.1) * 3;
+      aur.visible = lights > 0.01;
+      aur.scale.y = Math.min(1, lights / LIGHTS_FULL);
+      aur.position.set(Math.sin(t * 0.1) * 3, LIGHTS_Y * (1 - aur.scale.y), 0);
     });
   },
   skiRack(c, p) {

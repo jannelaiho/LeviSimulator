@@ -13,6 +13,7 @@ import { quality } from "../render/quality";
 import { place } from "../place";
 import { lowSunShare, sunEdge } from "../season/firstSunrise";
 import { OUTSIDE } from "./outside";
+import { power } from "./power";
 import { sunAltAz, type SunPos, twilightOf } from "../season/solar";
 
 const FAR_Z = "gl_Position.z = gl_Position.w * 0.999999;";
@@ -569,7 +570,7 @@ export class Sky {
     fell.copy(snow).multiplyScalar(0.5).lerp(horizon, 0.45);
     spruce.copy(snow).multiply(SPRUCE);
     const haze = Math.max(1 - weather.visibility, weather.wxKind === "blizzard" ? (weather.wxK ?? 0) : 0);
-    air.set(this.starMat.uniforms.uAlpha.value, THREE.MathUtils.smoothstep(this.auroraVis(), 0, 0.5), 1 - this.twilight, haze);
+    air.set(this.starMat.uniforms.uAlpha.value, THREE.MathUtils.smoothstep(this.auroraVis(), 0, 0.5), (1 - this.twilight) * (1 - power.cut), haze);
   }
 
   private turnHeavens(hoursFromNoon: number): void {

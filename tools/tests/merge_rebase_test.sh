@@ -386,13 +386,13 @@ status=$(run_tested --tested-sha "$reviewed")
 reached_merge
 status=$(TEST_T0=none T0_APPEAR_SECONDS=0 run_merge --rebased-after-review)
 test "$status" = 3
-grep -Fq "only with a passed T0 check on $TEST_HEAD" "$tmp/output"
+grep -Fq "GitHub has started no T0 check for $TEST_HEAD" "$tmp/output"
 status=$(TEST_T0=stuck T0_FINISH_SECONDS=0 run_merge --rebased-after-review)
 test "$status" = 3
-grep -Fq 'its state is "in_progress"' "$tmp/output"
+grep -Fq 'the T0 check on GitHub is still in_progress' "$tmp/output"
 status=$(TEST_T0=none T0_APPEAR_SECONDS=0 run_tested --tested-sha "$reviewed")
 test "$status" = 3
-grep -Fq "only with a passed T0 check on $TEST_HEAD" "$tmp/output"
+grep -Fq "GitHub has started no T0 check for $TEST_HEAD" "$tmp/output"
 for other in "$names"'import "./evil";\n'"$import_code" "$names"'\nexport const a = m;\nexport const b = 2;\nexport const c = f;\n' \
   'import { x } from "./x";\nimport { f } from "./f";\n'"$import_code"; do
   import_head "$other"

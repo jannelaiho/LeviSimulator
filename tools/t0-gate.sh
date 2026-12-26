@@ -1,8 +1,9 @@
 # Sourced by the merge scripts after gh-list.sh, with GH_LIST_WHO set to their name.
 # t0_gate REPO PR SHA waits until the T0 check on GitHub has answered for SHA, the head of PR. It says on stderr what it waits for and returns
-#   0  the newest T0 run passed, or GitHub is not running one: none appears within T0_APPEAR_SECONDS (180), or the newest is
-#      unfinished T0_FINISH_SECONDS (1800) after it started, longer than the 20 minutes its workflow allows
-#   3  the newest T0 run ended without passing, or is stuck after an earlier one failed; the last line names it
+#   0  the newest T0 run passed
+#   3  it ended without passing, or GitHub is not running one: none appears within T0_APPEAR_SECONDS (180), or the newest is
+#      unfinished T0_FINISH_SECONDS (1800) after it started, longer than the 20 minutes its workflow allows. The rules of main
+#      require T0, so GitHub would refuse the merge; the last line says why
 #   1, 75  the check could not be read (github_retry has said why; 75 when GitHub was down)
 # Only the reason for a refusal starts with GH_LIST_WHO, because tools/merge-followup.sh posts the last such line as the reason.
 t0_gate() {
@@ -24,11 +25,11 @@ T0_REPLY
         ;;
       none)
         if [ "$t0_waited" -ge "$t0_appear" ]; then
-          printf 'T0 gate: warning: GitHub has started no T0 check for %s in %s s; going on without it, on the recorded local run\n' \
-            "$3" "$t0_waited" >&2
-          return 0
+          printf '%s: GitHub has started no T0 check for %s in %s s, and main requires it. Try again when GitHub starts checks; if none comes, a new commit on the branch starts one\n' \
+            "$GH_LIST_WHO" "$3" "$t0_waited" >&2
+          return 3
         fi
-        t0_say="waiting for GitHub to start the T0 check for $3 (up to $t0_appear s, then going on without it)"
+        t0_say="waiting for GitHub to start the T0 check for $3 (up to $t0_appear s)"
         ;;
       queued|in_progress|waiting|requested|pending)
         if [ "$t0_age" -ge "$t0_finish" ]; then
@@ -37,9 +38,9 @@ T0_REPLY
               "$GH_LIST_WHO" "$3" "$t0_state" "$t0_age" "$t0_url" >&2
             return 3
           fi
-          printf 'T0 gate: warning: the T0 check on GitHub is still %s after %s s, so GitHub is not running it; going on without it, on the recorded local run: %s\n' \
-            "$t0_state" "$t0_age" "$t0_url" >&2
-          return 0
+          printf '%s: the T0 check on GitHub is still %s after %s s, so GitHub is not running it, and main requires it. Cancel that run, start it again and then try the merge again: %s\n' \
+            "$GH_LIST_WHO" "$t0_state" "$t0_age" "$t0_url" >&2
+          return 3
         fi
         t0_say="waiting for the T0 check on GitHub, now $t0_state (it takes 2 to 6 minutes; given up after $t0_finish s): $t0_url"
         ;;

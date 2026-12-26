@@ -33,7 +33,7 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   repeating smoke, and posts a record for the new head when the newest record is for the reviewed commit's patch. The reviewer checks only the delta and its interaction
   with the earlier review.
 - **T0 also runs on GitHub.** The "T0" check (`.github/workflows/t0.yml`, free runners, `tools/check.sh`, on the head
-  commit itself) runs on every pull request, stacked ones included. The independent review starts only once it is green for the head, and
+  commit itself) runs on every pull request, stacked ones included, and the rules of `main` on GitHub refuse a merge without it. The independent review starts only once it is green for the head, and
   `test:pr` prints that T0 was skipped when the newest check already passed for the commit under test, and while it is still
   running there does the browser tests first and reads its answer after them (`--force`
   runs it here; a change to the workflows or `tools/check.sh` never skips). E2E never runs there.

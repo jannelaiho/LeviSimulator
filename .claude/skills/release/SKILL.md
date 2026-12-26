@@ -30,11 +30,13 @@ No other end-to-end tests run on the way: each pull request ran its own before t
 - **Pause:** `gh api -X PUT "$R/auto-release.yml/disable"` ("Disable workflow").
 - **Resume:** `gh api -X PUT "$R/auto-release.yml/enable"` ("Enable workflow") once the fix has passed `Check main`, then start it once so that what waited
   goes live (with nothing new on `main`, that is the version you went back from): `gh api -X POST "$R/auto-release.yml/dispatches" -f ref=main`.
+  **Follow it until it is live.** On 26 December 2026 the run started two seconds after the enabling stayed `queued` without any job; a
+  second start of the same command went through and was live in just over a minute. Start it again when no job shows after a minute.
 - **Go back a version:** `gh api -X POST "$R/rollback.yml/dispatches" -f ref=main -f 'inputs[version]=v1.0.49'` ("Go back a
   version"). It pauses first. Name the last good version: without one it takes the version before the live one, which may
   have the fault too when releases follow each other fast. Players' data is not rolled back; an older
   game and server run with newer saves and tables as long as changes to both only add. Cloudflare refuses a version from
-  before a Durable Object migration, so the workflow says that at once and changes nothing. Allow two to three minutes.
+  before a Durable Object migration, so the workflow says that at once and changes nothing. Allow two to three minutes; tried for real on 26 December 2026, the older version was live in one.
 
 ## Merging a pull request
 

@@ -103,8 +103,11 @@ const THROWN = ["bottle", "chair", "pan", "shovel"];
 const WARMUP = 3;
 const AGAIN = 3;
 // room for what else is first drawn meanwhile, such as a passer-by
-const MORE_BUFFERS = 80;
+const MORE_BUFFERS = 120;
 const MORE_VERTEX_ARRAYS = 40;
+// a drink or a car is only a few shapes, so one a repeat would leak less than the limits
+const DRINKS = 6;
+const CARS = 3;
 
 // by frames, not time: a slow machine would otherwise let a thing fly past without ever drawing it
 const drawn = (page, frames) =>
@@ -161,15 +164,28 @@ async function throwThings(page) {
   });
 }
 
+// the drink stays hidden until the hand reaches the snow
+const drinkShows = (page, shows) =>
+  until(
+    page,
+    (want) => {
+      let seen = false;
+      window.__levi.scene.traverseVisible((o) => (seen ||= !!o.userData.drink));
+      return seen === want;
+    },
+    shows,
+    60000,
+  );
+
 async function dropDrink(page) {
   const held = await page.evaluate(() => window.__levi.setup.hold("beer"));
   if (held !== true) throw new Error(`drink: ${held}`);
   await drawn(page, 5);
   await page.evaluate(() => window.__levi.commands.push({ type: "carry", cmd: { a: "drop", put: true } }));
-  if (!(await until(page, () => window.__levi.state.carry.ground.some((g) => g.kind === "drink"), null, 60000)))
-    throw new Error("drink: never reached the snow");
-  await drawn(page, 5);
+  if (!(await drinkShows(page, true))) throw new Error("drink: never showed in the snow");
+  await drawn(page, 2);
   await page.evaluate(() => (window.__levi.state.carry.ground = []));
+  if (!(await drinkShows(page, false))) throw new Error("drink: never cleared from the snow");
 }
 
 async function takeCar(page) {
@@ -233,8 +249,8 @@ async function useThings(page) {
   await page.evaluate(() => (window.__e2eDraw = 1e6));
   await stepAside(page);
   await throwThings(page);
-  await dropDrink(page);
-  await takeCar(page);
+  for (let i = 0; i < DRINKS; i++) await dropDrink(page);
+  for (let i = 0; i < CARS; i++) await takeCar(page);
   await setUpPins(page);
   await drawn(page, 2);
   await page.evaluate(() => (window.__e2eDraw = 0));

@@ -73,7 +73,7 @@ const FLOODLIT = `${BOUNCE}
   float lamp = texture2D( uFloodMap, ( lampAt + uFlood.x ) / ( 2.0 * uFlood.x ) ).g;
   vec3 pool = ${FLOOD_TINT_GLSL} * lamp * lamp * uFlood.y;
   pool *= min( 1.0, 0.5 / max( pool.r, 0.01 ) );
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * max( vec3( 0.0 ), pool - reflectedLight.directDiffuse / max( diffuseColor.rgb, vec3( 0.02 ) ) ) * snowy;
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * max( vec3( 0.0 ), pool - ( reflectedLight.directDiffuse + totalEmissiveRadiance ) / max( diffuseColor.rgb, vec3( 0.02 ) ) ) * snowy;
 }`;
 
 const snowy =

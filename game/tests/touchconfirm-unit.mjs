@@ -1,14 +1,18 @@
 import { build } from "./helpers/build.mjs";
 
 const out = await build({
-  stdin: { contents: `export { TouchConfirm } from "./src/ui/touchConfirm.ts";`, resolveDir: process.cwd(), loader: "ts" },
+  stdin: {
+    contents: `export { TouchConfirm } from "./src/ui/touchConfirm.ts"; export { sendKey } from "./src/ui/touchKeys.ts";`,
+    resolveDir: process.cwd(),
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "node",
   write: false,
   logLevel: "silent",
 });
-const { TouchConfirm } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { TouchConfirm, sendKey } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (good, what) => {
@@ -38,13 +42,14 @@ function button({ hold = "", danger = true, driving = false, long = false, holdO
   timers = new Map();
   frame = null;
   const classes = new Set();
+  const player = { walking: false };
   const guard = new TouchConfirm(
     { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) } },
-    { holdOnly, goesOn: () => long, walking: () => false },
+    { holdOnly, goesOn: () => long, walking: () => player.walking },
   );
   guard.hold = hold;
   guard.guard(danger, driving);
-  return { guard, classes };
+  return { guard, classes, player };
 }
 const wait = () => {
   for (const run of [...timers.values()]) run();
@@ -63,6 +68,9 @@ const pressed = () => keys.join(", ");
 {
   const { guard } = button({ danger: false });
   ok(!guard.begin() && timers.size === 0, "a harmless action needs no longer press");
+  sendKey("KeyE", true);
+  ok(!guard.end(true), "and lifting the finger leaves it to the button to let E go");
+  sendKey("KeyE", false);
 }
 {
   const { guard, classes } = button();
@@ -108,6 +116,15 @@ const pressed = () => keys.join(", ");
   ok(guard.stopHold(), "until the button is touched again");
   frames(1);
   ok(pressed() === "keydown KeyE, keyup KeyE" && !guard.stopHold(), "which lets the key go");
+}
+{
+  const { guard, player } = button({ hold: "Brush off the snow", long: true });
+  guard.begin();
+  guard.end(true);
+  frames(20);
+  player.walking = true;
+  frames(1);
+  ok(pressed() === "keydown KeyE, keyup KeyE", "clearing snow stops when the player walks off");
 }
 {
   const { guard } = button();

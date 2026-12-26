@@ -19,7 +19,6 @@ function contestRight(ui: HTMLElement): number {
   return right;
 }
 
-/** Keeps the plates, the Phone button, the Menu row and the chat clear of each other as they grow, move and hide. */
 export class TouchPlaces {
   constructor(
     private root: HTMLElement,

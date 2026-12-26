@@ -33,7 +33,6 @@ function shortQ(label: string, kind?: ActionKind | null): string {
   return label.length <= 9 ? label : label.split(" ")[0];
 }
 
-/** Which action buttons show, and the words and pictures on them. */
 export class TouchLabels {
   jumpLabel = "Jump";
   private hider = new PromptHider();

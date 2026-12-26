@@ -8,7 +8,6 @@ function keycapOf(t: HTMLElement): { el: HTMLElement; code: string } | null {
   return code ? { el: row ?? cap, code } : null;
 }
 
-/** Fingers on the big map (drag and pinch) and on the key names that menus and mini-games print. */
 export class TouchPages {
   private keycap: { el: HTMLElement; code: string } | null = null;
   private mapT = new Map<number, { x: number; y: number }>();

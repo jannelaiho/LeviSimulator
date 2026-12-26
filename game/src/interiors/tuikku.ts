@@ -2,13 +2,13 @@ import * as THREE from "three";
 import { L, FACE, exitDoor, PANELLED_ROOM, PLASTERED_ROOM, STOOL_Y } from "./layoutKit";
 import type { Rand, InteriorLayout, LayoutInput, Prop } from "./layout";
 import { plane, shade, type Ctx } from "./buildKit";
-import { ITEMS, soupEntry, type MenuEntry } from "../sim/items";
+import { dishesOfTheDay, ITEMS, type MenuEntry } from "../sim/items";
 import type { ItemId } from "../sim/types";
 import { wx } from "../weather/state";
 import { nightNow, weather } from "../render/weather";
 import { PANO, panoramaMaterial } from "../world/tuikkuView";
 import { venueHasTag } from "../place/venues";
-import { COUNTER_LINES as SOUP_LINES, soupServed } from "../peasoup/rules";
+import { linesOfTheDay } from "../mammi/rules";
 
 const PI = Math.PI,
   H_PI = PI / 2;
@@ -28,11 +28,11 @@ const BAR_LINES = [
 ];
 export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number, hour?: number): { sub: string; items: MenuEntry[]; line: string } {
   if (kind === "counter") {
-    const soup = soupServed(wx.season, hour);
+    const lines = linesOfTheDay(wx.season, hour) ?? COUNTER_LINES;
     return {
       sub: "self-service line",
       items: [
-        ...(soup ? [soupEntry()] : []),
+        ...dishesOfTheDay(hour),
         it("munkki", "Fresh munkki (sugar doughnut)"),
         it("coffee", "Coffee & a cinnamon bun"),
         it("kaakao", "Hot chocolate with whipped cream"),
@@ -44,7 +44,7 @@ export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number,
         it("glogi", "Glögi (alcohol-free)"),
         it("water", ITEMS.water.name),
       ],
-      line: soup ? SOUP_LINES[pick(SOUP_LINES.length)] : COUNTER_LINES[pick(COUNTER_LINES.length)],
+      line: lines[pick(lines.length)],
     };
   }
   return {

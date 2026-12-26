@@ -14,6 +14,7 @@ import "./stranded";
 import "./sunrise";
 import "./tree";
 import "./trulli";
+import "./kokko";
 import "./wallet";
 import "./wedding";
 import "./whiteout";

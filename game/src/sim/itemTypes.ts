@@ -27,6 +27,7 @@ export type ItemId =
   | "flask"
   | "lohikeitto"
   | "hernekeitto"
+  | "mammi"
   | "leipajuusto"
   | "nieria"
   | "poropizza"

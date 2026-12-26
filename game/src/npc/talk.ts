@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Rng } from "./rng";
 import { clearSpot, type Spot } from "../ui/clearSpot";
 import { PlateBoxes } from "../ui/plateBoxes";
+import { mammiServed } from "../mammi/rules";
 import { soupServed } from "../peasoup/rules";
 import { EVE_PEACE_H } from "../season/christmasEve";
 import { lightNight } from "../season/evening";
@@ -324,6 +325,13 @@ const SOUP_DAY: Partial<Record<Role, string[]>> = {
   patrol: ["We had soup. Fall somewhere easy, please."],
 };
 
+const MAMMI_DAY: Partial<Record<Role, string[]>> = {
+  local: ["Mämmi needs more cream. The cream needs more mämmi."],
+  tourist: ["I ate something black from a birch box. I had seconds."],
+  skier: ["Mämmi before the lift. I weigh the same as the chair now."],
+  kid: ["I got an egg. Mum got the mämmi. Fair."],
+};
+
 const EVE_DAY: Partial<Record<Role, string[]>> = {
   local: ["Christmas peace was read at noon. Nobody has honked since.", "First the sauna, then the ham."],
   tourist: ["We have a cabin, a ham and no oven instructions."],
@@ -371,8 +379,8 @@ export function lineFor(role: Role, rng: Rng, hour?: number): string {
     const polar = POLAR_NIGHT[role];
     return polar && season.sun.half <= polar.half && rng.next() < 0.5 ? polar.line : spoken.pick(rng, night);
   }
-  const soup = soupServed(season, hour) ? SOUP_DAY[role] : undefined;
-  if (soup && rng.next() < 0.3) return spoken.pick(rng, soup);
+  const lunch = mammiServed(season) ? MAMMI_DAY[role] : soupServed(season, hour) ? SOUP_DAY[role] : undefined;
+  if (lunch && rng.next() < 0.3) return spoken.pick(rng, lunch);
   return spoken.pick(rng, LINES[role]);
 }
 export function roleName(role: Role | null | undefined): string | undefined {

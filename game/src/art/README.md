@@ -70,5 +70,5 @@ In `ui.css`, put every rule inside `:root[data-art="<id>"] { … }` so it wins o
 are `&.phone …` and `&.touch …` there. `@keyframes` and `@font-face` go outside the block, with the style's id in their name. A rule the
 game marks `!important`, or sets from code, needs `!important` in yours too.
 
-**A hook is missing?** Add it to `hooks.ts` and call it with one line where the game builds that thing. Pass today's
+**A hook is missing?** Add it to `hooks.ts` at its alphabetical place (the styles' lists of materials, values, shaders and models are sorted too, with `...spreads` first), so that two branches can each add one without a conflict, and call it with one line where the game builds that thing. Pass today's
 value in and use what comes back, so today's look cannot change. Do not write `if (painted)` in the game's code.

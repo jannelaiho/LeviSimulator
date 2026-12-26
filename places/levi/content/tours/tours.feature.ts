@@ -23,7 +23,7 @@ export default defineFeature("tours", {
       commands: ctx.commands,
       getState: ctx.state,
       toast: (text, kind = "info") => ctx.toast(text, kind),
-      lastShot: () => phone.lastShot,
+      lastShot: () => phone.camera.lastShot,
       closePhone: () => phone.close(),
       choice: ctx.ui.choice,
     });

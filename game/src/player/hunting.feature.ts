@@ -26,7 +26,7 @@ export default defineFeature("hunt", {
       getState: ctx.state,
       toast: ctx.toast,
       hudRoot: ctx.hud.root,
-      lastShot: () => phone.lastShot,
+      lastShot: () => phone.camera.lastShot,
       share: ctx.get("npcShare"),
     });
     hunt.connectNet(ctx.get("net"));

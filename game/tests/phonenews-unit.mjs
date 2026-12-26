@@ -34,7 +34,7 @@ const press = (id, news, online = true) => {
     o: { net: { client: { isOnline: online } } },
     newsItem: (app) => Notifier.prototype.newestItem.call({ items: news }, app),
     show: (app) => did.push(app),
-    feed: { focus: (i) => did.push(`post ${i}`) },
+    camera: { feed: { focus: (i) => did.push(`post ${i}`) } },
     scoresApp: { focus: (i) => did.push(`board ${i}`) },
     guideApp: { focus: (i) => did.push(`place ${i}`) },
   });

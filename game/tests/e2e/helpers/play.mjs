@@ -991,15 +991,10 @@ export async function sledRun(page, { tube = false, lane = "family" } = {}) {
   return run;
 }
 
-/**
- * Walks into a lift's entrance, boards with E (buying a pass from the wheel when the player has none) and rides to the
- * top with Space held. `fast: false` rides at the lift's own speed, as friends ride together; `max` is the longest ride in
- * seconds. `cond` as in walk, checked during the ride. Returns { seconds, bought }.
- */
-export async function rideLift(page, id, { fast = true, max = fast ? 240 : 900, cond = null } = {}) {
-  await outdoors(page, "rideLift");
+async function board(page, id, what) {
+  await outdoors(page, what);
   const stand = await page.evaluate((id) => window.__levi.spots.stand(`lift:${id}`, 2), id);
-  if (!stand) throw new Error(`rideLift: ${id} has no entrance`);
+  if (!stand) throw new Error(`${what}: ${id} has no entrance`);
   const ahead = { x: stand.x - Math.sin(stand.yaw) * 5, z: stand.z - Math.cos(stand.yaw) * 5 };
   const here = await place(page);
   if (Math.hypot(here.x - stand.x, here.z - stand.z) > 60) await goNear(page, stand);
@@ -1014,7 +1009,17 @@ export async function rideLift(page, id, { fast = true, max = fast ? 240 : 900, 
     await face(page, ahead);
     await pressAction(page, "lift");
   }
-  if (!(await until(page, () => window.__levi.state.player.mode === "lift", null, 6000))) throw new Error(`rideLift: not on ${id}: ${at(await place(page))}`);
+  if (!(await until(page, () => window.__levi.state.player.mode === "lift", null, 6000))) throw new Error(`${what}: not on ${id}: ${at(await place(page))}`);
+  return bought;
+}
+
+/**
+ * Walks into a lift's entrance, boards with E (buying a pass from the wheel when the player has none) and rides to the
+ * top with Space held. `fast: false` rides at the lift's own speed, as friends ride together; `max` is the longest ride in
+ * seconds. `cond` as in walk, checked during the ride. Returns { seconds, bought }.
+ */
+export async function rideLift(page, id, { fast = true, max = fast ? 240 : 900, cond = null } = {}) {
+  const bought = await board(page, id, "rideLift");
   const t0 = Date.now();
   if (fast) await page.keyboard.down("Space");
   try {
@@ -1027,6 +1032,65 @@ export async function rideLift(page, id, { fast = true, max = fast ? 240 : 900, 
     if (fast) await page.keyboard.up("Space");
   }
   return { seconds: Math.round((Date.now() - t0) / 1000), bought };
+}
+
+const who = (i) => String.fromCharCode(65 + i);
+const ridingAt = (page) =>
+  page.evaluate(() => {
+    const { player: p, liftStall } = window.__levi.state;
+    return { lift: p.mode === "lift" ? p.liftId : null, s: p.liftS, stalled: !!liftStall, mode: p.mode, x: p.x, z: p.z };
+  });
+const setLiftS = (page, s) =>
+  page.evaluate((s) => {
+    window.__levi.state.player.liftS = s;
+  }, s);
+const whereabouts = (riders) =>
+  riders
+    .map((r, i) => `${who(i)}: ${r.lift ? `${r.lift} at ${r.s.toFixed(1)} m${r.stalled ? ", which stands still" : ""}` : `not on a lift, at ${at(r)}`}`)
+    .join("; ");
+
+/**
+ * Puts several players on one lift, a given way apart: `apart` is the metres from each player to the next one behind, or one
+ * number per player of how far behind the foremost they ride. Boards whoever is not on it yet (as rideLift does, one after
+ * another), then moves everybody so that the last one is `from` metres up the line. Waits `settle` seconds for the games to
+ * hear of each other and throws, saying where everybody is, unless all ride and are within `within` metres of what was asked.
+ * Returns the metres up the line of each.
+ */
+export async function boardTogether(players, id, { apart = 0, from = 40, within = 1.5, settle = 3 } = {}) {
+  const behind = Array.isArray(apart) ? apart : players.map((_, i) => i * apart);
+  if (behind.length !== players.length) throw new Error(`boardTogether: ${behind.length} distances for ${players.length} players`);
+  const head = from + Math.max(...behind);
+  const total = await players[0].evaluate((id) => {
+    const { world } = window.__levi;
+    const lift = world.features.lifts.find((l) => l.id === id);
+    if (!lift) return null;
+    const path = world.liftPath(lift);
+    return path.slice(1).reduce((sum, p, i) => sum + path[i].distanceTo(p), 0);
+  }, id);
+  if (total === null) throw new Error(`boardTogether: there is no lift ${id}`);
+  if (head >= total - 10) throw new Error(`boardTogether: ${id} is ${total.toFixed(0)} m, too short for ${head.toFixed(0)} m`);
+  for (const [i, page] of players.entries()) {
+    await ready(page);
+    const rider = await ridingAt(page);
+    // they ride on while the others walk in, and must not reach the top meanwhile
+    if (rider.lift === id) {
+      await setLiftS(page, 0);
+      continue;
+    }
+    try {
+      if (rider.lift) await teleport(page, await page.evaluate((id) => window.__levi.spots.stand(`lift:${id}`, 2), id));
+      await board(page, id, "boardTogether");
+    } catch (e) {
+      const riders = await Promise.all(players.map(ridingAt));
+      throw new Error(`boardTogether: player ${who(i)} did not get on ${id}: ${e.message.split("\n")[0]}; ${whereabouts(riders)}`);
+    }
+  }
+  await Promise.all(players.map((page, i) => setLiftS(page, head - behind[i])));
+  await sleep(settle * 1000);
+  const riders = await Promise.all(players.map(ridingAt));
+  const off = riders.some((r, i) => r.lift !== id || Math.abs(riders[0].s - r.s - (behind[i] - behind[0])) > within);
+  if (off) throw new Error(`boardTogether: asked for ${behind.join(", ")} m behind the foremost on ${id}, got ${whereabouts(riders)}`);
+  return riders.map((r) => Math.round(r.s * 10) / 10);
 }
 
 // each closes on Esc

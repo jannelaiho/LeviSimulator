@@ -17,7 +17,7 @@ import { dressWitch, WitchGear } from "../trulli/gear";
 import { type HeatSource, registerHeat } from "../world/heat";
 import { Plumes } from "../world/plumes";
 import { setThinSolids } from "../world/thinSolids";
-import { type Burn, burnAt, eatSausage, LINES, PEOPLE, PILE_R, type Place, ring, SAUSAGE_REACH_M, startHour, WITCHES_AT } from "./rules";
+import { type Burn, burnAt, eatSausage, EMBERS, LINES, PEOPLE, PILE_R, type Place, ring, SAUSAGE_REACH_M, startHour, WITCHES_AT } from "./rules";
 import { Pile } from "./pile";
 
 declare module "../features/context" {
@@ -31,6 +31,7 @@ const PEOPLE_NEAR_M = 160;
 const HIDE_AT_FIRST_S = 20;
 const HEARD_M = 14;
 const TALK_EVERY_S = 6;
+const COOLS_S = 20;
 const SMOKE_UP_M = 4;
 const SMOKE_SINKS_M = 3;
 const SPARKS_PER_S = 16;
@@ -45,6 +46,9 @@ export class Kokko {
   readonly at = pointAnchor("easter.bonfire");
   readonly reach = { ...this.at, r: PILE_R };
   readonly burn: Burn = { heat: 0, burnt: 0 };
+  private readonly next: Burn = { heat: 0, burnt: 0 };
+  private fresh = true;
+  private unwatched = false;
   today: Happening | null = null;
   here = false;
   private pile: Pile | null = null;
@@ -76,17 +80,21 @@ export class Kokko {
   update(dt: number, s: SimState): void {
     const minute = Math.floor(s.time);
     if (minute !== this.lastMinute || s !== this.lastState) {
-      if (s !== this.lastState) this.ateOf = "";
+      if (s !== this.lastState) {
+        this.ateOf = "";
+        this.fresh = season().holySaturday;
+      }
       this.lastMinute = minute;
       this.lastState = s;
       this.today = this.events.rules.active(s.time, "kokko");
-      this.start = startHour(season().sun) * 60;
+      if (season().holySaturday) this.start = startHour(season().sun) * 60;
     }
     const d = s.interior ? Infinity : Math.hypot(s.player.x - this.at.x, s.player.z - this.at.z);
+    const away = d > NEAR_M || this.unwatched;
     if (season().holySaturday) this.build();
-    else if (this.pile && d > NEAR_M) this.clear();
+    else if (this.pile && (d > NEAR_M || (away && this.burn.heat <= EMBERS))) this.clear();
     if (!this.pile) return;
-    burnAt(s.time % 1440, this.start, this.burn);
+    this.follow(dt, s.time % 1440, away);
     this.glow(dt, d < NEAR_M);
     this.near = !!this.today && d < PEOPLE_NEAR_M;
     if (!this.near) {
@@ -95,8 +103,22 @@ export class Kokko {
     } else if (this.here && d < HEARD_M && onFoot(s)) this.talk(dt);
   }
 
+  /** A burnt heap becomes a new pile only behind the player's back, and once the day has passed no fire is lit. */
+  private follow(dt: number, minute: number, away: boolean): void {
+    const { burn } = this;
+    const next = burnAt(minute, this.start, this.next);
+    const renewed = next.burnt < burn.burnt;
+    const goesOn = season().holySaturday ? !renewed || away || !!this.today : !renewed && burn.burnt > 0;
+    if (this.fresh || goesOn) {
+      burn.heat = next.heat;
+      burn.burnt = next.burnt;
+    } else burn.heat = Math.max(0, burn.heat - (dt * EMBERS) / COOLS_S);
+    this.fresh = false;
+  }
+
   private build(): void {
     if (this.pile) return;
+    this.fresh = true;
     const { x, z } = this.at;
     const { world, scene } = this.ctx;
     const y = world.heightAt(x, z);
@@ -152,6 +174,7 @@ export class Kokko {
       gear.glow.value = c.batch.glow.value;
     }
     this.sinkAt = c.batch.sinkAt;
+    this.unwatched = !!this.pile && unseen(c, this.at.x, c.world.heightAt(this.at.x, this.at.z), this.at.z, NEAR_M);
     this.actors.begin();
     if (this.near && this.arrived(c)) this.gather(c);
     this.actors.end();
@@ -211,6 +234,7 @@ export class Kokko {
     this.smoke?.dispose();
     this.smoke?.group.removeFromParent();
     this.pile = this.smoke = null;
+    if (this.embers) this.embers.points.visible = false;
     this.burn.heat = this.burn.burnt = 0;
     this.near = this.here = false;
     this.light.y = NOWHERE_Y;

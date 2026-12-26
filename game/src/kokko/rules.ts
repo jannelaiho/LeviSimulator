@@ -15,7 +15,7 @@ const FULL_AT_MIN = 40;
 const SINKS_FROM_MIN = 120;
 const END_MIN = LASTS_H * 60;
 const HEAT_AT_END = 0.3;
-const EMBERS = 0.12;
+export const EMBERS = 0.12;
 const EMBERS_AT_MIN = END_MIN + 45;
 
 export const PILE_R = 2.3;

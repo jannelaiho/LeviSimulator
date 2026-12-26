@@ -35,6 +35,7 @@ const PICTURES = {
   "Take a photo": "camera",
   "Have a coffee from the fire": "drink",
   "Call ski patrol": "phone",
+  "Answer the ringing phone": "phone",
   "Give Pekka his ring back": "hand",
   "Get up": "up",
   "Rent skis": "buy",

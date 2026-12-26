@@ -80,6 +80,7 @@ export function pocketIcon(label: string): string {
   if (/sled/.test(l)) return ICON.sled;
   if (/wallet/.test(l)) return EXTRA_ICON.wallet;
   if (/pass/.test(l)) return EXTRA_ICON.card;
+  if (/phone/.test(l)) return ICON.phone;
   if (/warmer/.test(l)) return EXTRA_ICON.flame;
   if (/skis/.test(l)) return ICON.down;
   if (/talk|mute/.test(l)) return ICON.mic;

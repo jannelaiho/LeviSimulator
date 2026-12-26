@@ -17,7 +17,8 @@ for (const line of ["this.dir.intensity = 0.4;", "emissiveIntensity: 0.25,", "op
   assert(changesLook("game/src/world/sky.ts", line), line);
 assert(changesLook("game/package-lock.json", '      "resolved": "https://registry.npmjs.org/three/-/three-0.185.0.tgz",'), "another three.js");
 assert(!changesLook("game/package-lock.json", '      "version": "2.1.0",'), "another package");
-assert(!changesLook("game/src/art/painted/light.ts", 'import { LIFT } from "./tones";'), "an import");
+assert(changesLook("game/src/art/painted/light.ts", 'import { LIFT } from "./tones";'), "an import of a style, until the built code says it binds the same");
+assert(!changesLook("game/src/drive/index.ts", 'import { LIFT } from "./tones";'), "an import that paints nothing");
 assert(!changesLook("game/src/drive/index.ts", "  if (speed > 4) this.brake(dt);"), "driving");
 assert(!changesLook("game/src/ui/map.ts", '  g.fillStyle = "#ffffff";'), "the map, which look-menus pictures");
 assert(!changesLook("game/src/art/painted/ui.css", "color: #ffffff;"), "a style's menus");
@@ -75,6 +76,17 @@ try {
     commit({ [FILE]: changed });
     assert.equal(changedLooks(repo, start), FILE, what);
   }
+  for (const [from, to, what] of [
+    ["{ a, b }", "{ a, dark as b }", "another thing under the same name, on one line"],
+    ['"./a";', '"./kunta";', "another file under the same name, on one line"],
+  ]) {
+    const start = commit({ [FILE]: before });
+    commit({ [FILE]: before.replace(from, to) });
+    assert.equal(changedLooks(repo, start), FILE, what);
+  }
+  const ordered = commit({ [FILE]: before });
+  commit({ [FILE]: `${[imports[2].replace("a, b", "b, a"), imports[0], imports[1]].join("\n")}\n${code}` });
+  assert.equal(changedLooks(repo, ordered), undefined, "one-line imports in another order draw nothing");
   const both = commit({ [FILE]: `import b, { ab } from "./a";\nexport const n = [ab, b];\n` });
   commit({ [FILE]: `import {\n  b,\n  ab,\n} from "./a";\nexport const n = [ab, b];\n` });
   assert.equal(changedLooks(repo, both), FILE, "a default import is not the named one, though its name is part of another's");

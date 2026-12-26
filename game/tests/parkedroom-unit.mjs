@@ -130,8 +130,8 @@ class Game {
         timers.splice(timers.indexOf(due), 1);
         due.f();
       }
+      for (const p of this.players) for (const m of p.inbox.splice(0)) this.hear(p, m);
       for (const p of this.players) {
-        for (const m of p.inbox.splice(0)) this.hear(p, m);
         p.sync.update(p.s, DT);
         if (p.net.client.isOnline) this.where(p, false);
       }
@@ -447,6 +447,108 @@ const parkAt = (game, p, x) => {
   walk(b, 60);
   other.run(3);
   ok(stands(b) === 0 && other.said === 0, `where a car stood in the old room is forgotten if I never came near it (${stands(b)})`);
+}
+
+for (const gone of [false, true])
+  for (const how of ["parked", "driven on"]) {
+    const { game, a, b } = await start();
+    game.drop(a);
+    drive(a, 60);
+    if (how === "parked") g.applyDriveCommand(a.s, { a: "exit" }, flat);
+    game.run(40);
+    walk(b, 7);
+    game.run(3);
+    g.applyDriveCommand(b.s, { a: "enterOwn", id: carOf(b).id }, flat);
+    game.run(1);
+    drive(b, 100);
+    g.applyDriveCommand(b.s, { a: "exit" }, flat);
+    game.run(3);
+    if (gone) game.leave(b);
+    game.join(a);
+    game.run(3);
+    const what = `a friend drove my car and parked it while I was away${gone ? ", then left" : ""}`;
+    if (how === "driven on") {
+      ok(stands(a) === "driving" && (gone || stands(b) === null), `${what}: I still sit in it, so it is with me`);
+      g.applyDriveCommand(a.s, { a: "exit" }, flat);
+      game.run(3);
+    }
+    const end = how === "parked" ? 100 : 60;
+    const c = game.add("Cilla");
+    for (const p of [a, b, c]) walk(p, end);
+    game.run(3);
+    const all = (gone ? [a, c] : [a, b, c]).map(stands);
+    ok(
+      all.every((x) => x === end),
+      `${what}, I had ${how}: it stands at ${end} for all (${all})`,
+    );
+  }
+
+{
+  const { game, a, b } = await start();
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(3);
+  const say = a.net.sendParked;
+  a.net.sendParked = () => true;
+  g.applyDriveCommand(a.s, { a: "enterOwn", id: carOf(a).id }, flat);
+  game.run(1);
+  game.drop(a);
+  a.net.sendParked = say;
+  drive(a, 60);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(40);
+  game.join(a);
+  walk(b, 60);
+  game.run(3);
+  ok(stands(a) === 60 && stands(b) === 60, `my word that I took it was lost with the connection: still believed (${stands(a)}, ${stands(b)})`);
+}
+
+for (const again of [false, true]) {
+  const { game, a, b } = await start();
+  game.leave(a);
+  game.leave(b);
+  const other = new Game();
+  await other.ready;
+  for (const [p, x] of [
+    [a, 40],
+    [b, 64],
+  ]) {
+    p.d.current = -1;
+    p.d.vehicles = [];
+    p.d.taken = [];
+    g.applyDriveCommand(p.s, { a: "wakeProp", propId: CAR, kind: "car", x: 0, z: 0, yaw: 0, color: "#ffffff" }, flat);
+    carOf(p).x = x;
+    walk(p, 50);
+    other.load(p);
+    other.players.push(p);
+    other.join(p);
+  }
+  other.run(1);
+  ok(other.said === 2, `both tell where it stands in the same instant (${other.said})`);
+  if (again) {
+    other.said = 0;
+    carOf(a).x = 45;
+    carOf(b).x = 70;
+    other.run(1);
+    ok(other.said === 2, `and once more (${other.said})`);
+  }
+  const c = other.add("Cilla");
+  walk(c, 50);
+  other.run(3);
+  const end = again ? 70 : 64;
+  ok(
+    [a, b, c].every((p) => stands(p) === end),
+    `two who tell of it at once end with the room's place (${[a, b, c].map(stands)})`,
+  );
+}
+
+{
+  const { game, a } = await start();
+  const heard = [];
+  const hear = a.net.onParked;
+  a.net.onParked = (id, p) => (heard.push(id), hear(id, p));
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(3);
+  ok(heard.length === 0, "a place that crossed no other is not sent back to who told it");
 }
 
 for (const [moved, told] of [

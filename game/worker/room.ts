@@ -216,6 +216,8 @@ const NICK_COOLDOWN_MS = 10_000;
 const MAX_STRIKES = 300;
 /** a joined socket silent this long is a ghost whose close never reached us; hidden tabs can ping once a minute */
 const SILENT_MS = 90_000;
+/** this long after somebody else's word of a parked car, the one who speaks next may not have heard it yet */
+const PARK_CROSS_MS = 10_000;
 /** above ROOM_CAP, because only its hello tells whether a new socket belongs to a player who already has a place */
 const SOCKETS_MAX = ROOM_CAP * 2;
 const REAP_EVERY_MS = 10_000;
@@ -256,6 +258,7 @@ export class Room extends DurableObject<Env> {
   private viewersTimer: ReturnType<typeof setTimeout> | null = null;
   private lastFlush = 0;
   private parked = new Map<number, [number, ...WireParked]>();
+  private parkedBy = new Map<number, { by: number; at: number; otherAt: number }>();
   private parkedSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private rosterSavedT = 0;
   private rosterSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -707,6 +710,7 @@ export class Room extends DurableObject<Env> {
         oldT = Infinity;
       for (const [k, e] of this.parked) if (e[0] < oldT) (oldT = e[0]), (oldK = k);
       this.parked.delete(oldK);
+      this.parkedBy.delete(oldK);
       for (const [ownerWs, owner] of this.conns) {
         if (!owner.a.pk?.includes(oldK)) continue;
         owner.a.pk = owner.a.pk.filter((id) => id !== oldK);
@@ -716,7 +720,7 @@ export class Room extends DurableObject<Env> {
         } catch {}
       }
     }
-    this.parked.set(pk[0], [now, ...pk]);
+    const crossed = this.park(pk, c.a.id, now);
     let ownersChanged = !!c.a.pk?.includes(pk[0]) !== !!(pk[8] & PK.taken);
     for (const [otherWs, other] of this.conns) {
       if (!other.a.pk?.includes(pk[0])) continue;
@@ -735,7 +739,17 @@ export class Room extends DurableObject<Env> {
     if (!(pk[8] & PK.moving)) this.saveParked();
     this.st.f("park");
     this.broadcast(["K", c.a.id, ...pk], ws);
+    if (crossed && !(pk[8] & (PK.moving | PK.taken))) this.send(ws, ["K", 0, ...pk]);
     return;
+  }
+
+  /** Keeps a car's place. True when another place may still be on its way to `by`, who would take that older one for the newest. */
+  private park(pk: WireParked, by: number, now: number): boolean {
+    const last = this.parkedBy.get(pk[0]);
+    const otherAt = !last ? -Infinity : last.by === by ? last.otherAt : last.at;
+    this.parked.set(pk[0], [now, ...pk]);
+    this.parkedBy.set(pk[0], { by, at: now, otherAt });
+    return now - otherAt < PARK_CROSS_MS;
   }
 
   private onInvite(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
@@ -1175,7 +1189,7 @@ export class Room extends DurableObject<Env> {
       const parked = this.parked.get(propId);
       if (!parked || !(parked[9] & PK.taken) || owned(propId)) return;
       const pose = releaseParked(parked.slice(1) as WireParked);
-      this.parked.set(propId, [Date.now(), ...pose]);
+      this.park(pose, 0, Date.now());
       this.saveParked();
       this.broadcast(["K", by, ...pose]);
     };

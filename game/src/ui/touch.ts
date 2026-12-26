@@ -240,16 +240,7 @@ export class TouchControls {
     document.addEventListener("touchend", () => audio.start(), { capture: true, passive: true });
     document.addEventListener("touchend", this.firstTap, { capture: true, passive: true });
     new TouchPages().listen();
-    const lose = () => {
-      this.endStick();
-      this.looks.clear();
-      this.m3.reset();
-      this.risk.cancel();
-      if (this.press) clearTimeout(this.press.timer), (this.press = null);
-      this.qHeld = -1;
-      for (const b of this.el.querySelectorAll(".dn")) b.classList.remove("dn");
-      releaseAll();
-    };
+    const lose = () => this.letGo();
     addEventListener("blur", lose);
     document.addEventListener("visibilitychange", () => document.hidden && lose());
     addEventListener("pagehide", lose);
@@ -261,14 +252,9 @@ export class TouchControls {
 
   update(): void {
     const c = this.o.ctx();
+    if (!c.playing) return this.hide();
     this.c = c;
-    const on = c.playing;
-    this.el.classList.toggle("on", on);
-    if (!on) {
-      document.documentElement.classList.remove("tc-cov", "hud-quiet", "drive-moving", "task-open");
-      if (this.stick) this.endStick();
-      return;
-    }
+    this.el.classList.add("on");
     if (this.wheelKey && !c.wheel) {
       sendKey(this.wheelKey, false);
       this.wheelKey = null;
@@ -298,6 +284,26 @@ export class TouchControls {
     }
     if (game && !this.m3.padOwned) this.buildPad(c);
     if (!this.stick) this.placeHome();
+  }
+
+  hide(): void {
+    if (!this.el.classList.contains("on")) return;
+    this.c = { ...this.c, playing: false };
+    this.letGo();
+    this.setMenu(false);
+    this.el.classList.remove("on");
+    document.documentElement.classList.remove("tc-cov", "hud-quiet", "drive-moving", "task-open");
+  }
+
+  private letGo(): void {
+    this.endStick();
+    this.looks.clear();
+    this.m3.reset();
+    this.risk.cancel();
+    if (this.press) clearTimeout(this.press.timer), (this.press = null);
+    this.qHeld = -1;
+    for (const b of this.el.querySelectorAll(".dn")) b.classList.remove("dn");
+    releaseAll();
   }
 
   private button(parent: HTMLElement, cls: string, label: string, code: string, kind: "tap" | "hold" | "wheel"): HTMLDivElement {

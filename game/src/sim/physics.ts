@@ -600,7 +600,7 @@ export function liftSpeed(type: string): number {
   return 3;
 }
 
-const LIFT_HURRY = 5;
+export const LIFT_HURRY = 5;
 
 /** How many times its usual pace the player's lift ride goes. */
 export function liftPace(s: SimState): number {

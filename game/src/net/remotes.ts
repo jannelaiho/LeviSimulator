@@ -428,6 +428,8 @@ const HAND_GATE: RemoteHandGate = {
 class UpdFrame {
   s!: Sample;
   time = 0;
+  /** the room's clock, ahead of the time they are drawn at */
+  now = 0;
   dt = 0;
   world!: World;
   mode: Sample["mode"] = "walk";
@@ -875,7 +877,7 @@ export class RemotePlayer {
     Object.assign(ON_THE_LIFT, s);
     ON_THE_LIFT.y = fr.y;
     this.hurriesLift = hurriesOnLift(this.samples, kind, this.hurriesLift);
-    const at = lift.place(this.id, kind, ON_THE_LIFT, fr.dt, world.heightAt, riddenSince(this.samples, this.delay), this.hurriesLift);
+    const at = lift.place(this.id, kind, ON_THE_LIFT, fr.dt, world.heightAt, riddenSince(this.samples, s, fr.now, this.hurriesLift), this.hurriesLift);
     off.set(at.x - s.x, at.y - fr.y, at.z - s.z);
     ON_THE_LIFT.x = at.x;
     ON_THE_LIFT.z = at.z;
@@ -1556,6 +1558,7 @@ export class RemotePlayer {
     const drawn = this.onTheWay(s, dt);
     fr.s = drawn;
     fr.time = time;
+    fr.now = t + this.delay;
     fr.dt = dt;
     fr.world = world;
     fr.rideKind = rideKind;

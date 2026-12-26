@@ -731,6 +731,80 @@ for (const [what, state, half, front] of [
     ok(hurried && !apart, `and who sat ahead of me stays when it stops and no more news comes (${apart} frames apart)`);
   }
 
+  {
+    const LINE_S = 0.1;
+    const STALL_S = 4;
+    /**
+     * Me and a friend on one lift for `secs`: they start `gap` m ahead, `theirs(t)` is their pace, and what they send at `t` comes at `comes(t)`.
+     * Returns in how many frames after the first three seconds we sit together and how many there were, and by how much they are drawn away from me at the most.
+     */
+    const rideWith = (gap, comes, { secs = 8, theirs = () => 5, rise = 0 } = {}) => {
+      const { remotes, screen } = screenOf([2]);
+      const level = Math.sqrt(1 - rise * rise);
+      let mine = 0;
+      let ridden = gap;
+      const at = (s) => ({ x: 0, y: 8 + s * rise, z: -s * level, yaw: 0 });
+      remotes.placeMe = (lift, id, dt) => lift.place(id, "chair", at(mine), dt, () => 0);
+      remotes.lift.seatAt = (_, z) => 8 - (z * rise) / level;
+      const r = remotes.map.get(2);
+      const post = [];
+      let together = 0;
+      let frames = 0;
+      let away = 0;
+      for (let n = 0; n < secs * 60; n++) {
+        const t = n / 60;
+        mine += 5 / 60;
+        ridden += theirs(t) / 60;
+        if (n % 6 === 0)
+          post.push({ due: Math.max(post.at(-1)?.due ?? 0, comes(t)), state: { id: 2, mode: "lift", ...at(ridden), speed: theirs(t), flags: seated } });
+        let newest = null;
+        while (post.length && post[0].due <= t) newest = post.shift();
+        if (newest) screen.hear([newest.state]);
+        screen.frame(1 / 60);
+        if (t < 3) continue;
+        frames++;
+        if (remotes.lift.together(1, 2)) together++;
+        away = Math.max(away, Math.abs(r.held.z - at(mine).z));
+      }
+      return { together, frames, away };
+    };
+    const good = (t) => t + LINE_S;
+    /** nothing comes for `stall` s, then what is older than `old` s, and the rest `gap` s later */
+    const stalled = (stall, old, gap) => (t) => {
+      const end = STALL_S + stall;
+      if (good(t) < STALL_S) return good(t);
+      return good(t) < end - old ? end : Math.max(good(t), end + gap);
+    };
+    const parted = [];
+    let tried = 0;
+    let away = 0;
+    for (const gap of [-5, 5])
+      for (const rise of [0, 0.5])
+        for (const stall of [0.5, 1, 1.5, 2])
+          for (const old of [0.2, 0.6, 1, 1.5, 1.9].filter((s) => s < stall))
+            for (const wait of [0.04, 0.12, 0.45]) {
+              tried++;
+              const ride = rideWith(gap, stalled(stall, old, wait), { rise });
+              away = Math.max(away, ride.away);
+              if (ride.together < ride.frames) parted.push(`${gap} m, rise ${rise}, ${stall}/${old}/${wait} s`);
+            }
+    ok(
+      !parted.length && away < 0.1,
+      `a friend stays in my chair when their line stalls for up to 2 s (${parted.length} of ${tried} stalls part us${parted.length ? `: ${parted[0]}` : ""}; ${away.toFixed(2)} m away at the most)`,
+    );
+    const next = rideWith(-11, stalled(1.5, 1, 0.12));
+    ok(next.together === 0, `and one in the next chair does not hop into mine then (${next.together} frames)`);
+    for (const [what, theirs] of [
+      ["falls behind", (t) => (t > 4 && t < 7 ? 1 : 5)],
+      ["rides ahead", (t) => (t > 4 && t < 7 ? 9 : 5)],
+    ]) {
+      const [before, after] = [4, 10].map((secs) => rideWith(0, good, { secs, theirs }));
+      ok(before.together === before.frames && after.frames - after.together > 2 * 60, `who really ${what} gets a chair of their own`);
+    }
+    const gone = rideWith(0, (t) => (t < 4 ? good(t) : Infinity), { secs: 12 });
+    ok(gone.together < 6 * 60, `and so does one whose line stays dead (${(gone.together / 60 - 1).toFixed(1)} s later)`);
+  }
+
   for (const [what, flags, prop, n] of [
     ["chair", seated, "chair", 5],
     ["cabin", seated | g.F.gondola, "gondola", 4],

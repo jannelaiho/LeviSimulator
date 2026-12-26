@@ -421,7 +421,7 @@ const open = (served, { due = false, online = true, pb = {}, own = {}, muted = [
       handles: {
         beaten: { list: () => list, line: () => ({ nick: "P2", title: "T", value: "1", mine: "2" }), told: () => did.push("told"), onPhone: () => phoneHas },
         ghost: { courses: [{ id: PISTE, pts: [[50, 60]] }], race: async (piste, run) => (did.push(`race ${piste} ${run}`), here) },
-        guide: { isMarked: () => false, setWaypoint: (e, p) => did.push(`mark ${e.id} ${p.x} ${p.z}`), taxi() {} },
+        guide: { isMarked: () => false, workToday: () => null, setWaypoint: (e, p) => did.push(`mark ${e.id} ${p.x} ${p.z}`), taxi() {} },
         quests: { nearestGiver: () => null, sections: [] },
         events: { rules: { around: () => [], plan: () => [] } },
         phone: { openAt: (app, item) => did.push(`open ${app} ${item}`) },

@@ -49,6 +49,14 @@ export interface TodayEvening extends Spot {
   n?: number;
 }
 
+export interface TodayWork extends Spot {
+  id: string;
+  name: string;
+  icon: string;
+  title: string;
+  line: string;
+}
+
 export interface TodayBeaten {
   id: string;
   nick: string;
@@ -70,6 +78,7 @@ export interface TodayModel {
   quest: TodayQuest | null;
   run: TodayRun | null;
   evening: TodayEvening | null;
+  work: TodayWork | null;
   beaten: TodayBeaten | null;
 }
 
@@ -104,14 +113,14 @@ export function nextHappening(plan: readonly Happening[], now: number): TodayHap
 export interface Acts {
   fare: (p: Spot) => number | null;
   dist: (p: Spot) => string;
-  marked: (id: string) => boolean;
+  marked: (id: string, p: Spot) => boolean;
 }
 
 function acts(id: string, p: Spot, a: Acts): string {
   const fare = a.fare(p);
   const far = fare !== null;
   return (
-    `<span class="td-acts"><button type="button" data-a="map" data-id="${esc(id)}">${a.marked(id) ? "Clear marker" : `Show on map · ${esc(a.dist(p))}`}</button>` +
+    `<span class="td-acts"><button type="button" data-a="map" data-id="${esc(id)}">${a.marked(id, p) ? "Clear marker" : `Show on map · ${esc(a.dist(p))}`}</button>` +
     (far ? `<button type="button" data-a="taxi" data-id="${esc(id)}">Taxi · €${fare}</button>` : "") +
     "</span>"
   );
@@ -137,7 +146,7 @@ export function renderToday(m: TodayModel, a: Acts): string {
     : "";
   const b = m.beaten;
   const beaten = b
-    ? `<section><h3>${esc(b.nick)} beat you</h3><p><b>${esc(b.title)}</b> <span>${esc(b.value)}, yours ${esc(b.mine)}</span></p>` +
+    ? `<section class="td-beaten"><h3>${esc(b.nick)} beat you</h3><p><b>${esc(b.title)}</b> <span>${esc(b.value)}, yours ${esc(b.mine)}</span></p>` +
       `<p class="at">${esc(b.how)}${b.more ? ` ${b.more} more on your phone.` : ""}</p>` +
       (b.spot ? acts(b.id, b.spot, a) : `<span class="td-acts"><button type="button" data-a="board" data-id="${esc(b.id)}">See the board</button></span>`) +
       "</section>"
@@ -146,15 +155,17 @@ export function renderToday(m: TodayModel, a: Acts): string {
   const evening = e
     ? `<section><h3>Tonight</h3><p><b>${esc(e.title)}</b>${progress(e.v, e.n)}</p><p class="at">${esc(e.line)}</p>${acts(e.id, e, a)}</section>`
     : "";
+  const w = m.evening ? null : m.work;
+  const work = w ? `<section class="td-work"><h3>Paid work</h3><p><b>${esc(w.title)}</b></p><p class="at">${esc(w.line)}</p>${acts(w.id, w, a)}</section>` : "";
   const hap = m.happening
     ? `<section><h3>Next happening</h3><p><b>${esc(m.happening.title)}</b> <span>${esc(m.happening.when)}</span></p><p class="at">${esc(m.happening.place)}</p>${acts(m.happening.id, m.happening, a)}</section>`
     : "";
   const q =
     m.quest && ((!m.evening && !b) || m.quest.ready)
-      ? `<section><h3>Nearest quest</h3><p><b>${esc(m.quest.name)}</b> <span>${m.quest.ready ? "is waiting for your report" : "has a job for you"}</span></p>${acts(m.quest.id, m.quest, a)}</section>`
+      ? `<section><h3>Nearest quest</h3><p><b>${esc(m.quest.name)}</b> <span>${m.quest.ready ? "is waiting for your report" : "needs a hand"}</span></p>${acts(m.quest.id, m.quest, a)}</section>`
       : "";
   return (
     `<header><h2>Today</h2><span>${m.haveGoals ? `new three in ${esc(m.left)}${m.streak ? ` · ${esc(m.streak)}` : ""}` : ""}</span></header>` +
-    `${beaten}<ul class="td-goals">${goals}</ul>${evening}${run}${hap}${q}<footer>${closeButton()}</footer>`
+    `<div class="td-all">${beaten}<ul class="td-goals">${goals}</ul>${evening}${work}${run}${hap}${q}</div><footer>${closeButton()}</footer>`
   );
 }

@@ -4,7 +4,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rm
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { changedArtShader, OWN, touchesArtShaders } from "./artShaders.mjs";
-import { changedLooks, UNDRAWN } from "./changesLooks.mjs";
+import { changedLooks, sameCode, UNDRAWN } from "./changesLooks.mjs";
 
 /** The looks that look-pairs.mjs pictures, one sheet each. */
 export const STYLES = ["painted", "kunta"];
@@ -85,6 +85,21 @@ export function noSheetsExplained(description, looks) {
   return new RegExp(`^[ \\t>*_\`-]*${noSheetsLine(looks)}[ \\t*_\`]*[^\\s<*_\`]`, "m").test(description.replace(/<!--[\s\S]*?-->/g, ""));
 }
 
+/**
+ * The marks of HEAD and of the branch's earlier commits whose drawn files differ from HEAD's only in comments, layout and how imports are written:
+ * what was said or pictured of those still holds.
+ */
+export function looksMarksStillGood(repo, base) {
+  const git = gitIn(repo);
+  const [, ...earlier] = git("rev-list", "--topo-order", `${base}..HEAD`).split("\n").filter(Boolean);
+  const alike = earlier.filter((commit) => {
+    const names = git("diff", "--name-only", "--no-renames", commit, "HEAD").split("\n");
+    return names.filter((file) => file && drawn(file)).every((file) => sameCode(repo, commit, "HEAD", file));
+  });
+  const marks = [looksMark(repo, base, "HEAD"), ...alike.map((commit) => looksMark(repo, git("merge-base", base, commit).trim(), commit))];
+  return [...new Set(marks.filter(Boolean))];
+}
+
 const passedFile = (repo) => path.join(gitIn(repo)("rev-parse", "--path-format=absolute", "--git-common-dir").trim(), "art-shaders-passed");
 
 export const noteShadersPassed = (repo, shaders) => appendFileSync(passedFile(repo), `${shaders}\n`);
@@ -106,8 +121,9 @@ const TO_DO = {
     if (!file) return "";
     const description = readFileSync(descriptionFile, "utf8");
     const looks = looksMark(repo, base, "HEAD");
-    const missing = !noSheetsExplained(description, looks) && sheetsMissing(description, looks);
-    if (!missing) return "";
+    const done = (mark) => noSheetsExplained(description, mark) || !sheetsMissing(description, mark);
+    if (done(looks) || looksMarksStillGood(repo, base).some(done)) return "";
+    const missing = sheetsMissing(description, looks);
     const why =
       missing === "old"
         ? ", and the sheets in the description are not of the change as it is now, or their link texts do not say so (keep the text that tools/pr-assets.sh prints)"

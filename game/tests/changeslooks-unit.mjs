@@ -56,14 +56,28 @@ const commit = (files) => {
 try {
   git("init", "-qb", "main");
   const FILE = "game/src/render/budget.ts";
-  const before = 'import { a } from "./a";\n\nexport const near = (x: number) => a(x, 0.5);\n';
+  const code = "\nexport const near = (x: number) => a(x, b, c, n.d);\n";
+  const imports = ['import c from "./c";', 'import * as n from "./n";', 'import { a, b } from "./a";'];
+  const before = `${imports.join("\n")}\n${code}`;
   const base = commit({ [FILE]: before });
-  commit({ [FILE]: 'import {\n  a,\n  b,\n} from "../math";\n\n// how near\nexport const near = (x: number) =>\n  a(x, 0.5); // half\n' });
-  assert.equal(changedLooks(repo, base), undefined, "imports over several lines and comments draw nothing");
-  commit({ [FILE]: before.replace("0.5", "0.6") });
-  assert.equal(changedLooks(repo, base), FILE, "a number in drawing code");
-  commit({ [FILE]: before, "game/src/render/new.ts": 'import { a } from "./a";\n\nexport const n = a;\n' });
-  assert.equal(changedLooks(repo, base), "game/src/render/new.ts", "a new file");
+  const rewritten = 'import {\n  b,\n} from "./a";\nimport * as n from "./n";\nimport {\n  a,\n} from "./a";\nimport c from "./c";\n\n// how near\n';
+  commit({ [FILE]: `${rewritten}export const near = (x: number) =>\n  a(x, b, c, n.d); // half\n` });
+  assert.equal(changedLooks(repo, base), undefined, "imports rewritten, moved and split, and comments, draw nothing");
+  for (const [from, to, what] of [
+    ["  b,\n", "  dark as b,\n", "another thing under the same name"],
+    ['} from "./a";', '} from "./kunta";', "another file under the same name"],
+    ["a(x, b, c, n.d)", "a(x, c, b, n.d)", "drawing code"],
+  ]) {
+    const text = `import {\n  a,\n  b,\n} from "./a";\nimport c from "./c";\nimport * as n from "./n";\n${code}`;
+    const start = commit({ [FILE]: text });
+    const changed = text.replace(from, to);
+    assert.notEqual(changed, text, what);
+    commit({ [FILE]: changed });
+    assert.equal(changedLooks(repo, start), FILE, what);
+  }
+  const last = commit({ [FILE]: before });
+  commit({ "game/src/render/new.ts": "export const n = 1;\n" });
+  assert.equal(changedLooks(repo, last), "game/src/render/new.ts", "a new file");
 } finally {
   rmSync(repo, { recursive: true, force: true });
 }

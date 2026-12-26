@@ -17,18 +17,33 @@ export function changesLook(file, line) {
 /** Whether `file` shapes the inside of rooms or the people at work there. */
 export const touchesRooms = (file) => /^(game\/src|places)\/(.*\/)?interiors\/|^game\/src\/art\/\w+\/rooms?\.ts$/.test(file);
 
-const IMPORTS = /(^|[;\n}])import[\w$*{},\s]*from"[^"\n]*";/g;
+const IMPORT = /(?<=^|[;\n}])import([\w$*{},\s]*)from("[^"\n]*");/g;
 
-/** Whether `file` differs between two commits by comments and layout alone, or with `imports` also by what it imports from where. */
-export function sameCode(repo, from, to, file, { imports = false } = {}) {
+/** Built code as the names it binds, in any order, and the rest. */
+function namesAndRest(built) {
+  const names = [];
+  const rest = built.replace(IMPORT, (_, clause, source) => {
+    const [, braced = ""] = /\{([^}]*)\}/.exec(clause) ?? [];
+    const plain = clause.replace(/\{[^}]*\}/, "").split(",");
+    for (const name of [...braced.split(","), ...plain].map((part) => part.trim()).filter(Boolean)) {
+      const [, imported, local] = /^(\S+?)\s*(?:\bas\s+(\S+))?$/.exec(name);
+      const whole = braced.includes(name) ? imported : name.startsWith("*") ? "*" : "default";
+      names.push(`${local ?? imported} ${whole} ${source}`);
+    }
+    return "";
+  });
+  return `${names.sort().join("\n")}\n${rest}`;
+}
+
+/** Whether `file` differs between two commits by nothing but comments, layout and how its imports are written and ordered. */
+export function sameCode(repo, from, to, file) {
   if (!/\.(ts|mjs|js)$/.test(file)) return false;
   try {
     const esbuild = createRequire(import.meta.url)("esbuild");
     const code = (commit) => {
       const source = execFileSync("git", ["-C", repo, "show", `${commit}:${file}`], { encoding: "utf8", maxBuffer: 1 << 28, stdio: "pipe" });
       const options = { loader: file.endsWith(".ts") ? "ts" : "js", legalComments: "none", minifyWhitespace: true, minifySyntax: true };
-      const built = esbuild.transformSync(source, options).code;
-      return imports ? built.replace(IMPORTS, "$1") : built;
+      return namesAndRest(esbuild.transformSync(source, options).code);
     };
     return code(from) === code(to);
   } catch {
@@ -57,5 +72,5 @@ export function changedLooks(repo, base) {
   const flags = "-U0 --no-renames --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/".split(" ");
   const args = ["-C", repo, "-c", "core.quotePath=false", "diff", ...flags, base, "HEAD", "--", "game/src", "places", "game/package-lock.json"];
   const diff = execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });
-  return fileThatChangesLooks(diff, (file) => sameCode(repo, base, "HEAD", file, { imports: true }));
+  return fileThatChangesLooks(diff, (file) => sameCode(repo, base, "HEAD", file));
 }

@@ -44,7 +44,7 @@ After opening, or after a push of new commits of the branch's own, one line name
   is done for the change as it is now: the check passed in this checkout, or both sheets are in the description under the link
   texts that tools/pr-assets.sh prints, or the description says why there are none on the line the reminder gives. Commits to tests, tools or documents leave both valid, and so does taking main in, unless
   main changed lines right beside the branch's own or the heading of the same function. For the pictures, so do later commits that change only comments
-  and layout in drawn code, and none is asked for a file the branch changes in comments, layout and imports alone.
+  and layout in drawn code, and none is asked for a file the branch changes only in comments, layout and how its imports are written and ordered.
 A run on an open pull request warns when .claude/, CLAUDE.md or AGENTS.md changed since its clean review, which then no longer counts.
 After the description is sent, a warning names each picture whose link GitHub did not store as it was written.
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the

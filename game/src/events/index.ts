@@ -1123,7 +1123,7 @@ export class EventSystem {
     if (this.hooted.size > 300) this.hooted.clear();
     let h = 0;
     for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
-    this.say(onTouch(lines[Math.abs(h + k) % lines.length]), x, y, z);
+    this.say(keyText(onTouch(lines[Math.abs(h + k) % lines.length])), x, y, z);
   }
 
   private readonly solid = (x: number, z: number, r: number): boolean => touchesSolid(this.o.world, x, z, r);

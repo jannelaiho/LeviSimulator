@@ -157,7 +157,7 @@
   .enc-line,
   .map-todo .q button,
   .pop-card button,
-  .snd-panel .pwa-row button,
+  .snd-panel :is(.pwa-row button, .set-btn),
   .fg-sheet button,
   .pf-seg button,
   .pf-confirm .row .pf-mi {
@@ -185,7 +185,7 @@
     background: var(--k-green-lit);
   }
   .pop-card button:is(:hover, :focus-visible),
-  .snd-panel .pwa-row button:is(:hover, :focus-visible),
+  .snd-panel :is(.pwa-row button, .set-btn):is(:hover, :focus-visible),
   .map-todo .q button:is(:hover, :focus-visible, .on),
   .pf-seg button.on,
   .fg-sheet .fg-tagrow button.on {

@@ -1,4 +1,4 @@
-import { keyText, withKeyLayout } from "../ui/keyLayout";
+import { keyText, withKeyLayout, zoomKey } from "../ui/keyLayout";
 import type { World } from "../types";
 import type { RemotePlayer } from "../net/remotes";
 import { type EvMarker, eventMarkers } from "../events/markers";
@@ -321,9 +321,18 @@ export class BigMap {
       ctl.append(b);
       return b;
     };
-    btn("+", "Zoom in (+)", () => this.step(1 / ZOOM_STEP)).dataset.a = "in";
-    btn("−", "Zoom out (−)", () => this.step(ZOOM_STEP)).dataset.a = "out";
-    btn(CENTRE_SVG, "Centre on me (C)", () => this.centre()).dataset.a = "me";
+    const zoomIn = btn("+", "", () => this.step(1 / ZOOM_STEP));
+    zoomIn.dataset.a = "in";
+    const zoomOut = btn("−", "", () => this.step(ZOOM_STEP));
+    zoomOut.dataset.a = "out";
+    const me = btn(CENTRE_SVG, "", () => this.centre());
+    me.dataset.a = "me";
+    const name = (b: HTMLElement, title: string): void => b.setAttribute("aria-label", (b.title = title));
+    withKeyLayout(() => {
+      name(zoomIn, `Zoom in (${zoomKey("+")})`);
+      name(zoomOut, `Zoom out (${zoomKey("−")})`);
+      name(me, keyText("Centre on me (C)"));
+    });
     if (PHONE) btn("Today", "Today, taxi and ping", () => this.overlay.classList.toggle("side"), "wide").dataset.a = "side";
 
     const bl = document.createElement("div");
@@ -356,7 +365,13 @@ export class BigMap {
 
     const hint = document.createElement("div");
     hint.className = "map2-hint";
-    withKeyLayout(() => (hint.innerHTML = keyText("Drag · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>M</kbd> close")));
+    withKeyLayout(
+      () =>
+        (hint.innerHTML = keyText("Drag · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>M</kbd> close").replace(
+          "<kbd>+</kbd><kbd>−</kbd>",
+          `<kbd>${zoomKey("+")}</kbd><kbd>${zoomKey("−")}</kbd>`,
+        )),
+    );
 
     const credit = PHONE ? document.createElement("div") : null;
     if (credit) {

@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import { STEP_MS, StepMark } from "./stepMark";
 import { stripEmoji } from "../ui/theme";
 import { escapeHtml } from "../ui/escapeHtml.ts";
@@ -55,7 +56,7 @@ export class QuestTracker {
 
   set(v: TrackerView | null): void {
     const html = v
-      ? `<div class="qt-h">${escapeHtml(onTouch(stripEmoji(v.header)))}<span class="qt-x" title="Quit this quest (Backspace)">quit</span></div><div class="qt-t">${escapeHtml(stripEmoji(v.title))}</div><div class="qt-s">${escapeHtml(onTouch(stripEmoji(v.step)))}</div>${v.prog ? `<div class="qt-p">${escapeHtml(v.prog)}</div>` : ""}${v.who ? `<div class="qt-w">${escapeHtml(v.who)}</div>` : ""}`
+      ? `<div class="qt-h">${escapeHtml(keyText(onTouch(stripEmoji(v.header))))}<span class="qt-x" title="Quit this quest (Backspace)">quit</span></div><div class="qt-t">${escapeHtml(stripEmoji(v.title))}</div><div class="qt-s">${escapeHtml(keyText(onTouch(stripEmoji(v.step))))}</div>${v.prog ? `<div class="qt-p">${escapeHtml(keyText(v.prog))}</div>` : ""}${v.who ? `<div class="qt-w">${escapeHtml(v.who)}</div>` : ""}`
       : "";
     if (html === this.html) return;
     this.html = html;

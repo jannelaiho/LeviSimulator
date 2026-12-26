@@ -1,7 +1,7 @@
 import { RadialWheel, type WheelGeometry, type WheelSlot } from "./radialWheel";
 import { choiceKey, layoutChoices, refusal, stepSlot } from "./choiceLayout";
 import { keysHint, type WheelNode } from "./wheelKeys";
-import { padButtons } from "./keyLayout";
+import { keyText, padButtons } from "./keyLayout";
 import { stripEmoji } from "./theme";
 
 export interface Choice {
@@ -319,7 +319,7 @@ export class ChoiceWheel {
         : "Tap to choose"
       : pad
         ? `${pad.south} choose · ${pad.east} ${canBack ? "back" : "leave"}`
-        : `${keysHint(n)}${canBack ? " · Esc back" : " · E leave"}`;
+        : `${keysHint(n)}${canBack ? " · Esc back" : ` · ${keyText("E")} leave`}`;
     this.w.retitle(g ? `${stripEmoji(s.title)} › ${g.label}` : stripEmoji(s.title), hint, why || (s.idle ?? ""));
     if (this.keyed && this.w.selected < 0) this.keyed = false;
   }

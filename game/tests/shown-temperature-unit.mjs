@@ -13,7 +13,7 @@ const out = await build({
       `export { tickXc, xcOf } from "./src/sim/xc.ts";`,
       `export { gatherWorld } from "./src/radio/world.ts";`,
       `export { stampText } from "./src/webcams/webcams.ts";`,
-      `export { wxPhoneLine } from "./src/weather/runtime.ts";`,
+      `export { wxPanelLines, wxPhoneLine } from "./src/weather/runtime.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -45,7 +45,8 @@ for (const [c, shown] of [
   [6.2, "6 °C"],
 ]) {
   wx.tempC = wx.hereC = c;
-  ok(M.wxPhoneLine().includes(shown), `${c}: the phone says ${shown}`);
+  for (const line of [M.wxPhoneLine(), M.wxPanelLines().join("\n")])
+    ok(line.includes(shown.replace(" ", "\u00a0")) && !line.includes(" °C"), `${c}: the phone says ${shown}, and no line breaks before the unit`);
 
   const s = M.newState(0, 0, 1);
   s.time = 13 * 60 + 5;

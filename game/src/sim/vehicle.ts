@@ -419,10 +419,8 @@ function boardTaxi(s: SimState): void {
   const p = s.player;
   const t = d.taxi;
   if (!t || t.phase !== "waiting" || Math.hypot(t.x - p.x, t.z - p.z) > 8) return;
-  if (p.mode === "ski") {
-    p.mode = "walk";
-    toast(s, "Skis off, skis in the boot.");
-  }
+  const skis = p.mode === "ski";
+  if (skis) p.mode = "walk";
   if (p.mode !== "walk") return;
   if (s.stats.money < t.fee) return toast(s, `The driver checks your card: declined. "€${t.fee}, ystävä." Get some money first.`, "bad");
   s.stats.money -= t.fee;
@@ -432,12 +430,13 @@ function boardTaxi(s: SimState): void {
   t.side = (p.x - t.x) * Math.cos(t.yaw) - (p.z - t.z) * Math.sin(t.yaw) > 0 ? 1 : -1;
   p.mode = "drive";
   d.current = -1;
+  const trip = `${skis ? "Skis in the boot. " : ""}Taxi to ${t.dest.name}. €${t.fee}.`;
   toast(
     s,
     pick(s, [
-      `Taxi to ${t.dest.name}. €${t.fee}. The driver has not said a word and never will.`,
-      `Taxi to ${t.dest.name}. €${t.fee}. The driver does 80 on sheet ice with one finger.`,
-      `Taxi to ${t.dest.name}. €${t.fee}. Your mum would be proud.`,
+      `${trip} The driver has not said a word and never will.`,
+      `${trip} The driver does 80 on sheet ice with one finger.`,
+      `${trip} Your mum would be proud.`,
     ]),
     "good",
   );
@@ -1600,6 +1599,17 @@ function policeWant(s: SimState, w: SimWorld, dist: number, playerSpeed: number,
   return want;
 }
 
+const PULL_OVER_GRACE_S = 1.5;
+const SLOWING_MS2 = 0.2;
+
+/** Standing still or slowing down counts as pulling over; driving on for a moment does not. */
+function drivesOn(c: PoliceState, driving: boolean, speed: number, dt: number): boolean {
+  const slowing = speed < (c.sawSpeed ?? speed) - SLOWING_MS2 * dt;
+  c.sawSpeed = speed;
+  if (speed >= (driving ? 2.5 : 1.5) && !slowing) c.driveOnT = (c.driveOnT ?? 0) + dt;
+  return (c.driveOnT ?? 0) > PULL_OVER_GRACE_S;
+}
+
 function policeAftermath(s: SimState, pv: VehicleState | null, playerSpeed: number, dist: number, wanted: boolean, sees: boolean, dt: number): void {
   const d = driveOf(s);
   const c = d.police!;
@@ -1610,7 +1620,8 @@ function policeAftermath(s: SimState, pv: VehicleState | null, playerSpeed: numb
       c.warned = true;
       toast(s, '"POLIISI! Pysähdy!" Stop the vehicle and face the music.', "bad");
     }
-    if (s.stats.intox > 15 && wantedStars(s) < 2) addHeat(s, Math.max(0, POLICE_HEAT + 1 - (s.brawl?.heat ?? 0)), "drunk driving");
+    if (drivesOn(c, !!pv, playerSpeed, dt) && s.stats.intox > 15 && wantedStars(s) < 2)
+      addHeat(s, Math.max(0, POLICE_HEAT + 1 - (s.brawl?.heat ?? 0)), "drunk driving");
   }
   if (p.mode === "drive" && pv) {
     c.lastCar = pv.id;

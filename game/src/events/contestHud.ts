@@ -123,7 +123,7 @@ export class ContestHud {
         .sort((x, y) => y.v - x.v)
         .slice(0, 4);
       return this.hudPanel(
-        `${titleHtml(`🎤 KARAOKE NIGHT at ${this.stage.places.karaoke.name}`)}<div>Press <b>E</b> at the <b>KARAOKE</b> sign on the stage to sing.</div><div class="more" style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v}</span>`).join(" · ")}</div>`,
+        `${titleHtml(`🎤 KARAOKE NIGHT at ${this.stage.places.karaoke.name}`)}<div>Press <b>E</b> at the <b>KARAOKE</b> sign on the stage to sing.</div><div class="more" style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span class="one" style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v}</span>`).join(" · ")}</div>`,
       );
     }
     this.hudPanel(null);
@@ -132,7 +132,7 @@ export class ContestHud {
   private airResultHtml(a: AirRun, h: Happening | null): string {
     const L = a.last;
     let html = L
-      ? `${titleHtml(`${L.landed ? "🎿" : "💥"} ${L.name} · ${L.air.toFixed(1)} s air`)}<div>${JUDGES.map((j, i) => `${j} <b>${L.judges[i].toFixed(1)}</b>`).join(" · ")}<br>= <b style="font-size:18px">${L.total.toFixed(1)}</b> / 30</div>`
+      ? `${titleHtml(`${L.landed ? "🎿" : "💥"} ${L.name} · ${L.air.toFixed(1)} s air`)}<div>${JUDGES.map((j, i) => `<span class="one">${j} <b>${L.judges[i].toFixed(1)}</b></span>`).join(" · ")}<br>= <b style="font-size:18px">${L.total.toFixed(1)}</b> / 30</div>`
       : titleHtml("🎿 BIG AIR");
     if (h) {
       const rows = [
@@ -141,7 +141,7 @@ export class ContestHud {
       ]
         .sort((x, y) => y.v - x.v)
         .slice(0, 5);
-      html += `<div class="more" style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v.toFixed(1)}</span>`).join(" · ")}</div>`;
+      html += `<div class="more" style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span class="one" style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v.toFixed(1)}</span>`).join(" · ")}</div>`;
     }
     const left = AIR_TRIES - a.tries;
     if (left > 0)

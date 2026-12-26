@@ -99,6 +99,8 @@ export interface PoliceState {
   offD?: number;
   stuckMsg?: boolean;
   fleeT?: number;
+  driveOnT?: number;
+  sawSpeed?: number;
   losT?: number;
   seenN?: number;
   sgen?: number;

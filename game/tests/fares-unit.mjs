@@ -30,6 +30,14 @@ const taxi = (money, fee) => {
 };
 {
   const s = taxi(30, 30);
+  const skier = player(30);
+  skier.player.mode = "ski";
+  M.driveOf(skier).taxi = { phase: "waiting", x: 2, z: 0, yaw: 0, speed: 0, t: 0, dest: { name: "Hotel", x: 900, z: 0 }, fee: 30 };
+  M.applyDriveCommand(skier, { a: "boardTaxi" }, world);
+  ok(
+    skier.events.length === 1 && /^Skis in the boot\. Taxi to Hotel/.test(skier.events[0].text),
+    "a skier gets one message on boarding, so the next one is not kept waiting",
+  );
   ok(s.stats.money === 0 && s.drive.taxi.phase === "riding", `a taxi ride takes its fare on boarding (€${s.stats.money} of €30 left)`);
   M.applyDriveCommand(s, { a: "taxiTargetGone", who: "Aino" }, world);
   ok(s.stats.money === 30, "a fare for a friend who left is paid back");

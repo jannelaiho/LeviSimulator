@@ -11,7 +11,7 @@ export { POLICE_BLIPS } from "./src/npc/police.ts";
 export { DriveSystem } from "./src/drive/index.ts";
 export { NearList } from "./src/drive/nearList.ts";
 export { applyBrawlCommand } from "./src/sim/brawl.ts";
-export { applyDriveCommand } from "./src/sim/vehicle.ts";
+export { applyDriveCommand, driveOf, makeVehicle, stepDrive, tickDrive } from "./src/sim/vehicle.ts";
 export { wantedStars } from "./src/sim/wanted.ts";
 export { kindToTake } from "./src/drive/npcBridge.ts";
 export { NpcShare } from "./src/npcshare/share.ts";
@@ -24,7 +24,14 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const world = { heightAt: () => 0, collide: () => false, isOnRoad: () => true, features: { venues: [] } };
+const world = {
+  heightAt: () => 0,
+  normalAt: (_x, _z, n) => Object.assign(n, { x: 0, y: 1, z: 0 }),
+  pisteAt: () => null,
+  collide: () => false,
+  isOnRoad: () => true,
+  features: { venues: [] },
+};
 const force = () => new M.PoliceForce(world, {}, {}, 1);
 
 {
@@ -338,6 +345,46 @@ ok(!o.driving && !o.stopped, "driving, no van behind yet: the other vans keep co
 o = orders({ ...car(0), police: van });
 ok(o.driving && !o.stopped, "with the pursuing van there, the traffic stop has it");
 ok(orders({ ride: { kind: "car", speed: 0 } }).stopped && !orders({ ride: { kind: "car", speed: -8 } }).stopped, "a passenger goes by the speed of the ride");
+
+const chased = (pedals, { intox = 60, seconds = 12 } = {}) => {
+  const s = M.newState(0, 0, 3);
+  const d = M.driveOf(s);
+  d.seeded = true;
+  const v = M.makeVehicle(s, "car", 0, 0, 0, "#334455", world);
+  s.player.mode = "drive";
+  s.stats.intox = intox;
+  d.current = v.id;
+  v.speed = 11;
+  v.vz = -11;
+  d.trail = Array.from({ length: 80 }, (_, i) => [0, 160 - i * 2]).flat();
+  d.police = { phase: "chase", x: 0, z: 60, yaw: 0, speed: 14, idx: 50, t: 0, nearT: 0, stopT: 0, warned: false };
+  let stars = 0;
+  let stopped = false;
+  let nearFor = 0;
+  for (let t = 0; t < seconds && !stopped; t += 1 / 30) {
+    const input = { forward: 0, right: 0, strafe: 0, ...pedals(t, Math.hypot(d.police?.x - v.x, d.police?.z - v.z), v) };
+    M.stepDrive(s, input, world, 1 / 30);
+    M.tickDrive(s, input, world, 1 / 30);
+    if (stars < 2 && Math.hypot(d.police?.x - v.x, d.police?.z - v.z) < 25) nearFor += 1 / 30;
+    stars = Math.max(stars, M.wantedStars(s));
+    stopped = d.police?.phase === "stop";
+  }
+  return { stars, stopped, nearFor };
+};
+{
+  const brake = (v) => ({ forward: v.speed > 0.3 ? -1 : 0 });
+  const told = chased((_t, _far, v) => brake(v));
+  ok(told.stopped && told.stars === 0, `a drunk driver who brakes when told gets the stop and no stars (${told.stars})`);
+  let near = false;
+  const late = chased((_t, far, v) => ((near ||= far < 25) ? brake(v) : { forward: v.speed < 11 ? 1 : 0 }), { seconds: 30 });
+  ok(near && late.stopped && late.stars === 0, `nor one who brakes only with the van behind (${late.stars})`);
+  near = false;
+  const rolls = chased((_t, far, v) => ({ forward: !(near ||= far < 25) && v.speed < 11 ? 1 : 0 }), { seconds: 30 });
+  ok(near && rolls.stopped && rolls.stars === 0, `nor one who lets go of the pedal and rolls to a stop (${rolls.stars})`);
+  const on = chased(() => ({ forward: 1 }), { seconds: 30 });
+  ok(!on.stopped && on.stars >= 2 && on.nearFor < 3, `one who drives on is wanted soon after the van has come up (${on.nearFor.toFixed(1)} s)`);
+  ok(chased((_t, _far, v) => ({ forward: v.speed < 11 ? 1 : 0 }), { intox: 0, seconds: 8 }).stars === 0, "a sober one not yet");
+}
 
 const chat = (set, choice = "apologise") => {
   const s = M.newState(0, 0, 3);

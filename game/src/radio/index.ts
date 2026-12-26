@@ -340,7 +340,7 @@ export class RadioSystem {
       this.q = cab ? this.reception(world, p.x, p.z, p.y) : 1;
     }
     const q = this.q;
-    this.tuneCar(now, q, vol);
+    this.tuneCar(now, q, vol, s.drive?.taxi?.phase === "riding");
     this.car.g.set(m.car, 0.25);
     this.ven.g.set(m.ven, 0.35);
     this.hut.g.set(m.hut, 0.4);
@@ -431,9 +431,9 @@ export class RadioSystem {
     setPos(this.rem.pan, rb.x, rb.y + 1, rb.z);
   }
 
-  private tuneCar(now: number, q: number, vol: number): void {
+  private tuneCar(now: number, q: number, vol: number, taxi: boolean): void {
     if (this.mix.car > 0) {
-      if (!this.pref.hinted && vol > 0) {
+      if (!this.pref.hinted && vol > 0 && !taxi) {
         this.pref.hinted = true;
         this.save();
         this.toastFn?.(`${STATION.name} ${STATION.freq} is on. ${TOUCH ? "Menu, Radio" : "K"}: louder / off.`);

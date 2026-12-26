@@ -5,7 +5,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/radio/surprises.ts"; export * from "./src/radio/scripts.ts"; export * from "./src/events/schedule.ts"; export * from "./src/events/kinds/registry.ts"; export { CUFF_EMOTE, emoteToBits } from "./src/player/emotes.ts"; export { LOAD_EMOTE } from "./src/player/loadPose.ts"; export { gatherWorld, watch } from "./src/radio/world.ts"; export { wantedOf } from "./src/sim/wanted.ts"; export { newState } from "./src/sim/state.ts";`,
+    contents: `export * from "./src/radio/surprises.ts"; export * from "./src/radio/scripts.ts"; export * from "./src/events/schedule.ts"; export * from "./src/events/kinds/registry.ts"; export { CUFF_EMOTE, emoteToBits } from "./src/player/emotes.ts"; export { LOAD_EMOTE } from "./src/player/loadPose.ts"; export { gatherWorld, watch } from "./src/radio/world.ts"; export { wantedOf } from "./src/sim/wanted.ts"; export { newState } from "./src/sim/state.ts"; export { RadioSystem } from "./src/radio/index.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -89,6 +89,21 @@ ok(!at(1410).crash, "an old crash is not fresh on a clock set back to just after
     return M.gatherWorld({ ...wiring, net: { remotes } }, trip, null, 12, 0, "winter").crimes.some((c) => c.what.includes("poliisi"));
   };
   ok(cuffed(M.CUFF_EMOTE) && !cuffed(M.LOAD_EMOTE.skiBag), "a friend in handcuffs is in the news, one who carries a ski bag is not");
+}
+
+{
+  const said = [];
+  const radio = Object.create(M.RadioSystem.prototype);
+  Object.assign(radio, { pref: { vol: 1, hinted: false, subs: true }, car: { bleed: {} }, cutT: 0, toastFn: (t) => said.push(t) });
+  const hear = (taxi) => {
+    radio.mix = { car: 1 };
+    radio.tuneCar(0, 1, 1, taxi);
+  };
+  hear(true);
+  ok(!said.length, "a taxi ride is too short for the radio's hint");
+  hear(false);
+  hear(false);
+  ok(said.length === 1 && / is on\./.test(said[0]), "it comes once, in the first car after that");
 }
 
 process.exit(bad ? 1 : 0);

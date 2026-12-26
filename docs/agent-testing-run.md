@@ -9,7 +9,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
 
 - **Start every script that opens a browser through the gate:** `sh tests/e2e/gate.sh node my-look.mjs`. It
   waits for one of a few machine-wide slots. The suite runner counts as one script; give it 2 or 3 workers where browsers render on the GPU, and 1 on software WebGL (see "Workers on 4 cores").
-- Name a throwaway script `game/tests/e2e/zz-<name>.mjs`: git and Biome ignore those, so it finds the helpers there and does not stop `tools/open-pr.sh` or `test:pr`.
+- Name a throwaway script `game/tests/e2e/zz-<name>.mjs` (`game/tests/zz-<name>.mjs` if it uses the unit test helpers): git and Biome ignore `zz-*` anywhere under `game/tests`, so it finds the helpers there and does not stop `tools/open-pr.sh` or `test:pr`.
 - Launch Chromium with `--use-angle=metal --ignore-gpu-blocklist --enable-gpu` on macOS; without them it
   renders on the CPU.
 - Use `&lowgfx=1` unless you are judging looks. One browser per script; a multiplayer look opens its two or

@@ -27,27 +27,40 @@ const DT = 1 / 60;
 const SEND_MS = 100;
 const DRAWN_LATE_MS = 120;
 const KEEPALIVE_MS = 20_000;
+const LOOK = { jacket: 1, pants: 1, hat: 1, skin: 1, gear: 1, scale: 1 };
 const { world, f } = buildWorld(g);
 const w = g.makeSimWorld({ ...world });
 for (const l of f.lifts) liftTypes.set(l.id, l.type);
 const liftOf = (type) => f.lifts.filter((l) => l.type === type).sort((a, b) => w.liftPath(b.id).total - w.liftPath(a.id).total)[0];
 
-/** Riders with a game each. `delay` is how old a message is when it arrives; `keys` maps seconds to what somebody does then. */
-function ride(type, starts, { delay = 100, keys = {}, secs = 40, deaf = [], muted = [], quiet = () => false, offline = () => false } = {}) {
+/**
+ * Riders with a game each. `delay` is how old a message is when it arrives; `keys` maps seconds to what somebody does then.
+ * `frozen(i, sec)`: whether the game of rider i stands still.
+ * `comes(i, ms)`: instead, when what rider i sends at `ms` arrives. It gets the time of its arrival then, and the newest of a batch counts, as in the room.
+ */
+function ride(
+  type,
+  starts,
+  { delay = 100, keys = {}, secs = 40, deaf = [], muted = [], quiet = () => false, offline = () => false, comes = null, frozen = () => false } = {},
+) {
   const lift = liftOf(type);
   const kind = type === "gondola" ? "cabin" : type === "chair_lift" ? "chair" : "tow";
   const games = starts.map((liftS, i) => {
     const s = g.newState(0, 0);
     Object.assign(s.player, { mode: "lift", liftId: lift.id, liftS });
     g.stepLift(s, w, 0);
-    const others = starts.map((_, k) => ({ id: k + 1, muted: muted.includes(i) && k !== i, samples: [] })).filter((o) => o.id !== i + 1);
+    const others = starts
+      .map((_, k) => (comes ? new g.RemotePlayer(k + 1, "Aki", LOOK) : { id: k + 1, muted: muted.includes(i) && k !== i, samples: [] }))
+      .filter((o) => o.id !== i + 1);
     return { id: i + 1, s, others, shared: new g.SharedLift(), together: new g.HurryTogether(), paces: [], apart: [], out: 0 };
   });
   const post = [];
+  const lines = starts.map(() => []);
   for (let n = 0; n * DT < secs; n++) {
     const now = 1e6 + n * DT * 1000;
     keys[n]?.(games);
     for (const me of games) {
+      if (frozen(me.id - 1, n * DT)) continue;
       if (n % Math.round(SEND_MS / (DT * 1000)) === me.id && !quiet(me.id - 1, n * DT)) {
         const wire = g.validState(g.Net.prototype.localWire.call({ serverFx: g.SERVER_FX, liftTypes }, me.s));
         if (deaf.includes(me.id - 1)) wire[7] &= ~g.F.hurriesLift;
@@ -56,15 +69,24 @@ function ride(type, starts, { delay = 100, keys = {}, secs = 40, deaf = [], mute
         if (key === me.said && now - me.saidAt < KEEPALIVE_MS) continue;
         me.said = key;
         me.saidAt = now;
-        post.push({ due: now + delay, id: me.id, sample: g.sampleFrom(now, wire) });
+        if (comes) {
+          const line = lines[me.id - 1];
+          line.push({ due: Math.max(line.at(-1)?.due ?? 0, 1e6 + comes(me.id - 1, now - 1e6)), wire });
+        } else post.push({ due: now + delay, id: me.id, sample: g.sampleFrom(now, wire) });
       }
     }
     while (post.length && post[0].due <= now) {
       const { id, sample } = post.shift();
       for (const me of games) for (const o of me.others) if (o.id === id && !offline(me.id - 1, n * DT)) o.samples.push(sample);
     }
+    lines.forEach((line, i) => {
+      let newest = null;
+      while (line.length && line[0].due <= now) newest = line.shift();
+      if (newest) for (const me of games) for (const o of me.others) if (o.id === i + 1) o.hear(g.sampleFrom(now, newest.wire), now);
+    });
     for (const me of games) {
       const p = me.s.player;
+      if (frozen(me.id - 1, n * DT)) continue;
       if (!deaf.includes(me.id - 1))
         me.together.step(me.s, p.liftId ? w.liftPath(p.liftId) : null, !offline(me.id - 1, n * DT), me.others, me.shared, me.id, now, DT);
       const pace = g.liftPace(me.s);
@@ -74,9 +96,16 @@ function ride(type, starts, { delay = 100, keys = {}, secs = 40, deaf = [], mute
       me.shared.begin(DT);
       if (p.mode === "lift") me.shared.place(me.id, kind, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }, DT, world.heightAt);
       for (const o of me.others) {
-        const seen = o.samples.findLast((c) => c.t <= now - delay - DRAWN_LATE_MS);
+        const seen = comes ? o.sampleAt(o.renderTime(now, DT)) : o.samples.findLast((c) => c.t <= now - delay - DRAWN_LATE_MS);
         if (seen?.mode === "lift")
-          me.shared.place(o.id, kind, seen, DT, world.heightAt, g.riddenSince(o.samples, seen, now, (o.hurries = g.hurriesOnLift(o.samples, kind, o.hurries))));
+          me.shared.place(
+            o.id,
+            kind,
+            seen,
+            DT,
+            world.heightAt,
+            g.riddenSince(o.samples, seen, now, (o.hurriedAt = g.hurriesOnLift(o.samples, kind, o.hurriedAt)) > 0),
+          );
       }
       me.with = me.others.map((o) => me.shared.together(me.id, o.id));
     }
@@ -120,20 +149,19 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
 {
   const STALL_AT = 4000;
   const LINE_MS = 50;
-  const look = { jacket: 1, pants: 1, hat: 1, skin: 1, gear: 1, scale: 1 };
   /** A friend as the game hears them: `rode(t)` is how far they are at `t` ms, `comes(t)` when what they sent then gets here. Calls `seen` with the time and whether they hurry. */
   const listen = (kind, mps, rode, comes, ms, seen) => {
-    const r = new g.RemotePlayer(2, "Aki", look);
+    const r = new g.RemotePlayer(2, "Aki", LOOK);
     const post = [];
-    let hurries = false;
+    let hurriedAt = 0;
     for (let t = 0; t < ms; t += SEND_MS) post.push({ due: Math.max(post.at(-1)?.due ?? 0, comes(t)), x: rode(t) });
     for (let now = 0; now < ms; now += 20) {
       let newest = null;
       while (post.length && post[0].due <= now) newest = post.shift();
       if (newest) r.hear(g.sampleFrom(now, friendState({ mode: "lift", x: newest.x, speed: mps, flags: kind === "chair" ? g.F.seated : 0 })), now);
       r.sampleAt(r.renderTime(now, 0.02));
-      hurries = g.hurriesOnLift(r.samples, kind, hurries);
-      seen(now, hurries);
+      hurriedAt = g.hurriesOnLift(r.samples, kind, hurriedAt);
+      seen(now, hurriedAt > 0);
     }
   };
   const PACES = { chair: 5, tow: 3 };
@@ -184,6 +212,26 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
       ok(first > 0 && first < 1000 && last < 600, `${kind}, ${jitter} ms uneven: a real hurry shows after ${first} ms and ends after ${last} ms`);
     }
 
+    const beats = [
+      [450, 700],
+      [600, 800],
+      [900, 1300],
+      [1200, 1500],
+      [2000, 2300],
+    ].map(([silent, every]) => {
+      let last = Infinity;
+      const rode = (t) => (mps * (t + 4 * Math.min(t, STALL_AT))) / 1000;
+      const comes = (t) => (t > 2000 && t % every < silent ? t - (t % every) + silent : t) + LINE_MS;
+      listen(kind, mps, rode, comes, STALL_AT + 12_000, (now, hurries) => {
+        if (hurries) last = now - STALL_AT;
+      });
+      return last;
+    });
+    ok(
+      beats.every((ms) => ms > 0 && ms < 6000),
+      `${kind}: a hurry that ends is seen to end on a line that stalls in a steady beat (${beats} ms)`,
+    );
+
     const lapse = (comes) => {
       let longest = 0;
       let yesAt = null;
@@ -205,7 +253,7 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
     ok(slow <= FRAME, `${kind}: and when they are heard only twice a second (${slow} ms)`);
     const batched = [500, 1000, 1500, 2000].flatMap((stall) => [0.2, 0.5, 0.9].map((k) => lapse(stalled(stall, [stall * k], [150]))));
     ok(
-      batched.every((ms) => ms < 800),
+      batched.every((ms) => ms < 200),
       `${kind}: and when it ends in two batches it is soon seen again (${Math.max(...batched)} ms at most)`,
     );
   }
@@ -227,6 +275,20 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
   const hurried = [0, 100, 200].map((t) => ({ t, x: 0, y: 0, z: -t * 0.025, yaw: 0, speed: 5, flags: g.F.seated | g.F.hurriesLift, mode: "lift" }));
   const ahead = g.riddenSince(hurried, hurried[0], 400, true);
   ok(Math.abs(ahead - 10) < 0.01, `and on a hurried one (${ahead.toFixed(1)} of 10 m)`);
+  /** heard for `ms` at 25 m/s, after a second at `before` m/s and then `silent` ms without a word, in which they stood still */
+  const spedUp = (ms, before, silent = 0) => {
+    const at = (t, m) => ({ t, x: 0, y: 0, z: -m, yaw: 0, speed: 5, flags: g.F.seated, mode: "lift" });
+    const list = Array.from({ length: 11 }, (_, i) => at(i * 100, (before * i) / 10));
+    if (silent) list.push(at(1000 + silent - 100, before));
+    for (let t = silent ? 0 : 100; t <= ms; t += 100) list.push(at(1000 + silent + t, before + t * 0.025));
+    return g.riddenSince(list, list[0], 1000 + silent + ms, true) - (before + ms * 0.025);
+  };
+  const early = [100, 200, 300, 500].map((ms) => spedUp(ms, 5));
+  ok(
+    early.every((m) => Math.abs(m) < 0.01),
+    `and just after they have sped up (${early.map((m) => m.toFixed(1))} m off)`,
+  );
+  ok(Math.abs(spedUp(700, 25, 900)) < 0.01, `who fell back in a silence is believed 0.7 s after it (${spedUp(700, 25, 900).toFixed(1)} m off)`);
   ok(Math.abs(off(0, 5000)) < 0.01, `and when the lift has stood still (${off(0, 5000).toFixed(2)} m off)`);
 }
 
@@ -342,6 +404,58 @@ for (const type of ["chair_lift", "gondola"])
 }
 
 {
+  const HURRY_AT = 3;
+  const STALL_AT = 6;
+  /** a line 60 to 200 ms late, on which what is sent in a stall comes in two batches: first what is older than `old` ms when the stall ends, the rest `gap` ms later */
+  const line =
+    (who, [stall, old, gap], from = STALL_AT * 1000) =>
+    (i, t) => {
+      const due = t + 60 + ((t * 7) % 140);
+      const end = from + stall;
+      if (!who.includes(i) || due < from) return due;
+      return due < end - old ? end : Math.max(due, end + gap);
+    };
+  const STALLS = [500, 1000, 1500, 2000].flatMap((stall) => [0.1, 0.5, 0.95].flatMap((k) => [40, 150, 450].map((gap) => [stall, Math.round(stall * k), gap])));
+  const changes = (list) => list.slice(at(2)).filter((is, i, all) => i && is !== all[i - 1]).length;
+  const hurry = { [at(HURRY_AT)]: press(0, true) };
+  const good = (_, t) => t + 100;
+  for (const [what, who] of [
+    ["who hurries", [0]],
+    ["who follows", [1]],
+    ["both", [0, 1]],
+  ]) {
+    const parted = [];
+    let away = 0;
+    let after = 0;
+    for (const behind of [-1.5, 1.5])
+      for (const stall of STALLS) {
+        const [a, b] = ride("chair_lift", [10, 10 + behind], { keys: hurry, secs: 12, comes: line(who, stall) });
+        if (changes(a.shares) + changes(b.shares)) parted.push(stall.join("/"));
+        away = Math.max(away, most(a.apart));
+        after = Math.max(after, most(a.apart, 11));
+      }
+    ok(
+      !parted.length && away < 7 && after < 5,
+      `we keep our seats in a hurry when the line of ${what} stalls (${parted.length} of ${2 * STALLS.length} stalls part us${parted.length ? `: ${parted[0]} ms` : ""}; ${away.toFixed(1)} m apart at the most, ${after.toFixed(1)} m after)`,
+    );
+  }
+  for (const [what, i] of [
+    ["who hurries", 0],
+    ["who follows", 1],
+  ]) {
+    const [a, b] = ride("chair_lift", [10, 8.5], { keys: hurry, secs: 14, comes: good, frozen: (who, sec) => who === i && sec > 6 && sec < 6.9 });
+    ok(!changes(a.shares) && !changes(b.shares) && a.apart.at(-1) < 5, `also when the game of ${what} stands still for 0.9 s (${a.apart.at(-1).toFixed(1)} m)`);
+  }
+  const [a, b] = ride("chair_lift", [10, 8.5], { keys: { ...hurry, [at(STALL_AT)]: press(0, false) }, secs: 28, comes: line([0], [2000, 1000, 450]) });
+  ok(
+    b.paces.at(-1) === 1 && a.apart.at(-1) < 1 && a.shares.at(-1) && b.shares.at(-1),
+    `who lets go just as their line stalls has me back beside them in the end (${most(a.apart).toFixed(0)} m apart at the most)`,
+  );
+  const [c] = ride("chair_lift", [10, 40], { keys: hurry, secs: 12, comes: line([0], [2000, 500, 150], 3500) });
+  const beside = c.shares.filter(Boolean).length * DT;
+  ok(beside < 1, `and who hurries past from another chair on such a line is in mine only in passing (${beside.toFixed(2)} s)`);
+}
+{
   const stop = (on) => (games) => {
     for (const { s } of games) s.liftStall = on;
   };
@@ -425,7 +539,7 @@ for (const [delay, behind] of [30, 100, 250].flatMap((ms) => [2, 4, 5.5].map((m)
     for (let n = 0; n < secs / DT; n++) {
       now += DT * 1000;
       const at = { x: x - Math.sin(yaw) * ahead, z: z - Math.cos(yaw) * ahead };
-      friend.samples = [{ t: now, mode: "lift", flags, ...at }];
+      friend.samples = [{ t: now, mode: "lift", flags, ...at, y, yaw, speed: 5 }];
       shared.begin(DT);
       shared.place(1, "chair", { x, y, z, yaw }, DT, world.heightAt);
       shared.place(2, "chair", { ...at, y, yaw }, DT, world.heightAt);

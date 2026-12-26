@@ -17,7 +17,7 @@ const JOIN_M = 6;
 /** the clocks of two riders drift a little, so a shared chair holds on for longer than it takes to share one */
 const PART_M = 8;
 /** on a hurried lift the same delay on the line is five times as many metres */
-const HURRIED_PART_M = 20;
+const HURRIED_PART_M = 30;
 /** from one chair, cabin or towed rider to the next on the line */
 const GAPS: Record<LiftKind, number> = { chair: 3.5, cabin: 3.5, tow: 2 };
 const LINE_M = 1.2;
@@ -44,6 +44,12 @@ const BACK_ON_ROPE_M = 0.1;
 const PACE_OVER_MS = 400;
 /** messages held back can come in batches, each an old place with a new time: this many earlier ones have to show the hurry, and none may deny it */
 const PACE_AGREED = 3;
+/** a silence longer than this can end in a message so old that a hurry looks like the usual pace */
+const STALL_MS = 250;
+/** so the hurry is still believed then, but no longer than a stall and what comes late after it take */
+const DOUBT_MS = 3000;
+/** on a hurried ride, who has been heard for this long after a silence is where these messages say */
+const HEARD_AGAIN_MS = 600;
 
 type RideMessage = { t: number; x: number; y: number; z: number; speed: number; flags: number; mode: string };
 
@@ -59,25 +65,36 @@ export interface Ropes {
 }
 
 /**
- * Whether a friend's ride goes faster than their lift does by itself. Who only follows another's hurry does not say so.
+ * When a friend's ride was last sure to go faster than their lift does by itself, or 0 when it does not. Who only follows another's hurry does not say so.
  * `before`: the last answer on this ride, which stands while too few messages are left to judge by.
  */
-export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind, before = false): boolean {
+export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind, before = 0): number {
   const last = samples[samples.length - 1];
-  if (!last) return false;
-  if (last.flags & F.hurriesLift) return true;
-  if (!last.speed) return false;
+  if (!last) return 0;
+  if (last.flags & F.hurriesLift) return last.t;
+  if (!last.speed) return 0;
   const most = 2 * liftSpeed(kind === "tow" ? "t-bar" : "chair_lift");
   let agree = 0;
-  for (let i = samples.length - 2; i > 0 && samples[i].mode === "lift"; i--) {
+  let otherwise = 0;
+  for (let i = samples.length - 2; i >= 0 && samples[i].mode === "lift"; i--) {
     const from = samples[i];
+    const silent = silentAfter(samples, i);
+    if (silent && last.t - before < DOUBT_MS) otherwise = before;
     const ms = last.t - from.t;
     // after a gap the last place stands there twice, the second time just before the next one: only the first is true
-    if (ms < PACE_OVER_MS || (from.x === samples[i - 1].x && from.z === samples[i - 1].z)) continue;
-    if ((Math.hypot(last.x - from.x, last.z - from.z) / ms) * 1000 <= most) return false;
+    const isCopy = i ? from.x === samples[i - 1].x && from.z === samples[i - 1].z : !silent;
+    if (ms < PACE_OVER_MS || isCopy) continue;
+    if ((Math.hypot(last.x - from.x, last.z - from.z) / ms) * 1000 <= most) return otherwise;
     agree++;
   }
-  return before || agree >= PACE_AGREED;
+  return agree >= (before ? 1 : PACE_AGREED) ? last.t : before;
+}
+
+/** Whether nothing came for a while after this message. Only a silence puts in a copy of it: who is far away is always heard seldom. */
+function silentAfter(samples: readonly RideMessage[], i: number): boolean {
+  const m = samples[i];
+  const next = samples[i + 1];
+  return next.t - m.t > STALL_MS && next.x === m.x && next.z === m.z;
 }
 
 /**
@@ -90,20 +107,26 @@ export function riddenSince(samples: readonly RideMessage[], drawn: Readonly<Lif
   if (!last) return 0;
   const fx = -Math.sin(drawn.yaw);
   const fz = -Math.cos(drawn.yaw);
-  const pace = last.speed * levelShare(samples) * (hurries ? LIFT_HURRY : 1);
+  const faster = hurries ? LIFT_HURRY : 1;
+  const pace = last.speed * levelShare(samples) * faster;
   let ahead = -Infinity;
   for (let i = n; i >= 0; i--) {
     const m = samples[i];
     // older ones say nothing once the ride has stopped or changed its pace
-    if (i < n && (hurries || m.mode !== "lift" || !m.speed)) break;
-    const since = Math.min(UNHEARD_M, (pace * Math.max(0, now - m.t)) / 1000);
+    if (i < n && (m.mode !== "lift" || !m.speed)) break;
+    if (i < n && hurries) {
+      if ((m.flags ^ last.flags) & F.hurriesLift || last.t - samples[i + 1].t > HEARD_AGAIN_MS) break;
+      // while they are heard all along, an older place may be from before they sped up
+      if (!silentAfter(samples, i)) continue;
+    }
+    const since = Math.min(UNHEARD_M * faster, (pace * Math.max(0, now - m.t)) / 1000);
     ahead = Math.max(ahead, (m.x - drawn.x) * fx + (m.z - drawn.z) * fz + since);
   }
   return ahead;
 }
 
 /** How much of a ride's way is level: the pace is measured along the rope. */
-function levelShare(samples: readonly RideMessage[]): number {
+export function levelShare(samples: readonly RideMessage[]): number {
   const a = samples[0];
   const b = samples[samples.length - 1];
   const level = Math.hypot(b.x - a.x, b.z - a.z);

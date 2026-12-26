@@ -76,12 +76,14 @@ export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind, b
   const most = 2 * liftSpeed(kind === "tow" ? "t-bar" : "chair_lift");
   let agree = 0;
   let otherwise = 0;
-  for (let i = samples.length - 2; i > 0 && samples[i].mode === "lift"; i--) {
+  for (let i = samples.length - 2; i >= 0 && samples[i].mode === "lift"; i--) {
     const from = samples[i];
-    if (last.t - before < DOUBT_MS && silentAfter(samples, i)) otherwise = before;
+    const silent = silentAfter(samples, i);
+    if (silent && last.t - before < DOUBT_MS) otherwise = before;
     const ms = last.t - from.t;
     // after a gap the last place stands there twice, the second time just before the next one: only the first is true
-    if (ms < PACE_OVER_MS || (from.x === samples[i - 1].x && from.z === samples[i - 1].z)) continue;
+    const isCopy = i ? from.x === samples[i - 1].x && from.z === samples[i - 1].z : !silent;
+    if (ms < PACE_OVER_MS || isCopy) continue;
     if ((Math.hypot(last.x - from.x, last.z - from.z) / ms) * 1000 <= most) return otherwise;
     agree++;
   }

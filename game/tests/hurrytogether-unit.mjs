@@ -216,23 +216,19 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
       [450, 700],
       [600, 800],
       [900, 1300],
+      [1200, 1500],
+      [2000, 2300],
     ].map(([silent, every]) => {
-      let last = 0;
+      let last = Infinity;
       const rode = (t) => (mps * (t + 4 * Math.min(t, STALL_AT))) / 1000;
-      listen(
-        kind,
-        mps,
-        rode,
-        (t) => (t % every < silent ? t - (t % every) + silent : t) + LINE_MS,
-        STALL_AT + 8000,
-        (now, hurries) => {
-          if (hurries) last = now - STALL_AT;
-        },
-      );
+      const comes = (t) => (t > 2000 && t % every < silent ? t - (t % every) + silent : t) + LINE_MS;
+      listen(kind, mps, rode, comes, STALL_AT + 12_000, (now, hurries) => {
+        if (hurries) last = now - STALL_AT;
+      });
       return last;
     });
     ok(
-      beats.every((ms) => ms < 3500),
+      beats.every((ms) => ms > 0 && ms < 6000),
       `${kind}: a hurry that ends is seen to end on a line that stalls in a steady beat (${beats} ms)`,
     );
 

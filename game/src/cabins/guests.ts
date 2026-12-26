@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import type { SimState } from "../sim/types";
 import { FINDS, findsFromMask, type FindId } from "../fishnet/finds";
 import { cabinOf, CABINS, DECOR, hasKey, ROOM_TOKEN, type DecorId } from "./catalogue";
@@ -223,7 +224,7 @@ export class Guests {
   }
 
   decorFrom(sender: number, room: unknown, mask: unknown, senderInRoom: boolean, finds: unknown = 0): boolean {
-    if (!parseRoom(room) || typeof mask !== "number" || !Number.isInteger(mask) || mask < 0 || mask >= 1 << DECOR.length) return false;
+    if (!parseRoom(room) || !isInt(mask, 0, (1 << DECOR.length) - 1)) return false;
     const id = room as string;
     const fromHost = this.passes.some((p) => p.host === sender && p.room === id);
     if (!fromHost && !(senderInRoom && !this.hasPass(id))) return false;

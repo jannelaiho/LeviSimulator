@@ -1,3 +1,4 @@
+import { smooth01 } from "../../math.ts";
 import { Color } from "three";
 import { birdPose, birdSolver, glance, setTail, setWings, type BirdHabit, type BirdState } from "./birdPose";
 import type { Coat } from "./coats";
@@ -49,8 +50,7 @@ function ground(p: BeastPose, a: BirdState, t: number): void {
 }
 /** 0..1, how far into its display it is: some seconds of every half minute. */
 export function capercaillieShow(t: number, seed: number): number {
-  const s = (Math.sin((t + seed * 90) * 0.21) - 0.62) * 9;
-  return s <= 0 ? 0 : s >= 1 ? 1 : s * s * (3 - 2 * s);
+  return smooth01((Math.sin((t + seed * 90) * 0.21) - 0.62) * 9);
 }
 
 export const capercailliePose = (p: BeastPose, a: BirdState, t: number): void => birdPose(p, a, t, HABIT, ground);

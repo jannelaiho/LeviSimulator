@@ -1,3 +1,4 @@
+import { escapeHtml } from "./escapeHtml.ts";
 import { calmMotion } from "../comfort/motion";
 import { CountTo } from "./countTo";
 import { keyText, withKeyLayout } from "./keyLayout";
@@ -400,7 +401,3 @@ const INVITE_MOST_W = 780;
 const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
 const cardUp = (): boolean => sceneTaken() || !!document.querySelector(".pop-card.show");
 const lesserWait = (): boolean => choiceUp() || document.documentElement.classList.contains("drive-moving") || !!document.querySelector(".ph.show");
-
-export function escapeHtml(s: string): string {
-  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-}

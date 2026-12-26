@@ -27,7 +27,7 @@ import { weather, weatherAt } from "../render/weather";
 import { PRIORITY, registerAction } from "../player/actions";
 import { ladderClimbing } from "../sim/climb";
 import { TOUCH } from "../ui/device";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { stripEmoji } from "../ui/theme";
 import { racePanel } from "../ui/racePanel";
 import { roundScoop } from "./roundScoop";

@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import type { Doorway } from "../drive/vehicleLook";
-import { clamp, smooth } from "../math.ts";
+import { clamp, smooth, wrapAngle } from "../math.ts";
 import { HIP_H, HIP_X, SHIN, THIGH } from "../npc/legs";
 import type { Pose } from "../npc/rig";
 import { NUM_KEYS } from "./poseKeys";
@@ -99,7 +99,6 @@ const part = (t: number, [from, to]: Part): number => smooth(clamp((t - from) / 
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 /** Up at once and down at the end, to clear something wide. */
 const over = (v: number): number => smooth(Math.min(1, 1.7 * Math.sin(Math.PI * v)));
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** A place in a vehicle's own metres: `x` to its right, `z` back. */
 function toCar(c: { x: number; z: number; yaw: number }, p: { x: number; z: number }, out: Spot): void {
@@ -246,7 +245,7 @@ export class ClimbIn {
       out.x = HERE.x;
       out.z = HERE.z;
       const turn = side * way.turnIn;
-      out.yaw = this.steps.length ? this.turned(who.yaw - c.yaw, turn) : wrap(who.yaw - c.yaw) + turn * Math.sin(Math.PI * this.k);
+      out.yaw = this.steps.length ? this.turned(who.yaw - c.yaw, turn) : wrapAngle(who.yaw - c.yaw) + turn * Math.sin(Math.PI * this.k);
       this.moving = this.t < w.stand[1];
       if (this.t >= (hasDoor ? w.shut[1] : w.stand[1])) this.stop();
       return;
@@ -265,7 +264,7 @@ export class ClimbIn {
 
   /** The angle `yaw` counted the short way round from `to`. */
   private turned(yaw: number, to: number): number {
-    return to + wrap(yaw - to);
+    return to + wrapAngle(yaw - to);
   }
 
   private setK(k: number): void {

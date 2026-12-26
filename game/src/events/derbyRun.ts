@@ -1,3 +1,4 @@
+import { smooth } from "../math.ts";
 import type { Path } from "./path";
 import { hash01 } from "../npc/rng";
 import type { Pt } from "../types";
@@ -64,7 +65,6 @@ const from = [0, 0, 0, 0],
   deer = [0, 0];
 
 const wrap = (s: number, lap: number): number => ((s % lap) + lap) % lap;
-const smooth = (u: number): number => u * u * (3 - 2 * u);
 
 /** The point of lane `i` that is `s` metres along the course from the start line. */
 function lanePoint(course: DerbyCourse, s: number, i: number, out: number[]): void {

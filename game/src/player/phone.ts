@@ -1,9 +1,9 @@
+import { escapeHtml as esc } from "../ui/escapeHtml.ts";
 import { sceneTaken } from "../cutscene/holdSkip";
 import { keyText, withKeyLayout } from "../ui/keyLayout";
 import { fmtTemp } from "../weather/events";
 import { wx } from "../weather/state";
 import { wxPhoneLine } from "../weather/runtime";
-const escapeWx = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 import { stripEmojiLive } from "../ui/theme";
 import type { Command, SimInput, SimState } from "../sim";
 import { clockString, day } from "../sim";
@@ -176,7 +176,6 @@ const FILTERS: { name: string; css: string; tint: string | null }[] = [
 
 const ZOOM_STEPS = [2, 4];
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const KIND_ICON: Record<string, string> = { bar: "🍺", club: "🪩", restaurant: "🍽️", cafe: "☕", hotel: "🏨", shop: "🛒", rental: "🎿", sauna: "🧖" };
 const ARROWS = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -676,7 +675,7 @@ export class Phone {
     ));
     this.scr.innerHTML =
       `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${keys[k] ? `<span class="ph-k">${keys[k]}</span>` : ""}${n}</b><small>${sub}</small></button>`).join("")}</div>` +
-      `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>${keyText("Esc / P")} close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`;
+      `<div class="ph-foot" style="margin-top:auto">${esc(wxPhoneLine())}<br>${keyText("Esc / P")} close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`;
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
     this.homeExtra?.(this.scr);
   }

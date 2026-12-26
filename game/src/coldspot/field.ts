@@ -1,5 +1,5 @@
 import { hash01 } from "../npc/rng";
-import { clamp01 } from "../math.ts";
+import { clamp01, smooth01 } from "../math.ts";
 
 export const GRID = 129;
 const NEAR_CELLS = 4;
@@ -24,11 +24,6 @@ const DAY_C_PER_M = -0.0065;
 const PATCH_M = 650;
 const PATCH_LEAST = 0.2;
 const SALT = 0x0c01d;
-
-const smooth = (x: number): number => {
-  const t = clamp01(x);
-  return t * t * (3 - 2 * t);
-};
 
 export interface GroundIn {
   size: number;
@@ -90,7 +85,7 @@ export class ColdField {
         const slope = Math.hypot((h[j * GRID + i1] - h[j * GRID + i0]) / (i1 - i0), (h[j1 * GRID + i] - h[j0 * GRID + i]) / (j1 - j0)) / this.cell;
         const edge = Math.min(i, j, GRID - 1 - i, GRID - 1 - j) * this.cell;
         const hollow = 0.6 * clamp01((near[k] - h[k]) / NEAR_M) + 0.4 * clamp01((far[k] - h[k]) / FAR_M);
-        this.pool[k] = hollow * (1 - smooth((slope - STEEP_FROM) / (STEEP_TO - STEEP_FROM))) * smooth((edge - EDGE_FROM_M) / (EDGE_TO_M - EDGE_FROM_M));
+        this.pool[k] = hollow * (1 - smooth01((slope - STEEP_FROM) / (STEEP_TO - STEEP_FROM))) * smooth01((edge - EDGE_FROM_M) / (EDGE_TO_M - EDGE_FROM_M));
       }
     this.floor = [...h].sort((a, b) => a - b)[Math.floor(h.length / 4)];
   }
@@ -112,8 +107,8 @@ export class ColdField {
       fz = z / PATCH_M + 64;
     const i = Math.floor(fx),
       j = Math.floor(fz),
-      u = smooth(fx - i),
-      v = smooth(fz - j);
+      u = smooth01(fx - i),
+      v = smooth01(fz - j);
     const seed = SALT + night;
     const a = hash01(i, j, seed) * (1 - u) + hash01(i + 1, j, seed) * u,
       b = hash01(i, j + 1, seed) * (1 - u) + hash01(i + 1, j + 1, seed) * u;

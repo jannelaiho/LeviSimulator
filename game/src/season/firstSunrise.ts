@@ -1,3 +1,4 @@
+import { smoothstep } from "../math.ts";
 import type { Sun } from "./solar";
 
 const CLEAR_FROM_H = 9.5;
@@ -11,8 +12,7 @@ const DARKENS_THE_FELL = new Set(["storm", "whiteout"]);
 /** How much of the sky belongs to the low sun of the shortest days, 0 to 1. The day's own strength takes over as `half`, half the day's length in hours, grows. */
 export function lowSunShare(half: number): number {
   if (half <= 0) return 0;
-  const k = Math.min(1, Math.max(0, (half - LOW_SUN_FADES_FROM_H) / (LOW_SUN_ENDS_H - LOW_SUN_FADES_FROM_H)));
-  return 1 - k * k * (3 - 2 * k);
+  return 1 - smoothstep(LOW_SUN_FADES_FROM_H, LOW_SUN_ENDS_H, half);
 }
 
 /** How far along its low path the sun has come over the horizon, 0 to 1, on a short day. */

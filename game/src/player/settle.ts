@@ -1,5 +1,5 @@
 import { type Pose, THIGH } from "../npc/rig";
-import { clamp, smooth } from "../math.ts";
+import { clamp, smooth, wrapAngle } from "../math.ts";
 import { NUM_KEYS } from "./poseKeys";
 
 const WALK_SPEED = 1.9;
@@ -29,8 +29,6 @@ const hipsOut = (k: number): number => 1 - Math.sin(SAT_HIP * k) / Math.sin(SAT_
 const WALK_OFF_M = 0.06;
 const WALK_OFF_MOST = 1.2;
 const NEAR_M = 0.04;
-
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Draws the way from standing to sitting and back: the simulation does both in one tick. */
 export class Settle {
@@ -135,7 +133,7 @@ export class Settle {
       c = u * u;
     at.x = a * from.x + b * round.x + c * ex;
     at.z = a * from.z + b * round.z + c * ez;
-    at.yaw = from.yaw + wrap(seat.yaw - from.yaw) * smooth(clamp(this.t / (this.walkS + SIT_S * 0.2), 0, 1));
+    at.yaw = from.yaw + wrapAngle(seat.yaw - from.yaw) * smooth(clamp(this.t / (this.walkS + SIT_S * 0.2), 0, 1));
     if (this.t >= this.walkS * 0.85 + SIT_S) this.active = false;
   }
 
@@ -148,7 +146,7 @@ export class Settle {
     const u = smooth(clamp((this.t - STAND_S * 0.6) / Math.max(STAND_S, Math.hypot(x - sx, z - sz) / STEP_AWAY_SPEED), 0, 1));
     at.x = sx + (x - sx) * u;
     at.z = sz + (z - sz) * u;
-    at.yaw = from.yaw + wrap(yaw - from.yaw) * u;
+    at.yaw = from.yaw + wrapAngle(yaw - from.yaw) * u;
     if (u >= 1) this.active = false;
   }
 
@@ -159,7 +157,7 @@ export class Settle {
     this.k *= Math.exp(-9 * dt);
     at.x += (x - at.x) * c;
     at.z += (z - at.z) * c;
-    at.yaw += wrap(yaw - at.yaw) * (1 - Math.exp(-10 * dt));
+    at.yaw += wrapAngle(yaw - at.yaw) * (1 - Math.exp(-10 * dt));
     if (leaving > WALK_OFF_MOST || (this.k < 0.02 && Math.hypot(x - at.x, z - at.z) < NEAR_M)) this.active = false;
   }
 

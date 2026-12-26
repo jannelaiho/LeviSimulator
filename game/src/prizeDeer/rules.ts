@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import { cleanNick } from "../net/protocol";
 import { REINDEER_TINTS, reindeerTintOf } from "../npc/beast/tints";
 import { rand } from "../sim/state";
@@ -10,7 +11,7 @@ const FUN_NAME = 10;
 
 export const cleanDeerName = cleanNick;
 
-const within = (v: unknown, count: number): number => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v < count ? v : 0);
+const within = (v: unknown, count: number): number => (isInt(v, 0, count - 1) ? v : 0);
 
 export function cleanPrizeDeer(s: SimState): void {
   if (s.prizeDeer === undefined) return;

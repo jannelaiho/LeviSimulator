@@ -1,3 +1,4 @@
+import { smooth01 } from "../math.ts";
 import type { SimState } from "../sim/types";
 import type { ColdCommand, ColdState } from "./simTypes";
 
@@ -11,18 +12,13 @@ const FUN_LEAST = 5;
 const FUN_PER_C = 0.8;
 const DAY_STILL = 0.3;
 
-const smooth = (x: number): number => {
-  const t = x < 0 ? 0 : x > 1 ? 1 : x;
-  return t * t * (3 - 2 * t);
-};
-
-const nightShare = (hour: number): number => (hour >= 12 ? smooth((hour - 16) / 2) : 1 - smooth((hour - 8) / 2));
+const nightShare = (hour: number): number => (hour >= 12 ? smooth01((hour - 16) / 2) : 1 - smooth01((hour - 8) / 2));
 
 /** How far the cold has settled: 1 on a still, clear night, 0 in cloud or wind. */
 export function stillness(cloud: number, windMs: number, hour: number, daylight: number): number {
   const night = nightShare(hour);
   const share = night + (1 - night) * DAY_STILL * (1 - Math.min(1, daylight));
-  return (1 - smooth((cloud - 0.2) / 0.55)) * (1 - smooth((windMs - 1.6) / 2.6)) * share;
+  return (1 - smooth01((cloud - 0.2) / 0.55)) * (1 - smooth01((windMs - 1.6) / 2.6)) * share;
 }
 
 /** Nights run from noon to noon of the world's clock. */

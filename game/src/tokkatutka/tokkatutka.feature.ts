@@ -2,7 +2,7 @@ import { audio } from "../audio";
 import { type EvMarker, eventMarkers } from "../events/markers";
 import { livePos } from "../events/rules";
 import { defineFeature } from "../features/context";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { driveOf } from "../sim/vehicle";
 import type { SimState } from "../sim/types";
 import { Board, SELF } from "./board";

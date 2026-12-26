@@ -1,3 +1,4 @@
+import { clamp, pick } from "../../../../game/src/math.ts";
 import * as THREE from "three";
 import type { Command, SimInput, SimState } from "../../../../game/src/sim";
 import { hourOfDay } from "../../../../game/src/sim";
@@ -146,8 +147,6 @@ const V = new THREE.Vector3();
 const STEP = new THREE.Vector3();
 const DESK_CLEAR_M = 3.2;
 const DESK_BODY_M = 1.8;
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 const tag = (m: string | null) => (m ?? "").split(":")[0];
 
 export class ToursGlue {

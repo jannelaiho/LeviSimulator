@@ -1,3 +1,4 @@
+import { smooth01 } from "../math.ts";
 import * as THREE from "three";
 import type { CameraRig } from "../player/cameraRig";
 import type { QuestSystem } from "../quests";
@@ -5,7 +6,7 @@ import { GIVERS } from "../quests/defs";
 import type { World } from "../types";
 import { FilmFrame } from "./film";
 import { filmRunning, HoldSkip, RELEASE } from "./holdSkip";
-import { type Anchor, type CamKey, duration, ease, type Frame, type Off, place, type Scene, shotAt } from "./script";
+import { type Anchor, type CamKey, duration, type Frame, type Off, place, type Scene, shotAt } from "./script";
 
 const GRACE = 0.4;
 const SWALLOW_MS = 450;
@@ -183,7 +184,7 @@ export class CutscenePlayer {
       if (sh.act) this.d.quests.giverActs.set(sc.giver, sh.act);
       if (sh.castAct) for (const c of this.d.quests.cast) c.act = sh.castAct;
     }
-    this.pose(this.from, this.to, ease(_at.u));
+    this.pose(this.from, this.to, smooth01(_at.u));
   }
 
   private pose(a: CamKey, b: CamKey, k: number): void {

@@ -5,7 +5,7 @@ import { copyPose } from "../copyPose";
 import { castOf, STANCE, type Cast } from "./cast";
 import type { Look } from "../rigTypes";
 import { spring, type Spring } from "./spring";
-import { clamp, smooth } from "../../math.ts";
+import { clamp, smooth, smooth01 } from "../../math.ts";
 import { feelGround, newFooting, standOnSlope, type Footing, type GroundAt } from "./footing";
 import type { FlightAt } from "./steps";
 
@@ -231,10 +231,7 @@ function walk(s: State, p: Pose, k: number, free: number): void {
 }
 
 /** How far the collarbone lifts for an arm: none up to shoulder height, all the way well before the arm is upright. */
-const raised = (shoulder: number): number => {
-  const k = clamp((shoulder - 1.3) / 0.9, 0, 1);
-  return k * k * (3 - 2 * k);
-};
+const raised = (shoulder: number): number => smooth01((shoulder - 1.3) / 0.9);
 
 /** How free the arms are: not at all once something is held or a pose has moved them on purpose. */
 function resting(p: RestPose & HandPose & SmokePose): number {

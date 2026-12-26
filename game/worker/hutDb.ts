@@ -1,3 +1,4 @@
+import { isInt } from "../src/net/checks.ts";
 import { maySign, NO_LINE } from "../src/hut/lines";
 import {
   BOOK_DAYS,
@@ -90,7 +91,7 @@ function burn(exec: DayExec, v: HutVisitor): void {
 
 export function cleanAct(body: Record<string, unknown> | null): HutAct | null {
   if (body?.a === "light") return { a: "light" };
-  if (body?.a === "stack" && Number.isInteger(body.n) && Number(body.n) >= 1 && Number(body.n) <= ARMS_MAX) return { a: "stack", n: Number(body.n) };
+  if (body?.a === "stack" && isInt(body.n, 1, ARMS_MAX)) return { a: "stack", n: body.n };
   if (body?.a === "sign" && Number.isInteger(body.line)) return { a: "sign", line: Number(body.line) };
   return null;
 }

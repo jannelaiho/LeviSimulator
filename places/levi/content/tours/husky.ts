@@ -1,3 +1,4 @@
+import { clamp } from "../../../../game/src/math.ts";
 import { curvatureAt, pathAt, type PathPt, type TPath } from "./path";
 
 export interface HuskyInput {
@@ -49,7 +50,6 @@ const RUN_MAX = 5.2;
 const OVERRUN = 9.8;
 
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 export function newHuskyRun(path: TPath): HuskyRun {
   const r: HuskyRun = {

@@ -14,7 +14,7 @@ import { countDeed } from "../telemetry/send";
 import type { TodayRun } from "../today/model";
 import type { Pt } from "../types";
 import { TOUCH } from "../ui/device";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { popCard } from "../ui/popCard";
 import { CARD_CSS, renderCard } from "./card";
 import { COURSES, isSled, nextLine, planOf, RULE_TEXT, scoreOf, shareText, standing, Tally, type DayPlan } from "./plan";

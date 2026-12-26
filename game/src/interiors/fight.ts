@@ -1,3 +1,4 @@
+import { pick } from "../math.ts";
 import * as THREE from "three";
 import { Brawl, type AttackKind, type AttackResult, type FightCtx, type PlayerHit } from "../npc/fight";
 import { FallAnim, type FallInput } from "../npc/ragdoll";
@@ -797,10 +798,6 @@ export class BarFight implements IndoorBrawl {
       stats: this.stats,
     };
   }
-}
-
-function pick<T>(a: readonly T[]): T {
-  return a[Math.floor(Math.random() * a.length) % a.length];
 }
 
 function swingPose(t: Pose, b: BrawlState, time: number): void {

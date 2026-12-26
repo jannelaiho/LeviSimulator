@@ -1,4 +1,5 @@
 // The new shots: coming in by plane, the drinking (shots at the bar counter, the shot ski, a round for
+import { clamp01, smooth01 } from "../../../../game/src/math.ts";
 import * as THREE from "three";
 import type { Pt } from "../../../../game/src/types";
 import { crashPose, drunkOverlay, idlePose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
@@ -7,7 +8,7 @@ import { applyEmote, cuffPose } from "../../../../game/src/player/emotes";
 import { lakeAt } from "../../../../game/src/sim/iceField";
 import { forestRegistry } from "../../../../game/src/world/trees";
 import { rand, yawOf } from "./cast";
-import { clamp01, easeInOut, easeOut, lerp, smooth } from "./camera";
+import { easeInOut, easeOut, lerp } from "./camera";
 import type { Cue } from "./audio";
 import type { CardDef } from "./overlay";
 import { BEAT } from "./score";
@@ -289,7 +290,7 @@ function sceneApproach(S: Stage, k: MayhemCtx, m: Setup): void {
       const s = sAt(t);
       const [x, z] = along(s, 0);
       const flare = t < tTouch ? (tTouch - t) * 1.6 : 0;
-      const pitch = t < tTouch ? 0.09 : 0.09 * (1 - smooth((t - tTouch) / 0.7));
+      const pitch = t < tTouch ? 0.09 : 0.09 * (1 - smooth01((t - tTouch) / 0.7));
       jet.place(x, lvl + WH + flare + pitch * 1.5, z, yawR, pitch, 0, t, 1);
       const cs = s + 2 - 5 * t;
       const [qx, qz] = along(cs, -24);
@@ -350,16 +351,16 @@ function sceneShots(S: Stage, k: MayhemCtx, m: Scope): void {
         tip = 0,
         empty = false;
       if (u >= 0 && u < 0.1) {
-        const a = smooth(u / 0.1);
+        const a = smooth01(u / 0.1);
         p.shR = lerp(0.3, 0.95, a);
         p.elbowR = lerp(0.4, 0.3, a);
         p.armOutR = 0.08;
       } else if (u >= 0.1 && u < 0.36) {
-        const a = smooth((u - 0.1) / 0.1);
+        const a = smooth01((u - 0.1) / 0.1);
         p.shR = lerp(0.95, 1.3, a);
         p.elbowR = lerp(0.3, 2.35, a);
         p.armOutR = 0.1;
-        const b = smooth((u - 0.18) / 0.1);
+        const b = smooth01((u - 0.18) / 0.1);
         p.headPitch = -0.6 * b;
         p.torsoPitch -= 0.1 * b;
         tip = 1.9 * b;
@@ -367,7 +368,7 @@ function sceneShots(S: Stage, k: MayhemCtx, m: Scope): void {
         p.expr = 1;
         inHand = true;
       } else if (u >= 0.36 && u < 0.6) {
-        const a = smooth((u - 0.36) / 0.06);
+        const a = smooth01((u - 0.36) / 0.06);
         p.shR = lerp(1.3, 0.95, a);
         p.elbowR = lerp(2.35, 0.3, a);
         p.armOutR = 0.08;
@@ -423,7 +424,7 @@ function sceneShotski(S: Stage, k: MayhemCtx, m: Scope): void {
   const q0 = new THREE.Quaternion().setFromRotationMatrix(basis);
   const hs = V();
   add("shotski", 3, 21.3, WX({ snow: 0.25, cloud: 0.4 }), (t) => {
-    const lift = smooth((t - B * 0.75) / 0.22) * (1 - smooth((t - 2.3 * B) / 0.2));
+    const lift = smooth01((t - B * 0.75) / 0.22) * (1 - smooth01((t - 2.3 * B) / 0.2));
     hs.set(0, 0, 0);
     for (let i = 0; i < 4; i++) {
       const x = Q[0] + rr * offs[i],
@@ -603,7 +604,7 @@ function rifleMoose(S: Stage, k: MayhemCtx, m: Scope, g: RifleGeo): void {
     if (t < 0.28) {
       idlePose(p, t, 0, 7);
       gunPose(p, "rifle", 0.05);
-      const a = smooth(t / 0.28);
+      const a = smooth01(t / 0.28);
       yawH = yaw + Math.PI * a;
       p.expr = 1;
       p.headYaw = 0.6 * (1 - a);
@@ -620,7 +621,7 @@ function rifleMoose(S: Stage, k: MayhemCtx, m: Scope, g: RifleGeo): void {
       const u = t - 0.98;
       hp = hAt(0.98) - 1.3 * easeOut(u / 0.35);
       yawH = yaw + Math.PI;
-      const a = smooth(u / 0.22);
+      const a = smooth01(u / 0.22);
       crashPose(p, 1, t, 0.9);
       p.rootPitch = (-Math.PI / 2) * a;
       p.rootY = 0.16 * a;
@@ -723,7 +724,7 @@ function sceneFlare(S: Stage, k: MayhemCtx, m: Scope): void {
         out.vel.set(0, -1, 0);
         out.rate = time >= ts ? 1 : 0;
       });
-      const kk = smooth((t - ts) / 0.9);
+      const kk = smooth01((t - ts) / 0.9);
       const cp = V(vx - fwd.x * 3.4 + rx * 1.9, hy + 0.7, vz - fwd.z * 3.4 + rz * 1.9);
       const head = V(vx, hy + 1.6, vz);
       const tg = t > ts ? head.clone().lerp(fp, 0.55 * kk) : head.add(V(fwd.x * 3, 1.2, fwd.z * 3));
@@ -732,7 +733,7 @@ function sceneFlare(S: Stage, k: MayhemCtx, m: Scope): void {
     },
     (t) => ({
       tint: "radial-gradient(ellipse at 55% 15%, rgba(255,70,40,.95), rgba(160,20,10,.35) 55%, rgba(0,0,0,0) 85%)",
-      tintA: t > ts ? 0.32 * smooth((t - ts) / 0.25) * (0.85 + 0.15 * Math.sin(t * 37)) : 0,
+      tintA: t > ts ? 0.32 * smooth01((t - ts) / 0.25) * (0.85 + 0.15 * Math.sin(t * 37)) : 0,
     }),
   );
   const s0 = T0() - 3 * B;
@@ -801,7 +802,7 @@ function sceneBrawl(S: Stage, k: MayhemCtx, m: Scope): void {
     brawlCrowd(m, rig, t);
     brawlBottle(m, rig, t);
     burst(shards, t, bHit, bHit + 0.07, bottleEnd, V(-ox * 1.5, 2.2, -oz * 1.5), 1);
-    const kk = smooth((t - tH + 0.3) / 0.5);
+    const kk = smooth01((t - tH + 0.3) / 0.5);
     const cp = V(M[0] + ox * lerp(3.0, 2.4, kk) - ax * 0.3, 0, M[1] + oz * lerp(3.0, 2.4, kk) - az * 0.3);
     cp.y = gy(cp.x, cp.z) + 1.4 + Math.sin(t * 3.1) * 0.03;
     S.aim(cp, V(M[0] - ox * 0.4 + ax * 0.3 * kk, gy(M[0], M[1]) + 1.15 - 0.25 * kk, M[1] - oz * 0.4 + az * 0.3 * kk), 46, 0.3);
@@ -1075,7 +1076,7 @@ function sceneStumble(S: Stage, k: MayhemCtx, m: Scope): void {
         p.expr = 2;
       } else {
         const u = t - tTrip;
-        const a = smooth(u / 0.28);
+        const a = smooth01(u / 0.28);
         crashPose(p, 1, t, 0.15);
         p.rootPitch = (-Math.PI / 2) * a;
         p.rootY = 0.16 * a;
@@ -1089,13 +1090,13 @@ function sceneStumble(S: Stage, k: MayhemCtx, m: Scope): void {
       burst(S.puff, t, tTrip + 0.26, tTrip + 0.42, V(tp[0], gy(tp[0], tp[1]) + 0.2, tp[1]), V(0, 1.5, 0), 1);
       const [fx, fz] = posAt(Math.min(t, tTrip) + 1.6);
       const cp = V(fx + sx * 0.8, 0, fz + sz * 0.8);
-      cp.y = gy(cp.x, cp.z) + 1.25 - 0.4 * smooth((t - tTrip) / 0.5);
+      cp.y = gy(cp.x, cp.z) + 1.25 - 0.4 * smooth01((t - tTrip) / 0.5);
       S.aim(cp, V(x, y + (t < tTrip ? 1.3 : 0.35), z), 50, 0.3);
       S.cam.rotateZ(Math.sin(t * 1.7) * 0.12 + 0.06);
       shake(t, tTrip + 0.3, 0.05);
       return S.focus.set(x, y, z);
     },
-    (t) => ({ drunk: 0.9 - 0.2 * smooth((t - 3 * B) / 0.3), black: smooth((t - 3.3 * B) / (0.7 * B)) }),
+    (t) => ({ drunk: 0.9 - 0.2 * smooth01((t - 3 * B) / 0.3), black: smooth01((t - 3.3 * B) / (0.7 * B)) }),
   );
   const s0 = T0() - 4 * B;
   k.game(s0 + 0.2, "laugh", 0.5, { pitch: 0.8 });
@@ -1150,7 +1151,7 @@ function scenePistol(S: Stage, k: MayhemCtx, m: Scope): void {
           guns.flash.position.copy(mz);
           guns.flash.scale.setScalar(0.3);
         }
-      if (t > 2.3 * B) S.wash.place((a, b) => S.gb(a, b), P[0] - cx * 9, P[1] - cz * 9, polYaw, t, smooth((t - 2.3 * B) / 0.2));
+      if (t > 2.3 * B) S.wash.place((a, b) => S.gb(a, b), P[0] - cx * 9, P[1] - cz * 9, polYaw, t, smooth01((t - 2.3 * B) / 0.2));
       const fx = -Math.sin(yaw),
         fz = -Math.cos(yaw);
       const [rx, rz] = rightOf(fx, fz);
@@ -1199,7 +1200,7 @@ function sceneArrest(S: Stage, k: MayhemCtx, m: Scope): void {
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1;
       const [rx, rz] = rightOf(-cx, -cz);
-      const inK = smooth(t / 0.55);
+      const inK = smooth01(t / 0.55);
       const ex = hx + rx * s * 0.55 + cx * lerp(-2.5 - i, 0.25, inK) * 1,
         ez = hz + rz * s * 0.55 + cz * lerp(-2.5 - i, 0.25, inK);
       if (inK < 1) walkPose(p, stridePhase(inK * 3, 2.5), 2.5);

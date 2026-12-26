@@ -119,11 +119,6 @@ export function shotAt(sc: Scene, t: number, out: { i: number; u: number }): voi
   out.u = 1;
 }
 
-export const ease = (u: number): number => {
-  const v = Math.min(1, Math.max(0, u));
-  return v * v * (3 - 2 * v);
-};
-
 export function problems(sc: Scene): string[] {
   const out: string[] = [];
   if (!sc.shots.length) out.push(`${sc.id}: no shots`);

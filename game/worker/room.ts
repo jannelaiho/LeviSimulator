@@ -1,4 +1,5 @@
 /** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
+import { isInt } from "../src/net/checks.ts";
 import { chatAlarmAt, pruneChat } from "./chatKeep";
 import { hasPlace, HeldSlots, keepsSlot, rosterOf, type Held, type InvitedBy, type RosterEntry, type InviteAnswers } from "../src/net/resume";
 import { LOCAL_TEST_RESUME_GRACE_MS, shortHold } from "./feedLimits";
@@ -538,7 +539,7 @@ export class Room extends DurableObject<Env> {
     )
       return this.strike(ws, c, 1);
     const kmh = typeof m[3] === "number" && Number.isFinite(m[3]) ? Math.max(0, Math.min(200, Math.round(m[3]))) : 0;
-    const weapon = typeof m[3] === "number" && Number.isInteger(m[3]) && m[3] >= 0 && m[3] <= WEAPON_MAX ? m[3] : 0;
+    const weapon = isInt(m[3], 0, WEAPON_MAX) ? m[3] : 0;
     if (kind === HIT_THROW && weapon === 0) return this.strike(ws, c, 1);
     const full = kind === HIT_CAR || kind === HIT_SKI ? weapon : weaponFull(weapon, m[4]);
     this.st.f("hit");
@@ -574,7 +575,7 @@ export class Room extends DurableObject<Env> {
     const weapon = m[1],
       yaw = m[2],
       pitch = m[3];
-    if (typeof weapon !== "number" || !Number.isInteger(weapon) || weapon < GUN_MIN || weapon > WEAPON_MAX) return this.strike(ws, c, 1);
+    if (!isInt(weapon, GUN_MIN, WEAPON_MAX)) return this.strike(ws, c, 1);
     if (typeof yaw !== "number" || typeof pitch !== "number" || !Number.isFinite(yaw) || !Number.isFinite(pitch)) return this.strike(ws, c, 1);
     if (now - (c.shotT ?? 0) < SHOT_MIN_MS) return;
     const a = c.a.s;

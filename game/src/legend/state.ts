@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import type { SimState } from "../sim";
 import { GIVERS, type GiverId, type QuestDef } from "../quests/defs";
 import { ARC_BY_GIVER, ARC_STEPS, ARCS, LOCALS, type Arc } from "./arcs";
@@ -36,7 +37,7 @@ export function titleFor(standing: number, arcsDone: number): Title {
   return TITLES.daytripper;
 }
 
-const validStep = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= ARC_STEPS;
+const validStep = (n: unknown): n is number => isInt(n, 0, ARC_STEPS);
 
 function retroCredit(arc: Arc, done: Record<string, number>): number {
   let n = 0;

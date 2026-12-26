@@ -83,7 +83,7 @@ import { onTouch } from "../ui/touchTexts";
 import { PING_HERE, pingPlace } from "../social/pingPlace";
 import { racePanel } from "../ui/racePanel";
 import { byKicker, ShownFor } from "./shownFor";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { raceActions } from "./raceActions";
 import { nightNow } from "../render/weather";
 import { smooth01 } from "../math.ts";

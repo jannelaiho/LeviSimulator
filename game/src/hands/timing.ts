@@ -1,3 +1,4 @@
+import { smooth01 } from "../math.ts";
 import type { ItemId } from "../sim/itemTypes";
 import { bends, VESSEL, type ActKind, type Vessel } from "./proto";
 
@@ -218,8 +219,7 @@ export const laidDown = (a: Act | null): boolean => laysDown(a) && a!.t >= gripA
 export function carriedAt(a: Act | null): number {
   if (!a || !stands(a.kind, a.vessel)) return 1;
   const k = a.kind === "take" ? (a.t - REACH_GRIP_S) / SWING_UP_S : 1 - a.t / REACH_GRIP_S;
-  const x = Math.min(1, Math.max(0, k));
-  return x * x * (3 - 2 * x);
+  return smooth01(k);
 }
 
 export const actPace = (a: Act | null, speed: number): number => (a && fetches(a) && speed > BEND_SPEED_MAX ? 3 : 1);

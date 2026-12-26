@@ -43,7 +43,7 @@ import { crimeSpots, type CrimeSpots, type Spot, type WeaponSpot } from "./crime
 import { BIN_UP_M, MoneyPopups, WeaponView, restAt, weaponModel } from "./weaponView";
 import { THROW_AIM, placeThrown } from "./throwProps";
 import { TOUCH } from "../ui/device";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { BUSK_EMOTE, emoteToBits } from "./emotes";
 import { actionPass, BUSK_NEAR, type ContextAction, PRIORITY, registerAction } from "./actions";

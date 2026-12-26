@@ -9,7 +9,7 @@ import type { EventSystem } from "../events";
 import { livePos } from "../events/rules";
 import { isDestination, mmToClock } from "../events/schedule";
 import type { InteriorSystem } from "../interiors";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { audio } from "../audio";
 import type { Meetup, MeetDest } from "./meetup";
 import { BEAM_FEE, tooFarToWalk } from "./meetup";

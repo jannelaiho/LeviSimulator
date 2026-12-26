@@ -1,3 +1,4 @@
+import { smooth01 } from "../../../../game/src/math.ts";
 import { keyText } from "../../../../game/src/ui/keyLayout";
 // DOM layer over the intro: thin letterbox bars, one small skip hint, a couple of dry lower-third cards and
 
@@ -28,8 +29,6 @@ export interface CardDef {
   big: string;
   small: string;
 }
-
-const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 export class Overlay {
   readonly root: HTMLDivElement;
@@ -98,11 +97,11 @@ export class Overlay {
     for (const b of this.bars) b.style.height = bp + "px";
     for (const c of this.cards) {
       const { t0, t1 } = c.def;
-      const a = smooth((T - t0) / 0.5) * (1 - smooth((T - (t1 - 0.5)) / 0.5));
+      const a = smooth01((T - t0) / 0.5) * (1 - smooth01((T - (t1 - 0.5)) / 0.5));
       c.el.style.opacity = a.toFixed(3);
       c.el.style.bottom = `calc(${bp}px + 4.5vh)`;
     }
-    const ta = smooth((T - this.titleAt) / 0.9);
+    const ta = smooth01((T - this.titleAt) / 0.9);
     this.title.style.opacity = ta.toFixed(3);
     this.title.style.transform = `translate(-50%,-50%) translateY(${((1 - ta) * 12).toFixed(1)}px)`;
     this.hint.style.opacity = T > 0.6 && T < 5 ? "1" : "0";

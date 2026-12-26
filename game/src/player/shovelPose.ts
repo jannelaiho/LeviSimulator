@@ -1,13 +1,10 @@
+import { smooth01 } from "../math.ts";
 import * as THREE from "three";
 import type { Pose } from "../npc/rig";
 import { FARM, HIP_H, newArmFrame, newBodyFrame, placeArm, placeBody } from "../npc/skeleton";
 import { rideArmIK, rideLegIK } from "./ridePose";
 
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
-const ease = (k: number): number => {
-  const c = Math.min(1, Math.max(0, k));
-  return c * c * (3 - 2 * c);
-};
 
 /** Second-page emote id. */
 export const SHOVEL_EMOTE = 30;
@@ -38,10 +35,10 @@ function turnShaft(p: Pose, bulk: number, apart: number): void {
 /** One stroke for `at` from 0 to 1: the blade goes in ahead of the feet, comes up with both hands on the shaft and empties to the left. */
 export function shovelPose(p: Pose, at: number, scale: number, bulk: number): number {
   const s = scale > 0.2 ? scale : 1;
-  const back = ease((at - 0.72) / 0.28);
-  const lift = ease((at - 0.18) / 0.3) * (1 - back);
-  const turn = 0.8 * ease((at - 0.36) / 0.28) * (1 - back);
-  const push = 0.12 * ease(at / 0.18) * (1 - ease((at - 0.18) / 0.2));
+  const back = smooth01((at - 0.72) / 0.28);
+  const lift = smooth01((at - 0.18) / 0.3) * (1 - back);
+  const turn = 0.8 * smooth01((at - 0.36) / 0.28) * (1 - back);
+  const push = 0.12 * smooth01(at / 0.18) * (1 - smooth01((at - 0.18) / 0.2));
   const lean = mix(0.72, 1.32, lift);
   p.shovel = true;
   p.crouch = mix(0.16, 0.04, lift) + push * 0.3;

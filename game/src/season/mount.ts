@@ -886,7 +886,7 @@ export class SeasonWx {
         this.showDay = k;
         this.show = midnightShow(k, this.sites);
       }
-      // backward corrections online; a big jump (join, debug) catches up the last 8 s only
+      // small steps back are the online clock being corrected; a big jump (join, debug) catches up the last 8 s only
       if (this.hw < 0 || now - this.hw > 10 * TIME_SCALE || now < this.hw - 60) this.hw = now - 8 * TIME_SCALE;
       if (now > this.hw) {
         for (const l of this.show) if (l.t > this.hw && l.t <= now) this.fw.launch(l, (now - l.t) / TIME_SCALE, cam);

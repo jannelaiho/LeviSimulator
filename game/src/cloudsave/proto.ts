@@ -1,3 +1,5 @@
+import { isInt } from "../net/checks.ts";
+
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 export const CLOUD_KEY_LEN = 20;
 export const CLOUD_KEY_RE = /^[0-9A-HJKMNP-TV-Z]{20}$/;
@@ -67,7 +69,7 @@ export function cleanPutBody(x: unknown): PutBody | null {
   const base = o.base;
   const data = o.data;
   const sum = o.sum;
-  if (typeof base !== "number" || !Number.isInteger(base) || base < 0 || base > 1e9) return null;
+  if (!isInt(base, 0, 1e9)) return null;
   if (typeof data !== "string" || !data.length || data.length > CLOUD_MAX_DATA || !/^[A-Za-z0-9_-]+$/.test(data)) return null;
   if (typeof sum !== "string" || !/^[0-9a-f]{32}$/.test(sum)) return null;
   return { base, data, sum };

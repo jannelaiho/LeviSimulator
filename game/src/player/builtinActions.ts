@@ -6,7 +6,7 @@ import type { NpcSystem } from "../npc";
 import type { DriveSystem } from "../drive";
 import type { EventSystem } from "../events";
 import type { InteriorSystem } from "../interiors";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { PEOPLE, registerAction, PRIORITY, aimAt, currentViewYaw } from "./actions";
 import { ARRIVING_SPEED, interactionSpots, liftEntrySpot, SpotReach, type InteractionSpot } from "../world/spots";
 import { driveOf, visibilityLoss } from "../sim/vehicle";

@@ -1,4 +1,4 @@
-import { clamp, angleDiff as angDiff } from "../math.ts";
+import { clamp, angleDiff as angDiff, pickAt } from "../math.ts";
 
 export class Rng {
   constructor(private s: number) {
@@ -23,7 +23,7 @@ export class Rng {
     return Math.floor(this.next() * n);
   }
   pick<T>(a: readonly T[]): T {
-    return a[Math.floor(this.next() * a.length)];
+    return pickAt(a, this.next());
   }
   chance(p: number): boolean {
     return this.next() < p;

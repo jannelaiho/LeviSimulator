@@ -1,3 +1,5 @@
+import { angleDiff } from "../../math.ts";
+
 export interface ShadeJob {
   id: number;
   dx: number;
@@ -19,8 +21,6 @@ const MAX_STEP_CELLS = 4;
 const LIFT = 2;
 /** Lower than any penumbra reaches; steeper drops would spoil the blend beside the map's edge, where one azimuth sees a hill and the next only the slope down to the edge. */
 const NO_LAND = -0.1;
-
-const turnBetween = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export class HillShade {
   /** How many times the land was searched, which is nearly all the cost. */
@@ -60,12 +60,12 @@ export class HillShade {
   /** Makes `a` and `b` the skylines on either side of `az` and returns how far it lies from `a` to `b`. After a jump both are the one at `az` itself. */
   private bracket(az: number): number {
     if (this.a && this.b) {
-      const width = turnBetween(this.a.az, this.b.az);
-      const past = turnBetween(this.a.az, az);
+      const width = angleDiff(this.a.az, this.b.az);
+      const past = angleDiff(this.a.az, az);
       const share = width === 0 ? past : past / width;
       if (width === 0 ? past === 0 : share >= 0 && share <= 1) return share;
-      const near = Math.abs(past) < Math.abs(turnBetween(this.b.az, az)) ? this.a : this.b;
-      const beyond = turnBetween(near.az, az);
+      const near = Math.abs(past) < Math.abs(angleDiff(this.b.az, az)) ? this.a : this.b;
+      const beyond = angleDiff(near.az, az);
       if (Math.abs(beyond) <= AZIMUTH_STEP) {
         this.a = near;
         this.b = this.skyline(near.az + Math.sign(beyond) * AZIMUTH_STEP);

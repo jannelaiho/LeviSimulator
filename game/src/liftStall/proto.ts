@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import { MODES, type WireState } from "../net/protocol";
 import { HOLD_S } from "./rules";
 
@@ -14,7 +15,7 @@ const MAX_LEFT_DS = HOLD_S * 10;
 export function validLiftStop(op: string, d: readonly unknown[], s?: WireState | null): boolean {
   if (typeof d[0] !== "string" || !d[0]) return false;
   if (op === "open") {
-    if (d.length !== 2 || !Number.isInteger(d[1]) || (d[1] as number) < 1 || (d[1] as number) > MAX_LEFT_DS) return false;
+    if (d.length !== 2 || !isInt(d[1], 1, MAX_LEFT_DS)) return false;
   } else if (op !== "done" || d.length !== 1) return false;
   return s === undefined || (!!s && !s[11] && s[4] === LIFT);
 }

@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import type { Bolter } from "./sim";
 
 export const BOLT_QID = "bolt";
@@ -36,7 +37,7 @@ const LIMITS: Record<string, readonly (readonly [number, number])[]> = {
 export function validBolt(op: string, d: readonly unknown[]): d is number[] {
   const limits = Object.hasOwn(LIMITS, op) ? LIMITS[op] : null;
   if (!limits || d.length !== limits.length) return false;
-  return limits.every(([lo, hi], i) => Number.isInteger(d[i]) && (d[i] as number) >= lo && (d[i] as number) <= hi);
+  return limits.every(([lo, hi], i) => isInt(d[i], lo, hi));
 }
 
 const TAU = Math.PI * 2;

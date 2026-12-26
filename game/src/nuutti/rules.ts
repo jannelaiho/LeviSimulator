@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import type { ItemId, SimState } from "../sim/types";
 import { ITEMS } from "../sim/items";
 import { POCKET } from "../loot/defs";
@@ -24,12 +25,10 @@ export interface NuuttiState {
 
 export const newEvening = (day: number): NuuttiState => ({ day, met: 0, took: "", coat: false, asked: 0 });
 
-const isCount = (v: unknown, below: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < below;
-
 export function readEvening(saved: unknown): NuuttiState | null {
   if (typeof saved !== "object" || saved === null) return null;
   const { day, met, took, coat, asked } = saved as Partial<Record<keyof NuuttiState, unknown>>;
-  if (!isCount(day, Number.MAX_SAFE_INTEGER) || !isCount(met, 3) || !isCount(asked, 1 << 16)) return null;
+  if (!isInt(day, 0, Number.MAX_SAFE_INTEGER - 1) || !isInt(met, 0, 2) || !isInt(asked, 0, 0xffff)) return null;
   return { day, met: met as 0 | 1 | 2, took: typeof took === "string" ? took : "", coat: coat === true && met === 1, asked };
 }
 

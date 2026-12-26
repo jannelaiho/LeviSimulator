@@ -12,6 +12,7 @@ await build({
     contents: [
       `import "./src/render/flagSim.ts";`,
       `export * from "./src/cutscene/script.ts";`,
+      `export { smooth01 } from "./src/math.ts";`,
       `export { SCENES, SCENE_BY_ID } from "./src/cutscene/scenes.ts";`,
       `export { ARC_BY_GIVER } from "./src/legend/arcs.ts";`,
       `export { legendOf } from "./src/legend/state.ts";`,
@@ -84,7 +85,10 @@ ok(at.i === 1 && at.u === 0, "the second shot starts when the first ends");
 C.shotAt(sc, 99, at);
 ok(at.i === 1 && at.u === 1, "past the end it holds the last shot");
 ok(C.duration(sc) === 5, "duration adds the shots");
-ok(C.ease(0) === 0 && C.ease(1) === 1 && near(C.ease(0.5), 0.5) && C.ease(-1) === 0 && C.ease(2) === 1, "the ease is clamped and symmetric");
+ok(
+  C.smooth01(0) === 0 && C.smooth01(1) === 1 && near(C.smooth01(0.5), 0.5) && C.smooth01(-1) === 0 && C.smooth01(2) === 1,
+  "the ease is clamped and symmetric",
+);
 
 const f = C.frameOf(0, 0, 0, -2, 0);
 ok(near(f.fx, 0) && near(f.fz, -1), "front points from the giver to the player");

@@ -1,3 +1,4 @@
+import { isInt } from "../src/net/checks.ts";
 import { DurableObject } from "cloudflare:workers";
 import {
   COMMENT_COUNT_SQL,
@@ -286,7 +287,7 @@ export class Feed extends DurableObject<Env> {
     if (!this.quota.spend("comments", dayTag, lim.ipCommentsPerDay, now)) return err(429, "Lots of comments from your network today. Try again tomorrow.");
     this.quota.spend(`comments:${post}`, postTag, lim.ipCommentsPerPost, now);
     const nick = cleanNick(body.nick) || "Tourist";
-    const col = typeof body.col === "number" && Number.isInteger(body.col) && body.col >= 0 && body.col <= 0xffffff ? body.col : 0x888888;
+    const col = isInt(body.col, 0, 0xffffff) ? body.col : 0x888888;
     this.sql.exec(`INSERT INTO comments(post, ts, who, nick, col, text) VALUES(?, ?, ?, ?, ?, ?)`, post, now, who, nick, col, text);
     const id = Number(this.sql.exec<Row>(`SELECT last_insert_rowid() AS id`).one().id);
     this.sql.exec(`INSERT INTO commentlog(who, ts) VALUES(?, ?)`, who, now);
@@ -349,7 +350,7 @@ export class Feed extends DurableObject<Env> {
     if (!sz || sz.w < FEED_IMG_MIN_SIDE || sz.h < FEED_IMG_MIN_SIDE || sz.w > FEED_IMG_MAX_SIDE || sz.h > FEED_IMG_MAX_SIDE)
       return err(400, "Only Frostagram snaps can be posted.");
     const nick = cleanNick(body.nick) || "Tourist";
-    const col = typeof body.col === "number" && Number.isInteger(body.col) && body.col >= 0 && body.col <= 0xffffff ? body.col : 0x888888;
+    const col = isInt(body.col, 0, 0xffffff) ? body.col : 0x888888;
     const cap = cleanCaption(body.cap);
     const filter = cleanFilter(body.filter);
     const place = cleanShort(body.place, FEED_PLACE_MAX) || pack.shortName;

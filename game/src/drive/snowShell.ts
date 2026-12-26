@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { TopGrid } from "../sim/climbShape";
 import { type BodyProfile, N_CAR_VARIANTS, type ShapeKind, type VPart, vehicleShape } from "./vehicleLook";
-import { clamp01 } from "../math.ts";
+import { clamp01, smoothstep } from "../math.ts";
 
 type P2 = readonly [number, number];
 
@@ -158,11 +158,6 @@ function rand(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const sstep = (a: number, b: number, x: number) => {
-  const t = clamp01((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-
 function yAt(poly: readonly P2[], z: number): number {
   let best = -1;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -188,7 +183,7 @@ const bareAt = (b: Bare | null, side: number, z: number, lower: boolean): number
   if (!b || b.side !== side) return 0;
   const z0 = b.z0 + b.ragged[lower ? 2 : 0],
     z1 = b.z1 - b.ragged[lower ? 3 : 1];
-  return sstep(z0 - 0.12, z0 + 0.08, z) * (1 - sstep(z1 - 0.08, z1 + 0.12, z));
+  return smoothstep(z0 - 0.12, z0 + 0.08, z) * (1 - smoothstep(z1 - 0.08, z1 + 0.12, z));
 };
 
 /** car: a passenger car or taxi (rear side windows, a roof aerial); otherwise a van or pickup cab */
@@ -340,13 +335,13 @@ function snowHeights(b: BodyProfile, r: () => number, roll: ShellRoll, zf: numbe
 function humpAt(rb: BodyProfile["roofBox"], z: number, S: number): number {
   return rb
     ? Math.max(0, rb.top + CAP_BOX - S) *
-        sstep(rb.z - rb.len / 2 - 0.3, rb.z - rb.len / 2 + 0.05, z) *
-        (1 - sstep(rb.z + rb.len / 2 - 0.05, rb.z + rb.len / 2 + 0.3, z))
+        smoothstep(rb.z - rb.len / 2 - 0.3, rb.z - rb.len / 2 + 0.05, z) *
+        (1 - smoothstep(rb.z + rb.len / 2 - 0.05, rb.z + rb.len / 2 + 0.3, z))
     : 0;
 }
 
 function humpX(rb: BodyProfile["roofBox"], x: number): number {
-  return rb ? 1 - sstep(rb.w / 2 + 0.05, rb.w / 2 + 0.45, Math.abs(x - rb.x)) : 0;
+  return rb ? 1 - smoothstep(rb.w / 2 + 0.05, rb.w / 2 + 0.45, Math.abs(x - rb.x)) : 0;
 }
 
 // points in the same roles (cap, lip, window, sill, door, drift), so the lines they make run cleanly along the car.
@@ -462,7 +457,7 @@ function shellMesh(c: ShellCtx, low: boolean, look: number): ShellMesh {
         pos[o + 1] = y;
         pos[o + 2] = z;
         maxY = Math.max(maxY, y);
-        const t = sstep(FOOT_Y, 0.55, y);
+        const t = smoothstep(FOOT_Y, 0.55, y);
         col[o] = FOOT_TONE[0] + (1 - FOOT_TONE[0]) * t;
         col[o + 1] = FOOT_TONE[1] + (1 - FOOT_TONE[1]) * t;
         col[o + 2] = FOOT_TONE[2] + (1 - FOOT_TONE[2]) * t;
@@ -599,7 +594,7 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
   const zMid = (zf + zr) / 2,
     halfLen = (zr - zf) / 2;
   const roofY = b.roof[2];
-  const cabHalfAt = (y: number, planK: number) => (b.cabinW / 2) * (1 - b.tumble[2] * sstep(b.tumble[0], b.tumble[1], y)) * planK;
+  const cabHalfAt = (y: number, planK: number) => (b.cabinW / 2) * (1 - b.tumble[2] * smoothstep(b.tumble[0], b.tumble[1], y)) * planK;
   const planAt = (z: number) => 1 - 0.5 * b.plan * Math.min(1, Math.abs(z - zMid) / halfLen) ** 6;
 
   const roll = rollShell(r, b, car);

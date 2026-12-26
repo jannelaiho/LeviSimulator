@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import { deed } from "../sim/deeds";
 import { deserialize } from "../sim/state";
 import type { SimState } from "../sim/types";
@@ -19,7 +20,7 @@ const CHOP_ENERGY = 1;
 const INDOOR_WARMTH = 3;
 const FIRE_S = FIRE_MS / 1000;
 
-const int = (v: unknown, lo: number, hi: number, other: number): number => (typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : other);
+const int = (v: unknown, lo: number, hi: number, other: number): number => (isInt(v, lo, hi) ? v : other);
 const newOwn = (): OwnHut => ({ day: 0, wood: WARDEN_LOGS, left: 0, took: 0, line: NO_LINE });
 
 export function cleanHut(s: SimState): void {

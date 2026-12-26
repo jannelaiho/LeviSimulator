@@ -1,3 +1,4 @@
+import { smooth } from "../math.ts";
 import type { Pt } from "../types";
 
 /** A house wall as snow lies against it: the outline with the outside on the left of each edge, and the door that is kept clear. */
@@ -40,7 +41,6 @@ const BURIED_M = 0.2;
 const SHORT_EDGE_M = 0.05;
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** Slow swells that depend only on the place, so two walls agree about the snow in the corner they share. */
 const swell = (x: number, z: number) => 0.5 + 0.28 * Math.sin(x * 0.61 + z * 0.37) + 0.22 * Math.sin(z * 1.13 - x * 0.83 + 1.7);

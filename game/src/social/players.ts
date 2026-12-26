@@ -3,7 +3,7 @@ import type { Net } from "../net";
 import type { ChoiceWheel } from "../ui/choiceWheel";
 import { shortLabel } from "../ui/choiceLayout";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { GiveNet, GIVE_QID, GIVE_RANGE, TAKE_RANGE, describe, giveables, type GiveItem } from "./give";
 
 export interface PlayerGiveDeps {

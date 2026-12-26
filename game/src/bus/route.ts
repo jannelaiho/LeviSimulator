@@ -1,3 +1,4 @@
+import { angleDiff } from "../math.ts";
 import { featureAnchor } from "../place/anchors";
 import type { Pt, RoadData } from "../types";
 
@@ -307,9 +308,7 @@ export function buildLine(roads: RoadData[], stops: StopSpot[]): BusLineRoute | 
     at(Math.max(0, s - 4), o4);
     const a0 = Math.atan2(o4[2], o4[3]);
     at(Math.min(total, s + 4), o4);
-    let da = Math.atan2(o4[2], o4[3]) - a0;
-    while (da > Math.PI) da -= Math.PI * 2;
-    while (da < -Math.PI) da += Math.PI * 2;
+    const da = angleDiff(a0, Math.atan2(o4[2], o4[3]));
     const kurv = Math.abs(da) / 8;
     lim.push(Math.max(2.5, Math.min(11, Math.sqrt(1.4 / Math.max(kurv, 1e-4)))));
   }

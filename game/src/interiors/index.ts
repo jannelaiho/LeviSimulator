@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../ui/escapeHtml.ts";
 import { boardGeometry } from "../world/signFace";
 import { meshSolidToWalkers } from "../world/walkerSolids";
 import { stageOffer } from "./arena";
@@ -759,7 +760,7 @@ export class InteriorSystem {
     );
   }
 
-  // how centred they are in your view; target() keeps the shown one while it's still in reach unless another is
+  // how centred they are in your view; target() keeps the shown one while it is still in reach, unless another is clearly better for SWITCH_S
   private focus: { key: string; room: string; t: ITarget; chal: string | null; since: number } | null = null;
   private shownAt = -1;
   private rawTarget(s: SimState): { t: ITarget; key: string; score: number } | null {
@@ -2007,9 +2008,6 @@ function centroid(pts: [number, number][]): [number, number] {
     z += p[1];
   }
   return [x / pts.length, z / pts.length];
-}
-function esc(s: string): string {
-  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
 function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);

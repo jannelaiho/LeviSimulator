@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import { GUN_IDS, type GunId, type WeaponDef } from "./weaponTypes";
 import { LOOT_WEAPON_IDS, LOOT_WEAPONS, LOOT_WIRE, isLootWeapon } from "../loot/defs";
 
@@ -488,7 +489,7 @@ export function gunPose(p: GunPose, id: GunId, aim: number, pitch = 0): void {
 
 export const weaponIndex = (id: WeaponId | null | undefined): number => (id ? WEAPON_IDS.indexOf(id) + 1 : 0);
 export const weaponWireIndex = (id: WeaponId | null | undefined): number => (id ? WEAPON_IDS.indexOf(isLootWeapon(id) ? LOOT_WIRE[id] : id) + 1 : 0);
-export const weaponAt = (i: number): WeaponId | null => (Number.isInteger(i) && i >= 1 && i <= WEAPON_IDS.length ? WEAPON_IDS[i - 1] : null);
+export const weaponAt = (i: number): WeaponId | null => (isInt(i, 1, WEAPON_IDS.length) ? WEAPON_IDS[i - 1] : null);
 export const isWeaponId = (v: unknown): v is WeaponId => typeof v === "string" && (WEAPON_IDS as readonly string[]).includes(v);
 
 export interface AttackMod {

@@ -1,4 +1,5 @@
 import type { Bank, DrumId, InstId, SampleId } from "./bank";
+import { pickAt } from "../math.ts";
 import { hashStr, rng } from "../seeded";
 
 export type GenreId =
@@ -59,7 +60,7 @@ export interface Song {
 }
 
 export { hashStr, rng };
-const pick = <T>(r: () => number, a: readonly T[]): T => a[Math.floor(r() * a.length) % a.length];
+const pick = <T>(r: () => number, a: readonly T[]): T => pickAt(a, r());
 const MAJ = [0, 2, 4, 5, 7, 9, 11];
 const MIN = [0, 2, 3, 5, 7, 8, 10];
 

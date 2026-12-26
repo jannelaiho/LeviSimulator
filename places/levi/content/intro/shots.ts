@@ -1,4 +1,5 @@
 // The shot list. Each shot is a pure function of its own time t: it places the cast on the real map
+import { smooth01 } from "../../../../game/src/math.ts";
 import { findTagged, venueHasTag } from "../../../../game/src/place/venues";
 import * as THREE from "three";
 import type { Pt, World } from "../../../../game/src/types";
@@ -15,7 +16,7 @@ import { sledRidePose, SLED_ANCHOR } from "../../../../game/src/player/ridePose"
 import { skyNight } from "../../../../game/src/drive/vehicleLook";
 import { BlueWash, Car, Cast, Deer, Gear, rand, yawOf } from "./cast";
 import { Particles, type EmitterSample } from "./particles";
-import { easeInOut, easeOut, lerp, smooth } from "./camera";
+import { easeInOut, easeOut, lerp } from "./camera";
 import type { CardDef } from "./overlay";
 import { DogTeam, Reki, Sleigh } from "./tourcast";
 import { tourSites } from "../tours/sites";
@@ -629,7 +630,7 @@ export class Stage {
           h = lerp(3.2, 52, k);
         const cp = this.v.set(sx + ax * dist + lx * 5, 0, sz + az * dist + lz * 5);
         cp.y = this.gb(cp.x, cp.z) + h;
-        const tgt = this.w.set(lerp(x, fell.x, smooth(u * 1.1)), lerp(this.gy(x, z) + 2, fell.y, smooth(u * 1.1)), lerp(z, fell.z, smooth(u * 1.1)));
+        const tgt = this.w.set(lerp(x, fell.x, smooth01(u * 1.1)), lerp(this.gy(x, z) + 2, fell.y, smooth01(u * 1.1)), lerp(z, fell.z, smooth01(u * 1.1)));
         this.aim(cp.clone(), tgt.clone(), lerp(48, 40, k));
         return this.focus.set(x, this.gy(x, z), z);
       },
@@ -746,7 +747,7 @@ export class Stage {
       }
       const tt = Math.min(tau, landT) - lipT;
       out.set(lip[0] + dx * vh * tt, lipY + vy0 * tt - 4.9 * tt * tt, lip[1] + dz * vh * tt);
-      return yaw0 + spinTo * smooth(tt / (flight * 0.92));
+      return yaw0 + spinTo * smooth01(tt / (flight * 0.92));
     };
     const flyPose = (tau: number) => {
       const tt = tau - lipT;
@@ -915,7 +916,7 @@ export class Stage {
       const r = u - tumbleT;
       const lie = crashPose(P1, 0, tau, r < slideT + 0.7 ? 0.6 : 0.15);
       if (r > slideT + 1.0) {
-        const k = smooth((r - slideT - 1.0) / 0.5);
+        const k = smooth01((r - slideT - 1.0) / 0.5);
         crashPose(P2, 2, tau, 0);
         P2.headYaw = Math.sin(tau * 1.6) * 0.7 * k;
         mixPose(lie, P2, k);
@@ -1047,9 +1048,9 @@ export class Stage {
       pathAt(loop, st, P);
       const curv = curvatureAt(loop, st, 4);
       const lean = Math.max(-1, Math.min(1, (curv * v * v) / 9.8));
-      const slide = u > 0 ? 0.9 * smooth(u / 0.5) : 0;
+      const slide = u > 0 ? 0.9 * smooth01(u / 0.5) : 0;
       o.set(P.x + ox * slide, 0, P.z + oz * slide);
-      const roll = u > 0 ? -sgn * 1.45 * smooth(u / 0.3) : lean * 0.12;
+      const roll = u > 0 ? -sgn * 1.45 * smooth01(u / 0.3) : lean * 0.12;
       return { yaw: Math.atan2(-P.tx, -P.tz), roll, s: st, lean };
     };
     const r0 = V();
@@ -1112,7 +1113,7 @@ export class Stage {
           cast.add(hpos.x, hpos.y, hpos.z, flyYaw, p, hero);
         }
         camH.y = this.gy(camH.x, camH.z) + 0.85;
-        const k = smooth((t - 0.6) / 2.2);
+        const k = smooth01((t - 0.6) / 2.2);
         const tg = V(lerp(sp.x, u > 0 ? hpos.x : sp.x, 0.5), this.gy(sp.x, sp.z) + 0.75, lerp(sp.z, u > 0 ? hpos.z : sp.z, 0.5));
         this.aim(camH, V(lerp(tg.x, apex.x, 0.35 * (1 - k)), tg.y, lerp(tg.z, apex.z, 0.35 * (1 - k))), 40);
         this.emit.spray = (time, out) => {
@@ -1190,9 +1191,9 @@ export class Stage {
           c.lights(true, skyNight(13.4));
           c.m.root.updateMatrixWorld(true);
           sledRidePose(p, t + i, 1 + i, 0, hero4 ? hero.scale : looks[i].scale, v, steer, hero4 ? hero.bulk : looks[i].bulk);
-          if (i === 0 && t > 1.4) p.headYaw = -1.1 * smooth((t - 1.4) / 0.4);
+          if (i === 0 && t > 1.4) p.headYaw = -1.1 * smooth01((t - 1.4) / 0.4);
           if (hero4 && t > 0.8) {
-            const k = smooth((t - 0.8) / 0.3);
+            const k = smooth01((t - 0.8) / 0.3);
             p.shR = lerp(p.shR, 2.5, k);
             p.elbowR = lerp(p.elbowR, 0.4 + 0.3 * Math.sin(t * 12), k);
             p.armOutR = lerp(p.armOutR, 0.5, k);
@@ -1327,7 +1328,7 @@ export class Stage {
       P1.shL = P1.shR = 0.6;
       P1.elbowL = P1.elbowR = 1.4;
       P1.headPitch = 0.35;
-      P1.headYaw = t > tSplash + 0.45 && t < tSplash + 1.9 ? 0.45 * smooth((t - tSplash - 0.45) * 3) * (1 - smooth((t - tSplash - 1.4) * 2.5)) : 0;
+      P1.headYaw = t > tSplash + 0.45 && t < tSplash + 1.9 ? 0.45 * smooth01((t - tSplash - 0.45) * 3) * (1 - smooth01((t - tSplash - 1.4) * 2.5)) : 0;
       cast.add(h2[0] + 0.1, this.gy(h2[0], h2[1]), h2[1] + 0.85, yawOf(0, -1) - 0.2, P1, fisher);
       return;
     }
@@ -1335,8 +1336,8 @@ export class Stage {
       const x = h1[0] + w.dx,
         z = h1[1] + w.dz;
       idlePose(P1, t, w.seed, 1.3 + w.seed);
-      P1.headPitch = -0.5 + (t > tSplash + 0.3 ? 0.35 * smooth((t - tSplash - 0.3) * 3) * (1 - smooth((t - tSplash - 1.3) * 2)) : 0);
-      P1.headYaw = t > tSplash + 0.3 ? -0.5 * smooth((t - tSplash - 0.3) * 3) * (1 - smooth((t - tSplash - 1.3) * 2)) : 0;
+      P1.headPitch = -0.5 + (t > tSplash + 0.3 ? 0.35 * smooth01((t - tSplash - 0.3) * 3) * (1 - smooth01((t - tSplash - 1.3) * 2)) : 0);
+      P1.headYaw = t > tSplash + 0.3 ? -0.5 * smooth01((t - tSplash - 0.3) * 3) * (1 - smooth01((t - tSplash - 1.3) * 2)) : 0;
       if (w.seed === 1) {
         P1.shR = 2.4;
         P1.elbowR = 0.2;
@@ -1633,7 +1634,7 @@ export class Stage {
       run: (t) => {
         this.deerGlow(0.3);
         const dyaw = roadYaw + Math.PI / 2;
-        const lookAt = t < 1.0 ? 0.1 : 0.6 * smooth((t - 1.0) / 0.6) * (1 - 0.4 * smooth((t - 3.3) / 0.5));
+        const lookAt = t < 1.0 ? 0.1 : 0.6 * smooth01((t - 1.0) / 0.6) * (1 - 0.4 * smooth01((t - 3.3) / 0.5));
         this.deer[0].place(
           world,
           r[0] + rx * 0.8,
@@ -1641,7 +1642,7 @@ export class Stage {
           dyaw,
           0,
           0,
-          t > 3.4 ? 0.25 * smooth((t - 3.4) / 0.5) : 0.05,
+          t > 3.4 ? 0.25 * smooth01((t - 3.4) / 0.5) : 0.05,
           lookAt + Math.sin(t * 0.7) * 0.04,
           t,
         );
@@ -1666,7 +1667,7 @@ export class Stage {
         this.sled.m.root.updateMatrixWorld(true);
         sledRidePose(p, t, 1, 0, hero.scale, t < 1.5 ? 6 * (1 - t / 1.5) : 0, 0, hero.bulk);
         if (t > 2.2) {
-          const k = smooth((t - 2.2) / 0.4);
+          const k = smooth01((t - 2.2) / 0.4);
           p.phone = true;
           p.shR = lerp(p.shR, 2.3, k);
           p.elbowR = lerp(p.elbowR, 0.15, k);
@@ -1730,7 +1731,7 @@ export class Stage {
         p.skis = 0;
         const by = this.gy(bx, bz) - 0.12;
         cast.add(bx, by, bz, lieYaw, p, hero);
-        const dk = smooth(t / 1.4);
+        const dk = smooth01(t / 1.4);
         const hdx = bx - sx2 * 1.2,
           hdz = bz - sz2 * 1.2;
         const reach = 1.25;
@@ -1745,7 +1746,7 @@ export class Stage {
           yawOf(sx2, sz2),
           t * 6,
           t < 1.4 ? 0.6 * (1 - dk) : 0,
-          t < 1.2 ? 0.25 : 0.25 + 0.65 * smooth((t - 1.2) / 0.5),
+          t < 1.2 ? 0.25 : 0.25 + 0.65 * smooth01((t - 1.2) / 0.5),
           sniff,
           t,
         );
@@ -1775,7 +1776,7 @@ export class Stage {
         const k = easeInOut(t / dur);
         const cp = V(lerp(top.x, top.x + (vil.x - top.x) * 0.18, k), 0, lerp(top.z, top.z + (vil.z - top.z) * 0.18, k));
         cp.y = this.gy(cp.x, cp.z) + lerp(6, 70, k);
-        const tg = V(vil.x, this.gy(vil.x, vil.z) + lerp(10, 190, smooth((t / dur) * 1.15)), vil.z - 300 * k);
+        const tg = V(vil.x, this.gy(vil.x, vil.z) + lerp(10, 190, smooth01((t / dur) * 1.15)), vil.z - 300 * k);
         this.aim(cp, tg, 52);
         return this.focus.set(vil.x, this.gy(vil.x, vil.z), vil.z);
       },

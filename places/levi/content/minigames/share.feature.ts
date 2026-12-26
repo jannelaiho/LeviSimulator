@@ -3,7 +3,7 @@ import { PRIORITY, registerAction } from "../../../../game/src/player/actions";
 import type { SimState } from "../../../../game/src/sim";
 import type { IceFishing } from "./iceFishing";
 import type { Molkky } from "./molkky";
-import { escapeHtml } from "../../../../game/src/ui/hud";
+import { escapeHtml } from "../../../../game/src/ui/escapeHtml.ts";
 import {
   FISH_ORDER,
   FISH_SEE_M,

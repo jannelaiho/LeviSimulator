@@ -1,3 +1,4 @@
+import { clamp01 } from "../math.ts";
 import * as THREE from "three";
 import { deferredMeshes } from "../world/mesh";
 import { LOW_END, MIN_GFX_KEY } from "../ui/device";
@@ -52,8 +53,6 @@ const standIns: THREE.Object3D[] = [];
 const eye = new THREE.Vector3(Number.POSITIVE_INFINITY, 0, 0);
 let frame = 0;
 let lastT = 0;
-
-const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
 function draw(g: Grove, share: number): boolean {
   g.frame = frame;

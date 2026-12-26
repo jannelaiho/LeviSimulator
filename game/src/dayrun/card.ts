@@ -1,5 +1,5 @@
 import { fmtTime } from "../ghost/model";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import type { DayPlan } from "./plan";
 import type { DayRow } from "./proto";
 import { closeButton } from "../ui/closeButton";

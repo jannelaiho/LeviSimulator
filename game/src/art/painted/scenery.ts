@@ -1,6 +1,8 @@
 import type * as THREE from "three";
+import { FLOOD_TINT_GLSL } from "../../world/floodTint";
 import { lampShoulder } from "./snow";
 import { repaint } from "./tag";
+import { flood } from "./weather";
 
 /** 0 at night, 1 from dawn to dusk, as `uSnowDay` is for the ground. */
 export const sceneryDay = { value: 0 };
@@ -61,8 +63,21 @@ const BOUNCE = `#include <lights_fragment_end>
 reflectedLight.directDiffuse = max( reflectedLight.directDiffuse, diffuseColor.rgb * directionalLights[ 0 ].color * RECIPROCAL_PI * 0.42 * snowy * smoothstep( -0.4, 0.4, upright.y ) );
 #endif`;
 
+/**
+ * The slope lamps light the ground through a map, not as lights: a heap that did not read it would lie dark as asphalt on a lit piste.
+ * It fills up what the other lights leave, to the light of the pressed snow around it and no further, or the heap would turn white.
+ */
+const FLOODLIT = `${BOUNCE}
+{
+  vec2 lampAt = cameraPosition.xz - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xz;
+  float lamp = texture2D( uFloodMap, ( lampAt + uFlood.x ) / ( 2.0 * uFlood.x ) ).g;
+  vec3 pool = ${FLOOD_TINT_GLSL} * lamp * lamp * uFlood.y;
+  pool *= min( 1.0, 0.5 / max( pool.r, 0.01 ) );
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * max( vec3( 0.0 ), pool - reflectedLight.directDiffuse / max( diffuseColor.rgb, vec3( 0.02 ) ) ) * snowy;
+}`;
+
 const snowy =
-  (tones: string, key: string) =>
+  (tones: string, key: string, floodlit = false) =>
   (m: THREE.Material): void =>
     repaint(
       m,
@@ -71,11 +86,15 @@ const snowy =
         let f = swap(sh.fragmentShader, "void main() {", "uniform float uSceneryDay;\nvoid main() {");
         f = swap(f, "#include <color_fragment>", snowPaint(tones));
         f = swap(f, "#include <normal_fragment_maps>", LEAN);
-        f = swap(f, "#include <lights_fragment_end>", BOUNCE);
+        f = swap(f, "#include <lights_fragment_end>", floodlit ? FLOODLIT : BOUNCE);
+        if (floodlit) {
+          Object.assign(sh.uniforms, flood);
+          f = swap(f, "void main() {", "uniform sampler2D uFloodMap;\nuniform vec2 uFlood;\nvoid main() {");
+        }
         sh.fragmentShader = swap(f, "#include <opaque_fragment>", lampShoulder("reflectedLight.directDiffuse", "snowy"));
       },
       key,
     );
 
 export const paintedScenery = snowy(ON_THINGS, "scenery");
-export const paintedHeaps = snowy(HEAPED, "heaps");
+export const paintedHeaps = snowy(HEAPED, "heaps", true);

@@ -201,6 +201,10 @@ ok(footOfArc > 0.1 && footOfArc < topOfLevelView - 0.05, "the northern light sta
     );
   }
   ok(!piled.fragmentShader.includes("vec3 solid"), "heaps keep the tones of the ground");
+  ok(
+    /texture2D\( uFloodMap,[^;]+\.g;/.test(piled.fragmentShader) && piled.uniforms.uFloodMap && piled.uniforms.uFlood,
+    "the slope lamps light a snow jump as they light the piste around it",
+  );
   ok(m.customProgramCacheKey() !== heap.customProgramCacheKey(), "things and heaps do not share a program");
 }
 

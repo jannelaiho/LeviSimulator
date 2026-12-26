@@ -89,8 +89,11 @@ for (const [what, me, other, hit, want] of [
   ["a skier's speed", { mode: "ski" }, { x: 1 }, [4, 30], [4, 0, 0, 30]],
   ["a throw at 35 m", {}, { x: 35 }, [5, 1], [5, 0, 0, 1]],
   ["a shot at 160 m", {}, { x: 160 }, [6, 11], [6, 0, 0, 11]],
+  ["a shot with the last gun", {}, { x: 1 }, [6, 14], [6, 0, 0, 14]],
+  ["a weapon number no game knows, as a punch", {}, { x: 1 }, [0, 15], [0, 0, 0]],
   ["a punch in a bar at 4 m", bar(0), bar(4), [0], [0, 0, 0]],
   ["a throw in a bar at 18 m", bar(0), bar(18), [5, 1], [5, 0, 0, 1]],
+  ["the last weapon before the guns in a bar", bar(0), bar(1), [0, 10], [0, 0, 0, 10]],
 ]) {
   const s = await scene(me, other, {});
   await s.say(1, "x", 2, ...hit);
@@ -103,7 +106,8 @@ for (const [what, me, other, ...hit] of [
   ["a throw further off", {}, { x: 35.01 }, 5, 1],
   ["a throw of nothing", {}, { x: 1 }, 5, 0],
   ["a shot further off", {}, { x: 160.01 }, 6, 11],
-  ["a shot without a gun", {}, { x: 1 }, 6, 1],
+  ["a shot without a gun", {}, { x: 1 }, 6, 10],
+  ["a shot with a gun after the last", {}, { x: 1 }, 6, 15],
   ["an unknown kind of hit", {}, { x: 1 }, 9],
   ["a punch at somebody on a lift", {}, lift, 0],
   ["a punch from a lift", lift, {}, 0],
@@ -134,8 +138,10 @@ for (const [what, me, other, ...hit] of [
   await s.say(1, "b", 11, 0, 0);
   is(s.heard("B")[1].length, 1, "and then again");
 }
+is(await last([{}, {}], "B", "b", 14, 0, 0), [["B", 1, 14, 0, 0, 0, 0]], "the others see a shot from the last gun");
 for (const [why, me, ...shot] of [
   ["without a gun", {}, 10, 0, 0],
+  ["with a gun after the last", {}, 15, 0, 0],
   ["without a direction", {}, 11, 0],
   ["on a lift", lift, 11, 0, 0],
   ["in a bar", bar(0), 11, 0, 0],

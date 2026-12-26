@@ -1,5 +1,6 @@
-// Memory growth: script heap, textures, GPU buffers and 2D canvases at the title screen, over a round of places and
-// over a long run, with phone and computer settings. Exits 1 when a later round holds more than the first did.
+// Memory growth: script heap, textures, GPU buffers and 2D canvases at the title screen and over rounds of places, then
+// GPU buffers and vertex arrays over repeated throws, a dropped drink, a car taken and left and the mölkky pins, with
+// phone and computer settings. Exits 1 when a later round holds more than an earlier one did.
 //   sh tests/e2e/gate.sh node tests/e2e/look-growth.mjs <url> [--device phone|computer] [--rounds 2] [--limit MB]
 //                                                       [--style painted|kunta] [--high]
 import { parseArgs } from "node:util";
@@ -48,7 +49,22 @@ async function measure(page, cdp, label) {
   const gpu = await page.evaluate(() => window.__held());
   const row = { label, heap: heap.usedSize + (heap.backingStorageSize ?? 0), ...gpu };
   for (const c of COLUMNS) row[c] = Math.round(row[c] / MB);
+  row.vao = await vertexArrays(cdp);
   return row;
+}
+
+// only living ones: renderer.info.memory also counts shapes the browser has already freed
+async function vertexArrays(cdp) {
+  const objectGroup = "growth";
+  const proto = await cdp.send("Runtime.evaluate", { expression: "WebGLVertexArrayObject.prototype", objectGroup });
+  const { objects } = await cdp.send("Runtime.queryObjects", { prototypeObjectId: proto.result.objectId, objectGroup });
+  const count = await cdp.send("Runtime.callFunctionOn", {
+    objectId: objects.objectId,
+    functionDeclaration: "function () { return this.length; }",
+    returnByValue: true,
+  });
+  await cdp.send("Runtime.releaseObjectGroup", { objectGroup });
+  return count.result.value;
 }
 
 const PLACES = ["square", "frontslope", "summit", "village road", "bar", "restaurant", "phone"];
@@ -84,10 +100,11 @@ async function visit(page, place) {
 }
 
 const THROWN = ["bottle", "chair", "pan", "shovel"];
-const THROW_WARMUP = 2;
-const THROW_AGAIN = 3;
+const WARMUP = 3;
+const AGAIN = 3;
 // room for what else is first drawn meanwhile, such as a passer-by
-const THROW_BUFFERS = 40;
+const MORE_BUFFERS = 80;
+const MORE_VERTEX_ARRAYS = 40;
 
 // by frames, not time: a slow machine would otherwise let a thing fly past without ever drawing it
 const drawn = (page, frames) =>
@@ -100,11 +117,27 @@ const drawn = (page, frames) =>
     frames,
   );
 
+// standing beside the square, away from people who would fight back
+async function stepAside(page) {
+  await page.evaluate(() => {
+    const L = window.__levi;
+    const [x, z] = L.world.stats.square;
+    L.commands.push({ type: "teleport", x: x + 20, z: z + 20, yaw: 1 });
+  });
+  const there = await until(
+    page,
+    () => {
+      const L = window.__levi;
+      const [x, z] = L.world.stats.square;
+      return Math.hypot(L.state.player.x - x - 20, L.state.player.z - z - 20) < 3;
+    },
+    null,
+    60000,
+  );
+  if (!there) throw new Error("never got beside the square");
+}
+
 async function throwThings(page) {
-  // the same shapes are drawn into a small picture, many times faster without a graphics card
-  const size = page.viewportSize();
-  await page.setViewportSize({ width: 320, height: 180 });
-  await page.evaluate(() => (window.__e2eDraw = 1e6));
   for (const weapon of THROWN) {
     await page.evaluate((w) => {
       const L = window.__levi;
@@ -126,6 +159,83 @@ async function throwThings(page) {
     s.crime.ground = [];
     s.crime.heat = 0;
   });
+}
+
+async function dropDrink(page) {
+  const held = await page.evaluate(() => window.__levi.setup.hold("beer"));
+  if (held !== true) throw new Error(`drink: ${held}`);
+  await drawn(page, 5);
+  await page.evaluate(() => window.__levi.commands.push({ type: "carry", cmd: { a: "drop", put: true } }));
+  if (!(await until(page, () => window.__levi.state.carry.ground.some((g) => g.kind === "drink"), null, 60000)))
+    throw new Error("drink: never reached the snow");
+  await drawn(page, 5);
+  await page.evaluate(() => (window.__levi.state.carry.ground = []));
+}
+
+async function takeCar(page) {
+  const taken = await page.evaluate(() => window.__levi.setup.vehicle("car"));
+  if (taken !== true) throw new Error(`car: ${taken}`);
+  if (!(await until(page, () => window.__levi.state.player.mode === "drive", null, 60000))) throw new Error("car: never got in");
+  await drawn(page, 5);
+  await page.evaluate(() => {
+    const L = window.__levi;
+    for (const v of L.state.drive.vehicles) v.speed = v.vx = v.vz = 0;
+    L.commands.push({ type: "drive", cmd: { a: "exit" } });
+  });
+  if (!(await until(page, () => window.__levi.state.player.mode === "walk", null, 60000))) throw new Error("car: never got out");
+  await drawn(page, 5);
+  // left cars stay where they are, so without this each round would add one
+  await page.evaluate(() => {
+    const s = window.__levi.state;
+    s.drive.vehicles = s.drive.vehicles.filter((v) => v.fixture);
+    if (s.crime) s.crime.heat = 0;
+  });
+}
+
+const molkkyIn = (page, phase) => until(page, (p) => window.__levi.minigames.molkky.phase === p, phase, 60000);
+
+// starting a game stands the pins up anew, and so does leaving it
+async function setUpPins(page) {
+  await page.evaluate(() => {
+    const L = window.__levi;
+    const { x, z } = L.minigames.molkky.spot;
+    L.commands.push({ type: "teleport", x, z });
+  });
+  const there = await until(
+    page,
+    () => {
+      const L = window.__levi;
+      const { x, z } = L.minigames.molkky.spot;
+      return Math.hypot(L.state.player.x - x, L.state.player.z - z) < 1;
+    },
+    null,
+    60000,
+  );
+  if (!there) throw new Error("mölkky: never got to the pitch");
+  await drawn(page, 3);
+  for (const [key, phase] of [
+    ["KeyE", "pick"],
+    ["Digit1", "aim"],
+  ]) {
+    await page.keyboard.press(key, { delay: 100 });
+    if (!(await molkkyIn(page, phase))) throw new Error(`mölkky: ${key} did not lead to ${phase}`);
+    await drawn(page, 5);
+  }
+  await page.keyboard.press("Escape", { delay: 100 });
+  if (!(await molkkyIn(page, "idle"))) throw new Error("mölkky: the game would not end");
+  await drawn(page, 5);
+}
+
+async function useThings(page) {
+  // the same shapes are drawn into a small picture, many times faster without a graphics card
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 180 });
+  await page.evaluate(() => (window.__e2eDraw = 1e6));
+  await stepAside(page);
+  await throwThings(page);
+  await dropDrink(page);
+  await takeCar(page);
+  await setUpPins(page);
   await drawn(page, 2);
   await page.evaluate(() => (window.__e2eDraw = 0));
   await page.setViewportSize(size);
@@ -160,31 +270,31 @@ async function run(device) {
     await visit(page, "square");
     rows.push(await measure(page, cdp, `round ${round}`));
   }
-  // standing still beside the square, away from people who would fight back, so that only the throws change
-  await page.evaluate(() => {
-    const L = window.__levi;
-    const [x, z] = L.world.stats.square;
-    L.commands.push({ type: "teleport", x: x + 20, z: z + 20, yaw: 1 });
-  });
+  await stepAside(page);
   await visitSettled(page);
   // the first few draw each kind of thing for the first time
-  for (let i = 0; i < THROW_WARMUP; i++) await throwThings(page);
-  const once = await measure(page, cdp, "thrown");
-  for (let i = 0; i < THROW_AGAIN; i++) await throwThings(page);
-  const again = await measure(page, cdp, "thrown more");
-  rows.push(once, again);
-  console.log(`\n${device}: MB held, and the number of GPU buffers`);
+  for (let i = 0; i < WARMUP; i++) await useThings(page);
+  const used = [await measure(page, cdp, "used")];
+  for (let i = 1; i <= AGAIN; i++) {
+    await useThings(page);
+    used.push(await measure(page, cdp, `used ${i} more`));
+  }
+  rows.push(...used);
+  console.log(`\n${device}: MB held, and the number of GPU buffers and vertex arrays`);
   console.table(Object.fromEntries(rows.map(({ label, ...row }) => [label, row])));
   const total = (row) => COLUMNS.reduce((sum, c) => sum + row[c], 0);
   const grew = total(rows[ROUNDS]) - total(rows[1]);
   console.log(`${device}: grew ${grew} MB from round 1 to round ${ROUNDS} (limit ${LIMIT} MB)`);
-  const left = again.buffers - once.buffers;
-  console.log(`${device}: ${left} more GPU buffers after ${THROW_AGAIN * THROWN.length} more throws (limit ${THROW_BUFFERS})`);
+  const buffers = used.at(-1).buffers - used[0].buffers;
+  const vaos = used.at(-1).vao - used[0].vao;
+  console.log(
+    `${device}: ${buffers} more GPU buffers (limit ${MORE_BUFFERS}) and ${vaos} more vertex arrays (limit ${MORE_VERTEX_ARRAYS}) after using things ${AGAIN} more times`,
+  );
   // without a Worker behind the build every api call fails
   const errors = realErrors(page, /Failed to load resource/);
   if (errors.length) console.log(JSON.stringify({ errors: errors.slice(0, 5) }));
   await browser.close();
-  return grew <= LIMIT && left <= THROW_BUFFERS && !errors.length;
+  return grew <= LIMIT && buffers <= MORE_BUFFERS && vaos <= MORE_VERTEX_ARRAYS && !errors.length;
 }
 
 let ok = true;

@@ -46,6 +46,12 @@ export const paintedPlan = (lay: InteriorLayout): InteriorLayout => ({
   lights: lay.lights.map(steady),
 });
 
+/** Dark stains would be black holes in the picture. */
+const LIFTED = `vec3 lifted( vec3 paint ) {
+  float hi = max( paint.r, max( paint.g, paint.b ) );
+  return paint * ( 1.0 + 1.6 * ( 1.0 - smoothstep( 0.02, 0.2, hi ) ) ) + 0.014;
+}`;
+
 /** Three paints for each colour: cool shade, the room's own light, and a warm pool under a lamp. */
 const ROOM_PAINTS = `#include <lights_fragment_end>
 {
@@ -64,18 +70,21 @@ const ROOM_PAINTS = `#include <lights_fragment_end>
   vec3 hue = mix( lamp / max( reach, 1e-3 ), vec3( 1.0, 0.9, 0.74 ), 0.35 );
   vec3 shade = mix( air / max( airy, 1e-3 ), vec3( 0.74, 0.88, 1.0 ), 0.6 ) * ( 0.13 + 0.1 * min( airy, 1.0 ) );
   vec3 light = mix( mix( shade, hue * 0.42, half_ ), hue * 0.92, full );
-  float hi = max( paint.r, max( paint.g, paint.b ) );
-  vec3 lifted = paint * ( 1.0 + 1.6 * ( 1.0 - smoothstep( 0.02, 0.2, hi ) ) ) + 0.014;
-  reflectedLight.directDiffuse = lifted * light * turned;
+  reflectedLight.directDiffuse = lifted( paint ) * light * turned;
   reflectedLight.indirectDiffuse = vec3( 0.0 );
 }`;
 
 export function paintedRoom(room: ArtMaterials["room"]): void {
   repaint(room.solid, (sh) => {
     const relief = "- 0.5, vSurf) * 2.0;";
-    if (!sh.fragmentShader.includes(relief)) throw new Error("painted: the room material changed");
-    sh.fragmentShader = sh.fragmentShader.replace(relief, "- 0.5, vSurf) * 0.8;").replace("#include <lights_fragment_end>", ROOM_PAINTS);
-    sh.vertexShader = sh.vertexShader.replace("aGrain.z);", "0.0);");
+    const daylit = "diffuseColor.rgb * uDaylight";
+    if (!sh.fragmentShader.includes(relief) || !sh.fragmentShader.includes(daylit)) throw new Error("painted: the room material changed");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", `#include <common>\n${LIFTED}`)
+      .replace(relief, "- 0.5, vSurf) * 0.8;")
+      .replace(daylit, "lifted( diffuseColor.rgb ) * uDaylight")
+      .replace("#include <lights_fragment_end>", ROOM_PAINTS);
+    sh.vertexShader = sh.vertexShader.replace("aGrain.zw);", "0.0, aGrain.w);");
   });
   room.additive.opacity = 0.12;
 }

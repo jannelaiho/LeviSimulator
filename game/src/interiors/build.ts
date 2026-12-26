@@ -31,6 +31,7 @@ import { flameMesh } from "../world/flame";
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
 import { Panes } from "./windowView";
 import { PANEL, LOG_COURSE, type Finish } from "./surfaces";
+import { markOpenAir, yardLight } from "./yard";
 import type { BuiltInterior, SwingDoor } from "./buildTypes";
 export type { AnimCtx, Animator, BuiltInterior, SwingDoor } from "./buildTypes";
 export { mats, plane, shade, wpos };
@@ -1741,6 +1742,11 @@ export function buildInterior(plan: InteriorLayout): BuiltInterior {
   const lights = lamps(root, lay.lights);
   const hemi = new THREE.HemisphereLight(lay.hemi.sky, lay.hemi.ground, lay.hemi.i);
   root.add(hemi);
+  if (lay.rooms.some((r) => r.outdoor)) {
+    const houses = lay.rooms.filter((r) => !r.outdoor).map((r) => ({ ...footprint(lay, r), h: r.h }));
+    if (solid) markOpenAir(solid, houses);
+    c.anims.push(yardLight(lay, houses, hemi));
+  }
   return {
     root,
     solid,

@@ -1455,7 +1455,7 @@ export class InteriorSystem {
     const beat = calm ? CALM_PULSE : kick;
     const pace = calm ? CALM_PACE : 1;
     const gig = gigOn(hourOfDay(s));
-    for (const a of b.anims) a({ t, lampT: t * pace, dt, beat, bar, songBar, gig });
+    for (const a of b.anims) a({ t, lampT: t * pace, dt, x: fp.x, z: fp.z, beat, bar, songBar, gig });
     if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440));
     const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1;
     const still = e.lay.music === "arena" && !gig;

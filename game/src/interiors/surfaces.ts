@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { LOW_END } from "../ui/device";
+import { OUTSIDE } from "../world/outside";
 
 export type Surface = "none" | "wood" | "log" | "plaster" | "weave" | "wool";
 type Axis = 0 | 1 | 2;
@@ -279,25 +280,30 @@ function surfaceTexture(): THREE.DataTexture {
   return t;
 }
 
+/** The picture of a room is graded darker than one of the village: with this a yard's snow comes out as light as the snow in the street. */
+const YARD_GAIN = "1.65";
+
 export function surfaceMaterial(): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.name = "interior-surfaces";
   const map = { value: surfaceTexture() };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uSurfaces = map;
+    sh.uniforms.uDaylight = { value: OUTSIDE.snow };
+    sh.uniforms.uDay = OUTSIDE.day;
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
 attribute vec4 aGrain;
 attribute vec4 aSurf;
-varying vec3 vGrain;
+varying vec4 vGrain;
 varying vec4 vSurf;`,
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-vGrain = vec3(aGrain.xy * ${UV_RANGE.toFixed(1)}, aGrain.z);
+vGrain = vec4(aGrain.xy * ${UV_RANGE.toFixed(1)}, aGrain.zw);
 vSurf = aSurf;`,
       );
     sh.fragmentShader = sh.fragmentShader
@@ -305,7 +311,9 @@ vSurf = aSurf;`,
         "#include <common>",
         `#include <common>
 uniform sampler2D uSurfaces;
-varying vec3 vGrain;
+uniform vec3 uDaylight;
+uniform float uDay;
+varying vec4 vGrain;
 varying vec4 vSurf;`,
       )
       .replace(
@@ -317,6 +325,13 @@ diffuseColor.rgb *= max(1.0 + relief * vec3(0.86, 1.0, 1.12), 0.0);`,
       .replace(
         "#include <lights_fragment_end>",
         `#include <lights_fragment_end>
+if (vGrain.w > 0.0) {
+  float open = vGrain.w * uDay;
+  vec3 facing = inverseTransformDirection(geometryNormal, viewMatrix);
+  float skyward = 0.64 + 0.36 * smoothstep(-0.2, 0.8, facing.y) + 0.07 * facing.x;
+  reflectedLight.directDiffuse *= 1.0 - open;
+  reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, diffuseColor.rgb * uDaylight * (${YARD_GAIN} * skyward), open);
+}
 #if NUM_POINT_LIGHTS > 0
 if (vGrain.z > 0.0) {
   vec3 bounced = reflect(-geometryViewDir, geometryNormal);

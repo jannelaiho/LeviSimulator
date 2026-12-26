@@ -187,11 +187,14 @@ rival("rival:sled", M.PRIORITY.vehicle);
   }
   run(2);
   ok(t.wheels[0]?.choices.map((c) => c.id).join() === "back,sell,keep", "and offers the three choices");
+  const { call, name } = M.OWNERS[0];
+  ok(t.wheels[0].line.includes(call) && t.wheels[0].line.includes(M.venueAt(world, s.foundPhone.held)), "with the owner's words and where the owner is");
   t.pick("back");
   run(0.2);
   const h = s.foundPhone.held;
   ok(t.marks.at(-1)?.x === h.x && t.marks.at(-1).label === M.OWNERS[0].name, "the map marks the owner");
   t.gear()[0].run();
+  ok(t.wheels[1].line.startsWith(`${name} waits`), "the call is not heard again in the Gear wheel");
   t.pick("sell");
   run(0.2);
   ok(t.marks.at(-1)?.x === buyer.x, "a change of mind in the Gear wheel marks the buyer");

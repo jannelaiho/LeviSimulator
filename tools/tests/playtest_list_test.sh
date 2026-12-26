@@ -31,4 +31,9 @@ got=$(asked 2026-12-23)
 [[ $got == *' merged:>=2026-12-23' ]] || { echo "a date skipped its own day: $got" >&2; exit 1; }
 got=$(asked 2026-12-23T14:30:00Z)
 [[ $got == *' merged:>2026-12-23T14:30:00Z' ]] || { echo "a time changed: $got" >&2; exit 1; }
+for bad in '2026-12-23 14:30' 2026-12-23T14:30 2026-12-23T14:30:00+02:00 yesterday; do
+  code=0
+  err=$(bash "$root/tools/playtest-list.sh" --json "$tmp/prs.json" --since "$bad" 2>&1 >/dev/null) || code=$?
+  [[ $code == 2 && $err == *"$bad"* ]] || { echo "took '$bad' (exit $code): $err" >&2; exit 1; }
+done
 echo ok

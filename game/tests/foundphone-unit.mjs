@@ -14,7 +14,8 @@ export * as THREE from "three";
 `);
 
 document.getElementById = () => document.body;
-document.documentElement = { classList: { contains: () => false } };
+let dreaming = false;
+document.documentElement = { classList: { contains: (c) => c === "dreaming" && dreaming } };
 
 let bad = 0;
 const ok = (c, m) => {
@@ -89,7 +90,7 @@ function street(s = M.newState()) {
   Object.assign(s.player, { x: sx, z: sz, yaw: 0, mode: "walk", vx: 1.4, vz: 0 });
   s.interior = null;
   s.time = 12 * 60;
-  const t = { s, pushed: [], marks: [], notes: [], wheels: [], saves: 0, busy: false, phone: { isOpen: false } };
+  const t = { s, pushed: [], marks: [], notes: [], wheels: [], saves: 0, busy: false, gearWheel: { equipExtras: [], isOpen: false }, overlay: false };
   const wheel = {
     isOpen: false,
     open: (c) => (t.wheels.push(c), (wheel.isOpen = true)),
@@ -98,8 +99,7 @@ function street(s = M.newState()) {
   t.pick = (id) => ((wheel.isOpen = false), t.wheels.at(-1).onPick({ id }));
   t.leave = () => ((wheel.isOpen = false), t.wheels.at(-1).onLeave());
   let note = () => null;
-  const equipExtras = [];
-  t.gear = () => equipExtras.flatMap((f) => f(s));
+  t.gear = () => t.gearWheel.equipExtras.flatMap((f) => f(s));
   const camera = new M.THREE.PerspectiveCamera();
   t.camera = camera;
   const { handle, run } = mountFeature(M.feature, s, {
@@ -108,14 +108,13 @@ function street(s = M.newState()) {
       camera,
       scene: new M.THREE.Scene(),
       push: (c) => t.pushed.push(c),
-      ui: anything({ choice: wheel }),
+      ui: anything({ choice: wheel, overlayOpen: () => t.overlay || wheel.isOpen }),
       npcs: anything({ extras: [] }),
       onPromptNote: (f) => (note = f),
     },
     handles: {
       crime,
-      phone: t.phone,
-      wheels: { equipExtras },
+      wheels: t.gearWheel,
       events: { holdSurprises: () => t.busy, setErrand: (_id, m) => t.marks.push(m && { ...m }) },
       profiles: { save: () => t.saves++ },
     },
@@ -170,15 +169,22 @@ rival("rival:sled", M.PRIORITY.vehicle);
   ok(t.first().a.id !== "foundphone:answer", "it cannot be answered from afar");
   t.stand(lies);
   ok(t.first().a.id === "foundphone:answer", "it can beside it");
-  t.phone.isOpen = true;
+  t.overlay = true;
   t.press();
   ok(!handle.lying() && s.foundPhone.held, "answering takes it out of the snow");
-  run(5);
-  t.phone.isOpen = false;
-  t.wheel.isOpen = true;
-  run(5);
-  ok(!t.wheels.length, "the question waits until no other question or phone is open");
-  t.wheel.isOpen = false;
+  const inTheWay = {
+    "another question, the phone or the map is open": (on) => (t.overlay = on),
+    "the Gear wheel is open": (on) => (t.gearWheel.isOpen = on),
+    "the player drives": (on) => (s.player.mode = on ? "drive" : "walk"),
+    "the player has blacked out": (on) => (s.blackout = on ? {} : null),
+    "a film runs": (on) => (dreaming = on),
+  };
+  for (const [when, set] of Object.entries(inTheWay)) {
+    set(true);
+    run(5);
+    set(false);
+    ok(!t.wheels.length, `the question waits while ${when}`);
+  }
   run(2);
   ok(t.wheels[0]?.choices.map((c) => c.id).join() === "back,sell,keep", "and offers the three choices");
   t.pick("back");
@@ -237,10 +243,10 @@ rival("rival:sled", M.PRIORITY.vehicle);
     u.s.foundPhone.held.plan === "keep" && u.notes.at(-1)?.includes("Hold I to give it back"),
     "leaving the wheel keeps the phone, and says how to choose later",
   );
-  u.wheel.isOpen = true;
+  u.gearWheel.isOpen = true;
   u.run(200, 0.5);
   ok(u.s.foundPhone.held.read === 0, "no message comes while a wheel hides it");
-  u.wheel.isOpen = false;
+  u.gearWheel.isOpen = false;
   u.run(420);
   ok(
     M.OWNERS[0].messages.every((m) => u.notes.includes(m)),

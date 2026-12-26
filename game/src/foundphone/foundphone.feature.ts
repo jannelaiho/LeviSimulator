@@ -182,7 +182,7 @@ class FoundPhone {
 
   /** Whether nothing covers the prompt line or waits for another answer. */
   private free(s: SimState): boolean {
-    return !s.blackout && !this.ctx.ui.choice.isOpen && !this.ctx.get("phone").isOpen && !sceneTaken();
+    return !s.blackout && !this.ctx.ui.overlayOpen() && !this.ctx.get("wheels").isOpen && !sceneTaken();
   }
 
   private answer(s: SimState): boolean {
@@ -436,7 +436,7 @@ class FoundPhone {
 }
 
 export default defineFeature("foundphone", {
-  after: ["crime", "phone", "wheels", "events", "profiles", "hands"],
+  after: ["crime", "wheels", "events", "profiles", "hands"],
   mount(ctx) {
     const f = new FoundPhone(ctx);
     ctx.debug(ID, f);

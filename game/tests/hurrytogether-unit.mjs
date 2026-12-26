@@ -98,7 +98,14 @@ function ride(
       for (const o of me.others) {
         const seen = comes ? o.sampleAt(o.renderTime(now, DT)) : o.samples.findLast((c) => c.t <= now - delay - DRAWN_LATE_MS);
         if (seen?.mode === "lift")
-          me.shared.place(o.id, kind, seen, DT, world.heightAt, g.riddenSince(o.samples, seen, now, (o.hurries = g.hurriesOnLift(o.samples, kind, o.hurries))));
+          me.shared.place(
+            o.id,
+            kind,
+            seen,
+            DT,
+            world.heightAt,
+            g.riddenSince(o.samples, seen, now, (o.hurriedAt = g.hurriesOnLift(o.samples, kind, o.hurriedAt)) > 0),
+          );
       }
       me.with = me.others.map((o) => me.shared.together(me.id, o.id));
     }
@@ -146,15 +153,15 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
   const listen = (kind, mps, rode, comes, ms, seen) => {
     const r = new g.RemotePlayer(2, "Aki", LOOK);
     const post = [];
-    let hurries = false;
+    let hurriedAt = 0;
     for (let t = 0; t < ms; t += SEND_MS) post.push({ due: Math.max(post.at(-1)?.due ?? 0, comes(t)), x: rode(t) });
     for (let now = 0; now < ms; now += 20) {
       let newest = null;
       while (post.length && post[0].due <= now) newest = post.shift();
       if (newest) r.hear(g.sampleFrom(now, friendState({ mode: "lift", x: newest.x, speed: mps, flags: kind === "chair" ? g.F.seated : 0 })), now);
       r.sampleAt(r.renderTime(now, 0.02));
-      hurries = g.hurriesOnLift(r.samples, kind, hurries);
-      seen(now, hurries);
+      hurriedAt = g.hurriesOnLift(r.samples, kind, hurriedAt);
+      seen(now, hurriedAt > 0);
     }
   };
   const PACES = { chair: 5, tow: 3 };
@@ -204,6 +211,30 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
       });
       ok(first > 0 && first < 1000 && last < 600, `${kind}, ${jitter} ms uneven: a real hurry shows after ${first} ms and ends after ${last} ms`);
     }
+
+    const beats = [
+      [450, 700],
+      [600, 800],
+      [900, 1300],
+    ].map(([silent, every]) => {
+      let last = 0;
+      const rode = (t) => (mps * (t + 4 * Math.min(t, STALL_AT))) / 1000;
+      listen(
+        kind,
+        mps,
+        rode,
+        (t) => (t % every < silent ? t - (t % every) + silent : t) + LINE_MS,
+        STALL_AT + 8000,
+        (now, hurries) => {
+          if (hurries) last = now - STALL_AT;
+        },
+      );
+      return last;
+    });
+    ok(
+      beats.every((ms) => ms < 3500),
+      `${kind}: a hurry that ends is seen to end on a line that stalls in a steady beat (${beats} ms)`,
+    );
 
     const lapse = (comes) => {
       let longest = 0;

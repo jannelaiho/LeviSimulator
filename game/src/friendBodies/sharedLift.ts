@@ -46,6 +46,8 @@ const PACE_OVER_MS = 400;
 const PACE_AGREED = 3;
 /** a silence longer than this can end in a message so old that a hurry looks like the usual pace */
 const STALL_MS = 250;
+/** so the hurry is still believed then, but no longer than a stall and what comes late after it take */
+const DOUBT_MS = 3000;
 /** on a hurried ride, who has been heard for this long after a silence is where these messages say */
 const HEARD_AGAIN_MS = 600;
 
@@ -63,26 +65,27 @@ export interface Ropes {
 }
 
 /**
- * Whether a friend's ride goes faster than their lift does by itself. Who only follows another's hurry does not say so.
+ * When a friend's ride was last sure to go faster than their lift does by itself, or 0 when it does not. Who only follows another's hurry does not say so.
  * `before`: the last answer on this ride, which stands while too few messages are left to judge by.
  */
-export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind, before = false): boolean {
+export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind, before = 0): number {
   const last = samples[samples.length - 1];
-  if (!last) return false;
-  if (last.flags & F.hurriesLift) return true;
-  if (!last.speed) return false;
+  if (!last) return 0;
+  if (last.flags & F.hurriesLift) return last.t;
+  if (!last.speed) return 0;
   const most = 2 * liftSpeed(kind === "tow" ? "t-bar" : "chair_lift");
   let agree = 0;
+  let otherwise = 0;
   for (let i = samples.length - 2; i > 0 && samples[i].mode === "lift"; i--) {
     const from = samples[i];
+    if (last.t - before < DOUBT_MS && silentAfter(samples, i)) otherwise = before;
     const ms = last.t - from.t;
-    if (before && silentAfter(samples, i)) return true;
     // after a gap the last place stands there twice, the second time just before the next one: only the first is true
     if (ms < PACE_OVER_MS || (from.x === samples[i - 1].x && from.z === samples[i - 1].z)) continue;
-    if ((Math.hypot(last.x - from.x, last.z - from.z) / ms) * 1000 <= most) return false;
+    if ((Math.hypot(last.x - from.x, last.z - from.z) / ms) * 1000 <= most) return otherwise;
     agree++;
   }
-  return before || agree >= PACE_AGREED;
+  return agree >= (before ? 1 : PACE_AGREED) ? last.t : before;
 }
 
 /** Whether nothing came for a while after this message. Only a silence puts in a copy of it: who is far away is always heard seldom. */

@@ -672,6 +672,7 @@ export function stepLift(s: SimState, w: SimWorld, dt: number): void {
       const yaw = fall + off;
       for (let d = 4; d <= 24; d += 5) {
         POS.x = p.x - Math.sin(yaw) * d;
+        POS.y = 0;
         POS.z = p.z - Math.cos(yaw) * d;
         if (w.collide(POS, 1)) continue look;
       }

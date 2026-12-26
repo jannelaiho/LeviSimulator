@@ -16,7 +16,7 @@ writeFileSync(
 appendFileSync("builds", "x");
 if (process.env.NO_VILLAGE) throw new Error("no village");
 const props = { takeables() { return (this.taken ??= []); }, knockables() { return (this.knocked ??= []); } };
-const village = { q: { obstacles: [{ x: 1, z: 1 }], tops: [], buildings: [], climbShapes() {}, onXc() {} }, props };
+const village = { q: { obstacles: [{ x: 1, z: 1 }], tops: [], buildings: [], climbShapes() {}, obsBase() {}, onXc() {} }, props };
 export const readVillage = async () => village;`,
 );
 

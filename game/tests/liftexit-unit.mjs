@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { newState } from "./src/sim/state.ts"; export { liftExitLabel, onChair, exitLift, stepLiftDrop, LIFT_HOP_H, LIFT_POWDER_H, LIFT_HUGE_H } from "./src/sim/liftExit.ts";`,
+    contents: `export { newState } from "./src/sim/state.ts"; export { stepLift } from "./src/sim/physics.ts"; export { liftExitLabel, onChair, exitLift, stepLiftDrop, LIFT_HOP_H, LIFT_POWDER_H, LIFT_HUGE_H } from "./src/sim/liftExit.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -13,7 +13,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { newState, liftExitLabel, onChair, exitLift, stepLiftDrop, LIFT_HOP_H, LIFT_POWDER_H, LIFT_HUGE_H } = M;
+const { newState, liftExitLabel, onChair, exitLift, stepLift, stepLiftDrop, LIFT_HOP_H, LIFT_POWDER_H, LIFT_HUGE_H } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -128,6 +128,22 @@ const chairAt = (h) => {
   ok(landed, "the drop ends in a landing");
   for (let i = 0; i < 60 * 14 && s.player.liftDrop; i++) stepLiftDrop(s, w, 1 / 60);
   ok(!s.player.liftDrop, "and the drop record clears after a while");
+}
+{
+  const CANNON = { x: TOTAL + 15, z: 0 };
+  const getOff = (cannonTop) => {
+    const [s, w] = riding("chair_lift", { liftS: TOTAL, x: TOTAL, y: 6 });
+    w.normalAt = (_x, _z, o) => Object.assign(o, { x: 0, y: 1, z: 0 });
+    w.collide = (p, r) => p.y <= cannonTop && Math.hypot(p.x - CANNON.x, p.z - CANNON.z) < 1 + r;
+    stepLift(s, w, 0.1);
+    const { x, z, yaw } = s.player;
+    const ahead = (CANNON.x - x) * -Math.sin(yaw) + (CANNON.z - z) * -Math.cos(yaw);
+    return { mode: s.player.mode, aside: Math.sqrt(Math.max(0, (CANNON.x - x) ** 2 + (CANNON.z - z) ** 2 - ahead ** 2)) };
+  };
+  const free = getOff(-1);
+  const turned = getOff(2.7);
+  ok(free.mode === "ski" && free.aside < 0.1, "a rider who gets off at the top faces straight ahead");
+  ok(turned.mode === "ski" && turned.aside > 2, "and away from a snow cannon that stands there, lower than the chair was");
 }
 {
   const s = newState(0, 0, 7);

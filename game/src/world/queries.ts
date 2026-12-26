@@ -5,7 +5,7 @@ import { distSqToSegment, pointInPolygon } from "./util";
 import { Grid, NEAR_EDGE_M } from "./grid";
 import { Overhangs } from "./overhangs";
 import { xcNet, type XcHit, type XcNet } from "../sim/xcTrack";
-import { bareGableTop, buildingClimb, profileTop, type ClimbShape, type GableTop, type TopGrid } from "../sim/climbShape";
+import { bareGableTop, buildingClimb, CK, profileTop, type ClimbShape, type GableTop, type TopGrid } from "../sim/climbShape";
 
 const CELL = 50;
 const FINE = 12.5;
@@ -63,7 +63,7 @@ interface Obstacle {
   s: number;
   circle: boolean;
   h?: number;
-  /** So low that it stops nobody who is in the air above it, whoever asks. */
+  /** It stops nobody who is in the air above it, whoever asks. */
   low?: boolean;
   ck?: number;
   base?: number;
@@ -298,7 +298,7 @@ export class WorldQueries {
     this.obstacleFine.insertBox(id, x - r, z - r, x + r, z + r);
   }
 
-  /** The thing put up last lies on the ground, and a skier in the air passes over it. */
+  /** A skier in the air passes over the thing put up last. */
   lastIsLow(): void {
     this.obstacles[this.obstacles.length - 1].low = true;
   }
@@ -378,7 +378,7 @@ export class WorldQueries {
   }
   private putShape(o: Obstacle, x: number, z: number, r: number, out: ClimbShape[], n: number): number {
     if (o.hw <= 0) return n;
-    const wall = o.h === undefined;
+    const wall = o.h === undefined || o.ck === CK.wall;
     if (wall && o.circle && o.hw > 0.5) return n;
     const ext = (o.circle ? o.hw : Math.hypot(o.hw, o.hd)) + r;
     if (Math.abs(o.x - x) > ext || Math.abs(o.z - z) > ext) return n;
@@ -392,8 +392,8 @@ export class WorldQueries {
     sh.hd = o.hd;
     sh.circle = o.circle;
     sh.base = this.obsBase(o);
-    sh.h = wall ? 2.5 : o.h!;
-    sh.ck = wall ? 7 : (o.ck ?? 0);
+    sh.h = o.h ?? 2.5;
+    sh.ck = wall ? CK.wall : (o.ck ?? 0);
     sh.poly = null;
     sh.pitch = 0;
     sh.rise = 0;

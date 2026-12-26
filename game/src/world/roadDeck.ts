@@ -61,8 +61,9 @@ export class RoadDeck {
   rect(x: number, z: number, dx: number, dz: number, ha: number, hb: number, lift: number): void {
     const id = this.items.length / 8;
     this.items.push(1, x, z, dx, dz, ha, hb, lift);
-    const r = Math.hypot(ha, hb) + 2 * EDGE;
-    for (let cz = this.ci(z - r); cz <= this.ci(z + r); cz++) for (let cx = this.ci(x - r); cx <= this.ci(x + r); cx++) this.add(id, cx, cz);
+    const rx = Math.abs(dx) * ha + Math.abs(dz) * hb + 2 * EDGE,
+      rz = Math.abs(dz) * ha + Math.abs(dx) * hb + 2 * EDGE;
+    for (let cz = this.ci(z - rz); cz <= this.ci(z + rz); cz++) for (let cx = this.ci(x - rx); cx <= this.ci(x + rx); cx++) this.add(id, cx, cz);
   }
 
   at(x: number, z: number): number {

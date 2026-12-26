@@ -123,7 +123,7 @@ function cigSlot(q: EquipCtx): EquipSlot {
   return cig;
 }
 
-const weaponIcon = (id: WeaponId): WheelIcon => (id === "snowball" ? "ball" : id === "ski" ? "ski" : "weapon");
+const weaponIcon = (id: WeaponId): WheelIcon => (id === "snowball" ? "ball" : id === "ski" || id === "pole" ? "ski" : "weapon");
 
 function weaponSlot(q: EquipCtx): EquipSlot {
   const { s, o, push, inside, walk, ski, wp, wdef, busy } = q;

@@ -92,7 +92,12 @@ const forced = streetWeather({ season: "powder", forced: true, slush: 1, ice: 1,
 ok(near(forced[1], 0.85) && near(forced[2], 0.25) && forced[3] === 0, "?streets=powder ignores the live weather");
 
 installBrowserStubs();
-const M = await bundleWorld(`export { streetUniforms } from "./src/world/streets.ts";`);
+const M = await bundleWorld(`
+export { streetUniforms } from "./src/world/streets.ts";
+export { builtUp } from "./src/fx/tracks.ts";
+export { initSnowDepth, snowSinkAt } from "./src/fx/snowDepth.ts";
+export { TiledMask } from "./src/world/tiledMask.ts";
+`);
 
 /** The two points on the fell are drawn taller by the steeper fell (fell.ts). */
 const GOLDEN = {
@@ -105,7 +110,7 @@ const GOLDEN = {
   "hotel square": [-1412.8, -1827.5, 207.07546285603004, 0.09],
 };
 
-const { roads, heightAt, props } = buildWorld(M);
+const { roads, heightAt, props, world, hf } = buildWorld(M);
 
 const st = roads.streets;
 ok(!!M.streetUniforms.uStreetWear.value && M.streetUniforms.uStreetBox.value.w === 1, "the wear map is built and the layer is on");
@@ -125,12 +130,26 @@ props.group.traverse((o) => {
   if (o.name === "tori-paving") paving = o.geometry.getAttribute("position");
 });
 const corners = paving?.count ?? 0;
-let off = 0;
+const softSnow = { value: { image: { data: new Uint8Array(32 * 32), width: 32 } } };
+const softGround = {
+  pistesAndRoads: new M.TiledMask(
+    Uint8Array.from({ length: 32 * 32 * 4 }, (_, i) => (i % 4 < 2 ? 128 : 0)),
+    32,
+  ),
+  uniforms: { uLake: softSnow, uYard: softSnow },
+  hf,
+};
+M.initSnowDepth(softGround, M.builtUp({ ...world, ground: { hf } }));
+let off = 0,
+  sunk = 0;
 for (let i = 0; i < corners; i += 6) {
-  const deck = roads.deck.at((paving.getX(i) + paving.getX(i + 1)) / 2, (paving.getZ(i) + paving.getZ(i + 1)) / 2);
-  if (Math.abs(deck - 0.09) > 1e-6) off++;
+  const x = (paving.getX(i) + paving.getX(i + 1)) / 2,
+    z = (paving.getZ(i) + paving.getZ(i + 1)) / 2;
+  if (Math.abs(roads.deck.at(x, z) - 0.09) > 1e-6) off++;
+  if (M.snowSinkAt(x, z) > 0) sunk++;
 }
 ok(corners > 2000 && off === 0, `what stands on the square stands on its paving (${corners / 6} slabs, ${off} at another height)`);
+ok(sunk === 0 && M.snowSinkAt(-1300, -1950) > 0.05, `nobody sinks into the paving as into soft snow (${sunk} slabs)`);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

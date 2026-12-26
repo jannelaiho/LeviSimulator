@@ -23,6 +23,20 @@ export function squareOutline(roads: WorldFeatures["roads"]): Pt[] | null {
   return (roads.find((r) => r.name === SQUARE_STREET)?.points.slice(0, -1) as Pt[] | undefined) ?? null;
 }
 
+/** Whether a slab of the square lies here. */
+export function pavedAt(roads: WorldFeatures["roads"]): (x: number, z: number) => boolean {
+  const poly = squareOutline(roads);
+  if (!poly) return () => false;
+  const xs = poly.map((p) => p[0]),
+    zs = poly.map((p) => p[1]);
+  const x0 = Math.min(...xs),
+    z0 = Math.min(...zs),
+    x1 = Math.max(...xs) + PAVING_CELL_M,
+    z1 = Math.max(...zs) + PAVING_CELL_M;
+  const middle = (v: number, from: number): number => from + (Math.floor((v - from) / PAVING_CELL_M) + 0.5) * PAVING_CELL_M;
+  return (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1 && pointInPolygon(middle(x, x0), middle(z, z0), poly);
+}
+
 /** People and things stand on the paving as they do on a road. */
 export function pavingDeck(deck: RoadDeck, roads: WorldFeatures["roads"]): void {
   const cells = pavingCells(squareOutline(roads) ?? []);

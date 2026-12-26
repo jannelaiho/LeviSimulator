@@ -105,7 +105,8 @@ export function mountKeySettings(): void {
   document.head.append(style);
 
   const line = document.createElement("label");
-  line.innerHTML = `Keys<button type="button" class="set-btn">Change keys</button>`;
+  // without aria-label the label's text, "Keys", is read as the button's name
+  line.innerHTML = `Keys<button type="button" class="set-btn" aria-label="Change keys">Change keys</button>`;
   const open = line.querySelector("button")!;
   group.prepend(line);
 

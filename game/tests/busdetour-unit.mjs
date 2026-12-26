@@ -283,7 +283,7 @@ for (const jump of [-1.8, 1.5]) {
   let hit = 0,
     done = false;
   for (let t = 0; t < 40; t += DT) {
-    const now = !done && r.c.s > s0 - 14;
+    const now = !done && r.c.s > s0 - (jump < 0 ? 2 : 14);
     T += now ? jump : DT;
     done ||= now;
     r.step();
@@ -310,6 +310,139 @@ for (const jump of [-1.8, 1.5]) {
     r.step();
   }
   ok(r.c.detour.off !== 0 && r.c.v < 0.1 && r.c.s < s0 - 6, "in a crowd it still stops for somebody who steps into its way round");
+}
+
+{
+  const toldAt = (withWreck) => {
+    const r = rig();
+    ready(r);
+    const s0 = r.c.s + 80;
+    const deer = spot(r.bus, s0 - 5, -5);
+    let far = 0;
+    r.bus.o.npcs.rideDeer = {
+      anyNear: () => true,
+      makeWay(x, z, fx, fz, len, half) {
+        const along = (deer.x - x) * fx + (deer.z - z) * fz,
+          out = Math.abs((deer.z - z) * fx - (deer.x - x) * fz);
+        if (along >= 0 && along <= len && out < half) far ||= s0 - 5 - r.c.s;
+        return false;
+      },
+    };
+    if (withWreck) r.bodies.push(wreck(spot(r.bus, s0)));
+    for (let t = 0; t < 30; t += DT) {
+      T += DT;
+      r.step();
+    }
+    return far;
+  };
+  ok(!toldAt(false), "a reindeer 5 m beside the lane may stay when the bus keeps to its lane");
+  const far = toldAt(true);
+  ok(far > 30, `and has to leave in good time when the bus is to swing out round a wreck (the bus ${far.toFixed(0)} m away)`);
+}
+
+for (const [name, size] of [
+  ["person", 0.3],
+  ["large animal", 1.6],
+]) {
+  const r = rig();
+  ready(r);
+  const s0 = r.c.s + 80;
+  r.bodies.push(wreck(spot(r.bus, s0)));
+  const beside = { ...spot(r.bus, s0, -5.2), y: 0, r: size, h: 1.8, role: null };
+  r.bodies.push(beside);
+  let hit = 0,
+    swung = 0;
+  for (let t = 0; t < 40; t += DT) {
+    T += DT;
+    r.step();
+    swung = Math.max(swung, Math.abs(r.c.detour.off));
+    if (touching(r.c, beside, [size, size, size])) hit++;
+  }
+  ok(!hit, `it does not touch a ${name} beside its way round a wreck (${hit} frames in it, ${swung.toFixed(1)} m out)`);
+  ok(size > 1 ? r.c.s < s0 : r.c.s > s0 + 20, size > 1 ? "and waits, because there is no room" : "and gets past");
+}
+
+{
+  const r = rig();
+  ready(r);
+  const s0 = r.c.s + 80;
+  const b = wreck(spot(r.bus, s0));
+  const oncoming = car(spot(r.bus, s0 + 25, -3.5), { v: 8 });
+  oncoming.yaw += Math.PI;
+  r.bodies.push(b, oncoming);
+  for (let t = 0; t < 25; t += DT) {
+    T += DT;
+    r.step();
+  }
+  r.bodies.pop();
+  const own = { kind: "car", color: "#fff", speed: 7, x: 0, z: 0, yaw: 0 };
+  r.traffic.solids.push(own);
+  let at = r.c.s - 35,
+    hit = 0,
+    early = false;
+  for (let t = 0; t < 40; t += DT) {
+    T += DT;
+    if (at > s0 + 20) own.speed = 15;
+    at += own.speed * DT;
+    Object.assign(own, spot(r.bus, at, -3.5));
+    Object.assign(state.player, { mode: "drive", x: own.x, z: own.z, yaw: own.yaw, speed: own.speed });
+    r.step();
+    if (at < r.c.s && r.c.detour.off) early = true;
+    if (touching(r.c, own, CAR)) hit++;
+  }
+  ok(!early && !hit, `a bus that stands behind a wreck lets a player who comes from behind go first (${hit} frames in it)`);
+  ok(r.c.s > s0 + 20, "and goes round after");
+  Object.assign(state.player, { x: 1e6, z: 1e6, mode: "walk", speed: 0 });
+}
+
+{
+  // Well under 2 ms on a cloud machine. Counted, because a time would differ from run to run.
+  const MOST = 80_000;
+  const r = rig();
+  const L = r.bus.route,
+    planner = Object.getPrototypeOf(r.bus.planner),
+    { touches, noteNear, plan } = planner;
+  let seed = 1,
+    checks = 0,
+    looks = 0,
+    ways = 0,
+    most = 0;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const beside = (s, from) => spot(r.bus, s - 20 + random() * 80, (random() < 0.5 ? -1 : 1) * (from + random() * 8));
+  planner.touches = function (...a) {
+    checks++;
+    return touches.apply(this, a);
+  };
+  planner.noteNear = function (...a) {
+    checks += this.n;
+    return noteNear.apply(this, a);
+  };
+  planner.plan = function (...a) {
+    checks = 0;
+    looks++;
+    const found = plan.apply(this, a);
+    if (found) ways++;
+    most = Math.max(most, checks);
+    return found;
+  };
+  for (const shut of [0, 25, null])
+    for (let s = 40; s < L.total; s += 230) {
+      if (L.stops.some((q) => Math.abs(q.s - s) < 30)) continue;
+      r.bodies.length = 0;
+      r.bodies.push(wreck(spot(r.bus, s)));
+      if (shut !== null) for (const x of [-6, -4, -2, 0, 2]) r.bodies.push(wreck(spot(r.bus, s + shut, x)));
+      for (let i = 0; i < 30; i++) r.bodies.push(car(beside(s, 8)));
+      for (let i = 0; i < 200; i++) r.bodies.push({ ...beside(s, 7), y: 0, r: 0.3, h: 1.7, role: null });
+      r.bus.endDetour(r.c);
+      r.c.s = s - 30;
+      r.c.v = 0;
+      r.c.planT = 0;
+      r.bus.pose(r.c);
+      r.bus.freeAhead(r.c, state);
+    }
+  Object.assign(planner, { touches, noteNear, plan });
+  ok(looks > 60 && ways > 5 && ways < looks / 2, `among 200 people and 30 cars it looks ${looks} times for a way round and finds ${ways}`);
+  ok(most < MOST, `and no look is long (${most} checks at most)`);
 }
 
 {

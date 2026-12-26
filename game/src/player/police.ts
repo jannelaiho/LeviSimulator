@@ -164,7 +164,17 @@ export class PoliceGlue {
     const sq = dp?.seq ?? null;
     o.stop =
       dp && sq
-        ? { stage: sq.stage, t: sq.t, walk: sq.walk, cx: sq.carX, cz: sq.carZ, cyaw: sq.carYaw, impound: sq.impound >= 0, drunk: s.stats.intox >= 15 }
+        ? {
+            stage: sq.stage,
+            t: sq.t,
+            walk: sq.walk,
+            cx: sq.carX,
+            cz: sq.carZ,
+            cyaw: sq.carYaw,
+            impound: sq.impound >= 0,
+            drunk: s.stats.intox >= 15,
+            noLicence: !!sq.noLicence,
+          }
         : null;
     this.npcs.police.setOrders(o);
     this.hud.update(s, playing);

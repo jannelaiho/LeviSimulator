@@ -39,6 +39,7 @@ export const ROAD_CHECK_SPEED = 0.01;
 export const ROAD_CHECK_DRUNK_BASE = 0.008;
 export const ROAD_CHECK_DRUNK_SCALE = 0.03;
 export const ROAD_CHECK_DRUNK_FROM = 15;
+export const ROAD_CHECK_BANNED = 0.025;
 export const DOOR_SEEN_S = 2.5;
 export const DOOR_SEEN_M = 25;
 export const SEARCH_FOR = [0, 10, 20, 36];
@@ -58,6 +59,7 @@ export interface RoadCheckConditions {
   intox: number;
   snowy: boolean;
   speed: number;
+  banned?: boolean;
 }
 
 export function roadCheckRate(c: RoadCheckConditions): number {
@@ -67,6 +69,7 @@ export function roadCheckRate(c: RoadCheckConditions): number {
       : ROAD_CHECK_BASE;
   rate += Math.max(0, c.heat - ROAD_CHECK_HEAT_FROM) * ROAD_CHECK_HEAT_SCALE;
   if (c.snowy) rate += ROAD_CHECK_SNOWY;
+  if (c.banned) rate += ROAD_CHECK_BANNED;
   if (Math.abs(c.speed) > 25) rate += ROAD_CHECK_SPEED;
   return rate;
 }

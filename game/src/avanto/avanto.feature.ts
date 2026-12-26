@@ -47,7 +47,7 @@ const BLUR_FROM = 0.55;
 const BLUR_STEPS = 6;
 const JOLT = 0.45;
 
-type PhoneMoments = AvantoState["phone"]["momentsInFrame"];
+type PhoneMoments = AvantoState["phone"]["camera"]["momentsInFrame"];
 type AvantoState = ReturnType<typeof createState>;
 
 const now = (): number => performance.now() / 1000;
@@ -74,7 +74,7 @@ export default defineFeature("avanto", {
     });
     ctx.onDispose(() => {
       window.removeEventListener("keydown", onKeyDown);
-      st.phone.momentsInFrame = momentsBefore;
+      st.phone.camera.momentsInFrame = momentsBefore;
       setBlur(st, 0);
       st.interiors.dareHook = null;
       st.interiors.plungeHold = false;
@@ -344,8 +344,8 @@ function installLate(st: AvantoState): void {
 
 function installMoments(st: AvantoState): PhoneMoments {
   // a snap just after climbing out catches the steam cloud
-  const momentsBefore = st.phone.momentsInFrame;
-  st.phone.momentsInFrame = () => {
+  const momentsBefore = st.phone.camera.momentsInFrame;
+  st.phone.camera.momentsInFrame = () => {
     const m = momentsBefore?.() ?? [];
     return steamy(st.outAt, now()) && st.ctx.state().interior ? [...m, "steam"] : m;
   };

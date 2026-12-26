@@ -613,10 +613,6 @@ export class DriveSystem {
           return true;
         }
         if (p.mode !== "walk" && !(p.mode === "ski" && t.kind === "snowmobile")) return true;
-        if (VEHICLE_SPECS[t.kind].licence && licenceBanned(s)) {
-          push({ a: "enterNpc", kind: t.kind, x: t.c.x, z: t.c.z, yaw: t.c.yaw, color: "#888" });
-          return true;
-        }
         const color = t.kind === "taxi" ? "#" + (t.c.color?.getHexString() ?? "111214") : "#" + (t.c.color?.getHexString() ?? "c9ccd1");
         push({ a: "enterNpc", kind: t.kind, x: t.c.x, z: t.c.z, yaw: t.c.yaw, color });
         this.taking = { c: t.c, kind: t.kind, firstId: d.nextId, commands, queued: commands[commands.length - 1] };
@@ -1530,7 +1526,7 @@ const LEAN = new THREE.Euler();
 function stealLabel(s: SimState, kind: VehicleKind, snow: number, wrecked = false): string {
   const what = kind === "snowmobile" || kind === "van" ? kind : "car";
   if (snow > 0.15) return `Steal the ${what} anyway`;
-  return `Steal the ${what}${wrecked ? " (wrecked)" : ""}${licenceBanned(s) ? " (no licence today!)" : ""}`;
+  return `Steal the ${what}${wrecked ? " (wrecked)" : ""}${licenceBanned(s) ? " (no licence!)" : ""}`;
 }
 
 function rideName(kind: VehicleKind): string {

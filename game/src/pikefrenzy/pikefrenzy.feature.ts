@@ -264,7 +264,7 @@ export default defineFeature("pikefrenzy", {
         landed = 0;
         ctx.push({ type: "pike", kg: landedKg, room: claimKey || undefined });
         ctx.toast("You landed the giant pike first!", "good");
-        phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
+        phone.camera.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
       }
       const on = !!w && live() && !!ice?.camp;
       if (ice) {

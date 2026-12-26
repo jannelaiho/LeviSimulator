@@ -582,7 +582,7 @@ export default defineFeature("yeti", {
             p.unlocked.push(drop.id);
             simToast(s, `The Yeti left something behind: ${drop.name}. Wear it from Profile on your phone.`, "good");
           }
-          phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
+          phone.camera.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
         },
         at: () => (yeti.active && !yeti.lurking ? { x: yeti.rig.root.position.x, z: yeti.rig.root.position.z, y: yeti.rig.root.position.y + 1.5 } : null),
       },

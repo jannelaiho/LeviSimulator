@@ -14,6 +14,7 @@ const out = await build({
       export { minigamesOf } from "./src/sim/minigames.ts";
       export { carryOf } from "./src/sim/carry.ts";
       export { iceOf } from "./src/sim/ice.ts";
+      export { driveOf, licenceBanned } from "./src/sim/vehicle.ts";
       export { markPolice, policeMarks, POLICE_FADE_MIN, strikeVenue, venueStrikes, VENUE_FADE_MIN } from "./src/sim/rep.ts";
       export { thingsOf } from "./src/things/sim.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -61,6 +62,7 @@ const fill = (s) => {
   m.carryOf(s).ground.push({ t: s.time });
   m.minigamesOf(s).showT = s.time;
   m.markPolice(s);
+  m.driveOf(s).licenceUntil = s.time + 40;
   m.strikeVenue(s, "bar");
   m.thingsOf(s).fed.fire = s.time + 120;
   m.thingsOf(s).lit.grill = s.time + 120;
@@ -83,7 +85,9 @@ check(m.hopWait(s) === 0, "a teleport recharges on time");
 check(m.liveChain(s) === 0, "a trick chain ends after its few seconds");
 s.time += 20;
 check(!m.bannedAt(s, "club"), "a ban ends on time");
+check(m.licenceBanned(s), "a lost driving licence is still gone");
 s.time += 30;
+check(!m.licenceBanned(s), "a lost driving licence comes back on time");
 check(!m.thrownOutOf(s, "bar"), "a throw-out ends on time");
 s.time += 30;
 check(!m.spawnTaken(s, "shelf"), "a taken thing comes back on time");

@@ -122,7 +122,7 @@ export default defineFeature("setups", {
           suggestion,
           false,
         );
-        if (ok) phone.revealSheet();
+        if (ok) phone.camera.revealSheet();
         return ok || "offline or post prompts are switched off";
       },
       async post(caption = ""): Promise<Result> {

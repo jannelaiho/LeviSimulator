@@ -19,7 +19,7 @@ export default defineFeature("forest", {
       emote: () => wheels.emote,
       toast: ctx.toast,
       print: (x, z, fx, fz, s) => tracks.paw(x, z, fx, fz, s),
-      lastShot: () => ctx.maybe("phone")?.lastShot ?? null,
+      lastShot: () => ctx.maybe("phone")?.camera.lastShot ?? null,
     });
     ctx.debug("forest", forest);
     return forest;

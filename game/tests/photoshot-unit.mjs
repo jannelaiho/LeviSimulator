@@ -32,7 +32,7 @@ URL.createObjectURL = () => {
 URL.revokeObjectURL = (url) => open.delete(url);
 
 const out = await build({
-  stdin: { contents: `export { Phone } from "./src/player/phone.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },
+  stdin: { contents: `export { PhoneCamera } from "./src/player/phoneCamera.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },
   bundle: true,
   format: "esm",
   platform: "node",
@@ -45,12 +45,12 @@ const code = Buffer.from(out.outputFiles[0].text).toString("base64");
 
 const camera = async (userAgent) => {
   Object.defineProperty(globalThis, "navigator", { value: { userAgent, maxTouchPoints: 5 }, configurable: true });
-  const { Phone } = await import(`data:text/javascript;base64,${code}#${userAgent}`);
+  const { PhoneCamera } = await import(`data:text/javascript;base64,${code}#${userAgent}`);
   const packing = [];
   const toasts = [];
-  const phone = Object.create(Phone.prototype);
+  const phone = Object.create(PhoneCamera.prototype);
   Object.assign(phone, {
-    app: "selfie",
+    host: { showing: () => true },
     sceneCap: null,
     shots: 0,
     filter: 0,

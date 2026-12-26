@@ -24,7 +24,7 @@ export default defineFeature("join", {
       toast: (text, kind = "info") => ctx.toast(text, kind),
       rules: events.rules,
       tour: events.tour,
-      lastShot: () => phone.lastShot,
+      lastShot: () => phone.camera.lastShot,
       seasonStars: () => season.stats.stars,
     });
     const minigames = ctx.get("minigames");

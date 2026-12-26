@@ -54,7 +54,7 @@ const handles = {
     id: { nick: "me", look: [0, 0, 0, 0, 0, 0, 0] },
     remotes: { map: added, add: (id, nick) => added.set(id, { nick, push() {} }), remove: (id) => added.delete(id), serverNow: () => 0 },
   },
-  phone: { isOpen: false, open() {}, close() {}, feed: { offer: () => true }, revealSheet: () => revealed++ },
+  phone: { isOpen: false, open() {}, close() {}, feed: { offer: () => true }, camera: { revealSheet: () => revealed++ } },
   quests: {
     coop: {
       groups,

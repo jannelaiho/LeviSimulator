@@ -117,7 +117,7 @@ const player = (room, tripTime = 5000, dayShift = 0, isOnline = true, { save = {
     net,
     events: {},
     profiles: { save: disk, playing: { id: "me" }, store: { isKept: kept } },
-    phone: { sceneShot: noop },
+    phone: { camera: { sceneShot: noop } },
     worldClock: { dayShift },
     minigames: { whenLoaded: (fn) => fn(null, ice) },
   };

@@ -20,6 +20,7 @@ import { blockLedge } from "./ledge";
 import { CAR_LEDGE_M, callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash";
 import { CAR_IN, carTraits, onLakeIce, stepSnowCar, type CarSpecLike, type CarSurface, type CarTraits } from "./snowCar";
 import { SKIS_KEY } from "./keyNames";
+import { reopens } from "./rep";
 import { featureAnchor } from "../place/anchors.ts";
 
 const BRAKE_MUL = 2.2;
@@ -100,8 +101,19 @@ export function currentVehicle(s: SimState): VehicleState | null {
   return d.vehicles.find((v) => v.id === d.current) ?? null;
 }
 
-export function licenceBanned(_s: SimState): boolean {
-  return false;
+/** game minutes, twelve real minutes of play */
+export const LICENCE_BAN_MIN = 360;
+export const NO_LICENCE_FINE = 100;
+const NO_LICENCE_REST_S = 180;
+
+export function licenceBanned(s: SimState): boolean {
+  return s.time < (driveOf(s).licenceUntil ?? 0);
+}
+
+function returnLicence(s: SimState, d: DriveState): void {
+  if (!d.licenceUntil || s.time < d.licenceUntil) return;
+  d.licenceUntil = undefined;
+  toast(s, "You have your driving licence back.", "good");
 }
 
 function addHeat(s: SimState, n: number, reason = "theft"): void {
@@ -261,10 +273,6 @@ function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "
     if (c.a === "enterProp" && d.taken.includes(c.propId)) return;
   }
   const kind = v ? v.kind : c.a !== "enterOwn" ? c.kind : "car";
-  const spec = VEHICLE_SPECS[kind];
-  if (spec.licence && licenceBanned(s)) {
-    return toast(s, "No licence today: the poliisi have it. Kick sleds need none.", "bad");
-  }
   if (!v && c.a !== "enterOwn") {
     v = makeVehicle(s, c.kind, c.x, c.z, c.yaw, c.color, w, c.a === "enterProp" ? c.propId : -1);
     if (c.a === "enterProp") {
@@ -1249,6 +1257,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
   if (!d.seeded) seed(s, w);
   d.msgCd -= dt;
   d.policeCd -= dt;
+  returnLicence(s, d);
   d.heat = Math.max(0, d.heat - 0.12 * dt);
 
   if (p.mode !== "drive" && d.current >= 0) {
@@ -1280,7 +1289,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
         if (d.police && d.police.seenN) d.police.seenN = Math.max(0, d.police.seenN - 1);
       }
     }
-    maybeSpawnPolice(s, v, dt);
+    maybeSpawnPolice(s, w, v, dt);
   } else if (!d.police) d.trail.length = 0;
 
   for (let i = d.vehicles.length - 1; i >= 0; i--) {
@@ -1370,7 +1379,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
   void inp;
 }
 
-function maybeSpawnPolice(s: SimState, v: VehicleState, dt: number): void {
+function maybeSpawnPolice(s: SimState, w: SimWorld, v: VehicleState, dt: number): void {
   const d = driveOf(s);
   if (d.police) return;
   if (d.trail.length < 16) return;
@@ -1415,6 +1424,7 @@ function maybeSpawnPolice(s: SimState, v: VehicleState, dt: number): void {
     intox,
     snowy: (v.snow ?? 0) > 0.5 || (v.screen ?? 0) > 0.5,
     speed: v.speed,
+    banned: licenceBanned(s) && w.isOnRoad(v.x, v.z),
   });
   if (rand(s) >= rate * dt) return;
   const police = {
@@ -1778,14 +1788,23 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
   c.t = 0;
   c.speed = 0;
   d.policeCd = 60;
-  if (st.intox < 15 && !fled && stars < 2 && v && ((v.snow ?? 0) > 0.5 || (v.screen ?? 0) > 0.5)) {
+  const sober = st.intox < 15 && !fled && stars < 2;
+  if (sober && v && VEHICLE_SPECS[v.kind].licence && licenceBanned(s) && !(v.stolen && d.heat > 40)) {
+    const fine = Math.min(Math.floor(st.money), NO_LICENCE_FINE);
+    st.money -= fine;
+    d.policeCd = NO_LICENCE_REST_S;
+    if (c.seq) c.seq.noLicence = true;
+    toast(s, `Driving with no licence: €${fine} fine. It is gone until ${reopens(s, d.licenceUntil!)}.`, "bad");
+    return;
+  }
+  if (sober && v && ((v.snow ?? 0) > 0.5 || (v.screen ?? 0) > 0.5)) {
     const fine = Math.min(st.money, 100);
     st.money -= fine;
     d.heat = Math.max(0, d.heat - 10);
     toast(s, `Breath test: ${promille} ‰. Driving with snow on the windows: €${fine} fine. Brush it off (hold E next to it).`, "bad");
     return;
   }
-  if (st.intox < 15 && !fled && stars < 2) {
+  if (sober) {
     if (v && v.stolen && d.heat > 40) {
       const fine = Math.min(st.money, 200);
       st.money -= fine;
@@ -1809,8 +1828,16 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
   if (v) impoundLater(s, v, w, c);
   d.heat = 0;
   clearWanted(s);
-  if (drunk) d.licenceBanDay = day(s);
-  toast(s, `${what}. Fine €${fine}${unpaid ? ` (+€${unpaid} invoiced)` : ""}${drunk ? ", licence gone for the day" : ""}. Car impounded.`, "bad");
+  const losesLicence = drunk && (!v || VEHICLE_SPECS[v.kind].licence);
+  if (losesLicence) {
+    d.licenceBanDay = day(s);
+    d.licenceUntil = s.time + LICENCE_BAN_MIN;
+  }
+  toast(
+    s,
+    `${what}. Fine €${fine}${unpaid ? ` (+€${unpaid} invoiced)` : ""}${losesLicence ? `, licence gone until ${reopens(s, d.licenceUntil!)}` : ""}. Car impounded.`,
+    "bad",
+  );
   void hourOfDay;
 }
 

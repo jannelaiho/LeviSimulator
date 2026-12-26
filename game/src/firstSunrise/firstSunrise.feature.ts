@@ -298,13 +298,13 @@ export default defineFeature("firstSunrise", {
       if (!f.paused && f.playing) sunrise.update(f.dt, f.state);
     });
     const phone = ctx.get("phone");
-    const before = phone.momentsInFrame;
-    phone.momentsInFrame = () => {
+    const before = phone.camera.momentsInFrame;
+    phone.camera.momentsInFrame = () => {
       const moments = before?.() ?? [];
       return !ctx.state().interior && sunrise.sunInPicture() ? [...moments, "sunrise"] : moments;
     };
     ctx.onDispose(() => {
-      phone.momentsInFrame = before;
+      phone.camera.momentsInFrame = before;
     });
     ctx.onDispose(
       registerAction({

@@ -22,7 +22,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
 - To compare two builds, give each its own server. A second `npx vite preview` refuses to start without
   `--bypass-lock`: `npx vite preview --outDir <the other build> --host 127.0.0.1 --port <another port> --strictPort --bypass-lock` (without `--host` a Mac listens on IPv6 only, and `127.0.0.1` is refused).
 - Prove logic with a unit test where that shows the same thing.
-- Memory growth (a leak no unit test sees): `sh tests/e2e/gate.sh node tests/e2e/look-growth.mjs <url>` prints what a phone and a computer hold at the title screen and after each round of places (`--rounds 20` for a long run), and exits 1 when a later round grew by more than `--limit` MB, or when throwing the same things again leaves new GPU buffers.
+- Memory growth (a leak no unit test sees): `sh tests/e2e/gate.sh node tests/e2e/look-growth.mjs <url>` prints what a phone and a computer hold at the title screen and after each round of places (`--rounds 20` for a long run), and exits 1 when a later round grew by more than `--limit` MB, or when throwing, dropping a drink, taking and leaving a car and setting up the mölkky pins again leaves new GPU buffers or vertex arrays.
 
 **Detached start.** A cloud shell call stops at 600000 ms, and a full `test:pr` can take longer. Start it detached from `game/` and wait for it in the same turn: `nohup npm run test:pr -- --log /tmp/test-pr.log > /tmp/test-pr.out 2>&1 &` (plain `nohup` works on Linux and macOS; `setsid` is Linux only), then block on the log with the wait loop below, as often as it takes. Do not end the turn while it runs.
 

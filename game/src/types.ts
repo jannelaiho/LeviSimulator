@@ -114,6 +114,8 @@ export interface RiddenChair {
   chairX: number;
   chairZ: number;
   y: number;
+  /** goes at another pace than the lift, or beside its rope: the lift's own are not left out for it */
+  aside: boolean;
 }
 
 export interface World {
@@ -149,6 +151,10 @@ export interface World {
   hurryLift(id: string, sec: number): void;
   /** the chairs players ride in: the lifts draw none of their own there */
   setRiddenChairs(chairs: readonly RiddenChair[]): void;
+  /** Whether a chair can hang beside the rope here, clear of the stations. */
+  roomBesideLift?(x: number, z: number): boolean;
+  /** How far to move a chair along the line (fx, fz is the way up), or back, to get clear of the lift's own. */
+  clearOfCarriers?(x: number, y: number, z: number, fx: number, fz: number): number;
   /** A lamp that shines while it is one of the nearest. Never add a light to the scene itself: a new number of lights rebuilds every shader. */
   addLight?(light: { x: number; y: number; z: number; color: THREE.Color; intensity: number; distance: number; flicker?: boolean }): void;
   pinLight?(light: { x: number; y: number; z: number; color: THREE.Color; intensity: number; distance: number } | null, behind?: boolean): void;

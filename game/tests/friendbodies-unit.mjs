@@ -1185,7 +1185,8 @@ for (const [what, state, half, front] of [
   const mine = new g.Lifts(hf, { ...f, lifts: kinds }, glow, lights);
   let clock = 1.8e9;
   const everywhere = new g.THREE.Frustum(...Array.from({ length: 6 }, () => new g.THREE.Plane(new g.THREE.Vector3(1, 0, 0), 1e6)));
-  const EVERYTHING = { picture: everywhere, shade: everywhere };
+  const eye = new g.THREE.Vector3();
+  const EVERYTHING = { picture: everywhere, shade: everywhere, eye };
   /** Rides with `friends` more on the same lift; `eachFrame` may stop the lift or hurry the riders. */
   const rideUp = ({ id, type }, { friends = 0, wait = 0, until = Infinity, eachFrame = () => ({}) } = {}) => {
     const kind = kindOf(type);
@@ -1213,6 +1214,7 @@ for (const [what, state, half, front] of [
       if (s.player.mode !== "lift") break;
       mine.update(DT_RIDE, (clock += DT_RIDE));
       const { x, y, z, yaw } = s.player;
+      eye.set(x, y, z);
       shared.begin(DT_RIDE);
       const seats = [];
       for (let k = 0; k <= friends; k++) {
@@ -1326,7 +1328,121 @@ for (const [what, state, half, front] of [
       `and carries on, with the friend who stayed in it and no second one (${Math.max(...all.map((r) => r.shift)).toFixed(2)} m a frame)`,
     );
   }
+
+  /** I ride, and a friend who got on `behind` metres after me on the same lift; one of us hurries for a while. */
+  const overtake = ({ id, type }, behind, wait, whoHurries) => {
+    const kind = kindOf(type);
+    const rt = mine.byId.get(id);
+    const { taken, up } = mine.carriers.get(rt.spec.carrier).userData;
+    const places = mine.carriers.get(rt.spec.carrier).instanceMatrix.array;
+    const lap = (rt.groups ? mine.loopLength(rt) / rt.groups[0] : rt.spec.spacing) / rt.spec.speed;
+    clock = Math.ceil(clock / lap) * lap + wait * lap;
+    const from = Math.max(40, 40 + behind);
+    const me = g.newState(0, 0);
+    const friend = g.newState(0, 0);
+    Object.assign(me.player, { mode: "lift", liftId: id, liftS: from });
+    Object.assign(friend.player, { mode: "lift", liftId: id, liftS: from - behind });
+    const m = meet({ me: me.player });
+    m.s.player = me.player;
+    const shared = m.remotes.lift;
+    shared.seatAt = seat;
+    shared.ropes.roomBeside = (x, z) => mine.roomBeside(x, z);
+    shared.ropes.clearOfCarriers = (...at) => mine.clearOfCarriers(...at);
+    mine.riddenChairs = [];
+    eye.set(0, 1e6, 0);
+    mine.update(0, clock);
+    mine.pick(EVERYTHING);
+    mine.riddenChairs = shared.chairs;
+    const FRAME = 1 / 60;
+    const secs = 14;
+    let blinks = 0;
+    let nearest = Infinity;
+    let passed = false;
+    let step = 0;
+    let was = null;
+    let before = null;
+    let end = null;
+    for (let t = 0; t < secs; t += FRAME) {
+      const hurry = t > 2 && t < 8;
+      (whoHurries === "friend" ? friend : me).player.fastForward = hurry;
+      for (const s of [me, friend]) for (let k = g.liftPace(s); k > 0; k--) g.stepLift(s, onLifts, FRAME);
+      if (g.liftPace(me) > 1) mine.hurry(id, 4 * FRAME);
+      mine.update(FRAME, (clock += FRAME));
+      const a = me.player;
+      const b = friend.player;
+      if (a.mode !== "lift" || b.mode !== "lift") break;
+      passed ||= (b.liftS - a.liftS) * behind > 0;
+      eye.set(a.x, a.y, a.z);
+      shared.begin(FRAME);
+      m.avatar.root.position = { x: a.x, y: a.y, z: a.z };
+      m.remotes.placeMe(shared, 1, FRAME);
+      const r = shared.place(2, kind, { x: b.x, y: b.y, z: b.z, yaw: b.yaw }, FRAME, world.heightAt, 0, b.fastForward);
+      mine.pick(EVERYTHING);
+      const own = [];
+      for (let i = rt.carrierStart; i < rt.carrierStart + rt.carrierCount; i++) {
+        const [x, z] = [places[i * 16 + 12], places[i * 16 + 14]];
+        if (was && t > 2 && was[i] !== taken[i] && Math.hypot(x - a.x, z - a.z) < 30) blinks++;
+        if (!taken[i] && (up[i] || kind !== "tow")) own.push(Math.hypot(x - r.chairX, z - r.chairZ));
+      }
+      own.push(Math.hypot(r.chairX - a.x, r.chairZ - a.z));
+      if (t > 3 && t < 8.3) nearest = Math.min(nearest, ...own);
+      const at = { x: r.x - b.x, y: r.y - b.y, z: r.z - b.z };
+      if (before) step = Math.max(step, Math.hypot(at.x - before.x, at.y - before.y, at.z - before.z) / FRAME);
+      before = at;
+      was = taken.slice();
+      end = { clear: Math.min(...own), out: r.out };
+    }
+    return { blinks, nearest, passed, step, end };
+  };
+  for (const l of kinds) {
+    if (l.type !== "chair_lift" && l.type !== "gondola" && l.type !== "t-bar") continue;
+    for (const [who, behind] of [
+      ["friend", 30],
+      ["me", -30],
+    ]) {
+      const all = Array.from({ length: 11 }, (_, i) => overtake(l, behind, i / 11, who));
+      const what = `${l.type}, ${who === "me" ? "I overtake a friend" : "a friend overtakes me"}`;
+      const beside = l.type === "t-bar" ? 1.5 : 2.7;
+      const nearest = Math.min(...all.map((r) => r.nearest));
+      ok(
+        all.every((r) => r.passed && r.blinks === 0),
+        `${what}: no carrier near me goes or comes (${all.map((r) => r.blinks).join()})`,
+      );
+      ok(nearest > beside, `and all go past beside each other (${nearest.toFixed(2)} m)`);
+      ok(
+        all.every((r) => Math.abs(r.end.out) < 0.1 && r.end.clear > 1.9),
+        `then hang on the rope again with room to both sides (${Math.min(...all.map((r) => r.end.clear)).toFixed(2)} m)`,
+      );
+      ok(
+        all.every((r) => r.step < 14),
+        `without a jump (${Math.max(...all.map((r) => r.step)).toFixed(1)} m/s at most)`,
+      );
+    }
+  }
+
+  {
+    const { ropes } = meet({}).remotes.lift;
+    const under = (type) => onLifts.liftPath(f.lifts.find((l) => l.type === type).id).points.at(3);
+    const has = (type, kind) => ropes.hasCarriers(kind, under(type).x, under(type).z);
+    ok(has("t-bar", "tow") && has("platter", "tow") && has("chair_lift", "chair") && !has("magic_carpet", "tow"), "on a magic carpet nobody is passed aside");
+    const at = { x: X, y: Y, z: Z, yaw: 0 };
+    let asked = 0;
+    const out = (hasCarriers) => {
+      const shared = new g.SharedLift();
+      shared.ropes = { hurries: () => false, hasCarriers: () => (asked++, hasCarriers), roomBeside: () => true, clearOfCarriers: () => 0 };
+      let r;
+      for (let i = 0; i < 90; i++) {
+        shared.begin(DT);
+        r = shared.place(2, "tow", at, DT, () => Y, 0, true);
+      }
+      return r.x - X;
+    };
+    ok(out(false) === 0 && out(true) > 1.5, "but stays on the belt, however they hurry");
+    ok(asked === 2, "which is asked once a ride, not every frame");
+  }
+
   mine.riddenChairs = [];
+  eye.set(0, 1e6, 0);
   for (let i = 0; i < 600; i++) {
     mine.pick(EVERYTHING);
     mine.update(1, ++clock);

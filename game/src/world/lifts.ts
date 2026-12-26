@@ -24,6 +24,13 @@ const CABLE_STEPS = 5;
 /** The lift's own carriers are not drawn this near a player's, and come back a little further off. */
 const TAKEN_M = 3;
 const FREE_M = 3.5;
+/** One left out comes back only where nobody sees it appear: outside the picture, or this far off. */
+const UNNOTICED_M = 60;
+const CLEAR_M = 4;
+const SAME_ROPE_M = 1.5;
+/** far enough before a station for a hurried chair to swing back to the rope */
+const STATION_AHEAD_M = 14;
+const STATION_BESIDE_M = 5;
 
 /** What a helicopter keeps clear of: past the rope to the side, over it and under it. */
 const CHAIR_ROOM = { side: 1.5, over: 0.7, under: 3.7 };
@@ -147,6 +154,8 @@ function makeTurn(from: Line, fromEnd: boolean, to: Line, toEnd: boolean, bulgeX
 }
 
 const CATCH_UP = 0.25;
+
+const hangsOver = (over: number, surface: boolean): boolean => over >= ROPE_LOW_M && (surface || over <= ROPE_HIGH_M);
 
 function idOffset(id: string): number {
   let h = 2166136261;
@@ -1047,7 +1056,7 @@ export class Lifts {
 
   /** Picks the carriers for the picture about to be drawn. */
   pick(views: DrawnViews): void {
-    this.takeChairs();
+    this.takeChairs(views);
     for (const { from, seen } of this.drawn) this.pickFrom(from, seen, null, views.picture, views.shade);
     const bubbles = this.carriers.get("bubble");
     if (this.shell && bubbles) this.pickFrom(bubbles, this.shell.seen, this.shell.tints, views.picture, null);
@@ -1152,30 +1161,79 @@ export class Lifts {
   riddenChairs: readonly RiddenChair[] = [];
 
   /** Marks the carriers that players' own chairs stand in for. */
-  private takeChairs(): void {
+  private takeChairs(views: DrawnViews): void {
     for (const rt of this.lifts) {
       rt.ridden = false;
       if (!rt.carrierCount || !rt.spec.carrier) continue;
       const im = this.carriers.get(rt.spec.carrier)!;
-      for (let i = rt.carrierStart; i < rt.carrierStart + rt.carrierCount; i++) this.take(rt, im, i);
+      for (let i = rt.carrierStart; i < rt.carrierStart + rt.carrierCount; i++) this.take(rt, im, i, views);
     }
   }
 
-  private take(rt: LiftRuntime, im: THREE.InstancedMesh, i: number): void {
+  roomBeside(x: number, z: number): boolean {
+    const d = this.decks;
+    for (let i = 0; i < d.length; i += 7) {
+      const rx = x - d[i];
+      const rz = z - d[i + 1];
+      const along = Math.abs(rx * d[i + 2] + rz * d[i + 3]) - d[i + 4];
+      const side = Math.abs(rx * d[i + 3] - rz * d[i + 2]) - d[i + 5];
+      if (along < STATION_AHEAD_M && side < STATION_BESIDE_M) return false;
+    }
+    return true;
+  }
+
+  clearOfCarriers(x: number, y: number, z: number, fx: number, fz: number): number {
+    const ahead = this.clearTowards(1, x, y, z, fx, fz);
+    const back = this.clearTowards(-1, x, y, z, fx, fz);
+    return ahead <= -back ? ahead : back;
+  }
+
+  private clearTowards(way: 1 | -1, x: number, y: number, z: number, fx: number, fz: number): number {
+    let step = 0;
+    for (let moved = true; moved; ) {
+      moved = false;
+      for (const rt of this.lifts) {
+        if (!rt.carrierCount || !rt.spec.carrier) continue;
+        const im = this.carriers.get(rt.spec.carrier)!;
+        const { array } = im.instanceMatrix;
+        const taken = im.userData.taken as Uint8Array;
+        for (let i = rt.carrierStart; i < rt.carrierStart + rt.carrierCount; i++) {
+          if (taken[i] || !hangsOver(array[i * 16 + 13] - y, rt.spec.surface)) continue;
+          const dx = array[i * 16 + 12] - x;
+          const dz = array[i * 16 + 14] - z;
+          const along = dx * fx + dz * fz;
+          if (Math.abs(dx * fz - dz * fx) > SAME_ROPE_M || Math.abs(along - step) > CLEAR_M - 0.01) continue;
+          step = along + way * CLEAR_M;
+          moved = true;
+        }
+      }
+    }
+    return step;
+  }
+
+  private take(rt: LiftRuntime, im: THREE.InstancedMesh, i: number, views: DrawnViews): void {
     const { array } = im.instanceMatrix;
     const { surface, spacing } = rt.spec;
     const taken = im.userData.taken as Uint8Array;
-    const reach = taken[i] ? FREE_M : TAKEN_M;
+    const was = taken[i];
+    const reach = was ? FREE_M : TAKEN_M;
     taken[i] = 0;
     // the two ropes of a drag lift are closer together than a carrier has to keep off
     if (surface && !(im.userData.up as Uint8Array)[i]) return;
     for (const c of this.riddenChairs) {
-      const over = array[i * 16 + 13] - c.y;
-      if (over < ROPE_LOW_M || (!surface && over > ROPE_HIGH_M)) continue;
+      if (!hangsOver(array[i * 16 + 13] - c.y, surface)) continue;
       const d = Math.hypot(array[i * 16 + 12] - c.chairX, array[i * 16 + 14] - c.chairZ);
       if (d < spacing) rt.ridden = true;
-      if (d < reach) taken[i] = 1;
+      if (d < reach && (was || !c.aside)) taken[i] = 1;
     }
+    if (was && !taken[i] && this.wouldAppear(im, i, views)) taken[i] = 1;
+  }
+
+  private wouldAppear(im: THREE.InstancedMesh, i: number, { eye, picture }: DrawnViews): boolean {
+    const { array } = im.instanceMatrix;
+    const o = i * 16;
+    if (Math.hypot(array[o + 12] - eye.x, array[o + 13] - eye.y, array[o + 14] - eye.z) > UNNOTICED_M) return false;
+    return seesInstance(picture, array, o, shapeSphere(im.geometry));
   }
 
   update(dt: number, sharedSec: number | null = null): void {

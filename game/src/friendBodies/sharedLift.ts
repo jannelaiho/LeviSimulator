@@ -1,3 +1,5 @@
+import { F } from "../net/protocol";
+import { liftSpeed } from "../sim/physics";
 import type { RiddenChair } from "../types";
 
 export type LiftKind = "chair" | "cabin" | "tow";
@@ -29,14 +31,56 @@ const PLACES: Record<LiftKind, number> = { chair: 4, cabin: 3, tow: 1 };
 
 const FASTEST_MPS = 30;
 
-/** How far a friend on a lift has ridden on in `delayMs`, at the pace their last two messages show. */
-export function riddenSince(samples: readonly { t: number; x: number; z: number; speed: number }[], delayMs: number): number {
+/** beside the rope, away from the towers: clear of the chairs on it, or of the skiers on a drag lift */
+const ASIDE_M: Record<LiftKind, number> = { chair: 2.8, cabin: 2.8, tow: 1.6 };
+const ASIDE_SPRING = 8;
+/** their newest message says that they slow down before they are drawn doing it */
+const PASSING_S = 0.6;
+const SLIDE_EASE = 3;
+const SLID_M = 0.3;
+const BACK_ON_ROPE_M = 0.1;
+/** a message that comes late is as good as a leap between the last two, so a pace is taken over this long */
+const PACE_OVER_MS = 400;
+
+type Message = { t: number; x: number; z: number; speed: number };
+type RideMessage = Message & { flags: number; mode: string };
+
+/** What the lifts on this screen are like where a friend rides. */
+export interface Ropes {
+  /** whether the lift itself hurries there, along with me */
+  hurries(x: number, z: number): boolean;
+  /** whether the lift there has chairs, cabins or tows of its own to pass: a magic carpet has none */
+  hasCarriers(kind: LiftKind, x: number, z: number): boolean;
+  roomBeside(x: number, z: number): boolean;
+  /** how far to move along the line to get clear of the lift's own carriers */
+  clearOfCarriers(x: number, y: number, z: number, fx: number, fz: number): number;
+}
+
+function paceOf(samples: readonly Message[]): number {
   if (samples.length < 2) return 0;
   const a = samples[samples.length - 2];
   const b = samples[samples.length - 1];
-  if (!b.speed) return 0;
-  const mps = (Math.hypot(b.x - a.x, b.z - a.z) / Math.max(1, b.t - a.t)) * 1000;
-  return (Math.min(FASTEST_MPS, mps) * delayMs) / 1000;
+  return b.speed ? (Math.hypot(b.x - a.x, b.z - a.z) / Math.max(1, b.t - a.t)) * 1000 : 0;
+}
+
+/** Whether a friend's ride goes faster than their lift does by itself. Who only follows another's hurry does not say so. */
+export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind): boolean {
+  const last = samples[samples.length - 1];
+  if (!last) return false;
+  if (last.flags & F.hurriesLift) return true;
+  if (!last.speed) return false;
+  let i = samples.length - 2;
+  // after a gap the last place stands there twice, the second time just before the next one: only the first is true
+  while (i > 0 && (last.t - samples[i].t < PACE_OVER_MS || (samples[i].x === samples[i - 1].x && samples[i].z === samples[i - 1].z))) i--;
+  const from = samples[i];
+  if (!from || from.mode !== "lift" || last.t - from.t < PACE_OVER_MS) return false;
+  const mps = (Math.hypot(last.x - from.x, last.z - from.z) / (last.t - from.t)) * 1000;
+  return mps > 2 * liftSpeed(kind === "tow" ? "t-bar" : "chair_lift");
+}
+
+/** How far a friend on a lift has ridden on in `delayMs`, at the pace their last two messages show. */
+export function riddenSince(samples: readonly Message[], delayMs: number): number {
+  return (Math.min(FASTEST_MPS, paceOf(samples)) * delayMs) / 1000;
 }
 
 class LiftRider implements LiftPlace, RiddenChair {
@@ -75,8 +119,30 @@ class LiftRider implements LiftPlace, RiddenChair {
   restZ = 0;
   chairX = 0;
   chairZ = 0;
+  /** whether this lift has carriers of its own to pass, asked once a ride */
+  hasCarriers: boolean | null = null;
+  /** seconds for which this ride still counts as going at another pace than the lift */
+  passingFor = 0;
+  /** how far to the right of the rope, and how fast that grows */
+  out = 0;
+  outBy = 0;
+  /** how far along the line to be clear of the lift's own carriers, and how much of that is done */
+  slot = 0;
+  slid = 0;
 
   constructor(readonly id: number) {}
+
+  get passing(): boolean {
+    return this.passingFor > 0;
+  }
+
+  get aside(): boolean {
+    return this.passing || this.sliding || Math.abs(this.out) > BACK_ON_ROPE_M;
+  }
+
+  get sliding(): boolean {
+    return Math.abs(this.slot - this.slid) > SLID_M;
+  }
 
   /** To the right, how far the chair is drawn from its own rider. */
   get chairSide(): number {
@@ -102,6 +168,7 @@ export class SharedLift {
   private listed = 0;
   /** whether my own ride hurries, or did a moment ago */
   hurried = false;
+  ropes: Ropes | null = null;
 
   /** `seatAt`: how high a chair or cabin hangs at a place on the line, or null off every line */
   constructor(public seatAt: ((x: number, z: number) => number | null) | null = null) {}
@@ -141,12 +208,15 @@ export class SharedLift {
 
   /**
    * Each rider once a frame, me first. The answer holds where to draw them. `lateM`: how far they have ridden on since they
-   * were at that place, so that two games agree on who sits with whom.
+   * were at that place, so that two games agree on who sits with whom. `hurries`: their ride goes at the hurried pace.
    */
-  place(id: number, kind: LiftKind, at: Readonly<LiftPlace>, dt: number, heightAt: (x: number, z: number) => number, lateM = 0): LiftRider {
+  place(id: number, kind: LiftKind, at: Readonly<LiftPlace>, dt: number, heightAt: (x: number, z: number) => number, lateM = 0, hurries = false): LiftRider {
     const r = this.take(id);
     const { host, ahead, moves, nextTo } = r;
-    if (r.kind !== kind) r.host = -1;
+    if (r.kind !== kind) {
+      r.host = -1;
+      r.hasCarriers = null;
+    }
     r.kind = kind;
     r.x = at.x;
     r.y = at.y;
@@ -156,7 +226,12 @@ export class SharedLift {
     r.ownY = at.y;
     r.ownZ = at.z - Math.cos(at.yaw) * lateM;
     if (kind === "tow") r.host = r.id;
-    if (kind === "tow" || !this.sitDown(r)) this.lineUp(r, heightAt);
+    this.keepPace(r, hurries, dt);
+    if (kind === "tow" || !this.sitDown(r)) {
+      this.slide(r, dt, heightAt);
+      this.lineUp(r, heightAt);
+      this.swingOut(r, dt, heightAt);
+    } else r.out = r.outBy = r.slot = r.slid = 0;
     const dx = r.x - at.x;
     const dy = r.y - at.y;
     const dz = r.z - at.z;
@@ -176,6 +251,43 @@ export class SharedLift {
     r.z += r.restZ *= k;
     if (r.hasChair) this.listChair(r);
     return r;
+  }
+
+  private keepPace(r: LiftRider, hurries: boolean, dt: number): void {
+    if (this.ropes && hurries !== this.ropes.hurries(r.x, r.z) && (r.hasCarriers ??= this.ropes.hasCarriers(r.kind, r.x, r.z))) {
+      r.passingFor = PASSING_S;
+      r.slot = 0;
+      return;
+    }
+    if (!r.passing) return;
+    r.passingFor -= dt;
+    if (!r.passing && this.ropes) r.slot = this.ropes.clearOfCarriers(r.x, r.y, r.z, -Math.sin(r.yaw), -Math.cos(r.yaw));
+  }
+
+  private slide(r: LiftRider, dt: number, heightAt: (x: number, z: number) => number): void {
+    if (!r.slot && !r.slid) return;
+    r.slid += (r.slot - r.slid) * (1 - Math.exp(-SLIDE_EASE * dt));
+    r.x -= Math.sin(r.yaw) * r.slid;
+    r.z -= Math.cos(r.yaw) * r.slid;
+    this.hang(r, heightAt);
+  }
+
+  /** Whoever overtakes the lift's own chairs, or is overtaken by them, goes past beside the rope. */
+  private swingOut(r: LiftRider, dt: number, heightAt: (x: number, z: number) => number): void {
+    const to = (r.passing || r.sliding) && this.ropes?.roomBeside(r.x, r.z) ? ASIDE_M[r.kind] : 0;
+    const off = r.out - to;
+    const push = r.outBy + ASIDE_SPRING * off;
+    const fade = Math.exp(-ASIDE_SPRING * dt);
+    r.out = to + (off + push * dt) * fade;
+    r.outBy = (r.outBy - ASIDE_SPRING * push * dt) * fade;
+    if (Math.abs(r.out) < 1e-3) return;
+    r.x += Math.cos(r.yaw) * r.out;
+    r.z -= Math.sin(r.yaw) * r.out;
+    if (r.kind === "tow") r.y = heightAt(r.x, r.z);
+  }
+
+  private hang(r: LiftRider, heightAt: (x: number, z: number) => number): void {
+    r.y = r.kind === "tow" ? heightAt(r.x, r.z) : (this.seatAt?.(r.x, r.z) ?? r.y);
   }
 
   private listChair(r: LiftRider): void {
@@ -210,6 +322,7 @@ export class SharedLift {
         host = o;
         break;
       }
+      if (o.passing !== r.passing) continue;
       if (d < best && o.aboard + party <= PLACES[r.kind]) {
         best = d;
         host = o;
@@ -241,9 +354,9 @@ export class SharedLift {
       let clear = true;
       for (let i = 0; i < this.placed - 1; i++) {
         const o = this.riders[i];
-        if (o.kind !== r.kind || o.host !== o.id || Math.cos(o.yaw - r.yaw) < 0.5) continue;
-        const dx = r.x - o.x;
-        const dz = r.z - o.z;
+        if (o.kind !== r.kind || o.host !== o.id || o.passing !== r.passing || Math.cos(o.yaw - r.yaw) < 0.5) continue;
+        const dx = r.x - (o.x - Math.cos(o.yaw) * o.out);
+        const dz = r.z - (o.z + Math.sin(o.yaw) * o.out);
         const along = dx * fx + dz * fz;
         // somebody whose game stutters falls back for a moment: the others stay on their side of them meanwhile
         const crossed = o.id === r.clearOf && r.ahead * along < 0;
@@ -261,6 +374,6 @@ export class SharedLift {
     }
     r.moves = moves;
     if (!moves) r.ahead = 0;
-    else r.y = r.kind === "tow" ? heightAt(r.x, r.z) : (this.seatAt?.(r.x, r.z) ?? r.y);
+    else this.hang(r, heightAt);
   }
 }

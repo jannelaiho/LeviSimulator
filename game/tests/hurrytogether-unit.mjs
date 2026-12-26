@@ -4,7 +4,7 @@ import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 installBrowserStubs();
 const g = await bundleWorld(`
 export { HurryTogether } from "./src/friendBodies/hurryTogether.ts";
-export { SharedLift, riddenSince } from "./src/friendBodies/sharedLift.ts";
+export { hurriesOnLift, SharedLift, riddenSince } from "./src/friendBodies/sharedLift.ts";
 export { Lifts } from "./src/world/lifts.ts";
 export { makeSimWorld } from "./src/player/worldAdapter.ts";
 export { applyCommand } from "./src/sim/commands.ts";
@@ -92,6 +92,28 @@ const at = (sec) => Math.round(sec / DT);
 const press = (i, on) => (games) => g.applyCommand(games[i].s, { type: "fastForward", on }, w);
 const most = (list, from = 0, to = list.length * DT) => Math.max(...list.slice(at(from), at(to)));
 const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
+
+{
+  /** messages every 100 ms, but for one `gap`, when the game puts in a copy of the one before; `after`: how many have come since */
+  const going = (mps, { flags = 0, gap = 100, secs = 1, after = 0 } = {}) => {
+    const at = (t) => ({ t, x: 0, z: (-mps * t) / 1000, speed: mps, flags, mode: "lift" });
+    const list = Array.from({ length: secs * 10 }, (_, i) => at(i * 100));
+    const last = list.at(-1);
+    if (gap > 200) list.push({ ...last, t: last.t + gap - 100 });
+    return [...list, ...Array.from({ length: after + 1 }, (_, i) => at(last.t + gap + i * 100))];
+  };
+  ok(g.hurriesOnLift(going(5, { flags: g.F.hurriesLift }).slice(-1), "chair"), "who holds the key hurries from their first message on");
+  ok(g.hurriesOnLift(going(25), "chair") && g.hurriesOnLift(going(15), "tow"), "so does who only follows, by their pace");
+  ok(!g.hurriesOnLift(going(5), "cabin") && !g.hurriesOnLift(going(3), "tow") && !g.hurriesOnLift([], "chair"), "at the usual pace nobody does");
+  ok(
+    [250, 300, 500, 900, 2000].every((gap) =>
+      Array.from({ length: 12 }, (_, after) => after).every(
+        (after) => !g.hurriesOnLift(going(5, { gap, after }), "chair") && !g.hurriesOnLift(going(3, { gap, after }), "tow"),
+      ),
+    ),
+    "also when a message comes late, and after it",
+  );
+}
 
 for (const type of ["chair_lift", "gondola"])
   for (const delay of [30, 100, 250]) {

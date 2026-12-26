@@ -70,7 +70,7 @@ import { benchPose, cabinRidePose } from "../player/sit";
 import { Settle } from "../player/settle";
 import { remoteFightPose } from "../combat/remotePose";
 import { feetDrop } from "../world/drawnRoofs";
-import { riddenSince, SharedLift } from "../friendBodies/sharedLift";
+import { hurriesOnLift, riddenSince, SharedLift } from "../friendBodies/sharedLift";
 import { heldTow, seatedCabin, seatedChair, towAt, type TowKind } from "../world/liftShapes";
 import { seatHeightAt } from "../world/seats";
 import { climbFromWire, onTopOfSomething, remoteClimbPose } from "../player/climbPose";
@@ -871,7 +871,7 @@ export class RemotePlayer {
     const kind = s.flags & F.seated ? (s.flags & F.gondola ? "cabin" : "chair") : "tow";
     Object.assign(ON_THE_LIFT, s);
     ON_THE_LIFT.y = fr.y;
-    const at = lift.place(this.id, kind, ON_THE_LIFT, fr.dt, world.heightAt, riddenSince(this.samples, this.delay));
+    const at = lift.place(this.id, kind, ON_THE_LIFT, fr.dt, world.heightAt, riddenSince(this.samples, this.delay), hurriesOnLift(this.samples, kind));
     off.set(at.x - s.x, at.y - fr.y, at.z - s.z);
     ON_THE_LIFT.x = at.x;
     ON_THE_LIFT.z = at.z;

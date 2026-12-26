@@ -83,6 +83,8 @@ export const buildWorld = (M) => {
     stallLift: (id, stopped) => lifts.stall(id, stopped),
     liftStands: (id) => lifts.stands(id),
     hurryLift: (id, sec) => lifts.hurry(id, sec),
+    roomBesideLift: (x, z) => lifts.roomBeside(x, z),
+    clearOfCarriers: (x, y, z, fx, fz) => lifts.clearOfCarriers(x, y, z, fx, fz),
     setRiddenChairs: (chairs) => {
       lifts.riddenChairs = chairs;
     },

@@ -5,10 +5,11 @@ import { bathingOnWire, F, xcFromWire } from "../net/protocol";
 import { remoteOutline, type RemotePlayer } from "../net/remotes";
 import type { SimState, Vec3 } from "../sim";
 import { aboveVehicle, climbBusy } from "../sim/climb";
-import { isSurfaceLift } from "../sim/physics";
+import { isSurfaceLift, liftPace } from "../sim/physics";
 import { pushOffVehicle, VEHICLE_PAD_M } from "../sim/vehicleBase";
 import { sledSim } from "../sledhill/simHook";
-import { seatOnLine } from "./rope";
+import { towAt } from "../world/liftShapes";
+import { alongRope, seatOnLine } from "./rope";
 import {
   BODY_GAP_M,
   brakeFall,
@@ -186,6 +187,16 @@ export default defineFeature("friendBodies", {
       .map((l) => ctx.simWorld.liftPath(l.id))
       .filter((path) => path !== null);
     net.remotes.lift.seatAt = (x, z) => seatOnLine(ropes, x, z, ctx.world.heightAt);
+    net.remotes.lift.ropes = {
+      hurries(x, z) {
+        const s = ctx.state();
+        const path = liftPace(s) > 1 && s.player.liftId ? ctx.simWorld.liftPath(s.player.liftId) : null;
+        return !!path && alongRope(path, x, z) >= 0;
+      },
+      hasCarriers: (kind, x, z) => kind !== "tow" || !!towAt(ctx.world.features.lifts, x, z),
+      roomBeside: (x, z) => ctx.world.roomBesideLift?.(x, z) ?? false,
+      clearOfCarriers: (x, y, z, fx, fz) => ctx.world.clearOfCarriers?.(x, y, z, fx, fz) ?? 0,
+    };
     net.remotes.placeMe = (lift, id, dt) => {
       const { avatar } = ctx;
       const p = ctx.state().player;
@@ -206,13 +217,14 @@ export default defineFeature("friendBodies", {
       ME.y = y;
       ME.z = z;
       ME.yaw = p.yaw;
-      avatar.chairSide = lift.place(id, kind, ME, dt, ctx.world.heightAt).chairSide;
+      avatar.chairSide = lift.place(id, kind, ME, dt, ctx.world.heightAt, 0, liftPace(ctx.state()) > 1).chairSide;
     };
     ctx.world.setRiddenChairs(net.remotes.lift.chairs);
     ctx.onDispose(() => {
       ctx.world.setRiddenChairs([]);
       net.remotes.placeMe = null;
       net.remotes.lift.seatAt = null;
+      net.remotes.lift.ropes = null;
       friendCars.length = 0;
     });
   },

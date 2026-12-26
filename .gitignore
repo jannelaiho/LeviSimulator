@@ -12,7 +12,7 @@ dist/
 game/tests/e2e/out/
 
 # scratch browser scripts (docs/agent-testing-run.md)
-game/tests/e2e/zz-*.mjs
+game/tests/**/zz-*
 
 # raw map downloads (rebuild with tools/)
 data/raw/

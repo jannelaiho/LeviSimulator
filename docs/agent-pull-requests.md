@@ -30,7 +30,7 @@ would meet in normal play; the rest may become issues, so that the rounds end.
 ## Picture every change to looks
 
 A change to how the world, its people or its things are drawn is pictured before the review, however small it seems:
-`node tests/e2e/look-pairs.mjs /tmp/pairs` from `game/`, about four and a half minutes. It puts eight fixed places on high graphics, one on low, two as a phone draws them and a row of animals in Painted and Comic
+`node tests/e2e/look-pairs.mjs /tmp/pairs` from `game/`, about four and a half minutes. It puts ten fixed places on high graphics, one on low, two as a phone draws them and a row of animals in Painted and Comic
 strip side by side, before and after; a change to rooms adds four of them from close by (40 seconds more). Look at every row of both sheets, fix what changed without meaning to, and embed
 both sheets under **Screenshots** (`tools/pr-assets.sh`). `tools/open-pr.sh` reminds you when the changed lines touch
 materials, colours, shaders, `art/` or `render/`; it cannot see a changed shape or place, so run it for those unasked.

@@ -177,7 +177,12 @@ export default {
     sunLift: () => 0,
     vehiclePart,
   },
-  models: { tree: forestTree, closeTree, villageSpruce, groundPlant: dryGrass },
+  models: {
+    closeTree,
+    groundPlant: dryGrass,
+    tree: forestTree,
+    villageSpruce,
+  },
   lowScreen: () => new LowBrush(),
   onWorld(w) {
     world = w;

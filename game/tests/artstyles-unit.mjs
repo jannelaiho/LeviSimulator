@@ -543,10 +543,17 @@ const slotLists = [
 ];
 for (const { list, size, late } of slotLists) ok(size > 1 && !late, `${list}: move ${late} up to its alphabetical place (${size} read)`);
 ok(slotLists.filter((l) => l.list.startsWith("Art")).length === 4, "the four lists of hooks are read");
-ok(
-  ART_STYLES.every(({ id }) => slotLists.some((l) => l.list === `${id} materials`)),
-  "each style's materials are read",
-);
+for (const { id } of ART_STYLES) {
+  const kept = [...fs.readFileSync(path.join(src, "art", id, "index.ts"), "utf8").matchAll(/^ {2}(materials|shaders|values|models)\b/gm)].map(
+    (m) => `${id} ${m[1]}`,
+  );
+  ok(kept.includes(`${id} materials`), `the ${id} style's materials are found`);
+  for (const list of kept)
+    ok(
+      slotLists.some((l) => l.list === list),
+      `${list}: write one entry per line`,
+    );
+}
 
 if (bad) process.exit(1);
 console.log("art styles: ok");

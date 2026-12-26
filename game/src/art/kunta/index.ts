@@ -40,7 +40,11 @@ export default {
   },
   onWorld: (w) => bakeSlopes(w.heightAt, w.groundGlow.half, w.pistes),
   onFrame: minding,
-  shaders: { snow: () => SNOW, snowGlow: () => SNOW_GLOW, snowNormal: () => "" },
+  shaders: {
+    snow: () => SNOW,
+    snowGlow: () => SNOW_GLOW,
+    snowNormal: () => "",
+  },
   values: {
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),
     flakeCount: () => (amount, most) => amount ** 0.6 * Math.min(9000, most),

@@ -31,6 +31,7 @@ const AURORA = `(()=>{for(let d=0;d<30;d++)for(const h of L.events.rules.plan(d)
 // outfits and the like come from one row of random numbers: how many were drawn before must not decide them
 const RESEED = ["--do", "window.__seed.reseed()"];
 const LOW = `(()=>{const s=document.querySelector(".gfx-q select");s.value="low";s.dispatchEvent(new Event("change"))})()`;
+const LEAVE = ["--do", 'L.commands.push({type:"leave"})', "--do", "frames:60"];
 const row = (carriers) => [...go(-1351.2, -1651.2, 0.8), ...setup(`row(5, 0.7, ${carriers})`)];
 const CAR = "-1352, -1657, 2.4";
 const STREET = [
@@ -58,7 +59,8 @@ export const STOPS = {
   ],
   sky: ["--time", "21:00", ...go(-1336, -1648), "--do", AURORA, "--do", "frames:120", "--cam", "-1336,206,-1648,-1336,205,-1680"],
   room: ["--time", "21:00", ...setup('interior("v12", "bar")'), "--cam", "2,1.9,4,-1,1.2,-3"],
-  track: ["--do", 'L.commands.push({type:"leave"})', "--do", "frames:60", "--time", "12:00", ...go(-2538, 158), "--cam", "-2540,201.5,156,-2547,197.4,153"],
+  piste: [...LEAVE, "--time", "16:30", ...go(-1104, -1338, 2.6, 2.6), "--cam", "-1099.9,278.4,-1346.5,-1104.3,275.4,-1339.2"],
+  track: [...LEAVE, "--time", "12:00", ...go(-2538, 158), "--cam", "-2540,201.5,156,-2547,197.4,153"],
   chairs: ["--time", "12:00", ...go(-60, 1262, 2.18, 2.18), "--cam", "-70,303,1262,-110,286,1290", "--crop", "240,190,240,135"],
   yard: ["--time", "12:00", ...go(-1468, -1838, 2.8), "--cam", "-1468,226,-1838,-1482,200,-1795"],
   people: ["--time", "12:00", ...row(true), "--cam", "-1351.6,204.8,-1652.2,-1354.1,204.2,-1655.3"],

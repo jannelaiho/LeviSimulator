@@ -20,6 +20,8 @@ const TAKE_OVER_M = 100;
 const HEARD_S = 0.5;
 /** a car closer than this to its own place counts as standing there */
 const MOVED_M = 1;
+/** more than I can say while a dead connection still looks alive */
+const KNOWN_KEPT = 400;
 const B = 101;
 
 interface Track {
@@ -37,6 +39,8 @@ interface Track {
   roomPose?: WireParked;
   /** when I was last too far from it, or indoors, for the room to hear of it */
   awayAt?: number;
+  /** the places the room may have for it if nobody else moved it: the last one heard and those I said since */
+  known?: string[];
   /** I moved it, but the room has no place for it: it hears when I am near */
   untold?: boolean;
 }
@@ -115,8 +119,10 @@ export class ParkedSync {
     const t = this.track(p[0]);
     t.untold = false;
     const taken = !!(p[8] & PK.taken);
-    // somebody took it while I still waited to tell where I had left it
-    if (taken && t.driving && !t.held && p[0] !== this.sitsIn) t.driving = false;
+    const place = keyOf(releaseParked(p));
+    // somebody took or moved it before I could tell where I had left it
+    if (t.driving && !t.held && p[0] !== this.sitsIn && (taken || !t.known?.includes(place))) t.driving = false;
+    t.known = [place];
     if (t.driving && taken && !owner) {
       if (t.held) t.roomPose = p;
       return;
@@ -227,6 +233,7 @@ export class ParkedSync {
         this.stats.sent++;
         if (untold) t.untold = false;
         t.key = key;
+        this.said(t, w);
         t.sentAt = this.time;
       }
     }
@@ -254,6 +261,11 @@ export class ParkedSync {
     }
   }
 
+  private said(t: Track, w: WireParked): void {
+    t.known ??= [];
+    if (t.known.push(keyOf(releaseParked(w))) > KNOWN_KEPT) t.known.shift();
+  }
+
   /** The save this page began with is older than the drive, so nobody has the car. */
   private giveBack(t: Track, pose: WireParked): void {
     if (this.tok < 1) return;
@@ -264,6 +276,7 @@ export class ParkedSync {
     t.driving = t.held = false;
     t.roomPose = undefined;
     t.key = keyOf(free);
+    this.said(t, free);
     t.target = free;
   }
 
@@ -293,6 +306,7 @@ export class ParkedSync {
     this.stats.sent++;
     t.sentAt = this.time;
     t.key = keyOf(w);
+    this.said(t, w);
     t.target = null;
     t.driving = driving;
     t.sayAgain = t.untold = false;

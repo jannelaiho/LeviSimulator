@@ -207,6 +207,13 @@ step(stays);
 stays.time = 2880 + 1290;
 step(stays, 300);
 ok(kokko.pile && !lit() && warmth() === 0 && lights[0].y < -1000, "but is not lit again on Easter Sunday beside somebody who never left");
+const relit = [];
+for (let minute = 0; minute < 1440; minute += 5) {
+  stays.time = 4320 + minute;
+  step(stays);
+  if (lit()) relit.push(minute);
+}
+ok(kokko.pile && !relit.length, `nor at any other hour of the next day ${relit}`);
 kokko.unwatched = true;
 step(stays);
 ok(!kokko.pile, "and is gone once they look away");
@@ -221,6 +228,15 @@ step(beside(1290), 30);
 M.seasonFrame(Date.UTC(2027, 2, 28, 10), 1);
 step({ ...beside(1291), interior: { id: "v4" } });
 ok(!kokko.pile && !kokko.embers.points.visible, "no spark is left hanging when the player goes indoors");
+M.seasonFrame(Date.UTC(2027, 2, 26, 10), 1);
+const early = new M.Kokko(ctx);
+const waits = player(fire.x, fire.z + 5, 600);
+early.update(0.1, waits);
+ok(!early.pile, "no pile on Good Friday");
+M.seasonFrame(Date.UTC(2027, 2, 27, 10), 1);
+early.update(0.1, waits);
+ok(early.pile && early.burn.heat === 0 && early.burn.burnt === 0, "when the date changes to Saturday a new pile stands there, not a burnt one");
+early.dispose();
 kokko.dispose();
 ok(!extras.length && !solid(), "nothing is left behind");
 

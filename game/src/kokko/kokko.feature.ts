@@ -87,7 +87,6 @@ export class Kokko {
       this.lastMinute = minute;
       this.lastState = s;
       this.today = this.events.rules.active(s.time, "kokko");
-      if (season().holySaturday) this.start = startHour(season().sun) * 60;
     }
     const d = s.interior ? Infinity : Math.hypot(s.player.x - this.at.x, s.player.z - this.at.z);
     const away = d > NEAR_M || this.unwatched;
@@ -108,7 +107,7 @@ export class Kokko {
     const { burn } = this;
     const next = burnAt(minute, this.start, this.next);
     const renewed = next.burnt < burn.burnt;
-    const goesOn = season().holySaturday ? !renewed || away || !!this.today : !renewed && burn.burnt > 0;
+    const goesOn = season().holySaturday ? !renewed || away || !!this.today : !renewed && burn.heat > 0;
     if (this.fresh || goesOn) {
       burn.heat = next.heat;
       burn.burnt = next.burnt;
@@ -119,6 +118,7 @@ export class Kokko {
   private build(): void {
     if (this.pile) return;
     this.fresh = true;
+    this.start = startHour(season().sun) * 60;
     const { x, z } = this.at;
     const { world, scene } = this.ctx;
     const y = world.heightAt(x, z);

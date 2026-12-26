@@ -48,7 +48,6 @@ async function onRooms(tree, style, use) {
   return answer;
 }
 
-/** Every room asked for on every tier: its id and the query that draws it. */
 const asks = tiers.flatMap((tier) =>
   opt.room.map((spec, i) => {
     const at = spec.indexOf("@");
@@ -96,7 +95,7 @@ const ROUND_MS = 300;
 /** Prints each room's lowest time a frame of a few rounds; the trees take turns, so a slow spell of the machine falls on both. */
 async function time(sides, style, pages = []) {
   if (pages.length < sides.length) return onRooms(sides[pages.length].tree, style, (page) => time(sides, style, [...pages, page]));
-  for (const { room, tier, query } of asks) {
+  for (const { n, room, tier, query } of asks) {
     const frames = [];
     for (const page of pages) {
       await page.evaluate((q) => void window.__rooms.draw(q), query);
@@ -106,7 +105,7 @@ async function time(sides, style, pages = []) {
     const best = pages.map(() => Number.POSITIVE_INFINITY);
     for (let round = 0; round < ROUNDS; round++) for (const [i, page] of pages.entries()) best[i] = Math.min(best[i], await frameMs(page, frames[i]));
     const ms = Object.fromEntries(sides.map((side, i) => [side.ms, Math.round(best[i] * 100) / 100]));
-    console.log(JSON.stringify({ room, gfx: tier + device, ...(style && { style }), ...ms, ...(SOFTWARE && { software: true }) }));
+    console.log(JSON.stringify({ n, room, gfx: tier + device, ...(style && { style }), ...ms, ...(SOFTWARE && { software: true }) }));
   }
 }
 

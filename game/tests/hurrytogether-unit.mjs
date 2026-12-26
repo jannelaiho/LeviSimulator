@@ -1,4 +1,5 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
+import { friendState } from "./helpers/friend.mjs";
 import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 
 installBrowserStubs();
@@ -11,7 +12,7 @@ export { applyCommand } from "./src/sim/commands.ts";
 export { default as feature } from "./src/friendBodies/hurryTogether.feature.ts";
 export { stepLift, liftPace } from "./src/sim/physics.ts";
 export { newState } from "./src/sim/state.ts";
-export { sampleFrom } from "./src/net/remotes.ts";
+export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts";
 export { Net } from "./src/net/index.ts";
 export { F, SERVER_FX, validState } from "./src/net/protocol.ts";
 export * as THREE from "three";
@@ -113,6 +114,79 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
     ),
     "also when a message comes late, and after it",
   );
+}
+
+{
+  const STALL_AT = 4000;
+  const LINE_MS = 50;
+  const look = { jacket: 1, pants: 1, hat: 1, skin: 1, gear: 1, scale: 1 };
+  /** A friend as the game hears them: `rode(t)` is how far they are at `t` ms, `comes(t)` when what they sent then gets here. Calls `seen` with the time and whether they hurry. */
+  const listen = (kind, mps, rode, comes, ms, seen) => {
+    const r = new g.RemotePlayer(2, "Aki", look);
+    const post = [];
+    for (let t = 0; t < ms; t += SEND_MS) post.push({ due: Math.max(post.at(-1)?.due ?? 0, comes(t)), x: rode(t) });
+    for (let now = 0; now < ms; now += 20) {
+      let newest = null;
+      while (post.length && post[0].due <= now) newest = post.shift();
+      if (newest) r.hear(g.sampleFrom(now, friendState({ mode: "lift", x: newest.x, speed: mps, flags: kind === "chair" ? g.F.seated : 0 })), now);
+      r.sampleAt(r.renderTime(now, 0.02));
+      seen(now, g.hurriesOnLift(r.samples, kind));
+    }
+  };
+  const PACES = { chair: 5, tow: 3 };
+  for (const [kind, mps] of Object.entries(PACES)) {
+    /** what is sent until `olds` ms before the stall ends comes then, and the rest in batches of its own */
+    const fooled = (stall, olds, gaps) => {
+      let is = false;
+      const comes = (t) => {
+        if (t + LINE_MS < STALL_AT) return t + LINE_MS;
+        let end = STALL_AT + stall;
+        for (let i = 0; i < olds.length; i++) {
+          if (t + LINE_MS < end - olds[i]) return end;
+          end += gaps[i];
+        }
+        return Math.max(t + LINE_MS, end);
+      };
+      listen(
+        kind,
+        mps,
+        (t) => (mps * t) / 1000,
+        comes,
+        STALL_AT + stall + 3000,
+        (_, hurries) => (is ||= hurries),
+      );
+      return is;
+    };
+    const wrong = [];
+    let tried = 0;
+    for (const stall of [500, 1000, 1500, 2000])
+      for (let old = 100; old <= stall; old += 200)
+        for (const gap of [40, 100, 200, 400, 700])
+          for (const more of [[], [Math.round(old / 2)]]) {
+            tried++;
+            const olds = [old, ...more];
+            const gaps = olds.map(() => gap);
+            if (fooled(stall, olds, gaps)) wrong.push(`${stall}/${olds}/${gap}`);
+          }
+    ok(
+      wrong.length === 0,
+      `${kind}: held-back messages in two or three batches are no hurry (${wrong.length} of ${tried} ways fool it${wrong.length ? `: ${wrong[0]}` : ""})`,
+    );
+
+    for (const jitter of [0, 150]) {
+      const from = STALL_AT;
+      let first = null;
+      let last = null;
+      const rode = (t) => (mps * (t + 4 * Math.max(0, Math.min(t, from + 4000) - from))) / 1000;
+      const comes = (t) => t + LINE_MS + ((t / SEND_MS) % 3) * (jitter / 2);
+      listen(kind, mps, rode, comes, from + 6000, (now, hurries) => {
+        if (!hurries) return;
+        first ??= now - from;
+        last = now - from - 4000;
+      });
+      ok(first > 0 && first < 1000 && last < 1000, `${kind}, ${jitter} ms uneven: a real hurry shows after ${first} ms and ends after ${last} ms`);
+    }
+  }
 }
 
 for (const type of ["chair_lift", "gondola"])

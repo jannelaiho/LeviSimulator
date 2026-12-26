@@ -315,7 +315,8 @@ export function menuTexture(title: string, lines: [string, string][]): THREE.Can
   return tex(c);
 }
 
-export function viewTexture(seed: number, aurora = true): THREE.CanvasTexture {
+/** The fell on a winter night, as the tourist posters show it at any hour. */
+export function posterTexture(seed: number): THREE.CanvasTexture {
   const [c, g] = canvas(256, 256);
   const sky = g.createLinearGradient(0, 0, 0, 256);
   sky.addColorStop(0, "#050a1c");
@@ -327,20 +328,18 @@ export function viewTexture(seed: number, aurora = true): THREE.CanvasTexture {
   const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
   g.fillStyle = "#ffffff";
   for (let i = 0; i < 70; i++) g.fillRect(rnd() * 256, rnd() * 150, 1.3, 1.3);
-  if (aurora) {
-    for (let k = 0; k < 3; k++) {
-      g.beginPath();
-      const y0 = 50 + k * 18 + rnd() * 20;
-      g.moveTo(0, y0);
-      for (let x = 0; x <= 256; x += 16) g.lineTo(x, y0 + Math.sin(x * 0.03 + k * 2 + rnd()) * 16);
-      g.strokeStyle = k === 1 ? "rgba(140,90,255,0.35)" : "rgba(60,255,150,0.45)";
-      g.lineWidth = 16 - k * 3;
-      g.shadowColor = "#3dff9a";
-      g.shadowBlur = 20;
-      g.stroke();
-    }
-    g.shadowBlur = 0;
+  for (let k = 0; k < 3; k++) {
+    g.beginPath();
+    const y0 = 50 + k * 18 + rnd() * 20;
+    g.moveTo(0, y0);
+    for (let x = 0; x <= 256; x += 16) g.lineTo(x, y0 + Math.sin(x * 0.03 + k * 2 + rnd()) * 16);
+    g.strokeStyle = k === 1 ? "rgba(140,90,255,0.35)" : "rgba(60,255,150,0.45)";
+    g.lineWidth = 16 - k * 3;
+    g.shadowColor = "#3dff9a";
+    g.shadowBlur = 20;
+    g.stroke();
   }
+  g.shadowBlur = 0;
   g.fillStyle = "#c8d4e8";
   g.beginPath();
   g.moveTo(0, 256);

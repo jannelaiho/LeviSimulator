@@ -18,7 +18,10 @@ import { Graphics } from "../render";
 import { configureRenderer } from "../render/configure";
 import { quality, type Tier } from "../render/quality";
 import type { WorldFeatures, WorldMeta } from "../types";
+import { snowVisibility, weather } from "../render/weather";
+import { parseDebugDate, seasonAt } from "../season/calendar";
 import { wx } from "../weather/state";
+import { Sky } from "../world/sky";
 import { Heightfield } from "../world/terrain";
 import { setFlameTime } from "../world/flame";
 import { forestDensity } from "../world/trees";
@@ -27,6 +30,9 @@ import { setTuikkuViewSource } from "../world/tuikkuView";
 import { holdStill } from "./holdStill";
 
 type Vec = [number, number, number];
+
+/** The style changes the light over some seconds. */
+const SETTLE_S = 30;
 
 /** One picture, read from an address such as /rooms.html?room=v12&from=2,1.9,4&to=-1,1.2,-3&style=kunta */
 interface RoomShot {
@@ -37,6 +43,11 @@ interface RoomShot {
   to?: Vec;
   fov?: number;
   hour?: number;
+  /** The day, as YYYY-MM-DD, and its weather, which the windows show. */
+  date: string;
+  cloud: number;
+  snow: number;
+  activity: number;
   gfx?: Tier;
   people: boolean;
   /** Sauna steam, 0 to 1. */
@@ -60,6 +71,7 @@ configureRenderer(renderer);
 const scene = new THREE.Scene();
 const gfx = new Graphics(renderer, scene);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 200);
+const sky = new Sky(new THREE.Scene());
 const life = new InteriorLife();
 scene.add(life.batch.group);
 let built: BuiltInterior | null = null;
@@ -108,7 +120,23 @@ function draw(asked: RoomShot) {
   if (shot.gfx && shot.gfx !== quality.tier) quality.set(shot.gfx);
   const lay = layoutOf(shot);
   const hour = shot.hour ?? 21;
+  const day = parseDebugDate(shot.date);
+  if (day === null) throw new Error(`date=${shot.date} should be YYYY-MM-DD`);
+  const season = seasonAt(day);
+  const { snow, cloud, activity } = shot;
+  Object.assign(weather, {
+    snow,
+    cloud,
+    activity,
+    visibility: snowVisibility(snow),
+    daylight: Math.min(1, season.daylight * 1.6) * (1 - cloud * 0.55),
+    sunNoon: season.sun.noon,
+    sunHalf: season.sun.half,
+    sunElev: season.sun.maxElev,
+    dateKey: season.dateKey,
+  });
   gfx.setHour(hour);
+  sky.setTimeOfDay(hour);
   wx.now = hour * 60;
   wx.daylight = 1 - gfx.night;
   steam?.removeFromParent();
@@ -118,7 +146,7 @@ function draw(asked: RoomShot) {
   built?.dispose();
   built = buildInterior(lay);
   scene.add(built.root);
-  scene.background = new THREE.Color(built.background);
+  scene.background = built.background;
 
   const { x, z, yaw } = lay.spawn;
   const ahead = (d: number, y: number): Vec => [x - Math.sin(yaw) * d, y, z - Math.cos(yaw) * d];
@@ -152,6 +180,7 @@ function draw(asked: RoomShot) {
   scene.updateMatrixWorld(true);
   renderer.info.reset();
   setFlameTime(t);
+  gfx.update(SETTLE_S, camera.position);
   gfx.render(scene, camera, false);
   return {
     room: shot.room,
@@ -182,6 +211,10 @@ function readShot(query: string): RoomShot {
     to: numbers("to", 3) as Vec | undefined,
     fov: numbers("fov", 1)?.[0],
     hour: numbers("hour", 1)?.[0],
+    date: q.get("date") ?? "2026-12-23",
+    cloud: numbers("cloud", 1)?.[0] ?? 0,
+    snow: numbers("snow", 1)?.[0] ?? 0,
+    activity: numbers("activity", 1)?.[0] ?? 0,
     gfx: tier ?? undefined,
     people: q.get("people") !== "0",
     steam: Math.min(1, Math.max(0, numbers("steam", 1)?.[0] ?? 0)),

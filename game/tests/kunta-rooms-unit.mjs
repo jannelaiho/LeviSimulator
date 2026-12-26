@@ -3,7 +3,7 @@ import { buildArt } from "./helpers/art.mjs";
 
 installBrowserStubs();
 const out = await buildArt({
-  contents: `export { makeLayout } from "./src/interiors/layout.ts"; export * from "./src/art/kunta/rooms.ts"; export { NIGHT } from "./src/art/kunta/hour.ts"; export { panoramaShader } from "./src/world/tuikkuView.ts"; export { INKS } from "./src/art/kunta/inks.ts"; export { surfaceMaterial } from "./src/interiors/surfaces.ts"; export * as THREE from "three";`,
+  contents: `export { makeLayout } from "./src/interiors/layout.ts"; export * from "./src/art/kunta/rooms.ts"; export { panoramaShader } from "./src/world/tuikkuView.ts"; export { INKS } from "./src/art/kunta/inks.ts"; export { surfaceMaterial } from "./src/interiors/surfaces.ts"; export * as THREE from "three";`,
 });
 const {
   makeLayout,
@@ -13,8 +13,8 @@ const {
   printSign,
   cutMist,
   inkPanorama,
+  flatView,
   PAINTS,
-  NIGHT,
   INKS,
   panoramaShader,
   surfaceMaterial,
@@ -65,9 +65,6 @@ for (const [kind, name] of places) {
     if (!r.outdoor && r.wall !== old.wall)
       ok(r.wall === paintOf(kind, old).wall && apart(r.wall, r.floor) > 0.05, `${kind} ${r.name}: the wall stands clear of the floor`);
   });
-  const sky = new THREE.Color(plan.background);
-  const night = Math.abs(sky.r - NIGHT.sky.x) + Math.abs(sky.g - NIGHT.sky.y) + Math.abs(sky.b - NIGHT.sky.z) < 0.02;
-  ok(night === today.rooms.some((r) => r.outdoor), `${kind}: a room with a yard, and no other, has the night sky behind it`);
 }
 
 const basic = () => new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -107,15 +104,20 @@ inkPanorama(view);
 const drawn = compile(view, "basic").fragmentShader;
 for (const name of ["vec4 dT = ", "vec4 nT = ", "uN,", "uWhite,", "uAurora;"]) ok(drawn.includes(name), `the game's fell view still has ${name}`);
 ok(drawn.includes("bool hill = "), "the fell view is drawn in the inks on top of the game's own hour and weather");
-const strange = basic();
-inkPanorama(strange);
-let refused = false;
-try {
-  compile(strange, "basic");
-} catch {
-  refused = true;
+for (const [name, draw] of [
+  ["fell view", inkPanorama],
+  ["window view", flatView],
+]) {
+  const strange = basic();
+  draw(strange);
+  let refused = false;
+  try {
+    compile(strange, "basic");
+  } catch {
+    refused = true;
+  }
+  ok(refused, `a changed ${name} is reported, not drawn wrong`);
 }
-ok(refused, "a changed fell view is reported, not drawn wrong");
 
 if (bad) process.exit(1);
 console.log("kunta rooms: ok");

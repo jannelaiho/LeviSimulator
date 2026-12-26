@@ -242,7 +242,7 @@ sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@
 
 - `--room` repeats. It takes a venue id, `airport`, `cabin`, or any name with a kind (`"party@kind=cabin"`). A made-up id with `kind=club` draws one of the real
   club layouts (disco, techno or lodge, picked from the name). After `@`: `from` and `to`
-  (camera and the point it looks at, room metres), `fov`, `hour` (21), `t` (seconds into the animations), `bar` (music bar, moves the club lights),
+  (camera and the point it looks at, room metres), `fov`, `hour` (21), `date` (2026-12-23), `cloud`, `snow` and `activity` (northern lights, 0 to 1; what the windows show), `t` (seconds into the animations), `bar` (music bar, moves the club lights),
   `steam` (sauna steam, 0 to 1; put `from` in the sauna room, as the haze is only drawn from inside it).
   Without a camera it looks in from the door. The JSON line of a picture lists the rooms' extents and the lamps, to place one.
 - The fell restaurant (`v22`) has its view out of the windows upstairs; `hour` picks day or night. The view is painted once, at the

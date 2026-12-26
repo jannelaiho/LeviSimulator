@@ -1,5 +1,5 @@
 import { WORLD_DIR } from "./helpers/world.mjs";
-import { installStorageStub } from "./helpers/browser.mjs";
+import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 import { build } from "./helpers/build.mjs";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -306,6 +306,7 @@ const liftAll = (s, today) => {
       .join() === all.join(),
     "and is given every find",
   );
+  installBrowserStubs();
   const { root: room3d } = g.buildInterior({ ...lay, props: lay.props.filter((p) => p.t === "findShelf") });
   const { root: bare3d } = g.buildInterior({ ...bare, props: [] });
   const verts = (o) => {

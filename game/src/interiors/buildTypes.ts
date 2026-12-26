@@ -7,8 +7,8 @@ export interface BuiltInterior {
   /** The solid mesh of the room, and where in its index the furniture starts after the floors and walls. */
   solid: THREE.BufferGeometry | null;
   thingsFrom: number;
-  /** What shows where the room has no wall. */
-  background: string;
+  /** What shows where the room has no wall. A yard's is the sky itself, which goes on changing. */
+  background: THREE.Color;
   anims: Animator[];
   doors: SwingDoor[];
   lights: { light: THREE.PointLight; base: number; fx?: string; color: THREE.Color; phase: number }[];

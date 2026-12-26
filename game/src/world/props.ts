@@ -69,7 +69,7 @@ import { distToWalkway, isWalkwayRoad, WALKWAY_HALF_W, WALKWAY_SIGN, walkways } 
 import { registerHeat } from "./heat";
 import { xcNet } from "../sim/xcTrack";
 import { onTowLine, nearLiftEnd, underLift } from "./liftShapes";
-import { SNOWMAN } from "../sim/climbShape";
+import { CK, SNOWMAN } from "../sim/climbShape";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING, liftStation } from "./spots";
 import { ParkingGroup } from "../render/parking";
@@ -853,6 +853,8 @@ function liftFrame(lift: LiftData): LiftFrame {
 const SIGN_TOW_CLEAR_M = 1.1;
 const LOW_CABINS_M = 40;
 const LANCE_TIP_M = 2.4;
+const CANNON_TOP_M = 2.7;
+const LANCE_TOP_M = 6.7;
 const CANNON_LIFT_CLEAR_M = 4.8;
 const CANNON_ASIDE_M = [2, 4, 6, 8, -2, -4];
 const CANNON_OFF_COURSE_M = [2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12, 14, -14];
@@ -3022,7 +3024,8 @@ export class Props {
           const n = this.hf.normalAt(sx, sz, new THREE.Vector3());
           this.far.at(sx, sz).add(P.snowPile, placeTilted(sx, this.y(sx, sz) - 0.06, sz, yaw, n, 1, this.m));
         }
-        this.q.addCircle(cx, cz, lance ? 0.6 : 1.0);
+        this.q.addCircle(cx, cz, lance ? 0.6 : 1.0, lance ? LANCE_TOP_M : CANNON_TOP_M, CK.wall);
+        this.q.lastIsLow();
         this.occ.add(cx, cz, 2);
         this.cannons.push(cx, cz, yaw);
         this.avoid.push(cx, cz, 4);

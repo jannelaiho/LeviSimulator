@@ -17,6 +17,7 @@ const village = await readVillage();
 const { q } = village;
 const shapes = [];
 for (const { x, z } of [...q.obstacles, ...q.tops, ...q.buildings.map(({ points: [[x, z]] }) => ({ x, z }))]) q.climbShapes(x, z, 1, shapes);
+for (const o of q.obstacles) q.obsBase(o);
 village.props.takeables();
 village.props.knockables();
 q.onXc(0, 0);

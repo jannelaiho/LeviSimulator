@@ -86,7 +86,7 @@ export function noSheetsExplained(description, looks) {
 }
 
 /**
- * The marks of HEAD and of the branch's earlier commits whose drawn files differ from HEAD's by comments and layout alone:
+ * The marks of HEAD and of the branch's earlier commits whose drawn files differ from HEAD's only in comments, layout and how imports are written:
  * what was said or pictured of those still holds.
  */
 export function looksMarksStillGood(repo, base) {

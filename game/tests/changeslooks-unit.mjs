@@ -75,6 +75,9 @@ try {
     commit({ [FILE]: changed });
     assert.equal(changedLooks(repo, start), FILE, what);
   }
+  const both = commit({ [FILE]: `import b, { ab } from "./a";\nexport const n = [ab, b];\n` });
+  commit({ [FILE]: `import {\n  b,\n  ab,\n} from "./a";\nexport const n = [ab, b];\n` });
+  assert.equal(changedLooks(repo, both), FILE, "a default import is not the named one, though its name is part of another's");
   const last = commit({ [FILE]: before });
   commit({ "game/src/render/new.ts": "export const n = 1;\n" });
   assert.equal(changedLooks(repo, last), "game/src/render/new.ts", "a new file");

@@ -25,11 +25,14 @@ function namesAndRest(built) {
   const rest = built.replace(IMPORT, (_, clause, source) => {
     const [, braced = ""] = /\{([^}]*)\}/.exec(clause) ?? [];
     const plain = clause.replace(/\{[^}]*\}/, "").split(",");
-    for (const name of [...braced.split(","), ...plain].map((part) => part.trim()).filter(Boolean)) {
-      const [, imported, local] = /^(\S+?)\s*(?:\bas\s+(\S+))?$/.exec(name);
-      const whole = braced.includes(name) ? imported : name.startsWith("*") ? "*" : "default";
-      names.push(`${local ?? imported} ${whole} ${source}`);
-    }
+    const bind = (parts, whole) => {
+      for (const part of parts.map((p) => p.trim()).filter(Boolean)) {
+        const [, imported, local] = /^(\S+?)\s*(?:\bas\s+(\S+))?$/.exec(part);
+        names.push(`${local ?? imported} ${whole(imported)} ${source}`);
+      }
+    };
+    bind(braced.split(","), (imported) => imported);
+    bind(plain, (imported) => (imported === "*" ? "*" : "default"));
     return "";
   });
   return `${names.sort().join("\n")}\n${rest}`;

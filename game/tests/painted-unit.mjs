@@ -122,7 +122,7 @@ ok(
   "rooms are painted in shade, room light and lamp pools, without floor shine",
 );
 ok(roomPaint.fragmentShader.includes("lifted( diffuseColor.rgb ) * uDaylight"), "a yard by day has its dark paints lifted too");
-ok(!roomShader(today).fragmentShader.includes("vec3 lifted = paint"), "today's rooms stay");
+ok(!roomShader(today).fragmentShader.includes("lifted("), "today's rooms stay");
 const venues = [
   { id: "v12", kind: "bar", name: "Bar", area: 0 },
   { id: "v2", kind: "hotel", name: "Hotel", area: 0 },

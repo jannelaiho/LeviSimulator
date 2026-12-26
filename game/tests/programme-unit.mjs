@@ -12,6 +12,7 @@ const out = await build({
       `export { newState } from "./src/sim/state.ts";`,
       `export { EventJoin } from "./src/events/join.ts";`,
       `export { EventSystem } from "./src/events/index.ts";`,
+      `export { DerbyScene } from "./src/events/derbyScene.ts";`,
       `export { derbyFromWire, derbyOf, JK, joinFromWire, joinToWire } from "./src/bus/wire.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -260,7 +261,7 @@ const DAY3 = 2 * 1440;
   });
   const room = { me: 0, friends: [], friendCount: 0 };
   const meet = (list) => {
-    g.EventSystem.prototype.meetFriendSleds.call({ o: { net: { selfId: 4, remotes: { list } } }, rules: { sledRoom: room } });
+    g.DerbyScene.prototype.meetFriends.call({ net: { selfId: 4, remotes: { list } }, rules: { sledRoom: room } });
     return room.friends.slice(0, room.friendCount).map((f) => f.id);
   };
   const seen = meet([

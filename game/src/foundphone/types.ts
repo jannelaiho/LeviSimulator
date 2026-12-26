@@ -5,7 +5,8 @@ export interface Held {
   /** where the owner waits */
   x: number;
   z: number;
-  plan: Plan;
+  /** missing until the player has chosen */
+  plan?: Plan;
   /** messages read so far */
   read: number;
   /** real seconds until the next message */

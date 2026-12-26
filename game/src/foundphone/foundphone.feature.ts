@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { person } from "../airporterrands/tourist";
 import { audio } from "../audio";
+import { sceneTaken } from "../cutscene/holdSkip";
 import { type AppContext, defineFeature } from "../features/context";
 import { cueBend, cueHand } from "../hands/cue";
 import { type HandFrame, handPose } from "../hands/pose";
@@ -18,7 +19,7 @@ import { subtitles } from "../ui/subtitles";
 import { LyingPhone } from "./model";
 import { OWNERS } from "./owners";
 import { type At, drawnGround, inVillage, lyingPlace, venueAt, waitingPlace } from "./places";
-import { BACK_HEAT, decide, find, giveBack, LOCKED_HEAT, ownerOf, pass, phoneOf, SOLD_HEAT, sell } from "./rules";
+import { BACK_HEAT, decide, find, giveBack, LOCKED_HEAT, ownerOf, pass, phoneOf, rest, SOLD_HEAT, sell } from "./rules";
 import type { Held, Plan } from "./types";
 import "./sounds";
 
@@ -34,15 +35,17 @@ const IN_HAND = "card";
 const HOURS = [8, 23] as const;
 const LOOK_S = 1;
 const TRY_AGAIN_S = 10;
-const LEFT_BEHIND_S = 240;
 const LEFT_BEHIND_M = 80;
 const PICK_M = 1.9;
 const HAND_M = 2.8;
 const RING_EVERY_S = 4.5;
 const RING_LASTS_S = 1.6;
+const RINGS = 40;
 const ANSWER_S = 1.2;
 const CALL_S = 5;
 const NOTE_S = 7;
+/** The money comes with a later command, so a save right away would keep neither the phone nor the euros. */
+const SAVE_S = 1;
 const SPARK_M = 9;
 const APPEARS_M = 110;
 const LEAVES_M = 60;
@@ -61,6 +64,8 @@ class FoundPhone {
   private waits: At | null = null;
   private lookIn = 0;
   private ringT = 0;
+  private ringsLeft = 0;
+  private saveIn = 0;
   private answerIn = 0;
   private note = "";
   private noteLeft = 0;
@@ -139,16 +144,16 @@ class FoundPhone {
 
   private inReach(s: SimState): boolean {
     const p = s.player;
-    return !!this.place && onFoot(s) && Math.hypot(this.place.x - p.x, this.place.z - p.z) < PICK_M;
+    return !!this.place && this.ringsLeft > 0 && onFoot(s) && Math.hypot(this.place.x - p.x, this.place.z - p.z) < PICK_M;
   }
 
   private atOwner(s: SimState): boolean {
     const h = this.held(s);
-    return !!h && this.owner.at.visible && this.answerIn <= 0 && onFoot(s) && Math.hypot(h.x - s.player.x, h.z - s.player.z) < HAND_M;
+    return !!h && this.owner.at.visible && !!h.plan && onFoot(s) && Math.hypot(h.x - s.player.x, h.z - s.player.z) < HAND_M;
   }
 
   private atBuyer(s: SimState): boolean {
-    const b = this.held(s) && this.answerIn <= 0 && onFoot(s) ? this.ctx.get("crime").buyer : null;
+    const b = this.held(s)?.plan && onFoot(s) ? this.ctx.get("crime").buyer : null;
     return !!b && Math.hypot(b.x - s.player.x, b.z - s.player.z) < HAND_M;
   }
 
@@ -162,6 +167,7 @@ class FoundPhone {
     this.place = at;
     this.waits = waits;
     this.ringT = 0;
+    this.ringsLeft = RINGS;
     const { group } = this.phone;
     group.position.set(at.x, drawnGround(world, at), at.z);
     group.rotation.y = Math.atan2(p.x - at.x, p.z - at.z);
@@ -172,6 +178,11 @@ class FoundPhone {
   private clear(): void {
     this.place = this.waits = null;
     this.phone.group.visible = false;
+  }
+
+  /** Whether nothing covers the prompt line or waits for another answer. */
+  private free(s: SimState): boolean {
+    return !s.blackout && !this.ctx.ui.choice.isOpen && !this.ctx.get("phone").isOpen && !sceneTaken();
   }
 
   private answer(s: SimState): boolean {
@@ -204,10 +215,14 @@ class FoundPhone {
       choices,
       keep: () => this.held(this.ctx.state()) === h,
       onPick: (c) => {
-        this.ctx.ui.choice.close();
         decide(this.ctx.state(), c.id);
         if (c.id === "sell") this.tell("The man in the tracksuit buys things without asking.");
         if (c.id === "keep") this.tell("Finders keepers. It is not locked.");
+      },
+      onLeave: () => {
+        if (this.held(this.ctx.state()) !== h || h.plan) return;
+        h.plan = "keep";
+        this.tell("It stays in your pocket for now. Hold I to give it back or sell it.");
       },
     });
   }
@@ -233,7 +248,7 @@ class FoundPhone {
     audio.play("cash", null, { gain: 0.6 });
     this.ctx.push({ type: "crime", cmd: { a: "gain", amount: back.eur, text: `€${back.eur} from ${back.owner.name}.`, kind: "good" } });
     this.ctx.push({ type: "crime", cmd: { a: "heat", amount: BACK_HEAT, reason: "" } });
-    this.ctx.get("profiles").save(s);
+    this.saveIn = SAVE_S;
     return true;
   }
 
@@ -256,20 +271,20 @@ class FoundPhone {
         text: `€${sold.eur} for ${sold.owner.name}'s phone.`,
       },
     });
-    this.ctx.get("profiles").save(s);
+    this.saveIn = SAVE_S;
     return true;
   }
 
   private messages(s: SimState, dt: number): void {
     const h = this.held(s);
-    if (!h || this.answerIn > 0) return;
+    if (!h || !this.free(s)) return;
     const news = pass(s, dt);
     if (!news) return;
     if (news === "locked") {
       audio.play("foundAlarm", null, { gain: 0.7 });
       this.tell(`${ownerOf(h).name} locks the phone from afar. It screams until you throw it away.`);
       this.ctx.push({ type: "crime", cmd: { a: "heat", amount: LOCKED_HEAT, reason: "keeping a stranger's phone" } });
-      this.ctx.get("profiles").save(s);
+      this.saveIn = SAVE_S;
       return;
     }
     audio.play("foundBuzz", null, { gain: 0.6 });
@@ -279,7 +294,7 @@ class FoundPhone {
 
   private setMark(s: SimState): void {
     const h = this.held(s);
-    const plan = h && this.answerIn <= 0 ? h.plan : null;
+    const plan = h?.plan ?? null;
     if (plan === this.marked) return;
     this.marked = plan;
     const buyer = plan === "sell" ? this.ctx.get("crime").buyer : null;
@@ -293,7 +308,7 @@ class FoundPhone {
   }
 
   private dress = (l: Look): void => {
-    const o = OWNERS[this.cast];
+    const o = OWNERS[this.cast] ?? OWNERS[0];
     l.jacket = new THREE.Color(o.jacket);
     l.hat = new THREE.Color(o.hat);
     l.hatType = o.hatType;
@@ -304,12 +319,17 @@ class FoundPhone {
     if (this.taking) handPose(pose, this.taking, this.frame);
   };
 
+  private look(): void {
+    const { camera } = this.ctx;
+    this.sight.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  }
+
   private showOwner(s: SimState, dt: number, fresh: boolean): void {
     const { at } = this.owner;
     const h = this.held(s);
-    const { camera, world } = this.ctx;
+    const { world } = this.ctx;
     if (!h && !at.visible) return;
-    this.sight.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.look();
     if (this.taking && (this.taking.t += dt) >= this.taking.dur) {
       this.taking = null;
       this.owner.act(undefined);
@@ -346,9 +366,15 @@ class FoundPhone {
     if (!place) return;
     const p = s.player;
     const d = Math.hypot(place.x - p.x, place.z - p.z);
-    if (d > LEFT_BEHIND_M) {
+    const quiet = this.ringsLeft <= 0;
+    if (quiet) this.look();
+    if (d > LEFT_BEHIND_M || (quiet && unseen(this.sight, place.x, phone.group.position.y, place.z, SPARK_M))) {
       this.clear();
-      phoneOf(s).wait = LEFT_BEHIND_S;
+      rest(s, Math.random());
+      return;
+    }
+    if (quiet) {
+      phone.light(0, 0, 0, 0);
       return;
     }
     if (this.ringT <= 0) {
@@ -356,6 +382,7 @@ class FoundPhone {
       audio.playOutdoors("foundRing", place.x, phone.group.position.y + 0.3, place.z, { gain: 0.9, ref: 7 });
     }
     this.ringT -= dt;
+    if (this.ringT <= 0) this.ringsLeft--;
     const since = RING_EVERY_S - this.ringT;
     const ring = since < RING_LASTS_S ? 0.75 + 0.25 * Math.sin(since * 22) : 0;
     const night = Math.min(1, Math.max(0, (Math.abs(hourOfDay(s) - 12) - NIGHT_FROM) / NIGHT_FROM));
@@ -376,22 +403,30 @@ class FoundPhone {
     if (f.wait <= 0 && !this.start(s)) f.wait = TRY_AGAIN_S;
   }
 
+  private ask(s: SimState, dt: number): void {
+    const h = this.held(s);
+    if (!h || h.plan) return;
+    if (!onFoot(s) || !this.free(s)) {
+      this.answerIn = ANSWER_S;
+      return;
+    }
+    this.answerIn -= dt;
+    if (this.answerIn > 0) return;
+    subtitles.offer(`"${ownerOf(h).call}"`, ownerOf(h).name, 2, CALL_S);
+    this.choose();
+  }
+
   private update(dt: number, s: SimState): void {
     const fresh = s !== this.state;
     if (fresh) {
       this.state = s;
       this.clear();
-      this.answerIn = this.noteLeft = 0;
+      this.answerIn = ANSWER_S;
+      this.noteLeft = this.saveIn = 0;
     }
-    if (this.noteLeft > 0) this.noteLeft -= dt;
-    if (this.answerIn > 0) {
-      this.answerIn -= dt;
-      const h = this.held(s);
-      if (this.answerIn <= 0 && h) {
-        subtitles.offer(`"${ownerOf(h).call}"`, ownerOf(h).name, 2, CALL_S);
-        this.choose();
-      }
-    }
+    if (this.noteLeft > 0 && this.free(s)) this.noteLeft -= dt;
+    if (this.saveIn > 0 && (this.saveIn -= dt) <= 0) this.ctx.get("profiles").save(s);
+    this.ask(s, dt);
     this.lookForPlace(s, dt);
     this.ring(s, dt);
     this.messages(s, dt);
@@ -401,7 +436,7 @@ class FoundPhone {
 }
 
 export default defineFeature("foundphone", {
-  after: ["crime", "wheels", "events", "profiles", "hands"],
+  after: ["crime", "phone", "wheels", "events", "profiles", "hands"],
   mount(ctx) {
     const f = new FoundPhone(ctx);
     ctx.debug(ID, f);

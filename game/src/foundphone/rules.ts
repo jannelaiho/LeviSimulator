@@ -27,11 +27,16 @@ export const nextOwner = (s: SimState): number => phoneOf(s).found % OWNERS.leng
 
 export function find(s: SimState, at: { x: number; z: number }, r: number): Held {
   const f = phoneOf(s);
-  const held: Held = { owner: nextOwner(s), x: at.x, z: at.z, plan: "keep", read: 0, next: FIRST_MESSAGE_S };
+  const held: Held = { owner: nextOwner(s), x: at.x, z: at.z, read: 0, next: FIRST_MESSAGE_S };
   f.held = held;
   f.found++;
-  f.wait = WAIT_S + r * WAIT_SPREAD_S;
+  rest(s, r);
   return held;
+}
+
+/** No other phone rings for a good while, also after one that nobody answered. */
+export function rest(s: SimState, r: number): void {
+  phoneOf(s).wait = WAIT_S + r * WAIT_SPREAD_S;
 }
 
 export function decide(s: SimState, plan: Plan): void {
@@ -40,11 +45,11 @@ export function decide(s: SimState, plan: Plan): void {
 
 export type News = { text: string; eur: number } | "locked";
 
-/** The owner's messages wait while the player is on the way to give the phone back. */
+/** The owner's messages wait until the player has chosen, and on the way to give the phone back. */
 export function pass(s: SimState, dt: number): News | null {
   const f = s.foundPhone;
   const h = f?.held;
-  if (!f || !h || h.plan === "back") return null;
+  if (!f || !h?.plan || h.plan === "back") return null;
   h.next -= dt;
   if (h.next > 0) return null;
   const { messages } = ownerOf(h);

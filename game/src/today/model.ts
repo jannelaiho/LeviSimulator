@@ -166,6 +166,6 @@ export function renderToday(m: TodayModel, a: Acts): string {
       : "";
   return (
     `<header><h2>Today</h2><span>${m.haveGoals ? `new three in ${esc(m.left)}${m.streak ? ` · ${esc(m.streak)}` : ""}` : ""}</span></header>` +
-    `<div class="td-all">${beaten}<ul class="td-goals">${goals}</ul>${evening}${work}${run}${hap}${q}</div><footer>${closeButton()}</footer>`
+    `<div class="td-all">${beaten}${work}<ul class="td-goals">${goals}</ul>${evening}${run}${hap}${q}</div><footer>${closeButton()}</footer>`
   );
 }

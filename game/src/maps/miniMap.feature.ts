@@ -1,6 +1,7 @@
 import { defineFeature } from "../features/context";
 import { addSettingToggle } from "../ui/audioSettings";
 import { TOUCH } from "../ui/device";
+import { withKeyLayout, zoomKey } from "../ui/keyLayout";
 import { MiniMap } from "./miniMap";
 
 declare module "../features/context" {
@@ -14,12 +15,13 @@ export default defineFeature("miniMap", {
   mount(ctx) {
     const interiors = ctx.get("interiors");
     const mini = new MiniMap(ctx.hud.root, ctx.world, ctx.get("net"), (id) => interiors.interiorWorld(id)?.door ?? null);
-    addSettingToggle(
+    const label = addSettingToggle(
       "picture",
-      TOUCH ? "Minimap" : "Minimap (− / = zoom)",
+      "Minimap",
       () => mini.visible,
       (on) => mini.setOn(on),
     );
+    if (label && !TOUCH) withKeyLayout(() => (label.data = `Minimap (${zoomKey("−")} / ${zoomKey("+")} zoom)`));
     ctx.onFrame("late", (f) => mini.update(f.dt, f.state, f.playing && !f.paused && !ctx.maybe("airport")?.away(f.state)));
     return mini;
   },

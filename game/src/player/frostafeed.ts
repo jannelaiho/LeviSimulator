@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import { apiAddress } from "../net/serverAddress";
 import { drawFiltered } from "../canvasFilter";
 import { dateOf } from "../daily/clock";
@@ -461,7 +462,7 @@ export class FrostaFeed {
     const gen = ++this.gen;
     const tabs = document.createElement("span");
     tabs.className = "fg-tabs";
-    tabs.innerHTML = `<button data-t="cam" title="Camera (C)">Camera</button><button class="on" title="Feed (G)">Feed</button>`;
+    tabs.innerHTML = `<button data-t="cam" title="${keyText("Camera (C)")}">Camera</button><button class="on" title="${keyText("Feed (G)")}">Feed</button>`;
     tabs.querySelector<HTMLButtonElement>("[data-t=cam]")!.onclick = camera;
     head.append(tabs);
     body.style.gap = "0";

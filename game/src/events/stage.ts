@@ -7,6 +7,7 @@ import type { Role } from "../npc/talk";
 import type { World } from "../types";
 import { smooth01 } from "../math.ts";
 import { MARKET_SOLIDS } from "../season/marketSolids";
+import { keyText } from "../ui/keyLayout";
 import { onTouch } from "../ui/touchTexts";
 import { touchesSolid } from "../world/standingRoom";
 import { solidsOf } from "../world/thinSolids";
@@ -81,7 +82,7 @@ export class Stage {
     if (this.hooted.size > 300) this.hooted.clear();
     let h = 0;
     for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
-    this.say(onTouch(lines[Math.abs(h + k) % lines.length]), x, y, z);
+    this.say(keyText(onTouch(lines[Math.abs(h + k) % lines.length])), x, y, z);
   }
 
   readonly solid = (x: number, z: number, r: number): boolean => touchesSolid(this.world, x, z, r);

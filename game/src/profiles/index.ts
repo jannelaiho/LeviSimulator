@@ -1,3 +1,4 @@
+import { keyText, withKeyLayout } from "../ui/keyLayout";
 import { phoneRoute } from "../ui/hints";
 import { usingKeys } from "../ui/panelKeys";
 import { day, deserialize, type SimState } from "../sim";
@@ -104,7 +105,7 @@ export class Profiles {
     this.shareWithTabs();
     this.online = o.titleSlot.querySelector<HTMLElement>(".net-title");
     this.wireTitleKeys();
-    this.render();
+    withKeyLayout(() => this.noted());
     o.net.onOwnNick = (name) => this.ownNick(name);
     if (location.search.includes("debug")) Object.assign(window, { __leviProfiles: this });
   }
@@ -406,8 +407,8 @@ export class Profiles {
       ? `<div class="pf-note">Your earlier trip is now the character “${escapeHtml(list[0]?.name ?? "")}”. Nothing was lost.</div>`
       : split.map((c) => this.splitNote(c)).join("");
     this.box.classList.toggle("pf-empty", !list.length);
-    const intro = this.o.watchIntro ? `<button class="pf-link pf-intro" data-k="intro">Watch the intro <kbd>I</kbd></button>` : "";
-    const extra = this.links.map((l, i) => `<button class="pf-link pf-x" data-x="${i}">${escapeHtml(l.label)} <kbd>${l.key}</kbd></button>`).join("");
+    const intro = this.o.watchIntro ? `<button class="pf-link pf-intro" data-k="intro">Watch the intro <kbd>${keyText("I")}</kbd></button>` : "";
+    const extra = this.links.map((l, i) => `<button class="pf-link pf-x" data-x="${i}">${escapeHtml(l.label)} <kbd>${keyText(l.key)}</kbd></button>`).join("");
     const side = `${this.hotelHtml()}${intro}${extra}`;
     const row = list.length ? `<div class="pf-row">${cards}${add}${side ? `<div class="pf-side">${side}</div>` : ""}</div>` : first;
     this.box.innerHTML = `${row}<div class="pf-acts">${acts}<span class="pf-online"></span>${list.length ? "" : intro + extra}</div>${migrated}`;
@@ -615,7 +616,7 @@ export class Profiles {
     const why = h.block(save);
     return why
       ? `<button class="pf-link pf-hotel" data-k="hotel" disabled>Start at ${escapeHtml(h.name)} <small>${escapeHtml(why)}</small></button>`
-      : `<button class="pf-link pf-hotel" data-k="hotel">Start at ${escapeHtml(h.name)} <kbd>K</kbd></button>`;
+      : `<button class="pf-link pf-hotel" data-k="hotel">Start at ${escapeHtml(h.name)} <kbd>${keyText("K")}</kbd></button>`;
   }
 
   private startAtHotel(): boolean {

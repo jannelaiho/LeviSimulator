@@ -41,6 +41,8 @@ const SLID_M = 0.3;
 const BACK_ON_ROPE_M = 0.1;
 /** a message that comes late is as good as a leap between the last two, so a pace is taken over this long */
 const PACE_OVER_MS = 400;
+/** messages held back can come in batches, each an old place with a new time: this many earlier ones have to show the hurry, and none may deny it */
+const PACE_AGREED = 3;
 
 type Message = { t: number; x: number; z: number; speed: number };
 type RideMessage = Message & { flags: number; mode: string };
@@ -63,19 +65,26 @@ function paceOf(samples: readonly Message[]): number {
   return b.speed ? (Math.hypot(b.x - a.x, b.z - a.z) / Math.max(1, b.t - a.t)) * 1000 : 0;
 }
 
-/** Whether a friend's ride goes faster than their lift does by itself. Who only follows another's hurry does not say so. */
-export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind): boolean {
+/**
+ * Whether a friend's ride goes faster than their lift does by itself. Who only follows another's hurry does not say so.
+ * `before`: the last answer on this ride, which stands while too few messages are left to judge by.
+ */
+export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind, before = false): boolean {
   const last = samples[samples.length - 1];
   if (!last) return false;
   if (last.flags & F.hurriesLift) return true;
   if (!last.speed) return false;
-  let i = samples.length - 2;
-  // after a gap the last place stands there twice, the second time just before the next one: only the first is true
-  while (i > 0 && (last.t - samples[i].t < PACE_OVER_MS || (samples[i].x === samples[i - 1].x && samples[i].z === samples[i - 1].z))) i--;
-  const from = samples[i];
-  if (!from || from.mode !== "lift" || last.t - from.t < PACE_OVER_MS) return false;
-  const mps = (Math.hypot(last.x - from.x, last.z - from.z) / (last.t - from.t)) * 1000;
-  return mps > 2 * liftSpeed(kind === "tow" ? "t-bar" : "chair_lift");
+  const most = 2 * liftSpeed(kind === "tow" ? "t-bar" : "chair_lift");
+  let agree = 0;
+  for (let i = samples.length - 2; i > 0 && samples[i].mode === "lift"; i--) {
+    const from = samples[i];
+    const ms = last.t - from.t;
+    // after a gap the last place stands there twice, the second time just before the next one: only the first is true
+    if (ms < PACE_OVER_MS || (from.x === samples[i - 1].x && from.z === samples[i - 1].z)) continue;
+    if ((Math.hypot(last.x - from.x, last.z - from.z) / ms) * 1000 <= most) return false;
+    agree++;
+  }
+  return before || agree >= PACE_AGREED;
 }
 
 /** How far a friend on a lift has ridden on in `delayMs`, at the pace their last two messages show. */

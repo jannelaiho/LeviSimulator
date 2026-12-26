@@ -850,6 +850,8 @@ export class RemotePlayer {
   /** from their own place on the lift to where they were drawn on it, let go of gently once they are off */
   private readonly offLift = new THREE.Vector3();
 
+  private hurriesLift = false;
+
   private shareLift(fr: UpdFrame, lift: SharedLift): void {
     const { s, world } = fr;
     fr.chairSide = 0;
@@ -857,6 +859,7 @@ export class RemotePlayer {
     const moved = Math.hypot(s.x - this.liftedAt.x, s.z - this.liftedAt.z);
     this.liftedAt.set(s.x, 0, s.z);
     if (s.mode !== "lift") {
+      this.hurriesLift = false;
       if (moved > OFF_LIFT_JUMP_M || !onOwnFeet(s.mode)) off.set(0, 0, 0);
       if (off.lengthSq() < 1e-4) return;
       off.multiplyScalar(Math.exp(-OFF_LIFT_EASE * fr.dt));
@@ -871,7 +874,8 @@ export class RemotePlayer {
     const kind = s.flags & F.seated ? (s.flags & F.gondola ? "cabin" : "chair") : "tow";
     Object.assign(ON_THE_LIFT, s);
     ON_THE_LIFT.y = fr.y;
-    const at = lift.place(this.id, kind, ON_THE_LIFT, fr.dt, world.heightAt, riddenSince(this.samples, this.delay), hurriesOnLift(this.samples, kind));
+    this.hurriesLift = hurriesOnLift(this.samples, kind, this.hurriesLift);
+    const at = lift.place(this.id, kind, ON_THE_LIFT, fr.dt, world.heightAt, riddenSince(this.samples, this.delay), this.hurriesLift);
     off.set(at.x - s.x, at.y - fr.y, at.z - s.z);
     ON_THE_LIFT.x = at.x;
     ON_THE_LIFT.z = at.z;

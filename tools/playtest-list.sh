@@ -30,6 +30,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# GitHub takes anything after a space as a search word and answers with a short list instead of an error.
+if [ -n "$since" ] && [[ ! $since =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}Z)?$ ]]; then
+  echo "playtest-list: --since takes a date (2026-12-23) or a UTC time (2026-12-23T14:30:00Z), not: $since" >&2
+  exit 2
+fi
+
 if [ -z "$json" ]; then
   repo=${repo:-${GITHUB_REPOSITORY:-$(git -C "$(dirname -- "$0")" remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#(\.git)?/?$##')}}
   if [ -z "$since" ]; then

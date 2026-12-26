@@ -13,7 +13,9 @@ export function holdDraws() {
     });
   const photoDue = () => {
     const phone = window.__levi?.phone;
-    return !!phone && (phone.wantShot || typeof phone.sceneCap === "string");
+    // builds before the camera got a file of its own, as in run-e2e.sh --versions, keep both on the phone
+    const camera = phone?.camera ?? phone;
+    return !!camera && (camera.wantShot || typeof camera.sceneCap === "string");
   };
   window.__e2eDraw = 0;
   let drawn = null;

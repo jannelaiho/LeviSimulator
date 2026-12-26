@@ -132,7 +132,7 @@ For skis, put `--do "L.setup.ski()" --do wait:2000` first. The driver's view in 
 ## A change to looks: `look-pairs.mjs`, always
 
 Before the review of any change to how the world, its people or its things are drawn, take the fixed set of pictures.
-It builds this tree and the commit it left `main` at (it prints which), takes the same thirteen seeded pictures of both in Painted and Comic
+It builds this tree and the commit it left `main` at (it prints which), takes the same fourteen seeded pictures of both in Painted and Comic
 strip, and saves `sheet-painted-of-<mark>.jpg` and `sheet-kunta-of-<mark>.jpg` (no mark with `--only` or after a fault; it tells `tools/open-pr.sh` which change they show, so keep the names and the link texts `tools/pr-assets.sh` prints): before, after, and the changed pixels in magenta (amber: changed a little).
 
 ```sh
@@ -144,7 +144,7 @@ node tests/e2e/look-pairs.mjs /tmp/pairs --before <commit> --after <commit>  # a
 - The rows, not in the order of the sheet: `people` (seven outfits from close by, someone with skis on the shoulder, someone with a snowboard and a backpack), `street` (a car at speed with wheel snow, exhaust and wreck smoke frozen behind it, a sign, houses), `yard` (a village yard
   from above), `chairs` (a chairlift with hoods),
   `piste` (a floodlit slope at dusk: a jump, a snow cannon and its heap), `track` (snow, forest, the start of a ski track), `night` (the same people, lamp light, an owner who chases a thief),
-  `sky` (the square under northern lights), `room` (a bar with guests), `low` (the street again, on low graphics), `phone-cars` (parked cars) and
+  `sky` (the square under northern lights), `room` (a bar with guests), `window` (the same bar's window and glass front door at noon), `low` (the street again, on low graphics), `phone-cars` (parked cars) and
   `phone-yard` (the yard, pools of lamp light), both at night as a phone draws them, and `animals`
   (moose, reindeer, sled dog and fox, from the model gallery, not the game). Each stands for a fault that went live unseen.
 - A change to a file in an `interiors` folder or to a style's rooms adds four rooms from close by: `concert`, `club`, `kitchen` and

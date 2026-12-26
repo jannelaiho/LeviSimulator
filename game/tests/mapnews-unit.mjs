@@ -39,7 +39,7 @@ notifier.badges = () => {};
 const events = Object.assign(Object.create(EventSystem.prototype), {
   o: { world: { heightAt: () => 0 } },
   P: {},
-  camPos: { x: 9000, y: 0, z: 9000 },
+  stage: { camPos: { x: 9000, y: 0, z: 9000 } },
   rules: { inHeat: () => false },
   alerted: new Set(),
   encounters: [],

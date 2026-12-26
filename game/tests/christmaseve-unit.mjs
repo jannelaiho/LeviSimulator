@@ -265,15 +265,13 @@ const leavesAt = (scene, plan) => {
   const held = { h: scene, t: 809.9, x: 0, z: 0, hold: 0, leave: 0, gone: new Set() };
   const camera = new M.PerspectiveCamera();
   const events = Object.assign(Object.create(M.EventSystem.prototype), {
-    camPos: new M.Vector3(0, 2, 8),
+    stage: { camPos: new M.Vector3(0, 2, 8), actors: {}, props: { setGate() {} } },
     drawn: new Map(),
     drawnPrev: new Map(),
     linger: new Map([[scene.id, held]]),
     rules: { around: () => plan },
-    actors: {},
-    props: { setGate() {} },
     scene: () => true,
-    santaLeave() {},
+    scenes: { santaLeave() {} },
   });
   const state = { interior: null, player: { x: 0, z: 8 } };
   for (let now = 810; now < 1000; now += 0.5) {

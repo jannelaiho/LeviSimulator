@@ -1095,7 +1095,8 @@ export async function boardTogether(players, id, { apart = 0, from = 40, within 
     await Promise.all(players.slice(1).map((page, i) => setLiftS(page, first.s + behind[0] - behind[i + 1])));
   }
   const riders = await Promise.all(players.map(ridingAt));
-  const off = riders.some((r, i) => r.lift !== id || Math.abs(riders[0].s - r.s - (behind[i] - behind[0])) > within);
+  // the hold hides a lift that stands in one game only
+  const off = riders.some((r, i) => r.lift !== id || r.stalled !== riders[0].stalled || Math.abs(riders[0].s - r.s - (behind[i] - behind[0])) > within);
   if (off) throw new Error(`boardTogether: asked for ${behind.join(", ")} m behind the foremost on ${id}, got ${whereabouts(riders)}`);
   return riders.map((r) => Math.round(r.s * 10) / 10);
 }

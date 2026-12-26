@@ -105,6 +105,7 @@ const model = {
   },
   run: null,
   evening: null,
+  work: null,
   quest: { id: "m", name: "Jonna", x: 0, z: 0, ready: true },
 };
 const html = renderToday(model, acts);
@@ -133,6 +134,14 @@ check(
   "the evening goal takes the place of a new quest, not of one to report",
 );
 check(!html.includes("Tonight"), "no evening goal, no section");
+const work = { id: "delivery", name: "Delivery runs", icon: "x", title: "Deliver for <Pitsa>", line: "€15 a run.", x: 9, z: 0 };
+const paid = renderToday({ ...model, work }, acts);
+check(paid.includes("Paid work") && paid.includes("Deliver for &lt;Pitsa&gt;") && paid.includes("€15 a run."), "paid work says what it is and what it pays");
+check(/data-a="map" data-id="delivery"/.test(paid) && /data-a="taxi" data-id="delivery"/.test(paid), "and can be found");
+check(
+  !renderToday({ ...model, work, evening }, acts).includes("Paid work") && !html.includes("Paid work"),
+  "the evening goal goes before it; no work, no section",
+);
 const beaten = {
   id: "ghost:p1",
   nick: "Ma<tti",
@@ -161,7 +170,7 @@ check(!html.includes("beat you"), "nothing beaten, no section");
     const m = mountFeature(M.feature, state, {
       own: { debugOn: false, ui: { overlayOpen: () => false } },
       handles: {
-        guide: { isMarked: () => false, tonight: () => null },
+        guide: { isMarked: () => false, tonight: () => null, workToday: () => null },
         quests: { sections: [], nearestGiver: () => null },
         events: { rules: { around: () => [], plan: () => [] } },
         beaten: { list: () => [{ key: "k" }], line: () => ({ nick: "", title: "", value: "", mine: "" }), told: () => told++, onPhone: () => false },

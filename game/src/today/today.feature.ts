@@ -40,6 +40,21 @@ const CSS = `
 .today small{color:var(--muted);font-size:var(--t-note)}
 .today .td-acts{display:flex;flex-wrap:wrap;gap:6px;margin:5px 8px 0 0}
 .today footer{display:flex;justify-content:flex-end;margin-top:8px}
+@media (max-height:520px) and (min-width:700px){
+.today{width:min(520px,calc(100vw - 24px))}
+.today .td-all{columns:2;column-gap:10px}
+.today :is(section,li){break-inside:avoid}
+.today li{padding:2px 0}
+.today h3{margin-top:7px}
+.today .td-acts{margin-right:0}
+.today .td-acts button{padding:0 8px}
+html.touch .today header{padding-right:36px}
+}
+@media (max-height:520px) and (max-width:699px){
+.today .td-all{display:flex;flex-direction:column}
+.today .td-work{order:-1}
+.today .td-beaten{order:-2}
+}
 `;
 
 export default defineFeature("today", {
@@ -100,6 +115,7 @@ export default defineFeature("today", {
         quest: q,
         run: ctx.maybe("dayrun")?.today() ?? null,
         evening: st?.all ? guide.tonight() : null,
+        work: guide.workToday(),
         beaten: beaten(),
       };
     }
@@ -179,6 +195,7 @@ export default defineFeature("today", {
         });
       if (m.quest) spots.set(m.quest.id, { s: m.quest, name: m.quest.name, icon: "!" });
       if (m.evening) spots.set(m.evening.id, { s: m.evening, name: m.evening.name, icon: m.evening.icon });
+      if (m.work) spots.set(m.work.id, { s: m.work, name: m.work.name, icon: m.work.icon });
       if (m.beaten?.spot) spots.set(m.beaten.id, { s: m.beaten.spot, name: m.beaten.title, icon: "🏁" });
       if (m.beaten) ctx.maybe("beaten")?.told();
       const rival = ctx.maybe("beaten")?.list()[0];

@@ -17,6 +17,8 @@ import { FORT_SLOTS } from "../snowman/fortKeep";
 import { workedBar } from "../sim/crime";
 import { atNight } from "./tipRules";
 import { crawlAim, CRAWL_MOST, type EveningAim, nextPlace } from "./evening";
+import { clearedDriveway, deliveryWork, drivewayWork, lessonWork, pressWork, shiftWork, snowyDriveways, type WorkAim } from "./work";
+import type { WxLive } from "../weather/state";
 import { cardFull, nextStamp, PLACES, stampCount } from "../coffeecard/rules";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
@@ -67,6 +69,7 @@ export interface GuideCtx {
   coldPost: () => Pos | null;
   newsStand: () => Pos | null;
   coldNight: () => boolean;
+  weather: () => WxLive["kind"];
   downhillM: () => number;
   crawlBest: () => number;
   online: boolean;
@@ -106,6 +109,8 @@ export interface GuideEntry {
   tip?: (c: GuideCtx, dist: string) => string | null;
   /** what the Today card asks for tonight, or null when it cannot be done before the night is over */
   evening?: (c: GuideCtx) => EveningAim | null;
+  /** what the Today card offers as paid work, or null when it cannot be done now */
+  work?: (c: GuideCtx) => WorkAim | null;
   /** a goal that takes its turn among the evenings only once the player has begun it */
   begun?: (c: GuideCtx) => boolean;
 }
@@ -114,17 +119,18 @@ const venue = (w: World, re: RegExp, kind?: string): Pos | null => {
   const v = w.features.venues.find((q) => (!kind || q.kind === kind) && re.test(q.name));
   return v ? { x: v.door[0], z: v.door[1] } : null;
 };
-const kindNear = (c: GuideCtx, kind: string): Pos | null => {
+const venueNear = (c: GuideCtx, kind: string): World["features"]["venues"][number] | null => {
   const [sx, sz] = c.world.stats.square;
-  let best: Pos | null = null,
+  let best: World["features"]["venues"][number] | null = null,
     bd = Infinity;
   for (const v of c.world.features.venues) {
     if (v.kind !== kind || /^(bar|club|restaurant|cafe|hotel|shop|sauna|rental)$/i.test(v.name)) continue;
     const d = Math.hypot(v.door[0] - sx, v.door[1] - sz);
-    if (d < bd) (bd = d), (best = { x: v.door[0], z: v.door[1] });
+    if (d < bd) (bd = d), (best = v);
   }
   return best;
 };
+const kindNear = (c: GuideCtx, kind: string): Pos | null => pt(venueNear(c, kind)?.door);
 const pt = (p: readonly number[] | null | undefined): Pos | null => (p ? { x: p[0], z: p[1] } : null);
 const nearSquare = (c: GuideCtx, spots: readonly Pos[]): Pos | null => {
   const [sx, sz] = c.world.stats.square;
@@ -273,6 +279,7 @@ export const ENTRIES: GuideEntry[] = [
     how: "Bring skis · lead them down slowly",
     at: (c) => nearSquare(c, c.lessons()),
     open: (c) => lessonsOpen(c.hour * 60),
+    work: lessonWork,
     done: (c) => c.ach("lesson"),
     tip: (c, d) => (lessonsOpen(c.hour * 60) ? `The ski school is short of an instructor. The board is ${d}. Standards are low.` : null),
   },
@@ -473,6 +480,7 @@ export const ENTRIES: GuideEntry[] = [
     at: (c) => nearSquare(c, jobDoors(c)),
     done: (c) => c.ach("delivery"),
     tip: (_c, d) => `There is a delivery board ${d}. It pays by the run, and tips for speed.`,
+    work: deliveryWork,
   },
   {
     id: "cabin",
@@ -606,6 +614,7 @@ export const ENTRIES: GuideEntry[] = [
     at: (c) => c.newsStand(),
     done: (c) => !!c.s.press?.sales,
     tip: (_c, d) => `The paper buys pictures. Today's wish is in its case, ${d}.`,
+    work: pressWork,
   },
   {
     id: "shift",
@@ -619,6 +628,19 @@ export const ENTRIES: GuideEntry[] = [
     at: (c) => kindNear(c, "bar"),
     done: (c) => workedBar(c.s),
     tip: (_c, d) => `The bars are short of hands: €15 and the tips. The nearest is ${d}.`,
+    work: (c) => shiftWork(c, venueNear(c, "bar")?.id),
+  },
+  {
+    id: "driveways",
+    group: "village",
+    icon: "❄️",
+    name: "Clear driveways",
+    pitch: "Four orange stakes, one heap of snow, and an owner watching from the window.",
+    price: "Pays €8 to €16 each",
+    how: "Take a snow shovel from beside a door · Q: shovel the heap between the stakes",
+    at: (c) => nearSquare(c, snowyDriveways(c)),
+    done: clearedDriveway,
+    work: drivewayWork,
   },
   {
     id: "shotski",
@@ -777,7 +799,7 @@ export const ENTRIES: GuideEntry[] = [
     group: "mischief",
     icon: "🎻",
     name: "Busking + odd jobs",
-    pitch: "Play for coins, shovel snow, return bottles. Honest-ish money.",
+    pitch: "Play for coins, return bottles. Honest-ish money.",
     when: "Best in the evening",
     at: (c) => (c.crime?.busk[0] ? { x: c.crime.busk[0].x, z: c.crime.busk[0].z } : null),
     done: (c) => c.ach("busk"),

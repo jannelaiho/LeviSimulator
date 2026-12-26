@@ -57,14 +57,19 @@ export function nextPlace(c: GuideCtx): Pos | null {
 
 export type Tonight = EveningAim & Pos & Pick<GuideEntry, "id" | "name" | "icon">;
 
+/** What the player never did first, and another one first each time `turn` goes on. */
+export function inTurn(entries: readonly GuideEntry[], turn: number, c: GuideCtx): GuideEntry[] {
+  const first = turn % entries.length || 0;
+  const turned = [...entries.slice(first), ...entries.slice(0, first)];
+  const did = (e: GuideEntry): boolean => !!e.done?.(c);
+  return [...turned.filter((q) => !did(q)), ...turned.filter(did)];
+}
+
 /** One thing that can still be done tonight, or null by day: what the player never did first, and another one first each night. */
 export function pickTonight(entries: readonly GuideEntry[], c: GuideCtx, posOf: (e: GuideEntry) => Pos | null): Tonight | null {
   if (!atNight(c.hour)) return null;
   const all = entries.filter((e) => e.evening && e.begun?.(c) !== false);
-  const first = nightOf(c.s.time) % all.length || 0;
-  const turned = [...all.slice(first), ...all.slice(0, first)];
-  const did = (e: GuideEntry): boolean => !!e.done?.(c);
-  for (const e of [...turned.filter((q) => !did(q)), ...turned.filter(did)]) {
+  for (const e of inTurn(all, nightOf(c.s.time), c)) {
     const aim = e.evening?.(c);
     const p = aim && posOf(e);
     if (p) return { ...aim, x: p.x, z: p.z, id: e.id, name: e.name, icon: e.icon };

@@ -16,6 +16,9 @@ await build({
       `export { atNight, tipTurn, tipBeats, TipPace } from "./src/guide/tipRules.ts";`,
       `export { seasonFrame } from "./src/season/index.ts";`,
       `export { pickTonight, minutesLeft } from "./src/guide/evening.ts";`,
+      `export { pickWork } from "./src/guide/work.ts";`,
+      `export { WANTED_TIMES, wantedOn } from "./src/pressphoto/rules.ts";`,
+      `export { shiftKey } from "./src/sim/crime.ts";`,
       `export { onlyKeyHints } from "./src/ui/touchWords.ts";`,
       `export { touchText, namesKey } from "./src/ui/touchTexts.ts";`,
       `export { ACH_BY_ID } from "./src/achievements/catalogue.ts";`,
@@ -60,6 +63,7 @@ const ctx = (over = {}) => ({
   downhillM: () => 0,
   crawlBest: () => 0,
   coldNight: () => false,
+  weather: () => null,
   ach: (id) => (asked.add(id), false),
   pb: () => false,
   ...over,
@@ -73,7 +77,7 @@ ok(
   "every row is in a group",
 );
 
-for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery", "cabin", "hut", "crawl", "shift", "press"]) {
+for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery", "cabin", "hut", "crawl", "shift", "press", "driveways"]) {
   const e = row(id);
   ok(!!e, `${id} is in the guide`);
   if (!e) continue;
@@ -137,6 +141,69 @@ ok(
     .join() === "lesson,press,shift",
   "the three jobs nobody finds are the ones pushed",
 );
+{
+  const drives = [
+    { key: "drive:a", x: -1450, z: -1760 },
+    { key: "drive:b", x: 900, z: 900 },
+    { key: "drive:bare", x: -1460, z: -1770 },
+  ];
+  const weapons = [
+    { w: "shovel", x: -1455, z: -1750 },
+    { w: "shovel", x: 905, z: 900 },
+    { w: "chair", x: -1460, z: -1771 },
+  ];
+  const on = (day, hour, over = {}) => {
+    const s = g.newState();
+    s.time = (day - 1) * 1440 + hour * 60;
+    s.crime = { taken: {} };
+    return ctx({ s, hour, newsStand: () => ({ x: 8, z: 9 }), crime: { driveways: drives, weapons, busk: [] }, ...over });
+  };
+  const work = (c) => g.pickWork(g.ENTRIES, c, (e) => e.at(c));
+  const days = [1, 2, 3, 4, 5].map((d) => work(on(d, 12)).id);
+  ok(new Set(days).size === 5, `five days name five jobs (${days.join(", ")})`);
+  ok(
+    [1, 2, 3, 4, 5].map((d) => work(on(d, 23)).id).every((id) => id && id !== "lesson"),
+    "the closed ski school is not named at night",
+  );
+  ok(row("lesson").work(on(1, 18.5)) && !row("lesson").work(on(1, 20)), "nor when it closes before the player is there");
+  ok(!row("lesson").work(on(1, 12, { weather: () => "blizzard" })), "nor in a blizzard");
+  ok(
+    [1, 2, 3, 4, 5].every((d) => work(on(d, 12, { weather: () => "powder" })).id === "driveways"),
+    "after a storm it is the snow, whatever the day",
+  );
+  ok(row("driveways").work(on(1, 12, { weather: () => "blizzard" })) === null, "but not while the storm lasts");
+  ok(row("driveways").at(on(1, 12)).x === -1450, "at the nearest driveway that has a shovel by it");
+  const cleared = on(1, 12, { weather: () => "powder" });
+  cleared.s.crime.taken["drive:a"] = cleared.s.time + 100;
+  ok(work(cleared).x === 900 && row("driveways").done(cleared), "a cleared driveway is passed over for the next");
+  cleared.s.crime.taken["drive:b"] = cleared.s.time + 100;
+  ok(work(cleared).id !== "driveways", "and with none left it is another job");
+
+  const isDid = (id) => ["delivery"].includes(id);
+  ok(
+    [1, 2, 3, 4, 5].every((d) => work(on(d, 12, { ach: isDid })).id !== "delivery"),
+    "what the player never did comes first",
+  );
+  const boards = [1, 2, 3].map((d) => row("delivery").work(on(d, 12)));
+  ok(new Set(boards.map((b) => b.title)).size === 3 && new Set(boards.map((b) => b.at.x)).size === 3, "each board has its day, at its own door");
+
+  const press = on(2, 12);
+  ok(g.WANTED_TIMES === 3 && /triple.*€\d+/.test(row("press").work(press).line), "the paper's picture of the day pays triple");
+  press.s.press = { roll: [{ key: g.wantedOn(2), title: "", pay: 9 }], sold: {}, sales: 0 };
+  ok(row("press").work(press) === null, "and is not asked for once it is taken");
+  press.s.press = { roll: [], sold: {}, sales: 1, wishDay: 2 };
+  ok(row("press").work(press) === null, "nor once it is sold");
+
+  const shift = on(1, 12);
+  ok(!!row("shift").work(shift), "a bar needs somebody");
+  for (const v of features.venues) shift.s.crime.taken[g.shiftKey(v.id)] = shift.s.time + 10;
+  ok(row("shift").work(shift) === null, "but not right after a shift there");
+  ok(
+    g.pickWork([], on(1, 12), () => null) === null &&
+      g.pickWork(g.ENTRIES, on(1, 12, { world: { features: { venues: [] }, stats: { square } } }), () => null) === null,
+    "no work to be found, no suggestion",
+  );
+}
 {
   const at = (hour, bars = [], over = {}) => {
     const s = g.newState();

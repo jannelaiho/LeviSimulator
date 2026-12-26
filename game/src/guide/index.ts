@@ -18,6 +18,7 @@ import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../../../places/levi/content/tours/defs";
 import { activeEntries, arrivedText, atMark, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
 import { pickTonight, type Tonight } from "./evening";
+import { pickWork, type Work } from "./work";
 import { atNight, tipBeats, TipPace, type TipRank } from "./tipRules";
 import { onTouch } from "../ui/touchTexts";
 
@@ -52,6 +53,7 @@ export interface GuideOptions {
   coldPost: () => Pos | null;
   newsStand: () => Pos | null;
   coldNight: () => boolean;
+  weather: GuideCtx["weather"];
   downhillM: () => number;
   crawlBest: () => number;
   ach: (id: string) => boolean;
@@ -159,6 +161,7 @@ export class Guide {
       coldPost: o.coldPost,
       newsStand: o.newsStand,
       coldNight: o.coldNight,
+      weather: o.weather,
       downhillM: o.downhillM,
       crawlBest: o.crawlBest,
       crime: this.crime,
@@ -352,6 +355,11 @@ export class Guide {
   tonight(): Tonight | null {
     const c = this.ctx();
     return pickTonight(activeEntries(), c, (e) => this.posOf(e, c));
+  }
+
+  workToday(): Work | null {
+    const c = this.ctx();
+    return pickWork(activeEntries(), c, (e) => this.posOf(e, c));
   }
 
   setWaypoint(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos): void {

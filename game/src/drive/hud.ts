@@ -2,6 +2,8 @@ import { Readable } from "../ui/countTo";
 import { keyText, withKeyLayout } from "../ui/keyLayout";
 import type { SimState } from "../sim";
 import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
+import { reopens } from "../sim/rep";
+import { day } from "../sim/state";
 import { carTraits } from "../sim/snowCar";
 import { setHTML, setText } from "../ui/setHtml";
 import { interestStars } from "../ui/policeInterest";
@@ -107,6 +109,17 @@ export class DriveHud {
     this.ring.style.display = "block";
     this.ringArc.setAttribute("stroke-dashoffset", (163.4 * (1 - Math.max(0, Math.min(1, progress)))).toFixed(1));
     if (this.ringLabel.textContent !== label) this.ringLabel.textContent = label;
+  }
+
+  private banKey = -1;
+  private banLine = "";
+  private banText(s: SimState, until: number): string {
+    const key = until + day(s);
+    if (key !== this.banKey) {
+      this.banKey = key;
+      this.banLine = `No licence until ${reopens(s, until)}`;
+    }
+    return this.banLine;
   }
 
   private wiperPhase = 0;
@@ -320,12 +333,12 @@ export class DriveHud {
     }
 
     const stars = interestStars(s);
-    const ban = licenceBanned(s);
+    const ban = !!v && VEHICLE_SPECS[v.kind].licence && licenceBanned(s);
     if (stars > 0 || ban || d.chaser) {
       this.heat.style.display = "block";
       const parts: string[] = [];
       if (stars > 0) parts.push(`Poliisi interest ${"★".repeat(stars)}${"☆".repeat(5 - stars)}`);
-      if (ban) parts.push("No licence today");
+      if (ban) parts.push(this.banText(s, d.licenceUntil!));
       if (d.chaser) parts.push("Ski owner chasing you!");
       const t = parts.join(" · ");
       if (this.heat.textContent !== t) this.heat.textContent = t;

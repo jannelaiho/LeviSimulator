@@ -29,7 +29,17 @@ export interface PoliceOrders {
   handoff: { x: number; z: number; yaw: number } | null;
   talk?: boolean;
   bust?: { stage: "cuff" | "walk" | "talk" | "release"; t: number; tx: number | null; tz: number | null; fine: number; gun: boolean; drunk: boolean } | null;
-  stop?: { stage: "walk" | "talk" | "back"; t: number; walk: number; cx: number; cz: number; cyaw: number; impound: boolean; drunk: boolean } | null;
+  stop?: {
+    stage: "walk" | "talk" | "back";
+    t: number;
+    walk: number;
+    cx: number;
+    cz: number;
+    cyaw: number;
+    impound: boolean;
+    drunk: boolean;
+    noLicence?: boolean;
+  } | null;
   dvan?: { x: number; z: number; yaw: number; speed: number; phase: string } | null;
   stopped?: boolean;
   doorR?: number;
@@ -1506,7 +1516,14 @@ export class PoliceForce {
       if (st.stage === "talk") {
         if (st.t > 0.2) say(1, this.rng.pick(STOP_HI));
         if (st.t > 2.0)
-          say(2, st.impound ? "Ulos autosta, kiitos. Auto jää tähän. (Out, please. The car stays here.)" : "Kiitos. Hyvää matkaa! (Have a good trip!)");
+          say(
+            2,
+            st.impound
+              ? "Ulos autosta, kiitos. Auto jää tähän. (Out, please. The car stays here.)"
+              : st.noLicence
+                ? "Ei korttia? Sitten hiljaa kotiin. (No licence? Then slowly home.)"
+                : "Kiitos. Hyvää matkaa! (Have a good trip!)",
+          );
       }
     } else {
       const van = cop.van;

@@ -350,8 +350,10 @@ export class SharedLift {
       const o = this.riders[i];
       if (o.host !== o.id || o.kind !== r.kind || Math.cos(o.yaw - r.yaw) < 0.5) continue;
       const d = Math.hypot(o.ownX - r.ownX, o.ownY - r.ownY, o.ownZ - r.ownZ);
-      // nobody is held back in the chair of somebody whose line has stalled
-      const heldBack = (o.shownX - r.ownX) * Math.sin(r.yaw) + (o.shownZ - r.ownZ) * Math.cos(r.yaw);
+      // nobody is held back in the chair of somebody whose line has stalled: both distances, because every message is a little late
+      const behindOwn = (o.shownX - r.ownX) * Math.sin(r.yaw) + (o.shownZ - r.ownZ) * Math.cos(r.yaw);
+      const behindShown = (o.shownX - r.shownX) * Math.sin(r.yaw) + (o.shownZ - r.shownZ) * Math.cos(r.yaw);
+      const heldBack = Math.min(behindOwn, behindShown);
       if (heldBack > (this.hurried || r.passing ? HURRIED_PART_M : PART_M)) continue;
       if (o.id === r.host && d < (this.hurried && r.rodeAlong ? HURRIED_PART_M : PART_M)) {
         host = o;

@@ -802,31 +802,62 @@ for (const [what, state, half, front] of [
       ok(before.together === before.frames && after.frames - after.together > 2 * 60, `who really ${what} gets a chair of their own`);
     }
     const gone = rideWith(0, (t) => (t < 4 ? good(t) : Infinity), { secs: 12 });
-    /** I watch friends 2 and 3 in one chair, and nothing comes from 2 for `stall` s: by how much 3 is drawn behind their place at the most, and how often they change seats. */
-    const watch = (stall) => {
+    /**
+     * I watch friends 2 and 3 in one chair, 3 rides `gap` m ahead of 2. Messages take `late` s, spread evenly between the two, and nothing comes from `silent` for `stall` s.
+     * Returns by how much 3 is drawn behind their place at the most, how often they change seats, and whether they share a chair at the end.
+     */
+    const watch = (stall, { silent = [2], gap = 0, late = [0, 0] } = {}) => {
       const { remotes, screen } = screenOf([2, 3]);
       const { held } = remotes.map.get(3);
+      const at = (id, t) => -5 * t - (id === 3 ? gap : 0);
+      const post = { 2: [], 3: [] };
       let most = 0;
       let changes = 0;
       let was = true;
+      let seed = 1;
       for (let n = 0; n < (6 + stall + 4) * 60; n++) {
         const t = n / 60;
-        const z = -5 * t;
-        const heard = t > 6 && t < 6 + stall ? [3] : [2, 3];
-        if (n % 6 === 0) screen.hear(heard.map((id) => ({ id, mode: "lift", x: 0, y: 8, z, yaw: 0, speed: 5, flags: seated })));
+        const heard = [];
+        for (const id of [2, 3]) {
+          const line = post[id];
+          if (n % 6 === 0) {
+            seed = (seed * 16807) % 2147483647;
+            const due = t + late[0] + (late[1] - late[0]) * (seed / 2147483647);
+            line.push({ due: Math.max(line.at(-1)?.due ?? 0, due), z: at(id, t) });
+          }
+          if (silent.includes(id) && t > 6 && t < 6 + stall) continue;
+          let newest = null;
+          while (line.length && line[0].due <= t) newest = line.shift();
+          if (newest) heard.push({ id, mode: "lift", x: 0, y: 8, z: newest.z, yaw: 0, speed: 5, flags: seated });
+        }
+        if (heard.length) screen.hear(heard);
         screen.frame(1 / 60);
         if (t < 3) continue;
-        most = Math.max(most, held.z - z);
+        most = Math.max(most, held.z - at(3, t));
         const is = remotes.lift.together(2, 3);
         if (is !== was) changes++;
         was = is;
       }
       return { most, changes, is: was };
     };
-    const seen = [1, 2, 4, 8].map(watch);
+    const seen = [1, 2, 4, 8].map((stall) => watch(stall));
     ok(
-      seen.every((s) => s.most < 11 && s.is) && !seen[0].changes && seen.every((s) => s.changes <= 2),
+      seen.every((s) => s.most < 11 && s.is && s.changes <= 2) && !seen[0].changes,
       `nobody is held back for long by a friend whose line stalls (${seen.map((s) => `${s.most.toFixed(1)} m, ${s.changes} changes`).join("; ")})`,
+    );
+    const uneven = [
+      [0.06, 0.2],
+      [0.1, 0.4],
+      [0.1, 0.6],
+    ].flatMap((late) => [-5, 3, 5].map((gap) => watch(20, { silent: [], gap, late }).changes));
+    ok(
+      uneven.every((n) => n === 0),
+      `two friends in one chair keep their seats when messages come unevenly (${uneven} changes)`,
+    );
+    const mine = [1, 2, 4].flatMap((stall) => [-3, 0, 3].map((gap) => watch(stall, { silent: [2, 3], gap }).changes));
+    ok(
+      mine.every((n) => n === 0),
+      `and when my own line stalls (${mine} changes)`,
     );
     ok(gone.together < 6 * 60, `and so does one whose line stays dead (${(gone.together / 60 - 1).toFixed(1)} s later)`);
   }

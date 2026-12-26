@@ -108,7 +108,7 @@ const POND = (x) => ({
     [x - 100, 100],
   ],
 });
-const player = (room, tripTime = 5000, dayShift = 0, isOnline = true, { save = {}, mapOpen = false, disk = () => true } = {}) => {
+const player = (room, tripTime = 5000, dayShift = 0, isOnline = true, { save = {}, mapOpen = false, disk = () => true, kept = () => false } = {}) => {
   const sent = [];
   const paid = [];
   const ice = { camp: null, setCrowd: noop };
@@ -116,7 +116,7 @@ const player = (room, tripTime = 5000, dayShift = 0, isOnline = true, { save = {
   const handles = {
     net,
     events: {},
-    profiles: { save: disk },
+    profiles: { save: disk, playing: { id: "me" }, store: { isKept: kept } },
     phone: { sceneShot: noop },
     worldClock: { dayShift },
     minigames: { whenLoaded: (fn) => fn(null, ice) },
@@ -142,12 +142,13 @@ const player = (room, tripTime = 5000, dayShift = 0, isOnline = true, { save = {
     frame({ playing: true, state });
   };
   const sleep = (min) => (tripTime += min);
+  const replay = (onDisk) => (save = onDisk);
   tick();
   const online = (on) => {
     net.client.isOnline = on;
     handles.worldClock.dayShift = on ? dayShift : 0;
   };
-  return { sent, paid, ice, net, pf, tick, online, sleep };
+  return { sent, paid, ice, net, pf, tick, online, sleep, replay };
 };
 const DAY = 4;
 let A = player("a");
@@ -254,6 +255,36 @@ ok(
   JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 1]]]) && storage.getItem("levi.pike.won") === `a:${DAY}`,
   "once a later save succeeds the room and the browser hear that it is paid",
 );
+storage.removeItem("levi.pike.won");
+let othersSaved = false;
+A = player("a", 5000, 0, true, { disk: () => othersSaved, kept: () => othersSaved });
+landOnline(A);
+A.sent.length = 0;
+othersSaved = true;
+A.tick(0.1);
+ok(JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 1]]]), "a save made by anything else tells the room at once that it is paid");
+storage.removeItem("levi.pike.won");
+A = player("a", 5000, 0, true, { disk: () => false });
+landOnline(A);
+A.replay({});
+A.sent.length = 0;
+A.tick(R.REMIND_S);
+ok(!A.sent.length && !A.pf.claims.decided(DAY), "leaving that trip and playing on from the old save gives the pike up");
+ok(landOnline(A) === 2, "so it can be won again without a reload");
+A = player("a", 5000, 0, true, { mapOpen: true });
+landOnline(A);
+A.replay({});
+A.tick(R.REMIND_S);
+ok(A.pf.claims.won(DAY), "but not while the money is still on its way");
+A = player("a");
+landOnline(A);
+A.tick(R.SETTLE_S * 3);
+A.sleep(1000);
+A.tick(0.1);
+A.tick(R.SETTLE_S - 1);
+A.sent.length = 0;
+A.net.hearQuest(8, "Eight", "done", "pike", [DAY]);
+ok(JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 1]]]), "a frenzy that ran for long is still settled after its end");
 storage.removeItem("levi.pike.won");
 for (const [mapOpen, says] of [
   [true, 2],
@@ -435,7 +466,7 @@ W.says(DAY, 1);
 W.says(DAY, 1, 1);
 ok(!W.taken(), "nobody who was on no lake all along can end the frenzy");
 W.sleep(1000);
-W.tick(1);
+for (let i = 0; i < 5; i++) W.tick(1);
 W.says(DAY, 1);
 ok(!W.pf.win && !W.taken(), "nor just after it");
 W = watcher({ at: 2050 });

@@ -88,6 +88,10 @@ export class Claims {
     this.winner.set(day, MINE);
   }
 
+  forget(day: number): void {
+    this.winner.delete(day);
+  }
+
   won(day: number): boolean {
     return this.winner.get(day) === MINE;
   }

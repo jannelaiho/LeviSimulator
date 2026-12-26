@@ -560,7 +560,7 @@ export class Sky {
 
   /** After the art style has had its say, so a window has the colours of the sky it looks at. */
   private showIndoors(): void {
-    const { zenith, horizon, snow, fell, spruce, air } = OUTSIDE;
+    const { zenith, horizon, snow, fell, spruce, air, day } = OUTSIDE;
     const u = this.domeMat.uniforms;
     const { hemi, dir } = this;
     zenith.copy(u.uMid.value).lerp(u.uZenith.value, 0.5);
@@ -569,6 +569,7 @@ export class Sky {
     snow.add(_oc.copy(dir.color).multiplyScalar(dir.intensity * SNOW_SUN));
     fell.copy(snow).multiplyScalar(0.5).lerp(horizon, 0.45);
     spruce.copy(snow).multiply(SPRUCE);
+    day.value = this.twilight;
     const haze = Math.max(1 - weather.visibility, weather.wxKind === "blizzard" ? (weather.wxK ?? 0) : 0);
     air.set(this.starMat.uniforms.uAlpha.value, THREE.MathUtils.smoothstep(this.auroraVis(), 0, 0.5), (1 - this.twilight) * (1 - power.cut), haze);
   }

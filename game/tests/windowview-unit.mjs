@@ -102,6 +102,46 @@ for (const lay of rooms) {
 }
 ok(rooms.length > 45 && shared.size === 1, `${rooms.length} rooms look out through one material`);
 
+const sauna = M.makeLayout({ ...venues.find((v) => v.kind === "sauna"), area: 0 });
+const yard = sauna.rooms.find((r) => r.outdoor);
+const built = M.buildInterior(sauna);
+const changing = sauna.rooms.find((r) => !r.outdoor);
+const facesUp = { indoors: [], snow: [] };
+{
+  const [pos, nor, grain] = ["position", "normal", "aGrain"].map((n) => built.solid.getAttribute(n));
+  for (let i = 0; i < pos.count; i++) {
+    if (nor.getY(i) < 0.99 || Math.abs(pos.getY(i)) > 0.01) continue;
+    const [x, z] = [pos.getX(i), pos.getZ(i)];
+    if (x < yard.x0 - 1) facesUp.snow.push(grain.getW(i));
+    else if (x >= changing.x0 && x <= changing.x1 && z >= changing.z0 && z <= changing.z1) facesUp.indoors.push(grain.getW(i));
+  }
+}
+ok(facesUp.snow.length > 0 && facesUp.snow.every((w) => w === 1), "daylight falls on the snow of the sauna yard");
+ok(facesUp.indoors.length > 0 && facesUp.indoors.every((w) => w === 0), "no daylight falls on the floor of the changing room");
+const plain = M.buildInterior(M.makeLayout({ id: "plain", kind: "bar", name: "Plain", area: 0 })).solid.getAttribute("aGrain");
+ok(
+  Array.from({ length: plain.count }, (_, i) => plain.getW(i)).every((w) => w === 0),
+  "a room without a yard has no daylight in it",
+);
+const hemi = built.root.children.find((o) => o.isHemisphereLight);
+const lightAt = (x, z) => {
+  for (const a of built.anims) a({ t: 0, lampT: 0, dt: 0, x, z, beat: 0, bar: 0, songBar: 0, gig: false });
+  return { bright: bright(hemi.color) * hemi.intensity, i: hemi.intensity };
+};
+const [inYard, inside] = [
+  [(yard.x0 + yard.x1) / 2, 0],
+  [0, 0],
+];
+outside("2026-12-23", 23);
+const roomLight = lightAt(...inside).bright;
+ok(
+  OUTSIDE.day.value === 0 && lightAt(...inYard).bright === roomLight && hemi.intensity === sauna.hemi.i,
+  "at night people in the yard keep the light they had",
+);
+outside("2027-03-28", 13);
+ok(OUTSIDE.day.value === 1 && lightAt(...inYard).bright > 2 * roomLight, "by day they stand in daylight");
+ok(lightAt(...inside).bright === roomLight, "indoors the light of the room stays the same by day");
+
 const strip = (date, hour, more) => {
   outside(date, hour, more);
   M.readSky(sky.artSky);

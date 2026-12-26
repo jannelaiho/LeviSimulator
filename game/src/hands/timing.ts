@@ -1,3 +1,4 @@
+import type { ItemId } from "../sim/itemTypes";
 import { bends, VESSEL, type ActKind, type Vessel } from "./proto";
 
 export const GIVE_S = 1.0;
@@ -97,50 +98,97 @@ export function roomSide(anim: string, side: number): number {
   return anim === "loyly" ? -1 : side;
 }
 
-const SHOTS = new Set(["jager", "kossu", "salmari", "fisu", "jaloviina", "metri", "pontikka", "porsasshot", "tuolihissi", "jaalasi", "lakka", "sake", "shot"]);
-const MUGS = new Set(["coffee", "glogi", "teraglogi", "minttu", "kaakao", "avec"]);
-const CANS = new Set(["patteri", "lonkero", "matepakkanen", "vodkapatteri"]);
-const BOTTLES = new Set(["beer", "cider", "gambina", "ipa", "stout"]);
-const SPARKLING = new Set(["kuohari", "magnum"]);
-const BUNS = new Set([
-  "korvapuusti",
-  "munkki",
-  "pulla",
-  "karjalanpiirakka",
-  "leipajuusto",
-  "baobun",
-  "pannukakku",
-  "mustikkapiirakka",
-  "joulutorttu",
-  "atomi",
-  "burger",
-]);
-const SAUSAGES = new Set(["makkara", "sausage", "makkaraperunat", "kebab"]);
-const MEALS = new Set(["stew", "lohikeitto", "hernekeitto", "nieria", "poropizza", "kingcrab", "muikku", "loimulohi", "ramen", "sushi", "gyoza", "mammi"]);
-const CARDS = new Set(["liftpass", "rental", "boardrental", "xcclassic", "xcskate", "card"]);
+/** What the hands can show beside what is for sale. */
+type HandThing = "card" | "cig" | "coal" | "eur" | "gift" | "pack" | "pulla" | "rocket" | "sausage" | "shot" | "thermos";
+export type HandItem = ItemId | HandThing;
 
-export function vesselOf(item: string): Vessel {
-  if (SHOTS.has(item)) return VESSEL.shot;
-  if (MUGS.has(item)) return VESSEL.mug;
-  if (CANS.has(item)) return VESSEL.can;
-  if (BOTTLES.has(item)) return VESSEL.bottle;
-  if (SPARKLING.has(item)) return VESSEL.sparkling;
-  if (item === "flask" || item === "thermos") return VESSEL.thermos;
-  if (BUNS.has(item)) return VESSEL.bun;
-  if (SAUSAGES.has(item)) return VESSEL.sausage;
-  if (MEALS.has(item)) return VESSEL.meal;
-  if (item === "cig") return VESSEL.cig;
-  if (item === "pack" || item === "smokes") return VESSEL.pack;
-  if (item === "eur" || item === "cash") return VESSEL.cash;
-  if (item === "gift") return VESSEL.gift;
-  if (item === "coal") return VESSEL.coal;
-  if (item === "rocket") return VESSEL.rocket;
-  if (CARDS.has(item)) return VESSEL.card;
-  if (item === "carrot") return VESSEL.sausage;
-  return VESSEL.glass;
-}
+const VESSEL_OF: Record<HandItem, Vessel> = {
+  water: VESSEL.glass,
+  vissy: VESSEL.glass,
+  gt: VESSEL.glass,
+  revontuli: VESSEL.glass,
+  wine: VESSEL.glass,
+  whitewine: VESSEL.glass,
+  haalarikalja: VESSEL.glass,
+  discopink: VESSEL.glass,
+  blacktaiga: VESSEL.glass,
+  patteri: VESSEL.can,
+  lonkero: VESSEL.can,
+  matepakkanen: VESSEL.can,
+  vodkapatteri: VESSEL.can,
+  beer: VESSEL.bottle,
+  cider: VESSEL.bottle,
+  gambina: VESSEL.bottle,
+  ipa: VESSEL.bottle,
+  stout: VESSEL.bottle,
+  kuohari: VESSEL.sparkling,
+  magnum: VESSEL.sparkling,
+  jager: VESSEL.shot,
+  kossu: VESSEL.shot,
+  salmari: VESSEL.shot,
+  fisu: VESSEL.shot,
+  jaloviina: VESSEL.shot,
+  metri: VESSEL.shot,
+  pontikka: VESSEL.shot,
+  porsasshot: VESSEL.shot,
+  tuolihissi: VESSEL.shot,
+  jaalasi: VESSEL.shot,
+  lakka: VESSEL.shot,
+  sake: VESSEL.shot,
+  shot: VESSEL.shot,
+  coffee: VESSEL.mug,
+  glogi: VESSEL.mug,
+  teraglogi: VESSEL.mug,
+  minttu: VESSEL.mug,
+  kaakao: VESSEL.mug,
+  avec: VESSEL.mug,
+  flask: VESSEL.thermos,
+  thermos: VESSEL.thermos,
+  korvapuusti: VESSEL.bun,
+  munkki: VESSEL.bun,
+  pulla: VESSEL.bun,
+  karjalanpiirakka: VESSEL.bun,
+  leipajuusto: VESSEL.bun,
+  baobun: VESSEL.bun,
+  pannukakku: VESSEL.bun,
+  mustikkapiirakka: VESSEL.bun,
+  atomi: VESSEL.bun,
+  burger: VESSEL.bun,
+  makkara: VESSEL.sausage,
+  sausage: VESSEL.sausage,
+  makkaraperunat: VESSEL.sausage,
+  kebab: VESSEL.sausage,
+  carrot: VESSEL.sausage,
+  stew: VESSEL.meal,
+  lohikeitto: VESSEL.meal,
+  hernekeitto: VESSEL.meal,
+  nieria: VESSEL.meal,
+  poropizza: VESSEL.meal,
+  kingcrab: VESSEL.meal,
+  muikku: VESSEL.meal,
+  loimulohi: VESSEL.meal,
+  ramen: VESSEL.meal,
+  sushi: VESSEL.meal,
+  gyoza: VESSEL.meal,
+  mammi: VESSEL.meal,
+  cig: VESSEL.cig,
+  pack: VESSEL.pack,
+  smokes: VESSEL.pack,
+  eur: VESSEL.cash,
+  gift: VESSEL.gift,
+  liftpass: VESSEL.card,
+  rental: VESSEL.card,
+  boardrental: VESSEL.card,
+  xcclassic: VESSEL.card,
+  xcskate: VESSEL.card,
+  card: VESSEL.card,
+  coal: VESSEL.coal,
+  rocket: VESSEL.rocket,
+};
 
-export function consumeKind(item: string): "eat" | "drink" | null {
+export const vesselOf = (item: HandItem): Vessel => VESSEL_OF[item];
+
+export function consumeKind(item: HandItem): "eat" | "drink" | null {
   const v = vesselOf(item);
   if (item === "carrot" || v >= VESSEL.cig) return null;
   return v >= VESSEL.bun ? "eat" : "drink";

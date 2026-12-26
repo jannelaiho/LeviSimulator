@@ -1,3 +1,4 @@
+import type { WheelIcon } from "./wheelParts";
 import { boardUnderLeftArm, CARRY_FIST } from "../npc/equipment";
 import { handOnHip } from "../npc/arms";
 import type { Pose } from "../npc/rig";
@@ -31,6 +32,7 @@ export interface EmoteDef {
   id: number;
   name: string;
   icon: string;
+  picture: WheelIcon;
   dur: number;
   say?: string[];
   reply?: string[];
@@ -43,32 +45,35 @@ export const EMOTES: EmoteDef[] = [
     id: 1,
     name: "Moi!",
     icon: "👋",
+    picture: "wave",
     dur: 2.4,
     say: ["Moi!", "Moi moi!", "Terve!", "Heippa!", "Moikka!"],
     reply: ["Moi!", "Moi moi!", "Terve terve.", "…moi.", "Päivää!"],
   },
-  { id: 2, name: "Point", icon: "👉", dur: 2.6, say: ["Katso! Tuolla!", "Over there!", "THAT one."] },
+  { id: 2, name: "Point", icon: "👉", picture: "point", dur: 2.6, say: ["Katso! Tuolla!", "Over there!", "THAT one."] },
   {
     id: 3,
     name: "Humppa",
     icon: "🕺",
+    picture: "dance",
     dur: 0,
     say: ["Humppa!", "Jenkka time!", "Hum-pa-pa, hum-pa-pa!"],
     reply: ["Oho, humppaa!", "Not at this hour…", "Go go go!", "*claps off-beat*"],
   },
-  { id: 4, name: "Jee!", icon: "✊", dur: 2.4, say: ["JEE!", "Hyvä!", "YES!", "Mahtavaa!"], reply: ["Jee!", "Hyvä hyvä!"] },
-  { id: 5, name: "Facepalm", icon: "🤦", dur: 2.6, say: ["Voi ei…", "Voi että.", "Why am I like this."] },
-  { id: 6, name: "Shrug", icon: "🤷", dur: 2.2, say: ["Emmä tiiä.", "No niin.", "¯\\_(ツ)_/¯"] },
+  { id: 4, name: "Jee!", icon: "✊", picture: "cheer", dur: 2.4, say: ["JEE!", "Hyvä!", "YES!", "Mahtavaa!"], reply: ["Jee!", "Hyvä hyvä!"] },
+  { id: 5, name: "Facepalm", icon: "🤦", picture: "palm", dur: 2.6, say: ["Voi ei…", "Voi että.", "Why am I like this."] },
+  { id: 6, name: "Shrug", icon: "🤷", picture: "shrug", dur: 2.2, say: ["Emmä tiiä.", "No niin.", "¯\\_(ツ)_/¯"] },
   {
     id: 7,
     name: "Kippis!",
     icon: "🍻",
+    picture: "toast",
     dur: 2.8,
     say: ["Kippis!", "Kippis kaikille!", "Skål! …I mean, kippis!"],
     reply: ["Kippis!", "Kippis!", "Hölökyn kölökyn!"],
   },
-  { id: 8, name: "The Worm", icon: "🐛", dur: 4.2, say: ["Katsokaa tätä!", "Hold my lonkero."] },
-  { id: SIX_SEVEN_EMOTE, name: "Six Seven", icon: "⚖️", dur: 3.6, say: ["6 7", "6… 7!", "SIX SEVEN"], reply: ["…6 7?", "Mitä? Six seven?"] },
+  { id: 8, name: "The Worm", icon: "🐛", picture: "worm", dur: 4.2, say: ["Katsokaa tätä!", "Hold my lonkero."] },
+  { id: SIX_SEVEN_EMOTE, name: "Six Seven", icon: "⚖️", picture: "scales", dur: 3.6, say: ["6 7", "6… 7!", "SIX SEVEN"], reply: ["…6 7?", "Mitä? Six seven?"] },
 ];
 export const PEE_EMOTE = 9;
 export const CUFF_EMOTE = 10;

@@ -8,7 +8,6 @@ import { LocalHands } from "./local";
 import { npcHandCount, stepNpcHands } from "./npcActs";
 import { HANDS_QID, VESSEL, handsFromWire, type Vessel } from "./proto";
 import { RemoteHands } from "./remote";
-import { vesselOf } from "./timing";
 
 declare module "../features/context" {
   interface Handles {
@@ -18,12 +17,12 @@ declare module "../features/context" {
 
 const FIGHT_COOLS_S = 3;
 
-function giveVessel(kind: unknown, item: unknown): Vessel {
+function giveVessel(kind: unknown): Vessel {
   if (kind === "drink") return VESSEL.glass;
   if (kind === "cig") return VESSEL.cig;
   if (kind === "pack") return VESSEL.pack;
   if (kind === "eur") return VESSEL.cash;
-  return typeof item === "string" ? vesselOf(item) : VESSEL.card;
+  return VESSEL.card;
 }
 
 export default defineFeature("hands", {
@@ -91,7 +90,7 @@ export default defineFeature("hands", {
         oid = Number(data[1]);
       if (Number.isFinite(peer) && Number.isFinite(oid)) {
         if (op === "open" || op === "done") {
-          const v = giveVessel(data[2], data[3]);
+          const v = giveVessel(data[2]);
           const key = `give:${id}:${oid}`;
           if (op === "open") half(id, "offer", v, faceFrom(id, peer), key, false);
           else {

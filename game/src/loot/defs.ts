@@ -215,28 +215,25 @@ export const POCKET_MAX = 2;
 export interface PocketDef {
   name: string;
   a: string;
-  icon: string;
   uses: number;
   verb: string;
   found: string;
 }
 
 export const POCKET: Record<PocketId, PocketDef> = {
-  thermos: { name: "Thermos", a: "a thermos of coffee", icon: "☕", uses: 2, verb: "a hot cup", found: "Someone's thermos, still warm. Finders, drinkers." },
+  thermos: { name: "Thermos", a: "a thermos of coffee", uses: 2, verb: "a hot cup", found: "Someone's thermos, still warm. Finders, drinkers." },
   sausage: {
     name: "Grilled makkara",
     a: "a grilled makkara",
-    icon: "🌭",
     uses: 1,
     verb: "eat it",
     found: "A makkara, grilled to a crisp and abandoned.",
   },
-  pulla: { name: "Pulla", a: "a cardamom pulla", icon: "🥐", uses: 1, verb: "eat it", found: "A cardamom bun. Only slightly sat on." },
-  headlamp: { name: "Headlamp", a: "a headlamp", icon: "🔦", uses: 0, verb: "on / off", found: "A headlamp." },
+  pulla: { name: "Pulla", a: "a cardamom pulla", uses: 1, verb: "eat it", found: "A cardamom bun. Only slightly sat on." },
+  headlamp: { name: "Headlamp", a: "a headlamp", uses: 0, verb: "on / off", found: "A headlamp." },
   binoculars: {
     name: "Binoculars",
     a: "a pair of binoculars",
-    icon: "🔭",
     uses: 0,
     verb: "look through them",
     found: "Binoculars. For birdwatching. Definitely birdwatching.",
@@ -244,7 +241,6 @@ export const POCKET: Record<PocketId, PocketDef> = {
   firecrackers: {
     name: "Firecrackers",
     a: "a string of firecrackers",
-    icon: "🧨",
     uses: 3,
     verb: "light one",
     found: "Leftover firecrackers. Technically illegal in December.",
@@ -252,7 +248,6 @@ export const POCKET: Record<PocketId, PocketDef> = {
   wallet: {
     name: "Lost wallet",
     a: "a lost wallet",
-    icon: "👛",
     uses: 1,
     verb: "keep the cash",
     found: "A wallet with an ID card. Its owner must be around.",
@@ -260,7 +255,6 @@ export const POCKET: Record<PocketId, PocketDef> = {
   skipass: {
     name: "Lost ski pass",
     a: "a lost ski pass",
-    icon: "🎫",
     uses: 1,
     verb: "use it",
     found: "A lost day pass. The photo looks nothing like you.",
@@ -268,7 +262,6 @@ export const POCKET: Record<PocketId, PocketDef> = {
   warmers: {
     name: "Hand warmers",
     a: "a pack of hand warmers",
-    icon: "🧤",
     uses: 2,
     verb: "crack one",
     found: "Hand warmers.",
@@ -276,7 +269,6 @@ export const POCKET: Record<PocketId, PocketDef> = {
   sled: {
     name: "Plastic sled",
     a: "a plastic sled",
-    icon: "🛷",
     uses: 0,
     verb: "slide on it",
     found: "A kid's plastic sled. Nobody needs to know.",

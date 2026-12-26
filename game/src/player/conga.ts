@@ -34,7 +34,7 @@ export interface CongaOptions {
   commands: Command[];
   getState: () => SimState;
   hudRoot: HTMLElement;
-  wheels?: { emoteExtras: { slot: (s: SimState) => import("../ui/radialWheel").WheelSlot; run: () => void }[] };
+  wheels?: { emoteExtras: { slot: (s: SimState) => import("./wheels").EquipSlot; run: () => void }[] };
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
 }
 
@@ -264,10 +264,10 @@ export class CongaGlue {
     o.wheels?.emoteExtras.push({
       slot: (s) =>
         this.mode === 1
-          ? { icon: "💃", label: "Stop the conga", held: true }
+          ? { icon: "conga", label: "Stop the conga", held: true }
           : this.mode >= 2
-            ? { icon: "💃", label: "Leave the conga", held: true }
-            : { icon: "💃", label: "Start a conga", sub: this.whyNot(s) ?? "grab some shoulders" },
+            ? { icon: "conga", label: "Leave the conga", held: true }
+            : { icon: "conga", label: "Start a conga", sub: this.whyNot(s) ?? "grab some shoulders" },
       run: () => {
         const s = o.getState();
         if (this.mode === 1) return this.stop("stop");

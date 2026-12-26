@@ -19,7 +19,7 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **Saved times.** Joining a room can set `s.time` back by hours. A state field that keeps a time to wait for or to count from (`s.time + 30`) needs its line in `game/src/net/clockBack.ts`, or the wait grows by those hours.
 - **Horizon.** The land beyond the map is painted by the sky shader (`game/src/world/skyline.ts`) from three rings of real
   hill heights in `places/<id>/skyline.json`, baked with `tools/build_skyline.py`. Heights are stretched with distance, so do not measure from it.
-- **Ground height.** `World.heightAt` includes the drawn road surface. Stand things on it; do not add your own offset.
+- **Ground height.** `World.heightAt` includes the drawn road surface and the paving of the square. Stand things on it; do not add your own offset.
   Drawn figures are the exception: on snow they are sunk by `batch.sinkAt`, so clothes or props laid over one
   (`Actors.onDrawn`, `placeFigure`) float above it unless sunk as much.
 - **Things that fly** land on roofs, crates and the ground through `game/src/world/landing.ts`; `heightAt` alone is only the ground.

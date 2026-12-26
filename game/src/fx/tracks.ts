@@ -17,6 +17,7 @@ import type { VehicleKind } from "../sim/driveTypes";
 import { type NpcCar, npcCars } from "../drive/npcBridge";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { quality, type Tier } from "../render/quality";
+import { pavedAt } from "../world/paving";
 import { initSnowDepth, snowSoftness } from "./snowDepth";
 
 export interface TrackGround {
@@ -392,6 +393,13 @@ const nearCam = (cam: THREE.Vector3, x: number, z: number, r2: number) => (x - c
 const STRIP_MAX = 1.5;
 /** A deck this far above the land is what people stand on, not the snow under it. */
 const BUILT_M = 0.15;
+export function builtUp(world: World & { ground: { hf: { heightAt(x: number, z: number): number } } }): (x: number, z: number) => boolean {
+  const paved = pavedAt(world.features.roads);
+  return (x, z) =>
+    paved(x, z) ||
+    (world.roadDeckAt?.(x, z) ?? 0) > BUILT_M ||
+    (world.liftDeckAt?.(x, z) ?? Number.NEGATIVE_INFINITY) - world.ground.hf.heightAt(x, z) > BUILT_M;
+}
 /** The foot in a posthole tile is this far ahead of its middle: a drag mark trails behind. */
 const HOLE_AHEAD = 0.13;
 
@@ -451,10 +459,7 @@ export class Tracks {
     this.world = d.world;
     const g = d.world.ground;
     const { world } = d;
-    initSnowDepth(
-      g,
-      (x, z) => (world.roadDeckAt?.(x, z) ?? 0) > BUILT_M || (world.liftDeckAt?.(x, z) ?? Number.NEGATIVE_INFINITY) - g.hf.heightAt(x, z) > BUILT_M,
-    );
+    initSnowDepth(g, builtUp(world));
     const pos: number[] = [];
     const idx: number[] = [];
     const NX = 2,

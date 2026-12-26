@@ -1,8 +1,5 @@
 import * as THREE from "three";
-import { SQUARE_STREET } from "../place/venues";
 import type { World } from "../types";
-import { PAVING_UP_M } from "../world/looksProps";
-import { pointInPolygon } from "../world/util";
 
 const VILLAGE_M = 140;
 const OWNER_NEAR_M = 130;
@@ -87,11 +84,4 @@ export function venueAt(world: World, at: At): string {
     if (d < best) (best = d), (name = v.name);
   }
   return name.replace(/\s*\([^)]*\)/g, "");
-}
-
-/** The top of the snow or paving as it is drawn. */
-export function drawnGround(world: World, { x, z }: At): number {
-  const square = world.features.roads.find((r) => r.name === SQUARE_STREET);
-  const paved = !!square && pointInPolygon(x, z, square.points);
-  return world.heightAt(x, z) + (world.snowBankAt?.(x, z) ?? 0) + (paved ? PAVING_UP_M : 0);
 }

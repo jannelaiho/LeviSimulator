@@ -12,7 +12,7 @@ export default defineFeature("voice", {
     let calls: CallManager | null = null;
     if (TOUCH) {
       const NONE: EquipSlot[] = [];
-      const slot: EquipSlot = { icon: "🎙️", label: "Talk", group: "hands", run: () => {} };
+      const slot: EquipSlot = { icon: "mic", label: "Talk", group: "hands", run: () => {} };
       slot.run = () => {
         const pill = voiceApi.talkPill?.() ?? "talk";
         voiceApi.setTalking?.(pill === "talk" ? !voiceApi.touchTalking?.() : true);

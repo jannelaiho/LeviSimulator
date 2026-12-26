@@ -438,7 +438,7 @@ function registerDitchSlot(r: Rob, wheels: Wheels): void {
     const ok = canDitch(s);
     return [
       {
-        icon: "⛷️",
+        icon: "down",
         label: "Stolen skis in the snow",
         sub: ok ? `ditch the ${m.label}` : "not here",
         group: "skis",

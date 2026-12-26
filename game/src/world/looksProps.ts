@@ -1,5 +1,5 @@
 // Street and square dressing placed by props.ts after every other prop (so no existing takeable / knockable
-import { SQUARE_STREET, venueHasTag } from "../place/venues";
+import { venueHasTag } from "../place/venues";
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import type { Pt } from "../types";
@@ -9,6 +9,7 @@ import { SNOW } from "./roofs";
 import { addSeat } from "./seats";
 import type { LightSource } from "./lights";
 import { CoreStreets, hashStr, lookRng } from "./looks";
+import { PAVING_CELL_M, PAVING_UP_M, pavingCells, squareOutline } from "./paving";
 import { pointInPolygon } from "./util";
 
 const C = (h: string) => new THREE.Color(h);
@@ -247,7 +248,7 @@ function placeToriRamp(c: ToriCtx, p: Pt[], px: number, pz: number, rad: number)
     rx,
     rz,
     a,
-    { layer: "far" },
+    { dy: PAVING_UP_M, layer: "far" },
   );
 }
 
@@ -262,11 +263,11 @@ function placeToriPlanter(c: ToriCtx, [px, pz, rad]: [number, number, number], i
   }
   const h = 0.48;
   const gs = p.map(([ax, az]) => k.hf.heightAt(px + ax, pz + az));
-  const base = gs.reduce((a, b) => a + b, 0) / gs.length;
+  const base = gs.reduce((a, b) => a + b, 0) / gs.length + PAVING_UP_M;
   const dy = base - k.hf.heightAt(px, pz);
   const upper = i === 0;
   k.put(planterProto(p, h, upper, base - Math.min(...gs) + 0.3), px, pz, 0, { dy, layer: "far" });
-  k.q.addCircle(px, pz, rad * 0.82, h + (upper ? 0.6 : 0.07));
+  k.q.addCircle(px, pz, rad * 0.82, PAVING_UP_M + h + (upper ? 0.6 : 0.07));
   k.occ.add(px, pz, rad);
   k.avoid.push(px, pz, rad + 1);
   for (let j = 0; j < n; j++) {
@@ -318,7 +319,7 @@ function placeToriFurniture(c: ToriCtx): void {
     return true;
   });
   ring(12, 2, (px, pz) => {
-    k.put(k.P.bin, px, pz, r() * 6.28);
+    k.put(k.P.bin, px, pz, r() * 6.28, { dy: PAVING_UP_M });
     k.q.addCircle(px, pz, 0.3);
     return true;
   });
@@ -339,10 +340,9 @@ function placeToriFurniture(c: ToriCtx): void {
 }
 
 function tori(k: YardKit, x: LooksExtra): void {
-  const road = k.f.roads.find((r) => r.name === SQUARE_STREET);
+  const poly = squareOutline(k.f.roads);
   const home = k.f.spawns.find((s) => s.id === "village");
-  if (!road || !home) return;
-  const poly = road.points.slice(0, -1) as Pt[];
+  if (!poly || !home) return;
   let cx = 0,
     cz = 0;
   for (const p of poly) {
@@ -363,9 +363,6 @@ function tori(k: YardKit, x: LooksExtra): void {
   k.count("toriPlanters", spots.length);
   console.info("[looks] tori planters", JSON.stringify(spots.map((q) => q.map((v) => Math.round(v)))), "square centre", Math.round(cx), Math.round(cz));
 }
-
-/** How far the paving of the square is drawn above the ground under it. */
-export const PAVING_UP_M = 0.09;
 
 function pavingMesh(poly: Pt[], hf: { heightAt(x: number, z: number): number }): THREE.Mesh {
   const N = 256;
@@ -408,32 +405,20 @@ function pavingMesh(poly: Pt[], hf: { heightAt(x: number, z: number): number }):
   tex.anisotropy = 4;
   const pos: number[] = [],
     uv: number[] = [];
-  let x0 = Infinity,
-    x1 = -Infinity,
-    z0 = Infinity,
-    z1 = -Infinity;
-  for (const [px, pz] of poly) {
-    x0 = Math.min(x0, px);
-    x1 = Math.max(x1, px);
-    z0 = Math.min(z0, pz);
-    z1 = Math.max(z1, pz);
-  }
-  const S = 1.5;
-  for (let z = z0; z < z1; z += S)
-    for (let xx = x0; xx < x1; xx += S) {
-      if (!pointInPolygon(xx + S / 2, z + S / 2, poly)) continue;
-      const q = [
-        [xx, z],
-        [xx + S, z],
-        [xx + S, z + S],
-        [xx, z + S],
-      ];
-      for (const j of [0, 2, 1, 0, 3, 2]) {
-        const [px, pz] = q[j];
-        pos.push(px, hf.heightAt(px, pz) + PAVING_UP_M, pz);
-        uv.push(px / 4, pz / 4);
-      }
+  const S = PAVING_CELL_M;
+  for (const [x, z] of pavingCells(poly)) {
+    const q = [
+      [x, z],
+      [x + S, z],
+      [x + S, z + S],
+      [x, z + S],
+    ];
+    for (const j of [0, 2, 1, 0, 3, 2]) {
+      const [px, pz] = q[j];
+      pos.push(px, hf.heightAt(px, pz) + PAVING_UP_M, pz);
+      uv.push(px / 4, pz / 4);
     }
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));

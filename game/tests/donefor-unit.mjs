@@ -3,7 +3,16 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { looksMark, noSheetsExplained, noteShadersPassed, shadersMark, shadersPassed, sheetName, sheetsMissing } from "./helpers/doneFor.mjs";
+import {
+  looksMark,
+  looksMarksStillGood,
+  noSheetsExplained,
+  noteShadersPassed,
+  shadersMark,
+  shadersPassed,
+  sheetName,
+  sheetsMissing,
+} from "./helpers/doneFor.mjs";
 
 const repo = mkdtempSync(path.join(tmpdir(), "donefor-"));
 const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.name=T", "-c", "user.email=t@example.invalid", ...args], { encoding: "utf8" }).trim();
@@ -84,6 +93,24 @@ try {
   write("game/src/world/lights.ts", lights(1, 9));
   assert.notEqual(looksMark(repo, unlit), sunLooks, "the same line changed in another place");
   assert.notEqual(shadersMark(repo, unlit), sunShaders);
+
+  git("add", "-A");
+  git("commit", "-qm", "x");
+  git("checkout", "-qb", "later");
+  const fork = git("rev-parse", "HEAD");
+  write("game/src/world/lights.ts", lights(5, 5));
+  commit();
+  const pictured = looksMark(repo, fork, "HEAD");
+  assert.deepEqual(looksMarksStillGood(repo, fork), [pictured]);
+  write("game/src/world/lights.ts", `// the lamps\n${lights(5, 5)}`);
+  write("game/tests/y-unit.mjs", "2;\n");
+  commit();
+  assert.notEqual(looksMark(repo, fork, "HEAD"), pictured);
+  assert(looksMarksStillGood(repo, fork).includes(pictured), "a comment keeps what was said of the change");
+  write("game/src/world/lights.ts", lights(5, 6));
+  commit();
+  assert(!looksMarksStillGood(repo, fork).includes(pictured), "drawn code changed since");
+  git("checkout", "-q", "main");
 
   const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   wait(1020 - (Date.now() % 1000));

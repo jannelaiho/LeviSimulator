@@ -4,7 +4,7 @@ import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 installBrowserStubs();
 const g = await bundleWorld(`
 export { HurryTogether } from "./src/friendBodies/hurryTogether.ts";
-export { SharedLift, riddenSince } from "./src/friendBodies/sharedLift.ts";
+export { hurriesOnLift, SharedLift, riddenSince } from "./src/friendBodies/sharedLift.ts";
 export { Lifts } from "./src/world/lifts.ts";
 export { makeSimWorld } from "./src/player/worldAdapter.ts";
 export { applyCommand } from "./src/sim/commands.ts";
@@ -92,6 +92,13 @@ const at = (sec) => Math.round(sec / DT);
 const press = (i, on) => (games) => g.applyCommand(games[i].s, { type: "fastForward", on }, w);
 const most = (list, from = 0, to = list.length * DT) => Math.max(...list.slice(at(from), at(to)));
 const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
+
+{
+  const going = (mps, flags = 0) => [0, 100].map((t) => ({ t, x: 0, z: (-mps * t) / 1000, speed: mps, flags }));
+  ok(g.hurriesOnLift(going(5, g.F.hurriesLift), "chair"), "who holds the key hurries from their first message on");
+  ok(g.hurriesOnLift(going(25), "chair") && g.hurriesOnLift(going(15), "tow"), "so does who only follows, by their pace");
+  ok(!g.hurriesOnLift(going(5), "cabin") && !g.hurriesOnLift(going(3), "tow") && !g.hurriesOnLift([], "chair"), "at the usual pace nobody does");
+}
 
 for (const type of ["chair_lift", "gondola"])
   for (const delay of [30, 100, 250]) {

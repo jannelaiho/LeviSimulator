@@ -963,7 +963,7 @@ const layoutPages = new WeakSet();
 /**
  * Makes the page's keys type what a French ("fr") or German ("de") keyboard types, or an American one again (null), for
  * engines that cannot be given a real layout. Reloads the page. Keys stay the physical ones ("KeyW" types z on "fr"),
- * and only a real press counts, so give it a length: page.keyboard.press("KeyW", { delay: 60 }).
+ * only the press carries the letter (a text field still gets the American one), and only a real press counts, so give it a length: page.keyboard.press("KeyW", { delay: 60 }).
  */
 export async function keyboardLayout(page, layout) {
   if (layout !== null && !LAYOUTS[layout]) throw new Error(`keyboardLayout: no layout "${layout}", only ${Object.keys(LAYOUTS).join(", ")}`);

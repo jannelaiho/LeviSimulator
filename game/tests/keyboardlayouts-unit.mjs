@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LAYOUTS, typedOn } from "./e2e/helpers/layouts.mjs";
+import { typedOn } from "./e2e/helpers/layouts.mjs";
 import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "./helpers/build.mjs";
 
@@ -9,12 +9,11 @@ const out = await build({ entryPoints: ["src/ui/keyLayout.ts"], bundle: true, fo
 const { layoutAfter } = await import(`data:text/javascript,${encodeURIComponent(out.outputFiles[0].text)}`);
 
 test("the letters are the ones the game knows the layouts by", () => {
-  for (const [name, game] of [
-    ["fr", "azerty"],
-    ["de", "qwertz"],
+  for (const [name, game, codes] of [
+    ["fr", "azerty", ["KeyQ", "KeyA", "KeyW", "KeyZ"]],
+    ["de", "qwertz", ["KeyY", "KeyZ"]],
   ])
-    for (const code of Object.keys(LAYOUTS[name].plain).filter((c) => /^Key[AQWZY]$/.test(c)))
-      assert.equal(layoutAfter("", code, typedOn(name, code)), game, `${name} ${code}`);
+    for (const code of codes) assert.equal(layoutAfter("", code, typedOn(name, code)), game, `${name} ${code}`);
 });
 
 test("shift and the keys an American keyboard shares", () => {
@@ -28,5 +27,6 @@ test("shift and the keys an American keyboard shares", () => {
   assert.equal(typedOn("de", "Digit7"), null);
   assert.equal(typedOn("de", "Digit7", true), "/");
   assert.equal(typedOn("de", "Semicolon", true), "Ö");
+  assert.equal(typedOn("de", "Backquote", true), "°");
   assert.equal(typedOn("de", "Space"), null);
 });

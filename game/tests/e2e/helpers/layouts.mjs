@@ -19,7 +19,7 @@ export const LAYOUTS = {
       ...{ Equal: "Dead", Slash: "-", Backslash: "#", IntlBackslash: "<", Backquote: "Dead" },
     },
     shifted: {
-      ...{ Comma: ";", Period: ":", Slash: "_", Minus: "?", BracketRight: "*", Backslash: "'", IntlBackslash: ">" },
+      ...{ Comma: ";", Period: ":", Slash: "_", Backquote: "°", Minus: "?", BracketRight: "*", Backslash: "'", IntlBackslash: ">" },
       ...digits('!"§$%&/()='),
     },
   },

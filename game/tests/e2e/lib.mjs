@@ -552,6 +552,12 @@ export async function pressAction(page, want = null, { timeout = 5000 } = {}) {
   const ran = await until(page, (n) => window.__leviAction().runs > n && window.__leviAction().ran, before.runs, timeout);
   if (!ran) throw new Error(`pressAction: E ran no action; before the press ${offered}`);
   if (want && ran !== want) throw new Error(`pressAction: wanted ${want}, but ${ran} ran`);
+  // the lift action runs during a storm too and only says no on screen
+  const storm = ran === "lift" && (await page.evaluate(() => window.__levi.events.rules.active(window.__levi.state.time, "storm")));
+  if (storm)
+    throw new Error(
+      `pressAction: the storm "${storm.title}" holds the lifts; move the clock with lib.worldTogether(players, 20 * 60), or keep the time of day with lib.holdOffHappenings(page) on each page`,
+    );
   return ran;
 }
 export const webglRenderer = (page) =>

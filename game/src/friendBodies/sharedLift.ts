@@ -76,15 +76,20 @@ export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind, b
   for (let i = samples.length - 2; i > 0 && samples[i].mode === "lift"; i--) {
     const from = samples[i];
     const ms = last.t - from.t;
-    const next = samples[i + 1];
-    // only a silence puts in a copy: who is far away is always heard this seldom
-    if (before && next.t - from.t > STALL_MS && next.x === from.x && next.z === from.z) return true;
+    if (before && silentAfter(samples, i)) return true;
     // after a gap the last place stands there twice, the second time just before the next one: only the first is true
     if (ms < PACE_OVER_MS || (from.x === samples[i - 1].x && from.z === samples[i - 1].z)) continue;
     if ((Math.hypot(last.x - from.x, last.z - from.z) / ms) * 1000 <= most) return false;
     agree++;
   }
   return before || agree >= PACE_AGREED;
+}
+
+/** Whether nothing came for a while after this message. Only a silence puts in a copy of it: who is far away is always heard seldom. */
+function silentAfter(samples: readonly RideMessage[], i: number): boolean {
+  const m = samples[i];
+  const next = samples[i + 1];
+  return next.t - m.t > STALL_MS && next.x === m.x && next.z === m.z;
 }
 
 /**
@@ -104,7 +109,11 @@ export function riddenSince(samples: readonly RideMessage[], drawn: Readonly<Lif
     const m = samples[i];
     // older ones say nothing once the ride has stopped or changed its pace
     if (i < n && (m.mode !== "lift" || !m.speed)) break;
-    if (i < n && hurries && ((m.flags ^ last.flags) & F.hurriesLift || last.t - samples[i + 1].t > HEARD_AGAIN_MS)) break;
+    if (i < n && hurries) {
+      if ((m.flags ^ last.flags) & F.hurriesLift || last.t - samples[i + 1].t > HEARD_AGAIN_MS) break;
+      // while they are heard all along, an older place may be from before they sped up
+      if (!silentAfter(samples, i)) continue;
+    }
     const since = Math.min(UNHEARD_M * faster, (pace * Math.max(0, now - m.t)) / 1000);
     ahead = Math.max(ahead, (m.x - drawn.x) * fx + (m.z - drawn.z) * fz + since);
   }

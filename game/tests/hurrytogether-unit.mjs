@@ -226,7 +226,7 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
     ok(slow <= FRAME, `${kind}: and when they are heard only twice a second (${slow} ms)`);
     const batched = [500, 1000, 1500, 2000].flatMap((stall) => [0.2, 0.5, 0.9].map((k) => lapse(stalled(stall, [stall * k], [150]))));
     ok(
-      batched.every((ms) => ms < 800),
+      batched.every((ms) => ms < 200),
       `${kind}: and when it ends in two batches it is soon seen again (${Math.max(...batched)} ms at most)`,
     );
   }
@@ -248,6 +248,20 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
   const hurried = [0, 100, 200].map((t) => ({ t, x: 0, y: 0, z: -t * 0.025, yaw: 0, speed: 5, flags: g.F.seated | g.F.hurriesLift, mode: "lift" }));
   const ahead = g.riddenSince(hurried, hurried[0], 400, true);
   ok(Math.abs(ahead - 10) < 0.01, `and on a hurried one (${ahead.toFixed(1)} of 10 m)`);
+  /** heard for `ms` at 25 m/s, after a second at `before` m/s and then `silent` ms without a word, in which they stood still */
+  const spedUp = (ms, before, silent = 0) => {
+    const at = (t, m) => ({ t, x: 0, y: 0, z: -m, yaw: 0, speed: 5, flags: g.F.seated, mode: "lift" });
+    const list = Array.from({ length: 11 }, (_, i) => at(i * 100, (before * i) / 10));
+    if (silent) list.push(at(1000 + silent - 100, before));
+    for (let t = silent ? 0 : 100; t <= ms; t += 100) list.push(at(1000 + silent + t, before + t * 0.025));
+    return g.riddenSince(list, list[0], 1000 + silent + ms, true) - (before + ms * 0.025);
+  };
+  const early = [100, 200, 300, 500].map((ms) => spedUp(ms, 5));
+  ok(
+    early.every((m) => Math.abs(m) < 0.01),
+    `and just after they have sped up (${early.map((m) => m.toFixed(1))} m off)`,
+  );
+  ok(Math.abs(spedUp(700, 25, 900)) < 0.01, `who fell back in a silence is believed 0.7 s after it (${spedUp(700, 25, 900).toFixed(1)} m off)`);
   ok(Math.abs(off(0, 5000)) < 0.01, `and when the lift has stood still (${off(0, 5000).toFixed(2)} m off)`);
 }
 
@@ -385,15 +399,17 @@ for (const type of ["chair_lift", "gondola"])
   ]) {
     const parted = [];
     let away = 0;
+    let after = 0;
     for (const behind of [-1.5, 1.5])
       for (const stall of STALLS) {
         const [a, b] = ride("chair_lift", [10, 10 + behind], { keys: hurry, secs: 12, comes: line(who, stall) });
         if (changes(a.shares) + changes(b.shares)) parted.push(stall.join("/"));
-        away = Math.max(away, most(a.apart, 11));
+        away = Math.max(away, most(a.apart));
+        after = Math.max(after, most(a.apart, 11));
       }
     ok(
-      !parted.length && away < 5,
-      `we keep our seats in a hurry when the line of ${what} stalls (${parted.length} of ${2 * STALLS.length} stalls part us${parted.length ? `: ${parted[0]} ms` : ""}; ${away.toFixed(1)} m apart after)`,
+      !parted.length && away < 7 && after < 5,
+      `we keep our seats in a hurry when the line of ${what} stalls (${parted.length} of ${2 * STALLS.length} stalls part us${parted.length ? `: ${parted[0]} ms` : ""}; ${away.toFixed(1)} m apart at the most, ${after.toFixed(1)} m after)`,
     );
   }
   for (const [what, i] of [

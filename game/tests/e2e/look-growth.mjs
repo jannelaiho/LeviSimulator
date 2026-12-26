@@ -21,6 +21,7 @@ import {
   waitTitle,
   watchErrors,
 } from "./lib.mjs";
+import { checkStyle } from "./look-styles.mjs";
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -34,6 +35,7 @@ const { values: opt, positionals } = parseArgs({
 });
 const base = positionals[0]?.replace(/\/$/, "");
 if (!base) throw new Error("usage: node tests/e2e/look-growth.mjs <url> [--device phone|computer] [--rounds N] [--limit MB] [--style S] [--high]");
+if (opt.style !== undefined) checkStyle(opt.style);
 const ROUNDS = Math.max(2, Number(opt.rounds));
 const LIMIT = Number(opt.limit);
 const DEVICES = { phone: devices["iPhone 13 landscape"], computer: { viewport: { width: 1280, height: 720 } } };

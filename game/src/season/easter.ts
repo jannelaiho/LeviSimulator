@@ -1,6 +1,7 @@
 const DAY_MS = 86_400_000;
 const PALM_SUNDAY = -7;
 const GOOD_FRIDAY = -2;
+const HOLY_SATURDAY = -1;
 const EASTER_MONDAY = 1;
 
 export type EasterDay = "palm" | "weekend" | null;
@@ -17,8 +18,12 @@ export function easterSunday(year: number): number {
   return Date.UTC(year, Math.floor(n / 31) - 1, (n % 31) + 1);
 }
 
+const fromEaster = (year: number, month: number, day: number): number => Math.round((Date.UTC(year, month - 1, day) - easterSunday(year)) / DAY_MS);
+
+export const isHolySaturday = (year: number, month: number, day: number): boolean => fromEaster(year, month, day) === HOLY_SATURDAY;
+
 export function easterDay(year: number, month: number, day: number): EasterDay {
-  const from = Math.round((Date.UTC(year, month - 1, day) - easterSunday(year)) / DAY_MS);
+  const from = fromEaster(year, month, day);
   if (from === PALM_SUNDAY) return "palm";
   return from >= GOOD_FRIDAY && from <= EASTER_MONDAY ? "weekend" : null;
 }

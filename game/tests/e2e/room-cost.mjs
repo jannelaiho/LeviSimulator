@@ -6,11 +6,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { changedRooms, countRooms, unpackCommit } from "../helpers/roomCost.mjs";
+import { checkStyle } from "./look-styles.mjs";
 
 const { values: opt } = parseArgs({
   options: { before: { type: "string" }, after: { type: "string" }, style: { type: "string", default: "painted" } },
 });
 if (opt.after && !opt.before) throw new Error("--after <commit> needs --before <commit>");
+checkStyle(opt.style);
 
 const game = path.resolve(import.meta.dirname, "../..");
 const n = (x) => x.toLocaleString("en-US");

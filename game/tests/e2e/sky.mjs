@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { imageTag, saveSheet, withDevPage } from "./helpers/devPage.mjs";
 import { GPU_ARGS } from "./lib.mjs";
+import { checkStyle } from "./look-styles.mjs";
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -17,6 +18,7 @@ const { values: opt, positionals } = parseArgs({
 });
 const [out] = positionals;
 if (!out) throw new Error('usage: node tests/e2e/sky.mjs <out dir> [--shot "h=22&activity=1"]... [--style painted]... [--size 640x360]');
+for (const style of opt.style) checkStyle(style);
 const [width, height] = opt.size.split("x").map(Number);
 
 /** Draws every shot in one style; returns the pictures' paths. */

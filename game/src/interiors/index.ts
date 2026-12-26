@@ -20,7 +20,8 @@ import { calmMotion, swayOn } from "../comfort/motion";
 import { venueHasTag } from "../place/venues";
 import { wx } from "../weather/state";
 import { isTuikku, tuikkuMenu } from "./tuikku";
-import { COUNTER_LINES as SOUP_LINES, isLunchPlace, soupServed } from "../peasoup/rules";
+import { linesOfTheDay } from "../mammi/rules";
+import { isLunchPlace } from "../peasoup/rules";
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SONG_TIP } from "../sim/party";
@@ -1160,7 +1161,7 @@ export class InteriorSystem {
       lay.name,
       copy.sub,
       styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item"),
-      this.pickLine(isLunchPlace(st) && soupServed(wx.season, hourOfDay(s)) ? SOUP_LINES : copy.line),
+      this.pickLine((isLunchPlace(st) && linesOfTheDay(wx.season, hourOfDay(s))) || copy.line),
     );
   }
 

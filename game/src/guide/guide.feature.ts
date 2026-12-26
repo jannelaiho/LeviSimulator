@@ -1,5 +1,6 @@
 import { defineFeature } from "../features/context";
 import { MEET_ID } from "../interiors/meetroom";
+import { wx } from "../weather/state";
 import { Guide } from "./index";
 
 export default defineFeature("guide", {
@@ -50,6 +51,7 @@ export default defineFeature("guide", {
       coldPost: () => ctx.maybe("coldspot")?.post() ?? null,
       newsStand: () => ctx.maybe("pressphoto")?.stand() ?? null,
       coldNight: () => ctx.maybe("coldspot")?.night() ?? false,
+      weather: () => wx.kind,
       ach: (id) => {
         const ch = profiles.playing;
         const achv = ctx.maybe("achievements");

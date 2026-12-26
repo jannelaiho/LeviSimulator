@@ -18,6 +18,7 @@ import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../../../places/levi/content/tours/defs";
 import { activeEntries, arrivedText, atMark, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
 import { pickTonight, type Tonight } from "./evening";
+import { pickWork, type Work } from "./work";
 import { atNight, tipBeats, TipPace, type TipRank } from "./tipRules";
 import { onTouch } from "../ui/touchTexts";
 
@@ -52,6 +53,7 @@ export interface GuideOptions {
   coldPost: () => Pos | null;
   newsStand: () => Pos | null;
   coldNight: () => boolean;
+  weather: GuideCtx["weather"];
   downhillM: () => number;
   crawlBest: () => number;
   ach: (id: string) => boolean;
@@ -72,6 +74,8 @@ export interface MapPoi {
 const RACK_REACH_M = 1.8;
 const STORE = "levi.guide.v1";
 const HINT_KEY = "levi.guide.hint";
+const SAME_SPOT_M = 30;
+const sameSpot = (a: Pos, b: Pos): boolean => Math.hypot(a.x - b.x, a.z - b.z) < SAME_SPOT_M;
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 
 const CSS = `
@@ -159,6 +163,7 @@ export class Guide {
       coldPost: o.coldPost,
       newsStand: o.newsStand,
       coldNight: o.coldNight,
+      weather: o.weather,
       downhillM: o.downhillM,
       crawlBest: o.crawlBest,
       crime: this.crime,
@@ -354,6 +359,11 @@ export class Guide {
     return pickTonight(activeEntries(), c, (e) => this.posOf(e, c));
   }
 
+  workToday(): Work | null {
+    const c = this.ctx();
+    return pickWork(activeEntries(), c, (e) => this.posOf(e, c));
+  }
+
   setWaypoint(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos): void {
     this.mark(e, p);
     this.o.closePhone();
@@ -376,8 +386,8 @@ export class Guide {
     this.pin = null;
   }
 
-  isMarked(id: string): boolean {
-    return this.wp?.id === id;
+  isMarked(id: string, at?: Pos): boolean {
+    return this.wp?.id === id && (!at || sameSpot(this.wp, at));
   }
 
   clearWaypoint(): void {

@@ -21,6 +21,7 @@ import { lateShaders, leaveOutDraws, watchShaders } from "./helpers/shaderWatch.
 import { enterSeeded, readSeed, seedPage, settleShade, untilSeeded } from "./helpers/seededTrip.mjs";
 import { doorFadeOver, enterVenue, leaveVenue } from "./helpers/venueStop.mjs";
 import { GPU_ARGS, SOFTWARE, enterGame, neutralQuery, realErrors, setClock, suppressDraws, waitTitle, watchErrors, webglRenderer, until } from "./lib.mjs";
+import { checkStyle as checkStyleId } from "./look-styles.mjs";
 
 const a = process.argv.slice(2);
 const [base, out, label] = a;
@@ -48,12 +49,9 @@ try {
 }
 const seed = readSeed(has("seed") ? (opt("seed") ?? "") : null);
 const style = opt("style", "");
+if (has("style")) checkStyleId(style);
 const dpr = Number(opt("dpr", phone ? devices["iPhone 13 landscape"].deviceScaleFactor : 1));
-const usageError = !(dpr > 0)
-  ? "--dpr is a number above 0, e.g. --dpr 2"
-  : has("style") && !/^\w+$/.test(style)
-    ? "--style needs a style id"
-    : stopsFault(stops, { seeded: seed !== null, aurora });
+const usageError = !(dpr > 0) ? "--dpr is a number above 0, e.g. --dpr 2" : stopsFault(stops, { seeded: seed !== null, aurora });
 if (usageError) {
   console.error(usageError);
   process.exit(2);

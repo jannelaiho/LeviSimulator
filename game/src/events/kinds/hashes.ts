@@ -21,4 +21,5 @@ export const KIND_HASHES: Record<RegisteredKind, number> = {
   sunrise: 35,
   nuutti: 37,
   trulli: 38,
+  kokko: 39,
 };

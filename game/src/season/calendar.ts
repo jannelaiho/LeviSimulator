@@ -1,7 +1,7 @@
 // Periods are real-date windows in Europe/Helsinki; offSeason (Jun 1 - Sep 30) keeps the kaamos winter, snow included.
 import { place } from "../place/index.ts";
 import pack from "../../../places/levi/seasons.json" with { type: "json" };
-import { easterDay, type EasterDay } from "./easter";
+import { easterDay, type EasterDay, isHolySaturday } from "./easter";
 import { dayStrength, summerTime, sunOn, type Sun } from "./solar";
 
 export type SeasonId = "early" | "kaamos" | "advent" | "xmas" | "nye" | "skiweek" | "spring" | "vappu";
@@ -25,6 +25,7 @@ export interface Season {
   firstSunrise: boolean;
   soupDay: boolean;
   easter: EasterDay;
+  holySaturday: boolean;
 }
 
 const NAMES = pack.names as Record<SeasonId, string>;
@@ -137,6 +138,7 @@ export function seasonAt(ms: number): Season {
     firstSunrise,
     soupDay: new Date(Date.UTC(p.y, p.mo - 1, p.d)).getUTCDay() === THURSDAY,
     easter,
+    holySaturday: isHolySaturday(p.y, p.mo, p.d),
   };
 }
 

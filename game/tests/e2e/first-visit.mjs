@@ -6,6 +6,7 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { pack, packedType } from "../helpers/packed.mjs";
 import { enterGame, GPU_ARGS, hudLive, neutralQuery, suppressDraws, waitTitle } from "./lib.mjs";
+import { checkStyle } from "./look-styles.mjs";
 
 const args = process.argv.slice(2);
 const dist = args[0] && !args[0].startsWith("--") ? path.resolve(args[0]) : "";
@@ -16,6 +17,7 @@ if (!dist || !fs.existsSync(path.join(dist, "index.html"))) {
 const opt = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : fallback);
 const mbit = Number(opt("mbit", 10));
 const top = Number(opt("top", 10));
+checkStyle(opt("style", "painted"));
 
 const PLAIN = { ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2" };
 

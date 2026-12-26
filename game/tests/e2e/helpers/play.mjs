@@ -1,7 +1,8 @@
 // Plays the game as a person at the keyboard does, for play-test steps: `lib.play` in docs/agent-testing-run.md.
 // Every move is a key. Only the camera is turned by script, in place of the mouse, and a goal over 60 m away is first
 // brought near with a teleport (goNear) by everything but walk and ski.
-import { pressAction, simWait, sleep, teleport, until } from "../lib.mjs";
+import { pressAction, resumeGame, simWait, sleep, teleport, until } from "../lib.mjs";
+import { LAYOUTS, typedOn } from "./layouts.mjs";
 import { planRoute } from "./route.mjs";
 import { HILL } from "./sledhill.mjs";
 
@@ -942,6 +943,46 @@ export async function holdKey(page, code, seconds = 0.7) {
   } finally {
     await page.keyboard.up(code);
   }
+}
+
+// Runs in the page before the game's scripts, so the game's first key listener already reads the layout's letter.
+function installLayout(typed) {
+  for (const type of ["keydown", "keyup"])
+    window.addEventListener(
+      type,
+      (e) => {
+        const key = e.isTrusted && typed[sessionStorage.getItem("zz.layout")]?.[e.shiftKey ? 1 : 0][e.code];
+        if (key) Object.defineProperty(e, "key", { value: key, configurable: true });
+      },
+      true,
+    );
+}
+
+const layoutPages = new WeakSet();
+
+/**
+ * Makes the page's keys type what a French ("fr") or German ("de") keyboard types, or an American one again (null), for
+ * engines that cannot be given a real layout. Reloads the page. Keys stay the physical ones ("KeyW" types z on "fr"),
+ * only the press carries the letter (a text field still gets the American one), and only a real press counts, so give it a length: page.keyboard.press("KeyW", { delay: 60 }).
+ */
+export async function keyboardLayout(page, layout) {
+  if (layout !== null && !LAYOUTS[layout]) throw new Error(`keyboardLayout: no layout "${layout}", only ${Object.keys(LAYOUTS).join(", ")}`);
+  if (!layoutPages.has(page)) {
+    const codes = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((c) => `Key${c}`);
+    for (let i = 0; i < 10; i++) codes.push(`Digit${i}`);
+    codes.push("Minus", "Equal", "BracketLeft", "BracketRight", "Semicolon", "Quote", "Backquote", "Backslash", "IntlBackslash", "Comma", "Period", "Slash");
+    const table = (name, shift) => Object.fromEntries(codes.map((code) => [code, typedOn(name, code, shift)]));
+    await page.addInitScript(installLayout, Object.fromEntries(Object.keys(LAYOUTS).map((name) => [name, [table(name, false), table(name, true)]])));
+    layoutPages.add(page);
+  }
+  await page.evaluate((name) => {
+    if (name) sessionStorage.setItem("zz.layout", name);
+    else sessionStorage.removeItem("zz.layout");
+    // what the game learnt about the keyboard before
+    localStorage.removeItem("levisim.keys");
+  }, layout);
+  await page.reload();
+  await resumeGame(page, { online: true });
 }
 
 const RUN_OUT = 92; // TRAP_S in src/sledhill/site.ts

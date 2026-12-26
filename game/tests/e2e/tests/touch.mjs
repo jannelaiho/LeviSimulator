@@ -2,6 +2,13 @@
 // covers: game/src/ui/touch.ts
 // covers: game/src/ui/touchModes.ts
 // covers: game/src/ui/touchArc.ts
+// covers: game/src/ui/touchConfirm.ts
+// covers: game/src/ui/touchCss.ts
+// covers: game/src/ui/touchDom.ts
+// covers: game/src/ui/touchKeys.ts
+// covers: game/src/ui/touchLabels.ts
+// covers: game/src/ui/touchPages.ts
+// covers: game/src/ui/touchPlaces.ts
 // covers: game/src/ui/device.ts
 import { chromium, devices } from "playwright";
 import {

@@ -123,12 +123,17 @@ const breathTest = (intox, money = 1000, { banned = false, kind = "car", heat = 
   ok(s.events.length === 1, "and not again");
 }
 {
-  const { s, v } = breathTest(0, 1000, { banned: true });
+  const { s, d, v } = breathTest(0, 1000, { banned: true });
+  ok(d.police.seq?.noLicence === true, "the officer talks about the licence");
   ok(s.stats.money === 1000 - M.NO_LICENCE_FINE && !v.impounded, `driving without a licence costs one fine and the car stays (€${s.stats.money} left)`);
   ok(M.licenceBanned(s), "and the licence is still gone");
 }
 ok(breathTest(0, 30.5, { banned: true }).s.stats.money === 0.5, "a fine takes no more than the wallet holds");
-ok(breathTest(0, 1000, { banned: true, kind: "kicksled" }).s.stats.money === 1000, "a kick sled needs no licence");
+{
+  const { s, d } = breathTest(0, 1000, { banned: true, kind: "kicksled" });
+  ok(s.stats.money === 1000 && !d.police.seq?.noLicence, "a kick sled needs no licence");
+}
+ok(!M.licenceBanned(breathTest(40, 1000, { kind: "kicksled" }).s), "and nobody loses the licence on one");
 ok(breathTest(0, 1000, { banned: true, snow: 1 }).s.stats.money === 1000 - M.NO_LICENCE_FINE, "snow on the windows adds no second fine");
 {
   const { s, v } = breathTest(0, 1000, { banned: true, stolen: true, heat: 60 });

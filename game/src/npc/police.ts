@@ -38,7 +38,7 @@ export interface PoliceOrders {
     cyaw: number;
     impound: boolean;
     drunk: boolean;
-    banned?: boolean;
+    noLicence?: boolean;
   } | null;
   dvan?: { x: number; z: number; yaw: number; speed: number; phase: string } | null;
   stopped?: boolean;
@@ -1520,7 +1520,7 @@ export class PoliceForce {
             2,
             st.impound
               ? "Ulos autosta, kiitos. Auto jää tähän. (Out, please. The car stays here.)"
-              : st.banned
+              : st.noLicence
                 ? "Ei korttia? Sitten hiljaa kotiin. (No licence? Then slowly home.)"
                 : "Kiitos. Hyvää matkaa! (Have a good trip!)",
           );

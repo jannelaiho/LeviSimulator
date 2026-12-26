@@ -1793,6 +1793,7 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
     const fine = Math.min(Math.floor(st.money), NO_LICENCE_FINE);
     st.money -= fine;
     d.policeCd = NO_LICENCE_REST_S;
+    if (c.seq) c.seq.noLicence = true;
     toast(s, `Driving with no licence: €${fine} fine. It is gone until ${reopens(s, d.licenceUntil!)}.`, "bad");
     return;
   }
@@ -1827,13 +1828,14 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
   if (v) impoundLater(s, v, w, c);
   d.heat = 0;
   clearWanted(s);
-  if (drunk) {
+  const losesLicence = drunk && (!v || VEHICLE_SPECS[v.kind].licence);
+  if (losesLicence) {
     d.licenceBanDay = day(s);
     d.licenceUntil = s.time + LICENCE_BAN_MIN;
   }
   toast(
     s,
-    `${what}. Fine €${fine}${unpaid ? ` (+€${unpaid} invoiced)` : ""}${drunk ? `, licence gone until ${reopens(s, d.licenceUntil!)}` : ""}. Car impounded.`,
+    `${what}. Fine €${fine}${unpaid ? ` (+€${unpaid} invoiced)` : ""}${losesLicence ? `, licence gone until ${reopens(s, d.licenceUntil!)}` : ""}. Car impounded.`,
     "bad",
   );
   void hourOfDay;

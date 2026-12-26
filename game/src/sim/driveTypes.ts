@@ -73,6 +73,7 @@ export interface PoliceState {
     t: number;
     walk: number;
     impound: number;
+    noLicence?: boolean;
     carX: number;
     carZ: number;
     carYaw: number;

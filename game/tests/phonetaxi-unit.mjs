@@ -1,5 +1,9 @@
 import fs from "node:fs";
 import { phoneTaxiVenues } from "../src/player/phoneTaxi.ts";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { bundle } from "./helpers/bundle.mjs";
+
+installBrowserStubs();
 
 const features = JSON.parse(fs.readFileSync(new URL("../public/world/features.json", import.meta.url), "utf8"));
 let bad = 0;
@@ -37,6 +41,27 @@ ok(
   selected.every((venue, index) => !selected[index + 1] || venue.name <= selected[index + 1].name),
   "the real venue destinations are deterministically sorted",
 );
+
+{
+  const M = await bundle(`
+export { PhoneTaxiApp } from "./src/player/phoneTaxiApp.ts";
+export { newState } from "./src/sim/state.ts";
+export { driveOf } from "./src/sim/vehicle.ts";
+`);
+  const s = M.newState(0, 0, 1);
+  const status = { innerHTML: "" };
+  const host = { o: { getState: () => s }, screen: { querySelector: (q) => (q === ".ph-status" ? status : null) } };
+  const app = new M.PhoneTaxiApp(host, {});
+  const lines = (t) => {
+    M.driveOf(s).taxi = { phase: "waiting", x: 2, z: 0, yaw: 0, speed: 0, t, dest: { name: "Hotel", x: 900, z: 0 }, fee: 30 };
+    app.render(false);
+    return status.innerHTML.split("</div>")[0].split("<br>");
+  };
+  const first = lines(2);
+  const later = lines(40);
+  ok(first.at(-1) === "Leaves in 43 s" && later.at(-1) === "Leaves in 5 s", "the taxi's countdown has a line of its own");
+  ok(first.length === later.length && first.slice(0, -1).join() === later.slice(0, -1).join(), "so the card keeps its height while the seconds pass");
+}
 
 if (bad) {
   console.log("SOME FAILED");

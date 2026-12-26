@@ -115,7 +115,7 @@ The code was reformatted once by Biome in a single commit, listed in `.git-blame
 
 `tools/playtest-list.sh` prints what merged since the last published release and was not tried by hand, taken from
 each pull request's "Not verified" section. Releases go out by themselves, so run it once a day with `--since` set to a day
-ago and give the owner the list.
+ago and start the day's play-test (the `playtest` skill) from it. Agents try these; the owner is not sent a test list.
 
 ## Pull requests from forks
 

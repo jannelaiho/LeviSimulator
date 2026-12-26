@@ -94,20 +94,24 @@ const most = (list, from = 0, to = list.length * DT) => Math.max(...list.slice(a
 const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
 
 {
-  /** messages every 100 ms, but for `gap` ms before the last one, when the game has put in a copy of the one before */
-  const going = (mps, { flags = 0, gap = 100, secs = 1 } = {}) => {
+  /** messages every 100 ms, but for one `gap`, when the game puts in a copy of the one before; `after`: how many have come since */
+  const going = (mps, { flags = 0, gap = 100, secs = 1, after = 0 } = {}) => {
     const at = (t) => ({ t, x: 0, z: (-mps * t) / 1000, speed: mps, flags, mode: "lift" });
     const list = Array.from({ length: secs * 10 }, (_, i) => at(i * 100));
     const last = list.at(-1);
     if (gap > 200) list.push({ ...last, t: last.t + gap - 100 });
-    return [...list, at(last.t + gap)];
+    return [...list, ...Array.from({ length: after + 1 }, (_, i) => at(last.t + gap + i * 100))];
   };
   ok(g.hurriesOnLift(going(5, { flags: g.F.hurriesLift }).slice(-1), "chair"), "who holds the key hurries from their first message on");
   ok(g.hurriesOnLift(going(25), "chair") && g.hurriesOnLift(going(15), "tow"), "so does who only follows, by their pace");
   ok(!g.hurriesOnLift(going(5), "cabin") && !g.hurriesOnLift(going(3), "tow") && !g.hurriesOnLift([], "chair"), "at the usual pace nobody does");
   ok(
-    [250, 300, 500, 900, 2000].every((gap) => !g.hurriesOnLift(going(5, { gap }), "chair") && !g.hurriesOnLift(going(3, { gap }), "tow")),
-    "also when a message comes late",
+    [250, 300, 500, 900, 2000].every((gap) =>
+      Array.from({ length: 12 }, (_, after) => after).every(
+        (after) => !g.hurriesOnLift(going(5, { gap, after }), "chair") && !g.hurriesOnLift(going(3, { gap, after }), "tow"),
+      ),
+    ),
+    "also when a message comes late, and after it",
   );
 }
 

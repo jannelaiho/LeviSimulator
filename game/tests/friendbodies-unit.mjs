@@ -1426,9 +1426,10 @@ for (const [what, state, half, front] of [
     const has = (type, kind) => ropes.hasCarriers(kind, under(type).x, under(type).z);
     ok(has("t-bar", "tow") && has("platter", "tow") && has("chair_lift", "chair") && !has("magic_carpet", "tow"), "on a magic carpet nobody is passed aside");
     const at = { x: X, y: Y, z: Z, yaw: 0 };
+    let asked = 0;
     const out = (hasCarriers) => {
       const shared = new g.SharedLift();
-      shared.ropes = { hurries: () => false, hasCarriers: () => hasCarriers, roomBeside: () => true, clearOfCarriers: () => 0 };
+      shared.ropes = { hurries: () => false, hasCarriers: () => (asked++, hasCarriers), roomBeside: () => true, clearOfCarriers: () => 0 };
       let r;
       for (let i = 0; i < 90; i++) {
         shared.begin(DT);
@@ -1437,6 +1438,7 @@ for (const [what, state, half, front] of [
       return r.x - X;
     };
     ok(out(false) === 0 && out(true) > 1.5, "but stays on the belt, however they hurry");
+    ok(asked === 2, "which is asked once a ride, not every frame");
   }
 
   mine.riddenChairs = [];

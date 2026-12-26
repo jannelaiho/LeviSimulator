@@ -70,7 +70,8 @@ export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind): 
   if (last.flags & F.hurriesLift) return true;
   if (!last.speed) return false;
   let i = samples.length - 2;
-  while (i > 0 && last.t - samples[i].t < PACE_OVER_MS) i--;
+  // after a gap the last place stands there twice, the second time just before the next one: only the first is true
+  while (i > 0 && (last.t - samples[i].t < PACE_OVER_MS || (samples[i].x === samples[i - 1].x && samples[i].z === samples[i - 1].z))) i--;
   const from = samples[i];
   if (!from || from.mode !== "lift" || last.t - from.t < PACE_OVER_MS) return false;
   const mps = (Math.hypot(last.x - from.x, last.z - from.z) / (last.t - from.t)) * 1000;
@@ -118,6 +119,8 @@ class LiftRider implements LiftPlace, RiddenChair {
   restZ = 0;
   chairX = 0;
   chairZ = 0;
+  /** whether this lift has carriers of its own to pass, asked once a ride */
+  hasCarriers: boolean | null = null;
   /** seconds for which this ride still counts as going at another pace than the lift */
   passingFor = 0;
   /** how far to the right of the rope, and how fast that grows */
@@ -210,7 +213,10 @@ export class SharedLift {
   place(id: number, kind: LiftKind, at: Readonly<LiftPlace>, dt: number, heightAt: (x: number, z: number) => number, lateM = 0, hurries = false): LiftRider {
     const r = this.take(id);
     const { host, ahead, moves, nextTo } = r;
-    if (r.kind !== kind) r.host = -1;
+    if (r.kind !== kind) {
+      r.host = -1;
+      r.hasCarriers = null;
+    }
     r.kind = kind;
     r.x = at.x;
     r.y = at.y;
@@ -248,7 +254,7 @@ export class SharedLift {
   }
 
   private keepPace(r: LiftRider, hurries: boolean, dt: number): void {
-    if (this.ropes && hurries !== this.ropes.hurries(r.x, r.z) && this.ropes.hasCarriers(r.kind, r.x, r.z)) {
+    if (this.ropes && hurries !== this.ropes.hurries(r.x, r.z) && (r.hasCarriers ??= this.ropes.hasCarriers(r.kind, r.x, r.z))) {
       r.passingFor = PASSING_S;
       r.slot = 0;
       return;

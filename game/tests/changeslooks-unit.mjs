@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { inWords } from "./e2e/helpers/comparePictures.mjs";
-import { changesLook, fileThatChangesLooks, touchesRooms } from "./helpers/changesLooks.mjs";
+import { changedLooks, changesLook, fileThatChangesLooks, touchesRooms } from "./helpers/changesLooks.mjs";
 
 for (const file of ["game/src/interiors/band.ts", "places/levi/content/interiors/band.ts", "game/src/art/kunta/rooms.ts", "game/src/art/painted/room.ts"])
   assert(touchesRooms(file), file);
@@ -31,6 +35,38 @@ assert.equal(
   "a removed line that reads like a heading",
 );
 assert.equal(fileThatChangesLooks(""), undefined);
+const both = diff("game/src/render/budget.ts", ["+  clamp,"]) + diff("game/src/art/kunta/air.ts", ["+  b();"]);
+assert.equal(
+  fileThatChangesLooks(both, (file) => file === "game/src/render/budget.ts"),
+  "game/src/art/kunta/air.ts",
+  "a cleared file does not clear the next",
+);
+
+const repo = mkdtempSync(path.join(tmpdir(), "changeslooks-"));
+const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.name=T", "-c", "user.email=t@example.invalid", ...args], { encoding: "utf8" });
+const commit = (files) => {
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+    writeFileSync(path.join(repo, file), text);
+  }
+  git("add", "-A");
+  git("commit", "-qm", "x");
+  return git("rev-parse", "HEAD").trim();
+};
+try {
+  git("init", "-qb", "main");
+  const FILE = "game/src/render/budget.ts";
+  const before = 'import { a } from "./a";\n\nexport const near = (x: number) => a(x, 0.5);\n';
+  const base = commit({ [FILE]: before });
+  commit({ [FILE]: 'import {\n  a,\n  b,\n} from "../math";\n\n// how near\nexport const near = (x: number) =>\n  a(x, 0.5); // half\n' });
+  assert.equal(changedLooks(repo, base), undefined, "imports over several lines and comments draw nothing");
+  commit({ [FILE]: before.replace("0.5", "0.6") });
+  assert.equal(changedLooks(repo, base), FILE, "a number in drawing code");
+  commit({ [FILE]: before, "game/src/render/new.ts": 'import { a } from "./a";\n\nexport const n = a;\n' });
+  assert.equal(changedLooks(repo, base), "game/src/render/new.ts", "a new file");
+} finally {
+  rmSync(repo, { recursive: true, force: true });
+}
 
 assert.equal(inWords({ changed: 0, little: 0 }), "the same");
 assert.equal(inWords({ changed: 0, little: 85 }), "85.0 % of the picture changed a little", "a faint change of the whole picture is not the same");

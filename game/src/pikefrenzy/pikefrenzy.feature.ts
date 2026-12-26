@@ -2,11 +2,12 @@ import { lakeAt } from "../sim/iceField";
 import { senderElsewhere } from "../net/heard";
 import { Witness } from "../net/witness";
 import { defineFeature } from "../features/context";
+import type { SimState } from "../sim/types";
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
 import { noteOn } from "../events/done";
 import { notify } from "../ui/notif";
-import { ALERT_MIN, Claims, GIANT_ODDS, giantKg, REMIND_S, ROOM_WON_KEY, windowAt, WON_KEY, type Window } from "./rules";
+import { ALERT_MIN, Claims, GIANT_ODDS, giantKg, REMIND_S, ROOM_WON_KEY, SAVE_AGAIN_S, SETTLE_S, windowAt, WON_KEY, type Window } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -78,6 +79,12 @@ export default defineFeature("pikefrenzy", {
     // won, but the prize is not in the save yet: until it is, closing the page must leave the pike to be won again,
     // so neither this browser nor the room is told that it is paid
     let owed = "";
+    let owedDay = 0;
+    let saveAt = 0;
+    let refusedIn: SimState | null = null;
+    // the frenzy whose claims are still answered: the running one, and for SETTLE_S the one that has just ended
+    let settling: Window | null = null;
+    let settleEnd = 0;
     let dayShift = 0;
     let lastTime = -1;
     let skipped = 0;
@@ -114,6 +121,7 @@ export default defineFeature("pikefrenzy", {
       if (c) audio.playOutdoors(name, c.x, ctx.world.heightAt(c.x, c.z) + 1, c.z, { gain, delay, ref: 10 });
     };
     const tellWon = (day: number): boolean => net.sendQuest("done", PIKE_QID, [day, owed ? UNPAID : PAID]);
+    const savedSince = (): boolean => !!profiles.playing && profiles.store.isKept(profiles.playing.id);
     const live = (): boolean => !!pf.win && !pf.claims.decided(pf.win.day);
 
     ctx.get("minigames").whenLoaded((_m, i) => {
@@ -138,8 +146,8 @@ export default defineFeature("pikefrenzy", {
 
     const stopListening = net.listenQuest(PIKE_QID, (id, nick, op, data) => {
       const day = Number(data[0]);
-      // only the day running now can be won: a made-up day from another client must not switch off later frenzies
-      if (op !== "done" || !Number.isInteger(day) || (day !== pf.win?.day && day !== landed)) return;
+      // only the day being settled can be won: a made-up day from another client must not switch off later frenzies
+      if (op !== "done" || !Number.isInteger(day) || (day !== settling?.day && day !== landed)) return;
       const had = landed === day;
       const settled = data[1] === PAID;
       const final = settled || data[1] === UNPAID;
@@ -184,12 +192,16 @@ export default defineFeature("pikefrenzy", {
       const cur = pf.win;
       if (!cur || t < cur.start || t >= cur.end) pf.win = pf.forced && t >= pf.forced.start && t < pf.forced.end ? pf.forced : windowAt(t);
       const w = pf.win;
-      if (w !== cur) {
-        sawAll = !!w && net.client.isOnline && t - w.start < SAW_START_MIN;
+      if (w && w !== settling) {
+        sawAll = net.client.isOnline && t - w.start < SAW_START_MIN;
         witness.start(nowSec(), sawAll);
       }
+      if (w) {
+        settling = w;
+        settleEnd = nowSec() + SETTLE_S;
+      } else if (nowSec() >= settleEnd) settling = null;
       if (!net.client.isOnline) missedSome();
-      if (w) watchIce(nowSec());
+      if (settling) watchIce(nowSec());
       if (net.client.isOnline && net.client.room !== room) {
         missedSome();
         room = net.client.room;
@@ -210,16 +222,29 @@ export default defineFeature("pikefrenzy", {
         restored = w;
         if (noteOn(WON_KEY, `${w.day}`) === `${w.day}`) pf.claims.restore(w.day);
       }
-      if (owed && f.state.claims?.[ROOM_WON_KEY] === owed) {
-        if (profiles.save(f.state)) storeWin(owed);
+      // the trip that held the prize was left without a save and loaded again from before the win
+      if (owed && refusedIn && refusedIn !== f.state && f.state.claims?.[ROOM_WON_KEY] !== owed) {
         owed = "";
-        remindAt = 0;
+        refusedIn = null;
+        wonKey = storedWin();
+        pf.claims.forget(owedDay);
       }
-      if (w && nowSec() >= remindAt && pf.claims.won(w.day)) {
-        const here = net.remotes.map.size > 0 && wonKey === winKey(w.day);
-        if (!here || tellWon(w.day)) remindAt = nowSec() + REMIND_S;
+      if (owed && (nowSec() >= saveAt || savedSince()) && f.state.claims?.[ROOM_WON_KEY] === owed) {
+        if (profiles.save(f.state)) {
+          storeWin(owed);
+          owed = "";
+          refusedIn = null;
+          remindAt = 0;
+        } else {
+          refusedIn = f.state;
+          saveAt = nowSec() + SAVE_AGAIN_S;
+        }
       }
-      if (nowSec() >= vouchAt && (paidDay !== w?.day || net.sendQuest("done", PIKE_QID, [paidDay, PAID, 1]))) vouchAt = Infinity;
+      if (settling && nowSec() >= remindAt && pf.claims.won(settling.day)) {
+        const here = net.remotes.map.size > 0 && wonKey === winKey(settling.day);
+        if (!here || tellWon(settling.day)) remindAt = nowSec() + REMIND_S;
+      }
+      if (nowSec() >= vouchAt && (paidDay !== settling?.day || net.sendQuest("done", PIKE_QID, [paidDay, PAID, 1]))) vouchAt = Infinity;
       if (unsent && landed && (!net.client.isOnline || net.sendQuest("done", PIKE_QID, [landed]))) {
         unsent = false;
         // skipped into a day the room has not reached: a win for this player only
@@ -232,6 +257,9 @@ export default defineFeature("pikefrenzy", {
         if (claimKey) {
           wonKey = claimKey;
           owed = claimKey;
+          owedDay = landed;
+          saveAt = 0;
+          refusedIn = null;
         }
         landed = 0;
         ctx.push({ type: "pike", kg: landedKg, room: claimKey || undefined });

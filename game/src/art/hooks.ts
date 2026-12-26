@@ -14,98 +14,98 @@ import type { MatClass } from "../interiors/geo";
 import type { InteriorLayout } from "../interiors/layoutTypes";
 
 export interface ArtMaterials {
-  sky: THREE.ShaderMaterial;
+  animals: THREE.MeshLambertMaterial;
   aurora: THREE.ShaderMaterial;
-  eventAurora: THREE.ShaderMaterial;
-  ground: THREE.MeshLambertMaterial;
-  roads: THREE.MeshLambertMaterial;
-  /** The square's stones, worn through the snow; its `uv` counts 4 m. */
-  paving: THREE.MeshLambertMaterial;
-  /** Cross-country tracks. */
-  skiTrails: THREE.MeshLambertMaterial;
-  /** Heaps standing on the ground: snowbanks, drifts against walls, jumps and shaped turns. */
-  snowPiles: THREE.Material;
-  /** What stands about outdoors: stones, bushes, stumps, benches, snow cannons, things in the yards. White vertex colour is snow lying on it. */
-  scenery: THREE.MeshLambertMaterial;
-  /** Ski, tyre and foot marks, multiplied onto the snow. */
-  tracks: THREE.ShaderMaterial;
-  skiSpray: THREE.ShaderMaterial;
-  /** Snow thrown up by falls and wheels; one material per puff, its `opacity` falls as it ages. `userData.spray`: off a vehicle, seen in front of it. */
-  snowPuffs: THREE.SpriteMaterial;
-  pisteMarkers: THREE.MeshLambertMaterial;
-  lampHalos: THREE.PointsMaterial;
-  /** The soft dark patch under each person's feet. */
-  footShadows: THREE.ShaderMaterial;
-  trees: THREE.MeshLambertMaterial;
-  treeCards: THREE.MeshLambertMaterial;
-  walls: THREE.MeshLambertMaterial;
-  logs: THREE.MeshLambertMaterial;
-  roofs: THREE.MeshLambertMaterial;
-  /** Doors, window frames, ledges, balconies and everything else fixed to a building. */
-  fittings: THREE.MeshLambertMaterial;
-  /** Every board with writing on it: venue names, shop fronts, hanging signs, street and piste signs. */
-  signs: THREE.MeshBasicMaterial | THREE.MeshLambertMaterial;
-  flames: THREE.MeshBasicMaterial;
-  /** Paint, metal and cloth of what moves: vehicles, helicopters, lift chairs, event sleighs and suitcases. Called for each material. */
-  things: THREE.Material;
-  /** The shaggy coats and masks of the goats on 13 January, after `things`. `lock` runs 0 to 1 down each tuft of wool and is -1 elsewhere; a coat's own colour is its instance colour, which a mask lacks. */
-  fleece: THREE.MeshLambertMaterial;
-  /** Windows of vehicles, see-through or not. */
-  glass: THREE.Material;
+  beaconIcons: THREE.SpriteMaterial;
+  beacons: THREE.ShaderMaterial;
+  body: THREE.MeshStandardMaterial;
+  /** Draws the new people's shadows: a style that moves their vertices does it here too. */
+  bodyShadow: THREE.MeshDepthMaterial;
+  breath: THREE.ShaderMaterial;
   /** The see-through hoods on lift chairs. */
   bubbles: THREE.MeshLambertMaterial;
-  /** Additive flames, sparks and small lamps. */
-  sparks: THREE.Material;
-  /** Headlight beams, halos round lamps and the glow round a fire. */
-  lampPools: THREE.Material;
-  beacons: THREE.ShaderMaterial;
-  beaconIcons: THREE.SpriteMaterial;
-  /** The light to walk to in a dream. */
-  guidingLight: THREE.SpriteMaterial;
-  people: THREE.MeshStandardMaterial;
-  body: THREE.MeshStandardMaterial;
-  snowfall: THREE.ShaderMaterial;
-  snowfallNear: THREE.ShaderMaterial;
-  smoke: THREE.ShaderMaterial;
   cannonSpray: THREE.ShaderMaterial;
-  breath: THREE.ShaderMaterial;
-  /** Snow streaming low over the open fell. */
-  spindrift: THREE.ShaderMaterial;
-  /** Snow blown along the ground. */
-  looseSnow: THREE.PointsMaterial;
-  /** Drops thrown up when somebody falls through the ice. */
-  waterDrops: THREE.PointsMaterial;
+  /** The lit haze that drifts over a techno dance floor. */
+  clubHaze: THREE.ShaderMaterial;
   /** The player's extra breath below -15 C, on top of `breath`. */
   coldBreath: THREE.PointsMaterial;
+  /** The disco floor: one lit tile per instance, its colour set on the beat. */
+  danceFloor: THREE.MeshBasicMaterial;
+  eventAurora: THREE.ShaderMaterial;
   eventFlames: THREE.ShaderMaterial;
-  /** The heaps at the foam party. */
-  foam: THREE.MeshLambertMaterial;
   eventPuffs: THREE.ShaderMaterial;
   eventVeil: THREE.MeshBasicMaterial;
+  /** Doors, window frames, ledges, balconies and everything else fixed to a building. */
+  fittings: THREE.MeshLambertMaterial;
+  flames: THREE.MeshBasicMaterial;
+  /** The shaggy coats and masks of the goats on 13 January, after `things`. `lock` runs 0 to 1 down each tuft of wool and is -1 elsewhere; a coat's own colour is its instance colour, which a mask lacks. */
+  fleece: THREE.MeshLambertMaterial;
+  /** The heaps at the foam party. */
+  foam: THREE.MeshLambertMaterial;
+  /** The soft dark patch under each person's feet. */
+  footShadows: THREE.ShaderMaterial;
+  /** Windows of vehicles, see-through or not. */
+  glass: THREE.Material;
+  ground: THREE.MeshLambertMaterial;
+  /** The light to walk to in a dream. */
+  guidingLight: THREE.SpriteMaterial;
+  iceHole: THREE.ShaderMaterial;
+  lampHalos: THREE.PointsMaterial;
+  /** Headlight beams, halos round lamps and the glow round a fire. */
+  lampPools: THREE.Material;
+  logs: THREE.MeshLambertMaterial;
+  /** Snow blown along the ground. */
+  looseSnow: THREE.PointsMaterial;
+  outline: THREE.ShaderMaterial;
+  /** The painted view from the windows of the fell-top restaurant. */
+  panorama: THREE.MeshBasicMaterial;
+  /** The square's stones, worn through the snow; its `uv` counts 4 m. */
+  paving: THREE.MeshLambertMaterial;
+  people: THREE.MeshStandardMaterial;
+  picture: THREE.ShaderMaterial;
+  pisteMarkers: THREE.MeshLambertMaterial;
+  roads: THREE.MeshLambertMaterial;
   /** The sparks of the New Year show and of players' own rockets, and of the village fireworks. See `art/burst.ts`. */
   rocketSparks: THREE.ShaderMaterial;
   /** The line behind each of those sparks, not drawn on Low graphics. */
   rocketStreaks: THREE.LineBasicMaterial;
-  /** Draws the new people's shadows: a style that moves their vertices does it here too. */
-  bodyShadow: THREE.MeshDepthMaterial;
+  roofs: THREE.MeshLambertMaterial;
   /** Everything built into a room: `solid`, `glow`, `glass`, the contact `shade` on the floor and light beams (`additive`). */
   room: Record<MatClass, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial>;
-  /** Signs, menus, screens and neon inside a room, one material each. */
-  roomSign: THREE.MeshLambertMaterial | THREE.MeshBasicMaterial;
-  iceHole: THREE.ShaderMaterial;
   /** Sauna steam and the mist over the ice hole: soft round points whose `opacity` changes as they fade. */
   roomMist: THREE.PointsMaterial;
-  /** The lit haze that drifts over a techno dance floor. */
-  clubHaze: THREE.ShaderMaterial;
-  /** The disco floor: one lit tile per instance, its colour set on the beat. */
-  danceFloor: THREE.MeshBasicMaterial;
-  /** The painted view from the windows of the fell-top restaurant. */
-  panorama: THREE.MeshBasicMaterial;
-  animals: THREE.MeshLambertMaterial;
-  outline: THREE.ShaderMaterial;
-  picture: THREE.ShaderMaterial;
+  /** Signs, menus, screens and neon inside a room, one material each. */
+  roomSign: THREE.MeshLambertMaterial | THREE.MeshBasicMaterial;
+  /** What stands about outdoors: stones, bushes, stumps, benches, snow cannons, things in the yards. White vertex colour is snow lying on it. */
+  scenery: THREE.MeshLambertMaterial;
   /** The glow in front of the venue signs; it goes through `lampHalos` first. */
   signHalo: THREE.PointsMaterial;
+  /** Every board with writing on it: venue names, shop fronts, hanging signs, street and piste signs. */
+  signs: THREE.MeshBasicMaterial | THREE.MeshLambertMaterial;
+  skiSpray: THREE.ShaderMaterial;
+  /** Cross-country tracks. */
+  skiTrails: THREE.MeshLambertMaterial;
+  sky: THREE.ShaderMaterial;
+  smoke: THREE.ShaderMaterial;
+  /** Heaps standing on the ground: snowbanks, drifts against walls, jumps and shaped turns. */
+  snowPiles: THREE.Material;
+  /** Snow thrown up by falls and wheels; one material per puff, its `opacity` falls as it ages. `userData.spray`: off a vehicle, seen in front of it. */
+  snowPuffs: THREE.SpriteMaterial;
+  snowfall: THREE.ShaderMaterial;
+  snowfallNear: THREE.ShaderMaterial;
+  /** Additive flames, sparks and small lamps. */
+  sparks: THREE.Material;
+  /** Snow streaming low over the open fell. */
+  spindrift: THREE.ShaderMaterial;
+  /** Paint, metal and cloth of what moves: vehicles, helicopters, lift chairs, event sleighs and suitcases. Called for each material. */
+  things: THREE.Material;
+  /** Ski, tyre and foot marks, multiplied onto the snow. */
+  tracks: THREE.ShaderMaterial;
+  treeCards: THREE.MeshLambertMaterial;
+  trees: THREE.MeshLambertMaterial;
+  walls: THREE.MeshLambertMaterial;
+  /** Drops thrown up when somebody falls through the ice. */
+  waterDrops: THREE.PointsMaterial;
 }
 
 export interface ArtShaders {
@@ -113,56 +113,56 @@ export interface ArtShaders {
   lightRamp: string;
   rimLight: string;
   snow: string;
-  snowNormal: string;
   snowGlow: string;
+  snowNormal: string;
 }
 
 export interface ArtValues {
-  /** Whether the ground is painted from its aerial picture. Where `shaders.snow` never reads `map`, say false and nobody downloads it. */
-  groundPicture: boolean;
-  /** Each part of a vehicle, once, with today's colours painted in; `dirt` runs 0..1 down the bodywork. */
-  vehiclePart: { geometry: THREE.BufferGeometry; role: Role; color: THREE.Color };
-  /** Each part of a parked car, once per model, before all of them are packed into the shared props mesh. */
-  parkedPart: Part & { role: Role };
-  roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
   buildings: {
     /** Icicles, log ends, specks in the plaster and the modelled eaves on the square, which hang on an unbent roof. */
     trinkets: boolean;
     /** How far away window frames and sills are drawn, in metres. */
     trimRangeM: number;
   };
-  /** The lit tree on the square, 12 m tall: where its star sits, and its widest radius per metre of height. */
-  squareTree: { starY: number; girth: number };
-  /** Whether a postal carrier with a kick sled does a daily round in the village. */
-  postRound: boolean;
   /** How many flakes are drawn when `amount` of 0 to 1 falls and the graphics tier allows `most`. */
   flakeCount(amount: number, most: number): number;
-  /** How much of the light under a venue's sign is plain warm lamplight, not the colour of its kind, 0 to 1. */
-  signLightWarmth: number;
-  /** Whether the sparks of the New Year show and of players' rockets flicker. */
-  rocketFlicker: boolean;
-  /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
-  sunLift: number;
-  /** What lamps and fires keep of their strength by day: their pools on the ground, and the nearest ones on everything round them. */
-  lampsByDay: { ground: number; near: number };
   /** How many reads the noise of the ground, roads, roof snow and log walls may take where it is seen at a slant. The ground asks for it some twenty times a pixel. */
   groundNoiseAniso: number;
-  /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines, `samples` is the scene's edge smoothing. */
-  outline: { line: number; lineFar: number; ao: number; allowed: boolean; samples: number };
-  /** How far a snowstorm event pulls the fog to its own blue-white, 0 to 1. */
-  stormFogTint: number;
-  /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
-  roomPlan: InteriorLayout;
+  /** Whether the ground is painted from its aerial picture. Where `shaders.snow` never reads `map`, say false and nobody downloads it. */
+  groundPicture: boolean;
   /** A fixed 0 to 1 beat for every lamp in a room, so none of them jumps with the music. Null follows the music. */
   lampBeat: number | null;
-  /** The colours and run lines of both maps. */
-  map: MapLook;
-  /** What people carry and the figure drawn far away, indexed by `PART` in `npc/rig.ts`. */
-  peopleParts: THREE.BufferGeometry[];
+  /** What lamps and fires keep of their strength by day: their pools on the ground, and the nearest ones on everything round them. */
+  lampsByDay: { ground: number; near: number };
   /** The floor people board a lift from. */
   liftFloor: string;
+  /** The colours and run lines of both maps. */
+  map: MapLook;
+  /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines, `samples` is the scene's edge smoothing. */
+  outline: { line: number; lineFar: number; ao: number; allowed: boolean; samples: number };
+  /** Each part of a parked car, once per model, before all of them are packed into the shared props mesh. */
+  parkedPart: Part & { role: Role };
+  /** What people carry and the figure drawn far away, indexed by `PART` in `npc/rig.ts`. */
+  peopleParts: THREE.BufferGeometry[];
+  /** Whether a postal carrier with a kick sled does a daily round in the village. */
+  postRound: boolean;
+  /** Whether the sparks of the New Year show and of players' rockets flicker. */
+  rocketFlicker: boolean;
+  roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
+  /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
+  roomPlan: InteriorLayout;
+  /** How much of the light under a venue's sign is plain warm lamplight, not the colour of its kind, 0 to 1. */
+  signLightWarmth: number;
   /** Whoever clears the snow in front of a hotel or a shop, once each time somebody starts. */
   snowShoveller: Look;
+  /** The lit tree on the square, 12 m tall: where its star sits, and its widest radius per metre of height. */
+  squareTree: { starY: number; girth: number };
+  /** How far a snowstorm event pulls the fog to its own blue-white, 0 to 1. */
+  stormFogTint: number;
+  /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
+  sunLift: number;
+  /** Each part of a vehicle, once, with today's colours painted in; `dirt` runs 0..1 down the bodywork. */
+  vehiclePart: { geometry: THREE.BufferGeometry; role: Role; color: THREE.Color };
 }
 
 /** Changes the shape of a finished building: walls, roof, doors, windows and signs all move together. */
@@ -207,24 +207,24 @@ export interface ArtVillage extends ArtSquare {
 }
 
 interface ArtModels {
-  /** More things for the village, placed once everything of the game's own is up. */
-  villageExtras(village: ArtVillage): THREE.Object3D;
-  /** The colours of the signs over the venues' doors, and whether they are printed flat. */
-  signPaint(): SignPaint;
-  /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
-  tree(type: number, lod: number): THREE.BufferGeometry | null;
-  /** A finer model of the same tree, for the few within reach of the player. Null leaves the near one. */
-  closeTree(type: number): THREE.BufferGeometry | null;
-  treeCards(): THREE.Texture;
-  /** What stands up through open snow around the player, about half a metre tall. Set `wind` in the material as x, z and seconds. */
-  groundPlant(): { geometry: THREE.BufferGeometry; material: THREE.Material; wind: { value: THREE.Vector3 } };
-  /** A spruce standing in the village, 5 m tall, with vertex colours. */
-  villageSpruce(seed: number): THREE.BufferGeometry;
   /**
    * Called once for each building in the village. The game stands people on today's roof, not on the bent one.
    * Where `climbed` is true there may be a ladder or stairs, so keep the drawn snow at their feet; elsewhere set `feet`.
    */
   bendBuilding(points: Pt[], ground: number, top: number, climbed: boolean): ArtBend;
+  /** A finer model of the same tree, for the few within reach of the player. Null leaves the near one. */
+  closeTree(type: number): THREE.BufferGeometry | null;
+  /** What stands up through open snow around the player, about half a metre tall. Set `wind` in the material as x, z and seconds. */
+  groundPlant(): { geometry: THREE.BufferGeometry; material: THREE.Material; wind: { value: THREE.Vector3 } };
+  /** The colours of the signs over the venues' doors, and whether they are printed flat. */
+  signPaint(): SignPaint;
+  /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
+  tree(type: number, lod: number): THREE.BufferGeometry | null;
+  treeCards(): THREE.Texture;
+  /** More things for the village, placed once everything of the game's own is up. */
+  villageExtras(village: ArtVillage): THREE.Object3D;
+  /** A spruce standing in the village, 5 m tall, with vertex colours. */
+  villageSpruce(seed: number): THREE.BufferGeometry;
 }
 
 /** One object, reused every frame: read it, do not keep it. */

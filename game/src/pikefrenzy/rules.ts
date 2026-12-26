@@ -15,6 +15,9 @@ export const PRIZE_FUN = 40;
 export const HOLD_S = 1.6;
 export const ALERT_MIN = 30;
 export const REMIND_S = 20;
+export const SAVE_AGAIN_S = 20;
+/** real seconds after the frenzy in which a claim made at its very end is still answered: the hold, a slow line and clocks that differ */
+export const SETTLE_S = 10;
 
 const SEED = 0x91c3;
 
@@ -83,6 +86,10 @@ export class Claims {
   restore(day: number): void {
     this.mine.delete(day);
     this.winner.set(day, MINE);
+  }
+
+  forget(day: number): void {
+    this.winner.delete(day);
   }
 
   won(day: number): boolean {

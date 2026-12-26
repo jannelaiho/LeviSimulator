@@ -136,6 +136,7 @@ check(
 check(!html.includes("Tonight"), "no evening goal, no section");
 const work = { id: "delivery", name: "Delivery runs", icon: "x", title: "Deliver for <Pitsa>", line: "€15 a run.", x: 9, z: 0 };
 const paid = renderToday({ ...model, work }, acts);
+check(paid.indexOf("td-work") < paid.indexOf("td-goals"), "the job stands before the goals, so a short phone shows its buttons whole");
 check(paid.includes("Paid work") && paid.includes("Deliver for &lt;Pitsa&gt;") && paid.includes("€15 a run."), "paid work says what it is and what it pays");
 check(/data-a="map" data-id="delivery"/.test(paid) && /data-a="taxi" data-id="delivery"/.test(paid), "and can be found");
 check(

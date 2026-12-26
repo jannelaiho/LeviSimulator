@@ -40,6 +40,10 @@ const CSS = `
 .today small{color:var(--muted);font-size:var(--t-note)}
 .today .td-acts{display:flex;flex-wrap:wrap;gap:6px;margin:5px 8px 0 0}
 .today footer{display:flex;justify-content:flex-end;margin-top:8px}
+@media (max-height:520px){
+.today .td-all>section:first-child h3{margin-top:0}
+.today section+.td-goals{margin-top:9px}
+}
 @media (max-height:520px) and (min-width:700px){
 .today{width:min(520px,calc(100vw - 24px))}
 .today .td-all{columns:2;column-gap:10px}
@@ -51,9 +55,14 @@ const CSS = `
 html.touch .today header{padding-right:36px}
 }
 @media (max-height:520px) and (max-width:699px){
+.today{padding-top:8px}
+.today header{margin-bottom:2px}
+.today h3{margin-top:6px}
+.today .td-acts{margin-top:3px}
+}
+@media (min-height:521px){
 .today .td-all{display:flex;flex-direction:column}
-.today .td-work{order:-1}
-.today .td-beaten{order:-2}
+.today :is(.td-goals,.td-beaten){order:-1}
 }
 `;
 

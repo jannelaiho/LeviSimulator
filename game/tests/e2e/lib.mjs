@@ -441,9 +441,10 @@ export async function enterGame(page, timeoutMs = 45000 * SLACK) {
 }
 /**
  * Puts one open player on a slow, uneven line: every message either way waits `delay` ms plus up to `jitter`, and about
- * every `everyMs` the line stands still for about `stallMs`. Order is kept. `null` makes the line good again. Only the game
- * socket is slowed, and only against a local server. The first call on a page reloads it (the socket has to be made anew),
- * so call it before setting the player up.
+ * every `everyMs` the line stands still for about `stallMs`. With `secondBatchMs`, what was sent in the last `oldMs` of a
+ * stall comes that much after the rest. Order is kept. `null` makes the line good again. Only the game socket is slowed, and
+ * only against a local server. The first call on a page reloads it (the socket has to be made anew), so call it before
+ * setting the player up.
  */
 export async function slowLine(page, line) {
   if (!/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(`${page.url()}/`)) throw new Error("slowLine: only against a local server");
@@ -467,13 +468,14 @@ function delayed(state, send) {
   let nextStall = 0;
   const waiting = [];
   return (message) => {
-    const { delay = 0, jitter = 0, stallMs = 0, everyMs = 8000 } = state.line ?? {};
+    const { delay = 0, jitter = 0, stallMs = 0, everyMs = 8000, secondBatchMs = 0, oldMs = 0 } = state.line ?? {};
     const now = Date.now();
     if (stallMs && now > nextStall) {
       if (nextStall) stallEnd = now + stallMs * (0.5 + Math.random());
       nextStall = now + everyMs * (0.6 + Math.random() * 0.8);
     }
-    last = Math.max(last, stallEnd, now + delay + Math.random() * jitter);
+    const opens = now > stallEnd - oldMs ? stallEnd + secondBatchMs : stallEnd;
+    last = Math.max(last, opens, now + delay + Math.random() * jitter);
     waiting.push(message);
     // the oldest goes, whichever timer fires: timers due together do not fire in the order they were set
     setTimeout(() => send(waiting.shift()), last - now);

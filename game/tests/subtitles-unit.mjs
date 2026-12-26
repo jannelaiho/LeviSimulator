@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
 import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
@@ -195,4 +196,7 @@ assert.equal(line.el.style.visibility, "", "it is back as the wheel closes");
 document.documentElement.classList.contains = (c) => (c === "wheel-open" ? true : doc(c));
 run();
 assert.equal(line.el.style.visibility, "hidden", "the gear and emote wheel hides it too");
+
+const unended = globSync("src/**/*.ts").filter((f) => /^\s*subtitles\s*\.offer\(/m.test(readFileSync(f, "utf8")));
+assert.deepEqual(unended, [], "whoever offers a caption keeps it to drop it: a caption never ends by itself");
 console.log("subtitles: PASS");

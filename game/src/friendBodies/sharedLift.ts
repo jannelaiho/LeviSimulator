@@ -1,5 +1,5 @@
 import { F } from "../net/protocol";
-import { liftSpeed } from "../sim/physics";
+import { LIFT_HURRY, liftSpeed } from "../sim/physics";
 import type { RiddenChair } from "../types";
 
 export type LiftKind = "chair" | "cabin" | "tow";
@@ -29,7 +29,8 @@ const CATCH_UP_EASE = 1.5;
 const SEATED_M = 1;
 const PLACES: Record<LiftKind, number> = { chair: 4, cabin: 3, tow: 1 };
 
-const FASTEST_MPS = 30;
+/** a friend not heard from is taken to ride on for this far, three seconds at the usual pace */
+const UNHEARD_M = 15;
 
 /** beside the rope, away from the towers: clear of the chairs on it, or of the skiers on a drag lift */
 const ASIDE_M: Record<LiftKind, number> = { chair: 2.8, cabin: 2.8, tow: 1.6 };
@@ -44,8 +45,7 @@ const PACE_OVER_MS = 400;
 /** messages held back can come in batches, each an old place with a new time: this many earlier ones have to show the hurry, and none may deny it */
 const PACE_AGREED = 3;
 
-type Message = { t: number; x: number; z: number; speed: number };
-type RideMessage = Message & { flags: number; mode: string };
+type RideMessage = { t: number; x: number; y: number; z: number; speed: number; flags: number; mode: string };
 
 /** What the lifts on this screen are like where a friend rides. */
 export interface Ropes {
@@ -56,13 +56,6 @@ export interface Ropes {
   roomBeside(x: number, z: number): boolean;
   /** how far to move along the line to get clear of the lift's own carriers */
   clearOfCarriers(x: number, y: number, z: number, fx: number, fz: number): number;
-}
-
-function paceOf(samples: readonly Message[]): number {
-  if (samples.length < 2) return 0;
-  const a = samples[samples.length - 2];
-  const b = samples[samples.length - 1];
-  return b.speed ? (Math.hypot(b.x - a.x, b.z - a.z) / Math.max(1, b.t - a.t)) * 1000 : 0;
 }
 
 /**
@@ -87,9 +80,34 @@ export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind, b
   return before || agree >= PACE_AGREED;
 }
 
-/** How far a friend on a lift has ridden on in `delayMs`, at the pace their last two messages show. */
-export function riddenSince(samples: readonly Message[], delayMs: number): number {
-  return (Math.min(FASTEST_MPS, paceOf(samples)) * delayMs) / 1000;
+/**
+ * How far a friend on a lift is at `now` beyond `drawn`, the place where they are shown. A message can come late but never early,
+ * so the one that puts them furthest ahead is the truest: a stalled line, or an old place in a new message, does not move them.
+ */
+export function riddenSince(samples: readonly RideMessage[], drawn: Readonly<LiftPlace>, now: number, hurries = false): number {
+  const n = samples.length - 1;
+  const last = samples[n];
+  if (!last) return 0;
+  const fx = -Math.sin(drawn.yaw);
+  const fz = -Math.cos(drawn.yaw);
+  const pace = last.speed * levelShare(samples) * (hurries ? LIFT_HURRY : 1);
+  let ahead = -Infinity;
+  for (let i = n; i >= 0; i--) {
+    const m = samples[i];
+    // older ones say nothing once the ride has stopped or changed its pace
+    if (i < n && (hurries || m.mode !== "lift" || !m.speed)) break;
+    const since = Math.min(UNHEARD_M, (pace * Math.max(0, now - m.t)) / 1000);
+    ahead = Math.max(ahead, (m.x - drawn.x) * fx + (m.z - drawn.z) * fz + since);
+  }
+  return ahead;
+}
+
+/** How much of a ride's way is level: the pace is measured along the rope. */
+function levelShare(samples: readonly RideMessage[]): number {
+  const a = samples[0];
+  const b = samples[samples.length - 1];
+  const level = Math.hypot(b.x - a.x, b.z - a.z);
+  return a.mode === "lift" && level > 1 ? level / Math.hypot(level, b.y - a.y) : 1;
 }
 
 class LiftRider implements LiftPlace, RiddenChair {
@@ -118,6 +136,9 @@ class LiftRider implements LiftPlace, RiddenChair {
   ownX = 0;
   ownY = 0;
   ownZ = 0;
+  /** where their messages show them, before any move: a stalled line leaves this behind */
+  shownX = 0;
+  shownZ = 0;
   seen = false;
   /** from where the rider is to where they are drawn */
   dx = 0;
@@ -231,9 +252,11 @@ export class SharedLift {
     r.y = at.y;
     r.z = at.z;
     r.yaw = at.yaw;
+    r.shownX = at.x;
+    r.shownZ = at.z;
     r.ownX = at.x - Math.sin(at.yaw) * lateM;
-    r.ownY = at.y;
     r.ownZ = at.z - Math.cos(at.yaw) * lateM;
+    r.ownY = (lateM && kind !== "tow" && this.seatAt?.(r.ownX, r.ownZ)) || at.y;
     if (kind === "tow") r.host = r.id;
     this.keepPace(r, hurries, dt);
     if (kind === "tow" || !this.sitDown(r)) {
@@ -327,6 +350,11 @@ export class SharedLift {
       const o = this.riders[i];
       if (o.host !== o.id || o.kind !== r.kind || Math.cos(o.yaw - r.yaw) < 0.5) continue;
       const d = Math.hypot(o.ownX - r.ownX, o.ownY - r.ownY, o.ownZ - r.ownZ);
+      // nobody is held back in the chair of somebody whose line has stalled: both distances, because every message is a little late
+      const behindOwn = (o.shownX - r.ownX) * Math.sin(r.yaw) + (o.shownZ - r.ownZ) * Math.cos(r.yaw);
+      const behindShown = (o.shownX - r.shownX) * Math.sin(r.yaw) + (o.shownZ - r.shownZ) * Math.cos(r.yaw);
+      const heldBack = Math.min(behindOwn, behindShown);
+      if (heldBack > (this.hurried || r.passing ? HURRIED_PART_M : PART_M)) continue;
       if (o.id === r.host && d < (this.hurried && r.rodeAlong ? HURRIED_PART_M : PART_M)) {
         host = o;
         break;

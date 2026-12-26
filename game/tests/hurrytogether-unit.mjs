@@ -75,7 +75,8 @@ function ride(type, starts, { delay = 100, keys = {}, secs = 40, deaf = [], mute
       if (p.mode === "lift") me.shared.place(me.id, kind, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }, DT, world.heightAt);
       for (const o of me.others) {
         const seen = o.samples.findLast((c) => c.t <= now - delay - DRAWN_LATE_MS);
-        if (seen?.mode === "lift") me.shared.place(o.id, kind, seen, DT, world.heightAt, g.riddenSince(o.samples, delay + DRAWN_LATE_MS));
+        if (seen?.mode === "lift")
+          me.shared.place(o.id, kind, seen, DT, world.heightAt, g.riddenSince(o.samples, seen, now, (o.hurries = g.hurriesOnLift(o.samples, kind, o.hurries))));
       }
       me.with = me.others.map((o) => me.shared.together(me.id, o.id));
     }
@@ -208,6 +209,25 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
       `${kind}: and when it ends in two batches it is soon seen again (${Math.max(...batched)} ms at most)`,
     );
   }
+}
+
+{
+  /** a ride at 5 m/s that rises by `rise` a metre, heard every 100 ms; `stands` ms of it on a lift that stands still, when nothing is sent */
+  const off = (rise, stands = 0) => {
+    const level = Math.sqrt(1 - rise * rise);
+    const at = (t, m, speed = 5) => ({ t, x: 0, y: m * rise, z: -m * level, yaw: 0, speed, flags: g.F.seated, mode: "lift" });
+    const list = Array.from({ length: 10 }, (_, i) => at(i * 100, i / 2));
+    let m = 4.5;
+    if (stands) list.push(at(1000, m, 0), at(1000 + stands, m, 0));
+    const from = list.at(-1).t;
+    for (let i = 1; i <= 3; i++) list.push(at(from + i * 100, (m += 0.5)));
+    return g.riddenSince(list, list[0], list.at(-1).t + 200) - (m + 1) * level;
+  };
+  ok(Math.abs(off(0)) < 0.01 && Math.abs(off(0.5)) < 0.01, `where a friend is by now is told right on a steep lift too (${off(0.5).toFixed(2)} m off)`);
+  const hurried = [0, 100, 200].map((t) => ({ t, x: 0, y: 0, z: -t * 0.025, yaw: 0, speed: 5, flags: g.F.seated | g.F.hurriesLift, mode: "lift" }));
+  const ahead = g.riddenSince(hurried, hurried[0], 400, true);
+  ok(Math.abs(ahead - 10) < 0.01, `and on a hurried one (${ahead.toFixed(1)} of 10 m)`);
+  ok(Math.abs(off(0, 5000)) < 0.01, `and when the lift has stood still (${off(0, 5000).toFixed(2)} m off)`);
 }
 
 for (const type of ["chair_lift", "gondola"])

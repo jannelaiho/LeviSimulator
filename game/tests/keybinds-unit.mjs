@@ -5,6 +5,7 @@ const disk = new Map();
 let full = false;
 globalThis.HTMLElement = class {};
 globalThis.HTMLInputElement = class extends HTMLElement {};
+globalThis.HTMLSelectElement = class extends HTMLElement {};
 globalThis.window = { addEventListener: (type, fn) => handlers[type]?.push(fn) };
 globalThis.screen = { width: 1280, height: 800 };
 globalThis.location = { search: "" };
@@ -141,6 +142,10 @@ const typedBy = (code, key) => {
 };
 same(typedBy("Minus", "-"), ["KeyW", "w", "-", true], "walking with the - key does not zoom the map");
 same(typedBy("KeyW", "w"), ["Minus", "-", "w", true], "which W does now");
+same([K.zoomKey("−"), K.zoomKey("+")], ["W", "+"], "the map names the key that zooms");
+const picked = send("keydown", "KeyW", { target: new HTMLSelectElement() });
+same([picked.code, !!picked.defaultPrevented], ["Minus", false], "a letter still finds an entry in a list");
+lift("KeyW");
 K.useKeyMap({});
 choose("KeyE", "Minus", "ß");
 same(K.keyText("Press E"), "Press ß", "a letter without a capital is named as printed");

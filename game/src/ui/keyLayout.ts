@@ -107,6 +107,13 @@ function printed(code: string): string {
 /** What is printed on the key that presses `game`, a key of the game such as "KeyE". */
 export const keyName = (game: string, map: KeyMap = keyMap()): string => printed(keyOf(map, game));
 
+/** The key that zooms a map: the one that types the sign, or the one it was swapped with. */
+export function zoomKey(sign: "+" | "−"): string {
+  const typed = sign === "+" ? ["+", "="] : ["-"];
+  const moved = Object.keys(keyMap()).find((code) => typed.includes(printedOn(code) ?? ""));
+  return moved ? keyName(moved) : sign;
+}
+
 const ownName = (key: string): string => keyName(key.length === 1 ? `Key${key}` : key === "Shift" ? "ShiftLeft" : key);
 
 /** Texts name the controller's buttons from now on, or the keys again with null. */

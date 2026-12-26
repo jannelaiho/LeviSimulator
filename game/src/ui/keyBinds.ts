@@ -169,8 +169,10 @@ function translate(e: KeyboardEvent): void {
   if (game !== undefined && game !== code) {
     Object.defineProperty(e, "code", { value: game, configurable: true });
     Object.defineProperty(e, "key", { value: typedBy(game), configurable: true });
+    const t = e.target;
+    const picks = t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && t.type === "range");
     // Firefox searches the page with ', and Page down scrolls. Space may still press the control in focus
-    if (code !== "Space") e.preventDefault();
+    if (code !== "Space" && !picks) e.preventDefault();
   }
   if (SHIFTS.some((s) => map[s])) {
     let held = false;

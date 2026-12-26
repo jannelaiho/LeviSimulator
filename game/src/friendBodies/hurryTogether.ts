@@ -3,17 +3,17 @@ import { F } from "../net/protocol";
 import type { LiftPath, SimState } from "../sim";
 import { liftPace, liftSpeed } from "../sim/physics";
 import { alongRope } from "./rope";
-import type { SharedLift } from "./sharedLift";
+import { levelShare, riddenSince, type SharedLift } from "./sharedLift";
 
 /** how long somebody still counts as sitting with me once their hurry has taken them out of the chair */
 const MATE_S = 2;
-const QUIET_MS = 1500;
-const MAX_AHEAD_S = 0.4;
+/** a stalled line comes back within two seconds and the time a message takes: until then they are taken to ride on */
+const QUIET_MS = 2500;
 /** pulls the two rides level: metres a second for each metre between them */
 const PULL = 3;
 const PULL_MOST = 0.6;
 const LEVEL_M = 0.2;
-const SETTLE_S = 15;
+const SETTLE_S = 20;
 /** further behind than this I hurry to catch up, also when they have stopped hurrying */
 const BEHIND_M = 6;
 const LOST_M = 250;
@@ -81,11 +81,13 @@ export class HurryTogether {
     }
     const before = this.leader;
     const lead = this.find(others, serverNow);
-    if (!lead) return this.withoutThem(p, path, others, dt);
+    const last = lead?.samples[lead.samples.length - 1];
+    if (!lead || !last) return this.withoutThem(p, path, others, dt);
     this.silent = 0;
     if (this.leader !== before) p.hurriedFor = undefined;
-    const along = alongRope(path, lead.x, lead.z);
-    const hurry = hurries(lead);
+    const hurry = hurries(last);
+    const heard = alongRope(path, last.x, last.z);
+    const along = heard < 0 ? -1 : heard + riddenSince(lead.samples, last, serverNow, hurry) / levelShare(lead.samples);
     if (hurry) this.settling = SETTLE_S;
     else this.settling -= dt;
     if (along < 0 || Math.abs(along - p.liftS) > LOST_M || this.settling <= 0) {
@@ -94,8 +96,7 @@ export class HurryTogether {
     }
     p.hurriedFor = hurry || along - p.liftS > BEHIND_M ? (p.hurriedFor ?? 0) + dt : undefined;
     const pace = liftSpeed(path.type) * liftPace(s);
-    const age = Math.min(MAX_AHEAD_S, Math.max(0, (serverNow - lead.t) / 1000));
-    const gap = along + pace * age - p.liftS;
+    const gap = along - p.liftS;
     if (Math.abs(gap) < LEVEL_M) {
       if (p.hurriedFor === undefined) this.leave(p);
       return 0;
@@ -113,9 +114,9 @@ export class HurryTogether {
   }
 
   /** The one whose hurry I share: the same as before while they ride, or whoever sat with me and hurries now. */
-  private find(others: readonly RemotePlayer[], serverNow: number): Ride | null {
+  private find(others: readonly RemotePlayer[], serverNow: number): RemotePlayer | null {
     let found: Ride | null = null;
-    let id = -1;
+    let lead: RemotePlayer | null = null;
     for (let i = 0; i < others.length; i++) {
       const o = others[i];
       const ride = rideOf(o, serverNow);
@@ -123,15 +124,15 @@ export class HurryTogether {
       const hurry = hurries(ride);
       if (o.id === this.leader && (hurry || !found)) {
         found = ride;
-        id = o.id;
+        lead = o;
         if (hurry) break;
       } else if (hurry && !(found && hurries(found)) && this.clock - (this.satWith.get(o.id) ?? -Infinity) < MATE_S) {
         found = ride;
-        id = o.id;
+        lead = o;
       }
     }
-    if (found) this.leader = id;
-    return found;
+    if (lead) this.leader = lead.id;
+    return lead;
   }
 
   /** They have got off, and at the top I go on to the end with them; or their connection has gone quiet, and I wait for them. */

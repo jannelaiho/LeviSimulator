@@ -237,6 +237,59 @@ ok(landOnline(A) === 0 && storage.getItem("levi.pike.won") === `a:${DAY}`, "not 
 storage.removeItem("levi.pike.won");
 A = player("a", 5000, 0, true, { disk: () => false });
 ok(landOnline(A) === 1 && storage.getItem("levi.pike.won") === null, "a prize that could not be saved leaves no note behind either");
+let full = true;
+let tries = 0;
+A = player("a", 5000, 0, true, { disk: () => (tries++, !full) });
+landOnline(A);
+for (let i = 0; i < 100; i++) A.tick(0.1);
+ok(tries === 1, "a refused save is not tried again every frame");
+A.tick(R.REMIND_S);
+A.net.hearQuest(8, "Eight", "done", "pike", [DAY]);
+ok(A.sent.some((q) => q[2][1] === 2) && !A.sent.some((q) => q[2][1] === 1), "while the save is refused the room hears that the pike is won, not paid");
+full = false;
+A.sent.length = 0;
+A.tick(R.SAVE_AGAIN_S);
+A.tick();
+ok(
+  JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 1]]]) && storage.getItem("levi.pike.won") === `a:${DAY}`,
+  "once a later save succeeds the room and the browser hear that it is paid",
+);
+storage.removeItem("levi.pike.won");
+for (const [mapOpen, says] of [
+  [true, 2],
+  [false, 1],
+]) {
+  A = player("a", 5000, 0, true, { mapOpen });
+  A.ice.onGiant(17);
+  A.tick();
+  A.sleep(1000);
+  A.tick(R.HOLD_S + 0.1);
+  A.tick();
+  A.sent.length = 0;
+  A.net.hearQuest(8, "Eight", "done", "pike", [DAY]);
+  ok(
+    !A.pf.win && JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, says]]]),
+    `a claim on hold when the frenzy ends is answered by a winner ${mapOpen ? "waiting for the money" : "who is paid"}`,
+  );
+  A.net.sendQuest = () => false;
+  A.net.hearQuest(8, "Eight", "done", "pike", [DAY]);
+  A.net.sendQuest = (...q) => (A.sent.push(q), true);
+  A.tick(0.1);
+  ok(A.sent.length === 2, "also when the answer could not be sent at once");
+  A.tick(R.SETTLE_S);
+  A.tick(R.REMIND_S);
+  A.net.hearQuest(8, "Eight", "done", "pike", [DAY]);
+  A.tick();
+  ok(A.sent.length === 2, "and the day is closed some seconds later");
+  storage.removeItem("levi.pike.won");
+}
+A = player("a");
+A.net.hearQuest(2, "Two", "done", "pike", [DAY, 1]);
+A.sleep(1000);
+A.tick();
+A.net.hearQuest(3, "Three", "done", "pike", [DAY]);
+A.tick(0.6);
+ok(JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 1, 1]]]), "a witness answers such a claim too");
 const TRIP_DAY = 2;
 const NOON = 720;
 let roomDay = 50;
@@ -381,6 +434,10 @@ W.says(DAY);
 W.says(DAY, 1);
 W.says(DAY, 1, 1);
 ok(!W.taken(), "nobody who was on no lake all along can end the frenzy");
+W.sleep(1000);
+W.tick(1);
+W.says(DAY, 1);
+ok(!W.pf.win && !W.taken(), "nor just after it");
 W = watcher({ at: 2050 });
 W.says(DAY);
 ok(W.taken(), "a giant landed on another lake counts");

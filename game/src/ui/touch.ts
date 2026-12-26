@@ -8,6 +8,7 @@ import { QUIET_CSS, QUIET_MODES, TaskFold } from "./hudQuiet";
 import { pinchNotch } from "./pinch";
 import { closePopCard } from "./popCard";
 import { touchFullscreenEntry } from "./pwa";
+import { SecondTap } from "./secondTap";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { TouchConfirm } from "./touchConfirm";
 import { TOUCH_CSS } from "./touchCss";
@@ -240,6 +241,7 @@ export class TouchControls {
     document.addEventListener("touchend", () => audio.start(), { capture: true, passive: true });
     document.addEventListener("touchend", this.firstTap, { capture: true, passive: true });
     new TouchPages().listen();
+    document.addEventListener("touchstart", this.eatSecondTap, { capture: true, passive: false });
     const lose = () => {
       this.endStick();
       this.looks.clear();
@@ -320,8 +322,10 @@ export class TouchControls {
       if (b === this.eBtn && this.risk.end(e.type === "touchend")) return;
       if (kind === "hold") sendKey(code, false);
       else if (code === STOW) e.type === "touchend" && this.labels.stowNamed() && this.o.stow?.();
-      else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code);
-      else this.wheel(code);
+      else if (kind === "tap") {
+        tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code);
+        if (b === this.xBtn && e.type === "touchend") this.secondTap.closed(e.changedTouches[0], performance.now());
+      } else this.wheel(code);
     };
     b.addEventListener("touchstart", down, { passive: false });
     b.addEventListener("touchend", up, { passive: false });
@@ -336,6 +340,15 @@ export class TouchControls {
     if (code === "Space" && kind === "hold") b.addEventListener("touchmove", (e) => this.slideOff(b, e), { passive: false });
     return b;
   }
+
+  private readonly secondTap = new SecondTap();
+  private eatSecondTap = (e: TouchEvent): void => {
+    if (!this.secondTap.eats(e.changedTouches[0], performance.now())) return;
+    const c = this.o.ctx();
+    if (c.overlay || c.wheel) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
 
   private menuEntry(label: string, run: () => void, stays = false): HTMLDivElement {
     const b = div("b", this.top);

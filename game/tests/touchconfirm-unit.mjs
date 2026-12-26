@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { TouchConfirm } from "./src/ui/touchConfirm.ts"; export { sendKey } from "./src/ui/touchKeys.ts";`,
+    contents: `export { TouchConfirm } from "./src/ui/touchConfirm.ts"; export { sendKey } from "./src/ui/touchKeys.ts"; export { SecondTap } from "./src/ui/secondTap.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -12,7 +12,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { TouchConfirm, sendKey } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { SecondTap, TouchConfirm, sendKey } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (good, what) => {
@@ -132,6 +132,16 @@ const pressed = () => keys.join(", ");
   guard.guard(false, false);
   wait();
   ok(!keys.length, "a risky action that goes away while the finger waits does not happen");
+}
+
+{
+  const at = (clientX, clientY) => ({ clientX, clientY });
+  const tap = new SecondTap();
+  ok(!tap.eats(at(34, 30), 1000), "a tap with nothing just closed goes through");
+  tap.closed(at(34, 30), 1000);
+  ok(tap.eats(at(40, 34), 1150), "the second tap of a double tap on × does nothing");
+  ok(!tap.eats(at(700, 300), 1150), "another finger elsewhere is not stopped");
+  ok(!tap.eats(at(34, 30), 1500), "nor a tap on the same place a moment later");
 }
 
 console.log(failed ? "SOME FAILED" : "ALL OK");

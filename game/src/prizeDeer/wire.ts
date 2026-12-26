@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import { cleanNick, type QuestData } from "../net/protocol";
 import { REINDEER_TINTS } from "../npc/beast/tints";
 import { MARKS } from "./earmark";
@@ -44,11 +45,9 @@ function decodeName(pieces: readonly unknown[]): string | null {
   }
 }
 
-const below = (v: unknown, count: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < count;
-
 export function decodePrizeDeer(data: readonly unknown[]): WireDeer | null {
   const [tint, mark, ...pieces] = data;
-  if (!below(tint, REINDEER_TINTS) || !below(mark, MARKS)) return null;
+  if (!isInt(tint, 0, REINDEER_TINTS - 1) || !isInt(mark, 0, MARKS - 1)) return null;
   const name = decodeName(pieces);
   return name ? { name, tint, mark } : null;
 }

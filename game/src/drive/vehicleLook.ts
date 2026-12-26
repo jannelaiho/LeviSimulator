@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bevelBox } from "../world/mesh";
 import { artMaterial, artValue } from "../art/hooks";
-import { smoothstep } from "../math.ts";
+import { smooth01, smoothstep } from "../math.ts";
 import { carVariant } from "../sim/vehicleOutline";
 export { carVariant };
 import { STEERING_WHEEL } from "./steeringWheel";
@@ -2416,8 +2416,7 @@ function ensureEnv(): void {
 let lastDark = -1;
 export function skyNight(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
-  const x = Math.min(Math.max(1 - (Math.abs(h - 12) - 1.8) / 2.6, 0), 1);
-  return 1 - x * x * (3 - 2 * x);
+  return 1 - smooth01(1 - (Math.abs(h - 12) - 1.8) / 2.6);
 }
 export const lensOff = (dark: number): number => 0.72 - 0.62 * dark;
 export function vehicleLighting(dark: number): void {

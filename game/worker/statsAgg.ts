@@ -1,3 +1,4 @@
+import { isInt } from "../src/net/checks.ts";
 import { place } from "../src/place/index.ts";
 import { EVENT_KEYS } from "../src/telemetry/engage.ts";
 import type { ErrReport } from "../src/telemetry/errors.ts";
@@ -159,7 +160,7 @@ export function hllAdd(regs: number[], slots: unknown): boolean {
   let grew = false;
   if (!Array.isArray(slots)) return false;
   for (const s of slots.slice(0, HLL_M)) {
-    if (typeof s !== "number" || !Number.isInteger(s) || s < 0 || s >= HLL_M * 64) continue;
+    if (!isInt(s, 0, HLL_M * 64 - 1)) continue;
     const r = s >> 6;
     const rank = s & 63;
     if (rank >= 1 && rank <= 33 && rank > (regs[r] ?? 0)) {

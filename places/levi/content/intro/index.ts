@@ -1,4 +1,5 @@
-// Skippable cinematic intro: a holiday on the real Levi / Sirkka map that starts sensibly and goes off the
+// Skippable cinematic intro: a holiday on the real Levi / Sirkka map that starts sensibly and does not stay so.
+import { smooth01 } from "../../../../game/src/math.ts";
 import type * as THREE from "three";
 import type { World } from "../../../../game/src/types";
 import { weather } from "../../../../game/src/render/weather";
@@ -12,7 +13,6 @@ import { disposeParticleTextures } from "./particles";
 import { disposePropTextures } from "./props";
 import { Overlay } from "./overlay";
 import { Stage, type Shot } from "./shots";
-import { smooth } from "./camera";
 
 export interface IntroGfx {
   render(scene: THREE.Scene, camera: THREE.Camera, outdoor: boolean): void;
@@ -305,9 +305,9 @@ function runIntro(opts: PlayIntroOptions, putBack: (() => void)[]): Promise<void
       }
       const fx = renderShot(opts, stage, s, t, dt);
       drunk.apply(endAt >= 0 ? 0 : (fx?.drunk ?? 0), T);
-      const fadeIn = 1 - smooth(T / 0.3);
-      const fadeOut = smooth((T - (total - 1.1)) / 1.0);
-      const exitFade = endAt >= 0 ? smooth((T - endAt) / 0.35) : 0;
+      const fadeIn = 1 - smooth01(T / 0.3);
+      const fadeOut = smooth01((T - (total - 1.1)) / 1.0);
+      const exitFade = endAt >= 0 ? smooth01((T - endAt) / 0.35) : 0;
       overlay.update(T, Math.max(fadeIn, fadeOut, exitFade), fx);
       audio?.update(T);
       if (dbg && audio) {

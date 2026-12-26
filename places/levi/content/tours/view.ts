@@ -1,3 +1,4 @@
+import { clamp } from "../../../../game/src/math.ts";
 import * as THREE from "three";
 import { bendyPoles } from "../../../../game/src/world/bendyPoles";
 import { flameMesh } from "../../../../game/src/world/flame";
@@ -62,7 +63,6 @@ const Q = new THREE.Quaternion(),
   TR = new THREE.Vector3();
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 const H: PathHit = { s: 0, d: 0, u: 0 };
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 function mat(x: number, y: number, z: number, yaw: number, pitch = 0, roll = 0, sx = 1, sy = sx, sz = sx, out = M): THREE.Matrix4 {
   Q.setFromEuler(E.set(pitch, yaw, roll, "YXZ"));

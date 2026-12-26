@@ -1,3 +1,5 @@
+import { isInt } from "../net/checks.ts";
+
 export const VOICE_CONNECT_M = 35;
 export const VOICE_DROP_M = 50;
 export const VOICE_MAX_PEERS = 6;
@@ -176,7 +178,7 @@ export function validSignal(m: unknown[], from = 1): { to: number; kind: SignalK
   const to = m[from],
     kind = m[from + 1],
     sdp = m[from + 2] ?? "";
-  if (typeof to !== "number" || !Number.isInteger(to) || to <= 0 || to > 1000) return null;
+  if (!isInt(to, 1, 1000)) return null;
   if (typeof kind !== "string" || !KINDS.has(kind)) return null;
   if (typeof sdp !== "string" || sdp.length > VOICE_SDP_MAX) return null;
   if ((kind === "o" || kind === "a") && !sdp) return null;
@@ -313,7 +315,7 @@ export function validCall(m: unknown[], from = 1): { op: CallOpName; to: number;
     to = m[from + 1],
     r = m[from + 2] ?? "";
   if (typeof op !== "string" || !CALL_OPS.has(op)) return null;
-  if (typeof to !== "number" || !Number.isInteger(to) || to <= 0 || to > 1000) return null;
+  if (!isInt(to, 1, 1000)) return null;
   if (r !== "" && r !== "u") return null;
   return { op: op as CallOpName, to, reason: r as string };
 }

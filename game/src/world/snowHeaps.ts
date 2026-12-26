@@ -1,3 +1,4 @@
+import { smooth as ease } from "../math.ts";
 import { megaProfile, type MegaShape } from "./megaJumps";
 
 export interface HeapPlace {
@@ -19,7 +20,7 @@ export function heapHeight(d: number, lat: number, smooth = false): number {
   if (out >= 1) return 0;
   const t = Math.max(0, (out - CREST_HALF_W / HEAP_HALF_W) / (1 - CREST_HALF_W / HEAP_HALF_W));
   const h = smooth && d >= 0 && d < LIP_CARRY ? HEAP.H + ((1.35 * HEAP.H) / HEAP.L) * d : megaProfile(HEAP, d);
-  return h * (1 - t * t * (3 - 2 * t));
+  return h * (1 - ease(t));
 }
 
 export class HeapSlot {

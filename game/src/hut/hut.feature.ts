@@ -9,7 +9,7 @@ import { wallsOf } from "../npc/walls";
 import { aimAt, PRIORITY, registerAction } from "../player/actions";
 import { emoteToBits, remoteEmoteFor } from "../player/emotes";
 import type { SimState } from "../sim/types";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { popCard, type PopCard } from "../ui/popCard";
 import { Plumes } from "../world/plumes";
 import { setThinSolids } from "../world/thinSolids";

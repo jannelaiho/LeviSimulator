@@ -6,7 +6,7 @@ import { audio } from "../audio";
 import type { CameraRig } from "../player/cameraRig";
 import type { Look, Pose } from "../npc/rig";
 import { idlePose, stridePhase, walkPose } from "../npc/anim";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import type { Prop } from "./layout";
 import { h01 } from "./barmath";
 import type { BarCtx, BarGame } from "./bargamesTypes";

@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import type { WireState } from "../net/protocol";
 
 export const PARTY_QID = "huntparty";
@@ -38,7 +39,7 @@ const SHAPES: Readonly<Record<string, readonly Range[]>> = {
 export function validParty(op: string, d: readonly unknown[]): d is number[] {
   const shape = Object.hasOwn(SHAPES, op) ? SHAPES[op] : null;
   if (!shape || d.length !== shape.length) return false;
-  return shape.every(([lo, hi], i) => Number.isInteger(d[i]) && (d[i] as number) >= lo && (d[i] as number) <= hi);
+  return shape.every(([lo, hi], i) => isInt(d[i], lo, hi));
 }
 
 export function partyAllowed(op: string, d: readonly unknown[], sender: number, s: WireState | null): boolean {

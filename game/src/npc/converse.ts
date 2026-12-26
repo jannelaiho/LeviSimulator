@@ -1,4 +1,4 @@
-import { clamp01, smooth } from "../math.ts";
+import { angleDiff, clamp01, smooth } from "../math.ts";
 import { type Arm, armsAt, setArms } from "./arms";
 import type { Pose, RestPose } from "./rig";
 
@@ -60,8 +60,7 @@ export interface Placed {
 }
 
 export function angleTo(o: Placed, x: number, z: number, yaw: number): number {
-  const a = Math.atan2(x - o.x, z - o.z) - yaw;
-  return Math.atan2(Math.sin(a), Math.cos(a));
+  return angleDiff(yaw, Math.atan2(x - o.x, z - o.z));
 }
 
 /** Somebody's part in a talk among `n` people, who are `at[from]` and on; `me` counts from there. */

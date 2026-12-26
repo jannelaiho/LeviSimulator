@@ -1,6 +1,6 @@
 import { STEP_MS, StepMark } from "./stepMark";
 import { stripEmoji } from "../ui/theme";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { onTouch } from "../ui/touchTexts";
 
 const CSS = `

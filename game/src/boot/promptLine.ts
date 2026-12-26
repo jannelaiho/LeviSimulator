@@ -1,5 +1,5 @@
 import { dreaming } from "../sim/dream";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { stripEmoji } from "../ui/theme";
 import { TOUCH } from "../ui/device";
 import { onTouch } from "../ui/touchTexts";

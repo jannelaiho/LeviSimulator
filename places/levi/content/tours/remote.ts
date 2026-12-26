@@ -1,3 +1,4 @@
+import { clamp } from "../../../../game/src/math.ts";
 import type { ConvoyRun, ConvoySled } from "./convoy";
 import { curvatureAt, pathAt, type PathPt, type TPath } from "./path";
 
@@ -13,7 +14,6 @@ const BUSY_MAX_S = 240;
 const BUSY_BACK = 0.25;
 
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 export function encodeConvoy(r: ConvoyRun): number[] {
   const q = (c: ConvoySled) => [Math.round(c.s * 10), Math.round(c.v * 100)];

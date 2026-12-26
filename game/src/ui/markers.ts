@@ -1,3 +1,4 @@
+import { smooth } from "../math.ts";
 import { settingGroup } from "./settingToggle";
 
 export type MarkerMode = "all" | "nearby" | "off";
@@ -48,8 +49,7 @@ export const MARK = {
 export function fadeBand(d: number, near: number, far: number): number {
   if (d <= near) return 1;
   if (d >= far) return 0;
-  const t = (d - near) / (far - near);
-  return 1 - t * t * (3 - 2 * t);
+  return 1 - smooth((d - near) / (far - near));
 }
 
 export function mountMarkerSetting(): void {

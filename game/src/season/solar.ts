@@ -1,3 +1,5 @@
+import { smooth01 } from "../math.ts";
+
 export const LAT_DEG = 67.805;
 export const LON_DEG = 24.8;
 export const ZONE_MERIDIAN_DEG = 30;
@@ -71,8 +73,7 @@ const TWILIGHT_DEG = 10;
 
 /** How far the sky has come from full night (0) to the light of a sun just under the horizon (1). */
 export function twilightOf(sunDeg: number): number {
-  const x = Math.min(1, Math.max(0, (sunDeg - TWILIGHT_FROM_DEG) / TWILIGHT_DEG));
-  return x * x * (3 - 2 * x);
+  return smooth01((sunDeg - TWILIGHT_FROM_DEG) / TWILIGHT_DEG);
 }
 
 const _at: SunPos = { alt: 0, az: 0 };

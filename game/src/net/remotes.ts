@@ -1,3 +1,4 @@
+import { angleDiff } from "../math.ts";
 import { derbyFromWire, JK, joinKindOf } from "../bus/wire";
 import { ServerWall } from "../daily/clock";
 import { CLOCKS_AGREE_MS } from "./client";
@@ -263,10 +264,7 @@ export function sampleFrom(t: number, s: WireState): Sample {
 }
 
 function lerpAngle(a: number, b: number, k: number): number {
-  let d = (b - a) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return a + d * k;
+  return a + angleDiff(a, b) * k;
 }
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -675,7 +673,7 @@ export class RemotePlayer {
     if (idle) {
       this.samples.push({ ...last, t: s.t - 100 });
     } else if (last && !guessed && !apart) {
-      // next time from the mean interval and only follow the measured time loosely (never later than it arrived).
+      // expect the next pose after the mean interval and only follow the measured time loosely (never later than it arrived).
       this.gapM += (Math.max(40, Math.min(this.poseGapMs, raw - this.lastRaw)) - this.gapM) * 0.05;
       const pred = last.t + this.gapM;
       s.t = Math.max(last.t + 20, Math.min(raw, pred + (raw - pred) * 0.15));

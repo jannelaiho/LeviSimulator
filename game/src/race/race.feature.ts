@@ -8,7 +8,7 @@ import type { SimState } from "../sim";
 import { currentVehicle } from "../sim/vehicle";
 import type { Pt } from "../types";
 import { TOUCH } from "../ui/device";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { FALSE_M, FALSE_PENALTY_S, FALSE_S_PER_M, Judge, RaceBook, ordinal, type Offer, type Race } from "./model";
 import { audio } from "../audio";
 import { RaceEar } from "./raceEar";

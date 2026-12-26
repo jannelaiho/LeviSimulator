@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import * as THREE from "three";
 import { FEAT, type Look } from "../npc/rig";
 import type { WireLook } from "../net/protocol";
@@ -90,7 +91,7 @@ export function randomCharLook(): CharLook {
 }
 
 const clampN = (v: unknown, lo: number, hi: number, d: number): number => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
-const colour = (v: unknown, d: number): number => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : d);
+const colour = (v: unknown, d: number): number => (isInt(v, 0, 0xffffff) ? v : d);
 export function cleanCharLook(v: unknown): CharLook {
   const o = (v && typeof v === "object" ? v : {}) as Partial<CharLook>;
   const d = randomCharLook();

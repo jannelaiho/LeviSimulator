@@ -1,7 +1,7 @@
 import { type HandPose, type Pose, SHIN, THIGH } from "../npc/rig";
 import { armsHand, BEND_GRIP_S, bitesOf, drinkTilt, heldAt, REACH_GRIP_S, stands, type Act, type DrinkTilt } from "./timing";
 import { VESSEL } from "./proto";
-import { clamp } from "../math.ts";
+import { clamp, smooth01 } from "../math.ts";
 
 interface Arm {
   sh: number;
@@ -36,10 +36,6 @@ const _rest: Arm = { sh: 0, el: 0, out: 0, tw: 0 };
 const _a: Arm = { sh: 0, el: 0, out: 0, tw: 0 };
 const _tilt: DrinkTilt = { tilt: 0, head: 0 };
 
-const smooth = (t: number) => {
-  const x = clamp(t, 0, 1);
-  return x * x * (3 - 2 * x);
-};
 function mix(out: Arm, a: Arm, b: Arm, k: number): Arm {
   out.sh = a.sh + (b.sh - a.sh) * k;
   out.el = a.el + (b.el - a.el) * k;
@@ -59,7 +55,7 @@ const BACK = leg(BEND_CROUCH, -STRIDE);
 /** 0 at rest, 1 with the hand at the thing. */
 function fetchAt(a: Act, grip: number): number {
   const back = grip + 0.08;
-  return a.t < back ? smooth(a.t / (grip - 0.04)) : 1 - smooth((a.t - back) / (a.dur - back));
+  return a.t < back ? smooth01(a.t / (grip - 0.04)) : 1 - smooth01((a.t - back) / (a.dur - back));
 }
 
 function reachOut(p: Pose, a: Act): Arm {
@@ -88,8 +84,8 @@ export interface HandFrame {
 }
 
 function envelope(a: Act): number {
-  if (a.kind === "offer") return smooth(a.t / 0.3);
-  return smooth(a.t / 0.25) * smooth((a.dur - a.t) / 0.25);
+  if (a.kind === "offer") return smooth01(a.t / 0.3);
+  return smooth01(a.t / 0.25) * smooth01((a.dur - a.t) / 0.25);
 }
 
 export function handPose(p: Pose, a: Act, f: HandFrame): number {
@@ -105,7 +101,7 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
   let arm: Arm = _rest;
   switch (a.kind) {
     case "offer": {
-      arm = mix(_a, _rest, REACH, smooth(a.t / 0.35));
+      arm = mix(_a, _rest, REACH, smooth01(a.t / 0.35));
       arm.sh += 0.03 * Math.sin(a.t * 2.1);
       head = 0.1;
       break;
@@ -116,9 +112,9 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
         break;
       }
       // reach out (unless the hand is already out from an offer), hold a beat, let go with a little push, back
-      const r = u < 0.6 ? (a.out ? 1 : smooth(u / 0.35)) : 1 - smooth((u - 0.6) / 0.4);
+      const r = u < 0.6 ? (a.out ? 1 : smooth01(u / 0.35)) : 1 - smooth01((u - 0.6) / 0.4);
       arm = mix(_a, _rest, REACH, r);
-      arm.sh += 0.1 * smooth((u - 0.45) / 0.12) * (1 - smooth((u - 0.6) / 0.15));
+      arm.sh += 0.1 * smooth01((u - 0.45) / 0.12) * (1 - smooth01((u - 0.6) / 0.15));
       head = 0.12 * r;
       break;
     }
@@ -127,12 +123,12 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
         arm = reachOut(p, a);
         break;
       }
-      if (u < 0.55) arm = mix(_a, _rest, REACH, smooth(u / 0.35));
-      else if (u < 0.78) arm = mix(_a, REACH, CHEST, smooth((u - 0.55) / 0.23));
-      else if (a.pocket && u < 0.9) arm = mix(_a, CHEST, POCKET, smooth((u - 0.78) / 0.12));
-      else if (a.pocket) arm = mix(_a, POCKET, _rest, smooth((u - 0.9) / 0.1));
-      else arm = mix(_a, CHEST, _rest, smooth((u - 0.78) / 0.22));
-      head = 0.15 * (1 - smooth((u - 0.6) / 0.3));
+      if (u < 0.55) arm = mix(_a, _rest, REACH, smooth01(u / 0.35));
+      else if (u < 0.78) arm = mix(_a, REACH, CHEST, smooth01((u - 0.55) / 0.23));
+      else if (a.pocket && u < 0.9) arm = mix(_a, CHEST, POCKET, smooth01((u - 0.78) / 0.12));
+      else if (a.pocket) arm = mix(_a, POCKET, _rest, smooth01((u - 0.9) / 0.1));
+      else arm = mix(_a, CHEST, _rest, smooth01((u - 0.78) / 0.22));
+      head = 0.15 * (1 - smooth01((u - 0.6) / 0.3));
       break;
     }
     case "pickup":
@@ -146,34 +142,34 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       break;
     }
     case "light": {
-      if (u < 0.35) arm = mix(_a, POCKET, READY, smooth(u / 0.35));
+      if (u < 0.35) arm = mix(_a, POCKET, READY, smooth01(u / 0.35));
       else if (u < 0.78) {
-        const k = smooth((u - 0.35) / 0.43);
+        const k = smooth01((u - 0.35) / 0.43);
         arm = mix(_a, READY, REACH, k);
         arm.tw += 0.1 * Math.sin(a.t * 18);
-      } else arm = mix(_a, REACH, _rest, smooth((u - 0.78) / 0.22));
-      tilt = -0.65 * smooth((u - 0.25) / 0.35) * (1 - smooth((u - 0.72) / 0.16));
-      head = 0.08 * (1 - smooth((u - 0.5) / 0.35));
+      } else arm = mix(_a, REACH, _rest, smooth01((u - 0.78) / 0.22));
+      tilt = -0.65 * smooth01((u - 0.25) / 0.35) * (1 - smooth01((u - 0.72) / 0.16));
+      head = 0.08 * (1 - smooth01((u - 0.5) / 0.35));
       break;
     }
     case "eat": {
       const n = bitesOf(a.style);
       const b0 = 0.14,
         b1 = 0.86;
-      if (u < b0) arm = mix(_a, _rest, READY, smooth(u / b0));
+      if (u < b0) arm = mix(_a, _rest, READY, smooth01(u / b0));
       else if (u < b1) {
         const c = ((u - b0) / (b1 - b0)) * n;
         const up = Math.sin(Math.PI * clamp((c - Math.floor(c)) * 1.25, 0, 1));
         arm = mix(_a, READY, BITE, up * up * (3 - 2 * up));
         head = 0.14 * up + 0.04 * Math.sin(a.t * 14) * (1 - up);
         if (up > 0.85) p.expr = 1;
-      } else arm = mix(_a, READY, _rest, smooth((u - b1) / (1 - b1)));
+      } else arm = mix(_a, READY, _rest, smooth01((u - b1) / (1 - b1)));
       break;
     }
     case "drink": {
       const { tilt: tmax, head: hmax } = drinkTilt(a.style, _tilt);
-      const up = u < 0.3 ? smooth(u / 0.3) : u < 0.72 ? 1 : 1 - smooth((u - 0.72) / 0.28);
-      const tip = smooth((u - 0.22) / 0.18) * (1 - smooth((u - 0.62) / 0.16));
+      const up = u < 0.3 ? smooth01(u / 0.3) : u < 0.72 ? 1 : 1 - smooth01((u - 0.72) / 0.28);
+      const tip = smooth01((u - 0.22) / 0.18) * (1 - smooth01((u - 0.62) / 0.16));
       arm = mix(_a, _rest, SIP[a.style] ?? CUP_UP, up);
       tilt = tmax * tip + 0.25 * up;
       head = -hmax * tip;

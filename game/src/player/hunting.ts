@@ -1,3 +1,4 @@
+import { pick } from "../math.ts";
 import type { NpcSystem } from "../npc";
 import type { AnimalKind, ForestEvent, ForestKill } from "../npc/forestLife";
 import { ANIMAL_KINDS } from "../npc/forestLife";
@@ -172,9 +173,6 @@ export class HuntGlue {
   private hunters(text: string, x: number, z: number): boolean {
     return this.o.npcs.forest.hunterSay(text, x, z) || !!(this.party.leader && this.o.share?.hunterSay(this.party.leader, text, x, z));
   }
-  private pick<T>(a: readonly T[]): T {
-    return a[Math.floor(Math.random() * a.length)];
-  }
 
   private shot(x: number, z: number, gun: GunId, remote: boolean): void {
     const f = this.o.npcs.forest;
@@ -213,7 +211,7 @@ export class HuntGlue {
     this.lastKill = { kind: "reindeer", x: b.x, z: b.z, t: performance.now() / 1000 };
     this.log.push("kill reindeer");
     this.say("You shot a reindeer. Its owner has a cousin in the poliisi.", "bad", true);
-    this.hunters(this.pick(ANGRY), b.x, b.z);
+    this.hunters(pick(ANGRY), b.x, b.z);
   }
 
   private legal = new WeakSet<object>();
@@ -254,8 +252,7 @@ export class HuntGlue {
     if (prot) {
       this.heat(prot, `killing a protected ${name}`);
       this.log.push(`protected ${k.kind}`);
-      if (!this.hunters(this.pick(ANGRY), k.x, k.z))
-        audio.play("dogHowl", { x: p.x + 300, y: p.y, z: p.z - 200 }, { gain: 0.4, ref: 80, delay: 1, reverb: 0.5 });
+      if (!this.hunters(pick(ANGRY), k.x, k.z)) audio.play("dogHowl", { x: p.x + 300, y: p.y, z: p.z - 200 }, { gain: 0.4, ref: 80, delay: 1, reverb: 0.5 });
       if (k.kind === "wolverine") this.say("You killed a wolverine. Finland had maybe 300. The poliisi are coming, and so is the newspaper.", "bad", true);
       else if (k.kind === "jay") this.say("You killed a protected kuukkeli. It only wanted your makkara. The poliisi are coming.", "bad", true);
       else this.say(`The ${name} is protected. The poliisi will ask.` + how, "bad", true);
@@ -280,7 +277,7 @@ export class HuntGlue {
     this.legal.add(k.ref);
     const inHunt = k.hunt || this.party.in;
     if (inHunt) {
-      this.hunters(this.pick(CHEERS), k.x, k.z);
+      this.hunters(pick(CHEERS), k.x, k.z);
       audio.play("cheer", null, { gain: 0.35 });
     }
     this.say(
@@ -323,7 +320,7 @@ export class HuntGlue {
     const p = this.o.getState().player;
     if (e === "hunterTalk") {
       if (f.joinedHunt()) {
-        this.hunters(this.pick(QUIET), x, z);
+        this.hunters(pick(QUIET), x, z);
         return;
       }
       if (!this.licensed) {
@@ -408,7 +405,7 @@ export class HuntGlue {
     } else {
       this.heat(65, "poaching a bear");
       this.say("You killed a bear without a permit. The poliisi want a word. Several words.", "bad", true);
-      this.hunters(this.pick(ANGRY), p.x, p.z);
+      this.hunters(pick(ANGRY), p.x, p.z);
     }
   }
   /** who drew first blood from a bear that had not charged: a friend's id, or 0 for me */
@@ -485,7 +482,7 @@ export class HuntGlue {
   private dogNews(what: number): void {
     const p = this.o.getState().player;
     if (what !== NEWS.moose) {
-      this.hunters(this.pick(FOUND), p.x, p.z);
+      this.hunters(pick(FOUND), p.x, p.z);
       return;
     }
     this.hunters("Hirvi! A bull, coming across. Wait for him.", p.x, p.z);
@@ -500,7 +497,7 @@ export class HuntGlue {
 
   private friendHunterTalk(owner: number, x: number, z: number): void {
     if (this.party.in) {
-      this.o.share?.hunterSay(owner, this.pick(QUIET), x, z);
+      this.o.share?.hunterSay(owner, pick(QUIET), x, z);
       return;
     }
     if (!this.licensed) {
@@ -708,7 +705,7 @@ export class HuntGlue {
       if (Math.hypot(k.x - p.x, k.z - p.z) < 12 && performance.now() / 1000 - k.t < 600) {
         const name =
           k.kind === "reindeer" ? "someone's reindeer" : k.kind === "bear" ? "bear" : k.kind === "moose" ? "moose" : (NAME[k.kind as AnimalKind] ?? k.kind);
-        this.say(this.pick(SELFIE_KILL).replace("%s", name), "good", true);
+        this.say(pick(SELFIE_KILL).replace("%s", name), "good", true);
       }
     }
     this.lastShot = shot;

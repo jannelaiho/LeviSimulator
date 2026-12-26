@@ -1,3 +1,4 @@
+import { clamp } from "../../../../game/src/math.ts";
 import { curvatureAt, pathAt, pathNear, type PathHit, type PathPt, type TPath } from "./path";
 
 export type ConvoyEvent = "go" | "overtake" | "off" | "slow" | "close" | "break" | "resume" | "finish" | "kill" | "bump" | "back";
@@ -51,7 +52,6 @@ export const TAIL_GAP = 9;
 
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 const H: PathHit = { s: 0, d: 0, u: 0 };
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 function place(c: ConvoySled, path: TPath, side = 0): void {
   pathAt(path, c.s, P);

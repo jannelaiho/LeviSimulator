@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import { toast } from "../sim/state";
 import { CA } from "../sim/climb";
 import { SWEPT_ID } from "../sim/climbShape";
@@ -88,7 +89,7 @@ export function applyRoofCommand(s: SimState, c: RoofCommand): void {
   const rec = recordOf(s, c.roof);
   switch (c.a) {
     case "clear": {
-      if (!Number.isInteger(c.part) || c.part < 0 || c.part >= MAX_PARTS || rec.days[c.part] === c.day) return;
+      if (!isInt(c.part, 0, MAX_PARTS - 1) || rec.days[c.part] === c.day) return;
       const cm = whole(c.cm, MAX_CM);
       put(rec.days, c.part, c.day);
       put(rec.fell, c.part, cm);

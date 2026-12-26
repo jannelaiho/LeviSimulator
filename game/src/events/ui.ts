@@ -1,6 +1,6 @@
 import { keyText } from "../ui/keyLayout";
 import * as THREE from "three";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { stripEmoji } from "../ui/theme";
 import { clearSpot, type Spot } from "../ui/clearSpot";
 import { PlateBoxes } from "../ui/plateBoxes";

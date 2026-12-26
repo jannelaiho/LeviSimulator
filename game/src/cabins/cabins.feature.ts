@@ -13,7 +13,7 @@ import { cleanFishnet, findsOf } from "../fishnet/rules";
 import type { SocialPlace } from "../social";
 import type { SimState } from "../sim/types";
 import { addCounterExtra } from "../ui/counterExtras";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import {
   BUY_PRICE,
   buyCabin,

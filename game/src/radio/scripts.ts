@@ -1,4 +1,5 @@
 import { rng } from "../audio/songs";
+import { pickAt } from "../math.ts";
 import { LIBRARY, PRESENTERS, STATION, type Item } from "./station";
 import type { Surprise } from "./surprises";
 
@@ -75,7 +76,7 @@ export interface Line {
 }
 
 type R = () => number;
-const pick = <T>(r: R, a: readonly T[]): T => a[Math.floor(r() * a.length) % a.length];
+const pick = <T>(r: R, a: readonly T[]): T => pickAt(a, r());
 
 /** the next of `a` each time the day comes to an item of this kind, so that nothing is said twice in an hour */
 const turn = <T>(it: Item, a: readonly T[]): T => a[((it.nth + it.start / 86400) | 0) % a.length];

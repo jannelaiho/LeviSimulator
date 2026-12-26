@@ -32,7 +32,7 @@ import {
   stickStep,
 } from "../../../../game/src/minigames/molkkyPitch";
 import { COURT_REACH } from "../../../../game/src/player/reach";
-import { escapeHtml } from "../../../../game/src/ui/hud";
+import { escapeHtml } from "../../../../game/src/ui/escapeHtml.ts";
 import { FRIEND_SEAT0, type HeardGame, type SeatScore, seatFor } from "../../../../game/src/minigames/molkkyWire";
 import { setHTML, setText } from "../../../../game/src/ui/setHtml";
 import { onTouch } from "../../../../game/src/ui/touchTexts";

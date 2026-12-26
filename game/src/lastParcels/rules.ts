@@ -1,3 +1,4 @@
+import { isInt } from "../net/checks.ts";
 import { hash01 } from "../npc/rng";
 
 export const HOUSES = 4;
@@ -60,12 +61,10 @@ export const gotAway = (metresFromDoor: number): boolean => metresFromDoor >= HI
 
 export const newRound = (day: number): Round => ({ day, delivered: 0, unseen: 0, paid: false });
 
-const isCount = (v: unknown, below: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < below;
-
 export function readRound(saved: unknown): Round | null {
   if (typeof saved !== "object" || saved === null) return null;
   const { day, delivered, unseen, paid } = saved as Partial<Record<keyof Round, unknown>>;
-  if (!isCount(day, Number.MAX_SAFE_INTEGER) || !isCount(delivered, 1 << HOUSES) || !isCount(unseen, HOUSES + 1)) return null;
+  if (!isInt(day, 0, Number.MAX_SAFE_INTEGER - 1) || !isInt(delivered, 0, (1 << HOUSES) - 1) || !isInt(unseen, 0, HOUSES)) return null;
   return { day, delivered, unseen, paid: paid === true };
 }
 

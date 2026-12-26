@@ -1,5 +1,5 @@
 import type { SimState, ToastKind } from "./types";
-import { clamp } from "../math.ts";
+import { clamp, pickAt } from "../math.ts";
 
 export const TICK = 1 / 60; // seconds per sim step
 export { TIME_SCALE } from "./timeScale";
@@ -63,7 +63,7 @@ export function rand(s: SimState): number {
 }
 
 export function pick<T>(s: SimState, arr: T[]): T {
-  return arr[Math.floor(rand(s) * arr.length) % arr.length];
+  return pickAt(arr, rand(s));
 }
 
 export function toast(s: SimState, text: string, kind: ToastKind = "info"): void {

@@ -1,4 +1,4 @@
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../ui/escapeHtml.ts";
 import { lineText } from "./lines";
 import type { HutReply, HutRow } from "./proto";
 import { closeButton } from "../ui/closeButton";

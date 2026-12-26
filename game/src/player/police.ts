@@ -10,6 +10,7 @@ import { WantedHud } from "../ui/wanted";
 import type { Command } from "../sim/types";
 import type { VehicleKind, VehicleState } from "../sim/driveTypes";
 import { VEHICLE_SPECS } from "../sim/vehicleBase";
+import { licenceBanned } from "../sim/vehicle";
 import type { Pose } from "../npc/rig";
 import { CUFF_EMOTE, cuffPose, emoteToBits } from "./emotes";
 
@@ -164,7 +165,17 @@ export class PoliceGlue {
     const sq = dp?.seq ?? null;
     o.stop =
       dp && sq
-        ? { stage: sq.stage, t: sq.t, walk: sq.walk, cx: sq.carX, cz: sq.carZ, cyaw: sq.carYaw, impound: sq.impound >= 0, drunk: s.stats.intox >= 15 }
+        ? {
+            stage: sq.stage,
+            t: sq.t,
+            walk: sq.walk,
+            cx: sq.carX,
+            cz: sq.carZ,
+            cyaw: sq.carYaw,
+            impound: sq.impound >= 0,
+            drunk: s.stats.intox >= 15,
+            banned: licenceBanned(s),
+          }
         : null;
     this.npcs.police.setOrders(o);
     this.hud.update(s, playing);

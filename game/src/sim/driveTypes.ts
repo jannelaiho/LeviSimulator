@@ -158,6 +158,8 @@ export interface DriveState {
   taken: number[];
   skis: StolenSkis | null;
   licenceBanDay: number;
+  /** game minutes */
+  licenceUntil?: number;
   heat: number;
   police: PoliceState | null;
   taxi: TaxiState | null;

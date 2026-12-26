@@ -8,7 +8,7 @@ const earlier = (times: Record<string, number> | undefined, minutes: number): vo
 /** Joining a room can set the clock back by hours. Everything that waits for a time, or counts from one, moves along so that it lasts as long as before. */
 export function turnClockBack(s: SimState, minutes: number): void {
   s.time -= minutes;
-  const { brawl, crime, carry, ice, minigames, rep, things } = s;
+  const { brawl, crime, carry, drive, ice, minigames, rep, things } = s;
   const { style } = s as SimState & { style?: StyleState };
   earlier(brawl?.bans, minutes);
   earlier(brawl?.barOut, minutes);
@@ -25,6 +25,7 @@ export function turnClockBack(s: SimState, minutes: number): void {
   for (const w of ice?.wrecks ?? []) w.t0 -= minutes;
   for (const k in rep?.venues) rep.venues[k].t -= minutes;
   if (rep?.police) rep.police.t -= minutes;
+  if (drive?.licenceUntil) drive.licenceUntil -= minutes;
   if (minigames) minigames.showT -= minutes;
   if (style) style.lastT -= minutes;
   if (s.cooldown.hop !== undefined) s.cooldown.hop -= minutes;

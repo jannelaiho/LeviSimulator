@@ -175,6 +175,7 @@ export interface SimState {
   /** venue ids stamped on the coffee card, oldest first */
   coffeeCard?: string[];
   press?: import("../pressphoto/types").PressState;
+  foundPhone?: import("../foundphone/types").FoundPhoneState;
   ice?: import("./iceTypes").IceState;
   dips?: number;
   greeted?: { day: number; lines: Record<string, string> };

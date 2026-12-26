@@ -1110,6 +1110,17 @@ const DEFS: AchDef[] = [
     pts: [10],
     rw: [M],
   },
+  {
+    id: "phoneback",
+    group: "Village life",
+    name: "Lost and Found",
+    desc: "Give {n} back to whoever dropped it.",
+    m: "deed:phoneback",
+    n: [1, 4, 12],
+    unit: "phones",
+    pts: T3,
+    rw: R3,
+  },
 ];
 
 export const ACHIEVEMENTS: AchDef[] = DEFS.filter((d) => d.on !== false);

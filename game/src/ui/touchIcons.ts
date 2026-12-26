@@ -85,7 +85,7 @@ const E_ICONS: [RegExp, IconName][] = [
   // These go by the verb alone: the name that follows may be any villager's or player's ("ski instructor").
   [/^join (the |.*'s (snowmobile |kick-sled |car )?)race\b/, "flag"],
   [/^(talk|ask|join(?! the conga\b))\b/, "talk"],
-  [/^call\b(?! it a night\b)/, "phone"],
+  [/^call\b(?! it a night\b)|^answer the ringing\b/, "phone"],
   [/^(pickpocket|rob)\b|^go through\b.*\bpockets$/, "hand"],
   [/^give (something )?to\b/, "hand"],
   [/^ride along\b/, "car"],

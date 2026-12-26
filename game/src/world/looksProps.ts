@@ -364,6 +364,9 @@ function tori(k: YardKit, x: LooksExtra): void {
   console.info("[looks] tori planters", JSON.stringify(spots.map((q) => q.map((v) => Math.round(v)))), "square centre", Math.round(cx), Math.round(cz));
 }
 
+/** How far the paving of the square is drawn above the ground under it. */
+export const PAVING_UP_M = 0.09;
+
 function pavingMesh(poly: Pt[], hf: { heightAt(x: number, z: number): number }): THREE.Mesh {
   const N = 256;
   const rr = lookRng("paving", 2);
@@ -427,7 +430,7 @@ function pavingMesh(poly: Pt[], hf: { heightAt(x: number, z: number): number }):
       ];
       for (const j of [0, 2, 1, 0, 3, 2]) {
         const [px, pz] = q[j];
-        pos.push(px, hf.heightAt(px, pz) + 0.09, pz);
+        pos.push(px, hf.heightAt(px, pz) + PAVING_UP_M, pz);
         uv.push(px / 4, pz / 4);
       }
     }

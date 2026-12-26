@@ -14,6 +14,7 @@ const out = await build({
     contents: `
       import "./src/audio/encounterSfx.ts";
       import "./src/season/fireworksAudio.ts";
+      import "./src/foundphone/sounds.ts";
       import "../places/levi/content/streetlife/sound.ts";
       export { audio } from "./src/audio/index.ts";
       export { Bank } from "./src/audio/bank.ts";

@@ -202,6 +202,11 @@ export class CrimeGlue implements StrikeHooks {
   snowballArc = false;
   lootSwing: ((kind: SwingKind) => boolean) | null = null;
 
+  /** The man in the tracksuit who asks no questions, while he is on his feet. */
+  get buyer(): Body | null {
+    return this.fence && !this.fence.fight ? this.fence : null;
+  }
+
   constructor(private o: CrimeOptions) {
     this.blood = new BloodFx(o.scene, o.world);
     this.view = new WeaponView(o.scene, o.world, o.avatar);

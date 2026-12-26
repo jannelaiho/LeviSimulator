@@ -216,11 +216,11 @@ export class FrameLoop {
       prev.y = p.y;
       prev.z = p.z;
       prev.yaw = p.yaw;
-      controls.sample(this.phone.moveYaw ?? rig.yaw, input);
+      controls.sample(this.phone.camera.moveYaw ?? rig.yaw, input);
       host.tick("steer", this.tickInfo);
       host.get("tours").steer(state, input);
       host.get("ride").steer(state, input);
-      this.phone.steer(input);
+      this.phone.camera.steer(input);
       if (this.brushHeld()) input.brush = true;
       host.tick("beforeStep", this.tickInfo);
       host.tick("preStep", this.tickInfo);
@@ -488,7 +488,7 @@ export class FrameLoop {
       if (!indoors) world.cullTerrain(camera);
       gfx.render(indoors ? interiors.scene : scene, camera, !indoors);
       restoreCull();
-      phone.afterRender(renderer.domElement);
+      phone.camera.afterRender(renderer.domElement);
     }
     if (!bg) effects.update(state, this.clock);
     audio.update(dt, state, camera, world, {

@@ -15,9 +15,8 @@ import { onFoot } from "../player/onFoot";
 import { hourOfDay } from "../sim/state";
 import type { SimState } from "../sim/types";
 import { wantedStars } from "../sim/wanted";
-import { subtitles } from "../ui/subtitles";
 import { LyingPhone } from "./model";
-import { OWNERS } from "./owners";
+import { OWNERS, type Owner } from "./owners";
 import { type At, inVillage, lyingPlace, venueAt, waitingPlace } from "./places";
 import { BACK_HEAT, decide, find, giveBack, LOCKED_HEAT, ownerOf, pass, phoneOf, rest, SOLD_HEAT, sell } from "./rules";
 import type { Held, Plan } from "./types";
@@ -42,7 +41,6 @@ const RING_EVERY_S = 4.5;
 const RING_LASTS_S = 1.6;
 const RINGS = 40;
 const ANSWER_S = 1.2;
-const CALL_S = 5;
 const NOTE_S = 7;
 /** The money comes with a later command, so a save right away would keep neither the phone nor the euros. */
 const SAVE_S = 1;
@@ -119,7 +117,7 @@ class FoundPhone {
           sub: "return, sell or keep",
           what: ID,
           disabled: s.player.mode === "drive",
-          run: () => this.choose(),
+          run: () => this.choose((o, venue) => `${o.name} waits outside ${venue}.`),
         },
       ];
     });
@@ -196,7 +194,7 @@ class FoundPhone {
     return true;
   }
 
-  private choose(): void {
+  private choose(line: (o: Owner, venue: string) => string): void {
     const s = this.ctx.state();
     const h = this.held(s);
     if (!h) return;
@@ -211,7 +209,7 @@ class FoundPhone {
     ];
     this.ctx.ui.choice.open({
       title: `${o.name}'s phone`,
-      line: `${o.name} waits outside ${venueAt(this.ctx.world, h)}.`,
+      line: line(o, venueAt(this.ctx.world, h)),
       choices,
       keep: () => this.held(this.ctx.state()) === h,
       onPick: (c) => {
@@ -412,8 +410,7 @@ class FoundPhone {
     }
     this.answerIn -= dt;
     if (this.answerIn > 0) return;
-    subtitles.offer(`"${ownerOf(h).call}"`, ownerOf(h).name, 2, CALL_S);
-    this.choose();
+    this.choose((o, venue) => `${o.name}: "${o.call} I am outside ${venue}."`);
   }
 
   private update(dt: number, s: SimState): void {

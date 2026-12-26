@@ -73,6 +73,7 @@ export interface PoliceState {
     t: number;
     walk: number;
     impound: number;
+    noLicence?: boolean;
     carX: number;
     carZ: number;
     carYaw: number;
@@ -158,6 +159,8 @@ export interface DriveState {
   taken: number[];
   skis: StolenSkis | null;
   licenceBanDay: number;
+  /** game minutes */
+  licenceUntil?: number;
   heat: number;
   police: PoliceState | null;
   taxi: TaxiState | null;

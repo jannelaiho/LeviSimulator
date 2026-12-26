@@ -16,7 +16,7 @@ export default defineFeature("photogoals", {
     const net = ctx.get("net");
     const phone = ctx.get("phone");
     const cam = ctx.camera;
-    phone.momentsInFrame = () => {
+    phone.camera.momentsInFrame = () => {
       cam.updateMatrixWorld();
       PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       FRUSTUM.setFromProjectionMatrix(PM);
@@ -44,8 +44,8 @@ export default defineFeature("photogoals", {
       ).slice();
     };
     ctx.onDispose(() => {
-      phone.momentsInFrame = undefined;
+      phone.camera.momentsInFrame = undefined;
     });
-    ctx.debug("photogoals", { moments: () => phone.momentsInFrame?.() ?? [] });
+    ctx.debug("photogoals", { moments: () => phone.camera.momentsInFrame?.() ?? [] });
   },
 });

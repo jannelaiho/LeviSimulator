@@ -1054,8 +1054,8 @@ const whereabouts = (riders) =>
 /**
  * Puts several players on one lift, a given way apart: `apart` is the metres from each player to the next one behind, or one
  * number per player of how far behind the foremost they ride. Boards whoever is not on it yet (as rideLift does, one after
- * another), then moves everybody so that the last one is `from` metres up the line. Waits `settle` seconds for the games to
- * hear of each other and throws, saying where everybody is, unless all ride and are within `within` metres of what was asked.
+ * another), then moves everybody so that the last one is `from` metres up the line. Holds them so for `settle` seconds while the
+ * games hear of each other (after that a slow page falls behind again) and throws, saying where everybody is, unless all ride and are within `within` metres of what was asked.
  * Returns the metres up the line of each.
  */
 export async function boardTogether(players, id, { apart = 0, from = 40, within = 1.5, settle = 3 } = {}) {
@@ -1088,9 +1088,15 @@ export async function boardTogether(players, id, { apart = 0, from = 40, within 
     }
   }
   await Promise.all(players.map((page, i) => setLiftS(page, head - behind[i])));
-  await sleep(settle * 1000);
+  // a page under 10 frames a second rides slower than the others (boot/frame.ts caps a step), so hold them to the first
+  for (const end = Date.now() + settle * 1000; Date.now() < end; ) {
+    await sleep(200);
+    const first = await ridingAt(players[0]);
+    await Promise.all(players.slice(1).map((page, i) => setLiftS(page, first.s + behind[0] - behind[i + 1])));
+  }
   const riders = await Promise.all(players.map(ridingAt));
-  const off = riders.some((r, i) => r.lift !== id || Math.abs(riders[0].s - r.s - (behind[i] - behind[0])) > within);
+  // the hold hides a lift that stands in one game only
+  const off = riders.some((r, i) => r.lift !== id || r.stalled !== riders[0].stalled || Math.abs(riders[0].s - r.s - (behind[i] - behind[0])) > within);
   if (off) throw new Error(`boardTogether: asked for ${behind.join(", ")} m behind the foremost on ${id}, got ${whereabouts(riders)}`);
   return riders.map((r) => Math.round(r.s * 10) / 10);
 }

@@ -97,19 +97,21 @@ const drawnIn = (frames) => {
   return draws;
 };
 console.log("DRAWN before the game", drawnIn(3));
-const phone = { wantShot: false, sceneCap: null };
-window.__levi = { phone };
+const camera = { wantShot: false, sceneCap: null };
+window.__levi = { phone: { camera } };
 console.log("DRAWN idle", drawnIn(3));
 window.__e2eDraw = 2;
 console.log("DRAWN asked", drawnIn(5), window.__e2eDraw);
-phone.wantShot = true;
+camera.wantShot = true;
 console.log("DRAWN camera", drawnIn(1), window.__e2eDraw);
-phone.wantShot = false;
-phone.sceneCap = "";
+camera.wantShot = false;
+camera.sceneCap = "";
 console.log("DRAWN offered", drawnIn(1), window.__e2eDraw);
-phone.sceneCap = null;
+camera.sceneCap = null;
 console.log("DRAWN after", drawnIn(3));
-delete phone.sceneCap;
+window.__levi = { phone: { wantShot: true } };
+console.log("DRAWN camera of an old build", drawnIn(1));
+window.__levi = { phone: { wantShot: false } };
 console.log("DRAWN old build", drawnIn(3));`,
   [],
   { E2E_RENDER: "software" },
@@ -122,7 +124,10 @@ ok(
     has(held, /^DRAWN old build 0$/),
   "held draws draw only the frames asked for",
 );
-ok(has(held, /^DRAWN camera 1 0$/) && has(held, /^DRAWN offered 1 0$/), "and the frame that a phone photo is read from");
+ok(
+  has(held, /^DRAWN camera 1 0$/) && has(held, /^DRAWN offered 1 0$/) && has(held, /^DRAWN camera of an old build 1$/),
+  "and the frame that a phone photo is read from",
+);
 
 const seeded = fake(
   "standing",

@@ -217,7 +217,7 @@ const MAX_STRIKES = 300;
 /** a joined socket silent this long is a ghost whose close never reached us; hidden tabs can ping once a minute */
 const SILENT_MS = 90_000;
 /** this long after somebody else's word of a parked car, the one who speaks next may not have heard it yet */
-const PARK_CROSS_MS = 10_000;
+const PARK_CROSS_MS = 30_000;
 /** above ROOM_CAP, because only its hello tells whether a new socket belongs to a player who already has a place */
 const SOCKETS_MAX = ROOM_CAP * 2;
 const REAP_EVERY_MS = 10_000;

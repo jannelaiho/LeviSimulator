@@ -20,7 +20,8 @@ const TAKE_OVER_M = 100;
 const HEARD_S = 0.5;
 /** a car closer than this to its own place counts as standing there */
 const MOVED_M = 1;
-const KNOWN_KEPT = 4;
+/** more than I can say while a dead connection still looks alive */
+const KNOWN_KEPT = 400;
 const B = 101;
 
 interface Track {
@@ -261,7 +262,8 @@ export class ParkedSync {
   }
 
   private said(t: Track, w: WireParked): void {
-    t.known = [...(t.known ?? []), keyOf(releaseParked(w))].slice(-KNOWN_KEPT);
+    t.known ??= [];
+    if (t.known.push(keyOf(releaseParked(w))) > KNOWN_KEPT) t.known.shift();
   }
 
   /** The save this page began with is older than the drive, so nobody has the car. */

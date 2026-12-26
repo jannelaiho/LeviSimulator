@@ -130,7 +130,7 @@ class Game {
         timers.splice(timers.indexOf(due), 1);
         due.f();
       }
-      for (const p of this.players) for (const m of p.inbox.splice(0)) this.hear(p, m);
+      for (const p of this.players) if (!p.stalled) for (const m of p.inbox.splice(0)) this.hear(p, m);
       for (const p of this.players) {
         p.sync.update(p.s, DT);
         if (p.net.client.isOnline) this.where(p, false);
@@ -296,7 +296,10 @@ for (const early of [false, true]) {
   game.run(5);
   game.join(a);
   game.run(3);
-  ok(stands(a) !== null && Math.abs(stands(a) - stands(b)) < 0.1, `a page with a save from before the drive gives the car back (${stands(a)}, ${stands(b)})`);
+  ok(
+    stands(a) !== null && stands(b) !== null && Math.abs(stands(a) - stands(b)) < 0.1,
+    `a page with a save from before the drive gives the car back (${stands(a)}, ${stands(b)})`,
+  );
 }
 
 {
@@ -489,6 +492,10 @@ for (const gone of [false, true])
   game.run(3);
   const say = a.net.sendParked;
   a.net.sendParked = () => true;
+  for (let i = 0; i < 100; i++) {
+    carOf(a).x += 0.02;
+    game.run(0.15);
+  }
   g.applyDriveCommand(a.s, { a: "enterOwn", id: carOf(a).id }, flat);
   game.run(1);
   game.drop(a);
@@ -539,6 +546,49 @@ for (const again of [false, true]) {
     [a, b, c].every((p) => stands(p) === end),
     `two who tell of it at once end with the room's place (${[a, b, c].map(stands)})`,
   );
+}
+
+for (const late of [0.5, 25]) {
+  const { game, a, b } = await start();
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  walk(b, 7);
+  game.run(3);
+  const heard = [];
+  const hear = b.net.onParked;
+  b.net.onParked = (id, p) => (heard.push(id), hear(id, p));
+  game.run(60);
+  for (let i = 0; i < 40; i++) {
+    b.stalled = i > 20;
+    carOf(a).x = 5 + i / 10;
+    game.run(1);
+  }
+  game.run(late);
+  for (const x of [20, 30]) {
+    carOf(b).x = x;
+    game.run(1);
+  }
+  heard.length = 0;
+  b.stalled = false;
+  game.run(3);
+  ok(stands(a) === 30 && stands(b) === 30, `a word ${late} s late does not undo what I said since (${stands(a)}, ${stands(b)})`);
+  ok(heard.at(-1) === 0, `the last I hear is the room's own word (${heard.at(-1)})`);
+}
+
+{
+  const { game, a, b } = await start();
+  game.drop(a);
+  game.run(40);
+  walk(b, 7);
+  game.run(3);
+  g.applyDriveCommand(b.s, { a: "enterOwn", id: carOf(b).id }, flat);
+  game.run(1);
+  drive(a, 60);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(1);
+  const said = game.said;
+  game.join(a);
+  game.run(3);
+  ok(stands(a) === null && stands(b) === "driving" && game.said === said, `a friend who sits in my car when I come back keeps it (${stands(a)}, ${stands(b)})`);
 }
 
 {

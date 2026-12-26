@@ -11,7 +11,7 @@ import { townPlan } from "./map";
 import { signPaint, villageExtras } from "./paperwork";
 import { minding } from "./queue";
 import { patchChunks } from "./patch";
-import { calmFloor, cutMist, inkPanorama, inkWater, municipalLayout, paintRoomMaterials, printSign } from "./rooms";
+import { calmFloor, clothOutside, cutMist, flatView, inkPanorama, inkWater, municipalLayout, paintRoomMaterials, printSign } from "./rooms";
 import { drawBody, drawCrowd, printParts, snowMaster } from "./people";
 import { StripScreen, SUN_R } from "./screen";
 import { placeSun } from "../sunDisc";
@@ -39,7 +39,10 @@ export default {
     placeSun(sky, SUN_R, AIR.sun);
   },
   onWorld: (w) => bakeSlopes(w.heightAt, w.groundGlow.half, w.pistes),
-  onFrame: minding,
+  onFrame(frame) {
+    minding(frame);
+    clothOutside(frame);
+  },
   shaders: {
     snow: () => SNOW,
     snowGlow: () => SNOW_GLOW,
@@ -92,6 +95,7 @@ export default {
       m.customProgramCacheKey = () => "kunta-tree";
     },
     walls: mark("KUNTA_WALL", "1.15"),
+    windowView: flatView,
   },
   models: {
     bendBuilding: flattenBuilding,

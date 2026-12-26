@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { artValue } from "../art/hooks";
-import { GeoBag, LedWall, menuTexture, signTexture, SkiTv, viewTexture } from "./geo";
+import { GeoBag, LedWall, menuTexture, signTexture, posterTexture, SkiTv } from "./geo";
 import { Rand, type InteriorLayout, type Prop, type Room } from "./layout";
 import { ROOM_LIGHTS } from "./layoutTypes";
 import { styleMenu, ITEMS } from "../sim/items";
@@ -20,6 +20,7 @@ import { BOARD_MODELS, BOOT_SHELLS, leanBoard, leanSkis, SKI_MODELS, skiBoot } f
 import { standingCase } from "../airport/suitcase";
 import { BENCH_KNOTS } from "./knots";
 import { isFind } from "../fishnet/finds";
+import { OUTSIDE } from "../world/outside";
 import { drawShelf } from "../fishnet/models";
 
 type Rect = Pick<Room, "x0" | "x1" | "z0" | "z1">;
@@ -28,11 +29,14 @@ const LINING_T = 0.02;
 const POST_W = 0.08;
 import { flameMesh } from "../world/flame";
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
+import { Panes } from "./windowView";
 import { PANEL, LOG_COURSE, type Finish } from "./surfaces";
 import type { BuiltInterior, SwingDoor } from "./buildTypes";
 export type { AnimCtx, Animator, BuiltInterior, SwingDoor } from "./buildTypes";
 export { mats, plane, shade, wpos };
 export type { Ctx };
+/** How strong the northern lights must be before they hang over a yard. */
+const LIGHTS_SEEN = 0.15;
 const RAG: Finish = { surface: "weave" };
 const WOOL: Finish = { surface: "wool" };
 const TILE_SHEEN = 0.5;
@@ -222,11 +226,11 @@ function shell(c: Ctx, rm: Room): void {
             const lx = oc + s * (lw / 2 + 0.01);
             if (e.axis === "x") {
               b.box(lx, 0.01, e.at, lw, 2.1, 0.06, o.color);
-              b.box(lx, 1.2, e.at - 0.035, lw * 0.6, 0.7, 0.01, "#9ec8f0", "glow");
+              c.panes.add(lx, 1.55, e.at - 0.04, 0, lw * 0.6, 0.7, 0.4 + s * 0.15);
               b.box(oc + s * 0.1, 1.0, e.at - 0.07, 0.04, 0.3, 0.04, "#c9c9c9");
             } else {
               b.box(e.at, 0.01, lx, 0.06, 2.1, lw, o.color);
-              b.box(e.at - e.out * 0.035, 1.2, lx, 0.01, 0.7, lw * 0.6, "#9ec8f0", "glow");
+              c.panes.add(e.at - e.out * 0.04, 1.55, lx, (e.out * Math.PI) / 2, lw * 0.6, 0.7, 0.4 + s * 0.15);
             }
           }
         } else {
@@ -655,7 +659,7 @@ const PROPS: Record<string, PropFn> = {
     b.box(w / 2 - 0.1, 0.02, -0.025, 0.18, 0.06, 0.01, "#ffffff", "glow");
     b.pop();
     const [x, z] = wpos(p, 0, 0.0);
-    plane(c, viewTexture(c.lay.seed + Math.round(p.x * 10), p.s === "view" || c.r.chance(0.5)), x, y + h / 2, z, p.yaw ?? 0, w, h);
+    c.panes.add(x, y + h / 2, z, p.yaw ?? 0, w, h, p.s === "view" ? 0 : c.r.next());
   },
   jukebox(c, p) {
     const b = c.b;
@@ -1217,7 +1221,9 @@ const PROPS: Record<string, PropFn> = {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     const m = new THREE.PointsMaterial({ color: "#ffffff", size: 1.6, sizeAttenuation: false });
-    c.root.add(new THREE.Points(g, m));
+    m.transparent = true;
+    const stars = new THREE.Points(g, m);
+    c.root.add(stars);
     c.geos.push(g);
     c.materials.push(m);
     const bag = new GeoBag();
@@ -1231,7 +1237,13 @@ const PROPS: Record<string, PropFn> = {
     }
     const aur = bag.build(mats());
     c.root.add(aur);
-    c.anims.push(({ t }) => (aur.position.x = Math.sin(t * 0.1) * 3));
+    c.anims.push(({ t }) => {
+      const { x: starlight, y: lights } = OUTSIDE.air;
+      m.opacity = starlight;
+      stars.visible = starlight > 0.01;
+      aur.visible = lights > LIGHTS_SEEN;
+      aur.position.x = Math.sin(t * 0.1) * 3;
+    });
   },
   skiRack(c, p) {
     const b = c.b;
@@ -1286,7 +1298,7 @@ const PROPS: Record<string, PropFn> = {
     c.b.box(0, -0.6, 0, 0.9, 1.2, 0.02, "#f4f4f0");
     c.b.pop();
     const [x, z] = wpos(p, 0, -0.015);
-    plane(c, viewTexture(c.lay.seed + 7, true), x, (p.y ?? 1.6) + 0.1, z, p.yaw ?? 0, 0.8, 0.8);
+    plane(c, posterTexture(c.lay.seed + 7), x, (p.y ?? 1.6) + 0.1, z, p.yaw ?? 0, 0.8, 0.8);
     plane(c, signTexture("VISIT LEVI · KÄY LEVILLÄ", "#ffffff", "#1d5fd6", 4), x, (p.y ?? 1.6) - 0.45, z, p.yaw ?? 0, 0.8, 0.2);
   },
   tubeLights(c, p) {
@@ -1683,6 +1695,9 @@ export function roomSample(): THREE.Group {
   root.add(bag.build(mats()), flameMesh(1, 1));
   const c = { root, textures: [], materials: [], geos: [] };
   for (const additive of [false, true]) plane(c, new THREE.Texture(), 0, 0, 0, 0, 1, 1, { additive });
+  const panes = new Panes();
+  panes.add(0, 0, 0, 0, 1, 1, 0);
+  root.add(panes.build()!);
   lamps(root, []);
   root.add(new THREE.HemisphereLight());
   return root;
@@ -1692,7 +1707,7 @@ export function buildInterior(plan: InteriorLayout): BuiltInterior {
   const lay = artValue("roomPlan", plan);
   const root = new THREE.Group();
   root.name = "interior-" + lay.id;
-  const c: Ctx = { b: new GeoBag(), root, anims: [], r: new Rand(lay.seed ^ 0x5bd1e995), lay, textures: [], materials: [], geos: [] };
+  const c: Ctx = { b: new GeoBag(), panes: new Panes(), root, anims: [], r: new Rand(lay.seed ^ 0x5bd1e995), lay, textures: [], materials: [], geos: [] };
   for (const rm of lay.rooms) shell(c, rm);
   if (lay.rooms.some((r) => r.outdoor)) {
     const ins = lay.rooms.filter((r) => !r.outdoor);
@@ -1716,6 +1731,8 @@ export function buildInterior(plan: InteriorLayout): BuiltInterior {
   }
   const still = c.b.build(mats());
   root.add(still);
+  const view = c.panes.build();
+  if (view) root.add(view);
   const solid = (still.getObjectByName("interior-solid") as THREE.Mesh | undefined)?.geometry ?? null;
   const doors = swingDoors(c);
 
@@ -1726,7 +1743,7 @@ export function buildInterior(plan: InteriorLayout): BuiltInterior {
     root,
     solid,
     thingsFrom,
-    background: lay.background,
+    background: lay.rooms.some((r) => r.outdoor) ? OUTSIDE.zenith : new THREE.Color(lay.background),
     anims: c.anims,
     doors,
     lights,

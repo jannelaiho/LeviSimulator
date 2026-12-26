@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import type { InteriorLayout, Room } from "../../interiors/layoutTypes";
 import type { RoomPaint } from "../../interiors/roomPaint";
-import type { ArtMaterials } from "../hooks";
-import { NIGHT } from "./hour";
+import type { ArtFrame, ArtMaterials } from "../hooks";
+import { OUTSIDE } from "../../world/outside";
+import { Backdrop } from "./hour";
 import { glsl, INK_GLSL, INKS, vec } from "./inks";
 
 type Ink = keyof typeof INKS;
@@ -80,12 +81,10 @@ function paintRoom(kind: InteriorLayout["kind"], room: Room): Room {
 
 /** What shows where a room has no wall. The strip screen takes the scene's linear colour as it is, so the ink goes in as linear. */
 const asLinear = (ink: THREE.Vector3): string => `#${new THREE.Color(ink.x, ink.y, ink.z).getHexString()}`;
-const YARD = asLinear(NIGHT.sky);
 const BEHIND = asLinear(vec(INKS.corridor));
-const backdropOf = (lay: InteriorLayout): string => (lay.rooms.some((r) => r.outdoor) ? YARD : BEHIND);
 
 export function municipalLayout(lay: InteriorLayout): InteriorLayout {
-  return { ...lay, background: backdropOf(lay), rooms: lay.rooms.map((r) => paintRoom(lay.kind, r)) };
+  return { ...lay, background: BEHIND, rooms: lay.rooms.map((r) => paintRoom(lay.kind, r)) };
 }
 
 const linear = (hex: string): string => {
@@ -210,6 +209,56 @@ float hi = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) );
 gl_FragColor = vec4( mix( kuntaInk( diffuseColor.rgb / max( hi, 1e-3 ) * 0.5 ), ${glsl(INKS.concrete)}, mix( 0.6, 0.35, smoothstep( 0.1, 0.9, hi ) ) ), 1.0 );`,
     )}`;
   };
+}
+
+const cloth = new Backdrop();
+const PAPER = vec(INKS.paper);
+const SPRUCE = vec(INKS.spruce);
+/** An ink as the night prints it: the same shade as screen.ts gives the village. */
+const lateInk = (ink: THREE.Vector3): THREE.Vector3 =>
+  ink
+    .clone()
+    .multiply(new THREE.Vector3(0.4, 0.53, 0.66))
+    .add(new THREE.Vector3(0.03, 0.05, 0.08));
+const NIGHT_PAPER = lateInk(PAPER);
+const NIGHT_SPRUCE = lateInk(SPRUCE);
+const _ink = new THREE.Vector3();
+
+/** The windows of a room have the same painted cloth behind them as the village outside. */
+export function clothOutside({ dt, night, outdoor }: ArtFrame): void {
+  cloth.update(dt, night, !outdoor);
+  if (outdoor) return;
+  const { zenith, horizon, snow, fell, spruce, air } = OUTSIDE;
+  horizon.setFromVector3(cloth.sky);
+  zenith.copy(horizon);
+  fell.setFromVector3(cloth.hill);
+  snow.setFromVector3(_ink.lerpVectors(PAPER, NIGHT_PAPER, cloth.night));
+  spruce.setFromVector3(_ink.lerpVectors(SPRUCE, NIGHT_SPRUCE, cloth.night));
+  air.set(cloth.night * (1 - cloth.lid), cloth.lights.uniforms.uLights.value.x, cloth.night, cloth.veil);
+}
+
+const FLAT_VIEW = `
+#include <opaque_fragment>
+{
+  vec3 ink = uHorizon;
+  float shines = step( 0.3, seen.b );
+  ink = mix( ink, ${glsl("#7fc29a")}, uAir.y * step( -0.02, wave ) * step( wave, 0.06 ) );
+  ink = mix( ink, ${glsl(INKS.paper)}, uAir.x * shines );
+  if ( seen.r > 0.25 ) ink = mix( mix( uFell, uSnow, step( 0.6, seen.r ) * ( 1.0 - uAir.w ) ), uSnow, step( 0.86, seen.r ) );
+  if ( seen.g > 0.5 ) ink = uSpruce;
+  else if ( seen.r > 0.25 ) ink = mix( ink, ${glsl(INKS.butter)}, uAir.z * shines );
+  gl_FragColor = vec4( ink, 0.9 );
+}
+`;
+
+export function flatView(m: ArtMaterials["windowView"]): void {
+  const paint = m.onBeforeCompile;
+  m.onBeforeCompile = (s, renderer) => {
+    paint.call(m, s, renderer);
+    if (!s.fragmentShader.includes("vec4 seen = ")) throw new Error("kunta: the view from the windows changed");
+    s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", FLAT_VIEW);
+  };
+  m.customProgramCacheKey = () => "kunta-window-view";
 }
 
 // The painting has no layers, so land, fells and sky are told apart by its daytime colours; alpha is below 1 only on near land.

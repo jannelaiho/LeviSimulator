@@ -12,6 +12,7 @@ import { fallingSnowVisual, stormVisual } from "./stormVisual";
 import { quality } from "../render/quality";
 import { place } from "../place";
 import { lowSunShare, sunEdge } from "../season/firstSunrise";
+import { OUTSIDE } from "./outside";
 import { sunAltAz, type SunPos, twilightOf } from "../season/solar";
 
 const FAR_Z = "gl_Position.z = gl_Position.w * 0.999999;";
@@ -115,6 +116,10 @@ const CLOUD_LIT_TWI = new THREE.Color("#f0c8b0");
 const CLOUD_LIT_SUN = new THREE.Color("#fff4e4");
 const CLOUD_LIT_GREY = new THREE.Color("#8c94a4");
 
+/** How much of the light of the sky, and of the sun or moon, comes back from the snow a window shows. */
+const SNOW_SKY = 0.8 / Math.PI;
+const SNOW_SUN = 0.35 / Math.PI;
+const SPRUCE = new THREE.Color("#4f5a55");
 const AURORA_LIGHT = { color: new THREE.Color("#5dffa0"), amount: 0.18 };
 
 export class Sky {
@@ -549,6 +554,22 @@ export class Sky {
       this.artOnSky(a);
     }
     this.steady();
+    this.showIndoors();
+  }
+
+  /** After the art style has had its say, so a window has the colours of the sky it looks at. */
+  private showIndoors(): void {
+    const { zenith, horizon, snow, fell, spruce, air } = OUTSIDE;
+    const u = this.domeMat.uniforms;
+    const { hemi, dir } = this;
+    zenith.copy(u.uMid.value).lerp(u.uZenith.value, 0.5);
+    horizon.copy(u.uHorizon.value);
+    snow.copy(hemi.color).multiplyScalar(hemi.intensity * SNOW_SKY);
+    snow.add(_oc.copy(dir.color).multiplyScalar(dir.intensity * SNOW_SUN));
+    fell.copy(snow).multiplyScalar(0.5).lerp(horizon, 0.45);
+    spruce.copy(snow).multiply(SPRUCE);
+    const haze = Math.max(1 - weather.visibility, weather.wxKind === "blizzard" ? (weather.wxK ?? 0) : 0);
+    air.set(this.starMat.uniforms.uAlpha.value, THREE.MathUtils.smoothstep(this.auroraVis(), 0, 0.5), 1 - this.twilight, haze);
   }
 
   private turnHeavens(hoursFromNoon: number): void {

@@ -106,6 +106,8 @@ export interface ArtMaterials {
   walls: THREE.MeshLambertMaterial;
   /** Drops thrown up when somebody falls through the ice. */
   waterDrops: THREE.PointsMaterial;
+  /** The view through the windows and doors of a room; its colours are those of `world/outside.ts`. */
+  windowView: THREE.MeshBasicMaterial;
 }
 
 export interface ArtShaders {

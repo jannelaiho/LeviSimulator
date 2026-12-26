@@ -4,6 +4,7 @@ import type { GeoBag, MatClass } from "./geo";
 import type { Rand } from "./layout";
 import type { InteriorLayout, Prop } from "./layoutTypes";
 import type { Animator } from "./buildTypes";
+import type { Panes } from "./windowView";
 import { surfaceMaterial } from "./surfaces";
 
 export const shade = (c: string, k: number) => "#" + new THREE.Color(c).multiplyScalar(k).getHexString();
@@ -40,6 +41,7 @@ export function mats(): Record<MatClass, THREE.Material> {
 
 export interface Ctx {
   b: GeoBag;
+  panes: Panes;
   root: THREE.Group;
   anims: Animator[];
   r: Rand;

@@ -124,37 +124,33 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
   const listen = (kind, mps, rode, comes, ms, seen) => {
     const r = new g.RemotePlayer(2, "Aki", look);
     const post = [];
+    let hurries = false;
     for (let t = 0; t < ms; t += SEND_MS) post.push({ due: Math.max(post.at(-1)?.due ?? 0, comes(t)), x: rode(t) });
     for (let now = 0; now < ms; now += 20) {
       let newest = null;
       while (post.length && post[0].due <= now) newest = post.shift();
       if (newest) r.hear(g.sampleFrom(now, friendState({ mode: "lift", x: newest.x, speed: mps, flags: kind === "chair" ? g.F.seated : 0 })), now);
       r.sampleAt(r.renderTime(now, 0.02));
-      seen(now, g.hurriesOnLift(r.samples, kind));
+      hurries = g.hurriesOnLift(r.samples, kind, hurries);
+      seen(now, hurries);
     }
   };
   const PACES = { chair: 5, tow: 3 };
+  /** When a message gets here past a stall: what is sent until `olds` ms before it ends comes then, and the rest in batches of its own. */
+  const stalled = (stall, olds, gaps) => (t) => {
+    if (t + LINE_MS < STALL_AT) return t + LINE_MS;
+    let end = STALL_AT + stall;
+    for (let i = 0; i < olds.length; i++) {
+      if (t + LINE_MS < end - olds[i]) return end;
+      end += gaps[i];
+    }
+    return Math.max(t + LINE_MS, end);
+  };
   for (const [kind, mps] of Object.entries(PACES)) {
-    /** what is sent until `olds` ms before the stall ends comes then, and the rest in batches of its own */
     const fooled = (stall, olds, gaps) => {
       let is = false;
-      const comes = (t) => {
-        if (t + LINE_MS < STALL_AT) return t + LINE_MS;
-        let end = STALL_AT + stall;
-        for (let i = 0; i < olds.length; i++) {
-          if (t + LINE_MS < end - olds[i]) return end;
-          end += gaps[i];
-        }
-        return Math.max(t + LINE_MS, end);
-      };
-      listen(
-        kind,
-        mps,
-        (t) => (mps * t) / 1000,
-        comes,
-        STALL_AT + stall + 3000,
-        (_, hurries) => (is ||= hurries),
-      );
+      const rode = (t) => (mps * t) / 1000;
+      listen(kind, mps, rode, stalled(stall, olds, gaps), STALL_AT + stall + 3000, (_, hurries) => (is ||= hurries));
       return is;
     };
     const wrong = [];
@@ -184,8 +180,33 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
         first ??= now - from;
         last = now - from - 4000;
       });
-      ok(first > 0 && first < 1000 && last < 1000, `${kind}, ${jitter} ms uneven: a real hurry shows after ${first} ms and ends after ${last} ms`);
+      ok(first > 0 && first < 1000 && last < 600, `${kind}, ${jitter} ms uneven: a real hurry shows after ${first} ms and ends after ${last} ms`);
     }
+
+    const lapse = (comes) => {
+      let longest = 0;
+      let yesAt = null;
+      const rode = (t) => (5 * mps * t) / 1000;
+      listen(kind, mps, rode, comes, STALL_AT + 5000, (now, hurries) => {
+        if (!hurries) return;
+        longest = Math.max(longest, now - (yesAt ?? now));
+        yesAt = now;
+      });
+      return yesAt > STALL_AT + 4900 ? longest : Infinity;
+    };
+    const FRAME = 20;
+    const held = [500, 1000, 1500, 2000].map((stall) => lapse(stalled(stall, [], [])));
+    ok(
+      held.every((ms) => ms <= FRAME),
+      `${kind}: a real hurry holds through a stall (${held} ms without at most)`,
+    );
+    const slow = lapse((t) => (t % 500 ? Math.ceil(t / 500) * 500 : t) + LINE_MS);
+    ok(slow <= FRAME, `${kind}: and when they are heard only twice a second (${slow} ms)`);
+    const batched = [500, 1000, 1500, 2000].flatMap((stall) => [0.2, 0.5, 0.9].map((k) => lapse(stalled(stall, [stall * k], [150]))));
+    ok(
+      batched.every((ms) => ms < 800),
+      `${kind}: and when it ends in two batches it is soon seen again (${Math.max(...batched)} ms at most)`,
+    );
   }
 }
 

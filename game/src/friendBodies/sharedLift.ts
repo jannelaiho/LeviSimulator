@@ -65,8 +65,11 @@ function paceOf(samples: readonly Message[]): number {
   return b.speed ? (Math.hypot(b.x - a.x, b.z - a.z) / Math.max(1, b.t - a.t)) * 1000 : 0;
 }
 
-/** Whether a friend's ride goes faster than their lift does by itself. Who only follows another's hurry does not say so. */
-export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind): boolean {
+/**
+ * Whether a friend's ride goes faster than their lift does by itself. Who only follows another's hurry does not say so.
+ * `before`: the last answer on this ride, which stands while too few messages are left to judge by.
+ */
+export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind, before = false): boolean {
   const last = samples[samples.length - 1];
   if (!last) return false;
   if (last.flags & F.hurriesLift) return true;
@@ -81,7 +84,7 @@ export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind): 
     if ((Math.hypot(last.x - from.x, last.z - from.z) / ms) * 1000 <= most) return false;
     agree++;
   }
-  return agree >= PACE_AGREED;
+  return before || agree >= PACE_AGREED;
 }
 
 /** How far a friend on a lift has ridden on in `delayMs`, at the pace their last two messages show. */

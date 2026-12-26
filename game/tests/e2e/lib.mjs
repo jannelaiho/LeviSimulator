@@ -843,6 +843,33 @@ export async function touchHands(page) {
       await sleep(ms);
       await hands.up(id);
     },
+    // two pages on software WebGL deliver the second tap about 2 s late, so the page's clock is held and moved by hand
+    async doubleTap(at, { gap = 150, id = 9 } = {}) {
+      const p = await spot(at);
+      await page.evaluate(() => {
+        const own = Object.getOwnPropertyDescriptor(performance, "now");
+        const real = performance.now.bind(performance);
+        const clock = { at: real() };
+        performance.now = () => clock.at;
+        clock.pass = (ms) => (clock.at += ms);
+        clock.release = () => {
+          if (own) Object.defineProperty(performance, "now", own);
+          else delete performance.now;
+          return clock.at - real();
+        };
+        window.__heldClock = clock;
+      });
+      let ahead = 0;
+      try {
+        await hands.tap(p, { id });
+        await page.evaluate((ms) => window.__heldClock.pass(ms), gap);
+        await hands.tap(p, { id });
+      } finally {
+        ahead = await page.evaluate(() => window.__heldClock.release());
+      }
+      // or the page's clock would run backwards
+      if (ahead > 0) await sleep(ahead);
+    },
   };
   return hands;
 }

@@ -878,6 +878,41 @@ export async function drive(page, line, { top = 12, max = 240, cond = null } = {
   return follow(page, line, { top, push: top, max, cond, what: "drive" });
 }
 
+/**
+ * Brings the police van up behind the car the player is driving, for the stop that otherwise comes by chance. The van starts
+ * `behind` metres back along the way just driven: throws when that is shorter, or a van is already out.
+ */
+export async function policeStop(page, { behind = 75 } = {}) {
+  await ready(page);
+  const why = await page.evaluate((behind) => {
+    const { player, drive: d } = window.__levi.state;
+    const car = player.mode === "drive" ? d.vehicles.find((v) => v.id === d.current) : null;
+    if (!car) return "the player is not at a wheel";
+    if (car.kind === "kicksled") return "nobody stops a kick sled";
+    if (d.police) return `a van is already out (${d.police.phase})`;
+    const x = (i) => d.trail[i * 2];
+    const z = (i) => d.trail[i * 2 + 1];
+    let i = d.trail.length / 2 - 1;
+    let way = 0;
+    for (; i > 0 && way < behind; i--) way += Math.hypot(x(i) - x(i - 1), z(i) - z(i - 1));
+    if (way < behind) return `the car has only ${Math.round(way)} m of driving behind it, ${behind} m are needed`;
+    d.police = {
+      phase: "chase",
+      x: x(i),
+      z: z(i),
+      yaw: Math.atan2(x(i) - x(i + 1), z(i) - z(i + 1)),
+      speed: Math.abs(car.speed),
+      idx: i + 1,
+      t: 0,
+      nearT: 0,
+      stopT: 0,
+      warned: false,
+    };
+    return null;
+  }, behind);
+  if (why) throw new Error(`policeStop: ${why}`);
+}
+
 // a snow mound or another car in the next bay offers the same action
 const besideCar = () => {
   const { car } = window.__play;

@@ -55,8 +55,9 @@
  *   ["G", victimId, nick, euros]             (to the robber only) the victim's wallet contribution
  *   ["P", id, nick, x, z, label, ts]         a player dropped a "meet here" ping (also echoed to the sender);
  *                                            old clients ignore unknown tags, so PROTO stays 1
- *   ["K", id, ...WireParked]                 a relayed parked-car pose (not echoed to the sender); the room keeps
- *                                            the latest resting pose per car and hands them to joiners in Welcome.parked
+ *   ["K", id, ...WireParked]                 a relayed parked-car pose (back to the sender only, with id 0, when
+ *                                            it may have crossed another player's); the room keeps the latest
+ *                                            resting pose per car and hands them to joiners in Welcome.parked
  *   ["Q", id, nick, op, questId, data]       a relayed quest message (also echoed to the sender); clients work out the
  *                                            co-op quest state themselves from these + the players' states
  *   ["M", op, …]                             a dropped thing lies there / is gone / was refused (src/drops/proto.ts; FX_DROPS only)

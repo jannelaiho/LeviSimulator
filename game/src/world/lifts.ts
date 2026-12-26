@@ -30,6 +30,7 @@ const CLEAR_M = 4;
 const SAME_ROPE_M = 1.5;
 /** far enough before a station for a hurried chair to swing back to the rope */
 const STATION_AHEAD_M = 14;
+const STATION_BESIDE_M = 5;
 
 /** What a helicopter keeps clear of: past the rope to the side, over it and under it. */
 const CHAIR_ROOM = { side: 1.5, over: 0.7, under: 3.7 };
@@ -1170,7 +1171,15 @@ export class Lifts {
   }
 
   roomBeside(x: number, z: number): boolean {
-    return !this.nearDeck(x, z, STATION_AHEAD_M);
+    const d = this.decks;
+    for (let i = 0; i < d.length; i += 7) {
+      const rx = x - d[i];
+      const rz = z - d[i + 1];
+      const along = Math.abs(rx * d[i + 2] + rz * d[i + 3]) - d[i + 4];
+      const side = Math.abs(rx * d[i + 3] - rz * d[i + 2]) - d[i + 5];
+      if (along < STATION_AHEAD_M && side < STATION_BESIDE_M) return false;
+    }
+    return true;
   }
 
   clearOfCarriers(x: number, y: number, z: number, fx: number, fz: number): number {

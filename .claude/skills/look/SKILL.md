@@ -253,6 +253,9 @@ sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@
 - **Before and after in one command:** `--before <commit>` (such as `origin/main`) also draws the same rooms from that
   commit, in a temporary checkout that is removed afterwards, and saves `sheet-<style>.png` with before on the left and
   after on the right. The working tree's dependencies are used for both.
+- **How long a room takes to draw:** `--perf` then prints the milliseconds a drawn frame of each room takes, the lowest of five rounds, and with `--before`
+  `beforeMs` and `afterMs` from the two commits taking turns. It is the drawing alone (no animation or people's steps), each frame waited for. On software WebGL
+  (`"software":true`, any cloud container) it says nothing about a graphics card: compare the two sides only, and run it on a Mac for real numbers.
 - The same command (same rooms, same order) gives the same picture, byte for byte on software WebGL, so a difference in a before and after pair is the change.
 - By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=kunta` (`people=0` for an empty room, `lowgfx=1` for a phone's).
 - It leaves out the player, the HUD, steam, the sauna's ice-hole water, a club's house lights at closing time and anything a feature adds to a room at run time. Check the final result once with `look.mjs --venue`.

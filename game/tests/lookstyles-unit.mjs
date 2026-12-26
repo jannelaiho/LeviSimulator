@@ -44,6 +44,7 @@ const TOOLS = {
   "look-growth": ["http://127.0.0.1:9"],
   "first-visit": [empty],
   "render-bench": ["http://127.0.0.1:9", empty, "x"],
+  "../placed-overlaps": [],
 };
 for (const [name, args] of Object.entries(TOOLS)) {
   const tool = fileURLToPath(new URL(`./e2e/${name}.mjs`, import.meta.url));

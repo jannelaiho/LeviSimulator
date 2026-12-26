@@ -147,7 +147,7 @@ export class SlopeShapes {
           if (s - last < STATION) continue;
           const made =
             pass === "berm"
-              ? this.tryBerm(pts, s, steep, clear, awayFromEnds, p.points)
+              ? this.tryBerm(pts, s, steep, clear, awayFromEnds, p.points, blocked)
               : this.tryRollers(pts, s, station, steep, clear, awayFromEnds, p.points);
           if (!made) continue;
           this.shapes.push(made);
@@ -176,6 +176,7 @@ export class SlopeShapes {
     clear: (own: Pt[], x: number, z: number, onRun: number, kick: number) => boolean,
     awayFromEnds: (x: number, z: number) => boolean,
     own: Pt[],
+    blocked?: (x: number, z: number, r: number) => boolean,
   ): Berm | null {
     const a = pointAlong(pts, s - 25),
       b = pointAlong(pts, s),
@@ -223,7 +224,7 @@ export class SlopeShapes {
       for (const u of [U0, (U0 + U1) / 2, U1, U2, U3]) {
         const x = xs[i] + ox * u,
           z = zs[i] + oz * u;
-        if (i % 2 === 0 && !clear(own, x, z, 28, 4.5)) return null;
+        if (i % 2 === 0 ? !clear(own, x, z, 28, 4.5) : blocked?.(x, z, 1.5)) return null;
         x0 = Math.min(x0, x);
         x1 = Math.max(x1, x);
         z0 = Math.min(z0, z);

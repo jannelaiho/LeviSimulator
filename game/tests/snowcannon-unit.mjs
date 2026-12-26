@@ -135,6 +135,8 @@ for (const anchor of ["piste.front", "piste.slope8"]) {
     const [x, z] = w.props.cannons.slice(i);
     if (!fans.some((c) => c.x === x && c.z === z)) lances.push({ x, z });
   }
+  const raised = [...fans, ...lances].filter((c) => Math.abs(w.heightAt(c.x, c.z) - w.hf.heightAt(c.x, c.z)) > 0.05);
+  ok(raised.length === 0, `no cannon or lance is buried in a jump or a banked turn (${raised.map((c) => `${c.x.toFixed(0)}, ${c.z.toFixed(0)}`).join("; ")})`);
   const at = (c, up) => ({ x: c.x + 0.1, y: w.hf.heightAt(c.x, c.z) + up, z: c.z });
   const inAir = (c, up) => w.q.collide(at(c, up), 0.4);
   const onFeet = (c, up) => w.q.collide(at(c, up), 0.4, at(c, up).y);

@@ -27,6 +27,7 @@ const EVENT_PISTE = featureAnchor("piste.event");
 const SPACING = 90; // metres between jump stations on one run
 const SCAN = 15; // metres to slide along a run looking for the next spot that fits
 const MAX_JUMPS = 450;
+const RAMP_CLEAR_M = 0.8;
 const SIZE = {
   s: { L: 5.5, H: 1, W: 3.6 },
   m: { L: 7, H: 1.55, W: 4 },
@@ -107,6 +108,13 @@ export class SlopeJumps {
       }
       return true;
     };
+    const rampClear = (x: number, z: number, dx: number, dz: number, { L, W }: { L: number; W: number }) => {
+      if (!obstacleNear) return true;
+      const hw = W / 2 + 0.6;
+      for (let d = -L; d <= 0; d++)
+        for (let lat = -hw; lat <= hw + 1e-6; lat += hw / 2) if (obstacleNear(x + dx * d - dz * lat, z + dz * d + dx * lat, RAMP_CLEAR_M)) return false;
+      return true;
+    };
     const runs = allRuns
       .filter((p) => p.id !== EVENT_PISTE)
       .map((p) => ({ p, len: polylineLength(p.points), steep: p.difficulty === "advanced" || p.difficulty === "expert" }))
@@ -156,7 +164,7 @@ export class SlopeJumps {
           distToPolyline(pts, jx + dx * 25, jz + dz * 25) < 11 &&
           distToPolyline(pts, jx + dx * 45, jz + dz * 45) < 13 &&
           clearLine(p.points, jx, jz, dx, dz, 3);
-        if (!ok(x, z, 45) || !lands(x, z)) continue;
+        if (!ok(x, z, 45) || !lands(x, z) || !rampClear(x, z, dx, dz, SIZE[main])) continue;
         last = s;
         need = Math.max(step, LANDING_RUN[main]);
         this.jumps.push({ x, z, dx, dz, ...SIZE[main] });
@@ -164,7 +172,7 @@ export class SlopeJumps {
           const second: SizeKey = main === "xl" ? "l" : main === "l" ? "m" : "s";
           const x2 = b[0] + dz * sideSign * off,
             z2 = b[1] - dx * sideSign * off;
-          if (ok(x2, z2, 12) && lands(x2, z2)) this.jumps.push({ x: x2, z: z2, dx, dz, ...SIZE[second] });
+          if (ok(x2, z2, 12) && lands(x2, z2) && rampClear(x2, z2, dx, dz, SIZE[second])) this.jumps.push({ x: x2, z: z2, dx, dz, ...SIZE[second] });
         }
       }
     }

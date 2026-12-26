@@ -23,7 +23,6 @@ export function squareOutline(roads: WorldFeatures["roads"]): Pt[] | null {
   return (roads.find((r) => r.name === SQUARE_STREET)?.points.slice(0, -1) as Pt[] | undefined) ?? null;
 }
 
-/** Whether a slab of the square lies here. */
 export function pavedAt(roads: WorldFeatures["roads"]): (x: number, z: number) => boolean {
   const poly = squareOutline(roads);
   if (!poly) return () => false;

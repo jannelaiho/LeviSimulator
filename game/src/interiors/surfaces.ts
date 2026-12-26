@@ -280,6 +280,9 @@ function surfaceTexture(): THREE.DataTexture {
   return t;
 }
 
+/** The picture of a room is graded darker than one of the village: with this a yard's snow comes out as light as the snow in the street. */
+const YARD_GAIN = "1.65";
+
 export function surfaceMaterial(): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.name = "interior-surfaces";
@@ -327,7 +330,7 @@ if (vGrain.w > 0.0) {
   vec3 facing = inverseTransformDirection(geometryNormal, viewMatrix);
   float skyward = 0.64 + 0.36 * smoothstep(-0.2, 0.8, facing.y) + 0.07 * facing.x;
   reflectedLight.directDiffuse *= 1.0 - open;
-  reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, diffuseColor.rgb * uDaylight * skyward, open);
+  reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, diffuseColor.rgb * uDaylight * (${YARD_GAIN} * skyward), open);
 }
 #if NUM_POINT_LIGHTS > 0
 if (vGrain.z > 0.0) {

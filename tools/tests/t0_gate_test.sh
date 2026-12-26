@@ -111,4 +111,4 @@ gate 0 'passed for abc' 'HTTP 503' "$(runs "$passed")"
 gate 1 'could not read the T0 check' 'HTTP 403'
 gate 75 'could not read the T0 check' '{"message":"odd"}'
 
-printf '%s\n' 'PASS t0-gate waits for a running check, refuses a red one and gives up on one GitHub never runs'
+printf '%s\n' 'PASS t0-gate waits for a running check, refuses a red one and one GitHub never runs'

@@ -73,6 +73,10 @@ run_merge() {
 reached_merge() {
   test "$status" = 3 && grep -Fq 'GitHub refused the squash merge' "$tmp/output" || { cat "$tmp/output" >&2; exit 1; }
 }
+refused_before_merge() {
+  grep -Fq "$1" "$tmp/output" || { cat "$tmp/output" >&2; exit 1; }
+  if grep -Fq 'squash merge' "$tmp/output"; then echo 'FAIL: the merge was sent although T0 had not passed' >&2; exit 1; fi
+}
 
 status=$(run_merge)
 test "$status" = 3
@@ -386,13 +390,13 @@ status=$(run_tested --tested-sha "$reviewed")
 reached_merge
 status=$(TEST_T0=none T0_APPEAR_SECONDS=0 run_merge --rebased-after-review)
 test "$status" = 3
-grep -Fq "GitHub has started no T0 check for $TEST_HEAD" "$tmp/output"
+refused_before_merge "GitHub has started no T0 check for $TEST_HEAD"
 status=$(TEST_T0=stuck T0_FINISH_SECONDS=0 run_merge --rebased-after-review)
 test "$status" = 3
-grep -Fq 'the T0 check on GitHub is still in_progress' "$tmp/output"
+refused_before_merge 'the T0 check on GitHub is still in_progress'
 status=$(TEST_T0=none T0_APPEAR_SECONDS=0 run_tested --tested-sha "$reviewed")
 test "$status" = 3
-grep -Fq "GitHub has started no T0 check for $TEST_HEAD" "$tmp/output"
+refused_before_merge "GitHub has started no T0 check for $TEST_HEAD"
 for other in "$names"'import "./evil";\n'"$import_code" "$names"'\nexport const a = m;\nexport const b = 2;\nexport const c = f;\n' \
   'import { x } from "./x";\nimport { f } from "./f";\n'"$import_code"; do
   import_head "$other"
@@ -416,6 +420,10 @@ for code in 405 409 422; do
   status=$(TEST_PUT_ERROR="gh: refused (HTTP $code)" run_merge --rebased-after-review)
   reached_merge
 done
+status=$(TEST_PUT_ERROR='gh: Required status check "T0" is expected. (HTTP 405)' run_merge --rebased-after-review)
+test "$status" = 3
+grep -Fq 'add the label again when it has passed' "$tmp/output"
+if grep -Fq 'rebase it' "$tmp/output"; then echo 'FAIL: a missing T0 was explained as a conflict' >&2; exit 1; fi
 for message in 'unexpected EOF' 'gh: Bad credentials (HTTP 401)' 'gh: Server Error (HTTP 500)'; do
   status=$(TEST_PUT_ERROR="$message" run_merge --rebased-after-review)
   test "$status" = 2

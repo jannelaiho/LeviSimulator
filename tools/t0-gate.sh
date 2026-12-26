@@ -25,7 +25,7 @@ T0_REPLY
         ;;
       none)
         if [ "$t0_waited" -ge "$t0_appear" ]; then
-          printf '%s: GitHub has started no T0 check for %s in %s s, and main requires it. Try again when GitHub starts checks; if none comes, a new commit on the branch starts one\n' \
+          printf '%s: GitHub has started no T0 check for %s in %s s, and main requires it. GitHub starts none while the branch conflicts with main or the run waits for the owner'\''s approval; otherwise try again later\n' \
             "$GH_LIST_WHO" "$3" "$t0_waited" >&2
           return 3
         fi
@@ -38,7 +38,7 @@ T0_REPLY
               "$GH_LIST_WHO" "$3" "$t0_state" "$t0_age" "$t0_url" >&2
             return 3
           fi
-          printf '%s: the T0 check on GitHub is still %s after %s s, so GitHub is not running it, and main requires it. Cancel that run, start it again and then try the merge again: %s\n' \
+          printf '%s: the T0 check on GitHub is still %s after %s s, so GitHub is not running it, and main requires it. Cancel that run on its page, choose "Re-run all jobs" there, then try the merge again: %s\n' \
             "$GH_LIST_WHO" "$t0_state" "$t0_age" "$t0_url" >&2
           return 3
         fi

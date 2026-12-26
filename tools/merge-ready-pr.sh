@@ -134,8 +134,6 @@ label_events=$(gh_list "repos/$repo/issues/$pr/events?per_page=100") || gh_faile
 labelled_at=$(printf '%s\n' "$label_events" | jq -r \
   '[.[][] | select(.event == "labeled" and .label.name == "ready to merge") | .created_at | fromdateiso8601] | max // empty')
 [ -n "$labelled_at" ] || fail "GitHub lists no time at which the \"ready to merge\" label was added; add it again"
-# merge-pr.sh reads the check again; when there is none, the wait for one is over.
-export T0_APPEAR_SECONDS=0
 links_issue "$pr_json" ||
   unmet "the description links no issue; add a \`Closes #N\` (or \`Related to #N\`) line for its issue"
 

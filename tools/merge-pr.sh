@@ -544,6 +544,8 @@ while ! put_error=$(github_retry 'squash-merge' merge_once 2>&1); do
         refuse "GitHub refused the squash merge ($put_error) because main kept moving; nothing conflicts, so run tools/ship-pr.sh again, or add the label again" ;;
   esac
   case "$put_error" in
+    *'equired status check'*)
+      refuse "GitHub did not merge, because the T0 check that main requires is not passed any more ($put_error); add the label again when it has passed" ;;
     *'HTTP 405'*|*'HTTP 409'*|*'HTTP 422'*)
       refuse "GitHub refused the squash merge ($put_error); the branch may conflict with main or have moved, so rebase it, push and add the label again" ;;
   esac

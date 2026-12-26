@@ -65,7 +65,8 @@ export const STOPS = {
   yard: ["--time", "12:00", ...go(-1468, -1838, 2.8), "--cam", "-1468,226,-1838,-1482,200,-1795"],
   people: ["--time", "12:00", ...row(true), "--cam", "-1351.6,204.8,-1652.2,-1354.1,204.2,-1655.3"],
   street: STREET,
-  low: ["--do", LOW, ...STREET],
+  window: ["--time", "12:00", ...setup('interior("v12")'), "--cam", "-3.6,1.8,2.2,-3.7,1.45,6.2"],
+  low: ["--do", LOW, ...LEAVE, ...STREET],
 };
 
 /** Started as a phone, which leaves out and simplifies things that a computer switched to low keeps. One game of its own for all of them. */

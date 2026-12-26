@@ -802,6 +802,32 @@ for (const [what, state, half, front] of [
       ok(before.together === before.frames && after.frames - after.together > 2 * 60, `who really ${what} gets a chair of their own`);
     }
     const gone = rideWith(0, (t) => (t < 4 ? good(t) : Infinity), { secs: 12 });
+    /** I watch friends 2 and 3 in one chair, and nothing comes from 2 for `stall` s: by how much 3 is drawn behind their place at the most, and how often they change seats. */
+    const watch = (stall) => {
+      const { remotes, screen } = screenOf([2, 3]);
+      const { held } = remotes.map.get(3);
+      let most = 0;
+      let changes = 0;
+      let was = true;
+      for (let n = 0; n < (6 + stall + 4) * 60; n++) {
+        const t = n / 60;
+        const z = -5 * t;
+        const heard = t > 6 && t < 6 + stall ? [3] : [2, 3];
+        if (n % 6 === 0) screen.hear(heard.map((id) => ({ id, mode: "lift", x: 0, y: 8, z, yaw: 0, speed: 5, flags: seated })));
+        screen.frame(1 / 60);
+        if (t < 3) continue;
+        most = Math.max(most, held.z - z);
+        const is = remotes.lift.together(2, 3);
+        if (is !== was) changes++;
+        was = is;
+      }
+      return { most, changes, is: was };
+    };
+    const seen = [1, 2, 4, 8].map(watch);
+    ok(
+      seen.every((s) => s.most < 11 && s.is) && !seen[0].changes && seen.every((s) => s.changes <= 2),
+      `nobody is held back for long by a friend whose line stalls (${seen.map((s) => `${s.most.toFixed(1)} m, ${s.changes} changes`).join("; ")})`,
+    );
     ok(gone.together < 6 * 60, `and so does one whose line stays dead (${(gone.together / 60 - 1).toFixed(1)} s later)`);
   }
 

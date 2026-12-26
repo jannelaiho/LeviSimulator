@@ -136,6 +136,9 @@ class LiftRider implements LiftPlace, RiddenChair {
   ownX = 0;
   ownY = 0;
   ownZ = 0;
+  /** where their messages show them, before any move: a stalled line leaves this behind */
+  shownX = 0;
+  shownZ = 0;
   seen = false;
   /** from where the rider is to where they are drawn */
   dx = 0;
@@ -249,6 +252,8 @@ export class SharedLift {
     r.y = at.y;
     r.z = at.z;
     r.yaw = at.yaw;
+    r.shownX = at.x;
+    r.shownZ = at.z;
     r.ownX = at.x - Math.sin(at.yaw) * lateM;
     r.ownZ = at.z - Math.cos(at.yaw) * lateM;
     r.ownY = (lateM && kind !== "tow" && this.seatAt?.(r.ownX, r.ownZ)) || at.y;
@@ -345,6 +350,9 @@ export class SharedLift {
       const o = this.riders[i];
       if (o.host !== o.id || o.kind !== r.kind || Math.cos(o.yaw - r.yaw) < 0.5) continue;
       const d = Math.hypot(o.ownX - r.ownX, o.ownY - r.ownY, o.ownZ - r.ownZ);
+      // nobody is held back in the chair of somebody whose line has stalled
+      const heldBack = (o.shownX - r.ownX) * Math.sin(r.yaw) + (o.shownZ - r.ownZ) * Math.cos(r.yaw);
+      if (heldBack > (this.hurried || r.passing ? HURRIED_PART_M : PART_M)) continue;
       if (o.id === r.host && d < (this.hurried && r.rodeAlong ? HURRIED_PART_M : PART_M)) {
         host = o;
         break;

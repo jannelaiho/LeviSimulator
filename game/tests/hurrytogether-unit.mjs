@@ -224,6 +224,9 @@ const share = (list, from, to) => list.slice(at(from), at(to)).every(Boolean);
     return g.riddenSince(list, list[0], list.at(-1).t + 200) - (m + 1) * level;
   };
   ok(Math.abs(off(0)) < 0.01 && Math.abs(off(0.5)) < 0.01, `where a friend is by now is told right on a steep lift too (${off(0.5).toFixed(2)} m off)`);
+  const hurried = [0, 100, 200].map((t) => ({ t, x: 0, y: 0, z: -t * 0.025, yaw: 0, speed: 5, flags: g.F.seated | g.F.hurriesLift, mode: "lift" }));
+  const ahead = g.riddenSince(hurried, hurried[0], 400, true);
+  ok(Math.abs(ahead - 10) < 0.01, `and on a hurried one (${ahead.toFixed(1)} of 10 m)`);
   ok(Math.abs(off(0, 5000)) < 0.01, `and when the lift has stood still (${off(0, 5000).toFixed(2)} m off)`);
 }
 

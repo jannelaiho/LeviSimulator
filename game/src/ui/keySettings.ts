@@ -63,6 +63,7 @@ const WHY: Record<Refusal, string> = {
   arrows: "The arrow keys already walk, and choose in menus.",
   digits: "The numbers pick from wheels and lists.",
   chat: "That key opens the chat.",
+  accent: "That key only makes accents.",
   browser: "The browser keeps that key for itself.",
 };
 
@@ -90,7 +91,6 @@ const CSS = `
 
 const HOW = "Choose a row, then press the key you want for it.";
 
-/** "Punch is on E now." for the action whose key was taken, or nothing when no action had it. */
 const movedToo = (game: string, was: string): string => {
   const other = pressedBy(keyMap(), was);
   return other !== game && DOES.has(other) ? ` ${DOES.get(other)} moved to ${keyName(other)}.` : "";

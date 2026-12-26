@@ -323,7 +323,9 @@ export class BigMap {
     };
     btn("+", "Zoom in (+)", () => this.step(1 / ZOOM_STEP)).dataset.a = "in";
     btn("−", "Zoom out (−)", () => this.step(ZOOM_STEP)).dataset.a = "out";
-    btn(CENTRE_SVG, "Centre on me (C)", () => this.centre()).dataset.a = "me";
+    const me = btn(CENTRE_SVG, "", () => this.centre());
+    me.dataset.a = "me";
+    withKeyLayout(() => me.setAttribute("aria-label", (me.title = keyText("Centre on me (C)"))));
     if (PHONE) btn("Today", "Today, taxi and ping", () => this.overlay.classList.toggle("side"), "wide").dataset.a = "side";
 
     const bl = document.createElement("div");

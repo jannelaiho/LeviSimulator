@@ -1,5 +1,5 @@
 import { TOUCH } from "./device";
-import { type KeyMap, keyMap, keyMapVersion, keyOf, keysMoved, onKeyMap, physicalCode, printedOn } from "./keyBinds";
+import { type KeyMap, keyMap, keyMapVersion, keyOf, keysMoved, onKeyMap, physicalCode, physicalKey, printedOn } from "./keyBinds";
 import { relabelOwn } from "./ownKeys";
 import { type PadButtons, type PadKind, PadNames } from "./padNames";
 
@@ -37,7 +37,7 @@ const CAPS: Record<string, string> = {
 };
 const FRENCH_CAPS: Record<string, string> = { Comma: ";", Period: ":", Semicolon: "M" };
 /** Names stand in HTML as well as in plain text. */
-const IN_HTML: Record<string, string> = { "<": "‹", ">": "›", "&": "＆" };
+const IN_HTML: Record<string, string> = { "<": "‹", ">": "›", "&": "＆", '"': "”" };
 // a lone A is usually the English word, so in running text it counts only beside another steering key
 const IN_TEXT = /(?<![\p{L}\p{N}€'’-])(?:WASD|[QWZYM]|A(?=\s?\/?\s?[SD](?![\p{L}\p{N}])))(?![\p{L}\p{N}'’-])/gu;
 
@@ -78,7 +78,7 @@ if (typeof window !== "undefined")
     "keydown",
     (e) => {
       if (!e.isTrusted || !e.key || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-      const next = layoutAfter(layout, physicalCode(e), e.key);
+      const next = layoutAfter(layout, physicalCode(e), physicalKey(e));
       if (next === layout) return;
       layout = next;
       try {

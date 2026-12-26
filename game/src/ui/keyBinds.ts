@@ -9,7 +9,7 @@ export interface PressedKey {
   label: string;
 }
 
-export type Refusal = "fixed" | "arrows" | "digits" | "chat" | "browser";
+export type Refusal = "fixed" | "arrows" | "digits" | "chat" | "accent" | "browser";
 
 const STORE = "levisim.keybinds";
 const PLAIN = new Set(["Backquote", "Minus", "Equal", "BracketLeft", "BracketRight", "Backslash", "Semicolon", "Quote", "Comma", "Period", "Slash"]);
@@ -23,7 +23,8 @@ export function refusal(code: string, key: string): Refusal | null {
   if (/^(?:Escape|Enter|NumpadEnter|Backspace)$/.test(code)) return "fixed";
   if (code.startsWith("Arrow")) return "arrows";
   if (/^Digit\d$/.test(code)) return "digits";
-  if (key === "/" && code !== "NumpadDivide") return "chat";
+  if (key === "/") return "chat";
+  if (key === "Dead") return "accent";
   return movable(code) ? null : "browser";
 }
 
@@ -113,12 +114,13 @@ export function moveKey(game: string, to: PressedKey): void {
 export const useKeyMap = (next: Record<string, string>): void => change(next, labels);
 
 const down = new Map<string, string>();
-let last: { e: KeyboardEvent; code: string; shift: boolean } | null = null;
+let last: { e: KeyboardEvent; code: string; key: string; shift: boolean } | null = null;
 let asked: ((key: PressedKey | null, why: Refusal | null) => void) | null = null;
 let swallow = "";
 
 /** The key that was really pressed, for what follows the keyboard and not the game. */
 export const physicalCode = (e: KeyboardEvent): string => (last?.e === e ? last.code : e.code);
+export const physicalKey = (e: KeyboardEvent): string => (last?.e === e ? last.key : e.key);
 export const physicalShift = (e: KeyboardEvent): boolean => (last?.e === e ? last.shift : e.shiftKey);
 
 /** The next key goes to `f` instead of the game: the key, or null for Esc. A key that cannot be used is told with the reason, and the next one is waited for. */
@@ -141,8 +143,17 @@ function answer(e: KeyboardEvent): void {
   const why = e.ctrlKey || e.metaKey || e.altKey ? "browser" : refusal(e.code, e.key);
   if (why) return f(null, why);
   asked = null;
-  const typed = e.key.toUpperCase();
+  const upper = e.key.toUpperCase();
+  const typed = upper.length === 1 ? upper : e.key;
   f({ code: e.code, label: /^[\p{L}\p{P}\p{S}]$/u.test(typed) && !e.code.startsWith("Numpad") ? typed : "" }, null);
+}
+
+/** What the key of the game types, or nothing where only the keyboard's maker knows. */
+function typedBy(game: string): string {
+  if (game === "Space") return " ";
+  if (SHIFTS.includes(game)) return "Shift";
+  if (game.startsWith("Key")) return game.slice(3).toLowerCase();
+  return game === "Tab" ? game : (labels[game]?.toLowerCase() ?? "");
 }
 
 function translate(e: KeyboardEvent): void {
@@ -154,8 +165,13 @@ function translate(e: KeyboardEvent): void {
   } else if (e.repeat && down.has(code)) game = down.get(code);
   else if (!isTextField(e.target) && !e.ctrlKey && !e.metaKey) down.set(code, (game = pressedBy(map, code)));
   const shift = e.shiftKey;
-  last = { e, code, shift };
-  if (game !== undefined && game !== code) Object.defineProperty(e, "code", { value: game, configurable: true });
+  last = { e, code, key: e.key, shift };
+  if (game !== undefined && game !== code) {
+    Object.defineProperty(e, "code", { value: game, configurable: true });
+    Object.defineProperty(e, "key", { value: typedBy(game), configurable: true });
+    // Firefox searches the page with ', and Page down scrolls. Space may still press the control in focus
+    if (code !== "Space") e.preventDefault();
+  }
   if (SHIFTS.some((s) => map[s])) {
     let held = false;
     for (const g of down.values()) held ||= SHIFTS.includes(g);
@@ -169,6 +185,7 @@ if (typeof window !== "undefined") {
     if (asked && e.type === "keydown" && (e.isTrusted || e.code === "Escape")) return answer(e);
     if (swallow && e.type === "keyup" && e.code === swallow) {
       swallow = "";
+      e.preventDefault();
       return e.stopImmediatePropagation();
     }
     // the touch buttons and a controller already press the game's own keys

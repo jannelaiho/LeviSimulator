@@ -115,11 +115,13 @@ same(
     ["ArrowUp", "ArrowUp"],
     ["Digit4", "4"],
     ["Slash", "/"],
+    ["NumpadDivide", "/"],
+    ["BracketRight", "Dead"],
     ["F5", "F5"],
     ["ControlLeft", "Control"],
     ["MetaLeft", "Meta"],
   ].map(([c, k]) => choose("KeyE", c, k)),
-  ["fixed", "fixed", "arrows", "digits", "chat", "browser", "browser", "browser"],
+  ["fixed", "fixed", "arrows", "digits", "chat", "chat", "accent", "browser", "browser", "browser"],
   "keys that cannot be used say why",
 );
 same(press("Escape"), null, "Esc ends the question and closes nothing");
@@ -129,6 +131,20 @@ let cancelled = "no";
 K.askForKey((k, why) => (cancelled = `${k} ${why}`));
 press("Escape", { isTrusted: false });
 same(cancelled, "null null", "a controller's way out ends it too");
+
+choose("KeyW", "Minus", "-");
+const typedBy = (code, key) => {
+  const e = send("keydown", code, { key });
+  const seen = [e.code, e.key, K.physicalKey(e), !!e.defaultPrevented];
+  lift(code);
+  return seen;
+};
+same(typedBy("Minus", "-"), ["KeyW", "w", "-", true], "walking with the - key does not zoom the map");
+same(typedBy("KeyW", "w"), ["Minus", "-", "w", true], "which W does now");
+K.useKeyMap({});
+choose("KeyE", "Minus", "ß");
+same(K.keyText("Press E"), "Press ß", "a letter without a capital is named as printed");
+K.useKeyMap({});
 
 const shift = (type, code, shiftKey) => {
   const e = send(type, code, { shiftKey, key: code.startsWith("Shift") ? "Shift" : "x" });

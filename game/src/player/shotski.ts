@@ -1,4 +1,4 @@
-import { keyText } from "../ui/keyLayout";
+import { keyLayout, keyText } from "../ui/keyLayout";
 import * as THREE from "three";
 import { ease } from "../comfort/timing";
 import type { Command, SimState, SimWorld } from "../sim";
@@ -137,6 +137,8 @@ const STAFF_ROLE = /bartender|DJ|bouncer|singer|guitar|bass|drum|keyboard|chef|w
 export class ShotSkiGlue {
   private bubbles = new Bubbles();
   private hud: HTMLDivElement;
+  private hudText = "";
+  private hudKeys = "";
   private mg: {
     root: HTMLDivElement;
     kick: HTMLDivElement;
@@ -1123,7 +1125,11 @@ export class ShotSkiGlue {
         ? `Shot ski · ${free} free · others can join with <b>E</b>`
         : "Shot ski · grip it…";
     html += ` · <b>E</b> let go`;
-    el.innerHTML = keyText(html);
+    if (html !== this.hudText || keyLayout() !== this.hudKeys) {
+      this.hudText = html;
+      this.hudKeys = keyLayout();
+      el.innerHTML = keyText(html);
+    }
     el.style.display = "block";
     void s;
   }

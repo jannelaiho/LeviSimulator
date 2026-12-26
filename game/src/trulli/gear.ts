@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { artMaterial } from "../art/hooks";
-import type { Look, Pose } from "../npc/rig";
+import { FEAT, type Look, type Pose } from "../npc/rig";
 import { hash01 } from "../npc/rng";
 import { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "../npc/skeleton";
 import { WITCHES } from "./rules";
@@ -9,6 +9,15 @@ import { WITCHES } from "./rules";
 const SCARVES = ["#b5342c", "#d9a23a", "#3f6f8f", "#7f4a78"].map((c) => new THREE.Color(c));
 const SKIRTS = ["#4a4f6a", "#7a3b34", "#5c6b3f", "#8a6a3c"].map((c) => new THREE.Color(c));
 const FEATHERS = ["#e86a9a", "#f2c230", "#6fb36a", "#f07f3c", "#f4efe4"];
+const SIZES = [0.7, 0.62, 0.74, 0.58];
+
+export const dressWitch = (i: number) => (l: Look) => {
+  l.hatType = 0;
+  l.hatless = true;
+  l.scale = SIZES[i];
+  l.feat = ((l.feat ?? 0) | FEAT.HAIR | FEAT.MITTEN | FEAT.SMILE) & ~(FEAT.BACKPACK | FEAT.GOGGLES_UP | FEAT.FUR_TRIM);
+};
+
 const BROOM_BEARER = 1;
 const POT_BEARER = 2;
 

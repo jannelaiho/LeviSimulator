@@ -5,13 +5,13 @@ import type { Happening } from "../events/schedule";
 import { type AppContext, defineFeature } from "../features/context";
 import { cueHand } from "../hands/cue";
 import { type Ctx, unseen } from "../npc/common";
-import { FEAT, type Look, type Pose } from "../npc/rig";
+import type { Pose } from "../npc/rig";
 import { type Leftover, takeLeftover } from "../nuutti/rules";
 import { PRIORITY, registerAction } from "../player/actions";
 import { onFoot } from "../player/onFoot";
 import { season } from "../season";
 import type { SimState } from "../sim/types";
-import { WitchGear } from "./gear";
+import { dressWitch, WitchGear } from "./gear";
 import { dealFor, FEE, HEARD_M, labelFor, LINES, REACH_M, RHYME, RHYME_GAP_S, type Spot, standing, TALK_EVERY_S, treatOf, WITCHES } from "./rules";
 import { pick, angleDiff } from "../math.ts";
 
@@ -27,15 +27,7 @@ const PARENT = "trulli:parent";
 const PARENT_BEHIND_M = 5;
 const TURN_RATE = 5;
 const KEYS = Array.from({ length: WITCHES }, (_, i) => `trulli:${i}`);
-const SIZES = [0.7, 0.62, 0.74, 0.58];
-
-const dress = (i: number) => (l: Look) => {
-  l.hatType = 0;
-  l.hatless = true;
-  l.scale = SIZES[i];
-  l.feat = ((l.feat ?? 0) | FEAT.HAIR | FEAT.MITTEN | FEAT.SMILE) & ~(FEAT.BACKPACK | FEAT.GOGGLES_UP | FEAT.FUR_TRIM);
-};
-const DRESS = KEYS.map((_, i) => dress(i));
+const DRESS = KEYS.map((_, i) => dressWitch(i));
 
 export class Trulli {
   today: Happening | null = null;

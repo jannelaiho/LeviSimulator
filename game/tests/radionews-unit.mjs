@@ -52,7 +52,7 @@ ok(
 );
 ok(read([{ kind: "luggage", over: false }]).length === read([]).length, "a surprise with no line is skipped");
 
-const silent = ["aurora", "luggage", "trulli"];
+const silent = ["aurora", "luggage", "trulli", "kokko"];
 const kinds = [...M.registeredKinds().map((d) => d.kind), "celeb", "herd"];
 ok(
   kinds.every((k) => silent.includes(k) || M.SURPRISE_NEWS[k]),

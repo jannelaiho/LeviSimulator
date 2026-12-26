@@ -39,13 +39,18 @@ const PASSING_S = 0.6;
 const SLIDE_EASE = 3;
 const SLID_M = 0.3;
 const BACK_ON_ROPE_M = 0.1;
+/** a message that comes late is as good as a leap between the last two, so a pace is taken over this long */
+const PACE_OVER_MS = 400;
 
 type Message = { t: number; x: number; z: number; speed: number };
+type RideMessage = Message & { flags: number; mode: string };
 
 /** What the lifts on this screen are like where a friend rides. */
 export interface Ropes {
   /** whether the lift itself hurries there, along with me */
   hurries(x: number, z: number): boolean;
+  /** whether the lift there has chairs, cabins or tows of its own to pass: a magic carpet has none */
+  hasCarriers(kind: LiftKind, x: number, z: number): boolean;
   roomBeside(x: number, z: number): boolean;
   /** how far to move along the line to get clear of the lift's own carriers */
   clearOfCarriers(x: number, y: number, z: number, fx: number, fz: number): number;
@@ -59,9 +64,17 @@ function paceOf(samples: readonly Message[]): number {
 }
 
 /** Whether a friend's ride goes faster than their lift does by itself. Who only follows another's hurry does not say so. */
-export function hurriesOnLift(samples: readonly (Message & { flags: number })[], kind: LiftKind): boolean {
-  if (samples.length && samples[samples.length - 1].flags & F.hurriesLift) return true;
-  return paceOf(samples) > 2 * liftSpeed(kind === "tow" ? "t-bar" : "chair_lift");
+export function hurriesOnLift(samples: readonly RideMessage[], kind: LiftKind): boolean {
+  const last = samples[samples.length - 1];
+  if (!last) return false;
+  if (last.flags & F.hurriesLift) return true;
+  if (!last.speed) return false;
+  let i = samples.length - 2;
+  while (i > 0 && last.t - samples[i].t < PACE_OVER_MS) i--;
+  const from = samples[i];
+  if (!from || from.mode !== "lift" || last.t - from.t < PACE_OVER_MS) return false;
+  const mps = (Math.hypot(last.x - from.x, last.z - from.z) / (last.t - from.t)) * 1000;
+  return mps > 2 * liftSpeed(kind === "tow" ? "t-bar" : "chair_lift");
 }
 
 /** How far a friend on a lift has ridden on in `delayMs`, at the pace their last two messages show. */
@@ -235,7 +248,7 @@ export class SharedLift {
   }
 
   private keepPace(r: LiftRider, hurries: boolean, dt: number): void {
-    if (this.ropes && hurries !== this.ropes.hurries(r.x, r.z)) {
+    if (this.ropes && hurries !== this.ropes.hurries(r.x, r.z) && this.ropes.hasCarriers(r.kind, r.x, r.z)) {
       r.passingFor = PASSING_S;
       r.slot = 0;
       return;

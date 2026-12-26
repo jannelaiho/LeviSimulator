@@ -8,6 +8,7 @@ import { aboveVehicle, climbBusy } from "../sim/climb";
 import { isSurfaceLift, liftPace } from "../sim/physics";
 import { pushOffVehicle, VEHICLE_PAD_M } from "../sim/vehicleBase";
 import { sledSim } from "../sledhill/simHook";
+import { towAt } from "../world/liftShapes";
 import { alongRope, seatOnLine } from "./rope";
 import {
   BODY_GAP_M,
@@ -192,6 +193,7 @@ export default defineFeature("friendBodies", {
         const path = liftPace(s) > 1 && s.player.liftId ? ctx.simWorld.liftPath(s.player.liftId) : null;
         return !!path && alongRope(path, x, z) >= 0;
       },
+      hasCarriers: (kind, x, z) => kind !== "tow" || !!towAt(ctx.world.features.lifts, x, z),
       roomBeside: (x, z) => ctx.world.roomBesideLift?.(x, z) ?? false,
       clearOfCarriers: (x, y, z, fx, fz) => ctx.world.clearOfCarriers?.(x, y, z, fx, fz) ?? 0,
     };

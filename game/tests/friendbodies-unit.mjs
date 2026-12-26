@@ -1420,6 +1420,25 @@ for (const [what, state, half, front] of [
     }
   }
 
+  {
+    const { ropes } = meet({}).remotes.lift;
+    const under = (type) => onLifts.liftPath(f.lifts.find((l) => l.type === type).id).points.at(3);
+    const has = (type, kind) => ropes.hasCarriers(kind, under(type).x, under(type).z);
+    ok(has("t-bar", "tow") && has("platter", "tow") && has("chair_lift", "chair") && !has("magic_carpet", "tow"), "on a magic carpet nobody is passed aside");
+    const at = { x: X, y: Y, z: Z, yaw: 0 };
+    const out = (hasCarriers) => {
+      const shared = new g.SharedLift();
+      shared.ropes = { hurries: () => false, hasCarriers: () => hasCarriers, roomBeside: () => true, clearOfCarriers: () => 0 };
+      let r;
+      for (let i = 0; i < 90; i++) {
+        shared.begin(DT);
+        r = shared.place(2, "tow", at, DT, () => Y, 0, true);
+      }
+      return r.x - X;
+    };
+    ok(out(false) === 0 && out(true) > 1.5, "but stays on the belt, however they hurry");
+  }
+
   mine.riddenChairs = [];
   eye.set(0, 1e6, 0);
   for (let i = 0; i < 600; i++) {

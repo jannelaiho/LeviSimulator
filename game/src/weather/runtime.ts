@@ -357,6 +357,8 @@ export function tourWeatherBlock(id: string): string | null {
   return null;
 }
 
+const unitsKept = (line: string): string => line.replaceAll(" °C", "\u00a0°C");
+
 export function wxPhoneLine(): string {
   const t = fmtTemp(wx.hereC);
   const now =
@@ -371,15 +373,15 @@ export function wxPhoneLine(): string {
             : wx.closingIn !== null
               ? `⚠️ Blizzard in ${wx.closingIn} min`
               : "";
-  return `${now ? now + " · " : ""}${t}${liveWx.blend > 0.5 ? " (live)" : ""} · Tomorrow: ${wx.tomorrow}`;
+  return unitsKept(`${now ? now + " · " : ""}${t}${liveWx.blend > 0.5 ? " (live)" : ""} · Tomorrow: ${wx.tomorrow}`);
 }
 
 export function wxPanelLines(): string[] {
   const out: string[] = [];
   if (wx.upperClosed) out.push("⛔ Upper lifts closed (blizzard)");
   else if (wx.closingIn !== null) out.push(`⚠️ Upper lifts close in ${wx.closingIn} min (blizzard)`);
-  out.push(`🌡️ Now ${fmtTemp(wx.tempC)} · Today: ${wx.today}`);
-  out.push(`Tomorrow: ${wx.tomorrow}`);
+  out.push(unitsKept(`🌡️ Now ${fmtTemp(wx.tempC)} · Today: ${wx.today}`));
+  out.push(unitsKept(`Tomorrow: ${wx.tomorrow}`));
   if (wx.season.id !== "kaamos" || wx.season.offSeason) out.push(`📅 ${wx.season.name}`);
   if (wx.season.id === "nye") out.push("🎆 Every midnight: New Year countdown on the square, rockets at Raketti-Rasse");
   else if (wx.season.christmasEve) out.push(`🕯️ Christmas peace from noon, the market shuts at ${EVE_SHUT_H}`);

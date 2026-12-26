@@ -31,6 +31,7 @@ html:not(.touch) .ev-panel .row .t{width:max-content;min-width:88px;white-space:
 .ev-panel.ev-mirror{position:static;z-index:auto;display:block;width:auto;max-height:none;padding:10px 0 0;background:none}
 .ev-race{line-height:1.4}
 .ev-race>div:first-child{font:600 20px/1.1 var(--f-display)!important;padding:3px 0 4px}
+.ev-race .one{white-space:nowrap}
 .ev-race b{color:var(--sign)}
 .ev-arrow{position:absolute;left:0;top:0;pointer-events:none;font:600 15px/1 var(--f-display);color:var(--paper);white-space:nowrap;display:none;z-index:4}
 .ev-arrow .tag{display:inline-block;padding:5px 8px 3px;background:var(--plate);border-radius:var(--r-sm)}

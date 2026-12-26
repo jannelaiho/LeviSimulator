@@ -10,7 +10,6 @@ import { C, yawOf, type Stage } from "./stage";
 const NOBODY: [] = [];
 const o4 = [0, 0, 0, 0];
 
-/** The reindeer derby: its course, the rivals, and the sleighs of the player and their friends. */
 export class DerbyScene {
   private readonly rival = { x: 0, z: 0, yaw: 0 };
 

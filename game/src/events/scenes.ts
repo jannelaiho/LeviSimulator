@@ -15,7 +15,6 @@ const HERD_CHANT = ["Poro! Poro on the road!", "Honk if you must", "They have ri
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 const TORCH_AT = { x: 0, y: 0, z: 0 };
 
-/** The happenings that are only looked at or joined on foot, one method each. */
 export class Scenes {
   private readonly herdWalk = new HerdWalk();
   private herdFrame = -2;

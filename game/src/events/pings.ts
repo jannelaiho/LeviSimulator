@@ -15,7 +15,6 @@ interface Ping {
   until: number;
 }
 
-/** Meet-up pings, and the places where several players are together. */
 export class Pings {
   private list: Ping[] = [];
   private pingSentAt = -1e9;

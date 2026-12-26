@@ -14,7 +14,6 @@ import { turnAt, type Turn } from "./turns";
 
 const SKIER_M = 0.4;
 
-/** The reindeer race, the slalom and Big Air: their courses, crowds and the computer's racers. */
 export class ContestScenes {
   private readonly turn: Turn = { n: 0, t: 0 };
   private slalomTimes: { id: string; field: { t: number }[] } | null = null;

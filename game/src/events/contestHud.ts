@@ -18,7 +18,6 @@ import type { ArrowTarget } from "./ui";
 const AIR_HELP_S = 4;
 const titleHtml = (h: string): string => `<div style="font-size:18px;font-weight:700">${h}</div>`;
 
-/** The panel of the contest the player is in, and the mark on the next place to go in it. */
 export class ContestHud {
   private raceEl: HTMLDivElement | null = null;
   private raceHtml = "";

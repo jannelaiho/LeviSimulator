@@ -5,7 +5,7 @@ const DRAWN = /^game\/src\/(art|render)\//;
 export const UNDRAWN = /^game\/src\/(audio|debug|net|phone|sim|ui)\//;
 const PAINTS =
   /\bart[A-Z]\w*\(|THREE\.\w*(Material|Geometry|Light|Color)\b|["'`]#(?:[0-9a-f]{3}|[0-9a-f]{6})\b|\b0x[0-9a-f]{6}\b|\bvec[234] |\bgl_[A-Z]|ShaderChunk|\b(emissive\w*|opacity|roughness|metalness|castShadow|vertexColors|flatShading|intensity)\b\s*[:=]|\.color\.\w+\(/i;
-const NO_CODE = /^\s*(import\b|\/\/|\*|\/\*|$)/;
+const NO_CODE = /^\s*(\/\/|\*|\/\*|$)/;
 
 /** Whether a changed line of `file` can change how the world, its people or its things are drawn. */
 export function changesLook(file, line) {

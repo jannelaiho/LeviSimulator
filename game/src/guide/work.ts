@@ -1,6 +1,7 @@
 import { JOB_BOARDS, BASE_PAY, PAY_PER_KM } from "../jobs/rules";
 import { CLOSES_H, lessonsOpen } from "../jobs/lesson";
 import { priceOf, soldToday, subjectOf, wantedOn } from "../pressphoto/rules";
+import { bannedAt } from "../sim/brawl";
 import { shiftKey, spawnTaken } from "../sim/crime";
 import type { GuideCtx, GuideEntry, Pos } from "./catalogue";
 import { inTurn } from "./evening";
@@ -45,14 +46,19 @@ export function pressWork(c: GuideCtx): WorkAim | null {
 }
 
 export const shiftWork = (c: GuideCtx, bar: string | undefined): WorkAim | null =>
-  bar && !spawnTaken(c.s, shiftKey(bar)) ? { title: "Work a bar shift", line: "€15 for five customers, and tips if you pour what they meant." } : null;
+  bar && !spawnTaken(c.s, shiftKey(bar)) && !bannedAt(c.s, bar)
+    ? { title: "Work a bar shift", line: "€15 for five customers, and tips if you pour what they meant." }
+    : null;
 
 export const clearedDriveway = (c: GuideCtx): boolean => Object.keys(c.s.crime?.taken ?? {}).some((k) => k.startsWith(DRIVE_KEY));
 
-/** Those still to clear, with a shovel by the same house: the line on the card promises one. */
-export const snowyDriveways = (c: GuideCtx): readonly Pos[] =>
-  c.crime?.driveways.filter((d) => !spawnTaken(c.s, d.key) && c.crime?.weapons.some((w) => w.w === "shovel" && Math.hypot(w.x - d.x, w.z - d.z) < SHOVEL_M)) ??
-  [];
+/** Those still to clear, with a shovel by the same house or in the hand: the line on the card promises one. */
+export function snowyDriveways(c: GuideCtx): readonly Pos[] {
+  const inHand = c.s.crime?.weapon?.id === "shovel";
+  const shovels = c.crime?.weapons.filter((w) => w.w === "shovel" && !spawnTaken(c.s, w.key)) ?? [];
+  const hasShovel = (d: Pos): boolean => inHand || shovels.some((w) => Math.hypot(w.x - d.x, w.z - d.z) < SHOVEL_M);
+  return c.crime?.driveways.filter((d) => !spawnTaken(c.s, d.key) && hasShovel(d)) ?? [];
+}
 
 export function drivewayWork(c: GuideCtx): WorkAim | null {
   if (c.weather() === "blizzard") return null;
@@ -60,7 +66,6 @@ export function drivewayWork(c: GuideCtx): WorkAim | null {
   return { title: "Clear driveways", line: `${first ? "After the storm: €8 to €16 each. Shovels" : "€8 to €16 each. Snow shovels"} lean by the doors.`, first };
 }
 
-/** One paid job that can be done now: after a storm the snow, then what the player never did, and another one first each day. */
 export function pickWork(entries: readonly GuideEntry[], c: GuideCtx, posOf: (e: GuideEntry) => Pos | null): Work | null {
   const all = entries.filter((e) => e.work);
   const can = inTurn(all, dayOf(c), c).flatMap((e) => {

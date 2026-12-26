@@ -74,6 +74,8 @@ export interface MapPoi {
 const RACK_REACH_M = 1.8;
 const STORE = "levi.guide.v1";
 const HINT_KEY = "levi.guide.hint";
+const SAME_SPOT_M = 30;
+const sameSpot = (a: Pos, b: Pos): boolean => Math.hypot(a.x - b.x, a.z - b.z) < SAME_SPOT_M;
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 
 const CSS = `
@@ -384,8 +386,8 @@ export class Guide {
     this.pin = null;
   }
 
-  isMarked(id: string): boolean {
-    return this.wp?.id === id;
+  isMarked(id: string, at?: Pos): boolean {
+    return this.wp?.id === id && (!at || sameSpot(this.wp, at));
   }
 
   clearWaypoint(): void {

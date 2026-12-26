@@ -203,7 +203,7 @@ export default defineFeature("today", {
       card.innerHTML = renderToday(m, {
         fare,
         dist,
-        marked: (id) => guide.isMarked(id),
+        marked: (id, p) => guide.isMarked(id, p),
       });
       card.onclick = (e) => {
         const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-a]");
@@ -217,7 +217,7 @@ export default defineFeature("today", {
         hide();
         if (rival?.piste && rival.run && b.dataset.id === rival.key) void ctx.maybe("ghost")?.race(rival.piste, rival.run).then(raced);
         if (a === "map") {
-          if (guide.isMarked(b.dataset.id!)) guide.clearWaypoint();
+          if (guide.isMarked(b.dataset.id!, spot.s)) guide.clearWaypoint();
           else guide.setWaypoint({ id: b.dataset.id!, name: spot.name, icon: spot.icon }, spot.s);
         } else if (a === "taxi") guide.taxi({ id: b.dataset.id!, name: spot.name, icon: spot.icon }, spot.s);
       };

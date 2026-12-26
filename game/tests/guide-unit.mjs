@@ -148,8 +148,8 @@ ok(
     { key: "drive:bare", x: -1460, z: -1770 },
   ];
   const weapons = [
-    { w: "shovel", x: -1455, z: -1750 },
-    { w: "shovel", x: 905, z: 900 },
+    { w: "shovel", key: "w:a", x: -1455, z: -1750 },
+    { w: "shovel", key: "w:b", x: 905, z: 900 },
     { w: "chair", x: -1460, z: -1771 },
   ];
   const on = (day, hour, over = {}) => {
@@ -173,6 +173,12 @@ ok(
   );
   ok(row("driveways").work(on(1, 12, { weather: () => "blizzard" })) === null, "but not while the storm lasts");
   ok(row("driveways").at(on(1, 12)).x === -1450, "at the nearest driveway that has a shovel by it");
+  const lent = on(1, 12);
+  lent.s.crime.taken["w:a"] = lent.s.time + 100;
+  ok(row("driveways").at(lent).x === 900, "not where the shovel is gone");
+  lent.s.crime.weapon = { id: "shovel", dur: 5 };
+  ok(row("driveways").at(lent).x === -1460, "with a shovel in hand, simply the nearest");
+  ok(row("driveways").daily, "it moves on, so it is not among the big map's fixed marks");
   const cleared = on(1, 12, { weather: () => "powder" });
   cleared.s.crime.taken["drive:a"] = cleared.s.time + 100;
   ok(work(cleared).x === 900 && row("driveways").done(cleared), "a cleared driveway is passed over for the next");
@@ -198,6 +204,9 @@ ok(
   ok(!!row("shift").work(shift), "a bar needs somebody");
   for (const v of features.venues) shift.s.crime.taken[g.shiftKey(v.id)] = shift.s.time + 10;
   ok(row("shift").work(shift) === null, "but not right after a shift there");
+  const banned = on(1, 12);
+  banned.s.brawl = { bans: Object.fromEntries(features.venues.map((v) => [v.id, banned.s.time + 10])) };
+  ok(row("shift").work(banned) === null, "nor in a bar that threw the player out");
   ok(
     g.pickWork([], on(1, 12), () => null) === null &&
       g.pickWork(g.ENTRIES, on(1, 12, { world: { features: { venues: [] }, stats: { square } } }), () => null) === null,

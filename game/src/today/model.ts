@@ -113,14 +113,14 @@ export function nextHappening(plan: readonly Happening[], now: number): TodayHap
 export interface Acts {
   fare: (p: Spot) => number | null;
   dist: (p: Spot) => string;
-  marked: (id: string) => boolean;
+  marked: (id: string, p: Spot) => boolean;
 }
 
 function acts(id: string, p: Spot, a: Acts): string {
   const fare = a.fare(p);
   const far = fare !== null;
   return (
-    `<span class="td-acts"><button type="button" data-a="map" data-id="${esc(id)}">${a.marked(id) ? "Clear marker" : `Show on map · ${esc(a.dist(p))}`}</button>` +
+    `<span class="td-acts"><button type="button" data-a="map" data-id="${esc(id)}">${a.marked(id, p) ? "Clear marker" : `Show on map · ${esc(a.dist(p))}`}</button>` +
     (far ? `<button type="button" data-a="taxi" data-id="${esc(id)}">Taxi · €${fare}</button>` : "") +
     "</span>"
   );

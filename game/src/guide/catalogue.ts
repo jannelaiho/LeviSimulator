@@ -94,7 +94,7 @@ export interface GuideEntry {
   price?: string;
   how?: string;
   on?: boolean;
-  /** its place moves every day, so the big map's list, which is made once, leaves it out */
+  /** its place moves, so the big map's list, which is made once, leaves it out */
   daily?: boolean;
   /** good in the evening and at night: its tip comes before the others then */
   night?: boolean;
@@ -632,6 +632,7 @@ export const ENTRIES: GuideEntry[] = [
   },
   {
     id: "driveways",
+    daily: true,
     group: "village",
     icon: "❄️",
     name: "Clear driveways",

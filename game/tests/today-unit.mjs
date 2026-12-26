@@ -83,7 +83,7 @@ check(nextHappening([H("unannounced", 1500, 1600, { announce: 1400 })], now) ===
 const acts = {
   fare: (p) => (p.x > 5 ? 12 : null),
   dist: () => "300 m",
-  marked: (id) => id === "m",
+  marked: (id, p) => id === "m" && p.x === 0,
 };
 const model = {
   goals: [
@@ -141,6 +141,10 @@ check(/data-a="map" data-id="delivery"/.test(paid) && /data-a="taxi" data-id="de
 check(
   !renderToday({ ...model, work, evening }, acts).includes("Paid work") && !html.includes("Paid work"),
   "the evening goal goes before it; no work, no section",
+);
+check(
+  !renderToday({ ...model, work: { ...work, id: "m" }, quest: null }, acts).includes("Clear marker"),
+  "a mark on another place of the same job does not count as this one",
 );
 const beaten = {
   id: "ghost:p1",

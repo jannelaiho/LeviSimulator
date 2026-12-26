@@ -129,7 +129,7 @@ class Room {
     });
     const handles = {
       crime: { guns: { drawn: () => null }, blood: { splat: noop } },
-      phone: { lastShot: null },
+      phone: { camera: { lastShot: null } },
       profiles: { save: () => true },
       npcShare: p.share,
       net,

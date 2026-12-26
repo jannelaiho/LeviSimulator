@@ -215,7 +215,7 @@ export default defineFeature("ufo", {
           ufo.markPhotographed();
           deed(ctx.state(), "ufo");
           ctx.push({ type: "crime", cmd: { a: "gain", amount: REWARD, text: PHOTO_LINE, kind: "good" } });
-          phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
+          phone.camera.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
         },
         at: () => (ufo.canPhoto() ? { x: ufo.rig.root.position.x, z: ufo.rig.root.position.z, y: ufo.rig.root.position.y } : null),
       },

@@ -140,7 +140,7 @@ export default defineFeature("pressphoto", {
     };
     buildStand(st);
     const phone = ctx.get("phone");
-    phone.aboutShot = (gl) => about(st, gl);
+    phone.camera.aboutShot = (gl) => about(st, gl);
     ctx.onDispose(
       registerAction({
         id: "press:stand",
@@ -157,7 +157,7 @@ export default defineFeature("pressphoto", {
     });
     ctx.debug("press", { st, found: () => inPicture(ctx, ctx.state()) });
     ctx.onDispose(() => {
-      phone.aboutShot = undefined;
+      phone.camera.aboutShot = undefined;
       st.stand?.dispose();
       setThinSolids("newsstand", []);
     });

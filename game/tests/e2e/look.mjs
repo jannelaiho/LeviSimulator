@@ -927,6 +927,14 @@ try {
               const t0 = last;
               if ("__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
               void window.__seed?.run(Number.POSITIVE_INFINITY);
+              const { frameCap } = window.__levi;
+              const due = frameCap?.due;
+              let limit = null;
+              if (due)
+                frameCap.due = (now, fps) => {
+                  limit = fps;
+                  return due.call(frameCap, now, fps);
+                };
               const f = () => {
                 const now = realNow();
                 dt.push(now - last);
@@ -938,9 +946,10 @@ try {
                 const r = (v) => +v.toFixed(2);
                 window.__seed?.pause();
                 if ("__e2eDraw" in window) window.__e2eDraw = 0;
+                if (due) delete frameCap.due;
                 res({
                   frames: dt.length,
-                  limit: window.__levi.frameCap?.lastLimit ?? null,
+                  limit,
                   medianMs: r(q(dt, 0.5)),
                   p90Ms: r(q(dt, 0.9)),
                   worstMs: r(Math.max(...dt)),

@@ -146,7 +146,7 @@ async function throwThings(page) {
   for (const weapon of THROWN) {
     await page.evaluate((w) => {
       const L = window.__levi;
-      if (L.state.crime) L.state.crime.heat = 0;
+      if (L.state.brawl) L.state.brawl.heat = 0;
       L.commands.push({ type: "crime", cmd: { a: "take", w } });
     }, weapon);
     const ready = await until(page, (w) => window.__levi.state.crime?.weapon?.id === w && window.__leviThrow.debug().wind === null, weapon, 60000);
@@ -162,7 +162,7 @@ async function throwThings(page) {
   await page.evaluate(() => {
     const s = window.__levi.state;
     s.crime.ground = [];
-    s.crime.heat = 0;
+    if (s.brawl) s.brawl.heat = 0;
   });
 }
 
@@ -206,7 +206,7 @@ async function takeCar(page) {
   await page.evaluate(() => {
     const s = window.__levi.state;
     s.drive.vehicles = s.drive.vehicles.filter((v) => v.fixture);
-    if (s.crime) s.crime.heat = 0;
+    if (s.brawl) s.brawl.heat = 0;
   });
 }
 

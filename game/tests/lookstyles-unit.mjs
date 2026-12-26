@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { STYLE_IDS } from "./e2e/look-styles.mjs";
 import { build } from "./helpers/build.mjs";
@@ -30,4 +32,24 @@ for (const args of [["--style", "default"], ["--style="], ["--style"], ["--query
   const run = spawnSync(process.execPath, [look, "http://127.0.0.1:9", os.tmpdir(), ...args], { encoding: "utf8", timeout: 60000 });
   ok(run.status === 1 && run.stderr.includes(`--style is one of ${want.join(", ")}`), `look.mjs ${args.join(" ")} stops and lists the ids`);
 }
+
+const empty = mkdtempSync(path.join(os.tmpdir(), "lookstyles-"));
+writeFileSync(path.join(empty, "index.html"), "");
+const TOOLS = {
+  movement: [empty],
+  "pose-pairs": [empty, "--pose", "drill"],
+  sky: [empty],
+  rooms: [empty, "--room", "v12"],
+  "room-cost": [],
+  "look-growth": ["http://127.0.0.1:9"],
+  "first-visit": [empty],
+  "render-bench": ["http://127.0.0.1:9", empty, "x"],
+  "../placed-overlaps": [],
+};
+for (const [name, args] of Object.entries(TOOLS)) {
+  const tool = fileURLToPath(new URL(`./e2e/${name}.mjs`, import.meta.url));
+  const run = spawnSync(process.execPath, [tool, ...args, "--style", "default"], { encoding: "utf8", timeout: 60000 });
+  ok(run.status > 0 && `${run.stdout}${run.stderr}`.includes(`--style is one of ${want.join(", ")}`), `${name}.mjs stops and lists the ids`);
+}
+rmSync(empty, { recursive: true, force: true });
 process.exit(bad ? 1 : 0);

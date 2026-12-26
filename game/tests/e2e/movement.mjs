@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { checkOut, imageTag, saveSheet, withDevPage } from "./helpers/devPage.mjs";
 import { GPU_ARGS } from "./lib.mjs";
+import { checkStyle } from "./look-styles.mjs";
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -19,6 +20,7 @@ const { values: opt, positionals } = parseArgs({
 });
 const [out] = positionals;
 if (!out) throw new Error('usage: node tests/e2e/movement.mjs <out dir> [--case "up@deg=30&every=3"]... [--style kunta]... [--flags a,b] [--before <commit>]');
+for (const style of opt.style) checkStyle(style);
 
 const PAGE_FILES = ["movement.html", "src/debug/movement.ts"];
 /** Game code the page needs that commits before it do not have. */

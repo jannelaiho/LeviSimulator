@@ -7,12 +7,14 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { GPU_ARGS } from "./e2e/lib.mjs";
+import { checkStyle } from "./e2e/look-styles.mjs";
 import { flickering, insideEachOther, piecesPlaced, rowsInsideThemselves, throughHouses } from "./helpers/placedOverlaps.mjs";
 import { startedOrCrashed } from "./helpers/startedOrCrashed.mjs";
 import { WORLD_DIR } from "./helpers/world.mjs";
 
 const args = process.argv.slice(2);
 const style = args.includes("--style") ? args[args.indexOf("--style") + 1] : "painted";
+checkStyle(style);
 const all = args.includes("--all");
 
 /** Contacts that are meant, or too small to see. `--all` lists them too. */

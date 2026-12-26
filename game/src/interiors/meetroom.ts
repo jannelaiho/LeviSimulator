@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import { paintLines } from "../world/signFace";
 import * as THREE from "three";
 import { findTagged } from "../place/venues";
@@ -727,7 +728,7 @@ export class Standup {
       g.textAlign = "center";
       g.fillStyle = "#9fb6d6";
       g.font = "22px 'Trebuchet MS', sans-serif";
-      g.fillText(onTouch("E at the screen: start the meeting"), Wd / 2, Hd - 30);
+      g.fillText(keyText(onTouch("E at the screen: start the meeting")), Wd / 2, Hd - 30);
       screenDirty = true;
       return;
     }
@@ -756,7 +757,7 @@ export class Standup {
     g.textAlign = "center";
     g.font = "20px 'Trebuchet MS', sans-serif";
     g.fillStyle = "#9fb6d6";
-    g.fillText(onTouch(running ? "E at the screen (anyone): end the meeting" : "Action items: 0. Pulla: gone. E: start a new one"), Wd / 2, Hd - 26);
+    g.fillText(keyText(onTouch(running ? "E at the screen (anyone): end the meeting" : "Action items: 0. Pulla: gone. E: start a new one")), Wd / 2, Hd - 26);
     screenDirty = true;
   }
 }

@@ -1,5 +1,6 @@
 import { nextInDirection } from "../gamepad/layout";
 import { TOUCH } from "./device";
+import { physicalCode, physicalShift } from "./keyBinds";
 import { isTextField } from "./typing";
 
 const MAP = ".map2.show";
@@ -62,12 +63,13 @@ function moveFocus(e: KeyboardEvent): void {
   if (!stops.length) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  stops[nextStop(stops.indexOf(document.activeElement as HTMLElement), e.shiftKey ? -1 : 1, stops.length)].focus();
+  stops[nextStop(stops.indexOf(document.activeElement as HTMLElement), physicalShift(e) ? -1 : 1, stops.length)].focus();
 }
 
 /** Enter and Space belong to a control the player moved to with the keys, not to the chat or a jump. */
 export function pressesControl(e: KeyboardEvent): boolean {
-  if (e.defaultPrevented || e.target !== reached || (e.code !== "Enter" && e.code !== "NumpadEnter" && e.code !== "Space")) return false;
+  const code = physicalCode(e);
+  if (e.defaultPrevented || e.target !== reached || (code !== "Enter" && code !== "NumpadEnter" && code !== "Space")) return false;
   const t = e.target;
   return t instanceof HTMLElement && !isTextField(t) && t.matches(STOPS) && seen(t);
 }
@@ -185,7 +187,7 @@ if (typeof window !== "undefined") {
       // the touch buttons send made-up keys
       if (!e.isTrusted && TOUCH) return;
       byKey = true;
-      if (e.code === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) moveFocus(e);
+      if (physicalCode(e) === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) moveFocus(e);
     },
     true,
   );

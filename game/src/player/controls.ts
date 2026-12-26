@@ -4,6 +4,7 @@ import { ease } from "../comfort/timing";
 import { lookDelta } from "../ui/prefs";
 import type { SimInput } from "../sim";
 import { TOUCH } from "../ui/device";
+import { physicalCode } from "../ui/keyBinds";
 import { pressesControl } from "../ui/panelKeys";
 import { takenByBrowser, typesIntoField } from "../ui/typing";
 
@@ -68,7 +69,8 @@ export class Controls {
         return;
       }
       // Tab must never reach the browser (it moves focus to the address bar), repeats included
-      if (e.code === "Space" || e.code === "Tab") e.preventDefault();
+      const pressed = physicalCode(e);
+      if (pressed === "Space" || pressed === "Tab" || e.code === "Space" || e.code === "Tab") e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
       const looks = this.arrowLook && e.code.startsWith("Arrow");

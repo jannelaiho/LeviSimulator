@@ -98,8 +98,8 @@ export class Webcams {
       </div>`;
     d.parent.append(r);
     this.root = r;
-    const autoKey = r.querySelector("[data-w=auto] kbd")!;
-    withKeyLayout(() => (autoKey.textContent = keyText("A")));
+    const letters = Object.entries({ list: "C", auto: "A", share: "L" }).map(([w, key]) => [r.querySelector(`[data-w=${w}] kbd`)!, key] as const);
+    withKeyLayout(() => letters.forEach(([cap, key]) => (cap.textContent = keyText(key))));
     this.place = r.querySelector(".wc-place")!;
     this.stamp = r.querySelector(".wc-stamp")!;
     this.name = r.querySelector(".wc-name b")!;

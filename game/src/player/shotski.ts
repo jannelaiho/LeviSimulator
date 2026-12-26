@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import * as THREE from "three";
 import { ease } from "../comfort/timing";
 import type { Command, SimState, SimWorld } from "../sim";
@@ -1122,7 +1123,7 @@ export class ShotSkiGlue {
         ? `Shot ski · ${free} free · others can join with <b>E</b>`
         : "Shot ski · grip it…";
     html += ` · <b>E</b> let go`;
-    el.innerHTML = html;
+    el.innerHTML = keyText(html);
     el.style.display = "block";
     void s;
   }
@@ -1233,7 +1234,7 @@ export class ShotSkiGlue {
       M.big.className = "big " + cls;
       void M.big.offsetWidth;
       M.big.classList.add("pop");
-      M.sub.innerHTML = sub;
+      M.sub.innerHTML = keyText(sub);
       M.kick.textContent = cls === "ready" && !out ? "Get ready" : out ? "Shot ski · result" : "Shot ski";
     }
     const span = SKI_MISS - SKI_READY;

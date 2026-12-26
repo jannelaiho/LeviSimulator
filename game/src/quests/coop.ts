@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import { F } from "../net/protocol";
 import type { ListenQuest } from "../net/questListeners";
 import type { SimState } from "../sim";
@@ -487,7 +488,7 @@ export class Coop {
     this.newGroup(def, host).nicks.set(id, nick);
     const gv = GIVERS[def.giver];
     if (id === self) this.h.toast(`👥 You started '${def.title}'. Waiting for ${def.coop.min - 1} more: friends join at ${gv.name}.`, "good");
-    else this.net?.chat.line("sys", `👥 ${nick} started '${def.title}' (co-op, ${def.coop.min}+ players). Press E at ${gv.label} to join!`);
+    else this.net?.chat.line("sys", keyText(`👥 ${nick} started '${def.title}' (co-op, ${def.coop.min}+ players). Press E at ${gv.label} to join!`));
     return;
   }
 

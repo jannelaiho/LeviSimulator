@@ -493,7 +493,7 @@
   .drv-controls {
     border-width: 0;
   }
-  .snd-panel :is(select, .pwa-row button, .vc-set button),
+  .snd-panel :is(select, .pwa-row button, .set-btn, .vc-set button),
   .pop-card button,
   .vc-call button,
   .pf-more,
@@ -506,7 +506,7 @@
     letter-spacing: 0;
     text-transform: none;
   }
-  .snd-panel :is(.pwa-row button, .vc-set button):hover,
+  .snd-panel :is(.pwa-row button, .set-btn, .vc-set button):hover,
   .pop-card button:hover,
   .wc-list button:hover {
     background-color: var(--face-lit);

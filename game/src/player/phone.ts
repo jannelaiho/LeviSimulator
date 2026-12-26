@@ -674,7 +674,7 @@ export class Phone {
       "OPEWSAD",
     ));
     this.scr.innerHTML =
-      `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${keys[k] ? `<span class="ph-k">${keys[k]}</span>` : ""}${n}</b><small>${sub}</small></button>`).join("")}</div>` +
+      `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${keys[k] ? `<span class="ph-k">${keyText(keys[k])}</span>` : ""}${n}</b><small>${sub}</small></button>`).join("")}</div>` +
       `<div class="ph-foot" style="margin-top:auto">${esc(wxPhoneLine())}<br>${keyText("Esc / P")} close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`;
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
     this.homeExtra?.(this.scr);
@@ -690,7 +690,7 @@ export class Phone {
         : t.phase === "coming"
           ? `<div class="ph-card hi">🚕 Driver on the way · <b>${Math.round(Math.hypot(t.x - p.x, t.z - p.z))} m</b><br>${esc(t.dest.name)} · €${t.fee}</div>${TAXI_CANCEL}`
           : t.phase === "waiting"
-            ? `<div class="ph-card hi">🚕 <b>Your taxi is here!</b> ${onTouch("Walk up and press <b>E</b>.")}<br>${esc(t.dest.name)} · €${t.fee} · leaves in ${Math.max(0, Math.ceil(45 - t.t))} s</div>${TAXI_CANCEL}`
+            ? `<div class="ph-card hi">🚕 <b>Your taxi is here!</b> ${keyText(onTouch("Walk up and press <b>E</b>."))}<br>${esc(t.dest.name)} · €${t.fee} · leaves in ${Math.max(0, Math.ceil(45 - t.t))} s</div>${TAXI_CANCEL}`
             : `<div class="ph-card hi">🚕 Riding to <b>${esc(t.dest.name)}</b>. Rate your driver: ★★★★★ (mandatory)</div>`;
     if (!full) {
       const st = this.scr.querySelector(".ph-status");

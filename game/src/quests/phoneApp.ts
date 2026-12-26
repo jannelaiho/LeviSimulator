@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import type { OfferRow, QuestLog } from "./index";
 import type { Target } from "./defs";
 import { onTouch } from "../ui/touchTexts";
@@ -90,7 +91,7 @@ export function questsPhoneApp(host: QuestsAppHost) {
         const co = log.coop;
         const coopCard = co
           ? `<div class="qa-c${co.tracked ? " on" : ""}"><div class="h"><b>${esc(co.title)}</b><small>👥 co-op</small></div>` +
-            `<div class="l">${esc(co.step)}${co.prog ? `<i>${esc(co.prog)}</i>` : ""}<i>With ${esc(co.who)} · ${esc(co.giver)}</i></div>` +
+            `<div class="l">${esc(keyText(co.step))}${co.prog ? `<i>${esc(keyText(co.prog))}</i>` : ""}<i>With ${esc(co.who)} · ${esc(co.giver)}</i></div>` +
             `<div class="b"><button class="qa-btn" data-track="${log.active.length}"${co.tracked ? " disabled" : ""}>${co.tracked ? "Tracking" : "Track"}</button>` +
             `<button class="qa-btn alt${sure === COOP ? " sure" : ""}" data-leave>${sure === COOP ? "Confirm leave" : "Leave"}</button></div></div>`
           : "";
@@ -111,7 +112,7 @@ export function questsPhoneApp(host: QuestsAppHost) {
               .map(
                 (a) =>
                   `<div class="qa-c${a.tracked ? " on" : ""}"><div class="h"><b>${esc(a.title)}</b><small>${a.step}/${a.steps}</small></div>` +
-                  `<div class="l">${a.handIn ? `Hand it in to ${esc(a.giver)}.` : esc(onTouch(a.text))}${a.prog ? `<i>${esc(a.prog)}</i>` : ""}</div>` +
+                  `<div class="l">${a.handIn ? `Hand it in to ${esc(a.giver)}.` : esc(keyText(onTouch(a.text)))}${a.prog ? `<i>${esc(a.prog)}</i>` : ""}</div>` +
                   ways(a) +
                   `<div class="b"><button class="qa-btn" data-track="${a.n}"${a.tracked ? " disabled" : ""}>${a.tracked ? "Tracking" : "Track"}</button>` +
                   `<button class="qa-btn alt${sure === a.id ? " sure" : ""}" data-drop="${esc(a.id)}">${sure === a.id ? "Confirm drop" : "Drop"}</button></div></div>`,
@@ -124,7 +125,7 @@ export function questsPhoneApp(host: QuestsAppHost) {
           ? log.offers
               .map(
                 (o, i) =>
-                  `<div class="qa-c"><div class="h"><b>${esc(o.title)}</b><small>${far(o.dist)}</small></div><div class="l">${esc(o.giver)}: ${esc(onTouch(o.pitch))}<i>Pays about €${o.money}</i></div>` +
+                  `<div class="qa-c"><div class="h"><b>${esc(o.title)}</b><small>${far(o.dist)}</small></div><div class="l">${esc(o.giver)}: ${esc(keyText(onTouch(o.pitch)))}<i>Pays about €${o.money}</i></div>` +
                   `<div class="b w"><button class="qa-btn alt" data-offer="${i}">${marks[i] ? "Remove marker" : "Show on map"}</button></div></div>`,
               )
               .join("")

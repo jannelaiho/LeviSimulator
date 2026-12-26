@@ -1,5 +1,6 @@
 import { audio, type AudioSettings } from "../audio";
 import { TOUCH } from "./device";
+import { keyText } from "./keyLayout";
 import { usingKeys } from "./panelKeys";
 import { addSettingToggle, SETTING_GROUPS, type SettingGroup, settingGroup } from "./settingToggle";
 import { setShown } from "./shown";
@@ -55,6 +56,7 @@ export function closeAudioSettings(): boolean {
   const panel = document.querySelector<HTMLElement>(".snd-panel");
   if (!panel?.classList.contains("show")) return false;
   setShown(panel, false);
+  panel.dispatchEvent(new Event("close"));
   const btn = document.querySelector<HTMLButtonElement>(".snd-btn");
   btn?.setAttribute("aria-expanded", "false");
   const active = document.activeElement;
@@ -245,7 +247,7 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
     const muted = audio.toggleMute();
-    flash.textContent = muted ? "Sound off (N)" : "Sound on (N)";
+    flash.textContent = keyText(muted ? "Sound off (N)" : "Sound on (N)");
     flash.classList.add("show");
     clearTimeout(flashT);
     flashT = window.setTimeout(() => flash.classList.remove("show"), 1200);

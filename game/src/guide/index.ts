@@ -339,7 +339,7 @@ export class Guide {
     if (e.app) acts += `<button class="ph-btn alt" data-a="app">${esc(e.app.label)}</button>`;
     body.innerHTML =
       `<div class="gd-hero"><b>${esc(e.name)}</b>${at}</div>` +
-      `<div class="ph-card">${esc(onTouch(e.pitch))}</div>` +
+      `<div class="ph-card">${esc(keyText(onTouch(e.pitch)))}</div>` +
       (facts || how ? `<div class="gd-facts">${facts ? `<b>${esc(facts)}</b>` : ""}${how}</div>` : "") +
       `<div class="gd-acts">${acts}</div>`;
     const picture = e.picture && this.o.picture(e.picture);

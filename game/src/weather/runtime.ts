@@ -1,3 +1,4 @@
+import { mammiServed } from "../mammi/rules";
 import { baseTemp, eventAt, eventOfDay, fmtTemp, forcedEvent, forecastLine, stillNight, WARN_LEAD, type WxEvent, type WxKind } from "./events";
 import { seasonFrame } from "../season";
 import { lightNight } from "../season/evening";
@@ -384,6 +385,7 @@ export function wxPanelLines(): string[] {
   else if (wx.season.christmasEve) out.push(`🕯️ Christmas peace from noon, the market shuts at ${EVE_SHUT_H}`);
   else if (wx.season.xmas >= 0.75) out.push("🎄 Christmas market 10–21, tonttu elves with gifts");
   if (wx.season.soupDay) out.push(`🥣 Thursday: pea soup at the lunch places${wx.season.christmasEve ? ` until ${EVE_SHUT_H}` : ""}`);
+  if (mammiServed(wx.season)) out.push("🐣 Easter: mämmi at the lunch places");
   return out;
 }
 

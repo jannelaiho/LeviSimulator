@@ -2,6 +2,7 @@ import type { ItemId } from "./types";
 import type { VenueKind } from "../types";
 import { HAPPY_STYLES, type VenueStyle } from "./venueStyle";
 import { SKIS_KEY } from "./keyNames";
+import { mammiServed } from "../mammi/rules";
 import { isLunchPlace, soupServed } from "../peasoup/rules";
 import { wx } from "../weather/state";
 
@@ -243,6 +244,18 @@ export const ITEMS: Record<ItemId, ItemDef> = {
       "Thick enough to hold the spoon upright.",
       "Pancake with jam after pea soup. Nobody has ever said no.",
       "You put the mustard somewhere. Two people look away.",
+    ],
+  },
+  mammi: {
+    name: "Mämmi with cream",
+    price: 8,
+    cat: "snack",
+    energy: 18,
+    fun: 3,
+    lines: [
+      "It looks like something the road crew left. It tastes of rye and orange.",
+      "The tourist beside you asks if it is finished cooking. It is.",
+      "You have cream left, so you take more mämmi. Then you have mämmi left.",
     ],
   },
   leipajuusto: {
@@ -657,7 +670,13 @@ export interface MenuEntry {
 }
 
 const item = (id: ItemId): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price });
-export const soupEntry = (): MenuEntry => ({ ...item("hernekeitto"), group: "today" });
+const soupEntry = (): MenuEntry => ({ ...item("hernekeitto"), group: "today" });
+const mammiEntry = (): MenuEntry => ({ ...item("mammi"), group: "today" });
+/** What the lunch places have only on this day, first on the menu. */
+export function dishesOfTheDay(hour?: number): MenuEntry[] {
+  const day = wx.season;
+  return [...(mammiServed(day) ? [mammiEntry()] : []), ...(soupServed(day, hour) ? [soupEntry()] : [])];
+}
 const act = (id: string, label: string, more: Partial<MenuEntry> = {}): MenuEntry => ({ kind: "action", id, label, ...more });
 
 export function happyHour(kind: VenueKind | "booth" | string | undefined, hour: number | undefined): boolean {
@@ -926,7 +945,7 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
   ];
   if (club) return [...clubMenu(club).map((id) => (ITEMS[id].intox ? d(id) : item(id))), party[0], party[2], act("dance", "Dance floor")];
   const menu = nightMenu(style, d, party) ?? foodMenu(style, d);
-  if (menu && isLunchPlace(style) && soupServed(wx.season, hour)) menu.unshift(soupEntry());
+  if (menu && isLunchPlace(style)) menu.unshift(...dishesOfTheDay(hour));
   return menu ?? venueMenu(style as VenueKind, hour);
 }
 

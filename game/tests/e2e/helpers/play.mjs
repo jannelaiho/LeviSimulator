@@ -1040,6 +1040,10 @@ const ridingAt = (page) =>
     const { player: p, liftStall } = window.__levi.state;
     return { lift: p.mode === "lift" ? p.liftId : null, s: p.liftS, stalled: !!liftStall, mode: p.mode, x: p.x, z: p.z };
   });
+const setLiftS = (page, s) =>
+  page.evaluate((s) => {
+    window.__levi.state.player.liftS = s;
+  }, s);
 const whereabouts = (riders) =>
   riders
     .map((r, i) => `${who(i)}: ${r.lift ? `${r.lift} at ${r.s.toFixed(1)} m${r.stalled ? ", which stands still" : ""}` : `not on a lift, at ${at(r)}`}`)
@@ -1068,17 +1072,20 @@ export async function boardTogether(players, id, { apart = 0, from = 40, within 
   for (const [i, page] of players.entries()) {
     await ready(page);
     const rider = await ridingAt(page);
-    if (rider.lift === id) continue;
-    if (rider.lift) await teleport(page, await page.evaluate((id) => window.__levi.spots.stand(`lift:${id}`, 2), id));
-    await board(page, id, `boardTogether, player ${who(i)}`);
+    // they ride on while the others walk in, and must not reach the top meanwhile
+    if (rider.lift === id) {
+      await setLiftS(page, 0);
+      continue;
+    }
+    try {
+      if (rider.lift) await teleport(page, await page.evaluate((id) => window.__levi.spots.stand(`lift:${id}`, 2), id));
+      await board(page, id, "boardTogether");
+    } catch (e) {
+      const riders = await Promise.all(players.map(ridingAt));
+      throw new Error(`boardTogether: player ${who(i)} did not get on ${id}: ${e.message.split("\n")[0]}; ${whereabouts(riders)}`);
+    }
   }
-  await Promise.all(
-    players.map((page, i) =>
-      page.evaluate((s) => {
-        window.__levi.state.player.liftS = s;
-      }, head - behind[i]),
-    ),
-  );
+  await Promise.all(players.map((page, i) => setLiftS(page, head - behind[i])));
   await sleep(settle * 1000);
   const riders = await Promise.all(players.map(ridingAt));
   const off = riders.some((r, i) => r.lift !== id || Math.abs(riders[0].s - r.s - (behind[i] - behind[0])) > within);

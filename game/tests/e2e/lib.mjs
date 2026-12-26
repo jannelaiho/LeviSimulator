@@ -852,23 +852,22 @@ export async function touchHands(page) {
         const clock = { at: real() };
         performance.now = () => clock.at;
         clock.pass = (ms) => (clock.at += ms);
+        clock.ahead = () => clock.at - real();
         clock.release = () => {
           if (own) Object.defineProperty(performance, "now", own);
           else delete performance.now;
-          return clock.at - real();
         };
         window.__heldClock = clock;
       });
-      let ahead = 0;
       try {
         await hands.tap(p, { id });
         await page.evaluate((ms) => window.__heldClock.pass(ms), gap);
         await hands.tap(p, { id });
       } finally {
-        ahead = await page.evaluate(() => window.__heldClock.release());
+        // released early, the page's clock would run backwards
+        await sleep(Math.max(0, await page.evaluate(() => window.__heldClock.ahead())));
+        await page.evaluate(() => window.__heldClock.release());
       }
-      // or the page's clock would run backwards
-      if (ahead > 0) await sleep(ahead);
     },
   };
   return hands;

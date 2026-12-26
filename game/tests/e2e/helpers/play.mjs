@@ -885,11 +885,12 @@ export async function drive(page, line, { top = 12, max = 240, cond = null } = {
 export async function policeStop(page, { behind = 75 } = {}) {
   await ready(page);
   const why = await page.evaluate((behind) => {
-    const { player, drive: d } = window.__levi.state;
+    const { player, drive: d, wanted, events } = window.__levi.state;
     const car = player.mode === "drive" ? d.vehicles.find((v) => v.id === d.current) : null;
     if (!car) return "the player is not at a wheel";
     if (car.kind === "kicksled") return "nobody stops a kick sled";
     if (d.police) return `a van is already out (${d.police.phase})`;
+    if (wanted?.phase === "chase" || wanted?.phase === "search") return "the police are already after the player, and their van comes by itself";
     const x = (i) => d.trail[i * 2];
     const z = (i) => d.trail[i * 2 + 1];
     let i = d.trail.length / 2 - 1;
@@ -908,6 +909,7 @@ export async function policeStop(page, { behind = 75 } = {}) {
       stopT: 0,
       warned: false,
     };
+    events.push({ text: "POLIISI! Pull over: stop the vehicle (S).", kind: "info" });
     return null;
   }, behind);
   if (why) throw new Error(`policeStop: ${why}`);

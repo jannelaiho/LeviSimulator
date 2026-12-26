@@ -212,10 +212,10 @@ export class CrimeGlue implements StrikeHooks {
     this.view = new WeaponView(o.scene, o.world, o.avatar);
     this.arc = new ThrowArc(o.scene, o.world);
     addEventListener("keydown", (e) => {
-      if (e.key === "Shift") this.shiftDown = true;
+      if (e.code.startsWith("Shift")) this.shiftDown = true;
     });
     addEventListener("keyup", (e) => {
-      if (e.key === "Shift") this.shiftDown = false;
+      if (e.code.startsWith("Shift")) this.shiftDown = false;
     });
     addEventListener("blur", () => (this.shiftDown = false));
     this.spots = crimeSpots(o.world);

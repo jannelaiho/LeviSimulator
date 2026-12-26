@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
 import { driveOf, taxiFee } from "../sim/vehicle";
@@ -539,7 +540,7 @@ export class SocialSystem {
       if (!plan.beam) return void m.go("beam", l.meet);
       l.beamAsk = now() + BEAM_ASK_S;
       l.until = Math.max(l.until, l.beamAsk);
-      l.html = `Beam next to ${escapeHtml(m.nickOf(l.meet))} for €${BEAM_FEE}?<em> · ${TOUCH ? "tap" : "B"} again to go</em>`;
+      l.html = `Beam next to ${escapeHtml(m.nickOf(l.meet))} for €${BEAM_FEE}?<em> · ${TOUCH ? "tap" : keyText("B")} again to go</em>`;
       l.keys = keyHint("B", `beam €${BEAM_FEE}`) + keyHint("K", "no");
       this.paintT = 0;
       return;

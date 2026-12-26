@@ -21,7 +21,7 @@ import type { Avatar } from "./avatar";
 import { CONGA_BPS, CONGA_EMOTE, CONGA_HEAD_EMOTE, congaBeat, congaClock, congaPose, emoteToBits } from "./emotes";
 import type { CongaLine } from "../audio/congaMusic";
 import { pick, angleDiff } from "../math.ts";
-import { keyText } from "../ui/keyLayout";
+import { keyLayout, keyText } from "../ui/keyLayout";
 
 const CONGA_E_START = false;
 
@@ -973,11 +973,12 @@ export class CongaGlue {
     this.bubbles.say(text, this.v.set(x, y, z), { small: true, seconds: 2.6, who });
   }
 
+  private cueKeys = "";
   private setCue(raw: string): void {
-    const html = keyText(raw);
-    if (html === this.cueText) return;
-    this.cueText = html;
-    this.cue.innerHTML = html;
+    if (raw === this.cueText && keyLayout() === this.cueKeys) return;
+    this.cueText = raw;
+    this.cueKeys = keyLayout();
+    this.cue.innerHTML = keyText(raw);
   }
   private showCue(on: boolean): void {
     if (on === this.cueOn) return;

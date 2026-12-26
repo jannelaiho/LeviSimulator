@@ -29,6 +29,10 @@ Loaded only for code work. Read it before touching the game or the worker;
 - **Touch buttons keep to the edges.** `layoutOk` in `game/tests/e2e/tests/touch.mjs` fails a visible touch button (`.tc.on .b`) that is under
   44x44 px, overlaps another, is blank, lets a touch at its centre land on its icon instead, or reaches into the middle of the view (30% to 70% of
   the width, 20% to 70% of the height), on a phone held sideways. When a change adds or moves a touch button, run the `touch` test before the review ([agent-testing.md](agent-testing.md)).
+- **Players move keys.** `game/src/ui/keyBinds.ts` swaps the keys of a real key press before any other listener sees it, so code reads the
+  game's own keys (`e.code`, never `e.key` for a letter) and only menus ask `physicalCode(e)`. A text that names a key goes through `keyText()`
+  once, where it is drawn, with the key as a cap (`<b>E</b>`), after "Hold", "Press", "·" or ":", or in brackets, so that
+  `ownKeys.ts` finds it; other wording needs a line there and in `keybinds-unit`. A new action on a key of its own gets a row in `keySettings.ts`.
 - **E picks one target** (`arbitrate` in `game/src/player/actions.ts`). Actions that have an `at()` position compete
   by cost: distance (minus `at().r`, so a big thing such as a door or vehicle is reached from its edge) divided by
   how squarely the player faces it; the lowest wins. A faced door has its cost cut to a fifth, so a new E action

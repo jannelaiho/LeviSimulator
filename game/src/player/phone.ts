@@ -446,7 +446,7 @@ export class Phone {
       "OPEWSAD",
     ));
     this.scr.innerHTML =
-      `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${keys[k] ? `<span class="ph-k">${keys[k]}</span>` : ""}${n}</b><small>${sub}</small></button>`).join("")}</div>` +
+      `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${keys[k] ? `<span class="ph-k">${keyText(keys[k])}</span>` : ""}${n}</b><small>${sub}</small></button>`).join("")}</div>` +
       `<div class="ph-foot" style="margin-top:auto">${esc(wxPhoneLine())}<br>${keyText("Esc / P")} close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`;
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
     this.homeExtra?.(this.scr);

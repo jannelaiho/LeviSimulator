@@ -66,7 +66,11 @@ export class PhoneCamera {
       `<button data-a="snap" class="snap" title="Snap (Space)">Snap</button><img alt=""></div><div class="flash"></div>`;
     const hint = this.sf.querySelector(".hint")!;
     const keys = `WASD walk · mouse turn · V flip · Z zoom · 1–${EMOTES.length} emote · F filter · Space snap`;
-    withKeyLayout(() => (hint.textContent = keyText(keys)));
+    const titled = [...this.sf.querySelectorAll<HTMLElement>(".bar [data-a]")].map((b) => [b, b.title] as const);
+    withKeyLayout(() => {
+      hint.textContent = keyText(keys);
+      for (const [b, title] of titled) b.title = keyText(title);
+    });
     this.sfShot = this.sf.querySelector("img")!;
     if (IOS) this.sfShot.addEventListener("click", () => this.photo && void keepPhoto(this.photo, this.sfShot.src));
     this.sfFilter = this.sf.querySelector(".fl")!;

@@ -1,4 +1,5 @@
 import "./telemetry/errorsEarly";
+import "./ui/keyBinds";
 import { loadArtStyle } from "./art/styles";
 import { TOUCH } from "./ui/device";
 

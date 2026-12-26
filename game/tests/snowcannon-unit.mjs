@@ -14,6 +14,8 @@ export { questAllowed } from "./worker/questChecks/registry.ts";
 import "./worker/questChecks/cannon.ts";
 export { SnowHeaps, HEAP, HEAP_HALF_W, heapHeight } from "./src/world/snowHeaps.ts";
 export { featureAnchor } from "./src/place/anchors.ts";
+export { step } from "./src/sim/index.ts";
+export { newState, TICK } from "./src/sim/state.ts";
 `);
 
 let bad = 0;
@@ -124,6 +126,67 @@ for (const anchor of ["piste.front", "piste.slope8"]) {
   );
   const first = M.pickSick(row, 0);
   ok(row.cannons[first].heap && M.pickSick(row, 0.999) !== first && M.pickSick(row, 0, first) !== first, `${anchor}: another cannon freezes the next night`);
+}
+
+{
+  const fans = w.props.fanCannons;
+  const lances = [];
+  for (let i = 0; i < w.props.cannons.length; i += 3) {
+    const [x, z] = w.props.cannons.slice(i);
+    if (!fans.some((c) => c.x === x && c.z === z)) lances.push({ x, z });
+  }
+  const at = (c, up) => ({ x: c.x + 0.1, y: w.hf.heightAt(c.x, c.z) + up, z: c.z });
+  const inAir = (c, up) => w.q.collide(at(c, up), 0.4);
+  const onFeet = (c, up) => w.q.collide(at(c, up), 0.4, at(c, up).y);
+  const thrown = (c, up) => w.q.collide(at(c, up), 0.1, at(c, up).y, true);
+  const all = [inAir, onFeet, thrown];
+  ok(
+    fans.length > 20 && lances.length > 5 && [...fans, ...lances].every((c) => all.every((hits) => hits(c, 0))),
+    "every cannon and lance stops people, skiers and snowballs",
+  );
+  ok(
+    fans.every((c) => all.every((hits) => hits(c, 2) && !hits(c, 4))),
+    "a fan cannon is as high as it looks, and nothing is stopped 4 m up",
+  );
+  ok(
+    lances.every((c) => all.every((hits) => hits(c, 4) && !hits(c, 8))),
+    "a lance is higher",
+  );
+  ok(
+    [...fans, ...lances].every((c) => w.q.climbShapes(c.x, c.z, 0.5, []) === 0),
+    "nobody climbs onto one",
+  );
+
+  const fly = (c, up) => {
+    const s = M.newState(c.x, c.z + 6, 12);
+    Object.assign(s.player, { mode: "ski", grounded: false, yaw: 0, y: 100 + up, vx: 0, vy: 2, vz: -15 });
+    const flat = {
+      features: { venues: [], lifts: [], pistes: [], roads: [], spawns: [] },
+      heightAt: () => 100,
+      normalAt: (_x, _z, o) => Object.assign(o, { x: 0, y: 1, z: 0 }),
+      pisteAt: () => null,
+      isOnRoad: () => false,
+      liftPath: () => null,
+      collide: (p, r, feet) => {
+        const real = { x: p.x, y: p.y - 100 + w.hf.heightAt(c.x, c.z), z: p.z };
+        const hit = w.q.collide(real, r, feet === undefined ? undefined : feet - 100 + w.hf.heightAt(c.x, c.z));
+        Object.assign(p, { x: real.x, z: real.z });
+        return hit;
+      },
+    };
+    const input = { forward: 0, right: 0, run: false, jump: false, jumpHeld: false, jumpCharge: false, jumpRelease: false, camYaw: 0 };
+    for (let t = 0; t < 0.8; t += M.TICK) M.step(s, input, [], flat, M.TICK);
+    return s.player;
+  };
+  const level = fans.find((c) =>
+    [0, 3, 6].every(
+      (d) => Math.abs(w.hf.heightAt(c.x, c.z + d) - w.hf.heightAt(c.x, c.z)) < 0.5 && Math.abs(w.hf.heightAt(c.x, c.z - d) - w.hf.heightAt(c.x, c.z)) < 0.5,
+    ),
+  );
+  const over = fly(level, 3.5);
+  const into = fly(level, 0.8);
+  ok(over.mode === "ski" && over.z < level.z - 5, `a skier who jumps over a cannon flies on (${(level.z - over.z).toFixed(1)} m past it)`);
+  ok(into.mode === "crashed" && into.z > level.z, "and one who is too low hits it");
 }
 
 {

@@ -452,6 +452,20 @@ check never has to play its way there. Each returns `true` or a short reason. Ot
 
 Example: `--do "L.setup.remote(4)" --do "L.setup.vehicle('car')"`. A frame of a short effect: `--do "L.setup.ski()" --do wait:2000 --do "<js that starts the effect>" --freeze --settle 0 --shot fx`.
 
+**A thing put on the ground.** From behind, the player stands between the camera and the thing. Drop it, step the player aside and
+look back at it from the far side, low. It lands 0.58 m ahead of the player (−z at yaw 0); here the camera is 1.3 m beyond it
+and 0.7 m above the square's ground (203.2):
+
+```sh
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --seed 1 --size 640x360 --at=-1339,-1663 \
+  --do 'L.commands.push({ type: "crime", cmd: { a: "take", w: "baguette" } })' --do frames:30 \
+  --do 'L.commands.push({ type: "crime", cmd: { a: "drop" } })' --do frames:120 \
+  --do "L.state.player.x += 2.5" --do frames:30 \
+  --freeze --no-hud --cam=-1339,203.9,-1664.9,-1339,203.2,-1663.6 --shot dropped
+```
+
+Elsewhere, `--print "L.world.heightAt(x, z)"` gives the ground's height.
+
 ## Reading it
 
 - **Look at every PNG you take.** A `cam` far below `rig` means a wall pulled the camera in to the player's head:

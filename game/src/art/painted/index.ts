@@ -68,55 +68,56 @@ export default {
     lightRamp: () => PAINTED_RAMP_GLSL,
     rimLight: () => "",
     snow: paintedSnow,
-    snowNormal: (today) => `${today}${PAINTED_SNOW_NORMAL_F}`,
     snowGlow: (today) => edit(edit(today, "(1.0 - fr * 0.6) * 0.2;", "0.0;"), "float glintF = ", "float glintF = 0.0 * "),
+    snowNormal: (today) => `${today}${PAINTED_SNOW_NORMAL_F}`,
   },
   materials: {
-    sky(m) {
-      const at = m.fragmentShader.indexOf("void main() {");
-      if (at < 0) throw new Error("painted: the sky has no main");
-      m.fragmentShader = m.fragmentShader.slice(0, at) + PAINTED_SKY_MAIN;
-      m.uniforms.uDay = { value: 0 };
-      Object.assign(m.uniforms, lights.uniforms);
-      m.uniforms.uLid = { value: 0 };
-      m.uniforms.uDrive = { value: 0 };
-      m.uniforms.uSunUp = { value: 0 };
-    },
+    ...weather,
+    animals: drawAnimal,
     aurora(m) {
       m.visible = false;
     },
+    body(m) {
+      repaint(m, (sh) => {
+        sh.vertexShader = drawnPeopleVertex(sh.vertexShader, sh.fragmentShader);
+        sh.fragmentShader = drawnPeople(sh.fragmentShader);
+      });
+      drawn(m, true);
+    },
+    bodyShadow(m) {
+      repaint(m, (sh) => {
+        sh.vertexShader = drawnPeopleVertex(sh.vertexShader);
+      });
+    },
+    bubbles: drawBubble,
     eventAurora(m) {
       m.visible = false;
       lightsFromEvent(m.uniforms.uAmt);
-    },
-    ...weather,
-    signHalo(m) {
-      m.visible = false;
     },
     eventVeil(m) {
       stormVeil = m;
       weather.eventVeil(m);
     },
-    trees(m) {
-      repaint(m, (sh) => {
-        sh.vertexShader = treeColors(sh.vertexShader);
-        sh.fragmentShader = tagged(brownBark(sh.fragmentShader), TAG_TREE);
-      });
-    },
-    treeCards(m) {
-      paintCards(m.map);
-      repaint(m, (sh) => {
-        sh.vertexShader = cardAlpha(sh.vertexShader);
-        sh.fragmentShader = tagged(farCard(sh.fragmentShader), TAG_TREE);
-      });
-    },
+    glass: drawGlass,
     ground: paintedGround,
-    scenery: paintedScenery,
-    snowPiles: paintedHeaps,
-    walls: paintedWalls(false),
+    lampPools: paintLampPool,
     logs: paintedWalls(true),
-    roofs: paintedRoofs,
+    outline(m) {
+      m.fragmentShader = BRUSH_FS;
+      Object.assign(m.uniforms, eye, slopeUniforms, { tDab: { value: dabTexture() } });
+    },
+    people: (m) => drawn(m, true),
+    picture(m) {
+      m.fragmentShader = EDGES_FS;
+      m.defines = { ...m.defines, THIN: "" };
+    },
     roads: paintedRoads,
+    roofs: paintedRoofs,
+    room: paintedRoom,
+    scenery: paintedScenery,
+    signHalo(m) {
+      m.visible = false;
+    },
     skiTrails(m) {
       repaint(
         m,
@@ -127,55 +128,54 @@ export default {
         "xc",
       );
     },
-    people: (m) => drawn(m, true),
-    body(m) {
-      repaint(m, (sh) => {
-        sh.vertexShader = drawnPeopleVertex(sh.vertexShader, sh.fragmentShader);
-        sh.fragmentShader = drawnPeople(sh.fragmentShader);
-      });
-      drawn(m, true);
+    sky(m) {
+      const at = m.fragmentShader.indexOf("void main() {");
+      if (at < 0) throw new Error("painted: the sky has no main");
+      m.fragmentShader = m.fragmentShader.slice(0, at) + PAINTED_SKY_MAIN;
+      m.uniforms.uDay = { value: 0 };
+      Object.assign(m.uniforms, lights.uniforms);
+      m.uniforms.uLid = { value: 0 };
+      m.uniforms.uDrive = { value: 0 };
+      m.uniforms.uSunUp = { value: 0 };
     },
-    room: paintedRoom,
-    bodyShadow(m) {
-      repaint(m, (sh) => {
-        sh.vertexShader = drawnPeopleVertex(sh.vertexShader);
-      });
-    },
-    things: drawThing,
-    glass: drawGlass,
-    bubbles: drawBubble,
-    lampPools: paintLampPool,
+    snowPiles: paintedHeaps,
     sparks: paintSpark,
-    animals: drawAnimal,
-    outline(m) {
-      m.fragmentShader = BRUSH_FS;
-      Object.assign(m.uniforms, eye, slopeUniforms, { tDab: { value: dabTexture() } });
+    things: drawThing,
+    treeCards(m) {
+      paintCards(m.map);
+      repaint(m, (sh) => {
+        sh.vertexShader = cardAlpha(sh.vertexShader);
+        sh.fragmentShader = tagged(farCard(sh.fragmentShader), TAG_TREE);
+      });
     },
-    picture(m) {
-      m.fragmentShader = EDGES_FS;
-      m.defines = { ...m.defines, THIN: "" };
+    trees(m) {
+      repaint(m, (sh) => {
+        sh.vertexShader = treeColors(sh.vertexShader);
+        sh.fragmentShader = tagged(brownBark(sh.fragmentShader), TAG_TREE);
+      });
     },
+    walls: paintedWalls(false),
   },
   values: {
+    flakeCount: () => (amount, most) => amount ** 0.7 * Math.min(16000, most),
+    groundNoiseAniso: (today) => Math.min(today, 2),
+    lampBeat: () => LAMP_BEAT,
+    lampsByDay: () => ({ ground: 0.13, near: 0.2 }),
+    map: paintedMap,
     outline(today) {
       lowLine.value = today.allowed ? 1 : UNLINED;
       // the brush makes every edge hard again, so four samples a pixel bought little: EDGES_FS smooths the finished paint
       return { ...today, line: lowLine.value, ao: 0, samples: 0 };
     },
-    roomPlan: paintedPlan,
-    lampBeat: () => LAMP_BEAT,
-    postRound: () => true,
-    vehiclePart,
     parkedPart,
-    sunLift: () => 0,
-    lampsByDay: () => ({ ground: 0.13, near: 0.2 }),
-    groundNoiseAniso: (today) => Math.min(today, 2),
-    flakeCount: () => (amount, most) => amount ** 0.7 * Math.min(16000, most),
-    signLightWarmth: () => 0.88,
+    postRound: () => true,
     rocketFlicker: () => false,
-    map: paintedMap,
     roofSnow,
+    roomPlan: paintedPlan,
+    signLightWarmth: () => 0.88,
     stormFogTint: () => 0,
+    sunLift: () => 0,
+    vehiclePart,
   },
   models: { tree: forestTree, closeTree, villageSpruce, groundPlant: dryGrass },
   lowScreen: () => new LowBrush(),

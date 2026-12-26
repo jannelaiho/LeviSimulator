@@ -525,5 +525,28 @@ for (const f of all) {
   }
 }
 
+// Lists in alphabetical order take new lines in different places, so two branches that each add a hook merge without a conflict.
+const outOfOrder = (file, opens) => {
+  const text = fs.readFileSync(path.join(src, "art", file), "utf8");
+  return [...text.matchAll(opens)].map(([opening, indent, list]) => {
+    const start = text.indexOf(opening) + opening.length;
+    const body = text.slice(start, text.indexOf(`\n${indent}}`, start));
+    const names = [...body.matchAll(new RegExp(`^${indent}  (\\w+)\\??[<:(,]`, "gm"))].map((m) => m[1]);
+    return { list, size: names.length, late: names.find((name, i) => i > 0 && name < names[i - 1]) };
+  });
+};
+const slotLists = [
+  ...outOfOrder("hooks.ts", /^()(?:export )?interface (Art(?:Materials|Shaders|Values|Models)) \{$/gm),
+  ...ART_STYLES.flatMap(({ id }) =>
+    outOfOrder(path.join(id, "index.ts"), /^( {2})(materials|shaders|values|models): \{$/gm).map((l) => ({ ...l, list: `${id} ${l.list}` })),
+  ),
+];
+for (const { list, size, late } of slotLists) ok(size > 1 && !late, `${list}: move ${late} up to its alphabetical place (${size} read)`);
+ok(slotLists.filter((l) => l.list.startsWith("Art")).length === 4, "the four lists of hooks are read");
+ok(
+  ART_STYLES.every(({ id }) => slotLists.some((l) => l.list === `${id} materials`)),
+  "each style's materials are read",
+);
+
 if (bad) process.exit(1);
 console.log("art styles: ok");

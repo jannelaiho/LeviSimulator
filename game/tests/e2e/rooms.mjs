@@ -8,6 +8,7 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { checkOut, imageTag, saveSheet, withDevPage } from "./helpers/devPage.mjs";
 import { GPU_ARGS } from "./lib.mjs";
+import { checkStyle } from "./look-styles.mjs";
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -27,6 +28,7 @@ if (!out || !opt.room)
   throw new Error(
     'usage: node tests/e2e/rooms.mjs <out dir> --room "v12@from=2,1.9,4&to=-1,1.2,-3" [--gfx high,low] [--phone] [--style kunta]... [--empty] [--size 800x450] [--flags a,b] [--before <commit>]',
   );
+for (const style of opt.style ?? []) checkStyle(style);
 const [width, height] = opt.size.split("x").map(Number);
 
 const styles = opt.style ?? [""];

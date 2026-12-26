@@ -10,6 +10,7 @@ import { comparePictures, inWords } from "./helpers/comparePictures.mjs";
 import { checkOut, GAME, saveSheet, withDevPage } from "./helpers/devPage.mjs";
 import { canonicalRepo, leftMainAt } from "./helpers/leftMain.mjs";
 import { GPU_ARGS } from "./lib.mjs";
+import { checkStyle } from "./look-styles.mjs";
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -26,6 +27,7 @@ if (!out || !opt.pose) {
   console.error("usage: node tests/e2e/pose-pairs.mjs <out dir> --pose <name>... [--before <commit>] [--yaw 2.4,0.5] [--gap 1.15] [--style kunta]...");
   process.exit(2);
 }
+for (const style of opt.style) checkStyle(style);
 const SIZE = { width: 1500, height: 560 };
 // what this tree draws the row with, so the commit before draws the same row
 const BRING = ["poses.html", "src/debug/poses.ts", "src/debug/still.ts"];

@@ -638,6 +638,38 @@ for (const [what, state, half, front] of [
 }
 
 {
+  /** A friend on a chairlift without the hurry flag: `mps(t)` is their pace, `quiet(t)` when their line stalls. Returns how far beside the rope they are drawn, by second. */
+  const passer = (secs, mps, { quiet = () => false, mode = () => "lift" } = {}) => {
+    const { remotes, screen } = screenOf([2]);
+    remotes.lift.ropes = { hurries: () => false, hasCarriers: () => true, roomBeside: () => true, clearOfCarriers: () => 0 };
+    const r = remotes.map.get(2);
+    const beside = [];
+    let z = 0;
+    for (let n = 0; n < secs * 60; n++) {
+      const t = n / 60;
+      z -= mps(t) / 60;
+      const flags = mode(t) === "lift" ? g.F.seated : g.F.grounded;
+      if (n % 6 === 0 && !quiet(t)) screen.hear([{ id: 2, mode: mode(t), x: 0, y: 8, z, yaw: 0, speed: mps(t), flags }]);
+      screen.frame(1 / 60);
+      beside.push(Math.abs(r.held.x));
+    }
+    return (from, to) => beside.slice(from * 60, to * 60);
+  };
+  for (const stall of [1, 2]) {
+    const quiet = (t) => t > 4 && t < 4 + stall;
+    const least = Math.min(...passer(9, () => 25, { quiet })(3, 9));
+    ok(least > 2.5, `a friend who hurries past stays beside the rope when their line stalls for ${stall} s (${least.toFixed(2)} m)`);
+    const most = Math.max(...passer(9, () => 5, { quiet })(0, 9));
+    ok(most < 0.05, `and one at the usual pace stays on it (${most.toFixed(2)} m)`);
+  }
+  const again = passer(12, (t) => (t < 4 ? 25 : t < 6 ? 1 : 5), { mode: (t) => (t < 4 || t >= 6 ? "lift" : "walk") });
+  ok(
+    Math.min(...again(3, 4)) > 2.5 && Math.max(...again(6.5, 12)) < 0.05,
+    `who hurried on the last ride starts the next one on the rope (${Math.max(...again(6.5, 12)).toFixed(2)} m)`,
+  );
+}
+
+{
   const seated = g.F.seated | g.F.hasSkis;
   for (const [what, flags, prop] of [
     ["chair", seated, "chair"],

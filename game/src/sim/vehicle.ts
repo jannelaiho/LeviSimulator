@@ -1600,6 +1600,17 @@ function policeWant(s: SimState, w: SimWorld, dist: number, playerSpeed: number,
   return want;
 }
 
+const PULL_OVER_GRACE_S = 1.5;
+const SLOWING_MS2 = 0.2;
+
+/** Standing still or slowing down counts as pulling over; driving on for a moment does not. */
+function drivesOn(c: PoliceState, driving: boolean, speed: number, dt: number): boolean {
+  const slowing = speed < (c.sawSpeed ?? speed) - SLOWING_MS2 * dt;
+  c.sawSpeed = speed;
+  if (speed >= (driving ? 2.5 : 1.5) && !slowing) c.driveOnT = (c.driveOnT ?? 0) + dt;
+  return (c.driveOnT ?? 0) > PULL_OVER_GRACE_S;
+}
+
 function policeAftermath(s: SimState, pv: VehicleState | null, playerSpeed: number, dist: number, wanted: boolean, sees: boolean, dt: number): void {
   const d = driveOf(s);
   const c = d.police!;
@@ -1610,7 +1621,8 @@ function policeAftermath(s: SimState, pv: VehicleState | null, playerSpeed: numb
       c.warned = true;
       toast(s, '"POLIISI! Pysähdy!" Stop the vehicle and face the music.', "bad");
     }
-    if (s.stats.intox > 15 && wantedStars(s) < 2) addHeat(s, Math.max(0, POLICE_HEAT + 1 - (s.brawl?.heat ?? 0)), "drunk driving");
+    if (drivesOn(c, !!pv, playerSpeed, dt) && s.stats.intox > 15 && wantedStars(s) < 2)
+      addHeat(s, Math.max(0, POLICE_HEAT + 1 - (s.brawl?.heat ?? 0)), "drunk driving");
   }
   if (p.mode === "drive" && pv) {
     c.lastCar = pv.id;

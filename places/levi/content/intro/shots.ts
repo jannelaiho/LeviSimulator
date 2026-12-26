@@ -1,4 +1,4 @@
-// The shot list. Each shot is a pure function of its own time t: it places the cast on the real map
+// The shot list. Each shot is a pure function of its own time t: it places the cast on the real map.
 import { smooth01 } from "../../../../game/src/math.ts";
 import { findTagged, venueHasTag } from "../../../../game/src/place/venues";
 import * as THREE from "three";

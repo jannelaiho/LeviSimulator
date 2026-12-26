@@ -1,6 +1,6 @@
 import { smooth01 } from "../../../../game/src/math.ts";
 import { keyText } from "../../../../game/src/ui/keyLayout";
-// DOM layer over the intro: thin letterbox bars, one small skip hint, a couple of dry lower-third cards and
+// DOM layer over the intro: letterbox bars, skip hint, lower-third cards and the title.
 
 const CSS = `
 .intro2{position:fixed;inset:0;pointer-events:none;z-index:9000;overflow:hidden;font-family:var(--f-body,Arial,sans-serif);

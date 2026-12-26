@@ -20,7 +20,7 @@ ok(M.clamp(-1, 0, 5) === 0 && M.clamp(9, 0, 5) === 5 && M.clamp(3, 0, 5) === 3, 
 ok(M.clamp01(-2) === 0 && M.clamp01(2) === 1 && M.clamp01(0.25) === 0.25, "clamp01");
 ok(M.pickAt([1, 2, 3], 0) === 1 && M.pickAt([1, 2, 3], 1) === 3, "pickAt stays inside the list");
 ok([1, 2].includes(M.pick([1, 2])), "pick");
-ok(M.smooth01(-1) === 0 && M.smooth01(2) === 1 && M.smooth01(0.5) === 0.5, "smooth01");
+ok(M.smooth01(-1) === 0 && M.smooth01(2) === 1 && M.smooth01(0.5) === 0.5 && M.smooth01(0.25) === 0.15625, "smooth01");
 ok(M.smoothstep(2, 4, 3) === 0.5 && M.smoothstep(4, 2, 5) === 0 && M.smoothstep(4, 2, 1) === 1, "smoothstep, also with the edges reversed");
 ok(near(M.angleDiff(3, -3), Math.PI * 2 - 6) && near(M.angleDiff(-3, 3), 6 - Math.PI * 2), "angleDiff takes the short way");
 ok(M.angleDiff(0, Math.PI) === Math.PI && M.angleDiff(0, -Math.PI) === -Math.PI, "angleDiff keeps the side at half a turn");

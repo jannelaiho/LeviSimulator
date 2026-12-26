@@ -1,4 +1,4 @@
-// Skippable cinematic intro: a holiday on the real Levi / Sirkka map that starts sensibly and goes off the
+// Skippable cinematic intro: a holiday on the real Levi / Sirkka map that starts sensibly and does not stay so.
 import { smooth01 } from "../../../../game/src/math.ts";
 import type * as THREE from "three";
 import type { World } from "../../../../game/src/types";

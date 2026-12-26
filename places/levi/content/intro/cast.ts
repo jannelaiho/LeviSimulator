@@ -1,4 +1,4 @@
-// The intro's actors, built from the game's own models: the crowd rig (src/npc/rig.ts) posed with
+// The intro's actors, built from the game's own models: the crowd rig, vehicles and animals.
 import * as THREE from "three";
 import type { World } from "../../../../game/src/types";
 import { CharacterBatch, newPose, type Look, type Pose } from "../../../../game/src/npc/rig";

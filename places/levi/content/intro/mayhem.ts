@@ -1,4 +1,4 @@
-// The new shots: coming in by plane, the drinking (shots at the bar counter, the shot ski, a round for
+// Shots of the wilder part of the holiday, for the list in shots.ts.
 import { clamp01, smooth01 } from "../../../../game/src/math.ts";
 import * as THREE from "three";
 import type { Pt } from "../../../../game/src/types";

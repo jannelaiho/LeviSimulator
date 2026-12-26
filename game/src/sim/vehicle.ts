@@ -419,10 +419,8 @@ function boardTaxi(s: SimState): void {
   const p = s.player;
   const t = d.taxi;
   if (!t || t.phase !== "waiting" || Math.hypot(t.x - p.x, t.z - p.z) > 8) return;
-  if (p.mode === "ski") {
-    p.mode = "walk";
-    toast(s, "Skis off, skis in the boot.");
-  }
+  const skis = p.mode === "ski";
+  if (skis) p.mode = "walk";
   if (p.mode !== "walk") return;
   if (s.stats.money < t.fee) return toast(s, `The driver checks your card: declined. "€${t.fee}, ystävä." Get some money first.`, "bad");
   s.stats.money -= t.fee;
@@ -432,12 +430,13 @@ function boardTaxi(s: SimState): void {
   t.side = (p.x - t.x) * Math.cos(t.yaw) - (p.z - t.z) * Math.sin(t.yaw) > 0 ? 1 : -1;
   p.mode = "drive";
   d.current = -1;
+  const trip = `${skis ? "Skis in the boot. " : ""}Taxi to ${t.dest.name}. €${t.fee}.`;
   toast(
     s,
     pick(s, [
-      `Taxi to ${t.dest.name}. €${t.fee}. The driver has not said a word and never will.`,
-      `Taxi to ${t.dest.name}. €${t.fee}. The driver does 80 on sheet ice with one finger.`,
-      `Taxi to ${t.dest.name}. €${t.fee}. Your mum would be proud.`,
+      `${trip} The driver has not said a word and never will.`,
+      `${trip} The driver does 80 on sheet ice with one finger.`,
+      `${trip} Your mum would be proud.`,
     ]),
     "good",
   );

@@ -283,7 +283,7 @@ for (const jump of [-1.8, 1.5]) {
   let hit = 0,
     done = false;
   for (let t = 0; t < 40; t += DT) {
-    const now = !done && r.c.s > s0 - 2;
+    const now = !done && r.c.s > s0 - (jump < 0 ? 2 : 14);
     T += now ? jump : DT;
     done ||= now;
     r.step();

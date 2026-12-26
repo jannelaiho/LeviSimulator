@@ -797,11 +797,11 @@ export class CrimeGlue implements StrikeHooks {
   private lift(key: string, item: string, o: THREE.Object3D | undefined, what: BendFor): number {
     if (!o) return 0;
     if (o.userData.high) return this.reachFor(key, item as WeaponId, o);
-    return this.lifting.start(key, cueBend("pickup", item, o.position, what)) ? BEND_GRIP_S : 0;
+    return this.lifting.start(key, cueBend("pickup", o.position, what)) ? BEND_GRIP_S : 0;
   }
 
   private reachFor(key: string, item: WeaponId, o: THREE.Object3D): number {
-    if (!this.lifting.start(key, cueReach("take", item, o.position))) return 0;
+    if (!this.lifting.start(key, cueReach("take", o.position))) return 0;
     this.standsAt(item, o.position.x, o.position.y + (o.userData.up ?? 0), o.position.z, o.rotation.y);
     return REACH_GRIP_S;
   }
@@ -812,7 +812,7 @@ export class CrimeGlue implements StrikeHooks {
 
   private ripSign(id: number): void {
     const k = propsRegistry.current?.knockables()[id];
-    const bent = this.lifting.start(`sign:${id}`, k ? cueBend("pickup", "sign", k, "weapon") : null, () => {
+    const bent = this.lifting.start(`sign:${id}`, k ? cueBend("pickup", k, "weapon") : null, () => {
       if (propPhysicsRegistry.current?.takeAway(id)) this.signsTaken.add(id);
     });
     audio.play("clunk", null, { gain: 0.7, delay: bent ? BEND_GRIP_S : 0 });
@@ -825,7 +825,7 @@ export class CrimeGlue implements StrikeHooks {
     const g = c.ground.find((q) => q.id === c.put);
     if (!g) return;
     const at = { x: g.x, y: this.o.world.heightAt(g.x, g.z), z: g.z };
-    const reached = g.w === STANDS ? cueReach("give", g.w, at) : cueBend("putdown", g.w, at, "weapon");
+    const reached = g.w === STANDS ? cueReach("give", at) : cueBend("putdown", at, "weapon");
     if (!reached) return;
     if (g.w === STANDS) this.standsAt(g.w, at.x, at.y, at.z, g.yaw);
     this.layDown();

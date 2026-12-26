@@ -6,7 +6,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { cueBend, cueHand } from "../hands/cue";
 import { type HandFrame, handPose } from "../hands/pose";
 import { VESSEL } from "../hands/proto";
-import { type Act, newAct } from "../hands/timing";
+import { type Act, type HandItem, newAct } from "../hands/timing";
 import { idlePose } from "../npc/anim";
 import type { Look, Pose } from "../npc/rig";
 import { unseen } from "../npc/sight";
@@ -18,7 +18,7 @@ import { wantedStars } from "../sim/wanted";
 import { subtitles } from "../ui/subtitles";
 import { LyingPhone } from "./model";
 import { OWNERS } from "./owners";
-import { type At, drawnGround, inVillage, lyingPlace, venueAt, waitingPlace } from "./places";
+import { type At, inVillage, lyingPlace, venueAt, waitingPlace } from "./places";
 import { BACK_HEAT, decide, find, giveBack, LOCKED_HEAT, ownerOf, pass, phoneOf, rest, SOLD_HEAT, sell } from "./rules";
 import type { Held, Plan } from "./types";
 import "./sounds";
@@ -31,7 +31,7 @@ declare module "../features/context" {
 
 const ID = "foundphone";
 /** Flat and dark in the hand: the shape people hand over that looks most like a phone. */
-const IN_HAND = "card";
+const IN_HAND: HandItem = "card";
 const HOURS = [8, 23] as const;
 const LOOK_S = 1;
 const TRY_AGAIN_S = 10;
@@ -114,7 +114,7 @@ class FoundPhone {
       if (!h) return [];
       return [
         {
-          icon: "📱",
+          icon: "phone",
           label: `${ownerOf(h).name}'s phone`,
           sub: "return, sell or keep",
           what: ID,
@@ -169,7 +169,7 @@ class FoundPhone {
     this.ringT = 0;
     this.ringsLeft = RINGS;
     const { group } = this.phone;
-    group.position.set(at.x, drawnGround(world, at), at.z);
+    group.position.set(at.x, world.heightAt(at.x, at.z) + (world.snowBankAt?.(at.x, at.z) ?? 0), at.z);
     group.rotation.y = Math.atan2(p.x - at.x, p.z - at.z);
     group.visible = true;
     return true;
@@ -188,7 +188,7 @@ class FoundPhone {
   private answer(s: SimState): boolean {
     if (!this.inReach(s) || !this.place || !this.waits) return false;
     const { x, z } = this.place;
-    cueBend("pickup", IN_HAND, { x, y: this.phone.group.position.y, z }, "pocket");
+    cueBend("pickup", { x, y: this.phone.group.position.y, z }, "pocket");
     find(s, this.waits, Math.random());
     this.clear();
     this.answerIn = ANSWER_S;

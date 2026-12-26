@@ -229,7 +229,7 @@ export class CarryView {
     }
     const had = new Set(this.items.keys());
     const lifted = this.silentGround ? null : this.liftedNow(s);
-    const lift = lifted ? cueBend("pickup", lifted.item, lifted.o.position, "glass") : null;
+    const lift = lifted ? cueBend("pickup", lifted.o.position, "glass") : null;
     if (!this.silentGround) {
       const now = new Set(list.map((g) => g.id));
       for (const g of list) if (!had.has(g.id) && g.kind === "skis") audio.play("clatter", null, { gain: 0.6 });
@@ -263,7 +263,7 @@ export class CarryView {
           o.visible = false;
         }
       if (!settled && !had.has(g.id) && s.carry?.put === g.id) {
-        const reached = cueBend("putdown", g.item ?? "beer", g, "glass");
+        const reached = cueBend("putdown", g, "glass");
         if (reached) {
           o.visible = false;
           this.late.push({ o, reached, puts: g.id });

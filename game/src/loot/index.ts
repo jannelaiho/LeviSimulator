@@ -8,6 +8,7 @@ import type { CrimeGlue } from "../player/crime";
 import type { CameraRig } from "../player/cameraRig";
 import type { Avatar } from "../player/avatar";
 import type { Wheels, EquipSlot } from "../player/wheels";
+import type { WheelIcon } from "../player/wheelParts";
 import type { SwingKind } from "../sim/brawl";
 import { WEAPONS, isGun, isWeaponId, weaponAt, weaponIndex, type WeaponId } from "../combat/weapons";
 import { weaponModel, restAt } from "../player/weaponView";
@@ -68,6 +69,19 @@ interface Drop {
   t: number;
 }
 type Target = { k: "spot"; sp: LootSpot; st: Stocked } | { k: "drop"; d: Drop };
+
+const POCKET_ICON: Record<PocketId, WheelIcon> = {
+  thermos: "drink",
+  sausage: "food",
+  pulla: "food",
+  headlamp: "lamp",
+  binoculars: "binoc",
+  firecrackers: "spark",
+  wallet: "wallet",
+  skipass: "card",
+  warmers: "flame",
+  sled: "sled",
+};
 
 const SCATTER = ["AAH!", "Mitä?!", "Gunshots?!", "Not again!", "PERKELE!", "Was that a bear?!"];
 const V = new THREE.Vector3();
@@ -225,7 +239,7 @@ export class LootGlue {
 
   private lift(id: string, item: string, at: { x: number; y: number; z: number }): void {
     const sh = this.shown.get(id);
-    const reached = sh ? cueBend("pickup", item, at, isWeaponId(item) && !isGun(item) ? "weapon" : "pocket") : null;
+    const reached = sh ? cueBend("pickup", at, isWeaponId(item) && !isGun(item) ? "weapon" : "pocket") : null;
     if (!sh || !reached) return;
     this.shown.delete(id);
     sh.spark.visible = false;
@@ -489,10 +503,16 @@ export class LootGlue {
       const left = def.uses > 1 ? ` · ${it.n} left` : "";
       const group = it.id === "thermos" || it.id === "sausage" || it.id === "pulla" ? "food" : it.id === "sled" ? "skis" : undefined;
       if (it.id === "headlamp")
-        out.push({ icon: def.icon, label: L?.lamp ? "Headlamp off" : "Headlamp on", held: !!L?.lamp, sub: "pocket", run: () => this.cmd({ a: "lamp" }) });
+        out.push({
+          icon: POCKET_ICON[it.id],
+          label: L?.lamp ? "Headlamp off" : "Headlamp on",
+          held: !!L?.lamp,
+          sub: "pocket",
+          run: () => this.cmd({ a: "lamp" }),
+        });
       else if (it.id === "binoculars")
         out.push({
-          icon: def.icon,
+          icon: POCKET_ICON[it.id],
           label: this.binoc ? "Lower the binoculars" : "Binoculars",
           held: this.binoc,
           sub: "zoom · walk to stop",
@@ -501,7 +521,7 @@ export class LootGlue {
         });
       else if (it.id === "firecrackers")
         out.push({
-          icon: def.icon,
+          icon: POCKET_ICON[it.id],
           label: "Light a firecracker",
           sub: `toss it ahead${left}`,
           disabled: busy || !!s.interior || this.bangCd > 0,
@@ -509,7 +529,7 @@ export class LootGlue {
         });
       else if (it.id === "sled")
         out.push({
-          icon: def.icon,
+          icon: POCKET_ICON[it.id],
           label: "Plastic sled",
           sub: "slide on it",
           group,
@@ -518,12 +538,12 @@ export class LootGlue {
         });
       else if (it.id === "wallet")
         out.push({
-          icon: def.icon,
+          icon: POCKET_ICON[it.id],
           label: "Lost wallet: keep the cash",
           sub: `or find ${WALLET_OWNERS[it.owner ?? 0].name} the ${WALLET_OWNERS[it.owner ?? 0].label}`,
           run: () => this.cmd({ a: "use", i }),
         });
-      else out.push({ icon: def.icon, label: def.name, sub: `${def.verb}${left}`, group, disabled: busy, run: () => this.cmd({ a: "use", i }) });
+      else out.push({ icon: POCKET_ICON[it.id], label: def.name, sub: `${def.verb}${left}`, group, disabled: busy, run: () => this.cmd({ a: "use", i }) });
       out[out.length - 1].what = `pocket:${i}`;
     }
     return out;

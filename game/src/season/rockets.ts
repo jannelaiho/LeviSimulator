@@ -29,7 +29,7 @@ export function rocketWheelSlots(s: SimState, light: () => void, canAnimate: boo
   if (n === 0) return [];
   return [
     {
-      icon: "🎆",
+      icon: "spark",
       id: "season:rocket-light",
       label: "Light a rocket",
       sub: `${n} left`,

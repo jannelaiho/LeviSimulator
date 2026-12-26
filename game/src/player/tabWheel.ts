@@ -22,11 +22,9 @@ import {
   type WheelTab,
 } from "../ui/tabWheelLayout";
 import { keysHint, stepSlot } from "../ui/wheelKeys";
-import { slotIcon } from "../ui/touch";
-import { ICON } from "../ui/touchIcons";
 import { touchText } from "../ui/touchTexts";
 import { EMOTES } from "./emotes";
-import { DROP_KEY, emoteIcon, placeWheel, pocketIcon, ringLabel, wheelCss, wheelGeometry, type TabWheelHost, type WheelEntry } from "./wheelParts";
+import { DROP_KEY, placeWheel, ringLabel, wheelCss, wheelGeometry, type TabWheelHost, type WheelEntry, WHEEL_ICON } from "./wheelParts";
 
 const HUB = 0.6;
 const DESKTOP_MAX = 440;
@@ -399,10 +397,9 @@ export class TabWheel {
         ...g,
         ...m,
         held: i < fixed ? held[i] : !!g.held,
-        icon: i < fixed ? ICON[slotIcon(g.label)] : pocketIcon(g.label),
       });
     }
-    if (gunSlot) for (const g of guns) out.push({ ...g, fam: "weapon", key: g.id ?? g.label, rank: 0, icon: ICON.gun, held: !!wp && g.id === `gun:${wp.id}` });
+    if (gunSlot) for (const g of guns) out.push({ ...g, fam: "weapon", key: g.id ?? g.label, rank: 0, held: !!wp && g.id === `gun:${wp.id}` });
     this.members = out;
     this.stacks = stackGear(out, this.view);
   }
@@ -416,7 +413,6 @@ export class TabWheel {
     this.emotes = h.emotes(s);
     for (let i = 0; i < this.emotes.length; i++) {
       const e = this.emotes[i];
-      e.icon = emoteIcon(e.label);
       e.held = (i < EMOTES.length && EMOTES[i].id === playing) || !!e.held;
       if (!can) {
         e.disabled = true;
@@ -440,7 +436,7 @@ export class TabWheel {
       if (!e) return { icon: "", label: st ? FAMILY_NAME[st.fam] : "", disabled: true };
       const n = st?.members.length ?? 0;
       return {
-        icon: e.icon,
+        icon: WHEEL_ICON[e.icon],
         label: ringLabel(e.label),
         full: e.label,
         sub: touch && e.sub ? touchText(e.sub) : e.sub,

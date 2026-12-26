@@ -5,6 +5,7 @@ import { Lifts, stationBuildingIds } from "./lifts";
 import type { GlowMap, LightSource } from "./lights";
 import { findMegaJumps } from "./megaJumps";
 import { setOpenYardForest } from "./openYards/dress";
+import { pavingDeck } from "./paving";
 import { PisteExtras } from "./pistes";
 import { Props } from "./props";
 import { WorldQueries } from "./queries";
@@ -80,6 +81,7 @@ export function buildDetails(
   for (const d of town.settleDoors()) keepClear.door(d);
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT);
+  pavingDeck(roads.deck, features.roads);
   return { props, yards, roads };
 }
 

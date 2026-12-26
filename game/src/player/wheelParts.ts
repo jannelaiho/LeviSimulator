@@ -1,9 +1,8 @@
 import type { SimState } from "../sim";
 import type { RadialWheel, WheelGeometry, WheelSlot } from "../ui/radialWheel";
 import { ICON, svg } from "../ui/touchIcons";
-import { EMOTES } from "./emotes";
 
-export type WheelEntry = WheelSlot & { run?: () => void; id?: string; what?: string; showWhenDisabled?: boolean };
+export type WheelEntry = Omit<WheelSlot, "icon"> & { icon: WheelIcon; run?: () => void; id?: string; what?: string; showWhenDisabled?: boolean };
 
 export const DROP_KEY = "KeyG";
 
@@ -33,7 +32,7 @@ const X_BTN = 60;
 const SLOT_MIN = 54;
 const SLOT_MAX = 84;
 
-export const EXTRA_ICON = {
+const EXTRA_ICON = {
   wave: svg(
     '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8.5c0 3.8-2.4 6.5-5.8 6.5-2.4 0-3.8-1.2-5-3.2L4.3 14a1.5 1.5 0 0 1 2.6-1.5zM19.5 2.5c1.2.8 2 2 2.2 3.5"/>',
   ),
@@ -58,42 +57,8 @@ export const EXTRA_ICON = {
     '<path d="M12 21c-4 0-6-2.6-6-6 0-4 4-6 4-11 3 2 8 6 8 11 0 3.4-2 6-6 6zM12 21c-1.6 0-2.5-1.2-2.5-2.6 0-1.8 2.5-3.4 2.5-3.4s2.5 1.6 2.5 3.4c0 1.4-.9 2.6-2.5 2.6z"/>',
   ),
 };
-const EMOTE_ICON = [
-  EXTRA_ICON.wave,
-  EXTRA_ICON.point,
-  EXTRA_ICON.dance,
-  EXTRA_ICON.cheer,
-  EXTRA_ICON.palm,
-  EXTRA_ICON.shrug,
-  EXTRA_ICON.toast,
-  EXTRA_ICON.worm,
-  EXTRA_ICON.scales,
-];
-const EMOTE_NAMES = new Map(EMOTES.map((d, i) => [d.name, i]));
-
-export function pocketIcon(label: string): string {
-  const l = label.toLowerCase();
-  if (/thermos|sausage|pulla/.test(l)) return ICON.drink;
-  if (/firecracker|rocket/.test(l)) return EXTRA_ICON.spark;
-  if (/headlamp/.test(l)) return EXTRA_ICON.lamp;
-  if (/binocular/.test(l)) return EXTRA_ICON.binoc;
-  if (/sled/.test(l)) return ICON.sled;
-  if (/wallet/.test(l)) return EXTRA_ICON.wallet;
-  if (/pass/.test(l)) return EXTRA_ICON.card;
-  if (/phone/.test(l)) return ICON.phone;
-  if (/warmer/.test(l)) return EXTRA_ICON.flame;
-  if (/skis/.test(l)) return ICON.down;
-  if (/talk|mute/.test(l)) return ICON.mic;
-  return ICON.tap;
-}
-
-export function emoteIcon(label: string): string {
-  const i = EMOTE_NAMES.get(label);
-  if (i !== undefined) return EMOTE_ICON[i] ?? ICON.smile;
-  if (/pee|zip/i.test(label)) return EXTRA_ICON.drop;
-  if (/conga/i.test(label)) return EXTRA_ICON.conga;
-  return ICON.smile;
-}
+export const WHEEL_ICON = { ...ICON, ...EXTRA_ICON };
+export type WheelIcon = keyof typeof WHEEL_ICON;
 
 export function ringLabel(label: string): string {
   return label

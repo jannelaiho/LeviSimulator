@@ -7,6 +7,7 @@ import { inflateSync } from "node:zlib";
 installBrowserStubs({ noisyPixels: true });
 
 const M = await bundleWorld(`
+export { PAVING_CELL_M, pavingCells, squareOutline } from "./src/world/paving.ts";
 export { PisteExtras, onRunLine } from "./src/world/pistes.ts";
 export { poleFlags } from "./src/render/flagSim.ts";
 export { Matrix4 } from "three";
@@ -307,7 +308,12 @@ const lanternsAt = (q) => q.obstacles.filter((o) => o.circle && o.hw === 0.12);
   ok(drawn.triangles > 10000 && housesInRoad.length === 0, `no house stands more than 0.3 m in a road${say(housesInRoad.map((b) => b.points[0]))}`);
   const porchesInRoad = porches.filter((d) => inDrawnRoad(porchPoints(d)));
   const onRoadDeck = 0.065;
-  const raised = porches.filter(({ x, z, nx, nz, porch }) => roads.deck.at(x + nx * (porch.out - 0.8), z + nz * (porch.out - 0.8)) > onRoadDeck);
+  const slabs = M.pavingCells(M.squareOutline(f.roads));
+  const paved = (x, z) => slabs.some(([sx, sz]) => x > sx - 0.3 && x < sx + M.PAVING_CELL_M + 0.3 && z > sz - 0.3 && z < sz + M.PAVING_CELL_M + 0.3);
+  const raised = porches.filter(({ x, z, nx, nz, porch }) => {
+    const [px, pz] = [x + nx * (porch.out - 0.8), z + nz * (porch.out - 0.8)];
+    return roads.deck.at(px, pz) > onRoadDeck && !paved(px, pz);
+  });
   ok(raised.length <= 1, `the ground under a porch is not raised to a road, but for one at a road's round end${say(raised.map((d) => [d.x, d.z]))}`);
   ok(porchesInRoad.length === 0, `no porch stands more than 0.3 m in a road${say(porchesInRoad.map((d) => [d.x, d.z]))}`);
   const facing = town.doors.filter((d) => !d.venue && [0.1, 0.6].every((o) => q.nearBuilding(d.x + d.nx * o, d.z + d.nz * o, 0)));

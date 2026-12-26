@@ -20,10 +20,12 @@ import {
   vesselOf,
   type Act,
   type GateIn,
+  type HandItem,
 } from "./timing";
 import { bends, VESSEL, handsToWire, type Vessel } from "./proto";
 import { startNpcHand } from "./npcActs";
 import type { HandCue, Reached } from "./cue";
+import type { HandHintKind } from "../sim/carryTypes";
 
 export interface RightHand {
   cup: boolean;
@@ -165,8 +167,8 @@ export class LocalHands {
       const e = h.ring[i % HAND_RING];
       if (!e) continue;
       const c = e.indexOf(":");
-      const kind = e.slice(0, c) as HandCue["kind"];
-      const item = e.slice(c + 1);
+      const kind = e.slice(0, c) as HandHintKind;
+      const item = e.slice(c + 1) as HandItem;
       if (kind === "give" || kind === "take") {
         const target = s.interior ? null : this.partner(s);
         this.start(
@@ -183,14 +185,14 @@ export class LocalHands {
 
   private start(
     kind: HandCue["kind"],
-    item: string,
+    item: HandItem | undefined,
     face: number,
     pocket: boolean | undefined,
     npc: Body | null,
     carried: boolean,
     stands = false,
   ): Act | null {
-    const style = stands ? VESSEL.none : vesselOf(item);
+    const style = item ? vesselOf(item) : VESSEL.none;
     const vessel = carried ? CUP : bends(kind) ? VESSEL.none : style;
     const pk = pocket ?? (kind === "take" && !carried && !stands && (style >= VESSEL.cig || item === "carrot"));
     const a = newAct(kind, vessel, face, pk, "", style);

@@ -102,10 +102,10 @@ const GOLDEN = {
   "bus stop": [-1536.9, -1678, 201.62908321737157, 0.054],
   "fell road": [300.9, -4.5, 486.9892796947338, 0.108],
   "road over a piste": [-677.5, -657.1, 362.5059640710734, 0.093],
-  "hotel square": [-1412.8, -1827.5, 206.98546285603004, 0],
+  "hotel square": [-1412.8, -1827.5, 207.07546285603004, 0.09],
 };
 
-const { roads, heightAt } = buildWorld(M);
+const { roads, heightAt, props } = buildWorld(M);
 
 const st = roads.streets;
 ok(!!M.streetUniforms.uStreetWear.value && M.streetUniforms.uStreetBox.value.w === 1, "the wear map is built and the layer is on");
@@ -119,6 +119,18 @@ for (const [k, [x, z, h, deck]] of Object.entries(GOLDEN)) {
     d = roads.deck.at(x, z);
   ok(Math.abs(got - h) < 1e-6 && Math.abs(d - deck) < 1e-6, `${k}: ground ${got.toFixed(3)} m, deck ${d.toFixed(3)} m (${h.toFixed(3)}, ${deck.toFixed(3)})`);
 }
+
+let paving = null;
+props.group.traverse((o) => {
+  if (o.name === "tori-paving") paving = o.geometry.getAttribute("position");
+});
+const corners = paving?.count ?? 0;
+let off = 0;
+for (let i = 0; i < corners; i += 6) {
+  const deck = roads.deck.at((paving.getX(i) + paving.getX(i + 1)) / 2, (paving.getZ(i) + paving.getZ(i + 1)) / 2);
+  if (Math.abs(deck - 0.09) > 1e-6) off++;
+}
+ok(corners > 2000 && off === 0, `what stands on the square stands on its paving (${corners / 6} slabs, ${off} at another height)`);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

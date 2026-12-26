@@ -24,7 +24,7 @@ export interface PeeOptions {
   avatar?: Avatar;
   interiors?: InteriorSystem;
   push?: (c: Command) => void;
-  wheels?: { emoteExtras: { slot: (s: SimState) => import("../ui/radialWheel").WheelSlot; run: () => void }[] };
+  wheels?: { emoteExtras: { slot: (s: SimState) => import("./wheels").EquipSlot; run: () => void }[] };
   toast?: (text: string) => void;
 }
 
@@ -252,8 +252,8 @@ export class PeeGlue {
     o.wheels?.emoteExtras.push({
       slot: (s) =>
         s.player.pee && !s.interior
-          ? { icon: "💦", label: "Zip up", held: true }
-          : { icon: "💦", label: "Pee", sub: why(s) ?? (bladderOf(s) >= PEE_URGENT ? "urgently" : "write your name") },
+          ? { icon: "drop", label: "Zip up", held: true }
+          : { icon: "drop", label: "Pee", sub: why(s) ?? (bladderOf(s) >= PEE_URGENT ? "urgently" : "write your name") },
       run: () => {
         const s = o.getState();
         if (s.player.pee && !s.interior) {

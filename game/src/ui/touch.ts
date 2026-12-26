@@ -13,7 +13,7 @@ import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
 import { setHTML, setText } from "./setHtml";
 import { besideContest, type LeftPills, placePills } from "./leftPills";
-import { ICON, type IconName, handsIcon, iconFor, setPicture } from "./touchIcons";
+import { ICON, handsIcon, iconFor, setPicture } from "./touchIcons";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { type ActionKind, needsConfirm } from "../player/actionKind";
@@ -1324,22 +1324,6 @@ function shortQ(label: string, kind?: ActionKind | null): string {
   if (!label) return "";
   if (kind === "put") return "Put down";
   return label.length <= 9 ? label : label.split(" ")[0];
-}
-
-export function slotIcon(label: string): IconName {
-  const l = label.toLowerCase();
-  if (/snowball/.test(l)) return "ball";
-  if (/phone/.test(l)) return "phone";
-  if (/butt|get up/.test(l)) return "sled";
-  if (/snowboard/.test(l)) return "board";
-  if (/skis in the snow|pick up skis/.test(l)) return "down";
-  if (/skis?/.test(l)) return "ski";
-  if (/hands free/.test(l)) return "hand";
-  if (/smoke|light up|drag/.test(l)) return "smoke";
-  if (/drink|sip|glass/.test(l)) return "drink";
-  if (/rifle|shotgun|pistol|flare|gun/.test(l)) return "gun";
-  if (/weapon|throw|put the/.test(l)) return "weapon";
-  return "smile";
 }
 
 function keycapOf(t: HTMLElement): { el: HTMLElement; code: string } | null {

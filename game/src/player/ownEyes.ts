@@ -66,6 +66,7 @@ export class OwnEyes {
 
   step(fits: boolean): void {
     this.fits = fits;
+    this.rig.free = fits;
     const on = this.chosen && fits;
     if (on && !this.on) this.fresh = true;
     this.on = on;

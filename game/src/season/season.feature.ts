@@ -1,8 +1,7 @@
 import { defineFeature } from "../features/context";
 import { calmMotion } from "../comfort/motion";
-import { eyesFit } from "../player/ownEyes";
 import { newYearShells } from "./newYearNow";
-import { SkyTilt } from "./skyTilt";
+import { SkyTilt, watches } from "./skyTilt";
 import { mountSeasonWx, type SeasonWx } from "./mount";
 
 declare module "../features/context" {
@@ -10,8 +9,6 @@ declare module "../features/context" {
     season: SeasonWx;
   }
 }
-
-const STANDING_MPS = 0.3;
 
 export default defineFeature("season", {
   after: ["events", "interiors", "skiHire", "wheels", "hands", "net"],
@@ -42,8 +39,7 @@ export default defineFeature("season", {
       const { state, dt } = f;
       const p = state.player;
       if (state.interior) tilt.drop(rig);
-      else if (!f.paused && f.playing)
-        tilt.update(rig, p.x, p.z, newYearShells(), p.speed < STANDING_MPS && p.mode !== "lift" && !rig.selfie && eyesFit(state, rig, false), calmMotion(), dt);
+      else if (!f.paused && f.playing) tilt.update(rig, p.x, p.z, newYearShells(), watches(rig, p), calmMotion(), dt);
     });
     return season;
   },

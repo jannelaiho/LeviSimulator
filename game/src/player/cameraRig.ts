@@ -150,6 +150,8 @@ export class CameraRig {
   indoors = false;
   /** The picture is taken from the player's own eyes, and only `yaw`, `pitch` and `tipsy` are used of this camera. */
   ownEyes = false;
+  /** Nothing has taken the camera or the player: no ride, fall, fight, aim or room. `OwnEyes` says so every frame. */
+  free = false;
   tipsy = 0;
   private lastX = NaN;
   private lastZ = 0;

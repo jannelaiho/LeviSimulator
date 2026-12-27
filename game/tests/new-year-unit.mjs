@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/season/newYear.ts"; export { SkyTilt, SHOW_PITCH } from "./src/season/skyTilt.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts"; export { newYearNear } from "./src/season/calendar.ts"; export { onScreen } from "./src/season/signPlate.ts"; export { PerspectiveCamera, Object3D } from "three";`,
+    contents: `export * from "./src/season/newYear.ts"; export { CameraRig } from "./src/player/cameraRig.ts"; export { SkyTilt, SHOW_PITCH, watches } from "./src/season/skyTilt.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts"; export { newYearNear } from "./src/season/calendar.ts"; export { onScreen } from "./src/season/signPlate.ts"; export { PerspectiveCamera, Object3D, Vector3 } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -55,7 +55,16 @@ ok(signX > square[0] + 50 && Math.abs(signZ - square[1]) < 1, "the sign hangs be
     return { run, tilt };
   };
   const view = (rig) => rig.pitch - rig.lookUp;
-  const fresh = (yaw = YAW_TO_SHOW, pitch = 0.3) => ({ yaw, pitch, lookUp: 0 });
+  const fresh = (yaw = YAW_TO_SHOW, pitch = 0.3) => ({
+    yaw,
+    pitch,
+    lookUp: 0,
+    free: true,
+    snaps: 0,
+    snap() {
+      this.snaps++;
+    },
+  });
   const near = (a, b) => Math.abs(a - b) < 0.01;
 
   let rig = fresh();
@@ -103,6 +112,41 @@ ok(signX > square[0] + 50 && Math.abs(signZ - square[1]) < 1, "the sign hangs be
   ok(rig.lookUp === 0, "with calm motion the view waits too");
   s.run(0.2);
   ok(near(view(rig), M.SHOW_PITCH), "and then changes at once instead of moving");
+  ok(rig.snaps === 1, "the camera is told to cut");
+  rig = fresh();
+  s = stand(rig);
+  s.run(10);
+  rig.yaw += Math.PI;
+  s.run(3);
+  ok(rig.lookUp < 0.01 && rig.pitch === 0.3, "somebody who turns round gets the usual view back");
+  rig.yaw -= Math.PI;
+  s.run(8);
+  ok(near(view(rig), M.SHOW_PITCH), "and the show again when they turn back");
+  s.run(3, { x: -100 });
+  ok(rig.lookUp < 0.01, "somebody carried off the square gets the usual view back");
+  const walker = { speed: 0, mode: "walk" };
+  ok(M.watches({ free: true }, walker) && !M.watches({ free: false }, walker), "a passenger, a fighter or anybody whose camera is taken does not watch");
+  ok(!M.watches({ free: true }, { speed: 2, mode: "walk" }) && !M.watches({ free: true }, { speed: 0, mode: "lift" }), "nor does a walker or a lift rider");
+
+  const camera = new M.PerspectiveCamera(65, 16 / 9, 0.3, 100);
+  const real = new M.CameraRig(camera);
+  real.yaw = YAW_TO_SHOW;
+  real.free = true;
+  const player = { x: 0, y: 0, z: 0, yaw: YAW_TO_SHOW, speed: 0, mode: "walk", grounded: true, airTime: 0 };
+  const still = { dx: 0, dy: 0, wheel: 0 };
+  const dir = new M.Vector3();
+  const up = () => Math.asin(camera.getWorldDirection(dir).y);
+  const calm = new M.SkyTilt([0, 0], [400, 0]);
+  const frame = () => {
+    calm.update(real, 0, 0, true, true, true, 1 / 60);
+    real.update(0, 0, 0, player, still, 1 / 60, 0, 0, () => 0);
+  };
+  for (let i = 0; i < 60; i++) frame();
+  const usual = up();
+  for (let i = 0; i < 31; i++) frame();
+  const cut = up();
+  for (let i = 0; i < 120; i++) frame();
+  ok(real.lookUp > 0.3 && cut - usual > 0.3 && Math.abs(up() - cut) < 0.01, "with calm motion the camera itself is at the new view in one frame");
   s.tilt.drop(rig);
   ok(rig.lookUp === 0, "indoors nothing is left of it");
 }

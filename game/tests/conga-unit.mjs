@@ -92,18 +92,19 @@ for (const yaw of [0, 1, -2.5]) {
   assert.ok(tried > 300 && short / tried < 0.02, `a leader finds room for two behind them almost anywhere in a bar (${short} of ${tried} not)`);
 }
 
-{
+for (const walked of [0, 0.5, 0.95, 1.1, 1.5, 2, 3, 60]) {
   let known = null;
   const world = { ground: () => known };
   const trail = M.newTrail();
-  const stand = () => M.trailFollow(trail, 0, 0, 0, "v3", 0, world);
-  stand();
-  assert.ok(!line(trail)[0].fits, "a room this player has not loaded has no line yet");
+  for (let m = 0; m < walked + 0.001; m += 0.05) M.trailFollow(trail, 0, 0, -m, "v3", 0, world);
+  if (walked < 1) assert.ok(!line(trail)[0].fits, "a room this player has not loaded has no line yet");
   known = open;
-  stand();
+  const z = trail.hz;
+  M.trailFollow(trail, 0, 0, z, "v3", 0, world);
+  const people = line(trail);
   assert.ok(
-    gaps({ x: 0, z: 0 }, line(trail)).every((g) => g > 0.7),
-    "a friend who walks into it finds one, though the leader has not moved",
+    people.every((p) => p.fits) && gaps({ x: 0, z }, people).every((g) => g > 0.7 && g < 0.96),
+    `a friend who walks into it finds a whole line, also when the leader walked ${walked} m before`,
   );
 }
 

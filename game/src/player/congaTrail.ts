@@ -101,28 +101,39 @@ export function trailReset(t: Trail, x: number, y: number, z: number, room: stri
   t.room = room;
   t.yaw = yaw;
   t.from = { x, z };
-  t.bare = !ground;
-  const n = ground ? layBehind(x, z, yaw, LAID_MAX, ground.collide, laid) : 0;
-  t.c = 1 + n;
+  t.bare = true;
+  t.c = 1;
+  if (ground) layOn(t, ground);
+}
+
+/** Lays the path on from the far end of what the leader has walked. */
+function layOn(t: Trail, ground: Ground): void {
+  t.bare = false;
+  const end = t.n - t.c + 1 + TRAIL_N;
+  const e = (end % TRAIL_N) * 3;
+  const n = layBehind(t.a[e], t.a[e + 2], t.yaw, Math.min(LAID_MAX, TRAIL_N - t.c), ground.collide, laid);
   for (let k = 0; k < n; k++) {
-    const i = (TRAIL_N - 1 - k) * 3;
+    const i = ((end - 1 - k) % TRAIL_N) * 3;
     t.a[i] = laid[k * 2];
-    t.a[i + 1] = ground!.heightAt(laid[k * 2], laid[k * 2 + 1]);
+    t.a[i + 1] = ground.heightAt(laid[k * 2], laid[k * 2 + 1]);
     t.a[i + 2] = laid[k * 2 + 1];
   }
+  t.c += n;
 }
 
 /** Follows the leader. Until they have walked off, a small step (a friend brushing past) moves the whole line along, or it would be left with a kink. */
 export function trailFollow(t: Trail, x: number, y: number, z: number, room: string, yaw: number, world: { ground(room: string): Ground | null }): void {
   if (t.c === 0 || room !== t.room || Math.abs(x - t.hx) + Math.abs(z - t.hz) > 6) return trailReset(t, x, y, z, room, yaw, world.ground(room));
+  if (t.bare) {
+    const ground = world.ground(room);
+    if (ground) layOn(t, ground);
+  }
   const { from } = t;
   if (from) {
     if (Math.hypot(x - from.x, z - from.z) > WALKED_OFF_M) t.from = null;
+    else if (Math.hypot(x - t.a[t.n * 3], z - t.a[t.n * 3 + 2]) < NUDGE_M) return;
     else {
-      const nudged = Math.hypot(x - t.a[t.n * 3], z - t.a[t.n * 3 + 2]) >= NUDGE_M;
-      const ground = nudged || t.bare ? world.ground(room) : null;
-      if (!nudged && !ground) return;
-      trailReset(t, x, y, z, room, t.yaw, ground);
+      trailReset(t, x, y, z, room, t.yaw, world.ground(room));
       t.from = from;
       return;
     }

@@ -390,7 +390,7 @@ const DAY3 = 2 * 1440;
   ok(friend("walk", joinToWire(JK.derby)) === 0 && friend("walk", joinToWire(JK.derby), "bar") === -1, "a friend's sleigh is drawn outdoors only");
   ok(derbyFromWire(0x1f2a36) >= 0 && friend("drive", 0x1f2a36) === -1, "the paint of a friend's car is not a sleigh");
   const happenings = { sled: { stop: 1.2 } };
-  const join = new g.EventJoin({ getState: () => ({ happenings }) }, {});
+  const join = new g.EventJoin({ getState: () => ({ happenings }), wheels: { equipExtras: [] } }, {});
   const said = join.local();
   ok(derbyFromWire(joinToWire(said.kind, said.lift * 100)) === 1, "who drives a sleigh in the derby says so, and that the reindeer eats");
   happenings.sled = null;

@@ -11,6 +11,12 @@ function heardWithin(players: HeardPlayers, id: number, x: number, z: number, ro
   return !!p && (within(p.cur, x, z, room, m) || within(p.samples?.at(-1), x, z, room, m));
 }
 
+const numbersWithin = (c: Spot | null | undefined, x: number, z: number, m: number): boolean => !!c && Math.hypot(c.x - x, c.z - z) <= m;
+
+/** Whether a player's numbers, as drawn or as last heard, are within m of (x, z), whatever room they are in: the server goes by these alone when it passes villagers on, and indoors they count from the room's own corner. */
+export const numbersNear = (p: HeardPlayer, x: number, z: number, m: number): boolean =>
+  numbersWithin(p.cur, x, z, m) || numbersWithin(p.samples?.at(-1), x, z, m);
+
 /** Whether a player who sent a message is about there, in the same room or both outdoors. A player whose place is not known yet is not. */
 export const senderBeside = (players: HeardPlayers, id: number, here: Spot, m: number): boolean =>
   heardWithin(players, id, here.x, here.z, here.interior ?? "", m);

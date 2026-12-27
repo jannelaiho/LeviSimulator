@@ -8,7 +8,7 @@ declare module "../features/context" {
 }
 
 export default defineFeature("join", {
-  after: ["net", "events", "phone", "season", "maps", "minigames", "conga", "snowball", "ride", "tours", "sledHill"],
+  after: ["net", "events", "phone", "season", "maps", "minigames", "conga", "snowball", "ride", "tours", "sledHill", "wheels"],
   mount(ctx) {
     const events = ctx.get("events");
     const phone = ctx.get("phone");
@@ -26,6 +26,7 @@ export default defineFeature("join", {
       tour: events.tour,
       lastShot: () => phone.camera.lastShot,
       seasonStars: () => season.stats.stars,
+      wheels: ctx.get("wheels"),
     });
     const minigames = ctx.get("minigames");
     const conga = ctx.get("conga");

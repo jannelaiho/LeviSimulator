@@ -66,8 +66,7 @@ A step file:
 
 ```js
 export default async ({ A, B, players, browser, lib }) => {
-  await B.reload();
-  await lib.resumeGame(B, { online: true });
+  await lib.reloadPlayer(B);
   return B.evaluate(() => window.__leviNet.selfId);
 };
 ```
@@ -101,7 +100,7 @@ To see what a French player sees: `await play.keyboardLayout(A, "fr"); await A.k
 
 To open a build older than this tool (an old save, an old client), build the tag in a worktree with its own `--outDir`, serve that with `vite preview` and open it with today's helpers (`suppressDraws`, `enterGame`); this worked back to v0.1.55.
 
-To play through a release, start everybody on the old build and name the new one as a spare, so it is built before the players open: `--versions v1.0.75,v1.0.75 --server v1.0.75,here`. In the middle of the activity call `await server("here")`, which restarts the server on the same data, then set `A.version = "here"` and reload A. Files an old page asks for after that are the new build's; `A.missing` lists those it did not find. `server.log` in the steps folder is the Worker's output. `touch rebuild` does not work here. With `--turn` (here and with `--players`) Chromium players get a pretend microphone that is always allowed. Only the newest build's page errors are worth fixing: an old client cannot be changed any more, so make the new side bear with it.
+To play through a release, start everybody on the old build and name the new one as a spare, so it is built before the players open: `--versions v1.0.75,v1.0.75 --server v1.0.75,here`. In the middle of the activity call `await server("here")`, which restarts the server on the same data, then set `A.version = "here"` and reload A. Files an old page asks for after that are the new build's; `A.missing` lists those it did not find. `server.log` in the steps folder is the Worker's output. `touch rebuild` does not work here. With `--turn` (here and with `--players`) Chromium players get a pretend microphone that is always allowed. Only the newest build's page errors are worth fixing: an old client cannot be changed any more, so make the new side bear with it. It can hold back what an old client mishandles from players whose version has not said it understands it: `KNOWS_SLOT` in `game/src/net/protocol.ts` carries those flags and has room for more.
 
 **A full room.** `node tests/e2e/helpers/crowd.mjs --server http://127.0.0.1:8798 --room NAME --players 39 --mix 6,2,2 --seconds 60` (from `game/`) puts simulated players (walkers, skiers, drivers) in a room of a local Worker and prints the messages and kB per player and minute by kind, sent and received. It refuses a server that is not local. In a step file import the same script: `fillRoom({ server: lib.BASE, room })` joins 39 of them (`count` sets another number; past 40 in all they go to the next room) with the open player (`window.__leviNet.client.room` is the room), `crowd.add({ path, job })` adds one on a line of your own, `crowd.add({ job: "lift", lift: "<id>" })` rides that lift from the bottom (with `wait: true` it stands there until `player.board()`; call that right after the real player's E), `crowd.add({ interior: "v12", x: 1, z: -2 })` stands one in a venue, at metres of that room (as `state.interior.x` and `z`), `player.leave(4000)` then `player.join(room)` is a dropped connection, and `tallyPage(page)` counts what a real player sends and receives. The simulated players only move and chat, so count a shared encounter with real ones. What a full room costs to draw in script time, one build against another: `look.mjs --crowd 39 --against <url>` (the `look` skill), which needs no Worker.
 
@@ -133,7 +132,9 @@ export default async ({ A, lib }) => {
 **Seeded pages** (`seedPage`) stand still until frames are run: run them with `__seed.run(frames)`, or wait for a page promise inside `__seed.during(promise)`; `simWait` and `window.__levi.setup` waits throw on a page that stands still.
 `__seed.run` returns a promise, so always `await` it: without that the script measures a page that has not moved, finds nothing and reads as a pass.
 
-**After a reload** use `resumeGame(page, { online })`, not `enterGame`, which looks for the new-character button.
+**To reload a player** call `lib.reloadPlayer(page)`: it reloads the page, plays on as the same character and, in a steps run, waits until the player is online again (`{ online: false }` on a build served without a server). After a reload of your own (`page.reload()`, a `rebuild`) use `resumeGame(page, { online })`, not `enterGame`, which looks for the new-character button and times out at the character list.
+
+**`lib.until(page, fn, arg, timeout)` never throws when its time runs out:** it gives `null`, so check what it returned. The argument of the function comes before the timeout: `lib.until(A, fn, null, 60000)` waits a minute, and `lib.until(A, fn, 60000)` throws, because it would pass 60000 to the function and wait 15 s.
 
 **Quiet start for flow checks.** On software WebGL (a cloud container) `lib.mjs boot()` builds every world chunk first, which can stall the page past a click's timeout in an ad-hoc script. `startQuiet(page, { query, online })` starts a new trip instead with draws suppressed (only `shot()` frames, frames asked for with `window.__e2eDraw` and the frame a phone photo is read from are drawn), as `look.mjs` does through `suppressDraws(page)`. For two players in vehicles, `helpers/pair.mjs openVehiclePair({ kind })` returns `{ browser, A, B, close }`.
 

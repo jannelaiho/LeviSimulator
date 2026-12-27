@@ -17,6 +17,7 @@ function groupPictures(steps) {
   const pictures = [];
   let next = { do: [] };
   let trailing = "";
+  let camEnded = false;
   for (const [option, value] of steps) {
     // a print is a step among the --do steps, so it keeps its place in their order
     const [k, v] = option === "print" ? ["do", `print:${value}`] : [option, value];
@@ -26,10 +27,12 @@ function groupPictures(steps) {
       next = { ...next, do: [] };
       for (const one of ONE_PICTURE) delete next[one];
       trailing = "";
+      camEnded = false;
       continue;
     }
     trailing = option;
-    if (k === "cam" && v === "off") delete next.cam;
+    if (k === "cam") camEnded = v === "off";
+    if (camEnded && k === "cam") delete next.cam;
     else if (LISTS.has(k)) next[k] = [...(next[k] ?? []), v];
     else next[k] = v;
   }
@@ -37,7 +40,7 @@ function groupPictures(steps) {
     if (trailing) throw new Error(`--${trailing} after the last --shot does nothing: put it before the picture it is for`);
     return pictures;
   }
-  if (trailing === "cam" && pictures[0]?.cam && !next.cam) throw new Error("--cam off after the only --shot does nothing: leave out --cam");
+  if (camEnded && pictures[0]?.cam) throw new Error("--cam off after the only --shot does nothing: leave out --cam");
   const picture = { ...pictures[0], ...next };
   for (const k of LISTS) if (picture[k]) picture[k] = [...(pictures[0]?.[k] ?? []), ...(next[k] ?? [])];
   const given = ONE_PICTURE.find((k) => picture[k]);

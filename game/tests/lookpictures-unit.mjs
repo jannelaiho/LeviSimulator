@@ -302,6 +302,20 @@ test("--cam off ends a held camera, so a still can follow a film with a fixed on
     ["cam", "off"],
   ];
   assert.throws(() => readPictures(trailing), /--cam off after the only --shot/);
+  assert.throws(() => readPictures([...trailing, ["do", "x"]]), /--cam off after the only --shot/);
+  const late = [
+    ["cam", "1,2,3,4,5,6"],
+    ["shot", "a"],
+    ["do", "x"],
+  ];
+  assert.deepEqual(readPictures(late), [{ do: ["x"], cam: "1,2,3,4,5,6", shot: "a" }]);
+  const moved = [...trailing, ["cam", "6,5,4,3,2,1"]];
+  assert.deepEqual(readPictures(moved), [{ do: [], cam: "6,5,4,3,2,1", shot: "a" }]);
+  const after = [
+    ["shot", "a"],
+    ["cam", "1,2,3,4,5,6"],
+  ];
+  assert.deepEqual(readPictures(after), [{ do: [], shot: "a", cam: "1,2,3,4,5,6" }]);
 });
 
 test("a fixed camera is put back after every move of the game's own, until it is removed", () => {

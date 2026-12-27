@@ -58,7 +58,7 @@ const CROWD_SEE = 90;
 /** metres: skiers go fast and spawn far off, so their area is wider; the same kind of keeper and taker as the crowd */
 const SKI_R = 120;
 const SKI_SEE = 160;
-/** at most this many skiers who came off a lift are sent, those nearest a taker, and no more than two messages have room for beside everybody else; one already sent stays until another is so many metres nearer */
+/** at most this many skiers who came off a lift are sent, those nearest a taker; one already sent stays until another is so many metres nearer */
 const LIFT_SKIERS_MAX = 16;
 const LIFT_KEEP_M = 30;
 /** metres: a friend's skier with the seat of one who got off here is that rider, unless further off than this: another lift has a seat with the same number */
@@ -658,7 +658,6 @@ export class NpcShare {
         const d = Math.hypot(b.x - px, b.z - pz);
         if (d < POLICE_R) this.pick(b, o.look, o.kind, d + 2000, true);
       }
-      this.pickFromLifts();
     }
     const max = crowd ? NPC_ENTRIES_MAX : NPC_ENTRIES;
     // takes go first; more than fit wait for the next message
@@ -748,6 +747,7 @@ export class NpcShare {
       if (sk.offLift) this.fromLifts.push({ sk, d });
       else this.pickSkier(sk, (outside ? 3000 : 2500) + d);
     });
+    this.pickFromLifts();
   }
 
   private pickSkier(sk: SharedSkier, d: number): void {
@@ -756,13 +756,12 @@ export class NpcShare {
     else if (o) o.idle = 0;
   }
 
-  /** after everybody else is picked: a busy lift lets off more people than the messages have room for */
+  /** a busy lift lets off more people than the messages have room for, so everybody else goes first */
   private pickFromLifts(): void {
     const all = this.fromLifts;
     const cost = (e: FromLift): number => e.d - ((this.owned.get(e.sk)?.t ?? Infinity) < CROWD_S * 2 ? LIFT_KEEP_M : 0);
-    const room = Math.max(0, Math.min(LIFT_SKIERS_MAX, NPC_ENTRIES_MAX * 2 - this.picks.length - this.crowdWaiting));
-    if (all.length > room) all.sort((a, b) => cost(a) - cost(b));
-    for (let i = 0; i < Math.min(all.length, room); i++) this.pickSkier(all[i].sk, 5000 + all[i].d);
+    if (all.length > LIFT_SKIERS_MAX) all.sort((a, b) => cost(a) - cost(b));
+    for (let i = 0; i < Math.min(all.length, LIFT_SKIERS_MAX); i++) this.pickSkier(all[i].sk, 5000 + cost(all[i]));
     all.length = 0;
   }
 

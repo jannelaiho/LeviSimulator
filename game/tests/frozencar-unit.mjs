@@ -1,4 +1,6 @@
 import { build } from "./helpers/build.mjs";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { bundleWorld } from "./helpers/world.mjs";
 
 const out = await build({
   stdin: {
@@ -61,4 +63,50 @@ ok(
   Array.from({ length: R.CELLS }, (_, i) => R.gaugeText(i)).every((t) => R.stripEmoji(t) === t),
   "the prompt line's emoji filter leaves the gauge whole",
 );
+
+installBrowserStubs();
+const G = await bundleWorld(`
+export { FrozenCar } from "./src/frozencar/frozencar.feature.ts";
+export { newState } from "./src/sim/state.ts";
+export { applyDriveCommand, driveOf } from "./src/sim/vehicle.ts";
+`);
+{
+  const away = new Set();
+  const said = [];
+  const stalled = { id: 7, kind: "car", x: 100, z: 0, yaw: 0, color: "#ffffff" };
+  const encounter = () => {
+    const fc = new G.FrozenCar({
+      cars: () => [stalled],
+      away: (id) => away.has(id),
+      say: (t) => said.push(t),
+      target: () => {},
+      pay: () => {},
+      height: () => 0,
+      free: () => true,
+      move: () => {},
+    });
+    const s = G.newState();
+    G.driveOf(s).seeded = true;
+    Object.assign(s.player, { x: 50, z: 0, mode: "walk" });
+    fc.force(s);
+    fc.update(1, s, false);
+    return { fc, s };
+  };
+  const a = encounter();
+  ok(a.fc.car === stalled, "the tourist keeps asking while the car stands there");
+  away.add(7);
+  a.fc.update(1, a.s, false);
+  ok(!a.fc.car && !said.length, "the encounter ends without a word once a friend has driven the car off");
+  a.fc.dispose();
+  away.clear();
+  const b = encounter();
+  G.applyDriveCommand(
+    b.s,
+    { a: "wakeProp", propId: 7, kind: "car", x: 100, z: 0, yaw: Math.PI, color: "#ffffff" },
+    { heightAt: () => 0, features: { spawns: [], lakes: [] } },
+  );
+  b.fc.update(1, b.s, false);
+  ok(G.driveOf(b.s).taken.includes(7) && b.fc.car === stalled, "a car that my game merely put up as a vehicle is still the tourist's");
+  b.fc.dispose();
+}
 process.exit(bad ? 1 : 0);

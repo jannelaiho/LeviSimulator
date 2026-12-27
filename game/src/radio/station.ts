@@ -228,12 +228,20 @@ export function bedOf(genre: GenreId, seed: number, seconds: number): Song {
 }
 
 export type RadioSeason = "xmas" | "nye" | "plain";
-export function seasonAt(serverSec: number): RadioSeason {
+export interface WinterDate {
+  month: number;
+  day: number;
+  hour: number;
+}
+/** the date in the village; right only while Finland keeps winter time */
+export function winterDate(serverSec: number): WinterDate {
   const d = new Date((serverSec + 2 * 3600) * 1000);
-  const m = d.getUTCMonth() + 1,
-    day = d.getUTCDate();
+  return { month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours() };
+}
+export function seasonAt(serverSec: number): RadioSeason {
+  const { month: m, day } = winterDate(serverSec);
   if (m === 12 && day >= 27) return "nye";
-  if (m === 1 && day === 1) return "nye";
+  if (m === 1 && day <= 6) return "nye";
   if (m === 12) return "xmas";
   if (m === 11 && day >= 25) return "xmas";
   return "plain";
@@ -242,7 +250,13 @@ export function seasonAt(serverSec: number): RadioSeason {
 export const BLOCK = 900;
 export type ItemKind = "ident" | "news" | "song" | "link" | "ad" | "special";
 export type AdKind = "safari" | "bar" | "hire" | "tow" | "kiosk" | "sauna";
-export type SpecialKind = "snow" | "lost" | "reindeer" | "aurora" | "today" | "results" | "traffic";
+export type SpecialKind = "snow" | "lost" | "reindeer" | "aurora" | "today" | "results" | "traffic" | "newyear" | "countdown";
+export const COUNTDOWN = 30;
+export function yearEndsWith(k: number): boolean {
+  const end = (k + 1) * BLOCK;
+  const { month, day, hour } = winterDate(end);
+  return month === 1 && day === 1 && hour === 0 && (end + 2 * 3600) % 3600 === 0;
+}
 export interface Item {
   kind: ItemKind;
   start: number;
@@ -280,6 +294,7 @@ interface Day {
   plain: number[];
   xmas: number[];
   order: number;
+  specials: number;
   nth: Map<string, number>;
   ads: number;
   played: Map<number, number>;
@@ -306,6 +321,7 @@ function newDay(day: number): Day {
     plain: shuffled(false),
     xmas: shuffled(true),
     order: 0,
+    specials: 0,
     nth: new Map(),
     ads: Math.floor(r() * ADS.length),
     played: new Map(),
@@ -368,15 +384,18 @@ function takeAd(day: Day, now: number): AdKind {
 function buildBlock(k: number, day: Day): Item[] {
   const t0 = k * BLOCK;
   const r = rng(hashStr("poronkusema:" + k));
-  const festive = seasonAt(t0) !== "plain";
+  const season = seasonAt(t0);
+  const festive = season !== "plain";
+  const end = yearEndsWith(k) ? BLOCK - COUNTDOWN : BLOCK;
   const host: PresenterId = Math.floor(k / 2) % 2 === 0 ? "teuvo" : "riikka";
   const out: Item[] = [];
   let t = 0;
   let links = 0;
+  let talks = 0;
   const push = (it: Omit<Item, "start" | "block" | "idx" | "nth" | "seed" | "presenter"> & { presenter?: PresenterId }) => {
-    const turn = it.ad ?? it.kind;
-    // links go by the block, not by a count that would start over at midnight
-    const nth = turn === "link" ? (k % BLOCKS_A_DAY) * LINK_STRIDE + links++ : (day.nth.get(turn) ?? 0);
+    const turn = it.ad ?? (it.special === "newyear" ? it.special : it.kind);
+    // links and New Year talk go by the block, not by a count that would start over at midnight
+    const nth = turn === "link" ? (k % BLOCKS_A_DAY) * LINK_STRIDE + links++ : turn === "newyear" ? k + talks++ : (day.nth.get(turn) ?? 0);
     day.nth.set(turn, nth + 1);
     out.push({ presenter: host, ...it, start: t0 + t, seed: Math.floor(r() * 1e9), block: k, idx: out.length, nth });
     t += it.dur;
@@ -389,32 +408,36 @@ function buildBlock(k: number, day: Day): Item[] {
   let slot = Math.floor(r() * 7);
   let prev = -1;
   const pushSpecial = (dur: number) => {
-    const special = SPECIALS[(k * 3 + slot) % SPECIALS.length];
+    const special = season === "nye" && day.specials++ % 2 === 1 ? "newyear" : SPECIALS[(k * 3 + slot) % SPECIALS.length];
     push({ kind: "special", dur, special, prev, bed: special === "traffic" || special === "reindeer" ? "techno" : "ambient" });
   };
 
   push({ kind: "ident", dur: 7 });
   push({ kind: "news", dur: 40 + Math.floor(r() * 8), presenter: "unto", bed: "ambient" });
-  while (BLOCK - t >= 60) {
-    const left = BLOCK - t;
+  while (end - t >= 60) {
+    const left = end - t;
     const { song, fade } = takeSong(day, festive && day.order++ % 3 === 2, t0 + t, left);
     const before = out[out.length - 1];
     if (before.kind === "link" || before.kind === "special") before.next = song;
     push({ kind: "song", dur: fade !== undefined ? left : songOf(song).dur + 0.4, song, fade });
     prev = song;
-    if (fade !== undefined || BLOCK - t < 60) break;
+    if (fade !== undefined || end - t < 60) break;
     const what = slot++ % 3;
     if (what === 0) push({ kind: "link", dur: 15 + Math.floor(r() * 7), prev });
     else if (what === 1) for (let n = r() < 0.5 ? 2 : 1; n > 0; n--) pushAd(17 + Math.floor(r() * 6));
     else pushSpecial(22 + Math.floor(r() * 8));
   }
-  if (out[out.length - 1].kind === "ad" && BLOCK - t > 22) pushSpecial(BLOCK - t < 40 ? BLOCK - t : 22);
-  while (BLOCK - t > 0.01) {
-    const left = BLOCK - t;
+  if (out[out.length - 1].kind === "ad" && end - t > 22) pushSpecial(end - t < 40 ? end - t : 22);
+  while (end - t > 0.01) {
+    const left = end - t;
     pushAd(left < 34 ? left : 17 + Math.floor(r() * 6));
   }
+  if (end < BLOCK) push({ kind: "special", dur: BLOCK - t, special: "countdown" });
   return out;
 }
+
+/** the next of `a` each time the day comes to an item of this kind, so that nothing is said twice in an hour */
+export const turn = <T>(it: Item, a: readonly T[]): T => a[((it.nth + it.start / 86400) | 0) % a.length];
 
 export function itemAt(p: number): { cur: Item; next: Item } {
   const k = Math.floor(p / BLOCK);

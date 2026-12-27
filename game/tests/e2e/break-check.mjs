@@ -211,6 +211,7 @@ try {
     [
       "node_modules/wrangler/bin/wrangler.js",
       "dev",
+      "--local",
       "--port",
       String(port),
       "--ip",

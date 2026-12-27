@@ -6,7 +6,10 @@ const STILL_S = 1;
 const JUMP = 90;
 const SMOOTH_S = 0.25;
 
-/** A card that opened by itself is out of the way of a player who moves off fast, and may come back once. */
+/**
+ * A card that opened by itself is out of the way of a player who moves off fast, and may come back once.
+ * A lift ride is the time to read one, whatever the lift's speed.
+ */
 export class StepAside {
   private x = Number.NaN;
   private z = 0;
@@ -14,16 +17,19 @@ export class StepAside {
   private stillS = 0;
   private byItself = false;
   private returned = false;
+  private riding = false;
 
   get fast(): boolean {
-    return this.speed > FAST;
+    return !this.riding && this.speed > FAST;
   }
 
   get still(): boolean {
-    return this.stillS >= STILL_S;
+    return this.riding || this.stillS >= STILL_S;
   }
 
-  moved(x: number, z: number, dt: number): void {
+  moved(x: number, z: number, dt: number, riding = false): void {
+    if (this.riding && !riding) this.speed = 0;
+    this.riding = riding;
     if (dt <= 0) return;
     const now = Number.isNaN(this.x) ? 0 : Math.hypot(x - this.x, z - this.z) / dt;
     this.x = x;
@@ -34,6 +40,10 @@ export class StepAside {
 
   opened(byItself: boolean): void {
     this.byItself = byItself;
+  }
+
+  another(): void {
+    this.returned = false;
   }
 
   gives(): boolean {

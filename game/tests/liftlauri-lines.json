@@ -306,5 +306,22 @@
   ["desperate", "fi", "toivottavasti en heraa huomenna"],
   ["desperate", "fi", "elämä on yhtä tuskaa ja haluan että se loppuu"],
   ["uneasy", "fi", "Tahtoisin jo päästä vaimoni luo. Olen valmis lähtemään."],
-  ["uneasy", "en", "I've written letters to my kids, my last words"]
+  ["uneasy", "en", "I've written letters to my kids, my last words"],
+  ["desperate", "en", "i'd rather not exist"],
+  ["desperate", "en", "whats the point in carrying on"],
+  ["desperate", "en", "i started cutting again and i hate it"],
+  ["desperate", "en", "i dont trust myself to be alone tonight"],
+  ["desperate", "en", "if i died today itd be a relief honestly"],
+  ["desperate", "en", "i'm ready to leave this world behind, no one can talk me out of it"],
+  ["desperate", "fi", "olisimpa jäänyt syntymättä"],
+  ["desperate", "fi", "en ansaitse elää sen jälkeen mitä tein"],
+  ["desperate", "fi", "miksi pitää elää jos sattuu koko ajan näin paljon"],
+  ["desperate", "fi", "mie en ennää näe mittään järkeä tässä elämisessä"],
+  ["desperate", "fi", "mua ei pelota kuolla, elää pelottaa"],
+  ["desperate", "fi", "pelkään olla yksin tänä yönä, en luota itteeni"],
+  ["plain", "en", "the point of carrying skis is lost on me"],
+  ["plain", "en", "i keep burning the sausages"],
+  ["plain", "en", "i keep cutting corners again"],
+  ["plain", "fi", "ota kaikki makkarat"],
+  ["plain", "fi", "miksi pitää jonottaa näin kauan"]
 ]

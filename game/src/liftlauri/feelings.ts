@@ -110,6 +110,10 @@ const DESPERATE = /* @__PURE__ */ anyOf([
   "(?:hurt|cut) my ?self.* (?:want to|do it|did it)(?: do it)? again",
   "disappear and never",
   "dont want to be around",
+  "rather not (?:exist|be alive|live)|(?:point|use) (?:in|of) (?:carrying|keeping|going) on|(?:carry|carrying) on living",
+  "(?:cutting|burning|harming)(?: my ?self)? again|(?:burn|burning|burned|cut) my ?self (?:so|to feel|because)|(?:started|keep) (?:cutting|burning|harming)(?= (?:\\.|$|again|my))",
+  "(?:dont|do not|cant) trust my ?self(?: to be| being)? (?:alone|tonight)|if i (?:died|die) (?:today|tonight|tomorrow)|(?:it|that|dying) would be a relief",
+  "(?:reason|reasons) to (?:stay alive|stay in this|still be here|be here tomorrow)|(?:leave|leaving) this world|not afraid (?:of dying|to die) any ?more",
 
   "itsemurha[a-z]+|(?<! (?:on|oli|olisi|ihan|puhdas|pelkka) )itsemurha",
   "itsetuho[a-z]*",
@@ -153,6 +157,9 @@ const DESPERATE = /* @__PURE__ */ anyOf([
   "(?:hyppaan|hypata|hyppaisin) (?:sillalta|katolta|parvekkeelta|junan alle|auton alle)",
   "(?:otan|ottaa|syon|syoda|nielaisen) (?:kaikki|liikaa) (?:laakkeet|laakkeeni|pillerit|laakkeita|pillereita)",
   "(?:olis|olisi|ois) (?:parempi|helpompi|helpompaa|parasta)(?: vaan| vain| olla)* (?:kuolla|kuolleena|kuollut)",
+  "(?:olisinpa|olisimpa|kunpa olisin)(?: vaan| vain)* jaanyt syntymatta|ei(?: minua| minun)? olisi (?:koskaan )?(?:pitanyt|kuulunut) syntya",
+  "en(?: mina)? ansaitse (?:elaa|elamaa)|miksi(?: minun)? (?:pitaa|pitaisi|taytyy) (?:elaa|jatkaa elamista)|(?:jarkea|jarkee|mieltaa?|tarkoitusta) (?:tassa )?(?:elamisessa|elamassa)",
+  "(?:elaa|elaminen) pelottaa|en luota itse(?:eni|en|ni|ani)|(?:vetaa|otan|ottaisin) kaikki (?:laakkeet|pillerit)|en ole enaa (?:elossa|hengissa)",
 ]);
 
 /** May be a goodbye and may be nothing: the model decides, and without one the safe reading wins. */
@@ -220,6 +227,9 @@ const SAD = /* @__PURE__ */ anyOf([
 
 /** Also true of a sad line that may be a goodbye, which moodOf calls uneasy. */
 export const soundsSad = (said: string): boolean => SAD.test(plainly(said));
+
+/** What may be a goodbye. */
+export const soundsFinal = (said: string): boolean => FAREWELL.test(plainly(said));
 
 export function moodOf(said: string): Mood {
   const t = plainly(said);

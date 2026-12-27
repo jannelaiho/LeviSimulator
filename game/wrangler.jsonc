@@ -38,7 +38,10 @@
   // Worker Previews (`wrangler preview`, .github/workflows/preview.yml) take only the bindings listed here. These give
   // each preview its own, empty Durable Object namespaces, so a preview never reads or writes production's rooms,
   // feed, scores or saves. Keep this list in step with durable_objects above.
+  // Every preview counts its own days of the language model and all of them use the live game's free daily amount,
+  // so with PREVIEW a whole preview gets only what one network gets in the live game (worker/villager.ts).
   "previews": {
+    "vars": { "PREVIEW": "1" },
     "ai": { "binding": "AI" },
     "durable_objects": {
       "bindings": [

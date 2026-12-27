@@ -103,9 +103,9 @@ export class ParkedSync {
     return false;
   }
 
-  restsAway(propId: number, x: number, z: number, m: number): boolean {
+  restsAt(propId: number): { x: number; z: number; yaw: number } | null {
     const p = this.tracks.get(propId)?.target;
-    return !!p && !(p[8] & PK.moving) && Math.hypot(p[1] / 100 - x, p[2] / 100 - z) > m;
+    return p && !(p[8] & PK.moving) ? { x: p[1] / 100, z: p[2] / 100, yaw: wireToYaw(p[3]) } : null;
   }
 
   unreported(propId: number): boolean {

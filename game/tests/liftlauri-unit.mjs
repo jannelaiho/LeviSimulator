@@ -53,6 +53,7 @@ const whole = ({ AI, ...env }) => ({
   }),
 });
 let home = 0;
+let around = {};
 const post = (body, env, ip = `192.0.${2 + (home >> 7)}.${++home % 250}`, headers = {}) => {
   calls = [];
   sorts = [];
@@ -63,7 +64,7 @@ const post = (body, env, ip = `192.0.${2 + (home >> 7)}.${++home % 250}`, header
       headers: { "cf-connecting-ip": ip, ...headers },
     }),
     whole(env),
-    {},
+    around,
   );
 };
 const answer = async (res) => (res.status === 200 ? (await res.json()).answer : res.status);
@@ -290,6 +291,7 @@ ok(
   (await answer(await post(hello, model("Joo.")))) === "Joo." && (await post(hello, model("Joo."))).status === 204 && !sorts.length,
   "700 lines a day are sorted",
 );
+
 time.pass(toMidnight() - 1000);
 ok((await post(hello, model("Joo."))).status === 204, "also a second before midnight UTC");
 time.pass(2000);
@@ -303,6 +305,80 @@ ok((await answer(await post(hello, model("Joo.")))) === "Joo.", "a second after 
   ok((await ask(1, "198.51.100.5")) === 0, "a server that starts again remembers the count");
   const kept = lasting.db.prepare("SELECT * FROM quota").all();
   ok(kept.length === 4 && !JSON.stringify(kept).includes("198.51"), "without the address");
+}
+{
+  store = newStore();
+  const sent = [];
+  const waits = [];
+  const ledger = { fetch: async (url, init) => (sent.push([url, JSON.parse(init.body)]), new Response(null, { status: 204 })) };
+  const counted = (env) => ({ ...env, STATS_KEY: "key", ROOMS: { idFromName: (name) => name, get: () => ledger } });
+  const real = globalThis.setTimeout;
+  let flush;
+  globalThis.setTimeout = (fn, ms) => (ms === 15_000 ? ((flush = fn), 0) : real(fn, ms));
+  around = { waitUntil: (p) => waits.push(p) };
+  const secret = "Tell nobody about my cat Mirri";
+  const line = { ...hello, said: secret };
+  await post(line, counted(model("Joo.")));
+  await post(line, counted(model("Joo.", "unsafe\nS11")));
+  sort = "SOS";
+  await post(line, counted(model("Joo.")));
+  sort = "PLAY";
+  await post(line, counted(model(new Error("5007: no such model"))));
+  await post(line, counted(model("Joo.", "unsafe\nS10")));
+  await post(line, counted(model("Hitler skied here.")));
+  await post(line, counted(model("word ".repeat(80))));
+  await post({ ...hello, said: "I want to die" }, counted(model("Joo.")));
+  for (let i = 0; i < 10; i++) await post(line, counted(model("Joo.")), "198.51.100.20");
+  sort = "SAD";
+  ok((await answer(await post(line, counted(model(new Error("down")))))) === W.KIND.en, "a failure behind the written kind line is counted as one");
+  sort = "PLAY";
+  await fill("line", 700);
+  await post(line, counted(model("Joo.")));
+  await post(line, model("Joo."));
+  ok((await post(line, counted({}))).status === 404, "a server that lost its model still has no such address");
+  ok(waits.length === 1, "what happened to each line is counted, and sent on together");
+  flush();
+  await Promise.all(waits);
+  const f = sent[0]?.[1].a.f ?? {};
+  const want = {
+    "villager:answer": 11,
+    "villager:fault": 3,
+    "villager:guard": 1,
+    "villager:words": 1,
+    "villager:empty": 1,
+    "villager:pace": 2,
+    "villager:day": 1,
+  };
+  ok(
+    sent.length === 1 && /stats-add$/.test(sent[0][0]) && JSON.stringify(Object.entries(f).sort()) === JSON.stringify(Object.entries(want).sort()),
+    `by its end: ${JSON.stringify(f)}`,
+  );
+  ok(!JSON.stringify(sent).includes("Mirri"), "without a word of what was said");
+  store = newStore();
+  let refuse = true;
+  around = {
+    waitUntil: (p) => {
+      if (refuse) throw new Error("no more waiting");
+      waits.push(p);
+    },
+  };
+  const before = warned.length;
+  ok(
+    (await answer(await post(line, counted(model("Joo."))))) === "Joo." && warned.length === before + 1,
+    "counting that fails is reported and changes no answer",
+  );
+  refuse = false;
+  await post(line, counted(model("Joo.")));
+  flush();
+  await Promise.all(waits);
+  ok(sent[1]?.[1].a.f["villager:answer"] === 2, "and what it missed goes along with the next");
+  globalThis.setTimeout = real;
+  around = {};
+
+  store = newStore();
+  let got = 0;
+  for (let i = 0; i < 45; i++) if ((await post(hello, { ...model("Joo."), PREVIEW: "1" }, `203.0.113.${i}`)).status === 200) got++;
+  ok(got === 40, "a whole preview gets the answers of one network");
 }
 store = newStore();
 for (const [why, m] of [
@@ -388,8 +464,13 @@ export { TALKING_VILLAGER_ENABLED } from "./src/flags.ts";
     "e2e/helpers/versions.mjs",
     "e2e/break-check.mjs",
   ];
-  const bare = starts.filter((f) => !/\bdev"?,?\s+"?--local\b/.test(readFileSync(new URL(f, import.meta.url), "utf8")));
+  const startsIn = (f) =>
+    readFileSync(new URL(f, import.meta.url), "utf8")
+      .replace(/^\s*(?:#|\/\/).*$/gm, "")
+      .match(/(?:wrangler(?:Place)?(?:\.m?js)?"?,?\s+"?dev|^\s*"dev")"?,?\s(?:[^\]\n]|(?<=[,\\]\s*)\n)*/gm) ?? [];
+  const bare = starts.filter((f) => !startsIn(f).length || startsIn(f).some((start) => !/--local\b/.test(start)));
   ok(!bare.length, `local servers start without asking Cloudflare for the model${bare.map((f) => `\n     ${f}`).join("")}`);
+  ok(startsIn(starts[0]).length >= 2, "both starts of the test runner are looked at");
 }
 ok(M.feature.enabled === M.TALKING_VILLAGER_ENABLED, "the flag decides whether players meet him");
 {
@@ -513,6 +594,59 @@ ok(asked.at(-1).before.length === 0, "walking off ends the talk");
 for (let i = 0; i < 125; i++) lauri.update(1, s);
 await talk("Long after");
 ok(asked.at(-1).before.length === 0, "so does a long silence");
+{
+  const pass = (seconds) => {
+    for (let i = 0; i < seconds; i++) lauri.update(1, s);
+  };
+  const quietAfter = (seconds = 20) => {
+    const n = said.length;
+    pass(seconds);
+    return said.length === n;
+  };
+  ok(said.at(-1).t === "Joo." && quietAfter(), "the model's own answer is not repeated");
+  reply = async () => new Response(null, { status: 204 });
+  await talk("Is there anything at all?");
+  ok(M.WRITTEN.en.includes(said.at(-1).t) && quietAfter(), "nor is a written shrug");
+  pass(125);
+  await talk("My dog died yesterday");
+  ok(said.at(-1).t === M.KIND.en && !quietAfter() && said.at(-1).t === M.KIND.en && quietAfter(), "the kind line is said twice, and no more");
+  pass(125);
+  await talk("I want to die");
+  reply = () => new Promise((r) => (late = r));
+  await talk("Never mind");
+  const asking = said.length;
+  pass(10);
+  ok(said.length > asking && said.slice(asking).every((b) => b.t === M.THINKING), "a new question ends the wait for a repeat");
+  late(Response.json({ answer: "Joo." }));
+  await new Promise((r) => setTimeout(r, 5));
+  reply = async () => Response.json({ answer: "Joo." });
+  ok(said.at(-1).t === "Joo." && quietAfter(), "and its answer is not repeated either");
+  pass(125);
+  await talk("I want to die");
+  s.player.x += 20;
+  lauri.update(1, s);
+  s.player.x -= 20;
+  ok(quietAfter(), "so does walking out of hearing");
+  pass(125);
+  await talk("I want to die");
+  s.interior = {};
+  lauri.update(1, s);
+  s.interior = null;
+  ok(said.at(-1).t === M.SERIOUS.en && quietAfter(), "and so does going indoors");
+  pass(125);
+  const time = s.time;
+  Object.defineProperty(s, "time", {
+    configurable: true,
+    get() {
+      throw new Error("no clock");
+    },
+  });
+  warned.length = 0;
+  await talk("What time is it?");
+  Object.defineProperty(s, "time", { configurable: true, writable: true, value: time });
+  ok(M.WRITTEN.en.includes(said.at(-1).t) && warned.length === 1 && lauri.label(s), "an ask that cannot be built is reported, and he can be asked again");
+  pass(125);
+}
 reply = () => new Promise((r) => (late = r));
 await talk("Old game");
 s = newGame();

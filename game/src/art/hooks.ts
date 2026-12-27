@@ -87,6 +87,8 @@ export interface ArtMaterials {
   skiTrails: THREE.MeshLambertMaterial;
   sky: THREE.ShaderMaterial;
   smoke: THREE.ShaderMaterial;
+  /** Snow angels pressed into the snow, multiplied onto it as `tracks` are. The picture `uAngel` holds depth, rim, when a place is reached, and in alpha the distance to the outline (0.5 on it, `uSdRange` metres to either end). */
+  snowAngels: THREE.ShaderMaterial;
   /** Heaps standing on the ground: snowbanks, drifts against walls, jumps and shaped turns. */
   snowPiles: THREE.Material;
   /** Snow thrown up by falls and wheels; one material per puff, its `opacity` falls as it ages. `userData.spray`: off a vehicle, seen in front of it. */

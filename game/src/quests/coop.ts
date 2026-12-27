@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { keyText } from "../ui/keyLayout";
 import { F } from "../net/protocol";
 import type { ListenQuest } from "../net/questListeners";
@@ -12,7 +13,7 @@ export interface CoopNet {
   };
   readonly client: { readonly isOnline: boolean };
   readonly chat: { line(kind: "chat" | "sys" | "err", text: string, nick?: string, color?: string): void };
-  sendQuest?(op: string, qid: string, data: (number | string)[]): boolean;
+  sendQuest?(op: QuestOp, qid: string, data: (number | string)[]): boolean;
   readonly listenQuest: ListenQuest;
 }
 
@@ -262,7 +263,7 @@ export class Coop {
     return out;
   }
 
-  private send(op: string, qid: string, data: (number | string)[]): boolean {
+  private send(op: QuestOp, qid: string, data: (number | string)[]): boolean {
     if (!this.online) return false;
     return this.net!.sendQuest!(op, qid, data);
   }

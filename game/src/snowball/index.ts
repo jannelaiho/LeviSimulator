@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { keyText } from "../ui/keyLayout";
 import { artMaterial } from "../art/hooks";
 import { boardGeometry } from "../world/signFace";
@@ -292,13 +293,13 @@ export class SnowballGlue {
 
   private tok = 4;
   private tokT = 0;
-  private queue: { op: string; qid: string; data: (number | string)[]; until: number }[] = [];
+  private queue: { op: QuestOp; qid: string; data: (number | string)[]; until: number }[] = [];
   private refill(): void {
     const t = performance.now();
     this.tok = Math.min(4, this.tok + ((t - (this.tokT || t)) / 1000) * 2.2);
     this.tokT = t;
   }
-  private send(op: string, qid: string, data: (number | string)[], prio: 0 | 1): boolean {
+  private send(op: QuestOp, qid: string, data: (number | string)[], prio: 0 | 1): boolean {
     if (!this.o.net.client.isOnline) return false;
     this.refill();
     if (this.queue.length === 0 && this.tok >= (prio ? 1 : 2.5)) {

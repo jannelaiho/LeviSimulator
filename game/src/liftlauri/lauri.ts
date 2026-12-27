@@ -106,7 +106,12 @@ export class LiftLauri {
     this.waiting = s;
     this.hummed = 0;
     this.say(THINKING);
-    const answer = await answerTo({ said, before: this.turns, hour: Math.floor(hourOfDay(s)), tempC: wxReport().tempC });
+    let answer: string | null = null;
+    try {
+      answer = await answerTo({ said, before: this.turns, hour: Math.floor(hourOfDay(s)), tempC: wxReport().tempC });
+    } catch (e) {
+      console.warn("[liftlauri] ask", e);
+    }
     this.waiting = null;
     if (s !== this.state) return;
     const says = answer ?? unanswered(said, this.turns);
@@ -145,9 +150,9 @@ export class LiftLauri {
     }
     const d = this.away(s);
     this.near = d < SEEN_M;
+    if (this.again && d > (this.againRange ?? LEAVES_M)) this.again = null;
     if (!this.near) return;
     this.quiet += dt;
-    if (this.again && d > (this.againRange ?? LEAVES_M)) this.again = null;
     if (this.again && (this.againIn -= dt) <= 0) this.say(this.again, this.againRange, true);
     if (this.waiting === s && d <= LEAVES_M) {
       this.hummed += dt;

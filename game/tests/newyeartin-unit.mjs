@@ -5,6 +5,9 @@ installBrowserStubs();
 const M = await bundleWorld(`
 export * from "./src/newyeartin/cast.ts";
 export * from "./src/newyeartin/wire.ts";
+export * from "./src/newyeartin/kept.ts";
+export { drawLump, lumpLow } from "./src/newyeartin/lump.ts";
+export { GeoBag } from "./src/interiors/geo.ts";
 export { SHAPES, lumpBlobs } from "./src/newyeartin/shapes.ts";
 export { TinStand, FEET, BUCKET, FIRE } from "./src/newyeartin/stand.ts";
 export { LADLE_EMOTE, TIN_OUT_EMOTE, castingPose } from "./src/newyeartin/pose.ts";
@@ -158,6 +161,96 @@ for (const [op, data, fine] of [
   ["roster", [1], false],
 ])
   ok(M.validTin(op, data) === fine, `${op} ${JSON.stringify(data)} is ${fine ? "taken" : "refused"}`);
+
+{
+  const s = {};
+  ok(M.keptTin(s) === null && M.tinToWire(s) === 0, "a save from before the lump was kept has none");
+  M.applyTinCommand(s, { winter: 2026, seed: 0 });
+  ok(M.keptTin(s)?.seed === 0 && M.tinToWire(s) === 1, "seed 0 is a lump too");
+  ok(M.tinLine(M.keptTin(s)) === `Your tin for 2027. ${M.fortuneOf(0)}`, "it is read as the fortune of the year that begins");
+  M.applyTinCommand(s, { winter: 2026, seed: 5 });
+  ok(s.tin.seed === 0, "the first of a winter stays");
+  M.applyTinCommand(s, { winter: 2027, seed: 9_999_999 });
+  ok(s.tin.seed === 9_999_999 && M.tinToWire(s) === 10_000_000, "the next winter's first replaces it, up to the largest seed");
+  M.applyTinCommand(s, { winter: 2025, seed: 3 });
+  ok(s.tin.winter === 2027 && !M.wouldKeepTin(s, { winter: 2025, seed: 3 }), "a lump cast under a clock set back does not take a later winter's place");
+  const later = { tin: { v: 2, winter: 2026, lumps: [4, 5] } };
+  M.applyTinCommand(later, { winter: 2027, seed: 3 });
+  ok(later.tin.v === 2 && later.tin.lumps.length === 2 && M.keptTin(later) === null, "an entry of a newer game is left as it is, and shows no lump here");
+  for (const cmd of [
+    { winter: 2028, seed: -1 },
+    { winter: 2028, seed: 1.5 },
+    { winter: 2028, seed: 10_000_000 },
+    { winter: "2028", seed: 1 },
+    { winter: 1999, seed: 1 },
+    {},
+  ])
+    M.applyTinCommand(s, cmd);
+  ok(s.tin.winter === 2027, "a command that makes no sense keeps nothing");
+  const back = JSON.parse(JSON.stringify(s));
+  ok(M.keptTin(back)?.seed === 9_999_999 && M.keptTin(back).winter === 2027, "it comes back from a save");
+  for (const tin of [
+    null,
+    7,
+    "x",
+    [],
+    {},
+    { v: 1, winter: 2026 },
+    { v: 1, winter: 2026, seed: "4" },
+    { v: 1, winter: 2026, seed: 1e9 },
+    { v: 1, winter: 12, seed: 4 },
+  ])
+    ok(M.keptTin({ tin }) === null && M.tinToWire({ tin }) === 0, `a damaged entry ${JSON.stringify(tin)} counts as no lump`);
+  const damaged = { tin: { v: 1, winter: 2026, seed: "4" } };
+  M.applyTinCommand(damaged, { winter: 2026, seed: 8 });
+  ok(damaged.tin.seed === 8, "and gives way to the next lump");
+  ok(
+    [0, -1, 1.5, "3", null, undefined, 10_000_001, Number.NaN].every((v) => M.tinFromWire(v) === 0),
+    "a guest takes nothing odd for a lump",
+  );
+  ok(M.tinFromWire(1) === 1 && M.tinFromWire(10_000_000) === 10_000_000, "and takes every real one");
+  ok(M.seedOfToken(M.tinToken(1)) === 0 && M.seedOfToken(M.tinToken(10_000_000)) === 9_999_999, "the shelf's list carries the seed");
+  ok(
+    ["tin", "tin0", "tin-4", "tin10000001", "tin1e3", "boot", "tin 4", ""].every((w) => M.seedOfToken(w) === null),
+    "and nothing else is read as one",
+  );
+  const b = new M.GeoBag();
+  M.drawLump(b, 4242, 0.085);
+  const box = { lo: Infinity, hi: -Infinity };
+  b.build({}).traverse((o) => {
+    const p = o.geometry?.attributes.position;
+    for (let i = 0; p && i < p.count; i++) {
+      box.lo = Math.min(box.lo, p.getX(i), p.getY(i));
+      box.hi = Math.max(box.hi, p.getX(i), p.getY(i));
+    }
+  });
+  ok(box.lo > -0.13 && box.hi < 0.13 && box.hi - box.lo > 0.08, "a lump drawn small is small");
+  ok(
+    M.keepsUnderDate(false, "levi.example") && !M.keepsUnderDate(true, "levi.example") && !M.keepsUnderDate(true, undefined),
+    "under a date moved by hand a player's lump is not kept",
+  );
+  ok(M.keepsUnderDate(true, "localhost") && M.keepsUnderDate(true, "127.0.0.1"), "but a local test may keep one");
+  const lowest = (seed) => {
+    const bag = new M.GeoBag();
+    M.drawLump(bag, seed, 0.085);
+    let low = Infinity;
+    bag.build({}).traverse((o) => {
+      const p = o.geometry?.attributes.position;
+      for (let i = 0; p && i < p.count; i++) low = Math.min(low, p.getY(i));
+    });
+    return low;
+  };
+  let off = 0;
+  let span = [0, -9];
+  for (const id of shapes)
+    for (const seed of seeds.filter((v) => M.shapeOf(v) === id).slice(0, 8)) {
+      const low = M.lumpLow(seed);
+      off = Math.max(off, Math.abs(lowest(seed) - low * 0.085));
+      span = [Math.min(span[0], low), Math.max(span[1], low)];
+    }
+  ok(off < 0.004, `every shape's lowest point is known to within ${(off * 1000).toFixed(1)} mm, so none floats over its foot on the shelf`);
+  ok(span[0] > -1.4 && span[1] < -0.15 && span[1] - span[0] > 0.3, "flat shapes reach less far down than tall ones");
+}
 
 ok(M.seasonAt(Date.UTC(2026, 11, 27, 10)).id === "nye" && M.seasonAt(Date.UTC(2027, 0, 6, 10)).id === "nye", "27 December to 6 January are the season");
 ok(M.seasonAt(Date.UTC(2026, 11, 26, 10)).id !== "nye" && M.seasonAt(Date.UTC(2027, 0, 7, 10)).id !== "nye", "the days around it are not");

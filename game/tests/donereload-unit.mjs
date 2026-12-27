@@ -3,14 +3,14 @@ import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
 
 const SAVED = {
   "levi.wallet.claimed": "popups/popups",
-  "levi.rescue.claimed": "rescue/rescue",
-  "levi.impostor.claimed": "impostor/impostor",
-  "levi.strandedguide.claimed": "strandedGuide/strandedGuide",
+  "levi.rescue.claimed": "rescue/rescue.late",
+  "levi.impostor.claimed": "impostor/impostor.late",
+  "levi.strandedguide.claimed": "strandedGuide/strandedGuide.late",
   "levi.flightrun.claimed": "airporterrands/errands",
-  "levi.losttourist.claimed": "lostTourist/lostTourist",
+  "levi.losttourist.claimed": "lostTourist/lostTourist.late",
   "levi.droneshow.claimed": "droneShow/droneShow",
   "levi.fusebox.fixed": "fusebox/fusebox",
-  "levi.whiteout.claimed": "whiteout/whiteout",
+  "levi.whiteout.claimed": "whiteout/whiteout.late",
   "levi.weddingcake.claimed": "weddingCake/weddingCake.late",
 };
 

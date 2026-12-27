@@ -5,6 +5,8 @@ export interface SfxOpts {
   pitch?: number;
   variant?: number;
   speed?: number;
+  /** The most voices that sounds given a share may hold together, so that a crowd of them leaves room for the rest. */
+  share?: number;
 }
 
 type Fn = (e: Engine, t: number, out: AudioNode, g: number, p: number, v: number, o: SfxOpts) => void;
@@ -13,6 +15,8 @@ interface Recipe {
   dur: number;
   fn: Fn;
 }
+
+export const FIZZ_S = 0.5;
 
 const R: Record<string, Recipe> = {};
 const def = (name: string, n: number, dur: number, fn: Fn) => (R[name] = { n, dur, fn });
@@ -23,7 +27,7 @@ export const hasSfx = (name: string) => name in R;
 export function playRecipe(e: Engine, name: string, t: number, out: AudioNode, o: SfxOpts = {}): boolean {
   const r = R[name];
   if (!r) return false;
-  if (!e.claim(r.n, r.dur)) return false;
+  if (!e.claim(r.n, r.dur, o.share)) return false;
   r.fn(e, t, out, o.gain ?? 1, o.pitch ?? 1, o.variant ?? 0, o);
   return true;
 }
@@ -260,6 +264,20 @@ def("splash", 3, 1.5, (e, t, out, g) => {
 def("fireCrackle", 2, 0.3, (e, t, out, g) => {
   burst(e, t, out, "highpass", 2500, 0.7, 0.4 * g, 0.001, 0.02);
   burst(e, t + 0.03, out, "bandpass", 1500, 2, 0.25 * g, 0.001, 0.04);
+});
+
+// Books no voice: season/sparklerCrowd.ts never lets more than two sound, and two booked voices cost the finale 14 bangs.
+def("fizz", 0, FIZZ_S, (e, t, out, g, p) => {
+  const end = t + FIZZ_S;
+  const bed = e.gain(0, out);
+  bed.gain.setValueAtTime(0.0001, t);
+  bed.gain.exponentialRampToValueAtTime(0.024 * g, t + 0.04);
+  bed.gain.setValueAtTime(0.024 * g, end - 0.04);
+  bed.gain.exponentialRampToValueAtTime(0.0001, end);
+  e.noise(t, FIZZ_S, e.filter("highpass", 5200 * p, 0.7, bed));
+  const pops = e.gain(0, out);
+  e.noise(t, FIZZ_S, e.filter("bandpass", rnd(3200, 4600) * p, 1.2, pops));
+  for (let at = t + rnd(0, 0.03); at < end - 0.03; at += rnd(0.02, 0.07)) e.env(pops.gain, at, rnd(0.045, 0.16) * g, 0.001, rnd(0.006, 0.018));
 });
 
 def("laugh", 1, 1.0, (e, t, out, g, p) => {

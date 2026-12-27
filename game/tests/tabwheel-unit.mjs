@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/ui/wheelArc.ts";\nexport * from "./src/ui/tabWheelLayout.ts";`,
+    contents: `export * from "./src/ui/wheelArc.ts";\nexport * from "./src/ui/tabWheelLayout.ts";\nexport { stepDir, keysHint } from "./src/ui/wheelKeys.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -27,6 +27,11 @@ const {
   tapKeepsOpen,
   movedOffTap,
   swallowsDrag,
+  EXTRA_KEYS,
+  hintWithExtraKeys,
+  keysHint,
+  extraKey,
+  stepDir,
 } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 
 let bad = 0;
@@ -142,6 +147,32 @@ ok(tabKey("ArrowDown", opts(3)).a === "step", "Down on a plain slot: a step, as 
 ok(tabKey("ArrowRight", opts(2)).a === "step" && tabKey("KeyA", opts(2)).d === -1, "Right / A always step to the next slot");
 ok(tabKey("KeyE", opts(2, false)).a === "none" && tabKey("Enter", opts(2, false)).a === "commit", "E only after keys, Enter on any highlight");
 ok(tabKey("Digit9", opts(-1)).a === "none", "a digit past the last slot does nothing");
+const flat = (n, off = () => false) => ({ slots: n, sel: -1, stacked: () => false, off, keyHighlighted: false });
+const lettered = [...EXTRA_KEYS].map((c, j) => ({ code: `Key${c}`, i: 10 + j }));
+ok(
+  lettered.every(({ code, i }) => tabKey(code, flat(10 + EXTRA_KEYS.length)).i === i && extraKey(i) === code),
+  "every slot past ten is picked by the letter it shows",
+);
+ok(extraKey(9) === "" && extraKey(10 + EXTRA_KEYS.length) === "", "the first ten slots and those past the letters show no letter");
+ok(
+  tabKey("KeyZ", flat(10)).a === "none" &&
+    tabKey(
+      "KeyX",
+      flat(12, (i) => i === 11),
+    ).a === "none",
+  "a letter with no slot or a greyed one does nothing",
+);
+ok(
+  lettered.every(
+    ({ code }) => !stepDir(code) && code !== "KeyE" && code !== "KeyG" && !tabFor(code, { tab: "emotes", openKey: "Tab", held: true, repeat: false }),
+  ),
+  "no letter of a slot is a key the wheel already uses",
+);
+ok(new Set(EXTRA_KEYS).size === EXTRA_KEYS.length, "no letter twice");
+ok(hintWithExtraKeys(`${keysHint(12)} · RMB / Q: tab`, ["Z", "X"]) === "1–9 · 0 Z X · RMB / Q: tab", "the hint names the letters after the digits");
+ok(hintWithExtraKeys("1–9 · 0 · RMB / Q: tab", []) === "1–9 · 0 · RMB / Q: tab", "ten entries or fewer: the hint as it was");
+ok(hintWithExtraKeys("△: tab · ✕: use", ["Z"]) === "△: tab · ✕: use", "a controller's hint names no letters");
+ok(hintWithExtraKeys("1–9 · 0 · RMB / A: tab", ["$&", "W"]) === "1–9 · 0 $& W · RMB / A: tab", "a key name is put in as it is");
 ok(tabKey("Digit3", { ...opts(-1), off: (i) => i === 2 }).a === "none", "a greyed slot's digit does nothing");
 
 ok(openTab("KeyY", false, "gear") === "emotes" && openTab("KeyI", false, "emotes") === "gear", "Y opens Emotes, I opens Gear, whatever was used last");

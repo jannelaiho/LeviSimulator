@@ -64,6 +64,7 @@ audio.play(name, pos?, opts?);   // returns false if skipped (unknown name, voic
 | `cannonHum`, `cannonKnock` | a snow cannon running well (overlap with a `Repeat`), and one with ice in its fan | |
 | `hoof`, `snort` | a reindeer's step in snow with its tendon click, a reindeer blowing | |
 | `bandNote` | one note of the street band (`places/levi/content/streetlife`), from the instrument bank; `opts.pitch` is the rate, `opts.speed` the seconds | `0` tuba, `1` accordion, `2` clarinet |
+| `fizz` | half a second of a burning sparkler, outside the 24 voices; `season/sparklerCrowd.ts` strings them together for the two nearest | |
 | `sledDistant` | a snowmobile far away on the fell (positional, use a large `ref`) | |
 
 `step` also takes `opts.speed` (m/s): slow steps roll heel-to-toe and crunch longer, running steps are sharper.
@@ -73,6 +74,13 @@ indoors or out of earshot (30 times `ref`), so it can be called without checking
 `Repeat` (`repeat.ts`), which picks a new gap each time and stands still while `dt` is 0. A moving engine that is not
 traffic adds one object to `audio.motors` and updates it in place (`type` as in traffic, or `ROTOR`).
 
+`opts.outside` marks a placed sound that is out in the open and should still be heard indoors, such as the fireworks:
+while the player is in a room it goes through one shared low-pass and a lower gain (the wall) and gets no room echo.
+It works for a placed sound on the ambience bus only (`bus: "amb"` and a position); any other is played as usual. In a
+room the camera is not in the world, so such a sound is placed as heard from the player's spot at the door.
+`opts.share` caps how many voices all sounds given a share hold together, so that a crowd of them (a firework finale)
+leaves room for the player's own sounds.
+
 Examples: `audio.play("horn", { x, y, z }, { variant: 2 })`, `audio.play("cash", null, { bus: "ui" })`,
 `audio.play("steal", null, { delay: 0.2 })`.
 
@@ -80,6 +88,19 @@ Levels: `node tests/soundlevels-unit.mjs --table` (from `game/`) prints the loud
 new one near its kind: menu sounds -42 to -29 dB, steps and other small things about -38, voices and animals -36 to -25,
 knocks and crashes -28 to -18, horns, shots and engines -20 to -14. Below -39 it is lost even on a quiet road. An
 effect that claims most of the 24 voices (the second argument of `def`) is dropped whenever anything else sounds.
+
+What a feature sounds like in a played game: in a step of `tools/run-e2e.sh --players 1 --steps DIR` call
+`await lib.recordSounds(A)`, play the feature, then `await lib.saveSounds(A, "/tmp/feature.json")`. It notes every
+`audio.play` the game makes, with where the listener was and whether the voice limit let it sound. Then
+`sh tests/e2e/gate.sh node tests/e2e/sound-replay.mjs /tmp/feature.json` (from `game/`, after the players' run has
+ended; about a fifth of the recorded time) plays those calls through this code in an offline scene at the recorded place
+and hour, and prints the loudness of the whole and of every 10 seconds (`--window`, the last one may be shorter), the same as a phone speaker plays it (nothing under 400 Hz: a bass sound can vanish there), and
+the sounds the 24 voices refused. `--scene square|quiet|bar|club|cafe|hotel|restaurant` and `--hour 23.9` put the
+listener elsewhere, `--only sfx,ambience,music` renders one slider at a time, `--wav FILE` saves it to listen to. The
+file is plain JSON (`{ seconds, events: [{ at, name, rel, opts }] }`, `rel` in metres from the listener), so a sound
+that is not built yet can be tried by writing one by hand and naming a scene. The scene gives
+only what loops (street, crowd talk, music): every single sound comes from the file, the recorded steps, laughs and
+glasses too, so nothing is heard twice. It has no traffic or weather, and times are the recording machine's wall time.
 
 Settings: `audio.getSettings()`, `audio.setSettings({ master, music, sfx, ambience, muted })` (0..1, saved in
 localStorage `levisim.audio.v1`), `audio.toggleMute()`, `audio.onSettings(fn)`.

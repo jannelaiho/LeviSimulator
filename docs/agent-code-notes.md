@@ -47,11 +47,17 @@ Loaded only for code work. Read it before touching the game or the worker;
   from files that use the page (such as `world/lifts.ts`), and check with `npm run typecheck`: `tsc --noEmit` alone misses it.
 - **A pose friends see** takes the next free emote id (31, then 32 and up) and one line in `POSES` (`game/src/player/emotes.ts`); type checking refuses an id
   used twice there. Give `emoteToBits(id)` to `net.emoteBits` unchanged: `|` loses an id above 31. Older versions show a plain player.
-- **Quest messages** (`net.sendQuest(op, id, data)`) carry what a feature shares online. Listen with `net.listenQuest(id, handler)`; it
+- **Quest messages** (`net.sendQuest(op, id, data)`) carry what a feature shares online. `op` is one of the eight words in `QUEST_OPS` (`game/src/net/protocol.ts`): `open`, `roster`, `join`, `leave`, `done`, `pass`, `mark`, `prog`. The server drops a message with any other word, and a feature's own unit test with a stand-in `net` does not notice, only `questchecks-unit`; say what the message means in `data` instead. Listen with `net.listenQuest(id, handler)`; it
   returns the function that stops listening, so pass it to `ctx.onDispose`. The server relays an id it does not know. To have it refuse bad
   messages, add `game/worker/questChecks/<feature>.ts` (one `checkQuest(id, …)` call), its import line in `questChecks/index.ts`, and a case in
   `tests/questchecks-unit.mjs`; do not add checks to `room.ts`. Use `net.sendCatchUp` instead for what the player did not just do (asking the
-  room on arrival, answering those who ask) and try again when it returns false: it leaves room for the player's own actions.
+  room on arrival, answering those who ask) and try again when it returns false: it leaves room for the player's own actions. `sendQuest` and
+  `sendCatchUp` take a `QuestOp`, so type checking refuses another word, and a development build warns in the console of a message the
+  server would drop (the word, the id's letters, more than eight values).
+- **A server check that needs the sender's state** (a `checkQuest` reading `q.state`) drops, without a trace, a message sent before the server has seen
+  the player. That is the whole "Near players" start, while `net.holdSend` is true: wait for it to end before sending, and let an arrival's
+  "tell me yours" word pass without a state. The server gives a leaver's number to the next arrival at once, so "is this number in the room"
+  does not mean "is this player still here".
 - **A remote player's slot stays held for 30 s after they drop** and nothing announces it, so their last state keeps being drawn. A feature that needs
   to know the player is still live asks `RemotePlayer.heardWithin(serverNow, ms)` and sends its own heartbeat bit (state is otherwise sent only on change, keepalive 20 s).
 - **Every deed has an achievement.** `deed(s, "x")` (`game/src/sim/deeds.ts`) counts something an achievement waits for; `achievement-deeds-unit` fails for one without.

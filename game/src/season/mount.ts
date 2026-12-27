@@ -26,7 +26,7 @@ import { liftClosedReason, UPPER_TOP_M } from "../weather/runtime";
 import { fmtTemp } from "../weather/events";
 import { toursOf } from "../../../places/levi/content/tours/state";
 import { onSeasonChange, season, seasonWallMs, toRealNewYear } from "./index";
-import { type BurstLog, FireworksShow, type Launch } from "./fireworks";
+import { type BurstLog, FireworksShow, heardFrom, type Launch } from "./fireworks";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import type { Wheels } from "../player/wheels";
 import type { LocalHands } from "../hands/local";
@@ -36,6 +36,8 @@ import { treeLightMaterial } from "./treeLights";
 import { villageShells } from "./villageShow";
 import { crowdPlaces, crowdSize, midnightShow, realCrowdSize, type ShowSites, showSites, signSpot, signStep, signText, signViewLast } from "./newYear";
 import { rocketActionLabel, rocketCount, rocketsAllowed, rocketWheelSlots } from "./rockets";
+import { BOOTH_SPARKLERS, boothChoices, buySparklers, sparklersSold } from "./sparklers";
+import type { ChoiceWheel } from "../ui/choiceWheel";
 import { onScreen } from "./signPlate";
 import type { Box } from "../ui/tagSpots";
 import { power } from "../world/power";
@@ -58,6 +60,7 @@ export interface SeasonDeps {
   wheels: Wheels;
   hands: LocalHands;
   net?: Net;
+  choice?: Pick<ChoiceWheel, "open">;
   /** the guests of the room the player is in celebrate; false when nobody is there */
   cheerIndoors?: (seconds: number) => boolean;
 }
@@ -497,8 +500,13 @@ export class SeasonWx {
       id: "season:rockets-buy",
       priority: PRIORITY.door - 10,
       focus: "static",
-      label: (s) => (this.nearStand(s) ? `Buy fireworks: 3 rockets €${this.rocketPrice()}${rocketCount(s) ? ` (you have ${rocketCount(s)})` : ""}` : null),
-      run: (s) => this.buyRockets(s),
+      label: (s) =>
+        !this.nearStand(s)
+          ? null
+          : this.sellsSparklers()
+            ? "Buy fireworks"
+            : `Buy fireworks: 3 rockets €${this.rocketPrice()}${rocketCount(s) ? ` (you have ${rocketCount(s)})` : ""}`,
+      run: (s) => (this.sellsSparklers() ? this.openBooth(s) : this.buyRockets(s)),
       at: () => this.standSpots[0] ?? null,
     });
     registerAction({
@@ -559,6 +567,27 @@ export class SeasonWx {
     if (!e || s.interior || this.giftTaken(s, e.key)) return false;
     const d = Math.hypot(e.x - s.player.x, e.z - s.player.z);
     return d < 1.8 && (d < 0.8 || aimAt(s.player.x, s.player.z, s.player.yaw, e.x, e.z) > 0.7);
+  }
+  private sellsSparklers(): boolean {
+    return !!this.o.choice && sparklersSold(season().id);
+  }
+  private openBooth(s: SimState): void {
+    this.o.choice?.open({
+      title: "RAKETTI-RASSE",
+      line: power.cut > 0.5 ? "Cash only. The till is a shoebox anyway." : "Cash only.",
+      wallet: true,
+      stay: true,
+      choices: boothChoices(s, this.rocketPrice()),
+      rebuild: () => boothChoices(s, this.rocketPrice()),
+      keep: () => this.nearStand(s),
+      onPick: (c) => (c.id === BOOTH_SPARKLERS ? this.buySparklerPack(s) : this.buyRockets(s)),
+    });
+  }
+  private buySparklerPack(s: SimState): void {
+    if (!buySparklers(s).ok) return;
+    cueHand({ kind: "take", item: "pack", at: this.standSpots[0] ?? null, pocket: true });
+    s.events.push({ text: 'Rasse: "Hold the grey end. The other grey end. They light once it is dark."', kind: "good" });
+    audio.play("cash", null, { bus: "ui" });
   }
   private buyRockets(s: SimState): void {
     const p = this.rocketPrice();
@@ -676,7 +705,7 @@ export class SeasonWx {
   update(dt: number, s: SimState, camera: THREE.Camera, viewportH: number, paused: boolean): void {
     const t0 = performance.now();
     this.time += dt;
-    this.camPos.copy(camera.position);
+    heardFrom(this.camPos, s, camera.position);
     const sea = season();
     const now = wx.now;
     const h = hh(now);
@@ -885,7 +914,7 @@ export class SeasonWx {
           );
       }
     }
-    const cam = camera.position;
+    const cam = this.camPos;
     if (nye) {
       if (k !== this.showDay) {
         this.showDay = k;
@@ -921,7 +950,7 @@ export class SeasonWx {
     }
     this.prevWallSec = ws;
     this.prevNow = now;
-    this.fw.update(paused ? 0 : dt, camera, viewportH, !indoors);
+    this.fw.update(paused ? 0 : dt, camera, viewportH, !indoors, this.camPos);
     this.fw.group.visible = !indoors;
     this.t.fwMs += (performance.now() - t0 - this.t.fwMs) * 0.05;
   }

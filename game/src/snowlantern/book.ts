@@ -1,0 +1,230 @@
+import type { QuestOp } from "../net/protocol";
+import { BUILT, type Lantern, MAX_MINE, MAX_SHOWN, ROOM_M, isBuilt, nearest, oldestOwnOver, stateOf } from "./rules.ts";
+import { ASK, GONE, PUT, type Put, decodePut, encodePut, SID_MAX, validLantern } from "./wire.ts";
+
+const SEND_EVERY_S = 0.4;
+const ANSWER_MIN_S = 0.3;
+const ANSWER_SPREAD_S = 1.2;
+const OWNER_AWAY_S = 6;
+const NEVER_TOLD = -1;
+
+export interface BookNet {
+  online(): boolean;
+  selfId(): number;
+  send(op: QuestOp, data: number[]): boolean;
+  /** Refused sooner than `send`: for what the player did not just do. */
+  sendCatchUp(op: QuestOp, data: number[]): boolean;
+  inRoom(id: number): boolean;
+}
+
+export interface BookGround {
+  heightAt(x: number, z: number): number;
+  /** Whether a lantern another player tells of may stand there. */
+  free(x: number, z: number): boolean;
+}
+
+const _put: Put = { sid: 0, x: 0, z: 0, stage: 0, lit: false };
+const anyLantern = (): boolean => true;
+
+/** Every snow lantern this page knows, the player's own and those friends told of, and what the room has heard of the own ones. */
+export class LanternBook {
+  readonly list: Lantern[] = [];
+  /** Goes up whenever what is drawn changes. */
+  version = 0;
+  private nextSid: number;
+  private readonly gone: number[] = [];
+  private asking = false;
+  private missed = false;
+  private sendS = 0;
+  private answerS = Number.POSITIVE_INFINITY;
+
+  constructor(
+    private readonly net: BookNet,
+    private readonly ground: BookGround,
+    private readonly random: () => number = Math.random,
+  ) {
+    this.nextSid = 1 + Math.floor(random() * (SID_MAX - 1000));
+  }
+
+  begin(x: number, z: number): Lantern {
+    const l = this.add(0, this.nextSid, x, z, 1, false);
+    this.nextSid = (this.nextSid % SID_MAX) + 1;
+    const over = oldestOwnOver(this.list, MAX_MINE);
+    if (over) this.remove(over);
+    return l;
+  }
+
+  addRing(l: Lantern): void {
+    if (isBuilt(l)) return;
+    l.stage++;
+    l.ringAgeS = 0;
+    this.version++;
+  }
+
+  light(l: Lantern): void {
+    if (!isBuilt(l) || l.lit) return;
+    l.lit = true;
+    this.version++;
+  }
+
+  remove(l: Lantern): void {
+    const i = this.list.indexOf(l);
+    if (i < 0) return;
+    this.list.splice(i, 1);
+    this.version++;
+    if (l.owner === 0 && l.told !== NEVER_TOLD) this.gone.push(l.sid);
+    if (this.missed) {
+      this.missed = false;
+      this.asking = true;
+    }
+  }
+
+  /** In a room, again or for the first time: friends' lanterns are learnt anew, and the room hears of the own ones. */
+  welcome(): void {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const l = this.list[i];
+      if (l.owner !== 0) this.list.splice(i, 1);
+      else {
+        l.told = NEVER_TOLD;
+        l.retell = true;
+      }
+    }
+    this.gone.length = 0;
+    this.missed = false;
+    this.asking = true;
+    this.answerS = Number.POSITIVE_INFINITY;
+    this.version++;
+  }
+
+  hear(id: number, op: string, data: readonly unknown[]): void {
+    if (id === this.net.selfId() || id <= 0 || !validLantern(op, data)) return;
+    if (op === ASK) {
+      this.forget(id);
+      this.answerS = Math.min(this.answerS, ANSWER_MIN_S + this.random() * ANSWER_SPREAD_S);
+      return;
+    }
+    const known = this.list.find((l) => l.owner === id && l.sid === data[0]);
+    if (op === GONE) {
+      if (known) this.remove(known);
+      return;
+    }
+    const p = decodePut(data, _put);
+    if (!this.ground.free(p.x, p.z)) {
+      if (known) this.remove(known);
+      return;
+    }
+    const l = known ?? this.heardNew(id, p);
+    if (!l) return;
+    if (p.stage > l.stage) l.ringAgeS = 0;
+    l.x = p.x;
+    l.z = p.z;
+    l.y = this.ground.heightAt(p.x, p.z);
+    l.stage = p.stage;
+    l.lit = p.lit;
+    this.version++;
+  }
+
+  /** Whoever asks has just come into the room and tells their own anew, so what an earlier holder of that number left is not theirs. */
+  private forget(id: number): void {
+    for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].owner === id) this.remove(this.list[i]);
+  }
+
+  private heardNew(id: number, p: Put): Lantern | null {
+    for (let inWay = this.inWay(p); inWay; inWay = this.inWay(p)) {
+      const yields = inWay.owner === 0 ? inWay.stage === 1 && id < this.net.selfId() : inWay.ownerAwayS > 0;
+      if (!yields) return this.miss();
+      this.remove(inWay);
+    }
+    let theirs = 0;
+    let friends = 0;
+    let oldest: Lantern | null = null;
+    for (const l of this.list) {
+      if (l.owner !== 0) friends++;
+      if (l.owner !== id) continue;
+      oldest ??= l;
+      theirs++;
+    }
+    if (oldest && theirs >= MAX_MINE) {
+      this.remove(oldest);
+      friends--;
+    }
+    if (friends >= MAX_SHOWN - MAX_MINE) return this.miss();
+    return this.add(id, p.sid, p.x, p.z, p.stage, p.lit);
+  }
+
+  /** A lantern that stands in the room but not here: asked for again once one here goes. */
+  private miss(): null {
+    this.missed = true;
+    return null;
+  }
+
+  private inWay(p: Put): Lantern | null {
+    return nearest(this.list, p.x, p.z, ROOM_M, anyLantern);
+  }
+
+  private add(owner: number, sid: number, x: number, z: number, stage: number, lit: boolean): Lantern {
+    const l: Lantern = {
+      owner,
+      sid,
+      x,
+      z,
+      y: this.ground.heightAt(x, z),
+      stage: Math.min(stage, BUILT),
+      lit,
+      told: NEVER_TOLD,
+      retell: false,
+      ownerAwayS: 0,
+      ringAgeS: 0,
+    };
+    this.list.push(l);
+    this.version++;
+    return l;
+  }
+
+  tick(dt: number): void {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const l = this.list[i];
+      l.ringAgeS += dt;
+      if (l.owner === 0) continue;
+      l.ownerAwayS = this.net.inRoom(l.owner) ? 0 : l.ownerAwayS + dt;
+      if (l.ownerAwayS > OWNER_AWAY_S) this.remove(l);
+    }
+    if (!this.net.online()) return;
+    this.answerS -= dt;
+    if (this.answerS <= 0) {
+      this.answerS = Number.POSITIVE_INFINITY;
+      for (const l of this.list) if (l.owner === 0) l.retell = true;
+    }
+    this.sendS -= dt;
+    if (this.sendS > 0) return;
+    this.sendS = SEND_EVERY_S;
+    this.sendOne();
+  }
+
+  private sendOne(): void {
+    if (this.asking && this.net.sendCatchUp(ASK, [])) {
+      this.asking = false;
+      for (const l of this.list) if (l.owner === 0) l.retell = true;
+      return;
+    }
+    if (this.gone.length) {
+      if (this.net.send(GONE, [this.gone[0]])) this.gone.shift();
+      return;
+    }
+    for (const l of this.list) {
+      if (l.owner !== 0 || l.told === stateOf(l)) continue;
+      if (this.net.send(PUT, encodePut(l.sid, l.x, l.z, stateOf(l)))) this.told(l);
+      return;
+    }
+    for (const l of this.list) {
+      if (l.owner !== 0 || !l.retell) continue;
+      if (this.net.sendCatchUp(PUT, encodePut(l.sid, l.x, l.z, stateOf(l)))) this.told(l);
+      return;
+    }
+  }
+
+  private told(l: Lantern): void {
+    l.told = stateOf(l);
+    l.retell = false;
+  }
+}

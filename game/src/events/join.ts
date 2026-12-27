@@ -7,17 +7,30 @@ import type { Net } from "../net";
 import type { Pose, Look } from "../npc/rig";
 import { registerAction, PRIORITY } from "../player/actions";
 import { reportScore } from "../scores/report";
-import { weather } from "../render/weather";
+import { nightNow, weather } from "../render/weather";
+import { SPARKLER_BURN_S, type SparklerFrom, sparklerFrom, sparklerLabel, sparklerWheelSlots, takeSparkler } from "../season/sparklers";
+import type { Wheels } from "../player/wheels";
 import { bandNow, gigOn } from "../../../places/levi/content/interiors/band";
 import { hourOfDay } from "../sim";
 import { grazing, torchS, type HappState, type Rules } from "./rules";
 import type { Happening } from "./schedule";
 import { BusLine } from "../bus/line";
 import { JK } from "../bus/wire";
-import { JoinView, type JoinLocal } from "./joinView";
+import { JoinView, type JoinLocal, type JoinViewOpts } from "./joinView";
 import { clamp, pick } from "../math.ts";
+import { audio } from "../audio";
 
 const o4 = [0, 0, 0, 0];
+const FIZZ_GAIN = 1.4;
+const OWN_FIZZ = { ref: 7, gain: FIZZ_GAIN };
+const FRIEND_FIZZ = { ref: 5, gain: FIZZ_GAIN };
+
+const SPARKLER_LINES = [
+  "You write your name in the air. Badly.",
+  "You are seven years old again, but with glögi.",
+  "You draw a heart. It comes out as a potato.",
+  "Sparks land on your mitten. The mitten has seen worse.",
+];
 
 interface TorchRun {
   id: string;
@@ -43,6 +56,7 @@ export interface JoinOpts {
   camera: THREE.Camera;
   lastShot: () => string | null;
   seasonStars: () => number;
+  wheels: Pick<Wheels, "equipExtras">;
 }
 
 export class EventJoin {
@@ -60,6 +74,7 @@ export class EventJoin {
     private bus: BusLine,
   ) {
     this.actions();
+    o.wheels.equipExtras.push((s) => sparklerWheelSlots(s, this.sparklerOffer(s), () => this.lightSparkler(s)));
   }
 
   private torchH(s: SimState): Happening | null {
@@ -117,16 +132,10 @@ export class EventJoin {
       minor: true,
       ambient: true,
       label: (s) => {
-        if (this.time < this.sparkUntil || this.torch?.lit || !this.outdoorsOnFoot(s) || !this.fireworksOn(s)) return null;
-        const sq = this.o.rules.P.square;
-        return Math.hypot(s.player.x - sq[0], s.player.z - sq[1]) < 450 ? "Light a sparkler" : null;
+        const from = this.sparklerOffer(s);
+        return from === "pack" && s.player.mode === "walk" && this.auroraOn(s) ? null : sparklerLabel(s, from);
       },
-      run: (s) => {
-        this.sparkUntil = this.time + 60;
-        this.stats.sparklers++;
-        s.stats.fun += 3;
-        this.o.toast(pick(["You write your name in the air. Badly.", "You are seven years old again, but with glögi."]), "good");
-      },
+      run: (s) => this.lightSparkler(s),
     });
     registerAction({
       id: "join:aurora-lie",
@@ -164,6 +173,23 @@ export class EventJoin {
       },
       run: (s) => this.doClap(s),
     });
+  }
+
+  private sparklerOffer(s: SimState): SparklerFrom | null {
+    if (this.time < this.sparkUntil || this.torch?.lit || this.lie || !this.outdoorsOnFoot(s)) return null;
+    const sq = this.o.rules.P.square;
+    const atShow = this.fireworksOn(s) && Math.hypot(s.player.x - sq[0], s.player.z - sq[1]) < 450;
+    return sparklerFrom(s, atShow, nightNow(hourOfDay(s)));
+  }
+
+  private lightSparkler(s: SimState): void {
+    const from = this.sparklerOffer(s);
+    if (!from) return;
+    takeSparkler(s, from);
+    this.sparkUntil = this.time + SPARKLER_BURN_S;
+    this.stats.sparklers++;
+    s.stats.fun += 3;
+    this.o.toast(pick(SPARKLER_LINES), "good");
   }
 
   private auroraOn(s: SimState): boolean {
@@ -324,6 +350,9 @@ export class EventJoin {
   }
 
   private readonly derby: JoinLocal = { kind: JK.derby, lift: 0 };
+  private readonly lying: JoinLocal = { kind: JK.lie, lift: 0 };
+  private readonly torchUp: JoinLocal = { kind: JK.torch, lift: 0 };
+  private readonly sparkling: JoinLocal = { kind: JK.sparkler, lift: 0, left: 1 };
 
   local(): JoinLocal | null {
     const sled = (this.o.getState() as SimState & { happenings?: HappState }).happenings?.sled;
@@ -331,10 +360,11 @@ export class EventJoin {
       this.derby.lift = grazing(sled.stop);
       return this.derby;
     }
-    if (this.lie) return { kind: JK.lie, lift: 0 };
-    if (this.torch?.lit) return { kind: JK.torch, lift: 0 };
-    if (this.time < this.sparkUntil) return { kind: JK.sparkler, lift: 0 };
-    return null;
+    if (this.lie) return this.lying;
+    if (this.torch?.lit) return this.torchUp;
+    if (this.time >= this.sparkUntil) return null;
+    this.sparkling.left = (this.sparkUntil - this.time) / SPARKLER_BURN_S;
+    return this.sparkling;
   }
 
   debug(): unknown {
@@ -348,9 +378,10 @@ export function mountJoin(o: JoinOpts) {
   const view = new JoinView({
     scene: o.scene,
     avatar: o.avatar,
-    net: o.net as { joinBits?: () => number } | null,
+    net: o.net as JoinViewOpts["net"],
     local: () => bus.riding ?? ev.local(),
     pinLight: (l) => o.world.pinLight?.(l),
+    fizz: (x, y, z, own) => audio.playOutdoors("fizz", x, y, z, own ? OWN_FIZZ : FRIEND_FIZZ),
   });
   return {
     bus,

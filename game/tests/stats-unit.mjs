@@ -102,6 +102,8 @@ const cap = {};
 for (let i = 0; i < MAP_CAP.f; i++) cap["x" + i] = 1;
 mergeAgg(be, { f: { ...cap, "s:ski": 4 } });
 ok(be.f["s:ski"] === 4, "fixed event names are never folded into other");
+mergeAgg(be, { f: { "villager:fault": 2, "villager:answer": 1, late: 1 } });
+ok(be.f["villager:fault"] === 2 && be.f["villager:answer"] === 1 && !("late" in be.f), "nor is what the server counts about the talking villager");
 const ed = { first: "2026-12-11", last: "", steps: [] };
 const pr = { skied: 10, lift: true, inside: false, drinks: 0, drive: false, crashed: false, played: 301 };
 ok(newSteps(ed, pr).join() === "lift,min5", "new steps reported");

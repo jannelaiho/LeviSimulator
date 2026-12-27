@@ -302,7 +302,7 @@ const clap = (late) => {
 check(clap(0.1) && !clap(0.25), "a clap has to be near the beat");
 {
   const s = { player: { x: 0, z: 0, yaw: 0, mode: "inside" }, interior: { id: "arena", x: 0, z: 0, yaw: 0, seat: -1 }, time: 22 * 60, stats: { fun: 0 } };
-  const join = new m.EventJoin({ rules: { P: { arena: { id: "arena" } } }, toast() {} }, {});
+  const join = new m.EventJoin({ rules: { P: { arena: { id: "arena" } } }, toast() {}, wheels: { equipExtras: [] } }, {});
   let gave = 0;
   const off = m.registerAction({
     id: "social:give",

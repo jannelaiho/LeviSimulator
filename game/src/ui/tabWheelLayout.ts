@@ -1,8 +1,9 @@
-import { confirmsHighlight, keyIndex, stepDir } from "./wheelKeys";
+import { confirmsHighlight, keyIndex, slotKey, stepDir, TEN_KEYS } from "./wheelKeys";
 
 export type WheelTab = "gear" | "emotes";
 
 export const SWIPE_PX = 26;
+export const EXTRA_KEYS = "ZXCVHJU";
 
 export function otherTab(t: WheelTab): WheelTab {
   return t === "gear" ? "emotes" : "gear";
@@ -112,6 +113,15 @@ export function cycleAt(st: Stack, d: number): number {
   return n ? (((st.at + d) % n) + n) % n : 0;
 }
 
+export function extraKey(i: number): string {
+  const letter = i < 10 ? "" : slotKey(i, EXTRA_KEYS);
+  return letter && `Key${letter}`;
+}
+
+export function hintWithExtraKeys(hint: string, names: readonly string[]): string {
+  return names.length ? hint.replace(TEN_KEYS, () => `${TEN_KEYS} ${names.join(" ")}`) : hint;
+}
+
 export type TabKey =
   { a: "pick"; i: number } | { a: "highlight"; i: number } | { a: "cycle"; d: 1 | -1 } | { a: "step"; d: 1 | -1 } | { a: "commit" } | { a: "none" };
 
@@ -119,7 +129,7 @@ export function tabKey(
   code: string,
   o: { slots: number; sel: number; stacked: (i: number) => boolean; off: (i: number) => boolean; keyHighlighted: boolean },
 ): TabKey {
-  const i = keyIndex(code);
+  const i = keyIndex(code, EXTRA_KEYS);
   if (i >= 0) {
     if (i >= o.slots || o.off(i)) return { a: "none" };
     if (!o.stacked(i)) return { a: "pick", i };

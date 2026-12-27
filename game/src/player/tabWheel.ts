@@ -1,12 +1,15 @@
-import { keyText, withKeyLayout } from "../ui/keyLayout";
+import { keyName, keyText, withKeyLayout } from "../ui/keyLayout";
 import type { SimState } from "../sim";
 import { isGun } from "../combat/weapons";
 import { AT_HUB, RadialWheel, type WheelSlot } from "../ui/radialWheel";
 import {
   cycleAt,
+  EXTRA_KEYS,
+  extraKey,
   extraMember,
   FAMILY_NAME,
   fixedMember,
+  hintWithExtraKeys,
   isSwipe,
   otherTab,
   movedOffTap,
@@ -21,7 +24,7 @@ import {
   type StackMember,
   type WheelTab,
 } from "../ui/tabWheelLayout";
-import { keysHint, stepSlot } from "../ui/wheelKeys";
+import { keysHint, slotKey, stepSlot } from "../ui/wheelKeys";
 import { touchText } from "../ui/touchTexts";
 import { EMOTES } from "./emotes";
 import { DROP_KEY, placeWheel, ringLabel, wheelCss, wheelGeometry, type TabWheelHost, type WheelEntry, WHEEL_ICON } from "./wheelParts";
@@ -158,7 +161,7 @@ export class TabWheel {
       off: this.off.slice(),
       sel: this.w.selected,
       focus,
-      keys: this.slotEntry.map((_, i) => (i < 9 ? String(i + 1) : i === 9 ? "0" : "")),
+      keys: this.slotEntry.map((_, i) => slotKey(i, EXTRA_KEYS)),
       stacks:
         focus === "gear"
           ? this.stacks.map((st) => ({ fam: st.fam, at: st.at, of: st.members.length, labels: st.members.map((m) => this.members[m].label) }))
@@ -439,7 +442,9 @@ export class TabWheel {
       const st = gear ? this.stacks[i] : null;
       if (!e) return { icon: "", label: st ? FAMILY_NAME[st.fam] : "", disabled: true };
       const n = st?.members.length ?? 0;
+      const extra = extraKey(i);
       return {
+        key: extra ? keyName(extra) : undefined,
         icon: WHEEL_ICON[e.icon],
         label: ringLabel(e.label),
         full: e.label,
@@ -458,7 +463,9 @@ export class TabWheel {
     const n = this.slotEntry.length;
     const stacks = op.focus === "gear" && this.stacks.some((st) => st.members.length > 1);
     const hint = touch ? (stacks ? "‹ ›: next in a stack" : "Tap here: close") : `${keysHint(n)} · RMB / Q: tab${stacks ? " · ↑↓ / wheel: stack" : ""}`;
-    this.w.retitle("", keyText(hint), "…");
+    const extras: string[] = [];
+    if (!touch) for (let i = 10; i < n && extraKey(i); i++) extras.push(keyName(extraKey(i)));
+    this.w.retitle("", hintWithExtraKeys(keyText(hint), extras), "…");
     const s = this.host.getState();
     this.tabEls.gear.classList.toggle("on", op.focus === "gear");
     this.tabEls.emotes.classList.toggle("on", op.focus === "emotes");

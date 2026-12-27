@@ -8,6 +8,7 @@ import { fakePointerLock } from "./helpers/pointerLock.mjs";
 
 export * as play from "./helpers/play.mjs";
 export { phoneContext } from "./helpers/playerLooks.mjs";
+export { recordSounds, saveSounds, takeSounds } from "./helpers/soundLog.mjs";
 export { thumbs } from "./helpers/thumbs.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -96,21 +97,30 @@ const drawView = ({ at, offset, fov, type = "image/png" }) => {
 export async function warmCloseUps(page) {
   await page.evaluate(drawView, { offset: [4, 2, 4], fov: 45 });
 }
+const CANVAS_SHOT_OPTIONS = ["at", "offset", "fov", "when", "timeout"];
 /**
  * A picture read from the game's canvas, for when `page.screenshot` times out (two players at a large size in a cloud session).
  * No HUD: only the scene. `offset` ([dx, dy, dz] from `at`, the player without it) looks from another side; without it the game
  * camera is used. `when` runs in the page and the frame is drawn in the same task it first returns true, to catch a punch landing.
- * Returns the file. Throws when `when` did not come true in `timeout` ms.
+ * In a room `at` is in room metres, as for `closeUps`. Returns the file. Throws when `when` did not come true in `timeout` ms, for
+ * a name that is not a text, for an option it does not know and when the camera would stand outside the room of the point.
  */
-export async function canvasShot(page, label, { at = null, offset = null, fov = 45, when = null, timeout = 15000 } = {}) {
+export async function canvasShot(page, label, options = {}) {
+  if (typeof label !== "string" || !label)
+    throw new Error(
+      `canvasShot: the second argument is the name of the picture, a text, not ${label === "" ? "an empty one" : label === null ? "null" : `a value of type ${typeof label}`}`,
+    );
+  const unknown = Object.keys(options).filter((key) => !CANVAS_SHOT_OPTIONS.includes(key));
+  if (unknown.length) throw new Error(`canvasShot "${label}": no such option as ${unknown.join(", ")}; it takes ${CANVAS_SHOT_OPTIONS.join(", ")}`);
+  const { at = null, offset = null, fov = 45, when = null, timeout = 15000 } = options;
   if (at && !offset) throw new Error("canvasShot: `at` needs an `offset` to look at it from");
-  const url = await page.evaluate(`new Promise((resolve, reject) => {
+  const shot = await page.evaluate(`new Promise((resolve, reject) => {
     const draw = ${drawView};
     const when = ${when ?? "null"};
     const end = performance.now() + ${Number(timeout)};
     const tick = () => {
       try {
-        if (!when || when()) resolve(draw(${JSON.stringify({ at, offset, fov, type: "image/jpeg" })}).url);
+        if (!when || when()) resolve(draw(${JSON.stringify({ at, offset, fov, type: "image/jpeg" })}));
         else if (performance.now() > end) resolve(null);
         else requestAnimationFrame(tick);
       } catch (e) {
@@ -119,7 +129,12 @@ export async function canvasShot(page, label, { at = null, offset = null, fov = 
     };
     tick();
   })`);
-  if (!url) throw new Error(`canvasShot "${label}": \`when\` did not come true in ${timeout} ms`);
+  if (!shot) throw new Error(`canvasShot "${label}": \`when\` did not come true in ${timeout} ms`);
+  if (offset && shot.outside)
+    throw new Error(
+      `canvasShot "${label}": the page is in a room and the camera would stand outside the room of the point, so the picture would be a wall. In a room \`at\` is in room metres, as \`state.interior.x\` and \`z\` are, not world metres; keep \`offset\` inside the walls`,
+    );
+  const { url } = shot;
   const file = shotFile(label).replace(/png$/, "jpg");
   fs.writeFileSync(file, url.slice(url.indexOf(",") + 1), "base64");
   return file;
@@ -240,14 +255,25 @@ export async function needRealTime(browser, pages, what) {
 /** Pages whose own timers stand still unless frames are run: `waitForFunction` polls with them, so it would look only once. */
 export const standing = new WeakSet();
 
-/** Polls `fn(arg)` in the page until truthy; null after `timeout` ms. Never throws, except on a seeded page, where nothing runs the frames it may be waiting for. */
-export const until = (page, fn, arg, timeout = 15000) =>
-  standing.has(page)
+/**
+ * Polls `fn(arg)` in the page until truthy; null after `timeout` ms. It does not throw when the time runs out, except on a seeded page,
+ * where nothing runs the frames it may be waiting for. A number as `arg` with no `timeout` after it throws: it is most likely a timeout in the wrong place.
+ */
+export function until(page, fn, arg, ...rest) {
+  if (typeof arg === "number" && !rest.length)
+    return Promise.reject(
+      new Error(
+        `until: ${arg} is passed as the argument of the function and the wait would end after 15 s: write until(page, fn, null, ${arg}) for a timeout, or until(page, fn, ${arg}, 15000) when the function takes it`,
+      ),
+    );
+  const [timeout = 15000] = rest;
+  return standing.has(page)
     ? untilStanding(page, fn, arg, timeout)
     : page.waitForFunction(fn, arg, { timeout: timeout * SLACK, polling: 50 }).then(
         (h) => h.jsonValue(),
         () => null,
       );
+}
 async function untilStanding(page, fn, arg, timeout) {
   const look = () =>
     page.evaluate(fn, arg).then(
@@ -520,6 +546,11 @@ export async function resumeGame(page, { online = false, timeoutMs = 45000 * SLA
   if (!(await skipIntro(page, { timeoutMs }))) throw new Error("resumeGame: HUD never came up");
   if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
   return page;
+}
+/** Reloads an open player's page and plays on as the same character; on a page with debug in its address it also waits until the player is online again (`online: false` for a build served without a server). */
+export async function reloadPlayer(page, { online = page.url().includes("debug") } = {}) {
+  await page.reload();
+  return resumeGame(page, { online });
 }
 /** A waiting ski class, or another player's skier or walker, only appears out of view: turns the camera round for a moment, then back. Stand at least 12 m from the spot, or the turned camera still sees it. */
 export async function lookAway(page, seconds = 1.5) {

@@ -35,7 +35,7 @@ export class SkiSpray {
 
   constructor(
     private scene: THREE.Scene,
-    private heightAt: (x: number, z: number) => number,
+    readonly heightAt: (x: number, z: number) => number,
   ) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));

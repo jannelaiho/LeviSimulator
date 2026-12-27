@@ -1,3 +1,4 @@
+import type { QuestOp } from "../../../../game/src/net/protocol";
 import { type AppContext, defineFeature, type Handles } from "../../../../game/src/features/context";
 import { PRIORITY, registerAction } from "../../../../game/src/player/actions";
 import type { SimState } from "../../../../game/src/sim";
@@ -51,7 +52,7 @@ function createLink(ctx: AppContext, net: Net, molkky: Molkky, ice: IceFishing) 
     molkky,
     ice,
     follow: new MolkkyFollow(() => (online() ? net.selfId : 0)),
-    retry: [] as [string, string, (number | string)[]][],
+    retry: [] as [QuestOp, string, (number | string)[]][],
     run: 0,
     lastOpen: -99,
     askedHost: 0,
@@ -83,7 +84,7 @@ function online(w: Link): boolean {
   return w.net.client.isOnline && w.net.selfId > 0;
 }
 
-function send(w: Link, op: string, qid: string, data: (number | string)[]): void {
+function send(w: Link, op: QuestOp, qid: string, data: (number | string)[]): void {
   if (!online(w)) return;
   if (!w.net.sendQuest(op, qid, data) && w.retry.length < RETRY_MAX) w.retry.push([op, qid, data]);
 }

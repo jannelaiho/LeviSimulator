@@ -60,6 +60,7 @@ const OF_SOMEBODY = {
   "hand, robbing": (who) => `Rob the ${who}`,
   "hand, pockets": (who) => `Go through ${who}'s pockets`,
   "hand, giving": (who) => `Give something to ${who}`,
+  "drink, clinking": (who) => `Clink glasses with ${who}`,
   "flag, a race": (who) => `Join ${who}'s race down the Front slope`,
   "flag, a sled race": (who) => `Join ${who}'s kick-sled race along the village`,
   "talk, joining": (who) => `Join ${who} in the ice hole: last one in wins`,

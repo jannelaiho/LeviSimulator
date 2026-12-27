@@ -464,10 +464,13 @@ export { TALKING_VILLAGER_ENABLED } from "./src/flags.ts";
     "e2e/helpers/versions.mjs",
     "e2e/break-check.mjs",
   ];
-  const optionsOf = (f) => [...readFileSync(new URL(f, import.meta.url), "utf8").matchAll(/\bdev"?,?\s+"?(-[\w-]+)/g)].map((m) => m[1]);
-  const bare = starts.filter((f) => !optionsOf(f).length || optionsOf(f).some((o) => o !== "--local"));
+  const startsIn = (f) =>
+    readFileSync(new URL(f, import.meta.url), "utf8")
+      .replace(/^\s*(?:#|\/\/).*$/gm, "")
+      .match(/(?:wrangler(?:Place)?(?:\.m?js)?"?,?\s+"?dev|^\s*"dev")"?,?\s(?:[^\]\n]|(?<=[,\\]\s*)\n)*/gm) ?? [];
+  const bare = starts.filter((f) => !startsIn(f).length || startsIn(f).some((start) => !/--local\b/.test(start)));
   ok(!bare.length, `local servers start without asking Cloudflare for the model${bare.map((f) => `\n     ${f}`).join("")}`);
-  ok(optionsOf(starts[0]).length === 2, "both starts of the test runner are looked at");
+  ok(startsIn(starts[0]).length >= 2, "both starts of the test runner are looked at");
 }
 ok(M.feature.enabled === M.TALKING_VILLAGER_ENABLED, "the flag decides whether players meet him");
 {
@@ -609,9 +612,15 @@ ok(asked.at(-1).before.length === 0, "so does a long silence");
   ok(said.at(-1).t === M.KIND.en && !quietAfter() && said.at(-1).t === M.KIND.en && quietAfter(), "the kind line is said twice, and no more");
   pass(125);
   await talk("I want to die");
-  reply = async () => Response.json({ answer: "Joo." });
+  reply = () => new Promise((r) => (late = r));
   await talk("Never mind");
-  ok(said.at(-1).t === "Joo." && quietAfter(), "a new question ends the wait for a repeat");
+  const asking = said.length;
+  pass(10);
+  ok(said.length > asking && said.slice(asking).every((b) => b.t === M.THINKING), "a new question ends the wait for a repeat");
+  late(Response.json({ answer: "Joo." }));
+  await new Promise((r) => setTimeout(r, 5));
+  reply = async () => Response.json({ answer: "Joo." });
+  ok(said.at(-1).t === "Joo." && quietAfter(), "and its answer is not repeated either");
   pass(125);
   await talk("I want to die");
   s.player.x += 20;

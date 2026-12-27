@@ -14,6 +14,15 @@ const REAL_MIDNIGHT_MIN = 2;
 
 export const noNewYear = (): NewYearNow => ({ season: false, eve: false, firstDay: false, yearTurns: false, tinRead: false });
 
+const CLOCK_SLACK_MS = 60_000;
+
+/** False while the season follows another date than the game's clock, as under a date in the address. */
+export const ownClock = (seasonMs: number, clockMs: number): boolean => Math.abs(seasonMs - clockMs) < CLOCK_SLACK_MS;
+
+export function forgetNewYear(out: NewYearNow): void {
+  out.season = out.eve = out.firstDay = out.yearTurns = false;
+}
+
 /** `realMin` is the real minutes until the year changes in Finland, null when it is not near. */
 export function tellNewYear(out: NewYearNow, { id, month, day, hour }: Pick<Season, "id" | "month" | "day" | "hour">, realMin: number | null): void {
   out.season = id === "nye";

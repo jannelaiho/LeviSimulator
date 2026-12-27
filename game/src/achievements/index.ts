@@ -16,10 +16,10 @@ import { AchEngine, cleanChar, type CharAch, type Env, type Grant, type Owed } f
 import { AchStore } from "./store";
 import { AchApp, rewardText } from "./app";
 import { onFeedStat } from "../player/frostafeed";
-import { season, toRealNewYear } from "../season";
+import { season, seasonWallMs, toRealNewYear } from "../season";
 import { tinMark } from "../newyeartin/castMark";
 import { VILLAGE_SQUARE } from "../sim/hopSpots";
-import { noNewYear, tellNewYear } from "./newYear";
+import { forgetNewYear, noNewYear, ownClock, tellNewYear } from "./newYear";
 
 export interface AchOptions {
   world: World;
@@ -47,17 +47,21 @@ function tinRead(): boolean {
   }
 }
 
-function mayEarn(): boolean {
-  const q = location.search;
-  const dev = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
-  if (!dev && !/[?&]debug\b/.test(q)) return true;
+function localTest(): boolean {
   const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  return local && /[?&]achvtest\b/.test(q);
+  return local && /[?&]achvtest\b/.test(location.search);
+}
+
+function mayEarn(): boolean {
+  const dev = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
+  if (!dev && !/[?&]debug\b/.test(location.search)) return true;
+  return localTest();
 }
 
 export class Achievements {
   readonly store = new AchStore();
   readonly live = mayEarn();
+  private readonly anyDate = localTest();
   private engines = new Map<string, AchEngine>();
   private env: Env;
   private t = 0;
@@ -175,7 +179,8 @@ export class Achievements {
     env.aurora = weather.aurora;
     env.remotes = this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
     const ny = (env.newYear ??= noNewYear());
-    tellNewYear(ny, season(), toRealNewYear());
+    if (this.anyDate || ownClock(seasonWallMs(), this.o.net.remotes.serverNow())) tellNewYear(ny, season(), toRealNewYear());
+    else forgetNewYear(ny);
     if (!ny.tinRead && (this.tinT += step) >= TIN_LOOK_S) {
       this.tinT = 0;
       ny.tinRead = tinRead();

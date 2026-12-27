@@ -671,6 +671,32 @@ for (const [from, end, what] of [
   ok(stands(b) === 0 && game.room.parked.get(CAR)[2] === 0, "a car whose pusher left before it came to rest can be cleared away");
 }
 {
+  const { game, a, b } = await start();
+  drive(a, 500);
+  game.run(1);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(3);
+  b.s.player.x = 500;
+  game.run(3);
+  game.room.parked.delete(CAR);
+  a.s.player.x = 700;
+  game.run(1);
+  a.sync.restate(carOf(a));
+  clearAway(a);
+  game.run(3);
+  ok(stands(a) === 0 && stands(b) === 0, `a car that the room has forgotten goes home for everybody (${stands(a)}, ${stands(b)})`);
+}
+{
+  const { game, a, b } = await start();
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(3);
+  game.say(a, ["k", CAR, 900, 0, 0, 0, 0, 0, 0, g.PK.moving]);
+  game.run(8);
+  clearAway(b);
+  game.run(1);
+  ok(stands(b) > 8, `a car heard to be moving is not taken for standing before ten seconds are over (${stands(b)})`);
+}
+{
   const { game, a } = await start();
   ok(a.sync.unreported(CAR), "a car I drive has yet to be reported");
   game.drop(a);

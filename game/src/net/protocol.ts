@@ -30,7 +30,8 @@
  *   ["q", op, questId, data]                 quest / co-op party message (src/quests): op in QUEST_OPS, questId [a-z0-9_]{1,24},
  *                                            data = array of <= 8 ints / short strings (validQuest); 3/s, burst 6
  *   ["k", ...WireParked]                     a parked car (world prop id) I knocked moved / stopped (validParked;
- *                                            near my last state; PARK_RATE/s). Sent on change, <= 10/s per car
+ *                                            near my last state, or put at rest anywhere when I am near where the
+ *                                            room has it; PARK_RATE/s). Sent on change, <= 10/s per car
  *   ["m", op, …]                             a thing dropped for others / picked up (src/drops/proto.ts; only with FX_DROPS)
  *   ["l", entry, …]                          village NPCs I own right now (validNpcEntries; only with FX_NPCS)
  *   ["w", ["s", …], ["l", …]]                both of one frame, handled one after the other (only with FX_PAIR)

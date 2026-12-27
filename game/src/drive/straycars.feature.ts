@@ -33,8 +33,12 @@ export default defineFeature("straycars", {
       const homes = propsRegistry.current?.takeables();
       if (!place || !homes || f.state.interior) return;
       sight.frustum.setFromProjectionMatrix(view.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse));
-      const cmd = strayToClear(driveOf(f.state), f.state.player, homes, place, eyes);
-      if (cmd) ctx.drive.queueDrive(cmd);
+      const d = driveOf(f.state);
+      const cmd = strayToClear(d, f.state.player, homes, place, eyes);
+      if (!cmd) return;
+      const parked = ctx.get("impacts").crash.parked;
+      const v = cmd.home && d.vehicles.find((o) => o.id === cmd.id);
+      if (!v || !parked || parked.restate(v)) ctx.drive.queueDrive(cmd);
     });
   },
 });

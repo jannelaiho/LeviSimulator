@@ -108,6 +108,17 @@ export class ParkedSync {
     return !!t && (!!t.driving || !!t.untold);
   }
 
+  /** Says where a car stands before it is cleared away: the room may have forgotten it, and believes me about a far place only when it knows this one. */
+  restate(v: VehicleState): boolean {
+    if (!this.net.client.isOnline) return true;
+    const w = wireOf(v.propId, v);
+    if (this.tok < 1 || !this.net.sendParked(w)) return false;
+    this.tok -= 1;
+    this.stats.sent++;
+    this.said(this.track(v.propId), w);
+    return true;
+  }
+
   private track(propId: number): Track {
     let t = this.tracks.get(propId);
     if (!t) this.tracks.set(propId, (t = { key: "", sentAt: -1, target: null, wakeAt: -1 }));

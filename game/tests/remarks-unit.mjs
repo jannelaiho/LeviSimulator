@@ -6,6 +6,7 @@ const out = await buildArt({
   contents: `
 export { REMARKS, remarksFor, Noticing } from "./src/social/remarks.ts";
 export { JustNow } from "./src/social/justNow.ts";
+export { CalledOut, HEARD_M, nextNearest } from "./src/social/calledOut.ts";
 export { WEAPON_IDS, isGun } from "./src/combat/weapons.ts";
 export { wx } from "./src/weather/state.ts";
 export { seasonAt } from "./src/season/calendar.ts";`,
@@ -132,6 +133,12 @@ const SCENES = {
     happened("offLift", 10, (m) => (m.just.rode = 15)),
   ],
   "off-lift": [happened("offLift", 10, stats({ hasSkis: true })), happened("offLift", 10)],
+  "off-lift-kid": [
+    by("kid", happened("offLift", 10, stats({ hasSkis: true }))),
+    by("kid", happened("offLift", 10)),
+    by("kid", happened("offLift", 50, stats({ hasSkis: true }))),
+    happened("offLift", 10, stats({ hasSkis: true })),
+  ],
   "smashed-car": [car({ damage: 60 }), car({ damage: 10 }), car({ damage: 60 }, 80), car({ damage: 60, kind: "snowmobile" })],
   "not-your-car": [car({}), car({ own: true }), car({ leftBy: {} }), car({ kind: "kicksled" }), car({ stolen: false })],
   "police-car": [car({ kind: "police" }), car({})],
@@ -310,6 +317,86 @@ ok(first.includes(noticing.pick(fallen, () => 0)), "and comes back after five mi
 ok(new M.Noticing().pick(fallen, () => 0.99) === null, "not every remark is made");
 const both = moment({ at: all(happened("fell", 5), stats({ energy: 1 }), weather({ kind: "blizzard", k: 1 })) });
 ok(M.REMARKS.find((r) => r.id === "fell").say.includes(new M.Noticing().pick(both, () => 0)), "what just happened goes before the weather");
+
+const passerBy = new M.Noticing();
+const calls = [0, 0, 0, 0].map(() => passerBy.callOut(fallen, "fell", () => 0));
+ok(
+  new Set(calls.slice(0, 3)).size === 3 && !calls.slice(0, 3).includes(null) && calls[3] === null,
+  "a passer-by always has a word for a fall, until the lines rest",
+);
+ok(
+  new M.Noticing().callOut(both, "fell", () => 0.99) !== null && passerBy.pick(fallen, () => 0) === null,
+  "and a line called out is not said again when asked",
+);
+const hungry = moment({ at: all(stats({ energy: 1 }), weather({ kind: "blizzard", k: 1 })) });
+ok(
+  new M.Noticing().pick(hungry, () => 0) !== null &&
+    new M.Noticing().callOut(hungry, "fell", () => 0) === null &&
+    new M.Noticing().callOut(hungry, "offLift", () => 0) === null,
+  "nobody calls out about the weather or how the player looks",
+);
+const offWithSkis = (role) => moment({ at: by(role, happened("offLift", 5, stats({ hasSkis: true }))) });
+ok(
+  M.REMARKS.find((r) => r.id === "off-lift-kid").say.includes(new M.Noticing().callOut(offWithSkis("kid"), "offLift", () => 0)) &&
+    M.REMARKS.find((r) => r.id === "off-lift").say.includes(new M.Noticing().callOut(offWithSkis("skier"), "offLift", () => 0)),
+  "a child and a skier at the top each have a line for a rider who got off on skis",
+);
+ok(new M.Noticing().callOut(moment({ at: by("police", happened("fell", 5)) }), "fell", () => 0) === null, "the police call out nothing");
+const fellAtTheTop = (role) => moment({ at: by(role, all(happened("offLift", 20, stats({ hasSkis: true })), happened("fell", 5))) });
+const aboutTheFall = M.REMARKS.filter((r) => r.calledOut === "fell").flatMap((r) => r.say);
+ok(
+  ["tourist", "skier", "kid"].every((role) => {
+    const n = new M.Noticing();
+    const lines = [0, 0, 0, 0, 0, 0, 0, 0].map(() => n.callOut(fellAtTheTop(role), "fell", () => 0)).filter(Boolean);
+    return lines.length > 1 && lines.every((l) => aboutTheFall.includes(l));
+  }),
+  "nobody praises the way off the lift to a rider who then fell",
+);
+ok(
+  M.REMARKS.filter((r) => /^(fell|off-lift)/.test(r.id)).every((r) => r.calledOut === (r.id.startsWith("fell") ? "fell" : "offLift")),
+  "each line about a fall or a ride is called out about that and nothing else",
+);
+
+const heard = new M.JustNow();
+const calledOut = new M.CalledOut();
+const at = (t) => {
+  heard.t = t;
+  return calledOut.open(heard, () => 0);
+};
+ok(at(100) === null, "with nothing fallen and nobody off a lift there is nothing to call out about");
+heard.fell.t = 100;
+ok(at(100.5) === null && at(101.2) === heard.fell, "a fall is called out about once the player has landed");
+ok(at(101.4) === null && at(101.8) === heard.fell, "and tried again twice a second while nobody has");
+heard.offLift.t = 103;
+ok(at(104.5) === heard.offLift, "the later of a fall and a ride counts");
+calledOut.close(heard.offLift);
+ok(at(106) === null, "nobody adds to what was called out");
+heard.fell.t = 110;
+ok(at(136) === null, "half a minute later it is too late");
+heard.fell.t = 160;
+ok(at(162) === heard.fell, "the next fall is news again");
+
+const quiet = new M.CalledOut();
+heard.offLift.t = 200;
+heard.t = 202;
+ok(quiet.open(heard, () => 0.5) === null && (heard.t = 203) && quiet.open(heard, () => 0) === null, "most rides end without a word, and that is decided once");
+heard.fell.t = 210;
+heard.t = 212;
+ok(quiet.open(heard, () => 0.99) === heard.fell, "a fall always gets one");
+
+const body = (role, x, more) => ({ x, y: 0, z: 0, yaw: 0, r: 0.3, h: 1.8, role, ...more });
+const skier = body("skier", 12);
+const crowd = [
+  body("reindeer", 2),
+  body("skier", 4, { fight: {} }),
+  body("local", 5, { noTalk: true }),
+  body(null, 6),
+  skier,
+  body("kid", 15),
+  body("skier", M.HEARD_M + 1),
+];
+ok(M.nextNearest(crowd, 0, 0, 0) === skier, "the nearest person free to speak calls out, not an animal, a fighter or a stand's host");
+ok(M.nextNearest(crowd, 0, 0, 12)?.role === "kid" && M.nextNearest(crowd, 0, 0, 15) === null, "then the next one, and nobody out of earshot");
 
 const p = { x: 0, z: 0, mode: "lift", speed: 0, venueId: null };
 const s = { player: p, stats: {}, interior: null, dips: 4, ice: { climbSeq: 2 }, drive: { current: -1 } };

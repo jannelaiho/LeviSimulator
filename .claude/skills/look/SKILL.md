@@ -328,7 +328,7 @@ sh tests/e2e/gate.sh node tests/e2e/film.mjs /tmp/film --case footprints --befor
 - **Traffic:** `who=traffic` puts a vehicle on `at`, drives it the way `at` faces and films it from a camera that turns with it, so `angle` stays its own
   side: 0 behind, 90 its right. `kind` (`plow`; car, taxi, van, pickup, bus, snowmobile, snowcat, police), `speed` (m/s), `turn` (degrees a second to the left,
   from the start; `from=0` shows the lean begin). The player waits behind the camera. For a slope give `at` a place on one, as `ploughhill` does. Night and fresh
-  snow: `time=23:00`, `do=(window.__leviWeather.force={snow:1,cloud:1,temp:-8},1)`. `--gfx low` films on low graphics.
+  powder: `time=23:00`, `do=(window.__leviWx.force("powder"),1)`. `--gfx low` films on low graphics, `--low` as a weak phone gets it (`&lowgfx=1`, fewer particles).
   A bus through a right turn: `--case "plough@kind=bus&speed=8&turn=-12&from=0&every=15"`.
 - **A fixed camera:** `cam=x,y,z&look=x,y,z` (as `look.mjs --cam`, `y` is the height in the world, about 207 on the village streets) with any
   case that names no `who`, `angle`, `dist`, `up` or `clear`; a `y` of `+3` is 3 m above the ground there; `fov` is 45. Pictures are twice as wide. The line gives the `ground` height under `cam` and

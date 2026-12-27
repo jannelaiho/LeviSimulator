@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { guardWrites, isLocal, isWrite, liveSettings } from "./e2e/helpers/liveGuard.mjs";
+import { guardWrites, isLocal, isWrite, liveSettings, refuseWrites, withoutRoom } from "./e2e/helpers/liveGuard.mjs";
 import { hudLive } from "./e2e/lib.mjs";
 
 const LIVE = "https://game.example";
@@ -11,7 +11,13 @@ assert.ok(!isWrite("GET", `${LIVE}/api/scores/summary`));
 assert.ok(!isWrite("POST", `${LIVE}/elsewhere`));
 
 const routes = [];
-const browser = { newContext: async (options) => ({ options, route: async (match, handle) => routes.push({ match, handle }) }) };
+const pageSide = {};
+const context = {
+  route: async (match, handle) => routes.push({ match, handle }),
+  exposeBinding: async (name, call) => (pageSide[name] = call),
+  addInitScript: async (script) => (pageSide.script = script),
+};
+const browser = { newContext: async (options) => ({ options, ...context }) };
 const guard = guardWrites(browser);
 assert.deepEqual((await browser.newContext({ hasTouch: true })).options, { hasTouch: true });
 assert.equal(routes.length, 1, "a context opened later is guarded too");
@@ -21,17 +27,34 @@ const send = async (method, path) => {
   let end = null;
   await handle({
     request: () => ({ method: () => method, url: () => LIVE + path }),
-    continue: async () => (end = "sent"),
+    continue: async ({ url }) => (end = url),
     abort: async () => (end = "held"),
   });
   return end;
 };
-assert.equal(await send("GET", "/api/weather"), "sent");
+assert.equal(await send("GET", "/api/weather?room=a"), `${LIVE}/api/weather?room=a`);
+assert.equal(await send("GET", "/api/feed?room=a&n=5"), `${LIVE}/api/feed?n=5`);
+assert.equal(withoutRoom(`${LIVE}/api/scores/board?room=a&b=x`), `${LIVE}/api/scores/board?b=x`);
 assert.equal(guard.take(), null);
 assert.equal(await send("POST", "/api/scores?room=a"), "held");
 assert.equal(await send("POST", "/api/scores?room=a"), "held");
 assert.equal(guard.take(), "NOT SENT to the live game: POST /api/scores");
 assert.equal(guard.take(), null);
+
+assert.equal(pageSide.script, refuseWrites);
+const sent = [];
+Object.defineProperty(globalThis, "navigator", { value: { sendBeacon: (to) => !!sent.push(to) }, configurable: true });
+globalThis.location = { href: `${LIVE}/?room=a` };
+globalThis.window = { fetch: async (to) => sent.push(to), __heldBack: (what) => pageSide.__heldBack(null, what) };
+refuseWrites();
+await assert.rejects(window.fetch("/api/save", { method: "PUT", keepalive: true }), TypeError);
+await assert.rejects(window.fetch(new Request(`${LIVE}/api/feed`, { method: "POST" })), TypeError);
+assert.equal(navigator.sendBeacon("/api/ev", "{}"), false);
+assert.deepEqual(sent, []);
+assert.equal(guard.take(), "NOT SENT to the live game: PUT /api/save, POST /api/feed, POST /api/ev");
+await window.fetch("/api/weather");
+assert.equal(navigator.sendBeacon("/elsewhere"), true);
+assert.deepEqual(sent, ["/api/weather", "/elsewhere"]);
 
 const settings = (query) => {
   const s = liveSettings({ url: `${LIVE}/`, dir: "/d", as: "phone,desktop", engine: "webkit", query }, "pt-1");

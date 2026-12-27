@@ -1,6 +1,7 @@
 // Starts the built game as a new player would, on its own Worker: into the village, a few steps, a picture, and on again after a reload.
 //   npm run build && node tests/e2e/start-check.mjs
 //   npm run build && node tests/e2e/start-check.mjs --at https://<name>-levi-simulator.rotsi.workers.dev   the same build where it is deployed
+//     (a preview's build needs its VITE_RELEASE_VERSION, see OTHER_PAGE in ../helpers/servedBuild.mjs)
 // No debug address and no debug handles: position and money are read from the save the game itself writes.
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";

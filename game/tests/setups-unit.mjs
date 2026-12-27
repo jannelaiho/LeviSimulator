@@ -79,7 +79,7 @@ const mk = (debugOn) => ({
   debugOn,
   state: () => state,
   simWorld: { heightAt: () => 0 },
-  npcs: { extras, spawnBear: () => ({}), spawnMoose: () => null, traffic: { pose: (spot) => posed.push(spot) } },
+  npcs: { extras, spawnBear: () => ({}), spawnMoose: () => null, traffic: { pose: (spot, as) => posed.push(spot && { ...spot, as }) } },
   push: (c) => {
     pushed.push(c);
     if (c.type === "teleport") Object.assign(state.player, { x: c.x, z: c.z });
@@ -149,6 +149,8 @@ ok(S.bear(30) === true && typeof S.moose(30) === "string", "bear / moose report 
 S.traffic(-5, 6, 0.3);
 S.traffic(null);
 ok(posed[0].x === -5 && posed[0].z === 6 && posed[0].yaw === 0.3 && posed[1] === null, "traffic: places the picture car and takes it away");
+S.traffic(1, 2, 0, { kind: "plow", speed: 6 });
+ok(posed[2].as.kind === "plow" && posed[2].as.speed === 6, "traffic: hands on the kind and the speed");
 S.row(5, 0.7);
 S.row(6, 0.7);
 const drawn = [];

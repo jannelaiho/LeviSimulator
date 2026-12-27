@@ -142,5 +142,55 @@ const DT = 1 / 60;
   );
 }
 
+{
+  const world = {
+    features: { roads: [], lifts: [], pistes: [], venues: [], buildings: [] },
+    heightAt: (_x, z) => -z / 10,
+    isOnRoad: () => true,
+    collide: () => false,
+  };
+  const traffic = new g.Vehicles(world, 1);
+  let riders = 0;
+  const cam = new g.THREE.PerspectiveCamera();
+  cam.updateMatrixWorld(true);
+  const frustum = new g.THREE.Frustum().setFromProjectionMatrix(cam.projectionMatrix);
+  const c = { dt: DT, time: 1, hour: 12, px: 0, pz: 0, cam: cam.position, frustum, bodies: [], batch: { add: () => riders++ } };
+  const drawnRows = () => traffic.meshes.flatMap((row, i) => (row[0].count ? [i] : []));
+  const rows = { car: 0, taxi: 1, bus: 2, snowmobile: 3, plow: 4, snowcat: 5, police: 6, pickup: 14, van: 15 };
+  const wrong = Object.entries(rows).filter(([kind, row]) => {
+    traffic.pose({ x: 0, z: -10, yaw: 0 }, { kind });
+    traffic.render(c);
+    return drawnRows().join() !== String(row);
+  });
+  ok(!wrong.length, `every kind of traffic can be placed for a picture (${wrong.join(" ") || "all drawn"})`);
+  riders = 0;
+  traffic.pose({ x: 0, z: -10, yaw: 0 }, { kind: "snowmobile" });
+  traffic.render(c);
+  ok(riders > 0, "a placed snowmobile has its rider");
+
+  const at = new g.THREE.Matrix4();
+  const place = () => (traffic.meshes[4][0].getMatrixAt(0, at), new g.THREE.Vector3().setFromMatrixPosition(at));
+  traffic.pose({ x: 0, z: -10, yaw: 0 }, { kind: "plow", speed: 6 });
+  traffic.render(c);
+  const from = place();
+  for (let i = 0; i < 60; i++) traffic.render(c);
+  const to = place();
+  ok(
+    Math.abs(from.z - to.z - 6) < 0.05 && Math.abs(to.y - from.y - 0.6) < 0.05,
+    `a placed plough drives on along the ground (${(from.z - to.z).toFixed(2)} m in 1 s, ${(to.y - from.y).toFixed(2)} m up)`,
+  );
+
+  let said = "";
+  try {
+    traffic.pose({ x: 0, z: -10, yaw: 0 }, { kind: "tank" });
+  } catch (e) {
+    said = e.message;
+  }
+  ok(/tank/.test(said) && Object.keys(rows).every((k) => said.includes(k)), `an unknown kind throws with the list (${said})`);
+  traffic.pose(null);
+  traffic.render(c);
+  ok(!drawnRows().length, "and the placed vehicle can be taken away");
+}
+
 console.log(bad ? `${bad} FAILED` : "ALL OK");
 process.exit(bad ? 1 : 0);

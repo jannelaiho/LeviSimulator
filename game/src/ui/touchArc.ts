@@ -39,6 +39,8 @@ ${ON} .b.tc-e .h{font:500 11px/1.2 var(--f-body);white-space:normal;opacity:.75}
 ${ON} .b.tc-e.dn .tx{background:var(--plate)}
 ${ON} .b.tc-h{${at(R_IN, 135)};${SIZE}}
 ${ON} .tc-h .cap{${CAPTION};max-width:120px;padding:4px 8px 3px;margin:0;font:600 12px/1.2 var(--f-body)}
+/* Punch stands where the words would be */
+${ON} .tc-h.crowded .cap{display:none}
 ${ON} :is(.tc-c,.tc-s){${at(R_IN, 90)};${SIZE}}
 /* above its button: the Hands button stands on its left */
 ${ON} :is(.tc-c,.tc-s) .cap{${CAPTION};text-transform:none;letter-spacing:0;top:auto;right:0;bottom:calc(100% + 6px);transform:none;padding:4px 8px 3px;font:600 12px/1.2 var(--f-body)}
@@ -48,6 +50,8 @@ ${ON} .tc-emo{display:none!important}
 ${ON}.tc-combat .b.x3.kick{${at(R_IN, 90)};${SIZE}}
 ${ON}.tc-combat .b.x3.grd{${at(R_OUT, 122)};${SIZE}}
 /* the skis button moves out to the top of the outer arc so a fight does not take away the way to put them on or off */
+/* three lines of words hang from the button's top here, clear of Punch above them */
+${ON}.tc-combat .b.tc-e .tx{top:0;transform:none}
 ${ON}.tc-combat .tc-c{${at(R_OUT, 90)};${SIZE}}
 /* a caption goes once it has been read; it is back when the action changes, or under a finger */
 html.phone ${ON} :is(.b.tc-e .tx,.b:is(.tc-h,.tc-c,.tc-s) .cap){transition:opacity .3s}

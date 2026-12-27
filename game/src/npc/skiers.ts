@@ -126,6 +126,8 @@ const STANDING_M = 0.85;
 const STANDING_V = 5;
 const WALK_TRIES = 8;
 const WALK_LEGS = 4;
+/** The most of the skiers on the fell that are ski classes, a teacher with children behind. */
+const CLASS_SHARE = 0.25;
 const ON_PISTE_M = 45;
 const MINE_EVERY_S = 0.5;
 const COMPANY_EVERY_S = [1.5, 4] as const;
@@ -826,7 +828,7 @@ export class Skiers {
         sk.h = 1.9;
         return true;
       }
-      if ((run.diff === "novice" || run.diff === "easy") && r.chance(0.5)) {
+      if ((run.diff === "novice" || run.diff === "easy") && r.chance(0.5) && this.inClasses < this.target * CLASS_SHARE) {
         sk.board = false;
         sk.plough = false;
         sk.role = "instructor";
@@ -843,6 +845,7 @@ export class Skiers {
               break;
             }
           }
+        this.inClasses += kids + 1;
         const train: Skier[] = [sk];
         for (let k = 0; k < kids; k++) {
           const f = this.skiers.find((q) => !q.active);
@@ -894,9 +897,18 @@ export class Skiers {
     return Math.min(MAX_SKIERS, Math.round(MAX_SKIERS * life * clamp(near / 25, 0, 1) * c.budget * wxCrowd("ski")));
   }
 
+  private target = 0;
+  private inClasses = 0;
+
   private topUp(c: Ctx, target: number): number {
     let active = 0;
-    for (const s of this.skiers) if (s.active) active++;
+    this.target = target;
+    this.inClasses = 0;
+    for (const s of this.skiers) {
+      if (!s.active) continue;
+      active++;
+      if (s.leader || s.role === "instructor") this.inClasses++;
+    }
     const initial = !!c.fill && active < target;
     for (let k = 0; k < (initial ? MAX_SKIERS : 3) && active < target; k++) {
       const s = this.skiers.find((q) => !q.active);

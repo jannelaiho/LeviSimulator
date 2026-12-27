@@ -148,20 +148,26 @@ if [ "$game" = true ] && [ "$part" != rest ]; then
 fi
 stage
 case "$part" in */*) exit 0 ;; esac
-# What the tools tests read, found by running them and listing the files whose access time moved. tools/tests/check_test.sh
-# holds every path a tools test names against this list. GitHub always runs them, so a wrong skip here is still caught there.
+# What the tools tests read, measured by the access times of a full run. The merge=union lists of .gitattributes and the
+# names of all files are read too, and are handled below. GitHub always runs these tests, so it catches a gap here.
 tools_read='^(tools/|\.github/|\.gitattributes$|\.gitignore$|places/|game/package(-lock)?\.json$|game/tests/unit\.mjs$|game/tests/e2e/tests/|game/tests/e2e/(run\.sh|gate\.sh|look-serve\.sh|jobs\.mjs|known\.mjs|known-failures\.txt|times-seed\.txt)$|game/tests/helpers/(artShaders|changesLooks|doneFor|ordinaryDay|shortStacks|unitPart)\.mjs$)'
 tools_why() {
   [ -z "${GITHUB_ACTIONS:-}" ] || { printf 'this is GitHub'; return; }
   [ "${TOOLS_TESTS:-}" != always ] || { printf 'TOOLS_TESTS=always'; return; }
   base=$(git -C "$root" merge-base HEAD origin/main 2>/dev/null) || { printf 'origin/main is not known here'; return; }
-  changed=$(git -C "$root" diff --name-only "$base" && git -C "$root" ls-files --others --exclude-standard) ||
+  changed=$(git -C "$root" -c core.quotePath=false diff --name-only --no-renames "$base" &&
+    git -C "$root" -c core.quotePath=false ls-files --others --exclude-standard) ||
     { printf 'the changed files could not be listed'; return; }
+  union=$(awk '$1 !~ /^#/ && $2 == "merge=union" { print $1 }' "$root/.gitattributes") ||
+    { printf '.gitattributes could not be read'; return; }
   first=$(printf '%s\n' "$changed" | grep -E "$tools_read" | head -n 1) || true
+  [ -n "$first" ] || [ -z "$union" ] || first=$(printf '%s\n' "$changed" | grep -Fx -e "$union" | head -n 1) || true
   [ -z "$first" ] || printf '%s changed' "$first"
 }
 why=$(tools_why)
 if [ -z "$why" ]; then
+  step='file names'
+  bash "$root/tools/tests/file_names_test.sh"
   printf 'check.sh: tools tests skipped: no file that they read differs from origin/main (TOOLS_TESTS=always runs them; GitHub always does)\n'
 else
   step='tools tests'

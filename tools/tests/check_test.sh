@@ -107,6 +107,9 @@ done
 expect "$(cat "$RAN")" ''
 
 # The tools tests are skipped only when no file that they read differs from origin/main, and never on GitHub.
+printf 'game/src/list.ts merge=union\n' >"$repo/.gitattributes"
+cp "$root/tools/tests/file_names_test.sh" "$repo/tools/tests/"
+mkdir -p "$repo/game/src" && touch "$repo/game/src/list.ts"
 git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@example.com commit -qm tools
 git -C "$repo" update-ref refs/remotes/origin/main HEAD
 tools_ran() {
@@ -133,8 +136,9 @@ grep -qxF 'check.sh: tools tests run: origin/main is not known here' "$tmp/part"
 git -C "$repo" update-ref refs/remotes/origin/main HEAD
 mkdir -p "$repo/.github/workflows" "$repo/places/levi" "$repo/game/tests/e2e/tests"
 for read in tools/new.sh tools/tests/new_test.sh .github/workflows/t0.yml .gitattributes places/levi/place.json game/package.json \
-  game/package-lock.json game/tests/unit.mjs game/tests/e2e/run.sh game/tests/e2e/tests/flow.mjs game/tests/helpers/unitPart.mjs; do
-  touch "$repo/$read"
+  game/package-lock.json game/tests/unit.mjs game/tests/e2e/run.sh game/tests/e2e/tests/flow.mjs game/tests/helpers/unitPart.mjs \
+  game/src/list.ts places/levi/tästä.json; do
+  printf '\n' >>"$repo/$read"
   expect "$(tools_ran A=1)" 1
   grep -qxF "check.sh: tools tests run: $read changed" "$tmp/part" || { printf 'check_test: %s did not start the tools tests\n' "$read" >&2; cat "$tmp/part" >&2; exit 1; }
   git -C "$repo" add -A
@@ -145,7 +149,20 @@ for read in tools/new.sh tools/tests/new_test.sh .github/workflows/t0.yml .gitat
   expect "$(tools_ran A=1)" 0
 done
 
-# Every file outside tools/ that a tools test names is on the list of what they read.
+git -C "$repo" mv game/tests/helpers/unitPart.mjs game/tests/helpers/moved.mjs
+expect "$(tools_ran A=1)" 1
+commit moved
+expect "$(tools_ran A=1)" 1
+grep -qxF 'check.sh: tools tests run: game/tests/helpers/unitPart.mjs changed' "$tmp/part" || { cat "$tmp/part" >&2; exit 1; }
+git -C "$repo" update-ref refs/remotes/origin/main HEAD
+blob=$(git -C "$repo" hash-object -w "$repo/game/src/a.ts")
+git -C "$repo" update-index --add --cacheinfo "100644,$blob,game/src/A.ts"
+if out=$(cd "$repo" && PATH="$tmp/bin:$PATH" BREAK=nothing env -u GITHUB_ACTIONS -u TOOLS_TESTS sh tools/check.sh 2>&1); then
+  printf 'check_test: passed with two names that differ only in case\n' >&2; exit 1
+fi
+printf '%s\n' "$out" | grep -qxF 'check.sh: failed: file names' || { printf '%s\n' "$out" >&2; exit 1; }
+
+# Every file outside tools/ that a tools test names by its path from $root is on the list of what they read.
 tools_read=$(sed -n "s/^tools_read='\(.*\)'$/\1/p" "$root/tools/check.sh")
 [ -n "$tools_read" ] || { printf 'check_test: no tools_read list in tools/check.sh\n' >&2; exit 1; }
 named=$(grep -ohE '"?\$\{?(root|repo_root)\}?"?/(game|places|docs|\.git)[A-Za-z0-9._/{},-]*' "$root"/tools/tests/*_test.sh |

@@ -123,7 +123,8 @@ a test names it in a `// flag:` header line, those tests run a second time again
 `sh tests/e2e/gate.sh <command>` runs a browser script once enough of the machine-wide browser slots are free
 (`E2E_GATE_SLOTS`, default 5). A look script takes one slot (`look.mjs` takes them all on software WebGL, so those run one at a time); a suite run (`npm run test:e2e -- <base> <workers>` or
 `run.sh`) takes one per worker, all at once. Waiters queue: one goes ahead only when the free slots also cover
-everyone who has waited longer, so a suite is not starved by look scripts. The gate logs how long the command waited. Use it for every script that
+everyone who has waited longer, so a suite is not starved by look scripts. The gate logs how long the command waited. `E2E_GATE_LIMIT=300` in
+front ends the command after 300 seconds, counted from when it gets its slots, says so and exits 124; `timeout` around the gate would count the wait too. Use it for every script that
 opens a browser when more than one person or agent tests on the same machine.
 
 ## Looking at the game

@@ -1,7 +1,7 @@
 import type { Bank } from "../audio/bank";
 import { SongPlayer, type Song } from "../audio/songs";
 import { bedFor, itemAt, LIBRARY, PRESENTERS, songOf, type Item } from "./station";
-import { Singer, sting, Talker } from "./voice";
+import { Singer, sting, Talker, timeSignal } from "./voice";
 
 export const RADIO_GRAPH_DELAY = 0.018;
 const BED_LEVEL = 0.2;
@@ -17,6 +17,7 @@ export class RadioFeed {
   private done = new Set<string>();
   private sungSong: Song | null = null;
   private curItem: Item | null = null;
+  private pips: OscillatorNode[] = [];
   running = false;
 
   constructor(
@@ -54,6 +55,7 @@ export class RadioFeed {
     if (!first) {
       this.done.clear();
       this.talker.hush();
+      this.hushPips();
     }
   }
 
@@ -133,11 +135,23 @@ export class RadioFeed {
       }
       return;
     }
+    if (it.special === "countdown" && !this.done.has("p" + key) && (current || t0 > now)) {
+      this.once("p" + key);
+      this.pips = timeSignal(this.ctx, this.comp, end, now);
+    }
     if (!this.done.has("t" + key) && end > now + 0.8 && (current || t0 > now)) {
       this.once("t" + key);
       const pr = PRESENTERS[it.presenter];
       this.talker.say(key, t0 + 0.25, it.seed, it.dur - 0.5, pr);
     }
+  }
+
+  private hushPips(): void {
+    for (const o of this.pips) {
+      o.onended = null;
+      o.disconnect();
+    }
+    this.pips.length = 0;
   }
 
   private once(k: string): void {
@@ -149,6 +163,7 @@ export class RadioFeed {
     this.player.stop(0.15);
     this.singer.end();
     this.talker.hush();
+    this.hushPips();
     this.done.clear();
     this.sungSong = null;
     this.running = false;

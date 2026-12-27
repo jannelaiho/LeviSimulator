@@ -89,21 +89,8 @@ assert.equal(live({ shown: false }), false);
 assert.equal(live({ clock: "" }), false);
 assert.equal(live({ search: "?debug" }), false, "a page with debug waits for its player");
 assert.equal(live({ search: "?debug", levi: { state: { player: {} } } }), true);
-const inline = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
 const playwright = JSON.stringify(import.meta.resolve("playwright"));
-const fakeBrowsers = inline(`import { chromium, firefox, webkit } from ${playwright};
-for (const type of [chromium, firefox, webkit]) type.launch = async () => ({
-  async newContext() {
-    const page = { addInitScript() {}, setDefaultTimeout() {}, goto() {} };
-    return {
-      async exposeBinding(name, call) { page.hold = call; },
-      async addInitScript() {},
-      async route() { page.guarded = true; },
-      newPage: async () => page,
-    };
-  },
-  async newPage(options) { return (await this.newContext(options)).newPage(); },
-});`);
+const fakeBrowsers = new URL("helpers/fakeBrowsers.mjs", import.meta.url).href;
 const suitePages = (base) => {
   const test = `import { chromium, firefox, webkit } from ${playwright};
 for (const type of [chromium, firefox, webkit]) {

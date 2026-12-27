@@ -7,7 +7,7 @@ import { day } from "../sim/state";
 import type { SimState } from "../sim/types";
 import { standPlace } from "../world/standPlace";
 import { setThinSolids } from "../world/thinSolids";
-import { inPicture } from "./frame";
+import { ageBursts, inPicture } from "./frame";
 import { bestShot, cleanPress, keepShot, rollPay, sellRoll, soldToday, subjectOf, WANTED_TIMES, wantedOn } from "./rules";
 import { type FrontPage, NewsStand, newsPrint, standSolid } from "./stand";
 
@@ -67,7 +67,7 @@ function use(st: PressSt, s: SimState): void {
     const key = wantedOn(day(s));
     const { name } = subjectOf(key, "");
     st.line = soldToday(s, key)
-      ? "The paper has its picture. It buys other animals, falls, fights and events too."
+      ? "The paper has its picture. It buys animals, falls, fights and events too."
       : `Wanted today: ${name}, for ${WANTED_TIMES} times the usual. Your phone has a camera.`;
     st.lineT = LINE_S;
     return;
@@ -125,7 +125,7 @@ function buildStand(st: PressSt): void {
 }
 
 export default defineFeature("pressphoto", {
-  after: ["phone", "net", "profiles", "events", "coldspot", "yeti"],
+  after: ["phone", "net", "profiles", "events", "coldspot", "yeti", "season"],
   mount(ctx) {
     const st: PressSt = {
       ctx,
@@ -152,8 +152,11 @@ export default defineFeature("pressphoto", {
       }),
     );
     ctx.onPromptNote(() => (st.lineT > 0 ? st.line : null));
+    const season = ctx.get("season");
     ctx.onFrame("afterNpcs", (f) => {
-      if (f.playing) update(st, f.paused ? 0 : f.dt, f.state);
+      if (!f.playing) return;
+      update(st, f.paused ? 0 : f.dt, f.state);
+      ageBursts(season.bursts, f.paused ? 0 : f.dt);
     });
     ctx.debug("press", { st, found: () => inPicture(ctx, ctx.state()) });
     ctx.onDispose(() => {

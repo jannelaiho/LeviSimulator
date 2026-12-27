@@ -1,13 +1,15 @@
 type Spot = { x: number; z: number; interior?: string };
 export type HeardPlayers = ReadonlyMap<number, { cur: Spot | null; samples?: readonly Spot[] }>;
 
-/** Whether a player who sent a message is about there, outdoors. A player whose place is not known yet is not. */
-export function senderNear(players: HeardPlayers, id: number, x: number, z: number, m: number): boolean {
+/** Whether a player who sent a message is about there, in the same room or both outdoors. A player whose place is not known yet is not. */
+export function senderBeside(players: HeardPlayers, id: number, here: Spot, m: number): boolean {
   const p = players.get(id);
-  const near = (c: Spot | null | undefined): boolean => !!c && !c.interior && Math.hypot(c.x - x, c.z - z) <= m;
+  const near = (c: Spot | null | undefined): boolean => !!c && (c.interior ?? "") === (here.interior ?? "") && Math.hypot(c.x - here.x, c.z - here.z) <= m;
   // a hidden tab still hears messages, but moves nobody along
   return !!p && (near(p.cur) || near(p.samples?.at(-1)));
 }
+
+export const senderNear = (players: HeardPlayers, id: number, x: number, z: number, m: number): boolean => senderBeside(players, id, { x, z }, m);
 
 /** Whether a player is known to be outdoors somewhere that is not `here`. One indoors, or whose place is not known yet, may have been there. */
 export function senderElsewhere(players: HeardPlayers, id: number, here: (x: number, z: number) => boolean): boolean {

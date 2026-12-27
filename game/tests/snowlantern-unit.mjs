@@ -562,13 +562,45 @@ const ROOM = M.LANTERN_ROOM_ID;
     `and a page shows them all (${watcher.book.list.length})`,
   );
 
+  const stays = r.join(7);
+  r.run(1);
+  const own = [0, 1].map((k) => finished(stays, 55, k * 10));
+  r.run(4);
+  stays.book.hear(9, M.PUT, [1, 5510, 0, 1]);
+  stays.book.remove(stays.book.begin(900, 900));
+  r.run(8);
+  ok(
+    keep.list.filter((e) => e.owner === ROOM).length === M.LANTERN_ROOM_CAP &&
+      keep.list.filter((e) => e.owner === 7 && e.by === undefined).length === 2 &&
+      stays.sent.filter(([op]) => op === M.ASK).length === 2,
+    `a builder who is there and only asks again takes no kept lantern's place (${keep.list.map((e) => `${e.owner}/${e.by ?? ""}`)} | ${seen(stays)})`,
+  );
+  for (const l of own) stays.book.remove(l);
+  r.run(3);
+
   const back = r.join(6, { tok: "t5" });
   r.run(1);
-  finished(back, 50, 30);
+  const fresh = back.book.begin(50, 30);
+  r.run(2);
+  const theirs = () => keep.list.filter((e) => e.tok === "t5");
+  ok(
+    theirs().length === M.MAX_MINE && theirs().at(-1).z === 3000,
+    `a builder has at most ${M.MAX_MINE} in the room, kept ones included (${theirs().map((e) => e.z)})`,
+  );
+  ok(watcher.book.list.filter((l) => l.x === 50).length === M.MAX_MINE, "and friends see the oldest kept one go for the new one");
+  for (let k = 1; k < M.BUILT; k++) back.book.addRing(fresh);
   r.run(3);
-  r.leave(back);
-  const theirs = keep.list.filter((e) => e.tok === "t5");
-  ok(theirs.length === M.MAX_MINE && theirs.at(-1).z === 3000, `one builder never leaves more than ${M.MAX_MINE} behind (${theirs.map((e) => e.x)})`);
+  back.online = false;
+  r.join(6, { tok: "t5" });
+  r.run(8);
+  ok(theirs().length === M.MAX_MINE && theirs().every((e) => e.owner === ROOM), `also after a reload (${theirs().map((e) => e.owner)})`);
+  const full = new M.LanternKeep();
+  const stored = (sid, more) => ({ owner: ROOM, sid, x: sid * 100, z: 0, state: M.BUILT, at: 1e9, osid: sid, ...more });
+  full.load({ next: 50, list: [...Array.from({ length: M.LANTERN_ROOM_CAP }, (_, i) => stored(i + 1)), stored(40, { by: 7 })] });
+  full.sweep(new Set([7]), 1e9);
+  ok(full.list.length === M.LANTERN_ROOM_CAP + 1, "a lantern whose builder asked anew and is still there is over and above the room's own");
+  full.sweep(new Set(), 1e9);
+  ok(full.list.length === M.LANTERN_ROOM_CAP && full.list.at(-1).sid === 40 && full.take().length === 1, "until they leave: then the oldest goes for it");
 }
 
 {

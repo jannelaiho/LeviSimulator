@@ -111,6 +111,7 @@ export interface WorldInternals {
     roadEdge(x: number, z: number): number;
     carRoadEdge(x: number, z: number): number;
     pathEdge(x: number, z: number): number;
+    boulderNear(x: number, z: number, r: number): boolean;
     addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck?: number): void;
   };
   keepClear: KeepClear;
@@ -417,7 +418,7 @@ function updateWorld(p: UpdateParts, dt: number, camera: THREE.Camera, liftClock
 const CAR_ROADS: ReadonlySet<string> = new Set(["main", "street", "service", "track"]);
 const FOOTPATHS: ReadonlySet<string> = new Set(["path"]);
 
-function makePlacement(props: Props, queries: WorldQueries, extras: ExtraSolids[]): NonNullable<WorldInternals["placement"]> {
+function makePlacement(props: Props, queries: WorldQueries, extras: ExtraSolids[], roadside: Roadside): NonNullable<WorldInternals["placement"]> {
   const extrasNear = (x: number, z: number, r: number): boolean => {
     for (let i = 0; i < extras.length; i++) if (extras[i].near(x, z, r)) return true;
     return false;
@@ -429,6 +430,7 @@ function makePlacement(props: Props, queries: WorldQueries, extras: ExtraSolids[
     roadEdge: (x, z) => queries.nearestRoad(x, z)?.edge ?? Infinity,
     carRoadEdge: (x, z) => queries.nearestRoad(x, z, -1, CAR_ROADS)?.edge ?? Infinity,
     pathEdge: (x, z) => queries.nearestRoad(x, z, -1, FOOTPATHS)?.edge ?? Infinity,
+    boulderNear: (x, z, r) => roadside.boulderNear(x, z, r),
     addBox: (x, z, hw, hd, yaw, h, ck) => queries.addBox(x, z, hw, hd, yaw, h, ck),
   };
 }
@@ -657,7 +659,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     clearGround: (x, z, r) => dressing.clearGround(x, z, r),
     snowBanks: bankField,
     xcTracks,
-    placement: makePlacement(props, queries, extras),
+    placement: makePlacement(props, queries, extras, roadside),
     shotBlocked: (x, z, h) => queries.shotBlocked(x, z, h),
     clearLogEnds: (pos) => queries.clearLogEnds(pos),
     clearEaves: (pos) => {

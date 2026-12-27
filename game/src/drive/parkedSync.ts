@@ -7,7 +7,7 @@ import type { Net } from "../net";
 import { senderNear } from "../net/heard";
 import { PARK_RANGE_CM, PARK_STILL_MS, PK, releaseParked, wireToYaw, yawToWire, type WireParked } from "../net/protocol";
 import { propsRegistry } from "../world/props";
-import { PROP_KIND } from "./propKinds";
+import { DRAWN_AT_HOME_M, PROP_KIND } from "./propKinds";
 import type { DriveSystem } from ".";
 import { wrapAngle } from "../math.ts";
 
@@ -277,7 +277,7 @@ export class ParkedSync {
       }
       const tx = t.target[1] / 100,
         tz = t.target[2] / 100;
-      const away = Math.hypot(tx - it.x, tz - it.z) > 12;
+      const away = Math.hypot(tx - it.x, tz - it.z) > DRAWN_AT_HOME_M;
       if (away) heardAway.add(propId);
       else heardAway.delete(propId);
       if (Math.hypot((away ? tx : it.x) - p.x, (away ? tz : it.z) - p.z) > WAKE_RANGE || this.time - t.wakeAt < 2) continue;

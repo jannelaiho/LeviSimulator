@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import type { Ev, Entry, Fight, Match } from "./fight";
 import { GATHER_S, GONE } from "./fight";
 import { modT } from "./proto";
@@ -96,9 +97,9 @@ export interface SyncOptions {
   online: () => boolean;
   /** Everybody else in the room; a player who left and came back is a new object, even under the same id. */
   others: () => ReadonlyMap<number, unknown>;
-  send: (op: string, data: (number | string)[]) => boolean;
+  send: (op: QuestOp, data: (number | string)[]) => boolean;
   /** For asking and for telling a match to who asks: may be refused, to leave room for what the player does. */
-  tell: (op: string, data: (number | string)[]) => boolean;
+  tell: (op: QuestOp, data: (number | string)[]) => boolean;
 }
 
 interface Reply {

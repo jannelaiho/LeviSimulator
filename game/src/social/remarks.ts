@@ -33,6 +33,8 @@ export interface Moment {
   liftType: (id: string) => LiftType | undefined;
 }
 
+export type CalledOutAbout = "fell" | "offLift";
+
 type Say = string | ((m: Moment) => string);
 
 export interface Remark {
@@ -42,6 +44,8 @@ export interface Remark {
   when: (m: Moment) => boolean;
   /** only these say it; without it everybody does but children, who have lines of their own */
   who?: readonly string[];
+  /** somebody near enough calls it out unasked, soon after this happened */
+  calledOut?: CalledOutAbout;
   say: readonly Say[];
 }
 
@@ -111,28 +115,47 @@ export const REMARKS: readonly Remark[] = [
   {
     id: "fell",
     about: "did",
+    calledOut: "fell",
     when: (m) => saw(m, m.just.fell, 45),
     say: ["I saw that. I'll tell it better every year.", "You went down like a deckchair.", "Nobody saw that. Except me, and I'm very social."],
   },
-  { id: "fell-kid", about: "did", who: KID, when: (m) => saw(m, m.just.fell, 45), say: ["I give that fall a seven.", "Do it again! I wasn't ready!"] },
+  {
+    id: "fell-kid",
+    about: "did",
+    who: KID,
+    calledOut: "fell",
+    when: (m) => saw(m, m.just.fell, 45),
+    say: ["I give that fall a seven.", "Do it again! I wasn't ready!"],
+  },
   {
     id: "fell-on-skis",
     about: "did",
     who: SKI_FOLK,
+    calledOut: "fell",
     when: (m) => m.just.fellOnSkis && saw(m, m.just.fell, 45),
     say: ["Good fall. Very committed.", "The skis are meant to stay under you. It's a detail."],
   },
   {
     id: "off-lift-on-foot",
     about: "did",
+    calledOut: "offLift",
     when: (m) => saw(m, m.just.offLift, 60) && m.just.rode > LONG_RIDE_M && !m.s.stats.hasSkis && UPHILL_RIDES.has(m.liftType(m.just.lift)),
     say: ["You took the lift and forgot the skis. That's a long walk with a view."],
   },
   {
     id: "off-lift",
     about: "did",
+    calledOut: "offLift",
     when: (m) => saw(m, m.just.offLift, 40) && m.s.stats.hasSkis,
-    say: ["You got off that lift on your feet. I've lost money on that."],
+    say: ["You got off that lift on your feet. I've lost money on that.", "Off the lift and still standing. Somebody should film this."],
+  },
+  {
+    id: "off-lift-kid",
+    about: "did",
+    who: KID,
+    calledOut: "offLift",
+    when: (m) => saw(m, m.just.offLift, 40) && m.s.stats.hasSkis,
+    say: ["You got off without falling over. My dad can't."],
   },
   {
     id: "smashed-car",
@@ -531,13 +554,32 @@ export class Noticing {
   pick(m: Moment, rng: () => number): string | null {
     const open = remarksFor(m);
     for (const { about, chance } of TURNS) {
-      const lines = open.filter((r) => about.includes(r.about)).flatMap((r) => r.say.filter((l) => this.rested(l, m.just.t)));
+      const lines = this.restedOf(
+        open.filter((r) => about.includes(r.about)),
+        m,
+      );
       if (!lines.length || rng() >= chance) continue;
-      const line = pickR(lines, rng());
-      this.saidAt.set(line, m.just.t);
-      return typeof line === "string" ? line : line(m);
+      return this.say(pickR(lines, rng()), m);
     }
     return null;
+  }
+
+  /** What this villager calls out unasked about the fall or the ride, or nothing. */
+  callOut(m: Moment, about: CalledOutAbout, rng: () => number): string | null {
+    const lines = this.restedOf(
+      remarksFor(m).filter((r) => r.calledOut === about),
+      m,
+    );
+    return lines.length ? this.say(pickR(lines, rng()), m) : null;
+  }
+
+  private restedOf(open: readonly Remark[], m: Moment): Say[] {
+    return open.flatMap((r) => r.say.filter((l) => this.rested(l, m.just.t)));
+  }
+
+  private say(line: Say, m: Moment): string {
+    this.saidAt.set(line, m.just.t);
+    return typeof line === "string" ? line : line(m);
   }
 
   private rested(line: Say, now: number): boolean {

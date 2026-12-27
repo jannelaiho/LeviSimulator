@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import type { SimState, ItemId } from "../sim";
 import { carryOf } from "../sim/carry";
 import { crimeOf } from "../sim/crime";
@@ -133,7 +134,7 @@ const same = (a: GiveItem, b: GiveItem) => a.kind === b.kind && (a.item ?? "") =
 const WHY = ["declined", "expired", "gone", "busy", "full"] as const;
 
 export interface GiveNetHooks {
-  send(op: string, qid: string, data: (number | string)[]): boolean;
+  send(op: QuestOp, qid: string, data: (number | string)[]): boolean;
   selfId(): number;
   getState(): SimState;
   toast(text: string, kind?: "info" | "good" | "bad"): void;

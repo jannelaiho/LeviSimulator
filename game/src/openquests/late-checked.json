@@ -1,0 +1,5 @@
+{
+  "openQuests": {
+    "onFrame(\"afterNpcs\")": "does nothing until the big map is open"
+  }
+}

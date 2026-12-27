@@ -1,0 +1,5 @@
+{
+  "iceshare": {
+    "onFrame(\"late\")": "tells friends about ice holes, draws nothing"
+  }
+}

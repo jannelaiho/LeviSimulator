@@ -91,6 +91,15 @@ in at that place, so on equal terms nothing changes when a file is renamed to `.
 shared list that features push to, another wrapped function) is not kept until it uses `placedList` or `Layered` from `place.ts`
 and is added to that test. What a feature registers long after its mount (in a timer, after a download) goes last either way.
 
+`tests/latechecked-unit.mjs` names what is left to look at in a late feature: a shared list or wrapped function whose order is not
+kept and that another feature uses too, people or ground shapes that can be seen behind the title, and a frame hook that never asks
+`playing` (a webcam opened at the title shows what it draws). Look at each, then write why it is fine in `late-checked.json` beside
+the feature file: `{ "featureId": { "npcs.extras.push()": "a stand-in that is hidden until a trip plays" } }`. Before moving a
+feature, `node tests/latechecked-unit.mjs kokko trulli` (from `game/`) prints what the test will ask. It does not see everything; among
+what it misses are meshes that `mount()` adds to the scene, hooks set through an imported module (except the groomed ground), a
+wrapped function inside an object or set with `??=`, a frame hook that asks `playing` only for part of what it does and draws
+at the title all the same, and what is done only later, in a trip.
+
 ## Hooks
 
 | Hook | Use it for |

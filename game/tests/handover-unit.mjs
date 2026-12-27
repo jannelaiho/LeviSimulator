@@ -28,6 +28,7 @@ const giver = person(null);
 const taker = person(null);
 const post = [];
 let online = true;
+let handsBusy = false;
 const net = {
   ...questNet(),
   selfId: 2,
@@ -35,7 +36,7 @@ const net = {
   sendQuest: (op, _qid, data) => online && !!post.push([2, op, data]),
   remotes: { map: new Map() },
 };
-const { give: takes } = new PlayerGive({ net, getState: () => taker, toast: () => {}, commands: [], choice: {} });
+const { give: takes } = new PlayerGive({ net, getState: () => taker, toast: () => {}, commands: [], choice: {}, handsBusy: () => handsBusy });
 const gives = new GiveNet({ send: (op, _qid, data) => !!post.push([1, op, data]), selfId: () => 1, getState: () => giver, toast: () => {} });
 const deliver = () => {
   for (let m = post.shift(); m; m = post.shift()) {
@@ -157,6 +158,31 @@ for (const [where, label] of [
   assert.match(frames(10), /Take the beer from Friend/, `in a bar ${where} the offer is shown`);
   assert.equal(pressE(), "social:take:in");
   assert.deepEqual(hands(), MOVED, `in a bar ${where} the beer changes hands`);
+  alone();
+}
+
+for (const [room, id, priority, label] of [
+  ["bar", "shotski:accept", PRIORITY.interior + 25, "Join their shot ski"],
+  [null, "sled:off", PRIORITY.seat + 4, "Get up"],
+]) {
+  standIn(room);
+  alsoHere(id, priority, label);
+  holdOut();
+  assert.ok(frames(10).includes(label), `the offer waits behind "${label}"`);
+  assert.equal(pressE(), id);
+  alone();
+}
+
+{
+  standIn("bar");
+  alsoHere("interior", PRIORITY.interior, "");
+  holdOut();
+  handsBusy = true;
+  assert.equal(frames(10), "", "no prompt during a bar game, a song or a fight, where E is taken");
+  handsBusy = false;
+  assert.match(frames(10), /Take the beer/, "it comes when that ends in time");
+  pressE();
+  assert.deepEqual(hands(), MOVED);
   alone();
 }
 

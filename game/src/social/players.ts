@@ -11,6 +11,7 @@ export interface PlayerGiveDeps {
   net: Net;
   getState: () => SimState;
   playing?: () => boolean;
+  handsBusy?: () => boolean;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
   commands: Command[];
   choice: ChoiceWheel;
@@ -48,7 +49,7 @@ export class PlayerGive {
 
     const take = {
       label: (s: SimState) => {
-        const l = onOwnFeet(s) ? this.give.pendingLabel() : null;
+        const l = onOwnFeet(s) && !this.d.handsBusy?.() ? this.give.pendingLabel() : null;
         return l ? escapeHtml(l) : null;
       },
       run: () => void this.give.accept(),

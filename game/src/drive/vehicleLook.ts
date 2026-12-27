@@ -1587,7 +1587,7 @@ function snowmobileShape(): { b: B; L: number; W: number } {
     b.addOutline("steel", bx(0.2, 0.03, 1.15, sx * 0.36, 0.38, 0.35));
     b.add("trim", new THREE.BoxGeometry(0.02, 0.1, 1.2).translate(sx * 0.46, 0.4, 0.35));
   }
-  b.add("black", new THREE.BoxGeometry(0.48, 0.24, 0.015).translate(0, 0.26, 1.46).rotateX(-0.1));
+  b.add("black", new THREE.BoxGeometry(0.48, 0.24, 0.015).rotateX(-0.1).translate(0, 0.26, 1.46));
   b.add("tail", bx(0.26, 0.07, 0.04, 0, 0.6, 1.42));
   b.add("snow", bevelBox(0.4, 0.05, 0.7, 0.025).translate(0, 0.93, 0.55), "snowSeat");
   return { b, L: 2.9, W: 1.1 };
@@ -1962,7 +1962,7 @@ function plowShape(): { b: B; L: number; W: number } {
   b.add("black", new THREE.BoxGeometry(0.03, 0.7, 0.02).rotateZ(-0.6).translate(0.4, 2.15, -3.66));
   for (const x of [-0.9, -0.55]) b.add("steel", rod(x, 1.1, 3.68, x, 2.4, 3.68, 0.025));
   for (let i = 0; i < 5; i++) b.add("steel", new THREE.BoxGeometry(0.4, 0.03, 0.03).translate(-0.725, 1.3 + i * 0.25, 3.68));
-  b.add("orange", bx(0.08, 0.6, 3.0, 1.62, 0.75, 0.2).rotateY(-0.12));
+  b.add("orange", new THREE.BoxGeometry(0.08, 0.6, 3.0).rotateY(-0.12).translate(1.62, 0.75, 0.2));
   b.add("rubber", new THREE.BoxGeometry(0.03, 0.15, 3.0).rotateY(-0.12).translate(1.7, 1.12, 0.2));
   b.add("steel", rod(1.25, 1.0, -0.6, 1.6, 0.9, -0.3, 0.05));
   b.add("snow", bevelBox(2.1, 0.08, 1.5, 0.04).translate(0, 2.88, -2.6));

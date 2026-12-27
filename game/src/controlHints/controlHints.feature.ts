@@ -43,9 +43,8 @@ export default defineFeature("controlHints", {
     if (TOUCH) return null;
     // skis live on C, which the bottom line no longer mentions
     const skisRow = row("C", "Skis on / off");
-    const stuffRow = row("Tab", "Your stuff");
     const guides: Record<HintMode, string> = {
-      walk: guide("On foot", row("W A S D", "Move") + row("Shift", "Run") + row("Space", "Jump") + stuffRow + skisRow),
+      walk: guide("On foot", row("W A S D", "Move") + row("Shift", "Run") + row("Space", "Jump") + skisRow),
       walkTired: guide("On foot", row("W A S D", "Move") + row("Shift", "Run")),
       inside: guide("On foot", row("W A S D", "Move") + row("Shift", "Run")),
       ski: guide("Skiing", row("W", "Pole / tuck") + row("A D", "Steer") + row("S", "Snowplough") + row("Space", "Jump") + skisRow),

@@ -118,7 +118,7 @@ export class VehicleAir {
         );
       }
     }
-    if (kind === "plow" && speed > SPILL_FROM_MS) this.ploughed(x, y, z, cos, sin, vx, vz, speed, dt);
+    if (kind === "plow" && speed > SPILL_FROM_MS) this.ploughed(x, z, cos, sin, vx, vz, speed, dt);
     if (kind === "snowmobile" && fast > TRACK_FROM_MS) {
       const back = Math.sign(speed) * TRACK_BACK_M;
       for (let n = this.clods(TRACK_PER_S * Math.min(1, fast / 12) * (soft ? 1 : 0.35) * dt); n > 0; n--) {
@@ -141,7 +141,7 @@ export class VehicleAir {
    * The front blade's snow runs along it to the trailing end and leaves there as one sheet, forward and to the right;
    * the side blade rolls what lands beside the lorry off its rear end, low.
    */
-  private ploughed(x: number, y: number, z: number, cos: number, sin: number, vx: number, vz: number, speed: number, dt: number): void {
+  private ploughed(x: number, z: number, cos: number, sin: number, vx: number, vz: number, speed: number, dt: number): void {
     const spray = this.spray!;
     const deep = 0.6 + 0.6 * wx.powder;
     const moving = Math.min(1, (speed - SPILL_FROM_MS) / 3);
@@ -149,6 +149,9 @@ export class VehicleAir {
     const out = speed * (0.16 + 0.62 * cast);
     const lift = speed * 0.32 * cast;
     const loose = 0.25 + 0.5 * (1 - cast);
+    // the blades are metres from the middle of the lorry, where the road is higher or lower on a hill
+    const bladeY = spray.heightAt(x + cos * BLADE_END[0] + sin * BLADE_END[1], z - sin * BLADE_END[0] + cos * BLADE_END[1]);
+    const wingY = spray.heightAt(x + cos * WING_END[0] + sin * WING_END[1], z - sin * WING_END[0] + cos * WING_END[1]);
     for (let n = this.clods(BLADE_PER_S * moving * deep * dt); n > 0; n--) {
       const high = Math.random();
       if (Math.random() < ON_BLADE) {
@@ -158,7 +161,7 @@ export class VehicleAir {
         const run = speed * 0.45;
         spray.clod(
           x + cos * r + sin * b,
-          y + 0.08 + high * 0.5,
+          bladeY + 0.08 + high * 0.5,
           z - sin * r + cos * b,
           vx + (cos * BLADE_ACROSS + sin * BLADE_AHEAD) * run,
           0.4 + high * 1.1,
@@ -175,7 +178,7 @@ export class VehicleAir {
       const on = (Math.random() - 0.5) * loose;
       spray.clod(
         x + cos * r + sin * b,
-        y + 0.1 + high * (0.25 + 0.75 * cast),
+        bladeY + 0.1 + high * (0.25 + 0.75 * cast),
         z - sin * r + cos * b,
         vx * 0.78 + cos * side - sin * on,
         0.3 + lift * (0.45 + 0.7 * high) + Math.random() * 0.4,
@@ -192,7 +195,7 @@ export class VehicleAir {
       const on = (Math.random() - 0.5) * 0.6;
       spray.clod(
         x + cos * r + sin * b,
-        y + 0.05 + Math.random() * 0.45,
+        wingY + 0.05 + Math.random() * 0.45,
         z - sin * r + cos * b,
         vx * 0.5 + cos * side - sin * on,
         0.2 + Math.random() * (0.6 + speed * 0.07),

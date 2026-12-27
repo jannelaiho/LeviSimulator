@@ -1,6 +1,6 @@
 {
   "hut": {
     "interiors.addRoom()": "rooms are found by their id, in any order",
-    "onFrame(\"afterNpcs\")": "a webcam opened at the title shows the hut at most the few seconds later that the code takes to come"
+    "onFrame(\"afterNpcs\")": "a webcam opened at the title shows the hut, and the main menu its line of news from the guest book, at most the few seconds later that the code takes to come"
   }
 }

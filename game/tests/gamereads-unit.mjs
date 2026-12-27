@@ -24,7 +24,7 @@ const change = (file, from, to) => {
 const HOLD = "game/tests/e2e/helpers/holdDraws.mjs";
 change(HOLD, "phone?.camera ?? phone", "phone");
 change("game/src/player/cameraRig.ts", "autoFollow", "followsAlone");
-change("game/src/snowcannon/snowcannon.feature.ts", 'ctx.debug("snowcannon"', 'ctx.debug("snowGun"');
+change("game/src/snowcannon/snowcannon.late.feature.ts", 'ctx.debug("snowcannon"', 'ctx.debug("snowGun"');
 change("places/levi/content/ufo.feature.ts", 'ctx.debug("ufo"', 'ctx.debug("saucer"');
 change("game/src/net/index.ts", "__leviNet: this", "__leviLine: this");
 change("game/src/airport/model.ts", "airport?: AirportState", "terminal?: AirportState");

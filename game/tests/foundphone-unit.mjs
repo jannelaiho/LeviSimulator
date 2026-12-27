@@ -3,7 +3,7 @@ import { loadFeature, mountFeature, anything } from "./helpers/featureCtx.mjs";
 import { readVillage } from "./helpers/village.mjs";
 
 const { M } = await loadFeature(`
-export { default as feature } from "./src/foundphone/foundphone.feature.ts";
+export { default as feature } from "./src/foundphone/foundphone.late.feature.ts";
 export * from "./src/foundphone/rules.ts";
 export * from "./src/foundphone/places.ts";
 export { OWNERS } from "./src/foundphone/owners.ts";

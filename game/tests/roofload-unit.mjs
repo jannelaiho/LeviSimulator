@@ -19,7 +19,7 @@ export { surfaceAt, SWEPT_ID } from "./src/sim/climbShape.ts";
 export { landingY } from "./src/world/landing.ts";
 export { outdoorEnv } from "./src/player/throwables.ts";
 export { seasonFrame } from "./src/season/index.ts";
-export { default as feature } from "./src/roofload/roofload.feature.ts";
+export { default as feature } from "./src/roofload/roofload.late.feature.ts";
 export { newState } from "./src/sim/state.ts";
 export { place } from "./src/place/index.ts";
 export { step } from "./src/sim/index.ts";

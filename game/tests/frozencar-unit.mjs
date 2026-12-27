@@ -66,7 +66,7 @@ ok(
 
 installBrowserStubs();
 const G = await bundleWorld(`
-export { FrozenCar } from "./src/frozencar/frozencar.feature.ts";
+export { FrozenCar } from "./src/frozencar/frozencar.late.feature.ts";
 export { newState } from "./src/sim/state.ts";
 export { applyDriveCommand, driveOf } from "./src/sim/vehicle.ts";
 `);

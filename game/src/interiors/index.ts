@@ -1690,7 +1690,7 @@ export class InteriorSystem {
       });
       if (bi < 0) continue;
       L.playerSeats.add(bi);
-      if (bi === mine && (friend < 0 || r.id < friend)) friend = r.id;
+      if (bi === mine && !r.muted && (friend < 0 || r.id < friend)) friend = r.id;
     }
     L.players = n;
     if (this.sharedSeat.givesWay(this.t, self, friend)) this.o.hooks.push({ type: "sit", seat: -1 });

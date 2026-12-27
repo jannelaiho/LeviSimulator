@@ -112,6 +112,9 @@ function together(seatA, seatB, seconds = 8) {
   const stays = { id: 2, cur: { interior: "v1", x: 0, z: 0, flags: F.seated } };
   for (let t = 0; t <= 8; t += 0.5) alone.step(t, [stays]);
   ok(alone.state.interior.seat === -1, "beside a friend who never gets up, the lower id stands up in the end");
+  const unseen = roomPlayer(2, 0);
+  for (let t = 0; t <= 8; t += 0.5) unseen.step(t, [{ id: 1, muted: true, cur: { interior: "v1", x: 0, z: 0, flags: F.seated } }]);
+  ok(unseen.state.interior.seat === 0, "a muted friend, who is not drawn, makes nobody get up");
   const elsewhere = roomPlayer(2, 0);
   for (let t = 0; t <= 8; t += 0.5) elsewhere.step(t, [{ id: 1, cur: { interior: "v2", x: 0, z: 0, flags: F.seated } }]);
   ok(elsewhere.state.interior.seat === 0, "a friend seated in another room does not count");
@@ -131,6 +134,7 @@ function together(seatA, seatB, seconds = 8) {
   ok(after([friend(2, { x: 10.6 })], 100) === null, "outdoors: a friend on the next place of the bench is no reason to get up");
   ok(after([friend(2, { flags: 0 })], 200) === null, "outdoors: a friend standing at the seat is no reason either");
   ok(after([friend(2, { interior: "v1" })], 300) === null, "outdoors: nor one seated in a room");
+  ok(after([{ ...friend(2), muted: true }], 350) === null, "outdoors: nor a muted one");
   const t = after([friend(2)], 400);
   ok(t !== null && t < 1.2, `outdoors: a friend with a lower id in the same place: get up (${t?.toFixed(1)} s)`);
   after([], 500);

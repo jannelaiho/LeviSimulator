@@ -19,6 +19,7 @@ const TUB_PREFERENCE = 0.6;
 interface RemoteLike {
   id: number;
   visible: boolean;
+  muted?: boolean;
   cur: { x: number; z: number; mode: string | number; flags: number; interior: string } | null;
 }
 
@@ -137,7 +138,7 @@ function friendInMySeat(x: number, z: number): number {
   const walk = MODES.indexOf("walk");
   for (const r of it) {
     const c = r.cur;
-    if (!r.visible || !c || c.interior || !(c.flags & F.seated) || (c.mode !== "walk" && c.mode !== walk)) continue;
+    if (!r.visible || r.muted || !c || c.interior || !(c.flags & F.seated) || (c.mode !== "walk" && c.mode !== walk)) continue;
     if (Math.abs(c.x - x) < TAKEN_R && Math.abs(c.z - z) < TAKEN_R && (low < 0 || r.id < low)) low = r.id;
   }
   return low;

@@ -41,7 +41,7 @@ ok(Math.abs(smooth - HOLD_SKIP_S) < 0.03, `at 60 pictures a second a hold takes 
 const slow = heldFor(0.25);
 ok(slow <= HOLD_SKIP_S + 0.25, `at 4 pictures a second it takes at most one picture longer (${slow.toFixed(2)})`);
 const crawl = heldFor(0.6);
-ok(crawl < 2.5, `at 0.6 s a picture a film can still be skipped in a few seconds (${crawl.toFixed(2)})`);
+ok(crawl < 1.9, `at 0.6 s a picture a film can still be skipped in a few seconds (${crawl.toFixed(2)})`);
 ok(heldFor(0.25, true) >= 20, "a hold does not count while the film is paused");
 
 {
@@ -54,8 +54,20 @@ ok(heldFor(0.25, true) >= 20, "a hold does not count while the film is paused");
   ok(!skipped, "a tap during a stutter of 4 s does not skip");
   now += 4000;
   hold.down();
-  hold.frame(STEP_MAX_S);
+  for (let i = 0; i < 8; i++, now += 100) hold.frame(STEP_MAX_S);
   ok(!skipped, "the time between two presses does not count");
+}
+{
+  let skipped = false;
+  const hold = new HoldSkip({ append() {} }, () => (skipped = true));
+  hold.down();
+  now += 4000;
+  hold.frame(0);
+  for (let i = 0; i < 8; i++) {
+    now += 100;
+    hold.frame(STEP_MAX_S);
+  }
+  ok(!skipped, "a pause does not count once the film goes on");
 }
 
 if (failed) process.exit(1);

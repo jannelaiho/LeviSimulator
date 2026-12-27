@@ -28,7 +28,7 @@ printf '#!/bin/sh\necho "${SELECTION:-smoke}"\n' >"$repo/game/tests/e2e/affected
 printf 'console.log("art " + process.argv.slice(2).join(" "));\nprocess.exit(Number(process.env.ART_RC ?? 0));\n' >"$repo/game/tests/e2e/art-shaders.mjs"
 printf 'const [since, base, , file] = process.argv.slice(2);\nconsole.log("weight", since, base);\nif (process.env.NOT_MINE) process.getBuiltinModule("node:fs").writeFileSync(file, process.env.NOT_MINE);\nprocess.exit(Number(process.env.WEIGHT_RC ?? 0));\n' >"$repo/game/tests/e2e/weight.mjs"
 printf 'process.getBuiltinModule("node:fs").appendFileSync(process.env.STAGES, "start\\n");\nif (process.env.FIRST_TRY) console.log("start-check: first try: " + process.env.FIRST_TRY);\nprocess.exit(Number(process.env.START_RC ?? 0));\n' >"$repo/game/tests/e2e/start-check.mjs"
-printf 'if (process.env.TOOLS_NOTE) console.log(process.env.TOOLS_NOTE);\nprocess.exit(Number(process.env.TOOLS_RC ?? 0));\n' >"$repo/tools/build-tools-ready.mjs"
+printf 'console.error("(node:1) Warning: noise");\nif (process.env.TOOLS_NOTE) console.log(process.env.TOOLS_NOTE);\nprocess.exit(Number(process.env.TOOLS_RC ?? 0));\n' >"$repo/tools/build-tools-ready.mjs"
 printf 'one\n' >"$repo/game/a.ts"
 chmod +x "$repo/tools/"*.sh "$repo/game/tests/e2e/affected.sh"
 git -C "$repo" add . && git -C "$repo" commit -q -m initial

@@ -671,6 +671,60 @@ const ROOM = M.LANTERN_ROOM_ID;
     longest.list.length === 12 && longest.list.some((e) => e.x === 100) && !longest.list.some((e) => e.x === 200),
     "the room's oldest is the one left longest ago, not the one built first",
   );
+  const HOUR = 3_600_000;
+  const T = 1e9;
+  const reloads = {
+    "whose old connection closed first": (keep, now) => {
+      keep.leave(1, now);
+      keep.hear(9, "t1", M.ASK, [], now + 2000);
+      return 9;
+    },
+    "whose new page came before the old connection closed": (keep, now) => {
+      keep.hear(1, "t1", M.ASK, [], now);
+      return 1;
+    },
+  };
+  for (const [how, reload] of Object.entries(reloads)) {
+    const keep = new M.LanternKeep();
+    keep.hear(1, "t1", M.PUT, [1, 100, 0, M.BUILT + M.LIT_BIT], T);
+    const id = reload(keep, T);
+    for (let who = 11; who <= 22; who++) {
+      keep.hear(who, `t${who}`, M.PUT, [1, who * 100, 0, M.BUILT], T);
+      keep.leave(who, T + HOUR + who);
+    }
+    keep.save();
+    keep.leave(id, T + 5 * HOUR);
+    const theirs = keep.list.find((e) => e.x === 100);
+    ok(
+      keep.list.length === 12 && theirs && !keep.list.some((e) => e.x === 1100) && keep.dirty,
+      `nor that of a builder ${how} when they reloaded, and who left last`,
+    );
+    keep.take();
+    keep.sweep(new Set(), T + 10 * HOUR);
+    ok(theirs?.state === M.BUILT + M.LIT_BIT && keep.take().length === 0, "whose candle burns on from their leaving");
+    keep.sweep(new Set(), T + 11 * HOUR);
+    ok(theirs?.state === M.BUILT && keep.take().length === 1, "for six hours");
+
+    const long = new M.LanternKeep();
+    long.hear(1, "t1", M.PUT, [1, 100, 0, M.BUILT + M.LIT_BIT], T);
+    const still = reload(long, T);
+    long.take();
+    const stored = JSON.parse(JSON.stringify(long.save()));
+    long.sweep(new Set([still]), T + 30 * HOUR);
+    ok(long.list[0]?.state === M.BUILT + M.LIT_BIT && long.take().length === 0, "and does not age while they are still in the room");
+    long.sweep(new Set(), T + 31 * HOUR);
+    ok(long.list[0]?.at === T + 31 * HOUR && long.list[0].by === undefined, "until a sweep finds them gone");
+    const restarted = new M.LanternKeep();
+    restarted.load(stored);
+    restarted.sweep(new Set([still]), T + 30 * HOUR);
+    ok(restarted.list[0]?.state === M.BUILT + M.LIT_BIT, "nor in a room that restarted meanwhile");
+  }
+  const other = new M.LanternKeep();
+  other.hear(1, "t1", M.PUT, [1, 100, 0, M.BUILT], T);
+  other.leave(1, T);
+  other.hear(1, "t2", M.ASK, [], T + HOUR);
+  other.leave(1, T + 2 * HOUR);
+  ok(other.list[0].at === T, "another player who got the leaver's number changes no age");
   const direct = new M.LanternKeep();
   for (let sid = 1; sid <= 4; sid++) direct.hear(5, "t5", M.PUT, [sid, sid * 1000, 0, M.BUILT], 1e9);
   ok(direct.list.map((e) => e.sid).join() === "2,3,4", "the room holds a present builder to three too");

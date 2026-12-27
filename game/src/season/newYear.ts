@@ -33,6 +33,17 @@ const SLOPE_SITES = [
 export const FINALE_S = 110;
 export const SHOW_S = 150;
 
+/** Longer than a card that opens by itself stays. */
+const CARD_AWAY_MIN = 10;
+const LAST_SPARKS_MIN = 3;
+
+/** From the countdown to the end of the show nothing opens by itself over the sky. `realMin` is the time to the real New Year, null when it is not near. */
+export function skyTaken(now: number, realMin: number | null): boolean {
+  if (realMin !== null) return true;
+  const toMid = Math.round(now / 1440) * 1440 - now;
+  return toMid <= SIGN_BEFORE_MIN + CARD_AWAY_MIN && toMid > -(SHOW_S * TIME_SCALE + LAST_SPARKS_MIN);
+}
+
 const GREETING = -1;
 const MINUTES = 100;
 

@@ -5,9 +5,10 @@ import { streakTag } from "../daily/streak";
 import { driveOf, taxiFee } from "../sim/vehicle";
 import { keyText } from "../ui/keyLayout";
 import { allTimeOf } from "../scores/app";
-import { popCard } from "../ui/popCard";
+import { popCard, popCardOpen } from "../ui/popCard";
 import { onTouch } from "../ui/touchTexts";
 import { inAirport } from "../airport/model";
+import { newYearShowing } from "../season/newYearNow";
 import { StepAside } from "./stepAside";
 import { nextHappening, renderToday, type Spot, type TodayBeaten, type TodayModel } from "./model";
 import { escapeHtml } from "../ui/escapeHtml.ts";
@@ -188,9 +189,11 @@ export default defineFeature("today", {
     let waiting: { auto: boolean } | null = null;
     const aside = new StepAside();
 
+    const taken = (): boolean => (popCardOpen() && !pop.isOpen()) || newYearShowing();
+
     function show(auto: boolean): void {
       arrived = true;
-      waiting = ctx.ui.overlayOpen() || (auto && aside.fast) ? { auto } : null;
+      waiting = ctx.ui.overlayOpen() || (auto && (aside.fast || taken())) ? { auto } : null;
       aside.opened(auto);
       if (waiting) return;
       markSeen();
@@ -243,7 +246,7 @@ export default defineFeature("today", {
         hide();
         if (aside.mayReturn()) waiting = { auto: true };
       }
-      if (waiting && f.active && !ctx.ui.overlayOpen() && (!waiting.auto || aside.still)) return show(waiting.auto);
+      if (waiting && f.active && !ctx.ui.overlayOpen() && (!waiting.auto || (aside.still && !taken()))) return show(waiting.auto);
       if (arrived || !f.active || inAirport(f.state)) return;
       activeS += f.dt;
       if (activeS < ARRIVE_DELAY_S || ctx.ui.overlayOpen()) return;

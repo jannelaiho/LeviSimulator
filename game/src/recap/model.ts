@@ -7,6 +7,8 @@ export interface DayMark {
   skied: number;
   drinks: number;
   crashes: number;
+  /** the card of a day that has ended and that the player has not seen yet */
+  due?: Recap;
 }
 
 export interface Recap {
@@ -22,12 +24,25 @@ export interface Recap {
 const MIN_SKIED_M = 200;
 const MIN_MONEY = 5;
 
+const n = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+
+const cleanDue = (v: unknown): Recap | null => {
+  const o = v as Partial<Record<keyof Recap, unknown>> | null;
+  if (!o || typeof o !== "object") return null;
+  if (!n(o.day) || !n(o.skiedM) || !n(o.drinks) || !n(o.crashes) || !n(o.money)) return null;
+  const due: Recap = { day: o.day, skiedM: o.skiedM, drinks: o.drinks, crashes: o.crashes, money: o.money };
+  if (typeof o.home === "string") due.home = o.home;
+  return due;
+};
+
 export const cleanMark = (v: unknown): DayMark | null => {
   const o = v as Partial<Record<keyof DayMark, unknown>> | null;
   if (!o || typeof o !== "object") return null;
-  const n = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
   if (!n(o.day) || !n(o.money) || !n(o.skied) || !n(o.drinks) || !n(o.crashes) || o.day < 1) return null;
-  return { day: o.day, money: o.money, skied: o.skied, drinks: o.drinks, crashes: o.crashes };
+  const mark: DayMark = { day: o.day, money: o.money, skied: o.skied, drinks: o.drinks, crashes: o.crashes };
+  const due = cleanDue(o.due);
+  if (due) mark.due = due;
+  return mark;
 };
 
 export function recapOf(from: DayMark, to: DayMark): Recap | null {

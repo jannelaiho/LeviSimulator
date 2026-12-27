@@ -61,7 +61,7 @@ import {
 } from "./scoresMod";
 import { cameToday, cleanAct, HutBook, migrateHut } from "./hutDb";
 import { Buckets, localTest, netOfReq, readObject } from "./limits";
-import { Quota } from "./quota";
+import { DAY_MS, Quota } from "./quota";
 import { err, json } from "./reply";
 import { RoomBook } from "./roomBook";
 
@@ -144,6 +144,18 @@ export class Scores extends DurableObject<Env> {
 
   modResult(key: ResultKey, hide: boolean): boolean {
     return this.ctx.storage.transactionSync(() => setResult(this.exec, key, hide));
+  }
+
+  /** The day's use of the language model (worker/villager.ts), kept here because this object is the one that everybody shares. */
+  async villagerCount(what: string, net: string, most: { net: number; all: number }): Promise<boolean> {
+    const now = Date.now();
+    // the free amount starts over at midnight UTC
+    const kind = `villager ${what}:${Math.floor(now / DAY_MS)}`;
+    const tag = await this.quota.tagOf(net, kind);
+    if (!this.quota.fits(kind, tag, most.net, now) || !this.quota.fits(kind, "all", most.all, now)) return false;
+    this.quota.count(kind, tag, now);
+    this.quota.count(kind, "all", now);
+    return true;
   }
 
   async fetch(req: Request): Promise<Response> {

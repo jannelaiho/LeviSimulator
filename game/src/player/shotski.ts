@@ -1,4 +1,6 @@
+import { TOUCH } from "../ui/device";
 import { keyLayout, keyText } from "../ui/keyLayout";
+import { shotSkiHint } from "./lineHints";
 import * as THREE from "three";
 import { ease } from "../comfort/timing";
 import type { Command, SimState, SimWorld } from "../sim";
@@ -1119,12 +1121,7 @@ export class ShotSkiGlue {
       return;
     }
     const free = run.who.filter((w) => w === -1).length;
-    let html = run.host
-      ? "Shot ski · waiting for the countdown…"
-      : free > 0 && run.fillAt > 0 && run.t < run.fillAt
-        ? `Shot ski · ${free} free · others can join with <b>E</b>`
-        : "Shot ski · grip it…";
-    html += ` · <b>E</b> let go`;
+    const html = shotSkiHint(!!run.host, run.fillAt > 0 && run.t < run.fillAt ? free : 0, TOUCH);
     if (html !== this.hudText || keyLayout() !== this.hudKeys) {
       this.hudText = html;
       this.hudKeys = keyLayout();

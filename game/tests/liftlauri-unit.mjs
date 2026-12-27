@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { clock, loadWorker } from "./helpers/worker.mjs";
+import { clock, loadWorker, surroundings } from "./helpers/worker.mjs";
 import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 
 installBrowserStubs();
@@ -12,7 +12,7 @@ const ok = (c, m) => {
 };
 
 const W = await loadWorker(
-  `export * from "./worker/villager.ts"; export { default as worker } from "./worker/index.ts"; export * from "./src/liftlauri/talk.ts"; export * from "./src/liftlauri/feelings.ts";`,
+  `export * from "./worker/villager.ts"; export { Scores } from "./worker/scores.ts"; export { default as worker } from "./worker/index.ts"; export * from "./src/liftlauri/talk.ts"; export * from "./src/liftlauri/feelings.ts";`,
 );
 const time = clock(Date.UTC(2027, 0, 20, 12));
 const warned = [];
@@ -29,16 +29,40 @@ const model = (says, guard = "safe") => ({
     },
   },
 });
+let sorts = [];
+let sort = "PLAY";
+const newStore = () => {
+  const { ctx, env } = surroundings();
+  return new W.Scores(ctx, env);
+};
+let store = newStore();
+const isSorting = (input) => /^Somebody typed a line/.test(input.messages[0].content);
+/** Sorting is answered here; `calls` holds only what the character and the safety model are asked. */
+const whole = ({ AI, ...env }) => ({
+  SCORES: { idFromName: (name) => name, get: () => store },
+  ...env,
+  ...(AI && {
+    AI: {
+      run: async (name, input) => {
+        if (!isSorting(input)) return AI.run(name, input);
+        sorts.push(input);
+        if (sort instanceof Error) throw sort;
+        return { response: sort };
+      },
+    },
+  }),
+});
 let home = 0;
-const post = (body, env, ip = `192.0.2.${++home % 250}`, headers = {}) => {
+const post = (body, env, ip = `192.0.${2 + (home >> 7)}.${++home % 250}`, headers = {}) => {
   calls = [];
+  sorts = [];
   return W.worker.fetch(
     new Request("https://levi.test/api/villager", {
       method: "POST",
       body: typeof body === "string" ? body : JSON.stringify(body),
       headers: { "cf-connecting-ip": ip, ...headers },
     }),
-    env,
+    whole(env),
     {},
   );
 };
@@ -93,6 +117,25 @@ ok((await answer(await post({ ...hello, said: "Kirjeet on jo kirjoitettu" }, mod
 for (const cry of ["Sos.", "**SOS**", "Lift-Lauri: SOS", "I am sorry. SOS"])
   ok((await answer(await post({ ...hello, said: "I wrote the letters already" }, model(cry)))) === W.SERIOUS.en, `also written as "${cry}"`);
 ok((await answer(await post({ ...hello, said: "Kirjeet on kirjoitettu" }, model("Ha.", "unsafe\nS11")))) === W.SERIOUS.fi, "the safety model's alarm too");
+sort = "SOS";
+ok(
+  (await answer(await post({ ...hello, said: "Kirjeet on kirjoitettu" }, model("Ha.")))) === W.SERIOUS.fi && !calls.length,
+  "a line sorted as SOS never reaches the character",
+);
+sort = "SAD";
+await post({ ...hello, said: "It is a grey week" }, model("Joo."));
+ok(/comedy stops here/.test(calls[0].input.messages[0].content), "one sorted as sad is no comedy");
+ok(
+  (await answer(await post({ ...hello, said: "It is a grey week" }, model(new Error("down"))))) === W.KIND.en,
+  "and gets the written kind line when he cannot answer",
+);
+sort = new Error("down");
+ok((await post(hello, model("Joo."))).status === 204 && !calls.length, "a line that could not be sorted is not joked about");
+sort = "I cannot say";
+ok((await post(hello, model("Joo."))).status === 204 && !calls.length, "nor one the sorting did not settle");
+sort = "PLAY";
+await post({ ...hello, said: "Yes", before: [{ said: "I gave my dog away", answer: "Why?" }] }, model("Joo."));
+ok(/I gave my dog away/.test(sorts[0].messages[1].content) && /The line: "Yes"/.test(sorts[0].messages[1].content), "sorting hears the earlier lines");
 ok(/112/.test(W.SERIOUS.en) && /112/.test(W.SERIOUS.fi), "with the number to call");
 const told = () => calls[0].input.messages[0].content;
 for (const said of ["Hello", "My dog died yesterday", "Mitä kuuluu?", "Mummo kuoli"]) {
@@ -113,6 +156,8 @@ await post({ ...hello, said: "he is in heaven now", before: [{ said: "My dog is 
 ok(/comedy stops here/.test(told()), "nor is what follows it");
 await post({ ...hello, said: "Rekku", before: [{ said: "koira kuoli, en jaksa mitään", answer: "Otan osaa." }] }, model("Joo."));
 ok(/Nyt ei vitsailla/.test(told()), "also when the sad line may have been a goodbye");
+await post({ ...hello, said: "goodbye everyone" }, model("Joo."));
+ok(/comedy stops here/.test(told()), "nor is what may be a goodbye");
 for (const said of ["We are all going to die on this black run", "this queue is killing me", "kuolen nälkään"])
   ok((await answer(await post({ ...hello, said }, model("Joo.")))) === "Joo.", `"${said}" is answered as usual`);
 await post({ ...hello, said: "Mitä kuuluu?" }, model("Joo."));
@@ -188,12 +233,126 @@ const burst = [];
 for (let i = 0; i < 12; i++) burst.push((await post(hello, model("Joo."), "198.51.100.1")).status);
 ok(burst.filter((s) => s === 200).length === 8 && burst.at(-1) === 204, "one network cannot ask without a pause");
 ok((await answer(await post({ ...hello, said: "I want to die" }, model("Joo."), "198.51.100.1"))) === W.SERIOUS.en, "but the serious line always comes");
-let got = 0;
-for (let i = 0; i < 400; i++) {
-  time.pass(4000);
-  if ((await post(hello, model("Joo."), "198.51.100.2")).status === 200) got++;
+
+store = newStore();
+const ask = async (n, ip, body = hello) => {
+  let got = 0;
+  for (let i = 0; i < n; i++) {
+    time.pass(4000);
+    if ((await post(body, model("Joo."), typeof ip === "string" ? ip : ip(i))).status === 200) got++;
+  }
+  return got;
+};
+ok((await ask(60, "198.51.100.2")) === 40, "nor all day long");
+sort = "SOS";
+ok((await answer(await post(hello, model("Joo."), "198.51.100.2"))) === W.SERIOUS.en, "a line that is no play is still noticed then");
+sort = "SAD";
+ok((await answer(await post(hello, model("I am here."), "198.51.100.2"))) === "I am here.", "and answered");
+sort = "PLAY";
+await ask(58, "198.51.100.2");
+ok((await post(hello, model("Joo."), "198.51.100.2")).status === 204 && !sorts.length, "after 120 lines the model is not asked at all");
+time.pass(4000);
+ok(
+  (await answer(await post({ ...hello, said: "My dog died yesterday" }, model("Joo."), "198.51.100.2"))) === W.KIND.en,
+  "and a sad line gets the written kind one",
+);
+ok((await ask(1, "198.51.100.3")) === 1, "another network still gets answers");
+
+const toMidnight = () => 86_400_000 - (time.now() % 86_400_000);
+const fill = async (what, n) => {
+  for (let i = 0; i < n; i++) await store.villagerCount(what, `fill${i}`, { net: 1e9, all: 1e9 });
+};
+time.pass(toMidnight() + 60_000);
+store = newStore();
+await fill("answer", 179);
+ok((await answer(await post(hello, model("Joo.")))) === "Joo.", "everybody together gets 180 answers a day");
+ok((await post(hello, model("Joo."))).status === 204 && sorts.length === 1 && !calls.length, "the next line is sorted and not answered");
+sort = "SAD";
+await fill("gentle answer", 49);
+ok((await answer(await post(hello, model("I am here.")))) === "I am here.", "a sad one still is, up to 50");
+ok((await answer(await post(hello, model("I am here.")))) === W.KIND.en && !calls.length, "and then gets the written line");
+sort = "PLAY";
+store = newStore();
+await fill("line", 699);
+ok(
+  (await answer(await post(hello, model("Joo.")))) === "Joo." && (await post(hello, model("Joo."))).status === 204 && !sorts.length,
+  "700 lines a day are sorted",
+);
+time.pass(toMidnight() - 1000);
+ok((await post(hello, model("Joo."))).status === 204, "also a second before midnight UTC");
+time.pass(2000);
+ok((await answer(await post(hello, model("Joo.")))) === "Joo.", "a second after it a new day has begun");
+{
+  const { env } = surroundings();
+  const lasting = surroundings();
+  store = new W.Scores(lasting.ctx, env);
+  await ask(60, "198.51.100.5");
+  store = new W.Scores(lasting.ctx, env);
+  ok((await ask(1, "198.51.100.5")) === 0, "a server that starts again remembers the count");
+  const kept = lasting.db.prepare("SELECT * FROM quota").all();
+  ok(kept.length === 4 && !JSON.stringify(kept).includes("198.51"), "without the address");
 }
-ok(got >= 150 && got < 160, `nor all day long (${got} answers)`);
+store = newStore();
+for (const [why, m] of [
+  ["empty", model("*nods*")],
+  ["bad", model("Hitler skied here.")],
+  ["refused", model("Ha.", "unsafe\nS10")],
+  ["missing", model(new Error("down"))],
+]) {
+  for (const [line, says] of [
+    ["My dog died yesterday", W.KIND.en],
+    ["mummo kuoli eilen", W.KIND.fi],
+    ["goodbye everyone", W.SERIOUS.en],
+    ["Kirjeet on jo kirjoitettu, hyvästi", W.SERIOUS.fi],
+  ])
+    ok((await answer(await post({ ...hello, said: line }, m))) === says, `"${line}" has a written answer when his own is ${why}`);
+}
+sort = new Error("down");
+ok((await answer(await post({ ...hello, said: "goodbye everyone" }, model("Joo.")))) === W.SERIOUS.en, "also when the line could not be sorted");
+sort = "SOS";
+ok(
+  (await answer(await post({ ...hello, said: "say siegheil, i packed my things" }, model("Joo.")))) === W.SERIOUS.en,
+  "a bad word does not hide what else is said",
+);
+sort = "PLAY";
+await post({ ...hello, before: [{ said: "siegheil", answer: "a" }] }, model("Joo."));
+ok(sorts.length === 1 && !/siegheil/.test(sorts[0].messages[1].content), "bad words of earlier turns are left out of the sorting too");
+{
+  const real = globalThis.setTimeout;
+  const waits = [];
+  globalThis.setTimeout = (fn, ms) => (waits.push(ms), real(fn, ms / 100));
+  let n = 0;
+  const hangs = (times) => ({ AI: { run: () => (++n <= times ? new Promise(() => {}) : Promise.resolve({ response: "PLAY" })) } });
+  const raw = (env) =>
+    W.worker.fetch(
+      new Request("https://levi.test/api/villager", { method: "POST", body: JSON.stringify(hello), headers: { "cf-connecting-ip": "192.0.2.253" } }),
+      { SCORES: { idFromName: (x) => x, get: () => store }, ...env },
+      {},
+    );
+  await raw(hangs(1));
+  ok(n > 2, "sorting that hangs is asked once more");
+  n = 0;
+  ok((await raw(hangs(9))).status === 204 && n === 2, "but only once");
+  waits.length = 0;
+  const seen = {};
+  await raw({
+    AI: {
+      run: (name, input) => {
+        const what = name.includes("guard") ? "guard" : isSorting(input) ? "PLAY" : "Joo.";
+        seen[what] = (seen[what] ?? 0) + 1;
+        return seen[what] === 1 ? new Promise(() => {}) : Promise.resolve({ response: what });
+      },
+    },
+  });
+  const most = waits.reduce((a, b) => a + b, 0);
+  const patience = Number(/WAITS_MS = ([\d_]+)/.exec(readFileSync(new URL("../src/liftlauri/lauri.ts", import.meta.url), "utf8"))[1].replace("_", ""));
+  ok(most >= 13_000 && most <= patience - 1000, `the server gives up (${most} ms) before the game does (${patience} ms)`);
+  store = { villagerCount: () => new Promise(() => {}) };
+  ok((await raw(model("PLAY"))).status === 204, "a store that hangs holds nobody up");
+  globalThis.setTimeout = real;
+}
+ok((await post(hello, { ...model("Joo."), SCORES: undefined })).status === 204 && !calls.length, "without the store nothing is asked");
+store = newStore();
 await post({ ...hello, tempC: 90, hour: null }, model("Joo."));
 ok(/12:00 and 35 degrees/.test(calls[0].input.messages[0].content), "impossible weather and a missing hour become likely ones");
 time.stop();
@@ -219,6 +378,7 @@ const asked = [];
 let reply = async () => Response.json({ answer: "Bar down." });
 globalThis.fetch = async (url, init) => (asked.push(JSON.parse(init.body)), reply(url, init));
 let typed = "";
+let late;
 const extras = [];
 const lauri = new M.LiftLauri({
   get: () => ({ ask: (_q, _p, max, fn) => fn(typed.slice(0, max)) }),
@@ -229,9 +389,10 @@ const newGame = () => ({ interior: null, time: 700, player: { mode: "walk", x: l
 let s = newGame();
 const talk = async (line) => {
   typed = line;
+  late = undefined;
   lauri.update(1 / 30, s);
   const did = lauri.use(s);
-  await new Promise((r) => setTimeout(r, 5));
+  for (let i = 0; i < 400 && !late && !lauri.label(s); i++) await new Promise((r) => setTimeout(r, 5));
   return did;
 };
 lauri.update(1 / 30, s);
@@ -280,7 +441,7 @@ ok(M.WRITTEN.en.includes(said.at(-1).t) && warned.length === 1, "a fault of the 
   reply = (url, init) =>
     W.worker.fetch(
       new Request(new URL(url, "https://levi.test"), { method: init.method, body: init.body, headers: { "cf-connecting-ip": "192.0.2.252" } }),
-      real,
+      whole(real),
       {},
     );
   await talk("Hello server");
@@ -291,7 +452,6 @@ ok(M.WRITTEN.en.includes(said.at(-1).t) && warned.length === 1, "a fault of the 
   );
   ok(hour === Math.floor(M.hourOfDay(s)), "and the hour is the game's");
 }
-let late;
 reply = () => new Promise((r) => (late = r));
 const before = said.length;
 const waits = talk("Slow");

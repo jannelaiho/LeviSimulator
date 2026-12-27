@@ -97,6 +97,8 @@ const CASES = [
   ["heli", "mark", [0, 0, 0], outdoors, far, unseen, [0, 0, 4096]],
   ["heli", "mark", [0, 0, 0], { a: { ...inBar.a, out: [0, 0] } }, { a: { ...inBar.a, out: [9e6, 0] } }],
   ["hands", "pass", [1, 1, -1, 0], outdoors, unseen, [0, 1, -1, 0]],
+  ["clink", "open", [8], outdoors, unseen, driving, onLift, [ME], [0], [8, 1], [], ["8"]],
+  ["clink", "open", [8], inBar, [ME]],
   ["weddingcake", "prog", [600, 1000, 30, 0, 0, 0, ME, 0], outdoors, far, unseen, [600, 1000, 30, 0, 0, 0, ME, ME], [600, 1001, 30, 0, 0, 0, ME, 0]],
   ["weddingcake", "done", [600, 8, 900, 400, 0], outdoors, [600, 0, 900, 400, 0], [600, 8, 0, 400, 0]],
   ["weddingcake", "leave", [600, 8, 2], outdoors, [600, 8], [600, 8, 3]],

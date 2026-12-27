@@ -103,6 +103,11 @@ export class ParkedSync {
     return false;
   }
 
+  restsAway(propId: number, x: number, z: number, m: number): boolean {
+    const p = this.tracks.get(propId)?.target;
+    return !!p && !(p[8] & PK.moving) && Math.hypot(p[1] / 100 - x, p[2] / 100 - z) > m;
+  }
+
   unreported(propId: number): boolean {
     const t = this.tracks.get(propId);
     return !!t && (!!t.driving || !!t.untold);
@@ -256,22 +261,25 @@ export class ParkedSync {
       }
     }
     const p = s.player;
+    const { heardAway } = this.drive;
     for (const [propId, t] of this.tracks) {
       if (t.roomPose && !seen.has(propId)) this.giveBack(t, t.roomPose);
-      if (!t.target || seen.has(propId)) continue;
-      if (d.taken.includes(propId)) {
-        if (!d.vehicles.some((q) => q.propId === propId)) t.target = null;
+      if (!t.target || seen.has(propId)) {
+        heardAway.delete(propId);
         continue;
       }
       const it = propsRegistry.current?.takeables()[propId];
       const kind = it && PROP_KIND[it.kind];
-      if (!kind) {
-        t.target = null;
+      if (!kind || d.taken.includes(propId)) {
+        if (!kind || !d.vehicles.some((q) => q.propId === propId)) t.target = null;
+        heardAway.delete(propId);
         continue;
       }
       const tx = t.target[1] / 100,
         tz = t.target[2] / 100;
       const away = Math.hypot(tx - it.x, tz - it.z) > 12;
+      if (away) heardAway.add(propId);
+      else heardAway.delete(propId);
       if (Math.hypot((away ? tx : it.x) - p.x, (away ? tz : it.z) - p.z) > WAKE_RANGE || this.time - t.wakeAt < 2) continue;
       t.wakeAt = this.time;
       if (away) this.drive.queueDrive({ a: "wakeProp", propId, kind, x: tx, z: tz, yaw: wireToYaw(t.target[3]), color: it.color });

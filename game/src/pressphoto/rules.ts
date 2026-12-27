@@ -1,3 +1,4 @@
+import { season } from "../season";
 import type { SimState } from "../sim/types";
 import type { PressState, Shot } from "./types";
 
@@ -26,6 +27,7 @@ const SUBJECTS = {
   moose: { name: "a moose", pay: 90, headline: "Moose declines interview" },
   bear: { name: "a bear", pay: 140, headline: "Bear up early" },
   yeti: { name: "something hairy", pay: 150, headline: "Hairy tourist, no booking" },
+  fireworks: { name: "the midnight fireworks", pay: 50, headline: "New year, same village" },
   aurora: { name: "the northern lights", pay: 80, headline: "Lights left on all night" },
 } as const satisfies Record<string, Subject>;
 
@@ -44,7 +46,9 @@ export function subjectOf(key: string, title: string): Subject {
 /** What can be found on any day, by somebody without a car. */
 export const WANTED: readonly SubjectKey[] = ["hare", "crash", "reindeer", "fight", "skier"];
 export const WANTED_TIMES = 3;
-export const wantedOn = (day: number): SubjectKey => WANTED[(((day * 2) % WANTED.length) + WANTED.length) % WANTED.length];
+/** In the New Year season every game midnight has a show, and the paper wants nothing else. */
+export const wantedOn = (day: number): SubjectKey =>
+  season().id === "nye" ? "fireworks" : WANTED[(((day * 2) % WANTED.length) + WANTED.length) % WANTED.length];
 
 const FULL_SIZE = 0.3;
 const LEAST_SIZE = 0.025;

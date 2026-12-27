@@ -77,6 +77,8 @@ export class FrozenCar {
   constructor(
     private o: {
       cars: () => readonly StallCar[];
+      /** a friend drives it, or left it somewhere else */
+      away: (id: number) => boolean;
       say: (text: string, at: THREE.Vector3) => void;
       target: (t: { x: number; z: number; label: string; icon: string } | null) => void;
       pay: (eur: number, text: string) => void;
@@ -207,7 +209,7 @@ export class FrozenCar {
   private taken(s: SimState, c: StallCar): boolean {
     const d = driveOf(s);
     for (const v of d.vehicles) if (v.propId === c.id) return carClaimed(true, true, !!v.entered, Math.hypot(v.x - c.x, v.z - c.z));
-    return carClaimed(d.taken.includes(c.id), false, false, 0);
+    return carClaimed(d.taken.includes(c.id) || this.o.away(c.id), false, false, 0);
   }
 
   private release(c: StallCar): void {
@@ -290,6 +292,7 @@ export default defineFeature("frozencar", {
         const props = propsRegistry.current;
         return props ? props.takeables().filter((t) => !props.takeableHidden(t.id)) : [];
       },
+      away: (id) => ctx.drive.netTaken.has(id) || ctx.drive.heardAway.has(id),
       say: (text, at) => npcs.bubbles.say(text, at, { who: "Tourist" }),
       target: (t) => (events.carTarget = t),
       pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),

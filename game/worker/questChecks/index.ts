@@ -3,6 +3,7 @@ import "./avanto";
 import "./bargame";
 import "./bolt";
 import "./cannon";
+import "./clink";
 import "./conga";
 import "./contest";
 import "./fallentree";

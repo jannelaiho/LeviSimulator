@@ -1012,7 +1012,7 @@ const SHOT_MS = 5_000;
  * keeping the camera on the target as the mouse would. `target` is a point { x, z, y } (y: the height to hit, else 1 m
  * above the ground) or a function for the page that returns one, for a target that moves; when it returns nothing after
  * the first shot, the shooting ends early. Returns { shots, hits }: the shots that left the gun and what the game says
- * they hit ("bear", "player", "body:down" …). Throws, saying why, when a shot did not leave the gun. Mouse and keyboard only.
+ * they hit ("bear", "player", "body:down" …; a flare's hits come when it lands and are not among them). Throws, saying why, when a shot did not leave the gun. Mouse and keyboard only.
  */
 export async function shoot(page, target, { gun = "rifle", shots = 1, within = 0.15 } = {}) {
   const given = await page.evaluate((gun) => window.__levi.setup.gun(gun), gun);
@@ -1029,17 +1029,19 @@ export async function shoot(page, target, { gun = "rifle", shots = 1, within = 0
     for (let n = 1; n <= shots; n++) {
       const t0 = Date.now();
       for (;;) {
+        let state = await gunState(page);
+        if (state.fired >= before + n) {
+          hits.push(...(state.last?.hits ?? []));
+          break;
+        }
         const at = typeof target === "function" ? await page.evaluate(target) : target;
         if (!at) {
           if (n > 1) return { shots: n - 1, hits };
           throw new Error("shoot: the target function gave nothing to aim at");
         }
         const off = await page.evaluate(aimCamera, [at.x, at.y ?? null, at.z]);
-        const state = await gunState(page);
-        if (state.fired >= before + n) {
-          hits.push(...(state.last?.hits ?? []));
-          break;
-        }
+        state = await gunState(page);
+        if (state.fired >= before + n) continue;
         const stuck = !state.locked ? "the mouse is not locked to the game" : state.drawn === gun && state.rounds <= 0 ? "no rounds left" : null;
         if (stuck || Date.now() - t0 > SHOT_MS * SLACK) {
           const why =

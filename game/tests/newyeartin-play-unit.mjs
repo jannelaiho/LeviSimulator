@@ -135,12 +135,13 @@ ok(tin.cast.melt > 2.9, "hearing of it again does not start it over");
 hear(10, "", "open", [6]);
 ok(tin.cast.by === 9, "nor does a third player take it");
 hear(9, "", "done", [5]);
+ok(tin.cast.out === 0, "whoever saw the melting sees the pour");
 run(2);
 hear(9, "", "done", [5]);
 run(M.READ_S - 1.9);
 ok(said.at(-1) === M.fortuneOf(5) && tin.label(s) !== null, "the friend's fortune is told here too, and the stand is free");
 hear(10, "", "done", [6]);
-ok(tin.cast.by === 10 && tin.cast.out === 0, "whoever missed the melting still sees the lump");
+ok(tin.cast.by === 10 && tin.cast.out === M.HOOK_S, "whoever missed the melting sees the lump hang, not a second pour");
 run(M.READ_S + M.HANGS_S + 1);
 
 const frees = (what, happen, seconds = 0.1) => {
@@ -158,6 +159,18 @@ frees("goes indoors", () => friend(9, 0, "zone"));
 frees("disconnects", () => net.remotes.map.delete(9));
 frees("is not heard of any more", () => {}, 15);
 ok(sent.length === quiet, "watching sends nothing");
+
+walkTo(0.5);
+tin.use(s);
+run(6.5);
+tin.use(s);
+run(M.READ_S + 1);
+hear(9, "", "done", [5]);
+ok(tin.cast.by === 0 && rig.focus !== null, "a friend's lump waits while the player reads their own");
+run(8);
+hear(9, "", "done", [5]);
+ok(tin.cast.by === 9, "and comes after that");
+run(M.READ_S + M.HANGS_S + 1);
 
 online = false;
 tin.use(s);

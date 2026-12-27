@@ -222,7 +222,7 @@ class NewYearTin {
     if (!this.stand || !from || from.interior || !validTin(op, data)) return;
     if (this.fromFeet(from.x, from.z) > FRIEND_M) return;
     const c = this.cast;
-    if (c && c.by !== id && !isRead(c)) return;
+    if (this.looking || (c && c.by !== id && !isRead(c))) return;
     if (op === "leave") {
       if (c?.by === id && c.out < 0) this.cast = null;
       return;
@@ -231,7 +231,7 @@ class NewYearTin {
     this.sinceWord = 0;
     if (op === "open" && c?.by === id && c.seed === seed) return;
     if (op === "open") this.cast = { seed, by: id, melt: 0, out: -1 };
-    else if (!c || c.by !== id || c.out < 0) this.cast = { seed, by: id, melt: READ_S, out: 0 };
+    else if (c?.by !== id || c.out < 0) this.cast = { seed, by: id, melt: READ_S, out: c?.by === id ? 0 : HOOK_S };
   }
 
   private say(text: string, seconds = 0): true {

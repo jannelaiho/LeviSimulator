@@ -1,0 +1,6 @@
+{
+  "roadride": {
+    "npcs.traffic.props.push()": "every car in the list is looked at, in any order",
+    "onFrame(\"camera\")": "does nothing until a bus or taxi ride has begun"
+  }
+}

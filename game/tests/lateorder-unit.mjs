@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { anything } from "./helpers/featureCtx.mjs";
 import { buildStage, bundleFeatures, installPage } from "./helpers/featureStage.mjs";
+import { LISTS, WRAPPED } from "./helpers/startOrder.mjs";
 
 installPage();
 let bad = 0;
@@ -19,9 +20,6 @@ const setup = ["../src/boot/setup.ts", "../src/main.ts"].map((f) => readFileSync
 const published = [...setup.matchAll(/host\.provide\(\s*"(\w+)"/g)].map((m) => m[1]);
 const everyFeature = [...M.FEATURES, ...M.LATE_FEATURES].sort((a, b) => M.fileOrder(a.file, b.file));
 const lateNow = new Set(M.LATE_FEATURES.map((f) => f.id));
-
-const WRAPPED = { avatar: ["emote", "toss"], net: ["emoteBits", "mountBits", "onWelcome", "onRename"] };
-const LISTS = { wheels: ["emoteExtras", "equipExtras"], quests: ["sections"], scores: ["extras"] };
 
 /** The game's own objects that hold what features wrap and add to, on stand-ins. */
 function realParts(own) {

@@ -19,7 +19,7 @@ Open an issue with:
 2. **Fork the repository** and clone your fork. Add the original as `upstream` so tools and agents read and file
    issues in the right repository (a fork has no issues of its own):
    `git remote add upstream https://github.com/jannelaiho/LeviSimulator.git`. Branch from the latest upstream `main`
-   as `feat/…`, `fix/…`, `test/…`, `docs/…` or `chore/…`, and keep one change per pull request.
+   (`tools/start-branch.sh <branch>` does it) as `feat/…`, `fix/…`, `test/…`, `docs/…` or `chore/…`, and keep one change per pull request.
 3. **Check it** from `game/`: `npm run format`, `npm run check` and `npm run test:unit`, and the end-to-end test closest to
    your change if you can (`tools/run-e2e.sh --tests '<regex>'`). Follow [CONVENTIONS.md](CONVENTIONS.md). Unfinished work goes
    behind an `…_ENABLED` flag in `game/src/flags.ts`, off by default.

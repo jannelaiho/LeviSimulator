@@ -1,4 +1,4 @@
-import { CASES, CELL, checkSetup, readCase } from "./e2e/helpers/filmCase.mjs";
+import { besideCamera, CASES, CELL, checkSetup, readCase } from "./e2e/helpers/filmCase.mjs";
 
 let bad = 0;
 const ok = (c, m) => {
@@ -34,6 +34,18 @@ ok(refusal("road@cam=1,2").includes("x,y,z"), "a short point is refused");
 ok(refusal("road@cam=1,2,3&look=1,2,3").includes("same place"), "a camera that looks at itself is refused");
 ok(refusal("road@angle=90").includes("angle"), "angle is refused with a fixed camera");
 ok(refusal("villager@cam=1,2,3&look=4,5,6").includes("who=villager"), "a villager case is refused with a fixed camera");
+
+const plough = readCase("plough");
+ok(plough.who === "traffic" && plough.kind === "plow" && plough.speed === 7 && plough.turn === 0, "traffic is a plough driving straight unless told");
+ok(plough.cell.width > CELL.width && plough.fov === 30, "traffic is filmed wide");
+const bus = readCase("plough@kind=bus&speed=12&turn=-90");
+ok(bus.kind === "bus" && bus.speed === 12 && Math.abs(bus.turn + Math.PI / 2) < 1e-9, "kind, speed and turn are read, the turn in degrees");
+ok(refusal("me@speed=5").includes("who=traffic"), "speed without traffic is refused");
+ok(refusal("plough@keys=0:W").includes("who=traffic"), "traffic takes no keys");
+ok(refusal("plough@kind=Snow plough").includes("kind="), "a kind that is no word is refused");
+ok(refusal("plough@cam=1,2,3&look=4,5,6").includes("who=traffic"), "traffic is refused with a fixed camera");
+const waits = besideCamera({ x: 10, z: 20, yaw: 0 }, { angle: Math.PI / 2, dist: 13 });
+ok(Math.abs(waits.x - 29) < 1e-9 && Math.abs(waits.z - 20) < 1e-9, "the player waits behind the camera, on its side of the vehicle");
 
 const over = readCase("road@cam=10,+3,20&look=10,+0,0");
 ok(over.cam.overGround && over.look.overGround && over.cam.at.join() === "10,3,20" && over.look.at[1] === 0, "a y with + is above the ground");

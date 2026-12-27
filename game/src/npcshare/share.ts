@@ -12,6 +12,7 @@ import { sameSeat } from "../npc/riders";
 import { unseen, type Sight } from "../npc/sight";
 import { keepOut, OUT as WALL } from "../npc/walls";
 import type { Net } from "../net";
+import { numbersNear } from "../net/heard";
 import {
   F,
   FX_ANIMALS,
@@ -21,6 +22,8 @@ import {
   FX_NPCS,
   FX_SKIERS,
   FX_TALK,
+  KNOWS_LIFT,
+  KNOWS_SLOT,
   MODES,
   NPC_ENTRIES,
   NPC_ENTRIES_MAX,
@@ -64,6 +67,8 @@ const LIFT_SKIERS_MAX = 16;
 const LIFT_KEEP_M = 30;
 /** metres: a friend's skier with the seat of one who got off here is that rider, unless further off than this: another lift has a seat with the same number */
 const SAME_SEAT_R = 150;
+const KNOWS_AGAIN_S = 1;
+const KNOWS_WAIT_S = 1;
 /** metres from me at which I stop sending a skier that left my area, a hunter or a forest walker: the room's limit, less what its last pose of me may lag */
 const KEEP_R = NPC_FAR_RANGE_CM / 100 - 10;
 /** metres: a player this near me is a taker; stays under the room's relay range (NPC_RELAY_CM), past which nothing arrives */
@@ -306,6 +311,13 @@ export class NpcShare {
   /** when each sender last sent a skier: an older client keeps an area but sends none, so it must not be ceded to */
   private skiSenders = new Map<number, number>();
   private animalSenders = new Map<number, number>();
+  /** the players in the room who have said they know lift skiers, each as the room has them now, since a number is given out again; one who never does has their own, would show mine beside them and lose those I leave out */
+  private liftKnowers = new Map<number, object>();
+  private liftStranger = false;
+  private knowT = 0;
+  /** the room drops what I say before it has my position or knows that I am outdoors again, so the first one after such a moment is said twice */
+  private knowTwice = false;
+  private wasInside = false;
   private animalKeepers: number[] = [];
   private audience: number[] = [];
   /** a hunting party that changed hands: new owner's id -> where and when */
@@ -428,10 +440,15 @@ export class NpcShare {
     this.animalKeepers.length = 0;
     this.audience.length = 0;
     this.takers.length = 0;
+    this.liftStranger = false;
     if (!this.on) return;
     const self = this.d.net.selfId;
     const now = performance.now();
     const me = this.d.getState().player;
+    const all = this.d.net.remotes.map;
+    for (const [id, r] of this.liftKnowers) if (all.get(id) !== r) this.liftKnowers.delete(id);
+    // the server passes my skiers on by these numbers alone, also to a player indoors, behind a map or in a hidden tab, who says nothing meanwhile
+    for (const [id, r] of all) if (this.liftKnowers.get(id) !== r && numbersNear(r, me.x, me.z, TAKER_R)) this.liftStranger = true;
     for (const [id, t] of this.heard) {
       if (now - t > HEARD_MS) continue;
       const s = this.d.net.remotes.map.get(id)?.cur;
@@ -456,6 +473,8 @@ export class NpcShare {
     this.heard.clear();
     this.skiSenders.clear();
     this.animalSenders.clear();
+    this.liftKnowers.clear();
+    this.knowsSoon();
     this.animalKeepers.length = 0;
     this.owned.clear();
     this.taken.clear();
@@ -505,6 +524,7 @@ export class NpcShare {
     this.turn.add(dt);
     this.beatT += dt;
     this.markT += dt;
+    this.knowT += dt;
     for (const o of this.owned.values()) {
       o.t += dt;
       o.lookT += dt;
@@ -539,15 +559,22 @@ export class NpcShare {
   /** nobody else is in the room: the first message after someone comes goes out at once */
   private unheard(): void {
     this.beatT = this.markT = BEAT_S;
+    this.knowsSoon();
     this.says.length = this.takes.length = 0;
   }
 
   /** the others may have left me out by now, and wait for the children I teach: the next message says I am here and carries them */
   private comeBack(): void {
     this.beatT = BEAT_S;
+    this.knowsSoon();
     this.turn.hurry();
     this.crowdLeft = true;
     for (const o of this.owned.values()) o.t = Math.max(o.t, CROWD_S);
+  }
+
+  private knowsSoon(): void {
+    this.knowT = BEAT_S;
+    this.knowTwice = true;
   }
 
   private pick(b: Body, look: Look | null, kind: number, d: number, linger = false, code = 0, animal: SharedAnimal | null = null): void {
@@ -589,6 +616,8 @@ export class NpcShare {
       this.markT = 0;
       this.d.send(["l", [255, NPC_KIND.animal, cm(px), cm(s.player.y), cm(pz), 0, 0, ANIMAL_MARK]]);
     }
+    if (this.wasInside && !s.interior) this.knowsSoon();
+    this.wasInside = !!s.interior;
     this.picks.length = 0;
     this.crowdTurn = !this.crowdTurn;
     this.crowdWaiting = 0;
@@ -663,7 +692,9 @@ export class NpcShare {
     const max = crowd ? NPC_ENTRIES_MAX : NPC_ENTRIES;
     // takes go first; more than fit wait for the next message
     const took = Math.min(max, this.takes.length);
-    const cap = max - took;
+    const knows = this.knowT >= BEAT_S && this.talkOn && !s.interior && took < max;
+    // it waits a while for a message with room and for one that goes out anyway, before it takes a villager's place or a message of its own
+    const cap = max - took - (knows && this.knowT >= BEAT_S + KNOWS_WAIT_S ? 1 : 0);
     if (this.picks.length > cap) this.picks.sort((a, b) => a.d - b.d);
     const n = Math.min(cap, this.picks.length);
     this.crowdLeft = this.picks.length + this.crowdWaiting > cap;
@@ -700,7 +731,16 @@ export class NpcShare {
     }
     for (const o of this.owned.values()) if (!o.seen && (!SLOW_KINDS.has(o.kind) || o.t > CROWD_S * 2)) o.lookT = Infinity;
     const said = this.says.length ? this.addSays(msg, max) : 0;
-    if (n + took + said === 0 && this.beatT < BEAT_S) return;
+    const alone = n + took + said === 0;
+    if (knows && msg.length - 1 < max && (!alone || this.beatT >= BEAT_S || this.knowT >= BEAT_S + KNOWS_WAIT_S)) {
+      const e = [KNOWS_SLOT, NPC_KIND.say, cm(px), cm(s.player.y), cm(pz), 0, 0, KNOWS_LIFT];
+      // alone it goes in a message of its own: the room passes an empty one on to everybody, and one with only this in it to nobody older than say entries
+      if (alone) this.d.send(["l", e]);
+      else msg.push(e);
+      this.knowT = this.knowTwice ? BEAT_S - KNOWS_AGAIN_S : 0;
+      this.knowTwice = false;
+    }
+    if (alone && this.beatT < BEAT_S) return;
     this.beatT = 0;
     if (this.d.send(msg)) {
       this.stats.sent++;
@@ -745,8 +785,9 @@ export class NpcShare {
       // every taker is shown the whole area it cedes to me, however far off it is; the nearest only orders the entries
       const d = this.takerDist(sk.x, sk.z);
       if (outside && this.takerDist(at.x, at.z) > SKI_R + SKI_SEE) return;
-      if (sk.offLift) this.fromLifts.push({ sk, d });
-      else this.pickSkier(sk, (outside ? 3000 : 2500) + d);
+      if (sk.offLift) {
+        if (!this.liftStranger) this.fromLifts.push({ sk, d });
+      } else this.pickSkier(sk, (outside ? 3000 : 2500) + d);
     });
     this.pickFromLifts();
   }
@@ -911,6 +952,8 @@ export class NpcShare {
     const id = m[1],
       ms = m[2];
     if (typeof id !== "number" || typeof ms !== "number" || id === this.d.net.selfId) return;
+    // somebody new within hearing learns at once what I know, before they are near enough to hold my lift skiers back
+    if (performance.now() - (this.heard.get(id) ?? -Infinity) > HEARD_MS) this.knowsSoon();
     this.heard.set(id, performance.now());
     for (const c of this.copies.values()) if (c.owner === id) c.missed++;
     this.stats.heard++;
@@ -961,6 +1004,11 @@ export class NpcShare {
         continue;
       }
       if (kind === NPC_KIND.say) {
+        if ((e[0] & 255) === KNOWS_SLOT) {
+          const r = this.d.net.remotes.map.get(id);
+          if (r && e[7] & KNOWS_LIFT) this.liftKnowers.set(id, r);
+          continue;
+        }
         const text = !this.hidden && this.copies.has(key) ? this.d.openText(e[7]) : null;
         if (text) this.d.npcs.bubbles.say(text, this.sayAt.set(e[2] / 100, e[3] / 100 + 1.9, e[4] / 100), {});
         continue;

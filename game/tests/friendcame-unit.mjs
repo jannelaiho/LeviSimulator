@@ -15,7 +15,7 @@ export { default as barShare } from "./src/interiors/barShare.feature.ts";
 export { default as loyly } from "./src/interiors/loyly.feature.ts";
 export { default as avanto } from "./src/avanto/avanto.feature.ts";
 export { default as cabins } from "./src/cabins/cabins.feature.ts";
-export { default as roadMoose } from "./src/roadmoose/roadMoose.feature.ts";
+export { default as roadMoose } from "./src/roadmoose/roadMoose.late.feature.ts";
 export { default as fishnet } from "./src/fishnet/fishnet.feature.ts";
 export { default as race } from "./src/race/race.feature.ts";
 export { STANDUP_QID, Standup } from "./src/interiors/meetroom.ts";

@@ -155,6 +155,7 @@ ok((await watch({ key: "wrong" })) === "1 quiet" && (await watch({ down: true })
   ok((await watch()) === "0 filed" && /-f title=Lift-Lauri/.test(calls()), "and is opened");
   ok((await watch({ issues: [model1("open")] })) === "0 quiet", "once");
   ok((await watch({ issues: [model1("closed", 5)] })) === "0 quiet", "nor again for the same failures when that one is closed");
+  ok((await watch({ issues: [model1("closed", 110)] })) === "0 quiet", "nor for those of the hour in which the fix was released");
   ok((await watch({ issues: [model1("closed", 180)] })) === "0 filed", "but again when it fails after that");
   ok((await watch({ issues: [mine("open", "dddddddd")] })) === "0 filed", "an open issue about a fault does not hide it");
   answer = { t: Date.now(), faultsNow: [row({ first: today })], hours };

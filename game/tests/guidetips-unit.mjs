@@ -7,6 +7,7 @@ export { Notifier } from "./src/ui/notif.ts";
 export { newState } from "./src/sim/state.ts";
 export { seasonFrame } from "./src/season/index.ts";
 export { default as arrival } from "./src/arrival/arrival.feature.ts";
+export { default as hotelstay } from "./src/hotelstay/hotelstay.feature.ts";
 export { markTinCast } from "./src/newyeartin/castMark.ts";
 `,
   { define: { "import.meta.env.DEV": "false" } },
@@ -94,6 +95,21 @@ document.pointerLockElement = null;
 const phone = withSteps(openSteps());
 ok(!phone.target && isTin(firstTip(phone)), "a phone has no such mark, and its tips come after a return");
 ok(!firstTip(withSteps()), "but not to a new player on a phone");
+
+const hotel = { id: "v10", name: "Hotel", kind: "hotel", door: [500, 0] };
+const hut = { x: 100, z: 0 };
+for (const [step, huts, place] of [
+  ["ski", [], "Hotel"],
+  ["ski", [hut], "SkiBuddy hut"],
+  ["desk", [], "Hotel"],
+]) {
+  localStorage.clear();
+  const guest = newPlayer();
+  Object.assign(guest.s, { stay: { v: 1, step, by: "helicopter" } });
+  const own = { world: { features: { venues: [hotel] } }, ui: { overlayOpen: () => false } };
+  mountFeature(M.hotelstay, guest.s, { own, handles: { guide: guest.guide, skiHire: { huts } } }).run(1);
+  ok(guest.target?.label === place && isTin(firstTip(guest)), `an open check-in (${step}) marks the ${place} and lets the tips come`);
+}
 
 console.log(bad ? `guide tips: ${bad} FAILED` : "guide tips: all passed");
 process.exit(bad ? 1 : 0);

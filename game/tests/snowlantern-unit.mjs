@@ -642,6 +642,17 @@ const ROOM = M.LANTERN_ROOM_ID;
     `a word for the spot of a kept lantern from another than its builder is not passed on, and takes nothing over (${seen(c)})`,
   );
   b.book.remove(over);
+  const spot = new M.LanternKeep();
+  spot.hear(3, "t3", M.PUT, [5, 500, 0, 1], 1e9);
+  spot.hear(4, "t4", M.PUT, [6, 1000, 0, 1], 1e9);
+  spot.hear(1, "t1", M.PUT, [7, 1000, 0, M.BUILT], 1e9);
+  spot.leave(1, 1e9);
+  ok(
+    !spot.hear(3, "t3", M.PUT, [5, 1000, 0, 1], 1e9).relay &&
+      !spot.hear(4, "t4", M.PUT, [6, 1000, 0, 2], 1e9).relay &&
+      spot.hear(1, "t1", M.PUT, [7, 1000, 0, M.BUILT], 1e9).relay,
+    "nor a lantern of their own moved there, or told of there before: only its builder's page is heard for that spot",
+  );
   const direct = new M.LanternKeep();
   for (let sid = 1; sid <= 4; sid++) direct.hear(5, "t5", M.PUT, [sid, sid * 1000, 0, M.BUILT], 1e9);
   ok(direct.list.map((e) => e.sid).join() === "2,3,4", "the room holds a present builder to three too");

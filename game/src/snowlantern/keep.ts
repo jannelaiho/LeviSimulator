@@ -95,6 +95,10 @@ export class LanternKeep {
       return heard;
     }
     const [, x, z, state] = data as number[];
+    const back = handed && handed.x === x && handed.z === z;
+    // pages take a word for the spot of the room's lantern as its builder back, which only the room can tell
+    if (!back && this.list.some((e) => e.owner === LANTERN_ROOM_ID && e.x === x && e.z === z)) heard.relay = false;
+    if (!heard.relay) return heard;
     if (mine) {
       if (mine.x !== x || mine.z !== z || mine.state === state) return heard;
       if (isBuilt(mine)) this.dirty = true;
@@ -103,15 +107,13 @@ export class LanternKeep {
       if (isBuilt(mine)) this.dirty = true;
       return heard;
     }
-    if (handed && handed.x === x && handed.z === z) {
+    if (handed && back) {
       this.out.push([GONE, [handed.sid]]);
       Object.assign(handed, { owner: id, sid, state, at: now, by: undefined });
       this.dirty = true;
       return heard;
     }
-    // pages take a word for the spot of the room's lantern as its builder back, which only the room can tell
-    if (this.list.some((e) => e.owner === LANTERN_ROOM_ID && e.x === x && e.z === z)) heard.relay = false;
-    if (!heard.relay || this.list.length >= LIST_MAX) return heard;
+    if (this.list.length >= LIST_MAX) return heard;
     const theirs = this.list.filter((e) => e.owner === id);
     if (theirs.length >= MAX_MINE) this.remove(theirs[0]);
     const e: KeptLantern = { owner: id, sid, x, z, state, at: now, tok, osid: sid };

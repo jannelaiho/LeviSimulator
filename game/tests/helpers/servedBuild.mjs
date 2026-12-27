@@ -22,6 +22,9 @@ const packed = (url, asked) =>
 
 const reason = (e) => e.cause?.message || e.cause?.code || e.message || e.code;
 
+const OTHER_PAGE =
+  'another page; the local build must be of the deployed commit, built as VITE_RELEASE_VERSION="..." npm run build, where ... is "preview <first 7 of the sha>" for the main preview or "branch <git rev-parse --short=7 HEAD>" for a branch preview';
+
 /** A fresh deploy is not everywhere at once. The whole page is compared: its first script keeps its name when only others change. */
 export async function pageArrives(url, html, { waitMs = 90_000, gapMs = 3000 } = {}) {
   let last;
@@ -29,7 +32,7 @@ export async function pageArrives(url, html, { waitMs = 90_000, gapMs = 3000 } =
     try {
       const answer = await fetch(url, { signal: AbortSignal.timeout(10_000) });
       if ((await answer.text()) === html) return;
-      last = `${answer.status}, another page`;
+      last = `${answer.status}, ${answer.ok ? OTHER_PAGE : "another page"}`;
     } catch (e) {
       last = reason(e);
     }

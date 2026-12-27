@@ -93,10 +93,15 @@ if git -C "$root" rev-parse -q --verify "refs/heads/$branch" >/dev/null; then
     newest=$(printf '%s\n' "$pulls" | jq -r '[.[] | select(.merged_at != null)] | sort_by(.merged_at) | last // empty | "\(.number) \(.head.sha)"')
     [ -n "$newest" ] ||
       fail "nothing was changed: $branch has commits that are in no merged pull request (newest: $(newest_commit "$tip")). Push them and open a pull request, or pass --discard to drop them"
-    if [ "${newest#* }" != "$tip" ]; then
+    if [ "$(printf '%s\n' "$pulls" | jq -r --arg tip "$tip" '[.[] | select(.merged_at != null and .head.sha == $tip)] | length')" = 0 ]; then
       # The merge workflow rebases a branch that is behind main, so its commits are compared by what they change.
       github_retry "fetch pull request #${newest%% *}" git -C "$root" -c gc.auto=0 fetch -q --no-tags "$main_url" "refs/pull/${newest%% *}/head" || exit 2
-      left=$(git -C "$root" cherry FETCH_HEAD "$tip" "$main_sha" | sed -n 's/^+ //p' | tail -n 1)
+      pull_head=$(git -C "$root" rev-parse FETCH_HEAD)
+      left=$(git -C "$root" cherry "$pull_head" "$tip" "$main_sha" | sed -n 's/^+ //p' | tail -n 1)
+      # git cherry lists no merge commit, and one can hold changes of its own.
+      for merge in $(git -C "$root" rev-list --merges "$tip" --not "$main_sha" "$pull_head"); do
+        [ -z "$(git -C "$root" show --remerge-diff --format= "$merge")" ] || left=$merge
+      done
       [ -z "$left" ] ||
         fail "nothing was changed: $branch has a commit that is not in its merged pull request #${newest%% *} ($(newest_commit "$left")). Move it to another branch (git branch keep-this $branch), or pass --discard to drop it"
     fi

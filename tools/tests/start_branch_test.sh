@@ -121,11 +121,29 @@ at claude/task "$newest"
 ! git rev-parse -q --verify refs/remotes/github/claude/task >/dev/null || { echo 'FAIL the deleted remote branch is still remembered' >&2; exit 1; }
 echo 'PASS a branch that the merge rebased starts again, but not with a commit pushed after the merge'
 
+git reset -q --hard "$second"
+git merge -q --no-commit --no-ff "$newest" >/dev/null 2>&1
+printf 'only in the merge\n' >second.txt && git add second.txt && git commit -qm 'merge with a change of its own'
+merge=$(git rev-parse HEAD)
+PULLS=$(merged_pull 6 "$rebased") run 2 claude/task
+said 'has a commit that is not in its merged pull request #6'
+said 'merge with a change of its own'
+at claude/task "$merge"
+git reset -q --hard "$second"
+git merge -q --no-edit --no-ff "$newest" >/dev/null
+PULLS=$(merged_pull 6 "$rebased") run 0 claude/task
+git reset -q --hard "$work"
+PULLS="$(merged_pull 5 "$work")$(merged_pull 6 "$rebased" 2026-12-27T11:00:00Z)" run 0 claude/task
+at claude/task "$newest"
+echo 'PASS a merge commit with a change of its own is kept, a plain merge of main is not, and an older merged head still counts'
+
 work_commit contributor
 mine=$(git rev-parse HEAD)
+git update-ref refs/remotes/origin/claude/task "$mine"
 OWNER_PULLS=$(merged_pull 6 "$rebased") run 2 claude/task
 said 'has a commit that is not in its merged pull request #6'
 at claude/task "$mine"
+git update-ref -d refs/remotes/origin/claude/task
 git reset -q --hard "$newest"
 echo 'PASS a merged pull request of the owner from a branch of the same name does not cover a contributor'"'"'s commits'
 

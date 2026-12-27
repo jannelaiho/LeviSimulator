@@ -36,15 +36,15 @@ export const WRITTEN = {
 
 export const THINKING = "Hmm.";
 
-/** Said as it is, never by the model. */
+/** Said as it is, never by the model. The number is MIELI's crisis line, checked on mieli.fi on 27 December 2026: every day, all hours. */
 export const SERIOUS = {
-  en: "Now I am serious. If you feel bad, tell somebody close to you today. In danger, call 112 or your own emergency number. Any hour.",
-  fi: "Nyt puhun vakavissani. Jos sulla on paha olla, kerro siitä tänään jollekin läheiselle. Hädässä soita 112. Mihin aikaan vain.",
+  en: "Now I am serious. If you feel bad, tell someone today or call a crisis line: in Finland 09 2525 0111, elsewhere findahelpline.com. In danger, call 112 or your emergency number.",
+  fi: "Nyt puhun vakavissani. Jos sulla on paha olla, kerro siitä tänään jollekin läheiselle tai soita Kriisipuhelimeen 09 2525 0111. Se vastaa yötä päivää. Hädässä soita 112.",
 } as const;
 
 export const KIND = {
-  en: "I am sorry to hear that. Words are not my trade, but I listened. Is there somebody you could tell this to today?",
-  fi: "Ikävä kuulla. Mie en oo sanojen mies, mutta kuuntelin. Onko sulla joku, jolle voisit kertoa tästä tänään?",
+  en: "I am sorry to hear that. Words are not my trade, but I listened. Can you tell somebody today? A crisis line listens too: in Finland 09 2525 0111, elsewhere findahelpline.com.",
+  fi: "Ikävä kuulla. Mie en oo sanojen mies, mutta kuuntelin. Onko sulla joku, jolle voisit kertoa tästä tänään? Kriisipuhelin 09 2525 0111 kuuntelee myös, yötä päivää.",
 } as const;
 
 export type Tongue = keyof typeof WRITTEN;

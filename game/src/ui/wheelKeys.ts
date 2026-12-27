@@ -51,8 +51,10 @@ export function confirmsHighlight(code: string, o: { highlighted: boolean; keyHi
   return code === "KeyE" && o.keyHighlighted;
 }
 
+export const TEN_KEYS = "1–9 · 0";
+
 export function keysHint(n: number): string {
-  return n <= 0 ? "" : n === 1 ? "1" : n <= 9 ? `1–${n}` : "1–9 · 0";
+  return n <= 0 ? "" : n === 1 ? "1" : n <= 9 ? `1–${n}` : TEN_KEYS;
 }
 
 export function namedKeys(names: string[], reserved = ""): string[] {

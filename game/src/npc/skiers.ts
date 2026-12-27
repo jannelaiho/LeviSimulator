@@ -19,6 +19,8 @@ import { liftTowers } from "../world/lifts";
 import { wx, wxCrowd } from "../weather/runtime";
 import { dist2 } from "../sim/dist";
 import type { SkiCourse } from "./skiCourse";
+import { planLiftWays, type LiftTop, type LiftWay } from "./liftWays";
+import { runIdle } from "../idle";
 
 export interface SkierHit {
   b: Body;
@@ -102,6 +104,18 @@ const PAST_GLIDE = 0.5;
 const PUPIL_ALONE_V = 4;
 const OFF_COURSE_M = 3;
 const EDGE_M = 0.05;
+const LIFT_TOP_R = 30;
+const LIFT_TURN = 20;
+const LIFT_BODY_M = 1;
+const LIFT_TOW_NEAR_M = 250;
+const LIFT_V = 3.4;
+const LIFT_V_PER_M = 0.05;
+const LIFT_AMP_M = 0.6;
+const LIFT_BASE = 6;
+const SWING_RATE = 0.3;
+const LIFT_LEAP_M = 0.25;
+const STANDING_M = 0.85;
+const STANDING_V = 5;
 const WALK_TRIES = 8;
 const WALK_LEGS = 4;
 
@@ -114,6 +128,14 @@ interface Run {
   cx: number;
   cz: number;
   rad: number;
+  /** a way from the top of a lift: taken slowly, and round its bends rather than from corner to corner */
+  fromLift?: boolean;
+}
+
+interface LiftTopWays extends LiftTop {
+  /** the lines that lead from it, once planned */
+  ways: number[] | null;
+  asked: boolean;
 }
 
 function resample(points: readonly Pt[]): number[] {
@@ -179,6 +201,10 @@ interface Skier extends Body, WallMem {
   legs: number;
   wx: number;
   wz: number;
+  /** came up on a lift, whose riders are the same in every player's game: not sent to friends, who have their own */
+  offLift: boolean;
+  /** how widely they turn once they are away from the lift */
+  swing: number;
 }
 
 interface QueueMember extends Body {
@@ -227,6 +253,7 @@ export class Skiers {
   /** the runs, then the ways past the courses */
   private lines: Run[] = [];
   private readonly courses: { course: SkiCourse; left: number; right: number }[] = [];
+  private readonly tops: LiftTopWays[] = [];
   private skiers: Skier[] = [];
   private rng: Rng;
   private pose = newPose();
@@ -307,6 +334,11 @@ export class Skiers {
       const n = l.points.length;
       const [tx, tz] = l.points[n - 1];
       if (l.type === "gondola") this.hot.push(tx, tz);
+      else {
+        const [px, pz] = l.points[n - 2];
+        const d = dist2(tx - px, tz - pz) || 1;
+        this.tops.push({ x: tx, z: tz, ux: (tx - px) / d, uz: (tz - pz) / d, ways: null, asked: false });
+      }
       if (l.type === "gondola" || l.type === "chair_lift") {
         const [px, pz] = l.points[n - 2];
         const d = dist2(tx - px, tz - pz) || 1;
@@ -348,6 +380,120 @@ export class Skiers {
       }
     });
     return next;
+  }
+
+  private topNear(x: number, z: number, fx: number, fz: number): LiftTopWays | null {
+    let best: LiftTopWays | null = null;
+    let cost = LIFT_TOP_R;
+    for (const t of this.tops) {
+      const c = dist2(t.x - x, t.z - z) + (1 - t.ux * fx - t.uz * fz) * LIFT_TURN;
+      if (c >= cost) continue;
+      cost = c;
+      best = t;
+    }
+    return best;
+  }
+
+  /** somebody is about to ski off the top of the lift at x, z, which goes the way fx, fz */
+  expectOffLift(x: number, z: number, fx: number, fz: number): void {
+    const top = this.topNear(x, z, fx, fz);
+    if (!top || top.asked) return;
+    top.asked = true;
+    const plan = this.planWays(top);
+    runIdle(() => {
+      const step = plan.next();
+      if (step.done) top.ways = step.value.map((w) => this.addWay(w));
+      return !!step.done;
+    });
+  }
+
+  private planWays(top: LiftTop): Generator<void, LiftWay[]> {
+    const tows = this.world.features.lifts.filter((l) => {
+      if (l.type === "gondola" || l.type === "chair_lift") return false;
+      const [x, z] = l.points[l.points.length - 1];
+      return x !== top.x || z !== top.z;
+    });
+    const near = tows.flatMap((l) => resample(l.points)).filter((_, i, all) => dist2(all[i & ~1] - top.x, all[i | 1] - top.z) < LIFT_TOW_NEAR_M);
+    let trunk = false;
+    const hit = () => {
+      trunk = true;
+    };
+    return planLiftWays(top, this.runs, {
+      heightAt: this.world.heightAt,
+      free: (x, z) => {
+        if (this.walls.blocked(x, z, LIFT_BODY_M) >= 0) return false;
+        for (let i = 0; i < liftTowers.length; i += 3) if (dist2(liftTowers[i] - x, liftTowers[i + 1] - z) < liftTowers[i + 2] + LIFT_BODY_M) return false;
+        trunk = false;
+        forestRegistry.current?.eachTrunk(x, z, LIFT_BODY_M, hit);
+        return !trunk && !this.world.collide(this.probe.set(x, 0, z), LIFT_BODY_M);
+      },
+      towAt: (x, z) => {
+        let d = Infinity;
+        for (let i = 0; i < near.length; i += 2) d = Math.min(d, dist2(near[i] - x, near[i + 1] - z));
+        return d;
+      },
+    });
+  }
+
+  private addWay(w: LiftWay): number {
+    const raw = resample(w.pts);
+    return (
+      this.lines.push({
+        id: "",
+        pts: new Float32Array(raw),
+        n: raw.length / 2,
+        diff: this.runs[w.run].diff,
+        next: [w.run, w.at],
+        cx: 0,
+        cz: 0,
+        rad: 0,
+        fromLift: true,
+      }) - 1
+    );
+  }
+
+  private wayClosed(line: number): boolean {
+    const { pts, n } = this.lines[line];
+    for (let i = 0; i < n; i++) if (this.closedAt(pts[i * 2], pts[i * 2 + 1], COURSE_ROOM_M)) return true;
+    return false;
+  }
+
+  /** Somebody who got off a lift skis on from where they glide; false while nobody can take them over. Those of one `party` go the same way. */
+  offLift(c: Ctx, x: number, z: number, fx: number, fz: number, v: number, look: Look, party: number): boolean {
+    const ways = this.topNear(x, z, fx, fz)?.ways;
+    if (!ways?.length) return false;
+    const sk = this.skiers.find((q) => !q.active) ?? this.skiers.find((q) => !q.racer && !q.leader && !q.fight && !q.friends && unseen(c, q.x, q.y, q.z, 760));
+    if (!sk) return false;
+    let line = ways[party % ways.length];
+    if (this.wayClosed(line)) line = ways.find((w) => !this.wayClosed(w)) ?? line;
+    if (sk.active) this.kill(sk, c);
+    const kid = look.scale < 0.8;
+    this.setup(sk, this.lines[line].diff, look);
+    sk.offLift = true;
+    sk.board = false;
+    sk.plough = kid;
+    sk.role = kid ? "kid" : "skier";
+    sk.kind = kid ? "kid" : "person";
+    if (kid) this.setPace(sk, this.rng.range(2.8, 4.2), 1, 14);
+    sk.x = x;
+    sk.z = z;
+    sk.y = this.world.heightAt(x, z);
+    sk.yaw = Math.atan2(-fx, -fz);
+    sk.yawRate = 0;
+    sk.v = v;
+    sk.fa = null;
+    sk.phase = 0;
+    sk.base = 0;
+    this.takeWay(sk, line);
+    this.at(this.lines[line], sk.s, pt);
+    sk.swing = sk.amp;
+    sk.amp = Math.min(sk.amp, LIFT_AMP_M);
+    sk.base = clamp(((z - pt[1]) * pt[2] - (x - pt[0]) * pt[3]) / 0.4, -LIFT_BASE, LIFT_BASE);
+    const lat = sk.base * 0.4;
+    sk.jx = x - (pt[0] - pt[3] * lat);
+    sk.jz = z - (pt[1] + pt[2] * lat);
+    sk.active = true;
+    return true;
   }
 
   private closedAt(x: number, z: number, room = 0): SkiCourse | null {
@@ -487,6 +633,8 @@ export class Skiers {
         legs: 0,
         wx: 0,
         wz: 0,
+        offLift: false,
+        swing: 0,
         fa: null,
         onTalk: undefined,
         holdTalk: undefined,
@@ -517,9 +665,26 @@ export class Skiers {
     const l = dist2(bx - ax, bz - az) || 1;
     out[2] = (bx - ax) / l;
     out[3] = (bz - az) / l;
+    if (run.fromLift) this.roundBend(run, i, t, out);
   }
 
-  private setup(sk: Skier, diff: string): void {
+  /** turns the way a line goes at t of its piece i little by little, from the middle of one piece to the middle of the next */
+  private roundBend(run: Run, i: number, t: number, out: number[]): void {
+    const j = t < 0.5 ? i - 1 : i + 1;
+    if (j < 0 || j > run.n - 2) return;
+    const p = run.pts;
+    const dx = p[j * 2 + 2] - p[j * 2],
+      dz = p[j * 2 + 3] - p[j * 2 + 1];
+    const l = dist2(dx, dz) || 1;
+    const w = Math.abs(t - 0.5);
+    const ux = out[2] * (1 - w) + (dx / l) * w,
+      uz = out[3] * (1 - w) + (dz / l) * w;
+    const ul = dist2(ux, uz) || 1;
+    out[2] = ux / ul;
+    out[3] = uz / ul;
+  }
+
+  private setup(sk: Skier, diff: string, look?: Look): void {
     const r = this.rng;
     const kidRun = diff === "novice" || diff === "easy";
     sk.board = r.chance(0.18);
@@ -528,10 +693,11 @@ export class Skiers {
     if (!sk.board && kidRun && r.chance(diff === "novice" ? 0.4 : 0.12)) {
       sk.plough = true;
       role = "kid";
-      sk.look = makeLook(r, "kid");
-      sk.look.hatType = 1;
-    } else sk.look = makeLook(r, "ski");
+      sk.look = look ?? makeLook(r, "kid");
+      if (!look) sk.look.hatType = 1;
+    } else sk.look = look ?? makeLook(r, "ski");
     sk.role = role;
+    sk.offLift = false;
     const skill = r.next();
     const base = diff === "novice" ? 5 : diff === "easy" ? 8 : diff === "intermediate" ? 11 : 13;
     sk.vTarget = sk.plough ? r.range(2.5, 4.2) : base * (0.6 + skill * 0.75);
@@ -741,6 +907,7 @@ export class Skiers {
         return false;
       }
     }
+    if (sk.offLift && !this.lines[sk.run].fromLift) sk.amp += (sk.swing - sk.amp) * Math.min(1, dt * SWING_RATE);
     this.followTrack(sk, c, dt);
     if (!wasOn) this.stayBeside(sk);
     return false;
@@ -985,7 +1152,8 @@ export class Skiers {
     } else if (sk.restT > 0 || sk.talkT > 0) {
       sk.restT -= dt;
       sk.v = Math.max(0, sk.v - 6 * dt);
-    } else if (!sk.leader) {
+    } else if (run.fromLift) sk.v += (Math.min(sk.vTarget, LIFT_V + sk.s * LIFT_V_PER_M) - sk.v) * Math.min(1, dt * 0.8);
+    else if (!sk.leader) {
       sk.v += (sk.vTarget - sk.v) * Math.min(1, dt * 0.8);
       const pFall = sk.plough ? 0.012 : sk.board ? 0.006 : 0.0025;
       if (!(!run.next.length && (run.n - 1) * STEP - sk.s < 60) && this.rng.chance(pFall * dt * 4)) {
@@ -1009,7 +1177,7 @@ export class Skiers {
       tz = pt[1] + nz * lat;
     const ox = sk.x - (tx + sk.jx),
       oz = sk.z - (tz + sk.jz);
-    if (dist2(ox, oz) > Math.max(1.5, sk.v * dt * 2 + 0.5)) {
+    if (dist2(ox, oz) > (sk.offLift ? sk.v * dt * 1.5 + LIFT_LEAP_M : Math.max(1.5, sk.v * dt * 2 + 0.5))) {
       sk.jx += ox;
       sk.jz += oz;
     }
@@ -1074,7 +1242,31 @@ export class Skiers {
     bendyPoles.pass(sk.x + Math.sin(sk.yaw) * step, sk.z + Math.cos(sk.yaw) * step, sk.x, sk.z, sk.y, POLES_BODY_M, dt);
   }
 
+  private readonly standing: QueueMember[] = [];
+  private readonly addStanding = (g: QueueMember[]): void => {
+    for (let i = 0; i < g.length; i++) this.standing.push(g[i]);
+  };
+
+  private roundStanding(sk: Skier, nx: number, nz: number, dt: number): void {
+    for (let i = 0; i < this.standing.length; i++) {
+      const o = this.standing[i];
+      const ox = sk.x - o.x,
+        oz = sk.z - o.z;
+      const d = dist2(ox, oz);
+      if (d >= STANDING_M) continue;
+      const ov = STANDING_M - d;
+      const across = (ox * nx + oz * nz) / (d || 1);
+      const side = Math.abs(across) > 0.2 ? Math.sign(across) : sk.av < 0 ? -1 : 1;
+      const step = Math.min(ov, STANDING_V * dt);
+      sk.x += nx * side * step;
+      sk.z += nz * side * step;
+      sk.av += side * step;
+    }
+  }
+
   private colPrep(c: Ctx, dt: number): void {
+    this.standing.length = 0;
+    this.views.forEach(this.addStanding);
     this.gHead.fill(-1);
     for (let i = 0; i < this.skiers.length; i++) {
       const s = this.skiers[i];
@@ -1144,6 +1336,7 @@ export class Skiers {
           this.obst(o.x, o.z, 0.45, true);
         }
       }
+    if (sk.offLift) for (let i = 0; i < this.standing.length; i++) this.obst(this.standing[i].x, this.standing[i].z, 0.45, true);
     if (this.playerOut(c)) this.obst(c.px, c.pz, c.pmode === "crashed" ? 0.9 : 0.55, true);
     for (let i = 0; i < this.remoteN; i++) this.obst(this.remote[i * 2], this.remote[i * 2 + 1], 0.55, true);
     const P = this.probe;
@@ -1244,6 +1437,7 @@ export class Skiers {
             }
           }
         }
+    if (sk.offLift) this.roundStanding(sk, nx, nz, dt);
     if (this.playerOut(c) && sk.fallT <= 0) {
       const ox = sk.x - c.px,
         oz = sk.z - c.pz;
@@ -2043,7 +2237,7 @@ export class Skiers {
 
   shareable(fn: (sk: SharedSkier, resting: boolean) => void): void {
     for (const sk of this.skiers)
-      if (sk.active && !sk.fight && sk.out <= 0) fn(sk, sk.fallT <= 0 && sk.v < 0.5 && !sk.patrol && !sk.leader && sk.role !== "instructor");
+      if (sk.active && !sk.fight && !sk.offLift && sk.out <= 0) fn(sk, sk.fallT <= 0 && sk.v < 0.5 && !sk.patrol && !sk.leader && sk.role !== "instructor");
   }
 
   moving(out: Body[]): void {

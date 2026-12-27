@@ -17,6 +17,8 @@ await build({
       `export { seasonFrame } from "./src/season/index.ts";`,
       `export { pickTonight, minutesLeft } from "./src/guide/evening.ts";`,
       `export { pickWork } from "./src/guide/work.ts";`,
+      `export { pickPassing } from "./src/guide/passing.ts";`,
+      `export { markTinCast } from "./src/newyeartin/castMark.ts";`,
       `export { WANTED_TIMES, wantedOn } from "./src/pressphoto/rules.ts";`,
       `export { shiftKey } from "./src/sim/crime.ts";`,
       `export { onlyKeyHints } from "./src/ui/touchWords.ts";`,
@@ -35,6 +37,8 @@ await build({
   logLevel: "silent",
 });
 installStorageStub();
+const stored = new Map();
+globalThis.localStorage = { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v), removeItem: (k) => stored.delete(k) };
 const g = await import(pathToFileURL(outfile).href);
 rmSync(dir, { recursive: true, force: true });
 
@@ -129,11 +133,11 @@ ok(g.tipTurn(true, true, 240, 1) === "night" && g.tipTurn(true, true, 600, 1) ==
 ok(g.tipTurn(false, true, 599, 1) === "none" && g.tipTurn(true, false, 599, 1) === "none", "others, and a newcomer by day, wait ten");
 ok(g.tipTurn(false, true, 600, 3) === "none" && g.tipTurn(true, true, 600, 6) === "none", "there is an end to the tips");
 const [far, close] = [
-  { job: false, night: true, d: 900 },
-  { job: false, night: false, d: 50 },
+  { passing: false, job: false, night: true, d: 900 },
+  { passing: false, job: false, night: false, d: 50 },
 ];
 ok(g.tipBeats(far, close) && !g.tipBeats(close, far) && g.tipBeats({ ...far, d: 100 }, far), "a night tip beats a nearer other one, then the nearest wins");
-const work = { job: true, night: false, d: 2000 };
+const work = { passing: false, job: true, night: false, d: 2000 };
 ok(g.tipBeats(work, far) && !g.tipBeats(far, work) && g.tipBeats({ ...work, d: 90 }, work), "paid work beats both, the nearest first");
 ok(
   g.ENTRIES.filter((e) => e.job)
@@ -307,6 +311,29 @@ ok(row("net").tip(c, "1 km north") === null, "one whose net is in the water does
 c.s.fishnet = { set: null, lifted: 1 };
 ok(!row("ski").done(ctx({ downhillM: () => 60 })), "a few metres by the hut are not a day on the slopes");
 ok(row("ski").done(ctx({ downhillM: () => 1600 })), "one run down the fell counts as downhill skiing");
+ok(g.tipBeats({ ...close, passing: true, d: 3000 }, work) && !g.tipBeats(work, { ...close, passing: true }), "what is gone in a few days beats even paid work");
+{
+  const here = (y, m, d, over = {}) => {
+    g.seasonFrame(Date.UTC(y, m - 1, d, 10), 1);
+    const c = ctx({ ls: (key) => !!localStorage.getItem(key), ...over });
+    return g.pickPassing(
+      g.ENTRIES.filter((e) => e.on !== false),
+      c,
+      (e) => e.at(c),
+    );
+  };
+  const tin = here(2026, 12, 27);
+  ok(
+    tin?.id === "newyeartin" && tin.when === "Until 6 January" && tin.line && Number.isFinite(tin.x),
+    "the New Year's tin is named with its place and its last day",
+  );
+  ok(!here(2026, 12, 26) && here(2027, 1, 6) && !here(2027, 1, 7), "from 27 December to 6 January only");
+  ok(row("newyeartin").tip(ctx(), "200 m north").includes("200 m north"), "its tip says how far it is");
+  g.seasonFrame(Date.UTC(2026, 11, 30, 10), 1);
+  g.markTinCast();
+  ok(!here(2026, 12, 31) && !here(2027, 1, 3), "not to who has cast tin, also after the year has changed");
+  ok(here(2027, 12, 28), "and again the next winter");
+}
 ok(row("net").done(c), "a lifted net counts");
 ok(row("cabin").done(ctx({ ach: (id) => id === "cabin" })), "a bought cabin counts");
 

@@ -18,6 +18,8 @@ import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../../../places/levi/content/tours/defs";
 import { activeEntries, arrivedText, atMark, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
 import { pickTonight, type Tonight } from "./evening";
+import { winter } from "../season/winter";
+import { type Passing, pickPassing } from "./passing";
 import { pickWork, type Work } from "./work";
 import { atNight, tipBeats, TipPace, type TipRank } from "./tipRules";
 import { onTouch } from "../ui/touchTexts";
@@ -359,6 +361,16 @@ export class Guide {
     return pickTonight(activeEntries(), c, (e) => this.posOf(e, c));
   }
 
+  /** What comes back every winter is told of again then. */
+  private tipKey(e: GuideEntry): string {
+    return e.passing ? `${e.id}:${winter()}` : e.id;
+  }
+
+  passing(): Passing | null {
+    const c = this.ctx();
+    return pickPassing(activeEntries(), c, (e) => this.posOf(e, c));
+  }
+
   workToday(): Work | null {
     const c = this.ctx();
     return pickWork(activeEntries(), c, (e) => this.posOf(e, c));
@@ -445,7 +457,7 @@ export class Guide {
     for (const e of activeEntries()) {
       const night = !!e.night && atNight(c.hour);
       const done = this.doneOf(e, c);
-      if (!e.tip || this.d.tipped.includes(e.id) || done || (done === null && !night) || this.openOf(e, c) === false) continue;
+      if (!e.tip || this.d.tipped.includes(this.tipKey(e)) || done || (done === null && !night) || this.openOf(e, c) === false) continue;
       if (turn === "night" && !night) continue;
       const p = this.posOf(e, c);
       if (!p) continue;
@@ -457,14 +469,14 @@ export class Guide {
       } catch {
         text = null;
       }
-      const rank = { job: secondDay && !!e.job, night, d };
+      const rank = { passing: !!e.passing, job: secondDay && !!e.job, night, d };
       if (text && tipBeats(rank, best)) best = { e, text, ...rank };
     }
     if (!best) return;
     if (!notify({ app: "guide", key: "guide.tip", text: best.text, item: best.e.id, icon: "guide" })) return;
     this.pace.tipped();
     this.log.push(best.text);
-    this.d.tipped.push(best.e.id);
+    this.d.tipped.push(this.tipKey(best.e));
     try {
       localStorage.setItem(STORE, JSON.stringify(this.d));
     } catch {}

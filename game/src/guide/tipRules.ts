@@ -17,13 +17,20 @@ export function tipTurn(newcomer: boolean, night: boolean, sinceTip: number, tip
 }
 
 export interface TipRank {
+  /** gone again in a few days */
+  passing: boolean;
   /** paid work the player has had a day to find */
   job: boolean;
   night: boolean;
   d: number;
 }
 
-export const tipBeats = (a: TipRank, b: TipRank | null): boolean => !b || (a.job !== b.job ? a.job : a.night !== b.night ? a.night : a.d < b.d);
+export const tipBeats = (a: TipRank, b: TipRank | null): boolean => {
+  if (!b) return true;
+  if (a.passing !== b.passing) return a.passing;
+  if (a.job !== b.job) return a.job;
+  return a.night !== b.night ? a.night : a.d < b.d;
+};
 
 /** When the tips of the character being played may come. Another character starts afresh, as after a reload. */
 export class TipPace {

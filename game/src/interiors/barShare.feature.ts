@@ -1,4 +1,5 @@
 import { defineFeature } from "../features/context";
+import { senderInRoom } from "../net/heard";
 import { ARM_QID } from "../net/protocol";
 import { BARGAME_QID, boardMm, GAME_ARM, GAME_KARAOKE, resultLine } from "./barWire";
 import { FriendDarts } from "./dartsView";
@@ -18,10 +19,7 @@ export default defineFeature("barShare", {
       if (online()) net.sendQuest(op, BARGAME_QID, data);
     };
     // a friend's message counts only while both of us stand in the same room
-    const sameRoom = (id: number): boolean => {
-      const here = ctx.state().interior?.id;
-      return !!here && net.remotes.map.get(id)?.cur?.interior === here;
-    };
+    const sameRoom = (id: number): boolean => senderInRoom(net.remotes.map, id, ctx.state().interior?.id);
 
     const nickOf = (id: number): string => net.remotes.map.get(id)?.nick || "A friend";
     const duel = interiors.bar.duel;

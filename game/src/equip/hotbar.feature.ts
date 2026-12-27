@@ -23,7 +23,7 @@ const CSS = `
 .hud-equip .hk span{display:inline-flex;align-items:center;gap:5px}
 .hud-equip .hk kbd{min-width:20px;padding:0 4px;box-sizing:border-box;text-align:center;background:var(--frost);box-shadow:none;color:var(--paper);font:600 10px/15px var(--f-display);vertical-align:0}
 .hud-equip .hk .c[hidden]{display:none}
-.ui.pregame .hud-equip,#app:has(:is(.mg,.bg-hud,.kar).show) .hud-equip{display:none}
+.hud-equip.idle,.ui.pregame .hud-equip,#app:has(:is(.mg,.bg-hud,.kar).show) .hud-equip{display:none}
 `;
 
 const VERB_S = 0.1;
@@ -67,6 +67,7 @@ export default defineFeature("equipHotbar", {
     }
     let next = 0;
     let shownLayout = keyLayout();
+    let shownIdle = false;
     let shownIcon = "",
       shownVerb = "\u0000",
       shownName = "",
@@ -95,6 +96,11 @@ export default defineFeature("equipHotbar", {
       equipShown.icon = slotIcon(eq);
       equipShown.verb = slotVerb(eq, q?.id ?? null, qLabel, q?.kind?.(s) ?? null);
       if (!root) return;
+      const idle = eq.kind === "empty" && !equipShown.verb;
+      if (shownIdle !== idle) {
+        shownIdle = idle;
+        root.classList.toggle("idle", idle);
+      }
       if (shownIcon !== equipShown.icon) {
         shownIcon = equipShown.icon;
         ic!.innerHTML = ICON[equipShown.icon];

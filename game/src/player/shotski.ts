@@ -44,6 +44,7 @@ import type { Avatar } from "./avatar";
 import { available, PRIORITY, registerAction } from "./actions";
 import { inSpot, outdoorCounter, scratchSpot, SPOT_SLACK, spotDistance } from "../world/spots";
 import { headBack, remoteSki, newSkiPlace, shotSkiPose, SKI_SHORTEST, skiAt, skiRate, type SkiPoseState } from "./shotskiPose";
+import { senderBeside } from "../net/heard";
 import { SHOTSKI_QID, wireToYaw, yawToWire } from "../net/protocol";
 import type { ListenQuest } from "../net/questListeners";
 import { smoothstep, wrapAngle } from "../math.ts";
@@ -522,8 +523,7 @@ export class ShotSkiGlue {
       case "join": {
         if (!mine || run!.host || run!.phase !== "gather" || id === self) return;
         if (run!.who.includes(id)) return;
-        const rp = this.o.net.remotes.map.get(id)?.cur;
-        if (!rp || (rp.interior || "") !== run!.inside || Math.hypot(rp.x - run!.x, rp.z - run!.z) > 6) return;
+        if (!senderBeside(this.o.net.remotes.map, id, { x: run!.x, z: run!.z, interior: run!.inside }, 6)) return;
         let slot = num(2, -1);
         if (slot < 0 || slot >= run!.slots || run!.who[slot] !== -1) slot = run!.who.indexOf(-1);
         if (slot < 0) return;

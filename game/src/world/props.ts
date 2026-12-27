@@ -408,7 +408,7 @@ function snowmobileProto(): Proto {
 function sledgeProto(): Proto {
   return new Proto([
     { geo: box(0.5, 0.1, 1.0, 0, 0.05, 0), color: PAINT },
-    { geo: box(0.5, 0.22, 0.07, 0, 0.14, 0.52).rotateX(-0.3), color: PAINT },
+    { geo: box(0.5, 0.22, 0.07).rotateX(-0.3).translate(0, 0.14, 0.52), color: PAINT },
     { geo: box(0.04, 0.08, 1.0, -0.25, 0.1, 0), color: PAINT },
     { geo: box(0.04, 0.08, 1.0, 0.25, 0.1, 0), color: PAINT },
   ]);
@@ -458,7 +458,7 @@ function fenceProto(): Proto {
   const wood = C("#6b5844");
   return new Proto([
     { geo: box(0.1, 1.15, 0.1, -1.0, 0.45, 0), color: wood },
-    ...[-0.75, -0.35, 0.05, 0.45, 0.85].map((x) => ({ geo: box(0.06, 1.25, 0.06, x, 0.55, 0.06).rotateZ(0.6), color: wood })),
+    ...[-0.75, -0.35, 0.05, 0.45, 0.85].map((x) => ({ geo: box(0.06, 1.25, 0.06).rotateZ(0.6).translate(x, 0.55, 0.06), color: wood })),
     { geo: box(2.1, 0.07, 0.07, 0, 0.95, -0.04), color: wood },
     { geo: box(2.1, 0.06, 0.12, 0, 1.0, -0.04), color: SNOW },
     { geo: deform(sphere(1, 10, 4), (v) => v.set(v.x * 1.15, Math.max(v.y, 0) * 0.3, v.z * 0.4)), color: SNOW },
@@ -470,7 +470,7 @@ function trailMapProto(): Proto {
     { geo: box(0.14, 2.9, 0.14, -1.65, 1.45, 0), color: DARKWOOD },
     { geo: box(0.14, 2.9, 0.14, 1.65, 1.45, 0), color: DARKWOOD },
     { geo: box(3.3, 2.3, 0.1, 0, 1.75, -0.02), color: DARKWOOD },
-    { geo: box(3.7, 0.1, 0.9, 0, 3.0, 0.1).rotateX(0.12), color: DARKWOOD },
+    { geo: box(3.7, 0.1, 0.9).rotateX(0.12).translate(0, 3.0, 0.1), color: DARKWOOD },
     { geo: deform(sphere(1, 10, 4), (v) => v.set(v.x * 1.85, Math.max(v.y, 0) * 0.22, v.z * 0.45)).translate(0, 3.06, 0.12), color: SNOW },
   ]);
 }

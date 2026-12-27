@@ -121,9 +121,9 @@ a test names it in a `// flag:` header line, those tests run a second time again
 ## Sharing a machine
 
 `sh tests/e2e/gate.sh <command>` runs a browser script once enough of the machine-wide browser slots are free
-(`E2E_GATE_SLOTS`, default 5). A look script takes one slot (`look.mjs` takes them all on software WebGL, so those run one at a time); a suite run (`npm run test:e2e -- <base> <workers>` or
+(`E2E_GATE_SLOTS`, default 5). A look script takes one slot (`look.mjs` and the shader check `art-shaders.mjs`, which goes through the gate by itself, take them all on software WebGL, so those run one at a time; on a graphics card the shader check takes one per browser it opens, three without `--style`); a suite run (`npm run test:e2e -- <base> <workers>` or
 `run.sh`) takes one per worker, all at once. Waiters queue: one goes ahead only when the free slots also cover
-everyone who has waited longer, so a suite is not starved by look scripts. The gate logs how long the command waited. `E2E_GATE_LIMIT=300` in
+everyone who has waited longer, so a suite is not starved by look scripts. The gate says when a command starts to wait and how long it waited. `E2E_GATE_LIMIT=300` in
 front ends the command after 300 seconds, counted from when it gets its slots, says so and exits 124; `timeout` around the gate would count the wait too. Use it for every script that
 opens a browser when more than one person or agent tests on the same machine.
 
@@ -138,7 +138,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8787 /tmp/look --a
 ```
 
 Options: `--at <place|x,z>[@yaw=,dist=,pitch=]` (repeat for several stops; places are `square`, `hotel`,
-`frontslope`, `summit`, `mainroad`, `liftbottom`), `--yaw`, `--dist`, `--pitch`, `--time HH:MM`,
+`frontslope`, `summit`, `mainroad`, `liftbottom`, `statue`), `--yaw`, `--dist`, `--pitch`, `--time HH:MM`,
 `--venue <id>[:<point>]` (repeat; inside a venue), `--weather clear|overcast|lightsnow|snow|heavysnow`, `--low`, `--phone`, `--flags=a,b` (only on a dev server; a frozen build needs
 `VITE_FLAGS`), `--shot <name>` (repeat for several pictures, each with its own `--do`, `--time`, `--weather` and `--cam`), `--hide`, `--only` and `--crop` for one picture, `--no-hud` for all, `--tree spruce|snow|pine|birch[@dist=m]` (a lone tree near the `--at` before it, from that far), `--perf <seconds>` (with `--uncapped` for no 60 fps limit), `--settle <frames>` and `--roots` to measure how many calls and
 triangles each top-level scene root contributes. `--front` looks at the avatar's face (also `@front=1` on one stop),

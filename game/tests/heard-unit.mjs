@@ -12,7 +12,7 @@ export { LootNet } from "./src/loot/net.ts";
 export { GiveNet } from "./src/social/give.ts";
 export { PlayerGive } from "./src/social/players.ts";`,
 });
-const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = await import(
+const { senderNear, senderAway, senderInRoom, HeardLimit, LootNet, GiveNet, PlayerGive } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -33,6 +33,8 @@ const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = awa
     ],
   ]);
   const near = [1, 2, 3, 4, 5].map((id) => senderNear(map, id, 0, 0, 10));
+  const rooms = [senderInRoom(map, 2, "bar"), senderInRoom(map, 2, "pub"), senderInRoom(map, 1, ""), senderInRoom(map, 3, undefined)];
+  assert.deepEqual(rooms, [true, false, false, false], "outdoors nobody shares a room with me, whether their place is known or not");
   assert.deepEqual(near, [true, false, false, true, false], "near means outdoors, known, and at the newest place heard");
   const away = [1, 2, 3, 4, 5].map((id) => senderAway(map, id, 0, 0, 10));
   assert.ok(senderAway(new Map([[1, { cur: { x: 50, z: 0, interior: "" } }]]), 1, 0, 0, 10), "who is seen elsewhere outdoors is");
@@ -135,6 +137,7 @@ const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = awa
     for (let m = queue.shift(); m; m = queue.shift()) players[3 - m[0]].receive(m[0], `P${m[0]}`, m[1], "give", m[2]);
   };
   assert.ok(players[1].offer(2, "P2", { kind: "eur", n: 10 }));
+  const { oid } = players[1].out;
   t = 11;
   players[1].update();
   deliver();
@@ -142,8 +145,10 @@ const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = awa
   deliver();
   assert.equal(said[2].at(-1), "Too slow: P1 kept it.", "and is told at once that it is over");
   assert.deepEqual([players[2].inc, giver.stats.money, taker.stats.money], [null, 50, 0], "nothing changes hands");
-  const oid = 7;
-  for (const data of [[1], [1, oid], [1, oid]]) players[1].receive(2, "P2", "join", "give", data);
+  const again = (oid) => [[1], [1, oid], [1, oid]].forEach((data) => void players[1].receive(2, "P2", "join", "give", data));
+  again(oid + 1);
   assert.equal(queue.length, 0, "reaching for what was never held out gets no answer, however often");
+  again(oid);
+  assert.equal(queue.length, 0, "nor does reaching again for what was over and answered once");
 }
 console.log("heard-unit: ok");

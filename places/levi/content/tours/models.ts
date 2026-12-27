@@ -199,9 +199,19 @@ export function shedGeo(): THREE.BufferGeometry {
     part(box(W, H, 0.12, 0, H / 2, D / 2), RED),
     part(box(0.12, H, D, -W / 2, H / 2, 0), RED),
     part(box(0.12, H, D, W / 2, H / 2, 0), RED),
-    part(box(W + 0.5, 0.12, D + 0.9, 0, H + 0.18, -0.15).rotateX(0.1), C("#2e2a28")),
     part(
-      deform(box(W + 0.56, 0.28, D + 0.96, 0, H + 0.38, -0.15).rotateX(0.1), (v) => v),
+      box(W + 0.5, 0.12, D + 0.9)
+        .rotateX(0.1)
+        .translate(0, H + 0.18, -0.15),
+      C("#2e2a28"),
+    ),
+    part(
+      deform(
+        box(W + 0.56, 0.28, D + 0.96)
+          .rotateX(0.1)
+          .translate(0, H + 0.38, -0.15),
+        (v) => v,
+      ),
       SNOW,
     ),
     part(box(W, 0.2, 0.14, 0, H - 0.1, -D / 2), TRIM),
@@ -240,13 +250,20 @@ export function kioskGeo(): THREE.BufferGeometry {
     parts.push(part(box(0.1, H, 0.1, s * (W / 2), H / 2, -D / 2), TRIM));
     parts.push(
       part(
-        box(W / 2 + 0.5, 0.08, D + 0.6, s * (W / 4 + 0.1), H + 0.33, 0)
+        box(W / 2 + 0.5, 0.08, D + 0.6)
           .rotateZ(-s * 0.42)
-          .translate(s * 0.0, 0.0, 0),
+          .translate(s * (W / 4 + 0.1), H + 0.33, 0),
         C("#2e2a28"),
       ),
     );
-    parts.push(part(box(W / 2 + 0.52, 0.2, D + 0.64, s * (W / 4 + 0.1), H + 0.47, 0).rotateZ(-s * 0.42), SNOW));
+    parts.push(
+      part(
+        box(W / 2 + 0.52, 0.2, D + 0.64)
+          .rotateZ(-s * 0.42)
+          .translate(s * (W / 4 + 0.1), H + 0.47, 0),
+        SNOW,
+      ),
+    );
   }
   parts.push(
     part(
@@ -305,8 +322,22 @@ export function lampPostGeo(): THREE.BufferGeometry {
 export function trailStakeGeo(top: string, cross: boolean): THREE.BufferGeometry {
   const parts: Part[] = [part(cyl(0.018, 0.022, 1.5, 5, 0, 0.75, 0), C("#c8c2b4")), part(cyl(0.024, 0.024, 0.2, 5, 0, 1.38, 0), C(top))];
   if (cross) {
-    parts.push(part(box(0.34, 0.05, 0.015, 0, 1.56, 0).rotateZ(Math.PI / 4), C(top)));
-    parts.push(part(box(0.34, 0.05, 0.015, 0, 1.56, 0).rotateZ(-Math.PI / 4), C(top)));
+    parts.push(
+      part(
+        box(0.34, 0.05, 0.015)
+          .rotateZ(Math.PI / 4)
+          .translate(0, 1.56, 0),
+        C(top),
+      ),
+    );
+    parts.push(
+      part(
+        box(0.34, 0.05, 0.015)
+          .rotateZ(-Math.PI / 4)
+          .translate(0, 1.56, 0),
+        C(top),
+      ),
+    );
   }
   return protoGeo(parts);
 }

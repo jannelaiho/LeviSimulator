@@ -1014,18 +1014,18 @@ export class InteriorLife {
             break;
           case "staff": {
             const st = n.station!;
-            staffPose(p, t, n.seed, st);
+            staffPose(p, t, n.seed, st, n.look.bulk);
             x += Math.cos(yaw) * staffAside() - Math.sin(yaw) * st.ahead;
             z -= Math.sin(yaw) * staffAside() + Math.cos(yaw) * st.ahead;
             break;
           }
           case "dj":
-            djPose(p, steps, n.seed, up, s.deck);
+            djPose(p, steps, n.seed, up, s.deck, n.look.bulk);
             x -= Math.sin(yaw) * djStep(s.deck);
             z -= Math.cos(yaw) * djStep(s.deck);
             break;
           case "sing":
-            singPose(p, steps, n.seed, 0);
+            singPose(p, steps, n.seed, 0, n.look.bulk);
             drunkOverlay(p, 0.5, t, n.seed);
             break;
           case "mic":
@@ -1038,7 +1038,7 @@ export class InteriorLife {
               n.playing = this.bandPlaying;
             }
             if (s.act === "drums") sitPose(p, t, n.seed, DRUM_SEAT, false);
-            bandPose(p, s.act, t, steps, n.seed, up, this.bandPlaying);
+            bandPose(p, s.act, t, steps, n.seed, up, this.bandPlaying, n.look.bulk);
             if (s.act === "drums") {
               x += Math.sin(yaw) * DRUM_BACK;
               z += Math.cos(yaw) * DRUM_BACK;
@@ -1287,7 +1287,7 @@ export class InteriorLife {
       dancePose(p, steps, 0.7, OWN_DANCES[Math.floor(at / 3) % 3]);
       aside = danceSway() * this.pLook.scale;
     } else if (anim === "sing") {
-      singPose(p, steps, 1, 0);
+      singPose(p, steps, 1, 0, this.pLook.bulk);
     } else if (anim === "sleep" || seat?.type === "bed") {
       crashPose(p, 0, t, 0);
       p.armOutL = p.armOutR = 0.25;

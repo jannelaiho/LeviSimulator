@@ -73,7 +73,7 @@ function evening({ id, kind, name }, from, to) {
     const still = drawn.filter((n) => !n.walk && n.spot.seat === undefined && t - n.wasT > 1);
     for (const n of still) {
       if (n.spot.act !== "staff") continue;
-      M.staffPose(atWork, t, n.seed, n.station);
+      M.staffPose(atWork, t, n.seed, n.station, n.look.bulk);
       const [sin, cos] = [Math.sin(n.spot.yaw), Math.cos(n.spot.yaw)];
       const x = n.spot.x + cos * M.staffAside() - sin * n.station.ahead,
         z = n.spot.z - sin * M.staffAside() - cos * n.station.ahead;

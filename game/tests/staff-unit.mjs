@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
+import { DRAWN_FIGURE, drawFigure } from "./helpers/drawnFigure.mjs";
 
 installBrowserStubs();
 const out = await buildArt({
@@ -11,7 +12,8 @@ export { makeLayout } from "./src/interiors/layout.ts";
 export { airportLayout } from "./src/airport/layout.ts";
 export { FEAT, newPose, NUMERIC_POSE_KEYS, HELD_CLOTH, HELD_POLISH, HELD_POUR, HELD_SPOON } from "./src/npc/rig.ts";
 export * as K from "./src/npc/skeleton.ts";
-export * as THREE from "three";`,
+export * as THREE from "three";
+${DRAWN_FIGURE}`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 const { K, THREE } = M;
@@ -25,10 +27,9 @@ const ok = (cond, msg) => {
 };
 
 const FPS = 60;
+const LATER = 100_000;
 const ANGLES = M.NUMERIC_POSE_KEYS.filter((k) => !["expr", "held", "heldTilt", "rest", "restArms", "cig", "cigPuff"].includes(k));
 const pose = M.newPose();
-const body = K.newBodyFrame();
-const arm = K.newArmFrame();
 const at = new THREE.Vector3();
 const tip = new THREE.Vector3();
 
@@ -95,9 +96,11 @@ for (const [v, lay] of rooms) {
       spoon = 0,
       stirs = 0;
     const hit = new Set();
+    const motions = new WeakMap();
+    const look = M.staffLook(winter, s.role);
     const [sin, cos] = [Math.sin(s.yaw), Math.cos(s.yaw)];
     for (let f = 0; f < 150 * FPS; f++) {
-      M.staffPose(pose, 40 + f / FPS, kinds.size * 1.37, st);
+      M.staffPose(pose, 40 + f / FPS, kinds.size * 1.37, st, look.bulk);
       const aside = M.staffAside();
       if (last) for (const [i, k] of ANGLES.entries()) ok(Math.abs(pose[k] - last[i]) < 0.35, `${who}: ${k} leaps`);
       last = ANGLES.map((k) => pose[k]);
@@ -107,6 +110,7 @@ for (const [v, lay] of rooms) {
         if (!st.places.some((q) => q.at?.till && Math.abs(q.step * 0.24 - aside) < 0.001)) astray++;
       }
       if (Math.max(pose.fistL, pose.fistR) > 0.18) busy++;
+      const figure = drawFigure(M, pose, look, { time: LATER + f / FPS, motions });
       for (const [i, left] of [true, false].entries()) {
         const side = left ? -1 : 1;
         const [hip, knee, wide] = left ? [pose.hipL, pose.kneeL, pose.legOutL] : [pose.hipR, pose.kneeR, pose.legOutR];
@@ -116,12 +120,8 @@ for (const [v, lay] of rooms) {
         if (stands && foot[i] !== null) slid = Math.max(slid, Math.abs(x - foot[i]));
         foot[i] = stands ? x : null;
         if (!st.top) continue;
-        K.placeRoot(body.root, 0, 0, 0, 0, pose, 1);
-        K.placeBody(body, pose, 0);
-        K.placeArm(arm, body.torso, pose, left, 1);
-        at.setFromMatrixPosition(arm.fore);
-        elbow = Math.max(elbow, at.y);
-        at.set(0, -K.FARM - 0.06, 0).applyMatrix4(arm.fore);
+        elbow = Math.max(elbow, at.setFromMatrixPosition(figure.arm(left).fore).y);
+        at.copy(figure.hand(left, 0.06));
         const wx = s.x + (at.x + aside) * cos + (at.z - st.ahead) * sin,
           wz = s.z - (at.x + aside) * sin + (at.z - st.ahead) * cos,
           wy = at.y + (s.y ?? 0);
@@ -132,7 +132,7 @@ for (const [v, lay] of rooms) {
           for (const q of things) if (Math.abs(bx - q.x) < q.hx && Math.abs(bz - q.z) < q.hz) hit.add(`body in ${q.t}`);
         }
         if (!left && pose.held === M.HELD_SPOON) {
-          tip.set(0, -K.FARM - 0.3, 0).applyMatrix4(arm.fore);
+          tip.copy(figure.hand(left, 0.3));
           const off = st.places.filter((q) => q.at).map((q) => Math.hypot(tip.x + aside - q.step * 0.24 - q.at.x, tip.y - q.at.y, tip.z + q.at.ahead));
           spoon++;
           if (Math.min(...off) < 0.08) stirs++;

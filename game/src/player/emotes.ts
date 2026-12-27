@@ -1,7 +1,7 @@
 import type { WheelIcon } from "./wheelParts";
 import { boardUnderLeftArm, CARRY_FIST } from "../npc/equipment";
 import { handOnHip } from "../npc/arms";
-import type { Pose } from "../npc/rig";
+import type { Look, Pose } from "../npc/rig";
 import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT, POSE_FIRST, poseOf, withPose } from "../net/protocol";
 import { CUT_TOP, GRIP_UP, SAW_EMOTE, SAW_FAR_EMOTE, sawPose, sawSlide } from "../fallentree/pose";
 import { NET_EMOTE, netPose, PULL_RATE } from "../fishnet/pose";
@@ -394,9 +394,12 @@ function wormPose(p: Pose, at: number, dur: number): number {
   return 14;
 }
 
+type Build = Readonly<Pick<Look, "scale" | "bulk">>;
+const AVERAGE: Build = { scale: 1, bulk: 1 };
+
 interface SharedPose {
   /** `rate`: how fast the body was moving into its pose; returns how fast it moves into this one */
-  pose: (p: Pose, at: number, rate: number) => number;
+  pose: (p: Pose, at: number, rate: number, build: Build) => number;
   /** the TOOL held meanwhile */
   tool?: number;
 }
@@ -411,8 +414,8 @@ export const POSES: Readonly<Record<number, SharedPose>> = {
   [CONGA_HEAD_EMOTE]: { pose: (p) => congaPose(p, true) },
   [TOUR_MUSH_EMOTE]: { pose: (p, at) => tourEmotePose(p, TOUR_MUSH_EMOTE, at) },
   [TOUR_SEAT_EMOTE]: { pose: (p, at) => tourEmotePose(p, TOUR_SEAT_EMOTE, at) },
-  [GAME_EMOTE]: { pose: (p, at) => fishPose(p, at, 0, 0, "rest", 1, 1), tool: TOOL.fishingRod },
-  [NET_EMOTE]: { pose: (p, at) => netPose(p, at, PULL_RATE, 1, 1), tool: TOOL.fishnet },
+  [GAME_EMOTE]: { pose: (p, at, _, { scale, bulk }) => fishPose(p, at, 0, 0, "rest", scale, bulk), tool: TOOL.fishingRod },
+  [NET_EMOTE]: { pose: (p, at, _, { scale, bulk }) => netPose(p, at, PULL_RATE, scale, bulk), tool: TOOL.fishnet },
   [CHOP_EMOTE]: { pose: chopPose },
   [BUSK_EMOTE]: {
     pose: (p, at, rate) => {
@@ -420,20 +423,24 @@ export const POSES: Readonly<Record<number, SharedPose>> = {
       return rate;
     },
   },
-  [SAW_EMOTE]: { pose: (p, at) => sawingPose(p, at, 1) },
-  [SAW_FAR_EMOTE]: { pose: (p, at) => sawingPose(p, at, -1) },
+  [SAW_EMOTE]: { pose: (p, at, _, build) => sawingPose(p, at, 1, build) },
+  [SAW_FAR_EMOTE]: { pose: (p, at, _, build) => sawingPose(p, at, -1, build) },
   [COLD_EMOTE]: { pose: thermometerPose },
-  [PUSH_EMOTE]: { pose: (p, at) => pushPose(p, at, at % 1.1, 1, 1) },
-  [DRILL_EMOTE]: { pose: (p, at) => drillPose(p, at, DRILL_DEEP * Math.min(1, at / DRILL_S), at * DRILL_TURN, 1, 1), tool: TOOL.auger },
+  [PUSH_EMOTE]: { pose: (p, at, _, { scale, bulk }) => pushPose(p, at, at % 1.1, scale, bulk) },
+  [DRILL_EMOTE]: {
+    pose: (p, at, _, { scale, bulk }) => drillPose(p, at, DRILL_DEEP * Math.min(1, at / DRILL_S), at * DRILL_TURN, scale, bulk),
+    tool: TOOL.auger,
+  },
   [MOLKKY_EMOTE]: { pose: (p, at) => molkkyAimPose(p, at, 2, 0.5), tool: TOOL.molkkyStick },
   [KNOCK_EMOTE]: { pose: (p, at) => knockPose(p, at, at), tool: TOOL.mallet },
-  [SHOVEL_EMOTE]: { pose: (p, at) => shovelPose(p, (at / STROKE_S) % 1, 1, 1) },
+  [SHOVEL_EMOTE]: { pose: (p, at, _, { scale, bulk }) => shovelPose(p, (at / STROKE_S) % 1, scale, bulk) },
   [LADLE_EMOTE]: { pose: ladlePose },
   [TIN_OUT_EMOTE]: { pose: tinOutPose },
   [ANGEL_EMOTE]: { pose: angelPose },
 };
 
-const sawingPose = (p: Pose, at: number, side: 1 | -1): number => sawPose(p, at, sawSlide(performance.now() / 1000), side, CUT_TOP + GRIP_UP - 0.08, 1, 1);
+const sawingPose = (p: Pose, at: number, side: 1 | -1, { scale, bulk }: Build): number =>
+  sawPose(p, at, sawSlide(performance.now() / 1000), side, CUT_TOP + GRIP_UP - 0.08, scale, bulk);
 
 const isShown = (id: number): boolean => id in POSES || emoteDef(id) !== null;
 
@@ -443,9 +450,9 @@ export function isEmoting(flags: number): boolean {
   return id !== 0 && (isShown(id) || loadOfEmote(id) !== null);
 }
 
-export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0, rate = 14): number {
+export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0, rate = 14, build = AVERAGE): number {
   const shared = POSES[id];
-  if (shared) return shared.pose(p, at, rate);
+  if (shared) return shared.pose(p, at, rate, build);
   const def = emoteDef(id);
   if (!def) return 14;
   if (p.fistR === CARRY_FIST) p.fistR = 0;
@@ -483,7 +490,7 @@ export function remoteEmoteFor(playerId: number, id: number, now = performance.n
 export const toolInHand = (playerId: number): number => remoteEm.get(playerId)?.tool ?? 0;
 export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void) | null } = { onRemote: null };
 
-export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000): number {
+export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000, build = AVERAGE): number {
   const id = emoteFromBits(flags);
   let e = remoteEm.get(playerId);
   if (!id || !isShown(id)) {
@@ -506,5 +513,5 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
   e.tool = 0;
   if (isListening(flags, "walk")) return listenPose(p, now - e.t0);
   e.tool = POSES[id]?.tool ?? 0;
-  return applyEmote(p, id, now - e.t0, cup, 0.1, rate);
+  return applyEmote(p, id, now - e.t0, cup, 0.1, rate, build);
 }

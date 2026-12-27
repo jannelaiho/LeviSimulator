@@ -1814,7 +1814,7 @@ export class InteriorSystem {
         dancePose(p, steps, r.id * 0.37, OWN_DANCES[Math.floor(time / 3) % 3]);
         aside = danceSway() * r.look.scale;
       } else if (c.flags & NF.sing) {
-        singPose(p, steps, r.id * 0.37, 0);
+        singPose(p, steps, r.id * 0.37, 0, r.look.bulk);
       } else if (sitting) {
         sitter.pose(p, time, r.id, idle, (c.flags & NF.cup) !== 0, r.look);
         y = sitter.at.y;

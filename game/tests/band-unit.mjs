@@ -2,6 +2,7 @@ import { installBody } from "./helpers/body.mjs";
 import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { ClipMeter, Solid } from "./helpers/clip.mjs";
+import { DRAWN_FIGURE, drawFigure } from "./helpers/drawnFigure.mjs";
 
 installBrowserStubs();
 const out = await buildArt({
@@ -16,7 +17,8 @@ export { InteriorLife } from "./src/interiors/life.ts";
 export { CharacterBatch, NUMERIC_POSE_KEYS, HELD_MIC, HELD_STICKS } from "./src/npc/rig.ts";
 export { LOADS } from "./src/npc/loads.ts";
 export * as K from "./src/npc/skeleton.ts";
-export * as THREE from "three";`,
+export * as THREE from "three";
+${DRAWN_FIGURE}`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 installBody(M);
@@ -31,15 +33,10 @@ const ok = (cond, msg) => {
 
 ok(![M.HELD_MIC, M.HELD_STICKS].some((code) => M.LOADS[code]), "no load has the code of a microphone or the sticks");
 
-const body = K.newBodyFrame();
-const arm = K.newArmFrame();
-/** Where something `past` metres beyond the wrist is in the room. */
-function reachOf(n, left, past) {
-  K.placeRoot(body.root, n.dx, n.dy, n.dz, n.dyaw, n.pose, n.look.scale);
-  K.placeBody(body, n.pose, n.look.stoop ?? 0);
-  K.placeArm(arm, body.torso, n.pose, left, n.look.bulk);
-  return new THREE.Vector3(0, -K.FARM - past, 0).applyMatrix4(arm.fore);
-}
+const motions = new WeakMap();
+const LATER = 100_000;
+let time = LATER;
+const drawn = (n) => drawFigure(M, n.pose, n.look, { x: n.dx, y: n.dy, z: n.dz, yaw: n.dyaw, time, motions });
 const cm = (m) => (m * 100).toFixed(1);
 
 const FPS = 60;
@@ -54,12 +51,14 @@ function watch(life, seconds, each) {
   const last = new Map();
   for (let f = 0; f < seconds * FPS; f++) {
     const t = 40 + f / FPS;
+    time = LATER + t;
     each(t, t * STEPS_S, f);
     for (const n of life.active) {
       if (n.dx === undefined) continue;
       const was = last.get(n);
-      const now = { angles: ANGLES.map((k) => n.pose[k]), points: [] };
-      for (const left of [true, false]) now.points.push(reachOf(n, left, 0.06), new THREE.Vector3().setFromMatrixPosition(arm.fore));
+      const figure = drawn(n);
+      const now = { angles: ANGLES.map((k) => figure.motion.pose[k]), points: [] };
+      for (const left of [true, false]) now.points.push(figure.hand(left, 0.06), new THREE.Vector3().setFromMatrixPosition(figure.arm(left).fore));
       if (was) {
         for (const [i, k] of ANGLES.entries()) ok(Math.abs(now.angles[i] - was.angles[i]) < 0.5, `${n.spot.role}: ${k} leaps at ${t.toFixed(2)}`);
         for (const [i, p] of now.points.entries()) {
@@ -97,25 +96,28 @@ const back = new THREE.Matrix4();
 life.bandPlaying = true;
 watch(life, 20, (t, steps) => {
   life.update(t, 0, steps, 0);
-  const mic = reachOf(band.mic, false, 0.06);
-  mouth = Math.max(mouth, mic.distanceTo(K.MOUTH.clone().applyMatrix4(body.head)));
+  const singer = drawn(band.mic);
+  mouth = Math.max(mouth, singer.hand(false, 0.06).distanceTo(K.MOUTH.clone().applyMatrix4(singer.body.head)));
+  const keyboarder = drawn(band.keys);
+  const drummer = drawn(band.drums);
   for (const left of [true, false]) {
-    const y = reachOf(band.keys, left, 0.06).y - band.keys.spot.y;
+    const y = keyboarder.hand(left, 0.06).y - band.keys.spot.y;
     above = Math.max(above, y - M.KEYS_UP);
     below = Math.min(below, y - M.KEYS_UP);
-    const tip = reachOf(band.drums, left, 0.3);
+    const tip = drummer.hand(left, 0.3);
     for (const k in hits) hits[k] = Math.min(hits[k], tip.distanceTo(drums[k]));
     ok(tip.y > drums.floor.y - 0.02, "a stick goes through the drums");
   }
   const board = lay.props.find((q) => q.t === "keyboard");
   back.makeRotationY(board.yaw).setPosition(board.x, 0, board.z).invert();
   for (const left of [true, false]) {
-    const at = reachOf(band.keys, left, 0.06).applyMatrix4(back);
+    const at = keyboarder.hand(left, 0.06).applyMatrix4(back);
     keys = Math.max(keys, Math.abs(at.x) - 0.6, Math.abs(at.z + 0.33) - 0.15);
   }
   for (const act of ["guitar", "bass"]) {
-    const hand = reachOf(band[act], true, 0.06);
-    const [a, b] = M.guitarNeck(act).map((v) => v.applyMatrix4(body.torso));
+    const player = drawn(band[act]);
+    const hand = player.hand(true, 0.06);
+    const [a, b] = M.guitarNeck(act).map((v) => v.applyMatrix4(player.body.torso));
     neck = Math.max(neck, new THREE.Line3(a, b).closestPointToPoint(hand, true, new THREE.Vector3()).distanceTo(hand));
   }
   ok(band.mic.pose.held === M.HELD_MIC && band.drums.pose.held === M.HELD_STICKS, "the singer has a microphone and the drummer sticks");
@@ -153,8 +155,9 @@ for (const [id, name, kind] of [
     low = 9;
   watch(inside, 30, (t, steps) => {
     inside.update(t, 0, steps, hands(t));
+    const figure = drawn(dj);
     for (const left of [true, false]) {
-      const hand = reachOf(dj, left, 0.06);
+      const hand = figure.hand(left, 0.06);
       low = Math.min(low, hand.y - dj.spot.y - dj.spot.deck.up);
       const ahead = -(hand.x - dj.spot.x) * Math.sin(dj.spot.yaw) - (hand.z - dj.spot.z) * Math.cos(dj.spot.yaw);
       near = Math.min(near, Math.hypot(ahead - dj.spot.deck.ahead, hand.y - dj.spot.y - dj.spot.deck.up));

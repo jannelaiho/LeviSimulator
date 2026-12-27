@@ -115,9 +115,10 @@ export function moved(states: Motions, src: Pose, look: Look, time: number, spot
   if (riding) overSnow(s, p, dt);
   else offSnow(s);
   const stride = Math.max(Math.abs(p.hipL - p.hipR), Math.abs(p.kneeL - p.kneeR) * 0.6);
-  const walking = upright && !skiing ? clamp(stride * 1.6, 0, 1) : 0;
+  const loose = 1 - ((src as HandPose).steady ?? 0);
+  const walking = upright && !skiing ? clamp(stride * 1.6, 0, 1) * loose : 0;
   const armsBusy = clamp(Math.max(Math.abs(p.shL), Math.abs(p.shR)) * 1.4 - 0.7, 0, 1);
-  const standing = upright && !skiing && p.hipL + p.hipR < 0.6 ? (1 - clamp(stride * 5, 0, 1)) * (1 - armsBusy) * (1 - ((src as HandPose).steady ?? 0)) : 0;
+  const standing = upright && !skiing && p.hipL + p.hipR < 0.6 ? (1 - clamp(stride * 5, 0, 1)) * (1 - armsBusy) * loose : 0;
 
   spring(s.weight, walking > 0 ? clamp((p.kneeL - p.kneeR) * 1.1, -1, 1) : 0, 13, 0.55, dt);
   spring(s.nod, clamp(p.crouch * 3 - 0.1, -0.5, 1) * 0.5, 14, 0.55, dt);
@@ -144,7 +145,7 @@ export function moved(states: Motions, src: Pose, look: Look, time: number, spot
   s.wristL = WRIST_REST + lag;
   s.wristR = WRIST_REST - lag;
   const c = castOf(look);
-  if (!skiing) bear(s, p, c, standing, walking);
+  if (!skiing) bear(s, p, c, standing, walking, loose);
   if (c.stance && s.rest > 0) {
     setArms(p, STANCES[c.stance], s.rest);
     if (c.stance === STANCE.hips) {
@@ -189,12 +190,12 @@ function stepOnSlope(s: State, p: Pose, walking: number, k: number): void {
 export const seated = (p: Pose): number => Math.min(1, Math.max(0, (Math.min(p.hipL, p.hipR) - 1.1) / 0.3));
 
 /** How somebody carries themselves, standing or walking. */
-function bear(s: State, p: Pose, c: Cast, standing: number, walking: number): void {
+function bear(s: State, p: Pose, c: Cast, standing: number, walking: number, loose: number): void {
   p.torsoPitch += c.slump * 0.16 - c.leanBack * 0.11;
   p.headPitch -= c.slump * 0.1 - c.leanBack * 0.05;
   s.shrug -= c.slump * 0.022;
-  s.armOut += c.wide * 0.15 + Math.max(0, c.belly) * 0.1 + Math.max(0, c.slump) * 0.1;
-  const folded = clamp((Math.min(p.twistL, p.twistR) - 1) * 3, 0, 1) * Math.max(0, c.belly);
+  s.armOut += (c.wide * 0.15 + Math.max(0, c.belly) * 0.1 + Math.max(0, c.slump) * 0.1) * loose;
+  const folded = clamp((Math.min(p.twistL, p.twistR) - 1) * 3, 0, 1) * Math.max(0, c.belly) * loose;
   p.shL += folded * 0.22;
   p.shR += folded * 0.22;
   p.legOutL += c.wide * 0.05;

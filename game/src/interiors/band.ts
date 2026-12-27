@@ -35,7 +35,7 @@ const STICK = 0.3;
 export const stageLook = (look: Look): Look => recast({ ...shirtLook(look), scale: 1, stoop: 0 }, { slump: 0, leanBack: 0, wide: 0, belly: 0, stance: 0 });
 
 /** Holds a microphone to the mouth, or out to the crowd with `up` 1; the free hand talks along. */
-export function singPose(p: Pose, steps: number, seed: number, up: number): Pose {
+export function singPose(p: Pose, steps: number, seed: number, up: number, bulk = 1): Pose {
   resetPose(p);
   groove(p, steps, 0.05, 0.03);
   const verse = Math.floor(steps / 8);
@@ -43,12 +43,12 @@ export function singPose(p: Pose, steps: number, seed: number, up: number): Pose
   p.torsoPitch = 0.03 + 0.04 * onStep(steps / 4);
   p.headPitch = -0.16 + 0.06 * onStep(steps / 2) - up * 0.1;
   p.headYaw = Math.sin(steps * 0.21 + seed) * 0.18;
-  reachChest(p, false, mix(0.03, 0.16, up), mix(0.545, 0.62, up), mix(-0.25, -0.52, up), 0.9);
+  reachChest(p, false, mix(0.03, 0.16, up), mix(0.545, 0.62, up), mix(-0.25, -0.52, up), 0.9, bulk);
   const x = mix(gesture(seed, verse, 0), gesture(seed, verse + 1, 0), into);
   const y = mix(gesture(seed, verse, 1), gesture(seed, verse + 1, 1), into);
   const z = mix(gesture(seed, verse, 2), gesture(seed, verse + 1, 2), into);
   const beat = onStep(steps) * 0.03;
-  reachChest(p, true, mix(x, -0.24, up) - round(up), mix(y, 0.66, up) - beat, mix(z, -0.12, up), 0.35);
+  reachChest(p, true, mix(x, -0.24, up) - round(up), mix(y, 0.66, up) - beat, mix(z, -0.12, up), 0.35, bulk);
   p.fistR = 0.85;
   p.expr = up > 0.5 ? 0 : onStep(steps * 0.5 + 0.2) > 0.3 ? 1 : 0;
   const hand = p as HandPose;
@@ -66,9 +66,9 @@ const GESTURES = [
 ] as const;
 const gesture = (seed: number, verse: number, axis: 0 | 1 | 2): number => GESTURES[Math.floor(chance(seed, verse) * GESTURES.length)][axis];
 
-function restingMic(p: Pose, t: number, seed: number): void {
-  reachChest(p, false, 0.12, 0.3, -0.27, 0.8);
-  reachChest(p, true, -0.36, 0.2 + Math.sin(t * 1.9 + seed) * 0.08, -0.24, 0.3);
+function restingMic(p: Pose, t: number, seed: number, bulk: number): void {
+  reachChest(p, false, 0.12, 0.3, -0.27, 0.8, bulk);
+  reachChest(p, true, -0.36, 0.2 + Math.sin(t * 1.9 + seed) * 0.08, -0.24, 0.3, bulk);
   p.fistR = 0.85;
   const hand = p as HandPose;
   hand.held = HELD_MIC;
@@ -76,29 +76,29 @@ function restingMic(p: Pose, t: number, seed: number): void {
   hand.heldTilt = 0.35;
 }
 
-function guitarHands(p: Pose, steps: number, seed: number, bass: boolean, playing: boolean): void {
+function guitarHands(p: Pose, steps: number, seed: number, bass: boolean, playing: boolean, bulk: number): void {
   const chord = Math.floor(steps / 2);
   const slide = smooth01((steps / 2 - chord) * 6);
   const near = bass ? 0.42 : 0.34,
     span = bass ? 0.14 : 0.1;
   const neck = near + span * mix(chance(seed, chord - 1), chance(seed, chord), slide);
-  reachChest(p, true, GUITAR.x - neck * Math.cos(GUITAR.tilt), GUITAR.y + neck * Math.sin(GUITAR.tilt) - 0.03, GUITAR.z - 0.005, 0.5);
+  reachChest(p, true, GUITAR.x - neck * Math.cos(GUITAR.tilt), GUITAR.y + neck * Math.sin(GUITAR.tilt) - 0.03, GUITAR.z - 0.005, 0.5, bulk);
   const strum = playing ? Math.sin(steps * Math.PI * (bass ? 2 : 4)) * (bass ? 0.02 : 0.06) : -0.05;
-  reachChest(p, false, GUITAR.x + 0.06, GUITAR.y + strum, GUITAR.z - 0.07, 0.75);
+  reachChest(p, false, GUITAR.x + 0.06, GUITAR.y + strum, GUITAR.z - 0.07, 0.75, bulk);
   p.fistL = 0.6;
   p.fistR = 0.55;
 }
 
 type Drum = readonly [number, number, number];
 /** Brings the tip of a stick over a drum: `lift` metres up, on its way to the next one with `k`. */
-function strike(p: Pose, left: boolean, from: Drum, to: Drum, k: number, lift: number): void {
+function strike(p: Pose, left: boolean, from: Drum, to: Drum, k: number, lift: number, bulk: number): void {
   const x = mix(from[0], to[0], k),
     y = mix(from[1], to[1], k),
     ahead = mix(from[2], to[2], k);
-  reachFloor(p, left, x, y - RISER + lift, lift * 0.3 - ahead - DRUM_BACK, left ? 0.25 : 0, 1, STICK);
+  reachFloor(p, left, x, y - RISER + lift, lift * 0.3 - ahead - DRUM_BACK, left ? 0.25 : 0, bulk, STICK);
 }
 
-function drumPose(p: Pose, steps: number, playing: boolean): void {
+function drumPose(p: Pose, steps: number, playing: boolean, bulk: number): void {
   const hand = p as HandPose;
   hand.held = HELD_STICKS;
   p.fistL = p.fistR = 0.9;
@@ -109,8 +109,8 @@ function drumPose(p: Pose, steps: number, playing: boolean): void {
   p.headYaw *= 0.4;
   if (!playing) {
     p.torsoPitch = 0.05;
-    strike(p, true, DRUMS.snare, DRUMS.snare, 0, 0.06);
-    strike(p, false, DRUMS.snare, DRUMS.floor, 0.35, 0.1);
+    strike(p, true, DRUMS.snare, DRUMS.snare, 0, 0.06, bulk);
+    strike(p, false, DRUMS.snare, DRUMS.floor, 0.35, 0.1, bulk);
     return;
   }
   const u = steps - Math.floor(steps / 8) * 8;
@@ -127,7 +127,7 @@ function drumPose(p: Pose, steps: number, playing: boolean): void {
   drumRight[0] = mix(DRUMS.tomR[0], DRUMS.floor[0], over);
   drumRight[1] = mix(DRUMS.tomR[1], DRUMS.floor[1], over);
   drumRight[2] = mix(DRUMS.tomR[2], DRUMS.floor[2], over);
-  strike(p, false, DRUMS.ride, drumRight, fill, mix(0.1, 0.16, fill) * eighth);
+  strike(p, false, DRUMS.ride, drumRight, fill, mix(0.1, 0.16, fill) * eighth, bulk);
   strike(
     p,
     true,
@@ -135,11 +135,12 @@ function drumPose(p: Pose, steps: number, playing: boolean): void {
     DRUMS.tomL,
     smooth01((u - 6) / 0.9) * (1 - smooth01((u - 7) / 0.9)),
     mix(0.16 * back, 0.06 * Math.abs(Math.cos(steps * Math.PI * 2)), fill),
+    bulk,
   );
 }
 const drumRight: [number, number, number] = [0, 0, 0];
 
-function keysPose(p: Pose, steps: number, seed: number, playing: boolean): void {
+function keysPose(p: Pose, steps: number, seed: number, playing: boolean, bulk: number): void {
   p.torsoPitch = playing ? 0.2 : 0.06;
   const chord = Math.floor(steps / 4);
   const move = smooth01((steps / 4 - chord) * 8);
@@ -147,29 +148,30 @@ function keysPose(p: Pose, steps: number, seed: number, playing: boolean): void 
     const at = mix(chance(seed, chord * 2 - (left ? 2 : 1)), chance(seed, chord * 2 + (left ? 0 : 1)), move);
     const press = playing ? 0.035 * (1 - onStep(steps * (left ? 1 : 2))) : 0.02;
     const lifted = 0.03 * Math.sin(move * Math.PI);
-    reachFloor(p, left, (left ? -1 : 1) * (0.14 + at * 0.2), KEYS_UP + 0.085 + press + lifted, 0.02 - KEYS_AHEAD, 0.25);
+    reachFloor(p, left, (left ? -1 : 1) * (0.14 + at * 0.2), KEYS_UP + 0.06 + press + lifted, 0.02 - KEYS_AHEAD, 0.25, bulk);
   }
   p.fistL = p.fistR = 0.3;
+  (p as HandPose).steady = 1;
 }
 const HANDS = [true, false] as const;
 
 /** For act "drums" the pose is already seated, DRUM_SEAT high. */
-export function bandPose(p: Pose, act: string, t: number, steps: number, seed: number, up: number, playing: boolean): Pose {
+export function bandPose(p: Pose, act: string, t: number, steps: number, seed: number, up: number, playing: boolean, bulk = 1): Pose {
   if (act === "drums") {
-    drumPose(p, steps, playing);
+    drumPose(p, steps, playing, bulk);
     return p;
   }
-  if (act === "mic" && playing) return singPose(p, steps, seed, up);
+  if (act === "mic" && playing) return singPose(p, steps, seed, up, bulk);
   resetPose(p);
   if (playing) groove(p, steps + chance(seed, 2) * 0.08, 0.035, 0.035);
   else groove(p, t * 0.35, 0.03, 0.004);
   p.headYaw = Math.sin(t * 0.33 + seed * 5) * 0.35;
-  if (act === "mic") restingMic(p, t, seed);
-  else if (act === "keys") keysPose(p, steps, seed, playing);
+  if (act === "mic") restingMic(p, t, seed, bulk);
+  else if (act === "keys") keysPose(p, steps, seed, playing, bulk);
   else {
     p.torsoPitch = playing ? 0.1 - 0.22 * up : 0.02;
     p.headPitch += playing ? 0.18 - 0.4 * up : 0.05;
-    guitarHands(p, steps, seed, act === "bass", playing);
+    guitarHands(p, steps, seed, act === "bass", playing, bulk);
   }
   return p;
 }
@@ -188,7 +190,7 @@ const HAND_OVER = 0.1;
 export const djStep = (deck: Deck = DECK): number => Math.max(0, deck.ahead - DECK_REACH);
 
 /** Works the decks: a hand on a record and one on the mixer, then the headphone, then an arm for the crowd. */
-export function djPose(p: Pose, steps: number, seed: number, up: number, deck: Deck = DECK): Pose {
+export function djPose(p: Pose, steps: number, seed: number, up: number, deck: Deck = DECK, bulk = 1): Pose {
   resetPose(p);
   groove(p, steps, 0.03, 0.035);
   p.torsoPitch = 0.17 - up * 0.1;
@@ -207,12 +209,13 @@ export function djPose(p: Pose, steps: number, seed: number, up: number, deck: D
   floorToChest(p, hand.set(mix(0.05, 0.4, reach) + turn, deck.up + HAND_OVER + 0.02 * onStep(steps), z + turn));
   const wide = mix(hand.x, RAISED.x, smooth01(up * 2.5)) + round(up);
   hand.lerp(RAISED, up).x = wide;
-  reachChest(p, false, hand.x, hand.y + up * onStep(steps) * 0.08, hand.z, mix(0.3, 0, up) - Math.sin(up * Math.PI) * 1.05);
+  reachChest(p, false, hand.x, hand.y + up * onStep(steps) * 0.08, hand.z, mix(0.3, 0, up) - Math.sin(up * Math.PI) * 1.05, bulk);
   floorToChest(p, hand.set(-0.34 - turn, deck.up + HAND_OVER, z));
   hand.lerp(EAR, listens).x -= round(listens);
-  reachChest(p, true, hand.x, hand.y, hand.z, mix(0.3, 0.4, listens));
+  reachChest(p, true, hand.x, hand.y, hand.z, mix(0.3, 0.4, listens), bulk);
   p.fistL = 0.25 + listens * 0.3;
   p.fistR = 0.3 + up * 0.6;
+  (p as HandPose).steady = 1;
   return p;
 }
 const hand = new THREE.Vector3();

@@ -562,6 +562,7 @@ const FAR_DAY = 30_000;
         .join("");
     return [r.roof, day, r.door, half(0), half(12)];
   };
+  Object.assign(p, { x: later.roof.x + later.roof.reach + 5, z: later.roof.z });
   const before = { sent: sent.length, cmds: cmds.length };
   const bad = [
     ["x", today, 1, "", ""],
@@ -574,7 +575,6 @@ const FAR_DAY = 30_000;
   for (const b of bad) heard(-1, "", "roster", b);
   run(0.2);
   ok(cmds.length === before.cmds, "another player, a broken message and an old day clear no roof");
-  Object.assign(p, { x: later.roof.x + later.roof.reach + 5, z: later.roof.z });
   heard(-1, "", "roster", roster(today));
   frame({ playing: false, paused: false, dt: 1 / 20, state: s });
   ok(cmds.length === before.cmds, "what the room tells waits for the game to run");

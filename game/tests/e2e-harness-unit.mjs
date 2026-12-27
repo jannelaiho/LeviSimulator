@@ -199,6 +199,10 @@ const page = {
 };
 for (const set of [() => worldTo(page, 12.2), () => worldTogether([page], 18), () => setClock(page, 7)])
   await set().then(() => console.log("H accepted"), (e) => console.log("H", e.message));
+for (const time of [{ hour: 12 }, "12:00", Number.NaN, undefined])
+  for (const set of [() => worldTo(page, time), () => worldTogether([page], time)]) await set().then(() => console.log("N accepted"), (e) => console.log("N", e.message));
+console.log("O", await worldTogether([page], null, 4000), window.__leviClock.debugOffsetMs);
+window.__leviClock.debugOffsetMs = 0;
 await setClock(page, "00:12");
 console.log("C", window.__leviClock.debugOffsetMs);`,
   [],
@@ -208,6 +212,9 @@ ok(
   has(hours, /^H .*minutes from midnight, got 12\.2/) && has(hours, /^H .*minutes from midnight, got 18/) && has(hours, /^H .*minutes from midnight, got 7/),
   "the clock helpers refuse a number that looks like an hour",
 );
+const notNumbers = hours.lines.filter((line) => line.startsWith("N "));
+ok(notNumbers.length === 8 && notNumbers.every((line) => line.includes("minutes from midnight, got")), "they refuse a time that is not a finite number");
+ok(has(hours, /^O 4000 4000$/), "and worldTogether still takes the offset of the other pages");
 ok(has(hours, /^C 2704000$/), "and setClock still takes a time just after midnight");
 
 const entered = fake(

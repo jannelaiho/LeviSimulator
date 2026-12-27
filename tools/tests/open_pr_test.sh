@@ -329,10 +329,17 @@ run 2 --no-rebase
 grep -Fq 'the format check failed' "$tmp/out"
 printf '{ "vcs": { "enabled": false } }\n' >game/biome.json && g commit -qam 'fix: settings'
 run 0 --no-rebase
+pushed=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
+printf 'export const x = 1;\nexport const y = "${x}";\n' >game/src/new.ts && g commit -qam 'fix: a lint warning'
+run 2 --no-rebase
+grep -Fq '  game/src/new.ts:2 lint/suspicious/noTemplateCurlyInString: ' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL the lint warning is not named' >&2; exit 1; }
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$pushed" ]] || { echo 'FAIL a lint warning was pushed' >&2; exit 1; }
+printf 'export const x = 1;\n' >game/src/new.ts && g commit -qam 'fix: no warning'
+run 0 --no-rebase
 rm game/node_modules/.bin
 printf 'export const x = 2\n' >game/src/new.ts && g commit -qam 'fix: no Biome here'
 run 0 --no-rebase
-grep -Fq 'the format check was skipped' "$tmp/out"
+grep -Fq 'the format and lint checks were skipped' "$tmp/out"
 printf 'export const x = 2;\n' >game/src/new.ts && g commit -qam 'fix: format again'
 ln -s "$root/game/node_modules/.bin" game/node_modules/.bin
 run 0 --no-rebase
@@ -524,4 +531,4 @@ EXISTING= run 0 --merge-main --title 'feat: next' --body-file "$tmp/body.md" --i
 [[ $(git rev-parse --is-shallow-repository) = false && $(git merge-base HEAD "$main_sha") = "$main_sha" && $(git rev-parse HEAD^1) = "$before" ]] ||
   { cat "$tmp/out" >&2; echo 'FAIL the cut in a fork was not filled from the fork' >&2; exit 1; }
 
-printf '%s\n' 'PASS open-pr opens or updates, names another pull request for the same issue, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, works from a shallow clone, never drops a remote commit and refuses agent commits, leftover conflict markers and unformatted files'
+printf '%s\n' 'PASS open-pr opens or updates, names another pull request for the same issue, keeps the issue line below the attribution, aborts a conflicting rebase cleanly, works from a shallow clone, never drops a remote commit and refuses agent commits, leftover conflict markers, unformatted files and lint warnings'

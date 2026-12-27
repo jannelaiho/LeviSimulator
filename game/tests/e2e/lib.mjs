@@ -770,6 +770,8 @@ export const sharedClock = (page, timeout = 30000) =>
     polling: 50,
   });
 function refuseHours(minutes) {
+  if (!Number.isFinite(minutes))
+    throw new Error(`the clock is set in minutes from midnight, got ${typeof minutes === "object" ? JSON.stringify(minutes) : minutes}: 18:00 is 18 * 60`);
   if (minutes > 0 && minutes < 24) throw new Error(`the clock is set in minutes from midnight, got ${minutes}: 18:00 is 18 * 60, and 00:18 is 24 * 60 + 18`);
 }
 
@@ -789,7 +791,7 @@ export async function worldTo(page, minutes) {
  * Returns it; `worldTogether([page], null, offset)` gives it to a page that joined or reloaded.
  */
 export async function worldTogether(pages, minutes, offset) {
-  refuseHours(minutes);
+  if (minutes != null || offset == null) refuseHours(minutes);
   offset ??= await pages[0].evaluate((m) => {
     const s = window.__levi.state,
       c = window.__leviClock;

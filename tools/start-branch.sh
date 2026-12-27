@@ -14,9 +14,10 @@ origin and github) cannot branch from one that was not fetched. Every remote of 
 has its main tracking ref at that commit, and the branch tracking refs GitHub no longer has are pruned.
 
 BRANCH is created at that commit and checked out. A branch that already exists is moved there only when nothing is
-lost: it has no commit of its own, or its pull request is merged and everything on it was pushed before that. Otherwise
+lost: it has no commit of its own, or every commit on it is in its newest merged pull request. Otherwise
 nothing changes and the reason is printed; --discard moves it anyway and drops those commits.
-Uncommitted changes to tracked files stop it. It writes nothing outside this checkout.
+Uncommitted changes to tracked files stop it. In a cloud session whose commit identity is still the agent's it sets
+the person's (tools/set-git-identity.sh). It writes nothing outside this checkout.
 EOF2
 }
 
@@ -89,18 +90,15 @@ if git -C "$root" rev-parse -q --verify "refs/heads/$branch" >/dev/null; then
     open=$(printf '%s\n' "$pulls" | jq -r '[.[] | select(.state == "open")][0].number // empty')
     [ -z "$open" ] ||
       fail "nothing was changed: $branch still has the open pull request #$open, which tools/open-pr.sh brings up to date with main. To start again instead, merge or close it first, or pass --discard to drop the branch's commits"
-    merged_at=$(printf '%s\n' "$pulls" | jq -r '[.[] | select(.merged_at != null) | .merged_at | fromdateiso8601] | max // empty')
-    [ -n "$merged_at" ] ||
+    newest=$(printf '%s\n' "$pulls" | jq -r '[.[] | select(.merged_at != null)] | sort_by(.merged_at) | last // empty | "\(.number) \(.head.sha)"')
+    [ -n "$newest" ] ||
       fail "nothing was changed: $branch has commits that are in no merged pull request (newest: $(newest_commit "$tip")). Push them and open a pull request, or pass --discard to drop them"
-    merged=$(printf '%s\n' "$pulls" | jq -r --arg tip "$tip" '[.[] | select(.merged_at != null and .head.sha == $tip)] | length')
-    if [ "$merged" = 0 ]; then
-      # The merge workflow rebases a branch that is behind main, so the merged head is then not the pushed one.
-      pushed=false
-      for ref in $(git -C "$root" for-each-ref --format='%(refname)' "refs/remotes/*/$branch"); do
-        ! git -C "$root" merge-base --is-ancestor "$tip" "$ref" 2>/dev/null || pushed=true
-      done
-      [ "$pushed" = true ] && [ "$(git -C "$root" log -1 --format=%ct "$tip")" -le "$merged_at" ] ||
-        fail "nothing was changed: $branch has a commit made after its pull request merged, or never pushed (newest: $(newest_commit "$tip")). Move it to another branch (git branch keep-this $branch), or pass --discard to drop it"
+    if [ "${newest#* }" != "$tip" ]; then
+      # The merge workflow rebases a branch that is behind main, so its commits are compared by what they change.
+      github_retry "fetch pull request #${newest%% *}" git -C "$root" -c gc.auto=0 fetch -q --no-tags "$main_url" "refs/pull/${newest%% *}/head" || exit 2
+      left=$(git -C "$root" cherry FETCH_HEAD "$tip" "$main_sha" | sed -n 's/^+ //p' | tail -n 1)
+      [ -z "$left" ] ||
+        fail "nothing was changed: $branch has a commit that is not in its merged pull request #${newest%% *} ($(newest_commit "$left")). Move it to another branch (git branch keep-this $branch), or pass --discard to drop it"
     fi
   fi
 fi
@@ -117,6 +115,10 @@ for r in $(git -C "$root" remote); do
     git -C "$root" update-ref refs/remotes/origin/main "$main_sha"
   fi
 done
+
+case "$(git -C "$root" config user.email 2>/dev/null || true)" in
+  ''|*@anthropic.com) sh "$tools/set-git-identity.sh" >&2 || true ;;
+esac
 
 git -C "$root" checkout -q -B "$branch" "$main_sha" ||
   fail "$branch could not be checked out at the new main (see above)"

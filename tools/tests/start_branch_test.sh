@@ -22,6 +22,7 @@ cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
 case "$*" in
   'api user --jq .login') echo me ;;
+  'api user --jq [.login, (.id | tostring), (.name // "")] | @tsv') printf 'me\t1\tMe Myself\n' ;;
   'api repos/{owner}/{repo} --jq '*) echo o/r ;;
   'api repos/o/r --jq .clone_url') echo "$REMOTE" ;;
   'api repos/o/r/pulls?state=all&head=me:claude/task&per_page=100') printf '%s\n' "${PULLS:-[]}" ;;
@@ -31,6 +32,7 @@ esac
 MOCK
 chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH" REMOTE="$tmp/o/r.git" GH_RETRY_SECONDS=0
+unset CLAUDE_CODE_REMOTE
 
 cd "$tmp/work"
 run() {
@@ -74,38 +76,58 @@ OWNER_PULLS='[{"number": 7, "state": "open", "merged_at": null, "head": {"sha": 
 said 'still has the open pull request #7'
 echo 'PASS a branch with unmerged work is left alone'
 
-merged='[{"number": 5, "state": "closed", "merged_at": "2026-12-27T10:00:00Z", "head": {"sha": "'$work'"}}]'
-git commit -q --allow-empty -m 'feat: later work'
+work_commit() {
+  printf '%s\n' "$1" >"$1.txt" && git add "$1.txt" && git commit -qm "feat: $1"
+}
+pull_head() {
+  git -c push.negotiate=false push -q origin "$2:refs/pull/$1/head"
+}
+merged_pull() {
+  printf '[{"number": %s, "state": "closed", "merged_at": "%s", "head": {"sha": "%s"}}]' "$1" "${3:-2026-12-27T10:00:00Z}" "$2"
+}
+
+pull_head 5 "$work"
+work_commit later
 later=$(git rev-parse HEAD)
-PULLS=$merged run 2 claude/task
-said 'made after its pull request merged, or never pushed'
+PULLS=$(merged_pull 5 "$work") run 2 claude/task
+said 'has a commit that is not in its merged pull request #5'
+said 'feat: later'
 at claude/task "$later"
 git reset -q --hard "$work"
-echo dirty >file.txt && git add file.txt && git commit -qm 'chore: a file' && git reset -q --hard "$work"
-PULLS=$merged run 0 claude/task
+PULLS=$(merged_pull 5 "$work") run 0 claude/task
 at claude/task "$newest"
 at github/main "$newest"
-echo 'PASS a branch whose pull request merged starts again from the newest main'
+echo 'PASS a branch whose pull request merged starts again, and a commit that never got into it is kept'
 
-# The merge workflow rebased the branch before merging: the merged head is not the local one, but the push is remembered.
-git commit -q --allow-empty -m 'feat: second'
+work_commit second
 second=$(git rev-parse HEAD)
 git update-ref refs/remotes/github/claude/task "$second"
 advance_main four
-PULLS='[{"number": 6, "state": "closed", "merged_at": "2099-01-01T00:00:00Z", "head": {"sha": "0000000000000000000000000000000000000001"}}]' run 0 claude/task
+git fetch -q origin main
+git checkout -q --detach FETCH_HEAD
+git cherry-pick "$second" >/dev/null
+rebased=$(git rev-parse HEAD)
+pull_head 6 "$rebased"
+git checkout -q claude/task
+work_commit pushed-late
+late=$(git rev-parse HEAD)
+git update-ref refs/remotes/github/claude/task "$late"
+PULLS=$(merged_pull 6 "$rebased" 2099-01-01T00:00:00Z) run 2 claude/task
+said 'has a commit that is not in its merged pull request #6'
+at claude/task "$late"
+git reset -q --hard "$second"
+PULLS="$(merged_pull 5 "$work")$(merged_pull 6 "$rebased" 2026-12-27T11:00:00Z)" run 0 claude/task
 at claude/task "$newest"
 ! git rev-parse -q --verify refs/remotes/github/claude/task >/dev/null || { echo 'FAIL the deleted remote branch is still remembered' >&2; exit 1; }
-echo 'PASS a pushed branch that the merge rebased starts again, and its deleted remote branch is forgotten'
+echo 'PASS a branch that the merge rebased starts again, but not with a commit pushed after the merge'
 
-git commit -q --allow-empty -m 'feat: pushed after the merge'
-after=$(git rev-parse HEAD)
-git update-ref refs/remotes/github/claude/task "$after"
-PULLS='[{"number": 6, "state": "closed", "merged_at": "2026-12-27T11:00:00Z", "head": {"sha": "'$second'"}}]' run 2 claude/task
-said 'made after its pull request merged, or never pushed'
-at claude/task "$after"
-git update-ref -d refs/remotes/github/claude/task
+work_commit contributor
+mine=$(git rev-parse HEAD)
+OWNER_PULLS=$(merged_pull 6 "$rebased") run 2 claude/task
+said 'has a commit that is not in its merged pull request #6'
+at claude/task "$mine"
 git reset -q --hard "$newest"
-echo 'PASS a commit pushed after the merge is kept'
+echo 'PASS a merged pull request of the owner from a branch of the same name does not cover a contributor'"'"'s commits'
 
 git checkout -q --detach
 git commit -q --allow-empty -m 'feat: on no branch'
@@ -128,3 +150,12 @@ printf 'x\n' >tracked.txt && git add tracked.txt && git commit -qm 'feat: tracke
 run 2 claude/task --discard
 said 'uncommitted changes'
 echo 'PASS --discard drops commits, and uncommitted changes stop it'
+
+git checkout -q -- tracked.txt
+mkdir tools
+cp "$root/tools/start-branch.sh" "$root/tools/gh-list.sh" "$root/tools/role.sh" "$root/tools/set-git-identity.sh" tools/
+git config user.name Claude && git config user.email noreply@anthropic.com
+CLAUDE_CODE_REMOTE=true sh tools/start-branch.sh claude/next >"$tmp/out" 2>&1 || { cat "$tmp/out" >&2; echo 'FAIL start-branch in a cloud session' >&2; exit 1; }
+[[ $(git config user.email) == 1+me@users.noreply.github.com && $(git config user.name) == 'Me Myself' ]] ||
+  { cat "$tmp/out" >&2; echo "FAIL the identity is $(git config user.name) <$(git config user.email)>" >&2; exit 1; }
+echo 'PASS a cloud session whose identity is the agent'"'"'s gets the person'"'"'s'

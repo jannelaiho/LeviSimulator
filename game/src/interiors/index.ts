@@ -909,6 +909,11 @@ export class InteriorSystem {
     return `<b>E</b>: ${esc(label)}${tail}`;
   }
 
+  /** null when the room has nothing here, so E goes on to the next action; "" while a door fades, so E does nothing. */
+  offer(s: SimState): string | null {
+    return this.busy ? "" : this.prompt(s) || null;
+  }
+
   standing(s: SimState): boolean {
     if (this.busy || !s.interior) return false;
     return this.target(s) ? this.eKind(s) !== null : s.interior.seat >= 0;

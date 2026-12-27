@@ -9,9 +9,12 @@ const out = await buildArt({
   contents: `
 export { ActionKeys, debugAction, PRIORITY, promptFor, registerAction } from "./src/player/actions.ts";
 export { GiveNet } from "./src/social/give.ts";
-export { PlayerGive } from "./src/social/players.ts";`,
+export { PlayerGive } from "./src/social/players.ts";
+export { registerBuiltinActions } from "./src/player/builtinActions.ts";
+export { InteriorSystem } from "./src/interiors/index.ts";
+export { BarFight } from "./src/interiors/fight.ts";`,
 });
-const { ActionKeys, debugAction, PRIORITY, promptFor, registerAction, GiveNet, PlayerGive } = await import(
+const { ActionKeys, debugAction, PRIORITY, promptFor, registerAction, GiveNet, PlayerGive, registerBuiltinActions, InteriorSystem, BarFight } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -36,7 +39,9 @@ const net = {
   sendQuest: (op, _qid, data) => online && !!post.push([2, op, data]),
   remotes: { map: new Map() },
 };
-const { give: takes } = new PlayerGive({ net, getState: () => taker, toast: () => {}, commands: [], choice: {}, handsBusy: () => handsBusy });
+const wheel = [];
+const choice = { open: (menu) => wheel.push(menu.title) };
+const { give: takes } = new PlayerGive({ net, getState: () => taker, toast: () => {}, commands: [], choice, handsBusy: () => handsBusy });
 const gives = new GiveNet({ send: (op, _qid, data) => !!post.push([1, op, data]), selfId: () => 1, getState: () => giver, toast: () => {} });
 const deliver = () => {
   for (let m = post.shift(); m; m = post.shift()) {
@@ -192,5 +197,62 @@ for (const [room, id, priority, label] of [
   frames(250);
   assert.deepEqual([gives.out, takes.pendingLabel()], [null, null], "an offer nobody takes runs out");
   assert.deepEqual(hands(), KEPT, "and the friend keeps it");
+}
+
+{
+  let here = "";
+  let ran = 0;
+  const room = {
+    busy: false,
+    prompt: () => here,
+    offer: InteriorSystem.prototype.offer,
+    interact: () => ran++,
+    standing: () => false,
+    eKind: () => null,
+    touchTargets: () => [],
+  };
+  registerBuiltinActions({ world: { features: { lifts: [] } }, npcs: {}, drive: {}, events: {}, interiors: room, openBooth: () => {} });
+  const enter = () => {
+    standIn("bar");
+    taker.carry.hand = { item: "beer", sips: 3, total: 5 };
+    wheel.length = 0;
+    ran = 0;
+  };
+
+  enter();
+  assert.equal(frames(10), "<b>E</b>: Give something to Friend", "on a bar's open floor E offers to give a friend something");
+  assert.equal(pressE(), "social:give");
+  assert.deepEqual([wheel, ran], [["Give to Friend"], 0], "and opens the wheel");
+
+  enter();
+  room.busy = true;
+  assert.equal(frames(10), "", "while a door fades E offers nothing");
+  pressE();
+  assert.deepEqual(wheel, [], "and gives nothing");
+  room.busy = false;
+
+  enter();
+  here = "<b>E</b>: Order at the bar";
+  assert.match(frames(10), /Order at the bar.*Hold E<\/b>: Give something to Friend/, "at the counter giving stays on Hold E");
+  pressE();
+  assert.deepEqual([wheel, ran], [[], 1], "and a tap orders");
+
+  here = "";
+  const fight = new BarFight({ push: () => {}, say: () => {}, seatTaken: () => false, basePrompt: () => here });
+  fight.lay = { seats: [{ type: "chair", x: 0, z: 1.2 }] };
+  fight.kind = "bar";
+  enter();
+  taker.carry.hand = null;
+  taker.stats.money = 100;
+  assert.equal(
+    frames(10),
+    "<b>E</b>: Give something to Friend · <b>Hold E</b>: Grab the chair",
+    "a chair too far to sit on, but near enough to grab, leaves the tap to giving and keeps its hold",
+  );
+  pressE();
+  assert.deepEqual(wheel, ["Give to Friend"], "the tap does what the prompt says");
+
+  net.remotes.map.clear();
+  assert.equal(frames(10), "<b>Hold E</b>: Grab the chair", "alone, the chair can still be grabbed");
 }
 console.log("handover-unit: ok");

@@ -34,7 +34,7 @@ import {
   watchErrors,
 } from "./lib.mjs";
 import { watchRun } from "./look-memory.mjs";
-import { checkScenes, farCamWarning, readCam, readCrop, readFilm, readPictures, savesNothing } from "./look-pictures.mjs";
+import { checkCams, checkScenes, farCamWarning, readCam, readCrop, readFilm, readPictures, savesNothing } from "./look-pictures.mjs";
 import { checkStyle } from "./look-styles.mjs";
 import { titlePictures } from "./look-title.mjs";
 import { WEATHER } from "./look-weather.mjs";
@@ -313,13 +313,12 @@ for (const p of pictures) if (p.crop) p.crop = readCrop(p.crop, view);
 if (opt.freeze && !SOFTWARE) throw new Error("--freeze needs software WebGL, or the game draws over it: put E2E_RENDER=software in front of the command");
 if (opt.freeze && (opt.perf || opt.roots)) throw new Error("--freeze does not go with --perf or --roots: they let the game draw every frame, over the picture");
 if (opt["no-hud"] && !pictures.some((p) => p.shot)) throw new Error("--no-hud changes a picture: give a --shot too");
-if ([...pictures, ...stops].some((p) => p.cam) && !opt.freeze)
-  throw new Error("--cam and @cam= need --freeze: the game moves the camera again on the next frame");
+checkCams(pictures, stops, !!opt.freeze);
 const SEED = readSeed(opt.seed);
 for (const p of pictures) if (p.film) p.film = readFilm(p.film);
 const filmed = pictures.some((p) => p.film);
 if (filmed && SEED === null) throw new Error("--film steps the game's clock frame by frame: give --seed 1 too");
-if (filmed && (opt.freeze || stops.some((s) => s.tree))) throw new Error("--film shows the game's own camera: leave out --freeze, --cam and --tree");
+if (filmed && stops.some((s) => s.tree)) throw new Error("--film lets the game run: leave out --tree");
 if (pictures.some((p) => p.film && p.crop)) throw new Error("--film shows the whole screen: leave out --crop");
 // a seeded frame is always 1/60 s, where a software frame is about 1/10 s, so the crowd needs more of them to fill in
 const SETTLE = Number(opt.settle ?? (SEED === null ? 30 : 120));
@@ -665,11 +664,18 @@ async function meshesLeftOut(page, stop) {
   return view.hidden ? { hidden: view.hidden } : {};
 }
 
+async function warnOfFarCam(page, name, cam) {
+  const player = await page.evaluate(() => (({ player: { x, z }, interior }) => ({ x, z, indoors: !!interior }))(window.__levi.state));
+  const warning = farCamWarning(name, cam, player);
+  if (warning) console.error(warning);
+}
+
 async function drawPicture(page, { shot, crop, film, cam = null, last = null }, stop) {
   const name = `${shot}${stops.length > 1 ? `-${stop.label}` : ""}`;
   if (film) {
     const file = path.join(outDir, `${name}.jpg`);
-    const camera = await filmCamera(page, file, film);
+    await warnOfFarCam(page, name, cam);
+    const camera = await filmCamera(page, file, film, cam);
     return { line: { film: file, ...(await meshesLeftOut(page, stop)), ...camera }, result: null };
   }
   let result = null;
@@ -721,9 +727,7 @@ async function drawPicture(page, { shot, crop, film, cam = null, last = null }, 
     );
   }
   if (SEED !== null) await page.evaluate(() => window.__seed.settleHud());
-  const player = await page.evaluate(() => (({ player: { x, z }, interior }) => ({ x, z, indoors: !!interior }))(window.__levi.state));
-  const warning = farCamWarning(name, cam, player);
-  if (warning) console.error(warning);
+  await warnOfFarCam(page, name, cam);
   const file = path.join(outDir, `${name}.png`);
   const hidden = await meshesLeftOut(page, stop);
   const png = await page.screenshot({ path: file, timeout: 30000 * SLACK, ...(crop ? { clip: crop.clip } : {}) });

@@ -29,6 +29,7 @@ import "./roadmoose";
 import "./roofload";
 import "./shotski";
 import "./snowball";
+import "./snowlantern";
 import "./spentrockets";
 import "./tin";
 import "./tokkatutka";

@@ -265,7 +265,7 @@ const shoot = (p, kind, dmg = 6) => {
   room.run(1);
   check(friend.hunt.party.leader === 1 && lead.hunt.party.size === 1, "talking to them joins the friend's party");
   check(
-    friend.toasts.some((t) => /You join the hunting party P1 walks with/.test(t)),
+    friend.toasts.some((t) => /You join P1's hunting party/.test(t)),
     "the friend is told whose party it is",
   );
   check(
@@ -324,7 +324,7 @@ const shoot = (p, kind, dmg = 6) => {
   check(!s.moose, "a leader without a moose permit has no moose drive");
   talk(friend);
   room.run(1);
-  check(s.moose && friend.toasts.some((t) => /A moose drive today/.test(t)), "a friend's permit brings one");
+  check(s.moose && friend.toasts.some((t) => /Moose drive/.test(t)), "a friend's permit brings one");
   const third = room.join(3, { x: X - 6 });
   drive(lead);
   const first = s.bull;
@@ -333,7 +333,7 @@ const shoot = (p, kind, dmg = 6) => {
   room.run(4);
   talk(third);
   room.run(1);
-  check(third.hunt.party.leader === 1 && third.toasts.some((t) => /A moose drive today/.test(t)), "whoever joins while it is about is not told it is over");
+  check(third.hunt.party.leader === 1 && third.toasts.some((t) => /Moose drive/.test(t)), "whoever joins while it is about is not told it is over");
   for (let i = 0; i < 4; i++) drive(lead);
   check(!s.moose && s.bull === first && lead.npcs.moose.list.filter((q) => q.active).length === 1, "one party has one bull, however many permits");
   first.react.strike(12, 1, 0, true);

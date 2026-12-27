@@ -55,7 +55,9 @@ export class TouchLabels {
     const foot = c.mode === "walk" || c.mode === "inside";
     show(this.b.emote, foot && !c.gun && this.canEmote());
     show(this.b.aim, c.gun);
-    show(this.b.punch, foot && !!c.fighting && !c.gun && equipShown.icon !== "hand");
+    const punch = foot && !!c.fighting && !c.gun && equipShown.icon !== "hand";
+    show(this.b.punch, punch);
+    this.b.hands.classList.toggle("crowded", punch);
     const cp = c.c ?? "";
     if (cp !== this.cSig) {
       const { label, hold } = parsePrompt(cp);

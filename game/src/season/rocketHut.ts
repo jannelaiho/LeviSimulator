@@ -115,7 +115,7 @@ export class RocketHut {
       new THREE.PlaneGeometry(HUT_HALF_W * 2, 0.55),
       artMaterial("signs", new THREE.MeshBasicMaterial({ map: signTexture("RAKETTI-RASSE", "#8a1c1c", "#ffd23a", 4) })),
     );
-    board.position.set(0, 2.47, HUT_HALF_D + 0.05);
+    board.position.set(0, 2.47, HUT_HALF_D + 0.06);
     this.group.add(made, board);
   }
 

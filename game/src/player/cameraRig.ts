@@ -68,6 +68,9 @@ export function pastHead(dist: number): number {
   return Math.max(0, 1 - dist / HEAD_CLEAR) * LOOK_PAST;
 }
 
+const FOCUS_DIST = 3.2;
+const FOCUS_SIDE = 1.1;
+
 export class CameraRig {
   yaw = 0;
   pitch = 0.3;
@@ -98,6 +101,9 @@ export class CameraRig {
   scopeMag = 4;
   private fovBase = 0;
   focus: THREE.Vector3 | null = null;
+  focusDist = FOCUS_DIST;
+  /** How far to the player's right the camera steps to see `focus` past them; negative is left. Both go back to usual once `focus` is let go. */
+  focusSide = FOCUS_SIDE;
   private focusK = 0;
   private spdK = 0;
   private lead = 0;
@@ -237,8 +243,8 @@ export class CameraRig {
     pitch = this.avoidWall(ox, oz, px, py, pz, oy, pitch, dist, dt, heightAt, blocked);
     dist = Math.min(dist, this.boom);
     const fk = this.aimTarget(px, py, pz, ox, oz, p, heading, sk, skiing, dt);
-    if (fk && this.focus) dist += (3.2 - dist) * fk;
-    const sh = 1.1 * fk;
+    if (fk && this.focus) dist += (this.focusDist - dist) * fk;
+    const sh = this.focusSide * fk;
     const fresh = !this.initialised;
     this.settleCamera(ox, oz, py, pitch, oy, dist, fk, heightAt, intox, time, dt, blocked);
     if (clearLogEnds && aim < 1) {
@@ -250,7 +256,7 @@ export class CameraRig {
     this.selfie = false;
     this.airDip(p, skiing, dt);
     this.scopeView(px, py, pz, pitch);
-    if (sh > 0) {
+    if (sh) {
       this.camera.position.x += Math.cos(this.yaw) * sh;
       this.camera.position.z -= Math.sin(this.yaw) * sh;
     }
@@ -416,6 +422,10 @@ export class CameraRig {
     }
     this.focusK += ((this.focus ? 1 : 0) - this.focusK) * (1 - Math.exp(-5 * dt));
     const fk = this.focusK > 0.001 ? this.focusK : 0;
+    if (!fk) {
+      this.focusDist = FOCUS_DIST;
+      this.focusSide = FOCUS_SIDE;
+    }
     if (fk && this.focus) {
       this.target.x += (this.focus.x - px) * 0.8 * fk;
       this.target.z += (this.focus.z - pz) * 0.8 * fk;

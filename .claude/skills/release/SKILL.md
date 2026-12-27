@@ -125,6 +125,10 @@ node tests/headers.mjs https://levi-simulator.rotsi.workers.dev
 ONLY=sanity E2E_OUT=/tmp/levi-live npm run test:e2e -- https://levi-simulator.rotsi.workers.dev 2
 ```
 
+The suite holds back every write its pages send to `/api/` over HTTP when the address is not local (saves, scores, counts), and
+`/tmp/levi-live/sanity.log` ends with what it held back. The test player still counts as online through the room's socket. Run no
+other test against the live game: one that checks saving fails there.
+
 Then tell the person, in this order: the version and that it is live; the result of the deploy and the two
 live checks; what shipped, grouped as in the notes; what was not verified; and any step they must do
 themselves (for example a secret to set).

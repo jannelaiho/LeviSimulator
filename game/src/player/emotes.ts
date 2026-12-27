@@ -26,6 +26,7 @@ import { CHOP_EMOTE, chopPose } from "../hut/pose";
 import { COLD_EMOTE, thermometerPose } from "../coldspot/pose";
 import { isListening, listenPose } from "../cutscene/listen";
 import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../../../places/levi/content/tours/pose"; // wire-only ids 13 / 14: on a dog sled, a passenger on a tour
+import { LADLE_EMOTE, ladlePose, TIN_OUT_EMOTE, tinOutPose } from "../newyeartin/pose";
 import { clamp, smooth } from "../math.ts";
 
 export interface EmoteDef {
@@ -426,6 +427,8 @@ export const POSES: Readonly<Record<number, SharedPose>> = {
   [MOLKKY_EMOTE]: { pose: (p, at) => molkkyAimPose(p, at, 2, 0.5), tool: TOOL.molkkyStick },
   [KNOCK_EMOTE]: { pose: (p, at) => knockPose(p, at, at), tool: TOOL.mallet },
   [SHOVEL_EMOTE]: { pose: (p, at) => shovelPose(p, (at / STROKE_S) % 1, 1, 1) },
+  [LADLE_EMOTE]: { pose: ladlePose },
+  [TIN_OUT_EMOTE]: { pose: tinOutPose },
 };
 
 const sawingPose = (p: Pose, at: number, side: 1 | -1): number => sawPose(p, at, sawSlide(performance.now() / 1000), side, CUT_TOP + GRIP_UP - 0.08, 1, 1);

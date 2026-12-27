@@ -8,6 +8,7 @@ import { xcNet } from "../sim/xcTrack";
 import { T as SLED_HILL } from "../sledhill/site";
 import { SKIS_KEY } from "../sim/keyNames";
 import { BUY_PRICE, RENT_NIGHTS, RENT_PRICE } from "../cabins/catalogue";
+import { pointAnchor } from "../place/anchors";
 import { season } from "../season";
 import { lightNight } from "../season/evening";
 import { FARE, FLY_FARE } from "../heli/fares";
@@ -424,6 +425,19 @@ export const ENTRIES: GuideEntry[] = [
     at: (c) => (c.places?.sauna ? pt(c.places.sauna.door) : venue(c.world, /./, "sauna")),
     done: (c) => c.ach("sauna") || c.ach("avanto"),
     tip: (c, d) => `The public sauna is ${d}. Free heat.`,
+  },
+  {
+    id: "newyeartin",
+    group: "village",
+    icon: "🥄",
+    name: "New Year's tin",
+    pitch: "Melt a tin horseshoe, tip it in cold water and read the shadow.",
+    when: "Until 6 January",
+    get on() {
+      return season().id === "nye";
+    },
+    at: () => pointAnchor("newyear.tin"),
+    tip: (_, d) => `They cast New Year's tin by the square, ${d}.`,
   },
   {
     id: "molkky",

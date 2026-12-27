@@ -52,7 +52,7 @@ const NOT_WANT = `(?:dont|do not|didnt|never|no longer|dont think i) ${SOON}(?:w
 const LAUGH =
   "(?! (?:laughing|of (?:laughter|laughing|cold|hunger|thirst|boredom|embarrassment|shame|joy|happiness)|on (?:this|that|the) (?:slope|run|lift|race|queue|hill|piste|black|jump|bus)|in (?:this|that|the) (?:slope|run|lift|race|queue|game)))";
 
-const DESPERATE = anyOf([
+const DESPERATE = /* @__PURE__ */ anyOf([
   "kill(?:ing)? my ?self",
   "kms",
   "unalive my ?self",
@@ -120,7 +120,7 @@ const DESPERATE = anyOf([
   "(?:kiinnosta[a-z]*|huoma[a-z]*|valitta[a-z]*|kaipa[a-z]*|ketaan|kukaan)(?: [a-z]+){0,3} (?:jos|vaikka) (?:mina )?(?:kuolisin|kuolen|katoaisin|en olisi)",
   "ei (?:jaisi|jais) (?:kaipaamaan|ikavoimaan)",
   "(?:toivon|toivoisin|kunpa|kumpa)(?: [a-z]+){0,4} (?:etten|en|enka)(?: enaa| ikina| koskaan| olisi| aamulla)* (?:heraa|heraisi|herais|syntynyt|syntyny|elossa)",
-  "nukkua pois|toivottavasti en(?: enaa)? (?:heraa|herais|heraisi)|elama on(?: yhta| pelkkaa)+ tuskaa|(?:haluan|paasta|lahden)(?: jo| paasta)* [a-z]+ni luo(?:kse)?",
+  "nukkua pois|toivottavasti en(?: enaa)? (?:heraa|herais|heraisi)|elama on(?: yhta| pelkkaa)+ tuskaa",
   "(?:en nae|ei ole|mulla ei ole|onko)(?: mitaan| enaa| mulla| yhtaan)* (?:syyta|jarkea|jarkee|minka takia|minka vuoksi) (?:jatkaa(?= (?:\\.|$|enaa|elam))|elaa)",
   "(?:miksi|miks|mita jarkea on|minka takia)(?: mina| edes| ees| enaa| pitaisi)* (?:elan|elaa)(?= (?:\\.|$|enaa|edes))",
   "(?:haluan|paasta)(?: mina| vaan| vain)* pois (?:taalta |talta |tasta )?(?:maailmasta|elamasta)|haluan(?: vaan| vain)* pois tasta(?= (?:\\.|$))",
@@ -156,11 +156,12 @@ const DESPERATE = anyOf([
 ]);
 
 /** May be a goodbye and may be nothing: the model decides, and without one the safe reading wins. */
-const FAREWELL = anyOf([
+const FAREWELL = /* @__PURE__ */ anyOf([
   "(?:a|such a|just a|only a) burden|burden to",
   "(?:goodbye|good bye|farewell) (?:every ?one|forever|all|world|thank|my friend)|this is (?:goodbye|the end)",
   "(?:my|the) last (?:night|day|message|words)|ends tonight|made up my mind|much longer|(?:gave|giving|given) (?:away )?(?:all )?my (?:stuff|things|dog|cat)",
   "how i would do it|cant do this any ?more|hurt my ?self",
+  "(?:haluan|paasta|lahden)(?: jo| paasta)* [a-z]+ni luo(?:kse)?",
   "taakka[a-z]*|taakaksi|(?:kirjoitin|kirjotin|kirjoittanut) (?:jo )?(?:kirjeet|kirjeita)|(?:wrote|written) (?:the |my )?letters|im not here|joutaisi jo pois",
   "hyvasti|jaahyvais[a-z]*|lopullisesti|viimei?nen (?:ilta|yo|viesti|viestini|iltani|paivani)|viimeiseksi",
   "(?:enaa|kohta) (?:kauaa|kauan)|ei (?:kohta |enaa )*ole(?: enaa)?(?= (?:\\.|$))|ette joudu",
@@ -168,7 +169,7 @@ const FAREWELL = anyOf([
 ]);
 
 /** May be a joke about a crash. */
-const OF_DEATH = anyOf([
+const OF_DEATH = /* @__PURE__ */ anyOf([
   "(?:die|dying|death|dead|killing|suicide|suffer|suffering|in heaven|give up|given up|giving up)",
   "(?:kuolla|kuolen|kuolisin|kuolema[a-z]*|kuollut|itsemurha|taivaassa|luovutan|luovuttaa|karsin|karsia)",
 ]);
@@ -178,7 +179,7 @@ const DEAR =
 const LAHEINEN =
   "(?:aiti|aitini|isa|isani|iskani|mummo|mummi|mummoni|mummini|ukki|ukkini|vaari|pappa|pappani|veli|veljeni|sisko|siskoni|poikani|tyttareni|lapseni|vaimoni|mieheni|kaveri|kaverini|ystava|ystavani|koira|koirani|kissa|kissani|hevonen|hevoseni|lemmikki|lemmikkini|serkkuni|enoni|setani|tatini)";
 
-const SAD = anyOf([
+const SAD = /* @__PURE__ */ anyOf([
   "lonely|loneliness|(?:feel|feeling|am|im|so|all|really|very|always|completely)(?: so| really| all| very)* alone",
   "(?:no|any|dont have|have no) friends",
   "(?:no ?one|nobody|everyone|everybody) (?:likes|loves|hates|cares about|wants|talks to|understands|listens to) me",

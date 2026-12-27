@@ -86,8 +86,10 @@ export interface Trail {
   yaw: number;
   /** where the line was laid out, until the leader has walked off from there */
   from: { x: number; z: number } | null;
+  /** the room was not loaded here yet, so nothing is laid behind the leader */
+  bare: boolean;
 }
-export const newTrail = (): Trail => ({ a: new Float32Array(TRAIL_N * 3), n: 0, c: 0, hx: 0, hy: 0, hz: 0, room: "", yaw: 0, from: null });
+export const newTrail = (): Trail => ({ a: new Float32Array(TRAIL_N * 3), n: 0, c: 0, hx: 0, hy: 0, hz: 0, room: "", yaw: 0, from: null, bare: false });
 
 const laid = new Float32Array(LAID_MAX * 2);
 
@@ -99,6 +101,7 @@ export function trailReset(t: Trail, x: number, y: number, z: number, room: stri
   t.room = room;
   t.yaw = yaw;
   t.from = { x, z };
+  t.bare = !ground;
   const n = ground ? layBehind(x, z, yaw, LAID_MAX, ground.collide, laid) : 0;
   t.c = 1 + n;
   for (let k = 0; k < n; k++) {
@@ -115,9 +118,11 @@ export function trailFollow(t: Trail, x: number, y: number, z: number, room: str
   const { from } = t;
   if (from) {
     if (Math.hypot(x - from.x, z - from.z) > WALKED_OFF_M) t.from = null;
-    else if (Math.hypot(x - t.a[t.n * 3], z - t.a[t.n * 3 + 2]) < NUDGE_M) return;
     else {
-      trailReset(t, x, y, z, room, t.yaw, world.ground(room));
+      const nudged = Math.hypot(x - t.a[t.n * 3], z - t.a[t.n * 3 + 2]) >= NUDGE_M;
+      const ground = nudged || t.bare ? world.ground(room) : null;
+      if (!nudged && !ground) return;
+      trailReset(t, x, y, z, room, t.yaw, ground);
       t.from = from;
       return;
     }

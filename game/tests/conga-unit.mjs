@@ -1,25 +1,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { build } from "./helpers/build.mjs";
-import { installBrowserStubs } from "./helpers/browser.mjs";
+import { buildArt } from "./helpers/art.mjs";
+import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 
+installStorageStub();
 installBrowserStubs();
-const out = await build({
-  stdin: {
-    contents: `
+const out = await buildArt({
+  define: { "import.meta.env": '{"DEV":false}' },
+  contents: `
 export * from "./src/player/congaTrail.ts";
 export * from "./src/player/lineHints.ts";
+export { CongaGlue } from "./src/player/conga.ts";
+export { TICK } from "./src/sim/index.ts";
 export { namesKey } from "./src/ui/touchTexts.ts";
 export { makeLayout, makeCollider } from "./src/interiors/layout.ts";`,
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  define: { "import.meta.env": '{"DEV":false}' },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 const PEOPLE = [0, 1, 2, 3, 4, 5].map((i) => M.GAP_P + i * M.GAP_NPC);
@@ -96,6 +90,65 @@ for (const yaw of [0, 1, -2.5]) {
       }
   }
   assert.ok(tried > 300 && short / tried < 0.02, `a leader finds room for two behind them almost anywhere in a bar (${short} of ${tried} not)`);
+}
+
+{
+  let known = null;
+  const world = { ground: () => known };
+  const trail = M.newTrail();
+  const stand = () => M.trailFollow(trail, 0, 0, 0, "v3", 0, world);
+  stand();
+  assert.ok(!line(trail)[0].fits, "a room this player has not loaded has no line yet");
+  known = open;
+  stand();
+  assert.ok(
+    gaps({ x: 0, z: 0 }, line(trail)).every((g) => g > 0.7),
+    "a friend who walks into it finds one, though the leader has not moved",
+  );
+}
+
+const glue = (fields) => Object.assign(Object.create(M.CongaGlue.prototype), fields);
+{
+  const player = { mode: "walk", x: 0.5, y: 0, z: 3, yaw: 2, vx: 0, vz: 0 };
+  const state = { player, interior: null };
+  const trail = M.newTrail();
+  M.trailReset(trail, 0, 0, 0, "", 0, open);
+  const friend = glue({
+    o: { getState: () => state },
+    mode: 3,
+    host: 1,
+    myD: M.GAP_P,
+    heads: new Map([[1, { trail }]]),
+    tmp: [0, 0, 0, 0],
+    offT: 0,
+    lostT: 0,
+  });
+  friend.begin();
+  const walk = (seconds, held) => {
+    for (let t = 0; t < seconds; t += M.TICK) {
+      const inp = { forward: 0, right: 0, camYaw: 0 };
+      friend.steer(state, inp);
+      if (!inp.forward) continue;
+      player.yaw += Math.atan2(Math.sin(inp.camYaw - player.yaw), Math.cos(inp.camYaw - player.yaw)) * Math.min(1, 10 * M.TICK);
+      if (held) continue;
+      player.x -= Math.sin(inp.camYaw) * 3 * inp.speedMul * M.TICK;
+      player.z -= Math.cos(inp.camYaw) * 3 * inp.speedMul * M.TICK;
+    }
+  };
+  walk(0.3, true);
+  assert.ok(!friend.squeezing, "a friend held back for a moment waits");
+  walk(1, true);
+  assert.ok(friend.squeezing, "one held back for longer goes past the bystander");
+  walk(5, false);
+  assert.ok(!friend.squeezing && Math.hypot(player.x, player.z - M.GAP_P) < 0.16, "until they are in their place");
+  assert.ok(Math.cos(player.yaw) > 0.9, "where they face the leader's back");
+
+  const guests = [{ d: M.GAP_P }, { d: 1.2, back: true }, { d: M.GAP_P + M.GAP_NPC }];
+  const leader = glue({ inF: new Map(guests.map((g, i) => [i, g])) });
+  leader.shuffleUp(0.1, M.GAP_P);
+  assert.ok(guests[0].d > M.GAP_P && guests[0].d < M.GAP_P + 0.2, "guests move back bit by bit for a friend who joins");
+  for (let i = 0; i < 20; i++) leader.shuffleUp(0.1, M.GAP_P);
+  assert.ok(Math.abs(guests[0].d - 2 * M.GAP_P) < 0.01 && Math.abs(guests[2].d - 2 * M.GAP_P - M.GAP_NPC) < 0.01, "and leave no gap for one who went home");
 }
 
 for (const led of [0, 4]) {

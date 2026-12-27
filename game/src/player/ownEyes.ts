@@ -66,6 +66,7 @@ export class OwnEyes {
 
   step(fits: boolean): void {
     this.fits = fits;
+    this.rig.free = fits;
     const on = this.chosen && fits;
     if (on && !this.on) this.fresh = true;
     this.on = on;
@@ -93,7 +94,7 @@ export class OwnEyes {
     this.fresh = false;
     const cam = this.camera;
     cam.position.copy(avatar.root.position).add(this.head);
-    const down = (this.rig.pitch - LEVEL_PITCH) * LOOK + this.gaze;
+    const down = (this.rig.pitch - this.rig.lookUp - LEVEL_PITCH) * LOOK + this.gaze;
     const bend = Math.max(0, Math.sin(down)) * NECK_REACH;
     cam.position.x -= Math.sin(this.rig.yaw) * bend;
     cam.position.z -= Math.cos(this.rig.yaw) * bend;

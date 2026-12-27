@@ -4,6 +4,7 @@ import { isGun } from "../combat/weapons";
 import { AT_HUB, RadialWheel, type WheelSlot } from "../ui/radialWheel";
 import {
   cycleAt,
+  EXTRA_KEYS,
   extraKey,
   extraMember,
   FAMILY_NAME,
@@ -22,7 +23,7 @@ import {
   type StackMember,
   type WheelTab,
 } from "../ui/tabWheelLayout";
-import { keysHint, stepSlot } from "../ui/wheelKeys";
+import { keysHint, slotKey, stepSlot } from "../ui/wheelKeys";
 import { touchText } from "../ui/touchTexts";
 import { EMOTES } from "./emotes";
 import { DROP_KEY, placeWheel, ringLabel, wheelCss, wheelGeometry, type TabWheelHost, type WheelEntry, WHEEL_ICON } from "./wheelParts";
@@ -159,7 +160,7 @@ export class TabWheel {
       off: this.off.slice(),
       sel: this.w.selected,
       focus,
-      keys: this.slotEntry.map((_, i) => (i < 9 ? String(i + 1) : i === 9 ? "0" : "")),
+      keys: this.slotEntry.map((_, i) => slotKey(i, EXTRA_KEYS)),
       stacks:
         focus === "gear"
           ? this.stacks.map((st) => ({ fam: st.fam, at: st.at, of: st.members.length, labels: st.members.map((m) => this.members[m].label) }))

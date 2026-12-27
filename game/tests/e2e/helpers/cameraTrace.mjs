@@ -61,6 +61,8 @@ export function installFixedCamera(win, [x, y, z, lookX, lookY, lookZ]) {
       if (outdoors) {
         world.update(0, camera);
         world.cullTerrain(camera);
+        win.__cull?.restoreCull();
+        win.__cull?.distanceCull(scene, camera);
       }
     }
     return render.call(gfx, scene, drawn, outdoors, ...rest);

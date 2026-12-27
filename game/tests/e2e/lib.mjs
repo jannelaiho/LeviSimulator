@@ -710,7 +710,12 @@ export const sharedClock = (page, timeout = 30000) =>
     timeout: timeout * SLACK,
     polling: 50,
   });
+function refuseHours(minutes) {
+  if (minutes > 0 && minutes < 24) throw new Error(`the clock is set in minutes from midnight, got ${minutes}: 18:00 is 18 * 60, and 00:18 is 24 * 60 + 18`);
+}
+
 export async function worldTo(page, minutes) {
+  refuseHours(minutes);
   await page.evaluate((m) => {
     const s = window.__levi.state,
       c = window.__leviClock;
@@ -725,6 +730,7 @@ export async function worldTo(page, minutes) {
  * Returns it; `worldTogether([page], null, offset)` gives it to a page that joined or reloaded.
  */
 export async function worldTogether(pages, minutes, offset) {
+  refuseHours(minutes);
   offset ??= await pages[0].evaluate((m) => {
     const s = window.__levi.state,
       c = window.__leviClock;
@@ -882,6 +888,6 @@ export async function setClock(page, time) {
   const [h, m = 0] = typeof time === "number" ? [0, time] : String(time).split(":").map(Number);
   if (!Number.isFinite(h * 60 + m)) throw new Error(`setClock: wanted "HH:MM" or minutes from midnight, got ${JSON.stringify(time)}`);
   if (await page.evaluate(() => !!window.__levi.state.clockShared)) {
-    if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${time}`);
+    if (!(await worldTo(page, 24 * 60 + h * 60 + m))) throw new Error(`the clock never reached ${time}`);
   } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
 }

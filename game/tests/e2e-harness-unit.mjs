@@ -182,6 +182,27 @@ console.log("W", await worldTo(page, 700), frames);`,
 ok(has(framed, /^P picture 2 2$/), "a screenshot of a standing seeded page asks for a draw and runs the frames for it");
 ok(has(framed, /^W true 4$/), "and worldTo runs frames there, so that the game reads the new time");
 
+const hours = fake(
+  "hours",
+  `import { setClock, worldTo, worldTogether } from ${JSON.stringify(lib)};
+globalThis.window = { __levi: { state: { time: 100, clockShared: true } }, __leviClock: { debugOffsetMs: 0, timeScale: 0.5 } };
+const page = {
+  evaluate: async (fn, arg) => fn(arg),
+  waitForFunction: async () => ({ jsonValue: async () => true }),
+};
+for (const set of [() => worldTo(page, 12.2), () => worldTogether([page], 18)])
+  await set().then(() => console.log("H accepted"), (e) => console.log("H", e.message));
+await setClock(page, "00:12");
+console.log("C", window.__leviClock.debugOffsetMs);`,
+  [],
+  {},
+);
+ok(
+  has(hours, /^H .*minutes from midnight, got 12\.2/) && has(hours, /^H .*minutes from midnight, got 18/),
+  "the clock helpers refuse a number that looks like an hour",
+);
+ok(has(hours, /^C 2704000$/), "and setClock still takes a time just after midnight");
+
 const entered = fake(
   "entered",
   `import { standing } from ${JSON.stringify(lib)};

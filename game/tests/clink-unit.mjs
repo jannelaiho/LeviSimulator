@@ -73,7 +73,7 @@ assert.deepEqual([clinkPeer("open", [8], 7), clinkPeer("open", [7], 7), clinkPee
 }
 
 /** The middle of the glass in the right hand of a figure as the game draws it. */
-const heldGlass = (p, look, at) => drawFigure(M, p, look, at).hand(false, 0.06, 0.04);
+const heldGlass = (p, look, at) => drawFigure(M, p, look, { ...at, time: clock / 1000 }).hand(false, 0.06, 0.04);
 const arm = () => ({ sh: 0, el: 0, out: 0, tw: 0, lean: 0 });
 const same = (got, want, m) => assert.ok(got.length === want.length && got.every((x, i) => Math.abs(x - want[i]) < 1e-6), `${m} (${got} for ${want})`);
 const v = new Vector3();

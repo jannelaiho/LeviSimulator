@@ -223,6 +223,7 @@ window.__leviNet.client.status = "connecting";
 page.waitForFunction = async () => { window.__leviNet.client.status = "online"; return { jsonValue: async () => true }; };
 state.time = 100;
 console.log("Q", await worldTo(page, 720), state.time, window.__leviClock.debugOffsetMs);
+window.__leviNet.client.status = "offline";
 page.waitForFunction = async () => { throw new Error("Timeout"); };
 Object.defineProperty(state, "time", { get: () => 100, set() {} });
 await worldTo(page, 720).catch((e) => console.log("J", e.message));`,

@@ -821,8 +821,10 @@ const readsOffset = () => window.__leviNet?.client.status === "online" && !!wind
 async function sharesClock(page) {
   const status = () => page.evaluate(() => window.__leviNet?.client.status);
   if ((await status()) === "connecting") await until(page, () => window.__leviNet.client.status !== "connecting", null, 10000);
-  if ((await status()) === "online") await sharedClock(page);
-  return page.evaluate(readsOffset);
+  if (await page.evaluate(readsOffset)) return true;
+  if ((await status()) !== "online") return false;
+  await sharedClock(page);
+  return true;
 }
 /** Runs in the page: moves its clock on to `m` and returns its offset. Without a room to follow, the game's own time is set instead. */
 const clockTo = ({ m, shared }) => {

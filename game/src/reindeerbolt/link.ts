@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { Witness } from "../net/witness";
 import type { BoltGlue, Room } from "./reindeerbolt.late.feature";
 import { validBolt } from "./proto";
@@ -15,7 +16,7 @@ export interface LinkIO extends Room {
   byField(id: number): boolean;
   /** Shows the witness where the others and the deer are. */
   watch(witness: Witness, now: number): void;
-  send(op: string, data: number[]): boolean;
+  send(op: QuestOp, data: number[]): boolean;
   paid(eur: number, lead: number): void;
 }
 

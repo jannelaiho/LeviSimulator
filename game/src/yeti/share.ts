@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import type { YetiState } from "./rules";
 
 export const YETI_QID = "yeti";
@@ -71,7 +72,7 @@ export function decodePose(d: unknown): { ev: number; pose: Pose } | null {
 
 export interface ShareIO {
   self(): number;
-  send(op: string, data: number[]): boolean;
+  send(op: QuestOp, data: number[]): boolean;
   present(id: number): boolean;
   /** nobody else is in the room, so there is nobody to tell */
   alone(): boolean;

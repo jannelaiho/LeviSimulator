@@ -28,7 +28,7 @@ import {
 } from "./protocol";
 
 const xw = (weapon: number): number[] => (weapon > WEAPON_MAX ? [weaponWire(weapon), weapon] : [weapon]);
-import type { WireInvite } from "./protocol";
+import type { QuestOp, WireInvite } from "./protocol";
 import { xcToWire } from "./protocol";
 import { readFeedToken } from "./feedProto";
 import {
@@ -64,6 +64,7 @@ import { voiceTakesT } from "../voice/flag";
 import { isHotTubSeat } from "../world/seats";
 import { onBoard } from "../sim/board";
 import { onTouch } from "../ui/touchTexts";
+import { warnOfDroppedQuest } from "./questWarn";
 
 const unmarked = (nick: string): string => (nick.endsWith(WATCH_MARK) ? nick.slice(0, -WATCH_MARK.length) : nick);
 
@@ -719,12 +720,14 @@ export class Net {
     if (this.client.isOnline) this.client.send(["g", robber, Math.max(0, Math.round(euros))]);
   }
 
-  sendQuest(op: string, qid: string, data: (number | string)[]): boolean {
+  sendQuest(op: QuestOp, qid: string, data: (number | string)[]): boolean {
+    if (import.meta.env.DEV) warnOfDroppedQuest(op, qid, data);
     return this.client.isOnline && this.questAllowance.take(performance.now()) && this.client.send(["q", op, qid, data]);
   }
 
   /** For asking the room what it knows and answering those who ask: refused sooner than the player's own actions, so the caller must try again. */
-  sendCatchUp(op: string, qid: string, data: (number | string)[]): boolean {
+  sendCatchUp(op: QuestOp, qid: string, data: (number | string)[]): boolean {
+    if (import.meta.env.DEV) warnOfDroppedQuest(op, qid, data);
     return this.client.isOnline && this.questAllowance.take(performance.now(), true) && this.client.send(["q", op, qid, data]);
   }
   private readonly questAllowance = new QuestAllowance();

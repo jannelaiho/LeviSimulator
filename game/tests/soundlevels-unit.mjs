@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "./helpers/build.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { ending, loudness } from "./helpers/loudness.mjs";
+import { ending, loudness, smallSpeaker } from "./helpers/loudness.mjs";
 import { MiniContext, Param } from "./helpers/miniAudio.mjs";
 
 installBrowserStubs();
@@ -50,36 +50,6 @@ const noiseCtx = new MiniContext(0);
 const white = M.noiseBuffer(noiseCtx, 4, "white");
 const brown = M.noiseBuffer(noiseCtx, 4, "brown");
 const START = 0.05;
-
-const SPEAKER_HZ = 400;
-function smallSpeaker(x, rate) {
-  const w = (2 * Math.PI * SPEAKER_HZ) / rate;
-  const alpha = Math.sin(w) / Math.SQRT2;
-  const cos = Math.cos(w);
-  const a0 = 1 + alpha;
-  const b0 = (1 + cos) / 2 / a0;
-  const b1 = -(1 + cos) / a0;
-  const a1 = (-2 * cos) / a0;
-  const a2 = (1 - alpha) / a0;
-  let y = x;
-  for (let pass = 0; pass < 2; pass++) {
-    const out = new Float32Array(y.length);
-    let x1 = 0;
-    let x2 = 0;
-    let y1 = 0;
-    let y2 = 0;
-    for (let i = 0; i < y.length; i++) {
-      const v = b0 * y[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
-      x2 = x1;
-      x1 = y[i];
-      y2 = y1;
-      y1 = v;
-      out[i] = v;
-    }
-    y = out;
-  }
-  return y;
-}
 
 function render(name, variant) {
   const e = Object.assign(Object.create(M.Engine.prototype), { ctx: new MiniContext(10.5), white, brown, claimed: 0 });

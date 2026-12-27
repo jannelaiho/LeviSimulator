@@ -1,5 +1,6 @@
 // A row of people at six moments of a pose, this tree beside the commit it left main at, in every art style; see the look skill.
 //   node tests/e2e/pose-pairs.mjs <out dir> --pose drill [--pose shovel]... [--before <commit>] [--build small]... [--yaw 2.4,0.5] [--gap 1.15] [--style kunta]...
+//   --film 0.4 [--film 1]... [--step 2]: one person at six successive frames from that second of the pose, eased as in the game
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -21,12 +22,14 @@ const { values: opt, positionals } = parseArgs({
     yaw: { type: "string" },
     gap: { type: "string" },
     style: { type: "string", multiple: true, default: STYLES },
+    film: { type: "string", multiple: true },
+    step: { type: "string" },
   },
 });
 const [out] = positionals;
-if (!out || !opt.pose) {
+if (!out || !opt.pose || (opt.step && !opt.film)) {
   console.error(
-    "usage: node tests/e2e/pose-pairs.mjs <out dir> --pose <name>... [--before <commit>] [--build small]... [--yaw 2.4,0.5] [--gap 1.15] [--style kunta]...",
+    "usage: node tests/e2e/pose-pairs.mjs <out dir> --pose <name>... [--before <commit>] [--build small]... [--yaw 2.4,0.5] [--gap 1.15] [--style kunta]... [--film <second>... [--step <frames>]]",
   );
   process.exit(2);
 }
@@ -34,9 +37,22 @@ for (const style of opt.style) checkStyle(style);
 const SIZE = { width: 1500, height: 560 };
 // what this tree draws the row with, so the commit before draws the same row
 const BRING = ["poses.html", "src/debug/poses.ts", "src/debug/still.ts"];
-const ROWS = opt.pose.flatMap((pose) => opt.build.map((build) => ({ pose, build, name: build ? `${pose} ${build}` : pose })));
-const queryOf = ({ pose, build }) =>
-  String(new URLSearchParams({ pose, ...(build && { build }), ...(opt.yaw && { yaw: opt.yaw }), ...(opt.gap && { gap: opt.gap }) }));
+const ROWS = opt.pose.flatMap((pose) =>
+  opt.build.flatMap((build) =>
+    (opt.film ?? [undefined]).map((film) => ({ pose, build, film, name: [pose, build, film && `from ${film} s`].filter(Boolean).join(" ") })),
+  ),
+);
+const queryOf = ({ pose, build, film }) =>
+  String(
+    new URLSearchParams({
+      pose,
+      ...(build && { build }),
+      ...(opt.yaw && { yaw: opt.yaw }),
+      ...(opt.gap && { gap: opt.gap }),
+      ...(film !== undefined && { film }),
+      ...(opt.step && { step: opt.step }),
+    }),
+  );
 
 /** Every row in one style: a PNG data URL each, or why there is none. */
 async function shoot(tree, style) {

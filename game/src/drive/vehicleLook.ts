@@ -1968,7 +1968,8 @@ function plowShape(): { b: B; L: number; W: number } {
   b.add("rubber", wing(new THREE.BoxGeometry(0.03, 0.15, 3.0).translate(0.02, 0.89, 0)));
   b.add("steel", bx(0.1, 1.5, 0.1, 1.36, 0.85, -1.7));
   b.add("black", bx(0.16, 0.2, 0.16, 1.36, 0.5, -1.7));
-  b.add("steel", rod(1.2, 0.85, 0.55, 1.86, 0.45, 0.6, 0.05));
+  for (const y of [1.1, 1.5]) b.add("black", bx(0.14, 0.1, 0.12, 1.28, y, -1.7));
+  b.add("steel", rod(0.5, 0.85, 0.55, 1.86, 0.45, 0.6, 0.05));
   b.add("steel", rod(1.22, 1.5, -0.35, 1.68, 0.8, -0.4, 0.035));
   b.add("snow", bevelBox(2.1, 0.08, 1.5, 0.04).translate(0, 2.88, -2.6));
   return { b, L: 8, W };

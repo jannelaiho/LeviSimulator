@@ -107,7 +107,6 @@ function mushMoment(p: ReturnType<typeof newPose>, { i, look, scene, x, yaw }: M
   scene.add(turned);
 }
 
-/** Somebody on a tour, in the sled that is drawn round them. */
 function guestMoment(
   p: ReturnType<typeof newPose>,
   { at, i, look, scene, x, yaw }: Moment,

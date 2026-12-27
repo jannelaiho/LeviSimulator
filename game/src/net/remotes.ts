@@ -1193,7 +1193,7 @@ export class RemotePlayer {
     tp.shovel = false;
     tp.steady = 0;
     if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0, undefined, this.look);
-    if (this.rideSeat && mode === "walk" && emoteFromBits(flags) === TOUR_SEAT_EMOTE) sitInRide(tp, this.rideSeat, this.look, time, this.seed);
+    if (this.rideSeat && mode === "walk" && emoteFromBits(flags) === TOUR_SEAT_EMOTE) sitInRide(tp, this.rideSeat, this.look);
     const skiRate = (mode === "walk" || mode === "ski") && !(flags & F.down) ? remoteSkiPose(this.id, tp, time, this.look.scale, this.look.bulk) : null;
     if (skiRate !== null) {
       fr.rate = skiRate;

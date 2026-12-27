@@ -291,24 +291,34 @@ for (const [name, flag] of Object.entries({ "is thrown out": 32, "is knocked dow
         rm: { value: { mush: [], sleigh: [], reki: [] } },
         rmSpeed: { value: new Map() },
       });
+      let settled = false;
       let hip = Number.NaN;
-      let sole = Number.NaN;
+      let [low, high] = [Infinity, -Infinity];
       const drawn = {
         groundAt: null,
         add: (_x, y, _z, _yaw, p) => {
           hip = y + p.rootY + (M.HIP_H - p.crouch) * scale;
-          const ankle = M.THIGH * Math.cos(p.hipL) + M.SHIN * Math.cos(p.hipL - p.kneeL);
-          sole = hip - (ankle + M.HIP_H - M.THIGH - M.SHIN) * scale;
+          for (const ankle of [
+            M.THIGH * Math.cos(p.hipL) + M.SHIN * Math.cos(p.hipL - p.kneeL),
+            M.THIGH * Math.cos(p.hipR) + M.SHIN * Math.cos(p.hipR - p.kneeR),
+          ]) {
+            const sole = hip - (ankle + M.HIP_H - M.THIGH - M.SHIN) * scale;
+            if (settled) [low, high] = [Math.min(low, sole), Math.max(high, sole)];
+          }
         },
       };
-      for (let t = 0; t < 4000; t += FRAME_S * 1000) {
+      for (let t = 0; t < 18000; t += FRAME_S * 1000) {
+        settled = t > 3000;
         r.hear(sampleFrom(t, friendState({ mode: "walk", x, y: 0, z: 0, yaw: 0, speed: 0, flags: F.grounded | M.emoteToBits(14) })), t);
         r.update(r.renderTime(t, FRAME_S), FRAME_S, t / 1000, world, cam, drawn, false, null);
         view.scanRemotes(FRAME_S);
       }
       const over = hip - seatTop - M.HIP_ON_SEAT;
       ok(Math.abs(over) < 0.02, `a friend of size ${scale} sits on the ${name}'s seat (${(over * 100).toFixed(1)} cm over it)`);
-      ok(sole > seat.floorY - 0.01 && sole < seat.floorY + 0.04, `with the boots on its floor (${((sole - seat.floorY) * 100).toFixed(1)} cm over it)`);
+      ok(
+        low > seat.floorY - 0.02 && high < seat.floorY + 0.02,
+        `with the boots on its floor all the time (${[low, high].map((y) => ((y - seat.floorY) * 100).toFixed(1)).join(" to ")} cm over it)`,
+      );
     }
 }
 

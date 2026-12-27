@@ -81,15 +81,15 @@ export function mushPose(t: Pose, o: MushOpts, build: Build): number {
   return 12;
 }
 
-/** The hips on the seat and the boots on the floor in front of it. */
-export function sitInRide(t: Pose, { hipY, floorY, room }: RideSeat, { scale }: Build, time: number, seed: number): void {
-  benchLegs(t, hipY - HIP_ON_SEAT - floorY, scale, 0.5 + 0.5 * Math.sin(time * 0.5 + seed), 0.5 + 0.5 * Math.sin(time * 0.5 + seed + 1.3), room);
+/** Without the sway of the feet on a bench: a low seat stretches the legs out, and a sway lifts such a boot off the floor. */
+export function sitInRide(t: Pose, { hipY, floorY, room }: RideSeat, { scale }: Build): void {
+  benchLegs(t, hipY - HIP_ON_SEAT - floorY, scale, 0, 0, room);
   t.crouch = HIP_H - hipY / scale;
 }
 
 export function benchPose(t: Pose, time: number, seed: number, seat: RideSeat, build: Build, lookAround = 0.5): number {
   seatedPose(t, time, seed, false);
-  sitInRide(t, seat, build, time, seed);
+  sitInRide(t, seat, build);
   t.torsoPitch = -0.1;
   rideArmIK(t, -1, -0.06, 0.13, -0.27, build.bulk);
   rideArmIK(t, 1, 0.05, 0.16, -0.25, build.bulk);

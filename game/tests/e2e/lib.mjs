@@ -806,7 +806,7 @@ export const boot = tellingPageErrors(async function boot(page, { query = "", on
   return page;
 });
 export const sharedClock = (page, timeout = 30000) =>
-  page.waitForFunction(() => window.__leviNet?.client.status === "online" && !!window.__levi.state.clockShared, null, {
+  page.waitForFunction(() => window.__leviNet?.client.status === "online" && window.__leviClock.shared && !!window.__levi.state.clockShared, null, {
     timeout: timeout * SLACK,
     polling: 50,
   });
@@ -816,13 +816,29 @@ function refuseHours(minutes) {
   if (minutes > 0 && minutes < 24) throw new Error(`the clock is set in minutes from midnight, got ${minutes}: 18:00 is 18 * 60, and 00:18 is 24 * 60 + 18`);
 }
 
-/** Runs in the page. A player whose connection is gone keeps `clockShared`, but the game no longer reads the offset. */
-const readsOffset = () => window.__leviNet?.client.status === "online" && !!window.__levi.state.clockShared;
+/**
+ * Runs in the page: the clock that the game reads, "room" or "own". Null while that is about to change: a page that dropped or has just
+ * rejoined keeps `clockShared`, but reads the room's clock again only at its first frame online.
+ */
+const clockRead = () => {
+  const client = window.__leviNet?.client;
+  const online = client?.status === "online";
+  if (!window.__levi.state.clockShared) return "own";
+  if (online && window.__leviClock.shared) return "room";
+  return online || client?.trying ? null : "own";
+};
+async function onRoomClock(page) {
+  let read = await page.evaluate(clockRead);
+  if (!read && standing.has(page)) await page.evaluate(() => window.__seed.run(1));
+  read ??= await until(page, clockRead, null, 30000);
+  if (!read) throw new Error("the page lost its connection and was not back on the room's clock within 30 s: a time set now would be taken back");
+  return read === "room";
+}
 async function sharesClock(page) {
+  if (await onRoomClock(page)) return true;
   const status = () => page.evaluate(() => window.__leviNet?.client.status);
   if ((await status()) === "connecting") await until(page, () => window.__leviNet.client.status !== "connecting", null, 10000);
-  if (await page.evaluate(readsOffset)) return true;
-  if ((await status()) !== "online") return false;
+  if ((await status()) !== "online") return onRoomClock(page);
   await sharedClock(page);
   return true;
 }
@@ -1025,6 +1041,6 @@ export async function setClock(page, time) {
   if (typeof time === "number") refuseHours(time);
   const [h, m = 0] = typeof time === "number" ? [0, time] : String(time).split(":").map(Number);
   if (!Number.isFinite(h * 60 + m)) throw new Error(`setClock: wanted "HH:MM" or minutes from midnight, got ${JSON.stringify(time)}`);
-  if (await page.evaluate(readsOffset)) await worldTo(page, 24 * 60 + h * 60 + m);
+  if (await onRoomClock(page)) await worldTo(page, 24 * 60 + h * 60 + m);
   else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
 }

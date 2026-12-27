@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { installPictureView } from "./e2e/helpers/pictureView.mjs";
 import { installCameraTrace } from "./e2e/helpers/cameraTrace.mjs";
-import { checkScenes, farCamWarning, readCrop, readFilm, readPictures, savesNothing } from "./e2e/look-pictures.mjs";
+import { checkScenes, farCamWarning, readCam, readCrop, readFilm, readPictures, savesNothing } from "./e2e/look-pictures.mjs";
 
 const test = (name, f) => {
   f();
@@ -301,4 +301,10 @@ test("a --cam more than 60 m from the player is warned about, outdoors only", ()
   assert.equal(farCamWarning("a", at(200, 20), { ...player, indoors: true }), null);
   assert.match(farCamWarning("roof", at(10, 100), player), /^look: picture roof: the camera is 80 m from the player.*--at 10,100 .*x:10,z:100/);
   assert.equal(farCamWarning("roof", at(10, 100), { x: 10, z: 100, indoors: false }), null);
+});
+test("a camera is six numbers, with commas after --cam and slashes in a stop", () => {
+  assert.deepEqual(readCam("1,2.5,-3,4,5,6", ","), [1, 2.5, -3, 4, 5, 6]);
+  assert.deepEqual(readCam("1/2.5/-3/4/5/6", "/"), [1, 2.5, -3, 4, 5, 6]);
+  for (const bad of ["1,2,3,4,5", "1,2,3,4,5,6,7", "1,2,3,4,5,x", "1,2,,4,5,6"]) assert.throws(() => readCam(bad, ","), /^Error: --cam is x,y,z,/);
+  for (const bad of [undefined, "", "1", "1/2/3/4/5/"]) assert.throws(() => readCam(bad, "/"), /@cam= is x\/y\/z\//);
 });

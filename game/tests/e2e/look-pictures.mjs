@@ -60,6 +60,13 @@ export function readCrop(text, view) {
   };
 }
 
+export function readCam(text, separator) {
+  const parts = (text ?? "").split(separator);
+  if (parts.length !== 6 || parts.some((n) => n.trim() === "" || !Number.isFinite(Number(n))))
+    throw new Error(`${separator === "/" ? "a stop's @cam=" : "--cam"} is ${["x", "y", "z", "lookX", "lookY", "lookZ"].join(separator)}, not "${text ?? ""}"`);
+  return parts.map(Number);
+}
+
 export function savesNothing(pictures, opt) {
   if (opt.title || opt.roots || opt.draws || opt.against !== null || opt.switch !== null) return false;
   return !pictures.some((p) => p.shot || p.do.length) && !Number(opt.perf) && !Number(opt.profile);

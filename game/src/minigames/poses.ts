@@ -22,19 +22,28 @@ export function drillPose(p: Pose, time: number, deep: number, turn: number, sca
   const s = scale > 0.2 ? scale : 1;
   const k = clamp(deep / DRILL_DEEP, 0, 1);
   idlePose(p, time, 5, 0);
-  // the pad stands at eye height for a small body, which straightens up to look over the arm
+  // the pad stands at eye height for a small body, which straightens up and turns a little to look over the arm
   const small = clamp((1 - s) * 10, 0, 1);
-  p.crouch = 0.2 - 0.17 * small * (1 - k) + 0.2 * k;
-  p.torsoPitch = 0.5 - 0.2 * small + 0.23 * k;
-  p.torsoYaw = 0.07 * Math.sin(turn);
+  const large = clamp((s - 1) * 10, 0, 1);
+  p.crouch = 0.2 - 0.15 * small + 0.2 * k;
+  p.torsoPitch = 0.5 - 0.13 * small - 0.18 * large + 0.23 * k;
+  p.torsoYaw = 0.18 * small + 0.07 * Math.sin(turn);
   p.torsoRoll = 0.03 * Math.cos(turn);
   p.headPitch = 0.25 - 0.1 * k;
   p.headYaw = 0;
   const hip = HIP_H - p.crouch;
   rideLegIK(p, -1, -0.24, 0.085 - hip, -0.08);
   rideLegIK(p, 1, 0.25, 0.085 - hip, 0.2);
-  rideArmIK(p, -1, 0, (DRILL_PAD - deep) / s - hip, -DRILL_STAND / s, bulk, 0.55 - 0.75 * small);
-  rideArmIK(p, 1, (BRACE.r * Math.sin(turn)) / s, (DRILL_PAD - BRACE.grip - deep) / s - hip, (BRACE.r * Math.cos(turn) - DRILL_STAND) / s, bulk, -0.45);
+  rideArmIK(p, -1, 0, (DRILL_PAD - deep) / s - hip, -DRILL_STAND / s, bulk, 0.55 - 0.72 * small);
+  rideArmIK(
+    p,
+    1,
+    (BRACE.r * Math.sin(turn)) / s,
+    (DRILL_PAD - BRACE.grip - deep) / s - hip,
+    (BRACE.r * Math.cos(turn) - DRILL_STAND) / s,
+    bulk,
+    0.75 * (small + large * (1 - k)) - 0.45,
+  );
   p.fistL = 0.6;
   p.fistR = 0.9;
   p.skis = 0;

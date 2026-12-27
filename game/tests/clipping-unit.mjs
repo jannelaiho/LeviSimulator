@@ -164,15 +164,15 @@ const HELD = { ...LIMIT, arm: 0.04 };
 const player = { player: looks.player };
 const SIZES = { small: { scale: 0.9, bulk: 0.95 }, average: { scale: 1, bulk: 1.05 }, large: { scale: 1.1, bulk: 1.18 } };
 const PLAYERS = Object.fromEntries(Object.entries(SIZES).map(([size, build]) => [size, { ...looks.player, ...build }]));
-for (const deep of [0, 0.5, 1])
+for (const deep of spread(0, 1, 5))
   clear(
     `turning the ice drill, ${deep * 100}% down`,
-    spread(0, 5.9, 16),
+    spread(0, 6.1, 24),
     (p, t, look) => {
       M.drillPose(p, 1, deep * M.DRILL_DEEP, t, look.scale, look.bulk);
       M.holdTool(p, M.TOOL.auger);
     },
-    { limit: HELD, who: player },
+    { limit: HELD, who: PLAYERS },
   );
 clear("chopping firewood", spread(0, 0.95, 16), (p, t, look) => (M.chopPose(p, t * M.CHOP_S, look.scale, look.bulk), M.holdTool(p, M.TOOL.axe)), {
   limit: HELD,

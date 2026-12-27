@@ -1,7 +1,7 @@
 import { idlePose, seatedPose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
 import { type HandPose, HIP_H, type Look, type Pose } from "../../../../game/src/npc/rig";
 import { rideArmIK } from "../../../../game/src/player/ridePose";
-import { SLED } from "./dims";
+import { SLED, SLEIGH } from "./dims";
 
 export const TOUR_MUSH_EMOTE = 13;
 export const TOUR_SEAT_EMOTE = 14;
@@ -110,10 +110,8 @@ export function reinsPose(t: Pose, time: number, seed: number, hipY: number, bui
 export function tourEmotePose(t: Pose, id: number, at: number, build: Build): number {
   if (id === TOUR_MUSH_EMOTE) {
     const r = mushPose(t, { lean: 0, brake: 0, kick: -1, running: false, speed: 5, dist: 0, time: at }, build);
-    t.rootY = 0.22;
+    t.rootY = SLED.footY;
     return r;
   }
-  const r = benchPose(t, at, 1.7, 0.7, build);
-  t.rootY = 0.18;
-  return r;
+  return benchPose(t, at, 1.7, SLEIGH.guestY, build);
 }

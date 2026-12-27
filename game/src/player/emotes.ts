@@ -201,6 +201,11 @@ export function emoteToBits(id: number): number {
 }
 export const emoteFromBits = (flags: number): number => poseOf(flags) || ((flags & EMOTE_MASK) >>> EMOTE_SHIFT) + (flags & EMOTE_EXT_BIT ? 16 : 0);
 
+export function ridesTour(flags: number): boolean {
+  const id = emoteFromBits(flags);
+  return id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE;
+}
+
 export function buskPose(p: Pose, at: number): void {
   p.shL = p.shR = 1.0 + 0.25 * Math.sin(at * 3);
   p.armOutL = p.armOutR = 0.7;

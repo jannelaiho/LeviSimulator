@@ -45,6 +45,7 @@ function registerEntryActions(d: BuiltinDeps): void {
     priority: PRIORITY.interior,
     where: "indoors",
     raw: true,
+    blocks: () => interiors.occupied,
     label: (s) => interiors.offer(s),
     run: (s) => interiors.interact(s),
     at: (s) => {

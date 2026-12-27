@@ -204,6 +204,9 @@ for (const [room, id, priority, label] of [
   let ran = 0;
   const room = {
     busy: false,
+    get occupied() {
+      return this.busy;
+    },
     prompt: () => here,
     offer: InteriorSystem.prototype.offer,
     interact: () => ran++,
@@ -225,7 +228,10 @@ for (const [room, id, priority, label] of [
   assert.deepEqual([wheel, ran], [["Give to Friend"], 0], "and opens the wheel");
 
   enter();
+  frames(10);
   room.busy = true;
+  pressE();
+  assert.deepEqual(wheel, [], "E gives nothing from the moment a door starts to fade, though the prompt was just there");
   assert.equal(frames(10), "", "while a door fades E offers nothing");
   pressE();
   assert.deepEqual(wheel, [], "and gives nothing");

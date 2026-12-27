@@ -909,7 +909,12 @@ export class InteriorSystem {
     return `<b>E</b>: ${esc(label)}${tail}`;
   }
 
-  /** null when the room has nothing here, so E goes on to the next action; "" while a door fades, so E does nothing. */
+  /** A door fades or a scene runs: E does nothing. */
+  get occupied(): boolean {
+    return this.busy;
+  }
+
+  /** null when the room has nothing here, so E goes on to the next action. */
   offer(s: SimState): string | null {
     return this.busy ? "" : this.prompt(s) || null;
   }

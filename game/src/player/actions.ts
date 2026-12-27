@@ -21,7 +21,7 @@ export interface ContextAction {
   longHold?(s: SimState): boolean;
   pressed?(s: SimState): void;
   raw?: boolean;
-  blocks?: boolean;
+  blocks?: boolean | (() => boolean);
   focus?: "static" | "mobile";
   aim?(s: SimState): number;
   minor?: boolean;
@@ -135,7 +135,7 @@ export function available(key: ActionKey, s: SimState): Avail[] {
       console.warn(`action ${a.id}:`, e);
       continue;
     }
-    if (a.blocks) break;
+    if (typeof a.blocks === "function" ? a.blocks() : a.blocks) break;
   }
   if (waiting) {
     const { priority } = waiting.a;

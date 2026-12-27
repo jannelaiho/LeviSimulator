@@ -15,7 +15,7 @@ private memory. How the work is done is in [CLAUDE.md](../CLAUDE.md).
 When the owner settles something new, change the line here in the same pull request.
 
 - **Commits:** the author is the person the agent works for, with GitHub's no-reply address. AI is not mentioned.
-- **Repository:** public. `main` changes only through pull requests and has no exceptions, the owner included.
+- **Repository:** public. `main` changes only through pull requests with a passed T0 check, with no exceptions, the owner included.
 - **Merging:** threads merge their own pull requests with `tools/ship-pr.sh`. Workflow files need the owner's yes.
 - **Releases:** automatic after the checks on `main`. Pausing them and going back a version need the owner's yes.
 - **Reviews:** one independent review; two for workflows, merge and release tools, the server and saved data.

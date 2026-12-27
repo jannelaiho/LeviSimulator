@@ -11,8 +11,8 @@ Usage:
 It refuses at the start a pull request whose description links no issue (`Closes #N` or `Related to #N`).
 It marks the pull request ready for review, checks that its merge with the newest main still type-checks and passes the tests that both sides touch
 (tools/merge-check.mjs: 10 to 90 seconds for most changes, about 3 minutes for one that many tests depend on; nothing when the branch holds the newest main; in a later run for the same head, only what both the
-branch and main's new commits touch; when main moves meanwhile, only what the new commits have close to the branch, about 20 seconds when they are unrelated), waits for the T0 check on GitHub and stops when that did not pass (when GitHub
-starts none within 3 minutes, or leaves it unfinished for 30, it goes on with the recorded local run), adds the `ready to merge` label once (taking an old one off first,
+branch and main's new commits touch; when main moves meanwhile, only what the new commits have close to the branch, about 20 seconds when they are unrelated), waits for the T0 check on GitHub and stops when that did not pass (or when GitHub
+starts none within 3 minutes, or leaves it unfinished for 30: main requires it), adds the `ready to merge` label once (taking an old one off first,
 since only a new label starts the workflow; when main changed one of the same files right after that, it checks and labels again, three times at most), waits for the workflow's answer and prints it with the pull
 request's newest test:pr record. It warns up front when a pull request that changes more than documents or comments has no
 test:pr record yet (a tools-only change needs one too). It exits 0 once the pull request is merged and 1 with the workflow's reason when

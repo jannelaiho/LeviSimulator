@@ -37,7 +37,7 @@ Open pull requests based on the merged branch are moved to main before it is del
 only, proved by tools/comment-only-check.mjs (code tokens identical to the merge base); the T0 check still runs.
 --docs-only is limited to Markdown, .claude/skills/ and docs/ changes; it skips code review and local checks.
 Every merge waits for the T0 check on GitHub (tools/t0-gate.sh): one that did not pass refuses the merge, whatever ran locally. When
-GitHub starts none within 3 minutes, or leaves it unfinished for 30, the merge goes on without it.
+GitHub starts none within 3 minutes, or leaves it unfinished for 30, the merge is refused too, because the rules of main require it.
 main gets one commit per pull request: the pull request title plus " (#N)", with no body and no trailers.
 GitHub makes it, so a branch that is only behind main needs no rebase; one that conflicts with main is refused.
 --labelled-at SECONDS (Unix time at which the "ready to merge" label was added) refuses the merge when main has since changed one of
@@ -229,7 +229,6 @@ comment_fix_ok=false
 delta_kind=lists
 # Hand edits that keep a review: documents (doc_path), and, in a conflict resolution only, the shared e2e test
 # lists when each resolved line comes from one side of the conflict, and import lines that tools/merge-imports.mjs joined.
-imports_joined=false
 list_path() {
   case "$1" in
     game/tests/e2e/covers.json|game/tests/e2e/known-failures.txt) return 0 ;;
@@ -298,11 +297,6 @@ delta_in_conflicts() {
   printf '%s\n' "$changed" | while IFS= read -r path; do
     printf '%s\n' "$3" | grep -Fxq -- "$path" || exit 1
   done || return 1
-  while IFS= read -r path; do
-    doc_path "$path" || list_path "$path" || imports_joined=true
-  done <<CONFLICTS
-$3
-CONFLICTS
 }
 same_patch() {
   old_base=${2:-$(git -C "$worktree" merge-base "$main_sha" "$1")}
@@ -434,14 +428,6 @@ if [ "$docs_only" != true ] && [ -n "$tested_sha" ] && [ "$tested_sha" != "$head
   [ "$same" = 0 ] ||
     refuse "the head changed after test:pr passed on $tested_sha; run npm run test:pr from game/ again on the head $head_sha (npm run test:fix -- $tested_sha is enough when the newest test:pr record is for that commit)"
 fi
-# No reviewer saw the joined import lines, so the types, lint and unit tests of T0 must have.
-if [ "$imports_joined" = true ]; then
-  t0_reply=$(github_retry 'read the T0 check' t0_newest "$repo" "$head_sha") || exit 2
-  case "$t0_reply" in
-    'success '*) ;;
-    *) refuse "import lines were joined after the review, which keeps it only with a passed T0 check on $head_sha, and its state is \"${t0_reply%% *}\"; add the label again when it has passed, or post a delta review on the new head (tools/review-pr.sh handoff $pr --repo $repo)" ;;
-  esac
-fi
 same_repo "$head_repo" "$repo" && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"
 remote_sha=$(github_retry 'read the remote branch' git -C "$worktree" ls-remote origin "$remote_ref") || exit 2
 remote_sha=${remote_sha%%[[:space:]]*}
@@ -530,6 +516,7 @@ base_moves=0
 while ! put_error=$(github_retry 'squash-merge' merge_once 2>&1); do
   tries=1
   case "$put_error" in *'trying again in'*) tries=6 ;; esac
+  put_answer=$put_error
   put_error=$(printf '%s\n' "$put_error" | sed -n '$s/^merge-pr: //p')
   # After an outage an earlier attempt may still be merging, and GitHub refuses the next one meanwhile: give it time to show.
   while :; do
@@ -556,6 +543,11 @@ while ! put_error=$(github_retry 'squash-merge' merge_once 2>&1); do
       fi
       [ "$now_merged" != open ] ||
         refuse "GitHub refused the squash merge ($put_error) because main kept moving; nothing conflicts, so run tools/ship-pr.sh again, or add the label again" ;;
+  esac
+  # GitHub names the missing check on a line of its own, which put_error does not hold.
+  case "$put_answer" in
+    *'equired status check'*)
+      refuse "GitHub did not merge, because the T0 check that main requires is not passed any more ($put_error); add the label again when it has passed" ;;
   esac
   case "$put_error" in
     *'HTTP 405'*|*'HTTP 409'*|*'HTTP 422'*)

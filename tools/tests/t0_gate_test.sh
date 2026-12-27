@@ -72,7 +72,7 @@ gate 0 'passed for abc' "$(runs "$newer" "$red")"
 gate 3 '(failure)' "$(runs "$(check 4 completed success 900)" "$red")"
 other=$(jq -c '.app.slug = "someone"' <<<"$newer")
 gate 3 '(failure)' "$(runs "$other" "$red")"
-gate 0 'started no T0 check for abc' "$(runs "$(jq -c '.name = "sync"' <<<"$red")")"
+gate 3 'test: GitHub has started no T0 check for abc' "$(runs "$(jq -c '.name = "sync"' <<<"$red")")"
 
 # Parts of T0 that have started mean it is running, before GitHub lists T0 itself and also when a failed run is repeated.
 part() { check "$@" | jq -c '.name = "T0 part (1/3)"'; }
@@ -85,24 +85,24 @@ gate 0 'passed for abc' "$(runs "$red" "$(part 6 in_progress '' 9)")" "$(runs "$
 slept 1
 gate 3 'failed for abc, and its new run is still in_progress' "$(runs "$(part 6 completed failure 1805)" "$(part 7 completed success 1800)")"
 gate 3 'failed for abc' "$(runs "$(part 6 completed cancelled 1805)" "$(part 7 completed success 1800)")"
-gate 0 'going on without it' "$(runs "$(part 6 completed success 1805)" "$(part 7 queued '' null)")"
+gate 3 'is not running it, and main requires it' "$(runs "$(part 6 completed success 1805)" "$(part 7 queued '' null)")"
 gate 3 'failed for abc' "$(runs "$(check 5 completed cancelled 1900)" "$(part 6 completed success 1805)")"
 gate 75 'could not read the T0 check' '{"total_count":101,"check_runs":[]}'
 gate 75 'could not read the T0 check' "$(runs "$(part 6 completed success 90)" | jq -c '.total_count = 101')"
 gate 0 'passed for abc' "$(runs "$passed" | jq -c '.total_count = 101')"
 
-# A check that never starts or never finishes does not hold the merge for ever.
-gate 0 'GitHub has started no T0 check for abc in 180 s; going on without it' '{"check_runs":[]}'
+# A check that never starts or never finishes ends the wait with a refusal: main requires a passed one.
+gate 3 'test: GitHub has started no T0 check for abc in 180 s, and main requires it' '{"check_runs":[]}'
 slept 9
 gate 0 'passed for abc' '{"check_runs":[]}' "$(runs "$passed")"
 for status in queued in_progress; do
-  gate 0 "still $status after 18" "$(runs "$(check 5 $status '' 1805)")"
+  gate 3 "test: the T0 check on GitHub is still $status after 18" "$(runs "$(check 5 $status '' 1805)")"
   slept 0
 done
 gate 3 'test: the T0 check on GitHub failed for abc, and its new run is still queued' "$(runs "$red" "$(check 6 queued '' 1805)")"
-gate 0 'going on without it' "$(runs "$(check 5 completed cancelled 1900)" "$(check 6 queued '' 1805)")"
+gate 3 'is not running it, and main requires it' "$(runs "$(check 5 completed cancelled 1900)" "$(check 6 queued '' 1805)")"
 gate 0 'passed for abc' "$(runs "$red" "$(check 6 queued '' 5)")" "$(runs "$red" "$newer")"
-gate 0 'still queued after 1800 s' "$(runs "$(check 5 queued '' null)")"
+gate 3 'still queued after 1800 s' "$(runs "$(check 5 queued '' null)")"
 slept 90
 
 # Not being able to read the check is never taken for a pass.
@@ -111,4 +111,4 @@ gate 0 'passed for abc' 'HTTP 503' "$(runs "$passed")"
 gate 1 'could not read the T0 check' 'HTTP 403'
 gate 75 'could not read the T0 check' '{"message":"odd"}'
 
-printf '%s\n' 'PASS t0-gate waits for a running check, refuses a red one and gives up on one GitHub never runs'
+printf '%s\n' 'PASS t0-gate waits for a running check, refuses a red one and one GitHub never runs'

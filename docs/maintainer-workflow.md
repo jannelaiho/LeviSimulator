@@ -111,6 +111,14 @@ secret: a classic token with the `project` scope, and while the repository is pr
 The code was reformatted once by Biome in a single commit, listed in `.git-blame-ignore-revs`. Run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so `git blame` looks past it; GitHub already does.
 
+## The protection of main
+
+The ruleset `main` on GitHub (Settings > Rules) has nobody on its bypass list. It allows changes only through a pull request, only as a
+squash merge, only with a passed `T0` check from GitHub Actions on the head commit, and it refuses force pushes and deletion. The
+branch need not hold the newest `main`, because `tools/ship-pr.sh` tests the merged result. Changing the rules is the owner's
+decision. **Renaming the `T0` job stops every merge** until the rule is changed with it. While GitHub Actions is down
+nothing merges; try again later.
+
 ## The playtest checklist
 
 `tools/playtest-list.sh` prints what merged since the last published release and was not tried by hand, taken from

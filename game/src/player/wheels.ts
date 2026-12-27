@@ -1,3 +1,4 @@
+import { placedList } from "../features/place";
 import { roleName } from "../npc/talk";
 import { canPutAway, skisAwayPref } from "../sim/skiStash";
 import { stashCommand } from "./skiStash";
@@ -256,8 +257,8 @@ const AGAIN_S = 0.25;
 
 export class Wheels {
   private one: TabWheel;
-  readonly emoteExtras: { slot: (s: SimState) => EquipSlot; run: () => void }[] = [];
-  readonly equipExtras: ((s: SimState) => EquipSlot[])[] = [];
+  readonly emoteExtras = placedList<{ slot: (s: SimState) => EquipSlot; run: () => void }>();
+  readonly equipExtras = placedList<(s: SimState) => EquipSlot[]>();
   drop: WheelDrop | null = null;
   private cur: { id: number; t0: number } | null = null;
   private lastStart = 0;

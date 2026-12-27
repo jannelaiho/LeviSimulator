@@ -14,6 +14,9 @@ const STAGE_EXPORTS = `
 export * as THREE from "three";
 export { FEATURES } from "./src/features/registry.ts";
 export { LATE_FEATURES } from "./src/features/late.ts";
+export { FeatureHost } from "./src/features/host.ts";
+export { fileOrder } from "./src/features/pick.ts";
+export { Layered, placedList, placeNow } from "./src/features/place.ts";
 export { newState, TIME_SCALE } from "./src/sim/state.ts";
 export { driveOf } from "./src/sim/vehicleBase.ts";
 export { makeVehicle } from "./src/sim/vehicle.ts";

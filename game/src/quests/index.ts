@@ -38,6 +38,7 @@ import { pointAnchor } from "../place/anchors";
 import { season } from "../season";
 import { lightNight } from "../season/evening";
 import { hourOfDay } from "../sim/state";
+import { placedList } from "../features/place";
 
 const NEAREST_OFFERS = 2;
 
@@ -198,7 +199,7 @@ const DAY_LIST_PADDING = 20;
 export class QuestSystem {
   readonly places: QuestPlaces;
   readonly coop: Coop;
-  readonly sections: ((s: SimState) => string)[] = [];
+  readonly sections = placedList<(s: SimState) => string>();
   story: QuestStory | null = null;
   readonly giverActs = new Map<GiverId, Act>();
   readonly cast: (QuestExtra & { yaw: number; as?: GiverId })[] = [];

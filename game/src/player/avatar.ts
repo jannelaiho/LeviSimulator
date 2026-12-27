@@ -1,3 +1,4 @@
+import { Layered } from "../features/place";
 import { holdLoad, holdTool, loadPose } from "./loadPose";
 import type { Load } from "../npc/loads";
 import { localFightPose } from "../combat/localPose";
@@ -64,6 +65,9 @@ const _fq = new THREE.Quaternion();
 const _fq2 = new THREE.Quaternion();
 const _UP = new THREE.Vector3(0, 1, 0);
 
+type EmotePose = (t: Pose, mode: string, time: number) => number | null;
+type TossPose = (t: Pose, mode: string) => number | null;
+
 export class Avatar {
   readonly root = new THREE.Group();
   private batch = new CharacterBatch(1, "player");
@@ -116,8 +120,20 @@ export class Avatar {
   /** to the right: a chair shared with friends is not centred on me */
   chairSide = 0;
   fight: BrawlState | null = null;
-  emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
-  toss: ((t: Pose, mode: string) => number | null) | null = null;
+  private readonly emoteLayers = new Layered<EmotePose>((under) => (t, mode, time) => under()?.(t, mode, time) ?? null);
+  get emote(): EmotePose | null {
+    return this.emoteLayers.get();
+  }
+  set emote(fn: EmotePose | null) {
+    this.emoteLayers.set(fn);
+  }
+  private readonly tossLayers = new Layered<TossPose>((under) => (t, mode) => under()?.(t, mode) ?? null);
+  get toss(): TossPose | null {
+    return this.tossLayers.get();
+  }
+  set toss(fn: TossPose | null) {
+    this.tossLayers.set(fn);
+  }
   hands: ((t: Pose, mode: string, yaw: number, busy: boolean) => number | null) | null = null;
   reachingForWeapon: () => boolean = () => false;
   weaponCarried: () => number = () => 1;

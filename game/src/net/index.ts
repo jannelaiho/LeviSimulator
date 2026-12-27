@@ -65,6 +65,7 @@ import { isHotTubSeat } from "../world/seats";
 import { onBoard } from "../sim/board";
 import { onTouch } from "../ui/touchTexts";
 import { warnOfDroppedQuest } from "./questWarn";
+import { Layered } from "../features/place";
 
 const unmarked = (nick: string): string => (nick.endsWith(WATCH_MARK) ? nick.slice(0, -WATCH_MARK.length) : nick);
 
@@ -124,7 +125,13 @@ export class Net {
   private backT = 0;
   private hudT = 0;
   interiorFlags?: () => number;
-  emoteBits?: () => number;
+  private readonly emoteBitsLayers = new Layered<() => number>((under) => () => under()?.() ?? 0);
+  get emoteBits(): (() => number) | undefined {
+    return this.emoteBitsLayers.get();
+  }
+  set emoteBits(fn: (() => number) | undefined) {
+    this.emoteBitsLayers.set(fn);
+  }
   weaponBits?: () => number;
   lampBits?: () => number;
   serverFx = 0;
@@ -132,7 +139,13 @@ export class Net {
   private stateNow: SimState | null = null;
   feedToken = "";
   crashBits?: () => number;
-  mountBits?: () => number;
+  private readonly mountBitsLayers = new Layered<() => number>((under) => () => under()?.() ?? 0);
+  get mountBits(): (() => number) | undefined {
+    return this.mountBitsLayers.get();
+  }
+  set mountBits(fn: (() => number) | undefined) {
+    this.mountBitsLayers.set(fn);
+  }
   sledBits?: () => number;
   towBits?: () => number;
   sledHost?: () => number;
@@ -148,7 +161,13 @@ export class Net {
   private hitToastT = 0;
   chatHook?: (id: number, nick: string, text: string, self: boolean) => boolean;
   onPing?: (id: number, nick: string, x: number, z: number, label: string) => void;
-  onRename?: (from: string, to: string) => void;
+  private readonly onRenameLayers = new Layered<(from: string, to: string) => void>((under) => (from, to) => under()?.(from, to));
+  get onRename(): ((from: string, to: string) => void) | undefined {
+    return this.onRenameLayers.get();
+  }
+  set onRename(fn: ((from: string, to: string) => void) | undefined) {
+    this.onRenameLayers.set(fn);
+  }
   onOwnNick?: (nick: string) => void;
   private readonly nickAsks = new NickAsks();
   /** taken while there was no connection: a hello already on its way may still carry the name before it */
@@ -732,7 +751,13 @@ export class Net {
   }
   private readonly questAllowance = new QuestAllowance();
 
-  onWelcome?: (room: string, resumed: boolean) => void;
+  private readonly onWelcomeLayers = new Layered<(room: string, resumed: boolean) => void>((under) => (room, resumed) => under()?.(room, resumed));
+  get onWelcome(): ((room: string, resumed: boolean) => void) | undefined {
+    return this.onWelcomeLayers.get();
+  }
+  set onWelcome(fn: ((room: string, resumed: boolean) => void) | undefined) {
+    this.onWelcomeLayers.set(fn);
+  }
   onParked?: (id: number, p: WireParked) => void;
   onParkedLeave?: (id: number) => void;
   onParkedAfresh?: (mine: readonly number[] | null) => void;

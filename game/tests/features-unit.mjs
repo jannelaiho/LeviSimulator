@@ -5,7 +5,7 @@ import path from "node:path";
 const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export * from "./src/features/resolve.ts"; export * from "./src/features/host.ts"; export { defineFeature } from "./src/features/context.ts";`,
+    contents: `export * from "./src/features/resolve.ts"; export * from "./src/features/host.ts"; export { defineFeature } from "./src/features/context.ts"; export * from "./src/features/place.ts"; export * from "./src/features/pick.ts";`,
     resolveDir: ROOT,
     loader: "ts",
   },
@@ -16,7 +16,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { topoOrder, nextReady, diagnose, FeatureHost, defineFeature } = M;
+const { topoOrder, nextReady, diagnose, FeatureHost, defineFeature, Layered, placedList, placeNow, setPlace, pickFeatures } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -215,6 +215,138 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
   host.start();
   host.dispose();
   ok(done.join() === "3,2,1", "dispose runs newest first");
+}
+
+{
+  const picked = pickFeatures({
+    "../b/b.feature.ts": defineFeature("b", { mount() {} }),
+    "../../../places/levi/content/a.feature.ts": defineFeature("pack", { mount() {} }),
+    "../b/a.late.feature.ts": defineFeature("a", { mount() {} }),
+    "../b/a.x.feature.ts": defineFeature("ax", { mount() {} }),
+  });
+  ok(picked.map((f) => f.id).join() === "a,ax,b,pack", `a file that loads late is picked where its name without "late" would be: ${picked.map((f) => f.id)}`);
+  ok(picked[0].file === "../b/a.feature.ts", `and carries that name: ${picked[0].file}`);
+}
+{
+  const ran = [];
+  const asked = [];
+  const at = {};
+  const part = (id, file, after = [], extra = () => {}) => ({
+    ...defineFeature(id, {
+      after,
+      mount(ctx) {
+        at[id] = placeNow();
+        ctx.onFrame("sky", () => ran.push(id));
+        ctx.onPromptNote(() => (asked.push(id), null));
+        return extra(ctx);
+      },
+    }),
+    file,
+  });
+  const host = new FeatureHost([part("b", "b"), part("d", "d", ["net"]), part("f", "f"), part("x", "x", ["f"])], core());
+  host.start();
+  const between = placeNow();
+  host.provide("net", 1);
+  host.finish(null);
+  const end = placeNow();
+  host.add([
+    part("a", "a"),
+    part("c", "c", ["net"]),
+    part("e", "e", [], (ctx) => ctx.provide("wheels", 1)),
+    part("g", "g", ["wheels", "x"]),
+    part("h", "h", ["nobodyYet"]),
+    part("i", "i", [], (ctx) => ctx.provide("nobodyYet", 1)),
+    part("last", undefined),
+  ]);
+  host.frame("sky", {});
+  host.promptNote({});
+  const byPlace = Object.keys(at).sort((p, q) => at[p] - at[q]);
+  ok(host.log.join() === "b,f,x,=net,d,a,=wheels,e,=nobodyYet,i,h,g,c,last", `add() mounts in the order of the places: ${host.log}`);
+  ok(byPlace.join() === "a,b,e,f,i,h,x,g,c,d,last", `each added feature has the place it would have had at the start: ${byPlace}`);
+  ok(ran.join() === byPlace.join(), `frame hooks run in that order: ${ran}`);
+  ok(asked.join() === byPlace.join(), `prompt notes are asked in that order: ${asked}`);
+  ok(at.b < between && between < at.d, "code between two mounts has a place between them");
+  ok(at.c > between && at.c < at.d, "a feature that waited for a published name lands after the code that published it");
+  ok(placeNow() > end && placeNow() > at.last, "afterwards the running code stands behind everything");
+  let lazily = false;
+  host.add([part("z", "e0", [], (ctx) => setTimeout(() => ctx.onFrame("sky", () => (lazily = ran.at(-1) === "last")), 0))]);
+  ok(at.e < at.z && at.z < at.f, "a second add() finds its place too, behind what the first put in the same gap");
+  await new Promise((done) => setTimeout(done, 1));
+  ran.length = 0;
+  host.frame("sky", {});
+  ok(lazily, "a hook registered long after the mount runs last, as it would have");
+}
+{
+  const made = [];
+  const hook = (id, file, opts, n = 1) => ({
+    ...defineFeature(id, {
+      mount(ctx) {
+        for (let i = 0; i < n; i++) ctx.onFrame("sky", () => made.push(id + (n > 1 ? i : "")), i === 0 ? opts : undefined);
+      },
+    }),
+    file,
+  });
+  const together = new FeatureHost([hook("a", "a", { after: ["c"] }, 2), hook("b", "b"), hook("c", "c")], core());
+  together.start();
+  together.frame("sky", {});
+  const want = made.join();
+  made.length = 0;
+  const apart = new FeatureHost([hook("b", "b"), hook("c", "c")], core());
+  apart.start();
+  apart.finish(null);
+  apart.add([hook("a", "a", { after: ["c"] }, 2)]);
+  apart.frame("sky", {});
+  ok(want === "b,c,a0,a1" && made.join() === want, `a hook that waits for another feature's hooks: the same order together and apart: ${want} / ${made}`);
+}
+{
+  setPlace(0);
+  const pose = new Layered((under) => (said) => under()?.(said));
+  ok(pose.get()("x") === undefined, "a wrapped function with no layer answers nothing");
+  const wrap = (place, name) => {
+    setPlace(place);
+    const before = pose.get();
+    pose.set((said) => `${before?.(said) ?? said}>${name}`);
+  };
+  wrap(1, "one");
+  wrap(3, "three");
+  setPlace(9);
+  const top = pose.get();
+  ok(top("x") === "x>one>three", `layers call down in start order: ${top("x")}`);
+  ok(pose.get() === top, "reading again gives the same function: nothing is made per frame");
+  wrap(2, "two");
+  wrap(2, "two again");
+  setPlace(9);
+  ok(
+    top("x") === "x>one>two>two again>three",
+    `a layer of an earlier place lands under what was set before it, and the function read earlier sees it: ${top("x")}`,
+  );
+  setPlace(3);
+  const beforeMine = pose.get();
+  pose.set(() => "mine");
+  setPlace(9);
+  ok(pose.get()("x") === "mine", "a layer that does not call down hides those under it");
+  setPlace(3);
+  pose.set(beforeMine);
+  setPlace(9);
+  ok(pose.get()("x") === "x>one>two>two again>three", `giving back what was read takes away only the layer set after reading: ${pose.get()("x")}`);
+  pose.set(null);
+  ok(pose.get()("x") === undefined, "null takes every layer away");
+  const bits = new Layered((under) => () => under()?.() ?? 0);
+  ok(bits.get()() === 0, "the owner says what a wrapped function answers with no layer");
+
+  const list = placedList();
+  const item = (name) => ({ name });
+  setPlace(1);
+  list.push(item("one"));
+  setPlace(3);
+  list.push(item("three"), item("three b"));
+  setPlace(2);
+  ok(list.push(item("two")) === 4, "push answers the new length");
+  setPlace(3);
+  list.push(item("three c"));
+  ok(list.map((x) => x.name).join() === "one,two,three,three b,three c", `a placed list keeps start order: ${list.map((x) => x.name)}`);
+  ok(Array.isArray(list) && Object.keys(list).join() === "0,1,2,3,4", "and is an ordinary array to its readers");
+  setPlace(0);
 }
 
 const unlistedGets = (src) => {

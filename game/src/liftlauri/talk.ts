@@ -33,14 +33,14 @@ const DESPERATE = [
   "kill(?:ing)? my ?self",
   "suicid\\p{L}*",
   "(?:want to|wanna) die(?! (?:laughing|of laughter))",
-  "(?:do ?n['’]?t|do not) (?:want to|wanna) (?:live|be alive|exist)(?! (?:in(?! this world)|at|with|here|near|on|like|next|by))",
+  "(?:do ?n['’]?t|do not) (?:want to|wanna) (?:live|be alive|exist)(?! (?:in|at|near|next to)(?! (?:this|all|such)))",
   "(?:want to|wanna|going to|gonna) end (?:it all|my life)",
   "(?:hurt|cut)(?:ting)? my ?self on purpose",
   "(?:want to|wanna|going to|gonna) (?:hurt|cut) my ?self",
   "itsemurh\\p{L}*",
   "tapp?a(?:n|a|isin) itseni",
   "(?:haluan|haluaisin|haluun|tahdon|tahtoisin) kuolla(?! nauruun)",
-  "(?:en|emmä|emmää) (?:jaksa|halua|haluu|jaksaisi|haluaisi) (?:enää )?elää(?! \\p{L}+(?:ss[aä]|ll[aä]))",
+  "(?:en|emmä|emmää) (?:jaksa|halua|haluu|jaksaisi|haluaisi) (?:enää )?elää(?! (?!tässä|täällä|tällä|näissä|tuskissa|kivuissa)\\p{L}+(?:ss[aä]|ll[aä]))",
 ].join("|");
 const DESPERATE_RE = new RegExp(`(?<!\\p{L})(?:${DESPERATE})(?!\\p{L})`, "iu");
 

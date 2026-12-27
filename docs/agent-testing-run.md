@@ -8,7 +8,7 @@ Read this before starting a browser script or `test:pr`. Which tests: [agent-tes
 Headless browsers are heavy on this game, and several agents may share one machine:
 
 - **Start every script that opens a browser through the gate:** `sh tests/e2e/gate.sh node my-look.mjs`. It
-  waits for one of a few machine-wide slots. The suite runner counts as one script; give it 2 or 3 workers where browsers render on the GPU, and 1 on software WebGL (see "Workers on 4 cores").
+  waits for one of a few machine-wide slots. For a time limit put `E2E_GATE_LIMIT=<seconds>` in front, never `timeout`, which counts the wait too. The suite runner counts as one script; give it 2 or 3 workers where browsers render on the GPU, and 1 on software WebGL (see "Workers on 4 cores").
 - Name a throwaway script `game/tests/e2e/zz-<name>.mjs` (`game/tests/zz-<name>.mjs` if it uses the unit test helpers): git and Biome ignore `zz-*` anywhere under `game/tests`, so it finds the helpers there and does not stop `tools/open-pr.sh` or `test:pr`.
 - Launch Chromium with `--use-angle=metal --ignore-gpu-blocklist --enable-gpu` on macOS; without them it
   renders on the CPU.

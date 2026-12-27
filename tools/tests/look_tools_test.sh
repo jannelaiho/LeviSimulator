@@ -26,7 +26,7 @@ exec node node_modules/vite/bin/vite.js "$@"
 EOF
 chmod +x "$tmp/bin/npx"
 export PATH="$tmp/bin:$PATH" TMPDIR="$tmp/scratch" E2E_GATE_DIR="$tmp/gate"
-unset E2E_GATE_NEED E2E_GATE_SLOTS E2E_GATE_HELD
+unset E2E_GATE_NEED E2E_GATE_SLOTS E2E_GATE_HELD E2E_GATE_LIMIT
 cd "$tmp/game"
 
 : >tests/e2e/look.mjs
@@ -57,6 +57,49 @@ fi
 wait "$outer" || true
 [[ $(cat "$tmp/nested") == done ]] || fail 'a gate inside a gate never ran'
 echo 'PASS look runs go one at a time on software WebGL only'
+
+limited() { env E2E_GATE_SLOTS=1 E2E_GATE_LIMIT="$1" sh tests/e2e/gate.sh "${@:2}"; }
+gone() {
+  local state
+  state=$(ps -o stat= -p "$1" || true)
+  [[ -z $state || $state == Z* ]]
+}
+# ends only after the grace time, so it runs beside the others behind a gate of its own
+E2E_GATE_DIR="$tmp/gate-stubborn" limited 1 node -e 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)' 2>/dev/null &
+stubborn=$!
+status=0
+limited 2 sh -c 'sleep 60 & echo $! >"$0"; wait' "$tmp/child" 2>"$tmp/err" || status=$?
+[[ $status == 124 ]] || fail "a run past its limit ended with $status, not 124"
+[[ $(grep -c 'after its limit of 2 s' "$tmp/err") == 1 ]] || fail 'a run was ended without saying so'
+gone "$(cat "$tmp/child")" || fail 'what the command started outlived its limit'
+E2E_GATE_SLOTS=1 sh tests/e2e/gate.sh sh -c 'touch "$0"; sleep 4' "$tmp/holding" 2>/dev/null &
+holder=$!
+for _ in $(seq 1 100); do
+  [[ -e $tmp/holding ]] && break
+  sleep 0.1
+done
+[[ $(limited 3 echo drawn 2>"$tmp/err") == drawn ]] || fail 'the wait for a slot counted as run time'
+waited=$(sed -n 's/^gate: waited \([0-9]*\) s.*/\1/p' "$tmp/err")
+[[ $waited -ge 3 ]] || fail "the queued command waited only $waited s, less than its limit"
+wait "$holder"
+status=0
+limited 60 sh -c 'cat; exit 7' <<<'typed in' >"$tmp/out" 2>"$tmp/err" || status=$?
+[[ $status == 7 && $(cat "$tmp/out") == 'typed in' ]] || fail 'a limit changed the input, output or exit code of a quick command'
+if grep -q 'its limit' "$tmp/err"; then fail 'a quick command was called too slow'; fi
+status=0
+E2E_GATE_SLOTS=1 sh tests/e2e/gate.sh env E2E_GATE_LIMIT=1 sh tests/e2e/gate.sh sleep 60 2>/dev/null || status=$?
+[[ $status == 124 ]] || fail 'the limit of a gate inside a gate was ignored'
+[[ $(limited 60 printenv E2E_GATE_LIMIT 2>/dev/null || true) == '' ]] || fail 'the command got the limit too'
+for bad in 5m 0 -3; do
+  status=0
+  limited "$bad" true 2>/dev/null || status=$?
+  [[ $status == 2 ]] || fail "the limit $bad was not refused"
+done
+status=0
+wait "$stubborn" || status=$?
+[[ $status == 124 ]] || fail 'a command that ignores the first signal was not ended'
+[[ -z $(find "$E2E_GATE_DIR" -name 'run-*') ]] || fail 'the gate left files of a limited run behind'
+echo 'PASS a time limit covers the run, not the wait for a slot'
 
 listening() { node -e 'require("net").connect(process.argv[1], "127.0.0.1").on("connect", () => process.exit(0)).on("error", () => process.exit(1))' "$1"; }
 sh tests/e2e/look-serve.sh >"$tmp/serve.log" 2>&1 &

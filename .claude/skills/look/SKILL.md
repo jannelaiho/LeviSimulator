@@ -11,6 +11,8 @@ measuring frames at each. Use it instead of writing another ad-hoc look script.
 ## Rules
 
 - **Run it through the gate**, always: `sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. On software WebGL (cloud containers) it takes every browser slot, so look runs there wait for each other instead of timing out; with a GPU it takes one.
+- **A time limit goes to the gate, never `timeout` around it:** `E2E_GATE_LIMIT=300 sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. It counts
+  seconds from when the run gets its slot, so a queued run is not ended before it starts; past it the gate says so and exits 124.
 - **One browser per script.** Several places are several `--at` stops of one run, not several runs.
 - **A frozen build**, never a hot-reloading dev server and never another checkout's `dist`:
   `npx vite build --bypass-lock --outDir <dir>`, and your own `npx wrangler dev --port <free port> --ip 127.0.0.1 --persist-to <fresh dir> --var FEED_DEBUG:1`

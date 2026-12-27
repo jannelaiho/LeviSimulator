@@ -5,8 +5,10 @@ import * as anim from "../npc/anim";
 import { loadBeasts } from "../npc/beast/data";
 import { loadBody } from "../npc/body/mesh";
 import { TOOL } from "../npc/loads";
+import * as equipment from "../npc/equipment";
+import * as mix from "../npc/mixPose";
 import { playerLook } from "../npc/look";
-import { CharacterBatch, FEAT, type Look, newPose } from "../npc/rig";
+import { type AnimatedPose, CharacterBatch, FEAT, type Look, newPose } from "../npc/rig";
 import * as xc from "../npc/xcAnim";
 import * as hut from "../hut/pose";
 import * as minigames from "../minigames/poses";
@@ -44,6 +46,8 @@ interface Row {
   faces?: number;
   /** takes `:<number>` after its name */
   timed?: boolean;
+  /** the emote id that friends see it by, which is what a film of it shows */
+  emote?: number;
 }
 type Shown = ((p: ReturnType<typeof newPose>, m: Moment) => void) & Row;
 const row = (settings: Row, pose: Shown): Shown => Object.assign(pose, settings);
@@ -62,14 +66,17 @@ const POSES: Record<string, Shown> = {
   run: (p, { at }) => anim.walkPose(p, at * Math.PI * 2, 5),
   ski: (p, { at, i }) => anim.skiPose(p, 0, at, 0, -0.2, i, 1, 18),
   xc: (p, { at }) => xc.xcPose(p, xc.newXcAnim(), { tech: 2, phase: at, lean: 0, slopePitch: 0, across: 0, speed: 3, time: 1, seed: 1, sink: 0, tired: 0 }, 1),
-  drill: (p, { at, i, look }) => (minigames.drillPose(p, 1, at * minigames.DRILL_DEEP, i * 1.05, look.scale, look.bulk), load.holdTool(p, TOOL.auger)),
-  shovel: (p, { at, look }) => shovel.shovelPose(p, at, look.scale, look.bulk),
+  drill: row(
+    { emote: minigames.DRILL_EMOTE },
+    (p, { at, i, look }) => (minigames.drillPose(p, 1, at * minigames.DRILL_DEEP, i * 1.05, look.scale, look.bulk), load.holdTool(p, TOOL.auger)),
+  ),
+  shovel: row({ emote: shovel.SHOVEL_EMOTE }, (p, { at, look }) => shovel.shovelPose(p, at, look.scale, look.bulk)),
   pizzas: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "pizzas", look.bulk))),
   groceries: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "groceries", look.bulk))),
   skibag: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "skiBag", look.bulk))),
   shotski: row({ gap: 0.55, faces: Math.PI, timed: true }, (p, m) => shotSkiMoment(p, m)),
-  angel: row({ gap: 2.4 }, (p, { at }) => angel.angelPose(p, at * angel.ANGEL_S)),
-  chop: (p, { at, look }) => (hut.chopPose(p, at * hut.CHOP_S, look.scale, look.bulk), load.holdTool(p, TOOL.axe)),
+  angel: row({ gap: 2.4, emote: angel.ANGEL_EMOTE }, (p, { at }) => angel.angelPose(p, at * angel.ANGEL_S)),
+  chop: row({ emote: hut.CHOP_EMOTE }, (p, { at, look }) => (hut.chopPose(p, at * hut.CHOP_S, look.scale, look.bulk), load.holdTool(p, TOOL.axe))),
   mush: row({}, (p, m) => mushMoment(p, m)),
   sleigh: row({ gap: 1.7 }, (p, m) => guestMoment(p, m, tourModels.sleighGeo(), dims.SLEIGH_GUEST, dims.SLEIGH.guestZ)),
   aurora: row({ gap: 1.7 }, (p, m) => guestMoment(p, m, tourModels.cargoSledGeo(), dims.REKI_GUEST, dims.REKI.seatZ)),
@@ -137,15 +144,54 @@ function shown(name: string): Shown {
     const n = Number(id);
     const tool = emotes.POSES[n]?.tool;
     if (emotes.POSES[n] || emotes.emoteDef(n))
-      return (p, { at, build }) => {
+      return row({ emote: n }, (p, { at, build }) => {
         emotes.applyEmote(p, n, at * 3, false, 0, 14, build);
         if (tool) load.holdTool(p, tool);
-      };
+      });
   }
   const found = POSES[kind ?? ""];
   if (!found || (id !== undefined && !(found.timed && Number.isFinite(Number(id)))))
     throw new Error(`no pose "${name}": ${Object.keys(POSES).join(", ")} or emote:<id>`);
   return found;
+}
+
+const FRAME_S = 1 / 60;
+/** How fast a friend who stands still is eased, for the emotes that keep the rate they are given. */
+const STANDING_RATE = 22;
+
+/** Somebody who starts on emote `id` at frame 0, eased frame after frame as net/remotes.ts draws a friend. */
+function filmed(name: string, id: number | undefined, look: Look): (frame: number) => AnimatedPose {
+  if (id === undefined) {
+    const named = Object.keys(POSES).filter((k) => POSES[k]?.emote);
+    throw new Error(`no film of "${name}": only of ${named.join(", ")} or emote:<id>`);
+  }
+  const tool = emotes.POSES[id]?.tool;
+  const body: AnimatedPose = newPose();
+  // the commit before may ease without them
+  const tracks = mix.ArmTracks && new mix.ArmTracks();
+  return (frame) => {
+    const time = frame * FRAME_S;
+    performance.now = emotes.congaClock.now = () => time * 1000;
+    const target: AnimatedPose = newPose();
+    anim.idlePose(target, time, 5, 0);
+    let rate = STANDING_RATE;
+    if (frame >= 0) {
+      rate = emotes.applyEmote(target, id, time, false, 0.1, rate, look);
+      if (tool) load.holdTool(target, tool);
+    }
+    mix.easeBody(body, target, 1 - Math.exp(-rate * FRAME_S), tracks);
+    equipment.swapFooting(body, target);
+    const { skis, poles, shovel, board, boardCarry, boardLeft, aloft, cup, expr, xc, held, heldL, heldTilt } = target;
+    return Object.assign(body, { skis, poles, shovel, board, boardCarry, boardLeft, aloft, cup, expr, xc, held, heldL, heldTilt });
+  };
+}
+
+function countOf(q: URLSearchParams, key: string, least: number): number | undefined {
+  const given = q.get(key);
+  if (given === null) return undefined;
+  const n = Number(given);
+  if (!given.trim() || !Number.isFinite(n) || n < least) throw new Error(`"${given}" is no ${key}: a number from ${least}`);
+  return n;
 }
 
 await Promise.all([loadBody(), loadBeasts(["reindeer"])]);
@@ -155,10 +201,15 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDraw
 renderer.setSize(innerWidth, innerHeight);
 renderer.setClearColor(0x9fb4cc);
 const clock = performance.now;
+const congaClock = emotes.congaClock.now;
 
-/** `pose=drill&yaw=2.4,0.5&build=small` draws the row and returns it as a PNG. */
+/**
+ * `pose=drill&yaw=2.4,0.5&build=small` draws the row and returns it as a PNG. With `film=0.4&step=2` the row is one
+ * person instead, at every second frame from 0.4 s into the pose.
+ */
 function draw(query: string): string {
   performance.now = clock;
+  emotes.congaClock.now = congaClock;
   const q = new URLSearchParams(query);
   const name = q.get("pose") ?? "idle";
   const pose = shown(name);
@@ -174,19 +225,29 @@ function draw(query: string): string {
   const batch = new CharacterBatch(PEOPLE, "poses");
   const base = playerLook();
   const look: Look = { ...base, hatType: 0, feat: (base.feat ?? 0) | FEAT.HAIR | FEAT.PONYTAIL, ...build };
-  const figures: (() => void)[] = [];
+  const film = countOf(q, "film", 0);
+  const step = Math.round(countOf(q, "step", 1) ?? 1);
+  const figures: ((k: number) => void)[] = [];
   for (let i = 0; i < PEOPLE; i++) {
-    const p = newPose();
     const x = (i - (PEOPLE - 1) / 2) * gap;
     const yaw = yaws[i % yaws.length] ?? 0;
-    pose(p, { at: i / PEOPLE, i, look, build, scene, x, yaw, arg });
-    figures.push(() => batch.add(x, 0, 0, yaw, p, look));
+    if (film === undefined) {
+      const p = newPose();
+      pose(p, { at: i / PEOPLE, i, look, build, scene, x, yaw, arg });
+      figures.push(() => batch.add(x, 0, 0, yaw, p, look));
+    } else {
+      // all the same person, each starting `step` frames before the one to the left; a look of their own keeps their sway apart
+      const own = { ...look };
+      const at = filmed(name, pose.emote, own);
+      figures.push((k) => batch.add(x, 0, 0, yaw, at(k - (PEOPLE - 1 - i) * step), own));
+    }
   }
   // bodies ease towards their pose as time passes
-  for (let k = 0; k < 20; k++) {
-    performance.now = () => k * 60;
+  const [ticks, tickMs] = film === undefined ? [20, 60] : [Math.round(film / FRAME_S) + (PEOPLE - 1) * step + 1, FRAME_S * 1000];
+  for (let k = 0; k < ticks; k++) {
+    performance.now = () => k * tickMs;
     batch.begin();
-    for (const figure of figures) figure();
+    for (const figure of figures) figure(k);
     batch.end();
   }
   scene.add(batch.group);

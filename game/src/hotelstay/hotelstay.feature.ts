@@ -65,14 +65,14 @@ export default defineFeature("hotelstay", {
       promptText = text;
       promptUntil = performance.now() + PROMPT_S * 1000;
     };
-    const mark = () => guide.setWaypoint({ id: WP, name: hotelName, icon: "★" }, door);
+    const mark = () => guide.setWaypoint({ id: WP, name: hotelName, icon: "★" }, door, true);
     let hutFirst = false;
     /** a new player lands on the fell top without skis, so the hut up there comes before the hotel */
     const markWayDown = (s: SimState): string => {
       const p = s.player;
       const hut = s.stats.hasSkis ? null : hutNear(ctx.get("skiHire").huts, p.x, p.z);
       hutFirst = !!hut;
-      if (hut) guide.setWaypoint({ id: WP, name: "SkiBuddy hut", icon: "★" }, { x: hut.x, z: hut.z });
+      if (hut) guide.setWaypoint({ id: WP, name: "SkiBuddy hut", icon: "★" }, { x: hut.x, z: hut.z }, true);
       else mark();
       return hut ? LINES.hut : LINES.ski(s.stats.hasSkis);
     };

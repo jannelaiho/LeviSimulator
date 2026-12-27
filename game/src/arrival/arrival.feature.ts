@@ -99,7 +99,7 @@ export default defineFeature("arrival", {
       const p = spotOf(c.spot);
       if (!p) return;
       autoMarked = c.id;
-      guide.setWaypoint({ id: markId(c), name: c.name, icon: "★" }, p);
+      guide.setWaypoint({ id: markId(c), name: c.name, icon: "★" }, p, true);
     }
 
     const firstDay = (): boolean => {

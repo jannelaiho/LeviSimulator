@@ -10,6 +10,7 @@ import {
   noSheetsExplained,
   noteShadersPassed,
   shadersMark,
+  shadersCheckHolds,
   shadersMarkOfAllCode,
   shadersPassed,
   sheetName,
@@ -69,7 +70,20 @@ try {
   write("game/src/world/rules.ts", "export const open = (hour) => hour > 10;\nexport const door = 0x804020;\n");
   assert.notEqual(looksMark(repo, base), looks, "the rules now name a colour");
   assert.notEqual(shadersMark(repo, base), shaders);
+  write("game/src/world/rules.ts", 'import { Group } from "three";\nexport const open = (hour) => hour > 10;\n');
+  assert.notEqual(looksMark(repo, base), looks, "the rules now build with three.js");
   git("checkout", "-q", "--", "game/src/world/rules.ts");
+  write("game/src/world/hook.ts", "export const patch = (m) => m.onBeforeCompile;\n");
+  commit();
+  const hooked = shadersMark(repo, base, "HEAD");
+  assert.notEqual(hooked, shaders, "a file with a shader hook");
+  write("game/src/world/hook.ts", "export const patch = (m) => m;\n");
+  assert.notEqual(shadersMark(repo, base), hooked, "the hook was taken out");
+  git("reset", "-q", "--hard", "HEAD~1");
+  assert(looksMarksStillGood(repo, base).includes(looksMarkOfAllCode(repo, base, "HEAD")), "sheets named by the mark of all code still hold");
+  assert(!shadersCheckHolds(repo, base));
+  noteShadersPassed(repo, shadersMarkOfAllCode(repo, base, "HEAD"));
+  assert(shadersCheckHolds(repo, base), "a check noted under the mark of all code still holds");
   git("rm", "-q", "game/src/world/sky.ts");
   assert.notEqual(looksMark(repo, base), looks, "a drawn file was deleted");
   git("reset", "-q", "--hard");

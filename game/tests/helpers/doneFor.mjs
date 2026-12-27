@@ -59,9 +59,10 @@ function mark(repo, from, to, counts) {
   return createHash("sha256").update(said.join("\n")).digest("hex").slice(0, 12);
 }
 
-/** Code beside drawn code that itself names no material, shape, light or colour, such as a feature's rules, draws nothing: changing it leaves pictures and a passed shader check valid. */
-const draws = (from) => (file, read) => drawn(file) && drawsItself(file, [read(from), read()]);
-const breaksShaders = (from) => (file, read) => draws(from)(file, read) || OWN.includes(file) || touchesArtShaders(file, read);
+/** Code beside drawn code that itself uses no three.js and names no material, shape, light or colour, such as a feature's rules, draws nothing: changing it leaves pictures and a passed shader check valid. */
+const draws = (from) => (file, read) => drawn(file) && drawsItself(file, [() => read(from), read]);
+const breaksShaders = (from) => (file, read) =>
+  draws(from)(file, read) || OWN.includes(file) || touchesArtShaders(file, read) || touchesArtShaders(file, () => read(from));
 
 export const looksMark = (repo, from, to) => mark(repo, from, to, draws(from));
 export const shadersMark = (repo, from, to) => mark(repo, from, to, breaksShaders(from));
@@ -113,11 +114,14 @@ export function shadersPassed(repo, shaders) {
   return shaders !== "" && existsSync(file) && readFileSync(file, "utf8").split("\n").includes(shaders);
 }
 
+export const shadersCheckHolds = (repo, base) =>
+  shadersPassed(repo, shadersMark(repo, base, "HEAD")) || shadersPassed(repo, shadersMarkOfAllCode(repo, base, "HEAD"));
+
 /** What is still to be done before the review for the change between main and HEAD, or "" when nothing is. */
 const TO_DO = {
   shaders(repo, base) {
     const file = changedArtShader(repo, base);
-    if (!file || shadersPassed(repo, shadersMark(repo, base, "HEAD")) || shadersPassed(repo, shadersMarkOfAllCode(repo, base, "HEAD"))) return "";
+    if (!file || shadersCheckHolds(repo, base)) return "";
     return `${file} can change an art style's shaders, which no unit test compiles, and this checkout has no passed check of the change as it is now: run node tests/e2e/art-shaders.mjs from game/ (about 45 seconds) before the review`;
   },
   looks(repo, base, descriptionFile) {

@@ -14,10 +14,16 @@ export function changesLook(file, line) {
   return DRAWN.test(file) || PAINTS.test(line);
 }
 
-/** Whether `file`, whose text before and after is in `texts`, draws something itself: an asset, a file of the art or render code, or code that names a material, a shape, a light or a colour. */
+const BUILDS = /\bTHREE\.|from ["']three["'/]/;
+
+/**
+ * Whether `file` draws something itself: an asset, a file of the art or render code, or code that uses three.js or names a material, a
+ * shape, a light or a colour. `texts` are functions that give its text before and after a change.
+ */
 export function drawsItself(file, texts) {
   if (!/\.(ts|glsl)$/.test(file) || DRAWN.test(file)) return true;
-  return texts.some((text) => text.split("\n").some((line) => !NO_CODE.test(line) && PAINTS.test(line)));
+  const draws = (line) => !NO_CODE.test(line) && (PAINTS.test(line) || BUILDS.test(line));
+  return texts.some((text) => text().split("\n").some(draws));
 }
 
 /** Whether `file` shapes the inside of rooms or the people at work there. */

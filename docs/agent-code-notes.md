@@ -54,7 +54,7 @@ Loaded only for code work. Read it before touching the game or the worker;
   room on arrival, answering those who ask) and try again when it returns false: it leaves room for the player's own actions. `sendQuest` and
   `sendCatchUp` take a `QuestOp`, so type checking refuses another word, and a development build warns in the console of a message the
   server would drop (the word, the id's letters, more than eight values).
-- **A server check that needs the sender's state** (a `checkQuest` reading `s`) drops, without a trace, a message sent before the server has seen
+- **A server check that needs the sender's state** (a `checkQuest` reading `q.state`) drops, without a trace, a message sent before the server has seen
   the player. That is the whole "Near players" start, while `net.holdSend` is true: wait for it to end before sending, and let an arrival's
   "tell me yours" word pass without a state. The server gives a leaver's number to the next arrival at once, so "is this number in the room"
   does not mean "is this player still here".

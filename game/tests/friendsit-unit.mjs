@@ -86,7 +86,7 @@ function watch(tell, { inside = false, gapMs = 100, flags = () => 0, vcol = 0, s
     const c = r.cur;
     if (!c) continue;
     const at = room ? room(t / 1000) : { x: r.held.x, y: r.held.y, z: r.held.z, yaw: r.held.yaw, crouch: r.drawnPose.crouch };
-    frames.push({ t, ...at, cur: { x: c.x, z: c.z }, seated: (c.flags & F.seated) !== 0 });
+    frames.push({ t, ...at, cur: { x: c.x, z: c.z }, seated: (c.flags & F.seated) !== 0, benchSat: r.benchSat });
   }
   return frames;
 }
@@ -199,6 +199,33 @@ for (const [name, flag] of Object.entries({ "is thrown out": 32, "is knocked dow
   sitter.pose(p, 1, 2, 5, false, M.toLook(LOOK));
   sitter.ease(p, FRAME_S);
   ok(p.hipL > 0.3 && p.hipL < 0.6, `the legs carry over from the walk (${p.hipL.toFixed(2)})`);
+}
+
+{
+  const sitter = new RoomSitter();
+  const col = { floorAt: () => 0 };
+  const standing = { x: 0, y: 0, z: -0.6, yaw: 0 };
+  const sat = { x: 0, y: 0.47, z: 0, yaw: 0 };
+  sitter.step(FRAME_S, false, standing, [chair], col);
+  ok(sitter.settled === null, "a friend on their feet has settled on no seat");
+  sitter.step(FRAME_S, true, sat, [chair], col);
+  ok(sitter.settled === null, "nor one still on the way down to it");
+  for (let i = 0; i < 180; i++) sitter.step(FRAME_S, true, sat, [chair], col);
+  ok(sitter.settled === chair, "once they are down, the seat is theirs");
+  sitter.step(FRAME_S, false, standing, [chair], col);
+  ok(sitter.settled === null, "and no longer when they get up");
+
+  const seen = watch(story(bench));
+  const down = seen.findIndex((f) => f.seated);
+  const rest = seen.findIndex((f, i) => i > down && f.benchSat > 0);
+  ok(seen[down].benchSat === 0 && rest > down, "a friend on the way down to a bench has not settled on it");
+  ok(near(seen[rest], bench.seat) && Math.abs(seen[rest].benchSat - 0.48) < 0.2, `once down, the bench's height is known (${seen[rest].benchSat})`);
+  ok(seen.at(-1).benchSat === 0, "and nothing once they have left");
+  const tub = watch(story(bench), { flags: (t) => (t >= 1300 && t < 3900 ? F.bathing : 0) });
+  ok(
+    tub.every((f) => f.benchSat === 0),
+    "a hot tub is no bench",
+  );
 }
 
 {

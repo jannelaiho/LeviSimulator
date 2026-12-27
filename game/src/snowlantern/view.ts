@@ -148,7 +148,7 @@ export class LanternView {
     if (version !== this.seen || this.growing || this.wait <= 0) {
       this.seen = version;
       this.wait = REFRESH_S;
-      this.lay(list, eye);
+      this.lay(list, eye, night);
     }
     const n = this.candles.count;
     if (!n) return;
@@ -163,7 +163,7 @@ export class LanternView {
     (this.pools.instanceColor as THREE.InstancedBufferAttribute).needsUpdate = true;
   }
 
-  private lay(list: readonly Lantern[], eye: THREE.Vector3): void {
+  private lay(list: readonly Lantern[], eye: THREE.Vector3, night: number): void {
     const low = quality.tier === "low";
     const reach2 = (low ? LOW : FULL).reachM ** 2;
     this.balls.geometry = this.ballShapes[low ? 0 : 1];
@@ -203,7 +203,7 @@ export class LanternView {
         this.light.x = l.x;
         this.light.y = l.y + CANDLE_Y + 0.1;
         this.light.z = l.z;
-        this.light.intensity = CANDLE.power;
+        this.light.intensity = CANDLE.power * night;
       }
     }
     LanternView.publish(this.balls, balls);

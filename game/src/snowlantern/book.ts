@@ -33,6 +33,7 @@ export class LanternBook {
   private nextSid: number;
   private readonly gone: number[] = [];
   private asking = false;
+  private missed = false;
   private sendS = 0;
   private answerS = Number.POSITIVE_INFINITY;
 
@@ -71,6 +72,10 @@ export class LanternBook {
     this.list.splice(i, 1);
     this.version++;
     if (l.owner === 0 && l.told !== NEVER_TOLD) this.gone.push(l.sid);
+    if (this.missed) {
+      this.missed = false;
+      this.asking = true;
+    }
   }
 
   /** In a room, again or for the first time: friends' lanterns are learnt anew, and the room hears of the own ones. */
@@ -84,6 +89,7 @@ export class LanternBook {
       }
     }
     this.gone.length = 0;
+    this.missed = false;
     this.asking = true;
     this.answerS = Number.POSITIVE_INFINITY;
     this.version++;
@@ -124,7 +130,8 @@ export class LanternBook {
 
   private heardNew(id: number, p: Put): Lantern | null {
     for (let inWay = this.inWay(p); inWay; inWay = this.inWay(p)) {
-      if (inWay.owner === 0 || inWay.ownerAwayS === 0) return null;
+      const yields = inWay.owner === 0 ? inWay.stage === 1 && id < this.net.selfId() : inWay.ownerAwayS > 0;
+      if (!yields) return this.miss();
       this.remove(inWay);
     }
     let theirs = 0;
@@ -140,8 +147,14 @@ export class LanternBook {
       this.remove(oldest);
       friends--;
     }
-    if (friends >= MAX_SHOWN - MAX_MINE) return null;
+    if (friends >= MAX_SHOWN - MAX_MINE) return this.miss();
     return this.add(id, p.sid, p.x, p.z, p.stage, p.lit);
+  }
+
+  /** A lantern that stands in the room but not here: asked for again once one here goes. */
+  private miss(): null {
+    this.missed = true;
+    return null;
   }
 
   private inWay(p: Put): Lantern | null {

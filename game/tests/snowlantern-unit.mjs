@@ -297,4 +297,46 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   ok(a.sent.at(-1)[0] === M.GONE, "a lantern taken back while a retelling waits is still taken back from the room");
 }
 
+{
+  const r = room();
+  const a = r.join(1);
+  const b = r.join(2);
+  const c = r.join(3);
+  r.run(1);
+  a.online = false;
+  const theirs = b.book.begin(10, 20);
+  r.run(1);
+  a.online = true;
+  a.book.begin(10.3, 20);
+  a.book.hear(2, M.PUT, [theirs.sid, 1000, 2000, 1]);
+  r.run(6);
+  ok(
+    seen(a) === "0:10.3,20:1" && seen(b) === "1:10.3,20:1" && seen(c) === "1:10.3,20:1",
+    `two who begin at one spot at once end with one lantern that all see (${seen(a)} | ${seen(b)} | ${seen(c)})`,
+  );
+  const built = b.book.begin(30, 20);
+  b.book.addRing(built);
+  r.run(2);
+  a.book.hear(2, M.PUT, [9, 1030, 2000, 1]);
+  c.book.hear(1, M.PUT, [8, 3020, 2000, 1]);
+  ok(seen(a).startsWith("0:10.3,20:1") && seen(c).includes("2:30,20:2"), "a lantern already standing does not give way");
+}
+
+{
+  const r = room();
+  const b = r.join(2);
+  const friends = [];
+  for (let who = 3; who < 12; who++) friends.push(r.join(who));
+  r.run(2);
+  friends.forEach((f, i) => {
+    for (let k = 0; k < M.MAX_MINE; k++) f.book.begin(i * 10, k * 10);
+  });
+  r.run(20);
+  const full = M.MAX_SHOWN - M.MAX_MINE;
+  ok(b.book.list.length === full, `a full page leaves the rest out (${b.book.list.length})`);
+  friends[0].online = false;
+  r.run(12);
+  ok(b.book.list.length === full, `and asks for them when one goes (${b.book.list.length})`);
+}
+
 if (bad) process.exit(1);

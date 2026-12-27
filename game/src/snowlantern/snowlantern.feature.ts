@@ -19,6 +19,7 @@ declare module "../features/context" {
 }
 
 const FORT_ACTION = "snowfort:pack";
+const GIVE_ACTION = "social:give";
 const FLAT_ENOUGH = 0.94;
 const SLOW_ENOUGH = 2.5;
 const BEND_MAX_S = 1.6;
@@ -81,6 +82,7 @@ export class SnowLanterns {
 
   canStart(s: SimState): boolean {
     if (s.crime?.weapon?.id !== "snowball" || !this.onOpenSnow(s)) return false;
+    if (actionById(GIVE_ACTION)?.label(s) != null) return false;
     const p = s.player;
     const w = this.ctx.world;
     return !p.onRoad && !w.isOnRoad(p.x, p.z) && !w.pisteAt(p.x, p.z) && w.normalAt(p.x, p.z, _n).y >= FLAT_ENOUGH;
@@ -120,7 +122,6 @@ export class SnowLanterns {
     return true;
   }
 
-  /** The own lantern in reach that still wants a ring or a light. */
   tendable(s: SimState): Lantern | null {
     if (!this.onOpenSnow(s)) return null;
     return nearest(this.book.list, s.player.x, s.player.z, REACH_M, ownUnlit);

@@ -296,6 +296,12 @@ test("--cam off ends a held camera, so a still can follow a film with a fixed on
       ]),
     /--cam after the last --shot/,
   );
+  const trailing = [
+    ["cam", "1,2,3,4,5,6"],
+    ["shot", "a"],
+    ["cam", "off"],
+  ];
+  assert.throws(() => readPictures(trailing), /--cam off after the only --shot/);
 });
 
 test("a fixed camera is put back after every move of the game's own, until it is removed", () => {

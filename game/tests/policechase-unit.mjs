@@ -194,6 +194,7 @@ const DRAWN = /^(sync|update.|placeAvatar)/;
       nearCars: [],
       nearTakeables: new M.NearList(6),
       netTaken: new Set(),
+      heardAway: new Set(),
       time: 1,
       lastTargetT: 0,
     });

@@ -54,9 +54,11 @@ export interface StrayEyes {
   heardAt(x: number, z: number, m: number, but: (propId: number, x: number, z: number) => boolean): boolean;
   /** the room has yet to hear from me where I left it */
   unreported(propId: number): boolean;
+  /** a car that my game has not put up yet stands still farther than this from its own place */
+  restsAway(propId: number, x: number, z: number, m: number): boolean;
 }
 
-/** The next car to clear away, when nobody can see it go or come back to its own place. */
+/** The next car to clear away, when nobody can see it go or come back to its own place, or to the nearest one left free by a car that stands elsewhere. */
 export function strayToClear(
   d: DriveState,
   me: Spot,
@@ -74,12 +76,32 @@ export function strayToClear(
     }
     const home = homes[v.propId];
     if (!home || apart(home, v) < HOME_M || !unseen(home, true) || eyes.unreported(v.propId)) continue;
-    // the room hears of a parked car only from somebody about where it goes or stood
-    if (Math.min(apart(home, me), apart(v, me)) * 100 > PARK_RANGE_CM - 1000) continue;
+    const told = (bay: Spot): boolean => Math.min(apart(bay, me), apart(v, me)) * 100 <= PARK_RANGE_CM - 1000;
     // the next bays are closer than a car is long
-    const fine = (propId: number, x: number, z: number): boolean => propId === v.propId || (propId >= 0 && apart(homes[propId] ?? me, { x, z }) < HOME_M);
-    if (d.vehicles.some((o) => apart(o, home) < BAY_FREE_M && !fine(o.propId, o.x, o.z)) || eyes.heardAt(home.x, home.z, BAY_FREE_M, fine)) continue;
-    if (outOfPlace(v, homes, place)) return { a: "clearStray", id: v.id, home: { x: home.x, z: home.z, yaw: home.yaw + Math.PI } };
+    const empty = (bay: Home): boolean => {
+      const fine = (propId: number, x: number, z: number): boolean =>
+        propId === v.propId || homes.some((h) => h !== bay && PARKED.has(h.kind) && Math.hypot(h.x - x, h.z - z) < HOME_M);
+      return !d.vehicles.some((o) => apart(o, bay) < BAY_FREE_M && !fine(o.propId, o.x, o.z)) && !eyes.heardAt(bay.x, bay.z, BAY_FREE_M, fine);
+    };
+    let to: Home | null = home;
+    if (!empty(home)) {
+      if (!outOfPlace(v, homes, place)) continue;
+      to = null;
+      let near = Infinity;
+      for (let id = 0; id < homes.length; id++) {
+        const bay = homes[id];
+        const dist = apart(bay, home);
+        if (id === v.propId || bay.kind !== home.kind || dist >= near) continue;
+        const own = d.vehicles.find((o) => o.propId === id);
+        const away = own
+          ? own.id !== d.current && !own.impounded && !isMoving(own) && apart(own, bay) > BAY_FREE_M && !eyes.unreported(id)
+          : eyes.restsAway(id, bay.x, bay.z, BAY_FREE_M);
+        if (!away || !unseen(bay, true) || !told(bay) || !empty(bay)) continue;
+        to = bay;
+        near = dist;
+      }
+    }
+    if (to && told(to) && outOfPlace(v, homes, place)) return { a: "clearStray", id: v.id, home: { x: to.x, z: to.z, yaw: to.yaw + Math.PI } };
   }
   return null;
 }

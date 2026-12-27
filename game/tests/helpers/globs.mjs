@@ -13,7 +13,10 @@ export const globs = {
       const dir = path.dirname(file);
       const imports = [];
       const contents = source.replace(CALL, (_all, patterns, options = "") => {
-        const found = [patterns.match(/"[^"]*"/g).map((p) => JSON.parse(p))].flat(2).flatMap((p) => fs.globSync(p, { cwd: dir }));
+        const all = patterns.match(/"[^"]*"/g).map((p) => JSON.parse(p));
+        const files = (some) => some.flatMap((p) => fs.globSync(p, { cwd: dir }));
+        const left = new Set(files(all.filter((p) => p.startsWith("!")).map((p) => p.slice(1))));
+        const found = files(all.filter((p) => !p.startsWith("!"))).filter((f) => !left.has(f));
         const name = /import:\s*"(\w+)"/.exec(options)?.[1];
         const entries = found.sort().map((f) => {
           const key = JSON.stringify(f.startsWith(".") ? f : `./${f}`);

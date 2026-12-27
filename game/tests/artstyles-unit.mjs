@@ -233,6 +233,7 @@ const first = `?style=${ART_STYLES[0].id}`;
     }
     const g = {
       run,
+      late: { here: true },
       ...Object.fromEntries("hud title controls net cover avatar npcs".split(" ").map((k) => [k, any()])),
       world: { heightAt: () => 0 },
       f: { venues: [] },

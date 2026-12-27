@@ -5,8 +5,8 @@ call it every frame.
 
 ## Adding a feature
 
-Create `src/<folder>/<name>.feature.ts` (for example `src/player/bear.feature.ts`). A feature only one place has goes in `places/<id>/content/<name>.feature.ts` instead; the registry globs only the chosen pack's folder. Every file matching
-`src/**/*.feature.ts` is found by `registry.ts` through Vite's `import.meta.glob`; there is no list to edit.
+Create `src/<folder>/<name>.late.feature.ts`, or plain `<name>.feature.ts` (for example `src/player/bear.feature.ts`) when it cannot load after the title (see below). A feature only one place has goes in `places/<id>/content/<name>.feature.ts` instead; the registry globs only the chosen pack's folder. Every file matching
+`src/**/*.feature.ts` is found by `registry.ts` (or `late.ts`, see below) through Vite's `import.meta.glob`; there is no list to edit.
 A simplified sketch (the real bear has no flag and no frame hook):
 
 ```ts
@@ -52,8 +52,30 @@ The real files are the best examples: `src/player/bear.feature.ts` (publishes a 
   It does not check that the feature does the right thing.
 - **Flags.** Import the flag from `src/flags.ts` and pass `FLAG && { … }`. With the flag a constant `false`
   the whole spec, and the modules only it imports, are left out of the production build. A `VITE_FLAGS`
-  override build (see `src/flags.ts`) turns the feature on with no other change. Load a heavy feature lazily inside `mount()` with
-  `import()` and publish it later with `ctx.provide()`.
+  override build (see `src/flags.ts`) turns the feature on with no other change. Load a heavy feature after the title (see below).
+
+## Loading a feature after the title
+
+Name the file `<name>.late.feature.ts` and its code leaves the download that the title screen waits for. Nothing else changes: all
+late features come as one script (`late.ts`), asked for as soon as the title shows, and are mounted together when it arrives.
+**No trip starts before that** (`waitForRest` in `src/boot/trip.ts`), so a late feature is there before the first key, message or
+save of a trip. A failed download is asked for again; when that cannot help (a release took the file away) the page opens again
+and goes on with the same start.
+
+This is the way for every feature the title screen does not need. A feature may be late when:
+
+- no feature that loads at once names it in `after`, or reads it with `ctx.get()`, and nothing in `boot/` needs it before a trip
+  (`ctx.maybe()` that copes with `undefined` is fine). Move the features that wait for it with it;
+- it does nothing on the title screen: no `profiles.carry` (a save can arrive from another device there), no `onWorldLive`, nothing
+  seen behind the title or in the arrival film;
+- it can come last. Late features mount after all others, so on equal terms theirs is the last frame hook, E / Q action, wheel slot
+  and `avatar.emote` wrapper. Compare the order in `window.__leviFeatures` before and after. An E action that used to go before a
+  `blocks: true` action of the same priority needs one more point of priority.
+
+What code that loads at once imports from the folder stays at once: import types only (`import type`), or keep shared rules in small
+files of their own. The build stops when such code imports a late feature file, and `tests/features-unit.mjs` checks `after`,
+`carry` and `onWorldLive`. `npm run test:pr` counts "before the title: download", which should fall (`tests/weight-limits.json`:
+lower the limit with it).
 
 ## Hooks
 

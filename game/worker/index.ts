@@ -99,7 +99,7 @@ export default {
     if (url.pathname === "/api/weather" && req.method === "GET") return liveWeather(ctx);
     if (url.pathname === "/api/villager") {
       if (!welcome(req.headers.get("Origin"), url)) return new Response("Forbidden origin", { status: 403 });
-      return villagerRoute(req, env as ModelEnv);
+      return villagerRoute(req, env as ModelEnv, ctx);
     }
     if (url.pathname === "/api/health") return new Response("ok", { headers: { "cache-control": "no-store" } });
     if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });

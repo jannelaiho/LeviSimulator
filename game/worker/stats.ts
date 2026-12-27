@@ -329,12 +329,26 @@ export async function statsEvent(req: Request, env: StatsEnv, ctx: ExecutionCont
       // keyed with the owner secret so nobody can grind ids offline to fill high registers; the id and digest are dropped here
       evUniq.push(hllSlot(await uidDigest(uid, env.STATS_KEY)));
     }
-    if (!evTimer && (Object.keys(evPend).length || evErr.size || evUniq.length)) {
-      evTimer = true;
-      ctx.waitUntil(new Promise<void>((r) => setTimeout(r, EV_FLUSH_MS)).then(() => flushEv(env)));
-    }
+    if (Object.keys(evPend).length || evErr.size || evUniq.length) flushSoon(env, ctx);
   } catch {}
   return done;
+}
+
+function flushSoon(env: StatsEnv, ctx: ExecutionContext): void {
+  if (evTimer) return;
+  ctx.waitUntil(new Promise<void>((r) => setTimeout(r, EV_FLUSH_MS)).then(() => flushEv(env)));
+  evTimer = true;
+}
+
+/** One more of something the server itself saw, under a name that no player can send. */
+export function statsCount(key: string, env: StatsEnv, ctx: ExecutionContext): void {
+  if (!env.STATS_KEY) return;
+  try {
+    evPend[key] = (evPend[key] ?? 0) + 1;
+    flushSoon(env, ctx);
+  } catch (e) {
+    console.warn("[stats] count", e);
+  }
 }
 
 const U = "u:";

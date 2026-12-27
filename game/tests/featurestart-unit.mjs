@@ -1,4 +1,5 @@
 // Starts every feature file and runs a few frames. The stand-ins answer every question with yes, so this finds crashes, not wrong rules.
+import { globSync, readFileSync } from "node:fs";
 import { mountFeature } from "./helpers/featureCtx.mjs";
 import { buildStage, bundleFeatures, installPage } from "./helpers/featureStage.mjs";
 
@@ -96,6 +97,11 @@ async function start(feature, newStage, M) {
   return [...faults].map(([text, when]) => `${[...when].join(", ")}: ${text}`);
 }
 
+const lateFileIds = globSync("{src,../places/levi/content}/**/*.late.feature.ts", { cwd: new URL("..", import.meta.url).pathname })
+  .filter((f) => !f.includes("emptyContent"))
+  .flatMap((f) => [...readFileSync(new URL(`../${f}`, import.meta.url), "utf8").matchAll(/defineFeature\(\s*"(\w+)"/g)].map((m) => m[1]))
+  .sort();
+
 for (const style of ["painted", "kunta"]) {
   const game = await bundleFeatures(style);
   sourceOf = game.sourceOf;
@@ -103,6 +109,10 @@ for (const style of ["painted", "kunta"]) {
   const newStage = buildStage(M);
   const all = [...M.FEATURES, ...M.LATE_FEATURES];
   const on = all.filter((f) => f.mount);
+  const lateIds = M.LATE_FEATURES.map((f) => f.id).sort();
+  const atOnce = new Set(M.FEATURES.map((f) => f.id));
+  ok(lateFileIds.join() === lateIds.join(), `the features in *.late.feature.ts files are the ones that load after the title: ${lateIds.join(", ")} (${style})`);
+  ok(!lateIds.some((id) => atOnce.has(id)), `none of them also loads at once (${style})`);
   for (const f of on) {
     const found = await start(f, newStage, M);
     ok(!found.length, `${f.id} starts and runs (${style})${found.map((t) => `\n       ${t}`).join("")}`);

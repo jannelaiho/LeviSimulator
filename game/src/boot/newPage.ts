@@ -39,7 +39,7 @@ const ANSWER_MS = 10_000;
 export async function openPageAgain(how: StartHow, id: string): Promise<boolean> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), ANSWER_MS);
-  const page = await fetch(location.href, { cache: "no-store", signal: stop.signal }).catch(() => null);
+  const page = await fetch(location.href, { cache: "no-store", signal: stop.signal }).catch((e) => (console.warn("[trip] the page did not answer", e), null));
   clearTimeout(timer);
   return !!page?.ok && openNewPage(how, id);
 }

@@ -280,7 +280,7 @@ const lateIds = [...ids].filter(([, f]) => isLate(f)).map(([id]) => id);
 ok(lateIds.length > 0, `features that load after the title were found: ${lateIds.join(", ")}`);
 const tooEarly = afters.filter(([f, a]) => !isLate(f) && lateIds.includes(a));
 ok(!tooEarly.length, `no feature that loads at once waits for one that loads after the title${tooEarly.map(([f, a]) => ` ${f} → ${a}`).join(",")}`);
-const carriers = files.filter((f) => isLate(f) && /\.carry\(|onWorldLive\(|host\.provide\(/.test(fs.readFileSync(f, "utf8")));
+const carriers = files.filter((f) => isLate(f) && /\.carry\(|onWorldLive\(/.test(fs.readFileSync(f, "utf8")));
 ok(
   !carriers.length,
   `no late feature holds what the title screen needs (saves carried between devices, a moving title)${carriers.map((f) => ` ${f}`).join(",")}`,

@@ -65,11 +65,16 @@ const outcome = (p) =>
     },
   };
   const late = new LateFeatures(host, async () => (asked++, { LATE_FEATURES: [] }));
+  const logged = [];
+  const { error } = console;
+  console.error = (...a) => logged.push(a);
   await outcome(late.ready());
+  console.error = error;
   ok(
     (await outcome(late.ready())) === "broken" && mounts === 1 && asked === 1 && !late.here,
     "features that break at the start are never mounted a second time",
   );
+  ok(late.broken && logged.length === 1 && logged[0][1]?.message === "broken", "and that is logged once, with the error");
 }
 {
   const { setTimeout: real } = globalThis;
@@ -80,12 +85,17 @@ const outcome = (p) =>
     asked++;
     throw new Error("gone");
   });
+  const warned = [];
+  const { warn } = console;
+  console.warn = (...a) => warned.push(a);
   late.warm();
   for (let i = 0; i < 5; i++) {
     await new Promise((r) => real(r, 0));
     waits.shift()?.fn();
   }
+  console.warn = warn;
   ok(asked === 3, `a title screen left open asks a few times, not for ever: ${asked}`);
+  ok(warned.length === 1 && warned[0][1]?.message === "gone", "and says so once at the end");
   globalThis.setTimeout = real;
 }
 {
@@ -112,6 +122,7 @@ const outcome = (p) =>
   const start = takeStart();
   ok(start?.how === "fly" && start.id === "own", "and carries the same start for the same character");
   globalThis.fetch = async () => Promise.reject(new Error("offline"));
+  console.warn = () => {};
   ok(!(await openPageAgain("play", "own")) && reloads === 1, "without a connection it stays");
   globalThis.fetch = async () => ({ ok: false });
   ok(!(await openPageAgain("play", "own")) && reloads === 1, "and while the server is in trouble");

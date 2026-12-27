@@ -309,8 +309,12 @@ async function countOn(device, url, dist) {
           const files = paths.map((p) => path.join(dist, p === "/" ? "index.html" : decodeURIComponent(p))).filter(existsSync);
           return Math.round(files.reduce((sum, f) => sum + pack(f).length, 0) / 1000);
         };
-        counts[`${device}, before the title: download`] = weightOf([...asked].filter((p) => !later.has(p)));
-        counts[`${device}, first visit: download`] = weightOf([...asked]);
+        const before = weightOf([...asked].filter((p) => !later.has(p)));
+        const whole = weightOf([...asked]);
+        if (![...later].some((p) => /\/assets\/late-/.test(p))) throw new Error("the features that load after the title were asked for before it, or never");
+        if (!(before > whole / 2 && before < whole)) throw new Error(`before the title: ${before} KB of ${whole} KB cannot be right`);
+        counts[`${device}, before the title: download`] = before;
+        counts[`${device}, first visit: download`] = whole;
       }
       await page.evaluate(() => globalThis.gc());
       await cdp.send("HeapProfiler.startSampling", {

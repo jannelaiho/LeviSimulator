@@ -119,7 +119,7 @@ const said = () => globalThis.said.join();
   ok(!said().includes("begin") && !t.g.run.playing && t.g.title.shown, "a character imported meanwhile does not get this trip: back to the title screen");
 }
 
-const beginLate = (saved, page, change) => {
+const beginLate = (saved, page, change, atHotel = false) => {
   globalThis.said = [];
   globalThis.page = page;
   globalThis.beasts = { here: true, load: async () => {} };
@@ -130,9 +130,9 @@ const beginLate = (saved, page, change) => {
     ready: () => new Promise((yes, no) => asks.push({ arrive: () => ((g.late.here = true), yes()), lose: () => no(new Error("no file")) })),
   };
   change?.(g);
-  return { g, asks, over: startTrip(g, !saved) };
+  return { g, asks, over: startTrip(g, !saved, atHotel) };
 };
-const TOLD = "error The rest of the game did not arrive. Check your connection and try again.";
+const TOLD = "error The rest of the game did not arrive. Check your connection and try again, or reload the page.";
 {
   const t = beginLate(true, { fresh: true, answers: true });
   await settled();
@@ -181,6 +181,45 @@ const TOLD = "error The rest of the game did not arrive. Check your connection a
   t.asks[0].lose();
   await settled();
   ok(said().endsWith("page fly own"), "a flight to the village stays one in the new page");
+}
+{
+  const t = beginLate(true, { fresh: true, answers: true }, null, true);
+  await settled();
+  t.asks[0].lose();
+  await settled();
+  ok(said().endsWith("page hotel own"), "and so does a start at the hotel");
+}
+{
+  const t = beginLate(true, { fresh: true, answers: true }, (g) => (g.run.keepPlace = true));
+  await settled();
+  t.asks[0].lose();
+  await settled();
+  ok(said() === `Waking the village…,${TOLD}`, "a trip carried on in place is not moved to a new page by itself");
+  globalThis.ways.again();
+  await settled();
+  t.asks[1].lose();
+  await settled();
+  ok(said().endsWith("page play own"), "only when the player asks again");
+}
+{
+  const t = beginLate(true, { fresh: true, answers: false }, (g) => (g.late.broken = true));
+  await settled();
+  t.asks[0].lose();
+  await settled();
+  ok(
+    said().endsWith("error A part of the game did not start. Try again, or reload the page."),
+    "features that arrived and broke are not blamed on the connection",
+  );
+}
+{
+  globalThis.said = [];
+  globalThis.page = { fresh: true, answers: true };
+  globalThis.beasts = { here: false, load: () => Promise.reject(new Error("no line")) };
+  const g = game(true);
+  g.late = { here: false, ready: () => Promise.reject(new Error("no file")) };
+  void startTrip(g, false);
+  await settled();
+  ok(said() === "Waking the animals…,error no line", "while animals are missing too the page stays, and says what their download said");
 }
 {
   const { setTimeout: real } = globalThis;

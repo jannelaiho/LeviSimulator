@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { Plugin } from "vite";
 
 // start.ts imports it dynamically, only to run after the art style is in place: every player still loads it at once
@@ -24,6 +26,9 @@ export function eagerModules(): { plugin: Plugin; isEager: (id: string) => boole
       }
       const late = [...seen].filter((id) => LATE.test(id));
       if (late.length) this.error(`eager-modules: code loaded at once imports a late feature: ${late.join(", ")}`);
+      const built = new Set([...this.getModuleIds()].map((id) => path.resolve(id)));
+      const lost = fs.globSync("src/**/*.late.feature.ts", { cwd: import.meta.dirname }).filter((f) => !built.has(path.resolve(import.meta.dirname, f)));
+      if (main.length && lost.length) this.error(`eager-modules: late features that the build did not find: ${lost.join(", ")}`);
       eager = seen;
     },
   };

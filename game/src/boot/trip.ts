@@ -27,15 +27,18 @@ export const loadIntro = (): IntroModule =>
   (introLoad ??= import("../../../places/levi/content/intro").catch((e) => (console.warn("[intro] failed to load", e), null)));
 
 const LATE_WAIT_MS = 45_000;
-const LATE_TEXT = "The rest of the game did not arrive. Check your connection and try again.";
+const LATE_TEXT = "The rest of the game did not arrive. Check your connection and try again, or reload the page.";
+const BROKEN_TEXT = "A part of the game did not start. Try again, or reload the page.";
 
 const allHere = (g: Game): boolean => allBeastsHere() && g.late.here;
 
 const loadRest = async (g: Game): Promise<void> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // the animals first: on a slow line the features wait their turn behind them, and that is no silence
+  await loadOtherBeasts();
   const tooLong = new Promise<never>((_, no) => (timer = setTimeout(no, LATE_WAIT_MS, new Error("late features: no answer"))));
   try {
-    await Promise.all([loadOtherBeasts(), Promise.race([g.late.ready(), tooLong])]);
+    await Promise.race([g.late.ready(), tooLong]);
   } finally {
     clearTimeout(timer);
   }
@@ -56,8 +59,10 @@ const waitForRest = async (g: Game, how: StartHow): Promise<boolean> => {
         console.error("[trip] not all of the game loaded", e);
         const { active } = g.profiles.store;
         const onlyCode = allBeastsHere();
-        if (onlyCode && active && mayOpenAgain(g.profiles, asked) && (await openPageAgain(how, active.id))) return await new Promise<never>(() => {});
-        const text = onlyCode ? LATE_TEXT : e instanceof Error ? e.message : String(e);
+        // a trip carried on in place would not stay in place in a new page, so that one is the player's choice
+        const may = onlyCode && active && mayOpenAgain(g.profiles, asked) && (asked || !run.keepPlace);
+        if (may && (await openPageAgain(how, active.id))) return await new Promise<never>(() => {});
+        const text = !onlyCode ? (e instanceof Error ? e.message : String(e)) : g.late.broken ? BROKEN_TEXT : LATE_TEXT;
         const again = await new Promise<boolean>((choose) => screen.error(text, { again: () => choose(true), title: () => choose(false) }));
         if (!again) return false;
       } finally {

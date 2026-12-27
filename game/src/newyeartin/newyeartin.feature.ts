@@ -16,6 +16,7 @@ import type { SimState } from "../sim/types";
 import { type HeatSource, registerHeat } from "../world/heat";
 import { setThinSolids } from "../world/thinSolids";
 import { type Cast, DIP_S, fortuneOf, freshSeed, HANGS_S, HOOK_S, HOST, isBusy, isRead, isReady, READ_S, shapeOf, SPLASH_S } from "./cast";
+import { markTinCast } from "./castMark";
 import { castingPose, LADLE_EMOTE, TIN_OUT_EMOTE } from "./pose";
 import type { ShapeId } from "./shapes";
 import { BUCKET, FEET, FIRE, HOST_AT, SHEET_AT, TinStand, WORK_AT } from "./stand";
@@ -307,7 +308,10 @@ class NewYearTin {
     if (c.out > SPLASH_S && c.out < SPLASH_S + 1.4 && Math.floor(was / 0.2) !== Math.floor(c.out / 0.2))
       this.ctx.get("breath").steam(this.bucket.x, this.bucket.y, this.bucket.z);
     if (passes(was, c.out, HOOK_S)) this.say(HOST.hang);
-    if (passes(was, c.out, READ_S)) this.say(fortuneOf(c.seed), FORTUNE_S);
+    if (passes(was, c.out, READ_S)) {
+      this.say(fortuneOf(c.seed), FORTUNE_S);
+      if (c.by === 0) markTinCast();
+    }
     if (c.out > READ_S + HANGS_S) this.cast = null;
   }
 

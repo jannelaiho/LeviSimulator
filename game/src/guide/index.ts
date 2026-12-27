@@ -18,6 +18,7 @@ import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../../../places/levi/content/tours/defs";
 import { activeEntries, arrivedText, atMark, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
 import { pickTonight, type Tonight } from "./evening";
+import { type Passing, pickPassing } from "./passing";
 import { pickWork, type Work } from "./work";
 import { atNight, tipBeats, TipPace, type TipRank } from "./tipRules";
 import { onTouch } from "../ui/touchTexts";
@@ -359,6 +360,11 @@ export class Guide {
     return pickTonight(activeEntries(), c, (e) => this.posOf(e, c));
   }
 
+  passing(): Passing | null {
+    const c = this.ctx();
+    return pickPassing(activeEntries(), c, (e) => this.posOf(e, c));
+  }
+
   workToday(): Work | null {
     const c = this.ctx();
     return pickWork(activeEntries(), c, (e) => this.posOf(e, c));
@@ -457,7 +463,7 @@ export class Guide {
       } catch {
         text = null;
       }
-      const rank = { job: secondDay && !!e.job, night, d };
+      const rank = { passing: !!e.passing, job: secondDay && !!e.job, night, d };
       if (text && tipBeats(rank, best)) best = { e, text, ...rank };
     }
     if (!best) return;

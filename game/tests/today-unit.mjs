@@ -106,6 +106,7 @@ const model = {
   run: null,
   evening: null,
   work: null,
+  passing: null,
   quest: { id: "m", name: "Jonna", x: 0, z: 0, ready: true },
 };
 const html = renderToday(model, acts);
@@ -147,6 +148,13 @@ check(
   !renderToday({ ...model, work: { ...work, id: "m" }, quest: null }, acts).includes("Clear marker"),
   "a mark on another place of the same job does not count as this one",
 );
+const passing = { id: "newyeartin", name: "New <Year>", icon: "x", when: "Until 6 January", line: "Melt it.", x: 9, z: 0 };
+const soon = renderToday({ ...model, passing, work }, acts);
+check(soon.includes("<h3>Until 6 January</h3>") && soon.includes("New &lt;Year&gt;") && soon.includes("Melt it."), "what leaves in a few days says until when");
+check(/data-a="map" data-id="newyeartin"/.test(soon) && /data-a="taxi" data-id="newyeartin"/.test(soon), "and can be found");
+check(!soon.includes("Paid work") && soon.indexOf("td-passing") < soon.indexOf("td-goals"), "it stands where paid work does, which waits for its turn");
+check(renderToday({ ...model, passing, evening }, acts).includes("td-passing"), "also when there is an evening goal");
+check(!html.includes("td-passing"), "nothing of the kind, no section");
 const beaten = {
   id: "ghost:p1",
   nick: "Ma<tti",
@@ -178,7 +186,7 @@ check(!html.includes("beat you"), "nothing beaten, no section");
     const m = mountFeature(M.feature, state, {
       own: { debugOn: false, ui: { overlayOpen: () => false } },
       handles: {
-        guide: { isMarked: () => false, tonight: () => null, workToday: () => null },
+        guide: { isMarked: () => false, tonight: () => null, workToday: () => null, passing: () => null },
         quests: { sections: [], nearestGiver: () => null },
         events: { rules: { around: () => [], plan: () => [] } },
         beaten: { list: () => [{ key: "k" }], line: () => ({ nick: "", title: "", value: "", mine: "" }), told: () => told++, onPhone: () => false },

@@ -126,6 +126,7 @@ export default defineFeature("today", {
         run: ctx.maybe("dayrun")?.today() ?? null,
         evening: st?.all ? guide.tonight() : null,
         work: guide.workToday(),
+        passing: guide.passing(),
         beaten: beaten(),
       };
     }
@@ -208,6 +209,7 @@ export default defineFeature("today", {
       if (m.quest) spots.set(m.quest.id, { s: m.quest, name: m.quest.name, icon: "!" });
       if (m.evening) spots.set(m.evening.id, { s: m.evening, name: m.evening.name, icon: m.evening.icon });
       if (m.work) spots.set(m.work.id, { s: m.work, name: m.work.name, icon: m.work.icon });
+      if (m.passing) spots.set(m.passing.id, { s: m.passing, name: m.passing.name, icon: m.passing.icon });
       if (m.beaten?.spot) spots.set(m.beaten.id, { s: m.beaten.spot, name: m.beaten.title, icon: "🏁" });
       if (m.beaten) ctx.maybe("beaten")?.told();
       const rival = ctx.maybe("beaten")?.list()[0];

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
-import { canvas, GeoBag, type MatClass, signTexture, tex } from "../interiors/geo";
+import { canvas, GeoBag, type MatClass, tex } from "../interiors/geo";
 import { clamp, smooth } from "../math.ts";
 import { flameMesh } from "../world/flame";
 import { type Cast, DIP_S, HOOK_S, melted, POUR_S, shapeOf, SPLASH_S, turnLeft } from "./cast";
@@ -17,6 +17,8 @@ export const SHEET_AT = { x: -1.2, y: 1.15, z: -0.6 } as const;
 const CANDLE = { x: -0.42, y: 1.1, z: 0.42 } as const;
 const HOOK = { x: -0.57, y: 1.12, z: 0.2 } as const;
 const SHEET = { x: -1.36, y: 1.32, z: -0.92, w: 1.75, h: 1.5 } as const;
+/** High and wide enough to be read across the square. */
+const SIGN = { y: 2.62, w: 2.3, h: 0.86 } as const;
 const TWIG_TOP = 1.62;
 /** x, z and radius of what stops a walker; the sheet is a row of them. */
 const SOLIDS = [
@@ -82,12 +84,12 @@ function furniture(): THREE.Group {
 
   for (const side of [-1, 1]) {
     const x = SHEET.x + side * (SHEET.w / 2 + 0.05);
-    b.rod([x, -0.2, SHEET.z - 0.03], [x + side * 0.02, 2.24, SHEET.z - 0.03], 0.035, BIRCH, 7);
+    b.rod([x, -0.2, SHEET.z - 0.03], [x + side * 0.02, SIGN.y + SIGN.h / 2 + 0.06, SHEET.z - 0.03], 0.035, BIRCH, 7);
     b.sphere(x, 0.03, SHEET.z - 0.03, 0.2, "#eef2f6", 8, "solid", 0.5);
   }
   b.rod([SHEET.x - SHEET.w / 2 - 0.16, 2.12, SHEET.z - 0.03], [SHEET.x + SHEET.w / 2 + 0.16, 2.12, SHEET.z - 0.03], 0.026, BIRCH, 7);
   for (const k of [-0.42, -0.14, 0.14, 0.42]) b.box(SHEET.x + SHEET.w * k, 2.05, SHEET.z, 0.03, 0.1, 0.02, LOG);
-  b.box(SHEET.x, 2.17, SHEET.z - 0.01, 1.34, 0.24, 0.03, LOG);
+  b.box(SHEET.x, SIGN.y - SIGN.h / 2 - 0.03, SHEET.z - 0.01, SIGN.w + 0.06, SIGN.h + 0.06, 0.03, LOG);
 
   b.cyl(1.2, -0.05, 0.35, 0.18, 0.5, LOG, 10);
   b.cyl(1.2, 0.45, 0.35, 0.172, 0.012, "#c9a878", 10);
@@ -119,6 +121,26 @@ function clothTexture(): THREE.CanvasTexture {
     g.quadraticCurveTo(fold + 7, 110, fold - 3, 220);
     g.stroke();
   }
+  return tex(c);
+}
+
+function nameTexture(): THREE.CanvasTexture {
+  const [c, g] = canvas(512, 192);
+  g.fillStyle = "#5a2430";
+  g.fillRect(0, 0, 512, 192);
+  g.strokeStyle = g.fillStyle = "#f7e6bd";
+  g.lineWidth = 5;
+  g.strokeRect(9, 9, 494, 174);
+  g.lineWidth = 24;
+  g.beginPath();
+  g.arc(88, 88, 42, Math.PI * 0.78, Math.PI * 2.22);
+  g.stroke();
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = 'bold 122px "Trebuchet MS", Arial, sans-serif';
+  g.fillText("TINA", 322, 76, 320);
+  g.font = 'bold 40px "Trebuchet MS", Arial, sans-serif';
+  g.fillText("New Year's tin", 322, 153, 320);
   return tex(c);
 }
 
@@ -191,11 +213,8 @@ export class TinStand {
     this.group.name = "new-years-tin";
     this.cloth = new THREE.Mesh(new THREE.PlaneGeometry(SHEET.w, SHEET.h), new THREE.MeshBasicMaterial({ map: clothTexture(), side: THREE.DoubleSide }));
     this.cloth.position.set(SHEET.x, SHEET.y, SHEET.z);
-    this.board = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.3, 0.2),
-      artMaterial("signs", new THREE.MeshBasicMaterial({ map: signTexture("UUDENVUODENTINA", "#f3e3bd", "#5a3a22", 6.5) })),
-    );
-    this.board.position.set(SHEET.x, 2.29, SHEET.z + 0.016);
+    this.board = new THREE.Mesh(new THREE.PlaneGeometry(SIGN.w, SIGN.h), artMaterial("signs", new THREE.MeshBasicMaterial({ map: nameTexture() })));
+    this.board.position.set(SHEET.x, SIGN.y, SHEET.z + 0.016);
     this.fire.position.set(FIRE.x, FIRE.y, FIRE.z);
     this.candle.position.set(CANDLE.x, CANDLE.y - 0.015, CANDLE.z);
     const thread = new GeoBag();

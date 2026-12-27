@@ -59,7 +59,7 @@ import { pathAt, pathNear, type PathHit, type PathPt } from "./path";
 import { newHuskyRun, remount, stepHusky, type HuskyInput, type HuskyRun } from "./husky";
 import { newConvoy, playerSlot, resumeConvoy, stepConvoy, type ConvoyRun } from "./convoy";
 import { benchPose, mushPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from "./pose";
-import { REKI, SLED, SLEIGH } from "./dims";
+import { REKI, REKI_GUEST, SLED, SLEIGH, SLEIGH_GUEST } from "./dims";
 import type { ToursView } from "./view";
 import { PADDOCK_R, stepHome } from "./paddock";
 import { StartQueue } from "./startQueue";
@@ -245,8 +245,8 @@ export class ToursGlue {
             look,
           );
         }
-        if (a.kind === "reindeer" && a.phase === "ride") return benchPose(t, time, 0.4, SLEIGH.guestY, look, 0);
-        if (a.kind === "aurora" && a.phase === "sled") return benchPose(t, time, 0.4, REKI.seatY + 0.14, look, 0);
+        if (a.kind === "reindeer" && a.phase === "ride") return benchPose(t, time, 0.4, SLEIGH_GUEST, look, 0);
+        if (a.kind === "aurora" && a.phase === "sled") return benchPose(t, time, 0.4, REKI_GUEST, look, 0);
       }
       return prevEm?.(t, mode, time) ?? null;
     };

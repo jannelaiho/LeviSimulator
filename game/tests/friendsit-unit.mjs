@@ -22,7 +22,11 @@ const out = await buildArt({
     export { initSnowDepth } from "./src/fx/snowDepth.ts";
     export { TiledMask } from "./src/world/tiledMask.ts";
     export { emoteToBits } from "./src/player/emotes.ts";
-    export { SLED } from "../places/levi/content/tours/dims.ts";
+    export { REKI, REKI_GUEST, SLED, SLEIGH, SLEIGH_GUEST } from "../places/levi/content/tours/dims.ts";
+    export { cargoSledGeo, sleighGeo } from "../places/levi/content/tours/models.ts";
+    export { ToursView } from "../places/levi/content/tours/view.ts";
+    export { HIP_ON_SEAT } from "./src/player/sit.ts";
+    export { HIP_H, SHIN, THIGH } from "./src/npc/legs.ts";
     export * as THREE from "three";`,
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
@@ -263,6 +267,49 @@ for (const [name, flag] of Object.entries({ "is thrown out": 32, "is knocked dow
   ok(walker < -0.1, `a friend on foot sinks into deep snow (${walker.toFixed(2)} m)`);
   ok(Math.abs(musher - M.SLED.footY) < 0.01, `one on a husky sled stands on its runners (${musher.toFixed(2)} m)`);
   ok(Math.abs(guest) < 0.01, `and a sleigh guest rides at the bench's height (${guest.toFixed(2)} m)`);
+}
+
+{
+  /** A straight trail past x = `x`. */
+  const trail = (x) => ({ xs: [x, x, x], zs: [-50, 0, 50], cum: [0, 50, 100], len: 100, closed: false });
+  const sites = { husky: { loop: trail(900) }, reindeer: { loop: trail(0) }, aurora: { route: trail(300) } };
+  /** The highest thing right under (0, 0) of a sled's seat, from the model itself. */
+  const cushion = (geo, z) => {
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const [hit] = new THREE.Raycaster(new THREE.Vector3(0, 3, z), new THREE.Vector3(0, -1, 0)).intersectObject(mesh);
+    return hit.point.y + 0.01;
+  };
+  for (const [name, x, seat, seatTop] of [
+    ["reindeer sleigh", 0, M.SLEIGH_GUEST, cushion(M.sleighGeo(), M.SLEIGH.guestZ)],
+    ["aurora sled", 300, M.REKI_GUEST, cushion(M.cargoSledGeo(), M.REKI.seatZ)],
+  ])
+    for (const scale of [0.9, 1, 1.1]) {
+      const r = new RemotePlayer(2, "x", LOOK);
+      r.look.scale = scale;
+      const view = Object.create(M.ToursView.prototype, {
+        o: { value: { sites, net: { remotes: { map: new Map([[2, r]]) } } } },
+        rm: { value: { mush: [], sleigh: [], reki: [] } },
+        rmSpeed: { value: new Map() },
+      });
+      let hip = Number.NaN;
+      let sole = Number.NaN;
+      const drawn = {
+        groundAt: null,
+        add: (_x, y, _z, _yaw, p) => {
+          hip = y + p.rootY + (M.HIP_H - p.crouch) * scale;
+          const ankle = M.THIGH * Math.cos(p.hipL) + M.SHIN * Math.cos(p.hipL - p.kneeL);
+          sole = hip - (ankle + M.HIP_H - M.THIGH - M.SHIN) * scale;
+        },
+      };
+      for (let t = 0; t < 4000; t += FRAME_S * 1000) {
+        r.hear(sampleFrom(t, friendState({ mode: "walk", x, y: 0, z: 0, yaw: 0, speed: 0, flags: F.grounded | M.emoteToBits(14) })), t);
+        r.update(r.renderTime(t, FRAME_S), FRAME_S, t / 1000, world, cam, drawn, false, null);
+        view.scanRemotes(FRAME_S);
+      }
+      const over = hip - seatTop - M.HIP_ON_SEAT;
+      ok(Math.abs(over) < 0.02, `a friend of size ${scale} sits on the ${name}'s seat (${(over * 100).toFixed(1)} cm over it)`);
+      ok(sole > seat.floorY - 0.01 && sole < seat.floorY + 0.04, `with the boots on its floor (${((sole - seat.floorY) * 100).toFixed(1)} cm over it)`);
+    }
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

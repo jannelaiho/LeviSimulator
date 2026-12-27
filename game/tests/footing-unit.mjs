@@ -10,7 +10,7 @@ const out = await build({
       `export { initSnowDepth, snowSinkAt, wadeAt } from "./src/fx/snowDepth.ts";`,
       `export { TiledMask } from "./src/world/tiledMask.ts";`,
       `export { astridePose, newGait as newDeerGait } from "./src/player/reindeerRidePose.ts";`,
-      `export { benchPose, mushPose } from "../places/levi/content/tours/pose.ts";`,
+      `export { benchPose, mushPose } from "../places/levi/content/tours/pose.ts"; export { REKI_GUEST, SLEIGH_GUEST } from "../places/levi/content/tours/dims.ts";`,
       `export { riderPose } from "./src/sledhill/pose.ts";`,
       `export { handPose } from "./src/hands/pose.ts";`,
       `export { newAct } from "./src/hands/timing.ts";`,
@@ -227,7 +227,8 @@ for (const [name, pose] of [
   ["a reindeer rider", astride(1)],
   ["a tall reindeer rider", astride(1.3)],
   ["somebody on a dog sled", mush(false)],
-  ["somebody on a sleigh's bench", posed((p) => M.benchPose(p, 1, 0, 0.7, { scale: 1, bulk: 1 }))],
+  ["somebody on a sleigh's bench", posed((p) => M.benchPose(p, 1, 0, M.SLEIGH_GUEST, { scale: 1, bulk: 1 }))],
+  ["somebody on the aurora sled", posed((p) => M.benchPose(p, 1, 0, M.REKI_GUEST, { scale: 1, bulk: 1 }))],
   ["somebody on a toboggan", () => M.riderPose(M.newPose(), { kind: 0, speed: 3, lean: 0, brake: 0, flat: false, back: false, time: 1, seed: 0 })],
   ["somebody on a tube", () => M.riderPose(M.newPose(), { kind: 1, speed: 3, lean: 0, brake: 0, flat: false, back: false, time: 1, seed: 0 })],
 ])

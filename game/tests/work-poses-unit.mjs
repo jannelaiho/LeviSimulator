@@ -4,7 +4,7 @@ import { DRAWN_FIGURE, drawFigure } from "./helpers/drawnFigure.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export * from "./src/fishnet/pose.ts"; export { KNOCK_EMOTE, KNOCK_STANDS, knockPose, SWING_S } from "./src/snowcannon/pose.ts"; export { SHOVEL_EMOTE, shovelPose } from "./src/player/shovelPose.ts"; export { rollPose } from "./src/snowman/pose.ts"; export { castOf, ROLES } from "./src/npc/body/cast.ts"; ${DRAWN_FIGURE} export { takenByFriend } from "./src/player/workSpot.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose, benchPose } from "../places/levi/content/tours/pose.ts"; export { SLED } from "../places/levi/content/tours/dims.ts"; export { CHOP_EMOTE, CHOP_S, CHOP_STAND, chopPose, HIT_AT } from "./src/hut/pose.ts"; export { AXE_HEAD, BRACE } from "./src/npc/loads.ts"; export { HIP_H } from "./src/npc/skeleton.ts"; export { LISTEN_BITS } from "./src/cutscene/listen.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
+    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export * from "./src/fishnet/pose.ts"; export { KNOCK_EMOTE, KNOCK_STANDS, knockPose, SWING_S } from "./src/snowcannon/pose.ts"; export { SHOVEL_EMOTE, shovelPose } from "./src/player/shovelPose.ts"; export { rollPose } from "./src/snowman/pose.ts"; export { castOf, ROLES } from "./src/npc/body/cast.ts"; ${DRAWN_FIGURE} export { takenByFriend } from "./src/player/workSpot.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose } from "../places/levi/content/tours/pose.ts"; export { SLED } from "../places/levi/content/tours/dims.ts"; export { CHOP_EMOTE, CHOP_S, CHOP_STAND, chopPose, HIT_AT } from "./src/hut/pose.ts"; export { AXE_HEAD, BRACE } from "./src/npc/loads.ts"; export { HIP_H } from "./src/npc/skeleton.ts"; export { LISTEN_BITS } from "./src/cutscene/listen.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -246,9 +246,6 @@ ok(M.heave(-1) === 0 && M.heave(M.HEAVE_S) === 0 && M.heave(M.HEAVE_S * 0.35) > 
       for (const at of handsAt(p)) off = Math.max(off, Math.hypot(at.y - up, at.z + ahead));
     }
     ok(off < 0.03, `a ${who} player holds the husky sled's bar (${off.toFixed(3)} m)`);
-    const p = M.newPose();
-    M.benchPose(p, 0, 0, 0.7, look);
-    ok(Math.abs((M.HIP_H - p.crouch) * scale - 0.7) < 1e-9, `a ${who} guest sits on the sleigh's bench`);
   }
   M.remoteEmote(80, M.emoteToBits(M.CHOP_EMOTE), seen, 3, false, 0, big);
   ok(M.toolInHand(80) === M.TOOL.axe && !!M.LOADS[M.TOOL.axe], "a friend chopping holds the axe");

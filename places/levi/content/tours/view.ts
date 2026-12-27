@@ -34,6 +34,7 @@ import { dogBend, pathAt, pathNear, type PathHit, type PathPt, type TPath } from
 import { START_GAP, TAIL_GAP, type ConvoySled } from "./convoy";
 import { MAX_REMOTE_CONVOYS } from "./remote";
 import { benchPose, mushPose, reinsPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from "./pose";
+import { REKI_GUEST, SLEIGH_DRIVER, SLEIGH_GUEST } from "./dims";
 import { LAMP_H } from "./lights";
 import * as MD from "./models";
 import type { ToursGlue } from "./index";
@@ -1121,10 +1122,14 @@ export class ToursView {
         const ds = pathNear(t.reindeer.loop, c.x, c.z, H).d;
         const da = pathNear(t.aurora.route, c.x, c.z, H).d;
         if (ds < 6 && ds <= da) {
+          rp.rideSeat = SLEIGH_GUEST;
           const seen = this.rmSpeed.get(pid)!;
           seen.strides += strideRad(spd / SLEIGH_DEER) * dt;
           rm.sleigh.push({ x: c.x - Math.sin(c.yaw) * MD.SLEIGH.guestZ, z: c.z - Math.cos(c.yaw) * MD.SLEIGH.guestZ, yaw: c.yaw, v: spd, steps: seen.strides });
-        } else if (da < 6) rm.reki.push({ x: c.x - Math.sin(c.yaw) * MD.REKI.seatZ, z: c.z - Math.cos(c.yaw) * MD.REKI.seatZ, yaw: c.yaw, v: spd });
+        } else if (da < 6) {
+          rp.rideSeat = REKI_GUEST;
+          rm.reki.push({ x: c.x - Math.sin(c.yaw) * MD.REKI.seatZ, z: c.z - Math.cos(c.yaw) * MD.REKI.seatZ, yaw: c.yaw, v: spd });
+        }
       }
     }
   }
@@ -1184,7 +1189,7 @@ export class ToursView {
       const fx = -Math.sin(r.yaw),
         fz = -Math.cos(r.yaw);
       const dz = -MD.SLEIGH.driverZ;
-      reinsPose(this.pose, c.time, 2.2 + i, MD.SLEIGH.driverY, L.herder);
+      reinsPose(this.pose, c.time, 2.2 + i, SLEIGH_DRIVER, L.herder);
       this.pose.headYaw = r.v < 0.2 && i === 0 ? Math.sin(c.time * 0.3) * 0.5 + 0.9 : Math.sin(c.time * 0.2) * 0.2;
       this.figure(c, r.x + fx * dz, this.gy(r.x, r.z), r.z + fz * dz, r.yaw, L.herder);
     });

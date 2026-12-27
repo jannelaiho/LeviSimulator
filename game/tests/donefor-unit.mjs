@@ -179,12 +179,12 @@ try {
   git("checkout", "-q", "main");
   write("game/src/world/boom.ts", boom("crack", "a"));
   assert.equal(changedArtShader(repo, quiet), undefined, "only the sound of a file with shader text changed");
-  write("game/src/world/boom.ts", boom("crack", "a").replace("at,", "at.set(0, 0, 0),"));
+  write("game/src/world/boom.ts", boom("crack", "a").replace("    at,", "    (at.x = 0),"));
   assert.equal(changedArtShader(repo, quiet), "game/src/world/boom.ts", "a sound call whose argument does something else counts");
   for (const [what, changed] of [
     ["a player reached through a call", ["audio.play(", "patch(at).audio.play("]],
-    ["a function among the arguments", ["at,", "() => at,"]],
-    ["a template text among the arguments", ["at,", "`vec3 a`,"]],
+    ["a function among the arguments", ["    at,", "    () => at,"]],
+    ["a template text among the arguments", ["    at,", "    `vec3 a`,"]],
   ]) {
     write("game/src/world/boom.ts", boom("crack", "a").replace(...changed));
     assert.equal(changedArtShader(repo, quiet), "game/src/world/boom.ts", what);

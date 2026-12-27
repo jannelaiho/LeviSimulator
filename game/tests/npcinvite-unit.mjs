@@ -58,6 +58,7 @@ const saidOutside = (leavesThem) => {
     interior: null,
   };
   const evening = new NpcSocial({ npcs, events, choice: { close() {} }, world: { features: { venues: [venue], lifts: [] } }, commands: [], getState: () => s });
+  evening.sayInside = () => {};
   if (leavesThem) {
     evening.force = 0;
     evening.invite(s, friend, "drink");

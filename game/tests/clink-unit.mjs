@@ -653,6 +653,8 @@ const clinkBoth = () => {
   some(/^chair and chair 1\.76 m apart, turned -?0\.0 and -?0\.0/, "two across a table for four");
   some(/^stool and stool 0\.93 m apart, turned -1\.6 and 1\.6/, "two on bar stools side by side");
   some(/^stool and stool 0\.93 m apart, turned 1\.6 and -1\.6/, "whichever of them asks");
+  some(/^stool and stool 0\.97 m apart, turned -1\.6 and 1\.6/, "two on bar stools a little further apart");
+  some(/^stool and stool 0\.97 m apart, turned 1\.6 and -1\.6/, "whichever of them asks there");
   some(/^sofa and sofa/, "two on one sofa");
   const nearer = (mine2, theirs2) => {
     const [A, B] = tableForFour;
@@ -940,6 +942,12 @@ const tapE = () => {
   myFriends.set(3, { id: 3, nick: "Other", cur: seen({ interior: corner, player: me.player }, F.cup | F.seated), samples: [], look: LOOK });
   sitting.set(3, (o) => onRoomSeat(o, C, LOOK));
   mine.label(me, false);
+  setViewYaw(Math.atan2(-(C.x - A.x), -(C.z - A.z)));
+  clock += 200;
+  assert.equal(mine.label(me, false), CLINK, "two friends who sit down together are not both worked out in one frame");
+  clock += 16;
+  assert.equal(mine.label(me, false), "Clink glasses with Other", "the second one follows a frame later");
+  setViewYaw(null);
   assert.equal((frames(12), mine.label(me, false)), CLINK, "with three at a table, the one I face goes before the nearer one beside me");
   setViewYaw(Math.atan2(-(C.x - A.x), -(C.z - A.z)));
   assert.equal(mine.label(me, false), "Clink glasses with Other", "and looking at the one beside me picks them");

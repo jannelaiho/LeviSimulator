@@ -245,7 +245,7 @@ the matching and that every entry names a test with an `// e2e:` header.
 ## Writing a test
 
 - Wait for conditions, not for time: `await until(page, () => window.__levi.state.…)`. Fixed sleeps make the
-  suite slow on a quiet machine and flaky on a busy one. `until()` never throws; turn its result into a `check()`.
+  suite slow on a quiet machine and flaky on a busy one. `until()` gives `null` instead of throwing when its time runs out; turn its result into a `check()`. It throws only for a number passed where the function's argument goes with no timeout after it (`until(page, fn, 60000)`), and on a seeded page.
 - When something has to happen for a while (a key held, the world left to run), wait on sim time, not wall time:
   `await simWait(page, 1.5)` returns once the game's simulation has run 1.5 s, however slowly the machine draws;
   a sim that does not run (paused, or a stalled page) throws, so the test fails with "the sim stalled".

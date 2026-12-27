@@ -207,7 +207,7 @@ function installPlay() {
   window.__play = { walk, ski, till, toasts, me, yawTo, fits };
 }
 
-const ready = async (page) => {
+export const ready = async (page) => {
   if (await page.evaluate(() => !!window.__play)) return;
   await page.evaluate(`window.__playRoute = ${planRoute}`);
   await page.evaluate(installPlay);
@@ -443,8 +443,17 @@ export async function walk(page, { x, z }, { stop = 1.2, run = true, max = 240, 
   }
 }
 
-/** Picks an entry of the open wheel by its id, with its number key. */
-export async function pick(page, id) {
+const thumbsOf = new WeakMap();
+const fingers = async (page) => {
+  if (thumbsOf.has(page) && (await page.evaluate(() => !!window.__thumbs))) return thumbsOf.get(page);
+  thumbsOf.set(page, await (await import("./thumbs.mjs")).thumbs(page));
+  return thumbsOf.get(page);
+};
+const WHEEL_BACK = ".rwheel.choice .hub";
+const GEAR_WHEEL_BACK = ".rwheel.one .hub";
+
+/** Picks an entry of the open wheel by its id, with its number key, or with a tap on it when `touch` is set. */
+export async function pick(page, id, { touch = false } = {}) {
   if (!(await until(page, (id) => window.__levi.choice.info.open && window.__levi.choice.info.ids.includes(id), id, 1500))) {
     const { open, ids } = await wheel(page);
     throw new Error(open ? `pick: the wheel has no ${id}, only ${ids.join(", ")}` : `pick: no wheel is open for ${id}`);
@@ -453,15 +462,17 @@ export async function pick(page, id) {
   const { ids, off, subs } = await wheel(page);
   const i = ids.indexOf(id);
   if (off[i]) throw new Error(`pick: ${id} cannot be chosen: ${subs[i]}`);
-  if (i > 9) throw new Error(`pick: ${id} is entry ${i + 1}, which has no number key`);
-  await page.keyboard.press(`Digit${(i + 1) % 10}`);
+  if (touch) await (await fingers(page)).tap(`.rwheel.choice .slot[data-i="${i}"] .lb`);
+  else if (i > 9) throw new Error(`pick: ${id} is entry ${i + 1}, which has no number key`);
+  else await page.keyboard.press(`Digit${(i + 1) % 10}`);
   await sleep(400);
 }
 
-/** Closes the choice wheel, whichever page of it is open, and the gear wheel. */
-export async function closeWheel(page) {
-  for (let i = 0; i < 4 && (await wheelOpen(page)); i++) {
-    await page.keyboard.press("Escape");
+/** Closes the choice wheel, whichever page of it is open, and the gear wheel, with taps on the middle when `touch` is set. */
+export async function closeWheel(page, { touch = false } = {}) {
+  for (let i = 0, open; i < 4 && (open = await wheelOpen(page)); i++) {
+    if (touch) await (await fingers(page)).tap(open === "choice" ? WHEEL_BACK : GEAR_WHEEL_BACK);
+    else await page.keyboard.press("Escape");
     await sleep(400);
   }
   const still = await wheelOpen(page);
@@ -544,8 +555,11 @@ export async function enter(page, venue) {
   await sleep(600);
 }
 
-/** Walks to the first of these points the room has ("bar", "counter", "exit", "stage" and so on). */
-export async function walkToPoint(page, kinds, { stop = 0.5 } = {}) {
+/**
+ * Walks to the first of these points the room has ("bar", "counter", "exit", "stage" and so on), with the stick when
+ * `touch` is set, and stops as soon as E offers one of them: somebody may stand on the point itself.
+ */
+export async function walkToPoint(page, kinds, { stop = 0.5, touch = false } = {}) {
   const points = await page.evaluate(() => {
     const room = window.__levi.state.interior;
     return room && window.__levi.interiors.layout(room.id).points.map(({ kind, x, z }) => ({ kind, x, z }));
@@ -553,16 +567,32 @@ export async function walkToPoint(page, kinds, { stop = 0.5 } = {}) {
   if (!points) throw new Error("walkToPoint: the player is outdoors");
   const point = [kinds].flat().reduce((found, kind) => found ?? points.find((p) => p.kind === kind), undefined);
   if (!point) throw new Error(`walkToPoint: no ${[kinds].flat().join(" or ")} here, only ${[...new Set(points.map((p) => p.kind))].join(", ")}`);
-  await walk(page, point, { stop, run: false, max: 40 });
+  const offered = `(${pointOffered})(${JSON.stringify({ kinds: [kinds].flat() })})`;
+  if (!touch) {
+    await walk(page, point, { stop, run: false, max: 40, cond: offered });
+    return point;
+  }
+  await ready(page);
+  const hands = await fingers(page);
+  await hands.walk(point, { stop, push: 0.6, wait: false });
+  let end = null;
+  for (const t0 = Date.now(); !end && Date.now() - t0 < 40000; await sleep(150)) {
+    if (await page.evaluate(offered)) break;
+    end = await page.evaluate(() => window.__thumbs.end);
+  }
+  await hands.stop();
+  await sleep(400);
+  if (end !== "there" && !(await page.evaluate(offered))) throw new Error(`walkToPoint: ${end ?? "40 s passed"}; now at ${at(await place(page))}`);
   return point;
 }
 
 // Runs in the page. `interiors.focus` is the room's own choice; the action says whether a press of E goes to the room.
 // "barfight:chair" passes the room's E on while nobody fights. The prompt text is not read: phones have none.
-function pointOffered({ x, z, kind }) {
+function pointOffered({ x, z, kind, kinds = [kind] }) {
   const L = window.__levi;
   const t = L.interiors.focus?.room === L.state.interior?.id ? L.interiors.focus.t : null;
-  if (t?.kind !== "point" || t.p.kind !== kind || t.p.x !== x || t.p.z !== z) return false;
+  if (t?.kind !== "point" || !kinds.includes(t.p.kind)) return false;
+  if (x !== undefined && (t.p.x !== x || t.p.z !== z)) return false;
   const { offered } = window.__leviAction();
   if (offered !== "barfight:chair") return offered === "interior";
   return !L.interiors.fight.fighting && L.interiors.bar.prompt(L.state) === null;
@@ -610,15 +640,31 @@ export async function point(page, kind, { near = null } = {}) {
   throw new Error(`point: no E for ${kind} at ${at(await place(page))}; E offers ${offers}${short}`);
 }
 
-/** Walks to the counter and opens its wheel with E. Returns [{ id, label, sub, off }]. */
-export async function counter(page) {
-  await walkToPoint(page, ["bar", "counter"]);
+/**
+ * Walks to the counter and opens its wheel with E, or with the stick and the action button when `touch` is set.
+ * The button is tapped only while it offers the counter. Returns [{ id, label, sub, off }].
+ */
+export async function counter(page, { touch = false } = {}) {
+  const kinds = ["bar", "counter"];
+  await walkToPoint(page, kinds, { touch });
   for (let i = 0; i < 5 && !(await wheel(page)).open; i++) {
+    if (touch) {
+      // the button follows the offer a moment later, and a friend at the bar can take the tap for their own wheel
+      if (!(await until(page, pointOffered, { kinds }, 1500))) break;
+      await until(page, () => document.querySelector(".tc-e")?.getBoundingClientRect().width > 0, null, 1500);
+      await (await fingers(page)).tap(".tc-e");
+      await sleep(900);
+      if ((await wheel(page)).open && (await page.evaluate(() => window.__leviAction().ran)) !== "interior") await closeWheel(page, { touch });
+      continue;
+    }
     await page.keyboard.press("KeyE", { delay: 90 });
     await sleep(900);
   }
   const { open, ids, labels, subs, off } = await wheel(page);
-  if (!open) throw new Error(`counter: E opened no wheel: ${await page.evaluate(() => window.__leviPromptAll())}`);
+  if (!open) {
+    const offers = await page.evaluate(() => `${window.__leviAction().offered ?? "nothing"} ("${window.__leviPromptAll()}")`);
+    throw new Error(`counter: no wheel opened at ${at(await place(page))}; E offers ${offers}`);
+  }
   return ids.map((id, i) => ({ id, label: labels[i], sub: subs[i], off: off[i] }));
 }
 
@@ -736,12 +782,16 @@ export async function stand(page) {
 // not "€15 + tips" (a bar shift) or "2 × €20" (selling pelts), which bring money in, or "€0" (a full coffee card)
 const PRICE = /^€(?!0( |$))[\d.,]+( · .*)?$/;
 
-/** Buys something from the open wheel, looking in its groups too. Throws when it has a price and no money was paid. */
-export async function buy(page, id) {
+/**
+ * Buys something from the open wheel, looking in its groups too, with taps when `touch` is set.
+ * Throws when it has a price and no money was paid.
+ */
+export async function buy(page, id, { touch = false } = {}) {
   await ready(page);
   const shows = async () => (await wheel(page)).ids.includes(id);
   const back = async () => {
-    await page.keyboard.press("Escape");
+    if (touch) await (await fingers(page)).tap(WHEEL_BACK);
+    else await page.keyboard.press("Escape");
     await sleep(400);
   };
   // a counter stays open after a purchase, inside the group it came from
@@ -749,7 +799,7 @@ export async function buy(page, id) {
   const { ids } = await wheel(page);
   for (const group of ids.filter((q) => q.startsWith("group:"))) {
     if (await shows()) break;
-    await pick(page, group);
+    await pick(page, group, { touch });
     if (!(await shows())) await back();
   }
   if (!(await shows())) throw new Error(`buy: nobody sells ${id} here, only ${ids.join(", ")}`);
@@ -757,7 +807,7 @@ export async function buy(page, id) {
   const price = now.subs[now.ids.indexOf(id)];
   await page.evaluate(() => window.__play.till.watch());
   try {
-    await pick(page, id);
+    await pick(page, id, { touch });
     if (PRICE.test(price) && !(await until(page, () => window.__play.till.paid, null, 1000)))
       throw new Error(`buy: ${id} (${price}) was picked, but nothing was paid; last message: ${await page.evaluate(() => window.__play.toasts.at(-1)?.text)}`);
   } finally {

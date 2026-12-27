@@ -108,6 +108,7 @@ const watch = (lift, { still = null, hour = 12, fps = FPS, seed = 7, prepare = (
     if (still) for (const a of bodies) r.onPlayer = Math.min(r.onPlayer, Math.hypot(a.x - player.px, a.z - player.pz));
   }
   skiers.shareable(() => r.sent++);
+  r.skiing = skiers.skiers.filter((s) => s.active && s.out <= 0).length;
   r.gliding = riders.off.length;
   r.far = [...last.values()].filter(([px, pz]) => Math.hypot(px - x, pz - z) > 40).length;
   r.skiers = skiers;
@@ -131,7 +132,7 @@ none("most have left the top well behind", (r) => r.far < r.off * 0.75);
 none("nobody stands in anybody else", (r) => r.closest < APART_M);
 none("nobody goes through a house", (r) => r.blocked);
 none("nobody leaps sideways", (r) => r.leap > LEAP_M);
-none("friends can be sent them", (r) => r.off && r.sent < r.far);
+none("friends can be sent them", (r) => r.off && (!r.sent || r.sent < r.skiing));
 none("every rider can be told from the others, from the moment they get off", (r) => r.looks.size !== r.off || r.unknown);
 const theirs = watch(lifts[0], { seed: 8 });
 ok(theirs.off > 0 && [...theirs.looks].join() === [...seen.get(lifts[0]).looks].join(), "a friend's game knows them by the same looks");

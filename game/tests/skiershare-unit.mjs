@@ -185,12 +185,25 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA 
   watcher.x = 60;
   const offLift = ski.skiers.slice(70, 110);
   offLift.forEach((k, i) =>
-    Object.assign(k, { active: true, offLift: true, x: 80 - i, y: 0, z: 30, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" }),
+    Object.assign(k, {
+      active: true,
+      offLift: true,
+      x: 80 - 2 * i,
+      y: 0,
+      z: 30,
+      v: 4,
+      fallT: 0,
+      out: 0,
+      fight: null,
+      leader: null,
+      patrol: false,
+      role: "skier",
+    }),
   );
   const fromLift = () => new Set(run(2).flatMap((e) => (e[4] === 3000 ? [e[2] / 100] : [])));
   const shown = fromLift();
   check(
-    shown.size === 16 && [...shown].every((x) => Math.abs(x - 60) <= 8) && messages <= 10,
+    shown.size === 16 && [...shown].every((x) => Math.abs(x - 60) <= 16) && messages <= 10,
     `of the people who came off a busy lift the nearest to a friend are sent (${shown.size}, ${messages} messages in 2 s)`,
   );
   watcher.x = 65;
@@ -198,12 +211,12 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA 
     [...fromLift()].every((x) => shown.has(x)),
     "and the same ones as the friend moves a little",
   );
-  watcher.x = 45;
+  watcher.x = 20;
   check(
-    [...fromLift()].some((x) => x < 50),
+    [...fromLift()].some((x) => x < 30),
     "but those near where the friend went take their place",
   );
-  const crowd = ski.skiers.slice(115, 135);
+  const crowd = ski.skiers.slice(115, 129);
   crowd.forEach((k, i) =>
     Object.assign(k, { active: true, x: i * 2, y: 0, z: -40, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" }),
   );

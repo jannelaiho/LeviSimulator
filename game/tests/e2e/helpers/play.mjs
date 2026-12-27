@@ -849,6 +849,40 @@ export async function sit(page, { type = null, near = null, tries = 4 } = {}) {
   throw new Error(`sit: ${tried.length ? `could not sit down; ${tried.join("; ")}` : `no free ${type ?? "seat"} here`}`);
 }
 
+/**
+ * Puts the player on seat number `i` of the room they are in, by the game's sit command and not by keys: for a seat that
+ * `sit` cannot walk to, as beside or opposite a seated friend. Returns the seat as `sit` does once they have settled on it.
+ */
+export async function sitAt(page, i) {
+  await ready(page);
+  await closeWheel(page);
+  if (await page.evaluate(seated)) throw new Error("sitAt: the player is sitting already; stand(page) first");
+  const { seat, why } = await page.evaluate((i) => {
+    const L = window.__levi;
+    const it = L.state.interior;
+    if (!it) return { why: "the player is not in a room" };
+    const { seats } = L.interiors.layout(it.id);
+    if (!seats[i]) return { why: `this room has no seat ${i}, only 0 to ${seats.length - 1}` };
+    const { seatsTaken, playerSeats } = L.interiors.life;
+    if (seatsTaken.has(i) || playerSeats.has(i)) return { why: `somebody sits on seat ${i}` };
+    const { x, z, yaw, type } = seats[i];
+    it.x = x - Math.sin(yaw) * 0.6;
+    it.z = z - Math.cos(yaw) * 0.6;
+    L.commands.push({ type: "sit", seat: i });
+    return { seat: { i, x, z, yaw, type } };
+  }, i);
+  if (why) throw new Error(`sitAt: ${why}`);
+  const settled = (i) => window.__levi.state.interior?.seat === i && !!window.__levi.interiors.settledSeat(window.__levi.state);
+  if (!(await until(page, settled, i, 6000))) {
+    const now = await page.evaluate(
+      () =>
+        `sits on ${window.__levi.state.interior?.seat ?? "nothing"}, E offers ${window.__leviAction().offered ?? "nothing"} ("${window.__leviPromptAll()}")`,
+    );
+    throw new Error(`sitAt: not settled on seat ${i}: ${now}`);
+  }
+  return seat;
+}
+
 /** Gets up from a seat with E, or with W where E is busy with something else in reach. */
 export async function stand(page) {
   await ready(page);
@@ -942,6 +976,51 @@ export async function startRun(page, id, step = 6) {
   await goNear(page, { x: line[0][0], z: line[0][1] });
   await wearSkis(page);
   return line;
+}
+
+/**
+ * Makes the player on skis or a snowboard fall where they are, standing or moving: a full jump with Space, and Space held
+ * again in the air, so that they land in the middle of a grab. Returns { x, z, seconds, missed } as they go down, with
+ * what became of the jumps before that one; throws with the reason when
+ * no fall came.
+ */
+export async function fall(page, { tries = 4 } = {}) {
+  await ready(page);
+  await closeWheel(page);
+  const why = await page.evaluate(() => {
+    const { player, stats } = window.__levi.state;
+    if (player.mode === "crashed") return "the player is down already";
+    if (player.mode !== "ski" || player.butt) return `the skis are not on (mode ${player.mode}); wearSkis(page) first`;
+    return stats.xcSkis && stats.hasSkis ? "nobody jumps on cross-country skis" : null;
+  });
+  if (why) throw new Error(`fall: ${why}`);
+  const t0 = Date.now();
+  const down = () => window.__levi.state.player.mode === "crashed";
+  const tried = [];
+  for (let i = 1; i <= tries; i++) {
+    let flew = false;
+    try {
+      await page.keyboard.down("Space");
+      await simWait(page, 1);
+      await page.keyboard.up("Space");
+      flew = await until(page, () => !window.__levi.state.player.grounded, null, 1000);
+      if (flew) {
+        await page.keyboard.down("Space");
+        await until(page, () => window.__levi.state.player.grounded || window.__levi.state.player.mode === "crashed", null, 6000);
+      }
+    } finally {
+      await page.keyboard.up("Space");
+    }
+    if (await page.evaluate(down)) {
+      const { x, z } = await place(page);
+      return { x, z, seconds: Math.round((Date.now() - t0) / 100) / 10, missed: tried };
+    }
+    const now = await place(page);
+    tried.push(`${flew ? "landed on the feet" : "did not leave the ground"} at ${at(now)} (mode ${now.mode})`);
+    if (now.mode !== "ski") break;
+    await simWait(page, 0.5);
+  }
+  throw new Error(`fall: no fall came; ${tried.join("; ")}`);
 }
 
 /** The middle of a piste from the top down, as [x, z] points about `step` metres apart. */

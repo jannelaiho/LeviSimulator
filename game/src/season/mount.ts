@@ -34,7 +34,19 @@ import type { Net } from "../net";
 import { buildTreeGeometry, TREE_LIGHTS, treeLightLocal } from "./treeGeo";
 import { treeLightMaterial } from "./treeLights";
 import { villageShells } from "./villageShow";
-import { crowdPlaces, crowdSize, midnightShow, realCrowdSize, type ShowSites, showSites, signSpot, signStep, signText, signViewLast } from "./newYear";
+import {
+  crowdPlaces,
+  crowdSize,
+  midnightShow,
+  realCrowdSize,
+  roomMusicAt,
+  type ShowSites,
+  showSites,
+  signSpot,
+  signStep,
+  signText,
+  signViewLast,
+} from "./newYear";
 import { rocketActionLabel, rocketCount, rocketsAllowed, rocketWheelSlots } from "./rockets";
 import { BOOTH_SPARKLERS, boothChoices, buySparklers, sparklersSold } from "./sparklers";
 import type { ChoiceWheel } from "../ui/choiceWheel";
@@ -914,6 +926,7 @@ export class SeasonWx {
           );
       }
     }
+    audio.roomMusicDown = nye ? roomMusicAt(now, real) : 1;
     const cam = this.camPos;
     if (nye) {
       if (k !== this.showDay) {

@@ -136,14 +136,17 @@ export function against(sounds, room, loudestS) {
     return { hz: b.hz, by: b.loud - inRoom, silentRoom: inRoom <= SILENT_DB };
   });
   if (over.every((b) => b.silentRoom)) return [...lines, "  the room alone is silent"];
-  const clearest = (bands) => bands.reduce((best, b) => (b.by > best.by ? b : best));
-  const all = clearest(over);
-  const phoneBands = over.filter((b) => b.hz >= PHONE_FROM_HZ);
+  const pick = (bands) => {
+    const alone = bands.find((b) => b.silentRoom);
+    if (alone) return `alone at ${hz(alone.hz)}`;
+    if (!bands.length) return "nothing";
+    const best = bands.reduce((a, b) => (b.by > a.by ? b : a));
+    return `${signed(best.by)} dB at ${hz(best.hz)}`;
+  };
   lines.push(
     `  the sounds' loudest ${loudestS} s over the room's mean, by octave: ${over.map((b) => `${hz(b.hz)} ${b.silentRoom ? "alone" : signed(b.by)}`).join(", ")}`,
   );
-  const phone = phoneBands.length ? `${signed(clearest(phoneBands).by)} dB at ${hz(clearest(phoneBands).hz)}` : "nothing";
-  lines.push(`  clearest at ${hz(all.hz)}: ${signed(all.by)} dB; on a phone speaker (${hz(PHONE_FROM_HZ)} and up): ${phone}`);
+  lines.push(`  clearest: ${pick(over)}; on a phone speaker (${hz(PHONE_FROM_HZ)} and up): ${pick(over.filter((b) => b.hz >= PHONE_FROM_HZ))}`);
   return lines;
 }
 

@@ -103,10 +103,18 @@ const bangs = { bands: [band(125, -30, -50), band(500, -36.4, -60), band(2000, -
 const set = against(bangs, room, 0.4);
 assert.match(set[0], /^ {2}the room without them: mean -30\.0 dB, loudest -20\.5; phone speaker: mean -30\.0, loudest -20\.5$/);
 assert.match(set[1], /loudest 0\.4 s over the room's mean, by octave: 125 Hz -6, 500 Hz -5, 2 kHz -8$/);
-assert.match(set[2], /clearest at 500 Hz: -5 dB; on a phone speaker \(500 Hz and up\): -5 dB at 500 Hz$/, "a phone speaker plays nothing under 500 Hz");
+assert.match(set[2], /clearest: -5 dB at 500 Hz; on a phone speaker \(500 Hz and up\): -5 dB at 500 Hz$/, "a phone speaker plays nothing under 500 Hz");
 const bassOnly = against({ bands: [band(125, -30, -50), band(500, -120, -120), band(2000, -120, -120)] }, room, 0.4);
-assert.match(bassOnly[2], /clearest at 125 Hz: -6 dB; on a phone speaker \(500 Hz and up\): nothing$/);
+assert.match(bassOnly[2], /clearest: -6 dB at 125 Hz; on a phone speaker \(500 Hz and up\): nothing$/);
 assert.match(against({ bands: room.bands.map((b) => band(b.hz, -120, -120)) }, room, 0.4)[1], /the sounds alone are silent/);
+const bassRoom = { ...room, bands: [band(125, -20, -24), band(500, -30, -31), band(2000, -120, -120)] };
+const overBass = against(bangs, bassRoom, 0.4);
+assert.match(overBass[1], /125 Hz -6, 500 Hz -5, 2 kHz alone$/);
+assert.match(
+  overBass[2],
+  /clearest: alone at 2 kHz; on a phone speaker \(500 Hz and up\): alone at 2 kHz$/,
+  "an octave where the room is silent gets no number",
+);
 const emptyRoom = { ...room, bands: room.bands.map((b) => band(b.hz, -120, -120)) };
 assert.match(against(bangs, emptyRoom, 0.4)[1], /the room alone is silent/);
 

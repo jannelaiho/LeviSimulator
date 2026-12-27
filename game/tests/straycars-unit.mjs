@@ -541,7 +541,8 @@ const next = (
   };
   known.world.push(a);
   moved("something that only the world's own solids know");
-  M.addThinPole(passed.at(-1).x, passed.at(-1).z, 0.1);
+  const aside = passed.at(-1);
+  M.addThinPole(aside.x + Math.cos(aside.yaw), aside.z - Math.sin(aside.yaw), 0.1);
   moved("a pole that only the thin solids know");
   M.liftTowers.push(passed.at(-1).x, passed.at(-1).z, 0.5);
   moved("a lift pylon, which stands among the trees' trunks,");
@@ -555,8 +556,8 @@ const next = (
   left.set(1, { x: home.x, z: home.z });
   ok(!check(), "the car waits while a friend's left car stands in its place");
   left.clear();
-  friends.set(1, player(last.x + 200, last.z));
-  ok(!check(), "and while a friend may see it");
+  friends.set(1, player(g.v.x + 300, g.v.z));
+  ok(!check(), "and while a friend 300 m off may have left the village car there");
   friends.clear();
   lookFrom(home);
   ok(!check(), "and while it is in my camera's view");
@@ -567,6 +568,14 @@ const next = (
   parkedCars.restate = () => false;
   ok(!check(), "and when the room cannot be told of the move");
   parkedCars.restate = () => true;
+  parkedCars.heardAt = (x, z, m, but) => Math.hypot(x - last.x, z - last.z) < m && !but(9999, last.x, last.z);
+  const on = isSpare(check());
+  ok(on && on !== last, "a spare place where the room says a car stands is passed over");
+  parkedCars.heardAt = () => false;
+  const freed = parked.find((t) => t.kind === home.kind && t !== home && Math.hypot(t.x - home.x, t.z - home.z) > 20);
+  parkedCars.restsAt = (id) => (id === freed.id ? { x: 900, z: 900, yaw: 0 } : null);
+  ok(check()?.home.x === freed.x, "and a real place whose car the room says rests elsewhere comes first");
+  parkedCars.restsAt = () => null;
   ok(!check({ paused: true }), "nothing is cleared while the game is paused");
   g.s.interior = "v28";
   ok(!check(), "nor while I am indoors");

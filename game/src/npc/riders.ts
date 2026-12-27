@@ -57,6 +57,13 @@ interface Dismount {
   t: number;
   look: Look;
   seed: number;
+  party: number;
+}
+const GLIDE_S = 1;
+/** Who gets off skis on as one of these. */
+export interface OffLift {
+  expectOffLift(x: number, z: number, fx: number, fz: number): void;
+  offLift(c: Ctx, x: number, z: number, fx: number, fz: number, v: number, look: Look, party: number): boolean;
 }
 /** Riders are drawn out to this range, so they may only appear / vanish beyond it or off-screen. */
 const FAR = 420;
@@ -92,9 +99,9 @@ export class LiftRiders {
     scene: THREE.Scene,
     private world: World,
     seed: number,
-    queue?: QueueSource,
+    private skiers?: QueueSource & OffLift,
   ) {
-    if (queue) this.boarding = new LiftBoarding(world, queue);
+    if (skiers) this.boarding = new LiftBoarding(world, skiers);
     const r = new Rng(seed);
     for (let i = 0; i < LOOKS; i++) {
       const l = makeLook(r, r.chance(0.15) ? "kid" : "ski");
@@ -288,6 +295,7 @@ export class LiftRiders {
     if (unseen(c, x, y - 3, z, FAR + 10)) return;
     const riders = set.load[i];
     const chair = set.kind === "chair";
+    if (riders > set.away[i]) this.skiers?.expectOffLift(x, z, L[o + 3], L[o + 4]);
     for (let k = set.away[i]; k < riders; k++) {
       const look = chair ? this.chairLook(set, i, k) : this.looks[(i * 5 + k * 11) % LOOKS];
       const lat = chair ? chairSeatOffset(k, riders) : towSide(k) * TOW_BESIDE;
@@ -305,6 +313,7 @@ export class LiftRiders {
         t: 0,
         look,
         seed: i * 3.1 + k,
+        party: i,
       });
     }
   }
@@ -321,10 +330,10 @@ export class LiftRiders {
       const gy = this.world.heightAt(d.x, d.z);
       d.y = d.t < 1 && d.y > gy ? d.y + (gy - d.y) * Math.min(1, dt * 6) : gy;
       if (d.t > 2 && unseen(c, d.x, d.y, d.z, FAR)) {
-        this.off[j] = this.off[this.off.length - 1];
-        this.off.pop();
+        this.leave(j);
         continue;
       }
+      if (d.t >= GLIDE_S && this.skiers?.offLift(c, d.x, d.z, d.fx, d.fz, v, d.look, d.party)) this.leave(j);
       const lod = lodFor(c, d.x, d.y, d.z, FAR);
       if (lod < 0) continue;
       const yaw = Math.atan2(d.fx, d.fz) + Math.PI;
@@ -336,5 +345,10 @@ export class LiftRiders {
       c.batch.add(d.x, d.y, d.z, yaw, pose, d.look, lod);
       this.drawn++;
     }
+  }
+
+  private leave(j: number): void {
+    this.off[j] = this.off[this.off.length - 1];
+    this.off.pop();
   }
 }

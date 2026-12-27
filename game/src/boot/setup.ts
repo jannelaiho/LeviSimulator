@@ -179,6 +179,7 @@ export async function bootCore(g: Game): Promise<void> {
     hotelStart: false,
     keepPlace: false,
     left: null,
+    filmSeen: false,
     timeScale: 1,
     virtMs: 0,
     guideFirst: null,

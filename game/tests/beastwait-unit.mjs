@@ -4,7 +4,7 @@ import { installBrowserStubs } from "./helpers/browser.mjs";
 installBrowserStubs();
 globalThis.location = { href: "https://x.fi/", search: "" };
 const swap = {
-  "boot/newPage.ts": `export const mayOpenAgain = (_profiles, asked) => asked || globalThis.page.fresh; export const openPageAgain = async (how, id) => { globalThis.said.push("page " + how + " " + id); return globalThis.page.answers; };`,
+  "boot/newPage.ts": `export const mayOpenAgain = (_profiles, asked) => asked || globalThis.page.fresh; export const openPageAgain = async (how, id, filmSeen) => { globalThis.said.push("page " + how + " " + id + (filmSeen ? " film seen" : "")); return globalThis.page.answers; };`,
   "npc/beast/data.ts": `export const allBeastsHere = () => globalThis.beasts.here; export const loadOtherBeasts = () => globalThis.beasts.load();`,
   "ui/screens.ts": `export class LoadingScreen { constructor(m) { globalThis.said.push(m); } hide() { globalThis.said.push("hide"); } error(m, on) { globalThis.said.push("error " + m); globalThis.ways = on; } }`,
   "content/intro/index.ts": `export const playIntro = async () => { globalThis.said.push("intro"); await globalThis.film?.(); };`,
@@ -161,7 +161,7 @@ const TOLD = "error The rest of the game did not arrive. Check your connection a
   await settled();
   t.asks[1].lose();
   await settled();
-  ok(said().endsWith("Waking the village…,page fresh own"), "trying again asks once more, then opens the page again, for the same new trip");
+  ok(said().endsWith("Waking the village…,page fresh own film seen"), "trying again asks once more, then opens the page again, for the same new trip");
 }
 {
   const t = beginLate(true, { fresh: true, answers: false });
@@ -231,6 +231,17 @@ const TOLD = "error The rest of the game did not arrive. Check your connection a
   await settled();
   ok(said().endsWith(TOLD) && t.asks.length === 1, "a line that says nothing for a long time ends in words, not in waiting for ever");
   globalThis.setTimeout = real;
+}
+
+{
+  const t = beginLate(false, { fresh: true, answers: true }, (g) => (g.run.filmSeen = true));
+  await settled();
+  t.asks[0].arrive();
+  await t.over;
+  ok(
+    said() === "Waking the village…,hide,begin" && !t.g.run.filmSeen,
+    "the new page does not show the film a second time, and a later new trip shows it again",
+  );
 }
 
 const duringFilm = async (change) => {

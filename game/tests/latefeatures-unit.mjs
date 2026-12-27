@@ -118,12 +118,20 @@ const outcome = (p) =>
   let reloads = 0;
   globalThis.location = { href: "https://x.fi/", reload: () => reloads++ };
   globalThis.fetch = async () => ({ ok: true });
-  ok((await openPageAgain("fly", "own")) && reloads === 1, "the page opens again when it answers");
+  ok((await openPageAgain("fly", "own", true)) && reloads === 1, "the page opens again when it answers");
   const start = takeStart();
-  ok(start?.how === "fly" && start.id === "own", "and carries the same start for the same character");
+  ok(start?.how === "fly" && start.id === "own" && start.filmSeen === true, "and carries the same start for the same character");
   globalThis.fetch = async () => Promise.reject(new Error("offline"));
   console.warn = () => {};
   ok(!(await openPageAgain("play", "own")) && reloads === 1, "without a connection it stays");
+  {
+    const { setTimeout: real } = globalThis;
+    globalThis.setTimeout = (fn) => real(fn, 0);
+    globalThis.fetch = (_url, { signal }) => new Promise((_, no) => signal.addEventListener("abort", () => no(new Error("gave up"))));
+    const stays = await Promise.race([openPageAgain("play", "own", false), new Promise((r) => real(r, 200, "never"))]);
+    globalThis.setTimeout = real;
+    ok(stays === false && reloads === 1, "nor does it wait for ever for a page that does not answer");
+  }
   globalThis.fetch = async () => ({ ok: false });
   ok(!(await openPageAgain("play", "own")) && reloads === 1, "and while the server is in trouble");
 }

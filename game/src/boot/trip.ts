@@ -45,7 +45,7 @@ const loadRest = async (g: Game): Promise<void> => {
 };
 
 /** Nobody sets out before every animal has its body and every feature runs: usually they are here long before, on a slow line it shows. */
-const waitForRest = async (g: Game, how: StartHow): Promise<boolean> => {
+const waitForRest = async (g: Game, how: StartHow, filmSeen: boolean): Promise<boolean> => {
   const { run } = g;
   g.title.hide(); // its keys could pick another character for this trip, or start a second try under the error
   run.introPlaying = true;
@@ -61,7 +61,7 @@ const waitForRest = async (g: Game, how: StartHow): Promise<boolean> => {
         const onlyCode = allBeastsHere();
         // a trip carried on in place would not stay in place in a new page, so that one is the player's choice
         const may = onlyCode && active && mayOpenAgain(g.profiles, asked) && (asked || !run.keepPlace);
-        if (may && (await openPageAgain(how, active.id))) return await new Promise<never>(() => {});
+        if (may && (await openPageAgain(how, active.id, filmSeen))) return await new Promise<never>(() => {});
         const text = !onlyCode ? (e instanceof Error ? e.message : String(e)) : g.late.broken ? BROKEN_TEXT : LATE_TEXT;
         const again = await new Promise<boolean>((choose) => screen.error(text, { again: () => choose(true), title: () => choose(false) }));
         if (!again) return false;
@@ -119,11 +119,12 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
     g.cover.drop();
     title.hide();
     hud.root.style.display = "none";
-    await showFilm(g);
+    if (!run.filmSeen) await showFilm(g);
   }
+  run.filmSeen = false;
   if (!allHere(g)) {
     const how = atHotel ? "hotel" : fresh ? "fresh" : profiles.flyIn ? "fly" : "play";
-    if (!(await waitForRest(g, how))) return backToTitle(g);
+    if (!(await waitForRest(g, how, fresh && !MEET_START))) return backToTitle(g);
   }
   if (profiles.store.active !== chosen || profiles.activeSave() !== saved) {
     // an import that was still loading came in meanwhile: this trip would be written over its save

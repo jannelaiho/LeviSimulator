@@ -11,6 +11,8 @@ const N = LOW_END ? 16 : 40;
 const REMOTE_RANGE_M = 25;
 const REMOTE_MAX = LOW_END ? 3 : 8;
 const PUFFS = 4;
+const STEAM_WIDE = 2;
+const STEAM_PUFFS = LOW_END ? 4 : 9;
 const HEAD_M = 1.5;
 const COLD_FROM_C = -1;
 const COLD_FULL_C = -18;
@@ -71,6 +73,7 @@ export class Breath {
   private alpha = new Float32Array(N);
   private peak = new Float32Array(N);
   private vel = new Float32Array(N * 3);
+  private wide = new Float32Array(N).fill(1);
   private age = new Float32Array(N).fill(LIFE_S);
   private next = 0;
   private clock = 1;
@@ -145,7 +148,25 @@ export class Breath {
       this.vel[i * 3 + 1] = -0.12 + n * 0.09 + Math.random() * 0.05;
       this.vel[i * 3 + 2] = fz * speed + fx * side + vz * 0.5;
       this.age[i] = 0;
+      this.wide[i] = 1;
       this.peak[i] = (0.32 + Math.random() * 0.16) * (0.4 + 0.6 * cold);
+    }
+  }
+
+  /** A cloud off hot metal in cold water, rising from a place a hand wide. */
+  steam(x: number, y: number, z: number): void {
+    for (let n = 0; n < STEAM_PUFFS; n++) {
+      const i = this.next;
+      this.next = (this.next + 1) % N;
+      this.pos[i * 3] = x + (Math.random() - 0.5) * 0.2;
+      this.pos[i * 3 + 1] = y + Math.random() * 0.1;
+      this.pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.2;
+      this.vel[i * 3] = (Math.random() - 0.5) * 0.4;
+      this.vel[i * 3 + 1] = 0.5 + Math.random() * 0.9;
+      this.vel[i * 3 + 2] = (Math.random() - 0.5) * 0.4;
+      this.age[i] = 0;
+      this.peak[i] = 1;
+      this.wide[i] = STEAM_WIDE;
     }
   }
 
@@ -168,7 +189,7 @@ export class Breath {
       this.pos[i * 3] += this.vel[i * 3] * dt;
       this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt;
       this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
-      this.size[i] = 0.08 + 0.3 * Math.sqrt(k);
+      this.size[i] = (0.08 + 0.3 * Math.sqrt(k)) * this.wide[i];
       this.alpha[i] = this.peak[i] * Math.min(1, k * 8) * (1 - k) * (1 - k);
     }
     this.points.visible = live > 0 || this.live > 0;

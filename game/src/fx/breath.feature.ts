@@ -1,6 +1,12 @@
 import { defineFeature } from "../features/context";
 import { Breath } from "./breath";
 
+declare module "../features/context" {
+  interface Handles {
+    breath: Breath;
+  }
+}
+
 export default defineFeature("breath", {
   after: ["skiSpray", "net"],
   mount(ctx) {
@@ -13,5 +19,6 @@ export default defineFeature("breath", {
     ctx.onFrame("afterRemotes", (f) => breath.update(f.paused || !f.playing ? 0 : f.dt, f.state, ctx.camera, canvas.height, net.remotes.map.values()), {
       after: ["skiSpray"],
     });
+    return breath;
   },
 });

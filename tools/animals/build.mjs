@@ -1,6 +1,7 @@
 // Sculpts the game's animals: node tools/animals/build.mjs [species…], writes game/src/npc/beast/<species>.bin.
 // A shape is in <species>.mjs beside this file, the coat colours in game/src/npc/beast/coats.ts.
 import fs from "node:fs";
+import { packBody } from "../../game/src/npc/bodyPack.ts";
 import { clamp } from "../character/sdf.mjs";
 import { BONES, meshOf, openness, skin } from "./kit.mjs";
 
@@ -48,5 +49,5 @@ for (const name of asked.length ? asked : ALL) {
   const padded = Buffer.alloc(Math.ceil((head.length + 4) / 4) * 4, " ");
   padded.writeUInt32LE(padded.length - 4, 0);
   head.copy(padded, 4);
-  fs.writeFileSync(new URL(`../../game/src/npc/beast/${name}.bin`, import.meta.url), Buffer.concat([padded, ...chunks]));
+  fs.writeFileSync(new URL(`../../game/src/npc/beast/${name}.bin`, import.meta.url), packBody(Buffer.concat([padded, ...chunks]), VERTEX));
 }

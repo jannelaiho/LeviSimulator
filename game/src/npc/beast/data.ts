@@ -1,4 +1,5 @@
 import { download } from "../../world/download";
+import { unpackBody } from "../bodyPack";
 import * as THREE from "three";
 import { BEAST_FILES, BEASTS, type BeastKind } from "./list";
 
@@ -96,7 +97,8 @@ function pivotsOf(j: BeastJoints): THREE.Vector3[] {
   return p;
 }
 
-function parseBeast(file: ArrayBuffer): BeastData {
+function parseBeast(packed: ArrayBuffer): BeastData {
+  const file = unpackBody(new Uint8Array(packed), VERTEX);
   const bytes = new DataView(file);
   const headLength = bytes.getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, headLength))) as Header;

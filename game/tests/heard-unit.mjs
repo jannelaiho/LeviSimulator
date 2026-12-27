@@ -93,15 +93,20 @@ const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = awa
     onMute: (f) => (mute = f),
   };
   const { give } = new PlayerGive({ net, getState: () => state, toast: () => {}, commands: [], choice: {} });
-  const offered = (cur) => {
+  const offered = (cur, heard = cur) => {
     give.inc = null;
-    net.remotes.map.set(5, { id: 5, nick: "Friend", cur });
+    net.remotes.map.set(5, { id: 5, nick: "Friend", cur, samples: heard ? [heard] : [] });
     net.hearQuest(5, "Friend", "open", "give", [1, 5, "drink", "beer", 1, 3, 4]);
     return !!give.pendingLabel();
   };
   const outdoors = [offered({ x: 5, z: 0, interior: "" }), offered({ x: 50, z: 0, interior: "" }), offered({ x: 1, z: 0, interior: "bar" }), offered(null)];
   assert.deepEqual(outdoors, [true, false, false, false], "a hand-over needs a giver beside me in the same place");
+  const far = { x: 50, z: 0, interior: "" };
+  const inBar = { x: 4, z: 3, interior: "bar" };
+  assert.ok(offered(far, { x: 1, z: 0, interior: "" }), "a giver who came while my page stood still is beside me, though still drawn far off");
+  assert.ok(!offered(far, inBar), "one heard in a room I am not in is not");
   state.interior = { id: "bar", x: 3, z: 3 };
+  assert.ok(offered(far, inBar), "a giver who has just come in to me is beside me too");
   assert.deepEqual([offered({ x: 4, z: 3, interior: "bar" }), offered({ x: 4, z: 3, interior: "pub" })], [true, false], "indoors too");
   offered({ x: 4, z: 3, interior: "bar" });
   sent.length = 0;

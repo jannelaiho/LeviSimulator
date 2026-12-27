@@ -16,10 +16,10 @@ import { AchEngine, cleanChar, type CharAch, type Env, type Grant, type Owed } f
 import { AchStore } from "./store";
 import { AchApp, rewardText } from "./app";
 import { onFeedStat } from "../player/frostafeed";
-import { season, seasonWallMs, toRealNewYear } from "../season";
+import { season, seasonDateMoved, toRealNewYear } from "../season";
 import { tinMark } from "../newyeartin/castMark";
 import { VILLAGE_SQUARE } from "../sim/hopSpots";
-import { forgetNewYear, noNewYear, ownClock, tellNewYear } from "./newYear";
+import { forgetNewYear, noNewYear, tellNewYear } from "./newYear";
 
 export interface AchOptions {
   world: World;
@@ -179,7 +179,7 @@ export class Achievements {
     env.aurora = weather.aurora;
     env.remotes = this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
     const ny = (env.newYear ??= noNewYear());
-    if (this.anyDate || ownClock(seasonWallMs(), this.o.net.remotes.serverNow())) tellNewYear(ny, season(), toRealNewYear());
+    if (this.anyDate || !seasonDateMoved()) tellNewYear(ny, season(), toRealNewYear());
     else forgetNewYear(ny);
     if (!ny.tinRead && (this.tinT += step) >= TIN_LOOK_S) {
       this.tinT = 0;

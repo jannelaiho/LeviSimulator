@@ -3,7 +3,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { AchEngine, freshChar } from "./src/achievements/engine.ts"; export { noNewYear, tellNewYear, forgetNewYear, ownClock, SQUARE_M } from "./src/achievements/newYear.ts"; export { seasonAt, newYearNear } from "./src/season/calendar.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { newState } from "./src/sim/state.ts";`,
+    contents: `export { AchEngine, freshChar } from "./src/achievements/engine.ts"; export { noNewYear, tellNewYear, forgetNewYear, SQUARE_M } from "./src/achievements/newYear.ts"; export { seasonAt, newYearNear } from "./src/season/calendar.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { newState } from "./src/sim/state.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -13,9 +13,23 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
+const seasonCode = (
+  await build({
+    stdin: {
+      contents: `export { season, seasonFrame, seasonDateMoved } from "./src/season/index.ts";`,
+      resolveDir: new URL("..", import.meta.url).pathname,
+      loader: "ts",
+    },
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    write: false,
+    logLevel: "silent",
+  })
+).outputFiles[0].text;
 installStorageStub();
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { AchEngine, freshChar, noNewYear, tellNewYear, forgetNewYear, ownClock, SQUARE_M, seasonAt, newYearNear, rocketsAllowed, newState } = M;
+const { AchEngine, freshChar, noNewYear, tellNewYear, forgetNewYear, SQUARE_M, seasonAt, newYearNear, rocketsAllowed, newState } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -144,10 +158,6 @@ ok(none(play(fresh(), player(), ORDINARY)), "no tin read, no tin one");
 }
 
 {
-  const real = Date.parse("2026-07-10T12:00:00Z");
-  ok(!ownClock(Date.parse("2026-12-31T21:59:00Z"), real), "a date in the address is not the game's own clock");
-  ok(!ownClock(real + 5 * 60_000, real), "nor is one five minutes ahead");
-  ok(ownClock(real - 400, real), "the game's own clock is, a frame late");
   const env = at("2026-12-31T22:00:20Z", { tinRead: true });
   forgetNewYear(env.newYear);
   const s = player({ time: MIDNIGHT });
@@ -157,6 +167,25 @@ ok(none(play(fresh(), player(), ORDINARY)), "no tin read, no tin one");
   s.seasonRockets = 2;
   ok(play(e, s, env).join() === "", "under another date nothing of the New Year is earned, and a tin already read stays earned");
   ok(e.val("ny_tin") === 1 && e.val("ny_real") === 0 && e.val("ny_square") === 0 && e.val("ny_rocket") === 0, "only the tin counts then");
+}
+
+{
+  const page = async (search, n) => {
+    const had = Object.getOwnPropertyDescriptor(globalThis, "location");
+    Object.defineProperty(globalThis, "location", { value: { search, hostname: "levi.example" }, configurable: true });
+    const S = await import("data:text/javascript;base64," + Buffer.from(`${seasonCode}\n// ${n}`).toString("base64"));
+    S.seasonFrame(Date.parse("2026-07-10T12:00:00Z"), 1);
+    const got = { moved: S.seasonDateMoved(), day: S.season().dateKey };
+    if (had) Object.defineProperty(globalThis, "location", had);
+    else delete globalThis.location;
+    return got;
+  };
+  const plain = await page("", 1);
+  ok(!plain.moved && plain.day === "2026-07-10", "a page opened as it is keeps the game's own date, online or not");
+  const typed = await page("?date=2026-12-31T23:59", 2);
+  ok(typed.moved && typed.day === "2026-12-31", "a date typed into the address is known as a moved date");
+  const off = await page("?season=off", 3);
+  ok(!off.moved && off.day !== "2026-12-31", "the season switched off moves no date and is no New Year");
 }
 
 process.exit(bad ? 1 : 0);

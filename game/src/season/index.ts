@@ -89,6 +89,10 @@ function urlDate(wallMs: number): void {
 export function seasonWallMs(): number {
   return lastWall + offsetMs;
 }
+/** True while a date in the address or a debug call has moved the season off the game's clock. */
+export function seasonDateMoved(): boolean {
+  return offsetMs !== 0;
+}
 let nearMinute = Number.NaN;
 let nearAt: number | null = null;
 /** Real minutes until the year changes in Finland, below zero after it; null except from ten minutes before to twenty after. */

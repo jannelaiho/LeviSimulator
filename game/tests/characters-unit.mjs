@@ -928,7 +928,7 @@ for (const last of ["aino", "bertta"]) {
   disk.clear();
   const trip = M.newState(0, 0, 1);
   const char = () => ({ id: "aino", name: "Aino" });
-  const net = { listenQuest() {}, client: { isOnline: false }, remotes: { map: new Map(), serverDate: () => Date.now(), serverNow: () => Date.now() } };
+  const net = { listenQuest() {}, client: { isOnline: false }, remotes: { map: new Map(), serverDate: () => Date.now() } };
   const ach = Object.create(M.Achievements.prototype);
   const store = new M.AchStore();
   store.of("aino").init = true;

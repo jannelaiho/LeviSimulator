@@ -1,3 +1,4 @@
+import type { Sway } from "../npc/anim";
 import { type HandPose, type Pose, SHIN, THIGH } from "../npc/rig";
 import {
   armsHand,
@@ -103,12 +104,21 @@ function standStill(p: Pose, k: number): void {
   p.torsoYaw *= k;
 }
 
+/** Somebody seated keeps the lean of the seat: only the share `k` of what drink added goes. */
+function sitStill(p: Pose, sway: Readonly<Sway>, k: number): void {
+  p.rootRoll -= sway.root * k;
+  p.torsoRoll -= sway.roll * k;
+  p.torsoPitch -= sway.pitch * k;
+}
+
 const wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
 // Callers keep one HandFrame and fill it per frame, so it must not be allocated per call.
 export interface HandFrame {
   yaw: number;
   turn: boolean;
+  /** What drink has done to the pose of somebody who cannot turn the feet. */
+  sway?: Readonly<Sway> | null;
 }
 
 const raised = (a: Act): number => smooth01(a.t / 0.35) * smooth01((a.dur - a.t) / 0.4);
@@ -155,6 +165,7 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       else arm = mix(_a, hold, _rest, smooth01((back - CLINK_BACK_S - CLINK_BEAT_S) / (a.dur - CLINK_AT - CLINK_BACK_S - CLINK_BEAT_S)));
       hp.steady = smooth01(a.t / STILL_IN_S) * smooth01((a.dur - a.t) / SWAY_BACK_S);
       if (f.turn) standStill(p, 1 - hp.steady);
+      else if (f.sway) sitStill(p, f.sway, hp.steady);
       p.torsoPitch += to.lean * met;
       p.torsoRoll += (to.roll ?? 0) * met;
       tilt = CLINK_TILT * met * met;

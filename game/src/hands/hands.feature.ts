@@ -59,7 +59,7 @@ export default defineFeature("hands", {
       const p = ctx.state().player;
       return local.pose(t, yaw, busy, mode === "walk" && !p.bench && Math.abs(p.speed) < 0.4);
     };
-    interiors.playerHand = (p, yaw, turn) => local.roomPose(p, yaw, turn);
+    interiors.playerHand = (p, yaw, turn, sway) => local.roomPose(p, yaw, turn, sway);
     remoteHands.pose = (id, p, g) => remote.pose(id, p, g);
     remoteHands.hidesWeapon = (id, weapon) => remote.hidesWeapon(id, weapon);
     remoteHands.weaponCarried = (id) => remote.carried(id);

@@ -39,6 +39,7 @@ import {
   skiPose,
   skisOnShoulder,
   swapFooting,
+  type Sway,
 } from "../npc/anim";
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, withPose, type WireLook, type WireState, aiTaxiOnWire } from "./protocol";
 import { bathingOnWire, xcFromWire } from "./protocol";
@@ -404,6 +405,7 @@ export interface RemoteHandGate extends GateIn {
   turn: boolean;
   armed: boolean;
   cup: boolean;
+  sway?: Readonly<Sway> | null;
 }
 export const remoteHands: {
   pose: ((id: number, p: Pose, g: RemoteHandGate) => number | null) | null;

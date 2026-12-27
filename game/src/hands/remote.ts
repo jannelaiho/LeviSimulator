@@ -61,6 +61,7 @@ export class RemoteHands {
     a.side = a.vessel === VESSEL.glass || armsHand(a) ? 1 : g.armed || g.cup ? -1 : 1;
     FRAME.yaw = g.yaw;
     FRAME.turn = g.turn && (armsHand(a) || !g.armed);
+    FRAME.sway = g.sway;
     return handPose(p, a, FRAME);
   }
 

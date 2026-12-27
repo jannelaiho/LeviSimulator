@@ -1,5 +1,6 @@
 import type { SimState } from "../sim";
 import type { Body } from "../npc/common";
+import type { Sway } from "../npc/anim";
 import type { Pose } from "../npc/rig";
 import { HAND_RING } from "../sim/carry";
 import { handPose, type HandFrame } from "./pose";
@@ -120,15 +121,17 @@ export class LocalHands {
     const a = this.q.cur;
     if (!a || busy) return null;
     FRAME.yaw = yaw;
+    FRAME.sway = null;
     FRAME.turn = turn && (armsHand(a) || !this.d.rightHand(RIGHT).weapon);
     return handPose(t, a, FRAME);
   }
 
-  roomPose(t: Pose, yaw: number, turn: boolean): void {
+  roomPose(t: Pose, yaw: number, turn: boolean, sway: Readonly<Sway> | null): void {
     const a = this.q.cur;
     if (!a) return;
     FRAME.yaw = yaw;
     FRAME.turn = turn;
+    FRAME.sway = sway;
     const side = a.side;
     a.side = roomSide(this.d.roomAnim(), side);
     handPose(t, a, FRAME);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { guardWrites, isLocal, isWrite, liveSettings, refuseWrites, withoutRoom } from "./e2e/helpers/liveGuard.mjs";
 import { hudLive } from "./e2e/lib.mjs";
 
@@ -88,4 +89,45 @@ assert.equal(live({ shown: false }), false);
 assert.equal(live({ clock: "" }), false);
 assert.equal(live({ search: "?debug" }), false, "a page with debug waits for its player");
 assert.equal(live({ search: "?debug", levi: { state: { player: {} } } }), true);
+const inline = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
+const playwright = JSON.stringify(import.meta.resolve("playwright"));
+const fakeBrowsers = inline(`import { chromium, firefox, webkit } from ${playwright};
+for (const type of [chromium, firefox, webkit]) type.launch = async () => ({
+  async newContext() {
+    const page = { addInitScript() {}, setDefaultTimeout() {}, goto() {} };
+    return {
+      async exposeBinding(name, call) { page.hold = call; },
+      async addInitScript() {},
+      async route() { page.guarded = true; },
+      newPage: async () => page,
+    };
+  },
+  async newPage(options) { return (await this.newContext(options)).newPage(); },
+});`);
+const suitePages = (base) => {
+  const test = `import { chromium, firefox, webkit } from ${playwright};
+for (const type of [chromium, firefox, webkit]) {
+  const browser = await type.launch();
+  for (const page of [await browser.newPage(), await (await browser.newContext()).newPage()]) {
+    console.log("guarded", !!page.guarded);
+    page.hold?.(null, "PUT /api/save");
+  }
+}`;
+  const preload = new URL("e2e/preload.mjs", import.meta.url).href;
+  const run = spawnSync(process.execPath, ["--import", fakeBrowsers, "--import", preload, "--input-type=module", "-e", test], {
+    encoding: "utf8",
+    env: { ...process.env, E2E_ROOM: "a", E2E_BASE: base },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  return run.stdout
+    .replace(/^\[[\d.]+s\] /gm, "")
+    .trim()
+    .split("\n");
+};
+assert.deepEqual(
+  suitePages(LIVE),
+  [...Array(6).fill("guarded true"), ...Array(3).fill("NOT SENT to the live game: PUT /api/save")],
+  "every page of a suite run against a game others play is guarded, and the log says what was held back",
+);
+assert.deepEqual(suitePages("http://127.0.0.1:8787"), Array(6).fill("guarded false"), "a run against a local Worker is unchanged");
 console.log("ok");

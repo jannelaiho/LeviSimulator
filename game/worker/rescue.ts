@@ -55,8 +55,8 @@ export class Saves extends PlainSaves {
     return rows.length;
   }
 
-  async forget(): Promise<void> {
-    await this.ctx.storage.deleteAll();
+  forget(): void {
+    this.ctx.storage.sql.exec(`DELETE FROM saves`);
   }
 }
 

@@ -49,6 +49,7 @@ export class EventJoin {
   torch: TorchRun | null = null;
   sparkUntil = 0;
   lie: { t: number; x: number; z: number; yaw: number; fun: number; best: number; shot: string | null; said: boolean } | null = null;
+  private clapPressedAt: number | null = null;
   private clap = { last: -1, streak: 0, best: 0 };
   private said = new Set<string>();
   private time = 0;
@@ -158,6 +159,9 @@ export class EventJoin {
       priority: 110,
       where: "indoors",
       label: (s) => (this.atGig(s) ? (this.clap.streak >= 4 ? `Clap along (${this.clap.streak} on the beat)` : "Clap along") : null),
+      pressed: () => {
+        this.clapPressedAt = bandNow().t;
+      },
       run: (s) => this.doClap(s),
     });
   }
@@ -174,9 +178,11 @@ export class EventJoin {
 
   private doClap(s: SimState): void {
     const b = bandNow();
+    const t = this.clapPressedAt ?? b.t;
+    this.clapPressedAt = null;
     if (!b.playing) return;
     this.stats.claps++;
-    const ph = (b.t % 0.5) / 0.5;
+    const ph = (t % 0.5) / 0.5;
     const on = ph < CLAP_WIN * ease() || ph > 1 - CLAP_WIN * ease();
     if (on) {
       this.stats.onBeat++;

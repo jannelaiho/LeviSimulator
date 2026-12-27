@@ -5,28 +5,28 @@ import { driveOf } from "../sim/vehicleBase";
 import { propsRegistry } from "../world/propsRegistry";
 import { collideThin } from "../world/thinSolids";
 import { inTree } from "../world/trunks";
-import { friendMaySee, LEFT_CAR, type StrayEyes, strayToClear } from "./strayCars";
+import { carsHeard, friendMaySee, type StrayEyes, strayToClear } from "./strayCars";
 
 const CHECK_S = 2;
 const SEEN_M = 600;
 
 export default defineFeature("straycars", {
-  after: ["net", "leftcars", "impacts"],
+  after: ["net", "leftcars", "impacts", "ownsled"],
   mount(ctx) {
     const { map } = ctx.get("net").remotes;
     const left = ctx.get("leftcars").others;
     const sight = { cam: ctx.camera.position, frustum: new THREE.Frustum() };
     const view = new THREE.Matrix4();
     const probe = new THREE.Vector3();
-    const leftAt: StrayEyes["leftAt"] = (x, z, m, but) => {
-      for (const c of left.values()) if (Math.hypot(c.x - x, c.z - z) < m && !but(LEFT_CAR, c.x, c.z)) return true;
-      return false;
-    };
+    const sleds = ctx.get("ownsled").others;
     const eyes: StrayEyes = {
       hidden: (x, z) => unseen(sight, x, ctx.world.heightAt(x, z), z, SEEN_M),
       friendMaySee: (x, z, shared) => friendMaySee(map, x, z, shared),
-      heardAt: (x, z, m, but) => leftAt(x, z, m, but) || !!ctx.get("impacts").crash.parked?.heardAt(x, z, m, but),
-      leftAt,
+      ...carsHeard(
+        () => left.values(),
+        () => sleds.values(),
+        () => ctx.get("impacts").crash.parked,
+      ),
       unreported: (propId) => !!ctx.get("impacts").crash.parked?.unreported(propId),
       restsAt: (propId) => ctx.get("impacts").crash.parked?.restsAt(propId) ?? null,
       solidAt: (x, z, r) =>

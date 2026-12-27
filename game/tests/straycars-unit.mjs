@@ -5,7 +5,7 @@ import { readVillage } from "./helpers/village.mjs";
 
 installBrowserStubs({ noisyPixels: true });
 const M = await bundleWorld(`
-export { friendMaySee, outOfPlace, strayToClear } from "./src/drive/strayCars.ts";
+export { carsHeard, friendMaySee, outOfPlace, strayToClear } from "./src/drive/strayCars.ts";
 export { applyDriveCommand, driveOf, makeVehicle } from "./src/sim/vehicle.ts";
 export { newState } from "./src/sim/state.ts";
 `);
@@ -328,6 +328,59 @@ const next = (
     !next(g, nearHome, { spares, leftAt: (x, z, m) => Math.hypot(x - home.x, z - home.z) < m }),
     "the car waits while a friend's left car is what stands in its place: the friend's game knows whether that stays",
   );
+  {
+    const out = { x: first.x - home.x, z: first.z - home.z };
+    const len = Math.hypot(out.x, out.z);
+    const friend = player(first.x + (out.x / len) * 395, first.z + (out.z / len) * 395);
+    const sees = (o) => Math.hypot(o.x - friend.cur.x, o.z - friend.cur.z) < 400;
+    const got = next(g, nearHome, { spares, friends: [friend] });
+    ok(
+      sees(first) && !sees(home) && !sees(g.v) && got?.id === g.v.id && !sees(got.home),
+      "a spare place that a friend may see is passed over, though the friend sees neither the car nor its own place",
+    );
+  }
+  {
+    g.d.vehicles.splice(g.d.vehicles.indexOf(sled), 1);
+    const at = (o) => [{ x: o.x, z: o.z }];
+    const none = () => [];
+    const never = () => false;
+    const withSled = M.carsHeard(
+      none,
+      () => at(home),
+      () => null,
+    );
+    ok(next(g, nearHome, { spares, ...withSled })?.home.x === first.x, "a friend's own snowmobile in the car's place sends it to a spare place in my game too");
+    const sledInFirst = M.carsHeard(
+      none,
+      () => at(first),
+      () => null,
+    );
+    ok(
+      next(g, nearHome, { spares, heardAt: (x, z, m, but) => sledInFirst.heardAt(x, z, m, but) || Math.hypot(x - home.x, z - home.z) < m })?.home.x ===
+        second.x,
+      "and one in a spare place keeps the car out of it",
+    );
+    const withLeft = M.carsHeard(
+      () => at(home),
+      none,
+      () => null,
+    );
+    ok(
+      withLeft.heardAt(home.x, home.z, 5, never) && withLeft.leftAt(home.x, home.z, 5, never) && !next(g, nearHome, { spares, ...withLeft }),
+      "a friend's left car is both heard and left, so the car waits",
+    );
+    ok(withSled.heardAt(home.x, home.z, 5, never) && !withSled.leftAt(home.x, home.z, 5, never), "a friend's snowmobile is heard but never left: it stays");
+    ok(
+      !withLeft.heardAt(home.x, home.z, 5, () => true) && !withSled.heardAt(home.x, home.z, 5, () => true),
+      "one that stands squarely in the next place is ignored, as my own would be",
+    );
+    const room = M.carsHeard(none, none, () => ({ heardAt: (x, z, m, but) => !but(77, x, z) }));
+    ok(
+      room.heardAt(0, 0, 5, never) && !room.heardAt(0, 0, 5, (id) => id === 77) && !room.leftAt(0, 0, 5, never),
+      "what the room says of parked cars is asked as well",
+    );
+    g.d.vehicles.push(sled);
+  }
   const traffic = M.makeVehicle(g.s, "car", home.x + 1.5, home.z, 0, "#ffffff", flat);
   traffic.entered = true;
   g.d.vehicles.splice(g.d.vehicles.indexOf(sled), 1);

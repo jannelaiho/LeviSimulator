@@ -51,6 +51,23 @@ export function friendMaySee(players: HeardPlayers, x: number, z: number, shared
   return false;
 }
 
+/**
+ * What the room says stands somewhere without my game having put it up. A friend's left car and a friend's own snowmobile come as `LEFT_CAR`;
+ * only the left car may still be cleared away by its owner's game, the snowmobile stays.
+ */
+export function carsHeard(
+  left: () => Iterable<Spot>,
+  sleds: () => Iterable<Spot>,
+  parked: () => Pick<StrayEyes, "heardAt"> | null | undefined,
+): Pick<StrayEyes, "heardAt" | "leftAt"> {
+  const among = (cars: Iterable<Spot>, x: number, z: number, m: number, but: (propId: number, x: number, z: number) => boolean): boolean => {
+    for (const c of cars) if (Math.hypot(c.x - x, c.z - z) < m && !but(LEFT_CAR, c.x, c.z)) return true;
+    return false;
+  };
+  const leftAt: StrayEyes["leftAt"] = (x, z, m, but) => among(left(), x, z, m, but);
+  return { leftAt, heardAt: (x, z, m, but) => leftAt(x, z, m, but) || among(sleds(), x, z, m, but) || !!parked()?.heardAt(x, z, m, but) };
+}
+
 export interface StrayEyes {
   /** out of my view */
   hidden(x: number, z: number): boolean;

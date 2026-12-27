@@ -9,7 +9,7 @@ const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
     contents:
-      'export * from "./src/pikefrenzy/rules.ts"; export * from "./src/pikefrenzy/sim.ts"; export { openTrip } from "./src/events/done.ts"; export { default as feature } from "./src/pikefrenzy/pikefrenzy.feature.ts";',
+      'export * from "./src/pikefrenzy/rules.ts"; export * from "./src/pikefrenzy/sim.ts"; export { openTrip } from "./src/events/done.ts"; export { default as feature } from "./src/pikefrenzy/pikefrenzy.late.feature.ts";',
     resolveDir: root,
     loader: "ts",
   },

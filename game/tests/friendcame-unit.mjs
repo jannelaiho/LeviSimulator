@@ -11,7 +11,7 @@ const SELF = 1;
 
 const { M } = await loadFeature(
   `
-export { default as barShare } from "./src/interiors/barShare.feature.ts";
+export { default as barShare } from "./src/interiors/barShare.late.feature.ts";
 export { default as loyly } from "./src/interiors/loyly.feature.ts";
 export { default as avanto } from "./src/avanto/avanto.feature.ts";
 export { default as cabins } from "./src/cabins/cabins.feature.ts";

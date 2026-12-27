@@ -490,6 +490,84 @@ export async function skipScene(page) {
   return true;
 }
 
+const NOT_FOR_CHAT = ["driver", "police", "lost", "reindeer", "bear", "moose", "dog", "game"];
+const HOLD_TALKS = /invite|say goodbye|ask the way/;
+const chatWith = (page, role, near) =>
+  page.evaluate(
+    ([role, near, never]) => {
+      const { x, z } = near ?? window.__play.me();
+      let best = null;
+      let bestD = Number.POSITIVE_INFINITY;
+      for (const b of window.__levi.npcs.hittables([])) {
+        if (!b.role || !b.onTalk || b.noTalk || b.fight || never.includes(b.role) || (role && b.role !== role)) continue;
+        const d = Math.hypot(b.x - x, b.z - z);
+        if (d < bestD) [best, bestD] = [b, d];
+      }
+      window.__play.chatWith = best;
+      const bubbles = window.__levi.npcs.bubbles;
+      if (!window.__play.heard) {
+        window.__play.heard = [];
+        const say = bubbles.say.bind(bubbles);
+        bubbles.say = (text, pos, o) => {
+          window.__play.heard.push({ line: `${o?.who ?? "?"}: ${text}`, by: o?.speaker ?? null });
+          return say(text, pos, o);
+        };
+      }
+      return best ? best.role : null;
+    },
+    [role, near, NOT_FOR_CHAT],
+  );
+const chatPlace = (page) =>
+  page.evaluate(() => {
+    const b = window.__play.chatWith;
+    const me = window.__play.me();
+    const mine = window.__levi.npcs.talkTarget(me.x, me.z, window.__levi.state.player.yaw)?.body === b;
+    const front = { x: b.x - Math.sin(b.yaw) * 1.4, z: b.z - Math.cos(b.yaw) * 1.4 };
+    return { x: b.x, z: b.z, front, d: Math.hypot(b.x - me.x, b.z - me.z), mine, offered: window.__leviAction().offered, prompt: window.__leviPromptAll() };
+  });
+
+/**
+ * Talks to a villager who may be walking: goes up to the nearest one who can be talked to (to `near`, else to the player; `role` asks for
+ * one role), following them until E offers the talk, then holds E and picks `pick` from their wheel ("soc:chat" is "Just chat", "soc:way",
+ * "soc:inv:drink"), or taps E when `pick` is null. Returns { role, said, heard }: what they said in bubbles from the key on, as "Who: text",
+ * and everything anybody said meanwhile.
+ * It stops in front of them: from behind, E picks their pocket. Throws, with what E offered, when the villager cannot be reached or
+ * something else there takes E (a door, a stand, somebody lying on the ground).
+ */
+export async function chat(page, { role = null, near = null, pick: id = "soc:chat", tries = 8 } = {}) {
+  await outdoors(page, "chat");
+  const who = await chatWith(page, role, near);
+  if (!who) throw new Error(`chat: nobody ${role ? `with the role ${role} ` : ""}can be talked to out here`);
+  let at = await chatPlace(page);
+  if (at.d > 60) await goNear(page, at);
+  const offers = (a) => a.mine && (id ? HOLD_TALKS.test(a.prompt) : a.offered === "talk");
+  let from = 0;
+  for (let i = 0, talking = false; !talking; i++) {
+    if (i === tries) throw new Error(`chat: the ${who} is ${at.d.toFixed(1)} m away and E offers ${at.offered ?? "nothing"} ("${at.prompt}")`);
+    // from behind E picks their pocket, and a run into them knocks them over
+    if (at.d > 10) await walk(page, at, { stop: 6, max: 15 }).catch(() => {});
+    else if (!offers(at)) await walk(page, at.front, { stop: 0.5, run: false, max: 15 }).catch(() => {});
+    await face(page, await chatPlace(page));
+    at = await chatPlace(page);
+    if (!offers(at)) continue;
+    from = await page.evaluate(() => window.__play.heard.length);
+    const runs = await page.evaluate(() => window.__leviAction().runs);
+    // a walker can step out of reach during the key
+    if (id) {
+      await holdKey(page, "KeyE", 0.9);
+      talking = !!(await until(page, () => window.__levi.choice.info.open, null, 1000));
+    } else {
+      await page.keyboard.press("KeyE", { delay: 90 });
+      talking = !!(await until(page, (n) => window.__leviAction().runs > n && window.__leviAction().ran === "talk", runs, 1000));
+    }
+    at = await chatPlace(page);
+  }
+  if (id) await pick(page, id);
+  await simWait(page, 1);
+  const heard = await page.evaluate((n) => window.__play.heard.slice(n).map((h) => ({ line: h.line, theirs: h.by === window.__play.chatWith })), from);
+  return { role: who, said: heard.filter((h) => h.theirs).map((h) => h.line), heard: heard.map((h) => h.line) };
+}
+
 /** Walks up to a quest giver (`herder`, `bartender`, `instructor`: `GiverId` in quests/defs.ts), presses E and skips their scene. Returns the ids on their wheel, or null. */
 export async function talk(page, giver) {
   await outdoors(page, "talk");

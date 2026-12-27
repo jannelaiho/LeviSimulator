@@ -805,6 +805,12 @@ export async function worldTogether(pages, minutes, offset) {
 export async function dateTogether(pages, date) {
   const read = await Promise.all(pages.map((page) => page.evaluate((d) => window.__leviSeason.setDate(d), date)));
   if (read.includes(false)) throw new Error(`dateTogether: the season cannot read "${date}": use "2026-12-31", "2026-12-31T23:59" or "12-31T23" (no seconds)`);
+  // the season follows the new date in the page's next frame
+  const [month, day] = /(\d{1,2})-(\d{1,2})(?:[T ]|$)/.exec(date.trim()).slice(1).map(Number);
+  const there = await Promise.all(
+    pages.map((page) => until(page, ([m, d]) => window.__leviSeason.season.month === m && window.__leviSeason.season.day === d, [month, day], 5000)),
+  );
+  if (there.some((reached) => !reached)) throw new Error(`dateTogether: the season did not reach ${date} within 5 s`);
 }
 
 // the world's schedule follows the real time of the run: a storm holds the lifts, and it bends the weather for a minute after it ends

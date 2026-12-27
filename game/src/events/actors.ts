@@ -216,8 +216,8 @@ export interface Clearing {
   dt: number;
 }
 
-const LENS_M = 0.9;
-const LENS_ABOVE_M = 2.3;
+const LENS_M = 0.55;
+const LENS_ABOVE_M = 1.9;
 /** Somebody so near the camera would fill the picture with a sleeve cut open. */
 const inTheLens = ({ cam }: Ctx, a: Actor): boolean => {
   const up = cam.y - a.y;

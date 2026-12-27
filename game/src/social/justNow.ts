@@ -19,6 +19,8 @@ export class JustNow {
   fellOnSkis = false;
   readonly offLift = trace();
   lift = "";
+  /** metres from where the ride began to where it ended */
+  rode = 0;
   readonly outOfCar = trace();
   car = -1;
   readonly cameOut = trace();
@@ -37,6 +39,7 @@ export class JustNow {
   private dips = 0;
   private climbs = 0;
   private riding = "";
+  private readonly boarded = trace();
   private hadSkis = false;
   private peeing = false;
 
@@ -47,6 +50,7 @@ export class JustNow {
     const dips = s.dips ?? 0;
     const climbs = s.ice?.climbSeq ?? 0;
     const peeing = !!p.pee;
+    if (p.mode === "lift" && this.mode !== "lift") this.mark(this.boarded, s);
     const jumped = Math.hypot(p.x - this.x, p.z - this.z) > JUMP_M;
     if (this.started) {
       if (p.mode === "crashed" && this.mode !== "crashed" && climbs === this.climbs) {
@@ -56,6 +60,7 @@ export class JustNow {
       if (this.mode === "lift" && (p.mode === "ski" || p.mode === "walk") && !p.liftDrop && !jumped) {
         this.mark(this.offLift, s);
         this.lift = this.riding;
+        this.rode = Math.hypot(p.x - this.boarded.x, p.z - this.boarded.z);
       }
       if (this.mode === "drive" && p.mode === "walk" && this.driving >= 0 && !jumped) {
         this.mark(this.outOfCar, s);

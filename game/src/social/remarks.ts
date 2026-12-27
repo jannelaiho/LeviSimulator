@@ -24,7 +24,7 @@ export interface Moment {
   just: JustNow;
   /** how many times in a row the player has spoken to this one, this time included */
   times: number;
-  /** walks with the player, so was there too */
+  /** walks with the player, or came out of the last room with them */
   companion: boolean;
   venue: (id: string) => VenueData | undefined;
   liftType: (id: string) => LiftType | undefined;
@@ -44,6 +44,9 @@ export interface Remark {
 
 const SAW_M = 40;
 const AT_DOOR_M = 15;
+const LONG_RIDE_M = 300;
+/** Wet hair is still wet when leaving this soon after a dip. */
+const DRIES_S = 40;
 const NUMBERS = ["", "", "", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const HOT: ReadonlySet<ItemId> = new Set(["coffee", "kaakao", "glogi", "teraglogi"]);
 const COLD_BEER: ReadonlySet<ItemId> = new Set(["beer", "ipa", "stout", "haalarikalja"]);
@@ -63,6 +66,10 @@ const saw = (m: Moment, at: Trace, seconds: number): boolean => ago(m, at) < sec
 const hand = (m: Moment): ItemId | null => {
   const h = m.s.carry?.hand;
   return h && h.sips > 0 ? h.item : null;
+};
+const hairFrozen = (m: Moment): boolean => {
+  const { dipped, cameOut } = m.just;
+  return ago(m, dipped) < 90 && cameOut.t >= dipped.t && cameOut.t - dipped.t < DRIES_S && m.wx.hereC < -4;
 };
 const weapon = (m: Moment) => m.s.crime?.weapon?.id ?? null;
 const cameFrom = (m: Moment, ...kinds: string[]): boolean => {
@@ -99,7 +106,7 @@ export const REMARKS: readonly Remark[] = [
   {
     id: "off-lift-on-foot",
     about: "did",
-    when: (m) => saw(m, m.just.offLift, 60) && !m.s.stats.hasSkis && UPHILL_RIDES.has(m.liftType(m.just.lift)),
+    when: (m) => saw(m, m.just.offLift, 60) && m.just.rode > LONG_RIDE_M && !m.s.stats.hasSkis && UPHILL_RIDES.has(m.liftType(m.just.lift)),
     say: ["You took the lift and forgot the skis. That's a long walk with a view."],
   },
   {
@@ -138,13 +145,13 @@ export const REMARKS: readonly Remark[] = [
   {
     id: "dipped",
     about: "did",
-    when: (m) => !m.companion && ago(m, m.just.dipped) < 90 && m.s.stats.warmth < 80 && m.wx.hereC < -4,
+    when: (m) => !m.companion && hairFrozen(m),
     say: ["Your hair is frozen solid. Ice hole or very strong gel?"],
   },
   {
     id: "from-the-sauna",
     about: "did",
-    when: (m) => cameFrom(m, "sauna") && m.s.stats.warmth > 90 && m.wx.hereC < -4,
+    when: (m) => cameFrom(m, "sauna") && m.s.stats.warmth > 90 && m.wx.hereC < -4 && !hairFrozen(m),
     say: ["You're steaming. Stand here a minute, my hands are cold."],
   },
   {
@@ -175,7 +182,7 @@ export const REMARKS: readonly Remark[] = [
     id: "from-the-rental",
     about: "did",
     when: (m) => cameFrom(m, "rental") && m.just.gotSkisThere,
-    say: ["New rental boots? They stop hurting once you can't feel your feet."],
+    say: ["Ski boots. They stop hurting once you can't feel your feet."],
   },
   {
     id: "peed",

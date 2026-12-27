@@ -102,6 +102,7 @@ export class NpcSocial {
   private menuFor: Body | null = null;
   private readonly just = new JustNow();
   private readonly noticing = new Noticing();
+  private readonly cameOutWith = new WeakMap<Body, { t: number; who: number }>();
   private spokenTo: Body | null = null;
   /** bodies are used again for other people */
   private spokenToWho = 0;
@@ -185,12 +186,17 @@ export class NpcSocial {
         wx,
         just: this.just,
         times,
-        companion: !!this.isFollower(b),
+        companion: !!this.isFollower(b) || this.sharedRoom(b),
         liftType: (id) => this.d.world.features.lifts.find((l) => l.id === id)?.type,
         venue: (id) => this.d.world.features.venues.find((v) => v.id === id),
       },
       this.rng,
     );
+  }
+
+  private sharedRoom(b: Body): boolean {
+    const visit = this.cameOutWith.get(b);
+    return !!visit && visit.t === this.just.cameOut.t && visit.who === hashBody(b);
   }
 
   private nextHappening(s: SimState): string | null {
@@ -441,7 +447,9 @@ export class NpcSocial {
     if (!inside && this.wasInside && this.inside.length) {
       for (const c of this.inside.splice(0)) {
         const q = this.peds.socialRevive(p.x + (this.rng() - 0.5) * 1.5, p.z + (this.rng() - 0.5) * 1.5, c.who);
-        if (q) this.followers.push({ p: q, kind: c.kind, until: this.t + AFTER_VENUE_S, lineT: this.t + 20 });
+        if (!q) continue;
+        this.cameOutWith.set(q, { t: this.just.cameOut.t, who: hashBody(q) });
+        this.followers.push({ p: q, kind: c.kind, until: this.t + AFTER_VENUE_S, lineT: this.t + 20 });
       }
     }
     this.wasInside = inside;

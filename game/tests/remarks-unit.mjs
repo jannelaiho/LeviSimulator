@@ -36,6 +36,7 @@ const moment = ({ at, ...o } = {}) => {
   just.t = NOW;
   just.car = 7;
   just.lift = "chair";
+  just.rode = 900;
   const m = {
     role: "local",
     x: 5,
@@ -112,6 +113,7 @@ const SCENES = {
     happened("offLift", 10, stats({ hasSkis: true })),
     happened("offLift", 10, far),
     happened("offLift", 10, (m) => (m.just.lift = "carpet")),
+    happened("offLift", 10, (m) => (m.just.rode = 15)),
   ],
   "off-lift": [happened("offLift", 10, stats({ hasSkis: true })), happened("offLift", 10)],
   "smashed-car": [car({ damage: 60 }), car({ damage: 10 }), car({ damage: 60 }, 80), car({ damage: 60, kind: "snowmobile" })],
@@ -121,15 +123,16 @@ const SCENES = {
   kicksled: [car({ kind: "kicksled" }), car({})],
   "through-the-ice": [(m) => (m.s.ice = { wet: 60 }), (m) => (m.s.ice = { wet: 0, plunges: 1 })],
   dipped: [
-    happened("dipped", 60, stats({ warmth: 55 })),
-    happened("dipped", 60, all(stats({ warmth: 55 }), weather({ hereC: 2 }))),
-    happened("dipped", 200, stats({ warmth: 55 })),
-    happened("dipped", 60, stats({ warmth: 100 })),
-    happened("dipped", 60, all(stats({ warmth: 55 }), beside)),
+    all(happened("dipped", 60), happened("cameOut", 40)),
+    all(happened("dipped", 60), happened("cameOut", 40), weather({ hereC: 2 })),
+    all(happened("dipped", 200), happened("cameOut", 180)),
+    all(happened("dipped", 80), happened("cameOut", 10)),
+    all(happened("dipped", 60), happened("cameOut", 40), beside),
   ],
   "from-the-sauna": [
     cameFrom("sauna", stats({ warmth: 100 })),
     cameFrom("sauna"),
+    cameFrom("sauna", all(stats({ warmth: 100 }), happened("dipped", 30))),
     cameFrom("bar", stats({ warmth: 100 })),
     cameFrom("sauna", all(stats({ warmth: 100 }), weather({ hereC: 3 }))),
   ],
@@ -290,7 +293,7 @@ step({ mode: "walk", x: 500 });
 ok(never("offLift"), "a jump away from a lift is not a ride to its end");
 step({ mode: "lift", liftId: "chair" });
 step({ mode: "ski", x: 501, liftId: null });
-ok(just.offLift.t === just.t && just.offLift.x === 501 && just.lift === "chair", "getting off a lift is noticed");
+ok(just.offLift.t === just.t && just.offLift.x === 501 && just.lift === "chair" && just.rode === 1, "getting off a lift is noticed");
 step({ mode: "crashed", fallWearingSkis: true });
 step({ mode: "crashed" });
 ok(just.fell.t === just.t - 1 && just.fellOnSkis, "a fall counts once, with what was on the feet");

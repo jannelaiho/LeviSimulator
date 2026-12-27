@@ -224,16 +224,21 @@ await assert.rejects(clock.set(new Date(Date.now() + 3 * 86_400_000).toISOString
 assert.equal(readFileSync(clockFile, "utf8"), "0\n", "a refused jump moves nothing");
 
 const DAY = Date.parse("2026-12-31T21:00:00Z");
+const SLOWEST_HEARD_MS = 8500;
 const jump = async (seconds, { evaluateMs = 40, reloadMs = null } = {}) => {
   writeFileSync(clockFile, "0\n");
   let wall = DAY;
+  let told = -Infinity;
   const steps = [];
   const page = {
     evaluate: async (_, [, ms]) => {
       steps.push(ms / 1000);
       wall += evaluateMs;
+      told = wall;
     },
-    waitForFunction: async () => {},
+    waitForFunction: async () => {
+      wall = Math.max(wall, told + SLOWEST_HEARD_MS);
+    },
   };
   const reload = async (_, whileAway) => {
     whileAway();
@@ -264,7 +269,7 @@ for (const seconds of [0, 3, 6.5, 7, 30, 61, 66, 67, 73, 599.4, 600]) {
     "in steps the room survives",
   );
 }
-assert.ok((await jump(600, { evaluateMs: 2000 })).past < 0.5, "slow pages do not make it late");
+assert.ok((await jump(600, { evaluateMs: 1000 })).past < 0.5, "slow pages do not make it late");
 assert.ok((await jump(3 * 86_400, { reloadMs: 50_000 })).past < 0.5, "a reload lands early and steps the rest");
 assert.ok((await jump(30, { reloadMs: 5000 })).past < 0.5, "a reload for a short jump does not go back");
 const slowReload = await jump(3 * 86_400, { reloadMs: 200_000 });

@@ -6,6 +6,7 @@ export class Saves extends RescueSaves {
     if (how === "wipe") sql.exec(`DELETE FROM saves`);
     for (const id of ids) {
       if (how === "lose") sql.exec(`DELETE FROM saves WHERE id = ?`, id);
+      if (how === "touch") sql.exec(`UPDATE saves SET at = ? WHERE id = ?`, Date.now(), id);
       if (how === "damage") sql.exec(`UPDATE saves SET data = 'broken' WHERE id = ?`, id);
     }
   }

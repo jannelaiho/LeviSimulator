@@ -1,5 +1,5 @@
 import { sceneTaken } from "../cutscene/holdSkip";
-import { eyesFit, OwnEyes, setNear } from "../player/ownEyes";
+import { cameraTaken, eyesFit, OwnEyes, setNear } from "../player/ownEyes";
 import { feetDrop } from "../world/drawnRoofs";
 import * as THREE from "three";
 import { hourOfDay, step, TICK, type PlayerState } from "../sim";
@@ -264,17 +264,7 @@ export class FrameLoop {
 
   private eyesBusy(): boolean {
     const { host, choice } = this.g;
-    return (
-      sceneTaken() ||
-      this.phone.selfie ||
-      !!host.get("ride").riding ||
-      host.get("tours").riding ||
-      !!host.get("heliFly").flight ||
-      !!host.get("join").busy ||
-      !!host.get("minigames").current ||
-      choice.isOpen ||
-      host.get("events").karaoke.active
-    );
+    return cameraTaken(sceneTaken(), this.phone, host, choice);
   }
 
   private handsFull(): boolean {

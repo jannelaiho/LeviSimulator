@@ -103,6 +103,11 @@ export class ParkedSync {
     return false;
   }
 
+  restsAway(propId: number, x: number, z: number, m: number): boolean {
+    const p = this.tracks.get(propId)?.target;
+    return !!p && !(p[8] & PK.moving) && Math.hypot(p[1] / 100 - x, p[2] / 100 - z) > m;
+  }
+
   unreported(propId: number): boolean {
     const t = this.tracks.get(propId);
     return !!t && (!!t.driving || !!t.untold);

@@ -292,6 +292,7 @@ export class Avatar {
     const ht = t as HandPose;
     ht.held = 0;
     ht.heldTilt = 0;
+    ht.steady = 0;
     let handAt = 0;
     if (!fallen) {
       const hr = this.hands?.(t, mode, p.yaw, em != null || !!p.clm || !!p.pee || (p.climb ?? 0) > 0.05 || h.busk > 0 || h.throwAt >= 0);

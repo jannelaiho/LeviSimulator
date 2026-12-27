@@ -1293,6 +1293,7 @@ export class RemotePlayer {
     const tph = tp as HandPose;
     tph.held = 0;
     tph.heldTilt = 0;
+    tph.steady = 0;
     const throwing = this.held.at >= 0 && this.held.at < THROW_TOTAL;
     const climbing = mode === "walk" && climbFromWire(s.vcol) != null;
     let handling = false;

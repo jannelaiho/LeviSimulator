@@ -29,13 +29,14 @@ export { LocalHands } from "./src/hands/local.ts";
 export { RemoteHands } from "./src/hands/remote.ts";
 export { VESSEL } from "./src/hands/proto.ts";
 export { F } from "./src/net/protocol.ts";
+export { drunkOverlay, idlePose } from "./src/npc/anim.ts";
 export { newPose } from "./src/npc/rig.ts";
 ${DRAWN_FIGURE}`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 const { ActionKeys, debugAction, promptFor, registerAction, PRIORITY, PlayerGive, Clinks, Raises, validClink, clinkPeer, CLINK_RANGE_M } = M;
 const { GLASS_R, glassAt, reachFor, shoulderHeight, ActQueue, newAct, CLINK_AT, CLINK_S, RAISE_MAX_S, handPose, LocalHands, RemoteHands, VESSEL, F } = M;
-const { newPose, Vector3 } = M;
+const { newPose, idlePose, drunkOverlay, Vector3 } = M;
 const { makeLayout, sitOn, benchPose, onBench, onRoomSeat, setViewYaw, whereSeated, InteriorSystem } = M;
 
 const WALKING = [0, 0, 0, 0, 0];
@@ -73,7 +74,7 @@ assert.deepEqual([clinkPeer("open", [8], 7), clinkPeer("open", [7], 7), clinkPee
 }
 
 /** The middle of the glass in the right hand of a figure as the game draws it. */
-const heldGlass = (p, look, at) => drawFigure(M, p, look, { ...at, time: clock / 1000 }).hand(false, 0.06, 0.04);
+const heldGlass = (p, look, at) => drawFigure(M, p, look, { time: clock / 1000, ...at }).hand(false, 0.06, 0.04);
 const arm = () => ({ sh: 0, el: 0, out: 0, tw: 0, lean: 0 });
 const same = (got, want, m) => assert.ok(got.length === want.length && got.every((x, i) => Math.abs(x - want[i]) < 1e-6), `${m} (${got} for ${want})`);
 const v = new Vector3();
@@ -572,7 +573,7 @@ const drawnGlass = (move, who) => {
   handPose(p, a, { yaw: who.yaw, turn: !who.sit });
   const at = who.sit ? {} : who;
   who.sit?.(at);
-  return heldGlass(p, who.look, { x: at.x, y: at.y, z: at.z, yaw: who.yaw });
+  return heldGlass(p, who.look, { time: clock / 1000, ...at, yaw: who.yaw });
 };
 const gap = (a, b) => {
   const [m2, m1] = clinkBoth();
@@ -971,6 +972,53 @@ const tapE = () => {
   online = true;
   myFriends.get(1).cur = seen(friend, 0);
   assert.doesNotMatch(frames(6), /Clink/, "and the prompt is kept a moment only for somebody seated");
+}
+
+{
+  const SEEDS = [0.05, 0.37, 0.81];
+  const DRUNK = 0.4;
+  let worst = 0;
+  let worstAt = "";
+  for (const mine2 of [LOOK, SMALL, LARGE])
+    for (const theirs2 of [LOOK, SMALL, LARGE])
+      for (const apart of [0.5, 0.7, 0.9, 1.1, CLINK_RANGE_M - 0.01]) {
+        const a = onFeet({ x: 0, z: 0, yaw: 0 }, mine2);
+        const b = onFeet({ x: 0, z: -apart, yaw: Math.PI }, theirs2);
+        setBoth(null, a, b);
+        assert.match(frames(5), /Clink glasses with Friend/);
+        const [m2, m1] = clinkBoth();
+        for (const [i, seed] of SEEDS.entries())
+          for (const drunk of [0, DRUNK])
+            for (let t = 100; t < 145; t += 2.9) {
+              const idles = (who, own) => ({
+                ...who,
+                look: { ...who.look, seed: own },
+                time: clock / 1000 + t,
+                pose: (p) => drunkOverlay(idlePose(p, t, 5, own), drunk, t, own),
+              });
+              const off = Math.abs(drawnGlass(m2, idles(a, seed)).distanceTo(drawnGlass(m1, idles(b, SEEDS[(i + 1) % 3]))) - 2 * GLASS_R);
+              if (off <= worst) continue;
+              worst = off;
+              worstAt = `${mine2.scale} and ${theirs2.scale}, ${apart} m apart, ${drunk ? "drunk" : "sober"}`;
+            }
+      }
+  assert.ok(worst < 0.03, `standing friends' glasses touch however they shift their weight, at most 3 cm off (${(worst * 100).toFixed(1)} cm for ${worstAt})`);
+}
+
+{
+  const sway = (kind, t) => {
+    const p = idlePose(newPose(), 110, 5, 0.37);
+    const a = newAct(kind, VESSEL.glass, NaN, false, "k");
+    a.hold = a.to = { sh: 0.4, el: 1.2, out: 0.1, tw: 0.3, lean: 0 };
+    a.t = t;
+    handPose(p, a, { yaw: 0, turn: true });
+    return drawFigure(M, p, { ...LOOK, seed: 0.37 }, { time: 100_110 }).motion.hipX;
+  };
+  assert.ok(Math.abs(sway("raise", 1)) > 0.03, "somebody who waits with a raised glass still shifts their weight");
+  assert.ok(Math.abs(sway("clink", CLINK_AT)) < 1e-9, "they stand still as the glasses meet");
+  let jump = 0;
+  for (let t = 0.02; t <= CLINK_S; t += 0.02) jump = Math.max(jump, Math.abs(sway("clink", t) - sway("clink", t - 0.02)));
+  assert.ok(jump < 0.008, `and neither stop nor start again with a jerk (${(jump * 100).toFixed(1)} cm in a fiftieth of a second)`);
 }
 
 console.log("clink-unit: all passed");

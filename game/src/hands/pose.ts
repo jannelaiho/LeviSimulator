@@ -40,6 +40,8 @@ const SIP: Partial<Record<number, Arm>> = {
 const RAISED: ArmAt = { sh: 0.95, el: 1.3, out: 0.12, tw: 0.3, lean: 0 };
 const TOUCH: ArmAt = { sh: 1.2, el: 0.7, out: 0.1, tw: 0.35, lean: 0.1 };
 const CLINK_TILT = -0.22;
+const STILL_IN_S = 0.3;
+const SWAY_BACK_S = 0.7;
 const READY: Arm = { sh: 0.6, el: 1.75, out: 0.15, tw: 0.35 };
 const DOWN: Arm = { sh: 1.12, el: 0.12, out: 0.02, tw: 0 };
 /** Keeps what the hand holds level with the ground. */
@@ -93,6 +95,14 @@ function bend(p: Pose, k: number, left: boolean): void {
   p.torsoPitch += (BEND_LEAN - p.torsoPitch) * k;
 }
 
+/** Keeps the share `k` of what breath and drink do to somebody on their feet. */
+function standStill(p: Pose, k: number): void {
+  p.rootRoll *= k;
+  p.torsoRoll *= k;
+  p.torsoPitch *= k;
+  p.torsoYaw *= k;
+}
+
 const wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
 // Callers keep one HandFrame and fill it per frame, so it must not be allocated per call.
@@ -143,6 +153,8 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       if (back < 0) arm = mix(_a, a.out ? hold : _rest, to, met);
       else if (back < CLINK_BACK_S) arm = mix(_a, hold, to, met);
       else arm = mix(_a, hold, _rest, smooth01((back - CLINK_BACK_S - CLINK_BEAT_S) / (a.dur - CLINK_AT - CLINK_BACK_S - CLINK_BEAT_S)));
+      hp.steady = smooth01(a.t / STILL_IN_S) * smooth01((a.dur - a.t) / SWAY_BACK_S);
+      if (f.turn) standStill(p, 1 - hp.steady);
       p.torsoPitch += to.lean * met;
       p.torsoRoll += (to.roll ?? 0) * met;
       tilt = CLINK_TILT * met * met;
@@ -255,4 +267,5 @@ export function clearHeld(p: Pose): void {
   hp.held = 0;
   hp.heldL = false;
   hp.heldTilt = 0;
+  hp.steady = 0;
 }

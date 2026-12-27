@@ -72,6 +72,7 @@ export function copyPose(target: Pose, source: Readonly<Pose>): Pose {
   to.held = from.held;
   to.heldL = from.heldL;
   to.heldTilt = from.heldTilt;
+  to.steady = from.steady;
   to.rest = from.rest;
   to.restArms = from.restArms;
   return target;

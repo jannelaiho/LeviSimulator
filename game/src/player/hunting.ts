@@ -13,6 +13,7 @@ import type { Command, SimState, ToastKind } from "../sim";
 import type { MenuEntry } from "../sim/items";
 import type { World } from "../types";
 import type { Net } from "../net";
+import { senderNear } from "../net/heard";
 import { HUNT_QID, NPC_KIND } from "../net/protocol";
 import type { NpcShare } from "../npcshare/share";
 import { HuntParty, type Down, type Hit, type PartyEnd } from "./huntParty";
@@ -550,8 +551,7 @@ export class HuntGlue {
 
   private friendHit(from: number, h: Hit): void {
     const b = this.o.share?.shownAs(h.slot, NPC_KIND[h.kind]) as (Bear | Moose) | null | undefined;
-    const at = this.net?.remotes.map.get(from)?.cur;
-    if (!b?.active || !at || Math.hypot(at.x - b.x, at.z - b.z) > SHOT_R) return;
+    if (!b?.active || !this.net || !senderNear(this.net.remotes.map, from, b.x, b.z, SHOT_R)) return;
     const whole = b.wound <= 0;
     this.by = { id: from, party: h.party };
     try {

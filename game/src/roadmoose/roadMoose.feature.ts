@@ -2,6 +2,7 @@ import { Claim, doneEncounters, noteOn, saveNote } from "../events/done";
 import { seedDay, seedT, type Happening } from "../events/schedule";
 import { defineFeature } from "../features/context";
 import { CatchNews } from "../huskyrun/share";
+import { senderNear } from "../net/heard";
 import { F } from "../net/protocol";
 import { Witness, type Players } from "../net/witness";
 import { MOOSE_CALM_SPEED, MOOSE_THREAT, type Moose, type MooseHerd } from "../npc/moose";
@@ -315,8 +316,7 @@ export default defineFeature("roadMoose", {
     let today: Happening | null = null;
     const stopListening = net.listenQuest(ROADMOOSE_QID, (id, _nick, op, data) => {
       if (id === net.selfId || !today || !validRoadMoose(op, data)) return;
-      const from = net.remotes.map.get(id)?.cur;
-      glue.heard(id, data[0], data[1], !!from && Math.hypot(from.x - today.x, from.z - today.z) < SAY_R);
+      glue.heard(id, data[0], data[1], senderNear(net.remotes.map, id, today.x, today.z, SAY_R));
     });
     const gather = (): void => {
       const list = net.remotes.list;

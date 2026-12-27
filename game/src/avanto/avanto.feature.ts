@@ -1,6 +1,7 @@
 import { ease } from "../comfort/timing";
 import { audio } from "../audio";
 import { type AppContext, defineFeature } from "../features/context";
+import { senderInRoom } from "../net/heard";
 import { screenExtra } from "../player/effects";
 import { reportScore } from "../scores/report";
 import { TOUCH } from "../ui/device";
@@ -151,7 +152,7 @@ function sendSure(st: AvantoState, op: string, data: number[]): void {
   if ((st.retry.length > 0 || !send(st, op, data)) && shared(st)) st.retry.push({ op, data, until: now() + 5 });
 }
 function inRoom(st: AvantoState, id: number, room: string): boolean {
-  return st.net.remotes.map.get(id)?.cur?.interior === room;
+  return senderInRoom(st.net.remotes.map, id, room);
 }
 // a friend who left the room or the game while in the water counts as out (after anyone still in the water)
 function dropGone(st: AvantoState, t: number, id: number): void {

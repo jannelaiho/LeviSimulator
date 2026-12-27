@@ -481,6 +481,12 @@ const shoot = (p, kind, dmg = 6) => {
   shoot(friend, "moose", 12);
   room.run(1);
   check(lead.npcs.moose.list[0].wound === 0, "a hit from much too far off is not believed");
+  lead.remotes.set(2, { nick: "P2", cur: { x: X + 390, z: Z, interior: "" }, samples: [{ x: X + 6, z: Z, interior: "" }] });
+  shoot(friend, "moose", 1);
+  room.run(1);
+  check(lead.npcs.moose.list[0].wound > 0, "one from a friend who came while my page stood still is, though they are still drawn far off");
+  lead.npcs.moose.list[0].wound = 0;
+  room.meet(lead, friend);
   friend.state.player.x = X + 6;
   room.run(0.5);
   lead.quests.hearQuest(2, "P2", "pass", m.PARTY_QID, [1, 200, 0, 5000, 100, 0, 0]);

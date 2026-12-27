@@ -31,6 +31,7 @@ import { CameraRoom } from "./cameraRoom";
 import { type CameraRig, overHead, pastHead } from "../player/cameraRig";
 import { Settle } from "../player/settle";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
+import { heardIn } from "../net/heard";
 import { remoteHands, type RemoteHandGate } from "../net/remotes";
 import { clearHeld } from "../hands/pose";
 import { singPose } from "./band";
@@ -1346,9 +1347,9 @@ export class InteriorSystem {
       return true;
     }
     for (const r of this.remotes()) {
-      if (r.id !== id || r.muted || !r.cur || r.cur.interior !== this.cur) continue;
+      if (r.id !== id || r.muted || !heardIn(r, room)) continue;
       const figure = this.remotePoses.get(id);
-      if (!figure) {
+      if (!figure || r.cur?.interior !== room) {
         this.pendingRemoteChat.push({ id, remote: r, nick, text, typed, room, generation: roomGeneration });
         if (this.pendingRemoteChat.length > 8) this.pendingRemoteChat.shift();
         continue;
@@ -1547,14 +1548,13 @@ export class InteriorSystem {
         this.cur !== pending.room ||
         this.roomGeneration !== pending.generation ||
         this.remoteById(pending.id) !== pending.remote ||
-        !pending.remote.cur ||
-        pending.remote.cur.interior !== pending.room
+        !heardIn(pending.remote, pending.room)
       ) {
         this.pendingRemoteChat.splice(i, 1);
         i--;
         continue;
       }
-      if (!figure) continue;
+      if (!figure || pending.remote.cur?.interior !== pending.room) continue;
       this.pendingRemoteChat.splice(i, 1);
       i--;
       const pos = figure.tag.position.clone();

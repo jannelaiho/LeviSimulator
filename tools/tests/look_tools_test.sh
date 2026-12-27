@@ -170,3 +170,65 @@ run53='--at 429.4,-444.4@yaw=-0.893'
 [[ $(asked --ski --at summit) == '--ski --at summit --profile 15' ]] || fail 'a ski run elsewhere was changed'
 [[ $(asked --low) == '--low --at frontslope --profile 15' ]] || fail 'a standing run was changed'
 echo 'PASS the profile tool skis a piste by default'
+
+mkdir -p tests/e2e/helpers
+cp "$root/game/tests/e2e/profile-against.mjs" tests/e2e/
+cp "$root/game/tests/e2e/helpers/profileRuns.mjs" tests/e2e/helpers/
+cat >node_modules/vite/bin/vite.js <<'EOF'
+const fs = require("node:fs");
+const at = (name) => process.argv[process.argv.indexOf(name) + 1];
+if (process.argv[2] === "build") {
+  fs.mkdirSync(at("--outDir"), { recursive: true });
+  fs.copyFileSync("version", `${at("--outDir")}/version`);
+}
+if (process.argv[2] === "preview") {
+  const port = Number(at("--port"));
+  const page = fs.readFileSync(`${at("--outDir")}/version`);
+  require("http").createServer((_, res) => res.end(page)).listen(port, "127.0.0.1", () => console.log(`Local: http://127.0.0.1:${port}/`));
+}
+EOF
+cat >tests/e2e/look.mjs <<'EOF'
+import fs from "node:fs";
+const build = (await (await fetch(process.argv[2])).text()).trim();
+fs.appendFileSync(process.env.RUNS, `${build} ${process.argv.slice(4).join(" ")}\n`);
+if (build === process.env.BREAKS) {
+  console.log(JSON.stringify({ error: "unknown place" }));
+  process.exit(1);
+}
+const ms = build === "old" ? 5 : 8;
+console.log(JSON.stringify({ stop: "here", profile: { cpuMsPerFrame: ms, steady: ms, calls: ms, triangles: ms } }));
+EOF
+echo '{}' >package-lock.json
+echo old >version
+echo node_modules >.gitignore
+git -C "$tmp" init -q
+git -C "$tmp" add game/version game/package-lock.json game/.gitignore
+git -C "$tmp" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm 'the old one'
+echo new >version
+against() {
+  rm -f "$tmp/runs"
+  env RUNS="$tmp/runs" BREAKS="${BREAKS:-}" sh "$tmp/tools/profile-frame.sh" "$@" >"$tmp/out" 2>"$tmp/err"
+}
+against --low --against HEAD || fail "two builds were not compared: $(cat "$tmp/err")"
+[[ $(cut -d' ' -f1 "$tmp/runs" | xargs) == 'old new new old old new' ]] || fail 'the builds were not measured in turn, three times each'
+[[ $(cut -d' ' -f2- "$tmp/runs" | sort -u) == '--low --at frontslope --profile 15 --seed 1' ]] || fail 'the two builds did not get the same options'
+grep -q 'ms a frame  before 5.00 (5.00 to 5.00), now 8.00 (8.00 to 8.00): more' "$tmp/out" || fail "a slower build was not told: $(cat "$tmp/out")"
+grep -q '(the old one)' "$tmp/out" || fail 'the commit compared with was not named'
+against --against HEAD --ski --seed 4 || fail 'a ski run was not compared'
+[[ $(grep -c -- '--seed 4' "$tmp/runs") == 6 ]] || fail 'the seed asked for was not kept'
+if grep -q -- '--seed 1' "$tmp/runs"; then fail 'a second seed was added'; fi
+if BREAKS=new against --low --against HEAD; then fail 'a failed run was compared'; fi
+grep -q 'a run of now failed' "$tmp/err" || fail 'a failed run did not say which build it was'
+status=0
+against --against nowhere || status=$?
+[[ $status == 2 ]] || fail 'an unknown commit was not refused'
+grep -q 'fetch it first' "$tmp/err" || fail 'an unknown commit was refused without saying why'
+for wrong in '--low --against' '--against HEAD --raw x' '--against HEAD --trace x'; do
+  status=0
+  # shellcheck disable=SC2086
+  against $wrong || status=$?
+  [[ $status == 2 ]] || fail "\"$wrong\" was not refused"
+done
+[[ -z $(ls "$TMPDIR") ]] || fail 'a comparison left files behind'
+[[ $(git -C "$tmp" worktree list | wc -l) -eq 1 ]] || fail 'a comparison left its worktree behind'
+echo 'PASS two builds are measured in turn with the same options'

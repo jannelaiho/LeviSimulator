@@ -150,7 +150,7 @@ stage
 case "$part" in */*) exit 0 ;; esac
 # What the tools tests read, measured by the access times of a full run. The merge=union lists of .gitattributes and the
 # names of all files are read too, and are handled below. GitHub always runs these tests, so it catches a gap here.
-tools_read='^(tools/|\.github/|\.gitattributes$|\.gitignore$|places/|game/package(-lock)?\.json$|game/tests/unit\.mjs$|game/tests/e2e/tests/|game/tests/e2e/(run\.sh|gate\.sh|look-serve\.sh|jobs\.mjs|known\.mjs|known-failures\.txt|times-seed\.txt)$|game/tests/helpers/(artShaders|changesLooks|doneFor|ordinaryDay|shortStacks|unitPart)\.mjs$)'
+tools_read='^(tools/|\.github/|\.gitattributes$|\.gitignore$|places/|game/package(-lock)?\.json$|game/tests/unit\.mjs$|game/tests/e2e/tests/|game/tests/e2e/(run\.sh|gate\.sh|look-serve\.sh|profile-against\.mjs|helpers/profileRuns\.mjs|jobs\.mjs|known\.mjs|known-failures\.txt|times-seed\.txt)$|game/tests/helpers/(artShaders|changesLooks|doneFor|ordinaryDay|shortStacks|unitPart)\.mjs$)'
 tools_why() {
   [ -z "${GITHUB_ACTIONS:-}" ] || { printf 'this is GitHub'; return; }
   [ "${TOOLS_TESTS:-}" != always ] || { printf 'TOOLS_TESTS=always'; return; }

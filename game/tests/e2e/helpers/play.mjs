@@ -536,6 +536,8 @@ const chatPlace = (page) =>
  */
 export async function chat(page, { role = null, near = null, pick: id = "soc:chat", tries = 8 } = {}) {
   await outdoors(page, "chat");
+  const cover = await covered(page);
+  if (cover) throw new Error(`chat: ${cover}`);
   const who = await chatWith(page, role, near);
   if (!who) throw new Error(`chat: nobody ${role ? `with the role ${role} ` : ""}can be talked to out here`);
   let at = await chatPlace(page);
@@ -555,10 +557,16 @@ export async function chat(page, { role = null, near = null, pick: id = "soc:cha
     // a walker can step out of reach during the key
     if (id) {
       await holdKey(page, "KeyE", 0.9);
-      talking = !!(await until(page, () => window.__levi.choice.info.open, null, 1000));
+      talking = !!(await until(page, () => window.__levi.choice.info.open && window.__leviSocial.npc.menuFor === window.__play.chatWith, null, 1000));
+      if (!talking) await closeWheel(page);
     } else {
       await page.keyboard.press("KeyE", { delay: 90 });
-      talking = !!(await until(page, (n) => window.__leviAction().runs > n && window.__leviAction().ran === "talk", runs, 1000));
+      talking = !!(await until(
+        page,
+        (n) => window.__leviAction().runs > n && window.__leviAction().ran === "talk" && window.__leviSocial.npc.spokenTo === window.__play.chatWith,
+        runs,
+        1000,
+      ));
     }
     at = await chatPlace(page);
   }

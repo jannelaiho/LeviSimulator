@@ -1,23 +1,25 @@
 // No imports, so that a page can be given these functions too.
 
+const biquad = (x, [b0, b1, b2, a1, a2]) => {
+  const y = new Float32Array(x.length);
+  let x1 = 0;
+  let x2 = 0;
+  let y1 = 0;
+  let y2 = 0;
+  for (let i = 0; i < x.length; i++) {
+    const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1;
+    x1 = x[i];
+    y2 = y1;
+    y1 = v;
+    y[i] = v;
+  }
+  return y;
+};
+const powerDb = (p) => (p > 1e-12 ? 10 * Math.log10(p) : -120);
+
 /** Loudness (ITU-R BS.1770 K-weighting) of the loudest `windowS` seconds and of the whole, and the sample peak, in dB. */
 export function loudness(channels, rate, windowS = 0.1) {
-  const biquad = (x, [b0, b1, b2, a1, a2]) => {
-    const y = new Float32Array(x.length);
-    let x1 = 0;
-    let x2 = 0;
-    let y1 = 0;
-    let y2 = 0;
-    for (let i = 0; i < x.length; i++) {
-      const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-      x2 = x1;
-      x1 = x[i];
-      y2 = y1;
-      y1 = v;
-      y[i] = v;
-    }
-    return y;
-  };
   const shelf = () => {
     const k = Math.tan((Math.PI * 1681.974450955533) / rate);
     const q = 0.7071752369554196;
@@ -51,6 +53,42 @@ export function loudness(channels, rate, windowS = 0.1) {
   }
   const db = (p) => (p > 1e-12 ? -0.691 + 10 * Math.log10(p) : -120);
   return { loud: db(best / w), mean: db(total / power.length), peak: peak > 1e-6 ? 20 * Math.log10(peak) : -120 };
+}
+
+export const OCTAVES_HZ = [125, 250, 500, 1000, 2000, 4000, 8000];
+
+const BUTTERWORTH_4_Q = [0.5411961, 1.306563];
+
+/** The level of each octave of `OCTAVES_HZ`, unweighted, in dB: its loudest `windowS` seconds and the whole. */
+export function octaveLevels(channels, rate, windowS = 0.4) {
+  const pass = (kind, hz, q) => {
+    const w0 = (2 * Math.PI * Math.min(hz, 0.49 * rate)) / rate;
+    const cos = Math.cos(w0);
+    const alpha = Math.sin(w0) / (2 * q);
+    const a0 = 1 + alpha;
+    const edge = kind === "low" ? 1 - cos : 1 + cos;
+    return [edge / 2 / a0, ((kind === "low" ? 1 : -1) * edge) / a0, edge / 2 / a0, (-2 * cos) / a0, (1 - alpha) / a0];
+  };
+  const octave = (x, hz) => BUTTERWORTH_4_Q.reduce((y, q) => biquad(biquad(y, pass("high", hz / Math.SQRT2, q)), pass("low", hz * Math.SQRT2, q)), x);
+  return OCTAVES_HZ.map((hz) => {
+    const n = channels[0].length;
+    const w = Math.min(n, Math.round(windowS * rate));
+    const power = new Float64Array(n);
+    for (const ch of channels) {
+      const y = octave(ch, hz);
+      for (let i = 0; i < n; i++) power[i] += y[i] * y[i];
+    }
+    let sum = 0;
+    let best = 0;
+    let total = 0;
+    for (let i = 0; i < n; i++) {
+      sum += power[i];
+      total += power[i];
+      if (i >= w) sum -= power[i - w];
+      best = Math.max(best, sum);
+    }
+    return { hz, loud: powerDb(best / w), mean: powerDb(total / n) };
+  });
 }
 
 /** How a sound ends: when its last audible sample is, and how loud the final 4 ms before silence are against its peak (dB). */

@@ -22,13 +22,15 @@ export async function recordSounds(page) {
       const p = s.player;
       const ear = levi.camera.position;
       const inside = p.mode === "inside" || !!s.interior;
+      // a room's camera is not in the world: a sound from outside is heard from where the player went in
+      const walled = inside && opts.outside && opts.bus === "amb";
       log.push({
         ms: performance.now(),
         name,
         pos: pos ? [pos.x, pos.y, pos.z] : null,
         opts: { ...opts },
         played,
-        ear: [ear.x, ear.y, ear.z],
+        ear: walled ? [p.x, p.y, p.z] : [ear.x, ear.y, ear.z],
         place: { x: p.x, z: p.z, minute: s.time % 1440, venue: inside ? (p.venueId ?? s.interior?.id ?? null) : null },
       });
       return played;
@@ -114,6 +116,34 @@ export function report(only, r, windowS, settleS) {
     lines.push(`  refused by the voice limit: ${r.refused.length} of ${r.asked} (${counts(r.refused.map((q) => q.name))}), by window: ${perWindow.join(" ")}`);
   } else lines.push(`  refused by the voice limit: none of ${r.asked}`);
   if (r.unknown.length) lines.push(`  no such sound in this build: ${counts(r.unknown)}`);
+  return lines;
+}
+
+const PHONE_FROM_HZ = 500;
+const SILENT_DB = -120;
+const hz = (v) => (v >= 1000 ? `${v / 1000} kHz` : `${v} Hz`);
+const signed = (v) => `${v > 0 ? "+" : ""}${v.toFixed(0)}`;
+
+/** The lines that set recorded sounds rendered alone against the same room rendered without them. */
+export function against(sounds, room, loudestS) {
+  const lines = [
+    `  the room without them: mean ${db(room.whole.mean)} dB, loudest ${db(room.whole.loud)}; phone speaker: mean ${db(room.phone.mean)}, loudest ${db(room.phone.loud)}`,
+  ];
+  const heard = sounds.bands.filter((b) => b.loud > SILENT_DB);
+  if (!heard.length) return [...lines, "  the sounds alone are silent"];
+  const over = heard.map((b) => {
+    const inRoom = room.bands.find((q) => q.hz === b.hz).mean;
+    return { hz: b.hz, by: b.loud - inRoom, silentRoom: inRoom <= SILENT_DB };
+  });
+  if (over.every((b) => b.silentRoom)) return [...lines, "  the room alone is silent"];
+  const clearest = (bands) => bands.reduce((best, b) => (b.by > best.by ? b : best));
+  const all = clearest(over);
+  const phoneBands = over.filter((b) => b.hz >= PHONE_FROM_HZ);
+  lines.push(
+    `  the sounds' loudest ${loudestS} s over the room's mean, by octave: ${over.map((b) => `${hz(b.hz)} ${b.silentRoom ? "alone" : signed(b.by)}`).join(", ")}`,
+  );
+  const phone = phoneBands.length ? `${signed(clearest(phoneBands).by)} dB at ${hz(clearest(phoneBands).hz)}` : "nothing";
+  lines.push(`  clearest at ${hz(all.hz)}: ${signed(all.by)} dB; on a phone speaker (${hz(PHONE_FROM_HZ)} and up): ${phone}`);
   return lines;
 }
 

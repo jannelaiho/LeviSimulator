@@ -57,6 +57,14 @@ export interface TodayWork extends Spot {
   line: string;
 }
 
+export interface TodayPassing extends Spot {
+  id: string;
+  name: string;
+  icon: string;
+  when: string;
+  line: string;
+}
+
 export interface TodayBeaten {
   id: string;
   nick: string;
@@ -79,6 +87,7 @@ export interface TodayModel {
   run: TodayRun | null;
   evening: TodayEvening | null;
   work: TodayWork | null;
+  passing: TodayPassing | null;
   beaten: TodayBeaten | null;
 }
 
@@ -155,8 +164,12 @@ export function renderToday(m: TodayModel, a: Acts): string {
   const evening = e
     ? `<section><h3>Tonight</h3><p><b>${esc(e.title)}</b>${progress(e.v, e.n)}</p><p class="at">${esc(e.line)}</p>${acts(e.id, e, a)}</section>`
     : "";
-  const w = m.evening ? null : m.work;
+  const w = m.evening || m.passing ? null : m.work;
   const work = w ? `<section class="td-work"><h3>Paid work</h3><p><b>${esc(w.title)}</b></p><p class="at">${esc(w.line)}</p>${acts(w.id, w, a)}</section>` : "";
+  const t = m.passing;
+  const passing = t
+    ? `<section class="td-passing"><h3>${esc(t.when)}</h3><p><b>${esc(t.name)}</b></p><p class="at">${esc(t.line)}</p>${acts(t.id, t, a)}</section>`
+    : "";
   const hap = m.happening
     ? `<section><h3>Next happening</h3><p><b>${esc(m.happening.title)}</b> <span>${esc(m.happening.when)}</span></p><p class="at">${esc(m.happening.place)}</p>${acts(m.happening.id, m.happening, a)}</section>`
     : "";
@@ -166,6 +179,6 @@ export function renderToday(m: TodayModel, a: Acts): string {
       : "";
   return (
     `<header><h2>Today</h2><span>${m.haveGoals ? `new three in ${esc(m.left)}${m.streak ? ` · ${esc(m.streak)}` : ""}` : ""}</span></header>` +
-    `<div class="td-all">${beaten}${work}<ul class="td-goals">${goals}</ul>${evening}${run}${hap}${q}</div><footer>${closeButton()}</footer>`
+    `<div class="td-all">${beaten}${passing}${work}<ul class="td-goals">${goals}</ul>${evening}${run}${hap}${q}</div><footer>${closeButton()}</footer>`
   );
 }

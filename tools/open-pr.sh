@@ -20,6 +20,7 @@ Opening: --title and --body-file are required, and so is the issue: --issue N, o
   The branch is pushed; --title and --body-file replace the title and the description. A new description keeps
   the pull request's "Closes #N" / "Related to #N" lines unless it brings its own or --issue names others.
 The issue lines go below the leading attribution lines (an HTML comment or "_Requested by" line), which stay first.
+A claude.ai link is taken off the "_Requested by" line, since a pull request carries none; a warning names one left anywhere else.
 --issue may be given more than once; --relation related writes "Related to #N" for a slice of an epic.
 In a shallow clone the full history is fetched first.
 If the branch is behind the base it is rebased onto it first. On a conflict the rebase is aborted, the branch is
@@ -332,7 +333,7 @@ if [ -n "$body_file" ]; then
   done
   # Leading attribution lines (and blanks between them) stay first; the issue lines follow them, once. The lines
   # reach awk through the environment: BSD awk (macOS) refuses a newline in a -v value.
-  grep -Eiv "$REF" "$body_file" | OPEN_PR_REFS=$refs awk '
+  grep -Eiv "$REF" "$body_file" | sed -E '/^_Requested by/ s/[^*_]*\[[^]]*\]\(https:\/\/claude\.ai\/[^)]*\)//' | OPEN_PR_REFS=$refs awk '
     BEGIN { refs = ENVIRON["OPEN_PR_REFS"] }
     !done && ($0 ~ /^<!--.*attribution/ || $0 ~ /^_Requested by/ || $0 ~ /^[[:space:]]*$/) { head = head $0 "\n"; next }
     function lead() { sub(/\n+$/, "", head); return head == "" ? "" : head "\n\n" }
@@ -340,6 +341,7 @@ if [ -n "$body_file" ]; then
     { print }
     END { if (!done) printf "%s%s\n", lead(), refs }
   ' >"$body_with_issue"
+  ! grep -Fq 'claude.ai/' "$body_with_issue" || warn "the description carries a claude.ai link: take it out, a pull request carries none (CLAUDE.md)"
 fi
 
 # GitHub's API can report the old head for a while after a push, so a head this checkout itself pushed last passes too.

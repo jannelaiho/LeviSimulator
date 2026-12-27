@@ -104,6 +104,8 @@ const SEATED_SIDE_MAX = 1.25;
 const STILL_S = 0.15;
 /** After a clink, what the seat itself offers on E, such as ordering from a bar stool, comes first this long. */
 const SEAT_FIRST_S = 30;
+const REFUSED_S = 3;
+const SEAT_KEEP_S = 0.4;
 const SIG = 14;
 
 const onOwnFeet = (s: SimState): boolean =>
@@ -171,7 +173,10 @@ export class Clinks {
   private readonly limit = new HeardLimit(12, 10);
   private sentAt = Number.NEGATIVE_INFINITY;
   private sentTo = 0;
-  private clinkedAt = Number.NEGATIVE_INFINITY;
+  private seatTurnAt = Number.NEGATIVE_INFINITY;
+  private refusedAt = Number.NEGATIVE_INFINITY;
+  private shown = "";
+  private shownAt = Number.NEGATIVE_INFINITY;
   private readonly sounds: { at: number; x: number; y: number; z: number; indoors: boolean }[] = [];
   private readonly found: Near = { id: 0, nick: "", x: 0, z: 0 };
   private readonly a = newSpot();
@@ -189,18 +194,18 @@ export class Clinks {
       run: (s: SimState) => this.run(s),
       unfinished: () => this.raises.raisedTo(d.selfId(), now()) !== 0,
     };
-    const keeps = { run: (s: SimState) => this.glassUp() !== 0 || this.run(s) };
+    const keeps = { run: (s: SimState) => this.seatRun(s) };
     this.stops = [
       d.listen((id, _nick, op, data) => this.heard(id, op, data)),
       // A raised glass waits seconds: answering it goes before the seats and the counter, as taking a gift does.
       registerAction({ id: "clink:answer", priority: PRIORITY.seat + 1, where: "outdoors", ...answer }),
       registerAction({ id: "clink:answer:in", priority: PRIORITY.interior + 23, where: "indoors", ...answer }),
-      registerAction({ id: "clink:seated", priority: PRIORITY.seat + 1, where: "outdoors", label: (s) => this.seatedLabel(s), ...raise, ...keeps }),
+      registerAction({ id: "clink:seated", priority: PRIORITY.seat + 1, where: "outdoors", label: (s) => this.seatPrompt(s, true), ...raise, ...keeps }),
       registerAction({
         id: "clink:seated:in",
         priority: PRIORITY.interior + 1,
         where: "indoors",
-        label: (s) => (d.seatIdle(s) || now() - this.clinkedAt > SEAT_FIRST_S ? this.seatedLabel(s) : null),
+        label: (s) => this.seatPrompt(s, this.glassUp(s) !== 0 || d.seatIdle(s) || now() - this.seatTurnAt > SEAT_FIRST_S),
         ...raise,
         ...keeps,
       }),
@@ -264,7 +269,8 @@ export class Clinks {
   /** The friend a tap of E would clink with. */
   offer(s: SimState): Near | null {
     const t = now();
-    if (t - this.sentAt < SENT_S || this.raises.raisedTo(this.d.selfId(), t) || !this.holdsDrink(s) || !this.d.handsFree()) return null;
+    if (t - this.sentAt < SENT_S || t - this.refusedAt < REFUSED_S || this.raises.raisedTo(this.d.selfId(), t) || !this.holdsDrink(s) || !this.d.handsFree())
+      return null;
     return this.nearest(s);
   }
 
@@ -276,20 +282,38 @@ export class Clinks {
   /** From a seat the next thing on E is getting up: while the glass is up the prompt stays, and a second tap does nothing. */
   private seatedLabel(s: SimState): string | null {
     if (!seated(s)) return null;
-    const to = this.glassUp();
-    const nick = to ? this.d.friends().get(to)?.nick : undefined;
-    return nick !== undefined ? `Clink glasses with ${escapeHtml(nick)}` : this.label(s, false);
+    const to = this.glassUp(s);
+    return to ? `Clink glasses with ${escapeHtml(this.d.friends().get(to)?.nick ?? "")}` : this.label(s, false);
   }
 
-  private glassUp(): number {
+  /** A press on a prompt that has just gone runs whatever is next on E, which from a seat is getting up: the prompt stays a moment. */
+  private seatPrompt(s: SimState, open: boolean): string | null {
     const t = now();
-    return t - this.sentAt < SENT_S ? this.sentTo : this.raises.raisedTo(this.d.selfId(), t);
+    const label = open ? this.seatedLabel(s) : null;
+    if (!label) return seated(s) && t - this.shownAt < SEAT_KEEP_S ? this.shown : null;
+    this.shown = label;
+    this.shownAt = t;
+    return label;
+  }
+
+  private glassUp(s: SimState): number {
+    const t = now();
+    const to = t - this.sentAt < SENT_S ? this.sentTo : this.raises.raisedTo(this.d.selfId(), t);
+    const c = to ? this.d.friends().get(to)?.cur : null;
+    return c && (c.interior ?? "") === (s.interior?.id ?? "") ? to : 0;
+  }
+
+  /** A tap on a clink prompt from a seat never falls through to getting up or the counter, whatever became of the clink. */
+  private seatRun(s: SimState): boolean {
+    if (!seated(s)) return this.run(s);
+    if (!this.glassUp(s) && this.offer(s) && !this.run(s)) this.refusedAt = now();
+    return true;
   }
 
   run(s: SimState): boolean {
     const n = this.offer(s);
     if (!n || !this.d.send(n.id)) return false;
-    this.sentAt = now();
+    this.sentAt = this.seatTurnAt = now();
     this.sentTo = n.id;
     return true;
   }
@@ -376,7 +400,7 @@ export class Clinks {
     }
     this.clinks++;
     const self = this.d.selfId();
-    if (id === self || peer === self) this.clinkedAt = t;
+    if (id === self || peer === self) this.seatTurnAt = t;
     const mine = s.interior?.id ?? "";
     if (a.room === mine && this.sounds.length < SOUNDS_MAX && !this.d.friends().get(peer)?.muted)
       this.sounds.push({ at: t + CLINK_AT, x: (a.x + b.x) / 2, y: meet, z: (a.z + b.z) / 2, indoors: !!mine });

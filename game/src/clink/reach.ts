@@ -32,6 +32,7 @@ export interface Build {
   bulk: number;
   crouch?: number;
   pitch?: number;
+  sits?: boolean;
 }
 
 /** Where the glass in the right hand is, in metres from the feet of a figure that looks along -z. */
@@ -140,7 +141,7 @@ export function reachFor(out: ArmAt, b: Build, forward: number, right: number, u
     lean = 0;
   let side = ARM_OUT;
   let roll = 0;
-  const sits = b.crouch !== undefined;
+  const sits = b.sits === true;
   const leanMax = sits ? SEAT_LEAN_MAX : LEAN_MAX;
   search: for (const ro of sits ? SEAT_ROLLS : UPRIGHT)
     for (const o of sits ? SEAT_OUTS : ARM_DOWN)

@@ -2,9 +2,8 @@ import { audio } from "../audio";
 import { defineFeature } from "../features/context";
 import { VESSEL } from "../hands/proto";
 import { Clinks } from "./clinks";
-import { isHotTubSeat } from "../world/seats";
 import { CLINK_OP, CLINK_QID } from "./proto";
-import { onBench, onRoomSeat } from "./seated";
+import { type Seats, whereSeated } from "./seated";
 
 declare module "../features/context" {
   interface Handles {
@@ -20,6 +19,13 @@ export default defineFeature("clink", {
     const net = ctx.get("net");
     const hands = ctx.get("hands");
     const interiors = ctx.get("interiors");
+    const seats: Seats = {
+      selfId: () => net.selfId,
+      look: () => ctx.avatar.look,
+      settling: () => !!ctx.avatar.settle,
+      roomSeat: (s, id) => interiors.settledSeat(s, id),
+      friend: (id) => net.remotes.map.get(id),
+    };
     const clinks = new Clinks({
       selfId: () => net.selfId,
       friends: () => net.remotes.map,
@@ -29,20 +35,7 @@ export default defineFeature("clink", {
       build: () => ctx.avatar.look,
       cupIndoors: () => interiors.holdsCup,
       handsFree: () => hands.local.canCue(),
-      seat: (id, out) => {
-        const s = ctx.state();
-        if (id === net.selfId) {
-          if (s.interior) return onRoomSeat(out, interiors.settledSeat(s), ctx.avatar.look);
-          const b = s.player.bench;
-          if (!b || isHotTubSeat(b.key) || ctx.avatar.settle) return false;
-          return onBench(out, b.x, s.player.y, b.z, b.yaw, b.h, ctx.avatar.look.scale);
-        }
-        const r = net.remotes.map.get(id);
-        const c = r?.cur;
-        if (!r || !c) return false;
-        if (c.interior) return onRoomSeat(out, interiors.settledSeat(s, id), r.look);
-        return onBench(out, c.x, c.y, c.z, c.yaw, r.benchSat, r.look.scale);
-      },
+      seat: (id, out) => whereSeated(out, id, ctx.state(), seats),
       seatIdle: (s) => interiors.seatIdle(s),
       move: (id, kind, face, key, hold, to) => {
         if (id === net.selfId) hands.local.relay(kind, VESSEL.glass, face, key, false, hold, to);

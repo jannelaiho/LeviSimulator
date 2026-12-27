@@ -2,12 +2,13 @@
 // see the look skill.
 //   node tests/e2e/film.mjs <out dir> [--case villager --case "me@at=-1345,-1645,0&keys=0:W&angle=90"]... [--style kunta]... [--flags a,b]
 //                           [--before <commit>]: the same strips from that commit too, above them in sheet-<style>.jpg
+//                           [--gfx low]: on low graphics
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { checkOut, imageTag, saveSheet, serveTree } from "./helpers/devPage.mjs";
-import { CASES, CELL, checkSetup, readCase } from "./helpers/filmCase.mjs";
+import { besideCamera, CASES, CELL, checkSetup, readCase } from "./helpers/filmCase.mjs";
 import { installFilm } from "./helpers/filmPage.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { enterSeeded, seedPage } from "./helpers/seededTrip.mjs";
@@ -20,6 +21,7 @@ const { values: opt, positionals } = parseArgs({
     style: { type: "string", multiple: true, default: ["painted", "kunta"] },
     before: { type: "string" },
     flags: { type: "string", default: "" },
+    gfx: { type: "string", default: "high" },
   },
 });
 const [out] = positionals;
@@ -36,7 +38,7 @@ async function start(browser, { url, before }, style) {
   // the commit before may not know a flag that this tree adds
   if (!before) page.on("console", (m) => m.text().startsWith("[flags] unknown") && page.errors.push(m.text()));
   if (SOFTWARE) await page.addInitScript(fakePointerLock);
-  await page.addInitScript(() => localStorage.setItem("levisim.gfx", "high"));
+  await page.addInitScript((gfx) => localStorage.setItem("levisim.gfx", gfx), opt.gfx);
   await suppressDraws(page);
   await seedPage(page, 1, { silent: true });
   const query = `&noairport&style=${encodeURIComponent(style)}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}`;
@@ -79,7 +81,7 @@ async function setUp(page, ask) {
 async function findPlace(page, ask) {
   const why = [];
   for (const place of ask.places) {
-    await page.evaluate((p) => window.__film.go(p), place);
+    await page.evaluate((p) => window.__film.go(p), ask.who === "traffic" ? besideCamera(place, ask) : place);
     await run(page, SETTLE_FRAMES);
     let held = [];
     // a fixed camera counts its frames from `do`, so that a happening forced there is filmed from its start
@@ -88,7 +90,7 @@ async function findPlace(page, ask) {
       if (ask.do) await run(page, SETTLE_FRAMES);
       held = await play(page, ask.before, held);
     }
-    const hides = await page.evaluate((a) => window.__film.pick(a), ask);
+    const hides = await page.evaluate(([a, p]) => window.__film.pick(a, p), [ask, place]);
     if (!hides) {
       if (ask.cam) {
         await setUp(page, ask);

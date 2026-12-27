@@ -5,10 +5,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   looksMark,
+  looksMarkOfAllCode,
   looksMarksStillGood,
   noSheetsExplained,
   noteShadersPassed,
   shadersMark,
+  shadersMarkOfAllCode,
   shadersPassed,
   sheetName,
   sheetsMissing,
@@ -29,14 +31,14 @@ const commit = () => {
 try {
   git("init", "-qb", "main");
   git("config", "gc.auto", "0");
-  const lines = Array.from({ length: 40 }, (_, i) => `const l${i} = ${i};\n`);
+  const lines = Array.from({ length: 40 }, (_, i) => (i ? `const l${i} = ${i};\n` : "const snow = 0xf4f7fb;\n"));
   write("game/src/world/sky.ts", lines.join(""));
   const base = commit();
   git("checkout", "-qb", "work");
   assert.equal(looksMark(repo, base), "", "nothing changed");
 
   write("game/src/world/sky.ts", lines.join("").replace("l30 = 30", "l30 = 31"));
-  write("game/src/world/new.ts", "export const a = 1;\n");
+  write("game/src/world/new.ts", "export const a = 0x000001;\n");
   const status = git("status", "--porcelain");
   const looks = looksMark(repo, base);
   const shaders = shadersMark(repo, base);
@@ -53,6 +55,25 @@ try {
   assert.equal(looksMark(repo, base, "HEAD"), looks, "tests, messages and documents draw nothing");
   assert.equal(shadersMark(repo, base, "HEAD"), shaders);
 
+  const [allLooks, allShaders] = [looksMarkOfAllCode(repo, base, "HEAD"), shadersMarkOfAllCode(repo, base, "HEAD")];
+  write("game/src/world/rules.ts", "export const open = (hour) => hour > 9;\n");
+  commit();
+  write("game/src/world/rules.ts", "export const open = (hour) => hour > 10;\n");
+  commit();
+  assert.equal(looksMark(repo, base, "HEAD"), looks, "rules beside drawn code draw nothing");
+  assert.equal(shadersMark(repo, base, "HEAD"), shaders);
+  assert.notEqual(looksMarkOfAllCode(repo, base, "HEAD"), allLooks, "the mark of all code is as it was made before");
+  assert.notEqual(shadersMarkOfAllCode(repo, base, "HEAD"), allShaders);
+  write("game/src/world/rules.ts", "// 0xffffff\nexport const open = (hour) => hour > 11;\n");
+  assert.equal(looksMark(repo, base), looks, "a colour in a comment is not drawn");
+  write("game/src/world/rules.ts", "export const open = (hour) => hour > 10;\nexport const door = 0x804020;\n");
+  assert.notEqual(looksMark(repo, base), looks, "the rules now name a colour");
+  assert.notEqual(shadersMark(repo, base), shaders);
+  git("checkout", "-q", "--", "game/src/world/rules.ts");
+  git("rm", "-q", "game/src/world/sky.ts");
+  assert.notEqual(looksMark(repo, base), looks, "a drawn file was deleted");
+  git("reset", "-q", "--hard");
+
   git("checkout", "-q", "main");
   write("game/src/world/sky.ts", `const first = 0;\n${lines.join("")}`);
   write("game/src/world/other.ts", "export const o = 1;\n");
@@ -68,9 +89,9 @@ try {
   rmSync(path.join(repo, "game/src/ui/plate.ts"));
 
   for (const [file, content] of [
-    ["game/src/world/new.ts", "export const a = 2;\n"],
+    ["game/src/world/new.ts", "export const a = 0x000002;\n"],
     ["game/public/models/deer.bin", Buffer.from([0, 1, 2])],
-    ["places/levi/content/house.ts", "export const w = 3;\n"],
+    ["places/levi/content/house.ts", "export const wall = new THREE.BoxGeometry(3, 3, 3);\n"],
   ]) {
     const before = looksMark(repo, newer);
     write(file, content);

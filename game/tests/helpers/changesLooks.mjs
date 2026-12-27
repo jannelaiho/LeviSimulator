@@ -14,6 +14,12 @@ export function changesLook(file, line) {
   return DRAWN.test(file) || PAINTS.test(line);
 }
 
+/** Whether `file`, whose text before and after is in `texts`, draws something itself: an asset, a file of the art or render code, or code that names a material, a shape, a light or a colour. */
+export function drawsItself(file, texts) {
+  if (!/\.(ts|glsl)$/.test(file) || DRAWN.test(file)) return true;
+  return texts.some((text) => text.split("\n").some((line) => !NO_CODE.test(line) && PAINTS.test(line)));
+}
+
 /** Whether `file` shapes the inside of rooms or the people at work there. */
 export const touchesRooms = (file) => /^(game\/src|places)\/(.*\/)?interiors\/|^game\/src\/art\/\w+\/rooms?\.ts$/.test(file);
 

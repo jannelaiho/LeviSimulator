@@ -89,6 +89,7 @@ const E_ICONS: [RegExp, IconName][] = [
   [/^call\b(?! it a night\b)|^answer the ringing\b/, "phone"],
   [/^(pickpocket|rob)\b|^go through\b.*\bpockets$/, "hand"],
   [/^give (something )?to\b/, "hand"],
+  [/^clink glasses with\b/, "drink"],
   [/^ride along\b/, "car"],
   [/^(read|check the|watch(?! the sky))\b/, "eye"],
   [/\b(guest book|notice board)\b/, "eye"],

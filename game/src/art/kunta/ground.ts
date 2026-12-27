@@ -161,6 +161,23 @@ void main() {
 }
 `;
 
+/** A snow angel is its outline in the same thin grey pen as the foot marks, drawn as far as the arms have swept. */
+const SNOW_ANGELS = `
+uniform sampler2D uAngel;
+uniform float uSdRange;
+varying vec2 vUv;
+varying vec4 vF;
+varying vec3 vS;
+${PEN}
+void main() {
+  vec4 c = texture( uAngel, vUv );
+  float px = max( length( vec2( dFdx( vUv.x ), dFdy( vUv.x ) ) ) * vS.x, 1e-5 );
+  float m = penBand( ( c.a - 0.5 ) * 2.0 * uSdRange, 0.022, px ) * smoothstep( c.b - 0.1, c.b, vF.w ) * smoothstep( 0.05, 0.4, vF.z );
+  if ( m < 0.02 ) discard;
+  gl_FragColor = vec4( vec3( 0.5 * mix( 1.0, 0.6, m ) ), 1.0 );
+}
+`;
+
 export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K]) => void } = {
   ground: (m) =>
     redraw(
@@ -220,6 +237,7 @@ export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K])
       },
     ),
   tracks: (m) => void (m.fragmentShader = TRACKS),
+  snowAngels: (m) => void (m.fragmentShader = SNOW_ANGELS),
   /** A post whose upper half has the colour of the run. It never gets narrower than two pixels or so, and reads the same at night. */
   pisteMarkers: (m) =>
     redraw(

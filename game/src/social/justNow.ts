@@ -1,4 +1,5 @@
 import { onBoard } from "../sim/board";
+import { rocketCount } from "../season/rockets";
 import type { SimState } from "../sim/types";
 
 export interface Trace {
@@ -29,6 +30,7 @@ export class JustNow {
   warmthOnLeaving = 0;
   readonly dipped = trace();
   readonly peed = trace();
+  readonly litRocket = trace();
   stillFor = 0;
 
   private started = false;
@@ -43,6 +45,7 @@ export class JustNow {
   private readonly boarded = trace();
   private hadSkis = false;
   private peeing = false;
+  private rockets = 0;
 
   update(dt: number, s: SimState): void {
     this.t += dt;
@@ -51,6 +54,7 @@ export class JustNow {
     const dips = s.dips ?? 0;
     const climbs = s.ice?.climbSeq ?? 0;
     const peeing = !!p.pee;
+    const rockets = rocketCount(s);
     if (p.mode === "lift" && this.mode !== "lift") this.mark(this.boarded, s);
     const jumped = Math.hypot(p.x - this.x, p.z - this.z) > JUMP_M;
     if (this.started) {
@@ -75,6 +79,7 @@ export class JustNow {
       }
       if (dips > this.dips) this.mark(this.dipped, s);
       if (this.peeing && !peeing) this.mark(this.peed, s);
+      if (rockets === this.rockets - 1) this.mark(this.litRocket, s);
     }
     this.stillFor = p.mode === "walk" && !room && p.speed < 0.2 ? this.stillFor + dt : 0;
     if (!room || !this.started) this.hadSkis = s.stats.hasSkis;
@@ -88,6 +93,7 @@ export class JustNow {
     this.climbs = climbs;
     this.riding = p.mode === "lift" ? (p.liftId ?? "") : "";
     this.peeing = peeing;
+    this.rockets = rockets;
   }
 
   private mark(at: Trace, s: SimState): void {

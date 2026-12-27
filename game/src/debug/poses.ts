@@ -15,6 +15,7 @@ import * as deer from "../player/reindeerRidePose";
 import * as shotSki from "../player/shotski";
 import * as ski from "../player/shotskiPose";
 import * as shovel from "../player/shovelPose";
+import * as angel from "../snowangel/pose";
 import { addSnow, lightStill, renderStill } from "./still";
 
 interface Moment {
@@ -51,6 +52,7 @@ const POSES: Record<string, Shown> = {
   groceries: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "groceries", look.bulk))),
   skibag: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "skiBag", look.bulk))),
   shotski: row({ gap: 0.55, faces: Math.PI, timed: true }, (p, m) => shotSkiMoment(p, m)),
+  angel: row({ gap: 2.4 }, (p, { at }) => angel.angelPose(p, at * angel.ANGEL_S)),
   reindeer: row({ gap: 1.9 }, (p, m) => reindeerMoment(p, m)),
 };
 

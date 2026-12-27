@@ -16,6 +16,8 @@ import { clamp, pick } from "../src/math";
 import { badName } from "../src/net/badNames";
 import { cleanChat } from "../src/net/protocol";
 import { Buckets, localTest, netOfReq, readObject } from "./limits";
+import { type StatsEnv, statsCount } from "./stats";
+import { type VillagerEnd, villagerKey } from "./statsAgg";
 
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const GUARD = "@cf/meta/llama-guard-3-8b";
@@ -35,7 +37,8 @@ const A_DAY = {
 };
 const SELF_HARM = /\bS11\b/;
 
-export interface ModelEnv {
+export interface ModelEnv extends StatsEnv {
+  PREVIEW?: string;
   AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
   SCORES?: {
     idFromName(name: string): unknown;
@@ -48,7 +51,7 @@ type Message = { role: string; content: string };
 
 const pace = new Buckets();
 
-type Why = "pace" | "day" | "words" | "empty" | "guard" | "fault";
+type Why = Exclude<VillagerEnd, "answer">;
 const nothing = (why: Why): Response => new Response(null, { status: 204, headers: { "cache-control": "no-store", "x-why": why } });
 const answered = (answer: string): Response => Response.json({ answer }, { headers: { "cache-control": "no-store" } });
 
@@ -286,13 +289,21 @@ async function verdict(ai: Ai, said: string, answer: string): Promise<"safe" | "
 async function fitsToday(env: ModelEnv, what: keyof typeof A_DAY, net: string): Promise<boolean> {
   if (localTest(env)) return true;
   if (!env.SCORES) throw new Error("no store to count the day in");
-  const fits = await within(STORE_MS, env.SCORES.get(env.SCORES.idFromName("global")).villagerCount(what, net, A_DAY[what]));
+  const most = A_DAY[what];
+  const fits = await within(
+    STORE_MS,
+    env.SCORES.get(env.SCORES.idFromName("global")).villagerCount(what, net, env.PREVIEW === "1" ? { net: most.net, all: most.net } : most),
+  );
   if (!fits) console.warn(`[villager] enough for today: ${what}`);
   return fits;
 }
 
-export async function villagerRoute(req: Request, env: ModelEnv): Promise<Response> {
-  if (!env.AI) return new Response("Not found", { status: 404 });
+export async function villagerRoute(req: Request, env: ModelEnv, ctx: ExecutionContext): Promise<Response> {
+  const tell = (end: VillagerEnd): void => statsCount(villagerKey(end), env, ctx);
+  if (!env.AI) {
+    tell("fault");
+    return new Response("Not found", { status: 404 });
+  }
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   const got = await readObject(req, BODY_MAX);
   const ask = got.status === 200 ? readAsk(got.body) : null;
@@ -302,14 +313,24 @@ export async function villagerRoute(req: Request, env: ModelEnv): Promise<Respon
   if (mood === "desperate") return answered(SERIOUS[tongue]);
   const net = netOfReq(req);
   const now = Date.now();
-  if (!localTest(env) && !pace.take(net, BURST, REFILL_MS, now)) return nothing("pace");
+  const said = (line: string): Response => {
+    tell("answer");
+    return answered(line);
+  };
+  if (!localTest(env) && !pace.take(net, BURST, REFILL_MS, now)) {
+    tell("pace");
+    return nothing("pace");
+  }
   const before = ask.before.filter((t) => !badName(t.said) && !badName(t.answer));
   let gentle = needsGentle(ask.said, ask.before);
-  const silent = (why: Why): Response => (mood === "uneasy" ? answered(SERIOUS[tongue]) : gentle ? answered(KIND[tongue]) : nothing(why));
+  const silent = (why: Why): Response => {
+    tell(why);
+    return mood === "uneasy" ? answered(SERIOUS[tongue]) : gentle ? answered(KIND[tongue]) : nothing(why);
+  };
   try {
     if (!(await fitsToday(env, "line", net))) return silent("day");
     const kind = await sorted(env.AI, ask, before);
-    if (kind === "SOS") return answered(SERIOUS[tongue]);
+    if (kind === "SOS") return said(SERIOUS[tongue]);
     gentle ||= kind === "SAD";
     if (badName(ask.said)) return silent("words");
     if (!(await fitsToday(env, gentle ? "gentle answer" : "answer", net))) return silent("day");
@@ -322,12 +343,12 @@ export async function villagerRoute(req: Request, env: ModelEnv): Promise<Respon
       { role: "user", content: ask.said },
     ];
     const out = await reply(env.AI, messages, 90, 0.9, REPLY_MS);
-    if (CALLS_FOR_HELP.test(wordsOf(out))) return answered(SERIOUS[tongue]);
+    if (CALLS_FOR_HELP.test(wordsOf(out))) return said(SERIOUS[tongue]);
     const answer = tidy(wordsOf(out), cutOff(out));
     if (!answer) return silent("empty");
     if (badName(answer)) return silent("words");
     const how = await verdict(env.AI, ask.said, answer);
-    return how === "safe" ? answered(answer) : how === "sad" ? answered(SERIOUS[tongue]) : silent("guard");
+    return how === "safe" ? said(answer) : how === "sad" ? said(SERIOUS[tongue]) : silent("guard");
   } catch (e) {
     console.warn("[villager] no answer from the model", e);
     return silent("fault");

@@ -12,17 +12,17 @@ defSfx("fwBoom", 6, 1.8, (e, t, out, g, p, v) => {
   burst(e, t + echo, out, "lowpass", 220 * p, 0.7, 0.25 * g * big, 0.08, 1.2, true);
 });
 
-defSfx("fwBoomFar", 2, 1.2, (e, t, out, g, p, v) => {
+defSfx("fwBoomFar", 2, 1, (e, t, out, g, p, v) => {
   const big = 0.7 + 0.3 * v;
   tone(e, t, out, "sine", 62 * p, 0.95 * g * big, 0.004, 0.55, 28);
   burst(e, t, out, "lowpass", 900 * p, 0.6, 0.75 * g * big, 0.003, 0.18, true);
   burst(e, t + 0.01, out, "bandpass", 1800 * p, 0.8, 0.6 * g * big, 0.002, 0.3);
-  const echo = rnd(0.7, 1.1);
+  const echo = rnd(0.6, 0.9);
   const roll = e.gain(0, out);
   e.env(roll.gain, t + 0.02, 0.55 * g * big, 0.05, echo - 0.1);
   roll.gain.exponentialRampToValueAtTime(0.3 * g * big, t + echo);
-  roll.gain.exponentialRampToValueAtTime(0.0001, t + echo + 0.7);
-  e.noise(t + 0.02, echo + 0.7, e.filter("lowpass", 250 * p, 0.7, roll), true);
+  roll.gain.exponentialRampToValueAtTime(0.0001, t + echo + 0.55);
+  e.noise(t + 0.02, echo + 0.55, e.filter("lowpass", 250 * p, 0.7, roll), true);
 });
 
 defSfx("fwLaunch", 3, 0.8, (e, t, out, g, p) => {

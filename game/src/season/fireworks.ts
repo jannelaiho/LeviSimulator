@@ -11,7 +11,7 @@ const G = 9.81;
 const SOUND = 343;
 const LAUNCH_HEARD = 250;
 const FAR_SOUND = 150;
-const SPARE_VOICES = 8;
+const FAR_SHARE = 16;
 const BURST_LIGHT = 25000;
 const ROCKET_LEAN = 0.7;
 const FLASH_GONE = 0.001;
@@ -253,18 +253,11 @@ export class FireworksShow {
     this.shells.push(sh);
     const d = Math.hypot(l.x - cam.x, y0 - cam.y, l.z - cam.z);
     if (late < 0.5 && d < 2500) {
+      const share = d > FAR_SOUND ? FAR_SHARE : 0;
       if (l.rocket)
-        audio.play(
-          "fwWhistle",
-          { x: l.x, y: y0 + 20, z: l.z },
-          { delay: d / SOUND, gain: 0.9, ref: 25, bus: "amb", pitch: 0.9 + 0.2 * r(8), spare: SPARE_VOICES },
-        );
+        audio.play("fwWhistle", { x: l.x, y: y0 + 20, z: l.z }, { delay: d / SOUND, gain: 0.9, ref: 25, bus: "amb", pitch: 0.9 + 0.2 * r(8), share });
       else if (d < LAUNCH_HEARD)
-        audio.play(
-          "fwLaunch",
-          { x: l.x, y: y0, z: l.z },
-          { delay: d / SOUND, gain: 1, ref: 60, reverb: 0.4, bus: "amb", pitch: 0.9 + 0.2 * r(8), spare: SPARE_VOICES },
-        );
+        audio.play("fwLaunch", { x: l.x, y: y0, z: l.z }, { delay: d / SOUND, gain: 1, ref: 60, reverb: 0.4, bus: "amb", pitch: 0.9 + 0.2 * r(8), share });
     }
     let t = late;
     while (t > 0 && this.shells.includes(sh)) {
@@ -405,14 +398,14 @@ export class FireworksShow {
           reverb: 0.7,
           bus: "amb",
           pitch: l.rocket ? 1.4 : 0.9 + 0.2 * r(9),
-          spare: SPARE_VOICES,
+          share: far ? FAR_SHARE : 0,
         },
       );
       if (l.kind === "strobe" || l.kind === "chrys" || (l.kind === "willow" && r(10) < 0.5))
         audio.play(
           far ? "fwCrackleFar" : "fwCrackle",
           { x: s.x, y: s.y - 20, z: s.z },
-          { delay: delay + 0.9, gain: 0.8, ref: 120, reverb: 0.5, bus: "amb", spare: SPARE_VOICES },
+          { delay: delay + 0.9, gain: 0.8, ref: 120, reverb: 0.5, bus: "amb", share: far ? FAR_SHARE : 0 },
         );
     }
   }

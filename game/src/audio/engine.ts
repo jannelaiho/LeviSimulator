@@ -176,6 +176,7 @@ export class Engine {
   readonly white: AudioBuffer;
   readonly brown: AudioBuffer;
   private voices: number[] = [];
+  private sharing: number[] = [];
   maxVoices = 24;
   settings: AudioSettings;
   private duck = 1;
@@ -319,13 +320,21 @@ export class Engine {
     }, 3000);
   }
 
-  claim(n: number, dur: number, spare = 0): boolean {
+  claim(n: number, dur: number, share = 0): boolean {
     const now = this.ctx.currentTime;
     const v = this.voices;
     let w = 0;
     for (let i = 0; i < v.length; i++) if (v[i] > now) v[w++] = v[i];
     v.length = w;
-    if (w + n > this.maxVoices - spare) return false;
+    if (w + n > this.maxVoices) return false;
+    if (share > 0) {
+      const sh = this.sharing;
+      let k = 0;
+      for (let i = 0; i < sh.length; i++) if (sh[i] > now) sh[k++] = sh[i];
+      sh.length = k;
+      if (k + n > share) return false;
+      for (let i = 0; i < n; i++) sh.push(now + dur);
+    }
     for (let i = 0; i < n; i++) v.push(now + dur);
     return true;
   }

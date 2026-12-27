@@ -188,7 +188,7 @@ class SpentRockets {
       if (sent) this.asks--;
       this.askIn = sent ? ASKS_AGAIN_S : LOOK_S;
     }
-    if (this.answerIn <= 0) return;
+    if (this.answerIn <= 0 || !this.online) return;
     this.answerIn -= dt;
     if (this.answerIn <= 0 && !net.sendCatchUp("roster", SPENT_QID, [this.day, this.gone])) this.answerIn = LOOK_S;
   }
@@ -252,8 +252,9 @@ class SpentRockets {
       this.redraw();
     }
     if (client.isOnline !== this.online || (client.isOnline && client.room !== this.room)) {
+      if (client.isOnline && this.room && client.room !== this.room) this.gone = 0;
       this.online = client.isOnline;
-      this.room = client.room;
+      if (client.isOnline) this.room = client.room;
       this.asks = this.online ? ASKS : 0;
       this.askIn = Math.random() * ASKS_WITHIN_S;
     }

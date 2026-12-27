@@ -275,7 +275,29 @@ online = net.client.isOnline = false;
 s = game(at(7));
 tries = 0;
 run(3);
-ok(D().left === M.PIECES && tries === 0, "playing alone it works without a room");
+standAt(D().pieces[0]);
+rockets.use(s);
+run(3);
+ok(D().left === M.PIECES - 1 && tries === 0, "playing alone it works without a room");
+online = net.client.isOnline = true;
+sent.length = 0;
+s.player.x = SQ[0] + 400;
+run(4);
+ok(
+  !sent.some((m) => m[0] === "pass") && sent.some((m) => m.join() === `roster,${D().day},1`),
+  "back in a room the player tells what was picked up alone, and far from the square asks nothing",
+);
+s.player.x = SQ[0] + 30;
+run(4);
+ok(
+  sent.some((m) => m[0] === "pass") && sent.some((m) => m.join() === `roster,${D().day},1`),
+  "back at the square the player asks, and tells what was picked up alone",
+);
+net.client.room = "other";
+lookFrom(SQ[0] + 30, SQ[1], SQ[0] + 200, SQ[1]);
+run(1);
+ok(D().gone === 0 && D().left === M.PIECES, "another room has its own square");
+online = net.client.isOnline = false;
 run(0.1, false);
 ok(!mesh.visible, "on the title screen nothing is drawn");
 

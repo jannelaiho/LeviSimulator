@@ -66,8 +66,6 @@ const LIFT_SKIERS_MAX = 16;
 const LIFT_KEEP_M = 30;
 /** metres: a friend's skier with the seat of one who got off here is that rider, unless further off than this: another lift has a seat with the same number */
 const SAME_SEAT_R = 150;
-/** seconds for which a player who said they know lift skiers is believed: a stay indoors, where nothing is passed on, is usually shorter */
-const KNOWS_S = 60;
 const KNOWS_AGAIN_S = 1;
 const KNOWS_WAIT_S = 1;
 /** metres from me at which I stop sending a skier that left my area, a hunter or a forest walker: the room's limit, less what its last pose of me may lag */
@@ -312,8 +310,8 @@ export class NpcShare {
   /** when each sender last sent a skier: an older client keeps an area but sends none, so it must not be ceded to */
   private skiSenders = new Map<number, number>();
   private animalSenders = new Map<number, number>();
-  /** when each player last said they know lift skiers; one who never does has their own, would show mine beside them and lose those I leave out */
-  private liftKnowers = new Map<number, number>();
+  /** the players in the room who have said they know lift skiers; one who never does has their own, would show mine beside them and lose those I leave out */
+  private liftKnowers = new Set<number>();
   private liftStranger = false;
   private knowT = 0;
   /** the room drops what I say before it has my position or knows that I am outdoors again, so the first one after such a moment is said twice */
@@ -446,14 +444,15 @@ export class NpcShare {
     const self = this.d.net.selfId;
     const now = performance.now();
     const me = this.d.getState().player;
+    const all = this.d.net.remotes.map;
+    for (const id of this.liftKnowers) if (!all.has(id)) this.liftKnowers.delete(id);
+    // the room passes my skiers on to a player indoors, behind a map or in a hidden tab too, who says nothing meanwhile
+    for (const [id, r] of all) if (r.cur && !this.liftKnowers.has(id) && Math.hypot(r.cur.x - me.x, r.cur.z - me.z) < TAKER_R) this.liftStranger = true;
     for (const [id, t] of this.heard) {
       if (now - t > HEARD_MS) continue;
       const s = this.d.net.remotes.map.get(id)?.cur;
       if (!s || s.interior) continue;
-      if (Math.hypot(s.x - me.x, s.z - me.z) < TAKER_R) {
-        this.audience.push(s.x, s.z);
-        if (now - (this.liftKnowers.get(id) ?? -Infinity) > KNOWS_S * 1000) this.liftStranger = true;
-      }
+      if (Math.hypot(s.x - me.x, s.z - me.z) < TAKER_R) this.audience.push(s.x, s.z);
       if (id > self) {
         if (Math.hypot(s.x - me.x, s.z - me.z) < TAKER_R) this.takers.push(s.x, s.z);
         continue;
@@ -952,6 +951,8 @@ export class NpcShare {
     const id = m[1],
       ms = m[2];
     if (typeof id !== "number" || typeof ms !== "number" || id === this.d.net.selfId) return;
+    // somebody new within hearing learns at once what I know, before they are near enough to hold my lift skiers back
+    if (performance.now() - (this.heard.get(id) ?? -Infinity) > HEARD_MS) this.knowsSoon();
     this.heard.set(id, performance.now());
     for (const c of this.copies.values()) if (c.owner === id) c.missed++;
     this.stats.heard++;
@@ -1003,7 +1004,7 @@ export class NpcShare {
       }
       if (kind === NPC_KIND.say) {
         if ((e[0] & 255) === KNOWS_SLOT) {
-          if (e[7] & KNOWS_LIFT) this.liftKnowers.set(id, performance.now());
+          if (e[7] & KNOWS_LIFT) this.liftKnowers.add(id);
           continue;
         }
         const text = !this.hidden && this.copies.has(key) ? this.d.openText(e[7]) : null;

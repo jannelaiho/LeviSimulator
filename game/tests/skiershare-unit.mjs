@@ -157,6 +157,7 @@ for (const [k, v] of Object.entries(m.F))
   run(10);
   check(messages === 0, "nor to someone further away than the room passes villagers on");
   players.set(5, { cur: watcher });
+  share.onWire(["L", 5, 0, knows]);
   run(0.4);
   check(messages > 0 && out.length > 0, "someone coming is told at once");
   const word = (e) => e[1] === m.NPC_KIND.say && e[0] === m.KNOWS_SLOT && (e[7] & m.KNOWS_LIFT) !== 0;
@@ -237,7 +238,6 @@ for (const [k, v] of Object.entries(m.F))
     `every few seconds I say that I know lift skiers, in an entry the room lets through (${said.length} in 8 s)`,
   );
   players.set(6, { cur: { x: 30, z: 0, interior: "", mode: "walk" } });
-  share.onWire(["L", 6, 0]);
   run(1);
   const held = run(2);
   check(
@@ -246,26 +246,28 @@ for (const [k, v] of Object.entries(m.F))
   );
   players.get(6).cur.interior = "v1";
   run(1);
-  check(fromLift().size === 16, "unless that friend is indoors");
+  check(fromLift().size === 0, "also while that friend is indoors, where the room still passes mine on to them");
   players.get(6).cur.interior = "";
-  run(1);
-  share.onWire(["L", 6, 0, [m.KNOWS_SLOT, m.NPC_KIND.say, 3000, 0, 0, 0, 0, 0]]);
-  check(fromLift().size === 0, "nor when what they say they know is something else");
-  share.onWire(["L", 6, 0, knows]);
-  run(1);
-  check(fromLift().size === 16, "and once they have reloaded and say so, all are sent again");
-  const realNow = performance.now;
-  performance.now = () => realNow.call(performance) + 61_000;
-  share.onWire(["L", 5, 0]);
-  share.onWire(["L", 6, 0]);
-  run(1);
-  check(fromLift().size === 0, "a friend who has not said so for a minute is not believed for ever");
-  performance.now = realNow;
-  share.onWire(["L", 5, 0, knows]);
   players.get(6).cur.x = 600;
   run(1);
   check(fromLift().size === 16, "an older friend further off than my skiers reach holds nothing back");
+  players.get(6).cur.x = 30;
+  run(1);
+  share.onWire(["L", 6, 0, [m.KNOWS_SLOT, m.NPC_KIND.say, 3000, 0, 0, 0, 0, 0]]);
+  check(fromLift().size === 0, "back near me, what they say they know has to be lift skiers");
+  share.onWire(["L", 6, 0, knows]);
+  run(1);
+  check(fromLift().size === 16, "and once they have reloaded and say so, all are sent again");
   players.delete(6);
+  run(1);
+  players.set(6, { cur: { x: 30, z: 0, interior: "", mode: "walk" } });
+  run(1);
+  check(fromLift().size === 0, "somebody who gets the number of a friend who left is not believed in their place");
+  players.delete(6);
+  players.set(2, { cur: { x: 30, z: 0, interior: "", mode: "walk" } });
+  run(1);
+  check(fromLift().size === 0, "an older friend with a lower number than mine counts the same");
+  players.delete(2);
   run(1);
   const crowd = ski.skiers.slice(115, 129);
   crowd.forEach((k, i) =>
@@ -283,10 +285,10 @@ for (const [k, v] of Object.entries(m.F))
     beside.size > 0 && beside.size <= 6 && [...beside.values()].every((l) => l.length >= 12),
     `and only as many from the lift as there is room for (${beside.size})`,
   );
-  run(9);
+  run(12);
   check(
     raw.every((g) => g.length - 1 === 16) && out.filter(word).length >= 2,
-    `what I know still goes out when every message is full (${out.filter(word).length} in 9 s)`,
+    `what I know still goes out when every message is full (${out.filter(word).length} in 12 s)`,
   );
   for (const k of crowd) k.active = false;
   for (const k of offLift) Object.assign(k, { active: false, offLift: false });
@@ -371,13 +373,24 @@ for (const [k, v] of Object.entries(m.F))
   run(9);
   check(messages > 0 && raw.every((g) => g.length === 1), "a room from before say entries is never sent one");
   net.serverFx |= m.FX_TALK;
+  run(3);
+  share.frame(0.1, false, false);
+  run(1.3);
+  check(out.some(word), "back from a pause I say it without waiting for its turn");
+  run(3);
+  players.set(9, { cur: { x: 480, z: 0, interior: "", mode: "ski" } });
+  share.onWire(["L", 9, 0]);
+  run(1.3);
+  check(out.some(word), "and to somebody I hear for the first time, before they are near");
+  players.delete(9);
+  run(3);
   net.selfId = 4;
-  share.frame(0.1, true, false);
-  share.onWire(["L", 5, 0]);
+  run(1.3);
+  check(out.some(word), "and after a new connection");
   watcher.x = 60;
   ski.skiers.slice(70, 80).forEach((k, i) => Object.assign(k, { active: true, offLift: true, x: 60 + i, y: 0, z: 30, v: 4, fallT: 0, out: 0, fight: null }));
-  run(3);
-  check(out.some(word) && !run(2).length, "after a new connection I say it again, and nobody is believed from before it");
+  run(1);
+  check(!run(2).length, "when nobody is believed from before it");
   share.onWire(["L", 5, 0, knows]);
   run(1);
   check(run(2).length > 0, "until they say it again");

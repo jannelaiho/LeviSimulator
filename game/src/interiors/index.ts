@@ -22,7 +22,6 @@ import { venueHasTag } from "../place/venues";
 import { wx } from "../weather/state";
 import { isTuikku, tuikkuMenu } from "./tuikku";
 import { linesOfTheDay } from "../mammi/rules";
-import { isLunchPlace } from "../peasoup/rules";
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SONG_TIP } from "../sim/party";
@@ -1145,7 +1144,7 @@ export class InteriorSystem {
       lay.name,
       sub,
       styleMenu(lay.concept ? "club:" + lay.concept : st, hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)),
-      this.pickLine(copy.line),
+      this.pickLine((!lay.concept && linesOfTheDay(wx.season, hourOfDay(s), st)) || copy.line),
     );
   }
 
@@ -1172,7 +1171,7 @@ export class InteriorSystem {
       lay.name,
       copy.sub,
       styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item"),
-      this.pickLine((isLunchPlace(st) && linesOfTheDay(wx.season, hourOfDay(s))) || copy.line),
+      this.pickLine(linesOfTheDay(wx.season, hourOfDay(s), st) ?? copy.line),
     );
   }
 

@@ -18,7 +18,7 @@ import * as shovel from "../player/shovelPose";
 import * as angel from "../snowangel/pose";
 import { addSnow, lightStill, renderStill } from "./still";
 
-type Build = Pick<Look, "scale" | "bulk">;
+type Build = Pick<Look, "scale" | "bulk" | "limb">;
 
 interface Moment {
   /** 0 to just under 1 along the row */
@@ -43,11 +43,11 @@ interface Row {
 type Shown = ((p: ReturnType<typeof newPose>, m: Moment) => void) & Row;
 const row = (settings: Row, pose: Shown): Shown => Object.assign(pose, settings);
 
-/** From the smallest player to the largest. */
+/** From the smallest player to the largest, with the arms that profiles/look.ts gives them. */
 const BUILDS: Record<string, Build> = {
-  small: { scale: 0.88, bulk: 0.95 },
-  average: { scale: 1, bulk: 1.05 },
-  large: { scale: 1.1, bulk: 1.18 },
+  small: { scale: 0.9, bulk: 0.95, limb: 0.9 },
+  average: { scale: 1, bulk: 1.05, limb: 0.99 },
+  large: { scale: 1.1, bulk: 1.18, limb: 1.107 },
 };
 
 // A new pose is one line here.

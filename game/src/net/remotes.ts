@@ -50,7 +50,7 @@ import { NAME_FADE, type NameBox, nameHeight, nameRank, newNameBox, PLATE_ROWS, 
 import { titleOfLook } from "../titles/ladder";
 import { COLD_EMOTE } from "../coldspot/pose";
 import { sledFromWire } from "../sledhill/wire";
-import { emoteFromBits, isEmoting, remoteEmote, toolInHand } from "../player/emotes";
+import { emoteFromBits, isEmoting, remoteEmote, ridesTour, toolInHand } from "../player/emotes";
 import { holdLoad, holdTool, loadOfEmote, loadPose } from "../player/loadPose";
 import { riseAcross, riseAhead } from "../npc/skiFeet";
 import { SkiSlope, type Flight } from "../npc/skiSlope";
@@ -1440,6 +1440,7 @@ export class RemotePlayer {
     const onSnow =
       mounted == null &&
       !fr.onSled &&
+      !(mode === "walk" && ridesTour(flags)) &&
       (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) &&
       s.veh === 0 &&
       !seated &&

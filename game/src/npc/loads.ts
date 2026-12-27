@@ -3,7 +3,7 @@ import * as THREE from "three";
 /** Goods in the hands, as codes of `HandPose.held`: kept far from the wire's vessel codes, which grow from the bottom. */
 export const LOAD = { pizzas: 101, groceries: 102, groceriesLeft: 103, skiBag: 104 } as const;
 /** The tools of an activity, drawn like the goods. */
-export const TOOL = { auger: 105, molkkyStick: 106, fishingRod: 107, fishnet: 108, mallet: 109 } as const;
+export const TOOL = { auger: 105, molkkyStick: 106, fishingRod: 107, fishnet: 108, mallet: 109, axe: 110 } as const;
 export type Load = "pizzas" | "groceries" | "skiBag";
 
 export interface LoadPiece {
@@ -11,8 +11,8 @@ export interface LoadPiece {
   at: readonly [number, number, number];
   turn: number;
   col: THREE.Color;
-  /** hanging upright from the hand, in front of the chest, standing at the feet, or upright under the left palm and turned to the right hand */
-  on: "hand" | "chest" | "feet" | "brace";
+  /** hanging upright from the hand, in front of the chest, standing at the feet, upright under the left palm and turned to the right hand, or up the line from the left palm through the right one, from there */
+  on: "hand" | "chest" | "feet" | "brace" | "palms";
 }
 export interface LoadLook {
   both: boolean;
@@ -32,6 +32,9 @@ export const BRACE = { r: 0.17, top: 0.12, grip: 0.31, foot: 0.42 } as const;
 const STEEL = 0x9aa4ae;
 const RED = 0xc8281e;
 const brace = (col: number, size: LoadPiece["size"], at: LoadPiece["at"], turn = 0): LoadPiece => piece(col, size, at, turn, "brace");
+
+/** metres along the handle from the right hand to the axe's head */
+export const AXE_HEAD = 0.36;
 
 const BUCKET = 0xc23a2a;
 const MESH = 0x52736a;
@@ -106,6 +109,14 @@ export const LOADS: Readonly<Record<number, LoadLook>> = {
       piece(0xc79a5c, [0.032, 0.4, 0.032], [0, 0.13, 0]),
       piece(0x24262a, [0.085, 0.09, 0.17], [0, 0.34, 0]),
       piece(0xd9822b, [0.09, 0.095, 0.03], [0, 0.34, 0]),
+    ],
+  },
+  [TOOL.axe]: {
+    both: false,
+    pieces: [
+      piece(0xb98d5c, [0.032, 0.72, 0.032], [0, AXE_HEAD - 0.25, 0], 0, "palms"),
+      piece(0x4b4f55, [0.036, 0.11, 0.17], [0, AXE_HEAD, -0.04], 0, "palms"),
+      piece(0xb7bec6, [0.014, 0.15, 0.04], [0, AXE_HEAD, -0.135], 0, "palms"),
     ],
   },
 };

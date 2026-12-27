@@ -1,6 +1,6 @@
 import { idlePose, seatedPose } from "../npc/anim";
 import { BRACE } from "../npc/loads";
-import { HIP_H, type Pose } from "../npc/rig";
+import { HIP_H, type HandPose, type Pose } from "../npc/rig";
 import { rideArmIK, rideLegIK } from "../player/ridePose";
 import { clamp, smooth } from "../math.ts";
 
@@ -22,22 +22,35 @@ export function drillPose(p: Pose, time: number, deep: number, turn: number, sca
   const s = scale > 0.2 ? scale : 1;
   const k = clamp(deep / DRILL_DEEP, 0, 1);
   idlePose(p, time, 5, 0);
-  p.crouch = 0.2 + 0.2 * k;
-  p.torsoPitch = 0.5 + 0.23 * k;
-  p.torsoYaw = 0.07 * Math.sin(turn);
+  // the pad stands at eye height for a small body, which stands up straight and turns the crank's shoulder forward to reach
+  const small = clamp((1 - s) * 10, 0, 1);
+  const far = (1 - Math.cos(turn)) / 2;
+  p.crouch = 0.12 * (1 - small) + 0.33 * k;
+  p.torsoPitch = 0.59 + 0.08 * k + 0.14 * far;
+  p.torsoYaw = 0.03 + 0.4 * small + (0.18 + 0.12 * small) * far + 0.07 * Math.sin(turn);
   p.torsoRoll = 0.03 * Math.cos(turn);
   p.headPitch = 0.25 - 0.1 * k;
   p.headYaw = 0;
   const hip = HIP_H - p.crouch;
   rideLegIK(p, -1, -0.24, 0.085 - hip, -0.08);
   rideLegIK(p, 1, 0.25, 0.085 - hip, 0.2);
-  rideArmIK(p, -1, 0, (DRILL_PAD - deep) / s - hip, -DRILL_STAND / s, bulk, 0.55);
-  rideArmIK(p, 1, (BRACE.r * Math.sin(turn)) / s, (DRILL_PAD - BRACE.grip - deep) / s - hip, (BRACE.r * Math.cos(turn) - DRILL_STAND) / s, bulk, -0.45);
+  rideArmIK(p, -1, 0, (DRILL_PAD - deep) / s - hip, -DRILL_STAND / s, bulk, 0.84);
+  rideArmIK(
+    p,
+    1,
+    (BRACE.r * Math.sin(turn)) / s,
+    (DRILL_PAD - BRACE.grip - deep) / s - hip,
+    (BRACE.r * Math.cos(turn) - DRILL_STAND) / s,
+    bulk,
+    small * (0.5 + 0.6 * k) - 0.6,
+  );
+  (p as HandPose).steady = 1;
   p.fistL = 0.6;
   p.fistR = 0.9;
   p.skis = 0;
   p.poles = p.boardCarry = false;
-  return 40;
+  // pointing straight ahead, the arms' angles jump by a full turn: eased, that would whirl them
+  return 1e4;
 }
 
 /** metres in front of, beside and above the feet: where the rod's handle is on somebody sitting on a bucket */

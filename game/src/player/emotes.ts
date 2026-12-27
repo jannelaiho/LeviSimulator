@@ -201,6 +201,11 @@ export function emoteToBits(id: number): number {
 }
 export const emoteFromBits = (flags: number): number => poseOf(flags) || ((flags & EMOTE_MASK) >>> EMOTE_SHIFT) + (flags & EMOTE_EXT_BIT ? 16 : 0);
 
+export function ridesTour(flags: number): boolean {
+  const id = emoteFromBits(flags);
+  return id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE;
+}
+
 export function buskPose(p: Pose, at: number): void {
   p.shL = p.shR = 1.0 + 0.25 * Math.sin(at * 3);
   p.armOutL = p.armOutR = 0.7;
@@ -412,11 +417,11 @@ export const POSES: Readonly<Record<number, SharedPose>> = {
   [CUFF_EMOTE]: { pose: cuffPose },
   [CONGA_EMOTE]: { pose: (p) => congaPose(p, false) },
   [CONGA_HEAD_EMOTE]: { pose: (p) => congaPose(p, true) },
-  [TOUR_MUSH_EMOTE]: { pose: (p, at) => tourEmotePose(p, TOUR_MUSH_EMOTE, at) },
-  [TOUR_SEAT_EMOTE]: { pose: (p, at) => tourEmotePose(p, TOUR_SEAT_EMOTE, at) },
+  [TOUR_MUSH_EMOTE]: { pose: (p, at, _, build) => tourEmotePose(p, TOUR_MUSH_EMOTE, at, build) },
+  [TOUR_SEAT_EMOTE]: { pose: (p, at, _, build) => tourEmotePose(p, TOUR_SEAT_EMOTE, at, build) },
   [GAME_EMOTE]: { pose: (p, at, _, { scale, bulk }) => fishPose(p, at, 0, 0, "rest", scale, bulk), tool: TOOL.fishingRod },
   [NET_EMOTE]: { pose: (p, at, _, { scale, bulk }) => netPose(p, at, PULL_RATE, scale, bulk), tool: TOOL.fishnet },
-  [CHOP_EMOTE]: { pose: chopPose },
+  [CHOP_EMOTE]: { pose: (p, at, _, { scale, bulk }) => chopPose(p, at, scale, bulk), tool: TOOL.axe },
   [BUSK_EMOTE]: {
     pose: (p, at, rate) => {
       buskPose(p, at);

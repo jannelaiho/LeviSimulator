@@ -222,12 +222,12 @@ const astride = (sc) =>
   posed((p) =>
     M.astridePose(p, { sc, bulk: 1, ds: 1, x: 0, y: 0, z: 0, yaw: 0, fig: { saddle, pitch: 0, buckP: 0 }, gait: M.newDeerGait(), time: 1, seed: 0 }),
   );
-const mush = (running) => posed((p) => M.mushPose(p, { lean: 0, brake: 0, kick: -1, running, speed: 5, dist: 0, time: 1 }));
+const mush = (running) => posed((p) => M.mushPose(p, { lean: 0, brake: 0, kick: -1, running, speed: 5, dist: 0, time: 1 }, { scale: 1, bulk: 1 }));
 for (const [name, pose] of [
   ["a reindeer rider", astride(1)],
   ["a tall reindeer rider", astride(1.3)],
   ["somebody on a dog sled", mush(false)],
-  ["somebody on a sleigh's bench", posed((p) => M.benchPose(p, 1, 0, 0.7))],
+  ["somebody on a sleigh's bench", posed((p) => M.benchPose(p, 1, 0, 0.7, { scale: 1, bulk: 1 }))],
   ["somebody on a toboggan", () => M.riderPose(M.newPose(), { kind: 0, speed: 3, lean: 0, brake: 0, flat: false, back: false, time: 1, seed: 0 })],
   ["somebody on a tube", () => M.riderPose(M.newPose(), { kind: 1, speed: 3, lean: 0, brake: 0, flat: false, back: false, time: 1, seed: 0 })],
 ])

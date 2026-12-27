@@ -19,6 +19,10 @@ const out = await buildArt({
     export { JK, joinToWire } from "./src/bus/wire.ts";
     export { newPose } from "./src/npc/rig.ts";
     export { toLook } from "./src/net/identity.ts";
+    export { initSnowDepth } from "./src/fx/snowDepth.ts";
+    export { TiledMask } from "./src/world/tiledMask.ts";
+    export { emoteToBits } from "./src/player/emotes.ts";
+    export { SLED } from "../places/levi/content/tours/dims.ts";
     export * as THREE from "three";`,
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
@@ -231,6 +235,34 @@ for (const [name, flag] of Object.entries({ "is thrown out": 32, "is knocked dow
 {
   const away = watch((t) => ({ x: t < 1000 ? 5 : 3000, z: 0, yaw: 0, flags: 0 }));
   ok(near(away.at(-1), { x: 3000, z: 0 }), "a friend too far away to be drawn is not left behind for throws to hit");
+}
+
+{
+  const N = 32;
+  const mask = (stride, level) => new Uint8Array(N * N * stride).fill(level);
+  const open = { value: { image: { data: mask(1, 0), width: N } } };
+  M.initSnowDepth({
+    pistesAndRoads: new M.TiledMask(
+      mask(4, 0).map((_, i) => (i % 4 < 2 ? 128 : 0)),
+      N,
+    ),
+    uniforms: { uYard: open, uLake: open },
+    hf: { half: 100 },
+  });
+  const feetOf = (emote) => {
+    const r = new RemotePlayer(2, "x", LOOK);
+    let feet = Number.NaN;
+    const drawn = { groundAt: null, add: (_x, y, _z, _yaw, pose) => (feet = y + pose.rootY) };
+    for (let t = 0; t < 4000; t += FRAME_S * 1000) {
+      r.hear(sampleFrom(t, friendState({ mode: "walk", x: 0, y: 0, z: 0, yaw: 0, speed: 0, flags: F.grounded | M.emoteToBits(emote) })), t);
+      r.update(r.renderTime(t, FRAME_S), FRAME_S, t / 1000, world, cam, drawn, false, null);
+    }
+    return feet;
+  };
+  const [walker, musher, guest] = [0, 13, 14].map(feetOf);
+  ok(walker < -0.1, `a friend on foot sinks into deep snow (${walker.toFixed(2)} m)`);
+  ok(Math.abs(musher - M.SLED.footY) < 0.01, `one on a husky sled stands on its runners (${musher.toFixed(2)} m)`);
+  ok(Math.abs(guest) < 0.01, `and a sleigh guest rides at the bench's height (${guest.toFixed(2)} m)`);
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

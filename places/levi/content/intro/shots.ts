@@ -1092,7 +1092,7 @@ export class Stage {
         const fx = -Math.sin(st.yaw),
           fz = -Math.cos(st.yaw);
         if (u < 0) {
-          mushPose(p, { lean: st.lean * (u > -0.4 ? 1.4 : 1), brake: 0, kick: -1, running: false, speed: v, dist: st.s, time: t });
+          mushPose(p, { lean: st.lean * (u > -0.4 ? 1.4 : 1), brake: 0, kick: -1, running: false, speed: v, dist: st.s, time: t }, hero);
           if (u > -0.35) {
             p.shL = 1.6;
             p.armOutL = 0.9;
@@ -1265,9 +1265,9 @@ export class Stage {
         const d = -TM.SLEIGH.deerZ;
         pathAt(loop, s + d, P);
         this.deer[1].place(world, P.x, P.z, Math.atan2(-P.tx, -P.tz), strideRad(v / 0.92) * t, v, 0, Math.sin(t * 0.8) * 0.1, t);
-        reinsPose(p, t, 2.2, TM.SLEIGH.driverY);
+        reinsPose(p, t, 2.2, TM.SLEIGH.driverY, herder);
         cast.add(x + fx * -TM.SLEIGH.driverZ, this.gy(x, z), z + fz * -TM.SLEIGH.driverZ, yaw, p, herder);
-        benchPose(p, t, 1.7, TM.SLEIGH.guestY, 0.15);
+        benchPose(p, t, 1.7, TM.SLEIGH.guestY, hero, 0.15);
         p.phone = true;
         p.shR = 1.5;
         p.elbowR = 1.3;

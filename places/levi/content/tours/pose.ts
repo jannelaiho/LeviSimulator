@@ -1,7 +1,7 @@
 import { idlePose, seatedPose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
-import { HIP_H, type Pose } from "../../../../game/src/npc/rig";
+import { type HandPose, HIP_H, type Look, type Pose } from "../../../../game/src/npc/rig";
 import { rideArmIK } from "../../../../game/src/player/ridePose";
-import { SLED } from "./dims";
+import { SLED, SLEIGH } from "./dims";
 
 export const TOUR_MUSH_EMOTE = 13;
 export const TOUR_SEAT_EMOTE = 14;
@@ -16,28 +16,33 @@ export interface MushOpts {
   time: number;
 }
 
+/** Whose body it is: the bar and the bench keep their height, whatever theirs. */
+type Build = Readonly<Pick<Look, "scale" | "bulk">>;
+
 const GRIP_X = 0.19;
 
-/** Both hands on the handlebar, `ahead` of the feet and `up` from them, however the body leans. */
-function holdBar(t: Pose, ahead: number, up: number): void {
+/** Both hands on the handlebar, `ahead` metres of the feet and `up` from them, however the body leans. */
+function holdBar(t: Pose, ahead: number, up: number, { scale, bulk }: Build): void {
+  const x = GRIP_X / scale;
   const cp = Math.cos(t.rootPitch);
   const sp = Math.sin(t.rootPitch);
   const cr = Math.cos(t.rootRoll);
   const sr = Math.sin(t.rootRoll);
-  const y = up * cp - ahead * sp;
-  const z = -ahead * cp - up * sp;
+  const y = (up * cp - ahead * sp) / scale;
+  const z = -(ahead * cp + up * sp) / scale;
   const hip = HIP_H - t.crouch;
-  rideArmIK(t, -1, -GRIP_X * cr + y * sr, y * cr + GRIP_X * sr - hip, z, 1);
-  rideArmIK(t, 1, GRIP_X * cr + y * sr, y * cr - GRIP_X * sr - hip, z, 1);
+  rideArmIK(t, -1, -x * cr + y * sr, y * cr + x * sr - hip, z, bulk);
+  rideArmIK(t, 1, x * cr + y * sr, y * cr - x * sr - hip, z, bulk);
   t.fistL = t.fistR = 0.9;
+  (t as HandPose).steady = 1;
 }
 
-export function mushPose(t: Pose, o: MushOpts): number {
+export function mushPose(t: Pose, o: MushOpts, build: Build): number {
   if (o.running) {
     walkPose(t, stridePhase(o.dist, Math.max(2.6, o.speed)), Math.max(2.6, o.speed));
     t.torsoPitch = 0.42;
     t.headPitch = -0.25;
-    holdBar(t, SLED.runZ - SLED.barZ, SLED.barY);
+    holdBar(t, SLED.runZ - SLED.barZ, SLED.barY, build);
     t.skis = 0;
     t.poles = false;
     return 16;
@@ -51,8 +56,8 @@ export function mushPose(t: Pose, o: MushOpts): number {
   t.legOutL = t.legOutR = 0.17;
   t.footPitch = 0;
   t.footL = t.footR = 0;
-  t.torsoPitch = 0.24 + 0.1 * sp - 0.2 * o.brake;
-  t.rootPitch = 0.14 * o.brake;
+  t.torsoPitch = 0.24 + 0.1 * sp - 0.12 * o.brake;
+  t.rootPitch = 0.1 * o.brake;
   t.rootRoll = -o.lean * 0.2;
   t.torsoRoll = -o.lean * 0.16;
   t.headPitch = -0.15;
@@ -69,21 +74,21 @@ export function mushPose(t: Pose, o: MushOpts): number {
     t.kneeR = 0.35 + 0.45 * Math.sin(Math.PI * Math.min(1, o.kick * 1.4));
     t.torsoPitch += 0.08 * k;
   }
-  holdBar(t, SLED.footZ - SLED.barZ, SLED.barY - SLED.footY);
+  holdBar(t, SLED.footZ - SLED.barZ, SLED.barY - SLED.footY, build);
   t.skis = 0;
   t.poles = false;
   return 12;
 }
 
-export function benchPose(t: Pose, time: number, seed: number, hipY: number, lookAround = 0.5): number {
+export function benchPose(t: Pose, time: number, seed: number, hipY: number, build: Build, lookAround = 0.5): number {
   seatedPose(t, time, seed, false);
-  t.crouch = HIP_H - hipY;
+  t.crouch = HIP_H - hipY / build.scale;
   t.kneeL = 1.0 + Math.sin(time * 0.5 + seed) * 0.04;
   t.kneeR = 1.02 + Math.sin(time * 0.5 + seed + 1.3) * 0.04;
   t.footPitch = 0.25;
   t.torsoPitch = -0.1;
-  rideArmIK(t, -1, -0.06, 0.13, -0.27, 1);
-  rideArmIK(t, 1, 0.05, 0.16, -0.25, 1);
+  rideArmIK(t, -1, -0.06, 0.13, -0.27, build.bulk);
+  rideArmIK(t, 1, 0.05, 0.16, -0.25, build.bulk);
   t.fistL = t.fistR = 0.35;
   t.headYaw = Math.sin(time * 0.23 + seed * 4) * lookAround;
   t.headPitch = 0.02;
@@ -92,8 +97,8 @@ export function benchPose(t: Pose, time: number, seed: number, hipY: number, loo
   return 10;
 }
 
-export function reinsPose(t: Pose, time: number, seed: number, hipY: number): number {
-  benchPose(t, time, seed, hipY, 0.25);
+export function reinsPose(t: Pose, time: number, seed: number, hipY: number, build: Build): number {
+  benchPose(t, time, seed, hipY, build, 0.25);
   t.torsoPitch = 0.12;
   t.shL = t.shR = 0.75;
   t.elbowL = t.elbowR = 0.75;
@@ -102,13 +107,11 @@ export function reinsPose(t: Pose, time: number, seed: number, hipY: number): nu
   return 10;
 }
 
-export function tourEmotePose(t: Pose, id: number, at: number): number {
+export function tourEmotePose(t: Pose, id: number, at: number, build: Build): number {
   if (id === TOUR_MUSH_EMOTE) {
-    const r = mushPose(t, { lean: 0, brake: 0, kick: -1, running: false, speed: 5, dist: 0, time: at });
-    t.rootY = 0.22;
+    const r = mushPose(t, { lean: 0, brake: 0, kick: -1, running: false, speed: 5, dist: 0, time: at }, build);
+    t.rootY = SLED.footY;
     return r;
   }
-  const r = benchPose(t, at, 1.7, 0.7);
-  t.rootY = 0.18;
-  return r;
+  return benchPose(t, at, 1.7, SLEIGH.guestY, build);
 }

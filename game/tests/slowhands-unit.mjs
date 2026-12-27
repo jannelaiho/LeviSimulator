@@ -31,6 +31,7 @@ const out = await build({
       export { applyBrawlCommand, stepBrawl } from "./src/sim/brawl.ts";
       export { iceOf, stepIce } from "./src/sim/ice.ts";
       export { EventJoin } from "./src/events/join.ts";
+      export { ActionKeys, promptFor, registerAction } from "./src/player/actions.ts";
       export { CongaGlue } from "./src/player/conga.ts";
       export { congaClock, CONGA_BPS } from "./src/player/emotes.ts";
       export { FrozenCar } from "./src/frozencar/frozencar.feature.ts";
@@ -299,6 +300,37 @@ const clap = (late) => {
   return join.stats.onBeat === 1;
 };
 check(clap(0.1) && !clap(0.25), "a clap has to be near the beat");
+{
+  const s = { player: { x: 0, z: 0, yaw: 0, mode: "inside" }, interior: { id: "arena", x: 0, z: 0, yaw: 0, seat: -1 }, time: 22 * 60, stats: { fun: 0 } };
+  const join = new m.EventJoin({ rules: { P: { arena: { id: "arena" } } }, toast() {} }, {});
+  let gave = 0;
+  const off = m.registerAction({
+    id: "social:give",
+    priority: 648,
+    where: "both",
+    yields: true,
+    label: () => "Give something to Friend",
+    run: () => void gave++,
+  });
+  let wallMs = 0;
+  Date.now = () => wallMs;
+  while (!m.bandNow().playing || m.bandNow().t % 0.5 > 0.01) wallMs += 5;
+  const keys = new m.ActionKeys([]);
+  let now = 1000;
+  for (let i = 0; i < 10; i++) m.promptFor("E", s, (now += 0.05));
+  const shown = m.promptFor("E", s, now);
+  check(/Clap along.*Hold E<\/b>: Give something/.test(shown), `beside a friend at a gig a tap claps and a hold gives (${shown})`);
+  keys.press("E", s, now);
+  wallMs += 120;
+  keys.release("E", s);
+  check(join.stats.onBeat === 1 && gave === 0, "a clap counts from when E went down, not from when it was let go");
+  keys.press("E", s, (now += 1));
+  keys.tick(s, now + 0.5);
+  keys.release("E", s);
+  check(gave === 1 && join.stats.claps === 1, "and holding E gives without a clap");
+  Date.now = wall;
+  off();
+}
 relaxed(true);
 check(clap(0.25) && !clap(0.4), "and twice as near will do");
 const gauge = (t) => {

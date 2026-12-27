@@ -45,7 +45,8 @@ function registerEntryActions(d: BuiltinDeps): void {
     priority: PRIORITY.interior,
     where: "indoors",
     raw: true,
-    label: (s) => interiors.prompt(s),
+    blocks: (s) => interiors.occupied(s),
+    label: (s) => interiors.offer(s),
     run: (s) => interiors.interact(s),
     at: (s) => {
       const t = interiors.touchTargets(s, 4).find((q) => q.top);

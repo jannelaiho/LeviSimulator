@@ -909,6 +909,15 @@ export class InteriorSystem {
     return `<b>E</b>: ${esc(label)}${tail}`;
   }
 
+  occupied(s: SimState): boolean {
+    return this.busy || (s.brawl?.downT ?? 0) > 0 || !!s.brawl?.eject;
+  }
+
+  /** null when the room has nothing here, so E goes on to the next action. */
+  offer(s: SimState): string | null {
+    return this.prompt(s) || (this.occupied(s) ? "" : null);
+  }
+
   standing(s: SimState): boolean {
     if (this.busy || !s.interior) return false;
     return this.target(s) ? this.eKind(s) !== null : s.interior.seat >= 0;

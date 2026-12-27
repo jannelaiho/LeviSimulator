@@ -210,7 +210,6 @@ export class VoiceSystem {
     registerAction({
       id: "voice-mute",
       priority: 450,
-      where: "both",
       focus: "mobile",
       label: (s) => {
         const t = this.facing(s);

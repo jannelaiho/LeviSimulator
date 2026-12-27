@@ -95,13 +95,13 @@ export function installFilmClock() {
   window.__film = film;
 }
 
-/** Thumbs that hold the stick, drag the camera and press the pedals, steering along a line until it ends. They touch through `window.__finger`. */
 /** What a button says to a player: its text, and its name and hint, which an icon or an unread number leaves out of the text. */
 export function buttonWords(e) {
   const named = [e, ...e.querySelectorAll("[aria-label], [title]")];
   return [e.innerText, ...named.flatMap((n) => [n.getAttribute("aria-label"), n.getAttribute("title")])].map((w) => (w ?? "").trim()).filter(Boolean);
 }
 
+/** Thumbs that hold the stick, drag the camera and press the pedals, steering along a line until it ends. They touch through `window.__finger`. */
 export function installThumbs() {
   window.__thumbs?.done("installed again");
   clearInterval(window.__thumbs?.timer);

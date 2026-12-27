@@ -354,7 +354,7 @@ export class Hud {
     e.textContent = keyText(stripEmoji(t.text));
     if (t.html) e.innerHTML = keyText(t.html);
     e.title = e.textContent ?? "";
-    const life = t.life ?? Math.min(PHONE ? 9000 : 5500, 2500 + t.text.length * 25);
+    const life = t.life ?? Math.min(9000, 2500 + t.text.length * 25);
     this.cur = { e, t, at: performance.now(), outT: 0 };
     this.hideCur(life);
   }

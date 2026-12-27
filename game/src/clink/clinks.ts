@@ -1,5 +1,5 @@
 import type { ArmAt } from "../hands/timing";
-import { CLINK_AT, consumeKind } from "../hands/timing";
+import { CLINK_AT } from "../hands/timing";
 import { HeardLimit } from "../net/heard";
 import { F } from "../net/protocol";
 import { PRIORITY, aimAt, registerAction } from "../player/actions";
@@ -61,6 +61,11 @@ const STEP_MAX_M = 0.3;
 const SEEN_APART_M = 4;
 const FACING = 0.4;
 const WALK_MAX = 2.5;
+/** A page that drew nothing for a while must not play what it missed. */
+const SOUND_LATE_S = 1;
+const SOUNDS_MAX = 4;
+/** Until the server sends my own raise back, a second tap must not send another. */
+const SENT_S = 1;
 
 const onOwnFeet = (s: SimState): boolean =>
   s.interior ? s.interior.seat < 0 : s.player.mode === "walk" && !s.player.bench && Math.abs(s.player.speed) < WALK_MAX;
@@ -78,7 +83,8 @@ function holdArm(a: Spot): ArmAt {
 export class Clinks {
   readonly raises = new Raises();
   clinks = 0;
-  private readonly limit = new HeardLimit(4, 10);
+  private readonly limit = new HeardLimit(8, 10);
+  private sentAt = Number.NEGATIVE_INFINITY;
   private readonly sounds: { at: number; x: number; y: number; z: number; indoors: boolean }[] = [];
   private readonly found: Near = { id: 0, nick: "", x: 0, z: 0 };
   private readonly stops: (() => void)[];
@@ -114,9 +120,8 @@ export class Clinks {
   }
 
   private holdsDrink(s: SimState): boolean {
-    const inHand = s.carry?.hand;
-    if (inHand) return consumeKind(inHand.item) === "drink";
-    return !!s.interior && this.d.cupIndoors();
+    // Friends are told only that the hand holds something, and see a glass in it.
+    return !!s.carry?.hand || (!!s.interior && this.d.cupIndoors());
   }
 
   private nearest(s: SimState): Near | null {
@@ -149,7 +154,8 @@ export class Clinks {
 
   /** The friend a tap of E would clink with. */
   offer(s: SimState): Near | null {
-    if (this.raises.raisedTo(this.d.selfId(), now()) || !this.holdsDrink(s) || !this.d.handsFree()) return null;
+    const t = now();
+    if (t - this.sentAt < SENT_S || this.raises.raisedTo(this.d.selfId(), t) || !this.holdsDrink(s) || !this.d.handsFree()) return null;
     return this.nearest(s);
   }
 
@@ -160,7 +166,9 @@ export class Clinks {
 
   run(s: SimState): boolean {
     const n = this.offer(s);
-    return !!n && this.d.send(n.id);
+    if (!n || !this.d.send(n.id)) return false;
+    this.sentAt = now();
+    return true;
   }
 
   private spot(s: SimState, id: number): Spot | null {
@@ -176,7 +184,7 @@ export class Clinks {
 
   private heard(id: number, op: string, data: readonly unknown[]): void {
     const peer = clinkPeer(op, data, id);
-    if (!peer || !this.limit.ok(id)) return;
+    if (!peer || this.d.friends().get(id)?.muted || !this.limit.ok(id)) return;
     const s = this.d.getState();
     const a = this.spot(s, id);
     const b = this.spot(s, peer);
@@ -199,7 +207,8 @@ export class Clinks {
     }
     this.clinks++;
     const mine = s.interior?.id ?? "";
-    if (a.room === mine) this.sounds.push({ at: t + CLINK_AT, x: (a.x + b.x) / 2, y: meet, z: (a.z + b.z) / 2, indoors: !!mine });
+    if (a.room === mine && this.sounds.length < SOUNDS_MAX && !this.d.friends().get(peer)?.muted)
+      this.sounds.push({ at: t + CLINK_AT, x: (a.x + b.x) / 2, y: meet, z: (a.z + b.z) / 2, indoors: !!mine });
   }
 
   update(dt: number): void {
@@ -210,7 +219,7 @@ export class Clinks {
         const c = sounds[i];
         if (t < c.at) continue;
         sounds.splice(i, 1);
-        this.d.sound(c.x, c.y, c.z, c.indoors);
+        if (t - c.at <= SOUND_LATE_S) this.d.sound(c.x, c.y, c.z, c.indoors);
       }
     }
     this.pruneT -= dt;

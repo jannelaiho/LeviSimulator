@@ -177,7 +177,7 @@ const BUILDS = [
   local.relay("clink", VESSEL.glass, 0, "k", false, hold, to);
   assert.deepEqual([local.q.cur.kind, local.q.cur.out, local.q.cur.to], ["clink", true, to]);
   local.update(CLINK_S + 0.1, false);
-  assert.deepEqual([local.q.cur, sent], [null, []], "and neither move is sent as a hand move of its own: older versions would not know it");
+  assert.deepEqual([local.q.cur, sent], [null, []], "and it ends without a hand move of its own being sent");
 
   const remote = new RemoteHands();
   remote.relay(4, "clink", VESSEL.glass, 0, "k", false, hold, to);
@@ -297,14 +297,14 @@ const CLINK = "Clink glasses with Friend";
   frames(Math.ceil(CLINK_AT / 0.05) + 1);
   assert.equal(sounds.length, 2, "each of them hears one clink, as the glasses meet");
   assert.ok(Math.abs(sounds[0][2] + 0.5) < 1e-9 && sounds[0][3] === false, "between the two, outdoors");
-  assert.match(frames(6), /Clink glasses with Friend/, "and they can do it again");
+  assert.match(frames(20), /Clink glasses with Friend/, "and they can do it again");
 }
 
 {
   place(null);
   assert.ok(theirs.run(friend));
   deliver();
-  assert.equal(frames(6), `<b>E</b>: ${CLINK} · <b>Hold E</b>: Give something to Friend`, "a friend's raised glass asks for mine");
+  assert.equal(frames(12), `<b>E</b>: ${CLINK} · <b>Hold E</b>: Give something to Friend`, "a friend's raised glass asks for mine");
   const door = registerAction({
     id: "door",
     priority: PRIORITY.door,
@@ -355,7 +355,6 @@ for (const wait of [0, 1, 2, 3, 5]) {
 
 for (const [why, change] of [
   ["without a drink", () => (me.carry.hand = null)],
-  ["holding a bun", () => (me.carry.hand = { item: "pulla", sips: 1, total: 2 })],
   ["with a friend who holds nothing", () => (myFriends.get(1).cur.flags = 0)],
   ["with a friend who sits", () => (myFriends.get(1).cur.flags = F.cup | F.seated)],
   ["with a friend on a lift", () => (myFriends.get(1).cur.mode = "lift")],
@@ -412,12 +411,90 @@ for (const [why, change] of [
   assert.deepEqual([moves.me.length, mine.clinks, sounds.length], [1, 0, 0], "and an answer from out of sight makes no clink that cannot be drawn");
   moves.me.length = 0;
   clock += 11_000;
-  for (let i = 0; i < 8; i++) myNet.hearQuest(3, "Third", "open", "clink", [9]);
-  assert.equal(moves.me.length, 4, "a player who raises over and over is heard four times in ten seconds");
+  for (let i = 0; i < 12; i++) myNet.hearQuest(3, "Third", "open", "clink", [9]);
+  assert.equal(moves.me.length, 8, "a player who raises over and over is heard eight times in ten seconds");
   myNet.hearQuest(1, "Friend", "open", "clink", [1]);
   myNet.hearQuest(1, "Friend", "done", "clink", [2]);
   myNet.hearQuest(1, "Friend", "open", "clink", ["2"]);
-  assert.equal(moves.me.length, 4, "and a message that is not a raise is dropped");
+  assert.equal(moves.me.length, 8, "and a message that is not a raise is dropped");
+}
+
+{
+  place(null);
+  me.carry.hand = { item: "pulla", sips: 1, total: 2 };
+  assert.match(frames(6), /Clink glasses with Friend/, "a bun clinks too: the friend is told only that the hand is full, and is offered it as well");
+}
+
+{
+  place(null);
+  assert.equal(pressE(), "clink:raise");
+  post.length = 0;
+  keys.press("E", me);
+  keys.release("E", me);
+  assert.deepEqual(post, [], "a second tap before the server answers sends no second raise");
+}
+
+{
+  place(null);
+  for (let i = 0; i < 3; i++) {
+    assert.ok(mine.run(me));
+    deliver();
+    assert.ok(theirs.run(friend));
+    deliver();
+    clock += 1100;
+  }
+  assert.equal(mine.clinks, 3, "friends who clink again and again are not held back");
+}
+
+{
+  place(null);
+  for (let i = 0; i < 3; i++) {
+    myNet.hearQuest(2, "Me", "open", "clink", [1]);
+    myNet.hearQuest(1, "Friend", "open", "clink", [2]);
+  }
+  clock += 300_000;
+  mine.update(0.05);
+  assert.equal(sounds.length, 0, "clinks that came while the page drew nothing are not played late");
+  clock += 11_000;
+  for (let k = 0; k < 6; k++) {
+    myNet.hearQuest(2, "Me", "open", "clink", [1]);
+    myNet.hearQuest(1, "Friend", "open", "clink", [2]);
+  }
+  clock += 600;
+  mine.update(0.05);
+  assert.equal(sounds.length, 4, "and at most four wait to be played");
+}
+
+{
+  place(null);
+  myFriends.get(1).muted = true;
+  myNet.hearQuest(1, "Friend", "open", "clink", [2]);
+  assert.deepEqual(moves.me, [], "a muted player's raised glass is not shown");
+  myFriends.set(3, { id: 3, nick: "Third", cur: seen(friend), samples: [], look: LOOK });
+  myNet.hearQuest(3, "Third", "open", "clink", [1]);
+  myNet.hearQuest(1, "Friend", "open", "clink", [3]);
+  frames(12);
+  assert.equal(sounds.length, 0, "and no clink with one is heard");
+}
+
+{
+  place(null);
+  myFriends.set(3, { id: 3, nick: "Third", cur: { ...seen(friend), interior: "v1" }, samples: [], look: LOOK });
+  myNet.hearQuest(3, "Third", "open", "clink", [1]);
+  assert.deepEqual(moves.me, [], "a raise to somebody seen in another room is not believed");
+  myNet.hearQuest(9, "Unseen", "open", "clink", [3]);
+  myNet.hearQuest(3, "Third", "open", "clink", [9]);
+  assert.deepEqual([moves.me, mine.clinks], [[[3, "raise", false, true, false]], 0], "an answer to somebody out of sight only raises the glass that is seen");
+}
+
+{
+  place(null);
+  me.interior = { id: "v1", x: 0, y: 0, z: 0, yaw: 0, seat: -1 };
+  myFriends.set(3, { id: 3, nick: "Third", cur: seen(friend), samples: [], look: LOOK });
+  myNet.hearQuest(3, "Third", "open", "clink", [1]);
+  myNet.hearQuest(1, "Friend", "open", "clink", [3]);
+  frames(12);
+  assert.deepEqual([mine.clinks, sounds.length], [1, 0], "a clink outside is not heard in a room");
 }
 
 console.log("clink-unit: all passed");

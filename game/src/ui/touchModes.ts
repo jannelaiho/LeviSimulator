@@ -6,7 +6,7 @@ import { voiceApi } from "../voice/flag";
 import { isMoving } from "./hudQuiet";
 import type { ActionKind } from "../player/actionKind";
 import { type BtnIcon, setPicture } from "./touchIcons";
-import { spreadTags, type TagSpot } from "./tagSpots";
+import { type Box, emptyBox, spreadTags, type TagSpot } from "./tagSpots";
 import { escapeHtml as esc } from "./escapeHtml";
 
 export type TMode = "foot" | "ski" | "seated" | "lift" | "drive" | "gun" | "mount" | "husky" | "sleigh" | "derby" | "conga" | "shotski" | "crashed" | "game";
@@ -50,6 +50,8 @@ export interface ModeHooks {
   camera?: () => THREE.Camera | null;
   heightAt?: (x: number, z: number) => number;
   indoors?: () => boolean;
+  /** the box on a screen of `w` by `h` that the New Year sign takes */
+  signBox?: (camera: THREE.Camera, w: number, h: number, out: Box) => void;
   /** the buttons that end a kept guard are gone */
   lowerGuard?: () => void;
 }
@@ -252,6 +254,9 @@ export class TouchModes {
   private placed: TagSpot[] = [];
   private placedEls: HTMLDivElement[] = [];
   private plates = { right: 0, bottom: 0 };
+  private readonly card = emptyBox();
+  private readonly sign = emptyBox();
+  private readonly boxes = [this.sign, this.card];
   mode: TMode = "foot";
   game = "";
   private brakeBtn: HTMLDivElement;
@@ -637,6 +642,11 @@ export class TouchModes {
       this.plates.right = Math.max(this.plates.right, r.right - o.left);
       this.plates.bottom = Math.max(this.plates.bottom, r.bottom - o.top);
     }
+    const card = document.querySelector(".pop-card.show")?.getBoundingClientRect();
+    this.card.left = card ? card.left - o.left : 0;
+    this.card.right = card ? card.right - o.left : 0;
+    this.card.top = card ? card.top - o.top : 0;
+    this.card.bottom = card ? card.bottom - o.top : 0;
     this.tagEls.forEach((el, i) => (this.tagSpots[i].w = el.offsetWidth));
   }
 
@@ -668,7 +678,8 @@ export class TouchModes {
       this.placed[n] = spot;
       this.placedEls[n++] = el;
     }
-    spreadTags(this.placed, n, this.plates);
+    this.h.signBox?.(cam, W, H, this.sign);
+    spreadTags(this.placed, n, this.plates, this.boxes);
     for (let i = 0; i < n; i++) {
       const { x, y: moved, from } = this.placed[i];
       const y = underThumb(x, moved, W, H) ? from : moved;

@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { touchesArtShaders } from "./helpers/artShaders.mjs";
 
 const says = (file, text = "") => touchesArtShaders(file, () => text);
@@ -14,5 +18,23 @@ assert(!says("game/src/art/painted/ui.css"), "a style's menus");
 assert(!says("game/src/sim/physics.ts", "export const g = 9.81;"), "game logic");
 assert(!says("game/tests/painted-unit.mjs", "vec3 "), "a unit test");
 assert(!says("docs/how-to-build.md", "art/hooks"), "a document");
+
+const check = path.join(import.meta.dirname, "e2e/art-shaders.mjs");
+const bin = mkdtempSync(path.join(tmpdir(), "artshaders-unit-"));
+try {
+  writeFileSync(path.join(bin, "sh"), '#!/bin/sh\nprintf "%s\\n" "$@" "gated=$ART_SHADERS_GATED"\nexit 7\n');
+  chmodSync(path.join(bin, "sh"), 0o755);
+  const { ART_SHADERS_GATED: _, ...env } = process.env;
+  const run = spawnSync(process.execPath, [check, "--style", "painted"], { encoding: "utf8", env: { ...env, PATH: `${bin}${path.delimiter}${env.PATH}` } });
+  const gate = path.join(import.meta.dirname, "e2e/gate.sh");
+  assert.deepEqual(
+    run.stdout.trim().split("\n"),
+    [gate, process.execPath, check, "--style", "painted", "gated=1"],
+    "it opens its browsers only through the gate",
+  );
+  assert.equal(run.status, 7, "its result is the one of the run behind the gate");
+} finally {
+  rmSync(bin, { recursive: true });
+}
 
 console.log("artshaders-unit: OK");

@@ -37,6 +37,10 @@ slots() { env "$@" sh tests/e2e/gate.sh node tests/e2e/look.mjs 2>&1 | sed -n 's
 [[ $(slots E2E_RENDER=software E2E_GATE_NEED=2) == 2 ]] || fail 'E2E_GATE_NEED was ignored'
 [[ $(env E2E_RENDER=software sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs 2>&1 | grep -c 'for 5 of 5') == 1 ]] || fail 'the menu pictures did not take every slot'
 [[ $(env E2E_RENDER=software sh tests/e2e/gate.sh node tests/e2e/my-look.mjs 2>&1 | grep -c 'for 1 of 5') == 1 ]] || fail 'another script took every slot'
+shaders() { env "$@" sh tests/e2e/gate.sh node tests/e2e/art-shaders.mjs 2>&1 | sed -n 's/^gate: waited .* for \([0-9]*\) of 5 .*/\1/p'; }
+: >tests/e2e/art-shaders.mjs
+[[ $(shaders E2E_RENDER=software) == 5 ]] || fail 'the shader check on software WebGL did not take every slot'
+[[ $(shaders E2E_RENDER=gpu) == 3 ]] || fail 'the shader check on a GPU did not take a slot for each of its browsers'
 tree() {
   local child
   echo "$1"
@@ -79,6 +83,7 @@ for _ in $(seq 1 100); do
   sleep 0.1
 done
 [[ $(limited 3 echo drawn 2>"$tmp/err") == drawn ]] || fail 'the wait for a slot counted as run time'
+[[ $(grep -c '^gate: waiting for 1 of 1 browser slots' "$tmp/err") == 1 ]] || fail 'a queued command did not say once that it waits'
 waited=$(sed -n 's/^gate: waited \([0-9]*\) s.*/\1/p' "$tmp/err")
 [[ $waited -ge 3 ]] || fail "the queued command waited only $waited s, less than its limit"
 wait "$holder"

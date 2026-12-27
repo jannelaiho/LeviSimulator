@@ -44,6 +44,16 @@ export function skyTaken(now: number, realMin: number | null): boolean {
   return toMid <= SIGN_BEFORE_MIN + CARD_AWAY_MIN && toMid > -(SHOW_S * TIME_SCALE + LAST_SPARKS_MIN);
 }
 
+const LOOK_BEFORE_S = 30;
+const LAST_SHELL_S = 8;
+
+/** The shells of a New Year are in the air, or its countdown is about to begin. */
+export function shellsUp(now: number, realMin: number | null): boolean {
+  if (realMin !== null) return realMin * 60 <= LOOK_BEFORE_S;
+  const toMidS = (Math.round(now / 1440) * 1440 - now) / TIME_SCALE;
+  return toMidS <= LOOK_BEFORE_S && toMidS > -(SHOW_S + LAST_SHELL_S);
+}
+
 const GREETING = -1;
 const MINUTES = 100;
 

@@ -19,9 +19,10 @@ export function touchesArtShaders(file, read) {
 
 /** The first file changed since the branch left `since`, committed or not, that can break a shader of an art style. */
 export function changedArtShader(repo, since) {
-  const git = (...args) => execFileSync("git", ["-C", repo, "-c", "core.quotePath=false", ...args], { encoding: "utf8" });
+  const git = (...args) => execFileSync("git", ["-C", repo, "-c", "core.quotePath=false", ...args], { encoding: "utf8", maxBuffer: 1 << 28 });
   const base = git("merge-base", since, "HEAD").trim();
   const names = `${git("diff", "--name-only", "--no-renames", base)}${git("ls-files", "--others", "--exclude-standard")}`;
   const read = (file) => (existsSync(path.join(repo, file)) ? readFileSync(path.join(repo, file), "utf8") : "");
-  return names.split("\n").find((file) => file && touchesArtShaders(file, () => read(file)));
+  const before = (file) => (git("ls-tree", base, "--", file) ? git("show", `${base}:${file}`) : "");
+  return names.split("\n").find((file) => file && (touchesArtShaders(file, () => read(file)) || touchesArtShaders(file, () => before(file))));
 }

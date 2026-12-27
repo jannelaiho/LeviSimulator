@@ -19,6 +19,8 @@ export function heardFrom(out: THREE.Vector3, s: Pick<SimState, "interior" | "pl
 const LAUNCH_HEARD = 250;
 const FAR_SOUND = 150;
 const FAR_SHARE = 16;
+const LAUNCH_SHARE = 12;
+const FULL_SHARE = 9;
 const BURST_LIGHT = 25000;
 const ROCKET_LEAN = 0.7;
 const FLASH_GONE = 0.001;
@@ -260,7 +262,7 @@ export class FireworksShow {
     this.shells.push(sh);
     const d = Math.hypot(l.x - cam.x, y0 - cam.y, l.z - cam.z);
     if (late < 0.5 && d < 2500) {
-      const share = d > FAR_SOUND ? FAR_SHARE : 0;
+      const share = d > FAR_SOUND ? FAR_SHARE : l.rocket ? 0 : LAUNCH_SHARE;
       if (l.rocket)
         audio.play(
           "fwWhistle",
@@ -402,27 +404,31 @@ export class FireworksShow {
     if (this.log.length > 60) this.log.shift();
     if (!quiet && d < 4000) {
       const far = d > FAR_SOUND;
-      audio.play(
-        far ? "fwBoomFar" : "fwBoom",
-        { x: s.x, y: s.y, z: s.z },
-        {
-          delay,
-          variant: l.rocket ? 0 : Math.min(2, size + (l.kind === "willow" ? 0 : 1)),
-          gain: l.rocket ? 0.6 : 1.1,
-          ref: l.rocket ? 60 : 180,
-          reverb: 0.7,
-          bus: "amb",
-          outside: true,
-          pitch: l.rocket ? 1.4 : 0.9 + 0.2 * r(9),
-          share: far ? FAR_SHARE : 0,
-        },
-      );
-      if (l.kind === "strobe" || l.kind === "chrys" || (l.kind === "willow" && r(10) < 0.5))
-        audio.play(
-          far ? "fwCrackleFar" : "fwCrackle",
-          { x: s.x, y: s.y - 20, z: s.z },
-          { delay: delay + 0.9, gain: 0.8, ref: 120, reverb: 0.5, bus: "amb", outside: true, share: far ? FAR_SHARE : 0 },
-        );
+      const full = far ? FAR_SHARE : l.rocket ? 0 : FULL_SHARE;
+      const at = { x: s.x, y: s.y, z: s.z };
+      const bang = {
+        delay,
+        variant: l.rocket ? 0 : Math.min(2, size + (l.kind === "willow" ? 0 : 1)),
+        gain: l.rocket ? 0.6 : 1.1,
+        ref: l.rocket ? 60 : 180,
+        reverb: 0.7,
+        bus: "amb" as const,
+        outside: true,
+        pitch: l.rocket ? 1.4 : 0.9 + 0.2 * r(9),
+        share: full,
+      };
+      if (!audio.play(far ? "fwBoomFar" : "fwBoom", at, bang) && full === FULL_SHARE) {
+        bang.share = FAR_SHARE;
+        audio.play("fwBoomFar", at, bang);
+      }
+      if (l.kind === "strobe" || l.kind === "chrys" || (l.kind === "willow" && r(10) < 0.5)) {
+        at.y -= 20;
+        const crackle = { delay: delay + 0.9, gain: 0.8, ref: 120, reverb: 0.5, bus: "amb" as const, outside: true, share: full };
+        if (!audio.play(far ? "fwCrackleFar" : "fwCrackle", at, crackle) && full === FULL_SHARE) {
+          crackle.share = FAR_SHARE;
+          audio.play("fwCrackleFar", at, crackle);
+        }
+      }
     }
   }
 

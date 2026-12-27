@@ -76,7 +76,8 @@ const SHEET_MAX = 8192;
 
 /** Saves rows of pictures under `head`; `css` is added to a dark sheet with white text. Rows that do not fit go on `<file>-2`, `-3` and so on. */
 export async function saveSheet(browser, file, { width, css, head = "", rows }) {
-  const page = await browser.newPage({ viewport: { width, height: 400 } });
+  // a whole-page screenshot is never lower than the viewport
+  const page = await browser.newPage({ viewport: { width, height: 1 } });
   const part = (html) => `<section>${html}</section>`;
   await page.setContent(
     `<style>body{margin:0;background:#111;color:#fff;font:16px sans-serif}section{display:flow-root}section[hidden]{display:none}${css}</style>${[head, ...rows].map(part).join("")}`,

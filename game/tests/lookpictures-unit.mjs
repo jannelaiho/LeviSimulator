@@ -264,6 +264,60 @@ test("a fixed camera goes with a film or with --freeze, never with both or neith
   assert.throws(() => checkCams([film], here, true), /leave out --freeze/);
 });
 
+test("--cam off ends a held camera, so a still can follow a film with a fixed one", () => {
+  const pictures = readPictures([
+    ["cam", "1,2,3,4,5,6"],
+    ["film", "15"],
+    ["shot", "scene"],
+    ["cam", "off"],
+    ["shot", "after"],
+    ["shot", "later"],
+  ]);
+  assert.deepEqual(pictures, [
+    { do: [], cam: "1,2,3,4,5,6", film: "15", shot: "scene" },
+    { do: [], shot: "after" },
+    { do: [], shot: "later" },
+  ]);
+  checkCams(pictures, [{ where: "square" }], false);
+  assert.deepEqual(
+    readPictures([
+      ["cam", "1,2,3,4,5,6"],
+      ["cam", "off"],
+      ["shot", "one"],
+    ]),
+    [{ do: [], shot: "one" }],
+  );
+  assert.throws(
+    () =>
+      readPictures([
+        ["shot", "a"],
+        ["shot", "b"],
+        ["cam", "off"],
+      ]),
+    /--cam after the last --shot/,
+  );
+  const trailing = [
+    ["cam", "1,2,3,4,5,6"],
+    ["shot", "a"],
+    ["cam", "off"],
+  ];
+  assert.throws(() => readPictures(trailing), /--cam off after the only --shot/);
+  assert.throws(() => readPictures([...trailing, ["do", "x"]]), /--cam off after the only --shot/);
+  const late = [
+    ["cam", "1,2,3,4,5,6"],
+    ["shot", "a"],
+    ["do", "x"],
+  ];
+  assert.deepEqual(readPictures(late), [{ do: ["x"], cam: "1,2,3,4,5,6", shot: "a" }]);
+  const moved = [...trailing, ["cam", "6,5,4,3,2,1"]];
+  assert.deepEqual(readPictures(moved), [{ do: [], cam: "6,5,4,3,2,1", shot: "a" }]);
+  const after = [
+    ["shot", "a"],
+    ["cam", "1,2,3,4,5,6"],
+  ];
+  assert.deepEqual(readPictures(after), [{ do: [], shot: "a", cam: "1,2,3,4,5,6" }]);
+});
+
 test("a fixed camera is put back after every move of the game's own, until it is removed", () => {
   const camera = new THREE.PerspectiveCamera();
   const away = () => {

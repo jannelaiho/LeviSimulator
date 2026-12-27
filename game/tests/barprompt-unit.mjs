@@ -65,4 +65,21 @@ check(
   JSON.stringify(pushed) === '[{"type":"brawl","cmd":{"a":"rowdy","venueId":"v3"}}]',
   `a thing thrown indoors tells the round which bar it was in (${JSON.stringify(pushed)})`,
 );
+
+fight.calmDown();
+const guest = (role) => ({ staff: role === "bartender", cheer: false, spot: { role } });
+fight.list.push(guest("bartender"), guest("local"));
+check(!fight.celebrate(9) && fight.list.every((b) => !b.cheer), "one guest alone does not celebrate");
+fight.list.push(guest("tourist"));
+check(fight.celebrate(9) && fight.list.map((b) => b.cheer).join() === "false,true,true", "the guests celebrate and the staff works on");
+const spots = fight.list.map((b) => {
+  fight.bodies.set(b.spot, Object.assign(b, { x: 5, z: 5, y: 0, yaw: 0, fight: null }));
+  return b.spot;
+});
+fight.col = {};
+const after = { ...s, interior: { ...s.interior, y: 0 } };
+fight.update(8, after, spots);
+const still = fight.list.filter((b) => b.cheer).length;
+fight.update(2, after, spots.slice(0, 2));
+check(still === 2 && [...fight.bodies.values()].every((b) => !b.cheer), `they stop after the time asked for, also who has left meanwhile (${still} at 8 s)`);
 if (failures) process.exit(1);

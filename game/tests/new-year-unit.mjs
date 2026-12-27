@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/season/newYear.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts"; export { newYearNear } from "./src/season/calendar.ts";`,
+    contents: `export * from "./src/season/newYear.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts"; export { newYearNear } from "./src/season/calendar.ts"; export { onScreen } from "./src/season/signPlate.ts"; export { PerspectiveCamera, Object3D } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -104,6 +104,22 @@ ok(
   JSON.stringify(M.signViewLast(trees, square, [160, 200])) === JSON.stringify([trees[1], trees[2], trees[4], trees[0], trees[3]]),
   "trees that hide the sign from the square are the last to be put up",
 );
+
+const camera = new M.PerspectiveCamera(90, 2, 0.1, 1000);
+camera.updateMatrixWorld();
+const hung = new M.Object3D();
+hung.position.set(0, 0, -10);
+hung.scale.set(20, 10, 1);
+const box = {};
+M.onScreen(hung, camera, 800, 400, box);
+ok([box.left, box.right, box.top, box.bottom].map(Math.round).join() === "200,600,100,300", `the sign's place on the screen is known (${JSON.stringify(box)})`);
+hung.position.z = 10;
+M.onScreen(hung, camera, 800, 400, box);
+ok(box.right === 0 && box.bottom === 0, "a sign behind the player takes no place");
+hung.position.z = -10;
+hung.visible = false;
+M.onScreen(hung, camera, 800, 400, box);
+ok(box.right === 0 && box.bottom === 0, "a hidden sign takes no place");
 
 if (bad) {
   console.error(`SOME FAILED (${bad})`);

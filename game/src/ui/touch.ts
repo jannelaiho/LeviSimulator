@@ -16,7 +16,7 @@ import { div, show } from "./touchDom";
 import { ICON, setPicture } from "./touchIcons";
 import { mouse, releaseAll, sendKey, tapKey } from "./touchKeys";
 import { TouchLabels } from "./touchLabels";
-import { TouchModes, driveActionOf, type TouchGuns, type TouchTag } from "./touchModes";
+import { type ModeHooks, TouchModes, driveActionOf, type TouchGuns, type TouchTag } from "./touchModes";
 import { TouchPages } from "./touchPages";
 import { TouchPlaces } from "./touchPlaces";
 import type { TouchCtx } from "./touchTypes";
@@ -103,6 +103,7 @@ export class TouchControls {
       tags?: (n: number) => TouchTag[];
       pickTag?: (t: TouchTag) => boolean;
       indoors?: () => boolean;
+      signBox?: ModeHooks["signBox"];
       camera?: () => THREE.Camera | null;
       heightAt?: (x: number, z: number) => number;
       cards?: [string, () => void][];
@@ -212,6 +213,7 @@ export class TouchControls {
       camera: o.camera,
       heightAt: o.heightAt,
       indoors: o.indoors,
+      signBox: o.signBox,
       lowerGuard: o.lowerGuard,
       look: (dx, dy) => {
         const k = LOOK * this.m3.lookScale();

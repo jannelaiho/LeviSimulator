@@ -36,6 +36,8 @@ import { treeLightMaterial } from "./treeLights";
 import { villageShells } from "./villageShow";
 import { crowdPlaces, crowdSize, midnightShow, realCrowdSize, type ShowSites, showSites, signSpot, signStep, signText, signViewLast } from "./newYear";
 import { rocketActionLabel, rocketCount, rocketsAllowed, rocketWheelSlots } from "./rockets";
+import { onScreen } from "./signPlate";
+import type { Box } from "../ui/tagSpots";
 import { power } from "../world/power";
 import { pointAnchor } from "../place/anchors";
 import { marketOpen, marketStands } from "./market";
@@ -56,6 +58,8 @@ export interface SeasonDeps {
   wheels: Wheels;
   hands: LocalHands;
   net?: Net;
+  /** the guests of the room the player is in celebrate; false when nobody is there */
+  cheerIndoors?: (seconds: number) => boolean;
 }
 
 const C = (h: string) => new THREE.Color(h);
@@ -93,6 +97,7 @@ const SIGN_TEXT_PX = 490;
 const NOBODY: Stand[] = [];
 const GREET_MIN = 3;
 const GREET_REAL_MIN = 5;
+const INDOOR_CHEER_S = 9;
 const SIGN_DIGIT_PX = 190;
 const SIGN_LINE_PX = 100;
 
@@ -855,10 +860,14 @@ export class SeasonWx {
       const key = real === null ? `ny:${k}` : "ny:real";
       if (indoors && midnight && !this.toldKey.has(key)) {
         this.toldKey.add(key);
+        const company = !!this.o.cheerIndoors?.(INDOOR_CHEER_S);
         s.events.push({
-          text: "🍾 The whole bar counts down: KYMMENEN… YHDEKSÄN… … HYVÄÄ UUTTA VUOTTA! Strangers hug you.",
+          text: company
+            ? "🍾 Everybody counts down: KYMMENEN… YHDEKSÄN… … HYVÄÄ UUTTA VUOTTA! Strangers hug you."
+            : "🎆 HYVÄÄ UUTTA VUOTTA! The bangs come through the wall.",
           kind: "good",
         });
+        if (company) audio.play("cheer", null, { gain: 0.8 });
         s.stats.fun += 15;
       } else if (!indoors && midnight && !this.toldKey.has(key)) {
         this.toldKey.add(key);
@@ -1075,6 +1084,9 @@ export class SeasonWx {
       fwMs: +this.t.fwMs.toFixed(3),
       fxMs: +this.t.fxMs.toFixed(3),
     };
+  }
+  signBox(camera: THREE.Camera, w: number, h: number, out: Box): void {
+    onScreen(this.sign, camera, w, h, out);
   }
   get standAt() {
     return this.standPos;

@@ -121,6 +121,34 @@ const frame = (actors) => {
 
 {
   const actors = new M.Actors();
+  const cam = { ...ctx.cam };
+  actors.begin();
+  for (const [key, x] of [
+    ["inside", cx + 0.4],
+    ["near", cx + 2],
+  ])
+    actors.set(actors.get(key, "street", "tourist"), x, 0, cz, 0, "cheer");
+  actors.end();
+  Object.assign(ctx.cam, { x: cx, y: 1.7, z: cz });
+  frame(actors);
+  ok(drawn.length === 1 && ctx.bodies.length === 2, `somebody the camera is inside of is not drawn, but still stands there (${drawn.length} drawn)`);
+  const player = { px: ctx.px, pz: ctx.pz };
+  Object.assign(ctx, { px: cx - 0.2, pz: cz });
+  frame(actors);
+  ok(drawn.length === 2, "seen with the player's own eyes, somebody that close is still there");
+  Object.assign(ctx, player);
+  actors.get("inside", "street", "tourist").act = "hurt";
+  frame(actors);
+  ok(drawn.length === 2, "and so is somebody lying below the camera");
+  actors.get("inside", "street", "tourist").act = "cheer";
+  ctx.cam.y = 6;
+  frame(actors);
+  ok(drawn.length === 2, "a camera high above them sees both");
+  Object.assign(ctx.cam, cam);
+}
+
+{
+  const actors = new M.Actors();
   const by = { solid, heightAt: () => 0, market: put.list, dt: DT };
   const [x, z] = season.trees[0];
   const show = (act, given = () => [x, z]) => {

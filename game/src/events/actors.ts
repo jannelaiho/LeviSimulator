@@ -216,6 +216,16 @@ export interface Clearing {
   dt: number;
 }
 
+const LENS_M = 0.55;
+const LENS_ABOVE_M = 1.9;
+const OWN_EYES_M = 1;
+/** Somebody so near the camera would fill the picture with a sleeve cut open. */
+const inTheLens = ({ cam, px, pz }: Ctx, a: Actor): boolean => {
+  if (a.act === "lie" || a.act === "hurt" || (cam.x - px) ** 2 + (cam.z - pz) ** 2 < OWN_EYES_M ** 2) return false;
+  const up = cam.y - a.y;
+  return up > 0 && up < LENS_ABOVE_M && (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2 < LENS_M ** 2;
+};
+
 export class Actors {
   private map = new Map<string, Actor>();
   private pose = newPose();
@@ -396,7 +406,7 @@ export class Actors {
       }
       if (!a.soft && a.act !== "ski" && a.act !== "lie" && a.act !== "hurt" && a.act !== "ride") c.bodies.push(a);
       const lod = lodFor(c, a.x, a.y, a.z);
-      if (lod < 0) continue;
+      if (lod < 0 || inTheLens(c, a)) continue;
       if (this.brawl && this.brawl.pose(a, pose, c.time)) {
         c.batch.add(a.x, a.y, a.z, a.yaw, pose, a.look, lod);
         continue;

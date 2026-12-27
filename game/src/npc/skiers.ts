@@ -115,7 +115,7 @@ const LIFT_BASE = 6;
 const SWING_RATE = 0.3;
 const LIFT_LEAP_M = 0.25;
 const STANDING_M = 0.85;
-const STANDING_STEP_M = 0.12;
+const STANDING_V = 5;
 const WALK_TRIES = 8;
 const WALK_LEGS = 4;
 
@@ -1247,7 +1247,7 @@ export class Skiers {
     for (let i = 0; i < g.length; i++) this.standing.push(g[i]);
   };
 
-  private roundStanding(sk: Skier, nx: number, nz: number): void {
+  private roundStanding(sk: Skier, nx: number, nz: number, dt: number): void {
     for (let i = 0; i < this.standing.length; i++) {
       const o = this.standing[i];
       const ox = sk.x - o.x,
@@ -1257,7 +1257,7 @@ export class Skiers {
       const ov = STANDING_M - d;
       const across = (ox * nx + oz * nz) / (d || 1);
       const side = Math.abs(across) > 0.2 ? Math.sign(across) : sk.av < 0 ? -1 : 1;
-      const step = Math.min(ov, STANDING_STEP_M);
+      const step = Math.min(ov, STANDING_V * dt);
       sk.x += nx * side * step;
       sk.z += nz * side * step;
       sk.av += side * step;
@@ -1437,7 +1437,7 @@ export class Skiers {
             }
           }
         }
-    if (sk.offLift) this.roundStanding(sk, nx, nz);
+    if (sk.offLift) this.roundStanding(sk, nx, nz, dt);
     if (this.playerOut(c) && sk.fallT <= 0) {
       const ox = sk.x - c.px,
         oz = sk.z - c.pz;

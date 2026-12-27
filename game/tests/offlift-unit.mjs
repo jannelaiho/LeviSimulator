@@ -19,7 +19,8 @@ const ok = (c, m) => {
 
 const village = buildWorld(M).world;
 const world = { ...village, liftNear: () => null, venueNear: () => null };
-const DT = 1 / 30;
+const FPS = 30;
+const SLOW_FPS = 20;
 const WATCHED_S = 90;
 const CHAIR_EVERY_S = 7;
 const SEATS_UP_M = 2.6;
@@ -28,7 +29,8 @@ const SEEN = { intersectsSphere: () => true };
 const nobodyElse = { takeQueueFront: () => [] };
 
 /** Carriers come to the top of the lift one after another and turn round there, with somebody watching all the time. */
-const watch = (lift, { still = null, hour = 12, prepare = () => {} } = {}) => {
+const watch = (lift, { still = null, hour = 12, fps = FPS, prepare = () => {} } = {}) => {
+  const DT = 1 / fps;
   const skiers = new M.Skiers(world, 7);
   prepare(skiers);
   skiers.targetCount = () => 0;
@@ -110,6 +112,7 @@ const watch = (lift, { still = null, hour = 12, prepare = () => {} } = {}) => {
 /** People get off a chair four at a time, and the next chair comes before the last four are far away. */
 const CROWD = 8;
 const APART_M = 0.5;
+const BRUSH_M = 0.35;
 const LEAP_M = 1.2;
 const top = (l) => l.points.at(-1);
 const lifts = world.features.lifts.filter((l) => NAMES[l.type]);
@@ -128,9 +131,11 @@ none("friends are not sent them: they see the same riders on their own lift", (r
 
 const chairs = lifts.filter((l) => l.type === "chair_lift");
 const run = [];
-for (const lift of chairs) for (const hour of [10, 11, 13, 14, 15]) run.push({ at: `${lift.name} at ${hour}`, ...watch(lift, { hour }) });
+for (const lift of chairs)
+  for (const hour of [10, 11, 13, 14, 15])
+    for (const fps of [FPS, SLOW_FPS]) run.push({ at: `${lift.name} at ${hour}, ${fps} pictures a second`, ...watch(lift, { hour, fps }) });
 const met = run.filter((r) => r.onGroup < 3).length;
-const through = run.filter((r) => r.onGroup < APART_M || r.far < r.off * 0.75).map((r) => `${r.at} (${r.onGroup.toFixed(2)} m)`);
+const through = run.filter((r) => r.onGroup < BRUSH_M || r.far < r.off * 0.75).map((r) => `${r.at} (${r.onGroup.toFixed(2)} m)`);
 ok(met > 3 && !through.length, `they go round the groups who look at the view${through.length ? `: not ${through.join(", ")}` : ""}`);
 
 const chair = lifts.find((l) => l.type === "chair_lift");

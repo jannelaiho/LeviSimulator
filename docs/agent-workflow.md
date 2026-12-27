@@ -42,6 +42,10 @@ Every model call re-reads the whole context, so the number of calls drives cost 
 - Close the issue with the pull request (`Closes #N`) or a comment naming the result. A pull request that is only one
   slice of an epic uses `--relation related` (`Related to #N`) so the epic stays open. A pull request without a linked
   issue is never opened; Dependabot's are the exception.
+- **Tiny fixes may share a pull request:** several issues for tools, tests or docs, each a fix of a few lines: one commit
+  each and one `Closes #N` line each (repeat `--issue` of `tools/open-pr.sh`), with one review and one `test:pr` for all.
+  Not for a change to the game, to a workflow file, or anything that needs a second review (merge or release tooling,
+  multiplayer, save data): those stay one issue per pull request.
 - An issue picked up without a `## Spec` section gets one first (the `spec` skill).
 - Refer to an issue in words as well as by number; a bare number tells the reader nothing.
 

@@ -146,6 +146,8 @@ const COMPANY_DOWN_MOVING_M = 700;
 /** Somebody put far below a moving player stands at the side of the piste until the player is this near, for so long at most. */
 const COMPANY_SETS_OFF_M = 150;
 const COMPANY_RESTS_S = 45;
+/** `base` of one who stands and waits: beside the middle of the piste, where people ski. */
+const COMPANY_RESTS_ASIDE = [12, 20] as const;
 const COMPANY_FILL_ROOM_M = 40;
 const COMPANY_CLOSE_M = 30;
 const COMPANY_CATCH_UP_V = 4;
@@ -1087,7 +1089,17 @@ export class Skiers {
         sk.ownV = sk.vTarget;
       } else if (!up && moving) {
         sk.restT = clamp((dist2(x - c.px, z - c.pz) - COMPANY_SETS_OFF_M) / this.pv, 0, COMPANY_RESTS_S);
-        sk.v = sk.restT > 0 ? 0 : sk.v;
+        if (sk.restT > 0) {
+          sk.v = 0;
+          sk.base = (r.chance(0.5) ? 1 : -1) * r.range(COMPANY_RESTS_ASIDE[0], COMPANY_RESTS_ASIDE[1]);
+          sk.phase = 0;
+        }
+      }
+      const aside = sk.base * 0.4 + sk.amp * Math.sin(sk.phase);
+      if (!this.closedAt(x - pt[3] * aside, z + pt[2] * aside, COURSE_ROOM_M)) {
+        sk.x -= pt[3] * aside;
+        sk.z += pt[2] * aside;
+        sk.y = this.world.heightAt(sk.x, sk.z);
       }
       return true;
     }

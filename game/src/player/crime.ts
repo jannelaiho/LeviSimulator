@@ -306,13 +306,6 @@ export class CrimeGlue implements StrikeHooks {
       label: (s) => (s.crime?.busk ? "Stop busking" : null),
       run: () => this.cmd({ a: "busk", on: false }),
     });
-    registerAction({
-      id: "crime:snowball",
-      priority: 120,
-      minor: true,
-      label: (s) => (this.canScoop(s) ? (TOUCH ? "" : "Scoop up a snowball") : null),
-      run: (s) => this.lowInteract(s),
-    });
     // shovelling hint (no key: you swing the shovel); lowest, never runs
     registerAction({
       id: "crime:shovelHint",
@@ -874,17 +867,6 @@ export class CrimeGlue implements StrikeHooks {
       default:
         return how;
     }
-  }
-
-  lowInteract(s: SimState): boolean {
-    if (!this.canScoop(s)) return false;
-    this.cmd({ a: "take", w: "snowball", text: "Q: throw it." });
-    audio.play("step", null, { gain: 0.6, pitch: 0.7 });
-    return true;
-  }
-  private canScoop(s: SimState): boolean {
-    const p = s.player;
-    return p.mode === "walk" && !s.interior && p.speed < 0.4 && !p.onRoad && !s.crime?.weapon && !s.carry?.hand && (s.brawl?.downT ?? 0) <= 0;
   }
 
   private robNpc(s: SimState, b: Body, label: string): void {

@@ -271,6 +271,13 @@ sort = "SAD";
 await fill("gentle answer", 49);
 ok((await answer(await post(hello, model("I am here.")))) === "I am here.", "a sad one still is, up to 50");
 ok((await answer(await post(hello, model("I am here.")))) === W.KIND.en && !calls.length, "and then gets the written line");
+store = newStore();
+let own = 0;
+for (let i = 0; i < 20; i++) {
+  time.pass(4000);
+  if ((await answer(await post(hello, model("I am here."), "198.51.100.9"))) === "I am here.") own++;
+}
+ok(own === 15, "one network gets 15 of them");
 sort = "PLAY";
 store = newStore();
 await fill("line", 699);
@@ -359,18 +366,20 @@ time.stop();
 
 const M = await bundleWorld(`
 export { LiftLauri } from "./src/liftlauri/lauri.ts";
-export { WRITTEN, KIND, THINKING, SAID_MAX, SERIOUS } from "./src/liftlauri/talk.ts";
+export { WRITTEN, KIND, THINKING, SAID_MAX, SERIOUS, TURNS_KEPT } from "./src/liftlauri/talk.ts";
 export { default as feature } from "./src/liftlauri/liftlauri.feature.ts";
 export { pointAnchor } from "./src/place/anchors.ts";
 export { hourOfDay } from "./src/sim/index.ts";
 export { distToWalkway, walkways, WALKWAY_HALF_W } from "./src/world/walkways.ts";
 export { TALKING_VILLAGER_ENABLED } from "./src/flags.ts";
 `);
-ok(M.TALKING_VILLAGER_ENABLED === false && M.feature.enabled === false, "players do not meet him yet");
+ok(M.feature.enabled === M.TALKING_VILLAGER_ENABLED, "the flag decides whether players meet him");
 {
   const text = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "");
   const config = JSON.parse(text);
-  ok(!("ai" in config) && config.previews.ai.binding === "AI", "and only previews have a model");
+  ok(config.ai.binding === "AI" && config.previews.ai.binding === "AI", "the live server and previews have a model");
+  const page = readFileSync(new URL("../public/privacy.html", import.meta.url), "utf8");
+  ok(/<dt>Talking to Lift-Lauri<\/dt>/.test(page) && page.includes("the last three turns") && M.TURNS_KEPT === 3, "the privacy page tells where the words go");
 }
 
 const said = [];

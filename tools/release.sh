@@ -105,7 +105,7 @@ fi
 
 if [ -n "$selection" ]; then
   cd "$wt/game"
-  npx wrangler dev --port 8799 --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 &
+  npx wrangler dev --local --port 8799 --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 &
   pid=$!
 
   i=0

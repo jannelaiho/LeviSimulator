@@ -19,5 +19,5 @@
  * the server half of a flag.
  */
 
-/** Lift-Lauri by the square, who answers what a player types through a language model. A trial: only previews have the model. */
+/** Lift-Lauri by the square, who answers what a player types through a language model. Off, nothing of him is drawn or asked. */
 export const TALKING_VILLAGER_ENABLED: boolean = false;

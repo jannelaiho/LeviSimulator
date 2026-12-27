@@ -158,6 +158,51 @@ try {
   assert.equal(changedArtShader(repo, hooked), "game/src/world/hook.ts", "which the reminder names");
   commit();
 
+  const boom = (sound, glsl) =>
+    `export function boom(audio, at, r) {\n  audio.play(\n    "${sound}",\n    at,\n    { pitch: r(8) },\n  );\n  return \`vec3 c = ${glsl};\`;\n}\n`;
+  write("game/src/world/boom.ts", boom("bang", "a"));
+  const quiet = commit();
+  git("checkout", "-qb", "loud");
+  write("game/src/world/boom.ts", boom("bang", "b"));
+  commit();
+  assert.equal(changedArtShader(repo, quiet), "game/src/world/boom.ts");
+  assert(!shadersCheckHolds(repo, quiet));
+  noteShadersPassed(repo, shadersMark(repo, quiet, "HEAD"));
+  assert(shadersCheckHolds(repo, quiet));
+  write("game/src/world/boom.ts", boom("crack", "b"));
+  commit();
+  assert(shadersCheckHolds(repo, quiet), "another sound keeps a passed check");
+  assert.equal(looksMarksStillGood(repo, quiet).length, 1, "what was pictured is not kept: the sound draws a random number");
+  write("game/src/world/boom.ts", boom("crack", "c"));
+  commit();
+  assert(!shadersCheckHolds(repo, quiet), "shader text changed since the check");
+  git("checkout", "-q", "main");
+  write("game/src/world/boom.ts", boom("crack", "a"));
+  assert.equal(changedArtShader(repo, quiet), undefined, "only the sound of a file with shader text changed");
+  write("game/src/world/boom.ts", boom("crack", "a").replace("    at,", "    (at.x = 0),"));
+  assert.equal(changedArtShader(repo, quiet), "game/src/world/boom.ts", "a sound call whose argument does something else counts");
+  for (const [what, changed] of [
+    ["a player reached through a call", ["audio.play(", "patch(at).audio.play("]],
+    ["a function among the arguments", ["    at,", "    () => at,"]],
+    ["a template text among the arguments", ["    at,", "    `vec3 a`,"]],
+  ]) {
+    write("game/src/world/boom.ts", boom("crack", "a").replace(...changed));
+    assert.equal(changedArtShader(repo, quiet), "game/src/world/boom.ts", what);
+  }
+  git("checkout", "-q", "--", "game/src/world/boom.ts");
+  const hush = (sound, glsl) => boom(sound, glsl).replace("{ pitch: r(8) }", "{ pitch: 1 }");
+  write("game/src/world/boom.ts", hush("bang", "a"));
+  const still = commit();
+  git("checkout", "-qb", "louder");
+  write("game/src/world/boom.ts", hush("bang", "d"));
+  commit();
+  const shown = looksMark(repo, still, "HEAD");
+  write("game/src/world/boom.ts", hush("crack", "d"));
+  commit();
+  assert.notEqual(looksMark(repo, still, "HEAD"), shown);
+  assert(looksMarksStillGood(repo, still).includes(shown), "a sound that draws no random number keeps what was pictured");
+  git("checkout", "-q", "main");
+
   for (const [file, marks] of [
     ["game/package-lock.json", [looksMark, shadersMark]],
     ["game/shaders.html", [shadersMark]],

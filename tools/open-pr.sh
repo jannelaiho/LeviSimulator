@@ -45,7 +45,7 @@ After opening, or after a push of new commits of the branch's own, one line name
   a pull request to main repeats. Neither comes when it
   is done for the change as it is now: the check passed in this checkout, or both sheets are in the description under the link
   texts that tools/pr-assets.sh prints, or the description says why there are none on the line the reminder gives. Commits to tests, tools or documents leave both valid, and so do commits to code that draws nothing itself (a file outside game/src/art and game/src/render that uses no three.js and names no material, shape, light or colour, such as a feature's rules beside its model), and so does taking main in, unless
-  main changed lines right beside the branch's own or the heading of the same function. For the pictures, so do later commits that change only comments,
+  main changed lines right beside the branch's own or the heading of the same function. A file with shader text whose only change is in comments, layout, imports or a statement that plays a sound (audio.play) brings no shader reminder, and a later commit of that kind keeps a passed check; for the pictures a sound statement counts as nothing only when its arguments call nothing. For the pictures, so do later commits that change only comments,
   layout and how imports are written and ordered in drawn code, and none is asked for a file the branch changes only in comments, layout and how its imports are written and ordered.
 A run on an open pull request warns when .claude/, CLAUDE.md or AGENTS.md changed since its clean review, which then no longer counts.
 After the description is sent, a warning names each picture whose link GitHub did not store as it was written.

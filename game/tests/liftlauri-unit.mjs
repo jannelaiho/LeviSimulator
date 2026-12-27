@@ -68,6 +68,22 @@ const post = (body, env, ip = `192.0.${2 + (home >> 7)}.${++home % 250}`, header
   );
 };
 const answer = async (res) => (res.status === 200 ? (await res.json()).answer : res.status);
+/** Time runs out only for a call that hangs, so a busy machine cannot make another one late. */
+const onlyHangsRunOut = () => {
+  const real = globalThis.setTimeout;
+  const waits = [];
+  let runOut;
+  globalThis.setTimeout = (fn, ms) => {
+    waits.push(ms);
+    runOut = fn;
+    return 0;
+  };
+  const hang = () => {
+    queueMicrotask(() => runOut());
+    return new Promise(() => {});
+  };
+  return { waits, hang, stop: () => (globalThis.setTimeout = real) };
+};
 const hello = { said: "Moi! What did you do?", before: [], hour: 14, tempC: -12 };
 
 ok((await post(hello, {})).status === 404, "without a model there is no such address");
@@ -196,23 +212,21 @@ ok((await post(hello, model(new Error("4006: daily allocation used up")))).statu
 ok(calls.length === 1, "and it is not asked again");
 
 {
-  const real = globalThis.setTimeout;
-  globalThis.setTimeout = (fn, ms) => real(fn, ms / 100);
+  const { hang, stop } = onlyHangsRunOut();
   let tries = 0;
   const slow = (hangs) => ({
     AI: {
-      run: (n) =>
-        n.includes("guard") ? Promise.resolve({ response: "safe" }) : ++tries <= hangs ? new Promise(() => {}) : Promise.resolve({ response: "Joo." }),
+      run: (n) => (n.includes("guard") ? Promise.resolve({ response: "safe" }) : ++tries <= hangs ? hang() : Promise.resolve({ response: "Joo." })),
     },
   });
   ok((await answer(await post(hello, slow(1)))) === "Joo." && tries === 2, "a call that hangs is made once more");
   tries = 0;
   ok((await post(hello, slow(9))).status === 204 && tries === 2, "but only once");
   ok(
-    (await post(hello, { AI: { run: (n) => (n.includes("guard") ? new Promise(() => {}) : Promise.resolve({ response: "Joo." })) } })).status === 204,
+    (await post(hello, { AI: { run: (n) => (n.includes("guard") ? hang() : Promise.resolve({ response: "Joo." })) } })).status === 204,
     "a safety model that hangs lets nothing through",
   );
-  globalThis.setTimeout = real;
+  stop();
 }
 
 ok(W.tidy('Lift-Lauri: *nods* "Bar down." 🎿') === "Bar down.", "names, gestures, quotation marks and emoji are taken off");
@@ -406,11 +420,9 @@ sort = "PLAY";
 await post({ ...hello, before: [{ said: "siegheil", answer: "a" }] }, model("Joo."));
 ok(sorts.length === 1 && !/siegheil/.test(sorts[0].messages[1].content), "bad words of earlier turns are left out of the sorting too");
 {
-  const real = globalThis.setTimeout;
-  const waits = [];
-  globalThis.setTimeout = (fn, ms) => (waits.push(ms), real(fn, ms / 100));
+  const { waits, hang, stop } = onlyHangsRunOut();
   let n = 0;
-  const hangs = (times) => ({ AI: { run: () => (++n <= times ? new Promise(() => {}) : Promise.resolve({ response: "PLAY" })) } });
+  const hangs = (times) => ({ AI: { run: () => (++n <= times ? hang() : Promise.resolve({ response: "PLAY" })) } });
   const raw = (env) =>
     W.worker.fetch(
       new Request("https://levi.test/api/villager", { method: "POST", body: JSON.stringify(hello), headers: { "cf-connecting-ip": "192.0.2.253" } }),
@@ -428,16 +440,16 @@ ok(sorts.length === 1 && !/siegheil/.test(sorts[0].messages[1].content), "bad wo
       run: (name, input) => {
         const what = name.includes("guard") ? "guard" : isSorting(input) ? "PLAY" : "Joo.";
         seen[what] = (seen[what] ?? 0) + 1;
-        return seen[what] === 1 ? new Promise(() => {}) : Promise.resolve({ response: what });
+        return seen[what] === 1 ? hang() : Promise.resolve({ response: what });
       },
     },
   });
   const most = waits.reduce((a, b) => a + b, 0);
   const patience = Number(/WAITS_MS = ([\d_]+)/.exec(readFileSync(new URL("../src/liftlauri/lauri.ts", import.meta.url), "utf8"))[1].replace("_", ""));
   ok(most >= 13_000 && most <= patience - 1000, `the server gives up (${most} ms) before the game does (${patience} ms)`);
-  store = { villagerCount: () => new Promise(() => {}) };
+  store = { villagerCount: hang };
   ok((await raw(model("PLAY"))).status === 204, "a store that hangs holds nobody up");
-  globalThis.setTimeout = real;
+  stop();
 }
 ok((await post(hello, { ...model("Joo."), SCORES: undefined })).status === 204 && !calls.length, "without the store nothing is asked");
 store = newStore();

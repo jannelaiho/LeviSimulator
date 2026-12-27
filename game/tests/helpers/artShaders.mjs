@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { sameText } from "./changesLooks.mjs";
 
 export const OWN = [
   "game/shaders.html",
@@ -24,5 +25,6 @@ export function changedArtShader(repo, since) {
   const names = `${git("diff", "--name-only", "--no-renames", base)}${git("ls-files", "--others", "--exclude-standard")}`;
   const read = (file) => (existsSync(path.join(repo, file)) ? readFileSync(path.join(repo, file), "utf8") : "");
   const before = (file) => (git("ls-tree", base, "--", file) ? git("show", `${base}:${file}`) : "");
-  return names.split("\n").find((file) => file && (touchesArtShaders(file, () => read(file)) || touchesArtShaders(file, () => before(file))));
+  const can = (file) => touchesArtShaders(file, () => read(file)) || touchesArtShaders(file, () => before(file));
+  return names.split("\n").find((file) => file && can(file) && !sameText(file, before(file), read(file), { soundCalls: true }));
 }

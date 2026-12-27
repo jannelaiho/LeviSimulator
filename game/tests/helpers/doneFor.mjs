@@ -90,20 +90,22 @@ export function noSheetsExplained(description, looks) {
 }
 
 /**
- * The marks of HEAD and of the branch's earlier commits whose drawn files differ from HEAD's only in comments, layout and how imports are written:
+ * The marks of HEAD and of the branch's earlier commits whose drawn files differ from HEAD's only in comments, layout, how imports are written and statements that only play a sound:
  * what was said or pictured of those still holds.
  */
-export function looksMarksStillGood(repo, base) {
+function marksStillGood(repo, base, counts, both, same) {
   const git = gitIn(repo);
   const [, ...earlier] = git("rev-list", "--topo-order", `${base}..HEAD`).split("\n").filter(Boolean);
   const alike = earlier.filter((commit) => {
     const names = git("diff", "--name-only", "--no-renames", commit, "HEAD").split("\n");
-    return names.filter((file) => file && drawn(file)).every((file) => sameCode(repo, commit, "HEAD", file));
+    return names.filter((file) => file && counts(file)).every((file) => sameCode(repo, commit, "HEAD", file, same));
   });
-  const both = (from, to) => [looksMark(repo, from, to), looksMarkOfAllCode(repo, from, to)];
   const marks = [...both(base, "HEAD"), ...alike.flatMap((commit) => both(git("merge-base", base, commit).trim(), commit))];
   return [...new Set(marks.filter(Boolean))];
 }
+
+export const looksMarksStillGood = (repo, base) =>
+  marksStillGood(repo, base, drawn, (from, to) => [looksMark(repo, from, to), looksMarkOfAllCode(repo, from, to)]);
 
 const passedFile = (repo) => path.join(gitIn(repo)("rev-parse", "--path-format=absolute", "--git-common-dir").trim(), "art-shaders-passed");
 
@@ -114,8 +116,12 @@ export function shadersPassed(repo, shaders) {
   return shaders !== "" && existsSync(file) && readFileSync(file, "utf8").split("\n").includes(shaders);
 }
 
-export const shadersCheckHolds = (repo, base) =>
-  shadersPassed(repo, shadersMark(repo, base, "HEAD")) || shadersPassed(repo, shadersMarkOfAllCode(repo, base, "HEAD"));
+/** Whether the shaders were compiled for the change as it is now, or as it was before commits that changed only comments, layout, imports and sound. */
+export function shadersCheckHolds(repo, base) {
+  const any = (file) => /^(game\/(src|public)|places)\//.test(file) || OWN.includes(file);
+  const both = (from, to) => [shadersMark(repo, from, to), shadersMarkOfAllCode(repo, from, to)];
+  return marksStillGood(repo, base, any, both, { soundCalls: true }).some((mark) => shadersPassed(repo, mark));
+}
 
 /** What is still to be done before the review for the change between main and HEAD, or "" when nothing is. */
 const TO_DO = {

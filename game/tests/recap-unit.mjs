@@ -62,7 +62,7 @@ check(!rows({ ...raced, races: [] }).some((x) => /race/.test(x.label)), "no race
 
 {
   const { M, storage } = await loadFeature(
-    `export { default as feature } from "./src/recap/recap.feature.ts"; export { wx } from "./src/weather/state.ts"; export { seasonFrame } from "./src/season/index.ts"; export { closePopCard } from "./src/ui/popCard.ts";`,
+    `export { default as feature } from "./src/recap/recap.feature.ts"; export { wx } from "./src/weather/state.ts"; export { seasonFrame } from "./src/season/index.ts"; export { closePopCard, popCard } from "./src/ui/popCard.ts";`,
     { define: { "import.meta.env.DEV": "false" } },
   );
   const MIDNIGHT = 3 * 1440;
@@ -100,6 +100,12 @@ check(!rows({ ...raced, races: [] }).some((x) => /race/.test(x.label)), "no race
   };
 
   check(spend(ORDINARY).at(MIDNIGHT, ORDINARY), "outside the New Year season the card comes at midnight");
+
+  const { at: withAnother } = spend(ORDINARY);
+  M.popCard(document.createElement("div"), 60).show(true);
+  check(!withAnother(MIDNIGHT, ORDINARY), "it does not replace another card that is open");
+  M.closePopCard();
+  check(withAnother(MIDNIGHT + 1, ORDINARY), "and comes when that one has gone");
 
   let { state, at } = spend(NEW_YEAR);
   check(!at(MIDNIGHT, NEW_YEAR) && !at(MIDNIGHT + 74, NEW_YEAR), "in it the card waits until the last fireworks have gone up");

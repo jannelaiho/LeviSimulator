@@ -169,7 +169,7 @@ check(
 check(!html.includes("beat you"), "nothing beaten, no section");
 {
   const { M } = await loadFeature(
-    `export { default as feature } from "./src/today/today.feature.ts"; export { wx } from "./src/weather/state.ts"; export { seasonFrame } from "./src/season/index.ts"; export { closePopCard } from "./src/ui/popCard.ts";`,
+    `export { default as feature } from "./src/today/today.feature.ts"; export { wx } from "./src/weather/state.ts"; export { seasonFrame } from "./src/season/index.ts"; export { closePopCard, popCard } from "./src/ui/popCard.ts";`,
     { define: { "import.meta.env.DEV": "false" } },
   );
   const state = { player: { x: 0, z: 0, mode: "ski" }, time: 600, interior: null };
@@ -213,7 +213,11 @@ check(!html.includes("beat you"), "nothing beaten, no section");
   late.ride(12, 0);
   check(late.told() === 0 && late.today.due(), "a player who arrives for the New Year countdown sees it without the card");
   arrivesAt(1440 + 90);
+  M.popCard(document.createElement("div"), 60).show(true);
   late.ride(2, 0);
-  check(late.told() === 1, "and gets the card after the show");
+  check(late.told() === 0, "it does not replace the day card that comes then");
+  M.closePopCard();
+  late.ride(2, 0);
+  check(late.told() === 1, "and gets it after that one");
 }
 process.exit(failures ? 1 : 0);

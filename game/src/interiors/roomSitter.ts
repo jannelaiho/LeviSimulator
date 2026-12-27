@@ -22,8 +22,14 @@ export class RoomSitter {
   private seat: Seat | null = null;
   private seatY = 0;
   private easeS = 0;
+  private sits = false;
+
+  get settled(): Seat | null {
+    return this.sits && !this.settle.active ? this.seat : null;
+  }
 
   reset(): void {
+    this.sits = false;
     this.settle.reset();
     this.easeS = 0;
   }
@@ -35,6 +41,7 @@ export class RoomSitter {
     at.y = c.y;
     at.z = c.z;
     at.yaw = c.yaw;
+    this.sits = seated;
     if (seated) {
       this.seat = this.nearest(seats, c.x, c.z);
       this.seatY = this.seat ? (this.seat.feet ?? 0) : c.y - NO_SEAT_H;

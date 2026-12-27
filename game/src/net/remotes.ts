@@ -830,6 +830,11 @@ export class RemotePlayer {
   }
 
   private benchH = 0.48;
+  /** How high the bench is that they have come to rest on, 0 when they sit on none. */
+  get benchSat(): number {
+    const c = this.cur;
+    return c && c.mode === "walk" && c.flags & F.seated && !bathingOnWire(c.mode, c.flags) && !this.sitting.active ? this.benchH : 0;
+  }
   /** The figure on its way to or from a bench; `cur` stays at the place that was sent. */
   private onTheWay(s: Sample, dt: number): Sample {
     const { sitting } = this;

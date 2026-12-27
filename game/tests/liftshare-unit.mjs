@@ -5,7 +5,7 @@ import { questNet } from "./helpers/questNet.mjs";
 
 installBrowserStubs();
 const out = await buildArt({
-  contents: `export { default as liftStall } from "./src/liftStall/liftStall.feature.ts";
+  contents: `export { default as liftStall } from "./src/liftStall/liftStall.late.feature.ts";
 export { default as liftTop } from "./src/liftTop/liftTop.feature.ts";
 export { actionById } from "./src/player/actions.ts";
 export { validLiftStop } from "./src/liftStall/proto.ts";

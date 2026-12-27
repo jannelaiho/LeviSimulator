@@ -30,7 +30,11 @@ change("game/src/net/index.ts", "__leviNet: this", "__leviLine: this");
 change("game/src/airport/model.ts", "airport?: AirportState", "terminal?: AirportState");
 change("game/src/world/seats.ts", "__seats", "__chairs");
 change("game/tests/e2e/look.mjs", "L.world.stats?.square ?? L.world.square", "L.world.plaza ?? L.world.piazza");
-change("game/tests/e2e/look-growth.mjs", "async function throwThings(page) {", "async function throwThings(page) { ((p, L) => L.gone)();");
+change(
+  "game/tests/e2e/look-growth.mjs",
+  "async function throwThings(page) {",
+  "async function throwThings(page) { ((p, L) => [L.gone, L.props.takeables(), L.props.spareBay])();",
+);
 const found = strayReads(changed);
 const names = (name, file = "") => found.some((s) => s.name === name && s.file.includes(file));
 ok(names("wantShot", HOLD) && names("sceneCap", HOLD), "a private field that moved from the phone to its camera is found in the helper that read it");
@@ -41,6 +45,7 @@ ok(names("__leviNet"), "a renamed debug handle on window is found");
 ok(names("__seats", "helpers/play.mjs"), "so is one whose name does not begin with __levi");
 ok(names("plaza") && names("piazza"), "a place asked for under two names is found when neither is there");
 ok(names("gone"), "a function that is handed window.__levi as L is looked at, wherever L stands");
+ok(names("spareBay") && !names("takeables") && !names("props"), "the village's props are on window.__levi, and a name they do not have is found");
 ok(names("airport"), "a renamed field that a feature adds to the state is found");
 
 process.exit(failed ? 1 : 0);

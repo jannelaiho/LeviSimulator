@@ -113,7 +113,7 @@ export class LanternKeep {
       this.dirty = true;
       return heard;
     }
-    if (this.list.length >= LIST_MAX) return heard;
+    if (this.list.length >= LIST_MAX || this.list.some((e) => e.x === x && e.z === z)) return heard;
     const theirs = this.list.filter((e) => e.owner === id);
     if (theirs.length >= MAX_MINE) this.remove(theirs[0]);
     const e: KeptLantern = { owner: id, sid, x, z, state, at: now, tok, osid: sid };
@@ -186,7 +186,7 @@ export class LanternKeep {
   }
 
   private trimRoom(): void {
-    const kept = this.list.filter((e) => e.owner === LANTERN_ROOM_ID && e.by === undefined);
+    const kept = this.list.filter((e) => e.owner === LANTERN_ROOM_ID && e.by === undefined).sort((a, b) => a.at - b.at);
     for (let i = 0; i < kept.length - LANTERN_ROOM_CAP; i++) this.removeTold(kept[i]);
   }
 

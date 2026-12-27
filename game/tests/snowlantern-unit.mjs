@@ -653,6 +653,24 @@ const ROOM = M.LANTERN_ROOM_ID;
       spot.hear(1, "t1", M.PUT, [7, 1000, 0, M.BUILT], 1e9).relay,
     "nor a lantern of their own moved there, or told of there before: only its builder's page is heard for that spot",
   );
+  spot.hear(8, "t8", M.PUT, [1, 3000, 0, M.BUILT], 1e9);
+  spot.hear(9, "t9", M.PUT, [2, 3000, 0, M.BUILT], 1e9);
+  spot.hear(9, "t9", M.ASK, [], 1e9);
+  ok(
+    spot.list.filter((e) => e.x === 3000).length === 1 && spot.list.find((e) => e.x === 3000).owner === 8,
+    "and no second lantern is kept on the spot of a present builder's",
+  );
+  const longest = new M.LanternKeep();
+  longest.hear(1, "t1", M.PUT, [1, 100, 0, M.BUILT], 1e9);
+  for (let who = 2; who <= 13; who++) {
+    longest.hear(who, `t${who}`, M.PUT, [1, who * 100, 0, M.BUILT], 1e9);
+    longest.leave(who, 1e9 + who);
+  }
+  longest.leave(1, 2e9);
+  ok(
+    longest.list.length === 12 && longest.list.some((e) => e.x === 100) && !longest.list.some((e) => e.x === 200),
+    "the room's oldest is the one left longest ago, not the one built first",
+  );
   const direct = new M.LanternKeep();
   for (let sid = 1; sid <= 4; sid++) direct.hear(5, "t5", M.PUT, [sid, sid * 1000, 0, M.BUILT], 1e9);
   ok(direct.list.map((e) => e.sid).join() === "2,3,4", "the room holds a present builder to three too");

@@ -5,6 +5,8 @@ export interface SfxOpts {
   pitch?: number;
   variant?: number;
   speed?: number;
+  /** The most voices that sounds given a share may hold together, so that a crowd of them leaves room for the rest. */
+  share?: number;
 }
 
 type Fn = (e: Engine, t: number, out: AudioNode, g: number, p: number, v: number, o: SfxOpts) => void;
@@ -23,7 +25,7 @@ export const hasSfx = (name: string) => name in R;
 export function playRecipe(e: Engine, name: string, t: number, out: AudioNode, o: SfxOpts = {}): boolean {
   const r = R[name];
   if (!r) return false;
-  if (!e.claim(r.n, r.dur)) return false;
+  if (!e.claim(r.n, r.dur, o.share)) return false;
   r.fn(e, t, out, o.gain ?? 1, o.pitch ?? 1, o.variant ?? 0, o);
   return true;
 }

@@ -19,6 +19,7 @@ import {
   roomSide,
   vesselOf,
   type Act,
+  type ArmAt,
   type GateIn,
   type HandItem,
 } from "./timing";
@@ -144,12 +145,15 @@ export class LocalHands {
     return a && fetches(a) ? () => this.q.cur !== a || a.t >= gripAt(a) : null;
   }
 
-  relay(kind: Act["kind"], vessel: Vessel, face: number, key: string, pocket: boolean): void {
+  relay(kind: Act["kind"], vessel: Vessel, face: number, key: string, pocket: boolean, hold: ArmAt | null = null, to: ArmAt | null = null): void {
     const a = newAct(kind, vessel, face, pocket, key);
     if (kind === "give") {
       a.out = this.q.cur?.kind === "offer";
     }
-    a.side = this.sideFor(false);
+    a.out ||= kind === "clink" && this.q.cur?.kind === "raise";
+    a.hold = hold;
+    a.to = to;
+    a.side = this.sideFor(kind === "raise" || kind === "clink");
     const started = this.q.push(a);
     if (started) this.log.push(`${kind}:${vessel}`);
   }
@@ -216,7 +220,7 @@ export class LocalHands {
   private announce(a: Act): void {
     this.log.push(`${a.kind}:${a.vessel}`);
     if (this.log.length > 12) this.log.shift();
-    if (a.key || a.kind === "offer" || (bends(a.kind) && !this.d.sendsBends())) return;
+    if (a.key || a.kind === "offer" || a.kind === "raise" || a.kind === "clink" || (bends(a.kind) && !this.d.sendsBends())) return;
     this.d.send(handsToWire({ act: a.kind, vessel: a.vessel, face: a.face, pocket: a.pocket }));
   }
 

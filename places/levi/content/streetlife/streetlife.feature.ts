@@ -18,9 +18,9 @@ import { TIME_SCALE } from "../../../../game/src/sim/timeScale";
 import type { SimState } from "../../../../game/src/sim/types";
 import { setThinSolids } from "../../../../game/src/world/thinSolids";
 import { Jay, LazyDog } from "./creatures";
-import { type Cue, JAY_BACK_S, POSES, sawnAt, squeeze } from "./poses";
-import { buildHeld, buildProps } from "./props";
-import { BAND, type Person, type Said, type Scene, type SceneId, SCENES, walks } from "./scenes";
+import { type Cue, JAY_BACK_S, POSES, sawnAt, squeeze, sweepAt } from "./poses";
+import { BROOM_M, buildHeld, buildProps, sparkAt } from "./props";
+import { BAND, onDays, type Person, type Said, type Scene, type SceneId, SCENES, walks } from "./scenes";
 import { Player } from "./sound";
 import { newStep, stepAt } from "./walk";
 
@@ -52,6 +52,9 @@ const DOG_R = 0.4;
 const HAT_LOW_M = 0.12;
 const DOG_SINKS_M = 0.07;
 const NOBODY = 1e6;
+const SPARK_TURNS_PER_S = 24;
+const SWEEP_AHEAD_M = 0.95;
+const SWEEP_WIDE_M = 0.5;
 
 const BODY = newBodyFrame();
 const ARM = newArmFrame();
@@ -64,6 +67,12 @@ const _s = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _way = new THREE.Vector3();
 const _hand = new THREE.Vector3();
+const _turn = new THREE.Euler(0, 0, 0, "YXZ");
+/** The same number from 0 to 1 for the same `n`, with no order in it. */
+const dealt = (n: number): number => {
+  const v = Math.sin(n * 12.9898) * 43758.5453;
+  return v - Math.floor(v);
+};
 
 type HeldMesh = ReturnType<typeof buildHeld>;
 const put = (m: HeldMesh, at: THREE.Matrix4): void => {
@@ -78,6 +87,8 @@ function handOf(out: THREE.Vector3, pose: Pose, look: Look, left: boolean, m: Re
 
 interface Member {
   key: string;
+  wire: string;
+  light: string;
   who: Person;
   tweak: (l: Look) => void;
   own: NonNullable<Actor["own"]>;
@@ -126,6 +137,8 @@ class Stage {
       const strike = POSES[who.pose ?? "stand"];
       return {
         key: `${id}:${i}`,
+        wire: `sparkler:${i}`,
+        light: `sparks:${i}`,
         who,
         tweak: (l) => {
           if (who.outfit !== "kid") Object.assign(l, castLook(l, who.outfit, who.cast));
@@ -172,7 +185,8 @@ export class StreetLife {
     const s = this.ctx.state();
     const hour = hourOfDay(s);
     const seconds = (s.time % 1440) / TIME_SCALE;
-    const wintry = season().snowCover >= SNOW_FROM;
+    const today = season();
+    const wintry = today.snowCover >= SNOW_FROM;
     let changed = false;
     this.jay.hide();
     this.dog.hide();
@@ -180,7 +194,7 @@ export class StreetLife {
       g.seconds = seconds;
       if (walks(g.scene)) this.walk(g, c.dt);
       const near = Math.hypot(g.x - c.px, g.z - c.pz) < NEAR_M;
-      const want = near && wintry && hour >= g.scene.hours[0] && hour < g.scene.hours[1];
+      const want = near && wintry && hour >= g.scene.hours[0] && hour < g.scene.hours[1] && onDays(g.scene.days, today.month, today.day);
       if (want !== g.on && (!near || c.fill || unseen(c, g.x, c.world.heightAt(g.x, g.z), g.z))) {
         this.turn(g, want);
         changed = true;
@@ -263,11 +277,11 @@ export class StreetLife {
   }
 
   /** The mesh of something carried, made when somebody first comes close enough to see it. */
-  private hold(g: Stage, name: Parameters<typeof buildHeld>[0]): HeldMesh {
-    let m = g.held.get(name);
+  private hold(g: Stage, name: Parameters<typeof buildHeld>[0], slot: string = name): HeldMesh {
+    let m = g.held.get(slot);
     if (!m) {
       m = buildHeld(name);
-      g.held.set(name, m);
+      g.held.set(slot, m);
       this.ctx.scene.add(m);
     }
     return m;
@@ -281,10 +295,12 @@ export class StreetLife {
     const y = a.y - (c.batch.sinkAt?.(a.x, c.world.heightAt(a.x, a.z), a.z) ?? 0);
     const motion = placeFigure(BODY, a.x, y, a.z, a.yaw, pose, a.look);
     const held = m.who.held;
-    if (held === "letter" || held === "cork") {
+    if (held === "letter" || held === "cork" || held === "packet") {
       handOf(_hand, motion.pose, a.look, false, motion);
       put(this.hold(g, held), _m.compose(_hand, _q.setFromAxisAngle(UP, a.yaw), ONE));
-    } else if (held) this.play(g, held);
+    } else if (held === "sparkler") this.sparkle(g, m, a, motion);
+    else if (held === "broom") this.sweep(g, a, motion);
+    else if (held) this.play(g, held);
     if (g.id === "sieppuratie") this.feed(g, a, motion, near);
     else if (g.id === "konttisenkuja") this.leash(g, a, motion, near);
     else if (g.id === "ylalevintie") this.tow(g, y);
@@ -297,6 +313,25 @@ export class StreetLife {
     put(this.hold(g, "accordionLeft"), _m.makeTranslation(-pull, 0, 0).premultiply(BODY.torso));
     _p.set((0.09 + pull * 0.3 - 0.11 - pull) / 2, 0.22, -0.28);
     put(this.hold(g, "bellows"), _m.compose(_p, _q.identity(), _s.set(0.2 + pull * 1.3, 1, 1)).premultiply(BODY.torso));
+  }
+
+  private sparkle(g: Stage, who: Member, a: Actor, motion: ReturnType<typeof placeFigure>): void {
+    handOf(_hand, motion.pose, a.look, false, motion);
+    put(this.hold(g, "sparkler", who.wire), _m.compose(_hand, _q.setFromAxisAngle(UP, a.yaw), ONE));
+    const n = Math.floor(g.seconds * SPARK_TURNS_PER_S) + a.seed * 100;
+    _turn.set(dealt(n) * 6.283, dealt(n + 0.37) * 6.283, 0);
+    put(this.hold(g, "sparks", who.light), _m.compose(sparkAt(_p, _hand, a.yaw), _q.setFromEuler(_turn), _s.setScalar(0.75 + 0.5 * dealt(n + 0.71))));
+  }
+
+  private sweep(g: Stage, a: Actor, motion: ReturnType<typeof placeFigure>): void {
+    handOf(_hand, motion.pose, a.look, false, motion);
+    const side = sweepAt(g.seconds) * SWEEP_WIDE_M;
+    const x = a.x - Math.sin(a.yaw) * SWEEP_AHEAD_M + Math.cos(a.yaw) * side;
+    const z = a.z - Math.cos(a.yaw) * SWEEP_AHEAD_M - Math.sin(a.yaw) * side;
+    _way.set(x - _hand.x, this.floor(x, z) + 0.03 - _hand.y, z - _hand.z);
+    const long = _way.length();
+    _turn.set(Math.asin(_way.y / long), Math.atan2(-_way.x, -_way.z), 0);
+    put(this.hold(g, "broom"), _m.compose(_hand, _q.setFromEuler(_turn), _s.set(1, 1, long / BROOM_M)));
   }
 
   private feed(g: Stage, a: Actor, motion: ReturnType<typeof placeFigure>, near: number): void {

@@ -1029,7 +1029,7 @@ export class Skiers {
     }
     if (friends >= wanted) return;
     if (moving && !c.fill) {
-      const above = passing < Math.max(1, Math.round(wanted * COMPANY_PASSING)) && near < wanted;
+      const above = this.pv * COMPANY_PASS[0] < COMPANY_PASS_V && passing < Math.max(1, Math.round(wanted * COMPANY_PASSING)) && near < wanted;
       const side = above && (below >= wanted || this.rng.chance(0.5)) ? -1 : below < wanted ? 1 : 0;
       if (side && this.joinMine(c, active < target, true, side)) this.companyT = this.rng.range(COMPANY_EVERY_S[0], COMPANY_EVERY_S[1]);
       return;

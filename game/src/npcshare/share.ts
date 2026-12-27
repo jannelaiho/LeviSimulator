@@ -63,6 +63,8 @@ const CROWD_SEE = 90;
 const SKI_R = 120;
 const SKI_SEE = 160;
 const SEEN_ROUND_M = 40;
+/** Somebody put so little outside my area skis into it at once. */
+const SOON_NEAR_M = 30;
 const SEEN_COS = Math.cos(1.3);
 /** at most this many skiers who came off a lift are sent, those nearest a taker; one already sent stays until another is so many metres nearer */
 const LIFT_SKIERS_MAX = 16;
@@ -816,7 +818,7 @@ export class NpcShare {
   private skierSeen(x: number, z: number): boolean {
     const me = this.d.getState().player;
     // farther from me than this a skier is not sent until they ski nearer
-    if (this.audience.length === 0 || Math.hypot(x - me.x, z - me.z) > SKI_R) return false;
+    if (this.audience.length === 0 || Math.hypot(x - me.x, z - me.z) > SKI_R + SOON_NEAR_M) return false;
     for (const r of this.d.net.remotes.map.values()) {
       const s = r.cur;
       if (!s || s.interior) continue;

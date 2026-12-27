@@ -70,7 +70,7 @@ const inView = (c, sk) => {
 const inClasses = (skiers) => skiers.skiers.filter((sk) => sk.active && (sk.leader || sk.role === "instructor")).length;
 
 /** Somebody waits a while a little way down a piste and then skis on down it, looking where they go. */
-const skiDown = (ri, { hour = NOON, seed = 5, budget = 1, prepare = () => {}, waits = WAITS_S } = {}) => {
+const skiDown = (ri, { hour = NOON, seed = 5, budget = 1, prepare = () => {}, waits = WAITS_S, skis = SKIS_S, turned = 0, speed = SKIS_V } = {}) => {
   const skiers = new M.Skiers(world, seed);
   const { course, friends } = prepare(skiers) ?? {};
   let run = skiers.runLines[ri];
@@ -105,6 +105,7 @@ const skiDown = (ri, { hour = NOON, seed = 5, budget = 1, prepare = () => {}, wa
     c.py = world.heightAt(c.px, c.pz);
     camera.position.set(c.px - (dx / d) * 7, c.py + 3.2, c.pz - (dz / d) * 7);
     camera.lookAt(c.px + (dx / d) * 10, world.heightAt(c.px + (dx / d) * 10, c.pz + (dz / d) * 10) + 1, c.pz + (dz / d) * 10);
+    camera.rotateOnWorldAxis(camera.up, turned);
     camera.updateMatrixWorld(true);
     c.cam.copy(camera.position);
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -126,11 +127,11 @@ const skiDown = (ri, { hour = NOON, seed = 5, budget = 1, prepare = () => {}, wa
   for (const sk of skiers.skiers) if (sk.active) was.set(sk, sk.look);
   c.fill = false;
   c.dt = DT;
-  for (let f = 0; f < (waits + SKIS_S) * FPS; f++) {
+  for (let f = 0; f < (waits + skis) * FPS; f++) {
     c.time += DT;
     if (f >= waits * FPS) {
       c.pmode = "ski";
-      s += SKIS_V * DT;
+      s += speed * DT;
       if (s >= (run.n - 1) * STEP_M - 0.01) {
         if (!run.next.length) break;
         s = run.next[1] * STEP_M;
@@ -265,6 +266,42 @@ skiDown(longest.i, {
   },
 });
 ok(waiting > 0 && unsent === 0, `one who waits for the player is sent to friends too, so nobody appears beside them (${unsent} of ${waiting} frames left out)`);
+
+const turns = [-1.5, -1.1, -0.8, 0.8, 1.1, 1.5].flatMap((turned) => long.slice(0, 5).map((p) => skiDown(p.i, { turned, waits: 0 })));
+ok(
+  turns.every((r) => r.appeared === 0) && turns.some((r) => r.joined > 0),
+  `nor where a player looks who turns the camera aside (${turns.reduce((n, r) => n + r.appeared, 0)} of ${turns.reduce((n, r) => n + r.joined, 0)})`,
+);
+
+const waited = new Map();
+const cameIn = new Set();
+let trailing = 0;
+skiDown(longest.i, {
+  skis: 2 * SKIS_S,
+  prepare: (skiers) => {
+    const update = skiers.update;
+    skiers.update = (c) => {
+      update.call(skiers, c);
+      for (const sk of skiers.skiers) {
+        if (sk.active && Math.abs(sk.base) > 10 && !waited.has(sk.look)) waited.set(sk.look, sk);
+      }
+      for (const [look, sk] of waited) if (sk.look === look && sk.active && Math.abs(sk.base) <= 6) cameIn.add(look);
+    };
+  },
+});
+ok(cameIn.size > 0, `one who waited at the side comes back in to the middle (${cameIn.size} of ${waited.size} by the end)`);
+
+skiDown(longest.i, {
+  speed: 22,
+  prepare: (skiers) => {
+    const update = skiers.update;
+    skiers.update = (c) => {
+      update.call(skiers, c);
+      trailing = Math.max(trailing, skiers.skiers.filter((sk) => sk.active && sk.keen > 0).length);
+    };
+  },
+});
+ok(trailing <= 4, `nobody is sent after a player too fast to be passed (${trailing} at most)`);
 
 let sped = 0;
 let left = 0;

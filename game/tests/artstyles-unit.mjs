@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
+import { tripGame } from "./helpers/tripGame.mjs";
 
 const out = await buildArt({
   contents: `export * from "./src/art/styles.ts"; export * as hooks from "./src/art/hooks.ts"; export * from "./src/art/titleStyles.ts";`,
@@ -209,7 +210,6 @@ const first = `?style=${ART_STYLES[0].id}`;
     installBeasts(game);
     const { startTrip, staysPut, newState, serialize, Claim } = game;
     const calls = [];
-    const any = () => new Proxy(() => {}, { get: () => any(), apply: () => undefined });
     const parts = {
       // a friend's cabin is known only once the loaded trip is the running one
       interiors: {
@@ -225,26 +225,17 @@ const first = `?style=${ART_STYLES[0].id}`;
       spawnNear: { begin: () => calls.push("spawnNear") },
       airport: { arrive: () => (calls.push("airport"), false) },
     };
-    const run = { playing: false, introPlaying: false, hotelStart: false, keepPlace };
     const trip = { ...newState(120, 340), claims: { k: "5:wallet:0" } };
     if (room) {
       trip.player.mode = "inside";
       trip.interior = { id: room, x: 0, y: 0, z: 0, yaw: 0, seat: -1 };
     }
-    const g = {
-      run,
-      late: { here: true },
-      ...Object.fromEntries("hud title controls net cover avatar npcs".split(" ").map((k) => [k, any()])),
-      world: { heightAt: () => 0 },
-      f: { venues: [] },
-      spawn: { x: 0, z: 0 },
-      commands: [],
-      rig: { snap: () => {} },
-      renderer: {},
-      gfx: { warm: async () => {} },
+    const g = tripGame({
       profiles: { ensure: () => true, store: { active: null }, activeSave: () => (saved ? serialize(trip) : null), begin: () => {} },
       host: { get: (k) => parts[k], maybe: (k) => parts[k] },
-    };
+    });
+    const run = g.run;
+    run.keepPlace = keepPlace;
 
     await startTrip(g, false);
     const claim = new Claim("k");

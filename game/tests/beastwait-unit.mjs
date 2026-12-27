@@ -1,5 +1,6 @@
 import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
+import { tripGame } from "./helpers/tripGame.mjs";
 
 installBrowserStubs();
 globalThis.location = { href: "https://x.fi/", search: "" };
@@ -33,21 +34,10 @@ const settled = () => new Promise((r) => setTimeout(r, 0));
 
 const game = (saved) => {
   const trip = serialize(newState(120, 340));
-  const any = () => new Proxy(() => {}, { get: () => any(), apply: () => undefined });
   const title = { shown: true, hide: () => (title.shown = false), show: () => (title.shown = true) };
-  return {
-    run: { playing: false, introPlaying: false, hotelStart: false, keepPlace: false },
-    ...Object.fromEntries("controls net cover avatar npcs".split(" ").map((k) => [k, any()])),
-    late: { here: true, ready: async () => {} },
+  return tripGame({
     title,
     hud: { root: { style: {} }, toast: () => {} },
-    world: { heightAt: () => 0 },
-    f: { venues: [] },
-    spawn: { x: 0, z: 0 },
-    commands: [],
-    rig: { snap: () => {} },
-    renderer: {},
-    gfx: { warm: async () => {} },
     profiles: {
       ensure: () => true,
       store: { active: { id: "own" } },
@@ -55,8 +45,7 @@ const game = (saved) => {
       begin: () => globalThis.said.push("begin"),
       toTitle: () => globalThis.said.push("title"),
     },
-    host: { get: () => any(), maybe: () => null },
-  };
+  });
 };
 
 const begin = (saved, here = false) => {

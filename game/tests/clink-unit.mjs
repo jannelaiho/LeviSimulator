@@ -1,13 +1,21 @@
 import assert from "node:assert/strict";
 import { buildArt } from "./helpers/art.mjs";
+import { readFileSync } from "node:fs";
+import { installBrowserStubs } from "./helpers/browser.mjs";
 import { questNet } from "./helpers/questNet.mjs";
 
 let clock = 100_000;
 performance.now = () => clock;
 
+installBrowserStubs();
 const out = await buildArt({
+  define: { "import.meta.env": '{"DEV":false}' },
   contents: `
-export { ActionKeys, debugAction, promptFor, registerAction, PRIORITY } from "./src/player/actions.ts";
+export { makeLayout } from "./src/interiors/layout.ts";
+export { sitOn } from "./src/interiors/life.ts";
+export { benchPose } from "./src/player/sit.ts";
+export { onBench, onRoomSeat } from "./src/clink/seated.ts";
+export { ActionKeys, debugAction, promptFor, registerAction, setViewYaw, PRIORITY } from "./src/player/actions.ts";
 export { PlayerGive } from "./src/social/players.ts";
 export { Clinks } from "./src/clink/clinks.ts";
 export { Raises } from "./src/clink/raises.ts";
@@ -27,6 +35,7 @@ const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFile
 const { ActionKeys, debugAction, promptFor, registerAction, PRIORITY, PlayerGive, Clinks, Raises, validClink, clinkPeer, CLINK_RANGE_M } = M;
 const { GLASS_R, glassAt, reachFor, shoulderHeight, ActQueue, newAct, CLINK_AT, CLINK_S, RAISE_MAX_S, handPose, LocalHands, RemoteHands, VESSEL, F } = M;
 const { newPose, FARM, newArmFrame, newBodyFrame, placeArm, placeFigure, Vector3 } = M;
+const { makeLayout, sitOn, benchPose, onBench, onRoomSeat, setViewYaw } = M;
 
 const WALKING = [0, 0, 0, 0, 0];
 const INSIDE = [0, 0, 0, 0, 3];
@@ -203,6 +212,9 @@ const sounds = [];
 let online = true;
 let cupIndoors = false;
 let handsFree = true;
+let seatIdle = true;
+const sitting = new Map();
+const arms = [];
 const seen = (s, flags = F.cup) => ({
   x: (s.interior ?? s.player).x,
   y: s.player.y,
@@ -212,17 +224,23 @@ const seen = (s, flags = F.cup) => ({
   flags,
 });
 const LOOK = { scale: 1, bulk: 1 };
+const looks = new Map();
 const side = (self, state, others, net, log) =>
   new Clinks({
     selfId: () => self,
     friends: () => others,
+    seat: (id, o) => !!sitting.get(id)?.(o),
+    seatIdle: () => seatIdle,
     send: (peer) => online && !!post.push([self, [peer]]),
     listen: (heard) => net.listenQuest("clink", heard),
     getState: () => state,
-    build: () => LOOK,
+    build: () => looks.get(self) ?? LOOK,
     cupIndoors: () => cupIndoors,
     handsFree: () => handsFree,
-    move: (id, kind, face, _key, hold, to) => log.push([id, kind, Number.isFinite(face), !!hold, !!to]),
+    move: (id, kind, face, _key, hold, to) => {
+      log.push([id, kind, Number.isFinite(face), !!hold, !!to]);
+      if (self === 2) arms.push({ id, kind, face, hold, to });
+    },
     sound: (...at) => sounds.push(at),
   });
 const myNet = { ...questNet(), selfId: 2, client: { isOnline: true }, remotes: { map: new Map() }, sendQuest: () => false };
@@ -248,8 +266,10 @@ const place = (room, apart = 1, friendFlags = F.cup) => {
   theirFriends.clear();
   myFriends.set(1, { id: 1, nick: "Friend", cur: seen(friend, friendFlags), samples: [], look: LOOK });
   theirFriends.set(2, { id: 2, nick: "Me", cur: seen(me), samples: [], look: LOOK });
-  post.length = moves.me.length = moves.friend.length = sounds.length = wheel.length = 0;
-  online = handsFree = true;
+  post.length = moves.me.length = moves.friend.length = sounds.length = wheel.length = arms.length = 0;
+  online = handsFree = seatIdle = true;
+  sitting.clear();
+  looks.clear();
   mine.clinks = theirs.clinks = 0;
   cupIndoors = false;
   clock += 20_000;
@@ -356,14 +376,14 @@ for (const wait of [0, 1, 2, 3, 5]) {
 for (const [why, change] of [
   ["without a drink", () => (me.carry.hand = null)],
   ["with a friend who holds nothing", () => (myFriends.get(1).cur.flags = 0)],
-  ["with a friend who sits", () => (myFriends.get(1).cur.flags = F.cup | F.seated)],
+  ["with a friend on a seat nobody clinks from", () => (myFriends.get(1).cur.flags = F.cup | F.seated)],
   ["with a friend on a lift", () => (myFriends.get(1).cur.mode = "lift")],
   ["with a muted player", () => (myFriends.get(1).muted = true)],
   ["too far apart", () => (myFriends.get(1).cur.z = -CLINK_RANGE_M - 0.1)],
   ["with a friend behind my back", () => (me.player.yaw = Math.PI)],
   ["with a friend a storey up", () => (myFriends.get(1).cur.y = 1)],
   ["with a friend in a room", () => (myFriends.get(1).cur.interior = "v1")],
-  ["on a bench", () => (me.player.bench = { id: 1 })],
+  ["in a hot tub", () => (me.player.bench = { id: 1 })],
   ["on skis", () => (me.player.mode = "ski")],
   ["at a run", () => (me.player.speed = 3)],
   ["with busy hands", () => (handsFree = false)],
@@ -389,7 +409,7 @@ for (const [why, change] of [
   cupIndoors = true;
   assert.equal(mine.label(me, false), CLINK, "or with one just bought at the counter");
   me.interior.seat = 2;
-  assert.equal(mine.label(me, false), null, "not from a seat");
+  assert.equal(mine.label(me, false), null, "not from a seat while the friend stands out of reach of it");
   me.interior.seat = -1;
   me.carry.hand = BEER();
   frames(6);
@@ -506,3 +526,244 @@ for (const [why, change] of [
 }
 
 console.log("clink-unit: all passed");
+
+let booth = null;
+let tableForFour = null;
+const SMALL = { scale: 0.9, bulk: 0.92 };
+const LARGE = { scale: 1.1, bulk: 1.12 };
+const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+const still = () => {
+  mine.label(me, false);
+  theirs.label(friend, false);
+  return frames(12);
+};
+const inRoom = (seat, look) => ({ look, yaw: seat.yaw, sit: (o) => onRoomSeat(o, seat, look), pose: (p, id) => sitOn(p, 3, id, seat, true, look) });
+const onFeet = (at, look = LOOK) => ({ look, yaw: at.yaw, x: at.x, y: 0, z: at.z });
+const onABench = (b, look = LOOK) => ({
+  look,
+  yaw: b.yaw,
+  sit: (o) => onBench(o, b.x, 0, b.z, b.yaw, b.h, look.scale),
+  pose: (p, id) => benchPose(p, 3, id, b.h, look.scale),
+});
+/** Puts the two where they sit or stand, in a room or outdoors. */
+const setBoth = (room, mine2, theirs2) => {
+  place(room);
+  for (const [state, who, id, others, other] of [
+    [me, mine2, 2, theirFriends, 2],
+    [friend, theirs2, 1, myFriends, 1],
+  ]) {
+    looks.set(id, who.look);
+    const o = {};
+    if (who.sit) {
+      who.sit(o);
+      sitting.set(id, who.sit);
+    }
+    const at = who.sit ? o : who;
+    Object.assign(state.interior ?? state.player, { x: at.x, z: at.z, yaw: who.yaw });
+    if (state.interior) state.interior.seat = who.sit ? 1 : -1;
+    else state.player.bench = who.sit ? { x: at.x, z: at.z, yaw: who.yaw, h: 0.45, key: "bench:0" } : null;
+    others.get(other).look = who.look;
+    others.get(other).cur = seen(state, F.cup | (who.sit ? F.seated : 0));
+  }
+};
+/** Where the glass is drawn as the glasses meet, with the game's own seated pose and hand move. */
+const drawnGlass = (move, who) => {
+  const p = newPose();
+  who.pose?.(p, move.id);
+  const a = newAct("clink", VESSEL.glass, move.face, false, "k");
+  a.hold = move.hold;
+  a.to = move.to;
+  a.t = CLINK_AT;
+  handPose(p, a, { yaw: who.yaw, turn: !who.sit });
+  const body = newBodyFrame();
+  const limb = newArmFrame();
+  const at = who.sit ? {} : who;
+  who.sit?.(at);
+  placeFigure(body, at.x, at.y, at.z, who.yaw, p, who.look);
+  placeArm(limb, body.torso, p, false, who.look.bulk);
+  return new Vector3(0, -FARM - 0.06, -0.04).applyMatrix4(limb.fore);
+};
+const gap = (a, b) => {
+  const [m2, m1] = clinkBoth();
+  return Math.abs(drawnGlass(m2, a).distanceTo(drawnGlass(m1, b)) - 2 * GLASS_R);
+};
+const clinkBoth = () => {
+  assert.ok(mine.run(me) && theirs.run(friend));
+  deliver();
+  return [arms.find((m) => m.kind === "clink" && m.id === 2), arms.find((m) => m.kind === "clink" && m.id === 1)];
+};
+
+{
+  const { venues } = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url), "utf8"));
+  const kinds = new Map();
+  for (const { id, kind, name } of venues) {
+    const seats = makeLayout({ id, kind, name, area: 200 }).seats;
+    for (let i = 0; i < seats.length; i++)
+      for (let j = 0; j < seats.length; j++) {
+        const A = seats[i],
+          B = seats[j];
+        const d = Math.hypot(A.x - B.x, A.z - B.z);
+        if (i === j || d > 1.8 || A.type === "bed" || B.type === "bed") continue;
+        const to = (P, Q) => wrap(Math.atan2(-(Q.x - P.x), -(Q.z - P.z)) - P.yaw).toFixed(1);
+        const key = `${A.type} and ${B.type} ${d.toFixed(2)} m apart, turned ${to(A, B)} and ${to(B, A)}, ${A.y - (A.feet ?? 0)} and ${B.y - (B.feet ?? 0)} high`;
+        if (!kinds.has(key)) kinds.set(key, [A, B]);
+        if (A.type === "chair" && B.type === "chair" && Math.abs(d - 1.76) < 0.01 && to(A, B) === "0.0")
+          tableForFour ??= [A, B, seats.find((C) => C.type === "chair" && Math.abs(Math.hypot(C.x - A.x, C.z - A.z) - 1.24) < 0.01)];
+        if (A.type === "bench" && B.type === "bench" && Math.abs(d - 1.24) < 0.01 && to(A, B) === "0.0") booth ??= [A, B];
+      }
+  }
+  const offered = new Set();
+  const everySize = new Map();
+  let worst = 0;
+  let worstAt = "";
+  let lowest = Infinity;
+  for (const [key, [A, B]] of kinds)
+    for (const [mine2, theirs2] of [
+      [LOOK, LOOK],
+      [SMALL, SMALL],
+      [LARGE, LARGE],
+      [SMALL, LARGE],
+    ]) {
+      setBoth("v1", inRoom(A, mine2), inRoom(B, theirs2));
+      still();
+      if (mine.label(me, false) !== CLINK) continue;
+      offered.add(key);
+      everySize.set(key, (everySize.get(key) ?? 0) + 1);
+      const [m2, m1] = clinkBoth();
+      const g2 = drawnGlass(m2, inRoom(A, mine2));
+      const g1 = drawnGlass(m1, inRoom(B, theirs2));
+      const off = Math.abs(g2.distanceTo(g1) - 2 * GLASS_R);
+      if (off > worst) {
+        worst = off;
+        worstAt = `${key}, sizes ${mine2.scale} and ${theirs2.scale}`;
+      }
+      lowest = Math.min(lowest, g2.y - A.y, g1.y - B.y);
+    }
+  assert.ok(worst < 0.03, `seated glasses touch wherever a clink is offered, at most 3 cm off (${(worst * 100).toFixed(1)} cm for ${worstAt})`);
+  assert.ok(lowest > 0.36, `and meet well over the table (${lowest.toFixed(2)} m over the seat)`);
+  const some = (re, what, combos = 4) =>
+    assert.ok(
+      [...everySize].some(([k, sizes]) => re.test(k) && sizes === combos),
+      `${what} can clink${combos === 4 ? ", whatever their sizes" : ""}`,
+    );
+  some(/^bench and bench 1\.24 m apart, turned -?0\.0 and -?0\.0/, "two on facing benches of a booth");
+  some(/^chair and chair 1\.24 m apart, turned -?0\.8 and -?0\.8/, "two round the corner of a table");
+  some(/^chair and chair 1\.51 m apart, turned -?0\.0 and -?0\.0/, "two across a table for two");
+  some(/^chair and chair 1\.76 m apart, turned -?0\.0 and -?0\.0/, "two across a table for four, unless both are of the smallest size,", 3);
+  some(/^stool and stool 0\.93 m apart, turned -1\.6 and 1\.6/, "two on bar stools side by side");
+  some(/^stool and stool 0\.93 m apart, turned 1\.6 and -1\.6/, "whichever of them asks");
+  some(/^sofa and sofa/, "two on one sofa");
+  const never = [...offered].filter((k) => /turned -?(2\.\d|3\.\d)/.test(k));
+  assert.deepEqual(never, [], "nobody clinks with somebody behind their back");
+  assert.ok(offered.size >= 20 && offered.size < kinds.size, `only where the arms reach (${offered.size} of ${kinds.size} ways of sitting)`);
+}
+
+const fake = (id, priority, where) => registerAction({ id, priority, where, standing: true, label: () => "Stand up", run: () => {} });
+
+{
+  const [A, B] = booth;
+  const getUp = fake("interior", PRIORITY.interior, "indoors");
+  setBoth("v1", inRoom(A, LOOK), inRoom(B, LOOK));
+  assert.doesNotMatch(frames(2), /Clink/, "nothing is offered before the two have kept still a moment");
+  assert.match(still(), /^<b>E<\/b>: Clink glasses with Friend/, "at a table E clinks, and getting up is left to the walking keys");
+  assert.equal(pressE(), "clink:seated:in");
+  assert.deepEqual(post.length + moves.me.length, 1, "one raised glass");
+  assert.deepEqual(moves.me[0].slice(0, 2), [2, "raise"]);
+  assert.match(frames(8), /^<b>E<\/b>: Clink glasses with Friend/, "while my glass is up the prompt stays, so that a second tap does not get me up");
+  assert.equal(pressE(), "clink:seated:in", "and the second tap does nothing");
+  assert.deepEqual([me.interior.seat, post.length + moves.me.length], [1, 1]);
+  assert.equal(validClink("open", [1], 2, INSIDE), true, "sent as the same message a standing player sends, which every server passes on");
+  assert.equal(theirs.label(friend, true), "Clink glasses with Me", "the friend across the table is asked to answer");
+  assert.ok(theirs.run(friend));
+  deliver();
+  assert.equal(mine.clinks, 1);
+
+  setBoth("v1", inRoom(A, LOOK), inRoom(B, LOOK));
+  clock += 30_000;
+  seatIdle = false;
+  assert.match(still(), /^<b>E<\/b>: Clink glasses with Friend/, "on a bar stool the first tap clinks, though E could order too");
+  assert.equal(pressE(), "clink:seated:in");
+  assert.ok(theirs.run(friend));
+  deliver();
+  frames(Math.ceil(CLINK_S / 0.05) + 12);
+  assert.match(frames(2), /^<b>E<\/b>: Stand up/, "after the clink E is the seat's own again, so the next round can be ordered");
+  seatIdle = true;
+  assert.match(frames(12), /^<b>E<\/b>: Clink glasses with Friend/, "where the seat offers only getting up, E goes on clinking");
+  seatIdle = false;
+  frames(12);
+  assert.ok(theirs.run(friend));
+  deliver();
+  assert.match(frames(6), /^<b>E<\/b>: Clink glasses with Friend/, "but a glass held out to me is answered from any seat");
+  assert.equal(pressE(), "clink:answer:in");
+
+  setBoth("v1", inRoom(A, LOOK), inRoom(B, LOOK));
+  sitting.delete(1);
+  assert.doesNotMatch(still(), /Clink/, "not with a friend still on the way down to the seat");
+  setBoth("v1", inRoom(A, LOOK), inRoom(B, LOOK));
+  sitting.delete(2);
+  assert.doesNotMatch(still(), /Clink/, "nor while I am");
+
+  const ahead = (m) => ({ x: A.x - Math.sin(A.yaw) * m, z: A.z - Math.cos(A.yaw) * m, yaw: A.yaw + Math.PI });
+  for (const [mine2, theirs2] of [
+    [LOOK, LOOK],
+    [SMALL, LARGE],
+    [LARGE, SMALL],
+  ]) {
+    setBoth("v1", inRoom(A, mine2), onFeet(ahead(0.95), theirs2));
+    assert.match(still(), /^<b>E<\/b>: Clink glasses with Friend/, "a friend who stands in front of my seat can be reached");
+    assert.equal(theirs.label(friend, false), "Clink glasses with Me", "and reaches me");
+    const off = gap(inRoom(A, mine2), onFeet(ahead(0.95), theirs2));
+    assert.ok(off < 0.03, `their glasses touch too (${(off * 100).toFixed(1)} cm off, sizes ${mine2.scale} and ${theirs2.scale})`);
+  }
+  setBoth("v1", inRoom(A, LOOK), onFeet(ahead(-0.9)));
+  friend.interior.yaw = A.yaw;
+  assert.doesNotMatch(still(), /Clink/, "one who stands behind my seat is not offered");
+  assert.equal(theirs.label(friend, false), null, "from either side");
+
+  setBoth("v1", inRoom(A, LOOK), onFeet(ahead(0.95)));
+  still();
+  assert.equal(theirs.label(friend, false), "Clink glasses with Me");
+  friend.interior.x += 0.05;
+  assert.equal(theirs.label(friend, false), null, "somebody walking past a seat is not worked out at every step");
+  theirFriends.get(2).cur = seen(me, F.cup | F.seated);
+  still();
+  assert.equal(theirs.label(friend, false), "Clink glasses with Me", "only once they stand still");
+  getUp();
+}
+
+{
+  const getUp = fake("sit:stand", PRIORITY.seat, "outdoors");
+  const bench = (x, z, yaw) => ({ x, z, yaw, h: 0.45 });
+  for (const [a, b, what] of [
+    [bench(0, 0, 0), bench(0, -1.3, Math.PI), "across a picnic table"],
+    [bench(0, 0, 0), bench(0.6, 0, 0), "side by side on a bench"],
+    [bench(0, 0, 0), bench(-0.6, 0, 0), "whichever side the friend is on"],
+  ])
+    for (const [mine2, theirs2] of [
+      [LOOK, LOOK],
+      [SMALL, LARGE],
+    ]) {
+      setBoth(null, onABench(a, mine2), onABench(b, theirs2));
+      assert.match(still(), /^<b>E<\/b>: Clink glasses with Friend/, `outdoors ${what}: E clinks before it gets up`);
+      const off = gap(onABench(a, mine2), onABench(b, theirs2));
+      assert.ok(off < 0.03, `the glasses touch ${what} (${(off * 100).toFixed(1)} cm off, sizes ${mine2.scale} and ${theirs2.scale})`);
+    }
+  setBoth(null, onABench(bench(0, 0, 0)), onABench(bench(0.6, 0, 0)));
+  still();
+  assert.equal(pressE(), "clink:seated");
+  getUp();
+}
+
+{
+  const [A, B, C] = tableForFour;
+  setBoth("v1", inRoom(A, LOOK), inRoom(B, LOOK));
+  const corner = { ...me.interior, x: C.x, z: C.z, yaw: C.yaw };
+  myFriends.set(3, { id: 3, nick: "Other", cur: seen({ interior: corner, player: me.player }, F.cup | F.seated), samples: [], look: LOOK });
+  sitting.set(3, (o) => onRoomSeat(o, C, LOOK));
+  mine.label(me, false);
+  assert.equal((frames(12), mine.label(me, false)), CLINK, "with three at a table, the one I face goes before the nearer one beside me");
+  setViewYaw(Math.atan2(-(C.x - A.x), -(C.z - A.z)));
+  assert.equal(mine.label(me, false), "Clink glasses with Other", "and looking at the one beside me picks them");
+  setViewYaw(null);
+  myFriends.delete(3);
+}

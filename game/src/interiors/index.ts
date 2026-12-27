@@ -415,6 +415,19 @@ export class InteriorSystem {
     return this.remotePoses.get(id) ?? null;
   }
 
+  settledSeat(s: SimState, id?: number): Seat | null {
+    if (id !== undefined) return this.remotePoses.get(id)?.sitter.settled ?? null;
+    const it = s.interior;
+    if (!it || it.seat < 0 || this.life.pSettle) return null;
+    return this.entry(it.id)?.lay.seats[it.seat] ?? null;
+  }
+
+  seatIdle(s: SimState): boolean {
+    if (this.busy || !s.interior || s.interior.seat < 0) return false;
+    const t = this.target(s);
+    return !t || t.kind === "stand";
+  }
+
   remoteTag(id: number): THREE.Sprite | null {
     return this.remotePoses.get(id)?.tag ?? null;
   }

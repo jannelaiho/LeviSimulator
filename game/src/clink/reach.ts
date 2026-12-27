@@ -9,6 +9,11 @@ export const GLASS_R = 0.034;
 const ARM_OUT = 0.1;
 const LEAN_STEP = 0.08;
 const LEAN_MAX = 0.4;
+const SEAT_LEAN_MAX = 0.72;
+const ARM_DOWN = [ARM_OUT];
+const SEAT_OUTS = [ARM_OUT, 0.5, 0.9];
+const UPRIGHT = [0];
+const SEAT_ROLLS = [0, 0.15, -0.15];
 const NEAR_M = 0.012;
 const LO = [-0.6, 0.05, -0.5];
 const HI = [2.0, 2.3, 1.3];
@@ -20,26 +25,32 @@ const at = new THREE.Vector3();
 const x = [0, 0, 0];
 const r = [0, 0, 0];
 const J = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+let turned = 0;
 
 export interface Build {
   scale: number;
   bulk: number;
+  crouch?: number;
+  pitch?: number;
 }
 
 /** Where the glass in the right hand is, in metres from the feet of a figure that looks along -z. */
-export function glassAt(out: THREE.Vector3, a: ArmAt, b: Build): THREE.Vector3 {
+export function glassAt(out: THREE.Vector3, a: ArmAt, b: Build, twist = 0): THREE.Vector3 {
+  pose.crouch = b.crouch ?? 0;
+  pose.torsoYaw = twist;
+  pose.torsoRoll = a.roll ?? 0;
   pose.shR = a.sh;
   pose.elbowR = a.el;
   pose.twistR = a.tw;
   pose.armOutR = a.out;
-  pose.torsoPitch = a.lean;
+  pose.torsoPitch = (b.pitch ?? 0) + a.lean;
   placeRoot(body.root, 0, 0, 0, 0, pose, b.scale);
   placeBody(body, pose, 0);
   placeArm(arm, body.torso, pose, false, b.bulk);
   return out.set(0, -FARM - 0.06, -0.04).applyMatrix4(arm.fore);
 }
 
-const REST: ArmAt = { sh: 0, el: 0, out: 0, tw: 0, lean: 0 };
+const REST: ArmAt = { sh: 0, el: 0, out: 0, tw: 0, lean: 0, roll: 0 };
 /** How high the shoulders are over the feet. */
 export function shoulderHeight(b: Build): number {
   glassAt(at, REST, b);
@@ -50,7 +61,7 @@ function miss(a: ArmAt, b: Build, tx: number, ty: number, tz: number): number {
   a.sh = x[0];
   a.el = x[1];
   a.tw = x[2];
-  glassAt(at, a, b);
+  glassAt(at, a, b, turned);
   r[0] = at.x - tx;
   r[1] = at.y - ty;
   r[2] = at.z - tz;
@@ -117,27 +128,40 @@ function settle(a: ArmAt, b: Build, tx: number, ty: number, tz: number): number 
 
 /**
  * The arm, and the lean when the arm alone is too short, that hold the glass `forward` metres ahead of the feet,
- * `right` of the middle and `up` over the ground. Returns how far off it still is.
+ * `right` of the middle and `up` over the ground. Returns how far off it still is. Somebody seated cannot turn the feet:
+ * `twist` is how far the upper body is turned to the left, and the arm may go out sideways and the body lean over.
  */
-export function reachFor(out: ArmAt, b: Build, forward: number, right: number, up: number): number {
-  out.out = ARM_OUT;
+export function reachFor(out: ArmAt, b: Build, forward: number, right: number, up: number, twist = 0): number {
+  turned = twist;
   let best = Infinity;
   let sh = 0,
     el = 0,
     tw = 0,
     lean = 0;
-  for (let l = 0; l <= LEAN_MAX + 1e-6; l += LEAN_STEP) {
-    out.lean = l;
-    const err = settle(out, b, right, up, -forward);
-    if (err < best) {
-      best = err;
-      sh = x[0];
-      el = x[1];
-      tw = x[2];
-      lean = l;
-    }
-    if (best <= NEAR_M) break;
-  }
+  let side = ARM_OUT;
+  let roll = 0;
+  const sits = b.crouch !== undefined;
+  const leanMax = sits ? SEAT_LEAN_MAX : LEAN_MAX;
+  search: for (const ro of sits ? SEAT_ROLLS : UPRIGHT)
+    for (const o of sits ? SEAT_OUTS : ARM_DOWN)
+      for (let l = 0; l <= leanMax + 1e-6; l += LEAN_STEP) {
+        out.lean = l;
+        out.out = o;
+        out.roll = ro;
+        const err = settle(out, b, right, up, -forward);
+        if (err < best) {
+          best = err;
+          sh = x[0];
+          el = x[1];
+          tw = x[2];
+          lean = l;
+          side = o;
+          roll = ro;
+        }
+        if (best <= NEAR_M) break search;
+      }
+  out.out = side;
+  out.roll = roll;
   out.sh = sh;
   out.el = el;
   out.tw = tw;

@@ -20,6 +20,7 @@ const context = {
 };
 const browser = { newContext: async (options) => ({ options, ...context }) };
 const guard = guardWrites(browser);
+assert.equal(guardWrites(browser), guard, "a browser guarded twice, by the preload and by a tool, is guarded once");
 assert.deepEqual((await browser.newContext({ hasTouch: true })).options, { hasTouch: true });
 assert.equal(routes.length, 1, "a context opened later is guarded too");
 const [{ match, handle }] = routes;

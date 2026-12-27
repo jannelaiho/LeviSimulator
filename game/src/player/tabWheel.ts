@@ -9,6 +9,7 @@ import {
   extraMember,
   FAMILY_NAME,
   fixedMember,
+  hintWithExtraKeys,
   isSwipe,
   otherTab,
   movedOffTap,
@@ -462,7 +463,9 @@ export class TabWheel {
     const n = this.slotEntry.length;
     const stacks = op.focus === "gear" && this.stacks.some((st) => st.members.length > 1);
     const hint = touch ? (stacks ? "‹ ›: next in a stack" : "Tap here: close") : `${keysHint(n)} · RMB / Q: tab${stacks ? " · ↑↓ / wheel: stack" : ""}`;
-    this.w.retitle("", keyText(hint), "…");
+    const extras: string[] = [];
+    if (!touch) for (let i = 10; i < n && extraKey(i); i++) extras.push(keyName(extraKey(i)));
+    this.w.retitle("", hintWithExtraKeys(keyText(hint), extras), "…");
     const s = this.host.getState();
     this.tabEls.gear.classList.toggle("on", op.focus === "gear");
     this.tabEls.emotes.classList.toggle("on", op.focus === "emotes");

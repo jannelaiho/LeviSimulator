@@ -24,6 +24,9 @@ const wav = (pcm, rate) => {
   return Buffer.concat([head, pcm]);
 };
 
+const clockNote = (ahead) =>
+  Math.abs(ahead) > 1000 ? ` (film ended ${(Math.abs(ahead) / 1000).toFixed(1)} s ${ahead > 0 ? "ahead of" : "behind"} the server's clock)` : "";
+
 async function contactSheet(page, frames, { fps, cols, width }) {
   const paper = await page.context().browser().newPage();
   try {
@@ -151,6 +154,7 @@ export async function thumbs(page, { dir = path.join(OUT, "playtest") } = {}) {
           const sheet = document.getElementById("e2e-no-shadows");
           if (sheet) sheet.disabled = !on;
         }, on);
+      let ahead = 0;
       await shadowless(false);
       await page.evaluate(() => window.__film.start());
       try {
@@ -172,12 +176,12 @@ export async function thumbs(page, { dir = path.join(OUT, "playtest") } = {}) {
           frames.push(await page.screenshot({ type: "jpeg", quality: 80, scale: "css" }));
         }
       } finally {
-        await page.evaluate(() => window.__film.stop());
+        ahead = await page.evaluate(() => window.__film.stop());
         await shadowless(true);
       }
       const file = path.join(dir, `${name}.jpg`);
       fs.writeFileSync(file, await contactSheet(page, frames, { fps, cols, width }));
-      return file;
+      return file + clockNote(ahead);
     },
     /** Records the game's sound in real time while `during` runs: the file, its loudness and its clicks. */
     async record(name, during) {

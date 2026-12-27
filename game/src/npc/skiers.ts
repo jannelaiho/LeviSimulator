@@ -114,6 +114,8 @@ const LIFT_AMP_M = 0.6;
 const LIFT_BASE = 6;
 const SWING_RATE = 0.3;
 const LIFT_LEAP_M = 0.25;
+const STANDING_M = 0.85;
+const STANDING_STEP_M = 0.12;
 const WALK_TRIES = 8;
 const WALK_LEGS = 4;
 
@@ -450,7 +452,6 @@ export class Skiers {
     );
   }
 
-  /** true when a closed course lies on the line */
   private wayClosed(line: number): boolean {
     const { pts, n } = this.lines[line];
     for (let i = 0; i < n; i++) if (this.closedAt(pts[i * 2], pts[i * 2 + 1], COURSE_ROOM_M)) return true;
@@ -1241,7 +1242,31 @@ export class Skiers {
     bendyPoles.pass(sk.x + Math.sin(sk.yaw) * step, sk.z + Math.cos(sk.yaw) * step, sk.x, sk.z, sk.y, POLES_BODY_M, dt);
   }
 
+  private readonly standing: QueueMember[] = [];
+  private readonly addStanding = (g: QueueMember[]): void => {
+    for (let i = 0; i < g.length; i++) this.standing.push(g[i]);
+  };
+
+  private roundStanding(sk: Skier, nx: number, nz: number): void {
+    for (let i = 0; i < this.standing.length; i++) {
+      const o = this.standing[i];
+      const ox = sk.x - o.x,
+        oz = sk.z - o.z;
+      const d = dist2(ox, oz);
+      if (d >= STANDING_M) continue;
+      const ov = STANDING_M - d;
+      const across = (ox * nx + oz * nz) / (d || 1);
+      const side = Math.abs(across) > 0.2 ? Math.sign(across) : sk.av < 0 ? -1 : 1;
+      const step = Math.min(ov, STANDING_STEP_M);
+      sk.x += nx * side * step;
+      sk.z += nz * side * step;
+      sk.av += side * step;
+    }
+  }
+
   private colPrep(c: Ctx, dt: number): void {
+    this.standing.length = 0;
+    this.views.forEach(this.addStanding);
     this.gHead.fill(-1);
     for (let i = 0; i < this.skiers.length; i++) {
       const s = this.skiers[i];
@@ -1311,11 +1336,7 @@ export class Skiers {
           this.obst(o.x, o.z, 0.45, true);
         }
       }
-    if (sk.offLift)
-      for (const g of this.views.values()) {
-        if (!g.length || Math.abs(g[0].x - x) + Math.abs(g[0].z - z) > 20) continue;
-        for (const m of g) this.obst(m.x, m.z, 0.45, true);
-      }
+    if (sk.offLift) for (let i = 0; i < this.standing.length; i++) this.obst(this.standing[i].x, this.standing[i].z, 0.45, true);
     if (this.playerOut(c)) this.obst(c.px, c.pz, c.pmode === "crashed" ? 0.9 : 0.55, true);
     for (let i = 0; i < this.remoteN; i++) this.obst(this.remote[i * 2], this.remote[i * 2 + 1], 0.55, true);
     const P = this.probe;
@@ -1416,6 +1437,7 @@ export class Skiers {
             }
           }
         }
+    if (sk.offLift) this.roundStanding(sk, nx, nz);
     if (this.playerOut(c) && sk.fallT <= 0) {
       const ox = sk.x - c.px,
         oz = sk.z - c.pz;

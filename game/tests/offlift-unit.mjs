@@ -28,11 +28,11 @@ const SEEN = { intersectsSphere: () => true };
 const nobodyElse = { takeQueueFront: () => [] };
 
 /** Carriers come to the top of the lift one after another and turn round there, with somebody watching all the time. */
-const watch = (lift, { still = null, prepare = () => {} } = {}) => {
+const watch = (lift, { still = null, hour = 12, prepare = () => {} } = {}) => {
   const skiers = new M.Skiers(world, 7);
   prepare(skiers);
   skiers.targetCount = () => 0;
-  skiers.updateQueues = () => {};
+  skiers.makeQueue = () => [];
   const kind = NAMES[lift.type];
   const count = Math.floor(WATCHED_S / CHAIR_EVERY_S);
   const mesh = new M.InstancedMesh(new M.BufferGeometry(), new M.MeshBasicMaterial(), count);
@@ -57,7 +57,7 @@ const watch = (lift, { still = null, prepare = () => {} } = {}) => {
   const drawn = [];
   const c = {
     world,
-    hour: 12,
+    hour,
     time: 0,
     dt: 0,
     budget: 1,
@@ -70,7 +70,7 @@ const watch = (lift, { still = null, prepare = () => {} } = {}) => {
   };
   riders.render(c);
   c.dt = DT;
-  const r = { off: 0, most: 0, closest: Infinity, leap: 0, blocked: 0, onPlayer: Infinity, sent: 0 };
+  const r = { off: 0, most: 0, closest: Infinity, leap: 0, blocked: 0, onPlayer: Infinity, onGroup: Infinity, sent: 0 };
   let last = new Map();
   for (let f = 0; f * DT < WATCHED_S; f++) {
     c.time += DT;
@@ -98,6 +98,7 @@ const watch = (lift, { still = null, prepare = () => {} } = {}) => {
     r.most = Math.max(r.most, near.length);
     for (const [i, a] of bodies.entries())
       for (const b of bodies.slice(i + 1)) if (Math.hypot(a.x - x, a.z - z) < 60) r.closest = Math.min(r.closest, Math.hypot(a.x - b.x, a.z - b.z));
+    for (const g of skiers.views.values()) for (const m of g) for (const a of bodies) r.onGroup = Math.min(r.onGroup, Math.hypot(a.x - m.x, a.z - m.z));
     if (still) for (const a of bodies) r.onPlayer = Math.min(r.onPlayer, Math.hypot(a.x - player.px, a.z - player.pz));
   }
   skiers.shareable(() => r.sent++);
@@ -124,6 +125,13 @@ none("nobody stands in anybody else", (r) => r.closest < APART_M);
 none("nobody goes through a house", (r) => r.blocked);
 none("nobody leaps sideways", (r) => r.leap > LEAP_M);
 none("friends are not sent them: they see the same riders on their own lift", (r) => r.sent);
+
+const chairs = lifts.filter((l) => l.type === "chair_lift");
+const run = [];
+for (const lift of chairs) for (const hour of [10, 11, 13, 14, 15]) run.push({ at: `${lift.name} at ${hour}`, ...watch(lift, { hour }) });
+const met = run.filter((r) => r.onGroup < 3).length;
+const through = run.filter((r) => r.onGroup < APART_M || r.far < r.off * 0.75).map((r) => `${r.at} (${r.onGroup.toFixed(2)} m)`);
+ok(met > 3 && !through.length, `they go round the groups who look at the view${through.length ? `: not ${through.join(", ")}` : ""}`);
 
 const chair = lifts.find((l) => l.type === "chair_lift");
 const wayOf = (skiers, i) => skiers.lines[skiers.tops.find((t) => t.x === top(chair)[0] && t.z === top(chair)[1]).ways[i]];

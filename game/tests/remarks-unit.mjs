@@ -128,6 +128,7 @@ const SCENES = {
     all(happened("dipped", 200), happened("cameOut", 180)),
     all(happened("dipped", 80), happened("cameOut", 10)),
     all(happened("dipped", 60), happened("cameOut", 40), beside),
+    all(happened("dipped", 60), happened("cameOut", 40), (m) => (m.just.warmthOnLeaving = 100)),
   ],
   "from-the-sauna": [
     cameFrom("sauna", stats({ warmth: 100 })),
@@ -310,8 +311,9 @@ ok(just.outOfCar.t === just.t && just.car === 3, "getting out of a car remembers
 step({ mode: "drive" });
 step({ mode: "walk" });
 ok(just.outOfCar.t === just.t - 2, "getting out of somebody else's car does not");
-step({ mode: "inside" }, { interior: { id: "v1" }, dips: 5 });
+step({ mode: "inside" }, { interior: { id: "v1" }, dips: 5, stats: { warmth: 100 } });
 step({ mode: "walk" }, { interior: null });
+ok(just.warmthOnLeaving === 100, "how warm the player was on leaving is kept");
 ok(!just.gotSkisThere, "a room without skis gives none");
 ok(just.cameOut.t === just.t && just.venue === "v1" && just.dipped.t === just.t - 1, "leaving a room and a dip are noticed");
 step({ pee: { t: 0 } });

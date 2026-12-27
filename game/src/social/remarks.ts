@@ -47,6 +47,8 @@ const AT_DOOR_M = 15;
 const LONG_RIDE_M = 300;
 /** Wet hair is still wet when leaving this soon after a dip. */
 const DRIES_S = 40;
+/** What a sauna round gives, and a warm room in the end: the hair is dry too. */
+const FULLY_WARM = 99;
 const NUMBERS = ["", "", "", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const HOT: ReadonlySet<ItemId> = new Set(["coffee", "kaakao", "glogi", "teraglogi"]);
 const COLD_BEER: ReadonlySet<ItemId> = new Set(["beer", "ipa", "stout", "haalarikalja"]);
@@ -68,8 +70,8 @@ const hand = (m: Moment): ItemId | null => {
   return h && h.sips > 0 ? h.item : null;
 };
 const hairFrozen = (m: Moment): boolean => {
-  const { dipped, cameOut } = m.just;
-  return ago(m, dipped) < 90 && cameOut.t >= dipped.t && cameOut.t - dipped.t < DRIES_S && m.wx.hereC < -4;
+  const { dipped, cameOut, warmthOnLeaving } = m.just;
+  return ago(m, dipped) < 90 && cameOut.t >= dipped.t && cameOut.t - dipped.t < DRIES_S && warmthOnLeaving < FULLY_WARM && m.wx.hereC < -4;
 };
 const weapon = (m: Moment) => m.s.crime?.weapon?.id ?? null;
 const cameFrom = (m: Moment, ...kinds: string[]): boolean => {
@@ -182,7 +184,7 @@ export const REMARKS: readonly Remark[] = [
     id: "from-the-rental",
     about: "did",
     when: (m) => cameFrom(m, "rental") && m.just.gotSkisThere,
-    say: ["Ski boots. They stop hurting once you can't feel your feet."],
+    say: ["Do the boots hurt? It stops once you can't feel your feet."],
   },
   {
     id: "peed",

@@ -26,6 +26,7 @@ export class JustNow {
   readonly cameOut = trace();
   venue = "";
   gotSkisThere = false;
+  warmthOnLeaving = 0;
   readonly dipped = trace();
   readonly peed = trace();
   stillFor = 0;
@@ -69,6 +70,7 @@ export class JustNow {
       if (this.room && !room) {
         this.mark(this.cameOut, s);
         this.venue = this.room;
+        this.warmthOnLeaving = s.stats.warmth;
         this.gotSkisThere = s.stats.hasSkis && !this.hadSkis;
       }
       if (dips > this.dips) this.mark(this.dipped, s);

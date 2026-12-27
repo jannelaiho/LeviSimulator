@@ -26,6 +26,11 @@ export const JAY_BACK_S = 7;
 /** Where the jay sits on the open hand, in the chest's own frame. */
 export const HAND_OUT = { x: 0.3, y: 0.4, z: -0.5 } as const;
 
+const WATCH_EVERY_S = 11;
+const WATCH_S = 2.4;
+/** Where the broom is in its stroke, from the left end at -1 to the right end at 1. */
+export const sweepAt = (t: number): number => Math.sin(t * 2.3);
+
 /** `t` is the world's seconds here, not the page's: the saw and the hands on it go together. */
 export const sawnAt = (t: number): number => cutAt((t / CUT_S) % 1);
 
@@ -198,6 +203,50 @@ export const POSES = {
     p.fistR = 0.9;
     p.torsoPitch = -0.12 * tug;
     p.headPitch = 0.3;
+  },
+  onWatch(p, t, a) {
+    idlePose(p, t, IDLE_CALM, a.seed);
+    if (t % WATCH_EVERY_S > WATCH_S) return setArms(p, CROSSED, 1);
+    reachChest(p, true, -0.02, 0.36, -0.3, 0.9, a.look.bulk);
+    handOnHip(p, false);
+    p.fistL = 0.8;
+    p.headPitch = 0.45;
+    p.headYaw = 0.15;
+  },
+  leaning(p, t, a) {
+    idlePose(p, t, IDLE_CALM, a.seed);
+    const puff = Math.sin(t * 1.9);
+    p.torsoPitch = 0.3 + 0.03 * puff;
+    hands(p, a, -0.19, 0.02, -0.5, 0.19, 0.02, -0.5);
+    p.fistL = p.fistR = 0.9;
+    p.headPitch = 0.3 - 0.35 * clamp(Math.sin(t * 0.37) * 3, 0, 1);
+    p.expr = 3;
+  },
+  minding(p, t, a) {
+    idlePose(p, t, IDLE_CALM, a.seed);
+    reachChest(p, false, 0.13, 0.28, -0.3, 0.2, a.look.bulk);
+    p.fistR = 0.8;
+    p.headYaw = Math.sin(t * 0.33) * 0.55;
+    p.headPitch = 0.12;
+    p.expr = 1;
+  },
+  sparkling(p, t, a) {
+    idlePose(p, t, IDLE_CHAT, a.seed);
+    const w = t * (3.2 + (a.seed % 1) * 1.6) + a.seed * 6;
+    reachChest(p, false, 0.33 + 0.14 * Math.cos(w), 0.38 + 0.13 * Math.sin(w * (a.seed % 1 > 0.5 ? 2 : 1)), -0.5, 0.2, a.look.bulk);
+    p.fistR = 0.9;
+    p.headYaw = -0.25;
+    p.expr = 1;
+  },
+  sweeping(p, t, a) {
+    idlePose(p, t, IDLE_CALM, a.seed);
+    const s = sweepAt(t);
+    p.torsoPitch = 0.24;
+    p.torsoYaw = -0.22 * s;
+    reachChest(p, false, 0.1, 0.3, -0.26, 0.5, a.look.bulk);
+    reachChest(p, true, -0.04 + 0.16 * s, 0.06, -0.46, 0.2, a.look.bulk);
+    p.fistL = p.fistR = 0.9;
+    p.headPitch = 0.32;
   },
 } as const satisfies Record<string, Strike>;
 export type PoseName = keyof typeof POSES;

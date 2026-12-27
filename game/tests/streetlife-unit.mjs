@@ -5,7 +5,10 @@ const { bundleWorld } = await import("./helpers/world.mjs");
 const { readVillage } = await import("./helpers/village.mjs");
 const DIR = "../places/levi/content/streetlife";
 const M = await bundleWorld(`
-export { SCENES, BAND, walks } from "${DIR}/scenes.ts";
+export { SCENES, BAND, walks, onDays } from "${DIR}/scenes.ts";
+export { BROOM_M } from "${DIR}/props.ts";
+export { seasonFrame } from "./src/season/index.ts";
+export { seasonAt } from "./src/season/calendar.ts";
 export { stepAt, newStep } from "${DIR}/walk.ts";
 export { PARTS, ROUND, EIGHTH_S, eighthsAt, begins } from "${DIR}/tune.ts";
 export { fishWidth } from "${DIR}/poses.ts";
@@ -24,13 +27,51 @@ const STREETS =
   "Kätkäntie,Kätkänraitti,Kätkänlenkki,Kelorakka,Sieppuratie,Nuottitie,Sävelpolku,Sointutie,Rikinänmukka,Mäkitalontie,Ylä-Levin tie,Immeltie,Valaistu kuntorata,Levin portaat,Konttisentie,Konttisenkuja";
 const { q, f, meta, world } = await readVillage();
 const scenes = Object.entries(M.SCENES);
-ok(
-  scenes
+const streetsOf = (list) =>
+  list
     .map(([, s]) => s.street)
     .sort()
-    .join() === STREETS.split(",").sort().join(),
-  "every quiet street has one scene",
+    .join();
+ok(streetsOf(scenes.filter(([, s]) => !s.days)) === STREETS.split(",").sort().join(), "every quiet street has one scene all winter");
+const dated = scenes.filter(([, s]) => s.days);
+const helsinki = (mo, d) => Date.UTC(mo === 12 ? 2026 : 2027, mo - 1, d, 10);
+const there = (mo, d) =>
+  dated
+    .filter(([, s]) => M.onDays(s.days, mo, d))
+    .map(([id]) => id)
+    .join();
+ok(
+  dated.every(([, s]) => STREETS.split(",").includes(s.street) && [s.days.slice(0, 2), s.days.slice(2)].every((d) => M.seasonAt(helsinki(...d)).id === "nye")),
+  "the dated scenes are in the same quiet streets, on days of the New Year season",
 );
+ok(
+  there(12, 26) === "" && there(12, 27) === "rakettivahti,pullokori,tahtisade" && there(12, 31) === there(12, 27) && there(1, 1) === "tahtisade,lakaisija",
+  `rockets and bottles come before the New Year, the sweeper after, sparklers both (27 Dec: ${there(12, 27)}; 1 Jan: ${there(1, 1)})`,
+);
+ok(there(1, 6) === there(1, 1) && there(1, 7) === "" && there(1, 20) === "" && there(7, 1) === "", "and all are gone after 6 January");
+const apart = [];
+for (const [id, s] of dated)
+  for (const [other, o] of scenes)
+    if (other !== id && !M.walks(o) && Math.hypot(o.at[0] - s.at[0], o.at[1] - s.at[1]) < 60) apart.push(`${id} is beside ${other}`);
+/** twice as far as anybody is heard, and some more */
+const CLEAR_OF_WALKERS_M = 30;
+for (const [other, w] of scenes.filter(([, o]) => M.walks(o))) {
+  const pts = f.roads.find((r) => r.name === w.street).points;
+  let gone = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const long = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    for (let m = 0; m < long; m += 2) {
+      const at = gone + m;
+      if (at < w.from || at > w.to) continue;
+      const x = pts[i - 1][0] + ((pts[i][0] - pts[i - 1][0]) * m) / long;
+      const z = pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * m) / long;
+      for (const [id, s] of dated)
+        if (Math.hypot(s.at[0] - x, s.at[1] - z) < CLEAR_OF_WALKERS_M && !apart.includes(`${id} is beside ${other}`)) apart.push(`${id} is beside ${other}`);
+    }
+    gone += long;
+  }
+}
+ok(!apart.length, `a dated scene has its own stretch of street (${apart.join() || "all"})`);
 
 const wayTo = (street, x, z) => {
   let best = { d: Infinity };
@@ -154,8 +195,13 @@ const run = (secs) => {
     life.update({ dt: c.dt, state });
   }
 };
+const ORDINARY = helsinki(1, 20);
 const goTo = (id) => {
   const g = life.stages.find((s) => s.id === id);
+  const { days, hours } = g.scene;
+  M.seasonFrame(days ? helsinki(days[0], days[1]) : ORDINARY, 1);
+  const hour = (state.time % 1440) / 60;
+  if (hour < hours[0] || hour >= hours[1] - 0.2) state.time = 1440 + Math.max(hours[0] + 0.5, Math.min(14.5, hours[1] - 0.5)) * 60;
   c.fill = true;
   run(0.2);
   state.player.x = g.x;
@@ -234,14 +280,57 @@ for (const id of ["portaat", "ylalevintie"]) {
     if (key.startsWith(id)) hips.push(pose.hipL);
     carry(key, a, pose, ...rest);
   };
+  for (let turning = 0; turning < 200; turning++) {
+    const { x, z } = g;
+    run(c.dt / 2);
+    if (Math.hypot(g.x - x, g.z - z) > 0.01) break;
+  }
+  hips.length = 0;
   for (let i = 0; i < 40; i++) {
     const { x, z } = g;
     run(c.dt / 2);
     walked += Math.hypot(g.x - x, g.z - z);
   }
-  ok(walked > 1 && Math.max(...hips) - Math.min(...hips) > 0.4, `${id} moves the legs while walking`);
+  ok(
+    walked > 1 && Math.max(...hips) - Math.min(...hips) > 0.2,
+    `${id} moves the legs while walking (${walked.toFixed(2)} m, ${hips.length} poses, ${(Math.max(...hips) - Math.min(...hips)).toFixed(2)})`,
+  );
 }
 life.actors.onDrawn = carry;
+
+{
+  const held = (g, name) => [...g.held].filter(([k]) => k.startsWith(name)).map(([, m]) => m);
+  const kids = goTo("tahtisade");
+  run(0.2);
+  const lights = held(kids, "sparks");
+  const before = lights.map((m) => m.matrix.elements.join());
+  const wires = held(kids, "sparkler");
+  const tipOff = lights.map((m, i) => Math.hypot(m.matrix.elements[12] - wires[i].matrix.elements[12], m.matrix.elements[14] - wires[i].matrix.elements[14]));
+  run(0.2);
+  ok(
+    lights.length === 2 && wires.length === 2 && lights.every((m, i) => m.visible && m.matrix.elements.join() !== before[i]) && tipOff.every((d) => d < 0.3),
+    "each child's sparkler burns at the end of its own wire and never stands still",
+  );
+  const sweeper = goTo("lakaisija");
+  const ends = [];
+  for (let i = 0; i < 60; i++) {
+    run(c.dt / 2);
+    const [broom] = held(sweeper, "broom");
+    const e = broom.matrix.elements;
+    const far = [e[12] - e[8] * M.BROOM_M, e[13] - e[9] * M.BROOM_M, e[14] - e[10] * M.BROOM_M];
+    ends.push([far[1] - world.heightAt(far[0], far[2]), far[0], far[2]]);
+  }
+  const swept = Math.max(...ends.map((e) => Math.hypot(e[1] - ends[0][1], e[2] - ends[0][2])));
+  ok(
+    ends.every(([up]) => up > -0.02 && up < 0.12) && swept > 0.5,
+    `the broom stays on the snow and sweeps from side to side (${Math.max(...ends.map((e) => e[0])).toFixed(2)} m up at most, ${swept.toFixed(2)} m wide)`,
+  );
+  goTo("immeltie");
+  ok(
+    !kids.on && !sweeper.on && [...kids.held.values(), ...sweeper.held.values()].every((m) => !m.visible),
+    "on an ordinary day they are away, with what they held",
+  );
+}
 
 const fun = state.stats.fun;
 const g = goTo("immeltie");

@@ -10,6 +10,11 @@ export const ROOM_STALE_MS = 15 * 60_000;
 export const HOURS_KEEP = 14 * 24;
 export const DAYS_KEEP = 90;
 
+export const VILLAGER_ENDS = ["answer", "pace", "day", "words", "empty", "guard", "fault"] as const;
+export type VillagerEnd = (typeof VILLAGER_ENDS)[number];
+export const villagerKey = (end: VillagerEnd): string => `villager:${end}`;
+const SERVER_KEYS: readonly string[] = VILLAGER_ENDS.map(villagerKey);
+
 export interface Agg {
   n: number;
   rc: number;
@@ -34,8 +39,8 @@ export function lenBucket(ms: number): number {
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(v, 1e9) : 0);
 
 export function bump(m: Record<string, number>, k: string, n: number, cap: number): void {
-  // the fixed engagement names never fall into "other" because clients chose the free-form keys first
-  if (!(k in m) && !EVENT_KEYS.includes(k) && Object.keys(m).length >= cap) k = "other";
+  // the fixed names never fall into "other" because clients chose the free-form keys first
+  if (!(k in m) && !EVENT_KEYS.includes(k) && !SERVER_KEYS.includes(k) && Object.keys(m).length >= cap) k = "other";
   m[k] = (m[k] ?? 0) + n;
 }
 

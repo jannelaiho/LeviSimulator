@@ -58,7 +58,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--hide <mesh>` | Repeatable. Leaves out every mesh under objects of that name, for the next `--shot` only. `*` stands for any letters (`"tuikku*"`), and `roads#2` is the second mesh under `roads`, for one without a name. Shadows go too. The line gets `hidden`, the number of meshes left out; a name that is not there stops the run and lists the names that are |
 | `--only <mesh>` | Repeatable. Draws nothing but those meshes, for the next `--shot` only; same names as `--hide`, which can take some out again |
 | `--crop x,y,w,h` | Draws that part of the picture (CSS pixels of the whole one) as large as fits, without the HUD, for the next `--shot` only. It is rendered again at that size, not enlarged. On `--gfx high` the soft corner shading of an off-centre crop is a little off |
-| `--film <every>[x<pictures>]` | With `--seed`: the next `--shot` becomes one sheet, `<name>.jpg`, of a picture every so many frames (60 a second; 12 pictures without a number), with the game's own camera and HUD. See "Moving pictures" |
+| `--film <every>[x<pictures>]` | With `--seed`: the next `--shot` becomes one sheet, `<name>.jpg`, of a picture every so many frames (60 a second; 12 pictures without a number), with the game's own camera and HUD. Filming a thing or a movement: add `--no-hud`. See "Moving pictures" |
 | `--no-hud` | Every picture shows only the 3D view: no HUD, map, prompts, menus or phone |
 | `--perf <seconds>` | Measures drawn frames at each stop. `limit` in the line says what held them back: normally the display's rate and the game's 60 fps, so on a fast computer 16.7 ms before and after hides what a change costs |
 | `--uncapped` | With `--perf`: turns off the display's rate and the game's own limits, so a frame takes as long as its work and `limit` is `none`. An open menu, map or phone still holds the game to 30 fps: `limit` then says so, and the times are not the frames' own. Use it for every cost comparison on a real graphics card |
@@ -367,8 +367,11 @@ A person on foot, on skis, on a board or on a lift: `movement.mjs` or `film.mjs`
 
 ```sh
 sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8901 /tmp/film --seed 1 --phone --style painted --at=-1339,-1611 \
-  --do "void (L.state.stats.hasLiftPass = true)" --do "void L.commands.push({ type: 'rideLift', liftId: 'lift23483657' })" --film 15x20 --shot board
+  --do "void (L.state.stats.hasLiftPass = true)" --do "void L.commands.push({ type: 'rideLift', liftId: 'lift23483657' })" --film 15x20 --no-hud --shot board
 ```
+
+**Add `--no-hud` when you film a thing or a movement:** at 640x360 the game's text boxes cover about half of each picture, enough to hide that
+the thing stands still. Leave it out only for a film of the texts themselves.
 
 The line gives the largest `step` (metres) and `turn` (degrees) the camera made in one frame, and `at` which second of the film, counted in every frame and not only in the
 pictured ones: a jump that lasts one frame shows there. Film that second again with a small number, such as `--film 2x20`, after `--do frames:<n>`. The camera follows the player

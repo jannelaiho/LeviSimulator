@@ -243,8 +243,118 @@ function border(g: Ground): Geo[] {
   ];
 }
 
+const CARD = "#a8875a";
+const STICK = "#c9ab7c";
+const CHARRED = "#3a3532";
+/** A rocket on its stick, from the foot of the stick towards `to`. */
+function rocket(from: readonly [number, number, number], to: readonly [number, number, number], paper: string, spent = false): Geo[] {
+  const d = new THREE.Vector3(...to).sub(new THREE.Vector3(...from)).normalize();
+  const along = (m: number, side = 0): [number, number, number] => [from[0] + d.x * m + side, from[1] + d.y * m, from[2] + d.z * m];
+  const out = [bar(0.006, from, along(0.72), STICK, 4), bar(0.019, along(0.5, 0.022), along(0.7, 0.022), spent ? CHARRED : paper, 7)];
+  if (!spent) out.push(bar(0.012, along(0.7, 0.022), along(0.76, 0.022), "#d8c23a", 5));
+  return out;
+}
+
+function launch(g: Ground): Geo[] {
+  const x = 0.75;
+  const z = 0.45;
+  const y = g(x, z);
+  const top = y + 0.5;
+  const neck: [number, number, number] = [x - 0.03, top + 0.2, z - 0.06];
+  const s = g(-1.35, 0.6);
+  return [
+    heap(0.55, 0.5, x, y, z),
+    bar(0.036, [x, top - 0.1, z], [x - 0.02, top + 0.1, z - 0.04], "#3f6b3a", 9),
+    bar(0.014, [x - 0.02, top + 0.1, z - 0.04], neck, "#3f6b3a", 7),
+    ...rocket([x - 0.01, top - 0.05, z - 0.02], [x - 0.09, top + 0.75, z - 0.2], RED),
+    prep(new THREE.CylinderGeometry(0.045, 0.045, 0.3, 9).translate(-1.35, s + 0.14, 0.6), STEEL),
+    prep(new THREE.CylinderGeometry(0.047, 0.047, 0.07, 9).translate(-1.35, s + 0.32, 0.6), RED),
+    box(0.34, 0.26, 0.24, -1.45, s + 0.1, 1.05, "#3b4a5c", 0.3),
+    box(0.3, 0.04, 0.2, -1.45, s + 0.24, 1.05, SNOW, 0.3),
+  ];
+}
+
+const CRATE = "#b3372b";
+function kicksled(g: Ground): Geo[] {
+  const z = 0.6;
+  const y = Math.max(g(-0.7, z), g(1.1, z)) + 0.015;
+  const out: Geo[] = [];
+  for (const s of [-1, 1]) {
+    const at = z + s * 0.2;
+    out.push(
+      bar(0.011, [-0.85, y, at], [0.95, y, at], STEEL, 5),
+      bar(0.011, [0.95, y, at], [1.12, y + 0.13, at], STEEL, 5),
+      bar(0.017, [-0.02, y, at], [-0.06, y + 0.88, at], PINE, 6),
+      bar(0.014, [0.5, y, at], [0.42, y + 0.4, at], PINE, 6),
+      bar(0.012, [-0.05, y + 0.4, at], [0.42, y + 0.4, at], PINE, 5),
+    );
+  }
+  out.push(bar(0.017, [-0.06, y + 0.88, z - 0.25], [-0.06, y + 0.88, z + 0.25], PINE, 6), box(0.36, 0.025, 0.38, 0.22, y + 0.42, z, PINE));
+  const floor = y + 0.435;
+  out.push(
+    box(0.4, 0.03, 0.3, 0.22, floor + 0.015, z, CRATE),
+    box(0.4, 0.26, 0.02, 0.22, floor + 0.13, z - 0.14, CRATE),
+    box(0.4, 0.26, 0.02, 0.22, floor + 0.13, z + 0.14, CRATE),
+    box(0.02, 0.26, 0.3, 0.03, floor + 0.13, z, CRATE),
+    box(0.02, 0.26, 0.3, 0.41, floor + 0.13, z, CRATE),
+    box(0.16, 0.05, 0.004, 0.22, floor + 0.2, z - 0.152, "#8c2a21"),
+  );
+  for (let i = 0; i < 24; i++) {
+    const bx = 0.075 + (i % 6) * 0.058;
+    const bz = z - 0.096 + Math.floor(i / 6) * 0.064;
+    const lemonade = i % 6 && i < 20;
+    out.push(
+      prep(new THREE.CylinderGeometry(0.012, 0.027, 0.09, 5, 1, true).translate(bx, floor + 0.245, bz), lemonade ? "#d9dfd6" : "#5a3a1c"),
+      prep(new THREE.CircleGeometry(0.014, 5).rotateX(-Math.PI / 2).translate(bx, floor + 0.29, bz), lemonade ? "#e3b21f" : "#c9c4b6"),
+    );
+  }
+  return out;
+}
+
+function spent(g: Ground): Geo[] {
+  const lie = (x: number, z: number, turn: number, tip: number): Geo[] => {
+    const y = g(x, z) + 0.03;
+    return rocket([x, y + tip * 0.7, z], [x + Math.cos(turn), y + tip * 0.7 - tip, z + Math.sin(turn)], RED, true);
+  };
+  const bx = 1.45;
+  const bz = 0.75;
+  const b = g(bx, bz);
+  const out = [
+    box(0.42, 0.02, 0.34, bx, b + 0.03, bz, CARD, 0.25),
+    box(0.42, 0.3, 0.02, bx - 0.04, b + 0.17, bz - 0.165, CARD, 0.25),
+    box(0.42, 0.3, 0.02, bx + 0.04, b + 0.17, bz + 0.165, CARD, 0.25),
+    box(0.02, 0.3, 0.34, bx - 0.205, b + 0.17, bz + 0.05, CARD, 0.25),
+    box(0.02, 0.3, 0.34, bx + 0.205, b + 0.17, bz - 0.05, CARD, 0.25),
+    ...rocket([bx - 0.05, b + 0.06, bz], [bx - 0.2, b + 0.8, bz - 0.1], RED, true),
+    ...rocket([bx + 0.06, b + 0.06, bz + 0.03], [bx + 0.25, b + 0.8, bz + 0.2], RED, true),
+    ...rocket([bx, b + 0.06, bz - 0.05], [bx + 0.05, b + 0.8, bz - 0.3], RED, true),
+    ...lie(-0.9, -0.5, 0.4, 0),
+    ...lie(0.5, -0.75, 2.6, 0),
+    ...lie(0.75, 0.05, 1.2, 0.55),
+    ...lie(-1.05, 0.4, 2.2, 0.7),
+    ...lie(0.1, 1.5, 0.2, 0),
+  ];
+  [
+    [-1.6, 0.9, "#22304a"],
+    [-1.25, 1.3, "#7c2f26"],
+  ].forEach(([x, z, paper], i) => {
+    const y = g(x as number, z as number);
+    out.push(
+      box(0.26, 0.2, 0.26, x as number, y + 0.07, z as number, paper as string, i * 0.5),
+      box(0.22, 0.012, 0.22, x as number, y + 0.176, z as number, CHARRED, i * 0.5),
+      prep(new THREE.CircleGeometry(0.42, 11).rotateX(-Math.PI / 2).translate(x as number, y + 0.012 + i * 0.002, z as number), "#8b8a88"),
+    );
+  });
+  const s = g(-0.35, 1.25);
+  out.push(
+    bar(0.034, [-0.45, s + 0.03, 1.25], [-0.25, s + 0.03, 1.33], "#3f6b3a", 8),
+    bar(0.013, [-0.25, s + 0.03, 1.33], [-0.17, s + 0.03, 1.36], "#3f6b3a", 6),
+  );
+  return out;
+}
+
 /** What stands on the ground, in metres from the middle of the scene; the road is towards minus z. */
-export const PROPS = { mailboxes, digging, hiding, sawing, stand, stove, plot, catch: catchOfTheDay, waxing, border } satisfies Record<
+export const PROPS = { mailboxes, digging, hiding, sawing, stand, stove, plot, catch: catchOfTheDay, waxing, border, launch, kicksled, spent } satisfies Record<
   string,
   (g: Ground) => Geo[]
 >;
@@ -309,19 +419,70 @@ const line = (): Geo[] => [bar(0.012, [0, 0, 0], [0, 0, -1], "#d9b13b", 5)];
 const letter = (): Geo[] => [box(0.2, 0.13, 0.006, -0.05, 0.08, -0.04, "#f4f1e8", 0.7)];
 const cork = (): Geo[] => [box(0.09, 0.05, 0.05, 0, 0, 0, "#b98a55")];
 
-const HELD = { tuba, clarinet, accordion: accordionRight, accordionLeft, bellows, tyre, line, letter, cork, saw: () => [sawGeometry()] } satisfies Record<
-  string,
-  () => Geo[]
->;
-export type HeldName = "letter" | "tuba" | "clarinet" | "accordion" | "cork";
+const packet = (): Geo[] => [box(0.05, 0.19, 0.022, -0.02, 0.07, -0.03, "#1f2f6b", 0.4), box(0.051, 0.05, 0.023, -0.02, 0.1, -0.03, "#d8c23a", 0.4)];
+const WIRE_TIP = [0, 0.2, -0.16] as const;
+/** The wire of a sparkler, burnt to the hand's side of `WIRE_TIP`. */
+const sparkler = (): Geo[] => [bar(0.004, [0, -0.04, 0.03], [0, 0.1, -0.08], STEEL, 4), bar(0.006, [0, 0.1, -0.08], WIRE_TIP, CHARRED, 4)];
+export const sparkAt = (out: THREE.Vector3, hand: THREE.Vector3, yaw: number): THREE.Vector3 =>
+  out
+    .set(...WIRE_TIP)
+    .applyAxisAngle(UP, yaw)
+    .add(hand);
+/** Short needles of light every way from the burning place; it is turned anew many times a second. */
+function sparks(): Geo[] {
+  const out: Geo[] = [new THREE.OctahedronGeometry(0.028)];
+  const to = new THREE.Vector3();
+  for (let i = 0; i < 16; i++) {
+    const up = 1 - (2 * (i + 0.5)) / 16;
+    const round = i * 2.399963;
+    const long = 0.08 + 0.035 * ((i * 7) % 5);
+    to.set(Math.cos(round) * Math.sqrt(1 - up * up), up, Math.sin(round) * Math.sqrt(1 - up * up));
+    out.push(
+      new THREE.ConeGeometry(0.011, long, 3)
+        .translate(0, long / 2, 0)
+        .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, to))
+        .toNonIndexed(),
+    );
+  }
+  return out.map((g) => prep(g, "#ffffff"));
+}
+export const BROOM_M = 1.45;
+/** Towards minus z from the upper hand, the bristles at the far end. */
+const broom = (): Geo[] => [
+  bar(0.014, [0, 0, 0.12], [0, 0, 0.07 - BROOM_M], PINE, 6),
+  box(0.3, 0.035, 0.06, 0, 0, 0.07 - BROOM_M, "#2f5d3a"),
+  box(0.29, 0.03, 0.1, 0, 0, 0.015 - BROOM_M, "#cdb26a"),
+];
+
+const HELD = {
+  tuba,
+  clarinet,
+  accordion: accordionRight,
+  accordionLeft,
+  bellows,
+  tyre,
+  line,
+  letter,
+  cork,
+  packet,
+  sparkler,
+  sparks,
+  broom,
+  saw: () => [sawGeometry()],
+} satisfies Record<string, () => Geo[]>;
+export type HeldName = "letter" | "tuba" | "clarinet" | "accordion" | "cork" | "packet" | "sparkler" | "broom";
 
 const material = artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true }));
+const alight = artMaterial(
+  "sparks",
+  new THREE.MeshBasicMaterial({ color: "#ffdca0", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }),
+);
 
 function mesh(parts: Geo[], name: string): THREE.Mesh {
-  const m = new THREE.Mesh(mergeOrThrow(parts, name), material);
+  const m = new THREE.Mesh(mergeOrThrow(parts, name), name === "sparks" ? alight : material);
   for (const p of parts) p.dispose();
   m.name = `streetlife-${name}`;
-  m.castShadow = m.receiveShadow = true;
+  m.castShadow = m.receiveShadow = name !== "sparks";
   return m;
 }
 

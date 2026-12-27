@@ -19,6 +19,16 @@ export interface Person {
   held?: HeldName;
 }
 
+/** The first and the last day of the year it is there: month, day, month, day. */
+export type Days = readonly [number, number, number, number];
+export function onDays(days: Days | undefined, month: number, day: number): boolean {
+  if (!days) return true;
+  const now = month * 100 + day;
+  const from = days[0] * 100 + days[1];
+  const to = days[2] * 100 + days[3];
+  return from <= to ? now >= from && now <= to : now >= from || now <= to;
+}
+
 /** Somebody by their place in `people`. */
 export type Said = readonly [who: number, text: string];
 
@@ -26,6 +36,7 @@ export interface Beat {
   street: string;
   /** hours of the day it is there */
   hours: readonly [number, number];
+  days?: Days;
   people: readonly Person[];
   props?: PropName;
   /** round things nobody walks or drives through: x, z, radius */
@@ -421,6 +432,99 @@ export const SCENES = {
     ],
     ask: "Pat the dog",
     answers: [[[0, '"He got up! Which way is home?"']], [[0, '"Do it again. Walk with us."']], [[0, '"He did the same to the vet."']]],
+  },
+  rakettivahti: {
+    street: "Ylä-Levin tie",
+    at: [-800.4, -2063.1],
+    yaw: 1.59,
+    hours: [12, 19],
+    days: [12, 27, 12, 31],
+    people: [{ who: "Rocket owner", outfit: "local", cast: "liftMechanic", at: [-0.55, 0.35], looksAt: [-0.55, -2], pose: "onWatch" }],
+    props: "launch",
+    solid: [
+      [0.75, 0.45, 0.5],
+      [-1.35, 0.6, 0.2],
+    ],
+    lines: [
+      [0, '"Allowed from six on the thirty-first. I like to be early."'],
+      [0, '"Best spot on the hill. My father stood here before me."'],
+    ],
+    ask: "Ask about the rocket",
+    answers: [
+      [[0, '"One rocket. Forty euros. It has to count."']],
+      [[0, '"The angle is from last year. Last year it went into a sauna."']],
+      [[0, '"The coffee ran out on the twenty-eighth. I do not leave the bottle."']],
+    ],
+  },
+  pullokori: {
+    street: "Sointutie",
+    at: [-870.7, -2460.4],
+    yaw: -0.02,
+    hours: [11, 19],
+    days: [12, 27, 12, 31],
+    people: [{ who: "Host", outfit: "street", cast: "tiredParent", at: [-0.62, 0.6], looksAt: [2, 0.6], pose: "leaning" }],
+    props: "kicksled",
+    solid: [[0.3, 0.6, 0.5]],
+    lines: [
+      [0, '"Twenty-four bottles. Twenty are lemonade. Nobody will ask about the lemonade."'],
+      [0, '"The shop is downhill. Home is not."'],
+      [0, '"There is an accordion that way. I am going this way."'],
+    ],
+    ask: "Offer to push",
+    answers: [
+      [[0, '"No. If you push, I owe you a bottle."']],
+      [[0, '"Last year I carried it. Last year I had a back."']],
+      [[0, '"Twelve guests said yes. Nine said they bring nothing."']],
+    ],
+  },
+  tahtisade: {
+    street: "Valaistu kuntorata",
+    at: [-1532.1, -1546.8],
+    yaw: -2.55,
+    hours: [15, 20],
+    days: [12, 27, 1, 6],
+    people: [
+      { who: "Grandma", outfit: "local", cast: "pensioner", at: [0, 0.9], looksAt: [0, -2], pose: "minding", held: "packet" },
+      { who: "Kid", outfit: "kid", at: [-1.2, -0.1], looksAt: [-0.8, -3], pose: "sparkling", held: "sparkler" },
+      { who: "Little brother", outfit: "kid", scale: 0.52, at: [1.15, 0.15], looksAt: [0.6, -3], pose: "sparkling", held: "sparkler" },
+    ],
+    lines: [
+      [1, '"I am writing my name. It is a long name."'],
+      [0, '"One packet each, I said. They found where I keep the second."'],
+      [2, '"Look. A circle. It stays if you blink."'],
+    ],
+    ask: "Read the name in the air",
+    answers: [
+      [
+        [1, '"No. That was an A."'],
+        [2, '"It was a house."'],
+      ],
+      [[0, '"Forty seconds a stick. It is the quietest they are all year."']],
+      [[2, '"Now I write yours. Stand still."']],
+    ],
+  },
+  lakaisija: {
+    street: "Konttisentie",
+    at: [-2150.6, -1621.5],
+    yaw: 0.11,
+    hours: [9, 16],
+    days: [1, 1, 1, 6],
+    people: [{ who: "Sweeper", outfit: "local", cast: "pensioner", jacket: "#5b6f3a", at: [-0.3, 0.5], looksAt: [-0.3, -2], pose: "sweeping", held: "broom" }],
+    props: "spent",
+    solid: [
+      [1.45, 0.75, 0.32],
+      [-1.6, 0.9, 0.22],
+    ],
+    lines: [
+      [0, '"Nobody lives at this end. Everybody shoots from it."'],
+      [0, '"Forty rockets went up. I have swept up fifty-two sticks."'],
+    ],
+    ask: "Pick up a stick",
+    answers: [
+      [[0, '"That one is from last year. It was under the snow, waiting."']],
+      [[0, '"The bang is theirs. The stick is the village\'s."']],
+      [[0, '"Keep it. Everybody else left theirs."']],
+    ],
   },
 } as const satisfies Record<string, Scene>;
 

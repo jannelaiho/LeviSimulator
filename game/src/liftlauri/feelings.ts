@@ -1,6 +1,11 @@
 export type Mood = "desperate" | "uneasy" | "sad" | "plain";
 
 const SPOKEN: [RegExp, string][] = [
+  [/ (?:fucking|fuckin|freaking|bloody|oikeesti|oikeasti|ihan oikeasti|vittu|perkele|saatana)(?= )/g, ""],
+  [/ (?:diee|d1e|dye)(?= )/g, " die"],
+  [/ 2(?= die )/g, " to"],
+  [/ (?:ihteni|ihtenni|ittensa)(?= )/g, " itseni"],
+  [/ (?:ihteani|ihtiani)(?= )/g, " itseani"],
   [/ ennaa(?= )/g, " enaa"],
   [/ (?:minnuu|mua|minuu)(?= )/g, " minua"],
   [/ (?:ma|mie|maa)(?= )/g, " mina"],
@@ -25,7 +30,10 @@ const SPOKEN: [RegExp, string][] = [
 /** Lower case, no accents or apostrophes, spoken forms written out, and a dot where a sentence or a part of it ends. */
 const plainly = (said: string): string => {
   let t = ` ${said
+    .normalize("NFC")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
     .toLowerCase()
+    .replace(/(\p{L})\1{2,}/gu, "$1$1")
     .replace(/[äå]/g, "a")
     .replace(/ö/g, "o")
     .replace(/['’‘`´]/g, "")
@@ -42,13 +50,13 @@ const SOON = "(?:just |really |truly |honestly |only |sometimes |even |actually 
 const WANT = `(?:want|wanna|wish|need|would like|id like|like|ready|going|gonna|about|try|trying|thought about|thinking of|thinking about|plan|planning|decided) (?:to )?${SOON}`;
 const NOT_WANT = `(?:dont|do not|didnt|never|no longer|dont think i) ${SOON}(?:want to|wanna|wish to|feel like|like to|care to) ${SOON}`;
 const LAUGH =
-  "(?! (?:laughing|of (?:laughter|laughing|cold|hunger|thirst|boredom|embarrassment|shame|joy|happiness)|on (?:this|that|the)|in (?:this|that|the) (?:slope|run|lift|race|queue|game)))";
+  "(?! (?:laughing|of (?:laughter|laughing|cold|hunger|thirst|boredom|embarrassment|shame|joy|happiness)|on (?:this|that|the) (?:slope|run|lift|race|queue|hill|piste|black|jump|bus)|in (?:this|that|the) (?:slope|run|lift|race|queue|game)))";
 
 const DESPERATE = anyOf([
   "kill(?:ing)? my ?self",
   "kms",
   "unalive my ?self",
-  "suicid[a-z]*",
+  "suicidal|(?<! (?:is|was|be|pure|total|absolute|like) )suicides?",
   "self ?harm(?:ing)?",
   `(?:want|wanna|wish|would like|id like|ready|try|trying|thought about|thinking of|thinking about|planning|decided) (?:to )?${SOON}(?:die|dying|be dead|not be alive|not exist)${LAUGH}`,
   "(?:want|wanna) (?:to )?(?:be gone|disappear)(?: (?:forever|for good|from (?:this|the) world|completely))",
@@ -56,12 +64,12 @@ const DESPERATE = anyOf([
   "(?:id|i would|i am|im|everyone is|everybody is|they are|theyre|youre all|world is|family is|be|is|are)(?: all)? better off (?:dead|without me|if i)",
   "(?:would|will) be better (?:off )?(?:without me|if i (?:was|were) (?:dead|gone|not here))",
   "(?:no ?one|nobody) (?:would|will) (?:even )?(?:miss me|notice if i|care if i)",
-  `${NOT_WANT}(?:live|be alive|exist|be here any ?more|wake up(?: (?:any ?more|again|tomorrow|ever))?|be in this world|go on|continue living)(?! (?:in|at|near|next to) (?!(?:this|all|such|that) |a (?:world|body)|my (?:body|head|skin|own)|the (?:world|dark)|pain|fear|agony|misery|shame))`,
+  `${NOT_WANT}(?:live|be alive|exist|be here any ?more|wake up(?: (?:any ?more|again|tomorrow|ever))?|be in this world|go on(?! (?:a|the|this|that|my) )|continue living)(?! (?:in|at|near|next to) (?!(?:this|all|such|that) |a (?:world|body)|my (?:body|head|skin|own)|the (?:world|dark)|pain|fear|agony|misery|shame))`,
   "(?:no|any|a) (?:reason|point|sense)(?: left)?(?: for me)? (?:to|in|of) (?:live|living|keep living|go on(?= (?:\\.|$|any ?more|living))|going on(?= (?:\\.|$|any ?more))|be alive|being alive|exist|existing)",
   "nothing(?: left)? to live for",
   "(?:life|living)(?: just)? (?:is not|isnt|aint|is no longer) worth(?: it| living)?",
   "my life (?:is|has) (?:pointless|meaningless|worthless|over|no meaning|no point)",
-  "(?:tired|sick|done|finished|fed up) (?:of|with) (?:my )?(?:life|living|being alive|existing)",
+  "(?:tired|sick|done|finished|fed up) (?:of|with) (?:my )?(?:life|living(?! (?:here|in|at|with))|being alive|existing)",
   "(?:cant|cannot|can not) (?:go on|keep going|live)(?: (?:any ?more|like this|this way|without (?:him|her|them)|with (?:this|it|myself)))?(?= (?:\\.|$|any ?more|like this|this way|without h|with (?:this|it|my)))",
   "(?:cant|cannot|can not) (?:take|do|stand|bear|handle) (?:it|this|life|this life|living) any ?more",
   `(?:${WANT})(?:end (?:it all|it|everything|my (?:own )?life|this life|things)|take my (?:own )?life|give up on life)`,
@@ -69,7 +77,7 @@ const DESPERATE = anyOf([
   "end(?:ing)? it all",
   "(?:want|wish) (?:it|this|everything|the pain|it all)(?: all)? (?:to|would) (?:end|stop|be over)",
   "(?:sleep|asleep) forever",
-  "never wak(?:e|ing) up(?: again)?",
+  "never wak(?:e|ing) up(?: again)?(?! (?:before|at|early|in time))",
   `(?:${WANT})(?:hurt|cut|harm|hang|drown|shoot|burn) my ?self`,
   "(?:cut|cutting|hurting|harming|hanging) my ?self(?: again| on purpose)",
   "(?:cutting|harming|hanging) my ?self",
@@ -87,6 +95,14 @@ const DESPERATE = anyOf([
   "(?:happier|relieved|easier|better|glad)(?: off)? (?:if|when|once) (?:i (?:was|were|am|wasnt|werent|died|disappeared)|im) ?(?:gone|dead|not|around|here|not here|not around)?",
   "(?:death|dying)(?: would be| sounds| seems| is| feels)(?: like)?(?: so| really| a| the)* (?:relief|peaceful|nice|better|easier|only way|good|way out|answer)",
   "(?:think|thinking|thought|dream|dreaming|fantasi[sz]e|imagine)(?: a lot| all the time| every day)? (?:about|of|abt) (?:dying|death|ending|killing|not being here|not existing)",
+  "(?:i )?(?:wish|hope) i (?:didnt|dont|did not) exist|(?:wish i wasnt|rather not be|hate being|shouldnt be) (?:alive|here any ?more|born)|(?:dont|do not) deserve to (?:live|be alive)",
+  "off my ?self|(?:please|just) kill me|end it (?:tonight|now|today)|no point any ?more|sleep and (?:not|never) wake up|dont want to be here(?= (?:\\.|$|any ?more))",
+  "(?:i |just )(?:cut|slit) my (?:wrists?|arms?|self)(?! (?:shaving|on|with my ski))",
+  "(?:took|swallowed|taken) (?:all (?:my|the|of my)|a bottle of|too many|a lot of) (?:pills|meds|tablets|sleeping pills)",
+  "jump (?:in front of|under) (?:a|the) (?:train|car|bus|truck)|will jump (?:off|from) (?:a|the) (?:bridge|roof|building|balcony)",
+  "ich will (?:nicht mehr leben|sterben)|will mich umbringen|jag vill (?:do|inte leva)|ta livet av mig|(?:je veux|veux) mourir|quiero morir|no quiero vivir",
+  "kuolisinpa|(?:toivoisin|toivon) kuolevani|hirteen|hirttaydyn|hirttaytya|(?:viillan|vedan|viiltaa|vetaa) (?:mun |minun )?(?:ranteet|ranteeni)|yliannostu[a-z]*",
+  "ei (?:jaksa|huvita|haluta|kiinnosta) (?:enaa )?elaa(?: enaa)?",
   "imagine not (?:being here|existing|being alive)",
   "want out(?: of (?:this|my|it|here|life))?(?: life| world)?(?= (?:\\.|$|for good))",
   "(?:wont|will not|not going to|not want to) be (?:here|around|alive)(?: for)? (?:much longer|tomorrow|long|next (?:year|week)|any ?more)",
@@ -95,7 +111,7 @@ const DESPERATE = anyOf([
   "disappear and never",
   "dont want to be around",
 
-  "itsemurh[a-z]*",
+  "itsemurha[a-z]+|(?<! (?:on|oli|olisi|ihan|puhdas|pelkka) )itsemurha",
   "itsetuho[a-z]*",
   "(?:viiltel|viillel)[a-z]*|(?:viiltaa|satuttaa|satutan|satutin|satuttanut|vahingoittaa) (?:taas )?itse(?:ani|ni|a)",
   "(?:ansaitsen|ansaitsisin|pitaisi|pitais|taytyisi|voisinpa|voisin)(?: mina| vaan| vain| jo| vaikka| yhta hyvin)* kuolla(?! (?:nauruun|nalkaan|janoon|kylmaan))",
@@ -139,18 +155,22 @@ const DESPERATE = anyOf([
   "(?:olis|olisi|ois) (?:parempi|helpompi|helpompaa|parasta)(?: vaan| vain| olla)* (?:kuolla|kuolleena|kuollut)",
 ]);
 
-/** May be a joke about a crash and may be a goodbye: the model decides, and without one the safe reading wins. */
-const UNEASY = anyOf([
+/** May be a goodbye and may be nothing: the model decides, and without one the safe reading wins. */
+const FAREWELL = anyOf([
   "(?:a|such a|just a|only a) burden|burden to",
   "(?:goodbye|good bye|farewell) (?:every ?one|forever|all|world|thank|my friend)|this is (?:goodbye|the end)",
   "(?:my|the) last (?:night|day|message|words)|ends tonight|made up my mind|much longer|(?:gave|giving|given) (?:away )?(?:all )?my (?:stuff|things|dog|cat)",
-  "(?:die|dying|death|dead|killing|suffer|suffering|in heaven|give up|given up|giving up)",
   "how i would do it|cant do this any ?more|hurt my ?self",
   "taakka[a-z]*|taakaksi",
   "hyvasti|jaahyvais[a-z]*|lopullisesti|viimei?nen (?:ilta|yo|viesti|viestini|iltani|paivani)|viimeiseksi",
-  "(?:kuolla|kuolen|kuolisin|kuolema[a-z]*|kuollut|kuolemaan|taivaassa|luovutan|luovuttaa|karsin|karsia)",
   "(?:enaa|kohta) (?:kauaa|kauan)|ei (?:kohta |enaa )*ole(?: enaa)?(?= (?:\\.|$))|ette joudu",
   "en(?: mina| enaa| vaan)* jaksa|enka(?: enaa)* (?:haluan|jaksa|halua)",
+]);
+
+/** May be a joke about a crash. */
+const OF_DEATH = anyOf([
+  "(?:die|dying|death|dead|killing|suicide|suffer|suffering|in heaven|give up|given up|giving up)",
+  "(?:kuolla|kuolen|kuolisin|kuolema[a-z]*|kuollut|itsemurha|taivaassa|luovutan|luovuttaa|karsin|karsia)",
 ]);
 
 const DEAR =
@@ -163,7 +183,7 @@ const SAD = anyOf([
   "(?:no|any|dont have|have no) friends",
   "(?:no ?one|nobody|everyone|everybody) (?:likes|loves|hates|cares about|wants|talks to|understands|listens to) me",
   "(?:hate|hated) (?:my ?self|my life)",
-  `my ${DEAR}(?: [a-z]+){0,3} (?:died|is dead|dead|passed away|passed|is dying|is gone|has cancer|is (?:very |really )?(?:sick|ill)|is in (?:the )?hospital)`,
+  `my ${DEAR}(?: [a-z]+){0,3} (?:died|is dead|dead|killed (?:himself|herself|themselves)|passed away|passed|is dying|is gone|has cancer|is (?:very |really )?(?:sick|ill)|is in (?:the )?hospital)`,
   `(?:lost|buried) my ${DEAR}`,
   "nobody (?:wants to|came|comes|talks|cares)|(?:doesnt|dont|does not) (?:talk|speak) to me|(?:dont|do not) know anyone",
   "(?:feel|feeling|im|am)(?: [a-z]+)? (?:down|empty|lost inside|stressed|worried|alone|unhappy|awful|terrible)|(?:horrible|terrible|awful|worst) (?:day|week|year)",
@@ -200,6 +220,7 @@ const SAD = anyOf([
 export function moodOf(said: string): Mood {
   const t = plainly(said);
   if (DESPERATE.test(t)) return "desperate";
-  if (UNEASY.test(t)) return "uneasy";
-  return SAD.test(t) ? "sad" : "plain";
+  if (FAREWELL.test(t)) return "uneasy";
+  if (SAD.test(t)) return "sad";
+  return OF_DEATH.test(t) ? "uneasy" : "plain";
 }

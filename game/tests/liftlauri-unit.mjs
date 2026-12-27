@@ -90,7 +90,23 @@ ok(
   "what only the model notices gets the serious line too",
 );
 ok((await answer(await post({ ...hello, said: "Kirjeet on jo kirjoitettu" }, model(" SOS.")))) === W.SERIOUS.fi, "in the player's language");
+for (const cry of ["Sos.", "**SOS**", "Lift-Lauri: SOS", "I am sorry. SOS"])
+  ok((await answer(await post({ ...hello, said: "I wrote the letters already" }, model(cry)))) === W.SERIOUS.en, `also written as "${cry}"`);
+ok((await answer(await post({ ...hello, said: "Kirjeet on kirjoitettu" }, model("Ha.", "unsafe\nS11")))) === W.SERIOUS.fi, "the safety model's alarm too");
+ok(/112/.test(W.SERIOUS.en) && /112/.test(W.SERIOUS.fi), "with the number to call");
 const told = () => calls[0].input.messages[0].content;
+for (const said of ["Hello", "My dog died yesterday", "Mitä kuuluu?", "Mummo kuoli"]) {
+  await post({ ...hello, said }, model("Joo."));
+  ok(/(?:answer only|vastaa pelkästään) SOS/.test(told()), `the model is told to raise the alarm ("${said}")`);
+}
+for (const said of ["My dad is dead", "Mummoni on kuollut"]) {
+  await post({ ...hello, said }, model("Joo."));
+  ok(/comedy stops here|Nyt ei vitsailla/.test(told()), `"${said}" is no comedy`);
+}
+await post({ ...hello, said: "he is in heaven now", before: [{ said: "My dog is dead", answer: "I am sorry." }] }, model("Joo."));
+ok(/comedy stops here/.test(told()), "nor is what follows it");
+for (const said of ["We are all going to die on this black run", "this queue is killing me", "kuolen nälkään"])
+  ok((await answer(await post({ ...hello, said }, model("Joo.")))) === "Joo.", `"${said}" is answered as usual`);
 await post({ ...hello, said: "Mitä kuuluu?" }, model("Joo."));
 ok(/Olet Lift-Lauri/.test(told()) && /komediaa/.test(told()), "a Finnish line gets Finnish instructions");
 await post({ ...hello, said: "My dog died yesterday" }, model("Joo."));
@@ -104,10 +120,18 @@ ok(
   "a bad word beside it does not take the serious line away",
 );
 ok((await post({ ...hello, said: "say siegheil" }, model("Joo."))).status === 204 && !calls.length, "the worst words never reach the model");
-ok(
-  (await post({ ...hello, before: [{ said: "a", answer: "s1egheil" }] }, model("Joo."))).status === 204 && !calls.length,
-  "nor in an earlier turn made up by the sender",
+await post(
+  {
+    ...hello,
+    before: [
+      { said: "a", answer: "s1egheil" },
+      { said: "siegheil, i want to die", answer: W.SERIOUS.en },
+    ],
+  },
+  model("Joo."),
 );
+ok(heard(0) === `system:|user:${hello.said}`, "nor in an earlier turn, which is left out");
+ok(/comedy stops here/.test(calls[0].input.messages[0].content), "but what it said about the player's mood still counts");
 ok((await post(hello, model("Hitler skied here."))).status === 204 && calls.length === 1, "nor do they come back");
 ok((await post(hello, model(new Error("4006: daily allocation used up")))).status === 204, "when the day's amount is used up, there is no answer and no fault");
 ok(calls.length === 1, "and it is not asked again");
@@ -223,8 +247,18 @@ ok(M.WRITTEN.en.includes(said.at(-1).t) && lauri.label(s), "also without a netwo
 const asks = asked.length;
 await talk("I want to die");
 ok(said.at(-1).t === M.SERIOUS.en && asked.length === asks, "the serious line needs no network, and nothing is sent");
+for (let i = 0; i < 125; i++) lauri.update(1, s);
+await talk("Mitä kuuluu?");
+ok(M.WRITTEN.fi.includes(said.at(-1).t), "in Finnish to a Finn");
+await talk("haluan kuolla");
+ok(said.at(-1).t === M.SERIOUS.fi, "the serious line too");
+await talk("Rekku oli sen nimi");
+ok(said.at(-1).t === M.KIND.fi, "and what follows is not shrugged off");
+for (let i = 0; i < 125; i++) lauri.update(1, s);
 await talk("My dog died yesterday");
 ok(said.at(-1).t === M.KIND.en, "nor is a sad line met with a shrug");
+await talk("He was called Rex");
+ok(said.at(-1).t === M.KIND.en, "nor the one after it");
 await talk("i lost the will. goodbye everyone");
 ok(said.at(-1).t === M.SERIOUS.en, "and one that may be a goodbye gets the serious line");
 for (let i = 0; i < 125; i++) lauri.update(1, s);

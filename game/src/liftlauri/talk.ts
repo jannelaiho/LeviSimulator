@@ -55,12 +55,17 @@ const OTHER = /(?<!\p{L})(?:the|is|you|i|what|and|to|a|my|der|die|das|ich|är|ja
 
 export const tongueOf = (said: string): Tongue => (FINNISH.test(said) && !OTHER.test(said) ? "fi" : "en");
 
+const isSerious = (answer: string): boolean => answer === SERIOUS.en || answer === SERIOUS.fi;
+
+const wasSad = (before: readonly Turn[]): boolean => before.some((t) => ["desperate", "sad"].includes(moodOf(t.said)) || isSerious(t.answer));
+
 /** After a sad line, the next ones are not joked about either. */
 export function moodOfTalk(said: string, before: readonly Turn[]): Mood {
   const now = moodOf(said);
-  const wasSad = before.some((t) => ["desperate", "sad"].includes(moodOf(t.said)) || t.answer === SERIOUS.en || t.answer === SERIOUS.fi);
-  return now === "plain" && wasSad ? "sad" : now;
+  return now === "plain" && wasSad(before) ? "sad" : now;
 }
+
+export const needsGentle = (said: string, before: readonly Turn[]): boolean => moodOf(said) === "sad" || wasSad(before);
 
 export function unanswered(said: string, before: readonly Turn[]): string {
   const tongue = tongueOf(said);

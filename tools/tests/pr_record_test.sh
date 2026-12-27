@@ -104,7 +104,7 @@ WEIGHT_RC=1 run 1 'test:pr: weight of the game FAILED'
 unposted
 no_browser_tests
 grep -Fxq 'weight --since origin/main' "$tmp/out"
-over='OVER A WEIGHT LIMIT (not held against this change; see docs/agent-testing.md): '
+over='OVER A WEIGHT LIMIT (not failed; see docs/agent-testing.md): '
 ! grep -Fq "$over" "$tmp/out" || { echo 'FAIL a run within the limits says OVER A WEIGHT LIMIT' >&2; exit 1; }
 NOT_MINE=$'phone: 208 MB\nbar: 30 draws\n' run 0 "${over}phone: 208 MB | bar: 30 draws" --no-record --log "$tmp/full.log"
 NOT_MINE=$'phone: 208 MB\n' WEIGHT_RC=1 run 1 "${over}phone: 208 MB"

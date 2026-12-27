@@ -83,7 +83,7 @@ in at that place, so on equal terms nothing changes when a file is renamed to `.
 
 - frame and step hooks, prompt notes, prompt overrides and piste names (`host.ts`);
 - E / Q / C actions of equal priority (`registerAction`);
-- the wheels' `emoteExtras` and `equipExtras`, and the quest panel's `sections` (`placedList`);
+- the wheels' `emoteExtras` and `equipExtras`, the quest panel's `sections`, the records app's `extras` and the counters' rows (`placedList`);
 - the functions that features wrap: `avatar.emote`, `avatar.toss`, `net.emoteBits`, `net.mountBits`, `net.onWelcome` and
   `net.onRename` (`Layered`). A wrapper's saved previous value reaches a feature that arrives later under it.
 

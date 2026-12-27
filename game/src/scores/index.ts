@@ -1,3 +1,4 @@
+import { placedList } from "../features/place";
 import { apiAddress } from "../net/serverAddress";
 import { notify } from "../ui/notif";
 import type { SimState } from "../sim";
@@ -50,7 +51,7 @@ export class Scores {
   private noteT = 0;
   private sum: { t: number; char: string; data: SummaryReply } | null = null;
   private app: ScoresApp;
-  readonly extras: PhoneExtra[] = [];
+  readonly extras = placedList<PhoneExtra>();
   readonly link = {
     call: <T>(method: string, path: string, body?: unknown, q: Record<string, string> = {}) => this.api<T>(method, path, body, q),
     online: () => this.o.net.client.isOnline,

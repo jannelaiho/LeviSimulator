@@ -1,5 +1,5 @@
 // Plays a file of recorded sound calls (lib.saveSounds) through the game's own sound code in an offline scene and prints how loud it is.
-// sh tests/e2e/gate.sh node tests/e2e/sound-replay.mjs FILE [--scene recorded|square|quiet|bar|club|cafe|hotel|restaurant] [--hour H] [--only all,sfx,ambience,music] [--window S] [--events-only] [--wav FILE]
+// sh tests/e2e/gate.sh node tests/e2e/sound-replay.mjs FILE [--scene recorded|square|quiet|bar|club|cafe|hotel|restaurant] [--hour H] [--only all,sfx,ambience,music] [--window S] [--events-only] [--room-music G] [--wav FILE]
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -10,7 +10,7 @@ import { against, header, report, sceneOf } from "./helpers/soundLog.mjs";
 const GAME = fileURLToPath(new URL("../..", import.meta.url));
 const SETTLE_S = 4;
 const USAGE =
-  "sh tests/e2e/gate.sh node tests/e2e/sound-replay.mjs FILE [--scene NAME] [--hour H] [--only all,sfx,ambience,music] [--window S] [--events-only] [--wav FILE]";
+  "sh tests/e2e/gate.sh node tests/e2e/sound-replay.mjs FILE [--scene NAME] [--hour H] [--only all,sfx,ambience,music] [--window S] [--events-only] [--room-music G] [--wav FILE]";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -20,6 +20,7 @@ const { values, positionals } = parseArgs({
     only: { type: "string", default: "all" },
     window: { type: "string", default: "10" },
     "events-only": { type: "boolean", default: false },
+    "room-music": { type: "string", default: "1" },
     wav: { type: "string" },
   },
 });
@@ -32,6 +33,8 @@ const replay = JSON.parse(readFileSync(positionals[0], "utf8"));
 if (!Array.isArray(replay.events) || !(replay.seconds > 0)) fail(`${positionals[0]} is not a file written by lib.saveSounds`);
 const windowS = Number(values.window);
 if (!(windowS > 0)) fail("--window takes seconds");
+const roomMusic = Number(values["room-music"]);
+if (!(roomMusic >= 0)) fail("--room-music takes a share of the room's own level, such as 0.25");
 const mixes = values.only.split(",");
 const badMix = mixes.find((m) => !["all", "sfx", "ambience", "music"].includes(m));
 if (badMix) fail(`--only takes all, sfx, ambience or music, not "${badMix}"`);
@@ -90,7 +93,7 @@ const LOUDEST_S = 0.4;
 /** `part` is what sounds: `all`, the recorded `sounds` in the scene with its loops and music silent, or the `room` without the recorded sounds. */
 const render = (only, part, wantWav) =>
   page.evaluate(
-    async ({ features, replay, scene, only, part, windowS, settleS, loudestS, wantWav }) => {
+    async ({ features, replay, scene, only, part, windowS, settleS, loudestS, roomMusic, wantWav }) => {
       const S = window.S;
       const RATE = 24000;
       const FPS = 30;
@@ -140,6 +143,7 @@ const render = (only, part, wantWav) =>
       const ctx = new OfflineAudioContext(2, RATE * replay.seconds, RATE);
       const audio = new S.GameAudio();
       audio.setSettings(only === "all" ? S.DEFAULT_SETTINGS : { music: 0, sfx: 0, ambience: 0, [only]: S.DEFAULT_SETTINGS[only] });
+      audio.roomMusicDown = roomMusic;
       await audio.attach(ctx);
       audio.e.setDuck(1, 0.01);
       audio.setScenarioTimers({ wallBase: 1764600000, loylyT: NEVER, forestT: NEVER, dogT: NEVER });
@@ -209,7 +213,7 @@ const render = (only, part, wantWav) =>
         wav: wantWav ? S.wavBase64(rendered) : null,
       };
     },
-    { features, replay, scene, only, part, windowS, settleS: SETTLE_S, loudestS: LOUDEST_S, wantWav },
+    { features, replay, scene, only, part, windowS, settleS: SETTLE_S, loudestS: LOUDEST_S, roomMusic, wantWav },
   );
 
 console.log(header(values.scene, scene, replay));

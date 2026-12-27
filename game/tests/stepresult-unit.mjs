@@ -282,7 +282,22 @@ const slowReload = await jump(3 * 86_400, { reloadMs: 200_000 });
 assert.ok(slowReload.late > 79 && slowReload.late < 82, `a reload that takes too long says how late it is: ${slowReload.late}`);
 
 await assert.rejects(dateTogether([{ evaluate: async () => false }], "2026-12-31T23:59:00"), /cannot read/);
-await dateTogether([{ evaluate: async () => true }], "2026-12-31T23:59");
+const seasonPage = (follows) => {
+  const waits = [];
+  return {
+    waits,
+    evaluate: async () => true,
+    waitForFunction: async (fn) => {
+      waits.push(String(fn));
+      if (!follows) throw new Error("Timeout 5000ms exceeded");
+      return { jsonValue: async () => true };
+    },
+  };
+};
+const followed = seasonPage(true);
+await dateTogether([followed], "2026-12-31T23:59");
+assert.ok(followed.waits.length === 1 && /__leviSeason\.season !==/.test(followed.waits[0]), "a new date is waited for until the page's season has followed");
+await assert.rejects(dateTogether([seasonPage(true), seasonPage(false)], "2026-12-31"), /did not follow/, "a page whose season stays says so");
 
 process.exitCode = 0;
 console.log("step result unit: ALL OK");

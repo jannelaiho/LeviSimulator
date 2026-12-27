@@ -212,8 +212,8 @@ const made = m.wallInto({
   filter: (type, hz, _q, out) => (built.push([type, hz, out]), "filter"),
 });
 const [[, wallGain, wallOut], [wallType, wallHz, filterOut]] = built;
-check(made === "filter" && wallType === "lowpass" && wallHz >= 600 && wallHz <= 1500 && filterOut === "gain", `the wall is a low-pass at ${wallHz} Hz`);
-check(wallGain >= 0.2 && wallGain <= 0.5 && wallOut === "amb", `the wall lets ${wallGain} of the sound into the ambience bus`);
+check(made === "filter" && wallType === "lowpass" && wallHz >= 1500 && wallHz <= 2500 && filterOut === "gain", `the wall is a low-pass at ${wallHz} Hz`);
+check(wallGain >= 0.35 && wallGain <= 0.6 && wallOut === "amb", `the wall lets ${wallGain} of the sound into the ambience bus`);
 
 {
   const names = [];

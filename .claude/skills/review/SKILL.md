@@ -40,6 +40,11 @@ whole report to this file before you reply, also when you found nothing." Put th
 reviewer's brief, and have it read both files in full. The thread never edits or shortens them. If a file is missing or
 empty, put that agent's reply word for word in the brief instead.
 
+The author may fix what the two reports found before the code reviewer runs, in one commit: that saves a posted
+"blocking" round. The code reviewer is then launched on the new head, and its brief says that the reports describe the
+earlier head and names that SHA, so it checks each finding against the code as it is now, and on every other path that
+could have the same fault. The reports stay as they were written.
+
 The code reviewer checks each finding against the diff, dedupes, drops anything that is style or unverifiable, adds its
 own, and posts the single review described under "The verdict", naming the agents used. The thread does not choose
 which findings stand or write the `Verdict:` line. The gate reads only that posted review.

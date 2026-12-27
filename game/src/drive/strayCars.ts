@@ -58,14 +58,11 @@ export interface StrayEyes {
   restsAway(propId: number, x: number, z: number, m: number): boolean;
 }
 
+/** `putUp`: the car whose place a stray car is to get stands elsewhere and is still drawn at home, so my game puts it up first. */
+export type StrayStep = Extract<DriveCommand, { a: "clearStray" }> | { a: "putUp"; propId: number };
+
 /** The next car to clear away, when nobody can see it go or come back to its own place, or to the nearest one left free by a car that stands elsewhere. */
-export function strayToClear(
-  d: DriveState,
-  me: Spot,
-  homes: readonly Home[],
-  place: StrayPlace,
-  eyes: StrayEyes,
-): Extract<DriveCommand, { a: "clearStray" }> | null {
+export function strayToClear(d: DriveState, me: Spot, homes: readonly Home[], place: StrayPlace, eyes: StrayEyes): StrayStep | null {
   const unseen = (o: Spot, shared: boolean): boolean => apart(o, me) > NEAR_M && eyes.hidden(o.x, o.z) && !eyes.friendMaySee(o.x, o.z, shared);
   for (const v of d.vehicles) {
     const shared = v.propId >= 0;
@@ -88,18 +85,21 @@ export function strayToClear(
       if (!outOfPlace(v, homes, place)) continue;
       to = null;
       let near = Infinity;
+      let unbuilt = -1;
       for (let id = 0; id < homes.length; id++) {
         const bay = homes[id];
         const dist = apart(bay, home);
         if (id === v.propId || bay.kind !== home.kind || dist >= near) continue;
         const own = d.vehicles.find((o) => o.propId === id);
         const away = own
-          ? own.id !== d.current && !own.impounded && !isMoving(own) && apart(own, bay) > BAY_FREE_M
+          ? own.id !== d.current && !own.impounded && !isMoving(own) && apart(own, bay) > BAY_FREE_M && !eyes.unreported(id)
           : eyes.restsAway(id, bay.x, bay.z, BAY_FREE_M);
         if (!away || !unseen(bay, true) || !told(bay) || !empty(bay)) continue;
         to = bay;
         near = dist;
+        unbuilt = own ? -1 : id;
       }
+      if (unbuilt >= 0) return { a: "putUp", propId: unbuilt };
     }
     if (to && told(to) && outOfPlace(v, homes, place)) return { a: "clearStray", id: v.id, home: { x: to.x, z: to.z, yaw: to.yaw + Math.PI } };
   }

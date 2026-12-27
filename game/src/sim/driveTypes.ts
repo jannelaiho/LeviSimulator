@@ -197,7 +197,7 @@ export type DriveCommand =
   | { a: "hopIn"; driver: number; nick: string; kind: VehicleKind; seat: number; x: number; y: number; z: number; yaw: number }
   | { a: "hopOut"; why?: string }
   | { a: "stealSkis"; itemId: number; board: boolean; x: number; z: number }
-  | { a: "wakeProp"; propId: number; kind: VehicleKind; x: number; z: number; yaw: number; color: string }
+  | { a: "wakeProp"; propId: number; kind: VehicleKind; x: number; z: number; yaw: number; color: string; far?: boolean }
   | { a: "tow" }
   | { a: "returnSkis"; x: number; z: number }
   | { a: "policeGone" }

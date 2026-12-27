@@ -114,7 +114,17 @@ const next = (g, me, { friends = [], hidden = () => true, heardAt = () => false,
   const stands = M.makeVehicle(g.s, "car", home.x, home.z, 0, "#ffffff", flat, farBay.id);
   g.d.vehicles.splice(g.d.vehicles.indexOf(other), 1);
   ok(next(g, nearHome)?.home.x === farBay.x, "a car whose place is taken by another village car gets the place that one left free");
-  ok(next(g, nearHome, { restsAway: (id) => id === nearBay.id })?.home.x === nearBay.x, "or a nearer one whose car the room says stands elsewhere");
+  const heard = next(g, nearHome, { restsAway: (id) => id === nearBay.id });
+  ok(
+    heard?.a === "putUp" && heard.propId === nearBay.id,
+    "a nearer place whose car my game still draws at home has its car put up first, where the room says it stands",
+  );
+  M.applyDriveCommand(g.s, { a: "wakeProp", propId: nearBay.id, kind: "car", x: 900, z: 900, yaw: 0, color: "#ffffff", far: true }, flat);
+  const builtNow = g.d.vehicles.find((o) => o.propId === nearBay.id);
+  ok(builtNow && next(g, nearHome)?.home?.x === nearBay.x, "and is given to the stray car after that");
+  ok(next(g, nearHome, { unreported: (id) => id === nearBay.id })?.home?.x === farBay.x, "a place whose car the room has not heard of from me is left alone");
+  g.d.vehicles.splice(g.d.vehicles.indexOf(builtNow), 1);
+  g.d.taken.splice(g.d.taken.indexOf(nearBay.id), 1);
   ok(!next(g, nearHome, { friends: [player(farBay.x + 380, farBay.z)] }), "but not in the sight of a friend");
   ok(!next(g, nearHome, { hidden: (x) => x !== farBay.x }), "nor in mine");
   const inSpare = M.makeVehicle(g.s, "car", farBay.x, farBay.z, 0, "#ffffff", flat);

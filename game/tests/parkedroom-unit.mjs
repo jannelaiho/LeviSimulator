@@ -724,8 +724,21 @@ for (const [moved, told] of [
 
 {
   const net = { remotes: { map: new Map() }, client: { isOnline: true } };
-  const sync = new g.ParkedSync(net, flat, { netTaken: new Set() });
+  const queued = [];
+  const sync = new g.ParkedSync(net, flat, { netTaken: new Set(), queueDrive: (cmd) => queued.push(cmd) });
+  ok(!sync.restsAway(CAR, 0, 0, 5), "a car that nobody has told of does not stand away from its place");
+  sync.putUp(CAR);
+  net.onParked(0, [CAR, 5000, -3000, 0, 0, 0, 0, 0, g.PK.moving]);
+  ok(!sync.restsAway(CAR, 0, 0, 5), "nor does one heard to be moving");
+  net.onParked(3, [CAR, 5000, -3000, 0, 0, 0, 0, 0, g.PK.taken]);
+  ok(!sync.restsAway(CAR, 0, 0, 5) && !queued.length, "nor one that somebody drives, and neither is put up");
   net.onParked(0, [CAR, 5000, -3000, 0, 0, 0, 0, 0, 0]);
+  ok(sync.restsAway(CAR, 0, 0, 5) && !sync.restsAway(CAR, 48, -30, 5), "one that came to rest 58 m from there does, but not as seen from 2 m off");
+  sync.putUp(CAR);
+  ok(
+    queued.length === 1 && queued[0].a === "wakeProp" && queued[0].far && queued[0].x === 50 && queued[0].z === -30,
+    "and is put up where it stands, however far I am",
+  );
   ok(
     sync.heardAt(50.5, -30, 2, () => false),
     "a car that others moved is known to stand there before my game puts it up",

@@ -38,6 +38,7 @@ export default defineFeature("straycars", {
       const cmd = strayToClear(d, f.state.player, homes, place, eyes);
       if (!cmd) return;
       const parked = ctx.get("impacts").crash.parked;
+      if (cmd.a === "putUp") return parked?.putUp(cmd.propId);
       const v = cmd.home && d.vehicles.find((o) => o.id === cmd.id);
       if (!v || !parked || parked.restate(v)) ctx.drive.queueDrive(cmd);
     });

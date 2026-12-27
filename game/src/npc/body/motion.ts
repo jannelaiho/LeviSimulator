@@ -231,7 +231,7 @@ function walk(s: State, p: Pose, k: number, free: number): void {
 }
 
 /** How far the collarbone lifts for an arm: none up to shoulder height, all the way well before the arm is upright. */
-const raised = (shoulder: number): number => smooth01((shoulder - 1.3) / 0.9);
+export const raised = (shoulder: number): number => smooth01((shoulder - 1.3) / 0.9);
 
 /** How free the arms are: not at all once something is held or a pose has moved them on purpose. */
 function resting(p: RestPose & HandPose & SmokePose): number {

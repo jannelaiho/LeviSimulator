@@ -133,7 +133,7 @@ export default defineFeature("recap", {
       }
       const due = mark?.due;
       if (!mark || !due || !f.active || popCardOpen() || ctx.ui.overlayOpen() || s.blackout || s.player.mode === "crashed" || newYearShowing()) return;
-      if (racePlateUp() || (again ? !aside.still : aside.fast)) return;
+      if ((again ? !aside.still : aside.fast) || racePlateUp()) return;
       if (!again) aside.another();
       again = false;
       byItself = due;

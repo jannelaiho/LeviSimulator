@@ -88,6 +88,8 @@ check(nextHappening([H("unannounced", 1500, 1600, { announce: 1400 })], now) ===
   check(!lift.fast && lift.still && !lift.gives(), "a chairlift ride is the time to read a card, at any speed");
   ride(25, 3, true);
   check(!lift.gives(), "also when the ride is hurried");
+  ride(0, 0.1, false);
+  check(!lift.gives(), "it stays for a player who stops at the top");
   ride(9, 0.5, false);
   check(lift.gives() && !lift.still, "it goes when the player skis off at the top");
   check(lift.mayReturn() && !lift.mayReturn(), "one card comes back once");

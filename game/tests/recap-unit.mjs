@@ -124,6 +124,11 @@ check(!rows({ ...raced, races: [] }).some((x) => /race/.test(x.label)), "no race
   check(!skier.at.ride(2, 2) && skier.at.ride(2, 0) && open(), "and comes back once, when they stand");
   skier.at.ride(2, 14);
   check(!open() && skier.at.ride(2, 0) && !open(), "the second time it goes for good");
+  skier.state.stats.money -= 10;
+  skier.at(MIDNIGHT + 1440, ORDINARY, 2);
+  check(open() && kept().day === 5, "the next day's card opens for one who walks");
+  skier.at.ride(2, 14);
+  check(!open() && skier.at.ride(2, 0) && open(), "and may come back once too");
 
   const rider = spend(ORDINARY);
   rider.state.player.mode = "lift";

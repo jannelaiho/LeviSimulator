@@ -28,6 +28,7 @@ export class StepAside {
   }
 
   moved(x: number, z: number, dt: number, riding = false): void {
+    if (this.riding && !riding) this.speed = 0;
     this.riding = riding;
     if (dt <= 0) return;
     const now = Number.isNaN(this.x) ? 0 : Math.hypot(x - this.x, z - this.z) / dt;

@@ -258,11 +258,13 @@ for (const [k, v] of Object.entries(m.F))
   share.onWire(["L", 6, 0, knows]);
   run(1);
   check(fromLift().size === 16, "and once they have reloaded and say so, all are sent again");
-  players.delete(6);
-  run(1);
   players.set(6, { cur: { x: 30, z: 0, interior: "", mode: "walk" } });
   run(1);
-  check(fromLift().size === 0, "somebody who gets the number of a friend who left is not believed in their place");
+  check(fromLift().size === 0, "somebody who gets the number of a friend who left is not believed in their place, also when I drew nothing in between");
+  players.get(6).cur.x = 600;
+  players.get(6).samples = [{ x: 30, z: 0, interior: "" }];
+  run(1);
+  check(fromLift().size === 0, "nor is an older friend left out who is drawn far off but was last heard near");
   players.delete(6);
   players.set(2, { cur: { x: 30, z: 0, interior: "", mode: "walk" } });
   run(1);
@@ -389,6 +391,7 @@ for (const [k, v] of Object.entries(m.F))
   check(out.some(word), "and after a new connection");
   watcher.x = 60;
   ski.skiers.slice(70, 80).forEach((k, i) => Object.assign(k, { active: true, offLift: true, x: 60 + i, y: 0, z: 30, v: 4, fallT: 0, out: 0, fight: null }));
+  share.onWire(["L", 5, 0]);
   run(1);
   check(!run(2).length, "when nobody is believed from before it");
   share.onWire(["L", 5, 0, knows]);

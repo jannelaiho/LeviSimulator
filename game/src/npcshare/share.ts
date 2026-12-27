@@ -12,6 +12,7 @@ import { sameSeat } from "../npc/riders";
 import { unseen, type Sight } from "../npc/sight";
 import { keepOut, OUT as WALL } from "../npc/walls";
 import type { Net } from "../net";
+import { numbersNear } from "../net/heard";
 import {
   F,
   FX_ANIMALS,
@@ -310,8 +311,8 @@ export class NpcShare {
   /** when each sender last sent a skier: an older client keeps an area but sends none, so it must not be ceded to */
   private skiSenders = new Map<number, number>();
   private animalSenders = new Map<number, number>();
-  /** the players in the room who have said they know lift skiers; one who never does has their own, would show mine beside them and lose those I leave out */
-  private liftKnowers = new Set<number>();
+  /** the players in the room who have said they know lift skiers, each as the room has them now, since a number is given out again; one who never does has their own, would show mine beside them and lose those I leave out */
+  private liftKnowers = new Map<number, object>();
   private liftStranger = false;
   private knowT = 0;
   /** the room drops what I say before it has my position or knows that I am outdoors again, so the first one after such a moment is said twice */
@@ -445,9 +446,9 @@ export class NpcShare {
     const now = performance.now();
     const me = this.d.getState().player;
     const all = this.d.net.remotes.map;
-    for (const id of this.liftKnowers) if (!all.has(id)) this.liftKnowers.delete(id);
-    // the room passes my skiers on to a player indoors, behind a map or in a hidden tab too, who says nothing meanwhile
-    for (const [id, r] of all) if (r.cur && !this.liftKnowers.has(id) && Math.hypot(r.cur.x - me.x, r.cur.z - me.z) < TAKER_R) this.liftStranger = true;
+    for (const [id, r] of this.liftKnowers) if (all.get(id) !== r) this.liftKnowers.delete(id);
+    // the server passes my skiers on by these numbers alone, also to a player indoors, behind a map or in a hidden tab, who says nothing meanwhile
+    for (const [id, r] of all) if (this.liftKnowers.get(id) !== r && numbersNear(r, me.x, me.z, TAKER_R)) this.liftStranger = true;
     for (const [id, t] of this.heard) {
       if (now - t > HEARD_MS) continue;
       const s = this.d.net.remotes.map.get(id)?.cur;
@@ -1004,7 +1005,8 @@ export class NpcShare {
       }
       if (kind === NPC_KIND.say) {
         if ((e[0] & 255) === KNOWS_SLOT) {
-          if (e[7] & KNOWS_LIFT) this.liftKnowers.add(id);
+          const r = this.d.net.remotes.map.get(id);
+          if (r && e[7] & KNOWS_LIFT) this.liftKnowers.set(id, r);
           continue;
         }
         const text = !this.hidden && this.copies.has(key) ? this.d.openText(e[7]) : null;

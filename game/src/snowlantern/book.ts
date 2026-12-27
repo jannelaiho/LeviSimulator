@@ -145,7 +145,7 @@ export class LanternBook {
     for (const l of this.list) {
       if (l.owner !== 0) friends++;
       if (l.owner !== id) continue;
-      oldest ??= l;
+      if (!oldest || (l.doubtS > 0 && oldest.doubtS <= 0)) oldest = l;
       theirs++;
     }
     if (oldest && theirs >= MAX_MINE) {

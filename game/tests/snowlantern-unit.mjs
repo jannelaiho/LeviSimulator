@@ -391,9 +391,19 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   a.online = false;
   r.run(1);
   const later = r.join(1);
+  for (let k = 0; k < 5; k++) later.book.remove(later.book.begin(900, 0));
   later.book.begin(10.2, 0);
   r.run(3);
   ok(seen(b) === "1:10.2,0:1", `a lantern waiting to be told of again gives way to the newcomer's own (${seen(b)})`);
+}
+
+{
+  const r = room();
+  const b = r.join(2);
+  for (const sid of [2, 3, 1]) b.book.hear(1, M.PUT, [sid, sid * 1000, 0, 1]);
+  b.book.hear(1, M.ASK, []);
+  for (const sid of [2, 3, 4]) b.book.hear(1, M.PUT, [sid, sid * 1000, 0, 1]);
+  ok(seen(b) === "1:20,0:1 1:30,0:1 1:40,0:1", `a builder's fourth takes the place of one not told of again, not of one that was (${seen(b)})`);
 }
 
 if (bad) process.exit(1);

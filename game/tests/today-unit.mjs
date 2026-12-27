@@ -227,5 +227,16 @@ check(!html.includes("beat you"), "nothing beaten, no section");
   M.closePopCard();
   late.ride(2, 0);
   check(late.told() === 1, "and gets it after that one");
+
+  localStorage.clear();
+  M.closePopCard();
+  const find = document.querySelector;
+  document.querySelector = (q) => (q.startsWith(".clock-plate.on") ? {} : null);
+  const racer = open();
+  racer.ride(12, 0);
+  check(racer.told() === 0 && !racer.today.isOpen(), "the card waits while a race shows its clock or result");
+  document.querySelector = find;
+  racer.ride(2, 0);
+  check(racer.told() === 1 && racer.today.isOpen(), "and comes when the plate has gone");
 }
 process.exit(failures ? 1 : 0);

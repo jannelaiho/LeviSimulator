@@ -13,15 +13,18 @@ import type { Pose } from "../npc/rig";
 import type { Net } from "../net";
 import { heardIn, HeardLimit, senderBeside } from "../net/heard";
 import type { InteriorSystem } from "../interiors";
-import type { Spot } from "../interiors/layout";
+import { inExitZone, type Spot } from "../interiors/layout";
 import { CONGA_MAX_PLAYERS, CONGA_QID } from "../net/protocol";
 import { audio } from "../audio";
-import { PEOPLE, PRIORITY, registerAction } from "./actions";
+import { focusEId, PEOPLE, PRIORITY, registerAction } from "./actions";
 import type { Avatar } from "./avatar";
 import { CONGA_BPS, CONGA_EMOTE, CONGA_HEAD_EMOTE, congaBeat, congaClock, congaPose, emoteToBits } from "./emotes";
 import type { CongaLine } from "../audio/congaMusic";
 import { pick, angleDiff } from "../math.ts";
 import { keyLayout, keyText } from "../ui/keyLayout";
+import { TOUCH } from "../ui/device";
+import { GAP_NPC, GAP_P, type Ground, newTrail, type Trail, trailAt, trailFollow, trailReset } from "./congaTrail";
+import { congaHint } from "./lineHints";
 
 const CONGA_E_START = false;
 
@@ -38,11 +41,13 @@ export interface CongaOptions {
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
 }
 
-const GAP_P = 0.85;
-const GAP_NPC = 0.72;
-const TRAIL_N = 128;
-const TRAIL_STEP = 0.3;
+const SHUFFLE_UP = 1.2;
+const FACE_OFF = 0.35;
+const HELD_M = 0.4;
+const HELD_V = 0.5;
+const HELD_S = 0.6;
 const JOIN_R = 4;
+const E_ENDS = new Set(["conga:leave", "conga:stop", "conga:stop:in"]);
 const LEAD_PACE = 0.55;
 const STILL_END = 12;
 const KICK_WIN = 0.14;
@@ -78,78 +83,6 @@ const LEAVE_STOP = [
 ];
 const WELCOME = ["Tervetuloa! Hands here!", "New recruit! Grab on!", "Hold on tight, we're doing a lap!", "Shoulders, not the hood!"];
 const START = ["CONGA! Who's in?", "Everybody! Conga line! Now!", "Grab my shoulders, strangers!", "Conga! This is not a drill."];
-
-interface Trail {
-  a: Float32Array;
-  n: number;
-  c: number;
-  hx: number;
-  hy: number;
-  hz: number;
-  room: string;
-}
-const newTrail = (): Trail => ({ a: new Float32Array(TRAIL_N * 3), n: 0, c: 0, hx: 0, hy: 0, hz: 0, room: "" });
-
-function trailReset(t: Trail, x: number, y: number, z: number, room: string): void {
-  t.n = 0;
-  t.c = 1;
-  t.a[0] = t.hx = x;
-  t.a[1] = t.hy = y;
-  t.a[2] = t.hz = z;
-  t.room = room;
-}
-function trailPush(t: Trail, x: number, y: number, z: number, room: string): void {
-  if (t.c === 0 || room !== t.room || Math.abs(x - t.hx) + Math.abs(z - t.hz) > 6) return trailReset(t, x, y, z, room);
-  t.hx = x;
-  t.hy = y;
-  t.hz = z;
-  for (let guard = 0; guard < 8; guard++) {
-    const i = t.n * 3;
-    const lx = t.a[i],
-      lz = t.a[i + 2];
-    const d = Math.hypot(x - lx, z - lz);
-    if (d < TRAIL_STEP) return;
-    const k = TRAIL_STEP / d;
-    t.n = (t.n + 1) % TRAIL_N;
-    const j = t.n * 3;
-    t.a[j] = lx + (x - lx) * k;
-    t.a[j + 1] = t.a[i + 1] + (y - t.a[i + 1]) * k;
-    t.a[j + 2] = lz + (z - lz) * k;
-    if (t.c < TRAIL_N) t.c++;
-  }
-}
-function trailAt(t: Trail, d: number, out: number[]): void {
-  let px = t.hx,
-    py = t.hy,
-    pz = t.hz,
-    left = d;
-  out[3] = NaN;
-  for (let k = 0; k < t.c; k++) {
-    const i = ((t.n - k + TRAIL_N) % TRAIL_N) * 3;
-    const qx = t.a[i],
-      qy = t.a[i + 1],
-      qz = t.a[i + 2];
-    const seg = Math.hypot(qx - px, qz - pz);
-    if (seg > 1e-4) {
-      if (seg >= left) {
-        const u = left / seg;
-        out[0] = px + (qx - px) * u;
-        out[1] = py + (qy - py) * u;
-        out[2] = pz + (qz - pz) * u;
-        out[3] = Math.atan2(-(px - qx), -(pz - qz));
-        return;
-      }
-      left -= seg;
-      out[3] = Math.atan2(-(px - qx), -(pz - qz));
-    }
-    px = qx;
-    py = qy;
-    pz = qz;
-  }
-  out[0] = px;
-  out[1] = py;
-  out[2] = pz;
-}
 
 interface Head {
   run: number;
@@ -193,6 +126,12 @@ export class CongaGlue {
   private stillT = 0;
   private offT = 0;
   private lostT = 0;
+  private settled = false;
+  private heldT = 0;
+  private heldX = 0;
+  private heldZ = 0;
+  /** a follower whom a bystander keeps from their place goes past them */
+  squeezing = false;
   private tvx = 0;
   private tvz = 0;
   private lastTX = NaN;
@@ -214,6 +153,7 @@ export class CongaGlue {
   private cueText = "";
   private cueOn = false;
   private cueN = -1;
+  private cueE = false;
   private v = new THREE.Vector3();
   private tmp = [0, 0, 0, 0];
   private tmp2 = [0, 0, 0];
@@ -423,12 +363,21 @@ export class CongaGlue {
       this.leave("You lost the conga line.");
       return;
     }
+    this.squeeze(p, dist);
     const tv = Math.hypot(this.tvx, this.tvz);
     const base = s.interior ? 2.4 : 3.0;
-    const want = Math.min(3.3, dist > 0.06 ? tv + dist * 2.6 : 0);
+    this.settled = tv < 0.1 && dist < (this.settled ? 0.15 : 0.06);
+    const want = this.settled || dist <= 0.06 ? 0 : Math.min(3.3, tv + dist * 2.6);
     inp.run = false;
     inp.jump = false;
     if (want < 0.05) {
+      if (!Number.isNaN(out[3]) && Math.abs(angleDiff(p.yaw, out[3])) > FACE_OFF) {
+        inp.forward = 1;
+        inp.right = 0;
+        inp.camYaw = out[3];
+        inp.speedMul = 0.05;
+        return;
+      }
       inp.forward = 0;
       inp.right = 0;
       inp.speedMul = 0;
@@ -438,6 +387,15 @@ export class CongaGlue {
     inp.right = 0;
     inp.camYaw = Math.atan2(-ex, -ez);
     inp.speedMul = Math.min(1.2, want / base);
+  }
+
+  private squeeze(p: { x: number; z: number }, dist: number): void {
+    const v = Math.hypot(p.x - this.heldX, p.z - this.heldZ) / TICK;
+    this.heldX = p.x;
+    this.heldZ = p.z;
+    this.heldT = dist > HELD_M && v < HELD_V ? this.heldT + TICK : 0;
+    if (this.heldT > HELD_S) this.squeezing = true;
+    else if (dist < HELD_M / 2) this.squeezing = false;
   }
 
   // call before interiors.frame()
@@ -452,7 +410,7 @@ export class CongaGlue {
         this.heads.delete(id);
         continue;
       }
-      if (r.cur) trailPush(h.trail, r.cur.x, r.cur.y, r.cur.z, r.cur.interior);
+      if (r.cur) this.follow(h.trail, r.cur, r.cur.interior);
     }
     this.tuneLines(s);
     const rs = this.resend;
@@ -474,7 +432,7 @@ export class CongaGlue {
     }
     const p = this.pos(s);
     if (this.mode === 1) {
-      trailPush(this.mine, p.x, p.y, p.z, room);
+      this.follow(this.mine, p, room);
       const sp = Math.hypot(s.player.vx, s.player.vz);
       this.stillT = sp < 0.25 ? this.stillT + dt : 0;
       if (this.stillT > STILL_END && !this.holdStill) {
@@ -495,10 +453,11 @@ export class CongaGlue {
       peds.pcOffset = off;
       const nIn = this.countIn();
       if (room) {
-        trailAt(this.mine, off + GAP_P + nIn * GAP_NPC, this.tmp);
+        this.shuffleUp(dt, off);
+        const roomLeft = trailAt(this.mine, off + GAP_P + nIn * GAP_NPC, this.tmp);
         this.tailX = this.tmp[0];
         this.tailZ = this.tmp[2];
-        this.recruitIndoors(s, dt, nIn);
+        if (roomLeft) this.recruitIndoors(s, dt, nIn);
       } else peds.pcMood = this.outdoorMood(s);
       this.maxLen = Math.max(this.maxLen, 1 + this.roster.length + (room ? nIn : peds.congaFollowers));
     } else if (this.mode === 2) {
@@ -526,13 +485,11 @@ export class CongaGlue {
     const kick = Math.abs(Math.sin(beat * Math.PI * 0.5)) > 0.92;
     this.cue.classList.toggle("kick", kick);
     const n = this.mode === 1 ? 1 + this.roster.length + this.o.npcs.pedestrians.congaFollowers + this.countIn() : 0;
-    if (now >= this.flashUntil && (n !== this.cueN || this.cueText === "")) {
+    const eEnds = E_ENDS.has(focusEId() ?? "");
+    if (now >= this.flashUntil && (n !== this.cueN || eEnds !== this.cueE || this.cueText === "")) {
       this.cueN = n;
-      this.setCue(
-        this.mode === 1
-          ? `<i></i>Leading a conga (${n}) · <b>Space</b> on the kick · <b>E</b> stop`
-          : `<i></i>Conga! · <b>Space</b> on the kick · <b>E</b> leave`,
-      );
+      this.cueE = eEnds;
+      this.setCue(congaHint(n, eEnds, TOUCH));
     }
     this.showCue(true);
   }
@@ -623,7 +580,7 @@ export class CongaGlue {
   private moveRoom(s: SimState, room: string): void {
     const p = this.pos(s);
     const net = this.o.net;
-    this.o.npcs.pedestrians.leadConga(false);
+    this.o.npcs.pedestrians.leadConga(null);
     for (const f of this.inF.values()) f.back = true;
     if (this.roster.length && net.selfId) {
       this.sendLine("leave", [net.selfId, this.run]);
@@ -636,13 +593,13 @@ export class CongaGlue {
       return;
     }
     this.room = room;
-    trailReset(this.mine, p.x, p.y, p.z, room);
+    this.lay(this.mine, p, room);
     this.stillT = 0;
     if (!room) {
       const peds = this.o.npcs.pedestrians;
       peds.pcOffset = 0;
       peds.pcMood = this.outdoorMood(s);
-      peds.leadConga(true);
+      peds.leadConga(this.myLine);
     }
     this.inT = 1;
     this.o.toast(room ? "💃 The dance floor looks at you hopefully." : "💃 New recruits wanted.", "good");
@@ -657,12 +614,12 @@ export class CongaGlue {
     this.rosterT = 0;
     this.room = s.interior?.id ?? "";
     this.begin();
-    trailReset(this.mine, p.x, p.y, p.z, this.room);
+    this.lay(this.mine, p, this.room);
     if (!this.room) {
       const peds = this.o.npcs.pedestrians;
       peds.pcOffset = 0;
       peds.pcMood = this.outdoorMood(s);
-      peds.leadConga(true);
+      peds.leadConga(this.myLine);
     }
     this.inT = 1.2;
     this.say(pick(START), p.x, p.y + 2.1, p.z, "You");
@@ -673,6 +630,8 @@ export class CongaGlue {
     this.maxLen = 1;
     this.stillT = this.offT = this.lostT = 0;
     this.tvx = this.tvz = 0;
+    this.settled = this.squeezing = false;
+    this.heldT = 0;
     this.lastTX = NaN;
     this.combo = 0;
     this.drumIdx = -1e9;
@@ -760,7 +719,7 @@ export class CongaGlue {
     const net = this.o.net;
     if (net.selfId) this.sendLine("leave", [net.selfId, this.run]);
     this.roster.length = 0;
-    this.o.npcs.pedestrians.leadConga(false);
+    this.o.npcs.pedestrians.leadConga(null);
     let said = 0;
     for (const [spot, f] of this.inF) {
       f.back = true;
@@ -809,7 +768,7 @@ export class CongaGlue {
         if (!h) this.heads.set(id, (h = { run, members: [], seen: 0, trail: newTrail() }));
         h.run = run;
         h.trail.c = 0;
-        if (r) trailReset(h.trail, r.x, r.y, r.z, r.interior);
+        if (r) this.lay(h.trail, r, r.interior);
       }
       h.seen = performance.now();
       h.members.length = 0;
@@ -861,6 +820,32 @@ export class CongaGlue {
     if (ev === "join") {
       if (Math.random() < 0.6) this.say(pick(JOIN_LINES), b.x, b.y + b.h + 0.3, b.z);
     } else if (Math.random() < (why === "far" ? 0.8 : 0.35)) this.say(pick(why === "far" ? LEAVE_FAR : LEAVE_STOP), b.x, b.y + b.h + 0.3, b.z);
+  }
+
+  ground(room: string): Ground | null {
+    if (!room) return this.outdoors;
+    const col = this.o.interiors.collider(room);
+    return col && { collide: (pos, r) => inExitZone(col, pos.x, pos.z) || col.collide(pos, r), heightAt: (x, z) => col.floorAt(x, z) };
+  }
+  private readonly myLine = (d: number, out: number[]): boolean => trailAt(this.mine, d, out);
+  private readonly outdoors: Ground = {
+    collide: (pos, r) => this.o.world.collide(this.v.set(pos.x, pos.y, pos.z), r),
+    heightAt: (x, z) => this.o.world.heightAt(x, z),
+  };
+  private lay(t: Trail, p: { x: number; y: number; z: number; yaw: number }, room: string): void {
+    trailReset(t, p.x, p.y, p.z, room, p.yaw, this.ground(room));
+  }
+  private follow(t: Trail, p: { x: number; y: number; z: number; yaw: number }, room: string): void {
+    trailFollow(t, p.x, p.y, p.z, room, p.yaw, this);
+  }
+
+  private shuffleUp(dt: number, off: number): void {
+    let want = off + GAP_P;
+    for (const f of this.inF.values()) {
+      if (f.back) continue;
+      f.d += Math.max(-SHUFFLE_UP * dt, Math.min(SHUFFLE_UP * dt, want - f.d));
+      want += GAP_NPC;
+    }
   }
 
   private countIn(): number {

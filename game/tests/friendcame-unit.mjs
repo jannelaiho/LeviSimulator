@@ -198,7 +198,7 @@ check("joining the far end of a conga line", place(43, 0), place(500, 0), (net) 
 check("staying in a conga line in a bar", inBar, inPub, (net) => {
   const state = { ...barState(), player: { mode: "inside", vx: 1, vz: 0 } };
   const line = conga(net, [], {
-    o: { net, getState: () => state, toast() {}, npcs: { pedestrians: { congaFollowers: 0 } } },
+    o: { net, getState: () => state, toast() {}, npcs: { pedestrians: { congaFollowers: 0 } }, interiors: { collider: () => null } },
     joinToasts: { ok: () => true },
     pos: () => ({ x: 3, y: 0, z: 3 }),
     room: "v12",

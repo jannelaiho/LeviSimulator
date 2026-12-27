@@ -26,7 +26,7 @@ export const PHRASES: [RegExp, string][] = [
   [/W kick, Shift run/g, "stick forward: kick, all the way: run"],
   [/then hold S backflip · W frontflip · A\/D spin/g, "then stick back: backflip · forward: frontflip · sideways: spin"],
   [/ ?\((?:E|M|P)\)/g, ""],
-  [/\bHit back with F\b/g, "Hit back with the Hands button"],
+  [/\bHit back with F\b/g, "Hit back with the fist button"],
   [/\bRMB aim\b/g, "AIM to aim"],
   [/\bRMB\b/g, "AIM"],
   [/G\/right mouse aim · Q\/left mouse fire/g, "AIM · FIRE"],

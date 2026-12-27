@@ -127,7 +127,7 @@ none("most have left the top well behind", (r) => r.far < r.off * 0.75);
 none("nobody stands in anybody else", (r) => r.closest < APART_M);
 none("nobody goes through a house", (r) => r.blocked);
 none("nobody leaps sideways", (r) => r.leap > LEAP_M);
-none("friends are not sent them: they see the same riders on their own lift", (r) => r.sent);
+none("friends can be sent them", (r) => r.off && !r.sent);
 
 const chairs = lifts.filter((l) => l.type === "chair_lift");
 const run = [];

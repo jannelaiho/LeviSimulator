@@ -5,7 +5,7 @@ import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, npcInRange, F, SKI_PATROL, SKI_AKJA, SKI_PUPIL } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera, Scene } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts"; export { NpcSystem } from "./src/npc/index.ts"; export { installBeast } from "./src/npc/beast/data.ts"; export { BEASTS } from "./src/npc/beast/list.ts";`,
+    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { seatLook } from "./src/npc/riders.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, npcInRange, F, SKI_PATROL, SKI_AKJA, SKI_PUPIL } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera, Scene } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts"; export { NpcSystem } from "./src/npc/index.ts"; export { installBeast } from "./src/npc/beast/data.ts"; export { BEASTS } from "./src/npc/beast/list.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -92,6 +92,7 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA 
       bears: { ...none },
       walkers: { ...none },
       pisteSkiers: ski,
+      riders: { glides: () => false },
       forest: { ...none, clearMirrors: noop, shareableHunters: noop, shareableScenes: noop },
       police: { shared: noop },
       collisionBodies: [],
@@ -180,8 +181,26 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA 
   Object.assign(stranger, { active: true, x: -30, y: 0, z: 10, v: 0, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" });
   check(!run(2).some((e) => e[2] === -3000), "a skier never seen moving is not sent while it rests");
 
-  watcher.x = 160;
   stranger.active = false;
+  watcher.x = 60;
+  const offLift = ski.skiers.slice(70, 110);
+  offLift.forEach((k, i) =>
+    Object.assign(k, { active: true, offLift: true, x: 80 - i, y: 0, z: 30, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" }),
+  );
+  const fromLift = () => new Set(run(2).flatMap((e) => (e[4] === 3000 ? [e[2] / 100] : [])));
+  const shown = fromLift();
+  check(
+    shown.size === 16 && [...shown].every((x) => Math.abs(x - 60) <= 8) && messages <= 10,
+    `of the people who came off a busy lift the nearest to a friend are sent (${shown.size}, ${messages} messages in 2 s)`,
+  );
+  watcher.x = 65;
+  check(
+    [...fromLift()].every((x) => shown.has(x)),
+    "and the same ones as the friend moves a little",
+  );
+  for (const k of offLift) Object.assign(k, { active: false, offLift: false });
+
+  watcher.x = 160;
   const poses = (k) => run(1).filter((e) => e[2] === k.x * 100 && e[4] === k.z * 100).length;
   const leaver = pool[6];
   leaver.x = 110;
@@ -318,12 +337,14 @@ const watching = () => {
   camera.position.set(0, 185, 20);
   camera.updateMatrixWorld();
   const remotes = { map: new Map([[1, { cur: owner }]]), serverNow: () => clock };
+  const riders = { gliding: [], glides: (look, same) => riders.gliding.some((g) => same(g, look)) };
   const share = new m.NpcShare({
     npcs: {
       moose: { ...none },
       bears: { ...none },
       walkers: { ...none },
       pisteSkiers: own,
+      riders,
       forest: { ...none, clearMirrors: noop, shareableHunters: noop, shareableScenes: noop },
       police: { shared: noop },
       collisionBodies: [],
@@ -351,7 +372,7 @@ const watching = () => {
     }
   };
   const mine = () => own.skiers.filter((k) => k.active);
-  return { own, share, owner, remotes, camera, entry, tick, mine };
+  return { own, share, owner, remotes, camera, entry, tick, mine, riders };
 };
 const red = m.makeLook(new m.Rng(11), "ski");
 red.jacket = red.jacket.clone().setHex(0xd2232a);
@@ -441,6 +462,38 @@ const plain = m.makeLook(new m.Rng(31), "ski");
   const kid = own.adopt(copyOf({ z: -96, plough: true, look: kids[0] }), b);
   own.release(b);
   check(kid.active && kid.leader === null, "nobody follows a skier that was given back");
+}
+{
+  const { own, share, camera, entry, tick, riders } = watching();
+  const seat = m.seatLook(plain, 7, 2);
+  const theirs = (z) => share.onWire(["L", 1, clock, entry(9, z, m.seatLook(plain, 7, 2))]);
+  riders.gliding.push(seat);
+  theirs(-100);
+  check(share.copies.size === 0, "somebody I see getting off a lift is not doubled by a friend's version");
+  riders.gliding.length = 0;
+  const b = own.adopt(copyOf({ look: seat }));
+  b.offLift = true;
+  theirs(-104);
+  check(b.active && share.copies.size === 0, "nor when they ski on in my view, and they do not hop to where the friend has them");
+  share.onWire(["L", 1, clock, entry(10, -300, m.seatLook(plain, 7, 3))]);
+  check(b.active && share.copies.size === 1, "somebody dressed alike from another seat is somebody else");
+  camera.rotation.y = Math.PI;
+  camera.updateMatrixWorld();
+  tick(0.1);
+  theirs(-104);
+  check(!b.active && share.copies.size === 2, "once nobody looks, the friend's version takes over");
+}
+{
+  const seats = new Set();
+  let off = 0;
+  for (let carrier = 0; carrier < 1000; carrier++)
+    for (let k = 0; k < 4; k++) {
+      const l = m.seatLook(plain, carrier, k);
+      seats.add(`${l.jacket.getHex()} ${l.pants.getHex()}`);
+      for (const c of ["jacket", "pants"])
+        for (const shift of [0, 8, 16]) off = Math.max(off, Math.abs(((l[c].getHex() >> shift) & 255) - ((plain[c].getHex() >> shift) & 255)));
+    }
+  check(seats.size === 4000 && off <= 3, "every seat of a lift is told apart by colours nobody can tell apart");
 }
 {
   const { own, share, camera, entry, tick, mine } = watching();

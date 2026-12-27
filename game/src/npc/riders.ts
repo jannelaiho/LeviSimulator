@@ -45,6 +45,14 @@ const NEXT_CHAIR_M = 5;
 const BESIDE_LINE_M = 8;
 const BEHIND_COST = 4;
 
+/** Many riders share a look, so the last bits of the colours say which seat this one had: friends see the same people in the same seats. */
+export function seatLook(look: Look, carrier: number, seat: number): Look {
+  const n = carrier * SEATS_MAX + seat;
+  return { ...look, jacket: tagged(look.jacket, n), pants: tagged(look.pants, n >> 6) };
+}
+const SEATS_MAX = 4;
+const tagged = (c: THREE.Color, n: number): THREE.Color => new THREE.Color(c.getHex() ^ ((n & 3) | ((n & 12) << 6) | ((n & 48) << 12)));
+
 interface Dismount {
   x: number;
   y: number;
@@ -311,7 +319,7 @@ export class LiftRiders {
         rz: L[o + 6],
         side: lat * 0.5 + (hash01(i, k, 77) - 0.5) * 0.4,
         t: 0,
-        look,
+        look: seatLook(look, i, k),
         seed: i * 3.1 + k,
         party: i,
       });
@@ -345,6 +353,11 @@ export class LiftRiders {
       c.batch.add(d.x, d.y, d.z, yaw, pose, d.look, lod);
       this.drawn++;
     }
+  }
+
+  /** one who looks like this has just got off and glides away from the lift */
+  glides(look: Look, same: (a: Look, b: Look) => boolean): boolean {
+    return this.off.some((d) => same(d.look, look));
   }
 
   private leave(j: number): void {

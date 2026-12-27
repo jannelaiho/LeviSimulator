@@ -57,6 +57,9 @@ const CROWD_SEE = 90;
 /** metres: skiers go fast and spawn far off, so their area is wider; the same kind of keeper and taker as the crowd */
 const SKI_R = 120;
 const SKI_SEE = 160;
+/** at most this many skiers who came off a lift are sent, those nearest a taker; one already sent stays until another is so many metres nearer */
+const LIFT_SKIERS_MAX = 16;
+const LIFT_KEEP_M = 30;
 /** metres from me at which I stop sending a skier that left my area, a hunter or a forest walker: the room's limit, less what its last pose of me may lag */
 const KEEP_R = NPC_FAR_RANGE_CM / 100 - 10;
 /** metres: a player this near me is a taker; stays under the room's relay range (NPC_RELAY_CM), past which nothing arrives */
@@ -190,6 +193,13 @@ interface Pick {
   animal: SharedAnimal | null;
 }
 
+interface FromLift {
+  sk: SharedSkier;
+  outside: boolean;
+  /** metres to the nearest player who is sent it */
+  d: number;
+}
+
 interface Spot {
   x: number;
   z: number;
@@ -288,6 +298,7 @@ export class NpcShare {
   private beatT = 0;
   private markT = 0;
   private picks: Pick[] = [];
+  private fromLifts: FromLift[] = [];
   private heard = new Map<number, number>();
   /** when each sender last sent a skier: an older client keeps an area but sends none, so it must not be ceded to */
   private skiSenders = new Map<number, number>();
@@ -731,12 +742,25 @@ export class NpcShare {
       // every taker is shown the whole area it cedes to me, however far off it is; the nearest only orders the entries
       const d = this.takerDist(sk.x, sk.z);
       if (outside && this.takerDist(at.x, at.z) > SKI_R + SKI_SEE) return;
-      if (!this.due(o)) {
-        if (o) o.idle = 0;
-        return;
-      }
-      this.pick(sk, sk.look, NPC_KIND.skier, (outside ? 3000 : 2500) + d);
+      if (sk.offLift) this.fromLifts.push({ sk, outside, d });
+      else this.pickSkier(sk, outside, d);
     });
+    this.pickFromLifts();
+  }
+
+  private pickSkier(sk: SharedSkier, outside: boolean, d: number): void {
+    const o = this.owned.get(sk);
+    if (this.due(o)) this.pick(sk, sk.look, NPC_KIND.skier, (outside ? 3000 : 2500) + d);
+    else if (o) o.idle = 0;
+  }
+
+  /** a busy lift lets off more people than the messages hold beside everybody else */
+  private pickFromLifts(): void {
+    const all = this.fromLifts;
+    const cost = (e: FromLift): number => e.d - (this.owned.has(e.sk) ? LIFT_KEEP_M : 0);
+    if (all.length > LIFT_SKIERS_MAX) all.sort((a, b) => cost(a) - cost(b));
+    for (let i = 0; i < Math.min(all.length, LIFT_SKIERS_MAX); i++) this.pickSkier(all[i].sk, all[i].outside, all[i].d);
+    all.length = 0;
   }
 
   /** another player is near enough to be sent the child at (x, z) */
@@ -1562,10 +1586,11 @@ export class NpcShare {
       this.dropCopy(k, q);
       return near ? "swapped" : "none";
     }
+    if (this.d.npcs.riders.glides(look, sameLook)) return "held";
     const b = this.d.npcs.pisteSkiers.byLook(look, sameLook);
     if (!b) return "none";
     if ((!pupil && id > this.d.net.selfId) || b.fight) return "held";
-    if (home || Math.hypot(b.x - x, b.z - z) > SAME_R) return this.giveUp(b) ? "none" : "held";
+    if (home || b.offLift || Math.hypot(b.x - x, b.z - z) > SAME_R) return this.giveUp(b) ? "none" : "held";
     this.d.npcs.pisteSkiers.release(b);
     return "swapped";
   }

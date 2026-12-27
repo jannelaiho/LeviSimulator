@@ -42,6 +42,8 @@ export interface SharedSkier extends Body {
   /** a child of the ski class its owner teaches */
   pupil?: boolean;
   onFoot?: boolean;
+  /** came up on a lift, whose riders are the same in every player's game */
+  offLift?: boolean;
 }
 /** another player's skier as last seen, for adopt() */
 export interface SkierCopy {
@@ -201,7 +203,7 @@ interface Skier extends Body, WallMem {
   legs: number;
   wx: number;
   wz: number;
-  /** came up on a lift, whose riders are the same in every player's game: not sent to friends, who have their own */
+  /** came up on a lift */
   offLift: boolean;
   /** how widely they turn once they are away from the lift */
   swing: number;
@@ -2224,7 +2226,7 @@ export class Skiers {
     }
   }
 
-  byLook(look: Look, same: (a: Look, b: Look) => boolean): Body | null {
+  byLook(look: Look, same: (a: Look, b: Look) => boolean): SharedSkier | null {
     for (const sk of this.skiers) if (sk.active && same(sk.look, look)) return sk;
     return null;
   }
@@ -2237,7 +2239,7 @@ export class Skiers {
 
   shareable(fn: (sk: SharedSkier, resting: boolean) => void): void {
     for (const sk of this.skiers)
-      if (sk.active && !sk.fight && !sk.offLift && sk.out <= 0) fn(sk, sk.fallT <= 0 && sk.v < 0.5 && !sk.patrol && !sk.leader && sk.role !== "instructor");
+      if (sk.active && !sk.fight && sk.out <= 0) fn(sk, sk.fallT <= 0 && sk.v < 0.5 && !sk.patrol && !sk.leader && sk.role !== "instructor");
   }
 
   moving(out: Body[]): void {

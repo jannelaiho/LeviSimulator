@@ -180,6 +180,11 @@ ok(
   "snow cannon: the mist fills no more pixels than today's spray, from afar or beside the fan",
 );
 const clod = /mix\(max\(uAirLit \* ([\d.]+), uFlake \* ([\d.]+)\), uAirShade \* vec3\(([\d., ]+)\), under\)/.exec(mine["ski spray"].fragmentShader);
+const dustFrom = Number(/vClod = step\(float\(gl_VertexID\), ([\d.]+)\)/.exec(mine["ski spray"].vertexShader)?.[1]);
+ok(
+  dustFrom === mine["ski spray"].userData.clods - 0.5 && mine["ski spray"].vertexShader.includes("uScale * 0.005 * vClod"),
+  "ski spray: the fine dust behind the clods keeps its size and its one tone",
+);
 const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const clodTones = (hour, season) => {
   at(hour, {}, season);

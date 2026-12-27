@@ -235,10 +235,14 @@ function paintBreath(m: THREE.ShaderMaterial): void {
 
 /** Clods of snow, shrinking as they fall apart. Light on the top and its own shade under it: over lying snow only the shade tells a clod from the ground. */
 function paintSkiSpray(m: THREE.ShaderMaterial): void {
+  const clods = Number(m.userData.clods);
+  if (!(clods > 0)) throw new Error("painted: the ski spray does not say where its dust begins");
+  m.vertexShader = swap(m.vertexShader, "varying float vA;", "varying float vA, vClod;");
   m.vertexShader = swap(
     m.vertexShader,
     "gl_PointSize = clamp(uScale * aSize / d, 0.0, 32.0);",
-    "gl_PointSize = aAlpha > 0.0 ? clamp(uScale * aSize * mix(0.5, 1.1, smoothstep(0.0, 0.3, aAlpha)) / d, uScale * 0.005, uScale * 0.065) : 0.0;",
+    `vClod = step(float(gl_VertexID), ${clods - 0.5});
+          gl_PointSize = aAlpha > 0.0 ? clamp(uScale * aSize * mix(0.5, 1.1, smoothstep(0.0, 0.3, aAlpha)) / d, uScale * 0.005 * vClod, uScale * 0.065) : 0.0;`,
   );
   paint(
     m,
@@ -247,9 +251,10 @@ function paintSkiSpray(m: THREE.ShaderMaterial): void {
   float a = dab(turned(p, (vId - 0.5) * 2.4), 0.46) * smoothstep(0.0, 0.05, vA);
   if (a < 0.22) discard;
   float under = smoothstep(-0.1, 0.12, p.y + (vId - 0.5) * 0.4 + 0.25 * (1.0 - smoothstep(3.0, 9.0, vPx)));
-  gl_FragColor = vec4(mix(max(uAirLit * 1.5, uFlake * 0.85), uAirShade * vec3(0.6, 0.7, 0.8), under) + vFlood, a);
+  vec3 clod = mix(max(uAirLit * 1.5, uFlake * 0.85), uAirShade * vec3(0.6, 0.7, 0.8), under);
+  gl_FragColor = vec4(mix(mix(uAirShade * 1.3, uAirLit, step(0.35, vId)), clod, vClod) + vFlood, a);
   #include <fog_linear_fragment>`,
-    SCRAP_PARS,
+    "varying float vA, vClod;\n#include <fog_pars_fragment>",
   );
 }
 

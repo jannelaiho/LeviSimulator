@@ -127,23 +127,7 @@ export interface Point {
 }
 
 export type SpotAct =
-  | "staff"
-  | "sit"
-  | "stand"
-  | "drink"
-  | "talk"
-  | "dance"
-  | "queue"
-  | "dj"
-  | "sing"
-  | "phone"
-  | "sauna"
-  | "steam"
-  | "mic"
-  | "guitar"
-  | "bass"
-  | "drums"
-  | "keys";
+  "staff" | "sit" | "stand" | "drink" | "talk" | "dance" | "queue" | "dj" | "sing" | "phone" | "sauna" | "steam" | "mic" | "guitar" | "bass" | "drums" | "keys";
 
 export interface Spot {
   x: number;

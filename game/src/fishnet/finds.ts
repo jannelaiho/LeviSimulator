@@ -1,19 +1,5 @@
 export type FindId =
-  | "boot"
-  | "ladle"
-  | "phone"
-  | "roomkey"
-  | "ring"
-  | "bottle"
-  | "skate"
-  | "teeth"
-  | "gnome"
-  | "clock"
-  | "bell"
-  | "sign"
-  | "accordion"
-  | "ski"
-  | "photo";
+  "boot" | "ladle" | "phone" | "roomkey" | "ring" | "bottle" | "skate" | "teeth" | "gnome" | "clock" | "bell" | "sign" | "accordion" | "ski" | "photo";
 
 export interface FindDef {
   /** Saved, and its place in the list is its bit on the wire: append, never renumber. */

@@ -79,9 +79,7 @@ export function milestoneOf(streak: number): Omit<DailyOwed, "why"> | null {
 }
 
 export type DailyEvent =
-  | { e: "done"; i: number; tpl: Tpl; pick: Pick; owed: DailyOwed }
-  | { e: "bonus"; tpl: Tpl; pick: Pick; owed: DailyOwed }
-  | { e: "all"; owed: DailyOwed };
+  { e: "done"; i: number; tpl: Tpl; pick: Pick; owed: DailyOwed } | { e: "bonus"; tpl: Tpl; pick: Pick; owed: DailyOwed } | { e: "all"; owed: DailyOwed };
 
 export class DailyBook {
   constructor(

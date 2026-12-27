@@ -113,12 +113,7 @@ export function cycleAt(st: Stack, d: number): number {
 }
 
 export type TabKey =
-  | { a: "pick"; i: number }
-  | { a: "highlight"; i: number }
-  | { a: "cycle"; d: 1 | -1 }
-  | { a: "step"; d: 1 | -1 }
-  | { a: "commit" }
-  | { a: "none" };
+  { a: "pick"; i: number } | { a: "highlight"; i: number } | { a: "cycle"; d: 1 | -1 } | { a: "step"; d: 1 | -1 } | { a: "commit" } | { a: "none" };
 
 export function tabKey(
   code: string,

@@ -129,7 +129,7 @@ export class EventJoin {
       ambient: true,
       label: (s) => {
         const from = this.sparklerOffer(s);
-        return from === "pack" && this.auroraOn(s) ? null : sparklerLabel(s, from);
+        return from === "pack" && s.player.mode === "walk" && this.auroraOn(s) ? null : sparklerLabel(s, from);
       },
       run: (s) => this.lightSparkler(s),
     });

@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { keyText } from "../ui/keyLayout";
 import { paintLines } from "../world/signFace";
 import * as THREE from "three";
@@ -457,8 +458,8 @@ export interface StandupNet {
   readonly id: { nick: string };
   readonly client: { isOnline: boolean };
   readonly remotes: { map: Map<number, RemoteLike> };
-  sendQuest(op: string, qid: string, data: (number | string)[]): boolean;
-  sendCatchUp(op: string, qid: string, data: (number | string)[]): boolean;
+  sendQuest(op: QuestOp, qid: string, data: (number | string)[]): boolean;
+  sendCatchUp(op: QuestOp, qid: string, data: (number | string)[]): boolean;
   readonly listenQuest: ListenQuest;
 }
 
@@ -578,7 +579,7 @@ export class Standup {
     this.send("open", [this.self(), 1 + Math.floor(this.r() * 9_000_000), 0]);
   }
 
-  private send(op: string, data: (number | string)[]): void {
+  private send(op: QuestOp, data: (number | string)[]): void {
     const net = this.o.net;
     if (net.client.isOnline && net.selfId) {
       if (!net.sendQuest(op, STANDUP_QID, data)) this.o.toast("The screen is still thinking.", "info");

@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { modT } from "./proto";
 import * as THREE from "three";
 import type { World } from "../types";
@@ -114,7 +115,7 @@ export interface FightOptions {
   selfId: () => number;
   online: () => boolean;
   nick: (id: number) => string;
-  send: (op: string, data: number[]) => boolean;
+  send: (op: QuestOp, data: number[]) => boolean;
   npcThrow: (m: Match, slot: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, t0: number, lob: boolean, aim: number) => void;
   me: () => { x: number; y: number; z: number } | null;
   near: (id: number, at: Spot, metres: number) => boolean;

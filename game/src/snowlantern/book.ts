@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { BUILT, type Lantern, MAX_MINE, MAX_SHOWN, ROOM_M, isBuilt, nearest, oldestOwnOver, stateOf } from "./rules.ts";
 import { ASK, GONE, PUT, type Put, decodePut, encodePut, SID_MAX, validLantern } from "./wire.ts";
 
@@ -10,9 +11,9 @@ const NEVER_TOLD = -1;
 export interface BookNet {
   online(): boolean;
   selfId(): number;
-  send(op: string, data: number[]): boolean;
+  send(op: QuestOp, data: number[]): boolean;
   /** Refused sooner than `send`: for what the player did not just do. */
-  sendCatchUp(op: string, data: number[]): boolean;
+  sendCatchUp(op: QuestOp, data: number[]): boolean;
   inRoom(id: number): boolean;
 }
 

@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { isInt } from "../net/checks.ts";
 
 export const GRIP_S = 2;
@@ -23,7 +24,7 @@ export const tired = (t: number): number => 1 + Math.max(0, t - 10) * 0.06;
 const pullLimit = (t: number): number => (t + 2) * PULL_RATE * tired(t + 2);
 
 export interface DuelLink {
-  send(op: string, data: number[]): boolean;
+  send(op: QuestOp, data: number[]): boolean;
   /** 0 while offline */
   selfId(): number;
   nick(id: number): string;
@@ -68,7 +69,7 @@ export class ArmDuel {
   private ended: DuelEnd | null = null;
   private asked: { host: number; run: number; at: number } | null = null;
   private closed = "";
-  private unsent: [string, number[]][] = [];
+  private unsent: [QuestOp, number[]][] = [];
   private lastOpen = 0;
   private lastMark = 0;
   private lastTick = 0;
@@ -387,7 +388,7 @@ export class ArmDuel {
     this.lead = 0;
   }
 
-  private post(op: string, data: number[]): void {
+  private post(op: QuestOp, data: number[]): void {
     if (this.unsent.length || !this.link?.send(op, data)) this.unsent.push([op, data]);
     if (this.unsent.length > 4) this.unsent.shift();
   }

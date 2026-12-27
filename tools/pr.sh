@@ -11,8 +11,11 @@ Run the browser-test gate for a pull request.
 Usage:
   tools/pr.sh [--full-selection REGEX] [--force] [--no-record] [--ignore-order] [--log FILE]
   tools/pr.sh --fix REVIEWED_SHA [--full-selection REGEX] [--log FILE]
+  tools/pr.sh --wait [SECONDS]
   tools/pr.sh --stop
 
+--wait blocks until the run started detached in this checkout or worktree has ended, prints the end of its --log and exits
+as the run did. After SECONDS (570 unless given) it exits 124 while the run goes on: call it again.
 --stop ends the run going in this checkout or worktree, with everything it started, and no other run. A second run here
 is refused while one is going.
 
@@ -50,6 +53,7 @@ record=true
 ignore_order=false
 log=
 stop=false
+wait_s=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --fix)
@@ -93,6 +97,15 @@ while [ "$#" -gt 0 ]; do
       stop=true
       shift
       ;;
+    --wait)
+      wait_s=570
+      shift
+      case "${1:-}" in
+        '' | -*) ;;
+        *[!0-9]*) usage >&2; exit 2 ;;
+        *) wait_s=$1; shift ;;
+      esac
+      ;;
     -h|--help)
       usage
       exit 0
@@ -114,10 +127,42 @@ started() {
   fi
 }
 run_file=$(git rev-parse --absolute-git-dir)/test-pr.pid
-running=
-if [ -f "$run_file" ]; then
+find_run() {
+  running=
+  [ -f "$run_file" ] || return 0
   { read -r run_pid && read -r run_started; } <"$run_file" || run_pid=
-  [ -z "$run_pid" ] || [ "$(started "$run_pid")" != "$run_started" ] || running=$run_pid
+  [ -n "$run_pid" ] && [ "$(started "$run_pid")" = "$run_started" ] || return 0
+  # An ended run whose parent has not collected it yet is still listed, as a zombie.
+  case $(ps -o stat= -p "$run_pid" 2>/dev/null) in '' | Z*) ;; *) running=$run_pid ;; esac
+}
+find_run
+if [ -n "$wait_s" ]; then
+  waited=0
+  # A run started just before this needs a moment to note itself.
+  while [ -z "$running" ] && [ "$waited" -lt 10 ] && [ "$waited" -lt "$wait_s" ]; do
+    sleep 1
+    waited=$((waited + 1))
+    find_run
+  done
+  while [ -n "$running" ] && [ "$waited" -lt "$wait_s" ]; do
+    sleep 1
+    waited=$((waited + 1))
+    find_run
+  done
+  if [ -n "$running" ]; then
+    printf 'test:pr: the run (pid %s) is still going after %s s; wait again with --wait\n' "$running" "$waited"
+    exit 124
+  fi
+  [ -f "$run_file" ] || { printf 'test:pr: no run was started in this checkout\n' >&2; exit 2; }
+  run_log=$(sed -n 's/^log //p' "$run_file")
+  run_exit=$(sed -n 's/^exit //p' "$run_file")
+  run_head=$(sed -n 's/^head //p' "$run_file")
+  [ -z "$run_log" ] || [ ! -f "$run_log" ] || tail -n 15 "$run_log"
+  case "$run_exit" in '' | 129 | 130 | 143) printf 'test:pr: the run was stopped before it ended\n' >&2; exit 1 ;; esac
+  printf 'test:pr: the run of %s ended with exit %s\n' "$run_head" "$run_exit"
+  [ "$run_head" = "$(git rev-parse HEAD)" ] ||
+    { printf 'test:pr: that is not the commit checked out now, so no run of this one has started\n' >&2; exit 2; }
+  exit "$run_exit"
 fi
 
 # Freezes each process before looking for its children, so none can start another or go on to its next stage.
@@ -169,7 +214,10 @@ if [ -n "$running" ]; then
   printf 'test:pr: a run is already going in this checkout (pid %s); wait for it, or stop it with --stop\n' "$running" >&2
   exit 2
 fi
-printf '%s\n%s\n' "$$" "$(started "$$")" >"$run_file"
+case "$log" in '' | /*) run_log=$log ;; *) run_log=$PWD/$log ;; esac
+printf '%s\n%s\nlog %s\nhead %s\n' "$$" "$(started "$$")" "$run_log" "$(git rev-parse HEAD)" >"$run_file"
+note_exit='printf "exit %s\n" "$?" >>"$run_file"'
+trap "$note_exit" EXIT
 # A signal to this shell alone waits for the running stage, so --stop can still find it; EXIT traps then run in dash too.
 # INT does not wait for the background unit tests: background jobs ignore it, so Ctrl-C would hang.
 wait_unit='[ -z "${unit_pid:-}" ] || wait "$unit_pid" || true'
@@ -463,7 +511,7 @@ e2e_rc=$(mktemp)
 unit_log=$(mktemp)
 unit_rc=$(mktemp)
 record_err=$(mktemp)
-trap 'rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc" "$record_err"' EXIT
+trap "$note_exit"'; rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc" "$record_err"' EXIT
 # On a roomy machine (8+ cores) the unit tests run beside the browser tests: one browser leaves about 40% of the CPU
 # idle. On a smaller one (the cloud container has 4 cores) they run first, alone: beside them the browser starved for
 # CPU and memory and a page died with "Target crashed". Beside the browser their output is printed after the browser run.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# tools/pr.sh --stop: ends its own checkout's run with everything under it, and nothing else.
+# tools/pr.sh --stop: ends its own checkout's run with everything under it, and nothing else. --wait: waits for that run alone.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
@@ -60,6 +60,11 @@ start other
 other_run=$run
 start mine
 
+rc=0
+said=$(cd "$tmp/mine" && sh tools/pr.sh --wait 1 2>&1) || rc=$?
+[ "$rc" = 124 ] || fail "--wait did not say that the run goes on (exit $rc): $said"
+case $said in *"(pid $run) is still going"*) ;; *) fail "--wait said: $said" ;; esac
+
 printf 'kept\n' >"$tmp/mine/log"
 rc=0
 said=$(cd "$tmp/mine" && sh tools/pr.sh --no-record --log "$tmp/mine/log" 2>&1) || rc=$?
@@ -82,5 +87,26 @@ ended "$(cat "$tmp/other/deep")" && fail "a process of another checkout's run wa
 ended "$bystander" && fail "an unrelated process was stopped"
 (cd "$tmp/other" && sh tools/pr.sh --stop >/dev/null)
 ended "$other_run" || fail "the other checkout could not stop its own run"
+rc=0
+said=$(cd "$tmp/other" && sh tools/pr.sh --wait 1 2>&1) || rc=$?
+[ "$rc" = 1 ] || fail "--wait after a stopped run gave exit $rc: $said"
+case $said in *'was stopped before it ended'*) ;; *) fail "--wait after a stopped run said: $said" ;; esac
+
+checkout never
+rc=0
+said=$(cd "$tmp/never" && sh tools/pr.sh --wait 1 2>&1) || rc=$?
+[ "$rc" = 2 ] || fail "--wait without a run gave exit $rc: $said"
+
+checkout ends
+printf 'sleep 2; echo the reason; exit 7\n' >"$tmp/ends/tools/ensure-game-deps.sh"
+(cd "$tmp/ends" && exec sh tools/pr.sh --no-record --log ../ends.log >/dev/null 2>&1) &
+rc=0
+said=$(cd "$tmp/ends/tools" && sh pr.sh --wait 30 2>&1) || rc=$?
+[ "$rc" = 7 ] || fail "--wait did not exit as the run did (exit $rc): $said"
+case $said in *'the reason'*'ended with exit 7'*) ;; *) fail "--wait did not show the end of the log: $said" ;; esac
+git -C "$tmp/ends" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m next
+rc=0
+said=$(cd "$tmp/ends" && sh tools/pr.sh --wait 1 2>&1) || rc=$?
+[ "$rc" = 2 ] || fail "--wait gave the result of another commit as this one's (exit $rc): $said"
 run=
 printf 'pr_stop_test: PASS\n'

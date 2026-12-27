@@ -9,10 +9,10 @@
 # that is a number, else $E2E_WORKERS, else 3. It takes them all at once or waits, so two suites never hold half each.
 # Waiters queue: one goes ahead only when the free slots also cover everyone who has waited longer, so a suite
 # waiting for three slots is not starved by look scripts taking each slot as it frees. How long the command waited
-# for its slots is logged on stderr.
+# for its slots is logged on stderr, and so is the start of a wait.
 #
 # E2E_GATE_SLOTS  how many browsers may run at once on the machine (default 5)
-# A look run (look.mjs, look-menus.mjs, tools/profile-frame.sh) takes every slot on software WebGL (no GPU, such as a cloud container; E2E_RENDER overrides).
+# A look run (look.mjs, look-menus.mjs, tools/profile-frame.sh) or shader check (art-shaders.mjs) takes every slot on software WebGL (no GPU, such as a cloud container; E2E_RENDER overrides).
 # E2E_GATE_NEED   slots this command takes (default: 1, or the worker count of a suite run); capped at E2E_GATE_SLOTS
 # E2E_GATE_LIMIT  seconds the command may run, counted from when it gets its slots (default: no limit). Past it the command and
 #                 the processes under it are ended (not one whose own parent had already exited), a line on stderr says so, and the gate exits 124. Use this, not `timeout`
@@ -105,9 +105,14 @@ if [ "$suite" = 1 ]; then
     *) need=$last ;;
   esac
 fi
+# the shader check opens a browser for each look and one for the world without a look
+case " $* " in
+  *art-shaders.mjs*" --style"*) need=1 ;;
+  *art-shaders.mjs*) need=3 ;;
+esac
 # software WebGL draws on the processor and takes several GB: two look runs at once time out or run out of memory
 case " $* " in
-  *" look.mjs "* | *"/look.mjs "* | *look-menus.mjs* | *look-pairs.mjs* | *profile-frame.sh*)
+  *" look.mjs "* | *"/look.mjs "* | *look-menus.mjs* | *look-pairs.mjs* | *art-shaders.mjs* | *profile-frame.sh*)
     render=${E2E_RENDER:-}
     [ -n "$render" ] || { [ "$(uname)" = Darwin ] && render=gpu || render=software; }
     [ "$render" = software ] && need=$SLOTS
@@ -152,6 +157,7 @@ ahead() {
 }
 
 t0=$(date +%s)
+told=0
 while :; do
   # one pass at a time across the machine: a pass takes every slot it needs or none (stale passes are cleared)
   if mkdir "$L/pass" 2>/dev/null; then
@@ -203,6 +209,10 @@ while :; do
     # someone else's pass: try again soon, or two waiters in step keep missing each other's free moments
     sleep 1
     continue
+  fi
+  if [ "$told" = 0 ]; then
+    echo "gate: waiting for $need of $SLOTS browser slots, other browser runs hold them or wait ahead" >&2
+    told=1
   fi
   sleep 4
 done

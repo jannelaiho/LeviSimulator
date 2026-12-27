@@ -1,7 +1,8 @@
 // Compiles the world's shaders, a person, vehicles and an animal in every art style and fails on a shader error.
 //   node tests/e2e/art-shaders.mjs [--since <git ref>] [--style painted]
 // With --since it runs only when a file that can change a style's shaders differs from that commit; test:pr runs it so.
-import { execFileSync } from "node:child_process";
+// It waits for its browser slots by itself (gate.sh).
+import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
@@ -15,13 +16,25 @@ const { values: opt } = parseArgs({ options: { since: { type: "string" }, style:
 const root = path.resolve(import.meta.dirname, "../..");
 const repo = path.dirname(root);
 
-if (opt.since) {
+const gated = process.env.ART_SHADERS_GATED === "1";
+
+if (opt.since && !gated) {
   const why = changedArtShader(repo, opt.since);
   if (!why) {
     console.log("art-shaders: skipped, no changed file can affect a style's shaders");
     process.exit(0);
   }
   console.log(`art-shaders: runs because of ${why}`);
+}
+
+if (!gated) {
+  // same process group as this one, so that a caller which ends the group on a time limit ends the browsers too
+  const run = spawnSync("sh", [path.join(import.meta.dirname, "gate.sh"), process.execPath, ...process.argv.slice(1)], {
+    stdio: "inherit",
+    env: { ...process.env, ART_SHADERS_GATED: "1" },
+  });
+  if (run.error) console.error(`art-shaders: FAILED: ${run.error.message}`);
+  process.exit(run.status ?? 1);
 }
 
 /** What the change says about shaders now, so that tools/open-pr.sh does not ask for a check that passed. */

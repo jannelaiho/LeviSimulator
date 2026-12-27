@@ -152,6 +152,14 @@ hear(10, "", "done", [6]);
 ok(tin.cast.by === 10 && tin.cast.out === M.HOOK_S, "whoever missed the melting sees the lump hang, not a second pour");
 run(M.READ_S + M.HANGS_S + 1);
 
+friend(9, 40);
+net.remotes.map.get(9).samples = [{ x: feet.x, z: feet.z, interior: "" }];
+hear(9, "", "open", [5]);
+run(1);
+ok(tin.cast?.by === 9, "a friend who came while my page stood still takes the stand, though still drawn far off");
+hear(9, "", "leave", []);
+run(0.1);
+
 const frees = (what, happen, seconds = 0.1) => {
   friend(9);
   hear(9, "", "open", [5]);

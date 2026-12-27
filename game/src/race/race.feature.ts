@@ -1,6 +1,7 @@
 import { deed } from "../sim/deeds";
 import { defineFeature, type AppContext, type FrameInfo, type Handles, type TickInfo } from "../features/context";
 import { buildCourse, FINISH_R, fmtTime, project, type Hit } from "../ghost/model";
+import { senderNear } from "../net/heard";
 import { RACE_MAX, RACE_QID } from "../net/protocol";
 import { registerAction, PRIORITY } from "../player/actions";
 import { day as dayOf } from "../sim/state";
@@ -560,10 +561,7 @@ export default defineFeature("race", {
     const book = new RaceBook(
       (op, data) => net.sendQuest(op, RACE_QID, data),
       () => ({ id: net.client.isOnline ? net.selfId : 0, nick: net.id.nick }),
-      (id, r) => {
-        const c = net.remotes.map.get(id)?.cur;
-        return !!c && !c.interior && Math.hypot(c.x - r.x, c.z - r.z) <= NEAR_R;
-      },
+      (id, r) => senderNear(net.remotes.map, id, r.x, r.z, NEAR_R),
     );
     const stopListening = net.listenQuest(RACE_QID, (id, nick, op, data) => book.onMsg(id, nick, op, data, now(k)));
 

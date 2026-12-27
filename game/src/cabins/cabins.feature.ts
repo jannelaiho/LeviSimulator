@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { audio } from "../audio";
 import { type AppContext, defineFeature } from "../features/context";
 import { doorOnWall } from "../interiors";
+import { senderInRoom } from "../net/heard";
 import { PRIORITY, registerAction } from "../player/actions";
 import { DOOR_REACH } from "../player/reach";
 import type { MenuEntry } from "../sim/items";
@@ -250,7 +251,7 @@ function decorSync(ctx: AppContext, guests: Guests) {
     if (hosting.greet(room, inside)) owed.add(room);
   };
 
-  const inRoom = (id: number, room: unknown) => net.remotes.map.get(id)?.cur?.interior === room;
+  const inRoom = (id: number, room: unknown) => typeof room === "string" && senderInRoom(net.remotes.map, id, room);
   const social = ctx.get("social");
   const checkOutOf = new CheckOut();
   guests.onDrop = (room) => interiors.removeRoom(room);

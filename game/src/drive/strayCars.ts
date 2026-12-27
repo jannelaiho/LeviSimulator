@@ -26,7 +26,6 @@ type Spot = { x: number; z: number };
 type Home = Spot & { yaw: number; kind: string };
 
 const PARKED: ReadonlySet<string> = new Set(["car", "van", "pickup", "mound"]);
-const STREET: ReadonlySet<string> = new Set(["car", "van", "pickup"]);
 const apart = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** By a footpath or with its side against a house, away from every road for cars and from where the village parks. */
@@ -84,9 +83,20 @@ export function strayToClear(
       );
     const at = eyes.restsAt(id);
     const kind = PROP_KIND[bay.kind];
-    return !!at && !!kind && STREET.has(kind) && apart(at, bay) > BAY_FREE_M && outOfPlace({ x: at.x, z: at.z, yaw: at.yaw, kind }, homes, place);
+    return !!at && !!kind && apart(at, bay) > BAY_FREE_M && outOfPlace({ x: at.x, z: at.z, yaw: at.yaw, kind }, homes, place);
   };
-  const keepsOut = (v: Spot): boolean => homes.some((bay, id) => PARKED.has(bay.kind) && apart(bay, v) < BAY_FREE_M && waitsFor(id, bay));
+  const inAnother = (o: Spot, bay: Home): boolean => homes.some((h) => h !== bay && PARKED.has(h.kind) && apart(h, o) < HOME_M);
+  const goes = (o: VehicleState): boolean => o.propId < 0 && !o.leftBy && !isMoving(o) && canClear(o, d);
+  const keepsOut = (v: VehicleState): boolean =>
+    homes.some(
+      (bay, id) =>
+        PARKED.has(bay.kind) &&
+        apart(bay, v) < BAY_FREE_M &&
+        !inAnother(v, bay) &&
+        waitsFor(id, bay) &&
+        !d.vehicles.some((o) => o.propId !== id && apart(o, bay) < BAY_FREE_M && !goes(o) && !inAnother(o, bay)) &&
+        !eyes.heardAt(bay.x, bay.z, BAY_FREE_M, (propId, x, z) => propId === id || inAnother({ x, z }, bay)),
+    );
   const doubled = (v: VehicleState): boolean => {
     const id = homes.findIndex((bay, i) => i !== v.propId && PARKED.has(bay.kind) && apart(bay, v) < HOME_M);
     if (id < 0) return false;
@@ -111,8 +121,7 @@ export function strayToClear(
     const told = (bay: Spot): boolean => Math.min(apart(bay, me), apart(v, me)) * 100 <= PARK_RANGE_CM - 1000;
     // the next bays are closer than a car is long
     const empty = (bay: Home): boolean => {
-      const fine = (propId: number, x: number, z: number): boolean =>
-        propId === v.propId || homes.some((h) => h !== bay && PARKED.has(h.kind) && Math.hypot(h.x - x, h.z - z) < HOME_M);
+      const fine = (propId: number, x: number, z: number): boolean => propId === v.propId || inAnother({ x, z }, bay);
       return !d.vehicles.some((o) => apart(o, bay) < BAY_FREE_M && !fine(o.propId, o.x, o.z)) && !eyes.heardAt(bay.x, bay.z, BAY_FREE_M, fine);
     };
     let to: Home | null = home;

@@ -4,6 +4,7 @@ import type { DeedState } from "../sim/deeds";
 import { stampCount } from "../coffeecard/rules";
 import { boardOf } from "../scores/boards";
 import { ACHIEVEMENTS, need, type AchDef, type Reward, type Targets } from "./catalogue";
+import { gameMidnight, type NewYearNow, SQUARE_M } from "./newYear";
 
 export interface Owed {
   id: string;
@@ -56,6 +57,8 @@ export interface Env {
   coop: Set<string>;
   aurora: number;
   remotes: number;
+  square?: { x: number; z: number } | null;
+  newYear?: NewYearNow;
 }
 
 export interface Grant {
@@ -102,7 +105,7 @@ export class AchEngine {
   private on = true;
   private seen: Record<string, number> = {};
   private counting = true;
-  private prev = { mode: "", blackout: false, liftDrop: false, patrol: 0, plungeSeq: 0, air: 0 };
+  private prev = { mode: "", blackout: false, liftDrop: false, patrol: 0, plungeSeq: 0, air: 0, rockets: 0 };
   private keys: ReadonlySet<string> = METRICS;
   private stampKey: "achv" | "daily" = "achv";
 
@@ -166,6 +169,7 @@ export class AchEngine {
         patrol: s.cooldown.patrol,
         plungeSeq: a.ice?.plungeSeq ?? 0,
         air: 0,
+        rockets: s.seasonRockets ?? 0,
       };
     }
     this.observeMotion(s, env, fresh);
@@ -174,6 +178,7 @@ export class AchEngine {
     this.observeActivities(a, env);
     this.observeDrive(a, s.player, dt);
     this.observeWorld(s, env, dt);
+    this.observeNewYear(s, env);
     this.on = true;
   }
 
@@ -194,7 +199,10 @@ export class AchEngine {
         if (p.pisteId && env.pistes.get(p.pisteId)) this.add("black_m", dist);
       }
     }
-    if (p.mode === "ski" && st.hasSkis && !st.xcSkis && !p.butt && p.speed > 3 && p.pisteId && env.pistes.has(p.pisteId)) this.put("pistes", p.pisteId);
+    if (p.mode === "ski" && st.hasSkis && !st.xcSkis && !p.butt && p.speed > 3 && p.pisteId && env.pistes.has(p.pisteId)) {
+      this.put("pistes", p.pisteId);
+      if (env.newYear?.firstDay) this.flag("ny_run");
+    }
     if (p.mode === "lift" && p.liftId) this.put("lifts", p.liftId);
     if (!fresh) {
       if (p.mode === "crashed" && pv.mode !== "crashed") this.add("crashes", 1);
@@ -346,6 +354,20 @@ export class AchEngine {
     }
 
     if (env.remotes > 0) this.flag("mp");
+  }
+
+  private observeNewYear(s: SimState, env: Env): void {
+    const ny = env.newYear;
+    const rockets = s.seasonRockets ?? 0;
+    const lit = rockets < this.prev.rockets;
+    this.prev.rockets = rockets;
+    if (!ny) return;
+    if (ny.tinRead) this.flag("ny_tin");
+    if (lit && ny.eve) this.flag("ny_rocket");
+    if (!ny.season || !env.square || s.interior || s.player.mode === "inside") return;
+    if (Math.hypot(s.player.x - env.square.x, s.player.z - env.square.z) > SQUARE_M) return;
+    if (ny.yearTurns) this.flag("ny_real");
+    if (ny.yearTurns || gameMidnight(s.time)) this.flag("ny_square");
   }
 
   private delta(k: string, cur: unknown): number {

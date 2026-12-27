@@ -103,7 +103,7 @@ export class Guide {
   private body: HTMLElement | null = null;
   private crime: CrimeSpots | null = null;
   private pois: MapPoi[] | null = null;
-  private wp: (Pos & { id: string; name: string }) | null = null;
+  private wp: (Pos & { id: string; name: string; byGame: boolean }) | null = null;
   private pin: GuideTarget | null = null;
   private readonly pace = new TipPace();
   private checkT = 0;
@@ -376,8 +376,9 @@ export class Guide {
     return pickWork(activeEntries(), c, (e) => this.posOf(e, c));
   }
 
-  setWaypoint(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos): void {
-    this.mark(e, p);
+  /** A mark the game set by itself (`byGame`) does not hold the tips back, one the player asked for does. */
+  setWaypoint(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos, byGame = false): void {
+    this.mark(e, p, byGame);
     this.o.closePhone();
     this.o.toast(`${e.name}: follow the arrow.`, "info");
   }
@@ -386,8 +387,8 @@ export class Guide {
     return !!this.o.targeted();
   }
 
-  private mark(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos): void {
-    this.wp = { id: e.id, x: p.x, z: p.z, name: e.name, reach: p.reach };
+  private mark(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos, byGame = false): void {
+    this.wp = { id: e.id, x: p.x, z: p.z, name: e.name, reach: p.reach, byGame };
     this.pin = { x: p.x, z: p.z, label: e.name, icon: e.icon };
     this.o.target(this.pin);
   }
@@ -449,7 +450,7 @@ export class Guide {
       return;
     }
     const turn = this.pace.turn(atNight(hourOfDay(s)));
-    if (turn === "none" || this.wp) return;
+    if (turn === "none" || (this.wp && !this.wp.byGame)) return;
     if (s.blackout || s.player.mode === "drive") return;
     const c = this.ctx();
     const secondDay = s.time >= 1440;

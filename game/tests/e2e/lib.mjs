@@ -98,8 +98,10 @@ export async function warmCloseUps(page) {
   await page.evaluate(drawView, { offset: [4, 2, 4], fov: 45 });
 }
 const CANVAS_SHOT_OPTIONS = ["at", "offset", "fov", "when", "both", "timeout"];
+/** A drawn body goes a third of the way to its pose in a frame, however long the frame was. */
+const SETTLE_FRAMES = 8;
 /** Runs in the page. No hand move of these kinds goes past `t` while it holds, so that a slow page cannot draw one player's ahead of the other's. */
-const holdMoves = ({ own, friend = own, t }) => {
+const holdMoves = ({ own, friend = own, t, settle }) => {
   const { local, remote } = window.__levi.hands;
   const queue = Object.getPrototypeOf(local.q);
   const { step } = queue;
@@ -114,8 +116,12 @@ const holdMoves = ({ own, friend = own, t }) => {
   held.holds = true;
   queue.step = held;
   const there = (q) => q.cur?.kind === kindOf(q) && q.cur.t === t;
+  let frames = 0;
   return {
-    met: () => there(local.q) && [...remote.map.values()].some((e) => there(e.q)),
+    met: () => {
+      frames = there(local.q) && [...remote.map.values()].some((e) => there(e.q)) ? frames + 1 : 0;
+      return frames > settle;
+    },
     where: () =>
       `the own ${own} was at ${local.q.cur?.kind === own ? local.q.cur.t.toFixed(2) : "no"} s, the friend's ${friend} at ${[...remote.map.values()].map(({ q }) => (q.cur?.kind === friend ? q.cur.t.toFixed(2) : "no")).join(" and ") || "no"} s`,
     release: () => void (queue.step = step),
@@ -126,7 +132,7 @@ const holdMoves = ({ own, friend = own, t }) => {
  * No HUD: only the scene. `offset` ([dx, dy, dz] from `at`, the player without it) looks from another side; without it the game
  * camera is used. `when` runs in the page and the frame is drawn in the same task it first returns true, to catch a punch landing.
  * `both: { own: "clink", t: 0.45 }` draws the page's own hand move and a friend's (`friend`, when theirs is another kind) both `t`
- * seconds in: the one ahead waits there for the other. In a room `at` is in room metres, as for `closeUps`. Returns the file.
+ * seconds in: the one ahead waits there for the other, and both a few frames more until their drawn bodies have caught up. In a room `at` is in room metres, as for `closeUps`. Returns the file.
  * Throws when `when` or `both` did not come true in `timeout` ms, for a name that is not a text, for an option it does not know and
  * when the camera would stand outside the room of the point.
  */
@@ -144,7 +150,7 @@ export async function canvasShot(page, label, options = {}) {
   const shot = await page.evaluate(`new Promise((resolve, reject) => {
     const draw = ${drawView};
     const when = ${when ?? "null"};
-    const moves = ${both ? `(${holdMoves})(${JSON.stringify(both)})` : "null"};
+    const moves = ${both ? `(${holdMoves})(${JSON.stringify({ ...both, settle: SETTLE_FRAMES })})` : "null"};
     const finish = (done, value) => {
       moves?.release();
       done(value);

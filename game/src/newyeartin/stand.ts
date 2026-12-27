@@ -3,8 +3,8 @@ import { artMaterial } from "../art/hooks";
 import { canvas, GeoBag, type MatClass, tex } from "../interiors/geo";
 import { clamp, smooth } from "../math.ts";
 import { flameMesh } from "../world/flame";
-import { type Cast, DIP_S, HOOK_S, melted, POUR_S, shapeOf, SPLASH_S, turnLeft } from "./cast";
-import { lumpBlobs } from "./shapes";
+import { type Cast, DIP_S, HOOK_S, melted, POUR_S, SPLASH_S, turnLeft } from "./cast";
+import { drawLump, TIN } from "./lump";
 
 /** Places in the stand's own frame: metres, the front towards +z, the visitor at `FEET` looking the other way. */
 export const FEET = { x: 0, z: 1 } as const;
@@ -40,7 +40,6 @@ const LOG = "#6f4b30";
 const PINE = "#a87b52";
 const SOOT = "#1b1715";
 const STEEL = "#98a1a6";
-const TIN = "#cdd3d8";
 const WATER = "#22323d";
 
 let shared: Record<MatClass, THREE.Material> | null = null;
@@ -240,7 +239,7 @@ export class TinStand {
     if (seed === this.seed) return;
     this.seed = seed;
     const b = new GeoBag();
-    for (const q of lumpBlobs(shapeOf(seed), seed)) b.sphere(q.x, q.y, q.z, q.r, TIN, q.r < 0.08 ? 4 : 7, "solid", q.tall);
+    drawLump(b, seed);
     const { geometry } = b.build(paint()).children[0] as THREE.Mesh;
     this.lump.geometry.dispose();
     this.lump.geometry = this.shadow.geometry = geometry;

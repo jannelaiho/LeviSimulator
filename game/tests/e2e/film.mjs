@@ -2,7 +2,7 @@
 // see the look skill.
 //   node tests/e2e/film.mjs <out dir> [--case villager --case "me@at=-1345,-1645,0&keys=0:W&angle=90"]... [--style kunta]... [--flags a,b]
 //                           [--before <commit>]: the same strips from that commit too, above them in sheet-<style>.jpg
-//                           [--gfx low]: on low graphics
+//                           [--gfx low]: on low graphics; [--low]: as a weak phone gets it
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -22,6 +22,7 @@ const { values: opt, positionals } = parseArgs({
     before: { type: "string" },
     flags: { type: "string", default: "" },
     gfx: { type: "string", default: "high" },
+    low: { type: "boolean", default: false },
   },
 });
 const [out] = positionals;
@@ -39,10 +40,10 @@ async function start(browser, { url, before }, style) {
   // the commit before may not know a flag that this tree adds
   if (!before) page.on("console", (m) => m.text().startsWith("[flags] unknown") && page.errors.push(m.text()));
   if (SOFTWARE) await page.addInitScript(fakePointerLock);
-  await page.addInitScript((gfx) => localStorage.setItem("levisim.gfx", gfx), opt.gfx);
+  await page.addInitScript((gfx) => localStorage.setItem("levisim.gfx", gfx), opt.low ? "low" : opt.gfx);
   await suppressDraws(page);
   await seedPage(page, 1, { silent: true });
-  const query = `&noairport&style=${encodeURIComponent(style)}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}`;
+  const query = `&noairport&style=${encodeURIComponent(style)}${opt.flags ? `&flags=${encodeURIComponent(opt.flags)}` : ""}${opt.low ? "&lowgfx=1" : ""}`;
   await page.goto(`${url}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
   const styles = await page.evaluate(async () => {

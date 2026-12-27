@@ -25,6 +25,7 @@ case "$*" in
   'api repos/{owner}/{repo} --jq '*) echo o/r ;;
   'api repos/o/r --jq .clone_url') echo "$REMOTE" ;;
   'api repos/o/r/pulls?state=all&head=me:claude/task&per_page=100') printf '%s\n' "${PULLS:-[]}" ;;
+  'api repos/o/r/pulls?state=all&head=o:claude/task&per_page=100') printf '%s\n' "${OWNER_PULLS:-[]}" ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
@@ -69,6 +70,8 @@ at claude/task "$work"
 PULLS='[{"number": 5, "state": "open", "merged_at": null, "head": {"sha": "'$work'"}}]' run 2 claude/task
 said 'still has the open pull request #5'
 at claude/task "$work"
+OWNER_PULLS='[{"number": 7, "state": "open", "merged_at": null, "head": {"sha": "'$work'"}}]' run 2 claude/task
+said 'still has the open pull request #7'
 echo 'PASS a branch with unmerged work is left alone'
 
 merged='[{"number": 5, "state": "closed", "merged_at": "2026-12-27T10:00:00Z", "head": {"sha": "'$work'"}}]'
@@ -89,10 +92,33 @@ git commit -q --allow-empty -m 'feat: second'
 second=$(git rev-parse HEAD)
 git update-ref refs/remotes/github/claude/task "$second"
 advance_main four
-PULLS='[{"number": 6, "state": "closed", "merged_at": "2026-12-27T11:00:00Z", "head": {"sha": "0000000000000000000000000000000000000001"}}]' run 0 claude/task
+PULLS='[{"number": 6, "state": "closed", "merged_at": "2099-01-01T00:00:00Z", "head": {"sha": "0000000000000000000000000000000000000001"}}]' run 0 claude/task
 at claude/task "$newest"
 ! git rev-parse -q --verify refs/remotes/github/claude/task >/dev/null || { echo 'FAIL the deleted remote branch is still remembered' >&2; exit 1; }
 echo 'PASS a pushed branch that the merge rebased starts again, and its deleted remote branch is forgotten'
+
+git commit -q --allow-empty -m 'feat: pushed after the merge'
+after=$(git rev-parse HEAD)
+git update-ref refs/remotes/github/claude/task "$after"
+PULLS='[{"number": 6, "state": "closed", "merged_at": "2026-12-27T11:00:00Z", "head": {"sha": "'$second'"}}]' run 2 claude/task
+said 'made after its pull request merged, or never pushed'
+at claude/task "$after"
+git update-ref -d refs/remotes/github/claude/task
+git reset -q --hard "$newest"
+echo 'PASS a commit pushed after the merge is kept'
+
+git checkout -q --detach
+git commit -q --allow-empty -m 'feat: on no branch'
+loose=$(git rev-parse HEAD)
+run 2 claude/task
+said 'HEAD is detached at a commit that is on no branch'
+at HEAD "$loose"
+git checkout -q claude/task
+mkdir -p sub "$(git rev-parse --git-path rebase-merge)"
+(cd sub && run 2 claude/task)
+said 'a rebase is in progress'
+rmdir "$(git rev-parse --git-path rebase-merge)" sub
+echo 'PASS a commit on no branch and a rebase in progress stop it, from a subfolder too'
 
 git commit -q --allow-empty -m 'feat: thrown away'
 advance_main five

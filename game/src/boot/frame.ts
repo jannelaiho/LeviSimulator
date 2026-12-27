@@ -29,6 +29,7 @@ import type { InteriorSystem } from "../interiors";
 import type { Game } from "./game";
 import { riseAcross, riseAhead } from "../npc/skiFeet";
 import { staysPut } from "./trip";
+import { frameSeconds } from "./frameSeconds";
 import { jumpBlocked, tickHolds } from "./input";
 import { openVenueCounter, overlayOpen } from "./overlays";
 import type { PromptLine } from "./promptLine";
@@ -126,7 +127,7 @@ export class FrameLoop {
     const menuOpen = overlayOpen(g) || wheels.isOpen;
     if (menuOpen && !this.menuWasOpen) closeAudioSettings();
     this.menuWasOpen = menuOpen;
-    let dt = Math.min(0.1, (now - run.last) / 1000);
+    let dt = frameSeconds(now, run.last);
     run.last = now;
     this.clock += dt;
     const { state } = run;

@@ -1,7 +1,7 @@
 // Plays the game as a person at the keyboard does, for play-test steps: `lib.play` in docs/agent-testing-run.md.
 // Every move is a key. Only the camera is turned by script, in place of the mouse, and a goal over 60 m away is first
 // brought near with a teleport (goNear) by everything but walk and ski.
-import { SLACK, pressAction, resumeGame, simWait, sleep, teleport, until } from "../lib.mjs";
+import { SLACK, pressAction, resumeGame, simWait, sleep, teleport, touchHands, until, untilNode, visibleCentre } from "../lib.mjs";
 import { LAYOUTS, typedOn } from "./layouts.mjs";
 import { planRoute } from "./route.mjs";
 import { HILL } from "./sledhill.mjs";
@@ -224,11 +224,19 @@ const outdoors = async (page, what) => {
   if (room) throw new Error(`${what}: the player is indoors, in ${room}; leave(page) first`);
 };
 const wheel = (page) => page.evaluate(() => window.__levi.choice.info);
+
+/**
+ * Which wheel is open: "choice" (a counter, a quest giver), "gear" (the Tab wheel, on a phone the bag and smile buttons) or
+ * null. An open wheel is `position: fixed`, so its `offsetParent` is null and reads as closed.
+ */
+export const wheelOpen = (page) =>
+  page.evaluate(() => (window.__levi.choice.info.open ? "choice" : document.documentElement.classList.contains("wheel-open") ? "gear" : null));
 // what takes the movement keys, so that a walk would stand still
 const covered = (page) =>
   page.evaluate(() => {
     const { choice, phone, cutscene } = window.__levi;
     if (choice.info.open) return `the wheel "${choice.info.title}" is open; closeWheel(page) first`;
+    if (document.documentElement.classList.contains("wheel-open")) return "the gear wheel is open; closeWheel(page) first";
     if (phone?.isOpen) return "the phone is open";
     return cutscene?.playing?.() ? "a scene is playing; skipScene(page) first" : null;
   });
@@ -459,14 +467,15 @@ export async function pick(page, id, { touch = false } = {}) {
   await sleep(400);
 }
 
-/** Closes the wheel, whichever page of it is open, with taps on its middle when `touch` is set. */
+/** Closes the choice wheel, whichever page of it is open, with taps on its middle when `touch` is set, and the gear wheel, always with Escape. */
 export async function closeWheel(page, { touch = false } = {}) {
-  for (let i = 0; i < 4 && (await wheel(page)).open; i++) {
-    if (touch) await (await fingers(page)).tap(WHEEL_BACK);
+  for (let i = 0, open; i < 4 && (open = await wheelOpen(page)); i++) {
+    if (touch && open === "choice") await (await fingers(page)).tap(WHEEL_BACK);
     else await page.keyboard.press("Escape");
     await sleep(400);
   }
-  if ((await wheel(page)).open) throw new Error("closeWheel: the wheel stays open");
+  const still = await wheelOpen(page);
+  if (still) throw new Error(`closeWheel: the ${still} wheel stays open`);
 }
 
 /** Holds X until the scene that is playing ends. Returns whether there was one. */
@@ -1378,6 +1387,90 @@ async function getOut(page) {
     throw new Error("E did not get the player out of the vehicle");
 }
 
+const onTouch = (page) => page.evaluate(() => document.documentElement.classList.contains("touch"));
+
+const PHONE_MS = 3000;
+
+// a phone that still slides in has its buttons somewhere else a moment later, and a tap then lands on the neighbour
+const standsStill = (page, selector) =>
+  untilNode(async () => {
+    const at = await visibleCentre(page, selector);
+    await sleep(150);
+    const now = await visibleCentre(page, selector);
+    if (!at || !now || at.x !== now.x || at.y !== now.y) return null;
+    const onTop = await page.evaluate(
+      ([selector, { x, y }]) => [...document.querySelectorAll(selector)].some((e) => e.contains(document.elementFromPoint(x, y))),
+      [selector, now],
+    );
+    return onTop ? now : null;
+  }, PHONE_MS);
+
+const hands = new WeakMap();
+async function press(page, selector) {
+  if (!(await onTouch(page))) return page.click(selector);
+  const at = await standsStill(page, selector);
+  if (!at) throw new Error(`nothing to tap at ${selector}: it is not shown, still moves or lies under something else`);
+  if (!hands.has(page)) hands.set(page, await touchHands(page));
+  await hands.get(page).tap(at);
+}
+
+const lastSaid = (page) => page.evaluate(() => window.__play?.toasts.at(-1)?.text ?? "nothing");
+
+/**
+ * Opens the phone when it is closed, with P or, on a touch page, a tap on the phone button, after closing any wheel.
+ * Returns whether it had to. Throws when the phone stays closed.
+ */
+export async function openPhone(page) {
+  await ready(page);
+  if (await page.evaluate(() => window.__levi.phone.isOpen)) return false;
+  await closeWheel(page);
+  const touch = await onTouch(page);
+  if (touch) await press(page, ".tc-ph");
+  else await page.keyboard.press("KeyP");
+  if (!(await until(page, () => window.__levi.phone.isOpen, null, PHONE_MS)))
+    throw new Error(`openPhone: ${touch ? "a tap on the phone button" : "P"} did not open the phone; the game last said: ${await lastSaid(page)}`);
+  return true;
+}
+
+// Runs in the page. Null while one phone page turns into the next.
+function phoneView() {
+  if (window.__levi.phone.selfie) return "camera";
+  if (!window.__levi.phone.isOpen) return "closed";
+  const shown = (selector) => [...document.querySelectorAll(selector)].some((e) => e.checkVisibility());
+  const views = [shown(".ph.show .ph-home") && "home", shown(".ph.show .fg-tabs [data-t=cam]") && "feed"].filter(Boolean);
+  return views.length === 1 ? views[0] : views.length ? null : "other";
+}
+
+/**
+ * Opens the phone's camera from wherever the phone is, through Frostagram as a player does: the front camera, or with
+ * `back: true` the back one. Throws when the camera does not come up.
+ */
+export async function openCamera(page, { back = false } = {}) {
+  await openPhone(page);
+  const view = async () => (await until(page, phoneView, null, PHONE_MS)) ?? "between two pages";
+  if ((await view()) === "other") {
+    await page.evaluate(() => window.__levi.phone.close());
+    await openPhone(page);
+  }
+  if ((await view()) === "home") {
+    const n = await page.evaluate(() => [...document.querySelectorAll(".ph.show .ph-app")].find((app) => app.textContent.includes("Frostagram"))?.dataset.n);
+    if (!n) throw new Error("openCamera: the phone has no Frostagram");
+    await press(page, `.ph.show .ph-app[data-n="${n}"]`);
+    if (!(await untilNode(async () => ["feed", "camera"].includes(await page.evaluate(phoneView)), PHONE_MS)))
+      throw new Error(`openCamera: Frostagram did not open, the phone shows ${await view()}`);
+  }
+  if ((await view()) === "feed") await press(page, ".ph.show .fg-tabs [data-t=cam]");
+  if (!(await until(page, () => window.__levi.phone.selfie, null, PHONE_MS)))
+    throw new Error(`openCamera: the camera did not come up, the phone shows ${await view()}; the game last said: ${await lastSaid(page)}`);
+  // the sheet of the last photo keeps the camera from taking the next one
+  await page.evaluate(() => window.__levi.phone.feed.closeSheet(false));
+  if ((await page.evaluate(() => window.__levi.phone.backCamera)) !== back) {
+    await press(page, ".ph-sf.show [data-a=lens]");
+    if (!(await until(page, (back) => window.__levi.phone.backCamera === back, back, PHONE_MS)))
+      throw new Error(`openCamera: Flip did not turn to the ${back ? "back" : "front"} camera`);
+  }
+}
+
 /**
  * Leaves a player on foot with nothing open: ends a scene, closes wheels, panels, cards and the phone, gets up, leaves the
  * room, the vehicle or the lift and takes the skis off. Returns what it could not end, as a list of texts. The players tool calls it
@@ -1408,6 +1501,17 @@ export async function clear(page) {
   await attempt(() => wearSkis(page, false));
   const mode = await page.evaluate(() => window.__levi.state.player.mode).catch(() => "gone");
   if (!left.length && mode !== "walk") left.push(`the player is still in mode "${mode}"`);
+  // the touch buttons come back a moment after the phone or its camera has closed
+  if (
+    !left.length &&
+    !(await until(
+      page,
+      () => !document.documentElement.classList.contains("touch") || document.querySelector(".tc-ph")?.getBoundingClientRect().width > 0,
+      null,
+      3000,
+    ))
+  )
+    left.push("the touch buttons are still hidden");
   return left;
 }
 

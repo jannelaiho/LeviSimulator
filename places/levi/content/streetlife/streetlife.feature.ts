@@ -87,6 +87,8 @@ function handOf(out: THREE.Vector3, pose: Pose, look: Look, left: boolean, m: Re
 
 interface Member {
   key: string;
+  wire: string;
+  light: string;
   who: Person;
   tweak: (l: Look) => void;
   own: NonNullable<Actor["own"]>;
@@ -135,6 +137,8 @@ class Stage {
       const strike = POSES[who.pose ?? "stand"];
       return {
         key: `${id}:${i}`,
+        wire: `sparkler:${i}`,
+        light: `sparks:${i}`,
         who,
         tweak: (l) => {
           if (who.outfit !== "kid") Object.assign(l, castLook(l, who.outfit, who.cast));
@@ -273,11 +277,11 @@ export class StreetLife {
   }
 
   /** The mesh of something carried, made when somebody first comes close enough to see it. */
-  private hold(g: Stage, name: Parameters<typeof buildHeld>[0], whose = ""): HeldMesh {
-    let m = g.held.get(name + whose);
+  private hold(g: Stage, name: Parameters<typeof buildHeld>[0], slot: string = name): HeldMesh {
+    let m = g.held.get(slot);
     if (!m) {
       m = buildHeld(name);
-      g.held.set(name + whose, m);
+      g.held.set(slot, m);
       this.ctx.scene.add(m);
     }
     return m;
@@ -294,7 +298,7 @@ export class StreetLife {
     if (held === "letter" || held === "cork" || held === "packet") {
       handOf(_hand, motion.pose, a.look, false, motion);
       put(this.hold(g, held), _m.compose(_hand, _q.setFromAxisAngle(UP, a.yaw), ONE));
-    } else if (held === "sparkler") this.sparkle(g, key, a, motion);
+    } else if (held === "sparkler") this.sparkle(g, m, a, motion);
     else if (held === "broom") this.sweep(g, a, motion);
     else if (held) this.play(g, held);
     if (g.id === "sieppuratie") this.feed(g, a, motion, near);
@@ -311,12 +315,12 @@ export class StreetLife {
     put(this.hold(g, "bellows"), _m.compose(_p, _q.identity(), _s.set(0.2 + pull * 1.3, 1, 1)).premultiply(BODY.torso));
   }
 
-  private sparkle(g: Stage, key: string, a: Actor, motion: ReturnType<typeof placeFigure>): void {
+  private sparkle(g: Stage, who: Member, a: Actor, motion: ReturnType<typeof placeFigure>): void {
     handOf(_hand, motion.pose, a.look, false, motion);
-    put(this.hold(g, "sparkler", key), _m.compose(_hand, _q.setFromAxisAngle(UP, a.yaw), ONE));
+    put(this.hold(g, "sparkler", who.wire), _m.compose(_hand, _q.setFromAxisAngle(UP, a.yaw), ONE));
     const n = Math.floor(g.seconds * SPARK_TURNS_PER_S) + a.seed * 100;
     _turn.set(dealt(n) * 6.283, dealt(n + 0.37) * 6.283, 0);
-    put(this.hold(g, "sparks", key), _m.compose(sparkAt(_p, _hand, a.yaw), _q.setFromEuler(_turn), _s.setScalar(0.75 + 0.5 * dealt(n + 0.71))));
+    put(this.hold(g, "sparks", who.light), _m.compose(sparkAt(_p, _hand, a.yaw), _q.setFromEuler(_turn), _s.setScalar(0.75 + 0.5 * dealt(n + 0.71))));
   }
 
   private sweep(g: Stage, a: Actor, motion: ReturnType<typeof placeFigure>): void {

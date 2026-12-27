@@ -435,8 +435,8 @@ export const SCENES = {
   },
   rakettivahti: {
     street: "Ylä-Levin tie",
-    at: [-800.4, -2063.1],
-    yaw: 1.59,
+    at: [-831.2, -1761],
+    yaw: -1.5,
     hours: [12, 19],
     days: [12, 27, 12, 31],
     people: [{ who: "Rocket owner", outfit: "local", cast: "liftMechanic", at: [-0.55, 0.35], looksAt: [-0.55, -2], pose: "onWatch" }],

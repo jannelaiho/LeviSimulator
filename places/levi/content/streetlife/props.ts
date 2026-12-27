@@ -302,7 +302,7 @@ function kicksled(g: Ground): Geo[] {
   for (let i = 0; i < 24; i++) {
     const bx = 0.075 + (i % 6) * 0.058;
     const bz = z - 0.096 + Math.floor(i / 6) * 0.064;
-    const lemonade = i % 6 && i < 20;
+    const lemonade = i >= 4;
     out.push(
       prep(new THREE.CylinderGeometry(0.012, 0.027, 0.09, 5, 1, true).translate(bx, floor + 0.245, bz), lemonade ? "#d9dfd6" : "#5a3a1c"),
       prep(new THREE.CircleGeometry(0.014, 5).rotateX(-Math.PI / 2).translate(bx, floor + 0.29, bz), lemonade ? "#e3b21f" : "#c9c4b6"),

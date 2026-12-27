@@ -53,6 +53,24 @@ const apart = [];
 for (const [id, s] of dated)
   for (const [other, o] of scenes)
     if (other !== id && !M.walks(o) && Math.hypot(o.at[0] - s.at[0], o.at[1] - s.at[1]) < 60) apart.push(`${id} is beside ${other}`);
+/** twice as far as anybody is heard, and some more */
+const CLEAR_OF_WALKERS_M = 30;
+for (const [other, w] of scenes.filter(([, o]) => M.walks(o))) {
+  const pts = f.roads.find((r) => r.name === w.street).points;
+  let gone = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const long = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    for (let m = 0; m < long; m += 2) {
+      const at = gone + m;
+      if (at < w.from || at > w.to) continue;
+      const x = pts[i - 1][0] + ((pts[i][0] - pts[i - 1][0]) * m) / long;
+      const z = pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * m) / long;
+      for (const [id, s] of dated)
+        if (Math.hypot(s.at[0] - x, s.at[1] - z) < CLEAR_OF_WALKERS_M && !apart.includes(`${id} is beside ${other}`)) apart.push(`${id} is beside ${other}`);
+    }
+    gone += long;
+  }
+}
 ok(!apart.length, `a dated scene has its own stretch of street (${apart.join() || "all"})`);
 
 const wayTo = (street, x, z) => {

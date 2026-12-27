@@ -19,7 +19,7 @@ import { onFeedStat } from "../player/frostafeed";
 import { season, seasonDateMoved, toRealNewYear } from "../season";
 import { tinMark } from "../newyeartin/castMark";
 import { VILLAGE_SQUARE } from "../sim/hopSpots";
-import { forgetNewYear, noNewYear, tellNewYear } from "./newYear";
+import { forgetNewYear, type NewYearNow, noNewYear, tellNewYear } from "./newYear";
 
 export interface AchOptions {
   world: World;
@@ -32,6 +32,8 @@ export interface AchOptions {
   pbs?: (charId: string) => Record<string, { v: number }>;
   save: () => boolean;
 }
+
+type AchEnv = Env & { newYear: NewYearNow };
 
 const POLL = 0.25;
 const TOAST_GAP = 15_000;
@@ -63,7 +65,7 @@ export class Achievements {
   readonly live = mayEarn();
   private readonly anyDate = localTest();
   private engines = new Map<string, AchEngine>();
-  private env: Env;
+  private env: AchEnv;
   private t = 0;
   private tinT = TIN_LOOK_S;
   private saveT = 0;
@@ -140,7 +142,7 @@ export class Achievements {
     return e;
   }
 
-  private makeEnv(): Env {
+  private makeEnv(): AchEnv {
     const f = this.o.world.features;
     const pistes = new Map<string, boolean>();
     for (const p of f.pistes) if (p.type === "downhill") pistes.set(p.id, p.difficulty === "advanced" || p.difficulty === "expert");
@@ -178,7 +180,7 @@ export class Achievements {
     const env = this.env;
     env.aurora = weather.aurora;
     env.remotes = this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
-    const ny = (env.newYear ??= noNewYear());
+    const ny = env.newYear;
     if (this.anyDate || !seasonDateMoved()) tellNewYear(ny, season(), toRealNewYear());
     else forgetNewYear(ny);
     if (!ny.tinRead && (this.tinT += step) >= TIN_LOOK_S) {

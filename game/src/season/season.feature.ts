@@ -25,6 +25,7 @@ export default defineFeature("season", {
       wheels: ctx.get("wheels"),
       hands: ctx.get("hands").local,
       net: ctx.get("net"),
+      choice: ctx.ui.choice,
       cheerIndoors: (seconds) => ctx.get("interiors").fight.celebrate(seconds),
     });
     const canvas = ctx.renderer.domElement;

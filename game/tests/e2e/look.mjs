@@ -284,6 +284,12 @@ const PLACES = {
     return r.points[r.points.length >> 1];
   },
   liftbottom: (L) => L.world.features.lifts[0].points[0],
+  // the reindeer statue stands in the planter that the seats tori:0:* go round
+  statue: () => {
+    const rim = window.__seats.list.filter((seat) => seat.key.startsWith("tori:0:"));
+    const middle = (axis) => rim.reduce((sum, seat) => sum + seat[axis], 0) / rim.length;
+    return [middle("x"), middle("z") + 6];
+  },
 };
 
 function parseStop(s, venue = false) {

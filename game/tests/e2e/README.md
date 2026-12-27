@@ -138,7 +138,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8787 /tmp/look --a
 ```
 
 Options: `--at <place|x,z>[@yaw=,dist=,pitch=]` (repeat for several stops; places are `square`, `hotel`,
-`frontslope`, `summit`, `mainroad`, `liftbottom`), `--yaw`, `--dist`, `--pitch`, `--time HH:MM`,
+`frontslope`, `summit`, `mainroad`, `liftbottom`, `statue`), `--yaw`, `--dist`, `--pitch`, `--time HH:MM`,
 `--venue <id>[:<point>]` (repeat; inside a venue), `--weather clear|overcast|lightsnow|snow|heavysnow`, `--low`, `--phone`, `--flags=a,b` (only on a dev server; a frozen build needs
 `VITE_FLAGS`), `--shot <name>` (repeat for several pictures, each with its own `--do`, `--time`, `--weather` and `--cam`), `--hide`, `--only` and `--crop` for one picture, `--no-hud` for all, `--tree spruce|snow|pine|birch[@dist=m]` (a lone tree near the `--at` before it, from that far), `--perf <seconds>` (with `--uncapped` for no 60 fps limit), `--settle <frames>` and `--roots` to measure how many calls and
 triangles each top-level scene root contributes. `--front` looks at the avatar's face (also `@front=1` on one stop),

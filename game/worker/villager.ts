@@ -24,18 +24,23 @@ const BODY_MAX = 4096;
 const SORT_MS = 2000;
 const REPLY_MS = 2500;
 const GUARD_MS = 2000;
+const STORE_MS = 1000;
 const BURST = 8;
 const REFILL_MS = 4000;
-/** An answer takes about 27 of the 10,000 free neurons a day (own estimate). What lies between the two is kept for lines that are not play. */
-const A_DAY = { net: 40, all: 260 };
-const A_DAY_AT_MOST = { net: 80, all: 340 };
+/** The free amount is 10,000 neurons a day. By an own estimate a line takes 6 to sort and 21 more to answer. */
+const A_DAY = {
+  line: { net: 120, all: 700 },
+  answer: { net: 40, all: 180 },
+  "gentle answer": { net: 40, all: 50 },
+};
 const SELF_HARM = /\bS11\b/;
-
-type Used = { net: number; all: number };
 
 export interface ModelEnv {
   AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
-  SCORES?: { idFromName(name: string): unknown; get(id: unknown): { villagerAnswer(net: string, most: Used): Promise<Used | null> } };
+  SCORES?: {
+    idFromName(name: string): unknown;
+    get(id: unknown): { villagerCount(what: string, net: string, most: { net: number; all: number }): Promise<boolean> };
+  };
 }
 
 type Ai = NonNullable<ModelEnv["AI"]>;
@@ -277,9 +282,13 @@ async function verdict(ai: Ai, said: string, answer: string): Promise<"safe" | "
   return SELF_HARM.test(out) ? "sad" : "bad";
 }
 
-async function usedToday(env: ModelEnv, net: string): Promise<Used | null> {
+/** Counts one more of these today, unless there were enough already. */
+async function fitsToday(env: ModelEnv, what: keyof typeof A_DAY, net: string): Promise<boolean> {
+  if (localTest(env)) return true;
   if (!env.SCORES) throw new Error("no store to count the day in");
-  return env.SCORES.get(env.SCORES.idFromName("global")).villagerAnswer(net, A_DAY_AT_MOST);
+  const fits = await within(STORE_MS, env.SCORES.get(env.SCORES.idFromName("global")).villagerCount(what, net, A_DAY[what]));
+  if (!fits) console.warn(`[villager] enough for today: ${what}`);
+  return fits;
 }
 
 export async function villagerRoute(req: Request, env: ModelEnv): Promise<Response> {
@@ -289,21 +298,21 @@ export async function villagerRoute(req: Request, env: ModelEnv): Promise<Respon
   const ask = got.status === 200 ? readAsk(got.body) : null;
   if (!ask) return new Response("Bad request", { status: 400 });
   const tongue = tongueOf(ask.said);
-  if (moodOfTalk(ask.said, ask.before) === "desperate") return answered(SERIOUS[tongue]);
+  const mood = moodOfTalk(ask.said, ask.before);
+  if (mood === "desperate") return answered(SERIOUS[tongue]);
   const net = netOfReq(req);
   const now = Date.now();
   if (!localTest(env) && !pace.take(net, BURST, REFILL_MS, now)) return nothing("pace");
-  if (badName(ask.said)) return nothing("words");
   const before = ask.before.filter((t) => !badName(t.said) && !badName(t.answer));
   let gentle = needsGentle(ask.said, ask.before);
-  const silent = (why: Why): Response => (gentle ? answered(KIND[tongue]) : nothing(why));
+  const silent = (why: Why): Response => (mood === "uneasy" ? answered(SERIOUS[tongue]) : gentle ? answered(KIND[tongue]) : nothing(why));
   try {
-    const used = localTest(env) ? { net: 0, all: 0 } : await usedToday(env, net);
-    if (!used) return silent("day");
+    if (!(await fitsToday(env, "line", net))) return silent("day");
     const kind = await sorted(env.AI, ask, before);
     if (kind === "SOS") return answered(SERIOUS[tongue]);
     gentle ||= kind === "SAD";
-    if (!gentle && (used.net >= A_DAY.net || used.all >= A_DAY.all)) return nothing("day");
+    if (badName(ask.said)) return silent("words");
+    if (!(await fitsToday(env, gentle ? "gentle answer" : "answer", net))) return silent("day");
     const messages = [
       { role: "system", content: brief(ask, tongue, gentle) },
       ...before.flatMap((t) => [

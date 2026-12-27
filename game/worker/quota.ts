@@ -34,11 +34,8 @@ export class Quota {
 
   /** Whether one more fits, without counting it. */
   fits(kind: string, tag: string, max: number, now: number): boolean {
-    return max === Number.POSITIVE_INFINITY || this.used(kind, tag, now) < max;
-  }
-
-  used(kind: string, tag: string, now: number): number {
-    return Number(this.exec(`SELECT n FROM quota WHERE kind = ? AND tag = ? AND until > ?`, kind, tag, now)[0]?.n ?? 0);
+    const row = max === Number.POSITIVE_INFINITY ? undefined : this.exec(`SELECT n FROM quota WHERE kind = ? AND tag = ? AND until > ?`, kind, tag, now)[0];
+    return Number(row?.n ?? 0) < max;
   }
 
   count(kind: string, tag: string, now: number): void {

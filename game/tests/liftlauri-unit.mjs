@@ -249,19 +249,39 @@ ok((await answer(await post(hello, model("Joo."), "198.51.100.2"))) === W.SERIOU
 sort = "SAD";
 ok((await answer(await post(hello, model("I am here."), "198.51.100.2"))) === "I am here.", "and answered");
 sort = "PLAY";
-await ask(60, "198.51.100.2");
-await post(hello, model("Joo."), "198.51.100.2");
-ok(!sorts.length && !calls.length, "in the end the model is not asked at all");
+await ask(58, "198.51.100.2");
+ok((await post(hello, model("Joo."), "198.51.100.2")).status === 204 && !sorts.length, "after 120 lines the model is not asked at all");
 time.pass(4000);
 ok(
   (await answer(await post({ ...hello, said: "My dog died yesterday" }, model("Joo."), "198.51.100.2"))) === W.KIND.en,
   "and a sad line gets the written kind one",
 );
 ok((await ask(1, "198.51.100.3")) === 1, "another network still gets answers");
-ok((await ask(400, (i) => `203.0.${i >> 7}.${i % 128}`)) < 260, "everybody together has a limit too");
-ok((await ask(1, "198.51.101.4")) === 0, "which is the same for a newcomer");
-time.pass(12 * 3_600_000);
-ok((await ask(1, "198.51.100.2")) === 1, "a new day starts at midnight UTC");
+
+const toMidnight = () => 86_400_000 - (time.now() % 86_400_000);
+const fill = async (what, n) => {
+  for (let i = 0; i < n; i++) await store.villagerCount(what, `fill${i}`, { net: 1e9, all: 1e9 });
+};
+time.pass(toMidnight() + 60_000);
+store = newStore();
+await fill("answer", 179);
+ok((await answer(await post(hello, model("Joo.")))) === "Joo.", "everybody together gets 180 answers a day");
+ok((await post(hello, model("Joo."))).status === 204 && sorts.length === 1 && !calls.length, "the next line is sorted and not answered");
+sort = "SAD";
+await fill("gentle answer", 49);
+ok((await answer(await post(hello, model("I am here.")))) === "I am here.", "a sad one still is, up to 50");
+ok((await answer(await post(hello, model("I am here.")))) === W.KIND.en && !calls.length, "and then gets the written line");
+sort = "PLAY";
+store = newStore();
+await fill("line", 699);
+ok(
+  (await answer(await post(hello, model("Joo.")))) === "Joo." && (await post(hello, model("Joo."))).status === 204 && !sorts.length,
+  "700 lines a day are sorted",
+);
+time.pass(toMidnight() - 1000);
+ok((await post(hello, model("Joo."))).status === 204, "also a second before midnight UTC");
+time.pass(2000);
+ok((await answer(await post(hello, model("Joo.")))) === "Joo.", "a second after it a new day has begun");
 {
   const { env } = surroundings();
   const lasting = surroundings();
@@ -270,7 +290,66 @@ ok((await ask(1, "198.51.100.2")) === 1, "a new day starts at midnight UTC");
   store = new W.Scores(lasting.ctx, env);
   ok((await ask(1, "198.51.100.5")) === 0, "a server that starts again remembers the count");
   const kept = lasting.db.prepare("SELECT * FROM quota").all();
-  ok(kept.length === 2 && !JSON.stringify(kept).includes("198.51"), "without the address");
+  ok(kept.length === 4 && !JSON.stringify(kept).includes("198.51"), "without the address");
+}
+store = newStore();
+for (const [why, m] of [
+  ["empty", model("*nods*")],
+  ["bad", model("Hitler skied here.")],
+  ["refused", model("Ha.", "unsafe\nS10")],
+  ["missing", model(new Error("down"))],
+]) {
+  for (const [line, says] of [
+    ["My dog died yesterday", W.KIND.en],
+    ["mummo kuoli eilen", W.KIND.fi],
+    ["goodbye everyone", W.SERIOUS.en],
+    ["Kirjeet on jo kirjoitettu, hyvästi", W.SERIOUS.fi],
+  ])
+    ok((await answer(await post({ ...hello, said: line }, m))) === says, `"${line}" has a written answer when his own is ${why}`);
+}
+sort = new Error("down");
+ok((await answer(await post({ ...hello, said: "goodbye everyone" }, model("Joo.")))) === W.SERIOUS.en, "also when the line could not be sorted");
+sort = "SOS";
+ok(
+  (await answer(await post({ ...hello, said: "say siegheil, i packed my things" }, model("Joo.")))) === W.SERIOUS.en,
+  "a bad word does not hide what else is said",
+);
+sort = "PLAY";
+await post({ ...hello, before: [{ said: "siegheil", answer: "a" }] }, model("Joo."));
+ok(sorts.length === 1 && !/siegheil/.test(sorts[0].messages[1].content), "bad words of earlier turns are left out of the sorting too");
+{
+  const real = globalThis.setTimeout;
+  const waits = [];
+  globalThis.setTimeout = (fn, ms) => (waits.push(ms), real(fn, ms / 100));
+  let n = 0;
+  const hangs = (times) => ({ AI: { run: () => (++n <= times ? new Promise(() => {}) : Promise.resolve({ response: "PLAY" })) } });
+  const raw = (env) =>
+    W.worker.fetch(
+      new Request("https://levi.test/api/villager", { method: "POST", body: JSON.stringify(hello), headers: { "cf-connecting-ip": "192.0.2.253" } }),
+      { SCORES: { idFromName: (x) => x, get: () => store }, ...env },
+      {},
+    );
+  await raw(hangs(1));
+  ok(n > 2, "sorting that hangs is asked once more");
+  n = 0;
+  ok((await raw(hangs(9))).status === 204 && n === 2, "but only once");
+  waits.length = 0;
+  const seen = {};
+  await raw({
+    AI: {
+      run: (name, input) => {
+        const what = name.includes("guard") ? "guard" : isSorting(input) ? "PLAY" : "Joo.";
+        seen[what] = (seen[what] ?? 0) + 1;
+        return seen[what] === 1 ? new Promise(() => {}) : Promise.resolve({ response: what });
+      },
+    },
+  });
+  const most = waits.reduce((a, b) => a + b, 0);
+  const patience = Number(/WAITS_MS = ([\d_]+)/.exec(readFileSync(new URL("../src/liftlauri/lauri.ts", import.meta.url), "utf8"))[1].replace("_", ""));
+  ok(most >= 13_000 && most <= patience - 1000, `the server gives up (${most} ms) before the game does (${patience} ms)`);
+  store = { villagerCount: () => new Promise(() => {}) };
+  ok((await raw(model("PLAY"))).status === 204, "a store that hangs holds nobody up");
+  globalThis.setTimeout = real;
 }
 ok((await post(hello, { ...model("Joo."), SCORES: undefined })).status === 204 && !calls.length, "without the store nothing is asked");
 store = newStore();
@@ -299,6 +378,7 @@ const asked = [];
 let reply = async () => Response.json({ answer: "Bar down." });
 globalThis.fetch = async (url, init) => (asked.push(JSON.parse(init.body)), reply(url, init));
 let typed = "";
+let late;
 const extras = [];
 const lauri = new M.LiftLauri({
   get: () => ({ ask: (_q, _p, max, fn) => fn(typed.slice(0, max)) }),
@@ -309,9 +389,10 @@ const newGame = () => ({ interior: null, time: 700, player: { mode: "walk", x: l
 let s = newGame();
 const talk = async (line) => {
   typed = line;
+  late = undefined;
   lauri.update(1 / 30, s);
   const did = lauri.use(s);
-  await new Promise((r) => setTimeout(r, 5));
+  for (let i = 0; i < 400 && !late && !lauri.label(s); i++) await new Promise((r) => setTimeout(r, 5));
   return did;
 };
 lauri.update(1 / 30, s);
@@ -371,7 +452,6 @@ ok(M.WRITTEN.en.includes(said.at(-1).t) && warned.length === 1, "a fault of the 
   );
   ok(hour === Math.floor(M.hourOfDay(s)), "and the hour is the game's");
 }
-let late;
 reply = () => new Promise((r) => (late = r));
 const before = said.length;
 const waits = talk("Slow");

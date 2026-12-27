@@ -938,10 +938,11 @@ for (const last of ["aino", "bertta"]) {
   const store = ach.store;
   store.of("aino").init = true;
   ach.update(0.3, trip, true);
-  ach.engine().add("crashes", 1);
+  ach.engine().put("pistes", "1");
   ach.update(0.3, trip, true);
   store.flush();
-  ok(new M.AchStore().of("aino").m.crashes === 1, "progress towards an achievement is written for the character played");
+  ok(ach.log.length === 0, "one piste of the five earns no achievement");
+  ok(new M.AchStore().of("aino").s.pistes?.length === 1, "progress towards an achievement is written for the character played");
   const scores = Object.create(M.Scores.prototype);
   Object.assign(scores, { store: new M.ScoreStore(), o: { char, net }, notes: new Map(), log: [], uploads: false });
   scores.onReport({ board: "town.conga", value: 7 });

@@ -33,6 +33,8 @@ export interface Vec3Like {
 }
 
 export interface PlayOpts extends SfxOpts {
+  /** Out in the open: a player who is indoors hears it through the wall, dull and quieter. */
+  outside?: boolean;
   delay?: number;
   bus?: "sfx" | "amb" | "ui" | "music";
   ref?: number;
@@ -115,6 +117,8 @@ type BodyLike = { x: number; z: number; y?: number; role?: string | null };
 /** `MotorLike.type` of an electric multicopter, next to the traffic types of npc/vehicles.ts */
 export const ROTOR = 9;
 /** a sound further off than this many times its full-volume distance is under a thirtieth of its volume */
+const WALL_HZ = 1200;
+const WALL_GAIN = 0.35;
 const EARSHOT_REFS = 30;
 
 /** snow under skis and runners: a fast run is about as loud as a bar, not louder than everything */
@@ -335,8 +339,11 @@ export class GameAudio {
     try {
       if (pos) {
         const p = e.panner(pos.x, pos.y, pos.z, opts.ref ?? 5, 1, 2000);
-        p.connect(bus);
-        if (opts.reverb) p.connect(e.gain(opts.reverb, e.reverbIn));
+        if (opts.outside && this.indoors && this.outsideIn) p.connect(this.outsideIn);
+        else {
+          p.connect(bus);
+          if (opts.reverb) p.connect(e.gain(opts.reverb, e.reverbIn));
+        }
         out = p;
       }
       return playRecipe(e, name, t, out, opts);
@@ -357,6 +364,7 @@ export class GameAudio {
   /** Engines that are not traffic. The owner updates its entry in place and clears `active` when it stops. */
   readonly motors: MotorLike[] = [];
   private indoors = false;
+  private outsideIn: BiquadFilterNode | null = null;
   private still = false;
 
   private analyser: AnalyserNode | null = null;
@@ -422,6 +430,7 @@ export class GameAudio {
     const S = (p: AudioParam, tc = 0.12, branch?: Fader) => new Smooth(c, p, tc, branch);
     const F = (g: GainNode, to: AudioNode | AudioParam, tc?: number) => new Fader(e, g, to, tc);
     const g0 = () => e.gain(0);
+    this.outsideIn = e.filter("lowpass", WALL_HZ, 0.7, e.gain(WALL_GAIN, e.amb));
 
     const white = e.gain(1);
     const brown = e.gain(1);

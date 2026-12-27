@@ -255,9 +255,17 @@ export class FireworksShow {
     if (late < 0.5 && d < 2500) {
       const share = d > FAR_SOUND ? FAR_SHARE : 0;
       if (l.rocket)
-        audio.play("fwWhistle", { x: l.x, y: y0 + 20, z: l.z }, { delay: d / SOUND, gain: 0.9, ref: 25, bus: "amb", pitch: 0.9 + 0.2 * r(8), share });
+        audio.play(
+          "fwWhistle",
+          { x: l.x, y: y0 + 20, z: l.z },
+          { delay: d / SOUND, gain: 0.9, ref: 25, bus: "amb", outside: true, pitch: 0.9 + 0.2 * r(8), share },
+        );
       else if (d < LAUNCH_HEARD)
-        audio.play("fwLaunch", { x: l.x, y: y0, z: l.z }, { delay: d / SOUND, gain: 1, ref: 60, reverb: 0.4, bus: "amb", pitch: 0.9 + 0.2 * r(8), share });
+        audio.play(
+          "fwLaunch",
+          { x: l.x, y: y0, z: l.z },
+          { delay: d / SOUND, gain: 1, ref: 60, reverb: 0.4, bus: "amb", outside: true, pitch: 0.9 + 0.2 * r(8), share },
+        );
     }
     let t = late;
     while (t > 0 && this.shells.includes(sh)) {
@@ -397,6 +405,7 @@ export class FireworksShow {
           ref: l.rocket ? 60 : 180,
           reverb: 0.7,
           bus: "amb",
+          outside: true,
           pitch: l.rocket ? 1.4 : 0.9 + 0.2 * r(9),
           share: far ? FAR_SHARE : 0,
         },
@@ -405,7 +414,7 @@ export class FireworksShow {
         audio.play(
           far ? "fwCrackleFar" : "fwCrackle",
           { x: s.x, y: s.y - 20, z: s.z },
-          { delay: delay + 0.9, gain: 0.8, ref: 120, reverb: 0.5, bus: "amb", share: far ? FAR_SHARE : 0 },
+          { delay: delay + 0.9, gain: 0.8, ref: 120, reverb: 0.5, bus: "amb", outside: true, share: far ? FAR_SHARE : 0 },
         );
     }
   }

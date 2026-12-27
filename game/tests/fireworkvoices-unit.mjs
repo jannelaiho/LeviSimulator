@@ -4,7 +4,7 @@ const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
     contents: `
-      export { audio } from "./src/audio/index.ts";
+      export { audio, GameAudio } from "./src/audio/index.ts";
       export { Engine } from "./src/audio/engine.ts";
       export { playRecipe } from "./src/audio/sfx.ts";
       export { FireworksShow } from "./src/season/fireworks.ts";
@@ -56,6 +56,7 @@ const finaleFrom = (metres, big) => {
   const refused = {};
   m.audio.play = (name, _pos, o = {}) => {
     asked[name] = (asked[name] ?? 0) + 1;
+    if (name.startsWith("fw") && !o.outside) asked.notOutside = (asked.notOutside ?? 0) + 1;
     const played = m.playRecipe(e, name, e.ctx.currentTime, null, o);
     if (!played) refused[name] = (refused[name] ?? 0) + 1;
     return played;
@@ -94,6 +95,7 @@ for (const big of [false, true]) {
 }
 
 const close = finaleFrom(60, true);
+check(n(close.asked, "notOutside") === 0 && n(close.asked, "fwBoom") > 100, "every sound of the show is marked as out in the open");
 check(
   n(close.asked, "fwLaunch") === n(close.asked, "fwBoom") && n(close.asked, "fwBoomFar") === 0,
   "beside the mortars every shell has its launch thump and its full bang",
@@ -114,6 +116,30 @@ check(
   shares.length === 4 && shares.every(([name, share]) => name === "fwBoom" && share === 0),
   "a rocket lit beside the player may use every voice for its bang",
 );
+
+const heardThrough = (indoors, opts) => {
+  const to = [];
+  const wall = { wall: true };
+  const bus = { bus: true };
+  const reverbIn = { reverb: true };
+  const a = new m.GameAudio();
+  Object.assign(a, {
+    indoors,
+    outsideIn: wall,
+    e: Object.assign(pool(), {
+      ctx: { currentTime: 0, state: "running" },
+      amb: bus,
+      reverbIn,
+      panner: () => ({ connect: (node) => to.push(node) }),
+      gain: (_v, out) => ({ ...node(), out }),
+    }),
+  });
+  a.play("fwBoomFar", { x: 0, y: 200, z: 400 }, { bus: "amb", reverb: 0.7, ...opts });
+  return to.map((node) => (node === wall ? "wall" : node === bus ? "bus" : node.out === reverbIn ? "reverb" : "?")).join(",");
+};
+check(heardThrough(true, { outside: true }) === "wall", "indoors a sound from out in the open comes only through the wall");
+check(heardThrough(false, { outside: true }) === "bus,reverb", "outdoors it sounds as it is, with its echo");
+check(heardThrough(true, {}) === "bus,reverb", "a sound of the room itself is not dulled indoors");
 
 console.log(bad ? `${bad} FAILED` : "ALL PASSED");
 process.exit(bad ? 1 : 0);

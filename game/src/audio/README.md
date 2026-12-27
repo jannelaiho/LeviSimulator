@@ -73,6 +73,11 @@ indoors or out of earshot (30 times `ref`), so it can be called without checking
 `Repeat` (`repeat.ts`), which picks a new gap each time and stands still while `dt` is 0. A moving engine that is not
 traffic adds one object to `audio.motors` and updates it in place (`type` as in traffic, or `ROTOR`).
 
+`opts.outside` marks a placed sound that is out in the open and should still be heard indoors, such as the fireworks:
+while the player is in a room it goes through one shared low-pass and a lower gain (the wall) and gets no room echo.
+`opts.share` caps how many voices all sounds given a share hold together, so that a crowd of them (a firework finale)
+leaves room for the player's own sounds.
+
 Examples: `audio.play("horn", { x, y, z }, { variant: 2 })`, `audio.play("cash", null, { bus: "ui" })`,
 `audio.play("steal", null, { delay: 0.2 })`.
 

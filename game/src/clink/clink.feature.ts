@@ -3,6 +3,7 @@ import { defineFeature } from "../features/context";
 import { VESSEL } from "../hands/proto";
 import { Clinks } from "./clinks";
 import { CLINK_OP, CLINK_QID } from "./proto";
+import { type Seats, whereSeated } from "./seated";
 
 declare module "../features/context" {
   interface Handles {
@@ -18,6 +19,13 @@ export default defineFeature("clink", {
     const net = ctx.get("net");
     const hands = ctx.get("hands");
     const interiors = ctx.get("interiors");
+    const seats: Seats = {
+      selfId: () => net.selfId,
+      look: () => ctx.avatar.look,
+      settling: () => !!ctx.avatar.settle,
+      roomSeat: (s, id) => interiors.settledSeat(s, id),
+      friend: (id) => net.remotes.map.get(id),
+    };
     const clinks = new Clinks({
       selfId: () => net.selfId,
       friends: () => net.remotes.map,
@@ -27,6 +35,8 @@ export default defineFeature("clink", {
       build: () => ctx.avatar.look,
       cupIndoors: () => interiors.holdsCup,
       handsFree: () => hands.local.canCue(),
+      seat: (id, out) => whereSeated(out, id, ctx.state(), seats),
+      seatIdle: (s) => interiors.seatIdle(s),
       move: (id, kind, face, key, hold, to) => {
         if (id === net.selfId) hands.local.relay(kind, VESSEL.glass, face, key, false, hold, to);
         else hands.remote.relay(id, kind, VESSEL.glass, face, key, false, hold, to);

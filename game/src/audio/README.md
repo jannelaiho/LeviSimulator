@@ -102,6 +102,14 @@ that is not built yet can be tried by writing one by hand and naming a scene. Th
 only what loops (street, crowd talk, music): every single sound comes from the file, the recorded steps, laughs and
 glasses too, so nothing is heard twice. It has no traffic or weather, and times are the recording machine's wall time.
 
+A quiet sound in a loud room (a bang through a bar's wall under its music) cannot be read from that render. `--events-only`
+renders the recorded sounds alone, in the same scene (the room, its echo, the wall) with the scene's loops and music
+silent, then the room without them, and prints the sounds' loudest 0.4 s over the room's mean in each octave from 125 Hz
+to 8 kHz, and the clearest octave, also for a phone speaker (500 Hz and up). As a rule of thumb a sound that is above
+the room in some octave is heard, one more than 10 dB under it in every octave is not, and between the two only
+listening tells. The sounds alone miss the limiter's share of a loud room. A sound from outside that was recorded
+indoors is placed from where the player went in, as the game places it.
+
 Settings: `audio.getSettings()`, `audio.setSettings({ master, music, sfx, ambience, muted })` (0..1, saved in
 localStorage `levisim.audio.v1`), `audio.toggleMute()`, `audio.onSettings(fn)`.
 

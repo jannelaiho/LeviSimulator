@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { asReplay, header, LEAD_S, recordSounds, report, sceneOf, takeSounds } from "./e2e/helpers/soundLog.mjs";
-import { loudness, smallSpeaker } from "./helpers/loudness.mjs";
+import { against, asReplay, header, LEAD_S, recordSounds, report, sceneOf, takeSounds } from "./e2e/helpers/soundLog.mjs";
+import { loudness, OCTAVES_HZ, octaveLevels, smallSpeaker } from "./helpers/loudness.mjs";
 
 const answers = [true, false, true];
 const asked = [];
-const player = { x: 10, z: 20, mode: "walk", venueId: null };
+const player = { x: 10, y: 1, z: 20, mode: "walk", venueId: null };
 globalThis.window = {
   __leviAudio: {
     play(name, pos, opts) {
@@ -45,6 +45,12 @@ assert.deepEqual(replay.events[0].opts, { gain: 2, delay: 1.5 });
 assert.equal(replay.seconds, Math.ceil(LEAD_S + 2.5 + 6), "the render lasts past the last sound");
 assert.equal(asReplay([log[2]]).place.venue, "v12", "a sound heard indoors names the venue");
 assert.throws(() => asReplay([]), /asked for no sound/);
+
+play("fwBoomFar", { x: 310, y: 51, z: 20 }, { bus: "amb", outside: true });
+play("fwBoomFar", { x: 310, y: 51, z: 20 }, { bus: "amb" });
+const [throughWall, inRoom] = asReplay(await takeSounds(page)).events;
+assert.deepEqual(throughWall.rel, [300, 50, 0], "indoors a sound from outside is placed from where the player went in");
+assert.deepEqual(inRoom.rel, [300, 48, -4], "any other sound is placed from the camera");
 
 const features = {
   venues: [
@@ -91,10 +97,48 @@ assert.match(lines[2], /-30\/-21 -30\/-21 -30\/-21$/);
 assert.match(lines[4], /3 of 9 \(fwBoom 2, cheer 1\), by window: 1 0 2$/, "refused sounds are counted in the window they were asked for");
 assert.match(lines[5], /oldSound 1/);
 
+const band = (hz, loud, mean) => ({ hz, loud, mean });
+const room = { whole: level, phone: level, bands: [band(125, -20, -24), band(500, -30, -31), band(2000, -40, -42)] };
+const bangs = { bands: [band(125, -30, -50), band(500, -36.4, -60), band(2000, -50, -70)] };
+const set = against(bangs, room, 0.4);
+assert.match(set[0], /^ {2}the room without them: mean -30\.0 dB, loudest -20\.5; phone speaker: mean -30\.0, loudest -20\.5$/);
+assert.match(set[1], /loudest 0\.4 s over the room's mean, by octave: 125 Hz -6, 500 Hz -5, 2 kHz -8$/);
+assert.match(set[2], /clearest: -5 dB at 500 Hz; on a phone speaker \(500 Hz and up\): -5 dB at 500 Hz$/, "a phone speaker plays nothing under 500 Hz");
+const bassOnly = against({ bands: [band(125, -30, -50), band(500, -120, -120), band(2000, -120, -120)] }, room, 0.4);
+assert.match(bassOnly[2], /clearest: -6 dB at 125 Hz; on a phone speaker \(500 Hz and up\): nothing$/);
+assert.match(against({ bands: room.bands.map((b) => band(b.hz, -120, -120)) }, room, 0.4)[1], /the sounds alone are silent/);
+const bassRoom = { ...room, bands: [band(125, -20, -24), band(500, -30, -31), band(2000, -120, -120)] };
+const overBass = against(bangs, bassRoom, 0.4);
+assert.match(overBass[1], /125 Hz -6, 500 Hz -5, 2 kHz alone$/);
+assert.match(
+  overBass[2],
+  /clearest: alone at 2 kHz; on a phone speaker \(500 Hz and up\): alone at 2 kHz$/,
+  "an octave where the room is silent gets no number",
+);
+const emptyRoom = { ...room, bands: room.bands.map((b) => band(b.hz, -120, -120)) };
+assert.match(against(bangs, emptyRoom, 0.4)[1], /the room alone is silent/);
+
 const RATE = 24000;
 const tone = (hz) => Float32Array.from({ length: RATE }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / RATE));
 const lost = (hz) => loudness([tone(hz)], RATE, 0.4).loud - loudness([smallSpeaker(tone(hz), RATE)], RATE, 0.4).loud;
 assert.ok(lost(100) > 30, `a phone speaker takes a 100 Hz tone away, lost ${lost(100).toFixed(1)} dB`);
 assert.ok(lost(2000) < 0.5, `a phone speaker keeps a 2 kHz tone, lost ${lost(2000).toFixed(1)} dB`);
+
+const octaves = octaveLevels([tone(1000)], RATE, 0.4);
+const at = (hz) => octaves.find((b) => b.hz === hz);
+assert.deepEqual(
+  octaves.map((b) => b.hz),
+  OCTAVES_HZ,
+);
+assert.ok(Math.abs(at(1000).mean + 9.03) < 1, `a 1 kHz tone of half scale is about -9 dB in its own octave, got ${at(1000).mean.toFixed(1)}`);
+assert.ok(Math.abs(at(1000).loud - at(1000).mean) < 0.3, "a steady tone is as loud everywhere");
+for (const hz of [250, 4000]) assert.ok(at(hz).mean < at(1000).mean - 30, `two octaves away a tone is gone, ${hz} Hz got ${at(hz).mean.toFixed(1)}`);
+const burst = tone(1000).map((v, i) => (i < RATE / 10 ? v : 0));
+const burstAt = octaveLevels([burst, burst], RATE, 0.1).find((b) => b.hz === 1000);
+assert.ok(
+  Math.abs(burstAt.loud + 6.02) < 1 && burstAt.mean < burstAt.loud - 9,
+  `the loudest stretch of a short sound in two channels, got ${burstAt.loud.toFixed(1)} and ${burstAt.mean.toFixed(1)}`,
+);
+assert.equal(octaveLevels([new Float32Array(RATE)], RATE)[0].mean, -120, "silence has a floor");
 
 console.log("SOUND REPLAY PASSED");

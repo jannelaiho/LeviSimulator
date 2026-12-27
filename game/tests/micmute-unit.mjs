@@ -474,8 +474,10 @@ for (const other of ["listen", "ptt"]) {
   ok(!giving.give.out && holdOut(), "nobody took it, and it is held out again");
   p.state.player.z = -0.7;
   ok(shows(4) === "" && tap() === null && !muted.size, "nor does a tap after a step closer, while it is still held out");
+  giving.give.receive(NEAR, "P2", "join", "give", [ME, giving.give.out.oid]);
+  ok(!giving.give.out && !p.state.carry.hand, "the friend takes it");
+  ok(shows(0.3) === "" && tap() === null && !muted.size, "nor does a tap just as they take it");
   shows(20);
-  p.state.carry.hand = null;
   p.state.player.z = 0;
   ok(shows(3) === `<b>E</b>: Mute P${NEAR}`, "muting is on offer again once that is over");
   ok(tap() === "voice-mute" && muted.has(NEAR), "and works");

@@ -13,6 +13,7 @@ import type { InteriorSystem } from "../interiors";
 import type { Net } from "../net";
 import type { CameraRig } from "./cameraRig";
 import type { BrawlGlue } from "./brawl";
+import { emptyHandsSlot } from "./emptyHands";
 import { buttSlide } from "./builtinActions";
 import type { WheelSlot } from "../ui/radialWheel";
 import { applyEmote, emoteDef, emoteEvents, emoteToBits, EMOTES } from "./emotes";
@@ -176,9 +177,7 @@ function handsFreeSlot(q: EquipCtx): EquipSlot {
         sub: wp ? "put the weapon down" : hand ? "put the drink down" : "stub it out",
         run: wp ? push({ type: "crime", cmd: { a: "drop" } }) : push({ type: "carry", cmd: { a: "drop", put: true } }),
       }
-    : TOUCH && !busy && (walk || ski || (inside && o.brawl.indoorOk))
-      ? { icon: "hand", label: "Punch", sub: "put your fists up", run: () => o.brawl.swing("punch") }
-      : { icon: "hand", label: "Hands free", sub: "already empty", disabled: true };
+    : emptyHandsSlot({ touch: TOUCH, busy, outdoors: walk || ski, roomAllows: inside && o.brawl.indoorOk }, () => o.brawl.swing("punch"));
   return free;
 }
 

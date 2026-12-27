@@ -270,7 +270,8 @@ class NewYearTin {
     p.yaw = this.from.yaw + angDiff(this.yaw, this.from.yaw) * k;
   }
 
-  update(dt: number, s: SimState): void {
+  /** `real` runs on while this player's game is paused, as a friend's tin does. */
+  update(dt: number, real: number, s: SimState): void {
     if (s !== this.state) {
       this.drop();
       this.state = s;
@@ -290,8 +291,8 @@ class NewYearTin {
       this.watch(dt, s);
       return;
     }
-    this.goOn(dt);
-    this.nextGoesOn(dt);
+    this.goOn(this.cast?.by ? real : dt);
+    this.nextGoesOn(real);
     this.watch(dt, s);
     stand.show(this.cast, this.castersHand());
     this.hush -= dt;
@@ -422,7 +423,7 @@ export default defineFeature("newyeartin", {
     ctx.onDispose(ctx.get("net").listenQuest(TIN_QID, (id, _nick, op, data) => tin.hear(id, op, data)));
     ctx.onTick("afterStep", (t) => tin.tick(t.state));
     ctx.onFrame("afterNpcs", (f) => {
-      if (f.playing) tin.update(f.paused ? 0 : f.dt, f.state);
+      if (f.playing) tin.update(f.paused ? 0 : f.dt, f.dt, f.state);
       else tin.stop();
     });
     ctx.onDispose(() => tin.dispose());

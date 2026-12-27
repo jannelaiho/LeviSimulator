@@ -4,7 +4,7 @@ import { DRAWN_FIGURE, drawFigure } from "./helpers/drawnFigure.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export * from "./src/fishnet/pose.ts"; export { KNOCK_EMOTE, KNOCK_STANDS, knockPose, SWING_S } from "./src/snowcannon/pose.ts"; export { SHOVEL_EMOTE, shovelPose } from "./src/player/shovelPose.ts"; export { rollPose } from "./src/snowman/pose.ts"; export { castOf, ROLES } from "./src/npc/body/cast.ts"; ${DRAWN_FIGURE} export { takenByFriend } from "./src/player/workSpot.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose, benchPose } from "../places/levi/content/tours/pose.ts"; export { SLED } from "../places/levi/content/tours/dims.ts"; export { CHOP_EMOTE, CHOP_S, CHOP_STAND, chopPose, HIT_AT } from "./src/hut/pose.ts"; export { AXE_HEAD } from "./src/npc/loads.ts"; export { HIP_H } from "./src/npc/skeleton.ts"; export { LISTEN_BITS } from "./src/cutscene/listen.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
+    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export * from "./src/fishnet/pose.ts"; export { KNOCK_EMOTE, KNOCK_STANDS, knockPose, SWING_S } from "./src/snowcannon/pose.ts"; export { SHOVEL_EMOTE, shovelPose } from "./src/player/shovelPose.ts"; export { rollPose } from "./src/snowman/pose.ts"; export { castOf, ROLES } from "./src/npc/body/cast.ts"; ${DRAWN_FIGURE} export { takenByFriend } from "./src/player/workSpot.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose, benchPose } from "../places/levi/content/tours/pose.ts"; export { SLED } from "../places/levi/content/tours/dims.ts"; export { CHOP_EMOTE, CHOP_S, CHOP_STAND, chopPose, HIT_AT } from "./src/hut/pose.ts"; export { AXE_HEAD, BRACE } from "./src/npc/loads.ts"; export { HIP_H } from "./src/npc/skeleton.ts"; export { LISTEN_BITS } from "./src/cutscene/listen.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -222,6 +222,20 @@ ok(M.heave(-1) === 0 && M.heave(M.HEAVE_S) === 0 && M.heave(M.HEAVE_S * 0.35) > 
       Math.abs(head.x) < 0.04 && Math.abs(head.z + M.CHOP_STAND) < 0.05 && Math.abs(head.y - 0.76) < 0.05 && head.y < low + 0.01,
       `the axe of a ${who} player lands on the log (${head.toArray().map((v) => v.toFixed(2))})`,
     );
+
+    let missed = 0;
+    for (const deep of [0, 0.5, 1])
+      for (let i = 0; i < MOMENTS; i++) {
+        const p = M.newPose();
+        M.drillPose(p, 1, deep * M.DRILL_DEEP, (i / MOMENTS) * 2 * Math.PI, scale, bulk);
+        const [pad, crank] = handsAt(p);
+        missed = Math.max(
+          missed,
+          Math.abs(Math.hypot(crank.x - pad.x, crank.z - pad.z) - M.BRACE.r),
+          Math.hypot(pad.x, pad.y + deep * M.DRILL_DEEP - M.DRILL_PAD, pad.z + M.DRILL_STAND),
+        );
+      }
+    ok(missed < 0.025, `a ${who} player keeps both hands on the ice drill all the way round (${missed.toFixed(3)} m)`);
 
     const run = { lean: 0, brake: 0, kick: -1, running: false, speed: 5, dist: 0.4, time: 0 };
     let off = 0;

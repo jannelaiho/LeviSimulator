@@ -1,13 +1,15 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { bundleWorld } from "./helpers/world.mjs";
 
-installBrowserStubs();
+const stored = new Map();
+installBrowserStubs({ storage: { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v) } });
 const M = await bundleWorld(`
 export * from "./src/newyeartin/cast.ts";
 export { default as feature } from "./src/newyeartin/newyeartin.feature.ts";
 export { seasonFrame } from "./src/season/index.ts";
 export { emoteFromBits } from "./src/player/emotes.ts";
 export { newPose } from "./src/npc/rig.ts";
+export { tinMark } from "./src/newyeartin/castMark.ts";
 export { heatNear } from "./src/world/heat.ts";
 `);
 
@@ -58,6 +60,7 @@ const walkTo = (dx) => {
   run(0.1);
 };
 const last = () => sent.at(-1);
+const marked = () => !!localStorage.getItem(M.tinMark());
 
 run(0.1);
 ok(tin.label(s) === "Melt a tin horseshoe", "the stand offers a horseshoe in the season");
@@ -84,8 +87,11 @@ run(5.2);
 ok(sent.length === 2 && last()[0] === "open" && last()[1] === seed, "a friend who comes late hears of it too");
 tin.use(s);
 ok(last()[0] === "done" && last()[1] === seed && M.emoteFromBits(net.emoteBits()) === 32, "it pours, and friends hear that");
+ok(!marked(), "before the shadow is read it does not count as done");
 run(M.READ_S + 0.5);
 ok(said.at(-1) === M.fortuneOf(seed) && steam > 0, "it steams, and the fortune is told");
+ok(marked(), "then the guide and the Today card take it as done");
+stored.clear();
 ok(tin.label(s) === "Melt a tin horseshoe", "and the next one may be cast");
 walkTo(5);
 ok(rig.focus === null, "the camera is given back");
@@ -122,6 +128,7 @@ ok(!tin.cast && last()[0] === "leave", "so does another character");
 
 const friend = (id, dx = 0, interior = "") => net.remotes.map.set(id, { cur: { x: feet.x + dx, z: feet.z, interior }, held: {}, visible: false });
 const quiet = sent.length;
+stored.clear();
 friend(9);
 friend(10);
 friend(11, 30);
@@ -140,6 +147,7 @@ run(2);
 hear(9, "", "done", [5]);
 run(M.READ_S - 1.9);
 ok(said.at(-1) === M.fortuneOf(5) && tin.label(s) !== null, "the friend's fortune is told here too, and the stand is free");
+ok(!marked(), "a tin that was only watched does not count as the player's own");
 hear(10, "", "done", [6]);
 ok(tin.cast.by === 10 && tin.cast.out === M.HOOK_S, "whoever missed the melting sees the lump hang, not a second pour");
 run(M.READ_S + M.HANGS_S + 1);

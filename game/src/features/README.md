@@ -68,14 +68,28 @@ This is the way for every feature the title screen does not need. A feature may 
   (`ctx.maybe()` that copes with `undefined` is fine). Move the features that wait for it with it;
 - it does nothing on the title screen: no `profiles.carry` (a save can arrive from another device there), no `onWorldLive`, nothing
   seen behind the title or in the arrival film;
-- it can come last. Late features mount after all others, so on equal terms theirs is the last frame hook, E / Q action, wheel slot
-  and `avatar.emote` wrapper. Compare the order in `window.__leviFeatures` before and after. An E action that used to go before a
-  `blocks: true` action of the same priority needs one more point of priority.
+- what it registers keeps its place by itself (next section), or does not depend on start order.
 
 What code that loads at once imports from the folder stays at once: import types only (`import type`), or keep shared rules in small
 files of their own. The build stops when such code imports a late feature file, and `tests/features-unit.mjs` checks `after`,
 `carry` and `onWorldLive`. `npm run test:pr` counts "before the title: download", which should fall (`tests/weight-limits.json`:
 lower the limit with it).
+
+## A late feature keeps its place in the start order
+
+A late feature mounts after all others, but the host gives it the place it would have had at the start: between the two features
+it would have mounted between, by its file name (without `.late`) and its `after`. What it registers **during `mount()`** is sorted
+in at that place, so on equal terms nothing changes when a file is renamed to `.late.feature.ts`:
+
+- frame and step hooks, prompt notes, prompt overrides and piste names (`host.ts`);
+- E / Q / C actions of equal priority (`registerAction`);
+- the wheels' `emoteExtras` and `equipExtras`, the quest panel's `sections`, the records app's `extras` and the counters' rows (`placedList`);
+- the functions that features wrap: `avatar.emote`, `avatar.toss`, `net.emoteBits`, `net.mountBits`, `net.onWelcome` and
+  `net.onRename` (`Layered`). A wrapper's saved previous value reaches a feature that arrives later under it.
+
+`tests/lateorder-unit.mjs` mounts every feature both ways and compares all of these. Anything else that is chosen by order (a new
+shared list that features push to, another wrapped function) is not kept until it uses `placedList` or `Layered` from `place.ts`
+and is added to that test. What a feature registers long after its mount (in a timer, after a download) goes last either way.
 
 ## Hooks
 

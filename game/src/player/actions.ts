@@ -1,3 +1,4 @@
+import { placeNow } from "../features/place";
 import type { Command, SimState } from "../sim";
 import { ladderClimbing } from "../sim/climb";
 import { wantedStars } from "../sim/wanted";
@@ -62,12 +63,16 @@ export const PRIORITY = {
 export const HOLD_S = 0.4;
 
 const actions: ContextAction[] = [];
+const placeOf = new WeakMap<ContextAction, number>();
+const placed = (a: ContextAction): number => placeOf.get(a) ?? 0;
 
+/** Among equal priorities the action of the earlier place in the start order goes first, then the one registered first. */
 export function registerAction(a: ContextAction): () => void {
   const i = actions.findIndex((q) => q.id === a.id);
   if (i >= 0) actions.splice(i, 1);
+  placeOf.set(a, placeNow());
   actions.push(a);
-  actions.sort((x, y) => y.priority - x.priority);
+  actions.sort((x, y) => y.priority - x.priority || placed(x) - placed(y));
   return () => {
     const j = actions.indexOf(a);
     if (j >= 0) actions.splice(j, 1);

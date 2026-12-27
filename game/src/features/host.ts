@@ -1,6 +1,8 @@
 import type { PisteData } from "../types";
 import type { SimState } from "../sim";
 import type { AppContext, Feature, FrameHookOptions, FrameInfo, FramePhase, Handles, TickInfo, TickPhase } from "./context";
+import { fileOrder } from "./pick";
+import { insertByPlace, type Placed, setPlace } from "./place";
 import { diagnose, nextReady, topoOrder } from "./resolve";
 
 export type CoreServices = Omit<
@@ -19,15 +21,28 @@ export type CoreServices = Omit<
   | "onDispose"
 >;
 
-interface Hook<A> {
+interface Hook<A> extends Placed {
+  turn: number;
   id: string;
   after: readonly string[];
   fn: (a: A) => void;
 }
 
-const firstText = (from: readonly ((s: SimState) => string | null)[], s: SimState): string | null => {
+interface Asked<T> extends Placed {
+  fn: (s: SimState) => T | null;
+}
+
+/** A moment of the start at which a feature could have mounted: before the feature of `file` did, or (`null`) when none was ready any more. */
+interface Opening extends Placed {
+  file: string | null | undefined;
+  last?: boolean;
+}
+
+const LATE_ROOM = 4096;
+
+const firstText = (from: readonly Asked<string>[], s: SimState): string | null => {
   for (const f of from) {
-    const t = f(s);
+    const t = f.fn(s);
     if (t !== null) return t;
   }
   return null;
@@ -40,9 +55,15 @@ export class FeatureHost {
   private readonly mounted = new Set<string>();
   private readonly frameHooks = new Map<FramePhase, Hook<FrameInfo>[]>();
   private readonly tickHooks = new Map<TickPhase, Hook<TickInfo>[]>();
-  private readonly prompts: ((s: SimState) => string | null)[] = [];
-  private readonly notes: ((s: SimState) => string | null)[] = [];
-  private readonly pistes: ((s: SimState) => PisteData | null)[] = [];
+  private readonly prompts: Asked<string>[] = [];
+  private readonly notes: Asked<string>[] = [];
+  private readonly pistes: Asked<PisteData>[] = [];
+  private readonly settledAt = new Map<string, number>();
+  private readonly openings: Opening[] = [];
+  private places = 0;
+  private at = 0;
+  private lateMounts = 0;
+  private hookTurn = 0;
   private readonly live: (() => boolean)[] = [];
   private readonly debugProps: [string, unknown][] = [];
   private readonly debugGlobals: [string, unknown][] = [];
@@ -62,18 +83,34 @@ export class FeatureHost {
     this.mountReady();
   }
 
-  /** Mounts features whose code came after `finish()`: behind all others, so theirs are the last hooks and actions of equal rank. */
+  /**
+   * Mounts features whose code came after `finish()`. Each gets the place in the start order that it would have had at the start,
+   * between the two features it would have mounted between, and what it registers is sorted in there. One without a `file` comes last.
+   */
   add(features: readonly Feature[]): void {
     this.enlist(features);
-    this.mountReady();
+    let behindAll = false;
+    this.mounting = true;
+    try {
+      for (const opening of [...this.openings, { place: this.places + 1, file: null, last: true }]) {
+        for (let f = this.readyAt(features, opening); f; f = this.readyAt(features, opening)) {
+          if (++this.lateMounts >= LATE_ROOM) throw new Error(`more than ${LATE_ROOM} features after the start`);
+          behindAll ||= opening.last === true;
+          this.mount(f, opening.place - 1 + this.lateMounts / LATE_ROOM);
+        }
+      }
+    } finally {
+      this.mounting = false;
+      if (behindAll) this.places++;
+      this.stand(this.places);
+    }
     this.checkMounted();
   }
 
   provide<K extends keyof Handles>(name: K, value: Handles[K]): void {
     if (this.handles.has(name)) throw new Error(`"${name}" is published twice`);
     if (this.byId.has(name)) throw new Error(`"${name}" is a feature id: the feature publishes it`);
-    this.handles.set(name, value);
-    this.log.push(`=${name}`);
+    this.publish(name, value);
     this.mountReady();
   }
 
@@ -153,7 +190,7 @@ export class FeatureHost {
 
   pisteName(s: SimState): PisteData | null {
     for (const p of this.pistes) {
-      const t = p(s);
+      const t = p.fn(s);
       if (t) return t;
     }
     return null;
@@ -171,6 +208,27 @@ export class FeatureHost {
 
   private settled = (id: string): boolean => this.handles.has(id) || this.mounted.has(id) || this.byId.get(id)?.enabled === false;
 
+  private stand(place: number): void {
+    this.at = place;
+    setPlace(place);
+  }
+
+  private publish(name: string, value: unknown): void {
+    this.handles.set(name, value);
+    this.settledAt.set(name, this.at);
+    this.log.push(`=${name}`);
+  }
+
+  private mount(f: Feature, place: number): void {
+    if (!f.mount) return;
+    this.stand(place);
+    const value = f.mount(this.contextFor(f.id));
+    this.mounted.add(f.id);
+    this.settledAt.set(f.id, place);
+    this.log.push(f.id);
+    if (value !== undefined) this.handles.set(f.id, value);
+  }
+
   private mountReady(): void {
     if (this.mounting) return;
     this.mounting = true;
@@ -180,14 +238,32 @@ export class FeatureHost {
           this.mounted.add(f.id);
           continue;
         }
-        const value = f.mount(this.contextFor(f.id));
-        this.mounted.add(f.id);
-        this.log.push(f.id);
-        if (value !== undefined) this.handles.set(f.id, value);
+        this.openings.push({ place: ++this.places, file: f.file });
+        this.mount(f, this.places);
       }
     } finally {
       this.mounting = false;
+      this.openings.push({ place: ++this.places, file: null });
+      this.stand(this.places);
     }
+  }
+
+  /** The first of `features` that would have mounted at `opening`, had it been there at the start. */
+  private readyAt(features: readonly Feature[], opening: Opening): Feature | null {
+    const settledBy = (id: string): boolean => this.byId.get(id)?.enabled === false || (this.settledAt.get(id) ?? Infinity) < opening.place;
+    for (const f of features) {
+      if (this.mounted.has(f.id)) continue;
+      if (!f.enabled || !f.mount) {
+        this.mounted.add(f.id);
+        continue;
+      }
+      if (!opening.last) {
+        if (f.file === undefined || opening.file === undefined) continue;
+        if (opening.file !== null && fileOrder(f.file, opening.file) >= 0) continue;
+      }
+      if (f.after.every(settledBy)) return f;
+    }
+    return null;
   }
 
   private run<A>(hooks: Hook<A>[], a: A): void {
@@ -204,8 +280,8 @@ export class FeatureHost {
 
   private addHook<P, A>(map: Map<P, Hook<A>[]>, phase: P, hook: Hook<A>): void {
     for (const a of hook.after) if (!this.byId.has(a)) throw new Error(`feature "${hook.id}": hook after unknown feature "${a}"`);
-    const list = [...(map.get(phase) ?? []), hook];
-    map.set(phase, topoOrder(list));
+    const asRegistered = [...(map.get(phase) ?? []), hook].sort((a, b) => a.place - b.place || a.turn - b.turn);
+    map.set(phase, topoOrder(asRegistered));
   }
 
   private contextFor(id: string): AppContext {
@@ -216,15 +292,14 @@ export class FeatureHost {
       maybe: (name) => this.maybe(name),
       provide: (name, value) => {
         if (this.handles.has(name)) throw new Error(`"${name}" is published twice`);
-        this.handles.set(name, value);
-        this.log.push(`=${name}`);
+        this.publish(name, value);
         this.mountReady();
       },
-      onFrame: (phase, fn, o) => this.addHook(this.frameHooks, phase, { id, after: opt(o), fn }),
-      onTick: (phase, fn, o) => this.addHook(this.tickHooks, phase, { id, after: opt(o), fn }),
-      onPromptOverride: (fn) => void this.prompts.push(fn),
-      onPromptNote: (fn) => void this.notes.push(fn),
-      onPisteName: (fn) => void this.pistes.push(fn),
+      onFrame: (phase, fn, o) => this.addHook(this.frameHooks, phase, { id, after: opt(o), place: this.at, turn: this.hookTurn++, fn }),
+      onTick: (phase, fn, o) => this.addHook(this.tickHooks, phase, { id, after: opt(o), place: this.at, turn: this.hookTurn++, fn }),
+      onPromptOverride: (fn) => insertByPlace(this.prompts, { place: this.at, fn }),
+      onPromptNote: (fn) => insertByPlace(this.notes, { place: this.at, fn }),
+      onPisteName: (fn) => insertByPlace(this.pistes, { place: this.at, fn }),
       onWorldLive: (fn) => void this.live.push(fn),
       debug: (name, value) => this.publishProp(name, value),
       debugGlobal: (name, value) => this.publishGlobal(name, value),

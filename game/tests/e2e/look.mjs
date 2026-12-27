@@ -34,7 +34,7 @@ import {
   watchErrors,
 } from "./lib.mjs";
 import { watchRun } from "./look-memory.mjs";
-import { checkScenes, farCamWarning, readCrop, readFilm, readPictures, savesNothing } from "./look-pictures.mjs";
+import { checkScenes, farCamWarning, readCam, readCrop, readFilm, readPictures, savesNothing } from "./look-pictures.mjs";
 import { checkStyle } from "./look-styles.mjs";
 import { titlePictures } from "./look-title.mjs";
 import { WEATHER } from "./look-weather.mjs";
@@ -217,7 +217,7 @@ for (let i = 0; i < args.length; i++) {
 const [base, outDir] = pos;
 if (!base || !outDir) {
   console.error(
-    "usage: node tests/e2e/look.mjs <base url> <out dir> [--title] [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--venue <id>[:<point>]]... [--tree spruce|snow|pine|birch[@dist=m]]... [--yaw r] [--dist m] [--pitch r]",
+    "usage: node tests/e2e/look.mjs <base url> <out dir> [--title] [--at <place|x,z>[@yaw=,dist=,pitch=,cam=x/y/z/lookX/lookY/lookZ]]... [--venue <id>[:<point>]]... [--tree spruce|snow|pine|birch[@dist=m]]... [--yaw r] [--dist m] [--pitch r]",
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--query "a=1&b=2"] [--style <id>] [--front] [--gfx low|medium|high]`,
@@ -297,7 +297,7 @@ function parseStop(s, venue = false) {
   const stop = { label: where.replace(/[^\w.-]+/g, "_"), where, venue };
   for (const kv of extra.split(",").filter(Boolean)) {
     const [k, v] = kv.split("=");
-    stop[k] = Number(v);
+    stop[k] = k === "cam" ? readCam(v, "/") : Number(v);
   }
   return stop;
 }
@@ -307,15 +307,14 @@ stops.forEach((s, i) => {
 });
 const SIZE = /^(\d+)x(\d+)$/.exec(opt.size || "");
 if (opt.size && !SIZE) throw new Error("--size is WIDTHxHEIGHT, e.g. 640x360");
-for (const p of pictures) if (p.cam) p.cam = p.cam.split(",").map(Number);
+for (const p of pictures) if (p.cam) p.cam = readCam(p.cam, ",");
 const view = SIZE ? { width: Number(SIZE[1]), height: Number(SIZE[2]) } : opt.phone ? { width: 844, height: 390 } : { width: 1280, height: 720 };
 for (const p of pictures) if (p.crop) p.crop = readCrop(p.crop, view);
-const cams = pictures.flatMap((p) => (p.cam ? [p.cam] : []));
-if (cams.some((c) => c.length !== 6 || c.some(Number.isNaN))) throw new Error("--cam is x,y,z,lookX,lookY,lookZ");
 if (opt.freeze && !SOFTWARE) throw new Error("--freeze needs software WebGL, or the game draws over it: put E2E_RENDER=software in front of the command");
 if (opt.freeze && (opt.perf || opt.roots)) throw new Error("--freeze does not go with --perf or --roots: they let the game draw every frame, over the picture");
 if (opt["no-hud"] && !pictures.some((p) => p.shot)) throw new Error("--no-hud changes a picture: give a --shot too");
-if (cams.length && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
+if ([...pictures, ...stops].some((p) => p.cam) && !opt.freeze)
+  throw new Error("--cam and @cam= need --freeze: the game moves the camera again on the next frame");
 const SEED = readSeed(opt.seed);
 for (const p of pictures) if (p.film) p.film = readFilm(p.film);
 const filmed = pictures.some((p) => p.film);
@@ -894,7 +893,7 @@ try {
         return { cam: +Math.hypot(camera.position.x - p.x, camera.position.z - p.z).toFixed(1), rig: +rig.dist.toFixed(1) };
       }, tree?.tree);
       if (picture.shot) watch.at(`drawing picture ${picture.shot} at ${stop.where}`);
-      const taken = picture.shot ? await takePicture(page, { ...picture, last }, stop) : null;
+      const taken = picture.shot ? await takePicture(page, { ...picture, cam: stop.cam ?? picture.cam, last }, stop) : null;
       if (picture.film) await followPlayer(page, false);
       if (taken && taken.result !== undefined && taken.result !== null) done.push(taken.result);
       line = {

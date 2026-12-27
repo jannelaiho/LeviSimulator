@@ -66,12 +66,15 @@ export function installFilmClock() {
     film.on = true;
   };
   film.stop = () => {
+    const ahead = film.t - now() - film.offset;
     film.offset = film.t - now();
     film.on = false;
     for (const [id, f] of frames) handedOver.set(id, raf(timed(handsOver(id, f))));
     for (const { id, at, f, args } of timers) handedOver.set(id, later(handsOver(id, f), Math.max(0, at - film.t), ...args));
     frames = [];
     timers = [];
+    const net = window.__leviNet?.remotes;
+    return { ahead, gap: net?.clockKnown() ? net.serverNow() - net.serverDate() : 0 };
   };
   film.tick = async (ms) => {
     film.t += ms;
@@ -90,6 +93,12 @@ export function installFilmClock() {
     });
   };
   window.__film = film;
+}
+
+/** What a button says to a player: its text, and its name and hint, which an icon or an unread number leaves out of the text. */
+export function buttonWords(e) {
+  const named = [e, ...e.querySelectorAll("[aria-label], [title]")];
+  return [e.innerText, ...named.flatMap((n) => [n.getAttribute("aria-label"), n.getAttribute("title")])].map((w) => (w ?? "").trim()).filter(Boolean);
 }
 
 /** Thumbs that hold the stick, drag the camera and press the pedals, steering along a line until it ends. They touch through `window.__finger`. */
@@ -143,7 +152,7 @@ export function installThumbs() {
   };
   const button = (selector, text = null) => {
     const want = text && new RegExp(text, "i");
-    const e = [...document.querySelectorAll(selector)].find((q) => shown(q) && (!want || want.test(q.innerText.trim())));
+    const e = [...document.querySelectorAll(selector)].find((q) => shown(q) && (!want || window.__buttonWords(q).some((w) => want.test(w))));
     if (!e) return null;
     const r = e.getBoundingClientRect();
     const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];

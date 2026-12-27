@@ -172,6 +172,7 @@ const VESSEL_OF: Record<HandItem, Vessel> = {
   sushi: VESSEL.meal,
   gyoza: VESSEL.meal,
   mammi: VESSEL.meal,
+  nakit: VESSEL.meal,
   cig: VESSEL.cig,
   pack: VESSEL.pack,
   smokes: VESSEL.pack,

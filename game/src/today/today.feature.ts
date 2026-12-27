@@ -5,7 +5,7 @@ import { streakTag } from "../daily/streak";
 import { driveOf, taxiFee } from "../sim/vehicle";
 import { keyText } from "../ui/keyLayout";
 import { allTimeOf } from "../scores/app";
-import { popCard, popCardOpen } from "../ui/popCard";
+import { popCard, popCardOpen, racePlateUp } from "../ui/popCard";
 import { onTouch } from "../ui/touchTexts";
 import { inAirport } from "../airport/model";
 import { newYearShowing } from "../season/newYearNow";
@@ -190,7 +190,8 @@ export default defineFeature("today", {
     let waiting: { auto: boolean } | null = null;
     const aside = new StepAside();
 
-    const taken = (): boolean => (popCardOpen() && !pop.isOpen()) || newYearShowing() || !!document.querySelector(".clock-plate.on:not(.off)");
+    const down = (): boolean => ctx.state().player.mode === "crashed" || !!ctx.state().blackout;
+    const taken = (): boolean => (popCardOpen() && !pop.isOpen()) || newYearShowing() || racePlateUp() || down();
 
     function show(auto: boolean): void {
       arrived = true;
@@ -243,7 +244,7 @@ export default defineFeature("today", {
     const due = (): boolean => (!arrived || !!waiting) && asPlayer && !seenToday();
     ctx.onFrame("afterNpcs", (f) => {
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
-      if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt);
+      if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt, f.state.player.mode === "lift");
       if (pop.isOpen() && aside.gives()) {
         hide();
         if (aside.mayReturn()) waiting = { auto: true };

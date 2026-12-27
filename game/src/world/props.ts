@@ -869,6 +869,8 @@ export class Props {
   readonly fences: number[] = [];
   readonly slowBanners: number[] = [];
   readonly parkingBays: { x: number; z: number; dx: number; dz: number; nx: number; nz: number }[] = [];
+  /** Places by the parking roads where no car was parked, far enough from doors and from the cars beside them. */
+  readonly spareBays: { x: number; z: number; yaw: number }[] = [];
   readonly sprays: number[] = [];
   /** x, z and yaw of each snow cannon and lance. */
   readonly cannons: number[] = [];
@@ -2574,6 +2576,12 @@ export class Props {
         this.afterDressing.push(() => this.q.moveObstacle(box, x, z));
       }
       this.count(m.market ? "carsMovedFromMarket" : "carsMovedFromDoors");
+    }
+    for (const b of spare) {
+      const yaw = Math.atan2(b.nx, b.nz);
+      if (used.has(b) || !fits(b.cx, b.cz, yaw)) continue;
+      parked.push(b.cx, b.cz, yaw);
+      this.spareBays.push({ x: b.cx, z: b.cz, yaw });
     }
   }
 

@@ -252,7 +252,7 @@ class SpentRockets {
       this.redraw();
     }
     if (client.isOnline !== this.online || (client.isOnline && client.room !== this.room)) {
-      if (client.isOnline && this.room && client.room !== this.room) this.gone = 0;
+      if (client.isOnline && this.room && client.room !== this.room) this.gone = this.answerIn = 0;
       this.online = client.isOnline;
       if (client.isOnline) this.room = client.room;
       this.asks = this.online ? ASKS : 0;

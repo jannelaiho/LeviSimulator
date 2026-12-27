@@ -6,7 +6,7 @@ const M = await bundleWorld(`
 export * from "./src/spentrockets/rules.ts";
 export * from "./src/spentrockets/limits.ts";
 export { validSpent } from "./src/spentrockets/wire.ts";
-export { default as feature } from "./src/spentrockets/spentrockets.feature.ts";
+export { default as feature } from "./src/spentrockets/spentrockets.late.feature.ts";
 export { seasonFrame } from "./src/season/index.ts";
 export { handCue } from "./src/hands/cue.ts";
 export { setThinSolids } from "./src/world/thinSolids.ts";
@@ -290,13 +290,20 @@ ok(
 s.player.x = SQ[0] + 30;
 run(4);
 ok(
-  sent.some((m) => m[0] === "pass") && sent.some((m) => m.join() === `roster,${D().day},1`),
-  "back at the square the player asks, and tells what was picked up alone",
+  sent.some((m) => m[0] === "pass"),
+  "back at the square the player asks",
 );
+standAt(D().pieces[1]);
+refuseMark = true;
+rockets.use(s);
+refuseMark = false;
+sent.length = 0;
 net.client.room = "other";
 lookFrom(SQ[0] + 30, SQ[1], SQ[0] + 200, SQ[1]);
 run(1);
 ok(D().gone === 0 && D().left === M.PIECES, "another room has its own square");
+run(4);
+ok(!sent.some((m) => m[0] === "roster"), "and is told nothing of the first room's");
 online = net.client.isOnline = false;
 run(0.1, false);
 ok(!mesh.visible, "on the title screen nothing is drawn");

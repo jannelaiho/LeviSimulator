@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ArmAt } from "../hands/timing";
+import { raised } from "../npc/body/motion";
 import { newPose } from "../npc/rig";
 import { FARM, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot } from "../npc/skeleton";
 import { clamp } from "../math.ts";
@@ -9,18 +10,20 @@ export const GLASS_R = 0.034;
 const ARM_OUT = 0.1;
 const LEAN_STEP = 0.08;
 const LEAN_MAX = 0.4;
-const SEAT_LEAN_MAX = 0.72;
+const SEAT_LEAN_MAX = 0.88;
 const ARM_DOWN = [ARM_OUT];
 const SEAT_OUTS = [ARM_OUT, 0.5, 0.9];
 const UPRIGHT = [0];
-const SEAT_ROLLS = [0, 0.15, -0.15];
+const SEAT_ROLLS = [0, 0.15, -0.15, 0.3, -0.3];
 const NEAR_M = 0.012;
+const SEAT_NEAR_M = 0.004;
 const LO = [-0.6, 0.05, -0.5];
 const HI = [2.0, 2.3, 1.3];
 
 const pose = newPose();
 const body = newBodyFrame();
 const arm = newArmFrame();
+const drawn = { raiseL: 0, raiseR: 0, shrug: 0, armOut: 0 };
 const at = new THREE.Vector3();
 const x = [0, 0, 0];
 const r = [0, 0, 0];
@@ -47,7 +50,8 @@ export function glassAt(out: THREE.Vector3, a: ArmAt, b: Build, twist = 0): THRE
   pose.torsoPitch = (b.pitch ?? 0) + a.lean;
   placeRoot(body.root, 0, 0, 0, 0, pose, b.scale);
   placeBody(body, pose, 0);
-  placeArm(arm, body.torso, pose, false, b.bulk);
+  drawn.raiseR = raised(a.sh);
+  placeArm(arm, body.torso, pose, false, b.bulk, drawn);
   return out.set(0, -FARM - 0.06, -0.04).applyMatrix4(arm.fore);
 }
 
@@ -143,6 +147,7 @@ export function reachFor(out: ArmAt, b: Build, forward: number, right: number, u
   let roll = 0;
   const sits = b.sits === true;
   const leanMax = sits ? SEAT_LEAN_MAX : LEAN_MAX;
+  const near = sits ? SEAT_NEAR_M : NEAR_M;
   search: for (const ro of sits ? SEAT_ROLLS : UPRIGHT)
     for (const o of sits ? SEAT_OUTS : ARM_DOWN)
       for (let l = 0; l <= leanMax + 1e-6; l += LEAN_STEP) {
@@ -159,7 +164,7 @@ export function reachFor(out: ArmAt, b: Build, forward: number, right: number, u
           side = o;
           roll = ro;
         }
-        if (best <= NEAR_M) break search;
+        if (best <= near) break search;
       }
   out.out = side;
   out.roll = roll;

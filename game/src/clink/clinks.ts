@@ -126,8 +126,10 @@ const newSpot = (): Spot => ({ x: 0, y: 0, z: 0, room: "", scale: 1, bulk: 1, si
 const wrap = (a: number): number => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 /** Two who sit side by side clink in front of themselves, not across each other's chests. */
 const ahead = (a: Spot, b: Spot): number => (a.sits && b.sits ? SEATED_AHEAD_M / 2 : 0);
-const meetX = (a: Spot, b: Spot): number => (a.x + b.x) / 2 - (Math.sin(a.yaw) + Math.sin(b.yaw)) * ahead(a, b);
-const meetZ = (a: Spot, b: Spot): number => (a.z + b.z) / 2 - (Math.cos(a.yaw) + Math.cos(b.yaw)) * ahead(a, b);
+/** Across a table the glasses meet nearer to the smaller of the two; side by side, halfway. */
+const share = (a: Spot, b: Spot): number => (a.sits && b.sits ? 0.5 + (a.scale / (a.scale + b.scale) - 0.5) * Math.max(0, -Math.cos(a.yaw - b.yaw)) : 0.5);
+const meetX = (a: Spot, b: Spot): number => a.x + (b.x - a.x) * share(a, b) - (Math.sin(a.yaw) + Math.sin(b.yaw)) * ahead(a, b);
+const meetZ = (a: Spot, b: Spot): number => a.z + (b.z - a.z) * share(a, b) - (Math.cos(a.yaw) + Math.cos(b.yaw)) * ahead(a, b);
 const faceTo = (a: Spot, b: Spot): number => {
   const dx = (a.sits ? meetX(a, b) : b.x) - a.x,
     dz = (a.sits ? meetZ(a, b) : b.z) - a.z;

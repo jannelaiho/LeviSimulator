@@ -29,13 +29,14 @@ export { RemoteHands } from "./src/hands/remote.ts";
 export { VESSEL } from "./src/hands/proto.ts";
 export { F } from "./src/net/protocol.ts";
 export { newPose } from "./src/npc/rig.ts";
+export { moved } from "./src/npc/body/motion.ts";
 export { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "./src/npc/skeleton.ts";
 export { Vector3 } from "three";`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 const { ActionKeys, debugAction, promptFor, registerAction, PRIORITY, PlayerGive, Clinks, Raises, validClink, clinkPeer, CLINK_RANGE_M } = M;
 const { GLASS_R, glassAt, reachFor, shoulderHeight, ActQueue, newAct, CLINK_AT, CLINK_S, RAISE_MAX_S, handPose, LocalHands, RemoteHands, VESSEL, F } = M;
-const { newPose, FARM, newArmFrame, newBodyFrame, placeArm, placeFigure, Vector3 } = M;
+const { newPose, moved, FARM, newArmFrame, newBodyFrame, placeArm, placeFigure, Vector3 } = M;
 const { makeLayout, sitOn, benchPose, onBench, onRoomSeat, setViewYaw, whereSeated, InteriorSystem } = M;
 
 const WALKING = [0, 0, 0, 0, 0];
@@ -528,8 +529,8 @@ for (const [why, change] of [
 
 let booth = null;
 let tableForFour = null;
-const SMALL = { scale: 0.9, bulk: 0.92 };
-const LARGE = { scale: 1.1, bulk: 1.12 };
+const SMALL = { scale: 0.9, bulk: 0.95 };
+const LARGE = { scale: 1.1, bulk: 1.18 };
 const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 const still = () => {
   mine.label(me, false);
@@ -578,8 +579,9 @@ const drawnGlass = (move, who) => {
   const limb = newArmFrame();
   const at = who.sit ? {} : who;
   who.sit?.(at);
-  placeFigure(body, at.x, at.y, at.z, who.yaw, p, who.look);
-  placeArm(limb, body.torso, p, false, who.look.bulk);
+  moved(new WeakMap(), p, who.look, clock / 1000);
+  const m = placeFigure(body, at.x, at.y, at.z, who.yaw, p, who.look);
+  placeArm(limb, body.torso, m.pose, false, who.look.bulk, m);
   return new Vector3(0, -FARM - 0.06, -0.04).applyMatrix4(limb.fore);
 };
 const gap = (a, b) => {
@@ -648,10 +650,27 @@ const clinkBoth = () => {
   some(/^bench and bench 1\.24 m apart, turned -?0\.0 and -?0\.0/, "two on facing benches of a booth");
   some(/^chair and chair 1\.24 m apart, turned -?0\.8 and -?0\.8/, "two round the corner of a table");
   some(/^chair and chair 1\.51 m apart, turned -?0\.0 and -?0\.0/, "two across a table for two");
-  some(/^chair and chair 1\.76 m apart, turned -?0\.0 and -?0\.0/, "two across a table for four, unless both are of the smallest size,", 3);
+  some(/^chair and chair 1\.76 m apart, turned -?0\.0 and -?0\.0/, "two across a table for four");
   some(/^stool and stool 0\.93 m apart, turned -1\.6 and 1\.6/, "two on bar stools side by side");
   some(/^stool and stool 0\.93 m apart, turned 1\.6 and -1\.6/, "whichever of them asks");
   some(/^sofa and sofa/, "two on one sofa");
+  const nearer = (mine2, theirs2) => {
+    const [A, B] = tableForFour;
+    setBoth("v1", inRoom(A, mine2), inRoom(B, theirs2));
+    assert.equal((still(), mine.label(me, false)), CLINK);
+    const [m2, m1] = clinkBoth();
+    const g2 = drawnGlass(m2, inRoom(A, mine2));
+    const g1 = drawnGlass(m1, inRoom(B, theirs2));
+    const off = Math.abs(g2.distanceTo(g1) - 2 * GLASS_R);
+    assert.ok(off < 0.01, `sizes ${mine2.scale} and ${theirs2.scale} touch glasses across a table for four (${(off * 100).toFixed(1)} cm off)`);
+    const mid = g2.add(g1).multiplyScalar(0.5);
+    return Math.hypot(mid.x - B.x, mid.z - B.z) - Math.hypot(mid.x - A.x, mid.z - A.z);
+  };
+  assert.ok(Math.abs(nearer(LOOK, LOOK)) < 0.02 && Math.abs(nearer(SMALL, SMALL)) < 0.02, "two of one size meet over the middle of the table");
+  assert.ok(
+    nearer(SMALL, LARGE) > 0.1 && nearer(LARGE, SMALL) < -0.1,
+    "the longer arm reaches further over the table, so the smallest can clink with the largest",
+  );
   const never = [...offered].filter((k) => /turned -?(2\.\d|3\.\d)/.test(k));
   assert.deepEqual(never, [], "nobody clinks with somebody behind their back");
   assert.ok(offered.size >= 20 && offered.size < kinds.size, `only where the arms reach (${offered.size} of ${kinds.size} ways of sitting)`);

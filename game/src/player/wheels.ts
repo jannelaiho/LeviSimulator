@@ -168,7 +168,7 @@ function weaponSlot(q: EquipCtx): EquipSlot {
 }
 
 function handsFreeSlot(q: EquipCtx): EquipSlot {
-  const { push, hand, wp, handsFull } = q;
+  const { o, push, inside, walk, ski, hand, wp, busy, handsFull } = q;
   const free: EquipSlot = handsFull
     ? {
         icon: "hand",
@@ -176,7 +176,9 @@ function handsFreeSlot(q: EquipCtx): EquipSlot {
         sub: wp ? "put the weapon down" : hand ? "put the drink down" : "stub it out",
         run: wp ? push({ type: "crime", cmd: { a: "drop" } }) : push({ type: "carry", cmd: { a: "drop", put: true } }),
       }
-    : { icon: "hand", label: "Hands free", sub: "already empty", disabled: true };
+    : TOUCH && !busy && (walk || ski || (inside && o.brawl.indoorOk))
+      ? { icon: "hand", label: "Punch", sub: "put your fists up", run: () => o.brawl.swing("punch") }
+      : { icon: "hand", label: "Hands free", sub: "already empty", disabled: true };
   return free;
 }
 

@@ -22,6 +22,7 @@ import { venueHasTag } from "../place/venues";
 import { wx } from "../weather/state";
 import { isTuikku, tuikkuMenu } from "./tuikku";
 import { linesOfTheDay } from "../mammi/rules";
+import { tvLabelOfTheDay, tvLinesOfTheDay } from "../skijumptv/rules";
 import { isLunchPlace } from "../peasoup/rules";
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
@@ -935,6 +936,7 @@ export class InteriorSystem {
     if (p.kind === "coat" && this.coatHook) return this.coatHook.label(s);
     if (p.kind === "knots" && this.knotsHook) return this.knotsHook.label();
     if (p.kind === "band") return stageOffer(gigOn(hourOfDay(s)));
+    if (p.kind === "tv") return tvLabelOfTheDay(wx.season) ?? p.label;
     return p.label;
   }
 
@@ -1038,7 +1040,7 @@ export class InteriorSystem {
     const p = t.p;
     const kind = lay.kind;
     const say = (k: Point["kind"]) => {
-      const lines = POINT_LINES[k] ?? ["..."];
+      const lines = (k === "tv" && tvLinesOfTheDay(wx.season)) || POINT_LINES[k] || ["..."];
       H.toast(lines[Math.floor(this.rnd.next() * lines.length)], "info");
     };
     if (this.dareHook?.use(p, s) || this.meetHook?.use(p, s)) return;

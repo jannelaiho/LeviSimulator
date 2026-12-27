@@ -993,6 +993,9 @@ export const SKI_PATROL = 1 << 24;
 export const SKI_AKJA = 1 << 25;
 export const SKI_PUPIL = 1 << 26;
 export const SKI_LIFT = 1 << 27;
+/** A say entry in slot KNOWS_SLOT, which no villager ever has, shows nothing anywhere: its flags field lists what the sender's version understands (KNOWS_LIFT: skiers marked SKI_LIFT). Sent every few seconds, so a player who never sends it runs an older version. */
+export const KNOWS_SLOT = 255;
+export const KNOWS_LIFT = 1;
 export const NPC_ENTRIES = 4;
 export const NPC_ENTRIES_MAX = 16;
 export const NPC_MSG_MAX = 2560;

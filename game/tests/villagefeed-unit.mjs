@@ -13,7 +13,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { NEW_YEAR_POSTS, villagePosts, seasonAt, FEED_PLACE_MAX } = M;
+const { NEW_YEAR_POSTS, villagePosts, villagePostsOnClock, newerUntil, seasonAt, FEED_PLACE_MAX } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -78,6 +78,44 @@ for (const p of all) {
 ok(new Set(all.map((p) => p.cap)).size === all.length, "no caption twice");
 const cols = new Map(all.map((p) => [p.nick, p.col]));
 ok(new Set(cols.values()).size === cols.size, "each villager has their own colour");
+
+const real = finnish(2026, 12, 27, 15, 0);
+const shifted = villagePostsOnClock(finnish(2027, 1, 1, 0, 30), real);
+ok(shifted.length === night.length, "a game date ahead of the real clock shows that date's posts");
+ok(shifted[0].ts === real - 10 * 60_000, "and a post written ten minutes before that date's time is ten real minutes old");
+ok(
+  villagePostsOnClock(real, real).every((p, i) => p.ts === villagePosts(real)[i].ts),
+  "with no date set the times are untouched",
+);
+
+const feed = (photos) => {
+  const out = [];
+  let at = 0;
+  const lay = (ts) => {
+    const end = newerUntil(night, at, ts);
+    while (at < end) out.push(`v${night[at++].ts}`);
+  };
+  for (const page of photos) {
+    for (const ts of page) {
+      lay(ts);
+      out.push(`p${ts}`);
+    }
+  }
+  lay(Number.NEGATIVE_INFINITY);
+  return out;
+};
+const [v0, v1, v2] = night.map((p) => p.ts);
+const laid = feed([[v0 + 5, v0 - 5], [v1 - 5, v1 - 6], [v2 - 5]]);
+ok(
+  laid.slice(0, 8).join() === [`p${v0 + 5}`, `v${v0}`, `p${v0 - 5}`, `v${v1}`, `p${v1 - 5}`, `p${v1 - 6}`, `v${v2}`, `p${v2 - 5}`].join(),
+  "villagers' posts stand between photos by time, also over three pages",
+);
+ok(
+  laid.filter((x) => x[0] === "v").length === night.length && new Set(laid).size === laid.length,
+  "each villager post is laid once, the oldest after the last photo",
+);
+ok(feed([]).length === night.length, "a feed without photos holds the villagers' posts alone");
+ok(newerUntil(night, 0, v0) === 0, "a photo of the same moment goes first");
 
 if (bad) {
   console.error(`${bad} failed`);

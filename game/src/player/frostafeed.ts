@@ -7,6 +7,7 @@ import { FEED_CAPTION_MAX, FEED_COMMENT_MAX, FEED_KEY_RE, FEED_PAGE, type FeedCo
 import { addSettingToggle } from "../ui/audioSettings";
 import { TOUCH } from "../ui/device";
 import { notify } from "../ui/notif";
+import { newerUntil, type VillagePost } from "../villagefeed/posts";
 
 const STORE = "levi.feed";
 export const FEED_COUNT_GAP_MS = 3 * 60_000;
@@ -175,14 +176,6 @@ export interface FeedTagging {
   body(): { tags: string[]; ft: string } | null;
   key(code: string): boolean;
   post(m: unknown[], viewOpen: boolean): boolean;
-}
-
-export interface VillagePost {
-  ts: number;
-  nick: string;
-  col: number;
-  cap: string;
-  place: string;
 }
 
 export interface PostMeta {
@@ -567,7 +560,11 @@ export class FrostaFeed {
       }
     }
     if (fresh && this.newest > this.st.seen) (this.st.seen = this.newest), this.save();
-    v.end.textContent = this.hasMore ? "Loading…" : v.list.children.length ? "That's all. Go make memories." : "No posts yet. Be the first.";
+    v.end.textContent = this.hasMore
+      ? "Loading…"
+      : v.list.querySelector(".fg-post:not(.fg-vil)")
+        ? "That's all. Go make memories."
+        : "No posts yet. Be the first.";
     if (this.hasMore)
       requestAnimationFrame(() => {
         if (this.view !== v || gen !== this.gen) return;
@@ -578,7 +575,8 @@ export class FrostaFeed {
   }
 
   private villageSince(list: HTMLElement, ts: number): void {
-    while (this.villageAt < this.village.length && this.village[this.villageAt].ts > ts) {
+    const end = newerUntil(this.village, this.villageAt, ts);
+    while (this.villageAt < end) {
       const p = this.village[this.villageAt++];
       const el = document.createElement("div");
       el.className = "fg-post fg-vil";

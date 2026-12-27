@@ -1,4 +1,10 @@
-import type { VillagePost } from "../player/frostafeed";
+export interface VillagePost {
+  ts: number;
+  nick: string;
+  col: number;
+  cap: string;
+  place: string;
+}
 
 const HOUR_MS = 3_600_000;
 const FINLAND_WINTER_H = 2;
@@ -69,4 +75,17 @@ export function villagePosts(nowMs: number, posts: readonly DatedPost[] = NEW_YE
     if (ts <= nowMs) out.push({ ts, nick: who.nick, col: who.col, cap, place });
   }
   return out.sort((a, b) => b.ts - a.ts);
+}
+
+/** The same posts for a game whose date runs ahead of the real clock, timed on the real clock as players' posts are. */
+export function villagePostsOnClock(wallMs: number, realMs: number): VillagePost[] {
+  const ahead = wallMs - realMs;
+  return villagePosts(wallMs).map((p) => ({ ...p, ts: p.ts - ahead }));
+}
+
+/** Where the list, newest first, stops being newer than `ts`, looking from `at` on. */
+export function newerUntil(posts: readonly VillagePost[], at: number, ts: number): number {
+  let i = at;
+  while (i < posts.length && posts[i].ts > ts) i++;
+  return i;
 }

@@ -34,7 +34,7 @@ const firstText = (from: readonly ((s: SimState) => string | null)[], s: SimStat
 };
 
 export class FeatureHost {
-  private readonly features: readonly Feature[];
+  private readonly features: Feature[] = [];
   private readonly byId = new Map<string, Feature>();
   private readonly handles = new Map<string, unknown>();
   private readonly mounted = new Set<string>();
@@ -55,15 +55,18 @@ export class FeatureHost {
     features: readonly Feature[],
     private readonly core: CoreServices,
   ) {
-    for (const f of features) {
-      if (this.byId.has(f.id)) throw new Error(`feature "${f.id}" is defined twice`);
-      this.byId.set(f.id, f);
-    }
-    this.features = features;
+    this.enlist(features);
   }
 
   start(): void {
     this.mountReady();
+  }
+
+  /** Mounts features whose code came after `finish()`: behind all others, so theirs are the last hooks and actions of equal rank. */
+  add(features: readonly Feature[]): void {
+    this.enlist(features);
+    this.mountReady();
+    this.checkMounted();
   }
 
   provide<K extends keyof Handles>(name: K, value: Handles[K]): void {
@@ -94,12 +97,24 @@ export class FeatureHost {
     }
   }
 
-  finish(levi: Record<string, unknown> | null): void {
+  private enlist(features: readonly Feature[]): void {
+    for (const f of features) {
+      if (this.byId.has(f.id)) throw new Error(`feature "${f.id}" is defined twice`);
+      this.byId.set(f.id, f);
+      this.features.push(f);
+    }
+  }
+
+  private checkMounted(): void {
     const stuck = this.features.filter((f) => f.enabled && !this.mounted.has(f.id));
     if (stuck.length) {
       const known = new Set<string>([...this.handles.keys(), ...this.byId.keys()]);
       throw new Error(`features could not mount: ${diagnose(stuck, known)}`);
     }
+  }
+
+  finish(levi: Record<string, unknown> | null): void {
+    this.checkMounted();
     if (!this.core.debugOn) return;
     this.published = { levi };
     for (const [k, v] of this.debugGlobals) this.publishGlobal(k, v);

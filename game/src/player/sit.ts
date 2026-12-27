@@ -9,6 +9,7 @@ import { crimeSpots, type WeaponSpot } from "./crimeSpots";
 import { F, MODES } from "../net/protocol";
 import { HIP_H, SHIN, THIGH, type Pose } from "../npc/rig";
 import { seatedPose } from "../npc/anim";
+import { SharedSeat } from "./sharedSeat";
 
 const REACH = 1.5;
 const CLOSE = 1.1;
@@ -16,6 +17,7 @@ const TAKEN_R = 0.35;
 const TUB_PREFERENCE = 0.6;
 
 interface RemoteLike {
+  id: number;
   visible: boolean;
   cur: { x: number; z: number; mode: string | number; flags: number; interior: string } | null;
 }
@@ -24,6 +26,7 @@ export interface SitOpts {
   world: World;
   getState: () => SimState;
   remotes?: () => Iterable<RemoteLike>;
+  selfId?: () => number;
 }
 
 interface Cand {
@@ -123,6 +126,28 @@ function remoteSitters(): { x: number; z: number }[] {
     if ((c.mode === "walk" || c.mode === walk) && c.flags & F.seated) out.push({ x: c.x, z: c.z });
   }
   return out;
+}
+
+const shared = new SharedSeat();
+
+function friendInMySeat(x: number, z: number): number {
+  const it = opts?.remotes?.();
+  let low = -1;
+  if (!it) return low;
+  const walk = MODES.indexOf("walk");
+  for (const r of it) {
+    const c = r.cur;
+    if (!r.visible || !c || c.interior || !(c.flags & F.seated) || (c.mode !== "walk" && c.mode !== walk)) continue;
+    if (Math.abs(c.x - x) < TAKEN_R && Math.abs(c.z - z) < TAKEN_R && (low < 0 || r.id < low)) low = r.id;
+  }
+  return low;
+}
+
+/** Whether to get up from an outdoor seat that a friend took in the same moment. */
+export function sharedSeatGivesWay(s: SimState, now: number): boolean {
+  const b = s.player.bench;
+  const friend = b && s.player.mode === "walk" && !s.interior ? friendInMySeat(b.x, b.z) : -1;
+  return shared.givesWay(now, opts?.selfId?.() ?? -1, friend);
 }
 
 function find(s: SimState, force = false): Cand | null {

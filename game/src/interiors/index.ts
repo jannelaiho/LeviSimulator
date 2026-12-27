@@ -30,6 +30,7 @@ import { SIPS } from "../sim/carry";
 import { CameraRoom } from "./cameraRoom";
 import { type CameraRig, overHead, pastHead } from "../player/cameraRig";
 import { Settle } from "../player/settle";
+import { SharedSeat } from "../player/sharedSeat";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { heardIn } from "../net/heard";
 import { remoteHands, type RemoteHandGate } from "../net/remotes";
@@ -292,6 +293,7 @@ export class InteriorSystem {
   private remotes: () => Iterable<RemoteLike> = () => [];
   private remoteById: (id: number) => RemoteLike | undefined = () => undefined;
   private selfId: () => number = () => -1;
+  private readonly sharedSeat = new SharedSeat();
   private headPos = new THREE.Vector3();
   private roomGeneration = 0;
   private pendingRemoteChat: { id: number; remote: RemoteLike; nick: string; text: string; typed: boolean; room: string; generation: number }[] = [];
@@ -1670,6 +1672,9 @@ export class InteriorSystem {
     let n = 1;
     if (s.interior && s.interior.seat >= 0) L.playerSeats.add(s.interior.seat);
     const self = this.selfId();
+    const seat = s.interior?.seat ?? -1;
+    const mine = seat >= 0 && lay.seats[seat]?.type !== "bed" ? seat : -1;
+    let friend = -1;
     for (const r of this.remotes()) {
       const c = r.cur;
       if (!c || c.interior !== this.cur || r.id === self) continue;
@@ -1681,9 +1686,12 @@ export class InteriorSystem {
         const d = Math.hypot(st.x - c.x, st.z - c.z);
         if (d < bd) (bd = d), (bi = i);
       });
-      if (bi >= 0) L.playerSeats.add(bi);
+      if (bi < 0) continue;
+      L.playerSeats.add(bi);
+      if (bi === mine && (friend < 0 || r.id < friend)) friend = r.id;
     }
     L.players = n;
+    if (this.sharedSeat.givesWay(this.t, self, friend)) this.o.hooks.push({ type: "sit", seat: -1 });
   }
 
   private makeRoom(s: SimState, i: number): void {

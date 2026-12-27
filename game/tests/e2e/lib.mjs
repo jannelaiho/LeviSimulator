@@ -96,13 +96,21 @@ const drawView = ({ at, offset, fov, type = "image/png" }) => {
 export async function warmCloseUps(page) {
   await page.evaluate(drawView, { offset: [4, 2, 4], fov: 45 });
 }
+const CANVAS_SHOT_OPTIONS = ["at", "offset", "fov", "when", "timeout"];
 /**
  * A picture read from the game's canvas, for when `page.screenshot` times out (two players at a large size in a cloud session).
  * No HUD: only the scene. `offset` ([dx, dy, dz] from `at`, the player without it) looks from another side; without it the game
  * camera is used. `when` runs in the page and the frame is drawn in the same task it first returns true, to catch a punch landing.
- * Returns the file. Throws when `when` did not come true in `timeout` ms.
+ * Returns the file. Throws when `when` did not come true in `timeout` ms, for a name that is not a text and for an option it does not know.
  */
-export async function canvasShot(page, label, { at = null, offset = null, fov = 45, when = null, timeout = 15000 } = {}) {
+export async function canvasShot(page, label, options = {}) {
+  if (typeof label !== "string" || !label)
+    throw new Error(
+      `canvasShot: the second argument is the name of the picture, a text, not ${label === "" ? "an empty one" : label === null ? "null" : `a value of type ${typeof label}`}`,
+    );
+  const unknown = Object.keys(options).filter((key) => !CANVAS_SHOT_OPTIONS.includes(key));
+  if (unknown.length) throw new Error(`canvasShot "${label}": no such option as ${unknown.join(", ")}; it takes ${CANVAS_SHOT_OPTIONS.join(", ")}`);
+  const { at = null, offset = null, fov = 45, when = null, timeout = 15000 } = options;
   if (at && !offset) throw new Error("canvasShot: `at` needs an `offset` to look at it from");
   const url = await page.evaluate(`new Promise((resolve, reject) => {
     const draw = ${drawView};

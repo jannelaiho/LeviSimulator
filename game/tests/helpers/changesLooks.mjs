@@ -51,7 +51,17 @@ function namesAndRest(built) {
 }
 
 const SOUND = new Set(["play", "playOutdoors"]);
-const CHANGES = new Set(["NewExpression", "AssignmentExpression", "UpdateExpression", "AwaitExpression", "YieldExpression", "TaggedTemplateExpression"]);
+const CHANGES = new Set([
+  "NewExpression",
+  "AssignmentExpression",
+  "UpdateExpression",
+  "AwaitExpression",
+  "YieldExpression",
+  "TaggedTemplateExpression",
+  "TemplateLiteral",
+  "ArrowFunctionExpression",
+  "FunctionExpression",
+]);
 const CALLS = new Set(["CallExpression"]);
 
 function has(node, wanted) {
@@ -60,23 +70,34 @@ function has(node, wanted) {
   return wanted(node) || Object.values(node).some((part) => has(part, wanted));
 }
 
+/** `audio` or `<name>.audio`, reached without a call. */
+function isPlayer(node) {
+  if (node.type === "Identifier") return node.name === "audio";
+  const plain = node.type === "MemberExpression" && !node.computed && node.property.name === "audio";
+  return plain && (node.object.type === "Identifier" || node.object.type === "ThisExpression");
+}
+
 /**
- * Source without the statements that only play a sound, such as `audio.play("bang", at)`. One whose arguments make or set something stays;
- * one whose arguments call something (a random pitch) stays unless `calls` says such a call may go too.
+ * Source without the statements that only play a sound, such as `audio.play("bang", at)`. One whose arguments make or set something, or hold
+ * a function or a template text, stays; one whose arguments call something (a random pitch) stays unless `calls` says such a call may go too.
  */
 function withoutSound(file, source, calls) {
   const { program, errors } = createRequire(import.meta.url)("oxc-parser").parseSync(file, source);
   if (errors.length) throw new Error(`${file} does not parse`);
   const cuts = [];
   const acts = (part) => CHANGES.has(part.type) || (!calls && CALLS.has(part.type));
-  has(program, (node) => {
+  const onlySound = (node) => {
     const call = node.type === "ExpressionStatement" && node.expression.type === "CallExpression" && node.expression;
     const to = call && call.callee.type === "MemberExpression" && !call.callee.computed && call.callee;
-    if (!to || !SOUND.has(to.property.name)) return false;
-    const player = to.object.type === "MemberExpression" ? to.object.property : to.object;
-    if (player.name === "audio" && !has(call.arguments, acts)) cuts.push([node.start, node.end]);
-    return false;
-  });
+    return !!to && SOUND.has(to.property.name) && isPlayer(to.object) && !has(call.arguments, acts);
+  };
+  const look = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) node.forEach(look);
+    else if (onlySound(node)) cuts.push([node.start, node.end]);
+    else Object.values(node).forEach(look);
+  };
+  look(program);
   return cuts.reduceRight((text, [start, end]) => `${text.slice(0, start)};${text.slice(end)}`, source);
 }
 

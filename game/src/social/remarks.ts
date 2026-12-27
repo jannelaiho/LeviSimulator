@@ -50,8 +50,8 @@ const AT_DOOR_M = 15;
 const LONG_RIDE_M = 300;
 const TIN_TALK_M = 80;
 const DAY_MIN = 1440;
-/** The midnight show starts at 0 and its last sparks are gone by this hour. */
-const SHOW_ENDS_H = 1.3;
+/** The midnight show starts at 0 and its last village rocket is gone by this hour. */
+const SHOW_ENDS_H = 1.75;
 /** Wet hair is still wet when leaving this soon after a dip. */
 const DRIES_S = 40;
 /** What a sauna round gives, and a warm room in the end: the hair is dry too. */
@@ -98,7 +98,12 @@ const noSun = (m: Moment): boolean => m.wx.season.sun.half <= 0;
 const newYear = (m: Moment): boolean => m.wx.season.id === "nye";
 const firstOfJanuary = (m: Moment): boolean => newYear(m) && m.wx.season.month === 1 && m.wx.season.day === 1;
 const byTheTin = (m: Moment): boolean => newYear(m) && Math.hypot(m.tin.x - m.x, m.tin.z - m.z) < TIN_TALK_M;
-const slowMorning = (m: Moment): boolean => firstOfJanuary(m) && m.hour >= 6 && m.hour < 13;
+/** Then the sign, the crowd and the shells follow the real clock, whatever the game's hour is. */
+const realMidnight = (m: Moment): boolean => {
+  const { month, day, hour, minute } = m.wx.season;
+  return (month === 12 && day === 31 && hour === 23 && minute >= 50) || (month === 1 && day === 1 && hour === 0 && minute < 20);
+};
+const slowMorning = (m: Moment): boolean => firstOfJanuary(m) && m.hour >= 6 && m.hour < 13 && !realMidnight(m);
 const beforeTheShow = (m: Moment): boolean => newYear(m) && m.hour >= 18 && m.hour < 23.5 && !storm(m);
 const sinceSunset = (m: Moment): number => (noSun(m) ? -1 : m.hour - sunSets(m.wx.season.sun));
 
@@ -230,7 +235,7 @@ export const REMARKS: readonly Remark[] = [
     id: "rockets-by-day",
     about: "you",
     when: (m) => newYear(m) && rocketCount(m.s) > 0 && !rocketsAllowed(m.wx.season, m.hour),
-    say: ["Rockets in your pocket? Wait till six. Before that the police charge forty euros."],
+    say: ["Rockets in your pocket? Wait till six in the evening. Before that the police charge forty euros."],
   },
   {
     id: "tin-read",
@@ -407,7 +412,7 @@ export const REMARKS: readonly Remark[] = [
   {
     id: "show-over",
     about: "season",
-    when: (m) => newYear(m) && m.hour >= SHOW_ENDS_H && m.hour < 3,
+    when: (m) => newYear(m) && m.hour >= SHOW_ENDS_H && m.hour < 3 && !realMidnight(m),
     say: ["That's the fireworks done. Now come three hours of people explaining them."],
   },
   {
@@ -427,14 +432,14 @@ export const REMARKS: readonly Remark[] = [
     id: "new-year-morning",
     about: "season",
     when: slowMorning,
-    say: ["Quiet, isn't it? The whole village is lying down.", "First morning of the year and I'm upright. Write that down."],
+    say: ["Not so loud. It's the first of January in my head too.", "First morning of the year and I'm upright. Write that down."],
   },
   {
     id: "new-year-pistes",
     about: "season",
     who: SKI_FOLK,
     when: slowMorning,
-    say: ["Empty pistes till noon. Everybody else is still looking for their head."],
+    say: ["First run of the year. I'm calling it a personal best, whatever happens."],
   },
   {
     id: "new-year-week",

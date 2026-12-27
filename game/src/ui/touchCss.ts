@@ -184,9 +184,8 @@ html.phone .net-chat:not(.open) .ln:nth-last-child(n+4){display:none}
 @media (max-width:620px){
 html.phone.tc-menu-open .hud-tl{visibility:hidden}
 html.phone .ui .toasts{width:190px}
-html.phone:has(.clock-plate.on:not(.off)) .ui .toasts{width:236px}
+html.phone:has(.clock-plate.on:not(.off),.tc[data-m=drive]) .ui .toasts{width:236px}
 html.phone .ui .toast{font-size:12px;line-height:1.25}
-html.phone:has(.tc[data-m=drive]) .ui .toast{-webkit-line-clamp:4;line-clamp:4}
 html.phone .net-chat:not(.open){width:380px}
 html.phone:has(.tc[data-m=drive]) .net-chat:not(.open){width:236px}
 html.phone .net-chat:not(.open) .ln:nth-last-child(n+3){display:none}

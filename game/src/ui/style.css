@@ -339,8 +339,8 @@ kbd,
 }
 
 /* toasts: one at a time (hud.ts), bottom centre above the prompt slot, subtitle type; status = a small dot,
-   info = none. Max two lines at the width cap (the border is the padding so the clamp does not leak a third line);
-   the full text stays in the DOM. hud.ts placeToasts() lifts it over a wrapped prompt / the social line and narrows
+   info = none. The longest text fits in six lines on the narrowest screen (tests/toastlength-unit.mjs); the border is
+   the padding, so the clamp does not leak a seventh. hud.ts placeToasts() lifts it over a wrapped prompt / the social line and narrows
    it (--toast-w) beside chat lines or the open phone. The prompt wraps (max two lines) instead of reaching the minimap. */
 .toasts {
   position: absolute;
@@ -367,8 +367,8 @@ kbd,
   text-align: center;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
   overflow: hidden;
   animation: toastIn 0.2s ease-out;
   transition: opacity 0.35s;
@@ -423,10 +423,6 @@ html.phone .ui .toasts {
   top: max(64px + env(safe-area-inset-top), var(--race-b, 0px) + 6px, var(--ban-b, 0px) + 6px);
   right: calc(12px + env(safe-area-inset-right));
   width: min(380px, 42vw);
-}
-html.phone .ui .toast {
-  -webkit-line-clamp: 6;
-  line-clamp: 6;
 }
 html.touch .ui .toast {
   font-size: 13px;

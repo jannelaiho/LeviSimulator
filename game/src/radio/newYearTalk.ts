@@ -47,7 +47,7 @@ const MORNING: Talk[] = [
 const FIRST_DAY: Talk[] = [
   ["Resolutions, day one. Eleven are still standing and three have fallen.", "One was broken at four minutes past midnight."],
   ["Raketti-Rasse has rockets left, so the sky is not finished.", "The dogs have been told."],
-  ["The year is a few hours old and a hire car is already on its roof.", "Hinaus-Pertti says happy New Year, and that today is double rate."],
+  ["The year is not a day old and a hire car is already on its roof.", "Hinaus-Pertti says happy New Year, and that today is double rate."],
   ["Thank you for the New Year cards to the studio. There was one.", "It was addressed to the previous presenter. We have kept it."],
   ["The village has decided what kind of year this will be.", "Much like the last one, with newer snow."],
   ["The ski hire reports that everything rented yesterday has come back.", "Not all of it by the people who rented it."],
@@ -55,7 +55,7 @@ const FIRST_DAY: Talk[] = [
 
 const AFTER: Talk[] = [
   ["Tin-Tuula is by the square until Epiphany.", "If you did not like your fortune, pour another. That is more than the year offers."],
-  ["Resolutions update. The hotel gym had nine visitors on the second of January and two on the third.", "Both were looking for the sauna."],
+  ["Resolutions update. The hotel gym had nine visitors on New Year's Day.", "Eight of them were looking for the sauna."],
   ["People are still writing last year's date on the ski hire forms.", "The staff correct it with a red pen and visible joy."],
   ["Christmas trees stay up until Epiphany.", "Then they go out by the door, or by the window if nobody is looking."],
   ["Raketti-Rasse still has stock.", 'He calls the small ones "mostly whistle". He says it as a good thing.'],
@@ -70,13 +70,13 @@ const EPIPHANY: Talk[] = [
   ["Last day for Tin-Tuula's ladle by the square.", "After today your future is your own problem again."],
   ["The last gingerbread in the village will be eaten today.", "It was baked in November. It is ready."],
   ["The Christmas records go back in the box tonight.", "We know which four you will miss. We will not."],
-  ["Raketti-Rasse shuts the hatch tonight.", "What is not sold will be stored somewhere dry, and far from his sauna."],
+  ["Raketti-Rasse's New Year prices end tonight.", "From tomorrow the same rockets are off-season stock and cost more. He sees no contradiction."],
 ];
 
 function left(hour: number): string {
   if (hour < 12) return "New Year's Eve.";
   if (hour === 23) return "New Year's Eve. Less than an hour of the year left.";
-  return `New Year's Eve. ${24 - hour} hours of the year left.`;
+  return `New Year's Eve. Less than ${24 - hour} hours of the year left.`;
 }
 
 const next = (it: Item, talks: Talk[]): Talk => talks[it.nth % talks.length];

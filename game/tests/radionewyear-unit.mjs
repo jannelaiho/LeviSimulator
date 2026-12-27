@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { BLOCK, COUNTDOWN, blockItems, LIBRARY, seasonAt } from "./src/radio/station.ts"; export { EMPTY_WORLD, scriptFor } from "./src/radio/scripts.ts";`,
+    contents: `export { BLOCK, COUNTDOWN, blockItems, LIBRARY, seasonAt } from "./src/radio/station.ts"; export { EMPTY_WORLD, scriptFor } from "./src/radio/scripts.ts"; export { timeSignal } from "./src/radio/voice.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -74,7 +74,7 @@ ok(soonest.gap > 60, `no talk comes back within an hour (${soonest.gap.toFixed(0
 
 const eve = talks("2026-12-31T00:00", "2026-12-31T23:59");
 const leftAt = (hour) => eve.find((x) => new Date((x.at + 7200) * 1000).getUTCHours() === hour)?.lines[0];
-ok(leftAt(9) === "New Year's Eve." && leftAt(18) === "New Year's Eve. 6 hours of the year left.", "the eve counts the hours from noon");
+ok(leftAt(9) === "New Year's Eve." && leftAt(18) === "New Year's Eve. Less than 6 hours of the year left.", "the eve counts the hours from noon");
 ok(leftAt(23) === "New Year's Eve. Less than an hour of the year left.", "and stops counting in the last hour");
 const hourOf = (x) => new Date((x.at + 7200) * 1000).getUTCHours();
 const first = day("2027-01-01");
@@ -144,6 +144,28 @@ const jokes = between("2026-12-29T00:00", "2026-12-29T23:59")
   .filter((it) => it.kind === "link")
   .map((it) => M.scriptFor(it, NYE).find((l, i, a) => i === a.length - (it.next !== undefined ? 2 : 1)).text);
 ok(new Set(jokes).size === 16, `presenters take turns between the usual jokes and eight of the season (${new Set(jokes).size})`);
+
+const pipsFrom = (from) => {
+  const pips = [];
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {} });
+  const node = () => ({ connect: (to) => to, disconnect() {} });
+  const ctx = {
+    createGain: () => ({ ...node(), gain: param() }),
+    createOscillator: () => {
+      const pip = { ...node(), frequency: param(), start: (t) => (pip.at = t), stop: (t) => (pip.end = t) };
+      pips.push(pip);
+      return pip;
+    },
+  };
+  M.timeSignal(ctx, node(), 100, from);
+  return pips.map((pip) => [pip.at, +(pip.end - pip.at).toFixed(2)]);
+};
+ok(JSON.stringify(pipsFrom(0).map(([at]) => at)) === "[95,96,97,98,99,100]", "the time signal is six pips a second apart, the last on the hour");
+ok(
+  pipsFrom(0).every(([at, len]) => (at === 100 ? len > 0.5 : len < 0.15)),
+  "five short pips and a long one",
+);
+ok(JSON.stringify(pipsFrom(97.5).map(([at]) => at)) === "[98,99,100]", "tuning in during the pips gives only those still to come");
 
 ok(M.LIBRARY.filter((s) => s.xmas).length === 4, "there are four Christmas records, as the Epiphany talk says");
 

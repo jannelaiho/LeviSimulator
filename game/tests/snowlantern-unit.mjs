@@ -50,7 +50,10 @@ ok(
   M.validLantern(M.PUT, PUT) && M.validLantern(M.PUT, [5, 0, 0, M.BUILT]) && M.validLantern(M.PUT, [5, 0, 0, M.BUILT + M.LIT_BIT]),
   "a lantern of one ring to a lit one may be told",
 );
-ok(M.validLantern(M.GONE, [5]) && M.validLantern(M.ASK, []), "a lantern may be taken back, and the room asked");
+ok(
+  M.validLantern(M.GONE, [5]) && M.validLantern(M.ASK, []) && M.validLantern(M.ASK, [M.STAYED]),
+  "a lantern may be taken back, and the room asked, by an arrival or by one who stayed",
+);
 for (const [op, data, why] of [
   [M.PUT, [5, 1234, -5678, 0], "no rings"],
   [M.PUT, [5, 1234, -5678, M.BUILT + 1], "too many rings"],
@@ -64,7 +67,8 @@ for (const [op, data, why] of [
   [M.PUT, ["5", 1234, -5678, 3], "a text"],
   [M.GONE, [], "no number"],
   [M.GONE, [5, 1], "too long"],
-  [M.ASK, [1], "too long"],
+  [M.ASK, [2], "an unknown reason"],
+  [M.ASK, [M.STAYED, 1], "too long"],
   ["done", [5], "another word"],
 ])
   ok(!M.validLantern(op, data), `refused: ${op} with ${why}`);
@@ -73,7 +77,10 @@ ok(
   "its words pass the relay's own rule, on an old server too",
 );
 ok(M.mayLantern(M.PUT, PUT, [0]) && !M.mayLantern(M.PUT, PUT, null), "the server takes them only from a player it has seen");
-ok(M.mayLantern(M.ASK, [], null) && !M.mayLantern(M.ASK, [1], null), "but an arrival may ask before the server has seen where they stand");
+ok(
+  M.mayLantern(M.ASK, [], null) && !M.mayLantern(M.ASK, [M.STAYED], null) && M.mayLantern(M.ASK, [M.STAYED], [0]),
+  "but an arrival may ask before the server has seen where they stand",
+);
 const p = M.decodePut(M.encodePut(77, 12.345, -6.789, M.BUILT + M.LIT_BIT), {});
 ok(
   p.sid === 77 && Math.abs(p.x - 12.35) < 1e-9 && Math.abs(p.z + 6.79) < 1e-9 && p.stage === M.BUILT && p.lit === true,
@@ -334,9 +341,25 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   r.run(20);
   const full = M.MAX_SHOWN - M.MAX_MINE;
   ok(b.book.list.length === full, `a full page leaves the rest out (${b.book.list.length})`);
+  for (let k = 0; k < M.MAX_MINE; k++) b.book.begin(500, k * 10);
+  const watcher = r.join(30, { free: (x) => x >= 400 });
+  r.run(4);
+  const ofB = () => watcher.book.list.filter((l) => l.owner === 2).length;
+  ok(ofB() === M.MAX_MINE, `friends see the full page's own lanterns (${ofB()})`);
+  const asksBefore = b.sent.filter(([op]) => op === M.ASK).length;
   friends[0].online = false;
-  r.run(12);
-  ok(b.book.list.length === full, `and asks for them when one goes (${b.book.list.length})`);
+  let fewest = ofB();
+  for (let t = 0; t < 12; t += 0.1) {
+    r.run(0.1);
+    fewest = Math.min(fewest, ofB());
+  }
+  ok(b.book.list.length === M.MAX_SHOWN, `and asks for them when one goes (${b.book.list.length})`);
+  const asks = b.sent.filter(([op]) => op === M.ASK).slice(asksBefore);
+  ok(asks.length === 1 && asks[0][1][0] === M.STAYED && asks[0][2] === true, `asking as one who stayed (${JSON.stringify(asks)})`);
+  ok(fewest === M.MAX_MINE, `so its own lanterns never leave a friend's page (${fewest})`);
+  b.online = false;
+  r.join(2).run(1);
+  ok(ofB() === 0, "while a newcomer with the same number is forgotten");
 }
 
 if (bad) process.exit(1);

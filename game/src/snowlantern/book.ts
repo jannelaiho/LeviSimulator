@@ -1,5 +1,5 @@
 import { BUILT, type Lantern, MAX_MINE, MAX_SHOWN, ROOM_M, isBuilt, nearest, oldestOwnOver, stateOf } from "./rules.ts";
-import { ASK, GONE, PUT, type Put, decodePut, encodePut, SID_MAX, validLantern } from "./wire.ts";
+import { ASK, GONE, PUT, type Put, decodePut, encodePut, SID_MAX, STAYED, validLantern } from "./wire.ts";
 
 const SEND_EVERY_S = 0.4;
 const ANSWER_MIN_S = 0.3;
@@ -22,6 +22,8 @@ export interface BookGround {
   free(x: number, z: number): boolean;
 }
 
+const CAME: number[] = [];
+const CATCHING_UP = [STAYED];
 const _put: Put = { sid: 0, x: 0, z: 0, stage: 0, lit: false };
 const anyLantern = (): boolean => true;
 
@@ -33,6 +35,7 @@ export class LanternBook {
   private nextSid: number;
   private readonly gone: number[] = [];
   private asking = false;
+  private catchingUp = false;
   private missed = false;
   private sendS = 0;
   private answerS = Number.POSITIVE_INFINITY;
@@ -74,7 +77,7 @@ export class LanternBook {
     if (l.owner === 0 && l.told !== NEVER_TOLD) this.gone.push(l.sid);
     if (this.missed) {
       this.missed = false;
-      this.asking = true;
+      this.catchingUp = true;
     }
   }
 
@@ -91,6 +94,7 @@ export class LanternBook {
     this.gone.length = 0;
     this.missed = false;
     this.asking = true;
+    this.catchingUp = false;
     this.answerS = Number.POSITIVE_INFINITY;
     this.version++;
   }
@@ -98,7 +102,7 @@ export class LanternBook {
   hear(id: number, op: string, data: readonly unknown[]): void {
     if (id === this.net.selfId() || id <= 0 || !validLantern(op, data)) return;
     if (op === ASK) {
-      this.forget(id);
+      if (data.length === 0) this.forget(id);
       this.answerS = Math.min(this.answerS, ANSWER_MIN_S + this.random() * ANSWER_SPREAD_S);
       return;
     }
@@ -123,7 +127,7 @@ export class LanternBook {
     this.version++;
   }
 
-  /** Whoever asks has just come into the room and tells their own anew, so what an earlier holder of that number left is not theirs. */
+  /** Whoever asks as an arrival tells their own anew, so what an earlier holder of that number left is not theirs. */
   private forget(id: number): void {
     for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].owner === id) this.remove(this.list[i]);
   }
@@ -201,9 +205,14 @@ export class LanternBook {
   }
 
   private sendOne(): void {
-    if (this.asking && this.net.sendCatchUp(ASK, [])) {
+    if (this.asking && this.net.sendCatchUp(ASK, CAME)) {
       this.asking = false;
+      this.catchingUp = false;
       for (const l of this.list) if (l.owner === 0) l.retell = true;
+      return;
+    }
+    if (this.catchingUp && !this.asking && this.net.sendCatchUp(ASK, CATCHING_UP)) {
+      this.catchingUp = false;
       return;
     }
     if (this.gone.length) {

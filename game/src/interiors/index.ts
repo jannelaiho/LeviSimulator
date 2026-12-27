@@ -22,7 +22,7 @@ import { venueHasTag } from "../place/venues";
 import { wx } from "../weather/state";
 import { isTuikku, tuikkuMenu } from "./tuikku";
 import { linesOfTheDay } from "../mammi/rules";
-import { isLunchPlace } from "../peasoup/rules";
+import { tvLabelOfTheDay, tvLinesOfTheDay } from "../skijumptv/rules";
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SONG_TIP } from "../sim/party";
@@ -933,6 +933,7 @@ export class InteriorSystem {
     if (p.kind === "coat" && this.coatHook) return this.coatHook.label(s);
     if (p.kind === "knots" && this.knotsHook) return this.knotsHook.label();
     if (p.kind === "band") return stageOffer(gigOn(hourOfDay(s)));
+    if (p.kind === "tv") return tvLabelOfTheDay(wx.season) ?? p.label;
     return p.label;
   }
 
@@ -1036,7 +1037,7 @@ export class InteriorSystem {
     const p = t.p;
     const kind = lay.kind;
     const say = (k: Point["kind"]) => {
-      const lines = POINT_LINES[k] ?? ["..."];
+      const lines = (k === "tv" && tvLinesOfTheDay(wx.season)) || POINT_LINES[k] || ["..."];
       H.toast(lines[Math.floor(this.rnd.next() * lines.length)], "info");
     };
     if (this.dareHook?.use(p, s) || this.meetHook?.use(p, s)) return;
@@ -1145,7 +1146,7 @@ export class InteriorSystem {
       lay.name,
       sub,
       styleMenu(lay.concept ? "club:" + lay.concept : st, hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)),
-      this.pickLine(copy.line),
+      this.pickLine((!lay.concept && linesOfTheDay(wx.season, hourOfDay(s), st)) || copy.line),
     );
   }
 
@@ -1172,7 +1173,7 @@ export class InteriorSystem {
       lay.name,
       copy.sub,
       styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item"),
-      this.pickLine((isLunchPlace(st) && linesOfTheDay(wx.season, hourOfDay(s))) || copy.line),
+      this.pickLine(linesOfTheDay(wx.season, hourOfDay(s), st) ?? copy.line),
     );
   }
 

@@ -2,9 +2,12 @@ import * as THREE from "three";
 import { calmMotion } from "../comfort/motion";
 import { isHeliPassenger } from "../heli/seats";
 import type { HappState } from "../events/rules";
+import type { FeatureHost } from "../features/host";
 import type { SimState } from "../sim";
+import type { ChoiceWheel } from "../ui/choiceWheel";
 import type { Avatar } from "./avatar";
 import { CLOSEST, type CameraRig } from "./cameraRig";
+import type { Phone } from "./phone";
 
 /** seconds the wheel has to rest at the closest zoom, so that a long scroll in stops behind the player */
 const REST = 0.2;
@@ -28,6 +31,20 @@ const FAR_JUMP = 1.5;
 
 const eye = new THREE.Vector3();
 const turn = new THREE.Euler();
+
+export function cameraTaken(scene: boolean, phone: Pick<Phone, "selfie">, host: Pick<FeatureHost, "get">, choice: Pick<ChoiceWheel, "isOpen">): boolean {
+  return (
+    scene ||
+    phone.selfie ||
+    !!host.get("ride").riding ||
+    host.get("tours").riding ||
+    !!host.get("heliFly").flight ||
+    !!host.get("join").busy ||
+    !!host.get("minigames").current ||
+    choice.isOpen ||
+    host.get("events").karaoke.active
+  );
+}
 
 /** Falls, tricks, fights and whatever else has taken the camera are seen from outside. */
 export function eyesFit(s: SimState & { happenings?: HappState }, rig: Pick<CameraRig, "aim" | "focus" | "autoFollow">, busy: boolean): boolean {
@@ -66,6 +83,7 @@ export class OwnEyes {
 
   step(fits: boolean): void {
     this.fits = fits;
+    this.rig.free = fits;
     const on = this.chosen && fits;
     if (on && !this.on) this.fresh = true;
     this.on = on;
@@ -93,7 +111,7 @@ export class OwnEyes {
     this.fresh = false;
     const cam = this.camera;
     cam.position.copy(avatar.root.position).add(this.head);
-    const down = (this.rig.pitch - LEVEL_PITCH) * LOOK + this.gaze;
+    const down = (this.rig.pitch - this.rig.lookUp - LEVEL_PITCH) * LOOK + this.gaze;
     const bend = Math.max(0, Math.sin(down)) * NECK_REACH;
     cam.position.x -= Math.sin(this.rig.yaw) * bend;
     cam.position.z -= Math.cos(this.rig.yaw) * bend;

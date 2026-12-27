@@ -131,6 +131,8 @@ export function installFilm(win) {
       } else if (who === "traffic") {
         const vehicle = L.npcs.traffic.pose(place, { kind: ask.kind, speed: ask.speed, turn: ask.turn });
         view = { yaw: place.yaw, angle, dist, up, fov };
+        // it is drawn from the frame after it is put there
+        await win.__seed.run(1);
         const thing = clear && hidden(vehicle, view);
         if (thing) {
           L.npcs.traffic.pose(null);

@@ -587,6 +587,13 @@ function houseCrossings(houses: readonly BuildingData[]): (ax: number, az: numbe
 
 export type RoadShut = (x: number, z: number, yaw: number) => boolean;
 
+/** `turn` is radians a second to the left; forward is (-sin yaw, -cos yaw). */
+export function drivePosed(v: { x: number; z: number; yaw: number; v: number }, turn: number, dt: number): void {
+  v.yaw += turn * dt;
+  v.x -= Math.sin(v.yaw) * v.v * dt;
+  v.z -= Math.cos(v.yaw) * v.v * dt;
+}
+
 export class Vehicles {
   private shut: RoadShut | null = null;
 
@@ -839,7 +846,7 @@ export class Vehicles {
     );
   }
 
-  /** `turn` is radians a second to the left. Answers the vehicle, which lives until the next call. */
+  /** Answers the vehicle, which lives until the next call. */
   pose(
     spot: { x: number; z: number; yaw: number } | null,
     as?: { kind?: string; speed?: number; turn?: number },
@@ -873,9 +880,7 @@ export class Vehicles {
 
   private stepPosed(v: Vehicle, dt: number): void {
     if (!v.v) return;
-    v.yaw += this.posedTurn * dt;
-    v.x -= Math.sin(v.yaw) * v.v * dt;
-    v.z -= Math.cos(v.yaw) * v.v * dt;
+    drivePosed(v, this.posedTurn, dt);
     this.settlePosed(v);
   }
 

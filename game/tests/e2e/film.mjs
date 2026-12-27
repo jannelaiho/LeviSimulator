@@ -26,6 +26,7 @@ const { values: opt, positionals } = parseArgs({
 });
 const [out] = positionals;
 if (!out) throw new Error('usage: node tests/e2e/film.mjs <out dir> [--case "villager@angle=180"]... [--style kunta]... [--flags a,b] [--before <commit>]');
+if (!["low", "medium", "high"].includes(opt.gfx)) throw new Error(`--gfx ${opt.gfx} should be low, medium or high`);
 const cases = opt.case.map(readCase);
 const SETTLE_FRAMES = 150;
 const OFFLINE = /Failed to load resource: the server responded with a status of 502/;

@@ -32,6 +32,7 @@ export function installFilm(win) {
   const aim = () => {
     if (person) {
       const at = person.at();
+      if (person.turns) view.yaw = at.yaw;
       eyeOf(at, view, camera.position);
       camera.lookAt(at.x, at.y + LOOK_AT, at.z);
     } else {
@@ -107,7 +108,7 @@ export function installFilm(win) {
       rig.snap();
     },
     /** Chooses what to film; the answer is what hides the person, if anything does. */
-    async pick(ask) {
+    async pick(ask, place) {
       const { who, angle, dist, up, clear, from, every, frames, cam, look, fov } = ask;
       cell = ask.cell;
       if (cam) {
@@ -127,6 +128,17 @@ export function installFilm(win) {
         const thing = clear && hidden(me.at(), view);
         if (thing) return `${thing} hides the player`;
         person = me;
+      } else if (who === "traffic") {
+        const vehicle = L.npcs.traffic.pose(place, { kind: ask.kind, speed: ask.speed, turn: ask.turn });
+        view = { yaw: place.yaw, angle, dist, up, fov };
+        // it is drawn from the frame after it is put there
+        await win.__seed.run(1);
+        const thing = clear && hidden(vehicle, view);
+        if (thing) {
+          L.npcs.traffic.pose(null);
+          return `${thing} hides the ${ask.kind}`;
+        }
+        person = { at: () => vehicle, turns: true };
       } else {
         const people = await walking();
         const strides = (from + every * (frames - 1)) / STRIDE_FRAMES;
@@ -172,6 +184,7 @@ export function installFilm(win) {
     },
     stop() {
       aiming = false;
+      if (person?.turns) L.npcs.traffic.pose(null);
       person = null;
       camera.fov = wide;
       camera.updateProjectionMatrix();

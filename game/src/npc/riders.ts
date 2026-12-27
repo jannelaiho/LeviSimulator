@@ -45,13 +45,15 @@ const NEXT_CHAIR_M = 5;
 const BESIDE_LINE_M = 8;
 const BEHIND_COST = 4;
 
-/** Many riders share a look, so the last bits of the colours say which seat this one had: friends see the same people in the same seats. */
+/** The last bits of the colours say which seat a rider had: many share a look, and those who came from the queue look different in every game. */
 export function seatLook(look: Look, carrier: number, seat: number): Look {
   const n = carrier * SEATS_MAX + seat;
   return { ...look, jacket: tagged(look.jacket, n), pants: tagged(look.pants, n >> 6) };
 }
 const SEATS_MAX = 4;
-const tagged = (c: THREE.Color, n: number): THREE.Color => new THREE.Color(c.getHex() ^ ((n & 3) | ((n & 12) << 6) | ((n & 48) << 12)));
+const SEAT_BITS = 0x030303;
+const tagged = (c: THREE.Color, n: number): THREE.Color => new THREE.Color((c.getHex() & ~SEAT_BITS) | (n & 3) | ((n & 12) << 6) | ((n & 48) << 12));
+export const sameSeat = (a: Look, b: Look): boolean => (((a.jacket.getHex() ^ b.jacket.getHex()) | (a.pants.getHex() ^ b.pants.getHex())) & SEAT_BITS) === 0;
 
 interface Dismount {
   x: number;
@@ -355,9 +357,9 @@ export class LiftRiders {
     }
   }
 
-  /** one who looks like this has just got off and glides away from the lift */
-  glides(look: Look, same: (a: Look, b: Look) => boolean): boolean {
-    return this.off.some((d) => same(d.look, look));
+  /** one of those who have just got off and glide away from the lift is the one asked for */
+  glides(is: (look: Look, x: number, z: number) => boolean): boolean {
+    return this.off.some((d) => is(d.look, d.x, d.z));
   }
 
   private leave(j: number): void {

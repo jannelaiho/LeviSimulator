@@ -29,9 +29,9 @@ const SEEN = { intersectsSphere: () => true };
 const nobodyElse = { takeQueueFront: () => [] };
 
 /** Carriers come to the top of the lift one after another and turn round there, with somebody watching all the time. */
-const watch = (lift, { still = null, hour = 12, fps = FPS, prepare = () => {} } = {}) => {
+const watch = (lift, { still = null, hour = 12, fps = FPS, seed = 7, prepare = () => {} } = {}) => {
   const DT = 1 / fps;
-  const skiers = new M.Skiers(world, 7);
+  const skiers = new M.Skiers(world, seed);
   prepare(skiers);
   skiers.targetCount = () => 0;
   skiers.makeQueue = () => [];
@@ -72,7 +72,7 @@ const watch = (lift, { still = null, hour = 12, fps = FPS, prepare = () => {} } 
   };
   riders.render(c);
   c.dt = DT;
-  const r = { off: 0, most: 0, closest: Infinity, leap: 0, blocked: 0, onPlayer: Infinity, onGroup: Infinity, sent: 0 };
+  const r = { off: 0, most: 0, closest: Infinity, leap: 0, blocked: 0, onPlayer: Infinity, onGroup: Infinity, sent: 0, unknown: 0, looks: new Set() };
   let last = new Map();
   for (let f = 0; f * DT < WATCHED_S; f++) {
     c.time += DT;
@@ -95,6 +95,10 @@ const watch = (lift, { still = null, hour = 12, fps = FPS, prepare = () => {} } 
     last = now;
     skiers.render(c);
     riders.render(c);
+    for (const d of riders.off) {
+      r.looks.add(`${d.look.seed} ${d.look.jacket.getHex()} ${d.look.pants.getHex()}`);
+      if (!riders.glides((l) => l === d.look)) r.unknown++;
+    }
     const bodies = [...skiers.skiers].filter((s) => s.active);
     const near = [...bodies, ...riders.off].filter((p) => Math.hypot(p.x - x, p.z - z) < 15);
     r.most = Math.max(r.most, near.length);
@@ -127,7 +131,10 @@ none("most have left the top well behind", (r) => r.far < r.off * 0.75);
 none("nobody stands in anybody else", (r) => r.closest < APART_M);
 none("nobody goes through a house", (r) => r.blocked);
 none("nobody leaps sideways", (r) => r.leap > LEAP_M);
-none("friends can be sent them", (r) => r.off && !r.sent);
+none("friends can be sent them", (r) => r.off && r.sent < r.far);
+none("every rider can be told from the others, from the moment they get off", (r) => r.looks.size !== r.off || r.unknown);
+const theirs = watch(lifts[0], { seed: 8 });
+ok(theirs.off > 0 && [...theirs.looks].join() === [...seen.get(lifts[0]).looks].join(), "a friend's game knows them by the same looks");
 
 const chairs = lifts.filter((l) => l.type === "chair_lift");
 const run = [];

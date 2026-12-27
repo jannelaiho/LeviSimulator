@@ -2231,6 +2231,11 @@ export class Skiers {
     return null;
   }
 
+  liftSkier(is: (look: Look, x: number, z: number) => boolean): SharedSkier | null {
+    for (const sk of this.skiers) if (sk.active && sk.offLift && is(sk.look, sk.x, sk.z)) return sk;
+    return null;
+  }
+
   classUnseen(b: Body, sight: Pick<Ctx, "cam" | "frustum">): boolean {
     const own = this.skiers.find((q) => q === b);
     const lead = own?.leader ?? b;

@@ -198,6 +198,20 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA 
     [...fromLift()].every((x) => shown.has(x)),
     "and the same ones as the friend moves a little",
   );
+  watcher.x = 45;
+  check(
+    [...fromLift()].some((x) => x < 50),
+    "but those near where the friend went take their place",
+  );
+  const crowd = ski.skiers.slice(115, 135);
+  crowd.forEach((k, i) =>
+    Object.assign(k, { active: true, x: i * 2, y: 0, z: -40, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" }),
+  );
+  run(2);
+  const packed = run(6);
+  const least = Math.min(...crowd.map((k) => packed.filter((e) => e[2] === k.x * 100 && e[4] === -4000).length));
+  check(least >= 12, `the other skiers of a crowded slope keep their pace beside them (${least} poses in 6 s)`);
+  for (const k of crowd) k.active = false;
   for (const k of offLift) Object.assign(k, { active: false, offLift: false });
 
   watcher.x = 160;
@@ -337,7 +351,7 @@ const watching = () => {
   camera.position.set(0, 185, 20);
   camera.updateMatrixWorld();
   const remotes = { map: new Map([[1, { cur: owner }]]), serverNow: () => clock };
-  const riders = { gliding: [], glides: (look, same) => riders.gliding.some((g) => same(g, look)) };
+  const riders = { gliding: [], glides: (is) => riders.gliding.some((g) => is(g, 0, -100)) };
   const share = new m.NpcShare({
     npcs: {
       moose: { ...none },
@@ -477,6 +491,8 @@ const plain = m.makeLook(new m.Rng(31), "ski");
   check(b.active && share.copies.size === 0, "nor when they ski on in my view, and they do not hop to where the friend has them");
   share.onWire(["L", 1, clock, entry(10, -300, m.seatLook(plain, 7, 3))]);
   check(b.active && share.copies.size === 1, "somebody dressed alike from another seat is somebody else");
+  share.onWire(["L", 1, clock, entry(11, -104, m.seatLook(red, 7, 2))]);
+  check(b.active && share.copies.size === 1, "nor is there somebody else from the queue on the same seat");
   camera.rotation.y = Math.PI;
   camera.updateMatrixWorld();
   tick(0.1);

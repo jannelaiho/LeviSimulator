@@ -8,6 +8,7 @@ import { THROW_BIT, weaponToBits } from "../combat/weapons";
 import { BEAR_STATES, type Bear } from "../npc/bear";
 import { MOOSE_STATES, mooseEngaged, type Moose } from "../npc/moose";
 import { CharacterBatch, newPose, type Look } from "../npc/rig";
+import { sameSeat } from "../npc/riders";
 import { unseen, type Sight } from "../npc/sight";
 import { keepOut, OUT as WALL } from "../npc/walls";
 import type { Net } from "../net";
@@ -57,9 +58,11 @@ const CROWD_SEE = 90;
 /** metres: skiers go fast and spawn far off, so their area is wider; the same kind of keeper and taker as the crowd */
 const SKI_R = 120;
 const SKI_SEE = 160;
-/** at most this many skiers who came off a lift are sent, those nearest a taker; one already sent stays until another is so many metres nearer */
+/** at most this many skiers who came off a lift are sent, those nearest a taker, and no more than two messages have room for beside everybody else; one already sent stays until another is so many metres nearer */
 const LIFT_SKIERS_MAX = 16;
 const LIFT_KEEP_M = 30;
+/** metres: a friend's skier with the seat of one who got off here is that rider, unless further off than this: another lift has a seat with the same number */
+const SAME_SEAT_R = 150;
 /** metres from me at which I stop sending a skier that left my area, a hunter or a forest walker: the room's limit, less what its last pose of me may lag */
 const KEEP_R = NPC_FAR_RANGE_CM / 100 - 10;
 /** metres: a player this near me is a taker; stays under the room's relay range (NPC_RELAY_CM), past which nothing arrives */
@@ -195,7 +198,6 @@ interface Pick {
 
 interface FromLift {
   sk: SharedSkier;
-  outside: boolean;
   /** metres to the nearest player who is sent it */
   d: number;
 }
@@ -656,6 +658,7 @@ export class NpcShare {
         const d = Math.hypot(b.x - px, b.z - pz);
         if (d < POLICE_R) this.pick(b, o.look, o.kind, d + 2000, true);
       }
+      this.pickFromLifts();
     }
     const max = crowd ? NPC_ENTRIES_MAX : NPC_ENTRIES;
     // takes go first; more than fit wait for the next message
@@ -742,24 +745,24 @@ export class NpcShare {
       // every taker is shown the whole area it cedes to me, however far off it is; the nearest only orders the entries
       const d = this.takerDist(sk.x, sk.z);
       if (outside && this.takerDist(at.x, at.z) > SKI_R + SKI_SEE) return;
-      if (sk.offLift) this.fromLifts.push({ sk, outside, d });
-      else this.pickSkier(sk, outside, d);
+      if (sk.offLift) this.fromLifts.push({ sk, d });
+      else this.pickSkier(sk, (outside ? 3000 : 2500) + d);
     });
-    this.pickFromLifts();
   }
 
-  private pickSkier(sk: SharedSkier, outside: boolean, d: number): void {
+  private pickSkier(sk: SharedSkier, d: number): void {
     const o = this.owned.get(sk);
-    if (this.due(o)) this.pick(sk, sk.look, NPC_KIND.skier, (outside ? 3000 : 2500) + d);
+    if (this.due(o)) this.pick(sk, sk.look, NPC_KIND.skier, d);
     else if (o) o.idle = 0;
   }
 
-  /** a busy lift lets off more people than the messages hold beside everybody else */
+  /** after everybody else is picked: a busy lift lets off more people than the messages have room for */
   private pickFromLifts(): void {
     const all = this.fromLifts;
-    const cost = (e: FromLift): number => e.d - (this.owned.has(e.sk) ? LIFT_KEEP_M : 0);
-    if (all.length > LIFT_SKIERS_MAX) all.sort((a, b) => cost(a) - cost(b));
-    for (let i = 0; i < Math.min(all.length, LIFT_SKIERS_MAX); i++) this.pickSkier(all[i].sk, all[i].outside, all[i].d);
+    const cost = (e: FromLift): number => e.d - ((this.owned.get(e.sk)?.t ?? Infinity) < CROWD_S * 2 ? LIFT_KEEP_M : 0);
+    const room = Math.max(0, Math.min(LIFT_SKIERS_MAX, NPC_ENTRIES_MAX * 2 - this.picks.length - this.crowdWaiting));
+    if (all.length > room) all.sort((a, b) => cost(a) - cost(b));
+    for (let i = 0; i < Math.min(all.length, room); i++) this.pickSkier(all[i].sk, 5000 + all[i].d);
     all.length = 0;
   }
 
@@ -1586,8 +1589,9 @@ export class NpcShare {
       this.dropCopy(k, q);
       return near ? "swapped" : "none";
     }
-    if (this.d.npcs.riders.glides(look, sameLook)) return "held";
-    const b = this.d.npcs.pisteSkiers.byLook(look, sameLook);
+    const rider = (l: Look, lx: number, lz: number) => sameLook(l, look) || (sameSeat(l, look) && Math.hypot(lx - x, lz - z) < SAME_SEAT_R);
+    if (this.d.npcs.riders.glides(rider)) return "held";
+    const b = this.d.npcs.pisteSkiers.byLook(look, sameLook) ?? this.d.npcs.pisteSkiers.liftSkier(rider);
     if (!b) return "none";
     if ((!pupil && id > this.d.net.selfId) || b.fight) return "held";
     if (home || b.offLift || Math.hypot(b.x - x, b.z - z) > SAME_R) return this.giveUp(b) ? "none" : "held";

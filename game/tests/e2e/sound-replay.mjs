@@ -1,5 +1,5 @@
 // Plays a file of recorded sound calls (lib.saveSounds) through the game's own sound code in an offline scene and prints how loud it is.
-// node tests/e2e/sound-replay.mjs FILE [--scene recorded|square|quiet|bar|club|cafe|hotel|restaurant] [--hour H] [--only all,sfx,ambience,music] [--window S] [--wav FILE]
+// sh tests/e2e/gate.sh node tests/e2e/sound-replay.mjs FILE [--scene recorded|square|quiet|bar|club|cafe|hotel|restaurant] [--hour H] [--only all,sfx,ambience,music] [--window S] [--wav FILE]
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -9,7 +9,7 @@ import { header, report, sceneOf } from "./helpers/soundLog.mjs";
 
 const GAME = fileURLToPath(new URL("../..", import.meta.url));
 const SETTLE_S = 4;
-const USAGE = "node tests/e2e/sound-replay.mjs FILE [--scene NAME] [--hour H] [--only all,sfx,ambience,music] [--window S] [--wav FILE]";
+const USAGE = "sh tests/e2e/gate.sh node tests/e2e/sound-replay.mjs FILE [--scene NAME] [--hour H] [--only all,sfx,ambience,music] [--window S] [--wav FILE]";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -108,7 +108,7 @@ for (const only of mixes) {
       Object.assign(p, { x: scene.x, z: scene.z, y: GROUND, mode: scene.venue ? "inside" : "walk", venueId: scene.venue, onRoad: scene.crowd > 0 });
       s.interior = null;
       s.stats.hangover = 0;
-      s.time = scene.minute - (replay.events[0]?.at ?? 0) * S.TIME_SCALE;
+      s.time = 1440 + scene.minute - (replay.events[0]?.at ?? 0) * S.TIME_SCALE;
       S.wx.windGain = 1;
       const bodies = Array.from({ length: scene.crowd }, (_, i) => ({ x: p.x + Math.cos(i) * (4 + i), z: p.z + Math.sin(i) * (4 + i), y: GROUND, role: null }));
       const info = { playing: true, npcs: scene.crowd ? { ctx: { bodies }, vehicles: { list: [], police: null } } : null };
@@ -128,9 +128,14 @@ for (const only of mixes) {
       const unknown = [];
       let next = 0;
       let voices = 0;
+      const play = audio.play.bind(audio);
+      const silent = () => false;
       const tick = (t) => {
         s.time += S.TIME_SCALE / FPS;
+        // the recording already holds the steps, laughs and glasses the game's own scene made
+        audio.play = silent;
         audio.update(1 / FPS, s, camera, world, info);
+        audio.play = play;
         for (; next < queue.length && queue[next].at <= t; next++) {
           const e = queue[next];
           const pos = e.rel ? { x: ear[12] + e.rel[0], y: ear[13] + e.rel[1], z: ear[14] + e.rel[2] } : null;
@@ -157,7 +162,7 @@ for (const only of mixes) {
         );
       const windows = (channels) => {
         const out = [];
-        for (let a = settleS; a + windowS <= replay.seconds; a += windowS) out.push(from(channels, a, a + windowS));
+        for (let a = settleS; a < replay.seconds; a += windowS) out.push(from(channels, a, Math.min(a + windowS, replay.seconds)));
         return out;
       };
       return {

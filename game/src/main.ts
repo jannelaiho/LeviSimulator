@@ -13,6 +13,7 @@ import { takeStart } from "./boot/newPage";
 import { bootCore, bootSystems, bootUi, saveGame } from "./boot/setup";
 import { loadIntro } from "./boot/trip";
 import { loadOtherBeasts } from "./npc/beast/data";
+import { propsRegistry } from "./world/propsRegistry";
 
 function installDebugHandles(g: Game, prompt: PromptLine): void {
   if (!DEBUG) return;
@@ -28,6 +29,9 @@ function installDebugHandles(g: Game, prompt: PromptLine): void {
     },
     commands: g.commands,
     world: g.world,
+    get props() {
+      return propsRegistry.current;
+    },
     npcs: g.npcs,
     renderer: g.renderer,
     frameCap,

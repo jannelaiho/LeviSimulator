@@ -53,6 +53,8 @@ Headless browsers are heavy on this game, and several agents may share one machi
 - Give `page.waitForFunction` a function, not a string: the page's content security policy refuses a string (`EvalError: unsafe-eval`).
 - `page.setViewportSize` changes the screen size in Chromium and WebKit. In Chromium a tap puts a phone page in full screen, where the call throws and screenshots keep the old size: run `await page.evaluate(() => document.exitFullscreen())` first.
 
+**The live game.** `sh tests/e2e/gate.sh node tests/e2e/live.mjs DIR` (from `game/`) opens it in a room of its own and runs step files the same way, without a build and with every write to the game's server held back (the `playtest` skill). Never play it in another way: scores would reach the real boards.
+
 A step file:
 
 ```js

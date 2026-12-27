@@ -20,4 +20,4 @@
  */
 
 /** Lift-Lauri by the square, who answers what a player types through a language model. Off, nothing of him is drawn or asked. */
-export const TALKING_VILLAGER_ENABLED: boolean = false;
+export const TALKING_VILLAGER_ENABLED: boolean = true;

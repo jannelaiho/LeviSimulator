@@ -291,7 +291,7 @@ class NewYearTin {
       this.watch(dt, s);
       return;
     }
-    this.goOn(this.cast?.by ? real : dt);
+    this.goOn(this.cast?.by ? real : dt, dt > 0);
     this.nextGoesOn(real);
     this.watch(dt, s);
     stand.show(this.cast, this.castersHand());
@@ -299,7 +299,7 @@ class NewYearTin {
     if (d < CALLS_M && this.hush <= 0 && !this.cast && onFoot(s)) this.say(pick(HOST.invite));
   }
 
-  private goOn(dt: number): void {
+  private goOn(dt: number, steams: boolean): void {
     const c = this.cast;
     if (!c) return;
     if (c.by === 0) this.retell(c, dt);
@@ -318,7 +318,7 @@ class NewYearTin {
       audio.play("splash", this.bucket, { gain: 0.35, pitch: 1.5 });
       audio.play("hiss", this.bucket, { gain: 1 });
     }
-    if (c.out > SPLASH_S && c.out < SPLASH_S + 1.4 && Math.floor(was / 0.2) !== Math.floor(c.out / 0.2))
+    if (steams && c.out > SPLASH_S && c.out < SPLASH_S + 1.4 && Math.floor(was / 0.2) !== Math.floor(c.out / 0.2))
       this.ctx.get("breath").steam(this.bucket.x, this.bucket.y, this.bucket.z);
     if (passes(was, c.out, HOOK_S)) this.say(HOST.hang);
     if (passes(was, c.out, READ_S)) this.say(fortuneOf(c.seed), FORTUNE_S);

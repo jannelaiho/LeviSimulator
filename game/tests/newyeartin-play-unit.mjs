@@ -241,6 +241,12 @@ walkTo(1.2);
 ok(tin.cast.by === 9 && near(tin.cast.melt, 5.1), "but not the friend's tin");
 run(3, true, true);
 ok(near(tin.cast.melt, 8.1), "nor when only watching");
+hear(9, "", "done", [5]);
+const puffs = steam;
+run(1, true, true);
+ok(steam === puffs, "no steam piles up during a pause");
+run(0.5);
+ok(steam > puffs, "and it steams again after it");
 
 const waits = (what, happen) => {
   reads();

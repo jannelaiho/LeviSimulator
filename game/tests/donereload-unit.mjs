@@ -11,7 +11,7 @@ const SAVED = {
   "levi.droneshow.claimed": "droneShow/droneShow",
   "levi.fusebox.fixed": "fusebox/fusebox",
   "levi.whiteout.claimed": "whiteout/whiteout",
-  "levi.weddingcake.claimed": "weddingCake/weddingCake",
+  "levi.weddingcake.claimed": "weddingCake/weddingCake.late",
 };
 
 const storage = memStorage();

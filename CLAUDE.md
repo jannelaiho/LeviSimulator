@@ -36,7 +36,7 @@ The rules agents break most often:
 - **The wire protocol** (`game/src/net/protocol.ts`, validated in `game/worker/room.ts`) must keep working with the
   previous client and server: add capability bits or optional trailing fields; never renumber or reuse.
 - **Ids are stable.** Venue, lift, piste, road and spawn ids are referenced by saves and other players: append, never renumber.
-- **A new feature is a `*.feature.ts` file** found automatically; do not add construction or per-frame calls to `main.ts` or `boot/`.
+- **A new feature is a `*.late.feature.ts` file** found automatically (its code loads after the title; plain `*.feature.ts` only when `game/src/features/README.md` says it cannot be late); do not add construction or per-frame calls to `main.ts` or `boot/`.
   Keep edits to the shared files (`main.ts`, `net/index.ts`, `ui/screens.ts`, `sim/types.ts`) small and additive.
 - **Do not add comments unless absolutely necessary.** Names and structure carry the meaning; a comment is only for a non-obvious why (a trap, a unit, a workaround) that the code cannot say. Comments carry **no feature tags** such as `(loot)`.
 - **Per-frame code allocates nothing.** Nothing is allocated in code that runs every frame.

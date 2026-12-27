@@ -930,4 +930,30 @@ const tapE = () => {
   myFriends.delete(3);
 }
 
+{
+  place(null);
+  me.deeds = undefined;
+  friend.deeds = undefined;
+  assert.equal(pressE(), "clink:raise");
+  assert.deepEqual([me.deeds?.clink, friend.deeds?.clink], [undefined, undefined], "a glass nobody has answered yet is no clink");
+  assert.ok(theirs.run(friend));
+  deliver();
+  assert.deepEqual([me.deeds?.clink, friend.deeds?.clink], [1, 1], "a clink counts as a deed for both who took part");
+  myFriends.set(3, { id: 3, nick: "Other", cur: seen(friend), samples: [], look: LOOK });
+  myNet.hearQuest(3, "Other", "open", "clink", [1]);
+  myNet.hearQuest(1, "Friend", "open", "clink", [3]);
+  assert.deepEqual([mine.clinks, me.deeds.clink], [2, 1], "two others clinking beside me is seen but is not my deed");
+  myFriends.delete(3);
+
+  place(null);
+  theirs.run(friend);
+  deliver();
+  assert.match(frames(12), /Clink glasses with Friend/);
+  online = false;
+  assert.equal(pressE(), null, "on my feet an answer that cannot be sent is not swallowed: E goes on to whatever is next");
+  online = true;
+  myFriends.get(1).cur = seen(friend, 0);
+  assert.doesNotMatch(frames(6), /Clink/, "and the prompt is kept a moment only for somebody seated");
+}
+
 console.log("clink-unit: all passed");

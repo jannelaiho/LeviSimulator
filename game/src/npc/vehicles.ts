@@ -838,12 +838,23 @@ export class Vehicles {
     );
   }
 
-  pose(spot: { x: number; z: number; yaw: number } | null): void {
+  pose(spot: { x: number; z: number; yaw: number } | null, as?: { kind?: string; speed?: number }): void {
     if (!spot) {
       this.posed = null;
       return;
     }
-    const v = Object.assign(this.blankV(), spot, { active: true });
+    const kind = as?.kind ?? "car";
+    const row = ROWS.findIndex(([k]) => k === kind);
+    if (row < 0) throw new Error(`no traffic of the kind ${kind}; there is ${[...new Set(ROWS.map(([k]) => k))].join(", ")}`);
+    const v = Object.assign(this.blankV(), spot, { active: true, v: as?.speed ?? 0 });
+    if (row < LEN.length) v.type = row as VType;
+    else v.style = STYLE_ROW.indexOf(row);
+    if (as) this.dress(v, new Rng(1));
+    this.settlePosed(v);
+    this.posed = v;
+  }
+
+  private settlePosed(v: Vehicle): void {
     const half = LEN[v.type] / 2;
     const fx = -Math.sin(v.yaw) * half,
       fz = -Math.cos(v.yaw) * half;
@@ -851,7 +862,13 @@ export class Vehicles {
       by = this.world.heightAt(v.x - fx, v.z - fz);
     v.y = (fy + by) / 2;
     v.pitch = Math.atan2(fy - by, half * 2);
-    this.posed = v;
+  }
+
+  private stepPosed(v: Vehicle, dt: number): void {
+    if (!v.v) return;
+    v.x -= Math.sin(v.yaw) * v.v * dt;
+    v.z -= Math.cos(v.yaw) * v.v * dt;
+    this.settlePosed(v);
   }
 
   setRuns(runs: RunLine[]): void {
@@ -2000,7 +2017,10 @@ export class Vehicles {
     for (const v of this.list) all[among++] = v;
     for (const v of this.groomers) all[among++] = v;
     if (this.police) all[among++] = this.police;
-    if (this.posed) all[among++] = this.posed;
+    if (this.posed) {
+      this.stepPosed(this.posed, c.dt);
+      all[among++] = this.posed;
+    }
     all.length = among;
     for (const v of all) {
       if (!v.active) continue;

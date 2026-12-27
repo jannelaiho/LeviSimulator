@@ -29,6 +29,9 @@ Headless browsers are heavy on this game, and several agents may share one machi
   Chromium it knows, and with Chromium's own in a newer one, so the newer one looks slower than it is. Run both without it, as
   GitHub's runner does: `env -u SWIFTSHADER_ANY_CHROMIUM -u CHROMIUM_WEBGL_RENDERER -u SWIFTSHADER_THREADS -u ANGLE_FEATURE_OVERRIDES_ENABLED -u ANGLE_FEATURE_OVERRIDES_DISABLED node …`.
   A difference that is gone on another driver (Mesa: `--use-angle=vulkan` with `VK_DRIVER_FILES` set to its `lvp_icd.json`) comes from Chromium's software renderer, not from the game.
+- **A preview can be opened from a cloud session** (`*.rotsi.workers.dev`), with `curl`, Node or the built-in Chromium, so try a
+  change there yourself. How to deploy one: [agent-pull-requests.md](agent-pull-requests.md). If the address is refused, the
+  session's network policy does not allow it: read the `start` job of `Deploy branch preview` instead.
 - Prove logic with a unit test where that shows the same thing.
 - Memory growth (a leak no unit test sees): `sh tests/e2e/gate.sh node tests/e2e/look-growth.mjs <url>` prints what a phone and a computer hold at the title screen and after each round of places (`--rounds 20` for a long run), and exits 1 when a later round grew by more than `--limit` MB, or when throwing, dropping a drink, taking and leaving a car and setting up the mölkky pins again leaves new GPU buffers or vertex arrays.
 
@@ -117,6 +120,8 @@ export default async ({ A, lib }) => {
 **Pictures when `shot()` times out** (two players at a large size in a cloud session). `lib.canvasShot(page, label, { at, offset: [4, 2, 0], when })` reads the scene from the game's canvas, without the HUD; `when` runs in the page and the frame is drawn in the moment it first returns true (a punch landing, a ball in flight).
 
 **Things that appear only out of view.** A waiting ski class, or a skier or walker of the other player, never appears while the player looks at the spot, so a step that teleports there sees nothing. Teleport to 12 to 40 m from it, face it, then call `await lib.lookAway(page)`: it turns the camera round for 1.5 s and back.
+
+**A plough, a bus or other rare traffic.** Do not wait for one: `window.__levi.setup.traffic(x, z, yaw, { kind: "plow", speed: 6 })` puts it there and drives it straight on (forward is `(-sin yaw, -cos yaw)`; without `speed` it stands). Kinds: car, taxi, van, pickup, bus, plow, snowmobile, snowcat, police. Nothing collides with it, and `traffic(null)` takes it away.
 
 **Seeded pages** (`seedPage`) stand still until frames are run: run them with `__seed.run(frames)`, or wait for a page promise inside `__seed.during(promise)`; `simWait` and `window.__levi.setup` waits throw on a page that stands still.
 `__seed.run` returns a promise, so always `await` it: without that the script measures a page that has not moved, finds nothing and reads as a pass.

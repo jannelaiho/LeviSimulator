@@ -266,8 +266,8 @@ export default defineFeature("setups", {
         if (!(await until(seated, 5000))) throw new Error(`could not get into the ${kind} ${dist} m ahead (player mode: ${mode})`);
         return true;
       },
-      traffic(x: number | null, z = 0, yaw = 0): Result {
-        ctx.npcs.traffic.pose(x === null ? null : { x, z, yaw });
+      traffic(x: number | null, z = 0, yaw = 0, as?: { kind?: string; speed?: number }): Result {
+        ctx.npcs.traffic.pose(x === null ? null : { x, z, yaw }, as);
         return true;
       },
       wheelSnow(x: number | null, z = 0, yaw = 0): Result {

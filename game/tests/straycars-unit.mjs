@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
+import { mountFeature } from "./helpers/featureCtx.mjs";
 import { bundleWorld } from "./helpers/world.mjs";
 import { readVillage } from "./helpers/village.mjs";
 
@@ -8,6 +9,11 @@ const M = await bundleWorld(`
 export { carsHeard, friendMaySee, outOfPlace, strayToClear } from "./src/drive/strayCars.ts";
 export { applyDriveCommand, driveOf, makeVehicle } from "./src/sim/vehicle.ts";
 export { newState } from "./src/sim/state.ts";
+export { default as strayFeature } from "./src/drive/straycars.feature.ts";
+export { propsRegistry } from "./src/world/propsRegistry.ts";
+export { addThinPole } from "./src/world/thinSolids.ts";
+export { liftTowers } from "./src/world/lifts.ts";
+export { PerspectiveCamera } from "three";
 `);
 let bad = 0;
 const ok = (c, m) => {
@@ -457,6 +463,125 @@ const next = (
   ok(!next(g, me), "two cars given one place, with their own taken and no place free, once stayed together");
   const cmd = next(g, me, { spares });
   ok(cmd?.id === g.v.id && spares.some((b) => b.x === cmd.home.x && b.z === cmd.home.z), "now the later one goes to a spare place");
+}
+{
+  const spares = props.spareBays;
+  const clear = (b) => ![-2, -1, 0, 1, 2].some((k) => solidInWorld(b.x + Math.sin(b.yaw) * 0.9 * k, b.z + Math.cos(b.yaw) * 0.9 * k, 1.15));
+  const g = game(home.id);
+  M.makeVehicle(g.s, "snowmobile", home.x, home.z, 0, "#ffffff", flat);
+  const fromHome = (b) => Math.hypot(b.x - home.x, b.z - home.z);
+  const first = spares.filter((b) => clear(b) && fromHome(b) > 12).sort((a, b) => fromHome(a) - fromHome(b))[0];
+  const TOLD_M = 290;
+  let me = null;
+  for (let a = 0; a < 360 && !me; a += 5) {
+    const at = { x: home.x + Math.cos((a * Math.PI) / 180) * 300, z: home.z + Math.sin((a * Math.PI) / 180) * 300 };
+    const from = (o) => Math.hypot(o.x - at.x, o.z - at.z);
+    if (from(first) > TOLD_M + 5 && from(g.v) > TOLD_M + 5 && spares.some((b) => clear(b) && from(b) < TOLD_M - 20 && from(b) > 130)) me = at;
+  }
+  const got = me && next(g, me, { spares });
+  ok(
+    got?.id === g.v.id && Math.hypot(got.home.x - me.x, got.home.z - me.z) <= TOLD_M && got.home.x !== first.x,
+    "a spare place too far from me for the room to hear of is passed over for one that is near enough",
+  );
+}
+{
+  const spares = props.spareBays;
+  const g = game(home.id);
+  Object.assign(g.s.player, nearHome);
+  const camera = new M.PerspectiveCamera(60, 16 / 9, 0.1, 2000);
+  const lookFrom = (to) => {
+    camera.position.set(nearHome.x, 40, nearHome.z);
+    camera.lookAt(to.x, 40, to.z);
+    camera.updateMatrixWorld(true);
+  };
+  const away = { x: nearHome.x + 100, z: nearHome.z + 100 };
+  lookFrom(away);
+  const known = { world: [], boulders: [] };
+  const within = (list, x, z, r) => list.some((t) => Math.hypot(x - t.x, z - t.z) < r + 0.1);
+  const friends = new Map();
+  const left = new Map();
+  const sleds = new Map([[1, { x: home.x, z: home.z }]]);
+  const parkedCars = { heardAt: () => false, unreported: () => false, restsAt: () => null, restate: () => true };
+  const queued = [];
+  const village = { takeables: () => homes, knockables: () => [], spareBays: spares };
+  M.propsRegistry.current = village;
+  const { run } = mountFeature(M.strayFeature, g.s, {
+    own: {
+      camera,
+      world: {
+        heightAt: () => 7,
+        collide: (p, r) => within(known.world, p.x, p.z, r),
+        placement: { ...place, boulderNear: (x, z, r) => within(known.boulders, x, z, r) },
+      },
+      drive: { queueDrive: (cmd) => queued.push(cmd) },
+    },
+    handles: { net: { remotes: { map: friends } }, leftcars: { others: left }, ownsled: { others: sleds }, impacts: { crash: { parked: parkedCars } } },
+  });
+  const check = (over) => {
+    queued.length = 0;
+    run(2.2, 0.1, over);
+    return queued.at(-1);
+  };
+  const isSpare = (cmd) => spares.find((b) => b.x === cmd?.home?.x && b.z === cmd.home.z && cmd.home.yaw === b.yaw + Math.PI);
+  const fromHome = (b) => Math.hypot(b.x - home.x, b.z - home.z);
+  const a = isSpare(check());
+  ok(a && fromHome(a) > 12, "the feature file sends a stray car to a spare place while a friend's snowmobile stands in its own");
+  M.propsRegistry.current = { ...village, spareBays: [] };
+  ok(!check(), "and nowhere when the village has no spare places");
+  M.propsRegistry.current = village;
+  sleds.clear();
+  ok(check()?.home.x === home.x, "without the snowmobile the car goes home");
+  sleds.set(1, { x: home.x, z: home.z });
+
+  const passed = [a];
+  const moved = (what) => {
+    const to = isSpare(check());
+    ok(to && !passed.includes(to) && fromHome(to) >= fromHome(passed.at(-1)), `a spare place with ${what} in it is passed over`);
+    if (to) passed.push(to);
+  };
+  known.world.push(a);
+  moved("something that only the world's own solids know");
+  const aside = passed.at(-1);
+  M.addThinPole(aside.x + Math.cos(aside.yaw), aside.z - Math.sin(aside.yaw), 0.1);
+  moved("a pole that only the thin solids know");
+  M.liftTowers.push(passed.at(-1).x, passed.at(-1).z, 0.5);
+  moved("a lift pylon, which stands among the trees' trunks,");
+  known.boulders.push(passed.at(-1));
+  const last = passed.at(-1);
+  moved("a boulder");
+  ok(passed.length === 5, "each of the four kinds of solid thing was asked in turn");
+  known.boulders.length = 0;
+  ok(isSpare(check()) === last, "and the place is taken again when the boulder is gone");
+
+  left.set(1, { x: home.x, z: home.z });
+  ok(!check(), "the car waits while a friend's left car stands in its place");
+  left.clear();
+  friends.set(1, player(g.v.x + 300, g.v.z));
+  ok(!check(), "and while a friend 300 m off may have left the village car there");
+  friends.clear();
+  lookFrom(home);
+  ok(!check(), "and while it is in my camera's view");
+  lookFrom(away);
+  parkedCars.unreported = (id) => id === home.id;
+  ok(!check(), "and until the room has heard where I left it");
+  parkedCars.unreported = () => false;
+  parkedCars.restate = () => false;
+  ok(!check(), "and when the room cannot be told of the move");
+  parkedCars.restate = () => true;
+  parkedCars.heardAt = (x, z, m, but) => Math.hypot(x - last.x, z - last.z) < m && !but(9999, last.x, last.z);
+  const on = isSpare(check());
+  ok(on && on !== last, "a spare place where the room says a car stands is passed over");
+  parkedCars.heardAt = () => false;
+  const freed = parked.find((t) => t.kind === home.kind && t !== home && Math.hypot(t.x - home.x, t.z - home.z) > 20);
+  parkedCars.restsAt = (id) => (id === freed.id ? { x: 900, z: 900, yaw: 0 } : null);
+  ok(check()?.home.x === freed.x, "and a real place whose car the room says rests elsewhere comes first");
+  parkedCars.restsAt = () => null;
+  ok(!check({ paused: true }), "nothing is cleared while the game is paused");
+  g.s.interior = "v28";
+  ok(!check(), "nor while I am indoors");
+  g.s.interior = null;
+  ok(isSpare(check()) === last, "and afterwards the car is sent on as before");
+  M.propsRegistry.current = null;
 }
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

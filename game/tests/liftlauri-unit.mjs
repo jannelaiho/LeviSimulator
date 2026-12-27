@@ -386,8 +386,9 @@ export { TALKING_VILLAGER_ENABLED } from "./src/flags.ts";
     "../../start-local-env.sh",
     "e2e/start-check.mjs",
     "e2e/helpers/versions.mjs",
+    "e2e/break-check.mjs",
   ];
-  const bare = starts.filter((f) => !/\bdev"?,? "?--local\b/.test(readFileSync(new URL(f, import.meta.url), "utf8")));
+  const bare = starts.filter((f) => !/\bdev"?,?\s+"?--local\b/.test(readFileSync(new URL(f, import.meta.url), "utf8")));
   ok(!bare.length, `local servers start without asking Cloudflare for the model${bare.map((f) => `\n     ${f}`).join("")}`);
 }
 ok(M.feature.enabled === M.TALKING_VILLAGER_ENABLED, "the flag decides whether players meet him");

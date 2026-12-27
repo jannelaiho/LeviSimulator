@@ -6,10 +6,23 @@ defSfx("fwBoom", 6, 1.8, (e, t, out, g, p, v) => {
   tone(e, t, out, "sine", 62 * p, 0.95 * g * big, 0.004, 0.55, 28);
   burst(e, t, out, "lowpass", 900 * p, 0.6, 0.75 * g * big, 0.003, 0.18, true);
   burst(e, t + 0.02, out, "lowpass", 260 * p, 0.7, 0.55 * g * big, 0.05, 1.6, true);
-  burst(e, t + 0.01, out, "bandpass", 1800 * p, 0.8, 0.12 * g, 0.002, 0.08);
+  burst(e, t + 0.01, out, "bandpass", 1800 * p, 0.8, 0.6 * g * big, 0.002, 0.3);
   const echo = rnd(0.7, 1.4);
   tone(e, t + echo, out, "sine", 55 * p, 0.25 * g * big, 0.02, 0.6, 30);
   burst(e, t + echo, out, "lowpass", 220 * p, 0.7, 0.25 * g * big, 0.08, 1.2, true);
+});
+
+defSfx("fwBoomFar", 2, 1, (e, t, out, g, p, v) => {
+  const big = 0.7 + 0.3 * v;
+  tone(e, t, out, "sine", 62 * p, 0.95 * g * big, 0.004, 0.55, 28);
+  burst(e, t, out, "lowpass", 900 * p, 0.6, 0.75 * g * big, 0.003, 0.18, true);
+  burst(e, t + 0.01, out, "bandpass", 1800 * p, 0.8, 0.6 * g * big, 0.002, 0.3);
+  const echo = rnd(0.6, 0.9);
+  const roll = e.gain(0, out);
+  e.env(roll.gain, t + 0.02, 0.55 * g * big, 0.05, echo - 0.1);
+  roll.gain.exponentialRampToValueAtTime(0.3 * g * big, t + echo);
+  roll.gain.exponentialRampToValueAtTime(0.0001, t + echo + 0.55);
+  e.noise(t + 0.02, echo + 0.55, e.filter("lowpass", 250 * p, 0.7, roll), true);
 });
 
 defSfx("fwLaunch", 3, 0.8, (e, t, out, g, p) => {
@@ -28,7 +41,7 @@ defSfx("fwCrackle", 3, 2.0, (e, t, out, g, p) => {
     pops.gain.setValueAtTime(0.0001, t);
     for (let i = 0; i < 8; i++) {
       const s = t + at + i * 0.21 + rnd(0, 0.15);
-      pops.gain.setValueAtTime(rnd(0.3, 0.85) * g, s);
+      pops.gain.setValueAtTime(rnd(1, 2.8) * g, s);
       pops.gain.exponentialRampToValueAtTime(0.0001, s + rnd(0.015, 0.05));
     }
     e.noise(t, 1.9, e.filter("bandpass", f * p, 3, pops));
@@ -40,4 +53,16 @@ defSfx("fwWhistle", 2, 2.0, (e, t, out, g, p) => {
   o.detune.setValueAtTime(0, t);
   for (let k = 1; k < 12; k++) o.detune.linearRampToValueAtTime(k % 2 ? 40 : -40, t + k * 0.12);
   burst(e, t, out, "highpass", 3000 * p, 0.7, 0.05 * g, 0.05, 1.4);
+});
+
+defSfx("fwCrackleFar", 1, 2.0, (e, t, out, g, p) => {
+  const pops = e.gain(0, out);
+  pops.gain.setValueAtTime(0.0001, t);
+  let s = t;
+  for (let i = 0; i < 20; i++) {
+    s += rnd(0.03, 0.14);
+    pops.gain.setValueAtTime(rnd(0.9, 2.4) * g, s);
+    pops.gain.exponentialRampToValueAtTime(0.0001, s + rnd(0.015, 0.03));
+  }
+  e.noise(t, 1.9, e.filter("bandpass", 2600 * p, 1.1, pops));
 });

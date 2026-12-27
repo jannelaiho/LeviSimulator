@@ -34,7 +34,8 @@ Usage:
   by "+", such as "phone+kunta,painted,desktop".
 --query adds to every --players page address, such as "&date=2026-12-24".
 --clock starts the --players Worker and pages at that time, such as 2026-12-31T21:59:00Z, and lets a step move them on with
-  clock(iso). Linux with a C compiler only. --query "&date=" moves only the season in the page, not the server's day.
+  clock(iso). The time counts from the moment this command starts, through the wait for the slot and the build: the pages
+  come online one to three minutes past it. Linux with a C compiler only. --query "&date=" moves only the season in the page, not the server's day.
 --turn starts a local TURN relay (game/tests/e2e/turn.mjs) and gives the Worker VOICE_DEV_TURN, so calls and shared screens
   work. It works with --tests, --script and --players. A selected test with a "// needs: relay" line (voice) starts the
   relay by itself, also under --affected; when that relay cannot start, the test skips its media part and the run says so.
@@ -437,9 +438,9 @@ if [ -n "${E2E_VERSIONS:-}" ]; then
   exit
 fi
 if [ -n "$assets" ]; then
-  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${hold_var:+--var "$hold_var"} --assets "$assets" ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
+  npx wrangler dev --local --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${hold_var:+--var "$hold_var"} --assets "$assets" ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
 else
-  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${hold_var:+--var "$hold_var"} ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
+  npx wrangler dev --local --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${hold_var:+--var "$hold_var"} ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
 fi
 pid=$!
 ready=false

@@ -81,6 +81,19 @@ new one near its kind: menu sounds -42 to -29 dB, steps and other small things a
 knocks and crashes -28 to -18, horns, shots and engines -20 to -14. Below -39 it is lost even on a quiet road. An
 effect that claims most of the 24 voices (the second argument of `def`) is dropped whenever anything else sounds.
 
+What a feature sounds like in a played game: in a step of `tools/run-e2e.sh --players 1 --steps DIR` call
+`await lib.recordSounds(A)`, play the feature, then `await lib.saveSounds(A, "/tmp/feature.json")`. It notes every
+`audio.play` the game makes, with where the listener was and whether the voice limit let it sound. Then
+`sh tests/e2e/gate.sh node tests/e2e/sound-replay.mjs /tmp/feature.json` (from `game/`, after the players' run has
+ended; about a fifth of the recorded time) plays those calls through this code in an offline scene at the recorded place
+and hour, and prints the loudness of the whole and of every 10 seconds (`--window`, the last one may be shorter), the same as a phone speaker plays it (nothing under 400 Hz: a bass sound can vanish there), and
+the sounds the 24 voices refused. `--scene square|quiet|bar|club|cafe|hotel|restaurant` and `--hour 23.9` put the
+listener elsewhere, `--only sfx,ambience,music` renders one slider at a time, `--wav FILE` saves it to listen to. The
+file is plain JSON (`{ seconds, events: [{ at, name, rel, opts }] }`, `rel` in metres from the listener), so a sound
+that is not built yet can be tried by writing one by hand and naming a scene. The scene gives
+only what loops (street, crowd talk, music): every single sound comes from the file, the recorded steps, laughs and
+glasses too, so nothing is heard twice. It has no traffic or weather, and times are the recording machine's wall time.
+
 Settings: `audio.getSettings()`, `audio.setSettings({ master, music, sfx, ambience, muted })` (0..1, saved in
 localStorage `levisim.audio.v1`), `audio.toggleMute()`, `audio.onSettings(fn)`.
 

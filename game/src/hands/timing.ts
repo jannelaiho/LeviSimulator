@@ -17,6 +17,12 @@ export const BEND_SPEED_MAX = 1.2;
 export const BEND_BELOW_M = 0.45;
 export const STOW_AT = 0.9;
 export const OFFER_MAX_S = 10;
+export const RAISE_MAX_S = 6;
+export const CLINK_S = 1.9;
+/** The glasses touch this long after both start. */
+export const CLINK_AT = 0.45;
+export const CLINK_BACK_S = 0.4;
+export const CLINK_BEAT_S = 0.35;
 export const QUEUE_MAX = 3;
 export const WALK_MAX = 3.4;
 export const SKI_MAX = 1.5;
@@ -37,16 +43,30 @@ const EAT_S: Partial<Record<Vessel, number>> = {
 };
 const BITES: Partial<Record<Vessel, number>> = { [VESSEL.bun]: 2, [VESSEL.sausage]: 2, [VESSEL.meal]: 3 };
 
-/** A thing that stands or leans travels as a take or give of nothing, which every version of the game accepts. */
-export const stands = (kind: ActKind | "offer", v: Vessel): boolean => v === VESSEL.none && (kind === "take" || kind === "give");
+/** Moves only this game makes for a friend: they never travel as an act of their own. */
+export type ActName = ActKind | "offer" | "raise" | "clink";
 
-export function actDur(kind: ActKind | "offer", v: Vessel): number {
+/** Where an arm is, and how far the body leans with it. */
+export interface ArmAt {
+  sh: number;
+  el: number;
+  out: number;
+  tw: number;
+  lean: number;
+}
+
+/** A thing that stands or leans travels as a take or give of nothing, which every version of the game accepts. */
+export const stands = (kind: ActName, v: Vessel): boolean => v === VESSEL.none && (kind === "take" || kind === "give");
+
+export function actDur(kind: ActName, v: Vessel): number {
   if (stands(kind, v)) return REACH_S;
   if (kind === "give") return GIVE_S;
   if (kind === "take") return TAKE_S;
   if (bends(kind)) return BEND_S;
   if (kind === "light") return 1.15;
   if (kind === "offer") return OFFER_MAX_S;
+  if (kind === "raise") return RAISE_MAX_S;
+  if (kind === "clink") return CLINK_S;
   if (kind === "eat") return EAT_S[v] ?? 2.0;
   return DRINK_S[v] ?? 1.3;
 }
@@ -172,6 +192,7 @@ const VESSEL_OF: Record<HandItem, Vessel> = {
   sushi: VESSEL.meal,
   gyoza: VESSEL.meal,
   mammi: VESSEL.meal,
+  nakit: VESSEL.meal,
   cig: VESSEL.cig,
   pack: VESSEL.pack,
   smokes: VESSEL.pack,
@@ -195,7 +216,7 @@ export function consumeKind(item: HandItem): "eat" | "drink" | null {
   return v >= VESSEL.bun ? "eat" : "drink";
 }
 
-export function heldAt(kind: ActKind | "offer", at: number, dur: number, pocket: boolean): boolean {
+export function heldAt(kind: ActName, at: number, dur: number, pocket: boolean): boolean {
   if (kind === "give") return at < RELEASE_AT * dur;
   if (kind === "take") return at >= GRIP_AT * dur && (!pocket || at < STOW_AT * dur);
   if (kind === "pickup") return at >= BEND_GRIP_S;
@@ -249,7 +270,7 @@ export function canPlay(g: GateIn): boolean {
 }
 
 export interface Act {
-  kind: ActKind | "offer";
+  kind: ActName;
   vessel: Vessel;
   dur: number;
   t: number;
@@ -259,10 +280,14 @@ export interface Act {
   out: boolean;
   side: number;
   style: Vessel;
+  /** A raised glass waits here. */
+  hold: ArmAt | null;
+  /** The glasses meet here. */
+  to: ArmAt | null;
 }
 
 export function newAct(kind: Act["kind"], vessel: Vessel, face = NaN, pocket = false, key = "", style: Vessel = vessel): Act {
-  return { kind, vessel, dur: actDur(kind, style), t: 0, pocket, face, key, out: false, side: 1, style };
+  return { kind, vessel, dur: actDur(kind, style), t: 0, pocket, face, key, out: false, side: 1, style, hold: null, to: null };
 }
 
 export class ActQueue {
@@ -270,7 +295,8 @@ export class ActQueue {
   readonly wait: Act[] = [];
 
   push(a: Act): Act | null {
-    const handOver = a.kind === "give" || a.kind === "take" || a.kind === "offer" || a.kind === "light" || bends(a.kind);
+    const handOver =
+      a.kind === "give" || a.kind === "take" || a.kind === "offer" || a.kind === "raise" || a.kind === "clink" || a.kind === "light" || bends(a.kind);
     if (!this.cur || handOver) {
       if (handOver) this.wait.length = 0;
       this.cur = a;

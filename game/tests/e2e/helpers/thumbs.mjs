@@ -3,8 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { OUT, sleep, syntheticFinger, until } from "../lib.mjs";
 import { listenTo } from "./listen.mjs";
-import { toasts } from "./play.mjs";
-import { installFilmClock, installRecorder, installThumbs } from "./thumbsPage.mjs";
+import { ready } from "./play.mjs";
+import { buttonWords, installFilmClock, installRecorder, installThumbs } from "./thumbsPage.mjs";
 
 const SIM_HZ = 60;
 const wav = (pcm, rate) => {
@@ -51,8 +51,9 @@ export async function thumbs(page, { dir = path.join(OUT, "playtest") } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   await page.evaluate(installFilmClock);
   await page.evaluate(`window.__finger = ${syntheticFinger}`);
+  await page.evaluate(`window.__buttonWords = ${buttonWords}`);
   await page.evaluate(installThumbs);
-  await toasts(page);
+  await ready(page);
 
   const finish = async (seconds) => {
     const until = Date.now() + seconds * 1000;

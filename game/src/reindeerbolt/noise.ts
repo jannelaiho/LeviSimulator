@@ -1,6 +1,6 @@
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
-import type { Stage } from "./reindeerbolt.feature";
+import type { Stage } from "./reindeerbolt.late.feature";
 import type { Bolter, Mood } from "./sim";
 
 const STRIDE = 1.1;

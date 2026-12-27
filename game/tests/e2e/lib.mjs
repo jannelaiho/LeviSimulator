@@ -8,6 +8,7 @@ import { fakePointerLock } from "./helpers/pointerLock.mjs";
 
 export * as play from "./helpers/play.mjs";
 export { phoneContext } from "./helpers/playerLooks.mjs";
+export { recordSounds, saveSounds, takeSounds } from "./helpers/soundLog.mjs";
 export { thumbs } from "./helpers/thumbs.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

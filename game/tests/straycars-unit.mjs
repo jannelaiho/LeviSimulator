@@ -46,11 +46,12 @@ const home = parked.map((t) => ({ t, d: Math.hypot(t.x - WALKWAY.x, t.z - WALKWA
 const far = { x: 0, z: 0 };
 const nearHome = { x: home.x + 150, z: home.z + 150 };
 const player = (x, z, interior) => ({ cur: { x, z, interior } });
-const next = (g, me, { friends = [], hidden = () => true, heardAt = () => false, unreported = () => false } = {}) =>
+const next = (g, me, { friends = [], hidden = () => true, heardAt = () => false, unreported = () => false, restsAt = () => null } = {}) =>
   M.strayToClear(g.d, me, homes, place, {
     hidden,
     heardAt,
     unreported,
+    restsAt,
     friendMaySee: (x, z, shared) => M.friendMaySee(new Map(friends.map((f, i) => [i, f])), x, z, shared),
   });
 
@@ -100,9 +101,129 @@ const next = (g, me, { friends = [], hidden = () => true, heardAt = () => false,
   beside.x = pair[0].x + Math.sin(pair[0].yaw) * 3;
   beside.z = pair[0].z + Math.cos(pair[0].yaw) * 3;
   ok(!next(n, nearPair), "but one that sticks half out of the free bay is");
+  const third = parked.find((t) => !pair.includes(t) && Math.hypot(t.x - pair[0].x, t.z - pair[0].z) > 400);
+  beside.propId = third.id;
+  beside.x = pair[1].x;
+  beside.z = pair[1].z;
+  ok(next(n, nearPair)?.home.x === pair[0].x, "nor is a car that was given the next bay in place of its own");
   const other = M.makeVehicle(g.s, "car", home.x, home.z, 0, "#ffffff", flat);
-  ok(!next(g, nearHome), "it waits while another car stands in its place");
-  g.d.vehicles.splice(g.d.vehicles.indexOf(other), 1);
+  ok(!next(g, nearHome), "it waits while a car of the traffic that nobody took stands in its place");
+  other.entered = true;
+  const gone = next(g, nearHome);
+  ok(gone?.id === other.id && !gone.home, "a car from traffic that somebody parked in its place is cleared away for it");
+  ok(!next(g, nearHome, { friends: [player(home.x + 200, home.z)] }), "but not in the sight of a friend");
+  ok(next(g, nearHome, { friends: [player(0, 0, "v28")] })?.id === other.id, "a friend indoors does not keep it there");
+  ok(!next(g, { x: home.x + 60, z: home.z }), "nor in mine");
+  g.d.current = g.v.id;
+  ok(!next(g, nearHome), "nor while I drive the village car");
+  g.d.current = -1;
+  ok(!next(g, nearHome, { unreported: (id) => id === home.id }), "nor before the room has heard where the village car stands");
+  ok(
+    !next(g, nearHome, { heardAt: (x, z, m) => x === home.x && m > 2 }),
+    "nor when a car I only heard of stands there too, so the village car could not come anyway",
+  );
+  const sled = M.makeVehicle(g.s, "snowmobile", home.x + 1.5, home.z, 0, "#ffffff", flat);
+  sled.entered = true;
+  ok(!next(g, nearHome), "nor when a snowmobile stands there too");
+  g.d.vehicles.splice(g.d.vehicles.indexOf(sled), 1);
+  [other.x, other.z] = [home.x + Math.sin(home.yaw) * 8, home.z + Math.cos(home.yaw) * 8];
+  ok(next(g, nearHome)?.id === g.v.id, "one that stands 8 m from the place stays, and the village car comes home");
+  {
+    const w = game(pair[0].id);
+    const parkedBeside = M.makeVehicle(w.s, "car", pair[1].x, pair[1].z, 0, "#ffffff", flat);
+    parkedBeside.entered = true;
+    w.d.vehicles.reverse();
+    const cmd = next(w, nearPair);
+    ok(cmd?.id === w.v.id && cmd.home.x === pair[0].x, "one parked squarely in the next place stays, and the village car comes home beside it");
+    w.d.vehicles.splice(w.d.vehicles.indexOf(w.v), 1);
+    w.d.taken.length = 0;
+    ok(!next(w, nearPair, { restsAt: (id) => (id === pair[0].id ? { ...WALKWAY, yaw: 1 } : null) }), "also when the village car is only heard of");
+  }
+  [other.x, other.z] = [home.x, home.z];
+  other.leftBy = { key: "2:1", said: "" };
+  ok(!next(g, nearHome), "a friend's car in its place is left to the friend's game");
+  other.leftBy = undefined;
+  other.kind = "snowmobile";
+  ok(!next(g, nearHome), "and a snowmobile there stays");
+  other.kind = "car";
+  const wide = q.roads.find((r) => r.kind === "street").points[0];
+  [g.v.x, g.v.z] = wide;
+  ok(!next(g, nearHome), "the car in its place stays while the village car stands on a street, where it may stay");
+  g.d.vehicles.splice(g.d.vehicles.indexOf(g.v), 1);
+  g.d.taken.length = 0;
+  const heard = (x, z) => ({ restsAt: (id) => (id === home.id ? { x, z, yaw: 1 } : null) });
+  ok(next(g, nearHome, heard(WALKWAY.x, WALKWAY.z))?.id === other.id, "it is cleared also for a stray village car that I only heard of");
+  ok(!next(g, nearHome, heard(wide[0], wide[1])), "but not for one heard to stand on a street");
+  ok(!next(g, nearHome), "nor when the village car is not known to stand anywhere else");
+  g.d.vehicles.unshift(g.v);
+  g.d.taken.push(home.id);
+  g.v.x = WALKWAY.x;
+  g.v.z = WALKWAY.z;
+  M.applyDriveCommand(g.s, gone, flat);
+  ok(!g.d.vehicles.includes(other) && next(g, nearHome)?.home.x === home.x, "and then the village car comes home");
+  const sameKind = parked.filter((t) => t.kind === home.kind && t !== home).map((t) => ({ t, d: Math.hypot(t.x - home.x, t.z - home.z) }));
+  const spare = sameKind.filter((c) => c.d > 20 && c.d < 60).sort((a, b) => a.d - b.d);
+  const [nearBay, farBay] = [spare[0].t, spare.at(-1).t];
+  const stands = M.makeVehicle(g.s, "car", home.x, home.z, 0, "#ffffff", flat, farBay.id);
+  ok(next(g, nearHome)?.home.x === farBay.x, "a car whose place is taken by another village car gets the place that one left free");
+  ok(
+    next(g, nearHome, { restsAt: (id) => (id === nearBay.id ? { x: 900, z: 900, yaw: 0 } : null) })?.home.x === nearBay.x,
+    "or a nearer one whose car the room says stands elsewhere",
+  );
+  const builtNow = M.makeVehicle(g.s, "car", 900, 900, 0, "#ffffff", flat, nearBay.id);
+  ok(next(g, nearHome, { unreported: (id) => id === nearBay.id })?.home?.x === farBay.x, "a place whose car the room has not heard of from me is left alone");
+  g.d.vehicles.splice(g.d.vehicles.indexOf(builtNow), 1);
+  ok(!next(g, nearHome, { friends: [player(farBay.x + 380, farBay.z)] }), "but not in the sight of a friend");
+  ok(!next(g, nearHome, { hidden: (x) => x !== farBay.x }), "nor in mine");
+  const inSpare = M.makeVehicle(g.s, "car", farBay.x, farBay.z, 0, "#ffffff", flat);
+  ok(!next(g, nearHome), "nor when the free place is taken as well");
+  g.d.vehicles.splice(g.d.vehicles.indexOf(inSpare), 1);
+  g.d.current = stands.id;
+  ok(!next(g, nearHome), "the place of a car that I drive is kept for it");
+  g.d.current = -1;
+  const street = q.roads.find((r) => r.kind === "street").points[0];
+  [g.v.x, g.v.z] = street;
+  ok(
+    !next(g, { x: street[0] + 150, z: street[1] }, { restsAt: () => ({ x: 900, z: 900, yaw: 0 }) }),
+    "a car left on a street does not take a place that is not its own",
+  );
+  g.v.x = WALKWAY.x;
+  g.v.z = WALKWAY.z;
+  M.applyDriveCommand(g.s, next(g, nearHome), flat);
+  ok(g.v.x === farBay.x && g.v.z === farBay.z && !next(g, nearHome), "it stands there and stays");
+  {
+    const aside = sameKind.filter((c) => c.d > 62 && c.d < 80).map((c) => c.t);
+    const [low, high] = [aside[0], aside.find((b) => Math.hypot(b.x - aside[0].x, b.z - aside[0].z) > 8)].sort((a, b) => a.id - b.id);
+    const t = game(low.id, farBay);
+    const second = M.makeVehicle(t.s, "car", farBay.x, farBay.z, 0, "#ffffff", flat, high.id);
+    const mover = next(t, nearHome);
+    ok(mover?.id === second.id && mover.home.x === high.x, "of two cars given the same place, the one with the higher number goes on, home when that is free");
+    t.d.vehicles.splice(t.d.vehicles.indexOf(second), 1);
+    ok(!next(t, nearHome), "a car alone in a place that is not its own stays");
+    const nextDoor = parked
+      .filter((b) => b !== farBay)
+      .sort((a, b) => Math.hypot(a.x - farBay.x, a.z - farBay.z) - Math.hypot(b.x - farBay.x, b.z - farBay.z))[0];
+    const neighbour = M.makeVehicle(t.s, "car", nextDoor.x, nextDoor.z, 0, "#ffffff", flat, nextDoor.id);
+    ok(!next(t, nearHome), `also with a car in the next place, ${Math.hypot(nextDoor.x - farBay.x, nextDoor.z - farBay.z).toFixed(1)} m off`);
+    t.d.vehicles.splice(t.d.vehicles.indexOf(neighbour), 1);
+    const passing = M.makeVehicle(t.s, "car", farBay.x, farBay.z, 0, "#ffffff", flat, high.id);
+    passing.speed = passing.vx = 3;
+    ok(!next(t, nearHome), "a car moving through the place does not count as standing in it");
+    t.d.vehicles.splice(t.d.vehicles.indexOf(passing), 1);
+    const twice = (id) => ({ heardAt: (x, z, m, but) => x === farBay.x && m < 2 && !but(id, farBay.x, farBay.z) });
+    ok(!next(t, nearHome, twice(high.id)), "the lower one stays when the other is only heard of");
+    t.v.propId = high.id;
+    ok(next(t, nearHome, twice(low.id))?.id === t.v.id, "and the higher one goes on when the lower is only heard of");
+    ok(next(t, nearHome, twice(-1))?.id === t.v.id, "or when a friend's car is heard to stand there");
+    ok(!next(t, nearHome, { ...twice(low.id), friends: [player(farBay.x + 380, farBay.z)] }), "but not while a friend may see it go");
+    const sameBay = parked.filter((b) => b.id > Math.max(low.id, high.id) && b.kind === low.kind && Math.hypot(b.x - home.x, b.z - home.z) > 400)[0];
+    const u = game(low.id, sameBay);
+    M.makeVehicle(u.s, "car", sameBay.x, sameBay.z, 0, "#ffffff", flat, sameBay.id);
+    ok(next(u, { x: sameBay.x + 150, z: sameBay.z + 150 })?.id === u.v.id, "a car gives way to the place's own car whatever its number");
+  }
+  g.v.x = WALKWAY.x;
+  g.v.z = WALKWAY.z;
+  g.d.vehicles.splice(g.d.vehicles.indexOf(stands), 1);
   const cmd = next(g, nearHome);
   g.d.current = g.v.id;
   M.applyDriveCommand(g.s, cmd, flat);

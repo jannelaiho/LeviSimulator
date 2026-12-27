@@ -345,7 +345,7 @@ export class Guide {
       (facts || how ? `<div class="gd-facts">${facts ? `<b>${esc(facts)}</b>` : ""}${how}</div>` : "") +
       `<div class="gd-acts">${acts}</div>`;
     const picture = e.picture && this.o.picture(e.picture);
-    if (picture) body.querySelector(".gd-hero")?.after(picture);
+    if (picture) body.append(picture);
     const btn = (a: string) => body.querySelector<HTMLButtonElement>(`[data-a="${a}"]`);
     const bm = btn("map");
     if (bm && p) bm.onclick = () => (marked ? this.clearWaypoint() : this.setWaypoint(e, p));
@@ -353,7 +353,7 @@ export class Guide {
     if (bt && p) bt.onclick = () => this.taxi(e, p);
     const ba = btn("app");
     if (ba && e.app) ba.onclick = () => this.o.openApp(e.app!.id);
-    body.querySelector<HTMLButtonElement>(".gd-acts button:not([disabled])")?.focus({ preventScroll: !!picture });
+    body.querySelector<HTMLButtonElement>(".gd-acts button:not([disabled])")?.focus();
   }
 
   tonight(): Tonight | null {

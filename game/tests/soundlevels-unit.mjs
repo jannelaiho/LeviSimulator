@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "./helpers/build.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { ending, loudness } from "./helpers/loudness.mjs";
+import { ending, loudness, smallSpeaker } from "./helpers/loudness.mjs";
 import { MiniContext, Param } from "./helpers/miniAudio.mjs";
 
 installBrowserStubs();
@@ -64,11 +64,13 @@ function render(name, variant) {
   e.ctx.length = Math.ceil(Math.max(...e.ctx.sources.map((s) => s.until), 0.4) * e.ctx.sampleRate) + 2000;
   const x = [e.ctx.render()];
   const { loud, peak } = loudness(x, e.ctx.sampleRate, 0.4);
+  const small = loudness([smallSpeaker(x[0], e.ctx.sampleRate)], e.ctx.sampleRate, 0.4).loud;
   const end = ending(x, e.ctx.sampleRate);
   return {
     name,
     variant,
     loud,
+    small,
     peak,
     length: end.end - START,
     cut: end.cut,
@@ -87,6 +89,7 @@ const VARIANTS = {
   gunAction: 3,
   crunch: 3,
   fwBoom: 3,
+  fwBoomFar: 3,
   toot: 3,
   bleat: 4,
   wingWhirr: 3,
@@ -127,6 +130,22 @@ for (const name of ["click", "open", "close", "toast", "beep", "jingle", "cash"]
   ok(loudOf(name) < loudOf("horn") - 8, `  the menu sound ${name} is close to a car horn`);
 const outdoors = [0, 1, 3, 4].map((v) => loudOf("step", v));
 ok(Math.max(...outdoors) - Math.min(...outdoors) < 8, "footsteps are about as loud on road, piste and deep snow");
+const row = (name, variant = 0) => rows.find((r) => r.name === name && r.variant === variant);
+for (const v of [0, 1, 2]) {
+  const r = row("fwBoom", v);
+  ok(r.loud - r.small < 12, `  a phone speaker plays the firework bang ${v} at ${(r.small - r.loud).toFixed(1)} dB of its level`);
+}
+ok(loudOf("fwCrackle") > loudOf("fwBoom", 2) - 10, "  the crackle of a shell is lost under its bang");
+for (const v of [0, 1, 2]) {
+  const far = row("fwBoomFar", v);
+  ok(Math.abs(far.loud - loudOf("fwBoom", v)) < 1.5, `  the far firework bang ${v} is ${(far.loud - loudOf("fwBoom", v)).toFixed(1)} dB off the near one`);
+  ok(far.loud - far.small < 12, `  a phone speaker plays the far firework bang ${v} at ${(far.small - far.loud).toFixed(1)} dB of its level`);
+}
+ok(Math.abs(loudOf("fwCrackleFar") - loudOf("fwCrackle")) < 2, "  the far crackle is not as loud as the near one");
+const pool = Object.assign(Object.create(M.Engine.prototype), { ctx: { currentTime: 0 }, voices: [], sharing: [], maxVoices: 24 });
+let sharers = 0;
+while (pool.claim(2, 1.2, 16)) sharers++;
+ok(sharers === 8 && pool.claim(row("step").voices, 0.35) && !pool.claim(1, 1), "sounds that share 16 voices leave a footstep its own");
 
 const files = [`${GAME}src`, `${GAME}../places`].flatMap((dir) =>
   readdirSync(dir, { recursive: true })

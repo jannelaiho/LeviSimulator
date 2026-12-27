@@ -79,7 +79,7 @@ class Game {
     p.net = { client: { isOnline: false }, remotes: { map: new Map() } };
     p.clock = new g.SendClock();
     p.net.sendParked = (w) => p.net.client.isOnline && !p.holdSend && (p.game.where(p, true), p.game.say(p, ["k", ...w]), true);
-    p.system = { netTaken: new Set(), queueDrive: (cmd) => g.applyDriveCommand(p.s, cmd, flat) };
+    p.system = { netTaken: new Set(), heardAway: new Set(), queueDrive: (cmd) => g.applyDriveCommand(p.s, cmd, flat) };
     p.sync = new g.ParkedSync(p.net, flat, p.system);
   }
   /** my position, as the net client sends it with a friend near: on its own, and before a message that the room checks against it */
@@ -724,7 +724,28 @@ for (const [moved, told] of [
 
 {
   const net = { remotes: { map: new Map() }, client: { isOnline: true } };
-  const sync = new g.ParkedSync(net, flat, { netTaken: new Set() });
+  const drive = { netTaken: new Set(), heardAway: new Set(), queueDrive: () => {} };
+  const sync = new g.ParkedSync(net, flat, drive);
+  const s = g.newState();
+  g.driveOf(s).seeded = true;
+  Object.assign(s.player, { x: 900, z: 900 });
+  const tick = () => sync.update(s, 0.1);
+  ok(!sync.restsAt(CAR), "a car that nobody has told of is not known to rest anywhere");
+  net.onParked(0, [CAR, 5000, -3000, 0, 0, 0, 0, 0, g.PK.moving]);
+  ok(!sync.restsAt(CAR), "nor is one heard to be moving");
+  net.onParked(3, [CAR, 5000, -3000, 0, 0, 0, 0, 0, g.PK.taken]);
+  tick();
+  ok(!sync.restsAt(CAR) && !drive.heardAway.size, "nor one that somebody drives");
+  net.onParked(0, [CAR, 300, 0, 0, 0, 0, 0, 0, 0]);
+  tick();
+  ok(!drive.heardAway.size, "a car heard 3 m from its own place is still drawn there");
+  net.onParked(0, [CAR, 5000, -3000, 0, 0, 0, 0, 0, 0]);
+  tick();
+  ok(sync.restsAt(CAR)?.x === 50 && sync.restsAt(CAR)?.z === -30, "one that came to rest 58 m from there is known to rest where the room says");
+  ok(drive.heardAway.has(CAR), "and is no longer drawn at its own place, though my game has not put it up");
+  net.onParked(3, [CAR, 5000, -3000, 0, 0, 0, 0, 0, g.PK.taken]);
+  tick();
+  ok(!drive.heardAway.size && drive.netTaken.has(CAR), "once somebody drives it, it is hidden as a driven car");
   net.onParked(0, [CAR, 5000, -3000, 0, 0, 0, 0, 0, 0]);
   ok(
     sync.heardAt(50.5, -30, 2, () => false),

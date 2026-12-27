@@ -23,6 +23,7 @@ export default defineFeature("straycars", {
         return !!ctx.get("impacts").crash.parked?.heardAt(x, z, m, but);
       },
       unreported: (propId) => !!ctx.get("impacts").crash.parked?.unreported(propId),
+      restsAt: (propId) => ctx.get("impacts").crash.parked?.restsAt(propId) ?? null,
     };
     let wait = CHECK_S;
     ctx.onFrame("late", (f) => {

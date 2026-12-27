@@ -26,7 +26,7 @@ import { liftClosedReason, UPPER_TOP_M } from "../weather/runtime";
 import { fmtTemp } from "../weather/events";
 import { toursOf } from "../../../places/levi/content/tours/state";
 import { onSeasonChange, season, seasonWallMs, toRealNewYear } from "./index";
-import { FireworksShow, type Launch } from "./fireworks";
+import { type BurstLog, FireworksShow, type Launch } from "./fireworks";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import type { Wheels } from "../player/wheels";
 import type { LocalHands } from "../hands/local";
@@ -867,7 +867,7 @@ export class SeasonWx {
             : "🎆 HYVÄÄ UUTTA VUOTTA! The bangs come through the wall.",
           kind: "good",
         });
-        if (company) audio.play("cheer", null, { gain: 0.8 });
+        if (company) audio.play("cheer", null, { gain: 2.5 });
         s.stats.fun += 15;
       } else if (!indoors && midnight && !this.toldKey.has(key)) {
         this.toldKey.add(key);
@@ -881,7 +881,7 @@ export class SeasonWx {
           audio.play(
             "cheer",
             { x: P.square[0], y: this.o.world.heightAt(P.square[0], P.square[1]) + 2, z: P.square[1] },
-            { gain: 1.2, ref: 40, delay: d / 343 },
+            { gain: 2.2, ref: 40, delay: d / 343 },
           );
       }
     }
@@ -1084,6 +1084,9 @@ export class SeasonWx {
       fwMs: +this.t.fwMs.toFixed(3),
       fxMs: +this.t.fxMs.toFixed(3),
     };
+  }
+  get bursts(): readonly BurstLog[] {
+    return this.fw.log;
   }
   signBox(camera: THREE.Camera, w: number, h: number, out: Box): void {
     onScreen(this.sign, camera, w, h, out);

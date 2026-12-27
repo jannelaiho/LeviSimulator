@@ -95,6 +95,12 @@ export function installFilmClock() {
   window.__film = film;
 }
 
+/** What a button says to a player: its text, and its name and hint, which an icon or an unread number leaves out of the text. */
+export function buttonWords(e) {
+  const named = [e, ...e.querySelectorAll("[aria-label], [title]")];
+  return [e.innerText, ...named.flatMap((n) => [n.getAttribute("aria-label"), n.getAttribute("title")])].map((w) => (w ?? "").trim()).filter(Boolean);
+}
+
 /** Thumbs that hold the stick, drag the camera and press the pedals, steering along a line until it ends. They touch through `window.__finger`. */
 export function installThumbs() {
   window.__thumbs?.done("installed again");
@@ -146,7 +152,7 @@ export function installThumbs() {
   };
   const button = (selector, text = null) => {
     const want = text && new RegExp(text, "i");
-    const e = [...document.querySelectorAll(selector)].find((q) => shown(q) && (!want || want.test(q.innerText.trim())));
+    const e = [...document.querySelectorAll(selector)].find((q) => shown(q) && (!want || window.__buttonWords(q).some((w) => want.test(w))));
     if (!e) return null;
     const r = e.getBoundingClientRect();
     const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];

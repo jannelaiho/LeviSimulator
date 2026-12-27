@@ -3,6 +3,7 @@ import { PARK_RANGE_CM } from "../net/protocol";
 import type { DriveCommand, DriveState, VehicleState } from "../sim/driveTypes";
 import { canClear } from "../sim/vehicle";
 import { isMoving, VEHICLE_SPECS } from "../sim/vehicleBase";
+import { PROP_KIND } from "./propKinds";
 
 const ROAD_M = 4;
 const PATH_M = 6;
@@ -54,9 +55,14 @@ export interface StrayEyes {
   heardAt(x: number, z: number, m: number, but: (propId: number, x: number, z: number) => boolean): boolean;
   /** the room has yet to hear from me where I left it */
   unreported(propId: number): boolean;
+  /** where a car that my game has not put up yet stands still */
+  restsAt(propId: number): (Spot & { yaw: number }) | null;
 }
 
-/** The next car to clear away, when nobody can see it go or come back to its own place. */
+/**
+ * The next car to clear away, when nobody can see it go or come back to its own place, or to the nearest one left free by a car that stands elsewhere.
+ * A car from traffic goes also when it keeps a stray village car out of its place, and of two cars given one place the later one moves on.
+ */
 export function strayToClear(
   d: DriveState,
   me: Spot,
@@ -65,21 +71,78 @@ export function strayToClear(
   eyes: StrayEyes,
 ): Extract<DriveCommand, { a: "clearStray" }> | null {
   const unseen = (o: Spot, shared: boolean): boolean => apart(o, me) > NEAR_M && eyes.hidden(o.x, o.z) && !eyes.friendMaySee(o.x, o.z, shared);
+  const restsAway = (id: number, bay: Spot): boolean => {
+    const at = eyes.restsAt(id);
+    return !!at && apart(at, bay) > BAY_FREE_M;
+  };
+  const waitsFor = (id: number, bay: Home): boolean => {
+    const own = d.vehicles.find((o) => o.propId === id);
+    if (own)
+      return (
+        own.id !== d.current && !isMoving(own) && canClear(own, d) && apart(own, bay) > BAY_FREE_M && !eyes.unreported(id) && outOfPlace(own, homes, place)
+      );
+    const at = eyes.restsAt(id);
+    const kind = PROP_KIND[bay.kind];
+    return !!at && !!kind && apart(at, bay) > BAY_FREE_M && outOfPlace({ x: at.x, z: at.z, yaw: at.yaw, kind }, homes, place);
+  };
+  const inAnother = (o: Spot, bay: Home): boolean => homes.some((h) => h !== bay && PARKED.has(h.kind) && apart(h, o) < HOME_M);
+  const goes = (o: VehicleState): boolean => o.propId < 0 && !o.leftBy && !isMoving(o) && canClear(o, d);
+  const keepsOut = (v: VehicleState): boolean =>
+    homes.some(
+      (bay, id) =>
+        PARKED.has(bay.kind) &&
+        apart(bay, v) < BAY_FREE_M &&
+        !inAnother(v, bay) &&
+        waitsFor(id, bay) &&
+        !d.vehicles.some((o) => o.propId !== id && apart(o, bay) < BAY_FREE_M && !goes(o) && !inAnother(o, bay)) &&
+        !eyes.heardAt(bay.x, bay.z, BAY_FREE_M, (propId, x, z) => propId === id || inAnother({ x, z }, bay)),
+    );
+  const doubled = (v: VehicleState): boolean => {
+    const id = homes.findIndex((bay, i) => i !== v.propId && PARKED.has(bay.kind) && apart(bay, v) < HOME_M);
+    if (id < 0) return false;
+    const bay = homes[id];
+    const first = (propId: number): boolean => propId === id || propId < v.propId;
+    return (
+      d.vehicles.some((o) => o !== v && !isMoving(o) && apart(o, bay) < HOME_M && first(o.propId)) ||
+      eyes.heardAt(bay.x, bay.z, HOME_M, (propId) => !first(propId))
+    );
+  };
   for (const v of d.vehicles) {
     const shared = v.propId >= 0;
     if (v.leftBy || isMoving(v) || !canClear(v, d) || !unseen(v, shared)) continue;
     if (!shared) {
-      if (outOfPlace(v, homes, place)) return { a: "clearStray", id: v.id };
+      if (outOfPlace(v, homes, place) || keepsOut(v)) return { a: "clearStray", id: v.id };
       continue;
     }
     const home = homes[v.propId];
     if (!home || apart(home, v) < HOME_M || !unseen(home, true) || eyes.unreported(v.propId)) continue;
-    // the room hears of a parked car only from somebody about where it goes or stood
-    if (Math.min(apart(home, me), apart(v, me)) * 100 > PARK_RANGE_CM - 1000) continue;
+    let known: boolean | undefined;
+    const stray = (): boolean => (known ??= outOfPlace(v, homes, place) || doubled(v));
+    const told = (bay: Spot): boolean => Math.min(apart(bay, me), apart(v, me)) * 100 <= PARK_RANGE_CM - 1000;
     // the next bays are closer than a car is long
-    const fine = (propId: number, x: number, z: number): boolean => propId === v.propId || (propId >= 0 && apart(homes[propId] ?? me, { x, z }) < HOME_M);
-    if (d.vehicles.some((o) => apart(o, home) < BAY_FREE_M && !fine(o.propId, o.x, o.z)) || eyes.heardAt(home.x, home.z, BAY_FREE_M, fine)) continue;
-    if (outOfPlace(v, homes, place)) return { a: "clearStray", id: v.id, home: { x: home.x, z: home.z, yaw: home.yaw + Math.PI } };
+    const empty = (bay: Home): boolean => {
+      const fine = (propId: number, x: number, z: number): boolean => propId === v.propId || inAnother({ x, z }, bay);
+      return !d.vehicles.some((o) => apart(o, bay) < BAY_FREE_M && !fine(o.propId, o.x, o.z)) && !eyes.heardAt(bay.x, bay.z, BAY_FREE_M, fine);
+    };
+    let to: Home | null = home;
+    if (!empty(home)) {
+      if (!stray()) continue;
+      to = null;
+      let near = Infinity;
+      for (let id = 0; id < homes.length; id++) {
+        const bay = homes[id];
+        const dist = apart(bay, home);
+        if (id === v.propId || bay.kind !== home.kind || dist >= near) continue;
+        const own = d.vehicles.find((o) => o.propId === id);
+        const away = own
+          ? own.id !== d.current && !own.impounded && !isMoving(own) && apart(own, bay) > BAY_FREE_M && !eyes.unreported(id)
+          : restsAway(id, bay);
+        if (!away || !unseen(bay, true) || !told(bay) || !empty(bay)) continue;
+        to = bay;
+        near = dist;
+      }
+    }
+    if (to && told(to) && stray()) return { a: "clearStray", id: v.id, home: { x: to.x, z: to.z, yaw: to.yaw + Math.PI } };
   }
   return null;
 }

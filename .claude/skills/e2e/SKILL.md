@@ -60,7 +60,7 @@ when it matters.
 ```sh
 npx tsc --noEmit -p . && npx tsc -p worker --noEmit
 npm run build                                   # writes game/dist, which the server serves
-npx wrangler dev --port 8787 --ip 127.0.0.1 --persist-to /tmp/levi-e2e-state --var FEED_DEBUG:1 &
+npx wrangler dev --local --port 8787 --ip 127.0.0.1 --persist-to /tmp/levi-e2e-state --var FEED_DEBUG:1 &
 ```
 
 - Build from the branch under test. Never point a test at a hot-reloading `npm run dev` server.

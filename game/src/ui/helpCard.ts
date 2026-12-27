@@ -7,7 +7,7 @@ function keycaps(k: string): string {
 // Contextual help is explained by the prompt when it applies. Don't add contextual rows.
 const RULES: [string, string, string][] = [
   ["E", "The world", "Talk, sit, open, ride, get off. Hold to grab, dig or pick up."],
-  ["Q", "Your hand", "Use what you hold. Empty hands punch. Hold to throw it."],
+  ["Q", "Your hand", "Use what you hold. Hold to throw it."],
   ["C", "Your skis", "On and off. Hold to put them away. Shift+C to butt-slide."],
 ];
 const KEYS: [string, string][] = [
@@ -44,7 +44,7 @@ const padRows = (b: PadButtons): [string, string][] => [
   ["Right stick", "Look around"],
   [b.south, "Jump, hold for higher. Handbrake in a car"],
   [b.west, "Talk, sit, open, ride, get off. Hold to grab, dig or pick up"],
-  [b.east, "Use what you hold. Empty hands punch. Hold to throw it"],
+  [b.east, "Use what you hold. Hold to throw it"],
   [b.north, "Skis on and off. Hold to put them away"],
   [`${b.r2} / ${b.l2}`, "Punch and shove, fire and aim, gas and brake"],
   [b.r3, "Kick. Hood view in a car"],

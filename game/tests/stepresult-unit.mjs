@@ -90,7 +90,8 @@ assert.deepEqual(reports.pop(), ["paused", "WARNING paused\n1"]);
 await runStep("flood", async () => `shot: ${"A".repeat(8_000_000)}`);
 const [, flood] = reports.pop();
 assert.ok(flood.length < 3000, "a long result is cut");
-assert.match(flood, /^"shot: AAA[\s\S]*\nCUT: 8000 kB in all, the first 2 kB shown\. Return pictures as fields of an object/);
+assert.match(flood, /^"shot: AAA[\s\S]*\nCUT: 8000 kB in all, the first 2 kB shown, the rest is in /);
+assert.equal(readFileSync(inPictures("flood-full.txt"), "utf8").length, 8_000_008);
 
 const player = (paused, closed = false) => ({ isClosed: () => closed, evaluate: async () => paused });
 assert.equal(await pausedLine([player(false), player(true, true)]), null);

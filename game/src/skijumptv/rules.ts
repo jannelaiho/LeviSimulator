@@ -23,13 +23,11 @@ const LINES: Record<Round, string[]> = {
   ],
 };
 
-/** What the bar television's prompt says on a contest day; null on any other day. */
 export const tvLabelOfTheDay = (day: JumpDay): string | null => {
   const round = roundOn(day);
   return round && LABELS[round];
 };
 
-/** What is seen on the bar television on a contest day; null on any other day. */
 export const tvLinesOfTheDay = (day: JumpDay): string[] | null => {
   const round = roundOn(day);
   return round && LINES[round];

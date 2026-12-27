@@ -96,7 +96,7 @@ const watch = (lift, { still = null, hour = 12, fps = FPS, seed = 7, prepare = (
     skiers.render(c);
     riders.render(c);
     for (const d of riders.off) {
-      r.looks.add(`${d.look.seed} ${d.look.jacket.getHex()} ${d.look.pants.getHex()}`);
+      r.looks.add(`${d.look.seed} ${d.look.jacket.getHex()} ${d.look.hat.getHex()} ${d.look.glove.getHex()}`);
       if (!riders.glides((l) => l === d.look)) r.unknown++;
     }
     const bodies = [...skiers.skiers].filter((s) => s.active);

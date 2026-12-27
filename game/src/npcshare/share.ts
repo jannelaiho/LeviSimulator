@@ -29,6 +29,7 @@ import {
   NPC_FAR_RANGE_CM,
   NPC_RELAY_CM,
   SKI_AKJA,
+  SKI_LIFT,
   SKI_PATROL,
   SKI_PUPIL,
   wireToYaw,
@@ -891,7 +892,8 @@ export class NpcShare {
         (k.fallT > 0 && k.fallT < FALL_UP ? F.gettingUp : 0) |
         (k.patrol ? SKI_PATROL : 0) |
         (k.akja ? SKI_AKJA : 0) |
-        (k.pupil ? SKI_PUPIL : 0);
+        (k.pupil ? SKI_PUPIL : 0) |
+        (k.offLift ? SKI_LIFT : 0);
       return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(Math.max(0, k.v))), flags];
     }
     const sp = o.t > 0 && o.t < 1 ? Math.hypot(b.x - o.x, b.z - o.z) / o.t : 0;
@@ -983,15 +985,20 @@ export class NpcShare {
         this.skiSenders.set(id, performance.now());
         if (this.stillAdopted(key, look)) continue;
       }
+      const lift = kind === NPC_KIND.skier && (e[7] & SKI_LIFT) !== 0;
       const home = kind === NPC_KIND.skier && (e[7] & F.hasSkis) === 0;
       if (home && (!pupil || this.steered(key, e, look))) continue;
       const villager = kind === NPC_KIND.person || kind === NPC_KIND.walker;
       let c = this.copies.get(key) ?? (look && villager ? this.rejoined(key, e, look) : undefined);
+      if (c && lift && this.d.npcs.riders.glides(riderOf(c.r.look, e[2] / 100, e[4] / 100))) {
+        this.dropCopy(key, c);
+        continue;
+      }
       if (c && pupil) this.classes?.giveWay(e[2] / 100, e[4] / 100);
       if (!c) {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
         if ((home || !pupil) && this.strayShown(id, look, kind)) continue;
-        const twin = kind === NPC_KIND.skier ? this.twinOf(id, look, e[2] / 100, e[4] / 100, pupil, home) : "none";
+        const twin = kind === NPC_KIND.skier ? this.twinOf(id, look, e[2] / 100, e[4] / 100, pupil, home, lift) : "none";
         if (twin === "held" || (kind === NPC_KIND.skier && !pupil && this.classes?.teaches(look, sameLook))) continue;
         if (pupil) this.classes?.giveWay(e[2] / 100, e[4] / 100);
         // a walker appears only where nobody is looking (a fight, an officer, a friend's ski class: they come with their reason)
@@ -1054,7 +1061,7 @@ export class NpcShare {
       else c.r.setPace();
       c.locked = kind === NPC_KIND.hunter && (e[7] & HUNT_JOINED) !== 0;
       c.swaps = kind === NPC_KIND.hunter && (e[7] & RIFLE_BITS) !== 0;
-      const flags = kind === NPC_KIND.skier ? e[7] & ~(SKI_PATROL | SKI_AKJA | SKI_PUPIL) : kind === NPC_KIND.hunter ? e[7] & ~HUNT_JOINED : e[7];
+      const flags = kind === NPC_KIND.skier ? e[7] & ~(SKI_PATROL | SKI_AKJA | SKI_PUPIL | SKI_LIFT) : kind === NPC_KIND.hunter ? e[7] & ~HUNT_JOINED : e[7];
       const ws: WireState = [e[2], e[3], e[4], e[5], kind === NPC_KIND.skier && e[7] & F.hasSkis ? SKI : WALK, e[6], 0, flags, 0, 0, 0, ""];
       if (c.shift) this.pushShifted(c.r, c.shift, ms, ws);
       else c.r.push(sampleFrom(ms, ws), this.d.net.remotes.serverNow());
@@ -1497,7 +1504,7 @@ export class NpcShare {
   /** the poses of a skier copy stopped in my view (its owner boarded a lift, went inside or is too far off): it skis on as mine, a ski class as a whole */
   private adoptSkiers(c: Copy): void {
     const s = c.r.cur;
-    if (!s || !this.skiersOn || this.copies.get(c.owner * 256 + c.slot) !== c || (!isPupil(c) && this.ownerKeeps(c.owner, s.x, s.z))) return;
+    if (!s || !this.skiersOn || this.copies.get(c.owner * 256 + c.slot) !== c || (!isPupil(c) && !offLift(c) && this.ownerKeeps(c.owner, s.x, s.z))) return;
     let lead = c;
     let leader: Body | null = null;
     if (!isInstructorLook(c.r.look) && inClass(c)) {
@@ -1543,6 +1550,7 @@ export class NpcShare {
         patrol: (f & SKI_PATROL) !== 0,
         akja: (f & SKI_PATROL) !== 0 && (f & SKI_AKJA) !== 0,
         down: (f & F.down) !== 0,
+        offLift: offLift(c),
       },
       leader,
     );
@@ -1570,10 +1578,12 @@ export class NpcShare {
   }
 
   /** a skier new to me may be one that another player, or I, already run after its owner went quiet: of two versions the lower id's stays. "held": the one I have stays for now. A pupil is its teacher's first, and two teachers may lead children who look the same. */
-  private twinOf(id: number, look: Look, x: number, z: number, pupil: boolean, home: boolean): "none" | "swapped" | "held" {
+  private twinOf(id: number, look: Look, x: number, z: number, pupil: boolean, home: boolean, lift: boolean): "none" | "swapped" | "held" {
+    const rider = lift ? riderOf(look, x, z) : null;
     for (const [k, q] of this.copies) {
       const s = q.r.cur;
-      if (q.stray || q.kind !== NPC_KIND.skier || !sameLook(q.r.look, look)) continue;
+      if (q.stray || q.kind !== NPC_KIND.skier) continue;
+      if (rider ? !offLift(q) || !rider(q.r.look, s?.x ?? x, s?.z ?? z) : !sameLook(q.r.look, look)) continue;
       const near = !s || Math.hypot(s.x - x, s.z - z) < SAME_R;
       if (q.owner === id) {
         if (!pupil || !isPupil(q)) continue;
@@ -1588,12 +1598,11 @@ export class NpcShare {
       this.dropCopy(k, q);
       return near ? "swapped" : "none";
     }
-    const rider = (l: Look, lx: number, lz: number) => sameLook(l, look) || (sameSeat(l, look) && Math.hypot(lx - x, lz - z) < SAME_SEAT_R);
-    if (this.d.npcs.riders.glides(rider)) return "held";
-    const b = this.d.npcs.pisteSkiers.byLook(look, sameLook) ?? this.d.npcs.pisteSkiers.liftSkier(rider);
+    if (rider && this.d.npcs.riders.glides(rider)) return "held";
+    const b = rider ? this.d.npcs.pisteSkiers.liftSkier(rider) : this.d.npcs.pisteSkiers.byLook(look, sameLook);
     if (!b) return "none";
     if ((!pupil && id > this.d.net.selfId) || b.fight) return "held";
-    if (home || b.offLift || Math.hypot(b.x - x, b.z - z) > SAME_R) return this.giveUp(b) ? "none" : "held";
+    if (home || lift || Math.hypot(b.x - x, b.z - z) > SAME_R) return this.giveUp(b) ? "none" : "held";
     this.d.npcs.pisteSkiers.release(b);
     return "swapped";
   }
@@ -1781,6 +1790,8 @@ export class NpcShare {
 
 const joinedHunter = (c: Copy): boolean => c.locked && c.swaps;
 const isPupil = (c: Copy): boolean => c.kind === NPC_KIND.skier && (c.flags & SKI_PUPIL) !== 0;
+/** its owner leaves out some of a crowd that came off a lift, so one that is no longer sent has not left the piste */
+const offLift = (c: Copy): boolean => c.kind === NPC_KIND.skier && (c.flags & SKI_LIFT) !== 0;
 const onFoot = (c: Copy): boolean => c.kind === NPC_KIND.skier && (c.flags & F.hasSkis) === 0;
 const inClass = (c: Copy): boolean => !isPupil(c) && c.kind === NPC_KIND.skier && (c.flags & F.plough) !== 0 && (c.r.look.scale ?? 1) < 0.8;
 /** a ski class stays together: its unseen members wait to be taken over with the ones in view */
@@ -1788,6 +1799,11 @@ const ofClass = (c: Copy): boolean => inClass(c) || (c.kind === NPC_KIND.skier &
 const isActive = (b: Body, look: Look): boolean => !!(b as SharedSkier & { active?: boolean }).active && (b as SharedSkier).look === look;
 const sameLook = (a: Look, b: Look): boolean =>
   Math.round((a.seed ?? 0) * 65535) === Math.round((b.seed ?? 0) * 65535) && a.jacket.getHex() === b.jacket.getHex() && a.pants.getHex() === b.pants.getHex();
+/** says whether a rider here is the one who looks like this and is at (x, z) in a friend's game */
+const riderOf =
+  (look: Look, x: number, z: number) =>
+  (l: Look, lx: number, lz: number): boolean =>
+    sameSeat(l, look) && (sameLook(l, look) || Math.hypot(lx - x, lz - z) < SAME_SEAT_R);
 const spotOf = (e: number[]): Spot => ({ x: e[2] / 100, z: e[4] / 100, yaw: wireToYaw(e[5]) });
 const cm = (m: number): number => Math.round(m * 100);
 

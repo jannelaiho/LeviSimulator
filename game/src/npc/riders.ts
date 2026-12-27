@@ -45,15 +45,15 @@ const NEXT_CHAIR_M = 5;
 const BESIDE_LINE_M = 8;
 const BEHIND_COST = 4;
 
-/** The last bits of the colours say which seat a rider had: many share a look, and those who came from the queue look different in every game. */
+/** The last bits of the colours say which seat a rider had: many share a look, and those who came from the queue look different in every game. The hat and gloves, because the previous version tells people apart by the seed, jacket and trousers. */
 export function seatLook(look: Look, carrier: number, seat: number): Look {
   const n = carrier * SEATS_MAX + seat;
-  return { ...look, jacket: tagged(look.jacket, n), pants: tagged(look.pants, n >> 6) };
+  return { ...look, hat: tagged(look.hat, n), glove: tagged(look.glove, n >> 6) };
 }
 const SEATS_MAX = 4;
 const SEAT_BITS = 0x030303;
 const tagged = (c: THREE.Color, n: number): THREE.Color => new THREE.Color((c.getHex() & ~SEAT_BITS) | (n & 3) | ((n & 12) << 6) | ((n & 48) << 12));
-export const sameSeat = (a: Look, b: Look): boolean => (((a.jacket.getHex() ^ b.jacket.getHex()) | (a.pants.getHex() ^ b.pants.getHex())) & SEAT_BITS) === 0;
+export const sameSeat = (a: Look, b: Look): boolean => (((a.hat.getHex() ^ b.hat.getHex()) | (a.glove.getHex() ^ b.glove.getHex())) & SEAT_BITS) === 0;
 
 interface Dismount {
   x: number;

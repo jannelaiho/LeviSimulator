@@ -57,10 +57,13 @@ export interface SkierCopy {
   patrol: boolean;
   akja: boolean;
   down: boolean;
+  offLift: boolean;
 }
 /** metres from a run at which a skier can still be put on it, and how many metres nearer a run must be to win against one that points the skier's way */
 const ADOPT_R = 25;
 const ADOPT_TURN = 10;
+/** the same on the way from a lift to its runs */
+const ADOPT_LIFT_R = 50;
 const INSTRUCTOR_RED = 0xd2232a;
 export const isInstructorLook = (l: Look): boolean => l.hatType === 1 && l.jacket.getHex() === INSTRUCTOR_RED;
 const SKICOL_CRASH = 7;
@@ -1184,7 +1187,7 @@ export class Skiers {
       sk.jz += oz;
     }
     let ek = Math.exp(-2.5 * dt);
-    if (sk.run >= this.runs.length) ek = Math.max(ek, 1 - (PAST_GLIDE * sk.v * dt) / (dist2(sk.jx, sk.jz) || 1));
+    if (sk.run >= this.runs.length || sk.offLift) ek = Math.max(ek, 1 - (PAST_GLIDE * sk.v * dt) / (dist2(sk.jx, sk.jz) || 1));
     sk.jx *= ek;
     sk.jz *= ek;
     if (Math.abs(sk.jx) + Math.abs(sk.jz) < 0.01) sk.jx = sk.jz = 0;
@@ -2144,15 +2147,16 @@ export class Skiers {
     const hx = -Math.sin(k.yaw),
       hz = -Math.cos(k.yaw);
     const lead = this.skiers.find((q) => q === leader && q.active) ?? null;
+    const reach = k.offLift ? ADOPT_LIFT_R : ADOPT_R;
     let run = -1,
       at = 0,
       best = Infinity;
     for (let i = 0; i < this.runs.length; i++) {
       const R = this.runs[i];
-      if ((lead && lead.run !== i) || dist2(R.cx - k.x, R.cz - k.z) > R.rad + ADOPT_R) continue;
+      if ((lead && lead.run !== i) || dist2(R.cx - k.x, R.cz - k.z) > R.rad + reach) continue;
       for (let j = 0; j < R.n - 1; j++) {
         const d = dist2(R.pts[j * 2] - k.x, R.pts[j * 2 + 1] - k.z);
-        if (d > ADOPT_R) continue;
+        if (d > reach) continue;
         this.at(R, j * STEP, pt);
         const along = pt[2] * hx + pt[3] * hz;
         const cost = d + (1 - along) * ADOPT_TURN;
@@ -2165,6 +2169,8 @@ export class Skiers {
     if (run < 0) return null;
     this.setup(sk, this.runs[run].diff);
     sk.look = k.look;
+    sk.offLift = k.offLift;
+    sk.swing = sk.amp;
     sk.h = 1.9 * k.look.scale;
     sk.board = k.board;
     sk.plough = k.plough;

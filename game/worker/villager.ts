@@ -20,14 +20,6 @@ export interface ModelEnv {
   AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
 }
 
-const TRY: Record<string, [string, number]> = {
-  gemma: [MODEL, 0.9],
-  cool: [MODEL, 0.6],
-  euro: ["@cf/utter-project/eurollm-9b-it", 0.7],
-  sea: ["@cf/aisingapore/gemma-sea-lion-v4-27b-it", 0.8],
-  deep: ["@cf/deepseek-ai/deepseek-v4.1-flash-1214", 0.9],
-  llama: ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", 0.8],
-};
 const pace = new Buckets();
 const days = new Buckets();
 
@@ -241,10 +233,9 @@ export async function villagerRoute(req: Request, env: ModelEnv): Promise<Respon
   const tongue = tongueOf(ask.said);
   const mood = moodOfTalk(ask.said, ask.before);
   if (mood === "desperate") return answered(SERIOUS[tongue]);
-  const trial = TRY[new URL(req.url).searchParams.get("m") ?? ""];
   const net = netOfReq(req);
   const now = Date.now();
-  if (!trial && !localTest(env) && !(pace.take(net, BURST, REFILL_MS, now) && days.take(net, A_DAY, DAY_REFILL_MS, now))) return nothing("pace");
+  if (!localTest(env) && !(pace.take(net, BURST, REFILL_MS, now) && days.take(net, A_DAY, DAY_REFILL_MS, now))) return nothing("pace");
   if ([ask.said, ...ask.before.flatMap((t) => [t.said, t.answer])].some(badName)) return nothing("words");
   try {
     const messages = [
@@ -255,19 +246,6 @@ export async function villagerRoute(req: Request, env: ModelEnv): Promise<Respon
       ]),
       { role: "user", content: ask.said },
     ];
-    if (trial) {
-      const o = (await within(
-        9000,
-        env.AI.run(trial[0], {
-          messages,
-          max_completion_tokens: 90,
-          max_tokens: 90,
-          temperature: trial[1],
-          chat_template_kwargs: { enable_thinking: false, thinking: false },
-        }),
-      )) as { usage?: unknown };
-      return Response.json({ answer: wordsOf(o), usage: o.usage });
-    }
     const out = await reply(env.AI, messages);
     if (CALLS_FOR_HELP.test(wordsOf(out))) return answered(SERIOUS[tongue]);
     const answer = tidy(wordsOf(out), cutOff(out));

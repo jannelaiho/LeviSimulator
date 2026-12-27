@@ -27,6 +27,8 @@ EOF
 printf '#!/bin/sh\necho "${SELECTION:-smoke}"\n' >"$repo/game/tests/e2e/affected.sh"
 printf 'console.log("art " + process.argv.slice(2).join(" "));\nprocess.exit(Number(process.env.ART_RC ?? 0));\n' >"$repo/game/tests/e2e/art-shaders.mjs"
 printf 'const [since, base, , file] = process.argv.slice(2);\nconsole.log("weight", since, base);\nif (process.env.NOT_MINE) process.getBuiltinModule("node:fs").writeFileSync(file, process.env.NOT_MINE);\nprocess.exit(Number(process.env.WEIGHT_RC ?? 0));\n' >"$repo/game/tests/e2e/weight.mjs"
+printf 'process.getBuiltinModule("node:fs").appendFileSync(process.env.STAGES, "start\\n");\nif (process.env.FIRST_TRY) console.log("start-check: first try: " + process.env.FIRST_TRY);\nprocess.exit(Number(process.env.START_RC ?? 0));\n' >"$repo/game/tests/e2e/start-check.mjs"
+printf 'console.error("(node:1) Warning: noise");\nif (process.env.TOOLS_NOTE) console.log(process.env.TOOLS_NOTE);\nprocess.exit(Number(process.env.TOOLS_RC ?? 0));\n' >"$repo/tools/build-tools-ready.mjs"
 printf 'one\n' >"$repo/game/a.ts"
 chmod +x "$repo/tools/"*.sh "$repo/game/tests/e2e/affected.sh"
 git -C "$repo" add . && git -C "$repo" commit -q -m initial
@@ -59,7 +61,8 @@ case "$*" in
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
-chmod +x "$tmp/bin/gh"
+printf '#!/bin/sh\necho "npx $*" >>"$STAGES"\nexit "${BUILD_RC:-0}"\n' >"$tmp/bin/npx"
+chmod +x "$tmp/bin/gh" "$tmp/bin/npx"
 export PATH="$tmp/bin:$PATH" POSTED="$tmp/posted" STAGES="$tmp/stages" T0_READS="$tmp/t0-reads" T0_POLL_SECONDS=0 T0_WAITS=3 GH_RETRY_SECONDS=0
 : >"$POSTED"
 
@@ -238,3 +241,43 @@ no_checks_here
 CI_T0=down run 0 'T0 runs here (the newest T0 check on GitHub for this commit is unreadable' --no-record
 grep -q '^check --build-only' "$STAGES"
 printf '%s\n' 'PASS test:pr reads the T0 check that GitHub is still running after the browser tests, and runs it here when GitHub gives no verdict'
+
+# A change to the build tools also starts the built game; nothing else does.
+! grep -q 'start check' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL the start check ran for a change to the game alone' >&2; exit 1; }
+stages() { [ "$(paste -s -d' ' - <"$STAGES")" = "$1" ] || { cat "$STAGES" >&2; echo "FAIL the stages are not: $1" >&2; exit 1; }; }
+for file in package-lock.json vite.config.ts; do
+  git -C "$repo" checkout -q -B "tools-$file" feature
+  printf 'x\n' >"$repo/game/$file"
+  git -C "$repo" add game && git -C "$repo" commit -q -m "$file"
+  CI_T0=success run 0 "start check of the built game (game/$file changed)" --no-record
+  grep -Fxq 'start check: passed' "$tmp/out"
+  stages 'npx vite build start e2e --affected'
+done
+git -C "$repo" checkout -q -B feature
+run 0 'start check: passed' --no-record
+grep -q '^start$' "$STAGES"
+! grep '^npx' "$STAGES" >&2 || { echo 'FAIL the build of T0 was made again' >&2; exit 1; }
+: >"$POSTED"
+CI_T0=success START_RC=1 run 1 'test:pr: start check FAILED'
+stages 'npx vite build start'
+grep -Fxq 'start check: FAILED: the built game does not start (see above)' "$tmp/out"
+: >"$POSTED"
+FIRST_TRY='no Play' TOOLS_NOTE=$'Chromium: 1\nWebKit: 2' run 0 'start check: passed only on the second try; the first: no Play'
+grep -Fxq -- '- Not tested: Chromium: 1 | WebKit: 2 | start check, first try failed: no Play' "$POSTED"
+LEVI_CHECKED_BUILD=1 CI_T0=success run 0 'start check: passed' --no-record
+stages 'npx vite build start e2e --affected'
+: >"$POSTED"
+CI_T0=success BUILD_RC=1 run 1 'start check: FAILED: the build (see above)'
+stages 'npx vite build'
+TOOLS_NOTE='run npm ci' TOOLS_RC=1 run 1 'start check: cannot run: run npm ci'
+[ ! -s "$STAGES" ]
+grep -Fxq 'T0 full: did not run' "$tmp/out"
+TOOLS_NOTE='Chromium 2: 1 in its place' SKIPPED='skipped: voice: no relay' run 0 'NOT TESTED (skipped): Chromium 2: 1 in its place | voice: no relay'
+grep -Fxq -- '- Not tested: Chromium 2: 1 in its place | voice: no relay' "$POSTED"
+printf 'five\n' >>"$repo/game/a.ts" && git -C "$repo" commit -q -am fix3
+SELECTION=lift run 0 'test:pr: PASSED' --no-record --fix HEAD~1
+! grep -q '^start$' "$STAGES" || { echo 'FAIL a fix that leaves the build tools alone ran the start check' >&2; exit 1; }
+printf 'y\n' >>"$repo/game/vite.config.ts" && git -C "$repo" commit -q -am fix4
+SELECTION=lift run 0 'start check: passed' --no-record --fix HEAD~1
+grep -q '^start$' "$STAGES"
+printf '%s\n' 'PASS test:pr starts the built game when the build tools changed, and says when the browser is not the one asked for'

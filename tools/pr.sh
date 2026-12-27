@@ -20,6 +20,8 @@ The default runs T0 (skipped when the T0 check on GitHub already passed for the 
 read after the browser tests; --force runs it here) and the affected E2E tests plus smoke once for the pull request.
 Between them it compiles every art style's shaders in a browser, when a changed file can affect them (game/tests/e2e/art-shaders.mjs, about 40 seconds),
 and counts what the game draws, holds and downloads, when a changed file can make it heavier (game/tests/e2e/weight.mjs, about 1 minute).
+When game/package-lock.json or game/vite.config.ts changed it also starts the built game as `Check main` does before a release
+(game/tests/e2e/start-check.mjs, about 2 minutes). It stops before T0 when the installed packages or browser are not the ones asked for.
 A change with no file under game/ runs only formatting, lint and the tools tests, and no E2E test.
 --fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke. When a rebase left REVIEWED_SHA
   outside the history, the commit on the branch with the same patch stands in for it; with none, the run stops.
@@ -190,7 +192,7 @@ say() {
 }
 
 # Left over in the shell, these would shrink the checks that a record vouches for.
-unset CHECK_PART UNIT_PART
+unset CHECK_PART UNIT_PART LEVI_CHECKED_BUILD
 root=$(git rev-parse --show-toplevel)
 GH_LIST_WHO=test:pr
 . "$root/tools/gh-list.sh"
@@ -326,6 +328,10 @@ for file in $({ git -C "$root" diff --name-only --no-renames "$from"; git -C "$r
   [ "$game_changed" = false ] || break
 done
 
+start_why=$({ git -C "$root" diff --name-only --no-renames "$from"; git -C "$root" ls-files --others --exclude-standard; } |
+  grep -Ex 'game/(package-lock\.json|vite\.config\.ts)' | paste -s -d' ' -)
+start_state='did not run'
+
 t0_kind='T0 full'
 [ "$game_changed" = true ] || t0_kind='T0 no-game'
 t0_state=passed
@@ -340,6 +346,7 @@ summary() {
   say '--- test:pr summary ---'
   say "$t0_kind: $t0_state"
   say "unit and tools tests: $unit_state"
+  [ -z "$start_why" ] || say "start check: $start_state"
   say "E2E ($recorded_selection): $e2e_state"
   [ -z "$retried" ] || say "passed on retry: $retried"
   [ -z "$untested" ] || say "NOT TESTED (skipped): $untested"
@@ -348,6 +355,16 @@ summary() {
   [ -z "$log" ] || say "full log: $log"
   say "$1"
 }
+
+if [ -n "$start_why" ]; then
+  if ! tools_note=$(node "$root/tools/build-tools-ready.mjs"); then
+    t0_state='did not run'
+    start_state="cannot run: ${tools_note:-see the error above}"
+    summary 'test:pr: FAILED: the changed build tools are not installed (see the start check above)'
+    exit 1
+  fi
+  untested=$(printf '%s\n' "$tools_note" | paste -s -d'|' - | sed 's/|/ | /g')
+fi
 
 # The "T0" check of .github/workflows/t0.yml runs tools/check.sh on GitHub's free runners, on exactly the head
 # commit. When its newest run passed for this commit (pushed, clean tree), run neither T0 nor the unit tests again;
@@ -417,6 +434,29 @@ if [ "$weight_rc" != 0 ]; then
   exit 1
 fi
 
+# Neither T0 nor the browser tests open the build that goes live, and `Check main` does so only after the merge.
+if [ -n "$start_why" ]; then
+  say "test:pr: start check of the built game ($start_why changed)"
+  start_state=passed
+  if [ "${LEVI_CHECKED_BUILD:-}" != 1 ] && ! (cd "$root/game" && npx vite build); then
+    start_state='FAILED: the build (see above)'
+  else
+    start_log=$(mktemp)
+    { (cd "$root/game" && node tests/e2e/start-check.mjs) || echo 'start-check: FAILED'; } 2>&1 | tee "$start_log"
+    if grep -q '^start-check: FAILED' "$start_log"; then
+      start_state='FAILED: the built game does not start (see above)'
+    elif first_try=$(sed -n 's/^start-check: first try: //p' "$start_log" | paste -s -d'|' - | sed 's/|/ | /g') && [ -n "$first_try" ]; then
+      start_state="passed only on the second try; the first: $first_try"
+      untested="${untested:+$untested | }start check, first try failed: $first_try"
+    fi
+    rm -f "$start_log"
+  fi
+  if [ "${start_state#FAILED}" != "$start_state" ]; then
+    summary 'test:pr: start check FAILED (see above)'
+    exit 1
+  fi
+fi
+
 # The E2E run's output is kept to find the tests that failed in the pool and passed on their one rerun, alone.
 e2e_log=$(mktemp)
 e2e_rc=$(mktemp)
@@ -470,7 +510,8 @@ e2e_ok=true
 e2e_state=$(sed -n -e 's/^SUITE OK: /OK: /p' -e 's/^SUITE FAILED: /FAILED: /p' "$e2e_log" | paste -s -d'|' - | sed 's/|/ | flag pass: /')
 [ -n "$e2e_state" ] || e2e_state=$([ "$e2e_ok" = true ] && echo passed || echo 'FAILED before the suite ran')
 retried=$(sed -n 's/^SUITE OK:.*; flaky: *\([^;]*\).*/\1/p' "$e2e_log" | paste -s -d' ' -)
-untested=$(sed -n -e 's/^skipped: //p' -e 's/^skipped part: //p' "$e2e_log" | awk '!seen[$0]++' | paste -s -d'|' - | sed 's/|/ | /g')
+skipped=$(sed -n -e 's/^skipped: //p' -e 's/^skipped part: //p' "$e2e_log" | awk '!seen[$0]++' | paste -s -d'|' - | sed 's/|/ | /g')
+untested="$untested${untested:+${skipped:+ | }}$skipped"
 if [ -n "$fixed_untested" ]; then
   untested="${untested:+$untested | }before the fix: $(printf '%s' "$fixed_untested" | sed 's/before the fix: //g')"
 fi

@@ -564,7 +564,7 @@ const drive = (p, v) => {
   const [A, B] = [1, 2].map((id) => {
     const p = player(id);
     const net = { client: { isOnline: true }, remotes: { map: new Map() } };
-    p.system = { netTaken: new Set(), queueDrive: (cmd) => g.applyDriveCommand(p.s, cmd, flat) };
+    p.system = { netTaken: new Set(), heardAway: new Set(), queueDrive: (cmd) => g.applyDriveCommand(p.s, cmd, flat) };
     p.sync = new g.ParkedSync(net, flat, p.system);
     p.net = net;
     boxes.push(p);
@@ -669,7 +669,7 @@ const drive = (p, v) => {
   g.propsRegistry.current = { takeables: () => [{ id: 0, kind: "car", x: 0, z: 0, yaw: 0, color: "#ffffff" }] };
   const p = player(1);
   const net = { client: { isOnline: true }, remotes: { map: new Map() }, sendParked: () => true };
-  const system = { netTaken: new Set(), queueDrive: (cmd) => g.applyDriveCommand(p.s, cmd, flat) };
+  const system = { netTaken: new Set(), heardAway: new Set(), queueDrive: (cmd) => g.applyDriveCommand(p.s, cmd, flat) };
   const sync = new g.ParkedSync(net, flat, system);
   const x = () => {
     for (let i = 0; i < 200; i++) sync.update(p.s, DT);

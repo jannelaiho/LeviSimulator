@@ -55,11 +55,15 @@ async function startWorker() {
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
   said = "";
-  worker = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", String(port), "--ip", "127.0.0.1", "--persist-to", data], {
-    cwd: game,
-    stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
-  });
+  worker = spawn(
+    process.execPath,
+    ["node_modules/wrangler/bin/wrangler.js", "dev", "--local", "--port", String(port), "--ip", "127.0.0.1", "--persist-to", data],
+    {
+      cwd: game,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+    },
+  );
   for (const stream of [worker.stdout, worker.stderr]) stream.on("data", (text) => (said = (said + text).slice(-3000)));
   await workerAnswers();
 }

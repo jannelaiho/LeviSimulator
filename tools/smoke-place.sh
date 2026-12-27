@@ -24,7 +24,7 @@ trap cleanup EXIT
 npx vite build --bypass-lock --outDir "$tmp/dist" --emptyOutDir
 trap 'exit 130' INT
 trap 'exit 143' TERM
-node wranglerPlace.mjs dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 --assets "$tmp/dist" &
+node wranglerPlace.mjs dev --local --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 --assets "$tmp/dist" &
 pid=$!
 i=0
 until curl --fail --silent --max-time 2 "http://127.0.0.1:$port/api/health" >/dev/null 2>&1; do

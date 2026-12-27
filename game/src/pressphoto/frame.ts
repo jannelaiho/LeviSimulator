@@ -2,9 +2,11 @@ import * as THREE from "three";
 import type { AppContext } from "../features/context";
 import type { SharedSkier } from "../npc/skiers";
 import type { Body } from "../npc/common";
+import type { BurstLog } from "../season/fireworks";
 import { weather } from "../render/weather";
+import { newYearShowing } from "../season/newYearNow";
 import type { SimState } from "../sim/types";
-import { AURORA_MIN } from "../photogoals/rules";
+import { AURORA_MIN, WX_MIN } from "../photogoals/rules";
 import { eventKey, type Found, quality } from "./rules";
 
 const FAR_M = 160;
@@ -13,11 +15,30 @@ const FOG_FREE_M = 1000;
 const SKIING_MS = 3;
 const STEP_M = 0.6;
 const SKY_UP = 0.12;
+const BURST_S = 2.2;
+const BURST_R = 30;
+const ROCKET_R = 12;
+const BURST_FAR = 2500;
 const AT = new THREE.Vector3();
 const LOOK = new THREE.Vector3();
 const EYE = new THREE.Vector3();
 const SPOT = new THREE.Vector3();
 const BODIES: Body[] = [];
+
+const BORN = new Float64Array(64);
+let born = 0;
+let newest: BurstLog | null = null;
+let showClock = 0;
+
+/** Sparks age by frame time, so a burst's age is counted the same way: a long frame, as the shot itself can be, leaves them in the sky. */
+export function ageBursts(bursts: readonly BurstLog[], dt: number): void {
+  showClock += dt;
+  const n = bursts.length;
+  let i = n;
+  while (i > 0 && bursts[i - 1] !== newest) i--;
+  for (; i < n; i++) BORN[born++ % BORN.length] = showClock;
+  if (n) newest = bursts[n - 1];
+}
 
 const isSkier = (b: Body): b is SharedSkier => "fallT" in b && "plough" in b;
 
@@ -80,7 +101,19 @@ export function inPicture(ctx: AppContext, s: SimState): Found[] {
     const p = yeti.rig.root.position;
     see("yeti", "", p.x, p.y + 1.2, p.z, 1.2);
   }
-  ctx.get("events").eachOnStage(s.time, (h, x, y, z, r, far) => see(eventKey(h.kind), h.title, x, y, z, r, far));
+  const events = ctx.get("events");
+  events.eachOnStage(s.time, (h, x, y, z, r, far) => see(eventKey(h.kind), h.title, x, y, z, r, far));
+
+  const storm = weather.wxKind === "blizzard" && (weather.wxK ?? 0) >= WX_MIN;
+  if (newYearShowing() && !storm && !events.rules.active(s.time, "fireworks")) {
+    const { bursts } = ctx.get("season");
+    const n = Math.min(bursts.length, born, BORN.length);
+    for (let i = bursts.length - n; i < bursts.length; i++) {
+      const b = bursts[i];
+      if (showClock - BORN[(born - (bursts.length - i)) % BORN.length] < BURST_S)
+        see("fireworks", "", b.x, b.y, b.z, b.kind === "small" ? ROCKET_R : BURST_R, BURST_FAR);
+    }
+  }
 
   cam.getWorldDirection(LOOK);
   if (LOOK.y > SKY_UP && weather.aurora >= AURORA_MIN) out.set("aurora", { key: "aurora", title: "", good: 1 });

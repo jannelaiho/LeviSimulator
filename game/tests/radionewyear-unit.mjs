@@ -109,11 +109,13 @@ ok(
   opening[0].kind === "ident" && M.scriptFor(opening[0], NYE)[0].text.startsWith("Hyvää uutta vuotta") && M.scriptFor(opening[0], NYE)[0].at < 1,
   "the greeting comes at midnight",
 );
+ok(M.scriptFor(opening[1], NYE)[0].text.startsWith("Midnight. The first news of the year"), "then the first news of the year, which gives no game clock");
+ok(M.scriptFor(M.blockItems(midnight / M.BLOCK + 1)[1], NYE)[0].text.startsWith("12:00. The news"), "which is the first only once");
+const oneHit = M.scriptFor({ kind: "special", special: "traffic", seed: 1, dur: 25, presenter: "teuvo", nth: 0, start: 0 }, { ...M.EMPTY_WORLD, deerHits: 1 });
 ok(
-  M.scriptFor(opening[1], NYE).some((l) => l.text.startsWith("The first news of the year")),
-  "then the first news of the year",
+  oneHit.some((l) => l.text.includes("there has been a reindeer collision")),
+  "one reindeer collision is said in the singular",
 );
-ok(!M.scriptFor(M.blockItems(midnight / M.BLOCK + 1)[1], NYE).some((l) => l.text.startsWith("The first news of the year")), "which is the first only once");
 
 let counts = 0;
 let greetings = 0;

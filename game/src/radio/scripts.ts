@@ -137,7 +137,7 @@ function trafficLine(r: R, w: RadioWorld): string {
   if (c && c.ago < 25)
     return `Traffic: ${c.what}${c.who ? `, involving ${c.who}` : ""}. ${pick(r, ["Hinaus-Pertti is on his way. Slowly.", "Drive around it and don't film it.", "No one was hurt except the paintwork."])}`;
   if (w.deerHits > 0)
-    return `Traffic: there have been ${w.deerHits === 1 ? "a reindeer collision" : `${w.deerHits} reindeer collisions`} today. The reindeer are fine and very offended.`;
+    return `Traffic: there ${w.deerHits === 1 ? "has been a reindeer collision" : `have been ${w.deerHits} reindeer collisions`} today. The reindeer are fine and very offended.`;
   return pick(r, [
     "Traffic: a hire car is on its roof on the main road again. It is not the same one as yesterday. Probably.",
     "Traffic: the road to Sirkka is slippery. So is the car park. So is the bakery step.",
@@ -282,8 +282,8 @@ export function scriptFor(it: Item, w: RadioWorld): Line[] {
         },
       ];
     case "news": {
-      texts.push(`${w.clock}. The news, read by ${host.full}.`);
-      if (firstNewsOfTheYear(it)) texts.push("The first news of the year. Nothing has happened yet.");
+      if (firstNewsOfTheYear(it)) texts.push(`Midnight. The first news of the year, read by ${host.full}.`, "Nothing has happened yet.");
+      else texts.push(`${w.clock}. The news, read by ${host.full}.`);
       const surprise = surpriseLine(r, w);
       if (surprise) texts.push(surprise);
       texts.push(...weatherNow(r, w));

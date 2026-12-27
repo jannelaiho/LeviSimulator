@@ -62,7 +62,7 @@ start mine
 
 rc=0
 said=$(cd "$tmp/mine" && sh tools/pr.sh --wait 1 2>&1) || rc=$?
-[ "$rc" = 3 ] || fail "--wait did not say that the run goes on (exit $rc): $said"
+[ "$rc" = 124 ] || fail "--wait did not say that the run goes on (exit $rc): $said"
 case $said in *"(pid $run) is still going"*) ;; *) fail "--wait said: $said" ;; esac
 
 printf 'kept\n' >"$tmp/mine/log"
@@ -104,5 +104,9 @@ rc=0
 said=$(cd "$tmp/ends/tools" && sh pr.sh --wait 30 2>&1) || rc=$?
 [ "$rc" = 7 ] || fail "--wait did not exit as the run did (exit $rc): $said"
 case $said in *'the reason'*'ended with exit 7'*) ;; *) fail "--wait did not show the end of the log: $said" ;; esac
+git -C "$tmp/ends" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m next
+rc=0
+said=$(cd "$tmp/ends" && sh tools/pr.sh --wait 1 2>&1) || rc=$?
+[ "$rc" = 2 ] || fail "--wait gave the result of another commit as this one's (exit $rc): $said"
 run=
 printf 'pr_stop_test: PASS\n'

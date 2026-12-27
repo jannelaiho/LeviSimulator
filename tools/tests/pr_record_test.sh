@@ -84,7 +84,12 @@ no_browser_tests() { ! grep '^e2e' "$STAGES" >&2 || { echo 'FAIL the browser tes
 
 BODY='No issue' run 2 'test:pr: no test was run: the description of pull request 5 links no issue'
 [ ! -s "$STAGES" ]
-NO_PULL=1 CHECK_RC=1 run 1 'test:pr: T0 FAILED'
+NO_PULL=1 waited() {
+  local rc=0
+  (cd "$repo/game" && sh ../tools/pr.sh --wait 1) >"$tmp/waited" 2>&1 || rc=$?
+  [ "$rc" = "$1" ] && grep -Fq "ended with exit $1" "$tmp/waited" || { echo "FAIL --wait gave exit $rc, not $1" >&2; cat "$tmp/waited" >&2; exit 1; }
+}
+CHECK_RC=1 run 1 'test:pr: T0 FAILED'
 BODY='No issue' CHECK_RC=1 run 1 'test:pr: T0 FAILED' --no-record
 ORDER_RC=3 run 3 'merge-order: pull request 9 goes first'
 [ ! -s "$STAGES" ]
@@ -110,6 +115,7 @@ NOT_MINE=$'phone: 208 MB\nbar: 30 draws\n' run 0 "${over}phone: 208 MB | bar: 30
 NOT_MINE=$'phone: 208 MB\n' WEIGHT_RC=1 run 1 "${over}phone: 208 MB"
 E2E_RC=1 run 1 'test:pr: E2E tests FAILED'
 unposted
+waited 1
 grep -Fq 'E2E (smoke): FAILED: tests: 1 passed, 1 failed' "$tmp/out"
 [ ! -s "$POSTED" ]
 
@@ -120,6 +126,8 @@ grep -Fq "full log: $tmp/full.log" "$tmp/out"
 ! grep -q 'lots of browser output' "$tmp/out" || { echo 'FAIL the browser output is in the summary' >&2; exit 1; }
 grep -q 'lots of browser output' "$tmp/full.log"
 grep -Fq 'test:pr: PASSED' "$tmp/full.log"
+waited 0
+grep -Fq 'test:pr: PASSED' "$tmp/waited"
 grep -Fxq -- "- Tested: \`$(git -C "$repo" rev-parse HEAD)\`" "$POSTED"
 
 run 0 'PASSED earlier on this patch with the same selection (https://example.invalid/c/1); skipped'

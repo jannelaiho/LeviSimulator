@@ -15,7 +15,7 @@ Usage:
   tools/pr.sh --stop
 
 --wait blocks until the run started detached in this checkout or worktree has ended, prints the end of its --log and exits
-as the run did. After SECONDS (570 unless given) it exits 3 while the run goes on: call it again.
+as the run did. After SECONDS (570 unless given) it exits 124 while the run goes on: call it again.
 --stop ends the run going in this checkout or worktree, with everything it started, and no other run. A second run here
 is refused while one is going.
 
@@ -131,7 +131,9 @@ find_run() {
   running=
   [ -f "$run_file" ] || return 0
   { read -r run_pid && read -r run_started; } <"$run_file" || run_pid=
-  [ -z "$run_pid" ] || [ "$(started "$run_pid")" != "$run_started" ] || running=$run_pid
+  [ -n "$run_pid" ] && [ "$(started "$run_pid")" = "$run_started" ] || return 0
+  # An ended run whose parent has not collected it yet is still listed, as a zombie.
+  case $(ps -o stat= -p "$run_pid" 2>/dev/null) in '' | Z*) ;; *) running=$run_pid ;; esac
 }
 find_run
 if [ -n "$wait_s" ]; then
@@ -149,14 +151,17 @@ if [ -n "$wait_s" ]; then
   done
   if [ -n "$running" ]; then
     printf 'test:pr: the run (pid %s) is still going after %s s; wait again with --wait\n' "$running" "$waited"
-    exit 3
+    exit 124
   fi
   [ -f "$run_file" ] || { printf 'test:pr: no run was started in this checkout\n' >&2; exit 2; }
   run_log=$(sed -n 's/^log //p' "$run_file")
   run_exit=$(sed -n 's/^exit //p' "$run_file")
+  run_head=$(sed -n 's/^head //p' "$run_file")
   [ -z "$run_log" ] || [ ! -f "$run_log" ] || tail -n 15 "$run_log"
   case "$run_exit" in '' | 129 | 130 | 143) printf 'test:pr: the run was stopped before it ended\n' >&2; exit 1 ;; esac
-  printf 'test:pr: the run ended with exit %s\n' "$run_exit"
+  printf 'test:pr: the run of %s ended with exit %s\n' "$run_head" "$run_exit"
+  [ "$run_head" = "$(git rev-parse HEAD)" ] ||
+    { printf 'test:pr: that is not the commit checked out now, so no run of this one has started\n' >&2; exit 2; }
   exit "$run_exit"
 fi
 
@@ -210,7 +215,7 @@ if [ -n "$running" ]; then
   exit 2
 fi
 case "$log" in '' | /*) run_log=$log ;; *) run_log=$PWD/$log ;; esac
-printf '%s\n%s\nlog %s\n' "$$" "$(started "$$")" "$run_log" >"$run_file"
+printf '%s\n%s\nlog %s\nhead %s\n' "$$" "$(started "$$")" "$run_log" "$(git rev-parse HEAD)" >"$run_file"
 note_exit='printf "exit %s\n" "$?" >>"$run_file"'
 trap "$note_exit" EXIT
 # A signal to this shell alone waits for the running stage, so --stop can still find it; EXIT traps then run in dash too.

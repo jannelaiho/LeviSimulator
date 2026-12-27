@@ -60,7 +60,6 @@ export function readCrop(text, view) {
   };
 }
 
-/** The camera of `--cam x,y,z,lookX,lookY,lookZ`, or of a stop's `@cam=`, where slashes part the numbers. */
 export function readCam(text, separator) {
   const parts = (text ?? "").split(separator);
   if (parts.length !== 6 || parts.some((n) => n.trim() === "" || !Number.isFinite(Number(n))))

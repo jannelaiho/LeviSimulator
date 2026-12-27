@@ -5,7 +5,7 @@ import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, npcInRange, F, SKI_PATROL, SKI_AKJA, SKI_PUPIL } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera, Scene } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts"; export { NpcSystem } from "./src/npc/index.ts"; export { installBeast } from "./src/npc/beast/data.ts"; export { BEASTS } from "./src/npc/beast/list.ts";`,
+    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { seatLook } from "./src/npc/riders.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, npcInRange, F, SKI_PATROL, SKI_AKJA, SKI_PUPIL, SKI_LIFT } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera, Scene } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts"; export { NpcSystem } from "./src/npc/index.ts"; export { installBeast } from "./src/npc/beast/data.ts"; export { BEASTS } from "./src/npc/beast/list.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -73,7 +73,11 @@ const bits = m.F.grounded | m.F.hasSkis | m.SKI_PATROL | m.SKI_AKJA;
 check(m.validNpcEntries(["l", [1, 7, 0, 0, 0, 0, 0, bits]], 1, () => true)?.[0][7] === bits, "the patrol and sled bits pass the room's entry check");
 check(m.weaponFromBits(bits).id === null, "an older client reads no weapon from a patroller's bits");
 check(m.weaponFromBits(m.F.grounded | m.F.hasSkis | m.F.plough | m.SKI_PUPIL).id === null, "an older client reads no weapon from a pupil's bits");
-for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA | m.SKI_PUPIL)) === 0, `the patrol and pupil bits do not overlap F.${k}`);
+const liftBits = m.F.grounded | m.F.hasSkis | m.F.plough | m.SKI_LIFT;
+check(m.weaponFromBits(liftBits).id === null, "nor from those of somebody who came off a lift");
+check(m.validNpcEntries(["l", [1, 7, 0, 0, 0, 0, 0, liftBits]], 1, () => true)?.[0][7] === liftBits, "which pass the room's entry check");
+for (const [k, v] of Object.entries(m.F))
+  check((v & (m.SKI_PATROL | m.SKI_AKJA | m.SKI_PUPIL | m.SKI_LIFT)) === 0, `the patrol, pupil and lift bits do not overlap F.${k}`);
 
 {
   const pool = Array.from({ length: 14 }, (_, i) => {
@@ -92,6 +96,7 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA 
       bears: { ...none },
       walkers: { ...none },
       pisteSkiers: ski,
+      riders: { glides: () => false },
       forest: { ...none, clearMirrors: noop, shareableHunters: noop, shareableScenes: noop },
       police: { shared: noop },
       collisionBodies: [],
@@ -180,8 +185,61 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA 
   Object.assign(stranger, { active: true, x: -30, y: 0, z: 10, v: 0, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" });
   check(!run(2).some((e) => e[2] === -3000), "a skier never seen moving is not sent while it rests");
 
-  watcher.x = 160;
   stranger.active = false;
+  watcher.x = 60;
+  const offLift = ski.skiers.slice(70, 110);
+  offLift.forEach((k, i) =>
+    Object.assign(k, {
+      active: true,
+      offLift: true,
+      x: 80 - 2 * i,
+      y: 0,
+      z: 30,
+      v: 4,
+      fallT: 0,
+      out: 0,
+      fight: null,
+      leader: null,
+      patrol: false,
+      role: "skier",
+    }),
+  );
+  const fromLift = () => new Set(run(2).flatMap((e) => (e[4] === 3000 ? [e[2] / 100] : [])));
+  const shown = fromLift();
+  check(
+    shown.size === 16 && [...shown].every((x) => Math.abs(x - 60) <= 16) && messages <= 10,
+    `of the people who came off a busy lift the nearest to a friend are sent (${shown.size}, ${messages} messages in 2 s)`,
+  );
+  watcher.x = 65;
+  check(
+    [...fromLift()].every((x) => shown.has(x)),
+    "and the same ones as the friend moves a little",
+  );
+  watcher.x = 20;
+  check(
+    [...fromLift()].some((x) => x < 30),
+    "but those near where the friend went take their place",
+  );
+  const crowd = ski.skiers.slice(115, 129);
+  crowd.forEach((k, i) =>
+    Object.assign(k, { active: true, x: i * 2, y: 0, z: -40, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" }),
+  );
+  run(2);
+  const packed = run(6);
+  const least = Math.min(...crowd.map((k) => packed.filter((e) => e[2] === k.x * 100 && e[4] === -4000).length));
+  check(least >= 12, `the other skiers of a crowded slope keep their pace beside them (${least} poses in 6 s)`);
+  const beside = Map.groupBy(
+    packed.filter((e) => e[4] === 3000),
+    (e) => e[2],
+  );
+  check(
+    beside.size > 0 && beside.size <= 6 && [...beside.values()].every((l) => l.length >= 12),
+    `and only as many from the lift as there is room for (${beside.size})`,
+  );
+  for (const k of crowd) k.active = false;
+  for (const k of offLift) Object.assign(k, { active: false, offLift: false });
+
+  watcher.x = 160;
   const poses = (k) => run(1).filter((e) => e[2] === k.x * 100 && e[4] === k.z * 100).length;
   const leaver = pool[6];
   leaver.x = 110;
@@ -287,6 +345,7 @@ const copyOf = (o = {}) => ({
   patrol: false,
   akja: false,
   down: false,
+  offLift: false,
   ...o,
 });
 {
@@ -318,12 +377,14 @@ const watching = () => {
   camera.position.set(0, 185, 20);
   camera.updateMatrixWorld();
   const remotes = { map: new Map([[1, { cur: owner }]]), serverNow: () => clock };
+  const riders = { gliding: [], glides: (is) => riders.gliding.some((g) => is(g, 0, -100)) };
   const share = new m.NpcShare({
     npcs: {
       moose: { ...none },
       bears: { ...none },
       walkers: { ...none },
       pisteSkiers: own,
+      riders,
       forest: { ...none, clearMirrors: noop, shareableHunters: noop, shareableScenes: noop },
       police: { shared: noop },
       collisionBodies: [],
@@ -351,7 +412,7 @@ const watching = () => {
     }
   };
   const mine = () => own.skiers.filter((k) => k.active);
-  return { own, share, owner, remotes, camera, entry, tick, mine };
+  return { own, share, owner, remotes, camera, entry, tick, mine, riders };
 };
 const red = m.makeLook(new m.Rng(11), "ski");
 red.jacket = red.jacket.clone().setHex(0xd2232a);
@@ -441,6 +502,94 @@ const plain = m.makeLook(new m.Rng(31), "ski");
   const kid = own.adopt(copyOf({ z: -96, plough: true, look: kids[0] }), b);
   own.release(b);
   check(kid.active && kid.leader === null, "nobody follows a skier that was given back");
+}
+{
+  const { own, share, camera, entry, tick, riders } = watching();
+  const seat = m.seatLook(plain, 7, 2);
+  const theirs = (z) => share.onWire(["L", 1, clock, entry(9, z, m.seatLook(plain, 7, 2), m.SKI_LIFT)]);
+  riders.gliding.push(seat);
+  theirs(-100);
+  check(share.copies.size === 0, "somebody I see getting off a lift is not doubled by a friend's version");
+  riders.gliding.length = 0;
+  const b = own.adopt(copyOf({ look: seat }));
+  b.offLift = true;
+  theirs(-104);
+  check(b.active && share.copies.size === 0, "nor when they ski on in my view, and they do not hop to where the friend has them");
+  share.onWire(["L", 1, clock, entry(10, -300, m.seatLook(plain, 7, 3), m.SKI_LIFT)]);
+  check(b.active && share.copies.size === 1, "somebody dressed alike from another seat is somebody else");
+  share.onWire(["L", 1, clock, entry(11, -104, m.seatLook(red, 7, 2), m.SKI_LIFT)]);
+  check(b.active && share.copies.size === 1, "nor is there somebody else from the queue on the same seat");
+  camera.rotation.y = Math.PI;
+  camera.updateMatrixWorld();
+  tick(0.1);
+  theirs(-104);
+  check(!b.active && share.copies.size === 2, "once nobody looks, the friend's version takes over");
+}
+{
+  const { share, entry, tick, mine, riders } = watching();
+  const theirs = (seat, z = -100) => entry(seat, z, m.seatLook(plain, 9, seat), m.SKI_LIFT);
+  for (let i = 0; i < 4; i++) {
+    share.onWire(["L", 1, clock, theirs(1), theirs(2)]);
+    tick(0.4);
+  }
+  check(share.copies.size === 2, "two from the seats of one chair are both shown");
+  for (let i = 0; i < 6; i++) {
+    share.onWire(["L", 1, clock, theirs(1)]);
+    tick(0.4);
+  }
+  check(share.copies.size === 1 && mine().length === 1 && mine()[0].v > 0, "one of a crowd whom its owner leaves out skis on here instead of vanishing");
+  riders.gliding.push(m.seatLook(plain, 9, 1));
+  share.onWire(["L", 1, clock, theirs(1)]);
+  check(share.copies.size === 0, "a friend's version that came before the rider got off here makes room for that one");
+}
+{
+  const own = new m.Skiers(slope, 3);
+  const k = { x: -45, z: -300, offLift: true, v: 4 };
+  check(own.adopt(copyOf({ ...k, offLift: false })) === null, "an ordinary skier so far from every run is not taken over");
+  const b = own.adopt(copyOf(k));
+  check(b?.x === -45 && b.offLift, "somebody on the way from a lift to its run is");
+  const ploughing = Array.from({ length: 12 }, () => own.adopt(copyOf({ offLift: true, plough: true, look: kids[0] })));
+  check(
+    ploughing.every((p) => p.amp <= 2.5 && p.swing === p.amp),
+    "a child who snow-ploughs off a lift keeps to small turns",
+  );
+  for (const p of ploughing) own.release(p);
+  own.targetCount = () => 0;
+  own.updateQueues = noop;
+  const stepCtx = {
+    world: slope,
+    hour: 12,
+    time: 0,
+    dt: 0.05,
+    budget: 1,
+    px: 60,
+    pz: -300,
+    pmode: "inside",
+    cam: { x: 60, y: 160, z: -300 },
+    bodies: [],
+    say: noop,
+  };
+  stepCtx.frustum = { intersectsSphere: () => true };
+  const sideways = [];
+  for (let i = 0; i < 100; i++) {
+    const x = b.x;
+    stepCtx.time += 0.05;
+    own.update(stepCtx);
+    sideways.push(Math.abs(b.x - x));
+  }
+  check(b.x > -45 && Math.max(...sideways) < 0.35, `and skis over to it without a leap (${Math.max(...sideways).toFixed(2)} m in a step)`);
+}
+{
+  const seats = new Set();
+  let off = 0;
+  for (let carrier = 0; carrier < 1000; carrier++)
+    for (let k = 0; k < 4; k++) {
+      const l = m.seatLook(plain, carrier, k);
+      seats.add(`${l.hat.getHex()} ${l.glove.getHex()}`);
+      for (const c of ["hat", "glove"])
+        for (const shift of [0, 8, 16]) off = Math.max(off, Math.abs(((l[c].getHex() >> shift) & 255) - ((plain[c].getHex() >> shift) & 255)));
+    }
+  check(seats.size === 4000 && off <= 3, "every seat of a lift is told apart by colours nobody can tell apart");
 }
 {
   const { own, share, camera, entry, tick, mine } = watching();

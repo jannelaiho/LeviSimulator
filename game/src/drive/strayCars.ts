@@ -52,6 +52,8 @@ export interface StrayEyes {
   friendMaySee(x: number, z: number, shared: boolean): boolean;
   /** a car that my game has not put up yet stands about there */
   heardAt(x: number, z: number, m: number, but: (propId: number, x: number, z: number) => boolean): boolean;
+  /** the room has yet to hear from me where I left it */
+  unreported(propId: number): boolean;
 }
 
 /** The next car to clear away, when nobody can see it go or come back to its own place. */
@@ -71,9 +73,9 @@ export function strayToClear(
       continue;
     }
     const home = homes[v.propId];
-    if (!home || apart(home, v) < HOME_M || !unseen(home, true)) continue;
-    // the room hears of a parked car only from somebody about there
-    if (apart(home, me) * 100 > PARK_RANGE_CM - 1000) continue;
+    if (!home || apart(home, v) < HOME_M || !unseen(home, true) || eyes.unreported(v.propId)) continue;
+    // the room hears of a parked car only from somebody about where it goes or stood
+    if (Math.min(apart(home, me), apart(v, me)) * 100 > PARK_RANGE_CM - 1000) continue;
     // the next bays are closer than a car is long
     const fine = (propId: number, x: number, z: number): boolean => propId === v.propId || (propId >= 0 && apart(homes[propId] ?? me, { x, z }) < HOME_M);
     if (d.vehicles.some((o) => apart(o, home) < BAY_FREE_M && !fine(o.propId, o.x, o.z)) || eyes.heardAt(home.x, home.z, BAY_FREE_M, fine)) continue;

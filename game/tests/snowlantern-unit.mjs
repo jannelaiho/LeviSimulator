@@ -671,6 +671,33 @@ const ROOM = M.LANTERN_ROOM_ID;
     longest.list.length === 12 && longest.list.some((e) => e.x === 100) && !longest.list.some((e) => e.x === 200),
     "the room's oldest is the one left longest ago, not the one built first",
   );
+  const HOUR = 3_600_000;
+  const reloaded = new M.LanternKeep();
+  reloaded.hear(1, "t1", M.PUT, [1, 100, 0, M.BUILT + M.LIT_BIT], 1e9);
+  reloaded.hear(1, "t1", M.ASK, [], 1e9);
+  for (let who = 2; who <= 13; who++) {
+    reloaded.hear(who, `t${who}`, M.PUT, [1, who * 100, 0, M.BUILT], 1e9);
+    reloaded.leave(who, 1e9 + HOUR + who);
+  }
+  reloaded.leave(1, 1e9 + 5 * HOUR);
+  ok(
+    reloaded.list.length === 12 && reloaded.list.some((e) => e.x === 100) && !reloaded.list.some((e) => e.x === 200),
+    "also for a builder who reloaded the page before the others left, and left last",
+  );
+  reloaded.take();
+  reloaded.sweep(new Set(), 1e9 + 10 * HOUR);
+  const theirs = reloaded.list.find((e) => e.x === 100);
+  ok(theirs.state === M.BUILT + M.LIT_BIT && reloaded.take().length === 0, "whose candle burns its six hours from their leaving");
+  reloaded.sweep(new Set(), 1e9 + 11 * HOUR);
+  ok(theirs.state === M.BUILT && reloaded.take().length === 1, "and no longer");
+  const twice = new M.LanternKeep();
+  twice.hear(1, "t1", M.PUT, [1, 100, 0, M.BUILT], 1e9);
+  twice.hear(1, "t1", M.ASK, [], 1e9);
+  twice.sweep(new Set([1]), 1e9 + HOUR);
+  twice.hear(1, "t1", M.ASK, [], 1e9 + 2 * HOUR);
+  ok(twice.list[0].at === 1e9 && twice.list[0].by === 1, "a builder still there, asking again or swept past, changes no age");
+  twice.sweep(new Set(), 1e9 + 3 * HOUR);
+  ok(twice.list[0].at === 1e9 + 3 * HOUR && twice.list[0].by === undefined, "one found gone in a sweep left then");
   const direct = new M.LanternKeep();
   for (let sid = 1; sid <= 4; sid++) direct.hear(5, "t5", M.PUT, [sid, sid * 1000, 0, M.BUILT], 1e9);
   ok(direct.list.map((e) => e.sid).join() === "2,3,4", "the room holds a present builder to three too");

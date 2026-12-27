@@ -14,7 +14,7 @@ export interface KeptLantern {
   x: number;
   z: number;
   state: number;
-  /** when it was last told of, or when the room took it over */
+  /** when it was last told of, or when the room took it over, or when a builder who asked anew left */
   at: number;
   tok?: string;
   /** the number its builder knows it by */
@@ -156,6 +156,7 @@ export class LanternKeep {
     for (const e of this.list.slice()) {
       if (e.by === id && !mayReturn) {
         e.by = undefined;
+        e.at = now;
         this.dirty = true;
       }
       if (e.owner !== id) continue;

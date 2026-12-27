@@ -77,6 +77,7 @@ export interface SeasonSpots {
   stand: [number, number, number];
   elfLoop: Pt[];
 }
+const EAR_UP = 1.6;
 const STALL_FRONT_M = 1.0;
 const STALL_HALF_W = 1.6;
 const STAND_FRONT_M = 0.9;
@@ -671,12 +672,14 @@ export class SeasonWx {
     this.crowdAt = null;
   }
 
+  /** Where the show is heard from: a room's camera is not in the world, so indoors it is the player at the door. */
   private camPos = new THREE.Vector3();
 
   update(dt: number, s: SimState, camera: THREE.Camera, viewportH: number, paused: boolean): void {
     const t0 = performance.now();
     this.time += dt;
-    this.camPos.copy(camera.position);
+    if (s.interior || s.player.mode === "inside") this.camPos.set(s.player.x, s.player.y + EAR_UP, s.player.z);
+    else this.camPos.copy(camera.position);
     const sea = season();
     const now = wx.now;
     const h = hh(now);
@@ -885,7 +888,7 @@ export class SeasonWx {
           );
       }
     }
-    const cam = camera.position;
+    const cam = this.camPos;
     if (nye) {
       if (k !== this.showDay) {
         this.showDay = k;
@@ -921,7 +924,7 @@ export class SeasonWx {
     }
     this.prevWallSec = ws;
     this.prevNow = now;
-    this.fw.update(paused ? 0 : dt, camera, viewportH, !indoors);
+    this.fw.update(paused ? 0 : dt, camera, viewportH, !indoors, this.camPos);
     this.fw.group.visible = !indoors;
     this.t.fwMs += (performance.now() - t0 - this.t.fwMs) * 0.05;
   }

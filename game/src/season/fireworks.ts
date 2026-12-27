@@ -426,15 +426,14 @@ export class FireworksShow {
   }
 
   /** `seen` is false indoors, where the show goes on but is not drawn. */
-  update(dt: number, cam: THREE.Camera, viewportH: number, seen = true): void {
+  update(dt: number, cam: THREE.Camera, viewportH: number, seen = true, ear: THREE.Vector3 = cam.position): void {
     this.lightT += dt;
     if (this.resting) {
       this.pts.visible = this.lines.visible = false;
       return;
     }
     dt = Math.min(dt, 0.05);
-    const cp = cam.position;
-    for (let i = this.shells.length - 1; i >= 0; i--) this.stepShell(this.shells[i], dt, cp);
+    for (let i = this.shells.length - 1; i >= 0; i--) this.stepShell(this.shells[i], dt, ear);
     for (let i = 0; i < this.live; i++) {
       const a = (this.age[i] += dt);
       if (a >= this.life[i]) {

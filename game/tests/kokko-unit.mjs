@@ -8,7 +8,7 @@ export { seasonAt } from "./src/season/calendar.ts";
 export { seasonFrame } from "./src/season/index.ts";
 export { dayPlan } from "./src/events/schedule.ts";
 export * from "./src/kokko/rules.ts";
-export { Kokko } from "./src/kokko/kokko.feature.ts";
+export { Kokko } from "./src/kokko/kokko.late.feature.ts";
 export { Pile } from "./src/kokko/pile.ts";
 export { heatAt } from "./src/world/heat.ts";
 export { linesOfTheDay, mammiServed } from "./src/mammi/rules.ts";

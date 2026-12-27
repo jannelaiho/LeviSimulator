@@ -17,17 +17,27 @@ export interface TinCommand {
 
 const isWinter = (v: unknown): v is number => isInt(v, 2000, 9999);
 
-/** Read from the save as it is, so a damaged or newer entry counts as none. */
+/** Read from the save as it is, so a damaged entry counts as none. */
 export function keptTin(s: SimState): TinState | null {
   const t: Partial<TinState> | undefined = s.tin;
   return t && typeof t === "object" && isWinter(t.winter) && isInt(t.seed, 0, SEED_MAX) ? (t as TinState) : null;
 }
 
-/** The first lump of a winter is the one that is kept; next winter's first takes its place. */
+/** An entry written by a newer game is left for that game. */
+const fromLater = (s: SimState): boolean => {
+  const v: unknown = (s.tin as { v?: unknown } | undefined)?.v;
+  return typeof v === "number" && v > 1;
+};
+
+/** The first lump of a winter is the one that is kept; a later winter's first takes its place. */
+export function wouldKeepTin(s: SimState, cmd: TinCommand): boolean {
+  if (!isWinter(cmd.winter) || !isInt(cmd.seed, 0, SEED_MAX) || fromLater(s)) return false;
+  const kept = keptTin(s);
+  return !kept || kept.winter < cmd.winter;
+}
+
 export function applyTinCommand(s: SimState, cmd: TinCommand): void {
-  if (!isWinter(cmd.winter) || !isInt(cmd.seed, 0, SEED_MAX)) return;
-  if (keptTin(s)?.winter === cmd.winter) return;
-  s.tin = { v: 1, winter: cmd.winter, seed: cmd.seed };
+  if (wouldKeepTin(s, cmd)) s.tin = { v: 1, winter: cmd.winter, seed: cmd.seed };
 }
 
 /** New Year's tin tells the year that begins in the middle of its winter. */

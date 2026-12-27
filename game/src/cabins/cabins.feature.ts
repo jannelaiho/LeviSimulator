@@ -40,7 +40,7 @@ import {
 } from "./catalogue";
 import { CheckOut } from "./checkout";
 import { drawnDoor } from "./door";
-import { CABIN_ACT, CABIN_QID, cabinOfRoom, decorMask, Guests, Hosting, inOwnRoom, ownRooms, parseRoom, roomId, type Pass } from "./guests";
+import { CABIN_ACT, CABIN_QID, cabinOfRoom, decorMask, decorMessage, Guests, Hosting, inOwnRoom, ownRooms, parseRoom, roomId, type Pass } from "./guests";
 import { CATALOGUE_AT, cabinLayout } from "./layout";
 
 declare module "../features/context" {
@@ -247,8 +247,7 @@ function decorSync(ctx: AppContext, guests: Guests) {
     const finds = findsMask(findsOf(ctx.state()));
     // a reply the client's shared quest budget refused stays owed for the next try
     const tin = tinToWire(ctx.state());
-    const shown = tin ? [mask, finds, tin] : [mask, finds];
-    for (const room of owed) if (net.sendCatchUp("prog", CABIN_QID, [room, ...shown])) owed.delete(room);
+    for (const room of owed) if (net.sendCatchUp("prog", CABIN_QID, decorMessage(room, mask, finds, tin))) owed.delete(room);
     decorSentAt = performance.now();
   };
   const oweDecor = (room: string) => {

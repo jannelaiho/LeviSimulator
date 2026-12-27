@@ -12,7 +12,7 @@ import { PRIORITY, registerAction } from "../player/actions";
 import { emoteToBits } from "../player/emotes";
 import { senderNear } from "../net/heard";
 import { onFoot } from "../player/onFoot";
-import { season } from "../season";
+import { season, seasonDateMoved } from "../season";
 import { winter } from "../season/winter";
 import { inHand, type Equipped } from "../sim/equipped";
 import type { SimState } from "../sim/types";
@@ -20,7 +20,7 @@ import { type HeatSource, registerHeat } from "../world/heat";
 import { setThinSolids } from "../world/thinSolids";
 import { type Cast, DIP_S, fortuneOf, freshSeed, HANGS_S, HOOK_S, HOST, isBusy, isRead, isReady, READ_S, shapeOf, SPLASH_S } from "./cast";
 import { markTinCast } from "./castMark";
-import { keptTin } from "./kept";
+import { keptTin, wouldKeepTin } from "./kept";
 import { castingPose, LADLE_EMOTE, TIN_OUT_EMOTE } from "./pose";
 import type { ShapeId } from "./shapes";
 import { BUCKET, FEET, FIRE, HOST_AT, SHEET_AT, TinStand, WORK_AT } from "./stand";
@@ -53,6 +53,9 @@ const NOWHERE_Y = -9999;
 const LIGHT = { up: 1.1, power: 26, reach: 11 };
 
 const passes = (was: number, now: number, t: number): boolean => was < t && now >= t;
+
+/** A lump cast under a date moved by hand is kept only where the game runs on the player's own machine. */
+const dateIsReal = (): boolean => !seasonDateMoved() || location.hostname === "localhost" || location.hostname === "127.0.0.1";
 
 const dress = (l: Look): void => {
   l.jacket = new THREE.Color("#7d2f3a");
@@ -345,9 +348,9 @@ class NewYearTin {
     markTinCast();
     const s = this.state;
     if (!s) return;
-    const year = winter();
-    this.keeps = keptTin(s)?.winter !== year;
-    this.ctx.commands.push({ type: "tin", cmd: { winter: year, seed } });
+    const cmd = { winter: winter(), seed };
+    this.keeps = dateIsReal() && wouldKeepTin(s, cmd);
+    if (this.keeps) this.ctx.commands.push({ type: "tin", cmd });
   }
 
   /** Every other call to a player whose lump of this winter is kept tells its fortune again. */

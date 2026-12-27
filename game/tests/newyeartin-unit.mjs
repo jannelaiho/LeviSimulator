@@ -172,6 +172,11 @@ for (const [op, data, fine] of [
   ok(s.tin.seed === 0, "the first of a winter stays");
   M.applyTinCommand(s, { winter: 2027, seed: 9_999_999 });
   ok(s.tin.seed === 9_999_999 && M.tinToWire(s) === 10_000_000, "the next winter's first replaces it, up to the largest seed");
+  M.applyTinCommand(s, { winter: 2025, seed: 3 });
+  ok(s.tin.winter === 2027 && !M.wouldKeepTin(s, { winter: 2025, seed: 3 }), "a lump cast under a clock set back does not take a later winter's place");
+  const later = { tin: { v: 2, winter: 2026, lumps: [4, 5] } };
+  M.applyTinCommand(later, { winter: 2027, seed: 3 });
+  ok(later.tin.v === 2 && later.tin.lumps.length === 2 && M.keptTin(later) === null, "an entry of a newer game is left as it is, and shows no lump here");
   for (const cmd of [
     { winter: 2028, seed: -1 },
     { winter: 2028, seed: 1.5 },

@@ -20,7 +20,9 @@ await build({
       `export { cabinLayout, SHELF_AT } from "./src/cabins/layout.ts";`,
       `export { buildInterior } from "./src/interiors/build.ts";`,
       `export { makeCollider } from "./src/interiors/layout.ts";`,
-      `export { Guests, roomId, decorMask } from "./src/cabins/guests.ts";`,
+      `export { Guests, roomId, decorMask, decorMessage } from "./src/cabins/guests.ts";`,
+      `export { nextOnShelf, shelfTitle } from "./src/fishnet/shelf.ts";`,
+      `export { tinLine, tinToWire } from "./src/newyeartin/kept.ts";`,
       `export { FISHNET_QID, validNetLift, validQuest } from "./src/net/protocol.ts";`,
       `export { heardLift, liftMessage } from "./src/fishnet/wire.ts";`,
       `export { ShownFinds } from "./src/fishnet/shownFinds.ts";`,
@@ -371,6 +373,33 @@ const liftAll = (s, today) => {
     for (const odd of [-1, 0.5, "9", 1e9, null]) G.decorFrom(7, room, 1, false, 1, odd);
     ok(G.tinOf(room) === 0, "nothing odd is taken for a lump");
     ok(G.tinOf("cabin2:zzzzzz") === 0, "a room never heard of has none");
+    const host = { tin: { v: 1, winter: 2026, seed: 4242 } };
+    const told = g.decorMessage(room, 1, 1, g.tinToWire(host));
+    ok(told.join() === `${room},1,1,4243` && g.validQuest("prog", "cabin", told) !== null, "a host with a lump tells four things");
+    ok(G.decorFrom(7, ...told.slice(0, 2), false, ...told.slice(2)) && G.tinOf(room) === 4243, "which a guest takes as sent");
+    ok(g.decorMessage(room, 1, 1, g.tinToWire({})).join() === `${room},1,1`, "and a host without one tells three, as before");
+  }
+  {
+    const tin = { v: 1, winter: 2026, seed: 4242 };
+    const shelfOf = (finds, kept) => ({ fishnet: { finds }, ...(kept ? { tin } : {}) });
+    const walk = (s, n) => {
+      const seen = [];
+      let at = -1;
+      for (let i = 0; i < n; i++) {
+        const next = g.nextOnShelf(s, at);
+        at = next.at;
+        seen.push(next.thing.find ?? next.thing.line);
+      }
+      return seen;
+    };
+    ok(g.shelfTitle(shelfOf([], false)) === null && g.nextOnShelf(shelfOf([], false), -1) === null, "an empty shelf offers nothing");
+    ok(g.shelfTitle({}) === null && g.nextOnShelf({}, -1) === null, "nor does a save from before the net");
+    ok(g.shelfTitle(shelfOf([], true)) === "Look at your New Year's tin", "a lump alone is offered by its own name");
+    ok(walk(shelfOf([], true), 2).join("|") === `${g.tinLine(tin)}|${g.tinLine(tin)}`, "and every look reads its fortune");
+    ok(/^Look at the finds \(2 of \d+\)$/.test(g.shelfTitle(shelfOf(["gnome", "boot"], true))), "with finds the shelf keeps its name and its count of finds");
+    ok(walk(shelfOf(["gnome", "boot"], true), 4).join("|") === `boot|gnome|${g.tinLine(tin)}|boot`, "the finds come first, then the lump, then round again");
+    ok(walk(shelfOf(["gnome", "boot"], false), 3).join("|") === "boot|gnome|boot", "without a lump the finds go round as before");
+    ok(g.nextOnShelf(shelfOf(["boot"], true), 7).at < 2, "a place left over from a fuller shelf does not run past the end");
   }
 }
 {

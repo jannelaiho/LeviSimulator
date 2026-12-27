@@ -1,5 +1,20 @@
 import { readFileSync } from "node:fs";
-import { canWeigh, explain, growth, heavier, limitFor, loose, measured, over, table, unwatched, whatGrew, whyBroken } from "./helpers/weights.mjs";
+import {
+  canWeigh,
+  excuse,
+  excused,
+  explain,
+  growth,
+  heavier,
+  limitFor,
+  loose,
+  measured,
+  over,
+  table,
+  unwatched,
+  whatGrew,
+  whyBroken,
+} from "./helpers/weights.mjs";
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -69,6 +84,20 @@ ok(told.includes(`line 2 of ${file} becomes  "phone, slope: draws": 318,`), "and
 ok(
   measured("phone, slope: draws", { limits, counts: grown, main: grown }) === "phone, slope: 261 draw calls a frame, the limit is 260, on main 261",
   "a count that main is over as well fits on one line of the summary",
+);
+const visit = "phone, first visit: download";
+const step = { limits: { [visit]: 5180 }, counts: { [visit]: 5182 }, main: { [visit]: 5175 } };
+ok(over(step.limits, step.counts).join() === visit && heavier([visit], step.counts, step.main).length === 0, "a tiny step over the limit does not fail");
+ok(
+  excuse(visit, step) === "main is within this limit and this change is 2 over it, too small a step to fail" &&
+    excused(visit, step) === "phone, first visit: 5,182 KB downloaded, the limit is 5,180, on main 5,175, crossed by this change",
+  "but the change is named as the cause, not main",
+);
+ok(/^main is within/.test(excuse(visit, { ...step, main: { [visit]: 5180 } })), "also when main stood exactly at the limit");
+const mainOver = { ...step, main: { [visit]: 5181 } };
+ok(
+  excuse(visit, mainOver) === "main is over this limit already, not this change" && excused(visit, mainOver) === measured(visit, mainOver),
+  "main is named only when it was over the limit itself",
 );
 ok(table(limits, same).split("\n").length === 4 && /slope: draws +260 +260 +100%/.test(table(limits, same)), "every count is listed with its limit");
 

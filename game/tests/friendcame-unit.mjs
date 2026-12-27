@@ -212,6 +212,10 @@ check("staying in a conga line in a bar", inBar, inPub, (net) => {
   const joined = line.roster.includes(FRIEND);
   line.update(0.016, state);
   assert.equal(line.roster.includes(FRIEND), joined, "whoever was let in is still in the line a frame later");
+  const friend = net.remotes.map.get(FRIEND);
+  Object.assign(friend, { cur: inPub, samples: [inPub] });
+  line.update(0.016, state);
+  assert.ok(!line.roster.includes(FRIEND), "and out of it once they have gone to another room");
   return joined;
 });
 console.log("friendcame-unit: ok");

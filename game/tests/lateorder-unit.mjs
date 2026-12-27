@@ -169,7 +169,7 @@ console.log(`     ${counts}`);
 const waitedFor = new Set([...waitsFor.values()].flat());
 const nothingWaitsFor = everyFeature.map((f) => f.id).filter((id) => !waitedFor.has(id));
 {
-  const { avatar, net } = realParts(newStage().own);
+  const { avatar, net, ...holders } = realParts(newStage().own);
   const SAMPLES = { emote: ["pose", "walk", 7], toss: ["pose", "walk"], emoteBits: [], mountBits: [], onWelcome: ["levi", true], onRename: ["Old", "New"] };
   for (const [part, keys] of [
     [avatar, WRAPPED.avatar],
@@ -195,6 +195,17 @@ const nothingWaitsFor = everyFeature.map((f) => f.id).filter((id) => !waitedFor.
         `${key}: a wrapper of an earlier place lands under the later one, and what is passed gets through: ${heard.join(" ")}`,
       );
     }
+  const lists = Object.entries(LISTS).flatMap(([name, keys]) => keys.map((key) => [`${name}.${key}`, holders[name][key]]));
+  for (const [name, list] of [...lists, ["counter rows", M.counterExtras]]) {
+    const before = list.length;
+    const [first, second] = [() => {}, () => {}];
+    M.setPlace(3);
+    list.push(second);
+    M.setPlace(2);
+    list.push(first);
+    ok(list.indexOf(second) === list.indexOf(first) + 1 && list.length === before + 2, `${name}: an item of an earlier place goes before the later one`);
+    list.length = before;
+  }
   M.setPlace(0);
 }
 

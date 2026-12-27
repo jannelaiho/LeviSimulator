@@ -230,6 +230,8 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
 {
   const ran = [];
   const asked = [];
+  const overriding = [];
+  const naming = [];
   const at = {};
   const part = (id, file, after = [], extra = () => {}) => ({
     ...defineFeature(id, {
@@ -238,6 +240,8 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
         at[id] = placeNow();
         ctx.onFrame("sky", () => ran.push(id));
         ctx.onPromptNote(() => (asked.push(id), null));
+        ctx.onPromptOverride(() => (overriding.push(id), null));
+        ctx.onPisteName(() => (naming.push(id), null));
         return extra(ctx);
       },
     }),
@@ -262,10 +266,13 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
   ]);
   host.frame("sky", {});
   host.promptNote({});
+  host.promptOverride({});
+  host.pisteName({});
   const byPlace = Object.keys(at).sort((p, q) => at[p] - at[q]);
   ok(host.log.join() === "b,f,x,=net,d,a,=wheels,e,=nobodyYet,i,h,k,g,c,last", `add() mounts in the order of the places: ${host.log}`);
   ok(byPlace.join() === "a,b,e,f,i,h,k,x,g,c,d,last", `each added feature has the place it would have had at the start: ${byPlace}`);
   ok(ran.join() === byPlace.join(), `frame hooks run in that order: ${ran}`);
+  ok(overriding.join() === byPlace.join() && naming.join() === byPlace.join(), `prompt overrides and piste names too: ${overriding} / ${naming}`);
   ok(asked.join() === byPlace.join(), `prompt notes are asked in that order: ${asked}`);
   ok(at.b < between && between < at.d, "code between two mounts has a place between them");
   ok(at.c > between && at.c < at.d, "a feature that waited for a published name lands after the code that published it");
@@ -342,6 +349,17 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
   ok(pose.get()("x") === "x>one>two>two again>three", `giving back what was read takes away only the layer set after reading: ${pose.get()("x")}`);
   pose.set(null);
   ok(pose.get()("x") === undefined, "null takes every layer away");
+  const three = new Layered((under) => (said) => under()?.(said) ?? said);
+  const reads = [1, 2, 3].map((place) => {
+    setPlace(place);
+    const before = three.get();
+    three.set((said) => `${before(said)}>${place}`);
+    return before;
+  });
+  setPlace(2);
+  three.set(reads[1]);
+  setPlace(9);
+  ok(three.get()("x") === "x>1>3", `giving back takes away no layer of a later place that was set since: ${three.get()("x")}`);
   const bits = new Layered((under) => () => under()?.() ?? 0);
   ok(bits.get()() === 0, "the owner says what a wrapped function answers with no layer");
 

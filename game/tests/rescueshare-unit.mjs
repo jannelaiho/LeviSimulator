@@ -7,7 +7,7 @@ const out = await build({
     contents: [
       `export { RescueJob } from "./src/rescue/job.ts";`,
       `export * from "./src/rescue/rules.ts";`,
-      `export { Rescue, default as rescueFeature } from "./src/rescue/rescue.feature.ts";`,
+      `export { Rescue, default as rescueFeature } from "./src/rescue/rescue.late.feature.ts";`,
       `export { SledHill } from "./src/sledhill/index.ts";`,
       `export { sledToWire } from "./src/sledhill/wire.ts";`,
       `export { newCtl, newSled } from "./src/sledhill/physics.ts";`,

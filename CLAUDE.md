@@ -64,8 +64,8 @@ The rules agents break most often:
 
 1. **One issue, one task, one branch, one pull request.** Search for an open issue and claim it before any work (unassigned, no open pull request for it: assign it; taken, for an epic the same slice: leave it), else file one with
    `tools/create_issue.sh` (type and Priority required; `--assignee @me` only if you start on it now, since assigning moves it to In Progress, and an issue you merely file stays in Todo). The pull request closes it with `Closes #N`
-   (`--relation related` for one slice of an epic); never open one without a linked issue. Branch from the canonical
-   remote's latest `main` as `feat/…`, `fix/…`, `test/…`, `docs/…` or `chore/…` (a cloud session that may push only
+   (`--relation related` for one slice of an epic); never open one without a linked issue. Start the branch with
+   `tools/start-branch.sh <branch>` (the newest `main`, never a remote by name) as `feat/…`, `fix/…`, `test/…`, `docs/…` or `chore/…` (a cloud session that may push only
    `claude/…` uses that branch). Push finished work. An issue without a `## Spec` gets one first (the `spec` skill).
    Never edit the board. **Fewer tool calls:** batch independent calls, block on long runs instead of polling, filter logs (see the workflow doc).
 2. **Unfinished features go behind an `…_ENABLED` flag** in `game/src/flags.ts`, off by default; never flip another

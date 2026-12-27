@@ -45,7 +45,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--dpr n` | Device pixel ratio (default 1, phone 2). `--size 640x360 --dpr 2` gives a readable 1280x720 HUD picture. Under `run.sh` the harness sets it with `E2E_SCALE` instead |
 | `--title` | Only saves the main menu, at desktop and phone size, without the 3D view behind it; places and picture options are ignored |
 | `--freeze` | Renders the picture itself, with the game's own drawing held off. Code around the draw call in `game/src/boot/frame.ts` therefore does not show in the picture. With `--settle 0` the last `--do` and the render share one page call with no frame between, which catches an effect shorter than a software frame (about a second), such as breath or ski spray; a last `wait:`, `frames:` or `--print` does not count. A `--do` that needs the game to run on (entering a venue, a teleport) wants the default settling. Needs software WebGL: on a Mac put `E2E_RENDER=software` in front of the whole command, `E2E_RENDER=software sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. Not with `--perf` or `--roots` |
-| `--cam x,y,z,lx,ly,lz` | With `--freeze`: puts the camera there and looks at the second point, in the world or the room being shown. Frames an exact spot inside a venue, where `@yaw/dist/pitch` stay behind the player and within the room. People the game's own camera does not see are not drawn, so a `--cam` picture can come out empty of them: turn the player's camera their way too, with `@yaw=` on the stop. Ladders and yard things also need the player near: more than 60 m away the run warns, so bring the player there with `--at` or a teleport in `--do`. It holds for every stop; a stop with its own `@cam=`, the six numbers parted by slashes, uses that instead, for all its pictures. Close-ups of several places in one run: `--freeze --at 10,20@cam=12/205/24/10/203/20 --at "-30,40@yaw=1.2,cam=-28/206/44/-30/204/40" --shot near` (also after `--venue`, not with `--tree`) |
+| `--cam x,y,z,lx,ly,lz` | With `--freeze`, or with `--film` (see "Moving pictures"): puts the camera there and looks at the second point, in the world or the room being shown. Frames an exact spot inside a venue, where `@yaw/dist/pitch` stay behind the player and within the room. People the game's own camera does not see are not drawn, so a `--cam` picture can come out empty of them: turn the player's camera their way too, with `@yaw=` on the stop. Ladders and yard things also need the player near: more than 60 m away the run warns, so bring the player there with `--at` or a teleport in `--do`. It holds for every stop; a stop with its own `@cam=`, the six numbers parted by slashes, uses that instead, for all its pictures. Close-ups of several places in one run: `--freeze --at 10,20@cam=12/205/24/10/203/20 --at "-30,40@yaw=1.2,cam=-28/206/44/-30/204/40" --shot near` (also after `--venue`, not with `--tree`) |
 | `--low` | Low graphics as a weak phone gets it (`&lowgfx=1`). Not the same as `--gfx low`, a computer with the graphics setting on low |
 | `--phone` | A touch device profile (844x390, touch, the intro skipped by a synthetic key) |
 | `--flags=a,b` | Adds `?flags=`. It works on a dev server only; a frozen build needs `VITE_FLAGS=a npx vite build` |
@@ -58,7 +58,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--hide <mesh>` | Repeatable. Leaves out every mesh under objects of that name, for the next `--shot` only. `*` stands for any letters (`"tuikku*"`), and `roads#2` is the second mesh under `roads`, for one without a name. Shadows go too. The line gets `hidden`, the number of meshes left out; a name that is not there stops the run and lists the names that are |
 | `--only <mesh>` | Repeatable. Draws nothing but those meshes, for the next `--shot` only; same names as `--hide`, which can take some out again |
 | `--crop x,y,w,h` | Draws that part of the picture (CSS pixels of the whole one) as large as fits, without the HUD, for the next `--shot` only. It is rendered again at that size, not enlarged. On `--gfx high` the soft corner shading of an off-centre crop is a little off |
-| `--film <every>[x<pictures>]` | With `--seed`: the next `--shot` becomes one sheet, `<name>.jpg`, of a picture every so many frames (60 a second; 12 pictures without a number), with the game's own camera and HUD. Filming a thing or a movement: add `--no-hud`. See "Moving pictures" |
+| `--film <every>[x<pictures>]` | With `--seed`: the next `--shot` becomes one sheet, `<name>.jpg`, of a picture every so many frames (60 a second; 12 pictures without a number), with the game's own camera and HUD, or with a fixed camera when `--cam` or the stop's `@cam=` is given. Filming a thing or a movement: add `--no-hud`. See "Moving pictures" |
 | `--no-hud` | Every picture shows only the 3D view: no HUD, map, prompts, menus or phone |
 | `--perf <seconds>` | Measures drawn frames at each stop. `limit` in the line says what held them back: normally the display's rate and the game's 60 fps, so on a fast computer 16.7 ms before and after hides what a change costs |
 | `--uncapped` | With `--perf`: turns off the display's rate and the game's own limits, so a frame takes as long as its work and `limit` is `none`. An open menu, map or phone still holds the game to 30 fps: `limit` then says so, and the times are not the frames' own. Use it for every cost comparison on a real graphics card |
@@ -381,7 +381,21 @@ the thing stands still. Leave it out only for a film of the texts themselves.
 The line gives the largest `step` (metres) and `turn` (degrees) the camera made in one frame, and `at` which second of the film, counted in every frame and not only in the
 pictured ones: a jump that lasts one frame shows there. Film that second again with a small number, such as `--film 2x20`, after `--do frames:<n>`. The camera follows the player
 as in play. Walking: `--do "void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))"` last. Fades of the HUD run on the browser's clock and may
-look unfinished. Not with `--freeze`, `--cam`, `--crop` or `--tree`. A film's name may not end in `-2` or another number: those are the further sheets of a long one.
+look unfinished. Not with `--freeze`, `--crop` or `--tree`. A film's name may not end in `-2` or another number: those are the further sheets of a long one.
+
+**A small thing in front of the player** (a street scene, a thing on the ground) is hidden behind them in such a film. Give the film a fixed camera with
+`--cam` or the stop's `@cam=`, without `--freeze`: the camera is put there after every move of the game's own, also in a room (`--venue v12:bar@cam=0/2/-1/-3.5/1/-3.3`,
+in the room's own metres) and while the player drives, so the game still runs and draws as in play.
+The line then gives `fixed`, the camera, in place of `step` and `turn`. A place on a set date and at a set time, in one command:
+
+```sh
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8901 /tmp/film --seed 1 --style painted --date 12-31 --time 23:30 --at square \
+  --cam=-1331,205.5,-1658,-1339,204,-1659 --film 20x8 --no-hud --shot square
+```
+
+The player stays where `--at` put them, in the picture if the camera looks their way: stand them beside or behind the camera. What `--cam` says about people,
+ladders and yard things far from the player holds here too. `--cam` holds for the pictures after it, and a still after the film is refused without `--freeze`, so
+film in a run of its own. A story film that takes the camera itself is not filmed this way.
 
 To picture other movement at speed in the game, leave out `--freeze`, hold a key down in `--do` and let some frames pass:
 

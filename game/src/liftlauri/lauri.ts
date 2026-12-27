@@ -15,6 +15,7 @@ import { type Ask, moodOfTalk, NAME, SAID_MAX, SERIOUS, THINKING, type Turn, TUR
 
 const OWNER = "lift-lauri";
 const LABEL = `${NAME} (AI)`;
+const PROMPT = `Talk to ${LABEL}`;
 const SEEN_M = 150;
 const REACH_M = 2.6;
 const LOOKS_M = 6;
@@ -23,6 +24,9 @@ const HEARD_M = 80;
 const WAITS_MS = 15_000;
 const FORGETS_S = 120;
 const BUBBLE_S = 7;
+// a bubble lasts 8 s at most, too short for a line with a phone number
+const LONG = 120;
+const AGAIN_S = 7.5;
 const HUMS_S = 1.5;
 
 const dress = (l: Look): void => {
@@ -65,6 +69,9 @@ export class LiftLauri {
   private near = false;
   private waiting: SimState | null = null;
   private hummed = 0;
+  private again: string | null = null;
+  private againRange: number | undefined;
+  private againIn = 0;
 
   constructor(private readonly ctx: AppContext) {
     const [sx, sz] = ctx.world.stats.square;
@@ -77,7 +84,7 @@ export class LiftLauri {
   }
 
   label(s: SimState): string | null {
-    return onFoot(s) && !this.waiting && this.away(s) <= REACH_M ? `Talk to ${LABEL}` : null;
+    return onFoot(s) && !this.waiting && this.away(s) <= REACH_M ? PROMPT : null;
   }
 
   use(s: SimState): boolean {
@@ -113,7 +120,12 @@ export class LiftLauri {
     this.turns = [...this.turns, turn].slice(-TURNS_KEPT);
   }
 
-  private say(text: string, range?: number): void {
+  private say(text: string, range?: number, repeated = false): void {
+    if (text !== THINKING) {
+      this.again = !repeated && text.length > LONG ? text : null;
+      this.againRange = range;
+      this.againIn = AGAIN_S;
+    }
     const { x, z } = this.at;
     this.ctx.npcs.bubbles.say(text, this.mouth.set(x, this.ctx.world.heightAt(x, z) + 2.1, z), {
       who: LABEL,
@@ -128,11 +140,13 @@ export class LiftLauri {
     if (s !== this.state) {
       this.state = s;
       this.turns = [];
+      this.again = null;
     }
     const d = this.away(s);
     this.near = d < SEEN_M;
     if (!this.near) return;
     this.quiet += dt;
+    if (this.again && (this.againIn -= dt) <= 0) this.say(this.again, this.againRange, true);
     if (this.waiting === s && d <= LEAVES_M) {
       this.hummed += dt;
       if (this.hummed > HUMS_S) {

@@ -378,6 +378,18 @@ export { hourOfDay } from "./src/sim/index.ts";
 export { distToWalkway, walkways, WALKWAY_HALF_W } from "./src/world/walkways.ts";
 export { TALKING_VILLAGER_ENABLED } from "./src/flags.ts";
 `);
+{
+  const starts = [
+    "../../tools/run-e2e.sh",
+    "../../tools/release.sh",
+    "../../tools/smoke-place.sh",
+    "../../start-local-env.sh",
+    "e2e/start-check.mjs",
+    "e2e/helpers/versions.mjs",
+  ];
+  const bare = starts.filter((f) => !/\bdev"?,? "?--local\b/.test(readFileSync(new URL(f, import.meta.url), "utf8")));
+  ok(!bare.length, `local servers start without asking Cloudflare for the model${bare.map((f) => `\n     ${f}`).join("")}`);
+}
 ok(M.feature.enabled === M.TALKING_VILLAGER_ENABLED, "the flag decides whether players meet him");
 {
   const text = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "");
@@ -430,6 +442,13 @@ ok(M.WRITTEN.en.includes(said.at(-1).t) && lauri.label(s), "also without a netwo
 const asks = asked.length;
 await talk("I want to die");
 ok(said.at(-1).t === M.SERIOUS.en && asked.length === asks, "the serious line needs no network, and nothing is sent");
+{
+  const before = said.length;
+  for (let i = 0; i < 7; i++) lauri.update(1, s);
+  ok(said.length === before, "a long line is not repeated at once");
+  for (let i = 0; i < 20; i++) lauri.update(1, s);
+  ok(said.length === before + 1 && said.at(-1).t === M.SERIOUS.en, "it is said once more, so that the number can be read");
+}
 for (let i = 0; i < 125; i++) lauri.update(1, s);
 await talk("Mitä kuuluu?");
 ok(M.WRITTEN.fi.includes(said.at(-1).t), "in Finnish to a Finn");

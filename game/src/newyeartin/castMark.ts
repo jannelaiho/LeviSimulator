@@ -1,10 +1,6 @@
-import { season } from "../season";
+import { winter } from "../season/winter";
 
-/** One mark a winter, which runs over the change of the year. */
-export function tinMark(): string {
-  const [year, month] = season().dateKey.split("-").map(Number);
-  return `levi.tin.${month < 7 ? year - 1 : year}`;
-}
+export const tinMark = (): string => `levi.tin.${winter()}`;
 
 export function markTinCast(): void {
   try {

@@ -105,10 +105,11 @@ const holdMoves = ({ own, friend = own, t }) => {
   const { step } = queue;
   if (step.holds) throw new Error("canvasShot: this page is already waiting for a picture with `both`");
   const kindOf = (q) => (q === local.q ? own : friend);
-  const held = function (...args) {
-    const next = step.apply(this, args);
-    if (this.cur?.kind === kindOf(this) && this.cur.t > t) this.cur.t = t;
-    return next;
+  const held = function (dt, ok) {
+    const { cur } = this;
+    if (!ok || cur?.kind !== kindOf(this) || cur.t + dt < t) return step.call(this, dt, ok);
+    cur.t = t;
+    return null;
   };
   held.holds = true;
   queue.step = held;
@@ -161,7 +162,9 @@ export async function canvasShot(page, label, options = {}) {
     tick();
   })`);
   if (shot.late !== undefined)
-    throw new Error(`canvasShot "${label}": \`${both ? "both" : "when"}\` did not come true in ${timeout} ms${shot.late && `: ${shot.late}`}`);
+    throw new Error(
+      `canvasShot "${label}": ${[both && "`both`", when && "`when`"].filter(Boolean).join(" with ")} did not come true in ${timeout} ms${shot.late && `: ${shot.late}`}`,
+    );
   if (offset && shot.outside)
     throw new Error(
       `canvasShot "${label}": the page is in a room and the camera would stand outside the room of the point, so the picture would be a wall. In a room \`at\` is in room metres, as \`state.interior.x\` and \`z\` are, not world metres; keep \`offset\` inside the walls`,

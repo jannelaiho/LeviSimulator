@@ -141,6 +141,12 @@ export const patched = (m: THREE.Material, key: string, code: string, pars = "")
   m.customProgramCacheKey = () => key;
 };
 
+/** Thin lines of light in the air, printed in one ink with no pen line round them. */
+export function inkLines(m: THREE.Material, ink: string): void {
+  patched(m, "kunta-lines", `behind( 0.7 );\ngl_FragColor = vec4( ${glsl(ink)} * 0.5, 0.5 );`);
+  asFleck(m);
+}
+
 let eventAurora: THREE.IUniform = { value: 0 };
 let whiteout = { opacity: 0 };
 export const hide = (m: THREE.Material): void => void (m.visible = false);

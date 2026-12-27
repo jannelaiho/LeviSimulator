@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BODY, patched, redraw } from "./air";
+import { BODY, inkLines, patched, redraw } from "./air";
 import { repaint, replaced } from "./edit";
 import { glsl, INK_GLSL, INKS } from "./inks";
 
@@ -53,6 +53,7 @@ if ( rim < 1.5 ) gl_FragColor = vec4( ${glsl(INKS.line)}, 0.9 );`,
 }
 
 export function drawSpark(m: THREE.Material): void {
+  if ((m as THREE.LineBasicMaterial).isLineBasicMaterial) return inkLines(m, INKS.butter);
   Object.assign(m, { transparent: false, depthWrite: true, blending: THREE.NormalBlending });
   const round = (m as THREE.PointsMaterial).isPointsMaterial ? ROUND : "";
   repaint(

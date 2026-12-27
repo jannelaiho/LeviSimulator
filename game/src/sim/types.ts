@@ -164,6 +164,7 @@ export interface SimState {
   carry?: import("./carryTypes").CarryState;
   loot?: import("../loot/simTypes").LootState;
   seasonRockets?: number;
+  seasonSparklers?: number;
   seasonGifts?: string[];
   lastParcels?: import("../lastParcels/rules").Round;
   nuutti?: import("../nuutti/rules").NuuttiState;

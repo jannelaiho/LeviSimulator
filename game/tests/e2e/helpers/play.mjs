@@ -450,7 +450,6 @@ const fingers = async (page) => {
   return thumbsOf.get(page);
 };
 const WHEEL_BACK = ".rwheel.choice .hub";
-const GEAR_WHEEL_BACK = ".rwheel.one .hub";
 
 /** Picks an entry of the open wheel by its id, with its number key, or with a tap on it when `touch` is set. */
 export async function pick(page, id, { touch = false } = {}) {
@@ -468,10 +467,10 @@ export async function pick(page, id, { touch = false } = {}) {
   await sleep(400);
 }
 
-/** Closes the choice wheel, whichever page of it is open, and the gear wheel, with taps on the middle when `touch` is set. */
+/** Closes the choice wheel, whichever page of it is open, with taps on its middle when `touch` is set, and the gear wheel, always with Escape. */
 export async function closeWheel(page, { touch = false } = {}) {
   for (let i = 0, open; i < 4 && (open = await wheelOpen(page)); i++) {
-    if (touch) await (await fingers(page)).tap(open === "choice" ? WHEEL_BACK : GEAR_WHEEL_BACK);
+    if (touch && open === "choice") await (await fingers(page)).tap(WHEEL_BACK);
     else await page.keyboard.press("Escape");
     await sleep(400);
   }
@@ -1499,6 +1498,17 @@ export async function clear(page) {
   await attempt(() => wearSkis(page, false));
   const mode = await page.evaluate(() => window.__levi.state.player.mode).catch(() => "gone");
   if (!left.length && mode !== "walk") left.push(`the player is still in mode "${mode}"`);
+  // the touch buttons come back a moment after the phone or its camera has closed
+  if (
+    !left.length &&
+    !(await until(
+      page,
+      () => !document.documentElement.classList.contains("touch") || document.querySelector(".tc-ph")?.getBoundingClientRect().width > 0,
+      null,
+      3000,
+    ))
+  )
+    left.push("the touch buttons are still hidden");
   return left;
 }
 

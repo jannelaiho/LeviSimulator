@@ -136,8 +136,21 @@ ok(D().left === M.PIECES && mesh.visible, "they lie there once the player has lo
 ok(sent.length === 1 && sent[0][0] === "pass" && sent[0][1] === D().day, "a player who comes asks the room which are gone already");
 
 s = game(at(7));
+sent.length = 0;
 run(0.1);
 ok(D().left === M.PIECES && mesh.visible, "a player who starts in the morning finds them all at once");
+run(7);
+ok(sent.length === 2 && sent[1][0] === "pass", "a question that nobody answered is asked once more");
+run(14);
+ok(sent.length === 2, "and then no more");
+s = game(at(7));
+sent.length = 0;
+run(0.1);
+hear(9, "Bea", "roster", [D().day, 1 << 11]);
+run(7);
+ok(sent.length === 1 && D().left === M.PIECES - 1, "an answered one is not asked again");
+s = game(at(7));
+run(8);
 ok(
   mesh.geometry.getAttribute("position").array.some((v) => v !== 0),
   "and they are drawn",

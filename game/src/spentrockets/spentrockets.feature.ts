@@ -33,6 +33,8 @@ const NOTE_S = 5;
 const THANKS_M = 9;
 const THANKS_EVERY_S = 4;
 const ANSWER_S = [0.5, 2.5] as const;
+const ASKS = 2;
+const ASKS_AGAIN_S = 6;
 
 class SpentRockets {
   private readonly litter: Litter;
@@ -55,7 +57,8 @@ class SpentRockets {
   private note = "";
   private noteLeft = 0;
   private thanksIn = 0;
-  private asking = false;
+  private asks = 0;
+  private askIn = 0;
   private answerIn = 0;
 
   constructor(private readonly ctx: AppContext) {
@@ -162,6 +165,7 @@ class SpentRockets {
       return;
     }
     const theirs = data[1] as number;
+    this.asks = 0;
     if ((theirs & this.gone) === this.gone) this.answerIn = 0;
     if ((theirs | this.gone) === this.gone) return;
     this.gone |= theirs;
@@ -175,7 +179,10 @@ class SpentRockets {
 
   private talk(dt: number): void {
     const net = this.ctx.get("net");
-    if (this.asking && net.sendCatchUp("pass", SPENT_QID, [this.day])) this.asking = false;
+    if (this.asks > 0 && (this.askIn -= dt) <= 0 && net.sendCatchUp("pass", SPENT_QID, [this.day])) {
+      this.asks--;
+      this.askIn = ASKS_AGAIN_S;
+    }
     if (this.answerIn <= 0) return;
     this.answerIn -= dt;
     if (this.answerIn <= 0 && !net.sendCatchUp("roster", SPENT_QID, [this.day, this.gone])) this.answerIn = LOOK_S;
@@ -236,7 +243,8 @@ class SpentRockets {
       this.day = day;
       this.gone = this.shown = 0;
       this.pieces.length = 0;
-      this.asking = net.client.isOnline;
+      this.asks = net.client.isOnline ? ASKS : 0;
+      this.askIn = 0;
       this.answerIn = 0;
       this.redraw();
     }

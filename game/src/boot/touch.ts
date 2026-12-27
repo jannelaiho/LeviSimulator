@@ -85,6 +85,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
       filmPlaying() ? [] : g.run.state.interior ? interiors.touchTargets(g.run.state, n).map((t) => ({ ...t, id: "interior" })) : touchTagsE(g.run.state, n),
     pickTag: (t) => (t.key ? interiors.touchPick(g.run.state, t.key) && preferE("interior") : preferE(t.id)),
     indoors: () => !!g.run.state.interior,
+    signBox: (camera, w, h, out) => host.get("season").signBox(camera, w, h, out),
     camera: () => g.camera,
     heightAt: (x, z) => g.world.heightAt(x, z),
     cards: [

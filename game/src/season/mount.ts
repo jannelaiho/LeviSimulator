@@ -36,6 +36,8 @@ import { treeLightMaterial } from "./treeLights";
 import { villageShells } from "./villageShow";
 import { crowdPlaces, crowdSize, midnightShow, realCrowdSize, type ShowSites, showSites, signSpot, signStep, signText, signViewLast } from "./newYear";
 import { rocketActionLabel, rocketCount, rocketsAllowed, rocketWheelSlots } from "./rockets";
+import { onScreen } from "./signPlate";
+import type { Box } from "../ui/tagSpots";
 import { power } from "../world/power";
 import { pointAnchor } from "../place/anchors";
 import { marketOpen, marketStands } from "./market";
@@ -1082,6 +1084,9 @@ export class SeasonWx {
       fwMs: +this.t.fwMs.toFixed(3),
       fxMs: +this.t.fxMs.toFixed(3),
     };
+  }
+  signBox(camera: THREE.Camera, w: number, h: number, out: Box): void {
+    onScreen(this.sign, camera, w, h, out);
   }
   get standAt() {
     return this.standPos;

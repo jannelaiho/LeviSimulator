@@ -74,6 +74,16 @@ const corner = [
 ];
 spreadTags(corner, 2, { right: 300, bottom: 120 });
 check(corner[0].y === 120 + TAG_H && corner[1].y === 60, "a label over the quest card or the small map goes below it");
+const card = { left: 250, right: 450, top: 40, bottom: 130 };
+const behind = [
+  { x: 300, y: 100, w: 120 },
+  { x: 330, y: 120, w: 120 },
+  { x: 600, y: 100, w: 120 },
+  { x: 350, y: 30, w: 120 },
+];
+spreadTags(behind, 4, none, [card]);
+check(behind[0].y === 130 + TAG_H && behind[1].y === 130 + 2 * TAG_H, "labels over an open card or the New Year sign go below it, and apart");
+check(behind[2].y === 100 && behind[3].y === 30, "a label beside or above it stays");
 
 check(
   buttonNote("Steal the car", "Talk to the local", true) === "hold to confirm · tap: Talk to the local",

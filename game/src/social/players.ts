@@ -1,5 +1,6 @@
 import type { Command, SimState } from "../sim";
 import type { Net } from "../net";
+import { senderBeside } from "../net/heard";
 import type { ChoiceWheel } from "../ui/choiceWheel";
 import { shortLabel } from "../ui/choiceLayout";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
@@ -80,8 +81,7 @@ export class PlayerGive {
   private within(id: number, metres: number): boolean {
     const s = this.d.getState();
     const me = s.interior ?? s.player;
-    const c = this.d.net.remotes.map.get(id)?.cur;
-    return !!c && (c.interior ?? "") === (s.interior?.id ?? "") && Math.hypot(c.x - me.x, c.z - me.z) <= metres;
+    return senderBeside(this.d.net.remotes.map, id, { x: me.x, z: me.z, interior: s.interior?.id }, metres);
   }
 
   nearest(s: SimState): Near | null {

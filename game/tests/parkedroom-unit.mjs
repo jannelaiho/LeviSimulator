@@ -601,6 +601,114 @@ for (const late of [0.5, 25]) {
   ok(heard.length === 0, "a place that crossed no other is not sent back to who told it");
 }
 
+const clearAway = (p) => g.applyDriveCommand(p.s, { a: "clearStray", id: carOf(p).id, home: { x: 0, z: 0, yaw: 0 } }, flat);
+for (const [from, end, what] of [
+  [700, 0, "a car cleared away by somebody 200 m from where it stood goes back to its own place 500 m off"],
+  [900, 500, "the room does not believe it from somebody who is near neither place"],
+]) {
+  const { game, a, b } = await start();
+  drive(a, 500);
+  game.run(1);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(3);
+  a.s.player.x = from;
+  game.run(1);
+  clearAway(a);
+  game.run(3);
+  b.s.player.x = 500;
+  const c = game.add("Cilla");
+  c.s.player.x = 500;
+  game.run(3);
+  ok(stands(b) === end && stands(c) === end, `${what} (${stands(b)}, ${stands(c)})`);
+}
+{
+  const { game, a, b } = await start();
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(3);
+  const place = () => game.room.parked.get(CAR)?.[2];
+  const word = (x, flags) => (game.say(b, ["k", CAR, x, 0, 0, 0, 0, 0, 0, flags]), place());
+  ok(word(60000, g.PK.taken) === 500, "nobody takes a car at a place far from them");
+  ok(word(60000, g.PK.moving) === 500, "nor pushes one there");
+  b.s.interior = { id: "v1" };
+  game.run(1);
+  ok(word(60000, 0) === 500, "nor clears one away from indoors");
+  b.s.interior = null;
+  game.run(1);
+  word(500, g.PK.moving);
+  ok(word(60000, 0) === 500, "a car still being pushed is not cleared away");
+  now += 11_000;
+  ok(word(60000, 0) === 60000, "but one is that was pushed a while ago and never said to be at rest");
+}
+{
+  const { game, b } = await start();
+  game.say(b, ["k", CAR, 60000, 0, 0, 0, 0, 0, 0, 0]);
+  const e = game.room.parked.get(CAR);
+  ok(e[2] === 500 && e[9] === g.PK.taken, "a car that somebody drives is not cleared away under them");
+}
+{
+  const game = new Game();
+  await game.ready;
+  const a = game.add("Aino");
+  game.run(1);
+  game.say(a, ["k", CAR, 60000, 0, 0, 0, 0, 0, 0, 0]);
+  ok(!game.room.parked.has(CAR), "the room takes no far place for a car it has never heard of");
+}
+{
+  const { game, a, b } = await start();
+  drive(a, 500);
+  game.run(1);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(3);
+  b.s.player.x = 500;
+  game.run(3);
+  game.say(a, ["k", CAR, 50300, 0, 0, 0, 0, 0, 0, g.PK.moving]);
+  game.leave(a);
+  game.run(12);
+  b.s.player.x = 700;
+  game.run(1);
+  clearAway(b);
+  game.run(3);
+  ok(stands(b) === 0 && game.room.parked.get(CAR)[2] === 0, "a car whose pusher left before it came to rest can be cleared away");
+}
+{
+  const { game, a, b } = await start();
+  drive(a, 500);
+  game.run(1);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(3);
+  b.s.player.x = 500;
+  game.run(3);
+  game.room.parked.delete(CAR);
+  a.s.player.x = 700;
+  game.run(1);
+  a.sync.restate(carOf(a));
+  clearAway(a);
+  game.run(3);
+  ok(stands(a) === 0 && stands(b) === 0, `a car that the room has forgotten goes home for everybody (${stands(a)}, ${stands(b)})`);
+}
+{
+  const { game, a, b } = await start();
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(3);
+  game.say(a, ["k", CAR, 900, 0, 0, 0, 0, 0, 0, g.PK.moving]);
+  game.run(8);
+  clearAway(b);
+  game.run(1);
+  ok(stands(b) > 8, `a car heard to be moving is not taken for standing before ten seconds are over (${stands(b)})`);
+}
+{
+  const { game, a } = await start();
+  ok(a.sync.unreported(CAR), "a car I drive has yet to be reported");
+  game.drop(a);
+  drive(a, 500);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(40);
+  ok(a.sync.unreported(CAR), "also once I have left it while offline");
+  game.join(a);
+  game.run(3);
+  ok(!a.sync.unreported(CAR) && game.room.parked.get(CAR)[2] === 50000, "until I am back and the room has heard");
+}
+
 for (const [moved, told] of [
   [0, 0],
   [3, 1],

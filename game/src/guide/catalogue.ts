@@ -10,6 +10,7 @@ import { SKIS_KEY } from "../sim/keyNames";
 import { BUY_PRICE, RENT_NIGHTS, RENT_PRICE } from "../cabins/catalogue";
 import { pointAnchor } from "../place/anchors";
 import { season } from "../season";
+import { tinMark } from "../newyeartin/castMark";
 import { lightNight } from "../season/evening";
 import { FARE, FLY_FARE } from "../heli/fares";
 import { CLOSES_H, lessonsOpen, OPENS_H } from "../jobs/lesson";
@@ -99,6 +100,8 @@ export interface GuideEntry {
   daily?: boolean;
   /** good in the evening and at night: its tip comes before the others then */
   night?: boolean;
+  /** here for a few days of the year: its tip comes first, and the Today card names it until it is done */
+  passing?: boolean;
   /** paid work, found only by chance: from the second day its tip comes first */
   job?: boolean;
   at?: (c: GuideCtx) => Pos | null;
@@ -436,8 +439,10 @@ export const ENTRIES: GuideEntry[] = [
     get on() {
       return season().id === "nye";
     },
+    passing: true,
     at: () => pointAnchor("newyear.tin"),
-    tip: (_, d) => `They cast New Year's tin by the square, ${d}.`,
+    done: (c) => c.ls(tinMark()),
+    tip: (_, d) => `Tin-Tuula casts New Year's tin by the square until 6 January, ${d}.`,
   },
   {
     id: "molkky",

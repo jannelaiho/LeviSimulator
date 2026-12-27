@@ -93,15 +93,20 @@ const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = awa
     onMute: (f) => (mute = f),
   };
   const { give } = new PlayerGive({ net, getState: () => state, toast: () => {}, commands: [], choice: {} });
-  const offered = (cur) => {
+  const offered = (cur, heard = cur) => {
     give.inc = null;
-    net.remotes.map.set(5, { id: 5, nick: "Friend", cur });
+    net.remotes.map.set(5, { id: 5, nick: "Friend", cur, samples: heard ? [heard] : [] });
     net.hearQuest(5, "Friend", "open", "give", [1, 5, "drink", "beer", 1, 3, 4]);
     return !!give.pendingLabel();
   };
   const outdoors = [offered({ x: 5, z: 0, interior: "" }), offered({ x: 50, z: 0, interior: "" }), offered({ x: 1, z: 0, interior: "bar" }), offered(null)];
   assert.deepEqual(outdoors, [true, false, false, false], "a hand-over needs a giver beside me in the same place");
+  const far = { x: 50, z: 0, interior: "" };
+  const inBar = { x: 4, z: 3, interior: "bar" };
+  assert.ok(offered(far, { x: 1, z: 0, interior: "" }), "a giver who came while my page stood still is beside me, though still drawn far off");
+  assert.ok(!offered(far, inBar), "one heard in a room I am not in is not");
   state.interior = { id: "bar", x: 3, z: 3 };
+  assert.ok(offered(far, inBar), "a giver who has just come in to me is beside me too");
   assert.deepEqual([offered({ x: 4, z: 3, interior: "bar" }), offered({ x: 4, z: 3, interior: "pub" })], [true, false], "indoors too");
   offered({ x: 4, z: 3, interior: "bar" });
   sent.length = 0;
@@ -110,5 +115,35 @@ const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = awa
   assert.ok(give.pendingLabel() && !sent.length, "muting somebody else, or unmuting the giver, leaves the offer");
   mute(5, true);
   assert.deepEqual([give.pendingLabel(), sent], [null, [["leave", 5]]], "muting the giver declines what they hold out");
+}
+{
+  let t = 0;
+  const said = { 1: [], 2: [] };
+  const queue = [];
+  const player = (id, state) =>
+    new GiveNet({
+      send: (op, _qid, data) => !!queue.push([id, op, data]),
+      selfId: () => id,
+      getState: () => state,
+      toast: (text) => said[id].push(text),
+      now: () => t,
+    });
+  const giver = { time: 0, stats: { money: 50, fun: 0 } };
+  const taker = { time: 0, stats: { money: 0, fun: 0 } };
+  const players = { 1: player(1, giver), 2: player(2, taker) };
+  const deliver = () => {
+    for (let m = queue.shift(); m; m = queue.shift()) players[3 - m[0]].receive(m[0], `P${m[0]}`, m[1], "give", m[2]);
+  };
+  assert.ok(players[1].offer(2, "P2", { kind: "eur", n: 10 }));
+  t = 11;
+  players[1].update();
+  deliver();
+  assert.ok(players[2].accept(), "a page that slept past the offer still shows it");
+  deliver();
+  assert.equal(said[2].at(-1), "Too slow: P1 kept it.", "and is told at once that it is over");
+  assert.deepEqual([players[2].inc, giver.stats.money, taker.stats.money], [null, 50, 0], "nothing changes hands");
+  const oid = 7;
+  for (const data of [[1], [1, oid], [1, oid]]) players[1].receive(2, "P2", "join", "give", data);
+  assert.equal(queue.length, 0, "reaching for what was never held out gets no answer, however often");
 }
 console.log("heard-unit: ok");

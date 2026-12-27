@@ -247,7 +247,6 @@ export class Guests {
     return decorFromMask(this.decor.get(room)?.mask ?? 0);
   }
 
-  /** The host's kept New Year's tin as it came over the wire, 0 for none. */
   tinOf(room: string): number {
     return this.decor.get(room)?.tin ?? 0;
   }

@@ -370,6 +370,24 @@ const liftAll = (s, today) => {
     Object.keys(gaps).length === 11 && worst[1] < 0.012,
     `every shape of lump stands on its foot (the ${worst[0]} is furthest off, ${(worst[1] * 1000).toFixed(1)} mm)`,
   );
+  const depths = (finds, tin, from) => {
+    const b = new g.GeoBag();
+    g.drawShelf(b, finds, tin);
+    const out = [];
+    b.build({}).traverse((o) => {
+      const p = o.geometry?.attributes.position;
+      for (let i = 0; p && i < p.count; i++) if (p.getY(i) > from) out.push(p.getZ(i));
+    });
+    return out;
+  };
+  const boardTop = Math.max(...ys(null));
+  const skiAlone = Math.min(...depths(["ski"], null, boardTop + 1e-4));
+  const moved = Math.max(...depths(["ski"], 0, boardTop + 1e-4)) - Math.max(...depths(["ski"], null, boardTop + 1e-4));
+  const skiFront = skiAlone + moved;
+  let deepest = -9;
+  for (let seed = 0; seed < 400; seed++) deepest = Math.max(deepest, ...depths([], seed, footTop + 1e-4));
+  ok(skiAlone < -0.03 && moved > 0.05 && skiFront + 0.075 < 0.12, "a ski that shares the board with a lump lies nearer the wall");
+  ok(deepest < skiFront, `and no shape of lump reaches into it (${((skiFront - deepest) * 1000).toFixed(0)} mm to spare)`);
   const tinOnly = g.cabinLayout("cabin1", "Kelo cabin", [], [], false, 4243);
   ok(has(tinOnly) && tinOnly.props.find((p) => p.t === "findShelf").s === "tin4243", "the shelf goes up for a lump alone");
   ok(

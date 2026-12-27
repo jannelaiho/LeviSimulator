@@ -154,7 +154,9 @@ const BOARD_GAP = 0.38;
 const TOP_Y = 1.86;
 const PINE = "#b98d5c";
 
-const LUMP_AT = { x: -0.56, z: -0.07 } as const;
+const LUMP_AT = { x: -0.56, z: -0.075 } as const;
+/** With a lump on the board the ski lies this much nearer the wall, so that no shape of lump reaches into it. */
+const SKI_BACK = 0.06;
 const LUMP_M = 0.085;
 const LUMP_FOOT = { w: 0.19, h: 0.016, d: 0.06 } as const;
 const LUMP_SINKS = 0.003;
@@ -177,15 +179,15 @@ export function drawShelfOf(b: GeoBag, words: readonly string[]): void {
 
 /** Every find has its own place, so the gaps show what is still in the lake. */
 export function drawShelf(b: GeoBag, finds: readonly FindId[], tin: number | null = null): void {
-  const at = (id: FindId, x: number, y: number) => {
-    b.push(x, y + BOARD_T, 0);
+  const at = (id: FindId, x: number, y: number, z = 0) => {
+    b.push(x, y + BOARD_T, z);
     DRAW[id](b);
     b.pop();
   };
   for (let i = 0; i <= BOARDS.length; i++) b.box(0, TOP_Y - i * BOARD_GAP, 0, SHELF_W, BOARD_T, BOARD_D, PINE);
   const foot = TOP_Y - BOARDS.length * BOARD_GAP;
   for (const side of [-1, 1]) b.box((side * SHELF_W) / 2, foot, 0, 0.03, TOP_Y - foot + BOARD_T, BOARD_D, PINE);
-  if (finds.includes("ski")) at("ski", 0, TOP_Y);
+  if (finds.includes("ski")) at("ski", 0, TOP_Y, tin === null ? 0 : SKI_BACK);
   if (tin !== null) keptLump(b, tin);
   BOARDS.forEach((row, i) => {
     const y = TOP_Y - (i + 1) * BOARD_GAP;

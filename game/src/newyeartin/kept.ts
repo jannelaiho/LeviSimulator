@@ -32,7 +32,6 @@ const fromLater = (s: SimState): boolean => {
   return typeof v === "number" && v > 1;
 };
 
-/** The first lump of a winter is the one that is kept; a later winter's first takes its place. */
 export function wouldKeepTin(s: SimState, cmd: TinCommand): boolean {
   if (!isWinter(cmd.winter) || !isInt(cmd.seed, 0, SEED_MAX) || fromLater(s)) return false;
   const kept = keptTin(s);
@@ -57,7 +56,6 @@ export const tinFromWire = (v: unknown): number => (isInt(v, 1, SEED_MAX + 1) ? 
 const TOKEN = /^tin(\d{1,8})$/;
 export const tinToken = (wire: number): string => `tin${wire}`;
 
-/** The seed in a shelf's list of things, or null. */
 export function seedOfToken(word: string): number | null {
   const m = TOKEN.exec(word);
   const wire = m ? tinFromWire(Number(m[1])) : 0;

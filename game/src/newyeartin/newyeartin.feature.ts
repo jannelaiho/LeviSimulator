@@ -350,7 +350,6 @@ class NewYearTin {
     if (this.keeps) this.ctx.commands.push({ type: "tin", cmd });
   }
 
-  /** Every other call to a player whose lump of this winter is kept tells its fortune again. */
   private call(s: SimState): void {
     const kept = keptTin(s);
     const again = !!kept && kept.winter === winter() && this.calls++ % 2 === 0;

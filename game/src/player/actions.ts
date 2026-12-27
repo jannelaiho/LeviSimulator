@@ -21,7 +21,7 @@ export interface ContextAction {
   longHold?(s: SimState): boolean;
   pressed?(s: SimState): void;
   raw?: boolean;
-  blocks?: boolean;
+  blocks?: boolean | ((s: SimState) => boolean);
   focus?: "static" | "mobile";
   aim?(s: SimState): number;
   minor?: boolean;
@@ -135,7 +135,7 @@ export function available(key: ActionKey, s: SimState): Avail[] {
       console.warn(`action ${a.id}:`, e);
       continue;
     }
-    if (a.blocks) break;
+    if (typeof a.blocks === "function" ? a.blocks(s) : a.blocks) break;
   }
   if (waiting) {
     const { priority } = waiting.a;
@@ -146,7 +146,7 @@ export function available(key: ActionKey, s: SimState): Avail[] {
   }
   if (key === "E" && actions.some((a) => a.mutesPeople?.(s))) for (let i = out.length - 1; i >= 0; i--) if (isPerson(out[i].a.id)) out.splice(i, 1);
   // a hold-only action with no label never outranks a labelled real target: a tap does what the prompt shows
-  if (TOUCH && key === "E" && out.length > 1 && out[0].label === "" && out.some((e) => e.label && !e.a.minor)) {
+  if ((TOUCH || s.interior) && key === "E" && out.length > 1 && out[0].label === "" && out.some((e) => e.label && !e.a.minor)) {
     const silent = out.filter((e) => e.label === "" && !!e.a.hold);
     if (silent.length) {
       const rest = out.filter((e) => !silent.includes(e));

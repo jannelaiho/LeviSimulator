@@ -84,6 +84,7 @@ function room(ids, teacherId, buildings = []) {
         bears: { ...none },
         walkers: { ...none },
         pisteSkiers: p.skiers,
+        riders: { glides: () => false },
         forest: { ...none, clearMirrors: noop, unmirror: noop, shareableHunters: noop, shareableScenes: noop },
         police: { shared: noop },
         collisionBodies: p.bodies,

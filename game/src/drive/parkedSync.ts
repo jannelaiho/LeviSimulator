@@ -5,7 +5,7 @@ import { driveOf } from "../sim/vehicle";
 import { isMoving } from "../sim/vehicleBase";
 import type { Net } from "../net";
 import { senderNear } from "../net/heard";
-import { PARK_RANGE_CM, PK, releaseParked, wireToYaw, yawToWire, type WireParked } from "../net/protocol";
+import { PARK_RANGE_CM, PARK_STILL_MS, PK, releaseParked, wireToYaw, yawToWire, type WireParked } from "../net/protocol";
 import { propsRegistry } from "../world/props";
 import { PROP_KIND } from "./propKinds";
 import type { DriveSystem } from ".";
@@ -28,6 +28,7 @@ interface Track {
   key: string;
   sentAt: number;
   target: WireParked | null;
+  heardAt?: number;
   wakeAt: number;
   owner?: number;
   driving?: boolean;
@@ -102,6 +103,22 @@ export class ParkedSync {
     return false;
   }
 
+  unreported(propId: number): boolean {
+    const t = this.tracks.get(propId);
+    return !!t && (!!t.driving || !!t.untold);
+  }
+
+  /** Says where a car stands before it is cleared away: the room may have forgotten it, and believes me about a far place only when it knows this one. */
+  restate(v: VehicleState): boolean {
+    if (!this.net.client.isOnline) return true;
+    const w = wireOf(v.propId, v);
+    if (this.tok < 1 || !this.net.sendParked(w)) return false;
+    this.tok -= 1;
+    this.stats.sent++;
+    this.said(this.track(v.propId), w);
+    return true;
+  }
+
   private track(propId: number): Track {
     let t = this.tracks.get(propId);
     if (!t) this.tracks.set(propId, (t = { key: "", sentAt: -1, target: null, wakeAt: -1 }));
@@ -138,6 +155,7 @@ export class ParkedSync {
     this.drive.netTaken.delete(p[0]);
     t.owner = undefined;
     t.target = p;
+    t.heardAt = this.time;
   }
 
   private free(sender: number, p: WireParked): boolean {
@@ -214,7 +232,7 @@ export class ParkedSync {
       if (t?.target) {
         if (v.loose) t.target = null;
         else {
-          this.follow(v, t.target, dt);
+          this.follow(v, t.target, dt, this.time - (t.heardAt ?? 0) > PARK_STILL_MS / 1000);
           continue;
         }
       }
@@ -316,7 +334,7 @@ export class ParkedSync {
     this.drive.netTaken.delete(v.propId);
   }
 
-  private follow(v: VehicleState, r: WireParked, dt: number): void {
+  private follow(v: VehicleState, r: WireParked, dt: number, still: boolean): void {
     const [, xc, zc, yq, dmg, dent, roll, pitch, flags] = r;
     const tx = xc / 100,
       tz = zc / 100,
@@ -350,7 +368,7 @@ export class ParkedSync {
       v.flip = f;
     } else v.flip = null;
     const done = Math.hypot(tx - v.x, tz - v.z) < 0.01 && Math.abs(wrapAngle(tyaw - v.yaw)) < 0.002;
-    if (done && !(flags & PK.moving)) {
+    if (done && (still || !(flags & PK.moving))) {
       v.x = tx;
       v.z = tz;
       v.yaw = tyaw;

@@ -19,10 +19,11 @@ s.crime = { ...s.crime, weapon: { id: "snowball" } };
 
 let slope = 1;
 let road = false;
+let piste = null;
 const world = {
   heightAt: () => 0,
   isOnRoad: () => road,
-  pisteAt: () => null,
+  pisteAt: () => piste,
   normalAt: (_x, _z, out) => out.set(0, slope, 0),
   collide: () => false,
   keepClear: { hit: () => false },
@@ -87,6 +88,7 @@ s.player.x = 50;
 for (const [why, set, unset] of [
   ["without a snowball", () => (s.crime.weapon = null), () => (s.crime.weapon = { id: "snowball" })],
   ["on a road", () => (road = true), () => (road = false)],
+  ["on a piste", () => (piste = { id: 1 }), () => (piste = null)],
   ["on a steep slope", () => (slope = 0.8), () => (slope = 1)],
   ["on skis", () => (s.player.mode = "ski"), () => (s.player.mode = "walk")],
   ["indoors", () => (s.interior = { id: "x" }), () => (s.interior = null)],

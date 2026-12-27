@@ -74,7 +74,7 @@ for (const [op, data, why] of [
   ok(!M.validLantern(op, data), `refused: ${op} with ${why}`);
 ok(
   [M.PUT, M.GONE, M.ASK].every((op) => M.validQuest(op, M.LANTERN_QID, op === M.PUT ? PUT : op === M.GONE ? [5] : [])),
-  "its words pass the relay's own rule, on an old server too",
+  "its words pass the relay's own rule, on a server from before the lanterns too",
 );
 ok(M.mayLantern(M.PUT, PUT, [0]) && !M.mayLantern(M.PUT, PUT, null), "the server takes them only from a player it has seen");
 ok(
@@ -348,18 +348,40 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   ok(ofB() === M.MAX_MINE, `friends see the full page's own lanterns (${ofB()})`);
   const asksBefore = b.sent.filter(([op]) => op === M.ASK).length;
   friends[0].online = false;
+  r.run(7);
+  b.refuse = 3;
   let fewest = ofB();
-  for (let t = 0; t < 12; t += 0.1) {
+  for (let t = 0; t < 8; t += 0.1) {
     r.run(0.1);
     fewest = Math.min(fewest, ofB());
   }
   ok(b.book.list.length === M.MAX_SHOWN, `and asks for them when one goes (${b.book.list.length})`);
   const asks = b.sent.filter(([op]) => op === M.ASK).slice(asksBefore);
-  ok(asks.length === 1 && asks[0][1][0] === M.STAYED && asks[0][2] === true, `asking as one who stayed (${JSON.stringify(asks)})`);
+  ok(asks.length === 1 && asks[0][1][0] === M.STAYED && asks[0][2] === true, `asking as one who stayed, until it is heard (${JSON.stringify(asks)})`);
   ok(fewest === M.MAX_MINE, `so its own lanterns never leave a friend's page (${fewest})`);
   b.online = false;
   r.join(2).run(1);
   ok(ofB() === 0, "while a newcomer with the same number is forgotten");
+}
+
+{
+  const r = room();
+  const b = r.join(2);
+  const old = r.join(3);
+  const heard = old.book.hear.bind(old.book);
+  old.book.hear = (id, op, data) => void (op === M.ASK && data.length ? null : heard(id, op, data));
+  r.run(2);
+  b.book.begin(10, 0);
+  old.book.begin(20, 0);
+  r.run(2);
+  const told = old.sent.length;
+  b.book.hear(9, M.PUT, [1, 1010, 0, 1]);
+  b.book.remove(b.book.list.find((l) => l.owner === 3));
+  r.run(4);
+  ok(
+    b.sent.some(([op, data]) => op === M.ASK && data[0] === M.STAYED) && old.sent.length === told && seen(old) === "0:20,0:1 2:10,0:1",
+    `a page of the release before hears nothing in that question: it keeps the asker's lanterns and tells nothing again (${seen(old)})`,
+  );
 }
 
 if (bad) process.exit(1);

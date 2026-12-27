@@ -7,6 +7,8 @@ import { TOUCH } from "../ui/device";
 import { allBeastsHere, loadOtherBeasts } from "../npc/beast/data";
 import { LoadingScreen } from "../ui/screens";
 import type { Game } from "./game";
+import { mayOpenAgain, openPageAgain } from "./newPage";
+import type { StartHow } from "../profiles";
 import { spawnYaw as facingDoor } from "./spawnFacing";
 import { season } from "../season";
 import { welcomeLine } from "../season/greeting";
@@ -24,20 +26,43 @@ let introLoad: IntroModule | null = null;
 export const loadIntro = (): IntroModule =>
   (introLoad ??= import("../../../places/levi/content/intro").catch((e) => (console.warn("[intro] failed to load", e), null)));
 
-/** Nobody sets out before every animal has its body: usually they are here long before, on a slow line it shows. */
-const waitForAnimals = async (g: Game): Promise<boolean> => {
+const LATE_WAIT_MS = 45_000;
+const LATE_TEXT = "The rest of the game did not arrive. Check your connection and try again, or reload the page.";
+const BROKEN_TEXT = "A part of the game did not start. Try again, or reload the page.";
+
+const allHere = (g: Game): boolean => allBeastsHere() && g.late.here;
+
+const loadRest = async (g: Game): Promise<void> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // the animals first: on a slow line the features wait their turn behind them, and that is no silence
+  await loadOtherBeasts();
+  const tooLong = new Promise<never>((_, no) => (timer = setTimeout(no, LATE_WAIT_MS, new Error("late features: no answer"))));
+  try {
+    await Promise.race([g.late.ready(), tooLong]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/** Nobody sets out before every animal has its body and every feature runs: usually they are here long before, on a slow line it shows. */
+const waitForRest = async (g: Game, how: StartHow, filmSeen: boolean): Promise<boolean> => {
   const { run } = g;
   g.title.hide(); // its keys could pick another character for this trip, or start a second try under the error
   run.introPlaying = true;
   try {
-    for (;;) {
-      const screen = new LoadingScreen("Waking the animals…");
+    for (let asked = false; ; asked = true) {
+      const screen = new LoadingScreen(allBeastsHere() ? "Waking the village…" : "Waking the animals…");
       try {
-        await loadOtherBeasts();
+        await loadRest(g);
         return true;
       } catch (e) {
-        console.error("[beasts] not loaded", e);
-        const text = e instanceof Error ? e.message : String(e);
+        console.error("[trip] not all of the game loaded", e);
+        const { active } = g.profiles.store;
+        const onlyCode = allBeastsHere();
+        // a trip carried on in place would not stay in place in a new page, so that one is the player's choice
+        const may = onlyCode && active && mayOpenAgain(g.profiles, asked) && (asked || !run.keepPlace);
+        if (may && (await openPageAgain(how, active.id, filmSeen))) return await new Promise<never>(() => {});
+        const text = !onlyCode ? (e instanceof Error ? e.message : String(e)) : g.late.broken ? BROKEN_TEXT : LATE_TEXT;
         const again = await new Promise<boolean>((choose) => screen.error(text, { again: () => choose(true), title: () => choose(false) }));
         if (!again) return false;
       } finally {
@@ -90,13 +115,18 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   const chosen = profiles.store.active;
   const saved = profiles.activeSave();
   if (!saved || !deserialize(saved)) fresh = true;
-  if (fresh && !MEET_START) {
+  const filmSeen = run.filmSeen === chosen?.id;
+  run.filmSeen = null;
+  if (fresh && !MEET_START && !filmSeen) {
     g.cover.drop();
     title.hide();
     hud.root.style.display = "none";
     await showFilm(g);
   }
-  if (!allBeastsHere() && !(await waitForAnimals(g))) return backToTitle(g);
+  if (!allHere(g)) {
+    const how = atHotel ? "hotel" : fresh ? "fresh" : profiles.flyIn ? "fly" : "play";
+    if (!(await waitForRest(g, how, fresh && !MEET_START))) return backToTitle(g);
+  }
   if (profiles.store.active !== chosen || profiles.activeSave() !== saved) {
     // an import that was still loading came in meanwhile: this trip would be written over its save
     return backToTitle(g);

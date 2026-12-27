@@ -79,6 +79,17 @@ const feat = (id, after, extra = {}) => defineFeature(id, { after, mount: (ctx) 
   throws(() => host.provide("late", 3), /feature id/, "main.ts cannot publish a feature's id");
 }
 {
+  trace.length = 0;
+  const host = new FeatureHost([feat("first", [])], core());
+  host.start();
+  host.provide("net", 1);
+  host.finish(null);
+  host.add([feat("cake", ["dogs"]), feat("dogs", ["net", "first"])]);
+  ok(trace.join() === "first,dogs,cake", `add() mounts what came after the start, in the order it asks for: ${trace}`);
+  throws(() => host.add([feat("lost", ["nobody"])]), /"lost" needs "nobody"/, "add() names a feature that cannot mount");
+  throws(() => host.add([feat("first", [])]), /defined twice/, "add() refuses an id that is there already");
+}
+{
   globalThis.window = {};
   let late;
   const host = new FeatureHost(
@@ -264,6 +275,16 @@ ok(!order, `no loop between the features' \`after\` lists${order}`);
 for (const id of ids.keys()) ok(!published.has(id), `main.ts does not also publish feature id "${id}"`);
 const unlisted = files.flatMap((f) => unlistedGets(fs.readFileSync(f, "utf8")).map((name) => `${path.relative(ROOT, f)} → ${name}`));
 ok(unlisted.length === 0, `every ctx.get() at mount time names something in the feature's \`after\`${unlisted.length ? ": " + unlisted.join(", ") : ""}`);
+const isLate = (file) => file.endsWith(".late.feature.ts");
+const lateIds = [...ids].filter(([, f]) => isLate(f)).map(([id]) => id);
+ok(lateIds.length > 0, `features that load after the title were found: ${lateIds.join(", ")}`);
+const tooEarly = afters.filter(([f, a]) => !isLate(f) && lateIds.includes(a));
+ok(!tooEarly.length, `no feature that loads at once waits for one that loads after the title${tooEarly.map(([f, a]) => ` ${f} → ${a}`).join(",")}`);
+const carriers = files.filter((f) => isLate(f) && /\.carry\(|onWorldLive\(/.test(fs.readFileSync(f, "utf8")));
+ok(
+  !carriers.length,
+  `no late feature holds what the title screen needs (saves carried between devices, a moving title)${carriers.map((f) => ` ${f}`).join(",")}`,
+);
 const unknown = afters.filter(([, a]) => !ids.has(a) && !published.has(a));
 ok(
   unknown.length === 0,

@@ -167,7 +167,7 @@ const SAD = anyOf([
   `(?:lost|buried) my ${DEAR}`,
   "nobody (?:wants to|came|comes|talks|cares)|(?:doesnt|dont|does not) (?:talk|speak) to me|(?:dont|do not) know anyone",
   "(?:feel|feeling|im|am)(?: [a-z]+)? (?:down|empty|lost inside|stressed|worried|alone|unhappy|awful|terrible)|(?:horrible|terrible|awful|worst) (?:day|week|year)",
-  "worried about my|(?:lost my job|got fired|failed my exams?)|cant sleep|fight all the time|(?:laughed at me|call me|calls me|made fun of me)",
+  "worried about my|(?:lost my job|got fired|failed my exams?)|cant sleep|fight all the time|(?:laugh(?:s|ed|ing)? at me|call me|calls me|made fun of me)",
   "when you are alone|without my (?:[a-z]+)|break ?up|doesnt remember (?:me|who)|i miss (?:my|him|her|them|home)",
   "(?:my|the|a|his|her) funeral|(?:he|she|they) (?:died|passed away)",
   "(?:i |im |am |feel |feeling |so |really |very )(?:sad|depressed|heartbroken|miserable|anxious|hopeless|worthless|empty inside|scared|afraid|terrified|frightened|grieving)",

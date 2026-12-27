@@ -5,7 +5,7 @@ import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { seatLook } from "./src/npc/riders.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, npcInRange, F, SKI_PATROL, SKI_AKJA, SKI_PUPIL, SKI_LIFT } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera, Scene } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts"; export { NpcSystem } from "./src/npc/index.ts"; export { installBeast } from "./src/npc/beast/data.ts"; export { BEASTS } from "./src/npc/beast/list.ts";`,
+    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { seatLook } from "./src/npc/riders.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, npcInRange, F, SKI_PATROL, SKI_AKJA, SKI_PUPIL, SKI_LIFT, KNOWS_SLOT, KNOWS_LIFT, FX_TALK } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera, Scene } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts"; export { NpcSystem } from "./src/npc/index.ts"; export { installBeast } from "./src/npc/beast/data.ts"; export { BEASTS } from "./src/npc/beast/list.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -105,7 +105,7 @@ for (const [k, v] of Object.entries(m.F))
     },
     net: {
       client: { isOnline: true, watch: false },
-      serverFx: m.FX_NPCS | m.FX_CROWD | m.FX_SKIERS,
+      serverFx: m.FX_NPCS | m.FX_CROWD | m.FX_SKIERS | m.FX_TALK,
       selfId: 3,
       remotes: { map: players, serverNow: () => 0 },
     },
@@ -121,7 +121,8 @@ for (const [k, v] of Object.entries(m.F))
   });
   let messages = 0;
   share.frame(0.1, false, false);
-  share.onWire(["L", 5, 0]);
+  const knows = [m.KNOWS_SLOT, m.NPC_KIND.say, 0, 0, 0, 0, 0, m.KNOWS_LIFT];
+  share.onWire(["L", 5, 0, knows]);
   const run = (seconds) => {
     out.length = 0;
     messages = 0;
@@ -165,6 +166,7 @@ for (const [k, v] of Object.entries(m.F))
     out.length = 0;
     share.frame(0.1, true, false);
     for (const e of out) {
+      if (e[1] !== m.NPC_KIND.skier) continue;
       widest = Math.max(widest, i - (at.get(e[0]) ?? i));
       at.set(e[0], i);
     }
@@ -220,6 +222,40 @@ for (const [k, v] of Object.entries(m.F))
     [...fromLift()].some((x) => x < 30),
     "but those near where the friend went take their place",
   );
+  const full = run(8).length;
+  const said = out.filter((e) => e[1] === m.NPC_KIND.say);
+  check(
+    said.length === 2 && said.every((e) => e[0] === m.KNOWS_SLOT && (e[7] & m.KNOWS_LIFT) !== 0 && e.length === m.NPC_HEAD_LEN),
+    `every few seconds I say that I know lift skiers, in an entry the room lets through, also when every message is full (${said.length} in 8 s, ${full} poses)`,
+  );
+  players.set(6, { cur: { x: 30, z: 0, interior: "", mode: "walk" } });
+  share.onWire(["L", 6, 0]);
+  run(1);
+  const held = run(2);
+  check(
+    !held.some((e) => e[4] === 3000) && held.some((e) => e[4] === 1000),
+    "near a friend whose older version never says so, nobody from the lift is sent: they have their own. The other skiers are",
+  );
+  players.get(6).cur.interior = "v1";
+  run(1);
+  check(fromLift().size === 16, "unless that friend is indoors");
+  players.get(6).cur.interior = "";
+  run(1);
+  share.onWire(["L", 6, 0, [m.KNOWS_SLOT, m.NPC_KIND.say, 3000, 0, 0, 0, 0, 0]]);
+  check(fromLift().size === 0, "nor when what they say they know is something else");
+  share.onWire(["L", 6, 0, knows]);
+  run(1);
+  check(fromLift().size === 16, "and once they have reloaded and say so, all are sent again");
+  const realNow = performance.now;
+  performance.now = () => realNow.call(performance) + 61_000;
+  share.onWire(["L", 5, 0]);
+  share.onWire(["L", 6, 0]);
+  run(1);
+  check(fromLift().size === 0, "a friend who has not said so for a minute is not believed for ever");
+  performance.now = realNow;
+  share.onWire(["L", 5, 0, knows]);
+  players.delete(6);
+  run(1);
   const crowd = ski.skiers.slice(115, 129);
   crowd.forEach((k, i) =>
     Object.assign(k, { active: true, x: i * 2, y: 0, z: -40, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" }),
@@ -502,6 +538,11 @@ const plain = m.makeLook(new m.Rng(31), "ski");
   const kid = own.adopt(copyOf({ z: -96, plough: true, look: kids[0] }), b);
   own.release(b);
   check(kid.active && kid.leader === null, "nobody follows a skier that was given back");
+}
+{
+  const { share, entry } = watching();
+  share.onWire(["L", 1, clock, entry(1, -100, red), [m.KNOWS_SLOT, m.NPC_KIND.say, 0, 0, -10000, 0, 0, m.KNOWS_LIFT]]);
+  check(share.copies.size === 1 && share.stats.heard === 1, "a friend's word that they know lift skiers comes with their skiers and shows nobody");
 }
 {
   const { own, share, camera, entry, tick, riders } = watching();

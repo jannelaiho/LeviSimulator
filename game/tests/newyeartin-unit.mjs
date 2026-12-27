@@ -6,7 +6,7 @@ const M = await bundleWorld(`
 export * from "./src/newyeartin/cast.ts";
 export * from "./src/newyeartin/wire.ts";
 export * from "./src/newyeartin/kept.ts";
-export { drawLump } from "./src/newyeartin/lump.ts";
+export { drawLump, lumpLow } from "./src/newyeartin/lump.ts";
 export { GeoBag } from "./src/interiors/geo.ts";
 export { SHAPES, lumpBlobs } from "./src/newyeartin/shapes.ts";
 export { TinStand, FEET, BUCKET, FIRE } from "./src/newyeartin/stand.ts";
@@ -225,6 +225,31 @@ for (const [op, data, fine] of [
     }
   });
   ok(box.lo > -0.13 && box.hi < 0.13 && box.hi - box.lo > 0.08, "a lump drawn small is small");
+  ok(
+    M.keepsUnderDate(false, "levi.example") && !M.keepsUnderDate(true, "levi.example") && !M.keepsUnderDate(true, undefined),
+    "under a date moved by hand a player's lump is not kept",
+  );
+  ok(M.keepsUnderDate(true, "localhost") && M.keepsUnderDate(true, "127.0.0.1"), "but a local test may keep one");
+  const lowest = (seed) => {
+    const bag = new M.GeoBag();
+    M.drawLump(bag, seed, 0.085);
+    let low = Infinity;
+    bag.build({}).traverse((o) => {
+      const p = o.geometry?.attributes.position;
+      for (let i = 0; p && i < p.count; i++) low = Math.min(low, p.getY(i));
+    });
+    return low;
+  };
+  let off = 0;
+  let span = [0, -9];
+  for (const id of shapes)
+    for (const seed of seeds.filter((v) => M.shapeOf(v) === id).slice(0, 8)) {
+      const low = M.lumpLow(seed);
+      off = Math.max(off, Math.abs(lowest(seed) - low * 0.085));
+      span = [Math.min(span[0], low), Math.max(span[1], low)];
+    }
+  ok(off < 0.004, `every shape's lowest point is known to within ${(off * 1000).toFixed(1)} mm, so none floats over its foot on the shelf`);
+  ok(span[0] > -1.4 && span[1] < -0.15 && span[1] - span[0] > 0.3, "flat shapes reach less far down than tall ones");
 }
 
 ok(M.seasonAt(Date.UTC(2026, 11, 27, 10)).id === "nye" && M.seasonAt(Date.UTC(2027, 0, 6, 10)).id === "nye", "27 December to 6 January are the season");

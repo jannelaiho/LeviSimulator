@@ -23,6 +23,7 @@ await build({
       `export { Guests, roomId, decorMask, decorMessage } from "./src/cabins/guests.ts";`,
       `export { nextOnShelf, shelfTitle } from "./src/fishnet/shelf.ts";`,
       `export { tinLine, tinToWire } from "./src/newyeartin/kept.ts";`,
+      `export { shapeOf } from "./src/newyeartin/cast.ts";`,
       `export { FISHNET_QID, validNetLift, validQuest } from "./src/net/protocol.ts";`,
       `export { heardLift, liftMessage } from "./src/fishnet/wire.ts";`,
       `export { ShownFinds } from "./src/fishnet/shownFinds.ts";`,
@@ -347,6 +348,28 @@ const liftAll = (s, today) => {
     return n;
   })();
   ok(withTin > last && withTin < last + 4400, `a kept New Year's tin stands on it too, for ${withTin - last} triangles`);
+  const ys = (tin) => {
+    const b = new g.GeoBag();
+    g.drawShelf(b, [], tin);
+    const out = [];
+    b.build({}).traverse((o) => {
+      const p = o.geometry?.attributes.position;
+      for (let i = 0; p && i < p.count; i++) out.push(p.getY(i));
+    });
+    return out;
+  };
+  const footTop = Math.max(...ys(null)) + 0.016;
+  const gaps = {};
+  for (let seed = 0; seed < 400; seed++) {
+    const gap = Math.min(...ys(seed).filter((y) => y > footTop + 1e-4)) - footTop;
+    const shape = g.shapeOf(seed);
+    gaps[shape] = Math.max(gaps[shape] ?? 0, gap);
+  }
+  const worst = Object.entries(gaps).sort((a, b) => b[1] - a[1])[0];
+  ok(
+    Object.keys(gaps).length === 11 && worst[1] < 0.012,
+    `every shape of lump stands on its foot (the ${worst[0]} is furthest off, ${(worst[1] * 1000).toFixed(1)} mm)`,
+  );
   const tinOnly = g.cabinLayout("cabin1", "Kelo cabin", [], [], false, 4243);
   ok(has(tinOnly) && tinOnly.props.find((p) => p.t === "findShelf").s === "tin4243", "the shelf goes up for a lump alone");
   ok(

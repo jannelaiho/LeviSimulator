@@ -47,10 +47,6 @@ export function parseRoom(id: unknown): { cabin: string; token: string } | null 
 }
 
 /** Decorations as bits in DECOR order. DECOR is append-only, so a bit always means the same thing on the wire. */
-/** What a host sends of a room: older games read the first three and stop there. */
-export const decorMessage = (room: string, mask: number, finds: number, tin: number): (string | number)[] =>
-  tin ? [room, mask, finds, tin] : [room, mask, finds];
-
 export function decorMask(list: readonly DecorId[]): number {
   let m = 0;
   for (let i = 0; i < DECOR.length; i++) if (list.includes(DECOR[i].id)) m |= 1 << i;
@@ -62,6 +58,10 @@ export function decorFromMask(mask: number): DecorId[] {
   for (let i = 0; i < DECOR.length; i++) if (mask & (1 << i)) out.push(DECOR[i].id);
   return out;
 }
+
+/** What a host sends of a room: older games read the first three and stop there. */
+export const decorMessage = (room: string, mask: number, finds: number, tin: number): (string | number)[] =>
+  tin ? [room, mask, finds, tin] : [room, mask, finds];
 
 export interface Pass {
   host: number;

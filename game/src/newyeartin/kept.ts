@@ -23,6 +23,9 @@ export function keptTin(s: SimState): TinState | null {
   return t && typeof t === "object" && isWinter(t.winter) && isInt(t.seed, 0, SEED_MAX) ? (t as TinState) : null;
 }
 
+/** A lump cast under a date moved by hand is kept only where the game runs on the player's own machine. */
+export const keepsUnderDate = (moved: boolean, host: string | undefined): boolean => !moved || host === "localhost" || host === "127.0.0.1";
+
 /** An entry written by a newer game is left for that game. */
 const fromLater = (s: SimState): boolean => {
   const v: unknown = (s.tin as { v?: unknown } | undefined)?.v;

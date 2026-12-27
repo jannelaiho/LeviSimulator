@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import { GeoBag, type MatClass } from "../interiors/geo";
-import { drawLump } from "../newyeartin/lump";
+import { drawLump, lumpLow } from "../newyeartin/lump";
 import { seedOfToken } from "../newyeartin/kept";
 import { type FindId, isFind } from "./finds";
 import type { NetPlace } from "./place";
@@ -157,13 +157,14 @@ const PINE = "#b98d5c";
 const LUMP_AT = { x: -0.56, z: -0.07 } as const;
 const LUMP_M = 0.085;
 const LUMP_FOOT = { r: 0.05, h: 0.016 } as const;
+const LUMP_SINKS = 0.003;
 const TIN_INDOORS = "#8f9aa5";
 
 /** New Year's tin on a small foot at the end of the top board, in front of where the ski lies. */
 function keptLump(b: GeoBag, seed: number): void {
   b.push(LUMP_AT.x, TOP_Y + BOARD_T, LUMP_AT.z, 0.2);
   b.cyl(0, 0, 0, LUMP_FOOT.r, LUMP_FOOT.h, "#5b4634", 9);
-  b.push(0, LUMP_FOOT.h + LUMP_M, 0);
+  b.push(0, LUMP_FOOT.h - LUMP_SINKS - lumpLow(seed) * LUMP_M, 0);
   drawLump(b, seed, LUMP_M, TIN_INDOORS);
   b.pop();
   b.pop();

@@ -24,6 +24,8 @@ interface Near {
   d: number;
 }
 
+const onOwnFeet = ({ player: { mode } }: SimState): boolean => mode === "walk" || mode === "ski" || mode === "inside";
+
 export class PlayerGive {
   readonly give: GiveNet;
   private menuItems: GiveItem[] = [];
@@ -44,16 +46,16 @@ export class PlayerGive {
     net.onMute((id, on) => on && this.give.inc?.from === id && this.give.decline());
     net.listenQuest(GIVE_QID, (id, nick, op, data) => void this.give.receive(id, nick, op, GIVE_QID, data));
 
-    registerAction({
-      id: "social:take",
-      priority: PRIORITY.pickUp + 20,
-      where: "both",
-      label: () => {
-        const l = this.give.pendingLabel();
+    const take = {
+      label: (s: SimState) => {
+        const l = onOwnFeet(s) ? this.give.pendingLabel() : null;
         return l ? escapeHtml(l) : null;
       },
-      run: () => this.give.accept(),
-    });
+      run: () => void this.give.accept(),
+    };
+    // An offer lasts seconds: it goes before getting up from a bench, and indoors before the counter and the seats.
+    registerAction({ id: "social:take", priority: PRIORITY.seat + 1, where: "outdoors", ...take });
+    registerAction({ id: "social:take:in", priority: PRIORITY.interior + 24, where: "indoors", ...take });
     registerAction({
       id: "social:give",
       yields: true,
@@ -86,7 +88,7 @@ export class PlayerGive {
 
   nearest(s: SimState): Near | null {
     const p = s.player;
-    if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "inside") return null;
+    if (!onOwnFeet(s)) return null;
     const me = s.interior ?? p;
     const room = s.interior?.id ?? "";
     let best: Near | null = null;

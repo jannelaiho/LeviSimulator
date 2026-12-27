@@ -1172,6 +1172,7 @@ const DEFS: AchDef[] = [
     rw: [H],
     hidden: true,
   },
+  { id: "clink", group: "Multiplayer", name: "Kippis!", desc: "Clink glasses with another player.", m: "deed:clink", n: [1], pts: [5], rw: [E] },
 ];
 
 export const ACHIEVEMENTS: AchDef[] = DEFS.filter((d) => d.on !== false);

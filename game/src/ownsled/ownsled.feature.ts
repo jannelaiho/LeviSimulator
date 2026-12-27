@@ -153,7 +153,7 @@ function placeActions(ctx: AppContext, places: Place[], changed: () => void): vo
   ctx.debug("ownsled", { places, rows, pick, sled: () => sledOf(ctx.state()), vehicle: () => ownVehicle(ctx.state()) });
 }
 
-function shareSled(ctx: AppContext): { refresh(s: SimState): void; block(s: SimState): void } {
+function shareSled(ctx: AppContext): { refresh(s: SimState): void; block(s: SimState): void; others: ReadonlyMap<number, ParkedSled> } {
   const net = ctx.get("net");
   const solids = new SledSolids();
   const parked = new ParkedSleds(ctx.scene, ctx.world, (x, z) => solids.without(() => !ctx.simWorld.collide({ x, y: 0, z }, 0.7)));
@@ -190,7 +190,14 @@ function shareSled(ctx: AppContext): { refresh(s: SimState): void; block(s: SimS
     moved = false;
   };
   ctx.debug("parkedSleds", { stands: parked.stands });
-  return { refresh, block };
+  return { refresh, block, others: share.others };
+}
+
+declare module "../features/context" {
+  interface Handles {
+    /** where the other players' own snowmobiles stand, by player */
+    ownsled: { others: ReadonlyMap<number, { x: number; z: number }> };
+  }
 }
 
 export default defineFeature("ownsled", {
@@ -224,5 +231,6 @@ export default defineFeature("ownsled", {
       shared.refresh(s);
       shared.block(s);
     });
+    return { others: shared.others };
   },
 });

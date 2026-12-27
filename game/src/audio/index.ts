@@ -118,8 +118,8 @@ type BodyLike = { x: number; z: number; y?: number; role?: string | null };
 export const ROTOR = 9;
 /** a sound further off than this many times its full-volume distance is under a thirtieth of its volume */
 const EARSHOT_REFS = 30;
-const WALL_HZ = 1200;
-const WALL_GAIN = 0.35;
+const WALL_HZ = 2000;
+const WALL_GAIN = 0.5;
 export const wallInto = (e: Engine): BiquadFilterNode => e.filter("lowpass", WALL_HZ, 0.7, e.gain(WALL_GAIN, e.amb));
 
 /** snow under skis and runners: a fast run is about as loud as a bar, not louder than everything */
@@ -251,6 +251,8 @@ export class GameAudio {
   private crowdT = 6;
   private insideT = 2;
   venueMusicGain = 1;
+  /** Turns down the music of the room the player is in; 1 is the room's own level. */
+  roomMusicDown = 1;
   private loylyT = 10;
   private heartT = 0;
   private sirenT = 0;
@@ -1356,7 +1358,7 @@ export class GameAudio {
         const late = pal && !inHours(hour, pal.open) && !(v?.arena && gig) ? 0.35 : 1;
         const ov = this.override?.vol ?? 1;
         const lvl = slot.key === "jb" ? (pal?.level ?? 0.75) * ov * 0.85 : bandOv ? 0.68 * ov : (pal?.level ?? 0) * late * this.venueMusicGain;
-        slot.g.set(lvl, 0.4);
+        slot.g.set(lvl * this.roomMusicDown, 0.4);
         slot.lpS.set(v?.v.kind === "sauna" ? 300 : 16000, 0.35);
         setPos(slot.pan, m[0], m[1], m[2]);
         continue;

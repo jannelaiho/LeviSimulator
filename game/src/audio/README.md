@@ -76,6 +76,8 @@ traffic adds one object to `audio.motors` and updates it in place (`type` as in 
 
 `opts.outside` marks a placed sound that is out in the open and should still be heard indoors, such as the fireworks:
 while the player is in a room it goes through one shared low-pass and a lower gain (the wall) and gets no room echo.
+`audio.roomMusicDown` (1 is the room's own level) turns down the music of the room the player is in; the season sets it
+over a New Year's midnight (`roomMusicAt`, `season/newYear.ts`), so that the bangs are heard under it.
 It works for a placed sound on the ambience bus only (`bus: "amb"` and a position); any other is played as usual. In a
 room the camera is not in the world, so such a sound is placed as heard from the player's spot at the door.
 `opts.share` caps how many voices all sounds given a share hold together, so that a crowd of them (a firework finale)
@@ -101,6 +103,15 @@ file is plain JSON (`{ seconds, events: [{ at, name, rel, opts }] }`, `rel` in m
 that is not built yet can be tried by writing one by hand and naming a scene. The scene gives
 only what loops (street, crowd talk, music): every single sound comes from the file, the recorded steps, laughs and
 glasses too, so nothing is heard twice. It has no traffic or weather, and times are the recording machine's wall time.
+
+A quiet sound in a loud room (a bang through a bar's wall under its music) cannot be read from that render. `--events-only`
+renders the recorded sounds alone, in the same scene (the room, its echo, the wall) with the scene's loops and music
+silent, then the room without them, and prints the sounds' loudest 0.4 s over the room's mean in each octave from 125 Hz
+to 8 kHz, and the clearest octave, also for a phone speaker (500 Hz and up). As a rule of thumb a sound that is above
+the room in some octave is heard, one more than 10 dB under it in every octave is not, and between the two only
+listening tells. The sounds alone miss the limiter's share of a loud room. A sound from outside that was recorded
+indoors is placed from where the player went in, as the game places it. `--room-music 0.25` plays the room's music at that
+share of its own level, as `audio.roomMusicDown` does in the game (a bar over New Year's midnight).
 
 Settings: `audio.getSettings()`, `audio.setSettings({ master, music, sfx, ambience, muted })` (0..1, saved in
 localStorage `levisim.audio.v1`), `audio.toggleMute()`, `audio.onSettings(fn)`.

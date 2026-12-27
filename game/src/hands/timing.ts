@@ -18,6 +18,7 @@ export const BEND_BELOW_M = 0.45;
 export const STOW_AT = 0.9;
 export const OFFER_MAX_S = 10;
 export const RAISE_MAX_S = 6;
+export const TWIST_MAX = 0.6;
 export const CLINK_S = 1.9;
 /** The glasses touch this long after both start. */
 export const CLINK_AT = 0.45;
@@ -53,6 +54,7 @@ export interface ArmAt {
   out: number;
   tw: number;
   lean: number;
+  roll?: number;
 }
 
 /** A thing that stands or leans travels as a take or give of nothing, which every version of the game accepts. */

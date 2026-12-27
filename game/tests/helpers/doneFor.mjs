@@ -4,7 +4,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rm
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { changedArtShader, OWN, touchesArtShaders } from "./artShaders.mjs";
-import { changedLooks, sameCode, UNDRAWN } from "./changesLooks.mjs";
+import { changedLooks, drawsItself, sameCode, UNDRAWN } from "./changesLooks.mjs";
 
 /** The looks that look-pairs.mjs pictures, one sheet each. */
 export const STYLES = ["painted", "kunta"];
@@ -47,7 +47,8 @@ function mark(repo, from, to, counts) {
   const git = gitIn(repo);
   const after = to ?? filesAsTree(repo);
   const names = git("diff", "--name-only", "--no-renames", from, after).split("\n");
-  const files = names.filter((file) => file && counts(file, after));
+  const read = (file, tree) => (git("ls-tree", tree, "--", file) ? git("show", `${tree}:${file}`) : "");
+  const files = names.filter((file) => file && counts(file, (tree = after) => read(file, tree)));
   if (!files.length) return "";
   const how = "-U3 --inter-hunk-context=0 --diff-algorithm=myers --indent-heuristic --binary --no-renames --no-ext-diff --no-textconv --no-color";
   const diff = git("diff", ...how.split(" "), "--src-prefix=a/", "--dst-prefix=b/", from, after, "--", ...files);
@@ -58,15 +59,18 @@ function mark(repo, from, to, counts) {
   return createHash("sha256").update(said.join("\n")).digest("hex").slice(0, 12);
 }
 
-export const looksMark = (repo, from, to) => mark(repo, from, to, drawn);
+/** Code beside drawn code that itself uses no three.js and names no material, shape, light or colour, such as a feature's rules, draws nothing: changing it leaves pictures and a passed shader check valid. */
+const draws = (from) => (file, read) => drawn(file) && drawsItself(file, [() => read(from), read]);
+const breaksShaders = (from) => (file, read) =>
+  draws(from)(file, read) || OWN.includes(file) || touchesArtShaders(file, read) || touchesArtShaders(file, () => read(from));
 
-export function shadersMark(repo, from, to) {
-  const read = (file, tree) => {
-    const git = gitIn(repo);
-    return git("ls-tree", tree, "--", file) ? git("show", `${tree}:${file}`) : "";
-  };
-  return mark(repo, from, to, (file, tree) => drawn(file) || OWN.includes(file) || touchesArtShaders(file, () => read(file, tree)));
-}
+export const looksMark = (repo, from, to) => mark(repo, from, to, draws(from));
+export const shadersMark = (repo, from, to) => mark(repo, from, to, breaksShaders(from));
+
+/** The marks as they were made before logic beside drawn code stopped counting: sheets and passed checks named by them still hold. */
+export const looksMarkOfAllCode = (repo, from, to) => mark(repo, from, to, drawn);
+export const shadersMarkOfAllCode = (repo, from, to) =>
+  mark(repo, from, to, (file, read) => drawn(file) || OWN.includes(file) || touchesArtShaders(file, read));
 
 /** The file name of a sheet; a sheet that does not show the whole change gets no mark. */
 export const sheetName = (style, looks) => `sheet-${style}${looks ? `-of-${looks}` : ""}.jpg`;
@@ -96,7 +100,8 @@ export function looksMarksStillGood(repo, base) {
     const names = git("diff", "--name-only", "--no-renames", commit, "HEAD").split("\n");
     return names.filter((file) => file && drawn(file)).every((file) => sameCode(repo, commit, "HEAD", file));
   });
-  const marks = [looksMark(repo, base, "HEAD"), ...alike.map((commit) => looksMark(repo, git("merge-base", base, commit).trim(), commit))];
+  const both = (from, to) => [looksMark(repo, from, to), looksMarkOfAllCode(repo, from, to)];
+  const marks = [...both(base, "HEAD"), ...alike.flatMap((commit) => both(git("merge-base", base, commit).trim(), commit))];
   return [...new Set(marks.filter(Boolean))];
 }
 
@@ -109,11 +114,14 @@ export function shadersPassed(repo, shaders) {
   return shaders !== "" && existsSync(file) && readFileSync(file, "utf8").split("\n").includes(shaders);
 }
 
+export const shadersCheckHolds = (repo, base) =>
+  shadersPassed(repo, shadersMark(repo, base, "HEAD")) || shadersPassed(repo, shadersMarkOfAllCode(repo, base, "HEAD"));
+
 /** What is still to be done before the review for the change between main and HEAD, or "" when nothing is. */
 const TO_DO = {
   shaders(repo, base) {
     const file = changedArtShader(repo, base);
-    if (!file || shadersPassed(repo, shadersMark(repo, base, "HEAD"))) return "";
+    if (!file || shadersCheckHolds(repo, base)) return "";
     return `${file} can change an art style's shaders, which no unit test compiles, and this checkout has no passed check of the change as it is now: run node tests/e2e/art-shaders.mjs from game/ (about 45 seconds) before the review`;
   },
   looks(repo, base, descriptionFile) {

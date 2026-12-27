@@ -1,12 +1,14 @@
 import type { QuestOp } from "../net/protocol";
 import { BUILT, type Lantern, MAX_MINE, MAX_SHOWN, ROOM_M, isBuilt, nearest, oldestOwnOver, stateOf } from "./rules.ts";
-import { ASK, GONE, PUT, type Put, decodePut, encodePut, SID_MAX, validLantern } from "./wire.ts";
+import { ASK, GONE, PUT, type Put, decodePut, encodePut, LANTERN_ROOM_ID, SID_MAX, validLantern } from "./wire.ts";
 
 const SEND_EVERY_S = 0.4;
 const ANSWER_MIN_S = 0.3;
 const ANSWER_SPREAD_S = 1.2;
 const OWNER_AWAY_S = 6;
+const TELL_AGAIN_S = 6;
 const NEVER_TOLD = -1;
+const SAME_SPOT_M = 0.005;
 
 export interface BookNet {
   online(): boolean;
@@ -97,9 +99,10 @@ export class LanternBook {
   }
 
   hear(id: number, op: string, data: readonly unknown[]): void {
-    if (id === this.net.selfId() || id <= 0 || !validLantern(op, data)) return;
+    if (id === this.net.selfId() || (id <= 0 && id !== LANTERN_ROOM_ID) || !validLantern(op, data)) return;
     if (op === ASK) {
-      this.forget(id);
+      if (id === LANTERN_ROOM_ID) return;
+      this.doubt(id);
       this.answerS = Math.min(this.answerS, ANSWER_MIN_S + this.random() * ANSWER_SPREAD_S);
       return;
     }
@@ -113,9 +116,11 @@ export class LanternBook {
       if (known) this.remove(known);
       return;
     }
-    const l = known ?? this.heardNew(id, p);
+    if (!known && id === LANTERN_ROOM_ID && this.at(p, true)) return;
+    const l = known ?? this.handedOver(id, p) ?? this.heardNew(id, p);
     if (!l) return;
     if (p.stage > l.stage) l.ringAgeS = 0;
+    l.doubtS = 0;
     l.x = p.x;
     l.z = p.z;
     l.y = this.ground.heightAt(p.x, p.z);
@@ -124,14 +129,32 @@ export class LanternBook {
     this.version++;
   }
 
-  /** Whoever asks has just come into the room and tells their own anew, so what an earlier holder of that number left is not theirs. */
-  private forget(id: number): void {
-    for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].owner === id) this.remove(this.list[i]);
+  /**
+   * Whoever asks tells their own anew. What they do not tell of goes: an arrival may hold the number of one who left.
+   * It waits for the telling, since a page that only caught up asks the same way and its lanterns must not blink.
+   */
+  private doubt(id: number): void {
+    for (const l of this.list) if (l.owner === id) l.doubtS = TELL_AGAIN_S;
+  }
+
+  private at(p: Put, own: boolean): Lantern | null {
+    for (const l of this.list) if ((l.owner === 0) === own && Math.abs(l.x - p.x) < SAME_SPOT_M && Math.abs(l.z - p.z) < SAME_SPOT_M) return l;
+    return null;
+  }
+
+  /** The room takes over the lantern of a builder who left, and gives it back to one who returns: the same lantern under another name. */
+  private handedOver(id: number, p: Put): Lantern | null {
+    const l = this.at(p, false);
+    if (!l || (id === LANTERN_ROOM_ID) === (l.owner === LANTERN_ROOM_ID)) return null;
+    l.owner = id;
+    l.sid = p.sid;
+    l.ownerAwayS = 0;
+    return l;
   }
 
   private heardNew(id: number, p: Put): Lantern | null {
     for (let inWay = this.inWay(p); inWay; inWay = this.inWay(p)) {
-      const yields = inWay.owner === 0 ? inWay.stage === 1 && id < this.net.selfId() : inWay.ownerAwayS > 0;
+      const yields = inWay.owner === 0 ? inWay.stage === 1 && id < this.net.selfId() : inWay.ownerAwayS > 0 || inWay.doubtS > 0;
       if (!yields) return this.miss();
       this.remove(inWay);
     }
@@ -141,10 +164,10 @@ export class LanternBook {
     for (const l of this.list) {
       if (l.owner !== 0) friends++;
       if (l.owner !== id) continue;
-      oldest ??= l;
+      if (!oldest || (l.doubtS > 0 && oldest.doubtS <= 0)) oldest = l;
       theirs++;
     }
-    if (oldest && theirs >= MAX_MINE) {
+    if (oldest && theirs >= MAX_MINE && id !== LANTERN_ROOM_ID) {
       this.remove(oldest);
       friends--;
     }
@@ -175,6 +198,7 @@ export class LanternBook {
       retell: false,
       ownerAwayS: 0,
       ringAgeS: 0,
+      doubtS: 0,
     };
     this.list.push(l);
     this.version++;
@@ -186,8 +210,9 @@ export class LanternBook {
       const l = this.list[i];
       l.ringAgeS += dt;
       if (l.owner === 0) continue;
-      l.ownerAwayS = this.net.inRoom(l.owner) ? 0 : l.ownerAwayS + dt;
-      if (l.ownerAwayS > OWNER_AWAY_S) this.remove(l);
+      l.ownerAwayS = l.owner === LANTERN_ROOM_ID || this.net.inRoom(l.owner) ? 0 : l.ownerAwayS + dt;
+      const untold = l.doubtS > 0 && (l.doubtS -= dt) <= 0;
+      if (untold || l.ownerAwayS > OWNER_AWAY_S) this.remove(l);
     }
     if (!this.net.online()) return;
     this.answerS -= dt;

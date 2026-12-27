@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { issueText, knownIn, MARKER, newFaults } from "../../tools/fault-watch.mjs";
+import { issueText, knownIn, MARKER, MODEL_MARKER, modelIssueText, newFaults, silentModel } from "../../tools/fault-watch.mjs";
 import { parseErrors } from "../src/telemetry/errors.ts";
 import { addErr, mergeErrDays } from "../worker/statsAgg.ts";
 
@@ -125,6 +125,33 @@ ok((await watch({ issues: others, second: [mine("closed", "aaaaaaaa")] })) === "
 ok(!/since=/.test(calls()), "however long ago that was");
 ok((await watch({ issues: [mine("closed", "dddddddd")] })) === "0 filed", "a closed one about something else changes nothing");
 ok((await watch({ key: "wrong" })) === "1 quiet" && (await watch({ down: true })) === "1 quiet", "a refused key or a GitHub that does not answer is a failure");
+{
+  const t = Date.UTC(2026, 11, 27, 14, 30);
+  const hour = (ago, f) => ({ t: t - 30 * 60_000 - ago * 3_600_000, f });
+  const model = (...hours) => silentModel({ t, hours });
+  const dead = model(hour(0, { "villager:fault": 2 }), hour(5, { "villager:fault": 1, "villager:day": 40, "villager:pace": 9 }));
+  ok(dead?.faults === 3 && dead.answers === 0, "a language model that only fails is noticed");
+  ok(model(hour(0, { "villager:fault": 2 })) === null, "two failures are not enough");
+  ok(model(hour(0, { "villager:fault": 3, "villager:answer": 3 })) === null, "nor a model that answers as often as it fails");
+  ok(model(hour(1, { "villager:fault": 9, "villager:answer": 2 }))?.answers === 2, "one that mostly fails is");
+  ok(
+    model(hour(25, { "villager:fault": 9 }), hour(2, { chat: 4 }), hour(1, {})) === null && silentModel({ t }) === null,
+    "what failed more than a day ago is over",
+  );
+  ok(model(hour(0, { "villager:fault": "9" }), hour(1, { "villager:fault": -4 }), null) === null, "counts that are no numbers are not believed");
+  const text = modelIssueText(dead);
+  ok(text.body.startsWith(MODEL_MARKER) && /failed 3 times and answered 0 times/.test(text.body) && !knownIn([text]).size, "its issue can be recognised");
+  const model1 = (state) => ({ state, body: text.body, html_url: "x" });
+  const hours = [{ t: Date.now() - 3_600_000, f: { "villager:fault": 4 } }];
+  answer = { t: Date.now(), faultsNow: [], hours };
+  ok((await watch()) === "0 filed" && /-f title=Lift-Lauri/.test(calls()), "and is opened");
+  ok((await watch({ issues: [model1("open")] })) === "0 quiet", "once");
+  ok((await watch({ issues: [model1("closed")] })) === "0 filed", "and again when it fails after that one was closed");
+  ok((await watch({ issues: [mine("open", "dddddddd")] })) === "0 filed", "an open issue about a fault does not hide it");
+  answer = { t: Date.now(), faultsNow: [row({ first: today })], hours };
+  ok((await watch({ issues: [model1("open")] })) === "0 filed" && !/Lift-Lauri/.test(calls()), "nor does it hide a fault");
+  ok((await watch()) === "0 filed" && calls().match(/-f title=/g).length === 2, "both can be told on the same day");
+}
 answer = { t: Date.now(), errors: [] };
 ok((await watch()) === "1 quiet", "and so are statistics of an older server");
 server.close();

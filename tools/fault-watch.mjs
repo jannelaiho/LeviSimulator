@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Reads the game's statistics and says which faults are new; with --file it opens one issue about them.
+// It also opens one when the talking villager's language model fails more often than it answers.
 //   STATS_KEY=… node tools/fault-watch.mjs [--url https://…] [--file --repo OWNER/REPO]
 // The issue is public and anyone can send the game a made-up report, so nothing free-form from a report goes in it, a place in the
 // code or a release included: only the kind, from a fixed list, the count and the fault's number. The rest is on the statistics page.
@@ -21,6 +22,9 @@ const KINDS = {
   died: "the page dies",
 };
 
+export const MODEL_MARKER = "<!-- model watch -->";
+const MODEL_HOURS = 24;
+
 const daysBefore = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
 /** Faults first seen lately that came at least three times since yesterday; `known` holds the numbers already in an issue. */
@@ -41,6 +45,26 @@ export function issueText(faults) {
   return {
     title: `Players meet a new fault: ${faults[0].kind}`,
     body: `${MARKER}\n## Problem\n\nThe game reported new faults:\n\n${rows.join("\n")}\n\nThe messages, releases and places in the code are on the statistics page, under the same numbers. Reports can be made up by anyone, so check that the fault is real before changing anything.\n\n## Spec\n\n- **Goal:** the fault no longer happens, or it is known to be harmless.\n- **Done when:** the cause is fixed and released, or this issue says why nothing needs to change. While this issue is open no other is filed.\n`,
+  };
+}
+
+/** The language model's answers and failures of the last day, when it failed at least three times and more often than it answered. */
+export function silentModel(stats) {
+  const count = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+  let answers = 0;
+  let faults = 0;
+  for (const h of Array.isArray(stats.hours) ? stats.hours : []) {
+    if (!(h?.t > stats.t - MODEL_HOURS * 3_600_000)) continue;
+    answers += count(h.f?.["villager:answer"]);
+    faults += count(h.f?.["villager:fault"]);
+  }
+  return faults >= ENOUGH && faults > answers ? { answers, faults } : null;
+}
+
+export function modelIssueText({ answers, faults }) {
+  return {
+    title: "Lift-Lauri's language model has stopped answering",
+    body: `${MODEL_MARKER}\n## Problem\n\nIn the last ${MODEL_HOURS} hours the language model behind the talking villager failed ${faults} times and answered ${answers} times. Players who talk to him get only his written lines.\n\nThe statistics page counts each reason for no answer, and the Worker's log says why under \`[villager]\`. The free daily amount of the model starts over at 00:00 UTC, and previews use the same amount.\n\n## Spec\n\n- **Goal:** he answers again, or he is switched off (\`TALKING_VILLAGER_ENABLED\` in \`game/src/flags.ts\`).\n- **Done when:** the cause is fixed and released, or this issue says why nothing needs to change. While this issue is open no other is filed about the model.\n`,
   };
 }
 
@@ -81,19 +105,25 @@ async function main(args) {
   const file = args.includes("--file");
   if (file && !/^[\w.-]+\/[\w.-]+$/.test(repo ?? "")) throw new Error("--file needs --repo OWNER/REPO");
   const gh = (...a) => JSON.parse(execFileSync("gh", ["api", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }));
-  let known = new Set();
+  const mine = [];
   if (file) {
     // Every earlier issue, however old: a fault that skips the one day the server keeps longest looks new again.
-    const mine = [];
     for (let page = 1; ; page++) {
       const list = gh(`repos/${repo}/issues?state=all&creator=app%2Fgithub-actions&per_page=100&page=${page}`);
-      mine.push(...list.filter((i) => i.body?.startsWith(MARKER)));
+      mine.push(...list.filter((i) => i.body?.startsWith(MARKER) || i.body?.startsWith(MODEL_MARKER)));
       if (list.length < 100) break;
     }
-    const open = mine.find((i) => i.state === "open");
-    if (open) return console.log(`fault-watch: issue ${open.html_url} is still open`);
-    known = knownIn(mine);
   }
+  const openWith = (marker) => mine.find((i) => i.state === "open" && i.body.startsWith(marker));
+  const silent = silentModel(stats);
+  if (silent) {
+    const text = modelIssueText(silent);
+    if (!file) console.log(`${text.title}\n\n${text.body}`);
+    else if (openWith(MODEL_MARKER)) console.log(`fault-watch: issue ${openWith(MODEL_MARKER).html_url} is still open`);
+    else console.log(`fault-watch: filed ${fileIssue(repo, text.title, text.body)}`);
+  }
+  if (openWith(MARKER)) return console.log(`fault-watch: issue ${openWith(MARKER).html_url} is still open`);
+  const known = knownIn(mine);
   const faults = newFaults(stats, today, known);
   if (!faults.length) return console.log("fault-watch: nothing new");
   const { title, body } = issueText(faults);

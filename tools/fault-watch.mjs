@@ -24,6 +24,8 @@ const KINDS = {
 
 export const MODEL_MARKER = "<!-- model watch -->";
 const MODEL_HOURS = 24;
+// A fix closes the issue when it merges and goes live some 15 minutes later.
+const RELEASE_MS = 3_600_000;
 
 const daysBefore = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
@@ -119,7 +121,7 @@ async function main(args) {
   const openWith = (marker) => mine.find((i) => i.state === "open" && i.body.startsWith(marker));
   const tellModel = () => {
     // Hours before the last such issue was closed were told of already.
-    const closed = Math.max(0, ...mine.filter((i) => i.body.startsWith(MODEL_MARKER)).map((i) => Date.parse(i.closed_at) || 0));
+    const closed = Math.max(0, ...mine.filter((i) => i.body.startsWith(MODEL_MARKER)).map((i) => Date.parse(i.closed_at) + RELEASE_MS || 0));
     const silent = silentModel(stats, closed);
     if (!silent) return;
     const { title, body } = modelIssueText(silent);

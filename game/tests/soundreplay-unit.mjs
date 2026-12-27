@@ -60,6 +60,17 @@ assert.match(warned, /^WARNING .*began in v12 .*`export const keep = true`/, "a 
 assert.equal(soundWarnings(), null, "each warning is given once");
 await takeSounds(page);
 assert.equal(soundWarnings(), null, "the next take starts from where the player is now");
+const goTo = (mode, venueId) => Object.assign(player, { mode, venueId });
+goTo("inside", "v12");
+await takeSounds(page);
+goTo("walk", null);
+play("cheer", null, {});
+goTo("inside", "v12");
+await takeSounds(page);
+assert.match(soundWarnings(), /began in v12/, "back in the room by the end, but a sound was heard outside");
+goTo("walk", null);
+await takeSounds(page);
+soundWarnings();
 
 const features = {
   venues: [

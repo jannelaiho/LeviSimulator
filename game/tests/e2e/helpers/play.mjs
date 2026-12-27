@@ -190,7 +190,10 @@ function installPlay(version) {
         money = to;
       },
     });
-    till.close = () => Object.defineProperty(stats, "money", { configurable: true, enumerable: true, writable: true, value: money });
+    till.close = () => {
+      Object.defineProperty(stats, "money", { configurable: true, enumerable: true, writable: true, value: money });
+      till.close = null;
+    };
   };
 
   const toasts = window.__play?.toasts ?? [];

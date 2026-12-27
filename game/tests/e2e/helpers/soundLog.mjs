@@ -48,9 +48,10 @@ export async function takeSounds(page) {
     if (!window.__soundLog) throw new Error("recordSounds was not called on this page");
     const room = window.__soundRoom;
     const now = room.now();
-    const left = room.from !== null && now !== room.from ? room.from : null;
+    const log = window.__soundLog.splice(0);
+    const left = room.from !== null && [now, ...log.map((c) => c.place.venue)].some((at) => at !== room.from) ? room.from : null;
     room.from = now;
-    return { log: window.__soundLog.splice(0), left };
+    return { log, left };
   });
   if (left)
     warnings.push(

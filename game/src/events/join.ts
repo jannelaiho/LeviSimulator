@@ -157,7 +157,6 @@ export class EventJoin {
       id: "join:clap",
       priority: 110,
       where: "indoors",
-      minor: true,
       label: (s) => (this.atGig(s) ? (this.clap.streak >= 4 ? `Clap along (${this.clap.streak} on the beat)` : "Clap along") : null),
       run: (s) => this.doClap(s),
     });

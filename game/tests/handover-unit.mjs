@@ -204,10 +204,10 @@ for (const [room, id, priority, label] of [
   let ran = 0;
   const room = {
     busy: false,
-    get occupied() {
-      return this.busy;
+    occupied: InteriorSystem.prototype.occupied,
+    prompt() {
+      return this.busy ? "" : here;
     },
-    prompt: () => here,
     offer: InteriorSystem.prototype.offer,
     interact: () => ran++,
     standing: () => false,
@@ -236,6 +236,15 @@ for (const [room, id, priority, label] of [
   pressE();
   assert.deepEqual(wheel, [], "and gives nothing");
   room.busy = false;
+
+  for (const brawl of [{ downT: 2 }, { downT: 0, eject: { t: 1 } }]) {
+    enter();
+    frames(10);
+    taker.brawl = brawl;
+    pressE();
+    assert.deepEqual(wheel, [], "knocked down or carried out, E gives nothing");
+    delete taker.brawl;
+  }
 
   enter();
   here = "<b>E</b>: Order at the bar";

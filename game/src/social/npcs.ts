@@ -219,7 +219,7 @@ export class NpcSocial {
     const near = this.d.npcs.hittablesNear(p.x, p.z, HEARD_M, this.inEarshot);
     let past = 0;
     for (let b = nextNearest(near, p.x, p.z, past); b; b = nextNearest(near, p.x, p.z, past)) {
-      const line = this.noticing.callOut(this.moment(s, b, 0), this.rng);
+      const line = this.noticing.callOut(this.moment(s, b, 0), at === this.just.fell ? "fell" : "offLift", this.rng);
       if (line) {
         this.say(b, line, undefined, HEARD_M + CARRIES_ON_M);
         this.calledOut.close(at);

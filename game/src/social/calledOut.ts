@@ -4,7 +4,8 @@ import { isPerson } from "./rules";
 
 /** The player has landed, or is clear of the chair. */
 const AFTER_S = 1;
-const UNTIL_S = 40;
+/** Who comes by this soon was a few hundred metres up the open slope when it happened, in plain sight. */
+const UNTIL_S = 25;
 /** Skiers pass a fall some 40 m off: a call carries that far, across a piste. */
 export const HEARD_M = 45;
 const TRY_EVERY_S = 0.5;

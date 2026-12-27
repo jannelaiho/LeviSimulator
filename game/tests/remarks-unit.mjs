@@ -319,24 +319,43 @@ const both = moment({ at: all(happened("fell", 5), stats({ energy: 1 }), weather
 ok(M.REMARKS.find((r) => r.id === "fell").say.includes(new M.Noticing().pick(both, () => 0)), "what just happened goes before the weather");
 
 const passerBy = new M.Noticing();
-const calls = [0, 0, 0, 0].map(() => passerBy.callOut(fallen, () => 0));
+const calls = [0, 0, 0, 0].map(() => passerBy.callOut(fallen, "fell", () => 0));
 ok(
   new Set(calls.slice(0, 3)).size === 3 && !calls.slice(0, 3).includes(null) && calls[3] === null,
   "a passer-by always has a word for a fall, until the lines rest",
 );
-ok(new M.Noticing().callOut(both, () => 0.99) !== null && passerBy.pick(fallen, () => 0) === null, "and a line called out is not said again when asked");
+ok(
+  new M.Noticing().callOut(both, "fell", () => 0.99) !== null && passerBy.pick(fallen, () => 0) === null,
+  "and a line called out is not said again when asked",
+);
 const hungry = moment({ at: all(stats({ energy: 1 }), weather({ kind: "blizzard", k: 1 })) });
 ok(
-  new M.Noticing().pick(hungry, () => 0) !== null && new M.Noticing().callOut(hungry, () => 0) === null,
+  new M.Noticing().pick(hungry, () => 0) !== null &&
+    new M.Noticing().callOut(hungry, "fell", () => 0) === null &&
+    new M.Noticing().callOut(hungry, "offLift", () => 0) === null,
   "nobody calls out about the weather or how the player looks",
 );
 const offWithSkis = (role) => moment({ at: by(role, happened("offLift", 5, stats({ hasSkis: true }))) });
 ok(
-  M.REMARKS.find((r) => r.id === "off-lift-kid").say.includes(new M.Noticing().callOut(offWithSkis("kid"), () => 0)) &&
-    M.REMARKS.find((r) => r.id === "off-lift").say.includes(new M.Noticing().callOut(offWithSkis("skier"), () => 0)),
+  M.REMARKS.find((r) => r.id === "off-lift-kid").say.includes(new M.Noticing().callOut(offWithSkis("kid"), "offLift", () => 0)) &&
+    M.REMARKS.find((r) => r.id === "off-lift").say.includes(new M.Noticing().callOut(offWithSkis("skier"), "offLift", () => 0)),
   "a child and a skier at the top each have a line for a rider who got off on skis",
 );
-ok(new M.Noticing().callOut(moment({ at: by("police", happened("fell", 5)) }), () => 0) === null, "the police call out nothing");
+ok(new M.Noticing().callOut(moment({ at: by("police", happened("fell", 5)) }), "fell", () => 0) === null, "the police call out nothing");
+const fellAtTheTop = (role) => moment({ at: by(role, all(happened("offLift", 20, stats({ hasSkis: true })), happened("fell", 5))) });
+const aboutTheFall = M.REMARKS.filter((r) => r.calledOut === "fell").flatMap((r) => r.say);
+ok(
+  ["tourist", "skier", "kid"].every((role) => {
+    const n = new M.Noticing();
+    const lines = [0, 0, 0, 0, 0, 0, 0, 0].map(() => n.callOut(fellAtTheTop(role), "fell", () => 0)).filter(Boolean);
+    return lines.length > 1 && lines.every((l) => aboutTheFall.includes(l));
+  }),
+  "nobody praises the way off the lift to a rider who then fell",
+);
+ok(
+  M.REMARKS.filter((r) => /^(fell|off-lift)/.test(r.id)).every((r) => r.calledOut === (r.id.startsWith("fell") ? "fell" : "offLift")),
+  "each line about a fall or a ride is called out about that and nothing else",
+);
 
 const heard = new M.JustNow();
 const calledOut = new M.CalledOut();
@@ -353,7 +372,7 @@ ok(at(104.5) === heard.offLift, "the later of a fall and a ride counts");
 calledOut.close(heard.offLift);
 ok(at(106) === null, "nobody adds to what was called out");
 heard.fell.t = 110;
-ok(at(151) === null, "forty seconds later it is too late");
+ok(at(136) === null, "half a minute later it is too late");
 heard.fell.t = 160;
 ok(at(162) === heard.fell, "the next fall is news again");
 

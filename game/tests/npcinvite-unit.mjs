@@ -77,5 +77,47 @@ const saidOutside = (leavesThem) => {
 ok(saidOutside(false), "a stranger asks how the restaurant was");
 ok(!saidOutside(true), "somebody who was there with you does not, not even after a goodbye");
 
+const calledOutOnThePiste = () => {
+  const heard = [];
+  const skier = { x: 12, y: 0, z: 0, yaw: 0, r: 0.3, h: 1.8, role: "skier" };
+  const npcs = {
+    pedestrians: {},
+    bubbles: { say: (text, _pos, o) => heard.push({ text, who: o.who, range: o.range }) },
+    hittablesNear: (_x, _z, _reach, list) => {
+      list.length = 0;
+      list.push(skier);
+      return list;
+    },
+    angryCount: 0,
+  };
+  const events = { karaoke: { active: false }, rules: { plan: () => [] } };
+  const s = {
+    time: 13 * 60,
+    player: { x: 0, z: 0, yaw: 0, speed: 8, mode: "ski" },
+    stats: { intox: 0, fun: 0, energy: 80, warmth: 80, hasSkis: true },
+    carry: {},
+    interior: null,
+  };
+  const piste = new NpcSocial({ npcs, events, choice: { close() {} }, world: { features: { venues: [], lifts: [] } }, commands: [], getState: () => s });
+  const go = (seconds) => {
+    for (let i = 0; i < seconds * 10; i++) piste.update(0.1, s, false);
+  };
+  go(2);
+  const before = heard.length;
+  s.player.mode = "crashed";
+  s.player.fallWearingSkis = true;
+  go(0.5);
+  const whileFalling = heard.length;
+  go(3);
+  s.player.mode = "ski";
+  go(40);
+  return { before, whileFalling, heard };
+};
+const piste = calledOutOnThePiste();
+ok(
+  piste.before === 0 && piste.whileFalling === 0 && piste.heard.length === 1 && piste.heard[0].who === "Skier" && piste.heard[0].range > 45,
+  `a skier beside a fall calls out once, when the player has landed, and is heard across the piste ("${piste.heard[0]?.text}")`,
+);
+
 console.log(bad ? `${bad} FAILED` : "all passed");
 process.exit(bad ? 1 : 0);

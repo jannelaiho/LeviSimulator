@@ -83,7 +83,7 @@ function holdArm(a: Spot): ArmAt {
 export class Clinks {
   readonly raises = new Raises();
   clinks = 0;
-  private readonly limit = new HeardLimit(8, 10);
+  private readonly limit = new HeardLimit(12, 10);
   private sentAt = Number.NEGATIVE_INFINITY;
   private readonly sounds: { at: number; x: number; y: number; z: number; indoors: boolean }[] = [];
   private readonly found: Near = { id: 0, nick: "", x: 0, z: 0 };

@@ -411,12 +411,12 @@ for (const [why, change] of [
   assert.deepEqual([moves.me.length, mine.clinks, sounds.length], [1, 0, 0], "and an answer from out of sight makes no clink that cannot be drawn");
   moves.me.length = 0;
   clock += 11_000;
-  for (let i = 0; i < 12; i++) myNet.hearQuest(3, "Third", "open", "clink", [9]);
-  assert.equal(moves.me.length, 8, "a player who raises over and over is heard eight times in ten seconds");
+  for (let i = 0; i < 16; i++) myNet.hearQuest(3, "Third", "open", "clink", [9]);
+  assert.equal(moves.me.length, 12, "a player who raises over and over is heard twelve times in ten seconds");
   myNet.hearQuest(1, "Friend", "open", "clink", [1]);
   myNet.hearQuest(1, "Friend", "done", "clink", [2]);
   myNet.hearQuest(1, "Friend", "open", "clink", ["2"]);
-  assert.equal(moves.me.length, 8, "and a message that is not a raise is dropped");
+  assert.equal(moves.me.length, 12, "and a message that is not a raise is dropped");
 }
 
 {
@@ -427,23 +427,29 @@ for (const [why, change] of [
 
 {
   place(null);
-  assert.equal(pressE(), "clink:raise");
-  post.length = 0;
-  keys.press("E", me);
-  keys.release("E", me);
-  assert.deepEqual(post, [], "a second tap before the server answers sends no second raise");
+  assert.ok(theirs.run(friend));
+  deliver();
+  frames(12);
+  for (let i = 0; i < 2; i++) {
+    keys.press("E", me);
+    keys.release("E", me);
+    frame();
+  }
+  assert.deepEqual(post, [[2, [1]]], "a second tap before the server answers sends no second raise");
+  deliver();
+  assert.equal(mine.clinks, 1);
 }
 
 {
   place(null);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 10; i++) {
     assert.ok(mine.run(me));
     deliver();
     assert.ok(theirs.run(friend));
     deliver();
-    clock += 1100;
+    clock += 1050;
   }
-  assert.equal(mine.clinks, 3, "friends who clink again and again are not held back");
+  assert.deepEqual([mine.clinks, theirs.clinks], [10, 10], "friends who clink as fast as the game lets them are all heard");
 }
 
 {
@@ -470,11 +476,13 @@ for (const [why, change] of [
   myFriends.get(1).muted = true;
   myNet.hearQuest(1, "Friend", "open", "clink", [2]);
   assert.deepEqual(moves.me, [], "a muted player's raised glass is not shown");
+  myFriends.get(1).muted = false;
   myFriends.set(3, { id: 3, nick: "Third", cur: seen(friend), samples: [], look: LOOK });
-  myNet.hearQuest(3, "Third", "open", "clink", [1]);
   myNet.hearQuest(1, "Friend", "open", "clink", [3]);
+  myFriends.get(1).muted = true;
+  myNet.hearQuest(3, "Third", "open", "clink", [1]);
   frames(12);
-  assert.equal(sounds.length, 0, "and no clink with one is heard");
+  assert.deepEqual([mine.clinks, sounds.length], [1, 0], "and a clink with one muted meanwhile is not heard");
 }
 
 {

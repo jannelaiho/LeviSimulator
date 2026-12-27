@@ -82,6 +82,7 @@ export interface ArtMaterials {
   signHalo: THREE.PointsMaterial;
   /** Every board with writing on it: venue names, shop fronts, hanging signs, street and piste signs. */
   signs: THREE.MeshBasicMaterial | THREE.MeshLambertMaterial;
+  /** Snow thrown by skis, wheels and the plough, and behind those points the fine dust in a fast skier's face. `userData.clods`: how many points come before the dust. */
   skiSpray: THREE.ShaderMaterial;
   /** Cross-country tracks. */
   skiTrails: THREE.MeshLambertMaterial;

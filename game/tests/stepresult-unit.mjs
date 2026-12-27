@@ -190,7 +190,10 @@ writeFileSync(inHelpers("inner.mjs"), "export const n = 1;\n");
 writeFileSync(inHelpers("outer.mjs"), 'export { n } from "./inner.mjs";\n');
 writeFileSync(inHelpers("step.mjs"), 'export { n } from "./outer.mjs";\n');
 writeFileSync(inHelpers("node_modules/package.mjs"), "export const n = 1;\n");
-const helpers = helperWatch();
+writeFileSync(inHelpers("route.mjs"), "export const n = 1;\n");
+writeFileSync(inHelpers("play.mjs"), 'export { n } from "./route.mjs";\n');
+writeFileSync(inHelpers("ownplay.mjs"), 'export { n } from "./play.mjs";\n');
+const helpers = helperWatch({ renewable: ["play.mjs", "route.mjs"].map(inHelpers) });
 const load = (file, query = "") => import(pathToFileURL(inHelpers(file)).href + query);
 const step = async (at) => {
   helpers.reload();
@@ -216,6 +219,24 @@ for (const file of ["kept.mjs", "node_modules/package.mjs"]) writeFileSync(inHel
 assert.match(helpers.line(), /since this run loaded it: \S*kept\.mjs\. The run keeps/);
 writeFileSync(inHelpers("kept.mjs"), "export const n = 1;\n");
 assert.equal(helpers.line(), null, "a module put back as it was is no trouble");
+
+const run = await load("play.mjs");
+const viaOwn = async (at) => (await load("ownplay.mjs", `?at=${at}`)).n;
+assert.equal(await viaOwn(1), 1);
+helpers.reload();
+assert.equal(helpers.renewed(), null, "the run's own play helpers serve until one is edited");
+writeFileSync(inHelpers("route.mjs"), "export const n = 2;\n");
+helpers.reload();
+assert.equal(helpers.line(), null, "play helpers loaded again are not reported as old");
+assert.equal((await import(helpers.renewed())).n, 2, "an edit below play.mjs reaches the next step");
+assert.equal(await viaOwn(2), 2, "a step's own helper gets the new play helpers too");
+assert.equal(await load("play.mjs"), run, "the run itself keeps its copy");
+const once = helpers.renewed();
+helpers.reload();
+assert.equal(helpers.renewed(), once, "nothing is loaded again without an edit");
+writeFileSync(inHelpers("route.mjs"), "export const n = 3;\n");
+helpers.reload();
+assert.equal((await import(helpers.renewed())).n, 3, "a second edit counts too");
 
 const clockDir = mkdtempSync(path.join(tmpdir(), "levi-clock-"));
 process.on("exit", () => {

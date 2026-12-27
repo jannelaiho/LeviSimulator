@@ -12,6 +12,7 @@ const lib = await import("../lib.mjs");
 const { firefoxOptions } = await import("../helpers/firefox.mjs");
 const { shiftedClock } = await import("../helpers/shiftedClock.mjs");
 const { looksOf, pausedLine, phoneContext } = await import("../helpers/playerLooks.mjs");
+const { soundWarnings } = await import("../helpers/soundLog.mjs");
 const { pageFaults, RunStopped, stepLimit, stepRunner, stopWatch } = await import("../helpers/stepResult.mjs");
 const { runGroup } = await import("../helpers/runGroup.mjs");
 const { guardWrites, isLocal } = await import("../helpers/liveGuard.mjs");
@@ -204,16 +205,21 @@ try {
           const play = async () => {
             helpers.reload();
             const { default: step, keep } = await import(`${pathToFileURL(full).href}?at=${at}`);
-            if (!keep) left = await lib.play.clearAll(players);
+            if (step === undefined) return "not run: it has no default export, so it is a helper of other steps";
+            const again = helpers.renewed();
+            const stepLib = again ? { ...lib, play: await import(again) } : lib;
+            if (!keep) left = await stepLib.play.clearAll(players);
             const [A, B, C, D] = players;
-            return limit.run(name, step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }));
+            return limit.run(name, step({ A, B, C, D, players, browser, lib: stepLib, openPhone, clock, server: mix?.server }));
           };
           return stopping.race(play());
         },
         async () => {
           const pages = stopping.signal.aborted ? [] : [await pausedLine(players), limit.line()];
           return (
-            [left, live?.take(), ...pages, helpers.line(), before && `LOGGED BEFORE THIS STEP:\n${before}`, faults.take()].filter(Boolean).join("\n") || null
+            [left, live?.take(), ...pages, helpers.line(), soundWarnings(), before && `LOGGED BEFORE THIS STEP:\n${before}`, faults.take()]
+              .filter(Boolean)
+              .join("\n") || null
           );
         },
       );

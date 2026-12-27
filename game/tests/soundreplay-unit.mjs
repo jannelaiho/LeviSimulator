@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { against, asReplay, header, LEAD_S, recordSounds, report, sceneOf, takeSounds } from "./e2e/helpers/soundLog.mjs";
+import { against, asReplay, header, LEAD_S, recordSounds, report, sceneOf, soundWarnings, takeSounds } from "./e2e/helpers/soundLog.mjs";
 import { loudness, OCTAVES_HZ, octaveLevels, smallSpeaker } from "./helpers/loudness.mjs";
 
 const answers = [true, false, true];
@@ -51,6 +51,26 @@ play("fwBoomFar", { x: 310, y: 51, z: 20 }, { bus: "amb" });
 const [throughWall, inRoom] = asReplay(await takeSounds(page)).events;
 assert.deepEqual(throughWall.rel, [300, 50, 0], "indoors a sound from outside is placed from where the player went in");
 assert.deepEqual(inRoom.rel, [300, 48, -4], "any other sound is placed from the camera");
+
+assert.equal(soundWarnings(), null, "a recording that began outdoors, or stays in its room, is no trouble");
+Object.assign(player, { mode: "walk", venueId: null });
+await takeSounds(page);
+const warned = soundWarnings();
+assert.match(warned, /^WARNING .*began in v12 .*`export const keep = true`/, "a player put out of the room is named with the way to stay in it");
+assert.equal(soundWarnings(), null, "each warning is given once");
+await takeSounds(page);
+assert.equal(soundWarnings(), null, "the next take starts from where the player is now");
+const goTo = (mode, venueId) => Object.assign(player, { mode, venueId });
+goTo("inside", "v12");
+await takeSounds(page);
+goTo("walk", null);
+play("cheer", null, {});
+goTo("inside", "v12");
+await takeSounds(page);
+assert.match(soundWarnings(), /began in v12/, "back in the room by the end, but a sound was heard outside");
+goTo("walk", null);
+await takeSounds(page);
+soundWarnings();
 
 const features = {
   venues: [

@@ -6,6 +6,7 @@ const TAIL_S = 6;
 const SQUARE_REACH_M = 120;
 const SQUARE_CROWD = 14;
 const VENUE_KINDS = ["bar", "club", "cafe", "hotel", "restaurant"];
+const warnings = [];
 const round = (v, digits) => Number(v.toFixed(digits));
 
 /** From now on every sound the page's game asks for by name is noted, with where the listener was. Loops and music are not: the replay's scene makes those. */
@@ -16,6 +17,7 @@ export async function recordSounds(page) {
     const levi = window.__levi;
     const log = [];
     const play = audio.play.bind(audio);
+    const room = () => (levi.state.player.mode === "inside" || levi.state.interior ? (levi.state.player.venueId ?? levi.state.interior?.id ?? null) : null);
     audio.play = (name, pos, opts = {}) => {
       const played = play(name, pos, opts);
       const s = levi.state;
@@ -31,21 +33,35 @@ export async function recordSounds(page) {
         opts: { ...opts },
         played,
         ear: walled ? [p.x, p.y, p.z] : [ear.x, ear.y, ear.z],
-        place: { x: p.x, z: p.z, minute: s.time % 1440, venue: inside ? (p.venueId ?? s.interior?.id ?? null) : null },
+        place: { x: p.x, z: p.z, minute: s.time % 1440, venue: room() },
       });
       return played;
     };
     window.__soundLog = log;
+    window.__soundRoom = { now: room, from: room() };
   });
 }
 
-/** The calls noted since `recordSounds` or the last take, as they were made. */
+/** The calls noted since `recordSounds` or the last take, as they were made. Warns when the player has left the room it began in. */
 export async function takeSounds(page) {
-  return page.evaluate(() => {
+  const { log, left } = await page.evaluate(() => {
     if (!window.__soundLog) throw new Error("recordSounds was not called on this page");
-    return window.__soundLog.splice(0);
+    const room = window.__soundRoom;
+    const now = room.now();
+    const log = window.__soundLog.splice(0);
+    const left = room.from !== null && [now, ...log.map((c) => c.place.venue)].some((at) => at !== room.from) ? room.from : null;
+    room.from = now;
+    return { log, left };
   });
+  if (left)
+    warnings.push(
+      `WARNING the sound recording began in ${left} and the player has left it since: the rest is heard from elsewhere. A steps run puts players outdoors before each step without \`export const keep = true\`.`,
+    );
+  return log;
 }
+
+/** The warnings of the takes since the last call, one a line, or null. */
+export const soundWarnings = () => warnings.splice(0).join("\n") || null;
 
 /** Noted calls as a replay: seconds from the start, and positions as the listener heard them. */
 export function asReplay(log, { lead = LEAD_S } = {}) {

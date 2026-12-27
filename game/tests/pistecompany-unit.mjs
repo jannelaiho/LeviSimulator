@@ -33,7 +33,7 @@ const NOON = 12;
 const EVENING = 17.5;
 /** A ski class comes all at once: a teacher and up to seven children. */
 const CLASS_MOST = 8;
-const FRIENDS_M = 400;
+const FRIEND_BELOW_M = 260;
 /** How far a skier put just outside a friend's ground has gone by the end of the frame, at most. */
 const SKIED_ON_M = 10;
 const SKI_AREA_M = 120;
@@ -106,13 +106,16 @@ const skiDown = (ri, { hour = NOON, seed = 5, budget = 1, prepare = () => {}, wa
   };
   const joinMine = skiers.joinMine;
   let joined = 0;
+  let ceded = 0;
+  const was = new Map();
   skiers.joinMine = (...given) => {
     const did = joinMine.apply(skiers, given);
-    if (did) joined++;
+    if (!did) return did;
+    joined++;
+    for (const sk of skiers.skiers) if (sk.active && was.get(sk) !== sk.look && friends?.(sk.x, sk.z)) ceded++;
     return did;
   };
   const r = { joined: 0, seconds: 0, alone: 0, appeared: 0, over: 0, most: 0, met: new Set(), onCourse: 0, ceded: 0, taken: 0, course };
-  const was = new Map();
   place();
   skiers.update(c);
   for (const sk of skiers.skiers) if (sk.active) was.set(sk, sk.look);
@@ -144,7 +147,6 @@ const skiDown = (ri, { hour = NOON, seed = 5, budget = 1, prepare = () => {}, wa
       if (was.get(sk) !== sk.look) {
         if (inView(c, sk)) r.appeared++;
         if (r.course?.inside(sk.x, sk.z, 0)) r.onCourse++;
-        if (friends?.(sk.x, sk.z)) r.ceded++;
         if (far.has(sk)) r.taken++;
       }
       was.set(sk, sk.look);
@@ -159,6 +161,7 @@ const skiDown = (ri, { hour = NOON, seed = 5, budget = 1, prepare = () => {}, wa
     }
   }
   r.joined = joined;
+  r.ceded = ceded;
   return r;
 };
 
@@ -207,12 +210,13 @@ ok(closed.course.closed && closed.onCourse === 0, `nobody is put on a closed cou
 
 const friend = skiDown(longest.i, {
   prepare: (skiers) => {
-    const [x, z] = [run.pts[0], run.pts[1]];
-    skiers.suppress = (sx, sz) => Math.hypot(sx - x, sz - z) < FRIENDS_M;
-    return { friends: (sx, sz) => Math.hypot(sx - x, sz - z) < FRIENDS_M - SKIED_ON_M };
+    const k = Math.round((DOWN_FROM_TOP_M + FRIEND_BELOW_M) / STEP_M);
+    const [x, z] = [run.pts[k * 2], run.pts[k * 2 + 1]];
+    skiers.suppress = (sx, sz) => Math.hypot(sx - x, sz - z) < SKI_AREA_M;
+    return { friends: (sx, sz) => Math.hypot(sx - x, sz - z) < SKI_AREA_M - SKIED_ON_M };
   },
 });
-ok(friend.ceded === 0, `nobody of mine is put where a friend's game keeps the skiers (${friend.ceded})`);
+ok(friend.joined > 0 && friend.ceded === 0, `nobody of mine is put where a friend's game keeps the skiers (${friend.ceded} of ${friend.joined})`);
 
 const withFriend = skiDown(longest.i, {
   prepare: (skiers) => {

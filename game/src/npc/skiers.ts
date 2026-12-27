@@ -138,6 +138,7 @@ const JOINS_AT_TOP_M = 80;
 const COMPANY_PAST_M = 40;
 const COMPANY_GONE_M = 400;
 const COMPANY_LEFT_M = 60;
+const COMPANY_FILL_ROOM_M = 40;
 const COMPANY_CLOSE_M = 30;
 const COMPANY_CATCH_UP_V = 4;
 const COMPANY_UP_MOVING_M = 140;
@@ -1025,8 +1026,8 @@ export class Skiers {
       const up = c.fill ? r.chance(0.5) : tries % 2 === 0;
       const reach = c.fill ? COMPANY_R : 0;
       const off = up
-        ? -r.range(reach ? COMPANY_ROOM_M : COMPANY_UP_M[0], reach || (moving ? COMPANY_UP_MOVING_M : COMPANY_UP_M[1]))
-        : r.range(reach ? COMPANY_ROOM_M : COMPANY_DOWN_M[0], reach || COMPANY_DOWN_M[1]);
+        ? -r.range(reach ? COMPANY_FILL_ROOM_M : COMPANY_UP_M[0], reach || (moving ? COMPANY_UP_MOVING_M : COMPANY_UP_M[1]))
+        : r.range(reach ? COMPANY_FILL_ROOM_M : COMPANY_DOWN_M[0], reach || COMPANY_DOWN_M[1]);
       if (!this.alongMine(off)) continue;
       const run = this.runs[_along.run];
       this.at(run, _along.s, pt);

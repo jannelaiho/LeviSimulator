@@ -11,6 +11,7 @@ export { LADLE_EMOTE, TIN_OUT_EMOTE, castingPose } from "./src/newyeartin/pose.t
 export { emoteToBits, emoteFromBits, isEmoting } from "./src/player/emotes.ts";
 export { newPose } from "./src/npc/rig.ts";
 export { pointAnchor } from "./src/place/anchors.ts";
+export { setThinSolids } from "./src/world/thinSolids.ts";
 export { distToWalkway, walkways, WALKWAY_HALF_W } from "./src/world/walkways.ts";
 export { crowdPlaces } from "./src/season/newYear.ts";
 export { activeEntries } from "./src/guide/catalogue.ts";
@@ -85,18 +86,22 @@ const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const solids = M.TinStand.solids(at.x, at.z, yaw);
 const feet = local(M.FEET.x, M.FEET.z);
 let room = Infinity;
-for (let i = 0; i < solids.length; i += 3) {
-  const [x, z, r] = solids.slice(i, i + 3);
+M.setThinSolids("tin", solids);
+for (let i = 0; i < solids.length; i += 5) {
+  const [x, z, r] = solids.slice(i, i + 5);
   room = Math.min(room, far([x, z], feet) - r);
+  ok(M.collideDyn({ x: x + 0.05, z }, 0.3), `part ${i / 5} of the stand stops a walker`);
   ok(
     !q.collide(new M.WorldVector3(x, 0, z), r + 0.3) &&
       !keepClear.hit(x, z, r) &&
       M.distToWalkway(M.walkways(f), x, z) > M.WALKWAY_HALF_W + r &&
       [...season.stalls, ...season.trees, season.stand].every((p) => far(p, [x, z]) > 2 + r) &&
       props.knockables().every((k) => far([k.x, k.z], [x, z]) > r + 0.3),
-    `part ${i / 3} of the stand has room round it`,
+    `part ${i / 5} of the stand has room round it`,
   );
 }
+ok(!M.collideDyn({ x: feet[0], z: feet[1] }, 0.3), "nothing pushes the player off the spot they cast from");
+M.setThinSolids("tin", []);
 ok(room > 0.35, `the player has room to stand before it (${room.toFixed(2)} m)`);
 ok(
   M.crowdPlaces(places.square, () => false).every((p) => far([p.x, p.z], [at.x, at.z]) > 2.5),
@@ -133,13 +138,13 @@ ok(drawnShadow(M.HOOK_S + 1) !== drawnShadow(M.HOOK_S + 1.3), "the drawn shadow 
 ok(drawnShadow(M.READ_S) === drawnShadow(M.READ_S + 5), "and hangs still once it is read");
 const size = stand.lump.geometry.getAttribute("position").count / 3;
 let most = 0;
-for (const s of seeds.slice(0, 60)) {
+for (const s of shapes.flatMap((id) => seeds.filter((v) => M.shapeOf(v) === id).slice(0, 12))) {
   c.seed = s;
   stand.show(c, null);
   const g = stand.lump.geometry;
   most = Math.max(most, (g.index?.count ?? g.getAttribute("position").count) / 3);
 }
-ok(size > 0 && most < 8000, `a lump stays light (${Math.round(most)} triangles at most)`);
+ok(size > 0 && most < 4200, `a lump stays light (${Math.round(most)} triangles at most)`);
 stand.dispose();
 
 for (const [op, data, fine] of [

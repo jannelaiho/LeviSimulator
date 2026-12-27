@@ -211,10 +211,10 @@ export class TinStand {
     this.group.add(furniture(), this.cloth, this.board, this.fire, this.candle, this.thread, this.stream, this.shadow, this.lump, this.ladle.group);
   }
 
-  /** x, z and radius of each solid in the world, for a stand at `x`, `z` turned by `yaw`. */
+  /** The stand's solids in the world as `setThinSolids` takes them, for a stand at `x`, `z` turned by `yaw`. */
   static solids(x: number, z: number, yaw: number): number[] {
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-    return SOLIDS.flatMap(([lx, lz, r]) => [x + lx * c + lz * s, z - lx * s + lz * c, r]);
+    return SOLIDS.flatMap(([lx, lz, r]) => [x + lx * c + lz * s, z - lx * s + lz * c, r, 0, 0]);
   }
 
   private cool(seed: number): void {

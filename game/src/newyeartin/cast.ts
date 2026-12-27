@@ -11,7 +11,6 @@ export const DIP_S = 1.9;
 export const GRAB_S = 2.5;
 export const HOOK_S = 3.4;
 export const READ_S = 10;
-/** How long a lump hangs there to be looked at. */
 export const HANGS_S = 120;
 const TURNS = 5;
 
@@ -27,7 +26,6 @@ export interface Cast {
 
 export const melted = (c: Cast): number => smooth(clamp((c.melt - 1) / (MELT_S - 1), 0, 1));
 export const isReady = (c: Cast): boolean => c.out < 0 && c.melt >= MELT_S;
-/** The hands are still at it. */
 export const isBusy = (c: Cast): boolean => c.out < HOOK_S;
 export const isRead = (c: Cast): boolean => c.out >= READ_S;
 

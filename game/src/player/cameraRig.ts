@@ -68,6 +68,9 @@ export function pastHead(dist: number): number {
   return Math.max(0, 1 - dist / HEAD_CLEAR) * LOOK_PAST;
 }
 
+const FOCUS_DIST = 3.2;
+const FOCUS_SIDE = 1.1;
+
 export class CameraRig {
   yaw = 0;
   pitch = 0.3;
@@ -98,10 +101,9 @@ export class CameraRig {
   scopeMag = 4;
   private fovBase = 0;
   focus: THREE.Vector3 | null = null;
-  /** How near the camera comes to `focus`. */
-  focusDist = 3.2;
-  /** How far to the player's right the camera steps to see `focus` past them; negative is left. */
-  focusSide = 1.1;
+  focusDist = FOCUS_DIST;
+  /** How far to the player's right the camera steps to see `focus` past them; negative is left. Both go back to usual once `focus` is let go. */
+  focusSide = FOCUS_SIDE;
   private focusK = 0;
   private spdK = 0;
   private lead = 0;
@@ -420,6 +422,10 @@ export class CameraRig {
     }
     this.focusK += ((this.focus ? 1 : 0) - this.focusK) * (1 - Math.exp(-5 * dt));
     const fk = this.focusK > 0.001 ? this.focusK : 0;
+    if (!fk) {
+      this.focusDist = FOCUS_DIST;
+      this.focusSide = FOCUS_SIDE;
+    }
     if (fk && this.focus) {
       this.target.x += (this.focus.x - px) * 0.8 * fk;
       this.target.z += (this.focus.z - pz) * 0.8 * fk;

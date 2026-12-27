@@ -37,12 +37,17 @@ const LEAVES_M = 0.6;
 const CALLS_M = 13;
 const CALLS_EVERY_S = 45;
 const FRIEND_M = 4;
+const RETELL_S = 4;
+const SILENT_S = 14;
+const IDLE_S = 60;
 const REMEMBERED = 4;
 const FORTUNE_S = 8;
 const OWNER = "new-years-tin";
 const HAND: Equipped = { kind: "empty", id: null };
 const NOWHERE_Y = -9999;
 const LIGHT = { up: 1.1, power: 26, reach: 11 };
+
+const passes = (was: number, now: number, t: number): boolean => was < t && now >= t;
 
 const dress = (l: Look): void => {
   l.jacket = new THREE.Color("#7d2f3a");
@@ -78,6 +83,7 @@ class NewYearTin {
   private hush = 0;
   private fresh = true;
   private near = false;
+  private sinceWord = 0;
 
   constructor(private readonly ctx: AppContext) {
     const { world } = ctx;
@@ -95,7 +101,7 @@ class NewYearTin {
     this.light.x = this.fire.x;
     this.light.z = this.fire.z;
     world.addLight?.(this.light);
-    this.heat = { id: OWNER, kind: "basket", x: this.fire.x, z: this.fire.z, r: 3, power: 0.8, flame: true, manual: true };
+    this.heat = { id: OWNER, kind: "heater", x: this.fire.x, z: this.fire.z, r: 3, power: 0.8, manual: true };
     registerHeat(this.heat);
     ctx.npcs.extras.push(this.draw);
   }
@@ -121,8 +127,9 @@ class NewYearTin {
   }
 
   private takeDown(): void {
+    this.drop();
     this.stand?.dispose();
-    this.stand = this.cast = null;
+    this.stand = null;
     setThinSolids(OWNER, []);
     this.light.y = NOWHERE_Y;
     this.heat.manual = true;
@@ -132,14 +139,39 @@ class NewYearTin {
     return this.cast?.by === 0 ? this.cast : null;
   }
 
-  /** The player's own cast while their hands are still at it. */
   private working(): Cast | null {
     const c = this.mine();
-    return c && isBusy(c) ? c : null;
+    return c && isBusy(c) && !(c.out >= 0 && this.walkedOff()) ? c : null;
+  }
+
+  private walkedOff(): boolean {
+    const p = this.state?.player;
+    return !p || this.fromFeet(p.x, p.z) > LEAVES_M;
+  }
+
+  private fromFeet(x: number, z: number): number {
+    return Math.hypot(x - this.feet.x, z - this.feet.z);
+  }
+
+  /** Clears the stand, and tells friends when the player's own tin never reached the bucket. */
+  private drop(): void {
+    const c = this.mine();
+    this.cast = null;
+    if (c && c.out < 0) this.tell("leave");
+  }
+
+  stop(): void {
+    if (this.cast) this.drop();
+    this.lookAway();
+  }
+
+  private lookAway(): void {
+    if (this.looking) this.ctx.rig.focus = null;
+    this.looking = false;
   }
 
   label(s: SimState): string | null {
-    if (!this.stand || !onFoot(s) || Math.hypot(s.player.x - this.feet.x, s.player.z - this.feet.z) > REACH_M) return null;
+    if (!this.stand || !onFoot(s) || this.fromFeet(s.player.x, s.player.z) > REACH_M) return null;
     const c = this.cast;
     if (!c || isRead(c)) return "Melt a tin horseshoe";
     if (c.by) return null;
@@ -173,13 +205,22 @@ class NewYearTin {
 
   private tell(op: string, ...data: number[]): void {
     this.ctx.get("net").sendQuest(op, TIN_QID, data);
+    this.sinceWord = 0;
+  }
+
+  /** Repeated, for a friend who arrives halfway or missed a message. */
+  private retell(c: Cast, dt: number): void {
+    this.sinceWord += dt;
+    if (this.sinceWord < RETELL_S || c.out >= READ_S) return;
+    this.sinceWord = 0;
+    this.ctx.get("net").sendCatchUp(c.out < 0 ? "open" : "done", TIN_QID, [c.seed]);
   }
 
   hear(id: number, op: string, data: readonly unknown[]): void {
     const net = this.ctx.get("net");
     const from = id === net.selfId ? null : net.remotes.map.get(id)?.cur;
     if (!this.stand || !from || from.interior || !validTin(op, data)) return;
-    if (Math.hypot(from.x - this.feet.x, from.z - this.feet.z) > FRIEND_M) return;
+    if (this.fromFeet(from.x, from.z) > FRIEND_M) return;
     const c = this.cast;
     if (c && c.by !== id && !isRead(c)) return;
     if (op === "leave") {
@@ -187,6 +228,8 @@ class NewYearTin {
       return;
     }
     const seed = data[0] as number;
+    this.sinceWord = 0;
+    if (op === "open" && c?.by === id && c.seed === seed) return;
     if (op === "open") this.cast = { seed, by: id, melt: 0, out: -1 };
     else if (!c || c.by !== id || c.out < 0) this.cast = { seed, by: id, melt: READ_S, out: 0 };
   }
@@ -203,11 +246,8 @@ class NewYearTin {
     const c = this.working();
     if (!c || s !== this.state) return;
     const p = s.player;
-    if (p.mode !== "walk" || s.interior || (c.melt > STEP_UP_S && c.out < DIP_S && Math.hypot(p.x - this.feet.x, p.z - this.feet.z) > LEAVES_M)) {
-      if (c.out < 0) {
-        this.cast = null;
-        this.tell("leave");
-      }
+    if (p.mode !== "walk" || s.interior || (c.melt > STEP_UP_S && c.out < DIP_S && this.walkedOff())) {
+      if (c.out < 0) this.drop();
       return;
     }
     if (c.melt > STEP_UP_S) return;
@@ -220,8 +260,8 @@ class NewYearTin {
 
   update(dt: number, s: SimState): void {
     if (s !== this.state) {
+      this.drop();
       this.state = s;
-      this.cast = null;
       this.fresh = true;
       this.seen.length = 0;
     }
@@ -234,7 +274,7 @@ class NewYearTin {
     this.near = !!stand && d < SEEN_M;
     if (stand) stand.group.visible = this.near;
     if (!stand || !this.near) {
-      this.cast = null;
+      if (this.cast) this.drop();
       this.watch(dt, s);
       return;
     }
@@ -248,39 +288,40 @@ class NewYearTin {
   private goOn(dt: number): void {
     const c = this.cast;
     if (!c) return;
+    if (c.by === 0) this.retell(c, dt);
+    else this.sinceWord += dt;
     if (c.out < 0) {
       const was = isReady(c);
       c.melt += dt;
       if (Math.floor(c.melt / 0.9) !== Math.floor((c.melt - dt) / 0.9)) audio.play("fireCrackle", this.fire, { gain: 0.5 });
       if (!was && isReady(c) && c.by === 0) this.say(HOST.ready);
-      if (c.by && !this.ctx.get("net").remotes.map.has(c.by)) this.cast = null;
+      if (c.by ? this.friendGone(c.by) : c.melt > IDLE_S) this.drop();
       return;
     }
     const was = c.out;
     c.out += dt;
-    const passed = (t: number): boolean => was < t && c.out >= t;
-    if (passed(SPLASH_S)) {
+    if (passes(was, c.out, SPLASH_S)) {
       audio.play("splash", this.bucket, { gain: 0.35, pitch: 1.5 });
       audio.play("hiss", this.bucket, { gain: 1 });
     }
     if (c.out > SPLASH_S && c.out < SPLASH_S + 1.4 && Math.floor(was / 0.2) !== Math.floor(c.out / 0.2))
       this.ctx.get("breath").steam(this.bucket.x, this.bucket.y, this.bucket.z);
-    if (passed(HOOK_S)) this.say(HOST.hang);
-    if (passed(READ_S)) this.say(fortuneOf(c.seed), FORTUNE_S);
+    if (passes(was, c.out, HOOK_S)) this.say(HOST.hang);
+    if (passes(was, c.out, READ_S)) this.say(fortuneOf(c.seed), FORTUNE_S);
     if (c.out > READ_S + HANGS_S) this.cast = null;
+  }
+
+  private friendGone(id: number): boolean {
+    const r = this.ctx.get("net").remotes.map.get(id)?.cur;
+    return !r || !!r.interior || this.fromFeet(r.x, r.z) > FRIEND_M || this.sinceWord > SILENT_S;
   }
 
   /** The view goes to the fire, and after the pouring over to the sheet; it is given back when the player walks off. */
   private watch(dt: number, s: SimState): void {
     const { rig } = this.ctx;
     const c = this.mine();
-    const p = s.player;
-    const on = !!c && c.out < READ_S + FORTUNE_S && onFoot(s) && Math.hypot(p.x - this.feet.x, p.z - this.feet.z) < LEAVES_M;
-    if (!on) {
-      if (this.looking) rig.focus = null;
-      this.looking = false;
-      return;
-    }
+    const on = !!c && c.out < READ_S + FORTUNE_S && onFoot(s) && !this.walkedOff();
+    if (!on) return this.lookAway();
     const reading = c.out >= HOOK_S - 0.6;
     const to = reading ? this.sheet : this.work;
     const k = this.looking ? 1 - Math.exp(-2.5 * dt) : 1;
@@ -292,14 +333,14 @@ class NewYearTin {
   }
 
   private castersHand(): THREE.Vector3 | null {
-    const c = this.cast;
+    const c = this.cast?.by ? this.cast : this.working();
     if (!c || !isBusy(c)) return null;
     const { ctx, hand } = this;
     const { view } = ctx.get("crime");
     if (c.by === 0) view.handPos(hand, ctx.avatar.renderedYaw);
     else {
       const r = ctx.get("net").remotes.map.get(c.by);
-      if (!r?.visible || r.held.far) return null;
+      if (!r?.visible || r.held.far || this.fromFeet(r.held.x, r.held.z) > LEAVES_M * 2) return null;
       view.handOf(hand, r.held.x, r.held.y, r.held.z, r.held.yaw, r.drawnPose, r.look);
     }
     return this.stand!.group.worldToLocal(hand);
@@ -333,6 +374,7 @@ class NewYearTin {
   };
 
   dispose(): void {
+    this.lookAway();
     this.takeDown();
     const i = this.ctx.npcs.extras.indexOf(this.draw);
     if (i >= 0) this.ctx.npcs.extras.splice(i, 1);
@@ -360,6 +402,7 @@ export default defineFeature("newyeartin", {
     ctx.onTick("afterStep", (t) => tin.tick(t.state));
     ctx.onFrame("afterNpcs", (f) => {
       if (f.playing) tin.update(f.paused ? 0 : f.dt, f.state);
+      else tin.stop();
     });
     ctx.onDispose(() => tin.dispose());
     ctx.debug("newyeartin", tin);

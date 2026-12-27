@@ -89,6 +89,7 @@ const VARIANTS = {
   gunAction: 3,
   crunch: 3,
   fwBoom: 3,
+  fwBoomFar: 3,
   toot: 3,
   bleat: 4,
   wingWhirr: 3,
@@ -135,6 +136,16 @@ for (const v of [0, 1, 2]) {
   ok(r.loud - r.small < 12, `  a phone speaker plays the firework bang ${v} at ${(r.small - r.loud).toFixed(1)} dB of its level`);
 }
 ok(loudOf("fwCrackle") > loudOf("fwBoom", 2) - 10, "  the crackle of a shell is lost under its bang");
+for (const v of [0, 1, 2]) {
+  const far = row("fwBoomFar", v);
+  ok(Math.abs(far.loud - loudOf("fwBoom", v)) < 1.5, `  the far firework bang ${v} is ${(far.loud - loudOf("fwBoom", v)).toFixed(1)} dB off the near one`);
+  ok(far.loud - far.small < 12, `  a phone speaker plays the far firework bang ${v} at ${(far.small - far.loud).toFixed(1)} dB of its level`);
+}
+ok(Math.abs(loudOf("fwCrackleFar") - loudOf("fwCrackle")) < 2, "  the far crackle is not as loud as the near one");
+const pool = Object.assign(Object.create(M.Engine.prototype), { ctx: { currentTime: 0 }, voices: [], sharing: [], maxVoices: 24 });
+let sharers = 0;
+while (pool.claim(2, 1.2, 16)) sharers++;
+ok(sharers === 8 && pool.claim(row("step").voices, 0.35) && !pool.claim(1, 1), "sounds that share 16 voices leave a footstep its own");
 
 const files = [`${GAME}src`, `${GAME}../places`].flatMap((dir) =>
   readdirSync(dir, { recursive: true })

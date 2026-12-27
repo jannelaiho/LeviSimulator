@@ -5,6 +5,7 @@
 // covers: game/tests/e2e/helpers/runGroup.mjs
 // covers: game/tests/e2e/helpers/stepResult.mjs
 // covers: game/tests/e2e/helpers/firefox.mjs
+// covers: game/tests/e2e/helpers/liveGuard.mjs
 // covers: tools/run-e2e.sh
 // The players tool (tools/run-e2e.sh --players) starts one player, runs a step and is stopped during another: no listed test ever starts it.
 // It starts helpers/players.mjs itself, so the --players branch of the shell script is not exercised.

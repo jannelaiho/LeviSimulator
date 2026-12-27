@@ -14,6 +14,7 @@ const { shiftedClock } = await import("../helpers/shiftedClock.mjs");
 const { looksOf, pausedLine, phoneContext } = await import("../helpers/playerLooks.mjs");
 const { pageFaults, RunStopped, stepLimit, stepRunner, stopWatch } = await import("../helpers/stepResult.mjs");
 const { runGroup } = await import("../helpers/runGroup.mjs");
+const { guardWrites, isLocal } = await import("../helpers/liveGuard.mjs");
 const { openVersions } = await import("../helpers/versions.mjs");
 
 const IDLE_MS = 30 * 60_000;
@@ -103,6 +104,7 @@ const LAUNCH = {
   webkit: () => ({}),
 };
 const browser = await engine.launch(await LAUNCH[engine.name()]());
+const live = isLocal(lib.BASE) ? null : guardWrites(browser);
 try {
   const players = [];
   const join = async ({ screen, style }, version = versions.at(-1)) => {
@@ -155,8 +157,8 @@ try {
   };
   for (let i = 0; i < count; i++) await stopping.race(join(looks[i], versions[i]));
   lib.check(players.length === count, `${count} players online`);
-  const hold = process.env.E2E_REAL_HOLD === "1" ? "30 s" : "6 s (30 s with E2E_REAL_HOLD=1)";
-  report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}; a dropped place is held ${hold}`);
+  const hold = live || process.env.E2E_REAL_HOLD === "1" ? "30 s" : "6 s (30 s with E2E_REAL_HOLD=1)";
+  report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}${live ? ` at ${lib.BASE}` : ""}; a dropped place is held ${hold}`);
   const runStep = stepRunner(report, dir);
   const ran = new Map();
   let lastStep = Date.now();
@@ -165,6 +167,7 @@ try {
       rmSync(rebuild);
       rmSync(outFile("rebuild"), { force: true });
       try {
+        if (live) throw new Error("rebuild does not work on the live game");
         if (mix) throw new Error("rebuild does not work with --versions: start a new run");
         const renew = async () => {
           await run("npm", ["run", "typecheck"]);
@@ -209,7 +212,9 @@ try {
         },
         async () => {
           const pages = stopping.signal.aborted ? [] : [await pausedLine(players), limit.line()];
-          return [left, ...pages, helpers.line(), before && `LOGGED BEFORE THIS STEP:\n${before}`, faults.take()].filter(Boolean).join("\n") || null;
+          return (
+            [left, live?.take(), ...pages, helpers.line(), before && `LOGGED BEFORE THIS STEP:\n${before}`, faults.take()].filter(Boolean).join("\n") || null
+          );
         },
       );
       lastStep = Date.now();

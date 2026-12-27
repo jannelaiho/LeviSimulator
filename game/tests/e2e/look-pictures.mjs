@@ -67,6 +67,18 @@ export function readCam(text, separator) {
   return parts.map(Number);
 }
 
+/** A fixed camera holds in a still only with --freeze, and in a film only without: the film puts it back every frame itself. */
+export function checkCams(pictures, stops, freeze) {
+  const fixed = (p) => p.cam || stops.some((s) => s.cam);
+  if (freeze) {
+    if (pictures.some((p) => p.film)) throw new Error("--film lets the game run: leave out --freeze (--cam and @cam= go with --film as they are)");
+    return;
+  }
+  const still = pictures.find((p) => !p.film && fixed(p));
+  if (!still) return;
+  throw new Error(`--cam and @cam= need --freeze or --film: the game moves the camera again on the next frame${still.shot ? ` (picture ${still.shot})` : ""}`);
+}
+
 export function savesNothing(pictures, opt) {
   if (opt.title || opt.roots || opt.draws || opt.against !== null || opt.switch !== null) return false;
   return !pictures.some((p) => p.shot || p.do.length) && !Number(opt.perf) && !Number(opt.profile);

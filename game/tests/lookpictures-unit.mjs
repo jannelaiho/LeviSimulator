@@ -337,7 +337,8 @@ test("a fixed camera is put back after every move of the game's own, until it is
   const world = { update: (dt, cam) => culled.push(["update", dt, cam.position.x]), cullTerrain: (cam) => culled.push(["terrain", cam.position.x]) };
   const { update } = rig;
   const { render } = gfx;
-  const win = { __levi: { rig, camera, world }, __gfx: gfx };
+  const cull = { restoreCull: () => culled.push(["restore"]), distanceCull: (scene, cam) => culled.push(["distance", scene, cam.position.x]) };
+  const win = { __levi: { rig, camera, world }, __gfx: gfx, __cull: cull };
   installFixedCamera(win, [10, 5, 0, 0, 5, 0]);
 
   rig.update(2);
@@ -349,13 +350,10 @@ test("a fixed camera is put back after every move of the game's own, until it is
   away();
   gfx.render("village", camera, true);
   assert.deepEqual(drawn[1], ["village", [10, 5, 0], true]);
-  assert.deepEqual(culled, [
-    ["update", 0, 10],
-    ["terrain", 10],
-  ]);
+  assert.deepEqual(culled, [["restore"], ["update", 0, 10], ["terrain", 10], ["distance", "village", 10]]);
   away();
   gfx.render("room", camera, false);
-  assert.deepEqual([drawn[2], culled.length], [["room", [10, 5, 0], false], 2]);
+  assert.deepEqual([drawn[2], culled.length], [["room", [10, 5, 0], false], 4]);
 
   win.__fixedCamera.remove();
   rig.update(1);

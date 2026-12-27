@@ -41,7 +41,10 @@ const SKI_AREA_M = 120;
 const wanted = (difficulty, { share = 0.5, life = 1, crowd = 1, budget = 1 } = {}) => M.companyWanted(difficulty, share, life, crowd, budget);
 ok(wanted("easy") > wanted("advanced"), `an easy piste has more skiers than a black one (${wanted("easy")} against ${wanted("advanced")})`);
 ok(wanted("easy", { life: M.slopeLife(EVENING) }) < wanted("easy"), "fewer ski in the evening than at noon");
-ok(wanted("advanced", { share: 0, life: M.slopeLife(EVENING) }) >= 1, "the quietest black piste still has somebody on an open evening");
+ok(
+  wanted("advanced", { share: 0, life: M.slopeLife(EVENING), budget: 0.35 }) >= 2,
+  "the quietest black piste still has two on an open evening, also on a slow device",
+);
 ok(wanted("easy", { life: M.slopeLife(22) }) === 0, "nobody is put on a piste at night");
 ok(wanted("easy", { crowd: 0.15 }) < wanted("easy", { crowd: 1 }), "a blizzard empties the piste");
 ok(wanted("easy", { budget: 0.35 }) < wanted("easy"), "a slow device gets fewer");

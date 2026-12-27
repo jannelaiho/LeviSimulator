@@ -11,6 +11,9 @@ export const COMPANY_TAKEN_FROM_M = 320;
 export const COMPANY_PASS = [1.12, 1.35] as const;
 export const COMPANY_PASS_V = 17;
 
+/** The fewest while the lifts run, unless the weather keeps people at home (a crowd under QUIET_CROWD). */
+const COMPANY_LEAST = 2;
+const QUIET_CROWD = 0.5;
 const AT_NOON: Record<string, number> = { novice: 6, easy: 6, intermediate: 5, advanced: 3 };
 
 /**
@@ -20,5 +23,5 @@ const AT_NOON: Record<string, number> = { novice: 6, easy: 6, intermediate: 5, a
 export function companyWanted(difficulty: string, share: number, life: number, crowd: number, budget: number): number {
   if (life <= 0) return 0;
   const n = (AT_NOON[difficulty] ?? 5) * (0.75 + 0.5 * share) * life * clamp(crowd, 0, 1.5) * (0.5 + 0.5 * budget);
-  return crowd < 0.5 ? Math.round(n) : Math.max(1, Math.round(n));
+  return crowd < QUIET_CROWD ? Math.round(n) : Math.max(COMPANY_LEAST, Math.round(n));
 }

@@ -60,7 +60,14 @@ export function placeBody(f: BodyFrame, pose: Pose, stoop: number, m?: Motion): 
   loc(f.head, f.torso, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, m?.headRoll ?? 0, "YXZ");
 }
 
-export function placeArm(a: ArmFrame, torso: THREE.Matrix4, pose: Pose, left: boolean, bulk: number, m?: Motion): void {
+export function placeArm(
+  a: ArmFrame,
+  torso: THREE.Matrix4,
+  pose: Pose,
+  left: boolean,
+  bulk: number,
+  m?: Pick<Motion, "raiseL" | "raiseR" | "shrug" | "armOut">,
+): void {
   const side = left ? -1 : 1;
   const raise = (left ? m?.raiseL : m?.raiseR) ?? 0;
   loc(

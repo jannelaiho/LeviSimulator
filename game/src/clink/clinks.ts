@@ -109,6 +109,8 @@ const ASKED = 10;
 const SEATED_SIDE_MAX = 1.25;
 /** A pair has to keep still this long before the arms are worked out for it. */
 const STILL_S = 0.15;
+/** One solve can take most of a frame, so friends who sit down together are solved in turn. */
+const SOLVE_GAP_S = 0.008;
 /** After a clink, what the seat itself offers on E, such as ordering from a bar stool, comes first this long. */
 const SEAT_FIRST_S = 30;
 const REFUSED_S = 3;
@@ -126,8 +128,10 @@ const newSpot = (): Spot => ({ x: 0, y: 0, z: 0, room: "", scale: 1, bulk: 1, si
 const wrap = (a: number): number => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 /** Two who sit side by side clink in front of themselves, not across each other's chests. */
 const ahead = (a: Spot, b: Spot): number => (a.sits && b.sits ? SEATED_AHEAD_M / 2 : 0);
-const meetX = (a: Spot, b: Spot): number => (a.x + b.x) / 2 - (Math.sin(a.yaw) + Math.sin(b.yaw)) * ahead(a, b);
-const meetZ = (a: Spot, b: Spot): number => (a.z + b.z) / 2 - (Math.cos(a.yaw) + Math.cos(b.yaw)) * ahead(a, b);
+/** Across a table the glasses meet nearer to the smaller of the two; side by side, halfway. */
+const share = (a: Spot, b: Spot): number => (a.sits && b.sits ? 0.5 + (a.scale / (a.scale + b.scale) - 0.5) * Math.max(0, -Math.cos(a.yaw - b.yaw)) : 0.5);
+const meetX = (a: Spot, b: Spot): number => a.x + (b.x - a.x) * share(a, b) - (Math.sin(a.yaw) + Math.sin(b.yaw)) * ahead(a, b);
+const meetZ = (a: Spot, b: Spot): number => a.z + (b.z - a.z) * share(a, b) - (Math.cos(a.yaw) + Math.cos(b.yaw)) * ahead(a, b);
 const faceTo = (a: Spot, b: Spot): number => {
   const dx = (a.sits ? meetX(a, b) : b.x) - a.x,
     dz = (a.sits ? meetZ(a, b) : b.z) - a.z;
@@ -202,6 +206,7 @@ export class Clinks {
   private readonly b = newSpot();
   private readonly sat: Sitting = { x: 0, y: 0, z: 0, yaw: 0, crouch: 0, pitch: 0 };
   private readonly arm = newArm();
+  private solvedAt = -1;
   private readonly met = new Map<number, Met>();
   private readonly stops: (() => void)[];
   private pruneT = 0;
@@ -384,10 +389,11 @@ export class Clinks {
       m.solved = false;
     }
     if (m.solved) return m.ok;
-    if (t - m.since < STILL_S) return false;
+    if (t - m.since < STILL_S || t - this.solvedAt < SOLVE_GAP_S) return false;
     m.solved = true;
     const meet = meetAt(a, b);
     m.ok = reachTo(this.arm, a, b, meet) <= MEETS_M && reachTo(this.arm, b, a, meet) <= MEETS_M;
+    this.solvedAt = now();
     return m.ok;
   }
 

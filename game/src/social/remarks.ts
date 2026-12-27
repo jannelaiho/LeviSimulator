@@ -1,0 +1,451 @@
+import { isGun, WEAPONS } from "../combat/weapons";
+import type { ItemId } from "../sim/itemTypes";
+import { PEE_URGENT } from "../sim/pee";
+import { onBoard } from "../sim/board";
+import { jacketOff } from "../sim/coat";
+import type { VehicleKind } from "../sim/driveTypes";
+import type { SimState } from "../sim/types";
+import { pursuitActive } from "../sim/wanted";
+import { clock, sunSets } from "../season/firstSunrise";
+import { lightNight } from "../season/evening";
+import type { LiftType, VenueData } from "../types";
+import type { WxLive } from "../weather/state";
+import type { JustNow, Trace } from "./justNow";
+import { isPerson, pickR } from "./rules";
+
+export interface Moment {
+  role: string;
+  /** where the villager stands */
+  x: number;
+  z: number;
+  hour: number;
+  s: SimState;
+  wx: WxLive;
+  just: JustNow;
+  /** how many times in a row the player has spoken to this one, this time included */
+  times: number;
+  /** walks with the player, or came out of the last room with them */
+  companion: boolean;
+  venue: (id: string) => VenueData | undefined;
+  liftType: (id: string) => LiftType | undefined;
+}
+
+type Say = string | ((m: Moment) => string);
+
+export interface Remark {
+  id: string;
+  /** `did`: what the player just did. `you`: how the player is now. */
+  about: "did" | "you" | "sky" | "hour";
+  when: (m: Moment) => boolean;
+  /** only these say it; without it everybody does but children, who have lines of their own */
+  who?: readonly string[];
+  say: readonly Say[];
+}
+
+const SAW_M = 40;
+const AT_DOOR_M = 15;
+const LONG_RIDE_M = 300;
+/** Wet hair is still wet when leaving this soon after a dip. */
+const DRIES_S = 40;
+/** What a sauna round gives, and a warm room in the end: the hair is dry too. */
+const FULLY_WARM = 99;
+const NUMBERS = ["", "", "", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const HOT: ReadonlySet<ItemId> = new Set(["coffee", "kaakao", "glogi", "teraglogi"]);
+const COLD_BEER: ReadonlySet<ItemId> = new Set(["beer", "ipa", "stout", "haalarikalja"]);
+const HAS_ITS_OWN_LINE: ReadonlySet<VehicleKind> = new Set(["kicksled", "police", "snowcat"]);
+const CARS: ReadonlySet<VehicleKind> = new Set(["car", "taxi", "pickup", "police"]);
+const UPHILL_RIDES: ReadonlySet<LiftType | undefined> = new Set(["gondola", "chair_lift"]);
+const KID = ["kid"];
+const VISITORS = ["tourist", "snowshoer", "photographer", "skier", "boarder"];
+const SKI_FOLK = ["skier", "boarder", "instructor", "patrol", "liftop"];
+const VILLAGERS = ["local", "herder", "hunter", "camper"];
+const PARTY = ["drunk", "partier"];
+
+const ago = (m: Moment, at: Trace): number => m.just.t - at.t;
+/** It happened less than `seconds` ago, where this villager could see it. */
+const saw = (m: Moment, at: Trace, seconds: number): boolean => ago(m, at) < seconds && Math.hypot(at.x - m.x, at.z - m.z) < SAW_M;
+/** What is in the glass: an empty one stays in the hand for a while. */
+const hand = (m: Moment): ItemId | null => {
+  const h = m.s.carry?.hand;
+  return h && h.sips > 0 ? h.item : null;
+};
+const hairFrozen = (m: Moment): boolean => {
+  const { dipped, cameOut, warmthOnLeaving } = m.just;
+  return ago(m, dipped) < 90 && cameOut.t >= dipped.t && cameOut.t - dipped.t < DRIES_S && warmthOnLeaving < FULLY_WARM && m.wx.hereC < -4;
+};
+const weapon = (m: Moment) => m.s.crime?.weapon?.id ?? null;
+const cameFrom = (m: Moment, ...kinds: string[]): boolean => {
+  if (m.companion || !saw(m, m.just.cameOut, 60)) return false;
+  const v = m.venue(m.just.venue);
+  const { x, z } = m.just.cameOut;
+  return !!v && kinds.includes(v.kind) && Math.hypot(v.door[0] - x, v.door[1] - z) < AT_DOOR_M;
+};
+const thrownOut = (m: Moment): boolean => (m.s.brawl?.barOut?.[m.just.venue.split(":")[0]] ?? 0) > m.s.time;
+const leftCar = (m: Moment) => {
+  if (ago(m, m.just.outOfCar) > 60) return undefined;
+  const v = m.s.drive?.vehicles.find((c) => c.id === m.just.car);
+  return v && Math.hypot(v.x - m.x, v.z - m.z) < SAW_M ? v : undefined;
+};
+const storm = (m: Moment): boolean => m.wx.kind === "blizzard" && m.wx.k > 0.5;
+const noSun = (m: Moment): boolean => m.wx.season.sun.half <= 0;
+const sinceSunset = (m: Moment): number => (noSun(m) ? -1 : m.hour - sunSets(m.wx.season.sun));
+
+export const REMARKS: readonly Remark[] = [
+  {
+    id: "fell",
+    about: "did",
+    when: (m) => saw(m, m.just.fell, 45),
+    say: ["I saw that. I'll tell it better every year.", "You went down like a deckchair.", "Nobody saw that. Except me, and I'm very social."],
+  },
+  { id: "fell-kid", about: "did", who: KID, when: (m) => saw(m, m.just.fell, 45), say: ["I give that fall a seven.", "Do it again! I wasn't ready!"] },
+  {
+    id: "fell-on-skis",
+    about: "did",
+    who: SKI_FOLK,
+    when: (m) => m.just.fellOnSkis && saw(m, m.just.fell, 45),
+    say: ["Good fall. Very committed.", "The skis are meant to stay under you. It's a detail."],
+  },
+  {
+    id: "off-lift-on-foot",
+    about: "did",
+    when: (m) => saw(m, m.just.offLift, 60) && m.just.rode > LONG_RIDE_M && !m.s.stats.hasSkis && UPHILL_RIDES.has(m.liftType(m.just.lift)),
+    say: ["You took the lift and forgot the skis. That's a long walk with a view."],
+  },
+  {
+    id: "off-lift",
+    about: "did",
+    when: (m) => saw(m, m.just.offLift, 40) && m.s.stats.hasSkis,
+    say: ["You got off that lift on your feet. I've lost money on that."],
+  },
+  {
+    id: "smashed-car",
+    about: "did",
+    when: (m) => {
+      const v = leftCar(m);
+      return !!v && v.damage >= 40 && CARS.has(v.kind);
+    },
+    say: ["That car used to be longer."],
+  },
+  {
+    id: "not-your-car",
+    about: "did",
+    when: (m) => {
+      const v = leftCar(m);
+      return !!v && v.stolen && !v.own && !v.leftBy && !HAS_ITS_OWN_LINE.has(v.kind);
+    },
+    say: ["You didn't lock it. So it isn't yours."],
+  },
+  { id: "police-car", about: "did", when: (m) => leftCar(m)?.kind === "police", say: ["You're the first officer I've seen without the trousers."] },
+  { id: "snowcat", about: "did", when: (m) => leftCar(m)?.kind === "snowcat", say: ["You came in a piste machine. Was the bus full?"] },
+  { id: "kicksled", about: "did", when: (m) => leftCar(m)?.kind === "kicksled", say: ["Nice kick sled. My grandmother does corners faster."] },
+  {
+    id: "through-the-ice",
+    about: "did",
+    when: (m) => (m.s.ice?.wet ?? 0) > 0,
+    say: ["You're wet to the ears. Was the lake shut?"],
+  },
+  {
+    id: "dipped",
+    about: "did",
+    when: (m) => !m.companion && hairFrozen(m),
+    say: ["Your hair is frozen solid. Ice hole or very strong gel?"],
+  },
+  {
+    id: "from-the-sauna",
+    about: "did",
+    when: (m) => cameFrom(m, "sauna") && m.s.stats.warmth > 90 && m.wx.hereC < -4 && !hairFrozen(m),
+    say: ["You're steaming. Stand here a minute, my hands are cold."],
+  },
+  {
+    id: "thrown-out",
+    about: "did",
+    when: (m) => cameFrom(m, "bar", "club") && thrownOut(m),
+    say: ["They threw you out? I didn't know they had rules in there."],
+  },
+  {
+    id: "from-the-club",
+    about: "did",
+    when: (m) => cameFrom(m, "club") && !thrownOut(m) && !jacketOff(m.s),
+    say: ["You came out of there with a jacket. Is it the one you went in with?"],
+  },
+  {
+    id: "from-food",
+    about: "did",
+    when: (m) => cameFrom(m, "restaurant", "cafe") && !thrownOut(m),
+    say: [(m) => `How was ${m.venue(m.just.venue)?.name}? Don't say "fine". Everybody says "fine".`],
+  },
+  {
+    id: "from-the-shop",
+    about: "did",
+    when: (m) => cameFrom(m, "shop") && !thrownOut(m),
+    say: ["What did you forget? Everybody forgets one thing. Mine is always milk."],
+  },
+  {
+    id: "from-the-rental",
+    about: "did",
+    when: (m) => cameFrom(m, "rental") && m.just.gotSkisThere,
+    say: ["Do the boots hurt? It stops once you can't feel your feet."],
+  },
+  {
+    id: "peed",
+    about: "did",
+    when: (m) => saw(m, m.just.peed, 60),
+    say: ["I saw nothing. The snow says otherwise."],
+  },
+  { id: "peed-kid", about: "did", who: KID, when: (m) => saw(m, m.just.peed, 60), say: ["I know what you did. I'm not allowed to do that."] },
+  {
+    id: "needs-toilet",
+    about: "you",
+    when: (m) => (m.s.stats.bladder ?? 0) >= PEE_URGENT,
+    say: ["You look like somebody who needs a door. Any door."],
+  },
+  { id: "chased", about: "you", when: (m) => pursuitActive(m.s), say: ["The police are asking about somebody your height. I said taller."] },
+  {
+    id: "gun",
+    about: "you",
+    who: [...VISITORS, ...PARTY, "local"],
+    when: (m) => isGun(weapon(m)),
+    say: ["I'm going to look at the snow until you put that away."],
+  },
+  { id: "snowball", about: "you", when: (m) => weapon(m) === "snowball", say: ["That snowball. Is it for me, or are you just walking it?"] },
+  {
+    id: "snowball-kid",
+    about: "you",
+    who: KID,
+    when: (m) => weapon(m) === "snowball",
+    say: ["Yours is too small. I have a bigger one at home. In the freezer."],
+  },
+  {
+    id: "odd-thing",
+    about: "you",
+    when: (m) => {
+      const w = weapon(m);
+      return !!w && !isGun(w) && w !== "snowball";
+    },
+    say: [
+      (m) => `You're carrying ${WEAPONS[weapon(m)!].a}. I won't ask. No, I will. Why?`,
+      (m) => `I came out without a hat, you came out with ${WEAPONS[weapon(m)!].a}. We're both badly packed.`,
+    ],
+  },
+  {
+    id: "no-jacket",
+    about: "you",
+    when: (m) => jacketOff(m.s) && m.wx.hereC < 0,
+    say: ["Where's your jacket? I'm cold just looking at you.", "Somewhere there's a cloakroom with one very warm hanger."],
+  },
+  { id: "no-jacket-kid", about: "you", who: KID, when: (m) => jacketOff(m.s) && m.wx.hereC < 0, say: ["Mum! That one is allowed out with NO JACKET!"] },
+  {
+    id: "skis-on-road",
+    about: "you",
+    when: (m) => {
+      const p = m.s.player;
+      return p.mode === "ski" && p.onRoad && !p.onPath && !p.butt && !onBoard(m.s) && !m.s.stats.xcSkis;
+    },
+    say: ["Skis on a road. I can hear the edges crying."],
+  },
+  {
+    id: "on-foot-on-piste",
+    about: "you",
+    who: SKI_FOLK,
+    when: (m) => m.s.player.mode === "walk" && !!m.s.player.pisteId,
+    say: ["You're walking on a piste. To us you're a slow gate."],
+  },
+  {
+    id: "freezing-beer",
+    about: "you",
+    when: (m) => COLD_BEER.has(hand(m) as ItemId) && m.wx.hereC < -8,
+    say: ["Drink faster. That beer is turning into a lolly."],
+  },
+  {
+    id: "hot-drink",
+    about: "you",
+    when: (m) => HOT.has(hand(m) as ItemId) && m.wx.hereC < -8,
+    say: ["Is that warm? Can I just stand near it?"],
+  },
+  {
+    id: "late-coffee",
+    about: "you",
+    when: (m) => hand(m) === "coffee" && (m.hour >= 21 || m.hour < 3),
+    say: ["Coffee at this hour? Say hello to the ceiling from me."],
+  },
+  { id: "last-sip", about: "you", when: (m) => m.s.carry?.hand?.sips === 1, say: ["One sip left. Don't rush into anything."] },
+  {
+    id: "smoke-or-breath",
+    about: "you",
+    when: (m) => !!m.s.carry?.smoke && m.wx.hereC < -8,
+    say: ["In this cold I'm smoking too. Mine is just free."],
+  },
+  { id: "drunk", about: "you", when: (m) => m.s.stats.intox > 60, say: ["You're walking in cursive.", "Hold on to something. Not me."] },
+  {
+    id: "hungover",
+    about: "you",
+    when: (m) => m.s.stats.hangover > 40 && m.s.stats.intox < 25 && m.hour >= 6 && m.hour < 12,
+    say: ["Good morning. I'll say it quietly."],
+  },
+  { id: "worn-out", about: "you", when: (m) => m.s.stats.energy < 15, say: ["You look like you'd sleep on a kick sled."] },
+  { id: "freezing", about: "you", when: (m) => m.s.stats.warmth < 20, say: ["Your lips are blue. Go in somewhere. Anywhere with a door."] },
+  {
+    id: "standing-about",
+    about: "you",
+    when: (m) => m.just.stillFor > 90 && m.times === 1 && !m.companion,
+    say: ["Are you waiting for somebody, or are you part of the view?"],
+  },
+  {
+    id: "again",
+    about: "you",
+    when: (m) => m.times >= 3 && m.times < NUMBERS.length,
+    say: [(m) => `That's ${NUMBERS[m.times]} times now. People will think we're friends.`, "You again. I've already told you everything I know."],
+  },
+  { id: "again-kid", about: "you", who: KID, when: (m) => m.times >= 3, say: ["Why do you keep asking me? I'm small."] },
+
+  {
+    id: "storm-coming",
+    about: "sky",
+    when: (m) => (m.wx.closingIn ?? 0) >= 2,
+    say: [(m) => `Blizzard coming. The upper lifts close in ${m.wx.closingIn} minutes. I closed at breakfast.`],
+  },
+  {
+    id: "storm",
+    about: "sky",
+    when: storm,
+    say: [
+      "Come closer. I can't tell if you're a person or a road sign.",
+      "I had a map. The wind is reading it now.",
+      "The snow is coming sideways. I've only dressed for down.",
+    ],
+  },
+  { id: "storm-kid", about: "sky", who: KID, when: storm, say: ["If I jump now I'll land in the next village!"] },
+  {
+    id: "powder",
+    about: "sky",
+    who: [...SKI_FOLK, ...VILLAGERS],
+    when: (m) => m.wx.kind === "powder" && m.wx.k > 0.5,
+    say: ["I've just brushed a whole car clean. It wasn't mine."],
+  },
+  {
+    id: "powder-morning",
+    about: "sky",
+    who: [...SKI_FOLK, ...VILLAGERS],
+    when: (m) => m.wx.kind === "powder" && m.wx.k > 0.5 && m.hour >= 7 && m.hour < 15,
+    say: ["Fresh snow. Half the village has called in sick."],
+  },
+  {
+    id: "cold-snap",
+    about: "sky",
+    when: (m) => m.wx.kind === "cold" && m.wx.k > 0.5,
+    say: ["Don't lick anything today.", "I went out to start the car. The car and I agreed to stay home."],
+  },
+  { id: "squeak", about: "sky", when: (m) => m.wx.squeak, say: ["Hear the snow squeak? Nobody sneaks home in this."] },
+  {
+    id: "bluebird",
+    about: "sky",
+    when: (m) => m.wx.kind === "bluebird" && m.wx.k > 0.5,
+    say: ["Not one cloud. I don't trust it.", "Clear sky. Now everybody can see how I ski."],
+  },
+  { id: "slush", about: "sky", who: SKI_FOLK, when: (m) => m.wx.slush > 0.4, say: ["The piste is porridge. Bring a spoon."] },
+  {
+    id: "ice",
+    about: "sky",
+    who: SKI_FOLK,
+    when: (m) => m.wx.ice > 0.4 && m.hour >= 7,
+    say: ["The piste is a mirror this morning. I saw my own face the whole way down."],
+  },
+  { id: "thaw", about: "sky", when: (m) => m.wx.hereC >= 1, say: ["Above zero. Somewhere a snowman is writing his will."] },
+
+  {
+    id: "small-hours",
+    about: "hour",
+    when: (m) => m.hour >= 3 && m.hour < 5.5,
+    say: ["Are you up early, or is this still yesterday?"],
+  },
+  {
+    id: "past-midnight",
+    about: "hour",
+    who: PARTY,
+    when: (m) => m.hour >= 0.25 && m.hour < 3,
+    say: ["I said one drink. That was yesterday, so it doesn't count."],
+  },
+  {
+    id: "early",
+    about: "hour",
+    when: (m) => m.hour >= 5.5 && m.hour < 8,
+    say: ["You're up before the coffee."],
+  },
+  {
+    id: "polar-noon",
+    about: "hour",
+    when: (m) => noSun(m) && m.hour >= 11.5 && m.hour < 13 && m.wx.kind !== "bluebird",
+    say: ["It's noon. This is as bright as it gets.", "Take your photo now. The daylight has a meeting at one."],
+  },
+  {
+    id: "sun-comes-back",
+    about: "hour",
+    who: VILLAGERS,
+    when: (m) => noSun(m) && m.wx.season.month === 12,
+    say: ["The sun? It comes back in January. Probably."],
+  },
+  {
+    id: "always-dark",
+    about: "hour",
+    who: ["tourist"],
+    when: (m) => noSun(m) && m.hour >= 14.5 && m.hour < 19,
+    say: ["Is it always dark? Like, ALWAYS?"],
+  },
+  {
+    id: "early-dark",
+    about: "hour",
+    when: (m) => sinceSunset(m) > 0.5 && sinceSunset(m) < 2.5 && m.hour < 16,
+    say: [(m) => `The sun went down at ${clock(sunSets(m.wx.season.sun))}. I hadn't had lunch.`],
+  },
+  {
+    id: "light-evening",
+    about: "hour",
+    when: (m) => m.hour >= 21 && sinceSunset(m) < 0.25 && !noSun(m),
+    say: ["Past nine in the evening and still light. My curtains have given up."],
+  },
+  { id: "late-kid", about: "hour", who: KID, when: (m) => m.hour >= 21, say: ["Are you allowed to be out this late? I'm not."] },
+  {
+    id: "late",
+    about: "hour",
+    who: [...VILLAGERS, "tourist"],
+    when: (m) => m.hour >= 22.5 && !lightNight(m.wx.season.sun),
+    say: ["I came out for five minutes of fresh air. That was at eight."],
+  },
+];
+
+const REST_S = 300;
+/** Tried in this order: how often a villager who has something of the kind to say does say it. */
+const TURNS: readonly { about: readonly Remark["about"][]; chance: number }[] = [
+  { about: ["did"], chance: 0.85 },
+  { about: ["you"], chance: 0.7 },
+  { about: ["sky", "hour"], chance: 0.5 },
+];
+
+const mayBeSaid = (r: Remark, m: Moment): boolean => (r.who ? r.who.includes(m.role) : m.role !== "kid") && r.when(m);
+
+/** Everything this villager could truly say about the moment. */
+export function remarksFor(m: Moment): readonly Remark[] {
+  if (!isPerson(m.role) || m.role === "police" || m.role === "lost") return [];
+  return REMARKS.filter((r) => mayBeSaid(r, m));
+}
+
+/** Chooses something true to say about the moment, or nothing. A line rests for a while once it has been said. */
+export class Noticing {
+  private readonly saidAt = new Map<Say, number>();
+
+  pick(m: Moment, rng: () => number): string | null {
+    const open = remarksFor(m);
+    for (const { about, chance } of TURNS) {
+      const lines = open.filter((r) => about.includes(r.about)).flatMap((r) => r.say.filter((l) => this.rested(l, m.just.t)));
+      if (!lines.length || rng() >= chance) continue;
+      const line = pickR(lines, rng());
+      this.saidAt.set(line, m.just.t);
+      return typeof line === "string" ? line : line(m);
+    }
+    return null;
+  }
+
+  private rested(line: Say, now: number): boolean {
+    return now - (this.saidAt.get(line) ?? Number.NEGATIVE_INFINITY) > REST_S;
+  }
+}

@@ -150,7 +150,6 @@ const LINES: Record<Role, string[]> = {
     "Ei se mitään. It's nothing.",
     "You walk like a tourist. We all were once. No we weren't.",
     "Sauna first, then talk.",
-    "The sun? It comes back in January. Probably.",
     "Joo.",
     "Reindeer own this place, we just rent.",
     "Perkele, my car doesn't start. Again.",
@@ -159,7 +158,6 @@ const LINES: Record<Role, string[]> = {
   ],
   tourist: [
     "Which way to the gondola? I've been walking for an hour.",
-    "Is it always dark? Like, ALWAYS?",
     "My eyelashes froze. Is that normal?",
     "I tried to say 'kiitos' and the waiter laughed at me.",
     "We came for the aurora. So far we've seen a lot of dark.",

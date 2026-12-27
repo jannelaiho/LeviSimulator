@@ -3,11 +3,13 @@
 // brought near with a teleport (goNear) by everything but walk and ski.
 import { SLACK, pressAction, resumeGame, simWait, sleep, teleport, touchHands, until, untilNode, visibleCentre } from "../lib.mjs";
 import { LAYOUTS, typedOn } from "./layouts.mjs";
+import { hands, layoutPages, thumbsOf } from "./playState.mjs";
 import { planRoute } from "./route.mjs";
 import { HILL } from "./sledhill.mjs";
 
 // Runs in the page: may use nothing from this module's scope.
-function installPlay() {
+function installPlay(version) {
+  window.__play?.quit();
   const L = window.__levi;
   const probe = L.rig.target.clone();
   const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -191,26 +193,35 @@ function installPlay() {
     till.close = () => Object.defineProperty(stats, "money", { configurable: true, enumerable: true, writable: true, value: money });
   };
 
-  const toasts = [];
-  new MutationObserver((changes) => {
+  const toasts = window.__play?.toasts ?? [];
+  const heard = new MutationObserver((changes) => {
     for (const change of changes) {
       for (const node of change.addedNodes) {
         if (node.classList?.contains("toast")) toasts.push({ time: +L.state.time.toFixed(1), text: node.textContent.trim() });
       }
     }
-  }).observe(document.body, { childList: true, subtree: true });
+  });
+  heard.observe(document.body, { childList: true, subtree: true });
 
-  setInterval(() => {
+  const timer = setInterval(() => {
     steer();
     carve();
   }, 30);
-  window.__play = { walk, ski, till, toasts, me, yawTo, fits };
+  const quit = () => {
+    clearInterval(timer);
+    heard.disconnect();
+    letGo();
+    till.close?.();
+  };
+  window.__play = { version, quit, walk, ski, till, toasts, me, yawTo, fits };
 }
 
+const VERSION = Number(new URL(import.meta.url).searchParams.get("renewed"));
+
 export const ready = async (page) => {
-  if (await page.evaluate(() => !!window.__play)) return;
+  if (await page.evaluate((version) => window.__play?.version >= version, VERSION)) return;
   await page.evaluate(`window.__playRoute = ${planRoute}`);
-  await page.evaluate(installPlay);
+  await page.evaluate(installPlay, VERSION);
 };
 const place = (page) =>
   page.evaluate(() => {
@@ -443,7 +454,6 @@ export async function walk(page, { x, z }, { stop = 1.2, run = true, max = 240, 
   }
 }
 
-const thumbsOf = new WeakMap();
 const fingers = async (page) => {
   if (thumbsOf.has(page) && (await page.evaluate(() => !!window.__thumbs))) return thumbsOf.get(page);
   thumbsOf.set(page, await (await import("./thumbs.mjs")).thumbs(page));
@@ -1311,8 +1321,6 @@ function installLayout(typed) {
     );
 }
 
-const layoutPages = new WeakSet();
-
 /**
  * Makes the page's keys type what a French ("fr") or German ("de") keyboard types, or an American one again (null), for
  * engines that cannot be given a real layout. Reloads the page. Keys stay the physical ones ("KeyW" types z on "fr"),
@@ -1571,7 +1579,6 @@ const standsStill = (page, selector) =>
     return onTop ? now : null;
   }, PHONE_MS);
 
-const hands = new WeakMap();
 async function press(page, selector) {
   if (!(await onTouch(page))) return page.click(selector);
   const at = await standsStill(page, selector);

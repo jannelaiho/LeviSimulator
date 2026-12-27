@@ -90,7 +90,9 @@ knocks and crashes -28 to -18, horns, shots and engines -20 to -14. Below -39 it
 effect that claims most of the 24 voices (the second argument of `def`) is dropped whenever anything else sounds.
 
 What a feature sounds like in a played game: in a step of `tools/run-e2e.sh --players 1 --steps DIR` call
-`await lib.recordSounds(A)`, play the feature, then `await lib.saveSounds(A, "/tmp/feature.json")`. It notes every
+`await lib.recordSounds(A)`, play the feature, then `await lib.saveSounds(A, "/tmp/feature.json")`. For a sound heard
+indoors do all of it in one step, or give the later steps `export const keep = true`: a steps run puts the player outdoors
+before any other step, and the save then warns that the player left the room. It notes every
 `audio.play` the game makes, with where the listener was and whether the voice limit let it sound. Then
 `sh tests/e2e/gate.sh node tests/e2e/sound-replay.mjs /tmp/feature.json` (from `game/`, after the players' run has
 ended; about a fifth of the recorded time) plays those calls through this code in an offline scene at the recorded place

@@ -89,7 +89,6 @@ function urlDate(wallMs: number): void {
 export function seasonWallMs(): number {
   return lastWall + offsetMs;
 }
-/** True while a date in the address or a debug call has moved the season off the game's clock. */
 export function seasonDateMoved(): boolean {
   return offsetMs !== 0;
 }

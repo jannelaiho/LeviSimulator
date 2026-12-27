@@ -251,7 +251,10 @@ export class GiveNet {
     }
     if (op === "join") {
       const o = this.out;
-      if (!o || o.to !== id || o.oid !== oid) return true;
+      if (!o || o.to !== id || o.oid !== oid) {
+        this.h.send("leave", GIVE_QID, [id, oid, 1]);
+        return true;
+      }
       this.out = null;
       if (this.now() - o.t > GIVER_S || this.h.playing?.() === false) {
         this.h.send("leave", GIVE_QID, [id, oid, 1]);

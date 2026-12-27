@@ -116,4 +116,31 @@ const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = awa
   mute(5, true);
   assert.deepEqual([give.pendingLabel(), sent], [null, [["leave", 5]]], "muting the giver declines what they hold out");
 }
+{
+  let t = 0;
+  const said = { 1: [], 2: [] };
+  const queue = [];
+  const player = (id, state) =>
+    new GiveNet({
+      send: (op, _qid, data) => !!queue.push([id, op, data]),
+      selfId: () => id,
+      getState: () => state,
+      toast: (text) => said[id].push(text),
+      now: () => t,
+    });
+  const giver = { time: 0, stats: { money: 50, fun: 0 } };
+  const taker = { time: 0, stats: { money: 0, fun: 0 } };
+  const players = { 1: player(1, giver), 2: player(2, taker) };
+  const deliver = () => {
+    for (let m = queue.shift(); m; m = queue.shift()) players[3 - m[0]].receive(m[0], `P${m[0]}`, m[1], "give", m[2]);
+  };
+  assert.ok(players[1].offer(2, "P2", { kind: "eur", n: 10 }));
+  t = 11;
+  players[1].update();
+  deliver();
+  assert.ok(players[2].accept(), "a page that slept past the offer still shows it");
+  deliver();
+  assert.equal(said[2].at(-1), "Too slow: P1 kept it.", "and is told at once that it is over");
+  assert.deepEqual([players[2].inc, giver.stats.money, taker.stats.money], [null, 50, 0], "nothing changes hands");
+}
 console.log("heard-unit: ok");

@@ -4,7 +4,9 @@ import { ASK, GONE, LANTERN_ROOM_ID, PUT, SID_MAX } from "./wire.ts";
 export const LANTERN_ROOM_CAP = 12;
 export const LANTERN_STANDS_MS = 24 * 3_600_000;
 export const CANDLE_BURNS_MS = 6 * 3_600_000;
-const LIST_MAX = 200;
+/** A reloaded page is a leaver until its player is past the title again: so long a leaver's lanterns push out nobody else's. */
+export const MAY_RETURN_MS = 2 * 60_000;
+export const LIST_MAX = 200;
 
 export interface KeptLantern {
   /** the builder's player number while they are in the room, then `LANTERN_ROOM_ID` */
@@ -52,7 +54,7 @@ const validKept = (e: KeptLantern): boolean =>
 /**
  * The room's memory of snow lanterns. A finished one becomes the room's own when its builder leaves, or asks the room anew
  * as a reloaded page does, and is handed back to a builder who tells of it again. Only finished ones are stored.
- * A builder has at most `MAX_MINE` in the room, kept ones included, and the room keeps `LANTERN_ROOM_CAP` of those who left.
+ * A builder has at most `MAX_MINE` in the room, kept ones included, and the room keeps `LANTERN_ROOM_CAP` of those who left for good.
  */
 export class LanternKeep {
   list: KeptLantern[] = [];
@@ -115,6 +117,7 @@ export class LanternKeep {
       this.dirty = true;
       return heard;
     }
+    if (this.list.length >= LIST_MAX) this.trimRoom(now, 0);
     if (this.list.length >= LIST_MAX || this.list.some((e) => e.x === x && e.z === z)) return heard;
     const theirs = this.list.filter((e) => e.owner === id);
     if (theirs.length >= MAX_MINE) this.remove(theirs[0]);
@@ -128,12 +131,12 @@ export class LanternKeep {
   leave(id: number, now: number): void {
     if (id <= 0) return;
     this.handOver(id, now, false);
-    this.trimRoom();
+    this.trimRoom(now, MAY_RETURN_MS);
   }
 
   sweep(live: ReadonlySet<number>, now: number): void {
     for (const id of new Set(this.list.map((e) => e.by ?? e.owner))) if (id > 0 && !live.has(id)) this.handOver(id, now, false);
-    this.trimRoom();
+    this.trimRoom(now, MAY_RETURN_MS);
     for (const e of this.list.slice()) {
       if (e.owner !== LANTERN_ROOM_ID || e.by !== undefined) continue;
       if (now - e.at >= LANTERN_STANDS_MS) this.removeTold(e);
@@ -197,8 +200,8 @@ export class LanternKeep {
     }
   }
 
-  private trimRoom(): void {
-    const kept = this.list.filter((e) => e.owner === LANTERN_ROOM_ID && e.by === undefined).sort((a, b) => a.at - b.at);
+  private trimRoom(now: number, leftForMs: number): void {
+    const kept = this.list.filter((e) => e.owner === LANTERN_ROOM_ID && e.by === undefined && now - e.at >= leftForMs).sort((a, b) => a.at - b.at);
     for (let i = 0; i < kept.length - LANTERN_ROOM_CAP; i++) this.removeTold(kept[i]);
   }
 

@@ -689,15 +689,15 @@ export class Room extends DurableObject<Env> {
       this.saveHeaps();
     }
     if (q.qid === ROOF_QID && this.roofs.hear(q.op, q.data, now)) this.saveRoofs();
+    const lantern = q.qid === LANTERN_QID ? this.snow.lanterns.hear(c.a.id, c.a.tok, q.op, q.data, now) : null;
+    if (lantern && !lantern.relay) return;
     c.questTok -= 1;
     this.st.f(`q:${q.qid}`);
     if (q.op === "open" || q.op === "join" || q.op === "done") this.st.f(`q:${q.qid}.${q.op}`);
     this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
     if (q.qid === KNOCK_QID) this.snowSent(snowOut, now);
-    if (q.qid === LANTERN_QID) {
-      const s = c.a.s;
-      for (const [op, d] of this.snow.lanterns.hear(c.a.id, c.a.tok, q.op, q.data, s ? s[0] : null, s ? s[2] : null, now))
-        this.send(ws, ["Q", LANTERN_ROOM_ID, "", op, LANTERN_QID, d]);
+    if (lantern) {
+      for (const [op, d] of lantern.answer) this.send(ws, ["Q", LANTERN_ROOM_ID, "", op, LANTERN_QID, d]);
       this.snowSent([], now);
     }
     return;

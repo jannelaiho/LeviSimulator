@@ -98,13 +98,15 @@ function room(keep = null) {
     keep.sweep(new Set(pages.filter((p) => p.online).map((p) => p.id)), clock.now);
     roomSays();
   };
-  const join = (id, { free = () => true, allow = () => true, tok = `t${id}`, at = [0, 0] } = {}) => {
+  const join = (id, { free = () => true, allow = () => true, tok = `t${id}` } = {}) => {
     const page = { id, online: true, sent: [], refuse: 0 };
     const send = (catchUp) => (op, data) => {
       if (!page.online || page.refuse-- > 0 || !allow(op, catchUp)) return false;
       page.sent.push([op, data, catchUp]);
+      const heard = keep?.hear(id, tok, op, data, clock.now) ?? { relay: true, answer: [] };
+      if (!heard.relay) return true;
       for (const other of pages) if (other !== page && other.online) other.book.hear(id, op, data);
-      for (const [o, d] of keep?.hear(id, tok, op, data, at[0], at[1], clock.now) ?? []) page.book.hear(M.LANTERN_ROOM_ID, o, d);
+      for (const [o, d] of heard.answer) page.book.hear(M.LANTERN_ROOM_ID, o, d);
       roomSays();
       return true;
     };
@@ -556,11 +558,15 @@ const ROOM = M.LANTERN_ROOM_ID;
   }
   r.run(8);
   const kept = keep.list.filter((e) => e.owner === ROOM);
-  ok(kept.length === M.LANTERN_ROOM_CAP && kept[0].x === 2000, `the room keeps the ${M.LANTERN_ROOM_CAP} newest (${kept.length}, oldest at ${kept[0].x})`);
   ok(
-    watcher.book.list.length === M.LANTERN_ROOM_CAP && watcher.book.list.every((l) => l.owner === ROOM),
-    `and a page shows them all (${watcher.book.list.length})`,
+    M.LANTERN_ROOM_CAP === 12 && ROOM === -1 && kept.length === 12 && kept[0].x === 2000,
+    `the room keeps the 12 newest (${kept.length}, oldest at ${kept[0].x})`,
   );
+  ok(watcher.book.list.length === 12 && watcher.book.list.every((l) => l.owner === ROOM), `and a page shows them all (${watcher.book.list.length})`);
+  const late = r.join(60);
+  r.run(3);
+  ok(late.book.list.length === 12 && late.book.list.every((l) => l.owner === ROOM), `also one that comes later (${late.book.list.length})`);
+  late.online = false;
 
   const stays = r.join(7);
   r.run(1);
@@ -584,7 +590,9 @@ const ROOM = M.LANTERN_ROOM_ID;
   r.run(2);
   const theirs = () => keep.list.filter((e) => e.tok === "t5");
   ok(
-    theirs().length === M.MAX_MINE && theirs().at(-1).z === 3000,
+    theirs()
+      .map((e) => e.z)
+      .join() === "1000,2000,3000",
     `a builder has at most ${M.MAX_MINE} in the room, kept ones included (${theirs().map((e) => e.z)})`,
   );
   ok(watcher.book.list.filter((l) => l.x === 50).length === M.MAX_MINE, "and friends see the oldest kept one go for the new one");
@@ -594,6 +602,16 @@ const ROOM = M.LANTERN_ROOM_ID;
   r.join(6, { tok: "t5" });
   r.run(8);
   ok(theirs().length === M.MAX_MINE && theirs().every((e) => e.owner === ROOM), `also after a reload (${theirs().map((e) => e.owner)})`);
+  const asked = new M.LanternKeep();
+  asked.load({ next: 50, list: Array.from({ length: 12 }, (_, i) => ({ owner: ROOM, sid: i + 1, x: i * 100, z: 0, state: M.BUILT, at: 1e9, osid: i + 1 })) });
+  asked.hear(7, "t7", M.PUT, [5, 9000, 0, M.BUILT], 1e9);
+  asked.hear(7, "t7", M.ASK, [], 1e9);
+  asked.hear(7, "t7", M.ASK, [], 1e9);
+  asked.leave(8, 1e9);
+  asked.sweep(new Set([7]), 1e9);
+  ok(asked.list.length === 13 && asked.list[0].sid === 1, "a builder who asked anew, twice even, and is still there pushes no kept lantern out");
+  asked.leave(7, 1e9);
+  ok(asked.list.length === 12 && asked.list[0].sid === 2, "until they leave");
   const full = new M.LanternKeep();
   const stored = (sid, more) => ({ owner: ROOM, sid, x: sid * 100, z: 0, state: M.BUILT, at: 1e9, osid: sid, ...more });
   full.load({ next: 50, list: [...Array.from({ length: M.LANTERN_ROOM_CAP }, (_, i) => stored(i + 1)), stored(40, { by: 7 })] });
@@ -606,22 +624,56 @@ const ROOM = M.LANTERN_ROOM_ID;
 {
   const keep = new M.LanternKeep();
   const r = room(keep);
-  const a = r.join(1, { at: [5_000_000, 0] });
-  const unseen = r.join(2, { at: [null, null] });
+  const a = r.join(1);
+  const b = r.join(2);
   r.run(1);
   finished(a, 10, 0);
-  finished(unseen, 30, 0);
   r.run(3);
-  ok(keep.list.length === 0, "the room keeps no lantern told of from far away or by a player it has not seen");
+  r.leave(a);
+  r.run(1);
+  const sent = b.sent.length;
+  b.book.hear(ROOM, M.GONE, [keep.list[0].sid]);
+  const over = b.book.begin(10, 0);
+  r.run(2);
+  const c = r.join(3);
+  r.run(3);
+  ok(
+    b.sent.length > sent && keep.list.length === 1 && keep.list[0].owner === ROOM && seen(c) === `${ROOM}:10,0:${M.BUILT}*`,
+    `a word for the spot of a kept lantern from another than its builder is not passed on, and takes nothing over (${seen(c)})`,
+  );
+  b.book.remove(over);
+  const direct = new M.LanternKeep();
+  for (let sid = 1; sid <= 4; sid++) direct.hear(5, "t5", M.PUT, [sid, sid * 1000, 0, M.BUILT], 1e9);
+  ok(direct.list.map((e) => e.sid).join() === "2,3,4", "the room holds a present builder to three too");
+  direct.save();
+  direct.hear(5, "t5", M.PUT, [4, 4000, 0, 2], 1e9);
+  ok(direct.dirty && direct.save().list.length === 2, "a finished lantern told of as unfinished is no longer stored as finished");
+  direct.hear(5, "t5", M.GONE, [3], 1e9);
+  ok(direct.dirty && direct.save().list.length === 1 && !direct.dirty, "nor one its builder took away");
+  direct.hear(6, undefined, M.PUT, [1, 9000, 0, M.BUILT], 1e9);
+  direct.hear(6, undefined, M.ASK, [], 1e9);
+  ok(!direct.list.some((e) => e.x === 9000), "a page without a token that asks anew has nothing kept, since nothing could be handed back");
+  direct.hear(6, undefined, M.PUT, [1, 9000, 0, M.BUILT], 1e9);
+  direct.leave(6, 1e9);
+  direct.leave(5, 1e9);
+  const next = direct.save().next;
+  const reread = new M.LanternKeep();
+  reread.load(JSON.parse(JSON.stringify(direct.save())));
+  reread.hear(7, "t7", M.PUT, [1, 7000, 0, M.BUILT], 1e9);
+  reread.leave(7, 1e9);
+  ok(
+    next === 3 && new Set(reread.list.map((e) => e.sid)).size === 3 && reread.list.at(-1).sid === 3,
+    `a restarted room goes on numbering where it was (${reread.list.map((e) => e.sid)})`,
+  );
   const snow = new M.SnowKeep();
   ok(!snow.dirty, "a room with nothing new has nothing to store");
-  snow.lanterns.hear(1, "t1", M.PUT, [5, 1000, 0, 3], 0, 0, 1e9);
+  snow.lanterns.hear(1, "t1", M.PUT, [5, 1000, 0, 3], 1e9);
   ok(!snow.dirty && snow.save().lanterns.list.length === 0, "a lantern being built is not stored");
-  snow.lanterns.hear(1, "t1", M.PUT, [5, 1000, 0, M.BUILT], 0, 0, 1e9);
+  snow.lanterns.hear(1, "t1", M.PUT, [5, 1000, 0, M.BUILT], 1e9);
   ok(snow.dirty, "a finished one is");
-  snow.lanterns.hear(1, "t1", M.PUT, [5, 1000, 0, M.BUILT], 0, 0, 1e9);
   const saved = JSON.parse(JSON.stringify(snow.save()));
-  ok(!snow.dirty && saved.lanterns.list.length === 1, "once");
+  snow.lanterns.hear(1, "t1", M.PUT, [5, 1000, 0, M.BUILT], 1e9);
+  ok(!snow.dirty && saved.lanterns.list.length === 1, "once: telling of it again stores nothing");
   snow.leave(1, 2e9);
   ok(snow.dirty && snow.lanterns.take().length === 1, "the snow keep hands a leaver's lanterns over with their snowmen");
   const again = new M.SnowKeep();
@@ -631,8 +683,9 @@ const ROOM = M.LANTERN_ROOM_ID;
     again.lanterns.list.length === 1 && again.lanterns.list[0].owner === ROOM && again.lanterns.list[0].sid === 7,
     "a restarted room reads what it stored, drops what it cannot read, and takes over the lanterns of those no longer there",
   );
-  new M.SnowKeep().load({ next: 1, list: [] });
-  ok(true, "and reads what a server from before the lanterns stored");
+  const old = new M.SnowKeep();
+  old.load({ next: 4, list: [] });
+  ok(old.next === 4 && old.lanterns.list.length === 0, "and reads what a server from before the lanterns stored");
 }
 
 if (bad) process.exit(1);

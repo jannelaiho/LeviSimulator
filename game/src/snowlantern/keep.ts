@@ -2,7 +2,6 @@ import { BUILT, LIT_BIT, MAX_MINE } from "./rules.ts";
 import { ASK, GONE, LANTERN_ROOM_ID, PUT, SID_MAX } from "./wire.ts";
 
 export const LANTERN_ROOM_CAP = 12;
-export const LANTERN_BUILD_RANGE_CM = 6000;
 export const LANTERN_STANDS_MS = 24 * 3_600_000;
 export const CANDLE_BURNS_MS = 6 * 3_600_000;
 const LIST_MAX = 200;
@@ -30,6 +29,12 @@ export interface LanternKeepSave {
 }
 
 export type LanternOut = [op: string, data: number[]];
+export interface LanternHeard {
+  /** false for a word the other players must not get */
+  relay: boolean;
+  /** what the room answers to the speaker alone, after the word was passed on */
+  answer: LanternOut[];
+}
 
 const isBuilt = (e: KeptLantern): boolean => e.state % LIT_BIT >= BUILT;
 const put = (e: KeptLantern): LanternOut => [PUT, [e.sid, e.x, e.z, e.state]];
@@ -66,17 +71,20 @@ export class LanternKeep {
     return { next: this.next, list: this.list.filter(isBuilt) };
   }
 
-  /** What the room says to everyone since the last call, as its own words. */
+  /** What the room says to everyone since the last call, as its own words: after the player's word that caused them. */
   take(): LanternOut[] {
     return this.out.splice(0);
   }
 
-  /** A player's word, already checked by `mayLantern`. Returns what the room answers to that player alone. */
-  hear(id: number, tok: string | undefined, op: string, data: readonly unknown[], sx: number | null, sz: number | null, now: number): LanternOut[] {
-    if (id <= 0) return [];
+  /** A player's word, already checked by `mayLantern`. */
+  hear(id: number, tok: string | undefined, op: string, data: readonly unknown[], now: number): LanternHeard {
+    const heard: LanternHeard = { relay: true, answer: [] };
+    if (id <= 0) return heard;
     if (op === ASK) {
-      this.handOver(id, now, true);
-      return this.list.filter((e) => e.owner === LANTERN_ROOM_ID).map(put);
+      if (tok) this.handOver(id, now, true);
+      else this.forget(id);
+      heard.answer = this.list.filter((e) => e.owner === LANTERN_ROOM_ID).map(put);
+      return heard;
     }
     const sid = data[0] as number;
     const mine = this.list.find((e) => e.owner === id && e.sid === sid);
@@ -84,30 +92,33 @@ export class LanternKeep {
     if (op === GONE) {
       if (mine) this.remove(mine);
       else if (handed) this.removeTold(handed);
-      return [];
+      return heard;
     }
     const [, x, z, state] = data as number[];
     if (mine) {
-      if (mine.x !== x || mine.z !== z || mine.state === state) return [];
+      if (mine.x !== x || mine.z !== z || mine.state === state) return heard;
+      if (isBuilt(mine)) this.dirty = true;
       mine.state = state;
       mine.at = now;
       if (isBuilt(mine)) this.dirty = true;
-      return [];
+      return heard;
     }
     if (handed && handed.x === x && handed.z === z) {
       this.out.push([GONE, [handed.sid]]);
       Object.assign(handed, { owner: id, sid, state, at: now, by: undefined });
       this.dirty = true;
-      return [];
+      return heard;
     }
-    if (sx === null || sz === null || Math.hypot(x - sx, z - sz) > LANTERN_BUILD_RANGE_CM || this.list.length >= LIST_MAX) return [];
+    // pages take a word for the spot of the room's lantern as its builder back, which only the room can tell
+    if (this.list.some((e) => e.owner === LANTERN_ROOM_ID && e.x === x && e.z === z)) heard.relay = false;
+    if (!heard.relay || this.list.length >= LIST_MAX) return heard;
     const theirs = this.list.filter((e) => e.owner === id);
     if (theirs.length >= MAX_MINE) this.remove(theirs[0]);
     const e: KeptLantern = { owner: id, sid, x, z, state, at: now, tok, osid: sid };
     this.list.push(e);
     if (isBuilt(e)) this.dirty = true;
     this.trimBuilder(tok);
-    return [];
+    return heard;
   }
 
   leave(id: number, now: number): void {
@@ -128,6 +139,11 @@ export class LanternKeep {
         this.dirty = true;
       }
     }
+  }
+
+  /** Without a page token nothing can be handed back, so what such a page may have lost is not kept. */
+  private forget(id: number): void {
+    for (const e of this.list.slice()) if (e.owner === id) this.remove(e);
   }
 
   private handedOverBy(tok: string | undefined, osid: number): KeptLantern | undefined {

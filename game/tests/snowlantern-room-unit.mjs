@@ -10,7 +10,7 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const at = (x) => [x, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+const at = (x) => [x, 21253, -7000, 0, 0, 0, 0, 0, 0, 0, 0, ""];
 const conn = (id, tok) => ({ a: { id, nick: `P${id}`, tok, s: at(0) }, born: 0, strikes: 0, questTok: 5, questT: 1e6 });
 const builder = conn(7, "tok7");
 const friend = conn(8, "tok8");
@@ -25,7 +25,11 @@ const room = standRoom(Room, {
   ]),
   snow: new SnowKeep(),
   snowSweepT: 1e6,
-  saveSnow: () => void saves++,
+  saveSnow: () => {
+    if (!room.snow.dirty) return;
+    saves++;
+    room.snow.save();
+  },
   strike: () => {},
   broadcast: (m) => toAll.push(m),
   send: (ws, m) => toOne.push([ws === sockets.builder ? 7 : 8, m]),
@@ -40,7 +44,9 @@ const lanterns = (list) => list.filter((m) => m[4] === LANTERN_QID);
 
 const LIT = BUILT + LIT_BIT;
 say(7, "mark", [5, 1000, -2000, LIT]);
-ok(toAll.length === 1 && toAll[0][1] === 7 && saves === 1, "the room passes a builder's word on and stores a finished lantern");
+ok(LANTERN_ROOM_ID === -1 && toAll.length === 1 && toAll[0][1] === 7 && saves === 1, "the room passes a builder's word on and stores a finished lantern");
+say(7, "mark", [5, 1000, -2000, LIT]);
+ok(toAll.length === 2 && saves === 1, "and stores nothing when told of it again");
 
 toAll.length = 0;
 room.snowSent(room.snow.leave(7, now), now);
@@ -64,21 +70,30 @@ ok(
 );
 
 toAll.length = 0;
+say(8, "mark", [9, 1000, -2000, 1]);
+ok(toAll.length === 0 && room.snow.lanterns.list.length === 1, "another player's word for that very spot is not passed on");
+
 say(7, "mark", [5, 1000, -2000, LIT]);
 ok(
   toAll.length === 2 && toAll[0][1] === 7 && toAll[1][1] === LANTERN_ROOM_ID && toAll[1][3] === "leave" && toAll[1][5][0] === roomSid,
   `the builder back with the same page gets it back: their word first, then the room lets go of its own (${JSON.stringify(toAll)})`,
 );
 
-toAll.length = 0;
 room.snowSent(room.snow.leave(7, now), now);
-now += 7 * 3_600_000;
-room.snowSweep(now);
-const burnt = lanterns(toAll).at(-1);
-ok(burnt[3] === "mark" && burnt[5][3] === BUILT, "a sweep tells everybody that the candle burnt down");
-now += 24 * 3_600_000;
-toAll.length = 0;
-room.snowSweep(now);
-ok(lanterns(toAll).length === 1 && toAll[0][3] === "leave" && room.snow.lanterns.list.length === 0, "and later that the lantern is gone");
+const left = now;
+const sweepAt = (hours) => {
+  toAll.length = 0;
+  room.snowSweep(left + hours * 3_600_000);
+  return lanterns(toAll);
+};
+ok(sweepAt(5).length === 0, "five hours later the candle still burns");
+const burnt = sweepAt(7);
+ok(
+  burnt.length === 1 && burnt[0][3] === "mark" && burnt[0][5][3] === BUILT && saves > 2,
+  "after seven a sweep tells everybody that it burnt down, and stores that",
+);
+ok(sweepAt(23).length === 0 && room.snow.lanterns.list.length === 1, "the lantern stands for the rest of the day");
+const gone = sweepAt(25);
+ok(gone.length === 1 && gone[0][3] === "leave" && room.snow.lanterns.list.length === 0, "and is gone a day after its builder left");
 
 if (bad) process.exit(1);

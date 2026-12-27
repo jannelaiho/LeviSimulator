@@ -11,7 +11,7 @@ import { hourOfDay } from "../sim";
 import type { SimState } from "../sim/types";
 import { wxReport } from "../weather/report";
 import { moodOf } from "./feelings";
-import { type Ask, moodOfTalk, NAME, SAID_MAX, SERIOUS, THINKING, type Turn, TURNS_KEPT, tongueOf, unanswered } from "./talk";
+import { KIND, type Ask, moodOfTalk, NAME, SAID_MAX, SERIOUS, THINKING, type Turn, TURNS_KEPT, tongueOf, unanswered } from "./talk";
 
 const OWNER = "lift-lauri";
 const LABEL = `${NAME} (AI)`;
@@ -25,8 +25,8 @@ const WAITS_MS = 15_000;
 const FORGETS_S = 120;
 const BUBBLE_S = 7;
 // a bubble lasts 8 s at most, too short for a line with a phone number
-const LONG = 120;
 const AGAIN_S = 7.5;
+const FIXED: ReadonlySet<string> = new Set([SERIOUS.en, SERIOUS.fi, KIND.en, KIND.fi]);
 const HUMS_S = 1.5;
 
 const dress = (l: Look): void => {
@@ -96,6 +96,7 @@ export class LiftLauri {
   private async hear(said: string): Promise<void> {
     const s = this.state;
     if (!s || this.waiting) return;
+    this.again = null;
     if (moodOf(said) === "desperate") {
       const answer = SERIOUS[tongueOf(said)];
       this.say(answer);
@@ -122,7 +123,7 @@ export class LiftLauri {
 
   private say(text: string, range?: number, repeated = false): void {
     if (text !== THINKING) {
-      this.again = !repeated && text.length > LONG ? text : null;
+      this.again = !repeated && FIXED.has(text) ? text : null;
       this.againRange = range;
       this.againIn = AGAIN_S;
     }
@@ -146,6 +147,7 @@ export class LiftLauri {
     this.near = d < SEEN_M;
     if (!this.near) return;
     this.quiet += dt;
+    if (this.again && d > (this.againRange ?? LEAVES_M)) this.again = null;
     if (this.again && (this.againIn -= dt) <= 0) this.say(this.again, this.againRange, true);
     if (this.waiting === s && d <= LEAVES_M) {
       this.hummed += dt;

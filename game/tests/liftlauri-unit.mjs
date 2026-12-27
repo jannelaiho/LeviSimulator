@@ -139,7 +139,7 @@ ok(/I gave my dog away/.test(sorts[0].messages[1].content) && /The line: "Yes"/.
 ok(/112/.test(W.SERIOUS.en) && /112/.test(W.SERIOUS.fi), "with the number to call");
 ok(
   [W.SERIOUS.en, W.SERIOUS.fi, W.KIND.en, W.KIND.fi].every((line) => line.includes("09 2525 0111")) &&
-    [W.SERIOUS.en, W.KIND.en].every((line) => line.includes("elsewhere")),
+    [W.SERIOUS.en, W.KIND.en].every((line) => line.includes("in Finnish") && line.includes("findahelpline.com")),
   "and a crisis line, with a way to find one outside Finland",
 );
 const told = () => calls[0].input.messages[0].content;

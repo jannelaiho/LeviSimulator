@@ -350,7 +350,7 @@ test("a fixed camera is put back after every move of the game's own, until it is
   away();
   gfx.render("village", camera, true);
   assert.deepEqual(drawn[1], ["village", [10, 5, 0], true]);
-  assert.deepEqual(culled, [["update", 0, 10], ["terrain", 10], ["restore"], ["distance", "village", 10]]);
+  assert.deepEqual(culled, [["restore"], ["update", 0, 10], ["terrain", 10], ["distance", "village", 10]]);
   away();
   gfx.render("room", camera, false);
   assert.deepEqual([drawn[2], culled.length], [["room", [10, 5, 0], false], 4]);

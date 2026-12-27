@@ -8,6 +8,7 @@ import type { SimState } from "../sim/types";
 import { pursuitActive } from "../sim/wanted";
 import { clock, sunSets } from "../season/firstSunrise";
 import { lightNight } from "../season/evening";
+import { rocketCount, rocketsAllowed } from "../season/rockets";
 import type { LiftType, VenueData } from "../types";
 import type { WxLive } from "../weather/state";
 import type { JustNow, Trace } from "./justNow";
@@ -26,6 +27,8 @@ export interface Moment {
   times: number;
   /** walks with the player, or came out of the last room with them */
   companion: boolean;
+  /** the New Year's tin stand, and whether the player has had a fortune there this winter */
+  tin: { x: number; z: number; cast: boolean };
   venue: (id: string) => VenueData | undefined;
   liftType: (id: string) => LiftType | undefined;
 }
@@ -45,6 +48,10 @@ export interface Remark {
 const SAW_M = 40;
 const AT_DOOR_M = 15;
 const LONG_RIDE_M = 300;
+const TIN_TALK_M = 80;
+const DAY_MIN = 1440;
+/** The midnight show starts at 0 and its last sparks are gone by this hour. */
+const SHOW_ENDS_H = 1.3;
 /** Wet hair is still wet when leaving this soon after a dip. */
 const DRIES_S = 40;
 /** What a sauna round gives, and a warm room in the end: the hair is dry too. */
@@ -88,6 +95,11 @@ const leftCar = (m: Moment) => {
 };
 const storm = (m: Moment): boolean => m.wx.kind === "blizzard" && m.wx.k > 0.5;
 const noSun = (m: Moment): boolean => m.wx.season.sun.half <= 0;
+const newYear = (m: Moment): boolean => m.wx.season.id === "nye";
+const firstOfJanuary = (m: Moment): boolean => newYear(m) && m.wx.season.month === 1 && m.wx.season.day === 1;
+const byTheTin = (m: Moment): boolean => newYear(m) && Math.hypot(m.tin.x - m.x, m.tin.z - m.z) < TIN_TALK_M;
+const slowMorning = (m: Moment): boolean => firstOfJanuary(m) && m.hour >= 6 && m.hour < 13;
+const beforeTheShow = (m: Moment): boolean => newYear(m) && m.hour >= 18 && m.hour < 23.5 && !storm(m);
 const sinceSunset = (m: Moment): number => (noSun(m) ? -1 : m.hour - sunSets(m.wx.season.sun));
 
 export const REMARKS: readonly Remark[] = [
@@ -194,6 +206,13 @@ export const REMARKS: readonly Remark[] = [
   },
   { id: "peed-kid", about: "did", who: KID, when: (m) => saw(m, m.just.peed, 60), say: ["I know what you did. I'm not allowed to do that."] },
   {
+    id: "lit-rocket",
+    about: "did",
+    when: (m) => saw(m, m.just.litRocket, 60),
+    say: ["Was that yours? It went sideways. The good ones do.", "Nice one. I felt that in my fillings."],
+  },
+  { id: "lit-rocket-kid", about: "did", who: KID, when: (m) => saw(m, m.just.litRocket, 60), say: ["Again! Do you have more? I'll only hold it."] },
+  {
     id: "needs-toilet",
     about: "you",
     when: (m) => (m.s.stats.bladder ?? 0) >= PEE_URGENT,
@@ -206,6 +225,25 @@ export const REMARKS: readonly Remark[] = [
     who: [...VISITORS, ...PARTY, "local"],
     when: (m) => isGun(weapon(m)),
     say: ["I'm going to look at the snow until you put that away."],
+  },
+  {
+    id: "rockets-by-day",
+    about: "you",
+    when: (m) => newYear(m) && rocketCount(m.s) > 0 && !rocketsAllowed(m.wx.season, m.hour),
+    say: ["Rockets in your pocket? Wait till six. Before that the police charge forty euros."],
+  },
+  {
+    id: "tin-read",
+    about: "you",
+    when: (m) => byTheTin(m) && m.tin.cast,
+    say: ["Had your tin read? Mine was a boot. Third winter running.", "Whatever Tuula saw in your tin, she told me the same."],
+  },
+  {
+    id: "tin-unread",
+    about: "you",
+    who: VILLAGERS,
+    when: (m) => byTheTin(m) && !m.tin.cast,
+    say: ["Tuula melts tin by the square. Mine came out as a potato. Beat that."],
   },
   { id: "snowball", about: "you", when: (m) => weapon(m) === "snowball", say: ["That snowball. Is it for me, or are you just walking it?"] },
   {
@@ -352,6 +390,58 @@ export const REMARKS: readonly Remark[] = [
   },
   { id: "thaw", about: "sky", when: (m) => m.wx.hereC >= 1, say: ["Above zero. Somewhere a snowman is writing his will."] },
 
+  {
+    id: "fireworks-last-night",
+    about: "hour",
+    when: (m) => newYear(m) && m.hour >= 6 && m.hour < 12 && m.s.time >= DAY_MIN,
+    say: ["They were still firing at one. My dog wants to move to Sweden.", "Did you sleep? I counted rockets, not sheep. I lost count at ninety."],
+  },
+  { id: "show-tonight", about: "hour", when: beforeTheShow, say: ["Midnight on the square? I'll be the one looking the wrong way."] },
+  { id: "show-tonight-kid", about: "hour", who: KID, when: beforeTheShow, say: ["I'm staying up till midnight. I slept all day for it."] },
+  {
+    id: "show-on",
+    about: "hour",
+    when: (m) => newYear(m) && (m.hour >= 23.9 || m.hour < SHOW_ENDS_H - 0.1) && !storm(m),
+    say: ["Look up, not at me."],
+  },
+  {
+    id: "show-over",
+    about: "hour",
+    when: (m) => newYear(m) && m.hour >= SHOW_ENDS_H && m.hour < 3,
+    say: ["That's the fireworks done. Now come three hours of people explaining them."],
+  },
+  {
+    id: "year-ends",
+    about: "hour",
+    when: (m) => newYear(m) && m.wx.season.month === 12,
+    say: ["What are you promising for next year? I'm promising less.", "The year's nearly out. I've stopped starting things."],
+  },
+  {
+    id: "new-year-day",
+    about: "hour",
+    when: firstOfJanuary,
+    say: ["Happy New Year. I've broken one promise already, so that's the pressure off."],
+  },
+  { id: "new-year-day-kid", about: "hour", who: KID, when: firstOfJanuary, say: ["I stayed up till midnight! I don't remember it, but I did."] },
+  {
+    id: "new-year-morning",
+    about: "hour",
+    when: slowMorning,
+    say: ["Quiet, isn't it? The whole village is lying down.", "First morning of the year and I'm upright. Write that down."],
+  },
+  {
+    id: "new-year-pistes",
+    about: "hour",
+    who: SKI_FOLK,
+    when: slowMorning,
+    say: ["Empty pistes till noon. Everybody else is still looking for their head."],
+  },
+  {
+    id: "new-year-week",
+    about: "hour",
+    when: (m) => newYear(m) && m.wx.season.month === 1 && m.wx.season.day > 1,
+    say: [(m) => `Day ${m.wx.season.day} of the new year. Still the old me.`],
+  },
   {
     id: "small-hours",
     about: "hour",

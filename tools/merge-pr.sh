@@ -516,6 +516,7 @@ base_moves=0
 while ! put_error=$(github_retry 'squash-merge' merge_once 2>&1); do
   tries=1
   case "$put_error" in *'trying again in'*) tries=6 ;; esac
+  put_answer=$put_error
   put_error=$(printf '%s\n' "$put_error" | sed -n '$s/^merge-pr: //p')
   # After an outage an earlier attempt may still be merging, and GitHub refuses the next one meanwhile: give it time to show.
   while :; do
@@ -543,9 +544,12 @@ while ! put_error=$(github_retry 'squash-merge' merge_once 2>&1); do
       [ "$now_merged" != open ] ||
         refuse "GitHub refused the squash merge ($put_error) because main kept moving; nothing conflicts, so run tools/ship-pr.sh again, or add the label again" ;;
   esac
-  case "$put_error" in
+  # GitHub names the missing check on a line of its own, which put_error does not hold.
+  case "$put_answer" in
     *'equired status check'*)
       refuse "GitHub did not merge, because the T0 check that main requires is not passed any more ($put_error); add the label again when it has passed" ;;
+  esac
+  case "$put_error" in
     *'HTTP 405'*|*'HTTP 409'*|*'HTTP 422'*)
       refuse "GitHub refused the squash merge ($put_error); the branch may conflict with main or have moved, so rebase it, push and add the label again" ;;
   esac

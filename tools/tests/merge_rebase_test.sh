@@ -420,10 +420,14 @@ for code in 405 409 422; do
   status=$(TEST_PUT_ERROR="gh: refused (HTTP $code)" run_merge --rebased-after-review)
   reached_merge
 done
-status=$(TEST_PUT_ERROR='gh: Required status check "T0" is expected. (HTTP 405)' run_merge --rebased-after-review)
-test "$status" = 3
-grep -Fq 'add the label again when it has passed' "$tmp/output"
-if grep -Fq 'rebase it' "$tmp/output"; then echo 'FAIL: a missing T0 was explained as a conflict' >&2; exit 1; fi
+for message in 'gh: Required status check "T0" is expected. (HTTP 405)' \
+  $'gh: Repository rule violations found\n\nRequired status check "T0" is expected.\n\n (HTTP 405)' \
+  $'gh: Repository rule violations found (HTTP 405)\n\nRequired status check "T0" is failing.'; do
+  status=$(TEST_PUT_ERROR="$message" run_merge --rebased-after-review)
+  test "$status" = 3
+  grep -Fq 'add the label again when it has passed' "$tmp/output"
+  if grep -Eq 'rebase it|refused the squash merge' "$tmp/output"; then echo 'FAIL: a missing T0 was explained as a conflict' >&2; exit 1; fi
+done
 for message in 'unexpected EOF' 'gh: Bad credentials (HTTP 401)' 'gh: Server Error (HTTP 500)'; do
   status=$(TEST_PUT_ERROR="$message" run_merge --rebased-after-review)
   test "$status" = 2

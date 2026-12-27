@@ -25,7 +25,7 @@ T0_REPLY
         ;;
       none)
         if [ "$t0_waited" -ge "$t0_appear" ]; then
-          printf '%s: GitHub has started no T0 check for %s in %s s, and main requires it. GitHub starts none while the branch conflicts with main or the run waits for the owner'\''s approval; otherwise try again later\n' \
+          printf '%s: GitHub has started no T0 check for %s in %s s, and main requires it. GitHub starts none while the branch conflicts with main or the run waits for the owner'\''s approval; otherwise a push starts one: tools/open-pr.sh --confirm --merge-main takes main in and keeps the review\n' \
             "$GH_LIST_WHO" "$3" "$t0_waited" >&2
           return 3
         fi

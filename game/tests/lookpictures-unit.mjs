@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { installPictureView } from "./e2e/helpers/pictureView.mjs";
-import { installCameraTrace } from "./e2e/helpers/cameraTrace.mjs";
-import { checkScenes, farCamWarning, readCam, readCrop, readFilm, readPictures, savesNothing } from "./e2e/look-pictures.mjs";
+import { installCameraTrace, installFixedCamera } from "./e2e/helpers/cameraTrace.mjs";
+import { checkCams, checkScenes, farCamWarning, readCam, readCrop, readFilm, readPictures, savesNothing } from "./e2e/look-pictures.mjs";
 
 const test = (name, f) => {
   f();
@@ -249,6 +249,63 @@ test("a film belongs to one picture, and needs its frames and may name its pictu
     ],
   );
   for (const bad of ["1", "0", "15x0", "x20", "1.5", ""]) assert.throws(() => readFilm(bad), /--film is/);
+});
+
+test("a fixed camera goes with a film or with --freeze, never with both or neither", () => {
+  const cam = [1, 2, 3, 4, 5, 6];
+  const film = { do: [], cam, film: { every: 15, pictures: 12 }, shot: "scene" };
+  const still = { do: [], cam, shot: "after" };
+  const here = [{ where: "square" }];
+  checkCams([film], here, false);
+  checkCams([still], here, true);
+  checkCams([{ do: [], film: film.film, shot: "ride" }], [{ where: "square", cam }], false);
+  assert.throws(() => checkCams([film, still], here, false), /need --freeze or --film.*picture after/);
+  assert.throws(() => checkCams([{ do: [], shot: "near" }], [{ where: "square", cam }], false), /need --freeze or --film/);
+  assert.throws(() => checkCams([film], here, true), /leave out --freeze/);
+});
+
+test("a fixed camera is put back after every move of the game's own, until it is removed", () => {
+  const camera = new THREE.PerspectiveCamera();
+  const away = () => {
+    camera.position.set(50, 50, 50);
+    camera.lookAt(0, 0, 0);
+  };
+  const rig = {
+    moved: 0,
+    update(dt) {
+      this.moved += dt;
+      away();
+    },
+  };
+  const drawn = [];
+  const culled = [];
+  const gfx = { render: (scene, cam, outdoors) => drawn.push([scene, cam.position.toArray(), outdoors]) };
+  const world = { update: (dt, cam) => culled.push(["update", dt, cam.position.x]), cullTerrain: (cam) => culled.push(["terrain", cam.position.x]) };
+  const { update } = rig;
+  const { render } = gfx;
+  const win = { __levi: { rig, camera, world }, __gfx: gfx };
+  installFixedCamera(win, [10, 5, 0, 0, 5, 0]);
+
+  rig.update(2);
+  const ahead = camera.getWorldDirection(new THREE.Vector3());
+  assert.deepEqual([rig.moved, camera.position.toArray(), Math.round(ahead.x)], [2, [10, 5, 0], -1]);
+  gfx.render("village", camera, true);
+  assert.deepEqual([drawn, culled], [[["village", [10, 5, 0], true]], []]);
+
+  away();
+  gfx.render("village", camera, true);
+  assert.deepEqual(drawn[1], ["village", [10, 5, 0], true]);
+  assert.deepEqual(culled, [
+    ["update", 0, 10],
+    ["terrain", 10],
+  ]);
+  away();
+  gfx.render("room", camera, false);
+  assert.deepEqual([drawn[2], culled.length], [["room", [10, 5, 0], false], 2]);
+
+  win.__fixedCamera.remove();
+  rig.update(1);
+  assert.deepEqual([rig.update === update, gfx.render === render, "__fixedCamera" in win, camera.position.toArray()], [true, true, false, [50, 50, 50]]);
 });
 
 /** A camera that rides 0.1 m a frame; `act(frame)` may move it further, and `draws(frame)` says which frames the game draws. */

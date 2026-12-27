@@ -84,6 +84,23 @@ ok(
 );
 ok((await post(hello, model("Hitler skied here."))).status === 204 && calls.length === 1, "nor do they come back");
 ok((await post(hello, model(new Error("4006: daily allocation used up")))).status === 204, "when the day's amount is used up, there is no answer and no fault");
+ok(calls.length === 1, "and it is not asked again");
+
+{
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms) => real(fn, ms / 100);
+  let tries = 0;
+  const slow = (hangs) => ({
+    AI: {
+      run: (n) =>
+        n.includes("guard") ? Promise.resolve({ response: "safe" }) : ++tries <= hangs ? new Promise(() => {}) : Promise.resolve({ response: "Joo." }),
+    },
+  });
+  ok((await answer(await post(hello, slow(1)))) === "Joo." && tries === 2, "a call that hangs is made once more");
+  tries = 0;
+  ok((await post(hello, slow(9))).status === 204 && tries === 2, "but only once");
+  globalThis.setTimeout = real;
+}
 
 ok(W.tidy('Lift-Lauri: *nods* "Bar down." 🎿') === "Bar down.", "names, gestures, quotation marks and emoji are taken off");
 ok(W.tidy(`One. ${"Two is long ".repeat(20)}`) === "One." && W.tidy("word ".repeat(80)) === "", "a long answer ends at a whole sentence, or is dropped");

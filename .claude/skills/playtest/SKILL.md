@@ -38,6 +38,25 @@ again. A changed helper needs a new run (the results say so), a changed step fil
 neither, also on Christmas Eve. So a part may break off in a storm that holds the lifts. For another day or hour add
 `--clock 2026-12-31T21:50:00Z`, which moves the server too.
 
+### In the live game
+
+To see what players have now (a release, the day's season on its real day), from `game/`:
+
+```sh
+D=$(mktemp -d) && echo "$D"
+setsid nohup sh tests/e2e/gate.sh node tests/e2e/live.mjs "$D" --as phone+painted > "$D/run.log" 2>&1 &
+```
+
+It builds nothing, so `$D/ready.out` says `online` in about half a minute. Step files, results and `stop` work as above, without
+`rebuild` and `clock`. The address is `places/levi/place.json`'s (`--url` for a preview), with a room of its own, `debug`,
+`noairport`, and the day's season and weather; `--query "&notices"` adds to it. A
+`debug` page sends no scores, and every write over HTTP (scores, posts, saves, feedback, counts) is held back in the browser
+and named in the step's result, also on a page that a step opens with `browser.newContext`. So open the live game only this
+way, never with a browser of your own, and send nothing with `page.request`. **What still reaches the server** is the room's
+own socket: the players count as online, chats, throws, hits and quest steps add to the statistics, and the room keeps its
+chat and roster. So keep these tries short, and play long rounds on a local build. For the start as a new player has it, open such a page at `A.url()` without `debug`
+and `noairport` and with another `room`; `lib.skipIntro` works there, `lib.play` does not, because it reads the game through `debug`.
+
 ## 3. Look and listen
 
 - Open every film and picture. A step that passes says nothing about how it looks.

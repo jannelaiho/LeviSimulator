@@ -224,6 +224,14 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA 
   const packed = run(6);
   const least = Math.min(...crowd.map((k) => packed.filter((e) => e[2] === k.x * 100 && e[4] === -4000).length));
   check(least >= 12, `the other skiers of a crowded slope keep their pace beside them (${least} poses in 6 s)`);
+  const beside = Map.groupBy(
+    packed.filter((e) => e[4] === 3000),
+    (e) => e[2],
+  );
+  check(
+    beside.size > 0 && beside.size <= 6 && [...beside.values()].every((l) => l.length >= 12),
+    `and only as many from the lift as there is room for (${beside.size})`,
+  );
   for (const k of crowd) k.active = false;
   for (const k of offLift) Object.assign(k, { active: false, offLift: false });
 

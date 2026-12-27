@@ -49,9 +49,9 @@ ${ON} .tc-emo{display:none!important}
 /* a fight, on foot or on skis: KICK takes the context spot, GUARD the outer arc above HANDS, HIT stays on HANDS */
 ${ON}.tc-combat .b.x3.kick{${at(R_IN, 90)};${SIZE}}
 ${ON}.tc-combat .b.x3.grd{${at(R_OUT, 122)};${SIZE}}
-/* the skis button moves out to the top of the outer arc so a fight does not take away the way to put them on or off */
 /* three lines of words hang from the button's top here, clear of Punch above them */
 ${ON}.tc-combat .b.tc-e .tx{top:0;transform:none}
+/* the skis button moves out to the top of the outer arc so a fight does not take away the way to put them on or off */
 ${ON}.tc-combat .tc-c{${at(R_OUT, 90)};${SIZE}}
 /* a caption goes once it has been read; it is back when the action changes, or under a finger */
 html.phone ${ON} :is(.b.tc-e .tx,.b:is(.tc-h,.tc-c,.tc-s) .cap){transition:opacity .3s}

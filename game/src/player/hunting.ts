@@ -513,8 +513,8 @@ export class HuntGlue {
     this.log.push("guest");
     this.hunters(drive ? "Moose permit? Good. Walk with us." : "Licence? Good. Walk with us, eight metres apart.", p.x, p.z);
     this.say(
-      `You join the hunting party ${this.nick(id)} walks with.${
-        drive ? " A moose drive today: everyone with a permit gets a share." : this.moosePermit ? " Only hares left today." : ""
+      `You join ${this.nick(id)}'s hunting party.${
+        drive ? " Moose drive: every permit gets a share." : this.moosePermit ? " Only hares left today." : ""
       } Walk with the line, shoot only what the dog finds, never towards a person.`,
       "good",
       true,

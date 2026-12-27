@@ -11,6 +11,7 @@ const out = await build({
       import "./src/season/fireworksAudio.ts";
       export { midnightShow, FINALE_S, SHOW_S } from "./src/season/newYear.ts";
       export { PerspectiveCamera } from "three";
+      export { Fizz } from "./src/season/sparklerCrowd.ts";
     `,
     resolveDir: root,
     loader: "ts",
@@ -50,7 +51,7 @@ const pool = () =>
 const MIDNIGHT = 1440;
 const DT = 1 / 60;
 const STEP_EVERY = 0.45;
-const finaleFrom = (metres, big) => {
+const finaleFrom = (metres, big, sparklers = 0) => {
   const e = pool();
   const asked = {};
   const refused = {};
@@ -65,12 +66,16 @@ const finaleFrom = (metres, big) => {
   const cam = new m.PerspectiveCamera();
   cam.position.set(0, 2, metres);
   const fw = new m.FireworksShow(() => 0, true);
+  const fizz = new m.Fizz((x, y, z) => m.audio.play("fizz", { x, y, z }));
   let next = 0;
   let step = 0;
   for (let t = m.FINALE_S; t < m.SHOW_S + 8; t += DT) {
     e.ctx.currentTime = t;
     while (next < due.length && due[next].at <= t) fw.launch(due[next++], 0, cam.position);
     fw.update(DT, cam, 720);
+    fizz.clear();
+    for (let i = 0; i < sparklers; i++) fizz.burning(i, 2, metres, i === 0);
+    fizz.tick(DT);
     if (t >= step) {
       step = t + STEP_EVERY;
       m.audio.play("step");
@@ -91,6 +96,16 @@ for (const big of [false, true]) {
   );
   check(lost < bangs * 0.1, `${lost} of ${bangs} bangs of ${night} finale are refused a voice`);
   check(asked.step > 80 && n(refused, "step") === 0, `no footstep of ${asked.step} is refused during ${night} finale`);
+}
+
+{
+  const alone = finaleFrom(420, true);
+  const { asked, refused } = finaleFrom(420, true, 30);
+  const lost = n(refused, "fwBoomFar");
+  const more = lost - n(alone.refused, "fwBoomFar");
+  check(more === 0, `thirty sparklers on the square cost the real New Year's finale ${more} more bangs (${lost} lost)`);
+  check(asked.fizz > 15 && n(refused, "fizz") === 0, `and fizz through it (${asked.fizz} pieces)`);
+  check(n(refused, "step") === 0, "with no footstep refused");
 }
 
 const close = finaleFrom(60, true);

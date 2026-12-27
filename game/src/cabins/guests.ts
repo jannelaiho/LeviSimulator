@@ -1,6 +1,7 @@
 import { isInt } from "../net/checks.ts";
 import type { SimState } from "../sim/types";
 import { FINDS, findsFromMask, type FindId } from "../fishnet/finds";
+import { tinFromWire } from "../newyeartin/kept";
 import { cabinOf, CABINS, DECOR, hasKey, ROOM_TOKEN, type DecorId } from "./catalogue";
 
 /** Quest-relay id for decoration messages between a host and their guests (see net/protocol.ts). */
@@ -58,6 +59,10 @@ export function decorFromMask(mask: number): DecorId[] {
   return out;
 }
 
+/** What a host sends of a room: older games read the first three and stop there. */
+export const decorMessage = (room: string, mask: number, finds: number, tin: number): (string | number)[] =>
+  tin ? [room, mask, finds, tin] : [room, mask, finds];
+
 export interface Pass {
   host: number;
   nick: string;
@@ -109,7 +114,7 @@ export class Hosting {
 
 export class Guests {
   readonly passes: Pass[] = [];
-  private readonly decor = new Map<string, { mask: number; finds: number }>();
+  private readonly decor = new Map<string, { mask: number; finds: number; tin: number }>();
   private waiting: Waiting[] = [];
   onDrop: ((room: string) => void) | null = null;
   onKeep: ((kept: string) => void) | null = null;
@@ -223,22 +228,27 @@ export class Guests {
     }
   }
 
-  decorFrom(sender: number, room: unknown, mask: unknown, senderInRoom: boolean, finds: unknown = 0): boolean {
+  decorFrom(sender: number, room: unknown, mask: unknown, senderInRoom: boolean, finds: unknown = 0, tin: unknown = 0): boolean {
     if (!parseRoom(room) || !isInt(mask, 0, (1 << DECOR.length) - 1)) return false;
     const id = room as string;
     const fromHost = this.passes.some((p) => p.host === sender && p.room === id);
     if (!fromHost && !(senderInRoom && !this.hasPass(id))) return false;
     const known = typeof finds === "number" && Number.isInteger(finds) && finds > 0 ? finds % (1 << FINDS.length) : 0;
     const had = this.decor.get(id);
-    if (had?.mask === mask && had.finds === known) return false;
+    const lump = tinFromWire(tin);
+    if (had?.mask === mask && had.finds === known && had.tin === lump) return false;
     this.decor.delete(id);
-    this.decor.set(id, { mask, finds: known });
+    this.decor.set(id, { mask, finds: known, tin: lump });
     if (this.decor.size > DECOR_KEEP) this.decor.delete(this.decor.keys().next().value as string);
     return true;
   }
 
   decorOf(room: string): DecorId[] {
     return decorFromMask(this.decor.get(room)?.mask ?? 0);
+  }
+
+  tinOf(room: string): number {
+    return this.decor.get(room)?.tin ?? 0;
   }
 
   findsOf(room: string): FindId[] {

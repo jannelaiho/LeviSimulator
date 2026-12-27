@@ -6,6 +6,7 @@ import { applyDropCommand } from "../drops/sim";
 import { applyEncounterCommand } from "../encounters/sim";
 import { applyColdCommand } from "../coldspot/rules";
 import { applyFishnetCommand } from "../fishnet/rules";
+import { applyTinCommand } from "../newyeartin/kept";
 import { applyHutCommand } from "../hut/rules";
 import { applyPrizeDeerCommand } from "../prizeDeer/rules";
 import { applyRoofCommand } from "../roofload/book";
@@ -296,6 +297,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "fishnet":
       applyFishnetCommand(s, cmd.cmd);
+      break;
+
+    case "tin":
+      applyTinCommand(s, cmd.cmd);
       break;
 
     case "cold":

@@ -110,4 +110,7 @@ export const HOST = {
   hang: "Now wait until it stops.",
   skis: "Skis off first. I have seen how that ends.",
   hands: "Empty your hands first, the ladle needs one.",
+  keep: "Take it with you. The year's first one is the one that counts.",
+  shelf: "It goes on your cabin shelf. The year's first one is the one that counts.",
+  recall: "I remember yours.",
 } as const;

@@ -1,0 +1,124 @@
+import { writeFileSync } from "node:fs";
+
+// the offline scene's street noise and music need a moment before the first recorded sound
+export const LEAD_S = 6;
+const TAIL_S = 6;
+const SQUARE_REACH_M = 120;
+const SQUARE_CROWD = 14;
+const VENUE_KINDS = ["bar", "club", "cafe", "hotel", "restaurant"];
+const round = (v, digits) => Number(v.toFixed(digits));
+
+/** From now on every sound the page's game asks for by name is noted, with where the listener was. Loops and music are not: the replay's scene makes those. */
+export async function recordSounds(page) {
+  await page.evaluate(() => {
+    if (window.__soundLog) return;
+    const audio = window.__leviAudio;
+    const levi = window.__levi;
+    const log = [];
+    const play = audio.play.bind(audio);
+    audio.play = (name, pos, opts = {}) => {
+      const played = play(name, pos, opts);
+      const s = levi.state;
+      const p = s.player;
+      const ear = levi.camera.position;
+      const inside = p.mode === "inside" || !!s.interior;
+      log.push({
+        ms: performance.now(),
+        name,
+        pos: pos ? [pos.x, pos.y, pos.z] : null,
+        opts: { ...opts },
+        played,
+        ear: [ear.x, ear.y, ear.z],
+        place: { x: p.x, z: p.z, minute: s.time % 1440, venue: inside ? (p.venueId ?? s.interior?.id ?? null) : null },
+      });
+      return played;
+    };
+    window.__soundLog = log;
+  });
+}
+
+/** The calls noted since `recordSounds` or the last take, as they were made. */
+export async function takeSounds(page) {
+  return page.evaluate(() => {
+    if (!window.__soundLog) throw new Error("recordSounds was not called on this page");
+    return window.__soundLog.splice(0);
+  });
+}
+
+/** Noted calls as a replay: seconds from the start, and positions as the listener heard them. */
+export function asReplay(log, { lead = LEAD_S } = {}) {
+  if (!log.length) throw new Error("the game asked for no sound while recording");
+  const start = log[0].ms;
+  const events = log.map((c) => ({
+    at: round((c.ms - start) / 1000 + lead, 3),
+    name: c.name,
+    rel: c.pos && c.pos.every(Number.isFinite) ? c.pos.map((v, i) => round(v - c.ear[i], 1)) : null,
+    opts: c.opts,
+    played: c.played,
+  }));
+  const end = Math.max(...events.map((e) => e.at + (e.opts.delay ?? 0)));
+  const { x, z, minute, venue } = log[0].place;
+  return { place: { x: round(x, 1), z: round(z, 1), minute: round(minute, 2), venue }, seconds: Math.ceil(end + TAIL_S), events };
+}
+
+/** Writes what `takeSounds` gives as a file for `node tests/e2e/sound-replay.mjs`, and returns how many calls it holds. */
+export async function saveSounds(page, file) {
+  const replay = asReplay(await takeSounds(page));
+  writeFileSync(file, JSON.stringify(replay));
+  return replay.events.length;
+}
+
+/** Where the replay's listener stands: the recorded place, or a named scene (`square`, `quiet`, or a venue kind to stand inside). */
+export function sceneOf(name, replay, features) {
+  if (name === "recorded") {
+    if (!replay.place) throw new Error("this file has no recorded place: name a scene with --scene");
+    return { ...replay.place, crowd: 0 };
+  }
+  const minute = replay.place?.minute ?? 12 * 60;
+  if (name === "quiet") return { x: 1500, z: -1500, minute, venue: null, crowd: 0 };
+  if (name === "square") {
+    const near = (v) => features.venues.filter((q) => Math.hypot(q.door[0] - v.door[0], q.door[1] - v.door[1]) < SQUARE_REACH_M).length;
+    const busiest = features.venues.reduce((best, v) => (near(v) > near(best) ? v : best));
+    return { x: busiest.door[0] + 18, z: busiest.door[1] + 8, minute, venue: null, crowd: SQUARE_CROWD };
+  }
+  if (VENUE_KINDS.includes(name)) {
+    const v = features.venues.find((q) => q.kind === name);
+    if (!v) throw new Error(`the world has no ${name}`);
+    return { x: v.door[0], z: v.door[1], minute, venue: v.id, crowd: 0 };
+  }
+  throw new Error(`unknown scene "${name}": recorded, square, quiet, ${VENUE_KINDS.join(", ")}`);
+}
+
+const clock = (minute) => `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(Math.floor(minute % 60)).padStart(2, "0")}`;
+const db = (v) => v.toFixed(1);
+const row = (windows) => windows.map((w) => `${w.mean.toFixed(0)}/${w.loud.toFixed(0)}`).join(" ");
+const counts = (names) => {
+  const by = {};
+  for (const n of names) by[n] = (by[n] ?? 0) + 1;
+  return Object.entries(by)
+    .sort((a, b) => b[1] - a[1])
+    .map(([n, c]) => `${n} ${c}`)
+    .join(", ");
+};
+
+/** The lines printed for one render of the page (`only` is `all` or the one slider left open). */
+export function report(only, r, windowS, settleS) {
+  const lines = [
+    `${only}: mean ${db(r.whole.mean)} dB, loudest ${db(r.whole.loud)}, peak ${db(r.whole.peak)}, most voices ${r.voices}`,
+    `  phone speaker: mean ${db(r.phone.mean)}, loudest ${db(r.phone.loud)}`,
+    `  every ${windowS} s from ${settleS} s, mean/loudest: ${row(r.windows)}`,
+    `  the same on a phone speaker:      ${row(r.phoneWindows)}`,
+  ];
+  if (r.refused.length) {
+    const perWindow = r.windows.map((_, i) => r.refused.filter((q) => Math.floor((q.at - settleS) / windowS) === i).length);
+    lines.push(`  refused by the voice limit: ${r.refused.length} of ${r.asked} (${counts(r.refused.map((q) => q.name))}), by window: ${perWindow.join(" ")}`);
+  } else lines.push(`  refused by the voice limit: none of ${r.asked}`);
+  if (r.unknown.length) lines.push(`  no such sound in this build: ${counts(r.unknown)}`);
+  return lines;
+}
+
+export function header(name, scene, replay) {
+  const where = scene.venue ? `inside ${scene.venue}` : `x ${scene.x.toFixed(0)}, z ${scene.z.toFixed(0)}`;
+  const refusedLive = replay.events.filter((e) => e.played === false).length;
+  return `scene ${name} (${where}, first sound at ${clock(scene.minute)}), ${replay.seconds} s, ${replay.events.length} sounds asked for, ${refusedLive} of them not played in the recorded game`;
+}

@@ -137,6 +137,12 @@ const FROM = [
   "Rovaniemi, but don't tell",
   "Kemi. We have a snow castle too",
 ];
+const KID_TALK = [
+  "I'm not supposed to talk to strangers. What's your name?",
+  "I have nine teeth that wobble. Want to see?",
+  "My sister ate snow. Don't ask which colour.",
+  "When I grow up I'm going to drive the piste machine. At night. With sweets.",
+];
 export interface TalkCtx {
   role: string;
   hour: number;
@@ -149,6 +155,7 @@ export interface TalkCtx {
 
 export function smallTalk(c: TalkCtx): string | null {
   if (!isPerson(c.role) || c.role === "police" || c.role === "lost") return null;
+  if (c.role === "kid") return pickAt(KID_TALK, c.roll);
   const h = ((c.hour % 24) + 24) % 24;
   const opts: (() => string)[] = [];
   if (c.tempC !== null) {
@@ -158,7 +165,7 @@ export function smallTalk(c: TalkCtx): string | null {
         ? `${t} degrees. My eyelashes are frozen together.`
         : t <= -15
           ? `${t} °C. The locals call this "fresh".`
-          : t <= -5
+          : t <= 0
             ? `Only ${t}. Practically a heatwave.`
             : `${t} degrees. The snow is crying.`,
     );
@@ -176,7 +183,7 @@ export function smallTalk(c: TalkCtx): string | null {
             : "The night is young. I am not.",
   );
   if (c.role !== "local" && c.role !== "instructor" && c.role !== "patrol" && c.role !== "bouncer" && c.role !== "bartender" && c.role !== "liftop")
-    opts.push(() => `I'm from ${pickAt(FROM, c.roll2)}. The sun is shy here.`);
+    opts.push(() => `I'm from ${pickAt(FROM, c.roll2)}. I'm here until the money runs out.`);
   else opts.push(() => "Seen a lot of tourists. You're one of the better ones.");
   if (c.next) opts.push(() => `Are you going? ${c.next}. Two people are talking about it.`);
   return pickAt(opts, c.roll)();

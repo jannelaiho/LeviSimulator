@@ -39,5 +39,40 @@ const other = { ...ped };
 ok(social.invite(state, other, "drink") && social.followers[0]?.p === other, `a forced yes is a yes ("${said.at(-1)}")`);
 ok(social.giveDrink(state, other) && !state.carry.hand, `the companion takes the drink ("${said.at(-1)}")`);
 
+const saidOutside = (leavesThem) => {
+  const heard = [];
+  const friend = { ...ped, active: true, seed: 7 };
+  const venue = { id: "r1", kind: "restaurant", name: "Bistro", x: 0, z: 0, door: [0, 0] };
+  const npcs = {
+    pedestrians: { socialClaim: () => friend, socialVanish() {}, socialRelease: () => (friend.soc = null), socialRevive: () => friend },
+    bubbles: { say: (text) => heard.push(text) },
+    talkTarget: () => ({ body: friend, role: "local", label: "local" }),
+    angryCount: 0,
+  };
+  const events = { karaoke: { active: false }, rules: { plan: () => [] } };
+  const s = {
+    ...state,
+    player: { x: 0, z: 0, yaw: 0, speed: 0, mode: "walk" },
+    stats: { intox: 0, fun: 0, energy: 80, warmth: 80 },
+    carry: {},
+    interior: null,
+  };
+  const evening = new NpcSocial({ npcs, events, choice: { close() {} }, world: { features: { venues: [venue], lifts: [] } }, commands: [], getState: () => s });
+  evening.sayInside = () => {};
+  if (leavesThem) {
+    evening.force = 0;
+    evening.invite(s, friend, "drink");
+    evening.force = null;
+  }
+  evening.update(0.1, s, false);
+  evening.update(0.1, { ...s, interior: { id: "r1" }, player: { ...s.player, mode: "inside" } }, false);
+  evening.update(0.1, s, false);
+  if (leavesThem) evening.pick("soc:bye", friend);
+  for (let i = 0; i < 60; i++) evening.pick("soc:chat", friend);
+  return heard.some((t) => t.startsWith("How was Bistro?"));
+};
+ok(saidOutside(false), "a stranger asks how the restaurant was");
+ok(!saidOutside(true), "somebody who was there with you does not, not even after a goodbye");
+
 console.log(bad ? `${bad} FAILED` : "all passed");
 process.exit(bad ? 1 : 0);

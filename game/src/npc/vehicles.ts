@@ -587,6 +587,13 @@ function houseCrossings(houses: readonly BuildingData[]): (ax: number, az: numbe
 
 export type RoadShut = (x: number, z: number, yaw: number) => boolean;
 
+/** `turn` is radians a second to the left; forward is (-sin yaw, -cos yaw). */
+export function drivePosed(v: { x: number; z: number; yaw: number; v: number }, turn: number, dt: number): void {
+  v.yaw += turn * dt;
+  v.x -= Math.sin(v.yaw) * v.v * dt;
+  v.z -= Math.cos(v.yaw) * v.v * dt;
+}
+
 export class Vehicles {
   private shut: RoadShut | null = null;
 
@@ -665,6 +672,7 @@ export class Vehicles {
   readonly props: PropVehicle[] = [];
   police: Vehicle | null = null;
   private posed: Vehicle | null = null;
+  private posedTurn = 0;
   onHonk: ((x: number, y: number, z: number, text: string) => void) | null = null;
   clock: (() => number) | null = null;
   /** game time (minutes) at fleet clock t0, the same on every client; null = from the local world time */
@@ -838,10 +846,15 @@ export class Vehicles {
     );
   }
 
-  pose(spot: { x: number; z: number; yaw: number } | null, as?: { kind?: string; speed?: number }): void {
+  /** Answers the vehicle, which lives until the next call. */
+  pose(
+    spot: { x: number; z: number; yaw: number } | null,
+    as?: { kind?: string; speed?: number; turn?: number },
+  ): { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number } | null {
+    this.posedTurn = as?.turn ?? 0;
     if (!spot) {
       this.posed = null;
-      return;
+      return null;
     }
     const kind = as?.kind ?? "car";
     const row = ROWS.findIndex(([k]) => k === kind);
@@ -852,6 +865,7 @@ export class Vehicles {
     if (as) this.dress(v, new Rng(1));
     this.settlePosed(v);
     this.posed = v;
+    return v;
   }
 
   private settlePosed(v: Vehicle): void {
@@ -866,8 +880,7 @@ export class Vehicles {
 
   private stepPosed(v: Vehicle, dt: number): void {
     if (!v.v) return;
-    v.x -= Math.sin(v.yaw) * v.v * dt;
-    v.z -= Math.cos(v.yaw) * v.v * dt;
+    drivePosed(v, this.posedTurn, dt);
     this.settlePosed(v);
   }
 

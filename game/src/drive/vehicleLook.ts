@@ -1940,14 +1940,14 @@ function plowShape(): { b: B; L: number; W: number } {
   plateParts(b, 0, 0.75, 3.98, 1);
   const o = arc(-5.3, 0.7, 0.85, -0.95, 0.95, 10);
   const i2 = arc(-5.3, 0.7, 0.78, 0.95, -0.95, 10);
-  const skew = (g: THREE.BufferGeometry) => g.translate(0, 0, 4.6).rotateY(0.32).translate(0, 0, -4.6);
+  const skew = (g: THREE.BufferGeometry) => g.translate(0, 0, 4.6).rotateY(-0.32).translate(0, 0, -4.6);
   b.add("orange", skew(extrude([...o, ...i2], 3.6, 0.03, [], 1)));
   b.add("rubber", skew(new THREE.BoxGeometry(3.5, 0.25, 0.03).rotateX(-0.5).translate(0, 1.42, -4.87)));
   b.add("steel", skew(new THREE.BoxGeometry(3.6, 0.08, 0.1).translate(0, 0.05, -4.62)));
   for (const sx of [-1, 1]) {
     b.add("orange", skew(new THREE.BoxGeometry(0.05, 1.2, 0.55).translate(sx * 1.78, 0.7, -4.75)));
     for (let k = 0; k < 4; k++) b.add(k % 2 ? "white" : "tail", skew(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 5).translate(sx * 1.7, 1.6 + k * 0.3, -4.45)));
-    b.add("black", rod(sx * 0.6, 0.9, -3.75, sx * 0.9, 0.75, -4.4, 0.06));
+    b.add("black", rod(sx * 0.6, 0.9, -3.75, sx * 0.9, 0.75, -4.44 + sx * 0.28, 0.06));
   }
   b.add("steel", rod(0, 0.95, -3.75, 0, 0.8, -4.5, 0.08));
   for (const sx of [-1, 1]) {
@@ -1962,9 +1962,14 @@ function plowShape(): { b: B; L: number; W: number } {
   b.add("black", new THREE.BoxGeometry(0.03, 0.7, 0.02).rotateZ(-0.6).translate(0.4, 2.15, -3.66));
   for (const x of [-0.9, -0.55]) b.add("steel", rod(x, 1.1, 3.68, x, 2.4, 3.68, 0.025));
   for (let i = 0; i < 5; i++) b.add("steel", new THREE.BoxGeometry(0.4, 0.03, 0.03).translate(-0.725, 1.3 + i * 0.25, 3.68));
-  b.add("orange", new THREE.BoxGeometry(0.08, 0.6, 3.0).rotateY(-0.12).translate(1.62, 0.75, 0.2));
-  b.add("rubber", new THREE.BoxGeometry(0.03, 0.15, 3.0).rotateY(-0.12).translate(1.7, 1.12, 0.2));
-  b.add("steel", rod(1.25, 1.0, -0.6, 1.6, 0.9, -0.3, 0.05));
+  const wing = (g: THREE.BufferGeometry) => g.translate(0, 0, 1.5).rotateY(0.2).translate(1.42, 0, -1.7);
+  b.add("orange", wing(new THREE.BoxGeometry(0.06, 0.7, 3.0).translate(0, 0.47, 0)));
+  b.add("steel", wing(new THREE.BoxGeometry(0.08, 0.1, 3.0).translate(0, 0.07, 0)));
+  b.add("rubber", wing(new THREE.BoxGeometry(0.03, 0.15, 3.0).translate(0.02, 0.89, 0)));
+  b.add("steel", bx(0.1, 1.5, 0.1, 1.36, 0.85, -1.7));
+  b.add("black", bx(0.16, 0.2, 0.16, 1.36, 0.5, -1.7));
+  b.add("steel", rod(1.2, 0.85, 0.55, 1.86, 0.45, 0.6, 0.05));
+  b.add("steel", rod(1.22, 1.5, -0.35, 1.68, 0.8, -0.4, 0.035));
   b.add("snow", bevelBox(2.1, 0.08, 1.5, 0.04).translate(0, 2.88, -2.6));
   return { b, L: 8, W };
 }

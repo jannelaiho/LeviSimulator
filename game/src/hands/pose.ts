@@ -10,6 +10,7 @@ import {
   heldAt,
   REACH_GRIP_S,
   stands,
+  TWIST_MAX,
   type Act,
   type ArmAt,
   type DrinkTilt,
@@ -143,6 +144,7 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       else if (back < CLINK_BACK_S) arm = mix(_a, hold, to, met);
       else arm = mix(_a, hold, _rest, smooth01((back - CLINK_BACK_S - CLINK_BEAT_S) / (a.dur - CLINK_AT - CLINK_BACK_S - CLINK_BEAT_S)));
       p.torsoPitch += to.lean * met;
+      p.torsoRoll += (to.roll ?? 0) * met;
       tilt = CLINK_TILT * met * met;
       head = -0.08 * smooth01(back / 0.2) * smooth01((a.dur - a.t) / 0.5);
       if (back > 0 && back < 0.9) p.expr = 2;
@@ -240,7 +242,7 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
     const rel = wrap(a.face - f.yaw);
     if (f.turn) p.rootYaw = rel * w;
     else {
-      const tw = clamp(rel, -0.6, 0.6);
+      const tw = clamp(rel, -TWIST_MAX, TWIST_MAX);
       p.torsoYaw += tw * w;
       p.headYaw += clamp(rel - tw, -0.5, 0.5) * w;
     }

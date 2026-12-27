@@ -105,7 +105,7 @@ const COURSE_SEEN_M = 32;
 const COURSE_ROOM_M = 2;
 const PAST_AMP_M = 2.5;
 const PAST_BASE = 4;
-const PAST_GLIDE = 0.5;
+const GLIDE = 0.5;
 const PUPIL_ALONE_V = 4;
 const OFF_COURSE_M = 3;
 const EDGE_M = 0.05;
@@ -118,7 +118,9 @@ const LIFT_V_PER_M = 0.05;
 const LIFT_AMP_M = 0.6;
 const LIFT_BASE = 6;
 const SWING_RATE = 0.3;
-const LIFT_LEAP_M = 0.25;
+/** over how many pieces of a line, before and after, a bend is spread */
+const BEND_PIECES = 5;
+const LEAP_M = 0.25;
 const STANDING_M = 0.85;
 const STANDING_V = 5;
 const WALK_TRIES = 8;
@@ -127,13 +129,15 @@ const WALK_LEGS = 4;
 interface Run {
   id: string;
   pts: Float32Array;
+  /** which way it goes at each point, as a unit x and z */
+  dirs: Float32Array;
   n: number;
   diff: string;
   next: number[];
   cx: number;
   cz: number;
   rad: number;
-  /** a way from the top of a lift: taken slowly, and round its bends rather than from corner to corner */
+  /** a way from the top of a lift: taken slowly */
   fromLift?: boolean;
 }
 
@@ -160,6 +164,27 @@ function resample(points: readonly Pt[]): number[] {
   return raw;
 }
 
+/** Which way a line goes at each of its points. It turns little by little over a bend, or somebody skiing beside the line would hop round every corner. */
+function directions(pts: Float32Array, n: number): Float32Array {
+  const out = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    let dx = 0,
+      dz = 0;
+    for (let j = Math.max(0, i - BEND_PIECES); j < Math.min(n - 1, i + BEND_PIECES); j++) {
+      const w = BEND_PIECES + 0.5 - Math.abs(j + 0.5 - i);
+      const px = pts[j * 2 + 2] - pts[j * 2],
+        pz = pts[j * 2 + 3] - pts[j * 2 + 1];
+      const l = dist2(px, pz) || 1;
+      dx += (px / l) * w;
+      dz += (pz / l) * w;
+    }
+    const l = dist2(dx, dz) || 1;
+    out[i * 2] = dx / l;
+    out[i * 2 + 1] = dz / l;
+  }
+  return out;
+}
+
 interface Skier extends Body, WallMem {
   active: boolean;
   stepAcc: number;
@@ -168,6 +193,8 @@ interface Skier extends Body, WallMem {
   look: Look;
   seed: number;
   run: number;
+  /** the line they followed in the last step; on another one they glide over from where they are */
+  on: number;
   s: number;
   v: number;
   vTarget: number;
@@ -301,7 +328,7 @@ export class Skiers {
       cz /= n;
       let rad = 0;
       for (let i = 0; i < n; i++) rad = Math.max(rad, dist2(pts[i * 2] - cx, pts[i * 2 + 1] - cz));
-      this.runs.push({ id: p.id, pts, n, diff: p.difficulty, next: [], cx, cz, rad });
+      this.runs.push({ id: p.id, pts, dirs: directions(pts, n), n, diff: p.difficulty, next: [], cx, cz, rad });
     }
     for (let a = 0; a < this.runs.length; a++) {
       const A = this.runs[a];
@@ -367,7 +394,8 @@ export class Skiers {
       const raw = resample(points);
       const n = raw.length / 2;
       const next = rejoins ? this.runFrom(raw[raw.length - 2], raw[raw.length - 1]) : [];
-      return this.lines.push({ id: "", pts: new Float32Array(raw), n, diff: "easy", next, cx: 0, cz: 0, rad: 0 }) - 1;
+      const pts = new Float32Array(raw);
+      return this.lines.push({ id: "", pts, dirs: directions(pts, n), n, diff: "easy", next, cx: 0, cz: 0, rad: 0 }) - 1;
     };
     const left = past(course.left);
     this.courses.push({ course, left, right: course.right ? past(course.right) : left });
@@ -441,12 +469,14 @@ export class Skiers {
   }
 
   private addWay(w: LiftWay): number {
-    const raw = resample(w.pts);
+    const pts = new Float32Array(resample(w.pts));
+    const n = pts.length / 2;
     return (
       this.lines.push({
         id: "",
-        pts: new Float32Array(raw),
-        n: raw.length / 2,
+        pts,
+        dirs: directions(pts, n),
+        n,
         diff: this.runs[w.run].diff,
         next: [w.run, w.at],
         cx: 0,
@@ -595,6 +625,7 @@ export class Skiers {
         look: makeLook(this.rng, "ski"),
         seed: 0,
         run: 0,
+        on: -1,
         s: 0,
         v: 0,
         vTarget: 8,
@@ -651,7 +682,7 @@ export class Skiers {
         react: undefined,
         adopt: undefined,
       } satisfies AllFields<Skier>,
-      ["run", "fallStyle", "out", "stopS", "legs", "wallS"],
+      ["run", "on", "fallStyle", "out", "stopS", "legs", "wallS"],
     );
   }
 
@@ -667,26 +698,12 @@ export class Skiers {
       bz = p[i * 2 + 3];
     out[0] = ax + (bx - ax) * t;
     out[1] = az + (bz - az) * t;
-    const l = dist2(bx - ax, bz - az) || 1;
-    out[2] = (bx - ax) / l;
-    out[3] = (bz - az) / l;
-    if (run.fromLift) this.roundBend(run, i, t, out);
-  }
-
-  /** turns the way a line goes at t of its piece i little by little, from the middle of one piece to the middle of the next */
-  private roundBend(run: Run, i: number, t: number, out: number[]): void {
-    const j = t < 0.5 ? i - 1 : i + 1;
-    if (j < 0 || j > run.n - 2) return;
-    const p = run.pts;
-    const dx = p[j * 2 + 2] - p[j * 2],
-      dz = p[j * 2 + 3] - p[j * 2 + 1];
-    const l = dist2(dx, dz) || 1;
-    const w = Math.abs(t - 0.5);
-    const ux = out[2] * (1 - w) + (dx / l) * w,
-      uz = out[3] * (1 - w) + (dz / l) * w;
-    const ul = dist2(ux, uz) || 1;
-    out[2] = ux / ul;
-    out[3] = uz / ul;
+    const q = run.dirs;
+    const ux = q[i * 2] + (q[i * 2 + 2] - q[i * 2]) * t,
+      uz = q[i * 2 + 1] + (q[i * 2 + 3] - q[i * 2 + 1]) * t;
+    const l = dist2(ux, uz) || 1;
+    out[2] = ux / l;
+    out[3] = uz / l;
   }
 
   private setup(sk: Skier, diff: string, look?: Look): void {
@@ -715,6 +732,7 @@ export class Skiers {
     sk.fallT = 0;
     sk.restT = 0;
     sk.jx = sk.jz = 0;
+    sk.on = -1;
     sk.leader = null;
     sk.racer = null;
     sk.talkT = 0;
@@ -1182,12 +1200,12 @@ export class Skiers {
       tz = pt[1] + nz * lat;
     const ox = sk.x - (tx + sk.jx),
       oz = sk.z - (tz + sk.jz);
-    if (dist2(ox, oz) > (sk.offLift ? sk.v * dt * 1.5 + LIFT_LEAP_M : Math.max(1.5, sk.v * dt * 2 + 0.5))) {
-      sk.jx += ox;
-      sk.jz += oz;
+    if (sk.on !== sk.run || dist2(ox, oz) > (sk.v * dt * 1.5) / alongShare(sk.amp, sk.wave) + LEAP_M) {
+      sk.on = sk.run;
+      sk.jx += ox - Math.sin(sk.yaw) * sk.v * dt;
+      sk.jz += oz - Math.cos(sk.yaw) * sk.v * dt;
     }
-    let ek = Math.exp(-2.5 * dt);
-    if (sk.run >= this.runs.length || sk.offLift) ek = Math.max(ek, 1 - (PAST_GLIDE * sk.v * dt) / (dist2(sk.jx, sk.jz) || 1));
+    const ek = Math.max(Math.exp(-2.5 * dt), 1 - (GLIDE * sk.v * dt) / (dist2(sk.jx, sk.jz) || 1));
     sk.jx *= ek;
     sk.jz *= ek;
     if (Math.abs(sk.jx) + Math.abs(sk.jz) < 0.01) sk.jx = sk.jz = 0;
@@ -1197,6 +1215,8 @@ export class Skiers {
     sk.x = tx + sk.jx;
     sk.z = tz + sk.jz;
     if (this.walls.pushOut(sk.x, sk.z, 0.4) && Number.isFinite(WALL.x + WALL.z)) {
+      sk.jx += WALL.x - sk.x;
+      sk.jz += WALL.z - sk.z;
       sk.x = WALL.x;
       sk.z = WALL.z;
     }

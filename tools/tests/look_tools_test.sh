@@ -65,7 +65,7 @@ gone() {
   [[ -z $state || $state == Z* ]]
 }
 # ends only after the grace time, so it runs beside the others behind a gate of its own
-E2E_GATE_DIR="$tmp/gate-stubborn" limited 1 node -e 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)' 2>/dev/null &
+E2E_GATE_DIR="$tmp/gate-stubborn" limited 1 sh -c 'trap "sleep 60 & echo \$! >\"$0\"; wait" TERM; sleep 60 & wait' "$tmp/late" 2>/dev/null &
 stubborn=$!
 status=0
 limited 2 sh -c 'sleep 60 & echo $! >"$0"; wait' "$tmp/child" 2>"$tmp/err" || status=$?
@@ -98,6 +98,7 @@ done
 status=0
 wait "$stubborn" || status=$?
 [[ $status == 124 ]] || fail 'a command that ignores the first signal was not ended'
+gone "$(cat "$tmp/late")" || fail 'what the command started while it was being ended lived on'
 [[ -z $(find "$E2E_GATE_DIR" -name 'run-*') ]] || fail 'the gate left files of a limited run behind'
 echo 'PASS a time limit covers the run, not the wait for a slot'
 

@@ -4,7 +4,7 @@ import { DRAWN_FIGURE, drawFigure } from "./helpers/drawnFigure.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export * from "./src/fishnet/pose.ts"; export { KNOCK_EMOTE, KNOCK_STANDS, knockPose, SWING_S } from "./src/snowcannon/pose.ts"; export { SHOVEL_EMOTE, shovelPose } from "./src/player/shovelPose.ts"; export { rollPose } from "./src/snowman/pose.ts"; export { castOf, ROLES } from "./src/npc/body/cast.ts"; ${DRAWN_FIGURE} export { takenByFriend } from "./src/player/workSpot.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose, benchPose } from "../places/levi/content/tours/pose.ts"; export { LISTEN_BITS } from "./src/cutscene/listen.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
+    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export * from "./src/fishnet/pose.ts"; export { KNOCK_EMOTE, KNOCK_STANDS, knockPose, SWING_S } from "./src/snowcannon/pose.ts"; export { SHOVEL_EMOTE, shovelPose } from "./src/player/shovelPose.ts"; export { rollPose } from "./src/snowman/pose.ts"; export { castOf, ROLES } from "./src/npc/body/cast.ts"; ${DRAWN_FIGURE} export { takenByFriend } from "./src/player/workSpot.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose, benchPose } from "../places/levi/content/tours/pose.ts"; export { SLED } from "../places/levi/content/tours/dims.ts"; export { CHOP_EMOTE, CHOP_S, CHOP_STAND, chopPose, HIT_AT } from "./src/hut/pose.ts"; export { AXE_HEAD } from "./src/npc/loads.ts"; export { HIP_H } from "./src/npc/skeleton.ts"; export { LISTEN_BITS } from "./src/cutscene/listen.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -116,7 +116,7 @@ for (const board of M.JOB_BOARDS) {
   const p = M.newPose();
   const run = { lean: 0, brake: 0, kick: -1, running: false, speed: 5, dist: 0, time: 0 };
   for (const o of [run, { ...run, brake: 1 }, { ...run, lean: 1 }, { ...run, running: true }]) {
-    M.mushPose(p, o);
+    M.mushPose(p, o, { scale: 1, bulk: 1 });
     ok(finite(p) && p.fistL === 0.9 && p.fistR === 0.9, `both hands close on the handlebar (${JSON.stringify(o).slice(1, 45)})`);
   }
   const ride = { speed: 2, lean: 0, brake: 0, flat: false, back: false, time: 0, seed: 0 };
@@ -198,6 +198,47 @@ ok(M.heave(-1) === 0 && M.heave(M.HEAVE_S) === 0 && M.heave(M.HEAVE_S * 0.35) > 
   M.remoteEmote(79, M.emoteToBits(M.SHOVEL_EMOTE), seen, 3, false, 0, big);
   ok(seen.shL === own.shL && seen.shR === own.shR && seen.steady === 1, "a friend shovels with the arms of their own build");
   ok(ahead > 0.4, `the blade goes in ahead of the feet (${ahead.toFixed(2)} m)`);
+  for (const [who, scale, bulk] of [
+    ["small", 0.9, 0.95],
+    ["average", 1, 1.05],
+    ["large", 1.1, 1.18],
+  ]) {
+    const look = { ...dressed, scale, bulk };
+    const handsAt = (p) => [true, false].map((left) => drawFigure(M, p, look).hand(left, 0.025));
+    let loose = 0;
+    let low = Infinity;
+    let head;
+    for (let i = 0; i <= MOMENTS; i++) {
+      const p = M.newPose();
+      M.chopPose(p, (i / MOMENTS) * M.HIT_AT * M.CHOP_S, scale, bulk);
+      const [left, right] = handsAt(p);
+      const along = right.clone().sub(left);
+      loose = Math.max(loose, Math.abs(along.length() / scale - 0.22), Math.abs(along.x));
+      head = right.clone().addScaledVector(along.normalize(), M.AXE_HEAD * scale);
+      low = Math.min(low, head.y);
+    }
+    ok(loose < 0.03, `both hands of a ${who} player stay on the axe through the swing (${loose.toFixed(3)} m)`);
+    ok(
+      Math.abs(head.x) < 0.04 && Math.abs(head.z + M.CHOP_STAND) < 0.05 && Math.abs(head.y - 0.76) < 0.05 && head.y < low + 0.01,
+      `the axe of a ${who} player lands on the log (${head.toArray().map((v) => v.toFixed(2))})`,
+    );
+
+    const run = { lean: 0, brake: 0, kick: -1, running: false, speed: 5, dist: 0.4, time: 0 };
+    let off = 0;
+    for (const o of [run, { ...run, speed: 0 }, { ...run, brake: 1 }, { ...run, lean: 1 }, { ...run, kick: 0.5 }, { ...run, running: true }]) {
+      const p = M.newPose();
+      M.mushPose(p, o, look);
+      const ahead = (o.running ? M.SLED.runZ : M.SLED.footZ) - M.SLED.barZ;
+      const up = M.SLED.barY - (o.running ? 0 : M.SLED.footY);
+      for (const at of handsAt(p)) off = Math.max(off, Math.hypot(at.y - up, at.z + ahead));
+    }
+    ok(off < 0.03, `a ${who} player holds the husky sled's bar (${off.toFixed(3)} m)`);
+    const p = M.newPose();
+    M.benchPose(p, 0, 0, 0.7, look);
+    ok(Math.abs((M.HIP_H - p.crouch) * scale - 0.7) < 1e-9, `a ${who} guest sits on the sleigh's bench`);
+  }
+  M.remoteEmote(80, M.emoteToBits(M.CHOP_EMOTE), seen, 3, false, 0, big);
+  ok(M.toolInHand(80) === M.TOOL.axe && !!M.LOADS[M.TOOL.axe], "a friend chopping holds the axe");
   const walk = M.newPose();
   walk.hipL = 0.5;
   walk.hipR = -0.4;

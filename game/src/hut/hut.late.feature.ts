@@ -5,6 +5,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { addTodayLine, refreshTodayLines } from "../menu/todayLines";
 import { HUT_QID } from "../net/protocol";
 import { idlePose } from "../npc/anim";
+import { TOOL } from "../npc/loads";
 import { wallsOf } from "../npc/walls";
 import { aimAt, PRIORITY, registerAction } from "../player/actions";
 import { emoteToBits, remoteEmoteFor } from "../player/emotes";
@@ -19,9 +20,9 @@ import { HutClient } from "./client";
 import { BOOK_AT, BOX_AT, hutLayout, STOVE_AT } from "./layout";
 import { BOOK_LINES, linesFor, NO_LINE } from "./lines";
 import { fits, mayBurn } from "./limits";
-import { axeModel, type HutModel, hutModel, logModel, PIPE } from "./model";
+import { type HutModel, hutModel, logModel, PIPE } from "./model";
 import { BLOCK, BLOCK_AT, BODY_D, BODY_W, DOOR, HUT_AT, HUT_DOOR, HUT_NAME, HUT_YAW, toWorld } from "./place";
-import { armAngle, CHOP_EMOTE, CHOP_S, chopPose, HIT_AT, lifted } from "./pose";
+import { CHOP_EMOTE, CHOP_S, CHOP_STAND, chopPose, HIT_AT } from "./pose";
 import { ARMS_MAX, FIRE_LOGS, HUT_ID, type HutReply, LEFT_DAY_MAX } from "./proto";
 import { armful, cleanHut, hutSigned, stoveBurns, tickHut } from "./rules";
 
@@ -43,9 +44,6 @@ const ENTER_AGE_MS = 4000;
 const FRIEND_JITTER_MS = 1500;
 const SPOTS = [STOVE_AT, BOX_AT, BOOK_AT] as const;
 const FRIEND_GAP_MS = 5000;
-const AXES = 6;
-const SHOULDER_M = 1.42;
-const ARM_M = 0.58;
 const FULL_DAY = "The book has no room for new names. Try again later.";
 const NO_ANSWER = "Your fingers are too cold. Try again in a moment.";
 
@@ -58,7 +56,6 @@ class Hut {
   private readonly model: HutModel;
   private readonly smoke: Plumes;
   private readonly log = logModel();
-  private readonly axes: THREE.Group[] = [];
   private readonly card = document.createElement("div");
   private readonly pop: PopCard;
   private readonly walls;
@@ -98,13 +95,6 @@ class Hut {
     const pipe = toWorld(PIPE.x, PIPE.z);
     this.smoke = new Plumes([pipe.x, y + PIPE.y, pipe.z], []);
     this.smoke.group.visible = false;
-    for (let i = 0; i < AXES; i++) {
-      const axe = axeModel();
-      axe.visible = false;
-      axe.rotation.order = "YXZ";
-      this.axes.push(axe);
-      ctx.scene.add(axe);
-    }
     ctx.scene.add(this.model.group, this.log.group, this.smoke.group);
     this.card.className = "hutbook pop-card";
     this.card.setAttribute("role", "dialog");
@@ -418,7 +408,12 @@ class Hut {
     const p = s.player;
     const want = Math.atan2(p.x - BLOCK_AT.x, p.z - BLOCK_AT.z);
     const turn = Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw));
-    p.yaw += turn * Math.min(1, dt * 12);
+    const k = Math.min(1, dt * 12);
+    p.yaw += turn * k;
+    const away = Math.hypot(p.x - BLOCK_AT.x, p.z - BLOCK_AT.z);
+    const step = ((CHOP_STAND - away) / Math.max(away, 0.1)) * k;
+    p.x += (p.x - BLOCK_AT.x) * step;
+    p.z += (p.z - BLOCK_AT.z) * step;
   }
 
   private work(s: SimState, dt: number): void {
@@ -436,33 +431,15 @@ class Hut {
     }
   }
 
-  private placeAxe(axe: THREE.Group, x: number, y: number, z: number, yaw: number, at: number): void {
-    const a = armAngle(lifted(at));
-    const fx = -Math.sin(yaw);
-    const fz = -Math.cos(yaw);
-    const out = Math.sin(a) * ARM_M + 0.12;
-    axe.position.set(x + fx * out, y + SHOULDER_M - Math.cos(a) * ARM_M, z + fz * out);
-    axe.rotation.set(-(Math.PI - a - 0.35), yaw, 0);
-    axe.visible = true;
-  }
-
-  private drawAxes(s: SimState): void {
-    for (const a of this.axes) a.visible = false;
-    let i = 0;
-    let since = -1;
-    const p = s.player;
-    if (this.swing > 0) {
-      since = CHOP_S - this.swing;
-      this.placeAxe(this.axes[i++], p.x, p.y, p.z, p.yaw, since);
-    }
+  private splitLog(): void {
+    let since = this.swing > 0 ? CHOP_S - this.swing : -1;
     for (const r of this.ctx.get("net").remotes.list) {
-      if (i >= AXES) break;
+      if (since >= 0) break;
       const c = r.cur;
       if (!r.visible || !c || c.interior) continue;
       const at = remoteEmoteFor(r.id, CHOP_EMOTE);
       if (at < 0 || Math.hypot(c.x - BLOCK_AT.x, c.z - BLOCK_AT.z) > BLOCK_REACH_M + 2) continue;
-      this.placeAxe(this.axes[i++], c.x, c.y, c.z, c.yaw, at);
-      if (since < 0) since = at % CHOP_S;
+      since = at % CHOP_S;
     }
     const fallen = since < 0 ? 0 : THREE.MathUtils.clamp((since / CHOP_S - HIT_AT) / 0.16, 0, 1);
     this.log.halves[0].rotation.z = fallen * 1.35;
@@ -496,11 +473,8 @@ class Hut {
     const burns = show && stoveBurns(s);
     this.model.lit.visible = burns;
     this.smoke.group.visible = burns;
-    if (!show) {
-      for (const a of this.axes) a.visible = false;
-      return;
-    }
-    this.drawAxes(s);
+    if (!show) return;
+    this.splitLog();
     if (!burns) return;
     this.smoke.setLight(this.ctx.world.sky, this.ctx.gfx.night, 0);
     this.smoke.update(dt, this.ctx.renderer.domElement.height);
@@ -569,8 +543,10 @@ class Hut {
     const prev = avatar.emote;
     avatar.emote = (t, mode, time) => {
       if (this.swing <= 0 || mode !== "walk") return prev ? prev(t, mode, time) : null;
+      const { scale, bulk } = avatar.look;
       idlePose(t, time, 5, 0);
-      return chopPose(t, CHOP_S - this.swing);
+      avatar.hold.tool = TOOL.axe;
+      return chopPose(t, CHOP_S - this.swing, scale, bulk);
     };
     const net = this.ctx.get("net");
     const prevBits = net.emoteBits;
@@ -597,7 +573,7 @@ class Hut {
     this.card.remove();
     setThinSolids(HUT_ID, []);
     this.smoke.dispose();
-    for (const g of [this.model.group, this.log.group, this.smoke.group, ...this.axes]) {
+    for (const g of [this.model.group, this.log.group, this.smoke.group]) {
       g.removeFromParent();
       g.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose();

@@ -152,14 +152,6 @@ export function hutModel(y: number): HutModel {
   return { group, lit: glow };
 }
 
-export function axeModel(): THREE.Group {
-  const b = new GeoBag();
-  b.cyl(0, -0.1, 0, 0.017, 0.72, "#b98d5c", 6);
-  b.box(0, 0.5, 0.04, 0.035, 0.11, 0.17, "#4b4f55");
-  b.box(0, 0.48, 0.135, 0.012, 0.15, 0.04, "#b7bec6");
-  return b.build(hutMats());
-}
-
 export function logModel(): { group: THREE.Group; halves: [THREE.Object3D, THREE.Object3D] } {
   const group = new THREE.Group();
   const half = (s: number): THREE.Object3D => {

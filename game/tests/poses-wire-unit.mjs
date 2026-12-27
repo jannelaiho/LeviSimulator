@@ -107,16 +107,17 @@ const relay = async (state) => {
   performance.now = () => 1_300_400;
   M.congaClock.now = () => 1_300_400;
   const saw = (p, side) => M.sawPose(p, at, M.sawSlide(1300.4), side, M.CUT_TOP + M.GRIP_UP - 0.08, 1, 1);
+  const AVERAGE = { scale: 1, bulk: 1 };
   const activities = {
     9: ["peeing", (p) => M.peePose(p, at)],
     10: ["being cuffed", (p) => M.cuffPose(p, at)],
     11: ["a place in the conga line", (p) => M.congaPose(p, false)],
     12: ["leading the conga", (p) => M.congaPose(p, true)],
-    13: ["driving a dog sled", (p) => M.tourEmotePose(p, 13, at)],
-    14: ["riding in a sleigh", (p) => M.tourEmotePose(p, 14, at)],
+    13: ["driving a dog sled", (p) => M.tourEmotePose(p, 13, at, AVERAGE)],
+    14: ["riding in a sleigh", (p) => M.tourEmotePose(p, 14, at, AVERAGE)],
     15: ["ice fishing", (p) => M.fishPose(p, at, 0, 0, "rest", 1, 1)],
     17: ["pulling a net", (p) => M.netPose(p, at, M.PULL_RATE, 1, 1)],
-    18: ["chopping wood", (p) => M.chopPose(p, at)],
+    18: ["chopping wood", (p) => M.chopPose(p, at, 1, 1)],
     19: ["busking", (p) => (M.buskPose(p, at), 3)],
     20: ["the near end of the saw", (p) => saw(p, 1)],
     21: ["the far end of the saw", (p) => saw(p, -1)],

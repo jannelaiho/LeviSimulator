@@ -8,6 +8,7 @@ import { TOOL } from "../npc/loads";
 import { playerLook } from "../npc/look";
 import { CharacterBatch, FEAT, type Look, newPose } from "../npc/rig";
 import * as xc from "../npc/xcAnim";
+import * as hut from "../hut/pose";
 import * as minigames from "../minigames/poses";
 import * as emotes from "../player/emotes";
 import * as load from "../player/loadPose";
@@ -16,6 +17,8 @@ import * as shotSki from "../player/shotski";
 import * as ski from "../player/shotskiPose";
 import * as shovel from "../player/shovelPose";
 import * as angel from "../snowangel/pose";
+import { SLED } from "../../../places/levi/content/tours/dims";
+import * as tours from "../../../places/levi/content/tours/pose";
 import { addSnow, lightStill, renderStill } from "./still";
 
 type Build = Pick<Look, "scale" | "bulk" | "limb">;
@@ -64,6 +67,8 @@ const POSES: Record<string, Shown> = {
   skibag: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "skiBag", look.bulk))),
   shotski: row({ gap: 0.55, faces: Math.PI, timed: true }, (p, m) => shotSkiMoment(p, m)),
   angel: row({ gap: 2.4 }, (p, { at }) => angel.angelPose(p, at * angel.ANGEL_S)),
+  chop: (p, { at, look }) => (hut.chopPose(p, at * hut.CHOP_S, look.scale, look.bulk), load.holdTool(p, TOOL.axe)),
+  mush: row({}, (p, m) => mushMoment(p, m)),
   reindeer: row({ gap: 1.9 }, (p, m) => reindeerMoment(p, m)),
 };
 
@@ -80,6 +85,20 @@ function shotSkiMoment(p: ReturnType<typeof newPose>, { i, look, scene, yaw, arg
   const turned = new THREE.Group();
   turned.rotation.y = yaw;
   turned.add(held.group);
+  scene.add(turned);
+}
+
+/** On the husky sled behind its bar: standing, faster, leaning, braking, kicking, and running behind it. */
+function mushMoment(p: ReturnType<typeof newPose>, { i, look, scene, x, yaw }: Moment): void {
+  const ride = { lean: 0, brake: 0, kick: -1, running: false, speed: 0, dist: 0.4, time: 1 };
+  const running = i === 5;
+  tours.mushPose(p, { ...ride, ...[{}, { speed: 8 }, { speed: 8, lean: 1 }, { brake: 1 }, { speed: 4, kick: 0.5 }, { speed: 3, running }][i] }, look);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.035, 0.035), new THREE.MeshLambertMaterial({ color: 0x2f7a3a }));
+  bar.position.set(0, running ? SLED.barY : SLED.barY - SLED.footY, SLED.barZ - (running ? SLED.runZ : SLED.footZ));
+  const turned = new THREE.Group();
+  turned.position.x = x;
+  turned.rotation.y = yaw;
+  turned.add(bar);
   scene.add(turned);
 }
 

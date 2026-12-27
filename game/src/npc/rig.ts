@@ -722,6 +722,8 @@ const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _held = new THREE.Vector3();
 const _side = new THREE.Vector3();
+const _along = new THREE.Vector3();
+const _across = new THREE.Vector3();
 const XC_POLE = 1.33;
 const POLE_FIST = 0.95;
 const VESSEL_FIST = 0.5;
@@ -1310,6 +1312,7 @@ export class CharacterBatch {
       if (on === "chest") loc(Ym, Tm, 0, CHEST_LOAD.y, CHEST_LOAD.z, 0, 0, 0, "XYZ");
       else if (on === "feet") Ym.copy(R);
       else if (on === "brace") this.brace(hand);
+      else if (on === "palms") this.throughPalms(hand);
       else loc(Ym, Em, 0, -hand - 0.02, 0, pitch, 0, 0, "XYZ");
       loc(Xm, Ym, at[0], at[1], at[2], 0, turn, 0, "XYZ");
       Xm.scale(_s.set(size[0], size[1], size[2]));
@@ -1324,6 +1327,15 @@ export class CharacterBatch {
     const back = _side.setFromMatrixColumn(R, 2).dot(_held);
     loc(Ym, R, 0, 0, 0, 0, Math.atan2(across, back), 0, "XYZ");
     Ym.setPosition(leftPalm);
+  }
+
+  private throughPalms(hand: number): void {
+    _held.set(0, -hand, 0).applyMatrix4(Em);
+    const size = _side.setFromMatrixColumn(R, 0).length();
+    _along.subVectors(_held, leftPalm).normalize();
+    _across.crossVectors(_side, _along).normalize();
+    _side.crossVectors(_along, _across);
+    Ym.makeBasis(_side, _along, _across).scale(_s.setScalar(size)).setPosition(_held);
   }
 
   private cloth(pitch: number, hand: number): void {

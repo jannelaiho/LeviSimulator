@@ -16,7 +16,7 @@ import { followBend, type Bend } from "../../../../game/src/npc/beast/bend";
 import { followRest, LIE_S, RISEN, type Resting } from "../../../../game/src/npc/beast/rest";
 import type { Net } from "../../../../game/src/net";
 import type { EventSystem } from "../../../../game/src/events";
-import type { Pose } from "../../../../game/src/npc/rig";
+import type { Look, Pose } from "../../../../game/src/npc/rig";
 import { registerAction, PRIORITY, currentViewYaw } from "../../../../game/src/player/actions";
 import { emoteToBits } from "../../../../game/src/player/emotes";
 import { reportScore } from "../../../../game/src/scores/report";
@@ -80,7 +80,7 @@ export interface ToursOptions {
   npcs: NpcSystem;
   net: Net;
   events: EventSystem;
-  avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null };
+  avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null; readonly look: Look };
   camera: THREE.Camera;
   commands: Command[];
   getState: () => SimState;
@@ -235,13 +235,18 @@ export class ToursGlue {
     const prevEm = o.avatar.emote;
     o.avatar.emote = (t, mode, time) => {
       const a = this.active;
+      const { look } = o.avatar;
       if (a && mode === "walk") {
         if (a.kind === "husky" && a.run.phase !== "off") {
           const r = a.run;
-          return mushPose(t, { lean: r.lean, brake: r.phase === "ready" ? 0.6 : r.brake, kick: r.kickPh, running: r.running, speed: r.v, dist: a.dist, time });
+          return mushPose(
+            t,
+            { lean: r.lean, brake: r.phase === "ready" ? 0.6 : r.brake, kick: r.kickPh, running: r.running, speed: r.v, dist: a.dist, time },
+            look,
+          );
         }
-        if (a.kind === "reindeer" && a.phase === "ride") return benchPose(t, time, 0.4, SLEIGH.guestY, 0);
-        if (a.kind === "aurora" && a.phase === "sled") return benchPose(t, time, 0.4, REKI.seatY + 0.14, 0);
+        if (a.kind === "reindeer" && a.phase === "ride") return benchPose(t, time, 0.4, SLEIGH.guestY, look, 0);
+        if (a.kind === "aurora" && a.phase === "sled") return benchPose(t, time, 0.4, REKI.seatY + 0.14, look, 0);
       }
       return prevEm?.(t, mode, time) ?? null;
     };

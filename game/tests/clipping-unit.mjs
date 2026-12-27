@@ -1,6 +1,7 @@
 import { build } from "./helpers/build.mjs";
 import { installBody } from "./helpers/body.mjs";
 import { ClipMeter } from "./helpers/clip.mjs";
+import { DRAWN_FIGURE, drawFigure } from "./helpers/drawnFigure.mjs";
 
 const noop = () => {};
 const ctx = new Proxy({}, { get: (t, k) => (k === "measureText" ? () => ({ width: 10 }) : k in t ? t[k] : noop), set: (t, k, v) => ((t[k] = v), true) });
@@ -30,7 +31,8 @@ const out = await build({
       `export { MOVES } from "./src/combat/moves.ts";`,
       `export { speak } from "./src/npc/converse.ts";`,
       `export { tossPose } from "./src/player/throwables.ts";`,
-      `export { placeArm, newArmFrame, newBodyFrame, placeBody } from "./src/npc/skeleton.ts";`,
+      `export { placeBody } from "./src/npc/skeleton.ts";`,
+      DRAWN_FIGURE,
       `export { gunPose } from "./src/combat/weapons.ts";`,
       `export { WeaponView } from "./src/player/weaponView.ts";`,
       `export { handPose } from "./src/hands/pose.ts";`,
@@ -40,11 +42,13 @@ const out = await build({
       `export { DRILL_DEEP, drillPose } from "./src/minigames/poses.ts";`,
       `export { holdLoad, holdTool, loadPose } from "./src/player/loadPose.ts";`,
       `export { TOOL } from "./src/npc/loads.ts";`,
+      `export { CHOP_S, chopPose } from "./src/hut/pose.ts";`,
+      `export { mushPose } from "../places/levi/content/tours/pose.ts";`,
       `export { shovelPose } from "./src/player/shovelPose.ts";`,
       `export { newSkiPlace, shotSkiPose, SKI_SHORTEST, skiAt, skiRate } from "./src/player/shotskiPose.ts";`,
       `export { GO_T } from "./src/sim/shotski.ts";`,
       `export { FEAT } from "./src/npc/rig.ts";`,
-      `export { Matrix4, Scene, Vector3 } from "three";`,
+      `export { Matrix4, Scene } from "three";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -158,6 +162,8 @@ for (const tech of [1, 3, 5, 7])
 
 const HELD = { ...LIMIT, arm: 0.04 };
 const player = { player: looks.player };
+const SIZES = { small: { scale: 0.9, bulk: 0.95 }, average: { scale: 1, bulk: 1.05 }, large: { scale: 1.1, bulk: 1.18 } };
+const PLAYERS = Object.fromEntries(Object.entries(SIZES).map(([size, build]) => [size, { ...looks.player, ...build }]));
 for (const deep of [0, 0.5, 1])
   clear(
     `turning the ice drill, ${deep * 100}% down`,
@@ -168,6 +174,27 @@ for (const deep of [0, 0.5, 1])
     },
     { limit: HELD, who: player },
   );
+clear("chopping firewood", spread(0, 0.95, 16), (p, t, look) => (M.chopPose(p, t * M.CHOP_S, look.scale, look.bulk), M.holdTool(p, M.TOOL.axe)), {
+  limit: HELD,
+  who: PLAYERS,
+});
+clear("on the husky sled", [0, 4, 8], (p, speed, look) => M.mushPose(p, { lean: 0, brake: 0, kick: -1, running: false, speed, dist: 0, time: 0 }, look), {
+  limit: HELD,
+  who: PLAYERS,
+});
+{
+  const small = { ...looks.player, ...SIZES.small };
+  let face = Infinity;
+  for (const deep of spread(0, 1, 5))
+    for (const turn of spread(0, 5.9, 8)) {
+      const p = M.newPose();
+      M.drillPose(p, 1, deep * M.DRILL_DEEP, turn, small.scale, small.bulk);
+      const { body, arm } = drawFigure(M, p, small);
+      const elbow = new M.Vector3().setFromMatrixPosition(arm(true).fore);
+      face = Math.min(face, new M.Vector3(0, 0.08, 0).applyMatrix4(body.head).y - elbow.y);
+    }
+  ok(face > 0, `a small player's elbow stays under their face at the ice drill (${(face * 100).toFixed(1)} cm)`);
+}
 clear("shovelling", spread(0, 0.95, 16), (p, t, look) => M.shovelPose(p, t, look.scale, look.bulk), { limit: HELD, who: player });
 for (const [name, cup] of [
   ["pizza boxes on both hands", false],

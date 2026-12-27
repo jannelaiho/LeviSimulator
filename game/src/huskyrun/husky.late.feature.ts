@@ -66,7 +66,7 @@ const MUSH: MushOpts = { lean: 0, brake: 0, kick: -1, running: false, speed: 0, 
 const onRunners: NonNullable<Actor["own"]> = (pose, a, time) => {
   MUSH.speed = a.speed;
   MUSH.time = time;
-  mushPose(pose, MUSH);
+  mushPose(pose, MUSH, a.look);
 };
 
 /** Who first sees the team later than this after it got loose may have missed who was near it. */

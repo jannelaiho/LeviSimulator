@@ -1184,7 +1184,7 @@ export class ToursView {
       const fx = -Math.sin(r.yaw),
         fz = -Math.cos(r.yaw);
       const dz = -MD.SLEIGH.driverZ;
-      reinsPose(this.pose, c.time, 2.2 + i, MD.SLEIGH.driverY);
+      reinsPose(this.pose, c.time, 2.2 + i, MD.SLEIGH.driverY, L.herder);
       this.pose.headYaw = r.v < 0.2 && i === 0 ? Math.sin(c.time * 0.3) * 0.5 + 0.9 : Math.sin(c.time * 0.2) * 0.2;
       this.figure(c, r.x + fx * dz, this.gy(r.x, r.z), r.z + fz * dz, r.yaw, L.herder);
     });

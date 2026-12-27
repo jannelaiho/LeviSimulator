@@ -16,6 +16,7 @@ export { Net } from "./src/net/index.ts";
   export { pushPose } from "./src/frozencar/pose.ts";
   export { knockPose } from "./src/snowcannon/pose.ts";
   export { shovelPose, STROKE_S } from "./src/player/shovelPose.ts";
+  export { angelPose } from "./src/snowangel/pose.ts";
   export { LOAD_EMOTE } from "./src/player/loadPose.ts";
   export { isListening, LISTEN_BITS } from "./src/cutscene/listen.ts";
   export { newState } from "./src/sim/state.ts";
@@ -29,7 +30,7 @@ const ok = (c, m) => {
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-const NEW = M.POSE_FIRST + 1;
+const NEW = M.POSE_FIRST + 100;
 const PREVIOUS_SERVER = 65535;
 const wire = (serverFx, bits) => M.Net.prototype.localWire.call({ serverFx, emoteBits: () => bits }, M.newState(12.5, -40));
 const plain = wire(M.SERVER_FX, 0);
@@ -127,6 +128,7 @@ const relay = async (state) => {
     30: ["shovelling", (p) => M.shovelPose(p, at / M.STROKE_S, 1, 1)],
     31: ["holding a ladle over a fire", (p) => M.ladlePose(p, at)],
     32: ["tipping tin into a bucket", (p) => M.tinOutPose(p, at)],
+    33: ["falling back for a snow angel", (p) => M.angelPose(p, at)],
   };
   ok(same(Object.keys(M.POSES), Object.keys(activities)), "every activity is checked here");
   const still = JSON.stringify(M.newPose());

@@ -48,6 +48,9 @@ const EXTRA_ICON = {
   conga: svg(
     '<circle cx="5" cy="8" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="8" r="2"/><path d="M3 20v-6l2-2 2 2v6M10 20v-6l2-2 2 2v6M17 20v-6l2-2 2 2v6"/>',
   ),
+  angel: svg(
+    '<circle cx="12" cy="5" r="2.2"/><path d="M12 8v7M12 15l-3.5 6M12 15l3.5 6M12 10C8.5 6.5 4.5 7 3 10.5c2.5 3 6.5 3 9 .5M12 10c3.5-3.5 7.5-3 9 .5-2.5 3-6.5 3-9 .5"/>',
+  ),
   spark: svg('<path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5L19 19M19 5l-3.5 3.5M8.5 15.5L5 19"/>'),
   lamp: svg('<path d="M4 9h7v6H4zM11 10l9-4v12l-9-4"/>'),
   binoc: svg('<circle cx="6.5" cy="15" r="4"/><circle cx="17.5" cy="15" r="4"/><path d="M10.5 15h3M5 11l2-7h3l1 7M19 11l-2-7h-3l-1 7"/>'),

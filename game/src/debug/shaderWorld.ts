@@ -10,6 +10,7 @@ import { SkiSpray } from "../fx/skiSpray";
 import { SnowPuffs } from "../fx/snowPuff";
 import { Spindrift } from "../fx/spindrift";
 import { Tracks } from "../fx/tracks";
+import { AngelMarks } from "../snowangel/marks";
 import { buildHelicopter } from "../heli/model";
 import { AvantoWater } from "../interiors/avantoWater";
 import { buildInterior } from "../interiors/build";
@@ -56,6 +57,7 @@ function addEffects(scene: THREE.Scene, world: World): void {
   new SkiSpray(scene, heightAt);
   new SnowPuffs(scene, heightAt);
   new Tracks({ scene, world, npcs: null as never, remotes: () => [], gait: () => newGait(), size: () => 1 });
+  new AngelMarks(scene, world.ground, () => 0).add(0, 0, 0, 1);
   scene.add(
     traffic.group,
     new Spindrift(

@@ -96,7 +96,7 @@ export class LanternView {
   private readonly candles: THREE.InstancedMesh;
   private readonly pools: THREE.InstancedMesh;
   private readonly phase = new Float32Array(MAX_SHOWN);
-  private readonly limits = quality.tier === "low" ? LOW : FULL;
+  private readonly ballShapes = [roundBall(LOW.ballDetail), roundBall(FULL.ballDetail)] as const;
   private seen = -1;
   private wait = 0;
   private growing = false;
@@ -121,7 +121,7 @@ export class LanternView {
         polygonOffsetUnits: -4,
       }),
     );
-    this.balls = this.mesh(roundBall(this.limits.ballDetail), snow, "snow-lantern-balls", MAX_SHOWN * BALLS, 0, false);
+    this.balls = this.mesh(this.ballShapes[1], snow, "snow-lantern-balls", MAX_SHOWN * BALLS, 0, false);
     this.candles = this.mesh(candleLight(), lit, "snow-lantern-candles", MAX_SHOWN, 4, true);
     this.pools = this.mesh(new THREE.PlaneGeometry(POOL_M, POOL_M).rotateX(-Math.PI / 2), onSnow, "snow-lantern-pools", MAX_SHOWN, 3, true);
   }
@@ -164,7 +164,9 @@ export class LanternView {
   }
 
   private lay(list: readonly Lantern[], eye: THREE.Vector3): void {
-    const reach2 = this.limits.reachM ** 2;
+    const low = quality.tier === "low";
+    const reach2 = (low ? LOW : FULL).reachM ** 2;
+    this.balls.geometry = this.ballShapes[low ? 0 : 1];
     let balls = 0;
     let lit = 0;
     let nearest2 = Number.POSITIVE_INFINITY;
@@ -214,6 +216,7 @@ export class LanternView {
   }
 
   dispose(): void {
+    for (const shape of this.ballShapes) shape.dispose();
     for (const m of [this.balls, this.candles, this.pools]) {
       m.geometry.dispose();
       (m.material as THREE.Material).dispose();

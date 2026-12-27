@@ -8,7 +8,9 @@ import { dayOf, fmtLeft, msToReset } from "../daily/clock";
 import { type EvMarker, eventMarkers } from "../events/markers";
 import { type AppContext, defineFeature } from "../features/context";
 import { addTodayLine } from "../menu/todayLines";
+import { heardIn } from "../net/heard";
 import { FISHNET_QID } from "../net/protocol";
+import type { RemotePlayer } from "../net/remotes";
 import { TOOL } from "../npc/loads";
 import { PRIORITY, registerAction } from "../player/actions";
 import { emoteToBits } from "../player/emotes";
@@ -39,6 +41,7 @@ const FIND_SIDE_M = 0.95;
 const FIND_APART_M = 1.6;
 const FIND_BACK_M = 0.45;
 const FRIEND_FIND_BACK_M = 1.05;
+const SAY_NEAR_M = 6;
 const BUBBLE_UP_M = 0.15;
 const SET_RATE = 3.4;
 const CLEAR_M = 1.5;
@@ -63,6 +66,7 @@ interface FishnetFeature {
   found: ShownFinds;
   friendsFound: ShownFinds;
   shelfAt: number;
+  unsaid: Map<number, { friend: RemotePlayer; words: string; leftS: number }>;
 }
 
 const now = (ctx: AppContext): number => ctx.maybe("daily")?.now() ?? Date.now();
@@ -171,17 +175,32 @@ function friendPulled(st: FishnetFeature, id: number, op: string, data: readonly
   const net = st.ctx.get("net");
   const s = st.ctx.state();
   const friend = net.remotes.map.get(id);
-  if (id === net.selfId || s.interior || !friend?.cur || friend.cur.interior) return;
+  if (id === net.selfId || s.interior || !friend || !heardIn(friend, "")) return;
   const item = heardLift(op, data, near, s.player);
   if (!item) return;
   audio.play("splash", { x: near.x, y, z: near.z }, { gain: 0.25 });
   if ("fish" in item) st.ice.flop(item.fish.sp, item.fish.kg, { x: near.x, y, z: near.z }, yaw + (id % 3) * 0.7);
   else showFind(st, item.find, FRIEND_FIND_BACK_M, st.friendsFound, id);
   const words = "fish" in item ? `${fishName(item.fish)}.` : `That is not a fish. It is ${findDef(item.find).name}.`;
-  if (!friend.visible) return;
+  st.unsaid.set(id, { friend, words, leftS: MORE_FIND_S });
+}
+
+function friendSays(st: FishnetFeature, friend: RemotePlayer, words: string): void {
   const pos = friend.head.clone();
   const follow = () => (friend.visible ? pos.copy(friend.head).setY(friend.head.y + BUBBLE_UP_M) : null);
-  st.ctx.npcs.bubbles.say(words, pos.setY(pos.y + BUBBLE_UP_M), { who: friend.nick, seconds: MORE_FIND_S, speaker: id, follow });
+  st.ctx.npcs.bubbles.say(words, pos.setY(pos.y + BUBBLE_UP_M), { who: friend.nick, seconds: MORE_FIND_S, speaker: friend.id, follow });
+}
+
+/** Friends say what came up once they are drawn at the net: after a pause they can still be drawn far off. */
+function sayUnsaid(st: FishnetFeature, dt: number): void {
+  if (!st.unsaid.size) return;
+  for (const [id, late] of st.unsaid) {
+    late.leftS -= dt;
+    const { visible, head } = late.friend;
+    const there = visible && Math.hypot(head.x - st.place.near.x, head.z - st.place.near.z) < SAY_NEAR_M;
+    if (there) friendSays(st, late.friend, late.words);
+    if (there || late.leftS <= 0) st.unsaid.delete(id);
+  }
 }
 
 function lookAtShelf(st: FishnetFeature, s: SimState): void {
@@ -316,6 +335,7 @@ function mountNet(ctx: AppContext, ice: IceFishing): FishnetFeature | null {
     found: new ShownFinds(freeModel),
     friendsFound: new ShownFinds(freeModel),
     shelfAt: -1,
+    unsaid: new Map(),
   };
   ctx.scene.add(st.site.group);
   ice.keepClear.push(place.near, place.far);
@@ -350,5 +370,6 @@ export default defineFeature("fishnet", {
       update(st, f.paused ? 0 : f.dt, f.state, ctx.camera.position);
       if (holdsCatch(phaseOf(st, f.state))) eventMarkers.push(marker);
     });
+    ctx.onFrame("afterRemotes", (f) => st && sayUnsaid(st, f.paused ? 0 : f.dt));
   },
 });

@@ -113,7 +113,7 @@ ok(r.full.length === 1, "the e2e harness means the full suite");
 r = pick(["game/tests/e2e/run.sh"]);
 ok(r.full.length === 1, "a change to run.sh means the full suite");
 r = pick(["game/src/player/actions.ts"], { cap: null });
-ok(r.tests.has("social"), `the action keys pick the tests that use them (${names(r)})`);
+ok(r.tests.has("shop"), `the action keys pick the tests that use them (${names(r)})`);
 r = pick(["game/src/sim/index.ts"]);
 ok(r.full.length === 1, "the sim step means the full suite");
 r = pick(["tools/build_world.py"]);

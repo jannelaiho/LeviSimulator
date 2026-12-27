@@ -75,6 +75,8 @@ Every model call re-reads the whole context, so the number of calls drives cost 
   again, and push with `tools/open-pr.sh`. It moves the branch to the newest `main` only when every commit on it is in its
   newest merged pull request (`--discard` drops what is left), and forgets the branch the merge deleted on GitHub, which a
   `git push --force-with-lease` by hand would otherwise be rejected for.
+- **Several issues, one `claude/…` branch:** a cloud session given several issues takes them in turn, one pull request after
+  the other: merge the first, start the branch again, open the next. Work already done for a later issue waits in `git stash`.
 - **A branch stacked on another, after that one is squash-merged:** do not merge `main` into it. Start again from
   `main` and cherry-pick only its own commits. `main` has the parent's changes as one new commit, so a merge applies
   them a second time, and in the `merge=union` files of `.gitattributes` git keeps both copies (doubled imports,

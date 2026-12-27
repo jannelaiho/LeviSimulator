@@ -51,8 +51,9 @@ import {
 import { readNote } from "../deviceNote";
 import { tinMark } from "../newyeartin/castMark";
 import { pointAnchor } from "../place/anchors";
+import { CalledOut, HEARD_M, nextNearest } from "./calledOut";
 import { JustNow } from "./justNow";
-import { Noticing } from "./remarks";
+import { type Moment, Noticing } from "./remarks";
 import { isAlcohol, takeFrom } from "./give";
 import { cueHand } from "../hands/cue";
 import { drinkName } from "../sim";
@@ -82,6 +83,8 @@ interface Inside {
   label: string;
 }
 
+/** The player may ski on a little between the call and its bubble's first frame. */
+const CARRIES_ON_M = 10;
 const STAFF = new Set(["bouncer", "bartender", "liftop", "instructor", "patrol"]);
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -105,6 +108,8 @@ export class NpcSocial {
   private menuFor: Body | null = null;
   private readonly just = new JustNow();
   private readonly noticing = new Noticing();
+  private readonly calledOut = new CalledOut();
+  private readonly inEarshot: Body[] = [];
   private readonly tin = { ...pointAnchor("newyear.tin"), cast: false };
   private readonly cameOutWith = new WeakMap<Body, { t: number; who: number }>();
   private spokenTo: Body | null = null;
@@ -135,9 +140,14 @@ export class NpcSocial {
     return n && isPerson(n.role) ? n : null;
   }
 
-  private say(b: Body, text: string, who?: string): void {
+  private say(b: Body, text: string, who?: string, range?: number): void {
     const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);
-    this.d.npcs.bubbles.say(text, pos, { who: who ?? roleName(b.role) ?? "Someone", speaker: b, follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z) });
+    this.d.npcs.bubbles.say(text, pos, {
+      who: who ?? roleName(b.role) ?? "Someone",
+      speaker: b,
+      follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z),
+      range,
+    });
     this.log.push(text);
     if (this.log.length > 40) this.log.shift();
   }
@@ -180,24 +190,43 @@ export class NpcSocial {
   }
 
   private notice(s: SimState, b: Body, times: number): string | null {
+    return this.noticing.pick(this.moment(s, b, times), this.rng);
+  }
+
+  private moment(s: SimState, b: Body, times: number): Moment {
     this.tin.cast = readNote(tinMark()) !== null;
-    return this.noticing.pick(
-      {
-        role: b.role ?? "tourist",
-        x: b.x,
-        z: b.z,
-        hour: hourOfDay(s),
-        s,
-        wx,
-        just: this.just,
-        times,
-        companion: !!this.isFollower(b) || this.sharedRoom(b),
-        tin: this.tin,
-        liftType: (id) => this.d.world.features.lifts.find((l) => l.id === id)?.type,
-        venue: (id) => this.d.world.features.venues.find((v) => v.id === id),
-      },
-      this.rng,
-    );
+    return {
+      role: b.role ?? "tourist",
+      x: b.x,
+      z: b.z,
+      hour: hourOfDay(s),
+      s,
+      wx,
+      just: this.just,
+      times,
+      companion: !!this.isFollower(b) || this.sharedRoom(b),
+      tin: this.tin,
+      liftType: (id) => this.d.world.features.lifts.find((l) => l.id === id)?.type,
+      venue: (id) => this.d.world.features.venues.find((v) => v.id === id),
+    };
+  }
+
+  private callOut(s: SimState): void {
+    const p = s.player;
+    if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed") return;
+    const at = this.calledOut.open(this.just, this.rng);
+    if (!at) return;
+    const near = this.d.npcs.hittablesNear(p.x, p.z, HEARD_M, this.inEarshot);
+    let past = 0;
+    for (let b = nextNearest(near, p.x, p.z, past); b; b = nextNearest(near, p.x, p.z, past)) {
+      const line = this.noticing.callOut(this.moment(s, b, 0), at === this.just.fell ? "fell" : "offLift", this.rng);
+      if (line) {
+        this.say(b, line, undefined, HEARD_M + CARRIES_ON_M);
+        this.calledOut.close(at);
+        return;
+      }
+      past = Math.hypot(b.x - p.x, b.z - p.z);
+    }
   }
 
   private sharedRoom(b: Body): boolean {
@@ -461,6 +490,7 @@ export class NpcSocial {
     this.wasInside = inside;
     if (!inside) this.enteredAt = { x: p.x, z: p.z };
     if (inside) return this.updateInside(s);
+    this.callOut(s);
 
     const fx = -Math.sin(p.yaw),
       fz = -Math.cos(p.yaw);

@@ -336,15 +336,19 @@ export async function statsEvent(req: Request, env: StatsEnv, ctx: ExecutionCont
 
 function flushSoon(env: StatsEnv, ctx: ExecutionContext): void {
   if (evTimer) return;
-  evTimer = true;
   ctx.waitUntil(new Promise<void>((r) => setTimeout(r, EV_FLUSH_MS)).then(() => flushEv(env)));
+  evTimer = true;
 }
 
 /** One more of something the server itself saw, under a name that no player can send. */
 export function statsCount(key: string, env: StatsEnv, ctx: ExecutionContext): void {
   if (!env.STATS_KEY) return;
-  evPend[key] = (evPend[key] ?? 0) + 1;
-  flushSoon(env, ctx);
+  try {
+    evPend[key] = (evPend[key] ?? 0) + 1;
+    flushSoon(env, ctx);
+  } catch (e) {
+    console.warn("[stats] count", e);
+  }
 }
 
 const U = "u:";

@@ -290,7 +290,6 @@ async function fitsToday(env: ModelEnv, what: keyof typeof A_DAY, net: string): 
   if (localTest(env)) return true;
   if (!env.SCORES) throw new Error("no store to count the day in");
   const most = A_DAY[what];
-  // every preview counts its own days, and they all use up the live game's free amount
   const fits = await within(
     STORE_MS,
     env.SCORES.get(env.SCORES.idFromName("global")).villagerCount(what, net, env.PREVIEW === "1" ? { net: most.net, all: most.net } : most),
@@ -300,7 +299,11 @@ async function fitsToday(env: ModelEnv, what: keyof typeof A_DAY, net: string): 
 }
 
 export async function villagerRoute(req: Request, env: ModelEnv, ctx: ExecutionContext): Promise<Response> {
-  if (!env.AI) return new Response("Not found", { status: 404 });
+  const tell = (end: VillagerEnd): void => statsCount(villagerKey(end), env, ctx);
+  if (!env.AI) {
+    tell("fault");
+    return new Response("Not found", { status: 404 });
+  }
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   const got = await readObject(req, BODY_MAX);
   const ask = got.status === 200 ? readAsk(got.body) : null;
@@ -310,7 +313,6 @@ export async function villagerRoute(req: Request, env: ModelEnv, ctx: ExecutionC
   if (mood === "desperate") return answered(SERIOUS[tongue]);
   const net = netOfReq(req);
   const now = Date.now();
-  const tell = (end: VillagerEnd): void => statsCount(villagerKey(end), env, ctx);
   const said = (line: string): Response => {
     tell("answer");
     return answered(line);

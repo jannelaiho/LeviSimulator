@@ -335,13 +335,14 @@ ok((await answer(await post(hello, model("Joo.")))) === "Joo.", "a second after 
   await fill("line", 700);
   await post(line, counted(model("Joo.")));
   await post(line, model("Joo."));
+  ok((await post(line, counted({}))).status === 404, "a server that lost its model still has no such address");
   ok(waits.length === 1, "what happened to each line is counted, and sent on together");
   flush();
   await Promise.all(waits);
   const f = sent[0]?.[1].a.f ?? {};
   const want = {
     "villager:answer": 11,
-    "villager:fault": 2,
+    "villager:fault": 3,
     "villager:guard": 1,
     "villager:words": 1,
     "villager:empty": 1,
@@ -354,6 +355,16 @@ ok((await answer(await post(hello, model("Joo.")))) === "Joo.", "a second after 
   );
   ok(!JSON.stringify(sent).includes("Mirri"), "without a word of what was said");
   globalThis.setTimeout = real;
+  around = {
+    waitUntil: () => {
+      throw new Error("no more waiting");
+    },
+  };
+  const before = warned.length;
+  ok(
+    (await answer(await post(line, counted(model("Joo."))))) === "Joo." && warned.length === before + 1,
+    "counting that fails is reported and changes no answer",
+  );
   around = {};
 
   store = newStore();

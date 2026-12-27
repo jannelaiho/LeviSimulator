@@ -227,13 +227,12 @@ ok(M.heave(-1) === 0 && M.heave(M.HEAVE_S) === 0 && M.heave(M.HEAVE_S * 0.35) > 
     for (const deep of [0, 0.5, 1])
       for (let i = 0; i < MOMENTS; i++) {
         const p = M.newPose();
-        M.drillPose(p, 1, deep * M.DRILL_DEEP, (i / MOMENTS) * 2 * Math.PI, scale, bulk);
+        const turn = (i / MOMENTS) * 2 * Math.PI;
+        const down = deep * M.DRILL_DEEP;
+        M.drillPose(p, 1, down, turn, scale, bulk);
         const [pad, crank] = handsAt(p);
-        missed = Math.max(
-          missed,
-          Math.abs(Math.hypot(crank.x - pad.x, crank.z - pad.z) - M.BRACE.r),
-          Math.hypot(pad.x, pad.y + deep * M.DRILL_DEEP - M.DRILL_PAD, pad.z + M.DRILL_STAND),
-        );
+        const grip = new M.Vector3(M.BRACE.r * Math.sin(turn), M.DRILL_PAD - M.BRACE.grip - down, M.BRACE.r * Math.cos(turn) - M.DRILL_STAND);
+        missed = Math.max(missed, crank.distanceTo(grip), pad.distanceTo(new M.Vector3(0, M.DRILL_PAD - down, -M.DRILL_STAND)));
       }
     ok(missed < 0.025, `a ${who} player keeps both hands on the ice drill all the way round (${missed.toFixed(3)} m)`);
 

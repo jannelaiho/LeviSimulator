@@ -50,7 +50,7 @@ export function drillPose(p: Pose, time: number, deep: number, turn: number, sca
   p.skis = 0;
   p.poles = p.boardCarry = false;
   // pointing straight ahead, the arms' angles jump by a full turn: eased, that would whirl them
-  return 400;
+  return 1e4;
 }
 
 /** metres in front of, beside and above the feet: where the rod's handle is on somebody sitting on a bucket */

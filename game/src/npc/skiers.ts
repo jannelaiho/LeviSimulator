@@ -2170,7 +2170,6 @@ export class Skiers {
     this.setup(sk, this.runs[run].diff);
     sk.look = k.look;
     sk.offLift = k.offLift;
-    sk.swing = sk.amp;
     sk.h = 1.9 * k.look.scale;
     sk.board = k.board;
     sk.plough = k.plough;
@@ -2184,6 +2183,7 @@ export class Skiers {
     if (sk.role === "instructor") this.setPace(sk, rng.range(3, 4), 1.5, 14);
     else if (k.akja) this.setPace(sk, rng.range(4.5, 6.5), 1.2, 30);
     else if (k.plough) this.setPace(sk, rng.range(2.5, 4.2), rng.range(1, 2.5), rng.range(10, 16));
+    sk.swing = sk.amp;
     if (k.v >= 1.5 && sk.role !== "instructor") sk.vTarget = k.v;
     sk.v = k.down ? 0 : k.v;
     if (k.v < 0.5 && !k.down) sk.restT = this.rng.range(2, 6);

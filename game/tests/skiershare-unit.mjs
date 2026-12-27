@@ -548,6 +548,12 @@ const plain = m.makeLook(new m.Rng(31), "ski");
   check(own.adopt(copyOf({ ...k, offLift: false })) === null, "an ordinary skier so far from every run is not taken over");
   const b = own.adopt(copyOf(k));
   check(b?.x === -45 && b.offLift, "somebody on the way from a lift to its run is");
+  const ploughing = Array.from({ length: 12 }, () => own.adopt(copyOf({ offLift: true, plough: true, look: kids[0] })));
+  check(
+    ploughing.every((p) => p.amp <= 2.5 && p.swing === p.amp),
+    "a child who snow-ploughs off a lift keeps to small turns",
+  );
+  for (const p of ploughing) own.release(p);
   own.targetCount = () => 0;
   own.updateQueues = noop;
   const stepCtx = {

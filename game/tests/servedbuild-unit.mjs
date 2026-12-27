@@ -53,7 +53,12 @@ try {
   assert.equal(steps.length, 0, "it asks again after a broken line, a cut page and the page of the build before");
 
   answer = (_, response) => old(response);
-  await assert.rejects(pageArrives(url, page("new"), { waitMs: 50, gapMs: 5 }), /does not serve this build: 200, another page/);
+  await assert.rejects(
+    pageArrives(url, page("new"), { waitMs: 50, gapMs: 5 }),
+    /does not serve this build: 200, another page; .*VITE_RELEASE_VERSION.*"preview .*"branch /,
+  );
+  answer = (_, response) => response.writeHead(404).end();
+  await assert.rejects(pageArrives(url, page("new"), { waitMs: 50, gapMs: 5 }), /: 404, another page$/);
   answer = (_, response) => broken(response);
   await assert.rejects(pageArrives(url, page("new"), { waitMs: 50, gapMs: 5 }), /does not serve this build: \S/);
 

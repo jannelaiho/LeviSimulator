@@ -4,7 +4,7 @@ import path from "node:path";
 import { OUT, sleep, syntheticFinger, until } from "../lib.mjs";
 import { listenTo } from "./listen.mjs";
 import { toasts } from "./play.mjs";
-import { installFilmClock, installRecorder, installThumbs } from "./thumbsPage.mjs";
+import { buttonWords, installFilmClock, installRecorder, installThumbs } from "./thumbsPage.mjs";
 
 const SIM_HZ = 60;
 const wav = (pcm, rate) => {
@@ -22,6 +22,14 @@ const wav = (pcm, rate) => {
   head.write("data", 36);
   head.writeUInt32LE(pcm.length, 40);
   return Buffer.concat([head, pcm]);
+};
+
+const clockNote = (seconds, { ahead, gap }) => {
+  const off = (ms) => Math.abs(ms) > 1000;
+  const notes = [];
+  if (off(ahead)) notes.push(`${seconds} s of film took ${(seconds - ahead / 1000).toFixed(1)} s of real time`);
+  if (off(gap)) notes.push(`the game's server clock is now ${(Math.abs(gap) / 1000).toFixed(1)} s ${gap > 0 ? "ahead" : "behind"}`);
+  return notes.length ? ` (${notes.join("; ")})` : "";
 };
 
 async function contactSheet(page, frames, { fps, cols, width }) {
@@ -43,6 +51,7 @@ export async function thumbs(page, { dir = path.join(OUT, "playtest") } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   await page.evaluate(installFilmClock);
   await page.evaluate(`window.__finger = ${syntheticFinger}`);
+  await page.evaluate(`window.__buttonWords = ${buttonWords}`);
   await page.evaluate(installThumbs);
   await toasts(page);
 
@@ -151,6 +160,7 @@ export async function thumbs(page, { dir = path.join(OUT, "playtest") } = {}) {
           const sheet = document.getElementById("e2e-no-shadows");
           if (sheet) sheet.disabled = !on;
         }, on);
+      let clocks;
       await shadowless(false);
       await page.evaluate(() => window.__film.start());
       try {
@@ -172,12 +182,12 @@ export async function thumbs(page, { dir = path.join(OUT, "playtest") } = {}) {
           frames.push(await page.screenshot({ type: "jpeg", quality: 80, scale: "css" }));
         }
       } finally {
-        await page.evaluate(() => window.__film.stop());
+        clocks = await page.evaluate(() => window.__film.stop());
         await shadowless(true);
       }
       const file = path.join(dir, `${name}.jpg`);
       fs.writeFileSync(file, await contactSheet(page, frames, { fps, cols, width }));
-      return file;
+      return file + clockNote(frames.length / fps, clocks);
     },
     /** Records the game's sound in real time while `during` runs: the file, its loudness and its clicks. */
     async record(name, during) {

@@ -573,7 +573,7 @@ export class LootGlue {
     const delay = dist / 343;
     const gain = Math.max(0.05, Math.min(0.8, 0.8 * (40 / Math.max(40, dist))));
     audio.play("fwBoom", b, { gain, pitch: 1.8, delay, ref: 25 });
-    audio.play("fwCrackle", b, { gain, delay: delay + 0.05, ref: 25 });
+    audio.play("fwCrackle", b, { gain: gain * 0.3, delay: delay + 0.05, ref: 25 });
     this.o.npcs.pow("BANG!", b.x, b.y + 0.8, b.z, true);
     const n = this.o.npcs.panic(b.x, b.z, 16, SCATTER);
     const deer = this.o.npcs.rideDeer;

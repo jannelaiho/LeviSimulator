@@ -69,7 +69,7 @@ trap stop EXIT
 trap "exit 0" INT TERM
 
 # FEED_DEBUG lifts the per-address limits so several local tabs can play together; never set in production
-npx wrangler dev --port "$worker_port" --ip 127.0.0.1 --var FEED_DEBUG:1 </dev/null &
+npx wrangler dev --local --port "$worker_port" --ip 127.0.0.1 --var FEED_DEBUG:1 </dev/null &
 pids="$pids $!"
 if [ "$built" = 1 ]; then
   url="http://localhost:$worker_port"

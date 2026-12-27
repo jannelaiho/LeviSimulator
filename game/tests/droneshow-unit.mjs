@@ -52,6 +52,9 @@ const DEG = 180 / Math.PI;
 const lowest = Math.atan((M.SHOW_ALT - M.SPAN * 0.8) / M.SHOW_OFF) * DEG;
 const highest = Math.atan((M.SHOW_ALT + M.SPAN * 0.8) / M.SHOW_OFF) * DEG;
 ok(lowest > 8 && highest < 30, "from the square the whole show is above the roofs and a small look up away");
+ok(M.asideAt(null) === 0 && M.asideAt(10) === 0 && M.asideAt(-20) === 0, "the show hangs over the slope on every other evening, and leaves it without a jump");
+ok(M.asideAt(9) === M.ASIDE && M.asideAt(0) === M.ASIDE && M.asideAt(-19) === M.ASIDE, "at the real New Year it stands aside for the fireworks");
+ok(M.ASIDE * DEG > 2 * Math.asin(M.SPAN / M.SHOW_OFF) * DEG && M.ASIDE * DEG < 40, "far enough to clear the sign, and still in the picture");
 ok(M.LAND_MIN > M.TRIGGER_R && M.LAND_MAX > M.LAND_MIN, "the landing is further out than the trigger ring");
 ok(M.LINES.sold(100).includes("100") && M.LINES.returned(80).includes("80"), "the payout lines name the amount");
 

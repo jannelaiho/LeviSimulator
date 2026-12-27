@@ -282,7 +282,7 @@ export class DriveSystem {
   }
 
   private isTaken(d: DriveState, id: number): boolean {
-    return d.taken.includes(id) || this.netTaken.has(id);
+    return d.taken.includes(id) || this.netTaken.has(id) || this.heardAway.has(id);
   }
 
   private findTarget(s: SimState): Target | null {

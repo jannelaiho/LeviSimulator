@@ -115,6 +115,13 @@ for (const [what, change] of Object.entries(changes)) {
   d.taken = [];
   d.vehicles.splice(d.vehicles.indexOf(v), 1);
   ok(sync() === "true,true", "a car given back stands there again, solid as before");
+  drive.heardAway.add(it.id);
+  ok(
+    sync() === "false,false" && drive.isTaken(d, it.id),
+    "a car heard to stand elsewhere is not drawn at home, is not solid there and cannot be got into there",
+  );
+  drive.heardAway.clear();
+  ok(sync() === "true,true" && !drive.isTaken(d, it.id), "and is back when it is heard at home again");
 }
 
 process.exit(bad ? 1 : 0);

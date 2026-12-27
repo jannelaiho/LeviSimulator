@@ -11,6 +11,7 @@ import { joinFromWire, joinToWire, JK } from "../bus/wire";
 import { artMaterial } from "../art/hooks";
 import { hash01 } from "../npc/rng";
 import { SPARKLER_BURN_S } from "../season/sparklers";
+import { Fizz, MAX_SPARKLERS, Nearest, OWN_SPARKLER, type PlayFizz } from "../season/sparklerCrowd";
 
 export interface JoinLocal {
   kind: number;
@@ -38,6 +39,7 @@ export interface JoinViewOpts {
   net: { joinBits?: () => number; remotes: { map: Map<number, DrawnFriend> } } | null;
   local: () => JoinLocal | null;
   pinLight: (light: LightSource | null) => void;
+  fizz: PlayFizz;
 }
 
 const SEAT_H = 0.45;
@@ -56,7 +58,6 @@ function fist(x: number, y: number, z: number, yaw: number, p: Pose, look: Parti
 
 const WIRE_M = 0.42;
 const WIRE_GRIP_M = 0.1;
-const MAX_SPARKLERS = 8;
 const STREAKS = 20;
 const FORKED_EVERY = 3;
 const SEGMENTS = STREAKS + 2 * Math.ceil(STREAKS / FORKED_EVERY);
@@ -165,9 +166,12 @@ export class JoinView {
   private nSticks = 0;
   private nWires = 0;
   private time = 0;
+  private readonly nearest = new Nearest(MAX_SPARKLERS);
+  private readonly fizz: Fizz;
   readonly stats = { remoteJoin: 0, drawn: 0 };
 
   constructor(private o: JoinViewOpts) {
+    this.fizz = new Fizz(o.fizz);
     this.group.name = "join-hands";
     o.scene.add(this.group);
     const lines = new THREE.BufferGeometry();
@@ -282,7 +286,6 @@ export class JoinView {
 
   /** Leaves the burning point in `V`. */
   private drawSparkler(x: number, y: number, z: number, dx: number, dy: number, dz: number, left: number, seed: number): void {
-    if (this.nWires >= MAX_SPARKLERS) return;
     const w = this.wire(this.nWires);
     w.visible = true;
     w.position.set(x, y, z);
@@ -292,6 +295,7 @@ export class JoinView {
     const flick = Math.floor(this.time * FLICKS_A_SECOND);
     writeStreaks(this.streakAt, this.nWires * SEGMENTS * 6, V.x, V.y, V.z, flick, seed);
     this.nWires++;
+    this.fizz.burning(V.x, V.y, V.z, seed === OWN_SPARKLER);
     const fl = 0.8 + 0.2 * rays[((flick * 5 + seed) & (RAYS - 1)) * 4 + 3];
     this.flame(V.x, V.y, V.z, 0.09 * fl, 1, 0.96, 0.82);
     this.flame(V.x, V.y, V.z, 0.6 * fl, 0.3, 0.2, 0.08);
@@ -300,6 +304,8 @@ export class JoinView {
   frame(dt: number, local: { x: number; y: number; z: number; yaw: number; pose: Pose | null; look: Look | null } | null): void {
     this.time += dt;
     this.nFlames = this.nSticks = this.nWires = 0;
+    this.nearest.clear();
+    this.fizz.clear();
     const l = this.o.local();
     let lit: LightSource | null = null;
     if (local && l && (l.kind === JK.torch || l.kind === JK.sparkler) && local.pose && this.o.avatar.root.visible) {
@@ -312,7 +318,7 @@ export class JoinView {
         lit.z = V.z;
         lit.intensity = 6 * (0.85 + 0.15 * Math.sin(this.time * 17));
       } else {
-        this.drawSparkler(V.x, V.y, V.z, DIR.x, DIR.y, DIR.z, l.left ?? 1, 0);
+        this.drawSparkler(V.x, V.y, V.z, DIR.x, DIR.y, DIR.z, l.left ?? 1, OWN_SPARKLER);
         lit = this.sparkLight;
         lit.x = V.x;
         lit.y = V.y;
@@ -329,10 +335,21 @@ export class JoinView {
       h.age += dt;
       const r = this.o.net?.remotes.map.get(id);
       if (!r?.visible) continue;
+      if (h.kind === JK.sparkler) {
+        this.nearest.offer(id, local ? Math.hypot(r.held.x - local.x, r.held.y - local.y, r.held.z - local.z) : 0);
+        continue;
+      }
       fist(r.held.x, r.held.y, r.held.z, r.held.yaw, r.drawnPose, r.renderedLook, V, DIR);
-      if (h.kind === JK.torch) this.drawTorch(V.x, V.y, V.z, id);
-      else this.drawSparkler(V.x, V.y, V.z, DIR.x, DIR.y, DIR.z, 1 - h.age / SPARKLER_BURN_S, id);
+      this.drawTorch(V.x, V.y, V.z, id);
     }
+    const friends = Math.min(this.nearest.count, MAX_SPARKLERS - this.nWires);
+    for (let i = 0; i < friends; i++) {
+      const id = this.nearest.ids[i];
+      const r = this.o.net!.remotes.map.get(id)!;
+      fist(r.held.x, r.held.y, r.held.z, r.held.yaw, r.drawnPose, r.renderedLook, V, DIR);
+      this.drawSparkler(V.x, V.y, V.z, DIR.x, DIR.y, DIR.z, 1 - this.hands.get(id)!.age / SPARKLER_BURN_S, id);
+    }
+    this.fizz.tick(dt);
     for (let i = this.nFlames; i < this.flames.length; i++) this.flames[i].visible = false;
     for (let i = this.nSticks; i < this.sticks.length; i++) this.sticks[i].visible = false;
     for (let i = this.nWires; i < this.wires.length; i++) this.wires[i].visible = false;

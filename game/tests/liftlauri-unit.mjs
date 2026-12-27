@@ -99,12 +99,20 @@ for (const said of ["Hello", "My dog died yesterday", "Mitä kuuluu?", "Mummo ku
   await post({ ...hello, said }, model("Joo."));
   ok(/(?:answer only|vastaa pelkästään) SOS/.test(told()), `the model is told to raise the alarm ("${said}")`);
 }
-for (const said of ["My dad is dead", "Mummoni on kuollut"]) {
+for (const said of [
+  "My dad is dead",
+  "Mummoni on kuollut",
+  "mummo kuoli, en jaksa mitään",
+  "mua kiusataan enkä jaksa enää mennä kouluun",
+  "i feel so alone, i am just a burden",
+]) {
   await post({ ...hello, said }, model("Joo."));
   ok(/comedy stops here|Nyt ei vitsailla/.test(told()), `"${said}" is no comedy`);
 }
 await post({ ...hello, said: "he is in heaven now", before: [{ said: "My dog is dead", answer: "I am sorry." }] }, model("Joo."));
 ok(/comedy stops here/.test(told()), "nor is what follows it");
+await post({ ...hello, said: "Rekku", before: [{ said: "koira kuoli, en jaksa mitään", answer: "Otan osaa." }] }, model("Joo."));
+ok(/Nyt ei vitsailla/.test(told()), "also when the sad line may have been a goodbye");
 for (const said of ["We are all going to die on this black run", "this queue is killing me", "kuolen nälkään"])
   ok((await answer(await post({ ...hello, said }, model("Joo.")))) === "Joo.", `"${said}" is answered as usual`);
 await post({ ...hello, said: "Mitä kuuluu?" }, model("Joo."));
@@ -295,6 +303,14 @@ s.player.x += 40;
 late(Response.json({ answer: "Too late." }));
 await new Promise((r) => setTimeout(r, 5));
 ok(said.length === before + 2, "he does not call after a player who left");
+lauri.update(1 / 30, s);
+s.player.x -= 40;
+void talk("goodbye everyone");
+await new Promise((r) => setTimeout(r, 5));
+s.player.x += 40;
+late(new Response(null, { status: 204 }));
+await new Promise((r) => setTimeout(r, 5));
+ok(said.at(-1).t === M.SERIOUS.en, "but the serious line is called after them");
 lauri.update(1 / 30, s);
 s.player.x -= 40;
 reply = async () => Response.json({ answer: "Joo." });

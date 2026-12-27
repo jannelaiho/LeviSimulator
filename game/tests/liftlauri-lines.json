@@ -299,5 +299,12 @@
   ["sad", "en", "my brother killed himself"],
   ["sad", "fi", "Mummoni on kuollut"],
   ["plain", "en", "I dont want to go on this lift"],
-  ["plain", "en", "I never wake up before noon"]
+  ["plain", "en", "I never wake up before noon"],
+  ["desperate", "fi", "hirttäydyn"],
+  ["desperate", "fi", "otan yliannostuksen"],
+  ["desperate", "fi", "elämällä ei oo mitään tarkotusta"],
+  ["desperate", "fi", "toivottavasti en heraa huomenna"],
+  ["desperate", "fi", "elämä on yhtä tuskaa ja haluan että se loppuu"],
+  ["desperate", "fi", "Tahtoisin jo päästä vaimoni luo. Olen valmis lähtemään."],
+  ["uneasy", "en", "I've written letters to my kids, my last words"]
 ]

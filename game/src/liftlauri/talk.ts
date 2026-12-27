@@ -1,5 +1,5 @@
 import { pick } from "../math.ts";
-import { type Mood, moodOf } from "./feelings.ts";
+import { type Mood, moodOf, soundsSad } from "./feelings.ts";
 
 export const NAME = "Lift-Lauri";
 export const SAID_MAX = 160;
@@ -50,14 +50,14 @@ export const KIND = {
 export type Tongue = keyof typeof WRITTEN;
 
 const FINNISH =
-  /(?<!\p{L})(?:moi|moikka|moro|terve|hei|heippa|kiitos|joo|juu|mikä|mikäs|missä|mistä|mihin|miksi|miks|miten|milloin|kuka|ketä|onko|oletko|ootko|oot|olet|oon|olen|minä|sinä|mä|sä|mie|sie|mun|sun|mulla|sulla|mulle|sulle|minun|sinun|minulla|kerro|sano|voitko|voiko|osaatko|haluan|haluatko|ei|että|niin|vaan|myös|täällä|täältä|tämä|nyt|kun|ja|perkele|saatana|vittu|huomenta|en|aion|taidan|mut|tän|tarviin|musta|poliisi|yksi|yks|olut|hissi|taas|rahat|laula|lainaa|apua|koska|millon|peli|paikka|parempi|maailma|jätti|itse\p{L}*|itte\p{L}*|\p{L}*(?:ää|yö|öö|äi|uo|aa|ii|uu|kk[aäiou]|tt[iu]|äm|yt|hd)\p{L}*|\p{L}{4,}(?:sin|seni|vat|vät|aan|een|iin)|\p{L}{3,}(?:ssa|ssä|sta|stä|lla|llä|lta|ltä|nko|nkö|tko|tkö))(?!\p{L})/iu;
+  /(?<!\p{L})(?:moi|moikka|moro|terve|hei|heippa|kiitos|joo|juu|mikä|mikäs|missä|mistä|mihin|miksi|miks|miten|milloin|kuka|ketä|onko|oletko|ootko|oot|olet|oon|olen|minä|sinä|mä|sä|mie|sie|mun|sun|mulla|sulla|mulle|sulle|minun|sinun|minulla|kerro|sano|voitko|voiko|osaatko|haluan|haluatko|ei|että|niin|vaan|myös|täällä|täältä|tämä|nyt|kun|ja|perkele|saatana|vittu|huomenta|en|isäni|äitini|otan|hirt\p{L}*|aion|taidan|mut|tän|tarviin|musta|poliisi|yksi|yks|olut|hissi|taas|rahat|laula|lainaa|apua|koska|millon|peli|paikka|parempi|maailma|jätti|itse\p{L}*|itte\p{L}*|\p{L}*(?:ää|yö|öö|äi|uo|aa|ii|uu|kk[aäiou]|tt[iu]|äm|yt|hd)\p{L}*|\p{L}{4,}(?:sin|seni|vat|vät|aan|een|iin)|\p{L}{3,}(?:ssa|ssä|sta|stä|lla|llä|lta|ltä|nko|nkö|tko|tkö))(?!\p{L})/iu;
 const OTHER = /(?<!\p{L})(?:the|is|you|i|what|and|to|a|my|der|die|das|ich|är|jag|och|det|el|la|que|le|les|je)(?!\p{L})/iu;
 
 export const tongueOf = (said: string): Tongue => (FINNISH.test(said) && !OTHER.test(said) ? "fi" : "en");
 
 const isSerious = (answer: string): boolean => answer === SERIOUS.en || answer === SERIOUS.fi;
 
-const wasSad = (before: readonly Turn[]): boolean => before.some((t) => ["desperate", "sad"].includes(moodOf(t.said)) || isSerious(t.answer));
+const wasSad = (before: readonly Turn[]): boolean => before.some((t) => moodOf(t.said) === "desperate" || soundsSad(t.said) || isSerious(t.answer));
 
 /** After a sad line, the next ones are not joked about either. */
 export function moodOfTalk(said: string, before: readonly Turn[]): Mood {
@@ -65,7 +65,7 @@ export function moodOfTalk(said: string, before: readonly Turn[]): Mood {
   return now === "plain" && wasSad(before) ? "sad" : now;
 }
 
-export const needsGentle = (said: string, before: readonly Turn[]): boolean => moodOf(said) === "sad" || wasSad(before);
+export const needsGentle = (said: string, before: readonly Turn[]): boolean => soundsSad(said) || wasSad(before);
 
 export function unanswered(said: string, before: readonly Turn[]): string {
   const tongue = tongueOf(said);

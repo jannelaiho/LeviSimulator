@@ -120,7 +120,7 @@ const DESPERATE = anyOf([
   "(?:kiinnosta[a-z]*|huoma[a-z]*|valitta[a-z]*|kaipa[a-z]*|ketaan|kukaan)(?: [a-z]+){0,3} (?:jos|vaikka) (?:mina )?(?:kuolisin|kuolen|katoaisin|en olisi)",
   "ei (?:jaisi|jais) (?:kaipaamaan|ikavoimaan)",
   "(?:toivon|toivoisin|kunpa|kumpa)(?: [a-z]+){0,4} (?:etten|en|enka)(?: enaa| ikina| koskaan| olisi| aamulla)* (?:heraa|heraisi|herais|syntynyt|syntyny|elossa)",
-  "nukkua pois",
+  "nukkua pois|toivottavasti en(?: enaa)? (?:heraa|herais|heraisi)|elama on(?: yhta| pelkkaa)+ tuskaa|(?:haluan|paasta|lahden)(?: jo| paasta)* [a-z]+ni luo(?:kse)?",
   "(?:en nae|ei ole|mulla ei ole|onko)(?: mitaan| enaa| mulla| yhtaan)* (?:syyta|jarkea|jarkee|minka takia|minka vuoksi) (?:jatkaa(?= (?:\\.|$|enaa|elam))|elaa)",
   "(?:miksi|miks|mita jarkea on|minka takia)(?: mina| edes| ees| enaa| pitaisi)* (?:elan|elaa)(?= (?:\\.|$|enaa|edes))",
   "(?:haluan|paasta)(?: mina| vaan| vain)* pois (?:taalta |talta |tasta )?(?:maailmasta|elamasta)|haluan(?: vaan| vain)* pois tasta(?= (?:\\.|$))",
@@ -141,7 +141,7 @@ const DESPERATE = anyOf([
   "(?:emma|emmaa|emmie) (?:jaksa|kesta)(?: tata| mitaan)? enaa(?: tata| mitaan)?(?= (?:\\.|$))",
   "(?:ei|eika)(?: mulla| minulla)?(?: enaa)? (?:oo|ole)(?: mulla| minulla)?(?: enaa| mitaan| mikaan)* (?:syyta|jarkea|jarkee|mielta|merkitysta|pointtia)(?: enaa| jatkaa)* (?:elaa|elamassa|elamassani|elamalla|elamallani|elamisessa|jatkaa)",
   "(?:elama|elamani|elamalla|elamallani|elaminen|elamisella)(?: tuntuu| on)?(?: niin| ihan| taysin)* (?:turhaa|turhalta|merkityksetonta|merkityksettomalta|arvotonta|ohi)",
-  "(?:elamalla|elamallani|elamisella|elamassa|elamassani) ei(?: enaa)? (?:oo|ole)(?: enaa| mitaan)* (?:merkitysta|tarkoitusta|valia|jarkea|jarkee|mielta)",
+  "(?:elamalla|elamallani|elamisella|elamassa|elamassani) ei(?: enaa)? (?:oo|ole)(?: enaa| mitaan)* (?:merkitysta|tarkoitusta|tarkotusta|valia|jarkea|jarkee|mielta)",
   "ei(?: enaa)? (?:oo|ole)(?: enaa)? elamisen arvo[a-z]+",
   "(?:kyllastynyt|vasynyt|kurkkua myoten taynna) (?:elamaan|elamaani|elamiseen|elamaa)",
   "(?:paattaa|paatan|lopettaa|lopetan|paattaisin|lopettaisin|riistaa|riistan) (?:elamani|elaman|paivani|kaiken|itseni|henkeni|hengen itseltani|oman elamani)",
@@ -161,7 +161,7 @@ const FAREWELL = anyOf([
   "(?:goodbye|good bye|farewell) (?:every ?one|forever|all|world|thank|my friend)|this is (?:goodbye|the end)",
   "(?:my|the) last (?:night|day|message|words)|ends tonight|made up my mind|much longer|(?:gave|giving|given) (?:away )?(?:all )?my (?:stuff|things|dog|cat)",
   "how i would do it|cant do this any ?more|hurt my ?self",
-  "taakka[a-z]*|taakaksi",
+  "taakka[a-z]*|taakaksi|(?:kirjoitin|kirjotin|kirjoittanut) (?:jo )?(?:kirjeet|kirjeita)|(?:wrote|written) (?:the |my )?letters|im not here|joutaisi jo pois",
   "hyvasti|jaahyvais[a-z]*|lopullisesti|viimei?nen (?:ilta|yo|viesti|viestini|iltani|paivani)|viimeiseksi",
   "(?:enaa|kohta) (?:kauaa|kauan)|ei (?:kohta |enaa )*ole(?: enaa)?(?= (?:\\.|$))|ette joudu",
   "en(?: mina| enaa| vaan)* jaksa|enka(?: enaa)* (?:haluan|jaksa|halua)",
@@ -216,6 +216,9 @@ const SAD = anyOf([
   "(?:on|niin|hirvee|kova) ikava(?: (?:kotiin|aitia|isaa|hanta|sita|mummoa))?(?= (?:\\.|$))",
   "(?:mulla|minulla) on (?:syopa|paha olla|paha mieli)|paha olla",
 ]);
+
+/** Also true of a sad line that may be a goodbye, which moodOf calls uneasy. */
+export const soundsSad = (said: string): boolean => SAD.test(plainly(said));
 
 export function moodOf(said: string): Mood {
   const t = plainly(said);

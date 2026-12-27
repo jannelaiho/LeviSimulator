@@ -1,7 +1,8 @@
 import { idlePose, seatedPose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
 import { type HandPose, HIP_H, type Look, type Pose } from "../../../../game/src/npc/rig";
 import { rideArmIK } from "../../../../game/src/player/ridePose";
-import { SLED, SLEIGH } from "./dims";
+import { benchLegs, HIP_ON_SEAT } from "../../../../game/src/player/sit";
+import { type RideSeat, SLED, SLEIGH_GUEST } from "./dims";
 
 export const TOUR_MUSH_EMOTE = 13;
 export const TOUR_SEAT_EMOTE = 14;
@@ -80,12 +81,15 @@ export function mushPose(t: Pose, o: MushOpts, build: Build): number {
   return 12;
 }
 
-export function benchPose(t: Pose, time: number, seed: number, hipY: number, build: Build, lookAround = 0.5): number {
+/** Without the sway of the feet on a bench: a low seat stretches the legs out, and a sway lifts such a boot off the floor. */
+export function sitInRide(t: Pose, { hipY, floorY, room }: RideSeat, { scale }: Build): void {
+  benchLegs(t, hipY - HIP_ON_SEAT - floorY, scale, 0, 0, room);
+  t.crouch = HIP_H - hipY / scale;
+}
+
+export function benchPose(t: Pose, time: number, seed: number, seat: RideSeat, build: Build, lookAround = 0.5): number {
   seatedPose(t, time, seed, false);
-  t.crouch = HIP_H - hipY / build.scale;
-  t.kneeL = 1.0 + Math.sin(time * 0.5 + seed) * 0.04;
-  t.kneeR = 1.02 + Math.sin(time * 0.5 + seed + 1.3) * 0.04;
-  t.footPitch = 0.25;
+  sitInRide(t, seat, build);
   t.torsoPitch = -0.1;
   rideArmIK(t, -1, -0.06, 0.13, -0.27, build.bulk);
   rideArmIK(t, 1, 0.05, 0.16, -0.25, build.bulk);
@@ -97,8 +101,8 @@ export function benchPose(t: Pose, time: number, seed: number, hipY: number, bui
   return 10;
 }
 
-export function reinsPose(t: Pose, time: number, seed: number, hipY: number, build: Build): number {
-  benchPose(t, time, seed, hipY, build, 0.25);
+export function reinsPose(t: Pose, time: number, seed: number, seat: RideSeat, build: Build): number {
+  benchPose(t, time, seed, seat, build, 0.25);
   t.torsoPitch = 0.12;
   t.shL = t.shR = 0.75;
   t.elbowL = t.elbowR = 0.75;
@@ -113,5 +117,5 @@ export function tourEmotePose(t: Pose, id: number, at: number, build: Build): nu
     t.rootY = SLED.footY;
     return r;
   }
-  return benchPose(t, at, 1.7, SLEIGH.guestY, build);
+  return benchPose(t, at, 1.7, SLEIGH_GUEST, build);
 }

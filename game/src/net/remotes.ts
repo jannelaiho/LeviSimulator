@@ -50,6 +50,8 @@ import { NAME_FADE, type NameBox, nameHeight, nameRank, newNameBox, PLATE_ROWS, 
 import { titleOfLook } from "../titles/ladder";
 import { COLD_EMOTE } from "../coldspot/pose";
 import { sledFromWire } from "../sledhill/wire";
+import type { RideSeat } from "../../../places/levi/content/tours/dims";
+import { sitInRide, TOUR_SEAT_EMOTE } from "../../../places/levi/content/tours/pose";
 import { emoteFromBits, isEmoting, remoteEmote, ridesTour, toolInHand } from "../player/emotes";
 import { holdLoad, holdTool, loadOfEmote, loadPose } from "../player/loadPose";
 import { riseAcross, riseAhead } from "../npc/skiFeet";
@@ -832,6 +834,8 @@ export class RemotePlayer {
   }
 
   private benchH = 0.48;
+  /** The seat of the tour ride drawn under them, once the tours have told which it is. */
+  rideSeat: RideSeat | null = null;
   /** How high the bench is that they have come to rest on, 0 when they sit on none. */
   get benchSat(): number {
     const c = this.cur;
@@ -1189,6 +1193,7 @@ export class RemotePlayer {
     tp.shovel = false;
     tp.steady = 0;
     if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0, undefined, this.look);
+    if (this.rideSeat && mode === "walk" && emoteFromBits(flags) === TOUR_SEAT_EMOTE) sitInRide(tp, this.rideSeat, this.look);
     const skiRate = (mode === "walk" || mode === "ski") && !(flags & F.down) ? remoteSkiPose(this.id, tp, time, this.look.scale, this.look.bulk) : null;
     if (skiRate !== null) {
       fr.rate = skiRate;

@@ -17,7 +17,9 @@ import * as shotSki from "../player/shotski";
 import * as ski from "../player/shotskiPose";
 import * as shovel from "../player/shovelPose";
 import * as angel from "../snowangel/pose";
-import { SLED } from "../../../places/levi/content/tours/dims";
+import type { RideSeat } from "../../../places/levi/content/tours/dims";
+import * as dims from "../../../places/levi/content/tours/dims";
+import * as tourModels from "../../../places/levi/content/tours/models";
 import * as tours from "../../../places/levi/content/tours/pose";
 import { addSnow, lightStill, renderStill } from "./still";
 
@@ -69,6 +71,9 @@ const POSES: Record<string, Shown> = {
   angel: row({ gap: 2.4 }, (p, { at }) => angel.angelPose(p, at * angel.ANGEL_S)),
   chop: (p, { at, look }) => (hut.chopPose(p, at * hut.CHOP_S, look.scale, look.bulk), load.holdTool(p, TOOL.axe)),
   mush: row({}, (p, m) => mushMoment(p, m)),
+  sleigh: row({ gap: 1.7 }, (p, m) => guestMoment(p, m, tourModels.sleighGeo(), dims.SLEIGH_GUEST, dims.SLEIGH.guestZ)),
+  aurora: row({ gap: 1.7 }, (p, m) => guestMoment(p, m, tourModels.cargoSledGeo(), dims.REKI_GUEST, dims.REKI.seatZ)),
+  herder: row({ gap: 1.7 }, (p, m) => guestMoment(p, m, tourModels.sleighGeo(), dims.SLEIGH_DRIVER, dims.SLEIGH.driverZ, tours.reinsPose)),
   reindeer: row({ gap: 1.9 }, (p, m) => reindeerMoment(p, m)),
 };
 
@@ -94,12 +99,27 @@ function mushMoment(p: ReturnType<typeof newPose>, { i, look, scene, x, yaw }: M
   const running = i === 5;
   tours.mushPose(p, { ...ride, ...[{}, { speed: 8 }, { speed: 8, lean: 1 }, { brake: 1 }, { speed: 4, kick: 0.5 }, { speed: 3, running }][i] }, look);
   const bar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.035, 0.035), new THREE.MeshLambertMaterial({ color: 0x2f7a3a }));
-  bar.position.set(0, running ? SLED.barY : SLED.barY - SLED.footY, SLED.barZ - (running ? SLED.runZ : SLED.footZ));
+  bar.position.set(0, running ? dims.SLED.barY : dims.SLED.barY - dims.SLED.footY, dims.SLED.barZ - (running ? dims.SLED.runZ : dims.SLED.footZ));
   const turned = new THREE.Group();
   turned.position.x = x;
   turned.rotation.y = yaw;
   turned.add(bar);
   scene.add(turned);
+}
+
+function guestMoment(
+  p: ReturnType<typeof newPose>,
+  { at, i, look, scene, x, yaw }: Moment,
+  sled: THREE.BufferGeometry,
+  seat: RideSeat,
+  hipZ: number,
+  sit: typeof tours.reinsPose = tours.benchPose,
+): void {
+  sit(p, at * 12, i, seat, look);
+  const mesh = new THREE.Mesh(sled, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  mesh.position.set(-Math.sin(yaw) * hipZ + x, 0.01, -Math.cos(yaw) * hipZ);
+  mesh.rotation.y = yaw;
+  scene.add(mesh);
 }
 
 function reindeerMoment(p: ReturnType<typeof newPose>, { at, i, look, scene, x, yaw }: Moment): void {

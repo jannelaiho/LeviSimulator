@@ -117,7 +117,7 @@ export function cargoSledGeo(): THREE.BufferGeometry {
   parts.push(part(box(1.06, 0.55, 0.04, 0, 0.52, 1.25), TUB));
   parts.push(part(box(1.06, 0.42, 0.04, 0, 0.45, -0.95), TUB));
   parts.push(part(box(1.0, 0.3, 0.03, 0, 0.8, -0.98).rotateX(0.0), SCREEN));
-  parts.push(part(box(0.96, 0.12, 0.42, 0, 0.36, 0.3), SEAT));
+  parts.push(part(box(0.96, 0.2, 0.42, 0, 0.4, 0.3), SEAT));
   parts.push(part(box(0.96, 0.4, 0.1, 0, 0.6, 0.56), SEAT));
   parts.push(part(box(0.9, 0.06, 0.5, 0, 0.3, -0.5), C("#8d8478")));
   return protoGeo(parts);

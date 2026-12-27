@@ -185,6 +185,8 @@ sh tests/e2e/gate.sh node tests/e2e/pose-pairs.mjs /tmp/poses --pose drill --pos
 - The shot ski row holds one ski, so it is one moment: `--pose shotski:<seconds of the count>`, 5.9 without it.
 - A wrong name prints the poses it knows. `emote:<id>` draws any emote or shared pose by its id (`player/emotes.ts`).
 - A new pose is one line in `POSES` in `game/src/debug/poses.ts`.
+- `--build small --build average --build large` draws a row for each body, from the smallest player to the largest: use all three when a hand
+  has to meet something. Without it the row has one average body.
 - `--before <commit>`, `--yaw 2.4,0.5` (the turns along the row), `--gap <m>` (between people), `--style <id>`.
 - The commit before draws with this tree's page. A pose whose code it lacks says "no picture" there.
 - It comes on top of `look-pairs.mjs`, which does not show these poses.

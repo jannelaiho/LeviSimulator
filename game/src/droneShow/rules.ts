@@ -4,6 +4,16 @@ export const DRONES = 40;
 export const SHOW_ALT = 38;
 export const SHOW_OFF = 110;
 export const SPAN = 22;
+/** radians: how far to the side the show stands while the New Year fireworks need the sky over the slope */
+export const ASIDE = 0.6;
+const ASIDE_FROM_MIN = 9;
+const ASIDE_TO_MIN = -19;
+
+/** `realMin` is the time to the real New Year in minutes, null when it is not near. */
+export function asideAt(realMin: number | null): number {
+  if (realMin === null) return 0;
+  return ASIDE * smooth(Math.max(0, Math.min(1, ASIDE_FROM_MIN + 1 - realMin, realMin - ASIDE_TO_MIN + 1)));
+}
 export const SHAPE_S = 12;
 export const MORPH_S = 3;
 export const TRIGGER_R = 70;

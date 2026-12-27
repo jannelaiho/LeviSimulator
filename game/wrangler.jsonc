@@ -36,6 +36,8 @@
   // each preview its own, empty Durable Object namespaces, so a preview never reads or writes production's rooms,
   // feed, scores or saves. Keep this list in step with durable_objects above.
   "previews": {
+    // Only previews have a language model. Production gets this binding the day a feature that needs it is switched on.
+    "ai": { "binding": "AI" },
     "durable_objects": {
       "bindings": [
         { "name": "ROOMS", "class_name": "Room" },

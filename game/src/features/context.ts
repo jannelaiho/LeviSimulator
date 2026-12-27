@@ -53,17 +53,7 @@ export interface Handles {
 }
 
 export type FramePhase =
-  | "pose"
-  | "beforeAvatar"
-  | "player"
-  | "beforeDrive"
-  | "afterVehicles"
-  | "camera"
-  | "sky"
-  | "afterNpcs"
-  | "beforeNet"
-  | "afterRemotes"
-  | "late";
+  "pose" | "beforeAvatar" | "player" | "beforeDrive" | "afterVehicles" | "camera" | "sky" | "afterNpcs" | "beforeNet" | "afterRemotes" | "late";
 
 export type TickPhase = "steer" | "beforeStep" | "preStep" | "stepped" | "afterStep";
 

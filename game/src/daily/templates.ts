@@ -1,19 +1,6 @@
 export type Tier = "easy" | "medium" | "spicy" | "bonus";
 export type Kind =
-  | "slopes"
-  | "lifts"
-  | "nightlife"
-  | "village"
-  | "sauna"
-  | "vehicles"
-  | "law"
-  | "wild"
-  | "water"
-  | "events"
-  | "tours"
-  | "together"
-  | "snow"
-  | "photo";
+  "slopes" | "lifts" | "nightlife" | "village" | "sauna" | "vehicles" | "law" | "wild" | "water" | "events" | "tours" | "together" | "snow" | "photo";
 export type FlagKey = "tours" | "scores" | "xc" | "forest" | "ride" | "snowball" | "sled";
 export type Flags = Record<FlagKey, boolean>;
 

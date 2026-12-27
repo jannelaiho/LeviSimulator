@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SyntaxKind } from "typescript/unstable/ast";
-import { API, isTypeParameter, NodeBuilderFlags } from "typescript/unstable/sync";
+import { SyntaxKind } from "typescript/ast";
+import { serverFS } from "typescript/fs";
+import { API, isTypeParameter, NodeBuilderFlags } from "typescript/sync";
 
 const GAME = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const REPO = path.join(GAME, "..");
@@ -15,6 +16,9 @@ const OUTSIDE = path.join(GAME, "tests", "game-reads-outside.ts");
 const NO_SUCH_NAME = new Set([2304, 2339, 2551, 2552]);
 const ANYTHING = "$anything";
 const WRITE_IN_FULL = NodeBuilderFlags.NoTruncation | NodeBuilderFlags.UseFullyQualifiedType | NodeBuilderFlags.IgnoreErrors;
+
+const { useOS } = serverFS;
+const HOST_FILES = { directoryExists: useOS, getAccessibleEntries: useOS, realpath: useOS, stat: useOS, writeFile: useOS, removeFile: useOS };
 
 const filesIn = (dir, wanted) =>
   fs
@@ -194,10 +198,10 @@ export function strayReads(changed = new Map()) {
   memory.set(OUTSIDE, "export {};\n");
   memory.set(CONFIG, configOf([OUTSIDE, ...scripts]));
 
-  const api = new API({ cwd: GAME, fs: { readFile: (f) => memory.get(f), fileExists: (f) => memory.has(f) || undefined } });
+  const api = new API({ cwd: GAME, fs: { ...HOST_FILES, readFile: (f) => memory.get(f) ?? useOS, fileExists: (f) => memory.has(f) || useOS } });
   try {
-    const open = (fileChanges) => api.updateSnapshot({ openProjects: [CONFIG], fileChanges }).getProject(CONFIG);
-    const first = open();
+    const before = api.createSnapshot({ openProjects: [CONFIG] });
+    const first = before.getConfiguredProject(CONFIG);
     memory.set(HANDLES, handleTypes(first, gameFiles, text));
     // the code that is looked at → the script it stands in, and the lines above it there
     const looked = new Map(scripts.map((f) => [f, { script: f, above: 0 }]));
@@ -208,7 +212,9 @@ export function strayReads(changed = new Map()) {
         looked.set(f, { script, above: line - 1 });
       });
     memory.set(CONFIG, configOf([HANDLES, ...looked.keys()]));
-    const { program, checker } = open({ changed: [CONFIG], created: [HANDLES, ...looked.keys()] });
+    const { program, checker } = before
+      .update({ openProjects: [CONFIG], fileNotifications: { changed: [CONFIG], created: [HANDLES, ...looked.keys()] } })
+      .getConfiguredProject(CONFIG);
     const unclear = [...program.getSyntacticDiagnostics(HANDLES), ...program.getSemanticDiagnostics(HANDLES)];
     if (unclear.length) throw new Error(`the types of the debug handles could not be written down: ${unclear.map((d) => d.text).join("\n")}`);
 

@@ -69,6 +69,7 @@ export function pastHead(dist: number): number {
   return Math.max(0, 1 - dist / HEAD_CLEAR) * LOOK_PAST;
 }
 
+const LOWEST_PITCH = -0.25;
 const FOCUS_DIST = 3.2;
 const FOCUS_SIDE = 1.1;
 const FOCUS_TURN = 3;
@@ -79,6 +80,8 @@ export class CameraRig {
   yaw = 0;
   pitch = 0.3;
   dist = 6;
+  /** How far the view is lifted above the player's own `pitch`, for a show in the sky. */
+  lookUp = 0;
   private idle = 0;
   private target = new THREE.Vector3();
   private lookH = 1.5;
@@ -147,6 +150,8 @@ export class CameraRig {
   indoors = false;
   /** The picture is taken from the player's own eyes, and only `yaw`, `pitch` and `tipsy` are used of this camera. */
   ownEyes = false;
+  /** Nothing has taken the camera or the player: no ride, fall, fight, aim or room. `OwnEyes` says so every frame. */
+  free = false;
   tipsy = 0;
   private lastX = NaN;
   private lastZ = 0;
@@ -238,6 +243,7 @@ export class CameraRig {
     }
     const sk = this.spdK;
     let pitch = Math.max(Math.min(this.pitch, 0.1), this.pitch - SPEED_PITCH * sk);
+    pitch = Math.max(Math.min(pitch, LOWEST_PITCH), pitch - this.lookUp * (1 - aim));
     dist *= 1 - SPEED_CLOSE * sk;
     if (aim > 0) dist += (2.1 - dist) * aim;
     this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
@@ -333,7 +339,7 @@ export class CameraRig {
     const turn = mouse.dx * 0.0025 * sm;
     this.yaw -= turn;
     if (this.focusYaw !== null) this.focusYaw -= turn;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + mouse.dy * 0.0022 * sm, -0.25 - aim * 0.5, 1.3);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + mouse.dy * 0.0022 * sm, LOWEST_PITCH - aim * 0.5, 1.3);
     if (aim <= 0) this.dist = THREE.MathUtils.clamp(this.dist * (1 + mouse.wheel * 0.12), CLOSEST, 40);
 
     this.idle = mouse.dx !== 0 || mouse.dy !== 0 ? 0 : this.idle + dt;

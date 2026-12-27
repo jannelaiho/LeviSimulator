@@ -379,7 +379,8 @@ as in play. Walking: `--do "void window.dispatchEvent(new KeyboardEvent('keydown
 look unfinished. Not with `--freeze`, `--crop` or `--tree`. A film's name may not end in `-2` or another number: those are the further sheets of a long one.
 
 **A small thing in front of the player** (a street scene, a thing on the ground) is hidden behind them in such a film. Give the film a fixed camera with
-`--cam` or the stop's `@cam=`, without `--freeze`: the camera is put there after every move of the game's own, so the game still runs and draws as in play.
+`--cam` or the stop's `@cam=`, without `--freeze`: the camera is put there after every move of the game's own, also in a room (`--venue v12:bar@cam=0/2/-1/-3.5/1/-3.3`,
+in the room's own metres) and while the player drives, so the game still runs and draws as in play.
 The line then gives `fixed`, the camera, in place of `step` and `turn`. A place on a set date and at a set time, in one command:
 
 ```sh

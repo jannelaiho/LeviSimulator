@@ -18,21 +18,19 @@ export interface Ask {
   tempC: number;
 }
 
-/** What he says when no answer comes: the model is slow, refuses, or the day's amount is used up. */
+/** When no answer comes. He did not hear, whatever it was: a joke here could meet a sad line that nothing recognised. */
 export const WRITTEN = {
   en: [
-    "Sorry, my ears are still in the lift. It never stopped humming.",
-    "Hm. I will think about that for a winter and come back to you.",
-    "That is a question for the top station. I only did the bottom one.",
-    "My wife answers those. She is in the sauna until Thursday.",
-    "Bar down first. Then questions.",
+    "Sorry, my ears are still in the lift. Say it again in a moment.",
+    "I did not hear that. Forty-one winters beside a motor. Try me again soon.",
+    "My hat is over my ears. Ask me again in a while.",
+    "Did you say something? Wait a little, and say it once more.",
   ],
   fi: [
-    "Anteeksi, korvat on vielä hississä. Se humisi 41 talvea.",
-    "Hm. Mietin tuota yhden talven ja palaan asiaan.",
-    "Tuo on yläaseman asioita. Mie hoidin vain alapään.",
-    "Vaimo vastaa noihin. Se on saunassa torstaihin asti.",
-    "Kysy uudestaan, kun lumi on sulanut.",
+    "Anteeksi, korvat on vielä hississä. Sano kohta uudestaan.",
+    "En kuullut. 41 talvea moottorin vieressä. Kokeile hetken päästä.",
+    "Pipo on korvilla. Kysy kohta uudestaan.",
+    "Sanoitko jotain? Odota vähän ja sano se toisen kerran.",
   ],
 } as const;
 

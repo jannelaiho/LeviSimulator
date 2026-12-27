@@ -5,10 +5,17 @@ import { HeardLimit } from "../net/heard";
 import { F } from "../net/protocol";
 import { PRIORITY, aimAt, registerAction } from "../player/actions";
 import type { SimState } from "../sim";
+import { deed } from "../sim/deeds";
 import { escapeHtml } from "../ui/escapeHtml.ts";
 import { CLINK_RANGE_M, clinkPeer } from "./proto";
 import { Raises } from "./raises";
 import { GLASS_R, reachFor, shoulderHeight, type Build } from "./reach";
+
+declare module "../sim/deeds" {
+  interface Deeds {
+    clink: true;
+  }
+}
 
 interface Seen {
   x: number;
@@ -408,7 +415,10 @@ export class Clinks {
     }
     this.clinks++;
     const self = this.d.selfId();
-    if (id === self || peer === self) this.seatTurnAt = t;
+    if (id === self || peer === self) {
+      this.seatTurnAt = t;
+      deed(s, "clink");
+    }
     const mine = s.interior?.id ?? "";
     if (a.room === mine && this.sounds.length < SOUNDS_MAX && !this.d.friends().get(peer)?.muted)
       this.sounds.push({ at: t + CLINK_AT, x: (a.x + b.x) / 2, y: meet, z: (a.z + b.z) / 2, indoors: !!mine });

@@ -422,7 +422,7 @@ export class BarFight implements IndoorBrawl {
     if (this.list.length !== this.ctx.bodies.length) this.linkFriends();
     this.ctx.bodies.length = 0;
     for (const bd of this.list) this.ctx.bodies.push(bd);
-    if (this.cheerT > 0 && (this.cheerT -= dt) <= 0 && !this.fighting) for (const bd of this.list) bd.cheer = false;
+    if (this.cheerT > 0 && (this.cheerT -= dt) <= 0 && !this.fighting) for (const bd of this.bodies.values()) bd.cheer = false;
     const c = this.ctx;
     c.time = this.time;
     c.dt = dt;
@@ -514,7 +514,7 @@ export class BarFight implements IndoorBrawl {
 
   private calmDown(): void {
     this.fightT = -1;
-    for (const b of this.list) b.cheer = false;
+    for (const b of this.bodies.values()) b.cheer = false;
     if (this.enforcer && !this.enforcer.job) this.enforcer.back = true;
     this.enforcer = null;
   }

@@ -80,6 +80,6 @@ fight.col = {};
 const after = { ...s, interior: { ...s.interior, y: 0 } };
 fight.update(8, after, spots);
 const still = fight.list.filter((b) => b.cheer).length;
-fight.update(2, after, spots);
-check(still === 2 && fight.list.every((b) => !b.cheer), `they stop after the time asked for (${still} at 8 s)`);
+fight.update(2, after, spots.slice(0, 2));
+check(still === 2 && [...fight.bodies.values()].every((b) => !b.cheer), `they stop after the time asked for, also who has left meanwhile (${still} at 8 s)`);
 if (failures) process.exit(1);

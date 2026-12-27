@@ -218,8 +218,10 @@ export interface Clearing {
 
 const LENS_M = 0.55;
 const LENS_ABOVE_M = 1.9;
+const OWN_EYES_M = 1;
 /** Somebody so near the camera would fill the picture with a sleeve cut open. */
-const inTheLens = ({ cam }: Ctx, a: Actor): boolean => {
+const inTheLens = ({ cam, px, pz }: Ctx, a: Actor): boolean => {
+  if (a.act === "lie" || a.act === "hurt" || (cam.x - px) ** 2 + (cam.z - pz) ** 2 < OWN_EYES_M ** 2) return false;
   const up = cam.y - a.y;
   return up > 0 && up < LENS_ABOVE_M && (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2 < LENS_M ** 2;
 };

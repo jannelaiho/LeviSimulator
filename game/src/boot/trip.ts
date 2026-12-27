@@ -7,6 +7,8 @@ import { TOUCH } from "../ui/device";
 import { allBeastsHere, loadOtherBeasts } from "../npc/beast/data";
 import { LoadingScreen } from "../ui/screens";
 import type { Game } from "./game";
+import { mayOpenAgain, openPageAgain } from "./newPage";
+import type { StartHow } from "../profiles";
 import { spawnYaw as facingDoor } from "./spawnFacing";
 import { season } from "../season";
 import { welcomeLine } from "../season/greeting";
@@ -24,20 +26,38 @@ let introLoad: IntroModule | null = null;
 export const loadIntro = (): IntroModule =>
   (introLoad ??= import("../../../places/levi/content/intro").catch((e) => (console.warn("[intro] failed to load", e), null)));
 
-/** Nobody sets out before every animal has its body: usually they are here long before, on a slow line it shows. */
-const waitForAnimals = async (g: Game): Promise<boolean> => {
+const LATE_WAIT_MS = 45_000;
+const LATE_TEXT = "The rest of the game did not arrive. Check your connection and try again.";
+
+const allHere = (g: Game): boolean => allBeastsHere() && g.late.here;
+
+const loadRest = async (g: Game): Promise<void> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooLong = new Promise<never>((_, no) => (timer = setTimeout(no, LATE_WAIT_MS, new Error("late features: no answer"))));
+  try {
+    await Promise.all([loadOtherBeasts(), Promise.race([g.late.ready(), tooLong])]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/** Nobody sets out before every animal has its body and every feature runs: usually they are here long before, on a slow line it shows. */
+const waitForRest = async (g: Game, how: StartHow): Promise<boolean> => {
   const { run } = g;
   g.title.hide(); // its keys could pick another character for this trip, or start a second try under the error
   run.introPlaying = true;
   try {
-    for (;;) {
-      const screen = new LoadingScreen("Waking the animals…");
+    for (let asked = false; ; asked = true) {
+      const screen = new LoadingScreen(allBeastsHere() ? "Waking the village…" : "Waking the animals…");
       try {
-        await loadOtherBeasts();
+        await loadRest(g);
         return true;
       } catch (e) {
-        console.error("[beasts] not loaded", e);
-        const text = e instanceof Error ? e.message : String(e);
+        console.error("[trip] not all of the game loaded", e);
+        const { active } = g.profiles.store;
+        const onlyCode = allBeastsHere();
+        if (onlyCode && active && mayOpenAgain(g.profiles, asked) && (await openPageAgain(how, active.id))) return await new Promise<never>(() => {});
+        const text = onlyCode ? LATE_TEXT : e instanceof Error ? e.message : String(e);
         const again = await new Promise<boolean>((choose) => screen.error(text, { again: () => choose(true), title: () => choose(false) }));
         if (!again) return false;
       } finally {
@@ -96,7 +116,10 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
     hud.root.style.display = "none";
     await showFilm(g);
   }
-  if (!allBeastsHere() && !(await waitForAnimals(g))) return backToTitle(g);
+  if (!allHere(g)) {
+    const how = atHotel ? "hotel" : fresh ? "fresh" : profiles.flyIn ? "fly" : "play";
+    if (!(await waitForRest(g, how))) return backToTitle(g);
+  }
   if (profiles.store.active !== chosen || profiles.activeSave() !== saved) {
     // an import that was still loading came in meanwhile: this trip would be written over its save
     return backToTitle(g);

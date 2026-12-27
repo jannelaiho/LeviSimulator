@@ -256,6 +256,15 @@ async function buildSounds(page) {
   });
 }
 
+/** Paths first asked for once the title screen showed; none in a version that does not mark that moment. */
+function askedAfterTitle() {
+  const at = performance.getEntriesByName("title", "mark")[0]?.startTime ?? Number.POSITIVE_INFINITY;
+  return performance
+    .getEntriesByType("resource")
+    .filter((e) => e.startTime > at)
+    .map((e) => new URL(e.name).pathname);
+}
+
 async function countOn(device, url, dist) {
   const { page: screen, level, style, scenes } = DEVICES[device];
   const browser = await chromium.launch({ args: [...GPU_ARGS, "--js-flags=--expose-gc"], channel: "chromium" });
@@ -273,6 +282,7 @@ async function countOn(device, url, dist) {
     page.on("pageerror", (e) => errors.push(e.message));
     const asked = new Set();
     page.on("response", (r) => r.ok() && asked.add(new URL(r.url()).pathname));
+    await page.addInitScript(() => performance.setResourceTimingBufferSize(5000));
     await page.addInitScript(fakePointerLock);
     await page.addInitScript(leaveOutDraws);
     await page.addInitScript(countGpu);
@@ -294,8 +304,13 @@ async function countOn(device, url, dist) {
     for (const scene of scenes) {
       await visit(page, scene);
       if (scene === scenes[0]) {
-        const files = [...asked].map((p) => path.join(dist, p === "/" ? "index.html" : decodeURIComponent(p))).filter(existsSync);
-        counts[`${device}, first visit: download`] = Math.round(files.reduce((sum, f) => sum + pack(f).length, 0) / 1000);
+        const later = new Set(await page.evaluate(askedAfterTitle));
+        const weightOf = (paths) => {
+          const files = paths.map((p) => path.join(dist, p === "/" ? "index.html" : decodeURIComponent(p))).filter(existsSync);
+          return Math.round(files.reduce((sum, f) => sum + pack(f).length, 0) / 1000);
+        };
+        counts[`${device}, before the title: download`] = weightOf([...asked].filter((p) => !later.has(p)));
+        counts[`${device}, first visit: download`] = weightOf([...asked]);
       }
       await page.evaluate(() => globalThis.gc());
       await cdp.send("HeapProfiler.startSampling", {

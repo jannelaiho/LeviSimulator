@@ -22,6 +22,7 @@ import type { Graphics } from "../render";
 import type { Profiles } from "../profiles";
 import type { TouchControls } from "../ui/touch";
 import type { FeatureHost } from "../features/host";
+import type { LateFeatures } from "../features/loadLate";
 
 export type World = Awaited<ReturnType<typeof loadWorld>>;
 export type Features = World["features"];
@@ -70,6 +71,7 @@ export interface Game {
   commands: Command[];
   input: SimInput;
   host: FeatureHost;
+  late: LateFeatures;
   police: PoliceGlue;
   title: TitleScreen;
   net: Net;

@@ -60,6 +60,7 @@ const BREAKAGES = {
   "a script the first one needs is missing": { kind: "start", set: refuse(/\/assets\/sim-.*\.js/) },
   "a script this browser cannot read": { kind: "start", set: rewrite(/\/assets\/sim-.*\.js/, (t) => `let = = 1;${t}`) },
   "a room's script missing": { kind: "caught", set: refuse(/\/assets\/build-.*\.js/), wait: 12_000 },
+  "the features after the title missing": { kind: "caught", play: true, set: refuse(/\/assets\/late-.*\.js/), wait: 60_000 },
   "world data missing": { kind: "reject", set: refuse(/\/world\/features/) },
   "the look fails to load": { kind: "caught", set: refuse(/\/assets\/painted-.*\.js/) },
   "graphics lost": {

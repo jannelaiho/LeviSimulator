@@ -4,6 +4,7 @@ import { installBrowserStubs } from "./helpers/browser.mjs";
 installBrowserStubs();
 globalThis.location = { href: "https://x.fi/", search: "" };
 const swap = {
+  "boot/newPage.ts": `export const mayOpenAgain = (_profiles, asked) => asked || globalThis.page.fresh; export const openPageAgain = async (how, id) => { globalThis.said.push("page " + how + " " + id); return globalThis.page.answers; };`,
   "npc/beast/data.ts": `export const allBeastsHere = () => globalThis.beasts.here; export const loadOtherBeasts = () => globalThis.beasts.load();`,
   "ui/screens.ts": `export class LoadingScreen { constructor(m) { globalThis.said.push(m); } hide() { globalThis.said.push("hide"); } error(m, on) { globalThis.said.push("error " + m); globalThis.ways = on; } }`,
   "content/intro/index.ts": `export const playIntro = async () => { globalThis.said.push("intro"); await globalThis.film?.(); };`,
@@ -37,6 +38,7 @@ const game = (saved) => {
   return {
     run: { playing: false, introPlaying: false, hotelStart: false, keepPlace: false },
     ...Object.fromEntries("controls net cover avatar npcs".split(" ").map((k) => [k, any()])),
+    late: { here: true, ready: async () => {} },
     title,
     hud: { root: { style: {} }, toast: () => {} },
     world: { heightAt: () => 0 },
@@ -115,6 +117,81 @@ const said = () => globalThis.said.join();
   t.arrive();
   await t.over;
   ok(!said().includes("begin") && !t.g.run.playing && t.g.title.shown, "a character imported meanwhile does not get this trip: back to the title screen");
+}
+
+const beginLate = (saved, page, change) => {
+  globalThis.said = [];
+  globalThis.page = page;
+  globalThis.beasts = { here: true, load: async () => {} };
+  const asks = [];
+  const g = game(saved);
+  g.late = {
+    here: false,
+    ready: () => new Promise((yes, no) => asks.push({ arrive: () => ((g.late.here = true), yes()), lose: () => no(new Error("no file")) })),
+  };
+  change?.(g);
+  return { g, asks, over: startTrip(g, !saved) };
+};
+const TOLD = "error The rest of the game did not arrive. Check your connection and try again.";
+{
+  const t = beginLate(true, { fresh: true, answers: true });
+  await settled();
+  ok(said() === "Waking the village…" && !t.g.run.playing, "a trip waits while features are on their way");
+  t.asks[0].arrive();
+  await t.over;
+  ok(said() === "Waking the village…,hide,begin" && t.g.run.playing, "and begins once they run");
+}
+{
+  const t = beginLate(true, { fresh: true, answers: true });
+  await settled();
+  t.asks[0].lose();
+  await settled();
+  ok(
+    said() === "Waking the village…,page play own" && !t.g.run.playing && t.g.run.introPlaying,
+    "features that a release took away: the page opens again and plays on",
+  );
+}
+{
+  const t = beginLate(false, { fresh: false, answers: true });
+  await settled();
+  t.asks[0].lose();
+  await settled();
+  ok(said() === `intro,Waking the village…,${TOLD}` && !t.g.run.playing, "a page that was opened again already says what is wrong instead");
+  globalThis.ways.again();
+  await settled();
+  t.asks[1].lose();
+  await settled();
+  ok(said().endsWith("Waking the village…,page fresh own"), "trying again asks once more, then opens the page again, for the same new trip");
+}
+{
+  const t = beginLate(true, { fresh: true, answers: false });
+  await settled();
+  t.asks[0].lose();
+  await settled();
+  ok(said() === `Waking the village…,page play own,${TOLD}`, "without a connection the page stays");
+  globalThis.ways.again();
+  await settled();
+  t.asks[1].arrive();
+  await t.over;
+  ok(said().endsWith("hide,begin") && t.g.run.playing, "and the trip begins when the line is back");
+}
+{
+  const t = beginLate(true, { fresh: true, answers: true }, (g) => (g.profiles.flyIn = true));
+  await settled();
+  t.asks[0].lose();
+  await settled();
+  ok(said().endsWith("page fly own"), "a flight to the village stays one in the new page");
+}
+{
+  const { setTimeout: real } = globalThis;
+  let late;
+  globalThis.setTimeout = (fn, ms, ...rest) => (ms > 1000 ? ((late = () => fn(...rest)), 0) : real(fn, ms, ...rest));
+  const t = beginLate(true, { fresh: false, answers: true });
+  await settled();
+  late();
+  await settled();
+  ok(said().endsWith(TOLD) && t.asks.length === 1, "a line that says nothing for a long time ends in words, not in waiting for ever");
+  globalThis.setTimeout = real;
 }
 
 const duringFilm = async (change) => {

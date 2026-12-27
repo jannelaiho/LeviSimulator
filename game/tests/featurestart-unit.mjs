@@ -101,12 +101,16 @@ for (const style of ["painted", "kunta"]) {
   sourceOf = game.sourceOf;
   const { M } = game;
   const newStage = buildStage(M);
-  const on = M.FEATURES.filter((f) => f.mount);
+  const all = [...M.FEATURES, ...M.LATE_FEATURES];
+  const on = all.filter((f) => f.mount);
   for (const f of on) {
     const found = await start(f, newStage, M);
     ok(!found.length, `${f.id} starts and runs (${style})${found.map((t) => `\n       ${t}`).join("")}`);
   }
-  ok(on.length > 100, `the features were found: ${on.length} on, ${M.FEATURES.length - on.length} switched off (${style})`);
+  ok(
+    on.length > 100,
+    `the features were found: ${on.length} on, ${M.LATE_FEATURES.length} of them after the title, ${all.length - on.length} switched off (${style})`,
+  );
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

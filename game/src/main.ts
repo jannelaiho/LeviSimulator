@@ -65,6 +65,8 @@ async function main(): Promise<void> {
   startBackgroundTicker(() => loop.frame(performance.now() + g.run.virtMs, true));
   if (DEBUG) installDebugHandles(g, prompt);
   else g.host.finish(null);
+  performance.mark("title");
+  g.late.warm(); // the trip waits for them, and asks again
   const start = takeStart();
   const notice = takeStyleNotice();
   if (notice) g.title.say(notice);

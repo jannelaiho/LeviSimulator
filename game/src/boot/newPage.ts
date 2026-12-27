@@ -27,6 +27,23 @@ export function openNewPage(how: StartHow, id: string): boolean {
   return true;
 }
 
+/** By itself only once, after that when `asked`, and never away from a character that lives in this page alone. */
+export const mayOpenAgain = ({ store }: Pick<Profiles, "store">, asked: boolean): boolean =>
+  (asked || (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "navigate") &&
+  !!store.active &&
+  store.isStored(store.active.id);
+
+const ANSWER_MS = 10_000;
+
+/** A script that failed comes only with a new page: Safari remembers the failure, and a release takes the old files away. */
+export async function openPageAgain(how: StartHow, id: string): Promise<boolean> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), ANSWER_MS);
+  const page = await fetch(location.href, { cache: "no-store", signal: stop.signal }).catch(() => null);
+  clearTimeout(timer);
+  return !!page?.ok && openNewPage(how, id);
+}
+
 /** Names the character, because another tab may have changed which one is chosen since. */
 export function takeStart(): Start | null {
   try {

@@ -6,7 +6,7 @@ globalThis.document = { createElement: () => ({ getContext: () => null, style: {
 const out = await build({
   stdin: {
     contents: [
-      `export { default as feature } from "./src/weddingCake/weddingCake.feature.ts";`,
+      `export { default as feature } from "./src/weddingCake/weddingCake.late.feature.ts";`,
       `export { LINES } from "./src/weddingCake/rules.ts";`,
       `export { actionById } from "./src/player/actions.ts";`,
       `export { Group, Vector3 } from "three";`,

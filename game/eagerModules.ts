@@ -2,6 +2,7 @@ import type { Plugin } from "vite";
 
 // start.ts imports it dynamically, only to run after the art style is in place: every player still loads it at once
 const MAIN = /[\\/]src[\\/]main\.ts$/;
+const LATE = /\.late\.feature\.ts$/;
 
 export function eagerModules(): { plugin: Plugin; isEager: (id: string) => boolean } {
   let eager: Set<string> | null = null;
@@ -21,6 +22,8 @@ export function eagerModules(): { plugin: Plugin; isEager: (id: string) => boole
         seen.add(id);
         for (const dep of this.getModuleInfo(id)?.importedIds ?? []) stack.push(dep);
       }
+      const late = [...seen].filter((id) => LATE.test(id));
+      if (late.length) this.error(`eager-modules: code loaded at once imports a late feature: ${late.join(", ")}`);
       eager = seen;
     },
   };

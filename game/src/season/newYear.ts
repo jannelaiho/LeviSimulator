@@ -54,6 +54,17 @@ export function shellsUp(now: number, realMin: number | null): boolean {
   return toMidS <= LOOK_BEFORE_S && toMidS > -(SHOW_S + LAST_SHELL_S);
 }
 
+const REAL_HUSH_MIN = 5;
+/** about 12 dB down */
+const MIDNIGHT_MUSIC = 0.25;
+
+/** The share of its own level a room plays its music at: turned down from the countdown to the last shell, so that the bangs outside are heard through the wall. On the real night that is until the game's own midnight show is over. */
+export function roomMusicAt(now: number, realMin: number | null): number {
+  if (realMin !== null && realMin * 60 <= COUNT_S && realMin > -REAL_HUSH_MIN) return MIDNIGHT_MUSIC;
+  const toMidS = (Math.round(now / 1440) * 1440 - now) / TIME_SCALE;
+  return toMidS <= COUNT_S && toMidS > -(SHOW_S + LAST_SHELL_S) ? MIDNIGHT_MUSIC : 1;
+}
+
 const GREETING = -1;
 const MINUTES = 100;
 

@@ -60,13 +60,11 @@ export function measured(name, { limits, counts, main }) {
 
 const crossed = (name, { limits, main }) => main[name] <= limits[name];
 
-/** Why a count over its limit does not fail. */
 export const excuse = (name, { limits, counts, main }) =>
   crossed(name, { limits, main })
     ? `main is within this limit and this change is ${n(counts[name] - limits[name])} over it, too small a step to fail`
     : "main is over this limit already, not this change";
 
-/** A count over its limit that does not fail, on one line for the summary of test:pr. */
 export const excused = (name, found) => `${measured(name, found)}${crossed(name, found) ? ", crossed by this change" : ""}`;
 
 /** `text` is the limits file as it stands, one limit to a line. */

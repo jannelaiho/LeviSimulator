@@ -345,6 +345,12 @@ run(0.5, true, false, QUARTER);
 run(2);
 ok(Math.abs(deg(rig.yaw - tin.yaw) - 90) < 1, "the player may turn the view away from the sheet, and it stays there");
 
+comesFrom(Math.PI);
+run(0.5);
+run(0.5, true, false, QUARTER);
+run(4);
+ok(Math.abs(deg(rig.yaw - tin.yaw) - 90) < 3, "a drag while the view still turns is not pulled back");
+
 comesFrom(0);
 run(3);
 run(0.5, true, false, QUARTER);

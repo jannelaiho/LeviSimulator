@@ -14,12 +14,12 @@ export interface KeptLantern {
   x: number;
   z: number;
   state: number;
-  /** when it was last told of, or when the room took it over */
+  /** when it was last told of, or when its builder left: its age counts from there, and stands still while `by` is set */
   at: number;
   tok?: string;
   /** the number its builder knows it by */
   osid: number;
-  /** the player who asked the room anew and may yet tell of it again: until they leave it is not counted as the room's */
+  /** its builder's number after a reload, while they are in the room: until they leave it does not age or count as the room's */
   by?: number;
 }
 
@@ -81,8 +81,10 @@ export class LanternKeep {
     const heard: LanternHeard = { relay: true, answer: [] };
     if (id <= 0) return heard;
     if (op === ASK) {
-      if (tok) this.handOver(id, now, true);
-      else this.forget(id);
+      if (tok) {
+        this.handOver(id, now, true);
+        this.backAgain(id, tok);
+      } else this.forget(id);
       heard.answer = this.list.filter((e) => e.owner === LANTERN_ROOM_ID).map(put);
       return heard;
     }
@@ -133,13 +135,22 @@ export class LanternKeep {
     for (const id of new Set(this.list.map((e) => e.by ?? e.owner))) if (id > 0 && !live.has(id)) this.handOver(id, now, false);
     this.trimRoom();
     for (const e of this.list.slice()) {
-      if (e.owner !== LANTERN_ROOM_ID) continue;
+      if (e.owner !== LANTERN_ROOM_ID || e.by !== undefined) continue;
       if (now - e.at >= LANTERN_STANDS_MS) this.removeTold(e);
       else if (e.state > BUILT && now - e.at >= CANDLE_BURNS_MS) {
         e.state = BUILT;
         this.out.push(put(e));
         this.dirty = true;
       }
+    }
+  }
+
+  /** A reloaded page's old connection closes before the new one asks, so by then the room took its lanterns for a leaver's. */
+  private backAgain(id: number, tok: string): void {
+    for (const e of this.list) {
+      if (e.owner !== LANTERN_ROOM_ID || e.tok !== tok || e.by === id) continue;
+      e.by = id;
+      this.dirty = true;
     }
   }
 
@@ -156,6 +167,7 @@ export class LanternKeep {
     for (const e of this.list.slice()) {
       if (e.by === id && !mayReturn) {
         e.by = undefined;
+        e.at = now;
         this.dirty = true;
       }
       if (e.owner !== id) continue;

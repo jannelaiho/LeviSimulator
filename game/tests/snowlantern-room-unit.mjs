@@ -96,4 +96,22 @@ ok(sweepAt(23).length === 0 && room.snow.lanterns.list.length === 1, "the lanter
 const gone = sweepAt(25);
 ok(gone.length === 1 && gone[0][3] === "leave" && room.snow.lanterns.list.length === 0, "and is gone a day after its builder left");
 
+const HOUR = 3_600_000;
+const kept = () => room.snow.lanterns.list[0];
+say(7, "mark", [6, 3000, -2000, LIT]);
+room.snowSent(room.snow.leave(7, now), now);
+let before = saves;
+say(7, "join", []);
+ok(kept().by === 7 && saves === before + 1, "a builder who reloaded the page and asks what is there is known again, and that is stored");
+room.snowSweep(now + 30 * HOUR);
+ok(kept()?.state === LIT, "while they are in the room their lantern neither burns down nor goes");
+before = saves;
+room.conns.delete(sockets.builder);
+room.snowSweep(now + 31 * HOUR);
+ok(kept()?.at === now + 31 * HOUR && saves === before + 1, "once a sweep finds them gone its day begins, and that is stored");
+room.snowSweep(now + 54 * HOUR);
+ok(room.snow.lanterns.list.length === 1, "it stands that day");
+room.snowSweep(now + 55 * HOUR);
+ok(room.snow.lanterns.list.length === 0, "and no longer");
+
 if (bad) process.exit(1);

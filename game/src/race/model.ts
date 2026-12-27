@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { FINISH_R, JUMP_M, MAX_S, OFF_M, OFF_S } from "../ghost/model";
 import { RACE_MAX, type QuestData } from "../net/protocol";
 
@@ -54,7 +55,7 @@ export interface Offer {
   t: number;
 }
 
-export type Send = (op: string, data: QuestData) => boolean;
+export type Send = (op: QuestOp, data: QuestData) => boolean;
 
 const num = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 
@@ -354,7 +355,7 @@ export class RaceBook {
     return this.race;
   }
 
-  private tell(r: Race, op: string, data: QuestData): boolean {
+  private tell(r: Race, op: QuestOp, data: QuestData): boolean {
     return r.solo || !r.run || this.send(op, data);
   }
 

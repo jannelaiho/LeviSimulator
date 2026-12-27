@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { ease } from "../comfort/timing";
 import { audio } from "../audio";
 import { type AppContext, defineFeature } from "../features/context";
@@ -98,7 +99,7 @@ function createState(ctx: AppContext) {
     shownFriends: -1,
     joinLabel: "",
     openT: 0,
-    retry: [] as { op: string; data: number[]; until: number }[],
+    retry: [] as { op: QuestOp; data: number[]; until: number }[],
     text: "",
     shownSec: -1,
     shownLeft: -1,
@@ -144,10 +145,10 @@ function setBlur(st: AvantoState, step: number): void {
 function shared(st: AvantoState): boolean {
   return st.net.client.isOnline && st.net.selfId > 0;
 }
-function send(st: AvantoState, op: string, data: number[]): boolean {
+function send(st: AvantoState, op: QuestOp, data: number[]): boolean {
   return shared(st) && st.net.sendQuest(op, AVANTO_QID, data);
 }
-function sendSure(st: AvantoState, op: string, data: number[]): void {
+function sendSure(st: AvantoState, op: QuestOp, data: number[]): void {
   // behind anything still held back, so a climb-out never arrives before its join
   if ((st.retry.length > 0 || !send(st, op, data)) && shared(st)) st.retry.push({ op, data, until: now() + 5 });
 }

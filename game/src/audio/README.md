@@ -64,6 +64,7 @@ audio.play(name, pos?, opts?);   // returns false if skipped (unknown name, voic
 | `cannonHum`, `cannonKnock` | a snow cannon running well (overlap with a `Repeat`), and one with ice in its fan | |
 | `hoof`, `snort` | a reindeer's step in snow with its tendon click, a reindeer blowing | |
 | `bandNote` | one note of the street band (`places/levi/content/streetlife`), from the instrument bank; `opts.pitch` is the rate, `opts.speed` the seconds | `0` tuba, `1` accordion, `2` clarinet |
+| `fizz` | half a second of a burning sparkler, outside the 24 voices; `season/sparklerCrowd.ts` strings them together for the two nearest | |
 | `sledDistant` | a snowmobile far away on the fell (positional, use a large `ref`) | |
 
 `step` also takes `opts.speed` (m/s): slow steps roll heel-to-toe and crunch longer, running steps are sharper.
@@ -72,6 +73,13 @@ audio.play(name, pos?, opts?);   // returns false if skipped (unknown name, voic
 indoors or out of earshot (30 times `ref`), so it can be called without checking either. Repeat a sound with
 `Repeat` (`repeat.ts`), which picks a new gap each time and stands still while `dt` is 0. A moving engine that is not
 traffic adds one object to `audio.motors` and updates it in place (`type` as in traffic, or `ROTOR`).
+
+`opts.outside` marks a placed sound that is out in the open and should still be heard indoors, such as the fireworks:
+while the player is in a room it goes through one shared low-pass and a lower gain (the wall) and gets no room echo.
+It works for a placed sound on the ambience bus only (`bus: "amb"` and a position); any other is played as usual. In a
+room the camera is not in the world, so such a sound is placed as heard from the player's spot at the door.
+`opts.share` caps how many voices all sounds given a share hold together, so that a crowd of them (a firework finale)
+leaves room for the player's own sounds.
 
 Examples: `audio.play("horn", { x, y, z }, { variant: 2 })`, `audio.play("cash", null, { bus: "ui" })`,
 `audio.play("steal", null, { delay: 0.2 })`.

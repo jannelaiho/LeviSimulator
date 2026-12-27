@@ -70,7 +70,7 @@ for (const [op, data, why] of [
   ok(!M.validLantern(op, data), `refused: ${op} with ${why}`);
 ok(
   [M.PUT, M.GONE, M.ASK].every((op) => M.validQuest(op, M.LANTERN_QID, op === M.PUT ? PUT : op === M.GONE ? [5] : [])),
-  "its words pass the relay's own rule, on an old server too",
+  "its words pass the relay's own rule, on a server from before the lanterns too",
 );
 ok(M.mayLantern(M.PUT, PUT, [0]) && !M.mayLantern(M.PUT, PUT, null), "the server takes them only from a player it has seen");
 ok(M.mayLantern(M.ASK, [], null) && !M.mayLantern(M.ASK, [1], null), "but an arrival may ask before the server has seen where they stand");
@@ -218,6 +218,8 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   r.run(2);
   const later = r.join(1);
   r.run(3);
+  ok(seen(b) === "1:10,20:1", `what a leaver's number held waits a moment for the newcomer to tell of it (${seen(b)})`);
+  r.run(4);
   ok(seen(b) === "", `a newcomer who gets a leaver's number does not inherit their lanterns (${seen(b)})`);
   later.book.begin(10.3, 20);
   r.run(2);
@@ -334,9 +336,74 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   r.run(20);
   const full = M.MAX_SHOWN - M.MAX_MINE;
   ok(b.book.list.length === full, `a full page leaves the rest out (${b.book.list.length})`);
+  for (let k = 0; k < M.MAX_MINE; k++) b.book.begin(500, k * 10);
+  const watcher = r.join(30, { free: (x) => x >= 400 });
+  r.run(4);
+  const ofB = () => watcher.book.list.filter((l) => l.owner === 2).length;
+  ok(ofB() === M.MAX_MINE, `friends see the full page's own lanterns (${ofB()})`);
+  const asksBefore = b.sent.filter(([op]) => op === M.ASK).length;
   friends[0].online = false;
-  r.run(12);
-  ok(b.book.list.length === full, `and asks for them when one goes (${b.book.list.length})`);
+  b.refuse = 3;
+  let fewest = ofB();
+  for (let t = 0; t < 15; t += 0.1) {
+    r.run(0.1);
+    fewest = Math.min(fewest, ofB());
+  }
+  ok(b.book.list.length === M.MAX_SHOWN, `and asks for them when one goes (${b.book.list.length})`);
+  const asks = b.sent.filter(([op]) => op === M.ASK).slice(asksBefore);
+  ok(asks.length === 1 && asks[0][1].length === 0 && asks[0][2] === true, `asking once, in the word every release answers (${JSON.stringify(asks)})`);
+  ok(fewest === M.MAX_MINE, `so its own lanterns never leave a friend's page (${fewest})`);
+  b.online = false;
+  r.join(2);
+  r.run(7);
+  ok(ofB() === 0, "while a newcomer who got the same number and tells of none is left with none");
+}
+
+{
+  const r = room();
+  const a = r.join(1);
+  const b = r.join(2);
+  r.run(1);
+  const kept = a.book.begin(10, 0);
+  const dropped = a.book.begin(20, 0);
+  r.run(2);
+  a.online = false;
+  a.book.remove(dropped);
+  a.online = true;
+  a.book.welcome();
+  let fewest = b.book.list.length;
+  for (let t = 0; t < 5; t += 0.1) {
+    r.run(0.1);
+    fewest = Math.min(fewest, b.book.list.filter((l) => l.sid === kept.sid).length);
+  }
+  ok(fewest === 1 && seen(b) === "1:10,0:1 1:20,0:1", `one who comes back keeps their lanterns at friends without a blink (${seen(b)})`);
+  r.run(3);
+  ok(seen(b) === "1:10,0:1", `and the one they no longer have goes (${seen(b)})`);
+}
+
+{
+  const r = room();
+  const a = r.join(1);
+  const b = r.join(2);
+  r.run(1);
+  a.book.begin(10, 0);
+  r.run(2);
+  a.online = false;
+  r.run(1);
+  const later = r.join(1);
+  for (let k = 0; k < 5; k++) later.book.remove(later.book.begin(900, 0));
+  later.book.begin(10.2, 0);
+  r.run(3);
+  ok(seen(b) === "1:10.2,0:1", `a lantern waiting to be told of again gives way to the newcomer's own (${seen(b)})`);
+}
+
+{
+  const r = room();
+  const b = r.join(2);
+  for (const sid of [2, 3, 1]) b.book.hear(1, M.PUT, [sid, sid * 1000, 0, 1]);
+  b.book.hear(1, M.ASK, []);
+  for (const sid of [2, 3, 4]) b.book.hear(1, M.PUT, [sid, sid * 1000, 0, 1]);
+  ok(seen(b) === "1:20,0:1 1:30,0:1 1:40,0:1", `a builder's fourth takes the place of one not told of again, not of one that was (${seen(b)})`);
 }
 
 if (bad) process.exit(1);

@@ -26,7 +26,7 @@ import { liftClosedReason, UPPER_TOP_M } from "../weather/runtime";
 import { fmtTemp } from "../weather/events";
 import { toursOf } from "../../../places/levi/content/tours/state";
 import { onSeasonChange, season, seasonWallMs, toRealNewYear } from "./index";
-import { type BurstLog, FireworksShow, type Launch } from "./fireworks";
+import { type BurstLog, FireworksShow, heardFrom, type Launch } from "./fireworks";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import type { Wheels } from "../player/wheels";
 import type { LocalHands } from "../hands/local";
@@ -705,7 +705,7 @@ export class SeasonWx {
   update(dt: number, s: SimState, camera: THREE.Camera, viewportH: number, paused: boolean): void {
     const t0 = performance.now();
     this.time += dt;
-    this.camPos.copy(camera.position);
+    heardFrom(this.camPos, s, camera.position);
     const sea = season();
     const now = wx.now;
     const h = hh(now);
@@ -914,7 +914,7 @@ export class SeasonWx {
           );
       }
     }
-    const cam = camera.position;
+    const cam = this.camPos;
     if (nye) {
       if (k !== this.showDay) {
         this.showDay = k;
@@ -950,7 +950,7 @@ export class SeasonWx {
     }
     this.prevWallSec = ws;
     this.prevNow = now;
-    this.fw.update(paused ? 0 : dt, camera, viewportH, !indoors);
+    this.fw.update(paused ? 0 : dt, camera, viewportH, !indoors, this.camPos);
     this.fw.group.visible = !indoors;
     this.t.fwMs += (performance.now() - t0 - this.t.fwMs) * 0.05;
   }

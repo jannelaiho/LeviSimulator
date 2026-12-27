@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { defineFeature } from "../features/context";
 import { senderInRoom } from "../net/heard";
 import { ARM_QID } from "../net/protocol";
@@ -15,7 +16,7 @@ export default defineFeature("barShare", {
       layout: (s) => (s.interior ? interiors.layout(s.interior.id) : null),
     });
     const online = (): boolean => net.client.isOnline && net.selfId > 0;
-    const send = (op: string, data: number[]): void => {
+    const send = (op: QuestOp, data: number[]): void => {
       if (online()) net.sendQuest(op, BARGAME_QID, data);
     };
     // a friend's message counts only while both of us stand in the same room

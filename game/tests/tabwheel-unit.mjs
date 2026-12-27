@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/ui/wheelArc.ts";\nexport * from "./src/ui/tabWheelLayout.ts";\nexport { stepDir } from "./src/ui/wheelKeys.ts";`,
+    contents: `export * from "./src/ui/wheelArc.ts";\nexport * from "./src/ui/tabWheelLayout.ts";\nexport { stepDir, keysHint } from "./src/ui/wheelKeys.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -28,6 +28,8 @@ const {
   movedOffTap,
   swallowsDrag,
   EXTRA_KEYS,
+  hintWithExtraKeys,
+  keysHint,
   extraKey,
   stepDir,
 } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
@@ -167,6 +169,10 @@ ok(
   "no letter of a slot is a key the wheel already uses",
 );
 ok(new Set(EXTRA_KEYS).size === EXTRA_KEYS.length, "no letter twice");
+ok(hintWithExtraKeys(`${keysHint(12)} · RMB / Q: tab`, ["Z", "X"]) === "1–9 · 0 Z X · RMB / Q: tab", "the hint names the letters after the digits");
+ok(hintWithExtraKeys("1–9 · 0 · RMB / Q: tab", []) === "1–9 · 0 · RMB / Q: tab", "ten entries or fewer: the hint as it was");
+ok(hintWithExtraKeys("△: tab · ✕: use", ["Z"]) === "△: tab · ✕: use", "a controller's hint names no letters");
+ok(hintWithExtraKeys("1–9 · 0 · RMB / A: tab", ["$&", "W"]) === "1–9 · 0 $& W · RMB / A: tab", "a key name is put in as it is");
 ok(tabKey("Digit3", { ...opts(-1), off: (i) => i === 2 }).a === "none", "a greyed slot's digit does nothing");
 
 ok(openTab("KeyY", false, "gear") === "emotes" && openTab("KeyI", false, "emotes") === "gear", "Y opens Emotes, I opens Gear, whatever was used last");

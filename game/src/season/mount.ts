@@ -41,6 +41,8 @@ import { pointAnchor } from "../place/anchors";
 import { marketOpen, marketStands } from "./market";
 import { marketLoop } from "./marketLoop";
 import { MARKET_SOLIDS, marketSolids } from "./marketSolids";
+import { type ClerkPlace, clerkPlace, dressClerk, RocketHut } from "./rocketHut";
+import { IDLE_WARM_HANDS } from "../npc/anim";
 import { ELF_MPS, ELVES, type ElfStep, elfStep } from "./elfWalk";
 
 export interface SeasonDeps {
@@ -225,7 +227,8 @@ export class SeasonWx {
   private stallBase: THREE.InstancedMesh;
   private stallRoof: THREE.InstancedMesh;
   private stallSpots: [number, number, number][] = [];
-  private stand: THREE.Group;
+  private readonly hut = new RocketHut();
+  private clerkAt: ClerkPlace = { x: 0, y: 0, z: 0, yaw: 0 };
   private standYaw = 0;
   private elfPath: Path | null = null;
   private readonly elf: ElfStep = { x: 0, z: 0, yaw: 0, walking: false };
@@ -394,26 +397,11 @@ export class SeasonWx {
     this.stallBase.count = this.stallRoof.count = this.stallSpots.length;
     this.stallBase.visible = this.stallRoof.visible = false;
 
-    this.stand = new THREE.Group();
-    const hut = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 1.8), new THREE.MeshLambertMaterial({ color: "#8a1c1c" }));
-    hut.position.y = 1.1;
-    const sc = document.createElement("canvas");
-    sc.width = 256;
-    sc.height = 64;
-    const sx2 = sc.getContext("2d")!;
-    sx2.fillStyle = "#ffd23a";
-    sx2.fillRect(0, 0, 256, 64);
-    sx2.fillStyle = "#8a1c1c";
-    sx2.font = "bold 30px sans-serif";
-    sx2.textAlign = "center";
-    sx2.fillText("RAKETTI-RASSE", 128, 42);
-    const signM = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), artMaterial("signs", new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) })));
-    signM.position.set(0, 2.5, 0.92);
-    this.stand.add(hut, signM);
     const sy = W.heightAt(this.standPos[0], this.standPos[1]);
-    this.stand.position.set(this.standPos[0], sy, this.standPos[1]);
+    this.hut.group.position.set(this.standPos[0], sy, this.standPos[1]);
     this.standYaw = Math.atan2(sx - this.standPos[0], sz - this.standPos[1]);
-    this.stand.rotation.y = this.standYaw;
+    this.hut.group.rotation.y = this.standYaw;
+    this.clerkAt = clerkPlace(this.standPos[0], sy, this.standPos[1], this.standYaw);
 
     const ch = new THREE.BoxGeometry(0.6, 0.08, 1.3);
     ch.rotateX(-0.45);
@@ -495,7 +483,7 @@ export class SeasonWx {
     this.breath.frustumCulled = false;
     this.breath.visible = false;
 
-    o.scene.add(this.trees, this.treeLights, this.stallBase, this.stallRoof, this.stand, this.chairs, this.sign, this.drift, this.breath);
+    o.scene.add(this.trees, this.treeLights, this.stallBase, this.stallRoof, this.hut.group, this.chairs, this.sign, this.drift, this.breath);
 
     setLookTweak((l, outfit) => this.dress(l, outfit));
     onSeasonChange(() => o.replan?.());
@@ -714,6 +702,14 @@ export class SeasonWx {
           bz = z + Math.cos(yaw) * SELLER_M;
         this.actors.set(a, bx, W.heightAt(bx, bz), bz, yaw + Math.PI, (Math.floor(this.time / 4) + i) % 3 ? "idle" : "wave");
       });
+    this.hut.light(1 - power.cut);
+    if (!indoors) {
+      const { x, y, z, yaw } = this.clerkAt;
+      const clerk = this.actors.get("rocket-clerk", "local", "local", dressClerk);
+      clerk.soft = true;
+      clerk.variant = IDLE_WARM_HANDS;
+      this.actors.set(clerk, x, y, z, yaw, "idle");
+    }
     this.elfNear = null;
     if (selling && !indoors && this.elfPath) {
       for (let i = 0; i < ELVES; i++) {

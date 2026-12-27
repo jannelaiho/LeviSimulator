@@ -106,7 +106,7 @@ jobs:
           cache: npm
           cache-dependency-path: game/package-lock.json
       - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: built
           path: ${{ runner.temp }}
@@ -175,7 +175,7 @@ jobs:
           cache-dependency-path: game/package-lock.json
       - run: npm ci
         working-directory: game
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: built
           path: ${{ runner.temp }}

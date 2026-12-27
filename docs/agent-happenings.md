@@ -21,7 +21,7 @@ file in `game/src/events/kinds/`, so two threads adding kinds touch different fi
      The kinds' plans run in this order.
    - `SURPRISE_NEWS` in `game/src/radio/scripts.ts`: the two lines the radio reads, while it runs and once it is over. A kind the
      radio should not mention goes in `silent` in `game/tests/radionews-unit.mjs` instead.
-3. **Put the behaviour in a feature,** `game/src/<folder>/<name>.feature.ts` (see `game/src/features/README.md`).
+3. **Put the behaviour in a feature,** `game/src/<folder>/<name>.late.feature.ts` (see `game/src/features/README.md`).
    It finds today's happening with `events.rules.active(time, "<kind>")`.
 4. **Errand markers:** call `events.setErrand("<kind>", target)` and `events.setErrand("<kind>", null)`. Each owner has its own
    slot, so clearing yours never wipes another errand's marker.

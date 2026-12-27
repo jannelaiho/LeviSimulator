@@ -16,7 +16,7 @@ export * from "./src/reindeerbolt/share.ts";
 export { BoltLink } from "./src/reindeerbolt/link.ts";
 export { Herd, ME } from "./src/reindeerbolt/herd.ts";
 export { validQuest } from "./src/net/protocol.ts";
-export { BoltGlue, HANDLER, POST } from "./src/reindeerbolt/reindeerbolt.feature.ts";
+export { BoltGlue, HANDLER, POST } from "./src/reindeerbolt/reindeerbolt.late.feature.ts";
 export { dayPlan, seedDay } from "./src/events/schedule.ts";
 export { livePos, RACE_BETS, RACE_END, Rules } from "./src/events/rules.ts";
 export { doneEncounters } from "./src/events/done.ts";

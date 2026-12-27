@@ -17,7 +17,7 @@ const out = await build({
       `export { WORK } from "./src/fallentree/rules.ts";`,
       `export { HuskyNoise } from "./src/huskyrun/noise.ts";`,
       `export { BoltNoise } from "./src/reindeerbolt/noise.ts";`,
-      `export { BoltGlue } from "./src/reindeerbolt/reindeerbolt.feature.ts";`,
+      `export { BoltGlue } from "./src/reindeerbolt/reindeerbolt.late.feature.ts";`,
       `export { newBolter } from "./src/reindeerbolt/sim.ts";`,
       `export { seedDay } from "./src/events/schedule.ts";`,
       `export { Actors } from "./src/events/actors.ts";`,

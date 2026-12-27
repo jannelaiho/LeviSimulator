@@ -1,5 +1,5 @@
 import { Witness } from "../net/witness";
-import type { BoltGlue, Room } from "./reindeerbolt.feature";
+import type { BoltGlue, Room } from "./reindeerbolt.late.feature";
 import { validBolt } from "./proto";
 import { Keeper } from "./share";
 

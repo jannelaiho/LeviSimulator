@@ -247,7 +247,7 @@ function netCamp(net) {
   const friend = Object.assign(net.remotes.map.get(FRIEND), { visible: false, head: new M.Vector3() });
   const { op, qid, data } = M.liftMessage(lifted, at.near);
   say(net, qid, op, data);
-  return { said, run, friend, shown: () => friendsFound.show(99, "sock") === 1 };
+  return { said, run, friend, at, shown: () => friendsFound.show(99, "sock") === 1 };
 }
 const heardOnly = (net, room) => {
   const friend = net.remotes.map.get(FRIEND);
@@ -256,19 +256,23 @@ const heardOnly = (net, room) => {
 };
 check("lifting the fishing net", place(camp.x, camp.z), inBar, (net) => {
   heardOnly(net, net.remotes.map.get(FRIEND).samples.at(-1).interior);
-  const { said, run, friend, shown } = netCamp(net);
+  const { said, run, friend, shown, at } = netCamp(net);
   run(0.3);
-  assert.equal(said.length, 0, "nobody speaks before they are drawn");
   friend.visible = true;
+  friend.head.set(at.near.x + 90, 1.7, at.near.z);
+  run(2);
+  assert.equal(said.length, 0, "nobody speaks before they are drawn at the net");
+  friend.head.set(at.near.x + 1, 1.7, at.near.z);
   run(0.3);
-  assert.equal(said.length, shown() ? 1 : 0, "what came up is said once, when the friend is drawn");
-  return said.length === 1;
+  assert.equal(said.length, shown() ? 1 : 0, "what came up is said once, when the friend is drawn there");
+  return /boot/i.test(said[0]);
 });
 {
   const net = newNet(place(camp.x, camp.z));
-  const { said, run, friend } = netCamp(net);
+  const { said, run, friend, at } = netCamp(net);
   run(10);
   friend.visible = true;
+  friend.head.copy(at.near);
   run(0.3);
   assert.equal(said.length, 0, "words about the net are not kept for a friend who stays out of sight");
 }
@@ -295,6 +299,11 @@ for (const [name, room, here, elsewhere] of [
     heardOnly(net, net.remotes.map.get(FRIEND).samples.at(-1).interior);
     return throwSeen(net, room);
   });
+{
+  const net = newNet(inPub);
+  net.remotes.map.get(FRIEND).cur = inBar;
+  assert.ok(!throwSeen(net, "v12"), "a friend still drawn in my bar who has gone to another one throws there, not here");
+}
 for (const [who, forget] of [
   ["nobody has heard of", (net) => net.remotes.map.clear()],
   ["whose place is not known yet", (net) => Object.assign(net.remotes.map.get(FRIEND), { cur: null, samples: [] })],

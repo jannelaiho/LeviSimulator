@@ -41,6 +41,7 @@ const FIND_SIDE_M = 0.95;
 const FIND_APART_M = 1.6;
 const FIND_BACK_M = 0.45;
 const FRIEND_FIND_BACK_M = 1.05;
+const SAY_NEAR_M = 6;
 const BUBBLE_UP_M = 0.15;
 const SET_RATE = 3.4;
 const CLEAR_M = 1.5;
@@ -181,8 +182,7 @@ function friendPulled(st: FishnetFeature, id: number, op: string, data: readonly
   if ("fish" in item) st.ice.flop(item.fish.sp, item.fish.kg, { x: near.x, y, z: near.z }, yaw + (id % 3) * 0.7);
   else showFind(st, item.find, FRIEND_FIND_BACK_M, st.friendsFound, id);
   const words = "fish" in item ? `${fishName(item.fish)}.` : `That is not a fish. It is ${findDef(item.find).name}.`;
-  if (friend.visible) friendSays(st, friend, words);
-  else st.unsaid.set(id, { friend, words, leftS: MORE_FIND_S });
+  st.unsaid.set(id, { friend, words, leftS: MORE_FIND_S });
 }
 
 function friendSays(st: FishnetFeature, friend: RemotePlayer, words: string): void {
@@ -191,13 +191,15 @@ function friendSays(st: FishnetFeature, friend: RemotePlayer, words: string): vo
   st.ctx.npcs.bubbles.say(words, pos.setY(pos.y + BUBBLE_UP_M), { who: friend.nick, seconds: MORE_FIND_S, speaker: friend.id, follow });
 }
 
-/** Friends who lifted the net before they were drawn outdoors say what came up once they are. */
+/** Friends say what came up once they are drawn at the net: after a pause they can still be drawn far off. */
 function sayUnsaid(st: FishnetFeature, dt: number): void {
   if (!st.unsaid.size) return;
   for (const [id, late] of st.unsaid) {
     late.leftS -= dt;
-    if (late.friend.visible) friendSays(st, late.friend, late.words);
-    if (late.friend.visible || late.leftS <= 0) st.unsaid.delete(id);
+    const { visible, head } = late.friend;
+    const there = visible && Math.hypot(head.x - st.place.near.x, head.z - st.place.near.z) < SAY_NEAR_M;
+    if (there) friendSays(st, late.friend, late.words);
+    if (there || late.leftS <= 0) st.unsaid.delete(id);
   }
 }
 
@@ -304,7 +306,6 @@ function update(st: FishnetFeature, dt: number, s: SimState, eye: THREE.Vector3)
   }
   st.found.update(dt);
   st.friendsFound.update(dt);
-  sayUnsaid(st, dt);
   const { near } = st.place;
   st.site.group.visible = !s.interior && Math.hypot(near.x - eye.x, near.z - eye.z) < SHOW_M;
   const phase = phaseOf(st, s);
@@ -369,5 +370,6 @@ export default defineFeature("fishnet", {
       update(st, f.paused ? 0 : f.dt, f.state, ctx.camera.position);
       if (holdsCatch(phaseOf(st, f.state))) eventMarkers.push(marker);
     });
+    ctx.onFrame("afterRemotes", (f) => st && sayUnsaid(st, f.paused ? 0 : f.dt));
   },
 });

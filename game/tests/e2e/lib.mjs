@@ -466,8 +466,9 @@ export async function slowLine(page, line) {
 const slowLines = new WeakMap();
 
 /**
- * Makes a page stand still, as a locked phone or a hidden tab does: no frame runs, but messages still arrive and are handled.
+ * Makes a page stand still, as a frozen page or one long frame does: no frame runs, but messages still arrive and are handled.
  * `false` runs the frames that were kept. On return the last frame before the pause is over.
+ * Not a hidden tab: `document.hidden` stays false, and the game's ticker for hidden tabs does not run.
  */
 export const standStill = (page, on) =>
   page.evaluate(async (still) => {
@@ -476,14 +477,16 @@ export const standStill = (page, on) =>
       const raf = window.requestAnimationFrame.bind(window);
       const caf = window.cancelAnimationFrame.bind(window);
       const kept = new Map();
+      const released = new Map();
       let held = false;
       let id = 0;
       window.requestAnimationFrame = (f) => (held ? (kept.set(--id, f), id) : raf(f));
-      window.cancelAnimationFrame = (n) => void (kept.delete(n) || caf(n));
+      window.cancelAnimationFrame = (n) => void (kept.delete(n) || caf(released.get(n) ?? n));
       window.__standStill = async (v) => {
         held = v;
         if (v) return new Promise((done) => raf(done));
-        for (const f of kept.values()) raf(f);
+        released.clear();
+        for (const [n, f] of kept) released.set(n, raf(f));
         kept.clear();
       };
     }

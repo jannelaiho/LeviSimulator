@@ -14,7 +14,7 @@ import type { Net } from "../net";
 import type { InteriorSystem } from "../interiors";
 import type { Collider, InteriorLayout } from "../interiors/layout";
 import type { AttackMod } from "../combat/weapons";
-import { heardInOrNew } from "../net/heard";
+import { lastHeardIn } from "../net/heard";
 import { remoteToss } from "../net/remotes";
 import { anyCar, friendCars } from "../friendBodies/rules";
 import { SnowPuffs } from "../fx/snowPuff";
@@ -889,7 +889,7 @@ export class ThrowGlue {
     if (!k || !this.net) return;
     const s = this.o.getState();
     const room = s.interior?.id ?? "";
-    if (!heardInOrNew(r, room)) return;
+    if (!lastHeardIn(r, room)) return;
     const env = this.env(s);
     if (!env) return;
     if (!room && Math.hypot(x - s.player.x, z - s.player.z) > 250) return;

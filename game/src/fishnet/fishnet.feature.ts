@@ -17,11 +17,12 @@ import { emoteToBits } from "../player/emotes";
 import { standFree, takenByFriend } from "../player/workSpot";
 import { fishName } from "../sim/minigames";
 import type { SimState } from "../sim/types";
-import { findDef, FINDS, NETTED, PHONE_CALLS, type FindId } from "./finds";
+import { findDef, PHONE_CALLS, type FindId } from "./finds";
 import { findModel, freeModel, type NetSite, netSite } from "./models";
 import { NET_LENGTH_M, type NetPlace, netPlace } from "./place";
 import { NET_EMOTE, NET_STAND, netPose, PULL_RATE } from "./pose";
 import { ShownFinds } from "./shownFinds";
+import { nextOnShelf, shelfTitle } from "./shelf";
 import { cleanFishnet, findsOf, holdsCatch, netLine, netPhase, type NetPhase } from "./rules";
 import { heardLift, liftMessage } from "./wire";
 
@@ -204,22 +205,21 @@ function sayUnsaid(st: FishnetFeature, dt: number): void {
 }
 
 function lookAtShelf(st: FishnetFeature, s: SimState): void {
-  const finds = FINDS.filter((f) => findsOf(s).includes(f.id));
-  if (!finds.length) return;
-  st.shelfAt = (st.shelfAt + 1) % finds.length;
-  const f = finds[st.shelfAt];
+  const next = nextOnShelf(s, st.shelfAt);
+  if (!next) return;
+  st.shelfAt = next.at;
+  const { line, find } = next.thing;
   const it = s.interior;
-  if (f.id !== "phone") return say(st, f.line, LOOK_S);
+  if (find !== "phone") return say(st, line, find ? LOOK_S : LOOK_S + 2);
   audio.play("beep", it ? { x: it.x, y: 1.4, z: it.z } : null, { gain: 0.6 });
   say(st, PHONE_CALLS[Math.floor(Math.random() * PHONE_CALLS.length)], LOOK_S + 1);
 }
 
 function shelfLabel(s: SimState): string | null {
   const it = s.interior;
-  const have = findsOf(s).length;
-  if (!it || !have || !cabinOfRoom(it.id) || !inOwnRoom(s, it.id)) return null;
+  if (!it || !cabinOfRoom(it.id) || !inOwnRoom(s, it.id)) return null;
   if (Math.hypot(it.x - SHELF_AT.x, it.z - SHELF_AT.z) > SHELF_AT.r) return null;
-  return `Look at the finds (${have} of ${NETTED.length})`;
+  return shelfTitle(s);
 }
 
 function registerActions(st: FishnetFeature): void {

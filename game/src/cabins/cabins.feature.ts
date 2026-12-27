@@ -11,6 +11,7 @@ import { DOOR_REACH } from "../player/reach";
 import type { MenuEntry } from "../sim/items";
 import { findsMask } from "../fishnet/finds";
 import { cleanFishnet, findsOf } from "../fishnet/rules";
+import { tinToWire } from "../newyeartin/kept";
 import type { SocialPlace } from "../social";
 import type { SimState } from "../sim/types";
 import { addCounterExtra } from "../ui/counterExtras";
@@ -39,7 +40,7 @@ import {
 } from "./catalogue";
 import { CheckOut } from "./checkout";
 import { drawnDoor } from "./door";
-import { CABIN_ACT, CABIN_QID, cabinOfRoom, decorMask, Guests, Hosting, inOwnRoom, ownRooms, parseRoom, roomId, type Pass } from "./guests";
+import { CABIN_ACT, CABIN_QID, cabinOfRoom, decorMask, decorMessage, Guests, Hosting, inOwnRoom, ownRooms, parseRoom, roomId, type Pass } from "./guests";
 import { CATALOGUE_AT, cabinLayout } from "./layout";
 
 declare module "../features/context" {
@@ -175,7 +176,12 @@ function placeCabins(ctx: AppContext) {
       meet: { act: "meet", ...at, interior: "", label: `Meet at ${def.name}` },
     });
     // the plain id is every key holder's shared room, and only a save made inside one still uses it
-    interiors.addRoom({ id: def.id, door, yaw, layout: () => cabinLayout(def.id, def.name, shownDecor(ctx.state()), findsOf(ctx.state())) });
+    interiors.addRoom({
+      id: def.id,
+      door,
+      yaw,
+      layout: () => cabinLayout(def.id, def.name, shownDecor(ctx.state()), findsOf(ctx.state()), false, tinToWire(ctx.state())),
+    });
   }
   const dispose = () => {
     for (const p of placed) p.sign.dispose();
@@ -208,7 +214,14 @@ function roomAccess(ctx: AppContext, guests: Guests, placed: Placed[]) {
       layout: () => {
         const s = ctx.state();
         const own = cabinOf(s).room === r.token;
-        return cabinLayout(p.def.id, p.def.name, own ? shownDecor(s) : guests.decorOf(id), own ? findsOf(s) : guests.findsOf(id), !own);
+        return cabinLayout(
+          p.def.id,
+          p.def.name,
+          own ? shownDecor(s) : guests.decorOf(id),
+          own ? findsOf(s) : guests.findsOf(id),
+          !own,
+          own ? tinToWire(s) : guests.tinOf(id),
+        );
       },
     };
   };
@@ -233,7 +246,8 @@ function decorSync(ctx: AppContext, guests: Guests) {
     const mask = decorMask(shownDecor(ctx.state()));
     const finds = findsMask(findsOf(ctx.state()));
     // a reply the client's shared quest budget refused stays owed for the next try
-    for (const room of owed) if (net.sendCatchUp("prog", CABIN_QID, [room, mask, finds])) owed.delete(room);
+    const tin = tinToWire(ctx.state());
+    for (const room of owed) if (net.sendCatchUp("prog", CABIN_QID, decorMessage(room, mask, finds, tin))) owed.delete(room);
     decorSentAt = performance.now();
   };
   const oweDecor = (room: string) => {
@@ -283,7 +297,7 @@ function decorSync(ctx: AppContext, guests: Guests) {
       if (checkOutOf.hear(guests, id, nick, room, inRoom(id, room))) social.clearInvites(CABIN_ACT, id);
     } else if (op === "prog") {
       if (guests.answered(id, nick, room)) checkOutOf.welcomeAgain(room as string);
-      if (guests.decorFrom(id, room, data[1], inRoom(id, room), data[2])) interiors.refreshRoom(room as string);
+      if (guests.decorFrom(id, room, data[1], inRoom(id, room), data[2], data[3])) interiors.refreshRoom(room as string);
     }
   });
   const askAgain = () =>
@@ -583,6 +597,7 @@ export default defineFeature("cabins", {
     let lastState: SimState | null = null;
     let signT = 0;
     let shelf = 0;
+    let lump = 0;
     ctx.onFrame("late", (fr) => {
       const s = fr.state;
       if (s !== lastState) {
@@ -591,6 +606,7 @@ export default defineFeature("cabins", {
         cleanCabins(s);
         cleanFishnet(s);
         shelf = findsMask(findsOf(s));
+        lump = tinToWire(s);
         refreshRooms();
         signT = 0;
       }
@@ -599,8 +615,10 @@ export default defineFeature("cabins", {
       if (fr.playing && !fr.paused) showOut(s);
       signT = SIGN_CHECK_S;
       const finds = findsMask(findsOf(s));
-      if (finds !== shelf) {
+      const tin = tinToWire(s);
+      if (finds !== shelf || tin !== lump) {
         shelf = finds;
+        lump = tin;
         refreshForAll();
       }
       for (const p of placed) p.sign.show(hasKey(s, p.def.id));

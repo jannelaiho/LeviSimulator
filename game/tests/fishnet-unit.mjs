@@ -20,7 +20,10 @@ await build({
       `export { cabinLayout, SHELF_AT } from "./src/cabins/layout.ts";`,
       `export { buildInterior } from "./src/interiors/build.ts";`,
       `export { makeCollider } from "./src/interiors/layout.ts";`,
-      `export { Guests, roomId, decorMask } from "./src/cabins/guests.ts";`,
+      `export { Guests, roomId, decorMask, decorMessage } from "./src/cabins/guests.ts";`,
+      `export { nextOnShelf, shelfTitle } from "./src/fishnet/shelf.ts";`,
+      `export { tinLine, tinToWire } from "./src/newyeartin/kept.ts";`,
+      `export { shapeOf } from "./src/newyeartin/cast.ts";`,
       `export { FISHNET_QID, validNetLift, validQuest } from "./src/net/protocol.ts";`,
       `export { heardLift, liftMessage } from "./src/fishnet/wire.ts";`,
       `export { ShownFinds } from "./src/fishnet/shownFinds.ts";`,
@@ -337,6 +340,108 @@ const liftAll = (s, today) => {
     "every find stands on the shelf",
   );
   ok(last < 9000, `a full shelf is ${last} triangles`);
+  const withTin = (() => {
+    const b = new g.GeoBag();
+    g.drawShelf(b, g.NETTED, 4242);
+    let n = 0;
+    b.build({}).traverse((o) => (n += o.geometry ? (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 : 0));
+    return n;
+  })();
+  ok(withTin > last && withTin < last + 4400, `a kept New Year's tin stands on it too, for ${withTin - last} triangles`);
+  const ys = (tin) => {
+    const b = new g.GeoBag();
+    g.drawShelf(b, [], tin);
+    const out = [];
+    b.build({}).traverse((o) => {
+      const p = o.geometry?.attributes.position;
+      for (let i = 0; p && i < p.count; i++) out.push(p.getY(i));
+    });
+    return out;
+  };
+  const footTop = Math.max(...ys(null)) + 0.016;
+  const gaps = {};
+  for (let seed = 0; seed < 400; seed++) {
+    const gap = Math.min(...ys(seed).filter((y) => y > footTop + 1e-4)) - footTop;
+    const shape = g.shapeOf(seed);
+    gaps[shape] = Math.max(gaps[shape] ?? 0, gap);
+  }
+  const worst = Object.entries(gaps).sort((a, b) => b[1] - a[1])[0];
+  ok(
+    Object.keys(gaps).length === 11 && worst[1] < 0.012,
+    `every shape of lump stands on its foot (the ${worst[0]} is furthest off, ${(worst[1] * 1000).toFixed(1)} mm)`,
+  );
+  const depths = (finds, tin, from) => {
+    const b = new g.GeoBag();
+    g.drawShelf(b, finds, tin);
+    const out = [];
+    b.build({}).traverse((o) => {
+      const p = o.geometry?.attributes.position;
+      for (let i = 0; p && i < p.count; i++) if (p.getY(i) > from) out.push(p.getZ(i));
+    });
+    return out;
+  };
+  const boardTop = Math.max(...ys(null));
+  const skiAlone = Math.min(...depths(["ski"], null, boardTop + 1e-4));
+  const moved = Math.max(...depths(["ski"], 0, boardTop + 1e-4)) - Math.max(...depths(["ski"], null, boardTop + 1e-4));
+  const skiFront = skiAlone + moved;
+  let deepest = -9;
+  for (let seed = 0; seed < 400; seed++) deepest = Math.max(deepest, ...depths([], seed, footTop + 1e-4));
+  ok(skiAlone < -0.03 && moved > 0.05 && skiFront + 0.075 < 0.12, "a ski that shares the board with a lump lies nearer the wall");
+  ok(deepest < skiFront, `and no shape of lump reaches into it (${((skiFront - deepest) * 1000).toFixed(0)} mm to spare)`);
+  const tinOnly = g.cabinLayout("cabin1", "Kelo cabin", [], [], false, 4243);
+  ok(has(tinOnly) && tinOnly.props.find((p) => p.t === "findShelf").s === "tin4243", "the shelf goes up for a lump alone");
+  ok(
+    g.cabinLayout("cabin1", "Kelo cabin", [], ["boot"], false, 4243).props.find((p) => p.t === "findShelf").s === "boot tin4243",
+    "and carries it beside the finds",
+  );
+  ok(
+    verts(g.buildInterior({ ...tinOnly, props: tinOnly.props.filter((p) => p.t === "findShelf") }).root) > verts(bare3d) + 500,
+    "the built room shows the lump",
+  );
+  ok(JSON.stringify(g.cabinLayout("cabin1", "Kelo cabin", [], all, false, 0)) === JSON.stringify(lay), "no lump leaves the room as it was");
+  {
+    const G = new g.Guests();
+    const room = g.roomId("cabin1", "k3x9q2");
+    G.invited(7, "Host", room);
+    const relayed = g.validQuest("prog", "cabin", [room, 1, 1, 10_000_000]);
+    ok(relayed?.data[3] === 10_000_000, "the largest lump fits the relay's number limit");
+    ok(G.decorFrom(7, room, 1, false, 1, 4243) && G.tinOf(room) === 4243, "a guest sees the host's lump");
+    ok(!G.decorFrom(7, room, 1, false, 1, 4243), "the same again changes nothing");
+    ok(
+      G.decorFrom(7, room, 1, false, 1) && G.tinOf(room) === 0 && G.findsOf(room).join() === "boot",
+      "a host of an older version sends three things, and the shelf has no lump",
+    );
+    for (const odd of [-1, 0.5, "9", 1e9, null]) G.decorFrom(7, room, 1, false, 1, odd);
+    ok(G.tinOf(room) === 0, "nothing odd is taken for a lump");
+    ok(G.tinOf("cabin2:zzzzzz") === 0, "a room never heard of has none");
+    const host = { tin: { v: 1, winter: 2026, seed: 4242 } };
+    const told = g.decorMessage(room, 1, 1, g.tinToWire(host));
+    ok(told.join() === `${room},1,1,4243` && g.validQuest("prog", "cabin", told) !== null, "a host with a lump tells four things");
+    ok(G.decorFrom(7, ...told.slice(0, 2), false, ...told.slice(2)) && G.tinOf(room) === 4243, "which a guest takes as sent");
+    ok(g.decorMessage(room, 1, 1, g.tinToWire({})).join() === `${room},1,1`, "and a host without one tells three, as before");
+  }
+  {
+    const tin = { v: 1, winter: 2026, seed: 4242 };
+    const shelfOf = (finds, kept) => ({ fishnet: { finds }, ...(kept ? { tin } : {}) });
+    const walk = (s, n) => {
+      const seen = [];
+      let at = -1;
+      for (let i = 0; i < n; i++) {
+        const next = g.nextOnShelf(s, at);
+        at = next.at;
+        seen.push(next.thing.find ?? next.thing.line);
+      }
+      return seen;
+    };
+    ok(g.shelfTitle(shelfOf([], false)) === null && g.nextOnShelf(shelfOf([], false), -1) === null, "an empty shelf offers nothing");
+    ok(g.shelfTitle({}) === null && g.nextOnShelf({}, -1) === null, "nor does a save from before the net");
+    ok(g.shelfTitle(shelfOf([], true)) === "Look at your New Year's tin", "a lump alone is offered by its own name");
+    ok(walk(shelfOf([], true), 2).join("|") === `${g.tinLine(tin)}|${g.tinLine(tin)}`, "and every look reads its fortune");
+    ok(/^Look at the finds \(2 of \d+\)$/.test(g.shelfTitle(shelfOf(["gnome", "boot"], true))), "with finds the shelf keeps its name and its count of finds");
+    ok(walk(shelfOf(["gnome", "boot"], true), 4).join("|") === `boot|gnome|${g.tinLine(tin)}|boot`, "the finds come first, then the lump, then round again");
+    ok(walk(shelfOf(["gnome", "boot"], false), 3).join("|") === "boot|gnome|boot", "without a lump the finds go round as before");
+    ok(g.nextOnShelf(shelfOf(["boot"], true), 7).at < 2, "a place left over from a fuller shelf does not run past the end");
+  }
 }
 {
   const f = JSON.parse(readFileSync(`${WORLD_DIR}features.json`, "utf8"));

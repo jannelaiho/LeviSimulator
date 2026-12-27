@@ -18,8 +18,12 @@ import { BusLine } from "../bus/line";
 import { JK } from "../bus/wire";
 import { JoinView, type JoinLocal, type JoinViewOpts } from "./joinView";
 import { clamp, pick } from "../math.ts";
+import { audio } from "../audio";
 
 const o4 = [0, 0, 0, 0];
+const FIZZ_GAIN = 1.4;
+const OWN_FIZZ = { ref: 7, gain: FIZZ_GAIN };
+const FRIEND_FIZZ = { ref: 5, gain: FIZZ_GAIN };
 
 const SPARKLER_LINES = [
   "You write your name in the air. Badly.",
@@ -377,6 +381,7 @@ export function mountJoin(o: JoinOpts) {
     net: o.net as JoinViewOpts["net"],
     local: () => bus.riding ?? ev.local(),
     pinLight: (l) => o.world.pinLight?.(l),
+    fizz: (x, y, z, own) => audio.playOutdoors("fizz", x, y, z, own ? OWN_FIZZ : FRIEND_FIZZ),
   });
   return {
     bus,

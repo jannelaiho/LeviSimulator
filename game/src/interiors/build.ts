@@ -19,9 +19,8 @@ import { goodsShelf } from "./goods";
 import { BOARD_MODELS, BOOT_SHELLS, leanBoard, leanSkis, SKI_MODELS, skiBoot } from "./rentalGear";
 import { standingCase } from "../airport/suitcase";
 import { BENCH_KNOTS } from "./knots";
-import { isFind } from "../fishnet/finds";
 import { OUTSIDE } from "../world/outside";
-import { drawShelf } from "../fishnet/models";
+import { drawShelfOf } from "../fishnet/models";
 
 type Rect = Pick<Room, "x0" | "x1" | "z0" | "z1">;
 const WALL_T = 0.12;
@@ -908,7 +907,7 @@ const PROPS: Record<string, PropFn> = {
   },
   findShelf(c, p) {
     c.b.push(p.x, 0, p.z, p.yaw);
-    drawShelf(c.b, (p.s ?? "").split(" ").filter(isFind));
+    drawShelfOf(c.b, (p.s ?? "").split(" "));
     c.b.pop();
   },
   plant(c, p) {

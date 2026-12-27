@@ -409,6 +409,8 @@ export function releaseParked(p: WireParked): WireParked {
   return out;
 }
 export const PARK_RANGE_CM = 30_000;
+/** whoever pushed a car and went away never says that it came to rest: after this it has */
+export const PARK_STILL_MS = 10_000;
 export const PARK_RATE = 15;
 export const PARK_KEEP = 96;
 

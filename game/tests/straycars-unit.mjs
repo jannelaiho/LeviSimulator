@@ -46,10 +46,11 @@ const home = parked.map((t) => ({ t, d: Math.hypot(t.x - WALKWAY.x, t.z - WALKWA
 const far = { x: 0, z: 0 };
 const nearHome = { x: home.x + 150, z: home.z + 150 };
 const player = (x, z, interior) => ({ cur: { x, z, interior } });
-const next = (g, me, { friends = [], hidden = () => true, heardAt = () => false } = {}) =>
+const next = (g, me, { friends = [], hidden = () => true, heardAt = () => false, unreported = () => false } = {}) =>
   M.strayToClear(g.d, me, homes, place, {
     hidden,
     heardAt,
+    unreported,
     friendMaySee: (x, z, shared) => M.friendMaySee(new Map(friends.map((f, i) => [i, f])), x, z, shared),
   });
 
@@ -85,6 +86,7 @@ const next = (g, me, { friends = [], hidden = () => true, heardAt = () => false 
   const byPorch = { x: WALKWAY.x + 150, z: WALKWAY.z };
   ok(next(game(distant.id), byPorch)?.home.x === distant.x, "one from the other end of the village goes home while I am 150 m from where it was left");
   ok(!next(game(distant.id), byPorch, { friends: [player(distant.x + 380, distant.z)] }), "but not while a friend may see it come home");
+  ok(!next(game(distant.id), byPorch, { unreported: (id) => id === distant.id }), "nor before the room has heard where I left it");
   ok(!next(g, { x: home.x + 60, z: home.z }), "a village car does not appear at its own place in my sight");
   ok(!next(g, nearHome, { friends: [player(home.x + 380, home.z)] }), "nor in a friend's sight");
   ok(!next(g, nearHome, { friends: [player(0, 0, "v28")] }), "a friend indoors may have just left the village car there");

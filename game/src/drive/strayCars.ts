@@ -52,6 +52,8 @@ export interface StrayEyes {
   friendMaySee(x: number, z: number, shared: boolean): boolean;
   /** a car that my game has not put up yet stands about there */
   heardAt(x: number, z: number, m: number, but: (propId: number, x: number, z: number) => boolean): boolean;
+  /** the room has yet to hear from me where I left it */
+  unreported(propId: number): boolean;
 }
 
 /** The next car to clear away, when nobody can see it go or come back to its own place. */
@@ -71,7 +73,7 @@ export function strayToClear(
       continue;
     }
     const home = homes[v.propId];
-    if (!home || apart(home, v) < HOME_M || !unseen(home, true)) continue;
+    if (!home || apart(home, v) < HOME_M || !unseen(home, true) || eyes.unreported(v.propId)) continue;
     // the room hears of a parked car only from somebody about where it goes or stood
     if (Math.min(apart(home, me), apart(v, me)) * 100 > PARK_RANGE_CM - 1000) continue;
     // the next bays are closer than a car is long

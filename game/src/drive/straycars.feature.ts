@@ -22,6 +22,7 @@ export default defineFeature("straycars", {
         for (const c of left.values()) if (Math.hypot(c.x - x, c.z - z) < m) return true;
         return !!ctx.get("impacts").crash.parked?.heardAt(x, z, m, but);
       },
+      unreported: (propId) => !!ctx.get("impacts").crash.parked?.unreported(propId),
     };
     let wait = CHECK_S;
     ctx.onFrame("late", (f) => {

@@ -24,7 +24,8 @@ export interface ModelEnv {
 const pace = new Buckets();
 const days = new Buckets();
 
-const nothing = (): Response => new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+type Why = "pace" | "words" | "empty" | "guard" | "fault";
+const nothing = (why: Why): Response => new Response(null, { status: 204, headers: { "cache-control": "no-store", "x-why": why } });
 const answered = (answer: string): Response => Response.json({ answer }, { headers: { "cache-control": "no-store" } });
 
 const brief = (hour: number, tempC: number): string =>
@@ -96,11 +97,11 @@ export async function villagerRoute(req: Request, env: ModelEnv): Promise<Respon
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   const net = netOfReq(req);
   const now = Date.now();
-  if (!localTest(env) && !(pace.take(net, BURST, REFILL_MS, now) && days.take(net, A_DAY, DAY_REFILL_MS, now))) return nothing();
+  if (!localTest(env) && !(pace.take(net, BURST, REFILL_MS, now) && days.take(net, A_DAY, DAY_REFILL_MS, now))) return nothing("pace");
   const got = await readObject(req, BODY_MAX);
   const ask = got.status === 200 ? readAsk(got.body) : null;
   if (!ask) return new Response("Bad request", { status: 400 });
-  if ([ask.said, ...ask.before.flatMap((t) => [t.said, t.answer])].some(badName)) return nothing();
+  if ([ask.said, ...ask.before.flatMap((t) => [t.said, t.answer])].some(badName)) return nothing("words");
   try {
     const messages = [
       { role: "system", content: brief(ask.hour, ask.tempC) },
@@ -115,11 +116,12 @@ export async function villagerRoute(req: Request, env: ModelEnv): Promise<Respon
       env.AI.run(MODEL, { messages, max_completion_tokens: 90, temperature: 0.9, chat_template_kwargs: { enable_thinking: false } }),
     );
     const answer = tidy(wordsOf(out));
-    if (!answer || badName(answer)) return nothing();
+    if (!answer) return nothing("empty");
+    if (badName(answer)) return nothing("words");
     const how = await verdict(env.AI, ask.said, answer);
-    return how === "safe" ? answered(answer) : how === "sad" ? answered(SERIOUS) : nothing();
+    return how === "safe" ? answered(answer) : how === "sad" ? answered(SERIOUS) : nothing("guard");
   } catch (e) {
     console.warn("[villager] no answer from the model", e);
-    return nothing();
+    return nothing("fault");
   }
 }

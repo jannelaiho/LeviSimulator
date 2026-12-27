@@ -177,7 +177,7 @@ globalThis.window = {
   __seed: { run: async (n) => { frames += n; asked = window.__e2eDraw || asked; window.__e2eDraw = 0; window.__levi.state.time += window.__leviClock.debugOffsetMs && 700 - window.__levi.state.time; } },
   __levi: { state: { time: 100, clockShared: true } },
   __leviNet: { client: { status: "online" } },
-  __leviClock: { debugOffsetMs: 0, timeScale: 0.5 },
+  __leviClock: { debugOffsetMs: 0, timeScale: 0.5, shared: true },
 };
 globalThis.document = { getElementById: () => null };
 const page = { evaluate: async (fn, arg) => fn(arg), screenshot: async () => "picture" };
@@ -193,7 +193,7 @@ ok(has(framed, /^W true 4$/), "and worldTo runs frames there, so that the game r
 const hours = fake(
   "hours",
   `import { setClock, worldTo, worldTogether } from ${JSON.stringify(lib)};
-globalThis.window = { __levi: { state: { time: 100, clockShared: true } }, __leviNet: { client: { status: "online" } }, __leviClock: { debugOffsetMs: 0, timeScale: 0.5 } };
+globalThis.window = { __levi: { state: { time: 100, clockShared: true } }, __leviNet: { client: { status: "online" } }, __leviClock: { debugOffsetMs: 0, timeScale: 0.5, shared: true } };
 const page = {
   evaluate: async (fn, arg) => fn(arg),
   waitForFunction: async () => ({ jsonValue: async () => true }),
@@ -247,6 +247,55 @@ ok(
   "also a page whose connection was stopped, which still counts its clock as shared",
 );
 ok(has(hours, /^Q true 100 1240000$/), "while a page about to connect is waited for and follows the room's clock");
+const dropped = fake(
+  "dropped",
+  `import { setClock, worldTo, worldTogether } from ${JSON.stringify(lib)};
+const state = { clockShared: true };
+const client = {};
+const clock = { timeScale: 0.5 };
+globalThis.window = { __levi: { state }, __leviNet: { client }, __leviClock: clock };
+let next;
+const page = {
+  evaluate: async (fn, arg) => fn(arg),
+  waitForFunction: async (fn, arg) => {
+    for (let i = 0; i < 4; i++) {
+      const value = fn(arg);
+      if (value) return { jsonValue: async () => value };
+      next?.();
+    }
+    throw new Error("Timeout");
+  },
+};
+const frame = () => {
+  if (client.status === "online") {
+    state.time = 600 + (clock.debugOffsetMs * clock.timeScale) / 1000;
+    clock.shared = true;
+  } else clock.shared = false;
+};
+const rejoin = () => Object.assign(client, { status: "online", trying: false });
+const breaks = {
+  rejoined: () => (rejoin(), (next = frame)),
+  between: () => (Object.assign(client, { status: "offline", trying: true }), (next = () => (client.status === "online" ? frame() : rejoin()))),
+  gone: () => (Object.assign(client, { status: "offline", trying: true }), (next = null)),
+};
+const sets = { to: () => worldTo(page, 720), together: () => worldTogether([page], 720), clock: () => setClock(page, "12:00") };
+for (const [how, drop] of Object.entries(breaks))
+  for (const [name, set] of Object.entries(sets)) {
+    Object.assign(state, { time: 100 });
+    Object.assign(clock, { debugOffsetMs: 0, shared: false });
+    drop();
+    const said = await set().then(() => "set", (e) => e.message);
+    if (how !== "gone") (rejoin(), frame());
+    console.log("D", how, name, state.time % 1440, said);
+  }`,
+  [],
+  { E2E_SLACK: "1" },
+);
+for (const set of ["to", "together", "clock"]) {
+  ok(has(dropped, new RegExp(`^D rejoined ${set} 720 set$`)), `a page that has just rejoined is set from the room's time, not its old one (${set})`);
+  ok(has(dropped, new RegExp(`^D between ${set} 720 set$`)), `a dropped page is set once it is back (${set})`);
+  ok(has(dropped, new RegExp(`^D gone ${set} 100 the page lost its connection`)), `and one that stays away throws, its time left alone (${set})`);
+}
 ok(has(hours, /^J .*did not follow the clock/), "and a time that does not follow is never passed over in silence");
 
 const entered = fake(

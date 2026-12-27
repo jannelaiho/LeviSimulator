@@ -31,6 +31,30 @@ if [ -n "$part" ]; then
   esac
 fi
 
+began=$(date +%s)
+stage_name=
+# Ends the stage before, with its time, and starts the one named.
+stage() {
+  now=$(date +%s)
+  [ -z "$stage_name" ] || printf 'check.sh: %s took %s s\n' "$stage_name" "$((now - stage_at))"
+  stage_name=${1:-}
+  stage_at=$now
+  [ -z "$stage_name" ] || printf 'check.sh: %s starts\n' "$stage_name"
+}
+# One of the jobs that run side by side: says its own time as it ends.
+timed() {
+  name=$1
+  shift
+  (
+    at=$(date +%s)
+    rc=0
+    "$@" || rc=$?
+    took=$(($(date +%s) - at))
+    if [ "$rc" -eq 0 ]; then printf 'check.sh: %s took %s s\n' "$name" "$took"; else printf 'check.sh: %s failed after %s s\n' "$name" "$took"; fi
+    exit "$rc"
+  )
+}
+
 place_out=
 finish() {
   status=$?
@@ -40,6 +64,7 @@ finish() {
   [ "$game" = true ] || stage="$stage (no game)"
   [ -z "$part" ] || stage=" (part $part)"
   if [ "$status" -eq 0 ]; then
+    printf 'check.sh: all of it took %s s\n' "$(($(date +%s) - began))"
     printf 'check.sh: PASS%s\n' "$stage"
   else
     printf 'check.sh: failed: %s\n' "$step" >&2
@@ -53,8 +78,10 @@ trap 'exit 143' HUP INT TERM
 
 root=$(git rev-parse --show-toplevel)
 step=tools/check-place-ids.mjs
+stage 'place ids'
 node "$root/tools/check-place-ids.mjs"
 step=tools/ensure-game-deps.sh
+stage packages
 sh "$root/tools/ensure-game-deps.sh"
 cd "$root/game"
 
@@ -62,6 +89,7 @@ if [ "$only" != tests ]; then
   # Formatting is checked, never fixed here: a fix made during the run leaves a dirty tree after the passing run, and
   # test:pr then posts no record.
   step='biome format'
+  stage format
   report=$(npx biome format --reporter=github --max-diagnostics=none . ../places/*/content 2>&1) || {
     unformatted=$(printf '%s\n' "$report" | sed -n 's/^::error title=format,file=\([^,]*\),.*/\1/p' | sort -u)
     if [ -z "$unformatted" ]; then
@@ -86,13 +114,14 @@ if [ "$only" != tests ]; then
   if [ "$game" = true ]; then
     # The checks only read the files, so they run side by side. The build is `vite build` alone: the client type-check
     # is its own job here, and `npm run build` would run it a second time.
-    npm run check & check=$!
-    npx tsc --noEmit -p . & client=$!
-    npx tsc -p worker --noEmit & worker=$!
-    npx vite build & build=$!
+    stage 'lint, type checks and builds, side by side'
+    timed lint npm run check & check=$!
+    timed 'client type check' npx tsc --noEmit -p . & client=$!
+    timed 'worker type check' npx tsc -p worker --noEmit & worker=$!
+    timed build npx vite build & build=$!
     # The type-check always reads Levi's files, so only a build finds what another place's stand-ins lack.
     place_out=$(mktemp -d "${TMPDIR:-/tmp}/levi-place.XXXXXX")
-    PLACE=test npx vite build --bypass-lock --outDir "$place_out" --emptyOutDir --logLevel warn & place=$!
+    PLACE=test timed 'build of places/test' npx vite build --bypass-lock --outDir "$place_out" --emptyOutDir --logLevel warn & place=$!
     step=
     for job in "$check:npm run check" "$client:client type-check" "$worker:worker type-check" "$build:vite build" \
       "$place:vite build of places/test"; do
@@ -101,19 +130,27 @@ if [ "$only" != tests ]; then
     [ -z "$step" ] || { printf 'check.sh: a check or the build failed (see above)\n' >&2; exit 1; }
     # The check of main would refuse such a page, and with it every release.
     step='the built page'
+    stage 'the built page'
     node tests/helpers/builtPage.mjs
     # report only: lists new unused code, never fails the run
+    stage 'unused code report'
     npm run --silent unused || true
   else
     step='npm run check'
+    stage lint
     npm run check
   fi
 fi
+stage
 [ "$only" != build ] || exit 0
 if [ "$game" = true ] && [ "$part" != rest ]; then
   step='unit tests (the UNIT FAILED lines above)'
+  stage 'unit tests'
   UNIT_PART=$part npm run test:unit
 fi
+stage
 case "$part" in */*) exit 0 ;; esac
 step='tools tests'
+stage 'tools tests'
 bash "$root/tools/tests/run.sh"
+stage

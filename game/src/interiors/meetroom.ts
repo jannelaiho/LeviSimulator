@@ -10,7 +10,7 @@ import type { World } from "../types";
 import type { SimState, ToastKind } from "../sim/types";
 import type { RemoteLike } from "./indexTypes";
 import type { ListenQuest } from "../net/questListeners";
-import { HeardLimit } from "../net/heard";
+import { HeardLimit, senderInRoom } from "../net/heard";
 import { voiceApi } from "../voice/flag";
 import type { ChoiceWheel } from "../ui/choiceWheel";
 import { onTouch } from "../ui/touchTexts";
@@ -614,10 +614,7 @@ export class Standup {
 
   private onMsg(from: number, _nick: string, op: string, data: unknown[]): void {
     if (!this.inRoom()) return;
-    if (from !== this.self() && op !== "join") {
-      const r = this.o.net.remotes.map.get(from);
-      if (r?.cur?.interior !== this.o.getState().interior?.id) return;
-    }
+    if (from !== this.self() && op !== "join" && !senderInRoom(this.o.net.remotes.map, from, this.o.getState().interior?.id)) return;
     const now = performance.now();
     const c = this.cur;
     if (op === "join") {

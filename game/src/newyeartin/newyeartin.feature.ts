@@ -9,6 +9,7 @@ import { angDiff } from "../npc/rng";
 import { pointAnchor } from "../place/anchors";
 import { PRIORITY, registerAction } from "../player/actions";
 import { emoteToBits } from "../player/emotes";
+import { senderNear } from "../net/heard";
 import { onFoot } from "../player/onFoot";
 import { season } from "../season";
 import { inHand, type Equipped } from "../sim/equipped";
@@ -224,9 +225,7 @@ class NewYearTin {
 
   hear(id: number, op: string, data: readonly unknown[]): void {
     const net = this.ctx.get("net");
-    const from = id === net.selfId ? null : net.remotes.map.get(id)?.cur;
-    if (!this.stand || !from || from.interior || !validTin(op, data)) return;
-    if (this.fromFeet(from.x, from.z) > FRIEND_M) return;
+    if (!this.stand || id === net.selfId || !validTin(op, data) || !this.friendHere(id)) return;
     const own = this.mine();
     if (own && !isRead(own)) return;
     const c = this.looking ? this.next : this.cast;
@@ -338,8 +337,11 @@ class NewYearTin {
   }
 
   private friendGone(id: number): boolean {
-    const r = this.ctx.get("net").remotes.map.get(id)?.cur;
-    return !r || !!r.interior || this.fromFeet(r.x, r.z) > FRIEND_M || this.sinceWord > SILENT_S;
+    return this.sinceWord > SILENT_S || !this.friendHere(id);
+  }
+
+  private friendHere(id: number): boolean {
+    return senderNear(this.ctx.get("net").remotes.map, id, this.feet.x, this.feet.z, FRIEND_M);
   }
 
   /** The view goes to the fire, and after the pouring over to the sheet; it is given back when the player walks off. */

@@ -11,7 +11,7 @@ import { idlePose, stridePhase, walkPose } from "../npc/anim";
 import { Bubbles } from "../npc/talk";
 import type { Pose } from "../npc/rig";
 import type { Net } from "../net";
-import { HeardLimit } from "../net/heard";
+import { HeardLimit, senderBeside } from "../net/heard";
 import type { InteriorSystem } from "../interiors";
 import type { Spot } from "../interiors/layout";
 import { CONGA_MAX_PLAYERS, CONGA_QID } from "../net/protocol";
@@ -825,15 +825,14 @@ export class CongaGlue {
     }
     if (op === "join" && this.mode === 1 && host === net.selfId && run === this.run) {
       if (this.roster.includes(id) || this.roster.length >= CONGA_MAX_PLAYERS) return;
-      // must actually be at the tail (as we see them)
+      // must actually be at the tail
       const s = this.o.getState();
-      const r = net.remotes.map.get(id)?.cur;
-      if (!r || r.interior !== (s.interior?.id ?? "")) return;
-      const tail = this.roster.length ? (net.remotes.map.get(this.roster[this.roster.length - 1])?.cur ?? null) : null;
+      const { map } = net.remotes;
+      const last = map.get(this.roster.at(-1) ?? 0);
       const p = this.pos(s);
-      const tx = tail ? tail.x : p.x,
-        tz = tail ? tail.z : p.z;
-      if (Math.hypot(r.x - tx, r.z - tz) > JOIN_R + 3 && Math.hypot(r.x - p.x, r.z - p.z) > JOIN_R + 3) return;
+      const interior = s.interior?.id;
+      const beside = (at: { x: number; z: number }): boolean => senderBeside(map, id, { x: at.x, z: at.z, interior }, JOIN_R + 3);
+      if (![p, last?.cur, last?.samples?.at(-1)].some((at) => at && beside(at))) return;
       this.roster.push(id);
       this.rosterT = 0;
       if (this.joinToasts.ok(id)) this.o.toast(`💃 ${nick} joins your conga line!`, "good");

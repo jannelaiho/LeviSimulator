@@ -1,15 +1,26 @@
 type Spot = { x: number; z: number; interior?: string };
 export type HeardPlayers = ReadonlyMap<number, { cur: Spot | null; samples?: readonly Spot[] }>;
 
-/** Whether a player who sent a message is about there, in the same room or both outdoors. A player whose place is not known yet is not. */
-export function senderBeside(players: HeardPlayers, id: number, here: Spot, m: number): boolean {
+const within = (c: Spot | null | undefined, x: number, z: number, room: string, m: number): boolean =>
+  !!c && (c.interior ?? "") === room && Math.hypot(c.x - x, c.z - z) <= m;
+
+function heardWithin(players: HeardPlayers, id: number, x: number, z: number, room: string, m: number): boolean {
   const p = players.get(id);
-  const near = (c: Spot | null | undefined): boolean => !!c && (c.interior ?? "") === (here.interior ?? "") && Math.hypot(c.x - here.x, c.z - here.z) <= m;
   // a hidden tab still hears messages, but moves nobody along
-  return !!p && (near(p.cur) || near(p.samples?.at(-1)));
+  return !!p && (within(p.cur, x, z, room, m) || within(p.samples?.at(-1), x, z, room, m));
 }
 
-export const senderNear = (players: HeardPlayers, id: number, x: number, z: number, m: number): boolean => senderBeside(players, id, { x, z }, m);
+/** Whether a player who sent a message is about there, in the same room or both outdoors. A player whose place is not known yet is not. */
+export const senderBeside = (players: HeardPlayers, id: number, here: Spot, m: number): boolean =>
+  heardWithin(players, id, here.x, here.z, here.interior ?? "", m);
+
+export const senderNear = (players: HeardPlayers, id: number, x: number, z: number, m: number): boolean => heardWithin(players, id, x, z, "", m);
+
+/** Whether a player who sent a message is anywhere in this room. Nobody is in no room. */
+export function senderInRoom(players: HeardPlayers, id: number, room: string | undefined): boolean {
+  const p = players.get(id);
+  return !!p && !!room && (p.cur?.interior === room || p.samples?.at(-1)?.interior === room);
+}
 
 /** Whether a player is known to be outdoors somewhere that is not `here`. One indoors, or whose place is not known yet, may have been there. */
 export function senderElsewhere(players: HeardPlayers, id: number, here: (x: number, z: number) => boolean): boolean {

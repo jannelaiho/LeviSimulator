@@ -286,7 +286,10 @@ export default defineFeature("frozencar", {
     const events = ctx.get("events");
     const npcs = ctx.npcs;
     const fc = new FrozenCar({
-      cars: () => propsRegistry.current?.takeables() ?? [],
+      cars: () => {
+        const props = propsRegistry.current;
+        return props ? props.takeables().filter((t) => !props.takeableHidden(t.id)) : [];
+      },
       say: (text, at) => npcs.bubbles.say(text, at, { who: "Tourist" }),
       target: (t) => (events.carTarget = t),
       pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),

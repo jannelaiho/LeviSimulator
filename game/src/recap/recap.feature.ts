@@ -1,7 +1,8 @@
 import { defineFeature, type Handles } from "../features/context";
 import { day as dayOf } from "../sim/state";
 import type { SimState } from "../sim/types";
-import { popCard, popCardOpen } from "../ui/popCard";
+import { popCard, popCardOpen, racePlateUp } from "../ui/popCard";
+import { StepAside } from "../today/stepAside";
 import { newYearShowing } from "../season/newYearNow";
 import { loadResults } from "../race/results";
 import { cleanMark, recapOf, renderRecap, worthShowing, type DayMark, type Recap } from "./model";
@@ -77,7 +78,12 @@ export default defineFeature("recap", {
       if (list.length) r.races = list;
     };
 
+    const aside = new StepAside();
+    let byItself: Recap | null = null;
+    let again = false;
+
     function show(r: Recap, title: string, auto: boolean): void {
+      aside.opened(auto);
       card.innerHTML = renderRecap(r, title);
       card.onclick = (e) => {
         if ((e.target as HTMLElement).closest("button[data-a=close]")) hide();
@@ -120,8 +126,17 @@ export default defineFeature("recap", {
         keep(markOf(s), worth ? r : mark.due);
       }
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
+      if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt, s.player.mode === "lift");
+      if (pop.isOpen() && aside.gives()) {
+        hide();
+        if (mark && byItself && !mark.due && aside.mayReturn()) keep(mark, byItself), (again = true);
+      }
       const due = mark?.due;
       if (!mark || !due || !f.active || popCardOpen() || ctx.ui.overlayOpen() || s.blackout || s.player.mode === "crashed" || newYearShowing()) return;
+      if ((again ? !aside.still : aside.fast) || racePlateUp()) return;
+      if (!again) aside.another();
+      again = false;
+      byItself = due;
       withRaces(due);
       show(due, `Day ${due.day}`, true);
       keep(mark, undefined);

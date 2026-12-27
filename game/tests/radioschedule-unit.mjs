@@ -35,6 +35,8 @@ for (const [season, date] of [
   ["an ordinary day", "2027-02-02"],
   ["a day in December", "2026-12-10"],
   ["the day after Christmas Day", "2026-12-26"],
+  ["New Year's Eve", "2026-12-31"],
+  ["the third of January", "2027-01-03"],
 ]) {
   const items = programme(dayOf(date));
   const holes = items.filter((it, i) => i && Math.abs(items[i - 1].start + items[i - 1].dur - it.start) > 0.01);
@@ -50,7 +52,7 @@ for (const [season, date] of [
   ok(soonest > 20, `${season}: no record comes back within 20 minutes (${soonest.toFixed(0)})`);
 
   const festive = items.filter((it) => it.kind === "song" && M.LIBRARY[it.song].xmas).length / items.filter((it) => it.kind === "song").length;
-  ok(date < "2027" ? festive > 0.3 && festive < 0.37 : festive === 0, `${season}: ${Math.round(festive * 100)} % Christmas records`);
+  ok(date < "2027-01-07" ? festive > 0.3 && festive < 0.37 : festive === 0, `${season}: ${Math.round(festive * 100)} % Christmas records`);
 
   const wrong = items.filter((it, i) => it.next !== undefined && items.slice(i + 1).find((n) => n.kind !== "ad")?.song !== it.next);
   ok(!wrong.length, `${season}: the record that is announced is the one that plays`);

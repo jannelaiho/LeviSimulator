@@ -142,5 +142,8 @@ const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = awa
   deliver();
   assert.equal(said[2].at(-1), "Too slow: P1 kept it.", "and is told at once that it is over");
   assert.deepEqual([players[2].inc, giver.stats.money, taker.stats.money], [null, 50, 0], "nothing changes hands");
+  const oid = 7;
+  for (const data of [[1], [1, oid], [1, oid]]) players[1].receive(2, "P2", "join", "give", data);
+  assert.equal(queue.length, 0, "reaching for what was never held out gets no answer, however often");
 }
 console.log("heard-unit: ok");

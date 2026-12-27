@@ -163,6 +163,7 @@ interface In {
 export class GiveNet {
   out: Out | null = null;
   inc: In | null = null;
+  private lapsed: Out | null = null;
   private nextOid = 1 + Math.floor(Math.random() * 1000);
   private lastOffer = -1e9;
   private declinedBy = new Map<number, number>();
@@ -252,7 +253,10 @@ export class GiveNet {
     if (op === "join") {
       const o = this.out;
       if (!o || o.to !== id || o.oid !== oid) {
-        this.h.send("leave", GIVE_QID, [id, oid, 1]);
+        if (this.lapsed?.to === id && this.lapsed.oid === oid) {
+          this.lapsed = null;
+          this.h.send("leave", GIVE_QID, [id, oid, 1]);
+        }
         return true;
       }
       this.out = null;
@@ -325,6 +329,7 @@ export class GiveNet {
     if (this.out && t - this.out.t > GIVER_S) {
       this.h.toast(`${this.out.nick} didn't take it.`, "info");
       this.log.push(`expired ${this.out.oid}`);
+      this.lapsed = this.out;
       this.out = null;
     }
     const i = this.inc;

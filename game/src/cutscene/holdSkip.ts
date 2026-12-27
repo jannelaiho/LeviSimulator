@@ -1,4 +1,6 @@
 export const HOLD_SKIP_S = 0.9;
+/** The most one picture counts, so that a tap during a single long stutter is never taken for a hold. */
+const PICTURE_MAX_S = 0.35;
 export const RELEASE = ["keyup", "pointerup", "pointercancel", "mouseup", "touchend", "touchcancel"] as const;
 
 const CSS = `.hold-skip{position:absolute;right:calc(16px + env(safe-area-inset-right,0px));top:0;height:10vh;display:flex;flex-direction:column;justify-content:center;z-index:5;pointer-events:none;opacity:0;transition:opacity .15s;text-align:right;color:#fff;font:500 15px/1 var(--f-body,system-ui);letter-spacing:.02em}
@@ -8,6 +10,7 @@ const CSS = `.hold-skip{position:absolute;right:calc(16px + env(safe-area-inset-
 
 export class HoldSkip {
   private t = -1;
+  private countedTo = 0;
   private el: HTMLDivElement | null = null;
   private fill: HTMLElement | null = null;
 
@@ -19,6 +22,7 @@ export class HoldSkip {
   down(): void {
     if (this.t >= 0) return;
     this.t = 0;
+    this.countedTo = performance.now();
     this.show(true);
   }
 
@@ -34,7 +38,10 @@ export class HoldSkip {
 
   frame(dt: number): void {
     if (this.t < 0) return;
-    this.t += dt;
+    const now = performance.now();
+    // a film's own step is cut short on a slow device, where the hold would take many times as long as it says
+    if (dt > 0) this.t += Math.max(dt, Math.min(PICTURE_MAX_S, (now - this.countedTo) / 1000));
+    this.countedTo = now;
     if (this.fill) this.fill.style.transform = `scaleX(${Math.min(1, this.t / HOLD_SKIP_S)})`;
     if (this.t >= HOLD_SKIP_S) {
       this.up();

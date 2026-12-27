@@ -16,6 +16,8 @@ export { default as cabins } from "./src/cabins/cabins.feature.ts";
 export { default as roadMoose } from "./src/roadmoose/roadMoose.feature.ts";
 export { default as race } from "./src/race/race.feature.ts";
 export { STANDUP_QID, Standup } from "./src/interiors/meetroom.ts";
+export { InteriorSystem } from "./src/interiors/index.ts";
+export { ArmDuel } from "./src/interiors/armDuel.ts";
 export { ShotSkiGlue } from "./src/player/shotski.ts";
 export { CongaGlue } from "./src/player/conga.ts";
 export { CABINS } from "./src/cabins/catalogue.ts";
@@ -56,22 +58,45 @@ function mount(feature, net, state, own = {}, handles = {}) {
   return mountFeature(feature, state, { own, handles: { net, ...handles } });
 }
 
+/** Rooms that show real speech bubbles. `bubbles` draws the friend where they were last heard and returns what they have said by then. */
+const roomWith = (net, own = {}) => {
+  const said = [];
+  const friend = net.remotes.map.get(FRIEND);
+  const rooms = bare(M.InteriorSystem, {
+    cur: "v12",
+    roomGeneration: 1,
+    remotes: () => net.remotes.map.values(),
+    remoteById: (id) => net.remotes.map.get(id),
+    remotePoses: new Map(),
+    pendingRemoteChat: [],
+    bubbles: { say: (text) => said.push(text) },
+  });
+  const interiors = anything({ ...own, chatBubble: (...m) => rooms.chatBubble(...m) });
+  const bubbles = () => {
+    rooms.flushRemoteChat();
+    assert.equal(said.length, 0, "nobody speaks before they are drawn");
+    friend.cur = friend.samples.at(-1);
+    if (friend.cur.interior === "v12") rooms.remotePoses.set(FRIEND, { tag: { position: { clone: () => ({}) } } });
+    rooms.flushRemoteChat();
+    return said;
+  };
+  return { interiors, bubbles };
+};
 const bar = (net) => {
-  const bubbles = [];
-  const duel = { onMsg: (...m) => bubbles.push(m), tick() {} };
-  const interiors = anything({ bar: { duel }, chatBubble: (...m) => bubbles.push(m) });
+  const duel = new M.ArmDuel();
+  const { interiors, bubbles } = roomWith(net, { bar: { duel } });
   mount(M.barShare, net, barState(), {}, { interiors });
   return { bubbles, duel };
 };
 check("a bar game's result", inBar, inPub, (net) => {
   const { bubbles } = bar(net);
   say(net, M.BARGAME_QID, "done", [0, 1, 6]);
-  return bubbles.length === 1;
+  return bubbles().length === 1;
 });
 check("an arm wrestling challenge", inBar, inPub, (net) => {
   const { bubbles, duel } = bar(net);
-  say(net, M.ARM_QID, "open", [FRIEND, 5, 0, 0]);
-  return bubbles.length === 1 && duel.link.inRoom(FRIEND);
+  for (let i = 0; i < 2; i++) say(net, M.ARM_QID, "open", [FRIEND, 5, 0, 0]);
+  return bubbles().length === 1 && duel.bout?.host === FRIEND;
 });
 check("steam in the sauna", inBar, inPub, (net) => {
   let steam = 0;
@@ -80,10 +105,10 @@ check("steam in the sauna", inBar, inPub, (net) => {
   return steam === 1;
 });
 check("the ice hole", inBar, inPub, (net) => {
-  let calls = 0;
-  mount(M.avanto, net, barState(), {}, { interiors: anything({ chatBubble: () => calls++ }) });
-  say(net, M.AVANTO_QID, "open", [FRIEND, 3, 777, 0]);
-  return calls === 1;
+  const { interiors, bubbles } = roomWith(net);
+  mount(M.avanto, net, barState(), {}, { interiors });
+  for (let i = 0; i < 2; i++) say(net, M.AVANTO_QID, "open", [FRIEND, 3, 777, 0]);
+  return bubbles().length === 1;
 });
 {
   const room = `${M.CABINS[0].id}:abc123`;
@@ -92,6 +117,19 @@ check("the ice hole", inBar, inPub, (net) => {
     mount(M.cabins, net, { ...barState(), interior: { id: room, x: 1, z: 1, yaw: 0 } }, {}, { interiors: anything({ refreshRoom: (id) => drawn.push(id) }) });
     say(net, M.CABIN_QID, "prog", [room, 3, 0]);
     return drawn.includes(room);
+  });
+  check("a cabin whose key goes back", place(1, 1, room), inPub, (net) => {
+    let out = false;
+    const { run } = mount(
+      M.cabins,
+      net,
+      { ...barState(), interior: { id: room, x: 1, z: 1, yaw: 0 } },
+      {},
+      { interiors: anything({ exit: () => (out = true) }) },
+    );
+    say(net, M.CABIN_QID, "leave", [room]);
+    run(0.2);
+    return out;
   });
 }
 check("the moose on the road", place(50, 0), place(500, 0), (net) => {
@@ -127,7 +165,7 @@ for (const [name, inside, elsewhere] of [
     return commands.length === 1 && commands[0].cmd.who === FRIEND;
   });
 
-const conga = (net, roster) =>
+const conga = (net, roster, own = {}) =>
   bare(M.CongaGlue, {
     o: { net, getState: () => ({}), toast() {} },
     joinToasts: { ok: () => false },
@@ -136,6 +174,7 @@ const conga = (net, roster) =>
     roster,
     heads: new Map(),
     pos: () => ({ x: 0, z: 0 }),
+    ...own,
   });
 check("joining a conga line", place(3, 0), place(500, 0), (net) => {
   const line = conga(net, []);
@@ -147,6 +186,33 @@ check("joining the far end of a conga line", place(43, 0), place(500, 0), (net) 
   const line = conga(net, [3]);
   line.receive(FRIEND, "Friend", "join", [SELF, 7]);
   return line.roster.includes(FRIEND);
+});
+check("staying in a conga line in a bar", inBar, inPub, (net) => {
+  const state = { ...barState(), player: { mode: "inside", vx: 1, vz: 0 } };
+  const line = conga(net, [], {
+    o: { net, getState: () => state, toast() {}, npcs: { pedestrians: { congaFollowers: 0 } } },
+    joinToasts: { ok: () => true },
+    pos: () => ({ x: 3, y: 0, z: 3 }),
+    room: "v12",
+    rosterT: 1,
+    stillT: 0,
+    inF: new Map(),
+    inCand: [],
+    inCandPos: [],
+    tmp: [0, 0, 0, 0],
+    mine: { a: new Float32Array(384), n: 0, c: 0, hx: 0, hy: 0, hz: 0, room: "" },
+    drumIdx: 0,
+    cue: { classList: { toggle() {} } },
+    tuneLines() {},
+    showCue() {},
+    setCue() {},
+    recruitIndoors() {},
+  });
+  line.receive(FRIEND, "Friend", "join", [SELF, 7]);
+  const joined = line.roster.includes(FRIEND);
+  line.update(0.016, state);
+  assert.equal(line.roster.includes(FRIEND), joined, "whoever was let in is still in the line a frame later");
+  return joined;
 });
 console.log("friendcame-unit: ok");
 process.exit(0);

@@ -12,7 +12,7 @@ export { LootNet } from "./src/loot/net.ts";
 export { GiveNet } from "./src/social/give.ts";
 export { PlayerGive } from "./src/social/players.ts";`,
 });
-const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = await import(
+const { senderNear, senderAway, senderInRoom, HeardLimit, LootNet, GiveNet, PlayerGive } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -33,6 +33,8 @@ const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = awa
     ],
   ]);
   const near = [1, 2, 3, 4, 5].map((id) => senderNear(map, id, 0, 0, 10));
+  const rooms = [senderInRoom(map, 2, "bar"), senderInRoom(map, 2, "pub"), senderInRoom(map, 1, ""), senderInRoom(map, 3, undefined)];
+  assert.deepEqual(rooms, [true, false, false, false], "outdoors nobody shares a room with me, whether their place is known or not");
   assert.deepEqual(near, [true, false, false, true, false], "near means outdoors, known, and at the newest place heard");
   const away = [1, 2, 3, 4, 5].map((id) => senderAway(map, id, 0, 0, 10));
   assert.ok(senderAway(new Map([[1, { cur: { x: 50, z: 0, interior: "" } }]]), 1, 0, 0, 10), "who is seen elsewhere outdoors is");

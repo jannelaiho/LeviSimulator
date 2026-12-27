@@ -11,7 +11,7 @@ import { idlePose, stridePhase, walkPose } from "../npc/anim";
 import { Bubbles } from "../npc/talk";
 import type { Pose } from "../npc/rig";
 import type { Net } from "../net";
-import { HeardLimit, senderBeside } from "../net/heard";
+import { heardIn, HeardLimit, senderBeside } from "../net/heard";
 import type { InteriorSystem } from "../interiors";
 import type { Spot } from "../interiors/layout";
 import { CONGA_MAX_PLAYERS, CONGA_QID } from "../net/protocol";
@@ -483,7 +483,7 @@ export class CongaGlue {
       }
       for (let i = this.roster.length - 1; i >= 0; i--) {
         const r = net.remotes.map.get(this.roster[i]);
-        if (!r || !r.cur || r.cur.interior !== room) this.roster.splice(i, 1), (this.rosterT = 0);
+        if (!r || !heardIn(r, room)) this.roster.splice(i, 1), (this.rosterT = 0);
       }
       this.rosterT -= dt;
       if (this.rosterT <= 0 && net.selfId) {

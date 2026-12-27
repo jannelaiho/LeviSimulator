@@ -1,5 +1,6 @@
 type Spot = { x: number; z: number; interior?: string };
-export type HeardPlayers = ReadonlyMap<number, { cur: Spot | null; samples?: readonly Spot[] }>;
+type HeardPlayer = { cur: Spot | null; samples?: readonly Spot[] };
+export type HeardPlayers = ReadonlyMap<number, HeardPlayer>;
 
 const within = (c: Spot | null | undefined, x: number, z: number, room: string, m: number): boolean =>
   !!c && (c.interior ?? "") === room && Math.hypot(c.x - x, c.z - z) <= m;
@@ -16,10 +17,15 @@ export const senderBeside = (players: HeardPlayers, id: number, here: Spot, m: n
 
 export const senderNear = (players: HeardPlayers, id: number, x: number, z: number, m: number): boolean => heardWithin(players, id, x, z, "", m);
 
+const isIn = (c: Spot | null | undefined, room: string): boolean => !!c && (c.interior ?? "") === room;
+
+/** Whether a player is drawn in this room or was last heard there. The room "" is outdoors. */
+export const heardIn = (p: HeardPlayer, room: string): boolean => isIn(p.cur, room) || isIn(p.samples?.at(-1), room);
+
 /** Whether a player who sent a message is anywhere in this room. Nobody is in no room. */
 export function senderInRoom(players: HeardPlayers, id: number, room: string | undefined): boolean {
   const p = players.get(id);
-  return !!p && !!room && (p.cur?.interior === room || p.samples?.at(-1)?.interior === room);
+  return !!p && !!room && heardIn(p, room);
 }
 
 /** Whether a player is known to be outdoors somewhere that is not `here`. One indoors, or whose place is not known yet, may have been there. */

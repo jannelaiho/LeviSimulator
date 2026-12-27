@@ -1,9 +1,10 @@
-import { keyText, withKeyLayout } from "../ui/keyLayout";
+import { keyName, keyText, withKeyLayout } from "../ui/keyLayout";
 import type { SimState } from "../sim";
 import { isGun } from "../combat/weapons";
 import { AT_HUB, RadialWheel, type WheelSlot } from "../ui/radialWheel";
 import {
   cycleAt,
+  extraKey,
   extraMember,
   FAMILY_NAME,
   fixedMember,
@@ -439,7 +440,9 @@ export class TabWheel {
       const st = gear ? this.stacks[i] : null;
       if (!e) return { icon: "", label: st ? FAMILY_NAME[st.fam] : "", disabled: true };
       const n = st?.members.length ?? 0;
+      const extra = extraKey(i);
       return {
+        key: extra ? keyName(extra) : undefined,
         icon: WHEEL_ICON[e.icon],
         label: ringLabel(e.label),
         full: e.label,

@@ -10,7 +10,9 @@ import { person } from "../airporterrands/tourist";
 import { FEAT, type Look } from "../npc/rig";
 import { hash01 } from "../npc/rng";
 import { onFoot } from "../player/onFoot";
+import { toRealNewYear } from "../season";
 import {
+  asideAt,
   CATCH_R,
   DRONES,
   formation,
@@ -87,6 +89,8 @@ interface Show {
   events: Handles["events"];
   sq: readonly number[];
   sky: Vec3;
+  /** the way from the square to the slope, one metre long */
+  ahead: readonly [number, number];
   crew: THREE.Group;
   collector: THREE.Group;
   drone: THREE.Group;
@@ -148,6 +152,13 @@ const reset = (k: Show): void => {
   k.startedId = "";
   k.marked = false;
   k.events.setErrand("drone", null);
+};
+
+const placeSky = (sky: Vec3, sq: readonly number[], [ax, az]: readonly [number, number], left: number): void => {
+  const c = Math.cos(left) * SHOW_OFF;
+  const s = Math.sin(left) * SHOW_OFF;
+  sky[0] = sq[0] + ax * c + az * s;
+  sky[2] = sq[1] + az * c - ax * s;
 };
 
 const slotPos = (k: Show, i: number, t: number, px: number, pz: number, out: Vec3): void => {
@@ -304,6 +315,7 @@ const onFrame = (k: Show, f: FrameInfo): void => {
     if (k.hum.tick(f.dt)) audio.playOutdoors("droneHum", k.sky[0], k.sky[1], k.sky[2], { gain: 0.6, ref: 25 });
   }
 
+  placeSky(k.sky, k.sq, k.ahead, asideAt(toRealNewYear()));
   fillFormation(k, f.clock, p);
   k.drone.visible = false;
   if (k.tR !== null && k.taken !== "return") stepRogue(k, k.tR, f.clock, p);
@@ -414,11 +426,9 @@ function createShow(ctx: AppContext): Show {
   const { path } = events.places.torch;
   const slope = path.at(path.total / 2);
   const away = Math.hypot(slope[0] - sq[0], slope[1] - sq[1]) || 1;
-  const sky: Vec3 = [
-    sq[0] + ((slope[0] - sq[0]) / away) * SHOW_OFF,
-    ctx.world.heightAt(sq[0], sq[1]) + SHOW_ALT,
-    sq[1] + ((slope[1] - sq[1]) / away) * SHOW_OFF,
-  ];
+  const ahead = [(slope[0] - sq[0]) / away, (slope[1] - sq[1]) / away] as const;
+  const sky: Vec3 = [0, ctx.world.heightAt(sq[0], sq[1]) + SHOW_ALT, 0];
+  placeSky(sky, sq, ahead, 0);
   const crew = person(ctx, "drone:crew", dressCrew, "local").at;
   const collector = person(ctx, "drone:collector").at;
   const drone = buildDrone();
@@ -446,6 +456,7 @@ function createShow(ctx: AppContext): Show {
     events,
     sq,
     sky,
+    ahead,
     crew,
     collector,
     drone,

@@ -8,6 +8,7 @@ import type { Forest } from "./trees";
 import { artMaterial } from "../art/hooks";
 import { type GlowUniforms, applyGlow } from "./lights";
 import { C, Chunked, deferredMeshes, Proto, box, cyl, deform, place, rod, sphere, type Part } from "./mesh";
+import { phoneMast } from "./phoneMast";
 import { distSqToSegment, rng } from "./util";
 import { tourKeepClear } from "../../../places/levi/content/tours/sites";
 import { addThinPole } from "./thinSolids";
@@ -410,31 +411,7 @@ export class Nature {
         z = mz + Math.sin(k * 2.4) * (2 + k);
       }
       const g = this.y(x, z);
-      const green = C("#3d6b4a"),
-        parts: { geo: THREE.BufferGeometry; color: THREE.Color }[] = [];
-      const w0 = H > 40 ? 1.9 : 1.2,
-        w1 = H > 40 ? 1.0 : 0.9;
-      const leg = (k: number, f: number) => {
-        const a = (k / 3) * Math.PI * 2,
-          w = w0 + (w1 - w0) * f;
-        return new THREE.Vector3(Math.cos(a) * w * 0.58, f * H, Math.sin(a) * w * 0.58);
-      };
-      for (let k = 0; k < 3; k++) parts.push({ geo: rod(leg(k, 0), leg(k, 1), 0.06, 3), color: green });
-      const step = H > 40 ? 2.4 : 1.8;
-      for (let y = step; y < H; y += step) {
-        const f0 = (y - step) / H,
-          f1 = y / H;
-        for (let k = 0; k < 3; k++) {
-          parts.push({ geo: rod(leg(k, f1), leg((k + 1) % 3, f1), 0.025, 3), color: green });
-          parts.push({ geo: rod(leg(k, f0), leg((k + 1) % 3, f1), 0.02, 3), color: green });
-        }
-      }
-      for (let k = 0; k < 3; k++) {
-        const p = leg(k, 0.93);
-        parts.push({ geo: box(0.3, 2.2, 0.12, p.x * 1.6, H - 3, p.z * 1.6), color: C("#d9dcdf") });
-      }
-      parts.push({ geo: cyl(0.45, 0.45, 0.2, 10, 0, H * 0.62, w0 * 0.5).rotateX(Math.PI / 2), color: C("#d9dcdf") });
-      parts.push({ geo: box(0.05, 4, 0.05, 0, H + 2, 0), color: C("#9aa0a6") });
+      const { parts, leg, foot } = phoneMast(H);
       for (let k = 0; k < 3; k++) {
         const a = (k / 3) * Math.PI * 2 + 0.5,
           R = H * 0.55;
@@ -453,8 +430,8 @@ export class Nature {
         this.q.addBox(x + 3.6, z + 0.5, 1.6, 1.5, 0, 2.4);
       }
       this.far.at(x, z).add(new Proto(parts), place(x, g, z, 0, 1, 1, 1, this.m));
-      this.q.addCircle(x, z, w0 * 0.6);
-      addTallSolid(x, z, w0 * 0.6, g + H + 4);
+      this.q.addCircle(x, z, foot * 0.6);
+      addTallSolid(x, z, foot * 0.6, g + H + 4);
       this.placed.push(x, z, H * 0.6);
       red.push(x, g + H + 0.2, z, x, g + H * 0.5, z);
       this.count("masts");

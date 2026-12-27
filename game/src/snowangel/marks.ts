@@ -225,12 +225,17 @@ export class AngelMarks {
     for (let k = 1; k <= MAX_MARKS; k++) {
       const i = (this.head - k + MAX_MARKS) % MAX_MARKS;
       if (!this.lives(i) || this.a.array[i * 4 + 2] * hx + this.a.array[i * 4 + 3] * hz < SAME_WAY) continue;
-      const mid = this.c.array[i * 3 + 1] / 2 - (FEET_M * this.c.array[i * 3 + 1]) / MARK_L;
-      const fx = this.a.array[i * 4] - this.a.array[i * 4 + 2] * mid;
-      const fz = this.a.array[i * 4 + 1] - this.a.array[i * 4 + 3] * mid;
-      if (Math.hypot(fx - x, fz - z) <= m) return i;
+      if (this.feetAt(i, x, z, m)) return i;
     }
     return -1;
+  }
+
+  feetAt(i: number, x: number, z: number, m: number): boolean {
+    if (!this.lives(i)) return false;
+    const mid = this.c.array[i * 3 + 1] / 2 - (FEET_M * this.c.array[i * 3 + 1]) / MARK_L;
+    const fx = this.a.array[i * 4] - this.a.array[i * 4 + 2] * mid;
+    const fz = this.a.array[i * 4 + 1] - this.a.array[i * 4 + 3] * mid;
+    return Math.hypot(fx - x, fz - z) <= m;
   }
 
   lives(i: number): boolean {

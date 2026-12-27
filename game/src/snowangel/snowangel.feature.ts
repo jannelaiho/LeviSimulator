@@ -28,6 +28,7 @@ interface AngelSt {
   state: SimState | null;
   own: Lying | null;
   seen: Map<number, number>;
+  watched: Map<number, number>;
   heard: HeardLimit;
 }
 
@@ -92,6 +93,7 @@ function watchFriends(st: AngelSt): void {
       if (!deepSnow(h.x, h.z, h.yaw)) continue;
       mark = land(st, h.x, h.z, h.yaw, r.look.scale ?? 1);
       st.seen.set(r.id, mark);
+      st.watched.set(r.id, mark);
     }
     st.marks.press(mark, pressedAt(at), depthAt(at));
   }
@@ -103,7 +105,8 @@ function hear(st: AngelSt, id: number, op: string, data: unknown[]): void {
   const a = readDone(data);
   if (!a || !senderNear(net.remotes.map, id, a.x, a.z, SENDER_M) || !st.heard.ok(id)) return;
   const marks = st.marks;
-  let mark = marks.near(a.x, a.z, a.yaw, SAME_M);
+  const watched = st.watched.get(id) ?? -1;
+  let mark = watched >= 0 && marks.feetAt(watched, a.x, a.z, SAME_M) ? watched : marks.near(a.x, a.z, a.yaw, SAME_M);
   if (mark < 0) mark = marks.add(a.x, a.z, a.yaw, net.remotes.map.get(id)?.look.scale ?? 1);
   marks.press(mark, a.pressed, a.depth);
 }
@@ -113,6 +116,7 @@ function update(st: AngelSt, dt: number, s: SimState): void {
     st.state = s;
     st.own = null;
     st.seen.clear();
+    st.watched.clear();
     st.marks.clear();
   }
   if (st.own) lie(st, st.own, dt, s);
@@ -134,7 +138,7 @@ export default defineFeature("snowangel", {
   mount(ctx) {
     const { scene, world } = ctx;
     const marks = new AngelMarks(scene, world.ground, (x, z) => world.heightAt(x, z) - world.ground.hf.heightAt(x, z));
-    const st: AngelSt = { ctx, marks, state: null, own: null, seen: new Map(), heard: new HeardLimit(2, 10) };
+    const st: AngelSt = { ctx, marks, state: null, own: null, seen: new Map(), watched: new Map(), heard: new HeardLimit(2, 10) };
     const net = ctx.get("net");
     const { avatar } = ctx;
     const pose = avatar.emote;

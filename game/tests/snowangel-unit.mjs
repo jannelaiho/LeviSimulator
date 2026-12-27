@@ -330,6 +330,11 @@ assert.ok(marks.count === 0 && !marks.drawn, "a new round starts without marks")
     g.friend.cur.flags = 0;
     g.run(0.1);
     assert.equal(g.st.seen.size, 0, "a friend who got up is forgotten");
+    g.st.heard = { ok: () => true };
+    g.net.hearQuest(7, "friend", "done", M.ANGEL_QID, M.doneData({ x: -60, z: 0, yaw: 1.04, pressed: 1, depth: 0.2 }));
+    assert.equal(g.st.marks.count, 1, "a friend who turned while falling back still has one angel, not two crossed");
+    g.net.hearQuest(7, "friend", "done", M.ANGEL_QID, M.doneData({ x: -63, z: 0, yaw: 0, pressed: 1, depth: 0.2 }));
+    assert.equal(g.st.marks.count, 2, "their next one elsewhere is a new mark");
   }
 }
 

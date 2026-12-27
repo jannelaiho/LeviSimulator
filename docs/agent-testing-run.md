@@ -29,6 +29,9 @@ Headless browsers are heavy on this game, and several agents may share one machi
   Chromium it knows, and with Chromium's own in a newer one, so the newer one looks slower than it is. Run both without it, as
   GitHub's runner does: `env -u SWIFTSHADER_ANY_CHROMIUM -u CHROMIUM_WEBGL_RENDERER -u SWIFTSHADER_THREADS -u ANGLE_FEATURE_OVERRIDES_ENABLED -u ANGLE_FEATURE_OVERRIDES_DISABLED node …`.
   A difference that is gone on another driver (Mesa: `--use-angle=vulkan` with `VK_DRIVER_FILES` set to its `lvp_icd.json`) comes from Chromium's software renderer, not from the game.
+- **A preview can be opened from a cloud session** (`*.rotsi.workers.dev`), with `curl`, Node or the built-in Chromium, so try a
+  change there yourself. How to deploy one: [agent-pull-requests.md](agent-pull-requests.md). If the address is refused, the
+  session's network policy does not allow it: read the `start` job of `Deploy branch preview` instead.
 - Prove logic with a unit test where that shows the same thing.
 - Memory growth (a leak no unit test sees): `sh tests/e2e/gate.sh node tests/e2e/look-growth.mjs <url>` prints what a phone and a computer hold at the title screen and after each round of places (`--rounds 20` for a long run), and exits 1 when a later round grew by more than `--limit` MB, or when throwing, dropping a drink, taking and leaving a car and setting up the mölkky pins again leaves new GPU buffers or vertex arrays.
 

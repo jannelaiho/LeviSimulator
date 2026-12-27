@@ -75,12 +75,14 @@ let hear;
 let online = true;
 let catchUp = true;
 let bends = 0;
+let refuseMark = false;
+let tries = 0;
 M.handCue.fn = () => (bends++, () => true);
 const net = {
   selfId: 7,
   client: { isOnline: true, room: "levi" },
-  sendQuest: (op, _q, data) => online && !!sent.push([op, ...data]),
-  sendCatchUp: (op, _q, data) => online && catchUp && !!sent.push([op, ...data]),
+  sendQuest: (op, _q, data) => online && !refuseMark && !!sent.push([op, ...data]),
+  sendCatchUp: (op, _q, data) => (tries++, online && catchUp && !!sent.push([op, ...data])),
   listenQuest: (_, h) => ((hear = h), () => {}),
 };
 const villager = { x: 0, y: 0, z: 0, h: 1.8, r: 0.4, role: "tourist", fight: null };
@@ -131,7 +133,7 @@ run(1);
 const facing = D().left;
 ok(facing < M.PIECES, "nothing appears in front of a player who is looking at the square");
 lookFrom(SQ[0] + 30, SQ[1], SQ[0] + 200, SQ[1]);
-run(1);
+run(2.5);
 ok(D().left === M.PIECES && mesh.visible, "they lie there once the player has looked away");
 ok(sent.length === 1 && sent[0][0] === "pass" && sent[0][1] === D().day, "a player who comes asks the room which are gone already");
 
@@ -139,15 +141,15 @@ s = game(at(7));
 sent.length = 0;
 run(0.1);
 ok(D().left === M.PIECES && mesh.visible, "a player who starts in the morning finds them all at once");
-run(7);
+run(9);
 ok(sent.length === 2 && sent[1][0] === "pass", "a question that nobody answered is asked once more");
 run(14);
 ok(sent.length === 2, "and then no more");
 s = game(at(7));
 sent.length = 0;
-run(0.1);
+run(2.5);
 hear(9, "Bea", "roster", [D().day, 1 << 11]);
-run(7);
+run(9);
 ok(sent.length === 1 && D().left === M.PIECES - 1, "an answered one is not asked again");
 s = game(at(7));
 run(8);
@@ -214,8 +216,30 @@ run(3);
 catchUp = true;
 run(1);
 ok(sent.length === 3, "an answer that found no room is sent again");
+hear(9, "Bea", "pass", [D().day]);
+run(3, true, true);
+ok(sent.length === 4, "a friend who asks while the player has the map open is answered too");
+hear(9, "Bea", "mark", [D().day, 0b1]);
+run(3);
+ok(sent.length === 5 && sent[4].join() === `roster,${D().day},127`, "a friend who knows less is told the rest");
+hear(9, "Bea", "mark", [D().day, 0b1111111]);
+run(3);
+ok(sent.length === 5, "and one who knows it all is not");
+refuseMark = true;
+standAt(pieces[7]);
+rockets.use(s);
+refuseMark = false;
+run(1);
+ok(sent.length === 6 && sent[5].join() === `roster,${D().day},255`, "a pick-up that could not be told at once is told a moment later");
+net.client.isOnline = false;
+run(1);
+ok(D().gone === 255 && D().left === M.PIECES - 8, "a dropped connection changes nothing on the square");
+net.client.isOnline = true;
+sent.length = 0;
+run(2.5);
+ok(D().gone === 255 && sent.length === 1 && sent[0][0] === "pass", "and when it is back the player asks the room again");
 
-for (let i = 7; i < M.PIECES - 1; i++) {
+for (let i = 8; i < M.PIECES - 1; i++) {
   standAt(pieces[i]);
   rockets.use(s);
 }
@@ -228,9 +252,11 @@ s.time = at(7) + 1440;
 lookFrom(SQ[0] + 30, SQ[1], SQ[0] + 200, SQ[1]);
 run(1);
 ok(D().left === M.PIECES && D().gone === 0, "the next morning there are new ones");
+standAt(D().pieces[0]);
+const outside = rockets.label(s);
 s.interior = "v1";
 run(0.1);
-ok(!mesh.visible && rockets.label(s) === null, "indoors they are neither drawn nor in reach");
+ok(outside !== null && !mesh.visible && rockets.label(s) === null, "indoors they are neither drawn nor in reach");
 s.interior = null;
 s.time = at(12, 5) + 1440;
 lookFrom(SQ[0] + 30, SQ[1], SQ[0], SQ[1]);
@@ -247,9 +273,9 @@ ok(D().left === 0, "in late January nothing lies there");
 day(2027, 1, 1);
 online = net.client.isOnline = false;
 s = game(at(7));
-sent.length = 0;
-run(0.1);
-ok(D().left === M.PIECES && sent.length === 0, "playing alone it works without a room");
+tries = 0;
+run(3);
+ok(D().left === M.PIECES && tries === 0, "playing alone it works without a room");
 run(0.1, false);
 ok(!mesh.visible, "on the title screen nothing is drawn");
 

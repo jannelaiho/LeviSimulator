@@ -1,5 +1,4 @@
 import { isInt } from "../net/checks.ts";
-import type { WireState } from "../net/protocol";
 import { ALL_GONE, DAY_MAX } from "./limits.ts";
 
 /**
@@ -15,6 +14,3 @@ export function validSpent(op: string, data: readonly unknown[]): boolean {
   if (op === "pass") return data.length === 1;
   return (op === "mark" || op === "roster") && data.length === 2 && isInt(data[1], 1, ALL_GONE);
 }
-
-export const maySpent = (op: string, data: readonly unknown[], sender: WireState | null): boolean =>
-  validSpent(op, data) && (op !== "mark" || (!!sender && !sender[11]));

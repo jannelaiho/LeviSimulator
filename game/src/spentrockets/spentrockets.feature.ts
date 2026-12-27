@@ -25,7 +25,7 @@ declare module "../features/context" {
 const DAY_MIN = 1440;
 const SEEN_M = 150;
 const REACH_M = 1.7;
-const ROOM_M = 0.35;
+const ROOM_M = 1;
 const LOOK_S = 0.4;
 const CHANGES_UNSEEN_M = 60;
 const SPARK_M = 9;
@@ -35,6 +35,7 @@ const THANKS_EVERY_S = 4;
 const ANSWER_S = [0.5, 2.5] as const;
 const ASKS = 2;
 const ASKS_AGAIN_S = 6;
+const ASKS_WITHIN_S = 2;
 
 class SpentRockets {
   private readonly litter: Litter;
@@ -48,7 +49,8 @@ class SpentRockets {
   private readonly cz: number;
   private pieces: (Piece | null)[] = [];
   private state: SimState | null = null;
-  private key = "";
+  private room = "";
+  private online = false;
   private day = -1;
   private gone = 0;
   private shown = 0;
@@ -116,7 +118,7 @@ class SpentRockets {
     this.gone |= 1 << i;
     this.shown &= ~(1 << i);
     this.redraw();
-    this.ctx.get("net").sendQuest("mark", SPENT_QID, [this.day, this.gone]);
+    if (!this.ctx.get("net").sendQuest("mark", SPENT_QID, [this.day, this.gone])) this.answerIn = LOOK_S;
     this.thank(c, this.left());
     return true;
   }
@@ -160,28 +162,31 @@ class SpentRockets {
   hear(id: number, op: string, data: readonly unknown[]): void {
     const net = this.ctx.get("net");
     if (id === net.selfId || !validSpent(op, data) || data[0] !== this.day) return;
-    if (op === "pass") {
-      if (this.gone && this.answerIn <= 0) this.answerIn = ANSWER_S[0] + Math.random() * (ANSWER_S[1] - ANSWER_S[0]);
-      return;
-    }
+    if (op === "pass") return this.answerSoon();
     const theirs = data[1] as number;
     this.asks = 0;
     if ((theirs & this.gone) === this.gone) this.answerIn = 0;
+    else this.answerSoon();
     if ((theirs | this.gone) === this.gone) return;
     this.gone |= theirs;
     this.shown &= ~theirs;
     this.redraw();
   }
 
+  private answerSoon(): void {
+    if (this.gone && this.answerIn <= 0) this.answerIn = ANSWER_S[0] + Math.random() * (ANSWER_S[1] - ANSWER_S[0]);
+  }
+
   private redraw(): void {
     this.litter.write(this.pieces, this.shown, this.heightAt);
   }
 
-  private talk(dt: number): void {
+  private talk(dt: number, close: boolean): void {
     const net = this.ctx.get("net");
-    if (this.asks > 0 && (this.askIn -= dt) <= 0 && net.sendCatchUp("pass", SPENT_QID, [this.day])) {
-      this.asks--;
-      this.askIn = ASKS_AGAIN_S;
+    if (close && this.asks > 0 && (this.askIn -= dt) <= 0) {
+      const sent = net.sendCatchUp("pass", SPENT_QID, [this.day]);
+      if (sent) this.asks--;
+      this.askIn = sent ? ASKS_AGAIN_S : LOOK_S;
     }
     if (this.answerIn <= 0) return;
     this.answerIn -= dt;
@@ -227,29 +232,33 @@ class SpentRockets {
     spark.scale.setScalar(0.25 + 0.2 * k);
   }
 
-  update(dt: number, s: SimState): void {
+  /** `real` runs on while the game is paused, so that a friend who asks is still answered. */
+  update(dt: number, real: number, s: SimState): void {
     const fresh = s !== this.state;
     this.state = s;
     if (this.noteLeft > 0) this.noteLeft -= dt;
     if (this.thanksIn > 0) this.thanksIn -= dt;
-    const net = this.ctx.get("net");
+    const { client } = this.ctx.get("net");
     const day = Math.floor(s.time / DAY_MIN) + this.ctx.get("worldClock").dayShift;
-    const key = `${net.client.isOnline ? net.client.room : ""}:${day}`;
     const lying = liesNow(s.time, season().id === "nye");
     const p = s.player;
     const close = Math.hypot(p.x - this.cx, p.z - this.cz) < SEEN_M;
-    if (key !== this.key || fresh) {
-      this.key = key;
+    if (day !== this.day || fresh) {
       this.day = day;
       this.gone = this.shown = 0;
       this.pieces.length = 0;
-      this.asks = net.client.isOnline ? ASKS : 0;
-      this.askIn = 0;
-      this.answerIn = 0;
+      this.online = false;
+      this.answerIn = this.asks = 0;
       this.redraw();
     }
+    if (client.isOnline !== this.online || (client.isOnline && client.room !== this.room)) {
+      this.online = client.isOnline;
+      this.room = client.room;
+      this.asks = this.online ? ASKS : 0;
+      this.askIn = Math.random() * ASKS_WITHIN_S;
+    }
     if (lying && close && !this.pieces.length) this.pieces = scatter(day, this.cx, this.cz, (x, z) => !touchesSolid(this.ctx.world, x, z, ROOM_M));
-    if (lying) this.talk(dt);
+    if (lying) this.talk(real, close);
     this.lookIn -= dt;
     if (fresh || this.lookIn <= 0) {
       this.lookIn = LOOK_S;
@@ -290,7 +299,7 @@ export default defineFeature("spentrockets", {
     ctx.onDispose(ctx.get("net").listenQuest(SPENT_QID, (id, _nick, op, data) => rockets.hear(id, op, data)));
     ctx.onPromptNote(() => rockets.prompt());
     ctx.onFrame("afterNpcs", (f) => {
-      if (f.playing) rockets.update(f.paused ? 0 : f.dt, f.state);
+      if (f.playing) rockets.update(f.paused ? 0 : f.dt, f.dt, f.state);
       else rockets.stop();
     });
     ctx.onDispose(() => rockets.dispose());

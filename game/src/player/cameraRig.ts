@@ -98,6 +98,10 @@ export class CameraRig {
   scopeMag = 4;
   private fovBase = 0;
   focus: THREE.Vector3 | null = null;
+  /** How near the camera comes to `focus`. */
+  focusDist = 3.2;
+  /** How far to the player's right the camera steps to see `focus` past them; negative is left. */
+  focusSide = 1.1;
   private focusK = 0;
   private spdK = 0;
   private lead = 0;
@@ -237,8 +241,8 @@ export class CameraRig {
     pitch = this.avoidWall(ox, oz, px, py, pz, oy, pitch, dist, dt, heightAt, blocked);
     dist = Math.min(dist, this.boom);
     const fk = this.aimTarget(px, py, pz, ox, oz, p, heading, sk, skiing, dt);
-    if (fk && this.focus) dist += (3.2 - dist) * fk;
-    const sh = 1.1 * fk;
+    if (fk && this.focus) dist += (this.focusDist - dist) * fk;
+    const sh = this.focusSide * fk;
     const fresh = !this.initialised;
     this.settleCamera(ox, oz, py, pitch, oy, dist, fk, heightAt, intox, time, dt, blocked);
     if (clearLogEnds && aim < 1) {
@@ -250,7 +254,7 @@ export class CameraRig {
     this.selfie = false;
     this.airDip(p, skiing, dt);
     this.scopeView(px, py, pz, pitch);
-    if (sh > 0) {
+    if (sh) {
       this.camera.position.x += Math.cos(this.yaw) * sh;
       this.camera.position.z -= Math.sin(this.yaw) * sh;
     }

@@ -1,0 +1,160 @@
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { buildWorld, bundleWorld } from "./helpers/world.mjs";
+
+installBrowserStubs();
+const M = await bundleWorld(`
+export * from "./src/newyeartin/cast.ts";
+export * from "./src/newyeartin/wire.ts";
+export { SHAPES, lumpBlobs } from "./src/newyeartin/shapes.ts";
+export { TinStand, FEET, BUCKET, FIRE } from "./src/newyeartin/stand.ts";
+export { LADLE_EMOTE, TIN_OUT_EMOTE, castingPose } from "./src/newyeartin/pose.ts";
+export { emoteToBits, emoteFromBits, isEmoting } from "./src/player/emotes.ts";
+export { newPose } from "./src/npc/rig.ts";
+export { pointAnchor } from "./src/place/anchors.ts";
+export { distToWalkway, walkways, WALKWAY_HALF_W } from "./src/world/walkways.ts";
+export { crowdPlaces } from "./src/season/newYear.ts";
+export { activeEntries } from "./src/guide/catalogue.ts";
+export { seasonAt } from "./src/season/calendar.ts";
+`);
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const seeds = Array.from({ length: 1500 }, (_, i) => i * 6661);
+const shapes = Object.keys(M.SHAPES);
+const count = Object.fromEntries(shapes.map((id) => [id, 0]));
+for (const s of seeds) count[M.shapeOf(s)]++;
+ok(
+  shapes.every((id) => count[id] > 60),
+  `every shape comes up often enough (${JSON.stringify(count)})`,
+);
+const fortunes = new Set(seeds.map((s) => M.fortuneOf(s)));
+ok(fortunes.size === shapes.length * 3, `every fortune is told by some lump (${fortunes.size})`);
+ok(
+  [...fortunes].every((f) => f.length <= 80 && !/undefined/.test(f)),
+  "a fortune fits on the subtitle strip",
+);
+
+const outline = (b) => b.map((q) => [q.x, q.y, q.z, q.r].map((n) => n.toFixed(3)).join()).join(";");
+for (const id of shapes) {
+  const lumps = [11, 222, 3333, 44444].map((s) => M.lumpBlobs(id, s));
+  ok(
+    new Set(lumps.map(outline)).size === 4 && outline(M.lumpBlobs(id, 11)) === outline(lumps[0]),
+    `${id}: each seed has a lump of its own, the same for a friend`,
+  );
+  ok(
+    lumps.every((b) => b.length < 160 && b.every((q) => Math.hypot(q.x, q.y) < 1.55 && Math.abs(q.z) < 1 && q.r > 0.02)),
+    `${id}: neither too many drops nor any far away`,
+  );
+}
+
+const seen = shapes.slice(0, 4);
+let n = 0;
+const random = () => (n += 0.6180339887) % 1;
+ok(
+  Array.from({ length: 200 }, () => M.freshSeed(seen, random)).every((s) => !seen.includes(M.shapeOf(s)) && M.validTin("open", [s])),
+  "the next lump looks like none of the last four, and its seed may be sent",
+);
+
+const cast = (melt, out = -1) => ({ seed: 5, by: 0, melt, out });
+ok(M.melted(cast(0)) === 0 && M.melted(cast(3)) > 0.1 && M.melted(cast(M.MELT_S)) === 1, "the horseshoe melts bit by bit");
+ok(!M.isReady(cast(M.MELT_S - 0.1)) && M.isReady(cast(M.MELT_S)) && !M.isReady(cast(M.MELT_S, 0)), "it can be tipped once, when all of it has melted");
+const left = Array.from({ length: 60 }, (_, i) => M.turnLeft(M.HOOK_S + i / 8));
+ok(left.every((a, i) => !i || a <= left[i - 1]) && M.turnLeft(M.READ_S) === 0, "the lump turns ever slower and faces the front when it is read");
+
+const pose = M.newPose();
+let finite = true;
+for (let t = 0; t < 12; t += 0.1) {
+  M.castingPose(pose, t, t, t < M.MELT_S ? -1 : t - M.MELT_S);
+  finite &&= [pose.shR, pose.elbowR, pose.torsoPitch, pose.headYaw].every(Number.isFinite);
+}
+ok(finite, "the pose is whole at every moment");
+ok(
+  [M.LADLE_EMOTE, M.TIN_OUT_EMOTE].every((id) => M.emoteFromBits(M.emoteToBits(id)) === id && M.isEmoting(M.emoteToBits(id))),
+  "friends see both poses",
+);
+
+const { world, keepClear, q, places, season, props, f } = buildWorld(M);
+const at = M.pointAnchor("newyear.tin");
+const yaw = Math.atan2(places.square[0] - at.x, places.square[1] - at.z);
+const local = (x, z) => [at.x + x * Math.cos(yaw) + z * Math.sin(yaw), at.z - x * Math.sin(yaw) + z * Math.cos(yaw)];
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const solids = M.TinStand.solids(at.x, at.z, yaw);
+const feet = local(M.FEET.x, M.FEET.z);
+let room = Infinity;
+for (let i = 0; i < solids.length; i += 3) {
+  const [x, z, r] = solids.slice(i, i + 3);
+  room = Math.min(room, far([x, z], feet) - r);
+  ok(
+    !q.collide(new M.WorldVector3(x, 0, z), r + 0.3) &&
+      !keepClear.hit(x, z, r) &&
+      M.distToWalkway(M.walkways(f), x, z) > M.WALKWAY_HALF_W + r &&
+      [...season.stalls, ...season.trees, season.stand].every((p) => far(p, [x, z]) > 2 + r) &&
+      props.knockables().every((k) => far([k.x, k.z], [x, z]) > r + 0.3),
+    `part ${i / 3} of the stand has room round it`,
+  );
+}
+ok(room > 0.35, `the player has room to stand before it (${room.toFixed(2)} m)`);
+ok(
+  M.crowdPlaces(places.square, () => false).every((p) => far([p.x, p.z], [at.x, at.z]) > 2.5),
+  "the New Year crowd does not stand in it",
+);
+const heights = [];
+for (let x = -2.4; x <= 1.4; x += 0.4) for (let z = -1; z <= 1.2; z += 0.4) heights.push(world.heightAt(...local(x, z)));
+ok(Math.max(...heights) - Math.min(...heights) < 0.25, `the ground is level enough (${(Math.max(...heights) - Math.min(...heights)).toFixed(2)} m)`);
+
+const stand = new M.TinStand();
+const hand = new M.WorldVector3(0.2, 1, 0.5);
+const c = cast(0);
+const shown = (name) => {
+  let out = false;
+  stand.group.traverse((o) => (out ||= o === stand[name] && o.visible));
+  return out;
+};
+stand.show(null, null);
+ok(!stand.ladle.group.visible && !shown("lump") && !shown("shadow"), "nothing is cast until somebody does");
+stand.show(c, hand);
+ok(stand.ladle.group.visible && !shown("lump"), "the ladle is out while the tin melts");
+Object.assign(c, { melt: M.MELT_S, out: M.READ_S });
+stand.show(c, null);
+ok(!stand.ladle.group.visible && shown("lump") && shown("shadow"), "the lump hangs there with its shadow behind it");
+stand.group.matrixAutoUpdate = false;
+stand.group.updateMatrixWorld(true);
+const drawnShadow = (out) => {
+  c.out = out;
+  stand.show(c, null);
+  stand.group.updateMatrixWorld();
+  return stand.shadow.matrixWorld.elements.map((e) => e.toFixed(4)).join();
+};
+ok(drawnShadow(M.HOOK_S + 1) !== drawnShadow(M.HOOK_S + 1.3), "the drawn shadow turns with the lump");
+ok(drawnShadow(M.READ_S) === drawnShadow(M.READ_S + 5), "and hangs still once it is read");
+const size = stand.lump.geometry.getAttribute("position").count / 3;
+let most = 0;
+for (const s of seeds.slice(0, 60)) {
+  c.seed = s;
+  stand.show(c, null);
+  const g = stand.lump.geometry;
+  most = Math.max(most, (g.index?.count ?? g.getAttribute("position").count) / 3);
+}
+ok(size > 0 && most < 8000, `a lump stays light (${Math.round(most)} triangles at most)`);
+stand.dispose();
+
+for (const [op, data, fine] of [
+  ["open", [0], true],
+  ["done", [9_999_999], true],
+  ["leave", [], true],
+  ["open", [], false],
+  ["open", ["1"], false],
+  ["done", [-1], false],
+  ["leave", [1], false],
+  ["roster", [1], false],
+])
+  ok(M.validTin(op, data) === fine, `${op} ${JSON.stringify(data)} is ${fine ? "taken" : "refused"}`);
+
+ok(M.seasonAt(Date.UTC(2026, 11, 27, 10)).id === "nye" && M.seasonAt(Date.UTC(2027, 0, 6, 10)).id === "nye", "27 December to 6 January are the season");
+ok(M.seasonAt(Date.UTC(2026, 11, 26, 10)).id !== "nye" && M.seasonAt(Date.UTC(2027, 0, 7, 10)).id !== "nye", "the days around it are not");
+
+process.exit(bad ? 1 : 0);

@@ -10,6 +10,8 @@ export { distToWalkway, walkways, walkwayLines, WALKWAY_HALF_W } from "./src/wor
 export { treesShown } from "./src/season/mount.ts";
 export { marketLoop } from "./src/season/marketLoop.ts";
 export { marketSolids } from "./src/season/marketSolids.ts";
+export { clerkPlace, HUT_HALF_D, HUT_HALF_W, RocketHut } from "./src/season/rocketHut.ts";
+export { Raycaster } from "three";
 export { Rng } from "./src/npc/rng.ts";
 export { settleWatchers, watcherPlaces } from "./src/events/watchers.ts";
 export { MARKET_SOLIDS } from "./src/season/marketSolids.ts";
@@ -262,6 +264,32 @@ for (const [when, withStalls, withTrees] of [
 }
 putUp(false, false);
 ok(stops(stand) && ![...stalls, ...trees].some((p) => stops(p)), "stalls and trees that are put away stop nobody");
+
+const [hutX, hutZ, hutYaw] = stand;
+const clerk = M.clerkPlace(hutX, 0, hutZ, hutYaw);
+const [toSquareX, toSquareZ] = [Math.sin(hutYaw), Math.cos(hutYaw)];
+const hut = new M.RocketHut().group;
+hut.position.set(hutX, 0, hutZ);
+hut.rotation.y = hutYaw;
+hut.updateMatrixWorld(true);
+const CLERK_R = 0.35;
+ok(far([clerk.x, clerk.z], stand) + CLERK_R < Math.min(M.HUT_HALF_D, M.HUT_HALF_W), "the rocket seller stands inside the hut");
+ok(-Math.sin(clerk.yaw) * toSquareX - Math.cos(clerk.yaw) * toSquareZ > 0.99, "the rocket seller faces the square");
+const face = new M.WorldVector3(clerk.x, clerk.y + 1.6, clerk.z);
+const seesClerk = (ahead, aside) => {
+  const eye = new M.WorldVector3(hutX + toSquareX * ahead + toSquareZ * aside, 1.6, hutZ + toSquareZ * ahead - toSquareX * aside);
+  const way = face.clone().sub(eye);
+  const ray = new M.Raycaster(eye, way.clone().normalize(), 0, way.length() - 0.15);
+  return ray.intersectObject(hut, true).length === 0;
+};
+for (const [ahead, aside] of [
+  [1.4, 0],
+  [2, 1.2],
+  [2, -1.2],
+  [12, 0],
+])
+  ok(seesClerk(ahead, aside), `the rocket seller is seen from ${ahead} m in front and ${aside} m aside`);
+ok(!seesClerk(-3, 0), "the back wall hides the rocket seller");
 
 const jobs = M.crimeSpots(world).driveways;
 ok(jobs.length >= 10, `there is snow to shovel (${jobs.length})`);

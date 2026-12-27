@@ -45,6 +45,16 @@ const NEXT_CHAIR_M = 5;
 const BESIDE_LINE_M = 8;
 const BEHIND_COST = 4;
 
+/** The last bits of the colours say which seat a rider had: many share a look, and those who came from the queue look different in every game. The hat and gloves, because the previous version tells people apart by the seed, jacket and trousers. */
+export function seatLook(look: Look, carrier: number, seat: number): Look {
+  const n = carrier * SEATS_MAX + seat;
+  return { ...look, hat: tagged(look.hat, n), glove: tagged(look.glove, n >> 6) };
+}
+const SEATS_MAX = 4;
+const SEAT_BITS = 0x030303;
+const tagged = (c: THREE.Color, n: number): THREE.Color => new THREE.Color((c.getHex() & ~SEAT_BITS) | (n & 3) | ((n & 12) << 6) | ((n & 48) << 12));
+export const sameSeat = (a: Look, b: Look): boolean => (((a.hat.getHex() ^ b.hat.getHex()) | (a.glove.getHex() ^ b.glove.getHex())) & SEAT_BITS) === 0;
+
 interface Dismount {
   x: number;
   y: number;
@@ -311,7 +321,7 @@ export class LiftRiders {
         rz: L[o + 6],
         side: lat * 0.5 + (hash01(i, k, 77) - 0.5) * 0.4,
         t: 0,
-        look,
+        look: seatLook(look, i, k),
         seed: i * 3.1 + k,
         party: i,
       });
@@ -345,6 +355,11 @@ export class LiftRiders {
       c.batch.add(d.x, d.y, d.z, yaw, pose, d.look, lod);
       this.drawn++;
     }
+  }
+
+  /** one of those who have just got off and glide away from the lift is the one asked for */
+  glides(is: (look: Look, x: number, z: number) => boolean): boolean {
+    return this.off.some((d) => is(d.look, d.x, d.z));
   }
 
   private leave(j: number): void {

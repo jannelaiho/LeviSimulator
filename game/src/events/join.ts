@@ -21,8 +21,9 @@ import { clamp, pick } from "../math.ts";
 import { audio } from "../audio";
 
 const o4 = [0, 0, 0, 0];
-const OWN_FIZZ = { ref: 5 };
-const FRIEND_FIZZ = { ref: 3 };
+const FIZZ_GAIN = 1.4;
+const OWN_FIZZ = { ref: 7, gain: FIZZ_GAIN };
+const FRIEND_FIZZ = { ref: 5, gain: FIZZ_GAIN };
 
 const SPARKLER_LINES = [
   "You write your name in the air. Badly.",

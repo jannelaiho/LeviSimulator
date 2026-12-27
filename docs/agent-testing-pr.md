@@ -37,6 +37,8 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   `test:pr` prints that T0 was skipped when the newest check already passed for the commit under test, and while it is still
   running there does the browser tests first and reads its answer after them (`--force`
   runs it here; a change to the workflows or `tools/check.sh` never skips). E2E never runs there.
+- **`tools/check.sh` skips the tools tests away from GitHub** when no file that they read (`tools_read` in the script) differs from
+  `origin/main`, and says so in one line; `TOOLS_TESTS=always` runs them. GitHub's T0 always runs them.
 - **The pull request gates run in order:** green T0 check, independent review, then local T1 on the reviewed head. Once
   both pass for the same code, merge immediately. There is no merge-time or batch E2E stage.
 - **The full suite is never run routinely:** not daily, not for the first release of the day, and not when the

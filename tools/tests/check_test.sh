@@ -105,4 +105,54 @@ for wrong in 'CHECK_PART=units' 'CHECK_PART=rest --no-game'; do
   expect "$status" 2
 done
 expect "$(cat "$RAN")" ''
+
+# The tools tests are skipped only when no file that they read differs from origin/main, and never on GitHub.
+git -C "$repo" add -A && git -C "$repo" -c user.name=t -c user.email=t@example.com commit -qm tools
+git -C "$repo" update-ref refs/remotes/origin/main HEAD
+tools_ran() {
+  : >"$RAN"
+  (cd "$repo" && PATH="$tmp/bin:$PATH" BREAK=nothing env -u GITHUB_ACTIONS -u TOOLS_TESTS "$@" sh tools/check.sh >"$tmp/part" 2>&1) || { cat "$tmp/part" >&2; exit 1; }
+  grep -c 'tools tests' "$RAN" || true
+}
+skipped='check.sh: tools tests skipped: no file that they read differs from origin/main (TOOLS_TESTS=always runs them; GitHub always does)'
+expect "$(tools_ran A=1)" 0
+expect "$(tail -n 3 "$tmp/part" | head -n 1)" "$skipped"
+expect "$(tail -n 1 "$tmp/part")" 'check.sh: PASS'
+mkdir -p "$repo/game/tests/e2e/helpers" "$repo/game/tests/helpers" "$repo/game/src" "$repo/docs"
+touch "$repo/game/src/a.ts" "$repo/game/tests/a-unit.mjs" "$repo/game/tests/e2e/look.mjs" "$repo/game/tests/e2e/helpers/a.mjs" \
+  "$repo/game/tests/helpers/a.mjs" "$repo/docs/a.md" "$repo/README.md"
+expect "$(tools_ran A=1)" 0
+commit 'not read by the tools tests'
+expect "$(tools_ran A=1)" 0
+expect "$(tools_ran GITHUB_ACTIONS=true)" 1
+grep -qxF 'check.sh: tools tests run: this is GitHub' "$tmp/part" || { cat "$tmp/part" >&2; exit 1; }
+expect "$(tools_ran TOOLS_TESTS=always)" 1
+git -C "$repo" update-ref -d refs/remotes/origin/main
+expect "$(tools_ran A=1)" 1
+grep -qxF 'check.sh: tools tests run: origin/main is not known here' "$tmp/part" || { cat "$tmp/part" >&2; exit 1; }
+git -C "$repo" update-ref refs/remotes/origin/main HEAD
+mkdir -p "$repo/.github/workflows" "$repo/places/levi" "$repo/game/tests/e2e/tests"
+for read in tools/new.sh tools/tests/new_test.sh .github/workflows/t0.yml .gitattributes places/levi/place.json game/package.json \
+  game/package-lock.json game/tests/unit.mjs game/tests/e2e/run.sh game/tests/e2e/tests/flow.mjs game/tests/helpers/unitPart.mjs; do
+  touch "$repo/$read"
+  expect "$(tools_ran A=1)" 1
+  grep -qxF "check.sh: tools tests run: $read changed" "$tmp/part" || { printf 'check_test: %s did not start the tools tests\n' "$read" >&2; cat "$tmp/part" >&2; exit 1; }
+  git -C "$repo" add -A
+  expect "$(tools_ran A=1)" 1
+  commit read
+  expect "$(tools_ran A=1)" 1
+  git -C "$repo" update-ref refs/remotes/origin/main HEAD
+  expect "$(tools_ran A=1)" 0
+done
+
+# Every file outside tools/ that a tools test names is on the list of what they read.
+tools_read=$(sed -n "s/^tools_read='\(.*\)'$/\1/p" "$root/tools/check.sh")
+[ -n "$tools_read" ] || { printf 'check_test: no tools_read list in tools/check.sh\n' >&2; exit 1; }
+named=$(grep -ohE '"?\$\{?(root|repo_root)\}?"?/(game|places|docs|\.git)[A-Za-z0-9._/{},-]*' "$root"/tools/tests/*_test.sh |
+  sed -E 's/^"?\$\{?[a-z_]+\}?"?\///' | grep -vE '^game(/node_modules/.*)?$' | sort -u)
+# only letters, digits and . _ / { } , - are left, so this expands the braces and nothing else
+named=$(eval "printf '%s\n' $(printf '%s' "$named" | tr '\n' ' ')")
+[ "$(printf '%s\n' "$named" | wc -l)" -ge 10 ] || { printf 'check_test: found too few files named by the tools tests:\n%s\n' "$named" >&2; exit 1; }
+unlisted=$(printf '%s\n' "$named" | grep -vE "$tools_read" || true)
+[ -z "$unlisted" ] || { printf 'check_test: a tools test reads these, so add them to tools_read in tools/check.sh:\n%s\n' "$unlisted" >&2; exit 1; }
 printf 'check_test: passed\n'

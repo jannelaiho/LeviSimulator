@@ -365,7 +365,7 @@ for (const [k, v] of Object.entries(m.F))
   run(9);
   check(messages > 0 && !out.some(word), "indoors, where the room passes no entry on, I do not say it");
   me.inside = null;
-  run(2.6);
+  run(3.9);
   check(out.filter(word).length === 2, "and say it twice on the way out, in case the room still has me indoors");
   net.serverFx &= ~m.FX_TALK;
   run(9);

@@ -16,7 +16,6 @@ interface Recipe {
   fn: Fn;
 }
 
-/** One piece of a sparkler's fizz; pieces follow each other without a gap. */
 export const FIZZ_S = 0.5;
 
 const R: Record<string, Recipe> = {};

@@ -89,7 +89,7 @@ const gaps = (heard, x) => {
   );
   ok(many.heard.filter((h) => h.own).every((h) => h.x === 0) && many.heard.some((h) => !h.own), "a friend's fizz is told from the holder's own");
   const indoors = crowd(3, 5, true);
-  ok(indoors.asked > 100, "a fizz that could not start is asked for again");
+  ok(indoors.asked > 40 && indoors.asked < 120, `a fizz that could not start is asked for again, a few times a second (${indoors.asked} in 5 s)`);
   const paused = new m.Fizz(() => ok(false, "a paused game asked for a fizz"));
   paused.burning(0, 0, 0, true);
   paused.tick(0);

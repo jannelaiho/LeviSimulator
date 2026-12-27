@@ -3,6 +3,7 @@ import { FIZZ_S } from "../audio/sfx";
 export const MAX_SPARKLERS = 8;
 export const FIZZING = 2;
 export const OWN_SPARKLER = -1;
+const ASK_AGAIN_S = 0.1;
 
 export class Nearest {
   readonly ids: Int32Array;
@@ -36,7 +37,6 @@ export class Nearest {
 /** `own` is false for a friend's sparkler. False when the sound could not start, to be asked again. */
 export type PlayFizz = (x: number, y: number, z: number, own: boolean) => boolean;
 
-/** Keeps the nearest sparklers fizzing: one sound each, whatever the number of sparklers lit. */
 export class Fizz {
   private readonly left = new Float32Array(FIZZING);
   private readonly at = new Float32Array(FIZZING * 3);
@@ -66,7 +66,7 @@ export class Fizz {
     for (let i = 0; i < FIZZING; i++) {
       this.left[i] = Math.max(0, this.left[i] - dt);
       if (i >= this.n || this.left[i] > 0) continue;
-      if (this.play(this.at[i * 3], this.at[i * 3 + 1], this.at[i * 3 + 2], this.own[i] === 1)) this.left[i] = FIZZ_S;
+      this.left[i] = this.play(this.at[i * 3], this.at[i * 3 + 1], this.at[i * 3 + 2], this.own[i] === 1) ? FIZZ_S : ASK_AGAIN_S;
     }
   }
 }

@@ -117,7 +117,7 @@ export function moved(states: Motions, src: Pose, look: Look, time: number, spot
   const stride = Math.max(Math.abs(p.hipL - p.hipR), Math.abs(p.kneeL - p.kneeR) * 0.6);
   const walking = upright && !skiing ? clamp(stride * 1.6, 0, 1) : 0;
   const armsBusy = clamp(Math.max(Math.abs(p.shL), Math.abs(p.shR)) * 1.4 - 0.7, 0, 1);
-  const standing = upright && !skiing && p.hipL + p.hipR < 0.6 ? (1 - clamp(stride * 5, 0, 1)) * (1 - armsBusy) : 0;
+  const standing = upright && !skiing && p.hipL + p.hipR < 0.6 ? (1 - clamp(stride * 5, 0, 1)) * (1 - armsBusy) * (1 - ((src as HandPose).steady ?? 0)) : 0;
 
   spring(s.weight, walking > 0 ? clamp((p.kneeL - p.kneeR) * 1.1, -1, 1) : 0, 13, 0.55, dt);
   spring(s.nod, clamp(p.crouch * 3 - 0.1, -0.5, 1) * 0.5, 14, 0.55, dt);

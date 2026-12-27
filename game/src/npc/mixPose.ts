@@ -57,6 +57,7 @@ export function mixPose(a: Pose, b: Readonly<Pose>, w: number): Pose {
   if (to.cigPuff !== undefined && from.cigPuff !== undefined) to.cigPuff += (from.cigPuff - to.cigPuff) * w;
   if (to.held !== undefined && from.held !== undefined) to.held += (from.held - to.held) * w;
   if (to.heldTilt !== undefined && from.heldTilt !== undefined) to.heldTilt += (from.heldTilt - to.heldTilt) * w;
+  if (to.steady !== undefined && from.steady !== undefined) to.steady += (from.steady - to.steady) * w;
   if (to.rest !== undefined && from.rest !== undefined) to.rest += (from.rest - to.rest) * w;
   if (to.restArms !== undefined && from.restArms !== undefined) to.restArms += (from.restArms - to.restArms) * w;
   return a;

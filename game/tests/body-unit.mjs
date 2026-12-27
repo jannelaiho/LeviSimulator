@@ -23,6 +23,7 @@ const out = await build({
       `export { Avatar } from "./src/player/avatar.ts";`,
       `export { netPose } from "./src/fishnet/pose.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
+      `export { ArmTracks } from "./src/npc/mixPose.ts";`,
       `export { NUM_KEYS } from "./src/player/poseKeys.ts";`,
       `export { carRidePose, BACK_ROOF_DROP } from "./src/player/ridePose.ts";`,
       `export { shirtLook } from "./src/npc/shirt.ts";`,
@@ -520,7 +521,7 @@ ok(elbow(serving, 0, 600) + elbow(serving, 5, 600) <= 3, "a bartender's serving 
 ok(elbow((p) => p.elbowR > 1.2, 5, 600) === 0, "somebody checking a watch lifts the hand out of the pocket");
 
 const states = new WeakMap();
-const copy = { target: M.newPose(), pose: M.walkPose(M.newPose(), 1, 1.5) };
+const copy = { target: M.newPose(), pose: M.walkPose(M.newPose(), 1, 1.5), armTracks: new M.ArmTracks() };
 const drawnElbow = () => M.moved(states, copy.pose, leaner, (clock += 33) / 1000).pose.elbowR;
 let last = drawnElbow();
 let jump = 0;

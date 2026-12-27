@@ -3,7 +3,7 @@ import { derbyFromWire, JK, joinKindOf } from "../bus/wire";
 import { ServerWall } from "../daily/clock";
 import { CLOCKS_AGREE_MS } from "./client";
 import { ROOT_KEYS } from "../player/poseKeys";
-import { easeBody } from "../npc/mixPose";
+import { ArmTracks, easeBody } from "../npc/mixPose";
 import * as THREE from "three";
 import { VEHICLE_SPECS } from "../sim/vehicleBase";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
@@ -497,6 +497,7 @@ export class RemotePlayer {
   };
   private target: Pose = newPose();
   private pose: Pose = newPose();
+  private readonly armTracks = new ArmTracks();
   private lean = 0;
   private tuck = 0;
   private skid = 0;
@@ -1346,7 +1347,7 @@ export class RemotePlayer {
     const tph = tp as HandPose;
     const cur = this.pose;
     const a = fr.snap ? 1 : 1 - Math.exp(-fr.rate * fr.dt);
-    easeBody(cur, tp, a);
+    easeBody(cur, tp, a, this.armTracks);
     if (fr.fallen) for (const key of ROOT_KEYS) cur[key] = tp[key];
     swapFooting(cur, tp);
     this.pose.skis = tp.skis;

@@ -63,8 +63,60 @@ export function mixPose(a: Pose, b: Readonly<Pose>, w: number): Pose {
   return a;
 }
 
+const TURN = Math.PI * 2;
+/** Cosine of half the turn, about 74 degrees, under which an arm counts as hardly moved. */
+const HARDLY_MOVED = 0.8;
+
+/**
+ * Where an arm was asked to be last frame. `armOut` and `twist` of an arm that points straight ahead can leap by up to a
+ * full turn while the arm hardly moves; `follow` gives how far the drawn angles must leap with them to go on the short way.
+ */
+class ArmTrack {
+  private sh = Number.NaN;
+  private out = Number.NaN;
+  private twist = Number.NaN;
+  leapOut = 0;
+  leapTwist = 0;
+
+  follow(sh: number, out: number, twist: number): void {
+    const dOut = out - this.out;
+    const dTwist = twist - this.twist;
+    this.leapOut = this.leapTwist = 0;
+    if (Math.abs(dOut) + Math.abs(dTwist) > Math.PI) this.leap(sh, dOut, dTwist);
+    this.sh = sh;
+    this.out = out;
+    this.twist = twist;
+  }
+
+  private leap(sh: number, dOut: number, dTwist: number): void {
+    if (Math.abs(this.halfTurn(sh, dOut, dTwist)) < HARDLY_MOVED) return;
+    const out = Math.round(dOut / TURN) * TURN;
+    let twist = Math.round(dTwist / TURN) * TURN;
+    if (this.halfTurn(sh, dOut - out, dTwist - twist) < 0) twist += dTwist > twist ? TURN : -TURN;
+    this.leapOut = out;
+    this.leapTwist = twist;
+  }
+
+  /** Cosine of half the turn between the arm before and now; below 0 the angles go the long way round. */
+  private halfTurn(sh: number, dOut: number, dTwist: number): number {
+    return Math.cos(dOut / 2) * Math.cos((sh - this.sh) / 2) * Math.cos(dTwist / 2) - Math.sin(dOut / 2) * Math.sin((sh + this.sh) / 2) * Math.sin(dTwist / 2);
+  }
+}
+
+/** What `easeBody` remembers of a body's target between frames, one for each body. */
+export class ArmTracks {
+  readonly left = new ArmTrack();
+  readonly right = new ArmTrack();
+}
+
 /** Eases a player's drawn body the share `w` of the way to `target`; where a foot is in its step goes over as it is, and a cigarette is left alone. */
-export function easeBody(body: Pose, target: Readonly<Pose>, w: number): void {
+export function easeBody(body: Pose, target: Readonly<Pose>, w: number, { left, right }: ArmTracks): void {
+  left.follow(target.shL, target.armOutL, target.twistL);
+  right.follow(target.shR, target.armOutR, target.twistR);
+  body.armOutL += left.leapOut;
+  body.twistL += left.leapTwist;
+  body.armOutR += right.leapOut;
+  body.twistR += right.leapTwist;
   const drawn: AnimatedPose = body;
   const { cig, cigPuff } = drawn;
   mixPose(body, target, w);

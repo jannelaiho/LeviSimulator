@@ -186,7 +186,7 @@ export async function thumbs(page, { dir = path.join(OUT, "playtest") } = {}) {
       }
       const file = path.join(dir, `${name}.jpg`);
       fs.writeFileSync(file, await contactSheet(page, frames, { fps, cols, width }));
-      return file + clockNote(seconds, clocks);
+      return file + clockNote(frames.length / fps, clocks);
     },
     /** Records the game's sound in real time while `during` runs: the file, its loudness and its clicks. */
     async record(name, during) {

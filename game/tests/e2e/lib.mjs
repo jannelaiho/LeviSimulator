@@ -101,7 +101,8 @@ const CANVAS_SHOT_OPTIONS = ["at", "offset", "fov", "when", "timeout"];
  * A picture read from the game's canvas, for when `page.screenshot` times out (two players at a large size in a cloud session).
  * No HUD: only the scene. `offset` ([dx, dy, dz] from `at`, the player without it) looks from another side; without it the game
  * camera is used. `when` runs in the page and the frame is drawn in the same task it first returns true, to catch a punch landing.
- * Returns the file. Throws when `when` did not come true in `timeout` ms, for a name that is not a text and for an option it does not know.
+ * In a room `at` is in room metres, as for `closeUps`. Returns the file. Throws when `when` did not come true in `timeout` ms, for
+ * a name that is not a text, for an option it does not know and when the camera would stand outside the room of the point.
  */
 export async function canvasShot(page, label, options = {}) {
   if (typeof label !== "string" || !label)
@@ -112,13 +113,13 @@ export async function canvasShot(page, label, options = {}) {
   if (unknown.length) throw new Error(`canvasShot "${label}": no such option as ${unknown.join(", ")}; it takes ${CANVAS_SHOT_OPTIONS.join(", ")}`);
   const { at = null, offset = null, fov = 45, when = null, timeout = 15000 } = options;
   if (at && !offset) throw new Error("canvasShot: `at` needs an `offset` to look at it from");
-  const url = await page.evaluate(`new Promise((resolve, reject) => {
+  const shot = await page.evaluate(`new Promise((resolve, reject) => {
     const draw = ${drawView};
     const when = ${when ?? "null"};
     const end = performance.now() + ${Number(timeout)};
     const tick = () => {
       try {
-        if (!when || when()) resolve(draw(${JSON.stringify({ at, offset, fov, type: "image/jpeg" })}).url);
+        if (!when || when()) resolve(draw(${JSON.stringify({ at, offset, fov, type: "image/jpeg" })}));
         else if (performance.now() > end) resolve(null);
         else requestAnimationFrame(tick);
       } catch (e) {
@@ -127,7 +128,12 @@ export async function canvasShot(page, label, options = {}) {
     };
     tick();
   })`);
-  if (!url) throw new Error(`canvasShot "${label}": \`when\` did not come true in ${timeout} ms`);
+  if (!shot) throw new Error(`canvasShot "${label}": \`when\` did not come true in ${timeout} ms`);
+  if (offset && shot.outside)
+    throw new Error(
+      `canvasShot "${label}": the page is in a room and the camera would stand outside the room of the point, so the picture would be a wall. In a room \`at\` is in room metres, as \`state.interior.x\` and \`z\` are, not world metres; keep \`offset\` inside the walls`,
+    );
+  const { url } = shot;
   const file = shotFile(label).replace(/png$/, "jpg");
   fs.writeFileSync(file, url.slice(url.indexOf(",") + 1), "base64");
   return file;

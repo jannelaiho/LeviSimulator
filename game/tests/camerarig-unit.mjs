@@ -297,5 +297,21 @@ check(pastHead(0.35) > 1.5 && pastHead(0.35) > pastHead(0.7), "the closer the wa
   check(Math.abs(cam.position.z - EDGE_Z) > 0.39, "and starts clear of it");
 }
 
+{
+  const rig = new CameraRig(new THREE.PerspectiveCamera(65));
+  const [dist, side] = [rig.focusDist, rig.focusSide];
+  const frames = (n) => {
+    for (let i = 0; i < n; i++) rig.update(0, 0, 0, p, { dx: 0, dy: 0, wheel: 0 }, 1 / 60, i / 60, 0, heightAt, () => false);
+  };
+  rig.focus = new THREE.Vector3(0, 1, -2);
+  rig.focusDist = 2;
+  rig.focusSide = -1;
+  frames(60);
+  check(rig.focusDist === 2 && rig.focusSide === -1, "a close view keeps its distance and side while it lasts");
+  rig.focus = null;
+  frames(120);
+  check(rig.focusDist === dist && rig.focusSide === side, "and the next one starts from the usual ones");
+}
+
 if (bad) process.exit(1);
 console.log("camerarig-unit ok");

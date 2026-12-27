@@ -39,6 +39,8 @@ export interface ContextAction {
   ground?: boolean;
   /** Not on offer right after another E action, so a second tap never sets it off. A "theft" by `kind` waits too. */
   afterPause?: boolean;
+  /** While true, what this action began goes on and every `afterPause` action stays off E. */
+  unfinished?(s: SimState): boolean;
   at?(s: SimState): { x: number; y?: number; z: number; r?: number } | null;
 }
 
@@ -119,9 +121,10 @@ export function available(key: ActionKey, s: SimState): Avail[] {
   const out: Avail[] = [];
   if (s.blackout) return out;
   const paused = key === "E" && inPause(s);
+  const holdsBack = paused || (key === "E" && actions.some((a) => a.unfinished?.(s)));
   let waiting: Avail | null = null;
   for (const a of actions) {
-    if (!fits(a, key, s) || (paused && a.afterPause)) continue;
+    if (!fits(a, key, s) || (holdsBack && a.afterPause)) continue;
     try {
       const label = a.label(s);
       if (label === null) continue;

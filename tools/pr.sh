@@ -350,7 +350,7 @@ summary() {
   say "E2E ($recorded_selection): $e2e_state"
   [ -z "$retried" ] || say "passed on retry: $retried"
   [ -z "$untested" ] || say "NOT TESTED (skipped): $untested"
-  [ -z "$overweight" ] || say "OVER A WEIGHT LIMIT (not held against this change; see docs/agent-testing.md): $overweight"
+  [ -z "$overweight" ] || say "OVER A WEIGHT LIMIT (not failed; see docs/agent-testing.md): $overweight"
   say "record: $record_note"
   [ -z "$log" ] || say "full log: $log"
   say "$1"

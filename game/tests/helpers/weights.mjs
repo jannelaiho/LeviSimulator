@@ -40,7 +40,7 @@ export const over = (limits, counts) => Object.keys(limits).filter((name) => cou
 
 const noiseOf = (name) => Math.max(kindOf(name).noise, name.includes("driving") ? DRIVING_NOISE : 0);
 
-/** Of the names over their limit, those that this change made heavier than main. The others were over before it. */
+/** Of the names over their limit, those that this change made clearly heavier than main. The others were over before it, or it added no more than two equal runs may differ. */
 export const heavier = (names, counts, main) => names.filter((name) => !(counts[name] <= main[name] * (1 + noiseOf(name))));
 
 const SLACK = 0.85;
@@ -57,6 +57,15 @@ export function measured(name, { limits, counts, main }) {
   const before = main ? `, on main ${n(main[name])}` : "";
   return `${name.slice(0, name.lastIndexOf(":"))}: ${n(counts[name])} ${kindOf(name).says}, the limit is ${n(limits[name])}${before}`;
 }
+
+const crossed = (name, { limits, main }) => main[name] <= limits[name];
+
+export const excuse = (name, { limits, counts, main }) =>
+  crossed(name, { limits, main })
+    ? `main is within this limit and this change is ${n(counts[name] - limits[name])} over it, too small a step to fail`
+    : "main is over this limit already, not this change";
+
+export const excused = (name, found) => `${measured(name, found)}${crossed(name, found) ? ", crossed by this change" : ""}`;
 
 /** `text` is the limits file as it stands, one limit to a line. */
 export function explain(name, { limits, counts, main, text, file }) {

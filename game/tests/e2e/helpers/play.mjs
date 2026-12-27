@@ -450,6 +450,7 @@ const fingers = async (page) => {
   return thumbsOf.get(page);
 };
 const WHEEL_BACK = ".rwheel.choice .hub";
+const GEAR_CLOSE = ".tc-x";
 
 /** Picks an entry of the open wheel by its id, with its number key, or with a tap on it when `touch` is set. */
 export async function pick(page, id, { touch = false } = {}) {
@@ -467,10 +468,10 @@ export async function pick(page, id, { touch = false } = {}) {
   await sleep(400);
 }
 
-/** Closes the choice wheel, whichever page of it is open, with taps on its middle when `touch` is set, and the gear wheel, always with Escape. */
+/** Closes the choice wheel, whichever page of it is open, and the gear wheel: with Escape, or when `touch` is set with taps on the choice wheel's middle and on the gear wheel's ×. */
 export async function closeWheel(page, { touch = false } = {}) {
   for (let i = 0, open; i < 4 && (open = await wheelOpen(page)); i++) {
-    if (touch && open === "choice") await (await fingers(page)).tap(WHEEL_BACK);
+    if (touch) await (await fingers(page)).tap(open === "choice" ? WHEEL_BACK : GEAR_CLOSE);
     else await page.keyboard.press("Escape");
     await sleep(400);
   }

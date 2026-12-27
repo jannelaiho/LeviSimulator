@@ -57,6 +57,12 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 const names = (s) => s.list.map((c) => c.name).join();
+const world = {
+  features: { pistes: [], lifts: [{ id: "l1" }], venues: [{ id: "v1" }], spawns: [] },
+  liftPath: () => [0, 1],
+};
+const offline = () => ({ listenQuest() {}, client: { isOnline: false }, remotes: { map: new Map(), serverDate: () => Date.now() } });
+const achievementsOf = (o) => new M.Achievements({ world, net: offline(), commands: [], hud: { toast() {} }, getState: () => null, save: () => true, ...o });
 const look = M.randomCharLook();
 const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev}`, sent: [], full: "" });
 
@@ -809,10 +815,9 @@ for (const closed of [false, true]) {
   ok(kept.bertta?.mine === "imported" && kept[id]?.mine === "theirs", "achievements imported there are kept, beside what the other tab wrote");
   ok(JSON.parse(disk.get("levisim.scores.v1")).chars.bertta.pb.run.v === 5, "and so are the bests");
 
-  const played = Object.create(M.Achievements.prototype);
-  const store = new M.AchStore();
+  const played = achievementsOf({ char: () => ({ id }) });
+  const store = played.store;
   store.put(id, M.freshChar());
-  Object.assign(played, { store, engines: new Map(), env: { t: { lifts: 1, venues: 1 } }, o: { char: () => ({ id }) }, playingId: "" });
   played.engine();
   played.adopt("cecilia", {});
   M.pageMemory.old = () => false;
@@ -928,13 +933,10 @@ for (const last of ["aino", "bertta"]) {
   disk.clear();
   const trip = M.newState(0, 0, 1);
   const char = () => ({ id: "aino", name: "Aino" });
-  const net = { listenQuest() {}, client: { isOnline: false }, remotes: { map: new Map(), serverDate: () => Date.now() } };
-  const ach = Object.create(M.Achievements.prototype);
-  const store = new M.AchStore();
+  const net = offline();
+  const ach = achievementsOf({ char, net, getState: () => trip });
+  const store = ach.store;
   store.of("aino").init = true;
-  const env = { t: { lifts: 1, venues: 1 }, pistes: new Map(), venues: new Set(), summit: null, coop: new Set(), aurora: 0, remotes: 0 };
-  Object.assign(ach, { store, engines: new Map(), env, live: true, t: 0, saveT: 0, pending: [], log: [], toastAt: 0, app: { refresh() {} } });
-  Object.assign(ach, { o: { char, net, getState: () => trip, hud: { toast() {} } } });
   ach.update(0.3, trip, true);
   ach.engine().add("crashes", 1);
   ach.update(0.3, trip, true);

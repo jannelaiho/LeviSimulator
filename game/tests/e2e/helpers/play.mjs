@@ -1,7 +1,7 @@
 // Plays the game as a person at the keyboard does, for play-test steps: `lib.play` in docs/agent-testing-run.md.
 // Every move is a key. Only the camera is turned by script, in place of the mouse, and a goal over 60 m away is first
 // brought near with a teleport (goNear) by everything but walk and ski.
-import { pressAction, resumeGame, simWait, sleep, teleport, until } from "../lib.mjs";
+import { SLACK, pressAction, resumeGame, simWait, sleep, teleport, until } from "../lib.mjs";
 import { LAYOUTS, typedOn } from "./layouts.mjs";
 import { planRoute } from "./route.mjs";
 import { HILL } from "./sledhill.mjs";
@@ -980,6 +980,98 @@ export async function holdKey(page, code, seconds = 0.7) {
   } finally {
     await page.keyboard.up(code);
   }
+}
+
+const gunState = (page) =>
+  page.evaluate(() => {
+    const { drawn, aim, cd, fired, loaded, reloading, guns, last } = window.__levi.crime.guns.debug();
+    const rounds = (drawn && guns?.[drawn]) ?? 0;
+    return { drawn, aim, cd, fired, loaded, reloading, rounds, last, locked: !!document.pointerLockElement, down: (window.__levi.state.brawl?.downT ?? 0) > 0 };
+  });
+
+// Runs in the page. Turns the camera as the mouse would and returns how far its middle still is from the point, in metres.
+function aimCamera([x, y, z]) {
+  const L = window.__levi;
+  const cam = L.rig.camera ?? L.camera;
+  const dir = cam.getWorldDirection(cam.position.clone());
+  const dx = x - cam.position.x;
+  const dy = (y ?? L.world.heightAt(x, z) + 1) - cam.position.y;
+  const dz = z - cam.position.z;
+  const far = Math.hypot(dx, dy, dz);
+  const turn = Math.atan2(-dx, -dz) - Math.atan2(-dir.x, -dir.z);
+  const tilt = Math.asin(dir.y) - Math.asin(dy / far);
+  L.rig.yaw += Math.atan2(Math.sin(turn), Math.cos(turn));
+  L.rig.pitch += tilt;
+  return far * Math.hypot(turn, tilt);
+}
+
+const SHOT_MS = 5_000;
+
+/**
+ * Gives the player a gun (20 rounds when they own none), draws it, aims with G held and fires with the left mouse button,
+ * keeping the camera on the target as the mouse would. `target` is a point { x, z, y } (y: the height to hit, else 1 m
+ * above the ground) or a function for the page that returns one, for a target that moves; when it returns nothing after
+ * the first shot, the shooting ends early. Returns { shots, hits }: the shots that left the gun and what the game says
+ * they hit ("bear", "player", "body:down" …; a flare's hits come when it lands and are not among them). Throws, saying why, when a shot did not leave the gun. Mouse and keyboard only.
+ */
+export async function shoot(page, target, { gun = "rifle", shots = 1, within = 0.15 } = {}) {
+  const given = await page.evaluate((gun) => window.__levi.setup.gun(gun), gun);
+  if (given !== true) throw new Error(`shoot: ${given}`);
+  if (!(await until(page, (gun) => window.__levi.crime.guns.debug().drawn === gun, gun, 3000))) {
+    throw new Error(`shoot: the ${gun} did not come into the hands (${JSON.stringify(await gunState(page))})`);
+  }
+  const view = page.viewportSize();
+  if (view) await page.mouse.move(view.width / 2, view.height / 2);
+  const { fired: before } = await gunState(page);
+  const hits = [];
+  await page.keyboard.down("KeyG");
+  try {
+    for (let n = 1; n <= shots; n++) {
+      const t0 = Date.now();
+      for (;;) {
+        let state = await gunState(page);
+        if (state.fired >= before + n) {
+          hits.push(...(state.last?.hits ?? []));
+          break;
+        }
+        const at = typeof target === "function" ? await page.evaluate(target) : target;
+        if (!at) {
+          if (n > 1) return { shots: n - 1, hits };
+          throw new Error("shoot: the target function gave nothing to aim at");
+        }
+        const off = await page.evaluate(aimCamera, [at.x, at.y ?? null, at.z]);
+        state = await gunState(page);
+        if (state.fired >= before + n) continue;
+        const stuck = !state.locked ? "the mouse is not locked to the game" : state.drawn === gun && state.rounds <= 0 ? "no rounds left" : null;
+        if (stuck || Date.now() - t0 > SHOT_MS * SLACK) {
+          const why =
+            stuck ??
+            (state.drawn !== gun
+              ? `the ${gun} is not in the hands`
+              : state.down
+                ? "the player is knocked down"
+                : state.aim < 0.9
+                  ? "the gun never came up to aim"
+                  : off > within
+                    ? `the aim stayed ${off.toFixed(2)} m off the target`
+                    : "the trigger did nothing");
+          throw new Error(`shoot: shot ${n} of ${shots} did not leave the gun: ${why} (${JSON.stringify(state)})`);
+        }
+        if (state.drawn === gun && state.aim > 0.9 && off <= within && state.cd <= 0 && !state.reloading) {
+          await page.mouse.down();
+          try {
+            await simWait(page, 0.1);
+          } finally {
+            await page.mouse.up();
+          }
+          await until(page, (n) => ((d) => d.fired >= n || d.reloading)(window.__levi.crime.guns.debug()), before + n, 1500);
+        } else await sleep(50);
+      }
+    }
+  } finally {
+    await page.keyboard.up("KeyG");
+  }
+  return { shots, hits };
 }
 
 // Runs in the page before the game's scripts, so the game's first key listener already reads the layout's letter.

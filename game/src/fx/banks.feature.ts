@@ -3,6 +3,12 @@ import { bankSupport } from "../sim/snowBank";
 import { BankFx } from "./bankFx";
 import { snowSinkAt } from "./snowDepth";
 
+declare module "../features/context" {
+  interface Handles {
+    banks: BankFx;
+  }
+}
+
 const AIRBORNE_M = 0.3;
 const BANK_MIN_M = 0.02;
 
@@ -18,5 +24,6 @@ export default defineFeature("banks", {
     const fx = new BankFx(ctx.scene, world);
     const net = ctx.get("net");
     ctx.onFrame("afterRemotes", (f) => fx.update(f.paused || !f.playing ? 0 : f.dt, f.state, ctx.camera, net.remotes.map.values()), { after: ["skiSpray"] });
+    return fx;
   },
 });

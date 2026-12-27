@@ -223,7 +223,7 @@ export class SeasonWx {
   private hw = -1;
   private prevWallSec = -1;
   private showMin = -1;
-  private sites: ShowSites;
+  readonly sites: ShowSites;
   private hemi: THREE.HemisphereLight | null = null;
   private xmasLights: THREE.Object3D | null = null;
   private trees: THREE.InstancedMesh;

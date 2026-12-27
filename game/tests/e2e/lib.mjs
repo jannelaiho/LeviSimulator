@@ -97,13 +97,44 @@ const drawView = ({ at, offset, fov, type = "image/png" }) => {
 export async function warmCloseUps(page) {
   await page.evaluate(drawView, { offset: [4, 2, 4], fov: 45 });
 }
-const CANVAS_SHOT_OPTIONS = ["at", "offset", "fov", "when", "timeout"];
+const CANVAS_SHOT_OPTIONS = ["at", "offset", "fov", "when", "both", "timeout"];
+/** At one frame a second a drawn body is far behind its pose: indoors it goes a third of the way in a frame, however long that was. */
+const SETTLE_FRAMES = 8;
+/** Runs in the page. No hand move of these kinds goes past `t` while it holds, so that a slow page cannot draw one player's ahead of the other's. */
+const holdMoves = ({ own, friend = own, t, settle }) => {
+  const { local, remote } = window.__levi.hands;
+  const queue = Object.getPrototypeOf(local.q);
+  const { step } = queue;
+  if (step.holds) throw new Error("canvasShot: this page is already waiting for a picture with `both`");
+  const kindOf = (q) => (q === local.q ? own : friend);
+  const held = function (dt, ok) {
+    const { cur } = this;
+    if (!ok || cur?.kind !== kindOf(this) || cur.t + dt < t) return step.call(this, dt, ok);
+    cur.t = t;
+    return null;
+  };
+  held.holds = true;
+  queue.step = held;
+  const there = (q) => q.cur?.kind === kindOf(q) && q.cur.t === t;
+  let frames = 0;
+  return {
+    met: () => {
+      frames = there(local.q) && [...remote.map.values()].some((e) => there(e.q)) ? frames + 1 : 0;
+      return frames > settle;
+    },
+    where: () =>
+      `the own ${own} was at ${local.q.cur?.kind === own ? local.q.cur.t.toFixed(2) : "no"} s, the friend's ${friend} at ${[...remote.map.values()].map(({ q }) => (q.cur?.kind === friend ? q.cur.t.toFixed(2) : "no")).join(" and ") || "no"} s`,
+    release: () => void (queue.step = step),
+  };
+};
 /**
  * A picture read from the game's canvas, for when `page.screenshot` times out (two players at a large size in a cloud session).
  * No HUD: only the scene. `offset` ([dx, dy, dz] from `at`, the player without it) looks from another side; without it the game
  * camera is used. `when` runs in the page and the frame is drawn in the same task it first returns true, to catch a punch landing.
- * In a room `at` is in room metres, as for `closeUps`. Returns the file. Throws when `when` did not come true in `timeout` ms, for
- * a name that is not a text, for an option it does not know and when the camera would stand outside the room of the point.
+ * `both: { own: "clink", t: 0.45 }` draws the page's own hand move and a friend's (`friend`, when theirs is another kind) both `t`
+ * seconds in: the one ahead waits there for the other, and both a few frames more until their drawn bodies have caught up. In a room `at` is in room metres, as for `closeUps`. Returns the file.
+ * Throws when `when` or `both` did not come true in `timeout` ms, for a name that is not a text, for an option it does not know and
+ * when the camera would stand outside the room of the point.
  */
 export async function canvasShot(page, label, options = {}) {
   if (typeof label !== "string" || !label)
@@ -112,24 +143,34 @@ export async function canvasShot(page, label, options = {}) {
     );
   const unknown = Object.keys(options).filter((key) => !CANVAS_SHOT_OPTIONS.includes(key));
   if (unknown.length) throw new Error(`canvasShot "${label}": no such option as ${unknown.join(", ")}; it takes ${CANVAS_SHOT_OPTIONS.join(", ")}`);
-  const { at = null, offset = null, fov = 45, when = null, timeout = 15000 } = options;
+  const { at = null, offset = null, fov = 45, when = null, both = null, timeout = both ? 60000 : 15000 } = options;
+  if (both && !(typeof both.own === "string" && both.t > 0))
+    throw new Error('canvasShot: `both` needs the kind of the own hand move and a time, as { own: "clink", t: 0.45 }');
   if (at && !offset) throw new Error("canvasShot: `at` needs an `offset` to look at it from");
   const shot = await page.evaluate(`new Promise((resolve, reject) => {
     const draw = ${drawView};
     const when = ${when ?? "null"};
+    const moves = ${both ? `(${holdMoves})(${JSON.stringify({ ...both, settle: SETTLE_FRAMES })})` : "null"};
+    const finish = (done, value) => {
+      moves?.release();
+      done(value);
+    };
     const end = performance.now() + ${Number(timeout)};
     const tick = () => {
       try {
-        if (!when || when()) resolve(draw(${JSON.stringify({ at, offset, fov, type: "image/jpeg" })}));
-        else if (performance.now() > end) resolve(null);
+        if ((!moves || moves.met()) && (!when || when())) finish(resolve, draw(${JSON.stringify({ at, offset, fov, type: "image/jpeg" })}));
+        else if (performance.now() > end) finish(resolve, { late: moves?.where() ?? "" });
         else requestAnimationFrame(tick);
       } catch (e) {
-        reject(e);
+        finish(reject, e);
       }
     };
     tick();
   })`);
-  if (!shot) throw new Error(`canvasShot "${label}": \`when\` did not come true in ${timeout} ms`);
+  if (shot.late !== undefined)
+    throw new Error(
+      `canvasShot "${label}": ${[both && "`both`", when && "`when`"].filter(Boolean).join(" with ")} did not come true in ${timeout} ms${shot.late && `: ${shot.late}`}`,
+    );
   if (offset && shot.outside)
     throw new Error(
       `canvasShot "${label}": the page is in a room and the camera would stand outside the room of the point, so the picture would be a wall. In a room \`at\` is in room metres, as \`state.interior.x\` and \`z\` are, not world metres; keep \`offset\` inside the walls`,
@@ -775,32 +816,56 @@ function refuseHours(minutes) {
   if (minutes > 0 && minutes < 24) throw new Error(`the clock is set in minutes from midnight, got ${minutes}: 18:00 is 18 * 60, and 00:18 is 24 * 60 + 18`);
 }
 
+/** Runs in the page. A player whose connection is gone keeps `clockShared`, but the game no longer reads the offset. */
+const readsOffset = () => window.__leviNet?.client.status === "online" && !!window.__levi.state.clockShared;
+async function sharesClock(page) {
+  const status = () => page.evaluate(() => window.__leviNet?.client.status);
+  if ((await status()) === "connecting") await until(page, () => window.__leviNet.client.status !== "connecting", null, 10000);
+  if (await page.evaluate(readsOffset)) return true;
+  if ((await status()) !== "online") return false;
+  await sharedClock(page);
+  return true;
+}
+/** Runs in the page: moves its clock on to `m` and returns its offset. Without a room to follow, the game's own time is set instead. */
+const clockTo = ({ m, shared }) => {
+  const s = window.__levi.state,
+    c = window.__leviClock;
+  const ahead = (((m - (s.time % 1440)) % 1440) + 1440) % 1440;
+  if (shared) c.debugOffsetMs += (ahead * 1000) / c.timeScale;
+  else s.time += ahead;
+  return c.debugOffsetMs;
+};
+async function clockReached(page, minutes) {
+  if (standing.has(page)) await page.evaluate(() => window.__seed.run(2));
+  if (!(await until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000)))
+    throw new Error(`the game's time did not follow the clock to ${minutes} minutes from midnight within 10 s: is the page paused or hidden?`);
+  return true;
+}
+
+/** Moves the page's clock on to `minutes` from midnight, online or offline; throws when the game's time does not follow. */
 export async function worldTo(page, minutes) {
   refuseHours(minutes);
-  await page.evaluate((m) => {
-    const s = window.__levi.state,
-      c = window.__leviClock;
-    c.debugOffsetMs += (((((m - (s.time % 1440)) % 1440) + 1440) % 1440) * 1000) / c.timeScale;
-  }, minutes);
-  if (standing.has(page)) await page.evaluate(() => window.__seed.run(2));
-  return until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
+  const shared = await sharesClock(page);
+  await page.evaluate(clockTo, { m: minutes, shared });
+  return clockReached(page, minutes);
 }
 
 /**
- * worldTo for several players: one offset, worked out on the first page and set on all, so they stay together.
- * Returns it; `worldTogether([page], null, offset)` gives it to a page that joined or reloaded.
+ * worldTo for several players: one offset, worked out on the first page online and set on all, so they stay together.
+ * Returns it; `worldTogether([page], null, offset)` gives it to a page that joined or reloaded. It is null when every page is offline.
  */
 export async function worldTogether(pages, minutes, offset) {
   if (minutes != null || offset == null) refuseHours(minutes);
-  offset ??= await pages[0].evaluate((m) => {
-    const s = window.__levi.state,
-      c = window.__leviClock;
-    return c.debugOffsetMs + (((((m - (s.time % 1440)) % 1440) + 1440) % 1440) * 1000) / c.timeScale;
-  }, minutes);
-  await Promise.all(pages.map((page) => page.evaluate((ms) => (window.__leviClock.debugOffsetMs = ms), offset)));
-  if (minutes != null)
-    for (const page of pages) await until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
-  return offset;
+  const online = [];
+  for (const page of pages) {
+    if (await sharesClock(page)) online.push(page);
+    else if (minutes == null) throw new Error("worldTogether: a page is offline, where the game reads no offset; give the minutes from midnight");
+    else await page.evaluate(clockTo, { m: minutes, shared: false });
+  }
+  if (online.length) offset ??= await online[0].evaluate(clockTo, { m: minutes, shared: true });
+  await Promise.all(online.map((page) => page.evaluate((ms) => (window.__leviClock.debugOffsetMs = ms), offset)));
+  if (minutes != null) for (const page of pages) await clockReached(page, minutes);
+  return offset ?? null;
 }
 
 /** The season's date (as `?date=` takes it) on every page. */
@@ -960,7 +1025,6 @@ export async function setClock(page, time) {
   if (typeof time === "number") refuseHours(time);
   const [h, m = 0] = typeof time === "number" ? [0, time] : String(time).split(":").map(Number);
   if (!Number.isFinite(h * 60 + m)) throw new Error(`setClock: wanted "HH:MM" or minutes from midnight, got ${JSON.stringify(time)}`);
-  if (await page.evaluate(() => !!window.__levi.state.clockShared)) {
-    if (!(await worldTo(page, 24 * 60 + h * 60 + m))) throw new Error(`the clock never reached ${time}`);
-  } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
+  if (await page.evaluate(readsOffset)) await worldTo(page, 24 * 60 + h * 60 + m);
+  else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
 }

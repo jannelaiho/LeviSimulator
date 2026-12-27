@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { TOUCH } from "../ui/device";
 import { keyLayout, keyText } from "../ui/keyLayout";
 import { shotSkiHint } from "./lineHints";
@@ -53,7 +54,7 @@ import { smoothstep, wrapAngle } from "../math.ts";
 
 interface NetLike {
   selfId: number;
-  sendQuest(op: string, qid: string, data: (number | string)[]): boolean;
+  sendQuest(op: QuestOp, qid: string, data: (number | string)[]): boolean;
   readonly listenQuest: ListenQuest;
   remotes: { map: Map<number, { id: number; nick: string; cur: { x: number; y: number; z: number; interior: string; mode: string } | null }> };
 }
@@ -476,7 +477,7 @@ export class ShotSkiGlue {
     return true;
   }
 
-  private send(op: string, data: (number | string)[]): void {
+  private send(op: QuestOp, data: (number | string)[]): void {
     if (this.o.net.selfId) this.o.net.sendQuest(op, SHOTSKI_QID, data);
   }
 

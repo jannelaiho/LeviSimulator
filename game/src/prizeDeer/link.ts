@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { decodePrizeDeer, encodePrizeDeer, type WireDeer } from "./wire";
 
 /** Real seconds. Owners answer a visitor spread over this long, and never more often than the gap. */
@@ -9,7 +10,7 @@ export interface LinkIO {
   self(): number;
   room(): string;
   present(id: number): boolean;
-  send(op: string, data: (number | string)[]): boolean;
+  send(op: QuestOp, data: (number | string)[]): boolean;
   random(): number;
 }
 

@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import type { Net } from "../net";
 import { HeardLimit, senderNear } from "../net/heard";
 
@@ -12,7 +13,7 @@ export const ROSTER_SPOTS = BITS * MASKS;
 export class LootNet {
   private tok = 2;
   private tokT = 0;
-  private queue: { op: string; data: number[]; until: number }[] = [];
+  private queue: { op: QuestOp; data: number[]; until: number }[] = [];
   private answerAt = 0;
   private answerDay = -1;
   private wasOnline = false;
@@ -69,7 +70,7 @@ export class LootNet {
     return !!at && senderNear(this.net.remotes.map, from, at.x, at.z, NEAR_M);
   }
 
-  private push(op: string, data: number[], life = 20): void {
+  private push(op: QuestOp, data: number[], life = 20): void {
     if (!this.online) return;
     if (this.queue.length >= 12) this.queue.shift();
     this.queue.push({ op, data, until: performance.now() + life * 1000 });

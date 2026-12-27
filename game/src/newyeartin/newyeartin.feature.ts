@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import * as THREE from "three";
 import { audio } from "../audio";
 import { type Actor, Actors } from "../events/actors";
@@ -211,7 +212,7 @@ class NewYearTin {
     return true;
   }
 
-  private tell(op: string, ...data: number[]): void {
+  private tell(op: QuestOp, ...data: number[]): void {
     this.ctx.get("net").sendQuest(op, TIN_QID, data);
     this.sinceWord = 0;
   }

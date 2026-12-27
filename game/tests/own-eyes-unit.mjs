@@ -8,6 +8,7 @@ export { setPrefs } from "./src/ui/prefs.ts";
 export { CameraRig, CLOSEST } from "./src/player/cameraRig.ts";
 export { eyesFit, OwnEyes } from "./src/player/ownEyes.ts";
 export { pinchNotch } from "./src/ui/pinch.ts";
+export { watches } from "./src/season/skyTilt.ts";
 `);
 const { THREE } = g;
 
@@ -63,6 +64,20 @@ ok(!g.eyesFit(state({}, { ice: { swim: { t: 0 } } }), free, false), "seen from o
 ok(!g.eyesFit(state(), free, true), "seen from outside: a ride or a game");
 ok(!g.eyesFit(state({ mode: "ski", trick: { flip: 1, spin: 0 } }), free, false), "seen from outside: a flip");
 ok(!g.eyesFit(state({}, { brawl: { heat: 1, downT: 0 } }), free, false), "seen from outside: a fight");
+
+{
+  const stander = { speed: 0, mode: "walk" };
+  const fresh = new g.CameraRig(camera);
+  ok(!g.watches(fresh, stander), "a camera nobody has stepped yet counts as taken");
+  for (const chosen of [false, true]) {
+    eyes.chosen = chosen;
+    const view = chosen ? "from the player's own eyes" : "from behind the player";
+    eyes.step(true);
+    ok(rig.free === true && g.watches(rig, stander), `the camera is free for the midnight show while nothing else has it, ${view}`);
+    eyes.step(false);
+    ok(rig.free === false && !g.watches(rig, stander), `the camera is taken on a ride or in a game, ${view}`);
+  }
+}
 
 eyes.chosen = true;
 eyes.step(true);

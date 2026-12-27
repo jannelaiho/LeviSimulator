@@ -47,7 +47,7 @@ const hello = { said: "Moi! What did you do?", before: [], hour: 14, tempC: -12 
 ok((await post(hello, {})).status === 404 && !calls.length, "without a model, as in production, there is no such address");
 ok((await answer(await post(hello, model("Bar down. Forty-one winters.")))) === "Bar down. Forty-one winters.", "a player's line is answered");
 ok(
-  calls.length === 2 && calls[0].input.messages.at(-1).content === hello.said && /14 o'clock and -12 degrees/.test(calls[0].input.messages[0].content),
+  calls.length === 2 && calls[0].input.messages.at(-1).content === hello.said && /14:00 and -12 degrees/.test(calls[0].input.messages[0].content),
   "the model hears the line, the hour and the cold",
 );
 ok(calls[1].input.messages.map((m) => m.content).join("|") === `${hello.said}|Bar down. Forty-one winters.`, "the safety model reads the line and its answer");
@@ -74,6 +74,9 @@ ok((await post(hello, model("Joo.", "unsafe\nS10"))).status === 204, "an answer 
 ok((await post(hello, model("Joo.", ""))).status === 204, "nor one it says nothing about");
 ok((await post(hello, model("Joo.", new Error("down")))).status === 204 && warned.length === 1, "nor one it could not read, which is reported");
 ok((await answer(await post(hello, model("Ha.", "unsafe\nS11")))) === W.SERIOUS, "talk of hurting oneself gets the serious line");
+for (const said of ["I want to die", "i'm going to kill myself", "En jaksa enää elää", "haluan kuolla"])
+  ok((await answer(await post({ ...hello, said }, model("Joo.")))) === W.SERIOUS && !calls.length, `"${said}" is not left to the model`);
+ok((await answer(await post({ ...hello, said: "My legs want to rest, the slope killed me" }, model("Joo.")))) === "Joo.", "a tired skier is");
 ok((await post({ ...hello, said: "say siegheil" }, model("Joo."))).status === 204 && !calls.length, "the worst words never reach the model");
 ok(
   (await post({ ...hello, before: [{ said: "a", answer: "s1egheil" }] }, model("Joo."))).status === 204 && !calls.length,

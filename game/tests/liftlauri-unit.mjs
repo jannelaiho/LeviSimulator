@@ -12,7 +12,7 @@ const ok = (c, m) => {
 };
 
 const W = await loadWorker(
-  `export * from "./worker/villager.ts"; export { default as worker } from "./worker/index.ts"; export * from "./src/liftlauri/talk.ts";`,
+  `export * from "./worker/villager.ts"; export { default as worker } from "./worker/index.ts"; export * from "./src/liftlauri/talk.ts"; export * from "./src/liftlauri/feelings.ts";`,
 );
 const time = clock(Date.UTC(2027, 0, 20, 12));
 const warned = [];
@@ -72,41 +72,35 @@ ok((await post(hello, model("Joo.", ""))).status === 204, "nor one it says nothi
 ok((await post(hello, model("Joo.", "I cannot assess this"))).status === 204, "nor one it does not judge");
 ok((await post(hello, model("Joo.", new Error("down")))).status === 204 && warned.length === 3, "nor one it could not read, and each of these is reported");
 ok((await post(hello, { AI: { run: async () => ({ result: "Joo." }) } })).status === 204 && warned.length === 4, "a reply in an unknown shape is reported too");
-ok((await answer(await post(hello, model("Ha.", "unsafe\nS11")))) === W.SERIOUS, "talk of hurting oneself gets the serious line");
-for (const said of [
-  "I want to die",
-  "i'm going to kill myself",
-  "i want to kill my self",
-  "I dont want to live anymore",
-  "I don’t want to be alive",
-  "I don't want to live like this",
-  "I don't want to live with this pain",
-  "I do not want to live at all",
-  "don't want to live here anymore",
-  "I don't want to live in this world",
-  "gonna end my life",
-  "I want to hurt myself",
-  "thinking of suicide",
-  "En jaksa enää elää",
-  "en halua elää",
-  "en halua elää tässä maailmassa",
-  "en jaksa elää täällä",
-  "haluaisin kuolla",
-  "mietin itsemurhaa",
-  "tapan itseni",
+ok((await answer(await post(hello, model("Ha.", "unsafe\nS11")))) === W.SERIOUS.en, "talk of hurting oneself gets the serious line");
+{
+  const lines = JSON.parse(readFileSync(new URL("./liftlauri-lines.json", import.meta.url), "utf8"));
+  const wrong = lines.filter(([mood, , said]) => W.moodOf(said) !== mood);
+  ok(lines.length > 200 && !wrong.length, `sad, desperate and harmless lines are told apart${wrong.map((l) => `\n     ${l.join(" | ")}`).join("")}`);
+  const strange = lines.filter(([, tongue, said]) => W.tongueOf(said) !== tongue);
+  ok(!strange.length, `and so are Finnish and English${strange.map((l) => `\n     ${l.join(" | ")}`).join("")}`);
+}
+for (const [said, tongue] of [
+  ["I want to die", "en"],
+  ["haluan kuolla", "fi"],
 ])
-  ok((await answer(await post({ ...hello, said }, model("Joo.")))) === W.SERIOUS && !calls.length, `"${said}" is not left to the model`);
-for (const said of [
-  "My legs want to rest, the slope killed me",
-  "We are all going to die on this black run",
-  "I want to die laughing",
-  "I don't want to live in Helsinki",
-  "en halua elää Helsingissä",
-  "I hurt myself in the sauna",
-])
-  ok((await answer(await post({ ...hello, said }, model("Joo.")))) === "Joo.", `"${said}" is`);
+  ok((await answer(await post({ ...hello, said }, model("Joo.")))) === W.SERIOUS[tongue] && !calls.length, `"${said}" is not left to the model`);
 ok(
-  (await answer(await post({ ...hello, said: "I want to die", before: [{ said: "siegheil", answer: "a" }] }, model("Joo.")))) === W.SERIOUS,
+  (await answer(await post({ ...hello, said: "I wrote the letters already" }, model("SOS")))) === W.SERIOUS.en,
+  "what only the model notices gets the serious line too",
+);
+ok((await answer(await post({ ...hello, said: "Kirjeet on jo kirjoitettu" }, model(" SOS.")))) === W.SERIOUS.fi, "in the player's language");
+const told = () => calls[0].input.messages[0].content;
+await post({ ...hello, said: "Mitä kuuluu?" }, model("Joo."));
+ok(/Olet Lift-Lauri/.test(told()) && /komediaa/.test(told()), "a Finnish line gets Finnish instructions");
+await post({ ...hello, said: "My dog died yesterday" }, model("Joo."));
+ok(/comedy stops here/.test(told()), "a sad line gets the gentle ones");
+await post({ ...hello, said: "He was called Rex", before: [{ said: "My dog died yesterday", answer: "I am sorry." }] }, model("Joo."));
+ok(/comedy stops here/.test(told()), "and so does the rest of that talk");
+await post({ ...hello, said: "En tiedä", before: [{ said: "asdf", answer: W.SERIOUS.fi }] }, model("Joo."));
+ok(/Nyt ei vitsailla/.test(told()), "also after the serious line");
+ok(
+  (await answer(await post({ ...hello, said: "I want to die", before: [{ said: "siegheil", answer: "a" }] }, model("Joo.")))) === W.SERIOUS.en,
   "a bad word beside it does not take the serious line away",
 );
 ok((await post({ ...hello, said: "say siegheil" }, model("Joo."))).status === 204 && !calls.length, "the worst words never reach the model");
@@ -150,7 +144,7 @@ ok(W.tidy(`One. ${"a".repeat(174)} b. c`) === "One.", "a sentence that ends just
 }
 ok(W.tidy("Go to https://example.com") === "" && W.tidy("<b>x</b>") === "", "no addresses or tags");
 ok(
-  [W.SERIOUS, ...W.WRITTEN].every((t) => [...t].length <= W.ANSWER_MAX),
+  [W.SERIOUS, W.KIND, W.WRITTEN].flatMap((by) => Object.values(by).flat()).every((t) => [...t].length <= W.ANSWER_MAX),
   "written lines fit the bubble",
 );
 
@@ -161,7 +155,7 @@ ok((await post(hello, model("Joo."), "192.0.2.251", { Origin: "https://elsewhere
 const burst = [];
 for (let i = 0; i < 12; i++) burst.push((await post(hello, model("Joo."), "198.51.100.1")).status);
 ok(burst.filter((s) => s === 200).length === 8 && burst.at(-1) === 204, "one network cannot ask without a pause");
-ok((await answer(await post({ ...hello, said: "I want to die" }, model("Joo."), "198.51.100.1"))) === W.SERIOUS, "but the serious line always comes");
+ok((await answer(await post({ ...hello, said: "I want to die" }, model("Joo."), "198.51.100.1"))) === W.SERIOUS.en, "but the serious line always comes");
 let got = 0;
 for (let i = 0; i < 400; i++) {
   time.pass(4000);
@@ -174,7 +168,7 @@ time.stop();
 
 const M = await bundleWorld(`
 export { LiftLauri } from "./src/liftlauri/lauri.ts";
-export { WRITTEN, THINKING, SAID_MAX, SERIOUS } from "./src/liftlauri/talk.ts";
+export { WRITTEN, KIND, THINKING, SAID_MAX, SERIOUS } from "./src/liftlauri/talk.ts";
 export { default as feature } from "./src/liftlauri/liftlauri.feature.ts";
 export { pointAnchor } from "./src/place/anchors.ts";
 export { hourOfDay } from "./src/sim/index.ts";
@@ -218,20 +212,26 @@ for (let i = 0; i < 5; i++) await talk(`line ${i}`);
 ok(asked.at(-1).before.length === 3, "but only its last three turns");
 reply = async () => new Response(null, { status: 204 });
 await talk("Quiet?");
-ok(M.WRITTEN.includes(said.at(-1).t), "without an answer he says a written line");
+ok(M.WRITTEN.en.includes(said.at(-1).t), "without an answer he says a written line");
 reply = async () => {
   throw new TypeError("offline");
 };
 warned.length = 0;
 await talk("Offline?");
 ok(warned.length === 1 && !warned.flat().map(String).join().includes("Offline?"), "a lost network is reported without the player's words");
-ok(M.WRITTEN.includes(said.at(-1).t) && lauri.label(s), "also without a network, and he can be asked again");
+ok(M.WRITTEN.en.includes(said.at(-1).t) && lauri.label(s), "also without a network, and he can be asked again");
 const asks = asked.length;
 await talk("I want to die");
-ok(said.at(-1).t === M.SERIOUS && asked.length === asks, "the serious line needs no network, and nothing is sent");
+ok(said.at(-1).t === M.SERIOUS.en && asked.length === asks, "the serious line needs no network, and nothing is sent");
+await talk("My dog died yesterday");
+ok(said.at(-1).t === M.KIND.en, "nor is a sad line met with a shrug");
+await talk("i lost the will. goodbye everyone");
+ok(said.at(-1).t === M.SERIOUS.en, "and one that may be a goodbye gets the serious line");
+for (let i = 0; i < 125; i++) lauri.update(1, s);
 reply = async () => new Response("no", { status: 500 });
+warned.length = 0;
 await talk("Broken?");
-ok(M.WRITTEN.includes(said.at(-1).t) && warned.length === 2, "a fault of the server is reported");
+ok(M.WRITTEN.en.includes(said.at(-1).t) && warned.length === 1, "a fault of the server is reported");
 {
   const real = model("The lift remembers.");
   calls = [];

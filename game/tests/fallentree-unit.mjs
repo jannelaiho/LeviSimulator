@@ -18,7 +18,7 @@ const out = await build({
 });
 const glue = await build({
   stdin: {
-    contents: `export { FallenTree, default as feature } from "./src/fallentree/fallentree.late.feature.ts"; export { KnockNet } from "./src/props/knockNet.ts"; export { missedRenames } from "./src/net/renames.ts"; export { seedDay } from "./src/events/schedule.ts"; export { doneEncounters } from "./src/events/done.ts";`,
+    contents: `export { FallenTree, default as feature } from "./src/fallentree/fallentree.feature.ts"; export { KnockNet } from "./src/props/knockNet.ts"; export { missedRenames } from "./src/net/renames.ts"; export { seedDay } from "./src/events/schedule.ts"; export { doneEncounters } from "./src/events/done.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },

@@ -13,7 +13,7 @@ const out = await build({
       `export { PATROL_WAIT_S, TEND_S, LEAVE_S } from "./src/rescue/rules.ts";`,
       `export { Impostor } from "./src/impostor/impostor.late.feature.ts";`,
       `export { FLEE_S } from "./src/impostor/rules.ts";`,
-      `export { FallenTree } from "./src/fallentree/fallentree.late.feature.ts";`,
+      `export { FallenTree } from "./src/fallentree/fallentree.feature.ts";`,
       `export { WORK } from "./src/fallentree/rules.ts";`,
       `export { HuskyNoise } from "./src/huskyrun/noise.ts";`,
       `export { BoltNoise } from "./src/reindeerbolt/noise.ts";`,

@@ -69,6 +69,7 @@ export class PlayerGive {
         return `Give something to ${escapeHtml(n.nick)}`;
       },
       run: (s) => this.openFor(s),
+      unfinished: () => !!this.give.out,
       aim: (s) => {
         const n = this.nearest(s);
         const me = s.interior ?? s.player;

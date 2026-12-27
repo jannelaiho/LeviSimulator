@@ -84,7 +84,7 @@ globalThis.RTCPeerConnection = class {
 
 const out = await build({
   stdin: {
-    contents: `export { VoiceSystem } from "./src/voice/index.ts"; export { runFrameTasks } from "./src/render/frameTasks.ts"; export { audio } from "./src/audio";`,
+    contents: `export { VoiceSystem } from "./src/voice/index.ts"; export { runFrameTasks } from "./src/render/frameTasks.ts"; export { audio } from "./src/audio"; export { PlayerGive } from "./src/social/players.ts"; export { ActionKeys, debugAction, promptFor } from "./src/player/actions.ts";`,
     resolveDir: fileURLToPath(new URL("..", import.meta.url)),
     loader: "ts",
   },
@@ -96,7 +96,9 @@ const out = await build({
   loader: { ".css": "text", ".png": "dataurl", ".bin": "dataurl", ".json": "json" },
   define: { "import.meta.env.DEV": "false" },
 });
-const { VoiceSystem, runFrameTasks, audio } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { VoiceSystem, runFrameTasks, audio, PlayerGive, ActionKeys, debugAction, promptFor } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 audio.start = () => {};
 
 let bad = 0;
@@ -429,6 +431,56 @@ for (const other of ["listen", "ptt"]) {
   p.chip.on.click({ preventDefault() {}, stopPropagation() {} });
   await p.run();
   is(p, `${PARTNER}`, "live, chip", "a click on the muted sign unmutes a push-to-talk call");
+}
+{
+  const p = await player({ mode: "open" });
+  const { net } = p.v;
+  const muted = new Set();
+  net.setMuted = (id) => muted.add(id);
+  net.isMuted = (id) => muted.has(id);
+  net.listenQuest = () => {};
+  net.sendQuest = () => true;
+  Object.assign(p.state, { time: 0, stats: { money: 0 }, carry: { hand: { item: "beer", sips: 3, total: 5 }, cigs: 0 } });
+  net.remotes.map.get(NEAR).cur = { x: 0, y: 0, z: -2, mode: "walk" };
+  let wheel = null;
+  const giving = new PlayerGive({ net, getState: () => p.state, toast() {}, commands: [], choice: { open: (w) => (wheel = w) } });
+  const keys = new ActionKeys([]);
+  const shows = (seconds = 0.5) => {
+    let text = "";
+    for (let t = 0; t < seconds; t += 0.05) {
+      now += 50;
+      giving.update();
+      keys.tick(p.state);
+      text = promptFor("E", p.state);
+    }
+    return text;
+  };
+  const tap = () => {
+    const { runs } = debugAction(p.state);
+    keys.press("E", p.state);
+    keys.release("E", p.state);
+    const { ran, runs: after } = debugAction(p.state);
+    return after > runs ? ran : null;
+  };
+  const holdOut = () => {
+    shows();
+    const ran = tap();
+    wheel.onPick(wheel.choices[0]);
+    return ran === "social:give" && !!giving.give.out;
+  };
+  ok(holdOut(), "E holds a drink out to a friend nearby whose voice is on");
+  ok(shows() === "" && tap() === null && !muted.size, "a second tap of E does not mute them");
+  shows(20);
+  ok(!giving.give.out && holdOut(), "nobody took it, and it is held out again");
+  p.state.player.z = -0.7;
+  ok(shows(4) === "" && tap() === null && !muted.size, "nor does a tap after a step closer, while it is still held out");
+  giving.give.receive(NEAR, "P2", "join", "give", [ME, giving.give.out.oid]);
+  ok(!giving.give.out && !p.state.carry.hand, "the friend takes it");
+  ok(shows(0.3) === "" && tap() === null && !muted.size, "nor does a tap just as they take it");
+  shows(20);
+  p.state.player.z = 0;
+  ok(shows(3) === `<b>E</b>: Mute P${NEAR}`, "muting is on offer again once that is over");
+  ok(tap() === "voice-mute" && muted.has(NEAR), "and works");
 }
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

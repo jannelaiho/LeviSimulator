@@ -211,6 +211,7 @@ export class VoiceSystem {
       id: "voice-mute",
       priority: 450,
       focus: "mobile",
+      afterPause: true,
       label: (s) => {
         const t = this.facing(s);
         if (!t) return null;

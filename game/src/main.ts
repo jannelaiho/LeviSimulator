@@ -65,6 +65,8 @@ async function main(): Promise<void> {
   startBackgroundTicker(() => loop.frame(performance.now() + g.run.virtMs, true));
   if (DEBUG) installDebugHandles(g, prompt);
   else g.host.finish(null);
+  performance.mark("title");
+  g.late.warm(); // the trip waits for them, and asks again
   const start = takeStart();
   const notice = takeStyleNotice();
   if (notice) g.title.say(notice);
@@ -73,6 +75,7 @@ async function main(): Promise<void> {
     g.cover.arrive(() => g.loading.hide());
     g.profiles.playBehindCover();
   } else if (start && g.profiles.choose(start.id)) {
+    g.run.filmSeen = start.filmSeen ? start.id : null;
     g.cover.arrive(() => g.loading.hide());
     g.profiles.playBehindCover(start.how);
   } else g.loading.hide();

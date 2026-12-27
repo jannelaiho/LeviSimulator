@@ -66,12 +66,15 @@ export function installFilmClock() {
     film.on = true;
   };
   film.stop = () => {
+    const ahead = film.t - now() - film.offset;
     film.offset = film.t - now();
     film.on = false;
     for (const [id, f] of frames) handedOver.set(id, raf(timed(handsOver(id, f))));
     for (const { id, at, f, args } of timers) handedOver.set(id, later(handsOver(id, f), Math.max(0, at - film.t), ...args));
     frames = [];
     timers = [];
+    const net = window.__leviNet?.remotes;
+    return { ahead, gap: net?.clockKnown() ? net.serverNow() - net.serverDate() : 0 };
   };
   film.tick = async (ms) => {
     film.t += ms;

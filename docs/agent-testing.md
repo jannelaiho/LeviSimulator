@@ -40,6 +40,9 @@ their data. Everything else is checked by unit tests, or not at all. The critica
 - A unit test about friends makes what they send with `game/tests/helpers/friend.mjs` (`friendState`, or `FriendScreen`
   to draw them), never as a bare array: a value in the wrong place, or a clock that stands still, leaves the friend
   walking and the checks pass without checking anything.
+- A drawn friend's idle motion is random: `RemotePlayer.seed` is `Math.random() * 10`, so a check of where a friend's hands, feet or
+  head are can pass by luck (one failed in 13 of 25 runs after a green T0). Set `seed` on each friend the test makes, and
+  measure with several fixed values, such as 0, 2.5, 5 and 7.5.
 - **A test that covers no critical flow is deleted**, not fixed, when it fails or flakes. Do not add it back.
 - Unit tests stay unless they are slow or flaky.
 

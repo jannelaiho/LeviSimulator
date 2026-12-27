@@ -31,7 +31,7 @@ const REFILL_MS = 4000;
 const A_DAY = {
   line: { net: 120, all: 700 },
   answer: { net: 40, all: 180 },
-  "gentle answer": { net: 40, all: 50 },
+  "gentle answer": { net: 15, all: 50 },
 };
 const SELF_HARM = /\bS11\b/;
 

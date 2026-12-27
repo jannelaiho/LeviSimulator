@@ -3,6 +3,7 @@
 // covers: game/src/ui/counterExtras.ts
 // covers: game/src/ui/choiceWheel.ts
 // covers: game/src/ui/choiceLayout.ts
+// covers: game/src/player/actions.ts
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, teleport, until, watchErrors, checkNoErrors, boot, shot, waitTitle, hudLive } from "../lib.mjs";
 

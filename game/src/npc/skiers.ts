@@ -21,6 +21,7 @@ import { dist2 } from "../sim/dist";
 import type { SkiCourse } from "./skiCourse";
 import { planLiftWays, type LiftTop, type LiftWay } from "./liftWays";
 import { runIdle } from "../idle";
+import { COMPANY_DOWN_M, COMPANY_PASS, COMPANY_PASS_V, COMPANY_R, COMPANY_TAKEN_FROM_M, COMPANY_UP_M, companyWanted } from "./pisteCompany";
 
 export interface SkierHit {
   b: Body;
@@ -125,6 +126,22 @@ const STANDING_M = 0.85;
 const STANDING_V = 5;
 const WALK_TRIES = 8;
 const WALK_LEGS = 4;
+const ON_PISTE_M = 45;
+const MINE_EVERY_S = 0.5;
+const COMPANY_EVERY_S = [1.5, 4] as const;
+const COMPANY_TRIES = 6;
+const COMPANY_CAM_M = 60;
+const COMPANY_ROOM_M = 15;
+const JOINS_AT_TOP_M = 80;
+const COMPANY_PAST_M = 40;
+const COMPANY_GONE_M = 400;
+const COMPANY_LEFT_M = 60;
+const COMPANY_CLOSE_M = 30;
+const COMPANY_CATCH_UP_V = 4;
+const COMPANY_UP_MOVING_M = 140;
+const MOVING_V = 3;
+const LIP_STEP_M = 12;
+const LIP_OVER_HEAD_M = 4;
 
 interface Run {
   id: string;
@@ -134,6 +151,8 @@ interface Run {
   n: number;
   diff: string;
   next: number[];
+  /** the runs that end on this one near its top */
+  above: number[];
   cx: number;
   cz: number;
   rad: number;
@@ -237,6 +256,10 @@ interface Skier extends Body, WallMem {
   offLift: boolean;
   /** how widely they turn once they are away from the lift */
   swing: number;
+  /** how much faster than a moving player below them they come down, to pass; 0 for everybody who is not on the player's piste for company */
+  keen: number;
+  /** their own speed, to which they return once past the player */
+  ownV: number;
 }
 
 interface QueueMember extends Body {
@@ -260,6 +283,7 @@ interface QueueFill {
 }
 
 const pt = [0, 0, 0, 0];
+const _along = { run: 0, s: 0 };
 const HIT_ANGRY = ["Hey! Watch it!", "Varo!! (Look out!)", "Are you blind?!", "Get off the piste!", "Perkele!", "You can't just STAND there!"];
 const HIT_KID = ["Waaah!", "MUMMY!", "You knocked me over!", "Again! …no wait, ow."];
 const HIT_SOFT = ["Oops, sorry!", "Anteeksi! (Sorry!)", "Excuse me!", "Whoa, close one!", "Hey, careful!"];
@@ -281,6 +305,10 @@ export function victimPose(pose: Pose, time: number): void {
 
 export class Skiers {
   suppress: ((x: number, z: number) => boolean) | null = null;
+  /** src/npcshare: true for a skier that a friend is being shown, who must not vanish to make room */
+  shown: ((sk: Body) => boolean) | null = null;
+  /** src/npcshare: how many skiers of friends' games are drawn within `far` metres of a place */
+  friendsSkiers: ((x: number, z: number, far: number) => number) | null = null;
   private runs: Run[] = [];
   /** the runs, then the ways past the courses */
   private lines: Run[] = [];
@@ -328,7 +356,7 @@ export class Skiers {
       cz /= n;
       let rad = 0;
       for (let i = 0; i < n; i++) rad = Math.max(rad, dist2(pts[i * 2] - cx, pts[i * 2 + 1] - cz));
-      this.runs.push({ id: p.id, pts, dirs: directions(pts, n), n, diff: p.difficulty, next: [], cx, cz, rad });
+      this.runs.push({ id: p.id, pts, dirs: directions(pts, n), n, diff: p.difficulty, next: [], above: [], cx, cz, rad });
     }
     for (let a = 0; a < this.runs.length; a++) {
       const A = this.runs[a];
@@ -353,6 +381,7 @@ export class Skiers {
           bez = B.pts[(B.n - 1) * 2 + 1];
         if ((B.n - 1 - bj) * STEP < 24 || dist2(bex - ex, bez - ez) < 20 || world.heightAt(bex, bez) > eh - 0.3) continue;
         A.next.push(b, bj);
+        if (bj * STEP < JOINS_AT_TOP_M) B.above.push(a);
       }
     }
     this.lines = [...this.runs];
@@ -395,7 +424,7 @@ export class Skiers {
       const n = raw.length / 2;
       const next = rejoins ? this.runFrom(raw[raw.length - 2], raw[raw.length - 1]) : [];
       const pts = new Float32Array(raw);
-      return this.lines.push({ id: "", pts, dirs: directions(pts, n), n, diff: "easy", next, cx: 0, cz: 0, rad: 0 }) - 1;
+      return this.lines.push({ id: "", pts, dirs: directions(pts, n), n, diff: "easy", next, above: [], cx: 0, cz: 0, rad: 0 }) - 1;
     };
     const left = past(course.left);
     this.courses.push({ course, left, right: course.right ? past(course.right) : left });
@@ -479,6 +508,7 @@ export class Skiers {
         n,
         diff: this.runs[w.run].diff,
         next: [w.run, w.at],
+        above: [],
         cx: 0,
         cz: 0,
         rad: 0,
@@ -671,6 +701,8 @@ export class Skiers {
         wz: 0,
         offLift: false,
         swing: 0,
+        keen: 0,
+        ownV: 0,
         fa: null,
         onTalk: undefined,
         holdTalk: undefined,
@@ -720,6 +752,7 @@ export class Skiers {
     } else sk.look = look ?? makeLook(r, "ski");
     sk.role = role;
     sk.offLift = false;
+    sk.keen = 0;
     const skill = r.next();
     const base = diff === "novice" ? 5 : diff === "easy" ? 8 : diff === "intermediate" ? 11 : 13;
     sk.vTarget = sk.plough ? r.range(2.5, 4.2) : base * (0.6 + skill * 0.75);
@@ -846,6 +879,7 @@ export class Skiers {
     const target = this.targetCount(c, life);
     let active = this.topUp(c, target);
     const dt = c.dt;
+    this.keepCompany(c, life, active, target);
     if (this.waiting.length && dt > 0) this.bringRacers(c, dt);
     this.colPrep(c, dt);
     for (const sk of this.skiers) if (sk.active && this.stepSkier(sk, c, dt, active, target)) active--;
@@ -870,6 +904,180 @@ export class Skiers {
       if (this.spawn(s, c, initial)) active = this.activeCount;
     }
     return active;
+  }
+
+  private mine = -1;
+  private mineS = 0;
+  private mineT = 0;
+  private companyT = 0;
+  private pv = 0;
+  private lastPx = 0;
+  private lastPz = 0;
+
+  /** which run the player is on, and how far down it */
+  private findMine(c: Ctx): void {
+    let best = ON_PISTE_M;
+    this.mine = -1;
+    for (let i = 0; i < this.runs.length; i++) {
+      const run = this.runs[i];
+      if (dist2(run.cx - c.px, run.cz - c.pz) > run.rad + best) continue;
+      for (let j = 0; j < run.n; j++) {
+        const d = dist2(run.pts[j * 2] - c.px, run.pts[j * 2 + 1] - c.pz);
+        if (d >= best) continue;
+        best = d;
+        this.mine = i;
+        this.mineS = j * STEP;
+      }
+    }
+  }
+
+  /** A place `off` metres down the player's piste (up it when negative), on the runs it leads to or comes from; false where the pistes end. */
+  private alongMine(off: number): boolean {
+    let ri = this.mine;
+    let s = this.mineS + off;
+    for (let hops = 0; hops < 6; hops++) {
+      const run = this.runs[ri];
+      const end = (run.n - 1) * STEP;
+      if (s < 0) {
+        if (!run.above.length) {
+          s = 0;
+          break;
+        }
+        ri = run.above[this.rng.int(run.above.length)];
+        s += (this.runs[ri].n - 1) * STEP;
+      } else if (s > end) {
+        if (!run.next.length) return false;
+        const k = this.rng.int(run.next.length / 2) * 2;
+        if (run.next[k] >= this.runs.length) return false;
+        s = s - end + run.next[k + 1] * STEP;
+        ri = run.next[k];
+      } else break;
+    }
+    const run = this.runs[ri];
+    if (s < 0 || s > (run.n - 1) * STEP) return false;
+    _along.run = ri;
+    _along.s = s;
+    return true;
+  }
+
+  /** The player's own piste is never empty: while fewer ski near them than belong there, one more starts on it out of sight, above or below. */
+  private keepCompany(c: Ctx, life: number, active: number, target: number): void {
+    const dt = c.dt;
+    const moved = dist2(c.px - this.lastPx, c.pz - this.lastPz);
+    if (dt > 0) this.pv = moved > 60 ? 0 : this.pv + (moved / dt - this.pv) * Math.min(1, dt * 2);
+    this.lastPx = c.px;
+    this.lastPz = c.pz;
+    this.mineT -= dt;
+    if (this.mineT <= 0 || c.fill) {
+      this.mineT = MINE_EVERY_S;
+      this.findMine(c);
+    }
+    this.companyT -= dt;
+    if (this.mine < 0 || c.outOfView || (this.companyT > 0 && !c.fill)) return;
+    this.companyT = 1;
+    if (this.suppress?.(c.px, c.pz)) return;
+    const run = this.runs[this.mine];
+    const moving = c.pmode === "ski" && this.pv > MOVING_V;
+    const wanted = Math.min(target, companyWanted(run.diff, hash01(this.mine, 71), life, wxCrowd("ski"), c.budget));
+    this.at(run, this.mineS, pt);
+    const downX = pt[2],
+      downZ = pt[3];
+    let near = this.friendsSkiers?.(c.px, c.pz, COMPANY_R) ?? 0;
+    for (const sk of this.skiers) {
+      if (!sk.active || sk.out > 0) continue;
+      const far = dist2(sk.x - c.px, sk.z - c.pz);
+      if (far > COMPANY_GONE_M) {
+        if (sk.keen > 0) sk.vTarget = sk.ownV;
+        sk.keen = 0;
+        continue;
+      }
+      const below = (sk.x - c.px) * downX + (sk.z - c.pz) * downZ;
+      if (far < COMPANY_R && (!moving || sk.keen > 0 || below > -COMPANY_LEFT_M)) near++;
+      if (sk.keen <= 0) continue;
+      if (below > COMPANY_PAST_M) {
+        sk.keen = 0;
+        sk.vTarget = sk.ownV;
+      } else if (below < 0) sk.vTarget = Math.max(sk.ownV, Math.min(COMPANY_PASS_V, this.pv * sk.keen + (below < -COMPANY_CLOSE_M ? COMPANY_CATCH_UP_V : 0)));
+    }
+    for (let k = 0; k < (c.fill ? wanted : 1) && near < wanted; k++) {
+      if (!this.joinMine(c, active < target, moving)) return;
+      near++;
+      active++;
+      this.companyT = this.rng.range(COMPANY_EVERY_S[0], COMPANY_EVERY_S[1]);
+    }
+  }
+
+  private joinMine(c: Ctx, room: boolean, moving: boolean): boolean {
+    const r = this.rng;
+    for (let tries = 0; tries < COMPANY_TRIES; tries++) {
+      const up = c.fill ? r.chance(0.5) : tries % 2 === 0;
+      const reach = c.fill ? COMPANY_R : 0;
+      const off = up
+        ? -r.range(reach ? COMPANY_ROOM_M : COMPANY_UP_M[0], reach || (moving ? COMPANY_UP_MOVING_M : COMPANY_UP_M[1]))
+        : r.range(reach ? COMPANY_ROOM_M : COMPANY_DOWN_M[0], reach || COMPANY_DOWN_M[1]);
+      if (!this.alongMine(off)) continue;
+      const run = this.runs[_along.run];
+      this.at(run, _along.s, pt);
+      const x = pt[0],
+        z = pt[1];
+      if (dist2(x - c.px, z - c.pz) < COMPANY_ROOM_M || this.suppress?.(x, z) || this.closedAt(x, z, COMPANY_ROOM_M)) continue;
+      const y = this.world.heightAt(x, z);
+      if (!c.fill && !spawnHidden(c, x, y, z, 760, COMPANY_CAM_M) && !this.behindGround(c, x, y, z)) continue;
+      const sk = (room ? this.skiers.find((q) => !q.active) : undefined) ?? this.farthest(c);
+      if (!sk) return false;
+      if (sk.active) this.kill(sk, c);
+      this.setup(sk, up && moving && run.diff === "novice" ? "easy" : run.diff);
+      if (up && moving && sk.plough) {
+        sk.plough = false;
+        sk.role = "skier";
+        sk.kind = "person";
+        sk.look = makeLook(r, "ski");
+        sk.h = 1.9 * sk.look.scale;
+        sk.vTarget = r.range(5, 9);
+        sk.amp = r.range(2.5, 7);
+        sk.wave = r.range(14, 34);
+      }
+      sk.run = _along.run;
+      sk.s = _along.s;
+      sk.x = x;
+      sk.z = z;
+      sk.y = y;
+      sk.yaw = Math.atan2(-pt[2], -pt[3]);
+      sk.active = true;
+      if (up && !sk.plough) {
+        sk.keen = r.range(COMPANY_PASS[0], COMPANY_PASS[1]);
+        sk.ownV = sk.vTarget;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /** whether the fell itself hides a place below the camera, as beyond the lip where a piste steepens */
+  private behindGround(c: Ctx, x: number, y: number, z: number): boolean {
+    const dx = x - c.cam.x,
+      dz = z - c.cam.z;
+    const far = dist2(dx, dz);
+    if (far < COMPANY_DOWN_M[0]) return false;
+    for (let m = LIP_STEP_M; m < far - LIP_STEP_M; m += LIP_STEP_M) {
+      const t = m / far;
+      if (this.world.heightAt(c.cam.x + dx * t, c.cam.z + dz * t) > c.cam.y + (y + LIP_OVER_HEAD_M - c.cam.y) * t) return true;
+    }
+    return false;
+  }
+
+  /** the skier farthest from the player that nobody can see, to be somebody else nearer by */
+  private farthest(c: Ctx): Skier | null {
+    let best: Skier | null = null;
+    let far = COMPANY_TAKEN_FROM_M;
+    for (const q of this.skiers) {
+      if (!q.active || q.racer || q.leader || q.fight || q.friends) continue;
+      const d = dist2(q.x - c.px, q.z - c.pz);
+      if (d <= far || !unseen(c, q.x, q.y, q.z, 760) || this.shown?.(q)) continue;
+      far = d;
+      best = q;
+    }
+    return best;
   }
 
   private stepSkier(sk: Skier, c: Ctx, dt: number, active: number, target: number): boolean {

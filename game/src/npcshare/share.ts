@@ -374,6 +374,8 @@ export class NpcShare {
     d.npcs.moose.suppress = (x, z) => this.ceded(x, z);
     d.npcs.walkers.suppress = (x, z) => this.crowdCeded(x, z);
     d.npcs.pisteSkiers.suppress = (x, z) => this.skiCeded(x, z);
+    d.npcs.pisteSkiers.shown = (sk) => this.owned.has(sk);
+    d.npcs.pisteSkiers.friendsSkiers = (x, z, far) => this.skierCopiesNear(x, z, far);
     d.npcs.forest.suppress = (x, z) => this.animalCeded(x, z);
     d.npcs.forest.onAdopt = (key, x, y, z, yaw) => this.animalAdopted(key, x, y, z, yaw);
     d.npcs.extras.push(this.pushProxies);
@@ -805,6 +807,12 @@ export class NpcShare {
     if (all.length > LIFT_SKIERS_MAX) all.sort((a, b) => cost(a) - cost(b));
     for (let i = 0; i < Math.min(all.length, LIFT_SKIERS_MAX); i++) this.pickSkier(all[i].sk, 5000 + cost(all[i]));
     all.length = 0;
+  }
+
+  private skierCopiesNear(x: number, z: number, far: number): number {
+    let n = 0;
+    for (const c of this.copies.values()) if (c.kind === NPC_KIND.skier && c.r.cur && Math.hypot(c.r.cur.x - x, c.r.cur.z - z) < far) n++;
+    return n;
   }
 
   /** another player is near enough to be sent the child at (x, z) */

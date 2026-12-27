@@ -33,6 +33,9 @@ const { M } = await bundleFeatures("painted");
 const newStage = buildStage(M);
 const features = [...M.FEATURES, ...M.LATE_FEATURES].filter((f) => f.mount);
 
+/** Their methods refuse a stand-in for `this`. */
+const hasOwnInsides = (v) => v instanceof Map || v instanceof Set || v instanceof WeakMap || ArrayBuffer.isView(v);
+
 /** Mounts one feature and runs its frame hooks at the title. */
 function look(feature) {
   const { own, state, pos } = newStage();
@@ -41,14 +44,14 @@ function look(feature) {
   let mounting = true;
   let askedIfPlaying = false;
   const watched = (value, name, depth = 1) => {
-    if (value === null || (typeof value !== "object" && typeof value !== "function") || depth > LONGEST_PATH) return value;
+    if (value === null || (typeof value !== "object" && typeof value !== "function") || depth > LONGEST_PATH || hasOwnInsides(value)) return value;
     return new Proxy(value, {
       get(t, k) {
         const v = Reflect.get(t, k);
         if (typeof k === "symbol" || !mounting) return v;
         const fixed = Object.getOwnPropertyDescriptor(t, k);
         if (fixed && !fixed.configurable && !fixed.writable) return v;
-        if (k !== "push" && !/^(add|register|listen)[A-Z]/.test(k)) return watched(v, `${name}.${k}`, depth + 1);
+        if (k !== "push" && k !== "unshift" && !/^(add|register|listen)[A-Z]/.test(k)) return watched(v, `${name}.${k}`, depth + 1);
         return (...args) => {
           uses.add(`${name}.${k}()`);
           return Reflect.apply(v, t, args);
@@ -75,7 +78,7 @@ function look(feature) {
     active: asked,
     onFrame: (phase, fn) => hooks.push([phase, fn]),
   };
-  ctx.npcs = watched(own.npcs, "npcs");
+  for (const name of ["npcs", "world", "simWorld"]) ctx[name] = watched(own[name], name);
   for (const name of ["avatar", "rig", "drive", "controls", "hud", "ui", "gfx"]) ctx[name] = get(name);
   M.setGroomedHook(null);
   feature.mount(anything(ctx));
@@ -120,6 +123,7 @@ function toCheck(id) {
   const found = {};
   for (const u of uses) {
     if (u === PEOPLE || u === GROUND) found[u] = `${SHOWN}: it is asked for in every frame, also there`;
+    else if (u.endsWith(".unshift()")) found[u] = "puts itself first in a list, also before what was there already";
     else if (!KEPT.has(u) && !ANY_ORDER[u] && users.get(u).length > 1)
       found[u] = `its order is not kept, and these use it too: ${users
         .get(u)

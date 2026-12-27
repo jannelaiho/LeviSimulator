@@ -95,8 +95,10 @@ and is added to that test. What a feature registers long after its mount (in a t
 kept and that another feature uses too, people or ground shapes that can be seen behind the title, and a frame hook that never asks
 `playing` (a webcam opened at the title shows what it draws). Look at each, then write why it is fine in `late-checked.json` beside
 the feature file: `{ "featureId": { "npcs.extras.push()": "a stand-in that is hidden until a trip plays" } }`. Before moving a
-feature, `node tests/latechecked-unit.mjs kokko trulli` (from `game/`) prints what the test will ask. It does not see meshes that `mount()`
-adds to the scene, hooks set through an imported module (except the groomed ground), or what is done only later, in a trip.
+feature, `node tests/latechecked-unit.mjs kokko trulli` (from `game/`) prints what the test will ask. It does not see everything; among
+what it misses are meshes that `mount()` adds to the scene, hooks set through an imported module (except the groomed ground), a
+wrapped function inside an object or set with `??=`, a frame hook that asks `playing` only for part of what it does and draws
+at the title all the same, and what is done only later, in a trip.
 
 ## Hooks
 

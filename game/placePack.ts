@@ -28,7 +28,7 @@ export function placePack(root: string, placeId: string): Plugin {
     name: "place-pack",
     enforce: "pre",
     transform(code, id) {
-      if (!/[\\/]src[\\/](features[\\/]registry|minigames[\\/]games)\.ts$/.test(id)) return null;
+      if (!/[\\/]src[\\/](features[\\/](registry|late)|minigames[\\/]games)\.ts$/.test(id)) return null;
       const next = packContentGlob(code, placeId);
       return next === code ? null : next;
     },

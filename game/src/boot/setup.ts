@@ -40,6 +40,7 @@ import { artOwnsScreen } from "../art/hooks";
 import { switchedStyle } from "../art/styles";
 import { smoothEdgesAtBoot, watchSmoothRun } from "../render/smoothEdges";
 import { FeatureHost } from "../features/host";
+import { LateFeatures } from "../features/loadLate";
 import { FEATURES } from "../features/registry";
 import { DEBUG, type Game } from "./game";
 import { openBooth, openCounter, overlayOpen, toggleMap } from "./overlays";
@@ -178,6 +179,7 @@ export async function bootCore(g: Game): Promise<void> {
     hotelStart: false,
     keepPlace: false,
     left: null,
+    filmSeen: null,
     timeScale: 1,
     virtMs: 0,
     guideFirst: null,
@@ -214,6 +216,7 @@ export async function bootCore(g: Game): Promise<void> {
       openCounter: (title, idle, line, rows, keep) => openCounter(g, title, idle, line, rows, { keep }),
     },
   });
+  g.late = new LateFeatures(g.host);
   g.host.start();
   g.police = new PoliceGlue(g.npcs, world, () => g.run.state, g.hud.root);
 

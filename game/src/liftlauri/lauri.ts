@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { type Actor, Actors } from "../events/actors";
 import type { AppContext } from "../features/context";
-import { pick, turnedTo } from "../math.ts";
+import { turnedTo } from "../math.ts";
 import { apiAddress } from "../net/serverAddress";
 import type { Ctx } from "../npc/common";
 import { FEAT, type Look } from "../npc/rig";
@@ -10,7 +10,8 @@ import { onFoot } from "../player/onFoot";
 import { hourOfDay } from "../sim";
 import type { SimState } from "../sim/types";
 import { wxReport } from "../weather/report";
-import { type Ask, NAME, SAID_MAX, SERIOUS, soundsDesperate, THINKING, type Turn, TURNS_KEPT, WRITTEN } from "./talk";
+import { moodOf } from "./feelings";
+import { type Ask, moodOfTalk, NAME, SAID_MAX, SERIOUS, THINKING, type Turn, TURNS_KEPT, tongueOf, unanswered } from "./talk";
 
 const OWNER = "lift-lauri";
 const LABEL = `${NAME} (AI)`;
@@ -18,6 +19,7 @@ const SEEN_M = 150;
 const REACH_M = 2.6;
 const LOOKS_M = 6;
 const LEAVES_M = 12;
+const HEARD_M = 80;
 const WAITS_MS = 12_000;
 const FORGETS_S = 120;
 const BUBBLE_S = 7;
@@ -87,8 +89,10 @@ export class LiftLauri {
   private async hear(said: string): Promise<void> {
     const s = this.state;
     if (!s || this.waiting) return;
-    if (soundsDesperate(said)) {
-      this.say(SERIOUS);
+    if (moodOf(said) === "desperate") {
+      const answer = SERIOUS[tongueOf(said)];
+      this.say(answer);
+      this.remember({ said, answer });
       return;
     }
     this.waiting = s;
@@ -96,16 +100,24 @@ export class LiftLauri {
     this.say(THINKING);
     const answer = await answerTo({ said, before: this.turns, hour: Math.floor(hourOfDay(s)), tempC: wxReport().tempC });
     this.waiting = null;
-    if (s !== this.state || this.away(s) > LEAVES_M) return;
-    this.say(answer ?? pick(WRITTEN));
-    this.quiet = 0;
-    if (answer) this.turns = [...this.turns, { said, answer }].slice(-TURNS_KEPT);
+    if (s !== this.state) return;
+    const says = answer ?? unanswered(said, this.turns);
+    const serious = says === SERIOUS.en || says === SERIOUS.fi;
+    if (this.away(s) > (serious ? HEARD_M : LEAVES_M)) return;
+    this.say(says, serious ? HEARD_M : undefined);
+    if (answer || moodOfTalk(said, this.turns) !== "plain") this.remember({ said, answer: says });
   }
 
-  private say(text: string): void {
+  private remember(turn: Turn): void {
+    this.quiet = 0;
+    this.turns = [...this.turns, turn].slice(-TURNS_KEPT);
+  }
+
+  private say(text: string, range?: number): void {
     const { x, z } = this.at;
     this.ctx.npcs.bubbles.say(text, this.mouth.set(x, this.ctx.world.heightAt(x, z) + 2.1, z), {
       who: LABEL,
+      range,
       seconds: text === THINKING ? 0 : BUBBLE_S,
       speaker: this,
       follow: () => this.mouth,

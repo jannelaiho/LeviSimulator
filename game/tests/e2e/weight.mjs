@@ -2,7 +2,7 @@
 // download, in fixed scenes against tests/weight-limits.json. Counts only, never times: a busy machine moves new objects and the drive a little, which `noise` in helpers/weights.mjs allows for.
 //   node tests/e2e/weight.mjs [--since <git ref>] [--main <git ref>] [--not-mine <file>]
 // With --since it runs only when a file that can change a count differs from that commit; test:pr runs it so.
-// Over a limit, it counts main too (--main, else where the branch left it): what main already had is told, not failed,
+// Over a limit, it counts main too (--main, else where the branch left it): what main already had, or a step too small to tell from noise, is told, not failed,
 // and --not-mine writes it to a file, one count to a line, for the summary of test:pr.
 //   node tests/e2e/weight.mjs --against <git ref> [--scene "computer, square"]
 // tells which functions make more new objects than in that version, and checks no limit.
@@ -17,7 +17,7 @@ import { chromium, devices } from "playwright";
 import { preview } from "vite";
 import { filesOf, pack } from "../helpers/packed.mjs";
 import { functionNames } from "../helpers/functionNames.mjs";
-import { canWeigh, explain, growth, heavier, limitFor, loose, measured, over, table, unwatched, whatGrew, whyBroken } from "../helpers/weights.mjs";
+import { canWeigh, excuse, excused, explain, growth, heavier, limitFor, loose, over, table, unwatched, whatGrew, whyBroken } from "../helpers/weights.mjs";
 import { countGpu } from "./helpers/gpuHeld.mjs";
 import { leftMainAt } from "./helpers/leftMain.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
@@ -469,10 +469,10 @@ try {
     }
   }
   const notMine = high.filter((name) => !mine.includes(name));
-  if (opt["not-mine"]) writeFileSync(opt["not-mine"], notMine.map((name) => `${measured(name, { limits, counts, main })}\n`).join(""));
+  if (opt["not-mine"]) writeFileSync(opt["not-mine"], notMine.map((name) => `${excused(name, { limits, counts, main })}\n`).join(""));
   for (const name of high) {
     const own = mine.includes(name);
-    console.log(`weight: ${own ? "FAILED" : "main is over this limit already, not this change"}: ${explain(name, { limits, counts, main, text, file: FILE })}`);
+    console.log(`weight: ${own ? "FAILED" : excuse(name, { limits, counts, main })}: ${explain(name, { limits, counts, main, text, file: FILE })}`);
     if (!own || !scenes.includes(name)) continue;
     console.log(`  most come from ${busiest(name)}`);
     if (!mainMade) continue;

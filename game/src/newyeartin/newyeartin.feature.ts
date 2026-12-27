@@ -82,6 +82,7 @@ class NewYearTin {
   private readonly sheet: THREE.Vector3;
   private readonly look = new THREE.Vector3();
   private looking = false;
+  private reading = false;
   private readonly seen: ShapeId[] = [];
   private state: SimState | null = null;
   private hush = 0;
@@ -267,7 +268,7 @@ class NewYearTin {
     p.x = this.from.x + (this.feet.x - this.from.x) * k;
     p.z = this.from.z + (this.feet.z - this.from.z) * k;
     p.vx = p.vz = 0;
-    p.yaw = this.from.yaw + angDiff(this.yaw, this.from.yaw) * k;
+    p.yaw = this.from.yaw + angDiff(this.from.yaw, this.yaw) * k;
   }
 
   /** `real` runs on while this player's game is paused, as a friend's tin does. */
@@ -344,7 +345,7 @@ class NewYearTin {
     return senderNear(this.ctx.get("net").remotes.map, id, this.feet.x, this.feet.z, FRIEND_M);
   }
 
-  /** The view goes to the fire, and after the pouring over to the sheet; it is given back when the player walks off. */
+  /** The view turns to the front of the stand and goes to the fire, and after the pouring over to the sheet; it is given back when the player walks off. */
   private watch(dt: number, s: SimState): void {
     const { rig } = this.ctx;
     const c = this.mine();
@@ -355,6 +356,8 @@ class NewYearTin {
     const k = this.looking ? 1 - Math.exp(-2.5 * dt) : 1;
     this.look.lerp(to, k);
     rig.focusSide += ((reading ? -VIEW_ASIDE_M : VIEW_ASIDE_M) - rig.focusSide) * k;
+    if (!this.looking || reading !== this.reading) rig.focusYaw = this.yaw;
+    this.reading = reading;
     this.looking = true;
     rig.focus = this.look;
     rig.focusDist = VIEW_M;

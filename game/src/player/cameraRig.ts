@@ -3,6 +3,7 @@ import { calmMotion, swayOn } from "../comfort/motion";
 import { OffEaves } from "./offEaves";
 import { swayRoom } from "./swayRoom";
 import * as THREE from "three";
+import { angleDiff } from "../math.ts";
 import type { PlayerState } from "../sim";
 
 // At speed on skis the camera drops, closes in and widens, so the slope ahead falls away.
@@ -70,6 +71,9 @@ export function pastHead(dist: number): number {
 
 const FOCUS_DIST = 3.2;
 const FOCUS_SIDE = 1.1;
+const FOCUS_TURN = 3;
+const FOCUS_TURNED = 0.01;
+const FOCUS_CUT = 0.3;
 
 export class CameraRig {
   yaw = 0;
@@ -104,6 +108,9 @@ export class CameraRig {
   focusDist = FOCUS_DIST;
   /** How far to the player's right the camera steps to see `focus` past them; negative is left. Both go back to usual once `focus` is let go. */
   focusSide = FOCUS_SIDE;
+  /** Where the view turns while `focus` lasts, moved along by the player's own turns; null once it is there, and the view is all theirs again. */
+  focusYaw: number | null = null;
+  private turnV = 0;
   private focusK = 0;
   private spdK = 0;
   private lead = 0;
@@ -151,7 +158,7 @@ export class CameraRig {
     }
     this.lastX = x;
     this.lastZ = z;
-    if (!this.autoFollow || this.idle < 0.8 || dt <= 0) return;
+    if (!this.autoFollow || this.focus || this.idle < 0.8 || dt <= 0) return;
     if (!always && this.moveSpeed < 0.8) return;
     let d = heading - this.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -218,6 +225,7 @@ export class CameraRig {
     py = this.anchor.y;
     pz = this.anchor.z;
     this.readMouse(p, heading, px, pz, mouse, dt);
+    this.turnToFocus(dt);
 
     let dist = this.dist + Math.max(0, LIFT_DIST - this.dist) * this.liftK;
     const shA = this.shoulderOffset(px, py, pz, dt, blocked) + this.besideCable(py, dt);
@@ -322,12 +330,33 @@ export class CameraRig {
       const pref = prefs.aimSens + (prefs.scopeSens - prefs.aimSens) * this.scope;
       sm = 1 + (ratio * pref - 1) * aim;
     }
-    this.yaw -= mouse.dx * 0.0025 * sm;
+    const turn = mouse.dx * 0.0025 * sm;
+    this.yaw -= turn;
+    if (this.focusYaw !== null) this.focusYaw -= turn;
     this.pitch = THREE.MathUtils.clamp(this.pitch + mouse.dy * 0.0022 * sm, -0.25 - aim * 0.5, 1.3);
     if (aim <= 0) this.dist = THREE.MathUtils.clamp(this.dist * (1 + mouse.wheel * 0.12), CLOSEST, 40);
 
     this.idle = mouse.dx !== 0 || mouse.dy !== 0 ? 0 : this.idle + dt;
     if (!this.indoors && ((p.mode === "walk" && !this.ownEyes) || p.mode === "ski" || p.mode === "lift")) this.follow(heading, px, pz, dt, p.mode === "lift");
+  }
+
+  private turnToFocus(dt: number): void {
+    if (!this.focus) this.focusYaw = null;
+    if (this.focusYaw === null) {
+      this.turnV = 0;
+      return;
+    }
+    const left = angleDiff(this.yaw, this.focusYaw);
+    if (calmMotion()) {
+      this.yaw += left;
+      this.focusYaw = null;
+      if (Math.abs(left) > FOCUS_CUT) this.snap();
+      return;
+    }
+    const h = Math.min(dt, 0.1);
+    this.turnV += (FOCUS_TURN * FOCUS_TURN * left - 2 * FOCUS_TURN * this.turnV) * h;
+    this.yaw += this.turnV * h;
+    if (Math.abs(left) < FOCUS_TURNED && Math.abs(this.turnV) < FOCUS_TURNED) this.focusYaw = null;
   }
 
   private shoulderOffset(px: number, py: number, pz: number, dt: number, blocked?: (x: number, z: number, y?: number) => boolean): number {

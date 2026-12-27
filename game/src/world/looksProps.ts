@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import type { Pt } from "../types";
 import type { YardKit } from "./openYards/dressTypes";
+import { deerStatueProto } from "./deerStatue";
 import { Proto, box, cyl, rod, type Part } from "./mesh";
 import { SNOW } from "./roofs";
 import { addSeat } from "./seats";
@@ -136,33 +137,6 @@ function picnicProto(): Proto {
   return new Proto(parts);
 }
 
-function cowDeerProto(): Proto {
-  const W = C("#f2f0ea"),
-    K = C("#141414"),
-    A = C("#8a7a62");
-  const parts: Part[] = [
-    { geo: box(0.55, 0.6, 1.35, 0, 1.05, 0), color: W },
-    { geo: box(0.56, 0.32, 0.4, 0, 1.18, 0.2), color: K },
-    { geo: box(0.4, 0.3, 0.3, 0.09, 0.98, -0.35), color: K },
-    { geo: box(0.26, 0.55, 0.26, 0, 1.45, 0.72).rotateX(-0.5), color: W },
-    { geo: box(0.24, 0.24, 0.5, 0, 1.78, 0.98), color: W },
-    { geo: box(0.25, 0.12, 0.2, 0, 1.72, 1.2), color: K },
-  ];
-  for (const [x, z] of [
-    [-0.18, 0.5],
-    [0.18, 0.5],
-    [-0.18, -0.5],
-    [0.18, -0.5],
-  ])
-    parts.push({ geo: box(0.13, 0.8, 0.13, x, 0.4, z), color: W });
-  for (const s of [-1, 1]) {
-    parts.push({ geo: rod(V(s * 0.08, 1.88, 0.9), V(s * 0.35, 2.4, 0.78), 0.035, 4), color: A });
-    parts.push({ geo: rod(V(s * 0.35, 2.4, 0.78), V(s * 0.42, 2.7, 0.95), 0.03, 4), color: A });
-    parts.push({ geo: rod(V(s * 0.25, 2.22, 0.82), V(s * 0.3, 2.42, 1.05), 0.025, 4), color: A });
-  }
-  return new Proto(parts);
-}
-
 interface ToriCtx {
   k: YardKit;
   x: LooksExtra;
@@ -287,7 +261,7 @@ function placeToriPlanter(c: ToriCtx, [px, pz, rad]: [number, number, number], i
   }
   if (upper && !statue) {
     statue = true;
-    k.put(cowDeerProto(), px, pz, r() * 6.28, { dy: dy + h + 0.55 });
+    k.put(deerStatueProto(), px, pz, r() * 6.28, { dy: dy + h + 0.55 });
   }
   if (i === 0) placeToriRamp(c, p, px, pz, rad);
   return statue;

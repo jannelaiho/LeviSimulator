@@ -22,6 +22,7 @@ import { findModel, freeModel, type NetSite, netSite } from "./models";
 import { NET_LENGTH_M, type NetPlace, netPlace } from "./place";
 import { NET_EMOTE, NET_STAND, netPose, PULL_RATE } from "./pose";
 import { ShownFinds } from "./shownFinds";
+import { keptTin, tinLine } from "../newyeartin/kept";
 import { cleanFishnet, findsOf, holdsCatch, netLine, netPhase, type NetPhase } from "./rules";
 import { heardLift, liftMessage } from "./wire";
 
@@ -205,8 +206,11 @@ function sayUnsaid(st: FishnetFeature, dt: number): void {
 
 function lookAtShelf(st: FishnetFeature, s: SimState): void {
   const finds = FINDS.filter((f) => findsOf(s).includes(f.id));
-  if (!finds.length) return;
-  st.shelfAt = (st.shelfAt + 1) % finds.length;
+  const tin = keptTin(s);
+  const things = finds.length + (tin ? 1 : 0);
+  if (!things) return;
+  st.shelfAt = (st.shelfAt + 1) % things;
+  if (tin && st.shelfAt === finds.length) return say(st, tinLine(tin), LOOK_S + 2);
   const f = finds[st.shelfAt];
   const it = s.interior;
   if (f.id !== "phone") return say(st, f.line, LOOK_S);
@@ -217,9 +221,9 @@ function lookAtShelf(st: FishnetFeature, s: SimState): void {
 function shelfLabel(s: SimState): string | null {
   const it = s.interior;
   const have = findsOf(s).length;
-  if (!it || !have || !cabinOfRoom(it.id) || !inOwnRoom(s, it.id)) return null;
+  if (!it || !(have || keptTin(s)) || !cabinOfRoom(it.id) || !inOwnRoom(s, it.id)) return null;
   if (Math.hypot(it.x - SHELF_AT.x, it.z - SHELF_AT.z) > SHELF_AT.r) return null;
-  return `Look at the finds (${have} of ${NETTED.length})`;
+  return have ? `Look at the finds (${have} of ${NETTED.length})` : "Look at your New Year's tin";
 }
 
 function registerActions(st: FishnetFeature): void {

@@ -6,18 +6,21 @@ import { pick, smooth } from "../math.ts";
 import type { Ctx } from "../npc/common";
 import { FEAT, type Look } from "../npc/rig";
 import { angDiff } from "../npc/rng";
+import { hasAnyKey } from "../cabins/catalogue";
 import { pointAnchor } from "../place/anchors";
 import { PRIORITY, registerAction } from "../player/actions";
 import { emoteToBits } from "../player/emotes";
 import { senderNear } from "../net/heard";
 import { onFoot } from "../player/onFoot";
 import { season } from "../season";
+import { winter } from "../season/winter";
 import { inHand, type Equipped } from "../sim/equipped";
 import type { SimState } from "../sim/types";
 import { type HeatSource, registerHeat } from "../world/heat";
 import { setThinSolids } from "../world/thinSolids";
 import { type Cast, DIP_S, fortuneOf, freshSeed, HANGS_S, HOOK_S, HOST, isBusy, isRead, isReady, READ_S, shapeOf, SPLASH_S } from "./cast";
 import { markTinCast } from "./castMark";
+import { keptTin } from "./kept";
 import { castingPose, LADLE_EMOTE, TIN_OUT_EMOTE } from "./pose";
 import type { ShapeId } from "./shapes";
 import { BUCKET, FEET, FIRE, HOST_AT, SHEET_AT, TinStand, WORK_AT } from "./stand";
@@ -89,6 +92,8 @@ class NewYearTin {
   private fresh = true;
   private near = false;
   private sinceWord = 0;
+  private keeps = false;
+  private calls = 0;
 
   constructor(private readonly ctx: AppContext) {
     const { world } = ctx;
@@ -278,6 +283,8 @@ class NewYearTin {
       this.state = s;
       this.fresh = true;
       this.seen.length = 0;
+      this.keeps = false;
+      this.calls = 0;
     }
     const p = s.player;
     const d = s.interior ? Infinity : Math.hypot(p.x - this.at.x, p.z - this.at.z);
@@ -297,7 +304,8 @@ class NewYearTin {
     this.watch(dt, s);
     stand.show(this.cast, this.castersHand());
     this.hush -= dt;
-    if (d < CALLS_M && this.hush <= 0 && !this.cast && onFoot(s)) this.say(pick(HOST.invite));
+    if (d > CALLS_M) this.calls = 0;
+    else if (this.hush <= 0 && !this.cast && onFoot(s)) this.call(s);
   }
 
   private goOn(dt: number, steams: boolean): void {
@@ -324,9 +332,29 @@ class NewYearTin {
     if (passes(was, c.out, HOOK_S)) this.say(HOST.hang);
     if (passes(was, c.out, READ_S)) {
       this.say(fortuneOf(c.seed), FORTUNE_S);
-      if (c.by === 0) markTinCast();
+      if (c.by === 0) this.read(c.seed);
+    }
+    if (passes(was, c.out, READ_S + FORTUNE_S) && c.by === 0 && this.keeps) {
+      this.keeps = false;
+      if (!this.walkedOff()) this.say(this.state && hasAnyKey(this.state) ? HOST.shelf : HOST.keep);
     }
     if (c.out > READ_S + HANGS_S) this.cast = null;
+  }
+
+  private read(seed: number): void {
+    markTinCast();
+    const s = this.state;
+    if (!s) return;
+    const year = winter();
+    this.keeps = keptTin(s)?.winter !== year;
+    this.ctx.commands.push({ type: "tin", cmd: { winter: year, seed } });
+  }
+
+  /** Every other call to a player whose lump of this winter is kept tells its fortune again. */
+  private call(s: SimState): void {
+    const kept = keptTin(s);
+    const again = !!kept && kept.winter === winter() && this.calls++ % 2 === 0;
+    this.say(again ? `${HOST.recall} ${fortuneOf(kept.seed)}` : pick(HOST.invite), again ? FORTUNE_S : 0);
   }
 
   private nextGoesOn(dt: number): void {

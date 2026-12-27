@@ -337,6 +337,41 @@ const liftAll = (s, today) => {
     "every find stands on the shelf",
   );
   ok(last < 9000, `a full shelf is ${last} triangles`);
+  const withTin = (() => {
+    const b = new g.GeoBag();
+    g.drawShelf(b, g.NETTED, 4242);
+    let n = 0;
+    b.build({}).traverse((o) => (n += o.geometry ? (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 : 0));
+    return n;
+  })();
+  ok(withTin > last && withTin < last + 4400, `a kept New Year's tin stands on it too, for ${withTin - last} triangles`);
+  const tinOnly = g.cabinLayout("cabin1", "Kelo cabin", [], [], false, 4243);
+  ok(has(tinOnly) && tinOnly.props.find((p) => p.t === "findShelf").s === "tin4243", "the shelf goes up for a lump alone");
+  ok(
+    g.cabinLayout("cabin1", "Kelo cabin", [], ["boot"], false, 4243).props.find((p) => p.t === "findShelf").s === "boot tin4243",
+    "and carries it beside the finds",
+  );
+  ok(
+    verts(g.buildInterior({ ...tinOnly, props: tinOnly.props.filter((p) => p.t === "findShelf") }).root) > verts(bare3d) + 500,
+    "the built room shows the lump",
+  );
+  ok(JSON.stringify(g.cabinLayout("cabin1", "Kelo cabin", [], all, false, 0)) === JSON.stringify(lay), "no lump leaves the room as it was");
+  {
+    const G = new g.Guests();
+    const room = g.roomId("cabin1", "k3x9q2");
+    G.invited(7, "Host", room);
+    const relayed = g.validQuest("prog", "cabin", [room, 1, 1, 10_000_000]);
+    ok(relayed?.data[3] === 10_000_000, "the largest lump fits the relay's number limit");
+    ok(G.decorFrom(7, room, 1, false, 1, 4243) && G.tinOf(room) === 4243, "a guest sees the host's lump");
+    ok(!G.decorFrom(7, room, 1, false, 1, 4243), "the same again changes nothing");
+    ok(
+      G.decorFrom(7, room, 1, false, 1) && G.tinOf(room) === 0 && G.findsOf(room).join() === "boot",
+      "a host of an older version sends three things, and the shelf has no lump",
+    );
+    for (const odd of [-1, 0.5, "9", 1e9, null]) G.decorFrom(7, room, 1, false, 1, odd);
+    ok(G.tinOf(room) === 0, "nothing odd is taken for a lump");
+    ok(G.tinOf("cabin2:zzzzzz") === 0, "a room never heard of has none");
+  }
 }
 {
   const f = JSON.parse(readFileSync(`${WORLD_DIR}features.json`, "utf8"));

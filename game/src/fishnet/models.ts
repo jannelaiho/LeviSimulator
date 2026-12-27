@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import { GeoBag, type MatClass } from "../interiors/geo";
-import type { FindId } from "./finds";
+import { drawLump } from "../newyeartin/lump";
+import { seedOfToken } from "../newyeartin/kept";
+import { type FindId, isFind } from "./finds";
 import type { NetPlace } from "./place";
 
 type Draw = (b: GeoBag) => void;
@@ -152,8 +154,28 @@ const BOARD_GAP = 0.38;
 const TOP_Y = 1.86;
 const PINE = "#b98d5c";
 
+const LUMP_AT = { x: -0.56, z: -0.07 } as const;
+const LUMP_M = 0.085;
+const LUMP_FOOT = { r: 0.05, h: 0.016 } as const;
+const TIN_INDOORS = "#8f9aa5";
+
+/** New Year's tin on a small foot at the end of the top board, in front of where the ski lies. */
+function keptLump(b: GeoBag, seed: number): void {
+  b.push(LUMP_AT.x, TOP_Y + BOARD_T, LUMP_AT.z, 0.2);
+  b.cyl(0, 0, 0, LUMP_FOOT.r, LUMP_FOOT.h, "#5b4634", 9);
+  b.push(0, LUMP_FOOT.h + LUMP_M, 0);
+  drawLump(b, seed, LUMP_M, TIN_INDOORS);
+  b.pop();
+  b.pop();
+}
+
+/** `words` is a shelf's list as a room layout carries it: find ids, and the seed of a kept tin lump. */
+export function drawShelfOf(b: GeoBag, words: readonly string[]): void {
+  drawShelf(b, words.filter(isFind), words.map(seedOfToken).find((seed) => seed !== null) ?? null);
+}
+
 /** Every find has its own place, so the gaps show what is still in the lake. */
-export function drawShelf(b: GeoBag, finds: readonly FindId[]): void {
+export function drawShelf(b: GeoBag, finds: readonly FindId[], tin: number | null = null): void {
   const at = (id: FindId, x: number, y: number) => {
     b.push(x, y + BOARD_T, 0);
     DRAW[id](b);
@@ -163,6 +185,7 @@ export function drawShelf(b: GeoBag, finds: readonly FindId[]): void {
   const foot = TOP_Y - BOARDS.length * BOARD_GAP;
   for (const side of [-1, 1]) b.box((side * SHELF_W) / 2, foot, 0, 0.03, TOP_Y - foot + BOARD_T, BOARD_D, PINE);
   if (finds.includes("ski")) at("ski", 0, TOP_Y);
+  if (tin !== null) keptLump(b, tin);
   BOARDS.forEach((row, i) => {
     const y = TOP_Y - (i + 1) * BOARD_GAP;
     row.forEach((id, k) => {

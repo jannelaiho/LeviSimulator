@@ -10,6 +10,7 @@ export { seasonFrame } from "./src/season/index.ts";
 export { emoteFromBits } from "./src/player/emotes.ts";
 export { newPose } from "./src/npc/rig.ts";
 export { tinMark } from "./src/newyeartin/castMark.ts";
+export { applyTinCommand, keptTin } from "./src/newyeartin/kept.ts";
 export { heatNear } from "./src/world/heat.ts";
 export { CameraRig } from "./src/player/cameraRig.ts";
 export { setPrefs } from "./src/ui/prefs.ts";
@@ -26,6 +27,7 @@ const said = [];
 const sent = [];
 const ticks = [];
 const frames = [];
+const commands = [];
 let steam = 0;
 let hear;
 let online = true;
@@ -44,6 +46,7 @@ const tin = M.feature.mount({
   scene: { add() {}, remove() {} },
   rig,
   avatar,
+  commands,
   onDispose() {},
   onTick: (_, f) => ticks.push(f),
   onFrame: (_, f) => frames.push(f),
@@ -55,6 +58,7 @@ let s = newGame();
 const run = (seconds, playing = true, paused = false, dragged = 0) => {
   for (let i = 0; i < Math.round(seconds * 30); i++) {
     if (playing && !paused) for (const f of ticks) f({ state: s });
+    for (const c of commands.splice(0)) if (c.type === "tin") M.applyTinCommand(s, c.cmd);
     for (const f of frames) f({ playing, paused, dt: 1 / 30, state: s });
     const { player: p } = s;
     const drag = { dx: dragged / Math.round(seconds * 30), dy: 0, wheel: 0 };
@@ -372,6 +376,50 @@ M.setPrefs({ calm: "off" });
 tin.stop();
 s = newGame();
 run(0.1);
+
+const castOne = () => {
+  walkTo(0.5);
+  tin.use(s);
+  run(6.2);
+  tin.use(s);
+  const { seed } = tin.cast;
+  run(M.READ_S + 0.5);
+  return seed;
+};
+ok(M.keptTin(s) === null, "a new trip has no lump");
+const first = castOne();
+ok(M.keptTin(s)?.seed === first && M.keptTin(s).winter === 2026, "the lump whose fortune was read is kept, for the winter that began in 2026");
+run(8);
+ok(said.at(-1) === M.HOST.keep, "and the host says so, to a player with no cabin");
+run(M.HANGS_S);
+const second = castOne();
+run(8);
+ok(second !== first && M.keptTin(s).seed === first, "a second lump of the same winter does not take its place");
+ok(said.at(-1) === M.fortuneOf(second), "nor is it handed over");
+run(M.HANGS_S);
+walkTo(40);
+walkTo(3);
+run(50);
+ok(said.at(-1) === `${M.HOST.recall} ${M.fortuneOf(first)}`, "coming back, the player hears the kept fortune again");
+run(50);
+ok(M.HOST.invite.includes(said.at(-1)), "and is then asked to cast another");
+friend(9);
+hear(9, "", "open", [77]);
+hear(9, "", "done", [77]);
+run(M.READ_S + 0.5);
+ok(said.at(-1) === M.fortuneOf(77) && M.keptTin(s).seed === first, "a friend's lump is not kept");
+run(M.HANGS_S + 1);
+net.remotes.map.clear();
+day(2027, 12, 28);
+walkTo(200);
+walkTo(0.5);
+const next = castOne();
+ok(M.keptTin(s).seed === next && M.keptTin(s).winter === 2027, "next winter's first lump takes the place of the old one");
+s = newGame();
+run(0.1);
+day(2026, 12, 30);
+walkTo(200);
+walkTo(0.5);
 
 day(2027, 1, 7);
 run(0.1);

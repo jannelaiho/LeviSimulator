@@ -62,12 +62,13 @@ check(!rows({ ...raced, races: [] }).some((x) => /race/.test(x.label)), "no race
 
 {
   const { M, storage } = await loadFeature(
-    `export { default as feature } from "./src/recap/recap.feature.ts"; export { wx } from "./src/weather/state.ts"; export { seasonFrame } from "./src/season/index.ts"; export { closePopCard, popCard } from "./src/ui/popCard.ts";`,
+    `export { default as feature } from "./src/recap/recap.feature.ts"; export { wx } from "./src/weather/state.ts"; export { seasonFrame } from "./src/season/index.ts"; export { closePopCard, popCard, popCardOpen } from "./src/ui/popCard.ts";`,
     { define: { "import.meta.env.DEV": "false" } },
   );
   const MIDNIGHT = 3 * 1440;
   const KEY = "levi.recap.mark.me";
   const kept = () => JSON.parse(storage.getItem(KEY));
+  const open = () => M.popCardOpen();
   const newState = () => ({
     time: MIDNIGHT - 5,
     stats: { money: 100 },
@@ -75,17 +76,24 @@ check(!rows({ ...raced, races: [] }).some((x) => /race/.test(x.label)), "no race
     player: { mode: "walk" },
     interior: null,
   });
+  let x = 0;
   const join = (state) => {
     const m = mountFeature(M.feature, state, {
       own: { debugOn: false, ui: { overlayOpen: () => false } },
       handles: { profiles: { playing: { id: "me" } } },
     });
-    return (time, wall) => {
+    const at = (time, wall, speed = 0) => {
       state.time = M.wx.now = time;
       M.seasonFrame(Date.parse(wall), 1);
-      m.run(0.1);
+      m.run(0.1, 0.1, { pos: { x: (x += speed * 0.1), z: 0 } });
       return !kept().due;
     };
+    at.ride = (seconds, speed) => {
+      let shown = false;
+      for (let t = 0; t < seconds; t += 0.1) shown = at(state.time, ORDINARY, speed);
+      return shown;
+    };
+    return at;
   };
   const ORDINARY = "2027-01-20T18:00:00Z";
   const NEW_YEAR = "2026-12-28T18:00:00Z";
@@ -106,6 +114,28 @@ check(!rows({ ...raced, races: [] }).some((x) => /race/.test(x.label)), "no race
   check(!withAnother(MIDNIGHT, ORDINARY), "it does not replace another card that is open");
   M.closePopCard();
   check(withAnother(MIDNIGHT + 1, ORDINARY), "and comes when that one has gone");
+
+  const skier = spend(ORDINARY);
+  skier.state.player.mode = "ski";
+  skier.at.ride(2, 14);
+  check(!skier.at(MIDNIGHT, ORDINARY, 14) && !skier.at.ride(5, 14), "it does not open over a skier at speed");
+  check(skier.at.ride(1, 0) && open(), "it comes when they slow down");
+  check(!skier.at.ride(2, 14) && !open(), "is out of the way when they ski off, and kept");
+  check(!skier.at.ride(2, 2) && skier.at.ride(2, 0) && open(), "and comes back once, when they stand");
+  skier.at.ride(2, 14);
+  check(!open() && skier.at.ride(2, 0) && !open(), "the second time it goes for good");
+
+  const rider = spend(ORDINARY);
+  rider.state.player.mode = "lift";
+  rider.at.ride(2, 5);
+  check(rider.at(MIDNIGHT, ORDINARY, 5) && open(), "on a chairlift it opens during the ride");
+
+  const racer = spend(ORDINARY);
+  const noPlate = document.querySelector;
+  document.querySelector = (q) => (q.startsWith(".clock-plate.on") ? {} : null);
+  check(!racer.at(MIDNIGHT, ORDINARY), "it does not open under a race clock");
+  document.querySelector = noPlate;
+  check(racer.at(MIDNIGHT + 1, ORDINARY), "and comes when the race is over");
 
   let { state, at } = spend(NEW_YEAR);
   check(!at(MIDNIGHT, NEW_YEAR) && !at(MIDNIGHT + 74, NEW_YEAR), "in it the card waits until the last fireworks have gone up");

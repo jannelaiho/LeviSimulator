@@ -78,6 +78,21 @@ check(nextHappening([H("unannounced", 1500, 1600, { announce: 1400 })], now) ===
   go(0, 3);
   a.moved((x += 4000), 0, DT);
   check(!a.fast, "a jump to another place is no speed");
+  const lift = new StepAside();
+  let up = 0;
+  const ride = (mps, secs, riding) => {
+    for (let t = 0; t < secs; t += DT) lift.moved((up += mps * DT), 0, DT, riding);
+  };
+  lift.opened(true);
+  ride(5, 3, true);
+  check(!lift.fast && lift.still && !lift.gives(), "a chairlift ride is the time to read a card, at any speed");
+  ride(25, 3, true);
+  check(!lift.gives(), "also when the ride is hurried");
+  ride(9, 0.5, false);
+  check(lift.gives() && !lift.still, "it goes when the player skis off at the top");
+  check(lift.mayReturn() && !lift.mayReturn(), "one card comes back once");
+  lift.another();
+  check(lift.mayReturn(), "the next card may too");
 }
 
 const acts = {
@@ -209,6 +224,27 @@ check(!html.includes("beat you"), "nothing beaten, no section");
   first.ride(2, 0);
   check(first.told() === 1 && !first.today.due(), "standing still opens it, and it has told its news");
   check(!open().today.due(), "a card that was shown does not come again that day");
+
+  localStorage.clear();
+  M.closePopCard();
+  const fallen = open();
+  fallen.ride(12, 10);
+  state.player.mode = "crashed";
+  fallen.ride(3, 0);
+  check(fallen.told() === 0, "it does not open over a skier who lies fallen");
+  state.player.mode = "ski";
+  fallen.ride(2, 0);
+  check(fallen.told() === 1, "it opens when they are up again and stand");
+
+  localStorage.clear();
+  M.closePopCard();
+  const lifted = open();
+  state.player.mode = "lift";
+  lifted.ride(12, 5);
+  check(lifted.told() === 1 && lifted.today.isOpen(), "on a chairlift it opens during the ride");
+  state.player.mode = "ski";
+  lifted.ride(1, 10);
+  check(!lifted.today.isOpen(), "and is out of the way when the player skis off");
 
   localStorage.clear();
   M.closePopCard();

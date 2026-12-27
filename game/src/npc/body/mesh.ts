@@ -1,4 +1,5 @@
 import { download } from "../../world/download";
+import { unpackBody } from "../bodyPack";
 import * as THREE from "three";
 import { artMaterial } from "../../art/hooks";
 import { FEAT, type Look } from "../rigTypes";
@@ -69,7 +70,8 @@ export function bodyData(): BodyData {
   return data;
 }
 
-export function parseBody(file: ArrayBuffer): BodyData {
+export function parseBody(packed: ArrayBuffer): BodyData {
+  const file = unpackBody(new Uint8Array(packed), VERTEX);
   const bytes = new DataView(file);
   const headLength = bytes.getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, headLength))) as Header;

@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { changedArtShader } from "./helpers/artShaders.mjs";
 import {
   looksMark,
   looksMarkOfAllCode,
@@ -73,13 +74,6 @@ try {
   write("game/src/world/rules.ts", 'import { Group } from "three";\nexport const open = (hour) => hour > 10;\n');
   assert.notEqual(looksMark(repo, base), looks, "the rules now build with three.js");
   git("checkout", "-q", "--", "game/src/world/rules.ts");
-  write("game/src/world/hook.ts", "export const patch = (m) => m.onBeforeCompile;\n");
-  commit();
-  const hooked = shadersMark(repo, base, "HEAD");
-  assert.notEqual(hooked, shaders, "a file with a shader hook");
-  write("game/src/world/hook.ts", "export const patch = (m) => m;\n");
-  assert.notEqual(shadersMark(repo, base), hooked, "the hook was taken out");
-  git("reset", "-q", "--hard", "HEAD~1");
   assert(looksMarksStillGood(repo, base).includes(looksMarkOfAllCode(repo, base, "HEAD")), "sheets named by the mark of all code still hold");
   assert(!shadersCheckHolds(repo, base));
   noteShadersPassed(repo, shadersMarkOfAllCode(repo, base, "HEAD"));
@@ -155,6 +149,14 @@ try {
   wait(1100);
   assert.notEqual(looksMark(repo, lit), "", "an edit of the same length in the second of the commit");
   assert.equal(looksMark(repo, lit), looksMark(repo, lit, commit()));
+
+  write("game/src/world/hook.ts", "export const patch = (m) => m.onBeforeCompile;\n");
+  const hooked = commit();
+  write("game/src/world/hook.ts", "export const patch = (m) => m;\n");
+  assert.equal(looksMark(repo, hooked), "", "a shader hook is not a look");
+  assert.match(shadersMark(repo, hooked), /^[0-9a-f]{12}$/, "a shader hook was taken out");
+  assert.equal(changedArtShader(repo, hooked), "game/src/world/hook.ts", "which the reminder names");
+  commit();
 
   for (const [file, marks] of [
     ["game/package-lock.json", [looksMark, shadersMark]],

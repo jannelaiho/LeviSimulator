@@ -1,15 +1,15 @@
 import type { SimState } from "../sim/types";
 import type { EquipSlot } from "../player/wheels";
 import type { Season } from "./calendar";
+import { realNewYearsEve } from "./realEve";
 
 const evening = (hour: number): boolean => hour >= 18;
 const smallHours = (hour: number): boolean => hour < 2;
 
 /** Every game night of the New Year season is New Year's Eve, and so is the real one in Finland whatever the game clock says. */
-export function rocketsAllowed({ id, month, day, hour }: Pick<Season, "id" | "month" | "day" | "hour">, gameHour: number): boolean {
-  if (id !== "nye") return false;
-  const realNight = (month === 12 && day === 31 && evening(hour)) || (month === 1 && day === 1 && smallHours(hour));
-  return realNight || evening(gameHour) || smallHours(gameHour);
+export function rocketsAllowed(now: Pick<Season, "id" | "month" | "day" | "hour">, gameHour: number): boolean {
+  if (now.id !== "nye") return false;
+  return realNewYearsEve(now) || evening(gameHour) || smallHours(gameHour);
 }
 
 export function rocketCount(s: SimState): number {

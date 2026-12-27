@@ -5,13 +5,22 @@ import { FlashGate } from "../comfort/flashes";
 import { calmMotion } from "../comfort/motion";
 import { hash01 } from "../npc/rng";
 import { quality } from "../render/quality";
+import type { SimState } from "../sim/types";
 import "./fireworksAudio";
 
 const G = 9.81;
 const SOUND = 343;
+const EAR_UP = 1.6;
+/** Where the show is heard from: a room's camera is not in the world, so indoors it is the player at the door. */
+export function heardFrom(out: THREE.Vector3, s: Pick<SimState, "interior" | "player">, camera: THREE.Vector3): THREE.Vector3 {
+  const p = s.player;
+  return s.interior || p.mode === "inside" ? out.set(p.x, p.y + EAR_UP, p.z) : out.copy(camera);
+}
 const LAUNCH_HEARD = 250;
 const FAR_SOUND = 150;
 const FAR_SHARE = 16;
+const LAUNCH_SHARE = 12;
+const FULL_SHARE = 9;
 const BURST_LIGHT = 25000;
 const ROCKET_LEAN = 0.7;
 const FLASH_GONE = 0.001;
@@ -253,11 +262,19 @@ export class FireworksShow {
     this.shells.push(sh);
     const d = Math.hypot(l.x - cam.x, y0 - cam.y, l.z - cam.z);
     if (late < 0.5 && d < 2500) {
-      const share = d > FAR_SOUND ? FAR_SHARE : 0;
+      const share = d > FAR_SOUND ? FAR_SHARE : l.rocket ? 0 : LAUNCH_SHARE;
       if (l.rocket)
-        audio.play("fwWhistle", { x: l.x, y: y0 + 20, z: l.z }, { delay: d / SOUND, gain: 0.9, ref: 25, bus: "amb", pitch: 0.9 + 0.2 * r(8), share });
+        audio.play(
+          "fwWhistle",
+          { x: l.x, y: y0 + 20, z: l.z },
+          { delay: d / SOUND, gain: 0.9, ref: 25, bus: "amb", outside: true, pitch: 0.9 + 0.2 * r(8), share },
+        );
       else if (d < LAUNCH_HEARD)
-        audio.play("fwLaunch", { x: l.x, y: y0, z: l.z }, { delay: d / SOUND, gain: 1, ref: 60, reverb: 0.4, bus: "amb", pitch: 0.9 + 0.2 * r(8), share });
+        audio.play(
+          "fwLaunch",
+          { x: l.x, y: y0, z: l.z },
+          { delay: d / SOUND, gain: 1, ref: 60, reverb: 0.4, bus: "amb", outside: true, pitch: 0.9 + 0.2 * r(8), share },
+        );
     }
     let t = late;
     while (t > 0 && this.shells.includes(sh)) {
@@ -387,26 +404,31 @@ export class FireworksShow {
     if (this.log.length > 60) this.log.shift();
     if (!quiet && d < 4000) {
       const far = d > FAR_SOUND;
-      audio.play(
-        far ? "fwBoomFar" : "fwBoom",
-        { x: s.x, y: s.y, z: s.z },
-        {
-          delay,
-          variant: l.rocket ? 0 : Math.min(2, size + (l.kind === "willow" ? 0 : 1)),
-          gain: l.rocket ? 0.6 : 1.1,
-          ref: l.rocket ? 60 : 180,
-          reverb: 0.7,
-          bus: "amb",
-          pitch: l.rocket ? 1.4 : 0.9 + 0.2 * r(9),
-          share: far ? FAR_SHARE : 0,
-        },
-      );
-      if (l.kind === "strobe" || l.kind === "chrys" || (l.kind === "willow" && r(10) < 0.5))
-        audio.play(
-          far ? "fwCrackleFar" : "fwCrackle",
-          { x: s.x, y: s.y - 20, z: s.z },
-          { delay: delay + 0.9, gain: 0.8, ref: 120, reverb: 0.5, bus: "amb", share: far ? FAR_SHARE : 0 },
-        );
+      const full = far ? FAR_SHARE : l.rocket ? 0 : FULL_SHARE;
+      const at = { x: s.x, y: s.y, z: s.z };
+      const bang = {
+        delay,
+        variant: l.rocket ? 0 : Math.min(2, size + (l.kind === "willow" ? 0 : 1)),
+        gain: l.rocket ? 0.6 : 1.1,
+        ref: l.rocket ? 60 : 180,
+        reverb: 0.7,
+        bus: "amb" as const,
+        outside: true,
+        pitch: l.rocket ? 1.4 : 0.9 + 0.2 * r(9),
+        share: full,
+      };
+      if (!audio.play(far ? "fwBoomFar" : "fwBoom", at, bang) && full === FULL_SHARE) {
+        bang.share = FAR_SHARE;
+        audio.play("fwBoomFar", at, bang);
+      }
+      if (l.kind === "strobe" || l.kind === "chrys" || (l.kind === "willow" && r(10) < 0.5)) {
+        at.y -= 20;
+        const crackle = { delay: delay + 0.9, gain: 0.8, ref: 120, reverb: 0.5, bus: "amb" as const, outside: true, share: full };
+        if (!audio.play(far ? "fwCrackleFar" : "fwCrackle", at, crackle) && full === FULL_SHARE) {
+          crackle.share = FAR_SHARE;
+          audio.play("fwCrackleFar", at, crackle);
+        }
+      }
     }
   }
 
@@ -417,15 +439,14 @@ export class FireworksShow {
   }
 
   /** `seen` is false indoors, where the show goes on but is not drawn. */
-  update(dt: number, cam: THREE.Camera, viewportH: number, seen = true): void {
+  update(dt: number, cam: THREE.Camera, viewportH: number, seen = true, ear: THREE.Vector3 = cam.position): void {
     this.lightT += dt;
     if (this.resting) {
       this.pts.visible = this.lines.visible = false;
       return;
     }
     dt = Math.min(dt, 0.05);
-    const cp = cam.position;
-    for (let i = this.shells.length - 1; i >= 0; i--) this.stepShell(this.shells[i], dt, cp);
+    for (let i = this.shells.length - 1; i >= 0; i--) this.stepShell(this.shells[i], dt, ear);
     for (let i = 0; i < this.live; i++) {
       const a = (this.age[i] += dt);
       if (a >= this.life[i]) {

@@ -59,8 +59,11 @@ export function installFixedCamera(win, [x, y, z, lookX, lookY, lookZ]) {
     if (drawn === camera && moved()) {
       hold();
       if (outdoors) {
+        // restoring also takes away the far trees that world.update shows, so it goes first
+        win.__cull?.restoreCull();
         world.update(0, camera);
         world.cullTerrain(camera);
+        win.__cull?.distanceCull(scene, camera);
       }
     }
     return render.call(gfx, scene, drawn, outdoors, ...rest);

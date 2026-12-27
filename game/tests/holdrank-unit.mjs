@@ -295,7 +295,7 @@ scene([lie, sparkler, rocket, door, feed], () => {
 function topLevelOf(file, id) {
   const src = readFileSync(file, "utf8");
   const at = src.indexOf(`id: "${id}"`);
-  if (at < 0) return "";
+  if (at < 0) return null;
   let open = at;
   for (let depth = 0; open >= 0; open--) {
     if (src[open] === "}") depth++;
@@ -313,13 +313,20 @@ function topLevelOf(file, id) {
   }
   return body;
 }
+function okInSource(file, id, has, text, msg) {
+  const body = topLevelOf(file, id);
+  if (body !== null && has(body)) return ok(true, msg);
+  if (body === null)
+    return ok(false, `${msg}: looked for the text id: "${id}" in ${file} and it is not there (the id must be written as that literal, not through a constant)`);
+  ok(false, `${msg}: looked for "${text}" at the top level of the object that holds id: "${id}" in ${file}`);
+}
 for (const [file, id, flag] of [
   ["src/events/join.ts", "join:aurora-lie", "ambient"],
   ["src/events/join.ts", "join:sparkler", "ambient"],
   ["src/season/mount.ts", "season:rocket-light", "ambient"],
   ["src/snowman/snowmen.ts", "snowman:roll", "ground"],
 ]) {
-  ok(new RegExp(`\\b${flag}:\\s*true\\b`).test(topLevelOf(file, id)), `${id} (${file}) is flagged ${flag}`);
+  okInSource(file, id, (body) => new RegExp(`\\b${flag}:\\s*true\\b`).test(body), `${flag}: true`, `${id} (${file}) is flagged ${flag}`);
 }
 
 for (const [file, id, beats] of [
@@ -330,7 +337,7 @@ for (const [file, id, beats] of [
   ["src/quests/index.ts", "quest", '[...PEOPLE, "crime:busk"]'],
   ["src/player/bum.ts", "bum", '["talk"]'],
 ])
-  ok(topLevelOf(file, id).includes(`beats: ${beats},`), `${id} (${file}) goes before ${beats}`);
+  okInSource(file, id, (body) => body.includes(`beats: ${beats},`), `beats: ${beats},`, `${id} (${file}) goes before ${beats}`);
 ok(
   /id: "talk",(?:(?!registerAction)[\s\S])*waitsFor: \{\s*ids: \["ride:mount"\],[\s\S]{0,200}role === "reindeer" \|\| role === "herder"/.test(
     readFileSync("src/player/builtinActions.ts", "utf8"),

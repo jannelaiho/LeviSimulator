@@ -25,7 +25,7 @@ defSfx("fwBoomFar", 2, 1, (e, t, out, g, p, v) => {
   e.noise(t + 0.02, echo + 0.55, e.filter("lowpass", 250 * p, 0.7, roll), true);
 });
 
-defSfx("fwLaunch", 3, 0.8, (e, t, out, g, p) => {
+defSfx("fwLaunch", 2, 0.5, (e, t, out, g, p) => {
   tone(e, t, out, "sine", 140 * p, 0.6 * g, 0.003, 0.22, 48);
   burst(e, t, out, "lowpass", 700 * p, 0.8, 0.5 * g, 0.002, 0.12, true);
   burst(e, t + 0.03, out, "bandpass", 2400 * p, 1.2, 0.08 * g, 0.01, 0.5);

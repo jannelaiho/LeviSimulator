@@ -4,6 +4,7 @@ import type { DeedState } from "../sim/deeds";
 import { stampCount } from "../coffeecard/rules";
 import { boardOf } from "../scores/boards";
 import { ACHIEVEMENTS, need, type AchDef, type Reward, type Targets } from "./catalogue";
+import { keptTin } from "../newyeartin/kept";
 import { gameMidnight, type NewYearNow, SQUARE_M } from "./newYear";
 
 export interface Owed {
@@ -361,8 +362,8 @@ export class AchEngine {
     const rockets = s.seasonRockets ?? 0;
     const lit = rockets < this.prev.rockets;
     this.prev.rockets = rockets;
+    if (keptTin(s)) this.flag("ny_tin");
     if (!ny) return;
-    if (ny.tinRead) this.flag("ny_tin");
     if (lit && ny.eve) this.flag("ny_rocket");
     if (!ny.season || !env.square || s.interior || s.player.mode === "inside") return;
     if (Math.hypot(s.player.x - env.square.x, s.player.z - env.square.z) > SQUARE_M) return;

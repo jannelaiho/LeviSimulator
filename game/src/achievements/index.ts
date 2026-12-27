@@ -17,7 +17,6 @@ import { AchStore } from "./store";
 import { AchApp, rewardText } from "./app";
 import { onFeedStat } from "../player/frostafeed";
 import { season, seasonDateMoved, toRealNewYear } from "../season";
-import { tinMark } from "../newyeartin/castMark";
 import { VILLAGE_SQUARE } from "../sim/hopSpots";
 import { forgetNewYear, type NewYearNow, noNewYear, tellNewYear } from "./newYear";
 
@@ -39,15 +38,6 @@ const POLL = 0.25;
 const TOAST_GAP = 15_000;
 const ROOM_GAP = 60_000;
 const QID = "achv";
-const TIN_LOOK_S = 5;
-
-function tinRead(): boolean {
-  try {
-    return localStorage.getItem(tinMark()) !== null;
-  } catch {
-    return false;
-  }
-}
 
 function localTest(): boolean {
   const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
@@ -67,7 +57,6 @@ export class Achievements {
   private engines = new Map<string, AchEngine>();
   private env: AchEnv;
   private t = 0;
-  private tinT = TIN_LOOK_S;
   private saveT = 0;
   private pending: Grant[] = [];
   private toastAt = 0;
@@ -183,10 +172,6 @@ export class Achievements {
     const ny = env.newYear;
     if (this.anyDate || !seasonDateMoved()) tellNewYear(ny, season(), toRealNewYear());
     else forgetNewYear(ny);
-    if (!ny.tinRead && (this.tinT += step) >= TIN_LOOK_S) {
-      this.tinT = 0;
-      ny.tinRead = tinRead();
-    }
     const un = progOf(state).unlocked;
     for (const l of c.looks) if (!un.includes(l)) un.push(l);
     if (!this.live) {

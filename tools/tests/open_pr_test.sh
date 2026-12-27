@@ -396,6 +396,9 @@ done
 printf 'more\n' >>file.txt && g commit -qam 'fix: more text'
 EXISTING=$(described) run 0 --no-rebase
 silent 'the open description has both sheets'
+mkdir -p game/src/world && printf 'export const open = (hour) => hour > 9;\n' >game/src/world/rules.ts && g add game/src/world/rules.ts && g commit -qm 'fix: opening hour'
+EXISTING=$(described) run 0 --no-rebase
+silent 'a commit of rules that draw nothing'
 printf 'y;\n' >>game/src/art/sky.ts && g commit -qam 'fix: sky'
 EXISTING=$(described) run 0 --no-rebase
 asks 'the sky changed after the pictures'

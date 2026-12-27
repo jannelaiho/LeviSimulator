@@ -34,7 +34,7 @@ export function validLantern(op: string, data: readonly unknown[]): boolean {
   return isInt(state, 1, BUILT) || state === BUILT + LIT_BIT;
 }
 
-export const mayLantern = (op: string, data: readonly unknown[], sender: WireState | null): boolean => validLantern(op, data) && !!sender;
+export const mayLantern = (op: string, data: readonly unknown[], sender: WireState | null): boolean => validLantern(op, data) && (op === ASK || !!sender);
 
 export const encodePut = (sid: number, x: number, z: number, state: number): number[] => [sid, Math.round(x * 100), Math.round(z * 100), state];
 

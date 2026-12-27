@@ -1,4 +1,4 @@
-import { BUILT, type Lantern, MAX_MINE, MAX_SHOWN, hasRoom, isBuilt, oldestOwnOver, stateOf } from "./rules.ts";
+import { BUILT, type Lantern, MAX_MINE, MAX_SHOWN, ROOM_M, isBuilt, nearest, oldestOwnOver, stateOf } from "./rules.ts";
 import { ASK, GONE, PUT, type Put, decodePut, encodePut, SID_MAX, validLantern } from "./wire.ts";
 
 const SEND_EVERY_S = 0.4;
@@ -23,6 +23,7 @@ export interface BookGround {
 }
 
 const _put: Put = { sid: 0, x: 0, z: 0, stage: 0, lit: false };
+const anyLantern = (): boolean => true;
 
 /** Every snow lantern this page knows, the player's own and those friends told of, and what the room has heard of the own ones. */
 export class LanternBook {
@@ -91,6 +92,7 @@ export class LanternBook {
   hear(id: number, op: string, data: readonly unknown[]): void {
     if (id === this.net.selfId() || id <= 0 || !validLantern(op, data)) return;
     if (op === ASK) {
+      this.forget(id);
       this.answerS = Math.min(this.answerS, ANSWER_MIN_S + this.random() * ANSWER_SPREAD_S);
       return;
     }
@@ -115,18 +117,35 @@ export class LanternBook {
     this.version++;
   }
 
+  /** Whoever asks has just come into the room and tells their own anew, so what an earlier holder of that number left is not theirs. */
+  private forget(id: number): void {
+    for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].owner === id) this.remove(this.list[i]);
+  }
+
   private heardNew(id: number, p: Put): Lantern | null {
-    if (!hasRoom(this.list, p.x, p.z)) return null;
+    for (let inWay = this.inWay(p); inWay; inWay = this.inWay(p)) {
+      if (inWay.owner === 0 || inWay.ownerAwayS === 0) return null;
+      this.remove(inWay);
+    }
     let theirs = 0;
+    let friends = 0;
     let oldest: Lantern | null = null;
     for (const l of this.list) {
+      if (l.owner !== 0) friends++;
       if (l.owner !== id) continue;
       oldest ??= l;
       theirs++;
     }
-    if (oldest && theirs >= MAX_MINE) this.remove(oldest);
-    if (this.list.length >= MAX_SHOWN) return null;
+    if (oldest && theirs >= MAX_MINE) {
+      this.remove(oldest);
+      friends--;
+    }
+    if (friends >= MAX_SHOWN - MAX_MINE) return null;
     return this.add(id, p.sid, p.x, p.z, p.stage, p.lit);
+  }
+
+  private inWay(p: Put): Lantern | null {
+    return nearest(this.list, p.x, p.z, ROOM_M, anyLantern);
   }
 
   private add(owner: number, sid: number, x: number, z: number, stage: number, lit: boolean): Lantern {
@@ -171,6 +190,7 @@ export class LanternBook {
   private sendOne(): void {
     if (this.asking && this.net.sendCatchUp(ASK, [])) {
       this.asking = false;
+      for (const l of this.list) if (l.owner === 0) l.retell = true;
       return;
     }
     if (this.gone.length) {
@@ -178,15 +198,19 @@ export class LanternBook {
       return;
     }
     for (const l of this.list) {
-      if (l.owner !== 0) continue;
-      const state = stateOf(l);
-      if (l.told === state && !l.retell) continue;
-      const data = encodePut(l.sid, l.x, l.z, state);
-      if (l.retell ? this.net.sendCatchUp(PUT, data) : this.net.send(PUT, data)) {
-        l.told = state;
-        l.retell = false;
-      }
+      if (l.owner !== 0 || l.told === stateOf(l)) continue;
+      if (this.net.send(PUT, encodePut(l.sid, l.x, l.z, stateOf(l)))) this.told(l);
       return;
     }
+    for (const l of this.list) {
+      if (l.owner !== 0 || !l.retell) continue;
+      if (this.net.sendCatchUp(PUT, encodePut(l.sid, l.x, l.z, stateOf(l)))) this.told(l);
+      return;
+    }
+  }
+
+  private told(l: Lantern): void {
+    l.told = stateOf(l);
+    l.retell = false;
   }
 }

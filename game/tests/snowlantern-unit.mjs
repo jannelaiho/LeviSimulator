@@ -73,6 +73,7 @@ ok(
   "its words pass the relay's own rule, on an old server too",
 );
 ok(M.mayLantern(M.PUT, PUT, [0]) && !M.mayLantern(M.PUT, PUT, null), "the server takes them only from a player it has seen");
+ok(M.mayLantern(M.ASK, [], null) && !M.mayLantern(M.ASK, [1], null), "but an arrival may ask before the server has seen where they stand");
 const p = M.decodePut(M.encodePut(77, 12.345, -6.789, M.BUILT + M.LIT_BIT), {});
 ok(
   p.sid === 77 && Math.abs(p.x - 12.35) < 1e-9 && Math.abs(p.z + 6.79) < 1e-9 && p.stage === M.BUILT && p.lit === true,
@@ -119,7 +120,13 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   r.run(1);
   ok(seen(b) === "1:10,20:1", `a friend sees the first ring (${seen(b)})`);
   ok(a.sent.at(-1)[2] === false, "what the player just did is not sent as catching up");
-  for (let i = 0; i < 10; i++) a.book.addRing(l);
+  const rings = [];
+  for (let i = 0; i < 10; i++) {
+    a.book.addRing(l);
+    r.run(1);
+    rings.push(b.book.list[0].stage);
+  }
+  ok(rings.slice(0, 6).join() === "2,3,4,5,6,6", `a friend sees each ring as it comes (${rings})`);
   ok(l.stage === M.BUILT && M.isBuilt(l), "it takes no more rings than it has");
   a.book.light(l);
   r.run(1);
@@ -132,6 +139,9 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   r.run(3);
   ok(seen(c) === `1:10,20:${M.BUILT}*`, `a friend who comes later asks and sees it (${seen(c)})`);
   ok(c.sent[0][0] === M.ASK && c.sent[0][2] === true && a.sent.at(-1)[2] === true, "asking and answering are sent as catching up");
+  const answered = a.sent.length;
+  r.run(10);
+  ok(a.sent.length === answered, "having answered, the builder is quiet again");
 
   b.book.begin(30, 40);
   r.run(1);
@@ -147,6 +157,86 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
     seen(c).includes(`1:10,20:${M.BUILT}*`) && seen(a).includes("2:30,40:1"),
     "back in the room, the builder's own lanterns are told again and the others learnt anew",
   );
+}
+
+{
+  const r = room();
+  const a = r.join(1);
+  const b = r.join(2);
+  r.run(1);
+  const l = b.book.begin(30, 40);
+  r.run(1);
+  ok(seen(a) === "2:30,40:1", "a friend's lantern is known");
+  a.online = false;
+  b.book.remove(l);
+  r.run(2);
+  a.online = true;
+  a.book.welcome();
+  r.run(3);
+  ok(seen(a) === "", `a lantern that went while the page was away is not kept (${seen(a)})`);
+}
+
+{
+  const r = room();
+  const a = r.join(1);
+  r.run(1);
+  a.book.begin(10, 20);
+  a.book.begin(20, 20);
+  r.run(2);
+  const c = r.join(3);
+  c.refuse = 3;
+  r.run(6);
+  ok(seen(c) === "1:10,20:1 1:20,20:1", `an arrival whose asking is refused asks until it is heard (${seen(c)})`);
+  const d = r.join(4);
+  r.run(0.5);
+  a.refuse = 3;
+  r.run(6);
+  ok(seen(d) === "1:10,20:1 1:20,20:1", `a refused answer is given again (${seen(d)})`);
+}
+
+{
+  const r = room();
+  const a = r.join(1);
+  const b = r.join(2);
+  r.run(1);
+  const l = a.book.begin(10, 20);
+  r.run(1);
+  a.refuse = 3;
+  a.book.remove(l);
+  r.run(4);
+  ok(seen(b) === "", `a lantern taken back goes from a friend's page, also when the word is first refused (${seen(b)})`);
+}
+
+{
+  const r = room();
+  const a = r.join(1);
+  const b = r.join(2);
+  r.run(1);
+  a.book.begin(10, 20);
+  r.run(1);
+  a.online = false;
+  r.run(2);
+  const later = r.join(1);
+  r.run(3);
+  ok(seen(b) === "", `a newcomer who gets a leaver's number does not inherit their lanterns (${seen(b)})`);
+  later.book.begin(10.3, 20);
+  r.run(2);
+  ok(seen(b) === "1:10.3,20:1", "and builds their own");
+}
+
+{
+  const r = room();
+  const a = r.join(1);
+  const b = r.join(2);
+  r.run(1);
+  a.book.begin(10, 20);
+  r.run(1);
+  a.online = false;
+  r.run(2);
+  const back = r.join(5);
+  back.book.begin(10.2, 20);
+  r.run(3);
+  ok(seen(b).includes("5:10.2,20:1") && !seen(b).includes("1:"), `a lantern takes the place of one whose builder has gone (${seen(b)})`);
 }
 
 {
@@ -188,6 +278,8 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   for (let i = 0; i < 10; i++) b.book.hear(1, M.PUT, [100 + i, i * 300, 5000, 1]);
   ok(b.book.list.length === M.MAX_MINE && b.book.list.at(-1).x === 27, `one builder never has more than ${M.MAX_MINE} with a friend`);
   for (let who = 3; who < 30; who++) b.book.hear(who, M.PUT, [1, who * 300, 9000, 1]);
+  ok(b.book.list.length === M.MAX_SHOWN - M.MAX_MINE, "friends' lanterns leave room for the player's own");
+  for (let i = 0; i <= M.MAX_MINE; i++) b.book.begin(i * 5, -50);
   ok(b.book.list.length === M.MAX_SHOWN, `a page never holds more than ${M.MAX_SHOWN}`);
 }
 

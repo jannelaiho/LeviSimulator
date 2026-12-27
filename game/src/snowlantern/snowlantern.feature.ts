@@ -25,6 +25,7 @@ const BEND_MAX_S = 1.6;
 /** The wire rounds a place to the centimetre, so a friend's lantern needs a little less room than one begun here. */
 const HEARD_SLACK_M = 0.15;
 const _n = new THREE.Vector3();
+const ownUnlit = (l: Lantern): boolean => l.owner === 0 && !l.lit;
 
 type Work = { kind: "begin"; x: number; z: number } | { kind: "ring" | "light"; l: Lantern };
 
@@ -46,7 +47,7 @@ export class SnowLanterns {
     const world = ctx.world;
     this.book = new LanternBook(
       {
-        online: () => net.selfId > 0,
+        online: () => net.selfId > 0 && !net.holdSend,
         selfId: () => net.selfId,
         send: (op, data) => net.sendQuest(op, LANTERN_QID, data),
         sendCatchUp: (op, data) => net.sendCatchUp(op, LANTERN_QID, data),
@@ -122,7 +123,7 @@ export class SnowLanterns {
   /** The own lantern in reach that still wants a ring or a light. */
   tendable(s: SimState): Lantern | null {
     if (!this.onOpenSnow(s)) return null;
-    return nearest(this.book.list, s.player.x, s.player.z, REACH_M, (l) => l.owner === 0 && !l.lit);
+    return nearest(this.book.list, s.player.x, s.player.z, REACH_M, ownUnlit);
   }
 
   tendSpot(s: SimState): { x: number; z: number; r: number } | null {
@@ -154,6 +155,7 @@ export class SnowLanterns {
 
   private finish(work: Work): void {
     if (work.kind === "begin") {
+      if (!hasRoom(this.book.list, work.x, work.z)) return;
       const l = this.book.begin(work.x, work.z);
       audio.play("crunch", { x: l.x, y: l.y + 0.1, z: l.z }, { gain: 0.4, pitch: 1.1 });
       return;
@@ -196,6 +198,9 @@ export class SnowLanterns {
   }
 
   dispose(): void {
+    this.work = null;
+    this.reached = null;
+    this.solids.publish();
     this.ctx.scene.remove(this.view.group);
     this.view.dispose();
   }

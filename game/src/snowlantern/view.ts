@@ -173,9 +173,11 @@ export class LanternView {
     this.growing = false;
     this.light.y = NOWHERE_Y;
     this.light.intensity = 0;
+    let laid = 0;
     for (const l of list) {
       const d2 = (l.x - eye.x) ** 2 + (l.z - eye.z) ** 2;
       if (d2 > reach2) continue;
+      if (laid++ === MAX_SHOWN) break;
       const turn = (l.sid * GOLDEN_ANGLE) % (Math.PI * 2);
       const cos = Math.cos(turn);
       const sin = Math.sin(turn);
@@ -216,6 +218,8 @@ export class LanternView {
   }
 
   dispose(): void {
+    this.light.y = NOWHERE_Y;
+    this.light.intensity = 0;
     for (const shape of this.ballShapes) shape.dispose();
     for (const m of [this.balls, this.candles, this.pools]) {
       m.geometry.dispose();

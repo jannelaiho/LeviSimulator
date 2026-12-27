@@ -768,8 +768,9 @@ const tapE = () => {
   frames(6);
   assert.equal(tapE(), "clink:answer:in");
   frame();
-  assert.equal(tapE(), "clink:seated:in", "answering with a double tap orders nothing by mistake");
+  assert.match(tapE() ?? "nothing", /^clink:/, "answering with a double tap orders nothing by mistake");
   deliver();
+  assert.equal(mine.clinks, 1);
 
   stools();
   assert.equal(pressE(), "clink:seated:in");
@@ -798,6 +799,30 @@ const tapE = () => {
   frame();
   assert.equal(tapE(), "clink:seated:in", "a tap just as the friend empties the glass does not get me up");
   assert.equal(post.length, 0);
+
+  for (const idle of [true, false])
+    for (const [why, gone] of [
+      ["cannot be sent", () => (online = false)],
+      ["comes as the friend empties the glass", () => (myFriends.get(1).cur = seen(friend, F.seated))],
+      ["comes as the friend leaves", () => myFriends.delete(1)],
+    ]) {
+      stools();
+      seatIdle = idle;
+      assert.ok(theirs.run(friend));
+      deliver();
+      assert.match(frames(12), /^<b>E<\/b>: Clink glasses with Friend/);
+      gone();
+      frame();
+      assert.match(tapE() ?? "nothing", /^clink:/, `an answer that ${why} does not get me up or order`);
+      assert.equal(me.interior.seat, 1);
+      online = true;
+    }
+
+  seats();
+  assert.equal(pressE(), "clink:seated:in");
+  friend.interior.x += 3;
+  myFriends.get(1).cur = seen(friend, F.cup);
+  assert.match(frames(24), /^<b>E<\/b>: Stand up/, "once the friend has walked off the prompt stops offering them");
 
   seats();
   assert.equal(pressE(), "clink:seated:in");

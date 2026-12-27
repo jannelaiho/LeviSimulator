@@ -106,6 +106,7 @@ const STILL_S = 0.15;
 const SEAT_FIRST_S = 30;
 const REFUSED_S = 3;
 const SEAT_KEEP_S = 0.4;
+const RAISED_APART_M = 2.5;
 const SIG = 14;
 
 const onOwnFeet = (s: SimState): boolean =>
@@ -167,6 +168,19 @@ function holdArm(a: Spot): ArmAt {
   return arm;
 }
 
+/** A press on a prompt that has just gone runs whatever is next on E, which from a seat is getting up: the prompt stays a moment. */
+function kept(): (s: SimState, label: string | null) => string | null {
+  let shown = "";
+  let at = Number.NEGATIVE_INFINITY;
+  return (s, label) => {
+    const t = now();
+    if (!label) return seated(s) && t - at < SEAT_KEEP_S ? shown : null;
+    shown = label;
+    at = t;
+    return label;
+  };
+}
+
 export class Clinks {
   readonly raises = new Raises();
   clinks = 0;
@@ -175,8 +189,6 @@ export class Clinks {
   private sentTo = 0;
   private seatTurnAt = Number.NEGATIVE_INFINITY;
   private refusedAt = Number.NEGATIVE_INFINITY;
-  private shown = "";
-  private shownAt = Number.NEGATIVE_INFINITY;
   private readonly sounds: { at: number; x: number; y: number; z: number; indoors: boolean }[] = [];
   private readonly found: Near = { id: 0, nick: "", x: 0, z: 0 };
   private readonly a = newSpot();
@@ -188,24 +200,29 @@ export class Clinks {
   private pruneT = 0;
 
   constructor(private d: ClinkDeps) {
-    const answer = { label: (s: SimState) => this.label(s, true), run: (s: SimState) => this.run(s) };
+    const keeps = { run: (s: SimState) => this.seatRun(s) };
+    const asked = kept();
+    const own = kept();
+    const answer = { label: (s: SimState) => asked(s, this.label(s, true)), ...keeps };
     const raise = {
       standing: true,
       run: (s: SimState) => this.run(s),
       unfinished: () => this.raises.raisedTo(d.selfId(), now()) !== 0,
     };
-    const keeps = { run: (s: SimState) => this.seatRun(s) };
     this.stops = [
       d.listen((id, _nick, op, data) => this.heard(id, op, data)),
       // A raised glass waits seconds: answering it goes before the seats and the counter, as taking a gift does.
       registerAction({ id: "clink:answer", priority: PRIORITY.seat + 1, where: "outdoors", ...answer }),
       registerAction({ id: "clink:answer:in", priority: PRIORITY.interior + 23, where: "indoors", ...answer }),
-      registerAction({ id: "clink:seated", priority: PRIORITY.seat + 1, where: "outdoors", label: (s) => this.seatPrompt(s, true), ...raise, ...keeps }),
+      registerAction({ id: "clink:seated", priority: PRIORITY.seat + 1, where: "outdoors", label: (s) => own(s, this.seatedLabel(s)), ...raise, ...keeps }),
       registerAction({
         id: "clink:seated:in",
         priority: PRIORITY.interior + 1,
         where: "indoors",
-        label: (s) => this.seatPrompt(s, this.glassUp(s) !== 0 || d.seatIdle(s) || now() - this.seatTurnAt > SEAT_FIRST_S),
+        label: (s) => {
+          const label = this.seatedLabel(s);
+          return own(s, label && (this.glassUp(s) !== 0 || now() - this.seatTurnAt > SEAT_FIRST_S || d.seatIdle(s)) ? label : null);
+        },
         ...raise,
         ...keeps,
       }),
@@ -286,21 +303,12 @@ export class Clinks {
     return to ? `Clink glasses with ${escapeHtml(this.d.friends().get(to)?.nick ?? "")}` : this.label(s, false);
   }
 
-  /** A press on a prompt that has just gone runs whatever is next on E, which from a seat is getting up: the prompt stays a moment. */
-  private seatPrompt(s: SimState, open: boolean): string | null {
-    const t = now();
-    const label = open ? this.seatedLabel(s) : null;
-    if (!label) return seated(s) && t - this.shownAt < SEAT_KEEP_S ? this.shown : null;
-    this.shown = label;
-    this.shownAt = t;
-    return label;
-  }
-
   private glassUp(s: SimState): number {
     const t = now();
     const to = t - this.sentAt < SENT_S ? this.sentTo : this.raises.raisedTo(this.d.selfId(), t);
     const c = to ? this.d.friends().get(to)?.cur : null;
-    return c && (c.interior ?? "") === (s.interior?.id ?? "") ? to : 0;
+    const me = s.interior ?? s.player;
+    return c && (c.interior ?? "") === (s.interior?.id ?? "") && Math.hypot(c.x - me.x, c.z - me.z) < RAISED_APART_M ? to : 0;
   }
 
   /** A tap on a clink prompt from a seat never falls through to getting up or the counter, whatever became of the clink. */

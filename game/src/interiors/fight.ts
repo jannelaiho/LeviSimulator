@@ -41,6 +41,7 @@ const BACK_OFF = ["Whoa whoa whoa!", "Not my beer!", "I'm out.", "Hey, careful!"
 const BARTENDER = ["Hei! Ei täällä! (Not in here!)", "OI! Take it outside!", "That's it. Security!"];
 const GRAB = ["ULOS! (OUT!)", "Right. Out you go.", "Party's over, tough guy."];
 export const WARN_S = 25;
+const COMPANY = 2;
 const WARNED = ["Hey! Watch it.", "Oi. Personal space?", "Easy, mate.", "Did you just shove me?", "Rude."];
 const WARNED_STAFF = ["Hands off. That's your one warning.", "Do that again and you're out.", "Careful. I'm working here."];
 const WIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: true, getUp: -1, roll: false, nx: 0, ny: 1, nz: 0 };
@@ -112,6 +113,7 @@ export class BarFight implements IndoorBrawl {
   private kind = "";
   /** seconds since the fight started (-1 = no fight) */
   private fightT = -1;
+  private cheerT = 0;
   private quietT = 0;
   private enforcer: IBody | null = null;
   private guilty = "";
@@ -214,6 +216,7 @@ export class BarFight implements IndoorBrawl {
     for (const b of this.brawl["list"] as Body[]) b.fight = null;
     this.brawl.update(this.c);
     this.fightT = -1;
+    this.cheerT = 0;
     this.enforcer = null;
     this.guilty = "";
     this.warned.clear();
@@ -419,6 +422,7 @@ export class BarFight implements IndoorBrawl {
     if (this.list.length !== this.ctx.bodies.length) this.linkFriends();
     this.ctx.bodies.length = 0;
     for (const bd of this.list) this.ctx.bodies.push(bd);
+    if (this.cheerT > 0 && (this.cheerT -= dt) <= 0 && !this.fighting) for (const bd of this.list) bd.cheer = false;
     const c = this.ctx;
     c.time = this.time;
     c.dt = dt;
@@ -465,6 +469,15 @@ export class BarFight implements IndoorBrawl {
       else this.runEnforcer(s, dt);
     }
     this.stepFlying(dt);
+  }
+
+  /** The guests throw up their arms for a while. False where there is no company. */
+  celebrate(seconds: number): boolean {
+    const guests = this.list.filter((b) => !b.staff);
+    if (guests.length < COMPANY) return false;
+    this.cheerT = seconds;
+    for (const b of guests) b.cheer = true;
+    return true;
   }
 
   private kickoff(): void {

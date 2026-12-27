@@ -8,7 +8,7 @@ declare module "../features/context" {
 }
 
 export default defineFeature("season", {
-  after: ["events", "skiHire", "wheels", "hands", "net"],
+  after: ["events", "interiors", "skiHire", "wheels", "hands", "net"],
   mount(ctx) {
     const events = ctx.get("events");
     const season = mountSeasonWx({
@@ -22,6 +22,7 @@ export default defineFeature("season", {
       wheels: ctx.get("wheels"),
       hands: ctx.get("hands").local,
       net: ctx.get("net"),
+      cheerIndoors: (seconds) => ctx.get("interiors").fight.celebrate(seconds),
     });
     const canvas = ctx.renderer.domElement;
     ctx.onFrame("sky", (f) => {

@@ -184,7 +184,7 @@ try {
   for (const [what, changed] of [
     ["a player reached through a call", ["audio.play(", "patch(at).audio.play("]],
     ["a function among the arguments", ["at,", "() => at,"]],
-    ["a template text among the arguments", ["at,", "`vec3 ${at}`,"]],
+    ["a template text among the arguments", ["at,", "`vec3 a`,"]],
   ]) {
     write("game/src/world/boom.ts", boom("crack", "a").replace(...changed));
     assert.equal(changedArtShader(repo, quiet), "game/src/world/boom.ts", what);

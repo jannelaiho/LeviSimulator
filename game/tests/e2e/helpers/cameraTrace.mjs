@@ -35,3 +35,23 @@ export function installCameraTrace(win) {
     },
   };
 }
+
+// Runs in the page. Playwright sends it as source, so it may use nothing from this module's scope.
+/** Holds the game's own camera at one place, from the next frame on, until `__fixedCamera.remove()`. */
+export function installFixedCamera(win, [x, y, z, lookX, lookY, lookZ]) {
+  const { rig, camera } = win.__levi;
+  const update = rig.update;
+  // villagers move their legs only where the game's own camera sees them, so that camera is the one that films
+  rig.update = (...args) => {
+    update.apply(rig, args);
+    camera.position.set(x, y, z);
+    camera.lookAt(lookX, lookY, lookZ);
+    camera.updateMatrixWorld();
+  };
+  win.__fixedCamera = {
+    remove() {
+      rig.update = update;
+      delete win.__fixedCamera;
+    },
+  };
+}

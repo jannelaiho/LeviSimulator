@@ -179,6 +179,32 @@ ok(
   Array.from({ length: 60 }, (_, i) => 5 * 1.12 ** i).every((zoom) => filled(mine["snow cannon"], zoom) <= filled(plain["snow cannon"], zoom)),
   "snow cannon: the mist fills no more pixels than today's spray, from afar or beside the fan",
 );
+const clod = /mix\(max\(uAirLit \* ([\d.]+), uFlake \* ([\d.]+)\), uAirShade \* vec3\(([\d., ]+)\), under\)/.exec(mine["ski spray"].fragmentShader);
+const dustFrom = Number(/vClod = step\(float\(gl_VertexID\), ([\d.]+)\)/.exec(mine["ski spray"].vertexShader)?.[1]);
+ok(
+  dustFrom === mine["ski spray"].userData.clods - 0.5 &&
+    mine["ski spray"].vertexShader.includes("uScale * 0.005 * vClod") &&
+    mine["ski spray"].fragmentShader.includes("mix(mix(uAirShade * 1.3, uAirLit, step(0.35, vId)), clod, vClod)"),
+  "ski spray: the fine dust behind the clods keeps its size and its one tone",
+);
+const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+const clodTones = (hour, season) => {
+  at(hour, {}, season);
+  const { uAirLit, uFlake, uAirShade } = mine["ski spray"].uniforms;
+  const [r, g, b] = clod[3].split(",").map(Number);
+  const top = Math.max(lum(uAirLit.value) * clod[1], lum(uFlake.value) * clod[2]);
+  return top / lum(uAirShade.value.clone().multiply(new T.Color(r, g, b)));
+};
+ok(
+  clod &&
+    [
+      [12, FEBRUARY],
+      [12, DECEMBER],
+      [16, DECEMBER],
+      [22, DECEMBER],
+    ].every(([hour, season]) => clodTones(hour, season) >= 1.5),
+  "ski spray: a clod's top is half again as light as its underside, by day, at dusk and at night",
+);
 const compiled = (m, lib) => {
   const { vertexShader, fragmentShader } = T.ShaderLib[lib];
   const shader = { uniforms: {}, vertexShader, fragmentShader };

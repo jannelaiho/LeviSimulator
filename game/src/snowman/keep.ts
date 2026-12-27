@@ -4,6 +4,7 @@ import { baseTemp } from "../weather/events";
 import { seasonAt } from "../season/calendar";
 import { FortKeep, type FortKeepSave } from "./fortKeep";
 import { isInt } from "../net/checks.ts";
+import { LanternKeep, type LanternKeepSave } from "../snowlantern/keep.ts";
 
 export const KNOCK_QID = "knock";
 export const SNOW_ROOM_ID = -1;
@@ -32,6 +33,7 @@ export interface SnowKeepSave {
   next: number;
   list: KeptSnowman[];
   forts?: FortKeepSave;
+  lanterns?: LanternKeepSave;
 }
 
 export type SnowOut = [id: number, data: number[]];
@@ -70,6 +72,7 @@ export class SnowKeep {
   list: KeptSnowman[] = [];
   next = 1;
   readonly forts: FortKeep;
+  readonly lanterns = new LanternKeep();
   private changed = false;
 
   constructor(private temp: (ms: number) => number = snowTempAt) {
@@ -77,15 +80,16 @@ export class SnowKeep {
   }
 
   get dirty(): boolean {
-    return this.changed || this.forts.dirty;
+    return this.changed || this.forts.dirty || this.lanterns.dirty;
   }
   set dirty(v: boolean) {
     this.changed = v;
-    if (!v) this.forts.dirty = false;
+    if (!v) this.forts.dirty = this.lanterns.dirty = false;
   }
 
   load(s: SnowKeepSave | undefined | null): void {
     this.forts.load(s?.forts);
+    this.lanterns.load(s?.lanterns);
     if (!s || !Array.isArray(s.list)) return;
     this.next = isInt(s.next, 1, 1e9) ? s.next : 1;
     this.list = s.list.filter((e) => e && isInt(e.sid, 1, 1e9) && typeof e.x === "number" && typeof e.z === "number").slice(-SNOW_ROOM_CAP);
@@ -93,7 +97,7 @@ export class SnowKeep {
 
   save(): SnowKeepSave {
     this.dirty = false;
-    return { next: this.next, list: this.list, forts: this.forts.save() };
+    return { next: this.next, list: this.list, forts: this.forts.save(), lanterns: this.lanterns.save() };
   }
 
   private find(owner: number, sid: number): KeptSnowman | undefined {
@@ -166,6 +170,7 @@ export class SnowKeep {
 
   leave(id: number, now: number): SnowOut[] {
     const out: SnowOut[] = this.forts.leave(id, now);
+    this.lanterns.leave(id, now);
     if (id <= 0) return out;
     for (const e of this.list.slice()) {
       if (e.owner !== id) continue;
@@ -186,6 +191,7 @@ export class SnowKeep {
 
   sweep(live: ReadonlySet<number>, now: number): SnowOut[] {
     const out: SnowOut[] = this.forts.sweep(live, now);
+    this.lanterns.sweep(live, now);
     for (const id of new Set(this.list.map((e) => e.owner))) if (id > 0 && !live.has(id)) out.push(...this.leave(id, now));
     for (const e of this.list.slice()) {
       if (e.owner !== SNOW_ROOM_ID || now - e.at < WEAR_STEP_MS) continue;

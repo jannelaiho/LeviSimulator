@@ -356,7 +356,15 @@ EXISTING= run 0 --no-rebase --title 'feat: a change' --body-file "$tmp/body.md" 
 early
 (cd "$tmp/other" && printf 'z\n' >third.txt && g add third.txt && g commit -qm 'chore: third' && g push -q -f origin HEAD:main)
 run 0 --merge-main
-[[ -f third.txt ]] && ! grep -Eq 'goes first|also changes|shaders|how the game looks' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL taking main in repeats the warnings' >&2; exit 1; }
+[[ -f third.txt ]] && ! grep -Eq 'goes first|also changes|shaders' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL taking main in repeats the warnings' >&2; exit 1; }
+again() {
+  grep -Fq 'game/src/art/sky.ts changes how the game looks' "$tmp/out" && grep -Eq 'No sheets of [0-9a-f]+:' "$tmp/out" ||
+    { cat "$tmp/out" >&2; echo "FAIL $1: the pictures are not asked for again" >&2; exit 1; }
+}
+again 'taking main in'
+run 0 --no-rebase
+again 'a run without a push'
+! grep -Eq 'goes first|also changes|shaders' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL a run without a push repeats the other warnings' >&2; exit 1; }
 
 # What is done for the change as it is now is not asked again: a later commit of tests keeps it, a missing sheet or newer drawn code does not.
 finished() {

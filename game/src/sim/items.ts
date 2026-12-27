@@ -3,6 +3,7 @@ import type { VenueKind } from "../types";
 import { HAPPY_STYLES, type VenueStyle } from "./venueStyle";
 import { SKIS_KEY } from "./keyNames";
 import { mammiServed } from "../mammi/rules";
+import { nakitServed, servesNakit } from "../newyearfood/rules";
 import { isLunchPlace, soupServed } from "../peasoup/rules";
 import { wx } from "../weather/state";
 
@@ -256,6 +257,19 @@ export const ITEMS: Record<ItemId, ItemDef> = {
       "It looks like something the road crew left. It tastes of rye and orange.",
       "The tourist beside you asks if it is finished cooking. It is.",
       "You have cream left, so you take more mämmi. Then you have mämmi left.",
+    ],
+  },
+  nakit: {
+    name: "Sausages & potato salad (nakit)",
+    short: "Nakit",
+    price: 9,
+    cat: "food",
+    energy: 28,
+    fun: 3,
+    lines: [
+      "Six small sausages in a row and a hill of potato salad. The year's last cooking.",
+      "You draw a line of Tuima-Tauno mustard along each sausage. That was the recipe.",
+      "There is apple in the potato salad. The next table has views on that.",
     ],
   },
   leipajuusto: {
@@ -672,10 +686,16 @@ export interface MenuEntry {
 const item = (id: ItemId): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price });
 const soupEntry = (): MenuEntry => ({ ...item("hernekeitto"), group: "today" });
 const mammiEntry = (): MenuEntry => ({ ...item("mammi"), group: "today" });
-/** What the lunch places have only on this day, first on the menu. */
-export function dishesOfTheDay(hour?: number): MenuEntry[] {
+const nakitEntry = (): MenuEntry => ({ ...item("nakit"), group: "today" });
+/** What a place has only on this day, first on the menu. Without a style the place is a lunch place. */
+export function dishesOfTheDay(hour?: number, style = "restaurant"): MenuEntry[] {
   const day = wx.season;
-  return [...(mammiServed(day) ? [mammiEntry()] : []), ...(soupServed(day, hour) ? [soupEntry()] : [])];
+  const lunch = isLunchPlace(style);
+  return [
+    ...(lunch && mammiServed(day) ? [mammiEntry()] : []),
+    ...(servesNakit(style) && nakitServed(day) ? [nakitEntry()] : []),
+    ...(lunch && soupServed(day, hour) ? [soupEntry()] : []),
+  ];
 }
 const act = (id: string, label: string, more: Partial<MenuEntry> = {}): MenuEntry => ({ kind: "action", id, label, ...more });
 
@@ -945,7 +965,7 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
   ];
   if (club) return [...clubMenu(club).map((id) => (ITEMS[id].intox ? d(id) : item(id))), party[0], party[2], act("dance", "Dance floor")];
   const menu = nightMenu(style, d, party) ?? foodMenu(style, d);
-  if (menu && isLunchPlace(style)) menu.unshift(...dishesOfTheDay(hour));
+  if (menu) menu.unshift(...dishesOfTheDay(hour, style));
   return menu ?? venueMenu(style as VenueKind, hour);
 }
 

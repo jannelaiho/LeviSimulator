@@ -32,11 +32,13 @@
       { "name": "SAVES", "class_name": "Saves" }
     ]
   },
+  // The language model behind Lift-Lauri. The free plan: over its daily amount calls fail, and nothing is billed.
+  // It has no local stand-in, so `wrangler dev` needs `--local`, or it asks for a Cloudflare token.
+  "ai": { "binding": "AI" },
   // Worker Previews (`wrangler preview`, .github/workflows/preview.yml) take only the bindings listed here. These give
   // each preview its own, empty Durable Object namespaces, so a preview never reads or writes production's rooms,
   // feed, scores or saves. Keep this list in step with durable_objects above.
   "previews": {
-    // Only previews have a language model. Production gets this binding the day a feature that needs it is switched on.
     "ai": { "binding": "AI" },
     "durable_objects": {
       "bindings": [

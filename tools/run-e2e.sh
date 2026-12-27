@@ -437,9 +437,9 @@ if [ -n "${E2E_VERSIONS:-}" ]; then
   exit
 fi
 if [ -n "$assets" ]; then
-  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${hold_var:+--var "$hold_var"} --assets "$assets" ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
+  npx wrangler dev --local --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${hold_var:+--var "$hold_var"} --assets "$assets" ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
 else
-  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${hold_var:+--var "$hold_var"} ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
+  npx wrangler dev --local --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${hold_var:+--var "$hold_var"} ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
 fi
 pid=$!
 ready=false

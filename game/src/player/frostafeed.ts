@@ -7,6 +7,7 @@ import { FEED_CAPTION_MAX, FEED_COMMENT_MAX, FEED_KEY_RE, FEED_PAGE, type FeedCo
 import { addSettingToggle } from "../ui/audioSettings";
 import { TOUCH } from "../ui/device";
 import { notify } from "../ui/notif";
+import { newerUntil, type VillagePost } from "../villagefeed/posts";
 
 const STORE = "levi.feed";
 export const FEED_COUNT_GAP_MS = 3 * 60_000;
@@ -65,6 +66,7 @@ html.phone .ph-head:has(.fg-tabs)>span:not(.fg-tabs){display:none}
 .fg-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .fg-img img:not([src]){visibility:hidden}
 .fg-cap{word-wrap:break-word;font-size:13px}
+.fg-vil .fg-cap{font-size:14.5px;line-height:1.35}
 .fg-meta{font-size:11px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fg-act{display:flex;align-items:center;gap:10px;font:600 13px/1 var(--f-display)}
 .fg-post .fg-like{display:inline-flex;align-items:center;gap:5px;padding:4px 6px 2px 2px}
@@ -210,6 +212,9 @@ export class FrostaFeed {
   readonly comments = true;
   tagging: FeedTagging | null = null;
   private sheetTags: HTMLElement;
+  villagers: (() => readonly VillagePost[]) | null = null;
+  private village: readonly VillagePost[] = [];
+  private villageAt = 0;
 
   constructor(
     private o: {
@@ -530,8 +535,11 @@ export class FrostaFeed {
       v.list.querySelectorAll("img").forEach((i) => (v.io.unobserve(i), i.removeAttribute("src")));
       v.list.innerHTML = "";
       this.oldest = 0;
+      this.village = this.villagers?.() ?? [];
+      this.villageAt = 0;
     }
     for (const p of r.posts) {
+      this.villageSince(v.list, p.ts);
       if (p.mine || !this.muted(p.nick)) v.list.append(this.card(p));
       if (p.mine) {
         this.selfMark(p.id, p.liked);
@@ -541,6 +549,7 @@ export class FrostaFeed {
       this.oldest = this.oldest ? Math.min(this.oldest, p.id) : p.id;
     }
     this.hasMore = !!r.more;
+    if (!this.hasMore) this.villageSince(v.list, Number.NEGATIVE_INFINITY);
     if (fresh && this.want) {
       const el = v.list.querySelector<HTMLElement>(`.fg-post[data-id="${this.want}"]`);
       this.want = 0;
@@ -551,7 +560,11 @@ export class FrostaFeed {
       }
     }
     if (fresh && this.newest > this.st.seen) (this.st.seen = this.newest), this.save();
-    v.end.textContent = this.hasMore ? "Loading…" : v.list.children.length ? "That's all. Go make memories." : "No posts yet. Be the first.";
+    v.end.textContent = this.hasMore
+      ? "Loading…"
+      : v.list.querySelector(".fg-post:not(.fg-vil)")
+        ? "That's all. Go make memories."
+        : "No posts yet. Be the first.";
     if (this.hasMore)
       requestAnimationFrame(() => {
         if (this.view !== v || gen !== this.gen) return;
@@ -559,6 +572,22 @@ export class FrostaFeed {
           e = v.end.getBoundingClientRect();
         if (e.top < b.bottom + 300) void this.load(gen, false);
       });
+  }
+
+  private villageSince(list: HTMLElement, ts: number): void {
+    const end = newerUntil(this.village, this.villageAt, ts);
+    while (this.villageAt < end) {
+      const p = this.village[this.villageAt++];
+      const el = document.createElement("div");
+      el.className = "fg-post fg-vil";
+      el.innerHTML = `<div class="fg-ph"><i></i><b></b><span class="m"></span></div><div class="fg-cap"></div><div class="fg-meta"></div>`;
+      el.querySelector<HTMLElement>(".fg-ph i")!.style.background = `#${p.col.toString(16).padStart(6, "0")}`;
+      el.querySelector(".fg-ph b")!.textContent = p.nick;
+      el.querySelector(".fg-ph .m")!.textContent = ago(p.ts);
+      el.querySelector(".fg-cap")!.textContent = p.cap;
+      el.querySelector(".fg-meta")!.textContent = `${p.place} · villager`;
+      list.append(el);
+    }
   }
 
   private selfMark(id: number, on: boolean): void {

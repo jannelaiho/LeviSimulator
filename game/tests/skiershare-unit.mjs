@@ -141,6 +141,8 @@ for (const [k, v] of Object.entries(m.F))
   check(ski.shown(pool[0]) && !ski.shown(ski.skiers[40]), "a skier a friend is being shown is known as such, another is not");
   Object.assign(watcher, { x: 0, z: 100, yaw: 0 });
   check(ski.friendSees(0, 30), "a skier put before a friend's eyes would be seen to appear");
+  check(ski.friendSees(0, -140), "also one a little outside my area, who skis into it at once");
+  check(!ski.friendSees(0, -155), "one farther off is not sent yet, so nobody sees them");
   watcher.yaw = Math.PI;
   check(!ski.friendSees(0, 30), "behind their back nobody notices");
   check(ski.friendSees(0, 80), "but close to them they might turn");

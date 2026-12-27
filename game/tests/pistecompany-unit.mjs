@@ -301,7 +301,7 @@ skiDown(longest.i, {
     };
   },
 });
-ok(trailing <= 4, `nobody is sent after a player too fast to be passed (${trailing} at most)`);
+ok(trailing === 0, `nobody is sent after a player too fast to be passed (${trailing} at most)`);
 
 let sped = 0;
 let left = 0;

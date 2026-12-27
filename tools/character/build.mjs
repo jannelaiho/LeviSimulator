@@ -1,6 +1,7 @@
 // Sculpts the game's character: node tools/character/build.mjs (about 15 s), writes game/src/npc/body/character.bin.
 // The shape is in shape.mjs, the look of its surface in game/src/npc/body/shader.ts.
 import fs from "node:fs";
+import { packBody } from "../../game/src/npc/bodyPack.ts";
 import { clamp, simplify, surface } from "./sdf.mjs";
 import { BONES, joints, pieces } from "./shape.mjs";
 
@@ -104,4 +105,4 @@ const head = Buffer.from(JSON.stringify({ scale: SCALE, bones: BONES, joints, le
 const padded = Buffer.alloc(Math.ceil((head.length + 4) / 4) * 4, " ");
 padded.writeUInt32LE(padded.length - 4, 0);
 head.copy(padded, 4);
-fs.writeFileSync(OUT, Buffer.concat([padded, ...chunks]));
+fs.writeFileSync(OUT, packBody(Buffer.concat([padded, ...chunks]), VERTEX));

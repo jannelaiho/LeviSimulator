@@ -7,12 +7,15 @@ import { BUILT, LIT_BIT } from "./rules.ts";
  *   mark [sid, x cm, z cm, state]   my lantern `sid` stands there; state is its rings, plus 8 with the candle lit
  *   leave [sid]                     it is no more
  *   join []                         I just came: tell me yours
+ * A server that keeps lanterns says the same words of those whose builder left, as player `LANTERN_ROOM_ID`,
+ * which pages from before that do not listen to.
  */
 export const LANTERN_QID = "snowlantern";
 
 export const PUT = "mark";
 export const GONE = "leave";
 export const ASK = "join";
+export const LANTERN_ROOM_ID = -1;
 
 export const SID_MAX = 9_999_999;
 const CM_MAX = 2_000_000;

@@ -74,6 +74,7 @@ export class SkiSpray {
       depthWrite: false,
       fog: true,
     });
+    this.mat.userData.clods = SPRAY;
     artMaterial("skiSpray", this.mat);
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;

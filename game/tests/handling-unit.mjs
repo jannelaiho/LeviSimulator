@@ -2,6 +2,7 @@ import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 installStorageStub();
 installBrowserStubs();
 const { bundleWorld } = await import("./helpers/world.mjs");
+const { DRAWN_FIGURE, drawFigure } = await import("./helpers/drawnFigure.mjs");
 const { toSurface } = await import("./helpers/surface.mjs");
 const g = await bundleWorld(`
 export { applyDriveCommand, driveOf, makeVehicle, stepDrive } from "./src/sim/vehicle.ts";
@@ -13,13 +14,13 @@ export { carRidePose, kickSledPose, KICKSLED_ANCHOR } from "./src/player/ridePos
 export { newPose } from "./src/npc/rig.ts";
 export { cabinRidePose, HIP_ON_SEAT } from "./src/player/sit.ts";
 export { CABIN_BENCH, CABIN_FLOOR } from "./src/world/liftShapes.ts";
-export { FARM, HIP_H, newArmFrame, newBodyFrame, placeArm, placeFigure, SHIN, THIGH } from "./src/npc/skeleton.ts";
+export { HIP_H, SHIN, THIGH } from "./src/npc/skeleton.ts";
 export { CAR_HEADROOM, SEAT_DEPTH } from "./src/npc/body/shader.ts";
 export { vehicleShape, N_CAR_VARIANTS, UNDER_TRAY } from "./src/drive/vehicleLook.ts";
 export { makeVehicleModel } from "./src/drive/models.ts";
 export { drivingFov } from "./src/drive/fov.ts";
 export { applyDamageLook } from "./src/drive/crash.ts";
-`);
+${DRAWN_FIGURE}`);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -126,14 +127,8 @@ for (const [kind, variant] of DRIVEN) {
     const pose = g.carRidePose(g.newPose(), 0, 0, 0, scale, kind, bulk);
     const seatUp = g.seatUpOf(shape.seatY);
     const at = g.seatAt({ x: 0, y: seatUp, z: 0, yaw: 0, kind, seatZ: shape.seatZ, seatUp }, 0, { x: 0, y: 0, z: 0 });
-    const body = g.newBodyFrame();
-    const arm = g.newArmFrame();
-    const motion = g.placeFigure(body, at.x, at.y, at.z, 0, pose, { scale, bulk, stoop: 0 });
-    for (const left of [true, false]) {
-      g.placeArm(arm, body.torso, motion.pose, left, bulk, motion);
-      const hand = new g.THREE.Vector3(0, -g.FARM - 0.025, 0).applyMatrix4(arm.fore);
-      off = Math.max(off, toSurface(g.THREE, rings, hand));
-    }
+    const figure = drawFigure(g, pose, { scale, bulk, stoop: 0 }, at);
+    for (const left of [true, false]) off = Math.max(off, toSurface(g.THREE, rings, figure.hand(left, 0.025)));
   }
   ok(
     rings.length === 1 && off < 0.04,

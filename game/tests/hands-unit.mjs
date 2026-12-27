@@ -1,4 +1,5 @@
 import { build } from "./helpers/build.mjs";
+import { DRAWN_FIGURE, drawFigure } from "./helpers/drawnFigure.mjs";
 
 const out = await build({
   stdin: {
@@ -13,9 +14,8 @@ const out = await build({
       `export { cueBend, cueHand, cueReach, handCue } from "./src/hands/cue.ts";`,
       `export { Lifting } from "./src/hands/lifting.ts";`,
       `export { applyCrimeCommand, crimeOf } from "./src/sim/crime.ts";`,
-      `export { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "./src/npc/skeleton.ts";`,
+      DRAWN_FIGURE,
       `export { newPose } from "./src/npc/rig.ts";`,
-      `export { Vector3 } from "three";`,
       `export { ITEMS } from "./src/sim/items.ts";`,
       `export { POCKET } from "./src/loot/defs.ts";`,
       `export { GiveNet } from "./src/social/give.ts";`,
@@ -592,9 +592,6 @@ ok(
   ok(put === s.carry.ground[0].id && s.carry.put === put && s.carry.ground.length === 2, "a thrown glass that lands close by was not put down by hand");
 }
 {
-  const hand = new M.Vector3();
-  const body = M.newBodyFrame();
-  const arm = M.newArmFrame();
   for (const side of [1, -1]) {
     const reach = (t, vessel = VESSEL.glass, kind = "pickup") => {
       const a = newAct(kind, vessel);
@@ -602,9 +599,8 @@ ok(
       a.side = side;
       const p = M.newPose();
       handPose(p, a, { yaw: 0, turn: true });
-      M.placeFigure(body, 0, 0, 0, 0, p, null);
-      M.placeArm(arm, body.torso, p, side < 0, 1);
-      return { y: hand.set(0, -M.FARM, 0).applyMatrix4(arm.fore).y, z: hand.z, held: p.held };
+      const { y, z } = drawFigure(M, p, { scale: 1, bulk: 1 }).hand(side < 0);
+      return { y, z, held: p.held };
     };
     const low = reach(M.BEND_GRIP_S);
     ok(low.y > 0.05 && low.y < 0.25 && low.z < -0.3, `the ${side < 0 ? "left" : "right"} hand reaches the ground in front (${low.y.toFixed(2)} m up)`);

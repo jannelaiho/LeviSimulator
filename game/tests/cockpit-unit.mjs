@@ -2,6 +2,7 @@ import { installBrowserStubs, installStorageStub } from "./helpers/browser.mjs";
 installStorageStub();
 installBrowserStubs();
 const { bundleWorld } = await import("./helpers/world.mjs");
+const { DRAWN_FIGURE, drawFigure } = await import("./helpers/drawnFigure.mjs");
 const g = await bundleWorld(`
 export { cabinOf } from "./src/drive/cockpit.ts";
 export { rollsOver } from "./src/drive/fov.ts";
@@ -9,9 +10,9 @@ export { STEERING_WHEEL, wheelTurn } from "./src/drive/steeringWheel.ts";
 export { N_CAR_VARIANTS, vehicleShape } from "./src/drive/vehicleLook.ts";
 export { depthPatch, surfacePatch } from "./src/npc/body/shader.ts";
 export { newPose } from "./src/npc/rig.ts";
-export { EYES, FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "./src/npc/skeleton.ts";
+export { EYES } from "./src/npc/skeleton.ts";
 export { carRidePose, DRIVER_PLACE } from "./src/player/ridePose.ts";
-`);
+${DRAWN_FIGURE}`);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -24,20 +25,13 @@ const shapes = [
   ...["taxi", "pickup", "van", "police", "snowcat"].map((kind) => [kind, g.vehicleShape(kind)]),
 ];
 const wheel = g.STEERING_WHEEL;
-const body = g.newBodyFrame();
-const arm = g.newArmFrame();
-const GRIP = g.FARM + 0.025;
+const GRIP = 0.025;
 
 function driver(seat, scale, steer) {
   const pose = g.carRidePose(g.newPose(), 0, 0, 0, scale, "car", 1, steer);
-  const at = [g.DRIVER_PLACE.x, seat.y - g.DRIVER_PLACE.under, seat.z - g.DRIVER_PLACE.ahead];
-  const motion = g.placeFigure(body, ...at, 0, pose, { scale, bulk: 1, stoop: 0 });
-  const hands = [true, false].map((left) => {
-    g.placeArm(arm, body.torso, motion.pose, left, 1, motion);
-    const e = arm.fore.elements;
-    return { x: e[12] - e[4] * GRIP, y: e[13] - e[5] * GRIP, z: e[14] - e[6] * GRIP };
-  });
-  return { eye: g.EYES.clone().applyMatrix4(body.head), hands };
+  const at = { x: g.DRIVER_PLACE.x, y: seat.y - g.DRIVER_PLACE.under, z: seat.z - g.DRIVER_PLACE.ahead };
+  const { body, hand } = drawFigure(g, pose, { scale, bulk: 1, stoop: 0 }, at);
+  return { eye: g.EYES.clone().applyMatrix4(body.head), hands: [hand(true, GRIP), hand(false, GRIP)] };
 }
 
 let underTop = 9;

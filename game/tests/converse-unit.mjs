@@ -1,4 +1,5 @@
 import { build } from "./helpers/build.mjs";
+import { DRAWN_FIGURE, drawFigure } from "./helpers/drawnFigure.mjs";
 
 globalThis.localStorage ??= { getItem: () => null, setItem: () => {} };
 const out = await build({
@@ -7,8 +8,7 @@ const out = await build({
       `export { idlePose } from "./src/npc/anim.ts";`,
       `export { newPose, NUMERIC_POSE_KEYS } from "./src/npc/rig.ts";`,
       `export { angleTo, speak, takePart } from "./src/npc/converse.ts";`,
-      `export { newArmFrame, newBodyFrame, placeArm, placeBody, FARM } from "./src/npc/skeleton.ts";`,
-      `export { Vector3 } from "three";`,
+      DRAWN_FIGURE,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -27,14 +27,8 @@ const check = (condition, name) => {
   if (!condition) failed++;
 };
 
-/** Where a wrist is, in metres from the middle of the hips; forward is -z. */
-function wrist(pose, left) {
-  const body = M.newBodyFrame();
-  const arm = M.newArmFrame();
-  M.placeBody(body, pose, 0);
-  M.placeArm(arm, body.torso, pose, left, 1);
-  return new M.Vector3(0, -M.FARM, 0).applyMatrix4(arm.fore);
-}
+/** Where a wrist is, in metres from the feet; forward is -z. */
+const wrist = (pose, left) => drawFigure(M, pose, { scale: 1, bulk: 1 }).hand(left);
 const FPS = 60;
 const SECONDS = 90;
 const people = [0.3, 1.9, 4.4, 7.7].map((seed, i) => {

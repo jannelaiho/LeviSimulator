@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { AppContext } from "../features/context";
 import type { SharedSkier } from "../npc/skiers";
 import type { Body } from "../npc/common";
-import type { BurstLog } from "../season/fireworks";
+import type { BurstKind, BurstLog } from "../season/fireworks";
 import { weather } from "../render/weather";
 import { newYearShowing } from "../season/newYearNow";
 import type { SimState } from "../sim/types";
@@ -15,7 +15,6 @@ const FOG_FREE_M = 1000;
 const SKIING_MS = 3;
 const STEP_M = 0.6;
 const SKY_UP = 0.12;
-const BURST_S = 2.2;
 const BURST_R = 30;
 const ROCKET_R = 12;
 const BURST_FAR = 2500;
@@ -39,6 +38,9 @@ export function ageBursts(bursts: readonly BurstLog[], dt: number): void {
   for (; i < n; i++) BORN[born++ % BORN.length] = showClock;
   if (n) newest = bursts[n - 1];
 }
+
+/** How long the sparks of a burst stay bright enough to be a picture: most of their life in the show. */
+const seenFor = (kind: BurstKind): number => (kind === "willow" ? 3.6 : kind === "palm" ? 2.2 : kind === "small" ? 1.1 : 1.7);
 
 const isSkier = (b: Body): b is SharedSkier => "fallT" in b && "plough" in b;
 
@@ -110,7 +112,7 @@ export function inPicture(ctx: AppContext, s: SimState): Found[] {
     const n = Math.min(bursts.length, born, BORN.length);
     for (let i = bursts.length - n; i < bursts.length; i++) {
       const b = bursts[i];
-      if (showClock - BORN[(born - (bursts.length - i)) % BORN.length] < BURST_S)
+      if (showClock - BORN[(born - (bursts.length - i)) % BORN.length] < seenFor(b.kind))
         see("fireworks", "", b.x, b.y, b.z, b.kind === "small" ? ROCKET_R : BURST_R, BURST_FAR);
     }
   }

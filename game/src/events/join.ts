@@ -16,7 +16,7 @@ import { grazing, torchS, type HappState, type Rules } from "./rules";
 import type { Happening } from "./schedule";
 import { BusLine } from "../bus/line";
 import { JK } from "../bus/wire";
-import { JoinView, type JoinLocal } from "./joinView";
+import { JoinView, type JoinLocal, type JoinViewOpts } from "./joinView";
 import { clamp, pick } from "../math.ts";
 
 const o4 = [0, 0, 0, 0];
@@ -127,7 +127,10 @@ export class EventJoin {
       priority: PRIORITY.event - 20,
       minor: true,
       ambient: true,
-      label: (s) => sparklerLabel(s, this.sparklerOffer(s)),
+      label: (s) => {
+        const from = this.sparklerOffer(s);
+        return from === "pack" && this.auroraOn(s) ? null : sparklerLabel(s, from);
+      },
       run: (s) => this.lightSparkler(s),
     });
     registerAction({
@@ -371,7 +374,7 @@ export function mountJoin(o: JoinOpts) {
   const view = new JoinView({
     scene: o.scene,
     avatar: o.avatar,
-    net: o.net as { joinBits?: () => number } | null,
+    net: o.net as JoinViewOpts["net"],
     local: () => bus.riding ?? ev.local(),
     pinLight: (l) => o.world.pinLight?.(l),
   });

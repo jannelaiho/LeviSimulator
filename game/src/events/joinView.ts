@@ -20,21 +20,22 @@ export interface JoinLocal {
 }
 
 interface Hand {
-  x: number;
-  y: number;
-  z: number;
-  dx: number;
-  dy: number;
-  dz: number;
   kind: number;
   age: number;
   seen: boolean;
 }
 
+interface DrawnFriend {
+  visible: boolean;
+  held: { x: number; y: number; z: number; yaw: number };
+  drawnPose: Pose;
+  renderedLook: Look;
+}
+
 export interface JoinViewOpts {
   scene: THREE.Scene;
   avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null; root: THREE.Object3D };
-  net: { joinBits?: () => number } | null;
+  net: { joinBits?: () => number; remotes: { map: Map<number, DrawnFriend> } } | null;
   local: () => JoinLocal | null;
   pinLight: (light: LightSource | null) => void;
 }
@@ -83,7 +84,7 @@ function line(out: Float32Array, o: number, ax: number, ay: number, az: number, 
 /** Where along the wire, in metres from the fist, a sparkler burns when `left` of it is unburnt. */
 export const burnPoint = (left: number): number => WIRE_GRIP_M + (WIRE_M - WIRE_GRIP_M) * Math.min(1, Math.max(0, left));
 
-/** Writes one sparkler's spark lines around its burning point; `flick` picks which of the fixed rays fly this moment. */
+/** `flick` picks which of the fixed rays fly this moment. */
 export function writeStreaks(out: Float32Array, at: number, x: number, y: number, z: number, flick: number, seed: number): number {
   let o = at;
   for (let i = 0; i < STREAKS; i++) {
@@ -211,14 +212,7 @@ export class JoinView {
       this.stats.remoteJoin++;
       const r = joinPose(tp, jw.kind, jw.lift, time, id * 0.37);
       if (jw.kind === JK.torch || jw.kind === JK.sparkler) {
-        const h = this.hands.get(id) ?? { x: 0, y: 0, z: 0, dx: 0, dy: 1, dz: 0, kind: 0, age: 0, seen: true };
-        fist(s.x, y, s.z, s.yaw, tp, null, V, DIR);
-        h.x = V.x;
-        h.y = V.y;
-        h.z = V.z;
-        h.dx = DIR.x;
-        h.dy = DIR.y;
-        h.dz = DIR.z;
+        const h = this.hands.get(id) ?? { kind: 0, age: 0, seen: true };
         if (h.kind !== jw.kind) h.age = 0;
         h.kind = jw.kind;
         h.seen = true;
@@ -333,8 +327,11 @@ export class JoinView {
       }
       h.seen = false;
       h.age += dt;
-      if (h.kind === JK.torch) this.drawTorch(h.x, h.y, h.z, id);
-      else this.drawSparkler(h.x, h.y, h.z, h.dx, h.dy, h.dz, 1 - h.age / SPARKLER_BURN_S, id);
+      const r = this.o.net?.remotes.map.get(id);
+      if (!r?.visible) continue;
+      fist(r.held.x, r.held.y, r.held.z, r.held.yaw, r.drawnPose, r.renderedLook, V, DIR);
+      if (h.kind === JK.torch) this.drawTorch(V.x, V.y, V.z, id);
+      else this.drawSparkler(V.x, V.y, V.z, DIR.x, DIR.y, DIR.z, 1 - h.age / SPARKLER_BURN_S, id);
     }
     for (let i = this.nFlames; i < this.flames.length; i++) this.flames[i].visible = false;
     for (let i = this.nSticks; i < this.sticks.length; i++) this.sticks[i].visible = false;

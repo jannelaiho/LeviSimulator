@@ -21,6 +21,14 @@ Headless browsers are heavy on this game, and several agents may share one machi
   `npx` wrapper of `vite preview` or `wrangler dev` leaves the server on its port, and the next try talks to the old one.
 - To compare two builds, give each its own server. A second `npx vite preview` refuses to start without
   `--bypass-lock`: `npx vite preview --outDir <the other build> --host 127.0.0.1 --port <another port> --strictPort --bypass-lock` (without `--host` a Mac listens on IPv6 only, and `127.0.0.1` is refused).
+- **A Playwright update in a cloud session** ("Executable doesn't exist"): the session has only the browsers it started with. Run
+  `npm ci`, then `npx playwright install chromium webkit`, from `game/`: it downloads the real new ones. Never link the old ones under the new names, which
+  tests the old browser and hides its successor's faults. The `start` job of `Deploy branch preview` starts the game in the
+  new Chromium on GitHub's runner. Say in the pull request which browser versions ran.
+- **Comparing two Chromium versions in a cloud session:** the session draws with a faster software renderer of its own in the
+  Chromium it knows, and with Chromium's own in a newer one, so the newer one looks slower than it is. Run both without it, as
+  GitHub's runner does: `env -u SWIFTSHADER_ANY_CHROMIUM -u CHROMIUM_WEBGL_RENDERER -u SWIFTSHADER_THREADS -u ANGLE_FEATURE_OVERRIDES_ENABLED -u ANGLE_FEATURE_OVERRIDES_DISABLED node …`.
+  A difference that is gone on another driver (Mesa: `--use-angle=vulkan` with `VK_DRIVER_FILES` set to its `lvp_icd.json`) comes from Chromium's software renderer, not from the game.
 - Prove logic with a unit test where that shows the same thing.
 - Memory growth (a leak no unit test sees): `sh tests/e2e/gate.sh node tests/e2e/look-growth.mjs <url>` prints what a phone and a computer hold at the title screen and after each round of places (`--rounds 20` for a long run), and exits 1 when a later round grew by more than `--limit` MB, or when throwing, dropping a drink, taking and leaving a car and setting up the mölkky pins again leaves new GPU buffers or vertex arrays.
 

@@ -156,14 +156,14 @@ const PINE = "#b98d5c";
 
 const LUMP_AT = { x: -0.56, z: -0.07 } as const;
 const LUMP_M = 0.085;
-const LUMP_FOOT = { r: 0.05, h: 0.016 } as const;
+const LUMP_FOOT = { w: 0.19, h: 0.016, d: 0.06 } as const;
 const LUMP_SINKS = 0.003;
 const TIN_INDOORS = "#8f9aa5";
 
-/** New Year's tin on a small foot at the end of the top board, in front of where the ski lies. */
+/** New Year's tin on a strip of dark wood as wide as the widest lump, at the end of the top board, in front of where the ski lies. */
 function keptLump(b: GeoBag, seed: number): void {
   b.push(LUMP_AT.x, TOP_Y + BOARD_T, LUMP_AT.z, 0.2);
-  b.cyl(0, 0, 0, LUMP_FOOT.r, LUMP_FOOT.h, "#5b4634", 9);
+  b.box(0, 0, 0, LUMP_FOOT.w, LUMP_FOOT.h, LUMP_FOOT.d, "#5b4634");
   b.push(0, LUMP_FOOT.h - LUMP_SINKS - lumpLow(seed) * LUMP_M, 0);
   drawLump(b, seed, LUMP_M, TIN_INDOORS);
   b.pop();

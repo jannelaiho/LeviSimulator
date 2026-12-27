@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/season/newYear.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts"; export { newYearNear } from "./src/season/calendar.ts"; export { onScreen } from "./src/season/signPlate.ts"; export { PerspectiveCamera, Object3D } from "three";`,
+    contents: `export * from "./src/season/newYear.ts"; export { CameraRig } from "./src/player/cameraRig.ts"; export { SkyTilt, SHOW_PITCH, watches } from "./src/season/skyTilt.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts"; export { newYearNear } from "./src/season/calendar.ts"; export { onScreen } from "./src/season/signPlate.ts"; export { PerspectiveCamera, Object3D, Vector3 } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -38,6 +38,118 @@ ok(sites.main[0][1] * sites.main[1][1] !== 0 && Math.abs(sites.main[0][1] - site
 
 const [signX, signZ] = M.signSpot(square, sites);
 ok(signX > square[0] + 50 && Math.abs(signZ - square[1]) < 1, "the sign hangs between the square and the launch sites");
+
+{
+  const at = (s) => 5 * 1440 + s * M.TIME_SCALE;
+  ok(M.shellsUp(at(-29), null) && M.shellsUp(at(M.SHOW_S + 5), null), "the shells of a game midnight are up from the countdown to the last burst");
+  ok(!M.shellsUp(at(-40), null) && !M.shellsUp(at(M.SHOW_S + 20), null), "and not before or after");
+  ok(!M.shellsUp(at(0), 5) && M.shellsUp(at(-3000), 0.4) && M.shellsUp(at(-3000), -15), "near the real New Year only the real clock counts");
+
+  const YAW_TO_SHOW = -Math.PI / 2;
+  const stand = (rig, o = {}) => {
+    const tilt = new M.SkyTilt([0, 0], [400, 0]);
+    const run = (seconds, more = {}) => {
+      const q = { x: 0, on: true, watching: true, cut: false, ...o, ...more };
+      for (let t = 0; t < seconds; t += 1 / 60) tilt.update(rig, q.x, 0, q.on, q.watching, q.cut, 1 / 60);
+    };
+    return { run, tilt };
+  };
+  const view = (rig) => rig.pitch - rig.lookUp;
+  const fresh = (yaw = YAW_TO_SHOW, pitch = 0.3) => ({
+    yaw,
+    pitch,
+    lookUp: 0,
+    free: true,
+    snaps: 0,
+    snap() {
+      this.snaps++;
+    },
+  });
+  const near = (a, b) => Math.abs(a - b) < 0.01;
+
+  let rig = fresh();
+  let s = stand(rig);
+  s.run(1);
+  ok(rig.lookUp === 0, "a short stop does not move the view");
+  s.run(8);
+  ok(near(view(rig), M.SHOW_PITCH) && rig.pitch === 0.3, "a player who stands on the square looks up at the show, and their own pitch is kept");
+  s.run(4, { watching: false });
+  ok(rig.lookUp === 0, "the view goes back when they walk on");
+  s.run(10);
+  s.run(4, { on: false });
+  ok(rig.lookUp === 0, "and when the show ends");
+
+  let fastest = 0;
+  rig = fresh();
+  s = stand(rig);
+  for (let i = 0; i < 600; i++) {
+    const was = rig.lookUp;
+    s.run(1 / 60);
+    fastest = Math.max(fastest, (rig.lookUp - was) * 60);
+  }
+  ok(fastest < 0.3, "the view rises gently");
+  rig.pitch += 0.2;
+  const seen = view(rig);
+  s.run(1 / 60);
+  ok(near(view(rig), seen) && rig.lookUp === 0, "a drag takes the view over without a jump");
+  s.run(1, { watching: false });
+  s.run(20);
+  ok(near(view(rig), seen) && rig.lookUp === 0, "and it is left alone for the rest of the show");
+
+  for (const [name, r, o] of [
+    ["somebody who faces away", fresh(Math.PI / 2), {}],
+    ["somebody far from the square", fresh(), { x: -100 }],
+    ["a view from above", fresh(YAW_TO_SHOW, 0.9), {}],
+    ["a view that is up already", fresh(YAW_TO_SHOW, -0.2), {}],
+    ["a night without shells", fresh(), { on: false }],
+  ]) {
+    stand(r, o).run(10);
+    ok(r.lookUp === 0, `${name} is not turned`);
+  }
+  rig = fresh();
+  s = stand(rig, { cut: true });
+  s.run(1.4);
+  ok(rig.lookUp === 0, "with calm motion the view waits too");
+  s.run(0.2);
+  ok(near(view(rig), M.SHOW_PITCH), "and then changes at once instead of moving");
+  ok(rig.snaps === 1, "the camera is told to cut");
+  rig = fresh();
+  s = stand(rig);
+  s.run(10);
+  rig.yaw += Math.PI;
+  s.run(3);
+  ok(rig.lookUp < 0.01 && rig.pitch === 0.3, "somebody who turns round gets the usual view back");
+  rig.yaw -= Math.PI;
+  s.run(8);
+  ok(near(view(rig), M.SHOW_PITCH), "and the show again when they turn back");
+  s.run(3, { x: -100 });
+  ok(rig.lookUp < 0.01, "somebody carried off the square gets the usual view back");
+  const walker = { speed: 0, mode: "walk" };
+  ok(M.watches({ free: true }, walker) && !M.watches({ free: false }, walker), "a passenger, a fighter or anybody whose camera is taken does not watch");
+  ok(!M.watches({ free: true }, { speed: 2, mode: "walk" }) && !M.watches({ free: true }, { speed: 0, mode: "lift" }), "nor does a walker or a lift rider");
+
+  const camera = new M.PerspectiveCamera(65, 16 / 9, 0.3, 100);
+  const real = new M.CameraRig(camera);
+  real.yaw = YAW_TO_SHOW;
+  real.free = true;
+  const player = { x: 0, y: 0, z: 0, yaw: YAW_TO_SHOW, speed: 0, mode: "walk", grounded: true, airTime: 0 };
+  const still = { dx: 0, dy: 0, wheel: 0 };
+  const dir = new M.Vector3();
+  const up = () => Math.asin(camera.getWorldDirection(dir).y);
+  const calm = new M.SkyTilt([0, 0], [400, 0]);
+  const frame = () => {
+    calm.update(real, 0, 0, true, true, true, 1 / 60);
+    real.update(0, 0, 0, player, still, 1 / 60, 0, 0, () => 0);
+  };
+  for (let i = 0; i < 60; i++) frame();
+  const usual = up();
+  for (let i = 0; i < 31; i++) frame();
+  const cut = up();
+  for (let i = 0; i < 120; i++) frame();
+  ok(real.lookUp > 0.3 && cut - usual > 0.3 && Math.abs(up() - cut) < 0.01, "with calm motion the camera itself is at the new view in one frame");
+  s.tilt.drop(rig);
+  ok(rig.lookUp === 0, "indoors nothing is left of it");
+}
 
 const day = 5;
 const seconds = M.midnightShow(day, sites)

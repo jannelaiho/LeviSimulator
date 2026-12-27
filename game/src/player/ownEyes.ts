@@ -93,7 +93,7 @@ export class OwnEyes {
     this.fresh = false;
     const cam = this.camera;
     cam.position.copy(avatar.root.position).add(this.head);
-    const down = (this.rig.pitch - LEVEL_PITCH) * LOOK + this.gaze;
+    const down = (this.rig.pitch - this.rig.lookUp - LEVEL_PITCH) * LOOK + this.gaze;
     const bend = Math.max(0, Math.sin(down)) * NECK_REACH;
     cam.position.x -= Math.sin(this.rig.yaw) * bend;
     cam.position.z -= Math.cos(this.rig.yaw) * bend;

@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/season/newYear.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts"; export { newYearNear } from "./src/season/calendar.ts"; export { onScreen } from "./src/season/signPlate.ts"; export { PerspectiveCamera, Object3D } from "three";`,
+    contents: `export * from "./src/season/newYear.ts"; export { SkyTilt, SHOW_PITCH } from "./src/season/skyTilt.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts"; export { newYearNear } from "./src/season/calendar.ts"; export { onScreen } from "./src/season/signPlate.ts"; export { PerspectiveCamera, Object3D } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -38,6 +38,74 @@ ok(sites.main[0][1] * sites.main[1][1] !== 0 && Math.abs(sites.main[0][1] - site
 
 const [signX, signZ] = M.signSpot(square, sites);
 ok(signX > square[0] + 50 && Math.abs(signZ - square[1]) < 1, "the sign hangs between the square and the launch sites");
+
+{
+  const at = (s) => 5 * 1440 + s * M.TIME_SCALE;
+  ok(M.shellsUp(at(-29), null) && M.shellsUp(at(M.SHOW_S + 5), null), "the shells of a game midnight are up from the countdown to the last burst");
+  ok(!M.shellsUp(at(-40), null) && !M.shellsUp(at(M.SHOW_S + 20), null), "and not before or after");
+  ok(!M.shellsUp(at(0), 5) && M.shellsUp(at(-3000), 0.4) && M.shellsUp(at(-3000), -15), "near the real New Year only the real clock counts");
+
+  const YAW_TO_SHOW = -Math.PI / 2;
+  const stand = (rig, o = {}) => {
+    const tilt = new M.SkyTilt([0, 0], [400, 0]);
+    const run = (seconds, more = {}) => {
+      const q = { x: 0, on: true, watching: true, cut: false, ...o, ...more };
+      for (let t = 0; t < seconds; t += 1 / 60) tilt.update(rig, q.x, 0, q.on, q.watching, q.cut, 1 / 60);
+    };
+    return { run, tilt };
+  };
+  const view = (rig) => rig.pitch - rig.lookUp;
+  const fresh = (yaw = YAW_TO_SHOW, pitch = 0.3) => ({ yaw, pitch, lookUp: 0 });
+  const near = (a, b) => Math.abs(a - b) < 0.01;
+
+  let rig = fresh();
+  let s = stand(rig);
+  s.run(1);
+  ok(rig.lookUp === 0, "a short stop does not move the view");
+  s.run(8);
+  ok(near(view(rig), M.SHOW_PITCH) && rig.pitch === 0.3, "a player who stands on the square looks up at the show, and their own pitch is kept");
+  s.run(4, { watching: false });
+  ok(rig.lookUp === 0, "the view goes back when they walk on");
+  s.run(10);
+  s.run(4, { on: false });
+  ok(rig.lookUp === 0, "and when the show ends");
+
+  let fastest = 0;
+  rig = fresh();
+  s = stand(rig);
+  for (let i = 0; i < 600; i++) {
+    const was = rig.lookUp;
+    s.run(1 / 60);
+    fastest = Math.max(fastest, (rig.lookUp - was) * 60);
+  }
+  ok(fastest < 0.3, "the view rises gently");
+  rig.pitch += 0.2;
+  const seen = view(rig);
+  s.run(1 / 60);
+  ok(near(view(rig), seen) && rig.lookUp === 0, "a drag takes the view over without a jump");
+  s.run(1, { watching: false });
+  s.run(20);
+  ok(near(view(rig), seen) && rig.lookUp === 0, "and it is left alone for the rest of the show");
+
+  for (const [name, r, o] of [
+    ["somebody who faces away", fresh(Math.PI / 2), {}],
+    ["somebody far from the square", fresh(), { x: -100 }],
+    ["a view from above", fresh(YAW_TO_SHOW, 0.9), {}],
+    ["a view that is up already", fresh(YAW_TO_SHOW, -0.2), {}],
+    ["a night without shells", fresh(), { on: false }],
+  ]) {
+    stand(r, o).run(10);
+    ok(r.lookUp === 0, `${name} is not turned`);
+  }
+  rig = fresh();
+  s = stand(rig, { cut: true });
+  s.run(1.4);
+  ok(rig.lookUp === 0, "with calm motion the view waits too");
+  s.run(0.2);
+  ok(near(view(rig), M.SHOW_PITCH), "and then changes at once instead of moving");
+  s.tilt.drop(rig);
+  ok(rig.lookUp === 0, "indoors nothing is left of it");
+}
 
 const day = 5;
 const seconds = M.midnightShow(day, sites)

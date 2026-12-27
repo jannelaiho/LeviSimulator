@@ -59,7 +59,7 @@ Every model call re-reads the whole context, so the number of calls drives cost 
 ## Branches and forks
 
 - Start every task branch with `tools/start-branch.sh <branch>`: it fetches `main` from the canonical repository
-  itself and creates the branch there. Do not branch from a local `main` or from a remote by name: a checkout can
+  itself and creates the branch there (in a cloud session it also sets the commit identity). Do not branch from a local `main` or from a remote by name: a checkout can
   hold several remotes for the repository (a cloud session has `origin` and `github`), and `git fetch` on one
   followed by a branch from the other starts from an old `main` without a word. A task branch
   with an open pull request is not started again: `tools/open-pr.sh` brings it up to date with the newest `main`.
@@ -72,8 +72,8 @@ Every model call re-reads the whole context, so the number of calls drives cost 
   contributor can push from a fork without targeting the fork's `main`.
 
 - **The next pull request from the same `claude/…` branch,** after its last one merged: `tools/start-branch.sh <branch>`
-  again, and push with `tools/open-pr.sh`. It moves the branch to the newest `main` only when its pull request is merged and
-  everything on it was pushed before that (`--discard` drops what is left), and forgets the branch the merge deleted on GitHub, which a
+  again, and push with `tools/open-pr.sh`. It moves the branch to the newest `main` only when every commit on it is in its
+  newest merged pull request (`--discard` drops what is left), and forgets the branch the merge deleted on GitHub, which a
   `git push --force-with-lease` by hand would otherwise be rejected for.
 - **A branch stacked on another, after that one is squash-merged:** do not merge `main` into it. Start again from
   `main` and cherry-pick only its own commits. `main` has the parent's changes as one new commit, so a merge applies

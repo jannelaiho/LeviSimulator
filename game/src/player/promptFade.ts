@@ -5,7 +5,7 @@ export interface PromptPart {
   ambient?: boolean;
 }
 
-const AMBIENT_E = new Set(["crime:snowball", "snowball:pack", "snowman:roll", "snowfort:pack"]);
+const AMBIENT_E = new Set(["crime:snowball", "snowball:pack", "snowman:roll", "snowfort:pack", "snowlantern:stack"]);
 export const isAmbientE = (id: string): boolean => AMBIENT_E.has(id);
 const AMBIENT_FIRST = 2;
 const STILL_S = 1.5;

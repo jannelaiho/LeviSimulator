@@ -35,12 +35,15 @@ const moment = ({ at, ...o } = {}) => {
   const just = new M.JustNow();
   just.t = NOW;
   just.car = 7;
+  just.lift = "chair";
   const m = {
     role: "local",
     x: 5,
     z: 0,
     hour: 10,
     times: 1,
+    companion: false,
+    liftType: (id) => ({ chair: "chair_lift", carpet: "magic_carpet" })[id],
     just,
     wx: { ...M.wx, tempC: -6, hereC: -6, season: MARCH },
     venue: (id) => VENUES.find((v) => v.id === id),
@@ -87,6 +90,7 @@ const by = (role, at) => (m) => {
   m.role = role;
   at(m);
 };
+const beside = (m) => (m.companion = true);
 const noJacket = (m) => (m.s.coat = { at: "club" });
 const far = (m) => (m.x = 60);
 const chase = (m) => (m.s.wanted = { phase: "chase", level: 2 });
@@ -103,26 +107,49 @@ const SCENES = {
     by("skier", happened("fell", 10)),
     happened("fell", 10, (m) => (m.just.fellOnSkis = true)),
   ],
-  "off-lift-on-foot": [happened("offLift", 10), happened("offLift", 10, stats({ hasSkis: true })), happened("offLift", 10, far)],
+  "off-lift-on-foot": [
+    happened("offLift", 10),
+    happened("offLift", 10, stats({ hasSkis: true })),
+    happened("offLift", 10, far),
+    happened("offLift", 10, (m) => (m.just.lift = "carpet")),
+  ],
   "off-lift": [happened("offLift", 10, stats({ hasSkis: true })), happened("offLift", 10)],
-  "smashed-car": [car({ damage: 60 }), car({ damage: 10 }), car({ damage: 60 }, 80)],
+  "smashed-car": [car({ damage: 60 }), car({ damage: 10 }), car({ damage: 60 }, 80), car({ damage: 60, kind: "snowmobile" })],
   "not-your-car": [car({}), car({ own: true }), car({ leftBy: {} }), car({ kind: "kicksled" }), car({ stolen: false })],
   "police-car": [car({ kind: "police" }), car({})],
   snowcat: [car({ kind: "snowcat" }), car({})],
   kicksled: [car({ kind: "kicksled" }), car({})],
-  "through-the-ice": [happened("wentThroughIce", 60), happened("wentThroughIce", 200)],
-  dipped: [happened("dipped", 60), happened("dipped", 60, weather({ hereC: 2 })), happened("dipped", 200)],
+  "through-the-ice": [(m) => (m.s.ice = { wet: 60 }), (m) => (m.s.ice = { wet: 0, plunges: 1 })],
+  dipped: [
+    happened("dipped", 60, stats({ warmth: 55 })),
+    happened("dipped", 60, all(stats({ warmth: 55 }), weather({ hereC: 2 }))),
+    happened("dipped", 200, stats({ warmth: 55 })),
+    happened("dipped", 60, stats({ warmth: 100 })),
+    happened("dipped", 60, all(stats({ warmth: 55 }), beside)),
+  ],
   "from-the-sauna": [
     cameFrom("sauna", stats({ warmth: 100 })),
     cameFrom("sauna"),
     cameFrom("bar", stats({ warmth: 100 })),
     cameFrom("sauna", all(stats({ warmth: 100 }), weather({ hereC: 3 }))),
   ],
-  "thrown-out": [cameFrom("bar", (m) => (m.s.brawl.bans.bar = 6000)), cameFrom("bar"), cameFrom("bar", (m) => (m.s.brawl.bans.bar = 4000))],
-  "from-the-club": [cameFrom("club"), cameFrom("club", noJacket), cameFrom("club", (m) => (m.s.brawl.bans.club = 6000)), cameFrom("bar")],
-  "from-food": [cameFrom("restaurant"), cameFrom("shop"), cameFrom("restaurant", (m) => (m.just.cameOut.x = 30)), cameFrom("a cabin")],
+  "thrown-out": [
+    cameFrom("bar", (m) => (m.s.brawl.barOut = { bar: 6000 })),
+    cameFrom("bar"),
+    cameFrom("bar", (m) => (m.s.brawl.barOut = { bar: 4000 })),
+    cameFrom("bar", (m) => (m.s.brawl.bans.bar = 6000)),
+    cameFrom("bar", (m) => beside(m) && (m.s.brawl.barOut = { bar: 6000 })),
+  ],
+  "from-the-club": [cameFrom("club"), cameFrom("club", noJacket), cameFrom("club", (m) => (m.s.brawl.barOut = { club: 6000 })), cameFrom("bar")],
+  "from-food": [
+    cameFrom("restaurant"),
+    cameFrom("shop"),
+    cameFrom("restaurant", (m) => (m.just.cameOut.x = 30)),
+    cameFrom("a cabin"),
+    cameFrom("restaurant", beside),
+  ],
   "from-the-shop": [cameFrom("shop"), cameFrom("bar")],
-  "from-the-rental": [cameFrom("rental", stats({ hasSkis: true })), cameFrom("rental")],
+  "from-the-rental": [cameFrom("rental", (m) => (m.just.gotSkisThere = true)), cameFrom("rental", stats({ hasSkis: true }))],
   peed: [happened("peed", 10), happened("peed", 10, far), happened("peed", 90)],
   "peed-kid": [by("kid", happened("peed", 10)), happened("peed", 10)],
   "needs-toilet": [stats({ bladder: 85 }), stats({ bladder: 60 })],
@@ -137,22 +164,31 @@ const SCENES = {
     player({ mode: "ski", onRoad: true }),
     player({ mode: "ski" }),
     player({ onRoad: true }),
-    all(player({ mode: "ski", onRoad: true }), stats({ board: true })),
+    all(player({ mode: "ski", onRoad: true }), stats({ board: true, hasSkis: true })),
+    all(player({ mode: "ski", onRoad: true }), (m) => (m.s.drive.skis = { kind: "board" })),
+    player({ mode: "ski", onRoad: true, butt: true }),
+    player({ mode: "ski", onRoad: true, onPath: true }),
     all(player({ mode: "ski", onRoad: true }), stats({ xcSkis: "classic" })),
   ],
   "on-foot-on-piste": [by("skier", player({ pisteId: "p1" })), by("skier", player({ pisteId: "p1", mode: "ski" })), by("skier", () => {})],
-  "freezing-beer": [all(holds("beer"), weather({ hereC: -15 })), holds("beer"), all(holds("coffee"), weather({ hereC: -15 }))],
+  "freezing-beer": [
+    all(holds("beer"), weather({ hereC: -15 })),
+    holds("beer"),
+    all(holds("coffee"), weather({ hereC: -15 })),
+    all(holds("beer", 0), weather({ hereC: -15 })),
+  ],
   "hot-drink": [all(holds("coffee"), weather({ hereC: -15 })), all(holds("beer"), weather({ hereC: -15 }))],
-  "late-coffee": [hour(23, holds("coffee")), holds("coffee"), hour(23, holds("beer"))],
-  "last-sip": [holds("beer", 1), holds("beer", 2)],
+  "late-coffee": [hour(23, holds("coffee")), holds("coffee"), hour(23, holds("beer")), hour(23, holds("coffee", 0))],
+  "last-sip": [holds("beer", 1), holds("beer", 2), holds("beer", 0)],
   "smoke-or-breath": [all((m) => (m.s.carry = { smoke: { drags: 3 } }), weather({ hereC: -15 })), (m) => (m.s.carry = { smoke: { drags: 3 } })],
   drunk: [stats({ intox: 70 }), stats({ intox: 30 }), by("kid", stats({ intox: 70 }))],
-  hungover: [stats({ hangover: 60 }), hour(17, stats({ hangover: 60 })), stats({ hangover: 60, intox: 40 })],
+  hungover: [stats({ hangover: 60 }), hour(12.5, stats({ hangover: 60 })), stats({ hangover: 60, intox: 40 })],
   "worn-out": [stats({ energy: 5 }), stats({ energy: 40 })],
   freezing: [stats({ warmth: 10 }), stats({ warmth: 50 })],
   "standing-about": [
     (m) => (m.just.stillFor = 120),
     (m) => (m.just.stillFor = 20),
+    (m) => beside(m) && (m.just.stillFor = 120),
     all(
       (m) => (m.just.stillFor = 120),
       (m) => (m.times = 2),
@@ -240,7 +276,7 @@ const both = moment({ at: all(happened("fell", 5), stats({ energy: 1 }), weather
 ok(M.REMARKS.find((r) => r.id === "fell").say.includes(new M.Noticing().pick(both, () => 0)), "what just happened goes before the weather");
 
 const p = { x: 0, z: 0, mode: "lift", speed: 0, venueId: null };
-const s = { player: p, stats: {}, interior: null, dips: 4, ice: { plunges: 2 }, drive: { current: -1 } };
+const s = { player: p, stats: {}, interior: null, dips: 4, ice: { climbSeq: 2 }, drive: { current: -1 } };
 const just = new M.JustNow();
 const never = (what) => just[what].t === Number.NEGATIVE_INFINITY;
 const step = (o = {}, more = {}) => {
@@ -249,15 +285,22 @@ const step = (o = {}, more = {}) => {
   just.update(1, s);
 };
 step();
-ok(["fell", "offLift", "outOfCar", "cameOut", "dipped", "wentThroughIce", "peed"].every(never), "a loaded game brings no news");
+ok(["fell", "offLift", "outOfCar", "cameOut", "dipped", "peed"].every(never), "a loaded game brings no news");
 step({ mode: "walk", x: 500 });
 ok(never("offLift"), "a jump away from a lift is not a ride to its end");
-step({ mode: "lift" });
-step({ mode: "ski", x: 501 });
-ok(just.offLift.t === just.t && just.offLift.x === 501, "getting off a lift is noticed");
+step({ mode: "lift", liftId: "chair" });
+step({ mode: "ski", x: 501, liftId: null });
+ok(just.offLift.t === just.t && just.offLift.x === 501 && just.lift === "chair", "getting off a lift is noticed");
 step({ mode: "crashed", fallWearingSkis: true });
 step({ mode: "crashed" });
 ok(just.fell.t === just.t - 1 && just.fellOnSkis, "a fall counts once, with what was on the feet");
+step({ mode: "ski" });
+step({ mode: "crashed" }, { stats: { hasSkis: true, board: true } });
+ok(just.fell.t === just.t && !just.fellOnSkis, "a fall on a snowboard is not one on skis");
+step({ mode: "walk" });
+step({ mode: "crashed", fallWearingSkis: undefined }, { ice: { climbSeq: 3 } });
+ok(just.fell.t < just.t, "climbing out of the ice is no fall");
+step({ mode: "walk" }, { stats: {} });
 step({ mode: "drive" }, { drive: { current: 3 } });
 step({ mode: "walk" }, { drive: { current: -1 } });
 ok(just.outOfCar.t === just.t && just.car === 3, "getting out of a car remembers which");
@@ -266,10 +309,24 @@ step({ mode: "walk" });
 ok(just.outOfCar.t === just.t - 2, "getting out of somebody else's car does not");
 step({ mode: "inside" }, { interior: { id: "v1" }, dips: 5 });
 step({ mode: "walk" }, { interior: null });
+ok(!just.gotSkisThere, "a room without skis gives none");
 ok(just.cameOut.t === just.t && just.venue === "v1" && just.dipped.t === just.t - 1, "leaving a room and a dip are noticed");
 step({ pee: { t: 0 } });
-step({ pee: null }, { ice: { plunges: 3 } });
-ok(just.peed.t === just.t && just.wentThroughIce.t === just.t, "so are the ice giving way and a pause by a tree");
+step({ pee: null });
+ok(just.peed.t === just.t, "so is a pause by a tree");
+step({ mode: "inside" }, { interior: { id: "hire" } });
+step({}, { stats: { hasSkis: true } });
+step({ mode: "walk" }, { interior: null });
+const got = just.gotSkisThere;
+step({ mode: "inside" }, { interior: { id: "hire" } });
+step({ mode: "walk" }, { interior: null });
+ok(got && !just.gotSkisThere, "skis count as new only on the way out of the visit that gave them");
+step();
+const loaded = new M.JustNow();
+const indoors = { ...s, player: { ...p, mode: "inside" }, interior: { id: "hire" }, stats: { hasSkis: true } };
+loaded.update(1, indoors);
+loaded.update(1, { ...indoors, player: { ...p, mode: "walk" }, interior: null });
+ok(loaded.venue === "hire" && !loaded.gotSkisThere, "a game loaded indoors does not make old skis new");
 const stood = just.stillFor;
 step();
 step({ speed: 2 });

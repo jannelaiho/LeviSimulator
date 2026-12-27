@@ -1,13 +1,14 @@
 import { isGun, WEAPONS } from "../combat/weapons";
 import type { ItemId } from "../sim/itemTypes";
 import { PEE_URGENT } from "../sim/pee";
+import { onBoard } from "../sim/board";
 import { jacketOff } from "../sim/coat";
 import type { VehicleKind } from "../sim/driveTypes";
 import type { SimState } from "../sim/types";
 import { pursuitActive } from "../sim/wanted";
 import { clock, sunSets } from "../season/firstSunrise";
 import { lightNight } from "../season/evening";
-import type { VenueData } from "../types";
+import type { LiftType, VenueData } from "../types";
 import type { WxLive } from "../weather/state";
 import type { JustNow, Trace } from "./justNow";
 import { isPerson, pickR } from "./rules";
@@ -23,7 +24,10 @@ export interface Moment {
   just: JustNow;
   /** how many times in a row the player has spoken to this one, this time included */
   times: number;
+  /** walks with the player, so was there too */
+  companion: boolean;
   venue: (id: string) => VenueData | undefined;
+  liftType: (id: string) => LiftType | undefined;
 }
 
 type Say = string | ((m: Moment) => string);
@@ -44,6 +48,8 @@ const NUMBERS = ["", "", "", "three", "four", "five", "six", "seven", "eight", "
 const HOT: ReadonlySet<ItemId> = new Set(["coffee", "kaakao", "glogi", "teraglogi"]);
 const COLD_BEER: ReadonlySet<ItemId> = new Set(["beer", "ipa", "stout", "haalarikalja"]);
 const HAS_ITS_OWN_LINE: ReadonlySet<VehicleKind> = new Set(["kicksled", "police", "snowcat"]);
+const CARS: ReadonlySet<VehicleKind> = new Set(["car", "taxi", "pickup", "police"]);
+const UPHILL_RIDES: ReadonlySet<LiftType | undefined> = new Set(["gondola", "chair_lift"]);
 const KID = ["kid"];
 const VISITORS = ["tourist", "snowshoer", "photographer", "skier", "boarder"];
 const SKI_FOLK = ["skier", "boarder", "instructor", "patrol", "liftop"];
@@ -53,15 +59,19 @@ const PARTY = ["drunk", "partier"];
 const ago = (m: Moment, at: Trace): number => m.just.t - at.t;
 /** It happened less than `seconds` ago, where this villager could see it. */
 const saw = (m: Moment, at: Trace, seconds: number): boolean => ago(m, at) < seconds && Math.hypot(at.x - m.x, at.z - m.z) < SAW_M;
-const hand = (m: Moment): ItemId | null => m.s.carry?.hand?.item ?? null;
+/** What is in the glass: an empty one stays in the hand for a while. */
+const hand = (m: Moment): ItemId | null => {
+  const h = m.s.carry?.hand;
+  return h && h.sips > 0 ? h.item : null;
+};
 const weapon = (m: Moment) => m.s.crime?.weapon?.id ?? null;
 const cameFrom = (m: Moment, ...kinds: string[]): boolean => {
-  if (!saw(m, m.just.cameOut, 60)) return false;
+  if (m.companion || !saw(m, m.just.cameOut, 60)) return false;
   const v = m.venue(m.just.venue);
   const { x, z } = m.just.cameOut;
   return !!v && kinds.includes(v.kind) && Math.hypot(v.door[0] - x, v.door[1] - z) < AT_DOOR_M;
 };
-const thrownOut = (m: Moment): boolean => (m.s.brawl?.bans[m.just.venue] ?? 0) > m.s.time;
+const thrownOut = (m: Moment): boolean => (m.s.brawl?.barOut?.[m.just.venue.split(":")[0]] ?? 0) > m.s.time;
 const leftCar = (m: Moment) => {
   if (ago(m, m.just.outOfCar) > 60) return undefined;
   const v = m.s.drive?.vehicles.find((c) => c.id === m.just.car);
@@ -89,7 +99,7 @@ export const REMARKS: readonly Remark[] = [
   {
     id: "off-lift-on-foot",
     about: "did",
-    when: (m) => saw(m, m.just.offLift, 60) && !m.s.stats.hasSkis,
+    when: (m) => saw(m, m.just.offLift, 60) && !m.s.stats.hasSkis && UPHILL_RIDES.has(m.liftType(m.just.lift)),
     say: ["You took the lift and forgot the skis. That's a long walk with a view."],
   },
   {
@@ -98,7 +108,15 @@ export const REMARKS: readonly Remark[] = [
     when: (m) => saw(m, m.just.offLift, 40) && m.s.stats.hasSkis,
     say: ["You got off that lift on your feet. I've lost money on that."],
   },
-  { id: "smashed-car", about: "did", when: (m) => (leftCar(m)?.damage ?? 0) >= 40, say: ["That car used to be longer."] },
+  {
+    id: "smashed-car",
+    about: "did",
+    when: (m) => {
+      const v = leftCar(m);
+      return !!v && v.damage >= 40 && CARS.has(v.kind);
+    },
+    say: ["That car used to be longer."],
+  },
   {
     id: "not-your-car",
     about: "did",
@@ -114,19 +132,19 @@ export const REMARKS: readonly Remark[] = [
   {
     id: "through-the-ice",
     about: "did",
-    when: (m) => ago(m, m.just.wentThroughIce) < 150,
+    when: (m) => (m.s.ice?.wet ?? 0) > 0,
     say: ["You're wet to the ears. Was the lake shut?"],
   },
   {
     id: "dipped",
     about: "did",
-    when: (m) => ago(m, m.just.dipped) < 150 && m.wx.hereC < -4,
+    when: (m) => !m.companion && ago(m, m.just.dipped) < 90 && m.s.stats.warmth < 80 && m.wx.hereC < -4,
     say: ["Your hair is frozen solid. Ice hole or very strong gel?"],
   },
   {
     id: "from-the-sauna",
     about: "did",
-    when: (m) => cameFrom(m, "sauna") && m.s.stats.warmth > 90 && m.wx.hereC < -4 && ago(m, m.just.dipped) > 150,
+    when: (m) => cameFrom(m, "sauna") && m.s.stats.warmth > 90 && m.wx.hereC < -4,
     say: ["You're steaming. Stand here a minute, my hands are cold."],
   },
   {
@@ -156,7 +174,7 @@ export const REMARKS: readonly Remark[] = [
   {
     id: "from-the-rental",
     about: "did",
-    when: (m) => cameFrom(m, "rental") && m.s.stats.hasSkis,
+    when: (m) => cameFrom(m, "rental") && m.just.gotSkisThere,
     say: ["New rental boots? They stop hurting once you can't feel your feet."],
   },
   {
@@ -210,7 +228,10 @@ export const REMARKS: readonly Remark[] = [
   {
     id: "skis-on-road",
     about: "you",
-    when: (m) => m.s.player.mode === "ski" && m.s.player.onRoad && !m.s.stats.board && !m.s.stats.xcSkis,
+    when: (m) => {
+      const p = m.s.player;
+      return p.mode === "ski" && p.onRoad && !p.onPath && !p.butt && !onBoard(m.s) && !m.s.stats.xcSkis;
+    },
     say: ["Skis on a road. I can hear the edges crying."],
   },
   {
@@ -249,7 +270,7 @@ export const REMARKS: readonly Remark[] = [
   {
     id: "hungover",
     about: "you",
-    when: (m) => m.s.stats.hangover > 40 && m.s.stats.intox < 25 && m.hour >= 6 && m.hour < 13,
+    when: (m) => m.s.stats.hangover > 40 && m.s.stats.intox < 25 && m.hour >= 6 && m.hour < 12,
     say: ["Good morning. I'll say it quietly."],
   },
   { id: "worn-out", about: "you", when: (m) => m.s.stats.energy < 15, say: ["You look like you'd sleep on a kick sled."] },
@@ -257,7 +278,7 @@ export const REMARKS: readonly Remark[] = [
   {
     id: "standing-about",
     about: "you",
-    when: (m) => m.just.stillFor > 90 && m.times === 1,
+    when: (m) => m.just.stillFor > 90 && m.times === 1 && !m.companion,
     say: ["Are you waiting for somebody, or are you part of the view?"],
   },
   {

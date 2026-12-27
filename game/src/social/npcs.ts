@@ -103,6 +103,8 @@ export class NpcSocial {
   private readonly just = new JustNow();
   private readonly noticing = new Noticing();
   private spokenTo: Body | null = null;
+  /** bodies are used again for other people */
+  private spokenToWho = 0;
   private timesInARow = 0;
 
   constructor(private d: NpcSocialDeps) {
@@ -145,8 +147,9 @@ export class NpcSocial {
     if (!n) return false;
     const b = n.body;
     this.rapport.set(b, rapportAfter(this.rapport.get(b) ?? 0, "talk"));
-    this.timesInARow = b === this.spokenTo ? this.timesInARow + 1 : 1;
+    this.timesInARow = b === this.spokenTo && hashBody(b) === this.spokenToWho ? this.timesInARow + 1 : 1;
     this.spokenTo = b;
+    this.spokenToWho = hashBody(b);
     const seen = this.force === null ? this.notice(s, b, this.timesInARow) : null;
     if (seen) {
       b.onTalk?.(s.player.x, s.player.z);
@@ -182,6 +185,8 @@ export class NpcSocial {
         wx,
         just: this.just,
         times,
+        companion: !!this.isFollower(b),
+        liftType: (id) => this.d.world.features.lifts.find((l) => l.id === id)?.type,
         venue: (id) => this.d.world.features.venues.find((v) => v.id === id),
       },
       this.rng,

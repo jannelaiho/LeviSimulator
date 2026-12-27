@@ -1,3 +1,4 @@
+import { onBoard } from "../sim/board";
 import type { SimState } from "../sim/types";
 
 export interface Trace {
@@ -17,12 +18,13 @@ export class JustNow {
   readonly fell = trace();
   fellOnSkis = false;
   readonly offLift = trace();
+  lift = "";
   readonly outOfCar = trace();
   car = -1;
   readonly cameOut = trace();
   venue = "";
+  gotSkisThere = false;
   readonly dipped = trace();
-  readonly wentThroughIce = trace();
   readonly peed = trace();
   stillFor = 0;
 
@@ -33,7 +35,9 @@ export class JustNow {
   private x = 0;
   private z = 0;
   private dips = 0;
-  private plunges = 0;
+  private climbs = 0;
+  private riding = "";
+  private hadSkis = false;
   private peeing = false;
 
   update(dt: number, s: SimState): void {
@@ -41,15 +45,18 @@ export class JustNow {
     const p = s.player;
     const room = s.interior?.id ?? (p.mode === "inside" ? (p.venueId ?? "") : "");
     const dips = s.dips ?? 0;
-    const plunges = s.ice?.plunges ?? 0;
+    const climbs = s.ice?.climbSeq ?? 0;
     const peeing = !!p.pee;
     const jumped = Math.hypot(p.x - this.x, p.z - this.z) > JUMP_M;
     if (this.started) {
-      if (p.mode === "crashed" && this.mode !== "crashed") {
+      if (p.mode === "crashed" && this.mode !== "crashed" && climbs === this.climbs) {
         this.mark(this.fell, s);
-        this.fellOnSkis = !!p.fallWearingSkis;
+        this.fellOnSkis = !!p.fallWearingSkis && !onBoard(s);
       }
-      if (this.mode === "lift" && (p.mode === "ski" || p.mode === "walk") && !p.liftDrop && !jumped) this.mark(this.offLift, s);
+      if (this.mode === "lift" && (p.mode === "ski" || p.mode === "walk") && !p.liftDrop && !jumped) {
+        this.mark(this.offLift, s);
+        this.lift = this.riding;
+      }
       if (this.mode === "drive" && p.mode === "walk" && this.driving >= 0 && !jumped) {
         this.mark(this.outOfCar, s);
         this.car = this.driving;
@@ -57,12 +64,13 @@ export class JustNow {
       if (this.room && !room) {
         this.mark(this.cameOut, s);
         this.venue = this.room;
+        this.gotSkisThere = s.stats.hasSkis && !this.hadSkis;
       }
       if (dips > this.dips) this.mark(this.dipped, s);
-      if (plunges > this.plunges) this.mark(this.wentThroughIce, s);
       if (this.peeing && !peeing) this.mark(this.peed, s);
     }
     this.stillFor = p.mode === "walk" && !room && p.speed < 0.2 ? this.stillFor + dt : 0;
+    if (!room || !this.started) this.hadSkis = s.stats.hasSkis;
     this.started = true;
     this.x = p.x;
     this.z = p.z;
@@ -70,7 +78,8 @@ export class JustNow {
     this.room = room;
     this.driving = p.mode === "drive" ? (s.drive?.current ?? -1) : -1;
     this.dips = dips;
-    this.plunges = plunges;
+    this.climbs = climbs;
+    this.riding = p.mode === "lift" ? (p.liftId ?? "") : "";
     this.peeing = peeing;
   }
 

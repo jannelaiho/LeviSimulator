@@ -7,14 +7,12 @@ import { BUILT, LIT_BIT } from "./rules.ts";
  *   mark [sid, x cm, z cm, state]   my lantern `sid` stands there; state is its rings, plus 8 with the candle lit
  *   leave [sid]                     it is no more
  *   join []                         I just came: tell me yours
- *   join [1]                        I have been here all along: tell me yours again
  */
 export const LANTERN_QID = "snowlantern";
 
 export const PUT = "mark";
 export const GONE = "leave";
 export const ASK = "join";
-export const STAYED = 1;
 
 export const SID_MAX = 9_999_999;
 const CM_MAX = 2_000_000;
@@ -28,7 +26,7 @@ export interface Put {
 }
 
 export function validLantern(op: string, data: readonly unknown[]): boolean {
-  if (op === ASK) return data.length === 0 || (data.length === 1 && data[0] === STAYED);
+  if (op === ASK) return data.length === 0;
   if (!isInt(data[0], 1, SID_MAX)) return false;
   if (op === GONE) return data.length === 1;
   if (op !== PUT || data.length !== 4 || !isInt(data[1], -CM_MAX, CM_MAX) || !isInt(data[2], -CM_MAX, CM_MAX)) return false;
@@ -36,8 +34,7 @@ export function validLantern(op: string, data: readonly unknown[]): boolean {
   return isInt(state, 1, BUILT) || state === BUILT + LIT_BIT;
 }
 
-export const mayLantern = (op: string, data: readonly unknown[], sender: WireState | null): boolean =>
-  validLantern(op, data) && ((op === ASK && data.length === 0) || !!sender);
+export const mayLantern = (op: string, data: readonly unknown[], sender: WireState | null): boolean => validLantern(op, data) && (op === ASK || !!sender);
 
 export const encodePut = (sid: number, x: number, z: number, state: number): number[] => [sid, Math.round(x * 100), Math.round(z * 100), state];
 

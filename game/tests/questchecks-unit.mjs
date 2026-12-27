@@ -100,7 +100,6 @@ const CASES = [
   ["snowlantern", "mark", [5, 1200, -3400, 14], inBar, unseen, [5, 1200, -3400, 11], [0, 1200, -3400, 3], [5, 1200, -3400]],
   ["snowlantern", "leave", [5], outdoors, unseen, [], [5, 1]],
   ["snowlantern", "join", [], unseen, [1]],
-  ["snowlantern", "join", [1], outdoors, unseen, [2], [1, 1]],
   ["heli", "mark", [0, 0, 0], outdoors, far, unseen, [0, 0, 4096]],
   ["heli", "mark", [0, 0, 0], { a: { ...inBar.a, out: [0, 0] } }, { a: { ...inBar.a, out: [9e6, 0] } }],
   ["hands", "pass", [1, 1, -1, 0], outdoors, unseen, [0, 1, -1, 0]],

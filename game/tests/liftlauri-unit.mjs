@@ -354,10 +354,12 @@ ok((await answer(await post(hello, model("Joo.")))) === "Joo.", "a second after 
     `by its end: ${JSON.stringify(f)}`,
   );
   ok(!JSON.stringify(sent).includes("Mirri"), "without a word of what was said");
-  globalThis.setTimeout = real;
+  store = newStore();
+  let refuse = true;
   around = {
-    waitUntil: () => {
-      throw new Error("no more waiting");
+    waitUntil: (p) => {
+      if (refuse) throw new Error("no more waiting");
+      waits.push(p);
     },
   };
   const before = warned.length;
@@ -365,6 +367,12 @@ ok((await answer(await post(hello, model("Joo.")))) === "Joo.", "a second after 
     (await answer(await post(line, counted(model("Joo."))))) === "Joo." && warned.length === before + 1,
     "counting that fails is reported and changes no answer",
   );
+  refuse = false;
+  await post(line, counted(model("Joo.")));
+  flush();
+  await Promise.all(waits);
+  ok(sent[1]?.[1].a.f["villager:answer"] === 2, "and what it missed goes along with the next");
+  globalThis.setTimeout = real;
   around = {};
 
   store = newStore();

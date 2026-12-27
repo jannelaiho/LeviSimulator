@@ -837,8 +837,16 @@ async function onRoomClock(page) {
 async function sharesClock(page) {
   if (await onRoomClock(page)) return true;
   const status = () => page.evaluate(() => window.__leviNet?.client.status);
-  if ((await status()) === "connecting") await until(page, () => window.__leviNet.client.status !== "connecting", null, 10000);
+  const still = standing.has(page);
+  if ((await status()) === "connecting") {
+    if (still) await untilNode(async () => (await status()) !== "connecting", 10000);
+    else await until(page, () => window.__leviNet.client.status !== "connecting", null, 10000);
+  }
   if ((await status()) !== "online") return onRoomClock(page);
+  if (still) {
+    await page.evaluate(() => window.__seed.run(1));
+    return onRoomClock(page);
+  }
   await sharedClock(page);
   return true;
 }
@@ -1041,6 +1049,6 @@ export async function setClock(page, time) {
   if (typeof time === "number") refuseHours(time);
   const [h, m = 0] = typeof time === "number" ? [0, time] : String(time).split(":").map(Number);
   if (!Number.isFinite(h * 60 + m)) throw new Error(`setClock: wanted "HH:MM" or minutes from midnight, got ${JSON.stringify(time)}`);
-  if (await onRoomClock(page)) await worldTo(page, 24 * 60 + h * 60 + m);
+  if (await sharesClock(page)) await worldTo(page, 24 * 60 + h * 60 + m);
   else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
 }

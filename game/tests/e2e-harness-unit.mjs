@@ -298,6 +298,67 @@ for (const set of ["to", "together", "clock"]) {
 }
 ok(has(hours, /^J .*did not follow the clock/), "and a time that does not follow is never passed over in silence");
 
+const joining = fake(
+  "joining",
+  `import { setClock, standing } from ${JSON.stringify(lib)};
+const state = {};
+const client = {};
+const clock = { timeScale: 0.5 };
+let waits, frames;
+const frame = () => {
+  frames++;
+  if (client.status !== "online") return;
+  state.time = 600 + (clock.debugOffsetMs * clock.timeScale) / 1000;
+  clock.shared = state.clockShared = true;
+};
+globalThis.window = { __levi: { state }, __leviNet: { client }, __leviClock: clock, __seed: { run: (n) => { for (let i = 0; i < n; i++) frame(); } } };
+let next;
+const pageOf = () => ({
+  evaluate: async (fn, arg) => fn(arg),
+  waitForFunction: async (fn, arg) => {
+    for (let i = 0; i < 4; i++) {
+      const value = fn(arg);
+      if (value) return { jsonValue: async () => value };
+      waits++;
+      next?.();
+    }
+    throw new Error("Timeout");
+  },
+});
+const connect = () => (client.status = "online");
+const pages = {
+  connecting: ["connecting", false, () => (client.status === "online" ? frame() : connect())],
+  unread: ["online", false, frame],
+  refused: ["connecting", false, () => (client.status = "offline")],
+  alone: ["idle", false, null],
+  seeded: ["online", true, null],
+  seededConnecting: ["connecting", true, null],
+  seededAlone: ["offline", true, null],
+};
+for (const [name, [status, still, step]] of Object.entries(pages)) {
+  Object.assign(state, { time: 100, clockShared: false });
+  Object.assign(clock, { debugOffsetMs: 0, shared: false });
+  Object.assign(client, { status, trying: false });
+  waits = frames = 0;
+  next = step;
+  const page = pageOf();
+  if (still) standing.add(page);
+  if (name === "seededConnecting") setTimeout(connect, 20);
+  const said = await setClock(page, "12:00").then(() => "set", (e) => e.message);
+  const waited = waits;
+  if (client.status === "connecting") connect();
+  frame();
+  console.log("S", name, state.time % 1440, waited, said);
+}`,
+  [],
+  { E2E_SLACK: "1" },
+);
+ok(has(joining, /^S connecting 720 \d+ set$/), "setClock on a page that is still connecting ends at the asked time once it is online");
+ok(has(joining, /^S unread 720 \d+ set$/), "and so on one that is online and has not read the room's clock yet");
+ok(has(joining, /^S refused 720 1 set$/), "a page that gets no connection keeps its own time, set as soon as that is known");
+ok(has(joining, /^S seeded 720 0 set$/) && has(joining, /^S seededConnecting 720 0 set$/), "a seeded page runs the frame that reads the room's clock");
+ok(has(joining, /^S alone 720 0 set$/) && has(joining, /^S seededAlone 720 0 set$/), "and a page without a server waits for nothing");
+
 const entered = fake(
   "entered",
   `import { standing } from ${JSON.stringify(lib)};

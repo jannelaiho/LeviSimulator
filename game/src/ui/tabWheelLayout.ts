@@ -1,4 +1,4 @@
-import { confirmsHighlight, keyIndex, slotKey, stepDir } from "./wheelKeys";
+import { confirmsHighlight, keyIndex, slotKey, stepDir, TEN_KEYS } from "./wheelKeys";
 
 export type WheelTab = "gear" | "emotes";
 
@@ -117,8 +117,6 @@ export function extraKey(i: number): string {
   const letter = i < 10 ? "" : slotKey(i, EXTRA_KEYS);
   return letter && `Key${letter}`;
 }
-
-const TEN_KEYS = "1–9 · 0";
 
 export function hintWithExtraKeys(hint: string, names: readonly string[]): string {
   return names.length ? hint.replace(TEN_KEYS, () => `${TEN_KEYS} ${names.join(" ")}`) : hint;

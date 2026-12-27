@@ -33,6 +33,20 @@ const SPARSE = LOW_END ? 0.25 : 1;
 const CLOUDS: Partial<Record<ShapeKind, readonly [number, number]>> = { bus: [1.2, 6.2], plow: [1.3, 3.8] };
 const CLOUD_FROM_MS = 5;
 const CLOUD_PER_S = 260 * SPARSE;
+/** Where the plough's snow leaves its blades, from the middle of the vehicle on the ground: metres right and back. */
+const BLADE_END = [1.72, -4.2] as const;
+const WING_END = [2.0, 1.2] as const;
+const SPILL_FROM_MS = 1;
+/** m/s from which the front blade casts its snow in an arc; slower, it only rolls off the end. */
+const CAST_FROM_MS = 3;
+const CAST_FULL_MS = 10;
+const BLADE_PER_S = 340 * SPARSE;
+/** The share of the front blade's snow that is still running along its face, and the face: its length, and how far it goes right and back per metre. */
+const ON_BLADE = 0.3;
+const BLADE_LEN_M = 3.3;
+const BLADE_ACROSS = 0.95;
+const BLADE_AHEAD = 0.31;
+const WING_PER_S = 110 * SPARSE;
 const TRACK_FROM_MS = 2.5;
 const TRACK_PER_S = 240 * SPARSE;
 const TRACK_BACK_M = 1.25;
@@ -104,6 +118,7 @@ export class VehicleAir {
         );
       }
     }
+    if (kind === "plow" && speed > SPILL_FROM_MS) this.ploughed(x, y, z, cos, sin, vx, vz, speed, dt);
     if (kind === "snowmobile" && fast > TRACK_FROM_MS) {
       const back = Math.sign(speed) * TRACK_BACK_M;
       for (let n = this.clods(TRACK_PER_S * Math.min(1, fast / 12) * (soft ? 1 : 0.35) * dt); n > 0; n--) {
@@ -119,6 +134,72 @@ export class VehicleAir {
           0.06 + Math.random() * 0.08,
         );
       }
+    }
+  }
+
+  /**
+   * The front blade's snow runs along it to the trailing end and leaves there as one sheet, forward and to the right;
+   * the side blade rolls what lands beside the lorry off its rear end, low.
+   */
+  private ploughed(x: number, y: number, z: number, cos: number, sin: number, vx: number, vz: number, speed: number, dt: number): void {
+    const spray = this.spray!;
+    const deep = 0.6 + 0.6 * wx.powder;
+    const moving = Math.min(1, (speed - SPILL_FROM_MS) / 3);
+    const cast = Math.min(1, Math.max(0, (speed - CAST_FROM_MS) / (CAST_FULL_MS - CAST_FROM_MS)));
+    const out = speed * (0.16 + 0.62 * cast);
+    const lift = speed * 0.32 * cast;
+    const loose = 0.25 + 0.5 * (1 - cast);
+    for (let n = this.clods(BLADE_PER_S * moving * deep * dt); n > 0; n--) {
+      const high = Math.random();
+      if (Math.random() < ON_BLADE) {
+        const along = Math.random() * BLADE_LEN_M;
+        const r = BLADE_END[0] - along * BLADE_ACROSS;
+        const b = BLADE_END[1] - along * BLADE_AHEAD - 0.12;
+        const run = speed * 0.45;
+        spray.clod(
+          x + cos * r + sin * b,
+          y + 0.08 + high * 0.5,
+          z - sin * r + cos * b,
+          vx + (cos * BLADE_ACROSS + sin * BLADE_AHEAD) * run,
+          0.4 + high * 1.1,
+          vz + (-sin * BLADE_ACROSS + cos * BLADE_AHEAD) * run,
+          0.22 + Math.random() * 0.16,
+          0.045 + Math.random() * 0.04,
+        );
+        continue;
+      }
+      const along = Math.random() * 0.45;
+      const r = BLADE_END[0] - along * BLADE_ACROSS;
+      const b = BLADE_END[1] - along * BLADE_AHEAD;
+      const side = out * (0.78 + 0.34 * high) + (Math.random() - 0.5) * loose;
+      const on = (Math.random() - 0.5) * loose;
+      spray.clod(
+        x + cos * r + sin * b,
+        y + 0.1 + high * (0.25 + 0.75 * cast),
+        z - sin * r + cos * b,
+        vx * 0.78 + cos * side - sin * on,
+        0.3 + lift * (0.45 + 0.7 * high) + Math.random() * 0.4,
+        vz * 0.78 - sin * side - cos * on,
+        0.5 + 0.5 * cast + Math.random() * 0.3,
+        0.045 + Math.random() * 0.045 + 0.04 * (1 - high),
+      );
+    }
+    for (let n = this.clods(WING_PER_S * moving * deep * dt); n > 0; n--) {
+      const along = Math.random();
+      const r = WING_END[0] - along * 0.14;
+      const b = WING_END[1] - along * 0.7;
+      const side = speed * 0.18 + Math.random() * 0.9;
+      const on = (Math.random() - 0.5) * 0.6;
+      spray.clod(
+        x + cos * r + sin * b,
+        y + 0.05 + Math.random() * 0.45,
+        z - sin * r + cos * b,
+        vx * 0.5 + cos * side - sin * on,
+        0.2 + Math.random() * (0.6 + speed * 0.07),
+        vz * 0.5 - sin * side - cos * on,
+        0.35 + Math.random() * 0.4,
+        0.07 + Math.random() * 0.07,
+      );
     }
   }
 

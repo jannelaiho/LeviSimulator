@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { buildArt } from "./helpers/art.mjs";
 import { readFileSync } from "node:fs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
+import { DRAWN_FIGURE, drawFigure } from "./helpers/drawnFigure.mjs";
 import { questNet } from "./helpers/questNet.mjs";
 
 let clock = 100_000;
@@ -29,14 +30,12 @@ export { RemoteHands } from "./src/hands/remote.ts";
 export { VESSEL } from "./src/hands/proto.ts";
 export { F } from "./src/net/protocol.ts";
 export { newPose } from "./src/npc/rig.ts";
-export { moved } from "./src/npc/body/motion.ts";
-export { FARM, newArmFrame, newBodyFrame, placeArm, placeFigure } from "./src/npc/skeleton.ts";
-export { Vector3 } from "three";`,
+${DRAWN_FIGURE}`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 const { ActionKeys, debugAction, promptFor, registerAction, PRIORITY, PlayerGive, Clinks, Raises, validClink, clinkPeer, CLINK_RANGE_M } = M;
 const { GLASS_R, glassAt, reachFor, shoulderHeight, ActQueue, newAct, CLINK_AT, CLINK_S, RAISE_MAX_S, handPose, LocalHands, RemoteHands, VESSEL, F } = M;
-const { newPose, moved, FARM, newArmFrame, newBodyFrame, placeArm, placeFigure, Vector3 } = M;
+const { newPose, Vector3 } = M;
 const { makeLayout, sitOn, benchPose, onBench, onRoomSeat, setViewYaw, whereSeated, InteriorSystem } = M;
 
 const WALKING = [0, 0, 0, 0, 0];
@@ -73,6 +72,8 @@ assert.deepEqual([clinkPeer("open", [8], 7), clinkPeer("open", [7], 7), clinkPee
   assert.equal(r.raisedTo(5, 301), 0, "a player who left holds nothing up");
 }
 
+/** The middle of the glass in the right hand of a figure as the game draws it. */
+const heldGlass = (p, look, at) => drawFigure(M, p, look, { ...at, time: clock / 1000 }).hand(false, 0.06, 0.04);
 const arm = () => ({ sh: 0, el: 0, out: 0, tw: 0, lean: 0 });
 const same = (got, want, m) => assert.ok(got.length === want.length && got.every((x, i) => Math.abs(x - want[i]) < 1e-6), `${m} (${got} for ${want})`);
 const v = new Vector3();
@@ -123,13 +124,7 @@ const BUILDS = [
     handPose(p, a, frame);
     return p;
   };
-  const drawn = (p) => {
-    const body = newBodyFrame();
-    const limb = newArmFrame();
-    placeFigure(body, 0, 0, 0, 0, p, B);
-    placeArm(limb, body.torso, p, false, B.bulk);
-    return new Vector3(0, -FARM - 0.06, -0.04).applyMatrix4(limb.fore);
-  };
+  const drawn = (p) => heldGlass(p, B);
   const act = (kind, t, was, face = 0.6) => {
     const a = newAct(kind, VESSEL.glass, face, false, "k");
     a.hold = hold;
@@ -575,14 +570,9 @@ const drawnGlass = (move, who) => {
   a.to = move.to;
   a.t = CLINK_AT;
   handPose(p, a, { yaw: who.yaw, turn: !who.sit });
-  const body = newBodyFrame();
-  const limb = newArmFrame();
   const at = who.sit ? {} : who;
   who.sit?.(at);
-  moved(new WeakMap(), p, who.look, clock / 1000);
-  const m = placeFigure(body, at.x, at.y, at.z, who.yaw, p, who.look);
-  placeArm(limb, body.torso, m.pose, false, who.look.bulk, m);
-  return new Vector3(0, -FARM - 0.06, -0.04).applyMatrix4(limb.fore);
+  return heldGlass(p, who.look, { x: at.x, y: at.y, z: at.z, yaw: who.yaw });
 };
 const gap = (a, b) => {
   const [m2, m1] = clinkBoth();

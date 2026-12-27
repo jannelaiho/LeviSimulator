@@ -35,6 +35,8 @@ their data. Everything else is checked by unit tests, or not at all. The critica
 - **A useful test has been seen to fail.** When a change adds or alters a rule, break it before the review (turn a
   condition round, or return at once), see a unit test fail, and write what you broke and what failed under Checks.
   Check what the player or the other player gets, not how the code is written. Extend a test before adding a file.
+- A unit test that measures where a hand or a held thing is drawn places the figure with `drawFigure`
+  (`game/tests/helpers/drawnFigure.mjs`): `placeFigure` alone leaves out the weight shift, breath and lifted shoulder that the game draws.
 - A unit test about friends makes what they send with `game/tests/helpers/friend.mjs` (`friendState`, or `FriendScreen`
   to draw them), never as a bare array: a value in the wrong place, or a clock that stands still, leaves the friend
   walking and the checks pass without checking anything.

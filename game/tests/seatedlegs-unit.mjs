@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { installBody } from "./helpers/body.mjs";
 import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
+import { DRAWN_FIGURE, drawFigure } from "./helpers/drawnFigure.mjs";
 
 installBrowserStubs();
 const out = await buildArt({
@@ -15,8 +16,9 @@ export { airportLayout } from "./src/airport/layout.ts";
 export { InteriorLife, sitForward, sitOn } from "./src/interiors/life.ts";
 export { buildInterior } from "./src/interiors/build.ts";
 export { newPose, SHIN, THIGH } from "./src/npc/rig.ts";
-export { FARM, HIP_X, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot } from "./src/npc/skeleton.ts";
-export * as THREE from "three";`,
+export { HIP_X } from "./src/npc/skeleton.ts";
+export * as THREE from "three";
+${DRAWN_FIGURE}`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 installBody(M);
@@ -34,27 +36,25 @@ rooms.push(...["meetroom", "meetroom-panodraama"].map((id) => M.makeLayout({ id,
 rooms.push(M.cabinLayout("c1", "Cabin", []), M.hutLayout(9, false), M.airportLayout());
 
 const pose = M.newPose();
-const body = M.newBodyFrame();
-const arm = M.newArmFrame();
 
 /** Hip, knee and ankle of one leg, and the wrist of the arm on that side, of somebody sitting on a seat. */
 function limbs(seat, i, scale, t, left) {
   M.sitOn(pose, t, i, seat, false, { scale, stoop: 0 });
   const forward = M.sitForward(seat);
-  M.placeRoot(body.root, seat.x - Math.sin(seat.yaw) * forward, seat.feet ?? 0, seat.z - Math.cos(seat.yaw) * forward, seat.yaw, pose, scale);
-  M.placeBody(body, pose, 0);
-  M.placeArm(arm, body.torso, pose, left, 1);
+  const at = { x: seat.x - Math.sin(seat.yaw) * forward, y: seat.feet ?? 0, z: seat.z - Math.cos(seat.yaw) * forward, yaw: seat.yaw };
+  const { body, motion, hand } = drawFigure(M, pose, { scale, bulk: 1, stoop: 0 }, at);
+  const drawn = motion.pose;
   const side = left ? -1 : 1;
-  const hip = left ? pose.hipL : pose.hipR;
-  const knee = left ? pose.kneeL : pose.kneeR;
-  const thigh = new Matrix4().makeRotationFromEuler(new Euler(hip, 0, side * (left ? pose.legOutL : pose.legOutR), "ZXY"));
+  const hip = left ? drawn.hipL : drawn.hipR;
+  const knee = left ? drawn.kneeL : drawn.kneeR;
+  const thigh = new Matrix4().makeRotationFromEuler(new Euler(hip, 0, side * (left ? drawn.legOutL : drawn.legOutR), "ZXY"));
   thigh.setPosition(side * M.HIP_X, 0, 0).premultiply(body.pelvis);
   const shin = new Matrix4().makeRotationX(-knee).setPosition(0, -M.THIGH, 0).premultiply(thigh);
   return {
     hip: new Vector3().setFromMatrixPosition(thigh),
     knee: new Vector3().setFromMatrixPosition(shin),
     ankle: new Vector3(0, -M.SHIN, 0).applyMatrix4(shin),
-    wrist: new Vector3(0, -M.FARM, 0).applyMatrix4(arm.fore),
+    wrist: hand(left),
   };
 }
 

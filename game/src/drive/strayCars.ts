@@ -15,8 +15,8 @@ const FRIEND_M = 220;
 const FRIEND_SHARED_M = 400;
 const HOME_M = 1;
 const BAY_FREE_M = 5;
-const PROBE_M = 1;
-const PROBE_STEP_M = 1.4;
+const PROBE_M = 1.15;
+const PROBE_STEP_M = 0.9;
 
 export interface StrayPlace {
   carRoadEdge(x: number, z: number): number;
@@ -27,6 +27,7 @@ export interface StrayPlace {
 type Spot = { x: number; z: number };
 type Home = Spot & { yaw: number; kind: string };
 export type SpareBay = Spot & { yaw: number };
+export const LEFT_CAR = -1;
 
 const PARKED: ReadonlySet<string> = new Set(["car", "van", "pickup", "mound"]);
 const apart = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.z - b.z);
@@ -54,8 +55,10 @@ export interface StrayEyes {
   /** out of my view */
   hidden(x: number, z: number): boolean;
   friendMaySee(x: number, z: number, shared: boolean): boolean;
-  /** a car that my game has not put up yet stands about there */
+  /** a car that my game has not put up yet stands about there, `but` for those it may ignore; a friend's left car comes as `LEFT_CAR` */
   heardAt(x: number, z: number, m: number, but: (propId: number, x: number, z: number) => boolean): boolean;
+  /** the same for a friend's left car alone: only its owner's game knows whether it stays */
+  leftAt(x: number, z: number, m: number, but: (propId: number, x: number, z: number) => boolean): boolean;
   /** the room has yet to hear from me where I left it */
   unreported(propId: number): boolean;
   /** where a car that my game has not put up yet stands still */
@@ -118,7 +121,7 @@ export function strayToClear(
   };
   const fitsAt = (bay: SpareBay, kind: VehicleState["kind"]): boolean => {
     if (outOfPlace({ x: bay.x, z: bay.z, yaw: bay.yaw + Math.PI, kind }, homes, place)) return false;
-    for (let k = -1; k <= 1; k++)
+    for (let k = -2; k <= 2; k++)
       if (eyes.solidAt(bay.x + Math.sin(bay.yaw) * PROBE_STEP_M * k, bay.z + Math.cos(bay.yaw) * PROBE_STEP_M * k, PROBE_M)) return false;
     return true;
   };
@@ -156,7 +159,8 @@ export function strayToClear(
         to = bay;
         near = dist;
       }
-      if (!to)
+      const mayGo = (o: VehicleState): boolean => apart(o, home) < BAY_FREE_M && goes(o) && keepsOut(o);
+      if (!to && !d.vehicles.some(mayGo) && !eyes.leftAt(home.x, home.z, BAY_FREE_M, (_, x, z) => inAnother({ x, z }, home)))
         for (const bay of spares) {
           const dist = apart(bay, home);
           if (dist <= DRAWN_AT_HOME_M || dist >= near || !unseen(bay, true) || !told(bay) || !empty(bay) || !fitsAt(bay, v.kind)) continue;

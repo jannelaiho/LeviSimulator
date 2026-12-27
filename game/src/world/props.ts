@@ -2579,7 +2579,9 @@ export class Props {
     }
     for (const b of spare) {
       const yaw = Math.atan2(b.nx, b.nz);
-      if (!used.has(b) && fits(b.cx, b.cz, yaw)) this.spareBays.push({ x: b.cx, z: b.cz, yaw });
+      if (used.has(b) || !fits(b.cx, b.cz, yaw)) continue;
+      parked.push(b.cx, b.cz, yaw);
+      this.spareBays.push({ x: b.cx, z: b.cz, yaw });
     }
   }
 

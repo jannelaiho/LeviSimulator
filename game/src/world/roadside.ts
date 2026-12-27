@@ -42,6 +42,14 @@ export class Roadside {
   readonly material = new THREE.MeshLambertMaterial({ vertexColors: true });
   private chunks: { mesh: THREE.Mesh; cx: number; cz: number }[] = [];
 
+  private readonly boulders: number[] = [];
+  /** The boulders are only drawn: nothing else knows where they lie. */
+  boulderNear(x: number, z: number, r: number): boolean {
+    const b = this.boulders;
+    for (let i = 0; i < b.length; i += 3) if (Math.hypot(b[i] - x, b[i + 1] - z) < b[i + 2] + r) return true;
+    return false;
+  }
+
   constructor(hf: Heightfield, f: WorldFeatures, q: WorldQueries, nearTree: (x: number, z: number, r: number) => boolean, nearLog: typeof nearTree) {
     this.group.name = "roadside";
     const set = new Chunked(CHUNK, hf.half, false, false, true);
@@ -49,7 +57,7 @@ export class Roadside {
     const rocks = [boulderProto(3), boulderProto(7), boulderProto(11)];
     const m = new THREE.Matrix4();
     const r = rng(616);
-    const boulders: number[] = [];
+    const { boulders } = this;
     for (const road of f.roads) {
       if (road.kind !== "main" && road.kind !== "street" && road.kind !== "service") continue;
       const Wd = road.kind === "main" ? 1.1 : road.kind === "street" ? 0.95 : 0.7;

@@ -54,7 +54,16 @@ const solidInWorld = (x, z, r) => q.collide({ x, y: 0, z }, r);
 const next = (
   g,
   me,
-  { friends = [], hidden = () => true, heardAt = () => false, unreported = () => false, restsAt = () => null, spares = [], solidAt = solidInWorld } = {},
+  {
+    friends = [],
+    hidden = () => true,
+    heardAt = () => false,
+    unreported = () => false,
+    restsAt = () => null,
+    leftAt = () => false,
+    spares = [],
+    solidAt = solidInWorld,
+  } = {},
 ) =>
   M.strayToClear(
     g.d,
@@ -66,6 +75,7 @@ const next = (
       heardAt,
       unreported,
       restsAt,
+      leftAt,
       solidAt,
       friendMaySee: (x, z, shared) => M.friendMaySee(new Map(friends.map((f, i) => [i, f])), x, z, shared),
     },
@@ -258,9 +268,25 @@ const next = (
   const fixed = [...homes, ...features.spawns, ...(features.taxiStands ?? []), ...(features.busStops ?? []), ...loot.spots];
   const inUse = spares.filter((b) => fixed.some((p) => along(b, p) < 2.6 && across(b, p) < 1.2));
   ok(spares.length > 1000 && !inUse.length, `nothing the village puts up stands in a spare place (${inUse.length} of ${spares.length})`);
-  const clear = (b) => ![-1, 0, 1].some((k) => solidInWorld(b.x + Math.sin(b.yaw) * 1.4 * k, b.z + Math.cos(b.yaw) * 1.4 * k, 1));
+  const clear = (b) => ![-2, -1, 0, 1, 2].some((k) => solidInWorld(b.x + Math.sin(b.yaw) * 0.9 * k, b.z + Math.cos(b.yaw) * 0.9 * k, 1.15));
   const free = spares.filter(clear);
   const reach = Math.max(...parked.map((t) => Math.min(...free.map((b) => Math.hypot(b.x - t.x, b.z - t.z)))));
+  const corners = (b) =>
+    [
+      [-0.95, -2.3],
+      [0.95, -2.3],
+      [0.95, 2.3],
+      [-0.95, 2.3],
+    ].map(([a, l]) => ({ x: b.x + Math.sin(b.yaw) * l + Math.cos(b.yaw) * a, z: b.z + Math.cos(b.yaw) * l - Math.sin(b.yaw) * a }));
+  const reaches = (b, o) =>
+    corners(o)
+      .concat(o)
+      .some((p) => along(b, p) < 2.3 && across(b, p) < 0.95);
+  let overlaps = 0;
+  for (let i = 0; i < spares.length; i++)
+    for (let j = i + 1; j < spares.length; j++)
+      if (Math.hypot(spares[i].x - spares[j].x, spares[i].z - spares[j].z) < 5 && (reaches(spares[i], spares[j]) || reaches(spares[j], spares[i]))) overlaps++;
+  ok(!overlaps, `no car in a spare place reaches into another spare place (${overlaps})`);
   ok(free.length > spares.length * 0.95 && reach < 150, `every parked car has a clear spare place within 150 m (${reach.toFixed(0)} m)`);
   ok(
     !free.some((b) => M.outOfPlace({ x: b.x, z: b.z, yaw: b.yaw + Math.PI, kind: "van" }, homes, place)),
@@ -278,19 +304,60 @@ const next = (
     to?.id === g.v.id && to.home.x === first.x && to.home.z === first.z && to.home.yaw === first.yaw + Math.PI,
     `now it goes to the nearest spare place over 12 m off, where every game draws it (${tooNear} nearer)`,
   );
-  ok(!next(g, nearHome, { spares, friends: [player(first.x + 380, first.z)] }), "but not in the sight of a friend");
   ok(next(g, nearHome, { spares, hidden: (x) => x !== first.x })?.home.x === second.x, "a spare place in my sight is passed over");
+  const inFirst = (along, across) => ({
+    x: first.x + Math.sin(first.yaw) * along + Math.cos(first.yaw) * across,
+    z: first.z + Math.cos(first.yaw) * along - Math.sin(first.yaw) * across,
+  });
+  for (const [where, along, across] of [
+    ["in the middle", 0, 0],
+    ["at its front", 2.1, 0],
+    ["at its back", -2.1, 0],
+    ["at its side", 0.7, 0.85],
+  ]) {
+    const thing = inFirst(along, across);
+    const solidAt = (x, z, r) => Math.hypot(x - thing.x, z - thing.z) < r + 0.1;
+    ok(next(g, nearHome, { spares, solidAt })?.home.x === second.x, `a spare place with something solid ${where} is passed over`);
+  }
+  const clearOf = inFirst(0, 2.5);
   ok(
-    next(g, nearHome, { spares, solidAt: (x, z) => Math.hypot(x - first.x, z - first.z) < 2 })?.home.x === second.x,
-    "a spare place with something solid in it is passed over",
+    next(g, nearHome, { spares, solidAt: (x, z, r) => Math.hypot(x - clearOf.x, z - clearOf.z) < r + 0.1 })?.home.x === first.x,
+    "but not for a thing that stands clear of it",
   );
+  ok(
+    !next(g, nearHome, { spares, leftAt: (x, z, m) => Math.hypot(x - home.x, z - home.z) < m }),
+    "the car waits while a friend's left car is what stands in its place: the friend's game knows whether that stays",
+  );
+  const traffic = M.makeVehicle(g.s, "car", home.x + 1.5, home.z, 0, "#ffffff", flat);
+  traffic.entered = true;
+  g.d.vehicles.splice(g.d.vehicles.indexOf(sled), 1);
+  ok(next(g, nearHome, { spares })?.id === traffic.id, "and while only a car from traffic stands there, that one goes, not the stray car to a spare place");
+  g.d.vehicles.splice(g.d.vehicles.indexOf(traffic), 1);
+  g.d.vehicles.push(sled);
   ok(
     next(g, nearHome, { spares, heardAt: (x, z, m, but) => Math.hypot(x - first.x, z - first.z) < m && !but(9999, first.x, first.z) })?.home.x === second.x,
     "and so is one where a car is heard to stand",
   );
-  const inFirst = M.makeVehicle(g.s, "car", first.x, first.z, first.yaw + Math.PI, "#ffffff", flat);
-  ok(next(g, nearHome, { spares })?.home.x === second.x, "a car standing squarely in one spare place does not keep the next one");
-  g.d.vehicles.splice(g.d.vehicles.indexOf(inFirst), 1);
+  const parkedInFirst = M.makeVehicle(g.s, "car", first.x, first.z, first.yaw + Math.PI, "#ffffff", flat);
+  ok(next(g, nearHome, { spares })?.home.x === second.x, "a spare place with a car in it is passed over");
+  g.d.vehicles.splice(g.d.vehicles.indexOf(parkedInFirst), 1);
+  {
+    const beside = parked.map((t) => ({ t, b: free.find((b) => Math.hypot(b.x - t.x, b.z - t.z) < 4.5) })).find((c) => c.b && c.t.kind === "car");
+    const n = game(beside.t.id);
+    const me = { x: beside.t.x + 150, z: beside.t.z + 150 };
+    M.makeVehicle(
+      n.s,
+      "car",
+      beside.b.x,
+      beside.b.z,
+      beside.b.yaw + Math.PI,
+      "#ffffff",
+      flat,
+      parked.find((t) => Math.hypot(t.x - beside.t.x, t.z - beside.t.z) > 500).id,
+    );
+    ok(next(n, me, { spares })?.home.x === beside.t.x, "a car standing squarely in the spare place beside a car's own place does not keep it out");
+    ok(!next(n, me), "as it would if that were no place at all");
+  }
   const freeBay = parked.find((t) => t.kind === home.kind && t !== home && Math.hypot(t.x - home.x, t.z - home.z) > 20);
   ok(
     next(g, nearHome, { spares, restsAt: (id) => (id === freeBay.id ? { x: 900, z: 900, yaw: 0 } : null) })?.home.x === freeBay.x,

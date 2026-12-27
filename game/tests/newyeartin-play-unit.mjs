@@ -11,6 +11,9 @@ export { emoteFromBits } from "./src/player/emotes.ts";
 export { newPose } from "./src/npc/rig.ts";
 export { tinMark } from "./src/newyeartin/castMark.ts";
 export { heatNear } from "./src/world/heat.ts";
+export { CameraRig } from "./src/player/cameraRig.ts";
+export { setPrefs } from "./src/ui/prefs.ts";
+export { PerspectiveCamera } from "three";
 `);
 
 let bad = 0;
@@ -28,7 +31,8 @@ let hear;
 let online = true;
 const send = (op, _qid, data) => online && !!sent.push([op, ...data]);
 const net = { selfId: 7, remotes: { map: new Map() }, sendQuest: send, sendCatchUp: send, listenQuest: (_, h) => ((hear = h), () => {}), emoteBits: null };
-const rig = { focus: null, focusDist: 3.2, focusSide: 1.1 };
+const camera = new M.PerspectiveCamera(65);
+const rig = new M.CameraRig(camera);
 const avatar = { emote: null, renderedYaw: 0 };
 const handles = { net, breath: { steam: () => steam++ }, crime: { view: { handPos: (h) => h.set(0, 1, 0), handOf() {} } } };
 const day = (y, m, d) => M.seasonFrame(Date.UTC(y, m - 1, d, 10), 1);
@@ -48,10 +52,13 @@ const tin = M.feature.mount({
 const feet = tin.spot();
 const newGame = () => ({ interior: null, time: 700, player: { mode: "walk", x: feet.x + 0.8, z: feet.z, y: 0, yaw: 0, vx: 0, vz: 0 }, stats: {} });
 let s = newGame();
-const run = (seconds, playing = true, paused = false) => {
+const run = (seconds, playing = true, paused = false, dragged = 0) => {
   for (let i = 0; i < Math.round(seconds * 30); i++) {
     if (playing && !paused) for (const f of ticks) f({ state: s });
     for (const f of frames) f({ playing, paused, dt: 1 / 30, state: s });
+    const { player: p } = s;
+    const drag = { dx: dragged / Math.round(seconds * 30), dy: 0, wheel: 0 };
+    if (playing && !paused) rig.update(p.x, 0, p.z, p, drag, 1 / 30, i / 30, 0, () => 0);
   }
 };
 const walkTo = (dx) => {
@@ -294,6 +301,71 @@ run(1);
 online = true;
 run(5);
 ok(last()[0] === "done" && last()[1] === tin.cast.seed, "a pour the connection swallowed is told again");
+
+const deg = (rad) => Math.abs((Math.atan2(Math.sin(rad), Math.cos(rad)) * 180) / Math.PI);
+const offFront = () => deg(Math.atan2(camera.position.x - tin.sheet.x, camera.position.z - tin.sheet.z) - tin.yaw);
+const comesFrom = (side) => {
+  const a = tin.yaw + side;
+  s = newGame();
+  Object.assign(s.player, { x: feet.x + Math.sin(a), z: feet.z + Math.cos(a), yaw: a });
+  rig.yaw = a;
+  rig.snap();
+  run(0.5);
+  tin.use(s);
+};
+const worstWhileRead = () => {
+  let worst = 0;
+  while (tin.cast.out < M.READ_S + 7) {
+    run(0.1);
+    if (tin.cast.out >= M.HOOK_S) worst = Math.max(worst, offFront());
+  }
+  return worst;
+};
+for (let i = 0; i < 8; i++) {
+  comesFrom((i * Math.PI) / 4);
+  let step = 0;
+  for (let k = 0; k < 195; k++) {
+    const was = rig.yaw;
+    run(1 / 30);
+    step = Math.max(step, deg(rig.yaw - was));
+  }
+  ok(deg(s.player.yaw - tin.yaw) < 1, `from ${i * 45} degrees the player ends up turned to the fire`);
+  tin.use(s);
+  const worst = worstWhileRead();
+  ok(worst < 45, `and sees the front of the sheet from the hanging to the end (${worst.toFixed(0)} degrees off)`);
+  ok(step < 9, `the view turns there without a jump (${step.toFixed(1)} degrees in a frame)`);
+}
+
+const QUARTER = Math.PI / 2 / 0.0025;
+comesFrom(0);
+run(6.5);
+tin.use(s);
+run(8);
+run(0.5, true, false, QUARTER);
+run(2);
+ok(Math.abs(deg(rig.yaw - tin.yaw) - 90) < 1, "the player may turn the view away from the sheet, and it stays there");
+
+comesFrom(0);
+run(3);
+run(0.5, true, false, QUARTER);
+run(3);
+tin.use(s);
+run(4.5);
+ok(deg(rig.yaw - tin.yaw) < 20, "a view turned away while it melted comes back for the shadow");
+
+M.setPrefs({ calm: "on" });
+comesFrom(Math.PI);
+let most = 0;
+for (let k = 0; k < 15; k++) {
+  const was = rig.yaw;
+  run(1 / 30);
+  most = Math.max(most, deg(rig.yaw - was));
+}
+ok(most > 90 && deg(rig.yaw - tin.yaw) < 1, "with calmer motion it is there at once");
+M.setPrefs({ calm: "off" });
+tin.stop();
+s = newGame();
+run(0.1);
 
 day(2027, 1, 7);
 run(0.1);

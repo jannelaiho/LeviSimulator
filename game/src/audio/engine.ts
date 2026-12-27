@@ -319,13 +319,13 @@ export class Engine {
     }, 3000);
   }
 
-  claim(n: number, dur: number): boolean {
+  claim(n: number, dur: number, spare = 0): boolean {
     const now = this.ctx.currentTime;
     const v = this.voices;
     let w = 0;
     for (let i = 0; i < v.length; i++) if (v[i] > now) v[w++] = v[i];
     v.length = w;
-    if (w + n > this.maxVoices) return false;
+    if (w + n > this.maxVoices - spare) return false;
     for (let i = 0; i < n; i++) v.push(now + dur);
     return true;
   }

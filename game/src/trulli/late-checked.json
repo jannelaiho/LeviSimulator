@@ -1,0 +1,5 @@
+{
+  "trulli": {
+    "npcs.extras.push()": "draws the witches only while a trip plays"
+  }
+}

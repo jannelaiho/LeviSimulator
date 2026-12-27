@@ -3,7 +3,7 @@ import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 
 installBrowserStubs();
 const g = await bundleWorld(`
-export { default as sideBySide } from "./src/sideBySide/sideBySide.feature.ts";
+export { default as sideBySide } from "./src/sideBySide/sideBySide.late.feature.ts";
 export { TOUCHING_M } from "./src/sideBySide/rules.ts";
 export { heliLanding } from "./src/heli/landing.ts";
 export { settleOn, hopSpots } from "./src/sim/hopSpots.ts";

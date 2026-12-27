@@ -1,0 +1,5 @@
+{
+  "ownsled": {
+    "onFrame(\"late\")": "shows the player's own snowmobile place and the sleds of friends, who are not there at the title"
+  }
+}

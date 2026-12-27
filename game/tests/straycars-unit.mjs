@@ -9,7 +9,7 @@ const M = await bundleWorld(`
 export { carsHeard, friendMaySee, outOfPlace, strayToClear } from "./src/drive/strayCars.ts";
 export { applyDriveCommand, driveOf, makeVehicle } from "./src/sim/vehicle.ts";
 export { newState } from "./src/sim/state.ts";
-export { default as strayFeature } from "./src/drive/straycars.feature.ts";
+export { default as strayFeature } from "./src/drive/straycars.late.feature.ts";
 export { propsRegistry } from "./src/world/propsRegistry.ts";
 export { addThinPole } from "./src/world/thinSolids.ts";
 export { liftTowers } from "./src/world/lifts.ts";

@@ -7,7 +7,7 @@ installBrowserStubs({ storage });
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/iceslalom/rules.ts"; export * from "./src/sim/iceField.ts"; export { openTrip } from "./src/events/done.ts"; export { default as feature } from "./src/iceslalom/iceslalom.feature.ts";`,
+    contents: `export * from "./src/iceslalom/rules.ts"; export * from "./src/sim/iceField.ts"; export { openTrip } from "./src/events/done.ts"; export { default as feature } from "./src/iceslalom/iceslalom.late.feature.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },

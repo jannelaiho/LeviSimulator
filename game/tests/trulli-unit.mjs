@@ -10,7 +10,7 @@ export { seasonFrame } from "./src/season/index.ts";
 export { dayPlan } from "./src/events/schedule.ts";
 export { doneEncounters } from "./src/events/done.ts";
 export * from "./src/trulli/rules.ts";
-export { Trulli } from "./src/trulli/trulli.feature.ts";
+export { Trulli } from "./src/trulli/trulli.late.feature.ts";
 export { WitchGear } from "./src/trulli/gear.ts";
 `);
 

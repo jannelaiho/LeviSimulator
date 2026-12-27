@@ -34,7 +34,7 @@ const out = await build({
       export { ActionKeys, promptFor, registerAction } from "./src/player/actions.ts";
       export { CongaGlue } from "./src/player/conga.ts";
       export { congaClock, CONGA_BPS } from "./src/player/emotes.ts";
-      export { FrozenCar } from "./src/frozencar/frozencar.feature.ts";
+      export { FrozenCar } from "./src/frozencar/frozencar.late.feature.ts";
       export { bandNow } from "../places/levi/content/interiors/band.ts";
     `,
     resolveDir: root,

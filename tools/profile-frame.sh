@@ -12,7 +12,7 @@ set -eu
 # When the page crashes or stops answering (it can run out of memory on software WebGL) the measurement runs once more.
 # --against REF builds that commit too, measures it and this checkout (as it is, uncommitted changes included) in turn, three times each with the
 # same options and --seed 1 unless another is given, and prints the middle value and the spread of both, and whether they differ by more than that
-# (about 5 minutes on software WebGL).
+# (about 5 minutes on software WebGL). The JSON line of every run goes to stderr, for --heap, --draws and --slowest.
 # Peak memory of the browser's processes goes to stderr after each run.
 # Output: one JSON line per stop with profile.{frames,calls,triangles,cpuMsPerFrame,usPerDraw,steady,top[{fn,msPerFrame}],
 # costs{features[{feature,msPerFrame,phases}],drawing,topOthers}}.
@@ -179,6 +179,7 @@ while [ "$run" -le "$RUNS_EACH" ]; do
       echo "profile-frame: a run of $name failed, so the two were not compared" >&2
       exit "$status"
     fi
+    cat "$out" >&2
     cat "$out" >>"$work/$name.lines"
   done
   run=$((run + 1))

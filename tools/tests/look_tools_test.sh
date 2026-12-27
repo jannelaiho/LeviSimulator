@@ -213,6 +213,7 @@ against --low --against HEAD || fail "two builds were not compared: $(cat "$tmp/
 [[ $(cut -d' ' -f1 "$tmp/runs" | xargs) == 'old new new old old new' ]] || fail 'the builds were not measured in turn, three times each'
 [[ $(cut -d' ' -f2- "$tmp/runs" | sort -u) == '--low --at frontslope --profile 15 --seed 1' ]] || fail 'the two builds did not get the same options'
 grep -q 'ms a frame  before 5.00 (5.00 to 5.00), now 8.00 (8.00 to 8.00): more' "$tmp/out" || fail "a slower build was not told: $(cat "$tmp/out")"
+[[ $(grep -c '^{"stop"' "$tmp/err") == 6 ]] || fail 'the lines of the single runs were not kept'
 grep -q '(the old one)' "$tmp/out" || fail 'the commit compared with was not named'
 against --against HEAD --ski --seed 4 || fail 'a ski run was not compared'
 [[ $(grep -c -- '--seed 4' "$tmp/runs") == 6 ]] || fail 'the seed asked for was not kept'

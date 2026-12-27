@@ -31,13 +31,11 @@ export function profilesByStop(text) {
   return stops;
 }
 
-/** One number of two builds: the middle, lowest and highest of each one's runs, and in words whether they differ. */
 export function compareRuns(before, now) {
   const sides = { before: summary(before), now: summary(now) };
   return { ...sides, verdict: verdict(sides.before, sides.now) };
 }
 
-/** The whole answer as text, for the lines of all runs of both builds. */
 export function comparison(beforeText, nowText, name) {
   const before = profilesByStop(beforeText);
   const now = profilesByStop(nowText);

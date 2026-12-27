@@ -156,7 +156,8 @@ export interface Pose {
 export type SmokePose = Pose & { cig?: number; cigPuff?: number };
 /** How far the arms are free to rest, and where the idle pose left them: anything that moves an arm afterwards keeps it. */
 export type RestPose = Pose & { rest?: number; restArms?: number };
-export type HandPose = Pose & { held?: number; heldL?: boolean; heldTilt?: number };
+/** `steady`: how much a hand move that has to meet another hand holds the idle sway of the body still, 0 to 1. */
+export type HandPose = Pose & { held?: number; heldL?: boolean; heldTilt?: number; steady?: number };
 export type AnimatedPose = SmokePose & HandPose & RestPose;
 export type BlendPose = Omit<AnimatedPose, "skis"> & { skis: number };
 type NumericPoseKey = {
@@ -216,6 +217,7 @@ export const NUMERIC_POSE_KEYS = [
   "cigPuff",
   "held",
   "heldTilt",
+  "steady",
   "rest",
   "restArms",
 ] as const satisfies readonly NumericPoseKey[];
@@ -288,7 +290,7 @@ export const NEUTRAL_POSE: Readonly<Pose> = {
 
 export function newPose(): Pose {
   const p: Pose = { ...NEUTRAL_POSE };
-  const optional: Required<Omit<AnimatedPose, keyof Pose>> = { cig: 0, cigPuff: 0, held: 0, heldL: false, heldTilt: 0, rest: 0, restArms: 0 };
+  const optional: Required<Omit<AnimatedPose, keyof Pose>> = { cig: 0, cigPuff: 0, held: 0, heldL: false, heldTilt: 0, steady: 0, rest: 0, restArms: 0 };
   return Object.assign(p, optional);
 }
 const DEFAULT = newPose();

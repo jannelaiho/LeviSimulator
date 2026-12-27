@@ -232,6 +232,23 @@ ok(
   `beside a friend whose game keeps the skiers, mine adds none of its own (${withFriend.joined}; ${alone.joined} alone)`,
 );
 
+let waiting = 0;
+let unsent = 0;
+skiDown(longest.i, {
+  prepare: (skiers) => {
+    const update = skiers.update;
+    skiers.update = (c) => {
+      update.call(skiers, c);
+      skiers.shareable((sk, resting) => {
+        if (sk.keen === 0 || sk.v > 0) return;
+        waiting++;
+        if (resting) unsent++;
+      });
+    };
+  },
+});
+ok(waiting > 0 && unsent === 0, `one who waits for the player is sent to friends too, so nobody appears beside them (${unsent} of ${waiting} frames left out)`);
+
 const crowded = skiDown(longest.i, {
   prepare: (skiers) => {
     skiers.friendsSkiers = () => 20;

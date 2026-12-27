@@ -125,6 +125,10 @@ nothing merges; try again later.
 each pull request's "Not verified" section. Releases go out by themselves, so run it once a day with `--since` set to a day
 ago and start the day's play-test (the `playtest` skill) from it. Agents try these; the owner is not sent a test list.
 
+## When players' cloud saves are lost or damaged
+
+Follow [restore-saves.md](restore-saves.md): Cloudflare keeps 30 days of history, and the steps were tried on a preview.
+
 ## Pull requests from forks
 
 Outside contributors open pull requests from their forks. These are never merged automatically and never picked up by

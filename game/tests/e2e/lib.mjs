@@ -533,10 +533,10 @@ export async function resumeGame(page, { online = false, timeoutMs = 45000 * SLA
   if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
   return page;
 }
-/** Reloads an open player's page and plays on as the same character; on a page with debug in its address it also waits until the player is online again. */
-export async function reloadPlayer(page) {
+/** Reloads an open player's page and plays on as the same character; on a page with debug in its address it also waits until the player is online again (`online: false` for a build served without a server). */
+export async function reloadPlayer(page, { online = page.url().includes("debug") } = {}) {
   await page.reload();
-  return resumeGame(page, { online: page.url().includes("debug") });
+  return resumeGame(page, { online });
 }
 /** A waiting ski class, or another player's skier or walker, only appears out of view: turns the camera round for a moment, then back. Stand at least 12 m from the spot, or the turned camera still sees it. */
 export async function lookAway(page, seconds = 1.5) {

@@ -130,7 +130,7 @@ export default async ({ A, lib }) => {
 **Seeded pages** (`seedPage`) stand still until frames are run: run them with `__seed.run(frames)`, or wait for a page promise inside `__seed.during(promise)`; `simWait` and `window.__levi.setup` waits throw on a page that stands still.
 `__seed.run` returns a promise, so always `await` it: without that the script measures a page that has not moved, finds nothing and reads as a pass.
 
-**To reload a player** call `lib.reloadPlayer(page)`: it reloads the page, plays on as the same character and, in a steps run, waits until the player is online again. After a reload of your own (`page.reload()`, a `rebuild`) use `resumeGame(page, { online })`, not `enterGame`, which looks for the new-character button and times out at the character list.
+**To reload a player** call `lib.reloadPlayer(page)`: it reloads the page, plays on as the same character and, in a steps run, waits until the player is online again (`{ online: false }` on a build served without a server). After a reload of your own (`page.reload()`, a `rebuild`) use `resumeGame(page, { online })`, not `enterGame`, which looks for the new-character button and times out at the character list.
 
 **`lib.until(page, fn, arg, timeout)` never throws when its time runs out:** it gives `null`, so check what it returned. The argument of the function comes before the timeout: `lib.until(A, fn, null, 60000)` waits a minute, and `lib.until(A, fn, 60000)` throws, because it would pass 60000 to the function and wait 15 s.
 

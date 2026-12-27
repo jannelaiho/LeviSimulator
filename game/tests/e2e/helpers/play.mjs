@@ -1421,6 +1421,7 @@ const lastSaid = (page) => page.evaluate(() => window.__play?.toasts.at(-1)?.tex
  * Returns whether it had to. Throws when the phone stays closed.
  */
 export async function openPhone(page) {
+  await ready(page);
   if (await page.evaluate(() => window.__levi.phone.isOpen)) return false;
   await closeWheel(page);
   const touch = await onTouch(page);
@@ -1461,6 +1462,8 @@ export async function openCamera(page, { back = false } = {}) {
   if ((await view()) === "feed") await press(page, ".ph.show .fg-tabs [data-t=cam]");
   if (!(await until(page, () => window.__levi.phone.selfie, null, PHONE_MS)))
     throw new Error(`openCamera: the camera did not come up, the phone shows ${await view()}; the game last said: ${await lastSaid(page)}`);
+  // the sheet of the last photo keeps the camera from taking the next one
+  await page.evaluate(() => window.__levi.phone.feed.closeSheet(false));
   if ((await page.evaluate(() => window.__levi.phone.backCamera)) !== back) {
     await press(page, ".ph-sf.show [data-a=lens]");
     if (!(await until(page, (back) => window.__levi.phone.backCamera === back, back, PHONE_MS)))

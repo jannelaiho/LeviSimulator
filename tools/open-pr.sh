@@ -40,7 +40,8 @@ Before opening, a warning names each open pull request that already closes the s
 After opening, or after a push of new commits of the branch's own, one line names each open pull request that changes a source
   file this branch changes too (tools/shared-files.sh), and a warning names the reviewed ones that conflict with it and merge
   first (tools/merge-order.sh). A change that can break an art style's shaders gets a reminder to compile them before the review,
-  and one that changes looks a reminder to take the fixed set of pictures (game/tests/e2e/look-pairs.mjs). Neither comes when it
+  and one that changes looks a reminder to take the fixed set of pictures (game/tests/e2e/look-pairs.mjs), which every run on
+  a pull request to main repeats. Neither comes when it
   is done for the change as it is now: the check passed in this checkout, or both sheets are in the description under the link
   texts that tools/pr-assets.sh prints, or the description says why there are none on the line the reminder gives. Commits to tests, tools or documents leave both valid, and so does taking main in, unless
   main changed lines right beside the branch's own or the heading of the same function. For the pictures, so do later commits that change only comments,
@@ -424,6 +425,7 @@ else
     printf '%s\n' "$existing" | jq -r .html_url
   fi
 fi
+done_for="$tools/../game/tests/helpers/doneFor.mjs"
 if [ "$base" = main ] && { [ -z "$existing" ] || [ "$remote_sha" != "$start_head" ]; }; then
   sh "$tools/shared-files.sh" --repo "$repo" >&2 || warn "could not tell which open pull requests change the same files"
   status=0
@@ -433,12 +435,13 @@ if [ "$base" = main ] && { [ -z "$existing" ] || [ "$remote_sha" != "$start_head
     3) warn "settle this before the review: npm run test:pr stops at it, and resolving the conflict later needs another review" ;;
     *) warn "could not tell whether another pull request goes first" ;;
   esac
-  done_for="$tools/../game/tests/helpers/doneFor.mjs"
   if shaders=$(node "$done_for" shaders "$root" "$base_sha"); then
     [ -z "$shaders" ] || warn "$shaders"
   else
     warn "could not tell whether the change can break an art style's shaders"
   fi
+fi
+if [ "$base" = main ]; then
   if [ -z "$body_with_issue" ]; then
     body_with_issue=$(mktemp "${TMPDIR:-/tmp}/levi-pr-body.XXXXXX")
     trap 'rm -f "$body_with_issue"' EXIT HUP INT TERM

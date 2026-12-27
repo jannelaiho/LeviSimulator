@@ -23,16 +23,22 @@ export class Quota {
   }
 
   /** Another `about` gives the same network another tag, so tags cannot be matched with each other. */
-  async tag(req: Request, about: string): Promise<string> {
-    const net = netOf(req.headers.get("cf-connecting-ip"));
+  tag(req: Request, about: string): Promise<string> {
+    return this.tagOf(netOf(req.headers.get("cf-connecting-ip")), about);
+  }
+
+  async tagOf(net: string, about: string): Promise<string> {
     const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${this.salt}|${about}|${net}`)));
     return Array.from(d.slice(0, 2), (x) => x.toString(16).padStart(2, "0")).join("");
   }
 
   /** Whether one more fits, without counting it. */
   fits(kind: string, tag: string, max: number, now: number): boolean {
-    const row = max === Number.POSITIVE_INFINITY ? undefined : this.exec(`SELECT n FROM quota WHERE kind = ? AND tag = ? AND until > ?`, kind, tag, now)[0];
-    return Number(row?.n ?? 0) < max;
+    return max === Number.POSITIVE_INFINITY || this.used(kind, tag, now) < max;
+  }
+
+  used(kind: string, tag: string, now: number): number {
+    return Number(this.exec(`SELECT n FROM quota WHERE kind = ? AND tag = ? AND until > ?`, kind, tag, now)[0]?.n ?? 0);
   }
 
   count(kind: string, tag: string, now: number): void {

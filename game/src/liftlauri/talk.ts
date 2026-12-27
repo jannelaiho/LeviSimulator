@@ -1,5 +1,5 @@
 import { pick } from "../math.ts";
-import { type Mood, moodOf, soundsSad } from "./feelings.ts";
+import { type Mood, moodOf, soundsFinal, soundsSad } from "./feelings.ts";
 
 export const NAME = "Lift-Lauri";
 export const SAID_MAX = 160;
@@ -65,7 +65,7 @@ export function moodOfTalk(said: string, before: readonly Turn[]): Mood {
   return now === "plain" && wasSad(before) ? "sad" : now;
 }
 
-export const needsGentle = (said: string, before: readonly Turn[]): boolean => soundsSad(said) || wasSad(before);
+export const needsGentle = (said: string, before: readonly Turn[]): boolean => soundsSad(said) || soundsFinal(said) || wasSad(before);
 
 export function unanswered(said: string, before: readonly Turn[]): string {
   const tongue = tongueOf(said);

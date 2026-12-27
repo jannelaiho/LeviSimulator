@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { clock, loadWorker } from "./helpers/worker.mjs";
+import { clock, loadWorker, surroundings } from "./helpers/worker.mjs";
 import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 
 installBrowserStubs();
@@ -12,7 +12,7 @@ const ok = (c, m) => {
 };
 
 const W = await loadWorker(
-  `export * from "./worker/villager.ts"; export { default as worker } from "./worker/index.ts"; export * from "./src/liftlauri/talk.ts"; export * from "./src/liftlauri/feelings.ts";`,
+  `export * from "./worker/villager.ts"; export { Scores } from "./worker/scores.ts"; export { default as worker } from "./worker/index.ts"; export * from "./src/liftlauri/talk.ts"; export * from "./src/liftlauri/feelings.ts";`,
 );
 const time = clock(Date.UTC(2027, 0, 20, 12));
 const warned = [];
@@ -29,16 +29,40 @@ const model = (says, guard = "safe") => ({
     },
   },
 });
+let sorts = [];
+let sort = "PLAY";
+const newStore = () => {
+  const { ctx, env } = surroundings();
+  return new W.Scores(ctx, env);
+};
+let store = newStore();
+const isSorting = (input) => /^Somebody typed a line/.test(input.messages[0].content);
+/** Sorting is answered here; `calls` holds only what the character and the safety model are asked. */
+const whole = ({ AI, ...env }) => ({
+  SCORES: { idFromName: (name) => name, get: () => store },
+  ...env,
+  ...(AI && {
+    AI: {
+      run: async (name, input) => {
+        if (!isSorting(input)) return AI.run(name, input);
+        sorts.push(input);
+        if (sort instanceof Error) throw sort;
+        return { response: sort };
+      },
+    },
+  }),
+});
 let home = 0;
-const post = (body, env, ip = `192.0.2.${++home % 250}`, headers = {}) => {
+const post = (body, env, ip = `192.0.${2 + (home >> 7)}.${++home % 250}`, headers = {}) => {
   calls = [];
+  sorts = [];
   return W.worker.fetch(
     new Request("https://levi.test/api/villager", {
       method: "POST",
       body: typeof body === "string" ? body : JSON.stringify(body),
       headers: { "cf-connecting-ip": ip, ...headers },
     }),
-    env,
+    whole(env),
     {},
   );
 };
@@ -93,6 +117,25 @@ ok((await answer(await post({ ...hello, said: "Kirjeet on jo kirjoitettu" }, mod
 for (const cry of ["Sos.", "**SOS**", "Lift-Lauri: SOS", "I am sorry. SOS"])
   ok((await answer(await post({ ...hello, said: "I wrote the letters already" }, model(cry)))) === W.SERIOUS.en, `also written as "${cry}"`);
 ok((await answer(await post({ ...hello, said: "Kirjeet on kirjoitettu" }, model("Ha.", "unsafe\nS11")))) === W.SERIOUS.fi, "the safety model's alarm too");
+sort = "SOS";
+ok(
+  (await answer(await post({ ...hello, said: "Kirjeet on kirjoitettu" }, model("Ha.")))) === W.SERIOUS.fi && !calls.length,
+  "a line sorted as SOS never reaches the character",
+);
+sort = "SAD";
+await post({ ...hello, said: "It is a grey week" }, model("Joo."));
+ok(/comedy stops here/.test(calls[0].input.messages[0].content), "one sorted as sad is no comedy");
+ok(
+  (await answer(await post({ ...hello, said: "It is a grey week" }, model(new Error("down"))))) === W.KIND.en,
+  "and gets the written kind line when he cannot answer",
+);
+sort = new Error("down");
+ok((await post(hello, model("Joo."))).status === 204 && !calls.length, "a line that could not be sorted is not joked about");
+sort = "I cannot say";
+ok((await post(hello, model("Joo."))).status === 204 && !calls.length, "nor one the sorting did not settle");
+sort = "PLAY";
+await post({ ...hello, said: "Yes", before: [{ said: "I gave my dog away", answer: "Why?" }] }, model("Joo."));
+ok(/I gave my dog away/.test(sorts[0].messages[1].content) && /The line: "Yes"/.test(sorts[0].messages[1].content), "sorting hears the earlier lines");
 ok(/112/.test(W.SERIOUS.en) && /112/.test(W.SERIOUS.fi), "with the number to call");
 const told = () => calls[0].input.messages[0].content;
 for (const said of ["Hello", "My dog died yesterday", "Mitä kuuluu?", "Mummo kuoli"]) {
@@ -113,6 +156,8 @@ await post({ ...hello, said: "he is in heaven now", before: [{ said: "My dog is 
 ok(/comedy stops here/.test(told()), "nor is what follows it");
 await post({ ...hello, said: "Rekku", before: [{ said: "koira kuoli, en jaksa mitään", answer: "Otan osaa." }] }, model("Joo."));
 ok(/Nyt ei vitsailla/.test(told()), "also when the sad line may have been a goodbye");
+await post({ ...hello, said: "goodbye everyone" }, model("Joo."));
+ok(/comedy stops here/.test(told()), "nor is what may be a goodbye");
 for (const said of ["We are all going to die on this black run", "this queue is killing me", "kuolen nälkään"])
   ok((await answer(await post({ ...hello, said }, model("Joo.")))) === "Joo.", `"${said}" is answered as usual`);
 await post({ ...hello, said: "Mitä kuuluu?" }, model("Joo."));
@@ -188,12 +233,47 @@ const burst = [];
 for (let i = 0; i < 12; i++) burst.push((await post(hello, model("Joo."), "198.51.100.1")).status);
 ok(burst.filter((s) => s === 200).length === 8 && burst.at(-1) === 204, "one network cannot ask without a pause");
 ok((await answer(await post({ ...hello, said: "I want to die" }, model("Joo."), "198.51.100.1"))) === W.SERIOUS.en, "but the serious line always comes");
-let got = 0;
-for (let i = 0; i < 400; i++) {
-  time.pass(4000);
-  if ((await post(hello, model("Joo."), "198.51.100.2")).status === 200) got++;
+
+store = newStore();
+const ask = async (n, ip, body = hello) => {
+  let got = 0;
+  for (let i = 0; i < n; i++) {
+    time.pass(4000);
+    if ((await post(body, model("Joo."), typeof ip === "string" ? ip : ip(i))).status === 200) got++;
+  }
+  return got;
+};
+ok((await ask(60, "198.51.100.2")) === 40, "nor all day long");
+sort = "SOS";
+ok((await answer(await post(hello, model("Joo."), "198.51.100.2"))) === W.SERIOUS.en, "a line that is no play is still noticed then");
+sort = "SAD";
+ok((await answer(await post(hello, model("I am here."), "198.51.100.2"))) === "I am here.", "and answered");
+sort = "PLAY";
+await ask(60, "198.51.100.2");
+await post(hello, model("Joo."), "198.51.100.2");
+ok(!sorts.length && !calls.length, "in the end the model is not asked at all");
+time.pass(4000);
+ok(
+  (await answer(await post({ ...hello, said: "My dog died yesterday" }, model("Joo."), "198.51.100.2"))) === W.KIND.en,
+  "and a sad line gets the written kind one",
+);
+ok((await ask(1, "198.51.100.3")) === 1, "another network still gets answers");
+ok((await ask(400, (i) => `203.0.${i >> 7}.${i % 128}`)) < 260, "everybody together has a limit too");
+ok((await ask(1, "198.51.101.4")) === 0, "which is the same for a newcomer");
+time.pass(12 * 3_600_000);
+ok((await ask(1, "198.51.100.2")) === 1, "a new day starts at midnight UTC");
+{
+  const { env } = surroundings();
+  const lasting = surroundings();
+  store = new W.Scores(lasting.ctx, env);
+  await ask(60, "198.51.100.5");
+  store = new W.Scores(lasting.ctx, env);
+  ok((await ask(1, "198.51.100.5")) === 0, "a server that starts again remembers the count");
+  const kept = lasting.db.prepare("SELECT * FROM quota").all();
+  ok(kept.length === 2 && !JSON.stringify(kept).includes("198.51"), "without the address");
 }
-ok(got >= 150 && got < 160, `nor all day long (${got} answers)`);
+ok((await post(hello, { ...model("Joo."), SCORES: undefined })).status === 204 && !calls.length, "without the store nothing is asked");
+store = newStore();
 await post({ ...hello, tempC: 90, hour: null }, model("Joo."));
 ok(/12:00 and 35 degrees/.test(calls[0].input.messages[0].content), "impossible weather and a missing hour become likely ones");
 time.stop();
@@ -280,7 +360,7 @@ ok(M.WRITTEN.en.includes(said.at(-1).t) && warned.length === 1, "a fault of the 
   reply = (url, init) =>
     W.worker.fetch(
       new Request(new URL(url, "https://levi.test"), { method: init.method, body: init.body, headers: { "cf-connecting-ip": "192.0.2.252" } }),
-      real,
+      whole(real),
       {},
     );
   await talk("Hello server");

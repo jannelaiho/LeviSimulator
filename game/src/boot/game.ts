@@ -22,6 +22,7 @@ import type { Graphics } from "../render";
 import type { Profiles } from "../profiles";
 import type { TouchControls } from "../ui/touch";
 import type { FeatureHost } from "../features/host";
+import type { LateFeatures } from "../features/loadLate";
 
 export type World = Awaited<ReturnType<typeof loadWorld>>;
 export type Features = World["features"];
@@ -38,6 +39,8 @@ export interface Run {
   keepPlace: boolean;
   /** The save of the trip last left for the title on this page. */
   left: string | null;
+  /** The character whose trip this page was opened again for, after its arrival film. */
+  filmSeen: string | null;
   timeScale: number;
   virtMs: number;
   guideFirst: (() => string | null) | null;
@@ -70,6 +73,7 @@ export interface Game {
   commands: Command[];
   input: SimInput;
   host: FeatureHost;
+  late: LateFeatures;
   police: PoliceGlue;
   title: TitleScreen;
   net: Net;

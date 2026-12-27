@@ -33,7 +33,6 @@ fi
 
 began=$(date +%s)
 stage_name=
-# Ends the stage before, with its time, and starts the one named.
 stage() {
   now=$(date +%s)
   [ -z "$stage_name" ] || printf 'check.sh: %s took %s s\n' "$stage_name" "$((now - stage_at))"
@@ -41,7 +40,6 @@ stage() {
   stage_at=$now
   [ -z "$stage_name" ] || printf 'check.sh: %s starts\n' "$stage_name"
 }
-# One of the jobs that run side by side: says its own time as it ends.
 timed() {
   name=$1
   shift

@@ -87,7 +87,6 @@ expect "$(ran rest)" 'run check ,tools tests'
 expect "$(ran 2/3)" 'test:unit UNIT_PART=2/3'
 expect "$(tail -n 1 "$tmp/part")" 'check.sh: PASS (part 2/3)'
 
-# Each stage says when it starts and how long it took, and the jobs that run side by side each say their own time.
 stages() { grep -E '^check\.sh: .* (starts|took [0-9]+ s)$' "$tmp/part" | sed -E 's/ took [0-9]+ s$/ took N s/' | paste -s -d'|' -; }
 ran 2/3 >/dev/null
 expect "$(stages)" 'check.sh: place ids starts|check.sh: place ids took N s|check.sh: packages starts|check.sh: packages took N s|check.sh: unit tests starts|check.sh: unit tests took N s|check.sh: all of it took N s'

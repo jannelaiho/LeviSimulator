@@ -261,15 +261,23 @@ grep -q '^start$' "$STAGES"
 CI_T0=success START_RC=1 run 1 'test:pr: start check FAILED'
 stages 'npx vite build start'
 grep -Fxq 'start check: FAILED: the built game does not start (see above)' "$tmp/out"
-FIRST_TRY='no Play' FLAKY=lift-ride run 0 'start check: passed only on the second try; the first: no Play' --no-record
-grep -Fxq 'passed on retry: start-check lift-ride' "$tmp/out"
+: >"$POSTED"
+FIRST_TRY='no Play' TOOLS_NOTE=$'Chromium: 1\nWebKit: 2' run 0 'start check: passed only on the second try; the first: no Play'
+grep -Fxq -- '- Not tested: Chromium: 1 | WebKit: 2 | start check, first try failed: no Play' "$POSTED"
+LEVI_CHECKED_BUILD=1 CI_T0=success run 0 'start check: passed' --no-record
+stages 'npx vite build start e2e --affected'
+: >"$POSTED"
 CI_T0=success BUILD_RC=1 run 1 'start check: FAILED: the build (see above)'
 stages 'npx vite build'
 TOOLS_NOTE='run npm ci' TOOLS_RC=1 run 1 'start check: cannot run: run npm ci'
 [ ! -s "$STAGES" ]
+grep -Fxq 'T0 full: did not run' "$tmp/out"
 TOOLS_NOTE='Chromium 2: 1 in its place' SKIPPED='skipped: voice: no relay' run 0 'NOT TESTED (skipped): Chromium 2: 1 in its place | voice: no relay'
 grep -Fxq -- '- Not tested: Chromium 2: 1 in its place | voice: no relay' "$POSTED"
 printf 'five\n' >>"$repo/game/a.ts" && git -C "$repo" commit -q -am fix3
 SELECTION=lift run 0 'test:pr: PASSED' --no-record --fix HEAD~1
 ! grep -q '^start$' "$STAGES" || { echo 'FAIL a fix that leaves the build tools alone ran the start check' >&2; exit 1; }
+printf 'y\n' >>"$repo/game/vite.config.ts" && git -C "$repo" commit -q -am fix4
+SELECTION=lift run 0 'start check: passed' --no-record --fix HEAD~1
+grep -q '^start$' "$STAGES"
 printf '%s\n' 'PASS test:pr starts the built game when the build tools changed, and says when the browser is not the one asked for'

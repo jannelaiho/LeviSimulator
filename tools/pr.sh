@@ -192,7 +192,7 @@ say() {
 }
 
 # Left over in the shell, these would shrink the checks that a record vouches for.
-unset CHECK_PART UNIT_PART
+unset CHECK_PART UNIT_PART LEVI_CHECKED_BUILD
 root=$(git rev-parse --show-toplevel)
 GH_LIST_WHO=test:pr
 . "$root/tools/gh-list.sh"
@@ -357,13 +357,13 @@ summary() {
 }
 
 if [ -n "$start_why" ]; then
-  if ! tools_note=$(node "$root/tools/build-tools-ready.mjs" 2>&1); then
+  if ! tools_note=$(node "$root/tools/build-tools-ready.mjs"); then
     t0_state='did not run'
-    start_state="cannot run: $tools_note"
+    start_state="cannot run: ${tools_note:-see the error above}"
     summary 'test:pr: FAILED: the changed build tools are not installed (see the start check above)'
     exit 1
   fi
-  untested=$tools_note
+  untested=$(printf '%s\n' "$tools_note" | paste -s -d'|' - | sed 's/|/ | /g')
 fi
 
 # The "T0" check of .github/workflows/t0.yml runs tools/check.sh on GitHub's free runners, on exactly the head
@@ -447,6 +447,7 @@ if [ -n "$start_why" ]; then
       start_state='FAILED: the built game does not start (see above)'
     elif first_try=$(sed -n 's/^start-check: first try: //p' "$start_log" | paste -s -d'|' - | sed 's/|/ | /g') && [ -n "$first_try" ]; then
       start_state="passed only on the second try; the first: $first_try"
+      untested="${untested:+$untested | }start check, first try failed: $first_try"
     fi
     rm -f "$start_log"
   fi
@@ -508,9 +509,7 @@ e2e_ok=true
 # run.sh ends with "SUITE OK: ..." or "SUITE FAILED: ..." naming the failed, crashed and flaky tests.
 e2e_state=$(sed -n -e 's/^SUITE OK: /OK: /p' -e 's/^SUITE FAILED: /FAILED: /p' "$e2e_log" | paste -s -d'|' - | sed 's/|/ | flag pass: /')
 [ -n "$e2e_state" ] || e2e_state=$([ "$e2e_ok" = true ] && echo passed || echo 'FAILED before the suite ran')
-case "$start_state" in *'second try'*) start_retried=start-check ;; *) start_retried= ;; esac
 retried=$(sed -n 's/^SUITE OK:.*; flaky: *\([^;]*\).*/\1/p' "$e2e_log" | paste -s -d' ' -)
-retried="$start_retried${start_retried:+${retried:+ }}$retried"
 skipped=$(sed -n -e 's/^skipped: //p' -e 's/^skipped part: //p' "$e2e_log" | awk '!seen[$0]++' | paste -s -d'|' - | sed 's/|/ | /g')
 untested="$untested${untested:+${skipped:+ | }}$skipped"
 if [ -n "$fixed_untested" ]; then
@@ -571,7 +570,7 @@ if [ "$ci_t0" = later ]; then
 fi
 if [ -n "$retried" ]; then
   # Passed on retry: counts as passed, but the pull request must say so (see docs/agent-testing-pr.md).
-  printf 'test:pr: passed on retry: %s failed the first time and passed or skipped on the one rerun, alone.\n' "$retried"
+  printf 'test:pr: passed on retry: %s failed in the pool and passed or skipped on the one rerun, alone.\n' "$retried"
   printf 'test:pr: paste under Checks: "Passed on retry: %s (first run: <test>.try1.log; issue #N)"; for a test that skipped alone write "(skipped alone; issue #N)"\n' "$retried"
 fi
 if [ "$record" = true ]; then

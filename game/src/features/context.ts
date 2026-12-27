@@ -141,6 +141,8 @@ export interface Feature {
   readonly enabled: boolean;
   readonly after: readonly string[];
   readonly mount: ((ctx: AppContext) => unknown) | null;
+  /** Set by the registry: decides the start order among features that wait for nothing more. */
+  readonly file?: string;
 }
 
 export function defineFeature<K extends string>(id: K, spec: FeatureSpec<K> | false): Feature {

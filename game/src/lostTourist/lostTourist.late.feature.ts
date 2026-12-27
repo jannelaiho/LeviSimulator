@@ -95,7 +95,7 @@ export default defineFeature("lostTourist", {
       registerAction({
         id: "lostTourist",
         key: "E",
-        priority: PRIORITY.event - 9,
+        priority: PRIORITY.event - 10,
         blocks: true,
         label: (s) => (near(s) ? "Walk the lost tourist to their hotel" : null),
         run: (s) => {

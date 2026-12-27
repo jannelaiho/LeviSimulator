@@ -1,3 +1,4 @@
+import { placedList } from "../features/place";
 import type { MenuEntry } from "../sim/items";
 
 export interface CounterExtra {
@@ -5,7 +6,7 @@ export interface CounterExtra {
   pick(e: MenuEntry): boolean;
 }
 
-const extras: CounterExtra[] = [];
+const extras = placedList<CounterExtra>();
 
 export function addCounterExtra(x: CounterExtra): () => void {
   extras.push(x);

@@ -137,7 +137,7 @@ function installGuideAction(st: GuideSt): void {
     registerAction({
       id: "strandedGuide.guide",
       key: "E",
-      priority: PRIORITY.event - 9,
+      priority: PRIORITY.event - 10,
       blocks: true,
       label: (s) => {
         if (!atGuide(st, s)) return null;
@@ -175,7 +175,7 @@ function installShopAction(st: GuideSt): void {
     registerAction({
       id: "strandedGuide.shop",
       key: "E",
-      priority: PRIORITY.event - 9,
+      priority: PRIORITY.event - 10,
       blocks: true,
       label: (s) => (atShop(st, s) ? "Ask for a spark plug" : null),
       run: (s) => {

@@ -1318,6 +1318,10 @@ export class InteriorSystem {
     this.life.pHand = fn;
   }
 
+  get holdsCup(): boolean {
+    return this.hasCup > 0;
+  }
+
   get playerAnim(): string {
     return this.anim.kind;
   }

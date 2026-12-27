@@ -1,7 +1,7 @@
 import type { Pose } from "../npc/rig";
 import type { RemoteHandGate } from "../net/remotes";
 import { handPose, type HandFrame } from "./pose";
-import { ActQueue, actPace, armsHand, canPlay, carriedAt, laidDown, laysDown, newAct, reachingForWeapon, type Act } from "./timing";
+import { ActQueue, actPace, armsHand, canPlay, carriedAt, laidDown, laysDown, newAct, reachingForWeapon, type Act, type ArmAt } from "./timing";
 import { VESSEL, type HandMsg, type Vessel } from "./proto";
 
 interface Entry {
@@ -34,10 +34,13 @@ export class RemoteHands {
     e.q.push(newAct(m.act, m.vessel, m.face, m.pocket));
   }
 
-  relay(id: number, kind: Act["kind"], vessel: Vessel, face: number, key: string, pocket: boolean): void {
+  relay(id: number, kind: Act["kind"], vessel: Vessel, face: number, key: string, pocket: boolean, hold: ArmAt | null = null, to: ArmAt | null = null): void {
     const e = this.entry(id);
     const a = newAct(kind, vessel, face, pocket, key);
     if (kind === "give") a.out = e.q.cur?.kind === "offer";
+    a.out ||= kind === "clink" && e.q.cur?.kind === "raise";
+    a.hold = hold;
+    a.to = to;
     e.q.push(a);
   }
 

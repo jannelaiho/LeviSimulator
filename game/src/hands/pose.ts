@@ -1,5 +1,19 @@
 import { type HandPose, type Pose, SHIN, THIGH } from "../npc/rig";
-import { armsHand, BEND_GRIP_S, bitesOf, drinkTilt, heldAt, REACH_GRIP_S, stands, type Act, type DrinkTilt } from "./timing";
+import {
+  armsHand,
+  BEND_GRIP_S,
+  bitesOf,
+  CLINK_AT,
+  CLINK_BACK_S,
+  CLINK_BEAT_S,
+  drinkTilt,
+  heldAt,
+  REACH_GRIP_S,
+  stands,
+  type Act,
+  type ArmAt,
+  type DrinkTilt,
+} from "./timing";
 import { VESSEL } from "./proto";
 import { clamp, smooth01 } from "../math.ts";
 
@@ -22,6 +36,9 @@ const SIP: Partial<Record<number, Arm>> = {
   [VESSEL.bottle]: { sh: 1.38, el: 1.54, out: 0.05, tw: 0.51 },
   [VESSEL.sparkling]: { sh: 1.21, el: 2.07, out: -0.25, tw: 0.65 },
 };
+const RAISED: ArmAt = { sh: 0.95, el: 1.3, out: 0.12, tw: 0.3, lean: 0 };
+const TOUCH: ArmAt = { sh: 1.2, el: 0.7, out: 0.1, tw: 0.35, lean: 0.1 };
+const CLINK_TILT = -0.22;
 const READY: Arm = { sh: 0.6, el: 1.75, out: 0.15, tw: 0.35 };
 const DOWN: Arm = { sh: 1.12, el: 0.12, out: 0.02, tw: 0 };
 /** Keeps what the hand holds level with the ground. */
@@ -83,8 +100,12 @@ export interface HandFrame {
   turn: boolean;
 }
 
+const raised = (a: Act): number => smooth01(a.t / 0.35) * smooth01((a.dur - a.t) / 0.4);
+
 function envelope(a: Act): number {
   if (a.kind === "offer") return smooth01(a.t / 0.3);
+  if (a.kind === "raise") return raised(a);
+  if (a.kind === "clink" && a.out) return smooth01((a.dur - a.t) / 0.25);
   return smooth01(a.t / 0.25) * smooth01((a.dur - a.t) / 0.25);
 }
 
@@ -104,6 +125,27 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
       arm = mix(_a, _rest, REACH, smooth01(a.t / 0.35));
       arm.sh += 0.03 * Math.sin(a.t * 2.1);
       head = 0.1;
+      break;
+    }
+    case "raise": {
+      const k = raised(a);
+      arm = mix(_a, _rest, a.hold ?? RAISED, k);
+      arm.sh += 0.025 * Math.sin(a.t * 2.3) * k;
+      head = -0.06 * k;
+      break;
+    }
+    case "clink": {
+      const hold = a.hold ?? RAISED;
+      const to = a.to ?? TOUCH;
+      const back = a.t - CLINK_AT;
+      const met = back < 0 ? smooth01(a.t / CLINK_AT) : 1 - smooth01(back / CLINK_BACK_S);
+      if (back < 0) arm = mix(_a, a.out ? hold : _rest, to, met);
+      else if (back < CLINK_BACK_S) arm = mix(_a, hold, to, met);
+      else arm = mix(_a, hold, _rest, smooth01((back - CLINK_BACK_S - CLINK_BEAT_S) / (a.dur - CLINK_AT - CLINK_BACK_S - CLINK_BEAT_S)));
+      p.torsoPitch += to.lean * met;
+      tilt = CLINK_TILT * met * met;
+      head = -0.08 * smooth01(back / 0.2) * smooth01((a.dur - a.t) / 0.5);
+      if (back > 0 && back < 0.9) p.expr = 2;
       break;
     }
     case "give": {

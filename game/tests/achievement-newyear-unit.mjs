@@ -179,7 +179,7 @@ for (const [iso, eve] of [
   ["2026-12-30T20:00:00Z", false],
 ])
   ok(
-    realNewYearsEve(seasonAt(Date.parse(iso))) === eve && at(iso).newYear.eve === eve,
+    realNewYearsEve(seasonAt(Date.parse(iso))) === eve && at(iso).newYear.eve === eve && rocketsAllowed(seasonAt(Date.parse(iso)), 12) === eve,
     `${iso} is ${eve ? "" : "not "}the real New Year's Eve, for rockets and achievements alike`,
   );
 

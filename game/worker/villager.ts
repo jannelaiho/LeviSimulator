@@ -15,7 +15,7 @@ const A_DAY = 150;
 const DAY_REFILL_MS = 86_400_000 / A_DAY;
 const SELF_HARM = /\bS11\b/;
 const WANTS_TO_DIE =
-  /\b(?:kill(?:ing)? myself|suicid\w*|(?:want|going|wanna) (?:to )?(?:die|end (?:it all|my life))|(?:hurt|cut)(?:ting)? myself|itsemurh\w*|tapan? itseni|tappaa itseni|haluan kuolla|(?:en|emmä) jaksa (?:enää )?elää)\b/iu;
+  /(?<!\p{L})(?:kill(?:ing)? myself|suicid\w*|(?:want|going|wanna) (?:to )?(?:die|end (?:it all|my life))|(?:hurt|cut)(?:ting)? myself|itsemurh\w*|tapan? itseni|tappaa itseni|haluan kuolla|(?:en|emmä) jaksa (?:enää )?elää)(?!\p{L})/iu;
 
 /** Said as it is, never by the model. */
 export const SERIOUS = "Now I am serious. If you feel bad, tell somebody close to you today. In danger, call 112. Any hour.";

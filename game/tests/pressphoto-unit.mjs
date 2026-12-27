@@ -4,9 +4,11 @@ installBrowserStubs();
 const { bundleWorld } = await import("./helpers/world.mjs");
 const M = await bundleWorld(`
 export * from "./src/pressphoto/rules.ts";
-export { inPicture } from "./src/pressphoto/frame.ts";
+export { ageBursts, inPicture } from "./src/pressphoto/frame.ts";
 export { weather } from "./src/render/weather.ts";
 export { newState, day } from "./src/sim/state.ts";
+export { seasonFrame } from "./src/season/index.ts";
+export { wx } from "./src/weather/state.ts";
 export { turnClockBack } from "./src/net/clockBack.ts";
 export * as THREE from "three";
 `);
@@ -181,12 +183,15 @@ let stage = [];
 let wall = () => false;
 let ground = () => 0;
 let friends = [];
+let bursts = [];
+let villageShow = false;
+const events = { eachOnStage: (_t, see) => stage.forEach((e) => see(...e)), rules: { active: () => villageShow } };
 const ctx = {
   camera,
   scene: { fog: null },
   world: { heightAt: (x, z) => ground(x, z), shotBlocked: (x, z, h) => h < 2.2 && wall(x, z, 0), collide: (p, _r, y) => wall(p.x, p.z, y) },
   npcs: { shootable: () => bodies, forest: { eachAnimal: (see) => animals.forEach((a) => see(...a)) } },
-  get: (n) => (n === "net" ? { remotes: { map: new Map(friends.map((f, i) => [i, f])) } } : { eachOnStage: (_t, see) => stage.forEach((e) => see(...e)) }),
+  get: (n) => (n === "net" ? { remotes: { map: new Map(friends.map((f, i) => [i, f])) } } : n === "season" ? { bursts } : events),
   maybe: () => undefined,
 };
 const s = M.newState();
@@ -258,5 +263,95 @@ M.weather.aurora = 0.9;
 ok(keys() === "aurora", "and then they count");
 s.interior = { id: "v12", x: 0, z: 0, yaw: 0 };
 ok(keys() === "", "not from inside a room");
+
+{
+  s.interior = null;
+  M.weather.aurora = 0;
+  camera.rotation.x = 0.3;
+  const up = (kind, ago, z = -500) => {
+    const b = { t: 0, x: 0, y: -z * Math.tan(0.3), z, dist: 500, delay: 1, kind };
+    M.ageBursts([b], 0);
+    M.ageBursts([b], ago / 1000);
+    return b;
+  };
+  M.wx.now = 4 * 1440 + 20;
+  bursts = [up("peony", 400)];
+  ok(keys() === "", "outside the New Year season a burst is nothing to the paper");
+  M.seasonFrame(Date.UTC(2026, 11, 30, 10), 1);
+  ok(keys() === "fireworks", "in the season a shell that has just opened in the picture counts");
+  const shell = M.inPicture(ctx, s)[0].good;
+  ok(shell > 0.2, "and from the village it fills enough of the picture to pay");
+  ctx.scene.fog = new THREE.Fog(0, 1, 30);
+  ok(keys() === "fireworks", "it shines through the haze");
+  ctx.scene.fog = null;
+  bursts = [up("peony", 4000)];
+  ok(keys() === "", "a sky that has gone dark again is nothing");
+  bursts = [up("willow", 3000)];
+  ok(keys() === "fireworks", "a willow hangs in the sky for longer");
+  bursts = [up("small", 1300)];
+  ok(keys() === "", "and a small rocket is gone sooner");
+  bursts = [up("small", 400)];
+  ok(keys() === "fireworks" && M.inPicture(ctx, s)[0].good < shell, "a villager's rocket counts for less");
+  M.wx.now = 4 * 1440 + 600;
+  ok(keys() === "", "and a rocket in the middle of the day is no midnight show");
+  M.wx.now = 4 * 1440 - 30;
+  ok(keys() === "fireworks", "the rockets of the last hour of the year are part of it");
+  bursts = [up("willow", 400, 500)];
+  ok(keys() === "", "a shell behind the camera is nothing");
+  bursts = [up("willow", 400)];
+  ground = (x, z) => (z < -200 && z > -300 ? 400 : 0);
+  ok(keys() === "", "nor one behind the fell");
+  ground = () => 0;
+  {
+    const old = up("peony", 0);
+    const log = [old];
+    M.ageBursts(log, 3);
+    log.push({ ...old, z: 500 });
+    M.ageBursts(log, 0.1);
+    bursts = log;
+    ok(keys() === "", "each burst has its own age: the old one in view has gone dark and the new one is behind");
+    log.push({ ...old });
+    log.shift();
+    M.ageBursts(log, 0.1);
+    ok(keys() === "fireworks", "and a new one in view counts, also when the list of bursts has moved on");
+    M.ageBursts(log, 1.5);
+    ok(keys() === "fireworks", "it stays for its seconds of frames, however long the clock on the wall says they took");
+    M.ageBursts(log, 0.5);
+    ok(keys() === "", "and then it has gone dark");
+  }
+  bursts = [up("willow", 400)];
+  M.weather.wxKind = "blizzard";
+  M.weather.wxK = 0.8;
+  ok(keys() === "", "nor one in a snowstorm");
+  M.weather.wxKind = null;
+  M.weather.wxK = 0;
+  villageShow = true;
+  ok(keys() === "", "while the evening's own fireworks are on, the picture is of those");
+  villageShow = false;
+  M.wx.now = 4 * 1440 + 20;
+  bursts = [up("willow", 400)];
+
+  ok(
+    [1, 2, 3, 4].every((d) => M.wantedOn(d) === "fireworks"),
+    "in the season the paper wants the midnight fireworks every day",
+  );
+  const t = M.newState();
+  t.time = 4 * 1440 + 20;
+  const top = M.bestShot(t, M.inPicture(ctx, t));
+  ok(top.key === "fireworks" && top.wished === 5 && top.pay === M.priceOf("fireworks", "", top.good, 5), "a picture of them is the wanted one");
+  ok(M.priceOf("fireworks", "", 1, 5) === 150, "a good one pays 150 euros");
+  M.keepShot(t, top);
+  const m0 = t.stats.money;
+  M.sellRoll(t);
+  ok(t.stats.money === m0 + top.pay && M.soldToday(t, "fireworks"), "it sells once");
+  t.time += 600;
+  ok(M.keepShot(t, top) === "sold", "and not again that day");
+  t.time += 1440;
+  ok(M.keepShot(t, { ...top, wished: 6 }) === "new", "the next midnight's show is wanted again");
+  M.seasonFrame(Date.UTC(2027, 0, 20, 10), 1);
+  ok(M.wantedOn(5) !== "fireworks" && M.priceOf("fireworks", "", 1, 5) === 50, "after the season the wishes are the old ones");
+  M.cleanPress(t);
+  ok(t.press.roll.length === 1 && t.press.roll[0].pay === top.pay, "and a picture kept from the season still sells for what was promised");
+}
 
 process.exit(bad ? 1 : 0);

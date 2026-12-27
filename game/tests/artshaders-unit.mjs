@@ -3,7 +3,11 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { buildArt } from "./helpers/art.mjs";
 import { touchesArtShaders } from "./helpers/artShaders.mjs";
+
+const out = await buildArt({ contents: `export { ART_STYLES } from "./src/art/styles.ts";` });
+const { ART_STYLES } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 const says = (file, text = "") => touchesArtShaders(file, () => text);
 
@@ -33,6 +37,17 @@ try {
     "it opens its browsers only through the gate",
   );
   assert.equal(run.status, 7, "its result is the one of the run behind the gate");
+
+  const slots = (...args) => {
+    const { E2E_GATE_HELD: _held, E2E_GATE_NEED: _need, E2E_GATE_LIMIT: _limit, ...clean } = env;
+    const { stderr } = spawnSync("sh", [gate, "true", check, ...args], {
+      encoding: "utf8",
+      env: { ...clean, E2E_RENDER: "gpu", E2E_GATE_SLOTS: "9", E2E_GATE_DIR: path.join(bin, "gate") },
+    });
+    return Number(/for (\d+) of 9 /.exec(stderr)?.[1]);
+  };
+  assert.equal(slots(), ART_STYLES.length + 1, "on a graphics card it holds a slot for each look and one for the world without a look");
+  assert.equal(slots("--style", "painted"), 1, "one look opens one browser");
 } finally {
   rmSync(bin, { recursive: true });
 }

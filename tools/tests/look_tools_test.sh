@@ -76,7 +76,7 @@ limited 2 sh -c 'sleep 60 & echo $! >"$0"; wait' "$tmp/child" 2>"$tmp/err" || st
 [[ $status == 124 ]] || fail "a run past its limit ended with $status, not 124"
 [[ $(grep -c 'after its limit of 2 s' "$tmp/err") == 1 ]] || fail 'a run was ended without saying so'
 gone "$(cat "$tmp/child")" || fail 'what the command started outlived its limit'
-E2E_GATE_SLOTS=1 sh tests/e2e/gate.sh sh -c 'touch "$0"; sleep 4' "$tmp/holding" 2>/dev/null &
+E2E_GATE_SLOTS=1 sh tests/e2e/gate.sh sh -c 'touch "$0"; sleep 6' "$tmp/holding" 2>/dev/null &
 holder=$!
 for _ in $(seq 1 100); do
   [[ -e $tmp/holding ]] && break

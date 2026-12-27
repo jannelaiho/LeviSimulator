@@ -106,7 +106,10 @@ if [ "$suite" = 1 ]; then
   esac
 fi
 # the shader check opens a browser for each look and one for the world without a look
-case " $* " in *art-shaders.mjs*) need=3 ;; esac
+case " $* " in
+  *art-shaders.mjs*" --style"*) need=1 ;;
+  *art-shaders.mjs*) need=3 ;;
+esac
 # software WebGL draws on the processor and takes several GB: two look runs at once time out or run out of memory
 case " $* " in
   *" look.mjs "* | *"/look.mjs "* | *look-menus.mjs* | *look-pairs.mjs* | *art-shaders.mjs* | *profile-frame.sh*)

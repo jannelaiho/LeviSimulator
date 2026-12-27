@@ -48,6 +48,9 @@ import {
   wayLine,
   type InviteKind,
 } from "./rules";
+import { readNote } from "../deviceNote";
+import { tinMark } from "../newyeartin/castMark";
+import { pointAnchor } from "../place/anchors";
 import { JustNow } from "./justNow";
 import { Noticing } from "./remarks";
 import { isAlcohol, takeFrom } from "./give";
@@ -102,6 +105,7 @@ export class NpcSocial {
   private menuFor: Body | null = null;
   private readonly just = new JustNow();
   private readonly noticing = new Noticing();
+  private readonly tin = { ...pointAnchor("newyear.tin"), cast: false };
   private readonly cameOutWith = new WeakMap<Body, { t: number; who: number }>();
   private spokenTo: Body | null = null;
   /** bodies are used again for other people */
@@ -176,6 +180,7 @@ export class NpcSocial {
   }
 
   private notice(s: SimState, b: Body, times: number): string | null {
+    this.tin.cast = readNote(tinMark()) !== null;
     return this.noticing.pick(
       {
         role: b.role ?? "tourist",
@@ -187,6 +192,7 @@ export class NpcSocial {
         just: this.just,
         times,
         companion: !!this.isFollower(b) || this.sharedRoom(b),
+        tin: this.tin,
         liftType: (id) => this.d.world.features.lifts.find((l) => l.id === id)?.type,
         venue: (id) => this.d.world.features.venues.find((v) => v.id === id),
       },

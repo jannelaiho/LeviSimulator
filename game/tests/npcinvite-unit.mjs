@@ -3,7 +3,10 @@ import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
 
-const out = await buildArt({ contents: `export { NpcSocial } from "./src/social/npcs.ts"; export { smallTalk } from "./src/social/rules.ts";` });
+const out = await buildArt({
+  contents: `export { NpcSocial } from "./src/social/npcs.ts"; export { smallTalk } from "./src/social/rules.ts";`,
+  define: { "import.meta.env": "{}" },
+});
 const { NpcSocial, smallTalk } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let bad = 0;

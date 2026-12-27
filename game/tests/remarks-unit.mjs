@@ -22,6 +22,12 @@ const DEC = M.seasonAt(Date.UTC(2026, 11, 12, 10));
 const JAN = M.seasonAt(Date.UTC(2027, 0, 20, 10));
 const MARCH = M.seasonAt(Date.UTC(2027, 2, 10, 10));
 const MAY = M.seasonAt(Date.UTC(2027, 4, 22, 10));
+const YEAR_END = M.seasonAt(Date.UTC(2026, 11, 29, 10));
+const EVE_NIGHT = M.seasonAt(Date.UTC(2026, 11, 31, 19));
+const FIRST = M.seasonAt(Date.UTC(2027, 0, 1, 10));
+const REAL_MIDNIGHT = M.seasonAt(Date.UTC(2026, 11, 31, 22, 5));
+const THIRD = M.seasonAt(Date.UTC(2027, 0, 3, 10));
+const SEVENTH = M.seasonAt(Date.UTC(2027, 0, 7, 10));
 
 const VENUES = ["sauna", "bar", "club", "restaurant", "shop", "rental"].map((kind) => ({ id: kind, kind, name: `The ${kind}`, door: [0, 0] }));
 const ROLES =
@@ -44,6 +50,7 @@ const moment = ({ at, ...o } = {}) => {
     hour: 10,
     times: 1,
     companion: false,
+    tin: { x: 20, z: 0, cast: false },
     liftType: (id) => ({ chair: "chair_lift", carpet: "magic_carpet" })[id],
     just,
     wx: { ...M.wx, tempC: -6, hereC: -6, season: MARCH },
@@ -94,6 +101,15 @@ const by = (role, at) => (m) => {
 const beside = (m) => (m.companion = true);
 const noJacket = (m) => (m.s.coat = { at: "club" });
 const far = (m) => (m.x = 60);
+const on = (season, more) => (m) => {
+  m.wx.season = season;
+  more?.(m);
+};
+const rockets = (n) => (m) => (m.s.seasonRockets = n);
+const tinRead = (m) => (m.tin.cast = true);
+const awayFromTheTin = (m) => (m.tin.x = 200);
+const firstDay = (m) => (m.s.time = 700);
+const blizzard = weather({ kind: "blizzard", k: 1 });
 const chase = (m) => (m.s.wanted = { phase: "chase", level: 2 });
 
 /** For each remark: a moment in which it is true, and moments just beside it in which it is not. */
@@ -156,6 +172,11 @@ const SCENES = {
   "from-the-rental": [cameFrom("rental", (m) => (m.just.gotSkisThere = true)), cameFrom("rental", stats({ hasSkis: true }))],
   peed: [happened("peed", 10), happened("peed", 10, far), happened("peed", 90)],
   "peed-kid": [by("kid", happened("peed", 10)), happened("peed", 10)],
+  "lit-rocket": [happened("litRocket", 10), happened("litRocket", 90), happened("litRocket", 10, far), by("kid", happened("litRocket", 10))],
+  "lit-rocket-kid": [by("kid", happened("litRocket", 10)), happened("litRocket", 10)],
+  "rockets-by-day": [on(YEAR_END, rockets(3)), on(YEAR_END, rockets(0)), on(YEAR_END, hour(19, rockets(3))), on(EVE_NIGHT, rockets(3)), rockets(3)],
+  "tin-read": [on(YEAR_END, tinRead), on(YEAR_END), on(YEAR_END, all(tinRead, awayFromTheTin)), tinRead],
+  "tin-unread": [on(YEAR_END), on(YEAR_END, tinRead), on(YEAR_END, awayFromTheTin), () => {}, by("tourist", on(YEAR_END))],
   "needs-toilet": [stats({ bladder: 85 }), stats({ bladder: 60 })],
   chased: [chase, (m) => (m.s.wanted = { phase: "none", level: 0 })],
   gun: [armed("rifle"), armed("pole"), by("hunter", armed("rifle")), by("kid", armed("rifle"))],
@@ -213,6 +234,17 @@ const SCENES = {
   ice: [by("skier", weather({ ice: 0.8 })), by("skier", weather({ ice: 0.1 })), by("skier", hour(2, weather({ ice: 0.8 })))],
   thaw: [weather({ hereC: 3 }), weather({ hereC: 0.4 })],
 
+  "fireworks-last-night": [on(YEAR_END), on(YEAR_END, hour(14)), on(YEAR_END, firstDay), () => {}, on(SEVENTH)],
+  "show-tonight": [on(YEAR_END, hour(20)), on(YEAR_END, hour(15)), on(YEAR_END, hour(23.7)), on(YEAR_END, hour(20, blizzard)), hour(20)],
+  "show-tonight-kid": [by("kid", on(YEAR_END, hour(20))), by("kid", hour(20)), on(YEAR_END, hour(20))],
+  "show-on": [on(YEAR_END, hour(0.5)), on(YEAR_END, hour(23.95, blizzard)), on(YEAR_END, hour(1.7)), on(YEAR_END, hour(23)), hour(0.5)],
+  "show-over": [on(YEAR_END, hour(2)), on(YEAR_END, hour(1.6)), on(YEAR_END, hour(4)), hour(2), on(REAL_MIDNIGHT, hour(2))],
+  "year-ends": [on(YEAR_END), on(FIRST), on(DEC)],
+  "new-year-day": [on(FIRST, hour(16)), on(YEAR_END), on(THIRD), on(JAN)],
+  "new-year-day-kid": [by("kid", on(FIRST)), by("kid", on(THIRD)), on(FIRST)],
+  "new-year-morning": [on(FIRST), on(FIRST, hour(16)), on(THIRD), on(YEAR_END), on(REAL_MIDNIGHT)],
+  "new-year-pistes": [by("skier", on(FIRST)), by("skier", on(FIRST, hour(16))), on(FIRST), by("skier", on(THIRD))],
+  "new-year-week": [on(THIRD), on(FIRST), on(YEAR_END), on(SEVENTH), on(JAN)],
   "small-hours": [hour(4), hour(7), hour(1)],
   "past-midnight": [by("drunk", hour(1)), by("drunk", hour(23)), by("drunk", hour(4))],
   early: [hour(6), hour(9), hour(4)],
@@ -289,7 +321,7 @@ const step = (o = {}, more = {}) => {
   just.update(1, s);
 };
 step();
-ok(["fell", "offLift", "outOfCar", "cameOut", "dipped", "peed"].every(never), "a loaded game brings no news");
+ok(["fell", "offLift", "outOfCar", "cameOut", "dipped", "peed", "litRocket"].every(never), "a loaded game brings no news");
 step({ mode: "walk", x: 500 });
 ok(never("offLift"), "a jump away from a lift is not a ride to its end");
 step({ mode: "lift", liftId: "chair" });
@@ -326,6 +358,13 @@ const got = just.gotSkisThere;
 step({ mode: "inside" }, { interior: { id: "hire" } });
 step({ mode: "walk" }, { interior: null });
 ok(got && !just.gotSkisThere, "skis count as new only on the way out of the visit that gave them");
+step({}, { seasonRockets: 3 });
+ok(never("litRocket"), "buying rockets lights none");
+step({}, { seasonRockets: 2 });
+ok(just.litRocket.t === just.t, "a rocket gone from the pocket was lit");
+const withRockets = new M.JustNow();
+withRockets.update(1, { ...s, seasonRockets: 2 });
+ok(withRockets.litRocket.t === Number.NEGATIVE_INFINITY, "a game loaded with rockets has lit none");
 step();
 const loaded = new M.JustNow();
 const indoors = { ...s, player: { ...p, mode: "inside" }, interior: { id: "hire" }, stats: { hasSkis: true } };

@@ -38,6 +38,9 @@ A sheet's file name says which state of the change it shows (`sheet-painted-of-<
 If the reminder is wrong, as for a pure speed change that draws nothing else, write why there are no sheets, on the line it
 prints (`No sheets of <mark>: <why>`): it stops until the drawn code changes again. After a review
 fix that touches looks, run it again and replace the sheets. How to read them: the `look` skill.
+When no reminder was printed and the fixed places cannot show the change either, as with a pose or a hand move, write
+`No sheets: <why>` under **Screenshots** and embed pictures of the change itself there: the reviewer takes that line as
+the reason, and without it missing sheets are a blocking finding.
 
 ## Other leftovers become issues
 

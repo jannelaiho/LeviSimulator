@@ -76,7 +76,7 @@ Tests that failed only in checks listed as known failures on main follow as `; k
 
 | Setting | Argument | Environment | Default |
 | --- | --- | --- | --- |
-| Server under test | 1st | `E2E_BASE` | `http://127.0.0.1:8787` |
+| Server under test | 1st | `E2E_BASE` | `http://127.0.0.1:8787` (at an address that is not local, writes to `/api/` over HTTP are held back: `helpers/liveGuard.mjs`) |
 | Parallel workers | 2nd | `E2E_WORKERS` | `3` (each worker is a browser with a WebGL game; an idle 12-core M2 Pro takes 5-6, a busy or smaller machine fewer) |
 | Output directory | | `E2E_OUT` | `tests/e2e/out` (gitignored) |
 | Subset of tests | | `ONLY` | all, e.g. `ONLY="ghost\|shop"` |

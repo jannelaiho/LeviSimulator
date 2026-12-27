@@ -3,7 +3,8 @@ import { loadRoom, standRoom } from "./helpers/room.mjs";
 
 installNetPage({});
 const M = await loadRoom(`
-  export { Net } from "./src/net/index.ts";
+  export { ladlePose, tinOutPose } from "./src/newyeartin/pose.ts";
+export { Net } from "./src/net/index.ts";
   export { sampleFrom } from "./src/net/remotes.ts";
   export { buskPose, congaClock, congaPose, cuffPose, EMOTES, emoteDef, emoteFromBits, emoteToBits, isEmoting, peePose, POSES, remoteEmote, toolInHand } from "./src/player/emotes.ts";
   export { tourEmotePose } from "../places/levi/content/tours/pose.ts";
@@ -124,6 +125,8 @@ const relay = async (state) => {
     28: ["aiming at the skittles", (p) => M.molkkyAimPose(p, at, 2, 0.5)],
     29: ["knocking a snow cannon", (p) => M.knockPose(p, at, at)],
     30: ["shovelling", (p) => M.shovelPose(p, at / M.STROKE_S, 1, 1)],
+    31: ["holding a ladle over a fire", (p) => M.ladlePose(p, at)],
+    32: ["tipping tin into a bucket", (p) => M.tinOutPose(p, at)],
   };
   ok(same(Object.keys(M.POSES), Object.keys(activities)), "every activity is checked here");
   const still = JSON.stringify(M.newPose());

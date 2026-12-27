@@ -29,12 +29,16 @@ export function refuseWrites() {
   navigator.sendBeacon = (address, data) => (refused("POST", String(address)) ? false : beacon(address, data));
 }
 
+const guards = new WeakMap();
+
 /**
  * Every page this browser opens from here on, a step's own included, sends no write to the game's server over HTTP, with or
  * without `debug` in its address. The room's socket stays as it is. `take` names what was held back since the last call, or
- * gives null.
+ * gives null. A browser guarded before (by the suite's preload) keeps its guard.
  */
 export function guardWrites(browser) {
+  const before = guards.get(browser);
+  if (before) return before;
   const held = new Set();
   const open = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
@@ -53,13 +57,15 @@ export function guardWrites(browser) {
     );
     return context;
   };
-  return {
+  const guard = {
     take() {
       const line = [...held].join(", ");
       held.clear();
       return line ? `NOT SENT to the live game: ${line}` : null;
     },
   };
+  guards.set(browser, guard);
+  return guard;
 }
 
 /** The settings of helpers/players.mjs for one or more players in a room of their own in the live game, in the day's season and weather. */

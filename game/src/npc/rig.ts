@@ -156,7 +156,7 @@ export interface Pose {
 export type SmokePose = Pose & { cig?: number; cigPuff?: number };
 /** How far the arms are free to rest, and where the idle pose left them: anything that moves an arm afterwards keeps it. */
 export type RestPose = Pose & { rest?: number; restArms?: number };
-/** `steady`: how much a hand move that has to meet another hand holds the idle sway of the body still, 0 to 1. */
+/** `steady`: how far the body keeps to its pose, without idle sway, because a hand has to be at an exact place, 0 to 1. */
 export type HandPose = Pose & { held?: number; heldL?: boolean; heldTilt?: number; steady?: number };
 export type AnimatedPose = SmokePose & HandPose & RestPose;
 export type BlendPose = Omit<AnimatedPose, "skis"> & { skis: number };

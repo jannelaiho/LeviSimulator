@@ -1,6 +1,6 @@
 import { smooth01 } from "../math.ts";
 import * as THREE from "three";
-import type { Pose } from "../npc/rig";
+import type { HandPose, Pose } from "../npc/rig";
 import { FARM, HIP_H, newArmFrame, newBodyFrame, placeArm, placeBody } from "../npc/skeleton";
 import { rideArmIK, rideLegIK } from "./ridePose";
 
@@ -11,7 +11,10 @@ export const SHOVEL_EMOTE = 30;
 export const STROKE_S = 0.55;
 
 /** metres down the shaft from the upper hand to the lower one */
-const APART = 0.36;
+const APART = 0.33;
+/** metres right of the spine for the upper hand, and how far the chest turns so that the other arm reaches the shaft */
+const UPPER_X = 0.14;
+const OPEN = 0.35;
 const RATE = 24;
 const BODY = newBodyFrame();
 const ARM = newArmFrame();
@@ -43,21 +46,23 @@ export function shovelPose(p: Pose, at: number, scale: number, bulk: number): nu
   p.shovel = true;
   p.crouch = mix(0.16, 0.04, lift) + push * 0.3;
   p.torsoPitch = mix(0.5, 0.16, lift) + push;
-  p.torsoYaw = turn;
+  p.torsoYaw = turn - OPEN;
+  p.headYaw = OPEN;
   p.torsoRoll = p.pelvisYaw = 0;
   p.headPitch = mix(0.12, 0, lift);
   const hip = HIP_H - p.crouch;
   rideLegIK(p, -1, -0.16, 0.085 - hip, -0.26);
   rideLegIK(p, 1, 0.16, 0.085 - hip, 0.2);
   const y = mix(0.92, 1, lift);
-  const z = mix(-0.2, -0.11, lift) - push - 0.15 * Math.max(0, bulk - 1);
+  const z = mix(-0.235, -0.165, lift) - push - 0.15 * Math.max(0, bulk - 1);
   const cos = Math.cos(turn);
   const sin = Math.sin(turn);
-  rideArmIK(p, 1, (0.2 * cos + z * sin) / s, y / s - hip, (z * cos - 0.2 * sin) / s, bulk);
+  rideArmIK(p, 1, (UPPER_X * cos + z * sin) / s, y / s - hip, (z * cos - UPPER_X * sin) / s, bulk);
   SHAFT.set(-Math.sin(lean) * sin, -Math.cos(lean), -Math.sin(lean) * cos);
-  turnShaft(p, bulk, APART / s);
+  turnShaft(p, bulk, APART * (2 - bulk));
   rideArmIK(p, -1, SHAFT.x, SHAFT.y, SHAFT.z, bulk);
   p.skis = 0;
   p.poles = p.boardCarry = false;
+  (p as HandPose).steady = 1;
   return RATE;
 }

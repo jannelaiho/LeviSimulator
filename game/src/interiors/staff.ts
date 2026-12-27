@@ -212,7 +212,7 @@ function placeOf(st: Station, seed: number, slot: number): Place {
 }
 
 /** Goes about the work behind a counter: a few steps along it, then something to do, then the next. */
-export function staffPose(p: Pose, t: number, seed: number, st: Station): Pose {
+export function staffPose(p: Pose, t: number, seed: number, st: Station, bulk = 1): Pose {
   resetPose(p);
   const clock = t / SLOT_S + chance(seed, 5);
   const slot = Math.floor(clock);
@@ -295,9 +295,10 @@ export function staffPose(p: Pose, t: number, seed: number, st: Station): Pose {
   }
   overEdge(right, HANG_R, k);
   overEdge(left, HANG_L, k);
-  reachChest(p, false, right.x, right.y, right.z, mix(0.1, twistR, k), 1, past);
-  reachChest(p, true, left.x, left.y, left.z, mix(0.1, twist, k));
+  reachChest(p, false, right.x, right.y, right.z, mix(0.1, twistR, k), bulk, past);
+  reachChest(p, true, left.x, left.y, left.z, mix(0.1, twist, k), bulk);
   p.fistL = p.fistR = mix(0.15, grip, k);
+  hold.steady = k;
   if (code && k > 0.35) hold.held = code;
   return p;
 }

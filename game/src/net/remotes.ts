@@ -1181,11 +1181,12 @@ export class RemotePlayer {
 
   private poseFeatures(fr: UpdFrame): void {
     const { s, mode, flags, time, dt, world, y, drunk } = fr;
-    const tp = this.target;
+    const tp: HandPose = this.target;
     fr.armsUsed = false;
     fr.onSled = false;
     tp.shovel = false;
-    if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
+    tp.steady = 0;
+    if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0, undefined, this.look);
     const skiRate = (mode === "walk" || mode === "ski") && !(flags & F.down) ? remoteSkiPose(this.id, tp, time, this.look.scale, this.look.bulk) : null;
     if (skiRate !== null) {
       fr.rate = skiRate;
@@ -1293,7 +1294,6 @@ export class RemotePlayer {
     const tph = tp as HandPose;
     tph.held = 0;
     tph.heldTilt = 0;
-    tph.steady = 0;
     const throwing = this.held.at >= 0 && this.held.at < THROW_TOTAL;
     const climbing = mode === "walk" && climbFromWire(s.vcol) != null;
     let handling = false;

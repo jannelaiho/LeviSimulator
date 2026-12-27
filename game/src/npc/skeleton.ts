@@ -10,6 +10,9 @@ export { HIP_H, HIP_X, LEG, SHIN, THIGH } from "./legs";
 export const TORSO_Y = 0.05;
 export const SHOULDER_X = 0.165;
 export const SHOULDER_Y = 0.43;
+/** How far a lifted collarbone moves the shoulder out and up. */
+export const RAISE_WIDE = 0.035;
+export const RAISE_UP = 0.05;
 const RAISE_OUT = 0.24;
 const OVERHEAD_OUT = 0.26;
 /** How far an arm swings out to clear the head, for a shoulder angle and how far its collarbone is lifted; a hand that grips something overhead adds it to `armOut` to stay on it. */
@@ -73,8 +76,8 @@ export function placeArm(
   loc(
     a.upper,
     torso,
-    side * (SHOULDER_X * bulk + raise * 0.035),
-    SHOULDER_Y + (m?.shrug ?? 0) + raise * 0.05,
+    side * (SHOULDER_X * bulk + raise * RAISE_WIDE),
+    SHOULDER_Y + (m?.shrug ?? 0) + raise * RAISE_UP,
     0,
     left ? pose.shL : pose.shR,
     side * (left ? pose.twistL : pose.twistR),

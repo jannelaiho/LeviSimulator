@@ -1,9 +1,10 @@
 import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "./helpers/build.mjs";
+import { DRAWN_FIGURE, drawFigure } from "./helpers/drawnFigure.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export * from "./src/fishnet/pose.ts"; export { KNOCK_EMOTE, KNOCK_STANDS, knockPose, SWING_S } from "./src/snowcannon/pose.ts"; export { SHOVEL_EMOTE, shovelPose } from "./src/player/shovelPose.ts"; export { rollPose } from "./src/snowman/pose.ts"; export { FARM, newArmFrame, newBodyFrame, placeArm, placeBody } from "./src/npc/skeleton.ts"; export { takenByFriend } from "./src/player/workSpot.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose, benchPose } from "../places/levi/content/tours/pose.ts"; export { LISTEN_BITS } from "./src/cutscene/listen.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
+    contents: `export { emoteToBits, emoteFromBits, emoteDef, remoteEmote, toolInHand, GAME_EMOTE } from "./src/player/emotes.ts"; export * from "./src/fallentree/pose.ts"; export { STROKE } from "./src/fallentree/rules.ts"; export * from "./src/frozencar/pose.ts"; export * from "./src/player/loadPose.ts"; export * from "./src/minigames/poses.ts"; export * from "./src/fishnet/pose.ts"; export { KNOCK_EMOTE, KNOCK_STANDS, knockPose, SWING_S } from "./src/snowcannon/pose.ts"; export { SHOVEL_EMOTE, shovelPose } from "./src/player/shovelPose.ts"; export { rollPose } from "./src/snowman/pose.ts"; export { castOf, ROLES } from "./src/npc/body/cast.ts"; ${DRAWN_FIGURE} export { takenByFriend } from "./src/player/workSpot.ts"; export { riderPose } from "./src/sledhill/pose.ts"; export { mushPose, benchPose } from "../places/levi/content/tours/pose.ts"; export { LISTEN_BITS } from "./src/cutscene/listen.ts"; export { LOAD, LOADS, TOOL } from "./src/npc/loads.ts"; export { JOB_BOARDS } from "./src/jobs/rules.ts"; export { newPose } from "./src/npc/rig.ts"; export { idlePose } from "./src/npc/anim.ts"; export { FLAGS_MAX, withoutExtEmote } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -161,29 +162,41 @@ ok(M.heave(-1) === 0 && M.heave(M.HEAVE_S) === 0 && M.heave(M.HEAVE_S * 0.35) > 
   ok(finite(up) && Math.abs(up.elbowL - down.elbowR) < 0.05 && Math.abs(up.elbowL - up.elbowR) > 0.5, "the hands take turns on the net");
 }
 {
-  const hand = (p, left) => {
-    const body = M.newBodyFrame();
-    const arm = M.newArmFrame();
-    body.root.identity();
-    M.placeBody(body, p, 0);
-    M.placeArm(arm, body.torso, p, left, 1);
-    return [arm.fore.elements, [0, 4, 8].map((_, i) => arm.fore.elements[12 + i] - (M.FARM + 0.02) * arm.fore.elements[4 + i])];
+  const MOMENTS = 40;
+  const colour = { r: 0.5, g: 0.5, b: 0.5 };
+  const dressed = { jacket: colour, pants: colour, hat: colour, skin: colour, hair: colour, glove: colour };
+  const builds = {
+    "the smallest player": { scale: 0.88, bulk: 0.95 },
+    "an average player": { scale: 1, bulk: 1 },
+    "the largest player": { scale: 1.1, bulk: 1.18 },
+    "a stout safari tourist": { scale: 1.1, bulk: 1.24, cast: M.ROLES.safariTourist },
+    "a stooping pensioner": { scale: 0.8, bulk: 1, stoop: 0.22, cast: M.ROLES.pensioner },
   };
-  let worst = 0;
   let ahead = Infinity;
-  for (let at = 0; at < 1; at += 0.05) {
-    const p = M.newPose();
-    M.idlePose(p, 0, 0, 0);
-    M.shovelPose(p, at, 1, 1);
-    const [e, right] = hand(p, false);
-    const [, left] = hand(p, true);
-    const shaft = [0, 1, 2].map((i) => -Math.cos(p.poleR) * e[4 + i] - Math.sin(p.poleR) * e[8 + i]);
-    const to = left.map((v, i) => v - right[i]);
-    const along = to.reduce((sum, v, i) => sum + v * shaft[i], 0);
-    worst = Math.max(worst, Math.hypot(...to.map((v, i) => v - along * shaft[i])));
-    if (at < 0.2) ahead = Math.min(ahead, -(right[2] + 1.15 * shaft[2]));
+  for (const [who, build] of Object.entries(builds)) {
+    const look = { ...dressed, ...build, ...(build.cast && { cast: { ...M.castOf({ ...dressed, seed: 0.4 }), ...build.cast } }) };
+    let worst = 0;
+    for (let i = 0; i < MOMENTS; i++) {
+      const at = i / MOMENTS;
+      const p = M.newPose();
+      M.idlePose(p, 0, 0, 0);
+      M.shovelPose(p, at, look.scale, look.bulk);
+      const figure = drawFigure(M, p, look);
+      const right = figure.hand(false, 0.02);
+      const e = figure.arm(false).fore.elements;
+      const shaft = new M.Vector3(...[0, 1, 2].map((k) => -Math.cos(p.poleR) * e[4 + k] - Math.sin(p.poleR) * e[8 + k])).normalize();
+      const to = figure.hand(true, 0.02).sub(right);
+      worst = Math.max(worst, to.addScaledVector(shaft, -to.dot(shaft)).length());
+      if (at < 0.2 && look.scale === 1) ahead = Math.min(ahead, -(right.z + 1.15 * shaft.z));
+    }
+    ok(worst < 0.05, `both hands of ${who} stay on the shovel (${worst.toFixed(3)} m)`);
   }
-  ok(worst < 0.05, `both hands stay on the shovel (${worst.toFixed(3)} m)`);
+  const big = builds["the largest player"];
+  const own = M.newPose();
+  const seen = M.newPose();
+  M.shovelPose(own, 0, big.scale, big.bulk);
+  M.remoteEmote(79, M.emoteToBits(M.SHOVEL_EMOTE), seen, 3, false, 0, big);
+  ok(seen.shL === own.shL && seen.shR === own.shR && seen.steady === 1, "a friend shovels with the arms of their own build");
   ok(ahead > 0.4, `the blade goes in ahead of the feet (${ahead.toFixed(2)} m)`);
   const walk = M.newPose();
   walk.hipL = 0.5;

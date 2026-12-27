@@ -45,6 +45,12 @@ ok(signX > square[0] + 50 && Math.abs(signZ - square[1]) < 1, "the sign hangs be
   ok(!M.shellsUp(at(-40), null) && !M.shellsUp(at(M.SHOW_S + 20), null), "and not before or after");
   ok(!M.shellsUp(at(0), 5) && M.shellsUp(at(-3000), 0.4) && M.shellsUp(at(-3000), -15), "near the real New Year only the real clock counts");
 
+  const down = (s, real = null) => M.roomMusicAt(at(s), real) < 0.5;
+  ok(down(-9) && down(60) && down(M.SHOW_S + 5), "a room's music is turned down from the countdown to the last shell of a game midnight");
+  ok(!down(-15) && !down(M.SHOW_S + 20) && M.roomMusicAt(at(-15), null) === 1, "and plays at its own level before and after");
+  ok(!down(-3000, 0.5) && down(-3000, 0.1) && down(-3000, -4) && !down(-3000, -6), "on the real night it is down from the real countdown for five minutes");
+  ok(down(30, 8) && down(30, -12), "and for a game midnight that falls outside those");
+
   const YAW_TO_SHOW = -Math.PI / 2;
   const stand = (rig, o = {}) => {
     const tilt = new M.SkyTilt([0, 0], [400, 0]);

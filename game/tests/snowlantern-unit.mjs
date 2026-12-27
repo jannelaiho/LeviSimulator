@@ -644,8 +644,8 @@ const ROOM = M.LANTERN_ROOM_ID;
   b.book.remove(over);
   const spot = new M.LanternKeep();
   spot.hear(3, "t3", M.PUT, [5, 500, 0, 1], 1e9);
-  spot.hear(4, "t4", M.PUT, [6, 1000, 0, 1], 1e9);
   spot.hear(1, "t1", M.PUT, [7, 1000, 0, M.BUILT], 1e9);
+  spot.hear(4, "t4", M.PUT, [6, 1000, 0, 1], 1e9);
   spot.leave(1, 1e9);
   ok(
     !spot.hear(3, "t3", M.PUT, [5, 1000, 0, 1], 1e9).relay &&

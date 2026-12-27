@@ -1,0 +1,279 @@
+import { buildArt } from "./helpers/art.mjs";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+installBrowserStubs();
+const out = await buildArt({
+  contents: `
+export { REMARKS, remarksFor, Noticing } from "./src/social/remarks.ts";
+export { JustNow } from "./src/social/justNow.ts";
+export { WEAPON_IDS, isGun } from "./src/combat/weapons.ts";
+export { wx } from "./src/weather/state.ts";
+export { seasonAt } from "./src/season/calendar.ts";`,
+});
+const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const DEC = M.seasonAt(Date.UTC(2026, 11, 12, 10));
+const JAN = M.seasonAt(Date.UTC(2027, 0, 20, 10));
+const MARCH = M.seasonAt(Date.UTC(2027, 2, 10, 10));
+const MAY = M.seasonAt(Date.UTC(2027, 4, 22, 10));
+
+const VENUES = ["sauna", "bar", "club", "restaurant", "shop", "rental"].map((kind) => ({ id: kind, kind, name: `The ${kind}`, door: [0, 0] }));
+const ROLES =
+  "local tourist drunk instructor skier boarder kid liftop partier patrol bouncer bartender police hunter herder guide snowshoer photographer camper lost reindeer dog".split(
+    " ",
+  );
+const NOW = 1000;
+
+/** An ordinary morning in March: nothing has happened and the weather is plain. */
+const moment = ({ at, ...o } = {}) => {
+  const just = new M.JustNow();
+  just.t = NOW;
+  just.car = 7;
+  const m = {
+    role: "local",
+    x: 5,
+    z: 0,
+    hour: 10,
+    times: 1,
+    just,
+    wx: { ...M.wx, tempC: -6, hereC: -6, season: MARCH },
+    venue: (id) => VENUES.find((v) => v.id === id),
+    s: {
+      time: 5000,
+      player: { x: 0, z: 0, mode: "walk", onRoad: false, pisteId: null },
+      stats: { energy: 80, warmth: 80, intox: 0, hangover: 0, bladder: 0, hasSkis: false },
+      brawl: { bans: {}, heat: 0 },
+      drive: { vehicles: [] },
+    },
+    ...o,
+  };
+  at?.(m);
+  return m;
+};
+const happened = (what, ago, more) => (m) => {
+  Object.assign(m.just[what], { t: NOW - ago, x: 0, z: 0 });
+  more?.(m);
+};
+const cameFrom = (venue, more) =>
+  happened("cameOut", 10, (m) => {
+    m.just.venue = venue;
+    more?.(m);
+  });
+const car = (v, x = 0) => happened("outOfCar", 10, (m) => m.s.drive.vehicles.push({ id: 7, x, z: 0, kind: "car", damage: 0, stolen: true, ...v }));
+const holds =
+  (item, sips = 4) =>
+  (m) =>
+    (m.s.carry = { hand: { item, sips, total: 5 } });
+const armed = (id) => (m) => (m.s.crime = { weapon: { id, dur: 1 } });
+const stats = (o) => (m) => Object.assign(m.s.stats, o);
+const player = (o) => (m) => Object.assign(m.s.player, o);
+const weather = (o) => (m) => Object.assign(m.wx, o);
+const all =
+  (...fs) =>
+  (m) => {
+    for (const f of fs) f(m);
+  };
+const hour = (h, more) => (m) => {
+  m.hour = h;
+  more?.(m);
+};
+const by = (role, at) => (m) => {
+  m.role = role;
+  at(m);
+};
+const noJacket = (m) => (m.s.coat = { at: "club" });
+const far = (m) => (m.x = 60);
+const chase = (m) => (m.s.wanted = { phase: "chase", level: 2 });
+
+/** For each remark: a moment in which it is true, and moments just beside it in which it is not. */
+const SCENES = {
+  fell: [happened("fell", 10), happened("fell", 60), happened("fell", 10, far), by("kid", happened("fell", 10))],
+  "fell-kid": [by("kid", happened("fell", 10)), happened("fell", 10)],
+  "fell-on-skis": [
+    by(
+      "skier",
+      happened("fell", 10, (m) => (m.just.fellOnSkis = true)),
+    ),
+    by("skier", happened("fell", 10)),
+    happened("fell", 10, (m) => (m.just.fellOnSkis = true)),
+  ],
+  "off-lift-on-foot": [happened("offLift", 10), happened("offLift", 10, stats({ hasSkis: true })), happened("offLift", 10, far)],
+  "off-lift": [happened("offLift", 10, stats({ hasSkis: true })), happened("offLift", 10)],
+  "smashed-car": [car({ damage: 60 }), car({ damage: 10 }), car({ damage: 60 }, 80)],
+  "not-your-car": [car({}), car({ own: true }), car({ leftBy: {} }), car({ kind: "kicksled" }), car({ stolen: false })],
+  "police-car": [car({ kind: "police" }), car({})],
+  snowcat: [car({ kind: "snowcat" }), car({})],
+  kicksled: [car({ kind: "kicksled" }), car({})],
+  "through-the-ice": [happened("wentThroughIce", 60), happened("wentThroughIce", 200)],
+  dipped: [happened("dipped", 60), happened("dipped", 60, weather({ hereC: 2 })), happened("dipped", 200)],
+  "from-the-sauna": [
+    cameFrom("sauna", stats({ warmth: 100 })),
+    cameFrom("sauna"),
+    cameFrom("bar", stats({ warmth: 100 })),
+    cameFrom("sauna", all(stats({ warmth: 100 }), weather({ hereC: 3 }))),
+  ],
+  "thrown-out": [cameFrom("bar", (m) => (m.s.brawl.bans.bar = 6000)), cameFrom("bar"), cameFrom("bar", (m) => (m.s.brawl.bans.bar = 4000))],
+  "from-the-club": [cameFrom("club"), cameFrom("club", noJacket), cameFrom("club", (m) => (m.s.brawl.bans.club = 6000)), cameFrom("bar")],
+  "from-food": [cameFrom("restaurant"), cameFrom("shop"), cameFrom("restaurant", (m) => (m.just.cameOut.x = 30)), cameFrom("a cabin")],
+  "from-the-shop": [cameFrom("shop"), cameFrom("bar")],
+  "from-the-rental": [cameFrom("rental", stats({ hasSkis: true })), cameFrom("rental")],
+  peed: [happened("peed", 10), happened("peed", 10, far), happened("peed", 90)],
+  "peed-kid": [by("kid", happened("peed", 10)), happened("peed", 10)],
+  "needs-toilet": [stats({ bladder: 85 }), stats({ bladder: 60 })],
+  chased: [chase, (m) => (m.s.wanted = { phase: "none", level: 0 })],
+  gun: [armed("rifle"), armed("pole"), by("hunter", armed("rifle")), by("kid", armed("rifle"))],
+  snowball: [armed("snowball"), armed("pole")],
+  "snowball-kid": [by("kid", armed("snowball")), armed("snowball")],
+  "odd-thing": [armed("chicken"), armed("snowball"), armed("pistol")],
+  "no-jacket": [noJacket, all(noJacket, weather({ hereC: 3 })), (m) => (m.s.coat = { at: null })],
+  "no-jacket-kid": [by("kid", noJacket), noJacket],
+  "skis-on-road": [
+    player({ mode: "ski", onRoad: true }),
+    player({ mode: "ski" }),
+    player({ onRoad: true }),
+    all(player({ mode: "ski", onRoad: true }), stats({ board: true })),
+    all(player({ mode: "ski", onRoad: true }), stats({ xcSkis: "classic" })),
+  ],
+  "on-foot-on-piste": [by("skier", player({ pisteId: "p1" })), by("skier", player({ pisteId: "p1", mode: "ski" })), by("skier", () => {})],
+  "freezing-beer": [all(holds("beer"), weather({ hereC: -15 })), holds("beer"), all(holds("coffee"), weather({ hereC: -15 }))],
+  "hot-drink": [all(holds("coffee"), weather({ hereC: -15 })), all(holds("beer"), weather({ hereC: -15 }))],
+  "late-coffee": [hour(23, holds("coffee")), holds("coffee"), hour(23, holds("beer"))],
+  "last-sip": [holds("beer", 1), holds("beer", 2)],
+  "smoke-or-breath": [all((m) => (m.s.carry = { smoke: { drags: 3 } }), weather({ hereC: -15 })), (m) => (m.s.carry = { smoke: { drags: 3 } })],
+  drunk: [stats({ intox: 70 }), stats({ intox: 30 }), by("kid", stats({ intox: 70 }))],
+  hungover: [stats({ hangover: 60 }), hour(17, stats({ hangover: 60 })), stats({ hangover: 60, intox: 40 })],
+  "worn-out": [stats({ energy: 5 }), stats({ energy: 40 })],
+  freezing: [stats({ warmth: 10 }), stats({ warmth: 50 })],
+  "standing-about": [
+    (m) => (m.just.stillFor = 120),
+    (m) => (m.just.stillFor = 20),
+    all(
+      (m) => (m.just.stillFor = 120),
+      (m) => (m.times = 2),
+    ),
+  ],
+  again: [(m) => (m.times = 3), (m) => (m.times = 2), (m) => (m.times = 11)],
+  "again-kid": [by("kid", (m) => (m.times = 3)), by("kid", (m) => (m.times = 2))],
+
+  "storm-coming": [weather({ closingIn: 12 }), weather({ closingIn: null }), weather({ closingIn: 0 })],
+  storm: [weather({ kind: "blizzard", k: 1 }), weather({ kind: "blizzard", k: 0.1 }), weather({ kind: "powder", k: 1 })],
+  "storm-kid": [by("kid", weather({ kind: "blizzard", k: 1 })), weather({ kind: "blizzard", k: 1 })],
+  powder: [weather({ kind: "powder", k: 1 }), weather({ kind: "powder", k: 0.2 }), weather({ kind: "blizzard", k: 1 })],
+  "powder-morning": [weather({ kind: "powder", k: 1 }), hour(20, weather({ kind: "powder", k: 1 }))],
+  "cold-snap": [weather({ kind: "cold", k: 1 }), weather({ kind: "cold", k: 0.2 })],
+  squeak: [weather({ squeak: true }), () => {}],
+  bluebird: [weather({ kind: "bluebird", k: 1 }), weather({ kind: "bluebird", k: 0.2 })],
+  slush: [by("skier", hour(14, weather({ slush: 0.8 }))), by("skier", weather({ slush: 0.1 }))],
+  ice: [by("skier", weather({ ice: 0.8 })), by("skier", weather({ ice: 0.1 })), by("skier", hour(2, weather({ ice: 0.8 })))],
+  thaw: [weather({ hereC: 3 }), weather({ hereC: 0.4 })],
+
+  "small-hours": [hour(4), hour(7), hour(1)],
+  "past-midnight": [by("drunk", hour(1)), by("drunk", hour(23)), by("drunk", hour(4))],
+  early: [hour(6), hour(9), hour(4)],
+  "polar-noon": [hour(12, weather({ season: DEC })), hour(12), hour(15, weather({ season: DEC })), hour(12, weather({ season: DEC, kind: "bluebird", k: 1 }))],
+  "sun-comes-back": [weather({ season: DEC }), weather({ season: JAN }), () => {}],
+  "always-dark": [by("tourist", hour(17, weather({ season: DEC }))), by("tourist", hour(17)), by("tourist", hour(12, weather({ season: DEC })))],
+  "early-dark": [hour(15.2, weather({ season: JAN })), hour(12, weather({ season: JAN })), hour(15.2), hour(15.2, weather({ season: DEC }))],
+  "light-evening": [hour(21.5, weather({ season: MAY })), hour(21.5), hour(21.5, weather({ season: DEC })), hour(15, weather({ season: MAY }))],
+  "late-kid": [by("kid", hour(22)), by("kid", hour(15)), hour(22)],
+  late: [hour(23), hour(20), hour(23, weather({ season: MAY }))],
+};
+
+const ids = M.REMARKS.map((r) => r.id);
+ok(new Set(ids).size === ids.length, "every remark has a name of its own");
+const untested = ids.filter((id) => !SCENES[id]);
+ok(!untested.length, `every remark has its moments below${untested.length ? `, but not ${untested}` : ""}`);
+
+const idsAt = (at) => M.remarksFor(moment({ at })).map((r) => r.id);
+for (const [id, [when, ...not]] of Object.entries(SCENES)) {
+  const said = idsAt(when).includes(id);
+  const wrong = not.findIndex((at) => idsAt(at).includes(id));
+  ok(
+    said && wrong < 0,
+    `"${id}" is said when it is true, and only then${said ? "" : " (never said)"}${wrong < 0 ? "" : ` (said in wrong moment ${wrong + 1})`}`,
+  );
+}
+
+const plain = ROLES.flatMap((role) => M.remarksFor(moment({ role })).map((r) => `${role}: ${r.id}`));
+ok(!plain.length, `nobody finds anything to remark on in an ordinary moment${plain.length ? ` (${plain})` : ""}`);
+const busy = all(happened("fell", 5), stats({ intox: 90, energy: 1 }), weather({ kind: "blizzard", k: 1 }));
+ok(
+  ["police", "lost", "reindeer", "dog"].every((role) => !M.remarksFor(moment({ role, at: (m) => busy(Object.assign(m, { role })) })).length),
+  "the police, the lost and the animals keep their own lines",
+);
+
+const text = (l, m) => (typeof l === "string" ? l : l(m));
+const lines = M.REMARKS.flatMap((r) => r.say.map((l) => ({ id: r.id, line: text(l, moment({ at: SCENES[r.id][0] })) })));
+const odd = lines.filter(({ line }) => line.length > 110 || !/[.?!]$/.test(line) || /undefined|null|NaN/.test(line));
+ok(!odd.length, `all ${lines.length} lines are short and whole${odd.length ? `: ${JSON.stringify(odd)}` : ""}`);
+const carried = M.WEAPON_IDS.filter((id) => !M.isGun(id) && id !== "snowball").flatMap((id) => {
+  const m = moment({ at: armed(id) });
+  return M.remarksFor(m).flatMap((r) => r.say.map((l) => text(l, m)));
+});
+ok(
+  carried.every((l) => / an? [a-z]/.test(l) && !/undefined/.test(l)),
+  "whatever is carried is called by its name",
+);
+ok(
+  M.REMARKS.filter((r) => r.who?.includes("kid")).every((r) => r.who.length === 1),
+  "children share no line with the grown-ups",
+);
+
+const noticing = new M.Noticing();
+const fallen = moment({ at: happened("fell", 5) });
+const first = [0, 0, 0].map(() => noticing.pick(fallen, () => 0));
+ok(
+  new Set(first).size === 3 && !first.includes(null) && noticing.pick(fallen, () => 0) === null,
+  "a line rests once it is said, and then there is nothing to add",
+);
+fallen.just.t += 301;
+fallen.just.fell.t = fallen.just.t;
+ok(first.includes(noticing.pick(fallen, () => 0)), "and comes back after five minutes");
+ok(new M.Noticing().pick(fallen, () => 0.99) === null, "not every remark is made");
+const both = moment({ at: all(happened("fell", 5), stats({ energy: 1 }), weather({ kind: "blizzard", k: 1 })) });
+ok(M.REMARKS.find((r) => r.id === "fell").say.includes(new M.Noticing().pick(both, () => 0)), "what just happened goes before the weather");
+
+const p = { x: 0, z: 0, mode: "lift", speed: 0, venueId: null };
+const s = { player: p, stats: {}, interior: null, dips: 4, ice: { plunges: 2 }, drive: { current: -1 } };
+const just = new M.JustNow();
+const never = (what) => just[what].t === Number.NEGATIVE_INFINITY;
+const step = (o = {}, more = {}) => {
+  Object.assign(p, o);
+  Object.assign(s, more);
+  just.update(1, s);
+};
+step();
+ok(["fell", "offLift", "outOfCar", "cameOut", "dipped", "wentThroughIce", "peed"].every(never), "a loaded game brings no news");
+step({ mode: "walk", x: 500 });
+ok(never("offLift"), "a jump away from a lift is not a ride to its end");
+step({ mode: "lift" });
+step({ mode: "ski", x: 501 });
+ok(just.offLift.t === just.t && just.offLift.x === 501, "getting off a lift is noticed");
+step({ mode: "crashed", fallWearingSkis: true });
+step({ mode: "crashed" });
+ok(just.fell.t === just.t - 1 && just.fellOnSkis, "a fall counts once, with what was on the feet");
+step({ mode: "drive" }, { drive: { current: 3 } });
+step({ mode: "walk" }, { drive: { current: -1 } });
+ok(just.outOfCar.t === just.t && just.car === 3, "getting out of a car remembers which");
+step({ mode: "drive" });
+step({ mode: "walk" });
+ok(just.outOfCar.t === just.t - 2, "getting out of somebody else's car does not");
+step({ mode: "inside" }, { interior: { id: "v1" }, dips: 5 });
+step({ mode: "walk" }, { interior: null });
+ok(just.cameOut.t === just.t && just.venue === "v1" && just.dipped.t === just.t - 1, "leaving a room and a dip are noticed");
+step({ pee: { t: 0 } });
+step({ pee: null }, { ice: { plunges: 3 } });
+ok(just.peed.t === just.t && just.wentThroughIce.t === just.t, "so are the ice giving way and a pause by a tree");
+const stood = just.stillFor;
+step();
+step({ speed: 2 });
+ok(stood > 0 && just.stillFor === 0, "standing still ends with the first step");
+
+console.log(bad ? `${bad} FAILED` : "all passed");
+process.exit(bad ? 1 : 0);

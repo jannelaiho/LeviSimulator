@@ -12,6 +12,7 @@ import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { shortLabel } from "../ui/choiceLayout";
 import { mmToClock } from "../events/schedule";
 import { wxReport } from "../weather/report";
+import { wx } from "../weather/state";
 import { actionById } from "../player/actions";
 import { seatUse } from "../world/seats";
 import { subtitles, type Sub } from "../ui/subtitles";
@@ -47,6 +48,8 @@ import {
   wayLine,
   type InviteKind,
 } from "./rules";
+import { JustNow } from "./justNow";
+import { Noticing } from "./remarks";
 import { isAlcohol, takeFrom } from "./give";
 import { cueHand } from "../hands/cue";
 import { drinkName } from "../sim";
@@ -97,6 +100,10 @@ export class NpcSocial {
   private cheerT = 0;
   private subs: Sub[] = [];
   private menuFor: Body | null = null;
+  private readonly just = new JustNow();
+  private readonly noticing = new Noticing();
+  private spokenTo: Body | null = null;
+  private timesInARow = 0;
 
   constructor(private d: NpcSocialDeps) {
     const talk = actionById("talk");
@@ -138,6 +145,14 @@ export class NpcSocial {
     if (!n) return false;
     const b = n.body;
     this.rapport.set(b, rapportAfter(this.rapport.get(b) ?? 0, "talk"));
+    this.timesInARow = b === this.spokenTo ? this.timesInARow + 1 : 1;
+    this.spokenTo = b;
+    const seen = this.force === null ? this.notice(s, b, this.timesInARow) : null;
+    if (seen) {
+      b.onTalk?.(s.player.x, s.player.z);
+      this.say(b, seen);
+      return true;
+    }
     if ((this.force === null ? this.rng() : 0) > 0.45) return false;
     const w = safeWx();
     const line = smallTalk({
@@ -154,6 +169,23 @@ export class NpcSocial {
     b.onTalk?.(s.player.x, s.player.z);
     this.say(b, line);
     return true;
+  }
+
+  private notice(s: SimState, b: Body, times: number): string | null {
+    return this.noticing.pick(
+      {
+        role: b.role ?? "tourist",
+        x: b.x,
+        z: b.z,
+        hour: hourOfDay(s),
+        s,
+        wx,
+        just: this.just,
+        times,
+        venue: (id) => this.d.world.features.venues.find((v) => v.id === id),
+      },
+      this.rng,
+    );
   }
 
   private nextHappening(s: SimState): string | null {
@@ -234,15 +266,17 @@ export class NpcSocial {
       const w = safeWx();
       this.say(
         b,
-        smallTalk({
-          role,
-          hour: hourOfDay(s),
-          tempC: w?.tempC ?? null,
-          wxName: w?.event?.name ?? null,
-          next: this.nextHappening(s),
-          roll: this.rng(),
-          roll2: this.rng(),
-        }) ?? "Nice day. Well. A day.",
+        this.notice(s, b, 1) ??
+          smallTalk({
+            role,
+            hour: hourOfDay(s),
+            tempC: w?.tempC ?? null,
+            wxName: w?.event?.name ?? null,
+            next: this.nextHappening(s),
+            roll: this.rng(),
+            roll2: this.rng(),
+          }) ??
+          "Nice day. Well. A day.",
       );
     }
   }
@@ -378,6 +412,7 @@ export class NpcSocial {
     }
     if (paused) return;
     this.t += dt;
+    this.just.update(dt, s);
     const p = s.player;
     const inside = s.interior?.id ?? (p.mode === "inside" ? (p.venueId ?? "in") : "");
     if (inside && !this.wasInside) {
@@ -468,15 +503,17 @@ export class NpcSocial {
       if (f.lineT && this.t > f.lineT && dPl < 6) {
         f.lineT = this.t + 40 + this.rng() * 40;
         const w = safeWx();
-        const l = smallTalk({
-          role: q.role ?? "tourist",
-          hour: hourOfDay(s),
-          tempC: w?.tempC ?? null,
-          wxName: w?.event?.name ?? null,
-          next: this.nextHappening(s),
-          roll: this.rng(),
-          roll2: this.rng(),
-        });
+        const l =
+          this.notice(s, q, 0) ??
+          smallTalk({
+            role: q.role ?? "tourist",
+            hour: hourOfDay(s),
+            tempC: w?.tempC ?? null,
+            wxName: w?.event?.name ?? null,
+            next: this.nextHappening(s),
+            roll: this.rng(),
+            roll2: this.rng(),
+          });
         if (l) this.say(q, l);
       }
       k++;

@@ -97,13 +97,37 @@ const drawView = ({ at, offset, fov, type = "image/png" }) => {
 export async function warmCloseUps(page) {
   await page.evaluate(drawView, { offset: [4, 2, 4], fov: 45 });
 }
-const CANVAS_SHOT_OPTIONS = ["at", "offset", "fov", "when", "timeout"];
+const CANVAS_SHOT_OPTIONS = ["at", "offset", "fov", "when", "both", "timeout"];
+/** Runs in the page. No hand move of these kinds goes past `t` while it holds, so that a slow page cannot draw one player's ahead of the other's. */
+const holdMoves = ({ own, friend = own, t }) => {
+  const { local, remote } = window.__levi.hands;
+  const queue = Object.getPrototypeOf(local.q);
+  const { step } = queue;
+  if (step.holds) throw new Error("canvasShot: this page is already waiting for a picture with `both`");
+  const kindOf = (q) => (q === local.q ? own : friend);
+  const held = function (...args) {
+    const next = step.apply(this, args);
+    if (this.cur?.kind === kindOf(this) && this.cur.t > t) this.cur.t = t;
+    return next;
+  };
+  held.holds = true;
+  queue.step = held;
+  const there = (q) => q.cur?.kind === kindOf(q) && q.cur.t === t;
+  return {
+    met: () => there(local.q) && [...remote.map.values()].some((e) => there(e.q)),
+    where: () =>
+      `the own ${own} was at ${local.q.cur?.kind === own ? local.q.cur.t.toFixed(2) : "no"} s, the friend's ${friend} at ${[...remote.map.values()].map(({ q }) => (q.cur?.kind === friend ? q.cur.t.toFixed(2) : "no")).join(" and ") || "no"} s`,
+    release: () => void (queue.step = step),
+  };
+};
 /**
  * A picture read from the game's canvas, for when `page.screenshot` times out (two players at a large size in a cloud session).
  * No HUD: only the scene. `offset` ([dx, dy, dz] from `at`, the player without it) looks from another side; without it the game
  * camera is used. `when` runs in the page and the frame is drawn in the same task it first returns true, to catch a punch landing.
- * In a room `at` is in room metres, as for `closeUps`. Returns the file. Throws when `when` did not come true in `timeout` ms, for
- * a name that is not a text, for an option it does not know and when the camera would stand outside the room of the point.
+ * `both: { own: "clink", t: 0.45 }` draws the page's own hand move and a friend's (`friend`, when theirs is another kind) both `t`
+ * seconds in: the one ahead waits there for the other. In a room `at` is in room metres, as for `closeUps`. Returns the file.
+ * Throws when `when` or `both` did not come true in `timeout` ms, for a name that is not a text, for an option it does not know and
+ * when the camera would stand outside the room of the point.
  */
 export async function canvasShot(page, label, options = {}) {
   if (typeof label !== "string" || !label)
@@ -112,24 +136,32 @@ export async function canvasShot(page, label, options = {}) {
     );
   const unknown = Object.keys(options).filter((key) => !CANVAS_SHOT_OPTIONS.includes(key));
   if (unknown.length) throw new Error(`canvasShot "${label}": no such option as ${unknown.join(", ")}; it takes ${CANVAS_SHOT_OPTIONS.join(", ")}`);
-  const { at = null, offset = null, fov = 45, when = null, timeout = 15000 } = options;
+  const { at = null, offset = null, fov = 45, when = null, both = null, timeout = both ? 60000 : 15000 } = options;
+  if (both && !(typeof both.own === "string" && both.t > 0))
+    throw new Error('canvasShot: `both` needs the kind of the own hand move and a time, as { own: "clink", t: 0.45 }');
   if (at && !offset) throw new Error("canvasShot: `at` needs an `offset` to look at it from");
   const shot = await page.evaluate(`new Promise((resolve, reject) => {
     const draw = ${drawView};
     const when = ${when ?? "null"};
+    const moves = ${both ? `(${holdMoves})(${JSON.stringify(both)})` : "null"};
+    const finish = (done, value) => {
+      moves?.release();
+      done(value);
+    };
     const end = performance.now() + ${Number(timeout)};
     const tick = () => {
       try {
-        if (!when || when()) resolve(draw(${JSON.stringify({ at, offset, fov, type: "image/jpeg" })}));
-        else if (performance.now() > end) resolve(null);
+        if ((!moves || moves.met()) && (!when || when())) finish(resolve, draw(${JSON.stringify({ at, offset, fov, type: "image/jpeg" })}));
+        else if (performance.now() > end) finish(resolve, { late: moves?.where() ?? "" });
         else requestAnimationFrame(tick);
       } catch (e) {
-        reject(e);
+        finish(reject, e);
       }
     };
     tick();
   })`);
-  if (!shot) throw new Error(`canvasShot "${label}": \`when\` did not come true in ${timeout} ms`);
+  if (shot.late !== undefined)
+    throw new Error(`canvasShot "${label}": \`${both ? "both" : "when"}\` did not come true in ${timeout} ms${shot.late && `: ${shot.late}`}`);
   if (offset && shot.outside)
     throw new Error(
       `canvasShot "${label}": the page is in a room and the camera would stand outside the room of the point, so the picture would be a wall. In a room \`at\` is in room metres, as \`state.interior.x\` and \`z\` are, not world metres; keep \`offset\` inside the walls`,

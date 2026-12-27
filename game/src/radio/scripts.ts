@@ -1,6 +1,7 @@
 import { rng } from "../audio/songs";
 import { pickAt } from "../math.ts";
-import { LIBRARY, PRESENTERS, STATION, type Item } from "./station";
+import { countdown, firstNewsOfTheYear, MIDNIGHT_GREETING, newYearReminder, newYearTalk, withNewYearJokes } from "./newYearTalk";
+import { LIBRARY, PRESENTERS, STATION, turn, type Item } from "./station";
 import type { Surprise } from "./surprises";
 
 export interface RadioWorld {
@@ -77,9 +78,6 @@ export interface Line {
 
 type R = () => number;
 const pick = <T>(r: R, a: readonly T[]): T => pickAt(a, r());
-
-/** the next of `a` each time the day comes to an item of this kind, so that nothing is said twice in an hour */
-const turn = <T>(it: Item, a: readonly T[]): T => a[((it.nth + it.start / 86400) | 0) % a.length];
 
 function temp(w: RadioWorld): string {
   return `${w.tempC < 0 ? "minus " : ""}${Math.abs(Math.round(w.tempC))}`;
@@ -255,6 +253,18 @@ function lyricsLine(i: number, r: R): string | null {
   return l.lyrics.length ? pick(r, l.lyrics) : null;
 }
 
+const JOKES = [
+  "A listener asks if the aurora can be heard. No. Please stop listening to it.",
+  "A reminder that the sauna is not a place for business calls.",
+  "I have been asked to say that the lost-and-found box is now full. Of mittens.",
+  "If you are skiing while listening to this: please don't.",
+  "Kippis to everyone in the gondola. Yes, all of you. I can hear you.",
+  "In the studio today: me, a kettle and a reindeer-skin rug that judges me.",
+  "Somebody has written in to say the music is too cheerful. We are looking into it.",
+  "The studio window has frozen shut. This is good news for the neighbours.",
+];
+const NEW_YEAR_ROUND = withNewYearJokes(JOKES);
+
 export function scriptFor(it: Item, w: RadioWorld): Line[] {
   const r = rng(it.seed ^ 0x5bd1e995);
   const host = PRESENTERS[it.presenter];
@@ -263,6 +273,7 @@ export function scriptFor(it: Item, w: RadioWorld): Line[] {
   const S = STATION;
   switch (it.kind) {
     case "ident":
+      if (firstNewsOfTheYear(it)) return [{ at: 0.2, who: S.name, text: MIDNIGHT_GREETING }];
       return [
         {
           at: 3.4,
@@ -272,13 +283,14 @@ export function scriptFor(it: Item, w: RadioWorld): Line[] {
       ];
     case "news": {
       texts.push(`${w.clock}. The news, read by ${host.full}.`);
+      if (firstNewsOfTheYear(it)) texts.push("The first news of the year. Nothing has happened yet.");
       const surprise = surpriseLine(r, w);
       if (surprise) texts.push(surprise);
       texts.push(...weatherNow(r, w));
       texts.push(liftsLine(r, w));
       texts.push(trafficLine(r, w));
       texts.push(policeLine(r, w, it));
-      if (w.season === "nye") texts.push("A reminder: fireworks are pointed at the sky, not at the hotel.");
+      if (w.season === "nye") texts.push(newYearReminder(it));
       else if (w.market) texts.push(w.market);
       break;
     }
@@ -296,18 +308,8 @@ export function scriptFor(it: Item, w: RadioWorld): Line[] {
       texts.push(
         turn(it, [`It is ${w.clock}, ${temp(w)} degrees.`, `${w.clock} on ${S.name}. ${Temp(w)} outside.`, `${Temp(w)} degrees. Wear the other hat as well.`]),
       );
-      texts.push(
-        turn(it, [
-          "A listener asks if the aurora can be heard. No. Please stop listening to it.",
-          "A reminder that the sauna is not a place for business calls.",
-          "I have been asked to say that the lost-and-found box is now full. Of mittens.",
-          "If you are skiing while listening to this: please don't.",
-          "Kippis to everyone in the gondola. Yes, all of you. I can hear you.",
-          "In the studio today: me, a kettle and a reindeer-skin rug that judges me.",
-          "Somebody has written in to say the music is too cheerful. We are looking into it.",
-          "The studio window has frozen shut. This is good news for the neighbours.",
-        ]),
-      );
+      texts.push(turn(it, w.season === "nye" ? NEW_YEAR_ROUND : JOKES));
+
       if (next)
         texts.push(
           pick(r, [`Next: ${next.artist}, "${next.title}".`, `Here is "${next.title}". Sorry in advance.`, `Coming up: ${next.artist}. Brace yourselves.`]),
@@ -315,6 +317,7 @@ export function scriptFor(it: Item, w: RadioWorld): Line[] {
       break;
     }
     case "special":
+      if (it.special === "countdown") return countdown(it, who);
       texts.push(...special(it, r, w));
       break;
     case "ad":
@@ -327,6 +330,8 @@ export function scriptFor(it: Item, w: RadioWorld): Line[] {
 
 function special(it: Item, r: R, w: RadioWorld): string[] {
   switch (it.special) {
+    case "newyear":
+      return newYearTalk(it);
     case "snow":
       return [
         "The snow report.",

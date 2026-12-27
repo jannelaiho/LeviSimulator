@@ -417,3 +417,30 @@ export function sting(c: BaseAudioContext, bank: Bank, out: AudioNode, t: number
   for (const iv of [0, 4, 7]) sample(c, bank, out, "strings", t + 1.05, key + 12 + iv, 2.0, 0.35);
   return key;
 }
+
+const PIP_LEVEL = 0.16;
+/** six pips, the last one long and on the hour */
+export function timeSignal(c: BaseAudioContext, out: AudioNode, hour: number, from: number): OscillatorNode[] {
+  const pips: OscillatorNode[] = [];
+  for (let n = 5; n >= 0; n--) {
+    const t = hour - n;
+    if (t < from) continue;
+    const len = n ? 0.1 : 0.5;
+    const o = c.createOscillator();
+    o.frequency.value = 1000;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(PIP_LEVEL, t + 0.005);
+    g.gain.setValueAtTime(PIP_LEVEL, t + len);
+    g.gain.linearRampToValueAtTime(0, t + len + 0.01);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + len + 0.02);
+    o.onended = () => {
+      o.disconnect();
+      g.disconnect();
+    };
+    pips.push(o);
+  }
+  return pips;
+}

@@ -223,6 +223,58 @@ await assert.rejects(clock.set(new Date(Date.now() - 86_400_000).toISOString(), 
 await assert.rejects(clock.set(new Date(Date.now() + 3 * 86_400_000).toISOString(), []), /too far to step through.*reload: true/);
 assert.equal(readFileSync(clockFile, "utf8"), "0\n", "a refused jump moves nothing");
 
+const DAY = Date.parse("2026-12-31T21:00:00Z");
+const SLOWEST_HEARD_MS = 8500;
+const jump = async (seconds, { evaluateMs = 40, reloadMs = null } = {}) => {
+  writeFileSync(clockFile, "0\n");
+  let wall = DAY;
+  let told = -Infinity;
+  const steps = [];
+  const page = {
+    evaluate: async (_, [, ms]) => {
+      steps.push(ms / 1000);
+      wall += evaluateMs;
+      told = wall;
+    },
+    waitForFunction: async () => {
+      wall = Math.max(wall, told + SLOWEST_HEARD_MS);
+    },
+  };
+  const reload = async (_, whileAway) => {
+    whileAway();
+    wall += reloadMs;
+  };
+  const fake = shiftedClock(clockFile, {
+    now: () => wall,
+    sleep: async (ms) => {
+      wall += ms + 15;
+    },
+  });
+  const late = await fake.set(new Date(DAY + seconds * 1000).toISOString(), [page, page], reloadMs === null ? null : reload);
+  const offset = Number(readFileSync(clockFile, "utf8"));
+  assert.equal(offset, steps.at(-1) ?? 0, "server and pages end on the same offset");
+  assert.ok(Number.isInteger(offset), "the Worker's clock reads whole seconds only");
+  assert.ok(
+    steps.every((s, i) => s >= (steps[i - 1] ?? 0)),
+    "never backwards",
+  );
+  return { steps, late, past: (wall + offset * 1000 - DAY) / 1000 - seconds };
+};
+for (const seconds of [0, 3, 6.5, 7, 30, 61, 66, 67, 73, 599.4, 600]) {
+  const { steps, late, past } = await jump(seconds);
+  assert.ok(past >= 0 && past < 0.5, `a jump of ${seconds} s ends ${past} s past the time asked for`);
+  assert.ok(Math.abs(late - past) < 0.001, "and says so");
+  assert.ok(
+    steps.every((s, i) => s - (steps[i - 1] ?? 0) <= 60),
+    "in steps the room survives",
+  );
+}
+assert.ok((await jump(600, { evaluateMs: 1000 })).past < 0.5, "slow pages do not make it late");
+assert.ok((await jump(3 * 86_400, { reloadMs: 50_000 })).past < 0.5, "a reload lands early and steps the rest");
+assert.ok((await jump(30, { reloadMs: 5000 })).past < 0.5, "a reload for a short jump does not go back");
+const slowReload = await jump(3 * 86_400, { reloadMs: 200_000 });
+assert.ok(slowReload.late > 79 && slowReload.late < 82, `a reload that takes too long says how late it is: ${slowReload.late}`);
+
 await assert.rejects(dateTogether([{ evaluate: async () => false }], "2026-12-31T23:59:00"), /cannot read/);
 await dateTogether([{ evaluate: async () => true }], "2026-12-31T23:59");
 

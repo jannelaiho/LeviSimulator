@@ -16,6 +16,7 @@ let asked = false;
 export const popCardOpen = (): boolean => hideShown !== null;
 export const askedCardOpen = (): boolean => asked;
 export const closePopCard = (): void => hideShown?.();
+export const racePlateUp = (): boolean => !!document.querySelector(".clock-plate.on:not(.off)");
 
 export function popCard(card: HTMLElement, showS: number): PopCard {
   let open = false;

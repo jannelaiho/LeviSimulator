@@ -1,4 +1,4 @@
-// Run against a local server serving a fresh build: cd game && npm run build && npx wrangler dev --port 8787 &
+// Run against a local server serving a fresh build: cd game && npm run build && npx wrangler dev --local --port 8787 &
 // npm run webcam-stills -- http://127.0.0.1:8787 [camera id …]
 import fs from "node:fs";
 import { chromium } from "playwright";

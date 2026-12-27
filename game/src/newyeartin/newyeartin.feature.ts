@@ -308,7 +308,7 @@ class NewYearTin {
     if (c.out < 0) {
       const was = isReady(c);
       c.melt += dt;
-      if (Math.floor(c.melt / 0.9) !== Math.floor((c.melt - dt) / 0.9)) audio.play("fireCrackle", this.fire, { gain: 0.5 });
+      if (Math.floor(c.melt / 0.9) !== Math.floor((c.melt - dt) / 0.9)) audio.play("fireCrackle", this.fire, { gain: 1.1 });
       if (!was && isReady(c) && c.by === 0) this.say(HOST.ready);
       if (c.by ? this.friendGone(c.by) : c.melt > IDLE_S) this.drop();
       return;
@@ -317,7 +317,7 @@ class NewYearTin {
     c.out += dt;
     if (passes(was, c.out, SPLASH_S)) {
       audio.play("splash", this.bucket, { gain: 0.35, pitch: 1.5 });
-      audio.play("hiss", this.bucket, { gain: 1 });
+      audio.play("hiss", this.bucket, { gain: 0.45 });
     }
     if (steams && c.out > SPLASH_S && c.out < SPLASH_S + 1.4 && Math.floor(was / 0.2) !== Math.floor(c.out / 0.2))
       this.ctx.get("breath").steam(this.bucket.x, this.bucket.y, this.bucket.z);

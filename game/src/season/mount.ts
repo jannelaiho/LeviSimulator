@@ -26,7 +26,7 @@ import { liftClosedReason, UPPER_TOP_M } from "../weather/runtime";
 import { fmtTemp } from "../weather/events";
 import { toursOf } from "../../../places/levi/content/tours/state";
 import { onSeasonChange, season, seasonWallMs, toRealNewYear } from "./index";
-import { type BurstLog, FireworksShow, type Launch } from "./fireworks";
+import { type BurstLog, FireworksShow, heardFrom, type Launch } from "./fireworks";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import type { Wheels } from "../player/wheels";
 import type { LocalHands } from "../hands/local";
@@ -80,7 +80,6 @@ export interface SeasonSpots {
   stand: [number, number, number];
   elfLoop: Pt[];
 }
-const EAR_UP = 1.6;
 const STALL_FRONT_M = 1.0;
 const STALL_HALF_W = 1.6;
 const STAND_FRONT_M = 0.9;
@@ -701,14 +700,12 @@ export class SeasonWx {
     this.crowdAt = null;
   }
 
-  /** Where the show is heard from: a room's camera is not in the world, so indoors it is the player at the door. */
   private camPos = new THREE.Vector3();
 
   update(dt: number, s: SimState, camera: THREE.Camera, viewportH: number, paused: boolean): void {
     const t0 = performance.now();
     this.time += dt;
-    if (s.interior || s.player.mode === "inside") this.camPos.set(s.player.x, s.player.y + EAR_UP, s.player.z);
-    else this.camPos.copy(camera.position);
+    heardFrom(this.camPos, s, camera.position);
     const sea = season();
     const now = wx.now;
     const h = hh(now);

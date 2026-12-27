@@ -5,10 +5,17 @@ import { FlashGate } from "../comfort/flashes";
 import { calmMotion } from "../comfort/motion";
 import { hash01 } from "../npc/rng";
 import { quality } from "../render/quality";
+import type { SimState } from "../sim/types";
 import "./fireworksAudio";
 
 const G = 9.81;
 const SOUND = 343;
+const EAR_UP = 1.6;
+/** Where the show is heard from: a room's camera is not in the world, so indoors it is the player at the door. */
+export function heardFrom(out: THREE.Vector3, s: Pick<SimState, "interior" | "player">, camera: THREE.Vector3): THREE.Vector3 {
+  const p = s.player;
+  return s.interior || p.mode === "inside" ? out.set(p.x, p.y + EAR_UP, p.z) : out.copy(camera);
+}
 const LAUNCH_HEARD = 250;
 const FAR_SOUND = 150;
 const FAR_SHARE = 16;

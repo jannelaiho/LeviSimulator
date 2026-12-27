@@ -7,7 +7,7 @@ const out = await build({
       export { audio, GameAudio, wallInto } from "./src/audio/index.ts";
       export { Engine } from "./src/audio/engine.ts";
       export { playRecipe } from "./src/audio/sfx.ts";
-      export { FireworksShow } from "./src/season/fireworks.ts";
+      export { FireworksShow, heardFrom } from "./src/season/fireworks.ts";
       import "./src/season/fireworksAudio.ts";
       export { midnightShow, FINALE_S, SHOW_S } from "./src/season/newYear.ts";
       export { PerspectiveCamera } from "three";
@@ -173,11 +173,15 @@ check(wallGain >= 0.2 && wallGain <= 0.5 && wallOut === "amb", `the wall lets ${
   const room = new m.PerspectiveCamera();
   room.position.set(2, 1.5, 3);
   const fw = new m.FireworksShow(() => 0, true);
-  const door = room.position.clone().set(0, 2, 30);
+  const inRoom = { interior: { id: "v0" }, player: { mode: "inside", x: 0, y: 0.4, z: 400 } };
+  const door = m.heardFrom(room.position.clone(), inRoom, room.position);
+  check(door.x === 0 && door.y === 2 && door.z === 400, "a player in a room listens from their place in the village");
+  const out = m.heardFrom(door.clone(), { interior: null, player: { ...inRoom.player, mode: "walk" } }, room.position);
+  check(out.equals(room.position), "and from the camera when outdoors");
   fw.launch({ t: 0, x: 0, z: 0, kind: "peony", size: 1, seed: 7 }, 0, door);
   for (let t = 0; t < 8; t += DT) fw.update(DT, room, 720, false, door);
   check(
-    names.includes("fwLaunch") && names.includes("fwBoom") && !names.includes("fwBoomFar"),
+    !names.includes("fwLaunch") && names.includes("fwBoomFar") && !names.includes("fwBoom"),
     "in a room the show is heard from the player's place in the village, not from the room's camera",
   );
 }

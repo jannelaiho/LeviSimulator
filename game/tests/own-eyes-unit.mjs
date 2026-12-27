@@ -6,7 +6,7 @@ const g = await bundleWorld(`
 export * as THREE from "three";
 export { setPrefs } from "./src/ui/prefs.ts";
 export { CameraRig, CLOSEST } from "./src/player/cameraRig.ts";
-export { eyesFit, OwnEyes } from "./src/player/ownEyes.ts";
+export { cameraTaken, eyesFit, OwnEyes } from "./src/player/ownEyes.ts";
 export { pinchNotch } from "./src/ui/pinch.ts";
 export { watches } from "./src/season/skyTilt.ts";
 `);
@@ -64,6 +64,40 @@ ok(!g.eyesFit(state({}, { ice: { swim: { t: 0 } } }), free, false), "seen from o
 ok(!g.eyesFit(state(), free, true), "seen from outside: a ride or a game");
 ok(!g.eyesFit(state({ mode: "ski", trick: { flip: 1, spin: 0 } }), free, false), "seen from outside: a flip");
 ok(!g.eyesFit(state({}, { brawl: { heat: 1, downT: 0 } }), free, false), "seen from outside: a fight");
+
+{
+  const idle = () => ({
+    scene: false,
+    phone: { selfie: false },
+    choice: { isOpen: false },
+    features: {
+      ride: { riding: null },
+      tours: { riding: false },
+      heliFly: { flight: null },
+      join: { busy: null },
+      minigames: { current: null },
+      events: { karaoke: { active: false } },
+    },
+  });
+  const taken = (w) => g.cameraTaken(w.scene, w.phone, { get: (name) => w.features[name] }, w.choice);
+  ok(taken(idle()) === false, "nothing has the camera while nothing is going on");
+  const takers = {
+    "a film or the dream": (w) => (w.scene = true),
+    "a selfie": (w) => (w.phone.selfie = true),
+    "the bus ride": (w) => (w.features.ride.riding = { t: 0 }),
+    "a tour": (w) => (w.features.tours.riding = true),
+    "a flown helicopter": (w) => (w.features.heliFly.flight = { t: 0 }),
+    "joining somebody": (w) => (w.features.join.busy = { t: 0 }),
+    "a mini-game": (w) => (w.features.minigames.current = { id: "molkky" }),
+    "the choice wheel": (w) => (w.choice.isOpen = true),
+    karaoke: (w) => (w.features.events.karaoke.active = true),
+  };
+  for (const [name, start] of Object.entries(takers)) {
+    const w = idle();
+    start(w);
+    ok(taken(w) === true, `takes the camera: ${name}`);
+  }
+}
 
 {
   const stander = { speed: 0, mode: "walk" };

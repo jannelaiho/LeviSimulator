@@ -115,13 +115,14 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   const chosen = profiles.store.active;
   const saved = profiles.activeSave();
   if (!saved || !deserialize(saved)) fresh = true;
-  if (fresh && !MEET_START) {
+  const filmSeen = run.filmSeen === chosen?.id;
+  run.filmSeen = null;
+  if (fresh && !MEET_START && !filmSeen) {
     g.cover.drop();
     title.hide();
     hud.root.style.display = "none";
-    if (!run.filmSeen) await showFilm(g);
+    await showFilm(g);
   }
-  run.filmSeen = false;
   if (!allHere(g)) {
     const how = atHotel ? "hotel" : fresh ? "fresh" : profiles.flyIn ? "fly" : "play";
     if (!(await waitForRest(g, how, fresh && !MEET_START))) return backToTitle(g);

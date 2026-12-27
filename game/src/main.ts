@@ -75,7 +75,7 @@ async function main(): Promise<void> {
     g.cover.arrive(() => g.loading.hide());
     g.profiles.playBehindCover();
   } else if (start && g.profiles.choose(start.id)) {
-    g.run.filmSeen = !!start.filmSeen;
+    g.run.filmSeen = start.filmSeen ? start.id : null;
     g.cover.arrive(() => g.loading.hide());
     g.profiles.playBehindCover(start.how);
   } else g.loading.hide();

@@ -234,14 +234,23 @@ const TOLD = "error The rest of the game did not arrive. Check your connection a
 }
 
 {
-  const t = beginLate(false, { fresh: true, answers: true }, (g) => (g.run.filmSeen = true));
+  const t = beginLate(false, { fresh: true, answers: true }, (g) => (g.run.filmSeen = "own"));
   await settled();
   t.asks[0].arrive();
   await t.over;
+  ok(t.g.hud.root.style.display !== "none" && t.g.run.playing, "and the trip has its HUD");
   ok(
     said() === "Waking the village…,hide,begin" && !t.g.run.filmSeen,
     "the new page does not show the film a second time, and a later new trip shows it again",
   );
+}
+
+{
+  const t = beginLate(false, { fresh: true, answers: true }, (g) => (g.run.filmSeen = "another"));
+  await settled();
+  t.asks[0].arrive();
+  await t.over;
+  ok(said().startsWith("intro,") && t.g.hud.root.style.display !== "none", "somebody else's new trip in that page gets its film");
 }
 
 const duringFilm = async (change) => {

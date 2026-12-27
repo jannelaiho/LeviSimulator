@@ -39,8 +39,8 @@ export interface Run {
   keepPlace: boolean;
   /** The save of the trip last left for the title on this page. */
   left: string | null;
-  /** This page was opened again after the arrival film of the trip it starts. */
-  filmSeen: boolean;
+  /** The character whose trip this page was opened again for, after its arrival film. */
+  filmSeen: string | null;
   timeScale: number;
   virtMs: number;
   guideFirst: (() => string | null) | null;

@@ -81,15 +81,15 @@ run() {
 posted() { grep -qx posted "$STAGES"; }
 unposted() { ! posted || { cat "$tmp/out" >&2; echo 'FAIL a record was posted' >&2; exit 1; }; }
 no_browser_tests() { ! grep '^e2e' "$STAGES" >&2 || { echo 'FAIL the browser tests ran' >&2; exit 1; }; }
-
-BODY='No issue' run 2 'test:pr: no test was run: the description of pull request 5 links no issue'
-[ ! -s "$STAGES" ]
-NO_PULL=1 waited() {
+waited() {
   local rc=0
   (cd "$repo/game" && sh ../tools/pr.sh --wait 1) >"$tmp/waited" 2>&1 || rc=$?
   [ "$rc" = "$1" ] && grep -Fq "ended with exit $1" "$tmp/waited" || { echo "FAIL --wait gave exit $rc, not $1" >&2; cat "$tmp/waited" >&2; exit 1; }
 }
-CHECK_RC=1 run 1 'test:pr: T0 FAILED'
+
+BODY='No issue' run 2 'test:pr: no test was run: the description of pull request 5 links no issue'
+[ ! -s "$STAGES" ]
+NO_PULL=1 CHECK_RC=1 run 1 'test:pr: T0 FAILED'
 BODY='No issue' CHECK_RC=1 run 1 'test:pr: T0 FAILED' --no-record
 ORDER_RC=3 run 3 'merge-order: pull request 9 goes first'
 [ ! -s "$STAGES" ]

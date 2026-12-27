@@ -131,7 +131,6 @@ export class LanternKeep {
   leave(id: number, now: number): void {
     if (id <= 0) return;
     this.handOver(id, now, false);
-    this.trimRoom(now, MAY_RETURN_MS);
   }
 
   sweep(live: ReadonlySet<number>, now: number): void {

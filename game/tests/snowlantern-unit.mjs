@@ -753,6 +753,14 @@ const ROOM = M.LANTERN_ROOM_ID;
       "and when they stay away, the three left longest ago go",
     );
   }
+  const slow = crowded();
+  slow.leave(1, T + 2 * HOUR);
+  slow.sweep(new Set(), T + 2 * HOUR + 60_000);
+  slow.hear(9, "t9", M.PUT, [1, 40000, 0, M.BUILT], T + 2 * HOUR + 61_000);
+  ok(slow.list.length === 16 && gone(slow) === 0, "nor while a page takes a minute to load, whether the room sweeps or another begins a lantern");
+  slow.hear(1, "t1", M.ASK, [], T + 2 * HOUR + 90_000);
+  slow.sweep(new Set([1, 9]), T + 3 * HOUR);
+  ok(slow.list.length === 16 && gone(slow) === 0, "and none go once it is back");
   const restart = new M.LanternKeep();
   restart.load(JSON.parse(JSON.stringify(crowded().save())));
   restart.sweep(new Set(), T + 2 * HOUR);

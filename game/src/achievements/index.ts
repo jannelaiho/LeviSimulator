@@ -16,6 +16,10 @@ import { AchEngine, cleanChar, type CharAch, type Env, type Grant, type Owed } f
 import { AchStore } from "./store";
 import { AchApp, rewardText } from "./app";
 import { onFeedStat } from "../player/frostafeed";
+import { season, seasonDateMoved, toRealNewYear } from "../season";
+import { tinMark } from "../newyeartin/castMark";
+import { VILLAGE_SQUARE } from "../sim/hopSpots";
+import { forgetNewYear, noNewYear, tellNewYear } from "./newYear";
 
 export interface AchOptions {
   world: World;
@@ -33,21 +37,35 @@ const POLL = 0.25;
 const TOAST_GAP = 15_000;
 const ROOM_GAP = 60_000;
 const QID = "achv";
+const TIN_LOOK_S = 5;
+
+function tinRead(): boolean {
+  try {
+    return localStorage.getItem(tinMark()) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function localTest(): boolean {
+  const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  return local && /[?&]achvtest\b/.test(location.search);
+}
 
 function mayEarn(): boolean {
-  const q = location.search;
   const dev = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
-  if (!dev && !/[?&]debug\b/.test(q)) return true;
-  const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  return local && /[?&]achvtest\b/.test(q);
+  if (!dev && !/[?&]debug\b/.test(location.search)) return true;
+  return localTest();
 }
 
 export class Achievements {
   readonly store = new AchStore();
   readonly live = mayEarn();
+  private readonly anyDate = localTest();
   private engines = new Map<string, AchEngine>();
   private env: Env;
   private t = 0;
+  private tinT = TIN_LOOK_S;
   private saveT = 0;
   private pending: Grant[] = [];
   private toastAt = 0;
@@ -131,6 +149,7 @@ export class Achievements {
       venues: f.venues.length,
     };
     const summit = f.spawns.find((s) => s.id === "summit");
+    const square = (this.o.world as { stats?: { square?: readonly number[] } }).stats?.square ?? VILLAGE_SQUARE;
     return {
       t,
       pistes,
@@ -139,6 +158,8 @@ export class Achievements {
       coop: new Set(QUESTS.filter((q) => q.coop).map((q) => q.id)),
       aurora: 0,
       remotes: 0,
+      square: { x: square[0], z: square[1] },
+      newYear: noNewYear(),
     };
   }
 
@@ -157,6 +178,13 @@ export class Achievements {
     const env = this.env;
     env.aurora = weather.aurora;
     env.remotes = this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
+    const ny = (env.newYear ??= noNewYear());
+    if (this.anyDate || !seasonDateMoved()) tellNewYear(ny, season(), toRealNewYear());
+    else forgetNewYear(ny);
+    if (!ny.tinRead && (this.tinT += step) >= TIN_LOOK_S) {
+      this.tinT = 0;
+      ny.tinRead = tinRead();
+    }
     const un = progOf(state).unlocked;
     for (const l of c.looks) if (!un.includes(l)) un.push(l);
     if (!this.live) {

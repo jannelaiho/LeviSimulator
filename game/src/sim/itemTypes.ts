@@ -28,6 +28,7 @@ export type ItemId =
   | "lohikeitto"
   | "hernekeitto"
   | "mammi"
+  | "nakit"
   | "leipajuusto"
   | "nieria"
   | "poropizza"

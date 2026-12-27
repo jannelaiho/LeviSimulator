@@ -64,7 +64,7 @@ is software rendering, which works but is several times slower: see `GPU_ARGS` i
 ```sh
 cd game
 npm run build                                   # the server serves game/dist
-npx wrangler dev --port 8787 --ip 127.0.0.1 --var FEED_DEBUG:1   # terminal 1: local Worker + rooms + feed
+npx wrangler dev --local --port 8787 --ip 127.0.0.1 --var FEED_DEBUG:1   # terminal 1: local Worker + rooms + feed
 npm run test:e2e -- http://127.0.0.1:8787       # terminal 2
 ```
 
@@ -148,7 +148,7 @@ example `--do "L.commands.push({type:'teleport',x:0,z:0,yaw:0})"`; what it retur
 need every frame and are slow there. The Playwright click timeout is raised to 120 s: its old 30 s failed at the
 character creator's Create button (#369).
 
-Server and script notes that apply to every script here: a build served by `npx wrangler dev --port 8787` or
+Server and script notes that apply to every script here: a build served by `npx wrangler dev --local --port 8787` or
 `npx vite preview --port 8787` must exist first (`npx vite build`); a scratch script run with `run.sh --one <name> low
 <file>` needs the `// e2e: <name> <low|full>` header on its first lines, and `E2E_OUT` need not exist (`shot()` and
 `run.sh` create it).

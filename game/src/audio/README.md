@@ -64,6 +64,7 @@ audio.play(name, pos?, opts?);   // returns false if skipped (unknown name, voic
 | `cannonHum`, `cannonKnock` | a snow cannon running well (overlap with a `Repeat`), and one with ice in its fan | |
 | `hoof`, `snort` | a reindeer's step in snow with its tendon click, a reindeer blowing | |
 | `bandNote` | one note of the street band (`places/levi/content/streetlife`), from the instrument bank; `opts.pitch` is the rate, `opts.speed` the seconds | `0` tuba, `1` accordion, `2` clarinet |
+| `fizz` | half a second of a burning sparkler, outside the 24 voices; `season/sparklerCrowd.ts` strings them together for the two nearest | |
 | `sledDistant` | a snowmobile far away on the fell (positional, use a large `ref`) | |
 
 `step` also takes `opts.speed` (m/s): slow steps roll heel-to-toe and crunch longer, running steps are sharper.

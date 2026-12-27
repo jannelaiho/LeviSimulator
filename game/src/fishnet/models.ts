@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import { GeoBag, type MatClass } from "../interiors/geo";
-import type { FindId } from "./finds";
+import { drawLump, lumpLow } from "../newyeartin/lump";
+import { seedOfToken } from "../newyeartin/kept";
+import { type FindId, isFind } from "./finds";
 import type { NetPlace } from "./place";
 
 type Draw = (b: GeoBag) => void;
@@ -152,17 +154,41 @@ const BOARD_GAP = 0.38;
 const TOP_Y = 1.86;
 const PINE = "#b98d5c";
 
+const LUMP_AT = { x: -0.56, z: -0.075 } as const;
+/** With a lump on the board the ski lies this much nearer the wall, so that no shape of lump reaches into it. */
+const SKI_BACK = 0.06;
+const LUMP_M = 0.085;
+const LUMP_FOOT = { w: 0.19, h: 0.016, d: 0.06 } as const;
+const LUMP_SINKS = 0.003;
+const TIN_INDOORS = "#8f9aa5";
+
+/** New Year's tin on a strip of dark wood as wide as the widest lump, at the end of the top board, in front of where the ski lies. */
+function keptLump(b: GeoBag, seed: number): void {
+  b.push(LUMP_AT.x, TOP_Y + BOARD_T, LUMP_AT.z, 0.2);
+  b.box(0, 0, 0, LUMP_FOOT.w, LUMP_FOOT.h, LUMP_FOOT.d, "#5b4634");
+  b.push(0, LUMP_FOOT.h - LUMP_SINKS - lumpLow(seed) * LUMP_M, 0);
+  drawLump(b, seed, LUMP_M, TIN_INDOORS);
+  b.pop();
+  b.pop();
+}
+
+/** `words` is a shelf's list as a room layout carries it: find ids, and the seed of a kept tin lump. */
+export function drawShelfOf(b: GeoBag, words: readonly string[]): void {
+  drawShelf(b, words.filter(isFind), words.map(seedOfToken).find((seed) => seed !== null) ?? null);
+}
+
 /** Every find has its own place, so the gaps show what is still in the lake. */
-export function drawShelf(b: GeoBag, finds: readonly FindId[]): void {
-  const at = (id: FindId, x: number, y: number) => {
-    b.push(x, y + BOARD_T, 0);
+export function drawShelf(b: GeoBag, finds: readonly FindId[], tin: number | null = null): void {
+  const at = (id: FindId, x: number, y: number, z = 0) => {
+    b.push(x, y + BOARD_T, z);
     DRAW[id](b);
     b.pop();
   };
   for (let i = 0; i <= BOARDS.length; i++) b.box(0, TOP_Y - i * BOARD_GAP, 0, SHELF_W, BOARD_T, BOARD_D, PINE);
   const foot = TOP_Y - BOARDS.length * BOARD_GAP;
   for (const side of [-1, 1]) b.box((side * SHELF_W) / 2, foot, 0, 0.03, TOP_Y - foot + BOARD_T, BOARD_D, PINE);
-  if (finds.includes("ski")) at("ski", 0, TOP_Y);
+  if (finds.includes("ski")) at("ski", 0, TOP_Y, tin === null ? 0 : SKI_BACK);
+  if (tin !== null) keptLump(b, tin);
   BOARDS.forEach((row, i) => {
     const y = TOP_Y - (i + 1) * BOARD_GAP;
     row.forEach((id, k) => {

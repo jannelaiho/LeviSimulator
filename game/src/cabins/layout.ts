@@ -2,6 +2,7 @@ import { exitDoor, FACE, hashStr, L, LOG_ROOM, Rand, type InteriorLayout } from 
 import { ADMIRE } from "../interiors/knots";
 import { standFurniture } from "../interiors/furniture";
 import type { FindId } from "../fishnet/finds";
+import { tinToken } from "../newyeartin/kept";
 import type { DecorId } from "./catalogue";
 
 const PI = Math.PI;
@@ -22,7 +23,7 @@ export const CATALOGUE_AT = { x: 0.5, z: -1.1, r: 1.1 } as const;
 
 export const SHELF_AT = { x: -0.95, z: 1.9, r: 0.95 } as const;
 
-export function cabinLayout(id: string, name: string, decor: readonly DecorId[], finds: readonly FindId[] = [], guest = false): InteriorLayout {
+export function cabinLayout(id: string, name: string, decor: readonly DecorId[], finds: readonly FindId[] = [], guest = false, tinWire = 0): InteriorLayout {
   const seed = hashStr(id + ":home");
   const l = new L(new Rand(seed));
   const has = (d: DecorId) => decor.includes(d);
@@ -96,8 +97,8 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
     l.solid(W / 2 - 0.55, D / 2 - 0.55, 0.85, 0.85);
   }
 
-  if (finds.length) {
-    l.prop("findShelf", SHELF_AT.x, D / 2 - 0.13, { yaw: FACE.north, s: finds.join(" ") });
+  if (finds.length || tinWire) {
+    l.prop("findShelf", SHELF_AT.x, D / 2 - 0.13, { yaw: FACE.north, s: (tinWire ? [...finds, tinToken(tinWire)] : finds).join(" ") });
     l.solid(SHELF_AT.x, D / 2 - 0.13, 1.55, 0.26);
   }
 

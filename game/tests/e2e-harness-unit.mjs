@@ -175,7 +175,7 @@ let frames = 0, asked = 0;
 globalThis.window = {
   __e2eDraw: 0,
   __seed: { run: async (n) => { frames += n; asked = window.__e2eDraw || asked; window.__e2eDraw = 0; window.__levi.state.time += window.__leviClock.debugOffsetMs && 700 - window.__levi.state.time; } },
-  __levi: { state: { time: 100 } },
+  __levi: { state: { time: 100, clockShared: true } },
   __leviClock: { debugOffsetMs: 0, timeScale: 0.5 },
 };
 globalThis.document = { getElementById: () => null };
@@ -204,7 +204,16 @@ for (const time of [{ hour: 12 }, "12:00", Number.NaN, undefined])
 console.log("O", await worldTogether([page], null, 4000), window.__leviClock.debugOffsetMs);
 window.__leviClock.debugOffsetMs = 0;
 await setClock(page, "00:12");
-console.log("C", window.__leviClock.debugOffsetMs);`,
+console.log("C", window.__leviClock.debugOffsetMs);
+const { state } = window.__levi;
+Object.assign(state, { clockShared: false, time: 1500 });
+window.__leviClock.debugOffsetMs = 0;
+console.log("F", await worldTo(page, 720), state.time, window.__leviClock.debugOffsetMs);
+console.log("G", await worldTogether([page], 60), state.time, window.__leviClock.debugOffsetMs);
+await worldTogether([page], null, 4000).catch((e) => console.log("I", e.message));
+page.waitForFunction = async () => { throw new Error("Timeout"); };
+Object.defineProperty(state, "time", { get: () => 100, set() {} });
+await worldTo(page, 720).catch((e) => console.log("J", e.message));`,
   [],
   {},
 );
@@ -216,6 +225,11 @@ const notNumbers = hours.lines.filter((line) => line.startsWith("N "));
 ok(notNumbers.length === 8 && notNumbers.every((line) => line.includes("minutes from midnight, got")), "they refuse a time that is not a finite number");
 ok(has(hours, /^O 4000 4000$/), "and worldTogether still takes the offset of the other pages");
 ok(has(hours, /^C 2704000$/), "and setClock still takes a time just after midnight");
+
+ok(has(hours, /^F true 2160 0$/), "worldTo moves the time of an offline page, on to the next noon");
+ok(has(hours, /^G null 2940 0$/), "and worldTogether does so too");
+ok(has(hours, /^I .*offline/), "an offset, which an offline page does not read, is refused there");
+ok(has(hours, /^J .*did not follow the clock/), "and a time that does not follow is never passed over in silence");
 
 const entered = fake(
   "entered",

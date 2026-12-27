@@ -816,32 +816,54 @@ function refuseHours(minutes) {
   if (minutes > 0 && minutes < 24) throw new Error(`the clock is set in minutes from midnight, got ${minutes}: 18:00 is 18 * 60, and 00:18 is 24 * 60 + 18`);
 }
 
+/** Runs in the page: moves its clock on to `m` and returns its offset, or null offline, where the game reads no offset and its own time is set. */
+const clockTo = (m) => {
+  const s = window.__levi.state,
+    c = window.__leviClock;
+  const ahead = (((m - (s.time % 1440)) % 1440) + 1440) % 1440;
+  if (!s.clockShared) {
+    s.time += ahead;
+    return null;
+  }
+  c.debugOffsetMs += (ahead * 1000) / c.timeScale;
+  return c.debugOffsetMs;
+};
+/** False on an offline page. One that has just come online reads the room's clock a moment later. */
+async function sharesClock(page) {
+  if (await page.evaluate(() => window.__leviNet?.client.status === "online" && !window.__levi.state.clockShared)) await sharedClock(page);
+  return page.evaluate(() => !!window.__levi.state.clockShared);
+}
+async function clockReached(page, minutes) {
+  if (standing.has(page)) await page.evaluate(() => window.__seed.run(2));
+  if (!(await until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000)))
+    throw new Error(`the game's time did not follow the clock to ${minutes} minutes from midnight within 10 s: is the page paused or hidden?`);
+  return true;
+}
+
+/** Moves the page's clock on to `minutes` from midnight, online or offline; throws when the game's time does not follow. */
 export async function worldTo(page, minutes) {
   refuseHours(minutes);
-  await page.evaluate((m) => {
-    const s = window.__levi.state,
-      c = window.__leviClock;
-    c.debugOffsetMs += (((((m - (s.time % 1440)) % 1440) + 1440) % 1440) * 1000) / c.timeScale;
-  }, minutes);
-  if (standing.has(page)) await page.evaluate(() => window.__seed.run(2));
-  return until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
+  await sharesClock(page);
+  await page.evaluate(clockTo, minutes);
+  return clockReached(page, minutes);
 }
 
 /**
- * worldTo for several players: one offset, worked out on the first page and set on all, so they stay together.
- * Returns it; `worldTogether([page], null, offset)` gives it to a page that joined or reloaded.
+ * worldTo for several players: one offset, worked out on the first page online and set on all, so they stay together.
+ * Returns it; `worldTogether([page], null, offset)` gives it to a page that joined or reloaded. It is null when every page is offline.
  */
 export async function worldTogether(pages, minutes, offset) {
   if (minutes != null || offset == null) refuseHours(minutes);
-  offset ??= await pages[0].evaluate((m) => {
-    const s = window.__levi.state,
-      c = window.__leviClock;
-    return c.debugOffsetMs + (((((m - (s.time % 1440)) % 1440) + 1440) % 1440) * 1000) / c.timeScale;
-  }, minutes);
-  await Promise.all(pages.map((page) => page.evaluate((ms) => (window.__leviClock.debugOffsetMs = ms), offset)));
-  if (minutes != null)
-    for (const page of pages) await until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
-  return offset;
+  const online = [];
+  for (const page of pages) {
+    if (await sharesClock(page)) online.push(page);
+    else if (minutes == null) throw new Error("worldTogether: a page is offline, where the game reads no offset; give the minutes from midnight");
+    else await page.evaluate(clockTo, minutes);
+  }
+  if (online.length) offset ??= await online[0].evaluate(clockTo, minutes);
+  await Promise.all(online.map((page) => page.evaluate((ms) => (window.__leviClock.debugOffsetMs = ms), offset)));
+  if (minutes != null) for (const page of pages) await clockReached(page, minutes);
+  return offset ?? null;
 }
 
 /** The season's date (as `?date=` takes it) on every page. */
@@ -1001,7 +1023,6 @@ export async function setClock(page, time) {
   if (typeof time === "number") refuseHours(time);
   const [h, m = 0] = typeof time === "number" ? [0, time] : String(time).split(":").map(Number);
   if (!Number.isFinite(h * 60 + m)) throw new Error(`setClock: wanted "HH:MM" or minutes from midnight, got ${JSON.stringify(time)}`);
-  if (await page.evaluate(() => !!window.__levi.state.clockShared)) {
-    if (!(await worldTo(page, 24 * 60 + h * 60 + m))) throw new Error(`the clock never reached ${time}`);
-  } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
+  if (await page.evaluate(() => !!window.__levi.state.clockShared)) await worldTo(page, 24 * 60 + h * 60 + m);
+  else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
 }

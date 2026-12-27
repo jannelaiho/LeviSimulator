@@ -10,7 +10,7 @@ import { onFoot } from "../player/onFoot";
 import { hourOfDay } from "../sim";
 import type { SimState } from "../sim/types";
 import { wxReport } from "../weather/report";
-import { type Ask, NAME, SAID_MAX, THINKING, type Turn, TURNS_KEPT, WRITTEN } from "./talk";
+import { type Ask, NAME, SAID_MAX, SERIOUS, soundsDesperate, THINKING, type Turn, TURNS_KEPT, WRITTEN } from "./talk";
 
 const OWNER = "lift-lauri";
 const LABEL = `${NAME} (AI)`;
@@ -21,6 +21,7 @@ const LEAVES_M = 12;
 const WAITS_MS = 12_000;
 const FORGETS_S = 120;
 const BUBBLE_S = 7;
+const HUMS_S = 1.5;
 
 const dress = (l: Look): void => {
   l.jacket = new THREE.Color("#b8432f");
@@ -38,10 +39,13 @@ async function answerTo(ask: Ask): Promise<string | null> {
       body: JSON.stringify(ask),
       signal: AbortSignal.timeout(WAITS_MS),
     });
-    if (res.status !== 200) return null;
+    if (res.status === 204) return null;
+    if (res.status !== 200) throw new Error(`status ${res.status}`);
     const { answer } = (await res.json()) as { answer?: unknown };
-    return typeof answer === "string" && answer ? answer : null;
-  } catch {
+    if (typeof answer !== "string" || !answer) throw new Error("no words in the answer");
+    return answer;
+  } catch (e) {
+    console.warn("[liftlauri] no answer", e);
     return null;
   }
 }
@@ -57,7 +61,8 @@ export class LiftLauri {
   private turns: Turn[] = [];
   private quiet = 0;
   private near = false;
-  private waiting = false;
+  private waiting: SimState | null = null;
+  private hummed = 0;
 
   constructor(private readonly ctx: AppContext) {
     const [sx, sz] = ctx.world.stats.square;
@@ -82,10 +87,15 @@ export class LiftLauri {
   private async hear(said: string): Promise<void> {
     const s = this.state;
     if (!s || this.waiting) return;
-    this.waiting = true;
+    if (soundsDesperate(said)) {
+      this.say(SERIOUS);
+      return;
+    }
+    this.waiting = s;
+    this.hummed = 0;
     this.say(THINKING);
     const answer = await answerTo({ said, before: this.turns, hour: Math.floor(hourOfDay(s)), tempC: wxReport().tempC });
-    this.waiting = false;
+    this.waiting = null;
     if (s !== this.state || this.away(s) > LEAVES_M) return;
     this.say(answer ?? pick(WRITTEN));
     this.quiet = 0;
@@ -111,6 +121,13 @@ export class LiftLauri {
     this.near = d < SEEN_M;
     if (!this.near) return;
     this.quiet += dt;
+    if (this.waiting === s && d <= LEAVES_M) {
+      this.hummed += dt;
+      if (this.hummed > HUMS_S) {
+        this.hummed = 0;
+        this.say(THINKING);
+      }
+    }
     if (this.turns.length && (d > LEAVES_M || this.quiet > FORGETS_S)) this.turns = [];
     const to = d < LOOKS_M ? Math.atan2(this.at.x - s.player.x, this.at.z - s.player.z) : this.home;
     this.yaw = turnedTo(this.yaw, to, 1 - Math.exp(-4 * dt));

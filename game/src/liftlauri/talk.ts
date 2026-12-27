@@ -25,3 +25,23 @@ export const WRITTEN = [
 ] as const;
 
 export const THINKING = "Hmm.";
+
+/** Said as it is, never by the model. */
+export const SERIOUS = "Now I am serious. If you feel bad, tell somebody close to you today. In danger, call 112. Any hour.";
+
+const DESPERATE = [
+  "kill(?:ing)? my ?self",
+  "suicid\\p{L}*",
+  "(?:want to|wanna) die(?! (?:laughing|of laughter))",
+  "(?:do ?n['’]?t|do not) (?:want to|wanna) (?:live|be alive|exist)(?! (?:in(?! this world)|at|with|here|near|on|like|next|by))",
+  "(?:want to|wanna|going to|gonna) end (?:it all|my life)",
+  "(?:hurt|cut)(?:ting)? my ?self on purpose",
+  "(?:want to|wanna|going to|gonna) (?:hurt|cut) my ?self",
+  "itsemurh\\p{L}*",
+  "tapp?a(?:n|a|isin) itseni",
+  "(?:haluan|haluaisin|haluun|tahdon|tahtoisin) kuolla(?! nauruun)",
+  "(?:en|emmä|emmää) (?:jaksa|halua|haluu|jaksaisi|haluaisi) (?:enää )?elää(?! \\p{L}+(?:ss[aä]|ll[aä]))",
+].join("|");
+const DESPERATE_RE = new RegExp(`(?<!\\p{L})(?:${DESPERATE})(?!\\p{L})`, "iu");
+
+export const soundsDesperate = (said: string): boolean => DESPERATE_RE.test(said.replace(/\s+/g, " "));

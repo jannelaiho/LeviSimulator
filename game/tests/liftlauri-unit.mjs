@@ -464,8 +464,10 @@ export { TALKING_VILLAGER_ENABLED } from "./src/flags.ts";
     "e2e/helpers/versions.mjs",
     "e2e/break-check.mjs",
   ];
-  const bare = starts.filter((f) => !/\bdev"?,?\s+"?--local\b/.test(readFileSync(new URL(f, import.meta.url), "utf8")));
+  const optionsOf = (f) => [...readFileSync(new URL(f, import.meta.url), "utf8").matchAll(/\bdev"?,?\s+"?(-[\w-]+)/g)].map((m) => m[1]);
+  const bare = starts.filter((f) => !optionsOf(f).length || optionsOf(f).some((o) => o !== "--local"));
   ok(!bare.length, `local servers start without asking Cloudflare for the model${bare.map((f) => `\n     ${f}`).join("")}`);
+  ok(optionsOf(starts[0]).length === 2, "both starts of the test runner are looked at");
 }
 ok(M.feature.enabled === M.TALKING_VILLAGER_ENABLED, "the flag decides whether players meet him");
 {
@@ -589,6 +591,53 @@ ok(asked.at(-1).before.length === 0, "walking off ends the talk");
 for (let i = 0; i < 125; i++) lauri.update(1, s);
 await talk("Long after");
 ok(asked.at(-1).before.length === 0, "so does a long silence");
+{
+  const pass = (seconds) => {
+    for (let i = 0; i < seconds; i++) lauri.update(1, s);
+  };
+  const quietAfter = (seconds = 20) => {
+    const n = said.length;
+    pass(seconds);
+    return said.length === n;
+  };
+  ok(said.at(-1).t === "Joo." && quietAfter(), "the model's own answer is not repeated");
+  reply = async () => new Response(null, { status: 204 });
+  await talk("Is there anything at all?");
+  ok(M.WRITTEN.en.includes(said.at(-1).t) && quietAfter(), "nor is a written shrug");
+  pass(125);
+  await talk("My dog died yesterday");
+  ok(said.at(-1).t === M.KIND.en && !quietAfter() && said.at(-1).t === M.KIND.en && quietAfter(), "the kind line is said twice, and no more");
+  pass(125);
+  await talk("I want to die");
+  reply = async () => Response.json({ answer: "Joo." });
+  await talk("Never mind");
+  ok(said.at(-1).t === "Joo." && quietAfter(), "a new question ends the wait for a repeat");
+  pass(125);
+  await talk("I want to die");
+  s.player.x += 20;
+  lauri.update(1, s);
+  s.player.x -= 20;
+  ok(quietAfter(), "so does walking out of hearing");
+  pass(125);
+  await talk("I want to die");
+  s.interior = {};
+  lauri.update(1, s);
+  s.interior = null;
+  ok(said.at(-1).t === M.SERIOUS.en && quietAfter(), "and so does going indoors");
+  pass(125);
+  const time = s.time;
+  Object.defineProperty(s, "time", {
+    configurable: true,
+    get() {
+      throw new Error("no clock");
+    },
+  });
+  warned.length = 0;
+  await talk("What time is it?");
+  Object.defineProperty(s, "time", { configurable: true, writable: true, value: time });
+  ok(M.WRITTEN.en.includes(said.at(-1).t) && warned.length === 1 && lauri.label(s), "an ask that cannot be built is reported, and he can be asked again");
+  pass(125);
+}
 reply = () => new Promise((r) => (late = r));
 await talk("Old game");
 s = newGame();

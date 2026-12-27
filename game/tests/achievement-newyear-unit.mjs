@@ -3,7 +3,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { AchEngine, freshChar } from "./src/achievements/engine.ts"; export { noNewYear, tellNewYear, forgetNewYear, SQUARE_M } from "./src/achievements/newYear.ts"; export { seasonAt, newYearNear } from "./src/season/calendar.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { newState } from "./src/sim/state.ts";`,
+    contents: `export { AchEngine, freshChar } from "./src/achievements/engine.ts"; export { noNewYear, tellNewYear, forgetNewYear, SQUARE_M } from "./src/achievements/newYear.ts"; export { seasonAt, newYearNear } from "./src/season/calendar.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { realNewYearsEve } from "./src/season/realEve.ts"; export { newState } from "./src/sim/state.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -29,7 +29,7 @@ const seasonCode = (
 ).outputFiles[0].text;
 installStorageStub();
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { AchEngine, freshChar, noNewYear, tellNewYear, forgetNewYear, SQUARE_M, seasonAt, newYearNear, rocketsAllowed, newState } = M;
+const { AchEngine, freshChar, noNewYear, tellNewYear, forgetNewYear, SQUARE_M, seasonAt, newYearNear, rocketsAllowed, realNewYearsEve, newState } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -41,12 +41,11 @@ const SQUARE = { x: 100, z: 200 };
 const NIGHT = 23 * 60;
 const MIDNIGHT = 1440 * 3 + 1;
 
-function at(iso, { tinRead = false } = {}) {
+function at(iso) {
   const ms = Date.parse(iso);
   const near = newYearNear(ms);
   const newYear = noNewYear();
   tellNewYear(newYear, seasonAt(ms), near === null ? null : (near - ms) / 60_000);
-  newYear.tinRead = tinRead;
   return {
     t: { lifts: 1, venues: 1 },
     pistes: new Map([["p1", false]]),
@@ -59,8 +58,10 @@ function at(iso, { tinRead = false } = {}) {
     newYear,
   };
 }
-function player({ time = NIGHT, x = SQUARE.x + 12, z = SQUARE.z } = {}) {
+const KEPT = { v: 1, winter: 2026, seed: 4242 };
+function player({ time = NIGHT, x = SQUARE.x + 12, z = SQUARE.z, tin = undefined } = {}) {
   const s = newState(0, 0, 1);
+  if (tin !== undefined) s.tin = tin;
   s.time = time;
   s.player.x = x;
   s.player.z = z;
@@ -148,24 +149,49 @@ ok(none(play(fresh(), skiing(), SECOND_DAY)), "on 2 January it does not");
   s.player.pisteId = "";
   ok(none(play(fresh(), s, FIRST_DAY)), "skiing off the runs on 1 January does not");
 }
-ok(play(fresh(), player(), at("2027-01-20T10:00:00Z", { tinRead: true })).join() === "ny_tin", "a tin already read this winter earns the tin one");
-ok(none(play(fresh(), player(), ORDINARY)), "no tin read, no tin one");
+ok(play(fresh(), player({ tin: KEPT }), at("2027-01-20T10:00:00Z")).join() === "ny_tin", "a character whose save holds a kept tin lump earns the tin one");
+ok(none(play(fresh(), player(), ORDINARY)), "no lump kept, no tin one");
+ok(none(play(fresh(), player(), at("2027-01-20T10:00:00Z"))), "a second character in the same browser has to cast its own");
+for (const tin of [null, 1, "x", {}, { v: 1, winter: 2026 }, { v: 1, winter: 2026, seed: -3 }, { v: 2, lumps: [1] }])
+  ok(none(play(fresh(), player({ tin }), ORDINARY)), `a damaged entry ${JSON.stringify(tin)} earns nothing`);
+ok(
+  play(fresh(), player({ tin: { v: 1, winter: 2025, seed: 0 } }), ORDINARY).join() === "ny_tin",
+  "a lump of an earlier winter, come with the save from another device, counts",
+);
 {
   const e = fresh();
-  const env = at("2027-01-20T10:00:00Z", { tinRead: true });
-  play(e, player(), env);
-  ok(none(play(e, player(), env)), "and it is given only once");
+  const env = at("2027-01-20T10:00:00Z");
+  play(e, player({ tin: KEPT }), env);
+  ok(none(play(e, player({ tin: KEPT }), env)), "and it is given only once");
 }
+{
+  const s = player({ tin: KEPT });
+  const env = at("2027-01-20T10:00:00Z");
+  delete env.newYear;
+  ok(play(fresh(), s, env).join() === "ny_tin", "the lump counts without any news of the season");
+}
+for (const [iso, eve] of [
+  ["2026-12-31T15:59:00Z", false],
+  ["2026-12-31T16:00:00Z", true],
+  ["2026-12-31T23:59:00Z", true],
+  ["2027-01-01T00:01:00Z", false],
+  ["2027-01-01T18:00:00Z", false],
+  ["2026-12-30T20:00:00Z", false],
+])
+  ok(
+    realNewYearsEve(seasonAt(Date.parse(iso))) === eve && at(iso).newYear.eve === eve,
+    `${iso} is ${eve ? "" : "not "}the real New Year's Eve, for rockets and achievements alike`,
+  );
 
 {
-  const env = at("2026-12-31T22:00:20Z", { tinRead: true });
+  const env = at("2026-12-31T22:00:20Z");
   forgetNewYear(env.newYear);
-  const s = player({ time: MIDNIGHT });
+  const s = player({ time: MIDNIGHT, tin: KEPT });
   const e = fresh();
   s.seasonRockets = 3;
   play(e, s, env);
   s.seasonRockets = 2;
-  ok(play(e, s, env).join() === "", "under another date nothing of the New Year is earned, and a tin already read stays earned");
+  ok(play(e, s, env).join() === "", "under another date nothing of the New Year is earned, and a kept tin stays earned");
   ok(e.val("ny_tin") === 1 && e.val("ny_real") === 0 && e.val("ny_square") === 0 && e.val("ny_rocket") === 0, "only the tin counts then");
 }
 

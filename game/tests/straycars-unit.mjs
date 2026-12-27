@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { bundleWorld } from "./helpers/world.mjs";
 import { readVillage } from "./helpers/village.mjs";
@@ -14,7 +15,10 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const { q, props } = await readVillage();
+const village = await readVillage();
+const { q, props } = village;
+const features = village.world?.features ?? village.features;
+const loot = JSON.parse(readFileSync(new URL("../../places/levi/loot.json", import.meta.url), "utf8"));
 const CAR_ROADS = new Set(["main", "street", "service", "track"]);
 const place = {
   carRoadEdge: (x, z) => q.nearestRoad(x, z, -1, CAR_ROADS)?.edge ?? Infinity,
@@ -46,14 +50,27 @@ const home = parked.map((t) => ({ t, d: Math.hypot(t.x - WALKWAY.x, t.z - WALKWA
 const far = { x: 0, z: 0 };
 const nearHome = { x: home.x + 150, z: home.z + 150 };
 const player = (x, z, interior) => ({ cur: { x, z, interior } });
-const next = (g, me, { friends = [], hidden = () => true, heardAt = () => false, unreported = () => false, restsAt = () => null } = {}) =>
-  M.strayToClear(g.d, me, homes, place, {
-    hidden,
-    heardAt,
-    unreported,
-    restsAt,
-    friendMaySee: (x, z, shared) => M.friendMaySee(new Map(friends.map((f, i) => [i, f])), x, z, shared),
-  });
+const solidInWorld = (x, z, r) => q.collide({ x, y: 0, z }, r);
+const next = (
+  g,
+  me,
+  { friends = [], hidden = () => true, heardAt = () => false, unreported = () => false, restsAt = () => null, spares = [], solidAt = solidInWorld } = {},
+) =>
+  M.strayToClear(
+    g.d,
+    me,
+    homes,
+    place,
+    {
+      hidden,
+      heardAt,
+      unreported,
+      restsAt,
+      solidAt,
+      friendMaySee: (x, z, shared) => M.friendMaySee(new Map(friends.map((f, i) => [i, f])), x, z, shared),
+    },
+    spares,
+  );
 
 {
   const g = game(-1);
@@ -233,6 +250,93 @@ const next = (g, me, { friends = [], hidden = () => true, heardAt = () => false,
   M.applyDriveCommand(g.s, cmd, flat);
   ok(g.v.x === home.x && !g.v.sink && g.v.z === home.z && g.v.y === 7 && g.d.taken.includes(home.id), "it stands in its own place again");
   ok(!next(g, nearHome), "and stays there");
+}
+{
+  const spares = props.spareBays;
+  const along = (b, p) => Math.abs((p.x - b.x) * Math.sin(b.yaw) + (p.z - b.z) * Math.cos(b.yaw));
+  const across = (b, p) => Math.abs((p.x - b.x) * Math.cos(b.yaw) - (p.z - b.z) * Math.sin(b.yaw));
+  const fixed = [...homes, ...features.spawns, ...(features.taxiStands ?? []), ...(features.busStops ?? []), ...loot.spots];
+  const inUse = spares.filter((b) => fixed.some((p) => along(b, p) < 2.6 && across(b, p) < 1.2));
+  ok(spares.length > 1000 && !inUse.length, `nothing the village puts up stands in a spare place (${inUse.length} of ${spares.length})`);
+  const clear = (b) => ![-1, 0, 1].some((k) => solidInWorld(b.x + Math.sin(b.yaw) * 1.4 * k, b.z + Math.cos(b.yaw) * 1.4 * k, 1));
+  const free = spares.filter(clear);
+  const reach = Math.max(...parked.map((t) => Math.min(...free.map((b) => Math.hypot(b.x - t.x, b.z - t.z)))));
+  ok(free.length > spares.length * 0.95 && reach < 150, `every parked car has a clear spare place within 150 m (${reach.toFixed(0)} m)`);
+  ok(
+    !free.some((b) => M.outOfPlace({ x: b.x, z: b.z, yaw: b.yaw + Math.PI, kind: "van" }, homes, place)),
+    "and none of them is a place a car is cleared away from",
+  );
+
+  const byHome = free.map((b) => ({ b, d: Math.hypot(b.x - home.x, b.z - home.z) })).sort((a, c) => a.d - c.d);
+  const tooNear = byHome.filter((c) => c.d <= 12).length;
+  const [first, second] = [byHome[tooNear].b, byHome[tooNear + 1].b];
+  const g = game(home.id);
+  const sled = M.makeVehicle(g.s, "snowmobile", home.x, home.z, 0, "#ffffff", flat);
+  ok(!next(g, nearHome), "with a snowmobile in its place and no other place free, a stray car once stayed where it was");
+  const to = next(g, nearHome, { spares });
+  ok(
+    to?.id === g.v.id && to.home.x === first.x && to.home.z === first.z && to.home.yaw === first.yaw + Math.PI,
+    `now it goes to the nearest spare place over 12 m off, where every game draws it (${tooNear} nearer)`,
+  );
+  ok(!next(g, nearHome, { spares, friends: [player(first.x + 380, first.z)] }), "but not in the sight of a friend");
+  ok(next(g, nearHome, { spares, hidden: (x) => x !== first.x })?.home.x === second.x, "a spare place in my sight is passed over");
+  ok(
+    next(g, nearHome, { spares, solidAt: (x, z) => Math.hypot(x - first.x, z - first.z) < 2 })?.home.x === second.x,
+    "a spare place with something solid in it is passed over",
+  );
+  ok(
+    next(g, nearHome, { spares, heardAt: (x, z, m, but) => Math.hypot(x - first.x, z - first.z) < m && !but(9999, first.x, first.z) })?.home.x === second.x,
+    "and so is one where a car is heard to stand",
+  );
+  const inFirst = M.makeVehicle(g.s, "car", first.x, first.z, first.yaw + Math.PI, "#ffffff", flat);
+  ok(next(g, nearHome, { spares })?.home.x === second.x, "a car standing squarely in one spare place does not keep the next one");
+  g.d.vehicles.splice(g.d.vehicles.indexOf(inFirst), 1);
+  const freeBay = parked.find((t) => t.kind === home.kind && t !== home && Math.hypot(t.x - home.x, t.z - home.z) > 20);
+  ok(
+    next(g, nearHome, { spares, restsAt: (id) => (id === freeBay.id ? { x: 900, z: 900, yaw: 0 } : null) })?.home.x === freeBay.x,
+    "a real place left free still comes first",
+  );
+  M.applyDriveCommand(g.s, to, flat);
+  ok(g.v.x === first.x && g.v.z === first.z, "it stands in the spare place");
+  ok(!next(g, nearHome, { spares }) && !next(g, { x: first.x + 150, z: first.z + 150 }, { spares }), "and stays there");
+  g.d.vehicles.splice(g.d.vehicles.indexOf(sled), 1);
+  ok(!next(g, nearHome, { spares }), "also when its own place is free again");
+
+  const other = parked.find((t) => t.id > home.id && Math.hypot(t.x - home.x, t.z - home.z) > 400);
+  const lower = M.makeVehicle(g.s, "car", first.x, first.z, first.yaw + Math.PI, "#ffffff", flat, other.id);
+  const nearFirst = { x: first.x + 150, z: first.z + 150 };
+  M.makeVehicle(g.s, "snowmobile", other.x, other.z, 0, "#ffffff", flat);
+  ok(next(g, nearFirst, { spares })?.home.x === home.x, "of two cars given one spare place, one moves on to the free place of the other");
+  M.makeVehicle(g.s, "snowmobile", home.x, home.z, 0, "#ffffff", flat);
+  const on = next(g, nearFirst, { spares });
+  const nearOther = free
+    .map((b) => ({ b, d: Math.hypot(b.x - other.x, b.z - other.z) }))
+    .sort((a, c) => a.d - c.d)
+    .find((c) => c.d > 12);
+  ok(
+    on?.id === lower.id && nearOther.d === Math.hypot(on.home.x - other.x, on.home.z - other.z),
+    "with no place free, the one with the higher number goes to the spare place nearest its own",
+  );
+  g.d.vehicles.splice(g.d.vehicles.indexOf(lower), 1);
+  const heardBoth = (id) => ({ spares, heardAt: (x, z, m, but) => Math.hypot(x - first.x, z - first.z) < m && !but(id, first.x, first.z) });
+  ok(!next(g, nearFirst, heardBoth(other.id)), "the lower one stays when the other is only heard of");
+  g.v.propId = other.id;
+  ok(next(g, nearFirst, heardBoth(home.id))?.id === g.v.id, "and the higher one goes on when the lower is only heard of");
+}
+{
+  const spares = props.spareBays;
+  const [low, high] = parked.filter((t) => t.kind === "car" && Math.hypot(t.x - home.x, t.z - home.z) > 400);
+  const bay = parked.find(
+    (t) => t.kind === "car" && t !== low && t !== high && Math.hypot(t.x - low.x, t.z - low.z) > 300 && Math.hypot(t.x - home.x, t.z - home.z) > 300,
+  );
+  const g = game(high.id, bay);
+  M.makeVehicle(g.s, "car", bay.x, bay.z, 0, "#ffffff", flat, low.id);
+  M.makeVehicle(g.s, "snowmobile", high.x, high.z, 0, "#ffffff", flat);
+  M.makeVehicle(g.s, "snowmobile", low.x, low.z, 0, "#ffffff", flat);
+  const me = { x: bay.x + 150, z: bay.z + 150 };
+  ok(!next(g, me), "two cars given one place, with their own taken and no place free, once stayed together");
+  const cmd = next(g, me, { spares });
+  ok(cmd?.id === g.v.id && spares.some((b) => b.x === cmd.home.x && b.z === cmd.home.z), "now the later one goes to a spare place");
 }
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

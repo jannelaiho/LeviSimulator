@@ -23,8 +23,11 @@ export class Quota {
   }
 
   /** Another `about` gives the same network another tag, so tags cannot be matched with each other. */
-  async tag(req: Request, about: string): Promise<string> {
-    const net = netOf(req.headers.get("cf-connecting-ip"));
+  tag(req: Request, about: string): Promise<string> {
+    return this.tagOf(netOf(req.headers.get("cf-connecting-ip")), about);
+  }
+
+  async tagOf(net: string, about: string): Promise<string> {
     const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${this.salt}|${about}|${net}`)));
     return Array.from(d.slice(0, 2), (x) => x.toString(16).padStart(2, "0")).join("");
   }

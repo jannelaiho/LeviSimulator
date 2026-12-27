@@ -15,7 +15,7 @@ import { escapeHtml } from "../ui/escapeHtml.ts";
 
 declare module "../features/context" {
   interface Handles {
-    today: { show: (auto: boolean) => void; due: () => boolean };
+    today: { show: (auto: boolean) => void; due: () => boolean; isOpen: () => boolean };
   }
 }
 
@@ -190,7 +190,7 @@ export default defineFeature("today", {
     let waiting: { auto: boolean } | null = null;
     const aside = new StepAside();
 
-    const taken = (): boolean => (popCardOpen() && !pop.isOpen()) || newYearShowing();
+    const taken = (): boolean => (popCardOpen() && !pop.isOpen()) || newYearShowing() || !!document.querySelector(".clock-plate.on:not(.off)");
 
     function show(auto: boolean): void {
       arrived = true;
@@ -262,6 +262,6 @@ export default defineFeature("today", {
     });
     ctx.debug("today", { show: () => show(false), hide, model });
     ctx.onDispose(() => (hide(), card.remove(), style.remove()));
-    return { show, due };
+    return { show, due, isOpen: pop.isOpen };
   },
 });

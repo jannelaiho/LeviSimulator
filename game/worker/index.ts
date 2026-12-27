@@ -7,7 +7,8 @@ import { cleanRoom, DEFAULT_ROOM } from "../src/net/protocol";
 export { Room } from "./room";
 export { Feed } from "./feed";
 export { Scores } from "./scores";
-export { Saves } from "./saves";
+export { Saves } from "./trial";
+import { trialRoute } from "./trial";
 import { statsRoute, statsEvent, statsFeedback, type StatsEnv } from "./stats";
 import { moderateRoute, type ModEnv } from "./moderate";
 import { camLink } from "./camLink";
@@ -101,6 +102,7 @@ export default {
       if (!welcome(req.headers.get("Origin"), url)) return new Response("Forbidden origin", { status: 403 });
       return villagerRoute(req, env as ModelEnv);
     }
+    if (url.pathname === "/api/rescue") return trialRoute(req, env as never, url);
     if (url.pathname === "/api/health") return new Response("ok", { headers: { "cache-control": "no-store" } });
     if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
     // a missing build file: plain 404 that is never cached (assets are only reached here when no file matched)

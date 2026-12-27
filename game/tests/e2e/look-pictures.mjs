@@ -37,6 +37,7 @@ function groupPictures(steps) {
     if (trailing) throw new Error(`--${trailing} after the last --shot does nothing: put it before the picture it is for`);
     return pictures;
   }
+  if (trailing === "cam" && pictures[0]?.cam && !next.cam) throw new Error("--cam off after the only --shot does nothing: leave out --cam");
   const picture = { ...pictures[0], ...next };
   for (const k of LISTS) if (picture[k]) picture[k] = [...(pictures[0]?.[k] ?? []), ...(next[k] ?? [])];
   const given = ONE_PICTURE.find((k) => picture[k]);

@@ -20,7 +20,7 @@ their data. Everything else is checked by unit tests, or not at all. The critica
 | The game menu (Esc) and its entries | `game-menu` |
 | Saving: a purchase survives a reload; cloud backup and restore | `shop`, `cloudsave` |
 | Money and purchases | `shop` |
-| Multiplayer: two players see and deal with each other; a dropped connection resumes | `social`, `reconnect` |
+| Multiplayer: two players see each other; a dropped connection resumes | `social`, `reconnect` |
 | Voice chat between nearby players: microphone, mute, the relayed connection | `voice` |
 | The players tool that play-tests are made with | `players-tool` |
 

@@ -38,6 +38,7 @@ export default defineFeature("social", {
       },
     });
     phone.together = (el) => social.fillPhone(el);
+    const inShow = (): boolean => events.karaoke.visible || interiors.bar.busy;
     const extras = installSocialExtras({
       world: ctx.world,
       npcs: ctx.npcs,
@@ -48,13 +49,13 @@ export default defineFeature("social", {
       bum: ctx.get("bum"),
       getState: ctx.state,
       playing: () => ctx.playing(),
+      handsBusy: () => inShow() || interiors.fight.fighting,
       toast: (text, kind = "info") => ctx.toast(text, kind),
       choice,
     });
     ctx.onFrame("afterVehicles", (f) => {
       // Runs just before the phone updates, so the list sees it open one extra frame when it closes itself.
-      const inShow = events.karaoke.visible || interiors.bar.busy;
-      social.update(f.dt, f.state, f.playing, f.paused || choice.isOpen || phone.isOpen || inShow);
+      social.update(f.dt, f.state, f.playing, f.paused || choice.isOpen || phone.isOpen || inShow());
       extras.update(f.dt, f.state, f.paused || !f.playing);
     });
     ctx.debug("social", social);

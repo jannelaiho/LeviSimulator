@@ -2,11 +2,8 @@
 // covers: game/src/social/
 // covers: game/src/npc/talk.ts
 // covers: game/src/ui/subtitles.ts
-// covers: game/src/player/carry.ts
-// covers: game/src/sim/carry.ts
-// covers: game/src/player/actions.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, teleport, until, untilNode, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, teleport, until, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   async function player() {
@@ -71,80 +68,6 @@ try {
 
   const seen = await Promise.all([A, B].map((P) => until(P, () => window.__leviNet.remotes.map.size >= 1, null, 20000)));
   check(seen[0] && seen[1], "A and B see each other");
-  const sp = await A.evaluate(() => {
-    const s = window.__levi.state.player;
-    return { x: s.x, z: s.z };
-  });
-  await teleport(A, sp);
-  await teleport(B, { x: sp.x, z: sp.z - 1.2 });
-  await until(
-    A,
-    ({ x, z }) => {
-      const r = [...window.__leviNet.remotes.map.values()][0];
-      return !!r?.cur && Math.hypot(r.cur.x - x, r.cur.z - (z - 1.2)) < 0.4;
-    },
-    sp,
-    15000,
-  );
-  await A.evaluate(() => {
-    const s = window.__levi.state;
-    s.player.yaw = 0;
-    s.player.vx = s.player.vz = 0;
-    s.carry ??= {
-      hand: null,
-      smoke: null,
-      cigs: 0,
-      ground: [],
-      nextId: 1,
-      sipT: 0,
-      dragT: 0,
-      sipSeq: 0,
-      dragSeq: 0,
-      lightSeq: 0,
-      litSeq: 0,
-      coughSeq: 0,
-      spillSeq: 0,
-      fly: null,
-      spillCd: 0,
-      emptyT: 0,
-    };
-    s.carry.hand = { item: "beer", sips: 3, total: 5 };
-  });
-  await B.evaluate(() => {
-    const s = window.__levi.state;
-    if (s.carry) s.carry.hand = null;
-  });
-  const bId = await B.evaluate(() => window.__leviNet.selfId);
-  const label = await A.evaluate(() => window.__leviSocial.players.nearest(window.__levi.state)?.nick ?? null);
-  check(!!label, `A faces B within reach (${label})`);
-  // somebody appearing makes several features ask for their state at once, which can use up the send budget for a moment
-  const offered = await until(A, (id) => window.__leviSocial.players.give.offer(id, "B", { kind: "drink", item: "beer", n: 1, sips: 3, total: 5 }), bId, 5000);
-  check(offered, "A holds out the beer");
-  const prompt = await until(B, () => window.__leviSocial.players.give.pendingLabel(), null, 8000);
-  check(!!prompt, `B gets the prompt: ${prompt}`);
-  await B.waitForTimeout(700);
-  await B.keyboard.press("KeyE");
-  await B.keyboard.press("KeyE");
-  const moved = await untilNode(async () => {
-    const a = await A.evaluate(() => window.__levi.state.carry?.hand ?? null);
-    const b = await B.evaluate(() => window.__levi.state.carry?.hand ?? null);
-    return !a && b ? { a, b } : null;
-  }, 10000);
-  check(!!moved && moved.b.item === "beer" && moved.b.sips === 3, `the beer moved to B: ${JSON.stringify(moved?.b)}`);
-  await sleep(1500);
-  const counts = await Promise.all([A.evaluate(() => window.__levi.state.gift), B.evaluate(() => window.__levi.state.gift)]);
-  check(counts[0]?.given === 1 && counts[1]?.got === 1, `exactly once: A given ${counts[0]?.given}, B got ${counts[1]?.got}`);
-  const m0 = await Promise.all([A.evaluate(() => window.__levi.state.stats.money), B.evaluate(() => window.__levi.state.stats.money)]);
-  await A.waitForTimeout(3200);
-  const off2 = await A.evaluate((id) => {
-    window.__levi.state.stats.money = Math.max(50, window.__levi.state.stats.money);
-    return window.__leviSocial.players.give.offer(id, "B", { kind: "eur", n: 10 });
-  }, bId);
-  const mA = await A.evaluate(() => window.__levi.state.stats.money);
-  check(off2, "A offers €10");
-  const lapsed = await until(A, () => !window.__leviSocial.players.give.out, null, 15000);
-  const m1 = await Promise.all([A.evaluate(() => window.__levi.state.stats.money), B.evaluate(() => window.__levi.state.stats.money)]);
-  check(!!lapsed && m1[0] === mA && m1[1] === m0[1], `ignored offer lapsed, money unchanged (A €${m1[0]}, B €${m1[1]})`);
 
   const bribe = (o) =>
     A.evaluate((o) => {

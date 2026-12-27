@@ -22,6 +22,15 @@ export const formatResult = (result, save) =>
     1,
   );
 
+const PRINT_LIMIT = 100_000;
+const PRINT_HEAD = 2000;
+
+const cutLong = (text, file) => {
+  if (text.length <= PRINT_LIMIT) return text;
+  writeFileSync(file, text);
+  return `${text.slice(0, PRINT_HEAD)}\nCUT: ${Math.round(text.length / 1000)} kB in all, the first ${PRINT_HEAD / 1000} kB shown, the rest is in ${file}. Return pictures as fields of an object, never as text.`;
+};
+
 /** Saves the pictures of one step as `<name>-<n>.<extension>` in `dir`. */
 export function pictureSaver(dir, name) {
   let n = 0;
@@ -101,14 +110,15 @@ export function stepRunner(report, dir) {
   const latest = new Map();
   let last = null;
   let cutOff = false; // what fails after that fails because the browser closes
-  const tell = ({ name, errors, result }) => report(name, [...errors, result].join("\n"));
+  const cut = (text, name) => cutLong(text, path.join(dir, `${name}-full.txt`));
+  const tell = ({ name, errors, result }) => report(name, cut([...errors, result].join("\n"), name));
   const late = (e) => {
     if (cutOff) return;
     const cause = running.getStore();
     const known = cause && latest.get(cause.name) === cause;
     const step = known ? cause : last;
     const text = `ERROR in the background${known ? "" : " (perhaps of an earlier step)"}: ${e?.stack ?? e}`;
-    if (!step) return report("background", text);
+    if (!step) return report("background", cut(text, "background"));
     step.errors.push(text);
     if (step.result !== null) tell(step);
   };

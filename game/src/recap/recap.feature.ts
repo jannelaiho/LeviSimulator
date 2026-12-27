@@ -1,7 +1,8 @@
 import { defineFeature, type Handles } from "../features/context";
 import { day as dayOf } from "../sim/state";
 import type { SimState } from "../sim/types";
-import { popCard } from "../ui/popCard";
+import { popCard, popCardOpen } from "../ui/popCard";
+import { newYearShowing } from "../season/newYearNow";
 import { loadResults } from "../race/results";
 import { cleanMark, recapOf, renderRecap, worthShowing, type DayMark, type Recap } from "./model";
 
@@ -64,10 +65,10 @@ export default defineFeature("recap", {
         return null;
       }
     };
-    const keep = (m: DayMark): void => {
-      mark = m;
+    const keep = (m: DayMark, due: Recap | undefined): void => {
+      mark = { ...m, due };
       try {
-        localStorage.setItem(KEY + who, JSON.stringify(m));
+        localStorage.setItem(KEY + who, JSON.stringify(mark));
       } catch {}
     };
 
@@ -98,7 +99,6 @@ export default defineFeature("recap", {
     };
     // test and debug sessions jump the clock across days all the time: only a test that asks (?recaptest) gets the card
     const recapTest = /[?&](recaptest|notices)\b/.test(location.search);
-    let pending: Recap | null = null;
     ctx.onFrame("afterNpcs", (f) => {
       if (!f.playing) return;
       const s = f.state;
@@ -106,24 +106,25 @@ export default defineFeature("recap", {
       if (id !== who) {
         who = id;
         mark = load(id);
-        pending = null;
         hide();
       }
       const d = dayOf(s);
-      if (!mark || d < mark.day || d > mark.day + 1) keep(markOf(s));
+      if (!mark || d < mark.day || d > mark.day + 1) keep(markOf(s), mark?.due && d >= mark.due.day ? mark.due : undefined);
       else if (d > mark.day) {
         // a gap of more than one day (the save was away) is not one day's recap
         const r = recapOf(mark, markOf(s));
         const home = r ? handle.sleptAt?.(s) : null;
         if (r && home) r.home = home;
         if (r) withRaces(r);
-        if (r && worthShowing(r) && (!ctx.debugOn || recapTest)) pending = r;
-        keep(markOf(s));
+        const worth = r && worthShowing(r) && (!ctx.debugOn || recapTest);
+        keep(markOf(s), worth ? r : mark.due);
       }
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
-      if (!pending || !f.active || pop.isOpen() || ctx.ui.overlayOpen() || s.blackout || s.player.mode === "crashed") return;
-      show(pending, `Day ${pending.day}`, true);
-      pending = null;
+      const due = mark?.due;
+      if (!mark || !due || !f.active || popCardOpen() || ctx.ui.overlayOpen() || s.blackout || s.player.mode === "crashed" || newYearShowing()) return;
+      withRaces(due);
+      show(due, `Day ${due.day}`, true);
+      keep(mark, undefined);
     });
     ctx.debug("recap", { show: (r?: Recap) => show(r ?? { day: 1, skiedM: 4200, drinks: 3, crashes: 1, money: 45 }, "Day 1", false), hide });
     ctx.onDispose(() => (hide(), card.remove(), style.remove()));

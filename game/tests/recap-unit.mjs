@@ -1,4 +1,5 @@
 import { build } from "./helpers/build.mjs";
+import { loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
 
 const out = await build({
   stdin: { contents: `export * from "./src/recap/model.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },
@@ -59,4 +60,81 @@ check(
 );
 check(!rows({ ...raced, races: [] }).some((x) => /race/.test(x.label)), "no race row without races");
 
-if (failures) process.exit(1);
+{
+  const { M, storage } = await loadFeature(
+    `export { default as feature } from "./src/recap/recap.feature.ts"; export { wx } from "./src/weather/state.ts"; export { seasonFrame } from "./src/season/index.ts"; export { closePopCard, popCard } from "./src/ui/popCard.ts";`,
+    { define: { "import.meta.env.DEV": "false" } },
+  );
+  const MIDNIGHT = 3 * 1440;
+  const KEY = "levi.recap.mark.me";
+  const kept = () => JSON.parse(storage.getItem(KEY));
+  const newState = () => ({
+    time: MIDNIGHT - 5,
+    stats: { money: 100 },
+    record: { distanceSkied: 0, drinks: 0, crashes: 0 },
+    player: { mode: "walk" },
+    interior: null,
+  });
+  const join = (state) => {
+    const m = mountFeature(M.feature, state, {
+      own: { debugOn: false, ui: { overlayOpen: () => false } },
+      handles: { profiles: { playing: { id: "me" } } },
+    });
+    return (time, wall) => {
+      state.time = M.wx.now = time;
+      M.seasonFrame(Date.parse(wall), 1);
+      m.run(0.1);
+      return !kept().due;
+    };
+  };
+  const ORDINARY = "2027-01-20T18:00:00Z";
+  const NEW_YEAR = "2026-12-28T18:00:00Z";
+  const spend = (wall) => {
+    storage.clear();
+    M.closePopCard();
+    const state = newState();
+    const at = join(state);
+    at(MIDNIGHT - 5, wall);
+    state.stats.money -= 24;
+    return { state, at };
+  };
+
+  check(spend(ORDINARY).at(MIDNIGHT, ORDINARY), "outside the New Year season the card comes at midnight");
+
+  const { at: withAnother } = spend(ORDINARY);
+  M.popCard(document.createElement("div"), 60).show(true);
+  check(!withAnother(MIDNIGHT, ORDINARY), "it does not replace another card that is open");
+  M.closePopCard();
+  check(withAnother(MIDNIGHT + 1, ORDINARY), "and comes when that one has gone");
+
+  let { state, at } = spend(NEW_YEAR);
+  check(!at(MIDNIGHT, NEW_YEAR) && !at(MIDNIGHT + 74, NEW_YEAR), "in it the card waits until the last fireworks have gone up");
+  check(kept().day === 4 && kept().due.day === 3 && kept().due.money === -24, "and stays that of the day that ended");
+  check(at(MIDNIGHT + 80, NEW_YEAR), "it comes after them");
+
+  ({ state, at } = spend(NEW_YEAR));
+  at(MIDNIGHT + 10, NEW_YEAR);
+  check(join(state)(MIDNIGHT + 300, NEW_YEAR), "a player who left before it came gets it on the next visit");
+
+  ({ state, at } = spend(NEW_YEAR));
+  at(MIDNIGHT + 10, NEW_YEAR);
+  at(MIDNIGHT - 200, NEW_YEAR);
+  check(at(MIDNIGHT - 199, NEW_YEAR), "also when the shared clock stands earlier there");
+
+  ({ state, at } = spend(NEW_YEAR));
+  at(MIDNIGHT + 10, NEW_YEAR);
+  const other = join(state);
+  check(!other(MIDNIGHT + 1440 - 35, NEW_YEAR), "but not over the next countdown");
+
+  ({ state, at } = spend(NEW_YEAR));
+  check(at(MIDNIGHT + 9 * 60, NEW_YEAR), "a player who slept through the show gets it in the morning");
+
+  ({ state, at } = spend("2026-12-31T21:52:00Z"));
+  check(
+    !at(MIDNIGHT + 200, "2026-12-31T21:55:00Z") && !at(MIDNIGHT + 500, "2026-12-31T22:19:00Z"),
+    "round the real New Year it waits whatever the game clock says",
+  );
+  check(at(MIDNIGHT + 520, "2026-12-31T22:21:00Z"), "and comes when the sign has gone");
+}
+
+process.exit(failures ? 1 : 0);

@@ -216,7 +216,7 @@ class DayRun {
       this.check = 0;
     }
     if (this.pop.isOpen() && this.ctx.ui.overlayOpen()) this.pop.hide();
-    this.plate.classList.toggle("off", f.paused);
+    this.plate.classList.toggle("off", f.paused || !!this.ctx.maybe("today")?.isOpen());
     if (this.outT > 0 && (this.outT -= dt) <= 0) this.plate.classList.remove("on");
     this.check -= f.dt;
     if (this.check <= 0 && f.playing) {

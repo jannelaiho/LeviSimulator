@@ -515,7 +515,7 @@ const onFrame = (k: Ctl, f: FrameInfo): void => {
     k.state = f.state;
     if (book.race) out(k);
   }
-  k.plate.el.classList.toggle("off", f.paused);
+  k.plate.el.classList.toggle("off", f.paused || !!k.ctx.maybe("today")?.isOpen());
   const online = k.net.client.isOnline;
   if (online && !k.wasOnline) k.net.resumed ? book.reconnected(t) : book.strangers(t);
   k.wasOnline = online;

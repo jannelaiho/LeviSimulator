@@ -30,6 +30,7 @@ import { RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, hash01, Rng } from "./rng";
 import { CLUB_DOOR, clubConcept } from "../sim/clubs";
 import { CONGA_NPC_MAX } from "../sim/conga";
+import { GAP_NPC, GAP_P } from "../player/congaTrail";
 import type { Role } from "./talk";
 import { noWall, OUT as WALL, slideSolidMove, wallsOf, type WallMem, type Walls } from "./walls";
 import { Sitters, type SitState } from "./sitters";
@@ -52,6 +53,7 @@ const WALK_KINDS: RoadKind[] = ["main", "street", "path", "service"];
 const KIND_W: Record<RoadKind, number> = { main: 0.7, street: 1, path: 0.9, service: 0.45, track: 0 };
 const kindWeight = (k: RoadKind) => KIND_W[k];
 const TRAIL = 96;
+const BACK = [0, 0, 0, 0];
 const LEAD_S = 6;
 const LEAD_MAX = 160;
 const TRAIL_STEP = 0.35;
@@ -676,7 +678,7 @@ export class Pedestrians {
       const sdt = this.stepDt(p, dPl, !!special, dt);
       if (sdt > 0 && !this.letTeamBy(p, sdt)) this.stepWalker(c, p, dPl, !!special, sdt, hour);
     }
-    if (this.pcOn) this.updatePlayerConga(c);
+    if (this.pcPath) this.updatePlayerConga(c);
     for (const p of this.peds) {
       if (!p.active || !p.leader || p.fight || p.st) continue;
       const sdt = this.stepDt(p, dist2(p.x - c.px, p.z - c.pz), !!(p.conga || p.guide), dt);
@@ -943,7 +945,13 @@ export class Pedestrians {
     let tx: number,
       tz: number,
       fy = L.yaw;
-    if (p.trailD > 0 && L.trail) {
+    if (L === this.pcLead && this.pcPath) {
+      this.pcPath(p.trailD, BACK);
+      tx = BACK[0];
+      tz = BACK[2];
+      if (!Number.isNaN(BACK[3])) fy = BACK[3];
+      p.aside = 0;
+    } else if (p.trailD > 0 && L.trail) {
       const back = Math.min(TRAIL - 2, Math.round(p.trailD / TRAIL_STEP));
       const i = (((L.trailN - back) % TRAIL) + TRAIL) % TRAIL;
       const j = (i + 1) % TRAIL;
@@ -1407,9 +1415,10 @@ export class Pedestrians {
     return out;
   }
 
-  /** phantom head of the player's conga (never in this.peds): it stands where the player is and lays the trail */
+  /** phantom head of the player's conga (never in this.peds): it stands where the player is */
   private pcLead: Ped | null = null;
-  private pcOn = false;
+  /** the place some metres back along the player's line (x, y, z, yaw); false past its end */
+  private pcPath: ((d: number, out: number[]) => boolean) | null = null;
   private pcT = 0;
   private pcList: Ped[] = [];
   private pcLX = NaN;
@@ -1420,24 +1429,22 @@ export class Pedestrians {
   onConga: ((ev: "join" | "leave", b: Body, why: "joined" | "far" | "stop") => void) | null = null;
   private pcTail = { x: 0, z: 0, d: 0, leader: null as unknown };
 
-  leadConga(on: boolean): void {
-    if (on === this.pcOn) return;
-    this.pcOn = on;
+  leadConga(path: ((d: number, out: number[]) => boolean) | null): void {
+    if (!!path === !!this.pcPath) return;
+    this.pcPath = path;
     this.pcLX = NaN;
-    if (!on) {
+    if (!path) {
       for (const p of this.pcList) this.pcRelease(p, "stop");
       this.pcList.length = 0;
       return;
     }
     if (!this.pcLead) {
       const L = this.blank();
-      L.trail = new Float32Array(TRAIL * 2);
       L.conga = true;
       this.pcLead = L;
     }
     const L = this.pcLead;
     L.active = true;
-    L.trailN = 0;
     L.moving = 0;
     L.guide = false;
     L.pauseT = 0;
@@ -1511,11 +1518,6 @@ export class Pedestrians {
     const L = this.pcLead!;
     const dt = c.dt;
     if (Number.isNaN(this.pcLX)) {
-      for (let i = 0; i < TRAIL; i++) {
-        L.trail![i * 2] = c.px;
-        L.trail![i * 2 + 1] = c.pz;
-      }
-      L.trailN = 0;
       this.pcLX = c.px;
       this.pcLZ = c.pz;
     }
@@ -1525,19 +1527,6 @@ export class Pedestrians {
     this.pcLZ = L.z = c.pz;
     L.y = c.py;
     L.yaw = c.pyaw;
-    const tr = L.trail!;
-    for (let guard = 0; guard < 8; guard++) {
-      const i = L.trailN % TRAIL;
-      const lx = tr[i * 2],
-        lz = tr[i * 2 + 1];
-      const d = dist2(L.x - lx, L.z - lz);
-      if (d < TRAIL_STEP) break;
-      const k = TRAIL_STEP / d;
-      L.trailN++;
-      const j = L.trailN % TRAIL;
-      tr[j * 2] = lx + (L.x - lx) * k;
-      tr[j * 2 + 1] = lz + (L.z - lz) * k;
-    }
     let n = 0;
     for (let i = 0; i < this.pcList.length; i++) {
       const p = this.pcList[i];
@@ -1548,17 +1537,17 @@ export class Pedestrians {
         continue;
       }
       this.pcList[n++] = p;
-      const want = this.pcOffset + 0.85 + (n - 1) * 0.72;
+      const want = this.pcOffset + GAP_P + (n - 1) * GAP_NPC;
       p.trailD += clamp(want - p.trailD, -1.2 * dt, 1.2 * dt);
     }
     this.pcList.length = n;
     this.pcT -= dt;
     if (this.pcT > 0 || n >= this.pcCap || dt <= 0) return;
     this.pcT = this.rng.range(0.9, 1.8);
-    const back = Math.min(TRAIL - 3, (this.pcOffset + 0.85 + n * 0.72) / TRAIL_STEP);
-    const ti = (((L.trailN - Math.round(back)) % TRAIL) + TRAIL) % TRAIL;
-    const tx = tr[ti * 2],
-      tz = tr[ti * 2 + 1];
+    const tailD = this.pcOffset + GAP_P + n * GAP_NPC;
+    if (!this.pcPath!(tailD, BACK)) return;
+    const tx = BACK[0],
+      tz = BACK[2];
     const keen = (r: Role | null, drunk: number) =>
       this.pcMood *
       (r === "partier" ? 1.5 : r === "drunk" ? 1.7 : r === "local" ? 0.35 : r === "skier" || r === "instructor" ? 0.7 : r === "kid" ? 0 : 1) *
@@ -1634,9 +1623,10 @@ export class Pedestrians {
     }
     if (p.st) this.sit.standNow(p, p.st);
     p.leader = L;
+    p.indoors = false;
     p.conga = true;
     p.offLat = 0;
-    p.trailD = Math.max(this.pcOffset + 0.85 + n * 0.72, 0.85);
+    p.trailD = tailD;
     p.cgHX = p.x;
     p.cgHZ = p.z;
     p.cgR = this.rng.range(35, 70);

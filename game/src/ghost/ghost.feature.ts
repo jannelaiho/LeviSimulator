@@ -348,7 +348,7 @@ const onFrame = (k: Live, f: FrameInfo): void => {
   }
   const p = f.state.player;
   if (k.resultT > 0 && (k.resultT -= dt) <= 0 && !k.ghost) k.plate.hide();
-  k.plate.el.classList.toggle("off", f.paused);
+  k.plate.el.classList.toggle("off", f.paused || !!k.ctx.maybe("today")?.isOpen());
 
   if (!k.course) {
     if (p.mode !== "ski" || p.speed < 1.5) return;

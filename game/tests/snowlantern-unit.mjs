@@ -557,6 +557,10 @@ const ROOM = M.LANTERN_ROOM_ID;
     r.clock.now += 1000;
   }
   r.run(8);
+  ok(watcher.book.list.length === 15, `the room gives leavers a while to come back before any lantern makes room (${watcher.book.list.length})`);
+  r.clock.now += M.MAY_RETURN_MS;
+  r.sweep();
+  r.run(1);
   const kept = keep.list.filter((e) => e.owner === ROOM);
   ok(
     M.LANTERN_ROOM_CAP === 12 && ROOM === -1 && kept.length === 12 && kept[0].x === 2000,
@@ -611,6 +615,7 @@ const ROOM = M.LANTERN_ROOM_ID;
   asked.sweep(new Set([7]), 1e9);
   ok(asked.list.length === 13 && asked.list[0].sid === 1, "a builder who asked anew, twice even, and is still there pushes no kept lantern out");
   asked.leave(7, 1e9);
+  asked.sweep(new Set(), 1e9 + M.MAY_RETURN_MS);
   ok(asked.list.length === 12 && asked.list[0].sid === 2, "until they leave");
   const full = new M.LanternKeep();
   const stored = (sid, more) => ({ owner: ROOM, sid, x: sid * 100, z: 0, state: M.BUILT, at: 1e9, osid: sid, ...more });
@@ -618,6 +623,7 @@ const ROOM = M.LANTERN_ROOM_ID;
   full.sweep(new Set([7]), 1e9);
   ok(full.list.length === M.LANTERN_ROOM_CAP + 1, "a lantern whose builder asked anew and is still there is over and above the room's own");
   full.sweep(new Set(), 1e9);
+  full.sweep(new Set(), 1e9 + M.MAY_RETURN_MS);
   ok(full.list.length === M.LANTERN_ROOM_CAP && full.list.at(-1).sid === 40 && full.take().length === 1, "until they leave: then the oldest goes for it");
 }
 
@@ -666,7 +672,8 @@ const ROOM = M.LANTERN_ROOM_ID;
     longest.hear(who, `t${who}`, M.PUT, [1, who * 100, 0, M.BUILT], 1e9);
     longest.leave(who, 1e9 + who);
   }
-  longest.leave(1, 2e9);
+  longest.leave(1, 1e9 + 100);
+  longest.sweep(new Set(), 1e9 + 100 + M.MAY_RETURN_MS);
   ok(
     longest.list.length === 12 && longest.list.some((e) => e.x === 100) && !longest.list.some((e) => e.x === 200),
     "the room's oldest is the one left longest ago, not the one built first",
@@ -694,6 +701,7 @@ const ROOM = M.LANTERN_ROOM_ID;
     }
     keep.save();
     keep.leave(id, T + 5 * HOUR);
+    keep.sweep(new Set(), T + 5 * HOUR + M.MAY_RETURN_MS);
     const theirs = keep.list.find((e) => e.x === 100);
     ok(
       keep.list.length === 12 && theirs && !keep.list.some((e) => e.x === 1100) && keep.dirty,
@@ -719,6 +727,55 @@ const ROOM = M.LANTERN_ROOM_ID;
     restarted.sweep(new Set([still]), T + 30 * HOUR);
     ok(restarted.list[0]?.state === M.BUILT + M.LIT_BIT, "nor in a room that restarted meanwhile");
   }
+  const crowded = () => {
+    const keep = new M.LanternKeep();
+    for (let who = 11; who <= 22; who++) {
+      keep.hear(who, `t${who}`, M.PUT, [1, who * 100, 0, M.BUILT], T);
+      keep.leave(who, T + who);
+    }
+    for (let sid = 1; sid <= M.MAX_MINE; sid++) keep.hear(1, "t1", M.PUT, [sid, sid * 5000, 0, M.BUILT], T + HOUR);
+    keep.take();
+    return keep;
+  };
+  const gone = (keep) => keep.take().filter(([op]) => op === M.GONE).length;
+  for (const [how, reload] of Object.entries(reloads)) {
+    const keep = crowded();
+    const id = reload(keep, T + 2 * HOUR);
+    keep.sweep(new Set([id]), T + 2 * HOUR + 5000);
+    keep.sweep(new Set([id]), T + 3 * HOUR);
+    ok(keep.list.length === 15 && gone(keep) === 0, `beside twelve kept ones, a builder of three ${how} pushes none out`);
+    keep.leave(id, T + 4 * HOUR);
+    keep.sweep(new Set(), T + 4 * HOUR + M.MAY_RETURN_MS - 1);
+    ok(keep.list.length === 15 && gone(keep) === 0, "nor, for a while, when they leave");
+    keep.sweep(new Set(), T + 4 * HOUR + M.MAY_RETURN_MS);
+    ok(
+      keep.list.length === 12 && gone(keep) === 3 && ![1100, 1200, 1300].some((x) => keep.list.some((e) => e.x === x)),
+      "and when they stay away, the three left longest ago go",
+    );
+  }
+  const slow = crowded();
+  slow.leave(1, T + 2 * HOUR);
+  slow.sweep(new Set(), T + 2 * HOUR + 60_000);
+  slow.hear(9, "t9", M.PUT, [1, 40000, 0, M.BUILT], T + 2 * HOUR + 61_000);
+  ok(slow.list.length === 16 && gone(slow) === 0, "nor while a page takes a minute to load, whether the room sweeps or another begins a lantern");
+  slow.hear(1, "t1", M.ASK, [], T + 2 * HOUR + 90_000);
+  slow.sweep(new Set([1, 9]), T + 3 * HOUR);
+  ok(slow.list.length === 16 && gone(slow) === 0, "and none go once it is back");
+  const restart = new M.LanternKeep();
+  restart.load(JSON.parse(JSON.stringify(crowded().save())));
+  restart.sweep(new Set(), T + 2 * HOUR);
+  restart.hear(1, "t1", M.ASK, [], T + 2 * HOUR + 5000);
+  restart.sweep(new Set([1]), T + 3 * HOUR);
+  ok(restart.list.length === 15 && gone(restart) === 0, "nor does a room that restarts take those it finds gone for leavers at once");
+  const busy = new M.LanternKeep();
+  for (let who = 1; who <= M.LIST_MAX + 20; who++) {
+    busy.hear(who, `t${who}`, M.PUT, [1, who * 100, 0, M.BUILT], T + who);
+    busy.leave(who, T + who);
+  }
+  ok(
+    busy.list.length <= M.LIST_MAX && busy.list.at(-1).x === (M.LIST_MAX + 20) * 100,
+    `however many come and go in that while, the list stays within its limit and still takes a new one (${busy.list.length})`,
+  );
   const other = new M.LanternKeep();
   other.hear(1, "t1", M.PUT, [1, 100, 0, M.BUILT], T);
   other.leave(1, T);

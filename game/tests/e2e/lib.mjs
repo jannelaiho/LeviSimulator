@@ -255,14 +255,25 @@ export async function needRealTime(browser, pages, what) {
 /** Pages whose own timers stand still unless frames are run: `waitForFunction` polls with them, so it would look only once. */
 export const standing = new WeakSet();
 
-/** Polls `fn(arg)` in the page until truthy; null after `timeout` ms. Never throws, except on a seeded page, where nothing runs the frames it may be waiting for. */
-export const until = (page, fn, arg, timeout = 15000) =>
-  standing.has(page)
+/**
+ * Polls `fn(arg)` in the page until truthy; null after `timeout` ms. It does not throw when the time runs out, except on a seeded page,
+ * where nothing runs the frames it may be waiting for. A number as `arg` with no `timeout` after it throws: it is most likely a timeout in the wrong place.
+ */
+export function until(page, fn, arg, ...rest) {
+  if (typeof arg === "number" && !rest.length)
+    return Promise.reject(
+      new Error(
+        `until: ${arg} is passed as the argument of the function and the wait would end after 15 s: write until(page, fn, null, ${arg}) for a timeout, or until(page, fn, ${arg}, 15000) when the function takes it`,
+      ),
+    );
+  const [timeout = 15000] = rest;
+  return standing.has(page)
     ? untilStanding(page, fn, arg, timeout)
     : page.waitForFunction(fn, arg, { timeout: timeout * SLACK, polling: 50 }).then(
         (h) => h.jsonValue(),
         () => null,
       );
+}
 async function untilStanding(page, fn, arg, timeout) {
   const look = () =>
     page.evaluate(fn, arg).then(
@@ -535,6 +546,11 @@ export async function resumeGame(page, { online = false, timeoutMs = 45000 * SLA
   if (!(await skipIntro(page, { timeoutMs }))) throw new Error("resumeGame: HUD never came up");
   if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
   return page;
+}
+/** Reloads an open player's page and plays on as the same character; on a page with debug in its address it also waits until the player is online again (`online: false` for a build served without a server). */
+export async function reloadPlayer(page, { online = page.url().includes("debug") } = {}) {
+  await page.reload();
+  return resumeGame(page, { online });
 }
 /** A waiting ski class, or another player's skier or walker, only appears out of view: turns the camera round for a moment, then back. Stand at least 12 m from the spot, or the turned camera still sees it. */
 export async function lookAway(page, seconds = 1.5) {

@@ -222,9 +222,9 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
     "../b/b.feature.ts": defineFeature("b", { mount() {} }),
     "../../../places/levi/content/a.feature.ts": defineFeature("pack", { mount() {} }),
     "../b/a.late.feature.ts": defineFeature("a", { mount() {} }),
-    "../b/a.x.feature.ts": defineFeature("ax", { mount() {} }),
+    "../b/a.g.feature.ts": defineFeature("ag", { mount() {} }),
   });
-  ok(picked.map((f) => f.id).join() === "a,ax,b,pack", `a file that loads late is picked where its name without "late" would be: ${picked.map((f) => f.id)}`);
+  ok(picked.map((f) => f.id).join() === "a,ag,b,pack", `a file that loads late is picked where its name without "late" would be: ${picked.map((f) => f.id)}`);
   ok(picked[0].file === "../b/a.feature.ts", `and carries that name: ${picked[0].file}`);
 }
 {
@@ -257,12 +257,14 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
     part("h", "h", ["nobodyYet"]),
     part("i", "i", [], (ctx) => ctx.provide("nobodyYet", 1)),
     part("last", undefined),
+    { ...defineFeature("offLate", false), file: "j" },
+    part("k", "k", ["offLate"]),
   ]);
   host.frame("sky", {});
   host.promptNote({});
   const byPlace = Object.keys(at).sort((p, q) => at[p] - at[q]);
-  ok(host.log.join() === "b,f,x,=net,d,a,=wheels,e,=nobodyYet,i,h,g,c,last", `add() mounts in the order of the places: ${host.log}`);
-  ok(byPlace.join() === "a,b,e,f,i,h,x,g,c,d,last", `each added feature has the place it would have had at the start: ${byPlace}`);
+  ok(host.log.join() === "b,f,x,=net,d,a,=wheels,e,=nobodyYet,i,h,k,g,c,last", `add() mounts in the order of the places: ${host.log}`);
+  ok(byPlace.join() === "a,b,e,f,i,h,k,x,g,c,d,last", `each added feature has the place it would have had at the start: ${byPlace}`);
   ok(ran.join() === byPlace.join(), `frame hooks run in that order: ${ran}`);
   ok(asked.join() === byPlace.join(), `prompt notes are asked in that order: ${asked}`);
   ok(at.b < between && between < at.d, "code between two mounts has a place between them");
@@ -320,6 +322,15 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
     top("x") === "x>one>two>two again>three",
     `a layer of an earlier place lands under what was set before it, and the function read earlier sees it: ${top("x")}`,
   );
+  setPlace(2.5);
+  const between = pose.get();
+  pose.set((said) => `${between(said)}>between`);
+  setPlace(9);
+  ok(pose.get()("x") === "x>one>two>two again>between>three", `a layer in the middle: ${pose.get()("x")}`);
+  setPlace(2.5);
+  pose.set(between);
+  setPlace(9);
+  ok(pose.get()("x") === "x>one>two>two again>three", `giving back from the middle leaves the layers above: ${pose.get()("x")}`);
   setPlace(3);
   const beforeMine = pose.get();
   pose.set(() => "mine");

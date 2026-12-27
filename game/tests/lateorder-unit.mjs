@@ -21,59 +21,53 @@ const everyFeature = [...M.FEATURES, ...M.LATE_FEATURES].sort((a, b) => M.fileOr
 const lateNow = new Set(M.LATE_FEATURES.map((f) => f.id));
 
 const WRAPPED = { avatar: ["emote", "toss"], net: ["emoteBits", "mountBits", "onWelcome", "onRename"] };
-const LISTS = { wheels: ["emoteExtras", "equipExtras"], quests: ["sections"] };
+const LISTS = { wheels: ["emoteExtras", "equipExtras"], quests: ["sections"], scores: ["extras"] };
+
+/** The game's own objects that hold what features wrap and add to, on stand-ins. */
+function realParts(own) {
+  M.setPlace(0);
+  const world = own.world;
+  return {
+    avatar: new M.Avatar(world.features),
+    net: new M.Net(anything({ scene: own.scene, world })),
+    wheels: new M.Wheels(anything()),
+    quests: new M.QuestSystem(anything({ world, scene: own.scene })),
+    scores: new M.Scores(anything({ charIds: () => [] })),
+  };
+}
 
 /** Mounts `features` through a real host, those in `late` after the start, and reports the order of all that start order decides. */
 function orderWith(late, { keepFile = true } = {}) {
   M.registered.length = 0;
+  M.counterExtras.length = 0;
   const { own } = newStage();
+  const parts = realParts(own);
   const idAt = new Map();
   const owner = new Map();
   const failed = [];
-  const layers = {};
-  const lists = {};
-  const shared = {};
-  for (const [name, keys] of Object.entries(WRAPPED)) {
-    shared[name] = own.get(name);
-    for (const key of keys) layers[`${name}.${key}`] = new M.Layered((under) => (a, b, c) => under()?.(a, b, c));
-  }
-  for (const [name, keys] of Object.entries(LISTS)) {
-    shared[name] = own.get(name);
-    for (const key of keys) lists[`${name}.${key}`] = M.placedList();
-  }
   const viewFor = (id) => {
     const views = {};
-    for (const [name, keys] of Object.entries(WRAPPED)) {
-      const mine = {};
-      for (const key of keys)
-        Object.defineProperty(mine, key, {
-          enumerable: true,
-          get: () => layers[`${name}.${key}`].get(),
-          set(fn) {
-            if (typeof fn === "function" && !owner.has(fn)) owner.set(fn, id);
-            layers[`${name}.${key}`].set(fn);
-          },
-        });
-      views[name] = new Proxy(shared[name], {
-        get: (t, k) => (k in mine ? mine[k] : t[k]),
-        set: (t, k, v) => (k in mine ? ((mine[k] = v), true) : ((t[k] = v), true)),
+    const view = (name, kept) => {
+      const shared = own.get(name);
+      views[name] = new Proxy(shared, {
+        get: (t, k) => (kept.includes(k) ? parts[name][k] : t[k]),
+        set(t, k, v) {
+          if (kept.includes(k)) {
+            if (typeof v === "function" && !owner.has(v)) owner.set(v, id);
+            parts[name][k] = v;
+          } else t[k] = v;
+          return true;
+        },
       });
-    }
-    for (const [name, keys] of Object.entries(LISTS)) {
-      const mine = {};
-      for (const key of keys) {
-        const list = lists[`${name}.${key}`];
-        mine[key] = {
-          push(...items) {
-            for (const item of items) owner.set(item, id);
-            return list.push(...items);
-          },
-        };
-      }
-      views[name] = new Proxy(shared[name], { get: (t, k) => (k in mine ? mine[k] : t[k]) });
-    }
+    };
+    for (const [name, keys] of Object.entries({ ...WRAPPED, ...LISTS })) view(name, keys);
     return views;
   };
+  const added = () => [M.counterExtras, ...Object.entries(LISTS).flatMap(([name, keys]) => keys.map((k) => parts[name][k]))];
+  const ownAdded = (id) => {
+    for (const list of added()) for (const item of list) if (!owner.has(item)) owner.set(item, id);
+  };
+  ownAdded("boot");
   const onStandIns = (f) => ({
     ...f,
     file: keepFile ? f.file : undefined,
@@ -88,6 +82,7 @@ function orderWith(late, { keepFile = true } = {}) {
           } catch (e) {
             failed.push(`${f.id} (${e.message})`);
           }
+          ownAdded(f.id);
         }
       : null,
   });
@@ -98,13 +93,16 @@ function orderWith(late, { keepFile = true } = {}) {
   host.add(everyFeature.filter((f) => late.has(f.id)).map(onStandIns));
 
   const by = (asked) => asked.map((a) => idAt.get(a.place) ?? `?${a.place}`);
+  const actionsBy = M.registered.map((a) => [a.priority, idAt.get(M.placeOfAction(a))]);
   const report = { actions: M.registered.map((a) => a.id), overrides: by(host.prompts), notes: by(host.notes), "piste names": by(host.pistes) };
   for (const [phase, hooks] of host.frameHooks) report[`frame ${phase}`] = hooks.map((h) => h.id);
   for (const [phase, hooks] of host.tickHooks) report[`step ${phase}`] = hooks.map((h) => h.id);
-  for (const [name, l] of Object.entries(layers)) report[name] = l.layers.map((x) => owner.get(x.fn));
-  for (const [name, l] of Object.entries(lists)) report[name] = l.map((x) => owner.get(x));
+  for (const [name, keys] of Object.entries(WRAPPED))
+    for (const key of keys) report[`${name}.${key}`] = parts[name][`${key}Layers`].layers.map((x) => owner.get(x.fn));
+  for (const [name, keys] of Object.entries(LISTS)) for (const key of keys) report[`${name}.${key}`] = parts[name][key].map((x) => owner.get(x));
+  report["counter rows"] = M.counterExtras.map((x) => owner.get(x));
   const hookAfter = [...host.frameHooks.values(), ...host.tickHooks.values()].flat().map((h) => [h.id, h.after]);
-  return { report, hookAfter, failed: failed.sort(), mounted: host.log.filter((n) => !n.startsWith("=")) };
+  return { report, actionsBy, hookAfter, failed: failed.sort(), mounted: host.log.filter((n) => !n.startsWith("=")) };
 }
 
 const differences = (a, b) =>
@@ -151,13 +149,55 @@ for (const [k, least] of Object.entries({
   "net.onWelcome": 8,
   "wheels.equipExtras": 3,
   "quests.sections": 2,
+  "scores.extras": 2,
+  "counter rows": 5,
 }))
   ok((atOnce.report[k]?.length ?? 0) >= least, `the stand-ins see what start order decides: ${k} ${atOnce.report[k]?.length ?? 0} (at least ${least})`);
+const mountedAt = new Map(atOnce.mounted.map((id, i) => [id, i]));
+const pairs = atOnce.actionsBy
+  .slice(1)
+  .map((b, i) => [atOnce.actionsBy[i], b])
+  .filter(([a, b]) => a[0] === b[0] && a[1] !== b[1]);
+const wrongWay = pairs.filter(([a, b]) => mountedAt.get(a[1]) > mountedAt.get(b[1]));
+ok(
+  pairs.length > 50 && !wrongWay.length,
+  `of two features' actions of equal priority the one mounted first goes first: ${pairs.length} pairs, wrong: ${wrongWay.map(([a, b]) => `${a[1]} ${b[1]}`).join(", ")}`,
+);
 ok(new Set(atOnce.report.actions).size === atOnce.report.actions.length, "every action is listed once");
 console.log(`     ${counts}`);
 
 const waitedFor = new Set([...waitsFor.values()].flat());
 const nothingWaitsFor = everyFeature.map((f) => f.id).filter((id) => !waitedFor.has(id));
+{
+  const { avatar, net } = realParts(newStage().own);
+  const SAMPLES = { emote: ["pose", "walk", 7], toss: ["pose", "walk"], emoteBits: [], mountBits: [], onWelcome: ["levi", true], onRename: ["Old", "New"] };
+  for (const [part, keys] of [
+    [avatar, WRAPPED.avatar],
+    [net, WRAPPED.net],
+  ])
+    for (const key of keys) {
+      const heard = [];
+      const wrap = (place, name) => {
+        M.setPlace(place);
+        const before = part[key];
+        part[key] = (...args) => {
+          heard.push(`${name}(${args.join()})`);
+          return before?.(...args) || (name === "three" ? 3 : 0);
+        };
+      };
+      wrap(3, "three");
+      wrap(2, "two");
+      M.setPlace(9);
+      const said = SAMPLES[key].join();
+      const answer = part[key](...SAMPLES[key]);
+      ok(
+        heard.join(" ") === `three(${said}) two(${said})` && answer === (key.startsWith("on") ? answer : 3),
+        `${key}: a wrapper of an earlier place lands under the later one, and what is passed gets through: ${heard.join(" ")}`,
+      );
+    }
+  M.setPlace(0);
+}
+
 const every = (n, from) => new Set(everyFeature.filter((_, i) => i % n === from).map((f) => f.id));
 const splits = {
   "the features that load after the title today": lateNow,

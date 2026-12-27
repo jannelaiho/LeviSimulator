@@ -16,12 +16,18 @@ export { FEATURES } from "./src/features/registry.ts";
 export { LATE_FEATURES } from "./src/features/late.ts";
 export { FeatureHost } from "./src/features/host.ts";
 export { fileOrder } from "./src/features/pick.ts";
-export { Layered, placedList, placeNow } from "./src/features/place.ts";
+export { placeNow, setPlace } from "./src/features/place.ts";
+export { counterExtras } from "./src/ui/counterExtras.ts";
+export { Net } from "./src/net/index.ts";
+export { Avatar } from "./src/player/avatar.ts";
+export { Wheels } from "./src/player/wheels.ts";
+export { QuestSystem } from "./src/quests/index.ts";
+export { Scores } from "./src/scores/index.ts";
 export { newState, TIME_SCALE } from "./src/sim/state.ts";
 export { driveOf } from "./src/sim/vehicleBase.ts";
 export { makeVehicle } from "./src/sim/vehicle.ts";
 export { makeSimWorld } from "./src/player/worldAdapter.ts";
-export { available, registered } from "./src/player/actions.ts";
+export { available, placeOfAction, registered } from "./src/player/actions.ts";
 export { Heightfield } from "./src/world/terrain.ts";
 export { WorldQueries } from "./src/world/queries.ts";
 export { installBody } from "./src/npc/body/mesh.ts";
@@ -46,10 +52,9 @@ export async function bundleFeatures(style) {
         name: "style-first",
         setup(b) {
           b.onResolve({ filter: /^first$/ }, () => ({ path: "first", namespace: "stage" }));
-          b.onLoad({ filter: /\/src\/player\/actions\.ts$/ }, ({ path }) => ({
-            contents: `${readFileSync(path, "utf8")}\nexport const registered = actions;`,
-            loader: "ts",
-          }));
+          const showList = (filter, line) => b.onLoad({ filter }, ({ path }) => ({ contents: `${readFileSync(path, "utf8")}\n${line}`, loader: "ts" }));
+          showList(/\/src\/player\/actions\.ts$/, "export const registered = actions; export const placeOfAction = placed;");
+          showList(/\/src\/ui\/counterExtras\.ts$/, "export const counterExtras = extras;");
           b.onLoad({ filter: /.*/, namespace: "stage" }, () => ({ contents: first, resolveDir: ROOT, loader: "ts" }));
         },
       },

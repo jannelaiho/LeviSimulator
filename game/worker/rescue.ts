@@ -3,7 +3,7 @@ import { OWNER_HEADERS, ownerLock } from "./ownerLock";
 import { err } from "./reply";
 import { Saves as PlainSaves } from "./saves";
 
-const PAUSED: boolean = false;
+const PAUSED: boolean = true;
 const PAGE = 200;
 const tries = new Buckets();
 

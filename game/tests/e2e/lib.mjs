@@ -885,6 +885,7 @@ export async function touchHands(page) {
 // the shared world clock only runs online; a build served without the Worker reads its own
 /** `time` is "HH:MM" or minutes from midnight. */
 export async function setClock(page, time) {
+  if (typeof time === "number") refuseHours(time);
   const [h, m = 0] = typeof time === "number" ? [0, time] : String(time).split(":").map(Number);
   if (!Number.isFinite(h * 60 + m)) throw new Error(`setClock: wanted "HH:MM" or minutes from midnight, got ${JSON.stringify(time)}`);
   if (await page.evaluate(() => !!window.__levi.state.clockShared)) {

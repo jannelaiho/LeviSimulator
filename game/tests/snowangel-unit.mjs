@@ -11,7 +11,8 @@ export { AngelMarks, MAX_MARKS, MARK_LIFE_S } from "./src/snowangel/marks.ts";
 export { initSnowDepth } from "./src/fx/snowDepth.ts";
 export { TiledMask } from "./src/world/tiledMask.ts";
 export { newPose } from "./src/npc/rig.ts";
-export { POSES, emoteToBits, emoteFromBits, isEmoting } from "./src/player/emotes.ts";
+export { POSES, emoteToBits, emoteFromBits, isEmoting, remoteEmote } from "./src/player/emotes.ts";
+export { default as snowangel } from "./src/snowangel/snowangel.feature.ts";
 export { newState } from "./src/sim/state.ts";
 export * as THREE from "three";
 `);
@@ -151,6 +152,13 @@ assert.equal(M.readDone(M.doneData({ x: 50, z: 0, yaw: 0, pressed: 1, depth: 0.2
 assert.equal(M.readDone([-5000, 0, 0, 0, 20]), null, "one of which nothing shows too");
 assert.equal(M.readDone([-5000, 0, 0, 101, 20]), null);
 assert.equal(M.readDone([-5000, 0, 99999, 100, 20]), null);
+for (const turned of [0, 2.5, -2.5, 4, 13, -40, 1000.3]) {
+  const back = M.readDone(M.doneData({ x: -50, z: 0, yaw: turned, pressed: 1, depth: 0.2 }));
+  assert.ok(
+    back && Math.abs(Math.sin(back.yaw) - Math.sin(turned)) < 2e-3 && Math.abs(Math.cos(back.yaw) - Math.cos(turned)) < 2e-3,
+    `somebody who has turned ${turned} rad in all is still heard, lying the same way`,
+  );
+}
 assert.equal(M.readDone([-5000, 0, 0, 100]), null, "a short message");
 assert.equal(M.readDone([-5000, "0", 0, 100, 20]), null, "words for numbers");
 assert.equal(M.readDone([Number.NaN, 0, 0, 100, 20]), null);
@@ -168,25 +176,161 @@ const marks = new M.AngelMarks(
   },
   () => 0,
 );
-assert.ok(!marks.mesh.visible && marks.count === 0, "nothing is drawn before the first angel");
+assert.ok(!marks.drawn && marks.count === 0, "nothing is drawn before the first angel");
 const first = marks.add(10, 20, 0, 1);
 assert.ok(
-  marks.mesh.visible && marks.count === 1 && marks.near(10, 20, 0.5) === first && marks.near(13, 20, 0.5) === -1,
+  marks.drawn && marks.count === 1 && marks.near(10, 20, 0, 0.5) === first && marks.near(13, 20, 0, 0.5) === -1,
   "a mark is found by where the feet were",
 );
-assert.equal(marks.near(10, 20 + M.MARK_L / 2 - M.FEET_M, 0.5), -1, "not by its middle");
+assert.equal(marks.near(10, 20 + M.MARK_L / 2 - M.FEET_M, 0, 0.5), -1, "not by its middle");
+assert.ok(
+  marks.near(10, 20, 0.2, 0.5) === first && marks.near(10, 20, Math.PI, 0.5) === -1 && marks.near(10, 20, 1.5, 0.5) === -1,
+  "nor is one lying another way from the same spot the same mark",
+);
 marks.press(first, 0.6, 0.15);
 marks.press(first, 0.3, 0.1);
 assert.equal(Math.round(marks.pressedOf(first) * 10), 6, "a mark is never pressed less than it was");
 for (let i = 0; i < M.MAX_MARKS; i++) marks.add(100 + i * 5, 0, 1, 1.1);
-assert.ok(marks.count === M.MAX_MARKS && marks.near(10, 20, 0.5) === -1, "the oldest makes way for one too many");
-assert.equal(marks.near(100 + 5 * 3, 0, 0.5) >= 0, true, "a larger player's mark is found at its feet too");
+assert.ok(marks.count === M.MAX_MARKS && marks.near(10, 20, 0, 0.5) === -1, "the oldest makes way for one too many");
+assert.equal(marks.near(100 + 5 * 3, 0, 1, 0.5) >= 0, true, "a larger player's mark is found at its feet too");
 marks.update(M.MARK_LIFE_S + 1);
 assert.equal(marks.count, 0, "marks are gone after their time");
 for (let i = 0; i < 256; i++) marks.update(0.016);
-assert.ok(!marks.mesh.visible, "and then nothing is drawn again");
+assert.ok(!marks.drawn, "and then nothing is drawn again");
 marks.add(0, 0, 0, 1);
 marks.clear();
-assert.ok(marks.count === 0 && !marks.mesh.visible, "a new round starts without marks");
+assert.ok(marks.count === 0 && !marks.drawn, "a new round starts without marks");
+
+{
+  const { mountFeature } = await import("./helpers/featureCtx.mjs");
+  const { questNet } = await import("./helpers/questNet.mjs");
+  const game = (name = 1) => {
+    const state = standing();
+    const sent = [];
+    const friend = { id: 7, visible: true, cur: { x: -60, z: 0, mode: "walk", flags: 0 }, held: { x: -60, z: 0, yaw: 0 }, look: { scale: 1 } };
+    const net = {
+      ...questNet(),
+      selfId: name,
+      emoteBits: null,
+      sendQuest: (op, qid, data) => (sent.push({ op, qid, data }), true),
+      remotes: { list: [friend], map: new Map([[7, friend]]) },
+    };
+    const wheels = { emoteExtras: [], stop() {} };
+    const ride = { riding: null };
+    const avatar = { emote: null, look: { scale: 1 } };
+    const own = {
+      avatar,
+      scene: new M.THREE.Scene(),
+      world: {
+        ...world,
+        heightAt: () => 0,
+        ground: {
+          ...ground,
+          uniforms: { ...ground.uniforms, uSurf: tex, uOff: { value: new M.THREE.Vector2() }, uDetailR: { value: 0 } },
+          heightTex: null,
+          detailTex: null,
+          hf: { half: HALF, n: 8, cell: 1, heightAt: () => 0 },
+        },
+      },
+    };
+    const handles = { net, wheels, ride, banks: { puffs: { spawn() {} } }, tours: { riding: null }, conga: { active: false }, minigames: { current: null } };
+    const mounted = mountFeature(M.snowangel, state, { own, handles });
+    const entry = wheels.emoteExtras[0];
+    return { ...mounted, state, sent, net, friend, ride, avatar, entry, st: mounted.debug.snowangel.st };
+  };
+  {
+    const g = game();
+    g.run(0.1);
+    assert.deepEqual([g.entry.slot(g.state).label, g.entry.slot(g.state).sub], ["Snow angel", "lie back and sweep"], "the wheel offers it in deep snow");
+    g.entry.run();
+    assert.ok(
+      g.st.own && g.net.emoteBits() === M.emoteToBits(M.ANGEL_EMOTE) && g.avatar.emote(M.newPose(), "walk", 0) !== null,
+      "picking it lays the player down and tells friends the pose",
+    );
+    assert.equal(g.entry.slot(g.state).label, "Get up");
+    g.run(M.DOWN_S - 0.3);
+    assert.equal(g.st.marks.count, 0, "no mark before the back lands");
+    g.run(0.5);
+    assert.equal(g.st.marks.count, 1, "the mark is there once it has");
+    g.run(M.ANGEL_S);
+    assert.ok(
+      !g.st.own && g.net.emoteBits() === 0 && g.avatar.emote(M.newPose(), "walk", 0) === null,
+      "at the end the player stands and the pose is no longer sent",
+    );
+    assert.deepEqual([g.sent.length, g.sent[0].op, g.sent[0].qid, g.sent[0].data[3]], [1, "done", M.ANGEL_QID, 100], "friends are told once, of a whole angel");
+  }
+  {
+    const g = game();
+    g.run(0.1);
+    g.entry.run();
+    g.run(M.DOWN_S + 0.2);
+    g.state.player.x += 0.5;
+    g.run(0.1);
+    assert.ok(!g.st.own && g.sent.length === 1 && g.sent[0].data[3] < 60, "walking off gets up early and tells friends of the part that was made");
+    g.entry.run();
+    g.run(0.3);
+    g.state.player.x += 0.5;
+    g.run(0.1);
+    assert.equal(g.sent.length, 1, "getting up before the back lands leaves nothing to tell");
+  }
+  {
+    const g = game();
+    g.run(0.1);
+    g.ride.riding = {};
+    assert.equal(g.entry.slot(g.state).sub, "not right now");
+    g.entry.run();
+    assert.ok(!g.st.own && g.toasts.at(-1) === "Not right now.", "nobody lies down from a reindeer's back");
+    g.ride.riding = null;
+    g.state.player.vx = 3;
+    g.entry.run();
+    assert.ok(!g.st.own && g.toasts.at(-1) === "Stand still first.");
+    g.state.player.vx = 0;
+    g.state.player.x = 50;
+    g.entry.run();
+    assert.ok(!g.st.own && g.toasts.at(-1) === "Find deep, untouched snow.");
+    g.state.player.x = -50;
+    g.entry.run();
+    g.run(M.DOWN_S + 0.2);
+    g.ride.riding = {};
+    g.run(0.1);
+    assert.ok(!g.st.own, "and whatever takes the player away gets them up");
+  }
+  {
+    const g = game();
+    g.run(0.1);
+    const told = (data, from = 7) => g.net.hearQuest(from, "friend", "done", M.ANGEL_QID, data);
+    told(M.doneData({ x: -60.5, z: 1, yaw: 0, pressed: 1, depth: 0.2 }));
+    assert.equal(g.st.marks.count, 1, "an angel a friend made unseen is there when told of it");
+    told(M.doneData({ x: -60.5, z: 1, yaw: Math.PI, pressed: 1, depth: 0.2 }));
+    assert.equal(g.st.marks.count, 2, "and so is a second one made the other way round from the same spot");
+    told(M.doneData({ x: -61, z: 1, yaw: 0, pressed: 1, depth: 0.2 }));
+    assert.equal(g.st.marks.count, 2, "a third within ten seconds is not");
+    const h = game();
+    h.run(0.1);
+    h.net.hearQuest(7, "friend", "done", M.ANGEL_QID, M.doneData({ x: -90, z: 0, yaw: 0, pressed: 1, depth: 0.2 }));
+    h.net.hearQuest(9, "stranger", "done", M.ANGEL_QID, M.doneData({ x: -60, z: 0, yaw: 0, pressed: 1, depth: 0.2 }));
+    h.net.hearQuest(1, "me", "done", M.ANGEL_QID, M.doneData({ x: -60, z: 0, yaw: 0, pressed: 1, depth: 0.2 }));
+    h.net.hearQuest(7, "friend", "open", M.ANGEL_QID, M.doneData({ x: -60, z: 0, yaw: 0, pressed: 1, depth: 0.2 }));
+    assert.equal(h.st.marks.count, 0, "an angel far from its maker, one from nobody known, an echo of the own and another word are all ignored");
+  }
+  {
+    const g = game();
+    g.run(0.1);
+    g.friend.cur.flags = M.emoteToBits(M.ANGEL_EMOTE);
+    const since = performance.now() / 1000;
+    M.remoteEmote(7, g.friend.cur.flags, M.newPose(), 14, false, since - M.DOWN_S - 0.3);
+    M.remoteEmote(7, g.friend.cur.flags, M.newPose(), 14, false, since);
+    g.run(0.1);
+    assert.ok(
+      g.st.marks.count === 1 && g.st.marks.pressedOf(0) > 0.2 && g.st.marks.pressedOf(0) < 1,
+      "a friend seen lying presses a mark that grows as they sweep",
+    );
+    g.net.hearQuest(7, "friend", "done", M.ANGEL_QID, M.doneData({ x: -60, z: 0, yaw: 0, pressed: 1, depth: 0.2 }));
+    assert.ok(g.st.marks.count === 1 && g.st.marks.pressedOf(0) === 1, "and being told of it afterwards finishes that mark, not a second one");
+    g.friend.cur.flags = 0;
+    g.run(0.1);
+    assert.equal(g.st.seen.size, 0, "a friend who got up is forgotten");
+  }
+}
 
 console.log("snowangel-unit: ok");

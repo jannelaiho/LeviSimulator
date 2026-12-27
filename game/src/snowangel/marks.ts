@@ -9,6 +9,7 @@ export const MAX_MARKS = 12;
 export const MARK_LIFE_S = 600;
 const RANGE_M = 150;
 const CELLS = 5;
+const SAME_WAY = 0.9;
 
 const VERT = `
 uniform sampler2D uHeight, uDetail, uSurf, uYard, uLake;
@@ -122,7 +123,7 @@ export class AngelMarks {
       attr.setUsage(THREE.DynamicDrawUsage);
       this.geo.setAttribute(name, attr);
     }
-    this.geo.instanceCount = MAX_MARKS;
+    this.geo.instanceCount = 0;
     this.geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e7);
     const picture = new THREE.DataTexture(angelPixels(), TEXELS, TEXELS, THREE.RGBAFormat, THREE.UnsignedByteType);
     picture.magFilter = picture.minFilter = THREE.LinearFilter;
@@ -172,7 +173,6 @@ export class AngelMarks {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
     this.mesh.matrixAutoUpdate = false;
-    this.mesh.visible = false;
     scene.add(this.mesh);
     scene.traverse((o) => {
       if (!this.light && (o as THREE.DirectionalLight).isDirectionalLight) this.light = o as THREE.DirectionalLight;
@@ -201,7 +201,7 @@ export class AngelMarks {
     C[i * 3 + 1] = MARK_L * size;
     C[i * 3 + 2] = this.liftAt(A[i * 4], A[i * 4 + 1]);
     this.dirty = true;
-    this.mesh.visible = true;
+    this.geo.instanceCount = MAX_MARKS;
     return i;
   }
 
@@ -218,11 +218,13 @@ export class AngelMarks {
     return this.b.array[i * 4 + 2];
   }
 
-  /** The number of the newest mark whose feet end is within `m` of x, z, or -1. */
-  near(x: number, z: number, m: number): number {
+  /** The number of the newest mark of somebody who lay back from within `m` of x, z, facing about `yaw`, or -1. */
+  near(x: number, z: number, yaw: number, m: number): number {
+    const hx = Math.sin(yaw);
+    const hz = Math.cos(yaw);
     for (let k = 1; k <= MAX_MARKS; k++) {
       const i = (this.head - k + MAX_MARKS) % MAX_MARKS;
-      if (!this.lives(i)) continue;
+      if (!this.lives(i) || this.a.array[i * 4 + 2] * hx + this.a.array[i * 4 + 3] * hz < SAME_WAY) continue;
       const mid = this.c.array[i * 3 + 1] / 2 - (FEET_M * this.c.array[i * 3 + 1]) / MARK_L;
       const fx = this.a.array[i * 4] - this.a.array[i * 4 + 2] * mid;
       const fz = this.a.array[i * 4 + 1] - this.a.array[i * 4 + 3] * mid;
@@ -245,18 +247,23 @@ export class AngelMarks {
   clear(): void {
     this.b.array.fill(0);
     this.dirty = true;
-    this.mesh.visible = false;
+    this.geo.instanceCount = 0;
+  }
+
+  /** Whether any mark is handed to the graphics card; the mesh itself always stands in the scene, so that its shader is built with the others. */
+  get drawn(): boolean {
+    return this.geo.instanceCount > 0;
   }
 
   update(dt: number): void {
-    if (!this.mesh.visible) return;
+    if (!this.drawn) return;
     this.time += dt;
     this.uni.uTime.value = this.time;
     if (this.light) {
       this.lightDir.copy(this.light.position).sub(this.light.target.position);
       if (this.lightDir.lengthSq() > 0) (this.uni.uLight.value as THREE.Vector3).copy(this.lightDir.normalize());
     }
-    if ((++this.frame & 255) === 0 && this.count === 0) this.mesh.visible = false;
+    if ((++this.frame & 255) === 0 && this.count === 0) this.geo.instanceCount = 0;
     if (this.dirty) {
       this.a.needsUpdate = this.b.needsUpdate = this.c.needsUpdate = true;
       this.dirty = false;

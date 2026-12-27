@@ -19,7 +19,6 @@ const HAND: Equipped = { kind: "empty", id: null };
 const N = new THREE.Vector3();
 const AT = new THREE.Vector3();
 
-/** Whether the snow where somebody lies back from x, z is deep: under the body and under both wings. */
 export function deepSnow(x: number, z: number, yaw: number): boolean {
   const hx = Math.sin(yaw);
   const hz = Math.cos(yaw);
@@ -29,7 +28,6 @@ export function deepSnow(x: number, z: number, yaw: number): boolean {
   return snowSoftness(wx - hz * WINGS_M, wz + hx * WINGS_M) >= DEEP_SNOW && snowSoftness(wx + hz * WINGS_M, wz - hx * WINGS_M) >= DEEP_SNOW;
 }
 
-/** Why nobody can make a snow angel here and now, in a few words, or null. */
 export function whyNot(s: SimState, world: World): string | null {
   const p = s.player;
   if (s.interior) return "outdoors only";
@@ -64,11 +62,13 @@ export interface DoneAngel {
   depth: number;
 }
 
+const wrapped = (yaw: number): number => yaw - TURN * Math.round(yaw / TURN);
+
 /** What friends are told when somebody gets up: whole numbers, as the server rounds them anyway. */
 export const doneData = (a: DoneAngel): number[] => [
   Math.round(a.x * CM),
   Math.round(a.z * CM),
-  Math.round(a.yaw * MRAD),
+  Math.round(wrapped(a.yaw) * MRAD),
   Math.round(a.pressed * PERCENT),
   Math.round(a.depth * CM),
 ];
@@ -79,7 +79,7 @@ export function readDone(data: readonly unknown[]): DoneAngel | null {
   for (let i = 0; i < 5; i++) if (typeof data[i] !== "number" || !Number.isFinite(data[i])) return null;
   const [xCm, zCm, yawMrad, percent, depthCm] = data as number[];
   const yaw = yawMrad / MRAD;
-  if (percent <= 0 || percent > PERCENT || Math.abs(yaw) > 2 * TURN) return null;
+  if (percent <= 0 || percent > PERCENT || Math.abs(yaw) > TURN) return null;
   const x = xCm / CM;
   const z = zCm / CM;
   if (!deepSnow(x, z, yaw)) return null;

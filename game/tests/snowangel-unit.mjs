@@ -325,16 +325,19 @@ assert.ok(marks.count === 0 && !marks.drawn, "a new round starts without marks")
       g.st.marks.count === 1 && g.st.marks.pressedOf(0) > 0.2 && g.st.marks.pressedOf(0) < 1,
       "a friend seen lying presses a mark that grows as they sweep",
     );
-    g.net.hearQuest(7, "friend", "done", M.ANGEL_QID, M.doneData({ x: -60, z: 0, yaw: 0, pressed: 1, depth: 0.2 }));
-    assert.ok(g.st.marks.count === 1 && g.st.marks.pressedOf(0) === 1, "and being told of it afterwards finishes that mark, not a second one");
+    g.st.heard = { ok: () => true };
+    g.net.hearQuest(7, "friend", "done", M.ANGEL_QID, M.doneData({ x: -60, z: 0, yaw: 1.04, pressed: 1, depth: 0.2 }));
+    assert.ok(
+      g.st.marks.count === 1 && g.st.marks.pressedOf(0) === 1,
+      "and being told of it afterwards finishes that mark, not a second one, even if they turned while falling back",
+    );
     g.friend.cur.flags = 0;
     g.run(0.1);
     assert.equal(g.st.seen.size, 0, "a friend who got up is forgotten");
-    g.st.heard = { ok: () => true };
-    g.net.hearQuest(7, "friend", "done", M.ANGEL_QID, M.doneData({ x: -60, z: 0, yaw: 1.04, pressed: 1, depth: 0.2 }));
-    assert.equal(g.st.marks.count, 1, "a friend who turned while falling back still has one angel, not two crossed");
+    g.net.hearQuest(7, "friend", "done", M.ANGEL_QID, M.doneData({ x: -60, z: 0, yaw: Math.PI, pressed: 1, depth: 0.2 }));
+    assert.equal(g.st.marks.count, 2, "their next one from the same spot the other way, made unseen, is a new mark");
     g.net.hearQuest(7, "friend", "done", M.ANGEL_QID, M.doneData({ x: -63, z: 0, yaw: 0, pressed: 1, depth: 0.2 }));
-    assert.equal(g.st.marks.count, 2, "their next one elsewhere is a new mark");
+    assert.equal(g.st.marks.count, 3, "and so is one elsewhere");
   }
 }
 

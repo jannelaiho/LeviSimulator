@@ -106,6 +106,7 @@ function hear(st: AngelSt, id: number, op: string, data: unknown[]): void {
   if (!a || !senderNear(net.remotes.map, id, a.x, a.z, SENDER_M) || !st.heard.ok(id)) return;
   const marks = st.marks;
   const watched = st.watched.get(id) ?? -1;
+  st.watched.delete(id);
   let mark = watched >= 0 && marks.feetAt(watched, a.x, a.z, SAME_M) ? watched : marks.near(a.x, a.z, a.yaw, SAME_M);
   if (mark < 0) mark = marks.add(a.x, a.z, a.yaw, net.remotes.map.get(id)?.look.scale ?? 1);
   marks.press(mark, a.pressed, a.depth);

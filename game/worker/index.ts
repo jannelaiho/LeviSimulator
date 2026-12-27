@@ -12,6 +12,7 @@ import { statsRoute, statsEvent, statsFeedback, type StatsEnv } from "./stats";
 import { moderateRoute, type ModEnv } from "./moderate";
 import { camLink } from "./camLink";
 import { liveWeather } from "./liveWeather";
+import { type ModelEnv, villagerRoute } from "./villager";
 import { Buckets, localTest, netOfReq } from "./limits";
 import { err } from "./reply";
 
@@ -96,6 +97,10 @@ export default {
     const cam = await camLink(req, env.ASSETS);
     if (cam) return cam;
     if (url.pathname === "/api/weather" && req.method === "GET") return liveWeather(ctx);
+    if (url.pathname === "/api/villager") {
+      if (!welcome(req.headers.get("Origin"), url)) return new Response("Forbidden origin", { status: 403 });
+      return villagerRoute(req, env as ModelEnv);
+    }
     if (url.pathname === "/api/health") return new Response("ok", { headers: { "cache-control": "no-store" } });
     if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
     // a missing build file: plain 404 that is never cached (assets are only reached here when no file matched)

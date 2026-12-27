@@ -419,7 +419,9 @@ export async function startNew(page) {
 export const hudLive = () => {
   const c = document.querySelector(".hud-clock");
   const plate = document.querySelector(".hud-tl"); // phones fold the clock away, not the plate it is on
-  return !!c?.textContent && plate.offsetParent !== null && !!window.__levi?.state?.player;
+  if (!c?.textContent || plate.offsetParent === null) return false;
+  // a page opened as a player opens it, without debug, has no __levi
+  return !location.search.includes("debug") || !!window.__levi?.state?.player;
 };
 export async function skipIntro(page, { timeoutMs = 45000 * SLACK, synthetic = false } = {}) {
   const t0 = Date.now();
@@ -484,6 +486,7 @@ function delayed(state, send) {
 
 /** Back into the game after page.reload(), as the character already made there (enterGame would make a new one). */
 export async function resumeGame(page, { online = false, timeoutMs = 45000 * SLACK } = {}) {
+  if (online && !page.url().includes("debug")) throw new Error("resumeGame: only a page with debug in its address tells when it is online");
   await waitTitle(page);
   await page.click(".pf-acts [data-k=play]");
   if (!(await skipIntro(page, { timeoutMs }))) throw new Error("resumeGame: HUD never came up");

@@ -18,11 +18,15 @@ import * as shovel from "../player/shovelPose";
 import * as angel from "../snowangel/pose";
 import { addSnow, lightStill, renderStill } from "./still";
 
+type Build = Pick<Look, "scale" | "bulk" | "limb">;
+
 interface Moment {
   /** 0 to just under 1 along the row */
   at: number;
   i: number;
   look: Look;
+  /** the body asked for, if any */
+  build?: Build;
   scene: THREE.Scene;
   x: number;
   yaw: number;
@@ -39,6 +43,13 @@ interface Row {
 type Shown = ((p: ReturnType<typeof newPose>, m: Moment) => void) & Row;
 const row = (settings: Row, pose: Shown): Shown => Object.assign(pose, settings);
 
+/** From the smallest player to the largest, with the arms that profiles/look.ts gives them. */
+const BUILDS: Record<string, Build> = {
+  small: { scale: 0.9, bulk: 0.95, limb: 0.9 },
+  average: { scale: 1, bulk: 1.05, limb: 0.99 },
+  large: { scale: 1.1, bulk: 1.18, limb: 1.107 },
+};
+
 // A new pose is one line here.
 const POSES: Record<string, Shown> = {
   idle: (p, { at, i }) => anim.idlePose(p, at * 12, 5, i),
@@ -46,8 +57,8 @@ const POSES: Record<string, Shown> = {
   run: (p, { at }) => anim.walkPose(p, at * Math.PI * 2, 5),
   ski: (p, { at, i }) => anim.skiPose(p, 0, at, 0, -0.2, i, 1, 18),
   xc: (p, { at }) => xc.xcPose(p, xc.newXcAnim(), { tech: 2, phase: at, lean: 0, slopePitch: 0, across: 0, speed: 3, time: 1, seed: 1, sink: 0, tired: 0 }, 1),
-  drill: (p, { at, i, look }) => (minigames.drillPose(p, 1, at * minigames.DRILL_DEEP, i * 1.05, 1, look.bulk), load.holdTool(p, TOOL.auger)),
-  shovel: (p, { at, look }) => shovel.shovelPose(p, at, 1, look.bulk),
+  drill: (p, { at, i, look }) => (minigames.drillPose(p, 1, at * minigames.DRILL_DEEP, i * 1.05, look.scale, look.bulk), load.holdTool(p, TOOL.auger)),
+  shovel: (p, { at, look }) => shovel.shovelPose(p, at, look.scale, look.bulk),
   pizzas: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "pizzas", look.bulk))),
   groceries: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "groceries", look.bulk))),
   skibag: (p, { at, look }) => (anim.walkPose(p, at * Math.PI * 2, 1.5), load.holdLoad(p, load.loadPose(p, "skiBag", look.bulk))),
@@ -60,7 +71,7 @@ const POSES: Record<string, Shown> = {
 function shotSkiMoment(p: ReturnType<typeof newPose>, { i, look, scene, yaw, arg }: Moment): void {
   const count = (t: number) => ({ phase: "count" as const, t, out: 1, off: 0, seed: i });
   const t = arg ? Number(arg) : 5.9;
-  ski.shotSkiPose(p, count(t), 1, look.scale ?? 1, look.bulk);
+  ski.shotSkiPose(p, count(t), 1, look.scale, look.bulk);
   if (i) return;
   const place = ski.skiAt("count", t, ski.newSkiPlace());
   const held = new shotSki.SkiMesh(6);
@@ -77,7 +88,7 @@ function reindeerMoment(p: ReturnType<typeof newPose>, { at, i, look, scene, x, 
   const gait = { ...deer.newGait(), phase: at, v: i * 1.8 };
   scene.add(fig.group);
   fig.place(x, 0, 0, yaw, 0, gait, 1, true);
-  deer.astridePose(p, { sc: 1, bulk: look.bulk, ds: 1, x, y: 0, z: 0, yaw, fig, gait, time: 1, seed: 0.3 });
+  deer.astridePose(p, { sc: look.scale, bulk: look.bulk, ds: 1, x, y: 0, z: 0, yaw, fig, gait, time: 1, seed: 0.3 });
 }
 
 /** `emote:<id>` needs no line: at = seconds into the pose. */
@@ -87,8 +98,8 @@ function shown(name: string): Shown {
     const n = Number(id);
     const tool = emotes.POSES[n]?.tool;
     if (emotes.POSES[n] || emotes.emoteDef(n))
-      return (p, { at }) => {
-        emotes.applyEmote(p, n, at * 3);
+      return (p, { at, build }) => {
+        emotes.applyEmote(p, n, at * 3, false, 0, 14, build);
         if (tool) load.holdTool(p, tool);
       };
   }
@@ -106,13 +117,16 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setClearColor(0x9fb4cc);
 const clock = performance.now;
 
-/** `pose=drill&yaw=2.4,0.5` draws the row and returns it as a PNG. */
+/** `pose=drill&yaw=2.4,0.5&build=small` draws the row and returns it as a PNG. */
 function draw(query: string): string {
   performance.now = clock;
   const q = new URLSearchParams(query);
   const name = q.get("pose") ?? "idle";
   const pose = shown(name);
   const arg = name.split(":")[1];
+  const size = q.get("build");
+  const build = size ? BUILDS[size] : undefined;
+  if (size && !build) throw new Error(`no build "${size}": ${Object.keys(BUILDS).join(", ")}`);
   const yaws = pose.faces === undefined ? (q.get("yaw") ?? "2.4").split(",").map(Number) : [pose.faces];
   const gap = Number(q.get("gap")) || (pose.gap ?? 1.15);
   const scene = new THREE.Scene();
@@ -120,13 +134,13 @@ function draw(query: string): string {
   addSnow(scene);
   const batch = new CharacterBatch(PEOPLE, "poses");
   const base = playerLook();
-  const look: Look = { ...base, hatType: 0, feat: (base.feat ?? 0) | FEAT.HAIR | FEAT.PONYTAIL };
+  const look: Look = { ...base, hatType: 0, feat: (base.feat ?? 0) | FEAT.HAIR | FEAT.PONYTAIL, ...build };
   const figures: (() => void)[] = [];
   for (let i = 0; i < PEOPLE; i++) {
     const p = newPose();
     const x = (i - (PEOPLE - 1) / 2) * gap;
     const yaw = yaws[i % yaws.length] ?? 0;
-    pose(p, { at: i / PEOPLE, i, look, scene, x, yaw, arg });
+    pose(p, { at: i / PEOPLE, i, look, build, scene, x, yaw, arg });
     figures.push(() => batch.add(x, 0, 0, yaw, p, look));
   }
   // bodies ease towards their pose as time passes

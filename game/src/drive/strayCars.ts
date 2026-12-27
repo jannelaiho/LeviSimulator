@@ -72,8 +72,8 @@ export function strayToClear(
     }
     const home = homes[v.propId];
     if (!home || apart(home, v) < HOME_M || !unseen(home, true)) continue;
-    // the room hears of a parked car only from somebody about there
-    if (apart(home, me) * 100 > PARK_RANGE_CM - 1000) continue;
+    // the room hears of a parked car only from somebody about where it goes or stood
+    if (Math.min(apart(home, me), apart(v, me)) * 100 > PARK_RANGE_CM - 1000) continue;
     // the next bays are closer than a car is long
     const fine = (propId: number, x: number, z: number): boolean => propId === v.propId || (propId >= 0 && apart(homes[propId] ?? me, { x, z }) < HOME_M);
     if (d.vehicles.some((o) => apart(o, home) < BAY_FREE_M && !fine(o.propId, o.x, o.z)) || eyes.heardAt(home.x, home.z, BAY_FREE_M, fine)) continue;

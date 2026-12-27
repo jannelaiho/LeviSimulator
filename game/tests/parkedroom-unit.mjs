@@ -601,6 +601,37 @@ for (const late of [0.5, 25]) {
   ok(heard.length === 0, "a place that crossed no other is not sent back to who told it");
 }
 
+const clearAway = (p) => g.applyDriveCommand(p.s, { a: "clearStray", id: carOf(p).id, home: { x: 0, z: 0, yaw: 0 } }, flat);
+for (const [from, end, what] of [
+  [700, 0, "a car cleared away by somebody 200 m from where it stood goes back to its own place 500 m off"],
+  [900, 500, "the room does not believe it from somebody who is near neither place"],
+]) {
+  const { game, a, b } = await start();
+  drive(a, 500);
+  game.run(1);
+  g.applyDriveCommand(a.s, { a: "exit" }, flat);
+  game.run(3);
+  a.s.player.x = from;
+  game.run(1);
+  clearAway(a);
+  game.run(3);
+  b.s.player.x = 500;
+  const c = game.add("Cilla");
+  c.s.player.x = 500;
+  game.run(3);
+  ok(stands(b) === end && stands(c) === end, `${what} (${stands(b)}, ${stands(c)})`);
+}
+{
+  const { game, a, b } = await start();
+  drive(a, 500);
+  game.run(1);
+  b.s.player.x = 600;
+  game.run(1);
+  game.say(b, ["k", CAR, 0, 0, 0, 0, 0, 0, 0, 0]);
+  game.run(1);
+  ok(stands(b) === null && stands(a) === "driving", "a car that somebody drives is not cleared away under them");
+}
+
 for (const [moved, told] of [
   [0, 0],
   [3, 1],

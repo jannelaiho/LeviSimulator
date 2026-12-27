@@ -705,7 +705,7 @@ export class Room extends DurableObject<Env> {
     const a = c.a.s;
     // a driver who got out while the connection was away may be far off or indoors by now
     const leaves = !(pk[8] & PK.taken) && !!c.a.pk?.includes(pk[0]);
-    if (!leaves && (!a || a[11] || Math.hypot(a[0] - pk[1], a[2] - pk[2]) > PARK_RANGE_CM)) return;
+    if (!leaves && (!a || a[11] || !(this.parkNear(a, pk) || this.sentHome(a, pk)))) return;
     if (!this.parked.has(pk[0]) && this.parked.size >= PARK_KEEP) {
       let oldK = -1,
         oldT = Infinity;
@@ -742,6 +742,16 @@ export class Room extends DurableObject<Env> {
     this.broadcast(["K", c.a.id, ...pk], ws);
     if (crossed && !(pk[8] & (PK.moving | PK.taken))) this.send(ws, ["K", 0, ...pk]);
     return;
+  }
+
+  private parkNear(a: WireState, pk: WireParked): boolean {
+    return Math.hypot(a[0] - pk[1], a[2] - pk[2]) <= PARK_RANGE_CM;
+  }
+
+  /** A car that nobody drives may be cleared away to a far place by somebody near where it stood. */
+  private sentHome(a: WireState, pk: WireParked): boolean {
+    const last = this.parked.get(pk[0])?.slice(1) as WireParked | undefined;
+    return !!last && !((pk[8] | last[8]) & (PK.taken | PK.moving)) && this.parkNear(a, last);
   }
 
   /** Keeps a car's place. True when another place may still be on its way to `by`, who would take that older one for the newest. */

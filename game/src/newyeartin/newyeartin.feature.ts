@@ -63,6 +63,8 @@ class NewYearTin {
   readonly at = pointAnchor("newyear.tin");
   readonly yaw: number;
   cast: Cast | null = null;
+  /** a friend's tin, begun while this player still reads their own */
+  private next: Cast | null = null;
   private stand: TinStand | null = null;
   private readonly feet: { x: number; z: number; r: number };
   private readonly host: { x: number; z: number; yaw: number };
@@ -156,7 +158,7 @@ class NewYearTin {
   /** Clears the stand, and tells friends when the player's own tin never reached the bucket. */
   private drop(): void {
     const c = this.mine();
-    this.cast = null;
+    this.cast = this.next = null;
     if (c && c.out < 0) this.tell("leave");
   }
 
@@ -168,11 +170,13 @@ class NewYearTin {
   private lookAway(): void {
     if (this.looking) this.ctx.rig.focus = null;
     this.looking = false;
+    if (this.next) this.cast = this.next;
+    this.next = null;
   }
 
   label(s: SimState): string | null {
     if (!this.stand || !onFoot(s) || this.fromFeet(s.player.x, s.player.z) > REACH_M) return null;
-    const c = this.cast;
+    const c = this.next ?? this.cast;
     if (!c || isRead(c)) return "Melt a tin horseshoe";
     if (c.by) return null;
     return isReady(c) ? "Pour the tin into the bucket" : c.out < 0 ? "Let it melt" : "Wait for the shadow";
@@ -199,6 +203,7 @@ class NewYearTin {
     this.from.z = p.z;
     this.from.yaw = p.yaw;
     this.cast = { seed, by: 0, melt: 0, out: -1 };
+    this.next = null;
     this.tell("open", seed);
     return true;
   }
@@ -221,17 +226,24 @@ class NewYearTin {
     const from = id === net.selfId ? null : net.remotes.map.get(id)?.cur;
     if (!this.stand || !from || from.interior || !validTin(op, data)) return;
     if (this.fromFeet(from.x, from.z) > FRIEND_M) return;
-    const c = this.cast;
-    if (this.looking || (c && c.by !== id && !isRead(c))) return;
+    const own = this.mine();
+    if (own && !isRead(own)) return;
+    const c = this.looking ? this.next : this.cast;
+    if (c && c.by !== id && !isRead(c)) return;
     if (op === "leave") {
-      if (c?.by === id && c.out < 0) this.cast = null;
+      if (c?.by === id && c.out < 0) this.put(null);
       return;
     }
     const seed = data[0] as number;
     this.sinceWord = 0;
     if (op === "open" && c?.by === id && c.seed === seed) return;
-    if (op === "open") this.cast = { seed, by: id, melt: 0, out: -1 };
-    else if (c?.by !== id || c.out < 0) this.cast = { seed, by: id, melt: READ_S, out: c?.by === id ? 0 : HOOK_S };
+    if (op === "open") this.put({ seed, by: id, melt: 0, out: -1 });
+    else if (c?.by !== id || c.out < 0) this.put({ seed, by: id, melt: READ_S, out: c?.by === id ? 0 : HOOK_S });
+  }
+
+  private put(c: Cast | null): void {
+    if (this.looking) this.next = c;
+    else this.cast = c;
   }
 
   private say(text: string, seconds = 0): true {
@@ -279,6 +291,7 @@ class NewYearTin {
       return;
     }
     this.goOn(dt);
+    this.nextGoesOn(dt);
     this.watch(dt, s);
     stand.show(this.cast, this.castersHand());
     this.hush -= dt;
@@ -309,6 +322,14 @@ class NewYearTin {
     if (passes(was, c.out, HOOK_S)) this.say(HOST.hang);
     if (passes(was, c.out, READ_S)) this.say(fortuneOf(c.seed), FORTUNE_S);
     if (c.out > READ_S + HANGS_S) this.cast = null;
+  }
+
+  private nextGoesOn(dt: number): void {
+    const c = this.next;
+    if (!c) return;
+    if (c.out < 0) c.melt += dt;
+    else c.out += dt;
+    if (c.out < 0 && this.friendGone(c.by)) this.next = null;
   }
 
   private friendGone(id: number): boolean {

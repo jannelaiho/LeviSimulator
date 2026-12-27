@@ -1,7 +1,9 @@
 // A page that stood still hears a friend's messages before it draws them where they came to. Each shared thing must count them all the same.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { anything, loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
 import { questNet } from "./helpers/questNet.mjs";
+import { WORLD_DIR } from "./helpers/world.mjs";
 
 const FAR = { x: 900, y: 0, z: 900, interior: "" };
 const FRIEND = 2;
@@ -14,6 +16,7 @@ export { default as loyly } from "./src/interiors/loyly.feature.ts";
 export { default as avanto } from "./src/avanto/avanto.feature.ts";
 export { default as cabins } from "./src/cabins/cabins.feature.ts";
 export { default as roadMoose } from "./src/roadmoose/roadMoose.feature.ts";
+export { default as fishnet } from "./src/fishnet/fishnet.feature.ts";
 export { default as race } from "./src/race/race.feature.ts";
 export { STANDUP_QID, Standup } from "./src/interiors/meetroom.ts";
 export { InteriorSystem } from "./src/interiors/index.ts";
@@ -26,6 +29,11 @@ export { ROADMOOSE_QID } from "./src/roadmoose/proto.ts";
 export { BARGAME_QID } from "./src/interiors/barWire.ts";
 export { LOYLY_QID } from "./src/interiors/loylyWire.ts";
 export { CABIN_QID } from "./src/cabins/guests.ts";
+export { liftMessage } from "./src/fishnet/wire.ts";
+export { iceField } from "./src/sim/iceField.ts";
+export { ThrowGlue } from "./src/player/throwables.ts";
+export { throwCode } from "./src/player/throwProps.ts";
+export { Vector3 } from "three";
 `,
   { platform: "node" },
 );
@@ -218,5 +226,91 @@ check("staying in a conga line in a bar", inBar, inPub, (net) => {
   assert.ok(!line.roster.includes(FRIEND), "and out of it once they have gone to another room");
   return joined;
 });
+
+const lifted = { find: "boot" };
+const features = JSON.parse(readFileSync(`${WORLD_DIR}features.json`, "utf8"));
+const camp = M.iceField(features).lakes.find((l) => l.camp).camp;
+function netCamp(net) {
+  const said = [];
+  const ice = anything({ hut: { x: camp.x + 9, z: camp.z }, seats: [], keepClear: [], active: false });
+  const state = { ...barState(), interior: null, player: { x: camp.x, y: 0, z: camp.z, mode: "walk" } };
+  const own = {
+    world: anything({ features }),
+    camera: { position: { x: camp.x, y: 2, z: camp.z } },
+    scene: { add() {}, remove() {} },
+    npcs: { bubbles: { say: (text) => said.push(text) } },
+  };
+  let loaded;
+  const { run, debug } = mount(M.fishnet, net, state, own, { minigames: { whenLoaded: (then) => (loaded = then) } });
+  loaded(null, ice);
+  const { place: at, friendsFound } = debug.fishnet.net();
+  const friend = Object.assign(net.remotes.map.get(FRIEND), { visible: false, head: new M.Vector3() });
+  const { op, qid, data } = M.liftMessage(lifted, at.near);
+  say(net, qid, op, data);
+  return { said, run, friend, at, shown: () => friendsFound.show(99, "sock") === 1 };
+}
+const heardOnly = (net, room) => {
+  const friend = net.remotes.map.get(FRIEND);
+  friend.cur = inPub;
+  friend.samples = [inPub, place(friend.samples.at(-1).x, friend.samples.at(-1).z, room)];
+};
+check("lifting the fishing net", place(camp.x, camp.z), inBar, (net) => {
+  heardOnly(net, net.remotes.map.get(FRIEND).samples.at(-1).interior);
+  const { said, run, friend, shown, at } = netCamp(net);
+  run(0.3);
+  friend.visible = true;
+  friend.head.set(at.near.x + 90, 1.7, at.near.z);
+  run(2);
+  assert.equal(said.length, 0, "nobody speaks before they are drawn at the net");
+  friend.head.set(at.near.x + 1, 1.7, at.near.z);
+  run(0.3);
+  assert.equal(said.length, shown() ? 1 : 0, "what came up is said once, when the friend is drawn there");
+  return /boot/i.test(said[0]);
+});
+{
+  const net = newNet(place(camp.x, camp.z));
+  const { said, run, friend, at } = netCamp(net);
+  run(10);
+  friend.visible = true;
+  friend.head.copy(at.near);
+  run(0.3);
+  assert.equal(said.length, 0, "words about the net are not kept for a friend who stays out of sight");
+}
+
+function throwSeen(net, room) {
+  let flying = 0;
+  const glue = bare(M.ThrowGlue, {
+    net,
+    o: { getState: () => ({ player: { x: 0, z: 0 }, interior: room ? { id: room } : null }) },
+    env: () => ({}),
+    spawn: () => flying++,
+    stats: { remote: 0 },
+    remoteRel: new Map(),
+    clock: 0,
+  });
+  glue.remoteThrow(FRIEND, M.throwCode("bottle"), 1, 1, 1, 0, 0, 0);
+  return flying === 1;
+}
+for (const [name, room, here, elsewhere] of [
+  ["a throw in a bar", "v12", inBar, inPub],
+  ["a throw outdoors", "", place(3, 3), inBar],
+])
+  check(name, here, elsewhere, (net) => {
+    heardOnly(net, net.remotes.map.get(FRIEND).samples.at(-1).interior);
+    return throwSeen(net, room);
+  });
+{
+  const net = newNet(inPub);
+  net.remotes.map.get(FRIEND).cur = inBar;
+  assert.ok(!throwSeen(net, "v12"), "a friend still drawn in my bar who has gone to another one throws there, not here");
+}
+for (const [who, forget] of [
+  ["nobody has heard of", (net) => net.remotes.map.clear()],
+  ["whose place is not known yet", (net) => Object.assign(net.remotes.map.get(FRIEND), { cur: null, samples: [] })],
+]) {
+  const net = newNet(inBar);
+  forget(net);
+  assert.deepEqual([throwSeen(net, ""), throwSeen(net, "v12")], [true, false], `a thrower ${who} counts as outdoors`);
+}
 console.log("friendcame-unit: ok");
 process.exit(0);

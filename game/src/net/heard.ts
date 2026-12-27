@@ -22,6 +22,9 @@ const isIn = (c: Spot | null | undefined, room: string): boolean => !!c && (c.in
 /** Whether a player is drawn in this room or was last heard there. The room "" is outdoors. */
 export const heardIn = (p: HeardPlayer, room: string): boolean => isIn(p.cur, room) || isIn(p.samples?.at(-1), room);
 
+/** Whether a player was in this room by the newest word of them, wherever they are drawn. One whose place is not known yet is outdoors. */
+export const lastHeardIn = (p: HeardPlayer | undefined, room: string): boolean => ((p?.samples?.at(-1) ?? p?.cur)?.interior ?? "") === room;
+
 /** Whether a player who sent a message is anywhere in this room. Nobody is in no room. */
 export function senderInRoom(players: HeardPlayers, id: number, room: string | undefined): boolean {
   const p = players.get(id);

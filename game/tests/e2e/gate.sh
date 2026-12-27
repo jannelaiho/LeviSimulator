@@ -14,13 +14,84 @@
 # E2E_GATE_SLOTS  how many browsers may run at once on the machine (default 5)
 # A look run (look.mjs, look-menus.mjs, tools/profile-frame.sh) takes every slot on software WebGL (no GPU, such as a cloud container; E2E_RENDER overrides).
 # E2E_GATE_NEED   slots this command takes (default: 1, or the worker count of a suite run); capped at E2E_GATE_SLOTS
+# E2E_GATE_LIMIT  seconds the command may run, counted from when it gets its slots (default: no limit). Past it the command and
+#                 the processes under it are ended (not one whose own parent had already exited), a line on stderr says so, and the gate exits 124. Use this, not `timeout`
+#                 around the gate, which counts the wait too.
 # A gate inside a gate runs its command at once, on the slots the outer one holds.
 # E2E_GATE_DIR    where the slot locks live (default: a directory under the system temp dir, shared by all checkouts)
 SLOTS=${E2E_GATE_SLOTS:-5}
 L=${E2E_GATE_DIR:-${TMPDIR:-/tmp}/levi-e2e-gate}
 mkdir -p "$L" || exit 1
+limit=${E2E_GATE_LIMIT:-}
+# so that a gate inside this command does not count the same limit again
+unset E2E_GATE_LIMIT
+case $limit in
+  *[!0-9]* | 0*)
+    echo "gate: E2E_GATE_LIMIT must be whole seconds above 0, not '$limit'" >&2
+    exit 2
+    ;;
+esac
+
+R=$L/run-$$
+# those of the given processes that still run and everything under them, also in process groups of their own
+tree() {
+  ps -A -o pid= -o ppid= | awk -v roots="$*" '
+    { kids[$2] = kids[$2] " " $1; runs[$1] = 1 }
+    function walk(p, a, n, i) { if (seen[p]++) return; print p; n = split(kids[p], a, " "); for (i = 1; i <= n; i++) walk(a[i]) }
+    END { n = split(roots, r, " "); for (i = 1; i <= n; i++) if (r[i] in runs) walk(r[i]) }'
+}
+signal() {
+  s=$1
+  shift
+  for p in "$@"; do kill "-$s" "$p" 2>/dev/null; done
+}
+watch() {
+  end=$(($(date +%s) + limit))
+  while [ ! -s "$R" ]; do
+    kill -0 $$ 2>/dev/null || return
+    sleep 1 2>/dev/null
+  done
+  cmd=$(cat "$R" 2>/dev/null)
+  while [ "$(date +%s)" -lt "$end" ]; do
+    kill -0 "$cmd" 2>/dev/null || return
+    sleep 1 2>/dev/null
+  done
+  all=$(tree "$cmd")
+  [ -n "$all" ] || return
+  : > "$R.over"
+  echo "gate: ended the command after its limit of $limit s (E2E_GATE_LIMIT, the wait for slots not counted)" >&2
+  signal TERM $all
+  i=0
+  while [ "$i" -lt 10 ] && [ -n "$all" ]; do
+    sleep 1 2>/dev/null
+    # again each time: a clean-up may start something new
+    all=$(tree $all)
+    i=$((i + 1))
+  done
+  signal KILL $all
+}
+run() {
+  [ -n "$limit" ] || { "$@"; return; }
+  rm -f "$R" "$R.over"
+  watch > /dev/null &
+  watcher=$!
+  sh -c 'echo $$ > "$0" && exec "$@"' "$R" "$@"
+  status=$?
+  # the slots are free only once what was ended is gone
+  if [ -e "$R.over" ]; then
+    wait "$watcher"
+    status=124
+  fi
+  rm -f "$R" "$R.over"
+  return "$status"
+}
+
 # already inside this gate: waiting for slots that the outer command holds would never end
-[ "${E2E_GATE_HELD:-}" = "$L" ] && exec "$@"
+if [ "${E2E_GATE_HELD:-}" = "$L" ]; then
+  [ -n "$limit" ] || exec "$@"
+  run "$@"
+  exit $?
+fi
 
 need=1
 suite=0
@@ -56,7 +127,7 @@ echo "$need" > "$Q/.$$.tmp" && mv "$Q/.$$.tmp" "$me" || exit 1
 release() {
   for i in $held; do rm -rf "$L/slot$i"; done
   held=""
-  rm -f "$me"
+  rm -f "$me" "$R" "$R.over"
 }
 trap release EXIT
 trap 'exit 130' INT TERM
@@ -118,7 +189,7 @@ while :; do
       echo "gate: waited $(($(date +%s) - t0)) s for $need of $SLOTS browser slots" >&2
       E2E_GATE_HELD=$L
       export E2E_GATE_HELD
-      "$@"
+      run "$@"
       exit $?
     fi
   else

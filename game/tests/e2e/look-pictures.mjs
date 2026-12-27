@@ -29,7 +29,8 @@ function groupPictures(steps) {
       continue;
     }
     trailing = option;
-    if (LISTS.has(k)) next[k] = [...(next[k] ?? []), v];
+    if (k === "cam" && v === "off") delete next.cam;
+    else if (LISTS.has(k)) next[k] = [...(next[k] ?? []), v];
     else next[k] = v;
   }
   if (pictures.length > 1) {
@@ -76,7 +77,9 @@ export function checkCams(pictures, stops, freeze) {
   }
   const still = pictures.find((p) => !p.film && fixed(p));
   if (!still) return;
-  throw new Error(`--cam and @cam= need --freeze or --film: the game moves the camera again on the next frame${still.shot ? ` (picture ${still.shot})` : ""}`);
+  throw new Error(
+    `--cam and @cam= need --freeze or --film, or --cam off before a still: the game moves the camera again on the next frame${still.shot ? ` (picture ${still.shot})` : ""}`,
+  );
 }
 
 export function savesNothing(pictures, opt) {

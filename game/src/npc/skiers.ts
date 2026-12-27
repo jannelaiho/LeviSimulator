@@ -153,6 +153,11 @@ const COMPANY_CLOSE_M = 30;
 const COMPANY_CATCH_UP_V = 4;
 const COMPANY_UP_MOVING_M = 140;
 const MOVING_V = 3;
+/** Faster than anybody skis: the player was set down somewhere else. */
+const FASTEST_V = 45;
+/** The most of `base`; one who waited farther out comes back in at BACK_IN a second. */
+const BASE_MOST = 6;
+const BACK_IN = 1;
 const LIP_STEP_M = 12;
 const LIP_OVER_HEAD_M = 4;
 
@@ -320,6 +325,8 @@ export class Skiers {
   suppress: ((x: number, z: number) => boolean) | null = null;
   /** src/npcshare: true for a skier that a friend is being shown, who must not vanish to make room */
   shown: ((sk: Body) => boolean) | null = null;
+  /** src/npcshare: whether somebody put at a place now would appear before a friend's eyes */
+  friendSees: ((x: number, z: number) => boolean) | null = null;
   /** src/npcshare: how many skiers of friends' games are drawn within `far` metres of a place */
   friendsSkiers: ((x: number, z: number, far: number) => number) | null = null;
   private runs: Run[] = [];
@@ -773,7 +780,7 @@ export class Skiers {
     sk.amp = sk.plough ? r.range(1, 2.5) : r.range(2.5, 7) * (sk.board ? 1.2 : 1);
     sk.wave = sk.plough ? r.range(10, 16) : r.range(14, 34) * (0.7 + skill * 0.5);
     sk.phase = r.next() * 6.28;
-    sk.base = r.range(-6, 6);
+    sk.base = r.range(-BASE_MOST, BASE_MOST);
     sk.seed = r.next() * 100;
     sk.fallT = 0;
     sk.restT = 0;
@@ -987,7 +994,8 @@ export class Skiers {
   private keepCompany(c: Ctx, life: number, active: number, target: number): void {
     const dt = c.dt;
     const moved = dist2(c.px - this.lastPx, c.pz - this.lastPz);
-    if (dt > 0) this.pv = moved > 60 ? 0 : this.pv + (moved / dt - this.pv) * Math.min(1, dt * 2);
+    if (moved > 60) this.pv = 0;
+    else if (dt > 0 && moved < dt * FASTEST_V) this.pv += (moved / dt - this.pv) * Math.min(1, dt * 2);
     this.lastPx = c.px;
     this.lastPz = c.pz;
     this.mineT -= dt;
@@ -996,9 +1004,10 @@ export class Skiers {
       this.findMine(c);
     }
     this.companyT -= dt;
-    if (this.mine < 0 || c.outOfView || (this.companyT > 0 && !c.fill)) return;
+    const alone = this.mine < 0 || c.outOfView || !!this.suppress?.(c.px, c.pz);
+    this.paceCompany(c, alone);
+    if (alone || (this.companyT > 0 && !c.fill)) return;
     this.companyT = 1;
-    if (this.suppress?.(c.px, c.pz)) return;
     const run = this.runs[this.mine];
     const moving = c.pmode === "ski" && this.pv > MOVING_V;
     const wanted = Math.min(target, companyWanted(run.diff, hash01(this.mine, 71), life, wxCrowd("ski"), c.budget));
@@ -1012,23 +1021,11 @@ export class Skiers {
     for (const sk of this.skiers) {
       if (!sk.active || sk.out > 0) continue;
       const far = dist2(sk.x - c.px, sk.z - c.pz);
-      if (far > COMPANY_GONE_M) {
-        if (sk.keen > 0) sk.vTarget = sk.ownV;
-        sk.keen = 0;
-        continue;
-      }
+      if (far > COMPANY_GONE_M) continue;
       const down = (sk.x - c.px) * downX + (sk.z - c.pz) * downZ;
       if (far < COMPANY_R && (!moving || sk.keen > 0 || down > -COMPANY_LEFT_M)) near++;
       if (down > 0 && Math.abs((sk.x - c.px) * downZ - (sk.z - c.pz) * downX) < COMPANY_BESIDE_M + down * COMPANY_WIDENS) below++;
-      if (sk.keen < 0 && down < -COMPANY_LEFT_M) sk.keen = 0;
-      if (sk.keen <= 0) continue;
-      if (down > COMPANY_PAST_M) {
-        sk.keen = 0;
-        sk.vTarget = sk.ownV;
-      } else if (down < 0) {
-        passing++;
-        sk.vTarget = Math.max(sk.ownV, Math.min(COMPANY_PASS_V, this.pv * sk.keen + (down < -COMPANY_CLOSE_M ? COMPANY_CATCH_UP_V : 0)));
-      }
+      if (sk.keen > 0 && down < 0 && far < COMPANY_R) passing++;
     }
     if (friends >= wanted) return;
     if (moving && !c.fill) {
@@ -1045,6 +1042,25 @@ export class Skiers {
     }
   }
 
+  /** Those who come down to pass go faster than the player until they are by; when the player leaves the piste all go on as anybody. */
+  private paceCompany(c: Ctx, alone: boolean): void {
+    if (!alone) this.at(this.runs[this.mine], this.mineS, pt);
+    for (const sk of this.skiers) {
+      if (sk.keen === 0) continue;
+      const dx = sk.x - c.px,
+        dz = sk.z - c.pz;
+      const down = dx * pt[2] + dz * pt[3];
+      const passes = sk.keen > 0;
+      if (!sk.active || alone || dist2(dx, dz) > COMPANY_GONE_M || (passes ? down > COMPANY_PAST_M : down < -COMPANY_LEFT_M)) {
+        if (passes) sk.vTarget = sk.ownV;
+        sk.keen = 0;
+      } else if (passes) {
+        const catchUp = down < -COMPANY_CLOSE_M ? COMPANY_CATCH_UP_V : 0;
+        sk.vTarget = down < 0 ? Math.max(sk.ownV, Math.min(COMPANY_PASS_V, this.pv * sk.keen + catchUp)) : sk.vTarget;
+      }
+    }
+  }
+
   /** `side`: 1 puts them below the player, -1 above, 0 either */
   private joinMine(c: Ctx, room: boolean, moving: boolean, side: number): boolean {
     const r = this.rng;
@@ -1057,9 +1073,12 @@ export class Skiers {
       if (!this.alongMine(off)) continue;
       const run = this.runs[_along.run];
       this.at(run, _along.s, pt);
-      const x = pt[0],
-        z = pt[1];
+      const rests = !up && moving ? clamp((dist2(pt[0] - c.px, pt[1] - c.pz) - COMPANY_SETS_OFF_M) / this.pv, 0, COMPANY_RESTS_S) : 0;
+      const base = rests > 0 ? (r.chance(0.5) ? 1 : -1) * r.range(COMPANY_RESTS_ASIDE[0], COMPANY_RESTS_ASIDE[1]) : r.range(-BASE_MOST, BASE_MOST);
+      const x = pt[0] - pt[3] * base * 0.4,
+        z = pt[1] + pt[2] * base * 0.4;
       if (dist2(x - c.px, z - c.pz) < COMPANY_ROOM_M || this.suppress?.(x, z) || this.closedAt(x, z, COMPANY_ROOM_M)) continue;
+      if (this.friendSees?.(x, z)) continue;
       const y = this.world.heightAt(x, z);
       if (!c.fill && !spawnHidden(c, x, y, z, 760, COMPANY_CAM_M) && !this.behindGround(c, x, y, z)) continue;
       const sk = (room ? this.skiers.find((q) => !q.active) : undefined) ?? this.farthest(c);
@@ -1083,23 +1102,15 @@ export class Skiers {
       sk.y = y;
       sk.yaw = Math.atan2(-pt[2], -pt[3]);
       sk.active = true;
+      sk.base = base;
+      sk.phase = 0;
       sk.keen = -1;
       if (up && !sk.plough) {
         sk.keen = r.range(COMPANY_PASS[0], COMPANY_PASS[1]);
         sk.ownV = sk.vTarget;
-      } else if (!up && moving) {
-        sk.restT = clamp((dist2(x - c.px, z - c.pz) - COMPANY_SETS_OFF_M) / this.pv, 0, COMPANY_RESTS_S);
-        if (sk.restT > 0) {
-          sk.v = 0;
-          sk.base = (r.chance(0.5) ? 1 : -1) * r.range(COMPANY_RESTS_ASIDE[0], COMPANY_RESTS_ASIDE[1]);
-          sk.phase = 0;
-        }
-      }
-      const aside = sk.base * 0.4 + sk.amp * Math.sin(sk.phase);
-      if (!this.closedAt(x - pt[3] * aside, z + pt[2] * aside, COURSE_ROOM_M)) {
-        sk.x -= pt[3] * aside;
-        sk.z += pt[2] * aside;
-        sk.y = this.world.heightAt(sk.x, sk.z);
+      } else if (rests > 0) {
+        sk.restT = rests;
+        sk.v = 0;
       }
       return true;
     }
@@ -1159,6 +1170,7 @@ export class Skiers {
     const run = this.lines[sk.run];
     this.followLeader(sk, run, dt);
     this.pace(sk, run, dt);
+    if (Math.abs(sk.base) > BASE_MOST && sk.v > 1) sk.base -= Math.sign(sk.base) * BACK_IN * dt;
     sk.s += sk.v * dt;
     if (sk.v > 0.3) sk.phase += ((sk.v * dt) / sk.wave) * Math.PI * 2;
     if (

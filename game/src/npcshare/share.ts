@@ -62,6 +62,8 @@ const CROWD_SEE = 90;
 /** metres: skiers go fast and spawn far off, so their area is wider; the same kind of keeper and taker as the crowd */
 const SKI_R = 120;
 const SKI_SEE = 160;
+const SEEN_ROUND_M = 40;
+const SEEN_COS = Math.cos(1.3);
 /** at most this many skiers who came off a lift are sent, those nearest a taker; one already sent stays until another is so many metres nearer */
 const LIFT_SKIERS_MAX = 16;
 const LIFT_KEEP_M = 30;
@@ -374,7 +376,8 @@ export class NpcShare {
     d.npcs.moose.suppress = (x, z) => this.ceded(x, z);
     d.npcs.walkers.suppress = (x, z) => this.crowdCeded(x, z);
     d.npcs.pisteSkiers.suppress = (x, z) => this.skiCeded(x, z);
-    d.npcs.pisteSkiers.shown = (sk) => this.owned.has(sk);
+    d.npcs.pisteSkiers.shown = (sk) => this.audience.length > 0 && this.owned.has(sk);
+    d.npcs.pisteSkiers.friendSees = (x, z) => this.skierSeen(x, z);
     d.npcs.pisteSkiers.friendsSkiers = (x, z, far) => this.skierCopiesNear(x, z, far);
     d.npcs.forest.suppress = (x, z) => this.animalCeded(x, z);
     d.npcs.forest.onAdopt = (key, x, y, z, yaw) => this.animalAdopted(key, x, y, z, yaw);
@@ -807,6 +810,23 @@ export class NpcShare {
     if (all.length > LIFT_SKIERS_MAX) all.sort((a, b) => cost(a) - cost(b));
     for (let i = 0; i < Math.min(all.length, LIFT_SKIERS_MAX); i++) this.pickSkier(all[i].sk, 5000 + cost(all[i]));
     all.length = 0;
+  }
+
+  /** another player is near a place, or it lies before them: their camera is not known, so half the view and more either side of where they face */
+  private skierSeen(x: number, z: number): boolean {
+    const me = this.d.getState().player;
+    // farther from me than this a skier is not sent until they ski nearer
+    if (this.audience.length === 0 || Math.hypot(x - me.x, z - me.z) > SKI_R) return false;
+    for (const r of this.d.net.remotes.map.values()) {
+      const s = r.cur;
+      if (!s || s.interior) continue;
+      const dx = x - s.x,
+        dz = z - s.z;
+      const d = Math.hypot(dx, dz);
+      if (d > SKI_R + SKI_SEE) continue;
+      if (d < SEEN_ROUND_M || -Math.sin(s.yaw) * dx - Math.cos(s.yaw) * dz > d * SEEN_COS) return true;
+    }
+    return false;
   }
 
   private skierCopiesNear(x: number, z: number, far: number): number {

@@ -33,6 +33,7 @@ const NOON = 12;
 const EVENING = 17.5;
 /** A ski class comes all at once: a teacher and up to seven children. */
 const CLASS_MOST = 8;
+const CLASSES_SHARE = 0.25;
 const FRIEND_BELOW_M = 260;
 /** How far a skier put just outside a friend's ground has gone by the end of the frame, at most. */
 const SKIED_ON_M = 10;
@@ -66,10 +67,11 @@ const inView = (c, sk) => {
   return true;
 };
 
+const inClasses = (skiers) => skiers.skiers.filter((sk) => sk.active && (sk.leader || sk.role === "instructor")).length;
+
 /** Somebody waits a while a little way down a piste and then skis on down it, looking where they go. */
 const skiDown = (ri, { hour = NOON, seed = 5, budget = 1, prepare = () => {}, waits = WAITS_S } = {}) => {
   const skiers = new M.Skiers(world, seed);
-  if (process.env.OFF) skiers.keepCompany = () => {};
   const { course, friends } = prepare(skiers) ?? {};
   let run = skiers.runLines[ri];
   let s = Math.min(DOWN_FROM_TOP_M, (run.n - 1) * STEP_M * 0.3);
@@ -139,7 +141,10 @@ const skiDown = (ri, { hour = NOON, seed = 5, budget = 1, prepare = () => {}, wa
     const far = new Map();
     for (const sk of skiers.skiers) if (sk.active) far.set(sk, Math.hypot(sk.x - c.px, sk.z - c.pz));
     const before = skiers.activeCount;
+    const pupils = inClasses(skiers);
     skiers.update(c);
+    const most = skiers.targetCount(c, M.slopeLife(hour)) * CLASSES_SHARE + CLASS_MOST;
+    if (inClasses(skiers) > pupils && inClasses(skiers) > most) r.crowded = true;
     if (skiers.activeCount > before && skiers.activeCount > skiers.targetCount(c, M.slopeLife(hour)) + CLASS_MOST) r.over++;
     let nearest = Infinity;
     for (const sk of skiers.skiers) {
@@ -171,16 +176,23 @@ const skiDown = (ri, { hour = NOON, seed = 5, budget = 1, prepare = () => {}, wa
 const probe = new M.Skiers(world, 1);
 const long = probe.runLines.map((run, i) => ({ i, id: run.id, m: (run.n - 1) * STEP_M })).filter((r) => r.m >= LONG_PISTE_M);
 const name = new Map(village.features.pistes.map((p) => [p.id, p.ref || p.name || p.id]));
-for (const [hour, when, aloneMost] of [
-  [NOON, "at noon", 0.5],
-  [EVENING, "in the evening", 0.7],
+for (const [hour, when, aloneMost, budget] of [
+  [NOON, "at noon", 0.35, 1],
+  [EVENING, "in the evening", 0.5, 1],
+  [EVENING, "in the evening on a slow device", 0.8, 0.35],
 ]) {
-  const runs = long.map((p) => ({ ...p, ...skiDown(p.i, { hour, seed: 5 + p.i }) }));
+  const runs = long.map((p) => ({ ...p, ...skiDown(p.i, { hour, seed: 5 + p.i, budget }) }));
+  const average = runs.reduce((n, r) => n + r.alone / r.seconds, 0) / runs.length;
+  ok(average <= aloneMost / 2, `${when} a skier is alone little of the time (${Math.round(average * 100)}%)`);
+  ok(
+    runs.every((r) => !r.crowded),
+    `${when} no ski class comes while classes are a quarter of the skiers`,
+  );
   const empty = runs.filter((r) => r.alone / r.seconds > aloneMost);
   const unmet = runs.filter((r) => r.met.size === 0);
   ok(
     empty.length === 0,
-    `${when} nobody skis a long piste alone: on each of the ${runs.length} somebody is within ${NEAR_M} m for most of a minute (${empty.map((r) => `${name.get(r.id)} ${Math.round((r.alone / r.seconds) * 100)}% alone`).join(", ") || "none alone"})`,
+    `${when} nobody skis a long piste alone: on each of the ${runs.length} somebody is within ${NEAR_M} m for ${Math.round((1 - aloneMost) * 100)}% of a minute or more (${empty.map((r) => `${name.get(r.id)} ${Math.round((r.alone / r.seconds) * 100)}% alone`).join(", ") || "none alone"})`,
   );
   ok(unmet.length <= runs.length * 0.15, `${when} somebody passes close by on nearly every long piste (${unmet.length} of ${runs.length} without)`);
   const appeared = runs.reduce((n, r) => n + r.appeared, 0);
@@ -200,16 +212,21 @@ const beside = (from, to, left) => {
   return out;
 };
 const COURSE_HALF_M = 25;
-const closed = skiDown(longest.i, {
+const onCourse = (shut) => ({
   waits: 60,
   prepare: (skiers) => {
     const course = new M.SkiCourse(beside(0.05, 0.7, 0), COURSE_HALF_M, { pts: beside(0.02, 0.75, COURSE_HALF_M + 12), rejoins: true }, null);
     skiers.addCourse(course);
-    course.closed = true;
+    course.closed = shut;
     return { course };
   },
 });
-ok(closed.course.closed && closed.onCourse === 0, `nobody is put on a closed course to keep the player company (${closed.onCourse})`);
+const closed = skiDown(longest.i, onCourse(true));
+const open = skiDown(longest.i, onCourse(false));
+ok(
+  closed.onCourse === 0 && open.onCourse > 0,
+  `nobody is put on a closed course to keep the player company (${closed.onCourse}; ${open.onCourse} while it is open)`,
+);
 
 const friend = skiDown(longest.i, {
   prepare: (skiers) => {
@@ -248,6 +265,32 @@ skiDown(longest.i, {
   },
 });
 ok(waiting > 0 && unsent === 0, `one who waits for the player is sent to friends too, so nobody appears beside them (${unsent} of ${waiting} frames left out)`);
+
+let sped = 0;
+let left = 0;
+skiDown(longest.i, {
+  prepare: (skiers) => {
+    const update = skiers.update;
+    skiers.update = (c) => {
+      update.call(skiers, c);
+      const passers = skiers.skiers.filter((sk) => sk.active && sk.keen > 0 && sk.vTarget > sk.ownV);
+      if (skiers.suppress) left += passers.length;
+      sped += passers.length;
+      if (passers.length) skiers.suppress = () => true;
+    };
+  },
+});
+ok(
+  sped > 0 && left === 0,
+  `one who came down fast to pass goes at their own speed again once the player is off the piste or beside a friend (${left} of ${sped})`,
+);
+
+const watched = skiDown(longest.i, {
+  prepare: (skiers) => {
+    skiers.friendSees = () => true;
+  },
+});
+ok(watched.joined === 0, `nobody is put where a friend would see them appear (${watched.joined})`);
 
 const crowded = skiDown(longest.i, {
   prepare: (skiers) => {

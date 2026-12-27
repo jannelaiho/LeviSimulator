@@ -53,6 +53,11 @@ minutes on one issue.
 - Question? Recommended: answer, because reason.
 ```
 
+   A fault that only players in a tab still open on an older version see is not "nothing to build" because the old
+   client cannot be changed. First name what the new clients or the server send or do that the old one mishandles, and
+   say whether the new side can hold that back from those players or tell the versions apart: `KNOWS_SLOT` in
+   `game/src/net/protocol.ts` carries flags for what a player's version understands and has room for more bits
+   (`KNOWS_LIFT` was the first). Settle on waiting for the old tabs to close only when neither is possible, and say why.
 6. If the type or Priority looks wrong, say so in the spec's Risk line; do not change them yourself.
 7. Report back to whoever asked, in one line per issue: the issue in plain words, its size, the approach, and any
    open question. Open questions for the owner go on a decision card (in a cloud thread the

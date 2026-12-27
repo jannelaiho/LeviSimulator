@@ -135,6 +135,8 @@ const seeded = fake(
 let looks = 0;
 const page = { evaluate: async (fn) => fn(), waitForFunction: async () => ({ jsonValue: async () => "polled by the page" }) };
 console.log("U", await until(page, () => 1));
+console.log("N", await until(page, (n) => n, 7, 100));
+await until(page, () => 1, 60000).catch((e) => console.log("W", e.message));
 standing.add(page);
 console.log("S", await until(page, () => ++looks > 2 && "seen", null, 2000), looks);
 await until(page, () => false, null, 50).catch((e) => console.log("T", e.message));`,
@@ -142,6 +144,11 @@ await until(page, () => false, null, 50).catch((e) => console.log("T", e.message
   { E2E_SLACK: "1" },
 );
 ok(has(seeded, /^U polled by the page$/), "a wait in a page without a seed is left to the page");
+ok(has(seeded, /^N polled by the page$/), "a number is an argument when a timeout follows it");
+ok(
+  has(seeded, /^W until: 60000 is passed as the argument.*until\(page, fn, null, 60000\)/),
+  "a number with no timeout after it throws, since it is most likely the timeout",
+);
 ok(has(seeded, /^S seen 3$/), "a wait in a standing seeded page looks again until the condition is true");
 ok(has(seeded, /^T until: .*untilSeeded/), "and one that never comes true throws, naming untilSeeded");
 

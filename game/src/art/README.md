@@ -48,7 +48,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Paint that follows the slope | `onWorld`: `bakeSlopes` from [slopeMap.ts](slopeMap.ts), then `HILL_GLSL` (which way the fell falls, how steeply) and `RUN_GLSL` (the way a piste goes, metres from its middle line and along it) with `slopeUniforms` |
 | A postal carrier with a kick sled who does a daily round | `values.postRound` ([postround](../postround)) |
 | The signs over the venues' doors | `models.signPaint`: colours, and `flat` for print without grain, glow or shade; the makes are in [venueSign](../world/venueSign) |
-| Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |
+| Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile`. A new slot goes at its alphabetical place in `ArtMaterials` in [hooks.ts](hooks.ts) (`artstyles-unit` says where), and needs a line in [debug/shaderWorld.ts](../debug/shaderWorld.ts) that builds the thing whose material it is, as `new AngelMarks(...)` does for `snowAngels`: `artshader-hooks-unit` fails for a slot that nothing there builds |
 | Sky colours | `materials.sky`, and `onSky` whenever the sky changes (also the light and the fog); a style that draws its own sun places it with [sunDisc.ts](sunDisc.ts) |
 | Shadows, outlines, snow on roofs | `values` |
 | Buildings: paint, trim, the shape of a finished building | `values.buildings`, `models.bendBuilding`, `materials.walls`, `logs`, `roofs`, `fittings`, `signs` |

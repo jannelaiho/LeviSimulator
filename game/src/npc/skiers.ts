@@ -42,6 +42,8 @@ export interface SharedSkier extends Body {
   /** a child of the ski class its owner teaches */
   pupil?: boolean;
   onFoot?: boolean;
+  /** came up on a lift, whose riders are the same in every player's game */
+  offLift?: boolean;
 }
 /** another player's skier as last seen, for adopt() */
 export interface SkierCopy {
@@ -55,10 +57,13 @@ export interface SkierCopy {
   patrol: boolean;
   akja: boolean;
   down: boolean;
+  offLift: boolean;
 }
 /** metres from a run at which a skier can still be put on it, and how many metres nearer a run must be to win against one that points the skier's way */
 const ADOPT_R = 25;
 const ADOPT_TURN = 10;
+/** the same on the way from a lift to its runs */
+const ADOPT_LIFT_R = 50;
 const INSTRUCTOR_RED = 0xd2232a;
 export const isInstructorLook = (l: Look): boolean => l.hatType === 1 && l.jacket.getHex() === INSTRUCTOR_RED;
 const SKICOL_CRASH = 7;
@@ -201,7 +206,7 @@ interface Skier extends Body, WallMem {
   legs: number;
   wx: number;
   wz: number;
-  /** came up on a lift, whose riders are the same in every player's game: not sent to friends, who have their own */
+  /** came up on a lift */
   offLift: boolean;
   /** how widely they turn once they are away from the lift */
   swing: number;
@@ -1182,7 +1187,7 @@ export class Skiers {
       sk.jz += oz;
     }
     let ek = Math.exp(-2.5 * dt);
-    if (sk.run >= this.runs.length) ek = Math.max(ek, 1 - (PAST_GLIDE * sk.v * dt) / (dist2(sk.jx, sk.jz) || 1));
+    if (sk.run >= this.runs.length || sk.offLift) ek = Math.max(ek, 1 - (PAST_GLIDE * sk.v * dt) / (dist2(sk.jx, sk.jz) || 1));
     sk.jx *= ek;
     sk.jz *= ek;
     if (Math.abs(sk.jx) + Math.abs(sk.jz) < 0.01) sk.jx = sk.jz = 0;
@@ -2142,15 +2147,16 @@ export class Skiers {
     const hx = -Math.sin(k.yaw),
       hz = -Math.cos(k.yaw);
     const lead = this.skiers.find((q) => q === leader && q.active) ?? null;
+    const reach = k.offLift ? ADOPT_LIFT_R : ADOPT_R;
     let run = -1,
       at = 0,
       best = Infinity;
     for (let i = 0; i < this.runs.length; i++) {
       const R = this.runs[i];
-      if ((lead && lead.run !== i) || dist2(R.cx - k.x, R.cz - k.z) > R.rad + ADOPT_R) continue;
+      if ((lead && lead.run !== i) || dist2(R.cx - k.x, R.cz - k.z) > R.rad + reach) continue;
       for (let j = 0; j < R.n - 1; j++) {
         const d = dist2(R.pts[j * 2] - k.x, R.pts[j * 2 + 1] - k.z);
-        if (d > ADOPT_R) continue;
+        if (d > reach) continue;
         this.at(R, j * STEP, pt);
         const along = pt[2] * hx + pt[3] * hz;
         const cost = d + (1 - along) * ADOPT_TURN;
@@ -2163,6 +2169,7 @@ export class Skiers {
     if (run < 0) return null;
     this.setup(sk, this.runs[run].diff);
     sk.look = k.look;
+    sk.offLift = k.offLift;
     sk.h = 1.9 * k.look.scale;
     sk.board = k.board;
     sk.plough = k.plough;
@@ -2176,6 +2183,7 @@ export class Skiers {
     if (sk.role === "instructor") this.setPace(sk, rng.range(3, 4), 1.5, 14);
     else if (k.akja) this.setPace(sk, rng.range(4.5, 6.5), 1.2, 30);
     else if (k.plough) this.setPace(sk, rng.range(2.5, 4.2), rng.range(1, 2.5), rng.range(10, 16));
+    sk.swing = sk.amp;
     if (k.v >= 1.5 && sk.role !== "instructor") sk.vTarget = k.v;
     sk.v = k.down ? 0 : k.v;
     if (k.v < 0.5 && !k.down) sk.restT = this.rng.range(2, 6);
@@ -2224,8 +2232,13 @@ export class Skiers {
     }
   }
 
-  byLook(look: Look, same: (a: Look, b: Look) => boolean): Body | null {
+  byLook(look: Look, same: (a: Look, b: Look) => boolean): SharedSkier | null {
     for (const sk of this.skiers) if (sk.active && same(sk.look, look)) return sk;
+    return null;
+  }
+
+  liftSkier(is: (look: Look, x: number, z: number) => boolean): SharedSkier | null {
+    for (const sk of this.skiers) if (sk.active && sk.offLift && is(sk.look, sk.x, sk.z)) return sk;
     return null;
   }
 
@@ -2237,7 +2250,7 @@ export class Skiers {
 
   shareable(fn: (sk: SharedSkier, resting: boolean) => void): void {
     for (const sk of this.skiers)
-      if (sk.active && !sk.fight && !sk.offLift && sk.out <= 0) fn(sk, sk.fallT <= 0 && sk.v < 0.5 && !sk.patrol && !sk.leader && sk.role !== "instructor");
+      if (sk.active && !sk.fight && sk.out <= 0) fn(sk, sk.fallT <= 0 && sk.v < 0.5 && !sk.patrol && !sk.leader && sk.role !== "instructor");
   }
 
   moving(out: Body[]): void {

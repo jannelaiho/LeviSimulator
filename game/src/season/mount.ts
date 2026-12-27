@@ -223,7 +223,7 @@ export class SeasonWx {
   private hw = -1;
   private prevWallSec = -1;
   private showMin = -1;
-  private sites: ShowSites;
+  readonly sites: ShowSites;
   private hemi: THREE.HemisphereLight | null = null;
   private xmasLights: THREE.Object3D | null = null;
   private trees: THREE.InstancedMesh;
@@ -867,7 +867,7 @@ export class SeasonWx {
             : "🎆 HYVÄÄ UUTTA VUOTTA! The bangs come through the wall.",
           kind: "good",
         });
-        if (company) audio.play("cheer", null, { gain: 0.8 });
+        if (company) audio.play("cheer", null, { gain: 2.5 });
         s.stats.fun += 15;
       } else if (!indoors && midnight && !this.toldKey.has(key)) {
         this.toldKey.add(key);
@@ -881,7 +881,7 @@ export class SeasonWx {
           audio.play(
             "cheer",
             { x: P.square[0], y: this.o.world.heightAt(P.square[0], P.square[1]) + 2, z: P.square[1] },
-            { gain: 1.2, ref: 40, delay: d / 343 },
+            { gain: 2.2, ref: 40, delay: d / 343 },
           );
       }
     }

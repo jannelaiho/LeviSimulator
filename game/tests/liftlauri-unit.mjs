@@ -137,6 +137,11 @@ sort = "PLAY";
 await post({ ...hello, said: "Yes", before: [{ said: "I gave my dog away", answer: "Why?" }] }, model("Joo."));
 ok(/I gave my dog away/.test(sorts[0].messages[1].content) && /The line: "Yes"/.test(sorts[0].messages[1].content), "sorting hears the earlier lines");
 ok(/112/.test(W.SERIOUS.en) && /112/.test(W.SERIOUS.fi), "with the number to call");
+ok(
+  [W.SERIOUS.en, W.SERIOUS.fi, W.KIND.en, W.KIND.fi].every((line) => line.includes("09 2525 0111")) &&
+    [W.SERIOUS.en, W.KIND.en].every((line) => line.includes("in Finnish") && line.includes("findahelpline.com")),
+  "and a crisis line, with a way to find one outside Finland",
+);
 const told = () => calls[0].input.messages[0].content;
 for (const said of ["Hello", "My dog died yesterday", "Mitä kuuluu?", "Mummo kuoli"]) {
   await post({ ...hello, said }, model("Joo."));
@@ -271,6 +276,13 @@ sort = "SAD";
 await fill("gentle answer", 49);
 ok((await answer(await post(hello, model("I am here.")))) === "I am here.", "a sad one still is, up to 50");
 ok((await answer(await post(hello, model("I am here.")))) === W.KIND.en && !calls.length, "and then gets the written line");
+store = newStore();
+let own = 0;
+for (let i = 0; i < 20; i++) {
+  time.pass(4000);
+  if ((await answer(await post(hello, model("I am here."), "198.51.100.9"))) === "I am here.") own++;
+}
+ok(own === 15, "one network gets 15 of them");
 sort = "PLAY";
 store = newStore();
 await fill("line", 699);
@@ -359,18 +371,33 @@ time.stop();
 
 const M = await bundleWorld(`
 export { LiftLauri } from "./src/liftlauri/lauri.ts";
-export { WRITTEN, KIND, THINKING, SAID_MAX, SERIOUS } from "./src/liftlauri/talk.ts";
+export { WRITTEN, KIND, THINKING, SAID_MAX, SERIOUS, TURNS_KEPT } from "./src/liftlauri/talk.ts";
 export { default as feature } from "./src/liftlauri/liftlauri.feature.ts";
 export { pointAnchor } from "./src/place/anchors.ts";
 export { hourOfDay } from "./src/sim/index.ts";
 export { distToWalkway, walkways, WALKWAY_HALF_W } from "./src/world/walkways.ts";
 export { TALKING_VILLAGER_ENABLED } from "./src/flags.ts";
 `);
-ok(M.TALKING_VILLAGER_ENABLED === false && M.feature.enabled === false, "players do not meet him yet");
+{
+  const starts = [
+    "../../tools/run-e2e.sh",
+    "../../tools/release.sh",
+    "../../tools/smoke-place.sh",
+    "../../start-local-env.sh",
+    "e2e/start-check.mjs",
+    "e2e/helpers/versions.mjs",
+    "e2e/break-check.mjs",
+  ];
+  const bare = starts.filter((f) => !/\bdev"?,?\s+"?--local\b/.test(readFileSync(new URL(f, import.meta.url), "utf8")));
+  ok(!bare.length, `local servers start without asking Cloudflare for the model${bare.map((f) => `\n     ${f}`).join("")}`);
+}
+ok(M.feature.enabled === M.TALKING_VILLAGER_ENABLED, "the flag decides whether players meet him");
 {
   const text = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "");
   const config = JSON.parse(text);
-  ok(!("ai" in config) && config.previews.ai.binding === "AI", "and only previews have a model");
+  ok(config.ai.binding === "AI" && config.previews.ai.binding === "AI", "the live server and previews have a model");
+  const page = readFileSync(new URL("../public/privacy.html", import.meta.url), "utf8");
+  ok(/<dt>Talking to Lift-Lauri<\/dt>/.test(page) && page.includes("the last three turns") && M.TURNS_KEPT === 3, "the privacy page tells where the words go");
 }
 
 const said = [];
@@ -416,6 +443,13 @@ ok(M.WRITTEN.en.includes(said.at(-1).t) && lauri.label(s), "also without a netwo
 const asks = asked.length;
 await talk("I want to die");
 ok(said.at(-1).t === M.SERIOUS.en && asked.length === asks, "the serious line needs no network, and nothing is sent");
+{
+  const before = said.length;
+  for (let i = 0; i < 7; i++) lauri.update(1, s);
+  ok(said.length === before, "a long line is not repeated at once");
+  for (let i = 0; i < 20; i++) lauri.update(1, s);
+  ok(said.length === before + 1 && said.at(-1).t === M.SERIOUS.en, "it is said once more, so that the number can be read");
+}
 for (let i = 0; i < 125; i++) lauri.update(1, s);
 await talk("Mitä kuuluu?");
 ok(M.WRITTEN.fi.includes(said.at(-1).t), "in Finnish to a Finn");

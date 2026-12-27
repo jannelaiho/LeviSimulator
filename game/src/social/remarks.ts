@@ -38,7 +38,7 @@ type Say = string | ((m: Moment) => string);
 export interface Remark {
   id: string;
   /** `did`: what the player just did. `you`: how the player is now. */
-  about: "did" | "you" | "sky" | "hour";
+  about: "did" | "you" | "sky" | "hour" | "season";
   when: (m: Moment) => boolean;
   /** only these say it; without it everybody does but children, who have lines of their own */
   who?: readonly string[];
@@ -234,13 +234,13 @@ export const REMARKS: readonly Remark[] = [
   },
   {
     id: "tin-read",
-    about: "you",
+    about: "season",
     when: (m) => byTheTin(m) && m.tin.cast,
     say: ["Had your tin read? Mine was a boot. Third winter running.", "Whatever Tuula saw in your tin, she told me the same."],
   },
   {
     id: "tin-unread",
-    about: "you",
+    about: "season",
     who: VILLAGERS,
     when: (m) => byTheTin(m) && !m.tin.cast,
     say: ["Tuula melts tin by the square. Mine came out as a potato. Beat that."],
@@ -392,53 +392,53 @@ export const REMARKS: readonly Remark[] = [
 
   {
     id: "fireworks-last-night",
-    about: "hour",
+    about: "season",
     when: (m) => newYear(m) && m.hour >= 6 && m.hour < 12 && m.s.time >= DAY_MIN,
     say: ["They were still firing at one. My dog wants to move to Sweden.", "Did you sleep? I counted rockets, not sheep. I lost count at ninety."],
   },
-  { id: "show-tonight", about: "hour", when: beforeTheShow, say: ["Midnight on the square? I'll be the one looking the wrong way."] },
-  { id: "show-tonight-kid", about: "hour", who: KID, when: beforeTheShow, say: ["I'm staying up till midnight. I slept all day for it."] },
+  { id: "show-tonight", about: "season", when: beforeTheShow, say: ["Midnight on the square? I'll be the one looking the wrong way."] },
+  { id: "show-tonight-kid", about: "season", who: KID, when: beforeTheShow, say: ["I'm staying up till midnight. I slept all day for it."] },
   {
     id: "show-on",
-    about: "hour",
+    about: "season",
     when: (m) => newYear(m) && (m.hour >= 23.9 || m.hour < SHOW_ENDS_H - 0.1) && !storm(m),
     say: ["Look up, not at me."],
   },
   {
     id: "show-over",
-    about: "hour",
+    about: "season",
     when: (m) => newYear(m) && m.hour >= SHOW_ENDS_H && m.hour < 3,
     say: ["That's the fireworks done. Now come three hours of people explaining them."],
   },
   {
     id: "year-ends",
-    about: "hour",
+    about: "season",
     when: (m) => newYear(m) && m.wx.season.month === 12,
     say: ["What are you promising for next year? I'm promising less.", "The year's nearly out. I've stopped starting things."],
   },
   {
     id: "new-year-day",
-    about: "hour",
+    about: "season",
     when: firstOfJanuary,
     say: ["Happy New Year. I've broken one promise already, so that's the pressure off."],
   },
-  { id: "new-year-day-kid", about: "hour", who: KID, when: firstOfJanuary, say: ["I stayed up till midnight! I don't remember it, but I did."] },
+  { id: "new-year-day-kid", about: "season", who: KID, when: firstOfJanuary, say: ["I stayed up till midnight! I don't remember it, but I did."] },
   {
     id: "new-year-morning",
-    about: "hour",
+    about: "season",
     when: slowMorning,
     say: ["Quiet, isn't it? The whole village is lying down.", "First morning of the year and I'm upright. Write that down."],
   },
   {
     id: "new-year-pistes",
-    about: "hour",
+    about: "season",
     who: SKI_FOLK,
     when: slowMorning,
     say: ["Empty pistes till noon. Everybody else is still looking for their head."],
   },
   {
     id: "new-year-week",
-    about: "hour",
+    about: "season",
     when: (m) => newYear(m) && m.wx.season.month === 1 && m.wx.season.day > 1,
     say: [(m) => `Day ${m.wx.season.day} of the new year. Still the old me.`],
   },
@@ -508,7 +508,7 @@ const REST_S = 300;
 const TURNS: readonly { about: readonly Remark["about"][]; chance: number }[] = [
   { about: ["did"], chance: 0.85 },
   { about: ["you"], chance: 0.7 },
-  { about: ["sky", "hour"], chance: 0.5 },
+  { about: ["sky", "hour", "season"], chance: 0.5 },
 ];
 
 const mayBeSaid = (r: Remark, m: Moment): boolean => (r.who ? r.who.includes(m.role) : m.role !== "kid") && r.when(m);

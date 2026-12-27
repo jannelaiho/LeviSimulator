@@ -1,0 +1,5 @@
+{
+  "weddingCake": {
+    "npcs.extras.push()": "draws the couple, who are placed only while a trip plays"
+  }
+}

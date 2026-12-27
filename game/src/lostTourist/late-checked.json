@@ -1,0 +1,5 @@
+{
+  "lostTourist": {
+    "npcs.extras.push()": "a stand-in that is hidden until a trip plays"
+  }
+}

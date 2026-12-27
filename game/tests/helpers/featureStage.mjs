@@ -17,6 +17,7 @@ export { LATE_FEATURES } from "./src/features/late.ts";
 export { FeatureHost } from "./src/features/host.ts";
 export { fileOrder } from "./src/features/pick.ts";
 export { placeNow, setPlace } from "./src/features/place.ts";
+export { groomedHook, setGroomedHook } from "./src/fx/snowDepth.ts";
 export { counterExtras } from "./src/ui/counterExtras.ts";
 export { Net } from "./src/net/index.ts";
 export { Avatar } from "./src/player/avatar.ts";
@@ -54,6 +55,7 @@ export async function bundleFeatures(style) {
           b.onResolve({ filter: /^first$/ }, () => ({ path: "first", namespace: "stage" }));
           const showList = (filter, line) => b.onLoad({ filter }, ({ path }) => ({ contents: `${readFileSync(path, "utf8")}\n${line}`, loader: "ts" }));
           showList(/\/src\/player\/actions\.ts$/, "export const registered = actions; export const placeOfAction = placed;");
+          showList(/\/src\/fx\/snowDepth\.ts$/, "export const groomedHook = () => groomedAt;");
           showList(/\/src\/ui\/counterExtras\.ts$/, "export const counterExtras = extras;");
           b.onLoad({ filter: /.*/, namespace: "stage" }, () => ({ contents: first, resolveDir: ROOT, loader: "ts" }));
         },

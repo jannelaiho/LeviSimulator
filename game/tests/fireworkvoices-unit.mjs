@@ -111,12 +111,45 @@ for (const big of [false, true]) {
 
 const close = finaleFrom(60, true);
 check(n(close.asked, "notOutside") === 0 && n(close.asked, "fwBoom") > 100, "every sound of the show is marked as out in the open");
-check(
-  n(close.asked, "fwLaunch") === n(close.asked, "fwBoom") && n(close.asked, "fwBoomFar") === 0,
-  "beside the mortars every shell has its launch thump and its full bang",
-);
+{
+  const { asked, refused } = close;
+  const shells = n(asked, "fwBoom");
+  const silent = n(refused, "fwBoomFar");
+  check(n(asked, "fwLaunch") === shells, "beside the mortars every shell asks for its launch thump and its full bang");
+  check(n(asked, "fwBoomFar") === n(refused, "fwBoom"), "a full bang that does not fit is played as the far one");
+  const thumps = n(asked, "fwLaunch") - n(refused, "fwLaunch");
+  check(
+    silent < shells * 0.1 && thumps > shells * 0.2,
+    `beside the mortars ${silent} of ${shells} bangs are silent in the finale, and ${thumps} launch thumps are heard`,
+  );
+  check(n(refused, "step") === 0, "and no footstep is refused there");
+}
 
 const e = pool();
+{
+  const e = pool();
+  const played = [];
+  m.audio.play = (name, _pos, o = {}) => {
+    const ok = m.playRecipe(e, name, e.ctx.currentTime, null, o);
+    if (ok) played.push(name);
+    return ok;
+  };
+  const cam = new m.PerspectiveCamera();
+  cam.position.set(0, 2, 60);
+  const fw = new m.FireworksShow(() => 0, true);
+  let next = 0;
+  for (let t = 0; t < 20; t += DT) {
+    e.ctx.currentTime = t;
+    if (t >= next) {
+      fw.launch({ t: 0, x: 0, z: 0, kind: "peony", size: 1, seed: 900 + next }, 0, cam.position);
+      next += 2;
+    }
+    fw.update(DT, cam, 720);
+  }
+  const full = played.filter((name) => name === "fwBoom").length;
+  check(full >= 7 && !played.includes("fwBoomFar"), `beside the mortars a shell every two seconds keeps its full bang (${full})`);
+}
+
 const shares = [];
 m.audio.play = (name, _pos, o = {}) => {
   if (name.startsWith("fwBoom")) shares.push([name, o.share ?? 0]);

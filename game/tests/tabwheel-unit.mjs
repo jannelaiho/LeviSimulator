@@ -28,6 +28,7 @@ const {
   movedOffTap,
   swallowsDrag,
   EXTRA_KEYS,
+  hintWithExtraKeys,
   extraKey,
   stepDir,
 } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
@@ -167,6 +168,10 @@ ok(
   "no letter of a slot is a key the wheel already uses",
 );
 ok(new Set(EXTRA_KEYS).size === EXTRA_KEYS.length, "no letter twice");
+ok(hintWithExtraKeys("1–9 · 0 · RMB / Q: tab", ["Z", "X"]) === "1–9 · 0 Z X · RMB / Q: tab", "the hint names the letters after the digits");
+ok(hintWithExtraKeys("1–9 · 0 · RMB / Q: tab", []) === "1–9 · 0 · RMB / Q: tab", "ten entries or fewer: the hint as it was");
+ok(hintWithExtraKeys("△: tab · ✕: use", ["Z"]) === "△: tab · ✕: use", "a controller's hint names no letters");
+ok(hintWithExtraKeys("1–9 · 0 · RMB / A: tab", ["$&", "W"]) === "1–9 · 0 $& W · RMB / A: tab", "a key name is put in as it is");
 ok(tabKey("Digit3", { ...opts(-1), off: (i) => i === 2 }).a === "none", "a greyed slot's digit does nothing");
 
 ok(openTab("KeyY", false, "gear") === "emotes" && openTab("KeyI", false, "emotes") === "gear", "Y opens Emotes, I opens Gear, whatever was used last");

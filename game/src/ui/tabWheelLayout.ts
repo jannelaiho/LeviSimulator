@@ -118,6 +118,12 @@ export function extraKey(i: number): string {
   return letter && `Key${letter}`;
 }
 
+const TEN_KEYS = "1–9 · 0";
+
+export function hintWithExtraKeys(hint: string, names: readonly string[]): string {
+  return names.length ? hint.replace(TEN_KEYS, () => `${TEN_KEYS} ${names.join(" ")}`) : hint;
+}
+
 export type TabKey =
   { a: "pick"; i: number } | { a: "highlight"; i: number } | { a: "cycle"; d: 1 | -1 } | { a: "step"; d: 1 | -1 } | { a: "commit" } | { a: "none" };
 

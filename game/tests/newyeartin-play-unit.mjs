@@ -48,10 +48,10 @@ const tin = M.feature.mount({
 const feet = tin.spot();
 const newGame = () => ({ interior: null, time: 700, player: { mode: "walk", x: feet.x + 0.8, z: feet.z, y: 0, yaw: 0, vx: 0, vz: 0 }, stats: {} });
 let s = newGame();
-const run = (seconds, playing = true) => {
+const run = (seconds, playing = true, paused = false) => {
   for (let i = 0; i < Math.round(seconds * 30); i++) {
-    if (playing) for (const f of ticks) f({ state: s });
-    for (const f of frames) f({ playing, paused: false, dt: 1 / 30, state: s });
+    if (playing && !paused) for (const f of ticks) f({ state: s });
+    for (const f of frames) f({ playing, paused, dt: 1 / 30, state: s });
   }
 };
 const walkTo = (dx) => {
@@ -172,13 +172,111 @@ walkTo(0.5);
 tin.use(s);
 run(6.5);
 tin.use(s);
-run(M.READ_S + 1);
+run(M.READ_S - 1);
+friend(9);
+hear(9, "", "open", [5]);
+ok(tin.cast.by === 0 && tin.label(s) === "Wait for the shadow", "nobody else's tin counts before the player's own is read");
+run(1.5);
+
+const reads = () => {
+  s = newGame();
+  run(0.1);
+  walkTo(0.5);
+  tin.use(s);
+  run(6.5);
+  tin.use(s);
+  run(M.READ_S + 0.5);
+};
+const near = (a, b) => Math.abs(a - b) < 0.1;
+friend(10);
+
+reads();
+const told = sent.length;
+const fortune = said.at(-1);
+hear(9, "", "open", [5]);
+run(4);
+ok(tin.cast.by === 0 && rig.focus !== null && said.at(-1) === fortune, "a friend's tin waits while the player reads their own fortune");
+ok(tin.label(s) === null && !tin.use(s) && sent.length === told, "and no new tin is offered meanwhile");
+hear(9, "", "open", [5]);
+hear(10, "", "open", [6]);
+run(4);
+ok(tin.cast.by === 9 && tin.cast.seed === 5 && near(tin.cast.melt, 8) && rig.focus === null, "after the reading it is as far along as it really is");
+
+reads();
+hear(9, "", "open", [5]);
+run(2);
+walkTo(1.2);
+ok(tin.cast.by === 9 && near(tin.cast.melt, 2.1), "walking off from the reading shows it at once");
+
+reads();
+hear(9, "", "open", [5]);
+run(6.2);
 hear(9, "", "done", [5]);
-ok(tin.cast.by === 0 && rig.focus !== null, "a friend's lump waits while the player reads their own");
-run(8);
+run(1.8);
+ok(tin.cast.by === 9 && near(tin.cast.out, 1.8), "a pour during the reading does not hang early");
+run(M.READ_S);
+ok(said.at(-1) === M.fortuneOf(5), "and its fortune is told in its time");
+
+reads();
+hear(9, "", "open", [5]);
+run(6.2);
 hear(9, "", "done", [5]);
-ok(tin.cast.by === 9, "and comes after that");
-run(M.READ_S + M.HANGS_S + 1);
+friend(9, 40);
+run(2);
+ok(tin.cast.by === 9 && near(tin.cast.out, 2), "a friend's poured tin hangs on when they have walked off");
+friend(9);
+
+reads();
+hear(9, "", "done", [5]);
+ok(tin.label(s) === null, "a pour heard of only during the reading takes the stand too");
+run(2);
+walkTo(1.2);
+ok(tin.cast.by === 9 && near(tin.cast.out, M.HOOK_S + 2.1), "and shows as a hanging lump, not a second pour");
+
+reads();
+hear(9, "", "done", [5]);
+run(7);
+walkTo(0.5);
+tin.use(s);
+run(1);
+ok(tin.cast.by === 0 && tin.label(s) === "Let it melt", "once the friend's is read too, the reader may melt again");
+
+reads();
+hear(9, "", "open", [5]);
+run(5, true, true);
+ok(tin.cast.by === 0 && near(tin.cast.out, M.READ_S + 0.5), "a pause holds the player's own reading");
+walkTo(1.2);
+ok(tin.cast.by === 9 && near(tin.cast.melt, 5.1), "but not the friend's tin");
+run(3, true, true);
+ok(near(tin.cast.melt, 8.1), "nor when only watching");
+hear(9, "", "done", [5]);
+const puffs = steam;
+run(1, true, true);
+ok(steam === puffs, "no steam piles up during a pause");
+run(0.5);
+ok(steam > puffs, "and it steams again after it");
+
+const waits = (what, happen) => {
+  reads();
+  friend(9);
+  hear(9, "", "open", [5]);
+  run(1);
+  const taken = tin.label(s) === null;
+  happen();
+  run(0.1);
+  ok(taken && tin.cast.by === 0 && tin.label(s) !== null, `the reader may melt again when the waiting friend ${what}`);
+};
+waits("gives up", () => hear(9, "", "leave", []));
+waits("walks off unheard", () => friend(9, 40));
+waits("disconnects", () => net.remotes.map.delete(9));
+friend(9);
+
+reads();
+hear(9, "", "open", [5]);
+run(1);
+run(0.1, false);
+ok(!tin.cast && rig.focus === null, "going to the title forgets the friend's tin too");
+run(0.1);
 
 online = false;
 tin.use(s);

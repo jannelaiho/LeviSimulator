@@ -11,6 +11,7 @@ import { questAllowed } from "./questChecks/registry";
 import { ROOF_ROOM_ID, RoofKeep } from "../src/roofload/keep";
 import { ROOF_QID } from "../src/roofload/wire";
 import { HEAP_ROOM_ID, HeapKeep } from "../src/snowcannon/keep";
+import { LANTERN_QID, LANTERN_ROOM_ID } from "../src/snowlantern/wire";
 import { KNOCK_QID, SnowKeep, type SnowKeepSave, type SnowOut } from "../src/snowman/keep";
 import { budgetFetch, voiceMessage, voiceOff, type VoiceConn, type VoiceEnv, type VoiceRoom, type WireCall } from "./voice";
 import { VOICE_MSG_MAX } from "../src/voice/proto";
@@ -693,6 +694,12 @@ export class Room extends DurableObject<Env> {
     if (q.op === "open" || q.op === "join" || q.op === "done") this.st.f(`q:${q.qid}.${q.op}`);
     this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
     if (q.qid === KNOCK_QID) this.snowSent(snowOut, now);
+    if (q.qid === LANTERN_QID) {
+      const s = c.a.s;
+      for (const [op, d] of this.snow.lanterns.hear(c.a.id, c.a.tok, q.op, q.data, s ? s[0] : null, s ? s[2] : null, now))
+        this.send(ws, ["Q", LANTERN_ROOM_ID, "", op, LANTERN_QID, d]);
+      this.snowSent([], now);
+    }
     return;
   }
 
@@ -1419,7 +1426,14 @@ export class Room extends DurableObject<Env> {
   private snowSent(out: SnowOut[], now: number): void {
     for (const [id, d] of out) this.broadcast(["Q", id, "", "mark", KNOCK_QID, d]);
     if (now - this.snowSweepT > 60_000) this.snowSweep(now);
-    else this.saveSnow();
+    else {
+      this.lanternsSent();
+      this.saveSnow();
+    }
+  }
+
+  private lanternsSent(): void {
+    for (const [op, d] of this.snow.lanterns.take()) this.broadcast(["Q", LANTERN_ROOM_ID, "", op, LANTERN_QID, d]);
   }
 
   private snowSweep(now: number): void {
@@ -1429,6 +1443,7 @@ export class Room extends DurableObject<Env> {
     for (const h of this.held.map.values()) live.add(h.id);
     const out = this.snow.sweep(live, now);
     for (const [id, d] of out) this.broadcast(["Q", id, "", "mark", KNOCK_QID, d]);
+    this.lanternsSent();
     this.saveSnow();
   }
 

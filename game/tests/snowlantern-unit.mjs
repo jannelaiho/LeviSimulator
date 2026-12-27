@@ -5,6 +5,8 @@ const out = await buildArt({
 export * from "./src/snowlantern/rules.ts";
 export * from "./src/snowlantern/wire.ts";
 export { LanternBook } from "./src/snowlantern/book.ts";
+export * from "./src/snowlantern/keep.ts";
+export { SnowKeep } from "./src/snowman/keep.ts";
 export { validQuest } from "./src/net/protocol.ts";
 `,
 });
@@ -80,15 +82,30 @@ ok(
   "a told lantern is read back to the centimetre",
 );
 
-/** A room that relays every word to the other pages, as the server does. */
-function room() {
+/** A room that relays every word to the other pages, as the server does; with `keep`, as a server that keeps lanterns does. */
+function room(keep = null) {
   const pages = [];
-  const join = (id, { free = () => true, allow = () => true } = {}) => {
+  const clock = { now: 1e9 };
+  const roomSays = () => {
+    for (const [op, data] of keep?.take() ?? []) for (const page of pages) if (page.online) page.book.hear(M.LANTERN_ROOM_ID, op, data);
+  };
+  const leave = (page) => {
+    page.online = false;
+    keep?.leave(page.id, clock.now);
+    roomSays();
+  };
+  const sweep = () => {
+    keep.sweep(new Set(pages.filter((p) => p.online).map((p) => p.id)), clock.now);
+    roomSays();
+  };
+  const join = (id, { free = () => true, allow = () => true, tok = `t${id}`, at = [0, 0] } = {}) => {
     const page = { id, online: true, sent: [], refuse: 0 };
     const send = (catchUp) => (op, data) => {
       if (!page.online || page.refuse-- > 0 || !allow(op, catchUp)) return false;
       page.sent.push([op, data, catchUp]);
       for (const other of pages) if (other !== page && other.online) other.book.hear(id, op, data);
+      for (const [o, d] of keep?.hear(id, tok, op, data, at[0], at[1], clock.now) ?? []) page.book.hear(M.LANTERN_ROOM_ID, o, d);
+      roomSays();
       return true;
     };
     page.book = new M.LanternBook(
@@ -106,7 +123,7 @@ function room() {
   const run = (s) => {
     for (let t = 0; t < s; t += 0.1) for (const page of pages) page.book.tick(0.1);
   };
-  return { join, run };
+  return { join, run, leave, sweep, clock };
 }
 const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.stage}${l.lit ? "*" : ""}`).join(" ");
 
@@ -404,6 +421,186 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   b.book.hear(1, M.ASK, []);
   for (const sid of [2, 3, 4]) b.book.hear(1, M.PUT, [sid, sid * 1000, 0, 1]);
   ok(seen(b) === "1:20,0:1 1:30,0:1 1:40,0:1", `a builder's fourth takes the place of one not told of again, not of one that was (${seen(b)})`);
+}
+
+const finished = (page, x, z) => {
+  const l = page.book.begin(x, z);
+  for (let k = 1; k < M.BUILT; k++) page.book.addRing(l);
+  page.book.light(l);
+  return l;
+};
+const ROOM = M.LANTERN_ROOM_ID;
+
+{
+  const keep = new M.LanternKeep();
+  const r = room(keep);
+  const a = r.join(1);
+  const b = r.join(2);
+  r.run(1);
+  finished(a, 10, 0);
+  a.book.begin(20, 0);
+  r.run(3);
+  ok(seen(b) === `1:10,0:${M.BUILT}* 1:20,0:1`, `friends see a builder's lanterns (${seen(b)})`);
+  r.leave(a);
+  let fewest = 1;
+  for (let t = 0; t < 8; t += 0.1) {
+    r.run(0.1);
+    fewest = Math.min(fewest, b.book.list.filter((l) => l.x === 10).length);
+  }
+  ok(
+    fewest === 1 && seen(b) === `${ROOM}:10,0:${M.BUILT}*`,
+    `the room keeps a finished lantern of a builder who left, with no blink, and not a begun one (${seen(b)})`,
+  );
+  ok(b.book.list[0].ringAgeS > 5, "and it is the same lantern, not one built anew");
+  const c = r.join(3);
+  r.run(3);
+  ok(seen(c) === seen(b), `one who comes later sees it (${seen(c)})`);
+  ok(keep.save().list.length === 1 && keep.list.length === 1, "and the room stores it");
+  r.run(20);
+  ok(seen(b) === `${ROOM}:10,0:${M.BUILT}*` && seen(c) === seen(b), "it stays while nobody of its builder's is there");
+
+  r.clock.now += M.CANDLE_BURNS_MS + 1;
+  r.sweep();
+  ok(seen(b) === `${ROOM}:10,0:${M.BUILT}` && seen(c) === seen(b), `its candle burns down (${seen(b)})`);
+  r.clock.now += M.LANTERN_STANDS_MS;
+  r.sweep();
+  ok(seen(b) === "" && seen(c) === "" && keep.list.length === 0, `and the next day it is gone (${seen(b)})`);
+}
+
+{
+  const keep = new M.LanternKeep();
+  const r = room(keep);
+  const a = r.join(1);
+  const b = r.join(2);
+  r.run(1);
+  finished(a, 10, 0);
+  r.run(3);
+  a.online = false;
+  const reloaded = r.join(1);
+  let fewest = 1;
+  for (let t = 0; t < 8; t += 0.1) {
+    r.run(0.1);
+    fewest = Math.min(fewest, b.book.list.length);
+  }
+  ok(
+    fewest === 1 && seen(b) === `${ROOM}:10,0:${M.BUILT}*` && seen(reloaded) === seen(b),
+    `a builder who reloads the page finds the lantern kept, as friends do without a blink (${seen(b)} | ${seen(reloaded)})`,
+  );
+}
+
+{
+  const keep = new M.LanternKeep();
+  const r = room(keep);
+  const a = r.join(1);
+  const b = r.join(2);
+  r.run(1);
+  const mine = finished(a, 10, 0);
+  r.run(3);
+  r.leave(a);
+  r.run(1);
+  a.online = true;
+  a.book.welcome();
+  let fewest = 1;
+  for (let t = 0; t < 8; t += 0.1) {
+    r.run(0.1);
+    fewest = Math.min(fewest, b.book.list.length);
+  }
+  ok(
+    fewest === 1 && seen(a) === `0:10,0:${M.BUILT}*` && seen(b) === `1:10,0:${M.BUILT}*` && b.book.list[0].sid === mine.sid,
+    `a builder whose connection came back has the lantern again, once, and friends see it as theirs (${seen(a)} | ${seen(b)})`,
+  );
+  ok(keep.list.length === 1 && keep.list[0].owner === 1 && keep.list[0].sid === mine.sid, "and so does the room");
+  a.book.remove(mine);
+  r.run(2);
+  ok(seen(b) === "" && keep.list.length === 0, "which they can take away as before");
+}
+
+{
+  const keep = new M.LanternKeep();
+  const r = room(keep);
+  const a = r.join(1);
+  const b = r.join(2);
+  r.run(1);
+  const mine = finished(a, 10, 0);
+  r.run(3);
+  a.book.hear(9, M.PUT, [1, 1010, 0, 1]);
+  a.book.remove(a.book.begin(900, 0));
+  let fewest = 1;
+  for (let t = 0; t < 8; t += 0.1) {
+    r.run(0.1);
+    fewest = Math.min(fewest, b.book.list.length);
+  }
+  ok(
+    a.sent.filter(([op]) => op === M.ASK).length === 2 && fewest === 1 && seen(a) === `0:10,0:${M.BUILT}*` && seen(b) === `1:10,0:${M.BUILT}*`,
+    `a page that only asks again keeps its lanterns, at friends and in the room (${seen(a)} | ${seen(b)})`,
+  );
+  ok(keep.list.length === 1 && keep.list[0].owner === 1 && keep.list[0].sid === mine.sid, "under its own name");
+  a.book.hear(9, M.PUT, [1, 1010, 0, 1]);
+  a.book.remove(a.book.begin(900, 0));
+  a.book.remove(mine);
+  r.run(8);
+  ok(seen(b) === "" && keep.list.length === 0, `and one it takes away while the room holds it goes from the room too (${seen(b)})`);
+}
+
+{
+  const keep = new M.LanternKeep();
+  const r = room(keep);
+  const watcher = r.join(50);
+  for (let who = 1; who <= 5; who++) {
+    const p = r.join(who);
+    r.run(1);
+    for (let k = 0; k < M.MAX_MINE; k++) finished(p, who * 10, k * 10);
+    r.run(4);
+    r.leave(p);
+    r.clock.now += 1000;
+  }
+  r.run(8);
+  const kept = keep.list.filter((e) => e.owner === ROOM);
+  ok(kept.length === M.LANTERN_ROOM_CAP && kept[0].x === 2000, `the room keeps the ${M.LANTERN_ROOM_CAP} newest (${kept.length}, oldest at ${kept[0].x})`);
+  ok(
+    watcher.book.list.length === M.LANTERN_ROOM_CAP && watcher.book.list.every((l) => l.owner === ROOM),
+    `and a page shows them all (${watcher.book.list.length})`,
+  );
+
+  const back = r.join(6, { tok: "t5" });
+  r.run(1);
+  finished(back, 50, 30);
+  r.run(3);
+  r.leave(back);
+  const theirs = keep.list.filter((e) => e.tok === "t5");
+  ok(theirs.length === M.MAX_MINE && theirs.at(-1).z === 3000, `one builder never leaves more than ${M.MAX_MINE} behind (${theirs.map((e) => e.x)})`);
+}
+
+{
+  const keep = new M.LanternKeep();
+  const r = room(keep);
+  const a = r.join(1, { at: [5_000_000, 0] });
+  const unseen = r.join(2, { at: [null, null] });
+  r.run(1);
+  finished(a, 10, 0);
+  finished(unseen, 30, 0);
+  r.run(3);
+  ok(keep.list.length === 0, "the room keeps no lantern told of from far away or by a player it has not seen");
+  const snow = new M.SnowKeep();
+  ok(!snow.dirty, "a room with nothing new has nothing to store");
+  snow.lanterns.hear(1, "t1", M.PUT, [5, 1000, 0, 3], 0, 0, 1e9);
+  ok(!snow.dirty && snow.save().lanterns.list.length === 0, "a lantern being built is not stored");
+  snow.lanterns.hear(1, "t1", M.PUT, [5, 1000, 0, M.BUILT], 0, 0, 1e9);
+  ok(snow.dirty, "a finished one is");
+  snow.lanterns.hear(1, "t1", M.PUT, [5, 1000, 0, M.BUILT], 0, 0, 1e9);
+  const saved = JSON.parse(JSON.stringify(snow.save()));
+  ok(!snow.dirty && saved.lanterns.list.length === 1, "once");
+  snow.leave(1, 2e9);
+  ok(snow.dirty && snow.lanterns.take().length === 1, "the snow keep hands a leaver's lanterns over with their snowmen");
+  const again = new M.SnowKeep();
+  again.load({ ...saved, lanterns: { next: 7, list: [...saved.lanterns.list, { owner: 1, sid: 2 }, null, { ...saved.lanterns.list[0], state: 99 }] } });
+  again.sweep(new Set(), 2e9);
+  ok(
+    again.lanterns.list.length === 1 && again.lanterns.list[0].owner === ROOM && again.lanterns.list[0].sid === 7,
+    "a restarted room reads what it stored, drops what it cannot read, and takes over the lanterns of those no longer there",
+  );
+  new M.SnowKeep().load({ next: 1, list: [] });
+  ok(true, "and reads what a server from before the lanterns stored");
 }
 
 if (bad) process.exit(1);

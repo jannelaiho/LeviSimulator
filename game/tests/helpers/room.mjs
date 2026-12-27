@@ -37,7 +37,7 @@ export function standRoom(Room, fields) {
     history: [],
     dpHolder: null,
     st: { f: nothing, tick: nothing, join: nothing, leave: nothing },
-    snow: { message: () => ({ relay: true, out: [] }), joinMessages: () => [], sweep: () => [], leave: () => [] },
+    snow: { message: () => ({ relay: true, out: [] }), joinMessages: () => [], sweep: () => [], leave: () => [], lanterns: { hear: () => [], take: () => [] } },
     heaps: { hear: () => ({ relay: true, gone: [] }), joinMarks: () => [] },
     roofs: { hear: () => false, joinMarks: () => [] },
     drops: { empty: true, items: [], sweep: () => [], list: () => [], vouch: () => null },

@@ -33,6 +33,8 @@ export interface Vec3Like {
 }
 
 export interface PlayOpts extends SfxOpts {
+  /** Out in the open: a player who is indoors hears it through the wall, dull and quieter. */
+  outside?: boolean;
   delay?: number;
   bus?: "sfx" | "amb" | "ui" | "music";
   ref?: number;
@@ -116,6 +118,9 @@ type BodyLike = { x: number; z: number; y?: number; role?: string | null };
 export const ROTOR = 9;
 /** a sound further off than this many times its full-volume distance is under a thirtieth of its volume */
 const EARSHOT_REFS = 30;
+const WALL_HZ = 1200;
+const WALL_GAIN = 0.35;
+export const wallInto = (e: Engine): BiquadFilterNode => e.filter("lowpass", WALL_HZ, 0.7, e.gain(WALL_GAIN, e.amb));
 
 /** snow under skis and runners: a fast run is about as loud as a bar, not louder than everything */
 const SLIDE_LEVEL = 0.4;
@@ -334,9 +339,17 @@ export class GameAudio {
     if (pos && !(Number.isFinite(pos.x) && Number.isFinite(pos.y) && Number.isFinite(pos.z))) pos = null;
     try {
       if (pos) {
-        const p = e.panner(pos.x, pos.y, pos.z, opts.ref ?? 5, 1, 2000);
-        p.connect(bus);
-        if (opts.reverb) p.connect(e.gain(opts.reverb, e.reverbIn));
+        const walled = opts.outside && bus === e.amb && this.indoors && this.outsideIn;
+        // a room's camera is not in the world: place the sound as heard from where the player went in
+        const dx = walled ? this.cam[0] - this.door[0] : 0;
+        const dy = walled ? this.cam[1] - this.door[1] : 0;
+        const dz = walled ? this.cam[2] - this.door[2] : 0;
+        const p = e.panner(pos.x + dx, pos.y + dy, pos.z + dz, opts.ref ?? 5, 1, 2000);
+        if (walled) p.connect(walled);
+        else {
+          p.connect(bus);
+          if (opts.reverb) p.connect(e.gain(opts.reverb, e.reverbIn));
+        }
         out = p;
       }
       return playRecipe(e, name, t, out, opts);
@@ -357,6 +370,7 @@ export class GameAudio {
   /** Engines that are not traffic. The owner updates its entry in place and clears `active` when it stops. */
   readonly motors: MotorLike[] = [];
   private indoors = false;
+  private outsideIn: BiquadFilterNode | null = null;
   private still = false;
 
   private analyser: AnalyserNode | null = null;
@@ -422,6 +436,7 @@ export class GameAudio {
     const S = (p: AudioParam, tc = 0.12, branch?: Fader) => new Smooth(c, p, tc, branch);
     const F = (g: GainNode, to: AudioNode | AudioParam, tc?: number) => new Fader(e, g, to, tc);
     const g0 = () => e.gain(0);
+    this.outsideIn = wallInto(e);
 
     const white = e.gain(1);
     const brown = e.gain(1);
@@ -697,6 +712,9 @@ export class GameAudio {
     const inside = p.mode === "inside" || !!state.interior;
     const mode = p.mode;
     this.indoors = inside;
+    this.door[0] = p.x;
+    this.door[1] = p.y;
+    this.door[2] = p.z;
     this.still = !!info.paused;
     this.stepPhase = info.stepPhase;
 
@@ -1593,6 +1611,7 @@ export class GameAudio {
     return { now: musicStats.sources, peak: musicStats.peak };
   }
   private cam = [0, 0, 0];
+  private door = [0, 0, 0];
   private camPos(): number[] {
     return this.cam;
   }

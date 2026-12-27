@@ -33,6 +33,8 @@ export interface Lantern {
   ownerAwayS: number;
   /** real seconds since the newest ring was laid */
   ringAgeS: number;
+  /** real seconds left for its builder, who asked the room anew, to tell of it again; 0 while nobody asked */
+  doubtS: number;
 }
 
 export const LIT_BIT = 8;

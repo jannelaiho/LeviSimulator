@@ -1,3 +1,4 @@
+import type { QuestOp } from "../net/protocol";
 import { GAME_KINDS, MAX_DMG, validParty, type GameKind } from "./huntPartyWire";
 
 /** metres from the leader at which a member has wandered off, as the leader's own party has it */
@@ -51,7 +52,7 @@ export interface Down {
 export interface PartyDeps {
   /** my id in the room, 0 when offline */
   self: () => number;
-  send: (op: string, data: number[]) => boolean;
+  send: (op: QuestOp, data: number[]) => boolean;
   /** where a player of this room is, or null when they are not in it */
   friend: (id: number) => { x: number; z: number } | null;
   nick: (id: number) => string;
@@ -97,7 +98,7 @@ interface Shared {
 }
 
 interface Waiting {
-  op: string;
+  op: QuestOp;
   data: number[];
   age: number;
 }
@@ -329,7 +330,7 @@ export class HuntParty {
     this.post("join", [leader, this.o.permit() ? 1 : 0]);
   }
 
-  private post(op: string, data: number[]): void {
+  private post(op: QuestOp, data: number[]): void {
     this.out.push({ op, data, age: 0 });
   }
 

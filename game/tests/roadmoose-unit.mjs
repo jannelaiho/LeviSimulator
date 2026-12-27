@@ -11,7 +11,7 @@ globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v)
 const out = await build({
   stdin: {
     contents: `
-export { RoadMooseGlue, mooseFee, helperFee } from "./src/roadmoose/roadMoose.feature.ts";
+export { RoadMooseGlue, mooseFee, helperFee } from "./src/roadmoose/roadMoose.late.feature.ts";
 export { FriendNoise } from "./src/player/friendNoise.ts";
 export { emoteToBits } from "./src/player/emotes.ts";
 export { VEHICLES } from "./src/net/protocol.ts";

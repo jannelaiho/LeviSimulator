@@ -207,7 +207,7 @@ function installPlay() {
   window.__play = { walk, ski, till, toasts, me, yawTo, fits };
 }
 
-const ready = async (page) => {
+export const ready = async (page) => {
   if (await page.evaluate(() => !!window.__play)) return;
   await page.evaluate(`window.__playRoute = ${planRoute}`);
   await page.evaluate(installPlay);
@@ -438,10 +438,7 @@ export async function walk(page, { x, z }, { stop = 1.2, run = true, max = 240, 
 const thumbsOf = new WeakMap();
 const fingers = async (page) => {
   if (thumbsOf.has(page) && (await page.evaluate(() => !!window.__thumbs))) return thumbsOf.get(page);
-  // thumbs() empties the list of messages, which the step may still want to read
-  const told = await toasts(page);
   thumbsOf.set(page, await (await import("./thumbs.mjs")).thumbs(page));
-  await page.evaluate((told) => window.__play.toasts.unshift(...told), told);
   return thumbsOf.get(page);
 };
 const WHEEL_BACK = ".rwheel.choice .hub";

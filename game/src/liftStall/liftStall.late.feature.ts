@@ -308,7 +308,7 @@ function installTalk(st: StallSt): void {
     registerAction({
       id: "liftStall.talk",
       key: "Q",
-      priority: PRIORITY.seat + 10,
+      priority: PRIORITY.seat + 11,
       label: (s) => (st.active && s.player.mode === "lift" ? `Talk the rider down (panic ${Math.round(st.panic)}%)` : null),
       run: (s) => {
         if (!st.active || s.player.mode !== "lift") return false;

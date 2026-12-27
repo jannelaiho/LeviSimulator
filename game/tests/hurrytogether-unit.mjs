@@ -9,7 +9,7 @@ export { hurriesOnLift, SharedLift, riddenSince } from "./src/friendBodies/share
 export { Lifts } from "./src/world/lifts.ts";
 export { makeSimWorld } from "./src/player/worldAdapter.ts";
 export { applyCommand } from "./src/sim/commands.ts";
-export { default as feature } from "./src/friendBodies/hurryTogether.feature.ts";
+export { default as feature } from "./src/friendBodies/hurryTogether.late.feature.ts";
 export { stepLift, liftPace } from "./src/sim/physics.ts";
 export { newState } from "./src/sim/state.ts";
 export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts";

@@ -36,7 +36,7 @@ A branch rewritten since its last push (a rebase) is pushed with --force-with-le
 Nothing is pushed while a commit on the branch has an agent as author or committer, or carries a Co-authored-by or
   Claude-Session trailer or a "generated with" line; tools/agent-commits.sh fix rewrites them. Nothing is pushed either
   while a line the branch adds is a leftover conflict marker (<<<<<<<, ||||||| or >>>>>>>), or while a file
-  that the branch changes is not formatted (T0 would fail on it).
+  that the branch changes is not formatted or has a lint warning (T0 would fail on it).
 Before opening, a warning names each open pull request that already closes the same issue; "Related to #N" does not count.
 After opening, or after a push of new commits of the branch's own, one line names each open pull request that changes a source
   file this branch changes too (tools/shared-files.sh), and a warning names the reviewed ones that conflict with it and merge
@@ -303,7 +303,7 @@ to_format=$(git -C "$root" -c core.quotePath=false diff --no-ext-diff --name-onl
   fail "nothing was pushed: could not list the changed files"
 if [ -n "$to_format" ]; then
   if [ ! -x "$root/game/node_modules/.bin/biome" ]; then
-    warn "the format check was skipped: the game's dependencies are not installed (tools/ensure-game-deps.sh)"
+    warn "the format and lint checks were skipped: the game's dependencies are not installed (tools/ensure-game-deps.sh)"
   elif ! report=$(printf '%s\n' "$to_format" | sed 's|^|../|' | tr '\n' '\0' |
     (cd "$root/game" && xargs -0 node_modules/.bin/biome format --reporter=github --max-diagnostics=none --files-ignore-unknown=true --no-errors-on-unmatched) 2>&1); then
     unformatted=$(printf '%s\n' "$report" | sed -n "s|^::error title=format,file=\([^,]*\),.*|\1|p" | sed "s|^$root/||; s|^\.\./||; s|^|  |" | sort -u)
@@ -311,6 +311,12 @@ if [ -n "$to_format" ]; then
     printf '%s\n' "$report" | grep '^::error ' | grep -v '^::error title=format,' >&2 || true
     printf 'open-pr: not formatted:\n%s\n' "$unformatted" >&2
     fail "nothing was pushed. Run \`npm run format\` from game/, commit the result, then run this again"
+  elif ! report=$(printf '%s\n' "$to_format" | sed 's|^|../|' | tr '\n' '\0' |
+    (cd "$root/game" && xargs -0 node_modules/.bin/biome lint --error-on-warnings --reporter=github --max-diagnostics=none --files-ignore-unknown=true --no-errors-on-unmatched) 2>&1); then
+    findings=$(printf '%s\n' "$report" | sed -nE 's/^::(error|warning) title=([^,]*),file=([^,]*),line=([0-9]+),[^:]*::(.*)/\3:\4 \2: \5/p' | sed "s|^$root/||; s|^\.\./||; s|^|  |" | sort -u)
+    [ -n "$findings" ] || { printf '%s\n' "$report" >&2; fail "nothing was pushed: the lint check failed (see above)"; }
+    printf 'open-pr: Biome lint, where a warning fails T0 too:\n%s\n' "$findings" >&2
+    fail "nothing was pushed. Fix these, commit, then run this again"
   fi
 fi
 

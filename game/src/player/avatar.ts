@@ -50,7 +50,7 @@ import { jumpLevel } from "../sim/jumpCharge";
 import { buskPose, peePose } from "./emotes";
 import { benchPose, cabinRidePose } from "./sit";
 import { ROOT_KEYS } from "./poseKeys";
-import { easeBody } from "../npc/mixPose";
+import { ArmTracks, easeBody } from "../npc/mixPose";
 import { ridePose, towPose } from "./ridePose";
 import type { VehicleKind } from "../sim/driveTypes";
 import { climbPoseLocal } from "./climbPose";
@@ -75,6 +75,7 @@ export class Avatar {
   private renderedHead = new THREE.Vector3();
   private target: Pose = newPose();
   pose: Pose = newPose();
+  private readonly armTracks = new ArmTracks();
   private bathing = false;
   private lean = 0;
   private tuckAmt = 0;
@@ -329,7 +330,7 @@ export class Avatar {
     const cur = this.pose;
     const tgt = t;
     const a = snap && !this.climbing?.moving ? 1 : 1 - Math.exp(-rate * dt);
-    easeBody(cur, tgt, a);
+    easeBody(cur, tgt, a, this.armTracks);
     if (fallen) for (const key of ROOT_KEYS) cur[key] = tgt[key];
     swapFooting(cur, tgt);
     this.pose.skis = t.skis;

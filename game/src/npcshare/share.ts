@@ -68,6 +68,8 @@ const LIFT_KEEP_M = 30;
 const SAME_SEAT_R = 150;
 /** seconds for which a player who said they know lift skiers is believed: a stay indoors, where nothing is passed on, is usually shorter */
 const KNOWS_S = 60;
+const KNOWS_AGAIN_S = 1;
+const KNOWS_WAIT_S = 1;
 /** metres from me at which I stop sending a skier that left my area, a hunter or a forest walker: the room's limit, less what its last pose of me may lag */
 const KEEP_R = NPC_FAR_RANGE_CM / 100 - 10;
 /** metres: a player this near me is a taker; stays under the room's relay range (NPC_RELAY_CM), past which nothing arrives */
@@ -314,6 +316,8 @@ export class NpcShare {
   private liftKnowers = new Map<number, number>();
   private liftStranger = false;
   private knowT = 0;
+  /** the room drops what I say before it has my position or knows that I am outdoors again, so the first one after such a moment is said twice */
+  private knowTwice = false;
   private wasInside = false;
   private animalKeepers: number[] = [];
   private audience: number[] = [];
@@ -470,6 +474,7 @@ export class NpcShare {
     this.skiSenders.clear();
     this.animalSenders.clear();
     this.liftKnowers.clear();
+    this.knowsSoon();
     this.animalKeepers.length = 0;
     this.owned.clear();
     this.taken.clear();
@@ -553,16 +558,23 @@ export class NpcShare {
 
   /** nobody else is in the room: the first message after someone comes goes out at once */
   private unheard(): void {
-    this.beatT = this.markT = this.knowT = BEAT_S;
+    this.beatT = this.markT = BEAT_S;
+    this.knowsSoon();
     this.says.length = this.takes.length = 0;
   }
 
   /** the others may have left me out by now, and wait for the children I teach: the next message says I am here and carries them */
   private comeBack(): void {
-    this.beatT = this.knowT = BEAT_S;
+    this.beatT = BEAT_S;
+    this.knowsSoon();
     this.turn.hurry();
     this.crowdLeft = true;
     for (const o of this.owned.values()) o.t = Math.max(o.t, CROWD_S);
+  }
+
+  private knowsSoon(): void {
+    this.knowT = BEAT_S;
+    this.knowTwice = true;
   }
 
   private pick(b: Body, look: Look | null, kind: number, d: number, linger = false, code = 0, animal: SharedAnimal | null = null): void {
@@ -604,8 +616,7 @@ export class NpcShare {
       this.markT = 0;
       this.d.send(["l", [255, NPC_KIND.animal, cm(px), cm(s.player.y), cm(pz), 0, 0, ANIMAL_MARK]]);
     }
-    // the room passes on nothing from indoors, so it is said again on the way out
-    if (this.wasInside && !s.interior) this.knowT = BEAT_S;
+    if (this.wasInside && !s.interior) this.knowsSoon();
     this.wasInside = !!s.interior;
     this.picks.length = 0;
     this.crowdTurn = !this.crowdTurn;
@@ -682,7 +693,8 @@ export class NpcShare {
     // takes go first; more than fit wait for the next message
     const took = Math.min(max, this.takes.length);
     const knows = this.knowT >= BEAT_S && this.talkOn && !s.interior && took < max;
-    const cap = max - took - (knows ? 1 : 0);
+    // it waits a while for a message with room and for one that goes out anyway, before it takes a villager's place or a message of its own
+    const cap = max - took - (knows && this.knowT >= BEAT_S + KNOWS_WAIT_S ? 1 : 0);
     if (this.picks.length > cap) this.picks.sort((a, b) => a.d - b.d);
     const n = Math.min(cap, this.picks.length);
     this.crowdLeft = this.picks.length + this.crowdWaiting > cap;
@@ -719,14 +731,16 @@ export class NpcShare {
     }
     for (const o of this.owned.values()) if (!o.seen && (!SLOW_KINDS.has(o.kind) || o.t > CROWD_S * 2)) o.lookT = Infinity;
     const said = this.says.length ? this.addSays(msg, max) : 0;
-    if (knows && msg.length - 1 < max) {
-      this.knowT = 0;
+    const alone = n + took + said === 0;
+    if (knows && msg.length - 1 < max && (!alone || this.beatT >= BEAT_S || this.knowT >= BEAT_S + KNOWS_WAIT_S)) {
       const e = [KNOWS_SLOT, NPC_KIND.say, cm(px), cm(s.player.y), cm(pz), 0, 0, KNOWS_LIFT];
       // alone it goes in a message of its own: the room passes an empty one on to everybody, and one with only this in it to nobody older than say entries
-      if (n + took + said === 0) this.d.send(["l", e]);
+      if (alone) this.d.send(["l", e]);
       else msg.push(e);
+      this.knowT = this.knowTwice ? BEAT_S - KNOWS_AGAIN_S : 0;
+      this.knowTwice = false;
     }
-    if (n + took + said === 0 && this.beatT < BEAT_S) return;
+    if (alone && this.beatT < BEAT_S) return;
     this.beatT = 0;
     if (this.d.send(msg)) {
       this.stats.sent++;

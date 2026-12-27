@@ -88,6 +88,14 @@ for (const [k, v] of Object.entries(m.F))
   for (const k of ski.skiers) if (!pool.includes(k)) k.active = false;
   const none = { list: [], eachMirror: noop, shareable: noop };
   const out = [];
+  const raw = [];
+  const me = { inside: null };
+  const net = {
+    client: { isOnline: true, watch: false },
+    serverFx: m.FX_NPCS | m.FX_CROWD | m.FX_SKIERS | m.FX_TALK,
+    selfId: 3,
+    remotes: null,
+  };
   const watcher = { x: 20, z: 0, interior: "", mode: "walk" };
   const players = new Map([[5, { cur: watcher }]]);
   const share = new m.NpcShare({
@@ -103,18 +111,14 @@ for (const [k, v] of Object.entries(m.F))
       extras: [],
       batch: { resume: () => false },
     },
-    net: {
-      client: { isOnline: true, watch: false },
-      serverFx: m.FX_NPCS | m.FX_CROWD | m.FX_SKIERS | m.FX_TALK,
-      selfId: 3,
-      remotes: { map: players, serverNow: () => 0 },
-    },
+    net: Object.assign(net, { remotes: { map: players, serverNow: () => 0 } }),
     world,
     scene: { add: noop },
     camera: new m.PerspectiveCamera(),
-    getState: () => ({ interior: null, player: { x: 0, y: 0, z: 0, yaw: 0, mode: "walk" } }),
+    getState: () => ({ interior: me.inside, player: { x: 0, y: 0, z: 0, yaw: 0, mode: "walk" } }),
     send: (msg) => {
       messages++;
+      raw.push(msg);
       return out.push(...m.validNpcEntries(msg, 1, (x, z, kind) => m.npcInRange(kind, Math.hypot(x, z))));
     },
     openText: () => null,
@@ -124,7 +128,7 @@ for (const [k, v] of Object.entries(m.F))
   const knows = [m.KNOWS_SLOT, m.NPC_KIND.say, 0, 0, 0, 0, 0, m.KNOWS_LIFT];
   share.onWire(["L", 5, 0, knows]);
   const run = (seconds) => {
-    out.length = 0;
+    out.length = raw.length = 0;
     messages = 0;
     for (let i = 0; i < seconds * 10; i++) share.frame(0.1, true, false);
     return out.filter((e) => e[1] === m.NPC_KIND.skier);
@@ -155,6 +159,10 @@ for (const [k, v] of Object.entries(m.F))
   players.set(5, { cur: watcher });
   run(0.4);
   check(messages > 0 && out.length > 0, "someone coming is told at once");
+  const word = (e) => e[1] === m.NPC_KIND.say && e[0] === m.KNOWS_SLOT && (e[7] & m.KNOWS_LIFT) !== 0;
+  check(out.some(word), "and that I know lift skiers with it");
+  run(1.5);
+  check(out.filter(word).length === 1, "which I say once more a second later, in case the room did not have my place yet");
   const extra = ski.skiers.slice(50, 60);
   extra.forEach((k, i) =>
     Object.assign(k, { active: true, x: i * 3, y: 0, z: 14, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" }),
@@ -222,11 +230,11 @@ for (const [k, v] of Object.entries(m.F))
     [...fromLift()].some((x) => x < 30),
     "but those near where the friend went take their place",
   );
-  const full = run(8).length;
+  run(8);
   const said = out.filter((e) => e[1] === m.NPC_KIND.say);
   check(
-    said.length === 2 && said.every((e) => e[0] === m.KNOWS_SLOT && (e[7] & m.KNOWS_LIFT) !== 0 && e.length === m.NPC_HEAD_LEN),
-    `every few seconds I say that I know lift skiers, in an entry the room lets through, also when every message is full (${said.length} in 8 s, ${full} poses)`,
+    said.length >= 1 && said.length <= 3 && said.every((e) => word(e) && e.length === m.NPC_HEAD_LEN),
+    `every few seconds I say that I know lift skiers, in an entry the room lets through (${said.length} in 8 s)`,
   );
   players.set(6, { cur: { x: 30, z: 0, interior: "", mode: "walk" } });
   share.onWire(["L", 6, 0]);
@@ -254,6 +262,9 @@ for (const [k, v] of Object.entries(m.F))
   check(fromLift().size === 0, "a friend who has not said so for a minute is not believed for ever");
   performance.now = realNow;
   share.onWire(["L", 5, 0, knows]);
+  players.get(6).cur.x = 600;
+  run(1);
+  check(fromLift().size === 16, "an older friend further off than my skiers reach holds nothing back");
   players.delete(6);
   run(1);
   const crowd = ski.skiers.slice(115, 129);
@@ -271,6 +282,11 @@ for (const [k, v] of Object.entries(m.F))
   check(
     beside.size > 0 && beside.size <= 6 && [...beside.values()].every((l) => l.length >= 12),
     `and only as many from the lift as there is room for (${beside.size})`,
+  );
+  run(9);
+  check(
+    raw.every((g) => g.length - 1 === 16) && out.filter(word).length >= 2,
+    `what I know still goes out when every message is full (${out.filter(word).length} in 9 s)`,
   );
   for (const k of crowd) k.active = false;
   for (const k of offLift) Object.assign(k, { active: false, offLift: false });
@@ -334,6 +350,37 @@ for (const [k, v] of Object.entries(m.F))
   players.get(1).cur.x = 460;
   run(1);
   check(!share.skiCeded(460, 0), "a keeper too far off to send me its skiers does not empty its slope on my screen");
+
+  players.delete(1);
+  for (const k of ski.skiers) k.active = false;
+  run(14);
+  run(9);
+  const alone = raw.filter((g) => g.length === 2 && word(g[1])).length;
+  check(
+    alone >= 2 && raw.some((g) => g.length === 1) && raw.every((g) => g.length <= 2),
+    `with nobody to send, what I know goes in a message of its own beside the empty one that every version is passed (${alone} in 9 s)`,
+  );
+  me.inside = { id: "v1" };
+  run(1);
+  run(9);
+  check(messages > 0 && !out.some(word), "indoors, where the room passes no entry on, I do not say it");
+  me.inside = null;
+  run(1.6);
+  check(out.filter(word).length === 2, "and say it twice on the way out, a second apart, in case the room still has me indoors");
+  net.serverFx &= ~m.FX_TALK;
+  run(9);
+  check(messages > 0 && raw.every((g) => g.length === 1), "a room from before say entries is never sent one");
+  net.serverFx |= m.FX_TALK;
+  net.selfId = 4;
+  share.frame(0.1, true, false);
+  share.onWire(["L", 5, 0]);
+  watcher.x = 60;
+  ski.skiers.slice(70, 80).forEach((k, i) => Object.assign(k, { active: true, offLift: true, x: 60 + i, y: 0, z: 30, v: 4, fallT: 0, out: 0, fight: null }));
+  run(3);
+  check(out.some(word) && !run(2).length, "after a new connection I say it again, and nobody is believed from before it");
+  share.onWire(["L", 5, 0, knows]);
+  run(1);
+  check(run(2).length > 0, "until they say it again");
 }
 
 const slope = {

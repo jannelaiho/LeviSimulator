@@ -29,6 +29,7 @@ let clock = 100;
 const log = [];
 let winding = false;
 let fightOk = true;
+let inFight = true;
 const ports = {
   now: () => clock,
   drinkName: (item) => item,
@@ -51,6 +52,7 @@ const ports = {
   holster: () => void log.push("holster"),
   aimed: () => false,
   fightOk: () => fightOk,
+  inFight: () => inFight,
 };
 
 const fresh = () => ({
@@ -87,10 +89,22 @@ try {
 
   reset();
   tap(s);
-  ok(log.join() === "punch", "empty hands: a tap punches");
+  ok(log.join() === "punch", "empty hands in a fight: a tap punches");
   reset();
   hold(s);
   ok(log.join() === "haymaker", "empty hands: a hold throws a haymaker");
+  inFight = false;
+  reset();
+  tap(s);
+  hold(s);
+  ok(log.length === 0 && top(s) === null, "empty hands and no fight: Q offers nothing and never punches");
+  s.crime.weapon = { id: "bat", dur: 1 };
+  tap(s);
+  ok(log.join() === "punch", "a weapon swings on Q without a fight too");
+  s.crime.weapon = null;
+  use.observe(s);
+  inFight = true;
+  clock += PUNCH_AFTER_EMPTY_S;
 
   fightOk = false;
   s.interior = { id: "bar", seat: -1 };

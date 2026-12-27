@@ -17,6 +17,7 @@ export interface UsePorts {
   holster(): void;
   aimed(): boolean;
   fightOk(s: SimState): boolean;
+  inFight(): boolean;
 }
 
 export interface UseItem {
@@ -140,7 +141,7 @@ export function useItemActions(p: UsePorts): UseItem {
     },
   };
 
-  const fistsHere = (s: SimState): boolean => held(s).kind === "empty" && swingHere(s);
+  const fistsHere = (s: SimState): boolean => p.inFight() && held(s).kind === "empty" && swingHere(s);
   const fists: ContextAction = {
     id: "use:fists",
     key: "Q",

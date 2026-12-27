@@ -457,7 +457,7 @@ export class TouchControls {
         if (this.press || this.qHeld >= 0) return;
         b.classList.add("dn");
         if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", true);
-        const equipQ = page === "equip";
+        const equipQ = page === "equip" && !this.o.qIdle?.();
         this.press = {
           id: t.identifier,
           x0: t.clientX,

@@ -45,7 +45,7 @@ import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type Interio
 import { pointReach } from "./counterFaces";
 import { BENCH_BUILDER } from "./knots";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
-import { InteriorLife, POSE_EASE, fullBodyRange } from "./life";
+import { InteriorLife, POSE_EASE, fullBodyRange, type PlayerHand } from "./life";
 import { RoomSitter, SIT_REACH } from "./roomSitter";
 import { DanceClock, dancePose, danceSway, handsUp, OWN_DANCES, SILENT_BPM } from "./dance";
 import { remoteEmote } from "../player/emotes";
@@ -1330,7 +1330,7 @@ export class InteriorSystem {
     this.life.pOverlay = fn;
   }
 
-  set playerHand(fn: ((p: Pose, yaw: number, turn: boolean) => void) | null) {
+  set playerHand(fn: PlayerHand | null) {
     this.life.pHand = fn;
   }
 
@@ -1837,7 +1837,7 @@ export class InteriorSystem {
         }
       }
       const look = undressedAt(lay, c.x, c.z) ? bareLook(r.look) : r.look;
-      drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, time, r.id);
+      INDOOR_GATE.sway = drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, time, r.id);
       const busy = (c.flags & (NF.seated | NF.dance | NF.sing | NF.sleep | NF.plunge)) !== 0;
       if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);
       if (!busy) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);

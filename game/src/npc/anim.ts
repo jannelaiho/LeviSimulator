@@ -815,20 +815,31 @@ export function crashPose(p: Pose, style: number, t: number, struggle: number): 
   return p;
 }
 
-export function drunkOverlay(p: Pose, d: number, t: number, seed: number): void {
-  if (d <= 0) return;
+/** How far drink tilts the body, on top of its own lean. */
+export interface Sway {
+  root: number;
+  roll: number;
+  pitch: number;
+}
+const SWAY: Sway = { root: 0, roll: 0, pitch: 0 };
+
+/** Returns the tilt it added, in one shared object that the next call overwrites. */
+export function drunkOverlay(p: Pose, d: number, t: number, seed: number): Readonly<Sway> {
+  SWAY.root = SWAY.roll = SWAY.pitch = 0;
+  if (d <= 0) return SWAY;
   if (d > 0.35 && p.expr === 0) p.expr = Math.sin(t * 0.6 + seed) > 0.75 ? 1 : 2;
   const s1 = Math.sin(t * 1.3 + seed);
   const s2 = Math.sin(t * 0.71 + seed * 2.1);
-  p.rootRoll += (s1 * 0.12 + s2 * 0.07) * d;
-  p.torsoRoll += s2 * 0.12 * d;
-  p.torsoPitch += (0.06 + Math.sin(t * 0.5 + seed) * 0.08) * d;
+  p.rootRoll += SWAY.root = (s1 * 0.12 + s2 * 0.07) * d;
+  p.torsoRoll += SWAY.roll = s2 * 0.12 * d;
+  p.torsoPitch += SWAY.pitch = (0.06 + Math.sin(t * 0.5 + seed) * 0.08) * d;
   p.headPitch += Math.sin(t * 0.9 + seed) * 0.25 * d;
   p.headYaw += s1 * 0.3 * d;
   p.armOutL += 0.35 * d * (0.5 + 0.5 * s2);
   p.armOutR += 0.35 * d * (0.5 - 0.5 * s2);
   p.kneeL += 0.1 * d;
   p.kneeR += 0.1 * d;
+  return SWAY;
 }
 
 export function buttPose(p: Pose, speed: number, steer: number, t: number): Pose {

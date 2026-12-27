@@ -191,6 +191,28 @@ const BUILDS = [
   const gate = { mode: "walk", speed: 0, grounded: true, fighting: false, down: false, busy: false, yaw: 0, turn: true, armed: false, cup: true };
   assert.equal(remote.current(4), `clink:${VESSEL.glass}`);
   assert.ok(remote.pose(4, newPose(), gate) !== null, "a friend's clink is drawn");
+
+  const tilt = (p) => [p.rootRoll, p.torsoRoll, p.torsoPitch];
+  const satDrunk = (draw) => {
+    const p = Object.assign(newPose(), { torsoPitch: 0.2 });
+    draw(p, drunkOverlay(p, 0.8, 103, 0.7));
+    return tilt(p);
+  };
+  const seatedClink = [0, 0, 0.2 + to.lean];
+  assert.ok(Math.max(...satDrunk(() => {}).map((x, i) => Math.abs(x - [0, 0, 0.2][i]))) > 0.02, "drink sways somebody on a seat");
+  local.relay("clink", VESSEL.glass, 0, "k", false, hold, to);
+  local.update(CLINK_AT, false);
+  same(
+    satDrunk((p, sway) => local.roomPose(p, 0, false, sway)),
+    seatedClink,
+    "on a seat I keep the seat's lean and lose the sway as the glasses meet",
+  );
+  clock += CLINK_AT * 1000;
+  same(
+    satDrunk((p, sway) => remote.pose(4, p, { ...gate, mode: "inside", turn: false, sway })),
+    seatedClink,
+    "and so does a friend",
+  );
 }
 
 const person = (room) => ({
@@ -566,11 +588,12 @@ const setBoth = (room, mine2, theirs2) => {
 const drawnGlass = (move, who) => {
   const p = newPose();
   who.pose?.(p, move.id);
+  const sway = who.drunk ? drunkOverlay(p, ...who.drunk) : null;
   const a = newAct("clink", VESSEL.glass, move.face, false, "k");
   a.hold = move.hold;
   a.to = move.to;
   a.t = CLINK_AT;
-  handPose(p, a, { yaw: who.yaw, turn: !who.sit });
+  handPose(p, a, { yaw: who.yaw, turn: !who.sit, sway });
   const at = who.sit ? {} : who;
   who.sit?.(at);
   return heldGlass(p, who.look, { time: clock / 1000, ...at, yaw: who.yaw });
@@ -647,6 +670,33 @@ const clinkBoth = () => {
   some(/^stool and stool 0\.97 m apart, turned -1\.6 and 1\.6/, "two on bar stools a little further apart");
   some(/^stool and stool 0\.97 m apart, turned 1\.6 and -1\.6/, "whichever of them asks there");
   some(/^sofa and sofa/, "two on one sofa");
+  {
+    let worst = 0;
+    let worstAt = "";
+    for (const [key, [A, B]] of kinds)
+      for (const [mine2, theirs2] of [
+        [LOOK, LOOK],
+        [SMALL, LARGE],
+      ]) {
+        if (!offered.has(key)) continue;
+        setBoth("v1", inRoom(A, mine2), inRoom(B, theirs2));
+        still();
+        if (mine.label(me, false) !== CLINK) continue;
+        const [m2, m1] = clinkBoth();
+        for (const drunk of [0.24, 0.6, 0.96])
+          for (let t = 100; t < 112; t += 2.9) {
+            const off = Math.abs(
+              drawnGlass(m2, { ...inRoom(A, mine2), drunk: [drunk, t, 0.7] }).distanceTo(drawnGlass(m1, { ...inRoom(B, theirs2), drunk: [drunk, t, 1] })) -
+                2 * GLASS_R,
+            );
+            if (off > worst) {
+              worst = off;
+              worstAt = `${key}, sizes ${mine2.scale} and ${theirs2.scale}, ${drunk} drunk`;
+            }
+          }
+      }
+    assert.ok(worst < 0.03, `drink does not part the glasses of two on seats, at most 3 cm off (${(worst * 100).toFixed(1)} cm for ${worstAt})`);
+  }
   const nearer = (mine2, theirs2) => {
     const [A, B] = tableForFour;
     setBoth("v1", inRoom(A, mine2), inRoom(B, theirs2));

@@ -14,7 +14,7 @@ import { type Station, staffAside, staffLook, staffPose, stationOf } from "./sta
 import { roomBusy } from "../hands/timing";
 import { CROSSED, setArms } from "../npc/arms";
 import { angleTo, lookAside, speak, takePart } from "../npc/converse";
-import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim";
+import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase, type Sway } from "../npc/anim";
 import { bareLook, makeLook, playerLook } from "../npc/look";
 import { shirtLook } from "../npc/shirt";
 import { clapPose, dancePose, danceSway, OWN_DANCES, SILENT_BPM } from "./dance";
@@ -212,6 +212,8 @@ function saunaPose(p: Pose, t: number, seed: number, stoop: number, way: number)
   p.elbowR = 0.08;
   p.armOutR = 0.3;
 }
+
+export type PlayerHand = (p: Pose, yaw: number, turn: boolean, sway: Readonly<Sway> | null) => void;
 
 function throwLoyly(p: Pose, at: number, lean: number): void {
   p.shR = 1.0 + Math.sin(Math.min(Math.PI, at * 4)) * 0.8;
@@ -571,7 +573,7 @@ export class InteriorLife {
   pHidden = false;
   pPlungeAt: { x: number; z: number } | null = null;
   pOverlay: ((p: Pose) => void) | null = null;
-  pHand: ((p: Pose, yaw: number, turn: boolean) => void) | null = null;
+  pHand: PlayerHand | null = null;
   pHold: ((p: Pose) => void) | null = null;
   pGame: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
   npcGame: ((role: string, p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
@@ -1341,11 +1343,11 @@ export class InteriorLife {
     } else {
       idlePose(p, t, hasCup ? 1 : drunk > 0.4 ? 3 : 5, 1.3);
     }
-    if (anim !== "sleep" && seat?.type !== "bed") drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, t, 0.7);
+    const sway = anim === "sleep" || seat?.type === "bed" ? null : drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, t, 0.7);
     if (this.pHold && !seat && !anim) this.pHold(p);
     if (this.pOverlay && !seat && !anim) this.pOverlay(p);
     if (anim !== "sing") clearHeld(p);
-    if (this.pHand && !roomBusy(anim)) this.pHand(p, ryaw, !seat && speed <= 0.25);
+    if (this.pHand && !roomBusy(anim)) this.pHand(p, ryaw, !seat && speed <= 0.25, sway);
     if (this.pGame) {
       const d = this.gd;
       d.x = rx;

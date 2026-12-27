@@ -1,6 +1,7 @@
 // Suite preload (node --import ./preload.mjs): every page.goto() gets &room=$E2E_ROOM; every console.log line is prefixed with seconds since start.
 import { chromium, firefox, webkit } from "playwright";
 import { holdDraws } from "./helpers/holdDraws.mjs";
+import { guardWrites, isLocal } from "./helpers/liveGuard.mjs";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 const room = process.env.E2E_ROOM;
 const LOW = process.env.E2E_GFX === "low";
@@ -49,6 +50,25 @@ const noShadows = () => {
     document.head.append(s);
   });
 };
+
+// before the wrappers below, which bind the browser's own newContext and newPage
+if (process.env.E2E_BASE && !isLocal(process.env.E2E_BASE)) {
+  const guards = [];
+  for (const type of [chromium, firefox, webkit]) {
+    const launch = type.launch.bind(type);
+    type.launch = async (...x) => {
+      const browser = await launch(...x);
+      guards.push(guardWrites(browser));
+      return browser;
+    };
+  }
+  process.on("exit", () => {
+    for (const guard of guards) {
+      const line = guard.take();
+      if (line) console.log(line);
+    }
+  });
+}
 
 if (room) {
   const wrapPage = async (p, drawnInSoftware) => {

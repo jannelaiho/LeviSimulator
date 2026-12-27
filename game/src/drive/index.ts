@@ -195,6 +195,8 @@ export class DriveSystem {
   private readonly asParked = new Set<number>();
   private liveIds = new Set<number>();
   readonly netTaken = new Set<number>();
+  /** parked cars that the room says stand away from their own place, and that my game has not put up yet */
+  readonly heardAway = new Set<number>();
   private hood = false;
   private rockedBy = -1;
   /** The camera is at the driver's own eyes. */
@@ -759,6 +761,7 @@ export class DriveSystem {
       want.clear();
       for (const id of d.taken) want.add(id);
       for (const id of this.netTaken) want.add(id);
+      for (const id of this.heardAway) want.add(id);
       this.findUntouched(d, props.takeables());
       for (const id of want) props.setTakeableHidden(id, true, this.asParked.has(id));
       for (const id of this.hidden) if (!want.has(id)) props.setTakeableHidden(id, false);

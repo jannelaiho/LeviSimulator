@@ -568,7 +568,7 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
     }
     case "wakeProp": {
       if (d.taken.includes(c.propId) || d.vehicles.length > 60) return;
-      if (!c.far && Math.hypot(c.x - p.x, c.z - p.z) > 80) return;
+      if (Math.hypot(c.x - p.x, c.z - p.z) > 80) return;
       makeVehicle(s, c.kind, c.x, c.z, c.yaw, c.color, w, c.propId);
       d.taken.push(c.propId);
       return;

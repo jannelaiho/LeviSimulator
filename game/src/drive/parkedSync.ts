@@ -261,42 +261,30 @@ export class ParkedSync {
       }
     }
     const p = s.player;
+    const { heardAway } = this.drive;
     for (const [propId, t] of this.tracks) {
       if (t.roomPose && !seen.has(propId)) this.giveBack(t, t.roomPose);
-      if (!t.target || seen.has(propId)) continue;
-      if (d.taken.includes(propId)) {
-        if (!d.vehicles.some((q) => q.propId === propId)) t.target = null;
+      if (!t.target || seen.has(propId)) {
+        heardAway.delete(propId);
         continue;
       }
       const it = propsRegistry.current?.takeables()[propId];
-      if (!it || !PROP_KIND[it.kind]) {
-        t.target = null;
+      const kind = it && PROP_KIND[it.kind];
+      if (!kind || d.taken.includes(propId)) {
+        if (!kind || !d.vehicles.some((q) => q.propId === propId)) t.target = null;
+        heardAway.delete(propId);
         continue;
       }
       const tx = t.target[1] / 100,
         tz = t.target[2] / 100;
       const away = Math.hypot(tx - it.x, tz - it.z) > 12;
+      if (away) heardAway.add(propId);
+      else heardAway.delete(propId);
       if (Math.hypot((away ? tx : it.x) - p.x, (away ? tz : it.z) - p.z) > WAKE_RANGE || this.time - t.wakeAt < 2) continue;
-      this.wake(propId, t, t.target, false);
+      t.wakeAt = this.time;
+      if (away) this.drive.queueDrive({ a: "wakeProp", propId, kind, x: tx, z: tz, yaw: wireToYaw(t.target[3]), color: it.color });
+      else this.drive.queueDrive({ a: "wakeProp", propId, kind, x: it.x, z: it.z, yaw: it.yaw + Math.PI, color: it.color });
     }
-  }
-
-  private wake(propId: number, t: Track, target: WireParked, far: boolean): void {
-    const it = propsRegistry.current?.takeables()[propId];
-    const kind = it && PROP_KIND[it.kind];
-    if (!kind) return;
-    t.wakeAt = this.time;
-    const tx = target[1] / 100,
-      tz = target[2] / 100;
-    if (Math.hypot(tx - it.x, tz - it.z) > 12)
-      this.drive.queueDrive({ a: "wakeProp", propId, kind, x: tx, z: tz, yaw: wireToYaw(target[3]), color: it.color, far });
-    else this.drive.queueDrive({ a: "wakeProp", propId, kind, x: it.x, z: it.z, yaw: it.yaw + Math.PI, color: it.color, far });
-  }
-
-  /** Puts up a car that stands elsewhere, however far, so that its own place is seen to be empty. */
-  putUp(propId: number): void {
-    const t = this.tracks.get(propId);
-    if (t?.target) this.wake(propId, t, t.target, true);
   }
 
   private said(t: Track, w: WireParked): void {

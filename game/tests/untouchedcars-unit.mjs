@@ -77,6 +77,7 @@ for (const [what, change] of Object.entries(changes)) {
     hiddenNext: new Set(),
     asParked: new Set(),
     netTaken: new Set(),
+    heardAway: new Set(),
     models: new Map(),
     remoteCars: { zoom: 1 },
     d: { camera: { position: { x: it.x + 150, y: 0, z: it.z } } },

@@ -20,9 +20,13 @@ const STEP_M = 4;
 /** How much one step may differ from the one before it: a swing is less, a hop is more. */
 const HOP_M = { 60: 0.5, 30: 1 };
 const FAR_M = 2;
+/** Somebody who keeps EDGE_M beside a run, without swinging, skis round a bend at about their own speed, not RUSH times as fast. */
+const EDGE_M = 6;
+const RUSH = 2;
+const RUSHED_S = 0.5;
 
 /** One skier alone comes down each run, and on down the next, with the player beside them. */
-const watch = (index, fps) => {
+const watch = (index, fps, beside = 0) => {
   const DT = 1 / fps;
   const skiers = new M.Skiers(world, 100 + index);
   skiers.targetCount = () => 0;
@@ -33,6 +37,7 @@ const watch = (index, fps) => {
   const [sk] = skiers.skiers;
   skiers.setup(sk, run.diff);
   Object.assign(sk, { active: true, run: index, s: STEP_M, x: run.pts[2], z: run.pts[3] });
+  if (beside) Object.assign(sk, { amp: 0, base: beside / 0.4 });
   const c = {
     world,
     hour: 12,
@@ -48,7 +53,7 @@ const watch = (index, fps) => {
     px: 0,
     pz: 0,
   };
-  const r = { id: run.id, hops: 0, most: 0, seconds: 0, down: 0, wanted: 0, runs: new Set() };
+  const r = { id: run.id, hops: 0, rushed: 0, most: 0, seconds: 0, down: 0, wanted: 0, runs: new Set() };
   let last = null;
   for (let t = 0; t < WATCHED_S && sk.active && sk.out === 0; t += DT) {
     c.time = t;
@@ -64,6 +69,7 @@ const watch = (index, fps) => {
       const hop = Math.hypot(step[0] - last[0], step[1] - last[1]);
       r.most = Math.max(r.most, hop);
       if (hop > HOP_M[fps]) r.hops++;
+      if (Math.hypot(...step) > sk.v * DT * RUSH) r.rushed += DT;
       r.seconds += DT;
     }
     if (sk.run === on) {
@@ -87,6 +93,11 @@ for (const fps of [60, 30]) {
   ok(Math.abs(sum("down") - sum("wanted")) < sum("wanted") * 0.01, "they get down as fast as they ski");
 }
 
+{
+  const seen = [EDGE_M, -EDGE_M].flatMap((beside) => Array.from({ length: count }, (_, i) => watch(i, 30, beside)));
+  const rushed = seen.reduce((n, r) => n + r.rushed, 0);
+  ok(rushed < RUSHED_S, `nobody at the edge of a run is flung round a bend (${rushed.toFixed(1)} s of ${seen.reduce((n, r) => n + r.seconds, 0).toFixed(0)})`);
+}
 {
   const DT = 1 / 60;
   const skiers = new M.Skiers(world, 5);

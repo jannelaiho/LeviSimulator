@@ -11,7 +11,7 @@ const helpers = helperWatch();
 const lib = await import("../lib.mjs");
 const { firefoxOptions } = await import("../helpers/firefox.mjs");
 const { shiftedClock } = await import("../helpers/shiftedClock.mjs");
-const { looksOf, pausedLine, phoneContext } = await import("../helpers/playerLooks.mjs");
+const { looksOf, pausedLine, phoneContext, sidewaysLater } = await import("../helpers/playerLooks.mjs");
 const { soundWarnings } = await import("../helpers/soundLog.mjs");
 const { pageFaults, RunStopped, stepLimit, stepRunner, stopWatch } = await import("../helpers/stepResult.mjs");
 const { runGroup } = await import("../helpers/runGroup.mjs");
@@ -138,15 +138,29 @@ try {
     return page;
   };
   const addresses = new Map();
+  const turns = new Map(); // kept until the page is back, for a reload that fails part-way
   const reload = async (pages, whileAway) => {
-    for (const page of pages) if (!page.url().startsWith("about:")) addresses.set(page, page.url());
+    for (const page of pages) {
+      if (page.url().startsWith("about:")) continue;
+      addresses.set(page, page.url());
+      const turn = await sidewaysLater(page);
+      if (turn) turns.set(page, turn);
+    }
     // everyone leaves before anyone returns, or one still connected would take A's place as the keeper
     for (const page of pages) await page.goto("about:blank");
     await whileAway?.();
+    const back = [];
     for (const page of pages) {
+      await turns.get(page)?.();
       await page.goto(addresses.get(page));
       await lib.resumeGame(page, { online: true });
+      if (turns.delete(page)) back.push(page);
     }
+    const turned = back.map((page) => "ABCD"[players.indexOf(page)] ?? `player ${players.indexOf(page) + 1}`);
+    if (!turned.length) return "";
+    const line = `turned upright phones sideways first: ${turned.join(", ")}`;
+    console.log(`players: ${line}`);
+    return line;
   };
   const clock = (iso, options = {}) => {
     if (!shifted) throw new Error("clock: start the run with --clock to move the server's clock");
@@ -174,8 +188,8 @@ try {
           await run("npm", ["run", "typecheck"]);
           await build(); // while the players stay where they are, so a failed build costs nothing
           const open = players.filter((page) => !page.isClosed());
-          await reload(open);
-          return `done, ${open.length} players reloaded`;
+          const turned = await reload(open);
+          return [`done, ${open.length} players reloaded`, turned].filter(Boolean).join("; ");
         };
         report("rebuild", await stopping.race(renew()));
       } catch (e) {

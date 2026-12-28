@@ -6,7 +6,7 @@ import { voiceApi } from "../voice/flag";
 import { isMoving } from "./hudQuiet";
 import type { ActionKind } from "../player/actionKind";
 import { type BtnIcon, setPicture } from "./touchIcons";
-import { type Box, emptyBox, spreadTags, type TagSpot } from "./tagSpots";
+import { type Box, emptyBox, overAny, spreadTags, type TagSpot } from "./tagSpots";
 import { escapeHtml as esc } from "./escapeHtml";
 
 export type TMode = "foot" | "ski" | "seated" | "lift" | "drive" | "gun" | "mount" | "husky" | "sleigh" | "derby" | "conga" | "shotski" | "crashed" | "game";
@@ -256,7 +256,10 @@ export class TouchModes {
   private plates = { right: 0, bottom: 0 };
   private readonly card = emptyBox();
   private readonly sign = emptyBox();
-  private readonly boxes = [this.sign, this.card];
+  private readonly banner = emptyBox();
+  private readonly message = emptyBox();
+  private readonly chat = emptyBox();
+  private readonly boxes = [this.sign, this.card, this.banner, this.message, this.chat];
   mode: TMode = "foot";
   game = "";
   private brakeBtn: HTMLDivElement;
@@ -642,11 +645,11 @@ export class TouchModes {
       this.plates.right = Math.max(this.plates.right, r.right - o.left);
       this.plates.bottom = Math.max(this.plates.bottom, r.bottom - o.top);
     }
-    const card = document.querySelector(".pop-card.show")?.getBoundingClientRect();
-    this.card.left = card ? card.left - o.left : 0;
-    this.card.right = card ? card.right - o.left : 0;
-    this.card.top = card ? card.top - o.top : 0;
-    this.card.bottom = card ? card.bottom - o.top : 0;
+    boxOf(".pop-card.show", o, this.card);
+    boxOf(".nt-ban.show", o, this.banner);
+    boxOf(".toast:not(.echo)", o, this.message);
+    boxOf(".net-chat .ln:not(.gone)", o, this.chat);
+    this.tagsEl.style.visibility = document.querySelector(".net-chat-in.show") ? "hidden" : "";
     this.tagEls.forEach((el, i) => (this.tagSpots[i].w = el.offsetWidth));
   }
 
@@ -681,9 +684,9 @@ export class TouchModes {
     this.h.signBox?.(cam, W, H, this.sign);
     spreadTags(this.placed, n, this.plates, this.boxes);
     for (let i = 0; i < n; i++) {
-      const { x, y: moved, from } = this.placed[i];
+      const { x, y: moved, from, w } = this.placed[i];
       const y = underThumb(x, moved, W, H) ? from : moved;
-      this.placedEls[i].style.visibility = "";
+      this.placedEls[i].style.visibility = y !== moved && overAny(x, y, w, this.boxes) ? "hidden" : "";
       this.placedEls[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
     }
   }
@@ -692,6 +695,20 @@ export class TouchModes {
 // a tag must never sit under a thumb: the right cluster and the stick corner
 const underThumb = (x: number, y: number, W: number, H: number): boolean => (x > W - 250 && y > H - 200) || (x < 190 && y > H - 190);
 
+/** a label's plate is drawn a little higher than TAG_H above its point */
+const TAG_AIR = 8;
+function boxOf(selector: string, from: DOMRect, out: Box): void {
+  out.left = out.top = Infinity;
+  out.right = out.bottom = -Infinity;
+  for (const el of document.querySelectorAll(selector)) {
+    const r = el.getBoundingClientRect();
+    if (!r.width) continue;
+    out.left = Math.min(out.left, r.left - from.left);
+    out.right = Math.max(out.right, r.right - from.left);
+    out.top = Math.min(out.top, r.top - from.top);
+    out.bottom = Math.max(out.bottom, r.bottom - from.top + TAG_AIR);
+  }
+}
 function div(cls: string, parent: HTMLElement): HTMLDivElement {
   const d = document.createElement("div");
   d.className = cls;

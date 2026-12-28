@@ -338,6 +338,8 @@ export class NpcShare {
   private aheads: Ahead[] = [];
   /** of each skier ahead who is sent from outside my area and is not near a player, `Ahead.at` */
   private sentAhead: Body[] = [];
+  /** looks of the skiers held back so far from a friend's view: catching up with that friend must not let them all go at once */
+  private heldBack = new WeakSet<Look>();
   private heard = new Map<number, number>();
   /** when each sender last sent a skier: an older client keeps an area but sends none, so it must not be ceded to */
   private skiSenders = new Map<number, number>();
@@ -828,7 +830,7 @@ export class NpcShare {
       // the look tells a skier still on its way from a pooled one that has respawned elsewhere as someone new
       if (outside && !(o && o.look === sk.look && o.t < SKI_STALE_S)) {
         const starts = seen && !ceded && far < SKI_START_R && !(sk.offLift && this.liftStranger);
-        if (starts && !this.startles(px, pz, at.x, at.z)) this.aheads.push({ sk, at, d: this.audienceDist(at.x, at.z) });
+        if (starts && !this.startles(px, pz, at)) this.aheads.push({ sk, at, d: this.audienceDist(at.x, at.z) });
         return;
       }
       // every taker is shown the whole area it cedes to me, however far off it is; the nearest only orders the entries
@@ -872,17 +874,22 @@ export class NpcShare {
     return false;
   }
 
-  /** somebody sent only now would appear close before a friend who is far from me: they wait until that friend cannot see them, or I am near */
-  private startles(px: number, pz: number, x: number, z: number): boolean {
+  /** somebody sent only now would appear close before a friend who is far from me: they wait until nobody can see them, or they are in my area */
+  private startles(px: number, pz: number, { x, z, look }: SharedSkier): boolean {
+    const held = this.heldBack.has(look);
     const t = this.audience;
     const { world } = this.d;
     for (let i = 0; i < t.length; i += 2) {
       const fx = t[i],
         fz = t[i + 1];
       const d = Math.hypot(x - fx, z - fz);
-      if (d > SKI_AHEAD_NEAR || Math.hypot(fx - px, fz - pz) < FRIEND_AWAY_M || !faces(this.audienceYaws[i / 2], x - fx, z - fz, d)) continue;
-      if (!behindGround(world, fx, world.heightAt(fx, fz) + FRIEND_EYE_M, fz, x, world.heightAt(x, z), z)) return true;
+      if (d > SKI_AHEAD_NEAR || (!held && Math.hypot(fx - px, fz - pz) < FRIEND_AWAY_M) || !faces(this.audienceYaws[i / 2], x - fx, z - fz, d)) continue;
+      if (!behindGround(world, fx, world.heightAt(fx, fz) + FRIEND_EYE_M, fz, x, world.heightAt(x, z), z)) {
+        this.heldBack.add(look);
+        return true;
+      }
     }
+    this.heldBack.delete(look);
     return false;
   }
 

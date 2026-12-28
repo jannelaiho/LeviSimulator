@@ -411,6 +411,13 @@ for (const [k, v] of Object.entries(m.F))
   run(1);
   Object.assign(ahead[1], { x: 90, z: 350, look: m.makeLook(new m.Rng(304), "ski") });
   check(poses(ahead[1]) === 0, "nor one who comes into my reach close before the eyes of a friend far down the slope");
+  second.cur.z = 0;
+  run(1);
+  ahead[1].z = 180;
+  check(poses(ahead[1]) === 0, "nor when I have caught up with that friend, who would see all of those held back come at once");
+  ahead[1].z = 350;
+  second.cur.z = 200;
+  run(1);
   world.heightAt = (_x, z) => (z > 260 && z < 290 ? 30 : 0);
   check(poses(ahead[1]) >= 2, "until a ridge hides them from that friend");
   world.heightAt = () => 0;

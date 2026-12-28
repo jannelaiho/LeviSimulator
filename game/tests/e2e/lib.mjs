@@ -892,6 +892,24 @@ export async function worldTogether(pages, minutes, offset) {
   return offset ?? null;
 }
 
+/**
+ * Puts everybody `before` game minutes (two real seconds each) ahead of the next midnight and returns worldTogether's offset;
+ * pages already that close stay where they are.
+ */
+export async function beforeMidnight(pages, before = 16) {
+  if (!(before > 0 && before <= 120)) throw new Error(`beforeMidnight: wanted 1 to 120 game minutes before midnight, got ${before}`);
+  const at = 1440 - before;
+  const times = [];
+  for (const page of pages) {
+    await sharesClock(page);
+    times.push(await page.evaluate(() => window.__levi.state.time % 1440));
+  }
+  if (times.every((t) => t >= at)) return pages[0].evaluate(() => window.__leviClock.debugOffsetMs);
+  // the game reads a room time up to an hour behind its own as a step back, to the evening before: go by noon
+  if (times.some((t) => (at - t + 1440) % 1440 > 1320)) await worldTogether(pages, 12 * 60);
+  return worldTogether(pages, at);
+}
+
 /** The season's date (as `?date=` takes it) on every page. */
 export async function dateTogether(pages, date) {
   // the season follows the new date in the page's next frame, as a new object

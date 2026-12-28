@@ -206,12 +206,20 @@ for (const time of [600, 1440 + 10, 2 * 1440 - 6]) {
   await beforeMidnight([page]);
   console.log("M", time, state.time, asked.join());
 }
+const own = (time) => {
+  const w = { ...window, __levi: { state: { time, clockShared: false } } };
+  return { state: w.__levi.state, evaluate: async (fn, arg) => ((globalThis.window = w), fn(arg)), waitForFunction: page.waitForFunction };
+};
+const apart = [own(1430), own(840)];
+await beforeMidnight(apart);
+console.log("A", ...apart.map((p) => Math.round(p.state.time)));
 await beforeMidnight([page], 0).catch((e) => console.log("E", e.message));`,
   [],
   {},
 );
 ok(has(midnight, /^M 600 1424 1424$/), "beforeMidnight goes forward to 23:44 of the same day");
 ok(has(midnight, /^M 1450 2864 720,1424$/), "just after a midnight it goes by noon, so that the next one is not taken for the last");
+ok(has(midnight, /^A 1430 1430$/), "one page already past brings the others to its time, not over its midnight");
 ok(has(midnight, /^M 2874 2874 $/) && has(midnight, /^E beforeMidnight: /), "a page already that close stays, and a number outside 1 to 120 throws");
 
 const hours = fake(

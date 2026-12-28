@@ -904,7 +904,9 @@ export async function beforeMidnight(pages, before = 16) {
     await sharesClock(page);
     times.push(await page.evaluate(() => window.__levi.state.time % 1440));
   }
-  if (times.every((t) => t >= at)) return pages[0].evaluate(() => window.__leviClock.debugOffsetMs);
+  const past = times.filter((t) => t >= at);
+  if (past.length === times.length) return pages[0].evaluate(() => window.__leviClock.debugOffsetMs);
+  if (past.length) return worldTogether(pages, Math.max(...past));
   // the game reads a room time up to an hour behind its own as a step back, to the evening before: go by noon
   if (times.some((t) => (at - t + 1440) % 1440 > 1320)) await worldTogether(pages, 12 * 60);
   return worldTogether(pages, at);

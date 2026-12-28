@@ -5,6 +5,7 @@ import { stampCount } from "../coffeecard/rules";
 import { boardOf } from "../scores/boards";
 import { ACHIEVEMENTS, need, type AchDef, type Reward, type Targets } from "./catalogue";
 import { keptTin } from "../newyeartin/kept";
+import { cleanBook, type YearBook } from "../yearcard/book";
 import { gameMidnight, type NewYearNow, SQUARE_M } from "./newYear";
 
 export interface Owed {
@@ -26,6 +27,7 @@ export interface CharAch {
   init: boolean;
   pts: number;
   sent: number;
+  year?: YearBook;
 }
 
 export function freshChar(): CharAch {
@@ -35,6 +37,7 @@ export function freshChar(): CharAch {
 export function cleanChar(x: unknown): CharAch {
   const c = (x && typeof x === "object" ? x : {}) as Partial<CharAch>;
   const f = freshChar();
+  const year = c.year && typeof c.year === "object" ? { year: cleanBook(c.year) } : null;
   const obj = <T>(v: unknown, d: T): T => (v && typeof v === "object" && !Array.isArray(v) ? (v as T) : d);
   return {
     v: 1,
@@ -47,6 +50,7 @@ export function cleanChar(x: unknown): CharAch {
     init: !!c.init,
     pts: Number.isFinite(c.pts) ? c.pts! : 0,
     sent: Number.isFinite(c.sent) ? c.sent! : 0,
+    ...year,
   };
 }
 

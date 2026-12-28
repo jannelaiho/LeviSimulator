@@ -29,7 +29,7 @@ const CSS = `
 .recap dt{color:var(--muted);font-size:var(--t-small)}
 .recap p{margin:8px 0 0}
 .recap .rc-line,.recap .rc-none{color:var(--muted)}
-.recap footer{display:flex;justify-content:flex-end;margin-top:6px}
+.recap footer{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
 `;
 
 const markOf = (s: SimState): DayMark => ({
@@ -84,9 +84,10 @@ export default defineFeature("recap", {
 
     function show(r: Recap, title: string, auto: boolean): void {
       aside.opened(auto);
-      card.innerHTML = renderRecap(r, title);
+      card.innerHTML = renderRecap(r, title, !auto && !!ctx.maybe("yearcard")?.ready());
       card.onclick = (e) => {
         if ((e.target as HTMLElement).closest("button[data-a=close]")) hide();
+        else if ((e.target as HTMLElement).closest("button[data-a=year]")) ctx.maybe("yearcard")?.show();
       };
       pop.show(auto);
     }

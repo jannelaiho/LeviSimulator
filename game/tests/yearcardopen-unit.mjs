@@ -1,14 +1,14 @@
 import { loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
 
-const load = () =>
+const load = (more = []) =>
   loadFeature(
     [
       `export { default as feature } from "./src/yearcard/yearcard.late.feature.ts";`,
-      `export { default as recap } from "./src/recap/recap.feature.ts";`,
       `export { freshChar } from "./src/achievements/engine.ts";`,
       `export { wx } from "./src/weather/state.ts";`,
       `export { seasonFrame } from "./src/season/index.ts";`,
       `export { closePopCard, popCard, popCardOpen } from "./src/ui/popCard.ts";`,
+      ...more,
     ].join("\n"),
     { define: { "import.meta.env.DEV": "false" } },
   );
@@ -26,7 +26,7 @@ const AFTER = "2027-01-20T18:00:00Z";
 const STEP = 0.1;
 const NOON = 12 * 60;
 
-let M = (await load()).M;
+let M = (await load([`export { default as recap } from "./src/recap/recap.feature.ts";`])).M;
 const record = (m = 5000) => ({ ...M.freshChar(), m: { km_down: m, crashes: 2 }, s: { lifts: ["a"] } });
 
 let x = 0;
@@ -157,6 +157,7 @@ function player(recs, { live = true, today = null } = {}) {
   ok(!card.innerHTML.includes('data-a="year"'), "but not when there is none");
 }
 {
+  // the season reads the address once, so this needs a game of its own
   M = (await load()).M;
   globalThis.location = { search: "?date=2027-12-28", href: "http://localhost/" };
   const p = player({ me: { ...record(), year: { y: 2027, ends: {} } } });

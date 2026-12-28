@@ -33,6 +33,8 @@ out=$(sweep)
 ranges=$(sed -E 's/.*merged:([^ ]+).*/\1/' "$CALLS")
 [ "$(sort -u <<<"$ranges" | wc -l)" -eq 3 ] || { echo "expected 3 days: $ranges" >&2; exit 1; }
 [ "$(sed 's/.*\.\.//' <<<"$ranges" | head -2)" = "$(sed 's/\.\..*//' <<<"$ranges" | tail -2)" ] || { echo "gap between days: $ranges" >&2; exit 1; }
+end=$(tail -1 <<<"$ranges" | sed 's/.*\.\.//' | jq -R fromdate)
+[ $(($(date +%s) - end)) -lt 600 ] || { echo "the last day does not end now: $ranges" >&2; exit 1; }
 if TOTAL=1200 sweep >"$tmp/out" 2>&1; then echo "accepted a short answer" >&2; exit 1; fi
 grep -q 'incomplete list (2 of 1200)' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
 if PARTIAL=true sweep >"$tmp/out" 2>&1; then echo "accepted a partial answer" >&2; exit 1; fi

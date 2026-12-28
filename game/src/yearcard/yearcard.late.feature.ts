@@ -21,6 +21,7 @@ declare module "../features/context" {
 const SHOW_S = 20;
 const SETTLE_S = 45;
 const CHECK_S = 1;
+const CLOCK_OFF_MS = 86_400_000;
 const CROSS_MS = 1500;
 const PAGE_MARGIN = 28;
 const UNDER_PAPER = 72;
@@ -35,8 +36,9 @@ html.phone:has(.yearcard.show) .tc{visibility:hidden}
 `;
 
 export default defineFeature("yearcard", {
-  after: ["profiles", "achvLoader"],
+  after: ["net", "profiles", "achvLoader"],
   mount(ctx) {
+    const net = ctx.get("net");
     const profiles = ctx.get("profiles");
     const style = document.createElement("style");
     style.textContent = CSS;
@@ -55,6 +57,12 @@ export default defineFeature("yearcard", {
       const who = profiles.playing;
       return achv && who ? { achv, who, c: achv.store.of(who.id) } : null;
     };
+
+    /** Going back throws a closed year away, so only the server's clock can say that the device's was ahead. */
+    function mayTurn(back: boolean): boolean {
+      if (!net.client.isOnline) return !back;
+      return Math.abs(net.remotes.serverNow() - Date.now()) < CLOCK_OFF_MS;
+    }
 
     function keep(book: YearBook): void {
       const m = mine();
@@ -77,6 +85,7 @@ export default defineFeature("yearcard", {
     }
 
     let drawing = 0;
+    let again = false;
     const stamped = (): string => {
       const s = season();
       return `${s.day}.${s.month}.${yearNow()}`;
@@ -115,6 +124,7 @@ export default defineFeature("yearcard", {
     function show(auto: boolean): void {
       const now = current();
       if (!now) return;
+      again = false;
       aside.opened(auto);
       card.innerHTML = `<footer><button type="button" data-a="save">Save picture</button>${closeButton()}</footer>`;
       draw(now.name, now.year);
@@ -124,7 +134,7 @@ export default defineFeature("yearcard", {
         else if (a === "save") save(now.name, now.year);
       };
       pop.show(auto);
-      keep({ ...now.book, shown: now.year.y });
+      keep({ ...cleanBook(mine()?.c.year), shown: now.year.y });
     }
 
     // on a phone the card stands over the buttons, so a tap beside it gives them back
@@ -141,26 +151,28 @@ export default defineFeature("yearcard", {
       if (!m) return;
       const day = season().dateKey;
       if (m.who.id === who && day === key && m.c === record) return;
+      const was = cleanBook(m.c.year);
+      const book = turnTo(was, yearNow(), countsOf(m.c));
+      if (book !== was) {
+        if (!mayTurn(book.y < was.y)) return;
+        keep(book);
+      }
       who = m.who.id;
       key = day;
       record = m.c;
-      const was = m.c.year === undefined ? null : cleanBook(m.c.year);
-      const book = turnTo(was ?? cleanBook(undefined), yearNow(), countsOf(m.c));
-      if (book !== was) keep(book);
     }
 
     const asPlayer = !ctx.debugOn || /[?&]notices\b/.test(location.search);
     let wait = 0;
     let settled = 0;
     let playing = "";
-    let again = false;
     // a book that may not be written (a date moved by hand) cannot remember it
     let opened = 0;
     ctx.onFrame("afterNpcs", (f) => {
       if (!f.playing) return;
       const s = f.state;
       const id = profiles.playing?.id ?? "";
-      if (id !== playing) (playing = id), (settled = 0), (again = false), (opened = 0), pop.hide();
+      if (id !== playing) (playing = id), (settled = 0), (again = false), (opened = 0), aside.another(), pop.hide();
       if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt, s.player.mode === "lift");
       if (pop.isOpen() && ctx.ui.overlayOpen()) pop.hide();
       if (pop.isOpen() && aside.gives()) {
@@ -176,7 +188,6 @@ export default defineFeature("yearcard", {
       if (!aside.still || ctx.maybe("today")?.due()) return;
       const now = current();
       if (!now || !worthOpening(now.year) || (!again && (now.book.shown === now.year.y || opened === now.year.y))) return;
-      again = false;
       opened = now.year.y;
       show(true);
     });

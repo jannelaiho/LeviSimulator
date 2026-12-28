@@ -59,7 +59,6 @@ function pencil(g: Pen, width: number): void {
   g.setLineDash([]);
 }
 
-/** Writes from `x` on, or up to it, and gives the width it took. */
 function byHand(g: Pen, text: string, x: number, base: number, h: number, seed: string, toLeft = false): number {
   const rnd = rng(hashStr(seed + text));
   const k = h / FIGURE_H;
@@ -235,7 +234,6 @@ const boxAt = (i: number): { x: number; y: number } => ({
   y: GRID_Y + (Math.floor(i / COLS) + 0.5) * BOX,
 });
 
-/** Crosses the boxes from number `from` up to, not including, number `to`, on a card already drawn. */
 export function crossBoxes(c: HTMLCanvasElement, from: number, to: number): void {
   const g = c.getContext("2d")!;
   const px = c.width / CARD_W;
@@ -258,7 +256,6 @@ export function crossBoxes(c: HTMLCanvasElement, from: number, to: number): void
   g.restore();
 }
 
-/** The card with everything on it but the crosses. */
 export function drawCard(o: Sheet, px: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = Math.round(CARD_W * px);

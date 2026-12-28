@@ -36,10 +36,19 @@ function player(recs, { live = true, today = null } = {}) {
   const profiles = { playing: { id: "me", name: "Aino" } };
   const state = { time: NOON, player: { mode: "walk" }, stats: {}, record: {} };
   const ui = { over: false };
+  const server = { online: true, aheadMs: 0 };
+  const net = {
+    client: {
+      get isOnline() {
+        return server.online;
+      },
+    },
+    remotes: { serverNow: () => Date.now() + server.aheadMs },
+  };
   const store = { of: (id) => recs[id], touch: (id) => touched.push(id) };
   const m = mountFeature(M.feature, state, {
     own: { debugOn: false, ui: { overlayOpen: () => ui.over } },
-    handles: { profiles, achievements: { live, store }, today },
+    handles: { net, profiles, achievements: { live, store }, today },
   });
   /** Plays on for some seconds and gives how many times a card opened. */
   const play = (seconds, date, speed = 0) => {
@@ -55,7 +64,7 @@ function player(recs, { live = true, today = null } = {}) {
     }
     return opened;
   };
-  return { play, m, state, profiles, touched, ui, recs };
+  return { play, m, server, state, profiles, touched, ui, recs };
 }
 
 {
@@ -91,6 +100,31 @@ function player(recs, { live = true, today = null } = {}) {
   ok(p.recs.me.year?.ends[2026].km_down === 7000, "and in a record that arrives from another device");
 }
 {
+  const DAY = 86_400_000;
+  const p = player({ me: record() });
+  p.server.aheadMs = -400 * DAY;
+  p.play(3, JANUARY);
+  ok(!p.recs.me.year, "a device clock that the server does not agree with closes no year");
+  p.server.aheadMs = 0;
+  p.play(2, JANUARY);
+  ok(p.recs.me.year.y === 2027, "it is closed once they agree");
+  p.recs.me.m.km_down = 9000;
+  p.server.online = false;
+  p.play(60, DECEMBER);
+  ok(p.recs.me.year.ends[2026].km_down === 5000, "offline, a clock that was set back does not throw the closed year away");
+  p.server.online = true;
+  p.server.aheadMs = 20 * DAY;
+  p.play(3, DECEMBER);
+  ok(p.recs.me.year.ends[2026].km_down === 5000, "nor does it online");
+  p.server.aheadMs = 0;
+  p.play(3, "2026-12-29T18:00:00Z");
+  ok(p.recs.me.year.y === 2026, "a year closed too early opens again when the server says so");
+  const q = player({ me: record() });
+  q.server.online = false;
+  q.play(3, JANUARY);
+  ok(q.recs.me.year.ends[2026].km_down === 5000, "without a connection the year is closed by the device's clock");
+}
+{
   const p = player({ me: record() }, { live: false });
   p.play(60, JANUARY);
   ok(!p.recs.me.year, "a debug session writes nothing");
@@ -102,6 +136,17 @@ function player(recs, { live = true, today = null } = {}) {
   ok(!M.popCardOpen() && p.play(3, DECEMBER) === 1, "it gives way to a player who moves off, and comes back once");
   p.play(2, DECEMBER, 14);
   ok(p.play(5, DECEMBER) === 0, "and only once");
+  p.recs.you = record();
+  p.profiles.playing = { id: "you", name: "Pekka" };
+  p.play(50, DECEMBER);
+  p.play(2, DECEMBER, 14);
+  ok(p.play(3, DECEMBER) === 1, "another character's card may come back as well");
+  const q = player({ me: record() });
+  q.play(50, DECEMBER);
+  q.play(2, DECEMBER, 14);
+  q.m.handle.show();
+  M.closePopCard();
+  ok(q.play(5, DECEMBER) === 0, "one that the player has opened by hand does not come back by itself");
 }
 {
   const p = player({ me: record() });

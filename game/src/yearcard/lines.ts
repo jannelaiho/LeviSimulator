@@ -2,7 +2,6 @@ import { FIRST_YEAR, type Year } from "./book";
 
 export const BOXES = 100;
 const STEPS = [1, 2, 5];
-const KM = 1000;
 const WORTH_SHOWING_KM = 3;
 
 /** As printed on the card, so that the two distances add up to the total. */

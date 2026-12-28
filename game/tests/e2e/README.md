@@ -37,7 +37,7 @@ folder), `// needs: relay` when it needs the local TURN relay, `// flag: <name>`
 the few tests for. [covers.json](covers.json) keeps only what is common: the smoke set, the cap, the lists of files that
 mean the full suite or are shared, and the ignore patterns. Because every test's facts live in its own file, branches
 that each add a test do not conflict. The shared files (`main.ts`, `net/index.ts`, `ui/screens.ts`, `worker/room.ts` and a few more) get the smoke set plus the tests that name them in a `// shared:` line, a flag turned on in `src/flags.ts` gets the
-tests that name it, and a changed test script or helper gets the tests that use it. Any change to `run.sh` prints `FULL`. A file the map does not
+tests that name it, and a changed test script or helper gets the tests that use it. Any change to `run.sh` prints `FULL`; one to `lib.mjs` too, unless it only adds `import … from` or `export … from` lines, as a new helper for step files needs. A file the map does not
 know is listed with the smoke set: add a `// covers:` line to the test that covers it. For a pull request (the default base `origin/main`; a release tag or a commit base is never capped) the tests picked beyond the smoke set are capped (`cap` in covers.json, now 6): the named ones above always run, and the tests matched only by a changed file fill the rest, those whose file maps to fewest tests first; the output lists what the cap left out, and `npm run test:affected -- origin/main --no-cap` shows the uncapped pick. `node tests/covers-unit.mjs` (part of
 `npm run test:unit`) fails when a script has no `// e2e:` line, a job name is used twice or a mapped path is gone.
 

@@ -25,7 +25,13 @@ jq -n --argjson n "$n" --argjson total "${TOTAL:-2}" --argjson partial "${PARTIA
   {number: $n, title: "day \($n)", html_url: "u", body: "## Workflow notes\n- note \($n)\n"},
   {number: ($n + 1), title: "day \($n + 1)", html_url: "u", body: "## Workflow notes\n- note \($n + 1)\n"}]}'
 SH
-chmod +x "$tmp/bin/gh"
+cat >"$tmp/bin/date" <<'SH'
+#!/bin/sh
+[ "$*" = +%s ] || exec /bin/date "$@"
+echo x >>"$CALLS.clock"
+echo $(($(/bin/date +%s) + $(wc -l <"$CALLS.clock")))
+SH
+chmod +x "$tmp/bin/gh" "$tmp/bin/date"
 export CALLS="$tmp/calls"
 sweep() { : >"$CALLS"; PATH="$tmp/bin:$PATH" bash "$root/tools/workflow-notes.sh" --repo o/r --days 3; }
 out=$(sweep)

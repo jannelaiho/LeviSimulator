@@ -18,19 +18,24 @@ if grep -q 'fix: tidy' <<<"$out"; then echo "listed a verified PR: $out" >&2; ex
 sh "$root/tools/playtest-list.sh" --help | grep -q '^Usage:' || { echo 'sh could not run it' >&2; exit 1; }
 mkdir "$tmp/bin"
 cat >"$tmp/bin/gh" <<'SH'
-#!/bin/sh
-printf '%s\n' "$@" >>"$GH_LOG"
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$CALLS"
+n=$(wc -l <"$CALLS")
+jq -n --argjson n "$n" --argjson total "${TOTAL:-1}" '{total_count: $total, incomplete_results: false, items: [
+  {number: $n, title: "day \($n)", html_url: "u", body: "## Not verified\n- thing \($n)\n"}]}'
 SH
 chmod +x "$tmp/bin/gh"
-asked() {
-  : >"$tmp/gh.log"
-  GH_LOG="$tmp/gh.log" PATH="$tmp/bin:$PATH" bash "$root/tools/playtest-list.sh" --repo o/r --since "$1" >/dev/null
-  grep '^q=' "$tmp/gh.log"
-}
-got=$(asked 2026-12-23)
-[[ $got == *' merged:>=2026-12-23' ]] || { echo "a date skipped its own day: $got" >&2; exit 1; }
-got=$(asked 2026-12-23T14:30:00Z)
-[[ $got == *' merged:>2026-12-23T14:30:00Z' ]] || { echo "a time changed: $got" >&2; exit 1; }
+export CALLS="$tmp/calls"
+list() { : >"$CALLS"; PATH="$tmp/bin:$PATH" bash "$root/tools/playtest-list.sh" --repo o/r --since "$1"; }
+first_from() { sed -E 's/.*merged:([^ ]+)\.\..*/\1/;q' "$CALLS"; }
+day=$(jq -nr 'now - 9 * 86400 | todate[:10]')
+out=$(list "$day")
+[ "$(first_from)" = "${day}T00:00:00Z" ] || { echo "a date skipped part of its own day: $(cat "$CALLS")" >&2; exit 1; }
+[ "$(grep -c '^- ' <<<"$out")" -ge 9 ] || { echo "expected at least nine days, one pull request each: $out" >&2; exit 1; }
+list "${day}T14:30:00Z" >/dev/null
+[ "$(first_from)" = "${day}T14:30:01Z" ] || { echo "a time does not start just after it: $(cat "$CALLS")" >&2; exit 1; }
+if TOTAL=1200 list "$day" >"$tmp/out" 2>&1; then echo "accepted a short answer" >&2; exit 1; fi
+grep -q 'playtest-list: GitHub gave an incomplete list (1 of 1200)' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
 for bad in '2026-12-23 14:30' 2026-12-23T14:30 2026-12-23T14:30:00+02:00 yesterday; do
   code=0
   err=$(bash "$root/tools/playtest-list.sh" --json "$tmp/prs.json" --since "$bad" 2>&1 >/dev/null) || code=$?

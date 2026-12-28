@@ -204,6 +204,13 @@ pushed_head=$(commit pushed)
 MOVES="git -C $hub update-ref refs/heads/feature $pushed_head" ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $first_main $pushed_head" ]
 git -C "$hub" update-ref refs/heads/feature "$branch_head"
+# A merge on an earlier label deletes the branch while ship-pr is still checking.
+for case in 'true|0|MERGED pull request 7: the merge workflow did it meanwhile' 'false|2|NOT MERGED: could not fetch main and the branch feature'; do
+  IFS='|' read -r since expected message <<<"$case"
+  MERGED_SINCE=$since MOVES="git -C $hub update-ref -d refs/heads/feature" ship "$expected" "$message" --confirm
+  [ "$(paste -sd' ' "$CALLS")" = ready ]
+  git -C "$hub" update-ref refs/heads/feature "$branch_head"
+done
 # Just after a push the API still names the old head, and only the pushed one's T0 check counts.
 rm -f "$CALLS.stale"
 STALE=3 ship 0 'MERGED pull request 7' --confirm

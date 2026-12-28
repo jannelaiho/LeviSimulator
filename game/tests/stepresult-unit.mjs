@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { helperWatch } from "./e2e/helpers/helperWatch.mjs";
-import { looksOf, pausedLine, phoneContext } from "./e2e/helpers/playerLooks.mjs";
+import { looksOf, pausedLine, phoneContext, sidewaysLater } from "./e2e/helpers/playerLooks.mjs";
 import { runGroup } from "./e2e/helpers/runGroup.mjs";
 import { shiftedClock } from "./e2e/helpers/shiftedClock.mjs";
 import { dateTogether } from "./e2e/lib.mjs";
@@ -113,6 +113,17 @@ assert.deepEqual(phoneContext("webkit").viewport, { width: 844, height: 390 });
 assert.deepEqual(phoneContext("webkit").screen, { width: 844, height: 390 });
 assert.deepEqual(phoneContext("chromium", "phone-small").viewport, { width: 667, height: 375 });
 assert.equal(phoneContext("firefox").isMobile, undefined);
+const sized = [];
+const screenOf = (upright, width, height) => ({
+  evaluate: async () => upright,
+  viewportSize: () => ({ width, height }),
+  setViewportSize: async (size) => sized.push(size),
+});
+assert.equal(await sidewaysLater(screenOf(false, 844, 390)), null);
+const turn = await sidewaysLater(screenOf(true, 390, 844));
+assert.equal(sized.length, 0, "no new size before the page has left the game");
+await turn();
+assert.deepEqual(sized.pop(), { width: 844, height: 390 });
 assert.throws(() => looksOf("phone", 2), /names 1 players, the run has 2/);
 assert.throws(() => looksOf("kunta&x=1", 1), /not a screen or a style/);
 

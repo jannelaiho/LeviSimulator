@@ -21,6 +21,7 @@ import { dist2 } from "../sim/dist";
 import type { SkiCourse } from "./skiCourse";
 import { planLiftWays, type LiftTop, type LiftWay } from "./liftWays";
 import { runIdle } from "../idle";
+import { behindGround } from "./sight";
 import { COMPANY_DOWN_M, COMPANY_PASS, COMPANY_PASS_V, COMPANY_R, COMPANY_TAKEN_FROM_M, COMPANY_UP_M, companyWanted } from "./pisteCompany";
 
 export interface SkierHit {
@@ -158,8 +159,6 @@ const FASTEST_V = 45;
 /** The most of `base`; one who waited farther out comes back in at BACK_IN a second. */
 const BASE_MOST = 6;
 const BACK_IN = 1;
-const LIP_STEP_M = 12;
-const LIP_OVER_HEAD_M = 4;
 
 interface Run {
   id: string;
@@ -818,6 +817,7 @@ export class Skiers {
       let hot = 0;
       for (let h = 0; h < this.hot.length; h += 2) hot = Math.max(hot, Math.exp(-dist2(pt[0] - this.hot[h], pt[1] - this.hot[h + 1]) / 380));
       if (r.next() > 0.3 + hot) continue;
+      if (!initial && this.friendSees?.(pt[0], pt[1])) continue;
       this.setup(sk, run.diff);
       sk.run = ri;
       sk.s = s;
@@ -1080,7 +1080,7 @@ export class Skiers {
       if (dist2(x - c.px, z - c.pz) < COMPANY_ROOM_M || this.suppress?.(x, z) || this.closedAt(x, z, COMPANY_ROOM_M)) continue;
       if (this.friendSees?.(x, z)) continue;
       const y = this.world.heightAt(x, z);
-      if (!c.fill && !spawnHidden(c, x, y, z, 760, COMPANY_CAM_M) && !this.behindGround(c, x, y, z)) continue;
+      if (!c.fill && !spawnHidden(c, x, y, z, 760, COMPANY_CAM_M) && !this.overLip(c, x, y, z)) continue;
       const sk = (room ? this.skiers.find((q) => !q.active) : undefined) ?? this.farthest(c);
       if (!sk) return false;
       if (sk.active) this.kill(sk, c);
@@ -1117,17 +1117,8 @@ export class Skiers {
     return false;
   }
 
-  /** whether the fell itself hides a place below the camera, as beyond the lip where a piste steepens */
-  private behindGround(c: Ctx, x: number, y: number, z: number): boolean {
-    const dx = x - c.cam.x,
-      dz = z - c.cam.z;
-    const far = dist2(dx, dz);
-    if (far < COMPANY_DOWN_M[0]) return false;
-    for (let m = LIP_STEP_M; m < far - LIP_STEP_M; m += LIP_STEP_M) {
-      const t = m / far;
-      if (this.world.heightAt(c.cam.x + dx * t, c.cam.z + dz * t) > c.cam.y + (y + LIP_OVER_HEAD_M - c.cam.y) * t) return true;
-    }
-    return false;
+  private overLip(c: Ctx, x: number, y: number, z: number): boolean {
+    return dist2(x - c.cam.x, z - c.cam.z) >= COMPANY_DOWN_M[0] && behindGround(this.world, c.cam.x, c.cam.y, c.cam.z, x, y, z);
   }
 
   /** the skier farthest from the player that nobody can see, to be somebody else nearer by */
@@ -2541,9 +2532,8 @@ export class Skiers {
     return !this.skiers.some((q) => q.active && (q === lead || q.leader === lead) && !unseen(sight, q.x, q.y, q.z));
   }
 
-  shareable(fn: (sk: SharedSkier, resting: boolean) => void): void {
-    for (const sk of this.skiers)
-      if (sk.active && !sk.fight && sk.out <= 0) fn(sk, sk.fallT <= 0 && sk.v < 0.5 && sk.keen === 0 && !sk.patrol && !sk.leader && sk.role !== "instructor");
+  shareable(fn: (sk: SharedSkier) => void): void {
+    for (const sk of this.skiers) if (sk.active && !sk.fight && sk.out <= 0) fn(sk);
   }
 
   moving(out: Body[]): void {

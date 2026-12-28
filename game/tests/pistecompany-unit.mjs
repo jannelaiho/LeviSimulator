@@ -257,11 +257,13 @@ skiDown(longest.i, {
     const update = skiers.update;
     skiers.update = (c) => {
       update.call(skiers, c);
-      skiers.shareable((sk, resting) => {
-        if (sk.keen === 0 || sk.v > 0) return;
+      const shared = new Set();
+      skiers.shareable((sk) => shared.add(sk));
+      for (const sk of skiers.skiers) {
+        if (!sk.active || sk.keen === 0 || sk.v > 0) continue;
         waiting++;
-        if (resting) unsent++;
-      });
+        if (!shared.has(sk)) unsent++;
+      }
     };
   },
 });

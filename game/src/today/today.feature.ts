@@ -195,7 +195,7 @@ export default defineFeature("today", {
 
     function show(auto: boolean): void {
       arrived = true;
-      waiting = ctx.ui.overlayOpen() || (auto && (aside.fast || taken())) ? { auto } : null;
+      waiting = ctx.ui.overlayOpen() || (auto && (aside.busy || taken())) ? { auto } : null;
       aside.opened(auto);
       if (waiting) return;
       markSeen();
@@ -244,7 +244,7 @@ export default defineFeature("today", {
     const due = (): boolean => (!arrived || !!waiting) && asPlayer && !seenToday();
     ctx.onFrame("afterNpcs", (f) => {
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
-      if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt, f.state.player.mode === "lift");
+      if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt, f.state.player.mode === "lift", ctx.maybe("net")?.chat.isOpen);
       if (pop.isOpen() && aside.gives()) {
         hide();
         if (aside.mayReturn()) waiting = { auto: true };

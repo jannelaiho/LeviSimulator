@@ -77,10 +77,11 @@ check(!rows({ ...raced, races: [] }).some((x) => /race/.test(x.label)), "no race
     interior: null,
   });
   let x = 0;
+  const chat = { isOpen: false };
   const join = (state) => {
     const m = mountFeature(M.feature, state, {
       own: { debugOn: false, ui: { overlayOpen: () => false } },
-      handles: { profiles: { playing: { id: "me" } } },
+      handles: { profiles: { playing: { id: "me" } }, net: { chat } },
     });
     const at = (time, wall, speed = 0) => {
       state.time = M.wx.now = time;
@@ -134,6 +135,16 @@ check(!rows({ ...raced, races: [] }).some((x) => /race/.test(x.label)), "no race
   rider.state.player.mode = "lift";
   rider.at.ride(2, 5);
   check(rider.at(MIDNIGHT, ORDINARY, 5) && open(), "on a chairlift it opens during the ride");
+
+  const typist = spend(ORDINARY);
+  chat.isOpen = true;
+  check(!typist.at(MIDNIGHT, ORDINARY) && !typist.at.ride(20, 0), "it does not open over the field a player types in");
+  chat.isOpen = false;
+  check(typist.at.ride(0.2, 0) && open(), "and comes when the field closes");
+  chat.isOpen = true;
+  check(!typist.at.ride(1, 0) && !open(), "it makes room for a player who starts to type");
+  chat.isOpen = false;
+  check(typist.at.ride(2, 0) && open(), "and comes back once");
 
   const racer = spend(ORDINARY);
   const noPlate = document.querySelector;

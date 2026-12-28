@@ -127,14 +127,14 @@ export default defineFeature("recap", {
         keep(markOf(s), worth ? r : mark.due);
       }
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
-      if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt, s.player.mode === "lift");
+      if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt, s.player.mode === "lift", ctx.maybe("net")?.chat.isOpen);
       if (pop.isOpen() && aside.gives()) {
         hide();
         if (mark && byItself && !mark.due && aside.mayReturn()) keep(mark, byItself), (again = true);
       }
       const due = mark?.due;
       if (!mark || !due || !f.active || popCardOpen() || ctx.ui.overlayOpen() || s.blackout || s.player.mode === "crashed" || newYearShowing()) return;
-      if ((again ? !aside.still : aside.fast) || racePlateUp()) return;
+      if ((again ? !aside.still : aside.busy) || racePlateUp()) return;
       if (!again) aside.another();
       again = false;
       byItself = due;

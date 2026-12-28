@@ -19,6 +19,8 @@ Headless browsers are heavy on this game, and several agents may share one machi
 - Start a server you will have to stop with `node` itself, from `game/`, so that `kill $!` stops it:
   `node node_modules/vite/bin/vite.js preview …` or `node node_modules/wrangler/bin/wrangler.js dev …`. Killing the
   `npx` wrapper of `vite preview` or `wrangler dev` leaves the server on its port, and the next try talks to the old one.
+- To build again into the folder a running `wrangler dev` serves, add `--emptyOutDir false` to `vite build`. A build that
+  empties the folder can leave the server answering 404 for the page until it is restarted.
 - To compare two builds, give each its own server. A second `npx vite preview` refuses to start without
   `--bypass-lock`: `npx vite preview --outDir <the other build> --host 127.0.0.1 --port <another port> --strictPort --bypass-lock` (without `--host` a Mac listens on IPv6 only, and `127.0.0.1` is refused).
 - **A Playwright update in a cloud session** ("Executable doesn't exist"): the session has only the browsers it started with. Run
@@ -52,7 +54,8 @@ Headless browsers are heavy on this game, and several agents may share one machi
 - The airport is off (`&noairport`): to fly in, open the page's own address without it in a step.
 - Scores and the open hut say "You are offline" to a debug page: add `--query "&scoretest"`.
 - `net.client.start()` without a room name joins the default room, not the run's: pass `new URLSearchParams(location.search).get("room")`.
-- A `debug` page earns no achievements unless its address also has `&achvtest` (`--query "&achvtest"`).
+- A `debug` page earns no achievements unless its address also has `&achvtest` (`--query "&achvtest"`). A debug page's
+  handle on them is `window.__leviAchv`, not `__levi.achievements`.
 - Give `page.waitForFunction` a function, not a string: the page's content security policy refuses a string (`EvalError: unsafe-eval`).
 - A frozen page, as on a locked phone or in one long frame: `await lib.standStill(B, true)` lets no frame run on that page while messages still arrive and are handled, and `false` runs the frames that were kept. Meanwhile only read that page (`evaluate`, `lib.until`): what needs a frame there (`teleport`, `lib.play`, a picture) does nothing or never comes back. A hidden tab is something else: there the game runs on from a slower ticker.
 - A picture (`lib.shot`) holds that page still for several seconds in a cloud session, about ten on software WebGL. A loop that reads the page and takes pictures in the same pass therefore misses what came and went meanwhile, such as a line shown for three seconds: read first and take the pictures in a second pass, or play the moment again for them. A page that stands still for over 6.5 s drops out of a friend's conga line ("The conga line you were in is gone"), so the picture shows the friend outside a line they had joined. Read the state you want to prove before the picture, and picture a shared activity from the player who leads it.

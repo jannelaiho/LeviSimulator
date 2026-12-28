@@ -53,7 +53,13 @@ ok(tagText("Talk to the kid") === "Talk to the kid", "a short bubble is unchange
 ok(tagText("Buy your own snowmobile (€6900)") === "Buy your own snowmobile (€6900)", "a price stays on a longer bubble");
 ok(tagText("Borrow a toboggan from the rental hut by the hill") === "Borrow a toboggan from the rental hut…", "a long bubble ends after a whole word");
 
-ok(tagText("Ring the bell: a round for the whole bar (€40)") === "Ring the bell: a round for the… (€40)", "a price at the end stays when the words are cut");
+ok(tagText("Saw the fallen tree (45%): at the end of each stroke") === "Saw the fallen tree", "a tip after a colon stays off a long bubble");
+ok(tagText("Ring the bell: a round for the whole bar (€40)") === "Ring the bell (€40)", "and the price at the end stays");
+ok(tagText("🎯 Darts: beat the regular") === "Darts: beat the regular", "a short one keeps what follows the colon");
+ok(
+  tagText("Buy a round of drinks for the whole bar tonight (€40)") === "Buy a round of drinks for the… (€40)",
+  "a price at the end stays when the words are cut",
+);
 
 ok(widthBeside(520, 640, 1050) === 520, "a message keeps its width in a wide window");
 ok(426 + widthBeside(520, 426, 640) / 2 <= 640 - 12, "a message ends before the small map in a narrow window");

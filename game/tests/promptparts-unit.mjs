@@ -2,7 +2,7 @@ import { build } from "./helpers/build.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { parsePrompt, buttonNote } from "./src/ui/parsePrompt.ts"; export { promptOnButtons, PromptHider } from "./src/ui/promptDup.ts"; export { spreadTags, TAG_H } from "./src/ui/tagSpots.ts";`,
+    contents: `export { parsePrompt, buttonNote } from "./src/ui/parsePrompt.ts"; export { promptOnButtons, PromptHider } from "./src/ui/promptDup.ts"; export { spreadTags, overAny, TAG_H } from "./src/ui/tagSpots.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -12,7 +12,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { parsePrompt, buttonNote, promptOnButtons, PromptHider, spreadTags, TAG_H } = await import(
+const { parsePrompt, buttonNote, promptOnButtons, PromptHider, spreadTags, overAny, TAG_H } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -84,6 +84,18 @@ const behind = [
 spreadTags(behind, 4, none, [card]);
 check(behind[0].y === 130 + TAG_H && behind[1].y === 130 + 2 * TAG_H, "labels over an open card or the New Year sign go below it, and apart");
 check(behind[2].y === 100 && behind[3].y === 30, "a label beside or above it stays");
+const banner = { left: 250, right: 600, top: 8, bottom: 52 };
+const message = { left: 300, right: 660, top: 64, bottom: 114 };
+const pushed = [
+  { x: 260, y: 60, w: 100 },
+  { x: 330, y: 62, w: 120 },
+  { x: 500, y: 60, w: 160 },
+];
+spreadTags(pushed, 3, none, [message, banner]);
+check(
+  apart(pushed) && pushed.every((t) => !overAny(t.x, t.y, t.w, [message, banner])),
+  `a label pushed off a banner or another label does not land on a message: ${pushed.map((t) => t.y)}`,
+);
 
 check(
   buttonNote("Steal the car", "Talk to the local", true) === "hold to confirm · tap: Talk to the local",

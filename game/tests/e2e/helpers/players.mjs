@@ -138,8 +138,8 @@ try {
     return page;
   };
   const addresses = new Map();
+  const turns = new Map(); // kept until the page is back, for a reload that fails part-way
   const reload = async (pages, whileAway) => {
-    const turns = new Map();
     for (const page of pages) {
       if (page.url().startsWith("about:")) continue;
       addresses.set(page, page.url());
@@ -149,12 +149,14 @@ try {
     // everyone leaves before anyone returns, or one still connected would take A's place as the keeper
     for (const page of pages) await page.goto("about:blank");
     await whileAway?.();
+    const back = [];
     for (const page of pages) {
       await turns.get(page)?.();
       await page.goto(addresses.get(page));
       await lib.resumeGame(page, { online: true });
+      if (turns.delete(page)) back.push(page);
     }
-    const turned = [...turns.keys()].map((page) => "ABCD"[players.indexOf(page)] ?? `player ${players.indexOf(page) + 1}`);
+    const turned = back.map((page) => "ABCD"[players.indexOf(page)] ?? `player ${players.indexOf(page) + 1}`);
     if (!turned.length) return "";
     const line = `turned upright phones sideways first: ${turned.join(", ")}`;
     console.log(`players: ${line}`);

@@ -17,28 +17,27 @@ export interface Box {
 
 export const emptyBox = (): Box => ({ left: 0, right: 0, top: 0, bottom: 0 });
 
-const outOf = (t: TagSpot, box: Box): void => {
-  if (t.x + t.w / 2 > box.left && t.x - t.w / 2 < box.right && t.y > box.top && t.y - TAG_H < box.bottom) t.y = box.bottom + TAG_H;
-};
+const over = (x: number, y: number, w: number, box: Box): boolean => x + w / 2 > box.left && x - w / 2 < box.right && y > box.top && y - TAG_H < box.bottom;
+
+export function overAny(x: number, y: number, w: number, boxes: readonly Box[]): boolean {
+  for (const box of boxes) if (over(x, y, w, box)) return true;
+  return false;
+}
 
 /** Moves the labels of things in reach apart, and down out of the plates in the top left corner and out of `boxes`, so each can be read and tapped. */
 export function spreadTags(tags: readonly TagSpot[], n: number, plates: { right: number; bottom: number }, boxes: readonly Box[] = []): void {
   const least = (t: TagSpot): number => (t.x - t.w / 2 < plates.right ? plates.bottom + TAG_H : 0);
   for (let i = 0; i < n; i++) {
-    tags[i].y = Math.max(tags[i].y, least(tags[i]));
-    for (const box of boxes) outOf(tags[i], box);
-  }
-  for (let i = 1; i < n; i++) {
     const t = tags[i];
-    for (let tries = 0; tries < n; tries++) {
-      let moved = false;
+    t.y = Math.max(t.y, least(t));
+    for (let tries = i + boxes.length; tries >= 0; tries--) {
+      const was = t.y;
+      for (const box of boxes) if (over(t.x, t.y, t.w, box)) t.y = box.bottom + TAG_H;
       for (let j = 0; j < i; j++) {
         const o = tags[j];
-        if (Math.abs(t.x - o.x) >= (t.w + o.w) / 2 || Math.abs(t.y - o.y) >= TAG_H) continue;
-        t.y = o.y + TAG_H;
-        moved = true;
+        if (Math.abs(t.x - o.x) < (t.w + o.w) / 2 && Math.abs(t.y - o.y) < TAG_H) t.y = o.y + TAG_H;
       }
-      if (!moved) break;
+      if (t.y === was) break;
     }
   }
 }

@@ -2,12 +2,14 @@
 const FAST = 4;
 const STILL = 0.3;
 const STILL_S = 1;
+/** The field closes after every sent line, so a talk is over only when it stays closed. */
+const TALK_OVER_S = 6;
 /** Nobody moves this fast: it was a jump to another place. */
 const JUMP = 90;
 const SMOOTH_S = 0.25;
 
 /**
- * A card that opened by itself is out of the way of a player who moves off fast, and may come back once.
+ * A card that opened by itself is out of the way of a player who moves off fast or types, and may come back once.
  * A lift ride is the time to read one, whatever the lift's speed.
  */
 export class StepAside {
@@ -18,16 +20,22 @@ export class StepAside {
   private byItself = false;
   private returned = false;
   private riding = false;
+  private sinceTypedS = Infinity;
 
-  get fast(): boolean {
-    return !this.riding && this.speed > FAST;
+  private get talking(): boolean {
+    return this.sinceTypedS < TALK_OVER_S;
+  }
+
+  get busy(): boolean {
+    return this.talking || (!this.riding && this.speed > FAST);
   }
 
   get still(): boolean {
-    return this.riding || this.stillS >= STILL_S;
+    return !this.talking && (this.riding || this.stillS >= STILL_S);
   }
 
-  moved(x: number, z: number, dt: number, riding = false): void {
+  moved(x: number, z: number, dt: number, riding = false, typing = false): void {
+    this.sinceTypedS = typing ? 0 : this.sinceTypedS + dt;
     if (this.riding && !riding) this.speed = 0;
     this.riding = riding;
     if (dt <= 0) return;
@@ -47,7 +55,7 @@ export class StepAside {
   }
 
   gives(): boolean {
-    return this.byItself && this.fast;
+    return this.byItself && this.busy;
   }
 
   mayReturn(): boolean {

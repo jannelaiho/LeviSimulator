@@ -47,6 +47,7 @@ function player(recs, { live = true, today = null } = {}) {
       },
     },
     remotes: { serverNow: () => server.at },
+    chat: { isOpen: false },
   };
   const store = { of: (id) => recs[id], touch: (id) => touched.push(id) };
   const m = mountFeature(M.feature, state, {
@@ -68,7 +69,7 @@ function player(recs, { live = true, today = null } = {}) {
     }
     return opened;
   };
-  return { play, m, server, state, profiles, touched, ui, recs };
+  return { play, m, chat: net.chat, server, state, profiles, touched, ui, recs };
 }
 
 {
@@ -138,6 +139,13 @@ function player(recs, { live = true, today = null } = {}) {
   const p = player({ me: record() }, { live: false });
   p.play(60, JANUARY);
   ok(!p.recs.me.year, "a debug session writes nothing");
+}
+{
+  const p = player({ me: record() });
+  p.chat.isOpen = true;
+  ok(p.play(60, DECEMBER) === 0, "it does not open over the field a player types in");
+  p.chat.isOpen = false;
+  ok(p.play(3, DECEMBER) === 0 && p.play(5, DECEMBER) === 1, "and comes when the field stays closed");
 }
 {
   const p = player({ me: record() });

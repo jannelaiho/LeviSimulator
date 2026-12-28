@@ -173,7 +173,7 @@ export default defineFeature("yearcard", {
       const s = f.state;
       const id = profiles.playing?.id ?? "";
       if (id !== playing) (playing = id), (settled = 0), (again = false), (opened = 0), aside.another(), pop.hide();
-      if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt, s.player.mode === "lift");
+      if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt, s.player.mode === "lift", net.chat.isOpen);
       if (pop.isOpen() && ctx.ui.overlayOpen()) pop.hide();
       if (pop.isOpen() && aside.gives()) {
         pop.hide();

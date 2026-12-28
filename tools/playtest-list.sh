@@ -2,6 +2,7 @@
 # Print a playtest checklist: what merged since the last published release and was not tried by hand.
 if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
+. "$(dirname -- "$0")/merged-prs.sh"
 
 usage() {
   cat <<'EOF2'
@@ -43,14 +44,14 @@ if [ -z "$json" ]; then
       --jq '[.[] | select(.draft == false and .prerelease == false)] | sort_by(.published_at) | last | .published_at')
   fi
   [ -n "$since" ] && [ "$since" != null ] || { echo "playtest-list: no published release found" >&2; exit 1; }
-  after='>'
-  # GitHub reads "merged:>DATE" as after that whole day.
-  [[ ! $since =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || after='>='
+  # A date takes in its whole day; a time, such as a release's, leaves out what merged in that very second.
+  case "$since" in
+    *T*) from=$(jq -nr --arg since "$since" '$since | fromdate + 1') ;;
+    *) from=$(jq -nr --arg since "$since" '"\($since)T00:00:00Z" | fromdate') ;;
+  esac
   json=$(mktemp)
-  trap 'rm -f "$json"' EXIT
-  gh api -X GET search/issues --paginate -f per_page=100 \
-    -f q="repo:$repo is:pr is:merged merged:$after$since" \
-    --jq '.items[] | {number, title, body, url: .html_url}' | jq -s 'sort_by(.number)' >"$json"
+  trap 'rm -f "$json" "$json.day" "$json.all"' EXIT
+  merged_prs playtest-list "$repo" "$from" "$(date +%s)" "$json"
   echo "# Playtest checklist: merged since $since"
 else
   echo "# Playtest checklist"

@@ -29,12 +29,21 @@ done
 
 if [ -z "$json" ]; then
   repo=${repo:-${GITHUB_REPOSITORY:-$(git -C "$(dirname -- "$0")" remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#(\.git)?/?$##')}}
-  since=$(jq -nr --argjson d "$days" 'now - $d * 86400 | todate')
+  now=$(date +%s)
+  since=$(jq -nr --argjson t "$((now - days * 86400))" '$t | todate')
   json=$(mktemp)
-  trap 'rm -f "$json"' EXIT
-  gh api -X GET search/issues --paginate -f per_page=100 \
-    -f q="repo:$repo is:pr is:merged merged:>$since" \
-    --jq '.items[] | {number, title, body, url: .html_url}' | jq -s 'sort_by(.number)' >"$json"
+  trap 'rm -f "$json" "$json.day"' EXIT
+  # GitHub's search returns at most 1000 results, fewer than a busy week merges, so ask for one day at a time.
+  for ((day = days; day > 0; day--)); do
+    range=$(jq -nr --argjson t "$((now - day * 86400))" '"\($t | todate)..\($t + 86400 | todate)"')
+    gh api -X GET search/issues --paginate -f per_page=100 -f q="repo:$repo is:pr is:merged merged:$range" >"$json.day"
+    total=$(jq -s 'map(.total_count) | max // 0' "$json.day")
+    got=$(jq -s 'map(.items[]) | length' "$json.day")
+    jq -se 'all(.incomplete_results | not)' "$json.day" >/dev/null && [ "$got" -ge "$total" ] || { echo "workflow-notes: GitHub gave an incomplete list ($got of $total) of the pull requests merged $range" >&2; exit 1; }
+    jq '.items[] | {number, title, body, url: .html_url}' "$json.day" >>"$json"
+  done
+  jq -s 'unique_by(.number)' "$json" >"$json.day"
+  mv "$json.day" "$json"
   echo "# Workflow notes: merged since $since"
 else
   echo "# Workflow notes"

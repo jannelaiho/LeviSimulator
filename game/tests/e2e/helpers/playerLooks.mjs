@@ -47,3 +47,15 @@ export async function pausedLine(players) {
   const names = paused.flatMap((is, i) => (is ? [String.fromCharCode(65 + i)] : []));
   return names.length ? `WARNING the pause menu is open for ${names.join(", ")}: keys do nothing there until Esc closes it` : null;
 }
+
+const isUpright = (page) => page.evaluate(() => document.documentElement.classList.contains("phone") && matchMedia("(orientation: portrait)").matches);
+
+/**
+ * Before a reload: a phone page left upright stays behind "Turn sideways", where it cannot be resumed. Call the returned
+ * function once the page has left the game, since a full screen page refuses a new size.
+ */
+export async function sidewaysLater(page) {
+  if (!(await isUpright(page))) return null;
+  const { width, height } = page.viewportSize();
+  return () => page.setViewportSize({ width: Math.max(width, height), height: Math.min(width, height) });
+}

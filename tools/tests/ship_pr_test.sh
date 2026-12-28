@@ -24,8 +24,10 @@ case "$*" in
     [ ! -s "$CHECKS" ] || { ALREADY_MERGED=${MERGED_SINCE:-false}; LABEL=${LABEL_SINCE:-}; }
     head=$BRANCH_HEAD
     if [ -n "${STALE:-}" ] && [ "$(echo look >>"$CALLS.stale"; wc -l <"$CALLS.stale")" -le "$STALE" ]; then head=0ld; fi
-    jq -n --arg head "$head" --argjson merged "${ALREADY_MERGED:-false}" --argjson draft "$DRAFT" --arg label "$LABEL" \
-      '{state:"open",body:(env.BODY // "Closes #3"),user:{login:(env.LOGIN // "person")},merged:$merged,draft:$draft,base:{ref:"main"},head:{sha:$head,ref:"feature",repo:{full_name:(env.HEAD_REPO // "up/project")}},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
+    state=open
+    [ -z "${CLOSED:-}" ] || [ "$head" = 0ld ] || state=closed
+    jq -n --arg head "$head" --arg state "$state" --argjson merged "${ALREADY_MERGED:-false}" --argjson draft "$DRAFT" --arg label "$LABEL" \
+      '{state:$state,body:(env.BODY // "Closes #3"),user:{login:(env.LOGIN // "person")},merged:$merged,draft:$draft,base:{ref:"main"},head:{sha:$head,ref:"feature",repo:{full_name:(env.HEAD_REPO // "up/project")}},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
   'api repos/up/project/pulls/7 --jq .merged')
     if labelled && { [ "$OUTCOME" = merge ] || [ "$(grep -c '^label$' "$CALLS")" -gt "${REFUSALS:-99}" ]; }; then echo true; else echo false; fi ;;
   'api --paginate --slurp repos/up/project/issues/7/comments?per_page=100')
@@ -71,7 +73,6 @@ first_main=$(commit first)
 second_main=$(commit second "$first_main")
 branch_head=$(commit branch)
 git -C "$hub" update-ref refs/heads/main "$first_main"
-git -C "$hub" update-ref refs/pull/7/head "$branch_head"
 git -C "$hub" update-ref refs/heads/feature "$branch_head"
 export BRANCH_HEAD=$branch_head HUB=$hub SECOND_MAIN=$second_main
 mkdir "$tmp/work"
@@ -141,10 +142,10 @@ CHECK_RC=3 ship 1 'NOT MERGED' --confirm
 KEEP=1 ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$newer_main $branch_head" ] || { echo 'FAIL a failed check was kept' >&2; exit 1; }
 other_head=$(commit other)
-git -C "$hub" update-ref refs/pull/7/head "$other_head"
-KEEP=1 ship 0 'MERGED' --confirm
+git -C "$hub" update-ref refs/heads/feature "$other_head"
+BRANCH_HEAD=$other_head KEEP=1 ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$newer_main $other_head" ]
-git -C "$hub" update-ref refs/pull/7/head "$branch_head"
+git -C "$hub" update-ref refs/heads/feature "$branch_head"
 for kept in "$second_main $branch_head" "0123456789012345678901234567890123456789 $branch_head" "--help $branch_head" "FETCH_HEAD $branch_head" ''; do
   printf '%s\n' "$kept" >.git/ship-pr-checked/7
   KEEP=1 ship 0 'MERGED' --confirm
@@ -200,9 +201,9 @@ MERGED_SINCE=true OUTCOME=refuse ship 0 'MERGED pull request 7' --confirm
 MERGED_SINCE=true CHECK_RC=3 ship 0 'MERGED pull request 7' --confirm
 MERGED_SINCE=true OUTCOME=silent ship 0 'MERGED pull request 7' --confirm --timeout 0
 pushed_head=$(commit pushed)
-MOVES="git -C $hub update-ref refs/pull/7/head $pushed_head" ship 0 'MERGED' --confirm
+MOVES="git -C $hub update-ref refs/heads/feature $pushed_head" ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $first_main $pushed_head" ]
-git -C "$hub" update-ref refs/pull/7/head "$branch_head"
+git -C "$hub" update-ref refs/heads/feature "$branch_head"
 # Just after a push the API still names the old head, and only the pushed one's T0 check counts.
 rm -f "$CALLS.stale"
 STALE=3 ship 0 'MERGED pull request 7' --confirm
@@ -213,6 +214,10 @@ rm -f "$CALLS.stale"
 STALE=99 ship 1 "NOT MERGED: GitHub still names 0ld as the head, although $branch_head is pushed to feature" --confirm
 [ ! -s "$CALLS" ]
 [ ! -s "$CHECKS" ]
+[ "$(wc -l <"$CALLS.stale")" -eq 14 ]
+rm -f "$CALLS.stale"
+CLOSED=1 STALE=1 ship 1 'NOT MERGED: pull request 7 was closed meanwhile' --confirm
+[ ! -s "$CALLS" ]
 git -C "$hub" update-ref -d refs/heads/feature
 ship 1 'NOT MERGED: the branch feature is not on GitHub' --confirm
 [ ! -s "$CALLS" ]
@@ -258,7 +263,7 @@ OUTCOME=refuse REFUSAL='Not merged: GitHub refused the squash merge; rebase it' 
 mkdir -p "$tmp/tools" "$tmp/repo"
 cp "$root/tools/ship-pr.sh" "$root/tools/gh-list.sh" "$root/tools/t0-gate.sh" "$tmp/tools"
 rebased_head=$(commit rebased)
-printf '#!/bin/sh\necho update >>"$CALLS"\ngit -C "%s" update-ref refs/pull/7/head "%s"\n' "$hub" "$rebased_head" >"$tmp/tools/open-pr.sh"
+printf '#!/bin/sh\necho update >>"$CALLS"\ngit -C "%s" update-ref refs/heads/feature "%s"\n' "$hub" "$rebased_head" >"$tmp/tools/open-pr.sh"
 git -C "$tmp/repo" init -q -b feature
 git -C "$tmp/repo" -c user.name=Tester -c user.email=test@example.invalid commit -q --allow-empty -m head
 root_before=$root
@@ -270,7 +275,7 @@ RETRY=$(git rev-parse HEAD) OUTCOME=refuse REFUSAL='Not merged: GitHub refused t
   ship 1 'NOT MERGED: no passing T0 check on GitHub' --confirm --timeout 0
 [ "$(paste -sd' ' "$CALLS")" = 'ready label update' ]
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $first_main $rebased_head" ] || { cat "$CHECKS" >&2; exit 1; }
-git -C "$hub" update-ref refs/pull/7/head "$branch_head"
+git -C "$hub" update-ref refs/heads/feature "$branch_head"
 root=$root_before
 cd "$tmp/work"
 NO_RECORD=1 ship 0 'warning: no test:pr record on this pull request' --confirm
@@ -289,6 +294,21 @@ again='Run the same command again in a few minutes: tools/ship-pr.sh 7 --repo up
 for at in 'api repos/up/project/pulls/7' /comments ready_for_review /check-runs '--jq .merged' 'labels[]'; do
   DOWN=99 DOWN_AT=$at ship 2 "GitHub was down; nothing needs fixing. $again" --confirm
 done
+cat >"$tmp/bin/git" <<MOCK
+#!/bin/sh
+if [ "\$1" = ls-remote ]; then
+  count=\$((\$(cat "\$DOWN_COUNT") + 1))
+  if [ "\$count" -le "\$LS_DOWN" ]; then echo "\$count" >"\$DOWN_COUNT"; echo 'fatal: unable to access: The requested URL returned error: 503' >&2; exit 1; fi
+fi
+exec "$(command -v git)" "\$@"
+MOCK
+chmod +x "$tmp/bin/git"
+hash -r
+LS_DOWN=2 ship 0 'MERGED pull request 7' --confirm
+LS_DOWN=99 ship 2 "GitHub was down; nothing needs fixing. $again" --confirm
+[ ! -s "$CALLS" ]
+rm "$tmp/bin/git"
+hash -r
 # A refusal is not an outage and stops the merge before the label; once the workflow is at work, it only waits for the next poll.
 export DOWN_WITH='Forbidden (HTTP 403)'
 DOWN=99 DOWN_AT='api repos/up/project/pulls/7' ship 2 'could not read the pull request (gh: Forbidden (HTTP 403))' --confirm

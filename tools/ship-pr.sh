@@ -89,7 +89,7 @@ merge_check() {
   # git 2.56 cleans up in the background after a fetch, and that deletes a worktree which "git worktree add" (in
   # merge-check.mjs) is still making; gc.auto=0 stops it.
   github_retry 'fetch main and the branch' git -c gc.auto=0 fetch -q "https://github.com/$repo.git" \
-    "+refs/heads/main:refs/ship-pr/$$/main" "+refs/pull/$pr/head:refs/ship-pr/$$/head" || gh_failed $?
+    "+refs/heads/main:refs/ship-pr/$$/main" "+refs/heads/$branch:refs/ship-pr/$$/head" || gh_failed $?
   newest_main=$(git rev-parse "refs/ship-pr/$$/main")
   branch_head=$(git rev-parse "refs/ship-pr/$$/head")
   git update-ref -d "refs/ship-pr/$$/main"
@@ -194,6 +194,7 @@ while :; do
   head_looks=$((head_looks + 1))
   sleep "$poll"
   pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || gh_failed $?
+  [ "$(printf '%s\n' "$pr_json" | jq -r .state)" = open ] || not_merged "pull request $pr was closed meanwhile" 1
 done
 
 test_summary() {

@@ -1,0 +1,172 @@
+import { loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
+
+const load = () =>
+  loadFeature(
+    [
+      `export { default as feature } from "./src/yearcard/yearcard.late.feature.ts";`,
+      `export { default as recap } from "./src/recap/recap.feature.ts";`,
+      `export { freshChar } from "./src/achievements/engine.ts";`,
+      `export { wx } from "./src/weather/state.ts";`,
+      `export { seasonFrame } from "./src/season/index.ts";`,
+      `export { closePopCard, popCard, popCardOpen } from "./src/ui/popCard.ts";`,
+    ].join("\n"),
+    { define: { "import.meta.env.DEV": "false" } },
+  );
+globalThis.cancelAnimationFrame = () => {};
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const DECEMBER = "2026-12-28T18:00:00Z";
+const JANUARY = "2027-01-03T18:00:00Z";
+const AFTER = "2027-01-20T18:00:00Z";
+const STEP = 0.1;
+const NOON = 12 * 60;
+
+let M = (await load()).M;
+const record = (m = 5000) => ({ ...M.freshChar(), m: { km_down: m, crashes: 2 }, s: { lifts: ["a"] } });
+
+let x = 0;
+function player(recs, { live = true, today = null } = {}) {
+  M.closePopCard();
+  const touched = [];
+  const profiles = { playing: { id: "me", name: "Aino" } };
+  const state = { time: NOON, player: { mode: "walk" }, stats: {}, record: {} };
+  const ui = { over: false };
+  const store = { of: (id) => recs[id], touch: (id) => touched.push(id) };
+  const m = mountFeature(M.feature, state, {
+    own: { debugOn: false, ui: { overlayOpen: () => ui.over } },
+    handles: { profiles, achievements: { live, store }, today },
+  });
+  /** Plays on for some seconds and gives how many times a card opened. */
+  const play = (seconds, date, speed = 0) => {
+    M.wx.now = state.time;
+    let opened = 0;
+    let was = M.popCardOpen();
+    for (let t = 0; t < seconds; t += STEP) {
+      M.seasonFrame(date ? Date.parse(date) : Date.now(), 1);
+      m.run(STEP, STEP, { pos: { x: (x += speed * STEP), z: 0 } });
+      const is = M.popCardOpen();
+      if (is && !was) opened++;
+      was = is;
+    }
+    return opened;
+  };
+  return { play, m, state, profiles, touched, ui, recs };
+}
+
+{
+  const p = player({ me: record() });
+  ok(p.play(43, DECEMBER) === 0 && p.play(5, DECEMBER) === 1, "the card opens by itself once the player has settled in");
+  ok(p.recs.me.year.shown === 2026 && p.touched.includes("me"), "and the record remembers it");
+  M.closePopCard();
+  const q = player(p.recs);
+  ok(p.play(60, DECEMBER) === 0 && q.play(60, DECEMBER) === 0 && q.play(60, JANUARY) === 0, "it does not come again, after a reload or in January either");
+  ok(q.recs.me.year.y === 2027 && q.recs.me.year.ends[2026].km_down === 5000 && q.recs.me.year.shown === 2026, "the year is closed when January comes");
+  q.recs.me.m.km_down = 9000;
+  ok(q.m.debug.yearcard.current().year.down === 5000, "what is skied in January stays off the card");
+}
+{
+  const p = player({ me: record(2900) });
+  ok(p.play(60, DECEMBER) === 0 && p.m.handle.ready(), "under 3 km it only waits in the menu");
+  const q = player({ me: record(0) });
+  ok(q.m.handle.ready() && q.m.debug.yearcard.current().year.lifts === 1, "a lift ride alone is enough for the menu");
+}
+{
+  const p = player({ me: record() });
+  ok(p.play(60, AFTER) === 0 && !p.m.handle.ready(), "outside the season there is no card");
+  ok(p.recs.me.year.y === 2027, "but the year is closed all the same");
+}
+{
+  const p = player({ me: record() });
+  p.play(2, "2026-12-31T21:59:50Z");
+  p.recs.me.m.km_down = 6000;
+  p.play(2, "2026-12-31T22:00:05Z");
+  ok(p.recs.me.year.ends[2026].km_down === 6000, "the year is closed while playing over midnight");
+  p.recs.me = record(7000);
+  p.play(2, JANUARY);
+  ok(p.recs.me.year?.ends[2026].km_down === 7000, "and in a record that arrives from another device");
+}
+{
+  const p = player({ me: record() }, { live: false });
+  p.play(60, JANUARY);
+  ok(!p.recs.me.year, "a debug session writes nothing");
+}
+{
+  const p = player({ me: record() });
+  ok(p.play(60, DECEMBER, 14) === 0 && p.play(3, DECEMBER) === 1, "not at speed, but when the player stands");
+  p.play(2, DECEMBER, 14);
+  ok(!M.popCardOpen() && p.play(3, DECEMBER) === 1, "it gives way to a player who moves off, and comes back once");
+  p.play(2, DECEMBER, 14);
+  ok(p.play(5, DECEMBER) === 0, "and only once");
+}
+{
+  const p = player({ me: record() });
+  p.ui.over = true;
+  ok(p.play(60, DECEMBER) === 0, "not over a menu");
+  p.ui.over = false;
+  p.state.player.mode = "crashed";
+  ok(p.play(3, DECEMBER) === 0, "nor on a player who lies fallen");
+  p.state.player.mode = "walk";
+  const other = M.popCard(document.createElement("div"), 10);
+  other.show(false);
+  ok(p.play(3, DECEMBER) === 0, "nor over another card");
+  other.hide();
+  const plate = document.querySelector;
+  document.querySelector = () => ({});
+  ok(p.play(3, DECEMBER) === 0, "nor in a race");
+  document.querySelector = plate;
+  p.state.time = 1439;
+  ok(p.play(3, DECEMBER) === 0, "nor over the New Year show");
+  p.state.time = NOON;
+  ok(p.play(3, DECEMBER) === 1, "then it comes");
+  const q = player({ me: record() }, { today: { due: () => true } });
+  ok(q.play(60, DECEMBER) === 0, "and it lets the Today card go first");
+}
+{
+  const p = player({ me: record(), you: record(8000) });
+  p.play(50, DECEMBER);
+  p.profiles.playing = { id: "you", name: "Pekka" };
+  p.play(STEP, DECEMBER);
+  ok(!M.popCardOpen() && p.play(40, DECEMBER) === 0, "another character does not see the first one's card");
+  ok(p.play(8, DECEMBER) === 1 && p.recs.you.year.shown === 2026, "and gets their own");
+}
+{
+  const cards = [];
+  const make = document.createElement;
+  document.createElement = (tag) => {
+    const e = make(tag);
+    cards.push(e);
+    return e;
+  };
+  let shown = 0;
+  let ready = true;
+  const state = { time: NOON, player: { mode: "walk" }, stats: { money: 0 }, record: { distanceSkied: 0, drinks: 0, crashes: 0 } };
+  const m = mountFeature(M.recap, state, { own: { debugOn: false }, handles: { yearcard: { ready: () => ready, show: () => shown++ } } });
+  document.createElement = make;
+  const card = cards.find((c) => String(c.className).includes("recap"));
+  m.handle.soFar();
+  ok(card.innerHTML.includes('data-a="year"'), "Day so far has a way to the card");
+  card.onclick({ target: { closest: (sel) => (sel.includes("year") ? {} : null) } });
+  ok(shown === 1, "and it opens it");
+  ready = false;
+  m.handle.soFar();
+  ok(!card.innerHTML.includes('data-a="year"'), "but not when there is none");
+}
+{
+  M = (await load()).M;
+  globalThis.location = { search: "?date=2027-12-28", href: "http://localhost/" };
+  const p = player({ me: { ...record(), year: { y: 2027, ends: {} } } });
+  let opened = 0;
+  for (let i = 0; i < 40; i++) {
+    opened += p.play(3);
+    M.closePopCard();
+  }
+  ok(opened === 1, `under a date moved by hand it opens once too (${opened})`);
+  ok(p.recs.me.year.shown === undefined && p.touched.length === 0, "and the real book is left alone");
+}
+
+process.exit(bad ? 1 : 0);

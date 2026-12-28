@@ -34,6 +34,7 @@ const lifts = (n) => Array.from({ length: n }, (_, i) => `lift${i}`);
 const of = (m, n = 0) => M.countsOf({ m, s: { lifts: lifts(n) } });
 const december = { km_down: 37_420, km_xc: 6_310, crashes: 19, fish: 7, drinks: 12, arrests: 1, "b:ski.speed": 83.2, "b:ski.jump": 24.6 };
 const later = { ...december, km_down: 50_000, crashes: 20, "b:ski.speed": 90 };
+const turnedShown = (shown, to) => M.turnTo({ y: 2028 === shown ? 2028 : 2026, ends: {}, shown }, to, {}).shown;
 const plus = (book, year, m, n) => M.turnTo(book, year, of(m, n));
 
 {
@@ -63,17 +64,27 @@ const plus = (book, year, m, n) => M.turnTo(book, year, of(m, n));
   ok(M.linesOf(next).find((l) => l.label === "Longest jump").value === "", "a best that is not known is left empty, not called nothing");
 
   ok(M.yearIn(back, 2025, of(later, 14)) === null && M.yearIn(plus(back, 2029, later), 2028, of(later, 14)) === null, "a year that nobody kept has no card");
-  const again = plus(plus(book, 2030, december), 2026, later);
-  ok(M.yearIn(again, 2026, of(later, 14)).down === 50_000 && again.y === 2026, "a clock that was years ahead and is put right loses nothing");
+  const again = plus(plus(plus(book, 2027, december), 2030, december), 2026, later);
+  ok(M.yearIn(again, 2026, of(later, 14)).down === 50_000 && again.y === 2026, "a clock that ran years ahead in December and is put right loses nothing");
+  const ahead = plus(plus(back, 2028, later), 2027, later);
+  ok(same(M.yearIn(ahead, 2026, of(later, 14)), y) && M.yearIn(ahead, 2027, of(later, 14)).down === 12_580, "nor does one that ran a year ahead in January");
+  const right = plus(plus(book, 2028, december), 2027, december);
+  ok(M.yearIn(right, 2027, of(later, 14)).down === 12_580, "nor one that is put right only in the next year");
+  let old = book;
+  for (let year = 2027; year < 2036; year++) old = plus(old, year, later);
+  ok(Object.keys(old.ends).length === 3, "the book does not grow with the years");
+  ok(turnedShown(2028, 2026) === undefined && turnedShown(2026, 2027) === 2026, "a card shown under a wrong clock is shown again in its own year");
   ok(plus(back, 2027, later) === back, "the same year is not turned twice");
 }
 
 {
-  const wrong = [null, 7, "x", [], { y: "2027" }, { y: 2026, from: { km_down: "9", crashes: -2, drinks: Number.NaN }, last: { y: 1 }, shown: {} }];
+  const wrong = [null, 7, "x", [], { y: "2027" }, { y: 2026, ends: { 2026: {}, x: 4 }, shown: {} }];
   ok(
-    wrong.every((w) => same(M.cleanBook(w), { y: 2026, from: {} })),
+    wrong.every((w) => same(M.cleanBook(w), { y: 2026, ends: {} })),
     "a damaged book is read as an empty one",
   );
+  const harmed = M.cleanBook({ y: 2027, ends: { 2026: { km_down: "9", crashes: -2, drinks: Number.NaN, fish: 3 } } });
+  ok(same(harmed.ends, { 2026: { fish: 3 } }), "and a damaged count as none");
   ok(!("year" in M.cleanChar({ v: 1, m: december })), "a record without a book gets none by being read");
 }
 

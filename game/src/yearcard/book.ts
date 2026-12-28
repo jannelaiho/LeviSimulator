@@ -9,20 +9,15 @@ export const FIRST_YEAR = 2026;
 
 export type Counts = Record<string, number>;
 
-interface Closed {
-  y: number;
-  from: Counts;
-  to: Counts;
-}
-
-/** The lifetime counters as they stood when the year began, and for the year before, also when it ended. */
+/** The lifetime counters as they stood when each closed year ended; the open year `y` runs from the latest of them. */
 export interface YearBook {
   y: number;
-  from: Counts;
-  last?: Closed;
+  ends: Record<string, Counts>;
   /** the latest year whose card has opened by itself */
   shown?: number;
 }
+
+const ENDS_KEPT = 3;
 
 /** Distances in metres. A best that was not beaten this year is null: the counters do not say how close it came. */
 export type Year = { y: number } & Record<keyof typeof SUMS, number> & Record<keyof typeof BESTS, number | null>;
@@ -48,26 +43,40 @@ export function countsOf(c: { m: Record<string, number>; s: Record<string, strin
 
 export function cleanBook(v: unknown): YearBook {
   const o = (v && typeof v === "object" ? v : {}) as Partial<Record<keyof YearBook, unknown>>;
-  if (!isYear(o.y)) return { y: FIRST_YEAR, from: {} };
-  const book: YearBook = { y: o.y, from: cleanCounts(o.from) };
-  const last = o.last as Partial<Closed> | undefined;
-  if (last && typeof last === "object" && isYear(last.y)) book.last = { y: last.y, from: cleanCounts(last.from), to: cleanCounts(last.to) };
+  if (!isYear(o.y)) return { y: FIRST_YEAR, ends: {} };
+  const book: YearBook = { y: o.y, ends: {} };
+  for (const [y, c] of Object.entries(o.ends && typeof o.ends === "object" ? o.ends : {}))
+    if (isYear(Number(y)) && Number(y) < o.y) book.ends[y] = cleanCounts(c);
   if (isYear(o.shown)) book.shown = o.shown;
   return book;
 }
 
+const closedBefore = (book: YearBook, year: number): string[] =>
+  Object.keys(book.ends)
+    .filter((y) => Number(y) < year)
+    .sort();
+
+/** Goes back as well: a device clock that was ahead closed years that have not ended, and putting it right opens them again. */
 export function turnTo(book: YearBook, year: number, now: Counts): YearBook {
-  if (year > book.y) return { ...book, y: year, from: now, last: { y: book.y, from: book.from, to: now } };
-  // a device clock that was ahead and has been put right
-  if (book.last?.y === year) return { ...book, y: year, from: book.last.from, last: undefined };
-  return book;
+  if (year === book.y) return book;
+  const all: YearBook = year > book.y ? { ...book, ends: { ...book.ends, [book.y]: now } } : book;
+  const ends = Object.fromEntries(
+    closedBefore(all, year)
+      .slice(-ENDS_KEPT)
+      .map((y) => [y, all.ends[y]]),
+  );
+  const turned: YearBook = { ...book, y: year, ends };
+  if (turned.shown !== undefined && turned.shown > year) delete turned.shown;
+  return turned;
 }
 
 export function yearIn(book: YearBook, year: number, now: Counts): Year | null {
-  const c = year === book.y ? { from: book.from, to: now } : book.last?.y === year ? book.last : null;
-  if (!c) return null;
-  const sum = (k: string): number => Math.max(0, (c.to[k] ?? 0) - (c.from[k] ?? 0));
-  const best = (k: string): number | null => ((c.to[k] ?? 0) > (c.from[k] ?? 0) ? c.to[k] : null);
+  const to = year === book.y ? now : book.ends[year];
+  if (!to) return null;
+  const before = closedBefore(book, year).at(-1);
+  const from = before ? book.ends[before] : {};
+  const sum = (k: string): number => Math.max(0, (to[k] ?? 0) - (from[k] ?? 0));
+  const best = (k: string): number | null => ((to[k] ?? 0) > (from[k] ?? 0) ? to[k] : null);
   return {
     y: year,
     down: sum(SUMS.down),

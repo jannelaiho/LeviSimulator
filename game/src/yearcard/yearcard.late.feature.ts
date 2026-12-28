@@ -154,11 +154,13 @@ export default defineFeature("yearcard", {
     let settled = 0;
     let playing = "";
     let again = false;
+    // a book that may not be written (a date moved by hand) cannot remember it
+    let opened = 0;
     ctx.onFrame("afterNpcs", (f) => {
       if (!f.playing) return;
       const s = f.state;
       const id = profiles.playing?.id ?? "";
-      if (id !== playing) (playing = id), (settled = 0), (again = false), pop.hide();
+      if (id !== playing) (playing = id), (settled = 0), (again = false), (opened = 0), pop.hide();
       if (!f.paused) aside.moved(f.pos.x, f.pos.z, f.dt, s.player.mode === "lift");
       if (pop.isOpen() && ctx.ui.overlayOpen()) pop.hide();
       if (pop.isOpen() && aside.gives()) {
@@ -173,8 +175,9 @@ export default defineFeature("yearcard", {
       if (popCardOpen() || ctx.ui.overlayOpen() || s.blackout || s.player.mode === "crashed" || newYearShowing() || racePlateUp()) return;
       if (!aside.still || ctx.maybe("today")?.due()) return;
       const now = current();
-      if (!now || !worthOpening(now.year) || (!again && now.book.shown === now.year.y)) return;
+      if (!now || !worthOpening(now.year) || (!again && (now.book.shown === now.year.y || opened === now.year.y))) return;
       again = false;
+      opened = now.year.y;
       show(true);
     });
     ctx.debug("yearcard", { show: () => show(false), current, hide: pop.hide });

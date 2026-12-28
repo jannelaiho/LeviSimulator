@@ -30,11 +30,12 @@ done
 
 if [ -z "$json" ]; then
   repo=${repo:-${GITHUB_REPOSITORY:-$(git -C "$(dirname -- "$0")" remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#(\.git)?/?$##')}}
-  from=$(($(date +%s) - days * 86400))
+  now=$(date +%s)
+  from=$((now - days * 86400))
   since=$(jq -nr --argjson t "$from" '$t | todate')
   json=$(mktemp)
   trap 'rm -f "$json" "$json.day" "$json.all"' EXIT
-  merged_prs workflow-notes "$repo" "$from" "$json"
+  merged_prs workflow-notes "$repo" "$from" "$now" "$json"
   echo "# Workflow notes: merged since $since"
 else
   echo "# Workflow notes"

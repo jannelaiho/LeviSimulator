@@ -1,13 +1,12 @@
 # Sourced by the tools that list merged pull requests; needs bash, gh and jq.
-# merged_prs WHO REPO FROM FILE writes every pull request merged from FROM (seconds since 1970) until now to FILE, as a list of
+# merged_prs WHO REPO FROM UNTIL FILE writes every pull request merged between two times (seconds since 1970) to FILE, as a list of
 # {number,title,body,url} ordered by number. When GitHub leaves some out, it says so in WHO's name and returns 1.
 # GitHub's search returns at most 1000 results, fewer than a busy week merges, so it asks for one day at a time.
 merged_prs() {
-  local who=$1 repo=$2 from=$3 file=$4 now to range total got
-  now=$(date +%s)
+  local who=$1 repo=$2 from=$3 until=$4 file=$5 to range total got
   : >"$file.all"
-  while [ "$from" -lt "$now" ]; do
-    to=$((from + 86400 < now ? from + 86400 : now))
+  while [ "$from" -lt "$until" ]; do
+    to=$((from + 86400 < until ? from + 86400 : until))
     range=$(jq -nr --argjson from "$from" --argjson to "$to" '"\($from | todate)..\($to | todate)"') || return 1
     gh api -X GET search/issues --paginate -f per_page=100 -f q="repo:$repo is:pr is:merged merged:$range" >"$file.day" || return 1
     total=$(jq -s 'map(.total_count) | max // 0' "$file.day") || return 1

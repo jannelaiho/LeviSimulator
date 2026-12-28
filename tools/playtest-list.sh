@@ -51,7 +51,7 @@ if [ -z "$json" ]; then
   esac
   json=$(mktemp)
   trap 'rm -f "$json" "$json.day" "$json.all"' EXIT
-  merged_prs playtest-list "$repo" "$from" "$json"
+  merged_prs playtest-list "$repo" "$from" "$(date +%s)" "$json"
   echo "# Playtest checklist: merged since $since"
 else
   echo "# Playtest checklist"

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ordered, parseHeader, remember, scanJobs } from "./e2e/jobs.mjs";
-import { affected, flagsInDiff, loadMap, mainParents, mergedFromMain } from "./e2e/affected.mjs";
+import { affected, flagsInDiff, HARNESS, loadMap, mainParents, mergedFromMain, onlyPassesOn } from "./e2e/affected.mjs";
 
 const game = fileURLToPath(new URL("..", import.meta.url));
 const repo = path.join(game, "..");
@@ -110,6 +110,28 @@ r = pick(["game/src/net/protocol.ts"]);
 ok(!r.tests.has("ghost") && !r.tests.has("cloudsave"), "a shared file does not pick every test that would match it");
 r = pick(["game/tests/e2e/lib.mjs"]);
 ok(r.full.length === 1, "the e2e harness means the full suite");
+ok(map.full.includes(HARNESS), "the harness is one of the files that mean the full suite");
+r = pick([HARNESS, "game/tests/e2e/helpers/skis.mjs"], { passesOn: true, scripts: { ghost: 'import { x } from "../helpers/skis.mjs";' } });
+ok(
+  r.full.length === 0 && names(r) === [...map.smoke, "ghost"].sort().join(" "),
+  `a harness that only passes a helper on picks that helper's tests and the smoke set (${names(r)})`,
+);
+r = pick([HARNESS, "game/tests/e2e/run.sh"], { passesOn: true });
+ok(r.full.length === 1, "and hides no other harness file");
+const diffOf = (...lines) => ["--- a/lib.mjs", "+++ b/lib.mjs", "@@ -10,0 +11 @@", ...lines].join("\n");
+const newHelper = '+export { sledge } from "./helpers/sledge.mjs";';
+for (const [diff, want, what] of [
+  [diffOf(newHelper), true, "a new re-export line"],
+  [diffOf('+import { a, b as c } from "./helpers/a.mjs";', '+export * as sledges from "./helpers/sledge.mjs";', "+"), true, "new import and re-export lines"],
+  [diffOf("+export {", "+  sledge,", "+  tube,", '+} from "./helpers/sledge.mjs";'), true, "a re-export over several lines"],
+  [diffOf('-export { sledge } from "./helpers/old.mjs";', newHelper), false, "a changed re-export line"],
+  [diffOf('-export { sledge } from "./helpers/sledge.mjs";'), false, "a removed re-export line"],
+  [diffOf(newHelper, "+export const SLACK = 9;"), false, "a re-export with other code"],
+  [diffOf('+import "./helpers/patch.mjs";'), false, "an import that is only run"],
+  [diffOf("+  sledge,"), false, "a name added to an older statement"],
+  ["", false, "no diff"],
+])
+  ok(onlyPassesOn(diff) === want, `${what} ${want ? "only passes a helper on" : "counts as a change to the harness"}`);
 r = pick(["game/tests/e2e/run.sh"]);
 ok(r.full.length === 1, "a change to run.sh means the full suite");
 r = pick(["game/src/player/actions.ts"], { cap: null });

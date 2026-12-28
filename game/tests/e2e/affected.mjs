@@ -22,7 +22,19 @@ export const loadMap = (jobs = scanJobs()) => {
 
 export const matches = (entry, file) => (entry.endsWith("/") ? file.startsWith(entry) : file === entry);
 
-export function affected(files, map, { flags = [], scripts = {}, smoke = true, cap = map.cap ?? null } = {}) {
+/** The harness: a new helper for step files is passed on by a line here. */
+export const HARNESS = "game/tests/e2e/lib.mjs";
+const PASSED_ON = /^(import|export)\s+(\*(\s+as\s+\w+)?|\{[^{}]*\}|\w+)\s+from\s+"[^"\n]+";$/gm;
+
+/** Whether a diff (`-U0`) only adds whole `import … from` and `export … from` statements. */
+export function onlyPassesOn(diff) {
+  const changed = diff.split("\n").filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---) /.test(l));
+  if (!changed.length || changed.some((l) => l.startsWith("-"))) return false;
+  const added = changed.map((l) => l.slice(1)).join("\n");
+  return !added.replace(PASSED_ON, "").trim();
+}
+
+export function affected(files, map, { flags = [], scripts = {}, smoke = true, cap = map.cap ?? null, passesOn = false } = {}) {
   const full = [];
   const tests = new Map();
   const named = new Set();
@@ -39,6 +51,7 @@ export function affected(files, map, { flags = [], scripts = {}, smoke = true, c
   for (const f of files) {
     if (ignore.some((r) => r.test(f))) continue;
     code = true;
+    if (passesOn && f === HARNESS) continue;
     if (map.full.some((e) => matches(e, f))) {
       full.push(f);
       continue;
@@ -139,15 +152,16 @@ function main() {
   const changed = [...new Set([...lines(git(["diff", "--name-only", "--no-renames", from])), ...dirty])];
   const merged = mergedFromMain(from, changed, dirty);
   const files = changed.filter((f) => !merged.has(f));
-  const flagBase = mainParents(from)[0] ?? from;
-  const flags = flagsInDiff(git(["diff", "-U0", "--no-renames", flagBase, "--", "game/src/flags.ts"]));
+  const ownBase = mainParents(from)[0] ?? from;
+  const flags = flagsInDiff(git(["diff", "-U0", "--no-renames", ownBase, "--", "game/src/flags.ts"]));
+  const passesOn = onlyPassesOn(git(["diff", "-U0", "--no-renames", ownBase, "--", HARNESS]));
   const map = loadMap();
   const scripts = {};
   for (const [name, t] of Object.entries(map.tests)) {
     const p = path.join(HERE, "tests", t.script);
     if (fs.existsSync(p)) scripts[name] = fs.readFileSync(p, "utf8");
   }
-  const r = affected(files, map, { flags, scripts, smoke, ...(capped ? {} : { cap: null }) });
+  const r = affected(files, map, { flags, scripts, smoke, passesOn, ...(capped ? {} : { cap: null }) });
   console.log(`${files.length} files changed since ${base}`);
   const flagsTs = fs.readFileSync("game/src/flags.ts", "utf8");
   const off = flags.filter((fl) => new RegExp(`^export const ${fl.toUpperCase()}_ENABLED: boolean = false;`, "m").test(flagsTs) && map.flags[fl]?.length);

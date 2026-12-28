@@ -67,7 +67,11 @@ const SKI_AHEAD_R = 300;
 /** metres: none new farther than this from every player while I send so many ahead of them from outside my area */
 const SKI_AHEAD_NEAR = 220;
 const SKI_AHEAD_MAX = 8;
-/** seconds I go on sending a skier who was near or ahead of a player: they may only have looked away */
+/** metres from me: one farther off is not sent for the first time; less than KEEP_R, or they would soon be dropped again */
+const SKI_START_R = 370;
+/** metres: a friend this far from me may be near the end of my reach, where a skier would come before their eyes */
+const FRIEND_AWAY_M = 100;
+/** seconds I go on sending a skier farther than SKI_AHEAD_NEAR from everybody who is no longer ahead of a player: they may only have looked away */
 const SKI_AHEAD_KEEP_S = 10;
 /** metres above a friend's feet from which they look: their camera is behind them, so higher up the slope */
 const FRIEND_EYE_M = 5;
@@ -823,14 +827,15 @@ export class NpcShare {
       const seen = outside && this.seenAhead(at.x, at.z);
       // the look tells a skier still on its way from a pooled one that has respawned elsewhere as someone new
       if (outside && !(o && o.look === sk.look && o.t < SKI_STALE_S)) {
-        if (seen && !ceded && far < SKI_AHEAD_R && !(sk.offLift && this.liftStranger)) this.aheads.push({ sk, at, d: this.audienceDist(at.x, at.z) });
+        const starts = seen && !ceded && far < SKI_START_R && !(sk.offLift && this.liftStranger);
+        if (starts && !this.startles(px, pz, at.x, at.z)) this.aheads.push({ sk, at, d: this.audienceDist(at.x, at.z) });
         return;
       }
       // every taker is shown the whole area it cedes to me, however far off it is; the nearest only orders the entries
       const d = this.takerDist(sk.x, sk.z);
       const near = this.audienceDist(at.x, at.z);
       if (o && (seen || !outside)) o.lost = 0;
-      if (outside && (near > SKI_R + SKI_SEE || !o || o.lost > SKI_AHEAD_KEEP_S)) return;
+      if (outside && near > ((o?.lost ?? 0) > SKI_AHEAD_KEEP_S ? SKI_AHEAD_NEAR : SKI_R + SKI_SEE)) return;
       if (seen && near > SKI_R) this.sentAhead.push(at);
       if (sk.offLift) {
         if (!this.liftStranger) this.fromLifts.push({ sk, d });
@@ -867,6 +872,20 @@ export class NpcShare {
     return false;
   }
 
+  /** somebody sent only now would appear close before a friend who is far from me: they wait until that friend cannot see them, or I am near */
+  private startles(px: number, pz: number, x: number, z: number): boolean {
+    const t = this.audience;
+    const { world } = this.d;
+    for (let i = 0; i < t.length; i += 2) {
+      const fx = t[i],
+        fz = t[i + 1];
+      const d = Math.hypot(x - fx, z - fz);
+      if (d > SKI_AHEAD_NEAR || Math.hypot(fx - px, fz - pz) < FRIEND_AWAY_M || !faces(this.audienceYaws[i / 2], x - fx, z - fz, d)) continue;
+      if (!behindGround(world, fx, world.heightAt(fx, fz) + FRIEND_EYE_M, fz, x, world.heightAt(x, z), z)) return true;
+    }
+    return false;
+  }
+
   private pickSkier(sk: SharedSkier, d: number): void {
     const o = this.owned.get(sk);
     if (this.due(o)) this.pick(sk, sk.look, NPC_KIND.skier, d);
@@ -890,7 +909,7 @@ export class NpcShare {
     const me = this.d.getState().player;
     const far = Math.hypot(x - me.x, z - me.z);
     // farther from me than this a skier is not sent until they ski nearer
-    if (this.audience.length === 0 || far > SKI_AHEAD_R + SOON_NEAR_M) return false;
+    if (this.audience.length === 0 || far > SKI_START_R + SOON_NEAR_M) return false;
     const { world } = this.d;
     for (const r of this.d.net.remotes.map.values()) {
       const s = r.cur;

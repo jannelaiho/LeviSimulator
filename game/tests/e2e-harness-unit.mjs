@@ -190,6 +190,38 @@ console.log("W", await worldTo(page, 700), frames);`,
 ok(has(framed, /^P picture 2 2$/), "a screenshot of a standing seeded page asks for a draw and runs the frames for it");
 ok(has(framed, /^W true 4$/), "and worldTo runs frames there, so that the game reads the new time");
 
+const midnight = fake(
+  "midnight",
+  `import { beforeMidnight } from ${JSON.stringify(lib)};
+const state = { time: 100, clockShared: false };
+globalThis.window = { __levi: { state }, __leviNet: { client: { status: "idle" } }, __leviClock: { debugOffsetMs: 0, timeScale: 0.5 } };
+const asked = [];
+const page = {
+  evaluate: async (fn, arg) => (arg?.m !== undefined && asked.push(arg.m), fn(arg)),
+  waitForFunction: async () => ({ jsonValue: async () => true }),
+};
+for (const time of [600, 1440 + 10, 2 * 1440 - 6]) {
+  state.time = time;
+  asked.length = 0;
+  await beforeMidnight([page]);
+  console.log("M", time, state.time, asked.join());
+}
+const own = (time) => {
+  const w = { ...window, __levi: { state: { time, clockShared: false } } };
+  return { state: w.__levi.state, evaluate: async (fn, arg) => ((globalThis.window = w), (w.__levi.state.time += 0.05), fn(arg)), waitForFunction: page.waitForFunction };
+};
+const apart = [own(1430), own(840)];
+await beforeMidnight(apart);
+console.log("A", ...apart.map((p) => Math.round(p.state.time)));
+await beforeMidnight([page], 0).catch((e) => console.log("E", e.message));`,
+  [],
+  {},
+);
+ok(has(midnight, /^M 600 1424 1424$/), "beforeMidnight goes forward to 23:44 of the same day");
+ok(has(midnight, /^M 1450 2864 720,1424$/), "just after a midnight it goes by noon, so that the next one is not taken for the last");
+ok(has(midnight, /^A 1431 1431$/), "one page already past brings the others to its time, not over its midnight");
+ok(has(midnight, /^M 2874 2874 $/) && has(midnight, /^E beforeMidnight: /), "a page already that close stays, and a number outside 1 to 120 throws");
+
 const hours = fake(
   "hours",
   `import { setClock, worldTo, worldTogether } from ${JSON.stringify(lib)};

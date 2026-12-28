@@ -64,14 +64,16 @@ to one decision a day and keep code moving:
   Write in the new one which other workflow pull requests are open.
 - Review it as a risky change (the silent-failure-hunter and pr-test-analyzer first, then the code-reviewer, which posts, as the `review` skill says) and check the YAML with `actionlint` when it is available
   (a release binary from `github.com/rhysd/actionlint`).
-  Try the change before the merge when it can be: a workflow that is already on `main` with `workflow_dispatch` runs
-  the branch's version of the file with
+  Try the change before the merge when it can be. A workflow that runs on `pull_request` (`t0.yml`) already runs your
+  version on the pull request itself; one on `pull_request_target` runs the base branch's. A workflow that is already on
+  `main` with `workflow_dispatch` runs the branch's version of the file with
   `gh api -X POST repos/{owner}/{repo}/actions/workflows/<file>.yml/dispatches -f ref=<branch>` (add `-f 'inputs[name]=value'`
-  for its inputs). A job guarded by `github.ref == 'refs/heads/main'` is skipped there. Such a run is real, with the
-  repository's token and secrets: never dispatch a branch's version of a workflow that deploys, releases or merges
-  (`deploy.yml`, `auto-release.yml`, `rollback.yml`), or of one that deletes branches or writes the draft release or the
-  board. Otherwise (a new workflow, no `workflow_dispatch`, dispatch refused), the pull request says how the first run
-  after merging will be checked.
+  for its inputs). Such a run is real, with the repository's token and secrets, and joins the workflow's `concurrency`
+  group even when its jobs are skipped, so it can cancel or replace a run of `main`. Never dispatch a branch's version of
+  `deploy.yml`, `auto-release.yml`, `rollback.yml`, `main-check.yml`, `preview.yml`, `preview-branch.yml`,
+  `delete-merged-branch.yml`, `draft-release.yml`, `board-status.yml` or any other that deploys, releases, merges, deletes
+  or writes, and never remove a `refs/heads/main` guard to try a change (a guarded job is skipped on a branch). Otherwise,
+  the pull request says how the first run after merging will be checked.
 - Do not ask the owner per pull request. Write `Waiting for: owner merge (workflow batch)` in its description
   and leave it ready for review. The coordinator collects every ready workflow pull request and asks the owner once,
   on one decision card, then squash-merges each approved one with `tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --checks-passed --confirm` run from the session (the workflow token may

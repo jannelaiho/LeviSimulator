@@ -3,15 +3,14 @@ import { FIRST_YEAR, type Year } from "./book";
 import { BOXES, boxesOf, kmText, linesOf, remarkOf, totalKm } from "./lines";
 
 /** The paper is a skier's kilometre card of the 1970s: a folded card in one printing ink, a box crossed off in pencil for each kilometre, typed remarks, a club's date stamp. */
-export const HALF_W = 270;
-export const HALF_H = 250;
-export const sizeOf = (upright: boolean): { w: number; h: number } => (upright ? { w: HALF_W, h: HALF_H * 2 } : { w: HALF_W * 2, h: HALF_H });
+const HALF_W = 270;
+export const CARD_W = HALF_W * 2;
+export const CARD_H = 250;
 
 export interface Sheet {
   y: Year;
   name: string;
   stamped: string;
-  upright: boolean;
 }
 
 type Pen = CanvasRenderingContext2D;
@@ -84,24 +83,21 @@ function byHand(g: Pen, text: string, x: number, base: number, h: number, seed: 
   return w;
 }
 
-function stock(g: Pen, w: number, h: number, upright: boolean): void {
+function stock(g: Pen): void {
   g.fillStyle = CARD;
-  g.fillRect(0, 0, w, h);
+  g.fillRect(0, 0, CARD_W, CARD_H);
   const rnd = rng(1974);
   for (let i = 0; i < 620; i++) {
     g.fillStyle = i % 3 ? "rgba(50,70,48,.09)" : "rgba(255,255,244,.2)";
-    g.fillRect(rnd() * w, rnd() * h, 0.6 + rnd() * 3.5, 0.6);
+    g.fillRect(rnd() * CARD_W, rnd() * CARD_H, 0.6 + rnd() * 3.5, 0.6);
   }
-  const [x1, y1] = upright ? [0, 7] : [7, 0];
-  const cx = upright ? 0 : HALF_W;
-  const cy = upright ? HALF_H : 0;
-  const fold = g.createLinearGradient(cx - x1, cy - y1, cx + x1, cy + y1);
+  const fold = g.createLinearGradient(HALF_W - 7, 0, HALF_W + 7, 0);
   fold.addColorStop(0, "rgba(30,45,30,0)");
   fold.addColorStop(0.48, "rgba(30,45,30,.2)");
   fold.addColorStop(0.52, "rgba(255,255,245,.45)");
   fold.addColorStop(1, "rgba(255,255,245,0)");
   g.fillStyle = fold;
-  g.fillRect(cx - x1, cy - y1, upright ? w : 14, upright ? 14 : h);
+  g.fillRect(HALF_W - 7, 0, 14, CARD_H);
 }
 
 function boxesHalf(g: Pen, y: Year): void {
@@ -147,7 +143,7 @@ function boxesHalf(g: Pen, y: Year): void {
 
   g.fillStyle = PRINT;
   g.font = `10.5px ${FACE}`;
-  g.fillText(y.y === FIRST_YEAR ? "Counted since 5 December. A short year." : "A box is crossed when it is full.", EDGE, HALF_H - 13);
+  g.fillText(y.y === FIRST_YEAR ? "Counted since 6 December. A short year." : "A box is crossed when it is full.", EDGE, CARD_H - 13);
 }
 
 function linesHalf(g: Pen, o: Sheet): void {
@@ -193,17 +189,17 @@ function linesHalf(g: Pen, o: Sheet): void {
   g.fillText(remarkOf(o.y), EDGE + 50, foot + 18, right - EDGE - 50);
 
   g.fillStyle = PRINT;
-  g.fillRect(EDGE, HALF_H - 22, 118, 0.8);
+  g.fillRect(EDGE, CARD_H - 22, 118, 0.8);
   g.font = `10.5px ${FACE}`;
-  g.fillText("Pappa Pertti, keeper of the tracks", EDGE, HALF_H - 11);
+  g.fillText("Pappa Pertti, keeper of the tracks", EDGE, CARD_H - 11);
   g.save();
-  g.translate(EDGE + 10, HALF_H - 47);
+  g.translate(EDGE + 10, CARD_H - 47);
   g.transform(1.08, 0, 0, 0.86, 0, 0);
   pencil(g, 1.3);
   g.globalAlpha = 0.9;
   g.stroke(new Path2D(SIGNATURE));
   g.restore();
-  stamp(g, right - 36, HALF_H - 33, o.stamped);
+  stamp(g, right - 36, CARD_H - 33, o.stamped);
 }
 
 function stamp(g: Pen, x: number, y: number, date: string): void {
@@ -240,9 +236,9 @@ const boxAt = (i: number): { x: number; y: number } => ({
 });
 
 /** Crosses the boxes from number `from` up to, not including, number `to`, on a card already drawn. */
-export function crossBoxes(c: HTMLCanvasElement, upright: boolean, from: number, to: number): void {
+export function crossBoxes(c: HTMLCanvasElement, from: number, to: number): void {
   const g = c.getContext("2d")!;
-  const px = c.width / sizeOf(upright).w;
+  const px = c.width / CARD_W;
   g.save();
   g.setTransform(px, 0, 0, px, 0, 0);
   for (let i = from; i < to; i++) {
@@ -264,15 +260,14 @@ export function crossBoxes(c: HTMLCanvasElement, upright: boolean, from: number,
 
 /** The card with everything on it but the crosses. */
 export function drawCard(o: Sheet, px: number): HTMLCanvasElement {
-  const { w, h } = sizeOf(o.upright);
   const c = document.createElement("canvas");
-  c.width = Math.round(w * px);
-  c.height = Math.round(h * px);
+  c.width = Math.round(CARD_W * px);
+  c.height = Math.round(CARD_H * px);
   const g = c.getContext("2d")!;
   g.scale(px, px);
-  stock(g, w, h, o.upright);
+  stock(g);
   boxesHalf(g, o.y);
-  g.translate(o.upright ? 0 : HALF_W, o.upright ? HALF_H : 0);
+  g.translate(HALF_W, 0);
   linesHalf(g, o);
   return c;
 }

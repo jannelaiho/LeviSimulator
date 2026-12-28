@@ -6,10 +6,11 @@ import { helsinkiParts } from "../season/calendar";
 import { newYearShowing } from "../season/newYearNow";
 import { StepAside } from "../today/stepAside";
 import { closeButton } from "../ui/closeButton";
+import { TOUCH } from "../ui/device";
 import { popCard, popCardOpen, racePlateUp } from "../ui/popCard";
 import { cleanBook, countsOf, turnTo, yearIn, type Year, type YearBook } from "./book";
 import { boxesOf, cardYear, hasAny, spoken, totalKm, worthOpening } from "./lines";
-import { crossBoxes, drawCard, sizeOf } from "./paper";
+import { CARD_H, CARD_W, crossBoxes, drawCard } from "./paper";
 
 declare module "../features/context" {
   interface Handles {
@@ -23,11 +24,12 @@ const CHECK_S = 1;
 const CROSS_MS = 1500;
 const PAGE_MARGIN = 28;
 const UNDER_PAPER = 72;
+const SHARP = 2;
 const SAVED_PX = 3;
 
 const CSS = `
-.yearcard.pop-card{box-sizing:border-box;padding:8px;width:min(calc(100vw - 20px),760px,calc((100vh - ${PAGE_MARGIN + UNDER_PAPER}px)*${2 * 1.08} + 16px))}
-.yearcard.pop-card.upright{width:min(calc(100vw - 20px),440px,calc((100vh - ${PAGE_MARGIN + UNDER_PAPER}px)*.54 + 16px))}
+.yearcard.pop-card{box-sizing:border-box;padding:8px;width:min(calc(100vw - 20px),760px,calc((100vh - ${PAGE_MARGIN + UNDER_PAPER}px)*${CARD_W / CARD_H} + 16px))}
+html.phone:has(.yearcard.show) .tc{visibility:hidden}
 .yearcard canvas{display:block;width:100%;height:auto;border-radius:2px}
 .yearcard.pop-card footer{display:flex;justify-content:flex-end;gap:8px;position:static;padding:8px 0 0}
 `;
@@ -68,47 +70,41 @@ export default defineFeature("yearcard", {
       const now = yearNow();
       const y = cardYear(season(), now);
       if (y === null) return null;
-      const counts = countsOf(m.c.m);
+      const counts = countsOf(m.c);
       const book = turnTo(cleanBook(m.c.year), now, counts);
       const year = yearIn(book, y, counts);
       return year && hasAny(year) ? { name: m.who.name, book, year } : null;
     }
 
     let drawing = 0;
-    let upright = false;
-    const isUpright = (): boolean => innerHeight > innerWidth;
     const stamped = (): string => {
       const s = season();
       return `${s.day}.${s.month}.${yearNow()}`;
     };
 
-    function draw(name: string, y: Year, byHand: boolean): void {
+    function draw(name: string, y: Year): void {
       cancelAnimationFrame(drawing);
-      upright = isUpright();
-      card.classList.toggle("upright", upright);
-      const wide = card.clientWidth || sizeOf(upright).w;
-      const paper = drawCard({ y, name, stamped: stamped(), upright }, (wide / sizeOf(upright).w) * Math.min(2, devicePixelRatio || 1));
+      const paper = drawCard({ y, name, stamped: stamped() }, ((card.clientWidth || CARD_W) / CARD_W) * SHARP);
       paper.setAttribute("role", "img");
       paper.setAttribute("aria-label", spoken(name, y));
-      card.querySelector("canvas")?.remove();
       card.prepend(paper);
       const all = boxesOf(totalKm(y)).crossed;
-      if (!byHand || calmMotion()) return crossBoxes(paper, upright, 0, all);
+      if (calmMotion()) return crossBoxes(paper, 0, all);
       const from = performance.now() + 350;
       let done = 0;
       const step = (now: number): void => {
         if (!paper.isConnected) return;
         const to = Math.min(all, Math.floor((Math.max(0, now - from) / CROSS_MS) * all));
-        crossBoxes(paper, paper.width < paper.height, done, to);
-        done = Math.max(done, to);
+        crossBoxes(paper, done, to);
+        done = to;
         if (done < all) drawing = requestAnimationFrame(step);
       };
       drawing = requestAnimationFrame(step);
     }
 
     function save(name: string, y: Year): void {
-      const paper = drawCard({ y, name, stamped: stamped(), upright: false }, SAVED_PX);
-      crossBoxes(paper, false, 0, boxesOf(totalKm(y)).crossed);
+      const paper = drawCard({ y, name, stamped: stamped() }, SAVED_PX);
+      crossBoxes(paper, 0, boxesOf(totalKm(y)).crossed);
       paper.toBlob((png) => {
         if (!png) return ctx.toast("The picture could not be made.", "bad");
         const url = URL.createObjectURL(png);
@@ -121,7 +117,7 @@ export default defineFeature("yearcard", {
       if (!now) return;
       aside.opened(auto);
       card.innerHTML = `<footer><button type="button" data-a="save">Save picture</button>${closeButton()}</footer>`;
-      draw(now.name, now.year, true);
+      draw(now.name, now.year);
       card.onclick = (e) => {
         const a = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-a]")?.dataset.a;
         if (a === "close") pop.hide();
@@ -131,12 +127,11 @@ export default defineFeature("yearcard", {
       keep({ ...now.book, shown: now.year.y });
     }
 
-    const turned = (): void => {
-      if (!pop.isOpen() || upright === isUpright()) return;
-      const now = current();
-      if (now) draw(now.name, now.year, false);
+    // on a phone the card stands over the buttons, so a tap beside it gives them back
+    const beside = (e: PointerEvent): void => {
+      if (TOUCH && pop.isOpen() && !card.contains(e.target as Node)) pop.hide();
     };
-    addEventListener("resize", turned);
+    addEventListener("pointerdown", beside, true);
 
     let who = "";
     let key = "";
@@ -150,7 +145,7 @@ export default defineFeature("yearcard", {
       key = day;
       record = m.c;
       const was = m.c.year === undefined ? null : cleanBook(m.c.year);
-      const book = turnTo(was ?? cleanBook(undefined), yearNow(), countsOf(m.c.m));
+      const book = turnTo(was ?? cleanBook(undefined), yearNow(), countsOf(m.c));
       if (book !== was) keep(book);
     }
 
@@ -183,7 +178,7 @@ export default defineFeature("yearcard", {
       show(true);
     });
     ctx.debug("yearcard", { show: () => show(false), current, hide: pop.hide });
-    ctx.onDispose(() => (removeEventListener("resize", turned), cancelAnimationFrame(drawing), pop.hide(), card.remove(), style.remove()));
+    ctx.onDispose(() => (removeEventListener("pointerdown", beside, true), cancelAnimationFrame(drawing), pop.hide(), card.remove(), style.remove()));
     return { ready: () => current() !== null, show: () => show(false) };
   },
 });

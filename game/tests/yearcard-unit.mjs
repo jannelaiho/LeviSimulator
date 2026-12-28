@@ -7,7 +7,7 @@ const out = await build({
     contents: [
       `export * from "./src/yearcard/book.ts";`,
       `export * from "./src/yearcard/lines.ts";`,
-      `export { cleanChar } from "./src/achievements/engine.ts";`,
+      `export { AchEngine, cleanChar, freshChar, METRICS } from "./src/achievements/engine.ts";`,
       `export { seasonAt } from "./src/season/calendar.ts";`,
       `export { renderRecap } from "./src/recap/model.ts";`,
     ].join("\n"),
@@ -30,29 +30,41 @@ const ok = (c, m) => {
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-const december = { km_down: 37_420, km_xc: 6_310, lift_rides: 28, crashes: 19, fish: 7, drinks: 12, arrests: 1, "b:ski.speed": 83.2, "b:ski.jump": 24.6 };
-const later = { ...december, km_down: 50_000, lift_rides: 40, crashes: 20, "b:ski.speed": 90 };
-const plus = (book, year, m) => M.turnTo(book, year, M.countsOf(m));
+const lifts = (n) => Array.from({ length: n }, (_, i) => `lift${i}`);
+const of = (m, n = 0) => M.countsOf({ m, s: { lifts: lifts(n) } });
+const december = { km_down: 37_420, km_xc: 6_310, crashes: 19, fish: 7, drinks: 12, arrests: 1, "b:ski.speed": 83.2, "b:ski.jump": 24.6 };
+const later = { ...december, km_down: 50_000, crashes: 20, "b:ski.speed": 90 };
+const plus = (book, year, m, n) => M.turnTo(book, year, of(m, n));
+
+{
+  ok(
+    M.KEPT.every((k) => M.METRICS.has(k)),
+    `the achievements save every count the card reads: ${M.KEPT.filter((k) => !M.METRICS.has(k)).join(", ") || "all"}`,
+  );
+  const e = new M.AchEngine(M.freshChar(), { lifts: 27, venues: 40 });
+  e.add("km_down", 1200);
+  e.put("lifts", "a");
+  e.put("lifts", "b");
+  const y = M.yearIn(M.cleanBook(undefined), 2026, M.countsOf(e.c));
+  ok(y.down === 1200 && y.lifts === 2, "what is counted in play is what the card shows");
+}
 
 {
   const book = M.cleanBook(undefined);
-  const y = M.yearIn(book, 2026, M.countsOf(december));
-  ok(y.down === 37_420 && y.lifts === 28 && y.speed === 83.2, "an old save without a book shows all it had counted in 2026");
+  const y = M.yearIn(book, 2026, of(december, 9));
+  ok(y.down === 37_420 && y.lifts === 9 && y.speed === 83.2, "an old save without a book shows all it had counted in 2026");
 
-  const turned = plus(book, 2027, december);
+  const turned = plus(book, 2027, december, 9);
   const back = M.cleanChar(JSON.parse(JSON.stringify({ v: 1, m: later, year: turned }))).year;
-  ok(same(M.yearIn(back, 2026, M.countsOf(later)), y), "in January, saved and brought to another device, the card still shows 2026 as it ended");
-  const next = M.yearIn(back, 2027, M.countsOf(later));
-  ok(next.down === 12_580 && next.lifts === 12 && next.falls === 1 && next.drinks === 0, "2027 counts from its own first day");
+  ok(same(M.yearIn(back, 2026, of(later, 14)), y), "in January, saved and brought to another device, the card still shows 2026 as it ended");
+  const next = M.yearIn(back, 2027, of(later, 14));
+  ok(next.down === 12_580 && next.lifts === 5 && next.falls === 1 && next.drinks === 0, "2027 counts from its own first day");
   ok(next.speed === 90 && next.jump === null, "a best is this year's only when it was beaten this year");
   ok(M.linesOf(next).find((l) => l.label === "Longest jump").value === "", "a best that is not known is left empty, not called nothing");
 
-  ok(
-    M.yearIn(back, 2025, M.countsOf(later)) === null && M.yearIn(plus(back, 2029, later), 2028, M.countsOf(later)) === null,
-    "a year that nobody kept has no card",
-  );
+  ok(M.yearIn(back, 2025, of(later, 14)) === null && M.yearIn(plus(back, 2029, later), 2028, of(later, 14)) === null, "a year that nobody kept has no card");
   const again = plus(plus(book, 2030, december), 2026, later);
-  ok(M.yearIn(again, 2026, M.countsOf(later)).down === 50_000 && again.y === 2026, "a clock that was years ahead and is put right loses nothing");
+  ok(M.yearIn(again, 2026, of(later, 14)).down === 50_000 && again.y === 2026, "a clock that was years ahead and is put right loses nothing");
   ok(plus(back, 2027, later) === back, "the same year is not turned twice");
 }
 
@@ -66,7 +78,7 @@ const plus = (book, year, m) => M.turnTo(book, year, M.countsOf(m));
 }
 
 {
-  const y = { ...M.yearIn(M.cleanBook(undefined), 2026, {}), y: 2026 };
+  const y = { ...M.yearIn(M.cleanBook(undefined), 2026, of({})), y: 2026 };
   ok(!M.hasAny(y) && !M.worthOpening(y), "a character who has done nothing gets no card");
   for (const [km, step, crossed] of [
     [0.9, 1, 0],

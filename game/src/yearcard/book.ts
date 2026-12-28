@@ -1,8 +1,8 @@
 import { isInt } from "../net/checks.ts";
 
-const SUMS = { down: "km_down", xc: "km_xc", lifts: "lift_rides", falls: "crashes", fish: "fish", drinks: "drinks", arrests: "arrests" } as const;
+const SUMS = { down: "km_down", xc: "km_xc", lifts: "lifts", falls: "crashes", fish: "fish", drinks: "drinks", arrests: "arrests" } as const;
 const BESTS = { speed: "b:ski.speed", jump: "b:ski.jump" } as const;
-const KEPT = [...Object.values(SUMS), ...Object.values(BESTS)];
+export const KEPT: readonly string[] = [...Object.values(SUMS), ...Object.values(BESTS)];
 
 /** The game's first year: whatever was counted before books were kept belongs to it. */
 export const FIRST_YEAR = 2026;
@@ -29,22 +29,29 @@ export type Year = { y: number } & Record<keyof typeof SUMS, number> & Record<ke
 
 const isYear = (v: unknown): v is number => isInt(v, FIRST_YEAR, 9999);
 
-export function countsOf(m: unknown): Counts {
-  const src = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
+function cleanCounts(v: unknown): Counts {
+  const src = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const out: Counts = {};
   for (const k of KEPT) {
-    const v = src[k];
-    if (typeof v === "number" && Number.isFinite(v) && v > 0) out[k] = v;
+    const n = src[k];
+    if (typeof n === "number" && Number.isFinite(n) && n > 0) out[k] = n;
   }
   return out;
+}
+
+/** A metric kept as a list of different things counts as many as the list is long. */
+export function countsOf(c: { m: Record<string, number>; s: Record<string, string[]> }): Counts {
+  const all: Record<string, unknown> = { ...c.m };
+  for (const k of KEPT) if (Array.isArray(c.s[k])) all[k] = c.s[k].length;
+  return cleanCounts(all);
 }
 
 export function cleanBook(v: unknown): YearBook {
   const o = (v && typeof v === "object" ? v : {}) as Partial<Record<keyof YearBook, unknown>>;
   if (!isYear(o.y)) return { y: FIRST_YEAR, from: {} };
-  const book: YearBook = { y: o.y, from: countsOf(o.from) };
+  const book: YearBook = { y: o.y, from: cleanCounts(o.from) };
   const last = o.last as Partial<Closed> | undefined;
-  if (last && typeof last === "object" && isYear(last.y)) book.last = { y: last.y, from: countsOf(last.from), to: countsOf(last.to) };
+  if (last && typeof last === "object" && isYear(last.y)) book.last = { y: last.y, from: cleanCounts(last.from), to: cleanCounts(last.to) };
   if (isYear(o.shown)) book.shown = o.shown;
   return book;
 }

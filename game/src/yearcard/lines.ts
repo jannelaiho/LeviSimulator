@@ -40,7 +40,7 @@ function best(y: Year, v: number | null, unit: string): Pick<Line, "value" | "un
 export const linesOf = (y: Year): Line[] => [
   { label: "On downhill skis", value: kmText(tenths(y.down)), unit: "km" },
   { label: "On cross-country skis", value: kmText(tenths(y.xc)), unit: "km" },
-  { label: "Lifts ridden", value: count(y.lifts), unit: "" },
+  { label: "New lifts tried", value: count(y.lifts), unit: "" },
   { label: "Falls", value: count(y.falls), unit: "" },
   { label: "Top speed", ...best(y, y.speed, "km/h") },
   { label: "Longest jump", ...best(y, y.jump, "m") },

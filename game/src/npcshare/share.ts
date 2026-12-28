@@ -64,10 +64,9 @@ const SKI_R = 120;
 const SKI_SEE = 200;
 /** metres: a skier this near me is sent before they come into my area when they are this near a player who may see them, so nobody watches them appear */
 const SKI_AHEAD_R = 300;
-/** none new farther than this from every player while I send so many ahead of them from outside my area, and none new at all while I send so many skiers */
+/** metres: none new farther than this from every player while I send so many ahead of them from outside my area */
 const SKI_AHEAD_NEAR = 220;
 const SKI_AHEAD_MAX = 8;
-const SKI_SENT_MAX = 32;
 /** metres above a friend's feet from which they look: their camera is behind them, so higher up the slope */
 const FRIEND_EYE_M = 5;
 const SEEN_ROUND_M = 40;
@@ -806,7 +805,6 @@ export class NpcShare {
    * who cedes it to me first, each at most every CROWD_S
    */
   private pickSkiers(px: number, pz: number): void {
-    let sent = 0;
     this.sentAhead.length = 0;
     this.d.npcs.pisteSkiers.shareable((sk) => {
       const o = this.owned.get(sk);
@@ -825,26 +823,24 @@ export class NpcShare {
       const d = this.takerDist(sk.x, sk.z);
       const near = this.audienceDist(at.x, at.z);
       if (outside && near > (seen ? SKI_R + SKI_SEE : SKI_R)) return;
-      sent++;
       if (seen) this.sentAhead.push(at);
       if (sk.offLift) {
         if (!this.liftStranger) this.fromLifts.push({ sk, d });
       } else this.pickSkier(sk, (outside ? 3000 : 2500) + d);
     });
-    this.pickAhead(sent);
+    this.pickAhead();
     this.pickFromLifts();
   }
 
-  private pickAhead(sent: number): void {
+  private pickAhead(): void {
     const all = this.aheads;
     all.sort((a, b) => a.d - b.d);
     for (let i = 0; i < all.length; i++) {
       const { sk, at, d } = all[i];
-      const full = sent >= SKI_SENT_MAX || (d > SKI_AHEAD_NEAR && this.sentAhead.length >= SKI_AHEAD_MAX);
+      const full = d > SKI_AHEAD_NEAR && this.sentAhead.length >= SKI_AHEAD_MAX;
       // a ski class comes whole
       if (full && !this.sentAhead.includes(at)) continue;
       this.sentAhead.push(at);
-      sent++;
       if (sk.offLift) this.fromLifts.push({ sk, d });
       else this.pickSkier(sk, 3000 + d);
     }

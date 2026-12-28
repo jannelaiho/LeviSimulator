@@ -362,6 +362,26 @@ for (const [k, v] of Object.entries(m.F))
   run.last = run(2);
   check(slots().size === nearer.length, `but all who come nearer, before they are in my area (${slots().size})`);
   for (const k of ahead) k.active = false;
+  const many = ski.skiers.slice(50, 90);
+  many.forEach((k, i) =>
+    Object.assign(k, { active: true, x: 150 + (i % 20), y: 0, z: 150 + i, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" }),
+  );
+  run(9);
+  const inArea = pool.filter((k) => Math.hypot(k.x, k.z) < 120);
+  const crammed = run(4);
+  const fewest = Math.min(...inArea.map((k) => crammed.filter((e) => e[2] === k.x * 100 && e[4] === k.z * 100).length));
+  check(inArea.length > 10 && fewest >= 8, `on a crowded slope those in my area keep their pace, whoever comes from ahead (${fewest} poses in 4 s)`);
+  for (const k of many) k.active = false;
+  const old = { cur: { x: 160, y: 0, z: 0, yaw: Math.PI, interior: "", mode: "ski" } };
+  Object.assign(ahead[0], { active: true, offLift: true, x: 150, z: 200 });
+  run(9);
+  check(poses(ahead[0]) >= 2, "one who came off a lift is sent from ahead too");
+  players.set(6, old);
+  run(1);
+  ahead[0].look = m.makeLook(new m.Rng(300), "ski");
+  check(poses(ahead[0]) === 0, "but not while an older version is near");
+  players.delete(6);
+  Object.assign(ahead[0], { active: false, offLift: false });
   const [lead, ...kids] = ahead.slice(0, 6);
   Object.assign(lead, { active: true, x: 160, z: 245, look: m.makeLook(new m.Rng(200), "ski"), role: "instructor" });
   kids.forEach((k, i) => Object.assign(k, { active: true, leader: lead, role: "kid", x: 160, z: 242 - 3 * i, look: m.makeLook(new m.Rng(201 + i), "kid") }));
@@ -412,6 +432,11 @@ for (const [k, v] of Object.entries(m.F))
   const crossing = run(1);
   check(crossing.filter((e) => e[2] === 12500).length >= 2, "a skier that enters another keeper's area goes on being sent");
   check(!crossing.some((e) => e[2] === 11500), "a skier first met inside another keeper's area is not sent");
+  watcher.yaw = -Math.PI / 2;
+  outsider.x = 200;
+  run(9);
+  check(share.seenAhead(200, 20) && poses(outsider) === 0, "nor when it is ahead of a watcher, since that keeper sends its own there");
+  watcher.yaw = 0;
   check(share.skiCeded(230, 0), "a keeper within reach keeps the skiers around it");
   players.get(1).cur.x = 460;
   run(1);

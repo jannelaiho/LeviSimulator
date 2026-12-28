@@ -140,11 +140,12 @@ check(!rows({ ...raced, races: [] }).some((x) => /race/.test(x.label)), "no race
   chat.isOpen = true;
   check(!typist.at(MIDNIGHT, ORDINARY) && !typist.at.ride(20, 0), "it does not open over the field a player types in");
   chat.isOpen = false;
-  check(typist.at.ride(0.2, 0) && open(), "and comes when the field closes");
+  check(!typist.at.ride(4, 0), "nor between two lines of a talk");
+  check(typist.at.ride(3, 0) && open(), "and comes when the field stays closed");
   chat.isOpen = true;
   check(!typist.at.ride(1, 0) && !open(), "it makes room for a player who starts to type");
   chat.isOpen = false;
-  check(typist.at.ride(2, 0) && open(), "and comes back once");
+  check(typist.at.ride(7, 0) && open(), "and comes back once");
 
   const racer = spend(ORDINARY);
   const noPlate = document.querySelector;

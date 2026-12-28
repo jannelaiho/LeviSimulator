@@ -2,6 +2,8 @@
 const FAST = 4;
 const STILL = 0.3;
 const STILL_S = 1;
+/** The field closes after every sent line, so a talk is over only when it stays closed. */
+const TALK_OVER_S = 6;
 /** Nobody moves this fast: it was a jump to another place. */
 const JUMP = 90;
 const SMOOTH_S = 0.25;
@@ -18,18 +20,22 @@ export class StepAside {
   private byItself = false;
   private returned = false;
   private riding = false;
-  private typing = false;
+  private sinceTypedS = Infinity;
+
+  private get talking(): boolean {
+    return this.sinceTypedS < TALK_OVER_S;
+  }
 
   get busy(): boolean {
-    return this.typing || (!this.riding && this.speed > FAST);
+    return this.talking || (!this.riding && this.speed > FAST);
   }
 
   get still(): boolean {
-    return !this.typing && (this.riding || this.stillS >= STILL_S);
+    return !this.talking && (this.riding || this.stillS >= STILL_S);
   }
 
   moved(x: number, z: number, dt: number, riding = false, typing = false): void {
-    this.typing = typing;
+    this.sinceTypedS = typing ? 0 : this.sinceTypedS + dt;
     if (this.riding && !riding) this.speed = 0;
     this.riding = riding;
     if (dt <= 0) return;

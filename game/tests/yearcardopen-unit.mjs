@@ -145,7 +145,7 @@ function player(recs, { live = true, today = null } = {}) {
   p.chat.isOpen = true;
   ok(p.play(60, DECEMBER) === 0, "it does not open over the field a player types in");
   p.chat.isOpen = false;
-  ok(p.play(3, DECEMBER) === 1, "and comes when the field closes");
+  ok(p.play(3, DECEMBER) === 0 && p.play(5, DECEMBER) === 1, "and comes when the field stays closed");
 }
 {
   const p = player({ me: record() });

@@ -257,13 +257,15 @@ check(!html.includes("beat you"), "nothing beaten, no section");
   typist.ride(20, 0);
   check(typist.told() === 0 && typist.today.due(), "it does not open over the field a player types in");
   chat.isOpen = false;
-  typist.ride(0.5, 0);
-  check(typist.told() === 1 && typist.today.isOpen(), "it opens when the field closes");
+  typist.ride(4, 0);
+  check(typist.told() === 0, "nor between two lines of a talk");
+  typist.ride(3, 0);
+  check(typist.told() === 1 && typist.today.isOpen(), "it opens when the field stays closed");
   chat.isOpen = true;
   typist.ride(0.5, 0);
   check(!typist.today.isOpen(), "it makes room for a player who starts to type");
   chat.isOpen = false;
-  typist.ride(1.5, 0);
+  typist.ride(7, 0);
   check(typist.today.isOpen(), "and comes back once");
 
   localStorage.clear();

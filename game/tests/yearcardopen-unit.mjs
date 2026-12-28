@@ -36,14 +36,17 @@ function player(recs, { live = true, today = null } = {}) {
   const profiles = { playing: { id: "me", name: "Aino" } };
   const state = { time: NOON, player: { mode: "walk" }, stats: {}, record: {} };
   const ui = { over: false };
-  const server = { online: true, aheadMs: 0 };
+  const server = { status: "online", at: null };
   const net = {
     client: {
+      get status() {
+        return server.status;
+      },
       get isOnline() {
-        return server.online;
+        return server.status === "online";
       },
     },
-    remotes: { serverNow: () => Date.now() + server.aheadMs },
+    remotes: { serverNow: () => server.at },
   };
   const store = { of: (id) => recs[id], touch: (id) => touched.push(id) };
   const m = mountFeature(M.feature, state, {
@@ -53,6 +56,7 @@ function player(recs, { live = true, today = null } = {}) {
   /** Plays on for some seconds and gives how many times a card opened. */
   const play = (seconds, date, speed = 0) => {
     M.wx.now = state.time;
+    if (!server.off && date) server.at = Date.parse(date);
     let opened = 0;
     let was = M.popCardOpen();
     for (let t = 0; t < seconds; t += STEP) {
@@ -100,27 +104,33 @@ function player(recs, { live = true, today = null } = {}) {
   ok(p.recs.me.year?.ends[2026].km_down === 7000, "and in a record that arrives from another device");
 }
 {
-  const DAY = 86_400_000;
+  const HOURS = 3_600_000;
   const p = player({ me: record() });
-  p.server.aheadMs = -400 * DAY;
-  p.play(3, JANUARY);
-  ok(!p.recs.me.year, "a device clock that the server does not agree with closes no year");
-  p.server.aheadMs = 0;
-  p.play(2, JANUARY);
+  const play = (date, serverDate) => {
+    p.server.off = true;
+    p.server.at = serverDate === undefined ? 3000 : Date.parse(serverDate);
+    p.play(3, date);
+  };
+  play(JANUARY, DECEMBER);
+  play(JANUARY);
+  p.server.status = "connecting";
+  play(JANUARY, JANUARY);
+  ok(!p.recs.me.year, "a device clock that the server does not confirm closes no year, nor one still waiting for the server");
+  p.server.status = "online";
+  play(JANUARY, JANUARY);
   ok(p.recs.me.year.y === 2027, "it is closed once they agree");
   p.recs.me.m.km_down = 9000;
-  p.server.online = false;
-  p.play(60, DECEMBER);
+  p.server.status = "offline";
+  play(DECEMBER, DECEMBER);
   ok(p.recs.me.year.ends[2026].km_down === 5000, "offline, a clock that was set back does not throw the closed year away");
-  p.server.online = true;
-  p.server.aheadMs = 20 * DAY;
-  p.play(3, DECEMBER);
-  ok(p.recs.me.year.ends[2026].km_down === 5000, "nor does it online");
-  p.server.aheadMs = 0;
-  p.play(3, "2026-12-29T18:00:00Z");
+  p.server.status = "online";
+  const slow = "2026-12-31T21:00:00Z";
+  play(slow, new Date(Date.parse(slow) + 12 * HOURS).toISOString());
+  ok(p.recs.me.year.ends[2026].km_down === 5000, "nor does one that is some hours slow, online");
+  play(slow, slow);
   ok(p.recs.me.year.y === 2026, "a year closed too early opens again when the server says so");
   const q = player({ me: record() });
-  q.server.online = false;
+  q.server.status = "offline";
   q.play(3, JANUARY);
   ok(q.recs.me.year.ends[2026].km_down === 5000, "without a connection the year is closed by the device's clock");
 }

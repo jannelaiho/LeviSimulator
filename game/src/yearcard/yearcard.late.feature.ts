@@ -21,7 +21,6 @@ declare module "../features/context" {
 const SHOW_S = 20;
 const SETTLE_S = 45;
 const CHECK_S = 1;
-const CLOCK_OFF_MS = 86_400_000;
 const CROSS_MS = 1500;
 const PAGE_MARGIN = 28;
 const UNDER_PAPER = 72;
@@ -60,8 +59,9 @@ export default defineFeature("yearcard", {
 
     /** Going back throws a closed year away, so only the server's clock can say that the device's was ahead. */
     function mayTurn(back: boolean): boolean {
+      if (net.client.status === "connecting") return false;
       if (!net.client.isOnline) return !back;
-      return Math.abs(net.remotes.serverNow() - Date.now()) < CLOCK_OFF_MS;
+      return helsinkiParts(net.remotes.serverNow()).y === yearNow();
     }
 
     function keep(book: YearBook): void {

@@ -1,7 +1,7 @@
 // Plays the game as a person at the keyboard does, for play-test steps: `lib.play` in docs/agent-testing-run.md.
 // Every move is a key. Only the camera is turned by script, in place of the mouse, and a goal over 60 m away is first
 // brought near with a teleport (goNear) by everything but walk and ski.
-import { SLACK, pressAction, resumeGame, simWait, sleep, teleport, touchHands, until, untilNode, visibleCentre } from "../lib.mjs";
+import { SLACK, enterRoom, pressAction, resumeGame, simWait, sleep, teleport, touchHands, until, untilNode, visibleCentre } from "../lib.mjs";
 import { LAYOUTS, typedOn } from "./layouts.mjs";
 import { hands, layoutPages, thumbsOf } from "./playState.mjs";
 import { planRoute } from "./route.mjs";
@@ -1504,6 +1504,73 @@ export async function boardTogether(players, id, { apart = 0, from = 40, within 
   const off = riders.some((r, i) => r.lift !== id || r.stalled !== riders[0].stalled || Math.abs(riders[0].s - r.s - (behind[i] - behind[0])) > within);
   if (off) throw new Error(`boardTogether: asked for ${behind.join(", ")} m behind the foremost on ${id}, got ${whereabouts(riders)}`);
   return riders.map((r) => Math.round(r.s * 10) / 10);
+}
+
+// real seconds on a slow page too: the server passes a second invitation to the same player on after 30 s
+const INVITE_MS = 60_000;
+
+/** In the page of the host: the key to a cabin (their own, else a rent of `cabin`, with the money for it given) and the room it opens. */
+const hostRoom = (cabin) => {
+  const { cabins, state } = window.__levi;
+  const doors = cabins.doors().map((d) => d.id);
+  if (!doors.includes(cabin)) return { why: `there is no cabin ${cabin}, only ${doors.join(", ")}` };
+  const keyTo = (id) => cabins.doorRows(id).some((row) => row.id === `cabin:enter:${id}`);
+  const inside = state.interior?.id;
+  const own = doors.filter(keyTo);
+  const mine = own.find((id) => cabins.room(id) === inside) ?? own.find((id) => id === cabin) ?? own[0];
+  if (mine) return { room: cabins.room(mine) };
+  const row = cabins.doorRows(cabin).find((r) => r.id === `cabin:rent:${cabin}`);
+  state.stats.money = Math.max(state.stats.money, row.price);
+  cabins.pick(row);
+  return keyTo(cabin) ? { room: cabins.room(cabin) } : { why: `${cabin} could not be rented` };
+};
+
+/** In the page of the host, who stands in the room: the invitation the phone's Invite button sends. False while the game makes them wait. */
+const inviteIn = ([to, room]) => {
+  const { social, state } = window.__levi;
+  if (!window.__leviNet.remotes.map.has(to)) return "the host's game does not see them online";
+  const { act, x, z, interior, label, need } = social.myOffer(state);
+  if (act !== "cabin" || interior !== room) return `the host's phone invites to "${label}", not to the cabin`;
+  return social.offer(act, x, z, interior, { label, need, to, quiet: true });
+};
+const invitedTo = (room) => window.__levi.cabins.passes().some((p) => p.room === room);
+
+async function letIn(host, guest, room) {
+  if ((await inside(guest)) === room) return;
+  const id = await guest.evaluate(() => window.__leviNet.selfId);
+  let why = "";
+  for (const end = Date.now() + INVITE_MS; !(await guest.evaluate(invitedTo, room)); await sleep(500)) {
+    if (Date.now() > end) throw new Error(why || "the invitation did not reach them");
+    const sent = await host.evaluate(inviteIn, [id, room]);
+    why = typeof sent === "string" ? sent : "";
+  }
+  await enterRoom(guest, room);
+}
+
+/**
+ * Puts a host and one guest or several in the host's cabin: the one the host has a key to, else `cabin`, which is rented
+ * for them (with the money for it). The host goes in and invites each guest from inside, since an invitation from outside leads
+ * to no room; the game lets a host invite once in 8 s, so each further guest takes that long. Returns the id of the room. Throws,
+ * naming who is missing and why.
+ */
+export async function visitCabin(host, guests, { cabin = "cabin1" } = {}) {
+  const visitors = [guests].flat();
+  if (!visitors.length) throw new Error("visitCabin: no guests");
+  for (const page of [host, ...visitors]) await ready(page);
+  const { room, why } = await host.evaluate(hostRoom, cabin);
+  if (why) throw new Error(`visitCabin: ${why}`);
+  await enterRoom(host, room).catch((e) => {
+    throw new Error(`visitCabin: the host is missing: ${e.message.split("\n")[0]}`);
+  });
+  const failed = new Map();
+  for (const guest of visitors) await letIn(host, guest, room).catch((e) => failed.set(guest, e.message.split("\n")[0]));
+  const missing = [];
+  for (const [i, page] of [host, ...visitors].entries()) {
+    const now = await inside(page);
+    if (now !== room) missing.push(`${i ? `guest ${i}` : "the host"} is ${now ? `in ${now}` : "outdoors"}${failed.has(page) ? ` (${failed.get(page)})` : ""}`);
+  }
+  if (missing.length) throw new Error(`visitCabin: not everybody is in ${room}: ${missing.join("; ")}`);
+  return room;
 }
 
 // each closes on Esc

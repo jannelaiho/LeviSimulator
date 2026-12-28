@@ -22,8 +22,10 @@ case "$*" in
   'api repos/up/project/pulls/7')
     [ -z "${LOOK_DOWN:-}" ] || [ ! -s "$CHECKS" ] || { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
     [ ! -s "$CHECKS" ] || { ALREADY_MERGED=${MERGED_SINCE:-false}; LABEL=${LABEL_SINCE:-}; }
-    jq -n --argjson merged "${ALREADY_MERGED:-false}" --argjson draft "$DRAFT" --arg label "$LABEL" \
-      '{state:"open",body:(env.BODY // "Closes #3"),user:{login:(env.LOGIN // "person")},merged:$merged,draft:$draft,base:{ref:"main"},head:{sha:"abc123",ref:"feature",repo:{full_name:(env.HEAD_REPO // "up/project")}},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
+    head=$BRANCH_HEAD
+    if [ -n "${STALE:-}" ] && [ "$(echo look >>"$CALLS.stale"; wc -l <"$CALLS.stale")" -le "$STALE" ]; then head=0ld; fi
+    jq -n --arg head "$head" --argjson merged "${ALREADY_MERGED:-false}" --argjson draft "$DRAFT" --arg label "$LABEL" \
+      '{state:"open",body:(env.BODY // "Closes #3"),user:{login:(env.LOGIN // "person")},merged:$merged,draft:$draft,base:{ref:"main"},head:{sha:$head,ref:"feature",repo:{full_name:(env.HEAD_REPO // "up/project")}},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
   'api repos/up/project/pulls/7 --jq .merged')
     if labelled && { [ "$OUTCOME" = merge ] || [ "$(grep -c '^label$' "$CALLS")" -gt "${REFUSALS:-99}" ]; }; then echo true; else echo false; fi ;;
   'api --paginate --slurp repos/up/project/issues/7/comments?per_page=100')
@@ -43,14 +45,14 @@ case "$*" in
                {id:11,body:"<!-- test:pr record -->\n- Tested: `abc`\n- Selection: `smoke`",html_url:"https://example.invalid/r"}]]'
     fi ;;
   'api --paginate --slurp repos/up/project/pulls/7/files?per_page=100') jq -n '[[{filename:"tools/ship-pr.sh"}]]' ;;
-  'api repos/up/project/pulls/7 --jq .head.sha') echo "${RETRY:-abc123}" ;;
+  'api repos/up/project/pulls/7 --jq .head.sha') echo "${RETRY:-$BRANCH_HEAD}" ;;
   'api repos/up/project/pulls/7 --jq .draft') echo "$DRAFT" ;;
   'api -X POST repos/up/project/pulls/7/ccr/ready_for_review') echo ready >>"$CALLS" ;;
   'api -X DELETE repos/up/project/issues/7/labels/ready%20to%20merge') echo unlabel >>"$CALLS"; lost unlabel
     [ "$(grep -c '^unlabel$' "$CALLS")" = 1 ] || { echo 'gh: Label does not exist (HTTP 404)' >&2; exit 1; } ;;
   'api repos/up/project/issues/7/labels -f labels[]=ready to merge') echo label >>"$CALLS"; lost label
     [ -z "${MOVES_AFTER_LABEL:-}" ] || git -C "$HUB" update-ref refs/heads/main "$SECOND_MAIN" ;;
-  'api repos/up/project/commits/abc123/check-runs?filter=all&per_page=100')
+  "api repos/up/project/commits/$BRANCH_HEAD/check-runs?filter=all&per_page=100")
     [ -n "${RETRY:-}" ] || ! labelled || { echo 'the T0 check was read after the label' >&2; exit 1; }
     jq -n --arg c "${T0:-success}" '{check_runs:[{id:1,name:"T0",status:"completed",conclusion:$c,app:{slug:"github-actions"},html_url:"https://example.invalid/actions/runs/5/job/6"}]}' ;;
   "api repos/up/project/commits/${RETRY:-none}/check-runs?filter=all&per_page=100")
@@ -70,7 +72,8 @@ second_main=$(commit second "$first_main")
 branch_head=$(commit branch)
 git -C "$hub" update-ref refs/heads/main "$first_main"
 git -C "$hub" update-ref refs/pull/7/head "$branch_head"
-export HUB=$hub SECOND_MAIN=$second_main
+git -C "$hub" update-ref refs/heads/feature "$branch_head"
+export BRANCH_HEAD=$branch_head HUB=$hub SECOND_MAIN=$second_main
 mkdir "$tmp/work"
 cd "$tmp/work"
 git init -q
@@ -200,6 +203,20 @@ pushed_head=$(commit pushed)
 MOVES="git -C $hub update-ref refs/pull/7/head $pushed_head" ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $first_main $pushed_head" ]
 git -C "$hub" update-ref refs/pull/7/head "$branch_head"
+# Just after a push the API still names the old head, and only the pushed one's T0 check counts.
+rm -f "$CALLS.stale"
+STALE=3 ship 0 'MERGED pull request 7' --confirm
+grep -Fq "ship-pr: $branch_head is pushed, but GitHub still names 0ld as the head" "$tmp/output"
+grep -Fq "T0 check on GitHub passed for $branch_head" "$tmp/output"
+[ "$(wc -l <"$CALLS.stale")" -eq 4 ]
+rm -f "$CALLS.stale"
+STALE=99 ship 1 "NOT MERGED: GitHub still names 0ld as the head, although $branch_head is pushed to feature" --confirm
+[ ! -s "$CALLS" ]
+[ ! -s "$CHECKS" ]
+git -C "$hub" update-ref -d refs/heads/feature
+ship 1 'NOT MERGED: the branch feature is not on GitHub' --confirm
+[ ! -s "$CALLS" ]
+git -C "$hub" update-ref refs/heads/feature "$branch_head"
 HEAD_REPO=Up/Project ship 0 'MERGED pull request 7' --confirm
 : >"$CALLS"
 : >"$CHECKS"
@@ -262,7 +279,7 @@ ALREADY_MERGED=true ship 0 'already merged' --confirm
 [ ! -s "$CALLS" ]
 ship 2 'whole number' --confirm --timeout soon
 T0=failure ship 1 'NOT MERGED: no passing T0 check on GitHub' --confirm
-grep -Fq 'did not pass for abc123 (failure): https://example.invalid/actions/runs/5/job/6' "$tmp/output"
+grep -Fq "did not pass for $branch_head (failure): https://example.invalid/actions/runs/5/job/6" "$tmp/output"
 [ "$(paste -sd' ' "$CALLS")" = ready ]
 for at in 'api repos/up/project/pulls/7' /comments ready_for_review /check-runs '--jq .merged' 'labels[]'; do
   DOWN=2 DOWN_AT=$at ship 0 'MERGED pull request 7' --confirm

@@ -9,6 +9,7 @@ Usage:
   tools/ship-pr.sh PR --confirm [--repo OWNER/REPO] [--timeout SECONDS]
 
 It refuses at the start a pull request whose description links no issue (`Closes #N` or `Related to #N`).
+When GitHub's API still names an older head than the pushed one, as just after a push, it reads the head again for up to 2 minutes.
 It marks the pull request ready for review, checks that its merge with the newest main still type-checks and passes the tests that both sides touch
 (tools/merge-check.mjs: 10 to 90 seconds for most changes, about 3 minutes for one that many tests depend on; nothing when the branch holds the newest main; in a later run for the same head, only what both the
 branch and main's new commits touch; when main moves meanwhile, only what the new commits have close to the branch, about 20 seconds when they are unrelated), waits for the T0 check on GitHub and stops when that did not pass (or when GitHub
@@ -178,6 +179,23 @@ same_repo "$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')" "$r
 links_issue "$pr_json" ||
   fail "NOT MERGED: the description links no issue; add a \`Closes #N\` (or \`Related to #N\`) line for its issue (tools/open-pr.sh --confirm --body-file PATH) and run ship-pr again" 1
 
+# Just after a push GitHub's API can still name the old head, whose T0 check the push has cancelled; git knows the new one at once.
+branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
+head_looks=0
+while :; do
+  pushed_sha=$(github_retry 'read the branch' git ls-remote "https://github.com/$repo.git" "refs/heads/$branch") || gh_failed $?
+  pushed_sha=${pushed_sha%%[[:space:]]*}
+  [ -n "$pushed_sha" ] || not_merged "the branch $branch is not on GitHub" 1
+  pr_head=$(printf '%s\n' "$pr_json" | jq -r .head.sha)
+  [ "$pr_head" != "$pushed_sha" ] || break
+  [ "$head_looks" -lt 12 ] ||
+    not_merged "GitHub still names $pr_head as the head, although $pushed_sha is pushed to $branch; nothing needs fixing. Run the same command again in a few minutes: $again" 1
+  [ "$head_looks" -gt 0 ] || printf 'ship-pr: %s is pushed, but GitHub still names %s as the head; reading it again every %s s\n' "$pushed_sha" "$pr_head" "$poll"
+  head_looks=$((head_looks + 1))
+  sleep "$poll"
+  pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || gh_failed $?
+done
+
 test_summary() {
   gh_list "repos/$repo/issues/$pr/comments?per_page=100" | jq -r \
     '[.[][] | select((.body // "") | startswith("<!-- test:pr record -->"))][-1]
@@ -227,7 +245,7 @@ fi
 
 recall_check
 merge_check
-wait_for_t0 "$(printf '%s\n' "$pr_json" | jq -r .head.sha)"
+wait_for_t0 "$pr_head"
 
 # The workflow answers with a comment; only comments newer than this one count.
 read_last_comment() {
@@ -293,7 +311,6 @@ while :; do
     esac
     if [ -z "$retried" ] && printf '%s\n' "$answer" | grep -Eqi 'refused the squash merge|behind|rebase it'; then
       retried=1
-      branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
       if [ "$(git branch --show-current 2>/dev/null)" = "$branch" ] && [ -z "$(git status --short)" ]; then
         update=
         how=rebasing

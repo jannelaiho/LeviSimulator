@@ -142,10 +142,20 @@ for (const [k, v] of Object.entries(m.F))
   check(ski.friendSees(0, 30), "a skier put before a friend's eyes would be seen to appear");
   check(ski.friendSees(0, -140), "also one a little outside my area, who skis into it at once");
   check(ski.friendSees(0, -200), "and one farther ahead on the open slope, who is sent at once");
-  check(!ski.friendSees(0, -335), "one farther off than that is not sent yet, so nobody sees them");
+  watcher.z = 150;
+  check(!ski.friendSees(0, -200), "one farther than that from the friend too is too small to notice");
+  watcher.z = -100;
+  check(!ski.friendSees(0, -335), "one farther off from me is not sent yet, so nobody sees them");
+  watcher.z = 100;
   world.heightAt = (_x, z) => (z > -80 && z < -60 ? 30 : 0);
   check(!ski.friendSees(0, -200), "nor does a friend see one put behind a ridge");
   check(ski.friendSees(0, -140), "but near my area a ridge does not count, since they soon ski out from behind it");
+  watcher.y = 300;
+  world.heightAt = (_x, z) => (z > -80 && z < -60 ? 330 : 300);
+  check(!ski.friendSees(0, -200), "high on the fell a ridge hides them too");
+  world.heightAt = () => 300;
+  check(ski.friendSees(0, -200), "and the open slope does not");
+  watcher.y = 0;
   world.heightAt = () => 0;
   watcher.yaw = Math.PI;
   check(!ski.friendSees(0, 30), "behind their back nobody notices");
@@ -335,26 +345,29 @@ for (const [k, v] of Object.entries(m.F))
   check(poses(leaver) >= 2, "it is still sent when it rests out there");
   leaver.v = 4;
   const outsider = ski.skiers[41];
-  Object.assign(outsider, { active: true, x: 150, y: 0, z: 20, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" });
-  check(poses(outsider) === 0, "a skier that was never in my area is not sent, so it does not double the watcher's own");
+  Object.assign(outsider, { active: true, x: 150, y: 0, z: 130, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" });
+  check(poses(outsider) === 0, "a skier well behind the watcher, never in my area, is not sent");
+  outsider.z = 100;
+  check(poses(outsider) >= 2, "but one coming up from behind is, before they pass and seem to come from nothing");
+  outsider.active = false;
+  run(6);
+  Object.assign(outsider, { active: true, z: 130 });
   watcher.yaw = Math.PI;
   check(poses(outsider) >= 2, "but one ahead of the watcher is sent from there, so they do not see them appear at the edge of my area");
   watcher.yaw = 0;
   run(1);
   check(poses(outsider) >= 2, "and goes on being sent when the watcher turns away");
-  watcher.z = -110;
-  run(1);
-  check(poses(outsider) === 0, "until they are a good way behind everybody");
-  watcher.z = 0;
+  run(11);
+  check(poses(outsider) === 0, "until they have been well behind everybody for a while");
   outsider.active = false;
   const ahead = ski.skiers.slice(50, 70);
   const slots = () => new Set(ahead.filter((k) => run.last.some((e) => e[2] === k.x * 100 && e[4] === k.z * 100)));
   ahead.forEach((k, i) =>
-    Object.assign(k, { active: true, x: 150 + i, y: 0, z: 225 + 2 * i, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" }),
+    Object.assign(k, { active: true, x: 150 + i, y: 0, z: 263 - 2 * i, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" }),
   );
   watcher.yaw = Math.PI;
   run.last = run(2);
-  check(slots().size === 8 && ahead.slice(0, 8).every((k) => slots().has(k)), `at most eight of those far ahead are sent, the nearest (${slots().size})`);
+  check(slots().size === 8 && ahead.slice(-8).every((k) => slots().has(k)), `at most eight of those far ahead are sent, the nearest (${slots().size})`);
   const nearer = ahead.slice(0, 14);
   for (const k of ahead) k.active = nearer.includes(k);
   nearer.forEach((k, i) => (k.z = 150 + 2 * i));
@@ -366,12 +379,33 @@ for (const [k, v] of Object.entries(m.F))
   many.forEach((k, i) =>
     Object.assign(k, { active: true, x: 150 + (i % 20), y: 0, z: 150 + i, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" }),
   );
+  const inArea = pool.filter((k) => k.active && Math.hypot(k.x, k.z) < 120);
+  for (const k of inArea) k.active = false;
   run(9);
-  const inArea = pool.filter((k) => Math.hypot(k.x, k.z) < 120);
+  for (const k of inArea) k.active = true;
+  run(1);
   const crammed = run(4);
   const fewest = Math.min(...inArea.map((k) => crammed.filter((e) => e[2] === k.x * 100 && e[4] === k.z * 100).length));
   check(inArea.length > 10 && fewest >= 8, `on a crowded slope those in my area keep their pace, whoever comes from ahead (${fewest} poses in 4 s)`);
   for (const k of many) k.active = false;
+  watcher.yaw = 0;
+  const second = { cur: { x: 160, y: 0, z: 0, yaw: Math.PI, interior: "", mode: "ski" } };
+  players.set(7, second);
+  share.onWire(["L", 7, 0, knows]);
+  run(1);
+  Object.assign(ahead[1], { active: true, x: 150, z: 200, look: m.makeLook(new m.Rng(301), "ski") });
+  check(poses(ahead[1]) >= 2, "one ahead of a second friend is sent while the first looks elsewhere");
+  Object.assign(ahead[1], { x: 100, z: 290, look: m.makeLook(new m.Rng(302), "ski") });
+  check(poses(ahead[1]) === 0, "one farther than 300 m from me is not, not even ahead of them");
+  second.cur.z = watcher.z = -160;
+  run(1);
+  Object.assign(ahead[1], { x: 0, z: 200, look: m.makeLook(new m.Rng(303), "ski") });
+  check(poses(ahead[1]) === 0, "nor one farther than 300 m from every friend");
+  second.cur.z = watcher.z = 0;
+  ahead[1].active = false;
+  players.delete(7);
+  watcher.yaw = Math.PI;
+  run(1);
   const old = { cur: { x: 160, y: 0, z: 0, yaw: Math.PI, interior: "", mode: "ski" } };
   Object.assign(ahead[0], { active: true, offLift: true, x: 150, z: 200 });
   run(9);
@@ -393,7 +427,8 @@ for (const [k, v] of Object.entries(m.F))
   );
   for (const k of ahead) Object.assign(k, { active: false, leader: null, role: "skier" });
   watcher.yaw = 0;
-  outsider.active = true;
+  Object.assign(outsider, { active: true, z: 20 });
+  leaver.z = 130;
   leaver.look = m.makeLook(new m.Rng(100), "ski");
   check(poses(leaver) === 0, "a pooled skier that respawns out there as someone new is not sent");
   const far = pool[7];
@@ -403,6 +438,7 @@ for (const [k, v] of Object.entries(m.F))
   far.z = 0;
   run(1);
   far.x = -125;
+  run(11);
   check(poses(far) === 0, "a skier out of my area and far from every player stops being sent");
   watcher.x = 420;
   const follower = pool[8];
@@ -419,8 +455,10 @@ for (const [k, v] of Object.entries(m.F))
   watcher.x = 460;
   run(5);
   follower.x = 200;
+  follower.z = 130;
   watcher.x = 160;
   check(poses(follower) === 0, "a skier nobody was shown for a while is not sent again from outside my area");
+  follower.z = 10;
 
   follower.x = 100;
   run(1);
@@ -429,6 +467,7 @@ for (const [k, v] of Object.entries(m.F))
   share.skiSenders.set(1, performance.now());
   follower.x = 125;
   outsider.x = 115;
+  outsider.look = m.makeLook(new m.Rng(310), "ski");
   const crossing = run(1);
   check(crossing.filter((e) => e[2] === 12500).length >= 2, "a skier that enters another keeper's area goes on being sent");
   check(!crossing.some((e) => e[2] === 11500), "a skier first met inside another keeper's area is not sent");

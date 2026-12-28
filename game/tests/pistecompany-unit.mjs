@@ -331,6 +331,24 @@ const watched = skiDown(longest.i, {
 });
 ok(watched.joined === 0, `nobody is put where a friend would see them appear (${watched.joined})`);
 
+const filled = (seen) => {
+  let n = 0;
+  skiDown(longest.i, {
+    prepare: (skiers) => {
+      const spawn = skiers.spawn;
+      skiers.friendSees = () => seen;
+      skiers.spawn = (sk, c, initial) => {
+        const came = spawn.call(skiers, sk, c, initial);
+        if (came && !initial) n++;
+        return came;
+      };
+    },
+  });
+  return n;
+};
+const [inSight, outOfSight] = [filled(true), filled(false)];
+ok(inSight === 0 && outOfSight > 0, `nor is anybody of the rest of the fell (${inSight}; ${outOfSight} out of sight)`);
+
 const crowded = skiDown(longest.i, {
   prepare: (skiers) => {
     skiers.friendsSkiers = () => 20;

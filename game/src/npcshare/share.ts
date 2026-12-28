@@ -67,6 +67,8 @@ const SKI_AHEAD_R = 300;
 /** metres: none new farther than this from every player while I send so many ahead of them from outside my area */
 const SKI_AHEAD_NEAR = 220;
 const SKI_AHEAD_MAX = 8;
+/** seconds I go on sending a skier who was near or ahead of a player: they may only have looked away */
+const SKI_AHEAD_KEEP_S = 10;
 /** metres above a friend's feet from which they look: their camera is behind them, so higher up the slope */
 const FRIEND_EYE_M = 5;
 const SEEN_ROUND_M = 40;
@@ -177,6 +179,8 @@ const HUNTER_BODY_R = 30;
 const POP_R = 60;
 /** copies of people drawn at once */
 const MIRROR_CAP = 64;
+/** of those, how many are left for others than skiers far from me */
+const MIRROR_NEAR = 16;
 const VICTIM_CAP = 8;
 /** remote-player ids of copies start here, far above any room's player ids */
 const MIRROR_ID0 = 1_000_000;
@@ -198,6 +202,8 @@ interface Owned {
   idle: number;
   kind: number;
   look: Look | null;
+  /** seconds since a skier outside my area was last near or ahead of a player */
+  lost: number;
   /** a walker I took over from another player: sent while it is near me (seconds since, or -1) */
   held: number;
 }
@@ -326,7 +332,7 @@ export class NpcShare {
   private picks: Pick[] = [];
   private fromLifts: FromLift[] = [];
   private aheads: Ahead[] = [];
-  /** of each skier ahead who is sent from outside my area, `Ahead.at` */
+  /** of each skier ahead who is sent from outside my area and is not near a player, `Ahead.at` */
   private sentAhead: Body[] = [];
   private heard = new Map<number, number>();
   /** when each sender last sent a skier: an older client keeps an area but sends none, so it must not be ceded to */
@@ -557,6 +563,7 @@ export class NpcShare {
       o.t += dt;
       o.lookT += dt;
       o.idle += dt;
+      o.lost += dt;
       if (o.held >= 0) o.held += dt;
     }
     if (playing && !this.wasPlaying) this.comeBack();
@@ -740,7 +747,7 @@ export class NpcShare {
       const p = this.picks[i];
       let o = this.owned.get(p.b);
       if (!o) {
-        o = { slot: this.freeSlot(), lookT: Infinity, x: p.b.x, z: p.b.z, t: 0, seen: false, idle: 0, kind: p.kind, look: p.look, held: -1 };
+        o = { slot: this.freeSlot(), lookT: Infinity, x: p.b.x, z: p.b.z, t: 0, seen: false, idle: 0, kind: p.kind, look: p.look, lost: 0, held: -1 };
         this.owned.set(p.b, o);
       }
       o.kind = p.kind;
@@ -822,11 +829,12 @@ export class NpcShare {
       // every taker is shown the whole area it cedes to me, however far off it is; the nearest only orders the entries
       const d = this.takerDist(sk.x, sk.z);
       const near = this.audienceDist(at.x, at.z);
-      if (outside && near > (seen ? SKI_R + SKI_SEE : SKI_R)) return;
-      if (seen) this.sentAhead.push(at);
+      if (o && (seen || !outside)) o.lost = 0;
+      if (outside && (near > SKI_R + SKI_SEE || !o || o.lost > SKI_AHEAD_KEEP_S)) return;
+      if (seen && near > SKI_R) this.sentAhead.push(at);
       if (sk.offLift) {
         if (!this.liftStranger) this.fromLifts.push({ sk, d });
-      } else this.pickSkier(sk, (outside ? 3000 : 2500) + d);
+      } else this.pickSkier(sk, (!outside ? 2500 : near < SKI_R ? 3000 : 5000) + d);
     });
     this.pickAhead();
     this.pickFromLifts();
@@ -840,20 +848,21 @@ export class NpcShare {
       const full = d > SKI_AHEAD_NEAR && this.sentAhead.length >= SKI_AHEAD_MAX;
       // a ski class comes whole
       if (full && !this.sentAhead.includes(at)) continue;
-      this.sentAhead.push(at);
+      if (d > SKI_R) this.sentAhead.push(at);
       if (sk.offLift) this.fromLifts.push({ sk, d });
-      else this.pickSkier(sk, 3000 + d);
+      else this.pickSkier(sk, (d < SKI_R ? 3000 : 5000) + d);
     }
     all.length = 0;
   }
 
+  /** a place is near a player, or ahead of them: whoever comes from behind has to be there before they pass */
   private seenAhead(x: number, z: number): boolean {
     const t = this.audience;
     for (let i = 0; i < t.length; i += 2) {
       const dx = x - t[i],
         dz = z - t[i + 1];
       const d = Math.hypot(dx, dz);
-      if (d < SKI_AHEAD_R && faces(this.audienceYaws[i / 2], dx, dz, d)) return true;
+      if (d < SKI_R || (d < SKI_AHEAD_R && faces(this.audienceYaws[i / 2], dx, dz, d))) return true;
     }
     return false;
   }
@@ -1141,7 +1150,8 @@ export class NpcShare {
       }
       if (c && pupil) this.classes?.giveWay(e[2] / 100, e[4] / 100);
       if (!c) {
-        if (!look || this.copies.size >= MIRROR_CAP) continue;
+        const spare = kind === NPC_KIND.skier && !pupil && !this.near(e[2] / 100, e[4] / 100, SKI_R) ? MIRROR_NEAR : 0;
+        if (!look || this.copies.size >= MIRROR_CAP - spare) continue;
         if ((home || !pupil) && this.strayShown(id, look, kind)) continue;
         const twin = kind === NPC_KIND.skier ? this.twinOf(id, look, e[2] / 100, e[4] / 100, pupil, home, lift) : "none";
         if (twin === "held" || (kind === NPC_KIND.skier && !pupil && this.classes?.teaches(look, sameLook))) continue;
@@ -1894,7 +1904,7 @@ export class NpcShare {
     const p = this.d.npcs.walkers.adopt(s.x, s.z, s.yaw, c.r.look);
     if (!p) return null;
     const slot = this.freeSlot();
-    this.owned.set(p, { slot, lookT: Infinity, x: p.x, z: p.z, t: 0, seen: false, idle: 0, kind: NPC_KIND.person, look: p.look, held: 0 });
+    this.owned.set(p, { slot, lookT: Infinity, x: p.x, z: p.z, t: 0, seen: false, idle: 0, kind: NPC_KIND.person, look: p.look, lost: 0, held: 0 });
     this.takes.push([c.slot, NPC_KIND.take, cm(p.x), cm(p.y), cm(p.z), yawToWire(p.yaw), slot, c.owner]);
     this.dropCopy(key, c);
     this.taken.set(key, this.time);

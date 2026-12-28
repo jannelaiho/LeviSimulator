@@ -86,11 +86,11 @@ export function rows(r: Recap): Row[] {
   return out;
 }
 
-export function renderRecap(r: Recap, title: string): string {
+export function renderRecap(r: Recap, title: string, year = false): string {
   const list = rows(r);
   const body = list.length
     ? `<dl>${list.map((x) => `<div><dt>${x.label}</dt><dd>${x.value}</dd></div>`).join("")}</dl>`
     : `<p class="rc-none">Nothing to report yet.</p>`;
   const line = list.length ? closer(r) : "";
-  return `<header><h2>${title}</h2></header>${body}${line ? `<p class="rc-line">${line}</p>` : ""}<footer>${closeButton()}</footer>`;
+  return `<header><h2>${title}</h2></header>${body}${line ? `<p class="rc-line">${line}</p>` : ""}<footer>${year ? `<button type="button" data-a="year">Your year</button>` : ""}${closeButton()}</footer>`;
 }

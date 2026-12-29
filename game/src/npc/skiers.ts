@@ -546,7 +546,7 @@ export class Skiers {
   offLift(c: Ctx, x: number, z: number, fx: number, fz: number, v: number, look: Look, party: number): boolean {
     const ways = this.topNear(x, z, fx, fz)?.ways;
     if (!ways?.length) return false;
-    const sk = this.skiers.find((q) => !q.active) ?? this.skiers.find((q) => !q.racer && !q.leader && !q.fight && !q.friends && this.unwatched(q, c));
+    const sk = this.freeOrUnwatched(c);
     if (!sk) return false;
     let line = ways[party % ways.length];
     if (this.wayClosed(line)) line = ways.find((w) => !this.wayClosed(w)) ?? line;
@@ -1281,7 +1281,7 @@ export class Skiers {
       this.viaX = gx;
       this.viaZ = gz;
       if (!this.clearWalk(x, z, gx, gz) && !this.wayRound(x, z, gx, gz) && r.wait > -RACE_CHOOSY_S) continue;
-      const sk = this.skiers.find((q) => !q.active) ?? this.skiers.find((q) => !q.racer && !q.leader && !q.fight && this.unwatched(q, c));
+      const sk = this.freeOrUnwatched(c);
       if (!sk) return;
       if (sk.active) this.kill(sk, c);
       this.setup(sk, run.diff);
@@ -2185,6 +2185,10 @@ export class Skiers {
   /** neither I nor a friend would see them go */
   private unwatched(sk: Skier, c: Ctx): boolean {
     return unseen(c, sk.x, sk.y, sk.z, 760) && !this.shown?.(sk);
+  }
+
+  private freeOrUnwatched(c: Ctx): Skier | undefined {
+    return this.skiers.find((q) => !q.active) ?? this.skiers.find((q) => !q.racer && !q.leader && !q.fight && !q.friends && this.unwatched(q, c));
   }
 
   private kill(sk: Skier, c: Ctx): void {

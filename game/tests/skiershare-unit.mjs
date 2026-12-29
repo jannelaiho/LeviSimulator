@@ -1027,13 +1027,20 @@ const lookingAway = () => {
   };
   share.frame(0.1, false, false);
   tick(0.4);
+  const away = (seconds) => {
+    for (let i = 0; i < seconds * 10; i++) {
+      clock += 100;
+      share.frame(0, false, false);
+    }
+    for (const id of players.keys()) share.onWire(["L", id, clock]);
+  };
   const poses = (k) => {
     sent.length = 0;
     tick(1);
     const slot = share.owned.get(k)?.slot;
     return sent.filter((e) => e[0] === slot).length;
   };
-  return { own, share, players, keeper, third, ctx, tick, put, poses };
+  return { own, share, players, keeper, third, ctx, tick, put, poses, away };
 };
 {
   const { own, share, keeper, third, ctx, tick, put, poses } = lookingAway();
@@ -1058,14 +1065,39 @@ const lookingAway = () => {
   check(!passer.active, "so back in a friend's area they are taken away");
 }
 {
-  const { own, tick, put } = lookingAway();
+  const { own, share, players, third, ctx, tick, put } = lookingAway();
   const passer = put(-165);
   const other = put(-40);
   tick(1);
   check(own.shown(passer) && own.shown(other), "skiers near me are shown to the friends");
-  own.targetCount = () => 0;
-  tick(8);
-  check(passer.active && other.active, "and none of them is taken away because my slope has too many");
+  players.delete(1);
+  third.z = -330;
+  tick(1);
+  const below = put(-310);
+  tick(1);
+  own.targetCount = () => -10;
+  tick(4);
+  check(below.active && !share.skiCeded(below.x, below.z), "and none of them is taken away because my slope has too many");
+  for (const k of own.skiers) if (!k.active) Object.assign(k, { active: true, x: 0, z: 500, fight: null, leader: null });
+  const order = own.skiers.indexOf(below);
+  own.topNear = () => ({ ways: [0] });
+  own.skiers.unshift(...own.skiers.splice(order, 1));
+  check(own.offLift(ctx, 0, -20, 0, -1, 3, plain, 0) && below.active && below.look !== plain, "nor to make room for somebody who gets off a lift");
+  for (const k of own.skiers) if (k !== below) k.fight = {};
+  check(!own.offLift(ctx, 0, -20, 0, -1, 3, plain, 0) && below.active, "not even when nobody else can go");
+}
+{
+  const { own, share, tick, put, away } = lookingAway();
+  const passer = put(-165);
+  tick(4);
+  away(30);
+  tick(1);
+  check(!passer.active && !own.shown(passer), "after a long pause, when the friends' versions are gone, one in their area is taken away");
+  const next = put(-160);
+  tick(7);
+  away(2);
+  tick(1);
+  check(share.skiCeded(next.x, next.z) && next.active, "but not after a short one");
 }
 {
   const { players, share, keeper, put, poses, tick } = lookingAway();
@@ -1082,6 +1114,17 @@ const lookingAway = () => {
   tick(1);
   const farther = put(-400);
   check(!share.skiCeded(0, -400) && poses(farther) === 0, "nor is somebody new sent from ahead of them");
+  const near = put(-60);
+  players.set(7, { cur: { x: 0, y: 0, z: -300, yaw: 0, interior: "", mode: "ski" } });
+  keeper.z = -360;
+  const slow = Object.assign(near, { vTarget: 0, v: 0 });
+  tick(1);
+  players.delete(7);
+  tick(1);
+  const still = poses(slow);
+  keeper.z = -480;
+  tick(1);
+  check(still >= 2 && poses(slow) === 0, "and one near me stops being sent when that friend is over 320 m away");
 }
 
 if (failures) {

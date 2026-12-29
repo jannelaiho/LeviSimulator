@@ -367,6 +367,7 @@ export class NpcShare {
   private wasOn = false;
   private wasPlaying = false;
   private frameAt = 0;
+  private playedAt = 0;
   private mooseN = 0;
   private copies = new Map<number, Copy>();
   private vans = new Map<number, VanCopy>();
@@ -572,7 +573,8 @@ export class NpcShare {
       o.lost += dt;
       if (o.held >= 0) o.held += dt;
     }
-    if (playing && !this.wasPlaying) this.comeBack();
+    if (playing && !this.wasPlaying) this.comeBack((wall - this.playedAt) / 1000);
+    if (playing) this.playedAt = wall;
     this.wasPlaying = playing;
     for (const [b, t] of this.handing) {
       if (this.time - t < HAND_S) continue;
@@ -605,12 +607,16 @@ export class NpcShare {
   }
 
   /** the others may have left me out by now, and wait for the children I teach: the next message says I am here and carries them */
-  private comeBack(): void {
+  private comeBack(away: number): void {
     this.beatT = BEAT_S;
     this.knowsSoon();
     this.turn.hurry();
     this.crowdLeft = true;
-    for (const o of this.owned.values()) o.t = Math.max(o.t, CROWD_S);
+    for (const o of this.owned.values()) {
+      o.t = Math.max(o.t, CROWD_S);
+      // `t` stands still in a pause, but the friends' copies are gone: see skierSent
+      if (away > SKI_STALE_S && o.kind === NPC_KIND.skier) o.look = null;
+    }
   }
 
   private knowsSoon(): void {

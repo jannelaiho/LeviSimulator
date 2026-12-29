@@ -23,6 +23,7 @@ import "./nuutti";
 import "./pee";
 import "./peasoup";
 import "./prizedeer";
+import "./promise";
 import "./race";
 import "./rescue";
 import "./roadmoose";

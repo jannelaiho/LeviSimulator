@@ -331,7 +331,9 @@ ok(g.tipBeats({ ...close, passing: true, d: 3000 }, work) && !g.tipBeats(work, {
   ok(row("newyeartin").tip(ctx(), "200 m north").includes("200 m north"), "its tip says how far it is");
   g.seasonFrame(Date.UTC(2026, 11, 30, 10), 1);
   g.markTinCast();
-  ok(!here(2026, 12, 31) && !here(2027, 1, 3), "not to who has cast tin, also after the year has changed");
+  const promised = { s: { ...ctx().s, promise: { v: 1, winter: 2026, kind: 0, held: 5, state: 1, tries: 1 } } };
+  ok(here(2026, 12, 31)?.id === "promises" && here(2027, 1, 3)?.id === "promises", "who has cast tin hears of the promise board instead");
+  ok(!here(2026, 12, 31, promised) && !here(2027, 1, 3, promised), "nothing to who has done both, also after the year has changed");
   ok(here(2027, 12, 28), "and again the next winter");
 }
 ok(row("net").done(c), "a lifted net counts");

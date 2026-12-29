@@ -62,6 +62,12 @@ looks clean.
 The unit tests run as if it were an ordinary day, 20 January 2027, because the game follows the real calendar.
 `UNIT_DAY=2026-12-24T10:00:00Z npm run test:unit` runs them on another day; a test about a date sets that date itself.
 
+**Before the first push of a new or changed unit test whose outcome can depend on `Math.random`** (random timers, chances,
+places), run it at both ends: `npm run test:unit -- <name> --random 0` and `npm run test:unit -- <name> --random 0.999`.
+A test that waits too briefly for a random timer passes here ten times and then fails once on GitHub; at one of the ends it fails
+every time. Find out why it fails: wait for the longest timer, or set the random number in the test. A check that things differ or that a
+chance comes up sometimes may rightly fail there; about ten of the older tests do, so do not run the whole suite this way.
+
 - **The affected tests are picked for you:** `npm run test:affected` (or `npm run test:affected -- <tag>` for
   a release) prints the tests with the files that chose them and ends with the `ONLY=` value to run, `FULL`
   or `NONE`. The map is built from the `// e2e:` / `// covers:` header lines of each test script plus `tests/e2e/covers.json`; a file it does not know gets the smoke set, so add a `// covers:` line to the test script that covers it.

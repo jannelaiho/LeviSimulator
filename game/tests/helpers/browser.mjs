@@ -41,6 +41,7 @@ export const installBrowserStubs = ({ noisyPixels = false, storage = { getItem: 
         ? { width: 1, height: 1, style: {}, getContext: () => ctx2d({ noisyPixels }), toDataURL: () => "", addEventListener: noop }
         : { style: {}, appendChild: noop, addEventListener: noop },
     querySelector: () => null,
+    head: { append: noop, appendChild: noop },
     body: { appendChild: noop },
     addEventListener: noop,
   };

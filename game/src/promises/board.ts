@@ -8,6 +8,8 @@ import type { Pinned } from "./book";
 
 /** Places in the board's own frame: metres, the front towards +z. */
 export const FEET = { x: 0, z: 1.55 } as const;
+/** Where somebody pinning their own note stands. */
+export const PIN_STAND = { x: -1.12, z: 0.64 } as const;
 export const FACE = { w: 2.5, h: 1.5, y: 1.62, z: 0.045 } as const;
 export const LANTERN = { x: 0, y: 2.62, z: 0.85 } as const;
 const POST_X = 1.32;

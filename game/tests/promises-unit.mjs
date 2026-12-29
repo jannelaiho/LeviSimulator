@@ -8,6 +8,10 @@ export * from "./src/promises/sim.ts";
 export * from "./src/promises/lines.ts";
 export { PromiseBoard, notesOn, SLOTS, FEET } from "./src/promises/board.ts";
 export { default as feature } from "./src/promises/promises.late.feature.ts";
+export { PIN_EMOTE } from "./src/promises/pose.ts";
+export { PIN_STAND } from "./src/promises/board.ts";
+export { emoteFromBits } from "./src/player/emotes.ts";
+export { newPose } from "./src/npc/rig.ts";
 export { seasonFrame } from "./src/season/index.ts";
 export { wx } from "./src/weather/state.ts";
 export { pointAnchor } from "./src/place/anchors.ts";
@@ -205,6 +209,8 @@ class Player {
     this.f = M.feature.mount({
       get: () => this.net,
       state: () => this.s,
+      avatar: (this.avatar = { emote: null, hold: { load: null } }),
+      onTick: (_, fn) => (this.step = fn),
       push: (c) => c.type === "promise" && M.applyPromiseCommand(this.s, c.cmd),
       world: { stats: { square: places.square }, heightAt: () => 0, clearGround() {}, addLight() {} },
       scene: { add() {}, remove() {} },
@@ -238,6 +244,7 @@ const run = (seconds) => {
   for (let t = 0; t < seconds; t += DT)
     for (const p of room.values()) {
       M.tickPromise(p.s, [], world, DT);
+      p.step({ state: p.s });
       for (const fn of p.frames) fn({ playing: true, paused: false, dt: DT, state: p.s });
       const said = p.prompt();
       if (said && p.notes.at(-1) !== said) p.notes.push(said);
@@ -251,13 +258,32 @@ run(1);
 ok(aino.f.label(aino.s) === "Make a New Year's promise", "the board offers a promise");
 aino.pick("fall");
 ok(aino.rig.focus && aino.s.promise.kind === 1, "it is pinned, and the view goes to the board");
-run(2);
+run(1.2);
+const atBoard = Math.hypot(aino.s.player.x - aino.f.at.x, aino.s.player.z - aino.f.at.z);
+ok(
+  Math.abs(atBoard - Math.hypot(M.PIN_STAND.x, M.PIN_STAND.z)) < 0.02 && Math.abs(Math.sin(aino.s.player.yaw - aino.f.yaw)) < 0.02,
+  "she steps up and faces it",
+);
+const armOf = (carry) => {
+  const p = Object.assign(M.newPose(), carry);
+  aino.avatar.emote(p, "walk", 0);
+  return [p.shR > 1.5, p.shL > 1.5].join();
+};
+ok(M.emoteFromBits(aino.net.emoteBits()) === M.PIN_EMOTE && armOf({}) === "true,false", "friends are told she reaches up");
+ok(armOf({ skis: 2 }) === "false,true" && armOf({ cup: true }) === "false,true", "with skis on the shoulder or a cup in hand the other arm reaches");
+run(1.6);
+ok(aino.net.emoteBits() === 0 && aino.avatar.emote(M.newPose(), "walk", 0) === null && aino.rig.focus, "the arm comes down while she still looks");
 ok(eero.f.book.friends.get(1)?.kind === 1 && !eero.notes.length, "a friend sees it at once, and nothing is announced");
 run(6);
 ok(!aino.rig.focus && aino.f.label(aino.s) === "Read the New Year's promises", "the view comes back, and the board can be read");
 aino.f.use(aino.s);
 run(20);
 ok(aino.rig.focus !== null, "a reader takes their time");
+aino.f.use(aino.s);
+ok(aino.rig.focus === null, "E looks away");
+aino.f.use(aino.s);
+run(0.1);
+ok(aino.rig.focus !== null, "and back");
 aino.stand(3);
 run(0.1);
 ok(aino.rig.focus === null, "until they walk off");

@@ -1,19 +1,24 @@
 import * as THREE from "three";
 import { audio } from "../audio";
 import { type AppContext, defineFeature } from "../features/context";
-import { cueReach } from "../hands/cue";
+import { clamp, smooth } from "../math.ts";
+import { walkPose } from "../npc/anim";
+import type { Pose } from "../npc/rig";
+import { angDiff } from "../npc/rng";
 import { pointAnchor } from "../place/anchors";
 import { PRIORITY, registerAction } from "../player/actions";
 import { season } from "../season";
+import { emoteToBits } from "../player/emotes";
 import { newYearShowing } from "../season/newYearNow";
 import { winter } from "../season/winter";
 import type { SimState } from "../sim/types";
 import { escapeHtml } from "../ui/escapeHtml.ts";
 import { setThinSolids } from "../world/thinSolids";
-import { FACE, FEET, LANTERN, noteAt, notesOn, PromiseBoard } from "./board";
+import { FACE, FEET, LANTERN, noteAt, notesOn, PIN_STAND, PromiseBoard } from "./board";
 import { type Pinned, PromiseBook } from "./book";
 import { BROKEN, HOLDING, KEPT, KINDS } from "./limits.ts";
 import { brokeText, friendText, KEPT_TEXT, lastedText, VILLAGE, wordsOf } from "./lines";
+import { PIN_EMOTE, PIN_S, pinPose, TAPS } from "./pose";
 import { mayPromise, type PromiseState, promiseOf } from "./sim";
 import { PROMISE_QID } from "./wire";
 
@@ -28,6 +33,7 @@ const COMES_M = 70;
 const DRAWN_M = 45;
 const REACH_M = 1.9;
 const LEAVES_M = 0.7;
+const WALK_UP = 1.7;
 const VIEW_M = 2.3;
 const PIN_VIEW_S = 6;
 const NOTE_S = 7;
@@ -45,6 +51,8 @@ class Promises {
   private readonly look = new THREE.Vector3();
   private readonly from = { x: 0, z: 0 };
   private viewLeft = 0;
+  /** A note on its way to the board: seconds since the wheel, and how long the steps up to the board take. */
+  private pinning: { t: number; steps: number; x: number; z: number; yaw: number; taps: number } | null = null;
   private looking = false;
   private state: SimState | null = null;
   private fresh = true;
@@ -119,12 +127,17 @@ class Promises {
   readonly spot = (): { x: number; z: number; r: number } => this.feet;
 
   label(s: SimState): string | null {
-    if (!this.here(s) || this.looking) return null;
+    if (!this.here(s)) return null;
+    if (this.looking) return "Look away from the board";
     return mayPromise(s, winter()) ? "Make a New Year's promise" : "Read the New Year's promises";
   }
 
   use(s: SimState): boolean {
     if (!this.label(s)) return false;
+    if (this.looking) {
+      this.lookAway();
+      return true;
+    }
     if (!mayPromise(s, winter())) {
       this.view(s, Number.POSITIVE_INFINITY);
       return true;
@@ -144,9 +157,60 @@ class Promises {
     if (s !== this.ctx.state() || !this.here(s) || !mayPromise(s, winter())) return;
     this.ctx.push({ type: "promise", cmd: { kind, winter: winter() } });
     this.view(s, PIN_VIEW_S);
-    const at = this.notePlace();
-    cueReach("give", { x: at.x, y: at.y, z: at.z });
-    audio.play("knock", at, { gain: 0.35, pitch: 1.4 });
+    const { x, z, yaw } = s.player;
+    const to = this.place(PIN_STAND.x, PIN_STAND.z);
+    this.pinning = { t: 0, steps: Math.max(0.3, Math.hypot(to.x - x, to.z - z) / WALK_UP), x, z, yaw, taps: 0 };
+    this.from.x = to.x;
+    this.from.z = to.z;
+  }
+
+  /** Walks the player up to their place on the board and turns them to it. */
+  step(s: SimState): void {
+    const c = this.pinning;
+    if (!c || s !== this.state || c.t > c.steps) return;
+    const p = s.player;
+    const to = this.place(PIN_STAND.x, PIN_STAND.z);
+    const k = clamp(c.t / c.steps, 0, 1);
+    p.x = c.x + (to.x - c.x) * k;
+    p.z = c.z + (to.z - c.z) * k;
+    p.vx = p.vz = 0;
+    p.yaw = c.yaw + angDiff(c.yaw, this.yaw) * smooth(k);
+  }
+
+  /** How long the note has been held up, or -1. */
+  private pinnedFor(): number {
+    const c = this.pinning;
+    return c && c.t >= c.steps ? c.t - c.steps : -1;
+  }
+
+  pose(p: Pose, mode: string): number | null {
+    const c = this.pinning;
+    if (!c || mode !== "walk" || this.ctx.avatar.hold.load) return null;
+    const at = this.pinnedFor();
+    if (at >= 0) return pinPose(p, at);
+    if (p.skis === 2 || p.boardCarry || p.cup) return null;
+    walkPose(p, c.t * WALK_UP * 4.2, WALK_UP);
+    return 14;
+  }
+
+  bits(): number {
+    return this.pinnedFor() >= 0 && !this.ctx.avatar.hold.load ? emoteToBits(PIN_EMOTE) : 0;
+  }
+
+  private tap(dt: number, s: SimState): void {
+    const c = this.pinning;
+    if (!c) return;
+    if (!this.looking || !this.board) {
+      this.pinning = null;
+      return;
+    }
+    c.t += dt;
+    const at = c.t - c.steps;
+    if (c.taps < TAPS.length && at >= TAPS[c.taps]) {
+      c.taps++;
+      audio.play("knock", this.notePlace(), { gain: 0.35, pitch: 1.4 });
+    }
+    if (at >= PIN_S || s.player.mode !== "walk") this.pinning = null;
   }
 
   /** Where the player's own note hangs, in the world. */
@@ -175,7 +239,8 @@ class Promises {
   private watch(dt: number, s: SimState): void {
     if (!this.looking) return;
     this.viewLeft -= dt;
-    const off = Math.hypot(s.player.x - this.from.x, s.player.z - this.from.z) > LEAVES_M;
+    const walking = this.pinning && this.pinnedFor() < 0;
+    const off = !walking && Math.hypot(s.player.x - this.from.x, s.player.z - this.from.z) > LEAVES_M;
     if (this.viewLeft <= 0 || off || !this.here(s)) return this.lookAway();
     this.ctx.rig.focusDist = VIEW_M;
   }
@@ -244,6 +309,7 @@ class Promises {
     if (!this.board) return;
     this.board.group.visible = d < SEEN_M;
     if (d < DRAWN_M) this.redraw(mine);
+    this.tap(dt, s);
     this.watch(dt, s);
   }
 
@@ -279,6 +345,12 @@ export default defineFeature("promises", {
     ctx.onDispose(() => {
       net.onWelcome = prevWelcome;
     });
+    ctx.onTick("afterStep", (t) => promises.step(t.state));
+    const { avatar } = ctx;
+    const pose = avatar.emote;
+    avatar.emote = (t, mode, time) => promises.pose(t, mode) ?? pose?.(t, mode, time) ?? null;
+    const bits = net.emoteBits;
+    net.emoteBits = () => promises.bits() || (bits?.() ?? 0);
     ctx.onPromptNote(() => promises.prompt());
     ctx.onFrame("afterNpcs", (f) => {
       if (f.playing) promises.update(f.paused ? 0 : f.dt, f.dt, f.state);

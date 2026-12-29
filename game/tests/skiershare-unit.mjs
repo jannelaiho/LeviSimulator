@@ -1202,12 +1202,13 @@ const lookingAway = () => {
   check(swap === 1, "and has them on the shoulder at once, not sliding along while they come off");
   tick(1.6);
   const z = drawn().z;
+  check(drawn().mode === "walk" && z < -109.5, "in a short stall they walk on a little");
   send(foot(4, -111));
   tick(0.8);
   check(share.copies.size === 1 && !copy().stray && drawn().mode === "walk" && Math.abs(drawn().z - z) < 2, "a short stall changes nothing");
   tick(9);
   check(
-    share.copies.size === 1 && copy().stray && drawn().mode === "walk" && drawn().flags & m.F.hasSkis && drawn().z < -112,
+    share.copies.size === 1 && copy().stray && drawn().mode === "walk" && drawn().flags & m.F.hasSkis && drawn().z < -116,
     "when the poses stop for good they walk on in my view, skis and all",
   );
   check(mine().length === 0, "and are not put back on a piste");
@@ -1219,6 +1220,18 @@ const lookingAway = () => {
   gone[7] &= ~m.SKI_CARRIED;
   send(gone);
   check(share.copies.size === 0, "one on foot without skis or a class, as a teacher sends a child who is gone, is not shown");
+}
+{
+  const { share, owner, entry, tick, mine } = watching();
+  owner.x = 900;
+  const teacher = entry(4, -104, red);
+  teacher[7] = (teacher[7] & ~m.F.hasSkis) | m.SKI_CARRIED;
+  share.onWire(["L", 1, clock, teacher, entry(5, -100, kids[0], m.F.plough)]);
+  for (let i = 0; i < 6; i++) {
+    tick(0.4);
+    share.onWire(["L", 1, clock, teacher]);
+  }
+  check(mine().length === 1 && mine()[0].leader === null && share.copies.size === 1, "a child does not wait for an instructor who has taken the skis off");
 }
 {
   const { share, entry, tick } = watching();

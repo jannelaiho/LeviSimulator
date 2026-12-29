@@ -182,8 +182,8 @@ export class SnowLanterns {
     this.finish(work);
   }
 
-  welcome(): void {
-    this.book.welcome();
+  welcome(room: string): void {
+    this.book.welcome(room);
   }
 
   hear(id: number, op: string, data: readonly unknown[]): void {
@@ -241,7 +241,7 @@ export default defineFeature("snowLanterns", {
     const prevWelcome = net.onWelcome;
     net.onWelcome = (room, resumed) => {
       prevWelcome?.(room, resumed);
-      lanterns.welcome();
+      lanterns.welcome(room);
     };
     ctx.onDispose(() => {
       net.onWelcome = prevWelcome;

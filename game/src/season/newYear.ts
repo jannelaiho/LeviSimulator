@@ -54,6 +54,17 @@ export function shellsUp(now: number, realMin: number | null): boolean {
   return toMidS <= LOOK_BEFORE_S && toMidS > -(SHOW_S + LAST_SHELL_S);
 }
 
+/** For so long after the real midnight an arriving player is still greeted. */
+export const GREET_REAL_MIN = 5;
+const GREETING_LEAD_S = 5;
+const GREETING_READ_S = 6;
+
+/** Other news of the new day waits until the greeting has been read. `toldMin` is `realMin` when the greeting was told, null before that. */
+export function greetingFirst(realMin: number | null, toldMin: number | null): boolean {
+  if (realMin === null || realMin * 60 > GREETING_LEAD_S) return false;
+  return toldMin === null ? realMin > -GREET_REAL_MIN : (toldMin - realMin) * 60 < GREETING_READ_S;
+}
+
 const REAL_HUSH_MIN = 5;
 /** about 12 dB down */
 const MIDNIGHT_MUSIC = 0.25;

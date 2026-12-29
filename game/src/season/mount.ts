@@ -37,6 +37,7 @@ import { villageShells } from "./villageShow";
 import {
   crowdPlaces,
   crowdSize,
+  GREET_REAL_MIN,
   midnightShow,
   realCrowdSize,
   roomMusicAt,
@@ -47,6 +48,7 @@ import {
   signText,
   signViewLast,
 } from "./newYear";
+import { newYearGreeted } from "./newYearNow";
 import { rocketActionLabel, rocketCount, rocketsAllowed, rocketWheelSlots } from "./rockets";
 import { BOOTH_SPARKLERS, boothChoices, buySparklers, sparklersSold } from "./sparklers";
 import type { ChoiceWheel } from "../ui/choiceWheel";
@@ -111,7 +113,6 @@ const SIGN_H = 256;
 const SIGN_TEXT_PX = 490;
 const NOBODY: Stand[] = [];
 const GREET_MIN = 3;
-const GREET_REAL_MIN = 5;
 const INDOOR_CHEER_S = 9;
 const SIGN_DIGIT_PX = 190;
 const SIGN_LINE_PX = 100;
@@ -901,6 +902,7 @@ export class SeasonWx {
       const key = real === null ? `ny:${k}` : "ny:real";
       if (indoors && midnight && !this.toldKey.has(key)) {
         this.toldKey.add(key);
+        if (real !== null) newYearGreeted();
         const company = !!this.o.cheerIndoors?.(INDOOR_CHEER_S);
         s.events.push({
           text: company
@@ -912,6 +914,7 @@ export class SeasonWx {
         s.stats.fun += 15;
       } else if (!indoors && midnight && !this.toldKey.has(key)) {
         this.toldKey.add(key);
+        if (real !== null) newYearGreeted();
         const d = Math.hypot(s.player.x - P.square[0], s.player.z - P.square[1]);
         s.events.push({
           text: d < 300 ? "🎆 HYVÄÄ UUTTA VUOTTA! Somebody's mitten is on fire again." : "🎆 Midnight! The bangs arrive a few seconds later.",

@@ -135,10 +135,12 @@ function room(keep = null) {
     }
   };
   /** The server starts anew from what it stored, and the pages come back one after the other, under the numbers of `ids`; 0 stays away. */
-  const restart = (ids, watch, load = () => keep?.load(JSON.parse(JSON.stringify(keep.save())))) => {
+  const restart = (ids, watch) => {
     const back = [...pages];
     for (const page of back) page.online = false;
-    load();
+    keep.load(JSON.parse(JSON.stringify(keep.save())));
+    keep.sweep(new Set(back.filter((page, i) => page.id === ids[i]).map((page) => page.id)), clock.now);
+    keep.take();
     run(1, watch);
     back.forEach((page, i) => {
       if (!ids[i]) return;
@@ -864,14 +866,14 @@ for (const [ids, how] of [
   r.run(1);
   finished(left, 50, 0);
   finished(a, 10, 0);
-  a.book.begin(20, 0);
+  a.book.begin(10, 20);
   finished(b, 30, 0);
   r.run(3);
   r.leave(left);
   r.run(7);
   const places = (page) =>
     page.book.list
-      .map((l) => l.x)
+      .map((l) => `${l.x}/${l.z}`)
       .sort()
       .join();
   const before = seen(c);
@@ -884,11 +886,11 @@ for (const [ids, how] of [
     }
   });
   ok(
-    fewest === 4 && newest > 6 && [a, b, c].every((page) => places(page) === "10,20,30,50"),
+    fewest === 4 && newest > 6 && [a, b, c].every((page) => places(page) === "10/0,10/20,30/0,50/0"),
     `after a server restart all come back ${how}, and no page ever misses a lantern or sees one laid anew (${fewest}, ${before} | ${seen(c)})`,
   );
   ok(
-    c.book.list.filter((l) => l.x === 10 || l.x === 20).every((l) => l.owner === a.id) && c.book.list.find((l) => l.x === 30).owner === b.id,
+    c.book.list.filter((l) => l.x === 10).every((l) => l.owner === a.id) && c.book.list.find((l) => l.x === 30).owner === b.id,
     `and each is its builder's (${seen(c)})`,
   );
 }

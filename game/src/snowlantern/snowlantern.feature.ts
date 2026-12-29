@@ -248,7 +248,10 @@ export default defineFeature("snowLanterns", {
     });
     ctx.onTick("afterStep", (t) => lanterns.tick(t.dt));
     ctx.onFrame("afterNpcs", (f) => {
-      if (f.playing && !f.paused) lanterns.update(f.dt, ctx.camera.position);
+      if (!f.playing) return;
+      // friends ask for this page's lanterns also while its map or Help is open
+      if (f.paused) lanterns.book.tick(f.dt);
+      else lanterns.update(f.dt, ctx.camera.position);
     });
     ctx.onDispose(() => lanterns.dispose());
     ctx.debug("snowLanterns", lanterns);

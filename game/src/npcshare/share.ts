@@ -32,6 +32,7 @@ import {
   NPC_FAR_RANGE_CM,
   NPC_RELAY_CM,
   SKI_AKJA,
+  SKI_CARRIED,
   SKI_LIFT,
   SKI_PATROL,
   SKI_PUPIL,
@@ -92,6 +93,18 @@ const KEEP_R = NPC_FAR_RANGE_CM / 100 - 10;
 const TAKER_R = 450;
 /** the room passes villagers on this far (NPC_RELAY_CM), and a little more for how late a player far away is drawn */
 const HEAR_R = NPC_RELAY_CM / 100 + 100;
+/** seconds between poses of somebody who stands at the end of a piste, sent as standing already; less than STALE_S */
+const STAND_DUE_S = 0.75;
+/** those on foot come after everybody else when the messages are full: they walk on by themselves on the friends' screens, a skier would vanish */
+const ON_FOOT_COST = 9000;
+/** seconds after somebody's last pose at which their owner has to be heard without them */
+const LEFT_OUT_S = 0.6;
+/** seconds without a pose, and metres from a door, that say a skier on foot went in */
+const INSIDE_S = 1;
+const INSIDE_M = 2.5;
+const INSIDE_COS = 0.8;
+/** metres from the end of a piste within which people stand who came down it */
+const PISTE_END_M = 30;
 /** seconds a skier copy may go without a pose: skiers move too fast to leave standing */
 const SKI_STALE_S = 5;
 /** seconds a skier copy coasts on along its last heading and speed (slowing) when its poses stop, before it holds still */
@@ -208,6 +221,8 @@ interface Owned {
   look: Look | null;
   /** seconds since a skier outside my area was last near or ahead of a player */
   lost: number;
+  /** the last pose said that they stand at the end of a piste */
+  stood: boolean;
   /** a walker I took over from another player: sent while it is near me (seconds since, or -1) */
   held: number;
 }
@@ -759,7 +774,20 @@ export class NpcShare {
       const p = this.picks[i];
       let o = this.owned.get(p.b);
       if (!o) {
-        o = { slot: this.freeSlot(), lookT: Infinity, x: p.b.x, z: p.b.z, t: 0, seen: false, idle: 0, kind: p.kind, look: p.look, lost: 0, held: -1 };
+        o = {
+          slot: this.freeSlot(),
+          lookT: Infinity,
+          x: p.b.x,
+          z: p.b.z,
+          t: 0,
+          seen: false,
+          idle: 0,
+          kind: p.kind,
+          look: p.look,
+          lost: 0,
+          stood: false,
+          held: -1,
+        };
         this.owned.set(p.b, o);
       }
       o.kind = p.kind;
@@ -772,6 +800,7 @@ export class NpcShare {
       o.x = p.b.x;
       o.z = p.b.z;
       o.t = 0;
+      o.stood = p.kind === NPC_KIND.skier && this.d.npcs.pisteSkiers.waits(p.b);
       o.seen = true;
       msg.push(e);
       if (p.kind === NPC_KIND.walker) this.stats.walkers++;
@@ -846,12 +875,17 @@ export class NpcShare {
       if (o && (seen || !outside)) o.lost = 0;
       if ((outside || !ceding) && near > ((o?.lost ?? 0) > SKI_AHEAD_KEEP_S ? SKI_AHEAD_NEAR : SKI_R + SKI_SEE)) return;
       if (seen && near > SKI_R) this.sentAhead.push(at);
-      if (sk.offLift) {
-        if (!this.liftStranger) this.fromLifts.push({ sk, d });
-      } else this.pickSkier(sk, (!outside ? 2500 : near < SKI_R ? 3000 : 5000) + d);
+      if (sk.offLift && this.liftStranger) return;
+      if (this.ofLift(sk)) this.fromLifts.push({ sk, d });
+      else this.pickSkier(sk, (!outside ? 2500 : near < SKI_R ? 3000 : 5000) + d);
     });
     this.pickAhead();
     this.pickFromLifts();
+  }
+
+  /** at the end of a piste they are like everybody else there, or they would take the lift crowd's places from those who still ski */
+  private ofLift(sk: SharedSkier): boolean {
+    return !!sk.offLift && !this.d.npcs.pisteSkiers.ended(sk);
   }
 
   private pickAhead(): void {
@@ -863,7 +897,7 @@ export class NpcShare {
       // a ski class comes whole
       if (full && !this.sentAhead.includes(at)) continue;
       if (d > SKI_R) this.sentAhead.push(at);
-      if (sk.offLift) this.fromLifts.push({ sk, d });
+      if (this.ofLift(sk)) this.fromLifts.push({ sk, d });
       else this.pickSkier(sk, (d < SKI_R ? 3000 : 5000) + d);
     }
     all.length = 0;
@@ -902,8 +936,11 @@ export class NpcShare {
 
   private pickSkier(sk: SharedSkier, d: number): void {
     const o = this.owned.get(sk);
-    if (this.due(o)) this.pick(sk, sk.look, NPC_KIND.skier, d);
-    else if (o) o.idle = 0;
+    const { pisteSkiers } = this.d.npcs;
+    const rests = !!o && o.stood && o.look === sk.look && o.t < STAND_DUE_S && pisteSkiers.waits(sk);
+    if (!rests && this.due(o)) this.pick(sk, sk.look, NPC_KIND.skier, pisteSkiers.carries(sk) ? ON_FOOT_COST + d : d);
+    // back from a fight, or they would go on being sent as a villager on foot
+    else if (o) (o.idle = 0), (o.kind = NPC_KIND.skier);
   }
 
   /** a busy lift lets off more people than the messages have room for, so everybody else goes first */
@@ -941,7 +978,7 @@ export class NpcShare {
 
   private skierCopiesNear(x: number, z: number, far: number): number {
     let n = 0;
-    for (const c of this.copies.values()) if (c.kind === NPC_KIND.skier && c.r.cur && Math.hypot(c.r.cur.x - x, c.r.cur.z - z) < far) n++;
+    for (const c of this.copies.values()) if (c.kind === NPC_KIND.skier && !onFoot(c) && c.r.cur && Math.hypot(c.r.cur.x - x, c.r.cur.z - z) < far) n++;
     return n;
   }
 
@@ -1063,11 +1100,12 @@ export class NpcShare {
     }
     if (p.kind === NPC_KIND.skier) {
       const k = b as SharedSkier;
+      const carries = this.d.npcs.pisteSkiers.carries(k);
       const flags =
         F.grounded |
-        (k.onFoot ? 0 : F.hasSkis) |
+        (carries ? SKI_CARRIED : k.onFoot ? 0 : F.hasSkis) |
         (k.board ? F.board : 0) |
-        (k.plough ? F.plough : 0) |
+        (k.plough && !carries ? F.plough : 0) |
         (k.fallT > 0 ? F.down : 0) |
         (k.fallT > 0 && k.fallT < FALL_UP ? F.gettingUp : 0) |
         (k.patrol ? SKI_PATROL : 0) |
@@ -1173,7 +1211,8 @@ export class NpcShare {
         if (this.stillAdopted(key, look)) continue;
       }
       const lift = kind === NPC_KIND.skier && (e[7] & SKI_LIFT) !== 0;
-      const home = kind === NPC_KIND.skier && (e[7] & F.hasSkis) === 0;
+      const carried = kind === NPC_KIND.skier && (e[7] & (F.hasSkis | SKI_CARRIED)) === SKI_CARRIED;
+      const home = kind === NPC_KIND.skier && (e[7] & F.hasSkis) === 0 && !carried;
       if (home && (!pupil || this.steered(key, e, look))) continue;
       const villager = kind === NPC_KIND.person || kind === NPC_KIND.walker;
       let c = this.copies.get(key) ?? (look && villager ? this.rejoined(key, e, look) : undefined);
@@ -1249,7 +1288,12 @@ export class NpcShare {
       else c.r.setPace();
       c.locked = kind === NPC_KIND.hunter && (e[7] & HUNT_JOINED) !== 0;
       c.swaps = kind === NPC_KIND.hunter && (e[7] & RIFLE_BITS) !== 0;
-      const flags = kind === NPC_KIND.skier ? e[7] & ~(SKI_PATROL | SKI_AKJA | SKI_PUPIL | SKI_LIFT) : kind === NPC_KIND.hunter ? e[7] & ~HUNT_JOINED : e[7];
+      const flags =
+        kind === NPC_KIND.skier
+          ? (e[7] & ~(SKI_PATROL | SKI_AKJA | SKI_PUPIL | SKI_LIFT | SKI_CARRIED)) | (carried ? F.hasSkis : 0)
+          : kind === NPC_KIND.hunter
+            ? e[7] & ~HUNT_JOINED
+            : e[7];
       const ws: WireState = [e[2], e[3], e[4], e[5], kind === NPC_KIND.skier && e[7] & F.hasSkis ? SKI : WALK, e[6], 0, flags, 0, 0, 0, ""];
       if (c.shift) this.pushShifted(c.r, c.shift, ms, ws);
       else c.r.push(sampleFrom(ms, ws), this.d.net.remotes.serverNow());
@@ -1440,6 +1484,20 @@ export class NpcShare {
     return false;
   }
 
+  /** a skier on foot whose poses stopped as they came to a door, while their owner goes on sending others */
+  private wentInside(c: Copy): boolean {
+    const s = c.r.cur;
+    if (!s || c.stray || !carriesSkis(c) || c.age < INSIDE_S || !c.last || c.last[4] < 0.5) return false;
+    const quiet = (performance.now() - (this.heard.get(c.owner) ?? -Infinity)) / 1000;
+    if (c.age - quiet < LEFT_OUT_S || !this.ownerKeeps(c.owner, s.x, s.z)) return false;
+    const door = this.d.world.venueNear(c.last[0], c.last[2], INSIDE_M)?.door;
+    if (!door) return false;
+    const dx = door[0] - c.last[0],
+      dz = door[1] - c.last[2];
+    // a passer-by may be left out too, when the messages are full
+    return -Math.sin(c.last[3]) * dx - Math.cos(c.last[3]) * dz > Math.hypot(dx, dz) * INSIDE_COS;
+  }
+
   /** a skier whose poses stopped (its keeper left, it fell, it left the area) glides on and slows, then holds */
   private coast(c: Copy, now: number): void {
     const l = c.last as number[];
@@ -1484,10 +1542,21 @@ export class NpcShare {
     c.coastT = 0;
   }
 
+  /** a skier who carried their skis when their poses stopped walks on here */
+  private walkOnCarrying(c: Copy): void {
+    const s = c.r.cur;
+    if (!s) return;
+    c.r.settle();
+    c.r.setPace();
+    c.walk = { x: s.x, z: s.z, yaw: s.yaw };
+    c.coastT = 0;
+  }
+
   private pushMade(c: Copy, x: number, z: number, yaw: number, v: number, ms: number, now: number): void {
     const y = this.d.world.heightAt(x, z);
-    const flags = c.walk ? F.grounded : F.grounded | F.hasSkis;
-    const ws: WireState = [cm(x), cm(y), cm(z), yawToWire(yaw), c.walk ? WALK : SKI, cm(v), 0, flags, 0, 0, 0, ""];
+    const walks = !!c.walk || onFoot(c);
+    const flags = F.grounded | (walks && !carriesSkis(c) ? 0 : F.hasSkis | (c.flags & F.board));
+    const ws: WireState = [cm(x), cm(y), cm(z), yawToWire(yaw), walks ? WALK : SKI, cm(v), 0, flags, 0, 0, 0, ""];
     c.r.push(sampleFrom(ms, ws), now, !c.walk);
   }
 
@@ -1637,14 +1706,15 @@ export class NpcShare {
         c.age = STALE_S;
       }
       if (c.kind === NPC_KIND.person && c.age > VIEW_S && s && !hidden && (c.shift || !this.standsHere(c.r.look))) this.walkOn(c, s);
-      if (onFoot(c) && !c.stray && c.age > STALE_S) this.toStray.push(c);
+      if (onFoot(c) && !c.stray && c.age > (carriesSkis(c) ? SKI_STALE_S : STALE_S)) this.toStray.push(c);
       if (c.kind === NPC_KIND.skier && c.age > STALE_S && s && !waits && !onFoot(c) && !c.tried && !hidden && !unseen(this.sight, s.x, s.y, s.z))
         this.toAdopt.push(c);
       if (
         !waits &&
         ((onFoot(c) ? c.age > STROLL_S && (hidden || !s || this.farOff(s.x, s.z)) : c.age > (c.kind === NPC_KIND.skier ? SKI_STALE_S : VIEW_S)) ||
           (c.age > (ofClass(c) ? SKI_STALE_S : STALE_S) && (!s || unseen(this.sight, s.x, s.y, s.z))) ||
-          (c.kind === NPC_KIND.officer && c.age > 0.5 && s && this.byVan(s.x, s.z)))
+          (c.kind === NPC_KIND.officer && c.age > 0.5 && s && this.byVan(s.x, s.z)) ||
+          this.wentInside(c))
       ) {
         this.dropCopy(key, c);
         continue;
@@ -1663,7 +1733,10 @@ export class NpcShare {
     // after all are drawn: mine are drawn from the next frame on
     for (const c of this.toAdopt) this.adoptSkiers(c);
     this.toAdopt.length = 0;
-    for (const c of this.toStray) this.makeStray(c);
+    for (const c of this.toStray) {
+      if (carriesSkis(c)) this.walkOnCarrying(c);
+      this.makeStray(c);
+    }
     this.toStray.length = 0;
     batch.end();
     this.mooseN = 0;
@@ -1697,7 +1770,7 @@ export class NpcShare {
     let leader: Body | null = null;
     if (!isInstructorLook(c.r.look) && inClass(c)) {
       for (const q of this.copies.values())
-        if (isInstructorLook(q.r.look) && this.sameClass(c, q)) {
+        if (isInstructorLook(q.r.look) && !onFoot(q) && this.sameClass(c, q)) {
           if (q.age >= SEND_S * 3) lead = q;
           else if (c.age < SKI_STALE_S - 0.5) return;
         }
@@ -1705,6 +1778,9 @@ export class NpcShare {
     }
     c.tried = true;
     const b = this.adoptSkier(lead, leader);
+    // no run goes their way: they take the skis off and walk
+    if (!b && lead.last && lead.last[4] < 0.5 && !(lead.flags & SKI_PATROL) && this.d.npcs.pisteSkiers.endsNear(s.x, s.z, PISTE_END_M))
+      lead.flags = (lead.flags & ~(F.hasSkis | F.plough)) | SKI_CARRIED;
     if (b && isInstructorLook(lead.r.look))
       for (const q of this.copies.values()) if (inClass(q) && q.age > SEND_S * 3 && this.sameClass(lead, q)) this.adoptSkier(q, b);
   }
@@ -1937,7 +2013,20 @@ export class NpcShare {
     const p = this.d.npcs.walkers.adopt(s.x, s.z, s.yaw, c.r.look);
     if (!p) return null;
     const slot = this.freeSlot();
-    this.owned.set(p, { slot, lookT: Infinity, x: p.x, z: p.z, t: 0, seen: false, idle: 0, kind: NPC_KIND.person, look: p.look, lost: 0, held: 0 });
+    this.owned.set(p, {
+      slot,
+      lookT: Infinity,
+      x: p.x,
+      z: p.z,
+      t: 0,
+      seen: false,
+      idle: 0,
+      kind: NPC_KIND.person,
+      look: p.look,
+      lost: 0,
+      stood: false,
+      held: 0,
+    });
     this.takes.push([c.slot, NPC_KIND.take, cm(p.x), cm(p.y), cm(p.z), yawToWire(p.yaw), slot, c.owner]);
     this.dropCopy(key, c);
     this.taken.set(key, this.time);
@@ -1981,6 +2070,7 @@ const isPupil = (c: Copy): boolean => c.kind === NPC_KIND.skier && (c.flags & SK
 /** its owner leaves out some of a crowd that came off a lift, so one that is no longer sent has not left the piste */
 const offLift = (c: Copy): boolean => c.kind === NPC_KIND.skier && (c.flags & SKI_LIFT) !== 0;
 const onFoot = (c: Copy): boolean => c.kind === NPC_KIND.skier && (c.flags & F.hasSkis) === 0;
+const carriesSkis = (c: Copy): boolean => onFoot(c) && (c.flags & SKI_CARRIED) !== 0;
 const inClass = (c: Copy): boolean => !isPupil(c) && c.kind === NPC_KIND.skier && (c.flags & F.plough) !== 0 && (c.r.look.scale ?? 1) < 0.8;
 /** a ski class stays together: its unseen members wait to be taken over with the ones in view */
 const ofClass = (c: Copy): boolean => inClass(c) || (c.kind === NPC_KIND.skier && isInstructorLook(c.r.look));

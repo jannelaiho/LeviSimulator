@@ -924,7 +924,9 @@ export class RemotePlayer {
     fr.butt = butt;
     fr.hasSkis = hasSkis;
     fr.snap = mode !== previousMode && !(isSoftMode(mode) && isSoftMode(previousMode));
-    const equipmentChange = hasSkis && ((mode === "ski" && !butt && previousMode === "walk") || (mode === "walk" && previousMode === "ski" && !this.prevButt));
+    // villagers' copies swap at once, as they do for their owner: they walk on meanwhile and would slide
+    const equipmentChange =
+      hasSkis && !this.noTag && ((mode === "ski" && !butt && previousMode === "walk") || (mode === "walk" && previousMode === "ski" && !this.prevButt));
     if (equipmentChange) {
       this.equipmentT = 0;
       this.equipmentOn = mode === "ski";

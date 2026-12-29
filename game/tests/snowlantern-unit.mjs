@@ -103,15 +103,21 @@ function room(keep = null) {
     const send = (catchUp) => (op, data) => {
       if (!page.online || page.refuse-- > 0 || !allow(op, catchUp)) return false;
       page.sent.push([op, data, catchUp]);
-      const heard = keep?.hear(id, tok, op, data, clock.now) ?? { relay: true, answer: [] };
+      const heard = keep?.hear(page.id, tok, op, data, clock.now) ?? { relay: true, answer: [] };
       if (!heard.relay) return true;
-      for (const other of pages) if (other !== page && other.online) other.book.hear(id, op, data);
+      for (const other of pages) if (other !== page && other.online) other.book.hear(page.id, op, data);
       for (const [o, d] of heard.answer) page.book.hear(M.LANTERN_ROOM_ID, o, d);
       roomSays();
       return true;
     };
     page.book = new M.LanternBook(
-      { online: () => page.online, selfId: () => id, send: send(false), sendCatchUp: send(true), inRoom: (who) => pages.some((q) => q.id === who && q.online) },
+      {
+        online: () => page.online,
+        selfId: () => page.id,
+        send: send(false),
+        sendCatchUp: send(true),
+        inRoom: (who) => pages.some((q) => q.id === who && q.online),
+      },
       { heightAt: (x) => x / 10, free },
       () => 0.5,
     );
@@ -119,13 +125,33 @@ function room(keep = null) {
       for (let t = 0; t < s; t += 0.1) page.book.tick(0.1);
     };
     pages.push(page);
-    page.book.welcome();
+    page.book.welcome("sirkka");
     return page;
   };
-  const run = (s) => {
-    for (let t = 0; t < s; t += 0.1) for (const page of pages) page.book.tick(0.1);
+  const run = (s, watch) => {
+    for (let t = 0; t < s; t += 0.1) {
+      for (const page of pages) page.book.tick(0.1);
+      watch?.();
+    }
   };
-  return { join, run, leave, sweep, clock };
+  /** The server starts anew from what it stored, and the pages come back one after the other, under the numbers of `ids`; 0 stays away. */
+  const restart = (ids, watch) => {
+    const back = [...pages];
+    for (const page of back) page.online = false;
+    keep.load(JSON.parse(JSON.stringify(keep.save())));
+    keep.sweep(new Set(back.filter((page, i) => page.id === ids[i]).map((page) => page.id)), clock.now);
+    keep.take();
+    run(1, watch);
+    back.forEach((page, i) => {
+      if (!ids[i]) return;
+      page.id = ids[i];
+      page.online = true;
+      page.book.welcome("sirkka");
+      run(0.7, watch);
+    });
+    run(9, watch);
+  };
+  return { join, run, leave, sweep, clock, restart };
 }
 const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.stage}${l.lit ? "*" : ""}`).join(" ");
 
@@ -170,7 +196,7 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   r.run(5);
   ok(seen(c) === "2:30,40:1" && seen(b) === "0:30,40:1", `a builder's lanterns go with them (${seen(c)})`);
   a.online = true;
-  a.book.welcome();
+  a.book.welcome("sirkka");
   r.run(3);
   ok(
     seen(c).includes(`1:10,20:${M.BUILT}*`) && seen(a).includes("2:30,40:1"),
@@ -190,8 +216,8 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   b.book.remove(l);
   r.run(2);
   a.online = true;
-  a.book.welcome();
-  r.run(3);
+  a.book.welcome("sirkka");
+  r.run(7);
   ok(seen(a) === "", `a lantern that went while the page was away is not kept (${seen(a)})`);
 }
 
@@ -311,7 +337,7 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   r.run(1);
   const l = a.book.begin(10, 0);
   r.run(1);
-  b.book.welcome();
+  b.book.welcome("sirkka");
   r.run(3);
   a.book.remove(l);
   r.run(1);
@@ -389,7 +415,7 @@ const seen = (page) => page.book.list.map((l) => `${l.owner}:${l.x},${l.z}:${l.s
   a.online = false;
   a.book.remove(dropped);
   a.online = true;
-  a.book.welcome();
+  a.book.welcome("sirkka");
   let fewest = b.book.list.length;
   for (let t = 0; t < 5; t += 0.1) {
     r.run(0.1);
@@ -501,7 +527,7 @@ const ROOM = M.LANTERN_ROOM_ID;
   r.leave(a);
   r.run(1);
   a.online = true;
-  a.book.welcome();
+  a.book.welcome("sirkka");
   let fewest = 1;
   for (let t = 0; t < 8; t += 0.1) {
     r.run(0.1);
@@ -826,6 +852,96 @@ const ROOM = M.LANTERN_ROOM_ID;
   const old = new M.SnowKeep();
   old.load({ next: 4, list: [] });
   ok(old.next === 4 && old.lanterns.list.length === 0, "and reads what a server from before the lanterns stored");
+}
+
+for (const [ids, how] of [
+  [[1, 2, 3], "under their old numbers"],
+  [[2, 3, 1], "under each other's numbers"],
+  [[7, 8, 9], "under new numbers"],
+]) {
+  const keep = new M.LanternKeep();
+  const r = room(keep);
+  const left = r.join(5);
+  const [a, b, c] = [1, 2, 3].map((id) => r.join(id));
+  r.run(1);
+  finished(left, 50, 0);
+  finished(a, 10, 0);
+  a.book.begin(10, 20);
+  finished(b, 30, 0);
+  r.run(3);
+  r.leave(left);
+  r.run(7);
+  const places = (page) =>
+    page.book.list
+      .map((l) => `${l.x}/${l.z}`)
+      .sort()
+      .join();
+  const before = seen(c);
+  let fewest = 9;
+  let newest = 9;
+  r.restart([0, ...ids], () => {
+    for (const page of [a, b, c]) {
+      fewest = Math.min(fewest, page.book.list.length);
+      for (const l of page.book.list) newest = Math.min(newest, l.ringAgeS);
+    }
+  });
+  ok(
+    fewest === 4 && newest > 6 && [a, b, c].every((page) => places(page) === "10/0,10/20,30/0,50/0"),
+    `after a server restart all come back ${how}, and no page ever misses a lantern or sees one laid anew (${fewest}, ${before} | ${seen(c)})`,
+  );
+  ok(
+    c.book.list.filter((l) => l.x === 10).every((l) => l.owner === a.id) && c.book.list.find((l) => l.x === 30).owner === b.id,
+    `and each is its builder's (${seen(c)})`,
+  );
+}
+
+{
+  const r = room();
+  const a = r.join(1);
+  const b = r.join(2);
+  r.run(1);
+  a.book.begin(10, 0);
+  r.run(2);
+  a.online = b.online = false;
+  r.run(3);
+  b.online = true;
+  b.book.welcome("sirkka");
+  r.run(4);
+  ok(seen(b) === "1:10,0:1", `a builder who is slower to come back keeps theirs meanwhile (${seen(b)})`);
+  r.run(3);
+  ok(seen(b) === "", `and one who does not come back does not (${seen(b)})`);
+}
+
+{
+  const r = room();
+  const a = r.join(1);
+  const b = r.join(2);
+  r.run(1);
+  a.book.begin(10, 0);
+  const mine = b.book.begin(20, 0);
+  r.run(2);
+  a.online = false;
+  b.book.welcome("yllas");
+  ok(b.book.list.length === 1 && b.book.list[0] === mine, `in another room the old room's lanterns go at once and the own stay (${seen(b)})`);
+}
+
+{
+  const r = room();
+  const b = r.join(2);
+  b.book.hear(ROOM, M.PUT, [5, 1000, 0, M.BUILT]);
+  b.book.hear(3, M.PUT, [8, 2000, 0, M.BUILT]);
+  b.book.welcome("sirkka");
+  b.book.hear(ROOM, M.PUT, [5, 2000, 0, M.BUILT]);
+  b.book.hear(3, M.PUT, [8, 2000, 0, M.BUILT]);
+  b.book.hear(ROOM, M.GONE, [5]);
+  ok(seen(b) === `${ROOM}:10,0:6 3:20,0:6`, `nor takes the wrong one away when it hands one back (${seen(b)})`);
+  b.book.hear(ROOM, M.PUT, [6, 1000, 0, M.BUILT]);
+  ok(seen(b) === `${ROOM}:10,0:6 3:20,0:6`, `a room that numbers its lanterns anew after a restart moves none of them (${seen(b)})`);
+  b.book.hear(ROOM, M.PUT, [7, 2000, 0, M.BUILT]);
+  b.online = false;
+  b.book.welcome("sirkka");
+  r.run(20);
+  ok(b.book.list.length === 2, "nothing goes for not being told of while the connection is away again");
 }
 
 if (bad) process.exit(1);

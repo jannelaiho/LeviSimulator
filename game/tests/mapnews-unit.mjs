@@ -16,7 +16,7 @@ const out = await build({
   define: { "import.meta.env": '{"DEV":false}' },
 });
 installBrowserStubs();
-Object.assign(document, { getElementById: () => null, querySelectorAll: () => [], head: { append() {} } });
+Object.assign(document, { getElementById: () => null, querySelectorAll: () => [] });
 const element = document.createElement;
 document.createElement = (n) => ({ setAttribute() {}, append() {}, remove() {}, classList: { remove() {}, add() {}, toggle() {} }, ...element(n) });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);

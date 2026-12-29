@@ -15,7 +15,14 @@ try {
   last = JSON.parse(fs.readFileSync(TIMES, "utf8"));
 } catch {}
 // node tests/unit.mjs [jobs] [name]...   the names run only the tests whose file name contains one of them
+// --random 0.999 (from 0 up to, not including, 1) makes Math.random always give that number
 const args = process.argv.slice(2);
+const randomAt = args.indexOf("--random");
+const random = randomAt < 0 ? undefined : (args.splice(randomAt, 2)[1] ?? "");
+if (random !== undefined && !/^0(\.\d+)?$/.test(random)) {
+  console.log(`UNIT FAILED: --random takes a number from 0 up to, not including, 1, such as 0.999, not "${random}"`);
+  process.exit(2);
+}
 const count = args.find((a) => /^\d+$/.test(a));
 const names = args.filter((a) => a !== count);
 const found = fs
@@ -39,7 +46,12 @@ if (unmatched.length) {
 // UNIT_JOBS leaves cores free for the browser tests run beside, which time out when starved
 const jobs = Math.max(1, Number(count) || Math.min(8, Number(process.env.UNIT_JOBS) || os.availableParallelism()));
 
-const preload = ["shortStacks.mjs", "ordinaryDay.mjs"].flatMap((f) => ["--import", path.join(dir, "helpers", f)]);
+const helpers = ["shortStacks.mjs", "ordinaryDay.mjs"];
+if (random !== undefined) {
+  helpers.push("fixedRandom.mjs");
+  process.env.UNIT_RANDOM = random;
+}
+const preload = helpers.flatMap((f) => ["--import", path.join(dir, "helpers", f)]);
 const run = (f) =>
   new Promise((done) => {
     const out = [];
@@ -138,7 +150,7 @@ try {
 for (const r of [...results].sort((a, b) => (a.f < b.f ? -1 : 1)))
   process.stdout.write(`--- ${r.f} (${r.s.toFixed(1)} s${r.code ? `, exit ${r.code}` : ""})\n${r.out}`);
 console.log(
-  `unit: ${files.length - failed.length} of ${files.length} passed${part ? ` (part ${part})` : ""} in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${jobs} at once`,
+  `unit: ${files.length - failed.length} of ${files.length} passed${part ? ` (part ${part})` : ""}${random === undefined ? "" : ` with Math.random at ${random}`} in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${jobs} at once`,
 );
 for (const r of failed) console.log(`UNIT FAILED: ${r.f}`);
 // not process.exit: on a pipe it drops the output not yet written, and the failed names are last

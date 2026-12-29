@@ -8,7 +8,7 @@ globalThis.document.getElementById = () => null;
 globalThis.location.search = "?dailytest";
 const out = await build({
   stdin: {
-    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Daily } from "./src/daily/index.ts"; export { pageMemory } from "./src/profiles/keptJson.ts"; export { TPL_BY_ID, fmtProgress } from "./src/daily/templates.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { Scene } from "three"; export { seasonFrame } from "./src/season/index.ts"; export { newYearGreeted } from "./src/season/newYearNow.ts";`,
+    contents: `export { installBody } from "./src/npc/body/mesh.ts"; export { Daily } from "./src/daily/index.ts"; export { pageMemory } from "./src/profiles/keptJson.ts"; export { TPL_BY_ID, fmtProgress } from "./src/daily/templates.ts"; export { StreakStore, oldStreak } from "./src/daily/streak.ts"; export { newState } from "./src/sim/index.ts"; export { RemotePlayers } from "./src/net/remotes.ts"; export { Scene } from "three"; export { seasonFrame } from "./src/season/index.ts"; export { toRealNewYear } from "./src/season/index.ts"; export { MidnightGreeting } from "./src/season/midnightGreeting.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -21,7 +21,7 @@ const out = await build({
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 installBody(M);
-const { Daily, TPL_BY_ID, fmtProgress, StreakStore, oldStreak, newState, RemotePlayers, Scene, seasonFrame, newYearGreeted } = M;
+const { Daily, TPL_BY_ID, fmtProgress, StreakStore, oldStreak, newState, RemotePlayers, Scene, seasonFrame, toRealNewYear, MidnightGreeting } = M;
 let failures = 0;
 const check = (c, name) => {
   console.log(`${c ? "PASS" : "FAIL"} ${name}`);
@@ -270,32 +270,37 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
   [Date.now, performance.now] = real;
 }
 
-{
+for (const indoors of [false, true]) {
+  const where = indoors ? "indoors" : "on the square";
   storage.removeItem(KEY);
   storage.removeItem(CASH);
-  const midnight = Date.UTC(2026, 11, 31, 22);
+  const midnight = Date.UTC(2026, 11, 31, 22 + (indoors ? 365 * 24 : 0));
   let now = midnight - 60_000;
+  let greets = false;
   const clock = { map: new Map(), clockKnown: () => true, serverNow: () => now, serverDate: () => now };
   const player = open(false, undefined, undefined, clock, { isOnline: true, status: "online" });
-  const allowances = () => player.state.events.filter((t) => t.text.includes("allowance")).length;
+  const greeting = new MidnightGreeting([player.state.player.x, player.state.player.z], { heightAt: () => 0 });
+  const said = (word) => player.state.events.filter((t) => t.text.includes(word)).length;
   const until = (sec) => {
     for (; now < midnight + sec * 1000; now += 300) {
       seasonFrame(now, 0.3);
       player.step(0.3);
+      const real = toRealNewYear();
+      if (greets) greeting.update(player.state, 1, real, real, indoors);
     }
   };
   until(-30);
-  check(told(player.toasts) === 1 && allowances() === 1, "a minute before the New Year the old day's news comes as on any day");
+  check(told(player.toasts) === 1 && said("allowance") === 1, `${where}, a minute before the New Year the old day's news comes as on any day`);
   until(20);
   check(player.daily.data.cur.day === Math.floor(midnight / 86_400_000) + 1, "the new day's challenges begin at the real midnight");
-  check(told(player.toasts) === 1 && allowances() === 1, "but its news waits for a New Year greeting that has not been told yet");
-  newYearGreeted();
+  check(told(player.toasts) === 1 && said("allowance") === 1, "but its news waits for a New Year greeting that has not been told yet");
+  greets = true;
   until(25);
-  check(told(player.toasts) === 1 && allowances() === 1, "and while the greeting is read");
+  check(said("UUTTA VUOTTA") === 1 && told(player.toasts) === 1 && said("allowance") === 1, "and while the greeting is read");
   until(28);
-  check(told(player.toasts) === 2 && allowances() === 2, "then both the challenges and the allowance are told, once");
-  until(400);
-  check(told(player.toasts) === 2 && allowances() === 2, "and not again");
+  check(told(player.toasts) === 2 && said("allowance") === 2, "then both the challenges and the allowance are told, once");
+  until(280);
+  check(told(player.toasts) === 2 && said("allowance") === 2 && said("UUTTA VUOTTA") === 1, "and not again");
 }
 
 {

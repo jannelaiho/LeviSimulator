@@ -37,7 +37,6 @@ import { villageShells } from "./villageShow";
 import {
   crowdPlaces,
   crowdSize,
-  GREET_REAL_MIN,
   midnightShow,
   realCrowdSize,
   roomMusicAt,
@@ -48,7 +47,7 @@ import {
   signText,
   signViewLast,
 } from "./newYear";
-import { newYearGreeted } from "./newYearNow";
+import { MidnightGreeting } from "./midnightGreeting";
 import { rocketActionLabel, rocketCount, rocketsAllowed, rocketWheelSlots } from "./rockets";
 import { BOOTH_SPARKLERS, boothChoices, buySparklers, sparklersSold } from "./sparklers";
 import type { ChoiceWheel } from "../ui/choiceWheel";
@@ -112,8 +111,6 @@ const SIGN_W = 512;
 const SIGN_H = 256;
 const SIGN_TEXT_PX = 490;
 const NOBODY: Stand[] = [];
-const GREET_MIN = 3;
-const INDOOR_CHEER_S = 9;
 const SIGN_DIGIT_PX = 190;
 const SIGN_LINE_PX = 100;
 
@@ -284,6 +281,7 @@ export class SeasonWx {
   private breathT = 0;
   private breathI = 0;
   private toldKey = new Set<string>();
+  private greeting: MidnightGreeting;
   private wasIndoors = false;
   private sunT = 0;
   private elfNear: { key: string; x: number; z: number } | null = null;
@@ -293,6 +291,7 @@ export class SeasonWx {
   constructor(private o: SeasonDeps) {
     const W = o.world,
       P = o.places;
+    this.greeting = new MidnightGreeting(P.square, W, o.cheerIndoors);
     if (o.net) this.relayRockets(o.net);
     this.fw = new FireworksShow((x, z) => W.heightAt(x, z), quality.tier !== "low");
     o.scene.add(this.fw.group, ...this.fw.lights);
@@ -897,38 +896,7 @@ export class SeasonWx {
       this.signTex.needsUpdate = true;
     }
     this.sign.visible = step !== 0 && !indoors;
-    if (nye && !paused) {
-      const midnight = toMid <= 0 && (real === null ? toMid > -GREET_MIN : real > -GREET_REAL_MIN);
-      const key = real === null ? `ny:${k}` : "ny:real";
-      if (indoors && midnight && !this.toldKey.has(key)) {
-        this.toldKey.add(key);
-        if (real !== null) newYearGreeted();
-        const company = !!this.o.cheerIndoors?.(INDOOR_CHEER_S);
-        s.events.push({
-          text: company
-            ? "🍾 Everybody counts down: KYMMENEN… YHDEKSÄN… … HYVÄÄ UUTTA VUOTTA! Strangers hug you."
-            : "🎆 HYVÄÄ UUTTA VUOTTA! The bangs come through the wall.",
-          kind: "good",
-        });
-        if (company) audio.play("cheer", null, { gain: 2.5 });
-        s.stats.fun += 15;
-      } else if (!indoors && midnight && !this.toldKey.has(key)) {
-        this.toldKey.add(key);
-        if (real !== null) newYearGreeted();
-        const d = Math.hypot(s.player.x - P.square[0], s.player.z - P.square[1]);
-        s.events.push({
-          text: d < 300 ? "🎆 HYVÄÄ UUTTA VUOTTA! Somebody's mitten is on fire again." : "🎆 Midnight! The bangs arrive a few seconds later.",
-          kind: "good",
-        });
-        s.stats.fun += 15;
-        if (d < 400)
-          audio.play(
-            "cheer",
-            { x: P.square[0], y: this.o.world.heightAt(P.square[0], P.square[1]) + 2, z: P.square[1] },
-            { gain: 2.2, ref: 40, delay: d / 343 },
-          );
-      }
-    }
+    if (nye && !paused) this.greeting.update(s, k, toMid, real, indoors);
     audio.roomMusicDown = nye ? roomMusicAt(now, real) : 1;
     const cam = this.camPos;
     if (nye) {

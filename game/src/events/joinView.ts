@@ -33,9 +33,16 @@ interface DrawnFriend {
   renderedLook: Look;
 }
 
+interface OwnBody {
+  root: THREE.Object3D;
+  renderedYaw: number;
+  pose: Pose;
+  renderedLook: Look;
+}
+
 export interface JoinViewOpts {
   scene: THREE.Scene;
-  avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null; root: THREE.Object3D };
+  avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null } & OwnBody;
   net: { joinBits?: () => number; remotes: { map: Map<number, DrawnFriend> } } | null;
   local: () => JoinLocal | null;
   pinLight: (light: LightSource | null) => void;
@@ -54,6 +61,14 @@ function fist(x: number, y: number, z: number, yaw: number, p: Pose, look: Parti
   placeArm(ARM, BODY.torso, m.pose, false, look?.bulk ?? 1, m);
   dir.set(0, -1, 0).transformDirection(ARM.fore);
   return out.set(0, -FARM - 0.05, 0).applyMatrix4(ARM.fore);
+}
+
+/** As `fist`, of the body the player's own screen draws: sunk into the snow, turned on a board, upside down in a flip. */
+function ownFist(body: OwnBody, out: THREE.Vector3, dir: THREE.Vector3): void {
+  const { root } = body;
+  fist(0, 0, 0, body.renderedYaw, body.pose, body.renderedLook, out, dir);
+  out.applyQuaternion(root.quaternion).add(root.position);
+  dir.applyQuaternion(root.quaternion);
 }
 
 const WIRE_M = 0.42;
@@ -301,15 +316,17 @@ export class JoinView {
     this.flame(V.x, V.y, V.z, 0.6 * fl, 0.3, 0.2, 0.08);
   }
 
-  frame(dt: number, local: { x: number; y: number; z: number; yaw: number; pose: Pose | null; look: Look | null } | null): void {
+  frame(dt: number): void {
     this.time += dt;
     this.nFlames = this.nSticks = this.nWires = 0;
     this.nearest.clear();
     this.fizz.clear();
     const l = this.o.local();
+    const { avatar } = this.o;
+    const own = avatar.root.position;
     let lit: LightSource | null = null;
-    if (local && l && (l.kind === JK.torch || l.kind === JK.sparkler) && local.pose && this.o.avatar.root.visible) {
-      fist(local.x, local.y, local.z, local.yaw, local.pose, local.look, V, DIR);
+    if (l && (l.kind === JK.torch || l.kind === JK.sparkler) && avatar.root.visible) {
+      ownFist(avatar, V, DIR);
       if (l.kind === JK.torch) {
         this.drawTorch(V.x, V.y, V.z, 0);
         lit = this.torchLight;
@@ -336,7 +353,7 @@ export class JoinView {
       const r = this.o.net?.remotes.map.get(id);
       if (!r?.visible) continue;
       if (h.kind === JK.sparkler) {
-        this.nearest.offer(id, local ? Math.hypot(r.held.x - local.x, r.held.y - local.y, r.held.z - local.z) : 0);
+        this.nearest.offer(id, Math.hypot(r.held.x - own.x, r.held.y - own.y, r.held.z - own.z));
         continue;
       }
       fist(r.held.x, r.held.y, r.held.z, r.held.yaw, r.drawnPose, r.renderedLook, V, DIR);

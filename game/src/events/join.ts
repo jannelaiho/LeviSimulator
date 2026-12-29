@@ -4,7 +4,6 @@ import type { Command, SimInput, SimState } from "../sim";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Net } from "../net";
-import type { Pose, Look } from "../npc/rig";
 import { registerAction, PRIORITY } from "../player/actions";
 import { reportScore } from "../scores/report";
 import { nightNow, weather } from "../render/weather";
@@ -48,7 +47,7 @@ export interface JoinOpts {
   world: World;
   npcs: NpcSystem;
   net: Net | null;
-  avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null; root: THREE.Object3D };
+  avatar: JoinViewOpts["avatar"];
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
   rules: Rules;
@@ -404,9 +403,8 @@ export function mountJoin(o: JoinOpts) {
     update(dt: number, s: SimState): void {
       bus.update(dt, s);
     },
-    frame(dt: number, pos: THREE.Vector3, yaw: number, avatar: unknown): void {
-      const a = avatar as { pose?: Pose; look?: Look };
-      view.frame(dt, { x: pos.x, y: pos.y, z: pos.z, yaw, pose: a.pose ?? null, look: a.look ?? null });
+    frame(dt: number): void {
+      view.frame(dt);
     },
   };
 }

@@ -1267,6 +1267,7 @@ export class ThrowGlue {
         this.o.npcs.pow(mod.burst, at.x, c.y + 1.9, at.z, f.def.mass >= 1.5);
         if (room) this.o.interiors.fight.thrownIn();
         this.stats.playerHits++;
+        this.o.commands.push({ type: "brawl", cmd: { a: "hurt" } });
         hitAny = true;
         break;
       }

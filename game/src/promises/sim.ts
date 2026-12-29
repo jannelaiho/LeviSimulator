@@ -29,8 +29,7 @@ interface Before {
   intox: number;
   fallen: boolean;
   money: number;
-  /** passed out already */
-  out: boolean;
+  passedOut: boolean;
 }
 const before = new WeakMap<SimState, Before>();
 
@@ -76,10 +75,11 @@ function inBar(s: SimState, w: SimWorld): boolean {
 }
 
 const hurtsSomebody = (c: Command): boolean =>
-  (c.type === "brawl" && c.cmd.a === "landed" && c.cmd.hit) || (c.type === "crime" && c.cmd.a === "fired" && !!c.cmd.hurt);
+  (c.type === "brawl" && (c.cmd.a === "hurt" || (c.cmd.a === "landed" && c.cmd.hit))) || (c.type === "crime" && c.cmd.a === "fired" && !!c.cmd.hurt);
 
 const hasFallen = (s: SimState): boolean => s.player.mode === "crashed" || (s.player.mode !== "drive" && (s.brawl?.downT ?? 0) > 0);
 
+const HALF_A_CENT = 0.005;
 function stolen(commands: readonly Command[]): number {
   let sum = 0;
   for (const c of commands) if (c.type === "crime" && c.cmd.a === "pay" && c.cmd.robbed) sum += c.cmd.amount;
@@ -95,7 +95,7 @@ function broken(kind: PromiseKind, s: SimState, was: Before, commands: readonly 
     case "fight":
       return commands.some(hurtsSomebody);
     case "spend":
-      return s.stats.money + stolen(commands) < was.money;
+      return s.stats.money + stolen(commands) < was.money - HALF_A_CENT;
     case "drive":
       return s.player.mode === "drive" && (s.drive?.current ?? -1) >= 0;
     case "bar":
@@ -109,14 +109,14 @@ export function tickPromise(s: SimState, commands: readonly Command[], w: SimWor
   const p = raw && raw.state === HOLDING ? promiseOf(s, raw.winter) : null;
   if (!p) return;
   let was = before.get(s);
-  if (was && !(s.blackout && was.out)) {
+  if (was && !(s.blackout && was.passedOut)) {
     p.held = Math.min(HELD_MAX, p.held + dt);
     if (broken(KINDS[p.kind], s, was, commands, w)) p.state = BROKEN;
     else if (p.held >= KEPT_S) p.state = KEPT;
   }
-  if (!was) before.set(s, (was = { intox: 0, fallen: false, money: 0, out: false }));
+  if (!was) before.set(s, (was = { intox: 0, fallen: false, money: 0, passedOut: false }));
   was.intox = s.stats.intox;
   was.fallen = hasFallen(s);
   was.money = s.stats.money;
-  was.out = !!s.blackout;
+  was.passedOut = !!s.blackout;
 }

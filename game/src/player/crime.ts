@@ -527,6 +527,7 @@ export class CrimeGlue implements StrikeHooks {
         this.blood.burst(h.x, h.y, h.z, h.fx, h.fz, def.blood);
         this.blood.bleed(this.follow(b), 14);
         this.cmd({ a: "heat", amount: def.heat, reason: "throwing bottles at people" });
+        this.o.commands.push({ type: "brawl", cmd: { a: "hurt" } });
       } else if (this.rng.chance(0.5))
         this.o.npcs.say(this.rng.pick(["Hey!", "Lumisota! (Snowball fight!)", "Not in the face!", "Perkele!"]), b.x, b.y + b.h + 0.3, b.z);
       if (isLootWeapon(h.w) && def.heat > 0) this.cmd({ a: "heat", amount: def.heat, reason: `throwing ${def.a} at people` });
@@ -543,6 +544,7 @@ export class CrimeGlue implements StrikeHooks {
         if (h.w === "bottle") {
           audio.play("glass", { x: h.x, y: h.y, z: h.z }, { gain: 0.9 });
           this.blood.burst(h.x, h.y, h.z, h.fx, h.fz, def.blood);
+          this.o.commands.push({ type: "brawl", cmd: { a: "hurt" } });
         }
         return true;
       }

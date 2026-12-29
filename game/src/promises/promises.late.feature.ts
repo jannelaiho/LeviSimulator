@@ -37,6 +37,7 @@ const WALK_UP = 1.7;
 const VIEW_M = 2.3;
 const PIN_VIEW_S = 6;
 const NOTE_S = 7;
+const HIDDEN_S = 0.3;
 const OWNER = "new-year-promises";
 const NOWHERE_Y = -9999;
 const LIGHT = { power: 5, reach: 7 };
@@ -63,6 +64,8 @@ class Promises {
   private dirty = true;
   private readonly notes: string[] = [];
   private noteLeft = 0;
+  /** seconds since the prompt line last took the note: a film, a wheel or a blackout may hide it */
+  private notAsked = 0;
 
   constructor(private readonly ctx: AppContext) {
     const { world } = ctx;
@@ -170,7 +173,7 @@ class Promises {
     const c = this.pinning;
     if (!c || s !== this.state || c.t > c.steps) return;
     const p = s.player;
-    const to = this.place(PIN_STAND.x, PIN_STAND.z);
+    const to = this.from;
     const k = clamp(c.t / c.steps, 0, 1);
     p.x = c.x + (to.x - c.x) * k;
     p.z = c.z + (to.z - c.z) * k;
@@ -251,12 +254,14 @@ class Promises {
   }
 
   prompt(): string | null {
+    this.notAsked = 0;
     return this.noteLeft > 0 ? this.notes[0] : null;
   }
 
   /** One at a time, and never over the midnight countdown and the show, nor while the prompt line is hidden. */
-  private readOut(dt: number, s: SimState): void {
-    if (s.blackout || this.ctx.ui.choice.isOpen) return;
+  private readOut(dt: number): void {
+    this.notAsked += dt;
+    if (this.notAsked > HIDDEN_S) return;
     if (this.noteLeft > 0) {
       this.noteLeft -= dt;
       if (this.noteLeft <= 0) this.notes.shift();
@@ -308,7 +313,7 @@ class Promises {
     if (!wanted && !this.board && !mine) return;
     this.follow(mine);
     this.book.tick(real, mine);
-    this.readOut(dt, s);
+    this.readOut(dt);
     if (!this.board) return;
     this.board.group.visible = d < SEEN_M;
     if (d < DRAWN_M) this.redraw(mine);

@@ -12,6 +12,7 @@ export { PIN_EMOTE } from "./src/promises/pose.ts";
 export { PIN_STAND } from "./src/promises/board.ts";
 export { emoteFromBits } from "./src/player/emotes.ts";
 export { newPose } from "./src/npc/rig.ts";
+export { ThrowGlue } from "./src/player/throwables.ts";
 export { ActionKeys, promptFor } from "./src/player/actions.ts";
 export { newState, step } from "./src/sim/index.ts";
 export { seasonFrame } from "./src/season/index.ts";
@@ -54,6 +55,30 @@ const tick = (s, seconds = DT, commands = []) => {
 };
 const hit = (over = {}) => [{ type: "brawl", cmd: { a: "landed", hit: true, ...over } }];
 
+/** What the game's own throw at another player hands to the simulation. */
+const throwAtFriend = () => {
+  const commands = [];
+  const friend = { visible: true, held: { x: 0, y: 0, z: 0 }, cur: { mode: "walk", interior: "", x: 0, y: 0, z: 0 } };
+  const glue = {
+    net: { remotes: { map: new Map([[2, friend]]) }, throwHit() {} },
+    o: { commands, npcs: { bodies: [], pow() {} } },
+    stats: { hits: 0, playerHits: 0 },
+    impact() {},
+    shatter() {},
+  };
+  const bottle = {
+    obj: { position: new M.WorldVector3(0, 1.2, 0) },
+    v: new M.WorldVector3(0, 0, 9),
+    half: { x: 0.05, y: 0.1, z: 0.05 },
+    def: { mass: 0.6, breaks: true },
+    env: { indoor: false },
+    kind: "glass",
+    hit: new Set(),
+    hitP: new Set(),
+  };
+  M.ThrowGlue.prototype.hitPeople.call(glue, { interior: null }, bottle);
+  return commands;
+};
 const realGame = () => {
   const s = M.newState(0, 0);
   s.stats.money = 500;
@@ -163,8 +188,21 @@ ok(true, "each promise is measured against each deed");
   tick(s, 1);
   s.stats.money -= 20;
   tick(s, DT, [{ type: "crime", cmd: { a: "pay", amount: 20, text: "", robbed: true } }]);
-  ok(s.promise.state === M.HOLDING, "being robbed is not spending");
-  promise(s, "fight");
+  const cents = fresh();
+  cents.stats.money = 64.76;
+  promise(cents, "spend");
+  tick(cents);
+  cents.stats.money -= 6;
+  tick(cents, DT, [{ type: "crime", cmd: { a: "pay", amount: 6, text: "", robbed: true } }]);
+  ok(s.promise.state === M.HOLDING && cents.promise.state === M.HOLDING, "being robbed is not spending");
+  cents.stats.money -= 0.1;
+  tick(cents);
+  ok(cents.promise.state === M.BROKEN, "ten cents is");
+  const thrown = fresh();
+  promise(thrown, "fight");
+  tick(thrown);
+  tick(thrown, DT, throwAtFriend());
+  ok(thrown.promise.state === M.BROKEN, "a bottle thrown at a friend is a fight");
   const shot = fresh();
   promise(shot, "fight");
   tick(shot, DT, [{ type: "crime", cmd: { a: "fired", w: "pistol", hurt: false } }]);
@@ -325,7 +363,7 @@ const run = (seconds) => {
       M.tickPromise(p.s, [], world, DT);
       p.step({ state: p.s });
       for (const fn of p.frames) fn({ playing: true, paused: false, dt: DT, state: p.s });
-      const said = p.prompt();
+      const said = p.covered ? null : p.prompt();
       if (said && p.notes.at(-1) !== said) p.notes.push(said);
     }
 };
@@ -379,6 +417,10 @@ aino.stand(3);
 run(0.1);
 ok(aino.rig.focus === null, "until they walk off");
 aino.s.player.mode = "crashed";
+aino.covered = true;
+run(12);
+ok(!aino.notes.length, "while a film covers the prompt line the news waits");
+aino.covered = false;
 run(1);
 ok(aino.notes.length === 1 && aino.notes[0].startsWith("So much for staying on your feet."), "the player hears of the broken promise");
 ok(eero.notes.length === 1 && eero.notes[0].startsWith("Aino broke a New Year's promise after 29 s: no falling over"), `so does the friend (${eero.notes[0]})`);

@@ -1111,8 +1111,10 @@ export class GunGlue {
       if (dist2(b.x - f.p.x, b.z - f.p.z) > b.r + 0.25 || f.p.y < b.y || f.p.y > b.y + b.h + 0.15) continue;
       const fl = dist2(d.x, d.z) || 1;
       const kind = b.kind as string;
-      if (kind === "deer" || b.role === "reindeer") this.o.npcs.launch(b, (d.x / fl) * 2.5, 0.5, (d.z / fl) * 2.5, 2.5);
-      else {
+      if (kind === "deer" || b.role === "reindeer") {
+        this.o.npcs.launch(b, (d.x / fl) * 2.5, 0.5, (d.z / fl) * 2.5, 2.5);
+        this.o.commands.push({ type: "brawl", cmd: { a: "hurt" } });
+      } else {
         this.o.npcs.hitBody(b, d.x / fl, d.z / fl, { range: 0, dmg: GUNS.flaregun.dmg, push: GUNS.flaregun.push, burst: "" });
         if (kind !== "bear" && kind !== "moose") {
           this.o.npcs.say(FLARE_LINES[Math.floor(Math.random() * FLARE_LINES.length)], b.x, b.y + b.h + 0.3, b.z);

@@ -11,7 +11,8 @@ const DOWN_S = 1.2;
 const TAP_S = 0.13;
 const RATE = 18;
 
-const tapAt = (at: number): number => Math.max(0, ...TAPS.map((t) => 1 - Math.abs(at - t + TAP_S) / TAP_S));
+const near = (at: number, tap: number): number => Math.max(0, 1 - Math.abs(at - tap + TAP_S) / TAP_S);
+const tapAt = (at: number): number => Math.max(near(at, TAPS[0]), near(at, TAPS[1]));
 
 /** Holds a note up on the board and taps its pin in, with the arm that carries nothing. */
 export function pinPose(p: Pose, at: number): number {
@@ -23,8 +24,19 @@ export function pinPose(p: Pose, at: number): number {
   const elbow = 0.2 + (0.25 + 0.75 * back) * up;
   const out = 0.1 - 0.06 * up;
   const fist = 0.8 * up;
-  if (left) [p.shL, p.elbowL, p.armOutL, p.twistL, p.fistL] = [sh, elbow, out, 0, fist];
-  else [p.shR, p.elbowR, p.armOutR, p.twistR, p.fistR] = [sh, elbow, out, 0, fist];
+  if (left) {
+    p.shL = sh;
+    p.elbowL = elbow;
+    p.armOutL = out;
+    p.twistL = 0;
+    p.fistL = fist;
+  } else {
+    p.shR = sh;
+    p.elbowR = elbow;
+    p.armOutR = out;
+    p.twistR = 0;
+    p.fistR = fist;
+  }
   p.torsoPitch = 0.08 * up;
   p.headPitch = -0.15 * up;
   return RATE;

@@ -2547,6 +2547,15 @@ export class Skiers {
     return sk.out >= 3 && !sk.akja;
   }
 
+  /** has left the piste at its end */
+  ended(b: Body): boolean {
+    return (b as Skier).out > 0;
+  }
+
+  endsNear(x: number, z: number, r: number): boolean {
+    return this.lines.some(({ pts, n, next }) => !next.length && dist2(pts[(n - 1) * 2] - x, pts[(n - 1) * 2 + 1] - z) < r);
+  }
+
   /** stands at the end of a piste, on the skis or with them carried */
   waits(b: Body): boolean {
     const sk = b as Skier;

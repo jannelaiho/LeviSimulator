@@ -102,6 +102,9 @@ const LEFT_OUT_S = 0.6;
 /** seconds without a pose, and metres from a door, that say a skier on foot went in */
 const INSIDE_S = 1;
 const INSIDE_M = 2.5;
+const INSIDE_COS = 0.8;
+/** metres from the end of a piste within which people stand who came down it */
+const PISTE_END_M = 30;
 /** seconds a skier copy may go without a pose: skiers move too fast to leave standing */
 const SKI_STALE_S = 5;
 /** seconds a skier copy coasts on along its last heading and speed (slowing) when its poses stop, before it holds still */
@@ -872,12 +875,17 @@ export class NpcShare {
       if (o && (seen || !outside)) o.lost = 0;
       if ((outside || !ceding) && near > ((o?.lost ?? 0) > SKI_AHEAD_KEEP_S ? SKI_AHEAD_NEAR : SKI_R + SKI_SEE)) return;
       if (seen && near > SKI_R) this.sentAhead.push(at);
-      if (sk.offLift) {
-        if (!this.liftStranger) this.fromLifts.push({ sk, d });
-      } else this.pickSkier(sk, (!outside ? 2500 : near < SKI_R ? 3000 : 5000) + d);
+      if (sk.offLift && this.liftStranger) return;
+      if (this.ofLift(sk)) this.fromLifts.push({ sk, d });
+      else this.pickSkier(sk, (!outside ? 2500 : near < SKI_R ? 3000 : 5000) + d);
     });
     this.pickAhead();
     this.pickFromLifts();
+  }
+
+  /** at the end of a piste they are like everybody else there, or they would take the lift crowd's places from those who still ski */
+  private ofLift(sk: SharedSkier): boolean {
+    return !!sk.offLift && !this.d.npcs.pisteSkiers.ended(sk);
   }
 
   private pickAhead(): void {
@@ -889,7 +897,7 @@ export class NpcShare {
       // a ski class comes whole
       if (full && !this.sentAhead.includes(at)) continue;
       if (d > SKI_R) this.sentAhead.push(at);
-      if (sk.offLift) this.fromLifts.push({ sk, d });
+      if (this.ofLift(sk)) this.fromLifts.push({ sk, d });
       else this.pickSkier(sk, (d < SKI_R ? 3000 : 5000) + d);
     }
     all.length = 0;
@@ -1482,7 +1490,12 @@ export class NpcShare {
     if (!s || c.stray || !carriesSkis(c) || c.age < INSIDE_S || !c.last || c.last[4] < 0.5) return false;
     const quiet = (performance.now() - (this.heard.get(c.owner) ?? -Infinity)) / 1000;
     if (c.age - quiet < LEFT_OUT_S || !this.ownerKeeps(c.owner, s.x, s.z)) return false;
-    return !!this.d.world.venueNear(c.last[0], c.last[2], INSIDE_M);
+    const door = this.d.world.venueNear(c.last[0], c.last[2], INSIDE_M)?.door;
+    if (!door) return false;
+    const dx = door[0] - c.last[0],
+      dz = door[1] - c.last[2];
+    // a passer-by may be left out too, when the messages are full
+    return -Math.sin(c.last[3]) * dx - Math.cos(c.last[3]) * dz > Math.hypot(dx, dz) * INSIDE_COS;
   }
 
   /** a skier whose poses stopped (its keeper left, it fell, it left the area) glides on and slows, then holds */
@@ -1766,7 +1779,8 @@ export class NpcShare {
     c.tried = true;
     const b = this.adoptSkier(lead, leader);
     // no run goes their way: they take the skis off and walk
-    if (!b && lead.last && lead.last[4] < 0.5 && !(lead.flags & SKI_PATROL)) lead.flags = (lead.flags & ~(F.hasSkis | F.plough)) | SKI_CARRIED;
+    if (!b && lead.last && lead.last[4] < 0.5 && !(lead.flags & SKI_PATROL) && this.d.npcs.pisteSkiers.endsNear(s.x, s.z, PISTE_END_M))
+      lead.flags = (lead.flags & ~(F.hasSkis | F.plough)) | SKI_CARRIED;
     if (b && isInstructorLook(lead.r.look))
       for (const q of this.copies.values()) if (inClass(q) && q.age > SEND_S * 3 && this.sameClass(lead, q)) this.adoptSkier(q, b);
   }

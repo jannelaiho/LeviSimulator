@@ -1202,7 +1202,7 @@ const lookingAway = () => {
   check(!own.skiers.some((k) => k.active && k.look === theirs), "and nobody gathers at the end of a piste that neither watches");
   own.release(last);
 }
-{
+for (const offLift of [false, true]) {
   const { own, share, players, third, ctx, put } = lookingAway();
   players.delete(1);
   share.d.getState().player.z = ctx.pz = -560;
@@ -1213,8 +1213,8 @@ const lookingAway = () => {
     for (const e of msg.slice(1)) if (e[1] === m.NPC_KIND.skier) poses.set(e[0], [...(poses.get(e[0]) ?? []), t]);
     return true;
   };
-  const coming = Array.from({ length: 20 }, (_, i) => put(-450 - i * 3));
-  for (let i = 0; i < 50; i++) put(-590 - i * 0.2, { out: i % 5 ? 3 : 2, v: i % 5 ? 1.25 : 0 });
+  const coming = Array.from({ length: offLift ? 12 : 20 }, (_, i) => put(-450 - i * 3, { offLift }));
+  for (let i = 0; i < 50; i++) put(-590 - i * 0.2, { out: i % 5 ? 3 : 2, v: i % 5 ? 1.25 : 0, offLift });
   for (; t < 100; t++) {
     clock += 100;
     if (t % 20 === 0) share.onWire(["L", 7, clock, [m.KNOWS_SLOT, m.NPC_KIND.say, 0, 0, 0, 0, 0, m.KNOWS_LIFT]]);
@@ -1226,7 +1226,10 @@ const lookingAway = () => {
       return Math.max(...at.slice(1).map((v, i) => v - at[i]));
     }),
   );
-  check(widest <= 15, `fifty people at the end of a piste do not crowd out those who still ski down (${widest / 10} s without a pose at most)`);
+  check(
+    widest <= 15,
+    `fifty people${offLift ? " off a lift" : ""} at the end of a piste do not crowd out those who still ski down (${widest / 10} s without a pose at most)`,
+  );
   for (const k of own.skiers) own.release(k);
 }
 {
@@ -1317,29 +1320,37 @@ const lookingAway = () => {
     e[6] = v;
     return e;
   };
-  slope.venueNear = (x, _z, r) => (Math.abs(x) < r ? {} : null);
+  slope.venueNear = (x, _z, r) => (Math.abs(x) < r ? { door: [0, -102] } : null);
   for (let i = 0; i < 4; i++) {
-    share.onWire(["L", 1, clock, walk(4, 1, 125), walk(5, 9, 125, red), walk(6, 0, 0, kids[0])]);
+    share.onWire(["L", 1, clock, walk(4, 1, 125), Object.assign(walk(8, 1, 125, kids[2]), { 5: 2048 }), walk(5, 9, 125, red), walk(6, 0, 0, kids[0])]);
     tick(0.4);
   }
   share.onWire(["L", 1, clock, entry(7, -100, kids[1], 0, 1)]);
-  check(share.copies.size === 4 && share.copies.get(256 + 4).r.cur.flags & m.F.board, "three with boards under their arms walk about, one skis by");
+  check(share.copies.size === 5 && share.copies.get(256 + 4).r.cur.flags & m.F.board, "four with boards under their arms walk about, one skis by");
   tick(1.8);
-  check(share.copies.size === 4 && share.copies.get(256 + 4).r.cur.flags & m.F.board, "when their owner falls silent nobody at a door is gone, nor the board");
+  check(share.copies.size === 5 && share.copies.get(256 + 4).r.cur.flags & m.F.board, "when their owner falls silent nobody at a door is gone, nor the board");
   say();
   tick(0.2);
   slope.venueNear = () => null;
   check(!share.copies.has(256 + 4), "one whose poses stop at a door has gone in");
   check(share.copies.has(256 + 5) && share.copies.has(256 + 6), "one farther from it, or who only stood there, has not");
+  check(share.copies.has(256 + 8), "nor one who walks past it the other way");
   check(share.copies.has(256 + 7) || own.byLook(kids[1], (a, b) => a === b), "nor somebody who skied past it");
 }
 {
-  const { share, owner, entry, tick, own } = watching();
+  const { share, owner, camera, entry, tick, own } = watching();
+  camera.position.set(6, 90, -640);
+  camera.rotation.y = 0;
+  camera.updateMatrixWorld();
+  tick(0.1);
   own.adopt = () => null;
-  share.onWire(["L", 1, clock, Object.assign(entry(4, -100, plain), { 6: 0 })]);
+  share.onWire(["L", 1, clock, Object.assign(entry(4, -590, plain), { 6: 0 }), Object.assign(entry(5, -450, m.makeLook(new m.Rng(32), "ski")), { 6: 0 })]);
+  camera.rotation.y = Math.PI;
+  camera.updateMatrixWorld();
   owner.mode = "lift";
   tick(9);
   const [c] = share.copies.values();
+  check(share.copies.size === 1, "somebody who only rests on the piste does not walk down it");
   check(
     c?.r.cur.mode === "walk" && c.r.cur.flags & m.F.hasSkis,
     "one who stands there when the owner boards a lift, and whom no run fits, takes the skis off and walks instead of vanishing",

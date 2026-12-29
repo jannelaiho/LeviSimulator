@@ -182,8 +182,8 @@ export class SnowLanterns {
     this.finish(work);
   }
 
-  welcome(): void {
-    this.book.welcome();
+  welcome(room: string): void {
+    this.book.welcome(room);
   }
 
   hear(id: number, op: string, data: readonly unknown[]): void {
@@ -241,14 +241,17 @@ export default defineFeature("snowLanterns", {
     const prevWelcome = net.onWelcome;
     net.onWelcome = (room, resumed) => {
       prevWelcome?.(room, resumed);
-      lanterns.welcome();
+      lanterns.welcome(room);
     };
     ctx.onDispose(() => {
       net.onWelcome = prevWelcome;
     });
     ctx.onTick("afterStep", (t) => lanterns.tick(t.dt));
     ctx.onFrame("afterNpcs", (f) => {
-      if (f.playing && !f.paused) lanterns.update(f.dt, ctx.camera.position);
+      if (!f.playing) return;
+      // friends ask for this page's lanterns also while its map or Help is open
+      if (f.paused) lanterns.book.tick(f.dt);
+      else lanterns.update(f.dt, ctx.camera.position);
     });
     ctx.onDispose(() => lanterns.dispose());
     ctx.debug("snowLanterns", lanterns);

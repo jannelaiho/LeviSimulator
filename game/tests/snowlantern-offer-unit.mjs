@@ -29,19 +29,27 @@ const world = {
   keepClear: { hit: () => false },
   placement: null,
 };
+const sent = [];
 const net = {
   selfId: 0,
   holdSend: false,
   remotes: { map: new Map() },
-  sendQuest: () => true,
-  sendCatchUp: () => true,
+  sendQuest: (op) => sent.push(op) > 0,
+  sendCatchUp: (op) => sent.push(op) > 0,
   listenQuest: () => () => {},
   onWelcome: null,
 };
 const ticks = [];
 const pushed = [];
-const { handle } = mountFeature(M.feature, s, {
-  own: { world, scene: { add() {}, remove() {} }, onTick: (_phase, fn) => ticks.push(fn), onDispose() {}, push: (c) => pushed.push(c), commands: [] },
+const { handle, run } = mountFeature(M.feature, s, {
+  own: {
+    world,
+    scene: { add() {}, remove() {} },
+    onTick: (_phase, fn) => ticks.push(fn),
+    onDispose() {},
+    push: (c) => pushed.push(c),
+    commands: [],
+  },
   handles: { net, snowball: { busy: () => false } },
 });
 const tick = (seconds) => {
@@ -98,5 +106,18 @@ for (const [why, set, unset] of [
   unset();
 }
 ok(handle.stackLabel(s) === "Stack a snow lantern", "and offered again on open snow");
+
+net.selfId = 1;
+sent.length = 0;
+net.onWelcome("sirkka", true);
+const paused = (playing) => run(4, 0.5, { playing, paused: true });
+paused(false);
+ok(sent.length === 0, "at the title screen nothing is told");
+paused(true);
+const lanterns = handle.book.list.length;
+ok(
+  lanterns > 0 && sent.join() === ["join", ...Array(lanterns).fill("mark")].join(),
+  `back in the room with the map or Help open, the own lanterns are told all the same (${sent})`,
+);
 
 if (bad) process.exit(1);

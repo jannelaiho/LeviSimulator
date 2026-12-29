@@ -8,6 +8,8 @@ const ANSWER_SPREAD_S = 1.2;
 const OWNER_AWAY_S = 6;
 const TELL_AGAIN_S = 6;
 const NEVER_TOLD = -1;
+/** For one whose number was given to another lantern: no word can name it, only its place. */
+const NO_SID = 0;
 const SAME_SPOT_M = 0.005;
 
 export interface BookNet {
@@ -26,6 +28,7 @@ export interface BookGround {
 }
 
 const _put: Put = { sid: 0, x: 0, z: 0, stage: 0, lit: false };
+const sameSpot = (l: Lantern, p: Put): boolean => Math.abs(l.x - p.x) < SAME_SPOT_M && Math.abs(l.z - p.z) < SAME_SPOT_M;
 const anyLantern = (): boolean => true;
 
 /** Every snow lantern this page knows, the player's own and those friends told of, and what the room has heard of the own ones. */
@@ -35,6 +38,7 @@ export class LanternBook {
   version = 0;
   private nextSid: number;
   private readonly gone: number[] = [];
+  private room = "";
   private asking = false;
   private missed = false;
   private sendS = 0;
@@ -81,12 +85,21 @@ export class LanternBook {
     }
   }
 
-  /** In a room, again or for the first time: friends' lanterns are learnt anew, and the room hears of the own ones. */
-  welcome(): void {
+  /**
+   * In a room, again or for the first time: friends' lanterns are learnt anew, and the room hears of the own ones.
+   * Back in the same room, as after a server restart, the others' stand until they are told of again or `TELL_AGAIN_S` is over.
+   */
+  welcome(room: string): void {
+    const back = room === this.room;
+    this.room = room;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const l = this.list[i];
-      if (l.owner !== 0) this.list.splice(i, 1);
-      else {
+      if (l.owner !== 0) {
+        if (back) {
+          l.doubtS = TELL_AGAIN_S;
+          l.ownerAwayS = 0;
+        } else this.list.splice(i, 1);
+      } else {
         l.told = NEVER_TOLD;
         l.retell = true;
       }
@@ -106,12 +119,15 @@ export class LanternBook {
       this.answerS = Math.min(this.answerS, ANSWER_MIN_S + this.random() * ANSWER_SPREAD_S);
       return;
     }
-    const known = this.list.find((l) => l.owner === id && l.sid === data[0]);
+    const named = this.list.find((l) => l.owner === id && l.sid === data[0]);
     if (op === GONE) {
-      if (known) this.remove(known);
+      if (named) this.remove(named);
       return;
     }
     const p = decodePut(data, _put);
+    const renumbered = !!named && named.doubtS > 0 && !sameSpot(named, p);
+    if (renumbered) named.sid = NO_SID;
+    const known = renumbered ? undefined : named;
     if (!this.ground.free(p.x, p.z)) {
       if (known) this.remove(known);
       return;
@@ -138,14 +154,17 @@ export class LanternBook {
   }
 
   private at(p: Put, own: boolean): Lantern | null {
-    for (const l of this.list) if ((l.owner === 0) === own && Math.abs(l.x - p.x) < SAME_SPOT_M && Math.abs(l.z - p.z) < SAME_SPOT_M) return l;
+    for (const l of this.list) if ((l.owner === 0) === own && sameSpot(l, p)) return l;
     return null;
   }
 
-  /** The room takes over the lantern of a builder who left, and gives it back to one who returns: the same lantern under another name. */
+  /**
+   * The same lantern under another name: the room takes over that of a builder who left, and gives it back to one who returns.
+   * One in doubt may also be told of by a builder who came back under another number.
+   */
   private handedOver(id: number, p: Put): Lantern | null {
     const l = this.at(p, false);
-    if (!l || (id === LANTERN_ROOM_ID) === (l.owner === LANTERN_ROOM_ID)) return null;
+    if (!l || (l.doubtS <= 0 && (id === LANTERN_ROOM_ID) === (l.owner === LANTERN_ROOM_ID))) return null;
     l.owner = id;
     l.sid = p.sid;
     l.ownerAwayS = 0;
@@ -206,15 +225,16 @@ export class LanternBook {
   }
 
   tick(dt: number): void {
+    const online = this.net.online();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const l = this.list[i];
       l.ringAgeS += dt;
       if (l.owner === 0) continue;
       l.ownerAwayS = l.owner === LANTERN_ROOM_ID || this.net.inRoom(l.owner) ? 0 : l.ownerAwayS + dt;
-      const untold = l.doubtS > 0 && (l.doubtS -= dt) <= 0;
+      const untold = online && l.doubtS > 0 && (l.doubtS -= dt) <= 0;
       if (untold || l.ownerAwayS > OWNER_AWAY_S) this.remove(l);
     }
-    if (!this.net.online()) return;
+    if (!online) return;
     this.answerS -= dt;
     if (this.answerS <= 0) {
       this.answerS = Number.POSITIVE_INFINITY;

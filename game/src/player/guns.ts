@@ -969,7 +969,7 @@ export class GunGlue {
     const heard = settled && (village || near > 0);
     const danger = !people && dir && id !== "flaregun" ? this.endangers(p.x, p.z, dir, reach, spread) : "";
     const fire = (c: Omit<Extract<CrimeCommand, { a: "fired" }>, "a" | "w">, tag: string) => {
-      this.cmd({ a: "fired", w: id, ...c });
+      this.cmd({ a: "fired", w: id, hurt: people || deer, ...c });
       this.last = { gun: id, hits, heat: tag, place: place || (settled ? "crowd" : "wild"), danger };
     };
     if (heard || danger) this.o.npcs.panic(p.x, p.z, id === "flaregun" ? 20 : 45, SHOUTS);
@@ -1120,6 +1120,7 @@ export class GunGlue {
             a: "fired",
             w: "flaregun",
             hitOnly: true,
+            hurt: true,
             heat: "escalate",
             reason: "Shooting people with a flare pistol",
             text: "★★★ You hit someone with a signal flare. The poliisi are coming.",
@@ -1138,7 +1139,7 @@ export class GunGlue {
       if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski")) continue;
       if (dist2(r.held.x - f.p.x, r.held.z - f.p.z) > 0.6 || f.p.y < r.held.y || f.p.y > r.held.y + 1.95) continue;
       this.net.shotHit(id, weaponIndex("flaregun"));
-      this.cmd({ a: "fired", w: "flaregun", hitOnly: true, heat: "escalate", reason: "Shooting people with a flare pistol" });
+      this.cmd({ a: "fired", w: "flaregun", hitOnly: true, hurt: true, heat: "escalate", reason: "Shooting people with a flare pistol" });
       f.landed = true;
       f.life = Math.min(f.life, f.age + 2.5);
       void s;

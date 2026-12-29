@@ -358,6 +358,7 @@ export class CrimeGlue implements StrikeHooks {
         this.cmd({
           a: "pay",
           amount: euros,
+          robbed: true,
           text: `${nick} went through your pockets. −€${euros}.`,
         });
     };

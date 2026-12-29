@@ -106,6 +106,7 @@ class Promises {
 
   private takeDown(): void {
     this.lookAway();
+    this.pinning = null;
     this.board?.dispose();
     this.board = null;
     setThinSolids(OWNER, []);
@@ -253,8 +254,9 @@ class Promises {
     return this.noteLeft > 0 ? this.notes[0] : null;
   }
 
-  /** One at a time, and never over the midnight countdown and the show. */
-  private readOut(dt: number): void {
+  /** One at a time, and never over the midnight countdown and the show, nor while the prompt line is hidden. */
+  private readOut(dt: number, s: SimState): void {
+    if (s.blackout || this.ctx.ui.choice.isOpen) return;
     if (this.noteLeft > 0) {
       this.noteLeft -= dt;
       if (this.noteLeft <= 0) this.notes.shift();
@@ -295,17 +297,18 @@ class Promises {
       this.notes.length = 0;
       this.noteLeft = 0;
       this.lookAway();
+      this.pinning = null;
       this.book.welcome();
     }
     const wanted = season().id === "nye";
     const d = s.interior ? Infinity : Math.hypot(s.player.x - this.at.x, s.player.z - this.at.z);
     if (wanted !== !!this.board && (this.fresh || d > COMES_M)) wanted ? this.setUp() : this.takeDown();
     this.fresh = false;
-    if (!wanted && !this.board) return;
     const mine = this.mine(s);
+    if (!wanted && !this.board && !mine) return;
     this.follow(mine);
     this.book.tick(real, mine);
-    this.readOut(dt);
+    this.readOut(dt, s);
     if (!this.board) return;
     this.board.group.visible = d < SEEN_M;
     if (d < DRAWN_M) this.redraw(mine);

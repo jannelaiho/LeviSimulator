@@ -12,6 +12,8 @@ export { PIN_EMOTE } from "./src/promises/pose.ts";
 export { PIN_STAND } from "./src/promises/board.ts";
 export { emoteFromBits } from "./src/player/emotes.ts";
 export { newPose } from "./src/npc/rig.ts";
+export { ActionKeys, promptFor } from "./src/player/actions.ts";
+export { newState, step } from "./src/sim/index.ts";
 export { seasonFrame } from "./src/season/index.ts";
 export { wx } from "./src/weather/state.ts";
 export { pointAnchor } from "./src/place/anchors.ts";
@@ -33,6 +35,7 @@ const world = {
     venues: [
       { id: "b", kind: "bar" },
       { id: "c", kind: "cafe" },
+      { id: "n", kind: "club" },
     ],
   },
 };
@@ -42,6 +45,7 @@ const fresh = () => ({
   interior: null,
   player: { mode: "walk", venueId: null, x: 0, y: 0, z: 0, yaw: 0, speed: 0, grounded: true },
   stats: { intox: 10, money: 100 },
+  brawl: { downT: 0 },
   record: { crashes: 3 },
 });
 const promise = (s, kind) => M.applyPromiseCommand(s, { winter: WINTER, kind: M.KINDS.indexOf(kind) });
@@ -50,9 +54,25 @@ const tick = (s, seconds = DT, commands = []) => {
 };
 const hit = (over = {}) => [{ type: "brawl", cmd: { a: "landed", hit: true, ...over } }];
 
+const realGame = () => {
+  const s = M.newState(0, 0);
+  s.stats.money = 500;
+  const w = {
+    interior: () => null,
+    features: { venues: [], lifts: [], pistes: [], roads: [], spawns: [] },
+    heightAt: () => 0,
+    normalAt: (_x, _z, o) => Object.assign(o, { x: 0, y: 1, z: 0 }),
+    pisteAt: () => null,
+    isOnRoad: () => false,
+    collide: () => false,
+    liftPath: () => null,
+  };
+  const idle = { forward: 0, right: 0, run: false, jump: false, jumpHeld: false, jumpCharge: false, jumpRelease: false, camYaw: 0 };
+  return { s, go: (commands = []) => M.step(s, idle, commands, w, DT) };
+};
 const DOES = {
   drink: (s) => (s.stats.intox += 4),
-  fall: (s) => s.record.crashes++,
+  fall: (s) => (s.player.mode = "crashed"),
   fight: () => hit(),
   spend: (s) => (s.stats.money -= 3),
   drive: (s) => {
@@ -89,12 +109,16 @@ ok(true, "each promise is measured against each deed");
   Object.assign(s.player, { mode: "inside", venueId: "c" });
   tick(s, 1);
   ok(s.promise.state === M.HOLDING, "a café is no bar");
+  s.player.venueId = "n";
+  tick(s, 1);
+  ok(s.promise.state === M.BROKEN, "a night club is one");
 }
 {
   const s = fresh();
   promise(s, "spend");
   tick(s, 1);
   s.blackout = { t: 0 };
+  tick(s);
   s.stats.money -= 30;
   tick(s, 1);
   s.blackout = null;
@@ -107,6 +131,59 @@ ok(true, "each promise is measured against each deed");
   back.stats.money -= 50;
   tick(back, 1);
   ok(back.promise.state === M.HOLDING, "a save loaded with less money is not a purchase");
+}
+{
+  const s = fresh();
+  promise(s, "drink");
+  tick(s, 1);
+  s.stats.intox = 90;
+  s.blackout = { t: 0 };
+  tick(s);
+  ok(s.promise.state === M.BROKEN, "the drink that knocks the player out counts");
+}
+{
+  const s = fresh();
+  promise(s, "fall");
+  s.player.mode = "drive";
+  tick(s, 1);
+  s.record.crashes++;
+  tick(s, 1);
+  ok(s.promise.state === M.HOLDING, "a dented car is no fall");
+  s.player.mode = "walk";
+  s.brawl.downT = 2;
+  tick(s);
+  ok(s.promise.state === M.BROKEN, "falling flat in the street is one");
+  promise(s, "fall");
+  tick(s, 1);
+  ok(s.promise.state === M.HOLDING, "a new promise made while still down does not break at once");
+}
+{
+  const s = fresh();
+  promise(s, "spend");
+  tick(s, 1);
+  s.stats.money -= 20;
+  tick(s, DT, [{ type: "crime", cmd: { a: "pay", amount: 20, text: "", robbed: true } }]);
+  ok(s.promise.state === M.HOLDING, "being robbed is not spending");
+  promise(s, "fight");
+  const shot = fresh();
+  promise(shot, "fight");
+  tick(shot, DT, [{ type: "crime", cmd: { a: "fired", w: "pistol", hurt: false } }]);
+  tick(shot, DT, [{ type: "crime", cmd: { a: "fired", w: "pistol", hurt: false } }]);
+  ok(shot.promise.state === M.HOLDING, "a shot that hits nobody is still peace");
+  tick(shot, DT, [{ type: "crime", cmd: { a: "fired", w: "pistol", hurt: true } }]);
+  ok(shot.promise.state === M.BROKEN, "shooting somebody is not");
+}
+for (const [intox, name] of [
+  [10, "a shot bought in the game breaks the promise not to drink"],
+  [84.5, "so does one that knocks the player out"],
+]) {
+  const { s, go } = realGame();
+  s.stats.intox = intox;
+  go([{ type: "promise", cmd: { kind: M.KINDS.indexOf("drink"), winter: WINTER } }]);
+  go();
+  ok(s.promise?.state === M.HOLDING, "a promise is made through the game's own step");
+  go([{ type: "buy", item: "jager" }]);
+  ok(s.promise.state === M.BROKEN, name);
 }
 {
   const s = fresh();
@@ -130,13 +207,15 @@ ok(true, "each promise is measured against each deed");
 }
 {
   const s = fresh();
+  s.promise = { v: 1, winter: WINTER, kind: M.KINDS.length, held: 5, state: 0, tries: 1 };
+  ok(!M.mayPromise(s, WINTER), "a kind that a newer game added is left alone too");
   s.promise = { v: 2, winter: WINTER, kind: 0 };
   promise(s, "bar");
   ok(s.promise.v === 2 && !M.promiseOf(s, WINTER) && !M.mayPromise(s, WINTER), "an entry from a newer game is left alone");
   for (const wrong of [
     null,
     5,
-    { v: 1, winter: WINTER, kind: 9, held: 0, state: 0, tries: 1 },
+    { v: 1, winter: WINTER, kind: -1, held: 0, state: 0, tries: 1 },
     { v: 1, winter: WINTER, kind: 0, held: "a", state: 0, tries: 1 },
   ]) {
     s.promise = wrong;
@@ -189,9 +268,9 @@ day(2026, 12, 29);
 M.wx.now = 12 * 60;
 class Player {
   constructor(id, nick) {
-    Object.assign(this, { id, nick, frames: [], notes: [], action: null, wheel: null, online: true, s: fresh() });
+    Object.assign(this, { id, nick, frames: [], notes: [], action: null, wheel: null, online: true, refuse: 0, s: fresh() });
     const send = (op, qid, data) => {
-      if (!this.online) return false;
+      if (!this.online || this.refuse-- > 0) return false;
       for (const o of room.values()) if (o !== this) o.hear?.(id, nick, op, data);
       return true;
     };
@@ -214,7 +293,7 @@ class Player {
       push: (c) => c.type === "promise" && M.applyPromiseCommand(this.s, c.cmd),
       world: { stats: { square: places.square }, heightAt: () => 0, clearGround() {}, addLight() {} },
       scene: { add() {}, remove() {} },
-      ui: { choice: { open: (spec) => (this.wheel = spec) } },
+      ui: { choice: (this.choice = { isOpen: false, open: (spec) => (this.wheel = spec) }) },
       rig,
       onDispose() {},
       onPromptNote: (fn) => (this.prompt = fn),
@@ -251,8 +330,20 @@ const run = (seconds) => {
     }
 };
 const aino = new Player(1, "Aino");
-const eero = new Player(2, "<b>Eero");
 aino.join();
+run(1);
+{
+  const keys = new M.ActionKeys([]);
+  M.promptFor("E", aino.s, 8);
+  const offered = M.promptFor("E", aino.s, 9);
+  ok(offered.includes("Make a New Year"), `E is offered at the board (${offered})`);
+  keys.press("E", aino.s, 10);
+  keys.release("E", aino.s);
+  ok(aino.wheel?.choices.length === M.KINDS.length, "and opens the wheel of promises");
+  const { x, z } = aino.f.at;
+  ok(M.collideDyn({ x, z }, 0.3), "the board stops a walker");
+}
+const eero = new Player(2, "<b>Eero");
 eero.join();
 run(1);
 ok(aino.f.label(aino.s) === "Make a New Year's promise", "the board offers a promise");
@@ -287,10 +378,11 @@ ok(aino.rig.focus !== null, "and back");
 aino.stand(3);
 run(0.1);
 ok(aino.rig.focus === null, "until they walk off");
-aino.s.record.crashes++;
+aino.s.player.mode = "crashed";
 run(1);
 ok(aino.notes.length === 1 && aino.notes[0].startsWith("So much for staying on your feet."), "the player hears of the broken promise");
-ok(eero.notes.length === 1 && eero.notes[0].startsWith("Aino broke a New Year's promise after 2"), `so does the friend (${eero.notes[0]})`);
+ok(eero.notes.length === 1 && eero.notes[0].startsWith("Aino broke a New Year's promise after 29 s: no falling over"), `so does the friend (${eero.notes[0]})`);
+aino.s.player.mode = "walk";
 run(20);
 ok(aino.notes.length === 1 && eero.notes.length === 1 && aino.prompt() === null, "once");
 
@@ -317,6 +409,44 @@ M.wx.now = 12 * 60;
 run(1);
 ok(late.notes.length === before + 1, "it is told afterwards");
 
+run(20);
+{
+  const told = eero.notes.length;
+  const copy = JSON.parse(JSON.stringify(eero.s));
+  eero.s = copy;
+  run(1);
+  ok(eero.notes.length === told && !eero.prompt(), "a character loaded with a broken promise is told nothing");
+  late.f.book.friends.clear();
+  eero.net.onWelcome("r", true);
+  late.net.onWelcome("r", true);
+  run(5.5);
+  ok(late.f.book.friends.get(2)?.state === M.BROKEN, "after a reconnect the notes come back");
+  eero.stand();
+  eero.pick("bar");
+  eero.refuse = 2;
+  run(1.5);
+  ok(late.f.book.friends.get(2)?.state === M.HOLDING, "a message the net refused goes again");
+  const news = late.notes.length;
+  const clock = performance.now;
+  performance.now = () => clock.call(performance) + 100_000;
+  eero.s.promise.held = M.KEPT_S - 0.5;
+  eero.s.blackout = { t: 0 };
+  run(1);
+  eero.s.blackout = null;
+  run(9);
+  ok(eero.notes.at(-1) === M.KEPT_TEXT, "a kept promise is told as kept");
+  performance.now = clock;
+  ok(late.notes.length > news && late.notes.at(-1).includes("Eero kept a New Year's promise"), "to friends too");
+  const shown = M.notesOn(null, "Me", late.f.book.friends.values(), M.VILLAGE, M.lastedText).find((n) => n.by.startsWith("<b>Eero"));
+  ok(shown?.text === "No bars" && shown.state === M.KEPT, "and their note says so");
+  const version = late.f.book.version;
+  late.net.remotes.map.get(2).nick = "Eetu";
+  run(1.5);
+  ok(late.f.book.version > version, "a friend's new name is written on the board");
+  eero.s = fresh();
+  run(3);
+  ok(!late.f.book.friends.has(2), "a new game takes the old note down");
+}
 room.delete(2);
 for (const p of room.values()) p.net.remotes.map.set(2, { nick: "Somebody else", muted: false });
 run(2);
@@ -328,7 +458,8 @@ run(2);
 aino.s.stats.money--;
 const quiet = late.notes.length;
 run(9);
-ok(late.notes.length === quiet, "a muted player's news is not read out");
+ok(late.notes.length === quiet && late.f.book.friends.get(1)?.state === M.BROKEN, "a muted player's news is not read out");
+ok(!M.notesOn(null, "Me", late.f.book.friends.values(), [], M.lastedText).length, "nor is their note on the board");
 
 day(2027, 1, 7);
 run(1);
@@ -336,10 +467,11 @@ ok(aino.f.label(aino.s) !== null, "the board is not taken away while somebody st
 aino.stand(200);
 run(1);
 aino.stand();
+ok(!M.collideDyn({ x: aino.f.at.x, z: aino.f.at.z }, 0.3), "nothing is left to walk into");
 ok(aino.f.label(aino.s) === null, "after 6 January it is gone once nobody is near");
 
 const mine = { kind: 0, state: 0, held: 0, tries: 2 };
-const crowd = Array.from({ length: 12 }, (_, i) => ({ kind: 1, state: 0, held: 0, tries: 1, who: { nick: `P${i}` } }));
+const crowd = Array.from({ length: 12 }, (_, i) => ({ kind: 1, state: 0, held: 0, tries: 1, who: { nick: `P${i}`, muted: false } }));
 const names = M.notesOn(mine, "Me", crowd, M.VILLAGE, M.lastedText);
 ok(names.length === M.SLOTS && names[0].by === "Me, try 2" && names[0].mine, "a full room: the player's own note is always there");
 ok(M.notesOn(null, "Me", [], M.VILLAGE, M.lastedText).length === M.VILLAGE.length, "an empty room: the villagers' notes are");

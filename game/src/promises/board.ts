@@ -74,7 +74,7 @@ function woodwork(): THREE.Group {
 export function notesOn(
   mine: Pinned | null,
   nick: string,
-  friends: Iterable<Pinned & { who: { nick: string } }>,
+  friends: Iterable<Pinned & { who: { nick: string; muted: boolean } }>,
   village: readonly VillageNote[],
   lasted: (s: number) => string,
 ): Note[] {
@@ -86,7 +86,7 @@ export function notesOn(
     lasted: lasted(p.held),
   });
   const notes = mine ? [player(mine, nick, true)] : [];
-  for (const f of friends) if (notes.length < SLOTS) notes.push(player(f, f.who.nick, false));
+  for (const f of friends) if (notes.length < SLOTS && !f.who.muted) notes.push(player(f, f.who.nick, false));
   for (const v of village) if (notes.length < SLOTS) notes.push({ text: v.text, by: v.by, mine: false, state: v.lasted ? BROKEN : 0, lasted: v.lasted ?? "" });
   return notes;
 }

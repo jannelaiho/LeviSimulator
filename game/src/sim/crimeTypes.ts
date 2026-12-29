@@ -46,7 +46,7 @@ export type CrimeCommand =
       key?: string;
       respawn?: number;
     }
-  | { a: "pay"; amount: number; text: string }
+  | { a: "pay"; amount: number; text: string; robbed?: boolean }
   | { a: "heat"; amount: number; reason: string }
   | { a: "empties"; n: number; key?: string; respawn?: number }
   | { a: "pantti" }
@@ -56,7 +56,7 @@ export type CrimeCommand =
   | { a: "coin"; generous: number }
   | { a: "police"; choice: PoliceChoice; amount?: number; officer?: number; tired?: boolean }
   | { a: "gun"; op: "buy" | "ammo" | "draw" | "holster" | "load" | "loadAll"; w: GunId }
-  | { a: "fired"; w: GunId; heat?: "escalate" | number; reason?: string; text?: string; hitOnly?: boolean };
+  | { a: "fired"; w: GunId; heat?: "escalate" | number; reason?: string; text?: string; hitOnly?: boolean; hurt?: boolean };
 
 export interface GroundWeapon {
   id: number;

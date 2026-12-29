@@ -2,7 +2,7 @@ import { HeardLimit } from "../net/heard";
 import type { QuestOp } from "../net/protocol";
 import { HOLDING } from "./limits.ts";
 import type { PromiseState } from "./sim";
-import { ASK, TELL, validPromise } from "./wire";
+import { ASK, NONE, TELL, validPromise } from "./wire";
 
 export interface Pinned {
   kind: number;
@@ -17,6 +17,8 @@ interface Person {
 }
 
 interface FriendNote extends Pinned {
+  nick: string;
+  muted: boolean;
   who: Person;
 }
 
@@ -47,6 +49,8 @@ export class PromiseBook {
   private tellIn = 0;
   /** the player did it just now, so it goes out before anything that only catches up */
   private urgent = false;
+  /** friends in this room have been told of a promise of ours */
+  private told = false;
   private lookIn = 0;
 
   constructor(private readonly line: Line) {}
@@ -73,11 +77,15 @@ export class PromiseBook {
     const who = this.line.person(id);
     if (!who || !validPromise(op, data)) return;
     if (op === ASK) return this.answerSoon();
+    if (op === NONE) {
+      if (this.friends.delete(id)) this.version++;
+      return;
+    }
     const [kind, state, held, tries] = data as number[];
     const had = this.friends.get(id);
     if (had?.who === who && had.kind === kind && had.state === state && had.tries === tries) return;
     const ended = had?.who === who && had.kind === kind && had.tries === tries && had.state === HOLDING;
-    const note = { who, kind, state, held, tries };
+    const note = { who, nick: who.nick, muted: who.muted, kind, state, held, tries };
     this.friends.set(id, note);
     this.version++;
     if (ended && !who.muted && this.news.ok(id)) this.onNews?.(id, who, note);
@@ -98,19 +106,25 @@ export class PromiseBook {
     if (this.tellIn <= 0 || (this.tellIn -= dt) > 0) return;
     if (!mine) {
       this.urgent = false;
+      if (this.told && !this.line.sendCatchUp(NONE, [])) this.tellIn = AGAIN_S;
+      else this.told = false;
       return;
     }
     const data = [mine.kind, mine.state, Math.floor(mine.held), mine.tries];
     const sent = this.urgent ? this.line.send(TELL, data) : this.line.sendCatchUp(TELL, data);
-    if (sent) this.urgent = false;
-    else this.tellIn = AGAIN_S;
+    if (sent) {
+      this.urgent = false;
+      this.told = true;
+    } else this.tellIn = AGAIN_S;
   }
 
   /** A number is given to the next arrival at once, so the player behind it is compared too. */
   private forgetLeavers(): void {
     for (const [id, n] of this.friends) {
-      if (this.line.person(id) === n.who) continue;
-      this.friends.delete(id);
+      const here = this.line.person(id) === n.who;
+      if (here && n.nick === n.who.nick && n.muted === n.who.muted) continue;
+      if (here) [n.nick, n.muted] = [n.who.nick, n.who.muted];
+      else this.friends.delete(id);
       this.version++;
     }
   }

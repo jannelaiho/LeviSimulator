@@ -65,22 +65,22 @@ export async function shot(page, label, timeout = 30000) {
     .finally(() => sheet(false));
 }
 
-const drawView = ({ at, offset, fov, type = "image/png" }) => {
+const drawView = ({ at, offset, fov, type = "image/png", aim = false }) => {
   const L = window.__levi;
   const indoors = !!L.state.interior;
   // indoors the player's position stays at the door they came in by
   const me = L.state.interior ?? L.state.player;
   const { x, z } = at ?? me;
   const y = at ? (at.y ?? (indoors ? me.y : L.world.heightAt(x, z)) + 1) : me.y + 1;
-  const camera = new L.camera.constructor().copy(L.camera, false);
-  camera.fov = fov;
-  camera.updateProjectionMatrix();
+  const camera = aim ? L.camera : new L.camera.constructor().copy(L.camera, false);
   if (offset) {
     camera.position.set(x + offset[0], y + offset[1], z + offset[2]);
     camera.lookAt(x, y, z);
-  } else camera.fov = L.camera.fov;
+    camera.fov = fov;
+  }
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
+  if (aim) return;
   // the sky and the unseen ground follow the camera the game last drew with
   if (!indoors) {
     L.world.update(0, camera);
@@ -96,6 +96,85 @@ const drawView = ({ at, offset, fov, type = "image/png" }) => {
 /** The first close-up of a page compiles shaders for about half a minute on software WebGL and the page sends nothing meanwhile: call this before the players do anything together. */
 export async function warmCloseUps(page) {
   await page.evaluate(drawView, { offset: [4, 2, 4], fov: 45 });
+}
+/** Outdoors the game picks whom it draws by its own camera, so a view from elsewhere has to be its camera for a few frames. In a room everyone is drawn. */
+const SEEN_FRAMES = 1;
+/** A seeded page that stands still is given this many frames for the game's frame cap to let one through. */
+const STILL_FRAMES = 60;
+/** Runs in the page. */
+const holdView = (draw, view) => {
+  const { camera, drive, rig } = window.__levi;
+  const { fov } = camera;
+  const wanted = camera.position.clone();
+  const { camera: driveCamera } = drive;
+  const { update } = rig;
+  let frames = 0;
+  const aim = () => {
+    draw({ ...view, aim: true });
+    wanted.copy(camera.position);
+    frames++;
+  };
+  drive.camera = () => {
+    aim();
+    return true;
+  };
+  rig.update = (...args) => {
+    update.apply(rig, args);
+    aim();
+  };
+  return {
+    ready: () => frames >= SEEN_FRAMES,
+    lost: () => camera.position.distanceTo(wanted) > 1,
+    release: () => {
+      drive.camera = driveCamera;
+      rig.update = update;
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    },
+  };
+};
+/** A script for `page.evaluate`: waits for `when` and `moves`, and for the game to have drawn people for the view, then takes the picture. */
+const pictureScript = (view, { when = null, both = null, timeout }) => `new Promise((resolve, reject) => {
+  const SEEN_FRAMES = ${SEEN_FRAMES};
+  const draw = ${drawView};
+  const view = ${JSON.stringify(view)};
+  const when = ${when ?? "null"};
+  const moves = ${both ? `(${holdMoves})(${JSON.stringify({ ...both, settle: SETTLE_FRAMES })})` : "null"};
+  const held = view.offset && !window.__levi.state.interior ? (${holdView})(draw, view) : null;
+  const finish = (done, value) => {
+    moves?.release();
+    held?.release();
+    done(value);
+  };
+  const end = performance.now() + ${Number(timeout)};
+  const tick = () => {
+    try {
+      const seen = !held || held.ready();
+      if (seen && (!moves || moves.met()) && (!when || when())) {
+        if (held?.lost()) finish(resolve, { lost: true });
+        else finish(resolve, draw(view));
+      } else if (performance.now() > end) finish(resolve, seen ? { late: moves?.where() ?? "" } : { unseen: true });
+      else requestAnimationFrame(tick);
+    } catch (e) {
+      finish(reject, e);
+    }
+  };
+  const runStill = (left) => {
+    if (held.ready()) tick();
+    else if (!left) finish(resolve, { unseen: true });
+    else window.__seed.run(1).then(() => runStill(left - 1), (e) => finish(reject, e));
+  };
+  if (held && window.__seed?.standsStill()) runStill(${STILL_FRAMES});
+  else tick();
+})`;
+/** A first view from a new side may compile shaders for half a minute before the game's next frame. */
+const VIEW_TIMEOUT_MS = 60000;
+async function takeView(page, name, view, wait) {
+  const shot = await page.evaluate(pictureScript(view, wait));
+  if (shot.unseen) throw new Error(`${name}: the game drew no frame from this view, so the picture could lack people who are there`);
+  if (shot.lost)
+    throw new Error(`${name}: the game moved its camera away from this view (the player's own eyes, for one), so the picture could lack people who are there`);
+  return shot;
 }
 const CANVAS_SHOT_OPTIONS = ["at", "offset", "fov", "when", "both", "timeout"];
 /** At one frame a second a drawn body is far behind its pose: indoors it goes a third of the way in a frame, however long that was. */
@@ -129,12 +208,12 @@ const holdMoves = ({ own, friend = own, t, settle }) => {
 };
 /**
  * A picture read from the game's canvas, for when `page.screenshot` times out (two players at a large size in a cloud session).
- * No HUD: only the scene. `offset` ([dx, dy, dz] from `at`, the player without it) looks from another side; without it the game
- * camera is used. `when` runs in the page and the frame is drawn in the same task it first returns true, to catch a punch landing.
+ * No HUD: only the scene. `offset` ([dx, dy, dz] from `at`, the player without it) looks from another side, where the game
+ * camera is held until the picture is taken, so that the game draws the people seen from there; without it the game camera is used. `when` runs in the page and the frame is drawn in the same task it first returns true, to catch a punch landing.
  * `both: { own: "clink", t: 0.45 }` draws the page's own hand move and a friend's (`friend`, when theirs is another kind) both `t`
  * seconds in: the one ahead waits there for the other, and both a few frames more until their drawn bodies have caught up. In a room `at` is in room metres, as for `closeUps`. Returns the file.
  * Throws when `when` or `both` did not come true in `timeout` ms, for a name that is not a text, for an option it does not know and
- * when the camera would stand outside the room of the point.
+ * when the camera would stand outside the room of the point, or the game would not draw the people of the view.
  */
 export async function canvasShot(page, label, options = {}) {
   if (typeof label !== "string" || !label)
@@ -143,30 +222,11 @@ export async function canvasShot(page, label, options = {}) {
     );
   const unknown = Object.keys(options).filter((key) => !CANVAS_SHOT_OPTIONS.includes(key));
   if (unknown.length) throw new Error(`canvasShot "${label}": no such option as ${unknown.join(", ")}; it takes ${CANVAS_SHOT_OPTIONS.join(", ")}`);
-  const { at = null, offset = null, fov = 45, when = null, both = null, timeout = both ? 60000 : 15000 } = options;
+  const { at = null, offset = null, fov = 45, when = null, both = null, timeout = both || offset ? VIEW_TIMEOUT_MS : 15000 } = options;
   if (both && !(typeof both.own === "string" && both.t > 0))
     throw new Error('canvasShot: `both` needs the kind of the own hand move and a time, as { own: "clink", t: 0.45 }');
   if (at && !offset) throw new Error("canvasShot: `at` needs an `offset` to look at it from");
-  const shot = await page.evaluate(`new Promise((resolve, reject) => {
-    const draw = ${drawView};
-    const when = ${when ?? "null"};
-    const moves = ${both ? `(${holdMoves})(${JSON.stringify({ ...both, settle: SETTLE_FRAMES })})` : "null"};
-    const finish = (done, value) => {
-      moves?.release();
-      done(value);
-    };
-    const end = performance.now() + ${Number(timeout)};
-    const tick = () => {
-      try {
-        if ((!moves || moves.met()) && (!when || when())) finish(resolve, draw(${JSON.stringify({ at, offset, fov, type: "image/jpeg" })}));
-        else if (performance.now() > end) finish(resolve, { late: moves?.where() ?? "" });
-        else requestAnimationFrame(tick);
-      } catch (e) {
-        finish(reject, e);
-      }
-    };
-    tick();
-  })`);
+  const shot = await takeView(page, `canvasShot "${label}"`, { at, offset, fov, type: "image/jpeg" }, { when, both, timeout });
   if (shot.late !== undefined)
     throw new Error(
       `canvasShot "${label}": ${[both && "`both`", when && "`when`"].filter(Boolean).join(" with ")} did not come true in ${timeout} ms${shot.late && `: ${shot.late}`}`,
@@ -183,7 +243,7 @@ export async function canvasShot(page, label, options = {}) {
 
 /**
  * Saves a picture of the point `at` ({ x, z, y? }, the floor or ground without y; the player at their height when null) from each camera offset in `views` ({ name: [dx, dy, dz] }),
- * without moving the game camera. Returns { name: file }, and `outside` with the names of the views whose camera stands outside the room of the point.
+ * moving the game camera there for each, as `canvasShot` does. Returns { name: file }, and `outside` with the names of the views whose camera stands outside the room of the point.
  */
 export async function closeUps(page, label, at, views, { fov = 45 } = {}) {
   if ("outside" in views) throw new Error("closeUps: a view cannot be called outside, the result uses that name");
@@ -191,7 +251,7 @@ export async function closeUps(page, label, at, views, { fov = 45 } = {}) {
   // one page call per view, so the page can answer the server between two pictures
   for (const [name, offset] of Object.entries(views)) {
     const file = shotFile(`${label}-${name}`);
-    const { url, outside } = await page.evaluate(drawView, { at, offset, fov });
+    const { url, outside } = await takeView(page, `closeUps "${label}-${name}"`, { at, offset, fov }, { timeout: VIEW_TIMEOUT_MS });
     if (outside) (files.outside ??= []).push(name);
     fs.writeFileSync(file, url.slice(url.indexOf(",") + 1), "base64");
     files[name] = file;

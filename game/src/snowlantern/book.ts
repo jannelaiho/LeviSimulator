@@ -8,6 +8,8 @@ const ANSWER_SPREAD_S = 1.2;
 const OWNER_AWAY_S = 6;
 const TELL_AGAIN_S = 6;
 const NEVER_TOLD = -1;
+/** For one whose number was given to another lantern: no word can name it, only its place. */
+const NO_SID = 0;
 const SAME_SPOT_M = 0.005;
 
 export interface BookNet {
@@ -123,7 +125,9 @@ export class LanternBook {
       return;
     }
     const p = decodePut(data, _put);
-    const known = named && (named.doubtS <= 0 || sameSpot(named, p)) ? named : null;
+    const renumbered = !!named && named.doubtS > 0 && !sameSpot(named, p);
+    if (renumbered) named.sid = NO_SID;
+    const known = renumbered ? undefined : named;
     if (!this.ground.free(p.x, p.z)) {
       if (known) this.remove(known);
       return;

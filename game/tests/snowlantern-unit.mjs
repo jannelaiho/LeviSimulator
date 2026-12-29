@@ -930,8 +930,11 @@ for (const [ids, how] of [
   b.book.hear(3, M.PUT, [8, 2000, 0, M.BUILT]);
   b.book.welcome("sirkka");
   b.book.hear(ROOM, M.PUT, [5, 2000, 0, M.BUILT]);
+  b.book.hear(3, M.PUT, [8, 2000, 0, M.BUILT]);
+  b.book.hear(ROOM, M.GONE, [5]);
+  ok(seen(b) === `${ROOM}:10,0:6 3:20,0:6`, `nor takes the wrong one away when it hands one back (${seen(b)})`);
   b.book.hear(ROOM, M.PUT, [6, 1000, 0, M.BUILT]);
-  ok(seen(b) === `${ROOM}:10,0:6 ${ROOM}:20,0:6`, `a room that numbers its lanterns anew after a restart moves none of them (${seen(b)})`);
+  ok(seen(b) === `${ROOM}:10,0:6 3:20,0:6`, `a room that numbers its lanterns anew after a restart moves none of them (${seen(b)})`);
   b.online = false;
   b.book.hear(ROOM, M.ASK, []);
   b.book.welcome("sirkka");

@@ -76,6 +76,7 @@ const run = (seconds, width = 1280) => {
   }
 };
 const shown = () => bubbles.root.children.filter((e) => !e.removed);
+const styles = () => document.head.children.filter((e) => e.textContent?.includes(".chat-bubble{position:absolute")).length;
 const words = () => shown().map((e) => e.children.at(-1).text);
 const box = (e) => {
   const [, x, y] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(e.style.transform);
@@ -84,6 +85,7 @@ const box = (e) => {
 const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
 
 friend(1, 0, "Shall we go?");
+ok(shown()[0].className === "chat-bubble" && styles() === 1, "the first typed words, before any caption, have the bubble's style");
 run(0.5);
 friend(2, 0.4, "Yes, let's");
 run(0.5);
@@ -107,6 +109,7 @@ bubbles.say("Terve!", spot, { who: "Aino", follow: () => spot });
 run(1);
 ok(words().join("|") === "Terve!", "a speaker without an id still says one thing at a time");
 ok(captions.join("|") === "Moi!|Terve!", "and what is only heard gets a caption");
+ok(styles() === 1, "and the style is in the page once");
 run(9);
 
 const plate = (selector, left, top, right, bottom) => ({

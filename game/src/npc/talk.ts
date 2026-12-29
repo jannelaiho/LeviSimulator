@@ -7,7 +7,7 @@ import { nakitServed } from "../newyearfood/rules";
 import { soupServed } from "../peasoup/rules";
 import { EVE_PEACE_H } from "../season/christmasEve";
 import { lightNight } from "../season/evening";
-import { speechLayer, subtitles, type Sub } from "../ui/subtitles";
+import { mountSpeechStyle, speechLayer, subtitles, type Sub } from "../ui/subtitles";
 import { wx } from "../weather/state";
 
 export type Role =
@@ -449,6 +449,7 @@ export class Bubbles {
   private spot: Spot = { x: 0, y: 0 };
 
   constructor(parent: HTMLElement = speechLayer()) {
+    mountSpeechStyle();
     this.root = document.createElement("div");
     this.root.className = "npc-bubbles";
     Object.assign(this.root.style, { position: "fixed", inset: "0", pointerEvents: "none", overflow: "hidden", zIndex: "5" });

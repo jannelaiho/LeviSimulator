@@ -43,6 +43,15 @@ export function speechLayer(): HTMLElement {
   return document.getElementById("app") ?? document.body;
 }
 
+let styled = false;
+export function mountSpeechStyle(): void {
+  if (styled) return;
+  styled = true;
+  const css = document.createElement("style");
+  css.textContent = CSS;
+  document.head.append(css);
+}
+
 function hash(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -72,9 +81,7 @@ class Strip {
 
   private mount(): HTMLDivElement {
     if (this.root) return this.root;
-    const css = document.createElement("style");
-    css.textContent = CSS;
-    document.head.append(css);
+    mountSpeechStyle();
     this.root = document.createElement("div");
     this.root.className = "subs";
     speechLayer().append(this.root);

@@ -62,17 +62,22 @@ export function installFilmClock() {
   };
 
   let unpin = () => {};
-  // the server's clock runs on in real time while the film's stands: what it stamps is moved to the film's time, or a friend moves in slow motion
+  // the server's clock runs on in real time while the film's stands: what it stamps is moved to the film's time, or a friend and the villagers of their page move in slow motion
   const pinServerClock = () => {
     const net = window.__leviNet?.remotes;
     if (!net?.clockKnown()) return;
     const { clock, ingest } = net;
+    const villagers = window.__levi?.npcShare;
+    const onWire = villagers?.onWire;
+    const filmed = (serverMs) => serverMs - (net.serverDate() - net.serverNow());
     net.clock(net.serverDate());
     net.clock = () => {};
-    net.ingest = (serverMs, ...rest) => ingest.call(net, serverMs - (net.serverDate() - net.serverNow()), ...rest);
+    net.ingest = (serverMs, ...rest) => ingest.call(net, filmed(serverMs), ...rest);
+    if (villagers) villagers.onWire = ([kind, owner, serverMs, ...rest]) => onWire.call(villagers, [kind, owner, filmed(serverMs), ...rest]);
     unpin = () => {
       net.clock = clock;
       net.ingest = ingest;
+      if (villagers) villagers.onWire = onWire;
       unpin = () => {};
     };
   };

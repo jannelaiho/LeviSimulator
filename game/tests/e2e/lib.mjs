@@ -241,6 +241,28 @@ export async function canvasShot(page, label, options = {}) {
   return file;
 }
 
+const CANVAS_FILM_OPTIONS = ["at", "offset", "fov", "timeout"];
+/**
+ * `canvasShot` at once and again after each `everyMs` of play, `seconds` of it in all, for a script of its own, whose canvas reads
+ * black on a page that draws only on request. The page stands still while a picture is taken (half a minute for a first new view on
+ * software WebGL), and that time is not counted, so no picture is left out. Returns the files in order, each named after `label`,
+ * its number and the seconds on the clock since the start.
+ */
+export async function canvasFilm(page, label, { everyMs, seconds, ...view } = {}) {
+  if (!(everyMs > 0 && seconds > 0)) throw new Error(`canvasFilm "${label}": \`everyMs\` and \`seconds\` must both be above 0`);
+  const unknown = Object.keys(view).filter((key) => !CANVAS_FILM_OPTIONS.includes(key));
+  if (unknown.length)
+    throw new Error(`canvasFilm "${label}": no such option as ${unknown.join(", ")}; it takes everyMs, seconds, ${CANVAS_FILM_OPTIONS.join(", ")}`);
+  const files = [];
+  const start = performance.now();
+  for (let played = 0; played <= seconds * 1000; played += everyMs) {
+    if (played) await sleep(everyMs);
+    const at = ((performance.now() - start) / 1000).toFixed(1);
+    files.push(await canvasShot(page, `${label}-${String(files.length + 1).padStart(3, "0")}-${at}s`, view));
+  }
+  return files;
+}
+
 /**
  * Saves a picture of the point `at` ({ x, z, y? }, the floor or ground without y; the player at their height when null) from each camera offset in `views` ({ name: [dx, dy, dz] }),
  * moving the game camera there for each, as `canvasShot` does. Returns { name: file }, and `outside` with the names of the views whose camera stands outside the room of the point.

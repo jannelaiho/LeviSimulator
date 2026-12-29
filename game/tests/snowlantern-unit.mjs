@@ -935,8 +935,8 @@ for (const [ids, how] of [
   ok(seen(b) === `${ROOM}:10,0:6 3:20,0:6`, `nor takes the wrong one away when it hands one back (${seen(b)})`);
   b.book.hear(ROOM, M.PUT, [6, 1000, 0, M.BUILT]);
   ok(seen(b) === `${ROOM}:10,0:6 3:20,0:6`, `a room that numbers its lanterns anew after a restart moves none of them (${seen(b)})`);
+  b.book.hear(ROOM, M.PUT, [7, 2000, 0, M.BUILT]);
   b.online = false;
-  b.book.hear(ROOM, M.ASK, []);
   b.book.welcome("sirkka");
   r.run(20);
   ok(b.book.list.length === 2, "nothing goes for not being told of while the connection is away again");

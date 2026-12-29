@@ -80,7 +80,7 @@ const moveIn = (heard) => {
 };
 for (const [pace, pictureMs] of [
   ["slower", 300],
-  ["faster", 0],
+  ["faster", 20],
 ]) {
   await later(20);
   friend.pictureMs = pictureMs;

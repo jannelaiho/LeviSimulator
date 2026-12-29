@@ -55,6 +55,10 @@ check(sent.has(patrol), "a ski patroller with a rescue sled is shared");
 check(sent.has(cruiser) && sent.has(rester), "an ordinary skier is shared, also while they stand and rest");
 check(!sent.has(fighter), "a patroller in a fight is not sent as a skier");
 check(sent.has(walker) && ski.carries(walker), "an instructor who walks off the piste is, with the skis carried");
+const racer = Object.assign(ski.skiers[8], { active: true, racer: {}, out: 3 });
+ski.shareable((s) => sent.add(s));
+check(sent.has(racer) && ski.carries(racer), "so is a racer on the way to the start");
+Object.assign(racer, { active: false, racer: null, out: 0 });
 check(!ski.carries(Object.assign(ski.skiers[7], { out: 4, akja: true })), "a patroller waiting with a sled keeps the skis on");
 
 const look = m.makeLook(new m.Rng(42), "ski");
@@ -77,6 +81,9 @@ check(m.weaponFromBits(m.F.grounded | m.F.hasSkis | m.F.plough | m.SKI_PUPIL).id
 const liftBits = m.F.grounded | m.F.hasSkis | m.F.plough | m.SKI_LIFT;
 check(m.weaponFromBits(liftBits).id === null, "nor from those of somebody who came off a lift");
 check(m.validNpcEntries(["l", [1, 7, 0, 0, 0, 0, 0, liftBits]], 1, () => true)?.[0][7] === liftBits, "which pass the room's entry check");
+const footBits = m.F.grounded | m.F.board | m.SKI_CARRIED;
+check(m.validNpcEntries(["l", [1, 7, 0, 0, 0, 0, 0, footBits]], 1, () => true)?.[0][7] === footBits, "as do those of somebody who carries a board");
+check(m.weaponFromBits(footBits).id === null, "in whose hands an older client reads no weapon");
 for (const [k, v] of Object.entries(m.F))
   check((v & (m.SKI_PATROL | m.SKI_AKJA | m.SKI_PUPIL | m.SKI_LIFT)) === 0, `the patrol, pupil and lift bits do not overlap F.${k}`);
 
@@ -1154,18 +1161,37 @@ const lookingAway = () => {
     tick(0.1);
     const e = out.find((q) => q[0] === slot());
     quiet = e ? 0 : quiet + 1;
-    if (quiet > 6 && i > 10) break;
+    if (quiet > 9 && i > 10) break;
     if (e) seen[last.out]?.push(e);
   }
   check(
     seen[1].length > 2 && seen[2].length > 5 && seen[3].length === 10,
     `at the end of a piste a friend is told how a skier brakes, stands and walks off, though I look away (${Object.values(seen).map((l) => l.length)})`,
   );
-  check([...seen[1], ...seen[2]].every((e) => e[7] & m.F.hasSkis) && seen[2].at(-1)[6] === 0, "on their skis until they have stood a while");
+  check([...seen[1], ...seen[2]].every((e) => e[7] & m.F.hasSkis) && seen[2].at(-1)?.[6] === 0, "on their skis until they have stood a while");
   check(
     seen[3].slice(1).every((e) => !(e[7] & (m.F.hasSkis | m.F.plough)) && e[7] & m.F.board && e[7] & m.SKI_CARRIED),
     "and then on foot with the board",
   );
+  Object.assign(last, { out: 4, v: 0, outT: 1e9, dest: 0 });
+  tick(1);
+  out.length = 0;
+  tick(8);
+  const waiting = out.filter((e) => e[0] === slot());
+  check(
+    waiting.length >= 8 && waiting.length <= 11 && waiting.every((e) => e[6] === 0 && e[7] & m.SKI_CARRIED),
+    `and that they stand waiting with it, half as often as those who move (${waiting.length} in 8 s)`,
+  );
+  last.fight = { mode: "angry" };
+  share.d.npcs.collisionBodies.push(last);
+  me.z = last.z + 20;
+  tick(1);
+  const fought = share.owned.get(last)?.kind === m.NPC_KIND.person;
+  last.fight = null;
+  tick(1);
+  check(fought && share.owned.get(last)?.kind === m.NPC_KIND.skier, "after a fight they are sent as a skier again, not as a villager without skis");
+  me.z = -590;
+  share.d.npcs.collisionBodies.length = 0;
   third.z = -700;
   third.yaw = 0;
   tick(1);
@@ -1175,6 +1201,55 @@ const lookingAway = () => {
   tick(6);
   check(!own.skiers.some((k) => k.active && k.look === theirs), "and nobody gathers at the end of a piste that neither watches");
   own.release(last);
+}
+{
+  const { own, share, players, third, ctx, put } = lookingAway();
+  players.delete(1);
+  share.d.getState().player.z = ctx.pz = -560;
+  Object.assign(third, { x: 0, z: -600, yaw: Math.PI });
+  const poses = new Map();
+  let t = 0;
+  share.d.send = (msg) => {
+    for (const e of msg.slice(1)) if (e[1] === m.NPC_KIND.skier) poses.set(e[0], [...(poses.get(e[0]) ?? []), t]);
+    return true;
+  };
+  const coming = Array.from({ length: 20 }, (_, i) => put(-450 - i * 3));
+  for (let i = 0; i < 50; i++) put(-590 - i * 0.2, { out: i % 5 ? 3 : 2, v: i % 5 ? 1.25 : 0 });
+  for (; t < 100; t++) {
+    clock += 100;
+    if (t % 20 === 0) share.onWire(["L", 7, clock, [m.KNOWS_SLOT, m.NPC_KIND.say, 0, 0, 0, 0, 0, m.KNOWS_LIFT]]);
+    share.frame(0.1, true, false);
+  }
+  const widest = Math.max(
+    ...coming.map((k) => {
+      const at = [0, ...(poses.get(share.owned.get(k)?.slot) ?? []), 100];
+      return Math.max(...at.slice(1).map((v, i) => v - at[i]));
+    }),
+  );
+  check(widest <= 15, `fifty people at the end of a piste do not crowd out those who still ski down (${widest / 10} s without a pose at most)`);
+  for (const k of own.skiers) own.release(k);
+}
+{
+  const { share, own, players, third, ctx, tick, put } = lookingAway();
+  players.delete(1);
+  share.d.getState().player.z = ctx.pz = ctx.cam.z = -590;
+  Object.assign(third, { x: 0, z: -640, yaw: Math.PI });
+  tick(1);
+  const last = [];
+  share.d.send = (msg) => last.push(...msg.slice(1).filter((e) => e[1] === m.NPC_KIND.skier && e[0] === share.owned.get(guest)?.slot));
+  const guest = put(-600, { out: 3, dest: 1, gx: 12, gz: -604, wx: 0, wz: -600, outT: 60, v: 0 });
+  const { look } = guest;
+  for (let i = 0; i < 5; i++) {
+    clock += 100;
+    share.frame(0.1, true, false);
+  }
+  for (let i = 0; i < 200 && guest.active && guest.look === look; i++) tick(0.1);
+  const [, , x, , z, , v] = last.at(-1) ?? [];
+  const there = Math.hypot(x / 100 - 12, z / 100 + 604);
+  check(
+    !own.byLook(look, (a, b) => a === b) && there < 2.3 && v >= 60,
+    `somebody who goes in is last sent walking up to the door (${there.toFixed(1)} m, ${v / 100} m/s)`,
+  );
 }
 {
   const { share, camera, entry, tick, mine } = watching();
@@ -1234,7 +1309,8 @@ const lookingAway = () => {
   check(mine().length === 1 && mine()[0].leader === null && share.copies.size === 1, "a child does not wait for an instructor who has taken the skis off");
 }
 {
-  const { share, entry, tick } = watching();
+  const { share, own, entry, tick } = watching();
+  const say = () => share.onWire(["L", 1, clock]);
   const walk = (slot, x, v, kind = plain) => {
     const e = entry(slot, -100, kind, m.F.board, x);
     e[7] = (e[7] & ~m.F.hasSkis) | m.SKI_CARRIED;
@@ -1246,11 +1322,28 @@ const lookingAway = () => {
     share.onWire(["L", 1, clock, walk(4, 1, 125), walk(5, 9, 125, red), walk(6, 0, 0, kids[0])]);
     tick(0.4);
   }
-  check(share.copies.size === 3, "three with boards under their arms walk about");
-  tick(1.5);
+  share.onWire(["L", 1, clock, entry(7, -100, kids[1], 0, 1)]);
+  check(share.copies.size === 4 && share.copies.get(256 + 4).r.cur.flags & m.F.board, "three with boards under their arms walk about, one skis by");
+  tick(1.8);
+  check(share.copies.size === 4 && share.copies.get(256 + 4).r.cur.flags & m.F.board, "when their owner falls silent nobody at a door is gone, nor the board");
+  say();
+  tick(0.2);
   slope.venueNear = () => null;
   check(!share.copies.has(256 + 4), "one whose poses stop at a door has gone in");
   check(share.copies.has(256 + 5) && share.copies.has(256 + 6), "one farther from it, or who only stood there, has not");
+  check(share.copies.has(256 + 7) || own.byLook(kids[1], (a, b) => a === b), "nor somebody who skied past it");
+}
+{
+  const { share, owner, entry, tick, own } = watching();
+  own.adopt = () => null;
+  share.onWire(["L", 1, clock, Object.assign(entry(4, -100, plain), { 6: 0 })]);
+  owner.mode = "lift";
+  tick(9);
+  const [c] = share.copies.values();
+  check(
+    c?.r.cur.mode === "walk" && c.r.cur.flags & m.F.hasSkis,
+    "one who stands there when the owner boards a lift, and whom no run fits, takes the skis off and walks instead of vanishing",
+  );
 }
 
 if (failures) {

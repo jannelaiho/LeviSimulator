@@ -93,6 +93,12 @@ const KEEP_R = NPC_FAR_RANGE_CM / 100 - 10;
 const TAKER_R = 450;
 /** the room passes villagers on this far (NPC_RELAY_CM), and a little more for how late a player far away is drawn */
 const HEAR_R = NPC_RELAY_CM / 100 + 100;
+/** seconds between poses of somebody who stands at the end of a piste, sent as standing already; less than STALE_S */
+const STAND_DUE_S = 0.75;
+/** those on foot come after everybody else when the messages are full: they walk on by themselves on the friends' screens, a skier would vanish */
+const ON_FOOT_COST = 9000;
+/** seconds after somebody's last pose at which their owner has to be heard without them */
+const LEFT_OUT_S = 0.6;
 /** seconds without a pose, and metres from a door, that say a skier on foot went in */
 const INSIDE_S = 1;
 const INSIDE_M = 2.5;
@@ -212,6 +218,8 @@ interface Owned {
   look: Look | null;
   /** seconds since a skier outside my area was last near or ahead of a player */
   lost: number;
+  /** the last pose said that they stand at the end of a piste */
+  stood: boolean;
   /** a walker I took over from another player: sent while it is near me (seconds since, or -1) */
   held: number;
 }
@@ -763,7 +771,20 @@ export class NpcShare {
       const p = this.picks[i];
       let o = this.owned.get(p.b);
       if (!o) {
-        o = { slot: this.freeSlot(), lookT: Infinity, x: p.b.x, z: p.b.z, t: 0, seen: false, idle: 0, kind: p.kind, look: p.look, lost: 0, held: -1 };
+        o = {
+          slot: this.freeSlot(),
+          lookT: Infinity,
+          x: p.b.x,
+          z: p.b.z,
+          t: 0,
+          seen: false,
+          idle: 0,
+          kind: p.kind,
+          look: p.look,
+          lost: 0,
+          stood: false,
+          held: -1,
+        };
         this.owned.set(p.b, o);
       }
       o.kind = p.kind;
@@ -776,6 +797,7 @@ export class NpcShare {
       o.x = p.b.x;
       o.z = p.b.z;
       o.t = 0;
+      o.stood = p.kind === NPC_KIND.skier && this.d.npcs.pisteSkiers.waits(p.b);
       o.seen = true;
       msg.push(e);
       if (p.kind === NPC_KIND.walker) this.stats.walkers++;
@@ -906,8 +928,11 @@ export class NpcShare {
 
   private pickSkier(sk: SharedSkier, d: number): void {
     const o = this.owned.get(sk);
-    if (this.due(o)) this.pick(sk, sk.look, NPC_KIND.skier, d);
-    else if (o) o.idle = 0;
+    const { pisteSkiers } = this.d.npcs;
+    const rests = !!o && o.stood && o.look === sk.look && o.t < STAND_DUE_S && pisteSkiers.waits(sk);
+    if (!rests && this.due(o)) this.pick(sk, sk.look, NPC_KIND.skier, pisteSkiers.carries(sk) ? ON_FOOT_COST + d : d);
+    // back from a fight, or they would go on being sent as a villager on foot
+    else if (o) (o.idle = 0), (o.kind = NPC_KIND.skier);
   }
 
   /** a busy lift lets off more people than the messages have room for, so everybody else goes first */
@@ -1451,10 +1476,12 @@ export class NpcShare {
     return false;
   }
 
-  /** a skier on foot whose poses stopped as they came to a door */
+  /** a skier on foot whose poses stopped as they came to a door, while their owner goes on sending others */
   private wentInside(c: Copy): boolean {
     const s = c.r.cur;
     if (!s || c.stray || !carriesSkis(c) || c.age < INSIDE_S || !c.last || c.last[4] < 0.5) return false;
+    const quiet = (performance.now() - (this.heard.get(c.owner) ?? -Infinity)) / 1000;
+    if (c.age - quiet < LEFT_OUT_S || !this.ownerKeeps(c.owner, s.x, s.z)) return false;
     return !!this.d.world.venueNear(c.last[0], c.last[2], INSIDE_M);
   }
 
@@ -1738,6 +1765,8 @@ export class NpcShare {
     }
     c.tried = true;
     const b = this.adoptSkier(lead, leader);
+    // no run goes their way: they take the skis off and walk
+    if (!b && lead.last && lead.last[4] < 0.5 && !(lead.flags & SKI_PATROL)) lead.flags = (lead.flags & ~(F.hasSkis | F.plough)) | SKI_CARRIED;
     if (b && isInstructorLook(lead.r.look))
       for (const q of this.copies.values()) if (inClass(q) && q.age > SEND_S * 3 && this.sameClass(lead, q)) this.adoptSkier(q, b);
   }
@@ -1970,7 +1999,7 @@ export class NpcShare {
     const p = this.d.npcs.walkers.adopt(s.x, s.z, s.yaw, c.r.look);
     if (!p) return null;
     const slot = this.freeSlot();
-    this.owned.set(p, { slot, lookT: Infinity, x: p.x, z: p.z, t: 0, seen: false, idle: 0, kind: NPC_KIND.person, look: p.look, lost: 0, held: 0 });
+    this.owned.set(p, { slot, lookT: Infinity, x: p.x, z: p.z, t: 0, seen: false, idle: 0, kind: NPC_KIND.person, look: p.look, lost: 0, stood: false, held: 0 });
     this.takes.push([c.slot, NPC_KIND.take, cm(p.x), cm(p.y), cm(p.z), yawToWire(p.yaw), slot, c.owner]);
     this.dropCopy(key, c);
     this.taken.set(key, this.time);

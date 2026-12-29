@@ -346,6 +346,10 @@ for (const leads of [true, false]) {
     g.others.every((p) => walking(p) === 3 && g.count(p) === 3) && T.actors.count === 3,
     "after the lesson two friends each see three children walk home, though the teacher looks away",
   );
+  check(
+    g.others.every((p) => g.seen(p).copies.every((c) => c.walk && !(c.r.cur.flags & m.F.hasSkis))),
+    "with no skis on the shoulder",
+  );
   const hit = T.actors.get(g.keys()[2], "kid", "kid");
   hit.fight = { mode: "angry" };
   T.bodies.push(hit);

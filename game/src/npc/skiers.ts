@@ -2547,6 +2547,12 @@ export class Skiers {
     return sk.out >= 3 && !sk.akja;
   }
 
+  /** stands at the end of a piste, on the skis or with them carried */
+  waits(b: Body): boolean {
+    const sk = b as Skier;
+    return (sk.out === 2 || sk.out === 4) && sk.fallT <= 0;
+  }
+
   shareable(fn: (sk: SharedSkier) => void): void {
     for (const sk of this.skiers) if (sk.active && !sk.fight) fn(sk);
   }

@@ -243,12 +243,13 @@ export async function canvasShot(page, label, options = {}) {
 
 const CANVAS_FILM_OPTIONS = ["at", "offset", "fov", "timeout"];
 /**
- * `canvasShot` at once and again after each `everyMs` of play, `seconds` of it in all, for a script of its own, whose canvas reads
+ * `canvasShot` at once and again after each `everyMs` of sim time (`simWait`), `seconds` of it in all, for a script of its own, whose canvas reads
  * black on a page that draws only on request. The page stands still while a picture is taken (half a minute for a first new view on
- * software WebGL), and that time is not counted, so no picture is left out. Returns the files in order, each named after `label`,
- * its number and the seconds on the clock since the start.
+ * software WebGL), so how long the pictures take leaves none out. Returns the files in order, each named after `label`,
+ * its number and the wall seconds since the start.
  */
 export async function canvasFilm(page, label, { everyMs, seconds, ...view } = {}) {
+  if (typeof label !== "string" || !label) throw new Error("canvasFilm: the second argument is the name of the film, a text");
   if (!(everyMs > 0 && seconds > 0)) throw new Error(`canvasFilm "${label}": \`everyMs\` and \`seconds\` must both be above 0`);
   const unknown = Object.keys(view).filter((key) => !CANVAS_FILM_OPTIONS.includes(key));
   if (unknown.length)
@@ -256,7 +257,7 @@ export async function canvasFilm(page, label, { everyMs, seconds, ...view } = {}
   const files = [];
   const start = performance.now();
   for (let played = 0; played <= seconds * 1000; played += everyMs) {
-    if (played) await sleep(everyMs);
+    if (played) await simWait(page, everyMs / 1000);
     const at = ((performance.now() - start) / 1000).toFixed(1);
     files.push(await canvasShot(page, `${label}-${String(files.length + 1).padStart(3, "0")}-${at}s`, view));
   }

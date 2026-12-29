@@ -20,6 +20,7 @@ import { DAILY_KEYS, TPL_BY_ID, type Flags } from "./templates";
 import { DailyUi } from "./ui";
 import { streakResult, type Credit, type StreakStore, type StreakView } from "./streak";
 import { applyCrimeCommand } from "../sim/crime";
+import { newYearGreetingFirst } from "../season/newYearNow";
 import { onFeedStat } from "../player/frostafeed";
 import { metresRidden, THROWN } from "../player/rideLines";
 import { cashDue, cashFor, cashLine, cleanCash, DAILY_CASH_MAX, DAILY_CASH_STEP, type CashRec } from "./cash";
@@ -278,14 +279,15 @@ export class Daily {
       this.ui.refresh();
     }
     const cur = this.data.cur;
-    if (cur && !cur.told && !inAirport(state)) {
+    const greeting = newYearGreetingFirst();
+    if (cur && !cur.told && !greeting && !inAirport(state)) {
       cur.told = true;
       this.dirty = true;
       if (!this.o.cardDue()) this.o.hud.toast({ text: `Today's three challenges are up. ${phoneRoute("Achievements")}.`, kind: "info", after: true });
     }
     const fresh = state !== this.st;
     this.st = state;
-    this.allowance(state, step, fresh);
+    this.allowance(state, step, fresh, greeting);
     const quiet = !this.live || (fresh && !(state as { daily?: unknown }).daily);
     const env = this.env;
     env.aurora = weather.aurora;
@@ -421,13 +423,13 @@ export class Daily {
     }
   }
 
-  private allowance(state: SimState, step: number, fresh: boolean): void {
+  private allowance(state: SimState, step: number, fresh: boolean, waits: boolean): void {
     if (fresh) this.calmT = 0;
     if (!this.live) return;
     const p = state.player;
     const calm = (p.mode === "walk" || p.mode === "ski") && !state.interior && !state.blackout && !this.o.away(state);
     this.calmT = calm ? this.calmT + step : 0;
-    if (this.calmT < CASH_CALM) return;
+    if (waits || this.calmT < CASH_CALM) return;
     const day = this.data.cur?.day ?? dayOf(this.now());
     const sx = state as { dailyCash?: unknown };
     const mine = sx.dailyCash ? cleanCash(sx.dailyCash) : null;

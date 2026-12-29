@@ -98,7 +98,9 @@ export async function warmCloseUps(page) {
   await page.evaluate(drawView, { offset: [4, 2, 4], fov: 45 });
 }
 /** Outdoors the game picks whom it draws by its own camera, so a view from elsewhere has to be its camera for a few frames. In a room everyone is drawn. */
-const SEEN_FRAMES = 4;
+const SEEN_FRAMES = 1;
+/** A seeded page that stands still is given this many frames for the game's frame cap to let one through. */
+const STILL_FRAMES = 60;
 /** Runs in the page. */
 const holdView = (draw, view) => {
   const { camera, drive, rig } = window.__levi;
@@ -157,15 +159,19 @@ const pictureScript = (view, { when = null, both = null, timeout }) => `new Prom
       finish(reject, e);
     }
   };
-  if (held && window.__seed?.standsStill()) window.__seed.run(SEEN_FRAMES).then(tick, (e) => finish(reject, e));
+  const runStill = (left) => {
+    if (held.ready()) tick();
+    else if (!left) finish(resolve, { unseen: true });
+    else window.__seed.run(1).then(() => runStill(left - 1), (e) => finish(reject, e));
+  };
+  if (held && window.__seed?.standsStill()) runStill(${STILL_FRAMES});
   else tick();
 })`;
 /** A first view from a new side may compile shaders for half a minute before the game's next frame. */
 const VIEW_TIMEOUT_MS = 60000;
 async function takeView(page, name, view, wait) {
   const shot = await page.evaluate(pictureScript(view, wait));
-  if (shot.unseen)
-    throw new Error(`${name}: the game did not run ${SEEN_FRAMES} frames from this view in ${wait.timeout} ms, so the picture could lack people who are there`);
+  if (shot.unseen) throw new Error(`${name}: the game drew no frame from this view, so the picture could lack people who are there`);
   if (shot.lost)
     throw new Error(`${name}: the game moved its camera away from this view (the player's own eyes, for one), so the picture could lack people who are there`);
   return shot;

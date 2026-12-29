@@ -52,6 +52,26 @@ ok(
 );
 ok(has(start, /^THREW click timed out 0$/), "and still fails with its own error, without leaving a listener on the page");
 
+const views = fake(
+  "views",
+  `import { canvasShot } from ${JSON.stringify(lib)};
+const vec = () => ({ x: 0, y: 0, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); }, clone() { return Object.assign(vec(), { x: this.x, y: this.y, z: this.z }); }, copy(o) { this.set(o.x, o.y, o.z); }, distanceTo(o) { return Math.hypot(this.x - o.x, this.y - o.y, this.z - o.z); } });
+class Camera { fov = 65; position = vec(); copy() { return this; } lookAt() {} updateProjectionMatrix() {} updateMatrixWorld() {} }
+const driveCamera = () => false;
+const L = { camera: new Camera(), drive: { camera: driveCamera }, rig: { update() {} }, scene: {}, state: { player: { x: 0, y: 0, z: 0 } }, world: { heightAt: () => 0, update() {}, cullTerrain() {} } };
+let asked = 0;
+let frames = 0;
+globalThis.window = { __levi: L, __gfx: { render() {}, renderer: { domElement: { toDataURL: () => "data:image/jpeg;base64,AA==" } } } };
+window.__seed = { standsStill: () => true, run: async () => { if (++asked % 3 === 0) { frames++; L.drive.camera(); } } };
+const page = { evaluate: async (script) => eval(script) };
+await canvasShot(page, "capped", { offset: [1, 2, 3], when: () => frames === 1 });
+console.log("V", asked, frames, L.drive.camera === driveCamera, L.camera.fov);
+window.__seed.run = async () => {};
+await canvasShot(page, "stuck", { offset: [1, 2, 3] }).catch((e) => console.log("V", e.message));`,
+);
+ok(has(views, /^V 3 1 true 65$/), "a picture from a view of its own waits out skipped frames, catches the first frame's moment and gives the camera back");
+ok(has(views, /^V canvasShot "stuck": the game drew no frame from this view/), "and says so when the game draws none, instead of hanging");
+
 const assert = fake("assert", `check(false, "wrong");\nawait finish();`);
 ok(assert.rc === 1 && has(assert, /^FAIL wrong$/) && has(assert, /^SOME FAILED$/), `a failed check exits 1 (rc ${assert.rc})`);
 

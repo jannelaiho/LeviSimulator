@@ -367,6 +367,7 @@ export class NpcShare {
   private wasOn = false;
   private wasPlaying = false;
   private frameAt = 0;
+  private playedAt = 0;
   private mooseN = 0;
   private copies = new Map<number, Copy>();
   private vans = new Map<number, VanCopy>();
@@ -408,7 +409,7 @@ export class NpcShare {
     d.npcs.moose.suppress = (x, z) => this.ceded(x, z);
     d.npcs.walkers.suppress = (x, z) => this.crowdCeded(x, z);
     d.npcs.pisteSkiers.suppress = (x, z) => this.skiCeded(x, z);
-    d.npcs.pisteSkiers.shown = (sk) => this.audience.length > 0 && this.owned.has(sk);
+    d.npcs.pisteSkiers.shown = (sk) => this.audience.length > 0 && skierSent(this.owned.get(sk), (sk as SharedSkier).look);
     d.npcs.pisteSkiers.friendSees = (x, z) => this.skierSeen(x, z);
     d.npcs.pisteSkiers.friendsSkiers = (x, z, far) => this.skierCopiesNear(x, z, far);
     d.npcs.forest.suppress = (x, z) => this.animalCeded(x, z);
@@ -572,7 +573,8 @@ export class NpcShare {
       o.lost += dt;
       if (o.held >= 0) o.held += dt;
     }
-    if (playing && !this.wasPlaying) this.comeBack();
+    if (playing && !this.wasPlaying) this.comeBack((wall - this.playedAt) / 1000);
+    if (playing) this.playedAt = wall;
     this.wasPlaying = playing;
     for (const [b, t] of this.handing) {
       if (this.time - t < HAND_S) continue;
@@ -605,12 +607,16 @@ export class NpcShare {
   }
 
   /** the others may have left me out by now, and wait for the children I teach: the next message says I am here and carries them */
-  private comeBack(): void {
+  private comeBack(away: number): void {
     this.beatT = BEAT_S;
     this.knowsSoon();
     this.turn.hurry();
     this.crowdLeft = true;
-    for (const o of this.owned.values()) o.t = Math.max(o.t, CROWD_S);
+    for (const o of this.owned.values()) {
+      o.t = Math.max(o.t, CROWD_S);
+      // `t` stands still in a pause, but the friends' copies are gone: see skierSent
+      if (away > SKI_STALE_S && o.kind === NPC_KIND.skier) o.look = null;
+    }
   }
 
   private knowsSoon(): void {
@@ -702,9 +708,9 @@ export class NpcShare {
         if ((b as Ped).active && d < POLICE_R) this.pick(b, o.look, o.held < FRESH_S ? NPC_KIND.person : NPC_KIND.walker, 1500 + d, true);
         else o.held = -1;
       }
-      if (crowd && this.takers.length && keeps(s.player.mode)) {
-        this.pickWalkers(px, pz);
-        if (this.skiersOn) this.pickSkiers(px, pz);
+      if (crowd && keeps(s.player.mode)) {
+        if (this.takers.length) this.pickWalkers(px, pz);
+        if (this.skiersOn && this.audience.length) this.pickSkiers(px, pz);
       }
       if (this.animalsOn && this.takers.length && keeps(s.player.mode)) this.pickAnimals(px, pz);
       if (this.huntersOn && this.audience.length) this.pickHunters(px, pz);
@@ -815,10 +821,12 @@ export class NpcShare {
 
   /**
    * my piste skiers inside my area, those that skied out of it while being sent, and those ahead of the players, nearest a player
-   * who cedes it to me first, each at most every CROWD_S
+   * who cedes it to me first, each at most every CROWD_S. When the last such player has left, those already sent still ski on before
+   * the others, and nobody new is sent.
    */
   private pickSkiers(px: number, pz: number): void {
     this.sentAhead.length = 0;
+    const ceding = this.takers.length > 0;
     this.d.npcs.pisteSkiers.shareable((sk) => {
       const o = this.owned.get(sk);
       const at = sk.leader ?? sk;
@@ -827,17 +835,16 @@ export class NpcShare {
       const outside = far > SKI_R || ceded;
       if (outside && far > KEEP_R) return;
       const seen = outside && this.seenAhead(at.x, at.z);
-      // the look tells a skier still on its way from a pooled one that has respawned elsewhere as someone new
-      if (outside && !(o && o.look === sk.look && o.t < SKI_STALE_S)) {
-        const starts = seen && !ceded && far < SKI_START_R && !(sk.offLift && this.liftStranger);
+      if ((outside || !ceding) && !skierSent(o, sk.look)) {
+        const starts = ceding && seen && !ceded && far < SKI_START_R && !(sk.offLift && this.liftStranger);
         if (starts && !this.startles(px, pz, at)) this.aheads.push({ sk, at, d: this.audienceDist(at.x, at.z) });
         return;
       }
       // every taker is shown the whole area it cedes to me, however far off it is; the nearest only orders the entries
-      const d = this.takerDist(sk.x, sk.z);
+      const d = ceding ? this.takerDist(sk.x, sk.z) : this.audienceDist(sk.x, sk.z);
       const near = this.audienceDist(at.x, at.z);
       if (o && (seen || !outside)) o.lost = 0;
-      if (outside && near > ((o?.lost ?? 0) > SKI_AHEAD_KEEP_S ? SKI_AHEAD_NEAR : SKI_R + SKI_SEE)) return;
+      if ((outside || !ceding) && near > ((o?.lost ?? 0) > SKI_AHEAD_KEEP_S ? SKI_AHEAD_NEAR : SKI_R + SKI_SEE)) return;
       if (seen && near > SKI_R) this.sentAhead.push(at);
       if (sk.offLift) {
         if (!this.liftStranger) this.fromLifts.push({ sk, d });
@@ -1992,6 +1999,11 @@ const cm = (m: number): number => Math.round(m * 100);
 const keeps = (mode: string): boolean => mode === "walk" || mode === "ski" || mode === "drive" || mode === "crashed";
 
 const faces = (yaw: number, dx: number, dz: number, d: number): boolean => -Math.sin(yaw) * dx - Math.cos(yaw) * dz > d * SEEN_COS;
+
+/** the friends still draw it; the look tells it from a pooled one that has respawned elsewhere as someone new */
+function skierSent(o: Owned | undefined, look: Look): boolean {
+  return !!o && o.look === look && o.t < SKI_STALE_S;
+}
 
 function nearest(pts: readonly number[], x: number, z: number): number {
   let d = Infinity;

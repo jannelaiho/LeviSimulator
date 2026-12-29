@@ -322,7 +322,7 @@ export function victimPose(pose: Pose, time: number): void {
 
 export class Skiers {
   suppress: ((x: number, z: number) => boolean) | null = null;
-  /** src/npcshare: true for a skier that a friend is being shown, who must not vanish to make room */
+  /** src/npcshare: true for a skier that a friend is being shown, who must not vanish before their eyes */
   shown: ((sk: Body) => boolean) | null = null;
   /** src/npcshare: whether somebody put at a place now would appear before a friend's eyes */
   friendSees: ((x: number, z: number) => boolean) | null = null;
@@ -546,7 +546,7 @@ export class Skiers {
   offLift(c: Ctx, x: number, z: number, fx: number, fz: number, v: number, look: Look, party: number): boolean {
     const ways = this.topNear(x, z, fx, fz)?.ways;
     if (!ways?.length) return false;
-    const sk = this.skiers.find((q) => !q.active) ?? this.skiers.find((q) => !q.racer && !q.leader && !q.fight && !q.friends && unseen(c, q.x, q.y, q.z, 760));
+    const sk = this.freeOrUnwatched(c);
     if (!sk) return false;
     let line = ways[party % ways.length];
     if (this.wayClosed(line)) line = ways.find((w) => !this.wayClosed(w)) ?? line;
@@ -1128,7 +1128,7 @@ export class Skiers {
     for (const q of this.skiers) {
       if (!q.active || q.racer || q.leader || q.fight || q.friends || q.keen !== 0) continue;
       const d = dist2(q.x - c.px, q.z - c.pz);
-      if (d <= far || !unseen(c, q.x, q.y, q.z, 760) || this.shown?.(q)) continue;
+      if (d <= far || !this.unwatched(q, c)) continue;
       far = d;
       best = q;
     }
@@ -1143,7 +1143,8 @@ export class Skiers {
     }
     const atEnd = !sk.leader && sk.s >= (this.lines[sk.run].n - 1) * STEP - 0.05 && !this.lines[sk.run].next.length;
     const ceded = !sk.leader && !sk.fight && !!this.suppress?.(sk.x, sk.z);
-    if (dPl > DESPAWN_R || ((ceded || atEnd || sk.out > 0 || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
+    const spare = ceded || (active > target + 5 && dPl > 200 && !sk.leader);
+    if (dPl > DESPAWN_R || ((atEnd || sk.out > 0) && unseen(c, sk.x, sk.y, sk.z, 760)) || (spare && this.unwatched(sk, c))) {
       this.kill(sk, c);
       return true;
     }
@@ -1280,7 +1281,7 @@ export class Skiers {
       this.viaX = gx;
       this.viaZ = gz;
       if (!this.clearWalk(x, z, gx, gz) && !this.wayRound(x, z, gx, gz) && r.wait > -RACE_CHOOSY_S) continue;
-      const sk = this.skiers.find((q) => !q.active) ?? this.skiers.find((q) => !q.racer && !q.leader && !q.fight && unseen(c, q.x, q.y, q.z, 760));
+      const sk = this.freeOrUnwatched(c);
       if (!sk) return;
       if (sk.active) this.kill(sk, c);
       this.setup(sk, run.diff);
@@ -2181,11 +2182,20 @@ export class Skiers {
     sk.legs = WALK_LEGS;
   }
 
+  /** neither I nor a friend would see them go */
+  private unwatched(sk: Skier, c: Ctx): boolean {
+    return unseen(c, sk.x, sk.y, sk.z, 760) && !this.shown?.(sk);
+  }
+
+  private freeOrUnwatched(c: Ctx): Skier | undefined {
+    return this.skiers.find((q) => !q.active) ?? this.skiers.find((q) => !q.racer && !q.leader && !q.fight && !q.friends && this.unwatched(q, c));
+  }
+
   private kill(sk: Skier, c: Ctx): void {
     sk.active = false;
     for (const f of this.skiers)
       if (f.active && f.leader === sk) {
-        if (unseen(c, f.x, f.y, f.z, 760)) f.active = false;
+        if (this.unwatched(f, c)) f.active = false;
         else f.leader = null;
       }
   }

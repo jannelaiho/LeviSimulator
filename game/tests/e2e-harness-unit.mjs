@@ -72,6 +72,28 @@ await canvasShot(page, "stuck", { offset: [1, 2, 3] }).catch((e) => console.log(
 ok(has(views, /^V 3 1 true 65$/), "a picture from a view of its own waits out skipped frames, catches the first frame's moment and gives the camera back");
 ok(has(views, /^V canvasShot "stuck": the game drew no frame from this view/), "and says so when the game draws none, instead of hanging");
 
+const film = fake(
+  "film",
+  `import { canvasFilm } from ${JSON.stringify(lib)};
+let drawn = 0;
+const L = { simClock: { ticks: 0, dt: 0.05 }, camera: { position: { x: 0, y: 0, z: 0 }, copy() { return this; }, updateProjectionMatrix() {}, updateMatrixWorld() {} }, scene: {}, state: { player: { x: 0, y: 0, z: 0 } }, world: { heightAt: () => 0, update() {}, cullTerrain() {} } };
+L.camera.constructor = class { copy() { return L.camera; } };
+globalThis.window = { __e2eDraw: 0, __levi: L, __gfx: { render() { drawn++; const t = Date.now(); while (Date.now() - t < 150); }, renderer: { domElement: { toDataURL: () => "data:image/jpeg;base64," + (window.__e2eDraw ? "AA==" : "") } } } };
+const page = { evaluate: async (f, a) => (typeof f === "string" ? eval(f) : f(a)), waitForFunction: async (f, a) => { while (!f(a)) L.simClock.ticks++; return { jsonValue: async () => true }; } };
+const files = await canvasFilm(page, "walk", { everyMs: 100, seconds: 0.3 });
+console.log("F", files.length, drawn, files.every((f) => f.endsWith("s.jpg")), new Set(files).size);
+console.log("F", L.simClock.ticks);
+await canvasFilm(page, { everyMs: 100, seconds: 1 }).catch((e) => console.log("F", e.message));
+await canvasFilm(page, "walk", { seconds: 1 }).catch((e) => console.log("F", e.message));
+await canvasFilm(page, "walk", { everyMs: 100, seconds: 1, when: () => true }).catch((e) => console.log("F", e.message));`,
+);
+ok(has(film, /^F 6$/), "and lets the sim run between them");
+ok(has(film, /^F 4 4 true 4$/), "a film from the canvas draws every picture itself, however slowly, and names each apart");
+ok(
+  has(film, /^F canvasFilm "walk": `everyMs`/) && has(film, /^F canvasFilm "walk": no such option as when/) && has(film, /^F canvasFilm: the second argument/),
+  "and refuses no pace or an option it does not take",
+);
+
 const assert = fake("assert", `check(false, "wrong");\nawait finish();`);
 ok(assert.rc === 1 && has(assert, /^FAIL wrong$/) && has(assert, /^SOME FAILED$/), `a failed check exits 1 (rc ${assert.rc})`);
 

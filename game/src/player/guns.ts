@@ -969,7 +969,7 @@ export class GunGlue {
     const heard = settled && (village || near > 0);
     const danger = !people && dir && id !== "flaregun" ? this.endangers(p.x, p.z, dir, reach, spread) : "";
     const fire = (c: Omit<Extract<CrimeCommand, { a: "fired" }>, "a" | "w">, tag: string) => {
-      this.cmd({ a: "fired", w: id, ...c });
+      this.cmd({ a: "fired", w: id, hurt: people || deer, ...c });
       this.last = { gun: id, hits, heat: tag, place: place || (settled ? "crowd" : "wild"), danger };
     };
     if (heard || danger) this.o.npcs.panic(p.x, p.z, id === "flaregun" ? 20 : 45, SHOUTS);
@@ -1111,8 +1111,10 @@ export class GunGlue {
       if (dist2(b.x - f.p.x, b.z - f.p.z) > b.r + 0.25 || f.p.y < b.y || f.p.y > b.y + b.h + 0.15) continue;
       const fl = dist2(d.x, d.z) || 1;
       const kind = b.kind as string;
-      if (kind === "deer" || b.role === "reindeer") this.o.npcs.launch(b, (d.x / fl) * 2.5, 0.5, (d.z / fl) * 2.5, 2.5);
-      else {
+      if (kind === "deer" || b.role === "reindeer") {
+        this.o.npcs.launch(b, (d.x / fl) * 2.5, 0.5, (d.z / fl) * 2.5, 2.5);
+        this.o.commands.push({ type: "brawl", cmd: { a: "hurt" } });
+      } else {
         this.o.npcs.hitBody(b, d.x / fl, d.z / fl, { range: 0, dmg: GUNS.flaregun.dmg, push: GUNS.flaregun.push, burst: "" });
         if (kind !== "bear" && kind !== "moose") {
           this.o.npcs.say(FLARE_LINES[Math.floor(Math.random() * FLARE_LINES.length)], b.x, b.y + b.h + 0.3, b.z);
@@ -1120,6 +1122,7 @@ export class GunGlue {
             a: "fired",
             w: "flaregun",
             hitOnly: true,
+            hurt: true,
             heat: "escalate",
             reason: "Shooting people with a flare pistol",
             text: "★★★ You hit someone with a signal flare. The poliisi are coming.",
@@ -1138,7 +1141,7 @@ export class GunGlue {
       if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski")) continue;
       if (dist2(r.held.x - f.p.x, r.held.z - f.p.z) > 0.6 || f.p.y < r.held.y || f.p.y > r.held.y + 1.95) continue;
       this.net.shotHit(id, weaponIndex("flaregun"));
-      this.cmd({ a: "fired", w: "flaregun", hitOnly: true, heat: "escalate", reason: "Shooting people with a flare pistol" });
+      this.cmd({ a: "fired", w: "flaregun", hitOnly: true, hurt: true, heat: "escalate", reason: "Shooting people with a flare pistol" });
       f.landed = true;
       f.life = Math.min(f.life, f.age + 2.5);
       void s;

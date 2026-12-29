@@ -57,6 +57,7 @@ export interface BrawlState {
 
 export type BrawlCommand =
   | { a: "swing"; kind: SwingKind; move?: MoveId; step?: number }
+  | { a: "hurt" }
   | { a: "guard"; on: boolean; ease?: number }
   | { a: "dodge"; dx: number; dz: number; ease?: number }
   | {

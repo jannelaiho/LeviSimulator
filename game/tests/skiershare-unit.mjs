@@ -955,6 +955,135 @@ const plain = m.makeLook(new m.Rng(31), "ski");
   check(found() === "950", "and where they went, in the next frame, though as many people are about");
 }
 
+/** I look up the slope, so I see nobody below me; friend 1 keeps the skiers there, and friend 7 is shown mine. */
+const lookingAway = () => {
+  const own = new m.Skiers(slope, 6);
+  own.updateQueues = noop;
+  own.spawn = () => false;
+  own.targetCount = () => 160;
+  const none = { list: [], eachMirror: noop, shareable: noop };
+  const me = { x: 0, y: 0, z: -90, yaw: Math.PI, mode: "ski" };
+  const keeper = { x: 10, y: 0, z: -300, yaw: 0, interior: "", mode: "ski" };
+  const third = { x: 14, y: 0, z: -310, yaw: 0, interior: "", mode: "ski" };
+  const players = new Map([
+    [1, { cur: keeper }],
+    [7, { cur: third }],
+  ]);
+  const sent = [];
+  performance.now = () => clock;
+  const share = new m.NpcShare({
+    npcs: {
+      moose: { ...none },
+      bears: { ...none },
+      walkers: { ...none },
+      pisteSkiers: own,
+      riders: { glides: () => false },
+      forest: { ...none, clearMirrors: noop, shareableHunters: noop, shareableScenes: noop },
+      police: { shared: noop },
+      collisionBodies: [],
+      extras: [],
+      batch: { resume: () => false },
+    },
+    net: {
+      client: { isOnline: true, watch: false },
+      serverFx: m.FX_NPCS | m.FX_CROWD | m.FX_SKIERS | m.FX_TALK,
+      selfId: 5,
+      remotes: { map: players, serverNow: () => clock },
+    },
+    world: slope,
+    scene: { add: noop },
+    camera: new m.PerspectiveCamera(),
+    getState: () => ({ interior: null, player: me }),
+    send: (msg) => sent.push(...msg.slice(1).filter((e) => e[1] === m.NPC_KIND.skier)),
+    openText: () => null,
+  });
+  const ctx = {
+    world: slope,
+    hour: 12,
+    time: 0,
+    dt: 0.1,
+    budget: 1,
+    px: me.x,
+    pz: me.z,
+    pmode: "inside",
+    cam: { x: me.x, y: 190, z: me.z },
+    bodies: [],
+    say: noop,
+    frustum: { intersectsSphere: () => false },
+  };
+  const tick = (seconds) => {
+    for (let i = 0; i < Math.round(seconds * 10); i++) {
+      if (i % 20 === 0) for (const id of players.keys()) share.onWire(["L", id, clock, [m.KNOWS_SLOT, m.NPC_KIND.say, 0, 0, 0, 0, 0, m.KNOWS_LIFT]]);
+      share.skiSenders.set(1, clock);
+      clock += 100;
+      ctx.time += 0.1;
+      share.frame(0.1, true, false);
+      own.update(ctx);
+    }
+  };
+  const put = (z, o = {}) => {
+    const k = own.adopt(copyOf({ x: 0, z, v: 5 }));
+    return Object.assign(k, { look: m.makeLook(new m.Rng(700 - z), "ski"), vTarget: 5 }, o);
+  };
+  share.frame(0.1, false, false);
+  tick(0.4);
+  const poses = (k) => {
+    sent.length = 0;
+    tick(1);
+    const slot = share.owned.get(k)?.slot;
+    return sent.filter((e) => e[0] === slot).length;
+  };
+  return { own, share, players, keeper, third, ctx, tick, put, poses };
+};
+{
+  const { own, share, keeper, third, ctx, tick, put, poses } = lookingAway();
+  const passer = put(-165);
+  const never = put(-250);
+  tick(1);
+  check(passer.active && !never.active, "one of mine in a friend's area, whom nobody was shown, is still taken away");
+  tick(9);
+  check(share.skiCeded(passer.x, passer.z) && passer.active, "but one whom my friends are shown skis on into that area though I look away");
+  check(poses(passer) >= 2, "and they go on being told where");
+  const teacher = put(-168, { role: "instructor" });
+  const pupil = put(-150, { role: "kid", leader: teacher, lag: 3 });
+  tick(10);
+  check(teacher.active && pupil.active && pupil.leader === teacher, "so does a ski class, whole");
+  own.kill(teacher, ctx);
+  check(pupil.active && pupil.leader === null, "a child whom they are shown skis on alone when its teacher is gone");
+  keeper.z = third.z = -900;
+  tick(6);
+  check(passer.active && !own.shown(passer), "one whom no friend is shown any more is nobody's to keep");
+  keeper.z = third.z = passer.z;
+  tick(1);
+  check(!passer.active, "so back in a friend's area they are taken away");
+}
+{
+  const { own, tick, put } = lookingAway();
+  const passer = put(-165);
+  const other = put(-40);
+  tick(1);
+  check(own.shown(passer) && own.shown(other), "skiers near me are shown to the friends");
+  own.targetCount = () => 0;
+  tick(8);
+  check(passer.active && other.active, "and none of them is taken away because my slope has too many");
+}
+{
+  const { players, share, keeper, put, poses, tick } = lookingAway();
+  const passer = put(-140);
+  tick(1);
+  players.delete(7);
+  tick(1);
+  const fresh = put(-120);
+  check(share.takers.length === 0 && poses(passer) >= 2, "when the friend who was shown mine leaves, the other one still sees those skiers ski on");
+  check(poses(fresh) === 0, "but is sent nobody new");
+  tick(4);
+  check(passer.active && poses(passer) >= 2, "also once they are in that friend's own area");
+  keeper.z = -170;
+  tick(1);
+  const farther = put(-400);
+  check(!share.skiCeded(0, -400) && poses(farther) === 0, "nor is somebody new sent from ahead of them");
+}
+
 if (failures) {
   console.log(`skiershare-unit: ${failures} failed`);
   process.exit(1);

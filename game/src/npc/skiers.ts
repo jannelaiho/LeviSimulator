@@ -1144,7 +1144,7 @@ export class Skiers {
     const atEnd = !sk.leader && sk.s >= (this.lines[sk.run].n - 1) * STEP - 0.05 && !this.lines[sk.run].next.length;
     const ceded = !sk.leader && !sk.fight && !!this.suppress?.(sk.x, sk.z);
     const spare = ceded || (active > target + 5 && dPl > 200 && !sk.leader);
-    if (dPl > DESPAWN_R || ((atEnd || sk.out > 0) && unseen(c, sk.x, sk.y, sk.z, 760)) || (spare && this.unwatched(sk, c))) {
+    if (dPl > DESPAWN_R || ((atEnd || sk.out > 0) && this.goneUnnoticed(sk, c)) || (spare && this.unwatched(sk, c))) {
       this.kill(sk, c);
       return true;
     }
@@ -1165,13 +1165,7 @@ export class Skiers {
     if (Math.abs(sk.base) > BASE_MOST && sk.v > 1) sk.base -= Math.sign(sk.base) * BACK_IN * dt;
     sk.s += sk.v * dt;
     if (sk.v > 0.3) sk.phase += ((sk.v * dt) / sk.wave) * Math.PI * 2;
-    if (
-      !run.next.length &&
-      !sk.leader &&
-      sk.fallT <= 0 &&
-      (run.n - 1) * STEP - sk.s < clamp((sk.v * sk.v) / 6.4 - 6, 8, 30) &&
-      !unseen(c, sk.x, sk.y, sk.z, 760)
-    ) {
+    if (!run.next.length && !sk.leader && sk.fallT <= 0 && (run.n - 1) * STEP - sk.s < clamp((sk.v * sk.v) / 6.4 - 6, 8, 30) && !this.goneUnnoticed(sk, c)) {
       this.startRunOut(sk, run);
       return false;
     }
@@ -1186,7 +1180,7 @@ export class Skiers {
             f.run = sk.run;
             f.s = Math.max(0, sk.s - f.lag);
           }
-      } else if (!sk.leader && unseen(c, sk.x, sk.y, sk.z, 760)) {
+      } else if (!sk.leader && this.goneUnnoticed(sk, c)) {
         this.kill(sk, c);
         return true;
       } else {
@@ -2184,7 +2178,12 @@ export class Skiers {
 
   /** neither I nor a friend would see them go */
   private unwatched(sk: Skier, c: Ctx): boolean {
-    return unseen(c, sk.x, sk.y, sk.z, 760) && !this.shown?.(sk);
+    return sk.out > 0 ? this.goneUnnoticed(sk, c) : unseen(c, sk.x, sk.y, sk.z, 760) && !this.shown?.(sk);
+  }
+
+  /** the same at the end of a piste, where a friend who stands near but looks elsewhere would keep everybody who ever came down */
+  private goneUnnoticed(sk: Skier, c: Ctx): boolean {
+    return unseen(c, sk.x, sk.y, sk.z, 760) && !(this.shown?.(sk) && this.friendSees?.(sk.x, sk.z) !== false);
   }
 
   private freeOrUnwatched(c: Ctx): Skier | undefined {
@@ -2542,8 +2541,14 @@ export class Skiers {
     return !this.skiers.some((q) => q.active && (q === lead || q.leader === lead) && !unseen(sight, q.x, q.y, q.z));
   }
 
+  /** walks or stands with the skis or board carried */
+  carries(b: Body): boolean {
+    const sk = b as Skier;
+    return sk.out >= 3 && !sk.akja;
+  }
+
   shareable(fn: (sk: SharedSkier) => void): void {
-    for (const sk of this.skiers) if (sk.active && !sk.fight && sk.out <= 0) fn(sk);
+    for (const sk of this.skiers) if (sk.active && !sk.fight) fn(sk);
   }
 
   moving(out: Body[]): void {
@@ -2598,7 +2603,7 @@ export class Skiers {
         sk.fa.apply(pose, yaw, sk.look.scale ?? 1, c.time);
         if (sk.board) pose.board = true;
         else pose.skis = 3;
-      } else if (sk.out >= 3 && !sk.akja) {
+      } else if (this.carries(sk)) {
         sk.fa = null;
         if (sk.out === 3 && sk.v > 0.1) walkPose(pose, sk.wph, sk.v / (sk.look.scale || 1));
         else idlePose(pose, c.time, 3, sk.seed);

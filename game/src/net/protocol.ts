@@ -966,6 +966,7 @@ export function validAvanto(op: string, data: QuestData, sender: number, s: Wire
  * flags (hasSkis, board, plough) and it is drawn as a skiing remote player. A ski patroller adds SKI_PATROL, and
  * SKI_AKJA when it pulls a rescue sled with a hurt skier on it (the receiver makes the hurt skier's look from the
  * patroller's look seed). Both sit in weapon-extension bits that a skier with no weapon bits never reads otherwise.
+ * SKI_CARRIED, only without F.hasSkis, marks one on foot at the end of a piste who carries the skis, or the board with F.board; a client that does not know the bit leaves the entry out.
  * SKI_PUPIL (a third such bit) marks a child of the ski class the sender teaches (src/jobs): it is sent to every player near it, whoever keeps the area, and
  * without F.hasSkis while it walks home after the lesson. A client that does not know the bit shows an ordinary skier.
  * SKI_LIFT (the fourth and last such bit) marks somebody who came off a lift, whose seat is in the last bits of the hat's and gloves' colours (src/npc/riders.ts seatLook):
@@ -994,6 +995,8 @@ export const SKI_PATROL = 1 << 24;
 export const SKI_AKJA = 1 << 25;
 export const SKI_PUPIL = 1 << 26;
 export const SKI_LIFT = 1 << 27;
+/** The tuck bit, which nobody on foot reads. */
+export const SKI_CARRIED = F.tuck;
 /** A say entry in slot KNOWS_SLOT, which no villager ever has, shows nothing anywhere: its flags field lists what the sender's version understands (KNOWS_LIFT: skiers marked SKI_LIFT). Sent every few seconds, so a player who never sends it runs an older version. */
 export const KNOWS_SLOT = 255;
 export const KNOWS_LIFT = 1;

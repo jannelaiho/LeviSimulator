@@ -15,7 +15,7 @@ const out = await build({
       export { weather } from "./src/render/weather.ts";
       export { newPose } from "./src/npc/rig.ts";
       export { FIZZ_S } from "./src/audio/sfx.ts";
-      export { Scene } from "three";
+      export { Object3D, Scene, Vector3 } from "three";
     `,
     resolveDir: root,
     loader: "ts",
@@ -101,9 +101,10 @@ const gaps = (heard, x) => {
   const fizzed = [];
   const lit = { kind: m.JK.sparkler, lift: 0, left: 1 };
   let local = null;
+  const avatar = { emote: null, root: new m.Object3D(), renderedYaw: 0, pose: m.newPose(), renderedLook: {} };
   const view = new m.JoinView({
     scene,
-    avatar: { emote: null, root: { visible: true } },
+    avatar,
     net: { remotes: { map: remotes } },
     local: () => local,
     pinLight() {},
@@ -117,7 +118,7 @@ const gaps = (heard, x) => {
   const frame = (seconds = DT) => {
     for (let t = 0; t < seconds; t += DT) {
       for (const id of remotes.keys()) m.remoteSled.pose(id, { vcol: wire }, "walk", false, m.newPose(), 0, t, DT);
-      view.frame(DT, { x: 0, y: 0, z: 0, yaw: 0, pose: m.newPose(), look: null });
+      view.frame(DT);
     }
   };
   const wires = () => {
@@ -130,7 +131,7 @@ const gaps = (heard, x) => {
 
   friend(1, 30, 40);
   m.remoteSled.pose(1, { vcol: wire }, "walk", false, m.newPose(), 500, 0, DT);
-  view.frame(DT, { x: 0, y: 0, z: 0, yaw: 0, pose: m.newPose(), look: null });
+  view.frame(DT);
   const w = wires().map((p) => p.clone());
   ok(
     w.length === 1 && Math.hypot(w[0].x - 30, w[0].z - 40) < 1 && w[0].y > 0.5 && w[0].y < 2.2,
@@ -159,6 +160,21 @@ const gaps = (heard, x) => {
   frame(1.2);
   ok(wires().length === m.MAX_SPARKLERS, "the player's own takes one of the eight");
   ok(fizzed.some((f) => f.own && Math.hypot(f.x, f.z) < 1.5) && fizzed.filter((f) => !f.own).every((f) => f.x < 6), "and fizzes with the nearest friend's");
+
+  remotes.clear();
+  frame();
+  const flat = wires()[0].clone();
+  avatar.root.position.y = -0.2;
+  frame();
+  ok(Math.abs(flat.y - wires()[0].y - 0.2) < 1e-6, "the player's own sinks into loose snow with the body");
+  avatar.renderedYaw = Math.PI / 2;
+  frame();
+  ok(Math.abs(wires()[0].x - flat.z) < 1e-6 && Math.abs(wires()[0].z + flat.x) < 1e-6, "it turns with a body drawn across a snowboard");
+  avatar.renderedYaw = 0;
+  avatar.root.position.y = 1.9;
+  avatar.root.quaternion.setFromAxisAngle(new m.Vector3(1, 0, 0), Math.PI);
+  frame();
+  ok(Math.abs(wires()[0].y - (1.9 - flat.y)) < 1e-6, "and hangs below a body that is upside down in a flip");
   local = null;
 }
 

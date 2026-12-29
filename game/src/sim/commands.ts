@@ -7,6 +7,7 @@ import { applyEncounterCommand } from "../encounters/sim";
 import { applyColdCommand } from "../coldspot/rules";
 import { applyFishnetCommand } from "../fishnet/rules";
 import { applyTinCommand } from "../newyeartin/kept";
+import { applyPromiseCommand } from "../promises/sim";
 import { applyHutCommand } from "../hut/rules";
 import { applyPrizeDeerCommand } from "../prizeDeer/rules";
 import { applyRoofCommand } from "../roofload/book";
@@ -301,6 +302,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "tin":
       applyTinCommand(s, cmd.cmd);
+      break;
+
+    case "promise":
+      applyPromiseCommand(s, cmd.cmd);
       break;
 
     case "cold":

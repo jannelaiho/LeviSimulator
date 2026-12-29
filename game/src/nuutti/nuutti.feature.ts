@@ -397,7 +397,7 @@ export class NuuttiGoats {
       return;
     }
     const fare = Math.min(BUS_FARE, Math.floor(s.stats.money));
-    if (fare > 0) this.ctx.push({ type: "crime", cmd: { a: "pay", amount: fare, text: LINES.tookFare(fare) } });
+    if (fare > 0) this.ctx.push({ type: "crime", cmd: { a: "pay", amount: fare, robbed: true, text: LINES.tookFare(fare) } });
     else this.ctx.toast(LINES.broke, "info");
   }
 

@@ -28,6 +28,7 @@ import { isListening, listenPose } from "../cutscene/listen";
 import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../../../places/levi/content/tours/pose"; // wire-only ids 13 / 14: on a dog sled, a passenger on a tour
 import { LADLE_EMOTE, ladlePose, TIN_OUT_EMOTE, tinOutPose } from "../newyeartin/pose";
 import { ANGEL_EMOTE, angelPose } from "../snowangel/pose";
+import { PIN_EMOTE, pinPose } from "../promises/pose";
 import { clamp, smooth } from "../math.ts";
 
 export interface EmoteDef {
@@ -442,6 +443,7 @@ export const POSES: Readonly<Record<number, SharedPose>> = {
   [LADLE_EMOTE]: { pose: ladlePose },
   [TIN_OUT_EMOTE]: { pose: tinOutPose },
   [ANGEL_EMOTE]: { pose: angelPose },
+  [PIN_EMOTE]: { pose: pinPose },
 };
 
 const sawingPose = (p: Pose, at: number, side: 1 | -1, { scale, bulk }: Build): number =>

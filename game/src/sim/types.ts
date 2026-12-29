@@ -186,6 +186,7 @@ export interface SimState {
   minigames?: import("./minigamesTypes").MinigameState;
   fishnet?: import("../fishnet/simTypes").FishnetState;
   tin?: import("../newyeartin/kept").TinState;
+  promise?: import("../promises/sim").PromiseState;
   cold?: import("../coldspot/simTypes").ColdState;
   hut?: import("../hut/simTypes").HutState;
   hunt?: import("../player/huntSave").HuntSave;
@@ -246,6 +247,7 @@ export type Command =
   | { type: "minigame"; cmd: import("./minigamesTypes").MinigameCommand }
   | { type: "fishnet"; cmd: import("../fishnet/simTypes").FishnetCommand }
   | { type: "tin"; cmd: import("../newyeartin/kept").TinCommand }
+  | { type: "promise"; cmd: import("../promises/sim").PromiseCommand }
   | { type: "cold"; cmd: import("../coldspot/simTypes").ColdCommand }
   | { type: "hut"; cmd: import("../hut/simTypes").HutCommand }
   | { type: "prizeDeer"; cmd: import("../prizeDeer/simTypes").PrizeDeerCommand }

@@ -17,6 +17,7 @@ export { Net } from "./src/net/index.ts";
   export { knockPose } from "./src/snowcannon/pose.ts";
   export { shovelPose, STROKE_S } from "./src/player/shovelPose.ts";
   export { angelPose } from "./src/snowangel/pose.ts";
+  export { pinPose } from "./src/promises/pose.ts";
   export { LOAD_EMOTE } from "./src/player/loadPose.ts";
   export { isListening, LISTEN_BITS } from "./src/cutscene/listen.ts";
   export { newState } from "./src/sim/state.ts";
@@ -130,6 +131,7 @@ const relay = async (state) => {
     31: ["holding a ladle over a fire", (p) => M.ladlePose(p, at)],
     32: ["tipping tin into a bucket", (p) => M.tinOutPose(p, at)],
     33: ["falling back for a snow angel", (p) => M.angelPose(p, at)],
+    34: ["pinning a note to a board", (p) => M.pinPose(p, at)],
   };
   ok(same(Object.keys(M.POSES), Object.keys(activities)), "every activity is checked here");
   const still = JSON.stringify(M.newPose());

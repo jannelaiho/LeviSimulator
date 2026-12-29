@@ -18,6 +18,7 @@ import { stepSit } from "./sit";
 import { tickClimb } from "./climb";
 import { tickThings } from "../things/sim";
 import { tickSoup } from "../peasoup/sim";
+import { tickPromise } from "../promises/sim";
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
 export * from "./types";
@@ -88,6 +89,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
   }
   p.jumpGo = undefined;
   progressAfter(s, prog, commands, dt);
+  tickPromise(s, commands, w, dt);
   if (s.interior && p.mode !== "inside") s.interior = null;
   let lastGood = LAST_GOOD.get(s);
   if (!lastGood) LAST_GOOD.set(s, (lastGood = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }));

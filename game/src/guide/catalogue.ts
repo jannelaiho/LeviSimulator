@@ -11,6 +11,8 @@ import { BUY_PRICE, RENT_NIGHTS, RENT_PRICE } from "../cabins/catalogue";
 import { pointAnchor } from "../place/anchors";
 import { season } from "../season";
 import { tinMark } from "../newyeartin/castMark";
+import { winter } from "../season/winter";
+import { promiseOf } from "../promises/sim";
 import { lightNight } from "../season/evening";
 import { FARE, FLY_FARE } from "../heli/fares";
 import { CLOSES_H, lessonsOpen, OPENS_H } from "../jobs/lesson";
@@ -443,6 +445,21 @@ export const ENTRIES: GuideEntry[] = [
     at: () => pointAnchor("newyear.tin"),
     done: (c) => c.ls(tinMark()),
     tip: (_, d) => `Tin-Tuula casts New Year's tin by the square until 6 January, ${d}.`,
+  },
+  {
+    id: "promises",
+    group: "village",
+    icon: "📌",
+    name: "New Year's promises",
+    pitch: "Pin a promise on the board. The whole village sees how long it lasts.",
+    when: "Until 6 January",
+    get on() {
+      return season().id === "nye";
+    },
+    passing: true,
+    at: () => pointAnchor("newyear.promises"),
+    done: (c) => !!promiseOf(c.s, winter()),
+    tip: (_, d) => `There is a board for New Year's promises by the square until 6 January, ${d}.`,
   },
   {
     id: "molkky",

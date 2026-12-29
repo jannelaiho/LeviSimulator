@@ -64,7 +64,7 @@ class Promises {
   private dirty = true;
   private readonly notes: string[] = [];
   private noteLeft = 0;
-  /** seconds since the prompt line last took the note: a film, a wheel or a blackout may hide it */
+  /** seconds since the prompt line last took the note: a film, a wheel, the chat or a blackout may hide it */
   private notAsked = 0;
 
   constructor(private readonly ctx: AppContext) {
@@ -254,7 +254,7 @@ class Promises {
   }
 
   prompt(): string | null {
-    this.notAsked = 0;
+    if (!this.ctx.hud.chatOpen) this.notAsked = 0;
     return this.noteLeft > 0 ? this.notes[0] : null;
   }
 

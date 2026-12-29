@@ -513,6 +513,10 @@ export class CrimeGlue implements StrikeHooks {
     return best;
   }
 
+  private hurt(w: WeaponId): void {
+    if (w !== "snowball") this.o.commands.push({ type: "brawl", cmd: { a: "hurt" } });
+  }
+
   private projectileHit(h: { w: WeaponId; x: number; y: number; z: number; fx: number; fz: number }): boolean {
     const def = WEAPONS[h.w];
     for (const b of this.o.npcs.bodies) {
@@ -521,13 +525,13 @@ export class CrimeGlue implements StrikeHooks {
       const mod: AttackMod = { range: 0, dmg: def.dmg, push: def.push, burst: def.hit[Math.floor(Math.random() * def.hit.length)] };
       const r = this.o.npcs.hitBody(b, h.fx, h.fz, mod);
       if (!r.hit) return false;
+      this.hurt(h.w);
       audio.play(def.snd, { x: h.x, y: h.y, z: h.z }, { gain: 0.8, pitch: def.pitch });
       if (h.w === "bottle") {
         audio.play("glass", { x: h.x, y: h.y, z: h.z }, { gain: 0.9 });
         this.blood.burst(h.x, h.y, h.z, h.fx, h.fz, def.blood);
         this.blood.bleed(this.follow(b), 14);
         this.cmd({ a: "heat", amount: def.heat, reason: "throwing bottles at people" });
-        this.o.commands.push({ type: "brawl", cmd: { a: "hurt" } });
       } else if (this.rng.chance(0.5))
         this.o.npcs.say(this.rng.pick(["Hey!", "Lumisota! (Snowball fight!)", "Not in the face!", "Perkele!"]), b.x, b.y + b.h + 0.3, b.z);
       if (isLootWeapon(h.w) && def.heat > 0) this.cmd({ a: "heat", amount: def.heat, reason: `throwing ${def.a} at people` });
@@ -539,12 +543,12 @@ export class CrimeGlue implements StrikeHooks {
         if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
         if (dist2(c.x - h.x, c.z - h.z) > 0.65 || h.y < c.y - 0.1 || h.y > c.y + 2.1) continue;
         this.net.throwHit(id, weaponIndex(h.w));
+        this.hurt(h.w);
         this.o.npcs.pow(def.hit[0], c.x, r.head.y, c.z, false);
         audio.play(def.snd, { x: h.x, y: h.y, z: h.z }, { gain: 0.8, pitch: def.pitch });
         if (h.w === "bottle") {
           audio.play("glass", { x: h.x, y: h.y, z: h.z }, { gain: 0.9 });
           this.blood.burst(h.x, h.y, h.z, h.fx, h.fz, def.blood);
-          this.o.commands.push({ type: "brawl", cmd: { a: "hurt" } });
         }
         return true;
       }

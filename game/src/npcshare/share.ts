@@ -1999,7 +1999,20 @@ export class NpcShare {
     const p = this.d.npcs.walkers.adopt(s.x, s.z, s.yaw, c.r.look);
     if (!p) return null;
     const slot = this.freeSlot();
-    this.owned.set(p, { slot, lookT: Infinity, x: p.x, z: p.z, t: 0, seen: false, idle: 0, kind: NPC_KIND.person, look: p.look, lost: 0, stood: false, held: 0 });
+    this.owned.set(p, {
+      slot,
+      lookT: Infinity,
+      x: p.x,
+      z: p.z,
+      t: 0,
+      seen: false,
+      idle: 0,
+      kind: NPC_KIND.person,
+      look: p.look,
+      lost: 0,
+      stood: false,
+      held: 0,
+    });
     this.takes.push([c.slot, NPC_KIND.take, cm(p.x), cm(p.y), cm(p.z), yawToWire(p.yaw), slot, c.owner]);
     this.dropCopy(key, c);
     this.taken.set(key, this.time);

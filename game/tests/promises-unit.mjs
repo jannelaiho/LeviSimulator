@@ -296,7 +296,7 @@ ok(aino.notes.length === 1 && eero.notes.length === 1 && aino.prompt() === null,
 
 const late = new Player(3, "Late");
 late.join();
-run(4);
+run(5.5);
 ok(late.f.book.friends.get(1)?.state === M.BROKEN && !late.notes.length, "somebody who arrives later finds it crossed out, without the news");
 eero.stand();
 eero.pick("spend");

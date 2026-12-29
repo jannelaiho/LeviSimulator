@@ -2,11 +2,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { OUT, sleep, syntheticFinger, until } from "../lib.mjs";
+import { stepTogether } from "./filmTogether.mjs";
 import { listenTo } from "./listen.mjs";
 import { ready } from "./play.mjs";
 import { buttonWords, installFilmClock, installRecorder, installThumbs } from "./thumbsPage.mjs";
 
-const SIM_HZ = 60;
 const wav = (pcm, rate) => {
   const head = Buffer.alloc(44);
   head.write("RIFF", 0);
@@ -151,43 +151,26 @@ export async function thumbs(page, { dir = path.join(OUT, "playtest") } = {}) {
         lengths.length = script.length = 0;
         return seen;
       }),
-    /** Films the screen with its buttons, stepping the game's clock so that no frame is lost; gives the sheet's file. */
-    async film(name, { seconds = 6, fps = 4, cols = 6, width = 420 } = {}) {
-      const frames = [];
-      const steps = Math.round(SIM_HZ / fps / 2);
+    /**
+     * Films the screen with its buttons, stepping the game's clock so that no frame is lost; gives the sheet's file. The pages in
+     * `with` are stepped in time with it, for a film of what another player does, and `during` starts that once the film runs.
+     */
+    async film(name, { seconds = 6, fps = 4, cols = 6, width = 420, with: others = [], during = null } = {}) {
       const shadowless = (on) =>
         page.evaluate((on) => {
           const sheet = document.getElementById("e2e-no-shadows");
           if (sheet) sheet.disabled = !on;
         }, on);
-      let clocks;
       await shadowless(false);
-      await page.evaluate(() => window.__film.start());
+      let film;
       try {
-        await page.evaluate(async () => {
-          window.__e2eDraw = 1;
-          await window.__film.tick(1);
-        });
-        await page.screenshot({ type: "jpeg", scale: "css" }); // the first picture still shows what was drawn before the film
-        for (let i = 0; i < seconds * fps; i++) {
-          await page.evaluate(
-            async ([steps, ms]) => {
-              for (let k = 1; k <= steps; k++) {
-                if (k === steps) window.__e2eDraw = 1;
-                await window.__film.tick(ms);
-              }
-            },
-            [steps, 1000 / fps / steps],
-          );
-          frames.push(await page.screenshot({ type: "jpeg", quality: 80, scale: "css" }));
-        }
+        film = await stepTogether([...new Set([page, ...others])], { seconds, fps, during });
       } finally {
-        clocks = await page.evaluate(() => window.__film.stop());
         await shadowless(true);
       }
       const file = path.join(dir, `${name}.jpg`);
-      fs.writeFileSync(file, await contactSheet(page, frames, { fps, cols, width }));
-      return file + clockNote(frames.length / fps, clocks);
+      fs.writeFileSync(file, await contactSheet(page, film.frames, { fps, cols, width }));
+      return file + clockNote(film.frames.length / fps, film.clocks);
     },
     /** Records the game's sound in real time while `during` runs: the file, its loudness and its clicks. */
     async record(name, during) {

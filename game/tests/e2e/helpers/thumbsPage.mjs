@@ -61,11 +61,30 @@ export function installFilmClock() {
     forget(handedOver.get(id) ?? id);
   };
 
-  film.start = () => {
+  let unpin = () => {};
+  // the server's clock runs on in real time while the film's stands: what it stamps is moved to the film's time, or a friend moves in slow motion
+  const pinServerClock = () => {
+    const net = window.__leviNet?.remotes;
+    if (!net?.clockKnown()) return;
+    const { clock, ingest } = net;
+    net.clock(net.serverDate());
+    net.clock = () => {};
+    net.ingest = (serverMs, ...rest) => ingest.call(net, serverMs - (net.serverDate() - net.serverNow()), ...rest);
+    unpin = () => {
+      net.clock = clock;
+      net.ingest = ingest;
+      unpin = () => {};
+    };
+  };
+
+  /** `together` keeps this page level with others that are stepped at the same time, instead of with the server. */
+  film.start = ({ together = false } = {}) => {
     film.t = performance.now();
     film.on = true;
+    if (together) pinServerClock();
   };
   film.stop = () => {
+    unpin();
     const ahead = film.t - now() - film.offset;
     film.offset = film.t - now();
     film.on = false;
